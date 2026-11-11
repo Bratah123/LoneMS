@@ -18,11 +18,13 @@
 #include "game/character/character_data.h"
 #include "game/character/cosmetic/cosmetic.h"
 #include "game/character/level.h"
+#include "game/constants/a_burster_constants.h"
 #include "game/constants/demon_constants.h"
 #include "game/constants/evan_constants.h"
 #include "game/constants/friend_constants.h"
 #include "game/constants/hayato_constants.h"
 #include "game/constants/kanna_constants.h"
+#include "game/constants/luminous_constants.h"
 #include "game/constants/mercedes_constants.h"
 #include "game/constants/phantom_constants.h"
 #include "game/constants/skill_constants.h"
@@ -171,8 +173,14 @@ constexpr auto kCygnusCreationSkills = std::to_array<skill::SkillId>({
 constexpr uint64_t kNewCharacterSaveSeq = 1;
 
 uint32_t GetStartFieldId(const NewCharacterPlan& plan) {
+  if (plan.job == job::JobId(job::Job::kLuminousJr)) {
+    return constants::kLuminousStartFieldId;
+  }
   if (plan.job == job::JobId(job::Job::kMercedesJr)) {
     return constants::kMercedesStartFieldId;
+  }
+  if (plan.job == job::JobId(job::Job::kABursterJr)) {
+    return constants::kAngelicBusterStartFieldId;
   }
   if (plan.job == job::JobId(job::Job::kEvanJr)) {
     return static_cast<uint32_t>(constants::kEvanStartFieldId);
@@ -423,9 +431,10 @@ void SetZeroStartStats(db::Character& row) {
   row.max_mp = constants::kZeroStartMp;
 }
 
-void LevelZeroToStart(CharacterStat& stat) {
+// The level-ups a race that starts above level 1 skips, as IncExp gives them
+void LevelToStart(CharacterStat& stat, const int32_t level) {
   const LevelUpGain gain = GetLevelUpGain(stat.job);
-  while (stat.level < constants::kZeroStartLevel) {
+  while (std::cmp_less(stat.level, level)) {
     ++stat.level;
     stat.ap = static_cast<int16_t>(stat.ap + gain.ap);
     stat.max_hp += gain.max_hp;
@@ -494,6 +503,27 @@ void GrantCygnusCreationSkills(CharacterData& data) {
       data.SetSkillRecord({.skill_id = skill::SkillIdValue(skill_id),
                            .level = entry->max_level()});
     }
+  }
+}
+
+// The 6500 advancement at level 1, then the level-ups to the start level
+void StartAngelicBuster(CharacterData& data) {
+  CharacterStat& stat = data.mutable_character_stat();
+  const int32_t old_job = stat.job;
+  stat.job = constants::kAngelicBusterStartJob;
+  const JobAdvanceGrants grants =
+      GetJobAdvanceGrants(old_job, stat.job, stat.sub_job, stat.level);
+  for (const JobAdvanceGrant& grant : grants.view()) {
+    if (grant.sp > 0) {
+      static_cast<void>(IncSp(stat, grant.book, grant.sp));
+    }
+    stat.ap = static_cast<int16_t>(stat.ap + grant.ap);
+  }
+  LevelToStart(stat, constants::kAngelicBusterStartLevel);
+  for (const skill::SkillId skill_id :
+       constants::kAngelicBusterCreationSkills) {
+    data.SetSkillRecord(
+        {.skill_id = skill::SkillIdValue(skill_id), .level = 1});
   }
 }
 
@@ -826,13 +856,17 @@ CharacterData MakeNewCharacter(const NewCharacterPlan& plan,
     data.SetQuestComplete(constants::kHayatoMarkerQuest, now_unix_millis);
   }
   if (zero) {
-    LevelZeroToStart(data.mutable_character_stat());
+    LevelToStart(data.mutable_character_stat(), constants::kZeroStartLevel);
     data.set_zero_info(MakeZeroStartInfo(plan.skin, data.character_stat()));
     GrantZeroStartSkills(data);
     MarkZeroStoryDone(data, now_unix_millis);
   }
   if (plan.job == job::JobId(job::Job::kNoblesse)) {
     GrantCygnusCreationSkills(data);
+  }
+  const bool angelic_buster = plan.job == job::JobId(job::Job::kABursterJr);
+  if (angelic_buster) {
+    StartAngelicBuster(data);
   }
   if (plan.job == job::JobId(job::Job::kMercedesJr)) {
     for (const skill::SkillId id : constants::kMercedesCreationSkills) {
@@ -860,6 +894,16 @@ CharacterData MakeNewCharacter(const NewCharacterPlan& plan,
          .sn = sn,
          .item = item::MakeItem(*source, item_id, 1, sn, 0)});
     ++sn;
+  }
+  if (angelic_buster) {
+    if (const wz::ItemTemplate* ring =
+            wz::ItemInfo::Get().GetItem(constants::kAngelicBusterStartRing)) {
+      equipped.Put({.position = -std::to_underlying(item::BodyPart::kShield),
+                    .sn = sn,
+                    .item = item::MakeItem(
+                        *ring, constants::kAngelicBusterStartRing, 1, sn, 0)});
+      ++sn;
+    }
   }
   if (plan.job == job::JobId(job::Job::kMercedesJr)) {
     const wz::ItemTemplate* source =

@@ -171,4 +171,40 @@ void CureMobDiseases(user::User& user) {
   }
 }
 
+int64_t SumAttackDamage(const combat::AttackResult& result) {
+  int64_t damage = 0;
+  for (const combat::AttackTargetResult& target : result.target_list()) {
+    damage += std::max<int64_t>(0, target.damage);
+  }
+  return damage;
+}
+
+void FillPowerTransferGauge(user::User& user,
+                            const stat::TemporaryStatEntry& gauge,
+                            const int64_t pool) {
+  stat::TemporaryStatEntry next = gauge;
+  next.value = util::ClampToInt32(pool);
+  next.caster_only = true;
+  user.SetTemporaryStat(std::span(&next, 1));
+}
+
+void DrainPowerTransferGauge(user::User& user, const int32_t skill_id,
+                             const int32_t absorbed) {
+  const stat::TemporaryStats& temporary = user.temporary_stats();
+  if (absorbed <= 0 ||
+      temporary.GetReason(stat::CharacterTemporaryStat::kPowerTransferGauge) !=
+          skill_id) {
+    return;
+  }
+  const stat::TemporaryStatEntry* gauge =
+      temporary.Get(stat::CharacterTemporaryStat::kPowerTransferGauge);
+  if (gauge == nullptr || gauge->value <= absorbed) {
+    user.ResetTemporaryStat(skill_id);
+    return;
+  }
+  stat::TemporaryStatEntry next = *gauge;
+  next.value -= absorbed;
+  user.SetTemporaryStat(std::span(&next, 1));
+}
+
 }  // namespace lonems::game::skill

@@ -2562,6 +2562,7 @@ entries = [
 [[mob]]
 id = 7130100  # Tauromacis, level 70
 entries = [
+  { item = 4034072, min = 1, max = 1, prob = 400000, quest = 25634 },
   { item = 4010006, min = 1, max = 1, prob = 3000 },  # Gold Ore
   { item = 4000028, min = 1, max = 1, prob = 10000 },  # Tauromacis Horn, dump
   { item = 4006000, min = 1, max = 1, prob = 400000 },  # The Magic Rock
@@ -2587,6 +2588,7 @@ entries = [
 [[mob]]
 id = 7130101  # Taurospear, level 70
 entries = [
+  { item = 4033337, min = 1, max = 1, prob = 400000, quest = 25637 },
   { item = 4020008, min = 1, max = 1, prob = 3000 },  # Black Crystal Ore
   { item = 4010003, min = 1, max = 1, prob = 3000 },  # Adamantium Ore
   { item = 4000046, min = 1, max = 1, prob = 10000 },  # Taurospear Horn, dump

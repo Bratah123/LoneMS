@@ -113,6 +113,11 @@ struct StealMemorySet {
 // CWvsContext::FunckeyResetByScriptOnSkill 0x16CD240: every key of the skill
 [[nodiscard]] OutPacket FunckeyResetByScript(int32_t skill_id);
 
+// CWvsContext::OnResetOnStateForOnOffSkill 0x16681C0 reads nothing
+[[nodiscard]] OutPacket ResetOnStateForOnOffSkill();
+// CWvsContext::OnSetOffStateForOnOffSkill 0x1682420: u32 skill
+[[nodiscard]] OutPacket SetOffStateForOnOffSkill(int32_t skill_id);
+
 }  // namespace lonems::net::packets::wvs_context
 
 #endif  // LONEMS_NET_PACKETS_WVS_CONTEXT_SKILL_PACKET_H_

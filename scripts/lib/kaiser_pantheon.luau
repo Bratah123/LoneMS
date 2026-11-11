@@ -1,5 +1,5 @@
 --!strict
--- The Kaiser's Pantheon story: NPC steps, solo battles and dialogue
+-- The Pantheon story of Kaiser and Angelic Buster: NPC steps, solo battles and dialogue
 local kaiser = require("lib/kaiser")
 
 local pantheon = {}
@@ -413,6 +413,21 @@ pantheon.talk = {
 		start = { pages = { "#b#p3000000##k finally found something on the Nefarious Priests. I better go see what's what." }, yes = { "Please hurry, Kaiser." }, no = "You must do this now, Kaiser. I don't need to hear no." },
 		finish = { pages = { "Did you report to #b#p3000001##k?" } },
 		waiting = "Please go to #b#p1300004##k right away.",
+	},
+	[25839] = {
+		start = { pages = { "This Soul Battery stuff is awesome! I bet I could pick up a tree! Or blow one up. Wait! No. Trees give me air. I should help them. I should help everybody!" }, yes = { "Best catchphrase ever? Check! Who should I try it out on? Kaiser? #p3000000#? He works pretty hard. Maybe he needs my help." }, no = "First, I should practice my catchphrase... Lovely Angel, Dress Up!", player = true },
+		finish = { pages = { "Whoa. You're really cu-- Uh, who are you?\r\n#L0##b(People don't recognize my in my new outfit! Hehehe!)\n I... am Angelic Buster! Champion of the little people, and also some big people! #l\n#k", "Oh, wow, well, um, I'm on duty, but if you wanna maybe get dinner later..." }, yes = { "You want to work for me? Oh! Oh...\n\nI think I can maybe find something where you wouldn't get your pretty dress dirty." } },
+		waiting = "Should I help #p3000000#? I better go to #m400000000#!",
+	},
+	[25840] = {
+		start = { pages = { "I think I found something. It's just right for a delicate flower like yourself. Are you interested?" }, yes = { "We have a little #o2400000# problem around #m400000000#. There are about 30 too many. That is, I mean, if you can handle that. I know it might be scary.", "All right, well you can go over to the #m400010100# or the #m400020100#." }, no = "You're right, I don't want you to get hurt. I'd feel terrible and the paperwork would be a mess. So about that date..." },
+		finish = { pages = { "H-hey! You're back! Are you okay? I was just standing here, being official, giving orders. My job's pretty tough, but I can handle it... \r\n#L0##bI'm not a wimp! That was easy. You got anything else that needs busting up? #l\n#k", "Not right now, but I think we'll be seeing a lot of each other, Angelic Buster. I hope..." }, yes = { "Good job. I'll give you a call sometime? Would that be okay?" } },
+		waiting = "There's a cute little monster called a #o2400000# that wanders around the #m400010100# and the #m400020100#. Can you maybe beat 30 of them? I know that's a lot...",
+	},
+	[25841] = {
+		start = { pages = { "Whoa, are you Angelic Buster?! I heard some of the guys saying how pretty you were... but wow. \r\n#L0##b(Ugh, this stupid outfit...)\nI sure am, person that I have never met! Do you need my assistancing? May I assistinate you?#l\n#k", "Hahahahaha! Those aren't words! You're just as dumb as my friend Tear! Oh, sorry, sorry. Look, you can totally help me out. Do you want to?" }, yes = { "Have you ever seen a #o2400003#? They're all over the #m400030300#. The captains want me to get rid of some of them." }, no = "Oh, come on! I was kidding! You're WAY cuter than Tear." },
+		finish = { pages = { "Wow! You're really great! You're so cool! \r\n#L0##b(Veldie's acting funny...)\nUh, it was nothing. Not for a hero like me!#l\n#k", "Thanks for your help. You... uh... want to get a coffee after this?" }, yes = { "Let ME do something for you next time, okay?" } },
+		waiting = "Have you ever seen a #o2400003#? They're all over the #m400030300#. The captains want me to get rid of some of them.",
 	},
 } :: { [number]: Talk }
 
@@ -924,6 +939,8 @@ local cartalionSteps: { Step } = {
 	{ quest = 25755, finish = pantheon.finishQuest, waiting = pantheon.waiting(25755) },
 	{ quest = 25756, start = pantheon.startInstanced, finish = pantheon.finishQuest, started = pantheon.reenter },
 	{ quest = 25766, start = pantheon.offerQuest, waiting = "The #bInterdimensional Portal#k is in #b#m400000001##k. Good luck, Kaiser." },
+	{ quest = 25839, start = pantheon.offerAndFinish, finish = pantheon.finishQuest },
+	{ quest = 25840, start = pantheon.offerQuest, finish = pantheon.finishQuest, waiting = pantheon.waiting(25840) },
 }
 
 -- Cartalion (3000000) in Pantheon
@@ -1045,6 +1062,7 @@ local velderothSteps: { Step } = {
 		start = pantheon.offerQuest,
 		waiting = "Did becoming Kaiser fry your brain? You don't know where is #b#m400020300##k? Go west from #b#m400000000##k. It's easy.",
 	},
+	{ quest = 25841, start = pantheon.offerQuest, finish = pantheon.finishQuest, waiting = pantheon.waiting(25841) },
 }
 
 -- Velderoth (3000007) in Pantheon

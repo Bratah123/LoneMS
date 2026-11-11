@@ -43,6 +43,8 @@ struct QuestDemandContext {
 
 // autoStart, normalAutoStart or autoAccept: the client asks, no NPC is near
 [[nodiscard]] bool IsAutoStartQuest(const wz::QuestTemplate& quest);
+// A quest NPC no field places that the job family carries with it
+[[nodiscard]] bool IsJobQuestNpc(int32_t job, int32_t npc_template_id);
 
 // CQuestMan::CheckCompleteDemand 0xC059B0. An unchecked key fails it
 [[nodiscard]] bool CheckCompleteDemand(const wz::QuestTemplate& quest,

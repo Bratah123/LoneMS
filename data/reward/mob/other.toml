@@ -127,6 +127,7 @@ entries = [
 [[mob]]
 id = 8210002  # Blood Reindeer, level 120
 entries = [
+  { item = 4033113, min = 1, max = 1, prob = 400000, quest = 3144 },
   { item = 2870445, min = 1, max = 1, prob = 1000 },  # Blood Reindeer Familiar
   { item = 2387084, min = 1, max = 1, prob = 10000 },  # Blood Reindeer Card 
 ]
@@ -438,6 +439,7 @@ entries = [
 [[mob]]
 id = 8210013  # Prison Guard Ani, level 120
 entries = [
+  { item = 4033114, min = 1, max = 1, prob = 1000000, quest = 3147 },
   { item = 2870451, min = 1, max = 1, prob = 5000 },  # Prison Guard Ani Familiar
   { item = 2431656, min = 1, max = 3, prob = 1000000 },  # Prison Guard Ani's Soul Shard
   { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
@@ -2283,6 +2285,7 @@ entries = [
 [[mob]]
 id = 5250004  # Chao, level 100
 entries = [
+  { item = 4000674, min = 1, max = 1, prob = 1000000, quest = 31223 },
   { item = 2388156, min = 1, max = 1, prob = 10000 },  # Card 2388156
   { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
   { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter

@@ -5,6 +5,7 @@
 #include <bit>
 #include <cstdint>
 #include <string_view>
+#include <utility>
 
 #include "game/combat/calc_damage/attack_post_step.h"
 #include "game/combat/combat.h"
@@ -245,6 +246,16 @@ OutPacket UserHit(const uint32_t character_id,
   return packet;
 }
 
+// OnUserRemotePacket 0x155B050, OnKeyDownAreaMovePath 0x1568910
+OutPacket UserKeyDownAreaMove(const uint32_t character_id,
+                              const std::span<const uint8_t> moves) {
+  OutPacket packet(opcode::Server::kUserKeyDownAreaMove);
+  packet.Encode4(character_id);
+  packet.Encode1(static_cast<uint8_t>(moves.size()));
+  packet.EncodeBuffer(moves);
+  return packet;
+}
+
 OutPacket UserSkillPrepare(const uint32_t character_id,
                            const game::combat::SkillPrepareRequest& request) {
   OutPacket packet(opcode::Server::kUserSkillPrepare);
@@ -282,6 +293,17 @@ OutPacket UserSkillCancel(const uint32_t character_id, const int32_t skill_id) {
   OutPacket packet(opcode::Server::kUserSkillCancel);
   packet.Encode4(character_id);
   packet.Encode4(static_cast<uint32_t>(skill_id));
+  return packet;
+}
+
+// OnUserRemotePacket 0x155B050, OnLaserInfoForRemote 0x1567FA0
+OutPacket UserLaserInfoForRemote(const uint32_t character_id,
+                                 const LaserRotate rotate,
+                                 const uint32_t skill_level) {
+  OutPacket packet(opcode::Server::kUserLaserInfoForRemote);
+  packet.Encode4(character_id);
+  packet.Encode4(std::to_underlying(rotate));
+  packet.Encode4(skill_level);
   return packet;
 }
 
@@ -378,7 +400,7 @@ OutPacket UserDragonGlide(const uint32_t character_id,
                           const int32_t vehicle_id) {
   OutPacket packet(opcode::Server::kUserDragonGlide);
   packet.Encode4(character_id);
-  packet.Encode4(static_cast<uint32_t>(mode));
+  packet.Encode4(std::to_underlying(mode));
   if (mode == game::constants::DragonGlideMode::kStart) {
     packet.Encode4(static_cast<uint32_t>(vehicle_id));
   }

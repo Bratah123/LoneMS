@@ -30,12 +30,6 @@ using stat::CharacterTemporaryStat;
 // Its text: immune to statuses for time s, so every ASR roll passes
 constexpr int32_t kPainKillerAsrR = 100;
 
-[[nodiscard]] bool HoldsPowerTransferGauge(const user::User& user,
-                                           const int32_t skill_id) {
-  return user.temporary_stats().GetReason(
-             CharacterTemporaryStat::kPowerTransferGauge) == skill_id;
-}
-
 }  // namespace
 
 LONEMS_SKILL_EVENT(SkillId::kSniperMortalBlow, SkillEvent::kAttackResolved) {
@@ -58,39 +52,22 @@ LONEMS_SKILL_EVENT(SkillId::kSniperAggressiveResistance,
   if (level <= 0 || result == nullptr || user.dead()) {
     return;
   }
-  int64_t damage = 0;
-  for (const combat::AttackTargetResult& target : result->target_list()) {
-    damage += std::max<int64_t>(0, target.damage);
-  }
   const wz::SkillLevelData data = skill.GetLevelData(level);
   const int64_t pool =
-      std::min(damage * data.y() / util::kPercent32,
+      std::min(SumAttackDamage(*result) * data.y() / util::kPercent32,
                int64_t{user.basic_stat().mhp} * data.z() / util::kPercent32);
   if (pool <= 0) {
     return;
   }
-  stat::TemporaryStatEntry gauge = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kPowerTransferGauge, util::ClampToInt32(pool),
-      skill, level, stat::TemporaryStatClock::now());
-  gauge.caster_only = true;
-  user.SetTemporaryStat(std::span(&gauge, 1));
+  FillPowerTransferGauge(
+      user,
+      MakeSkillTemporaryStat(CharacterTemporaryStat::kPowerTransferGauge, 0,
+                             skill, level, stat::TemporaryStatClock::now()),
+      pool);
 }
 
-// SetDamaged 0x150D0B4 takes its share but never lowers n, the server does
 LONEMS_SKILL_EVENT(SkillId::kSniperAggressiveResistance, SkillEvent::kHit) {
-  const int32_t absorbed = event.hit.power_transfer;
-  if (absorbed <= 0 || !HoldsPowerTransferGauge(user, skill.skill_id())) {
-    return;
-  }
-  const stat::TemporaryStatEntry* gauge =
-      user.temporary_stats().Get(CharacterTemporaryStat::kPowerTransferGauge);
-  if (gauge == nullptr || gauge->value <= absorbed) {
-    user.ResetTemporaryStat(skill.skill_id());
-    return;
-  }
-  stat::TemporaryStatEntry next = *gauge;
-  next.value -= absorbed;
-  user.SetTemporaryStat(std::span(&next, 1));
+  DrainPowerTransferGauge(user, skill.skill_id(), event.hit.power_transfer);
 }
 
 // GetEVA 0xD0F2A5 scales by 100 - extra 0, 0xD3039E adds n to the max

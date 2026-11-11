@@ -1025,6 +1025,14 @@ CalcDamageMob MakeLiveCalcDamageMob(
             entry.extra[mob::kAddDamPartyOwnerExtra];
         storage[count - 1].party_id = entry.extra[mob::kAddDamPartyPartyExtra];
         break;
+      case mob::MobStatFlag::kFatality:
+        storage[count - 1].owner_character_id =
+            entry.extra[mob::kFatalityOwnerExtra];
+        storage[count - 1].damage_over = entry.extra[mob::kFatalityCapExtra];
+        storage[count - 1].party_id = entry.extra[mob::kFatalityPartyExtra];
+        storage[count - 1].party_value =
+            entry.extra[mob::kFatalityPartyValueExtra];
+        break;
       case mob::MobStatFlag::kTrueSight:
         live.owned_element = CalcDamageOwnedElement{
             .value = entry.extra[mob::kTrueSightValueExtra],

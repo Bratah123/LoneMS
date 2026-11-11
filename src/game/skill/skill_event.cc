@@ -90,6 +90,10 @@ std::string_view SkillEventName(const SkillEvent event) {
       return "kHit";
     case SkillEvent::kTemporaryStatEnded:
       return "kTemporaryStatEnded";
+    case SkillEvent::kTemporaryStatExpiring:
+      return "kTemporaryStatExpiring";
+    case SkillEvent::kSkillPrepared:
+      return "kSkillPrepared";
     case SkillEvent::kTemporaryStatSet:
       return "kTemporaryStatSet";
     case SkillEvent::kEnterField:
@@ -475,7 +479,7 @@ void SkillEventSubscriptions::Rebuild(const character::CharacterData& character,
   for (size_t event = 0; event < kSkillEventCount; ++event) {
     begin_[event] = hooks_.size();
     for (;
-         next < table.size() && static_cast<size_t>(table[next].event) == event;
+         next < table.size() && std::to_underlying(table[next].event) == event;
          ++next) {
       if (std::ranges::contains(skills_, table[next].skill_id)) {
         hooks_.push_back(static_cast<uint16_t>(next));
@@ -490,7 +494,7 @@ std::span<const uint16_t> SkillEventSubscriptions::Get(
   if (event >= SkillEvent::kCount) {
     return {};
   }
-  const auto index = static_cast<size_t>(event);
+  const auto index = std::to_underlying(event);
   return std::span<const uint16_t>(hooks_).subspan(
       begin_[index], begin_[index + 1] - begin_[index]);
 }
@@ -568,7 +572,7 @@ bool FreezeSkillEvents() {
       valid = false;
       continue;
     }
-    ++per_event[static_cast<size_t>(entry.event)];
+    ++per_event[std::to_underlying(entry.event)];
     if (i > 0 && hooks[i - 1].event == entry.event &&
         hooks[i - 1].skill_id == entry.skill_id) {
       util::LogError("[Skill] skill {} has two {} hooks", entry.skill_id,

@@ -2,6 +2,8 @@
 -- Dark Lord (1052001), Thieves' Hideout. The Npc.wz script name is dualBladeJob
 local advancement = require("lib/job_advancement")
 
+if require("lib/luminous_auguries").npcTalk(npc, user) then return end
+
 advancement.jobInstructor(npc, user, {
 	greeting = "Train hard. A Thief's skill is earned.",
 	firstJobQuest = 1404,

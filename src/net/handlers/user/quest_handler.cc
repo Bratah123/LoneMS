@@ -88,7 +88,9 @@ bool IsDemandNpcHere(const user::User& user, const wz::QuestTemplate& quest,
       complete ? quest.complete_demand() : quest.start_demand();
   if (demand.npc() == 0 || npc_template_id == 0 ||
       (!complete && game::quest::IsAutoStartQuest(quest)) ||
-      user.HasCompanionNpc(npc_template_id)) {
+      user.HasCompanionNpc(npc_template_id) ||
+      game::quest::IsJobQuestNpc(user.character_data().character_stat().job,
+                                 npc_template_id)) {
     return true;
   }
   return user.field() != nullptr &&

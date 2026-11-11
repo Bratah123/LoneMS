@@ -931,6 +931,14 @@ ActiveSkillConsume CheckConsumeForActiveSkill(
   const bool force_from_energy = job::IsViperJob(job) &&
                                  temporary.viper_energy_charge() != 0 &&
                                  data.force_con() != 0;
+  const int32_t larkness = temporary.GetReason(Cts::kLarkness);
+  // CUserLocal::Update 0x1529997 keeps lightmage holds without enough MP
+  if (!context.zero_keydown_mp && skill::IsKeydownSkill(skill_id) &&
+      job::IsLuminousJob(skill::GetSkillRoot(skill_id)) &&
+      (IsSkill(larkness, SkillId::kLuminousJrEclipse) ||
+       IsEquilibriumSkill(larkness))) {
+    mp = std::min(mp, character_stat.mp);
+  }
   if (mp > 0 && mp > character_stat.mp && !force_from_energy) {
     consume.result = ConsumeResult::kNoMp;
     return consume;

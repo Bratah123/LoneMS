@@ -6,6 +6,9 @@ local hayatoStory = require("lib/hayato_story")
 -- Chief Stan, who asked for 22556 and hears the report
 local chiefStan = 1012003
 
+if require("lib/luminous_story").ritualDoor(user) then
+	return
+end
 if hayatoStory.golemTempleDoor(user) then
 	return
 end

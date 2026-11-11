@@ -9,6 +9,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
 
 #include "db/character_repository.h"
@@ -16,6 +17,7 @@
 #include "game/character/avatar_look.h"
 #include "game/character/cosmetic/cosmetic.h"
 #include "game/inventory/inventory.h"
+#include "game/item/body_part.h"
 #include "game/item/item_slot.h"
 #include "game/job/job.h"
 #include "net/packet.h"
@@ -992,11 +994,75 @@ AvatarLook CharacterData::LoadZeroBetaLook() const {
   return look;
 }
 
+// AvatarLook::ChangeDress 0x6BF910 over the normal look it replaces
+AvatarLook CharacterData::ChangeDress() const {
+  // 0x6BF910 defaults for a DressUpInfo field the character never set
+  constexpr int32_t kDefaultDressUpFace = 21173;
+  constexpr int32_t kDefaultDressUpHair = 37141;
+  constexpr int32_t kDefaultDressUpClothe = 1051291;
+  // 0x6BF910 cases 9-15, 18, 19, 29, 37, 48, 52: cash, else normal
+  constexpr auto kKeptBodyParts = std::to_array<size_t>(
+      {10, 11, 12, 13, 14, 15, 16, 19, 20, 30, 38, 49, 53});
+  const DressUpInfo& dress = ex_.dress_up_info;
+  const BodyPartItems normal = EquippedBodyParts(0);
+  AvatarLook look = LoadAlphaLook();
+  look.skin = dress.skin;
+  look.face = dress.face != 0 ? dress.face : kDefaultDressUpFace;
+  look.hair_equip[0] = dress.hair != 0 ? dress.hair : kDefaultDressUpHair;
+  look.mixed_hair_color = 0;
+  look.mix_hair_percent = 0;
+  ApplyMixHair(look, static_cast<uint32_t>(dress.mix_base_hair_color),
+               static_cast<uint32_t>(dress.mix_add_hair_color),
+               static_cast<uint32_t>(dress.mix_hair_base_prob));
+  const auto dress_up_part = [this](const item::BodyPart part) {
+    return Equipped(static_cast<int16_t>(-std::to_underlying(part)))
+        .look_item_id;
+  };
+  for (size_t part = 1; part < kBodyPartCount; ++part) {
+    if (std::ranges::contains(kKeptBodyParts, part)) {
+      continue;
+    }
+    look.unseen_equip[part] = normal[part].item_id;
+    switch (static_cast<item::BodyPart>(part)) {
+      case item::BodyPart::kCap:
+        look.hair_equip[part] = dress_up_part(item::BodyPart::kDressUpCap);
+        break;
+      case item::BodyPart::kFaceAcc:
+        look.hair_equip[part] = dress_up_part(item::BodyPart::kDressUpFaceAcc);
+        break;
+      case item::BodyPart::kClothes:
+        look.hair_equip[part] =
+            dress.clothe != 0 ? dress.clothe : kDefaultDressUpClothe;
+        break;
+      case item::BodyPart::kGloves:
+        look.hair_equip[part] = dress_up_part(item::BodyPart::kDressUpGloves);
+        break;
+      case item::BodyPart::kCape:
+        look.hair_equip[part] = dress_up_part(item::BodyPart::kDressUpCape);
+        break;
+      default:
+        look.hair_equip[part] = 0;
+        break;
+    }
+  }
+  look.draw_elf_ear = false;
+  look.demon_slayer_def_face_acc = 0;
+  look.xenon_def_face_acc = 0;
+  look.beast_tamer_def_face_acc = 0;
+  return look;
+}
+
 // AvatarLook::LoadFromCharacterData 0x6D0A60: beta when ZeroInfo::bIsBeta
 AvatarLook CharacterData::MakeAvatarLook() const {
   return job::IsZeroJob(character_stat_.job) && zero_info_.is_beta
              ? LoadZeroBetaLook()
              : LoadAlphaLook();
+}
+
+AvatarLook CharacterData::MakeAvatarLook(const bool dressed) const {
+  return dressed && job::IsAngelicBursterJob(character_stat_.job)
+             ? ChangeDress()
+             : MakeAvatarLook();
 }
 
 AvatarData CharacterData::MakeAvatarData() const {
@@ -1007,6 +1073,14 @@ AvatarData CharacterData::MakeAvatarData() const {
   if (job::IsZeroJob(character_stat_.job)) {
     data.zero_sub_avatar_look =
         zero_info_.is_beta ? LoadAlphaLook() : LoadZeroBetaLook();
+  }
+  return data;
+}
+
+AvatarData CharacterData::MakeAvatarData(const bool dressed) const {
+  AvatarData data = MakeAvatarData();
+  if (dressed && job::IsAngelicBursterJob(character_stat_.job)) {
+    data.avatar_look = ChangeDress();
   }
   return data;
 }

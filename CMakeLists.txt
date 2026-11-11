@@ -262,6 +262,18 @@ add_library(lonems_core OBJECT
     src/game/skill/heroes/phantom/phantom2.cc
     src/game/skill/heroes/phantom/phantom3.cc
     src/game/skill/heroes/phantom/phantom4.cc
+    src/game/skill/heroes/luminous/luminous.cc
+    src/game/skill/heroes/luminous/luminous_jr.cc
+    src/game/skill/heroes/luminous/luminous1.cc
+    src/game/skill/heroes/luminous/luminous2.cc
+    src/game/skill/heroes/luminous/luminous3.cc
+    src/game/skill/heroes/luminous/luminous4.cc
+    src/game/skill/nova/a_burster/a_burster.cc
+    src/game/skill/nova/a_burster/a_burster_jr.cc
+    src/game/skill/nova/a_burster/a_burster1.cc
+    src/game/skill/nova/a_burster/a_burster2.cc
+    src/game/skill/nova/a_burster/a_burster3.cc
+    src/game/skill/nova/a_burster/a_burster4.cc
     src/game/skill/nova/kaiser/kaiser.cc
     src/game/skill/nova/kaiser/kaiser2.cc
     src/game/skill/nova/kaiser/kaiser3.cc
@@ -432,7 +444,9 @@ add_library(lonems_core OBJECT
     src/net/handlers/user/force_atom_handler.cc
     src/net/handlers/user/direction_handler.cc
     src/net/handlers/user/holidom_handler.cc
+    src/net/handlers/user/angelic_buster_handler.cc
     src/net/handlers/user/kaiser_handler.cc
+    src/net/handlers/user/bless_of_darkness_handler.cc
     src/net/handlers/user/zero_handler.cc
     src/net/handlers/user/repeat_skill_handler.cc
     src/net/handlers/user/ban_map_handler.cc

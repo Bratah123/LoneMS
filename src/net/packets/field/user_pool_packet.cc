@@ -57,7 +57,7 @@ void EncodeLookEffects(OutPacket& packet,
       game::item::GetActiveNickItem(user.character_data())));
   packet.Encode4(static_cast<uint32_t>(user.active_damage_skin()));
   packet.Encode4(static_cast<uint32_t>(game::job::GetDefaultWingItem(
-      user.character_data().character_stat().job)));
+      user.character_data().character_stat().job, user.dress_changed())));
   const game::skill::KaiserLook kaiser = game::skill::GetKaiserLook(user);
   packet.Encode4(static_cast<uint32_t>(kaiser.wing));
   packet.Encode4(static_cast<uint32_t>(kaiser.tail));
@@ -273,7 +273,8 @@ OutPacket UserEnterField(const ::lonems::user::User& user) {
   packet.Encode2(static_cast<uint16_t>(stat.job));
   packet.Encode2(static_cast<uint16_t>(stat.sub_job));
   packet.Encode4(static_cast<uint32_t>(remote.total_chuc));
-  const game::character::AvatarData avatar = character.MakeAvatarData();
+  const game::character::AvatarData avatar =
+      character.MakeAvatarData(remote.dress_changed);
   avatar.avatar_look.Encode(packet);
   if (game::job::IsZeroJob(stat.job) && avatar.zero_sub_avatar_look) {
     avatar.zero_sub_avatar_look->Encode(packet);
@@ -429,7 +430,7 @@ OutPacket UserSetDefaultWingItem(const ::lonems::user::User& user) {
   OutPacket packet(opcode::Server::kUserSetDefaultWingItem);
   packet.Encode4(user.character_id());
   packet.Encode4(static_cast<uint32_t>(game::job::GetDefaultWingItem(
-      user.character_data().character_stat().job)));
+      user.character_data().character_stat().job, user.dress_changed())));
   return packet;
 }
 
@@ -479,7 +480,8 @@ OutPacket UserAvatarModified(const ::lonems::user::User& user) {
   constexpr uint8_t kAvatarModifiedZeroSubLook = 0x08;
   const game::character::CharacterData& character = user.character_data();
   const lonems::user::RemoteUserState& remote = user.remote_state();
-  const game::character::AvatarData avatar = character.MakeAvatarData();
+  const game::character::AvatarData avatar =
+      character.MakeAvatarData(remote.dress_changed);
   const bool has_sub_look =
       game::job::IsZeroJob(character.character_stat().job) &&
       avatar.zero_sub_avatar_look.has_value();

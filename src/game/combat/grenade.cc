@@ -41,6 +41,9 @@ constexpr auto kGrenadeExplosions = std::to_array<GrenadeExplosion>({
     {.grenade = skill::SkillId::kNightWalker3ShadowSpark1022,
      .explosion = skill::SkillId::kNightWalker3ShadowSpark1023,
      .keyed = true},
+    {.grenade = skill::SkillId::kLuminous4MorningStar1201,
+     .explosion = skill::SkillId::kLuminous4MorningStar211,
+     .keyed = false},
 });
 
 struct GrenadeChain {
@@ -74,6 +77,23 @@ std::chrono::milliseconds GrenadeLife(const int32_t skill_id,
                       !std::ranges::contains(kSecondTimeRushBombs, skill_id);
   return millis ? std::chrono::milliseconds(clamped)
                 : std::chrono::seconds(clamped);
+}
+
+// CUser::Update 0x14734DD gates each rush bomb's next pass
+std::chrono::milliseconds GetRushBombPassInterval(const int32_t skill_id,
+                                                  const int32_t attack_delay) {
+  if (skill_id ==
+          skill::SkillIdValue(skill::SkillId::kLuminous4MorningStar1201) ||
+      skill_id ==
+          skill::SkillIdValue(skill::SkillId::kArchmageThunderColdFrozenOrb)) {
+    return std::chrono::milliseconds{210};
+  }
+  if (IsReflectBombSkill(skill_id) ||
+      skill_id == skill::SkillIdValue(
+                      skill::SkillId::kKaiser3WingBeatTransfiguration)) {
+    return std::chrono::milliseconds{330};
+  }
+  return std::chrono::milliseconds{std::max(attack_delay, 0)};
 }
 
 int32_t GetGrenadeExplosionSkill(const int32_t skill_id) {

@@ -133,6 +133,11 @@ void LogItemBuffCoverage(const wz::ItemInfo& items);
   return item_id / 10000 == 553 && (kind == 0 || kind == 2);
 }
 
+// get_cashslot_item_type 0x55A1D0 case 580 is type 125, a Dress-Up outfit
+[[nodiscard]] constexpr bool IsDressUpClotheItem(const int32_t item_id) {
+  return item_id / 10000 == 580;
+}
+
 // One line picked by prob against the sum of all lines, nullptr for none
 [[nodiscard]] const wz::ItemReward* RollItemReward(
     std::span<const wz::ItemReward> rewards, util::Rng& rng);

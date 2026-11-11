@@ -156,6 +156,7 @@ declare class User
     allianceName: string
     ap: number
     dex: number
+    dressChanged: boolean
     exp: number
     face: number
     fame: number
@@ -278,6 +279,7 @@ declare class User
     function setAndroidLook(self, id: number): boolean
     function setDamageSkin(self, skin: number): "changed" | "unchanged" | "invalid" | "zero" | "basiceff"
     function setDirectionMode(self, set: boolean, delay: number?): ()
+    function setDressUpInfo(self, look: { face: number?, hair: number?, clothe: number?, skin: number?, mixBase: number?, mixAdd: number?, mixProb: number? }): boolean
     function setFace(self, face: number): boolean
     function setFaceOff(self, itemId: number): boolean
     function setForcedStat(self, stats: { str: number?, dex: number?, int: number?, luk: number?, pad: number?, pdd: number?, mad: number?, mdd: number?, acc: number?, eva: number?, speed: number?, jump: number?, speedMax: number? }): ()

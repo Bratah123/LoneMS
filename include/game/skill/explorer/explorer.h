@@ -7,6 +7,7 @@
 #include "game/combat/combat.h"
 #include "game/field/field.h"
 #include "game/mob/mob.h"
+#include "game/stat/temporary_stat.h"
 #include "wz/skill_info.h"
 
 namespace lonems::user {
@@ -69,6 +70,16 @@ void ApplyEpicAdventure(user::User& user, const wz::SkillEntry& skill,
                         int32_t level);
 // Ends every disease a mob skill put on the user
 void CureMobDiseases(user::User& user);
+
+// The damage an accepted attack dealt its targets
+[[nodiscard]] int64_t SumAttackDamage(const combat::AttackResult& result);
+// A PowerTransferGauge pool of n HP, kept on the caster with gauge's term
+void FillPowerTransferGauge(user::User& user,
+                            const stat::TemporaryStatEntry& gauge,
+                            int64_t pool);
+// SetDamaged 0x150D0B4 takes its share but never lowers n, the server does
+void DrainPowerTransferGauge(user::User& user, int32_t skill_id,
+                             int32_t absorbed);
 
 }  // namespace lonems::game::skill
 

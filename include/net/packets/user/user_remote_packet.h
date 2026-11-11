@@ -2,6 +2,7 @@
 #define LONEMS_NET_PACKETS_USER_USER_REMOTE_PACKET_H_
 
 #include <cstdint>
+#include <span>
 #include <string_view>
 
 #include "game/combat/combat.h"
@@ -49,6 +50,26 @@ struct RemoteAttacker {
 // CUserRemote::OnSkillCancel 0x1569C20: u32 skill id
 [[nodiscard]] OutPacket UserSkillCancel(uint32_t character_id,
                                         int32_t skill_id);
+
+// CheckAndSendLaserRotateInfo 0x1498330: neither, up, down input flags
+enum class LaserRotate : uint32_t {
+  kNone = 0,
+  kUp = 1,
+  kDown = 2,
+};
+
+// UpdateKeyDownAreaMove 0x14A8E30 flushes at ten update records
+inline constexpr uint8_t kKeyDownAreaMoveBatchSize = 10;
+
+// UpdateKeyDownAreaMove 0x1567B10 applies these to CUserRemote+47108
+enum class KeyDownAreaMove : uint8_t { kRight = 0, kNone = 1, kLeft = 2 };
+
+[[nodiscard]] OutPacket UserKeyDownAreaMove(uint32_t character_id,
+                                            std::span<const uint8_t> moves);
+
+[[nodiscard]] OutPacket UserLaserInfoForRemote(uint32_t character_id,
+                                               LaserRotate rotate,
+                                               uint32_t skill_level);
 
 // CUser::OnUserHitByCounter 0x141CCA0 (LP 474): the counter a user took
 [[nodiscard]] OutPacket UserHitByCounter(uint32_t character_id, int32_t damage);

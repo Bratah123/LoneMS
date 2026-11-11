@@ -255,4 +255,14 @@ OutPacket FunckeyResetByScript(const int32_t skill_id) {
   return packet;
 }
 
+OutPacket ResetOnStateForOnOffSkill() {
+  return OutPacket(opcode::Server::kResetOnStateForOnOffSkill);
+}
+
+OutPacket SetOffStateForOnOffSkill(const int32_t skill_id) {
+  OutPacket packet(opcode::Server::kSetOffStateForOnOffSkill);
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  return packet;
+}
+
 }  // namespace lonems::net::packets::wvs_context

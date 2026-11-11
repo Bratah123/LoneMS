@@ -32,6 +32,7 @@
 #include "game/item/item_slot.h"
 #include "game/item/item_use.h"
 #include "game/item/zero_weapon.h"
+#include "game/job/job.h"
 #include "game/pet/pet.h"
 #include "game/skill/zero/zero.h"
 #include "game/stat/basic_stat.h"
@@ -44,6 +45,7 @@
 #include "script/conversation.h"
 #include "script/script_engine.h"
 #include "user/user.h"
+#include "util/numeric.h"
 #include "util/time.h"
 #include "world/alliance/alliance.h"
 #include "world/guild/guild.h"
@@ -591,6 +593,47 @@ LONEMS_SCRIPT_METHOD(User, wornItemFor, "(self, itemId: number) -> number") {
 LONEMS_SCRIPT_METHOD(User, wearNewEquip, "(self, itemId: number) -> boolean") {
   return args.Return(
       ResolveUser(self, args.state()).WearNewEquip(args.CheckInt(1)));
+}
+
+LONEMS_SCRIPT_PROPERTY(User, dressChanged, "boolean") {
+  return args.Return(ResolveUser(self, args.state()).dress_changed());
+}
+
+LONEMS_SCRIPT_METHOD(User, setDressUpInfo,
+                     "(self, look: { face: number?, hair: number?, clothe: "
+                     "number?, skin: number?, mixBase: number?, mixAdd: "
+                     "number?, mixProb: number? }) -> boolean") {
+  // AvatarLook::ChangeDress 0x6BF910 mixes only colours 0-7
+  constexpr int32_t kMaxDressUpMixColor = 7;
+  constexpr int32_t kMaxDressUpSkin = 255;
+  user::User& user = ResolveUser(self, args.state());
+  if (!args.IsTable(1) || !game::job::IsAngelicBursterJob(
+                              user.character_data().character_stat().job)) {
+    return args.Return(false);
+  }
+  game::character::DressUpInfo info = user.character_data().ex().dress_up_info;
+  info.face = args.OptTableInt(1, "face").value_or(info.face);
+  info.hair = args.OptTableInt(1, "hair").value_or(info.hair);
+  info.clothe = args.OptTableInt(1, "clothe").value_or(info.clothe);
+  const int32_t skin = args.OptTableInt(1, "skin").value_or(info.skin);
+  info.mix_base_hair_color =
+      args.OptTableInt(1, "mixBase").value_or(info.mix_base_hair_color);
+  info.mix_add_hair_color =
+      args.OptTableInt(1, "mixAdd").value_or(info.mix_add_hair_color);
+  info.mix_hair_base_prob =
+      args.OptTableInt(1, "mixProb").value_or(info.mix_hair_base_prob);
+  if (info.face < 0 || info.hair < 0 || info.clothe < 0 || skin < 0 ||
+      skin > kMaxDressUpSkin || info.mix_base_hair_color < 0 ||
+      info.mix_base_hair_color > kMaxDressUpMixColor ||
+      info.mix_add_hair_color < 0 ||
+      info.mix_add_hair_color > kMaxDressUpMixColor ||
+      info.mix_hair_base_prob < 0 ||
+      info.mix_hair_base_prob > util::kPercent32) {
+    return args.Return(false);
+  }
+  info.skin = static_cast<uint8_t>(skin);
+  user.SetDressUpInfo(info);
+  return args.Return(true);
 }
 
 LONEMS_SCRIPT_METHOD(User, pets,

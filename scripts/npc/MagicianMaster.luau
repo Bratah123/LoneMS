@@ -3,6 +3,9 @@
 local advancement = require("lib/job_advancement")
 local hayatoStory = require("lib/hayato_story")
 
+if require("lib/luminous_story").npcTalk(npc, user) then
+	return
+end
 if hayatoStory.npcTalk(npc, user) then
 	return
 end

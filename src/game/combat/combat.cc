@@ -246,8 +246,8 @@ constexpr int32_t kGunBulletCategory = 233;
 // 0xD026F0 lets this claw shoot arrows like a bow
 constexpr int32_t kArrowClawItemId = 1472063;
 
-// The attacks only a server LP 411 starts: arrows, marks, mesos, blades
-constexpr std::array<int32_t, 22> kServerForceAtomSkills = {
+// The attacks only a server LP 411 starts: arrows, marks, mesos, blades, orbs
+constexpr std::array<int32_t, 24> kServerForceAtomSkills = {
     skill::SkillIdValue(skill::SkillId::kPhantom2CarteBlanche),
     skill::SkillIdValue(skill::SkillId::kPhantom4CarteNoir),
     skill::SkillIdValue(skill::SkillId::kUnknownHunterSkill10),
@@ -270,7 +270,9 @@ constexpr std::array<int32_t, 22> kServerForceAtomSkills = {
     skill::SkillIdValue(skill::SkillId::kKaiser3TempestBladesTransfiguration),
     skill::SkillIdValue(skill::SkillId::kKaiser4AdvancedTempestBlades),
     skill::SkillIdValue(
-        skill::SkillId::kKaiser4AdvancedTempestBladesTransfiguration)};
+        skill::SkillId::kKaiser4AdvancedTempestBladesTransfiguration),
+    skill::SkillIdValue(skill::SkillId::kABurster3SoulSeeker1007),
+    skill::SkillIdValue(skill::SkillId::kABurster4SoulSeekerExpert)};
 
 // 0xC70100's thief shoots, less the 4111015 CheckApplyExJablin allows
 constexpr std::array<int32_t, 4> kExJablinUnshownBulletSkills = {
@@ -669,7 +671,8 @@ bool IsRemoteAttackPointSkill(const int32_t skill_id) {
          skill_id == kZeroShadowStrikeBlade ||
          skill_id == kZeroAirRiotShockWave ||
          IsSkill(skill_id, skill::SkillId::kSoulFighter4ImpalingRaysDummy) ||
-         IsSkill(skill_id, skill::SkillId::kWindBreaker4SpiralingVortex1009);
+         IsSkill(skill_id, skill::SkillId::kWindBreaker4SpiralingVortex1009) ||
+         IsSkill(skill_id, skill::SkillId::kUnknownABurster2Skill1006);
 }
 
 bool IsSoulShearSkill(const int32_t skill_id) {

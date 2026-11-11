@@ -3801,6 +3801,8 @@ std::optional<TransferTarget> Field::OnUserTransferFieldRequest(
   const char* refusal = nullptr;
   if (request.field_key != user.field_key()) {
     refusal = "stale field key";
+  } else if (user.in_game_direction_mode() || user.direction_mode()) {
+    refusal = "a direction scene is active";
   } else if (portal == nullptr) {
     refusal = "no such portal";
   } else if (portal->target_field == kNoTargetField ||

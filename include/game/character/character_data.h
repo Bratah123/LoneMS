@@ -335,6 +335,9 @@ class CharacterData {
 
   [[nodiscard]] AvatarLook MakeAvatarLook() const;
   [[nodiscard]] AvatarData MakeAvatarData() const;
+  // AvatarLook::LoadByMode 0x6D04E0: ChangeDress for a dressed AB
+  [[nodiscard]] AvatarLook MakeAvatarLook(bool dressed) const;
+  [[nodiscard]] AvatarData MakeAvatarData(bool dressed) const;
   // The deck with this character's own card at its live level and job
   [[nodiscard]] CharacterCard MakeCharacterCard() const;
   [[nodiscard]] bool IsInCharacterCardDeck() const {
@@ -354,6 +357,7 @@ class CharacterData {
                                     bool zero_beta) const;
   [[nodiscard]] AvatarLook LoadAlphaLook() const;
   [[nodiscard]] AvatarLook LoadZeroBetaLook() const;
+  [[nodiscard]] AvatarLook ChangeDress() const;
   void ApplyBeastTamerLook(AvatarLook& look) const;
   void ApplyActivePets(AvatarLook& look) const;
   void EncodeEquipBlock(net::OutPacket& packet) const;

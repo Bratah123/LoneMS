@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -8,10 +10,12 @@
 #include "game/combat/combat.h"
 #include "game/combat/grenade.h"
 #include "game/companion/companion.h"
+#include "game/constants/combat_constants.h"
 #include "game/constants/companion_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_manager.h"
 #include "game/skill/skill.h"
+#include "game/skill/skill_id.h"
 #include "game/skill/zero/zero_book.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
@@ -23,6 +27,16 @@
 namespace lonems::server {
 
 namespace {
+
+// CUserLocal::Update 0x15267B0 calls CheckAndSendLaserRotateInfo for these
+constexpr std::array kLaserSkills = {
+    game::skill::SkillId::kLuminousJrSpectralLight,
+    game::skill::SkillId::kLuminous3SpectralLight,
+    game::skill::SkillId::kUnknownCommonSkill1389,
+    game::skill::SkillId::kUnknownCommonSkill1390,
+    game::skill::SkillId::kUnknownCommonSkill1391,
+    game::skill::SkillId::kUnknownCommonSkill1392,
+};
 
 [[nodiscard]] int32_t FindTeleportMasteryAttackSkill(const user::User& user) {
   for (const int32_t skill_id : game::skill::GetTeleportMasteryLookupOrder()) {
@@ -211,6 +225,67 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillCancelRequest) {
     return;
   }
   client.OnSkillCancelRequest(skill_id);
+}
+
+// CUserLocal::KeyDownAreaMovePathFlush 0x149C980
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserKeyDownAreaMoving) {
+  using net::packets::user_remote::KeyDownAreaMove;
+  const uint8_t count = packet.Decode1();
+  if (count == 0 ||
+      count > net::packets::user_remote::kKeyDownAreaMoveBatchSize) {
+    return;
+  }
+  const auto moves = packet.DecodeBuffer(count);
+  if (packet.failed() || packet.remaining() != 0 ||
+      std::ranges::any_of(moves, [](const uint8_t move) {
+        return move > std::to_underlying(KeyDownAreaMove::kLeft);
+      })) {
+    return;
+  }
+  const auto now = std::chrono::steady_clock::now();
+  const auto& hold = client.keydown_hold();
+  game::field::Field* field = client.field();
+  if (field == nullptr || client.dead() || !hold || hold->released ||
+      now - hold->last_request > game::constants::kKeydownHoldTimeout ||
+      hold->skill_id != game::skill::SkillIdValue(
+                            game::skill::SkillId::kLuminous2PressureVoid) ||
+      !client.TakeRemoteRelay(now, false)) {
+    return;
+  }
+  field->user_pool().BroadcastCoalesced(
+      net::packets::user_remote::UserKeyDownAreaMove(client.character_id(),
+                                                     moves),
+      &client);
+}
+
+// CUserLocal::CheckAndSendLaserRotateInfo 0x1498330
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserLaserInfoForRemote) {
+  using net::packets::user_remote::LaserRotate;
+  const uint32_t rotate = packet.Decode4();
+  const uint32_t skill_level = packet.Decode4();
+  if (packet.failed() || packet.remaining() != 0 ||
+      rotate > std::to_underlying(LaserRotate::kDown)) {
+    return;
+  }
+  const auto now = std::chrono::steady_clock::now();
+  const auto& hold = client.keydown_hold();
+  game::field::Field* field = client.field();
+  if (field == nullptr || client.dead() || !hold || hold->released ||
+      now - hold->last_request > game::constants::kKeydownHoldTimeout ||
+      !std::ranges::contains(
+          kLaserSkills, static_cast<game::skill::SkillId>(hold->skill_id))) {
+    return;
+  }
+  const auto learned = client.GetLearnedSkill(hold->skill_id);
+  if (!learned.learned() || !std::cmp_equal(skill_level, learned.level) ||
+      !client.TakeRemoteRelay(now, false)) {
+    return;
+  }
+  field->user_pool().BroadcastCoalesced(
+      net::packets::user_remote::UserLaserInfoForRemote(
+          client.character_id(), static_cast<LaserRotate>(rotate),
+          static_cast<uint32_t>(learned.level)),
+      &client);
 }
 
 // CUser::SendFinalAttackRequestPacket 0x141A7F0, Air Riot's tail at 0x141A9C8

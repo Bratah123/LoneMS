@@ -106,6 +106,9 @@ struct Grenade {
 [[nodiscard]] std::chrono::milliseconds GrenadeLife(int32_t skill_id,
                                                     int32_t time);
 
+[[nodiscard]] std::chrono::milliseconds GetRushBombPassInterval(
+    int32_t skill_id, int32_t attack_delay);
+
 // CGrenade::OnLimitTime 0x8D9B00: the skill its Bomb attacks with, else 0
 [[nodiscard]] int32_t GetGrenadeExplosionSkill(int32_t skill_id);
 [[nodiscard]] bool IsGrenadeExplosionSkill(int32_t skill_id);

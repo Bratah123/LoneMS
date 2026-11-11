@@ -611,6 +611,7 @@ entries = [
 [[mob]]
 id = 8210000  # Crocky the Gatekeeper, level 115
 entries = [
+  { item = 4033113, min = 1, max = 1, prob = 400000, quest = 3144 },
   { item = 2870443, min = 1, max = 1, prob = 1000 },  # Crocky the Gatekeeper Familiar
   { item = 2387082, min = 1, max = 1, prob = 10000 },  # Crocky the Gatekeeper Card 
 ]
@@ -618,6 +619,7 @@ entries = [
 [[mob]]
 id = 8210001  # Reindeer, level 118
 entries = [
+  { item = 4033113, min = 1, max = 1, prob = 400000, quest = 3144 },
   { item = 2870444, min = 1, max = 1, prob = 1000 },  # Reindeer Familiar
   { item = 2387083, min = 1, max = 1, prob = 10000 },  # Reindeer Card 
 ]
@@ -625,6 +627,7 @@ entries = [
 [[mob]]
 id = 8210003  # Bearwolf, level 122
 entries = [
+  { item = 4033113, min = 1, max = 1, prob = 400000, quest = 3144 },
   { item = 2870446, min = 1, max = 1, prob = 1000 },  # Bearwolf Familiar
   { item = 2387085, min = 1, max = 1, prob = 10000 },  # Bearwolf Card 
 ]
@@ -632,6 +635,7 @@ entries = [
 [[mob]]
 id = 8210004  # Grey Vulture, level 125
 entries = [
+  { item = 4033113, min = 1, max = 1, prob = 400000, quest = 3144 },
   { item = 2870447, min = 1, max = 1, prob = 1000 },  # Grey Vulture Familiar
   { item = 2387086, min = 1, max = 1, prob = 10000 },  # Grey Vulture Card 
 ]
@@ -639,6 +643,8 @@ entries = [
 [[mob]]
 id = 8210005  # Castle Golem, level 127
 entries = [
+  { item = 4033113, min = 1, max = 1, prob = 400000, quest = 3144 },
+  { item = 4000630, min = 1, max = 1, prob = 400000, quest = 3145 },
   { item = 2870448, min = 1, max = 1, prob = 1000 },  # Castle Golem Familiar
   { item = 2387087, min = 1, max = 1, prob = 10000 },  # Castle Golem Card 
 ]

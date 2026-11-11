@@ -127,6 +127,13 @@ inline constexpr size_t kEmberUnknownExtra = 4;
 inline constexpr size_t kSoulExplosionArmedExtra = 0;
 inline constexpr size_t kSoulExplosionReasonExtra = 1;
 inline constexpr size_t kSoulExplosionCasterExtra = 2;
+// DecodeTemporary bit 37 -> MobStat +664 owner, +652 cap, +660 party, +656
+inline constexpr size_t kFatalityOwnerExtra = 0;
+inline constexpr size_t kFatalityCapExtra = 1;
+inline constexpr size_t kFatalityPartyExtra = 2;
+inline constexpr size_t kFatalityPartyValueExtra = 3;
+// DecodeTemporary bit 61's u32 trailer, no client owner test: the caster
+inline constexpr size_t kExplosionOwnerExtra = 0;
 
 // MobStat::BURNED_INFO::Decode 0xD074E0: one damage over time on the mob
 struct BurnedInfo {

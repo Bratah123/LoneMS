@@ -340,6 +340,12 @@ LONEMS_PACKET_HANDLER(ChannelServer,
                                   item_id);
     return;
   }
+  // SendConsumeCashItemUseRequest 0x16B4700 case 125 sends only the header
+  if (game::item::IsDressUpClotheItem(item_id)) {
+    client.OnDressUpClotheItemUse(packet.failed() ? int16_t{0} : position,
+                                  item_id);
+    return;
+  }
   if (const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);
       item != nullptr && item->karma() > 0) {
     const auto target_tab = packet.Decode4();

@@ -15,6 +15,7 @@
 #include <variant>
 
 #include "game/character/character_data.h"
+#include "game/constants/a_burster_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
 #include "game/job/job.h"
@@ -35,8 +36,10 @@ namespace {
 
 using character::CharacterData;
 
-constexpr std::array<uint16_t, 2> kEncounterCompletionRecords = {24072, 24084};
+constexpr std::array<uint16_t, 6> kEncounterCompletionRecords = {
+    24072, 24084, 25569, 25587, 25649, 25661};
 constexpr std::string_view kEncounterCompleted = "1";
+constexpr std::array<uint16_t, 2> kAllInfoExCompletionQuests = {25500, 25566};
 
 // CQuestMan::CheckStartDemand 0xBFA120: done on weekday w, back in 8 - w days
 constexpr int64_t kWeeklyRepeatReopenBase = 8;
@@ -65,7 +68,7 @@ constexpr auto kStartDemandKeys = std::to_array<std::string_view>({
     "QuestOrOption", "QuestRecordAndOption",
     "ItemOrOption",  "notInTeleportItemLimitedField",
     "skill",         "buff",
-    "exceptbuff",
+    "exceptbuff",    "dressChanged",
 });
 
 constexpr auto kCompleteDemandKeys = std::to_array<std::string_view>({
@@ -85,7 +88,7 @@ constexpr auto kCompleteDemandKeys = std::to_array<std::string_view>({
     "subJobFlags",   "infoex",
     "QuestOrOption", "QuestRecordAndOption",
     "ItemOrOption",  "buff",
-    "exceptbuff",
+    "exceptbuff",    "dressChanged",
 });
 
 // FIELDOPT_TELEPORTITEMLIMIT, the CField+860 bit the key names
@@ -227,7 +230,8 @@ bool InfoExPasses(const wz::QuestInfoExDemand& required,
 }
 
 bool CheckInfoEx(const wz::QuestDemand& demand,
-                 const QuestDemandContext& context, const uint16_t quest_id) {
+                 const QuestDemandContext& context, const uint16_t quest_id,
+                 const bool require_all = false) {
   if (demand.info_ex.empty()) {
     return true;
   }
@@ -244,7 +248,7 @@ bool CheckInfoEx(const wz::QuestDemand& demand,
             : context.character.GetQuestEx(record_quest, required.ex_variable);
     return InfoExPasses(required, record);
   };
-  return demand.quest_record_and_option() != 0
+  return require_all || demand.quest_record_and_option() != 0
              ? std::ranges::all_of(demand.info_ex, passes)
              : std::ranges::any_of(demand.info_ex, passes);
 }
@@ -471,6 +475,12 @@ bool IsAutoStartQuest(const wz::QuestTemplate& quest) {
          quest.auto_accept() != 0;
 }
 
+// Auto complete mode 2 0x167D310 sends Eskalade, who lives in the Soul Ring
+bool IsJobQuestNpc(const int32_t job, const int32_t npc_template_id) {
+  return npc_template_id == constants::kEskaladeNpc &&
+         job::IsAngelicBursterJob(job);
+}
+
 bool CheckCompleteDemand(const wz::QuestTemplate& quest,
                          const QuestDemandContext& context) {
   const wz::QuestDemand& demand = quest.complete_demand();
@@ -487,6 +497,10 @@ bool CheckCompleteDemand(const wz::QuestTemplate& quest,
   }
   if (std::ranges::contains(kEncounterCompletionRecords, quest_id) &&
       record->value != kEncounterCompleted) {
+    return false;
+  }
+  if (std::ranges::contains(kAllInfoExCompletionQuests, quest_id) &&
+      !CheckInfoEx(demand, context, quest_id, true)) {
     return false;
   }
   for (size_t index = 0; index < demand.mobs.size(); ++index) {

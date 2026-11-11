@@ -208,12 +208,18 @@ bool IsDSlayerJob(const int32_t job) {
   return IsJobIn(job, kDSlayerJobs);
 }
 
-int32_t GetDefaultWingItem(const int32_t job) {
+int32_t GetDefaultWingItem(const int32_t job, const bool dressed) {
   // 0x147FA54: the beginner and the 4th jobs wear 5010085, the rest 5010084
   constexpr int32_t kDemonWingItem = 5010085;
   constexpr int32_t kDemonJobWingItem = 5010084;
   constexpr std::array kDemonWingJobs{Job::kDSlayerJr, Job::kDSlayer4,
                                       Job::kDAvenger4};
+  // SetDressChangedState 0x1675CA0 sends 5010093 + dressed
+  constexpr int32_t kAngelicBusterWingItem = 5010093;
+  constexpr int32_t kAngelicBusterDressedWingItem = 5010094;
+  if (IsAngelicBursterJob(job)) {
+    return dressed ? kAngelicBusterDressedWingItem : kAngelicBusterWingItem;
+  }
   if (!IsDemonJob(job)) {
     return 0;
   }

@@ -112,4 +112,14 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserDefaultWingItem) {
   }
 }
 
+// CWvsContext::SetDressChangedState 0x1675CA0: u8 dressed, then CP 121
+LONEMS_PACKET_HANDLER(ChannelServer,
+                      opcode::Client::kUserSetDressChangedRequest) {
+  const bool dressed = packet.Decode1() != 0;
+  if (packet.failed()) {
+    return;
+  }
+  client.OnSetDressChangedRequest(dressed, std::chrono::steady_clock::now());
+}
+
 }  // namespace lonems::server

@@ -36,6 +36,7 @@
 #include "game/combat/calc_damage/calc_damage_summon.h"
 #include "game/combat/combat.h"
 #include "game/companion/companion.h"
+#include "game/constants/a_burster_constants.h"
 #include "game/constants/combat_constants.h"
 #include "game/constants/companion_constants.h"
 #include "game/constants/damage_skin_constants.h"
@@ -3138,7 +3139,8 @@ bool User::TakeGrenadePass(const game::combat::AttackRequest& request,
     return false;
   }
   const std::chrono::milliseconds interval =
-      std::max(std::chrono::milliseconds(data.attack_delay()) -
+      std::max(game::combat::GetRushBombPassInterval(request.skill_id,
+                                                     data.attack_delay()) -
                    game::constants::kGrenadePassSlack,
                std::chrono::milliseconds::zero());
   return grenades_.TakePass(request.grenade, request.skill_id, interval,
@@ -3564,6 +3566,9 @@ void User::UpdateTemporaryStats(
   if (!temporary_stats_.HasExpired(now)) {
     return;
   }
+  game::skill::SkillEventData expiring;
+  game::skill::RunSkillEvents(
+      *this, game::skill::SkillEvent::kTemporaryStatExpiring, expiring);
   const game::skill::TemporaryStatEndWatch ended(skill_events_,
                                                  temporary_stats_);
   const game::stat::CharacterTemporaryStatFlag flag =
@@ -3579,6 +3584,9 @@ void User::CheckTemporaryStatDuration() {
   if (!temporary_stats_.HasCheckedByTime(now)) {
     return;
   }
+  game::skill::SkillEventData expiring;
+  game::skill::RunSkillEvents(
+      *this, game::skill::SkillEvent::kTemporaryStatExpiring, expiring);
   const game::skill::TemporaryStatEndWatch ended(skill_events_,
                                                  temporary_stats_);
   const game::stat::CharacterTemporaryStatFlag flag =
@@ -4212,8 +4220,9 @@ ActiveLookChange User::SetActiveEffectItem(
 
 ActiveLookChange User::AnnounceDefaultWing(
     const int32_t item_id, const std::chrono::steady_clock::time_point now) {
+  const int32_t job = character_data_->character_stat().job;
   const int32_t wing =
-      game::job::GetDefaultWingItem(character_data_->character_stat().job);
+      game::job::GetDefaultWingItem(job, remote_state_.dress_changed);
   if (wing == 0 || item_id != wing ||
       temporary_stats_.GetValue(game::stat::CharacterTemporaryStat::kMorph) !=
           0) {
@@ -4222,12 +4231,80 @@ ActiveLookChange User::AnnounceDefaultWing(
   if (announced_default_wing_ == wing) {
     return ActiveLookChange::kUnchanged;
   }
-  if (Throttled(last_default_wing_change_, now)) {
+  const bool follows_dress = game::job::IsAngelicBursterJob(job);
+  if (!follows_dress && Throttled(last_default_wing_change_, now)) {
     return ActiveLookChange::kThrottled;
   }
   last_default_wing_change_ = now;
   announced_default_wing_ = wing;
   return ActiveLookChange::kChanged;
+}
+
+void User::OnSetDressChangedRequest(
+    const bool dressed, const std::chrono::steady_clock::time_point now) {
+  if (!game::job::IsAngelicBursterJob(character_data_->character_stat().job)) {
+    util::LogWarn("[Channel] character {} refused dress change: not an AB",
+                  character_id_);
+    return;
+  }
+  if (remote_state_.dress_changed == dressed) {
+    return;
+  }
+  if (now - previous_dress_change_ < game::constants::kDressChangeWindow) {
+    util::LogDebug("[Channel] character {} dress change refused: throttled",
+                   character_id_);
+    return;
+  }
+  previous_dress_change_ = last_dress_change_;
+  last_dress_change_ = now;
+  remote_state_.dress_changed = dressed;
+  if (field_ != nullptr) {
+    field_->user_pool().Broadcast(
+        net::packets::user_pool::UserAvatarModified(*this), this);
+  }
+}
+
+// SendConsumeCashItemUseRequest 0x16B4700 case 125, CItemInfo 0x656160
+void User::OnDressUpClotheItemUse(const int16_t position,
+                                  const int32_t item_id) {
+  const game::item::ItemSlot* slot =
+      character_data_->GetItem(InventoryType::kCash, position);
+  const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);
+  const std::optional<int32_t> clothe =
+      item != nullptr ? util::ParseInt32(item->dress_upgrade()) : std::nullopt;
+  std::string_view refused;
+  if (!game::job::IsAngelicBursterJob(character_data_->character_stat().job)) {
+    refused = "not an AB";
+  } else if (slot == nullptr || game::item::Base(*slot).item_id != item_id) {
+    refused = "no outfit at the position";
+  } else if (!clothe || *clothe <= 0) {
+    refused = "no dressUpgrade";
+  }
+  if (!refused.empty() || !clothe.has_value()) {
+    util::LogInfo("[Item] {} Dress-Up outfit {} at {} refused: {}",
+                  character_id_, item_id, position, refused);
+    socket_->SendPacket(net::packets::wvs_context::SetExclRequestSent());
+    return;
+  }
+  game::character::DressUpInfo info = character_data_->ex().dress_up_info;
+  // The client asks 506 "back to the default outfit?" for the worn one
+  info.clothe = info.clothe == *clothe ? 0 : *clothe;
+  SetDressUpInfo(info);
+  util::LogInfo("[Item] {} Dress-Up outfit {} set clothes {}", character_id_,
+                item_id, info.clothe);
+  socket_->SendPacket(net::packets::wvs_context::SetExclRequestSent());
+}
+
+void User::SetDressUpInfo(const game::character::DressUpInfo& info) {
+  character_data_->mutable_ex().dress_up_info = info;
+  MarkDirty();
+  socket_->SendPacket(net::packets::wvs_context::DressUpInfoModified(
+      character_data_->ex().dress_up_info));
+  remote_state_.dress_changed = true;
+  if (field_ != nullptr) {
+    field_->user_pool().Broadcast(
+        net::packets::user_pool::UserAvatarModified(*this), this);
+  }
 }
 
 ActiveLookChange User::SetActiveNickItem(
@@ -6391,6 +6468,46 @@ game::combat::AttackReplayInput User::MakeAttackReplayInput(
   return input;
 }
 
+bool User::FitsPendingAttackCount(
+    const game::combat::AttackRequest& request, const wz::SkillEntry* skill,
+    const int32_t skill_level,
+    const game::combat::CalcDamageSkillSource& skills,
+    const std::chrono::steady_clock::time_point now) const {
+  const game::skill::ClientCalcDamageValues& pending =
+      client_calc_damage_values_;
+  const auto since = now - game::constants::kTemporaryBeforeLifetime;
+  size_t reverted = 0;
+  for (size_t depth = pending.pending_count(); depth-- > 0;) {
+    if (pending.IsBareMarkerAt(depth, since) ||
+        reverted == game::constants::kMaxTemporaryReplayVariants) {
+      break;
+    }
+    if (!pending.HoldsBeforeAt(depth, since)) {
+      continue;
+    }
+    if (temporary_replay_states_ == nullptr) {
+      temporary_replay_states_ = std::make_unique<TemporaryReplayStates>();
+    }
+    game::stat::TemporaryStats& earlier =
+        (*temporary_replay_states_)[kAttackCountReplayState].temporary;
+    if (reverted++ == 0) {
+      earlier = temporary_stats_;
+    }
+    earlier.Revert(pending.BeforeAt(depth));
+    const game::combat::AttackCount count =
+        GetAttackCount(request, skill, skill_level, skills, earlier);
+    if (std::cmp_less_equal(request.target_count,
+                            std::max(count.max_targets, 1)) &&
+        std::cmp_less_equal(request.hit_count,
+                            game::combat::GetMaxSentAttackHits(
+                                count, skills, request.type, request.skill_id,
+                                character_data_->character_stat().job))) {
+      return true;
+    }
+  }
+  return false;
+}
+
 std::optional<size_t> User::TakeEarlierAttackCount(
     game::combat::AttackReplayInput& input,
     const game::combat::ReplaySession& session,
@@ -6885,7 +7002,10 @@ void User::OnMobHit(const game::combat::MobHitLoss& loss) {
         -std::min(loss.meso_cost, character_data_->character_stat().money),
         false);
   }
-  OnHit(loss.hp, loss.power_transfer, loss.viper_revenge);
+  const int32_t damage_before_guard = static_cast<int32_t>(
+      std::clamp<int64_t>(int64_t{loss.hp} + loss.mp + loss.reduced, 0,
+                          std::numeric_limits<int32_t>::max()));
+  OnHit(loss.hp, loss.power_transfer, loss.viper_revenge, damage_before_guard);
 }
 
 void User::NotifyDamageMismatch(
@@ -7205,7 +7325,8 @@ void User::OnAttack(const game::combat::AttackRequest& request,
       grace = GetAttackCount(request, entry, skill_level, skills,
                              temporary_stats_.WithEndedSince(since));
     }
-    if (!grace || !fits(*grace)) {
+    if ((!grace || !fits(*grace)) &&
+        !FitsPendingAttackCount(request, entry, skill_level, skills, now)) {
       util::LogWarn(
           "[User] {} attack with skill {} refused: {} targets x {} "
           "lines, at most {} x {}",
@@ -7215,12 +7336,14 @@ void User::OnAttack(const game::combat::AttackRequest& request,
                                              request.skill_id, job));
       return;
     }
-    util::LogDebug(
-        "[User] {} attack with skill {} counted with a stat that just ended: "
-        "{} targets x {} lines",
-        character_id_, request.skill_id, request.target_count,
-        request.hit_count);
-    count = *grace;
+    if (grace && fits(*grace)) {
+      util::LogDebug(
+          "[User] {} attack with skill {} counted with a stat that just ended: "
+          "{} targets x {} lines",
+          character_id_, request.skill_id, request.target_count,
+          request.hit_count);
+      count = *grace;
+    }
   }
   // KMST TryDoingBodyAttack 0x19371D0 takes no MP and starts no cooltime
   const bool body = request.type == game::combat::AttackType::kBody;
@@ -7313,6 +7436,13 @@ void User::OnAttack(const game::combat::AttackRequest& request,
   // Every hit of a thrown grenade carries its key, the throw paid already
   const bool grenade_pass =
       explosion || (!request.area_dot && TakeGrenadePass(request, skill, now));
+  if (!request.area_dot && game::combat::IsRushBombSkill(request.skill_id) &&
+      !grenade_pass) {
+    util::LogWarn(
+        "[User] {} grenade pass {} refused: no live key at its pass interval",
+        character_id_, request.skill_id);
+    return;
+  }
   const bool free_pass = gated_free || request.area_dot || grenade_pass;
   // DoActiveSkill 0x1554040 gives back an exceed skill's cost when it hit none
   const bool exceed_miss = request.target_count == 0 &&
@@ -8111,12 +8241,15 @@ constexpr uint32_t kFieldOptNoExpDecrease = 0x80000;
 }  // namespace
 
 void User::OnHit(const int32_t damage, const int32_t power_transfer,
-                 const bool viper_revenge) {
-  if ((damage <= 0 && power_transfer <= 0 && !viper_revenge) || dead()) {
+                 const bool viper_revenge, const int32_t damage_before_guard) {
+  if ((damage <= 0 && damage_before_guard <= 0 && power_transfer <= 0 &&
+       !viper_revenge) ||
+      dead()) {
     return;
   }
   game::skill::SkillEventData hit;
   hit.hit = {.damage = std::max(damage, 0),
+             .damage_before_guard = std::max({damage, damage_before_guard, 0}),
              .lethal = damage >= character_data_->character_stat().hp,
              .prevented = false,
              .power_transfer = std::max(power_transfer, 0),
@@ -10485,6 +10618,10 @@ void User::OnSkillPrepareRequest(
   field_->user_pool().BroadcastCoalesced(
       net::packets::user_remote::UserSkillPrepare(character_id_, request),
       this);
+  game::skill::SkillEventData prepared;
+  prepared.subject_skill_id = request.skill_id;
+  game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kSkillPrepared,
+                              prepared);
 }
 
 void User::OnSkillCancelRequest(const int32_t skill_id) {

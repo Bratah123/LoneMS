@@ -98,6 +98,8 @@ enum class SkillEvent : uint8_t {
   kMobExplosionStart,
   // CP 617 from CUserLocal::DoActiveSkill_FlameOrb 0x153A1A0, before its cost
   kFlameOrbRequest,
+  kTemporaryStatExpiring,
+  kSkillPrepared,
   kCount,
 };
 
@@ -146,6 +148,7 @@ struct SkillEventData {
   };
   struct Hit {
     int32_t damage = 0;
+    int32_t damage_before_guard = 0;
     bool lethal = false;
     // Set by a hook that kept the user alive: no damage, no later hooks
     bool prevented = false;

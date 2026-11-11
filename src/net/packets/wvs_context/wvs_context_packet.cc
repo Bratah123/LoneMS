@@ -37,6 +37,12 @@ OutPacket SetExclRequestSent() {
   return OutPacket(opcode::Server::kSetExclRequestSent);
 }
 
+OutPacket DressUpInfoModified(const game::character::DressUpInfo& info) {
+  OutPacket packet(opcode::Server::kDressUpInfoModified);
+  info.Encode(packet);
+  return packet;
+}
+
 // ForcedStat::Decode 0xD09310 reads the mask and the set fields
 OutPacket ForcedStatSet(const game::stat::ForcedStat& stat) {
   OutPacket packet(opcode::Server::kForcedStatSet);

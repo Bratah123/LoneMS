@@ -18,6 +18,10 @@ namespace lonems::net::packets::wvs_context {
 
 [[nodiscard]] OutPacket SetExclRequestSent();
 
+// CWvsContext::OnDressUpInfoModified 0x16A99E0: GW_DressUpInfo, then dresses
+[[nodiscard]] OutPacket DressUpInfoModified(
+    const game::character::DressUpInfo& info);
+
 [[nodiscard]] OutPacket SetMaplePoint(int32_t maple_point);
 
 // CWvsContext::OnForcedStatSet 0x16CC730: ForcedStat::Decode, ValidateStat

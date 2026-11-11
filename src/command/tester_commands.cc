@@ -23,10 +23,12 @@
 #include "game/inventory/inventory.h"
 #include "game/item/ex_grade_option.h"
 #include "game/item/item_slot.h"
+#include "game/job/job.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
 #include "game/monster_book/monster_book.h"
+#include "game/skill/nova/a_burster/a_burster.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/zero/zero.h"
 #include "game/stat/basic_stat.h"
@@ -94,6 +96,18 @@ LONEMS_COMMAND("friends", kTester, "[name]",
           }
         });
       });
+}
+
+LONEMS_COMMAND("recharge", kTester, "",
+               "Recharges every Angelic Buster on/off skill without a roll.") {
+  user::User& user = context.user();
+  if (!game::job::IsAngelicBursterJob(
+          user.character_data().character_stat().job)) {
+    context.Reply("Only an Angelic Buster has a Soul Battery.");
+    return;
+  }
+  game::skill::ResetOnState(user);
+  context.Reply("Soul Battery recharged.");
 }
 
 LONEMS_COMMAND("pos", kTester, "", "Shows your field and position.") {

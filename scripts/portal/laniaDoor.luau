@@ -1,0 +1,7 @@
+--!strict
+local luminous = require("lib/luminous")
+if user.fieldId == luminous.field.yard then
+	user:warp(luminous.field.ellinia)
+else
+	user:warp(luminous.field.yard)
+end

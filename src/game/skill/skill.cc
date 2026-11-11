@@ -75,6 +75,7 @@ constexpr auto kHeroPartySkills = std::to_array<SkillId>({
     SkillId::kAran4HeroicMemories,
     SkillId::kEvan9HeroicMemories,
     SkillId::kMercedes4HeroicMemories,
+    SkillId::kLuminous4HeroicMemories,
 });
 
 // The Skill.wz text of each: applies to any Resistance member of the party
@@ -1116,6 +1117,7 @@ bool IsTargetMobSkill(const int32_t skill_id) {
     case SkillId::kDSlayer2ChaosLock:
     case SkillId::kDAvenger4NetherShield:
     case SkillId::kPhantom4VolDAme:
+    case SkillId::kABurster3SoulSeeker1100:
       return true;
     default:
       return false;

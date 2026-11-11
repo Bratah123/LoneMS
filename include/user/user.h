@@ -194,6 +194,8 @@ struct RemoteUserState {
   std::vector<uint32_t> linked_users;
   std::optional<ActiveSkillEffect> active_skill_effect;
   int32_t unknown_bb40 = 0;
+  // CWvsContext+29902, which OnLeaveGame 0x16A1800 clears on every entry
+  bool dress_changed = false;
 };
 
 // CWvsContext::SendSitOnPortableChairRequest 0x16A4FE0, CP 103
@@ -595,6 +597,17 @@ class User : public std::enable_shared_from_this<User> {
   // CP 121: only the job's own wing, never morphed, relayed once per change
   [[nodiscard]] ActiveLookChange AnnounceDefaultWing(
       int32_t item_id, std::chrono::steady_clock::time_point now);
+  // CP 415 from SetDressChangedState 0x1675CA0, LP 549 to the others
+  void OnSetDressChangedRequest(bool dressed,
+                                std::chrono::steady_clock::time_point now);
+  // CP 172 of a Dress-Up outfit, exclusive: LP 258 or the unlock alone
+  void OnDressUpClotheItemUse(int16_t position, int32_t item_id);
+  // LP 258 dresses the client, so the others see the dressed look too
+  void SetDressUpInfo(const game::character::DressUpInfo& info);
+  // The look UserEnterField and LP 549 show: dressed for a dressed AB
+  [[nodiscard]] bool dress_changed() const {
+    return remote_state_.dress_changed;
+  }
 
   // CUser::SetActiveNickItem 0x1448B40 for CP 119, kept in QR 7290
   [[nodiscard]] ActiveLookChange SetActiveNickItem(
@@ -900,7 +913,7 @@ class User : public std::enable_shared_from_this<User> {
                 std::chrono::steady_clock::time_point now);
   // CP 111 after Field::OnUserHitByMob bounded it: HP, 0 is death
   void OnHit(int32_t damage, int32_t power_transfer = 0,
-             bool viper_revenge = false);
+             bool viper_revenge = false, int32_t damage_before_guard = 0);
   // A mob's CP 111 hit after its guards: the MP, the Meso Guard mesos, the HP
   void OnMobHit(const game::combat::MobHitLoss& loss);
   // A mob counter's HP after BlessOfDarkness (0 for an admin). What it took
@@ -2046,6 +2059,10 @@ class User : public std::enable_shared_from_this<User> {
       const game::combat::CalcDamageSkillSource& skills,
       const wz::SkillEntry* skill,
       const game::stat::PassiveSkillData& psd) const;
+  [[nodiscard]] bool FitsPendingAttackCount(
+      const game::combat::AttackRequest& request, const wz::SkillEntry* skill,
+      int32_t skill_level, const game::combat::CalcDamageSkillSource& skills,
+      std::chrono::steady_clock::time_point now) const;
   // -1 unless a GuidedBullet mark moved inside kGuidedBulletStepWindow
   [[nodiscard]] int32_t GetGuidedBulletBefore() const;
   void NoteGuidedBulletStep(const game::stat::TemporaryStatChanges& changes);
@@ -2273,6 +2290,8 @@ class User : public std::enable_shared_from_this<User> {
   std::chrono::steady_clock::time_point last_default_wing_change_;
   // The wing the last LP 544 showed, the job's own after a job change
   int32_t announced_default_wing_ = 0;
+  std::chrono::steady_clock::time_point last_dress_change_;
+  std::chrono::steady_clock::time_point previous_dress_change_;
   std::chrono::steady_clock::time_point last_customize_effect_change_;
   std::chrono::steady_clock::time_point last_character_info_request_;
   std::chrono::steady_clock::time_point last_party_member_search_;
