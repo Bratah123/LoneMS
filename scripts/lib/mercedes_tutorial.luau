@@ -25,7 +25,9 @@ function tutorial.battle(user: User, step: number)
     if user.instanceId == 0 then
         user:createInstance("mercedes_tutorial", fields.battle)
     end
-    direction.begin(user, { lock = false })
+    if step == 0 then
+        direction.begin(user, { lock = false })
+    end
     direction.talk(user, { battleLines[step + 1] })
     if step == 5 then
         direction.finish(user)
