@@ -43,7 +43,7 @@ constexpr auto kGrenadeExplosions = std::to_array<GrenadeExplosion>({
      .keyed = true},
     {.grenade = skill::SkillId::kLuminous4MorningStar1201,
      .explosion = skill::SkillId::kLuminous4MorningStar211,
-     .keyed = false},
+     .keyed = true},
 });
 
 struct GrenadeChain {
