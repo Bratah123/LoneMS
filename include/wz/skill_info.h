@@ -401,6 +401,10 @@ class SkillEntry {
   }
   // addAttack/skill, ADDATTACKINFO +4 (CSkillInfo::LoadAddAttack 0xCC8F50)
   [[nodiscard]] int32_t add_attack_skill() const { return add_attack_skill_; }
+  // addAttack/skill then addAttack/skillPlus/0..n, CAddAttackAfterSkill list
+  [[nodiscard]] std::span<const int32_t> add_attack_skills() const {
+    return add_attack_skills_;
+  }
   // addAttack/type, ADDATTACKINFO +40 (DoActiveAddAttackAfterSkill 0x1557640)
   [[nodiscard]] int32_t add_attack_type() const { return add_attack_type_; }
   // addAttack/isAuto, ADDATTACKINFO +44: the client fires it, no key press
@@ -518,6 +522,7 @@ class SkillEntry {
   std::span<const AdditionPsdOffset> addition_weapon_psd_;
   std::span<const int32_t> target_mobs_;
   std::span<const int32_t> weapons_;
+  std::span<const int32_t> add_attack_skills_;
 };
 
 inline int32_t SkillLevelData::Get(SkillField field) const {
@@ -678,6 +683,7 @@ class SkillInfo {
   std::vector<AdditionPsdOffset> addition_psds_;
   std::vector<int32_t> target_mobs_;
   std::vector<int32_t> weapons_;
+  std::vector<int32_t> add_attack_skills_;
   SkillInfoStats stats_;
   std::vector<MobSkillEntry> mob_skills_;
   std::vector<MobSkillLevelData> mob_skill_levels_;

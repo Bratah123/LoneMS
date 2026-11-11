@@ -10,9 +10,11 @@
 #include <span>
 #include <tuple>
 
+#include "game/combat/combat.h"
 #include "game/constants/skill_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/user_pool.h"
+#include "game/mob/mob.h"
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_handler.h"
@@ -304,6 +306,40 @@ LONEMS_SKILL_HANDLER(SkillId::kPirateDash) {
 
 // DoActiveSkill_BoundJump 0x1548520 sends it once per jump chain
 LONEMS_SKILL_HANDLER(SkillId::kPirateOctopush) {}
+
+void SetWhalerPotion(user::User& user, const wz::SkillEntry& skill,
+                     const int32_t level) {
+  const wz::SkillLevelData data = skill.GetLevelData(level);
+  const stat::TemporaryStatClock::time_point now =
+      stat::TemporaryStatClock::now();
+  const std::array entries = {
+      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieMHPR, data.x(),
+                             skill, level, now),
+      MakeSkillTemporaryStat(CharacterTemporaryStat::kAsrR, data.y(), skill,
+                             level, now),
+      MakeSkillTemporaryStat(CharacterTemporaryStat::kTerR, data.v(), skill,
+                             level, now),
+      MakeSkillTemporaryStat(CharacterTemporaryStat::kDamageReduce, data.w(),
+                             skill, level, now),
+  };
+  user.SetTemporaryStat(entries);
+}
+
+void StunHitMobsOnHcProp(const user::User& user,
+                         const combat::AttackResult& result,
+                         const int32_t skill_id,
+                         const wz::SkillLevelData& data) {
+  if (data.hc_time() <= 0 || data.hc_prop() <= 0) {
+    return;
+  }
+  const mob::MobTemporaryStatEntry stun{
+      .stat = mob::MobStatFlag::kStun,
+      .value = kSkillMobStatusActive,
+      .reason = skill_id,
+      .expire =
+          field::FieldClock::now() + std::chrono::seconds(data.hc_time())};
+  SetHitMobStatus(user, result, std::span(&stun, 1), data.hc_prop(), false);
+}
 
 void ShowSkillAffected(user::User& user, const int32_t skill_id,
                        const int32_t level) {

@@ -232,22 +232,8 @@ LONEMS_SKILL_HANDLER(SkillId::kCaptainJollyRoger) {
   user.SetTemporaryStat(entries);
 }
 
-// Its text: max HP x%, ASR y, elemental resistance v, damage taken -w%
 LONEMS_SKILL_HANDLER(SkillId::kCaptainWhalerPotion) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieMHPR, data.x(),
-                             skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kAsrR, data.y(), skill,
-                             level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kTerR, data.v(), skill,
-                             level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kDamageReduce, data.w(),
-                             skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
+  SetWhalerPotion(user, skill, level);
 }
 
 }  // namespace lonems::game::skill

@@ -16,6 +16,8 @@
 #include "game/android/android.h"
 #include "game/android/android_info.h"
 #include "game/character/character_stat.h"
+#include "game/character/core_aura/core_aura.h"
+#include "game/constants/core_aura_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/user_pool.h"
 #include "game/inventory/inventory.h"
@@ -33,6 +35,8 @@
 #include "server/channel/channel_server.h"
 #include "user/user.h"
 #include "util/ascii.h"
+#include "util/rng.h"
+#include "util/time.h"
 #include "world/friends/friend_service.h"
 #include "world/trunk/trunk.h"
 #include "wz/item_info.h"
@@ -133,6 +137,67 @@ LONEMS_COMMAND(
   }
   context.Reply("Shown at ({}, {}), foothold {}, item sn {}.", android->place.x,
                 android->place.y, android->place.foothold, android->item_sn);
+}
+
+LONEMS_COMMAND(
+    "coreaura", kTester, "[roll <grade> [variation] | expire | rank <rank>]",
+    "Shows the Core Aura, rerolls it, expires it or sets its rank.") {
+  user::User& user = context.user();
+  const std::span<const std::string_view> args = context.args();
+  const game::character::CoreAura& aura = user.character_data().ex().core_aura;
+  const auto show = [&context](const game::character::CoreAura& shown) {
+    context.Reply(
+        "Core Aura rank {}, cap {}: PAD {} DEX {} LUK {} MAD {} INT {} STR {}, "
+        "{} s left, locked {}.",
+        shown.level, shown.stat_max, shown.pad, shown.dex, shown.luk, shown.mad,
+        shown.int_, shown.str,
+        (shown.date_expire - util::NowUnixMillis()) / util::kMillisPerSecond,
+        shown.expire_extended);
+  };
+  if (args.empty()) {
+    show(aura);
+    return;
+  }
+  util::Rng* rng = user.field() != nullptr ? user.field()->rng() : nullptr;
+  const int64_t now = util::NowUnixMillis();
+  game::character::CoreAura changed = aura;
+  if (args[0] == "roll" && (args.size() == 2 || args.size() == 3) &&
+      rng != nullptr) {
+    const std::optional<int32_t> grade = ParseNumber<int32_t>(args[1]);
+    const std::optional<int32_t> variation =
+        args.size() == 3 ? ParseNumber<int32_t>(args[2]) : grade;
+    if (!grade || !variation) {
+      context.Reply("Usage: !coreaura roll <grade> [variation].");
+      return;
+    }
+    const auto rolled = game::character::PlanCoreAuraReconfigure(
+        aura, user.character_data().character_stat().level,
+        game::character::IsJettFullCoreWorn(user.character_data()),
+        {.grade = *grade, .level_variation = *variation}, now, *rng);
+    if (!rolled) {
+      context.Reply("Refused: {}.",
+                    game::character::CoreAuraErrorName(rolled.error()));
+      return;
+    }
+    changed = *rolled;
+  } else if (args[0] == "expire" && args.size() == 1) {
+    changed.date_expire = now;
+  } else if (args[0] == "rank" && args.size() == 2) {
+    const std::optional<int32_t> rank = ParseNumber<int32_t>(args[1]);
+    if (!rank || *rank < 0 || *rank > game::constants::kCoreAuraMaxRank) {
+      context.Reply("Usage: !coreaura rank <0-{}>.",
+                    game::constants::kCoreAuraMaxRank);
+      return;
+    }
+    changed.level = *rank;
+    changed.stat_max = game::character::GetCoreAuraStatCap(*rank);
+  } else {
+    context.Reply(
+        "Usage: !coreaura [roll <grade> [variation] | expire | rank <rank>].");
+    return;
+  }
+  user.SetCoreAura(changed, true);
+  show(changed);
 }
 
 LONEMS_COMMAND("honor", kTester, "<amount>",

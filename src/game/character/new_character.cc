@@ -157,6 +157,8 @@ constexpr uint32_t kDemonStartFieldId = 931050310;
 constexpr uint32_t kKaiserStartFieldId = 940001000;
 // Map.wz Forest of Beginning 1, where Kimu 1102101 starts quest 20820
 constexpr uint32_t kCygnusStartFieldId = 130030000;
+// Map.wz Scene Change 1, onUserEnter np_tuto_0_0_before (the Hectare prelude)
+constexpr uint32_t kJettStartFieldId = 552000060;
 // Skill.wz 1000.img Noblesse skills a new Cygnus Knight holds at creation
 constexpr auto kCygnusCreationSkills = std::to_array<skill::SkillId>({
     skill::SkillId::kNoblesseElementalSlash,
@@ -197,6 +199,9 @@ uint32_t GetStartFieldId(const NewCharacterPlan& plan) {
   }
   if (plan.job == job::JobId(job::Job::kNoblesse)) {
     return kCygnusStartFieldId;
+  }
+  if (plan.job == job::JobId(job::Job::kJett)) {
+    return kJettStartFieldId;
   }
   if (plan.job != job::JobId(job::Job::kNovice)) {
     return kNewCharacterFieldId;

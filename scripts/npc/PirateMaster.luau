@@ -1,6 +1,7 @@
 --!strict
 -- Kyrin (1090000), The Nautilus
 local advancement = require("lib/job_advancement")
+local jett = require("lib/jett")
 
 advancement.jobInstructor(npc, user, {
 	greeting = "Train hard. A Pirate's courage is earned.",
@@ -14,4 +15,5 @@ advancement.jobInstructor(npc, user, {
 		secondJobQuest = 1427,
 		secondJobTests = { 1428 },
 	},
+	jett = jett.atKyrin,
 })

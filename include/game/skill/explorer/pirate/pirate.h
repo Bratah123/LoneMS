@@ -3,6 +3,7 @@
 
 #include <cstdint>
 
+#include "game/combat/combat.h"
 #include "game/field/field.h"
 #include "game/skill/skill_id.h"
 #include "net/packets/user/user_packet.h"
@@ -54,6 +55,15 @@ void CastDoubleDown(user::User& user, const wz::SkillEntry& skill,
 // The Cannoneer's, which has no hypers
 void CastDoubleDown(user::User& user, const wz::SkillEntry& skill,
                     int32_t level);
+
+// Whaler's Potion's text: max HP x%, ASR y, resistance v, damage taken -w%
+void SetWhalerPotion(user::User& user, const wz::SkillEntry& skill,
+                     int32_t level);
+
+// Stun on hcProp for hcTime s, the keys the skill's String.wz text names
+void StunHitMobsOnHcProp(const user::User& user,
+                         const combat::AttackResult& result, int32_t skill_id,
+                         const wz::SkillLevelData& data);
 
 }  // namespace lonems::game::skill
 

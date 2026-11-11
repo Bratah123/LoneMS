@@ -111,6 +111,7 @@
 #include "net/packets/user/temporary_stat_packet.h"
 #include "net/packets/user/user_packet.h"
 #include "net/packets/user/user_remote_packet.h"
+#include "net/packets/wvs_context/bohab_manager_packet.h"
 #include "net/packets/wvs_context/buy_limit_packet.h"
 #include "net/packets/wvs_context/character_potential_packet.h"
 #include "net/packets/wvs_context/cube_packet.h"
@@ -343,6 +344,8 @@ void User::OnEnterField(game::field::Field& field, const uint32_t field_id,
   damage_replay_.set_next_attack_critical(false);
   // CField::Init reruns ValidateStat, and item options depend on the field
   const util::ScopedFlag entering(entering_field_);
+  // A first SetField of the session carries the aura, a later one does not
+  RefreshCoreAura(character_data_sent_);
   RecalcStats(game::stat::StatLayer::kPassiveSkill);
 }
 
@@ -704,6 +707,161 @@ void User::RecalcStatsForLevelChange(const uint8_t old_level) {
       game::skill::GetLinkedSkillLevelup(stat.job, stat.sub_job, stat.level);
   RecalcStats(tier_changed ? game::stat::StatLayer::kPassiveSkill
                            : game::stat::StatLayer::kBasic);
+  RefreshCoreAura(character_data_sent_);
+}
+
+void User::RefreshCoreAura(const bool send) {
+  util::Rng* rng = field_ != nullptr ? field_->rng() : nullptr;
+  if (rng == nullptr || character_data_ == nullptr) {
+    return;
+  }
+  const std::optional<game::character::CoreAura> refreshed =
+      game::character::PlanCoreAuraRefresh(
+          character_data_->ex().core_aura,
+          character_data_->character_stat().level,
+          game::character::HasCoreAuraSkill(*character_data_),
+          util::NowUnixMillis(), *rng);
+  if (!refreshed) {
+    return;
+  }
+  util::LogInfo("[Item] {} Core Aura refreshed to rank {}", character_id_,
+                refreshed->level);
+  SetCoreAura(*refreshed, send);
+}
+
+void User::SetCoreAura(const game::character::CoreAura& aura, const bool send) {
+  character_data_->mutable_ex().core_aura = aura;
+  RecalcStats(game::stat::StatLayer::kBasic);
+  MarkDirty();
+  if (send) {
+    socket_->SendPacket(
+        net::packets::wvs_context::BohabManagerCharacterDataResult(
+            *character_data_));
+  }
+}
+
+void User::OnJettCoreRequest(const game::character::JettCoreRequest kind,
+                             const uint32_t slot) {
+  using game::character::JettCoreRequest;
+  using game::inventory::InventoryType;
+  const auto refuse = [&](const std::string_view why) {
+    util::LogWarn("[Item] {} Core Aura request {} at slot {} refused: {}",
+                  character_id_, std::to_underlying(kind), slot, why);
+    socket_->SendPacket(
+        net::packets::wvs_context::BohabManagerCharacterDataFailed());
+  };
+  util::Rng* rng = field_ != nullptr ? field_->rng() : nullptr;
+  if (rng == nullptr || dead()) {
+    refuse("not alive in a field");
+    return;
+  }
+  const auto in_group = [kind](const int32_t id) {
+    switch (kind) {
+      case JettCoreRequest::kReconfigure:
+        return game::item::IsJettCoreDustItem(id);
+      case JettCoreRequest::kSolidify:
+        return game::item::IsJettCoreSolidifierItem(id);
+      case JettCoreRequest::kRotate:
+        return game::item::IsJettCoreShifterItem(id);
+    }
+    return false;
+  };
+  // The u32 names no tab: a dust may be a Use item or a cash one
+  std::optional<InventoryType> tab;
+  int32_t item_id = 0;
+  bool ambiguous = false;
+  for (const InventoryType type :
+       {InventoryType::kConsume, InventoryType::kCash}) {
+    const game::inventory::Inventory& inventory =
+        character_data_->inventory(type);
+    if (slot < 1 || slot > inventory.slot_count()) {
+      continue;
+    }
+    const game::inventory::InventoryItem* held =
+        inventory.Find(static_cast<int16_t>(slot));
+    if (held != nullptr && in_group(game::item::Base(held->item).item_id)) {
+      ambiguous = tab.has_value();
+      tab = type;
+      item_id = game::item::Base(held->item).item_id;
+    }
+  }
+  if (ambiguous) {
+    refuse("an item of the request's group at the slot in both tabs");
+    return;
+  }
+  const wz::ItemTemplate* item =
+      tab ? wz::ItemInfo::Get().GetItem(item_id) : nullptr;
+  if (!tab || item == nullptr) {
+    refuse("no item of the request's group at the slot");
+    return;
+  }
+  const CharacterStat& stat = character_data_->character_stat();
+  if (!game::character::HasCoreAuraSkill(*character_data_)) {
+    refuse("no Core Aura skill");
+    return;
+  }
+  // The three senders from 0x16BC44C check the job the same way
+  if (!game::job::IsJobLine(stat.job, game::job::Job::kJett2) &&
+      stat.job != game::job::JobId(game::job::Job::kJett)) {
+    refuse("not a Jett");
+    return;
+  }
+  const int64_t now = util::NowUnixMillis();
+  const std::optional<game::character::CoreAura> refreshed =
+      game::character::PlanCoreAuraRefresh(character_data_->ex().core_aura,
+                                           stat.level, true, now, *rng);
+  const game::character::CoreAura current =
+      refreshed ? *refreshed : character_data_->ex().core_aura;
+  std::expected<game::character::CoreAura, game::character::CoreAuraError>
+      planned = std::unexpected(game::character::CoreAuraError::kNoAura);
+  switch (kind) {
+    case JettCoreRequest::kReconfigure:
+      planned = game::character::PlanCoreAuraReconfigure(
+          current, stat.level,
+          game::character::IsJettFullCoreWorn(*character_data_),
+          {.grade = item->shared_stat_cost_grade(),
+           .level_variation = item->level_variation()},
+          now, *rng);
+      break;
+    case JettCoreRequest::kSolidify:
+      planned = game::character::PlanCoreAuraSolidify(
+          current,
+          {.add_seconds = item->add_time(),
+           .max_days = item->max_days(),
+           .extend_limit = item->extend_limit() != 0},
+          now);
+      break;
+    case JettCoreRequest::kRotate:
+      planned = game::character::PlanCoreAuraRotate(current);
+      break;
+  }
+  if (!planned) {
+    if (refreshed) {
+      util::LogWarn("[Item] {} Core Aura item {} refused after a refresh: {}",
+                    character_id_, item_id,
+                    game::character::CoreAuraErrorName(planned.error()));
+      SetCoreAura(*refreshed, true);
+      return;
+    }
+    refuse(game::character::CoreAuraErrorName(planned.error()));
+    return;
+  }
+  const std::expected<game::inventory::InventoryChange,
+                      game::inventory::InventoryError>
+      used = game::inventory::PlanUse(
+          *character_data_, *tab, static_cast<int16_t>(slot), item_id, 1, now);
+  if (!used) {
+    refuse("the item cannot be used");
+    return;
+  }
+  ApplyInventoryChange(*used, false);
+  util::LogInfo(
+      "[Item] {} Core Aura item {}: rank {}, PAD {} DEX {} LUK {} MAD {} INT "
+      "{} STR {} of {}",
+      character_id_, item_id, planned->level, planned->pad, planned->dex,
+      planned->luk, planned->mad, planned->int_, planned->str,
+      planned->stat_max);
+  SetCoreAura(*planned, true);
 }
 
 uint64_t User::AutoAssignBeginnerAp() const {

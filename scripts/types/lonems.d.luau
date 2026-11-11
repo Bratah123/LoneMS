@@ -308,6 +308,7 @@ declare class User
     function validLooks(self, ids: {number}): {number}
     function warp(self, fieldId: number, portal: (number | string)?): never
     function wearNewEquip(self, itemId: number): boolean
+    function wornItemFor(self, itemId: number): number
     function wp(self): number
     function zeroInfo(self): { beta: boolean, subHp: number, subMp: number, subMaxHp: number, subMaxMp: number }
     function zeroWeaponTier(self): number

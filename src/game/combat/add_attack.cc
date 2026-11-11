@@ -1,10 +1,12 @@
 #include "game/combat/add_attack.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <tuple>
 #include <utility>
@@ -13,6 +15,7 @@
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
 #include "game/job/job.h"
+#include "game/skill/skill_event.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/basic_stat.h"
 #include "user/user.h"
@@ -27,6 +30,31 @@ namespace {
 // The SkillValues of the chain's first skill: the hit allowed next, and until
 constexpr size_t kAddAttackSkillValue = 0;
 constexpr size_t kAddAttackDeadlineValue = 1;
+
+// A chain key holds either the pair above or this parent and deadline
+constexpr size_t kFollowUpParentValue = 0;
+constexpr size_t kFollowUpDeadlineValue = 1;
+constexpr int64_t kNoFollowUpParent = 0;
+
+struct AddAttackSwap {
+  skill::SkillId follow_up;
+  std::array<int32_t, 2> sent;
+};
+// 0x15577D7: a picked 5710025 goes out as 5710026 (Up) or 5710024 (Down)
+constexpr auto kAddAttackSwaps = std::to_array<AddAttackSwap>({
+    {.follow_up = skill::SkillId::kUnknownJett3Skill25,
+     .sent = {skill::SkillIdValue(skill::SkillId::kUnknownJett3Skill26),
+              skill::SkillIdValue(skill::SkillId::kUnknownJett3Skill24)}},
+});
+
+[[nodiscard]] bool IsListedFollowUp(const wz::SkillEntry& parent,
+                                    const int32_t skill_id) {
+  return std::ranges::any_of(
+      parent.add_attack_skills(), [skill_id](const int32_t follow_up) {
+        return follow_up == skill_id ||
+               std::ranges::contains(AddAttackSwaps(follow_up), skill_id);
+      });
+}
 
 // is_hidden_skill 0xC6D590: a root of job branch 25, or the beginner 2005
 constexpr int32_t kHiddenJobBranch = 25;
@@ -90,6 +118,56 @@ AttackGate TakeAddAttack(user::User& user, const int32_t chain_skill_id,
                       .reason = "follow-up hit after its window"};
   }
   return AttackGate{.result = AttackGateResult::kAllowFree, .reason = {}};
+}
+
+std::span<const int32_t> AddAttackSwaps(const int32_t follow_up) {
+  const auto* found =
+      std::ranges::find(kAddAttackSwaps, static_cast<skill::SkillId>(follow_up),
+                        &AddAttackSwap::follow_up);
+  if (found == kAddAttackSwaps.end()) {
+    return {};
+  }
+  return found->sent;
+}
+
+void OpenAddAttackFollowUps(user::User& user, const int32_t chain_skill_id,
+                            const int32_t parent_skill_id,
+                            const std::chrono::milliseconds window) {
+  const wz::SkillEntry* parent = wz::SkillInfo::Get().GetSkill(parent_skill_id);
+  if (parent == nullptr ||
+      parent->add_attack_type() < kAddAttackTypeMeleeNoConsume ||
+      parent->add_attack_type() > kAddAttackTypeMagicNoConsume ||
+      std::ranges::none_of(parent->add_attack_skills(),
+                           [&user](const int32_t follow_up) {
+                             return user.GetLearnedSkill(follow_up).learned();
+                           })) {
+    return;
+  }
+  std::ignore =
+      user.SetSkillValue(chain_skill_id, kFollowUpParentValue, parent_skill_id);
+  std::ignore = user.SetSkillValue(chain_skill_id, kFollowUpDeadlineValue,
+                                   util::NowSteadyMillis() + window.count());
+}
+
+bool TakeAddAttackFollowUp(user::User& user, const int32_t chain_skill_id,
+                           const int32_t skill_id,
+                           const std::chrono::steady_clock::time_point now) {
+  const skill::SkillValues& values = user.skill_values();
+  const int64_t parent_skill_id =
+      values.Get(chain_skill_id, kFollowUpParentValue);
+  if (parent_skill_id == kNoFollowUpParent ||
+      util::SteadyMillis(now) >
+          values.Get(chain_skill_id, kFollowUpDeadlineValue)) {
+    return false;
+  }
+  const wz::SkillEntry* parent =
+      wz::SkillInfo::Get().GetSkill(static_cast<int32_t>(parent_skill_id));
+  if (parent == nullptr || !IsListedFollowUp(*parent, skill_id)) {
+    return false;
+  }
+  std::ignore = user.SetSkillValue(chain_skill_id, kFollowUpParentValue,
+                                   kNoFollowUpParent);
+  return true;
 }
 
 void RegisterPaidGrenade(const int32_t skill_id,

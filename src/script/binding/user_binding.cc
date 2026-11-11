@@ -22,6 +22,7 @@
 #include "game/character/character_stat.h"
 #include "game/character/cosmetic/cosmetic.h"
 #include "game/character/level.h"
+#include "game/character/new_character.h"
 #include "game/constants/android_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_state.h"
@@ -110,8 +111,8 @@ uint16_t CheckQuestId(const ScriptArgs& args, const int index) {
 
 InventoryType CheckInventoryType(const ScriptArgs& args, const int index) {
   const int32_t type = args.CheckInt(index);
-  if (type < static_cast<int32_t>(InventoryType::kEquip) ||
-      type > static_cast<int32_t>(InventoryType::kCash)) {
+  if (std::cmp_less(type, std::to_underlying(InventoryType::kEquip)) ||
+      std::cmp_greater(type, std::to_underlying(InventoryType::kCash))) {
     luaL_argerror(args.state(), index + 1, "inventory type is 1-5");
   }
   return static_cast<InventoryType>(type);
@@ -573,6 +574,20 @@ LONEMS_SCRIPT_METHOD(User, isWearing, "(self, itemId: number) -> boolean") {
                                args.CheckInt(1)));
 }
 
+LONEMS_SCRIPT_METHOD(User, wornItemFor, "(self, itemId: number) -> number") {
+  const CharacterData& character =
+      ResolveUser(self, args.state()).character_data();
+  const auto part = std::to_underlying(game::character::GetBodyPartFromItem(
+      args.CheckInt(1),
+      static_cast<game::character::Gender>(character.character_stat().gender)));
+  const InventoryItem* worn = part > 0
+                                  ? character.inventory(InventoryType::kEquip)
+                                        .Find(static_cast<int16_t>(-part))
+                                  : nullptr;
+  return args.Return(worn != nullptr ? game::item::Base(worn->item).item_id
+                                     : 0);
+}
+
 LONEMS_SCRIPT_METHOD(User, wearNewEquip, "(self, itemId: number) -> boolean") {
   return args.Return(
       ResolveUser(self, args.state()).WearNewEquip(args.CheckInt(1)));
@@ -797,9 +812,9 @@ LONEMS_SCRIPT_METHOD(User, skillLevel, "(self, skillId: number) -> number") {
 }
 
 LONEMS_SCRIPT_METHOD(User, questState, "(self, questId: number) -> number") {
-  return args.Return(static_cast<int32_t>(
+  return args.Return(static_cast<int32_t>(std::to_underlying(
       GetQuestState(ResolveUser(self, args.state()).character_data(),
-                    CheckQuestId(args, 1))));
+                    CheckQuestId(args, 1)))));
 }
 
 LONEMS_SCRIPT_METHOD(User, quest, "(self, questId: number) -> Quest") {
@@ -838,8 +853,8 @@ LONEMS_SCRIPT_PROPERTY(User, guildId, "number") {
 }
 
 LONEMS_SCRIPT_PROPERTY(User, guildGrade, "number") {
-  return args.Return(static_cast<int64_t>(
-      ResolveUser(self, args.state()).guild_membership().grade));
+  return args.Return(static_cast<int64_t>(std::to_underlying(
+      ResolveUser(self, args.state()).guild_membership().grade)));
 }
 
 LONEMS_SCRIPT_METHOD(User, openGuildCreate, "(self) -> ()") {
@@ -886,8 +901,8 @@ LONEMS_SCRIPT_PROPERTY(User, allianceId, "number") {
 }
 
 LONEMS_SCRIPT_PROPERTY(User, allianceGrade, "number") {
-  return args.Return(static_cast<int64_t>(
-      ResolveUser(self, args.state()).guild_membership().alliance_grade));
+  return args.Return(static_cast<int64_t>(std::to_underlying(
+      ResolveUser(self, args.state()).guild_membership().alliance_grade)));
 }
 
 LONEMS_SCRIPT_PROPERTY(User, allianceName, "string") {
@@ -1016,8 +1031,10 @@ LONEMS_SCRIPT_METHOD(
     "(self, inventoryType: number, count: number) -> boolean") {
   const int32_t type = args.CheckInt(1);
   const int32_t count = args.CheckInt(2);
-  if (type < static_cast<int32_t>(game::inventory::InventoryType::kEquip) ||
-      type > static_cast<int32_t>(game::inventory::InventoryType::kEtc)) {
+  if (std::cmp_less(
+          type, std::to_underlying(game::inventory::InventoryType::kEquip)) ||
+      std::cmp_greater(
+          type, std::to_underlying(game::inventory::InventoryType::kEtc))) {
     luaL_argerror(args.state(), args.stack_index(1),
                   "expected an inventory type from 1 to 4");
   }

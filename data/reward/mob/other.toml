@@ -3254,3 +3254,15 @@ id = 9300743  # Master of Disguise, level 10 (spawned for 20850)
 entries = [
   { item = 4033672, min = 1, max = 1, prob = 1000000, quest = 20850 },  # The Lost Treasure
 ]
+
+[[mob]]
+id = 9420568  # Burly Swashbuckler Mack, level 35 (Blue Ore Cave 552000072)
+entries = [
+  { item = 4033251, min = 1, max = 1, prob = 400000, quest = 53237 },  # Blue Ore
+]
+
+[[mob]]
+id = 9420569  # Furnace Ferret, level 60 (Blast Furnace 552000073)
+entries = [
+  { item = 4033252, min = 1, max = 1, prob = 400000, quest = 53239 },  # Fire Ore
+]

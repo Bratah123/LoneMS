@@ -24,6 +24,7 @@
 #include "game/android/android.h"
 #include "game/android/android_info.h"
 #include "game/character/character_data.h"
+#include "game/character/core_aura/core_aura.h"
 #include "game/chat/chat.h"
 #include "game/combat/calc_damage/set_damaged.h"
 #include "game/combat/combat.h"
@@ -828,6 +829,8 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] uint64_t ClampHpMpToMax();
   // Rebuilds from the passive layer when the link level up tier changed
   void RecalcStatsForLevelChange(uint8_t old_level);
+  // PlanCoreAuraRefresh, LP 351 when send and something changed
+  void RefreshCoreAura(bool send);
 
   // CP 222 / 223 / 225. The first two always answer to unlock the client
   void OnAbilityUpRequest(uint64_t flag);
@@ -1281,6 +1284,10 @@ class User : public std::enable_shared_from_this<User> {
   // CWvsContext::SendConsumeHairItemUseRequest 0x1692D40 (CP 292), exclusive
   void OnConsumeHairItemUse(int16_t position, int32_t item_id, bool dress_up,
                             bool android, bool zero_beta);
+  // CP 466 / 467 / 468 with the u32 slot, every path answered with LP 351
+  void OnJettCoreRequest(game::character::JettCoreRequest kind, uint32_t slot);
+  // Stores the aura and rebuilds the stats, LP 351 when send
+  void SetCoreAura(const game::character::CoreAura& aura, bool send);
   // A skin index or a face or hair id on the shown android, LP 505 to all
   [[nodiscard]] bool SetAndroidLook(int32_t id);
 

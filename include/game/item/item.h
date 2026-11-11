@@ -117,6 +117,24 @@ inline constexpr int32_t kItemGroupDivisor = 1'000;
   return type == 2 || type == 3 || type == 4;
 }
 
+// sub_55A110: the dusts CP 466 reconfigures the Core Aura with
+[[nodiscard]] constexpr bool IsJettCoreDustItem(const int32_t item_id) {
+  return item_id / kItemGroupDivisor == 5771 ||
+         item_id / kItemGroupDivisor == 2940;
+}
+
+// sub_55A0E0: the solidifiers CP 467 locks the Core Aura with
+[[nodiscard]] constexpr bool IsJettCoreSolidifierItem(const int32_t item_id) {
+  return item_id / kItemGroupDivisor == 5770 ||
+         item_id / kItemGroupDivisor == 2943;
+}
+
+// sub_55A140: the shifters CP 468 rotates the Core Aura with
+[[nodiscard]] constexpr bool IsJettCoreShifterItem(const int32_t item_id) {
+  return item_id / kItemGroupDivisor == 5772 ||
+         item_id / kItemGroupDivisor == 2945;
+}
+
 // is_pet_item 0x5B1A20
 [[nodiscard]] constexpr bool IsPetItem(const int32_t item_id) {
   return ItemSubType(item_id) == 500;

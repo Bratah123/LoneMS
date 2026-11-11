@@ -11,6 +11,11 @@ local explorerSubJob = 0
 advancement.dualBladeSubJob = 1
 -- CharacterStat sub_job of a Cannoneer, Quest.wz subJobFlags 4
 advancement.cannoneerSubJob = 2
+-- CharacterStat sub_job of a Jett, MakeNewCharacter's race 17
+advancement.jettSubJob = 10
+-- Henesys, Here I Come! (2683): Kyrin sends a new Jett to Athena Pierce, who ends it
+advancement.jettHenesysQuest = 2683
+advancement.jettHenesysGuide = 1012100
 -- Lady Syl, who trains a Dual Blade up to Blade Specialist in the Secret Garden
 advancement.dualBladeInstructor = 1056000
 -- Blade Specialist, the Dual Blade job that takes the Chiefs of El Nath quest 1441
@@ -485,6 +490,8 @@ export type InstructorLine = {
 	dualBlade: boolean?,
 	-- The pirate line: the Cannoneer's own 1st and 2nd job quests
 	cannoneer: CannoneerLine?,
+	-- The pirate line: Kyrin's Jett flow, from lib/jett
+	jett: ((npc: Npc, user: User, greeting: string) -> ())?,
 }
 
 local function offerSecondJobTests(npc: Npc, user: User, greeting: string, talkQuest: number, tests: { number })
@@ -575,10 +582,37 @@ function advancement.cannoneerAtInstructor(npc: Npc, user: User, line: Instructo
 	npc:sayOk(line.greeting)
 end
 
+-- Jett 508 and 570-572, is_jett_job
+function advancement.isJettJob(job: number): boolean
+	return job == 508 or (job >= 570 and job <= 572)
+end
+
+-- A Jett is never offered an explorer job quest: Kyrin and Thunderhammer train it, Athena ends 2683
+function advancement.jettAtInstructor(npc: Npc, user: User, line: InstructorLine)
+	local jett = line.jett
+	if jett ~= nil then
+		jett(npc, user, line.greeting)
+		return
+	end
+	local henesys = user:quest(advancement.jettHenesysQuest)
+	if npc.id == advancement.jettHenesysGuide and henesys.state == island.kStarted then
+		npc:sayNext("Hello, #h0#. I've heard a lot about you from Kyrin. My name is Athena Pierce, and I am the Bowman Instructor here in Henesys. Nice to meet you.")
+		if henesys:complete() then
+			npc:sayOk("I can assure you Henesys is one of the safest towns in Maple World. This would be a good place to stay until you find your feet again.\r\n\r\nLeave through the portal on the right and let Camila guide you through Henesys. Good luck on your journey.")
+		end
+		return
+	end
+	npc:sayOk(line.greeting)
+end
+
 -- An explorer instructor that moves every stage of its class along without the bulb
 function advancement.jobInstructor(npc: Npc, user: User, line: InstructorLine)
 	if user.subJob == advancement.dualBladeSubJob then
 		advancement.dualBladeAtInstructor(npc, user, line)
+		return
+	end
+	if user.subJob == advancement.jettSubJob or advancement.isJettJob(user.job) then
+		advancement.jettAtInstructor(npc, user, line)
 		return
 	end
 	local cannoneer = line.cannoneer

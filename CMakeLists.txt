@@ -140,6 +140,7 @@ add_library(lonems_core OBJECT
     src/game/inventory/inventory.cc
     src/game/inventory/inventory_change.cc
     src/game/inventory/item_sn_allocator.cc
+    src/game/character/core_aura/core_aura.cc
     src/game/character/cosmetic/cosmetic.cc
     src/game/character/inner_ability/inner_ability.cc
     src/game/character/level.cc
@@ -319,6 +320,11 @@ add_library(lonems_core OBJECT
     src/game/skill/explorer/pirate/captain.cc
     src/game/skill/explorer/pirate/gunslinger.cc
     src/game/skill/explorer/pirate/infighter.cc
+    src/game/skill/explorer/pirate/jett.cc
+    src/game/skill/explorer/pirate/jett2.cc
+    src/game/skill/explorer/pirate/jett3.cc
+    src/game/skill/explorer/pirate/jett4.cc
+    src/game/skill/explorer/pirate/jett_chain.cc
     src/game/skill/explorer/pirate/pirate.cc
     src/game/skill/explorer/pirate/valkyrie.cc
     src/game/skill/explorer/pirate/viper.cc
@@ -385,6 +391,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/wvs_context/inventory_handler.cc
     src/net/handlers/wvs_context/android_handler.cc
     src/net/handlers/wvs_context/item_use_handler.cc
+    src/net/handlers/wvs_context/jett_core_handler.cc
     src/net/handlers/wvs_context/item_upgrade_handler.cc
     src/net/handlers/wvs_context/potential_handler.cc
     src/net/handlers/wvs_context/nebulite_handler.cc
@@ -496,6 +503,7 @@ add_library(lonems_core OBJECT
     src/net/packets/field/employee_pool_packet.cc
     src/net/packets/store_bank_dlg/store_bank_packet.cc
     src/net/packets/wvs_context/entrusted_shop_packet.cc
+    src/net/packets/wvs_context/bohab_manager_packet.cc
     src/net/packets/wvs_context/buy_limit_packet.cc
     src/net/packets/stage/stage_packet.cc
     src/net/packets/android/android_packet.cc

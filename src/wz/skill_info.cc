@@ -171,6 +171,27 @@ std::pair<size_t, size_t> LoadWeapons(const WzProperty skill,
   return {start, out.size() - start};
 }
 
+// Skill.wz's longest skillPlus list is 9, after addAttack/skill
+constexpr size_t kMaxAddAttackSkills = 10;
+
+// CAddAttackAfterSkill::SetAddSkill 0x4A7470 picks among these candidates
+std::pair<size_t, size_t> LoadAddAttackSkills(const WzProperty add_attack,
+                                              std::vector<int32_t>& out) {
+  const size_t start = out.size();
+  if (const int32_t first = add_attack.GetInt("skill", 0); first > 0) {
+    out.push_back(first);
+  }
+  for (const WzProperty plus : add_attack["skillPlus"]) {
+    if (out.size() - start >= kMaxAddAttackSkills) {
+      break;
+    }
+    if (const int32_t id = plus.GetInt(0); id > 0) {
+      out.push_back(id);
+    }
+  }
+  return {start, out.size() - start};
+}
+
 constexpr std::array<std::string_view, 6> kNonStatSkillKeys = {
     "action", "ball", "hit", "hs", "maxLevel", "mob"};
 
@@ -275,6 +296,7 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
   std::vector<std::pair<size_t, size_t>> weapon_psd_ranges;
   std::vector<std::pair<size_t, size_t>> target_mob_ranges;
   std::vector<std::pair<size_t, size_t>> skill_weapon_ranges;
+  std::vector<std::pair<size_t, size_t>> add_attack_ranges;
   for (const WzProperty image : skill_wz.root()) {
     for (const WzProperty skill : image["skill"]) {
       const std::optional<int32_t> skill_id = util::ParseInt32(skill.name());
@@ -325,6 +347,8 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
       entry.add_attack_is_auto_ = skill["addAttack"].GetInt("isAuto", 0) != 0;
       entry.add_attack_permit_time_ =
           skill["addAttack"].GetInt("permitTime", 0);
+      add_attack_ranges.push_back(
+          LoadAddAttackSkills(skill["addAttack"], info.add_attack_skills_));
       entry.zero_category_index_ = skill.GetInt("categoryIndex", 0);
 
       const WzProperty req = skill["req"];
@@ -440,6 +464,7 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
   info.addition_psds_.shrink_to_fit();
   info.target_mobs_.shrink_to_fit();
   info.weapons_.shrink_to_fit();
+  info.add_attack_skills_.shrink_to_fit();
   for (size_t i = 0; i < info.entries_.size(); ++i) {
     SkillEntry& entry = info.entries_[i];
     entry.values_ = info.values_.data() + value_offsets[i];
@@ -449,6 +474,9 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
     entry.weapons_ = std::span(info.weapons_)
                          .subspan(skill_weapon_ranges[i].first,
                                   skill_weapon_ranges[i].second);
+    entry.add_attack_skills_ =
+        std::span(info.add_attack_skills_)
+            .subspan(add_attack_ranges[i].first, add_attack_ranges[i].second);
     entry.addition_psd_ =
         std::span(info.addition_psds_)
             .subspan(psd_ranges[i].first, psd_ranges[i].second);
