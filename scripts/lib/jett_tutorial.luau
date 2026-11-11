@@ -55,7 +55,8 @@ tutorial.npc = {
 }
 
 tutorial.item = {
-	coreFragment = 1352300,
+	-- Character.wz reqLevel 10 Fist, the only secondary a v162 Jett can wear
+	basicFist = 1352820,
 }
 
 -- The solo events of the two fields that spawn mobs, returning where Map.wz returnMap does
@@ -293,23 +294,23 @@ function tutorial.openMasterKey(container: Npc, user: User): boolean
 	return true
 end
 
--- Gives the Core Fragment, worn when the tutorial gave the Jett nothing for that slot
-function tutorial.giveCoreFragment(user: User): boolean
-	local fragment = tutorial.item.coreFragment
-	if user:isWearing(fragment) or user:hasItem(fragment) then
+-- Gives the Basic Fist, worn when the secondary slot is empty
+function tutorial.giveBasicFist(user: User): boolean
+	local fist = tutorial.item.basicFist
+	if user:isWearing(fist) or user:hasItem(fist) then
 		return true
 	end
-	if user:wornItemFor(fragment) == 0 and user:wearNewEquip(fragment) then
+	if user:wornItemFor(fist) == 0 and user:wearNewEquip(fist) then
 		return true
 	end
-	return user:exchange({ [fragment] = 1 })
+	return user:exchange({ [fist] = 1 })
 end
 
--- The Nautilus Bunkroom: level 10, the Core Fragment, and QR 53257 so 53256 starts at Kyrin
+-- The Nautilus Bunkroom: level 10, the Basic Fist, and QR 53257 so 53256 starts at Kyrin
 function tutorial.handOff(user: User): boolean
 	tutorial.forgetTutorialSkills(user)
 	tutorial.growTo(user, tutorial.kHandOffLevel)
-	if not tutorial.giveCoreFragment(user) then
+	if not tutorial.giveBasicFist(user) then
 		user:message("Make room in your Equip inventory, then enter the Nautilus Bunkroom again.", "notice")
 		return false
 	end

@@ -106,13 +106,6 @@ jett.event = {
 	barrier = "jett_barrier",
 }
 
--- The fragment each advancement replaces, Character.wz 1352300-1352303
-jett.previousFragment = {
-	[1352301] = 1352300,
-	[1352302] = 1352301,
-	[1352303] = 1352302,
-} :: { [number]: number }
-
 -- The Gaussfield Mark 2-4 of each advancement, by their Character.wz reqLevel 30, 50 and 70
 jett.gun = {
 	[570] = 1492140,
@@ -146,21 +139,13 @@ function jett.enterSolo(user: User, fieldId: number, event: string)
 	end
 end
 
--- Completes the quest (starting it first when needed), swaps the fragment, gives the gun, then the job
-function jett.advance(npc: Npc, user: User, quest: Quest, job: number, fragment: number, cost: { [number]: number }?): boolean
-	local previous = jett.previousFragment[fragment]
+-- Completes the quest, gives the gun, then the job. No Core item since v.152
+function jett.advance(npc: Npc, user: User, quest: Quest, job: number, cost: { [number]: number }?): boolean
 	local gun = jett.gun[job]
-	if previous == nil or gun == nil or user.job ~= previousJob[job] or quest.state == jett.kCompleted then
+	if gun == nil or user.job ~= previousJob[job] or quest.state == jett.kCompleted then
 		return false
 	end
-	local wearing = user:isWearing(previous)
 	local items: { [number]: number } = if cost ~= nil then table.clone(cost) else {}
-	if not wearing then
-		if user:hasItem(previous) then
-			items[previous] = -1
-		end
-		items[fragment] = 1
-	end
 	items[gun] = 1
 	if not user:canExchange(items) then
 		npc:sayOk("Make room in your Equip inventory first. I have something for you.")
@@ -175,9 +160,6 @@ function jett.advance(npc: Npc, user: User, quest: Quest, job: number, fragment:
 		return false
 	end
 	user:exchange(items)
-	if wearing and not user:wearNewEquip(fragment) then
-		user:exchange({ [fragment] = 1 })
-	end
 	if not user:setJob(job) then
 		log(`[Jett] character {user.id} could not become job {job}`)
 	end
@@ -304,7 +286,7 @@ function jett.offerBlueOre(npc: Npc, user: User, quest: Quest)
 	npc:sayOk("Hold on, you can't go just yet.")
 end
 
--- Enhancing the Broken Core (53238): the Blue Ore buys job 570, the second fragment and the Gaussfield Mark 2
+-- Enhancing the Broken Core (53238): the Blue Ore buys job 570 and the Gaussfield Mark 2
 function jett.enhanceBrokenCore(npc: Npc, user: User, quest: Quest)
 	if quest.state == jett.kCompleted or user.job ~= jett.job.jett1 then
 		return
@@ -315,7 +297,7 @@ function jett.enhanceBrokenCore(npc: Npc, user: User, quest: Quest)
 		return
 	end
 	npc:sayNext("Hold still. A little Blue Ore, a dash of lightning, and one experimental barrier...")
-	if not jett.advance(npc, user, quest, jett.job.jett2, 1352301, { [jett.item.blueOre] = -jett.oreCount }) then
+	if not jett.advance(npc, user, quest, jett.job.jett2, { [jett.item.blueOre] = -jett.oreCount }) then
 		return
 	end
 	npc:sayOk(`Your core is brimming with power! I made you a #b#t{jett.gun[jett.job.jett2]}##k while I was at it. Come back when the core starts acting up again.`)
@@ -338,7 +320,7 @@ function jett.offerFireOre(npc: Npc, user: User, quest: Quest)
 	npc:sayOk("Hold on, you can't go just yet.")
 end
 
--- The end of Cracked Core (53239): the Fire Ore buys job 571, the third fragment and the Gaussfield Mark 3
+-- The end of Cracked Core (53239): the Fire Ore buys job 571 and the Gaussfield Mark 3
 function jett.restoreCrackedCore(npc: Npc, user: User, quest: Quest)
 	if quest.state ~= jett.kStarted or user.job ~= jett.job.jett2 then
 		return
@@ -348,7 +330,7 @@ function jett.restoreCrackedCore(npc: Npc, user: User, quest: Quest)
 		return
 	end
 	npc:sayNext("Fire Ore! Now we're talking. Stand back, this is going to get hot...")
-	if not jett.advance(npc, user, quest, jett.job.jett3, 1352302, { [jett.item.fireOre] = -jett.oreCount }) then
+	if not jett.advance(npc, user, quest, jett.job.jett3, { [jett.item.fireOre] = -jett.oreCount }) then
 		return
 	end
 	npc:sayOk(`The core has been fully restored, and it's even more powerful than before! Take this #b#t{jett.gun[jett.job.jett3]}##k too. Now go find Burke and set the record straight!`)
@@ -483,7 +465,7 @@ function jett.finishBunnyBattlers(npc: Npc, user: User, quest: Quest)
 	jett.walkToBurke(user)
 end
 
--- Power Up (53253) at Burke, once the core was found: job 572, Jett's Core and the Gaussfield Mark 4
+-- Power Up (53253) at Burke, once the core was found: job 572 and the Gaussfield Mark 4
 function jett.finishPowerUp(npc: Npc, user: User, quest: Quest)
 	if quest.state ~= jett.kStarted or user.job ~= jett.job.jett3 or user.level < jett.fourthJobLevel then
 		return
@@ -494,7 +476,7 @@ function jett.finishPowerUp(npc: Npc, user: User, quest: Quest)
 	end
 	npc:sayNext("You found it. Good... The core answers only to your family's blood. That's why they needed you alive.")
 	npc:sayNextPrev("I helped them kill the king. I won't ask you to forgive me. Just take the core, and let it make you whole.")
-	if not jett.advance(npc, user, quest, jett.job.jett4, 1352303) then
+	if not jett.advance(npc, user, quest, jett.job.jett4) then
 		return
 	end
 	npc:sayOk(`#bJett's Core#k is complete, and so are you. Take this #b#t{jett.gun[jett.job.jett4]}##k as well. The Black Wings won't give up on the core... so don't you give up the fight.`)

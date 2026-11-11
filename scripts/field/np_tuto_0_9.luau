@@ -1,5 +1,5 @@
 --!strict
--- Nautilus Bunkroom (552000050): the tutorial ends, level 10 and the Core Fragment, then Kyrin talks
+-- Nautilus Bunkroom (552000050): the tutorial ends, level 10 and the Basic Fist, then Kyrin talks
 local tutorial = require("lib/jett_tutorial")
 
 if not tutorial.isTutorialJett(user) then
