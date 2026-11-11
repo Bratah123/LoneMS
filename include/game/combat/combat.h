@@ -12,6 +12,7 @@
 
 #include "game/character/character_data.h"
 #include "game/constants/bonus_attack_constants.h"
+#include "game/constants/combat_constants.h"
 #include "game/constants/skill_constants.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/secondary_stat.h"
@@ -684,6 +685,9 @@ struct KeydownHold {
   std::optional<std::chrono::steady_clock::time_point> released;
   // GetKeydownAttackInterval at the start of the hold
   std::chrono::milliseconds interval{0};
+  std::chrono::steady_clock::time_point steering_updated;
+  std::chrono::steady_clock::duration steering_budget =
+      constants::kKeydownSteeringBurst;
 };
 // get_interval_storm_arrow_skill 0xCE0CC0, 0 for a skill it does not list
 [[nodiscard]] std::chrono::milliseconds GetKeydownAttackInterval(
@@ -846,6 +850,9 @@ struct AttackReach {
   int32_t y = 0;
 };
 [[nodiscard]] AttackReach GetAttackReach(const wz::SkillLevelData& skill);
+// How far a chain skill's next target may stand from an earlier one
+[[nodiscard]] std::optional<AttackReach> GetChainHopReach(
+    int32_t skill_id, const wz::SkillLevelData& skill);
 // TryDoingShootAttack 0x14F1E30 turns these blades' rects to any angle
 [[nodiscard]] bool IsAngledBladeSkill(int32_t skill_id);
 

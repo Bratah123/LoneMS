@@ -1736,6 +1736,29 @@ AttackReach GetAttackReach(const wz::SkillLevelData& skill) {
            std::max(std::abs(skill.lt_y()), std::abs(skill.rb_y()))};
 }
 
+std::optional<AttackReach> GetChainHopReach(const int32_t skill_id,
+                                            const wz::SkillLevelData& skill) {
+  // CMobPool::FindHitMobByChainMoreThanTwo 0xAF3210: x y, up y + 50 or down y
+  constexpr int32_t kChainMoreThanTwoRaiseY = 50;
+  // CMobPool::FindHitMobByChainlightning 0xAF3040: 150 up or down
+  constexpr int32_t kChainLightningHopY = 150;
+  // TryDoingMagicAttack 0x14FE6BC uses 150 when Skill.wz has no y
+  constexpr int32_t kChainLightningDefaultHopX = 150;
+  if (IsSkill(skill_id, skill::SkillId::kLuminous4Reflection)) {
+    return AttackReach{
+        .x = skill.y() + constants::kChainHopSlack,
+        .y = skill.y() + kChainMoreThanTwoRaiseY + constants::kChainHopSlack};
+  }
+  if (IsAnySkill(skill_id, {skill::SkillId::kArchmageThunderColdChainLightning,
+                            skill::SkillId::kEvan10Blaze})) {
+    const int32_t hop_x =
+        skill.y() > 0 ? skill.y() : kChainLightningDefaultHopX;
+    return AttackReach{.x = hop_x + constants::kChainHopSlack,
+                       .y = kChainLightningHopY + constants::kChainHopSlack};
+  }
+  return std::nullopt;
+}
+
 bool IsAngledBladeSkill(const int32_t skill_id) {
   return skill_id == skill::SkillIdValue(
                          skill::SkillId::kZero3GrandRollingCrossBlade) ||

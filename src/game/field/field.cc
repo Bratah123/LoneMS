@@ -642,6 +642,20 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
   // A server atom hits where it flew, and User took the permit it needs
   const bool server_atom = combat::IsServerForceAtomSkill(request.skill_id) ||
                            request.non_target_force_atom;
+  const std::optional<combat::AttackReach> chain_hop =
+      combat::GetChainHopReach(request.skill_id, skill);
+  // A chain's later targets stand near an earlier one, not near the caster
+  std::array<FieldPoint, combat::kMaxAttackTargets> chain_points{};
+  size_t chain_count = 0;
+  const auto in_chain_reach = [&](const mob::Mob& mob) {
+    return chain_hop &&
+           std::ranges::any_of(
+               std::span(chain_points).first(chain_count),
+               [&](const FieldPoint& prior) {
+                 return std::abs(mob.x() - prior.x) <= chain_hop->x &&
+                        std::abs(mob.y() - prior.y) <= chain_hop->y;
+               });
+  };
   // The live targets in reach, relayed and dealt
   combat::AttackRequest accepted = request;
   accepted.target_count = 0;
@@ -667,8 +681,10 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
         mob->GetTemporaryStat(mob::MobStatFlag::kMCounter) != nullptr) {
       counters[counter_count++] = combat::MakeCounterMob(*mob, now);
     }
-    if (!server_atom && (std::abs(mob->x() - origin_x) > reach.x ||
-                         std::abs(mob->y() - origin_y) > reach.y)) {
+    if (!server_atom &&
+        (std::abs(mob->x() - origin_x) > reach.x ||
+         std::abs(mob->y() - origin_y) > reach.y) &&
+        !in_chain_reach(*mob)) {
       util::LogWarn(
           "[Field {}] {} attack on mob {} skipped: mob at ({}, {}), attack "
           "from ({}, {}), reach ({}, {})",
@@ -681,6 +697,7 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
           now);
       continue;
     }
+    chain_points[chain_count++] = FieldPoint{.x = mob->x(), .y = mob->y()};
     combat::FillReplayTarget(replay_targets[accepted.target_count], index, *mob,
                              user.temporary_stats(), input.user.job,
                              user.character_id(), user.fresh_mob_statuses());

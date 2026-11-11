@@ -294,7 +294,7 @@ constexpr std::array kSkillUsePointSkills = {
 
 constexpr std::array kSkillUsePartyBitsSkills = {
     SkillId::kClericHeal, SkillId::kBishopAngelRay,
-    SkillId::kBishopHeavenDoor1055};
+    SkillId::kBishopHeavenDoor1055, SkillId::kLuminous3RayOfRedemption};
 
 constexpr std::array kSkillUseInnerTrailerSkills = {
     SkillId::kClericHeal, SkillId::kPriestDispel,
@@ -1126,6 +1126,7 @@ bool IsTargetMobSkill(const int32_t skill_id) {
 
 bool IsSkillUseWithoutConsume(const int32_t skill_id) {
   return skill_id == SkillIdValue(SkillId::kBishopHeavenDoor1055) ||
+         skill_id == SkillIdValue(SkillId::kLuminous3RayOfRedemption) ||
          skill_id == SkillIdValue(SkillId::kNightWalkerShadowBat) ||
          skill_id == SkillIdValue(SkillId::kViperPowerUnity1055) ||
          skill_id == SkillIdValue(SkillId::kUnknownKanna2Skill10);

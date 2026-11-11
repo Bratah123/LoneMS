@@ -1,5 +1,6 @@
 #include <array>
 #include <chrono>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -7,6 +8,7 @@
 #include "game/combat/attack_handler.h"
 #include "game/constants/luminous_constants.h"
 #include "game/skill/explorer/archer/archer.h"
+#include "game/skill/explorer/magician/cleric.h"
 #include "game/skill/heroes/luminous/luminous.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_event.h"
@@ -15,6 +17,7 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "user/user.h"
+#include "util/time.h"
 
 namespace lonems::game::skill {
 
@@ -78,11 +81,27 @@ LONEMS_SKILL_HANDLER(SkillId::kLuminous3PhoticMeditation) {
   user.SetTemporaryStat(std::span(&meditation, 1));
 }
 
+// TryDoingMagicAttack 0x15035C6 sends its CP 229 heal after this attack
 LONEMS_ATTACK_HANDLER(SkillId::kLuminous3RayOfRedemption) {
-  const stat::LearnedSkill ray = user.GetLearnedSkill(request.skill_id);
-  if (ray.learned()) {
-    user.ApplyPartyHeal(*ray.entry, ray.level, kAllPartyMemberBits, skill.hp());
+  GrantAttackPermit(user, request.skill_id, std::chrono::steady_clock::now());
+}
+
+LONEMS_SKILL_USE_GATE(SkillId::kLuminous3RayOfRedemption) {
+  const int64_t granted =
+      user.skill_values().Get(skill.skill_id(), kAttackPermitValue);
+  const int64_t elapsed = util::NowSteadyMillis() - granted;
+  if (granted <= 0 || elapsed < 0 ||
+      elapsed > constants::kRayOfRedemptionHealWindow.count()) {
+    return std::string_view("no Ray of Redemption attack just before");
   }
+  return std::nullopt;
+}
+
+LONEMS_SKILL_HANDLER(SkillId::kLuminous3RayOfRedemption) {
+  user.ClearSkillValues(skill.skill_id());
+  user.ApplyPartyHeal(skill, level,
+                      request.affected_member_bits.value_or(kNoPartyMemberBits),
+                      skill.GetLevelData(level).hp());
 }
 
 LONEMS_SKILL_COOLTIME(SkillId::kLuminous3DeathScythe) {

@@ -58,6 +58,16 @@ constexpr auto kGrenadeChains = std::to_array<GrenadeChain>({
      .interval = std::chrono::milliseconds{1000}},
 });
 
+struct GrenadeThrowOffset {
+  skill::SkillId grenade;
+  int32_t x;
+};
+// CUserLocal::ThrowGrenade 0x14CC611 adds x in front before the foothold snap
+constexpr auto kGrenadeThrowOffsets = std::to_array<GrenadeThrowOffset>({
+    {.grenade = skill::SkillId::kLuminous4MorningStar1201, .x = 242},
+    {.grenade = skill::SkillId::kFlameWizard4BlazingExtinction1001, .x = 130},
+});
+
 [[nodiscard]] const GrenadeChain* FindGrenadeChain(
     const int32_t chain_skill_id) {
   const auto* const found = std::ranges::find_if(
@@ -104,6 +114,14 @@ int32_t GetGrenadeExplosionSkill(const int32_t skill_id) {
   return found != kGrenadeExplosions.end()
              ? skill::SkillIdValue(found->explosion)
              : 0;
+}
+
+int32_t GetGrenadeThrowOffsetX(const int32_t skill_id) {
+  const auto* const found = std::ranges::find_if(
+      kGrenadeThrowOffsets, [skill_id](const GrenadeThrowOffset& offset) {
+        return skill::SkillIdValue(offset.grenade) == skill_id;
+      });
+  return found != kGrenadeThrowOffsets.end() ? found->x : 0;
 }
 
 int32_t GetGrenadeChainSourceSkill(const int32_t skill_id) {

@@ -29,6 +29,8 @@ inline constexpr int64_t kMobDamagePerLevel = 30;
 // A target farther than this plus the skill's range is out of reach
 inline constexpr int32_t kAttackRangeX = 800;
 inline constexpr int32_t kAttackRangeY = 400;
+// How far past a chain hop's rect a target's position may lie
+inline constexpr int32_t kChainHopSlack = 100;
 
 // A mob farther than this from the user cannot have hit it
 inline constexpr int32_t kHitRangeX = 1000;
@@ -73,6 +75,8 @@ inline constexpr int32_t kRemoteRelaysPerSecond = 20;
 inline constexpr size_t kRemoteRelayDensityPivot = 25;
 inline constexpr int32_t kMinRemoteRelayBurst = 2;
 inline constexpr int32_t kMinRemoteRelaysPerSecond = 2;
+inline constexpr std::chrono::milliseconds kKeydownSteeringStep{30};
+inline constexpr std::chrono::milliseconds kKeydownSteeringBurst{600};
 
 [[nodiscard]] constexpr int32_t EffectiveRemoteRelaysPerSecond(
     const size_t field_users) noexcept {

@@ -2998,7 +2998,11 @@ void User::OnThrowGrenade(const game::combat::ThrowGrenadeRequest& request,
   const std::optional<game::combat::AttackReach> paid =
       proc ? std::nullopt
            : game::combat::TakePaidGrenade(*this, request.skill_id, now);
-  if (std::abs(request.x - position_.x) >
+  const int32_t offset_x =
+      game::combat::GetGrenadeThrowOffsetX(request.skill_id);
+  const int32_t thrown_from_x =
+      position_.x + (request.left ? -offset_x : offset_x);
+  if (std::abs(request.x - thrown_from_x) >
           game::constants::kGrenadeThrowSlack + (paid ? paid->x : 0) ||
       std::abs(request.thrower_y - position_.y) >
           game::constants::kGrenadeThrowSlack) {
@@ -10559,6 +10563,12 @@ void User::OnSkillPrepareRequest(
   if (!game::skill::IsKeydownSkill(request.skill_id)) {
     return;
   }
+  if (keydown_hold_ && !keydown_hold_->released &&
+      keydown_hold_->skill_id == request.skill_id &&
+      now - keydown_hold_->last_request <=
+          game::constants::kKeydownHoldTimeout) {
+    return;
+  }
   const game::skill::RequestSkillLevel resolved =
       ResolveRequestSkillLevel(request.skill_id, request.skill_level, now);
   const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(request.skill_id);
@@ -10605,6 +10615,9 @@ void User::OnSkillPrepareRequest(
   if (item_cost->has_value()) {
     ApplyInventoryChange(**item_cost, false);
   }
+  if (keydown_hold_ && !keydown_hold_->released) {
+    OnSkillCancelRequest(keydown_hold_->skill_id);
+  }
   keydown_hold_ = game::combat::KeydownHold{
       .skill_id = request.skill_id,
       .skill_level = util::ClampToUint8(skill_level),
@@ -10613,7 +10626,8 @@ void User::OnSkillPrepareRequest(
       .attacks = 0,
       .released = std::nullopt,
       .interval =
-          game::combat::GetKeydownAttackInterval(request.skill_id, data)};
+          game::combat::GetKeydownAttackInterval(request.skill_id, data),
+      .steering_updated = now};
   std::ignore = TakeRemoteRelay(now, true);
   field_->user_pool().BroadcastCoalesced(
       net::packets::user_remote::UserSkillPrepare(character_id_, request),
@@ -10622,6 +10636,25 @@ void User::OnSkillPrepareRequest(
   prepared.subject_skill_id = request.skill_id;
   game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kSkillPrepared,
                               prepared);
+}
+
+bool User::TakeKeydownSteering(const std::chrono::steady_clock::time_point now,
+                               const uint8_t records) {
+  if (!keydown_hold_ || keydown_hold_->released) {
+    return false;
+  }
+  auto& hold = *keydown_hold_;
+  hold.steering_budget = std::min<std::chrono::steady_clock::duration>(
+      game::constants::kKeydownSteeringBurst,
+      hold.steering_budget + now - hold.steering_updated);
+  hold.steering_updated = now;
+  const auto cost = game::constants::kKeydownSteeringStep * records;
+  if (cost > hold.steering_budget) {
+    OnSkillCancelRequest(hold.skill_id);
+    return false;
+  }
+  hold.steering_budget -= cost;
+  return true;
 }
 
 void User::OnSkillCancelRequest(const int32_t skill_id) {

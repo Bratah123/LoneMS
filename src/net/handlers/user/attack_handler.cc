@@ -249,7 +249,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserKeyDownAreaMoving) {
       now - hold->last_request > game::constants::kKeydownHoldTimeout ||
       hold->skill_id != game::skill::SkillIdValue(
                             game::skill::SkillId::kLuminous2PressureVoid) ||
-      !client.TakeRemoteRelay(now, false)) {
+      !client.TakeKeydownSteering(now, count)) {
     return;
   }
   field->user_pool().BroadcastCoalesced(
@@ -278,7 +278,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserLaserInfoForRemote) {
   }
   const auto learned = client.GetLearnedSkill(hold->skill_id);
   if (!learned.learned() || !std::cmp_equal(skill_level, learned.level) ||
-      !client.TakeRemoteRelay(now, false)) {
+      !client.TakeKeydownSteering(now, 1)) {
     return;
   }
   field->user_pool().BroadcastCoalesced(

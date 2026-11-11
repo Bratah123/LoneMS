@@ -109,6 +109,9 @@ struct Grenade {
 [[nodiscard]] std::chrono::milliseconds GetRushBombPassInterval(
     int32_t skill_id, int32_t attack_delay);
 
+// How far in front of the thrower CP 257's point starts, 0 for most
+[[nodiscard]] int32_t GetGrenadeThrowOffsetX(int32_t skill_id);
+
 // CGrenade::OnLimitTime 0x8D9B00: the skill its Bomb attacks with, else 0
 [[nodiscard]] int32_t GetGrenadeExplosionSkill(int32_t skill_id);
 [[nodiscard]] bool IsGrenadeExplosionSkill(int32_t skill_id);

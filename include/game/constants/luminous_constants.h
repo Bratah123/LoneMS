@@ -16,6 +16,8 @@ inline constexpr int32_t kLarknessModeValue = 1;
 inline constexpr int32_t kMaxBlessOfDarkness = 3;
 // TEMPORARY_STAT 0xD6FFF0 draws the remaining Shadow Shell blocks
 inline constexpr int32_t kShadowShellBlocks = 3;
+// A Ray of Redemption CP 229 heals only this soon after its accepted CP 107
+inline constexpr std::chrono::milliseconds kRayOfRedemptionHealWindow{1000};
 inline constexpr std::chrono::milliseconds kOrbIntervalSlack{200};
 inline constexpr std::chrono::milliseconds kLuminousBattleWindow{6000};
 inline constexpr int32_t kLuminousStartFieldId = 927020080;

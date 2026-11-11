@@ -940,6 +940,8 @@ class User : public std::enable_shared_from_this<User> {
                              std::chrono::steady_clock::time_point now);
   void OnSkillCancelRequest(int32_t skill_id);
   void OnSkillPrepareEnd();
+  [[nodiscard]] bool TakeKeydownSteering(
+      std::chrono::steady_clock::time_point now, uint8_t records);
   // CP 382 / 383 and a CP 230's kClear, run as kComboRequest
   void OnComboRequest(game::skill::ComboRequestKind kind, int32_t skill_id);
   [[nodiscard]] const std::optional<game::combat::KeydownHold>& keydown_hold()
