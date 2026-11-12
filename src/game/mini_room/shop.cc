@@ -80,6 +80,13 @@ void EditNameList(std::vector<std::string>& names, const std::string_view name,
   return item::GetInventoryType(item_id);
 }
 
+[[nodiscard]] bool IsOverLowLevelBuyLimit(const user::User& buyer,
+                                          const int64_t cost) {
+  return buyer.character_data().character_stat().level <=
+             constants::kTradeMoneyLimitLevel &&
+         cost > constants::kLowLevelShopBuyLimit;
+}
+
 }  // namespace
 
 bool MiniRoomPool::IsShopTooClose(const int16_t x, const int16_t y) const {
@@ -185,7 +192,7 @@ void MiniRoomPool::OnCreateShop(user::User& user,
   created->set_position(position.x, position.y);
   Join(*created, user, kOwnerSlot, now);
   util::LogDebug("[MiniRoom] {} created shop {} type {}", user.character_id(),
-                 sn, static_cast<int>(request.type));
+                 sn, std::to_underlying(request.type));
 }
 
 void MiniRoomPool::RefuseShop(user::User& user, const MiniRoom* room,
@@ -366,6 +373,9 @@ std::optional<MiniRoomSave> MiniRoomPool::BuyPersonalShopItem(
   }
   const int64_t cost = listing.price * bundles;
   const int64_t income = cost - GetPersonalShopTax(cost);
+  if (IsOverLowLevelBuyLimit(buyer, cost)) {
+    return refuse(ShopBuyResult::kTradeMoneyLimit, "low level buy limit");
+  }
   if (cost > buyer.character_data().character_stat().money) {
     return refuse(ShopBuyResult::kNoMoney, "buyer money");
   }
@@ -436,6 +446,9 @@ std::optional<MiniRoomSave> MiniRoomPool::BuyEntrustedShopItem(
   }
   const int64_t cost = listing.price * bundles;
   const int64_t income = cost - GetPersonalShopTax(cost);
+  if (IsOverLowLevelBuyLimit(buyer, cost)) {
+    return refuse(ShopBuyResult::kTradeMoneyLimit, "low level buy limit");
+  }
   if (cost > buyer.character_data().character_stat().money) {
     return refuse(ShopBuyResult::kNoMoney, "buyer money");
   }
@@ -727,7 +740,7 @@ std::optional<MiniRoomSave> MiniRoomPool::OnEntrustedClose(
   save.shop = SnapshotEntrustedShop(*room);
   save.shop->remove = empty;
   util::LogInfo("[MiniRoom] {} closed Hired Merchant {} ({})",
-                user.character_id(), room->sn(), static_cast<int>(result));
+                user.character_id(), room->sn(), std::to_underlying(result));
   RemoveEntrustedShop(*room, MiniRoomLeaveReason::kUserRequest);
   return save;
 }
@@ -861,7 +874,7 @@ db::EntrustedShopRows ToRows(const EntrustedShop& shop, const MiniRoom& room,
   row.employer_name.assign(shop.employer_name);
   row.template_id = shop.template_id;
   row.title.assign(room.title());
-  row.state = static_cast<uint8_t>(shop.state);
+  row.state = std::to_underlying(shop.state);
   row.channel = channel;
   row.field_id = field_id;
   row.x = room.x();

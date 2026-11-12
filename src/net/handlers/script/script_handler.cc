@@ -110,18 +110,19 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserScriptMessageAnswer) {
 // CUserLocal::CheckPortal_Collision 0x14D9D40 and HandleUpKeyDown 0x14DA2A0
 // Field key, portal name, then the user's x and y
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserPortalScriptRequest) {
-  const game::field::Field* field = client.field();
-  if (field == nullptr) {
-    return;
-  }
   [[maybe_unused]] const uint8_t field_key = packet.Decode1();
   const std::string_view portal_name = packet.DecodeStr();
   const auto x = static_cast<int16_t>(packet.Decode2());
   const auto y = static_cast<int16_t>(packet.Decode2());
   if (packet.failed()) {
+    client.socket().Close();
     return;
   }
   client.socket().SendPacket(net::packets::wvs_context::SetExclRequestSent());
+  const game::field::Field* field = client.field();
+  if (field == nullptr) {
+    return;
+  }
   const wz::Portal* portal =
       field->field_template().GetPortalByName(portal_name);
   if (portal == nullptr || portal->script.empty() ||

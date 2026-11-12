@@ -868,6 +868,17 @@ constexpr auto kMagicNonUserPointSkills = std::to_array<skill::SkillId>({
     skill::SkillId::kCommon2Orochi,
 });
 
+// TryDoingMeleeAttack 0x14DE890 tail: Getcenter or ptFixedTarget, not GetPos
+constexpr auto kMeleeNonUserPointSkills = std::to_array<skill::SkillId>({
+    skill::SkillId::kKaiser4AncestralProminence,
+    skill::SkillId::kResHybrid4OrbitalCataclysm,
+    skill::SkillId::kBeastTamerTableFlip,
+    skill::SkillId::kBeastTamer2PartyTime,
+    skill::SkillId::kHayatoJrSummerRain,
+    skill::SkillId::kHayato3SweepingSword,
+    skill::SkillId::kHayato4Counterattack,
+});
+
 // TryDoingMagicAttack VM 0x227066B / 0x227078C write keydown for only these
 constexpr auto kMagicKeydownSkills = std::to_array<skill::SkillId>({
     skill::SkillId::kBishopBigBang,
@@ -946,7 +957,7 @@ void DecodeMistTail(net::InPacket& packet, AttackRequest& request) {
   request.erupted_area_count = count;
 }
 
-// TryDoingDropTargetAttack: u8 n, n x (u32 drop, u16), u16, after the dragon
+// sub_15228E0: u8 n, n x (u32 drop, u16 target mask), u16 action delay
 void DecodeSoulShearTail(net::InPacket& packet, AttackRequest& request) {
   constexpr size_t kDropEntryBytes = sizeof(uint32_t) + sizeof(uint16_t);
   if (!IsSoulShearSkill(request.skill_id) || packet.remaining() == 0) {
@@ -959,9 +970,9 @@ void DecodeSoulShearTail(net::InPacket& packet, AttackRequest& request) {
   }
   for (size_t index = 0; index < count; ++index) {
     request.soul_shear_drops[index] = packet.Decode4();
-    [[maybe_unused]] const uint16_t unknown_drop_value = packet.Decode2();
+    [[maybe_unused]] const uint16_t hit_target_mask = packet.Decode2();
   }
-  [[maybe_unused]] const uint16_t unknown_soul_shear_end = packet.Decode2();
+  [[maybe_unused]] const uint16_t action_delay = packet.Decode2();
   request.soul_shear_drop_count = count;
   request.has_soul_shear_drops = !packet.failed();
 }
@@ -1082,7 +1093,10 @@ AttackDecodeResult AttackRequest::Decode(net::InPacket& packet,
   const bool magic_non_user_point =
       type == AttackType::kMagic &&
       ContainsSkill(kMagicNonUserPointSkills, skill_id);
-  if (has_attack_point && !magic_non_user_point &&
+  const bool melee_non_user_point =
+      type == AttackType::kMelee &&
+      ContainsSkill(kMeleeNonUserPointSkills, skill_id);
+  if (has_attack_point && !magic_non_user_point && !melee_non_user_point &&
       !IsScreenCenterAttackSkill(skill_id) && !IsSuperNovaSkill(skill_id) &&
       skill_id != kZeroAirRiotShockWave &&
       GetGrenadeChainSourceSkill(skill_id) == 0) {

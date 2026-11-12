@@ -22,7 +22,7 @@ inline constexpr size_t kMaxNewCharacterSelections = 16;
 inline constexpr size_t kMinCharacterNameLength = 4;
 inline constexpr size_t kMaxCharacterNameLength = 12;
 
-// CLogin::SendNewCharPacket 0x9D51A0 (CP 81), in the client's order
+// CP 73 from the VM in sub_9D3C10 0x9D3C38, in the client's order
 struct NewCharacterRequest {
   std::string name;
   int32_t key_setting_type = 0;

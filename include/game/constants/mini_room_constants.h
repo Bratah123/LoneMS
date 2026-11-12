@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 
 namespace lonems::game::constants {
 
@@ -122,7 +123,7 @@ inline constexpr uint8_t kRandomizedActionSpan = 4;
 [[nodiscard]] constexpr MiniRoomAction NormalizeMiniRoomAction(
     const uint8_t action) {
   for (const MiniRoomAction base : kRandomizedActions) {
-    const auto value = static_cast<uint8_t>(base);
+    const auto value = std::to_underlying(base);
     if (action >= value && action < value + kRandomizedActionSpan) {
       return base;
     }
@@ -327,6 +328,8 @@ inline constexpr int64_t kTradeFeePercent = 5;
 // SP 4773: level 15 and under trade at most 1,000,000 mesos a day
 inline constexpr uint8_t kTradeMoneyLimitLevel = 15;
 inline constexpr int64_t kTradeMoneyDailyLimit = 1'000'000;
+// CPersonalShopDlg::BuyItem 0xBB64D0 sends no buy past this, SP 4773
+inline constexpr int64_t kLowLevelShopBuyLimit = 1'000'000;
 // fieldLimit bit 7 (field+860 < 0) refuses a mini game, SP 595
 inline constexpr int32_t kFieldOptMiniGameLimit = 0x80;
 // CField::SendInviteTradingRoomMsg 0x7ABB60 refuses fields 933xxxxxx

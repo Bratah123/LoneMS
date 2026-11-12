@@ -560,6 +560,8 @@ class User : public std::enable_shared_from_this<User> {
                           std::chrono::steady_clock::time_point now);
   // CField+840, from SetField. CP 85 / 100 / 244 / 245 send it back
   [[nodiscard]] uint8_t field_key() const { return field_key_; }
+  // CWvsContext+0x6948, which only LP 90 OnSetMapTransferKey 0x1663E50 sets
+  [[nodiscard]] uint32_t map_transfer_key() const { return map_transfer_key_; }
 
   [[nodiscard]] const std::optional<script::ConversationHandle>& conversation()
       const {
@@ -2289,6 +2291,7 @@ class User : public std::enable_shared_from_this<User> {
   std::chrono::steady_clock::time_point last_familiar_rename_;
   std::chrono::steady_clock::time_point last_familiar_fatigue_send_;
   uint8_t field_key_ = 0;
+  uint32_t map_transfer_key_ = 0;
   // The field a played Effect.wz scene sends the client to, and from when
   struct ReservedTransfer {
     int32_t field_id = 0;

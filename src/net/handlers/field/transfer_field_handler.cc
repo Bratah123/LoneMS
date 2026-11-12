@@ -21,6 +21,15 @@ namespace {
 constexpr int32_t kTargetFromPortal = -1;
 // CUIBattleRevive 0x11B4040 and CField_Hekaton::Update 0x7FFD00 on death
 constexpr int32_t kTargetDeathReturn = 0;
+// SendTransferFieldRequest VM 0x79CBA1 XORs the target check word with this
+constexpr uint32_t kTransferFieldCheckXor = 0x1B03B5;
+
+// CField::SendTransferFieldRequest 0x79CAB0 reads the id from CUserLocal+0x52DC
+[[nodiscard]] uint32_t TransferFieldCheck(const user::User& user,
+                                          const int32_t target_field) {
+  return static_cast<uint32_t>(target_field) ^ user.map_transfer_key() ^
+         user.character_id() ^ kTransferFieldCheckXor;
+}
 
 void RefuseTransferField(user::User& user) {
   user.socket().SendPacket(net::packets::field::TransferFieldReqIgnored(
@@ -40,7 +49,6 @@ game::revive::ReviveType DecodeReviveType(net::InPacket& packet) {
 void ReturnAfterDeath(ChannelServer& server, user::User& user,
                       const uint8_t field_key, net::InPacket& packet) {
   game::field::Field* field = user.field();
-  [[maybe_unused]] const uint32_t unknown_after_target = packet.Decode4();
   const std::string_view portal_name = packet.DecodeStr();
   const game::revive::ReviveType revive = DecodeReviveType(packet);
   if (packet.failed()) {
@@ -78,7 +86,6 @@ void TransferAfterReservedEffect(ChannelServer& server, user::User& user,
                                  const uint8_t field_key,
                                  const int32_t target_field,
                                  net::InPacket& packet) {
-  [[maybe_unused]] const uint32_t unknown_after_target = packet.Decode4();
   const std::string_view portal_name = packet.DecodeStr();
   if (packet.failed()) {
     user.socket().Close();
@@ -109,13 +116,23 @@ void TransferAfterReservedEffect(ChannelServer& server, user::User& user,
 
 }  // namespace
 
-// CField::SendTransferFieldRequest 0x79CAB0 (layout from a live capture)
+// CField::SendTransferFieldRequest 0x79CAB0
 LONEMS_PACKET_HANDLER(ChannelServer,
                       opcode::Client::kUserTransferFieldRequest) {
   const uint8_t field_key = packet.Decode1();
   const auto target_field = static_cast<int32_t>(packet.Decode4());
+  const uint32_t check = packet.Decode4();
   if (packet.failed()) {
     client.socket().Close();
+    return;
+  }
+  if (check != TransferFieldCheck(client, target_field)) {
+    util::LogWarn(
+        "[{}] Transfer of character {} to field {} refused: check word {:#x}, "
+        "expected {:#x}",
+        server.name(), client.character_id(), target_field, check,
+        TransferFieldCheck(client, target_field));
+    RefuseTransferField(client);
     return;
   }
   game::field::Field* field = client.field();
@@ -138,7 +155,6 @@ LONEMS_PACKET_HANDLER(ChannelServer,
     RefuseTransferField(client);
     return;
   }
-  static_cast<void>(packet.Decode4());
   game::field::TransferFieldRequest request;
   request.field_key = field_key;
   request.portal_name = packet.DecodeStr();
