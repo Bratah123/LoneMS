@@ -10,7 +10,7 @@
 #include <utility>
 
 #include "game/combat/combat.h"
-#include "game/constants/luminous_constants.h"
+#include "game/constants/job/luminous_constants.h"
 #include "game/job/job.h"
 #include "game/job/job_event.h"
 #include "game/skill/explorer/archer/archer.h"

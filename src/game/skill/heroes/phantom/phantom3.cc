@@ -6,7 +6,7 @@
 
 #include "game/combat/add_attack.h"
 #include "game/combat/attack_handler.h"
-#include "game/constants/phantom_constants.h"
+#include "game/constants/job/phantom_constants.h"
 #include "game/skill/explorer/archer/archer.h"
 #include "game/skill/explorer/warrior/warrior.h"
 #include "game/skill/heroes/phantom/phantom.h"

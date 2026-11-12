@@ -12,7 +12,7 @@
 #include "game/character/character_data.h"
 #include "game/combat/calc_damage/calc_damage_pvm.h"
 #include "game/combat/combat.h"
-#include "game/constants/demon_constants.h"
+#include "game/constants/job/demon_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item.h"
 #include "game/job/job.h"

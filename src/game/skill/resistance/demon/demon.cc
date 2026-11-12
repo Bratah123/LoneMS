@@ -8,7 +8,7 @@
 #include <span>
 
 #include "game/combat/combat.h"
-#include "game/constants/demon_constants.h"
+#include "game/constants/job/demon_constants.h"
 #include "game/field/field.h"
 #include "game/job/job.h"
 #include "game/job/job_event.h"

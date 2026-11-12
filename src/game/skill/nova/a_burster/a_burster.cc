@@ -11,7 +11,7 @@
 #include <string_view>
 
 #include "game/combat/combat.h"
-#include "game/constants/a_burster_constants.h"
+#include "game/constants/job/a_burster_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/user_pool.h"
 #include "game/job/job.h"

@@ -235,6 +235,9 @@ constexpr std::array kCooltimeFinalAttacks = {
         .job = job::Job::kArchmageThunderCold,
         .cooltime_skill = SkillId::kArchmageThunderColdBlizzard1007,
         .final_attack = SkillId::kArchmageThunderColdBlizzard14},
+    CooltimeFinalAttack{.job = job::Job::kBMage4,
+                        .cooltime_skill = SkillId::kBMage4DarkGenesis,
+                        .final_attack = SkillId::kUnknownBMage4Skill1011},
 };
 
 // is_teleport_mastery_skill 0xC6B8F0. 0x1E9F9A2 is the sixth, 32111010
@@ -290,7 +293,8 @@ constexpr auto kDistortionFieldSkills = std::to_array<int32_t>({
 constexpr std::array kSkillUsePointSkills = {
     SkillId::kPriestMysticDoor,      SkillId::kPriestHolyFountain,
     SkillId::kNightLordFrailtyCurse, SkillId::kShadowerSmokescreen,
-    SkillId::kBeastTamer3EkaExpress, SkillId::kEvan8RecoveryAura};
+    SkillId::kBeastTamer3EkaExpress, SkillId::kEvan8RecoveryAura,
+    SkillId::kBMage4PartyShield};
 
 constexpr std::array kSkillUsePartyBitsSkills = {
     SkillId::kClericHeal, SkillId::kBishopAngelRay,

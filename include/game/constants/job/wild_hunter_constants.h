@@ -1,5 +1,5 @@
-#ifndef LONEMS_GAME_CONSTANTS_WILD_HUNTER_CONSTANTS_H_
-#define LONEMS_GAME_CONSTANTS_WILD_HUNTER_CONSTANTS_H_
+#ifndef LONEMS_GAME_CONSTANTS_JOB_WILD_HUNTER_CONSTANTS_H_
+#define LONEMS_GAME_CONSTANTS_JOB_WILD_HUNTER_CONSTANTS_H_
 
 #include <chrono>
 #include <cstddef>
@@ -30,4 +30,4 @@ inline constexpr int32_t kMaxJaguarCount = 0x7F;
 
 }  // namespace lonems::game::constants
 
-#endif  // LONEMS_GAME_CONSTANTS_WILD_HUNTER_CONSTANTS_H_
+#endif  // LONEMS_GAME_CONSTANTS_JOB_WILD_HUNTER_CONSTANTS_H_

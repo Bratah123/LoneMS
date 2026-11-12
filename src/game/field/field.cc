@@ -27,7 +27,7 @@
 #include "game/constants/combat_constants.h"
 #include "game/constants/companion_constants.h"
 #include "game/constants/familiar_constants.h"
-#include "game/constants/kanna_constants.h"
+#include "game/constants/job/kanna_constants.h"
 #include "game/constants/monster_book_constants.h"
 #include "game/constants/reward_constants.h"
 #include "game/constants/skill_constants.h"

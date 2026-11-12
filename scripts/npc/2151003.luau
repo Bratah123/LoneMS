@@ -35,7 +35,7 @@ local function welcome(quest: Quest)
 	npc:sayOk("Come see me after you advance as an official member of the Resistance. I will then explain to you the required training and missions you will receive.")
 end
 
--- 23041 ends here with a plain act, then the class's rescue quest (Quest.wz Say 23044)
+-- The class's roundup call ends here with a plain act, then its rescue quest (Quest.wz Say 23043 and 23044)
 local function roundup(row: resistance.ResistanceClass): boolean
 	local call = user:quest(row.fourthJobCall)
 	if call.state == kStarted then
@@ -54,7 +54,7 @@ local function roundup(row: resistance.ResistanceClass): boolean
 		if resistance.offer(npc, rescue, {
 			`We got word that the mad scientist #p{resistance.npc.gelimer}# was creating a new weapon for the Black Wings. {instructor}'s mission was to investigate that weapon.`,
 			`I know for sure that {instructor} successfully entered the Mine disguised as a Black Wing, and even got into the Laboratory where the new weapon is being developed. But we lost all contact shortly after that.`,
-		}, `We never thought someone as skilled as {instructor} could disappear like that. But we can't sit here and do nothing! We must find her. That's where you come in...`, `Yes, I understand your fear. If even {instructor}, your own job instructor, couldn't finish the mission... But I have confidence in you!`) then
+		}, `We never thought someone as skilled as {instructor} could disappear like that. But we can't sit here and do nothing! We must find your instructor. That's where you come in...`, `Yes, I understand your fear. If even {instructor}, your own job instructor, couldn't finish the mission... But I have confidence in you!`) then
 			resistance.talk(npc, {
 				`I won't lie to you. This mission won't be easy. It could even cost you your very life... But I think you're the only one who can rescue {instructor}.`,
 				`What I just gave you is a #t{row.returnScroll}# that allows you to return to our Underground Base. It's valuable and we don't hand them out often, but this is an emergency. Find {instructor} and use this to return to us.`,

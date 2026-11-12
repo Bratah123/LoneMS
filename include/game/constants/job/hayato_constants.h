@@ -1,5 +1,5 @@
-#ifndef LONEMS_GAME_CONSTANTS_HAYATO_CONSTANTS_H_
-#define LONEMS_GAME_CONSTANTS_HAYATO_CONSTANTS_H_
+#ifndef LONEMS_GAME_CONSTANTS_JOB_HAYATO_CONSTANTS_H_
+#define LONEMS_GAME_CONSTANTS_JOB_HAYATO_CONSTANTS_H_
 
 #include <chrono>
 #include <cstdint>
@@ -17,4 +17,4 @@ inline constexpr std::chrono::milliseconds kCounterattackTicketWindow{1000};
 
 }  // namespace lonems::game::constants
 
-#endif  // LONEMS_GAME_CONSTANTS_HAYATO_CONSTANTS_H_
+#endif  // LONEMS_GAME_CONSTANTS_JOB_HAYATO_CONSTANTS_H_

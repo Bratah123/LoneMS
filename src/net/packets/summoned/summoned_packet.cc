@@ -140,4 +140,10 @@ OutPacket SummonedAttackDone(const Summoned& summoned, const bool stuck,
   return packet;
 }
 
+OutPacket SummonedAssistAttackRequest(const Summoned& summoned) {
+  OutPacket packet(opcode::Server::kSummonedAssistAttackRequest);
+  EncodeHeader(packet, summoned);
+  return packet;
+}
+
 }  // namespace lonems::net::packets::summoned

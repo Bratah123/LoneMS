@@ -5,7 +5,7 @@
 
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
-#include "game/constants/demon_constants.h"
+#include "game/constants/job/demon_constants.h"
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/resistance/demon/demon.h"
 #include "game/skill/skill_handler.h"

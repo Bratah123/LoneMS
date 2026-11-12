@@ -12,7 +12,7 @@
 #include <utility>
 
 #include "game/combat/combat.h"
-#include "game/constants/phantom_constants.h"
+#include "game/constants/job/phantom_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/user_pool.h"
 #include "game/job/job.h"

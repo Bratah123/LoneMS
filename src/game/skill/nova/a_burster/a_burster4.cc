@@ -8,7 +8,7 @@
 #include "game/combat/add_attack.h"
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
-#include "game/constants/a_burster_constants.h"
+#include "game/constants/job/a_burster_constants.h"
 #include "game/field/field.h"
 #include "game/job/job.h"
 #include "game/mob/mob.h"

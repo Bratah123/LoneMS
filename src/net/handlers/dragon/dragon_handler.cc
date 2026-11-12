@@ -3,7 +3,7 @@
 #include <span>
 #include <string_view>
 
-#include "game/constants/evan_constants.h"
+#include "game/constants/job/evan_constants.h"
 #include "game/field/field.h"
 #include "game/field/move_path.h"
 #include "game/skill/heroes/evan/evan.h"

@@ -8,7 +8,7 @@
 
 #include "game/combat/add_attack.h"
 #include "game/combat/damage_replay.h"
-#include "game/constants/mercedes_constants.h"
+#include "game/constants/job/mercedes_constants.h"
 #include "game/job/job.h"
 #include "game/job/job_event.h"
 #include "game/skill/skill.h"

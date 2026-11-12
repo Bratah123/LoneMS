@@ -71,6 +71,8 @@ struct AffectedArea {
   int16_t y = 0;
   // AFFECTEDAREA+0x7C, Effect_SkillUse's flip: the owner faced right
   bool flip = false;
+  // AFFECTEDAREA+0x74, the level of the area's hyper skill
+  uint32_t option = 0;
   AffectedAreaClock::time_point created;
   AffectedAreaClock::time_point expires;
   AffectedAreaClock::time_point next_tick;

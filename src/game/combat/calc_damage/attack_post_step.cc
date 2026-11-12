@@ -267,10 +267,6 @@ constexpr std::array kBulletCountHyperSkills = {
                .hyper = SkillId::kCannonShooter4CannonBarrageExtraStrike},
 };
 
-// TryDoingMeleeAttack 0x14E4E5D: the blows ShieldAttack adds lines to
-constexpr std::array kShieldAttackSkills = {
-    SkillId::kBMageTripleBlow, SkillId::kBMage2QuadBlow,
-    SkillId::kBMage3QuintupleBlow, SkillId::kBMage4FinishingBlow};
 // BuckShot cast by these takes Master of the Sword's x (0x14E4D2C)
 constexpr std::array kMasterOfTheSwordBuckShots = {
     SkillId::kSoulFighter2FallingMoon,
@@ -408,19 +404,19 @@ int32_t ApplyBuckShot(const CalcDamageSkillSource& skills,
   return util::MulWrapped(count, times);
 }
 
-// TryDoingMeleeAttack 0x14E4E5D: ShieldAttack under Battle Master
-int32_t AddShieldAttack(const AttackCountInput& input, const int32_t count) {
+// TryDoingMeleeAttack 0x14E4E20: Finishing Blow under Battle Master
+int32_t AddAttackCountX(const AttackCountInput& input, const int32_t count) {
   using stat::CharacterTemporaryStat;
   const stat::TemporaryStats& temporary = *input.temporary;
-  const int32_t shield =
-      temporary.GetValue(CharacterTemporaryStat::kShieldAttack);
+  const int32_t lines =
+      temporary.GetValue(CharacterTemporaryStat::kAttackCountX);
   if (!job::IsJobBranch(input.job, job::Job::kBMage) ||
-      !HasSkill(kShieldAttackSkills, input.skill_id) || shield <= 0 ||
+      !IsSkill(input.skill_id, SkillId::kBMage4FinishingBlow) || lines <= 0 ||
       !IsSkill(temporary.GetReason(CharacterTemporaryStat::kAttackCountX),
                SkillId::kBMage4BattleMaster)) {
     return count;
   }
-  return util::AddWrapped(count, shield);
+  return util::AddWrapped(count, lines);
 }
 
 int32_t GetMeleeAttackCount(const AttackCountInput& input) {
@@ -458,7 +454,7 @@ int32_t GetMeleeAttackCount(const AttackCountInput& input) {
     count = GetAdvancedAttackCountByHyper(skills, input.skill_id, count);
   }
   count = ApplyBuckShot(skills, *input.temporary, count);
-  return AddShieldAttack(input, count);
+  return AddAttackCountX(input, count);
 }
 
 int32_t GetShootAttackCount(const AttackCountInput& input) {
@@ -605,6 +601,14 @@ int32_t GetMaxTargets(const AttackCountInput& input) {
     return 1;
   }
   return GetSkillTargets(*input.entry, input.skill_level, input.target_plus);
+}
+
+// TryDoingMagicAttack 0x14FD8BA: zmin(found mobs, Enrage n % 100)
+int32_t GetEnrageMaxTargets(const AttackCountInput& input) {
+  const int32_t targets = GetMaxTargets(input);
+  const int32_t enrage =
+      input.temporary->GetValue(stat::CharacterTemporaryStat::kEnrage);
+  return enrage == 0 ? targets : std::min(targets, enrage % kEnrageRateScale);
 }
 
 }  // namespace
@@ -786,7 +790,7 @@ AttackCount GetAttackCount(const AttackCountInput& input) {
   // 0x1516350 and 0x15420C0: max(attackCount, 1), no copies, no other step
   if (IsForceAtomAttackSkill(input.skill_id) || input.area_dot) {
     if (input.area_dot) {
-      count.max_targets = GetMaxTargets(input);
+      count.max_targets = GetEnrageMaxTargets(input);
     }
     count.attack_count = input.entry == nullptr
                              ? 1
@@ -868,7 +872,7 @@ AttackCount GetAttackCount(const AttackCountInput& input) {
       break;
   }
   count.lines = GetAttackCountLines(count, count.attack_count);
-  count.max_targets = GetMaxTargets(input);
+  count.max_targets = GetEnrageMaxTargets(input);
   return count;
 }
 

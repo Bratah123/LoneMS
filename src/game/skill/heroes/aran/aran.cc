@@ -11,7 +11,7 @@
 #include "game/character/character_data.h"
 #include "game/combat/active_skill_consume.h"
 #include "game/combat/combat.h"
-#include "game/constants/aran_constants.h"
+#include "game/constants/job/aran_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/mob_pool.h"
 #include "game/item/body_part.h"

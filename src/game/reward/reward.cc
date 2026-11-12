@@ -20,7 +20,7 @@
 #include <utility>
 #include <vector>
 
-#include "game/constants/phantom_constants.h"
+#include "game/constants/job/phantom_constants.h"
 #include "game/constants/reward_constants.h"
 #include "game/item/item.h"
 #include "game/stat/basic_stat.h"

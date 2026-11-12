@@ -50,6 +50,8 @@ struct SummonedCast {
   std::array<std::optional<SummonedPosition>, kMaxSummonsPerCast> positions{};
   // The rect every summon of the cast attacks inside
   std::optional<SummonedBounds> bounds;
+  // The LP 747 level of each, the cast's level when unset
+  std::array<std::optional<uint8_t>, kMaxSummonsPerCast> levels{};
   size_t count = 0;
 
   [[nodiscard]] std::span<const int32_t> ids() const {

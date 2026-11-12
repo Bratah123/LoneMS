@@ -5,7 +5,7 @@
 #include <span>
 #include <utility>
 
-#include "game/constants/kaiser_constants.h"
+#include "game/constants/job/kaiser_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/user_pool.h"
 #include "game/skill/nova/kaiser/kaiser.h"

@@ -144,6 +144,8 @@ std::string_view SkillEventName(const SkillEvent event) {
       return "kMobExplosionStart";
     case SkillEvent::kFlameOrbRequest:
       return "kFlameOrbRequest";
+    case SkillEvent::kSummonedAssistAttackDone:
+      return "kSummonedAssistAttackDone";
     case SkillEvent::kCount:
       break;
   }

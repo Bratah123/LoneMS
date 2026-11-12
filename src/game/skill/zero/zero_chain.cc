@@ -10,7 +10,7 @@
 #include "game/combat/add_attack.h"
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
-#include "game/constants/zero_constants.h"
+#include "game/constants/job/zero_constants.h"
 #include "game/job/job.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"

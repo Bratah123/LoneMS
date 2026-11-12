@@ -21,8 +21,6 @@ constexpr uint32_t kUnknownAffectedAreaElemAttr = 0;
 constexpr uint32_t kUnknownAffectedAreaElemAttrCopy = 0;
 // 0x4C6990 u32 -> AFFECTEDAREA+0x70
 constexpr uint32_t kUnknownAffectedAreaForce = 0;
-// 0x4C6990 u32 -> AFFECTEDAREA+0x74, then its u8 flag -> +0x78
-constexpr uint32_t kUnknownAffectedAreaOption = 0;
 // 0x4C6990 u32 -> CAffectedAreaPool::MakeAffectedAreaLayer 0x4C16E0 arg 3
 constexpr uint32_t kUnknownAffectedAreaSetupArg = 0;
 // 0x4C6990 last u32, read and dropped
@@ -51,8 +49,8 @@ OutPacket AffectedAreaCreated(const game::field::AffectedArea& area) {
   packet.Encode2(static_cast<uint16_t>(area.x));
   packet.Encode2(static_cast<uint16_t>(area.y));
   packet.Encode4(kUnknownAffectedAreaForce);
-  packet.Encode4(kUnknownAffectedAreaOption);
-  packet.Encode1(kUnknownAffectedAreaOption != 0 ? 1 : 0);
+  packet.Encode4(area.option);
+  packet.Encode1(area.option != 0 ? 1 : 0);
   packet.Encode4(kUnknownAffectedAreaSetupArg);
   if (game::skill::IsDistortionFieldSkill(area.skill_id)) {
     packet.Encode1(area.flip ? 1 : 0);

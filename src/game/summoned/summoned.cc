@@ -33,10 +33,6 @@ using skill::SkillId;
 
 // The summons whose LP 747 or requests carry fields not built yet
 constexpr auto kUnsupportedSummonedSkills = std::to_array<SkillId>({
-    SkillId::kBMageCondemnation,
-    SkillId::kBMage2GrimContract,
-    SkillId::kBMage3GrimContractIi,
-    SkillId::kBMage4GrimContractIii,
     SkillId::kMechanic3RockNShock,
 });
 static_assert(std::ranges::is_sorted(kUnsupportedSummonedSkills));

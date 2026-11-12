@@ -330,7 +330,8 @@ constexpr std::array<int32_t, 4> kJettDummyBulletJobs = {
 // TryDoingBonusAttack 0x1513D20 writes LP 723's attack count for this skill
 constexpr int32_t kAnotherBiteSkill =
     skill::SkillIdValue(skill::SkillId::kWildHunterAnotherBite);
-constexpr std::array<int32_t, 1> kBonusAttackSkills = {kAnotherBiteSkill};
+constexpr std::array<int32_t, 2> kBonusAttackSkills = {
+    kAnotherBiteSkill, skill::SkillIdValue(skill::SkillId::kBMage3DarkShock20)};
 // is_wildhunter_riding_shot_skill 0xAA8540
 constexpr std::array<int32_t, 4> kWildhunterRidingShotSkills = {
     skill::SkillIdValue(skill::SkillId::kWildHunterDoubleShot1205),

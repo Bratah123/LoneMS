@@ -1,5 +1,5 @@
-#ifndef LONEMS_GAME_CONSTANTS_MERCEDES_CONSTANTS_H_
-#define LONEMS_GAME_CONSTANTS_MERCEDES_CONSTANTS_H_
+#ifndef LONEMS_GAME_CONSTANTS_JOB_MERCEDES_CONSTANTS_H_
+#define LONEMS_GAME_CONSTANTS_JOB_MERCEDES_CONSTANTS_H_
 
 #include <array>
 #include <chrono>
@@ -33,4 +33,4 @@ inline constexpr std::array kElementalKnights = {
 
 }  // namespace lonems::game::constants
 
-#endif  // LONEMS_GAME_CONSTANTS_MERCEDES_CONSTANTS_H_
+#endif  // LONEMS_GAME_CONSTANTS_JOB_MERCEDES_CONSTANTS_H_

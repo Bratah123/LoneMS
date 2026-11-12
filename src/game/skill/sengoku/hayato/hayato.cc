@@ -11,7 +11,7 @@
 
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
-#include "game/constants/hayato_constants.h"
+#include "game/constants/job/hayato_constants.h"
 #include "game/job/job.h"
 #include "game/job/job_event.h"
 #include "game/quest/quest_demand.h"

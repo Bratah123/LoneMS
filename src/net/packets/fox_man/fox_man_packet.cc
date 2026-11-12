@@ -4,7 +4,7 @@
 #include <span>
 
 #include "game/companion/companion.h"
-#include "game/constants/kanna_constants.h"
+#include "game/constants/job/kanna_constants.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
 

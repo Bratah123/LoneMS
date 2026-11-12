@@ -6,7 +6,7 @@
 
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
-#include "game/constants/jett_constants.h"
+#include "game/constants/job/jett_constants.h"
 #include "game/item/body_part.h"
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/explorer/pirate/pirate.h"

@@ -114,6 +114,27 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kRemove) {
       summoned->skill_id(), game::summoned::SummonedLeaveType::kDefault));
 }
 
+// CSummoned::OnAssistAttackRequest 0xD5FC4B answers every LP 759 with it
+LONEMS_PACKET_HANDLER(ChannelServer,
+                      opcode::Client::kSummonedAssistAttackDone) {
+  const game::field::Field* field = client.field();
+  if (field == nullptr) {
+    return;
+  }
+  const game::field::ObjectId id = packet.Decode4();
+  if (packet.failed() || packet.remaining() != 0) {
+    LogMalformed(server, client, "summon assist attack done");
+    return;
+  }
+  const game::summoned::Summoned* summoned = field->summoned_pool().Find(id);
+  if (summoned == nullptr || summoned->owner_id() != client.character_id()) {
+    util::LogDebug("[{}] {} ends the assist of summon {}, which is not its own",
+                   server.name(), client.character_id(), id);
+    return;
+  }
+  client.OnSummonedAssistAttackDone(*summoned);
+}
+
 // CSummoned::SendAction 0xD48580
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kSummonedAction) {
   game::field::Field* field = client.field();

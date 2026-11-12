@@ -12,7 +12,7 @@
 #include "game/character/character_records.h"
 #include "game/combat/calc_damage/calc_damage.h"
 #include "game/combat/calc_damage/calc_damage_pvm.h"
-#include "game/constants/phantom_constants.h"
+#include "game/constants/job/phantom_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/user_pool.h"
 #include "game/job/job.h"

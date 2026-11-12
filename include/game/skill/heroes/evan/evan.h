@@ -5,7 +5,7 @@
 #include <optional>
 #include <string_view>
 
-#include "game/constants/evan_constants.h"
+#include "game/constants/job/evan_constants.h"
 
 namespace lonems::user {
 class User;

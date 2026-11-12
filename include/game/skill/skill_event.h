@@ -100,6 +100,8 @@ enum class SkillEvent : uint8_t {
   kFlameOrbRequest,
   kTemporaryStatExpiring,
   kSkillPrepared,
+  // CP 509 after the client handled an LP 759, on the summon skill's hooks
+  kSummonedAssistAttackDone,
   kCount,
 };
 

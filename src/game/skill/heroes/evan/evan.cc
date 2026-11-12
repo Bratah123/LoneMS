@@ -6,7 +6,7 @@
 #include <string_view>
 
 #include "game/companion/companion.h"
-#include "game/constants/evan_constants.h"
+#include "game/constants/job/evan_constants.h"
 #include "game/field/field.h"
 #include "game/job/job.h"
 #include "game/job/job_event.h"

@@ -111,6 +111,8 @@ enum class CalcDamageCallSite : uint8_t {
   kSoulShear,
   // TryDoingForceAtomAttack_NonTarget 0x1518205: nMobCount 1, tKeyDown 0
   kNonTargetForceAtom,
+  // CSummoned::TryDoingAttackManual 0xD5B932 on the owner's +0: nAction 0
+  kSummonedManual,
 };
 // The sender of an attack of this type, magic when it calls MDamageForPvM
 [[nodiscard]] CalcDamageCallSite GetCalcDamageCallSite(AttackType type,
@@ -287,6 +289,8 @@ struct ReplaySession {
     const wz::SkillEntry* skill, const AttackCount& count);
 // A melee input of a jaguar CP 503 made into what the jaguar senders pass
 void SetJaguarCallSite(AttackReplayInput& input);
+// A magic input of a death summon CP 503 made into what its sender passes
+void SetSummonedManualCallSite(AttackReplayInput& input);
 
 // The CalcDamageMob of a live mob, its statuses written to storage
 [[nodiscard]] CalcDamageMob MakeLiveCalcDamageMob(

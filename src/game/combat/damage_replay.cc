@@ -68,6 +68,8 @@ constexpr int32_t kJaguarAttackDistance = 0;
 constexpr int32_t kBodyAttackAction = 0;
 // TryDoingBodyAttack pushes tKeyDown 0 at 0x151C2E1 and 0x151C16D
 constexpr int32_t kBodyAttackKeyDown = 0;
+// TryDoingAttackManual 0xD5B932 pushes MDamageForPvM nAction 0
+constexpr int32_t kSummonedManualAction = 0;
 // TryDoingMeleeAttackOnMob 0x152151F pushes nMobCount 1 whatever it hit
 constexpr int32_t kBeastTamerHawkMobCount = 1;
 // TryDoingForceAtomAttack_NonTarget 0x151811A pushes nMobCount 1 per mob
@@ -313,10 +315,11 @@ CalcDamageAttack TargetAttack(const AttackReplayInput& input,
   return attack;
 }
 
-// The jaguar senders pass each target a local bNextAttackCritical of 0
+// The summon senders pass each target a local bNextAttackCritical of 0
 bool TakesLocalNextAttackCritical(const AttackReplayInput& input) {
   // CUserZeroSub 0x1583883 zeroes its own, which only 3110007's indie sets
   return input.site == CalcDamageCallSite::kJaguar ||
+         input.site == CalcDamageCallSite::kSummonedManual ||
          input.request->zero_tag != 0;
 }
 
@@ -874,6 +877,21 @@ void SetJaguarCallSite(AttackReplayInput& input) {
   }
 }
 
+void SetSummonedManualCallSite(AttackReplayInput& input) {
+  input.site = CalcDamageCallSite::kSummonedManual;
+  input.mana_burn.reset();
+  input.attack.action = kSummonedManualAction;
+  input.attack.shadow_partner = false;
+  input.attack.next_attack_critical = false;
+  input.attack.add_attack = false;
+  input.attack.key_down = 0;
+  input.attack.clone_skill_id = 0;
+  input.final_attack_source_skill = 0;
+  if (input.item_option != nullptr) {
+    SetItemOptionTotals(input.user, *input.item_option);
+  }
+}
+
 void RegisterReplayVariants(const int32_t skill_id,
                             const ReplayVariantsFunction function) {
   ReplayVariantsRegistry().push_back(
@@ -1239,6 +1257,19 @@ AttackPostStep MakeAttackPostStep(const AttackReplayInput& input,
             wz::MobInfo::Get().GetMobTemplate(target.mob.template_id)) {
       step.fixed_damage = GetMobFixedDamage(*mob, target.mob.max_hp);
       step.vulnerable = IsVulnerableTo(*mob, request.skill_id);
+    }
+    return step;
+  }
+  if (input.site == CalcDamageCallSite::kSummonedManual) {
+    // TryDoingAttackManual: fixed damage, vulnerable, then 0xD44070's weapon
+    AttackPostStep step;
+    step.hit_count = request.hit_count;
+    if (const wz::MobTemplate* mob =
+            wz::MobInfo::Get().GetMobTemplate(target.mob.template_id)) {
+      step.fixed_damage = GetMobFixedDamage(*mob, target.mob.max_hp);
+      step.vulnerable = IsVulnerableTo(*mob, request.skill_id);
+      step.weapon_refused = mob->weapon() != 0 &&
+                            mob->weapon() != input.magic_input.weapon_item_id;
     }
     return step;
   }

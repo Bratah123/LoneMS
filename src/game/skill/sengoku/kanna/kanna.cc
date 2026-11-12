@@ -10,7 +10,7 @@
 #include "game/character/character_stat.h"
 #include "game/character/non_combat_stat.h"
 #include "game/combat/attack_handler.h"
-#include "game/constants/kanna_constants.h"
+#include "game/constants/job/kanna_constants.h"
 #include "game/field/field.h"
 #include "game/job/job.h"
 #include "game/job/job_event.h"

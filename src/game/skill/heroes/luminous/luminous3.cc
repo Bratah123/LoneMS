@@ -6,7 +6,7 @@
 #include <string_view>
 
 #include "game/combat/attack_handler.h"
-#include "game/constants/luminous_constants.h"
+#include "game/constants/job/luminous_constants.h"
 #include "game/skill/explorer/archer/archer.h"
 #include "game/skill/explorer/magician/cleric.h"
 #include "game/skill/heroes/luminous/luminous.h"

@@ -36,19 +36,19 @@
 #include "game/combat/calc_damage/calc_damage_summon.h"
 #include "game/combat/combat.h"
 #include "game/companion/companion.h"
-#include "game/constants/a_burster_constants.h"
 #include "game/constants/combat_constants.h"
 #include "game/constants/companion_constants.h"
 #include "game/constants/damage_skin_constants.h"
 #include "game/constants/enchant_constants.h"
-#include "game/constants/evan_constants.h"
 #include "game/constants/familiar_constants.h"
 #include "game/constants/field_attack_obj_constants.h"
 #include "game/constants/friend_constants.h"
 #include "game/constants/guild_constants.h"
 #include "game/constants/inner_ability_constants.h"
 #include "game/constants/item_constants.h"
-#include "game/constants/kanna_constants.h"
+#include "game/constants/job/a_burster_constants.h"
+#include "game/constants/job/evan_constants.h"
+#include "game/constants/job/kanna_constants.h"
 #include "game/constants/level_constants.h"
 #include "game/constants/map_transfer_constants.h"
 #include "game/constants/monster_book_constants.h"
@@ -3649,8 +3649,10 @@ void User::CreateCastSummoned(const wz::SkillEntry& skill, const int32_t level,
   for (size_t index = 0; index < picked.ids().size(); ++index) {
     const int32_t skill_id = picked.ids()[index];
     const wz::SkillEntry* summoned = wz::SkillInfo::Get().GetSkill(skill_id);
+    const std::optional<uint8_t> cast_level = picked.levels[index];
+    const int32_t summoned_level = cast_level ? int32_t{*cast_level} : level;
     if (summoned == nullptr || !game::summoned::IsSummonedSkill(skill_id) ||
-        AddSummoned(*summoned, level,
+        AddSummoned(*summoned, summoned_level,
                     picked.positions[index].value_or(request.summon->position),
                     game::summoned::GetDefaultSummonedType(*summoned),
                     picked.bounds) == nullptr) {
@@ -3772,6 +3774,14 @@ void User::OnSummonedRemoved(const game::summoned::Summoned& summoned,
   data.summoned_removed = {.summoned = &summoned, .leave = leave};
   game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kSummonedRemoved,
                               data);
+}
+
+void User::OnSummonedAssistAttackDone(
+    const game::summoned::Summoned& summoned) {
+  game::skill::SkillEventData data;
+  data.subject_skill_id = summoned.skill_id();
+  game::skill::RunSkillEvents(
+      *this, game::skill::SkillEvent::kSummonedAssistAttackDone, data);
 }
 
 void User::OnSummonedDecoyHit(const game::field::SummonedDecoyHit& hit) {
@@ -10782,6 +10792,17 @@ bool User::RequestBonusAttack(const int32_t skill_id,
   }
   bonus_attacks_[bonus_attack_count_++] = ticket;
   return true;
+}
+
+bool User::HasBonusAttackOn(
+    const int32_t skill_id, const uint32_t mob_id,
+    const std::chrono::steady_clock::time_point now) const {
+  return std::ranges::any_of(
+      std::span(bonus_attacks_).first(bonus_attack_count_),
+      [skill_id, mob_id, now](const game::combat::BonusAttackTicket& ticket) {
+        return ticket.skill_id == skill_id && now <= ticket.expires &&
+               std::ranges::contains(ticket.mob_list(), mob_id);
+      });
 }
 
 std::expected<game::combat::BonusAttackTicket, std::string_view>

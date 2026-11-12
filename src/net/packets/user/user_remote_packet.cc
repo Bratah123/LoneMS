@@ -10,7 +10,7 @@
 #include "game/combat/calc_damage/attack_post_step.h"
 #include "game/combat/combat.h"
 #include "game/combat/grenade.h"
-#include "game/constants/evan_constants.h"
+#include "game/constants/job/evan_constants.h"
 #include "game/guild/guild_mark.h"
 #include "game/skill/sengoku/kanna/kanna_combat.h"
 #include "net/opcodes.h"

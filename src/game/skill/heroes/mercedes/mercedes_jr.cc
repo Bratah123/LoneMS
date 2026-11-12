@@ -4,7 +4,7 @@
 #include <tuple>
 
 #include "game/combat/attack_handler.h"
-#include "game/constants/mercedes_constants.h"
+#include "game/constants/job/mercedes_constants.h"
 #include "game/job/job.h"
 #include "game/mob/mob.h"
 #include "game/skill/explorer/explorer.h"

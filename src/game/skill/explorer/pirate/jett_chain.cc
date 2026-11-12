@@ -4,7 +4,7 @@
 #include "game/combat/add_attack.h"
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
-#include "game/constants/jett_constants.h"
+#include "game/constants/job/jett_constants.h"
 #include "game/skill/explorer/pirate/pirate.h"
 #include "game/skill/skill_id.h"
 #include "user/user.h"

@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "game/combat/combat.h"
-#include "game/constants/kanna_constants.h"
+#include "game/constants/job/kanna_constants.h"
 #include "game/field/pool/field_attack_obj_pool.h"
 #include "game/skill/skill.h"
 #include "game/stat/temporary_stat.h"

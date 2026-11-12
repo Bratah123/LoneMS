@@ -6,8 +6,8 @@
 
 namespace lonems::game::constants {
 
-// The most mobs one LP 723 names, the largest jaguar summon info mobCount
-inline constexpr size_t kMaxBonusAttackMobs = 8;
+// TryDoingBonusAttack 0x1513D20 attacks at most 15 of the mobs LP 723 names
+inline constexpr size_t kMaxBonusAttackMobs = 15;
 // How long after LP 723 its CP 105 / 107 is accepted
 inline constexpr std::chrono::milliseconds kBonusAttackTicketWindow{3000};
 // LP 723s answered at once, as an automatic and a skill bite can overlap

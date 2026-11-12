@@ -65,9 +65,7 @@ bool IsReplayedSummonedAttack(const summoned::Summoned& summoned,
   // get_summoned_attack_damage 0xCDE9D0 reads a die attack off the level +456
   const bool die_attack =
       IsSelfDestructSummonedSkill(skill_id) && summoned.die_attack_taken();
-  // Unported: BMage death draws on +0 (0xD5A8D0)
-  return !die_attack && !IsFlameElementalSummonedSkill(skill_id) &&
-         !IsBMageSummonedDeathSkill(skill_id);
+  return !die_attack && !IsFlameElementalSummonedSkill(skill_id);
 }
 
 void FillBlocks(Rand32 rand, std::span<CalcDamageRandoms> blocks) {
@@ -117,15 +115,17 @@ bool DrawsSummonedCalcDamage(const int32_t skill_id,
 }
 
 bool DrawsOwnerCalcDamage(const int32_t summoned_skill_id) {
-  return summoned::IsWildHunterSummonJaguar(summoned_skill_id);
+  return summoned::IsWildHunterSummonJaguar(summoned_skill_id) ||
+         IsBMageSummonedDeathSkill(summoned_skill_id);
 }
 
-AttackRequest MakeJaguarAttackRequest(
-    const summoned::SummonedAttackRequest& request, const uint8_t skill_level) {
+AttackRequest MakeOwnerStreamAttackRequest(
+    const summoned::SummonedAttackRequest& request, const uint8_t skill_level,
+    const AttackType type) {
   static_assert(summoned::kMaxSummonedAttackTargets <= kMaxAttackTargets &&
                 summoned::kMaxSummonedAttackHits <= kMaxAttackHits);
   AttackRequest attack;
-  attack.type = AttackType::kMelee;
+  attack.type = type;
   attack.target_count = request.target_count;
   attack.hit_count = request.hit_count;
   attack.skill_id = request.skill_id;

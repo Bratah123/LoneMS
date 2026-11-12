@@ -33,8 +33,8 @@
 #include "game/combat/summoned_damage_replay.h"
 #include "game/companion/companion.h"
 #include "game/constants/android_constants.h"
-#include "game/constants/evan_constants.h"
 #include "game/constants/friend_constants.h"
+#include "game/constants/job/evan_constants.h"
 #include "game/constants/mini_room_constants.h"
 #include "game/constants/trunk_constants.h"
 #include "game/familiar/familiar.h"
@@ -959,6 +959,10 @@ class User : public std::enable_shared_from_this<User> {
                           std::chrono::milliseconds mob_delay =
                               game::constants::kBonusAttackMobDelay);
   void ClearBonusAttack() { bonus_attack_count_ = 0; }
+  // An open LP 723 of the skill names the mob, its CP 105 / 107 yet to come
+  [[nodiscard]] bool HasBonusAttackOn(
+      int32_t skill_id, uint32_t mob_id,
+      std::chrono::steady_clock::time_point now) const;
   // CP 145 after an accepted skill attack: LP 672 when the final attack procs
   void OnFinalAttackRequest(const game::skill::FinalAttackRequest& request,
                             std::chrono::steady_clock::time_point now);
@@ -1234,6 +1238,8 @@ class User : public std::enable_shared_from_this<User> {
                          game::summoned::SummonedLeaveType leave);
   // CP 504 on an HP decoy: kSummonedHit hooks, then LP 748 at 0 HP
   void OnSummonedDecoyHit(const game::field::SummonedDecoyHit& hit);
+  // CP 509: the summon skill's kSummonedAssistAttackDone hooks
+  void OnSummonedAssistAttackDone(const game::summoned::Summoned& summoned);
   // The summons Field::RemoveUser took out and Field::AddUser puts back
   [[nodiscard]] std::vector<game::summoned::Summoned>& carried_summoned() {
     return carried_summoned_;

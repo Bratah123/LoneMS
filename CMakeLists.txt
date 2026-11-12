@@ -278,6 +278,11 @@ add_library(lonems_core OBJECT
     src/game/skill/nova/kaiser/kaiser2.cc
     src/game/skill/nova/kaiser/kaiser3.cc
     src/game/skill/nova/kaiser/kaiser4.cc
+    src/game/skill/resistance/battle_mage/battle_mage.cc
+    src/game/skill/resistance/battle_mage/bmage1.cc
+    src/game/skill/resistance/battle_mage/bmage2.cc
+    src/game/skill/resistance/battle_mage/bmage3.cc
+    src/game/skill/resistance/battle_mage/bmage4.cc
     src/game/skill/resistance/citizen.cc
     src/game/skill/resistance/wild_hunter/wild_hunter.cc
     src/game/skill/resistance/wild_hunter/wild_hunter2.cc
@@ -370,6 +375,7 @@ add_library(lonems_core OBJECT
     src/game/skill/explorer/warrior/warrior.cc
     src/game/skill/guild/guild_skill.cc
     src/game/skill/instance_table.cc
+    src/game/skill/party_aura.cc
     src/game/skill/riding.cc
     src/game/skill/skill.cc
     src/game/skill/skill_event.cc

@@ -154,6 +154,30 @@ export type ResistanceClass = {
 
 -- One row per Citizen class, keyed by its 1st job; a new class only adds its row
 resistance.classes = {
+	[3200] = {
+		name = "Battle Mage",
+		firstJob = 3200,
+		secondJob = 3210,
+		thirdJob = 3211,
+		fourthJob = 3212,
+		instructor = 2151001,
+		pathQuest = 23011,
+		secondJobCall = 23020,
+		secondJobQuest = 23023,
+		report = 4032737,
+		thirdJobCall = 23030,
+		thirdJobQuest = 23033,
+		fourthJobCall = 23040,
+		rescueQuest = 23043,
+		returnScroll = 4032740,
+		keyCardQuest = 23046,
+		weaponQuest = 23049,
+		surpassQuest = 23052,
+		cave = 931000300,
+		jail = 931000310,
+		lab = 931000320,
+		jailInstructor = 2159110,
+	},
 	[3300] = {
 		name = "Wild Hunter",
 		firstJob = 3300,

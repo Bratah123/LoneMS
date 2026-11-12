@@ -45,6 +45,9 @@ namespace lonems::net::packets::summoned {
 // LP 756, CSummoned::OnAttackDone 0xD47380: stuck follows the mob, else Miss
 [[nodiscard]] OutPacket SummonedAttackDone(
     const game::summoned::Summoned& summoned, bool stuck, uint32_t mob_id);
+// LP 759, CSummonedPool::OnAssistAttackRequest 0xD664F0, to the owner only
+[[nodiscard]] OutPacket SummonedAssistAttackRequest(
+    const game::summoned::Summoned& summoned);
 
 }  // namespace lonems::net::packets::summoned
 

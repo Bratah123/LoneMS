@@ -1,4 +1,4 @@
-#include "game/constants/luminous_constants.h"
+#include "game/constants/job/luminous_constants.h"
 #include "game/field/field.h"
 #include "game/job/job.h"
 #include "game/skill/heroes/luminous/luminous.h"

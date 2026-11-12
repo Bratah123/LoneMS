@@ -1,5 +1,5 @@
-#ifndef LONEMS_GAME_CONSTANTS_A_BURSTER_CONSTANTS_H_
-#define LONEMS_GAME_CONSTANTS_A_BURSTER_CONSTANTS_H_
+#ifndef LONEMS_GAME_CONSTANTS_JOB_A_BURSTER_CONSTANTS_H_
+#define LONEMS_GAME_CONSTANTS_JOB_A_BURSTER_CONSTANTS_H_
 
 #include <array>
 #include <chrono>
@@ -90,4 +90,4 @@ inline constexpr int32_t kPrettyExaltationActive = 1;
 
 }  // namespace lonems::game::constants
 
-#endif  // LONEMS_GAME_CONSTANTS_A_BURSTER_CONSTANTS_H_
+#endif  // LONEMS_GAME_CONSTANTS_JOB_A_BURSTER_CONSTANTS_H_

@@ -7,7 +7,7 @@
 
 #include "game/combat/combat.h"
 #include "game/combat/grenade.h"
-#include "game/constants/evan_constants.h"
+#include "game/constants/job/evan_constants.h"
 #include "game/guild/guild_mark.h"
 #include "net/packet.h"
 

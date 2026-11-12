@@ -11,7 +11,7 @@
 #include <variant>
 
 #include "game/companion/companion.h"
-#include "game/constants/kanna_constants.h"
+#include "game/constants/job/kanna_constants.h"
 #include "game/field/field.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"

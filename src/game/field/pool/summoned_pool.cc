@@ -219,27 +219,35 @@ void BoundSummonedStreamLines(const SummonedReplayContext& context,
   }
 }
 
-// The jaguar senders drew one +0 block per target, all lines in one call
+// The owner stream senders drew one +0 block per target, every line at once
 void BoundOwnerStreamLines(const SummonedReplayContext& context,
                            const combat::AttackDraws& draws,
                            const wz::SkillEntry& entry, const int32_t level,
                            SummonedLineBounds& out) {
   user::User& owner = *context.owner;
   const summoned::SummonedAttackRequest& request = *context.request;
-  const combat::AttackRequest attack =
-      combat::MakeJaguarAttackRequest(request, static_cast<uint8_t>(level));
+  // TryDoingAttackManual 0xD5B932 calls MDamageForPvM, the jaguar PDamage
+  const bool manual =
+      combat::IsBMageSummonedDeathSkill(context.attacker->skill_id());
+  const combat::AttackRequest attack = combat::MakeOwnerStreamAttackRequest(
+      request, static_cast<uint8_t>(level),
+      manual ? combat::AttackType::kMagic : combat::AttackType::kMelee);
   const combat::AttackCount count{.attack_count = context.count.lines,
                                   .lines = context.count.lines,
                                   .max_targets = context.count.max_targets};
   combat::AttackReplayInput input =
       owner.MakeAttackReplayInput(attack, &entry, *context.skills, count);
-  combat::SetJaguarCallSite(input);
+  if (manual) {
+    combat::SetSummonedManualCallSite(input);
+  } else {
+    combat::SetJaguarCallSite(input);
+  }
   const combat::AttackReplay replay = owner.mutable_damage_replay().Resolve(
       draws, input, context.targets, context.now);
   if (const std::optional<combat::DamageMismatch>& mismatch =
           replay.first_mismatch) {
     owner.NotifyDamageMismatch(
-        std::format("jaguar skill {} line {}", request.skill_id,
+        std::format("summon owner stream skill {} line {}", request.skill_id,
                     mismatch->line),
         mismatch->client, mismatch->server,
         static_cast<uint32_t>(replay.mismatched_targets - 1), context.now);
@@ -247,7 +255,8 @@ void BoundOwnerStreamLines(const SummonedReplayContext& context,
   if (replay.skipped != combat::CalcDamageSupport::kExact) {
     owner.NotifyCombatNotice(
         combat::CombatNotice::kNotReplayed,
-        std::format("jaguar skill {} not replayed: {}", request.skill_id,
+        std::format("summon owner stream skill {} not replayed: {}",
+                    request.skill_id,
                     combat::CalcDamageSupportName(replay.skipped)),
         context.now);
   }
@@ -601,6 +610,19 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
     summoned->OnMove(request.summoned_x, request.summoned_y,
                      summoned->foothold(), summoned->move_action());
   }
+  // TryDoingAttackManual 0xD5AC24 aims a death summon from its owner
+  const bool from_owner =
+      combat::IsBMageSummonedDeathSkill(summoned->skill_id());
+  if (from_owner &&
+      !IsWithin(request.user_x, request.user_y, summoned->x(), summoned->y(),
+                constants::kSummonedPositionSlackX,
+                constants::kSummonedPositionSlackY) &&
+      !IsWithin(request.user_x, request.user_y, owner.position().x,
+                owner.position().y, constants::kMovingSummonedOwnerRangeX,
+                constants::kMovingSummonedOwnerRangeY)) {
+    refuse("owner away from the server position");
+    return;
+  }
   const std::span<const summoned::SummonedAttackTarget> targets =
       request.target_list();
   for (size_t index = 0; index < targets.size(); ++index) {
@@ -645,14 +667,17 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
       combat::MakeAttackerStat(owner.character_data(), owner.basic_stat(),
                                owner.secondary_stat(), owner.temporary_stats());
   int64_t max_damage =
-      owner_stream ? GetJaguarMaxDamage(attacker_stat, request.skill_id)
-                   : combat::GetProvisionalMaxDamage(attacker_stat, data);
+      summoned::IsWildHunterSummonJaguar(summoned->skill_id())
+          ? GetJaguarMaxDamage(attacker_stat, request.skill_id)
+          : combat::GetProvisionalMaxDamage(attacker_stat, data);
   // get_summoned_attack_damage 0xCDE9D0: a die attack deals selfDestruction%
   if (die_attack && data.damage() > 0 && data.self_destruction() > 0) {
     max_damage = max_damage * data.self_destruction() / data.damage();
   }
   // Copied out: a kill may level the owner up, and nothing then holds the slot
   const Summoned attacker = *summoned;
+  const int32_t origin_x = from_owner ? request.user_x : attacker.x();
+  const int32_t origin_y = from_owner ? request.user_y : attacker.y();
   const int32_t job = owner.character_data().character_stat().job;
   summoned::SummonedAttackRequest accepted = request;
   accepted.target_count = 0;
@@ -671,14 +696,14 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
         attacker.bounds()
             ? attacker.bounds()->Contains(mob->x(), mob->y(),
                                           constants::kSummonedPositionSlackY)
-            : IsWithin(mob->x(), mob->y(), attacker.x(), attacker.y(), reach.x,
+            : IsWithin(mob->x(), mob->y(), origin_x, origin_y, reach.x,
                        reach.y);
     if (!in_reach) {
       util::LogWarn(
           "[Summoned] {} summon {} attack on mob {} skipped: mob at ({}, {}), "
-          "summon at ({}, {})",
+          "aimed from ({}, {})",
           owner.character_id(), attacker.id(), target.mob_id, mob->x(),
-          mob->y(), attacker.x(), attacker.y());
+          mob->y(), origin_x, origin_y);
       owner.NotifyCombatNotice(
           combat::CombatNotice::kSkipped,
           std::format("summon skill {} on mob {} skipped: out of reach",

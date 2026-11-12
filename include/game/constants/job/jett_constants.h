@@ -1,5 +1,5 @@
-#ifndef LONEMS_GAME_CONSTANTS_JETT_CONSTANTS_H_
-#define LONEMS_GAME_CONSTANTS_JETT_CONSTANTS_H_
+#ifndef LONEMS_GAME_CONSTANTS_JOB_JETT_CONSTANTS_H_
+#define LONEMS_GAME_CONSTANTS_JOB_JETT_CONSTANTS_H_
 
 #include <chrono>
 
@@ -14,4 +14,4 @@ inline constexpr std::chrono::milliseconds kVortexJumpAttackWindow{2000};
 
 }  // namespace lonems::game::constants
 
-#endif  // LONEMS_GAME_CONSTANTS_JETT_CONSTANTS_H_
+#endif  // LONEMS_GAME_CONSTANTS_JOB_JETT_CONSTANTS_H_
