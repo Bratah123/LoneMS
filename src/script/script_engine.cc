@@ -124,6 +124,7 @@ std::expected<ConversationHandle, StartError> ScriptEngine::Start(
     conversation.sink = std::move(start.sink);
     conversation.on_close = std::move(start.on_close);
     conversation.direction_scene = start.direction_scene;
+    conversation.field_entry = start.type == ScriptType::kField;
     conversation.user = start.user;
     lua_State* thread = lua_newthread(state);
     conversation.thread = thread;
@@ -613,15 +614,20 @@ int ScriptEngine::AskDirection(lua_State* thread,
 int ScriptEngine::Ask(lua_State* thread, const ScriptSpeaker& speaker,
                       ScriptMessage message) {
   Conversation* conversation = &OwnConversation(thread);
+  ScriptSpeaker shown = speaker;
+  // Esc ends a scene or an entry script, which nothing in the field replays
+  if (conversation->field_entry || conversation->direction_scene) {
+    shown.param = shown.param | DialogParam::kNoEsc;
+  }
   const net::OutPacket packet =
-      net::packets::script_man::ScriptMessage(speaker, message);
+      net::packets::script_man::ScriptMessage(shown, message);
   if (packet.size() > net::kMaxPacketSize) {
     luaL_error(thread, "dialog is %d bytes, a packet holds at most %d",
                static_cast<int>(packet.size()),
                static_cast<int>(net::kMaxPacketSize));
   }
   if (const Say* say = std::get_if<Say>(&message)) {
-    conversation->pages.push_back({.speaker = speaker, .say = *say});
+    conversation->pages.push_back({.speaker = shown, .say = *say});
     if (conversation->pages.size() > kMaxSayPages) {
       conversation->pages.erase(conversation->pages.begin());
     }

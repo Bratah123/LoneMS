@@ -248,7 +248,7 @@ end
 -- A line of a scene: the speaker's own text, the player's, or another NPC's
 export type Line = string | { me: string?, npc: number?, text: string?, flip: boolean? }
 
-local function say(npc: Npc, first: boolean, text: string, options: { playerSpeaks: boolean?, flip: boolean?, noEsc: boolean? }?)
+local function say(npc: Npc, first: boolean, text: string, options: { playerSpeaks: boolean?, flip: boolean? }?)
 	if first then
 		npc:sayNext(text, options)
 	else
@@ -257,15 +257,15 @@ local function say(npc: Npc, first: boolean, text: string, options: { playerSpea
 end
 
 -- Shows the lines in order through the NPC the conversation speaks as
-function resistance.talk(npc: Npc, lines: { Line }, noEsc: boolean?)
+function resistance.talk(npc: Npc, lines: { Line })
 	for index, line in lines do
 		local first = index == 1
 		if type(line) == "string" then
-			say(npc, first, line, { noEsc = noEsc })
+			say(npc, first, line)
 		elseif line.me ~= nil then
-			say(npc, first, line.me, { playerSpeaks = true, noEsc = noEsc })
+			say(npc, first, line.me, { playerSpeaks = true })
 		elseif line.npc ~= nil and line.text ~= nil then
-			say(npc:speaker(line.npc), first, line.text, { flip = line.flip, noEsc = noEsc })
+			say(npc:speaker(line.npc), first, line.text, { flip = line.flip })
 		end
 	end
 end
@@ -443,7 +443,7 @@ function resistance.labTalk(user: User)
 		"Now, now, you may not understand the grandness of my experiments. I don't expect you to. No, I don't expect you to. Just focus on your job and make sure none of the test subjects run away.",
 		"Hey... Did you hear that?",
 		{ npc = resistance.npc.schiller, text = "Huh? Well... Now that you mention it, I do hear something. Yes, I do hear something..." },
-	}, true)
+	})
 	direction.finish(user)
 	user:tremble(false, 500, 30)
 	if not user:showReservedEffect("Effect/Direction4.img/Resistance/TalkInLab") then
@@ -461,10 +461,9 @@ function resistance.breakVat(user: User)
 		"Forget about me. You can't help me. Doctor Gelimer would realize right away if I'm missing, and then he'd summon the Black Wings to look for us. No, forget me and save yourself. Please!",
 		{ me = "I can't just leave you here! And you shouldn't give up hope so easily!" },
 		"But it IS hopeless. I'm stuck in here. But thank you for caring. It's been a long time since anyone's been kind to me. But now, hurry! You must go!",
-	}, true)
-	local scene = { noEsc = true }
-	if not vita:askYesNo("#b(Vita closes her eyes like she's given up. What should you do? How about trying to break open the vat?)#k", scene) then
-		vita:sayNext("#b(You tried to hit the vat with all your might, but your hand slipped!)#k", scene)
+	})
+	if not vita:askYesNo("#b(Vita closes her eyes like she's given up. What should you do? How about trying to break open the vat?)#k") then
+		vita:sayNext("#b(You tried to hit the vat with all your might, but your hand slipped!)#k")
 	end
 	direction.finish(user)
 	if resistance.tutorialKey(user, resistance.vatKey) ~= resistance.done then

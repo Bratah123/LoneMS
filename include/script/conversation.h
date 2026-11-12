@@ -143,6 +143,7 @@ struct Conversation {
   ConversationSink sink;
   ConversationClosed on_close;
   bool direction_scene = false;
+  bool field_entry = false;
   std::vector<SayPage> pages;
   size_t page = 0;
   // Set while an event hook runs, which shows no dialog and ends nothing
