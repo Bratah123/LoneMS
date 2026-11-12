@@ -78,4 +78,12 @@ function island.finish(user: User, questId: number): boolean
 	return quest.state == island.kCompleted
 end
 
+-- Ends 32216 once the job choice is in QR 1406 and lands the ship at Lith Harbor
+function island.sail(user: User)
+	user:quest(island.quest.victoriaOrBust):complete()
+	-- The island's quest EXP ends below that level, so the ship gives the rest
+	user:gainExp(user:expToLevel(island.kJobAdvancementLevel))
+	user:warp(island.field.lithHarbor, 0)
+end
+
 return island

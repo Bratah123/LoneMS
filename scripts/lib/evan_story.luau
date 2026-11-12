@@ -39,6 +39,7 @@ story.quest = {
 	doorBlocks = 22584,
 	shipshape = 22579,
 	slumberingDragonIsland = 22580,
+	mapOfTurtleIsland = 22587,
 	fifthMission = 22588,
 	dangerousPremonition = 22589,
 	voiceOfTheSleepingDragon = 22590,

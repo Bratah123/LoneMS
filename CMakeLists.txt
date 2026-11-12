@@ -141,6 +141,7 @@ add_library(lonems_core OBJECT
     src/game/inventory/inventory_change.cc
     src/game/inventory/item_sn_allocator.cc
     src/game/character/core_aura/core_aura.cc
+    src/game/character/cosmetic/beauty_album.cc
     src/game/character/cosmetic/cosmetic.cc
     src/game/character/inner_ability/inner_ability.cc
     src/game/character/level.cc
@@ -454,6 +455,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/user/kaiser_handler.cc
     src/net/handlers/user/bless_of_darkness_handler.cc
     src/net/handlers/user/zero_handler.cc
+    src/net/handlers/user/beauty_album_handler.cc
     src/net/handlers/user/repeat_skill_handler.cc
     src/net/handlers/user/ban_map_handler.cc
     src/net/handlers/user/revive_handler.cc
@@ -519,6 +521,7 @@ add_library(lonems_core OBJECT
     src/net/packets/wvs_context/town_portal_packet.cc
     src/net/packets/wvs_context/zero_packet.cc
     src/net/packets/user/zero_packet.cc
+    src/net/packets/user/beauty_album_packet.cc
     src/net/packets/ego_equip/ego_equip_packet.cc
     src/net/packets/mirror_dungeon/mirror_dungeon_packet.cc
     src/net/packets/user/quest_packet.cc

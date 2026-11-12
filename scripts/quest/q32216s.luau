@@ -24,12 +24,9 @@ local choice = npc:askMenu("If you pick your Job right now, the captain offered 
 })
 
 npc:sayNext(`Oh, t-totally! #b{user.name}#k, you'll make a great {jobs[choice + 1]}!`)
+npc:sayNext("The ship is ready to set sail!")
 if not quest:forceStart() then
 	return
 end
 user:quest(island.quest.jobChoice):setRecord(tostring(choice + 1))
-npc:sayNext("The ship is ready to set sail!")
-quest:complete()
--- The island's quest EXP ends below that level, so the ship gives the rest
-user:gainExp(user:expToLevel(island.kJobAdvancementLevel))
-user:warp(island.field.lithHarbor, 0)
+island.sail(user)

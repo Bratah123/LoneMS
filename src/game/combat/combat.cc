@@ -533,6 +533,10 @@ int32_t GetSkillEffectSource(const int32_t skill_id) {
   if (IsSkill(skill_id, skill::SkillId::kMechanicRocketBoosterLanding)) {
     return skill::SkillIdValue(skill::SkillId::kMechanicRocketBooster);
   }
+  // TryRegisterTeleport 0x14D2436 sends the teleport's level with Dark Shock
+  if (IsSkill(skill_id, skill::SkillId::kBMage3DarkShock1016)) {
+    return skill::SkillIdValue(skill::SkillId::kBMageCombatTeleport);
+  }
   return skill_id;
 }
 
@@ -848,6 +852,10 @@ constexpr size_t kMistPointBytes = 5;
 constexpr uint8_t kNoDragon = 0;
 constexpr uint8_t kHasDragon = 1;
 
+// TryDoingMagicAttack 0x150325A writes its teleport start before the dragon
+constexpr int32_t kDarkShockTeleportAttackSkill =
+    skill::SkillIdValue(skill::SkillId::kBMage3DarkShock1016);
+
 // TryDoingMagicAttack 0x150341D writes the LP 619 key for this explosion
 bool IsKeyedExplosionSkill(const int32_t skill_id) {
   return skill_id ==
@@ -1038,6 +1046,11 @@ AttackDecodeResult AttackRequest::Decode(net::InPacket& packet,
     user_y = point_y;
   }
   if (!packet.failed() && type == AttackType::kMagic) {
+    if (skill_id == kDarkShockTeleportAttackSkill) {
+      const auto x = static_cast<int16_t>(packet.Decode2());
+      const auto y = static_cast<int16_t>(packet.Decode2());
+      teleport_start = AttackPoint{.x = x, .y = y};
+    }
     if (!DecodeDragonTail(packet, *this)) {
       return AttackDecodeResult::kMalformed;
     }

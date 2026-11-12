@@ -23,6 +23,7 @@
 #include "account/account.h"
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
+#include "game/character/cosmetic/beauty_album.h"
 #include "game/character/cosmetic/cosmetic.h"
 #include "game/character/inner_ability/inner_ability.h"
 #include "game/character/level.h"
@@ -36,6 +37,7 @@
 #include "game/combat/calc_damage/calc_damage_summon.h"
 #include "game/combat/combat.h"
 #include "game/companion/companion.h"
+#include "game/constants/beauty_album_constants.h"
 #include "game/constants/combat_constants.h"
 #include "game/constants/companion_constants.h"
 #include "game/constants/damage_skin_constants.h"
@@ -104,6 +106,7 @@
 #include "net/packets/pet/pet_packet.h"
 #include "net/packets/shop_dlg/shop_dlg_packet.h"
 #include "net/packets/trunk_dlg/trunk_packet.h"
+#include "net/packets/user/beauty_album_packet.h"
 #include "net/packets/user/in_game_direction_packet.h"
 #include "net/packets/user/item_upgrade_packet.h"
 #include "net/packets/user/nebulite_packet.h"
@@ -9379,6 +9382,200 @@ void User::OnConsumeHairItemUse(const int16_t position, const int32_t item_id,
       [&look](game::android::AndroidInfo& info) { info = look; }));
   ApplyInventoryChange(*change, true);
   BroadcastAndroidLook(false);
+}
+
+void User::OnBeautyAlbumRefreshRequest() {
+  socket_->SendPacket(
+      net::packets::user::BeautyAlbumRefreshResponse(*character_data_));
+}
+
+void User::OnBeautyAlbumChangeRequest(const int32_t slot,
+                                      const bool normal_look) {
+  using game::character::BeautyAlbumKind;
+  using net::packets::user::BeautyAlbumResult;
+  const auto refuse = [&](const std::string_view reason) {
+    util::LogInfo("[BeautyAlbum] {} change to slot {} refused: {}",
+                  character_id_, slot, reason);
+    socket_->SendPacket(net::packets::user::BeautyAlbumChangeResponse(
+        BeautyAlbumResult::kFailed));
+  };
+  const std::optional<BeautyAlbumKind> kind =
+      game::character::BeautyAlbumKindOfSlot(slot);
+  const game::character::BeautyAlbumSlot* saved =
+      game::character::FindBeautyAlbumSlot(character_data_->records(), slot);
+  if (!kind || saved == nullptr) {
+    refuse("no saved look");
+    return;
+  }
+  if (!normal_look) {
+    refuse("dress-up and beta looks are not handled");
+    return;
+  }
+  if (game::character::BeautyAlbumSlotIndex(slot) >=
+      game::character::BeautyAlbumSlotCount(character_data_->ex(), *kind)) {
+    refuse("locked slot");
+    return;
+  }
+  const game::character::LookKind look_kind =
+      *kind == BeautyAlbumKind::kHair ? game::character::LookKind::kHair
+                                      : game::character::LookKind::kFace;
+  if (!game::character::IsValidLook(look_kind, saved->look)) {
+    refuse("no Character.wz image");
+    return;
+  }
+  CharacterStat& stat = character_data_->mutable_character_stat();
+  if (game::character::IsSameBeautyAlbumLook(
+          game::character::WornBeautyAlbumLook(stat, *kind, slot), *saved,
+          *kind)) {
+    refuse("already worn");
+    return;
+  }
+  if (!CanIncMoney(-game::character::kBeautyAlbumChangePrice)) {
+    refuse("not enough mesos");
+    return;
+  }
+  uint64_t flags = cs::kMoney;
+  if (*kind == BeautyAlbumKind::kHair) {
+    stat.hair = saved->look;
+    stat.mix_base_hair_color = saved->mix_base_hair_color;
+    stat.mix_add_hair_color = saved->mix_add_hair_color;
+    stat.mix_hair_base_prob = saved->mix_hair_base_prob;
+    flags |= cs::kHair;
+  } else {
+    stat.face = saved->look;
+    flags |= cs::kFace;
+  }
+  stat.money -= game::character::kBeautyAlbumChangePrice;
+  MarkDirty();
+  SendStatChanged(flags);
+  if (field_ != nullptr) {
+    field_->user_pool().BroadcastCoalesced(
+        net::packets::user_pool::UserAvatarModified(*this), this);
+  }
+  socket_->SendPacket(
+      net::packets::user::BeautyAlbumChangeResponse(BeautyAlbumResult::kSuccess));
+  util::LogInfo("[BeautyAlbum] {} wore slot {} look {}", character_id_, slot,
+                look_kind == game::character::LookKind::kHair ? stat.hair
+                                                              : stat.face);
+}
+
+void User::OnBeautyAlbumSaveRequest(const int32_t slot, const int32_t kind_id,
+                                    const bool normal_look) {
+  using game::character::BeautyAlbumKind;
+  using game::character::BeautyAlbumSlot;
+  const auto refuse = [&](const std::string_view reason) {
+    util::LogInfo("[BeautyAlbum] {} save into slot {} refused: {}",
+                  character_id_, slot, reason);
+    socket_->SendPacket(net::packets::user::BeautyAlbumSaveFailed());
+  };
+  const std::optional<BeautyAlbumKind> kind =
+      game::character::BeautyAlbumKindOfSlot(slot);
+  if (!kind || std::to_underlying(*kind) != kind_id) {
+    refuse("the kind does not match the slot");
+    return;
+  }
+  if (!normal_look) {
+    refuse("dress-up and beta looks are not handled");
+    return;
+  }
+  if (game::character::BeautyAlbumSlotIndex(slot) >=
+      game::character::BeautyAlbumSlotCount(character_data_->ex(), *kind)) {
+    refuse("locked slot");
+    return;
+  }
+  std::vector<BeautyAlbumSlot>& slots =
+      character_data_->mutable_records().beauty_album_slots;
+  if (game::character::FindBeautyAlbumSlot(character_data_->records(), slot) !=
+      nullptr) {
+    refuse("slot in use");
+    return;
+  }
+  const BeautyAlbumSlot worn = game::character::WornBeautyAlbumLook(
+      character_data_->character_stat(), *kind, slot);
+  const bool already_saved =
+      std::ranges::any_of(slots, [&](const BeautyAlbumSlot& saved) {
+        return saved.look != 0 &&
+               game::character::BeautyAlbumKindOfSlot(saved.slot) == kind &&
+               game::character::IsSameBeautyAlbumLook(saved, worn, *kind);
+      });
+  if (already_saved) {
+    refuse("the look is already saved");
+    return;
+  }
+  std::erase_if(slots,
+                [slot](const BeautyAlbumSlot& saved) { return saved.slot == slot; });
+  slots.push_back(worn);
+  MarkDirty();
+  socket_->SendPacket(net::packets::user::BeautyAlbumSaveResponse(worn, *kind));
+  util::LogInfo("[BeautyAlbum] {} saved look {} into slot {}", character_id_,
+                worn.look, slot);
+}
+
+void User::OnBeautyAlbumDeleteRequest(const int32_t slot) {
+  using game::character::BeautyAlbumKind;
+  using game::character::BeautyAlbumSlot;
+  const std::optional<BeautyAlbumKind> kind =
+      game::character::BeautyAlbumKindOfSlot(slot);
+  if (!kind || game::character::FindBeautyAlbumSlot(character_data_->records(),
+                                                    slot) == nullptr) {
+    util::LogInfo("[BeautyAlbum] {} delete of slot {} refused: empty slot",
+                  character_id_, slot);
+    socket_->SendPacket(net::packets::user::BeautyAlbumSaveFailed());
+    return;
+  }
+  std::erase_if(
+      character_data_->mutable_records().beauty_album_slots,
+      [slot](const BeautyAlbumSlot& saved) { return saved.slot == slot; });
+  MarkDirty();
+  socket_->SendPacket(net::packets::user::BeautyAlbumSaveResponse(
+      BeautyAlbumSlot{.slot = slot}, *kind));
+  util::LogInfo("[BeautyAlbum] {} emptied slot {}", character_id_, slot);
+}
+
+void User::OnBeautyAlbumSlotCouponUse(const int16_t position,
+                                      const int32_t item_id) {
+  using game::character::BeautyAlbumKind;
+  const auto refuse = [&](const std::string_view reason) {
+    util::LogInfo("[BeautyAlbum] {} slot coupon {} at {} refused: {}",
+                  character_id_, item_id, position, reason);
+    socket_->SendPacket(net::packets::user::BeautyAlbumExtendFailed());
+  };
+  const std::optional<BeautyAlbumKind> kind =
+      game::character::BeautyAlbumSlotCouponKind(item_id);
+  const game::item::ItemSlot* coupon =
+      character_data_->GetItem(InventoryType::kCash, position);
+  if (!kind || coupon == nullptr ||
+      game::item::Base(*coupon).item_id != item_id) {
+    refuse("no coupon at the position");
+    return;
+  }
+  const int32_t count =
+      game::character::BeautyAlbumSlotCount(character_data_->ex(), *kind);
+  if (count + game::character::kBeautyAlbumSlotsPerCoupon >
+      game::constants::kBeautyAlbumMaxSlotCount) {
+    refuse("every slot is unlocked");
+    return;
+  }
+  game::inventory::PlanBuilder builder(*character_data_);
+  builder.RemoveAt(InventoryType::kCash, position, item_id, 1);
+  const auto change = builder.Finish(available_item_sns());
+  if (!change) {
+    refuse("the coupon cannot be taken");
+    return;
+  }
+  ApplyInventoryChange(*change, false);
+  game::character::CharacterDataEx& ex = character_data_->mutable_ex();
+  int32_t& extend = *kind == BeautyAlbumKind::kHair
+                        ? ex.beauty_album_hair_slot_extend
+                        : ex.beauty_album_face_slot_extend;
+  extend += game::character::kBeautyAlbumSlotsPerCoupon;
+  MarkDirty();
+  const int32_t unlocked = game::character::BeautyAlbumSlotCount(ex, *kind);
+  socket_->SendPacket(
+      net::packets::user::BeautyAlbumExtendResponse(*kind, unlocked));
+  util::LogInfo("[BeautyAlbum] {} coupon {} unlocked slot {} of {}",
+                character_id_, item_id, unlocked,
+                game::constants::kBeautyAlbumMaxSlotCount);
 }
 
 bool User::SetAndroidLook(const int32_t id) {

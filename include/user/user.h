@@ -1315,6 +1315,16 @@ class User : public std::enable_shared_from_this<User> {
   // CWvsContext::SendConsumeHairItemUseRequest 0x1692D40 (CP 292), exclusive
   void OnConsumeHairItemUse(int16_t position, int32_t item_id, bool dress_up,
                             bool android, bool zero_beta);
+  // BeautyAlbum_SendRefreshRequest 0xE06310 (CP 636), the window's album
+  void OnBeautyAlbumRefreshRequest();
+  // BeautyAlbum_SendChangeRequest 0xE081D0 (CP 636), wears a saved look
+  void OnBeautyAlbumChangeRequest(int32_t slot, bool normal_look);
+  // BeautyAlbum_SendSaveRequest 0xE08600 (CP 636), keeps the worn look
+  void OnBeautyAlbumSaveRequest(int32_t slot, int32_t kind, bool normal_look);
+  // BeautyAlbum_SendDeleteRequest 0xE07D00 (CP 636), answered by a Save
+  void OnBeautyAlbumDeleteRequest(int32_t slot);
+  // sub_58CED0 0x58CED0 (CP 172), exclusive: LP 742 ExtendResponse ends it
+  void OnBeautyAlbumSlotCouponUse(int16_t position, int32_t item_id);
   // CP 466 / 467 / 468 with the u32 slot, every path answered with LP 351
   void OnJettCoreRequest(game::character::JettCoreRequest kind, uint32_t slot);
   // Stores the aura and rebuilds the stats, LP 351 when send

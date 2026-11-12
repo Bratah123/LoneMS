@@ -15,7 +15,7 @@ CREATE TABLE schema_version (
   CONSTRAINT schema_version_single_row CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO schema_version (id, version) VALUES (1, 34);
+INSERT INTO schema_version (id, version) VALUES (1, 35);
 
 CREATE TABLE accounts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -476,6 +476,8 @@ CREATE TABLE character_data_ex (
   taming_mob_exp INT NOT NULL DEFAULT 0,
   taming_mob_fatigue INT NOT NULL DEFAULT 0,
   soul_mp SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  beauty_album_hair_slot_extend INT NOT NULL DEFAULT 0,
+  beauty_album_face_slot_extend INT NOT NULL DEFAULT 0,
   PRIMARY KEY (character_id),
   CONSTRAINT character_data_ex_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
@@ -901,6 +903,17 @@ CREATE TABLE wish_items (
   commodity_sn INT NOT NULL DEFAULT 0,
   PRIMARY KEY (character_id, slot),
   CONSTRAINT wish_items_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE beauty_album_slots (
+  character_id INT UNSIGNED NOT NULL,
+  slot INT NOT NULL DEFAULT 0,
+  look INT NOT NULL DEFAULT 0,
+  mix_base_hair_color TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  mix_add_hair_color TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  mix_hair_base_prob TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, slot),
+  CONSTRAINT beauty_album_slots_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE func_key_mapped (

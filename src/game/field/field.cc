@@ -638,6 +638,12 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
     // TryDoingMagicAttack centres the hit test on the dragon, near its owner
     origin_x = request.dragon_origin->x;
     origin_y = request.dragon_origin->y;
+  } else if (request.teleport_start && request.has_user_position) {
+    // Dark Shock strikes along the teleport, from its start to the user
+    origin_x = (request.teleport_start->x + request.user_x) / 2;
+    origin_y = (request.teleport_start->y + request.user_y) / 2;
+    reach.x += std::abs(request.teleport_start->x - request.user_x) / 2;
+    reach.y += std::abs(request.teleport_start->y - request.user_y) / 2;
   }
   // A server atom hits where it flew, and User took the permit it needs
   const bool server_atom = combat::IsServerForceAtomSkill(request.skill_id) ||

@@ -163,6 +163,9 @@ end
 
 function auguries.npcTalk(npc: Npc, user: User): boolean
 	if not luminous.isLuminous(user) then return false end
+	if npc.id == 2133008 and user.fieldId == 930020001 and user:quest(25651).state == 2 then
+		user:warp(luminous.field.home)
+	end
 	if npc.id == 2133008 and user:quest(25649).state == 1 and user:quest(25649).record == "1" then
 		if not complete(user, user:quest(25649)) then
 			npc:sayOk("Make room for your reward and speak to me again.")

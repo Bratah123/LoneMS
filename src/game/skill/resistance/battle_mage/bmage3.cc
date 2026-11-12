@@ -2,6 +2,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <span>
 #include <tuple>
 
@@ -31,6 +32,9 @@ using stat::CharacterTemporaryStat;
 
 constexpr int32_t kDarkShock = SkillIdValue(SkillId::kBMage3DarkShock1016);
 constexpr int32_t kDarkShockBonus = SkillIdValue(SkillId::kBMage3DarkShock20);
+constexpr int32_t kCombatTeleport = SkillIdValue(SkillId::kBMageCombatTeleport);
+// The landing snaps to a foothold a few pixels past Combat Teleport's x / y
+constexpr int32_t kDarkShockPathSlack = 20;
 
 // TryRegisterTeleport 0x14D2402 tests DarkLighting n above 0
 constexpr int32_t kDarkShockOn = 1;
@@ -113,6 +117,16 @@ LONEMS_ATTACK_GATE(SkillId::kBMage3DarkShock1016) {
       0) {
     return combat::AttackGate{.result = combat::AttackGateResult::kRefuse,
                               .reason = "Dark Shock is off"};
+  }
+  const stat::LearnedSkill teleport = user.GetLearnedSkill(kCombatTeleport);
+  if (!request.teleport_start || !request.has_user_position ||
+      !teleport.learned() ||
+      std::abs(request.teleport_start->x - request.user_x) >
+          teleport.data().x() + kDarkShockPathSlack ||
+      std::abs(request.teleport_start->y - request.user_y) >
+          teleport.data().y() + kDarkShockPathSlack) {
+    return combat::AttackGate{.result = combat::AttackGateResult::kRefuse,
+                              .reason = "start beyond Combat Teleport's range"};
   }
   return combat::AttackGate{};
 }

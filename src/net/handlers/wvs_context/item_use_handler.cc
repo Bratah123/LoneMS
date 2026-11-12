@@ -13,6 +13,7 @@
 #include "db/database.h"
 #include "game/android/android.h"
 #include "game/character/character_data.h"
+#include "game/character/cosmetic/beauty_album.h"
 #include "game/character/inner_ability/inner_ability.h"
 #include "game/chat/chat.h"
 #include "game/constants/item_constants.h"
@@ -327,6 +328,12 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   if (game::character::IsMiracleCirculatorItem(item_id)) {
     client.OnMiracleCirculatorUse(packet.failed() ? int16_t{0} : position,
                                   item_id);
+    return;
+  }
+  // sub_58CED0 0x58CED0 sends only the header for a Beauty Album slot coupon
+  if (game::character::BeautyAlbumSlotCouponKind(item_id)) {
+    client.OnBeautyAlbumSlotCouponUse(packet.failed() ? int16_t{0} : position,
+                                      item_id);
     return;
   }
   if (UseUpgradeCashItem(client, packet, position, item_id) ||

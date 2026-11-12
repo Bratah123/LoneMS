@@ -532,6 +532,18 @@ struct WishItem {
   LONEMS_COLUMNS(slot, commodity_sn)
 };
 
+// BeautyAlbum SaveResponse 0x590920: a saved look, not CharacterData
+struct BeautyAlbumSlot {
+  int32_t slot = 0;
+  int32_t look = 0;
+  uint8_t mix_base_hair_color = 0;
+  uint8_t mix_add_hair_color = 0;
+  uint8_t mix_hair_base_prob = 0;
+
+  LONEMS_COLUMNS(slot, look, mix_base_hair_color, mix_add_hair_color,
+                 mix_hair_base_prob)
+};
+
 #define LONEMS_RECORD_MEMBER(Type, member, ...) std::vector<Type> member;
 
 // Every list-shaped CharacterData record, one vector per database table
@@ -768,6 +780,9 @@ struct CharacterDataEx {
   TamingMobInfo taming_mob_info;
   // The Soul Gauge, sent as CTS SoulMP n while a Soul Weapon is worn
   uint16_t soul_mp = 0;
+  // Beauty Album slots unlocked by coupons, above the base count
+  int32_t beauty_album_hair_slot_extend = 0;
+  int32_t beauty_album_face_slot_extend = 0;
 
   auto Columns() {
     return std::tuple_cat(
@@ -784,7 +799,9 @@ struct CharacterDataEx {
         basic_eff_damage_skin.Columns(), farm_user_info.Columns(),
         farm_sub_info.Columns(), like_point.Columns(), voyage_vessel.Columns(),
         core_aura.Columns(), red_leaf_friendship.Columns(),
-        taming_mob_info.Columns(), std::tie(soul_mp));
+        taming_mob_info.Columns(),
+        std::tie(soul_mp, beauty_album_hair_slot_extend,
+                 beauty_album_face_slot_extend));
   }
   [[nodiscard]] auto Columns() const {
     return std::tuple_cat(
@@ -801,7 +818,9 @@ struct CharacterDataEx {
         basic_eff_damage_skin.Columns(), farm_user_info.Columns(),
         farm_sub_info.Columns(), like_point.Columns(), voyage_vessel.Columns(),
         core_aura.Columns(), red_leaf_friendship.Columns(),
-        taming_mob_info.Columns(), std::tie(soul_mp));
+        taming_mob_info.Columns(),
+        std::tie(soul_mp, beauty_album_hair_slot_extend,
+                 beauty_album_face_slot_extend));
   }
 };
 

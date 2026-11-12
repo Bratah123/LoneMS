@@ -373,7 +373,9 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "core_aura_show_remain_time, "
           "red_leaf_unknown_value0, red_leaf_unknown_value1, red_leaf_count, "
           "red_leaf_unknown_value3, red_leaf_entries, taming_mob_level, "
-          "taming_mob_exp, taming_mob_fatigue, soul_mp FROM character_data_ex "
+          "taming_mob_exp, taming_mob_fatigue, soul_mp, "
+          "beauty_album_hair_slot_extend, beauty_album_face_slot_extend FROM "
+          "character_data_ex "
           "WHERE "
           "character_id = ?"},
      {.id = StatementId::kDeleteCharacterDataEx,
@@ -423,8 +425,9 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "core_aura_show_remain_time, "
           "red_leaf_unknown_value0, red_leaf_unknown_value1, red_leaf_count, "
           "red_leaf_unknown_value3, red_leaf_entries, taming_mob_level, "
-          "taming_mob_exp, taming_mob_fatigue, soul_mp) VALUES (?, ?, ?, ?, ?, "
-          "?, ?, "
+          "taming_mob_exp, taming_mob_fatigue, soul_mp, "
+          "beauty_album_hair_slot_extend, beauty_album_face_slot_extend) "
+          "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, "
           "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
           "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
           "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "

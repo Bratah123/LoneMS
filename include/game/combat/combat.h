@@ -135,6 +135,8 @@ struct AttackRequest {
   int16_t rect_move_y = 0;
   // TryDoingMagicAttack 0x1503384: the dragon's GetPos while it exists
   std::optional<AttackPoint> dragon_origin;
+  // TryDoingMagicAttack 0x150325A: Dark Shock's teleport start point
+  std::optional<AttackPoint> teleport_start;
   // KMST TryDoingMagicAttack 0x192A823: Poison Mist's u8 forced, u16 x, u16 y
   bool has_mist_point = false;
   bool mist_forced = false;
