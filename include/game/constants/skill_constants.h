@@ -52,8 +52,8 @@ inline constexpr std::chrono::seconds kSkillLevelMismatchLogInterval{10};
 
 // Force atoms one user may hold unfired: two Meso Explosions of 30 in flight
 inline constexpr size_t kMaxForceAtomPermits = 64;
-// How long the attack of a force atom LP 411 issued may take to arrive
-inline constexpr std::chrono::seconds kForceAtomPermitTime{3};
+// CForceAtom's 5000 ms life and a second for the attack on its way
+inline constexpr std::chrono::milliseconds kForceAtomPermitTime{6000};
 // Rewarded atoms one user may have in flight: a 6 mob Demon Lash twice
 inline constexpr size_t kMaxForceAtomRewards = 32;
 // CP 293 entries one packet may carry

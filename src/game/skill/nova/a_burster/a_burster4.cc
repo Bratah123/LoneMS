@@ -197,13 +197,13 @@ LONEMS_SKILL_EVENT(SkillId::kABurster4SoulSeekerExpert,
   const auto limit = static_cast<size_t>(std::max(data.mob_count(), 1));
   std::array<uint32_t, combat::kMaxAttackTargets> mobs{};
   size_t count = 0;
+  // CField::CreateForceAtom retargets a type 3 atom whose mob already died
   for (const combat::AttackTargetResult& target :
        resolved.result->target_list()) {
-    const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
     if (count == limit || count == mobs.size()) {
       break;
     }
-    if (!target.killed && target.damage > 0 && mob != nullptr && !mob->dead()) {
+    if (target.damage > 0) {
       mobs[count++] = target.mob_id;
     }
   }

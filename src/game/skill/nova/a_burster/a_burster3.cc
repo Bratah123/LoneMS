@@ -87,6 +87,8 @@ void IssueSoulSeekerOrbs(user::User& user, const int32_t orb_skill_id,
   for (size_t index = 0; index < count; ++index) {
     targets[index] = mobs[index % mobs.size()];
     atoms[index] = MakeSoulSeekerOrb(*rng);
+    atoms[index].first_impact = constants::kSoulSeekerCastSpeed;
+    atoms[index].second_impact = constants::kSoulSeekerCastSteer;
   }
   user.IssueForceAtomAttacks(orb_skill_id, combat::ForceAtomType::kSoulSeeker,
                              std::span(targets).first(count),

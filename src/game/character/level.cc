@@ -361,6 +361,9 @@ LevelUpSp GetLevelUpSp(const int32_t job, const int32_t sub_job,
     return {};
   }
   const constants::SpSchedule& schedule = GetSpSchedule(job, sub_job);
+  if (level <= schedule.first_level) {
+    return {};
+  }
   const constants::SpBand& band = FindSpBand(schedule, level);
   return LevelUpSp{
       .book = band.book, .sp = band.sp, .split_book = schedule.split_book};

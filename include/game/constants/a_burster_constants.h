@@ -62,6 +62,10 @@ inline constexpr int32_t kSoulSeekerFirstImpactMin = 35;
 inline constexpr int32_t kSoulSeekerFirstImpactMax = 50;
 inline constexpr int32_t kSoulSeekerSecondImpactMin = 5;
 inline constexpr int32_t kSoulSeekerSecondImpactMax = 7;
+// CForceAtom::SetDirection2 0x8A3110 flies a type 3 at CForceAtom+52
+inline constexpr int32_t kSoulSeekerCastSpeed = 20;
+// SetDirection2 steers by CForceAtom+56. The WZ 5-7 orbits the mob
+inline constexpr int32_t kSoulSeekerCastSteer = 40;
 // FORCE_ATOM_INFO nAngle, nStartDelay and ptStart, which no trace saw set
 inline constexpr int32_t kUnknownSoulSeekerAngle = 0;
 inline constexpr int32_t kUnknownSoulSeekerStartDelay = 0;
