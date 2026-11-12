@@ -253,7 +253,7 @@ function wildHunter.belle(npc: Npc, user: User)
 	local row = wildHunter.row
 	if user.job == resistance.job.citizen then
 		local path = user:quest(row.pathQuest)
-		if path.state == kStarted then
+		if path.state == kStarted or path.state == resistance.kCompleted then
 			wildHunter.finishPath(npc, user, path)
 			return
 		end

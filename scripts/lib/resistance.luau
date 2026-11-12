@@ -1,5 +1,7 @@
 --!strict
 -- The Citizen line every Resistance class shares: the tutorial, Edelstein, the HQ, the advancement fields and medals
+local direction = require("lib/direction")
+
 local resistance = {}
 
 resistance.kNotStarted = 0
@@ -290,11 +292,12 @@ function resistance.advance(npc: Npc, user: User, quest: Quest, job: number, med
 	if quest.state == resistance.kNotStarted and not quest:start() then
 		return false
 	end
-	if quest.state ~= resistance.kStarted then
+	if quest.state == resistance.kStarted and not quest:complete() then
+		npc:sayOk("You have not done everything I asked yet.")
 		return false
 	end
-	if not quest:complete() then
-		npc:sayOk("You have not done everything I asked yet.")
+	-- A quest completed without its script (the plain act) still owes the job
+	if quest.state ~= resistance.kCompleted then
 		return false
 	end
 	user:setJob(job)
@@ -349,6 +352,7 @@ end
 
 -- Ulrika's hide-and-seek at the tutor00 portal or her click: then the player is it
 function resistance.hideAndSeek(npc: Npc, user: User)
+	direction.begin(user, { lock = false })
 	resistance.talk(npc, {
 		"There you are, #h #! You're late. Get over here.",
 		{ npc = resistance.npc.von, text = "What was the hold up? You scared or something?", flip = true },
@@ -361,6 +365,7 @@ function resistance.hideAndSeek(npc: Npc, user: User)
 		{ npc = resistance.npc.von, text = "Ugh, la-ame.", flip = true },
 		"Don't be a brat, Von. What? Are you scared to hide all by yourself in these big, bad caves? *snicker*\r\n#h #, since you were late, you're it. Count to 10 and then come find us. No peeking.",
 	})
+	direction.finish(user)
 	user:warp(resistance.field.hideAndSeek, "st00")
 end
 
@@ -412,18 +417,21 @@ resistance.vatKey = "vat"
 
 -- Vita's first words at the tutor00 portal or her first click, then the ClickVel arrow
 function resistance.vitaCallsOut(npc: Npc, user: User)
+	direction.begin(user, { lock = false })
 	resistance.talk(npc, {
 		"Stay back!",
 		"How did you get here? This place is prohibited!",
 		{ me = "Who's talking? Where are you?!" },
 		"Look up.",
 	})
+	direction.finish(user)
 	resistance.setTutorialKey(user, resistance.vitaKey, resistance.vitaCalled)
 	user:showReservedEffect("Effect/Direction4.img/Resistance/ClickVel")
 end
 
 -- Schiller catches the children on the road (tutor00-02 or his click): HP halved, then J
 function resistance.schillerCatches(npc: Npc, user: User)
+	direction.begin(user, { lock = false })
 	resistance.talk(npc, {
 		"Little rats. I say, how DARE you try to escape this place?",
 		{ me = "Shoot, we were spotted!" },
@@ -436,6 +444,7 @@ function resistance.schillerCatches(npc: Npc, user: User)
 		"I say, got any more big words, kiddo? I'll make sure Gelimer performs some especially atrocious experiments on you. But I'll be nice if you come with me quiet-like.",
 		{ npc = resistance.npc.j, text = "Hold it right there!" },
 	})
+	direction.finish(user)
 	user:gainHp(-(user.hp // 2))
 	user:warp(resistance.field.jToTheRescue, "st00")
 end

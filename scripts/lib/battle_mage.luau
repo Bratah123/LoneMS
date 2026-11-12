@@ -222,7 +222,7 @@ function battleMage.brighton(npc: Npc, user: User)
 	local row = battleMage.row
 	if user.job == resistance.job.citizen then
 		local path = user:quest(row.pathQuest)
-		if path.state == kStarted then
+		if path.state == kStarted or path.state == resistance.kCompleted then
 			battleMage.finishPath(npc, user, path)
 			return
 		end
