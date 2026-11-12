@@ -1,8 +1,12 @@
 --!strict
--- Vita (2159006) in her vat (931000010-012): her first words, then her story and the warning
+-- Vita (2159006) in her vat (931000010-012): her first words, her story and warning, then the vat scene
 local resistance = require("lib/resistance")
 
 local step = resistance.tutorialKey(user, resistance.vitaKey)
+if user.fieldId == resistance.field.laboratoryVat then
+	resistance.breakVat(user)
+	return
+end
 if user.fieldId ~= resistance.field.laboratory then
 	npc:sayOk("Shhh! Please, be quiet. If Doctor Gelimer finds you here...")
 	return

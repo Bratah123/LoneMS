@@ -248,7 +248,7 @@ end
 -- A line of a scene: the speaker's own text, the player's, or another NPC's
 export type Line = string | { me: string?, npc: number?, text: string?, flip: boolean? }
 
-local function say(npc: Npc, first: boolean, text: string, options: { playerSpeaks: boolean?, flip: boolean? }?)
+local function say(npc: Npc, first: boolean, text: string, options: { playerSpeaks: boolean?, flip: boolean?, noEsc: boolean? }?)
 	if first then
 		npc:sayNext(text, options)
 	else
@@ -257,15 +257,15 @@ local function say(npc: Npc, first: boolean, text: string, options: { playerSpea
 end
 
 -- Shows the lines in order through the NPC the conversation speaks as
-function resistance.talk(npc: Npc, lines: { Line })
+function resistance.talk(npc: Npc, lines: { Line }, noEsc: boolean?)
 	for index, line in lines do
 		local first = index == 1
 		if type(line) == "string" then
-			say(npc, first, line)
+			say(npc, first, line, { noEsc = noEsc })
 		elseif line.me ~= nil then
-			say(npc, first, line.me, { playerSpeaks = true })
+			say(npc, first, line.me, { playerSpeaks = true, noEsc = noEsc })
 		elseif line.npc ~= nil and line.text ~= nil then
-			say(npc:speaker(line.npc), first, line.text, { flip = line.flip })
+			say(npc:speaker(line.npc), first, line.text, { flip = line.flip, noEsc = noEsc })
 		end
 	end
 end
@@ -427,6 +427,51 @@ function resistance.vitaCallsOut(npc: Npc, user: User)
 	direction.finish(user)
 	resistance.setTutorialKey(user, resistance.vitaKey, resistance.vitaCalled)
 	user:showReservedEffect("Effect/Direction4.img/Resistance/ClickVel")
+end
+
+-- 931000011's scene, on entry or Gelimer's click: TalkInLab then moves the client to 931000012
+function resistance.labTalk(user: User)
+	local gelimer = user:speaker(resistance.npc.gelimerLab)
+	direction.begin(user, { lock = false })
+	resistance.talk(gelimer, {
+		"The experiment is going well, quite well. The endless supply of Rue is certainly speeding things along. Joining the Black Wings was a wise decision, a wise decision indeed. Muahaha!",
+		{ npc = resistance.npc.schiller, text = "I say, you have great foresight about these things." },
+		"The android the Black Wings wanted will be completed soon. Oh yes, very soon. Then, the next stage will begin! I will conduct an experiment wilder than their wildest dreams!",
+		{ npc = resistance.npc.schiller, text = "Pardon? The next stage?" },
+		"Teeheehee, do you still not comprehend what I'm trying to create? Look around! Here's a clue: it's eons more interesting than a simple android. Eons more interesting.",
+		{ npc = resistance.npc.schiller, text = "What?? All these test subjects... I say, sir, just what are you planning to do?" },
+		"Now, now, you may not understand the grandness of my experiments. I don't expect you to. No, I don't expect you to. Just focus on your job and make sure none of the test subjects run away.",
+		"Hey... Did you hear that?",
+		{ npc = resistance.npc.schiller, text = "Huh? Well... Now that you mention it, I do hear something. Yes, I do hear something..." },
+	}, true)
+	direction.finish(user)
+	user:tremble(false, 500, 30)
+	if not user:showReservedEffect("Effect/Direction4.img/Resistance/TalkInLab") then
+		user:warp(resistance.field.laboratoryVat)
+	end
+end
+
+-- 931000012's scene, on entry or Vita's click: the player hits her vat, then 931000013
+function resistance.breakVat(user: User)
+	local vita = user:speaker(resistance.npc.vita)
+	direction.begin(user, { lock = false })
+	resistance.talk(vita, {
+		"Whew, something must have distracted them. Now's your chance. GO!",
+		{ me = "But if I flee, you'll be left here alone..." },
+		"Forget about me. You can't help me. Doctor Gelimer would realize right away if I'm missing, and then he'd summon the Black Wings to look for us. No, forget me and save yourself. Please!",
+		{ me = "I can't just leave you here! And you shouldn't give up hope so easily!" },
+		"But it IS hopeless. I'm stuck in here. But thank you for caring. It's been a long time since anyone's been kind to me. But now, hurry! You must go!",
+	}, true)
+	local scene = { noEsc = true }
+	if not vita:askYesNo("#b(Vita closes her eyes like she's given up. What should you do? How about trying to break open the vat?)#k", scene) then
+		vita:sayNext("#b(You tried to hit the vat with all your might, but your hand slipped!)#k", scene)
+	end
+	direction.finish(user)
+	if resistance.tutorialKey(user, resistance.vatKey) ~= resistance.done then
+		resistance.setTutorialKey(user, resistance.vatKey, resistance.done)
+		user:gainExp(60, true)
+	end
+	user:warp(resistance.field.brokenVat, "sp")
 end
 
 -- Schiller catches the children on the road (tutor00-02 or his click): HP halved, then J
