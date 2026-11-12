@@ -50,20 +50,20 @@ enum class BeautyAlbumResponseType : uint32_t {
       "struct BeautyAlbum::InterClientGame::ExtendResponse"),
 };
 
-// sub_E0AD20 0xE0AD20 and sub_E0AC90 0xE0AC90 show 12460 above 1
+// CUIBeautyAlbum::OnRefreshResponse / OnExtendResponse: 12460 above 1
 enum class BeautyAlbumResult : uint32_t { kSuccess = 1, kFailed = 2 };
 
-// Decoder 0x590F80 and sub_5912C0 0x5912C0: every slot up to the count
+// BeautyAlbum_DecodeAlbum 0x5912C0: every slot up to the count
 [[nodiscard]] OutPacket BeautyAlbumRefreshResponse(
     const game::character::CharacterData& character);
-// sub_E05CF0 0xE05CF0 keeps the window waiting on result 0
+// CUIBeautyAlbum::OnChangeResponse 0xE05CF0 keeps waiting on result 0
 [[nodiscard]] OutPacket BeautyAlbumChangeResponse(BeautyAlbumResult result);
-// Decoder 0x590A00, callback 0x58E260 writes the look into its slot
+// BeautyAlbumCache::OnSaveResponse 0x58E260 writes the look into its slot
 [[nodiscard]] OutPacket BeautyAlbumSaveResponse(
     const game::character::BeautyAlbumSlot& slot,
     game::character::BeautyAlbumKind kind);
 [[nodiscard]] OutPacket BeautyAlbumSaveFailed();
-// Decoder 0x58F3E0, callback 0x58FC80 always ends the exclusive request
+// BeautyAlbumCache::OnExtendResponse 0x58FC80 ends the exclusive request
 [[nodiscard]] OutPacket BeautyAlbumExtendResponse(
     game::character::BeautyAlbumKind kind, int32_t slot_count);
 [[nodiscard]] OutPacket BeautyAlbumExtendFailed();

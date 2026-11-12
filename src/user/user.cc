@@ -9452,11 +9452,11 @@ void User::OnBeautyAlbumChangeRequest(const int32_t slot,
     field_->user_pool().BroadcastCoalesced(
         net::packets::user_pool::UserAvatarModified(*this), this);
   }
-  socket_->SendPacket(
-      net::packets::user::BeautyAlbumChangeResponse(BeautyAlbumResult::kSuccess));
-  util::LogInfo("[BeautyAlbum] {} wore slot {} look {}", character_id_, slot,
-                look_kind == game::character::LookKind::kHair ? stat.hair
-                                                              : stat.face);
+  socket_->SendPacket(net::packets::user::BeautyAlbumChangeResponse(
+      BeautyAlbumResult::kSuccess));
+  util::LogInfo(
+      "[BeautyAlbum] {} wore slot {} look {}", character_id_, slot,
+      look_kind == game::character::LookKind::kHair ? stat.hair : stat.face);
 }
 
 void User::OnBeautyAlbumSaveRequest(const int32_t slot, const int32_t kind_id,
@@ -9502,8 +9502,9 @@ void User::OnBeautyAlbumSaveRequest(const int32_t slot, const int32_t kind_id,
     refuse("the look is already saved");
     return;
   }
-  std::erase_if(slots,
-                [slot](const BeautyAlbumSlot& saved) { return saved.slot == slot; });
+  std::erase_if(slots, [slot](const BeautyAlbumSlot& saved) {
+    return saved.slot == slot;
+  });
   slots.push_back(worn);
   MarkDirty();
   socket_->SendPacket(net::packets::user::BeautyAlbumSaveResponse(worn, *kind));

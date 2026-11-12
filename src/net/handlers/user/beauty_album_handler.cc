@@ -21,14 +21,14 @@ using net::packets::user::BeautyAlbumResult;
 static_assert(std::to_underlying(BeautyAlbumRequestType::kRefresh) ==
               0xA0BE'4CC7U);
 
-// sub_E08290 0xE08290 sends mask 3: bit 0 the slot, bit 1 the look form
+// CUIBeautyAlbum::ChangeLook 0xE08290 sends mask 3: the slot, the form
 constexpr uint8_t kBeautyAlbumChangeHasSlot = 0x01;
 constexpr uint8_t kBeautyAlbumChangeHasForm = 0x02;
-// sub_E086D0 0xE086D0 sends mask 7: the slot, the kind, the u16 look form
+// CUIBeautyAlbum::SaveLook 0xE086D0 sends mask 7: slot, kind, u16 form
 constexpr uint8_t kBeautyAlbumSaveHasSlot = 0x01;
 constexpr uint8_t kBeautyAlbumSaveHasKind = 0x02;
 constexpr uint8_t kBeautyAlbumSaveHasForm = 0x04;
-// sub_E08480 0xE08480 sends mask 1: the slot
+// CUIBeautyAlbum::DeleteLook 0xE08480 sends mask 1: the slot
 constexpr uint8_t kBeautyAlbumDeleteHasSlot = 0x01;
 
 std::optional<uint32_t> DecodeBeautyAlbumField4(net::InPacket& packet,

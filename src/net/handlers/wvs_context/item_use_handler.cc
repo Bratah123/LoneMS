@@ -330,7 +330,7 @@ LONEMS_PACKET_HANDLER(ChannelServer,
                                   item_id);
     return;
   }
-  // sub_58CED0 0x58CED0 sends only the header for a Beauty Album slot coupon
+  // BeautyAlbum_UseSlotCoupon 0x58CED0 sends only the item use header
   if (game::character::BeautyAlbumSlotCouponKind(item_id)) {
     client.OnBeautyAlbumSlotCouponUse(packet.failed() ? int16_t{0} : position,
                                       item_id);

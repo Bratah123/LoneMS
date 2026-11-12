@@ -852,7 +852,7 @@ constexpr size_t kMistPointBytes = 5;
 constexpr uint8_t kNoDragon = 0;
 constexpr uint8_t kHasDragon = 1;
 
-// TryDoingMagicAttack 0x150325A writes its teleport start before the dragon
+// TryDoingMagicAttack 0x150324E: only this skill writes its teleport start
 constexpr int32_t kDarkShockTeleportAttackSkill =
     skill::SkillIdValue(skill::SkillId::kBMage3DarkShock1016);
 

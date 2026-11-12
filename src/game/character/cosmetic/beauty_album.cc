@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <optional>
+#include <utility>
 
 #include "game/character/character_records.h"
 #include "game/character/character_stat.h"
@@ -12,7 +13,7 @@ namespace lonems::game::character {
 
 namespace {
 
-// sub_6D9A30 0x6D9A30: item / 1000 is 5552 or 5553
+// is_beauty_album_slot_coupon 0x6D9A30: item / 1000 is 5552 or 5553
 constexpr int32_t kBeautyAlbumCouponFamilyDivisor = 1000;
 constexpr int32_t kBeautyAlbumFaceCouponFamily = 5552;
 constexpr int32_t kBeautyAlbumHairCouponFamily = 5553;
@@ -24,9 +25,9 @@ std::optional<BeautyAlbumKind> BeautyAlbumKindOfSlot(const int32_t slot) {
     return std::nullopt;
   }
   switch (slot / kBeautyAlbumSlotKindDivisor) {
-    case static_cast<int32_t>(BeautyAlbumKind::kFace):
+    case std::to_underlying(BeautyAlbumKind::kFace):
       return BeautyAlbumKind::kFace;
-    case static_cast<int32_t>(BeautyAlbumKind::kHair):
+    case std::to_underlying(BeautyAlbumKind::kHair):
       return BeautyAlbumKind::kHair;
     default:
       return std::nullopt;
@@ -38,7 +39,7 @@ int32_t BeautyAlbumSlotIndex(const int32_t slot) {
 }
 
 int32_t BeautyAlbumSlotId(const BeautyAlbumKind kind, const int32_t index) {
-  return (static_cast<int32_t>(kind) * kBeautyAlbumSlotKindDivisor) + index;
+  return (std::to_underlying(kind) * kBeautyAlbumSlotKindDivisor) + index;
 }
 
 std::optional<BeautyAlbumKind> BeautyAlbumSlotCouponKind(
