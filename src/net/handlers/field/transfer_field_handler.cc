@@ -1,6 +1,3 @@
-#include <algorithm>
-#include <array>
-#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string_view>
@@ -25,28 +22,19 @@ constexpr int32_t kTargetFromPortal = -1;
 // CUIBattleRevive 0x11B4040 and CField_Hekaton::Update 0x7FFD00 on death
 constexpr int32_t kTargetDeathReturn = 0;
 
-// The u8 after the portal name in a live capture, in an order the VM hides
-constexpr size_t kTransferTailBytes = 3;
-
 void RefuseTransferField(user::User& user) {
   user.socket().SendPacket(net::packets::field::TransferFieldReqIgnored(
       net::packets::field::TransferFieldReqIgnoredCode::kCannotGoThere));
 }
 
-// 0x11B4040 passes 0 for every argument but arg3, so one byte is the type
-game::revive::ReviveType DecodeReviveType(const user::User& user,
-                                          net::InPacket& packet) {
-  std::array<uint8_t, kTransferTailBytes> tail{};
-  for (uint8_t& byte : tail) {
-    byte = packet.remaining() != 0 ? packet.Decode1() : 0;
+// SendTransferFieldRequest 0x79CAB0: u8 0, u8 [0x1E27D4C], [u32 a8, u32 a9]
+game::revive::ReviveType DecodeReviveType(net::InPacket& packet) {
+  [[maybe_unused]] const uint8_t unknown_zero = packet.Decode1();
+  if (packet.Decode1() != 0) {
+    [[maybe_unused]] const uint32_t unknown_a8 = packet.Decode4();
+    [[maybe_unused]] const uint32_t unknown_a9 = packet.Decode4();
   }
-  if (std::ranges::count_if(tail,
-                            [](const uint8_t byte) { return byte != 0; }) > 1) {
-    util::LogWarn("[Channel] {} death return tail {} {} {} has two values",
-                  user.character_id(), tail[0], tail[1], tail[2]);
-    return game::revive::ReviveType::kReturn;
-  }
-  return static_cast<game::revive::ReviveType>(std::ranges::max(tail));
+  return static_cast<game::revive::ReviveType>(packet.Decode1());
 }
 
 void ReturnAfterDeath(ChannelServer& server, user::User& user,
@@ -54,11 +42,11 @@ void ReturnAfterDeath(ChannelServer& server, user::User& user,
   game::field::Field* field = user.field();
   [[maybe_unused]] const uint32_t unknown_after_target = packet.Decode4();
   const std::string_view portal_name = packet.DecodeStr();
+  const game::revive::ReviveType revive = DecodeReviveType(packet);
   if (packet.failed()) {
     user.socket().Close();
     return;
   }
-  const game::revive::ReviveType revive = DecodeReviveType(user, packet);
   if (!portal_name.empty() || field_key != user.field_key()) {
     util::LogWarn(
         "[{}] Death return of character {} refused: portal '{}', key {} "

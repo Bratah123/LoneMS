@@ -856,6 +856,31 @@ constexpr uint8_t kHasDragon = 1;
 constexpr int32_t kDarkShockTeleportAttackSkill =
     skill::SkillIdValue(skill::SkillId::kBMage3DarkShock1016);
 
+// TryDoingMagicAttack 0x1502FE2: Getcenter or the sender's point, not GetPos
+constexpr auto kMagicNonUserPointSkills = std::to_array<skill::SkillId>({
+    skill::SkillId::kUnknownFlameWizard2Skill29,
+    skill::SkillId::kFlameWizard4ToweringInferno,
+    skill::SkillId::kLuminous3DeathScythe,
+    skill::SkillId::kLuminous4Armageddon,
+    skill::SkillId::kKannaJrNineTailedFury,
+    skill::SkillId::kKanna4Orochi,
+    skill::SkillId::kKanna4VeritablePandemonium,
+    skill::SkillId::kCommon2Orochi,
+});
+
+// TryDoingMagicAttack VM 0x227066B / 0x227078C write keydown for only these
+constexpr auto kMagicKeydownSkills = std::to_array<skill::SkillId>({
+    skill::SkillId::kBishopBigBang,
+    skill::SkillId::kKanna4VanquisherCharm,
+    skill::SkillId::kCommon2VanquisherCharm,
+});
+
+// TryDoingShootAttack VM 0x2267F6F: a u32, the user's x and y, as u32s
+constexpr auto kShootLeapPositionSkills = std::to_array<skill::SkillId>({
+    skill::SkillId::kMercedes3LeapTornado,
+    skill::SkillId::kResHybrid3CombatSwitchFission,
+});
+
 // TryDoingMagicAttack 0x150341D writes the LP 619 key for this explosion
 bool IsKeyedExplosionSkill(const int32_t skill_id) {
   return skill_id ==
@@ -974,7 +999,11 @@ AttackDecodeResult AttackRequest::Decode(net::InPacket& packet,
     add_attack_proc = packet.Decode1();
   }
   skill_crc = packet.Decode4();
-  if (skill::IsKeydownSkill(skill_id) || IsSuperNovaSkill(skill_id)) {
+  const bool has_keydown =
+      type == AttackType::kMagic
+          ? ContainsSkill(kMagicKeydownSkills, skill_id)
+          : skill::IsKeydownSkill(skill_id) || IsSuperNovaSkill(skill_id);
+  if (has_keydown) {
     keydown = packet.Decode4();
   }
   if (IsRushBombSkill(skill_id) || IsKeyedGrenadeExplosionSkill(skill_id)) {
@@ -1002,6 +1031,12 @@ AttackDecodeResult AttackRequest::Decode(net::InPacket& packet,
   left = (action_word >> kLeftShift) != 0;
   weapon_crc = packet.Decode4();
   action_type = packet.Decode1();
+  if (type == AttackType::kShoot &&
+      ContainsSkill(kShootLeapPositionSkills, skill_id)) {
+    [[maybe_unused]] const uint32_t unknown_leap_value = packet.Decode4();
+    [[maybe_unused]] const uint32_t leap_x = packet.Decode4();
+    [[maybe_unused]] const uint32_t leap_y = packet.Decode4();
+  }
   attack_speed = packet.Decode1();
   update_time = packet.Decode4();
   if (skill_id == kAnotherBiteSkill) {
@@ -1033,13 +1068,23 @@ AttackDecodeResult AttackRequest::Decode(net::InPacket& packet,
       return AttackDecodeResult::kMalformed;
     }
   }
+  // TryDoingShootAttack 0x14FA51D writes no point when the clone is gone
+  const bool clone_point_missing = type == AttackType::kShoot &&
+                                   by_summoned_id != 0 &&
+                                   packet.remaining() < kAttackPointBytes;
   // Every sender writes a point after the targets (0x157F4D1, 0x15849BB)
-  point_x = static_cast<int16_t>(packet.Decode2());
-  point_y = static_cast<int16_t>(packet.Decode2());
-  has_attack_point = !packet.failed();
+  if (!clone_point_missing) {
+    point_x = static_cast<int16_t>(packet.Decode2());
+    point_y = static_cast<int16_t>(packet.Decode2());
+    has_attack_point = !packet.failed();
+  }
   // TryDoingMagicAttackByGrenade 0x1511F20 writes the grenade's point there
-  if (has_attack_point && !IsScreenCenterAttackSkill(skill_id) &&
-      !IsSuperNovaSkill(skill_id) && skill_id != kZeroAirRiotShockWave &&
+  const bool magic_non_user_point =
+      type == AttackType::kMagic &&
+      ContainsSkill(kMagicNonUserPointSkills, skill_id);
+  if (has_attack_point && !magic_non_user_point &&
+      !IsScreenCenterAttackSkill(skill_id) && !IsSuperNovaSkill(skill_id) &&
+      skill_id != kZeroAirRiotShockWave &&
       GetGrenadeChainSourceSkill(skill_id) == 0) {
     has_user_position = true;
     user_x = point_x;
