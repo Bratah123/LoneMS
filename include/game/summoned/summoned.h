@@ -429,6 +429,9 @@ struct SummonedAttackRequest {
   int16_t user_y = 0;
   int16_t summoned_x = 0;
   int16_t summoned_y = 0;
+  // TryDoingTaslaCoilAttack 0xD5D830 m_padwTeslaFamily, the trio's summon ids
+  bool has_tesla_family = false;
+  std::array<uint32_t, kTeslaTriangleCoils> tesla_family{};
   // The u32 the sender writes 0 into after the positions
   uint32_t unknown_header = 0;
   std::array<SummonedAttackTarget, kMaxSummonedAttackTargets> targets{};
@@ -439,8 +442,11 @@ struct SummonedAttackRequest {
     return std::span(targets).first(target_count);
   }
   [[nodiscard]] int64_t TotalDamage(const SummonedAttackTarget& target) const;
-  // False on a truncated packet or bytes left after it
-  [[nodiscard]] bool Decode(net::InPacket& packet);
+  // Reads only summoned_id, so the body can depend on the summon
+  void DecodeSummonedId(net::InPacket& packet);
+  // The rest after DecodeSummonedId. False on a truncated or long packet
+  [[nodiscard]] bool DecodeBody(net::InPacket& packet,
+                                int32_t summoned_skill_id);
 };
 
 // CSummoned::SetDamaged 0xD50560 writes this attack index for no mob

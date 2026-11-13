@@ -41,6 +41,9 @@ bool IsRocketBoosterReady(const user::User& user, const int32_t skill_id) {
   return skill_id == kRocketBoosterSkill && !HasRocketBoosterLanding(user);
 }
 
+// DoActiveSkill_CombatStep moves on its own and sends only the cost
+LONEMS_SKILL_HANDLER(SkillId::kCitizenMechanicDash) {}
+
 LONEMS_SKILL_USE_GATE(kHumanoidMechMode) { return CheckMechanicModeCast(user); }
 
 // The cast is not exclusive: the generic refusal's LP 44 changes nothing

@@ -98,8 +98,10 @@ LONEMS_SKILL_USE_GATE(SkillId::kMechanic2OpenPortalGx9) {
   if (!IsOpenGateNearUser(user, *request.point)) {
     return std::string_view("the cast point is far from the user");
   }
-  if (IsOpenGateNearPortal(map, *request.point)) {
-    return std::string_view("a portal is near the cast point");
+  // DoActiveSkill_OpenGate 0x153B1E9 looks for portals around the user
+  if (IsOpenGateNearPortal(map, field::FieldPoint{.x = user.position().x,
+                                                  .y = user.position().y})) {
+    return std::string_view("a portal is near the user");
   }
   const std::expected<field::OpenGateSlot, std::string_view> slot =
       PlanOpenGateSlot(field->open_gate_pool(), user.character_id(),

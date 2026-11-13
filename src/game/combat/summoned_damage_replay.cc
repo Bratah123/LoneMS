@@ -17,6 +17,7 @@
 #include "game/combat/calc_damage/calc_damage_summon.h"
 #include "game/combat/damage_replay.h"
 #include "game/constants/combat_constants.h"
+#include "game/constants/summoned_constants.h"
 #include "game/skill/explorer/warrior/spearman.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_id.h"
@@ -43,29 +44,36 @@ constexpr int32_t kNoMasterySkill = 0;
 // SecondaryStat::GetPAD 0xD0C610: bShieldEquiped 0 from PDamageForSvM 0xD2B272
 constexpr bool kSummonedShieldEquipped = false;
 
-// TryDoingCharmSummonExplode's 42100010 die attack takes the SvM path
-bool IsReplayedDieAttack(const summoned::Summoned& summoned) {
+// CSummoned::Update 0xD63A60 sends every die attack by TryDoingAttack(1)
+bool IsReplayedDieAttack(const summoned::Summoned& summoned,
+                         const summoned::SummonedAttackRequest& request) {
   return summoned.die_attack_taken() &&
-         summoned.skill_id() ==
-             skill::SkillIdValue(skill::SkillId::kUnknownKanna2Skill10);
+         request.action == constants::kDieAttackAction &&
+         IsSelfDestructSummonedSkill(summoned.skill_id());
 }
 
-// The attacks whose sender is TryDoingAttack with no unported input
+// sub_D5D830 0xD5D830: the holder's PDamageForSvM, one line per target
+bool IsTeslaTriangleAttack(const summoned::Summoned& summoned,
+                           const summoned::SummonedAttackRequest& request) {
+  return request.has_tesla_family &&
+         summoned.skill_id() ==
+             skill::SkillIdValue(skill::SkillId::kMechanic3RockNShock);
+}
+
+// The attacks whose sender has no unported input
 bool IsReplayedSummonedAttack(const summoned::Summoned& summoned,
+                              const summoned::SummonedAttackRequest& request,
                               const int32_t shock_skill) {
-  if (IsReplayedDieAttack(summoned)) {
+  if (IsReplayedDieAttack(summoned, request) ||
+      IsTeslaTriangleAttack(summoned, request)) {
     return true;
   }
-  const int32_t skill_id = summoned.skill_id();
   const AssistType assist = summoned.type().assist_type;
   const bool shock = assist == AssistType::kHeal && shock_skill != 0;
   if (assist != AssistType::kAttack && !shock) {
     return false;
   }
-  // get_summoned_attack_damage 0xCDE9D0 reads a die attack off the level +456
-  const bool die_attack =
-      IsSelfDestructSummonedSkill(skill_id) && summoned.die_attack_taken();
-  return !die_attack && !IsFlameElementalSummonedSkill(skill_id);
+  return !IsFlameElementalSummonedSkill(summoned.skill_id());
 }
 
 void FillBlocks(Rand32 rand, std::span<CalcDamageRandoms> blocks) {
@@ -170,9 +178,10 @@ SummonedReplayInput MakeSummonedReplayInput(
   input.character_name = character.character_stat().character_name;
   input.request = &request;
   input.summoned_skill_id = skill_id;
-  const bool die_attack = IsReplayedDieAttack(summoned);
+  const bool die_attack = IsReplayedDieAttack(summoned, request);
   input.magic = IsMagicSummonedAttack(
       skill_id, die_attack ? kDieAiType : kOwnAttackAiType, job);
+  input.upgrades_first_line = !IsTeslaTriangleAttack(summoned, request);
   input.user = MakeCalcDamageUser(character, basic, secondary, psd, temporary,
                                   skill_id, weapon.weapon_type);
   input.user.skills = &skills;
@@ -214,7 +223,7 @@ SummonedReplayInput MakeSummonedReplayInput(
                                        .lines = request.hit_count};
   input.direct_line = GetSummonedDirectLine(skill_id, summoned.attack_damage());
   if (input.support == CalcDamageSupport::kExact &&
-      (!rate || !IsReplayedSummonedAttack(summoned, shock_skill))) {
+      (!rate || !IsReplayedSummonedAttack(summoned, request, shock_skill))) {
     input.support = CalcDamageSupport::kSummonedAttack;
   }
   return input;
@@ -269,7 +278,7 @@ void ReplaySummonedTargetLines(const SummonedReplayInput& input,
   const wz::ItemInfo& items = wz::ItemInfo::Get();
   const std::optional<uint8_t> group =
       items.FindDamageByEquipUpgrade(mob.template_id);
-  if (out.empty() || !group) {
+  if (out.empty() || !group || !input.upgrades_first_line) {
     return;
   }
   const std::optional<int32_t> count = input.equip_upgrade == nullptr
@@ -304,7 +313,7 @@ void GetSummonedFallbackLineBounds(const SummonedReplayInput& input,
   const wz::ItemInfo& items = wz::ItemInfo::Get();
   const std::optional<uint8_t> group =
       items.FindDamageByEquipUpgrade(target.mob.template_id);
-  if (!group) {
+  if (!group || !input.upgrades_first_line) {
     return;
   }
   step.equip_upgrade = items.damage_by_equip_upgrades()[*group].attack;

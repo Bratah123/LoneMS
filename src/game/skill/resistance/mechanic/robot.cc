@@ -215,13 +215,13 @@ bool HealNearHealingRobot(user::User& user, Summoned& robot,
   return true;
 }
 
-// The stat a robot's cut leaves alone: a stronger cut, or its own
+// A robot's cut leaves a mob's guard buff or a stronger cut alone
 bool KeepsMobDefenseCut(const mob::Mob& mob, const mob::MobStatFlag stat,
                         const int32_t cut,
                         const SummonedClock::time_point expire) {
   const mob::MobTemporaryStatEntry* held = mob.GetTemporaryStat(stat);
-  return held != nullptr &&
-         (held->value < cut || (held->value == cut && held->expire >= expire));
+  return held != nullptr && (held->value > 0 || held->value < cut ||
+                             (held->value == cut && held->expire >= expire));
 }
 
 void CutFieldMobDefense(field::Field& field, const int32_t skill_id,
@@ -381,25 +381,7 @@ LONEMS_SKILL_HANDLER(SkillId::kMechanic3RockNShock) {
   FormTeslaTriangle(user, skill.GetLevelData(level));
 }
 
-// A coil gone breaks the triangle. The client's holder drops it on LP 748
-LONEMS_SKILL_EVENT(SkillId::kMechanic3RockNShock,
-                   SkillEvent::kSummonedRemoved) {
-  field::Field* field = user.field();
-  if (field == nullptr) {
-    return;
-  }
-  field::SummonedPool& pool = field->summoned_pool();
-  TeslaCoilViews coils{};
-  const size_t count = CollectTeslaCoils(pool, user.character_id(), coils);
-  for (const TeslaCoilView& view : std::span(coils).first(count)) {
-    if (Summoned* coil = pool.Find(view.id); coil != nullptr) {
-      coil->set_tesla_coil(TeslaCoil{});
-      coil->ClearBounds();
-    }
-  }
-}
-
-// sub_D5D830 0xD5D830: only the holder attacks, once per x s, in the triangle
+// TryDoingTaslaCoilAttack 0xD5D830: only the holder, once per x s
 LONEMS_SUMMONED_ATTACK_GATE(SkillId::kMechanic3RockNShock,
                             SkillId::kMechanic3RockNShock) {
   if (request.action == constants::kDieAttackAction &&
@@ -408,6 +390,13 @@ LONEMS_SUMMONED_ATTACK_GATE(SkillId::kMechanic3RockNShock,
   }
   if (summoned.tesla_coil().state != TeslaCoilState::kHolder) {
     return std::string_view("a Tesla coil that holds no triangle");
+  }
+  const std::array<uint32_t, summoned::kTeslaTriangleCoils>& family =
+      request.tesla_family;
+  if (!request.has_tesla_family || family[0] == family[1] ||
+      family[0] == family[2] || family[1] == family[2] ||
+      !std::ranges::contains(family, summoned.id())) {
+    return std::string_view("a Tesla attack without its own triangle");
   }
   field::Field* field = user.field();
   Summoned* coil =
@@ -487,6 +476,11 @@ LONEMS_SUMMONED_TYPE(SkillId::kMechanic4BotsNTots, MoveAbility::kStop,
                      AssistType::kSummon);
 LONEMS_SUMMONED_TYPE(SkillId::kUnknownMechanic4Skill1011,
                      MoveAbility::kWalkRandom, AssistType::kAttack);
+// CUserPool::DoHealNearHealingRobot 0x155BC70 heals, not the assist switch
+LONEMS_SUMMONED_TYPE(SkillId::kMechanic3SupportUnitHEx, MoveAbility::kStop,
+                     AssistType::kNone);
+LONEMS_SUMMONED_TYPE(SkillId::kMechanic4EnhancedSupportUnit, MoveAbility::kStop,
+                     AssistType::kNone);
 
 // sub_D5D730 0xD5D730 sends it, get_summoned_attack_delay 0xCD6B50 is x s
 LONEMS_SUMMONED_SKILL_HANDLER(SkillId::kMechanic4BotsNTots,

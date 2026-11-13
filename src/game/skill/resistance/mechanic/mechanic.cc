@@ -79,7 +79,6 @@ constexpr auto kMechOnlySkills = std::to_array<SkillId>({
 // StringPool 7631 refuses these outside the Tank mode
 constexpr auto kTankOnlySkills = std::to_array<SkillId>({
     SkillId::kMechanic3ApSalvo,
-    SkillId::kMechanic4GiantRobotSg88,
     SkillId::kMechanic4ApSalvoPlus1016,
     SkillId::kMechanic4ApSalvoPlus1019,
 });

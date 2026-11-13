@@ -55,6 +55,8 @@ constexpr uint32_t kDefaultCloneDelay = 1000;
 
 // DoActiveSkill_Summon 0x153DEC0 writes two Tesla ids after a count of 2
 constexpr uint8_t kTeslaCountWithPositions = 2;
+// TryDoingTaslaCoilAttack 0xD5D830 sends action 7, then the trio's ids
+constexpr uint8_t kTeslaCoilAttackAction = 7;
 
 // CSummoned::SendAction / TryDoingHeal put the facing in bit 7
 constexpr uint8_t kLeftBit = 0x80;
@@ -661,8 +663,12 @@ int64_t SummonedAttackRequest::TotalDamage(
   return total;
 }
 
-bool SummonedAttackRequest::Decode(net::InPacket& packet) {
+void SummonedAttackRequest::DecodeSummonedId(net::InPacket& packet) {
   summoned_id = packet.Decode4();
+}
+
+bool SummonedAttackRequest::DecodeBody(net::InPacket& packet,
+                                       const int32_t summoned_skill_id) {
   update_time = packet.Decode4();
   skill_id = static_cast<int32_t>(packet.Decode4());
   const uint8_t action_byte = packet.Decode1();
@@ -671,6 +677,14 @@ bool SummonedAttackRequest::Decode(net::InPacket& packet) {
   const uint8_t counts = packet.Decode1();
   hit_count = counts & kCountNibbleMask;
   target_count = static_cast<uint8_t>(counts >> kCountNibbleBits);
+  has_tesla_family =
+      summoned_skill_id == skill::SkillIdValue(SkillId::kMechanic3RockNShock) &&
+      action == kTeslaCoilAttackAction;
+  if (has_tesla_family) {
+    for (uint32_t& coil : tesla_family) {
+      coil = packet.Decode4();
+    }
+  }
   user_x = static_cast<int16_t>(packet.Decode2());
   user_y = static_cast<int16_t>(packet.Decode2());
   summoned_x = static_cast<int16_t>(packet.Decode2());

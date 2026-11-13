@@ -42,7 +42,11 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kSummonedAttack) {
     return;
   }
   game::summoned::SummonedAttackRequest request;
-  if (!request.Decode(packet)) {
+  request.DecodeSummonedId(packet);
+  const game::summoned::Summoned* attacker =
+      field->summoned_pool().Find(request.summoned_id);
+  if (!request.DecodeBody(packet,
+                          attacker != nullptr ? attacker->skill_id() : 0)) {
     LogMalformed(server, client, "summon attack");
     return;
   }

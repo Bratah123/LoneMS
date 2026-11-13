@@ -73,6 +73,8 @@ struct SummonedReplayInput {
   const stat::BasicStat* basic = nullptr;
   // CharacterData +3527 CalcDamage_ApplyDamageByEquipUpgrade 0x95C9F0 reads
   const stat::EquipUpgradeCounts* equip_upgrade = nullptr;
+  // TryDoingAttack calls 0x95C9F0 at 0xD580C2, the Tesla sender 0xD5D830 not
+  bool upgrades_first_line = true;
   // Why no target of this attack is replayed, kExact when they may be
   CalcDamageSupport support = CalcDamageSupport::kExact;
   // The mob the owner's GuidedBullet marked before, tried after a mismatch
