@@ -1,8 +1,10 @@
 #include "game/summoned/summoned_handler.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -72,6 +74,11 @@ SummonedTable<bool>& PartySkills() {
 SummonedTable<SummonedLookFunction>& Looks() {
   static SummonedTable<SummonedLookFunction> looks;
   return looks;
+}
+
+SummonedTable<std::chrono::milliseconds>& FirstSkillDelays() {
+  static SummonedTable<std::chrono::milliseconds> delays;
+  return delays;
 }
 
 template <typename Value>
@@ -184,6 +191,13 @@ void RegisterSummonedLook(const int32_t summoned_skill_id,
                      .value = look});
 }
 
+void RegisterSummonedFirstSkillDelay(const int32_t summoned_skill_id,
+                                     const std::chrono::milliseconds delay) {
+  FirstSkillDelays().push_back({.summoned_skill_id = summoned_skill_id,
+                                .skill_id = summoned_skill_id,
+                                .value = delay});
+}
+
 bool FreezeSummonedHandlers() {
   LoadSummonedSkills();
   const bool skills = FreezeTable(SkillHandlers(), "summon skill handlers");
@@ -196,8 +210,10 @@ bool FreezeSummonedHandlers() {
   const bool party_skills =
       FreezeTable(PartySkills(), "summons with party skills");
   const bool looks = FreezeTable(Looks(), "summon looks");
+  const bool first_skill_delays =
+      FreezeTable(FirstSkillDelays(), "summon first skill delays");
   return skills && attacks && own_attacks && gates && types && casts &&
-         no_terms && party_skills && looks;
+         no_terms && party_skills && looks && first_skill_delays;
 }
 
 SummonedSkillHandlerFunction FindSummonedSkillHandler(
@@ -255,6 +271,13 @@ int32_t GetSummonedLook(const user::User& user,
   const SummonedLookFunction look =
       FindFunction(Looks(), summoned_skill_id, summoned_skill_id);
   return look != nullptr ? look(user) : 0;
+}
+
+std::optional<std::chrono::milliseconds> FindSummonedFirstSkillDelay(
+    const int32_t summoned_skill_id) {
+  const auto* entry =
+      FindInTable(FirstSkillDelays(), summoned_skill_id, summoned_skill_id);
+  return entry != nullptr ? std::optional(entry->value) : std::nullopt;
 }
 
 }  // namespace lonems::game::summoned

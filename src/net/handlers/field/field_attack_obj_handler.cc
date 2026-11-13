@@ -28,7 +28,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kRequestArrowPlaterObj) {
       client, request, std::chrono::steady_clock::now(), field->user_pool());
 }
 
-// Box2DObjThough 0x878110 and MakePhysicalShape 0x1533D30 send type 4
+// Hypogram bodies send types 0 and 3, Box2DObjThough 0x878110 type 4
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserB2BodyRequest) {
   game::field::Field* field = client.field();
   if (field == nullptr) {
@@ -37,6 +37,28 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserB2BodyRequest) {
   game::field::B2BodyRequest request;
   if (!request.DecodeType(packet)) {
     LogMalformed(server, client, "B2 body");
+    return;
+  }
+  const std::chrono::steady_clock::time_point now =
+      std::chrono::steady_clock::now();
+  if (request.type == game::field::B2BodyType::kCreate) {
+    game::field::B2BodyCreateRequest create;
+    if (!create.Decode(packet)) {
+      LogMalformed(server, client, "B2 body create");
+      return;
+    }
+    std::ignore = field->field_attack_obj_pool().OnB2BodyCreateRequest(
+        client, create, field->field_id(), now, field->user_pool());
+    return;
+  }
+  if (request.type == game::field::B2BodyType::kSetVelocity) {
+    game::field::B2BodyVelocityRequest velocity;
+    if (!velocity.Decode(packet)) {
+      LogMalformed(server, client, "B2 body velocity");
+      return;
+    }
+    std::ignore = field->field_attack_obj_pool().OnB2BodyVelocityRequest(
+        client, velocity, field->field_id(), now, field->user_pool());
     return;
   }
   if (request.type != game::field::B2BodyType::kBox2DObjThough) {
@@ -48,8 +70,6 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserB2BodyRequest) {
     LogMalformed(server, client, "B2 body");
     return;
   }
-  const std::chrono::steady_clock::time_point now =
-      std::chrono::steady_clock::now();
   if (game::field::IsShotBodySkill(request.skill_id)) {
     client.OnShotBodyRequest(request, now);
     return;

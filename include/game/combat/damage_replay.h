@@ -593,6 +593,8 @@ struct HitReplay {
   bool missed = false;
   // SetDamagedResult::guard of the outcome that matched the hit
   bool guard = false;
+  // The add evasion roll, nullopt when the replay drew no hit randoms
+  std::optional<bool> add_evasion_rolled;
   // +0x40 randoms skipped before the hit's rand
   size_t skipped_hit_randoms = 0;
   // +0x104 randoms the search skipped to match

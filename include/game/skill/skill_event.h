@@ -158,6 +158,8 @@ struct SkillEventData {
     int32_t power_transfer = 0;
     // The replay took the 5120011 share (MobHitLoss::viper_revenge)
     bool viper_revenge = false;
+    // The CP 111 mob, 0 for a hit no mob made
+    uint32_t mob_id = 0;
   };
   struct TemporaryStatEnded {
     // A copy of every entry of the reason that ended
@@ -195,6 +197,10 @@ struct SkillEventData {
     bool guard_replayed = false;
     // The CP 111 update time, the client clock the hit was sent at
     uint32_t update_time = 0;
+    // CP 111's last u32, what GetAddEvasionBySkill 0xD081C0 wrote
+    int32_t evasion_skill_id = 0;
+    // CheckMissByAddEvasionSkill 0x1498630 rolled that skill's evasion
+    bool add_evasion_rolled = false;
   };
   struct DiseaseResisted {
     int32_t mob_skill_id = 0;

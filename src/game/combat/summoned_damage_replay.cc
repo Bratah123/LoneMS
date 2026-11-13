@@ -69,6 +69,9 @@ bool IsReplayedSummonedAttack(const summoned::Summoned& summoned,
     return true;
   }
   const AssistType assist = summoned.type().assist_type;
+  if (assist == AssistType::kAttackEx) {
+    return summoned::IsTargetMobAttackSummonedSkill(summoned.skill_id());
+  }
   const bool shock = assist == AssistType::kHeal && shock_skill != 0;
   if (assist != AssistType::kAttack && !shock) {
     return false;
@@ -181,7 +184,10 @@ SummonedReplayInput MakeSummonedReplayInput(
   const bool die_attack = IsReplayedDieAttack(summoned, request);
   input.magic = IsMagicSummonedAttack(
       skill_id, die_attack ? kDieAiType : kOwnAttackAiType, job);
-  input.upgrades_first_line = !IsTeslaTriangleAttack(summoned, request);
+  // AttackToTargetMob 0xD5A156 has no 0x95C9F0 step after its lines
+  input.upgrades_first_line =
+      !IsTeslaTriangleAttack(summoned, request) &&
+      !summoned::IsTargetMobAttackSummonedSkill(skill_id);
   input.user = MakeCalcDamageUser(character, basic, secondary, psd, temporary,
                                   skill_id, weapon.weapon_type);
   input.user.skills = &skills;

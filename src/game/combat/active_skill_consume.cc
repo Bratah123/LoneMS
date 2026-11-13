@@ -886,10 +886,12 @@ ActiveSkillConsume CheckConsumeForActiveSkill(
     consume.result = orbs;
     return consume;
   }
-  const int32_t power =
-      temporary.GetValue(Cts::kAmaranthGenerator) != 0 ? 0 : data.power_con();
-  if (job::IsXenonJob(basic.job) &&
-      temporary.GetValue(Cts::kSurplusSupply) < power) {
+  const int32_t power = temporary.GetValue(Cts::kAmaranthGenerator) != 0 ||
+                                context.keydown_power_paid ||
+                                !job::IsXenonJob(basic.job)
+                            ? 0
+                            : data.power_con();
+  if (temporary.GetValue(Cts::kSurplusSupply) < power) {
     consume.result = ConsumeResult::kNoSurplusSupply;
     return consume;
   }
@@ -977,6 +979,7 @@ ActiveSkillConsume CheckConsumeForActiveSkill(
   consume.mp = force_from_energy ? 0 : mp;
   consume.force = force_from_energy ? data.force_con() : 0;
   consume.money = data.money_con();
+  consume.power = power;
   if (data.item_con() != 0 && data.item_con_no() > 0) {
     consume.item_id = data.item_con();
     consume.item_count = data.item_con_no();

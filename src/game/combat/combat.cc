@@ -245,7 +245,7 @@ constexpr int32_t kGunBulletCategory = 233;
 constexpr int32_t kArrowClawItemId = 1472063;
 
 // The attacks only a server LP 411 starts: arrows, marks, mesos, blades, orbs
-constexpr std::array<int32_t, 26> kServerForceAtomSkills = {
+constexpr std::array<int32_t, 28> kServerForceAtomSkills = {
     skill::SkillIdValue(skill::SkillId::kPhantom2CarteBlanche),
     skill::SkillIdValue(skill::SkillId::kPhantom4CarteNoir),
     skill::SkillIdValue(skill::SkillId::kUnknownHunterSkill10),
@@ -272,7 +272,16 @@ constexpr std::array<int32_t, 26> kServerForceAtomSkills = {
     skill::SkillIdValue(skill::SkillId::kABurster3SoulSeeker1007),
     skill::SkillIdValue(skill::SkillId::kABurster4SoulSeekerExpert),
     skill::SkillIdValue(skill::SkillId::kMechanic2HomingBeacon),
-    skill::SkillIdValue(skill::SkillId::kMechanic3AdvancedHomingBeacon)};
+    skill::SkillIdValue(skill::SkillId::kMechanic3AdvancedHomingBeacon),
+    skill::SkillIdValue(skill::SkillId::kResHybridPinpointSalvo),
+    skill::SkillIdValue(skill::SkillId::kResHybrid3AegisSystem)};
+
+constexpr auto kNewFlyingAttackSkills = std::to_array<int32_t>({
+    skill::SkillIdValue(skill::SkillId::kBeastTamer3Fly),
+    skill::SkillIdValue(skill::SkillId::kBeastTamer3BabyBombers),
+    skill::SkillIdValue(skill::SkillId::kBeastTamer3TornadoFlight),
+    skill::SkillIdValue(skill::SkillId::kEventFlyingBattleChairMount),
+});
 
 // 0xC70100's thief shoots, less the 4111015 CheckApplyExJablin allows
 constexpr std::array<int32_t, 4> kExJablinUnshownBulletSkills = {
@@ -1419,6 +1428,16 @@ bool IsServerForceAtomSkill(const int32_t skill_id) {
   return Contains(kServerForceAtomSkills, skill_id);
 }
 
+bool IsNewFlyingAttackSkill(const int32_t skill_id, const AttackType type) {
+  // TryDoingMeleeAttack 0x14DED72 lets the Impaling Rays explosion through
+  if (type == AttackType::kMelee &&
+      skill_id ==
+          skill::SkillIdValue(skill::SkillId::kSoulFighter4ImpalingRaysDummy)) {
+    return true;
+  }
+  return Contains(kNewFlyingAttackSkills, skill_id);
+}
+
 bool CheckApplyExJablin(const character::CharacterData& character,
                         const int32_t skill_id) {
   if (skill::GetSkillLevel(
@@ -1637,6 +1656,27 @@ std::optional<AttackPoint> ExplosionTickets::Take(
   const auto found = std::ranges::find_if(held, [&](const Ticket& ticket) {
     return ticket.key != 0 && ticket.key == key && ticket.skill_id == skill_id;
   });
+  if (found == held.end()) {
+    return std::nullopt;
+  }
+  return Remove(static_cast<size_t>(found - held.begin()));
+}
+
+std::optional<AttackPoint> ExplosionTickets::TakeOldest(
+    const int32_t skill_id, const std::span<const AttackTarget> targets,
+    const std::chrono::steady_clock::time_point now) {
+  DropExpired(now);
+  const std::span<const Ticket> held = std::span(tickets_).first(count_);
+  const auto issued = [skill_id](const Ticket& ticket) {
+    return ticket.key != 0 && ticket.skill_id == skill_id;
+  };
+  auto found = std::ranges::find_if(held, [&](const Ticket& ticket) {
+    return issued(ticket) &&
+           std::ranges::contains(targets, ticket.mob_id, &AttackTarget::mob_id);
+  });
+  if (found == held.end()) {
+    found = std::ranges::find_if(held, issued);
+  }
   if (found == held.end()) {
     return std::nullopt;
   }

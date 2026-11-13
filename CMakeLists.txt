@@ -293,6 +293,11 @@ add_library(lonems_core OBJECT
     src/game/skill/resistance/mechanic/mechanic4.cc
     src/game/skill/resistance/mechanic/open_gate.cc
     src/game/skill/resistance/mechanic/robot.cc
+    src/game/skill/resistance/xenon/xenon.cc
+    src/game/skill/resistance/xenon/xenon2.cc
+    src/game/skill/resistance/xenon/xenon3.cc
+    src/game/skill/resistance/xenon/xenon4.cc
+    src/game/skill/resistance/xenon/xenon_jr.cc
     src/game/skill/resistance/wild_hunter/wild_hunter.cc
     src/game/skill/resistance/wild_hunter/wild_hunter2.cc
     src/game/skill/resistance/wild_hunter/wild_hunter3.cc

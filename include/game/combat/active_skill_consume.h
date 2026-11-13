@@ -45,6 +45,8 @@ struct ConsumeContext {
   int32_t flame_spirit_summon_skill_id = 0;
   // False keeps a keydown skill's MP, for a repeat the server charges
   bool zero_keydown_mp = true;
+  // A held keydown's attack, whose CP 231 already checked and paid powerCon
+  bool keydown_power_paid = false;
   stat::TemporaryStatClock::time_point now;
 };
 
@@ -64,6 +66,8 @@ struct ActiveSkillConsume {
   int32_t combo = 0;
   // A soul skill's soulmpCon, which the server takes from the gauge
   int32_t soul_mp = 0;
+  // A Xenon skill's powerCon, which the server takes from SurplusSupply
+  int32_t power = 0;
 
   [[nodiscard]] bool ok() const { return result == ConsumeResult::kOk; }
 };

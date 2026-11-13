@@ -294,7 +294,8 @@ constexpr std::array kSkillUsePointSkills = {
     SkillId::kPriestMysticDoor,      SkillId::kPriestHolyFountain,
     SkillId::kNightLordFrailtyCurse, SkillId::kShadowerSmokescreen,
     SkillId::kBeastTamer3EkaExpress, SkillId::kEvan8RecoveryAura,
-    SkillId::kBMage4PartyShield,     SkillId::kMechanic2OpenPortalGx9};
+    SkillId::kBMage4PartyShield,     SkillId::kMechanic2OpenPortalGx9,
+    SkillId::kResHybrid4TemporalPod};
 
 constexpr std::array kSkillUsePartyBitsSkills = {
     SkillId::kClericHeal, SkillId::kBishopAngelRay,
@@ -1124,6 +1125,7 @@ bool IsTargetMobSkill(const int32_t skill_id) {
     case SkillId::kABurster3SoulSeeker1100:
     case SkillId::kMechanic2HomingBeacon:
     case SkillId::kMechanic3AdvancedHomingBeacon:
+    case SkillId::kResHybridPinpointSalvo:
       return true;
     default:
       return false;

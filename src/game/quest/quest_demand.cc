@@ -41,6 +41,15 @@ constexpr std::array<uint16_t, 6> kEncounterCompletionRecords = {
 constexpr std::string_view kEncounterCompleted = "1";
 constexpr std::array<uint16_t, 2> kAllInfoExCompletionQuests = {25500, 25566};
 
+struct CompletionField {
+  uint16_t quest_id = 0;
+  int32_t field_id = 0;
+};
+// Quests whose empty complete demand ends only in one field
+constexpr std::array<CompletionField, 1> kCompletionFields = {{
+    {.quest_id = 23610, .field_id = 230050000},
+}};
+
 // CQuestMan::CheckStartDemand 0xBFA120: done on weekday w, back in 8 - w days
 constexpr int64_t kWeeklyRepeatReopenBase = 8;
 // CQuestMan::CheckStartDemand 0xBFA120: done on Sunday (w = 0), back in 1 day
@@ -497,6 +506,11 @@ bool CheckCompleteDemand(const wz::QuestTemplate& quest,
   }
   if (std::ranges::contains(kEncounterCompletionRecords, quest_id) &&
       record->value != kEncounterCompleted) {
+    return false;
+  }
+  if (const auto* bound = std::ranges::find(kCompletionFields, quest_id,
+                                            &CompletionField::quest_id);
+      bound != kCompletionFields.end() && bound->field_id != context.field_id) {
     return false;
   }
   if (std::ranges::contains(kAllInfoExCompletionQuests, quest_id) &&

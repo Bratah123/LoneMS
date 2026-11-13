@@ -158,6 +158,8 @@ struct SetDamagedResult {
   bool page_guard = false;
   // v365, what GetAddEvasionBySkill 0xD081C0 wrote, CP 111's last u32
   int32_t evasion_skill_id = 0;
+  // CheckMissByAddEvasionSkill 0x1498630's roll passed, nullopt if not ported
+  std::optional<bool> add_evasion_rolled = false;
   // v374, the attack element CalcBuffDefenseAttr reads and CP 111 carries
   int32_t element = 0;
   // One per outcome of the defense option rolls, sorted and distinct

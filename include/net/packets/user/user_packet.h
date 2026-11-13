@@ -14,6 +14,7 @@ struct AttackPoint;
 }  // namespace lonems::game::combat
 
 namespace lonems::game::field {
+struct B2BodyCreateRequest;
 struct B2BodyRequest;
 }  // namespace lonems::game::field
 
@@ -501,6 +502,16 @@ struct FoxManActionSetUsed {
 [[nodiscard]] OutPacket UserTutorSay(std::string_view text, int32_t width,
                                      int32_t duration_ms);
 
+// CUserLocal::OnB2BodyResult 0x14DADB0 case 0: one body, the summon owner's
+[[nodiscard]] OutPacket UserB2BodyCreateResult(
+    uint32_t owner_id, int32_t field_id, uint8_t flag,
+    const game::field::B2BodyCreateRequest& body);
+// OnB2BodyResult case 3: the velocity GetBodyFromSkillID's body takes
+[[nodiscard]] OutPacket UserB2BodySetVelocityResult(uint32_t owner_id,
+                                                    int32_t field_id,
+                                                    uint32_t body_owner_id,
+                                                    int32_t skill_id,
+                                                    int32_t vx, int32_t vy);
 // CUserLocal::OnB2BodyResult 0x14DADB0 case 4: one body of a remote owner
 [[nodiscard]] OutPacket UserB2BodyResult(uint32_t owner_id, int32_t field_id,
                                          const game::field::B2BodyRequest& body,

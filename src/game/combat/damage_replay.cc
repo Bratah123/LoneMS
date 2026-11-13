@@ -165,6 +165,7 @@ int32_t GetTotalPdd(const character::CharacterData& character,
 void ReplayFixDamRHit(const MobHitInput& input, const MobHitAttack& attack,
                       const uint32_t random0, HitReplay& replay) {
   const HitRequest& hit = *input.hit;
+  replay.add_evasion_rolled = false;
   MobHitLoss& loss = replay.loss.emplace();
   loss.hp = std::max(hit.damage, 0);
   if (attack.attack_success_prop > 0 &&
@@ -2109,6 +2110,7 @@ HitReplay MobHitReplay::Replay(
   replay.meso_guard_reduce = damage.meso_guard_reduce;
   replay.missed = set_damaged.missed;
   replay.guard = set_damaged.guard;
+  replay.add_evasion_rolled = set_damaged.add_evasion_rolled;
   replay.expected = replay.missed ? 0 : std::max(set_damaged.highest(), 0);
   if (set_damaged.support != SetDamagedSupport::kExact) {
     return replay;
@@ -2150,6 +2152,7 @@ HitReplay MobHitReplay::Replay(
       replay.verdict = HitReplayVerdict::kMatched;
       replay.missed = outcome.missed;
       replay.guard = outcome.guard;
+      replay.add_evasion_rolled = outcome.add_evasion_rolled;
       replay.expected = hit.damage;
       replay.meso_guard_reduce = resynced.meso_guard_reduce;
       replay.resync_randoms = static_cast<int32_t>(skipped);

@@ -312,6 +312,8 @@ struct ForceAtomRect {
 
 // The force atom attacks whose LP 411 only the server sends
 [[nodiscard]] bool IsServerForceAtomSkill(int32_t skill_id);
+// sub_C6B390 0xC6B390: the melee and shoot skills allowed while NewFlying
+[[nodiscard]] bool IsNewFlyingAttackSkill(int32_t skill_id, AttackType type);
 // The item id at equip position -11, 0 with no weapon
 [[nodiscard]] int32_t WornWeaponItemId(
     const character::CharacterData& character);
@@ -456,6 +458,10 @@ class ExplosionTickets {
   // Removes the key's issued ticket. Its LP 619 point, nullopt when unknown
   [[nodiscard]] std::optional<AttackPoint> Take(
       int32_t skill_id, uint32_t key,
+      std::chrono::steady_clock::time_point now);
+  // The oldest issued ticket of the skill, one of the targets' mobs first
+  [[nodiscard]] std::optional<AttackPoint> TakeOldest(
+      int32_t skill_id, std::span<const AttackTarget> targets,
       std::chrono::steady_clock::time_point now);
   // The oldest issued ticket of the skill whose mob is_gone names, removed
   template <typename IsGone>

@@ -674,6 +674,49 @@ OutPacket UserTeleportByCalling(const bool excl_request_reset,
   return packet;
 }
 
+OutPacket UserB2BodyCreateResult(const uint32_t owner_id,
+                                 const int32_t field_id, const uint8_t flag,
+                                 const game::field::B2BodyCreateRequest& body) {
+  OutPacket packet(opcode::Server::kUserB2BodyResult);
+  packet.Encode2(std::to_underlying(game::field::B2BodyType::kCreate));
+  packet.Encode4(owner_id);
+  packet.Encode4(static_cast<uint32_t>(field_id));
+  packet.Encode2(kOneB2Body);
+  packet.Encode4(body.body_serial);
+  packet.Encode1(std::to_underlying(body.shape));
+  packet.Encode1(flag);
+  packet.Encode2(static_cast<uint16_t>(body.x));
+  packet.Encode2(static_cast<uint16_t>(body.y));
+  if (body.shape == game::field::B2BodyShape::kBox) {
+    packet.Encode2(body.width);
+    packet.Encode2(body.height);
+  }
+  packet.Encode2(body.life);
+  packet.Encode2(body.density);
+  packet.Encode2(body.friction);
+  packet.Encode2(body.restitution);
+  packet.Encode4(static_cast<uint32_t>(body.skill_id));
+  packet.Encode2(body.skill_level);
+  packet.Encode1(body.left ? 1 : 0);
+  return packet;
+}
+
+OutPacket UserB2BodySetVelocityResult(const uint32_t owner_id,
+                                      const int32_t field_id,
+                                      const uint32_t body_owner_id,
+                                      const int32_t skill_id, const int32_t vx,
+                                      const int32_t vy) {
+  OutPacket packet(opcode::Server::kUserB2BodyResult);
+  packet.Encode2(std::to_underlying(game::field::B2BodyType::kSetVelocity));
+  packet.Encode4(owner_id);
+  packet.Encode4(static_cast<uint32_t>(field_id));
+  packet.Encode4(body_owner_id);
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  packet.Encode4(static_cast<uint32_t>(vx));
+  packet.Encode4(static_cast<uint32_t>(vy));
+  return packet;
+}
+
 OutPacket UserB2BodyResult(const uint32_t owner_id, const int32_t field_id,
                            const game::field::B2BodyRequest& body,
                            const int32_t life_ms) {

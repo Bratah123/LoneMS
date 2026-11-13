@@ -1630,15 +1630,20 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
   }
   if (hit.damage <= 0) {
     if (hit.by_mob()) {
-      const bool guard_replayed =
-          replay.verdict == combat::HitReplayVerdict::kMatched && replay.guard;
+      const bool matched = replay.verdict == combat::HitReplayVerdict::kMatched;
+      const bool guard_replayed = matched && replay.guard;
+      // A hit whose randoms were never drawn takes a named evasion as the roll
+      const bool add_evasion_rolled = replay.add_evasion_rolled.value_or(
+          hit.damage == kMissDamage && hit.evasion_skill_id != 0);
       game::skill::SkillEventData missed;
       missed.mob_hit_missed = {.mob_id = hit.mob_id,
                                .damage = hit.damage,
                                .page_guard = hit.page_guard,
                                .guard = hit.guard,
                                .guard_replayed = guard_replayed,
-                               .update_time = hit.update_time};
+                               .update_time = hit.update_time,
+                               .evasion_skill_id = hit.evasion_skill_id,
+                               .add_evasion_rolled = add_evasion_rolled};
       game::skill::RunSkillEvents(user, game::skill::SkillEvent::kMobHitMissed,
                                   missed);
     }
@@ -1704,10 +1709,11 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
     CheckClientTickHit(user, hit, now);
   }
   const int32_t hp_before_hit = user.character_data().character_stat().hp;
+  const uint32_t hitting_mob = hit.by_mob() ? hit.mob_id : 0;
   if (replay.loss) {
-    user.OnMobHit(*replay.loss);
+    user.OnMobHit(*replay.loss, hitting_mob);
   } else {
-    user.OnHit(hit.damage);
+    user.OnHit(hit.damage, 0, false, 0, hitting_mob);
   }
   // A counter guard reflects 0, yet its client attacks back on its own
   const bool countered =

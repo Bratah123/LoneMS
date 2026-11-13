@@ -45,6 +45,8 @@
 #include "game/shop/shop.h"
 #include "game/skill/resistance/demon/davenger.h"
 #include "game/skill/resistance/wild_hunter/wild_hunter.h"
+#include "game/skill/resistance/xenon/xenon.h"
+#include "game/skill/skill_id.h"
 #include "net/packets/user/user_packet.h"
 #include "server/cash_shop/cash_shop_library.h"
 #include "server/channel/channel_server.h"
@@ -1992,6 +1994,29 @@ LONEMS_COMMAND("overload", kAdmin, "<count>",
   game::skill::SetOverload(user, *count);
   context.Reply("Overload set to {} of {}.", game::skill::GetOverload(user),
                 cap);
+}
+
+LONEMS_COMMAND("supply", kAdmin, "<count>",
+               "Sets a Xenon's Surplus Supply, up to its job's cap.") {
+  user::User& user = context.user();
+  const std::optional<int32_t> count =
+      context.args().size() == 1 ? ParseNumber<int32_t>(context.args()[0])
+                                 : std::nullopt;
+  const int32_t cap = game::skill::GetSurplusSupplyMax(
+      user.character_data().character_stat().job);
+  const bool learned =
+      user.GetLearnedSkill(game::skill::SkillIdValue(
+                               game::skill::SkillId::kResHybridJrSupplySurplus))
+          .learned();
+  if (!count || *count < 0 || *count > cap || cap == 0 || !learned) {
+    context.Reply(
+        "Usage: {}supply <0-{}>, as a Xenon who learned Supply Surplus",
+        kCommandPrefix, cap);
+    return;
+  }
+  game::skill::SetSurplusSupply(user, *count);
+  context.Reply("Surplus Supply set to {} of {}.",
+                game::skill::GetSurplusSupply(user), cap);
 }
 
 }  // namespace lonems::command

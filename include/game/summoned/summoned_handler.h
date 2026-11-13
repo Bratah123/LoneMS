@@ -2,6 +2,7 @@
 #define LONEMS_GAME_SUMMONED_SUMMONED_HANDLER_H_
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -83,6 +84,8 @@ void RegisterSummonedCast(int32_t summoned_skill_id, SummonedCastFunction cast);
 void RegisterSummonedNoTerm(int32_t summoned_skill_id);
 void RegisterSummonedPartySkill(int32_t summoned_skill_id);
 void RegisterSummonedLook(int32_t summoned_skill_id, SummonedLookFunction look);
+void RegisterSummonedFirstSkillDelay(int32_t summoned_skill_id,
+                                     std::chrono::milliseconds delay);
 // Sorts every table. False on a duplicate or an id Skill.wz has no node for
 [[nodiscard]] bool FreezeSummonedHandlers();
 
@@ -112,6 +115,9 @@ void RegisterSummonedLook(int32_t summoned_skill_id, SummonedLookFunction look);
 // The registered look of a new summon, else 0
 [[nodiscard]] int32_t GetSummonedLook(const user::User& user,
                                       int32_t summoned_skill_id);
+// The registered wait before the first heal or buff, nullopt for the default
+[[nodiscard]] std::optional<std::chrono::milliseconds>
+FindSummonedFirstSkillDelay(int32_t summoned_skill_id);
 
 }  // namespace lonems::game::summoned
 
@@ -291,5 +297,16 @@ void RegisterSummonedLook(int32_t summoned_skill_id, SummonedLookFunction look);
       [[maybe_unused]] const ::lonems::user::User& user)
 #define LONEMS_SUMMONED_LOOK(summoned_skill_id) \
   LONEMS_SUMMONED_LOOK_IMPL(summoned_skill_id, __COUNTER__)
+
+#define LONEMS_SUMMONED_FIRST_SKILL_DELAY_IMPL(summoned_skill_id, delay,  \
+                                               counter)                   \
+  [[maybe_unused]] static const bool LONEMS_SUMMONED_HANDLER_CONCAT(      \
+      kLoneMSSummonedFirstSkillDelayRegistered, counter) = [] {           \
+    ::lonems::game::summoned::RegisterSummonedFirstSkillDelay(            \
+        ::lonems::game::skill::SkillIdValue(summoned_skill_id), (delay)); \
+    return true;                                                          \
+  }()
+#define LONEMS_SUMMONED_FIRST_SKILL_DELAY(summoned_skill_id, delay) \
+  LONEMS_SUMMONED_FIRST_SKILL_DELAY_IMPL(summoned_skill_id, delay, __COUNTER__)
 
 #endif  // LONEMS_GAME_SUMMONED_SUMMONED_HANDLER_H_

@@ -753,12 +753,38 @@ std::optional<int32_t> GetEquipUpgradeDefendDamage(
                               kEquipUpgradeDefendScale);
 }
 
+namespace {
+
+// CUserLocal::CheckMissByAddEvasionSkill 0x1498630, nullopt when not ported
+[[nodiscard]] std::optional<bool> RollAddEvasion(const SetDamagedUser& user,
+                                                 const MobHitAttack& attack,
+                                                 const MobHitRandoms& randoms,
+                                                 int32_t& evasion_skill_id) {
+  bool unsupported = false;
+  int32_t evasion = GetAddEvasionBySkill(user, evasion_skill_id, unsupported);
+  if (unsupported) {
+    return std::nullopt;
+  }
+  evasion = CalcEvaByIgnoreEvasion(evasion, attack.ignore_evasion);
+  return randoms[kAddEvasionRandom] % kPercentRoll <
+         static_cast<uint32_t>(evasion);
+}
+
+}  // namespace
+
 SetDamagedResult SetDamaged(const MobDamage& mvp, const MobHitRandoms& randoms,
                             const MobHitAttack& attack,
                             const wz::MobAttackInfo* const attack_info,
                             const SetDamagedUser& user,
                             const SetDamagedMob& mob) {
   SetDamagedResult result;
+  const bool evadable = mob.mob_template != nullptr &&
+                        mob.mob_template->cannot_evade() == 0 &&
+                        !attack.not_miss_attack;
+  // The roll reads no MvP output, so a hit the MvP port refuses still has it
+  result.add_evasion_rolled =
+      evadable ? RollAddEvasion(user, attack, randoms, result.evasion_skill_id)
+               : std::optional<bool>(false);
   if (mvp.unsupported) {
     result.support = SetDamagedSupport::kMvP;
     return result;
@@ -789,18 +815,12 @@ SetDamagedResult SetDamaged(const MobDamage& mvp, const MobHitRandoms& randoms,
       damage = 1;
     }
   }
-  if (mob.mob_template != nullptr && mob.mob_template->cannot_evade() == 0 &&
-      !attack.not_miss_attack) {
-    bool unsupported = false;
-    int32_t evasion =
-        GetAddEvasionBySkill(user, result.evasion_skill_id, unsupported);
-    if (unsupported) {
+  if (evadable) {
+    if (!result.add_evasion_rolled.has_value()) {
       result.support = SetDamagedSupport::kPhantomIllusionStep;
       return result;
     }
-    evasion = CalcEvaByIgnoreEvasion(evasion, attack.ignore_evasion);
-    if (randoms[kAddEvasionRandom] % kPercentRoll <
-        static_cast<uint32_t>(evasion)) {
+    if (*result.add_evasion_rolled) {
       damage = kEvadedDamage;
       missed = true;
     }

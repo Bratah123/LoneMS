@@ -121,6 +121,8 @@ struct SummonedAttackInfo {
 [[nodiscard]] bool IsSummonedAttackDoneSkill(int32_t skill_id);
 // get_summon_idx_from_skill_id 0xC69540: decoys CSummoned::Init gives x HP
 [[nodiscard]] bool IsHpDecoySkill(int32_t skill_id);
+// AttackToTargetMob 0xD58C50 senders the replay ports, one mob (0xD595B8)
+[[nodiscard]] bool IsTargetMobAttackSummonedSkill(int32_t skill_id);
 // The summons CSummoned::Init draws as the owner's avatar
 [[nodiscard]] bool IsAvatarLookSummonedSkill(int32_t skill_id);
 // CSkillInfo::GetAdvancedSummonTimeByHyper 0xCE1480, seconds the hyper adds

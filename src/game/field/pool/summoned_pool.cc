@@ -129,16 +129,21 @@ combat::SummonedAttackCount CountSummonedAttack(
           psd.FindAdditionPsd(summoned.skill_id())) {
     target_plus += addition->target_plus;
   }
-  return combat::GetSummonedAttackCount(combat::SummonedAttackCountInput{
-      .skill_id = summoned.skill_id(),
-      .skill_level = summoned.skill_level(),
-      .level_mob_count = data.mob_count(),
-      .level_attack_count = data.attack_count(),
-      .info_mob_count = info != nullptr ? info->mob_count : 0,
-      .info_attack_count = info != nullptr ? info->attack_count : 0,
-      .target_plus = target_plus,
-      .skills = &skills,
-      .temporary = &temporary});
+  combat::SummonedAttackCount count =
+      combat::GetSummonedAttackCount(combat::SummonedAttackCountInput{
+          .skill_id = summoned.skill_id(),
+          .skill_level = summoned.skill_level(),
+          .level_mob_count = data.mob_count(),
+          .level_attack_count = data.attack_count(),
+          .info_mob_count = info != nullptr ? info->mob_count : 0,
+          .info_attack_count = info != nullptr ? info->attack_count : 0,
+          .target_plus = target_plus,
+          .skills = &skills,
+          .temporary = &temporary});
+  if (summoned::IsTargetMobAttackSummonedSkill(summoned.skill_id())) {
+    count.max_targets = 1;
+  }
+  return count;
 }
 
 bool FitsSummonedAttackCount(const summoned::SummonedAttackRequest& request,

@@ -330,6 +330,11 @@ SummonedType GetDefaultSummonedType(const wz::SkillEntry& skill) {
 
 void LoadSummonedSkills() { static_cast<void>(SummonedTables()); }
 
+bool IsTargetMobAttackSummonedSkill(const int32_t skill_id) {
+  return skill_id ==
+         skill::SkillIdValue(SkillId::kResHybrid4HypogramFieldPenetrate);
+}
+
 bool IsUserCloneSummonedSkill(const int32_t skill_id) {
   return std::ranges::contains(kUserCloneSummonedSkills,
                                static_cast<SkillId>(skill_id));
@@ -547,7 +552,9 @@ bool Summoned::TryUseSkill(const int32_t skill_id,
   const SummonedClock::time_point earliest =
       found != uses.end()
           ? found->last + interval
-          : created_ + std::min(interval, kFirstSummonedSkillDelay);
+          : created_ + std::min(interval,
+                                FindSummonedFirstSkillDelay(skill_id_).value_or(
+                                    kFirstSummonedSkillDelay));
   if (now + constants::kSummonedSkillIntervalSlack < earliest) {
     return false;
   }

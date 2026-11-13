@@ -58,7 +58,59 @@ struct ArrowPlaterObjRequest {
 
 // CP 256 u16 type, the CUserLocal::OnB2BodyResult 0x14DADB0 cases
 enum class B2BodyType : uint16_t {
+  kCreate = 0,
+  kSetVelocity = 3,
   kBox2DObjThough = 4,
+};
+
+// OnB2BodyResult 0x14DB925 u8 -> BX_BODYDATA+16, the fixture shape
+enum class B2BodyShape : uint8_t {
+  kCircle = 4,
+  kBox = 5,
+};
+
+// CP 256 type 0 (SendReservedB2Packet 0xD48BE0, OnB2BodyResult 0x14DBF93)
+struct B2BodyCreateRequest {
+  // The summon owner for a newcomer's box copy, else the sender
+  uint32_t owner_id = 0;
+  // 1 when the sender owns the summon whose box this is, no client reader
+  uint8_t owned = 0;
+  // The sender's own ++dword_1E1F758
+  uint32_t body_serial = 0;
+  B2BodyShape shape = B2BodyShape::kBox;
+  int16_t x = 0;
+  int16_t y = 0;
+  // Shape 5 only, the summon level's rect
+  uint16_t width = 0;
+  uint16_t height = 0;
+  // Seconds, OnB2BodyResult 0x14DBA31 adds 1000 x life to the clock
+  uint16_t life = 0;
+  int32_t skill_id = 0;
+  uint16_t skill_level = 0;
+  bool left = false;
+  // The LP 662 flag the server echoes, 1 for a newcomer's private copy
+  uint8_t copy = 0;
+  // b2FixtureDef density, friction and restitution, each times 10
+  uint16_t density = 0;
+  uint16_t friction = 0;
+  uint16_t restitution = 0;
+
+  // False for a shape the Hypogram senders never write
+  [[nodiscard]] bool Decode(net::InPacket& packet);
+};
+
+// CP 256 type 3 (OnB2BodyResult 0x14DC0A3), the orb's push
+struct B2BodyVelocityRequest {
+  uint32_t sender_id = 0;
+  // The orb's body id on the sender's client
+  uint32_t body_id = 0;
+  int32_t skill_id = 0;
+  int32_t skill_level = 0;
+  // Ten times the velocity, LP 662 type 3 relays it as sent
+  int32_t vx = 0;
+  int32_t vy = 0;
+
+  [[nodiscard]] bool Decode(net::InPacket& packet);
 };
 
 // CP 256 type 4 (Box2DObjThough 0x878110, MakePhysicalShape 0x1533D30)
@@ -114,11 +166,25 @@ class FieldAttackObjPool {
   bool OnB2BodyRequest(const user::User& owner, const B2BodyRequest& request,
                        int32_t field_id, FieldAttackObjClock::time_point now,
                        const UserPool& users);
+  // CP 256 type 0 of a Hypogram box or orb, LP 662 type 0 to its receivers
+  bool OnB2BodyCreateRequest(const user::User& sender,
+                             const B2BodyCreateRequest& request,
+                             int32_t field_id,
+                             FieldAttackObjClock::time_point now,
+                             const UserPool& users);
+  // CP 256 type 3 of a relayed Hypogram orb, LP 662 type 3 to its receivers
+  bool OnB2BodyVelocityRequest(const user::User& sender,
+                               const B2BodyVelocityRequest& request,
+                               int32_t field_id,
+                               FieldAttackObjClock::time_point now,
+                               const UserPool& users);
+  // Forgets every body any client built for the summon
+  void RemoveSummonedBodies(ObjectId summoned_id);
   // A hit uses a body up, a shot body's mobCount contacts and one end attack
   [[nodiscard]] bool TakeB2BodyAttack(uint32_t owner_id, uint32_t serial,
                                       int32_t skill_id, int32_t x, int32_t y,
                                       FieldAttackObjClock::time_point now);
-  // LP 1212 to the field for each of the owner's objects, and its bodies
+  // LP 1212 for each of the owner's objects, its bodies and summon bodies
   void RemoveOwned(uint32_t owner_id, const UserPool& users);
 
   [[nodiscard]] const FieldAttackObj* Find(ObjectId id) const {
@@ -149,10 +215,36 @@ class FieldAttackObjPool {
     uint32_t owner_id = 0;
     int32_t shells = 0;
   };
+  // The Hypogram box, orb and push one receiver's client built for a summon
+  struct SummonedBodies {
+    ObjectId summoned_id = 0;
+    uint32_t owner_id = 0;
+    uint32_t receiver_id = 0;
+    int32_t skill_id = 0;
+    // The LP 662 flag: 0 for the owner's bodies, 1 for a newcomer's copy
+    uint8_t flag = 0;
+    bool orb = false;
+    uint32_t orb_serial = 0;
+    bool velocity = false;
+  };
+  // The summon CP 256 requests one sender made in the current window
+  struct SummonedBodyWindow {
+    uint32_t sender_id = 0;
+    FieldAttackObjClock::time_point start;
+    uint32_t count = 0;
+  };
+
+  // False past kMaxSummonedBodiesPerWindow requests of the sender
+  [[nodiscard]] bool CountSummonedBodyRequest(
+      uint32_t sender_id, FieldAttackObjClock::time_point now);
+  // Drops every entry whose summon left its owner
+  void EraseGoneSummonedBodies(const UserPool& users);
 
   ObjectSlots<FieldAttackObj> objects_;
   std::vector<B2Body> bodies_;
   std::vector<BroadsideShellCount> broadside_shell_counts_;
+  std::vector<SummonedBodies> summoned_bodies_;
+  std::vector<SummonedBodyWindow> summoned_body_windows_;
 };
 
 }  // namespace lonems::game::field

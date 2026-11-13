@@ -54,6 +54,13 @@ inline constexpr std::chrono::milliseconds kB2BodyAttackSlack{1000};
 inline constexpr int64_t kMaxB2BodyTravelPerSecond = 2500;
 inline constexpr int64_t kB2BodyTravelSlack = 200;
 
+// How far a Hypogram box or orb may start from where its summon stands
+inline constexpr int32_t kSummonedBodySlack = 50;
+// The summon CP 256 requests one sender may make in each kB2BodyWindow
+inline constexpr uint32_t kMaxSummonedBodiesPerWindow = 20;
+// The (receiver, summon) body sets one field remembers at once
+inline constexpr size_t kMaxSummonedBodySets = 256;
+
 }  // namespace lonems::game::constants
 
 #endif  // LONEMS_GAME_CONSTANTS_FIELD_ATTACK_OBJ_CONSTANTS_H_

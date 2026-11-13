@@ -917,9 +917,10 @@ class User : public std::enable_shared_from_this<User> {
                 std::chrono::steady_clock::time_point now);
   // CP 111 after Field::OnUserHitByMob bounded it: HP, 0 is death
   void OnHit(int32_t damage, int32_t power_transfer = 0,
-             bool viper_revenge = false, int32_t damage_before_guard = 0);
+             bool viper_revenge = false, int32_t damage_before_guard = 0,
+             uint32_t mob_id = 0);
   // A mob's CP 111 hit after its guards: the MP, the Meso Guard mesos, the HP
-  void OnMobHit(const game::combat::MobHitLoss& loss);
+  void OnMobHit(const game::combat::MobHitLoss& loss, uint32_t mob_id);
   // A mob counter's HP after BlessOfDarkness (0 for an admin). What it took
   int32_t OnCounterHit(int32_t counter);
   [[nodiscard]] bool dead() const;
@@ -1053,6 +1054,11 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] std::optional<game::combat::AttackPoint> TakeExplosionAttack(
       int32_t skill_id, std::optional<uint32_t> key,
       std::chrono::steady_clock::time_point now);
+  // A keyless LP 619 attack: the oldest issued ticket, a target's mob first
+  [[nodiscard]] std::optional<game::combat::AttackPoint>
+  TakeExplosionAttackKeyless(
+      int32_t skill_id, std::span<const game::combat::AttackTarget> targets,
+      std::chrono::steady_clock::time_point now);
   // A gate's attack hits around the point, its x reach widened by extra
   void SetAttackOrigin(int32_t skill_id, game::combat::AttackPoint point,
                        int32_t extra_reach_x);
@@ -1141,6 +1147,10 @@ class User : public std::enable_shared_from_this<User> {
                         std::chrono::steady_clock::time_point now);
   size_t ResetSkillCooltimes(std::chrono::steady_clock::time_point now,
                              int32_t except);
+  // Cuts every running cooltime but the excluded ones, one LP 745 each
+  size_t ReduceSkillCooltimes(std::chrono::milliseconds cut,
+                              std::span<const int32_t> excluded,
+                              std::chrono::steady_clock::time_point now);
   [[nodiscard]] bool IsSkillCoolingDown(
       int32_t skill_id, std::chrono::steady_clock::time_point now) const;
   [[nodiscard]] std::chrono::steady_clock::duration SkillCooltimeLeft(
@@ -1168,6 +1178,9 @@ class User : public std::enable_shared_from_this<User> {
   void SetTemporaryStat(std::span<const game::stat::TemporaryStatEntry> stats);
   // LP 45 alone, for a change of a remote stat the field's view lacks
   void SetTemporaryStatLocal(
+      std::span<const game::stat::TemporaryStatEntry> stats);
+  // A change the client already made to its own stats: no LP 45 at all
+  void MirrorTemporaryStat(
       std::span<const game::stat::TemporaryStatEntry> stats);
   // Ends every stat the skill set: LP 46, and LP 552 to the field
   void ResetTemporaryStat(int32_t reason);

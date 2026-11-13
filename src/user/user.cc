@@ -87,6 +87,7 @@
 #include "game/reward/reward.h"
 #include "game/shop/shop.h"
 #include "game/skill/resistance/mechanic/mechanic.h"
+#include "game/skill/resistance/xenon/xenon.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
 #include "game/skill/skill_level.h"
@@ -2100,10 +2101,11 @@ constexpr auto kFlameSpiritSummons = std::to_array<game::skill::SkillId>({
 // CheckConsumeForActiveSkill 0x14C1210 on the state User keeps
 game::combat::ActiveSkillConsume CheckActiveSkillConsume(
     const User& user, const int32_t skill_id, const int32_t level,
-    const std::chrono::steady_clock::time_point now,
-    const bool zero_keydown_mp) {
+    const std::chrono::steady_clock::time_point now, const bool zero_keydown_mp,
+    const bool keydown_power_paid = false) {
   game::combat::ConsumeContext context;
   context.zero_keydown_mp = zero_keydown_mp;
+  context.keydown_power_paid = keydown_power_paid;
   context.zero_tag_possible = game::skill::IsZeroTagFreeSkill(user, skill_id);
   context.now = now;
   context.aran_combo = game::skill::GetAranCombo(user.skill_values());
@@ -2120,6 +2122,13 @@ game::combat::ActiveSkillConsume CheckActiveSkillConsume(
       user.character_data(), user.basic_stat(), user.secondary_stat(),
       user.temporary_stats(), user.passive_skill_data(), skill_id, level,
       context);
+}
+
+// The client only compares powerCon, so the server spends the gauge (LP 45)
+void PaySurplusSupply(User& user, const int32_t power) {
+  if (power > 0) {
+    game::skill::ChargeSurplusSupply(user, -power);
+  }
 }
 
 // The itemCon copies a cost takes, nullopt for a cost with none
@@ -2299,6 +2308,7 @@ std::optional<game::field::TransferTarget> User::OnSkillUseRequest(
   }
   socket_->SendPacket(net::packets::wvs_context::StatChanged(
       *character_data_, flags, ExclRequestAnswer()));
+  PaySurplusSupply(*this, consume.power);
   if (request.pose_auto_cast && game::skill::IsSetPoseSkill(request.skill_id) &&
       temporary_stats_.IsSet(game::stat::CharacterTemporaryStat::kPoseType)) {
     SendQueuedSkillRecast();
@@ -2388,6 +2398,7 @@ void User::OnSkillEffectRequest(
       if (consume.hp > 0) {
         IncHp(-consume.hp);
       }
+      PaySurplusSupply(*this, consume.power);
       RunSkillCostPaid(source, consume.force, consume.combo, false);
       repeat_skill_ = game::combat::MakeRepeatSkill(skill_id, data, now, true);
     }
@@ -2536,6 +2547,35 @@ size_t User::ResetSkillCooltimes(
   }
   std::erase_if(skill_cooltimes_, [except](const SkillCooltime& cooltime) {
     return cooltime.skill_id != except;
+  });
+  if (count != 0) {
+    MarkDirty();
+  }
+  return count;
+}
+
+size_t User::ReduceSkillCooltimes(
+    const std::chrono::milliseconds cut,
+    const std::span<const int32_t> excluded,
+    const std::chrono::steady_clock::time_point now) {
+  if (cut <= std::chrono::milliseconds::zero()) {
+    return 0;
+  }
+  size_t count = 0;
+  for (SkillCooltime& cooltime : skill_cooltimes_) {
+    if (cooltime.ready <= now ||
+        std::ranges::find(excluded, cooltime.skill_id) != excluded.end()) {
+      continue;
+    }
+    cooltime.ready = std::max(now, cooltime.ready - cut);
+    const auto seconds = static_cast<int32_t>(
+        std::chrono::ceil<std::chrono::seconds>(cooltime.ready - now).count());
+    socket_->SendPacket(
+        net::packets::user::SkillCooltimeSet(cooltime.skill_id, seconds));
+    ++count;
+  }
+  std::erase_if(skill_cooltimes_, [now](const SkillCooltime& cooltime) {
+    return cooltime.ready <= now;
   });
   if (count != 0) {
     MarkDirty();
@@ -3092,6 +3132,7 @@ void User::OnThrowGrenade(const game::combat::ThrowGrenadeRequest& request,
   if (consume.hp > 0) {
     IncHp(-consume.hp);
   }
+  PaySurplusSupply(*this, consume.power);
   RunSkillCostPaid(request.skill_id, consume.force, consume.combo, false);
   field_->user_pool().Broadcast(net::packets::user_remote::UserThrowGrenade(
                                     character_id_, request, resolved.level),
@@ -3430,6 +3471,11 @@ void User::SetTemporaryStat(
 void User::SetTemporaryStatLocal(
     const std::span<const game::stat::TemporaryStatEntry> stats) {
   SendTemporaryStatSet(temporary_stats_.Set(stats), false);
+}
+
+void User::MirrorTemporaryStat(
+    const std::span<const game::stat::TemporaryStatEntry> stats) {
+  std::ignore = temporary_stats_.Set(stats);
 }
 
 void User::SendTemporaryStatSet(
@@ -7055,7 +7101,8 @@ game::combat::HitReplay User::ReplaySummonedHit(
   return replay;
 }
 
-void User::OnMobHit(const game::combat::MobHitLoss& loss) {
+void User::OnMobHit(const game::combat::MobHitLoss& loss,
+                    const uint32_t mob_id) {
   if (dead()) {
     return;
   }
@@ -7071,7 +7118,8 @@ void User::OnMobHit(const game::combat::MobHitLoss& loss) {
   const int32_t damage_before_guard = static_cast<int32_t>(
       std::clamp<int64_t>(int64_t{loss.hp} + loss.mp + loss.reduced, 0,
                           std::numeric_limits<int32_t>::max()));
-  OnHit(loss.hp, loss.power_transfer, loss.viper_revenge, damage_before_guard);
+  OnHit(loss.hp, loss.power_transfer, loss.viper_revenge, damage_before_guard,
+        mob_id);
 }
 
 void User::NotifyDamageMismatch(
@@ -7329,6 +7377,18 @@ void User::OnAttack(const game::combat::AttackRequest& request,
     triggered = final_attack || bonus || request.non_target_force_atom ||
                 game::combat::IsServerForceAtomSkill(request.skill_id);
   }
+  // TryDoingMeleeAttack 0x14DED69 and TryDoingShootAttack 0x14F1F70 refuse
+  if ((request.type == game::combat::AttackType::kMelee ||
+       request.type == game::combat::AttackType::kShoot) &&
+      !request.box_attack && !triggered &&
+      !game::combat::IsForceAtomAttackSkill(request.skill_id) &&
+      temporary_stats_.GetValue(
+          game::stat::CharacterTemporaryStat::kNewFlying) != 0 &&
+      !game::combat::IsNewFlyingAttackSkill(request.skill_id, request.type)) {
+    util::LogWarn("[User] {} attack with skill {} refused: flying (NewFlying)",
+                  character_id_, request.skill_id);
+    return;
+  }
   const bool field_attack_obj =
       game::field::IsPlacedFieldAttackObjSkill(request.skill_id);
   if (field_attack_obj && field_->field_attack_obj_pool().FindOwned(
@@ -7554,10 +7614,11 @@ void User::OnAttack(const game::combat::AttackRequest& request,
   int32_t force_cost = 0;
   int32_t combo_cost = 0;
   int32_t soul_cost = 0;
+  int32_t power_cost = 0;
   if (!costless) {
-    // A keydown attack pays on every packet, not once at its CP 231
+    // A keydown attack pays its MP on every packet, its powerCon at CP 231
     const game::combat::ActiveSkillConsume consume = CheckActiveSkillConsume(
-        *this, request.skill_id, skill_level, now, false);
+        *this, request.skill_id, skill_level, now, false, keydown);
     if (!consume.ok() && !clone_repeat) {
       util::LogWarn(
           "[User] {} attack with skill {} refused: cost check code {}: {} "
@@ -7574,6 +7635,7 @@ void User::OnAttack(const game::combat::AttackRequest& request,
     force_cost = consume.force;
     combo_cost = consume.combo;
     soul_cost = consume.soul_mp;
+    power_cost = consume.power;
   }
   // The client never lowers its bullet stack, the server spends it (LP 42)
   std::optional<game::inventory::InventoryChange> bullet_change;
@@ -7650,6 +7712,7 @@ void User::OnAttack(const game::combat::AttackRequest& request,
   }
   if (!clone_repeat) {
     SpendSoulMp(soul_cost);
+    PaySurplusSupply(*this, power_cost);
   }
   if (!box && game::field::IsShotBodySkill(request.skill_id)) {
     shot_body_permit_ = ShotBodyPermit{
@@ -8103,6 +8166,7 @@ void User::OnFlameOrbRequest(const game::combat::FlameOrbRequest& request,
   if (consume.hp > 0) {
     IncHp(-consume.hp);
   }
+  PaySurplusSupply(*this, consume.power);
   RunSkillCostPaid(request.skill_id, consume.force, consume.combo, false);
   if (field_ == nullptr || dead()) {
     return;
@@ -8169,6 +8233,13 @@ bool User::IssueExplosionAttack(
   socket_->SendPacket(net::packets::user::UserExplosionAttack(
       skill_id, point.x, point.y, mob_id, *key));
   return true;
+}
+
+std::optional<game::combat::AttackPoint> User::TakeExplosionAttackKeyless(
+    const int32_t skill_id,
+    const std::span<const game::combat::AttackTarget> targets,
+    const std::chrono::steady_clock::time_point now) {
+  return explosion_tickets_.TakeOldest(skill_id, targets, now);
 }
 
 std::optional<game::combat::AttackPoint> User::TakeExplosionAttack(
@@ -8307,7 +8378,8 @@ constexpr uint32_t kFieldOptNoExpDecrease = 0x80000;
 }  // namespace
 
 void User::OnHit(const int32_t damage, const int32_t power_transfer,
-                 const bool viper_revenge, const int32_t damage_before_guard) {
+                 const bool viper_revenge, const int32_t damage_before_guard,
+                 const uint32_t mob_id) {
   if ((damage <= 0 && damage_before_guard <= 0 && power_transfer <= 0 &&
        !viper_revenge) ||
       dead()) {
@@ -8319,7 +8391,8 @@ void User::OnHit(const int32_t damage, const int32_t power_transfer,
              .lethal = damage >= character_data_->character_stat().hp,
              .prevented = false,
              .power_transfer = std::max(power_transfer, 0),
-             .viper_revenge = viper_revenge};
+             .viper_revenge = viper_revenge,
+             .mob_id = mob_id};
   game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kHit, hit);
   const int32_t taken = std::min(damage, hit.hit.damage);
   if (hit.hit.prevented || taken <= 0) {
@@ -10869,6 +10942,7 @@ void User::OnSkillPrepareRequest(
   if (consume.hp > 0) {
     IncHp(-consume.hp);
   }
+  PaySurplusSupply(*this, consume.power);
   if (item_cost->has_value()) {
     ApplyInventoryChange(**item_cost, false);
   }

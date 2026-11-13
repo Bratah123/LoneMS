@@ -27,6 +27,7 @@
 #include "game/constants/job/luminous_constants.h"
 #include "game/constants/job/mercedes_constants.h"
 #include "game/constants/job/phantom_constants.h"
+#include "game/constants/job/xenon_constants.h"
 #include "game/constants/job/zero_constants.h"
 #include "game/constants/skill_constants.h"
 #include "game/inventory/inventory.h"
@@ -214,6 +215,9 @@ uint32_t GetStartFieldId(const NewCharacterPlan& plan) {
   }
   if (plan.job == job::JobId(job::Job::kJett)) {
     return kJettStartFieldId;
+  }
+  if (plan.job == job::JobId(job::Job::kResHybridJr)) {
+    return static_cast<uint32_t>(constants::kXenonStartFieldId);
   }
   if (plan.job != job::JobId(job::Job::kNovice)) {
     return kNewCharacterFieldId;
@@ -502,6 +506,14 @@ void GrantCygnusCreationSkills(CharacterData& data) {
             wz::SkillInfo::Get().GetSkill(skill::SkillIdValue(skill_id))) {
       data.SetSkillRecord({.skill_id = skill::SkillIdValue(skill_id),
                            .level = entry->max_level()});
+    }
+  }
+}
+
+void GrantXenonCreationSkills(CharacterData& data) {
+  for (const int32_t skill_id : constants::kXenonCreationSkills) {
+    if (const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(skill_id)) {
+      data.SetSkillRecord({.skill_id = skill_id, .level = entry->max_level()});
     }
   }
 }
@@ -868,6 +880,10 @@ CharacterData MakeNewCharacter(const NewCharacterPlan& plan,
   if (angelic_buster) {
     StartAngelicBuster(data);
   }
+  const bool xenon = plan.job == job::JobId(job::Job::kResHybridJr);
+  if (xenon) {
+    GrantXenonCreationSkills(data);
+  }
   if (plan.job == job::JobId(job::Job::kMercedesJr)) {
     for (const skill::SkillId id : constants::kMercedesCreationSkills) {
       data.SetSkillRecord({.skill_id = skill::SkillIdValue(id), .level = 1});
@@ -902,6 +918,17 @@ CharacterData MakeNewCharacter(const NewCharacterPlan& plan,
                     .sn = sn,
                     .item = item::MakeItem(
                         *ring, constants::kAngelicBusterStartRing, 1, sn, 0)});
+      ++sn;
+    }
+  }
+  if (xenon) {
+    if (const wz::ItemTemplate* controller =
+            wz::ItemInfo::Get().GetItem(constants::kXenonCreationController)) {
+      equipped.Put(
+          {.position = -std::to_underlying(item::BodyPart::kShield),
+           .sn = sn,
+           .item = item::MakeItem(
+               *controller, constants::kXenonCreationController, 1, sn, 0)});
       ++sn;
     }
   }

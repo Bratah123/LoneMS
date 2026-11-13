@@ -9,6 +9,7 @@
 #include <iterator>
 #include <optional>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "game/combat/combat.h"
@@ -18,6 +19,7 @@
 #include "game/field/pool/user_pool.h"
 #include "game/skill/skill_id.h"
 #include "game/skill/skill_level.h"
+#include "game/summoned/summoned.h"
 #include "net/packet.h"
 #include "net/packets/field/field_attack_obj_packet.h"
 #include "net/packets/user/user_packet.h"
@@ -44,6 +46,28 @@ constexpr int32_t kBroadsideFifthShellSkill =
     skill::SkillIdValue(skill::SkillId::kUnknownCaptainSkill23);
 // MakePhysicalShape 0x1533D9E: CUserLocal+54704 makes every 5th shell 5220023
 constexpr int32_t kBroadsideShellsBeforeFifth = 4;
+
+// OnB2BodyResult 0x14DBF55: the summons whose box LP makes the orb request
+constexpr auto kHypogramBodySkills = std::to_array<skill::SkillId>({
+    skill::SkillId::kResHybrid4HypogramFieldPenetrate,
+    skill::SkillId::kResHybrid4HypogramFieldForceField,
+});
+// OnB2BodyResult 0x14DC159 adds this hyper's x to the orb speed z
+constexpr int32_t kHypogramSpeedSkill =
+    skill::SkillIdValue(skill::SkillId::kResHybrid4HypogramFieldSpeed);
+// SendReservedB2Packet 0xD48E2D-0xD48E43: the box's fixture
+constexpr uint16_t kHypogramBoxDensity = 30000;
+constexpr uint16_t kHypogramBoxFriction = 0;
+constexpr uint16_t kHypogramBoxRestitution = 10;
+// OnB2BodyResult 0x14DC041-0x14DC057: the orb's fixture
+constexpr uint16_t kHypogramOrbDensity = 100;
+constexpr uint16_t kHypogramOrbFriction = 0;
+constexpr uint16_t kHypogramOrbRestitution = 10;
+// OnB2BodyResult 0x14DC1C2 sends each velocity part times ten
+constexpr int64_t kHypogramVelocityScale = 10;
+// OnB2BodyResult 0x14DB938 -> BX flag: 0 the owner's bodies, 1 a copy
+constexpr uint8_t kOwnerBodiesFlag = 0;
+constexpr uint8_t kCopyBodiesFlag = 1;
 
 // A body MakePhysicalShape 0x1533D30 fires while a keydown is held
 struct HeldKeydownBody {
@@ -92,6 +116,71 @@ constexpr auto kShotBodies = std::to_array<ShotBody>({
 [[nodiscard]] bool IsWithin(const int64_t a, const int64_t b,
                             const int64_t slack) {
   return std::abs(a - b) <= slack;
+}
+
+[[nodiscard]] bool IsHypogramBodySkill(const int32_t skill_id) {
+  return std::ranges::contains(kHypogramBodySkills,
+                               static_cast<skill::SkillId>(skill_id));
+}
+
+// Why a Hypogram box or orb does not fit the summon it is built for
+[[nodiscard]] std::optional<std::string_view> CheckHypogramBody(
+    const B2BodyCreateRequest& request, const summoned::Summoned& summoned) {
+  if (request.skill_level != summoned.skill_level()) {
+    return "not the summon's level";
+  }
+  const wz::SkillEntry* entry =
+      wz::SkillInfo::Get().GetSkill(summoned.skill_id());
+  if (entry == nullptr) {
+    return "no Skill.wz entry";
+  }
+  const wz::SkillLevelData data = entry->GetLevelData(summoned.skill_level());
+  const int32_t width = std::abs(data.rb_x() - data.lt_x());
+  const int32_t height = std::abs(data.rb_y() - data.lt_y());
+  const bool box = request.shape == B2BodyShape::kBox;
+  if (box && (std::cmp_not_equal(request.width, width) ||
+              std::cmp_not_equal(request.height, height))) {
+    return "not the summon's rect";
+  }
+  // OnB2BodyResult 0x14DBA87 centres the box, and the orb starts there
+  const int32_t y = box ? summoned.y() : summoned.y() - (height / 2);
+  if (!IsWithin(request.x, summoned.x(), constants::kSummonedBodySlack) ||
+      !IsWithin(request.y, y, constants::kSummonedBodySlack)) {
+    return "too far from its summon";
+  }
+  if (summoned.expires() &&
+      request.life > std::chrono::ceil<std::chrono::seconds>(summoned.expire() -
+                                                             summoned.created())
+                         .count()) {
+    return "outlives its summon";
+  }
+  const bool fits = box ? request.density == kHypogramBoxDensity &&
+                              request.friction == kHypogramBoxFriction &&
+                              request.restitution == kHypogramBoxRestitution
+                        : request.density == kHypogramOrbDensity &&
+                              request.friction == kHypogramOrbFriction &&
+                              request.restitution == kHypogramOrbRestitution;
+  if (!fits) {
+    return "not the Hypogram fixture";
+  }
+  return std::nullopt;
+}
+
+// The orb speed the sender's client draws its push from, times ten
+[[nodiscard]] int64_t GetHypogramOrbSpeed(const user::User& sender,
+                                          const summoned::Summoned& summoned) {
+  const wz::SkillEntry* entry =
+      wz::SkillInfo::Get().GetSkill(summoned.skill_id());
+  if (entry == nullptr) {
+    return 0;
+  }
+  int64_t speed = entry->GetLevelData(summoned.skill_level()).z();
+  const skill::SkillLevel hyper =
+      skill::GetSkillLevel(sender.character_data(), kHypogramSpeedSkill);
+  if (hyper.level > 0 && hyper.entry != nullptr) {
+    speed += hyper.entry->GetLevelData(hyper.level).x();
+  }
+  return speed * kHypogramVelocityScale;
 }
 
 // Why the owner's held keydown may not have fired the body
@@ -167,6 +256,43 @@ bool ArrowPlaterObjRequest::Decode(net::InPacket& packet) {
   flip = packet.Decode1() != 0;
   x = static_cast<int32_t>(packet.Decode4());
   y = static_cast<int32_t>(packet.Decode4());
+  return !packet.failed();
+}
+
+bool B2BodyCreateRequest::Decode(net::InPacket& packet) {
+  owner_id = packet.Decode4();
+  owned = packet.Decode1();
+  body_serial = packet.Decode4();
+  const uint8_t sent_shape = packet.Decode1();
+  if (sent_shape != std::to_underlying(B2BodyShape::kCircle) &&
+      sent_shape != std::to_underlying(B2BodyShape::kBox)) {
+    return false;
+  }
+  shape = static_cast<B2BodyShape>(sent_shape);
+  x = static_cast<int16_t>(packet.Decode2());
+  y = static_cast<int16_t>(packet.Decode2());
+  if (shape == B2BodyShape::kBox) {
+    width = packet.Decode2();
+    height = packet.Decode2();
+  }
+  life = packet.Decode2();
+  skill_id = static_cast<int32_t>(packet.Decode4());
+  skill_level = packet.Decode2();
+  left = packet.Decode1() != 0;
+  copy = packet.Decode1();
+  density = packet.Decode2();
+  friction = packet.Decode2();
+  restitution = packet.Decode2();
+  return !packet.failed();
+}
+
+bool B2BodyVelocityRequest::Decode(net::InPacket& packet) {
+  sender_id = packet.Decode4();
+  body_id = packet.Decode4();
+  skill_id = static_cast<int32_t>(packet.Decode4());
+  skill_level = static_cast<int32_t>(packet.Decode4());
+  vx = static_cast<int32_t>(packet.Decode4());
+  vy = static_cast<int32_t>(packet.Decode4());
   return !packet.failed();
 }
 
@@ -376,6 +502,180 @@ bool FieldAttackObjPool::OnB2BodyRequest(
   return true;
 }
 
+bool FieldAttackObjPool::OnB2BodyCreateRequest(
+    const user::User& sender, const B2BodyCreateRequest& request,
+    const int32_t field_id, const FieldAttackObjClock::time_point now,
+    const UserPool& users) {
+  const auto drop = [&](const std::string_view reason) {
+    util::LogDebug("[FieldAttackObj] {} body of skill {} dropped: {}",
+                   sender.character_id(), request.skill_id, reason);
+    return false;
+  };
+  if (!IsHypogramBodySkill(request.skill_id)) {
+    return drop("not a Hypogram body");
+  }
+  if (!CountSummonedBodyRequest(sender.character_id(), now)) {
+    return drop("over the rate");
+  }
+  EraseGoneSummonedBodies(users);
+  const bool box = request.shape == B2BodyShape::kBox;
+  SummonedBodies* pending = nullptr;
+  if (!box) {
+    if (request.owner_id != sender.character_id()) {
+      return drop("an orb sent for another owner");
+    }
+    const auto found =
+        std::ranges::find_if(summoned_bodies_, [&](const SummonedBodies& set) {
+          return set.receiver_id == sender.character_id() &&
+                 set.skill_id == request.skill_id && !set.orb &&
+                 set.flag == request.copy;
+        });
+    if (found == summoned_bodies_.end()) {
+      return drop("no box relayed before the orb");
+    }
+    pending = &*found;
+  }
+  const uint32_t owner_id = box ? request.owner_id : pending->owner_id;
+  const user::User* owner = users.Find(owner_id);
+  const summoned::Summoned* summoned =
+      owner != nullptr ? owner->FindSummoned(request.skill_id) : nullptr;
+  if (summoned == nullptr ||
+      (pending != nullptr && pending->summoned_id != summoned->id())) {
+    return drop("no live summon of the owner");
+  }
+  const bool own = owner_id == sender.character_id();
+  const uint8_t flag = own ? kOwnerBodiesFlag : kCopyBodiesFlag;
+  if ((request.owned != 0) != own || request.copy != flag) {
+    return drop("its flags do not fit the sender");
+  }
+  if (const auto misfit = CheckHypogramBody(request, *summoned)) {
+    return drop(*misfit);
+  }
+  if (box) {
+    if (std::ranges::any_of(summoned_bodies_, [&](const SummonedBodies& set) {
+          return set.receiver_id == sender.character_id() &&
+                 set.summoned_id == summoned->id();
+        })) {
+      return drop("the summon's box was relayed already");
+    }
+    if (summoned_bodies_.size() >= constants::kMaxSummonedBodySets) {
+      return drop("too many summon bodies in the field");
+    }
+    summoned_bodies_.push_back(
+        SummonedBodies{.summoned_id = summoned->id(),
+                       .owner_id = owner_id,
+                       .receiver_id = sender.character_id(),
+                       .skill_id = request.skill_id,
+                       .flag = flag,
+                       .orb = false,
+                       .orb_serial = 0,
+                       .velocity = false});
+  } else {
+    pending->orb = true;
+    pending->orb_serial = request.body_serial;
+  }
+  const net::OutPacket packet = net::packets::user::UserB2BodyCreateResult(
+      owner_id, field_id, flag, request);
+  if (own) {
+    users.Broadcast(packet);
+  } else {
+    sender.socket().SendPacket(packet);
+  }
+  return true;
+}
+
+bool FieldAttackObjPool::OnB2BodyVelocityRequest(
+    const user::User& sender, const B2BodyVelocityRequest& request,
+    const int32_t field_id, const FieldAttackObjClock::time_point now,
+    const UserPool& users) {
+  const auto drop = [&](const std::string_view reason) {
+    util::LogDebug("[FieldAttackObj] {} push of skill {} dropped: {}",
+                   sender.character_id(), request.skill_id, reason);
+    return false;
+  };
+  if (!IsHypogramBodySkill(request.skill_id)) {
+    return drop("not a Hypogram body");
+  }
+  if (request.sender_id != sender.character_id()) {
+    return drop("sent for another user");
+  }
+  if (!CountSummonedBodyRequest(sender.character_id(), now)) {
+    return drop("over the rate");
+  }
+  EraseGoneSummonedBodies(users);
+  // A copy's orb takes the receiver's own serial (0x14DB8D4), not the LP id
+  const auto found =
+      std::ranges::find_if(summoned_bodies_, [&](const SummonedBodies& set) {
+        return set.receiver_id == sender.character_id() &&
+               set.skill_id == request.skill_id && set.orb && !set.velocity &&
+               (set.flag == kCopyBodiesFlag ||
+                set.orb_serial == request.body_id);
+      });
+  if (found == summoned_bodies_.end()) {
+    return drop("no relayed orb waits for it");
+  }
+  const user::User* owner = users.Find(found->owner_id);
+  const summoned::Summoned* summoned =
+      owner != nullptr ? owner->FindSummoned(request.skill_id) : nullptr;
+  if (summoned == nullptr || summoned->id() != found->summoned_id) {
+    return drop("no live summon of the owner");
+  }
+  if (std::cmp_not_equal(request.skill_level, summoned->skill_level())) {
+    return drop("not the summon's level");
+  }
+  const int64_t speed = GetHypogramOrbSpeed(sender, *summoned);
+  if ((int64_t{request.vx} * request.vx) + (int64_t{request.vy} * request.vy) >
+      speed * speed) {
+    return drop("faster than the orb's speed");
+  }
+  found->velocity = true;
+  const net::OutPacket packet = net::packets::user::UserB2BodySetVelocityResult(
+      found->owner_id, field_id, found->owner_id, request.skill_id, request.vx,
+      request.vy);
+  if (found->flag == kOwnerBodiesFlag) {
+    users.BroadcastCoalesced(packet);
+  } else {
+    sender.socket().SendPacket(packet);
+  }
+  return true;
+}
+
+void FieldAttackObjPool::RemoveSummonedBodies(const ObjectId summoned_id) {
+  std::erase_if(summoned_bodies_, [summoned_id](const SummonedBodies& set) {
+    return set.summoned_id == summoned_id;
+  });
+}
+
+bool FieldAttackObjPool::CountSummonedBodyRequest(
+    const uint32_t sender_id, const FieldAttackObjClock::time_point now) {
+  auto found = std::ranges::find(summoned_body_windows_, sender_id,
+                                 &SummonedBodyWindow::sender_id);
+  if (found == summoned_body_windows_.end()) {
+    summoned_body_windows_.push_back(
+        SummonedBodyWindow{.sender_id = sender_id, .start = now, .count = 0});
+    found = std::prev(summoned_body_windows_.end());
+  }
+  if (now - found->start >= constants::kB2BodyWindow) {
+    found->start = now;
+    found->count = 0;
+  }
+  if (found->count >= constants::kMaxSummonedBodiesPerWindow) {
+    return false;
+  }
+  ++found->count;
+  return true;
+}
+
+void FieldAttackObjPool::EraseGoneSummonedBodies(const UserPool& users) {
+  std::erase_if(summoned_bodies_, [&users](const SummonedBodies& set) {
+    const user::User* owner = users.Find(set.owner_id);
+    const summoned::Summoned* summoned =
+        owner != nullptr ? owner->FindSummoned(set.skill_id) : nullptr;
+    return summoned == nullptr || summoned->id() != set.summoned_id ||
+           users.Find(set.receiver_id) == nullptr;
+  });
+}
+
 bool FieldAttackObjPool::TakeB2BodyAttack(
     const uint32_t owner_id, const uint32_t serial, const int32_t skill_id,
     const int32_t x, const int32_t y,
@@ -432,6 +732,13 @@ void FieldAttackObjPool::RemoveOwned(const uint32_t owner_id,
   std::erase_if(broadside_shell_counts_,
                 [owner_id](const BroadsideShellCount& count) {
                   return count.owner_id == owner_id;
+                });
+  std::erase_if(summoned_bodies_, [owner_id](const SummonedBodies& set) {
+    return set.owner_id == owner_id || set.receiver_id == owner_id;
+  });
+  std::erase_if(summoned_body_windows_,
+                [owner_id](const SummonedBodyWindow& window) {
+                  return window.sender_id == owner_id;
                 });
 }
 
