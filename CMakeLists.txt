@@ -176,6 +176,7 @@ add_library(lonems_core OBJECT
     src/game/field/pool/summoned_pool.cc
     src/game/field/pool/affected_area_pool.cc
     src/game/field/pool/field_attack_obj_pool.cc
+    src/game/field/pool/open_gate_pool.cc
     src/game/field/pool/town_portal_pool.cc
     src/game/field/pool/employee_pool.cc
     src/game/mini_room/mini_room.cc
@@ -285,6 +286,13 @@ add_library(lonems_core OBJECT
     src/game/skill/resistance/battle_mage/bmage3.cc
     src/game/skill/resistance/battle_mage/bmage4.cc
     src/game/skill/resistance/citizen.cc
+    src/game/skill/resistance/mechanic/mechanic.cc
+    src/game/skill/resistance/mechanic/mechanic1.cc
+    src/game/skill/resistance/mechanic/mechanic2.cc
+    src/game/skill/resistance/mechanic/mechanic3.cc
+    src/game/skill/resistance/mechanic/mechanic4.cc
+    src/game/skill/resistance/mechanic/open_gate.cc
+    src/game/skill/resistance/mechanic/robot.cc
     src/game/skill/resistance/wild_hunter/wild_hunter.cc
     src/game/skill/resistance/wild_hunter/wild_hunter2.cc
     src/game/skill/resistance/wild_hunter/wild_hunter3.cc
@@ -394,6 +402,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/client_socket/alive_handler.cc
     src/net/handlers/field/field_handler.cc
     src/net/handlers/field/field_attack_obj_handler.cc
+    src/net/handlers/field/open_gate_handler.cc
     src/net/handlers/field/town_portal_handler.cc
     src/net/handlers/field/chat_handler.cc
     src/net/handlers/user/func_key_mapped_handler.cc
@@ -510,6 +519,7 @@ add_library(lonems_core OBJECT
     src/net/packets/field/drop_pool_packet.cc
     src/net/packets/field/affected_area_packet.cc
     src/net/packets/field/field_attack_obj_packet.cc
+    src/net/packets/field/open_gate_packet.cc
     src/net/packets/field/town_portal_packet.cc
     src/net/packets/field/npc_pool_packet.cc
     src/net/packets/field/reactor_pool_packet.cc

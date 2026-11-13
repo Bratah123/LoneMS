@@ -510,6 +510,9 @@ struct FoxManActionSetUsed {
 [[nodiscard]] OutPacket RepeatSkillControl(uint32_t character_id,
                                            int32_t skill_id, uint8_t level,
                                            uint8_t state);
+// CUser::OnTeslaTriangle 0x143DA00: the first coil holds the triangle
+[[nodiscard]] OutPacket UserTeslaTriangle(uint32_t owner_id,
+                                          std::span<const uint32_t> coil_ids);
 // CUser::OnKishinShoukanBounds 0x14188F0 from OnUserCommonPacket 0x155CF40
 [[nodiscard]] OutPacket KishinShoukanBounds(
     uint32_t owner_id, uint32_t summoned_a, uint32_t summoned_b,

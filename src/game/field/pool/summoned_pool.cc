@@ -41,6 +41,7 @@
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
+#include "world/party/party.h"
 #include "wz/mob_info.h"
 #include "wz/skill_info.h"
 
@@ -86,6 +87,15 @@ Summoned* FindOwnedById(ObjectSlots<Summoned>& pool, const user::User& owner,
     return nullptr;
   }
   return summoned;
+}
+
+// DoHealNearHealingRobot 0x155BC70 walks the party members' summons
+bool IsSummonedOwnerPartyMember(const user::User& owner,
+                                const user::User& requester) {
+  const world::party::PartyMembers& party = owner.party_members();
+  return party.party_id != 0 &&
+         party.party_id == requester.party_members().party_id &&
+         party.FindSlot(requester.character_id()).has_value();
 }
 
 bool IsWithin(const int32_t ax, const int32_t ay, const int32_t bx,
@@ -693,7 +703,7 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
     }
     // TryDoingAttack 0xD55C80 aims a bounded summon in its rect, not its reach
     const bool in_reach =
-        attacker.bounds()
+        attacker.bounds() && !die_attack
             ? attacker.bounds()->Contains(mob->x(), mob->y(),
                                           constants::kSummonedPositionSlackY)
             : IsWithin(mob->x(), mob->y(), origin_x, origin_y, reach.x,
@@ -872,22 +882,34 @@ std::optional<SummonedDecoyHit> SummonedPool::OnHit(
   return decoy;
 }
 
-void SummonedPool::OnSkill(const Field& field, user::User& owner,
+void SummonedPool::OnSkill(const Field& field, user::User& requester,
                            const summoned::SummonedSkillRequest& request,
                            const SummonedClock::time_point now) {
   const auto refuse = [&](const std::string_view reason) {
     util::LogWarn("[Summoned] {} summon {} skill {} refused: {}",
-                  owner.character_id(), request.summoned_id, request.skill_id,
-                  reason);
+                  requester.character_id(), request.summoned_id,
+                  request.skill_id, reason);
   };
-  if (owner.dead()) {
-    refuse("the owner is dead");
+  if (requester.dead()) {
+    refuse("the requester is dead");
     return;
   }
-  Summoned* summoned =
-      FindOwnedById(summoned_, owner, request.summoned_id, "skill");
+  Summoned* summoned = summoned_.Find(request.summoned_id);
   if (summoned == nullptr) {
+    util::LogDebug("[Summoned] {} skill for summon {}, which is gone",
+                   requester.character_id(), request.summoned_id);
     return;
+  }
+  const user::User* owner = &requester;
+  if (summoned->owner_id() != requester.character_id()) {
+    owner = summoned::IsSummonedPartySkill(summoned->skill_id())
+                ? field.user_pool().Find(summoned->owner_id())
+                : nullptr;
+    if (owner == nullptr || !IsSummonedOwnerPartyMember(*owner, requester)) {
+      refuse(std::format("summon {} belongs to {}, not a party member's",
+                         summoned->id(), summoned->owner_id()));
+      return;
+    }
   }
   if (request.tail.size() > constants::kMaxSummonedSkillTailBytes) {
     refuse("malformed");
@@ -901,23 +923,24 @@ void SummonedPool::OnSkill(const Field& field, user::User& owner,
     return;
   }
   const skill::RequestSkillLevel resolved = skill::ResolveRequestSkillLevel(
-      owner.character_data(), request.skill_id, skill::kNoSentSkillLevel,
+      owner->character_data(), request.skill_id, skill::kNoSentSkillLevel,
       util::NowUnixMillis());
   const wz::SkillEntry* entry = resolved.server.entry;
   const int32_t level = resolved.level;
   if (entry == nullptr || resolved.refused()) {
-    refuse("the skill is not learned");
+    refuse("the owner has not learned the skill");
     return;
   }
   const ObjectId id = summoned->id();
-  if (!handler(owner, *summoned, *entry, level, request, now) ||
+  if (!handler(requester, *summoned, *entry, level, request, now) ||
       (request.action & kSummonedSkillActionMask) == kSummonedSkillNoAction) {
     return;
   }
   // The handler may have changed the pool, so find the summon again
   if (const Summoned* after = summoned_.Find(id); after != nullptr) {
     field.user_pool().Broadcast(
-        net::packets::summoned::SummonedSkill(*after, request.action), &owner);
+        net::packets::summoned::SummonedSkill(*after, request.action),
+        &requester);
   }
 }
 

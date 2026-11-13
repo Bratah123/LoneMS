@@ -86,6 +86,7 @@
 #include "game/quest/quest_progress.h"
 #include "game/reward/reward.h"
 #include "game/shop/shop.h"
+#include "game/skill/resistance/mechanic/mechanic.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
 #include "game/skill/skill_level.h"
@@ -2106,6 +2107,9 @@ game::combat::ActiveSkillConsume CheckActiveSkillConsume(
   context.zero_tag_possible = game::skill::IsZeroTagFreeSkill(user, skill_id);
   context.now = now;
   context.aran_combo = game::skill::GetAranCombo(user.skill_values());
+  context.mechanic_mode = game::skill::GetMechanicMode(user);
+  context.rocket_booster_ready =
+      game::skill::IsRocketBoosterReady(user, skill_id);
   for (const game::skill::SkillId spirit : kFlameSpiritSummons) {
     if (user.FindSummoned(game::skill::SkillIdValue(spirit)) != nullptr) {
       context.flame_spirit_summon_skill_id = game::skill::SkillIdValue(spirit);
@@ -3236,7 +3240,12 @@ void User::PublishTownPortal() {
 
 void User::set_party_members(const world::party::PartyMembers& members) {
   const bool was_in_party = party_members_.party_id != 0;
+  const bool party_changed = party_members_.party_id != members.party_id;
   party_members_ = members;
+  if (party_changed && field_ != nullptr) {
+    field_->open_gate_pool().OnOwnerPartyChanged(
+        character_id_, members.party_id, field_->user_pool());
+  }
   const bool in_party = members.party_id != 0;
   if (!town_portal_ || was_in_party == in_party) {
     return;
@@ -3371,6 +3380,40 @@ std::optional<game::field::TransferTarget> User::OnEnterTownPortalRequest(
   }
   answer();
   return target;
+}
+
+void User::OnEnterOpenGateRequest(const uint32_t owner_id,
+                                  const game::field::FieldPoint gate,
+                                  const game::field::OpenGateSlot from) {
+  const auto answer = [this] {
+    socket_->SendPacket(net::packets::wvs_context::StatChanged(
+        *character_data_, 0, ExclRequestAnswer()));
+  };
+  if (field_ == nullptr || dead()) {
+    util::LogWarn("[User] {} gate of {} refused: not alive in a field",
+                  character_id_, owner_id);
+    answer();
+    return;
+  }
+  const std::expected<game::field::FieldPoint, std::string_view> destination =
+      field_->open_gate_pool().FindDestination(game::field::OpenGateEntry{
+          .character_id = character_id_,
+          .party_id = party_members_.party_id,
+          .owner_id = owner_id,
+          .gate = gate,
+          .from = from,
+          .position = {.x = position_.x, .y = position_.y}});
+  if (!destination) {
+    util::LogWarn("[User] {} gate of {} refused: {}", character_id_, owner_id,
+                  destination.error());
+    answer();
+    return;
+  }
+  OnMove(FieldPosition{.x = static_cast<int16_t>(destination->x),
+                       .y = static_cast<int16_t>(destination->y),
+                       .foothold = 0,
+                       .move_action = position_.move_action});
+  answer();
 }
 
 void User::SetTemporaryStat(
@@ -6432,6 +6475,10 @@ game::combat::AttackReplayInput User::MakeAttackReplayInput(
     const game::combat::AttackRequest& request, const wz::SkillEntry* skill,
     const game::combat::CalcDamageSkillSource& skills,
     const game::combat::AttackCount& count) const {
+  const game::field::Ar01AreaPad ar01 =
+      field_ == nullptr ? game::field::Ar01AreaPad{}
+                        : field_->GetAr01AreaPad(
+                              *this, game::field::FieldClock::now());
   const game::combat::ReplaySession session{
       .character_id = character_id_,
       .party_id = static_cast<int32_t>(party_members_.party_id),
@@ -6441,7 +6488,9 @@ game::combat::AttackReplayInput User::MakeAttackReplayInput(
           field_ == nullptr ? 0 : field_->field_template().field_type(),
       .star_force_class = GetStarForceClass(),
       .additional = &additional_item_effect_,
-      .final_attack_source_skill = final_attack_source_skill_};
+      .final_attack_source_skill = final_attack_source_skill_,
+      .ar01_pad = ar01.pad,
+      .ar01_alternative = ar01.alternative};
   // CUserZeroSub 0x157E8C5 / 0x15839F2: the standby form's passives
   const bool zero_sub =
       request.zero_tag != 0 && zero_sub_passive_skill_data_ != nullptr;

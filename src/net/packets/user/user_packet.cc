@@ -709,6 +709,16 @@ OutPacket RepeatSkillControl(const uint32_t character_id,
   return packet;
 }
 
+OutPacket UserTeslaTriangle(const uint32_t owner_id,
+                            const std::span<const uint32_t> coil_ids) {
+  OutPacket packet(opcode::Server::kUserTeslaTriangle);
+  packet.Encode4(owner_id);
+  for (const uint32_t coil_id : coil_ids) {
+    packet.Encode4(coil_id);
+  }
+  return packet;
+}
+
 OutPacket KishinShoukanBounds(const uint32_t owner_id,
                               const uint32_t summoned_a,
                               const uint32_t summoned_b,

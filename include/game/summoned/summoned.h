@@ -3,6 +3,7 @@
 
 #include <array>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -178,6 +179,33 @@ struct SummonedPosition {
   bool left = false;
 };
 
+// CSummoned::Init(CInPacket) 0xD61960 u8 of a 35111002 coil -> CSummoned+0x318
+enum class TeslaCoilState : uint8_t {
+  kAlone = 0,
+  // sub_D52650 0xD52650: the first coil LP 465 lists, which draws the triangle
+  kHolder = 1,
+  kMember = 2,
+};
+
+// One corner CSummoned::Init(CInPacket) 0xD61960 reads as two i16
+struct SummonedPoint {
+  int16_t x = 0;
+  int16_t y = 0;
+};
+
+// The coils of one Rock 'n Shock triangle
+inline constexpr size_t kTeslaTriangleCoils = 3;
+
+// What a 35111002 coil's LP 747 carries after the AvatarLook
+struct TeslaCoil {
+  TeslaCoilState state = TeslaCoilState::kAlone;
+  // Only the holder's: the three coils at y - 30 (0x143DAC1)
+  std::array<SummonedPoint, kTeslaTriangleCoils> triangle{};
+};
+
+// The live coils DoActiveSkill_Summon 0x153DEC0 names with a count of 2
+inline constexpr size_t kTeslaCastCoilIds = 2;
+
 // The CP 229 tail CUserLocal::DoActiveSkill_Summon 0x153DEC0 writes
 struct SummonedSkillUse {
   SummonedPosition position;
@@ -185,6 +213,9 @@ struct SummonedSkillUse {
   uint8_t unknown_vec_ctrl = 0;
   // Cinder Maelstrom 12111022 names the mob it starts on
   uint32_t target_mob_id = 0;
+  // Rock 'n Shock 35111002: the client's live coil count, then their ids
+  uint8_t tesla_count = 0;
+  std::array<uint32_t, kTeslaCastCoilIds> tesla_ids{};
 
   // Reads from after the skill level. False on a short or long packet
   [[nodiscard]] bool Decode(net::InPacket& packet, int32_t skill_id);
@@ -228,6 +259,17 @@ class Summoned {
     return bounds_;
   }
   void set_bounds(const SummonedBounds& bounds) { bounds_ = bounds; }
+  void ClearBounds() { bounds_.reset(); }
+  [[nodiscard]] const TeslaCoil& tesla_coil() const { return tesla_coil_; }
+  void set_tesla_coil(const TeslaCoil& coil) { tesla_coil_ = coil; }
+  // ChangeTeslaCoilEndTime 0x1492BB0 moves the term, CSummoned +312
+  void SetExpire(SummonedClock::time_point expire);
+  [[nodiscard]] SummonedClock::time_point next_tick() const {
+    return next_tick_;
+  }
+  void set_next_tick(const SummonedClock::time_point next) {
+    next_tick_ = next;
+  }
   // PrepareActionLayer 0xD4FBA0 draws the summon as this mob when nonzero
   void set_show_mob(const SummonedShowMob& show_mob) {
     show_mob_id_ = show_mob.template_id;
@@ -258,6 +300,10 @@ class Summoned {
   [[nodiscard]] bool TryUseSkill(int32_t skill_id,
                                  std::chrono::milliseconds interval,
                                  SummonedClock::time_point now);
+  // TryDoingHealingRobot 0xD5D410: interval since this summon healed them
+  [[nodiscard]] bool TryHealCharacter(uint32_t character_id,
+                                      std::chrono::milliseconds interval,
+                                      SummonedClock::time_point now);
 
   // CSummoned::Init(CInPacket) 0xD61960, after the LP 747 header
   void EncodeInitData(net::OutPacket& packet, SummonedEnterType enter,
@@ -285,6 +331,12 @@ class Summoned {
   };
   // The summon skills a summon uses on its own: heal, buff, shock
   static constexpr size_t kMaxSkillUses = 4;
+  struct HealRecord {
+    uint32_t character_id = 0;
+    SummonedClock::time_point last;
+  };
+  // CSummoned dword 192 is a ZMap by character, one per party member here
+  static constexpr size_t kMaxHealRecords = 6;
 
   field::ObjectId id_ = 0;
   uint32_t owner_id_ = 0;
@@ -312,6 +364,10 @@ class Summoned {
   int32_t hp_ = 0;
   int32_t max_hp_ = 0;
   std::optional<SummonedBounds> bounds_;
+  TeslaCoil tesla_coil_;
+  SummonedClock::time_point next_tick_;
+  std::array<HealRecord, kMaxHealRecords> heal_records_{};
+  size_t heal_record_count_ = 0;
   // CSummoned+0xD8, KMST m_bJaguarActive at that offset (inferred)
   bool jaguar_active_ = true;
   bool attacked_ = false;

@@ -10,6 +10,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -400,6 +401,7 @@ void ApplyVariant(AttackReplayInput& scratch, const AttackReplayInput& base,
   scratch.previous_mob_statuses = variant.previous_mob_statuses;
   scratch.attack.dragon_fury = variant.dragon_fury;
   scratch.attack.clone_skill_id = variant.clone_skill_id;
+  scratch.attack.ar01_pad = variant.ar01_pad;
 }
 
 void SetKeptVariant(AttackReplay& replay, const AttackReplayInput& input,
@@ -728,6 +730,7 @@ CalcDamageAttack MakeCalcDamageAttack(
     attack.star_force_class = CalcDamageAttack::kMaxStarForceClass;
     attack.add_attack = false;
   }
+  attack.ar01_pad = session.ar01_pad;
   if (magic) {
     return attack;
   }
@@ -858,6 +861,12 @@ AttackReplayInput MakeAttackReplayInput(
     input.attack.lines = std::min(input.attack.attack_count,
                                   static_cast<int32_t>(kMaxAttackHits));
   }
+  if (session.ar01_alternative && input.support == CalcDamageSupport::kExact) {
+    ReplayVariant ar01 =
+        MakeBaseVariant(input, ReplayVariantKind::kAr01Area, 0);
+    ar01.ar01_pad = *session.ar01_alternative;
+    std::ignore = AddReplayVariant(input, ar01);
+  }
   return input;
 }
 
@@ -871,6 +880,11 @@ void SetJaguarCallSite(AttackReplayInput& input) {
   input.attack.key_down = 0;
   input.attack.bullet_pad = 0;
   input.attack.clone_skill_id = 0;
+  input.attack.ar01_pad = 0;
+  for (ReplayVariant& variant :
+       std::span(input.variants).first(input.variant_count)) {
+    variant.ar01_pad = 0;
+  }
   input.final_attack_source_skill = 0;
   if (input.item_option != nullptr) {
     SetItemOptionTotals(input.user, *input.item_option);
@@ -914,6 +928,7 @@ ReplayVariant MakeBaseVariant(const AttackReplayInput& input,
                        .dragon_fury = input.attack.dragon_fury,
                        .total_mad = input.user.total_mad,
                        .clone_skill_id = input.attack.clone_skill_id,
+                       .ar01_pad = input.attack.ar01_pad,
                        .check_on_match = false};
 }
 
@@ -959,7 +974,7 @@ bool AddReplayVariant(AttackReplayInput& input, const ReplayVariant& variant) {
            other.proven_skill_id == variant.proven_skill_id &&
            other.clone_skill_id == variant.clone_skill_id &&
            other.guided_bullet_before == variant.guided_bullet_before &&
-           other.user == variant.user;
+           other.user == variant.user && other.ar01_pad == variant.ar01_pad;
   };
   if (input.variant_count == input.variants.size() ||
       same_inputs(MakeBaseVariant(input, ReplayVariantKind::kBase, 0)) ||
@@ -986,6 +1001,8 @@ std::string_view ReplayVariantKindName(const ReplayVariantKind kind) {
       return "temporary step back";
     case ReplayVariantKind::kMobStatusStepBack:
       return "mob status step back";
+    case ReplayVariantKind::kAr01Area:
+      return "ar01 area";
   }
   return "unknown";
 }

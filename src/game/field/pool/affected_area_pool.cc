@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 
@@ -22,6 +24,33 @@ namespace {
 // OnAffectedAreaCreated 0x4C6990 sets the z / s phases only for this skill
 constexpr int32_t kAssistHuntingSkill =
     skill::SkillIdValue(skill::SkillId::kWildHunter3HuntingAssistantUnit);
+// GetAr01AreaPAD 0x4BBD80 asks GetAffectAreaByPoint for this skill's areas
+constexpr int32_t kAr01AreaSkill =
+    skill::SkillIdValue(skill::SkillId::kMechanic4EnhancedSupportUnit);
+// GetAr01AreaPAD 0x4BBD80 adds this skill's x at the level AFFECTEDAREA+0x74
+constexpr int32_t kAr01AreaReinforceSkill =
+    skill::SkillIdValue(skill::SkillId::kMechanic4SupportUnitHExPartyReinforce);
+
+// GetAr01AreaPAD 0x4BBD80: z of the area's level, plus the hyper's x
+int32_t GetAr01AreaValue(const uint8_t level, const uint32_t option) {
+  const wz::SkillEntry* area = wz::SkillInfo::Get().GetSkill(kAr01AreaSkill);
+  int32_t value = area != nullptr ? area->GetLevelData(level).z() : 0;
+  if (option > 0) {
+    if (const wz::SkillEntry* reinforce =
+            wz::SkillInfo::Get().GetSkill(kAr01AreaReinforceSkill)) {
+      value += reinforce->GetLevelData(static_cast<int32_t>(option)).x();
+    }
+  }
+  return value;
+}
+
+// GetAffectAreaByPoint 0x4BBB20 before its rect test
+bool IsAr01AreaOf(const uint32_t owner_id, const uint32_t team,
+                  const Ar01AreaQuery& query) {
+  return team == query.team &&
+         (owner_id == query.character_id ||
+          std::ranges::contains(query.party_ids, owner_id));
+}
 
 std::optional<AffectedAreaRect> MirrorRect(const AffectedAreaRect& offsets,
                                            const FieldPoint point,
@@ -137,6 +166,17 @@ void AffectedAreaPool::Remove(const ObjectId id, const bool explode,
   }
   users.Broadcast(
       net::packets::affected_area::AffectedAreaRemoved(*area, explode));
+  if (area->skill_id == kAr01AreaSkill) {
+    removed_ar01_areas_[next_removed_ar01_area_] =
+        RemovedAr01Area{.owner_id = area->owner_id,
+                        .team = area->team,
+                        .level = area->level,
+                        .option = area->option,
+                        .rect = area->rect,
+                        .removed = AffectedAreaClock::now()};
+    next_removed_ar01_area_ =
+        (next_removed_ar01_area_ + 1) % removed_ar01_areas_.size();
+  }
   areas_.Erase(id);
 }
 
@@ -169,6 +209,40 @@ std::optional<ObjectId> AffectedAreaPool::FindOldestOwned(
     }
   }
   return oldest != nullptr ? std::optional(oldest->id) : std::nullopt;
+}
+
+Ar01AreaPad AffectedAreaPool::GetAr01AreaPad(const Ar01AreaQuery& query) const {
+  const auto counted = [&query](const AffectedArea& area) {
+    return area.skill_id == kAr01AreaSkill && area.created <= query.now &&
+           IsAr01AreaOf(area.owner_id, area.team, query);
+  };
+  Ar01AreaPad result;
+  for (const AffectedArea& area : areas_.objects()) {
+    if (!counted(area) || !area.rect.Contains(query.point)) {
+      continue;
+    }
+    result.pad = GetAr01AreaValue(area.level, area.option);
+    if (query.now - area.created < kAr01InFlightWindow ||
+        !area.rect.Contains(query.point, -kAr01EdgeSlack)) {
+      result.alternative = 0;
+    }
+    return result;
+  }
+  for (const AffectedArea& area : areas_.objects()) {
+    if (counted(area) && area.rect.Contains(query.point, kAr01EdgeSlack)) {
+      result.alternative = GetAr01AreaValue(area.level, area.option);
+      return result;
+    }
+  }
+  for (const RemovedAr01Area& area : removed_ar01_areas_) {
+    if (area.owner_id != 0 && query.now - area.removed < kAr01InFlightWindow &&
+        IsAr01AreaOf(area.owner_id, area.team, query) &&
+        area.rect.Contains(query.point, kAr01EdgeSlack)) {
+      result.alternative = GetAr01AreaValue(area.level, area.option);
+      return result;
+    }
+  }
+  return result;
 }
 
 bool AffectedAreaPool::TakeDotHit(

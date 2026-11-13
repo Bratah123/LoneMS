@@ -642,6 +642,8 @@ enum class ReplayVariantKind : uint8_t {
   kGuidedBulletBefore,
   kTemporaryStepBack,
   kMobStatusStepBack,
+  // The ar01 area the client had: one in flight, or the attacker at its edge
+  kAr01Area,
 };
 
 // What one attack did to one live target

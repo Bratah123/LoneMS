@@ -38,6 +38,7 @@
 #include "game/constants/mini_room_constants.h"
 #include "game/constants/trunk_constants.h"
 #include "game/familiar/familiar.h"
+#include "game/field/pool/open_gate_pool.h"
 #include "game/field/pool/town_portal_pool.h"
 #include "game/inventory/inventory_change.h"
 #include "game/inventory/item_sn_allocator.h"
@@ -193,7 +194,8 @@ struct RemoteUserState {
   std::vector<int32_t> trend_shop_look;
   std::vector<uint32_t> linked_users;
   std::optional<ActiveSkillEffect> active_skill_effect;
-  int32_t unknown_bb40 = 0;
+  // CUser::OnSetTeam 0x1410930 -> CUser+0xBB40, 0 outside PvP
+  int32_t team = 0;
   // CWvsContext+29902, which OnLeaveGame 0x16A1800 clears on every entry
   bool dress_changed = false;
 };
@@ -1116,6 +1118,9 @@ class User : public std::enable_shared_from_this<User> {
   OnEnterTownPortalRequest(
       uint32_t owner_id, game::field::TownPortalEnterMode mode,
       const std::optional<game::field::TownPortalRecord>& owner_portal);
+  // CP 344 at a gate of this field, LP 44 always. Accepted moves the user
+  void OnEnterOpenGateRequest(uint32_t owner_id, game::field::FieldPoint gate,
+                              game::field::OpenGateSlot from);
   // CP 143: shows a learned skill's effect to the field as LP 550. A super
   // nova's opens the repeat when no CP 229 did, once per repeat. No reply
   void OnSkillEffectRequest(const game::combat::SkillEffectRequest& request,

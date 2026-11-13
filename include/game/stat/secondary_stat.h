@@ -214,6 +214,8 @@ class SecondaryStat {
 [[nodiscard]] bool IsVehicle(int32_t vehicle_id);
 // SecondaryStat::IsRidingSkillVehicle 0x6EE740: a 193xxxx or 199xxxx mount
 [[nodiscard]] bool IsRidingSkillVehicle(const TemporaryStats& temporary);
+// IsMechanicVehicle 0xC75290: RideVehicle n of the Mechanic's mech
+inline constexpr int32_t kMechanicVehicle = 1932016;
 // SecondaryStat::IsMechanicVehicle 0xC75250: the Mechanic's Prototype
 [[nodiscard]] bool IsMechanicVehicle(const TemporaryStats& temporary);
 // SecondaryStat::IsSSFShootingVehicle 0xD07490

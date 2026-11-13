@@ -23,6 +23,7 @@
 #include "game/field/pool/field_attack_obj_pool.h"
 #include "game/field/pool/mob_pool.h"
 #include "game/field/pool/npc_pool.h"
+#include "game/field/pool/open_gate_pool.h"
 #include "game/field/pool/reactor_pool.h"
 #include "game/field/pool/summoned_pool.h"
 #include "game/field/pool/town_portal_pool.h"
@@ -443,6 +444,13 @@ class Field {
   [[nodiscard]] int32_t GetDamageReduceAreaX(const user::User& user) const;
   // SetTrueDamaged GetAffectAreaByPoint: top 4221006 y over the user, slack
   [[nodiscard]] int32_t GetSmokescreenY(const user::User& user) const;
+  // GetAr01AreaPAD 0x4BBD80 at the user's server position, party and team
+  [[nodiscard]] Ar01AreaPad GetAr01AreaPad(const user::User& user,
+                                           FieldClock::time_point now) const;
+  [[nodiscard]] const OpenGatePool& open_gate_pool() const {
+    return open_gate_pool_;
+  }
+  [[nodiscard]] OpenGatePool& open_gate_pool() { return open_gate_pool_; }
   [[nodiscard]] const TownPortalPool& town_portal_pool() const {
     return town_portal_pool_;
   }
@@ -558,6 +566,7 @@ class Field {
   FieldAttackObjPool field_attack_obj_pool_;
   AffectedAreaPool affected_area_pool_;
   TownPortalPool town_portal_pool_;
+  OpenGatePool open_gate_pool_;
   EmployeePool employee_pool_;
   mini_room::MiniRoomPool mini_room_pool_{*this};
   // The actions this field's mob behaviors queued, never another field's

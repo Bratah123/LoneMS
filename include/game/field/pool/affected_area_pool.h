@@ -73,6 +73,8 @@ struct AffectedArea {
   bool flip = false;
   // AFFECTEDAREA+0x74, the level of the area's hyper skill
   uint32_t option = 0;
+  // AFFECTEDAREA+0xB4, GetAffectAreaByPoint 0x4BBB20 matches the user's team
+  uint32_t team = 0;
   AffectedAreaClock::time_point created;
   AffectedAreaClock::time_point expires;
   AffectedAreaClock::time_point next_tick;
@@ -88,6 +90,41 @@ struct AffectedArea {
       AffectedAreaClock::time_point now,
       AffectedAreaClock::duration slack =
           AffectedAreaClock::duration::zero()) const;
+};
+
+// An ar01 area created or removed this recently may not be the client's yet
+inline constexpr std::chrono::milliseconds kAr01InFlightWindow{1000};
+// How far the server position may trail the client's across an ar01 edge
+inline constexpr int32_t kAr01EdgeSlack = constants::kPartySkillRangeSlackX;
+// Removed ar01 areas the pool remembers for the in-flight value
+inline constexpr size_t kMaxRemovedAr01Areas = 4;
+
+// What GetAffectAreaByPoint 0x4BBB20 is asked for one attack
+struct Ar01AreaQuery {
+  uint32_t character_id = 0;
+  // CUser+0xBB40, compared with AFFECTEDAREA+0xB4
+  uint32_t team = 0;
+  // The attacker's party, any id may own a counted area
+  std::span<const uint32_t> party_ids;
+  FieldPoint point;
+  AffectedAreaClock::time_point now;
+};
+
+// GetAr01AreaPAD 0x4BBD80 for the server's state
+struct Ar01AreaPad {
+  int32_t pad = 0;
+  // The value the client may hold for an area in flight or near its edge
+  std::optional<int32_t> alternative;
+};
+
+// What an ar01 area leaves behind for the in-flight window
+struct RemovedAr01Area {
+  uint32_t owner_id = 0;
+  uint32_t team = 0;
+  uint8_t level = 0;
+  uint32_t option = 0;
+  AffectedAreaRect rect;
+  AffectedAreaClock::time_point removed;
 };
 
 // Client CAffectedAreaPool
@@ -114,6 +151,8 @@ class AffectedAreaPool {
   // The owner's oldest area of the skill
   [[nodiscard]] std::optional<ObjectId> FindOldestOwned(uint32_t owner_id,
                                                         int32_t skill_id) const;
+  // GetAffectAreaByPoint 0x4BBB20 for 35120002, then GetAr01AreaPAD's value
+  [[nodiscard]] Ar01AreaPad GetAr01AreaPad(const Ar01AreaQuery& query) const;
 
   // False when the area hit the mob sooner than min_interval ago
   bool TakeDotHit(ObjectId id, uint32_t mob_id,
@@ -130,6 +169,8 @@ class AffectedAreaPool {
 
  private:
   ObjectSlots<AffectedArea> areas_;
+  std::array<RemovedAr01Area, kMaxRemovedAr01Areas> removed_ar01_areas_{};
+  size_t next_removed_ar01_area_ = 0;
 };
 
 }  // namespace lonems::game::field

@@ -366,6 +366,7 @@ void Field::AddUser(user::User& user, TransferTarget target,
   field_attack_obj_pool_.SendEnterField(user);
   affected_area_pool_.SendEnterField(user);
   town_portal_pool_.SendEnterField(user);
+  open_gate_pool_.SendEnterField(user);
   employee_pool_.SendEnterField(user, mini_room_pool_);
   user_pool_.Broadcast(net::packets::user_pool::UserEnterField(user), &user);
   summoned_pool_.SendEnterField(user, user_pool_);
@@ -453,6 +454,7 @@ void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
                            user.carried_summoned());
   field_attack_obj_pool_.RemoveOwned(user.character_id(), user_pool_);
   affected_area_pool_.RemoveOwned(user.character_id(), user_pool_);
+  open_gate_pool_.RemoveOwned(user.character_id(), user_pool_);
   job::RemoteViewPackets leave;
   job::BuildRemoteView(user, job::RemoteView::kLeave, leave);
   leave.ForEach(
@@ -514,6 +516,7 @@ void Field::Update(const FieldClock::time_point now) {
     RunFindItemChecks(now);
     field_attack_obj_pool_.Update(now, user_pool_);
     town_portal_pool_.Update(now, user_pool_);
+    open_gate_pool_.Update(now, user_pool_);
     mini_room_pool_.Update(now);
     std::array<ObjectId, constants::kMaxAreasPerField> due_areas{};
     const size_t due_count =
@@ -2334,6 +2337,19 @@ int32_t Field::GetSmokescreenY(const user::User& user) const {
     }
   }
   return best;
+}
+
+Ar01AreaPad Field::GetAr01AreaPad(const user::User& user,
+                                  const FieldClock::time_point now) const {
+  const world::party::PartyMembers& party = user.party_members();
+  return affected_area_pool_.GetAr01AreaPad(Ar01AreaQuery{
+      .character_id = user.character_id(),
+      .team = static_cast<uint32_t>(user.remote_state().team),
+      .party_ids = party.party_id != 0
+                       ? std::span<const uint32_t>(party.character_ids)
+                       : std::span<const uint32_t>(),
+      .point = {.x = user.position().x, .y = user.position().y},
+      .now = now});
 }
 
 std::optional<ObjectId> Field::SpawnSkillDrop(

@@ -247,7 +247,7 @@ constexpr int32_t kGunBulletCategory = 233;
 constexpr int32_t kArrowClawItemId = 1472063;
 
 // The attacks only a server LP 411 starts: arrows, marks, mesos, blades, orbs
-constexpr std::array<int32_t, 24> kServerForceAtomSkills = {
+constexpr std::array<int32_t, 26> kServerForceAtomSkills = {
     skill::SkillIdValue(skill::SkillId::kPhantom2CarteBlanche),
     skill::SkillIdValue(skill::SkillId::kPhantom4CarteNoir),
     skill::SkillIdValue(skill::SkillId::kUnknownHunterSkill10),
@@ -272,7 +272,9 @@ constexpr std::array<int32_t, 24> kServerForceAtomSkills = {
     skill::SkillIdValue(
         skill::SkillId::kKaiser4AdvancedTempestBladesTransfiguration),
     skill::SkillIdValue(skill::SkillId::kABurster3SoulSeeker1007),
-    skill::SkillIdValue(skill::SkillId::kABurster4SoulSeekerExpert)};
+    skill::SkillIdValue(skill::SkillId::kABurster4SoulSeekerExpert),
+    skill::SkillIdValue(skill::SkillId::kMechanic2HomingBeacon),
+    skill::SkillIdValue(skill::SkillId::kMechanic3AdvancedHomingBeacon)};
 
 // 0xC70100's thief shoots, less the 4111015 CheckApplyExJablin allows
 constexpr std::array<int32_t, 4> kExJablinUnshownBulletSkills = {

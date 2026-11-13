@@ -704,8 +704,7 @@ constexpr int32_t kNickItemSkillLevel = 1;
 constexpr auto kGuildPassiveSkillRanges = std::to_array<std::array<SkillId, 2>>(
     {{SkillId::kGuildPointAccrual, SkillId::kGuildFearless},
      {SkillId::kGuildOnMyWay, SkillId::kGuildMorePartyPlay}});
-// The same function needs CUserLocal+2116 1932016 for this skill, a ride the
-// server does not track yet
+// The same function needs CUserLocal+2116 1932016 for this skill
 constexpr SkillId kRideOnlyPassiveSkill = SkillId::kMechanic2PerfectArmor;
 // The same function needs a shield or a paladin rosario at -10 for this one
 constexpr SkillId kShieldPassiveSkill = SkillId::kKnightShieldMastery;
@@ -928,7 +927,8 @@ void ApplySkillRecord(PassiveSkillData& psd, const CharacterData& character,
       return;
     }
   }
-  if (skill_id == skill::SkillIdValue(kRideOnlyPassiveSkill)) {
+  if (skill_id == skill::SkillIdValue(kRideOnlyPassiveSkill) &&
+      !IsMechanicVehicle(temporary)) {
     return;
   }
   if (skill_id == skill::SkillIdValue(kShieldPassiveSkill) &&

@@ -31,12 +31,6 @@ namespace {
 
 using skill::SkillId;
 
-// The summons whose LP 747 or requests carry fields not built yet
-constexpr auto kUnsupportedSummonedSkills = std::to_array<SkillId>({
-    SkillId::kMechanic3RockNShock,
-});
-static_assert(std::ranges::is_sorted(kUnsupportedSummonedSkills));
-
 // is_wildhunter_summon_jaguar 0x583730
 constexpr int32_t kFirstJaguarSkill =
     skill::SkillIdValue(SkillId::kWildHunterSummonJaguar1007);
@@ -73,6 +67,9 @@ constexpr uint8_t kCountNibbleMask = 0x0F;
 constexpr uint8_t kFirstSkillAction = 8;
 // TryDoingJaguarSkill 0xD5E630 sends actions 8 to 13, skill1 to skill6
 constexpr int32_t kSkillActionCount = 6;
+// TryDoingHealingRobot 0xD5D410 loads summon/heal/info as action 14
+constexpr uint8_t kHealSummonedAction = 14;
+constexpr std::string_view kHealSummonedNode = "heal";
 
 struct SummonedSkillEntry {
   int32_t skill_id = 0;
@@ -146,8 +143,11 @@ SummonedAttackInfo AttackInfoFromSummonNode(const wz::WzProperty summon) {
   return attack;
 }
 
-// The CP 503 action of summon/skill1 .. skill6
+// The action of summon/skill1 .. skill6 and summon/heal
 std::optional<uint8_t> SkillActionOf(const std::string_view name) {
+  if (name == kHealSummonedNode) {
+    return kHealSummonedAction;
+  }
   constexpr std::string_view kSkillPrefix = "skill";
   if (!name.starts_with(kSkillPrefix)) {
     return std::nullopt;
@@ -278,9 +278,7 @@ const SummonedAttackInfo* GetSummonedActionAttackInfo(const int32_t skill_id,
 }
 
 bool IsSupportedSummonedSkill(const int32_t skill_id) {
-  return IsSummonedSkill(skill_id) &&
-         !std::ranges::binary_search(kUnsupportedSummonedSkills,
-                                     static_cast<SkillId>(skill_id));
+  return IsSummonedSkill(skill_id);
 }
 
 bool IsWildHunterSummonJaguar(const int32_t skill_id) {
@@ -398,6 +396,8 @@ constexpr auto kSummonTimeHypers = std::to_array<SummonTimeHyper>({
 
 // CSummoned::Init 0xD601BD adds its y% to every Mechanic summon's time
 constexpr SkillId kSummonTimeRateSkill = SkillId::kMechanic4RobotMastery;
+// CSummoned::Init 0xD5FE80 adds its y seconds to every Rock 'n Shock coil
+constexpr SkillId kTeslaCoilTimeSkill = SkillId::kMechanic4RockNShockPersist;
 
 }  // namespace
 
@@ -431,9 +431,18 @@ std::chrono::milliseconds GetSummonedDuration(
         character, skill::SkillIdValue(kSummonTimeRateSkill));
     rate = robot.learned() ? robot.data().y() : 0;
   }
-  return time + time * rate / util::kPercent +
-         std::chrono::seconds(
-             GetAdvancedSummonTimeByHyper(character, skill_id));
+  int32_t added = GetAdvancedSummonTimeByHyper(character, skill_id);
+  if (skill_id == skill::SkillIdValue(SkillId::kMechanic3RockNShock)) {
+    const stat::LearnedSkill persist = stat::GetLearnedSkill(
+        character, skill::SkillIdValue(kTeslaCoilTimeSkill));
+    added = persist.learned() ? std::max(persist.data().y(), 0) : 0;
+  }
+  return time + time * rate / util::kPercent + std::chrono::seconds(added);
+}
+
+void Summoned::SetExpire(const SummonedClock::time_point expire) {
+  expires_ = true;
+  expire_ = expire;
 }
 
 bool Summoned::IsExpired(const SummonedClock::time_point now) const {
@@ -551,6 +560,30 @@ bool Summoned::TryUseSkill(const int32_t skill_id,
   return true;
 }
 
+bool Summoned::TryHealCharacter(const uint32_t character_id,
+                                const std::chrono::milliseconds interval,
+                                const SummonedClock::time_point now) {
+  const std::span<HealRecord> records =
+      std::span(heal_records_).first(heal_record_count_);
+  const auto found =
+      std::ranges::find(records, character_id, &HealRecord::character_id);
+  if (found != records.end()) {
+    if (now + constants::kSummonedSkillIntervalSlack < found->last + interval) {
+      return false;
+    }
+    found->last = now;
+    return true;
+  }
+  if (heal_record_count_ < heal_records_.size()) {
+    heal_records_[heal_record_count_++] =
+        HealRecord{.character_id = character_id, .last = now};
+    return true;
+  }
+  *std::ranges::min_element(heal_records_, {}, &HealRecord::last) =
+      HealRecord{.character_id = character_id, .last = now};
+  return true;
+}
+
 void Summoned::EncodeInitData(
     net::OutPacket& packet, const SummonedEnterType enter,
     const character::AvatarLook* const avatar_look) const {
@@ -574,6 +607,15 @@ void Summoned::EncodeInitData(
   if (skill_id_ == skill::SkillIdValue(SkillId::kKanna3KishinShoukan)) {
     bounds_.value_or(SummonedBounds{}).Encode(packet);
   }
+  if (skill_id_ == skill::SkillIdValue(SkillId::kMechanic3RockNShock)) {
+    packet.Encode1(std::to_underlying(tesla_coil_.state));
+    if (tesla_coil_.state == TeslaCoilState::kHolder) {
+      for (const SummonedPoint& point : tesla_coil_.triangle) {
+        packet.Encode2(static_cast<uint16_t>(point.x));
+        packet.Encode2(static_cast<uint16_t>(point.y));
+      }
+    }
+  }
   packet.Encode1(jaguar_active_ ? 1 : 0);
 }
 
@@ -592,10 +634,11 @@ bool SummonedBounds::Contains(const int32_t x, const int32_t y,
 
 bool SummonedSkillUse::Decode(net::InPacket& packet, const int32_t skill_id) {
   if (skill_id == skill::SkillIdValue(SkillId::kMechanic3RockNShock)) {
-    const uint8_t tesla_count = packet.Decode1();
+    tesla_count = packet.Decode1();
     if (tesla_count == kTeslaCountWithPositions) {
-      [[maybe_unused]] const uint32_t first_tesla = packet.Decode4();
-      [[maybe_unused]] const uint32_t second_tesla = packet.Decode4();
+      for (uint32_t& tesla_id : tesla_ids) {
+        tesla_id = packet.Decode4();
+      }
     }
   }
   position.x = static_cast<int16_t>(packet.Decode2());

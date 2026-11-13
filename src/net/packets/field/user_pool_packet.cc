@@ -356,7 +356,7 @@ OutPacket UserEnterField(const ::lonems::user::User& user) {
     }
   }
   EncodeActiveSkillEffect(packet, remote);
-  packet.Encode4(static_cast<uint32_t>(remote.unknown_bb40));
+  packet.Encode4(static_cast<uint32_t>(remote.team));
   return packet;
 }
 

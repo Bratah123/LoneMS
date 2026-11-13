@@ -19,7 +19,7 @@ class User;
 
 namespace lonems::game::summoned {
 
-// A CP 505 skill the summon uses on its own. True when it took effect
+// A CP 505 summon skill, run for its requester. True when it took effect
 using SummonedSkillHandlerFunction =
     bool (*)(user::User& user, Summoned& summoned, const wz::SkillEntry& skill,
              int32_t level, const SummonedSkillRequest& request,
@@ -81,6 +81,7 @@ void RegisterSummonedAttackGate(int32_t summoned_skill_id,
 void RegisterSummonedType(int32_t summoned_skill_id, SummonedType type);
 void RegisterSummonedCast(int32_t summoned_skill_id, SummonedCastFunction cast);
 void RegisterSummonedNoTerm(int32_t summoned_skill_id);
+void RegisterSummonedPartySkill(int32_t summoned_skill_id);
 void RegisterSummonedLook(int32_t summoned_skill_id, SummonedLookFunction look);
 // Sorts every table. False on a duplicate or an id Skill.wz has no node for
 [[nodiscard]] bool FreezeSummonedHandlers();
@@ -106,6 +107,8 @@ void RegisterSummonedLook(int32_t summoned_skill_id, SummonedLookFunction look);
 [[nodiscard]] SummonedCastFunction FindSummonedCast(int32_t summoned_skill_id);
 // The summon stays until removed, whatever its Skill.wz time says
 [[nodiscard]] bool IsSummonedNoTerm(int32_t summoned_skill_id);
+// CUserPool::DoHealNearHealingRobot 0x155BC70: party members send its CP 505
+[[nodiscard]] bool IsSummonedPartySkill(int32_t summoned_skill_id);
 // The registered look of a new summon, else 0
 [[nodiscard]] int32_t GetSummonedLook(const user::User& user,
                                       int32_t summoned_skill_id);
@@ -263,6 +266,16 @@ void RegisterSummonedLook(int32_t summoned_skill_id, SummonedLookFunction look);
   }()
 #define LONEMS_SUMMONED_NO_TERM(summoned_skill_id) \
   LONEMS_SUMMONED_NO_TERM_IMPL(summoned_skill_id, __COUNTER__)
+
+#define LONEMS_SUMMONED_PARTY_SKILL_IMPL(summoned_skill_id, counter) \
+  [[maybe_unused]] static const bool LONEMS_SUMMONED_HANDLER_CONCAT( \
+      kLoneMSSummonedPartySkillRegistered, counter) = [] {           \
+    ::lonems::game::summoned::RegisterSummonedPartySkill(            \
+        ::lonems::game::skill::SkillIdValue(summoned_skill_id));     \
+    return true;                                                     \
+  }()
+#define LONEMS_SUMMONED_PARTY_SKILL(summoned_skill_id) \
+  LONEMS_SUMMONED_PARTY_SKILL_IMPL(summoned_skill_id, __COUNTER__)
 
 #define LONEMS_SUMMONED_LOOK_IMPL(summoned_skill_id, counter)                 \
   static int32_t LONEMS_SUMMONED_HANDLER_CONCAT(                              \

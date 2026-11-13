@@ -139,6 +139,8 @@ struct ReplayVariant {
   int32_t guided_bullet_before = kGuidedBulletAsLive;
   // The attacker rebuilt from earlier temporary stats, nullptr for the live one
   const CalcDamageUser* user = nullptr;
+  // CalcDamageAttack::ar01_pad
+  int32_t ar01_pad = 0;
   // Also tried when the base matches, to learn whether the two differ
   bool check_on_match = false;
 };
@@ -262,6 +264,10 @@ struct ReplaySession {
   const stat::AdditionalItemEffect* additional = nullptr;
   // CUserLocal +0xBC38: the source skill of the last LP 672, 0 since SetField
   int32_t final_attack_source_skill = 0;
+  // GetAr01AreaPAD 0x4BBD80 at the server position, 0 outside any ar01 area
+  int32_t ar01_pad = 0;
+  // The other value, while an area is in flight or the attacker at its edge
+  std::optional<int32_t> ar01_alternative = std::nullopt;
 };
 // The CalcDamageAttack one sender passes for an attack packet
 [[nodiscard]] CalcDamageAttack MakeCalcDamageAttack(

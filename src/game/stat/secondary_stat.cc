@@ -153,8 +153,6 @@ constexpr int32_t kRidingSkillVehicleType = 193;
 constexpr int32_t kRidingSkillVehicleTypeEx = 199;
 // RideVehicle n / this is the item type
 constexpr int32_t kVehicleTypeDivisor = 10000;
-// IsMechanicVehicle 0xC75290: the vehicle the Mechanic rides
-constexpr int32_t kMechanicVehicle = 1932016;
 // IsSSFShootingVehicle 0xD074CF
 constexpr int32_t kSsfShootingVehicle = 1932279;
 

@@ -114,8 +114,8 @@ class SummonedPool {
   [[nodiscard]] std::optional<SummonedDecoyHit> OnHit(
       const Field& field, const user::User& owner,
       const summoned::SummonedHitRequest& hit, int32_t relay_damage);
-  // CP 505: the summon skill's handler, then LP 753 to the others
-  void OnSkill(const Field& field, user::User& owner,
+  // CP 505 from the owner, or a party member for a party skill, then LP 753
+  void OnSkill(const Field& field, user::User& requester,
                const summoned::SummonedSkillRequest& request,
                summoned::SummonedClock::time_point now);
   // CP 508: relayed as LP 758

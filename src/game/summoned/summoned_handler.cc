@@ -64,6 +64,11 @@ SummonedTable<bool>& NoTerms() {
   return no_terms;
 }
 
+SummonedTable<bool>& PartySkills() {
+  static SummonedTable<bool> party_skills;
+  return party_skills;
+}
+
 SummonedTable<SummonedLookFunction>& Looks() {
   static SummonedTable<SummonedLookFunction> looks;
   return looks;
@@ -166,6 +171,12 @@ void RegisterSummonedNoTerm(const int32_t summoned_skill_id) {
                        .value = true});
 }
 
+void RegisterSummonedPartySkill(const int32_t summoned_skill_id) {
+  PartySkills().push_back({.summoned_skill_id = summoned_skill_id,
+                           .skill_id = summoned_skill_id,
+                           .value = true});
+}
+
 void RegisterSummonedLook(const int32_t summoned_skill_id,
                           const SummonedLookFunction look) {
   Looks().push_back({.summoned_skill_id = summoned_skill_id,
@@ -182,9 +193,11 @@ bool FreezeSummonedHandlers() {
   const bool types = FreezeTable(Types(), "summon types");
   const bool casts = FreezeTable(Casts(), "summon casts");
   const bool no_terms = FreezeTable(NoTerms(), "summons with no term");
+  const bool party_skills =
+      FreezeTable(PartySkills(), "summons with party skills");
   const bool looks = FreezeTable(Looks(), "summon looks");
   return skills && attacks && own_attacks && gates && types && casts &&
-         no_terms && looks;
+         no_terms && party_skills && looks;
 }
 
 SummonedSkillHandlerFunction FindSummonedSkillHandler(
@@ -229,6 +242,11 @@ SummonedCastFunction FindSummonedCast(const int32_t summoned_skill_id) {
 
 bool IsSummonedNoTerm(const int32_t summoned_skill_id) {
   return FindInTable(NoTerms(), summoned_skill_id, summoned_skill_id) !=
+         nullptr;
+}
+
+bool IsSummonedPartySkill(const int32_t summoned_skill_id) {
+  return FindInTable(PartySkills(), summoned_skill_id, summoned_skill_id) !=
          nullptr;
 }
 
