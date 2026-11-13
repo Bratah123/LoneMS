@@ -223,8 +223,6 @@ constexpr auto kNoconsumeUsebulletMeleeAttackSkills =
         skill::SkillId::kUnknownNightWalkerSkill29,
         skill::SkillId::kNightWalker4Dominion,
     });
-// DecodeTarget's bytes besides the hits x u32 damage
-constexpr size_t kAttackTargetFixedBytes = 32;
 constexpr size_t kAttackPointBytes = 4;
 
 bool IsUseBulletMeleeAttack(const AttackRequest& request) {
@@ -232,7 +230,7 @@ bool IsUseBulletMeleeAttack(const AttackRequest& request) {
          ContainsSkill(kUseBulletMeleeAttackSkills, request.skill_id);
 }
 
-// Shoot option bit 6 is CTS NoBulletConsume (0x154A87B, 0x15840F3)
+// Option bit 6 is NoBulletConsume (0x154A87B, 0x15840F3, VM 0x14E998E)
 constexpr uint8_t kOptionNoBulletConsume = 0x40;
 
 // is_correct_bullet_item 0xD026F0: arrows 2060xxx, bolts 2061xxx
@@ -888,11 +886,108 @@ constexpr auto kMagicKeydownSkills = std::to_array<skill::SkillId>({
     skill::SkillId::kCommon2VanquisherCharm,
 });
 
-// TryDoingShootAttack VM 0x2267F6F: a u32, the user's x and y, as u32s
+// TryDoingShootAttack VM 0x2267F6F: the ground y, the user's x and y, as u32s
 constexpr auto kShootLeapPositionSkills = std::to_array<skill::SkillId>({
     skill::SkillId::kMercedes3LeapTornado,
     skill::SkillId::kResHybrid3CombatSwitchFission,
 });
+
+// TryDoingShootAttack 0x14FA6AE: CUserLocal+0xBB54 for these after a hit
+constexpr auto kShootFallingSakuraSkills = std::to_array<skill::SkillId>({
+    skill::SkillId::kKanna4FallingSakura,
+    skill::SkillId::kCommon2FallingSakura,
+});
+
+// TryDoingMagicAttack VM 0x227106B: nAttackSpeed | nReduceCount << 4
+constexpr uint8_t kMagicAttackSpeedMask = 0x0F;
+constexpr int kMagicReduceCountShift = 4;
+
+// TryDoingMagicAttack VM 0x227066B / 0x227078C, TryDoingShootAttack VM
+// 0x2266693 (is_keydown_skill only) and TryDoingMeleeAttack VM 0x14E998E
+bool HasKeydownTime(const AttackType type, const int32_t skill_id) {
+  switch (type) {
+    case AttackType::kMagic:
+      return ContainsSkill(kMagicKeydownSkills, skill_id);
+    case AttackType::kShoot:
+      return skill::IsKeydownSkill(skill_id);
+    case AttackType::kMelee:
+    case AttackType::kBody:
+      break;
+  }
+  return skill::IsKeydownSkill(skill_id) || IsSuperNovaSkill(skill_id);
+}
+
+// The shoot and magic VMs write no grenade key, Zero tag or Another Bite u32
+bool IsShootOrMagic(const AttackType type) {
+  return type == AttackType::kShoot || type == AttackType::kMagic;
+}
+
+// Bytes TryDoingShootAttack 0x14FA65D-0x14FA6AE writes after the body move
+size_t ShootTrailingBytes(const AttackRequest& request) {
+  size_t bytes = 0;
+  if (IsKeydownRectMoveSkill(request.skill_id)) {
+    bytes += kAttackPointBytes;
+  }
+  if (request.target_count > 0 &&
+      ContainsSkill(kShootFallingSakuraSkills, request.skill_id)) {
+    bytes += sizeof(uint32_t);
+  }
+  return bytes;
+}
+
+// TryDoingShootAttack 0x14FA430-0x14FA6AE, everything after the targets
+bool DecodeShootTail(net::InPacket& packet, AttackRequest& request) {
+  if (IsScreenCenterAttackSkill(request.skill_id)) {
+    request.point_x = static_cast<int16_t>(packet.Decode2());
+    request.point_y = static_cast<int16_t>(packet.Decode2());
+    request.has_attack_point = !packet.failed();
+  }
+  const size_t trailing = ShootTrailingBytes(request);
+  if (packet.failed() || packet.remaining() < trailing) {
+    return false;
+  }
+  const size_t before_trailing = packet.remaining() - trailing;
+  // 0x14FA51D: a clone's shot has its point only while GetSummoned finds it
+  const bool clone = request.by_summoned_id != 0;
+  const bool has_point = !clone || before_trailing == kAttackPointBytes;
+  // A clone's Night Walker stars never carry the Wild Hunter body move
+  const bool has_body_rel_move =
+      !clone && before_trailing == 2 * kAttackPointBytes;
+  const size_t expected = (has_point ? kAttackPointBytes : 0) +
+                          (has_body_rel_move ? kAttackPointBytes : 0);
+  if (before_trailing != expected) {
+    return false;
+  }
+  if (has_point) {
+    const auto x = static_cast<int16_t>(packet.Decode2());
+    const auto y = static_cast<int16_t>(packet.Decode2());
+    if (!request.has_attack_point) {
+      request.point_x = x;
+      request.point_y = y;
+      request.has_attack_point = !packet.failed();
+    }
+    if (!clone) {
+      request.has_user_position = !packet.failed();
+      request.user_x = x;
+      request.user_y = y;
+    }
+  }
+  // TryDoingShootAttack is_wildhunter_job: m_ptBodyRelMove x, then y
+  if (has_body_rel_move) {
+    [[maybe_unused]] const uint16_t body_rel_move_x = packet.Decode2();
+    [[maybe_unused]] const uint16_t body_rel_move_y = packet.Decode2();
+  }
+  if (IsKeydownRectMoveSkill(request.skill_id)) {
+    request.has_rect_move = true;
+    request.rect_move_x = static_cast<int16_t>(packet.Decode2());
+    request.rect_move_y = static_cast<int16_t>(packet.Decode2());
+  }
+  if (request.target_count > 0 &&
+      ContainsSkill(kShootFallingSakuraSkills, request.skill_id)) {
+    [[maybe_unused]] const uint32_t unknown_user_local_bb54 = packet.Decode4();
+  }
+  return !packet.failed() && packet.remaining() == 0;
+}
 
 // TryDoingMagicAttack 0x150341D writes the LP 619 key for this explosion
 bool IsKeyedExplosionSkill(const int32_t skill_id) {
@@ -982,13 +1077,9 @@ void DecodeSoulShearTail(net::InPacket& packet, AttackRequest& request) {
 // TryDoingForceAtomAttack 0x1517480: the GetProperBulletPosition slot and item
 void DecodeUseBulletMelee(net::InPacket& packet, AttackRequest& request) {
   request.bullet_position = packet.Decode2();
-  const size_t target_bytes =
-      kAttackTargetFixedBytes + (request.hit_count * sizeof(uint32_t));
-  const size_t after_item =
-      (request.target_count * target_bytes) + kAttackPointBytes;
-  // The client's own NoBulletConsume n gates the item, so the size tells
-  if (ContainsSkill(kNoconsumeUsebulletMeleeAttackSkills, request.skill_id) ||
-      packet.remaining() >= after_item + sizeof(uint32_t)) {
+  // VM 0x14E998E and 0x1517489: nNoBulletConsume (option bit 6) or no-consume
+  if ((request.option & kOptionNoBulletConsume) != 0 ||
+      ContainsSkill(kNoconsumeUsebulletMeleeAttackSkills, request.skill_id)) {
     request.no_consume_bullet_item_id = static_cast<int32_t>(packet.Decode4());
   }
 }
@@ -1012,21 +1103,18 @@ AttackDecodeResult AttackRequest::Decode(net::InPacket& packet,
     add_attack_proc = packet.Decode1();
   }
   skill_crc = packet.Decode4();
-  const bool has_keydown =
-      type == AttackType::kMagic
-          ? ContainsSkill(kMagicKeydownSkills, skill_id)
-          : skill::IsKeydownSkill(skill_id) || IsSuperNovaSkill(skill_id);
-  if (has_keydown) {
+  if (HasKeydownTime(type, skill_id)) {
     keydown = packet.Decode4();
   }
-  if (IsRushBombSkill(skill_id) || IsKeyedGrenadeExplosionSkill(skill_id)) {
+  if (!IsShootOrMagic(type) &&
+      (IsRushBombSkill(skill_id) || IsKeyedGrenadeExplosionSkill(skill_id))) {
     grenade = packet.Decode4();
   }
-  if (IsZeroSkill(skill_id)) {
+  if (type != AttackType::kMagic && IsZeroSkill(skill_id)) {
     zero_tag = packet.Decode1();
   }
-  // is_userclone_summoned_able_skill 0xD02AF0 skills send a u32 here
-  if (IsUserCloneSkill(skill_id)) {
+  // is_userclone_summoned_able_skill 0xD02AF0 skills send nBySummonedID here
+  if (type != AttackType::kMagic && IsUserCloneSkill(skill_id)) {
     by_summoned_id = packet.Decode4();
   }
   option = packet.Decode1();
@@ -1046,20 +1134,31 @@ AttackDecodeResult AttackRequest::Decode(net::InPacket& packet,
   action_type = packet.Decode1();
   if (type == AttackType::kShoot &&
       ContainsSkill(kShootLeapPositionSkills, skill_id)) {
-    [[maybe_unused]] const uint32_t unknown_leap_value = packet.Decode4();
+    [[maybe_unused]] const uint32_t leap_ground_y = packet.Decode4();
     [[maybe_unused]] const uint32_t leap_x = packet.Decode4();
     [[maybe_unused]] const uint32_t leap_y = packet.Decode4();
   }
-  attack_speed = packet.Decode1();
+  const uint8_t attack_speed_byte = packet.Decode1();
+  if (type == AttackType::kMagic) {
+    attack_speed = attack_speed_byte & kMagicAttackSpeedMask;
+    reduce_count = attack_speed_byte >> kMagicReduceCountShift;
+    // TryDoingMagicAttack hits min(get_max_mob_count, 15) - nReduceCount
+    if (attack_speed > stat::kSlowestAttackSpeed ||
+        size_t{target_count} + reduce_count > kMaxAttackTargets) {
+      return AttackDecodeResult::kMalformed;
+    }
+  } else {
+    attack_speed = attack_speed_byte;
+  }
   update_time = packet.Decode4();
-  if (skill_id == kAnotherBiteSkill) {
+  if (!IsShootOrMagic(type) && skill_id == kAnotherBiteSkill) {
     bonus_attack_count = packet.Decode4();
   }
-  unknown_after_time = packet.Decode4();
+  ar01_area_id = packet.Decode4();
   if (type == AttackType::kMelee) {
     final_attack_skill_id = static_cast<int32_t>(packet.Decode4());
     if (final_attack_skill_id > 0) {
-      final_attack_option = packet.Decode1();
+      final_attack_skill_level = packet.Decode1();
     }
     if (IsUseBulletMeleeAttack(*this)) {
       DecodeUseBulletMelee(packet, *this);
@@ -1080,6 +1179,10 @@ AttackDecodeResult AttackRequest::Decode(net::InPacket& packet,
     if (!DecodeTarget(packet, hit_count, line_counts, targets[index])) {
       return AttackDecodeResult::kMalformed;
     }
+  }
+  if (type == AttackType::kShoot && !box_attack) {
+    return DecodeShootTail(packet, *this) ? AttackDecodeResult::kDecoded
+                                          : AttackDecodeResult::kMalformed;
   }
   // TryDoingShootAttack 0x14FA51D writes no point when the clone is gone
   const bool clone_point_missing = type == AttackType::kShoot &&
