@@ -1629,8 +1629,7 @@ constexpr int32_t kFastStabDegrees = 2;
 // get_attack_speed_degree 0xCDEBB0: degree 0 for these four skills
 constexpr SkillId kZeroDegreeSkillFirst = SkillId::kUnknownCommonSkill1389;
 constexpr SkillId kZeroDegreeSkillLast = SkillId::kUnknownCommonSkill1392;
-// get_attack_speed_degree 0xCDEBB0: the degree range, and a plain attack's 2
-constexpr int32_t kSlowestAttackSpeed = 10;
+// get_attack_speed_degree 0xCDEBB0: the fastest degree, and a plain attack's 2
 constexpr int32_t kFastestAttackSpeed = 2;
 constexpr int32_t kPlainAttackDegrees = 2;
 

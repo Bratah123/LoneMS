@@ -258,6 +258,8 @@ inline constexpr int32_t kMechanicVehicle = 1932016;
 [[nodiscard]] int32_t GetWeaponAttackSpeed(
     const character::CharacterData& character);
 
+// get_attack_speed_degree 0xCDEBB0 never returns a slower degree than this
+inline constexpr int32_t kSlowestAttackSpeed = 10;
 // get_attack_speed_degree 0xCDEBB0: 2 (fastest) to 10, 0 to 10 with indie
 [[nodiscard]] int32_t GetAttackSpeedDegree(
     const character::CharacterData& character, int32_t psd_action_speed,

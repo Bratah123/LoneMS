@@ -109,9 +109,14 @@ struct AttackRequest {
   uint32_t weapon_crc = 0;
   uint8_t action_type = 0;
   uint8_t attack_speed = 0;
+  // TryDoingMagicAttack's nReduceCount, sent in the attack speed high nibble
+  uint8_t reduce_count = 0;
   uint32_t update_time = 0;
   // TryDoingBonusAttack 0x1513D20 writes LP 723's attack count after the time
   uint32_t bonus_attack_count = 0;
+  // The GetAr01AreaPAD / MAD area id the client found, 0 when none
+  uint32_t ar01_area_id = 0;
+  // CP 109's u32 after its area id, CP 575's u32 after the time
   uint32_t unknown_after_time = 0;
   int32_t final_attack_skill_id = 0;
   uint8_t final_attack_option = 0;
