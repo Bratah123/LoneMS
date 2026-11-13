@@ -418,4 +418,13 @@ OutPacket UserShowUpgradeTombEffect(const uint32_t character_id,
   return packet;
 }
 
+OutPacket UserRuneStoneAction(const uint32_t character_id, const bool end,
+                              const int32_t vehicle) {
+  OutPacket packet(opcode::Server::kRuneStoneActionAck);
+  packet.Encode4(character_id);
+  packet.Encode1(end ? 1 : 0);
+  packet.Encode4(static_cast<uint32_t>(vehicle));
+  return packet;
+}
+
 }  // namespace lonems::net::packets::user_remote

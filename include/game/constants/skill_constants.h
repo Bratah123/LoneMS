@@ -9,6 +9,8 @@ namespace lonems::game::constants {
 
 // Regen heals n HP this often (String.wz Recovery: 24 HP in 30 s at x 4)
 inline constexpr std::chrono::seconds kRegenHealInterval{5};
+// CP 224 units a client frame may pay ahead of the server's whole seconds
+inline constexpr int64_t kDotHealUnitSlack = 1;
 // Entries one indie stat keeps, so a full LP 45 stays far below 0xFFFF bytes
 inline constexpr size_t kMaxIndieTempStatEntries = 32;
 // Erased temporary stat entries kept for the attack count grace

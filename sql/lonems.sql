@@ -15,7 +15,7 @@ CREATE TABLE schema_version (
   CONSTRAINT schema_version_single_row CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO schema_version (id, version) VALUES (1, 35);
+INSERT INTO schema_version (id, version) VALUES (1, 36);
 
 CREATE TABLE accounts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -478,6 +478,7 @@ CREATE TABLE character_data_ex (
   soul_mp SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   beauty_album_hair_slot_extend INT NOT NULL DEFAULT 0,
   beauty_album_face_slot_extend INT NOT NULL DEFAULT 0,
+  rune_use_date BIGINT NOT NULL DEFAULT 0,
   PRIMARY KEY (character_id),
   CONSTRAINT character_data_ex_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

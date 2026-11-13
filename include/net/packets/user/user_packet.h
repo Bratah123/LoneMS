@@ -22,6 +22,11 @@ namespace lonems::game::pet {
 enum class PetEffect : uint8_t;
 }  // namespace lonems::game::pet
 
+namespace lonems::game::rune_stone {
+enum class RuneResultType : int32_t;
+enum class RuneStoneType : int32_t;
+}  // namespace lonems::game::rune_stone
+
 namespace lonems::game::skill {
 struct FinalAttackGrant;
 }  // namespace lonems::game::skill
@@ -532,6 +537,14 @@ struct FoxManActionSetUsed {
 [[nodiscard]] OutPacket UserSoulBombAttack(
     std::chrono::milliseconds delay,
     std::span<const game::combat::AttackPoint> points);
+
+// LP 636, CUserLocal::OnRuneStoneUseAck 0x14AF3F0: the time only for a wait
+[[nodiscard]] OutPacket RuneStoneUseAck(game::rune_stone::RuneResultType result,
+                                        std::chrono::milliseconds remain);
+// LP 702, CUserLocal::OnRuneStoneSkillAck 0x148C6E0
+[[nodiscard]] OutPacket RuneStoneSkillAck(game::rune_stone::RuneStoneType type);
+// LP 703, CUserLocal::ResetRuneStoneAction 0x14A4220, no body
+[[nodiscard]] OutPacket ResetRuneStoneAction();
 
 }  // namespace lonems::net::packets::user
 

@@ -282,6 +282,19 @@ TimeGateInfo LoadTimeGateInfo(const WzPackage& etc_wz) {
   return info;
 }
 
+RuneStoneInfo LoadRuneStoneInfo(const WzPackage& etc_wz) {
+  RuneStoneInfo info = RuneStoneInfo::Load(etc_wz);
+  if (!info.loaded()) {
+    util::LogError(
+        "[Wz] RuneStoneInfo: no Etc.wz/RuneStone.img/info, no rune "
+        "stone will spawn.");
+    return info;
+  }
+  util::LogInfo("[Wz] RuneStoneInfo: levels {}-{}, {} except maps.",
+                info.min_level(), info.max_level(), info.except_maps().size());
+  return info;
+}
+
 QuestInfo LoadQuestInfo(const WzPackage& package) {
   const auto start = std::chrono::steady_clock::now();
   QuestInfo info = QuestInfo::Load(package);
@@ -381,7 +394,8 @@ GameData::GameData(const WzConfig& config)
                                 RequirePackage(packages_, "String.wz"))),
       time_gate_info_(LoadTimeGateInfo(RequirePackage(packages_, "Etc.wz"))),
       soul_collection_info_(
-          LoadSoulCollectionInfo(RequirePackage(packages_, "Etc.wz"))) {
+          LoadSoulCollectionInfo(RequirePackage(packages_, "Etc.wz"))),
+      rune_stone_info_(LoadRuneStoneInfo(RequirePackage(packages_, "Etc.wz"))) {
   g_game_data = this;
 }
 

@@ -218,6 +218,8 @@ class SecondaryStat {
 inline constexpr int32_t kMechanicVehicle = 1932016;
 // SecondaryStat::IsMechanicVehicle 0xC75250: the Mechanic's Prototype
 [[nodiscard]] bool IsMechanicVehicle(const TemporaryStats& temporary);
+// SecondaryStat::IsWildhunterJaguarVehicle 0x6EE7B0
+[[nodiscard]] bool IsWildhunterJaguarVehicle(const TemporaryStats& temporary);
 // SecondaryStat::IsSSFShootingVehicle 0xD07490
 [[nodiscard]] bool IsSsfShootingVehicle(const TemporaryStats& temporary);
 

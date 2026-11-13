@@ -1828,8 +1828,7 @@ std::optional<RidingPhysics> CalcRidingPhysics(
   if (!IsVehicle(vehicle) || IsMechanicVehicle(temporary)) {
     return std::nullopt;
   }
-  if (IsRidingSkillVehicle(temporary) &&
-      std::ranges::contains(kWildHunterJaguarVehicles, vehicle)) {
+  if (IsWildhunterJaguarVehicle(temporary)) {
     return CalcJaguarRidingPhysics(character, secondary, temporary, psd,
                                    vehicle);
   }
@@ -1889,6 +1888,12 @@ constexpr int32_t kNoSkill = 0;
 constexpr int32_t kFieldTypePvpAttackSpeed = kFieldTypePvp;
 
 }  // namespace
+
+bool IsWildhunterJaguarVehicle(const TemporaryStats& temporary) {
+  return IsRidingSkillVehicle(temporary) &&
+         std::ranges::contains(kWildHunterJaguarVehicles,
+                               temporary.GetValue(Cts::kRideVehicle));
+}
 
 bool IsShieldEquipped(const character::CharacterData& character) {
   const item::ItemSlotEquip* equip =

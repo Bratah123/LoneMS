@@ -68,6 +68,18 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserChangeStatRequest) {
   client.OnStatChangeRequest(hp, mp, option, std::chrono::steady_clock::now());
 }
 
+// CWvsContext::CheckDotHeal 0x16D9BC0: u32 stat flag, u32 units
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserDotHeal) {
+  const uint32_t flag = packet.Decode4();
+  const uint32_t units = packet.Decode4();
+  if (packet.failed() || packet.remaining() != 0) {
+    util::LogWarn("[{}] {} dot heal malformed", server.name(),
+                  client.character_id());
+    return;
+  }
+  client.OnDotHealRequest(flag, units, std::chrono::steady_clock::now());
+}
+
 // CWvsContext::SendGivePopularityRequest 0x16F6F00: u32 target, u8 raise
 LONEMS_PACKET_HANDLER(ChannelServer,
                       opcode::Client::kUserGivePopularityRequest) {

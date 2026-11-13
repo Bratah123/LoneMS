@@ -1,7 +1,6 @@
 #ifndef LONEMS_GAME_FIELD_POOL_NPC_POOL_H_
 #define LONEMS_GAME_FIELD_POOL_NPC_POOL_H_
 
-#include <cstddef>
 #include <cstdint>
 #include <expected>
 
@@ -9,8 +8,6 @@
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
 #include "game/npc/npc.h"
-#include "user/user.h"
-#include "wz/field_info.h"
 
 namespace lonems::game::field {
 
@@ -60,11 +57,8 @@ class NpcPool {
   bool Remove(ObjectId object_id, const UserPool& users);
   [[nodiscard]] size_t script_npc_count() const { return script_npc_count_; }
 
-  // Sends every NPC to a user who just entered
   void SendEnterField(const user::User& user) const;
-  // Hands uncontrolled NPCs to the user
   void OnUserEnter(const user::User& user);
-  // Removes the user's script NPCs, moves the ones it controlled to another
   void OnUserLeave(const user::User& user, const UserPool& users);
 
  private:

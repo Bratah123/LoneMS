@@ -11,6 +11,7 @@
 #include "game/combat/combat.h"
 #include "game/constants/job/kanna_constants.h"
 #include "game/field/pool/field_attack_obj_pool.h"
+#include "game/rune_stone/rune_stone.h"
 #include "game/skill/skill.h"
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
@@ -786,6 +787,26 @@ OutPacket UserSoulBombAttack(
     packet.Encode2(static_cast<uint16_t>(point.y));
   }
   return packet;
+}
+
+OutPacket RuneStoneUseAck(const game::rune_stone::RuneResultType result,
+                          const std::chrono::milliseconds remain) {
+  OutPacket packet(opcode::Server::kRuneStoneUseAck);
+  packet.Encode4(static_cast<uint32_t>(std::to_underlying(result)));
+  if (result == game::rune_stone::RuneResultType::kWaitToUseRune) {
+    packet.Encode4(static_cast<uint32_t>(remain.count()));
+  }
+  return packet;
+}
+
+OutPacket RuneStoneSkillAck(const game::rune_stone::RuneStoneType type) {
+  OutPacket packet(opcode::Server::kRuneStoneSkillAck);
+  packet.Encode4(static_cast<uint32_t>(std::to_underlying(type)));
+  return packet;
+}
+
+OutPacket ResetRuneStoneAction() {
+  return OutPacket(opcode::Server::kResetRuneStoneAction);
 }
 
 }  // namespace lonems::net::packets::user

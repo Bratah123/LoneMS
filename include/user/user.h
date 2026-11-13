@@ -53,6 +53,7 @@
 #include "game/quest/quest_act.h"
 #include "game/revive/revive.h"
 #include "game/reward_box/reward_box.h"
+#include "game/rune_stone/rune_stone.h"
 #include "game/shop/shop.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_event.h"
@@ -863,6 +864,29 @@ class User : public std::enable_shared_from_this<User> {
       std::span<const std::pair<uint64_t, int32_t>> ups);
   void OnStatChangeRequest(int32_t hp, int32_t mp, uint8_t option,
                            std::chrono::steady_clock::time_point now);
+  // CP 224 from CWvsContext::CheckDotHeal 0x16D9BC0, no answer of its own
+  void OnDotHealRequest(uint64_t flag, uint32_t units,
+                        std::chrono::steady_clock::time_point now);
+  // CP 711. Every path answers LP 636, nullopt for a malformed packet
+  void OnRuneStoneUseRequest(
+      std::optional<game::rune_stone::RuneStoneUseRequest> request,
+      std::chrono::steady_clock::time_point now);
+  // CP 712, no answer of its own. Only the prompt holder is heard
+  void OnRuneStoneSkillRequest(bool success,
+                               std::chrono::steady_clock::time_point now);
+  // The field freed the prompt at its deadline: LP 703 and the retry lock
+  void OnRuneStonePromptExpired(std::chrono::steady_clock::time_point now);
+  // The one rune attack LP 702 opened. False when none is open
+  [[nodiscard]] bool TakeRuneStoneAttack(
+      int32_t skill_id, std::chrono::steady_clock::time_point now);
+  [[nodiscard]] const game::rune_stone::RuneStoneUse& rune_stone_use() const {
+    return rune_stone_use_;
+  }
+  // The later of the saved cooldown and the retry lock, zero for none
+  [[nodiscard]] std::chrono::milliseconds GetRuneStoneWait(
+      std::chrono::steady_clock::time_point now) const;
+  // !rune reset: clears the saved cooldown and the retry lock
+  void ResetRuneStoneWait();
   // CP 385 from CStage::OnSetField 0xCF7E87, which expects no answer itself
   void OnRequestSetHpBaseDamage();
   // CP 103. The client sits first, so a refusal stands it up with LP 481
@@ -2073,6 +2097,18 @@ class User : public std::enable_shared_from_this<User> {
   void ValidateStat();
   void HealRegen(const game::stat::TemporaryStatEntry& regen,
                  std::chrono::steady_clock::time_point now);
+  // IncHp and the HP regen effect to the user and the field
+  void HealOverTime(int64_t heal);
+  [[nodiscard]] game::rune_stone::RuneResultType CheckRuneStoneUse(
+      const game::rune_stone::RuneStoneUseRequest& request,
+      std::chrono::steady_clock::time_point now) const;
+  // LP 977, the buff, the cooldown and for Decay or Destruction LP 702
+  void LiberateRuneStone(game::rune_stone::RuneStoneType type,
+                         std::chrono::steady_clock::time_point now);
+  // Death in the prompt: the field frees it, LP 703 and LP 570 end
+  void CancelRuneStoneUse();
+  // LP 570 to the field's other users
+  void BroadcastRuneStoneAction(bool end) const;
   // kStatChanged after an LP 44 with a nonzero mask
   void RunStatChangedEvents(uint64_t flags);
   // Party members in this field redraw this user's HP bar
@@ -2210,6 +2246,17 @@ class User : public std::enable_shared_from_this<User> {
   };
   std::unique_ptr<PendingTemporaryStatExpiry> pending_temporary_stat_expiry_;
   std::chrono::steady_clock::time_point next_regen_heal_;
+  game::rune_stone::RuneStoneUse rune_stone_use_;
+  // The DotHealHPPerSecond units CP 224 was paid since the stat's start
+  struct DotHealPaid {
+    std::chrono::steady_clock::time_point start;
+    std::chrono::steady_clock::time_point floor;
+    int64_t units = 0;
+  };
+  DotHealPaid dot_heal_paid_;
+  // A migrated heal counts from here, the client recounts from its own start
+  std::chrono::steady_clock::time_point dot_heal_floor_ =
+      std::chrono::steady_clock::now();
   std::vector<SkillCooltime> skill_cooltimes_;
   // The CP 229 skill being applied, whose entries take nBuffTimeR
   int32_t casting_skill_id_ = 0;

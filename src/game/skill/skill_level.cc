@@ -24,6 +24,7 @@
 #include "game/item/item_growth.h"
 #include "game/item/item_slot.h"
 #include "game/job/job.h"
+#include "game/rune_stone/rune_stone.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
 #include "game/skill/skill_level_redirect.h"
@@ -841,6 +842,12 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
       *entry_out = wz::SkillInfo::Get().GetSkill(skill_id);
     }
   };
+  // 0xCDA7D6: the rune attack LP 702 cast, at level 1
+  if (rune_stone::IsRuneLiberateSkill(skill_id) &&
+      character.liberated_rune_skill_id() == skill_id) {
+    set_entry();
+    return Level(1, SkillLevelSource::kCharacterState);
+  }
   if (IsAnySkill(GetNoviceSkillFromRace(skill_id), kAlwaysOneNoviceSkills)) {
     set_entry();
     return Level(1, SkillLevelSource::kAlways);

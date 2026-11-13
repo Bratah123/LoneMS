@@ -55,6 +55,7 @@
 #include "game/constants/map_transfer_constants.h"
 #include "game/constants/monster_book_constants.h"
 #include "game/constants/nebulite_constants.h"
+#include "game/constants/rune_stone_constants.h"
 #include "game/constants/skill_constants.h"
 #include "game/constants/soul_weapon_constants.h"
 #include "game/constants/summoned_constants.h"
@@ -151,6 +152,7 @@
 #include "wz/monster_book_info.h"
 #include "wz/pet_info.h"
 #include "wz/quest_info.h"
+#include "wz/rune_stone_info.h"
 #include "wz/skill_info.h"
 #include "wz/soul_collection_info.h"
 #include "wz/string_info.h"
@@ -386,6 +388,9 @@ void User::OnLeaveField() {
   reserved_transfer_.reset();
   ReleaseDirectionModes();
   ResetForcedStat();
+  // A rune attack never follows the user to another field
+  character_data_->set_liberated_rune_skill_id(0);
+  rune_stone_use_.attack_until = {};
   state_ = UserState::kInTransit;
 }
 
@@ -1750,6 +1755,232 @@ void User::OnStatChangeRequest(
   current = healed;
   MarkDirty();
   SendStatChanged(flag);
+}
+
+void User::OnDotHealRequest(const uint64_t flag, const uint32_t units,
+                            const std::chrono::steady_clock::time_point now) {
+  const game::stat::TemporaryStatEntry* heal = temporary_stats_.Get(
+      game::stat::CharacterTemporaryStat::kDotHealHPPerSecond);
+  if (flag != cs::kHp || heal == nullptr || units == 0 || dead() ||
+      field_ == nullptr) {
+    util::LogDebug("[User] {} dot heal of {} units dropped: no heal held",
+                   character_id_, units);
+    return;
+  }
+  if (dot_heal_paid_.start != heal->start) {
+    dot_heal_paid_ =
+        DotHealPaid{.start = heal->start,
+                    .floor = std::max(heal->start, dot_heal_floor_),
+                    .units = 0};
+  }
+  const int64_t elapsed =
+      std::chrono::duration_cast<std::chrono::seconds>(
+          std::min(now, heal->expire) - dot_heal_paid_.floor)
+          .count() +
+      game::constants::kDotHealUnitSlack;
+  const int64_t total = heal->duration_ms / util::kMillisPerSecond;
+  const int64_t due =
+      std::max<int64_t>(std::min(elapsed, total) - dot_heal_paid_.units, 0);
+  const int64_t paid = std::min<int64_t>(units, due);
+  if (std::cmp_less(paid, units)) {
+    util::LogDebug("[User] {} dot heal asked {} units, {} due", character_id_,
+                   units, due);
+  }
+  if (paid <= 0) {
+    return;
+  }
+  dot_heal_paid_.units += paid;
+  HealOverTime(paid * heal->value * basic_stat_.mhp / util::kPercent);
+}
+
+std::chrono::milliseconds User::GetRuneStoneWait(
+    const std::chrono::steady_clock::time_point now) const {
+  std::chrono::milliseconds wait{};
+  if (const int64_t used = character_data_->ex().rune_use_date; used > 0) {
+    const int64_t ready =
+        used + std::chrono::duration_cast<std::chrono::milliseconds>(
+                   game::constants::kRuneStoneCooltime)
+                   .count();
+    wait = std::chrono::milliseconds(
+        std::max<int64_t>(ready - util::NowUnixMillis(), 0));
+  }
+  if (rune_stone_use_.retry_until > now) {
+    wait = std::max(wait, std::chrono::duration_cast<std::chrono::milliseconds>(
+                              rune_stone_use_.retry_until - now));
+  }
+  return wait;
+}
+
+void User::ResetRuneStoneWait() {
+  if (character_data_->ex().rune_use_date != 0) {
+    character_data_->mutable_ex().rune_use_date = 0;
+    MarkDirty();
+  }
+  rune_stone_use_.retry_until = {};
+}
+
+game::rune_stone::RuneResultType User::CheckRuneStoneUse(
+    const game::rune_stone::RuneStoneUseRequest& request,
+    const std::chrono::steady_clock::time_point now) const {
+  using game::rune_stone::RuneResultType;
+  const game::field::RuneStonePool& pool = field_->rune_stone_pool();
+  const game::rune_stone::RuneStone* stone = pool.stone();
+  if (stone == nullptr || request.index != game::rune_stone::kRuneStoneSlot ||
+      request.type != std::to_underlying(stone->type)) {
+    return RuneResultType::kDataMissMatch;
+  }
+  if (dead() || mini_room_sn_ != 0 || conversation_.has_value() ||
+      temporary_stats_.GetValue(game::stat::CharacterTemporaryStat::kMorph) >
+          0 ||
+      game::rune_stone::IsOnLadderOrRope(field_->field_template(), position_.x,
+                                         position_.y, position_.foothold)) {
+    return RuneResultType::kCanNotUse;
+  }
+  if (std::abs(position_.x - stone->x) > game::constants::kRuneStoneUseRangeX ||
+      std::abs(position_.y - stone->y) > game::constants::kRuneStoneUseRangeY) {
+    return RuneResultType::kDataMissMatch;
+  }
+  const game::rune_stone::RuneStonePrompt* prompt = pool.prompt();
+  if (prompt != nullptr && prompt->character_id == character_id_) {
+    return RuneResultType::kSuccess;
+  }
+  if (prompt != nullptr) {
+    return RuneResultType::kPreoccupied;
+  }
+  if (GetRuneStoneWait(now) > std::chrono::milliseconds::zero()) {
+    return RuneResultType::kWaitToUseRune;
+  }
+  const int32_t level = character_data_->character_stat().level;
+  if (level < wz::RuneStoneInfo::Get().min_level() ||
+      level + game::constants::kRuneStoneLevelGap < pool.mob_level()) {
+    return RuneResultType::kUnderRequiredLevel;
+  }
+  return RuneResultType::kSuccess;
+}
+
+void User::OnRuneStoneUseRequest(
+    const std::optional<game::rune_stone::RuneStoneUseRequest> request,
+    const std::chrono::steady_clock::time_point now) {
+  using game::rune_stone::RuneResultType;
+  const RuneResultType result = request && field_ != nullptr
+                                    ? CheckRuneStoneUse(*request, now)
+                                    : RuneResultType::kDataMissMatch;
+  const std::chrono::milliseconds remain =
+      result == RuneResultType::kWaitToUseRune
+          ? GetRuneStoneWait(now)
+          : std::chrono::milliseconds::zero();
+  socket_->SendPacket(net::packets::user::RuneStoneUseAck(result, remain));
+  if (result != RuneResultType::kSuccess) {
+    util::LogDebug("[Rune] {} use refused with result {}", character_id_,
+                   std::to_underlying(result));
+    return;
+  }
+  game::field::RuneStonePool& pool = field_->rune_stone_pool();
+  const game::rune_stone::RuneStonePrompt* prompt = pool.prompt();
+  if (prompt != nullptr && prompt->character_id == character_id_) {
+    return;
+  }
+  pool.HoldPrompt(character_id_, now);
+  BroadcastRuneStoneAction(false);
+  util::LogDebug("[Rune] {} started the prompt in field {}", character_id_,
+                 field_->field_id());
+}
+
+void User::OnRuneStoneSkillRequest(
+    const bool success, const std::chrono::steady_clock::time_point now) {
+  if (field_ == nullptr) {
+    return;
+  }
+  game::field::RuneStonePool& pool = field_->rune_stone_pool();
+  const game::rune_stone::RuneStonePrompt* prompt = pool.prompt();
+  const game::rune_stone::RuneStone* stone = pool.stone();
+  if (prompt == nullptr || prompt->character_id != character_id_ ||
+      stone == nullptr) {
+    util::LogDebug("[Rune] {} prompt result dropped: holds no prompt",
+                   character_id_);
+    return;
+  }
+  const bool too_fast = success && now - prompt->started <
+                                       game::constants::kRuneStoneMinPromptTime;
+  if (too_fast) {
+    util::LogWarn("[Rune] {} prompt too fast", character_id_);
+  }
+  if (!success || too_fast) {
+    pool.ReleasePrompt(character_id_);
+    BroadcastRuneStoneAction(true);
+    rune_stone_use_.retry_until = now + game::constants::kRuneStoneRetryDelay;
+    return;
+  }
+  LiberateRuneStone(stone->type, now);
+}
+
+void User::OnRuneStonePromptExpired(
+    const std::chrono::steady_clock::time_point now) {
+  socket_->SendPacket(net::packets::user::ResetRuneStoneAction());
+  BroadcastRuneStoneAction(true);
+  rune_stone_use_.retry_until = now + game::constants::kRuneStoneRetryDelay;
+  util::LogDebug("[Rune] {} prompt timed out", character_id_);
+}
+
+void User::CancelRuneStoneUse() {
+  character_data_->set_liberated_rune_skill_id(0);
+  rune_stone_use_.attack_until = {};
+  if (field_ == nullptr ||
+      !field_->rune_stone_pool().ReleasePrompt(character_id_)) {
+    return;
+  }
+  socket_->SendPacket(net::packets::user::ResetRuneStoneAction());
+  BroadcastRuneStoneAction(true);
+}
+
+bool User::TakeRuneStoneAttack(
+    const int32_t skill_id, const std::chrono::steady_clock::time_point now) {
+  if (character_data_->liberated_rune_skill_id() != skill_id ||
+      now > rune_stone_use_.attack_until) {
+    return false;
+  }
+  character_data_->set_liberated_rune_skill_id(0);
+  rune_stone_use_.attack_until = {};
+  return true;
+}
+
+void User::LiberateRuneStone(const game::rune_stone::RuneStoneType type,
+                             const std::chrono::steady_clock::time_point now) {
+  field_->rune_stone_pool().Remove(character_id_, now, field_->user_pool(),
+                                   field_->rng());
+  BroadcastRuneStoneAction(true);
+  character_data_->mutable_ex().rune_use_date = util::NowUnixMillis();
+  MarkDirty();
+  const game::rune_stone::RuneStoneBuff buff =
+      game::rune_stone::MakeRuneStoneBuff(
+          type, game::stat::TemporaryStatClock::now());
+  if (buff.count > 0) {
+    SetTemporaryStat(buff.entries());
+  }
+  if (const int32_t attack = game::rune_stone::GetRuneStoneAttackSkill(type);
+      attack != 0) {
+    character_data_->set_liberated_rune_skill_id(attack);
+    rune_stone_use_.attack_until =
+        now + game::constants::kRuneStoneAttackWindow;
+    socket_->SendPacket(net::packets::user::RuneStoneSkillAck(type));
+  }
+  util::LogInfo("[Rune] {} liberated {} in field {}", character_id_,
+                game::rune_stone::RuneStoneTypeName(type), field_->field_id());
+}
+
+void User::BroadcastRuneStoneAction(const bool end) const {
+  if (field_ == nullptr) {
+    return;
+  }
+  const int32_t vehicle =
+      game::stat::IsWildhunterJaguarVehicle(temporary_stats_) ||
+              game::stat::IsMechanicVehicle(temporary_stats_)
+          ? temporary_stats_.GetValue(
+                game::stat::CharacterTemporaryStat::kRideVehicle)
+          : game::rune_stone::kNoRuneVehicle;
+  field_->user_pool().Broadcast(net::packets::user_remote::UserRuneStoneAction(
+                                    character_id_, end, vehicle),
+                                this);
 }
 
 // CWvsContext::SendSkillUpRequest 0x16DA630 waits for an exclusive answer
@@ -3919,6 +4150,10 @@ void User::HealRegen(const game::stat::TemporaryStatEntry& regen,
     heal += regen.value;
     next_regen_heal_ += kInterval;
   }
+  HealOverTime(heal);
+}
+
+void User::HealOverTime(const int64_t heal) {
   CharacterStat& stat = character_data_->mutable_character_stat();
   if (heal <= 0 || stat.hp <= 0) {
     return;
@@ -6522,9 +6757,9 @@ game::combat::AttackReplayInput User::MakeAttackReplayInput(
     const game::combat::CalcDamageSkillSource& skills,
     const game::combat::AttackCount& count) const {
   const game::field::Ar01AreaPad ar01 =
-      field_ == nullptr ? game::field::Ar01AreaPad{}
-                        : field_->GetAr01AreaPad(
-                              *this, game::field::FieldClock::now());
+      field_ == nullptr
+          ? game::field::Ar01AreaPad{}
+          : field_->GetAr01AreaPad(*this, game::field::FieldClock::now());
   const game::combat::ReplaySession session{
       .character_id = character_id_,
       .party_id = static_cast<int32_t>(party_members_.party_id),
@@ -8421,6 +8656,7 @@ void User::OnHit(const int32_t damage, const int32_t power_transfer,
   }
   RemoveAllSummoned(game::summoned::SummonedLeaveType::kUserDead);
   ClearGrenades();
+  CancelRuneStoneUse();
   if (field_ != nullptr) {
     field_->field_attack_obj_pool().RemoveOwned(character_id_,
                                                 field_->user_pool());

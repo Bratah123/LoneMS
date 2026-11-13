@@ -1383,7 +1383,7 @@ stat::TemporaryStatEntry MakeSkillTemporaryStat(
   const int64_t seconds = skill.GetLevelData(level).time();
   const int32_t duration_ms =
       util::ClampToInt32(seconds * util::kMillisPerSecond32);
-  return stat::TemporaryStatEntry{
+  stat::TemporaryStatEntry entry{
       .stat = temporary_stat,
       .value = value,
       .reason = skill.skill_id(),
@@ -1391,6 +1391,11 @@ stat::TemporaryStatEntry MakeSkillTemporaryStat(
       .expire = now + std::chrono::milliseconds(duration_ms),
       .start = now,
       .extra = stat::GetResetTemporaryStatExtra(temporary_stat)};
+  // GetDotHealHPUnits 0x40CA60 pays x minus the seconds left, one per second
+  if (temporary_stat == stat::CharacterTemporaryStat::kDotHealHPPerSecond) {
+    entry.extra[stat::kDotHealUnitsExtra] = util::ClampToInt32(seconds);
+  }
+  return entry;
 }
 
 std::optional<BuffPlan> PlanGenericBuff(

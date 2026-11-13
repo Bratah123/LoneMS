@@ -61,6 +61,8 @@ inline constexpr size_t kPoseTypeExtra = 0;
 inline constexpr size_t kSoulMpMaxExtra = 0;
 // DecodeForLocal 0x468F26 u32 -> SS+11760 xFullSoulMP, the effect's delay
 inline constexpr size_t kFullSoulMpDelayExtra = 0;
+// DecodeForLocal 0x4699A4 u32 -> xDotHealHPPerSecond, the heal's units left
+inline constexpr size_t kDotHealUnitsExtra = 0;
 // EnergyCharged extra 0, never encoded: 1 while the gauge is full or draining
 inline constexpr size_t kEnergyChargedFullExtra = 0;
 // usExpireTerm unit: IsExpiredAt 0xD06D60 compares 1000 * term in ms

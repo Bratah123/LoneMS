@@ -230,6 +230,7 @@ Field::Field(const wz::FieldTemplate& field_template,
   npc_pool_.Spawn(field_template, field_data());
   mob_pool_.BuildGens(field_template, channel.channel_id);
   reactor_pool_.Spawn(field_template);
+  rune_stone_pool_.Init(field_template, mob_pool_, instance != nullptr);
 }
 
 const FieldData* Field::field_data() const {
@@ -366,6 +367,7 @@ void Field::AddUser(user::User& user, TransferTarget target,
   field_attack_obj_pool_.SendEnterField(user);
   affected_area_pool_.SendEnterField(user);
   town_portal_pool_.SendEnterField(user);
+  rune_stone_pool_.SendEnterField(user);
   open_gate_pool_.SendEnterField(user);
   employee_pool_.SendEnterField(user, mini_room_pool_);
   user_pool_.Broadcast(net::packets::user_pool::UserEnterField(user), &user);
@@ -455,6 +457,7 @@ void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
   field_attack_obj_pool_.RemoveOwned(user.character_id(), user_pool_);
   affected_area_pool_.RemoveOwned(user.character_id(), user_pool_);
   open_gate_pool_.RemoveOwned(user.character_id(), user_pool_);
+  rune_stone_pool_.ReleasePrompt(user.character_id());
   job::RemoteViewPackets leave;
   job::BuildRemoteView(user, job::RemoteView::kLeave, leave);
   leave.ForEach(
@@ -516,6 +519,12 @@ void Field::Update(const FieldClock::time_point now) {
     RunFindItemChecks(now);
     field_attack_obj_pool_.Update(now, user_pool_);
     town_portal_pool_.Update(now, user_pool_);
+    if (const std::optional<uint32_t> expired =
+            rune_stone_pool_.Update(now, user_pool_, channel_->rng)) {
+      if (user::User* holder = user_pool_.Find(*expired)) {
+        holder->OnRuneStonePromptExpired(now);
+      }
+    }
     open_gate_pool_.Update(now, user_pool_);
     mini_room_pool_.Update(now);
     std::array<ObjectId, constants::kMaxAreasPerField> due_areas{};

@@ -25,6 +25,7 @@
 #include "game/field/pool/npc_pool.h"
 #include "game/field/pool/open_gate_pool.h"
 #include "game/field/pool/reactor_pool.h"
+#include "game/field/pool/rune_stone_pool.h"
 #include "game/field/pool/summoned_pool.h"
 #include "game/field/pool/town_portal_pool.h"
 #include "game/field/pool/user_pool.h"
@@ -455,6 +456,10 @@ class Field {
     return town_portal_pool_;
   }
   [[nodiscard]] TownPortalPool& town_portal_pool() { return town_portal_pool_; }
+  [[nodiscard]] const RuneStonePool& rune_stone_pool() const {
+    return rune_stone_pool_;
+  }
+  [[nodiscard]] RuneStonePool& rune_stone_pool() { return rune_stone_pool_; }
   [[nodiscard]] mini_room::MiniRoomPool& mini_room_pool() {
     return mini_room_pool_;
   }
@@ -566,6 +571,7 @@ class Field {
   FieldAttackObjPool field_attack_obj_pool_;
   AffectedAreaPool affected_area_pool_;
   TownPortalPool town_portal_pool_;
+  RuneStonePool rune_stone_pool_;
   OpenGatePool open_gate_pool_;
   EmployeePool employee_pool_;
   mini_room::MiniRoomPool mini_room_pool_{*this};

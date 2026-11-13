@@ -166,6 +166,7 @@ add_library(lonems_core OBJECT
     src/game/event/event_list.cc
     src/game/revive/revive.cc
     src/game/reward_box/reward_box.cc
+    src/game/rune_stone/rune_stone.cc
     src/game/field/field.cc
     src/game/field/field_data.cc
     src/game/field/field_instance.cc
@@ -178,6 +179,7 @@ add_library(lonems_core OBJECT
     src/game/field/pool/field_attack_obj_pool.cc
     src/game/field/pool/open_gate_pool.cc
     src/game/field/pool/town_portal_pool.cc
+    src/game/field/pool/rune_stone_pool.cc
     src/game/field/pool/employee_pool.cc
     src/game/mini_room/mini_room.cc
     src/game/mini_room/mini_room_pool.cc
@@ -391,6 +393,7 @@ add_library(lonems_core OBJECT
     src/game/skill/instance_table.cc
     src/game/skill/party_aura.cc
     src/game/skill/riding.cc
+    src/game/skill/rune_stone.cc
     src/game/skill/skill.cc
     src/game/skill/skill_event.cc
     src/game/skill/skill_handler.cc
@@ -409,6 +412,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/field/field_attack_obj_handler.cc
     src/net/handlers/field/open_gate_handler.cc
     src/net/handlers/field/town_portal_handler.cc
+    src/net/handlers/field/rune_stone_handler.cc
     src/net/handlers/field/chat_handler.cc
     src/net/handlers/user/func_key_mapped_handler.cc
     src/net/handlers/user/mob_zone_handler.cc
@@ -526,6 +530,7 @@ add_library(lonems_core OBJECT
     src/net/packets/field/field_attack_obj_packet.cc
     src/net/packets/field/open_gate_packet.cc
     src/net/packets/field/town_portal_packet.cc
+    src/net/packets/field/rune_stone_packet.cc
     src/net/packets/field/npc_pool_packet.cc
     src/net/packets/field/reactor_pool_packet.cc
     src/net/packets/wvs_context/alliance_packet.cc
@@ -652,6 +657,7 @@ add_library(lonems_core OBJECT
     src/wz/time_gate_info.cc
     src/wz/pet_info.cc
     src/wz/reactor_info.cc
+    src/wz/rune_stone_info.cc
     src/wz/skill_formula.cc
     src/wz/skill_info.cc
     src/wz/soul_collection_info.cc

@@ -117,6 +117,10 @@ enum class FlareBlinkChange : uint8_t {
                                         game::constants::DragonGlideMode mode,
                                         int32_t vehicle_id);
 
+// CUserRemote::OnRuneStoneAction 0x1570E70 (LP 570): the rune pose
+[[nodiscard]] OutPacket UserRuneStoneAction(uint32_t character_id, bool end,
+                                            int32_t vehicle);
+
 // CUserRemote::OnShowUpgradeTombEffect 0x1567EC0 (LP 547), the CP 124 tomb
 [[nodiscard]] OutPacket UserShowUpgradeTombEffect(uint32_t character_id,
                                                   int32_t item_id, int32_t x,

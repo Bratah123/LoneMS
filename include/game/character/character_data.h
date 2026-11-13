@@ -291,6 +291,13 @@ class CharacterData {
     trade_money_today_ = money;
   }
   [[nodiscard]] int64_t created_at() const { return created_at_; }
+  // GetSkillLevel 0xCDA7D6 reads CharacterData+3796 for a rune attack id
+  [[nodiscard]] int32_t liberated_rune_skill_id() const {
+    return liberated_rune_skill_id_;
+  }
+  void set_liberated_rune_skill_id(const int32_t skill_id) {
+    liberated_rune_skill_id_ = skill_id;
+  }
   [[nodiscard]] uint64_t save_seq() const { return save_seq_; }
   [[nodiscard]] uint64_t TakeSaveSeq() { return ++save_seq_; }
   [[nodiscard]] bool AddPendingMoneyClaim(uint64_t request_id);
@@ -393,6 +400,7 @@ class CharacterData {
   int32_t trade_money_day_ = 0;
   int64_t trade_money_today_ = 0;
   int64_t created_at_ = 0;
+  int32_t liberated_rune_skill_id_ = 0;
   uint64_t save_seq_ = 0;
   std::vector<uint64_t> pending_money_claims_;
 };

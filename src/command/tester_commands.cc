@@ -19,6 +19,7 @@
 #include "game/character/core_aura/core_aura.h"
 #include "game/constants/core_aura_constants.h"
 #include "game/field/field.h"
+#include "game/field/pool/rune_stone_pool.h"
 #include "game/field/pool/user_pool.h"
 #include "game/inventory/inventory.h"
 #include "game/item/ex_grade_option.h"
@@ -28,6 +29,7 @@
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
 #include "game/monster_book/monster_book.h"
+#include "game/rune_stone/rune_stone.h"
 #include "game/skill/nova/a_burster/a_burster.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/zero/zero.h"
@@ -587,5 +589,87 @@ LONEMS_COMMAND("zeroweapon", kTester, "<tier 0-7>",
     return;
   }
   context.Reply("Zero weapons now tier {}.", *tier);
+}
+
+LONEMS_COMMAND("rune", kTester, "[info | spawn [0-3] | clear | reset]",
+               "Shows this field's rune, spawns one at you, clears it or "
+               "resets your rune cooldown.") {
+  user::User& user = context.user();
+  game::field::Field* field = user.field();
+  if (field == nullptr) {
+    return;
+  }
+  game::field::RuneStonePool& pool = field->rune_stone_pool();
+  const std::span<const std::string_view> args = context.args();
+  const auto now = std::chrono::steady_clock::now();
+  const game::rune_stone::RuneStonePrompt* held = pool.prompt();
+  const uint32_t holder_id = held == nullptr ? 0 : held->character_id;
+  const auto end_prompt = [&] {
+    if (user::User* holder = field->user_pool().Find(holder_id)) {
+      holder->OnRuneStonePromptExpired(now);
+    }
+  };
+  if (args.empty() || (args.size() == 1 && args[0] == "info")) {
+    const game::rune_stone::RuneStone* stone = pool.stone();
+    const game::rune_stone::RuneStonePrompt* prompt = pool.prompt();
+    context.Reply("Runes {} here, mob level {}.",
+                  pool.enabled() ? "spawn" : "do not spawn", pool.mob_level());
+    if (stone != nullptr) {
+      context.Reply("Stone: {} at ({}, {}), held by {}.",
+                    game::rune_stone::RuneStoneTypeName(stone->type), stone->x,
+                    stone->y, prompt == nullptr ? 0 : prompt->character_id);
+    } else if (const auto next = pool.next_spawn()) {
+      context.Reply(
+          "No stone. Next in {} s.",
+          std::chrono::duration_cast<std::chrono::seconds>(*next - now)
+              .count());
+    } else {
+      context.Reply("No stone and none due.");
+    }
+    context.Reply("Your wait: {} s.",
+                  std::chrono::duration_cast<std::chrono::seconds>(
+                      user.GetRuneStoneWait(now))
+                      .count());
+    return;
+  }
+  if (args[0] == "reset" && args.size() == 1) {
+    user.ResetRuneStoneWait();
+    context.Reply("Rune cooldown cleared.");
+    return;
+  }
+  if (args[0] == "clear" && args.size() == 1) {
+    const bool removed = pool.Remove(game::rune_stone::kNoRuneStoneLiberator,
+                                     now, field->user_pool(), field->rng());
+    end_prompt();
+    context.Reply(removed ? "Rune cleared." : "No rune here.");
+    return;
+  }
+  const std::optional<int32_t> type =
+      args.size() == 2 ? ParseNumber<int32_t>(args[1])
+                       : std::optional<int32_t>{field->rng()->NextInt(
+                             0, game::rune_stone::kRuneStoneTypeCount - 1)};
+  const std::optional<game::field::FootholdPoint> floor =
+      game::field::GetFootholdUnderneath(field->field_template(),
+                                         user.position().x, user.position().y);
+  if (args[0] != "spawn" || args.size() > 2 || !type ||
+      !game::rune_stone::IsRuneStoneType(*type) || !floor) {
+    context.Reply(
+        "Usage: !rune [info | spawn [0-3] | clear | reset], on a floor.");
+    return;
+  }
+  if (field->instance() != nullptr) {
+    context.Reply("Runes are never placed in an instance.");
+    return;
+  }
+  const game::rune_stone::RuneStone stone{
+      .type = static_cast<game::rune_stone::RuneStoneType>(*type),
+      .x = user.position().x,
+      .y = floor->y,
+      .flip = (user.position().move_action & 1) != 0};
+  pool.Place(stone, field->user_pool());
+  end_prompt();
+  context.Reply("Spawned {} at ({}, {}).",
+                game::rune_stone::RuneStoneTypeName(stone.type), stone.x,
+                stone.y);
 }
 }  // namespace lonems::command
