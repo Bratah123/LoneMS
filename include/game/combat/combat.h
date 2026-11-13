@@ -119,7 +119,7 @@ struct AttackRequest {
   // CP 109's u32 after its area id, CP 575's u32 after the time
   uint32_t unknown_after_time = 0;
   int32_t final_attack_skill_id = 0;
-  uint8_t final_attack_option = 0;
+  uint8_t final_attack_skill_level = 0;
   // CP 106, or CP 105 for is_use_bullet_melee_attack 0x1486C30 skills
   uint16_t bullet_position = 0;
   uint16_t cash_bullet_position = 0;

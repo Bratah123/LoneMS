@@ -223,8 +223,6 @@ constexpr auto kNoconsumeUsebulletMeleeAttackSkills =
         skill::SkillId::kUnknownNightWalkerSkill29,
         skill::SkillId::kNightWalker4Dominion,
     });
-// DecodeTarget's bytes besides the hits x u32 damage
-constexpr size_t kAttackTargetFixedBytes = 32;
 constexpr size_t kAttackPointBytes = 4;
 
 bool IsUseBulletMeleeAttack(const AttackRequest& request) {
@@ -232,7 +230,7 @@ bool IsUseBulletMeleeAttack(const AttackRequest& request) {
          ContainsSkill(kUseBulletMeleeAttackSkills, request.skill_id);
 }
 
-// Shoot option bit 6 is CTS NoBulletConsume (0x154A87B, 0x15840F3)
+// Option bit 6 is NoBulletConsume (0x154A87B, 0x15840F3, VM 0x14E998E)
 constexpr uint8_t kOptionNoBulletConsume = 0x40;
 
 // is_correct_bullet_item 0xD026F0: arrows 2060xxx, bolts 2061xxx
@@ -1079,13 +1077,9 @@ void DecodeSoulShearTail(net::InPacket& packet, AttackRequest& request) {
 // TryDoingForceAtomAttack 0x1517480: the GetProperBulletPosition slot and item
 void DecodeUseBulletMelee(net::InPacket& packet, AttackRequest& request) {
   request.bullet_position = packet.Decode2();
-  const size_t target_bytes =
-      kAttackTargetFixedBytes + (request.hit_count * sizeof(uint32_t));
-  const size_t after_item =
-      (request.target_count * target_bytes) + kAttackPointBytes;
-  // The client's own NoBulletConsume n gates the item, so the size tells
-  if (ContainsSkill(kNoconsumeUsebulletMeleeAttackSkills, request.skill_id) ||
-      packet.remaining() >= after_item + sizeof(uint32_t)) {
+  // VM 0x14E998E and 0x1517489: nNoBulletConsume (option bit 6) or no-consume
+  if ((request.option & kOptionNoBulletConsume) != 0 ||
+      ContainsSkill(kNoconsumeUsebulletMeleeAttackSkills, request.skill_id)) {
     request.no_consume_bullet_item_id = static_cast<int32_t>(packet.Decode4());
   }
 }
@@ -1164,7 +1158,7 @@ AttackDecodeResult AttackRequest::Decode(net::InPacket& packet,
   if (type == AttackType::kMelee) {
     final_attack_skill_id = static_cast<int32_t>(packet.Decode4());
     if (final_attack_skill_id > 0) {
-      final_attack_option = packet.Decode1();
+      final_attack_skill_level = packet.Decode1();
     }
     if (IsUseBulletMeleeAttack(*this)) {
       DecodeUseBulletMelee(packet, *this);
