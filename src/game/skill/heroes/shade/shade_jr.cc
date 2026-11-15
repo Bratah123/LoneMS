@@ -10,8 +10,11 @@
 #include "game/combat/add_attack.h"
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
+#include "game/constants/job/shade_constants.h"
 #include "game/field/field.h"
+#include "game/job/job.h"
 #include "game/job/job_event.h"
+#include "game/quest/quest_demand.h"
 #include "game/skill/explorer/archer/archer.h"
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/explorer/warrior/warrior.h"
@@ -114,6 +117,14 @@ bool HoldsSpiritWard(const user::User& user) {
 
 // TryRegisterTeleport 0x14D15AA moves the user, the CP 229 pays the cost
 LONEMS_SKILL_HANDLER(SkillId::kHiddenJrFoxTrot) {
+  if (quest::GetQuestState(user.character_data(),
+                           constants::kShadeFoxTrotLessonQuest) ==
+          quest::QuestState::kPerform &&
+      user.character_data().GetQuest(constants::kShadeFoxTrotUsedRecord) !=
+          constants::kShadeFoxTrotUsedValue) {
+    user.SetQuestRecord(constants::kShadeFoxTrotUsedRecord,
+                        constants::kShadeFoxTrotUsedValue);
+  }
   SkillEventData teleported;
   teleported.teleported = {.skill_id = skill.skill_id(),
                            .from_x = user.position().x,
@@ -165,9 +176,18 @@ LONEMS_SKILL_EVENT(SkillId::kCommonCloseCall, SkillEvent::kHit) {
   SurviveCloseCall(user, skill, level, event.hit);
 }
 
-// 2005.img's Fox Trot and Spirit Bond 1, Close Call comes as the link original
+// Fox Trot and Spirit Bond 1 past 38004, or for a Shade made off the line
 LONEMS_JOB_EVENT(job::JobScope::Predicate(IsShadeJob),
                  job::JobEvent::kEnterField) {
+  const auto& character = user.character_data();
+  const bool lesson_open =
+      quest::GetQuestState(character, constants::kShadeFoxGodQuest) !=
+          quest::QuestState::kComplete &&
+      quest::GetQuestState(character, constants::kShadeLineFirstQuest) !=
+          quest::QuestState::kNone;
+  if (JobOf(user) == job::JobId(job::Job::kHiddenJr) || lesson_open) {
+    return;
+  }
   const wz::SkillInfo& skills = wz::SkillInfo::Get();
   for (const SkillId id : kShadeBeginnerSkills) {
     const wz::SkillEntry* entry = skills.GetSkill(SkillIdValue(id));

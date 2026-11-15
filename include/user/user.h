@@ -86,6 +86,7 @@ struct B2BodyRequest;
 
 namespace lonems::wz {
 class QuestTemplate;
+struct QuestNpcSpeech;
 }  // namespace lonems::wz
 
 namespace lonems::user {
@@ -233,6 +234,9 @@ enum class QuestActResult : uint8_t {
   kDemandFailed,
   kActFailed,
 };
+
+// Running timeLimit quests one user may hold at once
+inline constexpr size_t kMaxQuestTimers = 16;
 
 struct QuestActOutcome {
   QuestActResult result = QuestActResult::kDemandFailed;
@@ -934,6 +938,19 @@ class User : public std::enable_shared_from_this<User> {
   void CompleteRecordOnlyQuest(uint16_t quest_id);
   // Advances the kill count of every started quest that counts the mob
   void OnMobKilled(int32_t mob_id, int32_t count);
+  // CP 449 after its checks: records the entry, then LP 273
+  void CompleteNpcSpeech(const wz::QuestTemplate& quest,
+                         const wz::QuestNpcSpeech& entry);
+  // AddQuestTimer 0x16DF940 appends a window per call, so once per login
+  void SendQuestTimers(int64_t now);
+  // Resets each timeLimit quest whose deadline passed (LP 587 type 19)
+  void UpdateQuestTimers(int64_t now);
+  // A riding field's vehicle skill as CTS RideVehicle, unless already riding
+  void ApplyRidingField(int32_t skill_id);
+  void ClearRidingField();
+  [[nodiscard]] int32_t riding_field_skill() const {
+    return riding_field_skill_;
+  }
 
   // CP 105 / 106 / 107 once drawn: skill, count, MP, keydown checks, field
   void OnAttack(const game::combat::AttackRequest& request,
@@ -2032,6 +2049,12 @@ class User : public std::enable_shared_from_this<User> {
                      const QuestRequest& request, int64_t now);
   void RefuseQuestAct(const wz::QuestTemplate& quest,
                       game::quest::QuestActError error, bool start);
+  void LoadQuestTimers();
+  void MountRidingField();
+  [[nodiscard]] bool HasQuestTimerRoom(uint16_t quest_id) const;
+  void StartQuestTimer(const wz::QuestTemplate& quest, int64_t now);
+  // Drops the timer and its QuestEx deadline. True when one was running
+  bool StopQuestTimer(uint16_t quest_id);
   void SendItemEffect(std::span<const game::quest::QuestActItemDelta> items);
   // The request rule over GetSkillLevel, logging a mismatch now and then
   void ReportExpGained(int64_t exp);
@@ -2326,6 +2349,17 @@ class User : public std::enable_shared_from_this<User> {
   bool dev_ = false;
   uint32_t old_driver_id_ = 0;
   bool can_notify_announced_quest_ = true;
+  struct QuestTimer {
+    uint16_t quest_id = 0;
+    int64_t deadline = 0;
+  };
+  // Rebuilt from QuestEx timeEnd on the first SendQuestTimers
+  std::array<QuestTimer, kMaxQuestTimers> quest_timers_{};
+  size_t quest_timer_count_ = 0;
+  bool quest_timers_loaded_ = false;
+  bool quest_timers_shown_ = false;
+  int32_t riding_field_skill_ = 0;
+  bool riding_field_mounted_ = false;
   std::vector<std::pair<int32_t, std::string>> text_equip_info_;
   std::optional<UnknownUserState31472> unknown_31472_;
 

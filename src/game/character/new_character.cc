@@ -27,6 +27,7 @@
 #include "game/constants/job/luminous_constants.h"
 #include "game/constants/job/mercedes_constants.h"
 #include "game/constants/job/phantom_constants.h"
+#include "game/constants/job/shade_constants.h"
 #include "game/constants/job/xenon_constants.h"
 #include "game/constants/job/zero_constants.h"
 #include "game/constants/skill_constants.h"
@@ -218,6 +219,9 @@ uint32_t GetStartFieldId(const NewCharacterPlan& plan) {
   }
   if (plan.job == job::JobId(job::Job::kResHybridJr)) {
     return static_cast<uint32_t>(constants::kXenonStartFieldId);
+  }
+  if (plan.job == job::JobId(job::Job::kHiddenJr)) {
+    return static_cast<uint32_t>(constants::kShadeStartFieldId);
   }
   if (plan.job != job::JobId(job::Job::kNovice)) {
     return kNewCharacterFieldId;

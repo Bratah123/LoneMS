@@ -1,0 +1,2 @@
+--!strict
+-- Bowman Instructional School (100000201) onUserEnter henesys_first: Athena Pierce is talked to, nothing plays here

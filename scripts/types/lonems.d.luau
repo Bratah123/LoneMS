@@ -16,6 +16,8 @@ declare class Field
     name: string
     returnMap: number
     town: boolean
+    function clearObstacleAtoms(self): ()
+    function createObstacleAtoms(self, atoms: { { type: number, startX: number, startY: number, endX: number, endY: number, hitBox: number, damagePercent: number, delay: number, height: number, speed: number } }): ()
     function findNpc(self, templateId: number): number
     function mobCount(self, mobId: number?): number
     function npcAction(self, objectId: number, action: string, repeatMs: number?): boolean
@@ -26,6 +28,7 @@ declare class Field
     function removeNpc(self, objectId: number): boolean
     function spawnMobs(self, mobId: number, x: number, y: number, count: number?): { number }
     function spawnNpc(self, templateId: number, x: number, y: number, options: { flip: boolean?, hide: boolean? }?): number
+    function spawnReactor(self, templateId: number, x: number, y: number, flip: boolean?): number
 end
 
 declare class Instance
@@ -37,6 +40,8 @@ declare class Instance
     state: { [string]: any }
     userCount: number
     function cancelTimer(self, name: string): boolean
+    function clearObstacleAtoms(self, fieldId: number): ()
+    function createObstacleAtoms(self, fieldId: number, atoms: { { type: number, startX: number, startY: number, endX: number, endY: number, hitBox: number, damagePercent: number, delay: number, height: number, speed: number } }): ()
     function finish(self): ()
     function members(self): { number }
     function mobCount(self, fieldId: number, mobId: number?): number
@@ -44,6 +49,7 @@ declare class Instance
     function setTimeLimit(self, seconds: number): ()
     function setTimer(self, name: string, seconds: number): boolean
     function spawnMobs(self, fieldId: number, mobId: number, x: number, y: number, count: number?): { number }
+    function spawnReactor(self, fieldId: number, templateId: number, x: number, y: number, flip: boolean?): number
     function startEncounter(self): boolean
     function warp(self, characterId: number, fieldId: number, portal: number?): ()
     function warpAll(self, fieldId: number, portal: number?): ()
@@ -250,6 +256,7 @@ declare class User
     function mirrorDungeonStage(self, offset: number): number
     function monologue(self, text: string, last: boolean?): ()
     function monsterCardCount(self): number
+    function moveParticle(self, type: string, startX: number, startY: number, endX: number, endY: number, moveMs: number, total: number, sprayMin: number, sprayMax: number): ()
     function nextZeroWeaponLevel(self): number
     function oneTimeAction(self, action: number, repeatMs: number?): boolean
     function openGuildCreate(self): ()

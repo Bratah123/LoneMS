@@ -1,0 +1,2 @@
+--!strict
+-- Time Lane (270000100) enter: no line uses its Red Draco morph removal

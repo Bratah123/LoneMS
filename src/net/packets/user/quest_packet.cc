@@ -84,6 +84,40 @@ OutPacket UserQuestResultActFailed(const QuestResultType type) {
   return packet;
 }
 
+OutPacket UserQuestResultStartQuestTimer(
+    const std::span<const QuestTimer> timers) {
+  const std::span<const QuestTimer> sent = timers.first(
+      std::min<size_t>(timers.size(), std::numeric_limits<uint16_t>::max()));
+  OutPacket packet(opcode::Server::kUserQuestResult);
+  packet.Encode1(static_cast<uint8_t>(QuestResultType::kStartQuestTimer));
+  packet.Encode2(static_cast<uint16_t>(sent.size()));
+  for (const QuestTimer& timer : sent) {
+    packet.Encode2(timer.quest_id);
+    packet.Encode4(timer.remaining_ms);
+  }
+  return packet;
+}
+
+OutPacket UserQuestResultEndQuestTimer(const uint16_t quest_id) {
+  constexpr uint16_t kOneQuest = 1;
+  OutPacket packet(opcode::Server::kUserQuestResult);
+  packet.Encode1(static_cast<uint8_t>(QuestResultType::kEndQuestTimer));
+  packet.Encode2(kOneQuest);
+  packet.Encode2(quest_id);
+  return packet;
+}
+
+OutPacket UserQuestResultActFailedTimeOver(const uint16_t quest_id) {
+  OutPacket packet(opcode::Server::kUserQuestResult);
+  packet.Encode1(static_cast<uint8_t>(QuestResultType::kActFailedTimeOver));
+  packet.Encode2(quest_id);
+  return packet;
+}
+
+OutPacket CompleteNpcSpeechSuccess() {
+  return OutPacket(opcode::Server::kCompleteNpcSpeechSuccess);
+}
+
 OutPacket RewardMobListResult(const std::span<const RewardMobList> lists) {
   OutPacket packet(opcode::Server::kRewardMobListResult);
   const std::span<const RewardMobList> sent =

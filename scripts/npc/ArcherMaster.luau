@@ -1,9 +1,15 @@
 --!strict
--- Athena Pierce (1012100), Bowman Instructional School: the bowman instructor, the Hayato 57123-57131
+-- Athena Pierce (1012100), Bowman Instructional School: the bowman instructor, the Shade's Maple World, the Hayato 57123-57131
 local advancement = require("lib/job_advancement")
 local hayatoStory = require("lib/hayato_story")
 local mercedesStory = require("lib/mercedes_story")
 
+if require("lib/shade_maple").npcTalk(npc, user) then
+	return
+end
+if require("lib/shade_advancement").npcTalk(npc, user) then
+	return
+end
 if mercedesStory.npcTalk(npc, user) then
 	return
 end

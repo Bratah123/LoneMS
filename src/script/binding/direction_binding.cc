@@ -510,6 +510,27 @@ LONEMS_SCRIPT_METHOD(User, changeBgm,
   return ScriptArgs::Return();
 }
 
+LONEMS_SCRIPT_METHOD(User, moveParticle,
+                     "(self, type: string, startX: number, startY: number, "
+                     "endX: number, endY: number, moveMs: number, total: "
+                     "number, sprayMin: number, sprayMax: number) -> ()") {
+  const packets::MoveParticle particle{
+      .type = CheckPath(args, 1),
+      .start_x = CheckRange<int16_t>(args, 2),
+      .start_y = CheckRange<int16_t>(args, 3),
+      .end_x = CheckRange<int16_t>(args, 4),
+      .end_y = CheckRange<int16_t>(args, 5),
+      .move_ms = CheckRange<uint16_t>(args, 6),
+      .total_count = CheckRange<uint16_t>(args, 7),
+      .spray_min = CheckRange<uint16_t>(args, 8),
+      .spray_max = CheckRange<uint16_t>(args, 9)};
+  if (particle.spray_min > particle.spray_max) {
+    luaL_argerror(args.state(), args.stack_index(8), "sprayMin > sprayMax");
+  }
+  SendToUser(self, args, packets::MoveParticleEff(particle));
+  return ScriptArgs::Return();
+}
+
 LONEMS_SCRIPT_METHOD(User, showAvatarOriented, "(self, path: string) -> ()") {
   SendToUser(self, args,
              packets::UserEffectLocalAvatarOriented(CheckPath(args, 1)));

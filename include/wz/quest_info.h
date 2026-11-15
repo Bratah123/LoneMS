@@ -305,6 +305,13 @@ struct QuestInfoExDemand {
   std::string_view condition_content;
 };
 
+// Check.img npcSpeech/<n>: a script entry has a script, a text entry speech
+struct QuestNpcSpeech {
+  int32_t npc = 0;
+  int32_t order = 0;
+  std::string_view script;
+};
+
 // Check.img/<quest>/<0 start | 1 end>
 struct QuestDemand {
 #define LONEMS_QUEST_GETTER(accessor, key) \
@@ -327,6 +334,7 @@ struct QuestDemand {
   std::span<const QuestMobDemand> mobs;
   std::span<const QuestSkillDemand> skills;
   std::span<const QuestInfoExDemand> info_ex;
+  std::span<const QuestNpcSpeech> npc_speech;
   WzProperty property;
 };
 
@@ -466,6 +474,7 @@ class QuestInfo {
   std::vector<QuestMobDemand> mob_demands_;
   std::vector<QuestSkillDemand> skill_demands_;
   std::vector<QuestInfoExDemand> info_ex_;
+  std::vector<QuestNpcSpeech> npc_speech_;
   std::vector<QuestActItem> act_items_;
   std::vector<QuestActSkill> act_skills_;
   std::vector<QuestActSetEx> act_set_ex_;

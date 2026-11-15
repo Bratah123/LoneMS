@@ -98,6 +98,7 @@ constexpr auto kCompleteDemandKeys = std::to_array<std::string_view>({
     "QuestOrOption", "QuestRecordAndOption",
     "ItemOrOption",  "buff",
     "exceptbuff",    "dressChanged",
+    "npcSpeech",
 });
 
 // FIELDOPT_TELEPORTITEMLIMIT, the CField+860 bit the key names
@@ -330,7 +331,9 @@ bool CheckCommonDemand(const wz::QuestDemand& demand,
   const CharacterData& character = context.character;
   const auto& stat = character.character_stat();
   if (!skip_npc && demand.npc() != 0 &&
-      demand.npc() != context.npc_template_id) {
+      demand.npc() != context.npc_template_id &&
+      !std::ranges::contains(demand.npc_speech, context.npc_template_id,
+                             &wz::QuestNpcSpeech::npc)) {
     return false;
   }
   if (demand.lvmin() != 0 && stat.level < demand.lvmin()) {
@@ -455,7 +458,7 @@ bool CanStartAgain(const wz::QuestTemplate& quest,
 bool CheckStartDemand(const wz::QuestTemplate& quest,
                       const QuestDemandContext& context) {
   const wz::QuestDemand& demand = quest.start_demand();
-  if (!OnlyKeys(demand.property, kStartDemandKeys) || quest.time_limit() != 0 ||
+  if (!OnlyKeys(demand.property, kStartDemandKeys) ||
       quest.time_limit2() != 0) {
     return false;
   }
@@ -522,9 +525,56 @@ bool CheckCompleteDemand(const wz::QuestTemplate& quest,
       return false;
     }
   }
+  if (!demand.npc_speech.empty()) {
+    const std::string_view talked =
+        context.character.GetQuestEx(quest_id, kNpcSpeechQuestExKey);
+    if (!std::ranges::all_of(demand.npc_speech,
+                             [talked](const wz::QuestNpcSpeech& entry) {
+                               return IsTalkedNpcSpeech(talked, entry);
+                             })) {
+      return false;
+    }
+  }
   return CheckCommonDemand(
       demand, context, quest_id,
       quest.auto_complete() != 0 && context.npc_template_id == 0);
+}
+
+bool IsTalkedNpcSpeech(const std::string_view talked,
+                       const wz::QuestNpcSpeech& entry) {
+  const int64_t wanted =
+      (static_cast<int64_t>(entry.npc) * kNpcSpeechOrderBase) + entry.order;
+  for (const auto token : std::views::split(talked, kNpcSpeechSeparator)) {
+    const std::string_view text(token.begin(), token.end());
+    int64_t value = 0;
+    if (ParseInt64(text, value) && value == wanted) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool CanTalkNpcSpeech(const wz::QuestDemand& demand,
+                      const CharacterData& character,
+                      const std::string_view talked, const size_t index) {
+  if (index >= demand.npc_speech.size()) {
+    return false;
+  }
+  const wz::QuestNpcSpeech& entry = demand.npc_speech[index];
+  if (IsTalkedNpcSpeech(talked, entry)) {
+    return false;
+  }
+  for (const wz::QuestNpcSpeech& earlier : demand.npc_speech.first(index)) {
+    if (!IsTalkedNpcSpeech(talked, earlier)) {
+      return false;
+    }
+  }
+  return std::ranges::all_of(
+      demand.items, [&](const wz::QuestItemDemand& required) {
+        return required.order >= entry.order || required.count <= 0 ||
+               inventory::GetItemCount(character, required.id) >=
+                   required.count;
+      });
 }
 
 bool IsDemandSupported(const wz::QuestTemplate& quest, const bool start) {

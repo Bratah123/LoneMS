@@ -3,6 +3,8 @@
 local zero = require("lib/zero")
 local mercedes = require("lib/mercedes")
 
+require("lib/shade_maple").showCamila(user)
+
 if mercedes.isMercedes(user) then
     if field.id == mercedes.field.ellinia and user:quest(24046).state == 1 then
         mercedes.mark(user, 24094)

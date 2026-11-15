@@ -193,6 +193,18 @@ std::optional<std::string> AddMobKill(const std::string_view record,
   return changed ? std::optional(std::move(next)) : std::nullopt;
 }
 
+std::string AppendNpcSpeech(const std::string_view talked,
+                            const wz::QuestNpcSpeech& entry) {
+  std::string next(talked);
+  if (!next.empty()) {
+    next += kNpcSpeechSeparator;
+  }
+  next += std::format(
+      "{}",
+      (static_cast<int64_t>(entry.npc) * kNpcSpeechOrderBase) + entry.order);
+  return next;
+}
+
 void LogQuestCoverage(const wz::QuestInfo& quests) {
   std::map<std::string, int32_t> start_demand;
   std::map<std::string, int32_t> complete_demand;
@@ -213,7 +225,7 @@ void LogQuestCoverage(const wz::QuestInfo& quests) {
       }
     }
     if (!IsDemandSupported(quest, true) || !IsActSupported(quest.start_act()) ||
-        quest.time_limit() != 0 || quest.time_limit2() != 0) {
+        quest.time_limit2() != 0) {
       ++refused_start;
     }
     if (!IsDemandSupported(quest, false) ||

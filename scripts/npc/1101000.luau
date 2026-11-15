@@ -6,6 +6,9 @@ local story = require("lib/kanna_story")
 if require("lib/mercedes_story").npcTalk(npc, user) then
 	return
 end
+if require("lib/shade_advancement").npcTalk(npc, user) then
+	return
+end
 
 if story.serve(npc, user) then
 	return

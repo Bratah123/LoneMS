@@ -385,6 +385,12 @@ void Field::AddUser(user::User& user, TransferTarget target,
                            channel_->rng);
   }
   user.FinishTemporaryStatExpiry();
+  if (const int32_t riding = field_template_->riding_field(); riding != 0) {
+    user.ApplyRidingField(riding);
+  } else {
+    user.ClearRidingField();
+  }
+  user.SendQuestTimers(util::NowUnixMillis());
   user.SyncSoulWeapon();
   job::RunJobEvent(user, job::JobEvent::kEnterField, {});
   for (const user::User* other : user_pool_.users()) {
@@ -449,6 +455,7 @@ void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
   const std::optional<script::ConversationHandle> conversation =
       user.conversation();
   user.clear_conversation();
+  user.ClearRidingField();
   user.OnLeaveField();
   if (conversation && channel_->script_engine != nullptr) {
     channel_->script_engine->Cancel(*conversation);
@@ -474,6 +481,23 @@ void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
     EncounterContext context(*instance_, now);
     encounter->OnUserLeave(context, user.character_id(), field_id());
   }
+}
+
+ObjectId Field::SpawnScriptedReactor(const int32_t template_id, const int16_t x,
+                                     const int16_t y, const bool flip) {
+  return reactor_pool_.SpawnScripted(template_id, x, y, flip, user_pool_);
+}
+
+void Field::CreateObstacleAtoms(
+    const std::span<net::packets::field::ObtacleAtomInfo> atoms) {
+  for (net::packets::field::ObtacleAtomInfo& atom : atoms) {
+    atom.key = ++next_obstacle_atom_key_;
+  }
+  user_pool_.Broadcast(net::packets::field::ObtacleAtomCreate(atoms));
+}
+
+void Field::ClearObstacleAtoms() const {
+  user_pool_.Broadcast(net::packets::field::ObtacleAtomClear());
 }
 
 void Field::UpdateTownPortals(const FieldClock::time_point now) {
@@ -555,7 +579,9 @@ void Field::Update(const FieldClock::time_point now) {
         owner->OnSummonedRemoved(left.summoned, left.leave);
       }
     }
+    const int64_t unix_now = util::NowUnixMillis();
     for (user::User* user : user_pool_.users()) {
+      user->UpdateQuestTimers(unix_now);
       user->UpdateTemporaryStats(now);
       user->UpdateSkillObjects(now);
       user->UpdateFamiliar(now);

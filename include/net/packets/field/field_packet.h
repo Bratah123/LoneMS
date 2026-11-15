@@ -16,6 +16,31 @@ struct ForceAtomRect;
 
 namespace lonems::net::packets::field {
 
+// One LP 415 atom, in CField::OnCreateObtacle 0x7F8A30 read order
+struct ObtacleAtomInfo {
+  uint32_t atom_type = 0;
+  uint32_t key = 0;
+  int32_t start_x = 0;
+  int32_t start_y = 0;
+  int32_t end_x = 0;
+  int32_t end_y = 0;
+  uint32_t hit_box_range = 0;
+  uint32_t true_dam_r = 0;
+  uint32_t mob_dam_r = 0;
+  uint32_t create_delay = 0;
+  uint32_t height = 0;
+  uint32_t v_per_sec = 0;
+
+  void Encode(OutPacket& packet) const;
+};
+
+// CField::OnCreateObtacle 0x7F8A30 (LP 415), with no create effect
+[[nodiscard]] OutPacket ObtacleAtomCreate(
+    std::span<const ObtacleAtomInfo> atoms);
+
+// CField::OnClearObtacle 0x7F6B70 (LP 416) reads no body
+[[nodiscard]] OutPacket ObtacleAtomClear();
+
 // CField::OnGroupMessage nType, the same value CP 316 sends
 enum class GroupMessageType : uint8_t {
   kFriend = 0,

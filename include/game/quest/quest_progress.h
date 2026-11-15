@@ -63,6 +63,10 @@ class QuestIndex {
     std::string_view record, const wz::QuestDemand& demand, int32_t mob_id,
     int32_t count);
 
+// The QuestEx NpcSpeech list with the entry's npc * 10 + order appended
+[[nodiscard]] std::string AppendNpcSpeech(std::string_view talked,
+                                          const wz::QuestNpcSpeech& entry);
+
 // Logs once which Check.img and Act.img keys no quest code reads
 void LogQuestCoverage(const wz::QuestInfo& quests);
 

@@ -25,7 +25,7 @@ using FieldClock = std::chrono::steady_clock;
 struct Reactor {
   ObjectId object_id = 0;
   const wz::ReactorTemplate* reactor_template = nullptr;
-  // Index into FieldTemplate::reactors(), so a respawn finds its placement
+  // Index into FieldTemplate::reactors(), or kScriptedReactor
   size_t spawn_index = 0;
   int32_t state = 0;
   int16_t x = 0;
@@ -66,7 +66,13 @@ struct PendingFindItem {
 // Client CReactorPool. Map.wz reactors, back reactorTime seconds after spent
 class ReactorPool {
  public:
+  // The spawn_index of a reactor a script placed, which has no placement
+  static constexpr size_t kScriptedReactor = static_cast<size_t>(-1);
+
   void Spawn(const wz::FieldTemplate& field_template);
+  // A script's reactor, never respawned. 0 when the cap or template refuses
+  ObjectId SpawnScripted(int32_t template_id, int16_t x, int16_t y, bool flip,
+                         const UserPool& users);
 
   [[nodiscard]] const Reactor* Find(ObjectId object_id) const {
     return reactors_.Find(object_id);

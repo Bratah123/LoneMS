@@ -716,11 +716,10 @@ bool RunItemScript(ChannelServer& server, user::User& user,
 
 bool RunPetLifeScript(ChannelServer& server, user::User& user,
                       const int16_t position) {
-  const game::item::ItemSlot* slot =
-      user.character_data().GetItem(game::inventory::InventoryType::kCash,
-                                    position);
-  const wz::ItemTemplate* premium = wz::ItemInfo::Get().GetItem(
-      game::constants::kPremiumWaterOfLifeItemId);
+  const game::item::ItemSlot* slot = user.character_data().GetItem(
+      game::inventory::InventoryType::kCash, position);
+  const wz::ItemTemplate* premium =
+      wz::ItemInfo::Get().GetItem(game::constants::kPremiumWaterOfLifeItemId);
   if (slot == nullptr || premium == nullptr ||
       HasOpenConversation(server, user)) {
     return false;
@@ -733,6 +732,31 @@ bool RunPetLifeScript(ChannelServer& server, user::User& user,
                             .position = position};
   const auto started = StartTrackedScript(server, std::move(start));
   if (!started) {
+    return false;
+  }
+  FinishScriptStep(server, user, *started);
+  return true;
+}
+
+bool RunNpcSpeechScript(ChannelServer& server, user::User& user,
+                        const uint16_t quest_id, const int32_t npc_template_id,
+                        const std::string_view name) {
+  if (name.empty() || HasOpenConversation(server, user)) {
+    return false;
+  }
+  user.clear_conversation();
+  script::ConversationStart start =
+      MakeScriptStart(server, script::ScriptType::kQuest, name, user);
+  start.npc = script::ScriptSpeaker{.template_id = npc_template_id};
+  start.quest = script::Quest{.quest_id = quest_id};
+  const auto started = StartTrackedScript(server, std::move(start));
+  if (!started) {
+    if (started.error() == script::StartError::kScriptNotFound) {
+      util::LogInfo(
+          "[Script] quest {} npcSpeech has no script, add "
+          "scripts/quest/{}.luau ({})",
+          quest_id, name, ConversationOwner(user));
+    }
     return false;
   }
   FinishScriptStep(server, user, *started);

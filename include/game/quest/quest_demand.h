@@ -55,6 +55,24 @@ struct QuestDemandContext {
                                  const character::CharacterData& character,
                                  int64_t now);
 
+// QuestDemand::ConvertNpcSpeechQuestStr 0xBFED70 reads this QuestEx key
+inline constexpr std::string_view kNpcSpeechQuestExKey = "NpcSpeech";
+// The npcSpeech list joins npc * 10 + order with this
+inline constexpr char kNpcSpeechSeparator = '/';
+// IsTalkedNpcSpeech 0xBF0A10 splits an entry as npc = v / 10, order = v % 10
+inline constexpr int64_t kNpcSpeechOrderBase = 10;
+// The server's deadline of a timeLimit quest, in unix ms. No client reads it
+inline constexpr std::string_view kQuestTimerEndQuestExKey = "timeEnd";
+
+// QuestDemand::IsTalkedNpcSpeech 0xBF0A10 over the QuestEx NpcSpeech list
+[[nodiscard]] bool IsTalkedNpcSpeech(std::string_view talked,
+                                     const wz::QuestNpcSpeech& entry);
+
+// CheckNpcSpeechQuest 0x14ADF40: earlier entries talked, lower orders passed
+[[nodiscard]] bool CanTalkNpcSpeech(const wz::QuestDemand& demand,
+                                    const character::CharacterData& character,
+                                    std::string_view talked, size_t index);
+
 // False when the start (or complete) demand has a key no check reads
 [[nodiscard]] bool IsDemandSupported(const wz::QuestTemplate& quest,
                                      bool start);

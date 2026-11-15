@@ -68,6 +68,17 @@ inline constexpr double kPercentDouble = 100.0;
   return value;
 }
 
+[[nodiscard]] inline std::optional<int64_t> ParseInt64(
+    const std::string_view text) {
+  int64_t value = 0;
+  const auto [end, error] =
+      std::from_chars(text.data(), text.data() + text.size(), value);
+  if (error != std::errc{} || end != text.data() + text.size()) {
+    return std::nullopt;
+  }
+  return value;
+}
+
 // The client's atoi: spaces, a sign, then digits up to the first other char.
 // 0 without digits, clamped to int32
 [[nodiscard]] constexpr int32_t ParseLeadingInt32(const std::string_view text) {

@@ -3799,6 +3799,53 @@ void User::ResetTemporaryStat(const int32_t reason) {
   ended.Fire(*this, game::skill::TemporaryStatEndReason::kCancelled);
 }
 
+void User::ApplyRidingField(const int32_t skill_id) {
+  if (riding_field_skill_ == skill_id) {
+    return;
+  }
+  ClearRidingField();
+  riding_field_skill_ = skill_id;
+  if (temporary_stats_.GetValue(
+          game::stat::CharacterTemporaryStat::kRideVehicle) != 0) {
+    util::LogInfo("[Field] {} keeps vehicle {} over riding field skill {}",
+                  character_id_,
+                  temporary_stats_.GetReason(
+                      game::stat::CharacterTemporaryStat::kRideVehicle),
+                  skill_id);
+    return;
+  }
+  MountRidingField();
+}
+
+void User::MountRidingField() {
+  // A ridingField skill has one level, level/1 with its vehicleID
+  constexpr int32_t kRidingFieldSkillLevel = 1;
+  const int32_t skill_id = riding_field_skill_;
+  const wz::SkillEntry* skill = wz::SkillInfo::Get().GetSkill(skill_id);
+  const std::optional<game::skill::BuffPlan> plan =
+      skill != nullptr
+          ? game::skill::PlanGenericBuff(*skill, kRidingFieldSkillLevel,
+                                         game::stat::TemporaryStatClock::now())
+          : std::nullopt;
+  if (!plan) {
+    util::LogWarn("[Field] riding field skill {} mounts no vehicle", skill_id);
+    return;
+  }
+  riding_field_mounted_ = true;
+  SetTemporaryStat(plan->entries());
+}
+
+void User::ClearRidingField() {
+  if (riding_field_skill_ == 0) {
+    return;
+  }
+  const int32_t skill_id = riding_field_skill_;
+  riding_field_skill_ = 0;
+  if (std::exchange(riding_field_mounted_, false)) {
+    ResetTemporaryStat(skill_id);
+  }
+}
+
 void User::ResetTemporaryStatByStat(
     const game::stat::CharacterTemporaryStat stat) {
   const game::skill::TemporaryStatEndWatch ended(skill_events_,
@@ -6467,7 +6514,14 @@ void User::ApplyQuestAct(const wz::QuestTemplate& quest,
     socket_->SendPacket(net::packets::message::GiveBuff(plan.buff_item_id));
   }
   for (const wz::QuestActSetEx& set : plan.set_ex) {
-    if (const std::optional<uint16_t> target = QuestIdOf(set.qr_id)) {
+    const std::optional<uint16_t> target = QuestIdOf(set.qr_id);
+    if (!target) {
+      continue;
+    }
+    // GetQuestRecordValue 0x16E14D0 reads a keyless setEx as the record
+    if (set.key.empty()) {
+      SetQuestRecord(*target, set.value);
+    } else {
       SetQuestEx(*target, set.key, set.value);
     }
   }
@@ -6477,6 +6531,7 @@ void User::ApplyQuestAct(const wz::QuestTemplate& quest,
       continue;
     }
     if (other.state == kActQuestStateNone) {
+      StopQuestTimer(*target);
       character_data_->RemoveQuest(*target);
       socket_->SendPacket(
           net::packets::quest::QuestRecordMessageNone(*target, false));
@@ -6485,6 +6540,7 @@ void User::ApplyQuestAct(const wz::QuestTemplate& quest,
       socket_->SendPacket(net::packets::quest::QuestRecordMessagePerform(
           *target, character_data_->GetQuest(*target)));
     } else {
+      StopQuestTimer(*target);
       character_data_->SetQuestComplete(*target, now);
       socket_->SendPacket(
           net::packets::quest::QuestRecordMessageComplete(*target, now));
@@ -6500,7 +6556,11 @@ void User::ApplyQuestAct(const wz::QuestTemplate& quest,
     character_data_->SetQuest(quest_id, value);
     socket_->SendPacket(net::packets::quest::QuestRecordMessagePerform(
         quest_id, character_data_->GetQuest(quest_id)));
+    if (quest.time_limit() > 0) {
+      StartQuestTimer(quest, now);
+    }
   } else {
+    StopQuestTimer(quest_id);
     character_data_->SetQuestComplete(quest_id, now);
     const auto completes = character_data_->quest_complete();
     const auto done = std::ranges::find(
@@ -6539,6 +6599,12 @@ QuestActOutcome User::StartQuest(const wz::QuestTemplate& quest,
           net::packets::quest::UserQuestResultActFailedUnknown());
     }
     return {.result = QuestActResult::kDemandFailed,
+            .transfer_field = 0,
+            .portal_name = {}};
+  }
+  if (quest.time_limit() > 0 && !HasQuestTimerRoom(quest_id)) {
+    RefuseQuestAct(quest, game::quest::QuestActError::kUnknown, true);
+    return {.result = QuestActResult::kActFailed,
             .transfer_field = 0,
             .portal_name = {}};
   }
@@ -6621,6 +6687,7 @@ bool User::ResignQuest(const wz::QuestTemplate& quest) {
   if (!taken->empty()) {
     ApplyInventoryChange(*taken, false);
   }
+  StopQuestTimer(quest_id);
   character_data_->RemoveQuest(quest_id);
   MarkDirty();
   socket_->SendPacket(net::packets::quest::QuestRecordMessageNone(
@@ -6673,6 +6740,141 @@ void User::OnMobKilled(const int32_t mob_id, const int32_t count) {
   count_kills(mob_id);
   for (const int32_t group_id : index.QuestCountGroupsOf(mob_id)) {
     count_kills(group_id);
+  }
+}
+
+void User::CompleteNpcSpeech(const wz::QuestTemplate& quest,
+                             const wz::QuestNpcSpeech& entry) {
+  const auto quest_id = static_cast<uint16_t>(quest.quest_id());
+  const std::string talked = game::quest::AppendNpcSpeech(
+      character_data_->GetQuestEx(quest_id, game::quest::kNpcSpeechQuestExKey),
+      entry);
+  SetQuestEx(quest_id, game::quest::kNpcSpeechQuestExKey, talked);
+  socket_->SendPacket(net::packets::quest::CompleteNpcSpeechSuccess());
+  util::LogInfo("[Quest] {} talked to npc {} (order {}) for quest {}",
+                character_id_, entry.npc, entry.order, quest_id);
+}
+
+void User::LoadQuestTimers() {
+  quest_timers_loaded_ = true;
+  quest_timer_count_ = 0;
+  const wz::QuestInfo& quests = wz::QuestInfo::Get();
+  for (const game::character::QuestRecord& record :
+       character_data_->quest_records()) {
+    const wz::QuestTemplate* quest = quests.GetQuest(record.quest_id);
+    if (quest == nullptr || quest->time_limit() <= 0 ||
+        quest_timer_count_ == quest_timers_.size()) {
+      continue;
+    }
+    const std::optional<int64_t> deadline =
+        util::ParseInt64(character_data_->GetQuestEx(
+            record.quest_id, game::quest::kQuestTimerEndQuestExKey));
+    if (deadline) {
+      quest_timers_[quest_timer_count_++] = {.quest_id = record.quest_id,
+                                             .deadline = *deadline};
+    }
+  }
+}
+
+bool User::HasQuestTimerRoom(const uint16_t quest_id) const {
+  const auto running = std::span(quest_timers_).first(quest_timer_count_);
+  return quest_timer_count_ < quest_timers_.size() ||
+         std::ranges::contains(running, quest_id, &QuestTimer::quest_id);
+}
+
+void User::StartQuestTimer(const wz::QuestTemplate& quest, const int64_t now) {
+  if (!quest_timers_loaded_) {
+    LoadQuestTimers();
+  }
+  const auto quest_id = static_cast<uint16_t>(quest.quest_id());
+  const int64_t limit_ms =
+      static_cast<int64_t>(quest.time_limit()) * util::kMillisPerSecond;
+  const int64_t deadline = now + limit_ms;
+  const auto running = std::span(quest_timers_).first(quest_timer_count_);
+  if (const auto found =
+          std::ranges::find(running, quest_id, &QuestTimer::quest_id);
+      found != running.end()) {
+    found->deadline = deadline;
+  } else if (quest_timer_count_ < quest_timers_.size()) {
+    quest_timers_[quest_timer_count_++] = {.quest_id = quest_id,
+                                           .deadline = deadline};
+  } else {
+    return;
+  }
+  std::ignore = character_data_->SetQuestEx(
+      quest_id, game::quest::kQuestTimerEndQuestExKey,
+      std::format("{}", deadline));
+  MarkDirty();
+  const net::packets::quest::QuestTimer timer{
+      .quest_id = quest_id,
+      .remaining_ms = static_cast<uint32_t>(util::ClampToInt32(limit_ms))};
+  socket_->SendPacket(net::packets::quest::UserQuestResultStartQuestTimer(
+      std::span(&timer, 1)));
+}
+
+bool User::StopQuestTimer(const uint16_t quest_id) {
+  if (!quest_timers_loaded_) {
+    LoadQuestTimers();
+  }
+  const auto running = std::span(quest_timers_).first(quest_timer_count_);
+  const auto found =
+      std::ranges::find(running, quest_id, &QuestTimer::quest_id);
+  if (found == running.end()) {
+    return false;
+  }
+  quest_timers_[static_cast<size_t>(found - running.begin())] =
+      quest_timers_[--quest_timer_count_];
+  std::ignore = character_data_->SetQuestEx(
+      quest_id, game::quest::kQuestTimerEndQuestExKey, {});
+  MarkDirty();
+  socket_->SendPacket(
+      net::packets::quest::UserQuestResultEndQuestTimer(quest_id));
+  return true;
+}
+
+void User::SendQuestTimers(const int64_t now) {
+  if (std::exchange(quest_timers_shown_, true)) {
+    return;
+  }
+  if (!quest_timers_loaded_) {
+    LoadQuestTimers();
+  }
+  if (quest_timer_count_ == 0) {
+    return;
+  }
+  std::array<net::packets::quest::QuestTimer, kMaxQuestTimers> timers{};
+  for (size_t index = 0; index < quest_timer_count_; ++index) {
+    timers[index] = {
+        .quest_id = quest_timers_[index].quest_id,
+        .remaining_ms = static_cast<uint32_t>(util::ClampToInt32(
+            std::max<int64_t>(quest_timers_[index].deadline - now, 0)))};
+  }
+  socket_->SendPacket(net::packets::quest::UserQuestResultStartQuestTimer(
+      std::span(timers).first(quest_timer_count_)));
+}
+
+void User::UpdateQuestTimers(const int64_t now) {
+  size_t index = 0;
+  while (index < quest_timer_count_) {
+    const QuestTimer timer = quest_timers_[index];
+    if (timer.deadline > now) {
+      ++index;
+      continue;
+    }
+    quest_timers_[index] = quest_timers_[--quest_timer_count_];
+    socket_->SendPacket(
+        net::packets::quest::UserQuestResultActFailedTimeOver(timer.quest_id));
+    std::ignore = character_data_->SetQuestEx(
+        timer.quest_id, game::quest::kQuestTimerEndQuestExKey, {});
+    if (game::quest::GetQuestState(*character_data_, timer.quest_id) ==
+        game::quest::QuestState::kPerform) {
+      character_data_->RemoveQuest(timer.quest_id);
+      socket_->SendPacket(net::packets::quest::QuestRecordMessageNone(
+          timer.quest_id, kKeepQuestComplete));
+    }
+    MarkDirty();
+    util::LogInfo("[Quest] {} quest {} ran out of time", character_id_,
+                  timer.quest_id);
   }
 }
 
@@ -11225,6 +11427,25 @@ bool User::TakeKeydownSteering(const std::chrono::steady_clock::time_point now,
 }
 
 void User::OnSkillCancelRequest(const int32_t skill_id) {
+  if (skill_id != 0 && skill_id == riding_field_skill_ &&
+      riding_field_mounted_) {
+    util::LogInfo("[Skill] {} cancel of riding field mount {} refused",
+                  character_id_, skill_id);
+    MountRidingField();
+    return;
+  }
+  const bool own_vehicle_in_riding_field =
+      riding_field_skill_ != 0 && skill_id != 0 &&
+      temporary_stats_.GetReason(
+          game::stat::CharacterTemporaryStat::kRideVehicle) == skill_id;
+  const util::ScopeExit remount_riding_field(
+      [this, own_vehicle_in_riding_field] {
+        if (own_vehicle_in_riding_field &&
+            temporary_stats_.GetValue(
+                game::stat::CharacterTemporaryStat::kRideVehicle) == 0) {
+          MountRidingField();
+        }
+      });
   OnComboRequest(game::skill::ComboRequestKind::kClear, skill_id);
   if (game::summoned::IsSummonedSkill(skill_id)) {
     static_cast<void>(

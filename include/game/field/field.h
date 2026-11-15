@@ -34,6 +34,7 @@
 #include "game/mob/mob_skill.h"
 #include "game/mob/seperate_soul.h"
 #include "game/reward/reward.h"
+#include "net/packets/field/field_packet.h"
 #include "net/packets/field/mob_pool_packet.h"
 #include "net/packets/stage/stage_packet.h"
 #include "script/script_engine.h"
@@ -429,6 +430,14 @@ class Field {
   [[nodiscard]] const ReactorPool& reactor_pool() const {
     return reactor_pool_;
   }
+  // A script's reactor, shown to the field, never respawned. 0 when refused
+  ObjectId SpawnScriptedReactor(int32_t template_id, int16_t x, int16_t y,
+                                bool flip);
+  // LP 415 to the field. Each atom takes the field's next atom key
+  void CreateObstacleAtoms(
+      std::span<net::packets::field::ObtacleAtomInfo> atoms);
+  // LP 416 to the field
+  void ClearObstacleAtoms() const;
   [[nodiscard]] const SummonedPool& summoned_pool() const {
     return summoned_pool_;
   }
@@ -578,6 +587,7 @@ class Field {
   MobPool mob_pool_;
   DropPool drop_pool_;
   ReactorPool reactor_pool_;
+  uint32_t next_obstacle_atom_key_ = 0;
   SummonedPool summoned_pool_;
   FieldAttackObjPool field_attack_obj_pool_;
   AffectedAreaPool affected_area_pool_;

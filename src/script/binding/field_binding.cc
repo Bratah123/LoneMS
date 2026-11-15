@@ -89,6 +89,27 @@ LONEMS_SCRIPT_METHOD(Field, spawnMobs,
                          5);
 }
 
+// The reactor's object id, 0 when the field holds the most script reactors
+LONEMS_SCRIPT_METHOD(Field, spawnReactor,
+                     "(self, templateId: number, x: number, y: number, flip: "
+                     "boolean?) -> number") {
+  return PushSpawnedReactor(args, ResolveLive(self, args), 1);
+}
+
+LONEMS_SCRIPT_METHOD(
+    Field, createObstacleAtoms,
+    "(self, atoms: { { type: number, startX: number, startY: number, endX: "
+    "number, endY: number, hitBox: number, damagePercent: number, delay: "
+    "number, height: number, speed: number } }) -> ()") {
+  CreateObstacleAtoms(args, ResolveLive(self, args), 1);
+  return ScriptArgs::Return();
+}
+
+LONEMS_SCRIPT_METHOD(Field, clearObstacleAtoms, "(self) -> ()") {
+  ResolveLive(self, args).ClearObstacleAtoms();
+  return ScriptArgs::Return();
+}
+
 LONEMS_SCRIPT_METHOD(Field, mobCount, "(self, mobId: number?) -> number") {
   return args.Return(static_cast<int64_t>(
       ResolveLive(self, args).CountMobs(args.OptInt(1, 0))));
