@@ -159,11 +159,6 @@ constexpr int32_t kEvanMaxJobLevel = 10;
 constexpr int32_t kBeginnerJobLevel = 1;
 constexpr int32_t kFirstJobLevel = 2;
 constexpr int32_t kAdventurerMaxJobLevel = 4;
-constexpr int32_t kSecondJobLevel = 2;
-constexpr int32_t kThirdJobLevel = 3;
-// get_correction_job_level 0xD03630 folds Evan's ten job levels into four
-constexpr int32_t kEvanSecondJobLevelDetail = 2;
-constexpr int32_t kEvanThirdJobLevelDetail = 6;
 // get_job_level_detail 0x63DD40 counts every dual blade step up to 6
 constexpr int32_t kDualMaxJobLevelDetail = 6;
 constexpr int32_t kNoJobLevel = 0;
@@ -356,25 +351,6 @@ int32_t GetJobLevelDetail(const int32_t job) {
     return level;
   }
   return kNoJobLevel;
-}
-
-// get_correction_job_level 0xD03630
-int32_t GetCorrectionJobLevel(const int32_t job) {
-  const int32_t detail = GetJobLevelDetail(job);
-  if (IsDualJob(job)) {
-    return detail < kDualMaxJobLevelDetail ? kThirdJobLevel : kFourthJobLevel;
-  }
-  if (IsEvanJob(job)) {
-    if (detail >= kEvanMasterJobLevelLow) {
-      return kFourthJobLevel;
-    }
-    if (detail >= kEvanThirdJobLevelDetail) {
-      return kThirdJobLevel;
-    }
-    return detail >= kEvanSecondJobLevelDetail ? kSecondJobLevel
-                                               : kBeginnerJobLevel;
-  }
-  return std::clamp(detail, kBeginnerJobLevel, kFourthJobLevel);
 }
 
 // is_skill_need_master_level 0x5B2010. Decode reads a master level if true

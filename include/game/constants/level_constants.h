@@ -15,8 +15,6 @@ inline constexpr int32_t kLevelUpSp = 3;
 // get_default_provide_sp 0xE581A0 adds 1 SP a decade from 101, none past 140
 inline constexpr int32_t kSteppedSpFirstLevel = 101;
 inline constexpr int32_t kSteppedSpLastLevel = 140;
-// get_skilluihelper_popup_state 0x16CCEB0 needs this correction job level
-inline constexpr int32_t kSteppedSpJobLevel = 4;
 // get_default_provide_sp 0xE581A0 doubles the levels ending in 0, 3, 6 or 9
 inline constexpr int32_t kDoubleSpLevelStep = 3;
 inline constexpr int32_t kDoubleSpMultiplier = 2;
@@ -45,6 +43,8 @@ struct SpSchedule {
   std::span<const SpStage> stages;
   // A second book each level up pays the band's SP into too, 0 for none
   uint8_t split_book = 0;
+  // Level ups pay get_default_provide_sp 0xE581A0 instead of the band's SP
+  bool stepped_sp = false;
 };
 
 inline constexpr int32_t kOpenBandEnd = std::numeric_limits<int32_t>::max();
@@ -63,8 +63,10 @@ inline constexpr std::array<SpStage, 4> kStandardSpStages = {{
     {.job_level_detail = 3, .book = 3, .sp = 10, .ap = 5},
     {.job_level_detail = 4, .book = 4, .sp = 3, .ap = 5},
 }};
-inline constexpr SpSchedule kStandardSpSchedule = {
-    .first_level = 10, .bands = kStandardSpBands, .stages = kStandardSpStages};
+inline constexpr SpSchedule kStandardSpSchedule = {.first_level = 10,
+                                                   .bands = kStandardSpBands,
+                                                   .stages = kStandardSpStages,
+                                                   .stepped_sp = true};
 
 // Evan's ten job levels taken at 10, 20, 30, 40, 50, 60, 80, 100, 120, 160
 inline constexpr std::array<SpBand, 10> kEvanSpBands = {{
@@ -115,7 +117,8 @@ inline constexpr std::array<SpStage, 6> kDualBladeSpStages = {{
 inline constexpr SpSchedule kDualBladeSpSchedule = {
     .first_level = 10,
     .bands = kDualBladeSpBands,
-    .stages = kDualBladeSpStages};
+    .stages = kDualBladeSpStages,
+    .stepped_sp = true};
 
 // CUISkillForZero::Draw 0x124AB40 shows the Alpha SP from book 1, Beta's from 2
 inline constexpr uint8_t kZeroAlphaSpBook = 1;
