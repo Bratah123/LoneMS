@@ -89,7 +89,7 @@ OutPacket CheckPasswordResultSuccess(const account::Account& account,
                      account.reg_stat_id(), account.use_day());
   packet.Encode4(account.id());
   packet.Encode1(account.gender());
-  packet.Encode1(account.grade_code());
+  packet.Encode1(0); // account.grade_code() hard code to 0 so admin accounts can trade or drop
   packet.Encode4(account.sub_grade_code());
   packet.Encode4(static_cast<uint32_t>(account.vip_grade()));
   packet.Encode1(account.country_id());
