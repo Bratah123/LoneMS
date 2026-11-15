@@ -227,6 +227,20 @@ EncounterStartResult FieldInstance::StartEncounter(
   return EncounterStartResult::kStarted;
 }
 
+bool FieldInstance::SignalEncounter(const int32_t field_id,
+                                    const int32_t signal,
+                                    const FieldClock::time_point now) {
+  Encounter* encounter = running_encounter();
+  if (encounter == nullptr) {
+    return false;
+  }
+  EncounterContext context(*this, now);
+  encounter->OnSignal(context, kScriptEncounterSignalSource, field_id, signal,
+                      0);
+  static_cast<void>(DrainEncounterActions(now));
+  return true;
+}
+
 bool FieldInstance::QueueEncounterAction(const EncounterActionBody& action) {
   if (encounter_ == nullptr) {
     return false;

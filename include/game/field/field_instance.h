@@ -214,6 +214,9 @@ class FieldInstance {
 
   // Builds the encounter registered for the entry field and runs OnStart
   EncounterStartResult StartEncounter(FieldClock::time_point now);
+  // A script's signal to the running encounter. False when none runs
+  bool SignalEncounter(int32_t field_id, int32_t signal,
+                       FieldClock::time_point now);
   [[nodiscard]] Encounter* encounter() const { return encounter_.get(); }
   // The encounter while it runs (started, not ended, instance open)
   [[nodiscard]] Encounter* running_encounter() const;

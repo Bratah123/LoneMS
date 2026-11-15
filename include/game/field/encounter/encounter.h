@@ -36,6 +36,9 @@ enum class EncounterPhase : uint8_t {
   kEnded,
 };
 
+// OnSignal's mob id when a script, not a mob, sent the signal
+inline constexpr ObjectId kScriptEncounterSignalSource = 0;
+
 struct EncounterMobRef {
   int32_t field_id = 0;
   ObjectId mob_id = 0;
@@ -180,7 +183,9 @@ class EncounterContext {
   bool WarpUsers(uint32_t character_id, int32_t field_id, uint8_t portal,
                  bool inside);
   // LP 389 with the time left, then the notice in whole minutes when given
-  bool ShowTimeLeft(int32_t field_id, std::optional<EncounterNotice> notice);
+  bool ShowTimeLeft(int32_t field_id, std::optional<EncounterNotice> notice,
+                    net::packets::field::ClosingNoticeKind kind =
+                        net::packets::field::ClosingNoticeKind::kUntilClose);
   // Never past the current deadline
   bool ShortenTimeLimit(std::chrono::seconds limit);
   // The event script's onEncounterEnd gets the result once

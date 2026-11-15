@@ -796,18 +796,34 @@ entries = [
   { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
+  { item = 1002357, min = 1, max = 1, prob = 30000 },  # Zakum Helmet
+  { item = 1002430, min = 1, max = 1, prob = 4000 },  # Zakum Helmet (3)
+  { item = 1022231, min = 1, max = 1, prob = 15000 },  # Aquatic Letter Eye Accessory
+  { item = 1012478, min = 1, max = 1, prob = 15000 },  # Condensed Power Crystal
+  { item = 4001832, min = 5, max = 10, prob = 1000000 },  # Spell Trace
+  { item = 4310029, min = 1, max = 1, prob = 1000000 },  # Crusader Coins
 ]
 
 [[mob]]
 id = 8800022  # Crumbling Zakum, level 55 (Easy Zakum)
 entries = [
   { item = 2431710, min = 1, max = 1, prob = 1000000 },  # Zakum's Soul Shard
+  { item = 1002357, min = 1, max = 1, prob = 10000 },  # Zakum Helmet
+  { item = 1022231, min = 1, max = 1, prob = 8000 },  # Aquatic Letter Eye Accessory
+  { item = 1012478, min = 1, max = 1, prob = 8000 },  # Condensed Power Crystal
+  { item = 4001832, min = 3, max = 6, prob = 1000000 },  # Spell Trace
+  { item = 4310029, min = 1, max = 1, prob = 1000000 },  # Crusader Coins
 ]
 
 [[mob]]
 id = 8800102  # Chaos Zakum, level 140
 entries = [
   { item = 2431710, min = 1, max = 3, prob = 1000000 },  # Zakum's Soul Shard
+  { item = 1003112, min = 1, max = 1, prob = 30000 },  # Chaos Zakum Helmet
+  { item = 1022231, min = 1, max = 1, prob = 50000 },  # Aquatic Letter Eye Accessory
+  { item = 1012478, min = 1, max = 1, prob = 50000 },  # Condensed Power Crystal
+  { item = 4001832, min = 5, max = 10, prob = 1000000 },  # Spell Trace
+  { item = 4310029, min = 1, max = 2, prob = 1000000 },  # Crusader Coins
   { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
   { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
   { item = 2590006, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter

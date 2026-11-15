@@ -26,6 +26,7 @@ declare class Field
     function npcResetAction(self, objectId: number): boolean
     function npcShow(self, objectId: number, view: boolean, nameTag: boolean?): boolean
     function removeNpc(self, objectId: number): boolean
+    function signalEncounter(self, signal: number): boolean
     function spawnMobs(self, mobId: number, x: number, y: number, count: number?): { number }
     function spawnNpc(self, templateId: number, x: number, y: number, options: { flip: boolean?, hide: boolean? }?): number
     function spawnReactor(self, templateId: number, x: number, y: number, flip: boolean?): number

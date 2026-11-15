@@ -263,7 +263,8 @@ bool EncounterContext::WarpUsers(const uint32_t character_id,
 }
 
 bool EncounterContext::ShowTimeLeft(
-    const int32_t field_id, const std::optional<EncounterNotice> notice) {
+    const int32_t field_id, const std::optional<EncounterNotice> notice,
+    const net::packets::field::ClosingNoticeKind kind) {
   const std::optional<int32_t> seconds = seconds_left();
   if (!seconds || !Clock(field_id, *seconds)) {
     return false;
@@ -272,8 +273,7 @@ bool EncounterContext::ShowTimeLeft(
     return true;
   }
   constexpr int32_t kSecondsPerMinute = 60;
-  return FieldNotice(field_id, *notice,
-                     net::packets::field::ClosingNoticeKind::kUntilClose,
+  return FieldNotice(field_id, *notice, kind,
                      (*seconds + kSecondsPerMinute - 1) / kSecondsPerMinute);
 }
 

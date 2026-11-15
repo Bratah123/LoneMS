@@ -54,6 +54,8 @@ zakum.modes = modes
 local ENTRANCE_SPAWN_PORTAL = "sp"
 local FIGHT_SECONDS = 60 * 60
 local LOOT_SECONDS = 2 * 60
+-- kZakumSummonSignal in game/constants/boss_constants.h
+local SUMMON_SIGNAL = 1
 
 function zakum.modeByEntrance(fieldId: number): Mode?
 	for _, mode in zakum.modes do
@@ -156,7 +158,7 @@ function zakum.leaveAltar(npc: Npc, user: User)
 end
 
 function zakum.summon(user: User, reactor: Reactor)
-	if not user.field:startEncounter() then
+	if not user.field:signalEncounter(SUMMON_SIGNAL) then
 		log(`{user.name} made offering {reactor.id} in field {user.fieldId} with no Zakum to summon`)
 	end
 end
@@ -165,6 +167,9 @@ function zakum.event(mode: Mode)
 	return {
 		fields = { mode.altar },
 		timeLimit = FIGHT_SECONDS,
+		onEnter = function(instance: Instance, user: User, fieldId: number)
+			instance:startEncounter()
+		end,
 		onEncounterEnd = function(instance: Instance, result: string)
 			if result == "cleared" then
 				instance:setTimeLimit(LOOT_SECONDS)
