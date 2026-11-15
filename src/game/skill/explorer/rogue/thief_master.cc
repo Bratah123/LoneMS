@@ -15,6 +15,7 @@
 #include "game/field/field_state.h"
 #include "game/field/pool/affected_area_pool.h"
 #include "game/mob/mob.h"
+#include "game/mob/seperate_soul.h"
 #include "game/skill/explorer/archer/archer.h"
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/explorer/rogue/rogue.h"
@@ -151,7 +152,7 @@ LONEMS_SKILL_EVENT(SkillId::kThiefMasterPickpocket,
        attack.result->target_list()) {
     const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
     if (target.killed || target.damage <= 0 || mob == nullptr || mob->dead() ||
-        !RollSkillProp(*field, prop)) {
+        mob::IsSeperateSoulDummy(*mob) || !RollSkillProp(*field, prop)) {
       continue;
     }
     const int64_t base =

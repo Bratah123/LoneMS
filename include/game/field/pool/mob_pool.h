@@ -11,6 +11,7 @@
 #include "game/field/pool/user_pool.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
+#include "game/mob/seperate_soul.h"
 #include "user/user.h"
 #include "util/rng.h"
 #include "wz/field_info.h"
@@ -135,8 +136,18 @@ class MobPool {
                         const mob::MobSpawn& spawn, ObjectId dead_mob,
                         std::unique_ptr<mob::MobBehavior> behavior,
                         const UserPool& users);
+  // A split body's dummy leaves with it, the same way
   void Remove(ObjectId object_id, mob::MobLeaveType leave_type,
               FieldClock::time_point now, const UserPool& users);
+  // A dummy at the body's point that enters with SeperateSoulC. 0: refused
+  ObjectId SpawnSeperateSoul(ObjectId body, const mob::SeperateSoulSplit& split,
+                             const UserPool& users);
+  // Drops the body's link and its dummy. False when the body had no link
+  bool EndSeperateSoul(ObjectId body, mob::MobLeaveType leave,
+                       FieldClock::time_point now, const UserPool& users);
+  [[nodiscard]] const mob::SeperateSoulLinks& seperate_souls() const {
+    return seperate_souls_;
+  }
   // Live mobs a summon skill of this caster spawned
   [[nodiscard]] size_t CountSummoned(ObjectId summoner) const;
   // While an encounter runs, every spawn reaches the drain, not only AI mobs
@@ -183,6 +194,7 @@ class MobPool {
   std::vector<uint32_t> refill_candidates_;
   std::vector<AliveRequirement> alive_requirements_;
   std::vector<MobBehaviorEvent> behavior_events_;
+  mob::SeperateSoulLinks seperate_souls_;
   MobCapacity capacity_;
   std::chrono::milliseconds create_interval_{};
   FieldClock::time_point next_create_;

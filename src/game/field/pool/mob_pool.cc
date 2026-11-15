@@ -15,6 +15,7 @@
 #include "game/mob/channel_stats.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
+#include "game/mob/seperate_soul.h"
 #include "net/packets/field/mob_pool_packet.h"
 #include "server/server_settings.h"
 #include "user/user.h"
@@ -270,7 +271,10 @@ void MobPool::Refill(const FieldClock::time_point now, const DayTime day_time,
       refill_candidates_.push_back(index);
     }
   }
-  while (!refill_candidates_.empty() && std::cmp_less(mobs_.size(), capacity)) {
+  const auto spawned = [this] {
+    return mobs_.size() - std::min(seperate_souls_.dummy_count(), mobs_.size());
+  };
+  while (!refill_candidates_.empty() && std::cmp_less(spawned(), capacity)) {
     const size_t pick =
         rng == nullptr
             ? 0
@@ -369,6 +373,11 @@ void MobPool::Remove(const ObjectId object_id,
   if (mob == nullptr) {
     return;
   }
+  const bool dummy = mob::IsSeperateSoulDummy(*mob);
+  if (dummy) {
+    seperate_souls_.ForgetDummy(object_id);
+  }
+  const ObjectId split_dummy = seperate_souls_.TakeByBody(object_id);
   if (mob->gen_index() < gens_.size()) {
     MobGen& gen = gens_[mob->gen_index()];
     gen.alive = 0;
@@ -376,7 +385,9 @@ void MobPool::Remove(const ObjectId object_id,
       gen.next_regen = now + gen.regen_delay;
     }
   }
-  CountAlive(mob->template_id(), -1);
+  if (!dummy) {
+    CountAlive(mob->template_id(), -1);
+  }
   // OnMobLeaveField 0xAF5E10 keeps an IsActive mob on dead type 0
   if (leave_type == mob::MobLeaveType::kRemove && mob->controller() != 0) {
     users.FlushBroadcasts();
@@ -393,6 +404,62 @@ void MobPool::Remove(const ObjectId object_id,
             *mob, net::packets::mob_pool::kHiddenMobHpTag)));
   }
   mobs_.Erase(object_id);
+  if (split_dummy != 0) {
+    Remove(split_dummy, leave_type, now, users);
+  }
+}
+
+ObjectId MobPool::SpawnSeperateSoul(const ObjectId body_id,
+                                    const mob::SeperateSoulSplit& split,
+                                    const UserPool& users) {
+  const mob::Mob* body = mobs_.Find(body_id);
+  if (body == nullptr || body->dead() || seperate_souls_.full() ||
+      seperate_souls_.FindByBody(body_id) != nullptr) {
+    return 0;
+  }
+  mob::Mob dummy(body->mob_template(),
+                 mob::MobSpawn{.x = body->x(),
+                               .y = body->y(),
+                               .foothold = body->foothold(),
+                               .flip = !body->facing_left()},
+                 kNoMobGen);
+  dummy.SetElite(body->elite_grade(), body->elite_skills(), body->elite_type());
+  dummy.MirrorHp(body->hp());
+  const mob::MobTemporaryStatEntry soul =
+      mob::MakeSeperateSoulC(body_id, split);
+  if (dummy.SetTemporaryStat(std::span(&soul, 1)).IsEmpty()) {
+    return 0;
+  }
+  const uint32_t body_controller = body->controller();
+  // The insert can move the body, so nothing read from it is used after
+  const ObjectId id = mobs_.Insert(std::move(dummy));
+  mob::Mob& inserted = *mobs_.Find(id);
+  inserted.set_object_id(id);
+  static_cast<void>(seperate_souls_.Add(mob::SeperateSoulLink{
+      .body = body_id, .dummy = id, .owner = split.owner, .end = split.end}));
+  users.Broadcast(net::packets::mob_pool::MobEnterField(
+      inserted, mob::MobAppearType::kNormal));
+  const user::User* controller = users.Find(body_controller);
+  if (controller == nullptr && !users.empty()) {
+    controller = users.users().front();
+  }
+  if (controller != nullptr) {
+    SetController(inserted, controller);
+  }
+  return id;
+}
+
+bool MobPool::EndSeperateSoul(const ObjectId body,
+                              const mob::MobLeaveType leave,
+                              const FieldClock::time_point now,
+                              const UserPool& users) {
+  if (seperate_souls_.FindByBody(body) == nullptr) {
+    return false;
+  }
+  if (const ObjectId dummy = seperate_souls_.TakeByBody(body); dummy != 0) {
+    Remove(dummy, leave, now, users);
+  }
+  return true;
 }
 
 void MobPool::NoteControllerChange(const mob::Mob& mob,
@@ -453,7 +520,7 @@ MobApplyControlResult MobPool::ApplyControl(const ObjectId object_id,
   if (mob->dead()) {
     return MobApplyControlResult::kDead;
   }
-  if (!mob::SendsApplyControl(*mob)) {
+  if (!mob::SendsApplyControl(*mob) || mob::IsSeperateSoulDummy(*mob)) {
     return MobApplyControlResult::kNotApplicable;
   }
   const uint32_t old_controller = mob->controller();

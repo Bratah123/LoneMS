@@ -245,7 +245,7 @@ constexpr int32_t kGunBulletCategory = 233;
 constexpr int32_t kArrowClawItemId = 1472063;
 
 // The attacks only a server LP 411 starts: arrows, marks, mesos, blades, orbs
-constexpr std::array<int32_t, 28> kServerForceAtomSkills = {
+constexpr std::array<int32_t, 30> kServerForceAtomSkills = {
     skill::SkillIdValue(skill::SkillId::kPhantom2CarteBlanche),
     skill::SkillIdValue(skill::SkillId::kPhantom4CarteNoir),
     skill::SkillIdValue(skill::SkillId::kUnknownHunterSkill10),
@@ -271,6 +271,8 @@ constexpr std::array<int32_t, 28> kServerForceAtomSkills = {
         skill::SkillId::kKaiser4AdvancedTempestBladesTransfiguration),
     skill::SkillIdValue(skill::SkillId::kABurster3SoulSeeker1007),
     skill::SkillIdValue(skill::SkillId::kABurster4SoulSeekerExpert),
+    skill::SkillIdValue(skill::SkillId::kHidden2FoxSpirits10),
+    skill::SkillIdValue(skill::SkillId::kHidden4FireFoxSpirits115),
     skill::SkillIdValue(skill::SkillId::kMechanic2HomingBeacon),
     skill::SkillIdValue(skill::SkillId::kMechanic3AdvancedHomingBeacon),
     skill::SkillIdValue(skill::SkillId::kResHybridPinpointSalvo),

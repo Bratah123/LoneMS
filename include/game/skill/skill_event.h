@@ -102,6 +102,8 @@ enum class SkillEvent : uint8_t {
   kSkillPrepared,
   // CP 509 after the client handled an LP 759, on the summon skill's hooks
   kSummonedAssistAttackDone,
+  // A burn of the user's took mob HP, after its damage
+  kMobBurnTick,
   kCount,
 };
 
@@ -356,6 +358,13 @@ struct SkillEventData {
     bool accepted = false;
   };
   FlameOrbRequest flame_orb_request;
+  struct MobBurnTick {
+    uint32_t mob_id = 0;
+    // The burn's skill, the hook keys on it
+    int32_t skill_id = 0;
+    int64_t dealt = 0;
+  };
+  MobBurnTick mob_burn_tick;
 };
 
 // The learned level, 0 for a buff or value held without the skill
