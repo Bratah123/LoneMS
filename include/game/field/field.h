@@ -295,6 +295,7 @@ class Field {
                                        const MobZoneStateRequest& request);
   // LP 407: the zone a zone mob shows, 0 for none. False when refused
   bool SetMobZone(ObjectId mob_id, int32_t zone);
+  bool ResetMobSuspend(ObjectId mob_id);
   // Kills a live mob outright (an instant KO), credited to the user
   bool KillMob(user::User& user, ObjectId mob_id, FieldClock::time_point now);
   // A dummy sharing the body's HP enters. False: not splittable or no room
@@ -535,6 +536,7 @@ class Field {
   void MirrorSeperateSoulHp(const mob::Mob& body, const user::User* show_hp_to);
   // LP 795 to every user inside the mob's zone but the one who reported
   void SendDamageShareCount(const mob::Mob& mob, uint32_t reporter) const;
+  void BroadcastMobHpTag(const mob::Mob& mob) const;
   [[nodiscard]] mob::MobBehaviorContext MakeMobContext(
       const mob::Mob& mob, FieldClock::time_point now);
   // Every mob within the cast's rect, the caster first

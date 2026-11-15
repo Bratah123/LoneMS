@@ -8,6 +8,7 @@
 #include "game/field/move_path.h"
 #include "game/mob/mob.h"
 #include "net/packet.h"
+#include "net/packets/field/field_packet.h"
 
 namespace lonems::net::packets::mob_pool {
 
@@ -35,7 +36,12 @@ inline constexpr uint8_t kMobStatMoveChangeReset = 0;
                                      const game::mob::MobStatFlags& flags);
 
 // CMob::OnHPIndicator 0xAE90E0 through CMobPool::OnMobPacket 0xAF2080
+inline constexpr int32_t kHiddenMobHpTag = 0;
+[[nodiscard]] field::MobHpTag MobHpTagOf(const game::mob::Mob& mob,
+                                        int32_t hp);
 [[nodiscard]] OutPacket MobHpIndicator(const game::mob::Mob& mob);
+
+[[nodiscard]] OutPacket MobSuspendReset(uint32_t object_id);
 
 // CMob::OnAffected 0xAB8F60 delay before the affected effect plays
 inline constexpr int16_t kMobAffectedNoDelay = 0;

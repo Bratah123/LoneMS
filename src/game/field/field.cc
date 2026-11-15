@@ -103,6 +103,7 @@ constexpr uint8_t kMobMoveRelayFlags = 0;
 constexpr bool kMobMoveRelayUnknownAfterPath = false;
 // A CP 642 priority this far below the server's own is logged as a false claim
 constexpr int32_t kMobControlPrioritySlack = 30;
+constexpr int32_t kLiveMobHpTagMinimum = 1;
 
 user::FieldPosition PositionOf(const wz::Portal& portal) {
   return user::FieldPosition{.x = static_cast<int16_t>(portal.x),
@@ -1233,6 +1234,7 @@ MobDamageOutcome Field::DamageMob(const ObjectId mob_id,
   if (damage.dealt <= 0) {
     return outcome;
   }
+  BroadcastMobHpTag(*mob);
   MirrorSeperateSoulHp(*mob, request.show_hp_to);
   const mob::MobDamagedEvent damaged{.attacker = request.attacker,
                                      .dealt = damage.dealt,
@@ -3277,6 +3279,7 @@ int64_t Field::HealMob(const ObjectId mob_id, const int64_t amount,
   user_pool_.Broadcast(
       net::packets::mob_pool::MobDamaged(*mob, -util::ClampToInt32(healed)),
       nullptr);
+  BroadcastMobHpTag(*mob);
   for (const mob::DamageLogEntry& entry : mob->damage_log()) {
     if (const user::User* attacker = user_pool_.Find(entry.character_id)) {
       attacker->socket().SendPacket(
@@ -3284,6 +3287,29 @@ int64_t Field::HealMob(const ObjectId mob_id, const int64_t amount,
     }
   }
   return healed;
+}
+
+bool Field::ResetMobSuspend(const ObjectId mob_id) {
+  mob::Mob* mob = mob_pool_.Find(mob_id);
+  if (mob == nullptr || mob->dead() || !mob->suspended()) {
+    return false;
+  }
+  mob->set_suspended(false);
+  user_pool_.Broadcast(net::packets::mob_pool::MobSuspendReset(mob_id),
+                       nullptr);
+  return true;
+}
+
+void Field::BroadcastMobHpTag(const mob::Mob& mob) const {
+  const wz::MobTemplate& mob_template = mob.mob_template();
+  if (mob_template.hp_tag_color() == 0 || mob.dead()) {
+    return;
+  }
+  user_pool_.Broadcast(
+      net::packets::field::FieldEffectMobHpTag(
+          net::packets::mob_pool::MobHpTagOf(
+              mob, std::max(mob.client_hp(), kLiveMobHpTagMinimum))),
+      nullptr);
 }
 
 void Field::NotifyMobStatus(const ObjectId mob_id, const mob::MobStatFlags& set,
@@ -3489,6 +3515,12 @@ void Field::ApplyMobAction(const mob::MobAction& action,
   if (const auto* destroy = std::get_if<mob::DestroyAction>(&action.body)) {
     if (!RemoveMob(action.source, destroy->leave, now)) {
       refuse("Destroy", action.source);
+    }
+    return;
+  }
+  if (std::holds_alternative<mob::ResetSuspendAction>(action.body)) {
+    if (!ResetMobSuspend(action.source)) {
+      refuse("ResetSuspend", action.source);
     }
     return;
   }
