@@ -49,6 +49,8 @@ constexpr int32_t kXenonAtomMaxHitCount = 0;
 constexpr int32_t kPinpointStartDelay = 0;
 // The rockets one cast may send. Skill.wz bulletCount is 4
 constexpr size_t kMaxPinpointRockets = 8;
+constexpr int32_t kPinpointRocketCastSpeed = 20;
+constexpr int32_t kPinpointRocketCastSteer = 40;
 
 [[nodiscard]] int32_t RollXenonAtomValue(const field::Field& field,
                                          const int32_t low,
@@ -193,6 +195,8 @@ LONEMS_SKILL_HANDLER(SkillId::kResHybridPinpointSalvo) {
     atoms[index] = MakeXenonForceAtom(*field, constants::kXenonRocketAngleMin,
                                       constants::kXenonRocketAngleMax,
                                       kPinpointStartDelay);
+    atoms[index].first_impact = kPinpointRocketCastSpeed;
+    atoms[index].second_impact = kPinpointRocketCastSteer;
   }
   user.IssueForceAtomAttacks(
       skill.skill_id(), combat::ForceAtomType::kXenonRocket,

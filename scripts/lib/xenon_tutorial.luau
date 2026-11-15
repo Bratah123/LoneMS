@@ -749,6 +749,18 @@ local function growTo(user: User, level: number)
 	end
 end
 
+local beamDance = 30021238
+tutorial.tutorialSkills = { beamDance }
+
+function tutorial.forgetTutorialSkills(user: User)
+	for _, skill in tutorial.tutorialSkills do
+		if user:skillLevel(skill) > 0 then
+			user:resetFuncKey(skill)
+			user:removeSkill(skill)
+		end
+	end
+end
+
 export type FirstJobResult = "advanced" | "full" | "failed"
 
 -- Level 10, job 3600, the 1st job controller in place of the creation one, and the medal
@@ -777,6 +789,7 @@ function tutorial.firstJob(user: User): FirstJobResult
 	if user:hasItem(tutorial.item.creationController) then
 		user:removeItem(tutorial.item.creationController)
 	end
+	tutorial.forgetTutorialSkills(user)
 	if next(gifts) ~= nil then
 		user:exchange(gifts)
 	end
