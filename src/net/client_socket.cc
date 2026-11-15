@@ -1060,7 +1060,7 @@ void TcpServer::Start() {
   acceptor_.set_option(asio::ip::tcp::acceptor::reuse_address(true));
   acceptor_.bind(endpoint);
   acceptor_.listen();
-  util::LogInfo("[{}] Listening on {}:{}.", name_,
+  util::LogInfo("[{}] Listening on {}:{}", name_,
                 endpoint.address().to_string(), port_);
   asio::co_spawn(acceptor_.get_executor(), AcceptLoop(), asio::detached);
 }
@@ -1082,7 +1082,7 @@ asio::awaitable<void> TcpServer::AcceptLoop() {
       break;
     }
     if (error) {
-      util::LogWarn("[{}] Accept failed: {}.", name_, error.message());
+      util::LogWarn("[{}] Accept failed: {}", name_, error.message());
       continue;
     }
     try {
