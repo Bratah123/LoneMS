@@ -1,6 +1,8 @@
 #include "net/packets/field/mob_pool_packet.h"
 
+#include <algorithm>
 #include <cstdint>
+#include <limits>
 #include <utility>
 
 #include "game/field/move_path.h"
@@ -8,6 +10,7 @@
 #include "game/mob/mob_skill.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
+#include "wz/mob_info.h"
 
 namespace lonems::net::packets::mob_pool {
 
@@ -33,6 +36,7 @@ constexpr int32_t kFirstMinionTemplateCategory = 250;
 constexpr int32_t kLastMinionTemplateCategory = 251;
 // MobStat::Reset 0xD107F0 burn removals: no reader, LP 768 empties the list
 constexpr uint32_t kNoBurnedRemovals = 0;
+constexpr uint8_t kMobSuspendReleased = 1;
 
 }  // namespace
 
@@ -83,10 +87,30 @@ OutPacket MobStatReset(const game::mob::Mob& mob,
   return packet;
 }
 
+field::MobHpTag MobHpTagOf(const game::mob::Mob& mob, const int32_t hp) {
+  const wz::MobTemplate& mob_template = mob.mob_template();
+  const auto clamp_color = [](const int32_t color) {
+    return static_cast<uint8_t>(
+        std::clamp<int32_t>(color, 0, std::numeric_limits<uint8_t>::max()));
+  };
+  return {.template_id = mob.template_id(),
+          .hp = hp,
+          .max_hp = mob.client_max_hp(),
+          .tag_color = clamp_color(mob_template.hp_tag_color()),
+          .tag_bgcolor = clamp_color(mob_template.hp_tag_bgcolor())};
+}
+
 OutPacket MobHpIndicator(const game::mob::Mob& mob) {
   OutPacket packet(opcode::Server::kMobHPIndicator);
   packet.Encode4(mob.object_id());
   packet.Encode1(mob.hp_percent());
+  return packet;
+}
+
+OutPacket MobSuspendReset(const uint32_t object_id) {
+  OutPacket packet(opcode::Server::kMobSuspendReset);
+  packet.Encode4(object_id);
+  packet.Encode1(kMobSuspendReleased);
   return packet;
 }
 

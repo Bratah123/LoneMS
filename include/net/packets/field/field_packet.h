@@ -145,6 +145,7 @@ enum class FieldEffectType : uint8_t {
   kTremble = 1,
   kScreen = 4,
   kSound = 5,
+  kMobHpTag = 6,
   kChangeBgm = 7,
   kBlind = 14,
 };
@@ -170,6 +171,15 @@ struct FieldBlind {
   int32_t ms = 0;
 };
 [[nodiscard]] OutPacket FieldEffectBlind(const FieldBlind& blind);
+
+struct MobHpTag {
+  int32_t template_id = 0;
+  int32_t hp = 0;
+  int32_t max_hp = 0;
+  uint8_t tag_color = 0;
+  uint8_t tag_bgcolor = 0;
+};
+[[nodiscard]] OutPacket FieldEffectMobHpTag(const MobHpTag& tag);
 
 // CField::OnCreateForceAtom 0x7B4520 (LP 411): a user's atom at one mob
 [[nodiscard]] OutPacket CreateForceAtom(

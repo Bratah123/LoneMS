@@ -26,6 +26,7 @@ declare class Field
     function removeNpc(self, objectId: number): boolean
     function spawnMobs(self, mobId: number, x: number, y: number, count: number?): { number }
     function spawnNpc(self, templateId: number, x: number, y: number, options: { flip: boolean?, hide: boolean? }?): number
+    function startEncounter(self): boolean
 end
 
 declare class Instance
@@ -180,6 +181,7 @@ declare class User
     money: number
     mp: number
     name: string
+    partyLeader: boolean
     skin: number
     sp: number
     str: number

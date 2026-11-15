@@ -228,6 +228,10 @@ bool MobBehaviorContext::Destroy(const MobLeaveType leave) {
   return Queue(DestroyAction{.leave = leave});
 }
 
+bool MobBehaviorContext::ResetSuspend() {
+  return Queue(ResetSuspendAction{});
+}
+
 bool MobBehaviorContext::Queue(const MobActionBody& body) {
   if (queue_ == nullptr) {
     return false;

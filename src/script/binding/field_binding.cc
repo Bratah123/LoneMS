@@ -12,6 +12,7 @@
 #include "game/constants/script_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_data.h"
+#include "game/field/field_instance.h"
 #include "game/field/object_slots.h"
 #include "game/field/pool/npc_pool.h"
 #include "game/npc/npc.h"
@@ -92,6 +93,16 @@ LONEMS_SCRIPT_METHOD(Field, spawnMobs,
 LONEMS_SCRIPT_METHOD(Field, mobCount, "(self, mobId: number?) -> number") {
   return args.Return(static_cast<int64_t>(
       ResolveLive(self, args).CountMobs(args.OptInt(1, 0))));
+}
+
+LONEMS_SCRIPT_METHOD(Field, startEncounter, "(self) -> boolean") {
+  game::field::FieldInstance* instance = ResolveLive(self, args).instance();
+  if (instance == nullptr) {
+    return args.Return(false);
+  }
+  return args.Return(
+      instance->StartEncounter(game::field::FieldClock::now()) ==
+      game::field::EncounterStartResult::kStarted);
 }
 
 namespace {

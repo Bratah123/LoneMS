@@ -555,6 +555,13 @@ LONEMS_SCRIPT_METHOD(User, partyMembers,
   return 1;
 }
 
+LONEMS_SCRIPT_PROPERTY(User, partyLeader, "boolean") {
+  const user::User& user = ResolveUser(self, args.state());
+  const world::party::PartyMembers& party = user.party_members();
+  return args.Return(party.party_id != 0 &&
+                     party.leader_id == user.character_id());
+}
+
 LONEMS_SCRIPT_METHOD(User, itemCount, "(self, itemId: number) -> number") {
   return args.Return(CountItem(ResolveUser(self, args.state()).character_data(),
                                args.CheckInt(1)));

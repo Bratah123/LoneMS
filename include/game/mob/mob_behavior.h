@@ -217,12 +217,14 @@ struct DestroyAction {
   MobLeaveType leave = MobLeaveType::kRemove;
 };
 
+struct ResetSuspendAction {};
+
 using MobActionBody =
     std::variant<CommandSkillAction, SetMobStatsAction, ResetMobStatsAction,
                  HealMobAction, SetZoneAction, SignalMobAction,
                  SignalEncounterAction, ApplyUserDiseaseAction, WarpUsersAction,
                  SpawnMobAction, RemoveMobsAction, DamageMobAction,
-                 DestroyAction>;
+                 DestroyAction, ResetSuspendAction>;
 
 // One request of a behavior, applied by its own field after the hook returns
 struct MobAction {
@@ -399,6 +401,7 @@ class MobBehaviorContext {
   bool DamageMob(uint32_t target, int64_t amount, uint32_t attacker);
   // Removes this mob. No reward, no revive
   bool Destroy(MobLeaveType leave);
+  bool ResetSuspend();
 
  private:
   bool Queue(const MobActionBody& body);

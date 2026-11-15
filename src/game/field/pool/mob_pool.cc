@@ -33,6 +33,13 @@ constexpr std::string_view kNoLimitedName = "-1";
 constexpr int64_t kMillisPerHour = 3'600'000;
 constexpr int64_t kHoursPerDay = 24;
 
+constexpr mob::MobAppearType kSuspendingMobAppear =
+    mob::MobAppearType::kTrembleRegen;
+
+mob::MobAppearType LateEntryMobAppear(const mob::Mob& mob) {
+  return mob.suspended() ? kSuspendingMobAppear : mob::MobAppearType::kNormal;
+}
+
 MobRegen RegenOf(const wz::FieldLife& life) {
   if (life.mob_time > 0) {
     return life.regen_start > 0 && !life.mob_time_on_die ? MobRegen::kScheduled
@@ -347,6 +354,7 @@ ObjectId MobPool::Insert(mob::Mob mob, const mob::MobAppearType appear,
         MobBehaviorEvent{.type = MobBehaviorEventType::kSpawn, .mob_id = id});
   }
   CountAlive(inserted.template_id(), 1);
+  inserted.set_suspended(appear == kSuspendingMobAppear);
   users.Broadcast(net::packets::mob_pool::MobEnterField(inserted, appear));
   if (!users.empty()) {
     SetController(inserted, users.users().front());
@@ -379,6 +387,11 @@ void MobPool::Remove(const ObjectId object_id,
     }
   }
   users.Broadcast(net::packets::mob_pool::MobLeaveField(object_id, leave_type));
+  if (mob->mob_template().hp_tag_color() != 0) {
+    users.Broadcast(net::packets::field::FieldEffectMobHpTag(
+        net::packets::mob_pool::MobHpTagOf(
+            *mob, net::packets::mob_pool::kHiddenMobHpTag)));
+  }
   mobs_.Erase(object_id);
 }
 
@@ -403,8 +416,8 @@ void MobPool::CountAlive(const int32_t template_id, const int32_t delta) {
 
 void MobPool::SendEnterField(const user::User& user) const {
   for (const mob::Mob& mob : mobs_.objects()) {
-    user.socket().SendPacket(net::packets::mob_pool::MobEnterField(
-        mob, mob::MobAppearType::kNormal));
+    user.socket().SendPacket(
+        net::packets::mob_pool::MobEnterField(mob, LateEntryMobAppear(mob)));
   }
 }
 

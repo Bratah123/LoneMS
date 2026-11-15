@@ -116,6 +116,16 @@ OutPacket FieldEffectBlind(const FieldBlind& blind) {
   return packet;
 }
 
+OutPacket FieldEffectMobHpTag(const MobHpTag& tag) {
+  OutPacket packet = FieldEffect(FieldEffectType::kMobHpTag);
+  packet.Encode4(static_cast<uint32_t>(tag.template_id));
+  packet.Encode4(static_cast<uint32_t>(tag.hp));
+  packet.Encode4(static_cast<uint32_t>(tag.max_hp));
+  packet.Encode1(tag.tag_color);
+  packet.Encode1(tag.tag_bgcolor);
+  return packet;
+}
+
 OutPacket ChatLetClientConnect(const uint32_t character_id) {
   OutPacket packet(opcode::Server::kChatLetClientConnect);
   packet.Encode4(character_id);
