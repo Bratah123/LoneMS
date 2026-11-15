@@ -231,6 +231,10 @@ struct EquipStatTotals {
                             const item::ItemSlotEquip& equip, int16_t part,
                             bool cash);
 
+// CItemInfo::IsUnchangeable 0x956510 bag item for the empty shield slot
+[[nodiscard]] std::optional<int32_t> FindBaggedUnchangeableShield(
+    const character::CharacterData& character);
+
 }  // namespace lonems::game::inventory
 
 #endif  // LONEMS_GAME_INVENTORY_INVENTORY_H_

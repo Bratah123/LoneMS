@@ -539,35 +539,12 @@ void ToggleRealign(user::User& user, const wz::SkillEntry& skill,
   user.SetTemporaryStat(std::span(&entry, 1));
 }
 
-bool IsUnchangeableShield(const int32_t item_id,
-                          const character::Gender gender) {
-  const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);
-  return item != nullptr && item->unchangeable() != 0 &&
-         inventory::IsCorrectBodyPart(
-             item_id, std::to_underlying(item::BodyPart::kShield), gender,
-             false);
-}
-
 // A dragon soul given before the server wore it, which the client never can
 void WearBaggedDragonSoul(user::User& user) {
-  const inventory::Inventory& equips =
-      user.character_data().inventory(inventory::InventoryType::kEquip);
-  if (equips.Find(static_cast<int16_t>(
-          -std::to_underlying(item::BodyPart::kShield))) != nullptr) {
-    return;
-  }
-  const auto gender = static_cast<character::Gender>(
-      user.character_data().character_stat().gender);
-  int32_t soul = 0;
-  equips.ForEachItem([&](const inventory::InventoryItem& slot) {
-    const int32_t item_id = item::Base(slot.item).item_id;
-    if (soul == 0 && slot.position > 0 &&
-        IsUnchangeableShield(item_id, gender)) {
-      soul = item_id;
-    }
-  });
-  if (soul != 0 && !user.WearEquip(soul)) {
-    util::LogWarn("[Kaiser] {} could not wear {}", user.character_id(), soul);
+  const std::optional<int32_t> soul =
+      inventory::FindBaggedUnchangeableShield(user.character_data());
+  if (soul && !user.WearEquip(*soul)) {
+    util::LogWarn("[Kaiser] {} could not wear {}", user.character_id(), *soul);
   }
 }
 

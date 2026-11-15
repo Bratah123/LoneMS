@@ -26,6 +26,7 @@
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "wz/item_info.h"
 #include "wz/mob_info.h"
 #include "wz/skill_info.h"
@@ -43,6 +44,19 @@ constexpr int32_t kDieAiType = 1;
 constexpr int32_t kNoMasterySkill = 0;
 // SecondaryStat::GetPAD 0xD0C610: bShieldEquiped 0 from PDamageForSvM 0xD2B272
 constexpr bool kSummonedShieldEquipped = false;
+// The most SG-88 key taps the replay tries, a turbo key in its 2790 ms
+constexpr int32_t kGiantRobotMaxChargeTaps = 60;
+// 0x1505FD8 sets +0xBC1C to 1 on a siege key press, which SG-88 inherits
+constexpr int32_t kSiegeKeyCharge = 1;
+
+bool IsManualSummonedAttack(const summoned::Summoned& summoned) {
+  return summoned.type().assist_type == AssistType::kAttackManual;
+}
+
+// TryDoingAttackManual 0xD5B905 adds CUserLocal+0xBC1C percent to the rate
+int32_t GetChargedSummonedRate(const int32_t rate, const int32_t charge) {
+  return rate + (rate * charge / util::kPercent32);
+}
 
 // CSummoned::Update 0xD63A60 sends every die attack by TryDoingAttack(1)
 bool IsReplayedDieAttack(const summoned::Summoned& summoned,
@@ -71,6 +85,9 @@ bool IsReplayedSummonedAttack(const summoned::Summoned& summoned,
   const AssistType assist = summoned.type().assist_type;
   if (assist == AssistType::kAttackEx) {
     return summoned::IsTargetMobAttackSummonedSkill(summoned.skill_id());
+  }
+  if (assist == AssistType::kAttackManual) {
+    return !IsBMageSummonedDeathSkill(summoned.skill_id());
   }
   const bool shock = assist == AssistType::kHeal && shock_skill != 0;
   if (assist != AssistType::kAttack && !shock) {
@@ -184,10 +201,11 @@ SummonedReplayInput MakeSummonedReplayInput(
   const bool die_attack = IsReplayedDieAttack(summoned, request);
   input.magic = IsMagicSummonedAttack(
       skill_id, die_attack ? kDieAiType : kOwnAttackAiType, job);
-  // AttackToTargetMob 0xD5A156 has no 0x95C9F0 step after its lines
+  // AttackToTargetMob 0xD5A156 and TryDoingAttackManual skip the 0x95C9F0 step
   input.upgrades_first_line =
       !IsTeslaTriangleAttack(summoned, request) &&
-      !summoned::IsTargetMobAttackSummonedSkill(skill_id);
+      !summoned::IsTargetMobAttackSummonedSkill(skill_id) &&
+      !IsManualSummonedAttack(summoned);
   input.user = MakeCalcDamageUser(character, basic, secondary, psd, temporary,
                                   skill_id, weapon.weapon_type);
   input.user.skills = &skills;
@@ -202,6 +220,13 @@ SummonedReplayInput MakeSummonedReplayInput(
                    input.attack.dragon_fury);
   input.skill = MakeCalcDamageSkill(wz::SkillInfo::Get().GetSkill(skill_id),
                                     summoned.skill_level());
+  if (IsManualSummonedAttack(summoned) &&
+      skill_id ==
+          skill::SkillIdValue(skill::SkillId::kMechanic4GiantRobotSg88)) {
+    input.charge_step = input.skill.data.x();
+    input.max_charge =
+        kSiegeKeyCharge + (input.charge_step * kGiantRobotMaxChargeTaps);
+  }
   input.attack.weapon_type = weapon.weapon_type;
   input.attack.star_force_class = session.star_force_class;
   input.attack.lines = request.hit_count;
@@ -381,6 +406,33 @@ void SummonedDamageReplay::Draw(const summoned::SummonedAttackRequest& request,
 }
 
 bool SummonedDamageReplay::Match(
+    const SummonedReplayInput& input,
+    const std::span<const CalcDamageRandoms> blocks, const size_t lines,
+    const std::span<const ReplayTarget* const> checks) {
+  if (MatchSummonedLines(input, blocks, lines, checks)) {
+    return true;
+  }
+  if (input.charge_step <= 0) {
+    return false;
+  }
+  SummonedReplayInput charged = input;
+  for (const int32_t start : {0, kSiegeKeyCharge}) {
+    for (int32_t charge = start; charge <= input.max_charge;
+         charge += input.charge_step) {
+      if (charge == 0) {
+        continue;
+      }
+      charged.summoned.damage_rate =
+          GetChargedSummonedRate(input.summoned.damage_rate, charge);
+      if (MatchSummonedLines(charged, blocks, lines, checks)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+bool SummonedDamageReplay::MatchSummonedLines(
     const SummonedReplayInput& input,
     const std::span<const CalcDamageRandoms> blocks, const size_t lines,
     const std::span<const ReplayTarget* const> checks) {

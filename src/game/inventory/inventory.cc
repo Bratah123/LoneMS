@@ -532,13 +532,13 @@ bool IsAbleToEquipSpecialJob(const int32_t job, const int32_t item_id) {
 }  // namespace
 
 bool IsTwoHandWeapon(const int32_t item_id) {
-  const auto type = static_cast<int32_t>(character::GetWeaponType(item_id));
-  return (type >= static_cast<int32_t>(WeaponType::kThSword) &&
-          type <= static_cast<int32_t>(WeaponType::kHandCannon)) ||
-         type == static_cast<int32_t>(WeaponType::kKatana) ||
-         type == static_cast<int32_t>(WeaponType::kFan) ||
-         type == static_cast<int32_t>(WeaponType::kBigSword) ||
-         type == static_cast<int32_t>(WeaponType::kLongSword);
+  const auto type = std::to_underlying(character::GetWeaponType(item_id));
+  return (type >= std::to_underlying(WeaponType::kThSword) &&
+          type <= std::to_underlying(WeaponType::kHandCannon)) ||
+         type == std::to_underlying(WeaponType::kKatana) ||
+         type == std::to_underlying(WeaponType::kFan) ||
+         type == std::to_underlying(WeaponType::kBigSword) ||
+         type == std::to_underlying(WeaponType::kLongSword);
 }
 
 bool IsCorrectBodyPart(const int32_t item_id, const int16_t part,
@@ -621,8 +621,8 @@ bool IsCorrectBodyPart(const int32_t item_id, const int16_t part,
     case EquipCategory::kMachineHeart:
       return OneOf(part, {kMachineHeart, kEmblem});
     case EquipCategory::kBits:
-      return part >= static_cast<int16_t>(kBits) &&
-             part <= static_cast<int16_t>(kBitsLast);
+      return part >= std::to_underlying(kBits) &&
+             part <= std::to_underlying(kBitsLast);
     case EquipCategory::kPetEquip:
       return OneOf(part, {kPetWear, kPetWear2, kPetWear3});
     case EquipCategory::kMonsterBattleCap:
@@ -723,7 +723,7 @@ bool IsAbleToEquip(const wz::EquipItem& item, const item::ItemSlotEquip& equip,
     return false;
   }
   EquipCheck checked = check;
-  if (IsCorrectBodyPart(item_id, static_cast<int16_t>(BodyPart::kPetWear),
+  if (IsCorrectBodyPart(item_id, std::to_underlying(BodyPart::kPetWear),
                         check.gender, false)) {
     if (check.pet == nullptr || !wz::ItemInfo::Get().IsItemSuitedForPet(
                                     item_id, check.pet->base.item_id)) {
@@ -831,7 +831,7 @@ bool CanEquip(const character::CharacterData& character,
   const Inventory& equipped = character.inventory(InventoryType::kEquip);
   const auto equipped_id = [&](const BodyPart body_part) {
     const InventoryItem* slot =
-        equipped.Find(static_cast<int16_t>(-static_cast<int16_t>(body_part)));
+        equipped.Find(static_cast<int16_t>(-std::to_underlying(body_part)));
     return slot != nullptr ? item::Base(slot->item).item_id : 0;
   };
   // EquipHelper::WearEquipItem 0x713670 checks the android's parts as either
@@ -854,6 +854,30 @@ bool CanEquip(const character::CharacterData& character,
       .machine_heart_item_id = equipped_id(BodyPart::kMachineHeart),
       .position = cash || android_costume ? part : kNormalEquipCheckPosition};
   return IsAbleToEquip(item, equip, check);
+}
+
+std::optional<int32_t> FindBaggedUnchangeableShield(
+    const character::CharacterData& character) {
+  const auto shield = std::to_underlying(BodyPart::kShield);
+  const Inventory& equips = character.inventory(InventoryType::kEquip);
+  if (equips.Find(static_cast<int16_t>(-shield)) != nullptr) {
+    return std::nullopt;
+  }
+  const auto gender =
+      static_cast<character::Gender>(character.character_stat().gender);
+  std::optional<int32_t> found;
+  equips.ForEachItem([&](const InventoryItem& slot) {
+    const int32_t item_id = item::Base(slot.item).item_id;
+    if (found || slot.position <= 0) {
+      return;
+    }
+    const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);
+    if (item != nullptr && item->unchangeable() != 0 &&
+        IsCorrectBodyPart(item_id, shield, gender, false)) {
+      found = item_id;
+    }
+  });
+  return found;
 }
 
 }  // namespace lonems::game::inventory

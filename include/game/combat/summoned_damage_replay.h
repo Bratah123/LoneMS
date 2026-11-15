@@ -75,6 +75,10 @@ struct SummonedReplayInput {
   const stat::EquipUpgradeCounts* equip_upgrade = nullptr;
   // TryDoingAttack calls 0x95C9F0 at 0xD580C2, the Tesla sender 0xD5D830 not
   bool upgrades_first_line = true;
+  // HandleCtrlKeyDown 0x1505FE7: each key tap adds x to CUserLocal+0xBC1C
+  int32_t charge_step = 0;
+  // The highest CUserLocal+0xBC1C percent tried, 0 when there is no charge
+  int32_t max_charge = 0;
   // Why no target of this attack is replayed, kExact when they may be
   CalcDamageSupport support = CalcDamageSupport::kExact;
   // The mob the owner's GuidedBullet marked before, tried after a mismatch
@@ -155,6 +159,11 @@ class SummonedDamageReplay {
                                   std::span<const CalcDamageRandoms> blocks,
                                   size_t lines,
                                   std::span<const ReplayTarget* const> checks);
+  // Match at the input's own rate, with no charge tried
+  [[nodiscard]] static bool MatchSummonedLines(
+      const SummonedReplayInput& input,
+      std::span<const CalcDamageRandoms> blocks, size_t lines,
+      std::span<const ReplayTarget* const> checks);
   void DrawBlock(CalcDamageRandoms& randoms);
   [[nodiscard]] const Rand32& HistoryAt(size_t age) const;
   void Search(const SummonedAttackDraws& draws,
