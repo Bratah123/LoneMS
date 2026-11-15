@@ -281,6 +281,13 @@ class Mob {
     return *template_;
   }
   void ApplyForcedStat(const wz::MobTemplate& mob_template);
+  // A template only this mob and its split dummy use, sent as forced stats
+  void SetOwnedTemplate(std::shared_ptr<const wz::MobTemplate> owned);
+  // Null while the mob reads a shared WZ or channel template
+  [[nodiscard]] const std::shared_ptr<const wz::MobTemplate>& owned_template()
+      const {
+    return owned_template_;
+  }
   [[nodiscard]] int32_t maple_point_reward() const {
     return maple_point_reward_;
   }
@@ -493,6 +500,7 @@ class Mob {
   void ClearTrailerData(MobStatFlag stat);
 
   const wz::MobTemplate* template_;
+  std::shared_ptr<const wz::MobTemplate> owned_template_;
   uint32_t object_id_ = 0;
   uint32_t gen_index_;
   int16_t x_;
@@ -557,6 +565,10 @@ class Mob {
   std::unique_ptr<MobBehavior> behavior_;
   std::unique_ptr<DamageSharingInfo> damage_sharing_info_;
 };
+
+// A copy of stat whose skills are its own followed by extra, up to the slots
+[[nodiscard]] std::shared_ptr<const wz::MobTemplate> MakeOwnedMobTemplate(
+    const wz::MobTemplate& stat, std::span<const wz::MobSkillInfo> extra);
 
 // What the user's hits by the mob's attack divide by, 0 for none
 [[nodiscard]] DamageShareCounts GetDamageShareCounts(const Mob& mob,

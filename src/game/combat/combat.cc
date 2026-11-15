@@ -1437,6 +1437,12 @@ bool IsNewFlyingAttackSkill(const int32_t skill_id, const AttackType type) {
           skill::SkillIdValue(skill::SkillId::kSoulFighter4ImpalingRaysDummy)) {
     return true;
   }
+  // The hawk's 0x151F990 sends it as CP 105 on its own, during Fly
+  if (type == AttackType::kMelee &&
+      skill_id ==
+          skill::SkillIdValue(skill::SkillId::kBeastTamer3DefensiveFormation)) {
+    return true;
+  }
   return Contains(kNewFlyingAttackSkills, skill_id);
 }
 

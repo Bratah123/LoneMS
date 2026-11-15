@@ -145,10 +145,19 @@ LONEMS_SCRIPT_METHOD(Quest, forceStart,
 LONEMS_SCRIPT_METHOD(Quest, forceComplete,
                      "(self, npc: number?, selection: number?) -> boolean") {
   if (wz::QuestInfo::Get().GetQuest(self.quest_id) == nullptr) {
-    ConversationUser(args.state()).CompleteRecordOnlyQuest(self.quest_id);
+    ConversationUser(args.state()).CompleteQuestWithoutAct(self.quest_id);
     return args.Return(true);
   }
   return args.Return(RunAct(self, args, false, true));
+}
+
+// For a quest whose Quest.wz act cannot run as written. False unless started
+LONEMS_SCRIPT_METHOD(Quest, completeWithoutAct, "(self) -> boolean") {
+  if (GetQuestState(Character(args), self.quest_id) != QuestState::kStarted) {
+    return args.Return(false);
+  }
+  ConversationUser(args.state()).CompleteQuestWithoutAct(self.quest_id);
+  return args.Return(true);
 }
 
 LONEMS_SCRIPT_METHOD(Quest, forfeit, "(self) -> boolean") {

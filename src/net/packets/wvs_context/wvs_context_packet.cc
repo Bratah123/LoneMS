@@ -1,12 +1,16 @@
 #include "net/packets/wvs_context/wvs_context_packet.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
+#include <limits>
 #include <string_view>
+#include <utility>
 
 #include "game/character/character_records.h"
 #include "game/character/character_stat.h"
 #include "game/constants/map_transfer_constants.h"
+#include "game/mob/elite_mob/elite_stage.h"
 #include "game/skill/instance_table.h"
 #include "game/stat/basic_stat.h"
 #include "net/opcodes.h"
@@ -174,6 +178,32 @@ OutPacket UpdateGmBoard(const int32_t index, const std::string_view url) {
   OutPacket packet(opcode::Server::kUpdateGMBoard);
   packet.Encode4(static_cast<uint32_t>(index));
   packet.EncodeStr(url);
+  return packet;
+}
+
+OutPacket EliteMobWmi(const game::mob::EliteMobNoticeMode mode,
+                      const int32_t field_id, const int32_t template_id,
+                      const std::chrono::milliseconds duration) {
+  OutPacket packet(opcode::Server::kEliteMobWMI);
+  packet.Encode1(std::to_underlying(mode));
+  packet.Encode4(static_cast<uint32_t>(field_id));
+  if (mode != game::mob::EliteMobNoticeMode::kRemove) {
+    packet.Encode4(static_cast<uint32_t>(template_id));
+    packet.Encode4(static_cast<uint32_t>(std::clamp<int64_t>(
+        duration.count(), 0, std::numeric_limits<int32_t>::max())));
+  }
+  return packet;
+}
+
+OutPacket WeatherEffectNotice(const std::string_view text, const int32_t type,
+                              const std::chrono::milliseconds duration,
+                              const bool forced) {
+  OutPacket packet(opcode::Server::kWeatherEffectNotice);
+  packet.EncodeStr(text);
+  packet.Encode4(static_cast<uint32_t>(type));
+  packet.Encode4(static_cast<uint32_t>(std::clamp<int64_t>(
+      duration.count(), 0, std::numeric_limits<int32_t>::max())));
+  packet.Encode1(forced ? 1 : 0);
   return packet;
 }
 

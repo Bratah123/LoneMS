@@ -1,10 +1,12 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <utility>
 
 #include "game/inventory/inventory.h"
 #include "game/job/job.h"
+#include "game/skill/beast_tamer/beast_tamer.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
@@ -58,12 +60,15 @@ void OnFuncKeyMappedChanged(user::User& client, net::InPacket& packet) {
   if (packet.failed()) {
     return;
   }
-  const bool beast_tamer =
-      game::job::IsBeastTamerJob(client.character_data().character_stat().job);
+  // SaveFuncKeyMap 0x8BAE50 writes into layout[GetBeastTamerAnimalMode]
+  const std::optional<size_t> layout =
+      game::job::IsBeastTamerJob(client.character_data().character_stat().job)
+          ? std::optional<size_t>(std::to_underlying(
+                game::skill::GetBeastTamerMode(client.temporary_stats())))
+          : std::nullopt;
   user::FuncKeyMappedMan& man = client.mutable_key_mapped().func_key_mapped_man;
   for (uint32_t index = 0; index < count; ++index) {
-    man.SetFuncKeyMapped(changes[index].key, changes[index].mapped,
-                         beast_tamer);
+    man.SetFuncKeyMapped(changes[index].key, changes[index].mapped, layout);
   }
   client.MarkDirty();
 }

@@ -91,12 +91,12 @@ inline constexpr int32_t kMaxIceStacks = 5;
 inline constexpr std::chrono::milliseconds kFlameHazeMistWindow{1500};
 // How far a forced Poison Mist point may lie from the user or a hit mob
 inline constexpr int32_t kForcedMistSlack = 200;
-// The most firewall rects one CP 146 may create
-inline constexpr size_t kMaxIgniteRects = 8;
-// A CP 146 counts only this soon after the fire attack it follows
-inline constexpr std::chrono::milliseconds kIgniteRequestWindow{1500};
-// How far a firewall rect may lie from a mob the fire attack hit
-inline constexpr int32_t kIgniteRectSlack = 120;
+// The most area rects one CP 146 may create
+inline constexpr size_t kMaxAreaDotRects = 8;
+// A CP 146 counts only this soon after the attack it follows
+inline constexpr std::chrono::milliseconds kAreaDotRequestWindow{1500};
+// How far a CP 146 rect may lie outside its attack's box
+inline constexpr int32_t kAreaDotRequestRectSlack = 120;
 // Affected areas apply their effect to mobs inside this often
 inline constexpr std::chrono::seconds kAreaTick{1};
 // The most affected areas one field holds, so its tick stays short

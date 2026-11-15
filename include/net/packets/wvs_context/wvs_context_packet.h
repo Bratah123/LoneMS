@@ -1,12 +1,14 @@
 #ifndef LONEMS_NET_PACKETS_WVS_CONTEXT_WVS_CONTEXT_PACKET_H_
 #define LONEMS_NET_PACKETS_WVS_CONTEXT_WVS_CONTEXT_PACKET_H_
 
+#include <chrono>
 #include <cstdint>
 #include <optional>
 #include <string_view>
 
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
+#include "game/mob/elite_mob/elite_stage.h"
 #include "game/skill/instance_table.h"
 #include "game/stat/basic_stat.h"
 #include "net/packet.h"
@@ -107,6 +109,16 @@ struct StatChangedExtra {
 
 // Opens the letter when index is above the client's CConfig+200
 [[nodiscard]] OutPacket UpdateGmBoard(int32_t index, std::string_view url);
+
+// LP 317 CWvsContext::OnEliteMobWMI 0x16AF170: mode 1 sends no template
+[[nodiscard]] OutPacket EliteMobWmi(game::mob::EliteMobNoticeMode mode,
+                                    int32_t field_id, int32_t template_id,
+                                    std::chrono::milliseconds duration);
+
+// LP 186 CWvsContext::OnWeatherEffectNotice 0x1687C00
+[[nodiscard]] OutPacket WeatherEffectNotice(std::string_view text, int32_t type,
+                                            std::chrono::milliseconds duration,
+                                            bool forced);
 
 }  // namespace lonems::net::packets::wvs_context
 

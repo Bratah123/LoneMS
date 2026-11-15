@@ -74,6 +74,21 @@ void UpsertSorted(std::vector<Record>& records, Record record) {
 inline constexpr int32_t kZeroBetaDefaultFace = 21290;
 inline constexpr int32_t kZeroBetaDefaultHair = 37623;
 
+// AvatarLook::LoadBeastTamerEarTail 0x6CF820: QuestEx 59300 holds ear and tail
+inline constexpr uint16_t kBeastTamerLookQuestId = 59300;
+// 0x6CF820 -> AvatarLook +611, CUser+795 draws the ear layer while nonzero
+inline constexpr std::string_view kBeastTamerEarKey = "bEar";
+// 0x6CF820 -> AvatarLook +615, CUser+799 draws the tail layer while nonzero
+inline constexpr std::string_view kBeastTamerTailKey = "bTail";
+// 0x6CF820 -> AvatarLook +619, the Item/Cash/0501.img ear effect it draws
+inline constexpr std::string_view kBeastTamerEarIdKey = "EarID";
+// 0x6CF820 -> AvatarLook +623, the Item/Cash/0501.img tail effect it draws
+inline constexpr std::string_view kBeastTamerTailIdKey = "TailID";
+// 0x6CF820 atoi of bEar / bTail: nonzero draws the part
+inline constexpr std::string_view kBeastTamerPartShown = "1";
+// 0x6CF820 atoi of bEar / bTail: 0 removes the part's layer
+inline constexpr std::string_view kBeastTamerPartHidden = "0";
+
 // CharacterData::Decode 0x6D0CF0 mask: the block each bit gates
 namespace dbchar {
 inline constexpr uint64_t kCharacter = 0x1;

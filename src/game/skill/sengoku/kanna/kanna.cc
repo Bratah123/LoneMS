@@ -66,7 +66,7 @@ void RepairKannaMarkerQuest(user::User& user) {
   if (quest::GetQuestState(user.character_data(),
                            constants::kKannaMarkerQuest) !=
       quest::QuestState::kComplete) {
-    user.CompleteRecordOnlyQuest(constants::kKannaMarkerQuest);
+    user.CompleteQuestWithoutAct(constants::kKannaMarkerQuest);
   }
 }
 

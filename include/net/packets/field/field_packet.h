@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "game/field/quick_move/quick_move.h"
+#include "game/mob/elite_mob/elite_stage.h"
 #include "net/packet.h"
 
 namespace lonems::game::combat {
@@ -40,6 +41,10 @@ struct ObtacleAtomInfo {
 
 // CField::OnClearObtacle 0x7F6B70 (LP 416) reads no body
 [[nodiscard]] OutPacket ObtacleAtomClear();
+
+// LP 433 CField::OnEliteState 0x7A8E60: BGM for stage 2, BGM and back for 3
+[[nodiscard]] OutPacket EliteState(game::mob::EliteStage stage, bool skip_popup,
+                                   std::string_view bgm, std::string_view back);
 
 // CField::OnGroupMessage nType, the same value CP 316 sends
 enum class GroupMessageType : uint8_t {

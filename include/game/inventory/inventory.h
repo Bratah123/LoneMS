@@ -202,6 +202,9 @@ struct EquipCheck {
 [[nodiscard]] bool ChecksEquipStats(int32_t job);
 // The reqJob / reqRace part of IsAbleToEquipStat 0x98B1F0 alone
 [[nodiscard]] bool IsJobAllowed(int32_t job, const wz::ItemTemplate& item);
+// is_matched_itemid_gender 0x581FB0
+[[nodiscard]] bool IsMatchedItemIdGender(int32_t item_id,
+                                         character::Gender gender);
 
 // CharacterData::FindActivePetItemSlotPosition 0x5B5300: the first pet in
 // cash slots 1 to the slot count with nActiveState index + 1

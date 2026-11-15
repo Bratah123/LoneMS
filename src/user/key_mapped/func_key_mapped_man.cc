@@ -1,11 +1,14 @@
 #include "user/key_mapped/func_key_mapped_man.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 
+#include "game/skill/skill_id.h"
 #include "net/packet.h"
 
 namespace lonems::user {
@@ -212,12 +215,13 @@ bool IsKnownFuncKeyType(const uint8_t type) {
   return type <= static_cast<uint8_t>(FuncKeyType::kMacro);
 }
 
-void FuncKeyMappedMan::SetFuncKeyMapped(const size_t key,
-                                        const FuncKeyMapped& mapped,
-                                        const bool beast_tamer) {
+void FuncKeyMappedMan::SetFuncKeyMapped(
+    const size_t key, const FuncKeyMapped& mapped,
+    const std::optional<size_t> beast_tamer_layout) {
   const FuncKeyMapped old = func_key_mapped[key];
   func_key_mapped[key] = mapped;
-  if (!beast_tamer) {
+  if (!beast_tamer_layout ||
+      *beast_tamer_layout >= kBeastTamerFuncKeyLayoutCount) {
     return;
   }
   // SaveFuncKeyMap 0x8BB033 copies only non-skill, non-macro keys to layouts
@@ -227,12 +231,39 @@ void FuncKeyMappedMan::SetFuncKeyMapped(const size_t key,
   };
   for (size_t index = 0; index < kBeastTamerFuncKeyLayoutCount; ++index) {
     FuncKeyMap& layout = beast_tamer_func_key_mapped[index];
-    if (is_shared(mapped.type) ||
+    if (index == *beast_tamer_layout || is_shared(mapped.type) ||
         (is_shared(old.type) && mapped.type == FuncKeyType::kNone)) {
       layout[key] = mapped;
     } else if (is_shared(old.type)) {
       layout[key].type = FuncKeyType::kNone;
     }
+  }
+}
+
+void FuncKeyMappedMan::ApplyBeastTamerLayout(const size_t layout) {
+  if (layout >= kBeastTamerFuncKeyLayoutCount) {
+    return;
+  }
+  func_key_mapped = beast_tamer_func_key_mapped[layout];
+  const FuncKeyMapped critter_select{
+      .type = FuncKeyType::kSkill,
+      .id = game::skill::SkillIdValue(
+          game::skill::SkillId::kBeastTamerJrCritterSelect)};
+  if (std::ranges::contains(func_key_mapped, critter_select) ||
+      func_key_mapped[kCritterSelectKey].type != FuncKeyType::kNone) {
+    return;
+  }
+  SetFuncKeyMapped(kCritterSelectKey, critter_select, layout);
+}
+
+void FuncKeyMappedMan::MapCritterSelect() {
+  const FuncKeyMapped critter_select{
+      .type = FuncKeyType::kSkill,
+      .id = game::skill::SkillIdValue(
+          game::skill::SkillId::kBeastTamerJrCritterSelect)};
+  func_key_mapped[kCritterSelectKey] = critter_select;
+  for (size_t layout = 0; layout < kBeastTamerFuncKeyLayoutCount; ++layout) {
+    beast_tamer_func_key_mapped[layout][kCritterSelectKey] = critter_select;
   }
 }
 

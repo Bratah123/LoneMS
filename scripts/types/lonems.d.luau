@@ -25,6 +25,7 @@ declare class Field
     function npcMove(self, objectId: number, direction: string, distance: number, speed: number): boolean
     function npcResetAction(self, objectId: number): boolean
     function npcShow(self, objectId: number, view: boolean, nameTag: boolean?): boolean
+    function removeMobs(self, mobId: number): number
     function removeNpc(self, objectId: number): boolean
     function signalEncounter(self, signal: number): boolean
     function spawnMobs(self, mobId: number, x: number, y: number, count: number?): { number }
@@ -137,6 +138,7 @@ declare class Quest
     function canComplete(self, npc: number?): boolean
     function canStart(self, npc: number?): boolean
     function complete(self, npc: number?, selection: number?): boolean
+    function completeWithoutAct(self): boolean
     function forceComplete(self, npc: number?, selection: number?): boolean
     function forceStart(self, npc: number?, selection: number?): boolean
     function forfeit(self): boolean
@@ -242,6 +244,7 @@ declare class User
     function gainMoney(self, amount: number, showMessage: boolean?): boolean
     function gainMp(self, amount: number): ()
     function gainPetTameness(self, slot: number, amount: number): boolean
+    function gainRandomEquip(self, kind: string, levelSpan: number?): boolean
     function gainSp(self, amount: number, showMessage: boolean?): boolean
     function gainStr(self, amount: number): boolean
     function gainWp(self, amount: number): boolean

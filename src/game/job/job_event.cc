@@ -73,6 +73,8 @@ std::string_view JobEventName(const JobEvent event) {
       return "kEnterField";
     case JobEvent::kDeath:
       return "kDeath";
+    case JobEvent::kExpGained:
+      return "kExpGained";
     case JobEvent::kCount:
       break;
   }

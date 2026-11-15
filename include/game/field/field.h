@@ -30,6 +30,7 @@
 #include "game/field/pool/town_portal_pool.h"
 #include "game/field/pool/user_pool.h"
 #include "game/mini_room/mini_room_pool.h"
+#include "game/mob/elite_mob/elite_mob.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
 #include "game/mob/seperate_soul.h"
@@ -58,6 +59,8 @@ struct FieldChannel {
   std::shared_ptr<const FieldDataInfo> field_data;
   util::Rng* rng = nullptr;
   BroadcastQueue* broadcast_queue = nullptr;
+  // The channel's LP 317 world map notices of live elite bosses
+  mob::EliteBossBoard* elite_boss_board = nullptr;
 };
 
 // A CP 641 MobMove request, decoded by the handler
@@ -144,6 +147,12 @@ struct DeadMob {
   std::chrono::milliseconds hit_delay{};
   // Mob::GetRewardBonusRate at the death, added to its EXP and drop chances
   int32_t reward_bonus_r = 0;
+  // Keeps an owned mob_template alive past the mob's removal
+  std::shared_ptr<const wz::MobTemplate> owned_template;
+  uint32_t gen_index = kNoMobGen;
+  int16_t foothold = 0;
+  int32_t elite_grade = mob::kNotElite;
+  mob::EliteType elite_type = mob::EliteType::kNone;
 };
 
 // Client CField
@@ -193,6 +202,25 @@ class Field {
     return !town_portal_pool_.empty();
   }
   void UpdateTownPortals(FieldClock::time_point now);
+  // A live elite boss or a bonus stage keeps an empty field loaded
+  [[nodiscard]] bool has_elite_activity() const;
+  // The boss deadline and the bonus stage end, for an empty field
+  void UpdateEliteWhileEmpty(FieldClock::time_point now);
+  [[nodiscard]] const mob::FieldEliteState& elite_state() const {
+    return elite_state_;
+  }
+  // !elite: an elite of the template at the floor under (x, y), next tick
+  [[nodiscard]] bool QueueElite(int32_t template_id, int32_t x, int32_t y,
+                                std::optional<int32_t> grade,
+                                FieldClock::time_point now);
+  // !elite: the boss as the next elite kill of the template would queue it
+  [[nodiscard]] bool QueueEliteBoss(int32_t base_template_id, int32_t x,
+                                    int32_t y);
+  void SetEliteKills(int32_t kills) { elite_state_.set_kills(kills); }
+  // !elite bonus: stage 3 now, whatever the stage was
+  void StartEliteBonusStage(FieldClock::time_point now);
+  // Stage 0: the boss and the falling items leave
+  void EndEliteStage(FieldClock::time_point now);
   [[nodiscard]] FieldClock::time_point empty_since() const {
     return empty_since_;
   }
@@ -500,6 +528,25 @@ class Field {
   // Splits the mesos evenly with the user's party members in this field
   [[nodiscard]] bool PickUpPartyMoney(user::User& user, int32_t meso,
                                       bool by_user);
+  // A shared hunting field of plain mobs, no town and no instance
+  void InitEliteState();
+  // The elite roll of an ordinary kill, the tally of an elite, the boss end
+  void OnEliteMobDead(const DeadMob& mob, FieldClock::time_point now);
+  // Pending elites and boss, the boss deadline and the bonus stage waves
+  void UpdateElite(FieldClock::time_point now);
+  void SpawnPendingElites();
+  void SpawnPendingEliteBoss(FieldClock::time_point now);
+  void UpdateEliteBonusStage(FieldClock::time_point now);
+  void SpawnSkyDrop(FieldClock::time_point now);
+  [[nodiscard]] size_t CountLiveElites() const;
+  // LP 433 to the field, the popup played
+  void BroadcastEliteStage() const;
+  // LP 433 to one user entering mid stage, the popup skipped
+  void SendEliteStage(const user::User& user) const;
+  // A touch on a flowing drop: the sway envelope instead of the landing point
+  [[nodiscard]] const char* CheckFlowingPickUp(
+      const user::User& user, const Drop& drop,
+      const DropPickUpRequest& request, FieldClock::time_point now) const;
   // LP 840 then LP 842 type 2: the kill's soul orb flies to its killer
   void AbsorbSoulOrb(const user::User& killer, const DeadMob& mob,
                      FieldClock::time_point now);
@@ -609,6 +656,7 @@ class Field {
   FieldClock::time_point empty_since_;
   user::User* mob_status_observer_ = nullptr;
   std::optional<FieldClock::time_point> clock_end_;
+  mob::FieldEliteState elite_state_;
 };
 
 }  // namespace lonems::game::field

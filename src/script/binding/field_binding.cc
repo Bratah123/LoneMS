@@ -15,6 +15,7 @@
 #include "game/field/field_instance.h"
 #include "game/field/object_slots.h"
 #include "game/field/pool/npc_pool.h"
+#include "game/mob/mob.h"
 #include "game/npc/npc.h"
 #include "net/packets/field/npc_pool_packet.h"
 #include "script/binding/binding.h"
@@ -114,6 +115,18 @@ LONEMS_SCRIPT_METHOD(Field, clearObstacleAtoms, "(self) -> ()") {
 LONEMS_SCRIPT_METHOD(Field, mobCount, "(self, mobId: number?) -> number") {
   return args.Return(static_cast<int64_t>(
       ResolveLive(self, args).CountMobs(args.OptInt(1, 0))));
+}
+
+// Only one template, as the field may be shared. Returns how many left
+LONEMS_SCRIPT_METHOD(Field, removeMobs, "(self, mobId: number) -> number") {
+  const int32_t template_id = args.CheckInt(1);
+  if (template_id <= 0) {
+    luaL_argerror(args.state(), 2, "mobId must be above 0");
+  }
+  return args.Return(static_cast<int64_t>(
+      ResolveLive(self, args)
+          .RemoveMobs(template_id, game::mob::MobLeaveType::kRemove,
+                      game::field::FieldClock::now())));
 }
 
 LONEMS_SCRIPT_METHOD(Field, startEncounter, "(self) -> boolean") {

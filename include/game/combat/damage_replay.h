@@ -105,6 +105,8 @@ enum class CalcDamageCallSite : uint8_t {
   kJaguar,
   // TryDoingMeleeAttackOnMob 0x1521615: nMobCount 1, star 5, no soul or boss
   kBeastTamerHawk,
+  // 0x151FE85: nMobCount 1, star 5, no soul or boss, tKeyDown 0
+  kBeastTamerHawkMagic,
   // OnSoulBombAttack 0x154516D: star 5, no soul, boss, party or keydown
   kSoulBomb,
   // TryDoingDropTargetAttack 0x152360A: Soul Bomb's literals, rolled nAction
@@ -216,7 +218,7 @@ void AddSkillReplayVariants(const user::User& user, AttackReplayInput& input);
     int32_t weapon_type);
 // The live inputs the server does not hold for an attack, kExact for none
 [[nodiscard]] CalcDamageSupport GetLiveInputSupport(
-    const stat::BasicStat& basic, const stat::PassiveSkillData& psd);
+    const stat::BasicStat& basic);
 
 // The weapon and shield slots as the CalcDamage callers read them
 struct EquippedWeapon {

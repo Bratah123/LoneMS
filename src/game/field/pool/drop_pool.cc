@@ -210,12 +210,31 @@ void DropPool::SendEnterField(const user::User& user,
     if (!drop.IsVisibleTo(user.character_id())) {
       continue;
     }
-    // A shown drop enters landed and pickable, one still waiting falls later
-    const DropEnterType type = drop.IsShown(now) ? DropEnterType::kOnTheFoothold
-                                                 : DropEnterType::kCreate;
+    // A shown drop enters landed, a flow restarts its fall from above
+    const DropEnterType type = drop.IsShown(now) && !drop.is_flowing()
+                                   ? DropEnterType::kOnTheFoothold
+                                   : DropEnterType::kCreate;
     user.socket().SendPacket(net::packets::drop_pool::DropEnterField(
         drop, type, RemainingDelay(drop, now)));
   }
+}
+
+size_t DropPool::RemoveFlowing(const UserPool& users) {
+  size_t removed = 0;
+  // Erase moves the last drop into the hole, which this loop already checked
+  for (size_t i = drops_.size(); i > 0; --i) {
+    const Drop& drop = drops_.objects()[i - 1];
+    if (drop.is_flowing()) {
+      Remove(drop.id, DropLeaveType::kByTimeOut, 0, users);
+      ++removed;
+    }
+  }
+  return removed;
+}
+
+size_t DropPool::CountFlowing() const {
+  return static_cast<size_t>(std::ranges::count_if(
+      drops_.objects(), [](const Drop& drop) { return drop.is_flowing(); }));
 }
 
 void DropPool::Update(const DropClock::time_point now, const UserPool& users) {

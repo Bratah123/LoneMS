@@ -23,6 +23,10 @@ class Field;
 struct AffectedArea;
 }  // namespace lonems::game::field
 
+namespace lonems::game::combat {
+struct AttackTargetResult;
+}  // namespace lonems::game::combat
+
 namespace lonems::game::skill {
 
 // CUserLocal::FindParty 0x1531470 answers this when the caster has no party
@@ -126,6 +130,12 @@ using AffectedAreaTickFunction =
     void (*)(field::Field& field, const field::AffectedArea& area,
              std::chrono::steady_clock::time_point now);
 
+// An accepted attack in a field holding the area, on a copy of the area
+using AffectedAreaAttackFunction = void (*)(
+    field::Field& field, const field::AffectedArea& area, user::User& attacker,
+    std::span<const combat::AttackTargetResult> hits,
+    std::chrono::steady_clock::time_point now);
+
 // Static init only, before FreezeSkillHandlers
 void RegisterSkillHandler(int32_t skill_id, SkillHandlerFunction handler);
 void RegisterSkillCooltime(int32_t skill_id, SkillCooltimeFunction rule);
@@ -135,6 +145,8 @@ void RegisterSkillUseGate(int32_t skill_id, SkillUseGateFunction gate);
 void RegisterHeldSkillUseGate(int32_t reason, SkillUseGateFunction gate);
 void RegisterSkillTick(int32_t skill_id, SkillTickFunction tick);
 void RegisterAffectedAreaTick(int32_t skill_id, AffectedAreaTickFunction tick);
+void RegisterAffectedAreaAttack(int32_t skill_id,
+                                AffectedAreaAttackFunction attack);
 // Sorts every table. False on a duplicate or an id Skill.wz lacks
 [[nodiscard]] bool FreezeSkillHandlers();
 // nullptr when the skill takes the generic path
@@ -147,6 +159,12 @@ void RegisterAffectedAreaTick(int32_t skill_id, AffectedAreaTickFunction tick);
 [[nodiscard]] bool HasHeldSkillUseGates();
 [[nodiscard]] SkillTickFunction FindSkillTick(int32_t skill_id);
 [[nodiscard]] AffectedAreaTickFunction FindAffectedAreaTick(int32_t skill_id);
+[[nodiscard]] AffectedAreaAttackFunction FindAffectedAreaAttack(
+    int32_t skill_id);
+// After an accepted attack's kAttackResolved: each hooked area of the field
+void OnAffectedAreaAttack(field::Field& field, user::User& attacker,
+                          std::span<const combat::AttackTargetResult> hits,
+                          std::chrono::steady_clock::time_point now);
 
 }  // namespace lonems::game::skill
 
@@ -250,5 +268,30 @@ void RegisterAffectedAreaTick(int32_t skill_id, AffectedAreaTickFunction tick);
       [[maybe_unused]] std::chrono::steady_clock::time_point now)
 #define LONEMS_AFFECTED_AREA_TICK(skill_id) \
   LONEMS_AFFECTED_AREA_TICK_IMPL(skill_id, __COUNTER__)
+
+#define LONEMS_AFFECTED_AREA_ATTACK_IMPL(skill_id, counter)             \
+  static void LONEMS_SKILL_HANDLER_CONCAT(LoneMSAreaAttack, counter)(   \
+      ::lonems::game::field::Field & field,                             \
+      const ::lonems::game::field::AffectedArea& area,                  \
+      ::lonems::user::User& attacker,                                   \
+      std::span<const ::lonems::game::combat::AttackTargetResult> hits, \
+      std::chrono::steady_clock::time_point now);                       \
+  [[maybe_unused]] static const bool LONEMS_SKILL_HANDLER_CONCAT(       \
+      kLoneMSAreaAttackRegistered, counter) = [] {                      \
+    ::lonems::game::skill::RegisterAffectedAreaAttack(                  \
+        ::lonems::game::skill::SkillIdValue(skill_id),                  \
+        &LONEMS_SKILL_HANDLER_CONCAT(LoneMSAreaAttack, counter));       \
+    return true;                                                        \
+  }();                                                                  \
+  static void LONEMS_SKILL_HANDLER_CONCAT(LoneMSAreaAttack, counter)(   \
+      [[maybe_unused]] ::lonems::game::field::Field & field,            \
+      [[maybe_unused]] const ::lonems::game::field::AffectedArea& area, \
+      [[maybe_unused]] ::lonems::user::User& attacker,                  \
+      [[maybe_unused]] std::span<                                       \
+          const ::lonems::game::combat::AttackTargetResult>             \
+          hits,                                                         \
+      [[maybe_unused]] std::chrono::steady_clock::time_point now)
+#define LONEMS_AFFECTED_AREA_ATTACK(skill_id) \
+  LONEMS_AFFECTED_AREA_ATTACK_IMPL(skill_id, __COUNTER__)
 
 #endif  // LONEMS_GAME_SKILL_SKILL_HANDLER_H_

@@ -937,7 +937,8 @@ bool IsSingleLineOnNonBossFirst(const AttackType type, const int32_t skill_id) {
 }
 
 bool IsBeastTamerHawkAttackSkill(const int32_t skill_id) {
-  return IsSkill(skill_id, SkillId::kBeastTamer3BabyBombers);
+  return IsAnySkill(skill_id, {SkillId::kBeastTamer3BabyBombers,
+                               SkillId::kBeastTamer3DefensiveFormation});
 }
 
 size_t GetMaxSentAttackHits(const AttackCount& count,

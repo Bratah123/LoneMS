@@ -24,6 +24,7 @@
 #include "game/character/cosmetic/cosmetic.h"
 #include "game/character/level.h"
 #include "game/character/new_character.h"
+#include "game/constants/elite_mob_constants.h"
 #include "game/constants/enchant_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_data.h"
@@ -38,11 +39,14 @@
 #include "game/item/potential.h"
 #include "game/job/job.h"
 #include "game/mini_room/mini_room_pool.h"
+#include "game/mob/elite_mob/elite_mob.h"
+#include "game/mob/elite_mob/elite_stage.h"
 #include "game/mob/mob.h"
 #include "game/monster_book/monster_book.h"
 #include "game/reward/reward.h"
 #include "game/reward_box/reward_box.h"
 #include "game/shop/shop.h"
+#include "game/skill/beast_tamer/beast_tamer.h"
 #include "game/skill/resistance/demon/davenger.h"
 #include "game/skill/resistance/wild_hunter/wild_hunter.h"
 #include "game/skill/resistance/xenon/xenon.h"
@@ -373,6 +377,26 @@ LONEMS_COMMAND("level", kTester, "<level>", "Sets your level, EXP to 0.") {
     return;
   }
   context.Reply("Level set to {}.", *level);
+}
+
+LONEMS_COMMAND("beastmode", kTester, "<0-4>",
+               "Sets your Beast Tamer mode, 0 for none, as its skill does.") {
+  const std::optional<uint8_t> mode =
+      context.args().size() == 1 ? ParseNumber<uint8_t>(context.args()[0])
+                                 : std::nullopt;
+  if (!mode || *mode >= game::skill::kBeastTamerModeCount) {
+    context.Reply("Usage: {}beastmode <0-{}>", kCommandPrefix,
+                  game::skill::kBeastTamerModeCount - 1);
+    return;
+  }
+  user::User& user = context.user();
+  if (!game::job::IsBeastTamerJob(user.character_data().character_stat().job)) {
+    context.Reply("Only a Beast Tamer has an animal mode.");
+    return;
+  }
+  game::skill::SetBeastTamerMode(
+      user, static_cast<game::skill::BeastTamerMode>(*mode));
+  context.Reply("Beast Tamer mode set to {}.", *mode);
 }
 
 LONEMS_COMMAND("soulmp", kTester, "<value>",
@@ -1584,6 +1608,7 @@ constexpr auto kJobNames = std::to_array<JobName>({
     {"hayatobeginner", Job::kHayatoJr},
     {"kannabeginner", Job::kKannaJr},
     {"beasttamerbeginner", Job::kBeastTamerJr},
+    {"beasttamer", Job::kBeastTamer4},
 });
 
 constexpr auto kJobClasses = std::to_array<JobClass>({
@@ -1633,9 +1658,6 @@ constexpr auto kJobClasses = std::to_array<JobClass>({
     {"zero", {Job::kZero1, Job::kZero2, Job::kZero3, Job::kZero4}},
     {"hayato", {Job::kHayato, Job::kHayato2, Job::kHayato3, Job::kHayato4}},
     {"kanna", {Job::kKanna, Job::kKanna2, Job::kKanna3, Job::kKanna4}},
-    {"beasttamer",
-     {Job::kBeastTamer, Job::kBeastTamer2, Job::kBeastTamer3,
-      Job::kBeastTamer4}},
 });
 
 std::string NormalizeJobName(const std::span<const std::string_view> words) {
@@ -2017,6 +2039,97 @@ LONEMS_COMMAND("supply", kAdmin, "<count>",
   game::skill::SetSurplusSupply(user, *count);
   context.Reply("Surplus Supply set to {} of {}.",
                 game::skill::GetSurplusSupply(user), cap);
+}
+
+namespace {
+
+// The template of the live, non-boss mob nearest the user, 0 for none
+int32_t NearestPlainMobTemplate(const user::User& user,
+                                const game::field::Field& field) {
+  int32_t nearest = 0;
+  int64_t nearest_distance = 0;
+  for (const game::mob::Mob& mob : field.mob_pool().mobs()) {
+    if (mob.dead() || mob.IsBossMob()) {
+      continue;
+    }
+    const int64_t dx = mob.x() - user.position().x;
+    const int64_t dy = mob.y() - user.position().y;
+    const int64_t distance = (dx * dx) + (dy * dy);
+    if (nearest == 0 || distance < nearest_distance) {
+      nearest = mob.template_id();
+      nearest_distance = distance;
+    }
+  }
+  return nearest;
+}
+
+}  // namespace
+
+LONEMS_COMMAND("elite", kAdmin,
+               "spawn [grade] | kills <n> | boss | bonus | end | info",
+               "Drives the field's elite mobs, elite boss and bonus stage.") {
+  const std::span<const std::string_view> args = context.args();
+  user::User& user = context.user();
+  game::field::Field* field = user.field();
+  if (args.empty() || field == nullptr) {
+    context.Reply(
+        "Usage: {}elite spawn [0-2] | kills <0-{}> | boss | bonus | "
+        "end | info",
+        kCommandPrefix, game::constants::kEliteBossKillCount - 1);
+    return;
+  }
+  const game::field::FieldClock::time_point now =
+      game::field::FieldClock::now();
+  const std::string_view action = args[0];
+  if (action == "spawn" || action == "boss") {
+    const int32_t template_id = NearestPlainMobTemplate(user, *field);
+    const std::optional<int32_t> grade =
+        args.size() == 2 ? ParseNumber<int32_t>(args[1]) : std::nullopt;
+    const bool queued =
+        template_id != 0 &&
+        (action == "spawn"
+             ? field->QueueElite(template_id, user.position().x,
+                                 user.position().y, grade, now)
+             : field->QueueEliteBoss(template_id, user.position().x,
+                                     user.position().y));
+    context.Reply("{} an elite {} from mob {}.",
+                  queued ? "Queued" : "Could not queue",
+                  action == "spawn" ? "mob" : "boss", template_id);
+    return;
+  }
+  if (action == "kills") {
+    const std::optional<int32_t> kills =
+        args.size() == 2 ? ParseNumber<int32_t>(args[1]) : std::nullopt;
+    if (!kills) {
+      context.Reply("Usage: {}elite kills <0-{}>", kCommandPrefix,
+                    game::constants::kEliteBossKillCount - 1);
+      return;
+    }
+    field->SetEliteKills(*kills);
+    context.Reply("Elite kills set to {}.", field->elite_state().kills());
+    return;
+  }
+  if (action == "bonus") {
+    field->StartEliteBonusStage(now);
+    context.Reply("The bonus stage starts.");
+    return;
+  }
+  if (action == "end") {
+    field->EndEliteStage(now);
+    context.Reply("The elite stage ended.");
+    return;
+  }
+  const game::mob::FieldEliteState& state = field->elite_state();
+  context.Reply("Elite: {}, stage {}, {} kills, {} pending.",
+                state.enabled() ? "on" : "off",
+                std::to_underlying(state.stage()), state.kills(),
+                state.pending_elites().size());
+  for (const game::mob::EliteBossNotice& notice :
+       context.server().field_manager().elite_boss_board().notices()) {
+    context.Reply(
+        "Boss {} in field {}, {} s left.", notice.template_id, notice.field_id,
+        std::chrono::ceil<std::chrono::seconds>(notice.deadline - now).count());
+  }
 }
 
 }  // namespace lonems::command

@@ -28,6 +28,7 @@
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
+#include "game/skill/town_portal.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
@@ -45,75 +46,17 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-// DoActiveSkill_TownPortal 0x153B4B0: CField+860 bit 0x8 -> StringPool 1180
-constexpr int32_t kTownPortalFieldLimit = 0x8;
 // 0x1544020: CField+860 bit 0x2 refuses Holy Fountain
 constexpr int32_t kRecoveryAreaFieldLimit = 0x2;
-// DoActiveSkill_TownPortal 0x153B4B0 via 0x7810C0: (field / 1000000) % 100 == 9
-constexpr int32_t kEventFieldDivisor = 1'000'000;
-constexpr int32_t kEventFieldModulus = 100;
-constexpr int32_t kEventFieldGroup = 9;
-// Map.wz start points and town door points, which no one walks into
-constexpr int32_t kStartPointPortalType = 0;
-constexpr int32_t kTownPortalPointType = 6;
-// CPortalList::FindPortal 0xBD6310 reaches 50 above and below the portal
-constexpr int32_t kFindPortalHalfHeight = 50;
 // The 2311009 SkillValues slots of each holder: blocked hits, lockout end
 constexpr size_t kHolyMagicShellBlockedValue = 0;
 constexpr size_t kHolyMagicShellLockoutValue = 1;
 // The 2311011 SkillValues slot of each user: its last fountain use
 constexpr size_t kHolyFountainLastUseValue = 0;
 
-[[nodiscard]] bool IsNearUser(const user::User& user,
-                              const field::FieldPoint point,
-                              const int32_t slack) {
-  return std::abs(point.x - user.position().x) <= slack &&
-         std::abs(point.y - user.position().y) <= slack;
-}
-
-[[nodiscard]] bool IsNearPortal(const wz::FieldTemplate& field,
-                                const field::FieldPoint point,
-                                const int32_t range) {
-  return std::ranges::any_of(field.portals(), [&](const wz::Portal& portal) {
-    return portal.type != kStartPointPortalType &&
-           portal.type != kTownPortalPointType &&
-           std::abs(point.x - portal.x) <= range &&
-           std::abs(point.y - portal.y) <= kFindPortalHalfHeight;
-  });
-}
-
 [[nodiscard]] bool HasMobDisease(const user::User& user) {
   return std::ranges::any_of(user.temporary_stats().entries(),
                              mob::IsMobDiseaseEntry);
-}
-
-// Dispel's text: each listed mob in the rect loses its buffs on a prop roll
-void DispelMobs(const user::User& user, field::Field& field,
-                const wz::SkillLevelData& data,
-                const SkillUseRequest& request) {
-  const std::optional<field::AffectedAreaRect> rect = field::MakeSkillRect(
-      data, {.x = user.position().x, .y = user.position().y},
-      IsFacingLeft(user));
-  if (!rect) {
-    return;
-  }
-  const field::FieldClock::time_point now = field::FieldClock::now();
-  int32_t count = 0;
-  for (const uint32_t mob_id : request.target_mobs.list()) {
-    if (count >= data.mob_count()) {
-      break;
-    }
-    const mob::Mob* mob = field.mob_pool().Find(mob_id);
-    if (mob == nullptr || mob->dead() ||
-        !rect->Contains({.x = mob->x(), .y = mob->y()}, kSkillTargetMobSlack)) {
-      continue;
-    }
-    ++count;
-    if (RollSkillProp(field, data.prop())) {
-      std::ignore =
-          field.ResetMobTemporaryStat(mob_id, GetMobBuffStats(*mob), now);
-    }
-  }
 }
 
 [[nodiscard]] bool IsHolyMagicShellFree(const user::User& target) {
@@ -135,6 +78,38 @@ void OnHolyMagicShellApplied(user::User& target, const wz::SkillEntry& skill,
 }
 
 }  // namespace
+
+void DispelMobs(const user::User& user, const wz::SkillEntry& skill,
+                const int32_t level, const SkillTargetMobs& mobs) {
+  field::Field* field = user.field();
+  const wz::SkillLevelData data = skill.GetLevelData(level);
+  if (field == nullptr) {
+    return;
+  }
+  const std::optional<field::AffectedAreaRect> rect = field::MakeSkillRect(
+      data, {.x = user.position().x, .y = user.position().y},
+      IsFacingLeft(user));
+  if (!rect) {
+    return;
+  }
+  const field::FieldClock::time_point now = field::FieldClock::now();
+  int32_t count = 0;
+  for (const uint32_t mob_id : mobs.list()) {
+    if (count >= data.mob_count()) {
+      break;
+    }
+    const mob::Mob* mob = field->mob_pool().Find(mob_id);
+    if (mob == nullptr || mob->dead() ||
+        !rect->Contains({.x = mob->x(), .y = mob->y()}, kSkillTargetMobSlack)) {
+      continue;
+    }
+    ++count;
+    if (RollSkillProp(*field, data.prop())) {
+      std::ignore =
+          field->ResetMobTemporaryStat(mob_id, GetMobBuffStats(*mob), now);
+    }
+  }
+}
 
 // The cure and the mob buff removal each roll prop per target
 LONEMS_SKILL_HANDLER(SkillId::kPriestDispel) {
@@ -159,7 +134,7 @@ LONEMS_SKILL_HANDLER(SkillId::kPriestDispel) {
   }
   ShareTemporaryStats(user, skill, level,
                       std::span(targets).subspan(1, members), {});
-  DispelMobs(user, *field, data, request);
+  DispelMobs(user, skill, level, request.target_mobs);
   const int32_t protection = SkillIdValue(SkillId::kPriestDivineProtection);
   const std::chrono::steady_clock::time_point now =
       std::chrono::steady_clock::now();
@@ -178,45 +153,12 @@ LONEMS_SKILL_HANDLER(SkillId::kPriestDispel) {
 }
 
 LONEMS_SKILL_USE_GATE(SkillId::kPriestMysticDoor) {
-  const field::Field* field = user.field();
-  if (field == nullptr || !request.point) {
-    return std::string_view("no field or no cast point");
-  }
-  const wz::FieldTemplate& map = field->field_template();
-  const int32_t town = map.return_map();
-  if ((map.field_limit() & kTownPortalFieldLimit) != 0) {
-    return std::string_view("the field forbids Mystic Door");
-  }
-  if ((field->field_id() / kEventFieldDivisor) % kEventFieldModulus ==
-      kEventFieldGroup) {
-    return std::string_view("an event field");
-  }
-  if (field->instance() != nullptr) {
-    return std::string_view("an instanced field");
-  }
-  if (!IsNearUser(user, *request.point, constants::kTownPortalCastSlack)) {
-    return std::string_view("the cast point is far from the user");
-  }
-  if (IsNearPortal(map, *request.point, constants::kTownPortalPortalDistance)) {
-    return std::string_view("a portal is near the cast point");
-  }
-  if (town == field->field_id() ||
-      std::cmp_equal(town, world::party::kNoFieldId) ||
-      wz::FieldInfo::Get().GetField(town) == nullptr) {
-    return std::string_view("the field returns to no other field");
-  }
-  return std::nullopt;
+  return CheckTownPortal(user, request);
 }
 
 // The door leads to the field's returnMap, as a return scroll does
 LONEMS_SKILL_HANDLER(SkillId::kPriestMysticDoor) {
-  const field::Field* field = user.field();
-  if (field == nullptr || !request.point) {
-    return;
-  }
-  user.OpenTownPortal(skill.skill_id(), field->field_template().return_map(),
-                      *request.point,
-                      std::chrono::seconds(skill.GetLevelData(level).time()));
+  CastTownPortal(user, skill, level, request);
 }
 
 // No client code reads the three hypers, so the server picks their stats
@@ -338,11 +280,12 @@ LONEMS_SKILL_USE_GATE(SkillId::kPriestHolyFountain) {
   if ((map.field_limit() & kRecoveryAreaFieldLimit) != 0) {
     return std::string_view("the field forbids Holy Fountain");
   }
-  if (!IsNearUser(user, *request.point, constants::kTownPortalCastSlack)) {
+  if (!IsCastPointNearUser(user, *request.point,
+                           constants::kTownPortalCastSlack)) {
     return std::string_view("the cast point is far from the user");
   }
-  if (IsNearPortal(map, *request.point,
-                   constants::kHolyFountainPortalDistance)) {
+  if (IsCastPointNearPortal(map, *request.point,
+                            constants::kHolyFountainPortalDistance)) {
     return std::string_view("a portal is near the cast point");
   }
   if (field->affected_area_pool().areas().size() >=
@@ -427,7 +370,8 @@ void OnUserCreateHolidom(user::User& user, const HolidomRequest& request,
     return;
   }
   if (!area->rect.Contains(request.point) ||
-      !IsNearUser(user, request.point, constants::kHolyFountainUseSlack)) {
+      !IsCastPointNearUser(user, request.point,
+                           constants::kHolyFountainUseSlack)) {
     refuse("outside the fountain");
     return;
   }

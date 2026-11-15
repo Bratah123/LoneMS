@@ -128,6 +128,7 @@ entries = [
   { item = 2330002, min = 1, max = 1, prob = 10000 },  # Mighty Bullet
   { item = 2870207, min = 1, max = 1, prob = 1000 },  # Hector Familiar
   { item = 2383031, min = 1, max = 1, prob = 10000 },  # Hector Card
+  { item = 4034023, min = 1, max = 1, prob = 400000, quest = 59139 },  # Wolf Fang
 ]
 
 [[mob]]
@@ -241,6 +242,7 @@ entries = [
   { item = 1322017, min = 1, max = 1, prob = 4000 },  # Knuckle Mace
   { item = 2870211, min = 1, max = 1, prob = 1000 },  # White Fang Familiar
   { item = 2383040, min = 1, max = 1, prob = 10000 },  # White Fang Card
+  { item = 4034023, min = 1, max = 1, prob = 400000, quest = 59139 },  # Wolf Fang
 ]
 
 [[mob]]

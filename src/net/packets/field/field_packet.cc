@@ -9,6 +9,7 @@
 
 #include "game/combat/combat.h"
 #include "game/field/quick_move/quick_move.h"
+#include "game/mob/elite_mob/elite_stage.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
 
@@ -47,6 +48,20 @@ OutPacket ObtacleAtomCreate(const std::span<const ObtacleAtomInfo> atoms) {
 
 OutPacket ObtacleAtomClear() {
   return OutPacket(opcode::Server::kObtacleAtomClear);
+}
+
+OutPacket EliteState(const game::mob::EliteStage stage, const bool skip_popup,
+                     const std::string_view bgm, const std::string_view back) {
+  OutPacket packet(opcode::Server::kEliteState);
+  packet.Encode4(std::to_underlying(stage));
+  packet.Encode4(skip_popup ? 1 : 0);
+  if (stage == game::mob::EliteStage::kSpecialEliteSummon) {
+    packet.EncodeStr(bgm);
+  } else if (stage == game::mob::EliteStage::kBonus) {
+    packet.EncodeStr(bgm);
+    packet.EncodeStr(back);
+  }
+  return packet;
 }
 
 OutPacket ChangeMobZone(const uint32_t mob_id, const int32_t zone) {

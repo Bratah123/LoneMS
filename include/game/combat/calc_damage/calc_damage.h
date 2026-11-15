@@ -395,8 +395,6 @@ enum class CalcDamageSupport : uint8_t {
   kMobStatOutOfStep,
   // A summon whose CSummoned attack path the port does not reproduce
   kSummonedAttack,
-  // A Beast Tamer passive gated by the animal mode, whose writer is not traced
-  kBeastTamerMode,
   // Mana Burn's line on a mob whose MP the attacker's CMob holds is not known
   kManaBurnMobMp,
   // The hit count is none the sender gives for the server's state

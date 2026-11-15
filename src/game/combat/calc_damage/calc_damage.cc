@@ -292,8 +292,6 @@ std::string_view CalcDamageSupportName(const CalcDamageSupport support) {
       return "mob status out of step";
     case CalcDamageSupport::kSummonedAttack:
       return "summoned attack";
-    case CalcDamageSupport::kBeastTamerMode:
-      return "beast tamer mode";
     case CalcDamageSupport::kManaBurnMobMp:
       return "mana burn mob mp";
     case CalcDamageSupport::kLineCount:

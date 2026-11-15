@@ -301,7 +301,8 @@ bool IsJobAllowed(const int32_t job, const wz::EquipItem& item) {
           (req_job & mask) != 0);
 }
 
-// is_matched_itemid_gender 0x581FB0
+}  // namespace
+
 bool IsMatchedItemIdGender(const int32_t item_id,
                            const character::Gender gender) {
   const auto category = static_cast<EquipCategory>(item::ItemSubType(item_id));
@@ -312,6 +313,8 @@ bool IsMatchedItemIdGender(const int32_t item_id,
   return gender == character::Gender::kNone ||
          item_gender == character::Gender::kNone || item_gender == gender;
 }
+
+namespace {
 
 // CItemInfo::IsAbleToEquipStat 0x98B1F0. reqGrade (EQUIPITEM+160) is not
 // typed: no v162.4 item sets it

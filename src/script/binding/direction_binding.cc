@@ -13,7 +13,6 @@
 #include "game/constants/script_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/npc_pool.h"
-#include "game/job/job.h"
 #include "game/npc/npc.h"
 #include "net/packet.h"
 #include "net/packets/field/field_packet.h"
@@ -624,14 +623,12 @@ LONEMS_SCRIPT_METHOD(User, resetFuncKey, "(self, skill: number) -> ()") {
   const int32_t skill_id = CheckSkill(args, 1);
   user::User& user = SceneUser(self, args);
   user::FuncKeyMappedMan& man = user.mutable_key_mapped().func_key_mapped_man;
-  const bool beast_tamer =
-      game::job::IsBeastTamerJob(user.character_data().character_stat().job);
   const user::FuncKeyMapped bound{.type = user::FuncKeyType::kSkill,
                                   .id = skill_id};
   bool cleared = false;
   for (size_t key = 0; key < user::kShortcutNo; ++key) {
     if (man.func_key_mapped[key] == bound) {
-      man.SetFuncKeyMapped(key, user::FuncKeyMapped{}, beast_tamer);
+      man.SetFuncKeyMapped(key, user::FuncKeyMapped{}, std::nullopt);
       cleared = true;
     }
   }

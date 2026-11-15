@@ -602,6 +602,9 @@ class User : public std::enable_shared_from_this<User> {
   // CUser::SetActiveEffectItem 0x1449190 for CP 117, 0 clears it
   [[nodiscard]] ActiveLookChange SetActiveEffectItem(
       int32_t item_id, std::chrono::steady_clock::time_point now);
+  // CWvsContext+0x688C, shared by CP 117 and CP 925. False while it waits
+  [[nodiscard]] bool StampActiveEffectItemChange(
+      std::chrono::steady_clock::time_point now);
 
   // CP 121: only the job's own wing, never morphed, relayed once per change
   [[nodiscard]] ActiveLookChange AnnounceDefaultWing(
@@ -934,8 +937,8 @@ class User : public std::enable_shared_from_this<User> {
                   std::string_view value);
   // A quest's perform record value, sent as LP 58 type 1 state 1
   void SetQuestRecord(uint16_t quest_id, std::string_view value);
-  // An id with no Quest.wz entry, completed with no act, sent as LP 58
-  void CompleteRecordOnlyQuest(uint16_t quest_id);
+  // Completes the quest with no act, sent as LP 58
+  void CompleteQuestWithoutAct(uint16_t quest_id);
   // Advances the kill count of every started quest that counts the mob
   void OnMobKilled(int32_t mob_id, int32_t count);
   // CP 449 after its checks: records the entry, then LP 273

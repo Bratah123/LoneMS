@@ -136,16 +136,9 @@ inline constexpr SpSchedule kZeroSpSchedule = {.first_level = 100,
 inline constexpr std::array<SpBand, 1> kBeastTamerSpBands = {{
     {.book = kSingleSpBook, .last_level = kOpenBandEnd, .sp = kLevelUpSp},
 }};
-inline constexpr std::array<SpStage, 4> kBeastTamerSpStages = {{
-    {.job_level_detail = 1, .book = kSingleSpBook, .sp = 5, .ap = 0},
-    {.job_level_detail = 2, .book = kSingleSpBook, .sp = 5, .ap = 0},
-    {.job_level_detail = 3, .book = kSingleSpBook, .sp = 10, .ap = 5},
-    {.job_level_detail = 4, .book = kSingleSpBook, .sp = 3, .ap = 5},
-}};
+// No v162.4 Beast Tamer job change exists, so no stage grant
 inline constexpr SpSchedule kBeastTamerSpSchedule = {
-    .first_level = 10,
-    .bands = kBeastTamerSpBands,
-    .stages = kBeastTamerSpStages};
+    .first_level = 10, .bands = kBeastTamerSpBands, .stages = {}};
 
 // GM jobs keep the single SP and get nothing on a job change
 inline constexpr std::array<SpBand, 1> kSingleSpBands = {{

@@ -422,12 +422,6 @@ inline constexpr std::array<PassiveEffect, 2> kPassiveEffects = {{
 }};
 [[nodiscard]] uint8_t GetPassiveEffectFlags(const SkillValues& values);
 
-// CWvsContext::GetBeastTamerAnimalMode 0x1710B90: CWvsContext+0x483C, no writer
-inline constexpr SkillId kBeastTamerModeSkill =
-    SkillId::kBeastTamerJrModeCancel;
-inline constexpr size_t kBeastTamerModeValue = 0;
-[[nodiscard]] int32_t GetBeastTamerMode(const SkillValues& values);
-
 // The SkillValues a client packet handler recomputes itself and announces
 // with an empty CP 255 (CheckDragonFury 0x16D5BB0, CheckReincarnation
 // 0x16D56E0), so an attack sent before that CP 255 used the old set. Every

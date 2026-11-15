@@ -20,6 +20,8 @@ enum class JobEvent : uint8_t {
   kJobChanged,
   kEnterField,
   kDeath,
+  // IncExp gained EXP, after its level-ups and their kLevelUp hooks
+  kExpGained,
   kCount,
 };
 
@@ -35,10 +37,17 @@ struct JobChangedEvent {
   int32_t new_job = 0;
 };
 
+struct ExpGainedEvent {
+  // The EXP IncExp was asked to add, before the level cap cut it
+  int64_t amount = 0;
+  int32_t levels_gained = 0;
+};
+
 // Only the member of the event that fired is set
 struct JobEventData {
   LevelUpEvent level_up;
   JobChangedEvent job_changed;
+  ExpGainedEvent exp_gained;
 };
 
 using JobPredicate = bool (*)(int32_t job);

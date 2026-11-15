@@ -8,7 +8,9 @@
 #include <expected>
 #include <optional>
 #include <string_view>
+#include <tuple>
 #include <utility>
+#include <vector>
 
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
@@ -299,7 +301,8 @@ constexpr std::array kSkillUsePointSkills = {
 
 constexpr std::array kSkillUsePartyBitsSkills = {
     SkillId::kClericHeal, SkillId::kBishopAngelRay,
-    SkillId::kBishopHeavenDoor1055, SkillId::kLuminous3RayOfRedemption};
+    SkillId::kBishopHeavenDoor1055, SkillId::kLuminous3RayOfRedemption,
+    SkillId::kBeastTamer4MeowHeal};
 
 constexpr std::array kSkillUseInnerTrailerSkills = {
     SkillId::kClericHeal, SkillId::kPriestDispel,
@@ -999,6 +1002,46 @@ std::optional<Cts> GetFinalAttackGateStat(const int32_t skill_id) {
   return std::nullopt;
 }
 
+// A non-hyper skill of a root some reqAmount skill sits in
+struct ReqAmountEntry {
+  int32_t root = 0;
+  int32_t req_level = 0;
+  int32_t skill_id = 0;
+  bool invisible = false;
+};
+
+// sub_CD8C00 then sub_C7FA90: per root by req/level, the id breaks ties
+const std::vector<ReqAmountEntry>& ReqAmountOrder() {
+  static const std::vector<ReqAmountEntry> order = [] {
+    const wz::SkillInfo& skills = wz::SkillInfo::Get();
+    std::vector<int32_t> roots;
+    for (const wz::SkillEntry& skill : skills.skills()) {
+      if (skill.req_user_level().req_amount > 0) {
+        roots.push_back(GetSkillRoot(skill.skill_id()));
+      }
+    }
+    std::ranges::sort(roots);
+    const auto [last, end] = std::ranges::unique(roots);
+    roots.erase(last, end);
+    std::vector<ReqAmountEntry> entries;
+    for (const wz::SkillEntry& skill : skills.skills()) {
+      const int32_t root = GetSkillRoot(skill.skill_id());
+      if (skill.hyper() == 0 && std::ranges::binary_search(roots, root)) {
+        entries.push_back({.root = root,
+                           .req_level = skill.req_user_level().level,
+                           .skill_id = skill.skill_id(),
+                           .invisible = skill.invisible()});
+      }
+    }
+    std::ranges::sort(entries, {}, [](const ReqAmountEntry& entry) {
+      return std::tuple(entry.root, entry.req_level, entry.skill_id);
+    });
+    entries.shrink_to_fit();
+    return entries;
+  }();
+  return order;
+}
+
 }  // namespace
 
 bool IsKeydownSkill(const int32_t skill_id) {
@@ -1129,6 +1172,7 @@ bool IsTargetMobSkill(const int32_t skill_id) {
     case SkillId::kMechanic2HomingBeacon:
     case SkillId::kMechanic3AdvancedHomingBeacon:
     case SkillId::kResHybridPinpointSalvo:
+    case SkillId::kBeastTamer4MeowCure:
       return true;
     default:
       return false;
@@ -1369,7 +1413,7 @@ std::string_view SkillUpErrorName(const SkillUpError error) {
     case SkillUpError::kRequiredSkill:
       return "required skill missing";
     case SkillUpError::kRequiredAmount:
-      return "reqAmount, whose skill order is not traced";
+      return "too few levels in the skills before it (reqAmount)";
     case SkillUpError::kMasterLevel:
       return "over master level";
     case SkillUpError::kMaxLevel:
@@ -1441,6 +1485,26 @@ std::optional<BuffPlan> PlanGenericBuff(
   return plan;
 }
 
+int32_t ReqAmountSum(const character::CharacterData& character,
+                     const wz::SkillEntry& skill) {
+  const std::vector<ReqAmountEntry>& order = ReqAmountOrder();
+  const auto [first, last] = std::ranges::equal_range(
+      order, GetSkillRoot(skill.skill_id()), {}, &ReqAmountEntry::root);
+  int32_t sum = 0;
+  for (const ReqAmountEntry& entry : std::ranges::subrange(first, last)) {
+    // CSkillInfo::IsSkillVisible 0xCD6350 drops an invisible skill not held
+    if (entry.invisible &&
+        character.GetSkillRecord(entry.skill_id) == nullptr) {
+      continue;
+    }
+    if (entry.skill_id == skill.skill_id()) {
+      break;
+    }
+    sum += GetPureSkillLevel(character, entry.skill_id);
+  }
+  return sum;
+}
+
 std::expected<SkillUpPlan, SkillUpError> PlanSkillUp(
     const character::CharacterData& character, const wz::SkillEntry& skill,
     const int32_t count) {
@@ -1500,7 +1564,8 @@ std::expected<SkillUpPlan, SkillUpError> PlanSkillUp(
       return std::unexpected(SkillUpError::kRequiredSkill);
     }
   }
-  if (skill.req_user_level().req_amount > 0) {
+  if (const int32_t req_amount = skill.req_user_level().req_amount;
+      req_amount > 0 && ReqAmountSum(character, skill) < req_amount) {
     return std::unexpected(SkillUpError::kRequiredAmount);
   }
   if (job::IsSkillNeedMasterLevel(skill_id) && target > record.master_level) {
@@ -1657,6 +1722,8 @@ std::string_view FinalAttackErrorName(const FinalAttackError error) {
       return "the equipped weapon is not in the final attack's list";
     case FinalAttackError::kNoProc:
       return "the prop roll failed";
+    case FinalAttackError::kAutoAddAttack:
+      return "the final attack is the source's auto add attack";
   }
   return "unknown";
 }
@@ -1686,6 +1753,12 @@ std::expected<FinalAttackGrant, FinalAttackError> PlanFinalAttack(
     const wz::SkillEntry* skill = final_level.server.entry;
     int32_t level = final_level.level;
     if (final_level.refused() || skill == nullptr) {
+      continue;
+    }
+    // The client fires an auto add attack itself, so LP 672 would add a second
+    if (source->add_attack_is_auto() &&
+        final_attack.skill_id == source->add_attack_skill()) {
+      error = FinalAttackError::kAutoAddAttack;
       continue;
     }
     // Chaos Lock 31101002 lists Physical Training 31100005, which deals none

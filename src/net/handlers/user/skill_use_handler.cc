@@ -77,8 +77,29 @@ bool HasNoBulletConsumeItem(const int32_t skill_id) {
   return pose == kPoseAutoCast;
 }
 
-// The fields SendSkillUseRequest writes before FindParty's bitmap, which
-// it writes only when the bitmap is not 0
+// SendSkillUseRequest 0x1540343: u8 bits, u16 delay, u8 0, only when bits
+[[nodiscard]] bool HasInnerTrailerBits(const std::span<const uint8_t> tail) {
+  constexpr size_t kBitsHeadBytes = 4;
+  constexpr size_t kMobCountOffset = kBitsHeadBytes;
+  constexpr size_t kInnerFlagOffset = 3;
+  const auto tail_size_for = [](const size_t head, const uint8_t count) {
+    return head + sizeof(uint8_t) + (count * sizeof(uint32_t)) +
+           kSkillUseTrailerBytes;
+  };
+  const auto u16_at = [tail](const size_t offset) {
+    return static_cast<uint16_t>(tail[offset] | (tail[offset + 1] << 8));
+  };
+  if (tail.size() <= kMobCountOffset || tail[0] == 0 ||
+      tail[kInnerFlagOffset] != 0 || tail.back() != 0 ||
+      tail.size() != tail_size_for(kBitsHeadBytes, tail[kMobCountOffset]) ||
+      u16_at(1) != u16_at(tail.size() - kSkillUseTrailerBytes)) {
+    return false;
+  }
+  // A tail that also reads as no bits and n mobs is read that way
+  return tail.size() != tail_size_for(0, tail[0]);
+}
+
+// SendSkillUseRequest's fields up to FindParty's bitmap, sent when not 0
 std::optional<uint8_t> DecodeAffectedMemberBits(net::InPacket& packet,
                                                 const int32_t skill_id,
                                                 int32_t& bullet_item_id,
@@ -97,8 +118,7 @@ std::optional<uint8_t> DecodeAffectedMemberBits(net::InPacket& packet,
     return std::nullopt;
   }
   if (game::skill::HasSkillUseInnerTrailer(skill_id)) {
-    // Without the bits the tail is 7 + 4n bytes, so its size tells
-    if (packet.remaining() % sizeof(uint32_t) != 0) {
+    if (!HasInnerTrailerBits(packet.unread())) {
       return std::nullopt;
     }
   } else if (packet.remaining() <= kSkillUseTrailerBytes) {
@@ -318,7 +338,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
     // DoActiveSkill_Heal and TryDoingMagicAttack 0x15035C6 always write them
     affected_member_bits = packet.Decode1();
     SkipInnerTrailer(packet, skill_id);
-  } else if (game::summoned::IsSummonedSkill(skill_id)) {
+  } else if (game::summoned::IsCastSummonedSkill(skill_id)) {
     // CUserLocal::DoActiveSkill_Summon 0x153DEC0 sends no delay trailer
     game::summoned::SummonedSkillUse use;
     if (!use.Decode(packet, skill_id)) {
@@ -335,7 +355,9 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
   } else {
     affected_member_bits = DecodeAffectedMemberBits(
         packet, skill_id, bullet_item_id, pose_auto_cast);
-    SkipInnerTrailer(packet, skill_id);
+    if (affected_member_bits) {
+      SkipInnerTrailer(packet, skill_id);
+    }
   }
   if (packet.failed() || (game::skill::IsTargetMobSkill(skill_id) &&
                           !DecodeTargetMobs(packet, target_mobs))) {

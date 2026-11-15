@@ -87,6 +87,7 @@
 #include "game/quest/quest_progress.h"
 #include "game/reward/reward.h"
 #include "game/shop/shop.h"
+#include "game/skill/beast_tamer/beast_tamer.h"
 #include "game/skill/resistance/mechanic/mechanic.h"
 #include "game/skill/resistance/xenon/xenon.h"
 #include "game/skill/skill.h"
@@ -305,6 +306,11 @@ User::User(std::shared_ptr<net::ClientSocket> socket, const uint64_t session,
   LoadSkillCooltimes(now);
   GrantNebuliteFusionSkill();
   DropUnusedBeastTamerLayouts();
+  // CFuncKeyMappedMan::OnInit 0x8BB230 ends in sub_8BB1B0's layout swap
+  if (key_mapped_.func_key_mapped_man.beast_tamer_func_key_mapped.allocated()) {
+    key_mapped_.func_key_mapped_man.ApplyBeastTamerLayout(
+        std::to_underlying(game::skill::GetBeastTamerMode(temporary_stats_)));
+  }
   if (AutoAssignBeginnerAp() != 0) {
     MarkDirty();
   }
@@ -1155,7 +1161,15 @@ bool User::IncExp(
     game::job::RunJobEvent(
         *this, game::job::JobEvent::kLevelUp,
         {.level_up = {.old_level = level, .new_level = level + 1},
-         .job_changed = {}});
+         .job_changed = {},
+         .exp_gained = {}});
+  }
+  if (delta > 0) {
+    game::job::RunJobEvent(
+        *this, game::job::JobEvent::kExpGained,
+        {.level_up = {},
+         .job_changed = {},
+         .exp_gained = {.amount = delta, .levels_gained = levels}});
   }
   return true;
 }
@@ -1424,9 +1438,10 @@ bool User::SetJob(const int16_t job) {
         net::packets::user_pool::UserAvatarModified(*this), this);
   }
   PlayAndroidAction(game::constants::AndroidActionSet::kJob);
-  game::job::RunJobEvent(
-      *this, game::job::JobEvent::kJobChanged,
-      {.level_up = {}, .job_changed = {.old_job = old_job, .new_job = job}});
+  game::job::RunJobEvent(*this, game::job::JobEvent::kJobChanged,
+                         {.level_up = {},
+                          .job_changed = {.old_job = old_job, .new_job = job},
+                          .exp_gained = {}});
   return true;
 }
 
@@ -2444,7 +2459,8 @@ std::optional<game::field::TransferTarget> User::OnSkillUseRequest(
           CheckSkillUseGates(*skill, level, request)) {
     return refuse(*gated);
   }
-  const bool summon_skill = game::summoned::IsSummonedSkill(request.skill_id);
+  const bool summon_skill =
+      game::summoned::IsCastSummonedSkill(request.skill_id);
   if (summon_skill) {
     if (const std::optional<std::string_view> reason =
             CheckSummonedSkillUse(*this, *field_, request)) {
@@ -4606,6 +4622,15 @@ ActiveLookChange User::SetActiveEffectItem(
   return ActiveLookChange::kChanged;
 }
 
+bool User::StampActiveEffectItemChange(
+    const std::chrono::steady_clock::time_point now) {
+  if (Throttled(last_effect_item_change_, now)) {
+    return false;
+  }
+  last_effect_item_change_ = now;
+  return true;
+}
+
 ActiveLookChange User::AnnounceDefaultWing(
     const int32_t item_id, const std::chrono::steady_clock::time_point now) {
   const int32_t job = character_data_->character_stat().job;
@@ -6704,7 +6729,7 @@ void User::SetQuestRecord(const uint16_t quest_id,
       quest_id, character_data_->GetQuest(quest_id)));
 }
 
-void User::CompleteRecordOnlyQuest(const uint16_t quest_id) {
+void User::CompleteQuestWithoutAct(const uint16_t quest_id) {
   const int64_t now = util::NowUnixMillis();
   character_data_->SetQuestComplete(quest_id, now);
   MarkDirty();
@@ -8171,10 +8196,16 @@ void User::OnAttack(const game::combat::AttackRequest& request,
   FinishCloneAttack(request, clone_id);
   // The replay ran on the gauge the client attacked with, so it drains after
   RunSkillCostPaid(request.skill_id, force_cost, combo_cost, true);
-  if (field_ != attack_field) {
+  const auto moved = [&] {
+    if (field_ == attack_field) {
+      return false;
+    }
     util::LogDebug(
         "[User] {} attack with skill {} moved the user, its hooks skipped",
         character_id_, request.skill_id);
+    return true;
+  };
+  if (moved()) {
     return;
   }
   game::skill::SkillEventData resolved;
@@ -8184,6 +8215,13 @@ void User::OnAttack(const game::combat::AttackRequest& request,
                               .ex_jablin = ex_jablin};
   game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kAttackResolved,
                               resolved);
+  if (moved()) {
+    return;
+  }
+  game::skill::OnAffectedAreaAttack(*field_, *this, result->target_list(), now);
+  if (moved()) {
+    return;
+  }
   if (request.skill_id == 0) {
     return;
   }
@@ -8236,7 +8274,8 @@ void User::OnFinalAttackRequest(
     const game::skill::FinalAttackError error = grant.error();
     if (error == game::skill::FinalAttackError::kNoProc ||
         error == game::skill::FinalAttackError::kWrongWeapon ||
-        error == game::skill::FinalAttackError::kSourceMissed) {
+        error == game::skill::FinalAttackError::kSourceMissed ||
+        error == game::skill::FinalAttackError::kAutoAddAttack) {
       util::LogDebug("[User] {} final attack after skill {}: {}", character_id_,
                      request.skill_id,
                      game::skill::FinalAttackErrorName(error));
@@ -8246,6 +8285,24 @@ void User::OnFinalAttackRequest(
                     game::skill::FinalAttackErrorName(error));
     }
     return;
+  }
+  const wz::SkillEntry* final_entry =
+      wz::SkillInfo::Get().GetSkill(grant->skill_id);
+  if (const int32_t period =
+          final_entry != nullptr ? final_entry->periodic_attack_count() : 0;
+      period > 0) {
+    // The final attack's SkillValues slot counting grants toward its period
+    constexpr size_t kPeriodicFinalAttackValue = 0;
+    const int64_t counted =
+        (skill_values_.Get(grant->skill_id, kPeriodicFinalAttackValue) + 1) %
+        period;
+    if (SetSkillValue(grant->skill_id, kPeriodicFinalAttackValue, counted) &&
+        counted != 0) {
+      util::LogDebug("[User] {} final attack {} after skill {}: grant {} of {}",
+                     character_id_, grant->skill_id, request.skill_id, counted,
+                     period);
+      return;
+    }
   }
   final_attack_permit_ = FinalAttackPermit{
       .skill_id = grant->skill_id,
@@ -11315,6 +11372,12 @@ void User::OnSkillPrepareRequest(
   if (field_ == nullptr || dead()) {
     return;
   }
+  if (const std::optional<std::string_view> refused =
+          game::job::CheckJobSkillGates(*this, request.skill_id)) {
+    util::LogWarn("[User] {} prepare {} refused: {}", character_id_,
+                  request.skill_id, *refused);
+    return;
+  }
   if (game::skill::IsPreparedSkill(request.skill_id)) {
     if (!GetLearnedSkill(request.skill_id).learned()) {
       util::LogWarn("[User] {} prepare {} refused: not learned", character_id_,
@@ -11447,7 +11510,7 @@ void User::OnSkillCancelRequest(const int32_t skill_id) {
         }
       });
   OnComboRequest(game::skill::ComboRequestKind::kClear, skill_id);
-  if (game::summoned::IsSummonedSkill(skill_id)) {
+  if (game::summoned::IsCastSummonedSkill(skill_id)) {
     static_cast<void>(
         RemoveSummoned(skill_id, game::summoned::SummonedLeaveType::kDefault));
   }

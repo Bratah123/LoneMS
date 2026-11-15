@@ -148,6 +148,10 @@ class AffectedAreaPool {
     return areas_.objects();
   }
   [[nodiscard]] size_t CountOwned(uint32_t owner_id, int32_t skill_id) const;
+  // Live areas of a skill with a LONEMS_AFFECTED_AREA_ATTACK hook
+  [[nodiscard]] size_t attack_hooked_count() const {
+    return attack_hooked_count_;
+  }
   // The owner's oldest area of the skill
   [[nodiscard]] std::optional<ObjectId> FindOldestOwned(uint32_t owner_id,
                                                         int32_t skill_id) const;
@@ -171,6 +175,7 @@ class AffectedAreaPool {
   ObjectSlots<AffectedArea> areas_;
   std::array<RemovedAr01Area, kMaxRemovedAr01Areas> removed_ar01_areas_{};
   size_t next_removed_ar01_area_ = 0;
+  size_t attack_hooked_count_ = 0;
 };
 
 }  // namespace lonems::game::field

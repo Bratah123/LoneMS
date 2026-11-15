@@ -26,6 +26,7 @@
 #include "game/constants/android_constants.h"
 #include "game/constants/combat_constants.h"
 #include "game/constants/companion_constants.h"
+#include "game/constants/elite_mob_constants.h"
 #include "game/constants/familiar_constants.h"
 #include "game/constants/job/kanna_constants.h"
 #include "game/constants/monster_book_constants.h"
@@ -233,6 +234,7 @@ Field::Field(const wz::FieldTemplate& field_template,
   mob_pool_.BuildGens(field_template, channel.channel_id);
   reactor_pool_.Spawn(field_template);
   rune_stone_pool_.Init(field_template, mob_pool_, instance != nullptr);
+  InitEliteState();
 }
 
 const FieldData* Field::field_data() const {
@@ -372,6 +374,7 @@ void Field::AddUser(user::User& user, TransferTarget target,
   rune_stone_pool_.SendEnterField(user);
   open_gate_pool_.SendEnterField(user);
   employee_pool_.SendEnterField(user, mini_room_pool_);
+  SendEliteStage(user);
   user_pool_.Broadcast(net::packets::user_pool::UserEnterField(user), &user);
   summoned_pool_.SendEnterField(user, user_pool_);
   summoned_pool_.ReregisterCarried(user, user_pool_, now);
@@ -510,6 +513,14 @@ Encounter* Field::running_encounter() const {
   return instance_ != nullptr ? instance_->running_encounter() : nullptr;
 }
 
+void Field::UpdateEliteWhileEmpty(const FieldClock::time_point now) {
+  {
+    const MobActionScope scope(*this, now);
+    UpdateElite(now);
+  }
+  user_pool_.FlushBroadcasts();
+}
+
 void Field::Update(const FieldClock::time_point now) {
   {
     const MobActionScope scope(*this, now);
@@ -544,6 +555,7 @@ void Field::Update(const FieldClock::time_point now) {
         ExpireMob(id, now);
       }
     }
+    UpdateElite(now);
     drop_pool_.Update(now, user_pool_);
     reactor_pool_.Update(now, user_pool_);
     RunFindItemChecks(now);
@@ -607,9 +619,18 @@ void Field::OnMobDead(const DeadMob& mob,
       }
     }
   }
+  int32_t elite_drop_r = 0;
+  if (mob.elite_type == mob::EliteType::kReinforce && mob.elite_grade >= 0 &&
+      std::cmp_less(mob.elite_grade, constants::kEliteMobDropBonusR.size())) {
+    elite_drop_r =
+        constants::kEliteMobDropBonusR[static_cast<size_t>(mob.elite_grade)];
+  } else if (mob.elite_type > mob::EliteType::kReinforce) {
+    elite_drop_r = constants::kEliteBossDropBonusR;
+  }
   static_cast<void>(DropRewards(*mob.mob_template, mob.x, mob.y, mob.object_id,
                                 killers, std::chrono::milliseconds::zero(), now,
-                                mob.reward_bonus_r));
+                                mob.reward_bonus_r + elite_drop_r));
+  OnEliteMobDead(mob, now);
 }
 
 std::optional<combat::AttackResult> Field::OnUserAttack(
@@ -1303,7 +1324,12 @@ void Field::HandleMobDeath(const ObjectId mob_id,
                      .x = mob->x(),
                      .y = mob->y(),
                      .hit_delay = hit_delay,
-                     .reward_bonus_r = mob->GetRewardBonusRate()};
+                     .reward_bonus_r = mob->GetRewardBonusRate(),
+                     .owned_template = mob->owned_template(),
+                     .gen_index = mob->gen_index(),
+                     .foothold = mob->foothold(),
+                     .elite_grade = mob->elite_grade(),
+                     .elite_type = mob->elite_type()};
   const mob::MobSpawn spawn{
       .x = mob->x(), .y = mob->y(), .foothold = mob->foothold(), .flip = false};
   std::array<mob::DamageLogEntry, constants::kMaxDamageLogEntries> log{};
@@ -2788,6 +2814,8 @@ std::optional<int32_t> Field::OnDropPickUp(user::User& user,
   } else if (drop == nullptr || !drop->IsVisibleTo(user.character_id())) {
     refusal = "no such drop";
     message = DropPickUpMessageType::kUnavailable;
+  } else if (drop->is_flowing()) {
+    refusal = CheckFlowingPickUp(user, *drop, request, now);
   } else if (!drop->IsShown(now)) {
     // The pickup loop 0x6F0907 needs nState 3, landed after the delay and arc
     refusal = "the drop has not appeared yet";
@@ -2802,11 +2830,14 @@ std::optional<int32_t> Field::OnDropPickUp(user::User& user,
     refusal = "user is not at the drop";
   }
   if (refusal != nullptr) {
-    util::LogWarn(
-        "[Field {}] Refused pickup of drop {} by character {} at ({}, {}), "
-        "server position ({}, {}): {}.",
-        field_id(), request.drop_id, user.character_id(), request.x, request.y,
-        known.x, known.y, refusal);
+    // A flowing drop is touched every frame, so its misses are expected
+    const bool flowing = drop != nullptr && drop->is_flowing();
+    util::WriteLogLine(
+        flowing ? util::LogLevel::kDebug : util::LogLevel::kWarn,
+        std::format("[Field {}] Refused pickup of drop {} by character {} at "
+                    "({}, {}), server position ({}, {}): {}.",
+                    field_id(), request.drop_id, user.character_id(), request.x,
+                    request.y, known.x, known.y, refusal));
     user.RefusePickUp(message);
     return std::nullopt;
   }

@@ -787,9 +787,13 @@ db::Result<CreatedCharacter> CreateNewCharacter(
   game::character::CharacterData character = game::character::MakeNewCharacter(
       plan, account_id, world_id, *first_sn, util::NowUnixMillis());
   db::CharacterRows rows = character.ToRows(1);
-  rows.key_mapped = user::KeyMappedData::Default(
-                        user::ToKeySettingType(plan.key_setting_type))
-                        .ToRecords(game::job::IsBeastTamerJob(plan.job));
+  user::KeyMappedData key_mapped = user::KeyMappedData::Default(
+      user::ToKeySettingType(plan.key_setting_type));
+  const bool beast_tamer = game::job::IsBeastTamerJob(plan.job);
+  if (beast_tamer) {
+    key_mapped.func_key_mapped_man.MapCritterSelect();
+  }
+  rows.key_mapped = key_mapped.ToRecords(beast_tamer);
   auto character_id = db::CreateCharacter(connection, std::move(rows));
   if (!character_id) {
     if (character_id.error().IsDuplicateKey()) {

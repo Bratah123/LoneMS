@@ -70,7 +70,8 @@ FieldManager::FieldManager(
                .rewards = nullptr,
                .field_data = nullptr,
                .rng = &rng_,
-               .broadcast_queue = &broadcast_queue_} {}
+               .broadcast_queue = &broadcast_queue_,
+               .elite_boss_board = &elite_boss_board_} {}
 
 NpcReloadCount FieldManager::set_field_data(
     std::shared_ptr<const FieldDataInfo> field_data) {
@@ -257,8 +258,13 @@ void FieldManager::Update(const FieldClock::time_point now) {
   for (const std::unique_ptr<Field>& field : fields_) {
     if (!field->empty()) {
       field->Update(now);
-    } else if (field->has_town_portals() || field->has_entrusted_shops()) {
-      field->UpdateTownPortals(now);
+    } else {
+      if (field->has_town_portals() || field->has_entrusted_shops()) {
+        field->UpdateTownPortals(now);
+      }
+      if (field->has_elite_activity()) {
+        field->UpdateEliteWhileEmpty(now);
+      }
     }
   }
   RunPendingWarps(now);
@@ -279,7 +285,7 @@ void FieldManager::Update(const FieldClock::time_point now) {
   FlushBroadcasts();
   std::erase_if(fields_, [now](const std::unique_ptr<Field>& field) {
     return field->empty() && !field->has_town_portals() &&
-           !field->has_entrusted_shops() &&
+           !field->has_entrusted_shops() && !field->has_elite_activity() &&
            field->empty_since() + kFieldExpireTime < now;
   });
 }

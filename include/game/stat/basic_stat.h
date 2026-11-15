@@ -267,8 +267,6 @@ struct PassiveSkillData {
   size_t addition_psd_count = 0;
   std::array<KeyedAdditionPsd, kMaxWeaponPsds> weapon_psds{};
   size_t weapon_psd_count = 0;
-  // is_beast_tamer_skill_usable_in_mode 0x1488410 decided a passive by mode
-  bool beast_tamer_mode_gated = false;
 
   // anIMPr, ignoreMobpdpR of the passives that apply to every skill
   [[nodiscard]] std::span<const int32_t> impr() const {

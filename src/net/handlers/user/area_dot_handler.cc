@@ -1,6 +1,6 @@
 #include <chrono>
 
-#include "game/skill/explorer/magician/wizard_fire_poison.h"
+#include "game/skill/area_dot_request.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
@@ -9,7 +9,7 @@
 
 namespace lonems::server {
 
-// CUserLocal::TryDoingMagicAttack 0x14FAE10 after a fire attack rolled Ignite
+// TryDoingMagicAttack 0x14FAE10 (Ignite) and sub_149E800 after an attack
 LONEMS_PACKET_HANDLER(ChannelServer,
                       opcode::Client::kUserCreateAreaDotRequest) {
   if (client.field() == nullptr) {
