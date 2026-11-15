@@ -12,6 +12,14 @@ namespace lonems::game::constants {
 inline constexpr int16_t kLevelUpAp = 5;
 // SP a level up adds to the book of its level band
 inline constexpr int32_t kLevelUpSp = 3;
+// get_default_provide_sp 0xE581A0 adds 1 SP a decade from 101, none past 140
+inline constexpr int32_t kSteppedSpFirstLevel = 101;
+inline constexpr int32_t kSteppedSpLastLevel = 140;
+// get_skilluihelper_popup_state 0x16CCEB0 needs this correction job level
+inline constexpr int32_t kSteppedSpJobLevel = 4;
+// get_default_provide_sp 0xE581A0 doubles the levels ending in 0, 3, 6 or 9
+inline constexpr int32_t kDoubleSpLevelStep = 3;
+inline constexpr int32_t kDoubleSpMultiplier = 2;
 
 // The level ups above the band before it up to last_level each add sp to
 // book, whatever job the character holds then

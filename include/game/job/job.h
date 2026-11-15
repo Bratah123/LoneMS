@@ -283,6 +283,7 @@ enum class Race : int32_t {
 [[nodiscard]] int32_t GetJobLevel(int32_t job);
 // Unlike GetJobLevel, every dual blade advancement counts one step
 [[nodiscard]] int32_t GetJobLevelDetail(int32_t job);
+[[nodiscard]] int32_t GetCorrectionJobLevel(int32_t job);
 [[nodiscard]] bool IsSkillNeedMasterLevel(int32_t skill_id);
 [[nodiscard]] bool IsMakingSkillRecipe(int32_t skill_id);
 

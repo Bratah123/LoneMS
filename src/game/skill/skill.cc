@@ -1122,6 +1122,7 @@ bool IsTargetMobSkill(const int32_t skill_id) {
     case SkillId::kDSlayer2ChaosLock:
     case SkillId::kDAvenger4NetherShield:
     case SkillId::kPhantom4VolDAme:
+    case SkillId::kHidden2GroundPoundShockwave:
     case SkillId::kHidden2FoxSpirits9:
     case SkillId::kHidden4FireFoxSpirits110:
     case SkillId::kABurster3SoulSeeker1100:
@@ -1139,6 +1140,7 @@ bool IsSkillUseWithoutConsume(const int32_t skill_id) {
          skill_id == SkillIdValue(SkillId::kLuminous3RayOfRedemption) ||
          skill_id == SkillIdValue(SkillId::kNightWalkerShadowBat) ||
          skill_id == SkillIdValue(SkillId::kViperPowerUnity1055) ||
+         skill_id == SkillIdValue(SkillId::kHidden2GroundPoundShockwave) ||
          skill_id == SkillIdValue(SkillId::kUnknownKanna2Skill10);
 }
 

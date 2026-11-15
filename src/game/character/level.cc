@@ -229,6 +229,30 @@ const constants::SpBand& FindSpBand(const constants::SpSchedule& schedule,
   return schedule.bands.back();
 }
 
+// get_skilluihelper_popup_state 0x16CCEB0: the jobs its SP popups describe
+bool IsSteppedSpJob(const int32_t job) {
+  return !job::IsEvanJob(job) && !job::IsZeroJob(job) &&
+         !job::IsBeastTamerJob(job) &&
+         job::GetCorrectionJobLevel(job) >= constants::kSteppedSpJobLevel;
+}
+
+// get_default_provide_sp 0xE581A0
+int32_t GetDefaultProvideSp(const int32_t level) {
+  if (level < constants::kSteppedSpFirstLevel) {
+    return constants::kLevelUpSp;
+  }
+  if (level > constants::kSteppedSpLastLevel) {
+    return 0;
+  }
+  const int32_t sp =
+      ((level - constants::kSteppedSpFirstLevel) / kLevelsPerDecade) +
+      constants::kLevelUpSp;
+  if (level % kLevelsPerDecade % constants::kDoubleSpLevelStep == 0) {
+    return sp * constants::kDoubleSpMultiplier;
+  }
+  return sp;
+}
+
 void AddGrant(JobAdvanceGrants& result, const uint8_t book, const int32_t sp,
               const int16_t ap) {
   if (sp <= 0 && ap <= 0) {
@@ -365,8 +389,9 @@ LevelUpSp GetLevelUpSp(const int32_t job, const int32_t sub_job,
     return {};
   }
   const constants::SpBand& band = FindSpBand(schedule, level);
+  const int32_t sp = IsSteppedSpJob(job) ? GetDefaultProvideSp(level) : band.sp;
   return LevelUpSp{
-      .book = band.book, .sp = band.sp, .split_book = schedule.split_book};
+      .book = band.book, .sp = sp, .split_book = schedule.split_book};
 }
 
 int32_t GetSp(const CharacterStat& stat, const uint8_t book) {

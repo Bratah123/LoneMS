@@ -61,6 +61,8 @@ constexpr int32_t kHiddenJobBranch = 25;
 constexpr int32_t kJobBranchDivisor = 100;
 // A second CP 458 this soon after a restart leaves the cooltime as it is
 constexpr auto kRestartedCooltimeSlack = std::chrono::seconds(1);
+// Chains loop back to their parent, so this bounds the walk over the steps
+constexpr int32_t kMaxResetChainSteps = 4;
 
 struct PaidGrenade {
   int32_t skill_id = 0;
@@ -76,6 +78,20 @@ std::vector<PaidGrenade>& PaidGrenades() {
   const int32_t root = skill::GetSkillRoot(skill_id);
   return root / kJobBranchDivisor == kHiddenJobBranch ||
          root == std::to_underlying(job::Job::kHiddenJr);
+}
+
+// ResetAddSkill 0x4A6CF0 tests the held step's isAuto (+14), not the parent's
+[[nodiscard]] bool HasPressedStep(const wz::SkillEntry& parent) {
+  const wz::SkillEntry* step = &parent;
+  for (int32_t depth = 0; step != nullptr && step->add_attack_skill() > 0 &&
+                          depth < kMaxResetChainSteps;
+       ++depth) {
+    if (!step->add_attack_is_auto()) {
+      return true;
+    }
+    step = wz::SkillInfo::Get().GetSkill(step->add_attack_skill());
+  }
+  return false;
 }
 
 }  // namespace
@@ -229,12 +245,14 @@ void ResetAddAttack(user::User& user, const int32_t skill_id,
     return;
   }
   const stat::LearnedSkill parent = user.GetLearnedSkill(skill_id);
-  if (!parent.learned() || parent.entry->add_attack_skill() <= 0 ||
-      parent.entry->add_attack_is_auto()) {
+  if (!parent.learned() || !HasPressedStep(*parent.entry)) {
     refuse("not a learned skill with a pressed follow-up");
     return;
   }
-  if (!user.GetLearnedSkill(parent.entry->add_attack_skill()).learned()) {
+  if (std::ranges::none_of(parent.entry->add_attack_skills(),
+                           [&user](const int32_t follow_up) {
+                             return user.GetLearnedSkill(follow_up).learned();
+                           })) {
     refuse("its follow-up is not learned, so no chain opened");
     return;
   }
