@@ -35,6 +35,20 @@ constexpr uint32_t kRocketBoosterFieldLimit = 0x800000;
                                  kRocketBoosterLandingValue);
 }
 
+[[nodiscard]] std::optional<std::string_view> CheckRocketBoosterField(
+    const user::User& user) {
+  const field::Field* field = user.field();
+  if (field == nullptr) {
+    return std::string_view("no field");
+  }
+  const auto limit =
+      static_cast<uint32_t>(field->field_template().field_limit());
+  if ((limit & (kBoundJumpFieldLimit | kRocketBoosterFieldLimit)) != 0) {
+    return std::string_view("the field forbids Rocket Booster");
+  }
+  return std::nullopt;
+}
+
 }  // namespace
 
 bool IsRocketBoosterReady(const user::User& user, const int32_t skill_id) {
@@ -59,16 +73,7 @@ LONEMS_ATTACK_GATE(kHumanoidMechMode) {
 }
 
 LONEMS_SKILL_USE_GATE(SkillId::kMechanicRocketBooster) {
-  const field::Field* field = user.field();
-  if (field == nullptr) {
-    return std::string_view("no field");
-  }
-  const auto limit =
-      static_cast<uint32_t>(field->field_template().field_limit());
-  if ((limit & (kBoundJumpFieldLimit | kRocketBoosterFieldLimit)) != 0) {
-    return std::string_view("the field forbids Rocket Booster");
-  }
-  return std::nullopt;
+  return CheckRocketBoosterField(user);
 }
 
 // TryDoingRocketBoosterEnd 0x15492C0 sends the landing CP 105 after it
@@ -78,13 +83,15 @@ LONEMS_SKILL_HANDLER(SkillId::kMechanicRocketBooster) {
       util::NowSteadyMillis() + constants::kRocketBoosterLandingWindow.count());
 }
 
-// TryDoingRocketBoosterEnd 0x15492C0 lands with no second cost check
+// TryDoingRocketBooster 0x15491E0 flies even with its CP 229 dropped
 LONEMS_ATTACK_GATE(SkillId::kMechanicRocketBooster) {
-  if (!HasRocketBoosterLanding(user)) {
-    return {.result = combat::AttackGateResult::kRefuse,
-            .reason = "a Rocket Booster landing with no launch open"};
+  if (HasRocketBoosterLanding(user)) {
+    return {.result = combat::AttackGateResult::kAllowFree, .reason = {}};
   }
-  return {.result = combat::AttackGateResult::kAllowFree, .reason = {}};
+  if (const auto refused = CheckRocketBoosterField(user)) {
+    return {.result = combat::AttackGateResult::kRefuse, .reason = *refused};
+  }
+  return {.result = combat::AttackGateResult::kAllow, .reason = {}};
 }
 
 LONEMS_ATTACK_HANDLER(SkillId::kMechanicRocketBooster) {

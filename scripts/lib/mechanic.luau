@@ -46,6 +46,32 @@ function mechanic.isMechanic(job: number): boolean
 	return resistance.classOf(job) == mechanic.row
 end
 
+-- The Magnums below the Eternal Magnum are unchangeable, so each new one replaces the worn one in place. Into the inventory only if that fails
+function mechanic.wearMagnum(user: User, magnum: number)
+	if not user:wearNewEquip(magnum) then
+		user:exchange({ [magnum] = 1 })
+	end
+end
+
+-- resistance.advance with room kept for the Magnum, then the Magnum worn
+local function advance(npc: Npc, user: User, quest: Quest, job: number, medal: number, magnum: number, gifts: { [number]: number }?): boolean
+	local room: { [number]: number } = { [medal] = 1, [magnum] = 1 }
+	if gifts ~= nil then
+		for item, count in gifts do
+			room[item] = count
+		end
+	end
+	if not user:canExchange(room) then
+		npc:sayOk("Make some room in your inventory first. I have something for you.")
+		return false
+	end
+	if not resistance.advance(npc, user, quest, job, medal, gifts) then
+		return false
+	end
+	mechanic.wearMagnum(user, magnum)
+	return true
+end
+
 -- Quest.wz Say 23013 start: Checky's true self and the Mechanic's ways
 function mechanic.offerPath(npc: Npc, quest: Quest): boolean
 	return resistance.offer(npc, quest, {
@@ -66,13 +92,13 @@ function mechanic.finishPath(npc: Npc, user: User, quest: Quest)
 		npc:sayOk("Take your time. Come back when you have made up your mind.")
 		return
 	end
-	local gifts = { [mechanic.item.pistol] = 1, [mechanic.item.magnum] = 1 }
-	if not resistance.advance(npc, user, quest, mechanic.row.firstJob, resistance.medal.beginner, gifts) then
+	local gifts = { [mechanic.item.pistol] = 1 }
+	if not advance(npc, user, quest, mechanic.row.firstJob, resistance.medal.beginner, mechanic.item.magnum, gifts) then
 		return
 	end
 	user:resetAp("dex")
 	user:teachSkill(mechanic.skill.mechanicDash, mechanic.skillLevel)
-	npc:sayNext("From now on, you are a #bMechanic#k of the Resistance. Take this pistol and this #bMagnum#k, equip them both, and wear the medal with pride.")
+	npc:sayNext("From now on, you are a #bMechanic#k of the Resistance. I've fitted you with a #bMagnum#k already. Take this pistol, equip it, and wear the medal with pride.")
 	npc:sayNextPrev("Psst. I've been tinkering with a little secret for your Mech. Talk to me again when you want to hear about it.")
 end
 
@@ -161,11 +187,11 @@ function mechanic.finishSecondJob(npc: Npc, user: User, quest: Quest)
 		npc:sayOk("Come back when you're ready.")
 		return
 	end
-	local gifts = { [report] = -1, [mechanic.item.splitMagnum] = 1 }
-	if not resistance.advance(npc, user, quest, mechanic.row.secondJob, resistance.medal.intermediate, gifts) then
+	local gifts = { [report] = -1 }
+	if not advance(npc, user, quest, mechanic.row.secondJob, resistance.medal.intermediate, mechanic.item.splitMagnum, gifts) then
 		return
 	end
-	npc:sayOk(`There. Your Mech has new tricks now, and this #b#t{mechanic.item.splitMagnum}##k goes with them. Don't let it go to your head, though. The Black Wings are only getting started.`)
+	npc:sayOk(`There. Your Mech has new tricks now, and I've fitted you with a #b#t{mechanic.item.splitMagnum}##k to go with them. Don't let it go to your head, though. The Black Wings are only getting started.`)
 end
 
 -- The end of 23035 (q23035e): the Energy Conducting Device destroyed, the 3rd job and the Vital Magnum
@@ -179,11 +205,10 @@ function mechanic.finishThirdJob(npc: Npc, user: User, quest: Quest)
 		npc:sayOk("Come back when you're ready.")
 		return
 	end
-	local gifts = { [mechanic.item.vitalMagnum] = 1 }
-	if not resistance.advance(npc, user, quest, mechanic.row.thirdJob, resistance.medal.graduate, gifts) then
+	if not advance(npc, user, quest, mechanic.row.thirdJob, resistance.medal.graduate, mechanic.item.vitalMagnum) then
 		return
 	end
-	npc:sayOk(`You're one of the best Mechanics in the Resistance now. Take this #b#t{mechanic.item.vitalMagnum}##k and keep it up.`)
+	npc:sayOk(`You're one of the best Mechanics in the Resistance now. I've fitted you with a #b#t{mechanic.item.vitalMagnum}##k. Keep it up.`)
 end
 
 -- The end of 23051 (q23051e) at the jailed Checky: the generator is gone, the Hideout Return Scroll takes both home
@@ -225,7 +250,7 @@ function mechanic.surpass(npc: Npc, user: User, quest: Quest)
 	npc:sayNextPrev("Could this be my last lesson with you? Nah, can't be. You may be stronger, but I'm still smarter. Oh, and talk to me again. I built something for you while I was recovering.")
 end
 
--- The start of 23055 (q23055s): no end demand, so the Eternal Magnum comes with the start and the end
+-- The start of 23055 (q23055s): no end demand, so the Eternal Magnum comes with the start and the end, worn over the unchangeable Vital Magnum
 function mechanic.newMechanicWeapon(npc: Npc, user: User, quest: Quest)
 	local weapon = { [mechanic.item.eternalMagnum] = 1 }
 	if not user:canExchange(weapon) then
@@ -237,8 +262,8 @@ function mechanic.newMechanicWeapon(npc: Npc, user: User, quest: Quest)
 	if quest.state ~= kCompleted then
 		return
 	end
-	user:exchange(weapon)
-	npc:sayOk(`Here, the #b#t{mechanic.item.eternalMagnum}##k. Use it to drive the Black Wings out of Edelstein for good.`)
+	mechanic.wearMagnum(user, mechanic.item.eternalMagnum)
+	npc:sayOk(`There, I've fitted you with the #b#t{mechanic.item.eternalMagnum}##k. Use it to drive the Black Wings out of Edelstein for good.`)
 end
 
 -- Quest.wz Say 23022 end and 23025 start: the airship mission

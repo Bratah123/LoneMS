@@ -16,6 +16,7 @@
 #include "game/constants/job/mechanic_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/mob_pool.h"
+#include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
 #include "game/job/job.h"
 #include "game/job/job_event.h"
@@ -30,6 +31,7 @@
 #include "game/stat/secondary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "user/user.h"
+#include "util/log.h"
 #include "util/numeric.h"
 #include "util/rng.h"
 #include "wz/skill_info.h"
@@ -402,6 +404,16 @@ LONEMS_JOB_EVENT(JobScope::Predicate(&IsMechanicDashJob),
   const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(dash);
   if (entry != nullptr && !user.GetLearnedSkill(dash).learned()) {
     std::ignore = user.TeachSkill(dash, entry->max_level(), std::nullopt);
+  }
+}
+
+// A Magnum given before the server wore it, which the client never can
+LONEMS_JOB_EVENT(JobScope::Branch(job::Job::kMechanic), JobEvent::kEnterField) {
+  const std::optional<int32_t> magnum =
+      inventory::FindBaggedUnchangeableShield(user.character_data());
+  if (magnum && !user.WearEquip(*magnum)) {
+    util::LogWarn("[Mechanic] {} could not wear {}", user.character_id(),
+                  *magnum);
   }
 }
 

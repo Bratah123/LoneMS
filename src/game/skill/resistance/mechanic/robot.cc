@@ -474,6 +474,9 @@ LONEMS_SKILL_HANDLER(SkillId::kMechanic4GiantRobotSg88) {
 // CSummoned::Update 0xD63A60 case 5 asks for a toy every x s
 LONEMS_SUMMONED_TYPE(SkillId::kMechanic4BotsNTots, MoveAbility::kStop,
                      AssistType::kSummon);
+// Update case 6 shoots and clears +316, else TryDoingRepeatSkill never ends
+LONEMS_SUMMONED_TYPE(SkillId::kMechanic4GiantRobotSg88, MoveAbility::kStop,
+                     AssistType::kAttackManual);
 LONEMS_SUMMONED_TYPE(SkillId::kUnknownMechanic4Skill1011,
                      MoveAbility::kWalkRandom, AssistType::kAttack);
 // CUserPool::DoHealNearHealingRobot 0x155BC70 heals, not the assist switch
