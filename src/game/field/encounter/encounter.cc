@@ -17,6 +17,7 @@
 #include "game/field/field_instance.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
+#include "game/mob/seperate_soul.h"
 #include "util/log.h"
 #include "util/rng.h"
 #include "wz/field_info.h"
@@ -143,7 +144,7 @@ size_t EncounterContext::CountMobs(
   }
   return static_cast<size_t>(std::ranges::count_if(
       field->mob_pool().mobs(), [&template_ids](const mob::Mob& mob) {
-        return !mob.dead() &&
+        return !mob.dead() && !mob::IsSeperateSoulDummy(mob) &&
                std::ranges::contains(template_ids, mob.template_id());
       }));
 }

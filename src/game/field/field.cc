@@ -51,6 +51,7 @@
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
+#include "game/mob/seperate_soul.h"
 #include "game/monster_book/monster_book.h"
 #include "game/npc/npc.h"
 #include "game/quest/quest_demand.h"
@@ -431,6 +432,8 @@ void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
   if (user_pool_.empty()) {
     empty_since_ = now;
   }
+  // The splits the user made end with the user's stay
+  UpdateSeperateSouls(now);
   for (mob::Mob& mob : mob_pool_.mutable_mobs()) {
     if (mob::DamageSharingInfo* sharing = mob.mutable_damage_sharing_info();
         sharing != nullptr && sharing->Remove(user.character_id())) {
@@ -485,6 +488,8 @@ Encounter* Field::running_encounter() const {
 void Field::Update(const FieldClock::time_point now) {
   {
     const MobActionScope scope(*this, now);
+    // Before the walk, so an expiring SeperateSoulC never resets on its own
+    UpdateSeperateSouls(now);
     mob_pool_.Update(now, DayTimeAt(util::NowUnixMillis()), user_pool_,
                      channel_->rng);
     // A burn tick can kill, so burning mobs update after the index walk
@@ -1057,6 +1062,81 @@ bool Field::KillMob(user::User& user, const ObjectId mob_id,
       .killed;
 }
 
+bool Field::SeperateMobSoul(const ObjectId body,
+                            const mob::SeperateSoulSplit& split,
+                            const FieldClock::time_point now) {
+  const MobActionScope scope(*this, now);
+  const mob::Mob* original = mob_pool_.Find(body);
+  if (original == nullptr || original->dead() ||
+      !mob::CanSeperateSoul(*original) || mob::IsSeperateSoulDummy(*original) ||
+      mob::IsSeperateSoulOriginal(*original) ||
+      original->temporary_stats().size() >= mob::kMaxMobTemporaryStats ||
+      split.end <= now || mob_pool_.size() >= kMaxSpawnedMobsPerField) {
+    return false;
+  }
+  const ObjectId dummy = mob_pool_.SpawnSeperateSoul(body, split, user_pool_);
+  if (dummy == 0) {
+    return false;
+  }
+  const mob::MobTemporaryStatEntry soul = mob::MakeSeperateSoulP(dummy, split);
+  if (!SetMobTemporaryStat(body, std::span(&soul, 1), now)) {
+    EndSeperateSoul(body, mob::MobLeaveType::kNoAnimation, now);
+    return false;
+  }
+  util::LogDebug("[Field {}] mob {} split by {}: dummy {}", field_id(), body,
+                 split.owner, dummy);
+  return true;
+}
+
+void Field::EndSeperateSoul(const ObjectId body,
+                            const mob::MobLeaveType dummy_leave,
+                            const FieldClock::time_point now) {
+  static_cast<void>(
+      mob_pool_.EndSeperateSoul(body, dummy_leave, now, user_pool_));
+  const mob::Mob* original = mob_pool_.Find(body);
+  if (original == nullptr || !mob::IsSeperateSoulOriginal(*original)) {
+    return;
+  }
+  mob::MobStatFlags soul;
+  soul.Set(mob::MobStatFlag::kSeperateSoulP);
+  static_cast<void>(ResetMobTemporaryStat(body, soul, now));
+}
+
+void Field::UpdateSeperateSouls(const FieldClock::time_point now) {
+  const std::span<const mob::SeperateSoulLink> links =
+      mob_pool_.seperate_souls().links();
+  if (links.empty()) {
+    return;
+  }
+  std::array<ObjectId, mob::kMaxSeperateSoulsPerField> ended{};
+  size_t ended_count = 0;
+  for (const mob::SeperateSoulLink& link : links) {
+    const mob::Mob* body = mob_pool_.Find(link.body);
+    if (link.end <= now || link.dummy == 0 || body == nullptr || body->dead() ||
+        mob::GetSeperateSoulDummy(*body) != link.dummy ||
+        (link.owner != 0 && user_pool_.Find(link.owner) == nullptr)) {
+      ended[ended_count++] = link.body;
+    }
+  }
+  for (const ObjectId body : std::span(ended).first(ended_count)) {
+    EndSeperateSoul(body, mob::MobLeaveType::kNoAnimation, now);
+  }
+}
+
+void Field::MirrorSeperateSoulHp(const mob::Mob& body,
+                                 const user::User* show_hp_to) {
+  mob::Mob* dummy = mob_pool_.Find(mob::GetSeperateSoulDummy(body));
+  if (dummy == nullptr ||
+      mob::GetSeperateSoulBody(*dummy) != body.object_id()) {
+    return;
+  }
+  dummy->MirrorHp(body.hp());
+  if (show_hp_to != nullptr) {
+    show_hp_to->socket().SendPacket(
+        net::packets::mob_pool::MobHpIndicator(*dummy));
+  }
+}
+
 MobDamageOutcome Field::DamageMob(const ObjectId mob_id,
                                   const MobDamageRequest& request,
                                   const FieldClock::time_point now) {
@@ -1076,6 +1156,14 @@ MobDamageOutcome Field::DamageMob(const ObjectId mob_id,
       outcome.gated = true;
       return outcome;
     }
+  }
+  // A split soul's dummy holds no HP of its own: its body takes the hit
+  if (const ObjectId body = mob::GetSeperateSoulBody(*mob); body != 0) {
+    const mob::Mob* original = mob_pool_.Find(body);
+    if (original == nullptr || original->dead() || request.amount <= 0) {
+      return MobDamageOutcome{.applied = true, .gated = true};
+    }
+    return DamageMob(body, request, now);
   }
   int64_t amount = request.amount;
   if (mob->behavior() != nullptr && amount > 0) {
@@ -1119,6 +1207,7 @@ MobDamageOutcome Field::DamageMob(const ObjectId mob_id,
   if (damage.dealt <= 0) {
     return outcome;
   }
+  MirrorSeperateSoulHp(*mob, request.show_hp_to);
   const mob::MobDamagedEvent damaged{.attacker = request.attacker,
                                      .dealt = damage.dealt,
                                      .source = request.source,
@@ -1161,6 +1250,12 @@ void Field::HandleMobDeath(const ObjectId mob_id,
   if (mob == nullptr) {
     return;
   }
+  // A dummy is no reward body: no revive, afterDead, count or reward
+  if (const ObjectId body = mob::GetSeperateSoulBody(*mob); body != 0) {
+    EndSeperateSoul(body, mob::MobLeaveType::kDie, now);
+    mob_pool_.Remove(mob_id, mob::MobLeaveType::kDie, now, user_pool_);
+    return;
+  }
   if (mob->behavior() != nullptr) {
     mob::MobBehaviorContext context = MakeMobContext(*mob, now);
     mob->behavior()->OnDeath(*mob, context, death);
@@ -1192,6 +1287,7 @@ void Field::HandleMobDeath(const ObjectId mob_id,
                     &mob::DamageLogEntry::damage);
   const int64_t max_hp = std::max<int64_t>(1, mob->max_hp());
   const int32_t maple_points = mob->maple_point_reward();
+  const int32_t exp_bonus_r = dead.reward_bonus_r + mob->GetExpBonusRate();
 
   // CMob::Init links a revive to the dead mob, so it enters before the leave
   bool carried = false;
@@ -1264,8 +1360,7 @@ void Field::HandleMobDeath(const ObjectId mob_id,
       break;
     }
   }
-  GiveMobExp(*dead.mob_template, attackers, max_hp, last_hitter,
-             dead.reward_bonus_r);
+  GiveMobExp(*dead.mob_template, attackers, max_hp, last_hitter, exp_bonus_r);
   std::array<uint32_t, constants::kMaxDamageLogEntries> killers{};
   size_t killer_count = 0;
   for (const mob::DamageLogEntry& entry : attackers) {
@@ -1604,11 +1699,13 @@ bool Field::OnMobExplosionStart(user::User& user, const ObjectId mob_id,
 
 size_t Field::CountMobs(const int32_t template_id) const {
   if (template_id == 0) {
-    return mob_pool_.size();
+    return mob_pool_.size() -
+           std::min(mob_pool_.seperate_souls().dummy_count(), mob_pool_.size());
   }
   return static_cast<size_t>(
       std::ranges::count_if(mob_pool_.mobs(), [template_id](const mob::Mob& m) {
-        return m.template_id() == template_id && !m.dead();
+        return m.template_id() == template_id && !m.dead() &&
+               !mob::IsSeperateSoulDummy(m);
       }));
 }
 
@@ -2874,6 +2971,18 @@ void Field::OnMobMove(const user::User& controller,
       request.path == nullptr) {
     return;
   }
+  // CMob::IsPosFixed 0xA97D40: a dummy never moves, casts or attacks
+  if (mob::IsSeperateSoulDummy(*mob)) {
+    controller.socket().SendPacket(net::packets::mob_pool::MobCtrlAck(
+        *mob,
+        net::packets::mob_pool::MobCtrlAckInfo{
+            .ctrl_sn = request.ctrl_sn,
+            .next_attack_possible = next_attack_possible,
+            .skill_command = net::packets::mob_pool::kNoMobSkillCommand,
+            .skill_level = net::packets::mob_pool::kNoMobSkillLevel,
+            .forced_attack_index = net::packets::mob_pool::kNoForcedAttack}));
+    return;
+  }
   if (const MovePathElem* last = request.path->LastPositioned();
       last != nullptr) {
     mob->OnMove(last->x, last->y, last->move_action,
@@ -3098,6 +3207,7 @@ mob::MobSkillTargets Field::FindMobSkillTargets(
       break;
     }
     if (other.object_id() != caster.object_id() && !other.dead() &&
+        !mob::IsSeperateSoulDummy(other) &&
         rect.Contains(other.x(), other.y())) {
       targets.mobs[targets.mob_count++] =
           mob::MobSkillTargetMob{.mob_id = other.object_id(), .caster = false};
@@ -3126,7 +3236,11 @@ int64_t Field::HealMob(const ObjectId mob_id, const int64_t amount,
   if (mob == nullptr || mob->dead()) {
     return -1;
   }
+  if (mob::IsSeperateSoulDummy(*mob)) {
+    return 0;
+  }
   const int64_t healed = mob->Heal(amount);
+  MirrorSeperateSoulHp(*mob, nullptr);
   if (skill != 0) {
     user_pool_.Broadcast(
         net::packets::mob_pool::MobAffected(mob_id, skill, level), nullptr);
@@ -3200,13 +3314,21 @@ void Field::TickMobBurns(const ObjectId mob_id,
     if (amount <= 0) {
       continue;
     }
-    static_cast<void>(DamageMob(
-        mob_id,
-        MobDamageRequest{.attacker = tick->character_id,
-                         .amount = amount,
-                         .source = mob::MobDamageSource::kBurn,
-                         .show_hp_to = user_pool_.Find(tick->character_id)},
-        now));
+    user::User* owner = user_pool_.Find(tick->character_id);
+    const MobDamageOutcome outcome =
+        DamageMob(mob_id,
+                  MobDamageRequest{.attacker = tick->character_id,
+                                   .amount = amount,
+                                   .source = mob::MobDamageSource::kBurn,
+                                   .show_hp_to = owner},
+                  now);
+    if (owner != nullptr && outcome.dealt > 0) {
+      skill::SkillEventData data;
+      data.subject_skill_id = tick->skill_id;
+      data.mob_burn_tick = {
+          .mob_id = mob_id, .skill_id = tick->skill_id, .dealt = outcome.dealt};
+      skill::RunSkillEvents(*owner, skill::SkillEvent::kMobBurnTick, data);
+    }
   }
 }
 

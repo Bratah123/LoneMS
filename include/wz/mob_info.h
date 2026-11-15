@@ -253,6 +253,16 @@ struct MobChangeImg {
 
 #undef LONEMS_MOB_DECLARE_INT
 
+// CMobTemplate::RegisterMob 0xB05D63 -> CMobTemplate +236
+enum class MobMoveAbility : int32_t {
+  kStop = 0,
+  kWalk = 1,
+  kJump = 2,
+  kFly = 3,
+  kEscort = 4,
+  kForward = 5,
+};
+
 // MobDamageModification::ParseValue 0x581240: value/type, case-insensitive
 enum class MobDamageModificationType : int32_t { kUnknown = 0, kFixed = 1 };
 
@@ -329,6 +339,8 @@ class MobTemplate {
 
   // CMobTemplate::IsHaveMobZone 0xAF9210: the template has an info/mobZone
   [[nodiscard]] bool has_mob_zone() const { return has_mob_zone_; }
+  // From the fly, jump and move actions of the image or its info/link image
+  [[nodiscard]] MobMoveAbility move_ability() const { return move_ability_; }
   // CMobTemplate::GetMobZoneRect 0xAFA7E0: zone n is mob_zones()[n - 1]
   [[nodiscard]] std::span<const MobZoneRect> mob_zones() const {
     return mob_zones_;
@@ -373,6 +385,7 @@ class MobTemplate {
   std::string_view ban_msg_;
   bool has_self_destruction_ = false;
   bool has_mob_zone_ = false;
+  MobMoveAbility move_ability_ = MobMoveAbility::kStop;
   int32_t self_destruction_action_ = 0;
   int32_t self_destruction_hp_ = 0;
   int32_t self_destruction_remove_after_ = 0;

@@ -174,6 +174,36 @@ OwnDie1 LoadOwnDie1(const int32_t template_id, const WzProperty image,
           .fade_start = GetFadeStart(die1)};
 }
 
+// GetVariantLinkData 0xAFB400 takes the action from the image, else the link
+bool HasMobAction(const WzProperty image, const WzProperty link_image,
+                  const std::string_view action) {
+  return image[action].valid() ||
+         (link_image.valid() && link_image[action].valid());
+}
+
+// CMobTemplate::RegisterMob 0xB05D63
+MobMoveAbility GetMoveAbility(const MobTemplate& mob,
+                              const WzProperty link_image) {
+  const WzProperty image = mob.property();
+  const bool jump = HasMobAction(image, link_image, "jump");
+  const bool move = HasMobAction(image, link_image, "move");
+  MobMoveAbility ability = MobMoveAbility::kStop;
+  if (HasMobAction(image, link_image, "fly")) {
+    ability = MobMoveAbility::kFly;
+  } else if (jump || mob.user_controll() != 0) {
+    ability = MobMoveAbility::kJump;
+  } else if (move) {
+    ability = MobMoveAbility::kWalk;
+  }
+  if (mob.forward() != 0) {
+    ability = MobMoveAbility::kForward;
+  }
+  if (mob.escort() != 0) {
+    ability = MobMoveAbility::kEscort;
+  }
+  return ability;
+}
+
 }  // namespace
 
 MobTemplate MobTemplate::WithCombatStats(const int32_t level,
@@ -359,6 +389,11 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
       image =
           find_own_die1(image->present ? image->action_link : image->info_link);
     }
+  }
+  for (MobTemplate& mob : info.mobs_) {
+    const MobTemplate* linked = info.GetMobTemplate(mob.link_);
+    mob.move_ability_ = GetMoveAbility(
+        mob, linked != nullptr ? linked->property_ : WzProperty{});
   }
   info.stats_.mobs = info.mobs_.size();
   info.stats_.skills = info.skills_.size();

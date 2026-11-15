@@ -103,6 +103,8 @@ struct MobTemporaryStatEntry {
   std::array<int32_t, layout::kMaxMobStatExtras> extra{};
   // Never sent: the percent a kill adds to its EXP and drops while it holds
   int32_t reward_bonus_r = 0;
+  // Never sent: the percent a kill adds to its EXP only
+  int32_t exp_bonus_r = 0;
 };
 
 // DecodeTemporary 0xD2A274 -> MobStat +612, whose attacks take the rate
@@ -162,6 +164,7 @@ struct BurnedInfo {
 // One tick of a burn that came due
 struct BurnTick {
   uint32_t character_id = 0;
+  int32_t skill_id = 0;
   int32_t damage = 0;
   bool keep_one_hp = false;
 };
@@ -349,6 +352,8 @@ class Mob {
   MobStatFlags RemoveBurn(uint32_t character_id, int32_t skill_id);
   // The percent a kill adds to its EXP and drop chances (4121017's n)
   [[nodiscard]] int32_t GetRewardBonusRate() const;
+  // The highest EXP-only bonus percent of its statuses
+  [[nodiscard]] int32_t GetExpBonusRate() const;
   // When the mob stops resisting the skill, min() when it does not
   [[nodiscard]] MobStatClock::time_point GetTimeResistEnd(
       int32_t skill_id) const;
@@ -440,6 +445,8 @@ class Mob {
   [[nodiscard]] MobStatClock::time_point next_burn_tick() const;
   // The only way HP goes up. Capped at the max. How much it healed
   int64_t Heal(int64_t amount);
+  // Only a split soul's dummy, which shows its body's HP. Kept from 1 to max
+  void MirrorHp(int64_t hp);
   // False and nothing taken when the mob has less MP than the amount
   bool UseMp(int32_t amount, MobStatClock::time_point now);
   // Takes the amount, down to 0

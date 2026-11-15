@@ -49,7 +49,9 @@ constexpr int32_t kXenonAtomMaxHitCount = 0;
 constexpr int32_t kPinpointStartDelay = 0;
 // The rockets one cast may send. Skill.wz bulletCount is 4
 constexpr size_t kMaxPinpointRockets = 8;
+// CForceAtom::SetDirection2 0x8A3110 flies a type 6 at CForceAtom+52
 constexpr int32_t kPinpointRocketCastSpeed = 20;
+// SetDirection2 steers by CForceAtom+56. The WZ 5-6 orbits the mob
 constexpr int32_t kPinpointRocketCastSteer = 40;
 
 [[nodiscard]] int32_t RollXenonAtomValue(const field::Field& field,

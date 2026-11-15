@@ -246,10 +246,14 @@ enum class ForceAtomType : int32_t {
   kNetherShield = 3,
   // forceAtom/3, the Soul Seeker orbs at listed mobs
   kSoulSeeker = 3,
+  // forceAtom/3 atom inc 4 / 5, the Fox Spirits at the CP 229 mobs
+  kFoxSpirit = 3,
   // forceAtom/4, a mob-start atom at one mob: the Nether Shield bounce
   kNetherShieldBounce = 4,
   // forceAtom/4, a Soul Seeker orb recreated at the mob it hit
   kSoulSeekerRecreation = 4,
+  // forceAtom/4, a fox recreated at the mob it hit
+  kFoxSpiritRecreation = 4,
   // forceAtom/5 aegisSystem, one target that brakes while turning
   kXenonAegis = 5,
   // forceAtom/6 aegisSystem, the Pinpoint Salvo list type

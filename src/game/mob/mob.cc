@@ -234,6 +234,12 @@ int64_t Mob::Heal(const int64_t amount) {
   return std::max<int64_t>(healed, 0);
 }
 
+void Mob::MirrorHp(const int64_t hp) {
+  if (!dead_) {
+    hp_ = std::clamp<int64_t>(hp, 1, std::max<int64_t>(max_hp(), 1));
+  }
+}
+
 bool Mob::UseMp(const int32_t amount, const MobStatClock::time_point now) {
   if (amount < 0 || amount > mp_) {
     return false;
@@ -704,6 +710,7 @@ std::optional<BurnTick> Mob::TakeDueBurnTick(
         burn.max_super_pos > 0 ? std::max(burn.super_pos, 1) : 1;
     return BurnTick{
         .character_id = burn.character_id,
+        .skill_id = burn.skill_id,
         .damage = util::ClampToInt32(burn.damage * stacks *
                                      GetBurnDarknessMultiplier(burn.skill_id)),
         .keep_one_hp = burn.keep_one_hp};
@@ -785,6 +792,14 @@ int32_t Mob::GetRewardBonusRate() const {
   }
   for (const MobTemporaryStatEntry& entry : temporary_stats()) {
     rate = std::max(rate, entry.reward_bonus_r);
+  }
+  return rate;
+}
+
+int32_t Mob::GetExpBonusRate() const {
+  int32_t rate = 0;
+  for (const MobTemporaryStatEntry& entry : temporary_stats()) {
+    rate = std::max(rate, entry.exp_bonus_r);
   }
   return rate;
 }

@@ -10,6 +10,7 @@
 #include "game/field/field.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
+#include "game/mob/seperate_soul.h"
 #include "game/skill/explorer/archer/archer.h"
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/explorer/rogue/rogue.h"
@@ -124,6 +125,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kThiefSteal) {
   for (const combat::AttackTargetResult& target : result.target_list()) {
     mob::Mob* mob = field->mob_pool().Find(target.mob_id);
     if (target.killed || target.damage <= 0 || mob == nullptr || mob->dead() ||
+        mob::IsSeperateSoulDummy(*mob) ||
         !RollSkillProp(*field, skill.prop())) {
       continue;
     }

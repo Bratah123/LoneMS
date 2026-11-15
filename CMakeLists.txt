@@ -208,6 +208,7 @@ add_library(lonems_core OBJECT
     src/game/monster_book/monster_book.cc
     src/game/mob/mob_behavior.cc
     src/game/mob/mob_skill.cc
+    src/game/mob/seperate_soul.cc
     src/game/npc/npc.cc
     src/game/quest/quest_act.cc
     src/game/quest/quest_demand.cc
@@ -266,6 +267,13 @@ add_library(lonems_core OBJECT
     src/game/skill/heroes/phantom/phantom2.cc
     src/game/skill/heroes/phantom/phantom3.cc
     src/game/skill/heroes/phantom/phantom4.cc
+    src/game/skill/heroes/shade/fox_spirit.cc
+    src/game/skill/heroes/shade/shade_jr.cc
+    src/game/skill/heroes/shade/shade1.cc
+    src/game/skill/heroes/shade/shade2.cc
+    src/game/skill/heroes/shade/shade3.cc
+    src/game/skill/heroes/shade/shade4.cc
+    src/game/skill/heroes/shade/soul_splitter.cc
     src/game/skill/heroes/luminous/luminous.cc
     src/game/skill/heroes/luminous/luminous_jr.cc
     src/game/skill/heroes/luminous/luminous1.cc

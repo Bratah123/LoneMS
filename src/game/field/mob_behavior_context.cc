@@ -11,6 +11,7 @@
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
+#include "game/mob/seperate_soul.h"
 #include "user/user.h"
 #include "util/rng.h"
 
@@ -107,7 +108,7 @@ size_t MobBehaviorContext::CountMobs(
     const std::span<const int32_t> template_ids) const {
   return static_cast<size_t>(std::ranges::count_if(
       field_->mob_pool().mobs(), [&template_ids](const Mob& mob) {
-        return !mob.dead() &&
+        return !mob.dead() && !IsSeperateSoulDummy(mob) &&
                std::ranges::contains(template_ids, mob.template_id());
       }));
 }

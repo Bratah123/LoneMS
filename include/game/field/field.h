@@ -32,6 +32,7 @@
 #include "game/mini_room/mini_room_pool.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
+#include "game/mob/seperate_soul.h"
 #include "game/reward/reward.h"
 #include "net/packets/field/mob_pool_packet.h"
 #include "net/packets/stage/stage_packet.h"
@@ -295,6 +296,9 @@ class Field {
   bool SetMobZone(ObjectId mob_id, int32_t zone);
   // Kills a live mob outright (an instant KO), credited to the user
   bool KillMob(user::User& user, ObjectId mob_id, FieldClock::time_point now);
+  // A dummy sharing the body's HP enters. False: not splittable or no room
+  bool SeperateMobSoul(ObjectId body, const mob::SeperateSoulSplit& split,
+                       FieldClock::time_point now);
   // A mob no MobGen respawns, on the floor at or below (x, y). Its object id
   [[nodiscard]] std::optional<ObjectId> SpawnMob(
       int32_t template_id, int32_t x, int32_t y,
@@ -513,6 +517,13 @@ class Field {
   void ApplyAfterDeadSkills(const mob::Mob& mob);
   // removeAfter or selfDestruction/removeAfter came due
   void ExpireMob(ObjectId mob_id, FieldClock::time_point now);
+  // The dummy leaves and the body's SeperateSoulP resets
+  void EndSeperateSoul(ObjectId body, mob::MobLeaveType dummy_leave,
+                       FieldClock::time_point now);
+  // Ends the splits that expired, lost a mob or lost their owner
+  void UpdateSeperateSouls(FieldClock::time_point now);
+  // A split body's dummy takes its HP, with LP 776 to the attacker
+  void MirrorSeperateSoulHp(const mob::Mob& body, const user::User* show_hp_to);
   // LP 795 to every user inside the mob's zone but the one who reported
   void SendDamageShareCount(const mob::Mob& mob, uint32_t reporter) const;
   [[nodiscard]] mob::MobBehaviorContext MakeMobContext(

@@ -1122,6 +1122,8 @@ bool IsTargetMobSkill(const int32_t skill_id) {
     case SkillId::kDSlayer2ChaosLock:
     case SkillId::kDAvenger4NetherShield:
     case SkillId::kPhantom4VolDAme:
+    case SkillId::kHidden2FoxSpirits9:
+    case SkillId::kHidden4FireFoxSpirits110:
     case SkillId::kABurster3SoulSeeker1100:
     case SkillId::kMechanic2HomingBeacon:
     case SkillId::kMechanic3AdvancedHomingBeacon:
@@ -1686,7 +1688,8 @@ std::expected<FinalAttackGrant, FinalAttackError> PlanFinalAttack(
     }
     // Chaos Lock 31101002 lists Physical Training 31100005, which deals none
     if (!skill->Has(wz::SkillField::kDamage) &&
-        !skill->Has(wz::SkillField::kFixDamage)) {
+        !skill->Has(wz::SkillField::kFixDamage) &&
+        skill->skill_type() != kFinalAttackSkillType) {
       continue;
     }
     int32_t final_skill_id = final_attack.skill_id;
