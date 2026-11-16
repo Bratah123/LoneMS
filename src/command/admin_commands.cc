@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <expected>
 #include <format>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -37,6 +38,7 @@
 #include "game/item/equipment_enchant.h"
 #include "game/item/item_slot.h"
 #include "game/item/potential.h"
+#include "game/item/zero_weapon.h"
 #include "game/job/job.h"
 #include "game/mini_room/mini_room_pool.h"
 #include "game/mob/elite_mob/elite_mob.h"
@@ -1178,30 +1180,121 @@ void SetEndgamePotential(game::item::ItemSlotEquip& equip,
   RevealPotentialLines(equip, true);
 }
 
+// One ATT or M.ATT ranks as this many stat points
+constexpr int32_t kEndgameAttackWeight = 4;
+// The Max HP that ranks as one stat point
+constexpr int32_t kEndgameHpPerStat = 100;
+// Passes every reqSTR .. reqLUK and reqPOP of an equip
+constexpr int32_t kEndgameAnyRequirement = std::numeric_limits<int16_t>::max();
+
+struct EndgameScanSlot {
+  std::string_view name;
+  game::item::BodyPart part = game::item::BodyPart::kNone;
+  bool every_job = true;
+};
+
+// The heart goes before the android, which must accept it
+constexpr auto kEndgameScanSlots = std::to_array<EndgameScanSlot>({
+    {.name = "secondary", .part = game::item::BodyPart::kShield},
+    {.name = "emblem", .part = game::item::BodyPart::kEmblem},
+    {.name = "medal", .part = game::item::BodyPart::kMedal},
+    {.name = "pocket", .part = game::item::BodyPart::kPocket},
+    {.name = "heart", .part = game::item::BodyPart::kMachineHeart},
+    {.name = "android", .part = game::item::BodyPart::kAndroid},
+    {.name = "totem 1", .part = game::item::BodyPart::kTotem},
+    {.name = "totem 2", .part = game::item::BodyPart::kTotem2},
+    {.name = "totem 3", .part = game::item::BodyPart::kTotem3},
+    {.name = "dragon cap",
+     .part = game::item::BodyPart::kDragonCap,
+     .every_job = false},
+    {.name = "dragon pendant",
+     .part = game::item::BodyPart::kDragonPendant,
+     .every_job = false},
+    {.name = "dragon wing",
+     .part = game::item::BodyPart::kDragonWing,
+     .every_job = false},
+    {.name = "dragon shoes",
+     .part = game::item::BodyPart::kDragonShoes,
+     .every_job = false},
+    {.name = "mechanic engine",
+     .part = game::item::BodyPart::kMechanicEngine,
+     .every_job = false},
+    {.name = "mechanic arm",
+     .part = game::item::BodyPart::kMechanicArm,
+     .every_job = false},
+    {.name = "mechanic leg",
+     .part = game::item::BodyPart::kMechanicLeg,
+     .every_job = false},
+    {.name = "mechanic frame",
+     .part = game::item::BodyPart::kMechanicFrame,
+     .every_job = false},
+    {.name = "mechanic transistor",
+     .part = game::item::BodyPart::kMechanicTransister,
+     .every_job = false},
+});
+
+[[nodiscard]] int32_t GetEndgameScore(const wz::ItemTemplate& item) {
+  return item.inc_str() + item.inc_dex() + item.inc_int() + item.inc_luk() +
+         (kEndgameAttackWeight * (item.inc_pad() + item.inc_mad())) +
+         (item.inc_mhp() / kEndgameHpPerStat);
+}
+
+// The highest ranked permanent equip of the part that the check accepts
+[[nodiscard]] const wz::ItemTemplate* FindBestEquip(
+    const game::item::BodyPart part, const game::inventory::EquipCheck& check,
+    const std::span<const int32_t> taken) {
+  const wz::ItemTemplate* best = nullptr;
+  game::item::ItemSlotEquip equip;
+  for (const wz::ItemTemplate& item : wz::ItemInfo::Get().items()) {
+    if (item.cash() != 0 || item.only_() != 0 || item.time_limited() != 0 ||
+        std::ranges::contains(taken, item.item_id()) ||
+        !game::inventory::IsCorrectBodyPart(
+            item.item_id(), std::to_underlying(part), check.gender, false)) {
+      continue;
+    }
+    equip.base.item_id = item.item_id();
+    if (!game::inventory::IsAbleToEquip(item, equip, check)) {
+      continue;
+    }
+    if (best == nullptr ||
+        std::pair(GetEndgameScore(item), item.req_level()) >
+            std::pair(GetEndgameScore(*best), best->req_level())) {
+      best = &item;
+    }
+  }
+  return best;
+}
+
 }  // namespace
 
 LONEMS_COMMAND("endgame", kTester, "",
                "Gives you end-game gear of your job with legendary lines.") {
   user::User& user = context.user();
-  const int32_t job = user.character_data().character_stat().job;
+  const game::character::CharacterStat& stat =
+      user.character_data().character_stat();
+  const int32_t job = stat.job;
+  const bool zero = game::job::IsZeroJob(job);
+  const std::array<WeaponType, 2> weapon_types = GetFafnirWeaponTypes(job);
   std::vector<user::ItemDelta> deltas;
   std::string missing;
   const auto add_missing = [&missing](const std::string_view slot) {
     missing += missing.empty() ? "" : ", ";
     missing += slot;
   };
-  for (const WeaponType type : GetFafnirWeaponTypes(job)) {
+  int32_t weapon_id = 0;
+  for (const WeaponType type : weapon_types) {
     if (type == WeaponType::kNone) {
       continue;
     }
     if (const wz::ItemTemplate* weapon =
             FindNamedWeapon("Absolute Labs ", job, type)) {
+      weapon_id = weapon_id != 0 ? weapon_id : weapon->item_id();
       deltas.push_back({.item_id = weapon->item_id(), .count = 1});
     } else {
       add_missing("weapon");
     }
   }
-  if (deltas.empty() && missing.empty()) {
+  if (!zero && deltas.empty() && missing.empty()) {
     add_missing("weapon");
   }
   for (const EndgameSlot& slot : kEndgameSlots) {
@@ -1217,22 +1310,73 @@ LONEMS_COMMAND("endgame", kTester, "",
     deltas.push_back({.item_id = *found, .count = 1});
   }
 
-  std::vector<int64_t> owned;
-  user.character_data()
-      .inventory(game::inventory::InventoryType::kEquip)
-      .ForEachItem([&owned](const game::inventory::InventoryItem& item) {
-        if (const auto* equip =
-                std::get_if<game::item::ItemSlotEquip>(&item.item)) {
-          owned.push_back(equip->sn);
-        }
-      });
-  std::ranges::sort(owned);
-  const std::optional<game::inventory::InventoryError> error =
-      user.ExchangeItems(deltas, 0, false);
-  if (error) {
-    context.Reply("Could not give the end-game set: {}.",
-                  InventoryErrorReason(*error));
+  game::inventory::EquipCheck check{
+      .gender = static_cast<game::character::Gender>(stat.gender),
+      .level = game::character::kMaxLevel,
+      .job = job,
+      .sub_job = stat.sub_job,
+      .str = kEndgameAnyRequirement,
+      .dex = kEndgameAnyRequirement,
+      .int_ = kEndgameAnyRequirement,
+      .luk = kEndgameAnyRequirement,
+      .pop = kEndgameAnyRequirement,
+      .weapon_item_id = weapon_id};
+  std::vector<int32_t> scanned;
+  for (const EndgameScanSlot& slot : kEndgameScanSlots) {
+    if (slot.part == game::item::BodyPart::kShield &&
+        (zero || weapon_types[1] != WeaponType::kNone)) {
+      continue;
+    }
+    const wz::ItemTemplate* item = FindBestEquip(slot.part, check, scanned);
+    if (item == nullptr) {
+      if (slot.every_job) {
+        add_missing(slot.name);
+      }
+      continue;
+    }
+    scanned.push_back(item->item_id());
+    deltas.push_back({.item_id = item->item_id(), .count = 1});
+    if (slot.part == game::item::BodyPart::kMachineHeart) {
+      check.machine_heart_item_id = item->item_id();
+    }
+  }
+
+  const game::inventory::Inventory& equips =
+      user.character_data().inventory(game::inventory::InventoryType::kEquip);
+  const auto free_slots =
+      static_cast<size_t>(game::inventory::GetEmptySlotCount(equips));
+  if (deltas.size() > free_slots) {
+    context.Reply("The end-game set needs {} free equip slots, you have {}.",
+                  deltas.size(), free_slots);
     return;
+  }
+  std::vector<int64_t> owned;
+  equips.ForEachItem([&owned](const game::inventory::InventoryItem& item) {
+    if (const auto* equip =
+            std::get_if<game::item::ItemSlotEquip>(&item.item)) {
+      owned.push_back(equip->sn);
+    }
+  });
+  std::ranges::sort(owned);
+  size_t granted = 0;
+  std::optional<game::inventory::InventoryError> error;
+  while (granted < deltas.size() && !error) {
+    const std::span<const user::ItemDelta> batch =
+        std::span(deltas).subspan(granted).first(std::min(
+            game::inventory::kMaxPlanRequests, deltas.size() - granted));
+    error = user.ExchangeItems(batch, 0, false);
+    granted += error ? 0 : batch.size();
+  }
+  if (error) {
+    context.Reply("Could not give {} of the end-game items: {}.",
+                  deltas.size() - granted, InventoryErrorReason(*error));
+  }
+  if (zero) {
+    if (user.SetZeroWeaponTier(game::item::kZeroWeaponTierCount - 1)) {
+      granted += 2;
+    } else {
+      add_missing("Zero weapons (free -10 and -11)");
+    }
   }
 
   std::vector<std::pair<int16_t, game::item::ItemSlotEquip>> given;
@@ -1240,8 +1384,16 @@ LONEMS_COMMAND("endgame", kTester, "",
       .inventory(game::inventory::InventoryType::kEquip)
       .ForEachItem([&](const game::inventory::InventoryItem& item) {
         const auto* equip = std::get_if<game::item::ItemSlotEquip>(&item.item);
-        if (item.position > 0 && equip != nullptr &&
-            !std::ranges::binary_search(owned, equip->sn)) {
+        if (equip == nullptr ||
+            game::item::IsNoPotentialBodyPart(equip->base.item_id)) {
+          return;
+        }
+        const bool new_item =
+            item.position > 0 && !std::ranges::binary_search(owned, equip->sn);
+        const bool zero_weapon =
+            zero && (item.position == game::item::kZeroLazuliPosition ||
+                     item.position == game::item::kZeroLapisPosition);
+        if (new_item || zero_weapon) {
           given.emplace_back(item.position, *equip);
         }
       });
@@ -1252,7 +1404,7 @@ LONEMS_COMMAND("endgame", kTester, "",
     rolled += user.ReplaceEquip(position, equip) ? 1 : 0;
   }
   context.Reply("Gave {} end-game items for job {}, {} with potential.",
-                deltas.size(), job, rolled);
+                granted, job, rolled);
   if (!missing.empty()) {
     context.Reply(ReplyStyle::kNote, "No item for your job: {}.", missing);
   }
