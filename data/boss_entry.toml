@@ -1,0 +1,17 @@
+[boss.zakum]
+name = "Zakum"
+boss_party = 1
+limit = 2
+period = "day"
+
+[boss.horntail]
+name = "Horntail"
+boss_party = 2
+limit = 2
+period = "day"
+
+[boss.pink_bean]
+name = "Pink Bean"
+boss_party = 11
+limit = 1
+period = "day"

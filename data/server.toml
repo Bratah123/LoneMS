@@ -39,6 +39,12 @@ chat = 8483
 index = 0
 url = ""
 
+# When daily and weekly entry limits reset, hours are UTC from 0 to 23
+[reset]
+daily_hour = 0
+weekly_day = "thursday"
+weekly_hour = 0
+
 # The classes that are avaiable for character creation
 [races]
 explorer = true

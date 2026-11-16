@@ -9,6 +9,7 @@
 #include <format>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -16,13 +17,18 @@
 #include <variant>
 #include <vector>
 
+#include "game/boss/boss_entry.h"
+#include "game/character/timed_record.h"
 #include "game/field/field.h"
 #include "game/field/field_instance.h"
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
 #include "net/client_socket.h"
 #include "net/packet.h"
+#include "net/packets/field/field_packet.h"
 #include "net/packets/user/in_game_direction_packet.h"
+#include "net/packets/user/user_packet.h"
+#include "net/packets/wvs_context/message_packet.h"
 #include "script/binding/field.h"
 #include "script/binding/item.h"
 #include "script/binding/quest.h"
@@ -398,6 +404,59 @@ void OnScriptClosed(ChannelServer& server, const uint32_t character_id,
   });
 }
 
+constexpr user::UserActivities kPartyEntryInFlightBlockers{
+    user::UserActivity::kTrunkMove, user::UserActivity::kMiniRoomSave,
+    user::UserActivity::kRewardBoxClaim};
+
+void TellBossEntryBlocked(user::User& leader,
+                          const game::boss::BossEntryGroup& group,
+                          const user::User& blocked,
+                          const std::chrono::system_clock::time_point now) {
+  const std::string_view name =
+      blocked.character_data().character_stat().character_name;
+  if (group.period == game::character::TimedRecordPeriod::kDay) {
+    leader.socket().SendPacket(net::packets::message::EvolvingSystemWithName(
+        net::packets::message::EvolvingSystemWithNameCode::kEntryLimitToday,
+        name));
+    return;
+  }
+  leader.socket().SendPacket(net::packets::user::UserChatMsg(
+      net::packets::user::ChatLogType::kSystem,
+      game::boss::BossEntryBlockedText(group, name, now)));
+}
+
+const user::User* FirstInFlightMember(const user::User& leader,
+                                      const std::span<user::User* const> party) {
+  if (leader.Busy(kPartyEntryInFlightBlockers)) {
+    return &leader;
+  }
+  const auto found = std::ranges::find_if(party, [](const user::User* member) {
+    return member->Busy(kPartyEntryInFlightBlockers);
+  });
+  return found != party.end() ? *found : nullptr;
+}
+
+bool IsWholePartyInField(const user::User& user) {
+  const world::party::PartyMembers& party = user.party_members();
+  if (party.party_id == 0) {
+    return true;
+  }
+  const game::field::Field* field = user.field();
+  if (field == nullptr) {
+    return false;
+  }
+  return std::ranges::all_of(
+      party.character_ids, [&user, field](const uint32_t member) {
+        return member == 0 || member == user.character_id() ||
+               field->user_pool().Find(member) != nullptr;
+      });
+}
+
+void TellWholePartyNeeded(user::User& user) {
+  user.socket().SendPacket(net::packets::field::TransferFieldReqIgnored(
+      net::packets::field::TransferFieldReqIgnoredCode::kPartyNotGathered));
+}
+
 }  // namespace
 
 bool HasOpenConversation(ChannelServer& server, const user::User& user) {
@@ -468,18 +527,16 @@ bool StartEvent(ChannelServer& server, user::User& user,
     }
     return false;
   }
-  game::field::FieldInstanceConfig config = loaded->config;
-  auto created = manager.CreateInstance(
-      std::move(config),
-      std::make_unique<script::EventScriptOwner>(engine, std::move(*loaded)),
-      user.character_id(), now);
-  if (!created) {
-    util::LogWarn("[Script] event {} not started for {}: {}", name,
-                  ConversationOwner(user),
-                  game::field::InstanceCreateErrorName(created.error()));
+  const game::boss::BossEntryGroup* boss_entry = loaded->config.boss_entry;
+  const std::string_view leader_name =
+      user.character_data().character_stat().character_name;
+  if (boss_entry != nullptr && with_party && !IsWholePartyInField(user)) {
+    util::LogInfo("[BossEntry] {} refused {}: a party member is not in the map",
+                  leader_name, boss_entry->key);
+    TellWholePartyNeeded(user);
+    engine.ReleaseEvent(*loaded);
     return false;
   }
-  game::field::FieldInstance& instance = **created;
   std::vector<user::User*> party;
   if (const game::field::Field* origin = user.field();
       with_party && origin != nullptr && user.party_members().party_id != 0) {
@@ -492,6 +549,43 @@ bool StartEvent(ChannelServer& server, user::User& user,
       }
     }
   }
+  if (boss_entry != nullptr) {
+    const std::chrono::system_clock::time_point wall_now =
+        std::chrono::system_clock::now();
+    if (const user::User* blocked = game::boss::FirstBossEntryBlocked(
+            user, *boss_entry, with_party, wall_now)) {
+      util::LogInfo("[BossEntry] {} refused {}: {} has no entries left",
+                    leader_name, boss_entry->key,
+                    blocked->character_data().character_stat().character_name);
+      TellBossEntryBlocked(user, *boss_entry, *blocked, wall_now);
+      engine.ReleaseEvent(*loaded);
+      return false;
+    }
+    if (const user::User* busy = FirstInFlightMember(user, party)) {
+      const std::string_view busy_name =
+          busy->character_data().character_stat().character_name;
+      util::LogInfo("[BossEntry] {} refused {}: {} has a request in flight",
+                    leader_name, boss_entry->key, busy_name);
+      user.socket().SendPacket(net::packets::message::EvolvingSystemWithName(
+          net::packets::message::EvolvingSystemWithNameCode::
+              kWorkingOnSomethingElse,
+          busy_name));
+      engine.ReleaseEvent(*loaded);
+      return false;
+    }
+  }
+  game::field::FieldInstanceConfig config = loaded->config;
+  auto created = manager.CreateInstance(
+      std::move(config),
+      std::make_unique<script::EventScriptOwner>(engine, std::move(*loaded)),
+      user.character_id(), now);
+  if (!created) {
+    util::LogWarn("[Script] event {} not started for {}: {}", name,
+                  ConversationOwner(user),
+                  game::field::InstanceCreateErrorName(created.error()));
+    return false;
+  }
+  game::field::FieldInstance& instance = **created;
   ScriptTrampoline& trampoline = GetTrampoline(server);
   std::optional<TrampolineScope> scope;
   if (!trampoline.active) {
@@ -507,7 +601,11 @@ bool StartEvent(ChannelServer& server, user::User& user,
     return false;
   }
   for (user::User* member : party) {
-    if (HasOpenConversation(server, *member)) {
+    if (member->Busy(kPartyEntryInFlightBlockers)) {
+      util::LogInfo(
+          "[Script] event {} (instance {}): party member {} stayed out with "
+          "a request in flight",
+          name, instance.id(), member->character_id());
       continue;
     }
     if (!manager.EnterInstance(*member, instance, field_id, now)) {

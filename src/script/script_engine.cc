@@ -19,6 +19,8 @@
 #include <variant>
 #include <vector>
 
+#include "game/boss/boss_entry.h"
+#include "game/constants/boss_entry_constants.h"
 #include "game/field/field_instance.h"
 #include "net/packet.h"
 #include "net/packets/script/script_man_packet.h"
@@ -223,6 +225,35 @@ std::optional<int32_t> OptionalIntField(lua_State* thread, const int table,
   return value;
 }
 
+std::optional<std::string> ReadEventBossEntry(
+    lua_State* thread, const int table,
+    game::field::FieldInstanceConfig& config) {
+  lua_getfield(thread, table, "bossEntry");
+  const int type = lua_type(thread, -1);
+  if (type == LUA_TNIL) {
+    lua_pop(thread, 1);
+    return std::nullopt;
+  }
+  if (type != LUA_TSTRING) {
+    lua_pop(thread, 1);
+    return "bossEntry must be a group key string";
+  }
+  size_t length = 0;
+  const char* text = lua_tolstring(thread, -1, &length);
+  if (text == nullptr || length == 0 ||
+      length > game::constants::kMaxBossEntryGroupKeyLength) {
+    lua_pop(thread, 1);
+    return "bossEntry is not a valid group key";
+  }
+  config.boss_entry =
+      game::boss::BossEntryInfo::Get().Find(std::string_view(text, length));
+  lua_pop(thread, 1);
+  if (config.boss_entry == nullptr) {
+    return "bossEntry names no group in data/boss_entry.toml";
+  }
+  return std::nullopt;
+}
+
 // Reads the event table's config, or the reason it is not one
 std::optional<std::string> ReadEventConfig(
     lua_State* thread, const int table,
@@ -266,7 +297,7 @@ std::optional<std::string> ReadEventConfig(
     }
     config.time_limit = std::chrono::seconds(*limit);
   }
-  return std::nullopt;
+  return ReadEventBossEntry(thread, table, config);
 }
 
 }  // namespace

@@ -25,6 +25,7 @@
 #include "game/android/android_info.h"
 #include "game/character/character_data.h"
 #include "game/character/core_aura/core_aura.h"
+#include "game/character/timed_record.h"
 #include "game/chat/chat.h"
 #include "game/combat/calc_damage/set_damaged.h"
 #include "game/combat/combat.h"
@@ -943,6 +944,13 @@ class User : public std::enable_shared_from_this<User> {
                   std::string_view value);
   // A quest's perform record value, sent as LP 58 type 1 state 1
   void SetQuestRecord(uint16_t quest_id, std::string_view value);
+  bool SetTimedRecord(std::string_view key,
+                      game::character::TimedRecordPeriod kind, int64_t value,
+                      std::chrono::system_clock::time_point now);
+  std::optional<int64_t> AddTimedRecord(
+      std::string_view key, game::character::TimedRecordPeriod kind,
+      int64_t delta, std::chrono::system_clock::time_point now);
+  void ClearTimedRecords(std::string_view prefix);
   // Completes the quest with no act, sent as LP 58
   void CompleteQuestWithoutAct(uint16_t quest_id);
   // Advances the kill count of every started quest that counts the mob

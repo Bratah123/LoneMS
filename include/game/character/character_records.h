@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "db/character_record_tables.h"
+#include "game/constants/timed_record_constants.h"
 #include "net/packet.h"
 #include "util/fixed_string.h"
 
@@ -418,6 +419,17 @@ struct EntryRecord {
   int32_t value = 0;
 
   LONEMS_COLUMNS(key, entry, value)
+};
+
+using TimedRecordKey = util::FixedString<constants::kMaxTimedRecordKeyLength>;
+
+struct TimedRecord {
+  TimedRecordKey record_key;
+  uint8_t period_kind = 0;
+  int32_t period = 0;
+  int64_t value = 0;
+
+  LONEMS_COLUMNS(record_key, period_kind, period, value)
 };
 
 // GW_Core in m_aCoreCircuit (slot_type 0) or m_aCoreInven (1)

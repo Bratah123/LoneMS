@@ -29,6 +29,7 @@
 #include "game/character/level.h"
 #include "game/character/new_character.h"
 #include "game/character/non_combat_stat.h"
+#include "game/character/timed_record.h"
 #include "game/combat/active_skill_consume.h"
 #include "game/combat/add_attack.h"
 #include "game/combat/attack_handler.h"
@@ -59,6 +60,7 @@
 #include "game/constants/skill_constants.h"
 #include "game/constants/soul_weapon_constants.h"
 #include "game/constants/summoned_constants.h"
+#include "game/constants/timed_record_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_config.h"
 #include "game/field/field_data.h"
@@ -6525,6 +6527,81 @@ void User::SetQuestEx(const uint16_t quest_id, const std::string_view key,
   MarkDirty();
   socket_->SendPacket(
       net::packets::quest::QuestRecordExMessage(quest_id, whole));
+}
+
+bool User::SetTimedRecord(const std::string_view key,
+                          const game::character::TimedRecordPeriod kind,
+                          const int64_t value,
+                          const std::chrono::system_clock::time_point now) {
+  const uint8_t period_kind = std::to_underlying(kind);
+  if (!game::character::IsValidTimedRecordKey(key) ||
+      !game::character::IsValidTimedRecordPeriod(period_kind)) {
+    util::LogError("[TimedRecord] {} refused key '{}' with period kind {}",
+                   character_id_, key, period_kind);
+    return false;
+  }
+  std::vector<game::character::TimedRecord>& records =
+      character_data_->mutable_records().timed_records;
+  const size_t dropped =
+      std::erase_if(records, [now](const game::character::TimedRecord& row) {
+        return !game::character::IsLiveTimedRecord(row, now);
+      });
+  const int32_t period = game::character::TimedRecordPeriodIndex(kind, now);
+  const auto found = std::ranges::find_if(
+      records, [key](const game::character::TimedRecord& row) {
+        return row.record_key.view() == key;
+      });
+  if (found != records.end()) {
+    found->period_kind = period_kind;
+    found->period = period;
+    found->value = value;
+  } else if (records.size() >= game::constants::kMaxTimedRecords) {
+    util::LogError("[TimedRecord] {} refused key '{}': {} records already",
+                   character_id_, key, records.size());
+    if (dropped > 0) {
+      MarkDirty();
+    }
+    return false;
+  } else {
+    game::character::TimedRecord& row = records.emplace_back();
+    row.record_key.assign(key);
+    row.period_kind = period_kind;
+    row.period = period;
+    row.value = value;
+  }
+  MarkDirty();
+  return true;
+}
+
+std::optional<int64_t> User::AddTimedRecord(
+    const std::string_view key, const game::character::TimedRecordPeriod kind,
+    const int64_t delta, const std::chrono::system_clock::time_point now) {
+  const int64_t current = game::character::GetTimedRecord(
+      character_data_->records(), key, kind, now);
+  constexpr int64_t kHighest = std::numeric_limits<int64_t>::max();
+  constexpr int64_t kLowest = std::numeric_limits<int64_t>::min();
+  if ((delta > 0 && current > kHighest - delta) ||
+      (delta < 0 && current < kLowest - delta)) {
+    util::LogError("[TimedRecord] {} refused key '{}': {} + {} overflows",
+                   character_id_, key, current, delta);
+    return std::nullopt;
+  }
+  const int64_t value = current + delta;
+  if (!SetTimedRecord(key, kind, value, now)) {
+    return std::nullopt;
+  }
+  return value;
+}
+
+void User::ClearTimedRecords(const std::string_view prefix) {
+  const size_t removed =
+      std::erase_if(character_data_->mutable_records().timed_records,
+                    [prefix](const game::character::TimedRecord& row) {
+                      return row.record_key.view().starts_with(prefix);
+                    });
+  if (removed > 0) {
+    MarkDirty();
+  }
 }
 
 void User::RefuseQuestAct(const wz::QuestTemplate& quest,

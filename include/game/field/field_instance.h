@@ -22,6 +22,10 @@ namespace lonems::user {
 class User;
 }  // namespace lonems::user
 
+namespace lonems::game::boss {
+struct BossEntryGroup;
+}
+
 namespace lonems::game::field {
 
 using FieldClock = std::chrono::steady_clock;
@@ -128,6 +132,7 @@ struct FieldInstanceConfig {
   std::optional<std::chrono::seconds> time_limit;
   // Logs only: the event script name, or the command that made it
   std::string name;
+  const boss::BossEntryGroup* boss_entry = nullptr;
 };
 
 // A warp a hook asked for, run by the manager after the hook returns
@@ -169,6 +174,9 @@ class FieldInstance {
   [[nodiscard]] TransferTarget ExitTarget() const;
   [[nodiscard]] int32_t return_field() const { return return_field_; }
   [[nodiscard]] uint8_t return_portal() const { return config_.return_portal; }
+  [[nodiscard]] const boss::BossEntryGroup* boss_entry() const {
+    return config_.boss_entry;
+  }
   [[nodiscard]] FieldInstanceOwner* owner() const { return owner_.get(); }
   [[nodiscard]] FieldManager& manager() const { return *manager_; }
   [[nodiscard]] FieldClock::time_point created() const { return created_; }

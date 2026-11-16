@@ -9,6 +9,7 @@ local LOOT_SECONDS = 2 * 60
 
 return {
 	fields = { field.twilightOfGods },
+	bossEntry = "pink_bean",
 	-- An hour for the whole fight, then out through the field's forcedReturn
 	timeLimit = 60 * 60,
 	onEnter = function(instance: Instance, user: User, fieldId: number)

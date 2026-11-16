@@ -120,6 +120,7 @@ enum class WhisperFindResult : uint8_t {
 enum class TransferFieldReqIgnoredCode : uint8_t {
   kPortalClosed = 1,
   kCannotGoThere = 2,
+  kPartyNotGathered = 9,
 };
 
 // Unlocks exclusive requests and shows the code's message

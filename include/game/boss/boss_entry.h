@@ -1,0 +1,80 @@
+#ifndef LONEMS_GAME_BOSS_BOSS_ENTRY_H_
+#define LONEMS_GAME_BOSS_BOSS_ENTRY_H_
+
+#include <chrono>
+#include <cstdint>
+#include <filesystem>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "game/character/character_records.h"
+#include "game/character/timed_record.h"
+
+namespace lonems::user {
+class User;
+}
+
+namespace lonems::game::boss {
+
+struct BossEntryGroup {
+  std::string key;
+  std::string record_key;
+  std::string name;
+  int32_t limit = 0;
+  character::TimedRecordPeriod period = character::TimedRecordPeriod::kDay;
+  int32_t boss_index = 0;
+  std::vector<int32_t> difficulties;
+
+  [[nodiscard]] bool CoversDifficulty(int32_t difficulty) const;
+};
+
+struct BossEntryLoadResult {
+  size_t group_count = 0;
+  std::vector<std::string> errors;
+};
+
+class BossEntryInfo {
+ public:
+  [[nodiscard]] static BossEntryLoadResult Load(
+      const std::filesystem::path& path);
+  [[nodiscard]] static const BossEntryInfo& Get();
+
+  [[nodiscard]] const BossEntryGroup* Find(std::string_view key) const;
+  [[nodiscard]] const BossEntryGroup* FindByGrade(int32_t boss_index,
+                                                  int32_t difficulty) const;
+  [[nodiscard]] std::span<const BossEntryGroup> groups() const {
+    return groups_;
+  }
+
+ private:
+  std::vector<BossEntryGroup> groups_;
+};
+
+[[nodiscard]] std::filesystem::path BossEntryPathFromEnvironment();
+
+[[nodiscard]] int32_t BossEntriesUsed(
+    const character::CharacterRecords& records, const BossEntryGroup& group,
+    std::chrono::system_clock::time_point now);
+[[nodiscard]] int32_t BossEntriesLeft(
+    const character::CharacterRecords& records, const BossEntryGroup& group,
+    std::chrono::system_clock::time_point now);
+void CountBossEntry(user::User& user, const BossEntryGroup& group,
+                    std::chrono::system_clock::time_point now);
+[[nodiscard]] const user::User* FirstBossEntryBlocked(
+    const user::User& user, const BossEntryGroup& group, bool with_party,
+    std::chrono::system_clock::time_point now);
+[[nodiscard]] std::string BossEntryBlockedText(
+    const BossEntryGroup& group, std::string_view name,
+    std::chrono::system_clock::time_point now);
+
+[[nodiscard]] std::string TimeUntilResetText(
+    character::TimedRecordPeriod period,
+    std::chrono::system_clock::time_point now);
+[[nodiscard]] std::string BossEntryResetText(
+    const BossEntryGroup& group, std::chrono::system_clock::time_point now);
+
+}
+
+#endif

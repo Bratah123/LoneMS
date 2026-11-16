@@ -200,6 +200,9 @@ declare class User
     function activateMonsterBookSet(self, setId: number): boolean
     function android(self): { item: number, template: number, gender: number, skin: number, hair: number, face: number, name: string, skins: {number}, hairs: {number}, faces: {number} }?
     function blind(self, on: boolean, alpha: number, r: number, g: number, b: number, ms: number): ()
+    function bossEntriesLeft(self, group: string): number
+    function bossEntryBlocked(self, group: string, withParty: boolean?): string?
+    function bossEntryLimit(self, group: string): number
     function cameraBack(self, speed: number): number
     function cameraMove(self, x: number, y: number, speed: number): number
     function cameraOnNpc(self, templateId: number): boolean
@@ -329,4 +332,7 @@ declare class User
     function zeroWeaponTier(self): number
 end
 
+declare function bossEntryBlockedText(group: string, name: string): string
+declare function bossEntryName(group: string): string
+declare function bossEntryResetText(group: string): string
 declare function log(message: string): ()

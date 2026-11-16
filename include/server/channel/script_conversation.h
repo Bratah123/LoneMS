@@ -71,9 +71,6 @@ inline constexpr int16_t kNoItemPosition = 0;
 bool RunItemScript(ChannelServer& server, user::User& user, int16_t position,
                    int32_t item_id);
 
-// Creates an instance running scripts/event/<name> and warps the user in.
-// No field: the event's entry field. with_party also brings the party
-// members standing in the user's field. False when it could not start
 bool StartEvent(ChannelServer& server, user::User& user, std::string_view name,
                 std::optional<int32_t> field_id, bool with_party);
 

@@ -1,4 +1,6 @@
 --!strict
+local boss = require("lib/boss")
+
 local zakum = {}
 
 zakum.npc = {
@@ -142,7 +144,10 @@ function zakum.acceptParty(npc: Npc, user: User)
 		npc:sayOk("You must form a party to challenge Zakum. Only the party leader may lead it into the altar.")
 		return
 	end
-	if not npc:askYesNo(`Will your party enter the altar of #b{mode.name} Zakum#k? Every party member in this map will come along.\r\nSomeone must offer #b#t{mode.offering}##k on the altar to summon it.`) then
+	if not boss.checkEntry(npc, user, "zakum") then
+		return
+	end
+	if not npc:askYesNo(`Will your party enter the altar of #b{mode.name} Zakum#k? Your whole party will come along.\r\nSomeone must offer #b#t{mode.offering}##k on the altar to summon it.`) then
 		npc:sayOk("Come back when your party is ready.")
 		return
 	end
@@ -166,6 +171,7 @@ end
 function zakum.event(mode: Mode)
 	return {
 		fields = { mode.altar },
+		bossEntry = "zakum",
 		timeLimit = FIGHT_SECONDS,
 		onEnter = function(instance: Instance, user: User, fieldId: number)
 			instance:startEncounter()
