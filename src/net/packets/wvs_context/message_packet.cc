@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 #include <utility>
 
 #include "game/character/character_stat.h"
@@ -112,6 +113,16 @@ OutPacket GiveBuff(const int32_t item_id) {
 
 OutPacket AndroidMachineHeartAlert() {
   return Message(MessageType::kAndroidMachineHeartAlert);
+}
+
+OutPacket EvolvingSystemWithName(const EvolvingSystemWithNameCode code,
+                                 const std::string_view name) {
+  constexpr uint8_t kKeepExclRequest = 0;
+  OutPacket packet = Message(MessageType::kEvolvingSystemWithName);
+  packet.Encode1(kKeepExclRequest);
+  packet.Encode1(std::to_underlying(code));
+  packet.EncodeStr(name);
+  return packet;
 }
 
 OutPacket DropPickUpBundle(const int32_t item_id, const int32_t count) {

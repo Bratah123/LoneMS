@@ -15,9 +15,14 @@
 #include "command/command.h"
 #include "game/android/android.h"
 #include "game/android/android_info.h"
+#include "game/boss/boss_entry.h"
+#include "game/character/character_records.h"
 #include "game/character/character_stat.h"
 #include "game/character/core_aura/core_aura.h"
+#include "game/character/timed_record.h"
+#include "game/constants/boss_entry_constants.h"
 #include "game/constants/core_aura_constants.h"
+#include "game/constants/timed_record_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/rune_stone_pool.h"
 #include "game/field/pool/user_pool.h"
@@ -672,4 +677,132 @@ LONEMS_COMMAND("rune", kTester, "[info | spawn [0-3] | clear | reset]",
                 game::rune_stone::RuneStoneTypeName(stone.type), stone.x,
                 stone.y);
 }
+
+namespace {
+
+constexpr int64_t kMaxTimedRecordCommandValue = 1'000'000'000;
+
+std::string_view TimedRecordCommandPeriodName(
+    const game::character::TimedRecordPeriod period) {
+  return period == game::character::TimedRecordPeriod::kWeek ? "week" : "day";
+}
+
+std::optional<game::character::TimedRecordPeriod>
+ParseTimedRecordCommandPeriod(const std::string_view text) {
+  if (text == "day") {
+    return game::character::TimedRecordPeriod::kDay;
+  }
+  if (text == "week") {
+    return game::character::TimedRecordPeriod::kWeek;
+  }
+  return std::nullopt;
+}
+
+}
+
+LONEMS_COMMAND("bossentry", kTester, "[info | reset [group]]",
+               "Shows your boss entries, or clears every group or one.") {
+  user::User& user = context.user();
+  const std::span<const std::string_view> args = context.args();
+  const auto now = std::chrono::system_clock::now();
+  const game::boss::BossEntryInfo& info = game::boss::BossEntryInfo::Get();
+  if (args.empty() || (args.size() == 1 && args[0] == "info")) {
+    if (info.groups().empty()) {
+      context.Reply("No boss entry groups are loaded.");
+      return;
+    }
+    for (const game::boss::BossEntryGroup& group : info.groups()) {
+      context.Reply("{} ({}) {}/{}, resets in {}.", group.name, group.key,
+                    game::boss::BossEntriesUsed(
+                        user.character_data().records(), group, now),
+                    group.limit,
+                    game::boss::TimeUntilResetText(group.period, now));
+    }
+    return;
+  }
+  if (args[0] == "reset" && args.size() == 1) {
+    user.ClearTimedRecords(game::constants::kBossEntryRecordPrefix);
+    context.Reply("Every boss entry cleared.");
+    return;
+  }
+  if (args[0] == "reset" && args.size() == 2) {
+    const game::boss::BossEntryGroup* group =
+        args[1].size() <= game::constants::kMaxBossEntryGroupKeyLength
+            ? info.Find(args[1])
+            : nullptr;
+    if (group == nullptr) {
+      context.Reply("No such boss entry group. !bossentry info lists them.");
+      return;
+    }
+    if (!user.SetTimedRecord(group->record_key, group->period, 0, now)) {
+      context.Reply("Could not clear {}.", group->name);
+      return;
+    }
+    context.Reply("{} entries cleared.", group->name);
+    return;
+  }
+  context.Reply("Usage: !bossentry [info | reset [group]]");
+}
+
+LONEMS_COMMAND("timedrecord", kTester,
+               "[list | clear [prefix] | set <key> <day|week> <value>]",
+               "Lists, clears or sets your timed records.") {
+  user::User& user = context.user();
+  const std::span<const std::string_view> args = context.args();
+  const auto now = std::chrono::system_clock::now();
+  if (args.empty() || (args.size() == 1 && args[0] == "list")) {
+    size_t shown = 0;
+    for (const game::character::TimedRecord& record :
+         user.character_data().records().timed_records) {
+      if (!game::character::IsValidTimedRecordPeriod(record.period_kind) ||
+          !game::character::IsLiveTimedRecord(record, now)) {
+        continue;
+      }
+      const auto period =
+          static_cast<game::character::TimedRecordPeriod>(record.period_kind);
+      context.Reply("{} ({}) = {}, resets in {}.", record.record_key.view(),
+                    TimedRecordCommandPeriodName(period), record.value,
+                    game::boss::TimeUntilResetText(period, now));
+      ++shown;
+    }
+    if (shown == 0) {
+      context.Reply("No live timed records.");
+    }
+    return;
+  }
+  if (args[0] == "clear" && args.size() <= 2) {
+    const std::string_view prefix = args.size() == 2 ? args[1] : "";
+    if (!prefix.empty() && !game::character::IsValidTimedRecordKey(prefix)) {
+      context.Reply("A prefix is up to {} characters of a-z, 0-9, _ and .",
+                    game::constants::kMaxTimedRecordKeyLength);
+      return;
+    }
+    user.ClearTimedRecords(prefix);
+    context.Reply(prefix.empty() ? "Every timed record cleared."
+                                 : "Timed records under that prefix cleared.");
+    return;
+  }
+  const std::optional<game::character::TimedRecordPeriod> period =
+      args.size() == 4 ? ParseTimedRecordCommandPeriod(args[2])
+                       : std::nullopt;
+  const std::optional<int64_t> value =
+      args.size() == 4 ? ParseNumber<int64_t>(args[3]) : std::nullopt;
+  if (args[0] != "set" || args.size() != 4 ||
+      !game::character::IsValidTimedRecordKey(args[1]) || !period || !value ||
+      *value < -kMaxTimedRecordCommandValue ||
+      *value > kMaxTimedRecordCommandValue) {
+    context.Reply(
+        "Usage: !timedrecord [list | clear [prefix] | set <key> <day|week> "
+        "<value>], a key of a-z, 0-9, _ and ., a value within +-{}.",
+        kMaxTimedRecordCommandValue);
+    return;
+  }
+  if (!user.SetTimedRecord(args[1], *period, *value, now)) {
+    context.Reply("Could not set {}.", args[1]);
+    return;
+  }
+  context.Reply("{} ({}) = {}.", args[1],
+                TimedRecordCommandPeriodName(*period), *value);
+}
+
 }  // namespace lonems::command

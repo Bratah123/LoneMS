@@ -124,6 +124,7 @@ add_library(lonems_core OBJECT
     src/db/entrusted_shop_repository.cc
     src/client/client_dump_log.cc
     src/client/client_environment.cc
+    src/game/boss/boss_entry.cc
     src/game/cash_shop/cash_shop.cc
     src/game/cash_shop/cash_shop_loader.cc
     src/game/character/avatar_data.cc
@@ -133,6 +134,7 @@ add_library(lonems_core OBJECT
     src/game/character/character_data_codec.cc
     src/game/character/character_records.cc
     src/game/character/character_stat.cc
+    src/game/character/timed_record.cc
     src/game/android/android.cc
     src/game/skill_pet/skill_pet.cc
     src/game/familiar/familiar.cc

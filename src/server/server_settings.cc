@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -19,6 +20,8 @@
 #include <utility>
 #include <vector>
 
+#include "game/character/timed_record.h"
+#include "game/constants/timed_record_constants.h"
 #include "game/job/job.h"
 #include "server/server_config.h"
 #include "util/ascii.h"
@@ -44,10 +47,34 @@ constexpr std::array<uint8_t, 3> kRedirectedNetwork = {8, 31, 99};
 constexpr int64_t kMaxChannelsPerWorld = 20;
 constexpr int64_t kWorldIdCount = 17;
 
-constexpr std::array<std::string_view, 9> kFileKeys = {
-    "public_address", "worlds",          "channels_per_world",
-    "rates",          "ports",           "races",
-    "gm_board",       "buffed_channels", "mob_maple_points"};
+constexpr std::array<std::string_view, 10> kFileKeys = {
+    "public_address",   "worlds", "channels_per_world", "rates",
+    "ports",            "races",  "gm_board",           "buffed_channels",
+    "mob_maple_points", "reset"};
+
+constexpr std::array<std::string_view, 3> kResetKeys = {
+    "daily_hour", "weekly_day", "weekly_hour"};
+
+using ResetWeekday = std::pair<std::string_view, std::chrono::weekday>;
+
+constexpr std::array<ResetWeekday, 7> kResetWeekdays = {{
+    {"monday", std::chrono::Monday},
+    {"tuesday", std::chrono::Tuesday},
+    {"wednesday", std::chrono::Wednesday},
+    {"thursday", std::chrono::Thursday},
+    {"friday", std::chrono::Friday},
+    {"saturday", std::chrono::Saturday},
+    {"sunday", std::chrono::Sunday},
+}};
+
+std::string_view ResetWeekdayName(const std::chrono::weekday day) {
+  for (const auto& [name, weekday] : kResetWeekdays) {
+    if (weekday == day) {
+      return name;
+    }
+  }
+  return "unknown";
+}
 
 // OnUpdateGMBoard 0x16BCC60 compares the index as an int32
 constexpr int64_t kMaxGmBoardIndex = std::numeric_limits<int32_t>::max();
@@ -335,6 +362,34 @@ class SettingsLoader {
     }
   }
 
+  void Reset(const toml::table& reset,
+             game::character::TimedRecordReset& out) {
+    CheckKeys(reset, kResetKeys, "[reset]");
+    Int(reset, "daily_hour", 0, game::constants::kMaxTimedRecordResetHour,
+        out.daily_hour);
+    Int(reset, "weekly_hour", 0, game::constants::kMaxTimedRecordResetHour,
+        out.weekly_hour);
+    const toml::node* node = reset.get("weekly_day");
+    if (node == nullptr) {
+      return;
+    }
+    const std::optional<std::string_view> name =
+        node->value_exact<std::string_view>();
+    const auto found =
+        name ? std::ranges::find_if(kResetWeekdays,
+                                    [&name](const ResetWeekday& entry) {
+                                      return util::EqualsIgnoreCase(
+                                          *name, entry.first);
+                                    })
+             : kResetWeekdays.end();
+    if (found == kResetWeekdays.end()) {
+      Error(node->source(), "weekly_day",
+            R"(must be a weekday name from "monday" to "sunday")");
+      return;
+    }
+    out.weekly_day = found->second;
+  }
+
   [[nodiscard]] const std::string& path() const { return path_; }
 
  private:
@@ -519,6 +574,9 @@ ServerSettingsLoadResult LoadServerSettings(const std::filesystem::path& path) {
   if (const toml::table* board = loader.Table(root, "gm_board")) {
     loader.GmBoard(*board, settings);
   }
+  if (const toml::table* reset = loader.Table(root, "reset")) {
+    loader.Reset(*reset, settings.reset);
+  }
   CheckPorts(loader, root.source(), settings);
   if (result.errors.empty()) {
     result.settings = settings;
@@ -540,6 +598,7 @@ void InitServerSettings() {
   }
   SetServerSettings(*result.settings);
   const ServerSettings& settings = GetServerSettings();
+  game::character::SetTimedRecordReset(settings.reset);
   std::string worlds;
   for (const world::WorldId world_id : settings.worlds) {
     worlds += worlds.empty() ? "" : ", ";
@@ -562,7 +621,8 @@ void InitServerSettings() {
       "Settings from {}: worlds {} with {} channels each, public address "
       "{}.{}.{}.{}, login port {}, channel ports from {}, cash shop port {}, "
       "chat port {}, rates EXP x{} meso x{} drop x{}, races {}, GM board {}, "
-      "buffed channels {} [{}], mob Maple Points {} +/-{}%.",
+      "buffed channels {} [{}], mob Maple Points {} +/-{}%, daily reset "
+      "{:02}:00 UTC, weekly reset {} {:02}:00 UTC.",
       path.generic_string(), worlds, settings.channels_per_world,
       settings.public_address[0], settings.public_address[1],
       settings.public_address[2], settings.public_address[3],
@@ -575,7 +635,8 @@ void InitServerSettings() {
                         settings.gm_board_url),
       settings.buffed_channels_enabled ? "on" : "off", buffed_channels,
       settings.mob_maple_points_enabled ? "on" : "off",
-      settings.mob_maple_point_spread_percent);
+      settings.mob_maple_point_spread_percent, settings.reset.daily_hour,
+      ResetWeekdayName(settings.reset.weekly_day), settings.reset.weekly_hour);
 }
 
 const ServerSettings& GetServerSettings() { return MutableSettings(); }

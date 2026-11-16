@@ -2,12 +2,14 @@
 
 #include <algorithm>
 #include <asio/error_code.hpp>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <utility>
 #include <vector>
 
+#include "game/boss/boss_entry.h"
 #include "game/character/character_data.h"
 #include "game/constants/wait_queue_constants.h"
 #include "game/field/field.h"
@@ -105,6 +107,8 @@ BossPartyCheckResult ToCheckResult(const WaitQueueCheck check) {
       return BossPartyCheckResult::kMemberRequirement;
     case WaitQueueCheck::kMemberOffline:
       return BossPartyCheckResult::kMemberOffline;
+    case WaitQueueCheck::kEntryLimit:
+      return BossPartyCheckResult::kEntryLimit;
     case WaitQueueCheck::kInvalid:
     case WaitQueueCheck::kPartyMember:
     case WaitQueueCheck::kAlreadyWaiting:
@@ -134,6 +138,7 @@ WaitQueueRefuseReason ToRefuseReason(const WaitQueueCheck check) {
     case WaitQueueCheck::kAlreadyWaiting:
       return WaitQueueRefuseReason::kRequestInProgress;
     case WaitQueueCheck::kNoDestination:
+    case WaitQueueCheck::kEntryLimit:
       return WaitQueueRefuseReason::kContentUnavailable;
   }
   return WaitQueueRefuseReason::kInvalidRequest;
@@ -203,6 +208,11 @@ WaitQueueCheck WaitQueue::CheckGroup(const user::User& user,
   if (group.count == 0 || group.users[0] == nullptr) {
     return WaitQueueCheck::kInvalid;
   }
+  const game::boss::BossEntryGroup* boss_entry =
+      game::boss::BossEntryInfo::Get().FindByGrade(grade.boss_index,
+                                                   grade.difficulty);
+  const std::chrono::system_clock::time_point now =
+      std::chrono::system_clock::now();
   for (size_t index = 0; index < group.count; ++index) {
     const user::User& member = *group.users[index];
     if (line_of_.contains(member.character_id())) {
@@ -213,6 +223,11 @@ WaitQueueCheck WaitQueue::CheckGroup(const user::User& user,
     }
     if (!MeetsGrade(member, grade)) {
       return WaitQueueCheck::kLevelOrQuest;
+    }
+    if (boss_entry != nullptr &&
+        game::boss::BossEntriesLeft(member.character_data().records(),
+                                    *boss_entry, now) == 0) {
+      return WaitQueueCheck::kEntryLimit;
     }
   }
   if (group.count >= kMaxGroupSize) {

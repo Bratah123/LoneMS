@@ -3,6 +3,7 @@
 #include <csignal>
 #include <cstdlib>
 #include <exception>
+#include <filesystem>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -15,6 +16,7 @@
 
 #include "db/connection.h"
 #include "db/database.h"
+#include "game/boss/boss_entry.h"
 #include "game/cash_shop/cash_shop_loader.h"
 #include "game/combat/attack_handler.h"
 #include "game/combat/calc_damage/damage_branch.h"
@@ -104,6 +106,19 @@ int Run() {
       !lonems::game::field::FreezeEncounters()) {
     return 1;
   }
+
+  const std::filesystem::path boss_entry_path =
+      lonems::game::boss::BossEntryPathFromEnvironment();
+  const lonems::game::boss::BossEntryLoadResult boss_entries =
+      lonems::game::boss::BossEntryInfo::Load(boss_entry_path);
+  for (const std::string& error : boss_entries.errors) {
+    util::LogError("[BossEntry] {}", error);
+  }
+  if (!boss_entries.errors.empty()) {
+    throw std::runtime_error("boss entry groups failed to load");
+  }
+  util::LogInfo("Boss entry groups: {} from {}.", boss_entries.group_count,
+                boss_entry_path.generic_string());
 
   script::ScriptLibrary script_library(
       script::ScriptLibrary::RootFromEnvironment());

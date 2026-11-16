@@ -18,12 +18,14 @@
 
 #include "game/android/android.h"
 #include "game/android/android_info.h"
+#include "game/boss/boss_entry.h"
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
 #include "game/character/cosmetic/cosmetic.h"
 #include "game/character/level.h"
 #include "game/character/new_character.h"
 #include "game/constants/android_constants.h"
+#include "game/constants/boss_entry_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_state.h"
 #include "game/field/mirror_dungeon/mirror_dungeon.h"
@@ -560,6 +562,70 @@ LONEMS_SCRIPT_PROPERTY(User, partyLeader, "boolean") {
   const world::party::PartyMembers& party = user.party_members();
   return args.Return(party.party_id != 0 &&
                      party.leader_id == user.character_id());
+}
+
+namespace {
+
+const game::boss::BossEntryGroup& CheckBossEntryGroup(const ScriptArgs& args,
+                                                      const int index) {
+  const std::string_view key = args.CheckString(index);
+  const game::boss::BossEntryGroup* group =
+      key.size() <= game::constants::kMaxBossEntryGroupKeyLength
+          ? game::boss::BossEntryInfo::Get().Find(key)
+          : nullptr;
+  if (group == nullptr) {
+    std::array<char, game::constants::kMaxBossEntryGroupKeyLength + 1> shown{};
+    std::copy_n(key.begin(), std::min(key.size(), shown.size() - 1),
+                shown.begin());
+    luaL_error(args.state(), "'%s' names no boss entry group", shown.data());
+  }
+  return *group;
+}
+
+}
+
+LONEMS_SCRIPT_METHOD(User, bossEntriesLeft,
+                     "(self, group: string) -> number") {
+  const user::User& user = ResolveUser(self, args.state());
+  return args.Return(game::boss::BossEntriesLeft(
+      user.character_data().records(), CheckBossEntryGroup(args, 1),
+      std::chrono::system_clock::now()));
+}
+
+LONEMS_SCRIPT_METHOD(User, bossEntryLimit, "(self, group: string) -> number") {
+  static_cast<void>(ResolveUser(self, args.state()));
+  return args.Return(CheckBossEntryGroup(args, 1).limit);
+}
+
+LONEMS_SCRIPT_METHOD(User, bossEntryBlocked,
+                     "(self, group: string, withParty: boolean?) -> string?") {
+  lua_State* state = args.state();
+  const user::User& user = ResolveUser(self, state);
+  const game::boss::BossEntryGroup& group = CheckBossEntryGroup(args, 1);
+  const user::User* blocked = game::boss::FirstBossEntryBlocked(
+      user, group, args.OptBool(2, false), std::chrono::system_clock::now());
+  if (blocked == nullptr) {
+    lua_pushnil(state);
+    return 1;
+  }
+  return args.Return(std::string_view(
+      blocked->character_data().character_stat().character_name));
+}
+
+LONEMS_SCRIPT_FUNCTION(bossEntryName, "(group: string) -> string") {
+  return args.Return(std::string_view(CheckBossEntryGroup(args, 1).name));
+}
+
+LONEMS_SCRIPT_FUNCTION(bossEntryResetText, "(group: string) -> string") {
+  return args.Return(std::string_view(game::boss::BossEntryResetText(
+      CheckBossEntryGroup(args, 1), std::chrono::system_clock::now())));
+}
+
+LONEMS_SCRIPT_FUNCTION(bossEntryBlockedText,
+                       "(group: string, name: string) -> string") {
+  const game::boss::BossEntryGroup& group = CheckBossEntryGroup(args, 1);
+  return args.Return(std::string_view(game::boss::BossEntryBlockedText(
+      group, args.CheckString(2), std::chrono::system_clock::now())));
 }
 
 LONEMS_SCRIPT_METHOD(User, itemCount, "(self, itemId: number) -> number") {

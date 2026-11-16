@@ -17,6 +17,7 @@
 #include <system_error>
 #include <utility>
 
+#include "game/boss/boss_entry.h"
 #include "game/constants/mob_skill_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_config.h"
@@ -426,6 +427,16 @@ bool FieldManager::EnterInstance(user::User& user, FieldInstance& instance,
   if (!instance.open() || !instance.Contains(target)) {
     return false;
   }
+  const bool new_member = !instance.IsMember(user.character_id());
+  const boss::BossEntryGroup* boss_entry =
+      new_member ? instance.boss_entry() : nullptr;
+  const std::chrono::system_clock::time_point wall_now =
+      std::chrono::system_clock::now();
+  if (boss_entry != nullptr &&
+      boss::BossEntriesLeft(user.character_data().records(), *boss_entry,
+                            wall_now) == 0) {
+    return false;
+  }
   if (FieldInstance* previous = InstanceOf(user.character_id());
       previous != nullptr && previous != &instance) {
     previous->RemoveMember(user.character_id());
@@ -437,7 +448,16 @@ bool FieldManager::EnterInstance(user::User& user, FieldInstance& instance,
   transfer.field_id = target;
   transfer.instance = instance.id();
   TransferUser(user, transfer, now);
-  return user.field() != nullptr && user.field()->instance() == &instance;
+  const bool entered =
+      user.field() != nullptr && user.field()->instance() == &instance;
+  if (boss_entry != nullptr) {
+    if (entered) {
+      boss::CountBossEntry(user, *boss_entry, wall_now);
+    } else {
+      instance.RemoveMember(user.character_id());
+    }
+  }
+  return entered;
 }
 
 void FieldManager::CloseInstances(const FieldInstanceEndReason reason,

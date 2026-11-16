@@ -83,6 +83,8 @@
     "invite_key, owner_account_id, owner_name, reward_grades", "?, ?, ?, ?")   \
   T(EntryRecord, entry_records, "entry_records", "record_key, entry, value",   \
     "?, ?, ?")                                                                 \
+  T(TimedRecord, timed_records, "timed_records",                               \
+    "record_key, period_kind, period, value", "?, ?, ?, ?")                    \
   T(Core, cores, "cores", "slot_type, slot, core_id, left_count",              \
     "?, ?, ?, ?")                                                              \
   T(FarmMonster, farm_monsters, "farm_monsters",                               \

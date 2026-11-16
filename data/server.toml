@@ -39,6 +39,11 @@ chat = 8483
 index = 0
 url = ""
 
+[reset]
+daily_hour = 0
+weekly_day = "thursday"
+weekly_hour = 0
+
 # The classes that are avaiable for character creation
 [races]
 explorer = true

@@ -2,6 +2,7 @@
 #define LONEMS_NET_PACKETS_WVS_CONTEXT_MESSAGE_PACKET_H_
 
 #include <cstdint>
+#include <string_view>
 
 #include "game/character/character_stat.h"
 #include "net/packet.h"
@@ -114,6 +115,13 @@ enum class DropPickUpMessageType : int8_t {
   // StringPool 345 "You cannot pick up this item"
   kCannotPickUp = -4,
 };
+
+enum class EvolvingSystemWithNameCode : uint8_t {
+  kEntryLimitToday = 14,
+};
+
+[[nodiscard]] OutPacket EvolvingSystemWithName(EvolvingSystemWithNameCode code,
+                                               std::string_view name);
 
 // LP 58 type 0 for a picked up bundle
 [[nodiscard]] OutPacket DropPickUpBundle(int32_t item_id, int32_t count);

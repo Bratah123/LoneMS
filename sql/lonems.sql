@@ -15,7 +15,7 @@ CREATE TABLE schema_version (
   CONSTRAINT schema_version_single_row CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO schema_version (id, version) VALUES (1, 36);
+INSERT INTO schema_version (id, version) VALUES (1, 37);
 
 CREATE TABLE accounts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -816,6 +816,16 @@ CREATE TABLE entry_records (
   value INT NOT NULL DEFAULT 0,
   PRIMARY KEY (character_id, record_key, entry),
   CONSTRAINT entry_records_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE timed_records (
+  character_id INT UNSIGNED NOT NULL,
+  record_key VARCHAR(48) NOT NULL,
+  period_kind TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  period INT NOT NULL DEFAULT 0,
+  value BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, record_key),
+  CONSTRAINT timed_records_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE cores (

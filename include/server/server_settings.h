@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "game/character/timed_record.h"
 #include "game/job/job.h"
 #include "server/server_config.h"
 #include "world/world_id.h"
@@ -44,6 +45,7 @@ struct ServerSettings {
   int32_t gm_board_index = 0;
   // OnUpdateGMBoard 0x16BCC60 -> CWvsContext+27944, the letter's web page
   std::string gm_board_url;
+  game::character::TimedRecordReset reset;
 
   [[nodiscard]] uint16_t ChannelPort(world::WorldId world_id,
                                      uint8_t channel_id) const;

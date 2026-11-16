@@ -36,6 +36,7 @@ enum class WaitQueueCheck : uint8_t {
   kFullParty,
   kAlreadyWaiting,
   kNoDestination,
+  kEntryLimit,
 };
 
 // Server-only. One channel's Boss tab lines, on its game context
