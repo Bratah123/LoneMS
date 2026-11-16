@@ -302,7 +302,7 @@ bool IsExpired(const item::ItemSlot& item, const int64_t now) {
 }
 
 int16_t Position(const BodyPart part, const bool cash) {
-  const auto value = static_cast<int16_t>(part);
+  const auto value = std::to_underlying(part);
   return static_cast<int16_t>(-(cash ? value + kCashEquipOffset : value));
 }
 
@@ -317,6 +317,10 @@ std::optional<EquipTarget> ToEquipTarget(const int16_t position) {
   const auto part = static_cast<int16_t>(-position);
   if (IsAndroidCostumePart(part)) {
     return EquipTarget{.part = part, .cash = false, .non_bp = true};
+  }
+  // EquipHelper::WearEquipItem 0x713670 sends a totem as a normal part
+  if (IsTotemPart(part)) {
+    return EquipTarget{.part = part, .cash = false};
   }
   if (part >= kFirstNonBpPart) {
     return std::nullopt;
@@ -354,6 +358,10 @@ std::optional<InventoryError> CheckEquip(
   }
   if (IsExpired(slot.item, now)) {
     return InventoryError::kExpired;
+  }
+  // WearEquipItem 0x713670 wears one copy of a CItemInfo::IsOnlyEquipItem item
+  if (source->only_equip() != 0 && IsEquiped(character, equip->base.item_id)) {
+    return InventoryError::kCannotEquip;
   }
   // EquipHelper::WearEquipItem 0x713A72: the android wears cash items only
   if (target.non_bp) {
@@ -428,7 +436,7 @@ std::optional<int16_t> DisplacedBy(const Inventory& equipped,
     }
     return std::nullopt;
   }
-  if (target.part == static_cast<int16_t>(BodyPart::kWeapon) &&
+  if (target.part == std::to_underlying(BodyPart::kWeapon) &&
       IsTwoHandWeapon(item_id)) {
     const InventoryItem* shield =
         equipped.Find(Position(BodyPart::kShield, false));
@@ -726,7 +734,8 @@ std::expected<InventoryChange, InventoryError> PlanAddToStack(
 }
 
 bool IsVisibleEquipPosition(const int16_t position) {
-  return position < 0 && -position < kCashEquipOffset * 2;
+  return position < 0 && (-position < kCashEquipOffset * 2 ||
+                          IsTotemPart(static_cast<int16_t>(-position)));
 }
 
 std::expected<InventoryChange, InventoryError> PlanRemoveAt(
@@ -785,7 +794,7 @@ std::expected<InventoryChange, InventoryError> PlanPlaceMany(
       return Fail(InventoryError::kOnlyItem);
     }
     const Inventory& inventory = character.inventory(*tab);
-    int16_t& position = next[static_cast<size_t>(*tab)];
+    int16_t& position = next[std::to_underlying(*tab)];
     while (std::cmp_less_equal(position, inventory.slot_count()) &&
            inventory.Find(position) != nullptr) {
       ++position;

@@ -55,6 +55,13 @@ inline constexpr std::array<int16_t, 9> kNonBpEquipEnd = {
 [[nodiscard]] constexpr bool IsAndroidCostumePart(const int16_t part) {
   return part >= kNonBpEquipFirst[2] && part < kNonBpEquipEnd[2];
 }
+// NonBPEquip array 7, the totem parts 5000-5002
+[[nodiscard]] constexpr bool IsTotemPart(const int16_t part) {
+  return part >= kNonBpEquipFirst[7] && part < kNonBpEquipEnd[7];
+}
+// CharacterData::IsEquiped 0x70B490 walks the normal parts 1 to 65
+inline constexpr int16_t kFirstEquipedPart = 1;
+inline constexpr int16_t kLastEquipedPart = 65;
 // VirtualEquipInventory::Decode 0x6C2EB0: positions 20000-20023 (kEquip)
 inline constexpr int16_t kVirtualEquipFirst = 20000;
 inline constexpr int16_t kVirtualEquipEnd = 20024;
@@ -161,6 +168,10 @@ class Inventory {
 [[nodiscard]] bool IsCorrectBodyPart(int32_t item_id, int16_t part,
                                      character::Gender gender,
                                      bool zero_sub_weapon);
+
+// CharacterData::IsEquiped 0x70B490: normal parts, then NonBPEquip::Find
+[[nodiscard]] bool IsEquiped(const character::CharacterData& character,
+                             int32_t item_id);
 
 // The first normal part the item fits, an empty one first, or nullopt
 [[nodiscard]] std::optional<item::BodyPart> FindWearBodyPart(

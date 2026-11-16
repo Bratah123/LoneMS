@@ -669,6 +669,29 @@ bool IsCorrectBodyPart(const int32_t item_id, const int16_t part,
   return OneOf(part, {kWeapon, kZeroWeapon});
 }
 
+bool IsEquiped(const character::CharacterData& character,
+               const int32_t item_id) {
+  const auto holds = [&character, item_id](const int32_t position) {
+    const item::ItemSlot* slot = character.GetItem(
+        InventoryType::kEquip, static_cast<int16_t>(-position));
+    return slot != nullptr && item::Base(*slot).item_id == item_id;
+  };
+  for (int32_t part = kFirstEquipedPart; part <= kLastEquipedPart; ++part) {
+    if (holds(part)) {
+      return true;
+    }
+  }
+  for (size_t array = 0; array < kNonBpEquipFirst.size(); ++array) {
+    for (int32_t position = kNonBpEquipFirst[array];
+         position < kNonBpEquipEnd[array]; ++position) {
+      if (holds(position)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 std::optional<BodyPart> FindWearBodyPart(
     const character::CharacterData& character, const int32_t item_id) {
   const auto gender =
@@ -855,7 +878,9 @@ bool CanEquip(const character::CharacterData& character,
       .weapon_item_id = equipped_id(BodyPart::kWeapon),
       .android_item_id = equipped_id(BodyPart::kAndroid),
       .machine_heart_item_id = equipped_id(BodyPart::kMachineHeart),
-      .position = cash || android_costume ? part : kNormalEquipCheckPosition};
+      .position = cash || part >= kNonBpEquipFirst.front()
+                      ? part
+                      : kNormalEquipCheckPosition};
   return IsAbleToEquip(item, equip, check);
 }
 

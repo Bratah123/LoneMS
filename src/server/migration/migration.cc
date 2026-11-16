@@ -128,7 +128,8 @@ void MigrationRegistry::BeginLoad(const account::Account& account,
                  CharacterLoad{.character = std::move(parts.character),
                                .key_mapped = parts.key_mapped,
                                .account = account,
-                               .temporary_stats = {}});
+                               .temporary_stats = {},
+                               .ad_board = {}});
       });
 }
 

@@ -338,10 +338,6 @@ constexpr SkillRange kSylphRingSkills{.first = SkillId::kCommonElementalSylph,
                                       .last = SkillId::kCommonAngelSylph};
 constexpr int32_t kFirstSylphRingItem = 1114200;
 
-// CharacterData::IsEquiped 0x70B490 walks the normal parts 1 to 65
-constexpr int16_t kFirstEquipedPart = 1;
-constexpr int16_t kLastEquipedPart = 65;
-
 // CUserLocal::ValidateSkillBonus 0x14CF8F0: CTS CombatOrders never raises it
 constexpr SkillId kCombatOrdersSkill = SkillId::kKnightCombatOrders;
 // CUserLocal::ValidateSkillBonus 0x14CF8F0: passivePlus raises every passive
@@ -639,30 +635,6 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
   return 0;
 }
 
-// CharacterData::IsEquiped 0x70B490: normal parts, then NonBPEquip::Find
-[[nodiscard]] bool IsEquiped(const CharacterData& character,
-                             const int32_t item_id) {
-  const auto holds = [&character, item_id](const int32_t position) {
-    const item::ItemSlot* slot = character.GetItem(
-        inventory::InventoryType::kEquip, static_cast<int16_t>(-position));
-    return slot != nullptr && item::Base(*slot).item_id == item_id;
-  };
-  for (int32_t part = kFirstEquipedPart; part <= kLastEquipedPart; ++part) {
-    if (holds(part)) {
-      return true;
-    }
-  }
-  for (size_t array = 0; array < inventory::kNonBpEquipFirst.size(); ++array) {
-    for (int32_t position = inventory::kNonBpEquipFirst[array];
-         position < inventory::kNonBpEquipEnd[array]; ++position) {
-      if (holds(position)) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
 [[nodiscard]] const SkillLevelRedirect* FindRedirect(const int32_t skill_id) {
   const auto* const found = std::ranges::lower_bound(
       kSkillLevelRedirects, skill_id, {},
@@ -879,7 +851,7 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
   }
   if (const int32_t ring = GetRingItemId(skill_id); ring != 0) {
     set_entry();
-    return Level(IsEquiped(character, ring) ? 1 : 0,
+    return Level(inventory::IsEquiped(character, ring) ? 1 : 0,
                  SkillLevelSource::kEquippedItem);
   }
   const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(skill_id);
@@ -1432,11 +1404,12 @@ RealEquipSkillBonus GetRealEquipSkillBonus(
   RealEquipSkillBonus bonus;
   for (const stat::EquippedItem& worn : real_equip.view()) {
     if (worn.cash || worn.equip == nullptr || worn.item == nullptr ||
-        worn.part < kFirstEquipedPart || worn.part > kLastEquipedPart) {
+        worn.part < inventory::kFirstEquipedPart ||
+        worn.part > inventory::kLastEquipedPart) {
       continue;
     }
     const item::ItemSlotEquipOpt& option = worn.equip->option;
-    if (worn.part == static_cast<int16_t>(item::BodyPart::kWeapon) &&
+    if (worn.part == std::to_underlying(item::BodyPart::kWeapon) &&
         option.soul_option != 0) {
       const wz::ItemSkillOption* soul =
           wz::ItemOptionInfo::Get().GetItemSkillOption(option.soul_option_id);

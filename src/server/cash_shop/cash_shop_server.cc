@@ -806,7 +806,8 @@ bool CashShopServer::SendBack(user::User& user) {
                     .account = user.account(),
                     .temporary_stats = user.TakeTemporaryStats(),
                     .summoned_familiar_id = user.carried_familiar_id(),
-                    .skill_values = user.TakeMigratedSkillValues()};
+                    .skill_values = user.TakeMigratedSkillValues(),
+                    .ad_board = {}};
   user.set_state(user::UserState::kMigrated);
   sessions_by_character_.erase(user.character_id());
   if (!migrations_.Issue(ticket)) {

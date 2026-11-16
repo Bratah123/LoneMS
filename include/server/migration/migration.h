@@ -65,7 +65,7 @@ struct CharacterLoad {
   // The session values a class registered to outlive a channel or shop move
   game::skill::SkillValues skill_values{};
   // The chalkboard the client keeps up through a channel move
-  std::string ad_board{};
+  std::string ad_board;
 };
 
 struct CharacterLoading {};
