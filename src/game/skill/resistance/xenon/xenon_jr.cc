@@ -33,7 +33,7 @@ constexpr size_t kSupplyHitChargeValue = 1;
 constexpr int32_t kSupplyChargeUnit = 1;
 // UpdateBoosterLayer 0x144D6D0 and the attack refusals test n for nonzero
 constexpr int32_t kLibertyBoostersFlying = 1;
-// sub_57EB60 0x57EB90 compares NewFlying extra0 only with 112110005
+// StartFriends 0x57EB90 compares NewFlying extra0 only with 112110005
 constexpr int32_t kNoXenonFlyingExtra = 0;
 // DecodeForLocal kLocalAfterIndie u32 -> SS+9552, NewFlying's only extra
 constexpr size_t kNewFlyingExtra = 0;

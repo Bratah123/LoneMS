@@ -31,7 +31,7 @@ inline constexpr size_t kBeastTamerModeCount = 5;
 // DecodeForLocal kLocalAfterIndie u32 -> SS+9552, NewFlying's only extra
 inline constexpr size_t kFlyDefensiveFormationExtra = 0;
 
-// sub_12331D0: the root each mode allows, in mode order from kBear
+// is_beast_tamer_skill_enabled_in_mode 0x12331D0: each mode's root, kBear on
 inline constexpr auto kBeastTamerTreeRoots = std::to_array<job::Job>({
     job::Job::kBeastTamer,
     job::Job::kBeastTamer2,
@@ -42,13 +42,13 @@ inline constexpr auto kBeastTamerTreeRoots = std::to_array<job::Job>({
 // CTS 409 n, kNone without the stat or with an n outside the four modes
 [[nodiscard]] BeastTamerMode GetBeastTamerMode(
     const stat::TemporaryStats& temporary);
-// sub_1530510: the mode 110001501-504 set, else kNone
+// get_beast_tamer_mode_from_mode_skill 0x1530510: 110001501-504, else kNone
 [[nodiscard]] BeastTamerMode GetBeastTamerModeOfSkill(int32_t skill_id);
 // is_beast_tamer_mode_skill 0x4A12E0: Mode Cancel and the four modes
 [[nodiscard]] bool IsBeastTamerModeSkill(int32_t skill_id);
 // get_beast_tamer_mode_of_skill 0x12530D0: roots 11200-11212, else kNone
 [[nodiscard]] BeastTamerMode GetBeastTamerTree(int32_t skill_id);
-// sub_12331D0: whether DoActiveSkill lets a Beast Tamer cast the skill
+// is_beast_tamer_skill_enabled_in_mode 0x12331D0, the DoActiveSkill gate
 [[nodiscard]] bool IsUsableInMode(BeastTamerMode mode, int32_t skill_id);
 // NewFlying with r 112111000, the Hawk's Fly
 [[nodiscard]] bool IsBeastTamerFlying(const stat::TemporaryStats& temporary);

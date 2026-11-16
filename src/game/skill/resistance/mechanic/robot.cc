@@ -56,7 +56,7 @@ constexpr uint8_t kHealingRobotAction = 14;
 // How far the requester may stand past the heal rect, for its own movement
 constexpr int32_t kHealingRobotRangeSlack = constants::kSummonedPositionSlackY;
 
-// sub_D5D730 0xD5D730: the CP 505 action a summon of assist 5 sends
+// CSummoned::TryDoingSummon 0xD5D730: the CP 505 action of an assist 5
 constexpr uint8_t kBotsNTotsSummonAction = 15;
 
 // DoActiveSkill_Summon gate +53572 of the SG-88: one cast per 3 s
@@ -485,7 +485,7 @@ LONEMS_SUMMONED_TYPE(SkillId::kMechanic3SupportUnitHEx, MoveAbility::kStop,
 LONEMS_SUMMONED_TYPE(SkillId::kMechanic4EnhancedSupportUnit, MoveAbility::kStop,
                      AssistType::kNone);
 
-// sub_D5D730 0xD5D730 sends it, get_summoned_attack_delay 0xCD6B50 is x s
+// TryDoingSummon 0xD5D730 sends it, get_summoned_attack_delay 0xCD6B50 is x s
 LONEMS_SUMMONED_SKILL_HANDLER(SkillId::kMechanic4BotsNTots,
                               SkillId::kMechanic4BotsNTots) {
   const wz::SkillLevelData data = skill.GetLevelData(summoned.skill_level());

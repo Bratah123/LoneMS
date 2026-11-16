@@ -221,7 +221,7 @@ struct BuffPlan {
     const wz::SkillEntry& skill, int32_t level,
     stat::TemporaryStatClock::time_point now);
 
-// sub_CD8D80: the pure levels of the skills sorted before it in its root
+// get_req_amount_sum 0xCD8D80: pure levels of the skills sorted before it
 [[nodiscard]] int32_t ReqAmountSum(const character::CharacterData& character,
                                    const wz::SkillEntry& skill);
 // GetSkillLevelUpState 0x16739A0 and OnSkillLevelUp 0x120F4E0, count levels

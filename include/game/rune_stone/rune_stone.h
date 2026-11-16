@@ -118,7 +118,7 @@ struct RuneStoneBuff {
 [[nodiscard]] int32_t GetRuneStoneBuffSkill(RuneStoneType type);
 // OnRuneStoneSkillAck 0x148C6E0 DoActiveSkill id, 0 for a type with none
 [[nodiscard]] int32_t GetRuneStoneAttackSkill(RuneStoneType type);
-// sub_C6F500: the two ids GetSkillLevel 0xCDA730 gives level 1 when liberated
+// is_rune_attack_skill 0xC6F500: GetSkillLevel gives them 1 when liberated
 [[nodiscard]] bool IsRuneLiberateSkill(int32_t skill_id);
 // The buff skill's level 1 stats for its Skill.wz time
 [[nodiscard]] RuneStoneBuff MakeRuneStoneBuff(

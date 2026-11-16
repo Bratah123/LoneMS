@@ -22,7 +22,7 @@ inline constexpr int32_t kEliteMobMinLevel = 30;
 inline constexpr int32_t kEliteMobFieldType = 0;
 // Distinct elite skills per elite
 inline constexpr size_t kEliteMobSkillCount = 2;
-// EliteMobSkill.img and CMob::EliteMobEffect sub_AC00F0 grades 0 to 2
+// EliteMobSkill.img and CMob::EliteMobEffect 0xAC00F0 grades 0 to 2
 inline constexpr int32_t kEliteMobGradeCount = 3;
 // Elites queued by kills, spawned by the next field tick
 inline constexpr size_t kMaxPendingEliteSpawns = 4;

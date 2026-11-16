@@ -82,7 +82,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kJett4StarforceSalvo) {
       util::NowSteadyMillis() + constants::kStrikeforceShowdownWindow.count());
 }
 
-// sub_1545AE0 fires it with no cost check, once per armed shot
+// TryDoingDelayedSkill 0x1545AE0 fires it, no cost check, once per armed shot
 LONEMS_ATTACK_GATE(SkillId::kJett4StrikeforceShowdown) {
   const int64_t deadline =
       user.skill_values().Get(request.skill_id, kStrikeforceDeadlineValue);

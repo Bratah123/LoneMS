@@ -26,7 +26,7 @@ namespace {
 
 // DecodeForLocal 0x446BB0 reads StackBuff's icon count after the stat blocks
 constexpr size_t kDarkCrescendoStackExtra = 0;
-// sub_D03B50 draws StackBuff's extra count, starting with the first stack
+// _ZtlSecureGet_mStackBuff_ 0xD03B50: the drawn extra count, from stack 1
 constexpr int32_t kDarkCrescendoInitialStacks = 1;
 
 }  // namespace

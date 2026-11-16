@@ -16,7 +16,7 @@ inline constexpr size_t kShortcutNo = 89;
 
 // CFuncKeyMappedMan::CFuncKeyMappedMan 0x8BA830: Beast Tamer layouts at +1140
 inline constexpr size_t kBeastTamerFuncKeyLayoutCount = 5;
-// sub_8BB1B0 +219: the key Critter Select takes when nothing maps it
+// ApplyBeastTamerLayout 0x8BB1B0 +219: Critter Select's key if unmapped
 inline constexpr size_t kCritterSelectKey = 42;
 
 // CLogin m_nKeySettingType picks a default layout. Any other value is basic
@@ -118,7 +118,7 @@ struct FuncKeyMappedMan {
   // SaveFuncKeyMap 0x8BAE50, one key. A Beast Tamer names its mode's layout
   void SetFuncKeyMapped(size_t key, const FuncKeyMapped& mapped,
                         std::optional<size_t> beast_tamer_layout);
-  // sub_8BB1B0: the active map becomes the layout, then Critter Select's key
+  // 0x8BB1B0: the active map becomes the layout, then Critter Select's key
   void ApplyBeastTamerLayout(size_t layout);
   // The creation default: Critter Select on its key in every map
   void MapCritterSelect();

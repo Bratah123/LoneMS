@@ -37,7 +37,7 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-// sub_149E800 sends one CP 146 for each accepted attack
+// SendCreateAreaDotRequest 0x149E800 sends one CP 146 per accepted attack
 constexpr int64_t kBeastAreaDotRequestsPerAttack = 1;
 
 // Bear 3.5 Hit's SkillValues hold the ticket Paw Swipe 3 opens
@@ -87,7 +87,7 @@ LONEMS_AREA_DOT_REQUEST(SkillId::kBeastTamerMajesticTrumpet,
                         {.max_own_areas = constants::kMaxOwnAreaDots,
                          .rect_rule = AreaDotRectRule::kFootholdSegment});
 
-// TryDoingMagicAttack 0x15024AB calls sub_149E800 after the CP 107
+// TryDoingMagicAttack 0x15024AB sends CP 146 (0x149E800) after the CP 107
 LONEMS_ATTACK_HANDLER(SkillId::kBeastTamerMajesticTrumpet) {
   IssueBeastAreaDotTicket(user, request, request.skill_id);
 }
@@ -151,7 +151,7 @@ LONEMS_SKILL_HANDLER(SkillId::kBeastTamerBearAssault) {
   user.SetTemporaryStat(entries);
 }
 
-// sub_149EA80 shows it ready while learned, in Bear Mode and not cooling down
+// UpdateBearRebornIcon 0x149EA80 shows it ready in Bear Mode, not cooling down
 LONEMS_SKILL_EVENT(SkillId::kBeastTamerBearReborn, SkillEvent::kDeath) {
   const std::chrono::steady_clock::time_point now =
       std::chrono::steady_clock::now();

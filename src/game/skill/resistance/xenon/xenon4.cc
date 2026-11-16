@@ -48,7 +48,7 @@ constexpr int32_t kHypogramSupport =
     SkillIdValue(SkillId::kResHybrid4HypogramFieldSupport);
 constexpr int32_t kEntanglingLash =
     SkillIdValue(SkillId::kResHybrid4EntanglingLash);
-// sub_C6B530 0xC6B530 groups Smite Shield with the Lash for the field rule
+// is_smite_skill 0xC6B530 groups Smite Shield with the Lash for the field rule
 constexpr int32_t kLashSharedResistSkill =
     SkillIdValue(SkillId::kPaladinSmiteShield);
 
@@ -71,7 +71,7 @@ constexpr int32_t kHypogramSupportEvadeCharge = 1;
 // CheckConsumeForActiveSkill 0x14C1557 only tests AmaranthGenerator n
 constexpr int32_t kAmaranthGeneratorOn = 1;
 
-// sub_153DB50 0x153DCA4: no pod in a field of group 9 outside ids 5xx-8xx
+// DoActiveSkill_TimeCapsule 0x153DCA4: no pod in field group 9 outside 5xx-8xx
 constexpr uint32_t kTemporalPodFieldRangeDivisor = 100'000'000;
 constexpr uint32_t kTemporalPodFirstOpenRange = 5;
 constexpr uint32_t kTemporalPodOpenRanges = 3;
@@ -243,7 +243,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kResHybrid4EntanglingLash) {
   }
 }
 
-// sub_153DB50 0x153DB50 refuses a seated user and the closed fields
+// DoActiveSkill_TimeCapsule 0x153DB50 refuses a seated user and closed fields
 LONEMS_SKILL_USE_GATE(SkillId::kResHybrid4TemporalPod) {
   const field::Field* field = user.field();
   if (field == nullptr || !request.point) {

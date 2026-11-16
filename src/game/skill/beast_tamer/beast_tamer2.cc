@@ -66,7 +66,7 @@ LONEMS_AREA_DOT_REQUEST(SkillId::kBeastTamer2ThunderTrail,
                         {.max_own_areas = constants::kMaxOwnAreaDots,
                          .rect_rule = AreaDotRectRule::kFootholdSegment});
 
-// TryDoingMeleeAttack 0x14E9989 calls sub_149E800 after either dash
+// TryDoingMeleeAttack 0x14E9989 calls SendCreateAreaDotRequest after a dash
 LONEMS_ATTACK_HANDLER(SkillId::kBeastTamer2ThunderDash) {
   IssueBeastAreaDotTicket(user, request,
                           SkillIdValue(SkillId::kBeastTamer2ThunderTrail));

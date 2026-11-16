@@ -44,7 +44,7 @@ constexpr size_t kRechargeFailuresSlot = 1;
 constexpr size_t kRechargeKillsSlot = 2;
 // The off mask bit that says this session already reset the client's set
 constexpr int64_t kOffMaskSynced = int64_t{1} << kOnOffSkills.size();
-// sub_15304B0: the hundreds digit of an on/off skill
+// is_onoff_skill 0x15304B0: the hundreds digit of an on/off skill
 constexpr int32_t kOnOffSkillDigit = 1;
 
 // The hits that never roll: atom and chain follow-ups of a cast that did

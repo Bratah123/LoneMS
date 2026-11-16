@@ -186,7 +186,7 @@ struct SummonedPosition {
 // CSummoned::Init(CInPacket) 0xD61960 u8 of a 35111002 coil -> CSummoned+0x318
 enum class TeslaCoilState : uint8_t {
   kAlone = 0,
-  // sub_D52650 0xD52650: the first coil LP 465 lists, which draws the triangle
+  // SetTeslaCoilLeader 0xD52650: the first coil in LP 465 leads the triangle
   kHolder = 1,
   kMember = 2,
 };

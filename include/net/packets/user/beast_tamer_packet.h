@@ -22,17 +22,17 @@ enum class BeastTamerEarTailPart : uint8_t {
 
 // CBeastTamerHawk state machine 0x580080 bird states, CP 626 and LP 571 u8
 enum class BeastTamerHawkState : uint8_t {
-  // sub_57F810 case 1: one 112110005 attack on the target mob
+  // OnArriveTarget 0x57F810 case 1: one 112110005 attack on the target mob
   kDefensiveFormation = 1,
-  // sub_57F500: the 112111004 sortie on the target mob
+  // ReserveSortie 0x57F500: the 112111004 sortie on the target mob
   kBabyBombers = 2,
-  // sub_57EBD0 accepts it with no live mob: the birds fly home
+  // CBeastTamerHawk_OnTarget 0x57EBD0 takes it without a mob: birds go home
   kReturn = 3,
-  // sub_57F500: the 112111016 sortie
+  // ReserveSortie 0x57F500: the 112111016 sortie
   kTornadoFlight = 4,
 };
 
-// LP 571, CUserRemote::OnBeastTamerHawkTarget 0x1567AB0 -> sub_57EBD0
+// LP 571, CUserRemote::OnBeastTamerHawkTarget 0x1567AB0 -> OnTarget 0x57EBD0
 [[nodiscard]] OutPacket UserBeastTamerHawkTarget(uint32_t character_id,
                                                  BeastTamerHawkState state,
                                                  uint32_t mob_id);

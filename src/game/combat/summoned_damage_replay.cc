@@ -66,7 +66,7 @@ bool IsReplayedDieAttack(const summoned::Summoned& summoned,
          IsSelfDestructSummonedSkill(summoned.skill_id());
 }
 
-// sub_D5D830 0xD5D830: the holder's PDamageForSvM, one line per target
+// TryDoingTaslaCoilAttack 0xD5D830: the holder's PDamageForSvM per target
 bool IsTeslaTriangleAttack(const summoned::Summoned& summoned,
                            const summoned::SummonedAttackRequest& request) {
   return request.has_tesla_family &&

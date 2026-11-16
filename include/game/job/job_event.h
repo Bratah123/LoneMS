@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <optional>
 #include <string_view>
+#include <utility>
 
 #include "game/job/job.h"
 
@@ -13,15 +14,14 @@ class User;
 
 namespace lonems::game::job {
 
-// FreezeJobEvents refuses hooks on kCharacterCreated (no caller)
 enum class JobEvent : uint8_t {
   kCharacterCreated,
   kLevelUp,
   kJobChanged,
   kEnterField,
   kDeath,
-  // IncExp gained EXP, after its level-ups and their kLevelUp hooks
   kExpGained,
+  kAbilityUp,
   kCount,
 };
 
@@ -38,12 +38,10 @@ struct JobChangedEvent {
 };
 
 struct ExpGainedEvent {
-  // The EXP IncExp was asked to add, before the level cap cut it
   int64_t amount = 0;
   int32_t levels_gained = 0;
 };
 
-// Only the member of the event that fired is set
 struct JobEventData {
   LevelUpEvent level_up;
   JobChangedEvent job_changed;
@@ -52,13 +50,12 @@ struct JobEventData {
 
 using JobPredicate = bool (*)(int32_t job);
 
-// The jobs a hook runs for. Run order: race, branch, line, exact, predicate
 class JobScope {
  public:
   enum class Kind : uint8_t { kRace, kBranch, kLine, kExact, kPredicate };
 
   [[nodiscard]] static constexpr JobScope Race(const job::JobRace race) {
-    return {Kind::kRace, static_cast<int32_t>(race), nullptr};
+    return {Kind::kRace, std::to_underlying(race), nullptr};
   }
   [[nodiscard]] static constexpr JobScope Branch(const job::Job job) {
     return {Kind::kBranch, job::JobId(job), nullptr};

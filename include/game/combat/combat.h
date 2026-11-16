@@ -316,7 +316,7 @@ struct ForceAtomRect {
 
 // The force atom attacks whose LP 411 only the server sends
 [[nodiscard]] bool IsServerForceAtomSkill(int32_t skill_id);
-// sub_C6B390 0xC6B390: the melee and shoot skills allowed while NewFlying
+// is_newflying_able_skill 0xC6B390: melee and shoot skills usable flying
 [[nodiscard]] bool IsNewFlyingAttackSkill(int32_t skill_id, AttackType type);
 // The item id at equip position -11, 0 with no weapon
 [[nodiscard]] int32_t WornWeaponItemId(

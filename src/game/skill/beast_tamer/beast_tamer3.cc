@@ -36,7 +36,7 @@ using stat::CharacterTemporaryStat;
 
 // UpdateBoosterLayer 0x144D6D0 and the attack refusals test n for nonzero
 constexpr int32_t kHawkFlyFlyingValue = 1;
-// sub_57EB60 0x57EB90: an extra 0 other than 112110005 keeps the hawk home
+// StartFriends 0x57EB90: an extra 0 other than 112110005 keeps the hawk home
 constexpr int32_t kHawkFlyNoFormation = 0;
 // DoActiveSkill_Fly 0x153F3B0: CField+860 bit 0x2 -> StringPool 11924
 constexpr uint32_t kHawkFlySkillFieldLimit = 0x2;
@@ -191,7 +191,7 @@ LONEMS_SKILL_EVENT(SkillId::kBeastTamer3RaptorTalons,
   BurnHitMobsOnProp(user, *attack.result, burn, {}, data.prop(), true);
 }
 
-// 0x151F990 sends one line set per mob, the hawk's sub_57DF90 one at a time
+// 0x151F990 sends one line set per mob, once IsAllFriendsIdle 0x57DF90 holds
 LONEMS_ATTACK_GATE(SkillId::kBeastTamer3DefensiveFormation) {
   const int32_t id = SkillIdValue(SkillId::kBeastTamer3DefensiveFormation);
   if (user.GetLearnedSkill(id).level <= 0) {

@@ -9,7 +9,7 @@
 
 namespace lonems::server {
 
-// TryDoingMagicAttack 0x14FAE10 (Ignite) and sub_149E800 after an attack
+// TryDoingMagicAttack 0x14FAE10 (Ignite) and SendCreateAreaDotRequest
 LONEMS_PACKET_HANDLER(ChannelServer,
                       opcode::Client::kUserCreateAreaDotRequest) {
   if (client.field() == nullptr) {

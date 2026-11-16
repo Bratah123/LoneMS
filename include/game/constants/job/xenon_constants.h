@@ -39,7 +39,7 @@ inline constexpr std::chrono::milliseconds kAegisStartDelay{500};
 
 // Triangulation airframes a mark gets by rolls, the next hit readies it
 inline constexpr int32_t kTriangulationRolledAirframes = 3;
-// sub_AA7EB0 calls a 36110005 mark ready at n > 3
+// CMob::IsSetExposion 0xAA7EB0 calls a 36110005 mark ready at n > 3
 inline constexpr int32_t kTriangulationReadyAirframes = 4;
 
 // Temporal Pod cuts every running cooltime by this much each second

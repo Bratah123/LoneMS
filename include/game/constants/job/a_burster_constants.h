@@ -45,7 +45,7 @@ inline constexpr int32_t kAffinityHeartIvDamageProp = 50;
 // Affinity Heart IV's text: its damage lasts 5 seconds
 inline constexpr int32_t kAffinityHeartIvDamageSeconds = 5;
 
-// sub_AA7EB0: a MobStat Explosion n above 0 is a mark the press detonates
+// CMob::IsSetExposion 0xAA7EB0: Explosion n > 0 is a mark the press detonates
 inline constexpr int32_t kLovelyStingMarkCount = 1;
 // DoActiveSkill 0x154B2B0 lines 1149 / 1151: Lovely Sting's CP 655 skill
 inline constexpr int32_t kLovelyStingExplosionStartSkill = 0;

@@ -67,7 +67,7 @@ void ArmCloseCall(user::User& user, const wz::SkillEntry& skill,
   user.SetTemporaryStat(std::span(&armed, 1));
 }
 
-// sub_1410410 0x1410410 knows a NotDamaged of r 20050286 or 80000169
+// IsSacrosanctity 0x1410410 knows a NotDamaged of r 20050286 or 80000169
 void SurviveCloseCall(user::User& user, const wz::SkillEntry& skill,
                       const int32_t level, SkillEventData::Hit& hit) {
   if (!hit.lethal || hit.prevented || level <= 0 || HoldsSpiritWard(user) ||

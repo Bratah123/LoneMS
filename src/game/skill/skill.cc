@@ -1010,7 +1010,7 @@ struct ReqAmountEntry {
   bool invisible = false;
 };
 
-// sub_CD8C00 then sub_C7FA90: per root by req/level, the id breaks ties
+// GetSkillRootVisible 0xCD8C00 then ZSort 0xC7FA90 by req level, ties by id
 const std::vector<ReqAmountEntry>& ReqAmountOrder() {
   static const std::vector<ReqAmountEntry> order = [] {
     const wz::SkillInfo& skills = wz::SkillInfo::Get();

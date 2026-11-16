@@ -69,7 +69,7 @@ inline constexpr int32_t kGrowthSpurtBonusRate = 2;
 inline constexpr int32_t kGrowthSpurtStartLevel = 60;
 // Majestic Trumpet or Thunder Trail areas one caster keeps per skill
 inline constexpr size_t kMaxOwnAreaDots = 4;
-// sub_57F810 +112: the hawk's state 3 wait between two Defensive Formations
+// OnArriveTarget 0x57F810 +112: the state 3 wait between Defensive Formations
 inline constexpr std::chrono::milliseconds kMinDefensiveFormationInterval{1000};
 // At most one Blitzkrieg proc per area in this time
 inline constexpr std::chrono::milliseconds kBlitzkriegProcInterval{500};

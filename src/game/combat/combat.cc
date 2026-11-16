@@ -1065,7 +1065,7 @@ void DecodeMistTail(net::InPacket& packet, AttackRequest& request) {
   request.erupted_area_count = count;
 }
 
-// sub_15228E0: u8 n, n x (u32 drop, u16 target mask), u16 action delay
+// TryDoingDropTargetAttack 0x15228E0: u8 n, n (u32 drop, u16 mask), u16 delay
 void DecodeSoulShearTail(net::InPacket& packet, AttackRequest& request) {
   constexpr size_t kDropEntryBytes = sizeof(uint32_t) + sizeof(uint16_t);
   if (!IsSoulShearSkill(request.skill_id) || packet.remaining() == 0) {

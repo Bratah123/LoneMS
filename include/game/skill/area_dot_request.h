@@ -18,7 +18,7 @@ class User;
 
 namespace lonems::game::skill {
 
-// CP 146 from TryDoingMagicAttack 0x14FAE10 and sub_149E800
+// CP 146 from TryDoingMagicAttack 0x14FAE10 and SendCreateAreaDotRequest
 struct CreateAreaDotRequest {
   int32_t skill_id = 0;
   // ATTACKINFO +20, the delay of the target that rolled the area
@@ -37,7 +37,7 @@ struct CreateAreaDotRequest {
 enum class AreaDotRectRule : uint8_t {
   // Ignite: the rect's centre near a mob the attack hit
   kCenterNearBox,
-  // sub_172F720 sends foothold ends {x1, y1, x2, y2}, only x clipped
+  // GetFootholdRange 0x172F720 ends {x1, y1, x2, y2}, the sender clips only x
   kFootholdSegment,
 };
 

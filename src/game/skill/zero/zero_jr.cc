@@ -513,7 +513,7 @@ LONEMS_SKILL_HANDLER(SkillId::kZeroJrFocusedTime) {
       PartyBuff{.shared = entries, .caster_only = {}}, nullptr, nullptr);
 }
 
-// IsSpecialNotDamagedStat 0x1410410 takes NotDamaged r 100001274
+// CUser::IsSacrosanctity 0x1410410 takes NotDamaged r 100001274
 LONEMS_SKILL_HANDLER(SkillId::kZeroJrTimeHolding) {
   const stat::TemporaryStatEntry guard = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kNotDamaged, kNotDamagedActive, skill, level,

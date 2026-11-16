@@ -13,7 +13,7 @@ class User;
 
 namespace lonems::game::skill {
 
-// The skills sub_15304B0 passes for job 65xx, one off-mask bit each in order
+// is_onoff_skill 0x15304B0 skills of 65xx, one off-mask bit each in order
 inline constexpr auto kOnOffSkills = std::to_array<SkillId>({
     SkillId::kABurster1StarBubble,
     SkillId::kABurster2LovelySting,
@@ -23,7 +23,7 @@ inline constexpr auto kOnOffSkills = std::to_array<SkillId>({
     SkillId::kABurster4Trinity,
 });
 
-// is_onoff_skill sub_15304B0: job 6001 or 65xx, skill / 100 % 10 == 1
+// is_onoff_skill 0x15304B0: job 6001 or 65xx, skill / 100 % 10 == 1
 [[nodiscard]] bool IsOnOffSkill(int32_t job, int32_t skill_id);
 // IsOffStateSkill 0x1668180 on the server's copy of CWvsContext+30420
 [[nodiscard]] bool IsOffStateSkill(const user::User& user, int32_t skill_id);

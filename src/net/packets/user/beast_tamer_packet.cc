@@ -10,7 +10,7 @@ namespace lonems::net::packets::user {
 
 namespace {
 
-// sub_57EBD0 stores it at CBeastTamerHawk+40, which nothing reads
+// CBeastTamerHawk_OnTarget 0x57EBD0 stores it at +40, which nothing reads
 constexpr uint8_t kUnknownHawkTargetFlag = 0;
 
 }  // namespace

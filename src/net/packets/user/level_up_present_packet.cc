@@ -6,7 +6,7 @@
 
 namespace lonems::net::packets::user {
 
-// 0x14B5450: u16 step and u32 gift for the popup, then sub_6D4A60 / 6D4A90
+// 0x14B5450: u16 step, u32 gift, LevelUpPresentCoin_Decode, Gift_Decode
 OutPacket LevelUpPresentGiftResult(
     const game::character::LevelUpPresentCoin& coin,
     const game::character::LevelUpPresentGift& gift) {

@@ -49,7 +49,7 @@ constexpr size_t kProjectorBudgetValue = 1;
 constexpr size_t kHybridDefensesEvadesExtra = 0;
 // DecXenonStackBuff 0x16D3F50 caps DamAbsorbShield at 100 percent
 constexpr int32_t kHybridDefensesMaxAbsorb = 100;
-// sub_AA7EB0 sends CP 655 with u32 0 for a ready Triangulation mark
+// CMob::OnHit 0xAED197 sends CP 655 u32 0 once IsSetExposion holds
 constexpr int32_t kTriangulationExplosionStartSkill = 0;
 // The airframes a mark gains per accepted roll
 constexpr int32_t kTriangulationAirframeStep = 1;

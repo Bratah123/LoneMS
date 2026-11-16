@@ -14,7 +14,7 @@ namespace lonems::game::mob {
 
 // DecodeTemporary 0xD2A32C -> MobStat +0x378, nonzero draws P.u on the body
 inline constexpr size_t kSeperateSoulPActiveExtra = 0;
-// DecodeTemporary 0xD2A339 -> MobStat +0x37C, sub_AEE3A0 mirrors hits to it
+// DecodeTemporary 0xD2A339 -> MobStat +0x37C, DamageInfoUpdate mirrors hits
 inline constexpr size_t kSeperateSoulPDummyExtra = 1;
 // DecodeTemporary 0xD2A349 -> MobStat +0x380, no client reader
 inline constexpr size_t kSeperateSoulPTimeExtra = 2;

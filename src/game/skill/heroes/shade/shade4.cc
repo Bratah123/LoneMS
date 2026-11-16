@@ -158,7 +158,7 @@ LONEMS_SKILL_EVENT(SkillId::kHidden4SpiritWard, SkillEvent::kDiseaseIncoming) {
   SpendSpiritWard(user);
 }
 
-// sub_1410410 0x14104EA: NotDamaged of r 25121030 while the key is held
+// IsSacrosanctity 0x14104EA: NotDamaged of r 25121030 while the key is held
 LONEMS_SKILL_EVENT(SkillId::kHidden4SpiritIncarnation,
                    SkillEvent::kSkillPrepared) {
   if (user.temporary_stats().Get(CharacterTemporaryStat::kNotDamaged) !=

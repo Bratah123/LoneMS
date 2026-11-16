@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
-#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <limits>
@@ -156,7 +155,7 @@ std::optional<EliteRoll> RollElite(util::Rng& rng,
     return std::nullopt;
   }
   EliteRoll roll{.grade = picked};
-  // CMob::EliteMobEffect sub_AC00F0 names and draws the mob from skills[0]
+  // CMob::EliteMobEffect 0xAC00F0 names and draws the mob from skills[0]
   const std::optional<wz::MobSkillInfo> first = PickWeighted(
       table.choices,
       [](const EliteSkillChoice& choice) { return choice.modifier; }, rng);

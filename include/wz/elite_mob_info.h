@@ -33,7 +33,7 @@ class EliteMobInfo {
   [[nodiscard]] bool empty() const;
   [[nodiscard]] std::span<const EliteMobSkillEntry> grade_skills(
       size_t grade) const;
-  // SetEliteEffectSkillSet sub_6FC1E0: an EliteMobEff/<n>/skill key
+  // SetEliteEffectSkillSet 0x6FC1E0: an EliteMobEff/<n>/skill child
   [[nodiscard]] bool HasModifier(int32_t skill) const;
   [[nodiscard]] size_t modifier_count() const { return modifiers_.size(); }
 
