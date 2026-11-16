@@ -1,10 +1,19 @@
 #include "game/skill/skill_handler.h"
 
 #include <algorithm>
+#include <array>
+#include <chrono>
+#include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string_view>
 #include <vector>
 
+#include "game/combat/combat.h"
+#include "game/constants/skill_constants.h"
+#include "game/field/field.h"
+#include "game/field/pool/affected_area_pool.h"
+#include "game/skill/area_dot_request.h"
 #include "game/stat/basic_stat.h"
 #include "user/user.h"
 #include "util/log.h"
@@ -51,6 +60,12 @@ std::vector<SkillTableEntry<SkillTickFunction>>& SkillTicks() {
 std::vector<SkillTableEntry<AffectedAreaTickFunction>>& AffectedAreaTicks() {
   static std::vector<SkillTableEntry<AffectedAreaTickFunction>> ticks;
   return ticks;
+}
+
+std::vector<SkillTableEntry<AffectedAreaAttackFunction>>&
+AffectedAreaAttacks() {
+  static std::vector<SkillTableEntry<AffectedAreaAttackFunction>> attacks;
+  return attacks;
 }
 
 template <typename Entry>
@@ -139,6 +154,11 @@ void RegisterAffectedAreaTick(const int32_t skill_id,
   AffectedAreaTicks().push_back({.skill_id = skill_id, .function = tick});
 }
 
+void RegisterAffectedAreaAttack(const int32_t skill_id,
+                                const AffectedAreaAttackFunction attack) {
+  AffectedAreaAttacks().push_back({.skill_id = skill_id, .function = attack});
+}
+
 bool FreezeSkillHandlers() {
   const bool handlers = FreezeTable(SkillHandlers(), "skill handlers");
   const bool cooltimes = FreezeTable(SkillCooltimes(), "skill cooltime rules");
@@ -146,7 +166,11 @@ bool FreezeSkillHandlers() {
   const bool held = FreezeTable(HeldSkillUseGates(), "held skill use gates");
   const bool ticks = FreezeTable(SkillTicks(), "skill ticks");
   const bool areas = FreezeTable(AffectedAreaTicks(), "affected area ticks");
-  return handlers && cooltimes && gates && held && ticks && areas;
+  const bool area_attacks =
+      FreezeTable(AffectedAreaAttacks(), "affected area attacks");
+  const bool area_dots = FreezeAreaDotRequests();
+  return handlers && cooltimes && gates && held && ticks && areas &&
+         area_attacks && area_dots;
 }
 
 SkillHandlerFunction FindSkillHandler(const int32_t skill_id) {
@@ -173,6 +197,40 @@ SkillTickFunction FindSkillTick(const int32_t skill_id) {
 
 AffectedAreaTickFunction FindAffectedAreaTick(const int32_t skill_id) {
   return FindInTable(AffectedAreaTicks(), skill_id);
+}
+
+AffectedAreaAttackFunction FindAffectedAreaAttack(const int32_t skill_id) {
+  return FindInTable(AffectedAreaAttacks(), skill_id);
+}
+
+void OnAffectedAreaAttack(
+    field::Field& field, user::User& attacker,
+    const std::span<const combat::AttackTargetResult> hits,
+    const std::chrono::steady_clock::time_point now) {
+  const field::AffectedAreaPool& pool = field.affected_area_pool();
+  if (pool.attack_hooked_count() == 0) {
+    return;
+  }
+  // A hook may create or remove areas, so each id is found again before use
+  std::array<field::ObjectId, constants::kMaxAreasPerField> ids{};
+  size_t count = 0;
+  for (const field::AffectedArea& area : pool.areas()) {
+    if (count < ids.size() &&
+        FindAffectedAreaAttack(area.skill_id) != nullptr) {
+      ids[count++] = area.id;
+    }
+  }
+  for (const field::ObjectId id : std::span(ids).first(count)) {
+    const field::AffectedArea* found = pool.Find(id);
+    if (found == nullptr || attacker.field() != &field) {
+      continue;
+    }
+    const field::AffectedArea area = *found;
+    if (const AffectedAreaAttackFunction attack =
+            FindAffectedAreaAttack(area.skill_id)) {
+      attack(field, area, attacker, hits, now);
+    }
+  }
 }
 
 }  // namespace lonems::game::skill

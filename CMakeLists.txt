@@ -171,6 +171,7 @@ add_library(lonems_core OBJECT
     src/game/rune_stone/rune_stone.cc
     src/game/field/field.cc
     src/game/field/field_data.cc
+    src/game/field/field_elite_mob.cc
     src/game/field/field_instance.cc
     src/game/field/field_manager.cc
     src/game/field/mob_behavior_context.cc
@@ -204,9 +205,11 @@ add_library(lonems_core OBJECT
     src/game/item/item_growth.cc
     src/game/item/item_slot.cc
     src/game/item/item_use.cc
+    src/game/item/random_equip.cc
     src/game/item/zero_weapon.cc
     src/game/mob/mob.cc
     src/game/mob/channel_stats.cc
+    src/game/mob/elite_mob/elite_mob.cc
     src/game/monster_book/monster_book.cc
     src/game/mob/mob_behavior.cc
     src/game/mob/mob_skill.cc
@@ -332,6 +335,12 @@ add_library(lonems_core OBJECT
     src/game/skill/zero/zero2.cc
     src/game/skill/zero/zero3.cc
     src/game/skill/zero/zero4.cc
+    src/game/skill/beast_tamer/beast_tamer.cc
+    src/game/skill/beast_tamer/beast_tamer1.cc
+    src/game/skill/beast_tamer/beast_tamer2.cc
+    src/game/skill/beast_tamer/beast_tamer3.cc
+    src/game/skill/beast_tamer/beast_tamer4.cc
+    src/game/skill/beast_tamer/beast_tamer_extras.cc
     src/game/skill/resistance/demon/davenger.cc
     src/game/skill/resistance/demon/davenger1.cc
     src/game/skill/resistance/demon/davenger2.cc
@@ -407,6 +416,8 @@ add_library(lonems_core OBJECT
     src/game/skill/skill.cc
     src/game/skill/skill_event.cc
     src/game/skill/skill_handler.cc
+    src/game/skill/area_dot_request.cc
+    src/game/skill/town_portal.cc
     src/game/skill/skill_level.cc
     src/game/stat/basic_stat.cc
     src/game/stat/clear_secondary_stat.cc
@@ -465,6 +476,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/wvs_context/guild_handler.cc
     src/net/handlers/wvs_context/party_handler.cc
     src/net/handlers/wvs_context/wait_queue_handler.cc
+    src/net/handlers/wvs_context/party_skill_summon_handler.cc
     src/net/handlers/wvs_context/wild_hunter_handler.cc
     src/net/handlers/wvs_context/skill_handler.cc
     src/net/handlers/wvs_context/stat_handler.cc
@@ -483,6 +495,8 @@ add_library(lonems_core OBJECT
     src/net/handlers/user/kaiser_handler.cc
     src/net/handlers/user/bless_of_darkness_handler.cc
     src/net/handlers/user/zero_handler.cc
+    src/net/handlers/user/beast_tamer_handler.cc
+    src/net/handlers/user/level_up_present_handler.cc
     src/net/handlers/user/beauty_album_handler.cc
     src/net/handlers/user/repeat_skill_handler.cc
     src/net/handlers/user/ban_map_handler.cc
@@ -544,6 +558,7 @@ add_library(lonems_core OBJECT
     src/net/packets/field/npc_pool_packet.cc
     src/net/packets/field/reactor_pool_packet.cc
     src/net/packets/wvs_context/alliance_packet.cc
+    src/net/packets/wvs_context/party_skill_summon_packet.cc
     src/net/packets/wvs_context/friend_packet.cc
     src/net/packets/wvs_context/broadcast_packet.cc
     src/net/packets/wvs_context/guild_packet.cc
@@ -551,6 +566,8 @@ add_library(lonems_core OBJECT
     src/net/packets/wvs_context/town_portal_packet.cc
     src/net/packets/wvs_context/zero_packet.cc
     src/net/packets/user/zero_packet.cc
+    src/net/packets/user/beast_tamer_packet.cc
+    src/net/packets/user/level_up_present_packet.cc
     src/net/packets/user/beauty_album_packet.cc
     src/net/packets/ego_equip/ego_equip_packet.cc
     src/net/packets/mirror_dungeon/mirror_dungeon_packet.cc
@@ -657,11 +674,13 @@ add_library(lonems_core OBJECT
     src/wz/item_info.cc
     src/wz/item_option_info.cc
     src/wz/mob_info.cc
+    src/wz/elite_mob_info.cc
     src/wz/monster_book_info.cc
     src/wz/npc_info.cc
     src/wz/quest_info.cc
     src/wz/android_info.cc
     src/wz/familiar_info.cc
+    src/wz/level_up_incentive_info.cc
     src/wz/fox_man_info.cc
     src/wz/mirror_dungeon_info.cc
     src/wz/time_gate_info.cc

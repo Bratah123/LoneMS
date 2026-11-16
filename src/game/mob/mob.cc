@@ -6,12 +6,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <initializer_list>
 #include <limits>
 #include <memory>
 #include <optional>
 #include <span>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "game/combat/calc_damage/calc_damage_pvm.h"
 #include "game/constants/mob_skill_constants.h"
@@ -130,6 +132,14 @@ void Mob::ApplyForcedStat(const wz::MobTemplate& mob_template) {
   has_forced_stat_ = true;
   hp_ = max_hp();
   mp_ = template_->max_mp();
+}
+
+void Mob::SetOwnedTemplate(std::shared_ptr<const wz::MobTemplate> owned) {
+  if (owned == nullptr) {
+    return;
+  }
+  owned_template_ = std::move(owned);
+  ApplyForcedStat(*owned_template_);
 }
 
 void Mob::SetController(const uint32_t character_id) {
@@ -839,6 +849,29 @@ void Mob::SetElite(const int32_t grade, const std::span<const int32_t> skills,
 
 bool Mob::IsBossMob() const {
   return IsBossTemplate(*template_) || elite_type_ > EliteType::kNone;
+}
+
+std::shared_ptr<const wz::MobTemplate> MakeOwnedMobTemplate(
+    const wz::MobTemplate& stat,
+    const std::span<const wz::MobSkillInfo> extra) {
+  struct Owned {
+    wz::MobTemplate stat;
+    std::vector<wz::MobSkillInfo> skills;
+  };
+  auto owned = std::make_shared<Owned>();
+  const std::span<const wz::MobSkillInfo> own = stat.skills();
+  owned->skills.reserve(
+      std::min(own.size() + extra.size(), constants::kMaxMobSkillSlots));
+  for (const std::span<const wz::MobSkillInfo> list : {own, extra}) {
+    for (const wz::MobSkillInfo& skill : list) {
+      if (owned->skills.size() < constants::kMaxMobSkillSlots) {
+        owned->skills.push_back(skill);
+      }
+    }
+  }
+  owned->stat = stat.WithSkills(owned->skills);
+  const wz::MobTemplate* view = &owned->stat;
+  return {std::move(owned), view};
 }
 
 bool IsBossTemplate(const wz::MobTemplate& mob_template) {

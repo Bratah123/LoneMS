@@ -88,7 +88,7 @@ void RepairHayatoMarkerQuest(user::User& user) {
   if (quest::GetQuestState(user.character_data(),
                            constants::kHayatoMarkerQuest) !=
       quest::QuestState::kComplete) {
-    user.CompleteRecordOnlyQuest(constants::kHayatoMarkerQuest);
+    user.CompleteQuestWithoutAct(constants::kHayatoMarkerQuest);
   }
 }
 

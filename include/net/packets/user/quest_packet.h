@@ -24,7 +24,27 @@ enum class QuestResultType : uint8_t {
   kActFailedPet = 16,
   kActFailedEquipped = 17,
   kActFailedOnlyItem = 18,
+  kActFailedTimeOver = 19,
 };
+
+// A running timeLimit quest and the ms left on it
+struct QuestTimer {
+  uint16_t quest_id = 0;
+  uint32_t remaining_ms = 0;
+};
+
+// 0x14C83C0 case 7: u16 n, n x (u16 quest, u32 ms), each to AddQuestTimer
+[[nodiscard]] OutPacket UserQuestResultStartQuestTimer(
+    std::span<const QuestTimer> timers);
+
+// 0x14C83C0 case 8: u16 n, n x u16 quest, each to RemoveQuestTimer
+[[nodiscard]] OutPacket UserQuestResultEndQuestTimer(uint16_t quest_id);
+
+// 0x14C83C0 case 19: u16 quest, removes its timer, chat StringPool 4877
+[[nodiscard]] OutPacket UserQuestResultActFailedTimeOver(uint16_t quest_id);
+
+// CWvsContext::OnCompleteNpcSpeechSuccess 0x165D450 reads no body
+[[nodiscard]] OutPacket CompleteNpcSpeechSuccess();
 
 // CP 253 modes 1 and 2 after the mode byte (CQuest::StartQuest 0xBEE7C0)
 struct QuestActRequest {

@@ -1233,12 +1233,14 @@ void CashShopServer::IncAllSlotCount(user::User& user,
         cs::CashItemFailed(kFailed, CashItemFailReason::kNotOnSale));
     return;
   }
-  const int32_t delta = SlotIncDelta(commodity->item_id);
   db::InventorySlotCounts after = SlotCountsOf(user.character_data());
   bool grew = false;
   for (uint8_t* count :
        {&after.equip, &after.consume, &after.install, &after.etc}) {
-    grew = GrowSlotCount(*count, delta) || grew;
+    if (*count < game::constants::kInventoryMaxSlotCount) {
+      *count = game::constants::kInventoryMaxSlotCount;
+      grew = true;
+    }
   }
   if (!grew) {
     user.socket().SendPacket(

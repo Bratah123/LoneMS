@@ -282,6 +282,9 @@ class MobTemplate {
   [[nodiscard]] MobTemplate WithCombatStats(int32_t level, int64_t max_hp,
                                             int32_t exp, int32_t pd_rate,
                                             int32_t md_rate) const;
+  // A copy whose skill list is the span, which must outlive the copy
+  [[nodiscard]] MobTemplate WithSkills(
+      std::span<const MobSkillInfo> skills) const;
 
 #define LONEMS_MOB_GETTER(accessor, key) \
   [[nodiscard]] int32_t accessor() const { return accessor##_; }

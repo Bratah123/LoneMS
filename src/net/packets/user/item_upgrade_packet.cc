@@ -1,6 +1,7 @@
 #include "net/packets/user/item_upgrade_packet.h"
 
 #include <cstdint>
+#include <utility>
 
 #include "game/item/item_slot.h"
 #include "net/opcodes.h"
@@ -20,7 +21,7 @@ OutPacket UserShowItemUpgradeEffect(const uint32_t character_id,
                                     const ItemUpgradeEffect& effect) {
   OutPacket packet(opcode::Server::kUserShowItemUpgradeEffect);
   packet.Encode4(character_id);
-  packet.Encode1(static_cast<uint8_t>(effect.result));
+  packet.Encode1(std::to_underlying(effect.result));
   packet.Encode1(effect.enchant_dlg ? 1 : 0);
   packet.Encode4(static_cast<uint32_t>(effect.scroll_id));
   packet.Encode4(static_cast<uint32_t>(effect.equip_id));

@@ -11,6 +11,7 @@
 #include "game/field/field_state.h"
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
+#include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
 #include "net/packets/field/affected_area_packet.h"
 #include "user/user.h"
@@ -149,6 +150,9 @@ const AffectedArea* AffectedAreaPool::Create(AffectedArea area,
     return nullptr;
   }
   area.next_tick = area.created + constants::kAreaTick;
+  if (skill::FindAffectedAreaAttack(area.skill_id) != nullptr) {
+    ++attack_hooked_count_;
+  }
   const ObjectId id = areas_.Insert(area);
   AffectedArea* created = areas_.Find(id);
   created->id = id;
@@ -176,6 +180,10 @@ void AffectedAreaPool::Remove(const ObjectId id, const bool explode,
                         .removed = AffectedAreaClock::now()};
     next_removed_ar01_area_ =
         (next_removed_ar01_area_ + 1) % removed_ar01_areas_.size();
+  }
+  if (attack_hooked_count_ > 0 &&
+      skill::FindAffectedAreaAttack(area->skill_id) != nullptr) {
+    --attack_hooked_count_;
   }
   areas_.Erase(id);
 }

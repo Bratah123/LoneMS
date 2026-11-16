@@ -20,6 +20,7 @@
 #include "game/field/field_state.h"
 #include "game/field/pool/affected_area_pool.h"
 #include "game/mob/mob.h"
+#include "game/skill/area_dot_request.h"
 #include "game/skill/explorer/archer/archer.h"
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/skill.h"
@@ -41,10 +42,6 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-// The 2100010 SkillValues: the fire attack's time, hit box, CP 146s left
-constexpr size_t kIgniteAttackTimeValue = 0;
-constexpr size_t kIgniteHitBoxValue = 1;
-constexpr size_t kIgniteRequestsLeftValue = 2;
 constexpr uint32_t kHitBoxFieldBits = 16;
 // Firewalls one mage keeps out, so one caster cannot fill the field's areas
 constexpr size_t kMaxOwnIgniteAreas = 8;
@@ -65,27 +62,6 @@ struct HitBox {
   int16_t right = std::numeric_limits<int16_t>::min();
   int16_t bottom = std::numeric_limits<int16_t>::min();
 };
-
-[[nodiscard]] int64_t PackHitBox(const HitBox& box) {
-  const std::array<int16_t, 4> fields = {box.left, box.top, box.right,
-                                         box.bottom};
-  uint64_t bits = 0;
-  for (size_t index = 0; index < fields.size(); ++index) {
-    bits |= uint64_t{static_cast<uint16_t>(fields[index])}
-            << (index * kHitBoxFieldBits);
-  }
-  return std::bit_cast<int64_t>(bits);
-}
-
-[[nodiscard]] HitBox UnpackHitBox(const int64_t packed) {
-  const auto bits = std::bit_cast<uint64_t>(packed);
-  const auto field = [bits](const size_t index) {
-    return static_cast<int16_t>(
-        static_cast<uint16_t>(bits >> (index * kHitBoxFieldBits)));
-  };
-  return HitBox{
-      .left = field(0), .top = field(1), .right = field(2), .bottom = field(3)};
-}
 
 [[nodiscard]] const combat::AttackTarget* FindRequestTarget(
     const combat::AttackRequest& request, const uint32_t mob_id) {
@@ -233,111 +209,9 @@ bool IsOwnPoisonMistIn(const field::AffectedArea& area, const uint32_t owner_id,
                        kMystEruptionRectSlack);
 }
 
-bool CreateAreaDotRequest::Decode(net::InPacket& packet) {
-  skill_id = static_cast<int32_t>(packet.Decode4());
-  delay = packet.Decode4();
-  const uint16_t count = packet.Decode2();
-  if (packet.failed() || count > rects.size()) {
-    return false;
-  }
-  rect_count = count;
-  for (field::AffectedAreaRect& rect : std::span(rects).first(rect_count)) {
-    rect.left = static_cast<int32_t>(packet.Decode4());
-    rect.top = static_cast<int32_t>(packet.Decode4());
-    rect.right = static_cast<int32_t>(packet.Decode4());
-    rect.bottom = static_cast<int32_t>(packet.Decode4());
-  }
-  return !packet.failed() && packet.remaining() == 0;
-}
-
-void OnUserCreateAreaDotRequest(
-    user::User& user, const CreateAreaDotRequest& request,
-    const std::chrono::steady_clock::time_point now) {
-  const auto refuse = [&](const std::string_view reason) {
-    util::LogWarn("[Skill] {} area dot {} with {} rects refused: {}",
-                  user.character_id(), request.skill_id, request.rect_count,
-                  reason);
-  };
-  field::Field* field = user.field();
-  if (field == nullptr || user.dead()) {
-    refuse("not alive in a field");
-    return;
-  }
-  if (request.skill_id != kIgniteSkill) {
-    refuse("only Ignite creates its area with CP 146");
-    return;
-  }
-  const stat::LearnedSkill ignite = user.GetLearnedSkill(kIgniteSkill);
-  if (!ignite.learned()) {
-    refuse("not learned");
-    return;
-  }
-  const SkillValues& values = user.skill_values();
-  const int64_t attack_at = values.Get(kIgniteSkill, kIgniteAttackTimeValue);
-  const int64_t requests_left =
-      values.Get(kIgniteSkill, kIgniteRequestsLeftValue);
-  if (attack_at == 0 || requests_left <= 0 ||
-      util::SteadyMillis(now) - attack_at >
-          constants::kIgniteRequestWindow.count()) {
-    refuse("no fire attack hit just before");
-    return;
-  }
-  if (request.rect_count == 0) {
-    refuse("no rect");
-    return;
-  }
-  const wz::SkillLevelData data = ignite.data();
-  const HitBox box = UnpackHitBox(values.Get(kIgniteSkill, kIgniteHitBoxValue));
-  for (const field::AffectedAreaRect& rect : request.rect_list()) {
-    if (rect.left >= rect.right || rect.top >= rect.bottom ||
-        int64_t{rect.right} - rect.left > data.rb_x() - data.lt_x() ||
-        int64_t{rect.bottom} - rect.top > data.rb_y() - data.lt_y()) {
-      refuse("a rect larger than the level's lt / rb");
-      return;
-    }
-    const int64_t center_x = (int64_t{rect.left} + rect.right) / 2;
-    const int64_t center_y = (int64_t{rect.top} + rect.bottom) / 2;
-    if (center_x < box.left - constants::kIgniteRectSlack ||
-        center_x > box.right + constants::kIgniteRectSlack ||
-        center_y < box.top - constants::kIgniteRectSlack ||
-        center_y > box.bottom + constants::kIgniteRectSlack) {
-      refuse("a rect away from every mob the fire attack hit");
-      return;
-    }
-  }
-  if (requests_left > 1) {
-    std::ignore = user.SetSkillValue(kIgniteSkill, kIgniteRequestsLeftValue,
-                                     requests_left - 1);
-  } else {
-    user.ClearSkillValues(kIgniteSkill);
-  }
-  field::AffectedAreaPool& pool = field->affected_area_pool();
-  for (const field::AffectedAreaRect& rect : request.rect_list()) {
-    while (pool.CountOwned(user.character_id(), kIgniteSkill) >=
-           kMaxOwnIgniteAreas) {
-      const std::optional<field::ObjectId> oldest =
-          pool.FindOldestOwned(user.character_id(), kIgniteSkill);
-      if (!oldest) {
-        break;
-      }
-      pool.Remove(*oldest, false, field->user_pool());
-    }
-    field::AffectedArea area;
-    area.owner_id = user.character_id();
-    area.skill_id = kIgniteSkill;
-    area.level = static_cast<uint8_t>(
-        std::clamp(ignite.level, 0,
-                   static_cast<int32_t>(std::numeric_limits<uint8_t>::max())));
-    area.rect = rect;
-    area.x = static_cast<int16_t>((int64_t{rect.left} + rect.right) / 2);
-    area.y = static_cast<int16_t>((int64_t{rect.top} + rect.bottom) / 2);
-    area.created = now;
-    area.expires = now + std::chrono::seconds(data.time());
-    if (pool.Create(area, field->user_pool()) == nullptr) {
-      return;
-    }
-  }
-}
+LONEMS_AREA_DOT_REQUEST(SkillId::kWizardFirePoisonIgnite,
+                        {.max_own_areas = kMaxOwnIgniteAreas,
+                         .rect_rule = AreaDotRectRule::kCenterNearBox});
 
 // TryDoingMagicAttack 0x14FAE10 rolls Ignite per target a fire attack hit
 LONEMS_SKILL_EVENT(SkillId::kWizardFirePoisonIgnite,
@@ -366,13 +240,12 @@ LONEMS_SKILL_EVENT(SkillId::kWizardFirePoisonIgnite,
   if (hits == 0) {
     return;
   }
-  std::ignore =
-      user.SetSkillValue(skill.skill_id(), kIgniteAttackTimeValue,
-                         util::SteadyMillis(std::chrono::steady_clock::now()));
-  std::ignore =
-      user.SetSkillValue(skill.skill_id(), kIgniteHitBoxValue, PackHitBox(box));
-  std::ignore =
-      user.SetSkillValue(skill.skill_id(), kIgniteRequestsLeftValue, hits);
+  IssueAreaDotTicket(user, skill.skill_id(),
+                     field::AffectedAreaRect{.left = box.left,
+                                             .top = box.top,
+                                             .right = box.right,
+                                             .bottom = box.bottom},
+                     hits, std::chrono::steady_clock::now());
 }
 
 // Its text: x percent per own burn on a mob in range, up to y burns

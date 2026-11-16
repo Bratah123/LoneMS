@@ -241,7 +241,7 @@ SummonedReplayInput MakeSummonedReplayInput(
   if (session.additional != nullptr) {
     input.equip_upgrade = &session.additional->equip_upgrade;
   }
-  input.support = GetLiveInputSupport(basic, psd);
+  input.support = GetLiveInputSupport(basic);
   const int32_t shock_skill =
       skill::GetEvilEyeShockSkill(summoned.skill_id(), temporary);
   // get_summoned_attack_damage 0xCDE9D0 aiType 1: selfDestruction at +456

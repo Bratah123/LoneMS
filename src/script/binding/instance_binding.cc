@@ -105,6 +105,43 @@ LONEMS_SCRIPT_METHOD(Instance, spawnMobs,
                          args.CheckInt(4), args.OptInt(5, 1), 6);
 }
 
+namespace {
+
+game::field::Field& LiveInstanceField(game::field::FieldInstance& instance,
+                                      const ScriptArgs& args) {
+  const int32_t field_id = CheckInstanceField(instance, args, 1);
+  game::field::Field* field = instance.GetField(field_id, FieldClock::now());
+  if (field == nullptr) {
+    luaL_error(args.state(), "instance %u is closing", instance.id());
+  }
+  return *field;
+}
+
+}  // namespace
+
+LONEMS_SCRIPT_METHOD(Instance, spawnReactor,
+                     "(self, fieldId: number, templateId: number, x: number, "
+                     "y: number, flip: boolean?) -> number") {
+  return PushSpawnedReactor(args, LiveInstanceField(Resolve(self, args), args),
+                            2);
+}
+
+LONEMS_SCRIPT_METHOD(
+    Instance, createObstacleAtoms,
+    "(self, fieldId: number, atoms: { { type: number, startX: number, "
+    "startY: number, endX: number, endY: number, hitBox: number, "
+    "damagePercent: number, delay: number, height: number, speed: number } "
+    "}) -> ()") {
+  CreateObstacleAtoms(args, LiveInstanceField(Resolve(self, args), args), 2);
+  return ScriptArgs::Return();
+}
+
+LONEMS_SCRIPT_METHOD(Instance, clearObstacleAtoms,
+                     "(self, fieldId: number) -> ()") {
+  LiveInstanceField(Resolve(self, args), args).ClearObstacleAtoms();
+  return ScriptArgs::Return();
+}
+
 LONEMS_SCRIPT_METHOD(Instance, mobCount,
                      "(self, fieldId: number, mobId: number?) -> number") {
   const game::field::FieldInstance& instance = Resolve(self, args);

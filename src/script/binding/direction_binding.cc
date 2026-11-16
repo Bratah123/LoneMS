@@ -13,7 +13,6 @@
 #include "game/constants/script_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/npc_pool.h"
-#include "game/job/job.h"
 #include "game/npc/npc.h"
 #include "net/packet.h"
 #include "net/packets/field/field_packet.h"
@@ -510,6 +509,27 @@ LONEMS_SCRIPT_METHOD(User, changeBgm,
   return ScriptArgs::Return();
 }
 
+LONEMS_SCRIPT_METHOD(User, moveParticle,
+                     "(self, type: string, startX: number, startY: number, "
+                     "endX: number, endY: number, moveMs: number, total: "
+                     "number, sprayMin: number, sprayMax: number) -> ()") {
+  const packets::MoveParticle particle{
+      .type = CheckPath(args, 1),
+      .start_x = CheckRange<int16_t>(args, 2),
+      .start_y = CheckRange<int16_t>(args, 3),
+      .end_x = CheckRange<int16_t>(args, 4),
+      .end_y = CheckRange<int16_t>(args, 5),
+      .move_ms = CheckRange<uint16_t>(args, 6),
+      .total_count = CheckRange<uint16_t>(args, 7),
+      .spray_min = CheckRange<uint16_t>(args, 8),
+      .spray_max = CheckRange<uint16_t>(args, 9)};
+  if (particle.spray_min > particle.spray_max) {
+    luaL_argerror(args.state(), args.stack_index(8), "sprayMin > sprayMax");
+  }
+  SendToUser(self, args, packets::MoveParticleEff(particle));
+  return ScriptArgs::Return();
+}
+
 LONEMS_SCRIPT_METHOD(User, showAvatarOriented, "(self, path: string) -> ()") {
   SendToUser(self, args,
              packets::UserEffectLocalAvatarOriented(CheckPath(args, 1)));
@@ -603,14 +623,12 @@ LONEMS_SCRIPT_METHOD(User, resetFuncKey, "(self, skill: number) -> ()") {
   const int32_t skill_id = CheckSkill(args, 1);
   user::User& user = SceneUser(self, args);
   user::FuncKeyMappedMan& man = user.mutable_key_mapped().func_key_mapped_man;
-  const bool beast_tamer =
-      game::job::IsBeastTamerJob(user.character_data().character_stat().job);
   const user::FuncKeyMapped bound{.type = user::FuncKeyType::kSkill,
                                   .id = skill_id};
   bool cleared = false;
   for (size_t key = 0; key < user::kShortcutNo; ++key) {
     if (man.func_key_mapped[key] == bound) {
-      man.SetFuncKeyMapped(key, user::FuncKeyMapped{}, beast_tamer);
+      man.SetFuncKeyMapped(key, user::FuncKeyMapped{}, std::nullopt);
       cleared = true;
     }
   }

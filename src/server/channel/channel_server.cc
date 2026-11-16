@@ -171,9 +171,15 @@ ChannelServer::ChannelServer(
                               MakePartyCharacter(user).field_id);
     RunFieldEnterScripts(*this, user);
   });
+  field_manager_.elite_boss_board().set_broadcast(
+      [this](const net::OutPacket& packet) { BroadcastToChannel(packet); });
   field_manager_.set_on_reactor_destroyed(
       [this](user::User& user, const game::field::ReactorHitResult& hit) {
         RunReactorScript(*this, user, hit);
+      });
+  field_manager_.set_on_mob_killed(
+      [this](user::User& user, const int32_t template_id) {
+        RunMobScript(*this, user, template_id);
       });
   field_manager_.script_engine().set_on_ask_expired(
       [this](user::User& user, const script::ConversationHandle handle) {
@@ -447,6 +453,9 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
   SendKeyMappedInit(entered);
   socket->SendPacket(net::packets::wvs_context::SetMaplePoint(
       entered.account().maple_point()));
+  field_manager_.elite_boss_board().ForEachLive(
+      now,
+      [&socket](const net::OutPacket& packet) { socket->SendPacket(packet); });
   party_service_.OnUserEnter(MakePartyCharacter(entered));
   if (guild_service_ != nullptr) {
     guild_service_->OnUserEnter(MakeGuildCharacter(entered));

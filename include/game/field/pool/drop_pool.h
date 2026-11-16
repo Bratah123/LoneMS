@@ -60,6 +60,14 @@ enum class DropLeaveType : uint8_t {
   kSkillPet = 7,
 };
 
+// DROP +176 nDropMotionType, KMST EDROPMOTIONTYPE. 1 and 2 flow in nState 1000
+enum class DropMotionType : uint32_t {
+  kNormal = 0,
+  kBonusFlow = 1,
+  kBonusThrow = 2,
+  kSsfsFlow = 3,
+};
+
 // A quest drop is shown to at most a full party of killers
 inline constexpr size_t kMaxDropViewers = 6;
 // OnDropEnterField 0x6F83A0 starts the arc at a live mob with the source id
@@ -83,6 +91,13 @@ struct Drop {
   bool pet_may_pick_up = true;
   // False for a drop a skill consumes, which nobody picks up
   bool pickable = true;
+  DropMotionType motion = DropMotionType::kNormal;
+  // DROP +180 nDropSpeed, the flow's fall step. 0 keeps the client's default
+  int32_t speed = 0;
+  // fRand = rand / 100, the flow's sway. 0 drops straight
+  int32_t rand = 0;
+  // DROP +172 bCollisionPickUp: a touch picks it up, which a flow needs
+  bool collision_pickup = false;
   // Where it lands, on a foothold whenever the field has one under it
   int16_t x = 0;
   int16_t y = 0;
@@ -94,6 +109,11 @@ struct Drop {
   DropClock::time_point expires;
 
   [[nodiscard]] bool is_money() const { return !item.has_value(); }
+  // CDropPool::Update 0x6F5DA0 nState 1000: it never lands or leaves itself
+  [[nodiscard]] bool is_flowing() const {
+    return motion == DropMotionType::kBonusFlow ||
+           motion == DropMotionType::kBonusThrow;
+  }
   [[nodiscard]] int32_t item_id() const;
   // The u32 nInfo the client shows: the item id or the meso amount
   [[nodiscard]] int32_t info() const;
@@ -156,6 +176,9 @@ class DropPool {
   void SendEnterField(const user::User& user, DropClock::time_point now) const;
   // Removes every expired drop with LP 842 kByTimeOut
   void Update(DropClock::time_point now, const UserPool& users);
+  // Removes every flowing drop with LP 842 kByTimeOut. How many left
+  size_t RemoveFlowing(const UserPool& users);
+  [[nodiscard]] size_t CountFlowing() const;
 
  private:
   ObjectSlots<Drop> drops_;

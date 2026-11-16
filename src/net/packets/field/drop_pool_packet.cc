@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cstdint>
 #include <limits>
+#include <utility>
 #include <variant>
 
 #include "game/field/pool/drop_pool.h"
@@ -16,12 +17,6 @@ namespace lonems::net::packets::drop_pool {
 
 namespace {
 
-// DROP +176 nDropMotionType, KMST DMT_NORMAL: the plain arc
-constexpr uint32_t kDropMotionNormal = 0;
-// DROP +180 nDropSpeed. 0 keeps the client's default fall speed
-constexpr uint32_t kDefaultDropSpeed = 0;
-// DROP +200 fRand, the value over a constant. 0 drops straight
-constexpr uint32_t kNoDropRand = 0;
 // DROP +160 bExplosiveDrop
 constexpr bool kNotExplosiveDrop = false;
 // OnDropEnterField 0x6F83A0: nonzero Putz -1073471723, above every page
@@ -32,8 +27,6 @@ constexpr uint16_t kDefaultFallingVy = 0;
 constexpr bool kNoFadeIn = false;
 // DROP +168 nMakeType. 2 with enter type 1 on mesos takes a special path
 constexpr uint8_t kNormalMakeType = 0;
-// DROP +172 bCollisionPickUp. 0 needs the pickup key
-constexpr uint32_t kNoCollisionPickUp = 0;
 // IsTimeLimitedItem 0x5E7FA0: a dateExpire of 2079-01-01 never expires
 constexpr int64_t kPermanentFileTime = 150842304000000000;
 // OnDropEnterField 0x6F83A0 aura: 1 Rare, 2 Epic, 3 Unique, 4 Legendary
@@ -65,9 +58,9 @@ OutPacket DropEnterField(const game::field::Drop& drop,
   packet.Encode1(static_cast<uint8_t>(enter_type));
   packet.Encode4(drop.id);
   packet.Encode1(drop.is_money() ? 1 : 0);
-  packet.Encode4(kDropMotionNormal);
-  packet.Encode4(kDefaultDropSpeed);
-  packet.Encode4(kNoDropRand);
+  packet.Encode4(std::to_underlying(drop.motion));
+  packet.Encode4(static_cast<uint32_t>(drop.speed));
+  packet.Encode4(static_cast<uint32_t>(drop.rand));
   packet.Encode4(static_cast<uint32_t>(drop.info()));
   packet.Encode4(drop.owner_id);
   packet.Encode1(static_cast<uint8_t>(drop.own_type));
@@ -89,7 +82,7 @@ OutPacket DropEnterField(const game::field::Drop& drop,
   packet.Encode2(kDefaultFallingVy);
   packet.Encode1(kNoFadeIn ? 1 : 0);
   packet.Encode1(kNormalMakeType);
-  packet.Encode4(kNoCollisionPickUp);
+  packet.Encode4(drop.collision_pickup ? 1 : 0);
   packet.Encode1(ItemAuraGrade(drop));
   return packet;
 }

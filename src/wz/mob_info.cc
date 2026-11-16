@@ -222,6 +222,13 @@ MobTemplate MobTemplate::WithCombatStats(const int32_t level,
   return result;
 }
 
+MobTemplate MobTemplate::WithSkills(
+    const std::span<const MobSkillInfo> skills) const {
+  MobTemplate result = *this;
+  result.skills_ = skills;
+  return result;
+}
+
 bool MobTemplate::IsRefImgMobId(const int32_t mob_id) const {
   return mob_id == template_id_ ||
          std::ranges::any_of(change_images_, [mob_id](const MobChangeImg& e) {

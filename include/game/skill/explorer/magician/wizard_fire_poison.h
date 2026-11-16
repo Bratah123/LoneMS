@@ -65,26 +65,6 @@ inline constexpr combat::ForceAtomType kMegiddoFlameForceAtomType =
                                      uint32_t owner_id,
                                      const field::AffectedAreaRect& rect);
 
-// CP 146 from CUserLocal::TryDoingMagicAttack 0x14FAE10
-struct CreateAreaDotRequest {
-  int32_t skill_id = 0;
-  // ATTACKINFO +20, the delay of the target that rolled Ignite
-  uint32_t delay = 0;
-  std::array<field::AffectedAreaRect, constants::kMaxIgniteRects> rects{};
-  size_t rect_count = 0;
-
-  [[nodiscard]] std::span<const field::AffectedAreaRect> rect_list() const {
-    return std::span(rects).first(rect_count);
-  }
-  // False on a short packet, trailing bytes or more than kMaxIgniteRects
-  [[nodiscard]] bool Decode(net::InPacket& packet);
-};
-
-// Ignite's firewalls after an accepted fire attack. Not exclusive, no reply
-void OnUserCreateAreaDotRequest(user::User& user,
-                                const CreateAreaDotRequest& request,
-                                std::chrono::steady_clock::time_point now);
-
 }  // namespace lonems::game::skill
 
 #endif  // LONEMS_GAME_SKILL_EXPLORER_MAGICIAN_WIZARD_FIRE_POISON_H_

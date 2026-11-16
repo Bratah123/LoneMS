@@ -2165,48 +2165,56 @@ entries = [
 [[mob]]
 id = 3401000  # Palm Tree Slime, level 35
 entries = [
+  { item = 4034061, min = 1, max = 1, prob = 400000, quest = 38039 },  # Glass Bottle
   { item = 2383106, min = 1, max = 1, prob = 10000 },  # Card 2383106
 ]
 
 [[mob]]
 id = 3401001  # Coconut Slime, level 35
 entries = [
+  { item = 4034061, min = 1, max = 1, prob = 400000, quest = 38039 },  # Glass Bottle
   { item = 2383107, min = 1, max = 1, prob = 10000 },  # Card 2383107
 ]
 
 [[mob]]
 id = 3401002  # Emerald Clam Slime, level 36
 entries = [
+  { item = 4034061, min = 1, max = 1, prob = 400000, quest = 38039 },  # Glass Bottle
   { item = 2383108, min = 1, max = 1, prob = 10000 },  # Card 2383108
 ]
 
 [[mob]]
 id = 3401003  # Violet Clam Slime, level 36
 entries = [
+  { item = 4034061, min = 1, max = 1, prob = 400000, quest = 38039 },  # Glass Bottle
   { item = 2383109, min = 1, max = 1, prob = 10000 },  # Card 2383109
 ]
 
 [[mob]]
 id = 3401004  # Seagull Slime, level 37
 entries = [
+  { item = 4034061, min = 1, max = 1, prob = 400000, quest = 38039 },  # Glass Bottle
   { item = 2383110, min = 1, max = 1, prob = 10000 },  # Card 2383110
 ]
 
 [[mob]]
 id = 3401005  # Red Tube Slime, level 38
 entries = [
+  { item = 4034061, min = 1, max = 1, prob = 400000, quest = 38039 },  # Glass Bottle
   { item = 2383111, min = 1, max = 1, prob = 10000 },  # Card 2383111
 ]
 
 [[mob]]
 id = 3401006  # Blue Tube Slime, level 38
 entries = [
+  { item = 4034061, min = 1, max = 1, prob = 400000, quest = 38039 },  # Glass Bottle
   { item = 2383112, min = 1, max = 1, prob = 10000 },  # Card 2383112
 ]
 
 [[mob]]
 id = 3401007  # Shrimp Slime, level 39
 entries = [
+  { item = 4034061, min = 1, max = 1, prob = 400000, quest = 38039 },  # Glass Bottle
   { item = 4000760, min = 1, max = 1, prob = 400000 },  # Fried Shrimp Bite
   { item = 2383113, min = 1, max = 1, prob = 10000 },  # Card 2383113
 ]
@@ -2214,6 +2222,7 @@ entries = [
 [[mob]]
 id = 3401008  # Flying Fish Slime, level 40
 entries = [
+  { item = 4034061, min = 1, max = 1, prob = 400000, quest = 38039 },  # Glass Bottle
   { item = 4000761, min = 1, max = 1, prob = 400000 },  # Flying Fish
   { item = 2383114, min = 1, max = 1, prob = 10000 },  # Card 2383114
 ]
@@ -2221,18 +2230,21 @@ entries = [
 [[mob]]
 id = 3401009  # Starfish Octopus Slime, level 41
 entries = [
+  { item = 4034061, min = 1, max = 1, prob = 400000, quest = 38039 },  # Glass Bottle
   { item = 2383115, min = 1, max = 1, prob = 10000 },  # Card 2383115
 ]
 
 [[mob]]
 id = 3401010  # Seashell Octopus Slime, level 42
 entries = [
+  { item = 4034061, min = 1, max = 1, prob = 400000, quest = 38039 },  # Glass Bottle
   { item = 2383116, min = 1, max = 1, prob = 10000 },  # Card 2383116
 ]
 
 [[mob]]
 id = 3401011  # Captain Darkgoo, level 45
 entries = [
+  { item = 4034061, min = 1, max = 1, prob = 400000, quest = 38039 },  # Glass Bottle
   { item = 2388155, min = 1, max = 1, prob = 10000 },  # Card 2388155
   { item = 2431963, min = 1, max = 3, prob = 1000000 },  # Black Slime's Soul Shard
 ]

@@ -73,6 +73,8 @@ constexpr int32_t kBodyAttackKeyDown = 0;
 constexpr int32_t kSummonedManualAction = 0;
 // TryDoingMeleeAttackOnMob 0x152151F pushes nMobCount 1 whatever it hit
 constexpr int32_t kBeastTamerHawkMobCount = 1;
+// 0x151FDD3 pushes MDamageForPvM tKeyDown 0
+constexpr int32_t kBeastTamerHawkMagicKeyDown = 0;
 // TryDoingForceAtomAttack_NonTarget 0x151811A pushes nMobCount 1 per mob
 constexpr int32_t kNonTargetForceAtomMobCount = 1;
 // The attack target byte carries CMob +2124 in its low seven bits
@@ -325,6 +327,11 @@ bool TakesLocalNextAttackCritical(const AttackReplayInput& input) {
          input.request->zero_tag != 0;
 }
 
+bool IsBeastTamerHawkCallSite(const CalcDamageCallSite site) {
+  return site == CalcDamageCallSite::kBeastTamerHawk ||
+         site == CalcDamageCallSite::kBeastTamerHawkMagic;
+}
+
 bool IsSoulCallSite(const CalcDamageCallSite site) {
   return site == CalcDamageCallSite::kSoulBomb ||
          site == CalcDamageCallSite::kSoulShear;
@@ -348,8 +355,7 @@ void RunPvM(const AttackReplayInput& input, const CalcDamageAttack& attack,
   }
   // The shoot M call, TryDoingMeleeAttackOnMob and soul senders push bBoss 0
   if (input.site == CalcDamageCallSite::kShootMagic ||
-      input.site == CalcDamageCallSite::kBeastTamerHawk ||
-      IsSoulCallSite(input.site)) {
+      IsBeastTamerHawkCallSite(input.site) || IsSoulCallSite(input.site)) {
     mob.boss = false;
   }
   CalcDamageAttack sent = attack;
@@ -464,14 +470,9 @@ bool TakeReplayLog(ReplayLogLimit& limit,
   return true;
 }
 
-CalcDamageSupport GetLiveInputSupport(const stat::BasicStat& basic,
-                                      const stat::PassiveSkillData& psd) {
+CalcDamageSupport GetLiveInputSupport(const stat::BasicStat& basic) {
   if (basic.item_addition) {
     return CalcDamageSupport::kItemAddition;
-  }
-  // The PSD took mode 0, which the client may have left with a mode skill
-  if (psd.beast_tamer_mode_gated) {
-    return CalcDamageSupport::kBeastTamerMode;
   }
   return CalcDamageSupport::kExact;
 }
@@ -677,6 +678,7 @@ CalcDamageAttack MakeCalcDamageAttack(
                      site == CalcDamageCallSite::kShootMagic ||
                      site == CalcDamageCallSite::kMagic ||
                      site == CalcDamageCallSite::kNonTargetForceAtom ||
+                     site == CalcDamageCallSite::kBeastTamerHawkMagic ||
                      IsSoulCallSite(site);
   const bool literal_site =
       site == CalcDamageCallSite::kShootMagic || IsSoulCallSite(site);
@@ -725,7 +727,10 @@ CalcDamageAttack MakeCalcDamageAttack(
     attack.mob_count = kNonTargetForceAtomMobCount;
     attack.key_down = 0;
   }
-  if (site == CalcDamageCallSite::kBeastTamerHawk) {
+  if (site == CalcDamageCallSite::kBeastTamerHawkMagic) {
+    attack.key_down = kBeastTamerHawkMagicKeyDown;
+  }
+  if (IsBeastTamerHawkCallSite(site)) {
     attack.mob_count = kBeastTamerHawkMobCount;
     attack.soul_dungeon = false;
     attack.star_force_class = CalcDamageAttack::kMaxStarForceClass;
@@ -763,8 +768,9 @@ AttackReplayInput MakeAttackReplayInput(
   CalcDamageCallSite site = (request.area_dot || request.box_attack) && magic
                                 ? CalcDamageCallSite::kMagic
                                 : GetCalcDamageCallSite(formula_type, magic);
-  if (!magic && IsBeastTamerHawkAttackSkill(request.skill_id)) {
-    site = CalcDamageCallSite::kBeastTamerHawk;
+  if (IsBeastTamerHawkAttackSkill(request.skill_id)) {
+    site = magic ? CalcDamageCallSite::kBeastTamerHawkMagic
+                 : CalcDamageCallSite::kBeastTamerHawk;
   }
   if (magic && IsSkill(request.skill_id, SkillId::kKanna2SoulBomb)) {
     site = CalcDamageCallSite::kSoulBomb;
@@ -789,7 +795,7 @@ AttackReplayInput MakeAttackReplayInput(
       .skill = MakeCalcDamageSkill(skill, request.skill_level),
       .attack = attack,
       .magic_input = MakeMDamageInput(character, psd, request.skill_id),
-      .support = GetLiveInputSupport(basic, psd),
+      .support = GetLiveInputSupport(basic),
   };
   input.magic_input.weapon_item_id = GetAttackWeaponItemId(character, request);
   input.basic = &basic;
@@ -1197,7 +1203,7 @@ std::optional<int32_t> GetAttackDistance(const AttackReplayInput& input,
   // TryDoingBox2DAttack 0x154A24B, TryDoingMeleeAttackOnMob 0x15214A6 push -1
   const bool computed =
       !input.magic && !request.box_attack &&
-      input.site != CalcDamageCallSite::kBeastTamerHawk &&
+      !IsBeastTamerHawkCallSite(input.site) &&
       ((melee && request.skill_id ==
                      skill::SkillIdValue(SkillId::kSpearmanPiercingDrive)) ||
        ((melee || request.type == AttackType::kShoot) && IsCrossbowJob(job)));
@@ -1298,7 +1304,7 @@ AttackPostStep MakeAttackPostStep(const AttackReplayInput& input,
   // 0x1516350 0x15420C0 0x1549670 0x1520C30: no dec rate, upgrade, 0xD44070
   const bool bare_sender = IsForceAtomAttackSkill(request.skill_id) ||
                            request.area_dot || request.box_attack ||
-                           input.site == CalcDamageCallSite::kBeastTamerHawk;
+                           IsBeastTamerHawkCallSite(input.site);
   // 0x1545172 and 0x1523827: fixed damage, IsVulnerableTo and the upgrade
   const bool soul_bomb = IsSoulCallSite(input.site);
   // CUserZeroSub 0x157F533 / 0x1583EA8: no equip upgrade or weapon check

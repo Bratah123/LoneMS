@@ -1,12 +1,15 @@
 #include "script/script_library.h"
 
 #include <algorithm>
+#include <array>
+#include <charconv>
 #include <cstdint>
 #include <cstdlib>
 #include <expected>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -109,6 +112,17 @@ const CompiledScript* ScriptSnapshot::Find(const ScriptKey key) const {
     return nullptr;
   }
   return &*found;
+}
+
+const CompiledScript* ScriptSnapshot::FindMob(const int32_t template_id) const {
+  std::array<char, std::numeric_limits<int32_t>::digits10 + 2> name{};
+  const std::to_chars_result written =
+      std::to_chars(name.data(), name.data() + name.size(), template_id);
+  if (written.ec != std::errc{}) {
+    return nullptr;
+  }
+  return Find({.type = ScriptType::kMob,
+               .name = std::string_view(name.data(), written.ptr)});
 }
 
 const CompiledScript* ScriptSnapshot::FindModule(

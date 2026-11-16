@@ -91,22 +91,38 @@ bool IsRedactedClientOpcode(const SocketProtocol protocol,
 enum class PacketDirection : uint8_t { kIn, kOut };
 
 constexpr std::array kQuietClientOpcodes = {
-    opcode::Client::kUserMove,         opcode::Client::kMobMove,
-    opcode::Client::kNpcMove,          opcode::Client::kFamiliarMove,
-    opcode::Client::kUserQuestRequest, opcode::Client::kPassiveskillInfoUpdate,
-    opcode::Client::kMobApplyCtrl,     opcode::Client::kPrivateServerPacket,
-    opcode::Client::kSummonedMove,     opcode::Client::kMobLiftingEnd,
-    opcode::Client::kPetMove,          opcode::Client::kPetAction,
-    opcode::Client::kDragonMove,       opcode::Client::kRequestIncCombo,
-    opcode::Client::kRequestDecCombo,  opcode::Client::kAndroidMove};
+    opcode::Client::kUserMove,
+    opcode::Client::kMobMove,
+    opcode::Client::kNpcMove,
+    opcode::Client::kFamiliarMove,
+    opcode::Client::kUserQuestRequest,
+    opcode::Client::kPassiveskillInfoUpdate,
+    opcode::Client::kMobApplyCtrl,
+    opcode::Client::kPrivateServerPacket,
+    opcode::Client::kSummonedMove,
+    opcode::Client::kMobLiftingEnd,
+    opcode::Client::kPetMove,
+    opcode::Client::kPetAction,
+    opcode::Client::kDragonMove,
+    opcode::Client::kRequestIncCombo,
+    opcode::Client::kRequestDecCombo,
+    opcode::Client::kAndroidMove,
+    opcode::Client::kBeastTamerHawkStateRequest};
 
 constexpr std::array kQuietServerOpcodes = {
-    opcode::Server::kUserMove,     opcode::Server::kMobMove,
-    opcode::Server::kMobCtrlAck,   opcode::Server::kNpcMove,
-    opcode::Server::kFamiliarMove, opcode::Server::kPrivateServerAuth,
-    opcode::Server::kSummonedMove, opcode::Server::kPetMove,
-    opcode::Server::kPetAction,    opcode::Server::kDragonMove,
-    opcode::Server::kModCombo,     opcode::Server::kAndroidMove};
+    opcode::Server::kUserMove,
+    opcode::Server::kMobMove,
+    opcode::Server::kMobCtrlAck,
+    opcode::Server::kNpcMove,
+    opcode::Server::kFamiliarMove,
+    opcode::Server::kPrivateServerAuth,
+    opcode::Server::kSummonedMove,
+    opcode::Server::kPetMove,
+    opcode::Server::kPetAction,
+    opcode::Server::kDragonMove,
+    opcode::Server::kModCombo,
+    opcode::Server::kAndroidMove,
+    opcode::Server::kUserBeastTamerHawkTarget};
 
 bool IsKeepAliveOpcode(const SocketProtocol protocol,
                        const PacketDirection direction, const uint16_t value) {

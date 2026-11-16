@@ -53,6 +53,9 @@ inline constexpr int32_t kHermesCubeItemId = 2710005;
 
 [[nodiscard]] wz::OptionPart GetOptionPart(int32_t item_id);
 
+// get_bodypart_from_item's dragon, mechanic, totem and battle parts
+[[nodiscard]] bool IsNoPotentialBodyPart(int32_t item_id);
+
 // GetItemReleaseCost 0x100F8F0
 [[nodiscard]] int64_t GetItemReleaseCost(int32_t level);
 // GetItemReleaseCostAppliedGlass 0x100F950

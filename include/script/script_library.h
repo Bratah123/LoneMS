@@ -20,6 +20,7 @@ struct ScriptSnapshot {
 
   [[nodiscard]] const CompiledScript* Find(ScriptKey key) const;
   [[nodiscard]] const CompiledScript* FindModule(std::string_view name) const;
+  [[nodiscard]] const CompiledScript* FindMob(int32_t template_id) const;
 };
 
 struct ScriptLoadError {

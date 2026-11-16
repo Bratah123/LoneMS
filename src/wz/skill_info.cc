@@ -323,6 +323,8 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
       entry.ignore_counter_ = skill["info2"].GetInt("ignoreCounter", 0) != 0;
       entry.mes_to_boss_ = skill["info2"].GetInt("mesToBoss", 0) != 0;
       entry.deadly_attack_ = skill["info"].GetInt("deadlyAttack", 0) != 0;
+      entry.periodic_attack_count_ =
+          skill["info"].GetInt("periodicAttackCount", 0);
       entry.growth_info_ = skill["growthInfo"].valid();
       entry.growth_level_quest_ = static_cast<uint16_t>(
           skill["growthInfo"].GetInt("questRecordID_Level", 0));

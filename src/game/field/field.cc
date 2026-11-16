@@ -26,6 +26,7 @@
 #include "game/constants/android_constants.h"
 #include "game/constants/combat_constants.h"
 #include "game/constants/companion_constants.h"
+#include "game/constants/elite_mob_constants.h"
 #include "game/constants/familiar_constants.h"
 #include "game/constants/job/kanna_constants.h"
 #include "game/constants/monster_book_constants.h"
@@ -233,6 +234,7 @@ Field::Field(const wz::FieldTemplate& field_template,
   mob_pool_.BuildGens(field_template, channel.channel_id);
   reactor_pool_.Spawn(field_template);
   rune_stone_pool_.Init(field_template, mob_pool_, instance != nullptr);
+  InitEliteState();
 }
 
 const FieldData* Field::field_data() const {
@@ -372,6 +374,7 @@ void Field::AddUser(user::User& user, TransferTarget target,
   rune_stone_pool_.SendEnterField(user);
   open_gate_pool_.SendEnterField(user);
   employee_pool_.SendEnterField(user, mini_room_pool_);
+  SendEliteStage(user);
   user_pool_.Broadcast(net::packets::user_pool::UserEnterField(user), &user);
   summoned_pool_.SendEnterField(user, user_pool_);
   summoned_pool_.ReregisterCarried(user, user_pool_, now);
@@ -386,6 +389,12 @@ void Field::AddUser(user::User& user, TransferTarget target,
                            channel_->rng);
   }
   user.FinishTemporaryStatExpiry();
+  if (const int32_t riding = field_template_->riding_field(); riding != 0) {
+    user.ApplyRidingField(riding);
+  } else {
+    user.ClearRidingField();
+  }
+  user.SendQuestTimers(util::NowUnixMillis());
   user.SyncSoulWeapon();
   job::RunJobEvent(user, job::JobEvent::kEnterField, {});
   for (const user::User* other : user_pool_.users()) {
@@ -450,6 +459,7 @@ void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
   const std::optional<script::ConversationHandle> conversation =
       user.conversation();
   user.clear_conversation();
+  user.ClearRidingField();
   user.OnLeaveField();
   if (conversation && channel_->script_engine != nullptr) {
     channel_->script_engine->Cancel(*conversation);
@@ -477,6 +487,23 @@ void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
   }
 }
 
+ObjectId Field::SpawnScriptedReactor(const int32_t template_id, const int16_t x,
+                                     const int16_t y, const bool flip) {
+  return reactor_pool_.SpawnScripted(template_id, x, y, flip, user_pool_);
+}
+
+void Field::CreateObstacleAtoms(
+    const std::span<net::packets::field::ObtacleAtomInfo> atoms) {
+  for (net::packets::field::ObtacleAtomInfo& atom : atoms) {
+    atom.key = ++next_obstacle_atom_key_;
+  }
+  user_pool_.Broadcast(net::packets::field::ObtacleAtomCreate(atoms));
+}
+
+void Field::ClearObstacleAtoms() const {
+  user_pool_.Broadcast(net::packets::field::ObtacleAtomClear());
+}
+
 void Field::UpdateTownPortals(const FieldClock::time_point now) {
   town_portal_pool_.Update(now, user_pool_);
   mini_room_pool_.Update(now);
@@ -484,6 +511,14 @@ void Field::UpdateTownPortals(const FieldClock::time_point now) {
 
 Encounter* Field::running_encounter() const {
   return instance_ != nullptr ? instance_->running_encounter() : nullptr;
+}
+
+void Field::UpdateEliteWhileEmpty(const FieldClock::time_point now) {
+  {
+    const MobActionScope scope(*this, now);
+    UpdateElite(now);
+  }
+  user_pool_.FlushBroadcasts();
 }
 
 void Field::Update(const FieldClock::time_point now) {
@@ -520,6 +555,7 @@ void Field::Update(const FieldClock::time_point now) {
         ExpireMob(id, now);
       }
     }
+    UpdateElite(now);
     drop_pool_.Update(now, user_pool_);
     reactor_pool_.Update(now, user_pool_);
     RunFindItemChecks(now);
@@ -556,7 +592,9 @@ void Field::Update(const FieldClock::time_point now) {
         owner->OnSummonedRemoved(left.summoned, left.leave);
       }
     }
+    const int64_t unix_now = util::NowUnixMillis();
     for (user::User* user : user_pool_.users()) {
+      user->UpdateQuestTimers(unix_now);
       user->UpdateTemporaryStats(now);
       user->UpdateSkillObjects(now);
       user->UpdateFamiliar(now);
@@ -581,9 +619,19 @@ void Field::OnMobDead(const DeadMob& mob,
       }
     }
   }
+  QueueMobScripts(mob.mob_template->template_id(), killers);
+  int32_t elite_drop_r = 0;
+  if (mob.elite_type == mob::EliteType::kReinforce && mob.elite_grade >= 0 &&
+      std::cmp_less(mob.elite_grade, constants::kEliteMobDropBonusR.size())) {
+    elite_drop_r =
+        constants::kEliteMobDropBonusR[static_cast<size_t>(mob.elite_grade)];
+  } else if (mob.elite_type > mob::EliteType::kReinforce) {
+    elite_drop_r = constants::kEliteBossDropBonusR;
+  }
   static_cast<void>(DropRewards(*mob.mob_template, mob.x, mob.y, mob.object_id,
                                 killers, std::chrono::milliseconds::zero(), now,
-                                mob.reward_bonus_r));
+                                mob.reward_bonus_r + elite_drop_r));
+  OnEliteMobDead(mob, now);
 }
 
 std::optional<combat::AttackResult> Field::OnUserAttack(
@@ -1277,7 +1325,12 @@ void Field::HandleMobDeath(const ObjectId mob_id,
                      .x = mob->x(),
                      .y = mob->y(),
                      .hit_delay = hit_delay,
-                     .reward_bonus_r = mob->GetRewardBonusRate()};
+                     .reward_bonus_r = mob->GetRewardBonusRate(),
+                     .owned_template = mob->owned_template(),
+                     .gen_index = mob->gen_index(),
+                     .foothold = mob->foothold(),
+                     .elite_grade = mob->elite_grade(),
+                     .elite_type = mob->elite_type()};
   const mob::MobSpawn spawn{
       .x = mob->x(), .y = mob->y(), .foothold = mob->foothold(), .flip = false};
   std::array<mob::DamageLogEntry, constants::kMaxDamageLogEntries> log{};
@@ -2107,6 +2160,31 @@ size_t Field::TakePendingReactorScripts(
   return count;
 }
 
+size_t Field::TakePendingMobScripts(
+    const std::span<PendingMobScript, kMaxPendingMobScripts> out) {
+  const size_t count = pending_mob_script_count_;
+  std::copy_n(pending_mob_scripts_.begin(), count, out.begin());
+  pending_mob_script_count_ = 0;
+  return count;
+}
+
+void Field::QueueMobScripts(const int32_t template_id,
+                            const std::span<const uint32_t> killers) {
+  if (channel_->script_engine == nullptr ||
+      channel_->script_engine->snapshot().FindMob(template_id) == nullptr) {
+    return;
+  }
+  for (const uint32_t killer : killers) {
+    if (pending_mob_script_count_ == pending_mob_scripts_.size()) {
+      util::LogWarn("[Field {}] Mob {} script dropped, the queue is full",
+                    field_id(), template_id);
+      return;
+    }
+    pending_mob_scripts_[pending_mob_script_count_++] = {
+        .character_id = killer, .template_id = template_id};
+  }
+}
+
 void Field::RunFindItemChecks(const FieldClock::time_point now) {
   std::array<PendingFindItem, kMaxPendingFindItems> due{};
   const size_t due_count = reactor_pool_.TakeDueFindItems(now, due);
@@ -2762,6 +2840,8 @@ std::optional<int32_t> Field::OnDropPickUp(user::User& user,
   } else if (drop == nullptr || !drop->IsVisibleTo(user.character_id())) {
     refusal = "no such drop";
     message = DropPickUpMessageType::kUnavailable;
+  } else if (drop->is_flowing()) {
+    refusal = CheckFlowingPickUp(user, *drop, request, now);
   } else if (!drop->IsShown(now)) {
     // The pickup loop 0x6F0907 needs nState 3, landed after the delay and arc
     refusal = "the drop has not appeared yet";
@@ -2776,11 +2856,14 @@ std::optional<int32_t> Field::OnDropPickUp(user::User& user,
     refusal = "user is not at the drop";
   }
   if (refusal != nullptr) {
-    util::LogWarn(
-        "[Field {}] Refused pickup of drop {} by character {} at ({}, {}), "
-        "server position ({}, {}): {}.",
-        field_id(), request.drop_id, user.character_id(), request.x, request.y,
-        known.x, known.y, refusal);
+    // A flowing drop is touched every frame, so its misses are expected
+    const bool flowing = drop != nullptr && drop->is_flowing();
+    util::WriteLogLine(
+        flowing ? util::LogLevel::kDebug : util::LogLevel::kWarn,
+        std::format("[Field {}] Refused pickup of drop {} by character {} at "
+                    "({}, {}), server position ({}, {}): {}.",
+                    field_id(), request.drop_id, user.character_id(), request.x,
+                    request.y, known.x, known.y, refusal));
     user.RefusePickUp(message);
     return std::nullopt;
   }

@@ -532,6 +532,7 @@ entries = [
 [[mob]]
 id = 7150003  # Racaroni, level 83
 entries = [
+  { item = 4034051, min = 1, max = 1, prob = 400000, quest = 59222 },  # Racaroni's Liver
   { item = 2022000, min = 1, max = 1, prob = 10000 },  # Pure Water
   { item = 2022003, min = 1, max = 1, prob = 10000 },  # Unagi
   { item = 2001002, min = 1, max = 1, prob = 10000 },  # Very Special Sundae
@@ -565,6 +566,7 @@ entries = [
 [[mob]]
 id = 7150004  # Guard Robot L, level 84
 entries = [
+  { item = 4034053, min = 1, max = 1, prob = 400000, quest = 59223 },  # Ultralight Alloy Shard
   { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow
   { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion
   { item = 2001001, min = 1, max = 1, prob = 10000 },  # Ice Cream Pop

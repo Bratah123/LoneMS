@@ -37,6 +37,11 @@ constexpr int32_t kFirstJaguarSkill =
 constexpr int32_t kLastJaguarSkill =
     skill::SkillIdValue(SkillId::kWildHunterSummonJaguar1015);
 
+// DoActiveSkill 0x1553A40 casts these through DoActiveSkill_StatChange
+constexpr auto kStatChangeCastSummonedSkills = std::to_array<SkillId>({
+    SkillId::kBeastTamer2BroAttack,
+});
+
 // CSummoned::Init 0xD5FE80 sets the first heal and buff this long after
 constexpr std::chrono::milliseconds kFirstSummonedSkillDelay{10'000};
 
@@ -261,6 +266,12 @@ bool ReadToEnd(const net::InPacket& packet) {
 
 bool IsSummonedSkill(const int32_t skill_id) {
   return FindSummonedSkill(skill_id) != nullptr;
+}
+
+bool IsCastSummonedSkill(const int32_t skill_id) {
+  return IsSummonedSkill(skill_id) &&
+         !std::ranges::contains(kStatChangeCastSummonedSkills,
+                                static_cast<SkillId>(skill_id));
 }
 
 const SummonedAttackInfo* GetSummonedAttackInfo(const int32_t skill_id) {

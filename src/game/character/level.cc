@@ -229,6 +229,38 @@ const constants::SpBand& FindSpBand(const constants::SpSchedule& schedule,
   return schedule.bands.back();
 }
 
+// get_default_provide_sp 0xE581A0
+int32_t GetDefaultProvideSp(const int32_t level) {
+  if (level < constants::kSteppedSpFirstLevel) {
+    return constants::kLevelUpSp;
+  }
+  if (level > constants::kSteppedSpLastLevel) {
+    return 0;
+  }
+  const int32_t sp =
+      ((level - constants::kSteppedSpFirstLevel) / kLevelsPerDecade) +
+      constants::kLevelUpSp;
+  if (level % kLevelsPerDecade % constants::kDoubleSpLevelStep == 0) {
+    return sp * constants::kDoubleSpMultiplier;
+  }
+  return sp;
+}
+
+int32_t GetBandLevelUpSp(const constants::SpSchedule& schedule,
+                         const constants::SpBand& band, const int32_t level) {
+  return schedule.stepped_sp ? GetDefaultProvideSp(level) : band.sp;
+}
+
+int32_t SumBandLevelUpSp(const constants::SpSchedule& schedule,
+                         const constants::SpBand& band, const int32_t above,
+                         const int32_t through) {
+  int32_t sp = 0;
+  for (int32_t level = above + 1; level <= through; ++level) {
+    sp += GetBandLevelUpSp(schedule, band, level);
+  }
+  return sp;
+}
+
 void AddGrant(JobAdvanceGrants& result, const uint8_t book, const int32_t sp,
               const int16_t ap) {
   if (sp <= 0 && ap <= 0) {
@@ -365,8 +397,9 @@ LevelUpSp GetLevelUpSp(const int32_t job, const int32_t sub_job,
     return {};
   }
   const constants::SpBand& band = FindSpBand(schedule, level);
+  const int32_t sp = GetBandLevelUpSp(schedule, band, level);
   return LevelUpSp{
-      .book = band.book, .sp = band.sp, .split_book = schedule.split_book};
+      .book = band.book, .sp = sp, .split_book = schedule.split_book};
 }
 
 int32_t GetSp(const CharacterStat& stat, const uint8_t book) {
@@ -433,9 +466,10 @@ JobAdvanceGrants GetJobAdvanceGrants(const int32_t old_job,
   }
   int32_t below = schedule.first_level;
   for (const constants::SpBand& band : schedule.bands) {
-    const int32_t levels = std::min(level, band.last_level) - below;
-    if (levels > 0) {
-      AddGrant(result, band.book, levels * band.sp, 0);
+    const int32_t through = std::min(level, band.last_level);
+    if (through > below) {
+      AddGrant(result, band.book,
+               SumBandLevelUpSp(schedule, band, below, through), 0);
     }
     below = std::max(below, band.last_level);
   }

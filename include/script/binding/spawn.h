@@ -14,6 +14,14 @@ int PushSpawnedMobs(const ScriptArgs& args, game::field::Field& field,
                     int32_t mob_id, int32_t x, int32_t y, int32_t count,
                     int count_arg);
 
+// A script reactor at (x, y). Pushes its object id, 0 when the field refused
+int PushSpawnedReactor(const ScriptArgs& args, game::field::Field& field,
+                       int first_arg);
+
+// LP 415 from the atom list at atoms_arg, after its range checks
+void CreateObstacleAtoms(const ScriptArgs& args, game::field::Field& field,
+                         int atoms_arg);
+
 }  // namespace lonems::script
 
 #endif  // LONEMS_SCRIPT_BINDING_SPAWN_H_

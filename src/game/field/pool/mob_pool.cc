@@ -325,6 +325,20 @@ ObjectId MobPool::SpawnCarried(const wz::MobTemplate& mob_template,
                 std::move(behavior));
 }
 
+ObjectId MobPool::SpawnPrepared(mob::Mob mob, const mob::MobAppearType appear,
+                                const UserPool& users) {
+  return Insert(std::move(mob), appear, users, nullptr);
+}
+
+const wz::MobTemplate* MobPool::ChannelTemplateOf(
+    const int32_t template_id) const {
+  const mob::MobSpawnStats stats =
+      mob::GetMobSpawnStats(field_id_, template_id, buffed_);
+  return stats.forced_stat != nullptr
+             ? stats.forced_stat
+             : wz::MobInfo::Get().GetMobTemplate(template_id);
+}
+
 size_t MobPool::CountSummoned(const ObjectId summoner) const {
   if (summoner == 0) {
     return 0;
@@ -340,7 +354,7 @@ ObjectId MobPool::Insert(mob::Mob mob, const mob::MobAppearType appear,
                          std::unique_ptr<mob::MobBehavior> carried) {
   const mob::MobSpawnStats stats =
       mob::GetMobSpawnStats(field_id_, mob.template_id(), buffed_);
-  if (stats.forced_stat != nullptr) {
+  if (stats.forced_stat != nullptr && mob.owned_template() == nullptr) {
     mob.ApplyForcedStat(*stats.forced_stat);
   }
   if (server::GetServerSettings().mob_maple_points_enabled) {
@@ -350,9 +364,16 @@ ObjectId MobPool::Insert(mob::Mob mob, const mob::MobAppearType appear,
   const ObjectId id = mobs_.Insert(std::move(mob));
   mob::Mob& inserted = *mobs_.Find(id);
   inserted.set_object_id(id);
-  inserted.set_behavior(carried != nullptr
-                            ? std::move(carried)
-                            : mob::CreateMobBehavior(inserted.mob_template()));
+  // A revive can carry the behavior on past an owned template's life
+  const wz::MobTemplate* behavior_template =
+      inserted.owned_template() != nullptr
+          ? wz::MobInfo::Get().GetMobTemplate(inserted.template_id())
+          : &inserted.mob_template();
+  if (carried != nullptr) {
+    inserted.set_behavior(std::move(carried));
+  } else if (behavior_template != nullptr) {
+    inserted.set_behavior(mob::CreateMobBehavior(*behavior_template));
+  }
   if (inserted.behavior() != nullptr || report_all_spawns_) {
     behavior_events_.push_back(
         MobBehaviorEvent{.type = MobBehaviorEventType::kSpawn, .mob_id = id});
@@ -423,6 +444,7 @@ ObjectId MobPool::SpawnSeperateSoul(const ObjectId body_id,
                                .foothold = body->foothold(),
                                .flip = !body->facing_left()},
                  kNoMobGen);
+  dummy.SetOwnedTemplate(body->owned_template());
   dummy.SetElite(body->elite_grade(), body->elite_skills(), body->elite_type());
   dummy.MirrorHp(body->hp());
   const mob::MobTemporaryStatEntry soul =

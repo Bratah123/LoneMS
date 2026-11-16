@@ -23,6 +23,7 @@
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
 #include "game/job/job.h"
+#include "game/skill/beast_tamer/beast_tamer.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_id.h"
 #include "game/skill/skill_level.h"
@@ -748,14 +749,6 @@ constexpr auto kExcludedFarmSkills = std::to_array<SkillId>({
     SkillId::kMonsterBookSetMoonBunnyTwinPower,
     SkillId::kMonsterBookSetAufhebenPower,
 });
-// get_beast_tamer_mode_of_skill 0x12530D0: roots 11200, 11210-11212 are 1 to 4
-constexpr auto kBeastTamerFamilyRoots = std::to_array<job::Job>({
-    job::Job::kBeastTamer,
-    job::Job::kBeastTamer2,
-    job::Job::kBeastTamer3,
-    job::Job::kBeastTamer4,
-});
-
 bool IsAnyOf(const std::span<const SkillId> skills, const int32_t skill_id) {
   return std::ranges::contains(skills, skill_id, skill::SkillIdValue);
 }
@@ -783,27 +776,11 @@ bool IsStolenPassiveWithoutOwnPsd(const int32_t job,
                                 &wz::AdditionPsdOffset::key);
 }
 
-// get_beast_tamer_mode_of_skill 0x12530D0: animal family, 0 outside the four
-int32_t GetBeastTamerFamily(const int32_t skill_id) {
-  const int32_t root = skill::GetSkillRoot(skill_id);
-  for (size_t family = 0; family < kBeastTamerFamilyRoots.size(); ++family) {
-    if (root == job::JobId(kBeastTamerFamilyRoots[family])) {
-      return static_cast<int32_t>(family) + 1;
-    }
-  }
-  return 0;
-}
-
 // is_beast_tamer_skill_usable_in_mode 0x1488410: non-hyper skills need the mode
-bool IsBeastTamerFamilyGated(const int32_t job, const wz::SkillEntry& entry) {
+bool IsBeastTamerTreeGated(const int32_t job, const wz::SkillEntry& entry) {
   return job::IsBeastTamerJob(job) && entry.hyper() == 0 &&
-         GetBeastTamerFamily(entry.skill_id()) != 0;
-}
-
-int32_t GetContextBeastTamerMode(const PassiveSkillContext& context) {
-  return context.skill_values == nullptr
-             ? 0
-             : skill::GetBeastTamerMode(*context.skill_values);
+         skill::GetBeastTamerTree(entry.skill_id()) !=
+             skill::BeastTamerMode::kNone;
 }
 
 // SetPassiveSkillData 0x151D500 a8: the count, 1 when negative
@@ -921,11 +898,10 @@ void ApplySkillRecord(PassiveSkillData& psd, const CharacterData& character,
     return;
   }
   const int32_t level = skill::GetSkillLevel(character, skill_id).level;
-  if (IsBeastTamerFamilyGated(job, *entry) && level > 0) {
-    psd.beast_tamer_mode_gated = true;
-    if (GetBeastTamerFamily(skill_id) != GetContextBeastTamerMode(context)) {
-      return;
-    }
+  if (IsBeastTamerTreeGated(job, *entry) &&
+      skill::GetBeastTamerTree(skill_id) !=
+          skill::GetBeastTamerMode(temporary)) {
+    return;
   }
   if (skill_id == skill::SkillIdValue(kRideOnlyPassiveSkill) &&
       !IsMechanicVehicle(temporary)) {

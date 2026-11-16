@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "game/character/avatar_data.h"
@@ -401,6 +402,17 @@ OutPacket UserSitResult(const uint32_t character_id,
   packet.Encode1(sitting ? 1 : 0);
   if (sitting) {
     packet.Encode2(static_cast<uint16_t>(field_seat_id));
+  }
+  return packet;
+}
+
+OutPacket UserADBoard(const ::lonems::user::User& user) {
+  OutPacket packet(opcode::Server::kUserADBoard);
+  packet.Encode4(user.character_id());
+  const std::string& ad_board = user.remote_state().ad_board;
+  packet.Encode1(ad_board.empty() ? 0 : 1);
+  if (!ad_board.empty()) {
+    packet.EncodeStr(ad_board);
   }
   return packet;
 }

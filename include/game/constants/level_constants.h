@@ -12,6 +12,12 @@ namespace lonems::game::constants {
 inline constexpr int16_t kLevelUpAp = 5;
 // SP a level up adds to the book of its level band
 inline constexpr int32_t kLevelUpSp = 3;
+// get_default_provide_sp 0xE581A0 adds 1 SP a decade from 101, none past 140
+inline constexpr int32_t kSteppedSpFirstLevel = 101;
+inline constexpr int32_t kSteppedSpLastLevel = 140;
+// get_default_provide_sp 0xE581A0 doubles the levels ending in 0, 3, 6 or 9
+inline constexpr int32_t kDoubleSpLevelStep = 3;
+inline constexpr int32_t kDoubleSpMultiplier = 2;
 
 // The level ups above the band before it up to last_level each add sp to
 // book, whatever job the character holds then
@@ -37,6 +43,8 @@ struct SpSchedule {
   std::span<const SpStage> stages;
   // A second book each level up pays the band's SP into too, 0 for none
   uint8_t split_book = 0;
+  // Level ups pay get_default_provide_sp 0xE581A0 instead of the band's SP
+  bool stepped_sp = false;
 };
 
 inline constexpr int32_t kOpenBandEnd = std::numeric_limits<int32_t>::max();
@@ -55,8 +63,10 @@ inline constexpr std::array<SpStage, 4> kStandardSpStages = {{
     {.job_level_detail = 3, .book = 3, .sp = 10, .ap = 5},
     {.job_level_detail = 4, .book = 4, .sp = 3, .ap = 5},
 }};
-inline constexpr SpSchedule kStandardSpSchedule = {
-    .first_level = 10, .bands = kStandardSpBands, .stages = kStandardSpStages};
+inline constexpr SpSchedule kStandardSpSchedule = {.first_level = 10,
+                                                   .bands = kStandardSpBands,
+                                                   .stages = kStandardSpStages,
+                                                   .stepped_sp = true};
 
 // Evan's ten job levels taken at 10, 20, 30, 40, 50, 60, 80, 100, 120, 160
 inline constexpr std::array<SpBand, 10> kEvanSpBands = {{
@@ -107,7 +117,8 @@ inline constexpr std::array<SpStage, 6> kDualBladeSpStages = {{
 inline constexpr SpSchedule kDualBladeSpSchedule = {
     .first_level = 10,
     .bands = kDualBladeSpBands,
-    .stages = kDualBladeSpStages};
+    .stages = kDualBladeSpStages,
+    .stepped_sp = true};
 
 // CUISkillForZero::Draw 0x124AB40 shows the Alpha SP from book 1, Beta's from 2
 inline constexpr uint8_t kZeroAlphaSpBook = 1;
@@ -125,16 +136,9 @@ inline constexpr SpSchedule kZeroSpSchedule = {.first_level = 100,
 inline constexpr std::array<SpBand, 1> kBeastTamerSpBands = {{
     {.book = kSingleSpBook, .last_level = kOpenBandEnd, .sp = kLevelUpSp},
 }};
-inline constexpr std::array<SpStage, 4> kBeastTamerSpStages = {{
-    {.job_level_detail = 1, .book = kSingleSpBook, .sp = 5, .ap = 0},
-    {.job_level_detail = 2, .book = kSingleSpBook, .sp = 5, .ap = 0},
-    {.job_level_detail = 3, .book = kSingleSpBook, .sp = 10, .ap = 5},
-    {.job_level_detail = 4, .book = kSingleSpBook, .sp = 3, .ap = 5},
-}};
+// No v162.4 Beast Tamer job change exists, so no stage grant
 inline constexpr SpSchedule kBeastTamerSpSchedule = {
-    .first_level = 10,
-    .bands = kBeastTamerSpBands,
-    .stages = kBeastTamerSpStages};
+    .first_level = 10, .bands = kBeastTamerSpBands, .stages = {}};
 
 // GM jobs keep the single SP and get nothing on a job change
 inline constexpr std::array<SpBand, 1> kSingleSpBands = {{

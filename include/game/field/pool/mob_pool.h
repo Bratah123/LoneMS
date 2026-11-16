@@ -136,6 +136,12 @@ class MobPool {
                         const mob::MobSpawn& spawn, ObjectId dead_mob,
                         std::unique_ptr<mob::MobBehavior> behavior,
                         const UserPool& users);
+  // A mob the caller built, such as one with an owned template. Never respawns
+  ObjectId SpawnPrepared(mob::Mob mob, mob::MobAppearType appear,
+                         const UserPool& users);
+  // The template a spawn gets here: the buffed or observed one, or the WZ one
+  [[nodiscard]] const wz::MobTemplate* ChannelTemplateOf(
+      int32_t template_id) const;
   // A split body's dummy leaves with it, the same way
   void Remove(ObjectId object_id, mob::MobLeaveType leave_type,
               FieldClock::time_point now, const UserPool& users);

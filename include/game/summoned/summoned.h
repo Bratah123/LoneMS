@@ -106,6 +106,8 @@ struct SummonedAttackInfo {
 
 // True for every Skill.wz skill with a summon node
 [[nodiscard]] bool IsSummonedSkill(int32_t skill_id);
+// A summon skill whose CP 229 DoActiveSkill_Summon 0x153DEC0 sends
+[[nodiscard]] bool IsCastSummonedSkill(int32_t skill_id);
 // nullptr when the skill has no summon node
 [[nodiscard]] const SummonedAttackInfo* GetSummonedAttackInfo(int32_t skill_id);
 // LoadAttackInfo 0xD65110 of action 7 + N: skillN/info, nullptr for none

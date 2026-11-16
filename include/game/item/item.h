@@ -467,6 +467,12 @@ enum class SpeakerCashSlotItemType : int32_t {
   }
 }
 
+// get_cashslot_item_type 0x55A1D0 case 537: type 34, the chalkboard
+[[nodiscard]] constexpr bool IsADBoardItem(const int32_t item_id) {
+  constexpr int32_t kADBoardItemSubType = 537;
+  return item_id / kItemSubTypeDivisor == kADBoardItemSubType;
+}
+
 // is_new_option_weight_free_miracle_cube_item 0x6DA4C0
 inline constexpr std::array<int32_t, 7> kNewOptionWeightFreeMiracleCubes = {
     2711003, 2711004, 2711005, 2711006, 2711007, 2710002, 2710003};

@@ -23,9 +23,11 @@
 #include "game/field/encounter/encounter.h"
 #include "game/field/field_data.h"
 #include "game/item/item_use.h"
+#include "game/item/random_equip.h"
 #include "game/job/job_event.h"
 #include "game/job/job_remote_view.h"
 #include "game/mob/channel_stats.h"
+#include "game/mob/elite_mob/elite_mob.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
 #include "game/quest/quest_progress.h"
@@ -91,6 +93,8 @@ int Run() {
 
   const wz::GameData game_data(wz::WzConfig::FromEnvironment());
   lonems::game::mob::InitMobChannelStats();
+  lonems::game::mob::InitEliteMobTables();
+  lonems::game::item::InitRandomEquipPool();
   std::ignore = lonems::game::quest::QuestIndex::Get();
   lonems::game::quest::LogQuestCoverage(game_data.quest_info());
   lonems::game::item::LogItemBuffCoverage(game_data.item_info());

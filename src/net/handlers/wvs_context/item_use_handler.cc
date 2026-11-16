@@ -362,6 +362,18 @@ LONEMS_PACKET_HANDLER(ChannelServer,
     return;
   }
   client.socket().SendPacket(net::packets::wvs_context::SetExclRequestSent());
+  // SendConsumeCashItemUseRequest 0x16B4700 case 34 adds the trimmed note
+  if (game::item::IsADBoardItem(item_id)) {
+    const std::string_view message = packet.DecodeStr();
+    if (packet.failed()) {
+      util::LogDebug("[Item] {} CP 172 chalkboard truncated",
+                     client.character_id());
+      return;
+    }
+    client.OnADBoardItemUse(position, item_id, message,
+                            std::chrono::steady_clock::now());
+    return;
+  }
   if (game::pet::IsCashPetFoodItem(item_id)) {
     client.OnCashPetFoodUse(position, item_id);
     return;

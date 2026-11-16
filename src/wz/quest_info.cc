@@ -47,6 +47,7 @@ struct DemandRanges {
   Range mobs;
   Range skills;
   Range info_ex;
+  Range npc_speech;
 };
 
 struct ActRanges {
@@ -194,6 +195,12 @@ class QuestInfo::Builder {
           .ex_variable = e["exVariable"].GetString(),
           .condition_content = e["conditionContent"].GetString()};
     });
+    r.npc_speech =
+        Collect(info_.npc_speech_, dir["npcSpeech"], [](WzProperty e) {
+          return QuestNpcSpeech{.npc = e.GetInt("id", 0),
+                                .order = e.GetInt("order", 0),
+                                .script = e["script"].GetString()};
+        });
   }
 
   void LoadAct(const size_t index, const size_t phase, WzProperty dir) {
@@ -271,6 +278,7 @@ class QuestInfo::Builder {
     info_.mob_demands_.shrink_to_fit();
     info_.skill_demands_.shrink_to_fit();
     info_.info_ex_.shrink_to_fit();
+    info_.npc_speech_.shrink_to_fit();
     info_.act_items_.shrink_to_fit();
     info_.act_skills_.shrink_to_fit();
     info_.act_set_ex_.shrink_to_fit();
@@ -303,6 +311,7 @@ class QuestInfo::Builder {
         d.mobs = Slice(info_.mob_demands_, dr.mobs);
         d.skills = Slice(info_.skill_demands_, dr.skills);
         d.info_ex = Slice(info_.info_ex_, dr.info_ex);
+        d.npc_speech = Slice(info_.npc_speech_, dr.npc_speech);
         QuestAct& a = q.act_[phase];
         const ActRanges& ar = r.act[phase];
         a.fields = Fields(ar.fields);

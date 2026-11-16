@@ -52,6 +52,10 @@ constexpr std::array kScriptGlobals = {
         .type = ScriptType::kField, .name = "user", .class_name = "User"},
     ScriptGlobal{
         .type = ScriptType::kField, .name = "field", .class_name = "Field"},
+    ScriptGlobal{
+        .type = ScriptType::kMob, .name = "user", .class_name = "User"},
+    ScriptGlobal{
+        .type = ScriptType::kMob, .name = "field", .class_name = "Field"},
 };
 
 constexpr std::string_view kDialogOptionsType =

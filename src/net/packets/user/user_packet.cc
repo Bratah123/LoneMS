@@ -809,4 +809,18 @@ OutPacket ResetRuneStoneAction() {
   return OutPacket(opcode::Server::kResetRuneStoneAction);
 }
 
+OutPacket MoveParticleEff(const MoveParticle& particle) {
+  OutPacket packet(opcode::Server::kMoveParticleEff);
+  packet.EncodeStr(particle.type);
+  packet.Encode2(static_cast<uint16_t>(particle.start_x));
+  packet.Encode2(static_cast<uint16_t>(particle.start_y));
+  packet.Encode2(static_cast<uint16_t>(particle.end_x));
+  packet.Encode2(static_cast<uint16_t>(particle.end_y));
+  packet.Encode2(particle.move_ms);
+  packet.Encode2(particle.total_count);
+  packet.Encode2(particle.spray_min);
+  packet.Encode2(particle.spray_max);
+  return packet;
+}
+
 }  // namespace lonems::net::packets::user

@@ -120,6 +120,36 @@ void ReactorPool::Spawn(const wz::FieldTemplate& field_template) {
   }
 }
 
+ObjectId ReactorPool::SpawnScripted(const int32_t template_id, const int16_t x,
+                                    const int16_t y, const bool flip,
+                                    const UserPool& users) {
+  const wz::ReactorTemplate* reactor_template =
+      wz::ReactorInfo::Get().GetReactorTemplate(template_id);
+  const auto scripted = std::ranges::count(
+      reactors_.objects(), kScriptedReactor, &Reactor::spawn_index);
+  if (reactor_template == nullptr ||
+      std::cmp_greater_equal(scripted, kMaxScriptedReactors)) {
+    return 0;
+  }
+  const ObjectId id =
+      reactors_.Insert(Reactor{.object_id = 0,
+                               .reactor_template = reactor_template,
+                               .spawn_index = kScriptedReactor,
+                               .state = 0,
+                               .x = x,
+                               .y = y,
+                               .flip = flip,
+                               .name = {},
+                               .last_hit = {}});
+  Reactor* reactor = reactors_.Find(id);
+  reactor->object_id = id;
+  if (HasFindItemEvent(*reactor_template)) {
+    has_find_item_events_ = true;
+  }
+  users.Broadcast(net::packets::reactor_pool::ReactorEnterField(*reactor));
+  return id;
+}
+
 ObjectId ReactorPool::Insert(const size_t spawn_index) {
   const wz::FieldReactor& placement = placements_[spawn_index];
   const wz::ReactorTemplate* reactor_template =
@@ -326,6 +356,9 @@ ReactorHitResult ReactorPool::Advance(Reactor& reactor,
 void ReactorPool::QueueRespawn(const size_t spawn_index,
                                const ObjectId spent_id,
                                const FieldClock::time_point now) {
+  if (spawn_index == kScriptedReactor) {
+    return;
+  }
   if (const int32_t seconds = placements_[spawn_index].reactor_time;
       seconds > 0) {
     respawns_.push_back({.spawn_index = spawn_index,

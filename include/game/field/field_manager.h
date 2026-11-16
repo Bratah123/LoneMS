@@ -19,6 +19,7 @@
 #include "game/field/field_instance.h"
 #include "game/field/field_state.h"
 #include "game/field/pool/mob_pool.h"
+#include "game/mob/elite_mob/elite_mob.h"
 #include "game/reward/reward.h"
 #include "net/packets/stage/stage_packet.h"
 #include "script/script_engine.h"
@@ -105,6 +106,10 @@ class FieldManager {
       std::function<void(user::User&, const ReactorHitResult&)> callback) {
     on_reactor_destroyed_ = std::move(callback);
   }
+  // Runs for each killer of a mob that has a scripts/mob script
+  void set_on_mob_killed(std::function<void(user::User&, int32_t)> callback) {
+    on_mob_killed_ = std::move(callback);
+  }
 
   // The reward tables every field of the channel rolls from
   void set_rewards(std::shared_ptr<const reward::RewardInfo> rewards) {
@@ -123,6 +128,10 @@ class FieldManager {
   [[nodiscard]] script::ScriptEngine& script_engine() const {
     return *script_engine_;
   }
+  // LP 317 notices of this channel's live elite bosses
+  [[nodiscard]] mob::EliteBossBoard& elite_boss_board() {
+    return elite_boss_board_;
+  }
   // Shared fields and every instance's copies
   [[nodiscard]] size_t field_count() const;
 
@@ -137,6 +146,7 @@ class FieldManager {
 
   void ScheduleTick();
   void UpdateInstances(FieldClock::time_point now);
+  void RunPendingScripts(Field& field);
   void RunPendingReactorScripts(Field& field);
   [[nodiscard]] InstanceId NextInstanceId();
 
@@ -145,6 +155,7 @@ class FieldManager {
   std::unique_ptr<script::ScriptEngine> script_engine_;
   util::Rng rng_;
   BroadcastQueue broadcast_queue_;
+  mob::EliteBossBoard elite_boss_board_;
   FieldChannel channel_;
   // The shared fields, sorted by id. An instance owns its own copies
   std::vector<std::unique_ptr<Field>> fields_;
@@ -159,6 +170,7 @@ class FieldManager {
   std::function<void(user::User&)> on_user_transferred_;
   std::function<void(user::User&, const ReactorHitResult&)>
       on_reactor_destroyed_;
+  std::function<void(user::User&, int32_t)> on_mob_killed_;
 };
 
 }  // namespace lonems::game::field

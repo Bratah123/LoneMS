@@ -307,6 +307,7 @@ entries = [
 [[mob]]
 id = 3110300  # Cube Slime, level 91
 entries = [
+  { item = 4034031, min = 1, max = 1, prob = 400000, quest = 59229 },  # Old Card Key
   { item = 4010005, min = 1, max = 1, prob = 3000 },  # Orihalcon Ore
   { item = 4020000, min = 1, max = 1, prob = 3000 },  # Garnet Ore
   { item = 4006000, min = 1, max = 1, prob = 400000 },  # The Magic Rock
@@ -356,6 +357,7 @@ entries = [
 [[mob]]
 id = 3110302  # Rumo, level 92
 entries = [
+  { item = 4034032, min = 1, max = 1, prob = 400000, quest = 59230 },  # Shiny Card Key
   { item = 2044502, min = 1, max = 1, prob = 3000 },  # Scroll for Bow for ATT 10%
   { item = 4010005, min = 1, max = 1, prob = 3000 },  # Orihalcon Ore
   { item = 4020006, min = 1, max = 1, prob = 3000 },  # Topaz Ore
@@ -379,6 +381,7 @@ entries = [
 [[mob]]
 id = 3110303  # Triple Rumo, level 93
 entries = [
+  { item = 4034033, min = 1, max = 1, prob = 400000, quest = 59231 },  # Faded Card Key
   { item = 4010001, min = 1, max = 1, prob = 3000 },  # Steel Ore
   { item = 4004003, min = 1, max = 1, prob = 3000 },  # LUK Crystal Ore
   { item = 4020005, min = 1, max = 1, prob = 3000 },  # Sapphire Ore
@@ -498,6 +501,7 @@ entries = [
 [[mob]]
 id = 4110302  # Mithril  mutae, level 93
 entries = [
+  { item = 4034034, min = 1, max = 1, prob = 400000, quest = 59235 },  # Mithril Card Key
   { item = 4020000, min = 1, max = 1, prob = 3000 },  # Garnet Ore
   { item = 4020006, min = 1, max = 1, prob = 3000 },  # Topaz Ore
   { item = 4130012, min = 1, max = 1, prob = 10000 },  # Bow Production Stimulator

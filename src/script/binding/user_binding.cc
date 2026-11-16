@@ -33,6 +33,7 @@
 #include "game/inventory/inventory_change.h"
 #include "game/item/item_slot.h"
 #include "game/item/item_use.h"
+#include "game/item/random_equip.h"
 #include "game/item/zero_weapon.h"
 #include "game/job/job.h"
 #include "game/pet/pet.h"
@@ -1122,6 +1123,31 @@ LONEMS_SCRIPT_METHOD(User, gainItem,
   return args.Return(!ResolveUser(self, args.state())
                           .ExchangeItems(std::span(&item, 1), 0, true)
                           .has_value());
+}
+
+LONEMS_SCRIPT_METHOD(User, gainRandomEquip,
+                     "(self, kind: string, levelSpan: number?) -> boolean") {
+  user::User& user = ResolveUser(self, args.state());
+  const std::optional<game::item::RandomEquipKind> kind =
+      game::item::ParseRandomEquipKind(args.CheckString(1));
+  const int32_t span =
+      std::clamp(args.OptInt(2, game::item::kDefaultRandomEquipLevelSpan), 0,
+                 int32_t{game::character::kMaxLevel});
+  const game::field::Field* field = user.field();
+  util::Rng* rng = field != nullptr ? field->rng() : nullptr;
+  if (!kind || rng == nullptr) {
+    return args.Return(false);
+  }
+  const CharacterStat& stat = user.character_data().character_stat();
+  const std::optional<int32_t> item_id = game::item::PickRandomEquip(
+      *kind, stat.level - span, stat.level, stat.job,
+      static_cast<game::character::Gender>(stat.gender), *rng);
+  if (!item_id) {
+    return args.Return(false);
+  }
+  const user::ItemDelta item{.item_id = *item_id, .count = 1};
+  return args.Return(
+      !user.ExchangeItems(std::span(&item, 1), 0, true).has_value());
 }
 
 LONEMS_SCRIPT_METHOD(User, removeItem,

@@ -1,6 +1,7 @@
 --!strict
--- The Pantheon story of Kaiser and Angelic Buster: NPC steps, solo battles and dialogue
+-- Pantheon story of Kaiser, Angelic Buster and the Shade: steps, battles
 local kaiser = require("lib/kaiser")
+local shade = require("lib/shade")
 
 local pantheon = {}
 
@@ -563,6 +564,32 @@ for id, extra in written do
 	end
 end
 
+-- The Shade's two Pantheon steps, Quest.wz Say.img page for page
+pantheon.talk[38029] = {
+	start = {
+		pages = { "This is Pantheon. It's so different from Fox Point Village. Novas, and the descendants of dragons? Reminds me of Afrien... I should go talk to Cartalion. " },
+		yes = { "He said to look for a Nova with horns like knobs. " },
+		no = "...Or maybe I should take a look around first.",
+		player = true,
+	},
+	finish = {
+		pages = { "Are you from Maple World? Use the travel guide if you have questions. " },
+		yes = { "Tumbleweed... Wait, do you mean that fox person? Where is he?! He's under arrest for crimes against barbecue and pub tabs!" },
+	},
+}
+pantheon.talk[38030] = {
+	start = {
+		pages = {
+			"Alright, deep breath... My apologies. That cunning fox... I just get so angry when I think about him. He seemed so clever and friendly... We had so many drinks... And then I woke up alone on a pile of hot wings with a tab bigger than my pension.",
+			"Anyway, you wanted to know about Maple World? Did you not come from there...?",
+			"Ah, you must be one of those sad souls that is terrible with directions. The Interdimensional Portal to Maple World is in the Great Temple on the left. You might want to pin a reminder on your shirt next time, friend.",
+		},
+		yes = { "I hope you enjoyed your time in Grandis. And tell Tumbleweed his days are numbered. Take care! " },
+		no = "By all means, enjoy the sights of Pantheon while you're here. The endless siege hasn't done us any favors, but I still think it's a great place to live. ",
+	},
+	waiting = "The Interdimensional Portal to Maple World is in the Great Temple on the left. ",
+}
+
 local kRoomText = "Make some room in your inventory and talk to me again."
 local kNotNowText = "Come back when you're ready."
 
@@ -943,8 +970,17 @@ local cartalionSteps: { Step } = {
 	{ quest = 25840, start = pantheon.offerQuest, finish = pantheon.finishQuest, waiting = pantheon.waiting(25840) },
 }
 
+-- The Shade's 38029 end and 38030 start, after the Pantheon Return Scroll
+local shadeSteps: { Step } = {
+	{ quest = 38029, start = pantheon.offerAndFinish, finish = pantheon.finishQuest },
+	{ quest = 38030, start = pantheon.offerQuest, waiting = pantheon.waiting(38030) },
+}
+
 -- Cartalion (3000000) in Pantheon
 function pantheon.cartalion(npc: Npc, user: User)
+	if shade.isShade(user) and pantheon.runSteps(npc, user, shadeSteps) then
+		return
+	end
 	if not pantheon.runSteps(npc, user, cartalionSteps) then
 		npc:sayOk("I will protect Pantheon.")
 	end

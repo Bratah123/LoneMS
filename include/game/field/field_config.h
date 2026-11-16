@@ -55,6 +55,12 @@ inline constexpr std::chrono::milliseconds kReactorFindItemDelay{1000};
 inline constexpr size_t kMaxPendingFindItems = 64;
 // Reactor scripts item drops queue in one field until the manager runs them
 inline constexpr size_t kMaxPendingReactorScripts = 16;
+// Mob death scripts kills queue in one field until the manager runs them
+inline constexpr size_t kMaxPendingMobScripts = 16;
+// Reactors a script may place in one field (never respawned)
+inline constexpr size_t kMaxScriptedReactors = 32;
+// Obstacle atoms one LP 415 carries
+inline constexpr size_t kMaxObstacleAtomsPerPacket = 32;
 
 static_assert(kMobCapacityMaxFactor >= 1);
 static_assert(kMobCapacityRiseStartPercent >= 0 &&

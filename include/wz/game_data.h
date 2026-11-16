@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "wz/android_info.h"
+#include "wz/elite_mob_info.h"
 #include "wz/familiar_info.h"
 #include "wz/field_attack_obj_info.h"
 #include "wz/field_info.h"
@@ -15,6 +16,7 @@
 #include "wz/inner_ability_info.h"
 #include "wz/item_info.h"
 #include "wz/item_option_info.h"
+#include "wz/level_up_incentive_info.h"
 #include "wz/mirror_dungeon_info.h"
 #include "wz/mob_info.h"
 #include "wz/monster_book_info.h"
@@ -107,6 +109,12 @@ class GameData {
   [[nodiscard]] const RuneStoneInfo& rune_stone_info() const {
     return rune_stone_info_;
   }
+  [[nodiscard]] const EliteMobInfo& elite_mob_info() const {
+    return elite_mob_info_;
+  }
+  [[nodiscard]] const LevelUpIncentiveInfo& level_up_incentive_info() const {
+    return level_up_incentive_info_;
+  }
 
  private:
   std::vector<std::unique_ptr<WzPackage>> packages_;
@@ -132,6 +140,8 @@ class GameData {
   TimeGateInfo time_gate_info_;
   SoulCollectionInfo soul_collection_info_;
   RuneStoneInfo rune_stone_info_;
+  EliteMobInfo elite_mob_info_;
+  LevelUpIncentiveInfo level_up_incentive_info_;
 };
 
 }  // namespace lonems::wz

@@ -226,11 +226,6 @@ uint8_t GetPassiveEffectFlags(const SkillValues& values) {
   return flags;
 }
 
-int32_t GetBeastTamerMode(const SkillValues& values) {
-  return static_cast<int32_t>(
-      values.Get(SkillIdValue(kBeastTamerModeSkill), kBeastTamerModeValue));
-}
-
 ClientCalcDamageValues::Values ClientCalcDamageValues::Read(
     const SkillValues& values, const int32_t skill_id) {
   Values set{};

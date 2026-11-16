@@ -2042,6 +2042,7 @@ entries = [
   { item = 1342003, min = 1, max = 1, prob = 4000 },  # Majestic Katara
   { item = 2870203, min = 1, max = 1, prob = 1000 },  # Drake Familiar
   { item = 2383012, min = 1, max = 1, prob = 10000 },  # Drake Card
+  { item = 4034018, min = 1, max = 1, prob = 400000, quest = 59127 },  # Second Excavation Tool
 ]
 
 [[mob]]
@@ -2442,6 +2443,8 @@ entries = [
   { item = 2070005, min = 1, max = 1, prob = 10000 },  # Steely Throwing-Knives
   { item = 2870249, min = 1, max = 1, prob = 1000 },  # Wild Kargo Familiar
   { item = 2383102, min = 1, max = 1, prob = 10000 },  # Wild Kargo Card
+  { item = 4034017, min = 1, max = 1, prob = 400000, quest = 59125 },  # First Excavation Tool
+  { item = 4034020, min = 1, max = 1, prob = 100000, quest = 59131 },  # Tristan's First Key
 ]
 
 [[mob]]
@@ -2471,6 +2474,7 @@ entries = [
   { item = 2070003, min = 1, max = 1, prob = 10000 },  # Kumbi Throwing-Stars, dump
   { item = 2870256, min = 1, max = 1, prob = 1000 },  # Ice Drake Familiar
   { item = 2383094, min = 1, max = 1, prob = 10000 },  # Ice Drake Card
+  { item = 4034019, min = 1, max = 1, prob = 400000, quest = 59129 },  # Third Excavation Tool
 ]
 
 [[mob]]
@@ -2497,6 +2501,8 @@ entries = [
   { item = 1312009, min = 1, max = 1, prob = 4000 },  # Hawkhead
   { item = 2870257, min = 1, max = 1, prob = 1000 },  # Dark Drake Familiar
   { item = 2383099, min = 1, max = 1, prob = 10000 },  # Dark Drake Card
+  { item = 4034017, min = 1, max = 1, prob = 400000, quest = 59125 },  # First Excavation Tool
+  { item = 4034019, min = 1, max = 1, prob = 400000, quest = 59129 },  # Third Excavation Tool
 ]
 
 [[mob]]
@@ -2583,6 +2589,7 @@ entries = [
   { item = 1492008, min = 1, max = 1, prob = 4000 },  # Burning Hell
   { item = 2870279, min = 1, max = 1, prob = 1000 },  # Tauromacis Familiar
   { item = 2384020, min = 1, max = 1, prob = 10000 },  # Tauromacis Card
+  { item = 4034021, min = 1, max = 1, prob = 100000, quest = 59132 },  # Tristan's Second Key
 ]
 
 [[mob]]
@@ -2610,6 +2617,7 @@ entries = [
   { item = 1472025, min = 1, max = 1, prob = 4000 },  # Dark Gigantic
   { item = 2870280, min = 1, max = 1, prob = 1000 },  # Taurospear Familiar
   { item = 2384036, min = 1, max = 1, prob = 10000 },  # Taurospear Card
+  { item = 4034022, min = 1, max = 1, prob = 100000, quest = 59133 },  # Tristan's Third Key
 ]
 
 [[mob]]

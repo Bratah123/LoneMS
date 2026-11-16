@@ -38,12 +38,6 @@ constexpr size_t kMaxPendingMoneyClaims = 64;
 // CharacterData::IsElfEarSwitchOn 0x6CF540: QuestEx "sw", inverted for Mercedes
 constexpr uint16_t kElfEarQuestId = 7784;
 constexpr std::string_view kElfEarKey = "sw";
-// AvatarLook::LoadBeastTamerEarTail 0x6CF820: QuestEx 59300 holds ear and tail
-constexpr uint16_t kBeastTamerLookQuestId = 59300;
-constexpr std::string_view kBeastTamerEarKey = "bEar";
-constexpr std::string_view kBeastTamerTailKey = "bTail";
-constexpr std::string_view kBeastTamerEarIdKey = "EarID";
-constexpr std::string_view kBeastTamerTailIdKey = "TailID";
 // AvatarLook::LoadFromEquips 0x6BEEE0: mixed hair needs both colours 0-7
 constexpr uint32_t kMaxMixHairColor = 7;
 // AvatarLook::LoadZeroBeta 0x6BF4B0 sets nGender 1 on the Zero beta look

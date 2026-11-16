@@ -546,6 +546,22 @@ struct FoxManActionSetUsed {
 // LP 703, CUserLocal::ResetRuneStoneAction 0x14A4220, no body
 [[nodiscard]] OutPacket ResetRuneStoneAction();
 
+// CUserLocal::OnMoveParticleEff 0x14B4A40 read order
+struct MoveParticle {
+  std::string_view type;
+  int16_t start_x = 0;
+  int16_t start_y = 0;
+  int16_t end_x = 0;
+  int16_t end_y = 0;
+  uint16_t move_ms = 0;
+  uint16_t total_count = 0;
+  uint16_t spray_min = 0;
+  uint16_t spray_max = 0;
+};
+
+// LP 699 -> CAnimationDisplayer::RegisterMoveRandSprayEffect 0x522C50
+[[nodiscard]] OutPacket MoveParticleEff(const MoveParticle& particle);
+
 }  // namespace lonems::net::packets::user
 
 #endif  // LONEMS_NET_PACKETS_USER_USER_PACKET_H_

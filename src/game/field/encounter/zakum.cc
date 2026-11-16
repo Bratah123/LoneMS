@@ -27,6 +27,19 @@ class ZakumEncounter final : public Encounter {
       context.End(EncounterResult::kFailed);
       return;
     }
+    context.ShowTimeLeft(kAltar, EncounterNotice::kZakumTimer,
+                         net::packets::field::ClosingNoticeKind::kUntilSummon);
+  }
+
+  void OnSignal(EncounterContext& context,
+                [[maybe_unused]] const ObjectId mob_id,
+                [[maybe_unused]] const int32_t field_id, const int32_t signal,
+                [[maybe_unused]] const int64_t value) override {
+    if (variant_ == nullptr || signal != constants::kZakumSummonSignal ||
+        summoned_) {
+      return;
+    }
+    summoned_ = true;
     context.SpawnMob(kAltar, variant_->first_body, constants::kZakumSpawnX,
                      constants::kZakumSpawnY, mob::kZakumBodyAppear);
     for (const int32_t arm : variant_->arms) {
@@ -60,8 +73,7 @@ class ZakumEncounter final : public Encounter {
   void OnArmDie(EncounterContext& context, const mob::Mob& arm,
                 const int32_t field_id) const {
     const size_t dying_arm_still_counted = arm.dead() ? 0 : 1;
-    if (context.CountMobs(field_id, variant_->arms) >
-        dying_arm_still_counted) {
+    if (context.CountMobs(field_id, variant_->arms) > dying_arm_still_counted) {
       return;
     }
     std::array<ObjectId, kMaxSuspendedZakumBodies> bodies{};
@@ -73,6 +85,7 @@ class ZakumEncounter final : public Encounter {
   }
 
   const mob::ZakumVariant* variant_ = nullptr;
+  bool summoned_ = false;
 };
 
 }  // namespace

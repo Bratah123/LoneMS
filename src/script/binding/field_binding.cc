@@ -15,6 +15,7 @@
 #include "game/field/field_instance.h"
 #include "game/field/object_slots.h"
 #include "game/field/pool/npc_pool.h"
+#include "game/mob/mob.h"
 #include "game/npc/npc.h"
 #include "net/packets/field/npc_pool_packet.h"
 #include "script/binding/binding.h"
@@ -90,9 +91,42 @@ LONEMS_SCRIPT_METHOD(Field, spawnMobs,
                          5);
 }
 
+// The reactor's object id, 0 when the field holds the most script reactors
+LONEMS_SCRIPT_METHOD(Field, spawnReactor,
+                     "(self, templateId: number, x: number, y: number, flip: "
+                     "boolean?) -> number") {
+  return PushSpawnedReactor(args, ResolveLive(self, args), 1);
+}
+
+LONEMS_SCRIPT_METHOD(
+    Field, createObstacleAtoms,
+    "(self, atoms: { { type: number, startX: number, startY: number, endX: "
+    "number, endY: number, hitBox: number, damagePercent: number, delay: "
+    "number, height: number, speed: number } }) -> ()") {
+  CreateObstacleAtoms(args, ResolveLive(self, args), 1);
+  return ScriptArgs::Return();
+}
+
+LONEMS_SCRIPT_METHOD(Field, clearObstacleAtoms, "(self) -> ()") {
+  ResolveLive(self, args).ClearObstacleAtoms();
+  return ScriptArgs::Return();
+}
+
 LONEMS_SCRIPT_METHOD(Field, mobCount, "(self, mobId: number?) -> number") {
   return args.Return(static_cast<int64_t>(
       ResolveLive(self, args).CountMobs(args.OptInt(1, 0))));
+}
+
+// Only one template, as the field may be shared. Returns how many left
+LONEMS_SCRIPT_METHOD(Field, removeMobs, "(self, mobId: number) -> number") {
+  const int32_t template_id = args.CheckInt(1);
+  if (template_id <= 0) {
+    luaL_argerror(args.state(), 2, "mobId must be above 0");
+  }
+  return args.Return(static_cast<int64_t>(
+      ResolveLive(self, args)
+          .RemoveMobs(template_id, game::mob::MobLeaveType::kRemove,
+                      game::field::FieldClock::now())));
 }
 
 LONEMS_SCRIPT_METHOD(Field, startEncounter, "(self) -> boolean") {
@@ -100,9 +134,19 @@ LONEMS_SCRIPT_METHOD(Field, startEncounter, "(self) -> boolean") {
   if (instance == nullptr) {
     return args.Return(false);
   }
-  return args.Return(
-      instance->StartEncounter(game::field::FieldClock::now()) ==
-      game::field::EncounterStartResult::kStarted);
+  return args.Return(instance->StartEncounter(game::field::FieldClock::now()) ==
+                     game::field::EncounterStartResult::kStarted);
+}
+
+LONEMS_SCRIPT_METHOD(Field, signalEncounter,
+                     "(self, signal: number) -> boolean") {
+  const game::field::Field& field = ResolveLive(self, args);
+  game::field::FieldInstance* instance = field.instance();
+  if (instance == nullptr) {
+    return args.Return(false);
+  }
+  return args.Return(instance->SignalEncounter(
+      field.field_id(), args.CheckInt(1), game::field::FieldClock::now()));
 }
 
 namespace {

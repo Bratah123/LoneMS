@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string_view>
 #include <tuple>
 
 #include "game/character/character_stat.h"
@@ -12,6 +13,7 @@
 #include "game/field/pool/npc_pool.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
+#include "game/npc/npc.h"
 #include "game/quest/quest_act.h"
 #include "game/quest/quest_demand.h"
 #include "net/packet.h"
@@ -259,7 +261,69 @@ void HandleLostItem(user::User& user, net::InPacket& packet) {
                 user.character_id(), gain_count, quest_id);
 }
 
+void LogNpcSpeechRefused(const user::User& user, const uint16_t quest_id,
+                         const int32_t npc_template_id,
+                         const std::string_view reason) {
+  util::LogInfo("[Quest] {} npcSpeech of quest {} at npc {} refused: {}",
+                user.character_id(), quest_id, npc_template_id, reason);
+}
+
 }  // namespace
+
+// CheckNpcSpeechQuest 0x14ADF40: u16 quest, u32 npc, u8 order, u32 npc object
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserCompleteNpcSpeech) {
+  const uint16_t quest_id = packet.Decode2();
+  const auto npc_template_id = static_cast<int32_t>(packet.Decode4());
+  const int32_t order = packet.Decode1();
+  const uint32_t npc_object_id = packet.Decode4();
+  game::field::Field* field = client.field();
+  if (packet.failed() || packet.remaining() != 0 || field == nullptr) {
+    return;
+  }
+  const wz::QuestTemplate* quest = FindQuest(quest_id);
+  if (quest == nullptr) {
+    return;
+  }
+  const auto entries = quest->complete_demand().npc_speech;
+  const auto entry =
+      std::ranges::find_if(entries, [&](const wz::QuestNpcSpeech& speech) {
+        return speech.npc == npc_template_id && speech.order == order;
+      });
+  if (entry == entries.end()) {
+    LogNpcSpeechRefused(client, quest_id, npc_template_id, "no such entry");
+    return;
+  }
+  if (game::quest::GetQuestState(client.character_data(), quest_id) !=
+      game::quest::QuestState::kPerform) {
+    LogNpcSpeechRefused(client, quest_id, npc_template_id, "not in progress");
+    return;
+  }
+  const game::npc::Npc* npc = field->npc_pool().Find(npc_object_id);
+  if (npc == nullptr || npc->template_id() != npc_template_id) {
+    LogNpcSpeechRefused(client, quest_id, npc_template_id,
+                        "the npc object is not in the field");
+    return;
+  }
+  const std::string_view talked = client.character_data().GetQuestEx(
+      quest_id, game::quest::kNpcSpeechQuestExKey);
+  if (!game::quest::CanTalkNpcSpeech(
+          quest->complete_demand(), client.character_data(), talked,
+          static_cast<size_t>(entry - entries.begin()))) {
+    LogNpcSpeechRefused(client, quest_id, npc_template_id,
+                        "talked already or an earlier order is open");
+    return;
+  }
+  if (!entry->script.empty() && HasOpenConversation(server, client)) {
+    LogNpcSpeechRefused(client, quest_id, npc_template_id,
+                        "a conversation is open");
+    return;
+  }
+  client.CompleteNpcSpeech(*quest, *entry);
+  if (!entry->script.empty()) {
+    RunNpcSpeechScript(server, client, quest_id, npc_template_id,
+                       entry->script);
+  }
+}
 
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserQuestRequest) {
   if (client.field() == nullptr) {

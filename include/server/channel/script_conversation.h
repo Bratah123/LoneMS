@@ -61,6 +61,9 @@ void EndDirectionNode(user::User& user, uint8_t node, uint8_t field_key);
 void RunReactorScript(ChannelServer& server, user::User& user,
                       const game::field::ReactorHitResult& hit);
 
+// scripts/mob/<template id>, for one killer of that mob
+void RunMobScript(ChannelServer& server, user::User& user, int32_t template_id);
+
 // The position a runOnPickup item's script gets: the item is in no slot
 inline constexpr int16_t kNoItemPosition = 0;
 
@@ -70,6 +73,11 @@ bool RunItemScript(ChannelServer& server, user::User& user, int16_t position,
 
 bool StartEvent(ChannelServer& server, user::User& user, std::string_view name,
                 std::optional<int32_t> field_id, bool with_party);
+
+// A Check.img npcSpeech script entry: scripts/quest/<name> spoken by the NPC
+bool RunNpcSpeechScript(ChannelServer& server, user::User& user,
+                        uint16_t quest_id, int32_t npc_template_id,
+                        std::string_view name);
 
 // True when a WZ quest script took the request. Skip the normal flow then
 [[nodiscard]] bool StartQuestScript(ChannelServer& server, user::User& user,

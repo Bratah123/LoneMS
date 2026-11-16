@@ -19,10 +19,12 @@
 #include "util/log.h"
 #include "util/numeric.h"
 #include "util/time.h"
+#include "wz/elite_mob_info.h"
 #include "wz/field_info.h"
 #include "wz/inner_ability_info.h"
 #include "wz/item_info.h"
 #include "wz/item_option_info.h"
+#include "wz/level_up_incentive_info.h"
 #include "wz/mob_info.h"
 #include "wz/monster_book_info.h"
 #include "wz/npc_info.h"
@@ -295,6 +297,43 @@ RuneStoneInfo LoadRuneStoneInfo(const WzPackage& etc_wz) {
   return info;
 }
 
+const WzPackage* FindPackage(
+    const std::vector<std::unique_ptr<WzPackage>>& packages,
+    const std::string_view name) {
+  const auto found = std::ranges::find_if(
+      packages, [&](const auto& package) { return package->name() == name; });
+  return found != packages.end() ? found->get() : nullptr;
+}
+
+EliteMobInfo LoadEliteMobInfo(
+    const std::vector<std::unique_ptr<WzPackage>>& packages) {
+  EliteMobInfo info = EliteMobInfo::Load(FindPackage(packages, "Skill.wz"),
+                                         FindPackage(packages, "Effect.wz"));
+  if (info.empty()) {
+    util::LogWarn(
+        "[Wz] EliteMobInfo: no EliteMobSkill.img or EliteMobEff.img, no mob "
+        "will turn elite.");
+    return info;
+  }
+  util::LogInfo("[Wz] EliteMobInfo: {} / {} / {} skill pairs, {} modifiers.",
+                info.grade_skills(0).size(), info.grade_skills(1).size(),
+                info.grade_skills(2).size(), info.modifier_count());
+  return info;
+}
+
+LevelUpIncentiveInfo LoadLevelUpIncentiveInfo(const WzPackage& etc_wz) {
+  LevelUpIncentiveInfo info = LevelUpIncentiveInfo::Load(etc_wz);
+  if (info.steps().empty()) {
+    util::LogWarn(
+        "[Wz] LevelUpIncentiveInfo: no Etc.wz/LevelUpIncentiveBT.img steps, "
+        "no Guardian's Blessings coin will be given.");
+    return info;
+  }
+  util::LogInfo("[Wz] LevelUpIncentiveInfo: {} steps, {} gifts.",
+                info.steps().size(), info.gift_count());
+  return info;
+}
+
 QuestInfo LoadQuestInfo(const WzPackage& package) {
   const auto start = std::chrono::steady_clock::now();
   QuestInfo info = QuestInfo::Load(package);
@@ -395,7 +434,10 @@ GameData::GameData(const WzConfig& config)
       time_gate_info_(LoadTimeGateInfo(RequirePackage(packages_, "Etc.wz"))),
       soul_collection_info_(
           LoadSoulCollectionInfo(RequirePackage(packages_, "Etc.wz"))),
-      rune_stone_info_(LoadRuneStoneInfo(RequirePackage(packages_, "Etc.wz"))) {
+      rune_stone_info_(LoadRuneStoneInfo(RequirePackage(packages_, "Etc.wz"))),
+      elite_mob_info_(LoadEliteMobInfo(packages_)),
+      level_up_incentive_info_(
+          LoadLevelUpIncentiveInfo(RequirePackage(packages_, "Etc.wz"))) {
   g_game_data = this;
 }
 

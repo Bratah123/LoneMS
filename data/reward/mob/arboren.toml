@@ -1,0 +1,48 @@
+# Mob drops: arboren. The Beast Tamer quest items of the Stump Town kobolds
+# prob is in millionths (1000000 always drops); quest item 400000. Mobs
+# without a meso entry use the meso rule
+
+[[mob]]
+id = 9390939  # Kobold, level 10
+entries = [
+  { item = 4034050, min = 1, max = 1, prob = 400000, quest = 59036 },  # Kobold's Wooden Club
+]
+
+[[mob]]
+id = 9390912  # Kobold Slicer, level 12
+entries = [
+  { item = 4034000, min = 1, max = 1, prob = 400000, quest = 59037 },  # Kobold's Sword
+  { item = 4034000, min = 1, max = 1, prob = 400000, quest = 59055 },  # Kobold's Sword
+]
+
+[[mob]]
+id = 9390913  # Kobold Poker, level 16
+entries = [
+  { item = 4034001, min = 1, max = 1, prob = 400000, quest = 59039 },  # Spear Kobold's Claw
+  { item = 4034001, min = 1, max = 1, prob = 400000, quest = 59050 },  # Spear Kobold's Claw
+  { item = 4034001, min = 1, max = 1, prob = 400000, quest = 59056 },  # Spear Kobold's Claw
+  { item = 4034001, min = 1, max = 1, prob = 400000, quest = 59081 },  # Spear Kobold's Claw
+]
+
+[[mob]]
+id = 9390943  # Disgusting Kobold, level 28
+entries = [
+  { item = 4034001, min = 1, max = 1, prob = 400000, quest = 59039 },  # Spear Kobold's Claw
+  { item = 4034001, min = 1, max = 1, prob = 400000, quest = 59050 },  # Spear Kobold's Claw
+  { item = 4034001, min = 1, max = 1, prob = 400000, quest = 59056 },  # Spear Kobold's Claw
+  { item = 4034001, min = 1, max = 1, prob = 400000, quest = 59081 },  # Spear Kobold's Claw
+]
+
+[[mob]]
+id = 9390914  # Kobold Shooter, level 22
+entries = [
+  { item = 4034003, min = 1, max = 1, prob = 400000, quest = 59045 },  # Red Pouch
+  { item = 4034003, min = 1, max = 1, prob = 400000, quest = 59050 },  # Red Pouch
+]
+
+[[mob]]
+id = 9390933  # Kobold Zapper, level 23
+entries = [
+  { item = 4034004, min = 1, max = 1, prob = 400000, quest = 59046 },  # Blue Pouch
+  { item = 4034004, min = 1, max = 1, prob = 400000, quest = 59050 },  # Blue Pouch
+]

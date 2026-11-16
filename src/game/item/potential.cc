@@ -150,31 +150,6 @@ struct CubeInfo {
   return listed;
 }
 
-// get_bodypart_from_item's dragon, mechanic, totem and battle parts
-[[nodiscard]] bool IsNoPotentialBodyPart(const int32_t item_id) {
-  switch (static_cast<EquipCategory>(ItemSubType(item_id))) {
-    case EquipCategory::kDragonCap:
-    case EquipCategory::kDragonPendant:
-    case EquipCategory::kDragonWing:
-    case EquipCategory::kDragonShoes:
-    case EquipCategory::kMechanicEngine:
-    case EquipCategory::kMechanicArm:
-    case EquipCategory::kMechanicLeg:
-    case EquipCategory::kMechanicFrame:
-    case EquipCategory::kMechanicTransister:
-    case EquipCategory::kTotem:
-    case EquipCategory::kMonsterBattleCap:
-    case EquipCategory::kMonsterBattleClothes:
-    case EquipCategory::kMonsterBattleGloves:
-    case EquipCategory::kMonsterBattleShoes:
-    case EquipCategory::kMonsterBattleCape:
-    case EquipCategory::kMonsterBattleWeapon:
-      return true;
-    default:
-      return false;
-  }
-}
-
 [[nodiscard]] bool HasUpgradeSlotsOrIgnore(const wz::ItemTemplate& equip_item) {
   return equip_item.tuc() > 0 || IsTucIgnoreItem(equip_item.item_id());
 }
@@ -329,6 +304,30 @@ void SetRank(ItemSlotEquip& equip, const int32_t rank) {
 }
 
 }  // namespace
+
+bool IsNoPotentialBodyPart(const int32_t item_id) {
+  switch (static_cast<EquipCategory>(ItemSubType(item_id))) {
+    case EquipCategory::kDragonCap:
+    case EquipCategory::kDragonPendant:
+    case EquipCategory::kDragonWing:
+    case EquipCategory::kDragonShoes:
+    case EquipCategory::kMechanicEngine:
+    case EquipCategory::kMechanicArm:
+    case EquipCategory::kMechanicLeg:
+    case EquipCategory::kMechanicFrame:
+    case EquipCategory::kMechanicTransister:
+    case EquipCategory::kTotem:
+    case EquipCategory::kMonsterBattleCap:
+    case EquipCategory::kMonsterBattleClothes:
+    case EquipCategory::kMonsterBattleGloves:
+    case EquipCategory::kMonsterBattleShoes:
+    case EquipCategory::kMonsterBattleCape:
+    case EquipCategory::kMonsterBattleWeapon:
+      return true;
+    default:
+      return false;
+  }
+}
 
 int32_t GetPotentialOptionCount(const ItemSlotEquip& equip) {
   return static_cast<int32_t>(std::ranges::count_if(
@@ -635,8 +634,8 @@ CubeOutcome RollCube(const int32_t cube_id, const UpgradeTarget& target,
   const int32_t rank =
       additional ? target.equip.GetAdditionalGrade() : target.equip.GetGrade();
   int32_t new_rank = rank;
-  if (rank >= static_cast<int32_t>(PotentialGrade::kRare) &&
-      rank < static_cast<int32_t>(max_grade) &&
+  if (rank >= int32_t{std::to_underlying(PotentialGrade::kRare)} &&
+      rank < int32_t{std::to_underlying(max_grade)} &&
       RollChance(rng, tier_up[static_cast<size_t>(rank - 1)])) {
     ++new_rank;
   }
@@ -671,7 +670,7 @@ void SetHiddenPotential(ItemSlotEquip& equip, const PotentialGrade grade,
     equip.option.options[first + line] = 0;
   }
   if (additional) {
-    equip.option.options[first] = static_cast<uint16_t>(grade);
+    equip.option.options[first] = uint16_t{std::to_underlying(grade)};
     equip.option.grade =
         static_cast<uint8_t>(grade == PotentialGrade::kNone
                                  ? equip.option.grade & ~kAdditionalHiddenGrade
@@ -680,7 +679,7 @@ void SetHiddenPotential(ItemSlotEquip& equip, const PotentialGrade grade,
   }
   equip.option.grade =
       static_cast<uint8_t>((equip.option.grade & kAdditionalHiddenGrade) |
-                           static_cast<uint8_t>(grade));
+                           std::to_underlying(grade));
 }
 
 void RevealPotential(ItemSlotEquip& equip, const wz::ItemTemplate& equip_item,

@@ -20,6 +20,7 @@
 #include "game/character/level.h"
 #include "game/constants/friend_constants.h"
 #include "game/constants/job/a_burster_constants.h"
+#include "game/constants/job/beast_tamer_constants.h"
 #include "game/constants/job/demon_constants.h"
 #include "game/constants/job/evan_constants.h"
 #include "game/constants/job/hayato_constants.h"
@@ -27,6 +28,7 @@
 #include "game/constants/job/luminous_constants.h"
 #include "game/constants/job/mercedes_constants.h"
 #include "game/constants/job/phantom_constants.h"
+#include "game/constants/job/shade_constants.h"
 #include "game/constants/job/xenon_constants.h"
 #include "game/constants/job/zero_constants.h"
 #include "game/constants/skill_constants.h"
@@ -41,6 +43,7 @@
 #include "net/packet.h"
 #include "util/ascii.h"
 #include "util/fixed_string.h"
+#include "util/numeric.h"
 #include "wz/game_data.h"
 #include "wz/item_info.h"
 #include "wz/skill_info.h"
@@ -174,6 +177,9 @@ constexpr auto kCygnusCreationSkills = std::to_array<skill::SkillId>({
 constexpr uint64_t kNewCharacterSaveSeq = 1;
 
 uint32_t GetStartFieldId(const NewCharacterPlan& plan) {
+  if (plan.job == job::JobId(job::Job::kBeastTamerJr)) {
+    return constants::kBeastTamerStartField;
+  }
   if (plan.job == job::JobId(job::Job::kLuminousJr)) {
     return constants::kLuminousStartFieldId;
   }
@@ -218,6 +224,9 @@ uint32_t GetStartFieldId(const NewCharacterPlan& plan) {
   }
   if (plan.job == job::JobId(job::Job::kResHybridJr)) {
     return static_cast<uint32_t>(constants::kXenonStartFieldId);
+  }
+  if (plan.job == job::JobId(job::Job::kHiddenJr)) {
+    return static_cast<uint32_t>(constants::kShadeStartFieldId);
   }
   if (plan.job != job::JobId(job::Job::kNovice)) {
     return kNewCharacterFieldId;
@@ -552,6 +561,32 @@ void MarkZeroStoryDone(CharacterData& data, const int64_t now_unix_millis) {
   }
 }
 
+// The chosen ear cap and tail cape name their 0501 look in effectItemID
+void SeedBeastTamerEarTail(CharacterData& data, const NewCharacterPlan& plan) {
+  for (const NewCharacterEquip& equip :
+       std::span(plan.equips).first(plan.equip_count)) {
+    const bool ear = equip.body_part == item::BodyPart::kCap;
+    if (!ear && equip.body_part != item::BodyPart::kCape) {
+      continue;
+    }
+    const wz::ItemTemplate* source = wz::ItemInfo::Get().GetItem(equip.item_id);
+    if (source == nullptr) {
+      continue;
+    }
+    const std::string_view look = source->effect_item_id();
+    const std::optional<int32_t> look_id = util::ParseInt32(look);
+    if (!look_id || *look_id <= 0) {
+      continue;
+    }
+    static_cast<void>(data.SetQuestEx(
+        kBeastTamerLookQuestId,
+        ear ? kBeastTamerEarIdKey : kBeastTamerTailIdKey, look));
+    static_cast<void>(data.SetQuestEx(
+        kBeastTamerLookQuestId, ear ? kBeastTamerEarKey : kBeastTamerTailKey,
+        kBeastTamerPartShown));
+  }
+}
+
 }  // namespace
 
 bool NewCharacterRequest::Decode(net::InPacket& packet) {
@@ -840,7 +875,9 @@ CharacterData MakeNewCharacter(const NewCharacterPlan& plan,
   row.skin = plan.skin;
   row.face = plan.face;
   row.hair = plan.hair;
-  row.job = plan.job;
+  const bool beast_tamer = plan.job == job::JobId(job::Job::kBeastTamerJr);
+  // A v162.4 Beast Tamer is created as 11212, never as the race's 11000
+  row.job = beast_tamer ? constants::kBeastTamerStartJob : plan.job;
   row.sub_job = plan.sub_job;
   row.def_face_acc = plan.def_face_acc;
   row.field_id = GetStartFieldId(plan);
@@ -888,6 +925,12 @@ CharacterData MakeNewCharacter(const NewCharacterPlan& plan,
     for (const skill::SkillId id : constants::kMercedesCreationSkills) {
       data.SetSkillRecord({.skill_id = skill::SkillIdValue(id), .level = 1});
     }
+  }
+  if (beast_tamer) {
+    for (const skill::SkillId id : constants::kBeastTamerCreationSkills) {
+      data.SetSkillRecord({.skill_id = skill::SkillIdValue(id), .level = 1});
+    }
+    SeedBeastTamerEarTail(data, plan);
   }
   if (const int32_t original = skill::GetMissingOriginalLinkedSkill(data);
       original != 0) {

@@ -419,7 +419,7 @@ enum class CharacterTemporaryStat : uint16_t {
   kAranBeyonderDamAbsorb = 406,
   kAranCombotempastOption = 407,
   kNautilusFinalAttack = 408,
-  kViperTimeLeap = 409,
+  kBeastMode = 409,
   kRoyalGuardState = 410,
   kRoyalGuardPrepare = 411,
   kMichaelSoulLink = 412,

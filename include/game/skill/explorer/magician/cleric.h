@@ -9,6 +9,7 @@
 #include "game/combat/attack_handler.h"
 #include "game/constants/skill_constants.h"
 #include "game/field/field_state.h"
+#include "game/skill/skill_handler.h"
 #include "game/stat/temporary_stat.h"
 #include "world/party/party.h"
 #include "wz/skill_info.h"
@@ -100,6 +101,10 @@ void OnUserCreateHolidom(user::User& user, const HolidomRequest& request,
                          std::chrono::steady_clock::time_point now);
 
 void HealPercentOfMax(user::User& user, int64_t percent);
+
+// Dispel's text: each listed mob in the rect loses its buffs on a prop roll
+void DispelMobs(const user::User& user, const wz::SkillEntry& skill,
+                int32_t level, const SkillTargetMobs& mobs);
 
 }  // namespace lonems::game::skill
 

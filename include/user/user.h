@@ -87,6 +87,7 @@ struct B2BodyRequest;
 
 namespace lonems::wz {
 class QuestTemplate;
+struct QuestNpcSpeech;
 }  // namespace lonems::wz
 
 namespace lonems::user {
@@ -185,6 +186,7 @@ struct RemoteUserState {
   std::string portable_chair_msg;
   int32_t chair_rand_effect = 0;
   bool gm_effect = false;
+  // CWvsContext::SetADBoard 0x141FC90, kept by the client across fields
   std::string ad_board;
   RemoteEffects effects;
   int32_t evan_dragon_glide_riding = 0;
@@ -234,6 +236,9 @@ enum class QuestActResult : uint8_t {
   kDemandFailed,
   kActFailed,
 };
+
+// Running timeLimit quests one user may hold at once
+inline constexpr size_t kMaxQuestTimers = 16;
 
 struct QuestActOutcome {
   QuestActResult result = QuestActResult::kDemandFailed;
@@ -599,6 +604,9 @@ class User : public std::enable_shared_from_this<User> {
   // CUser::SetActiveEffectItem 0x1449190 for CP 117, 0 clears it
   [[nodiscard]] ActiveLookChange SetActiveEffectItem(
       int32_t item_id, std::chrono::steady_clock::time_point now);
+  // CWvsContext+0x688C, shared by CP 117 and CP 925. False while it waits
+  [[nodiscard]] bool StampActiveEffectItemChange(
+      std::chrono::steady_clock::time_point now);
 
   // CP 121: only the job's own wing, never morphed, relayed once per change
   [[nodiscard]] ActiveLookChange AnnounceDefaultWing(
@@ -938,10 +946,23 @@ class User : public std::enable_shared_from_this<User> {
       std::string_view key, game::character::TimedRecordPeriod kind,
       int64_t delta, std::chrono::system_clock::time_point now);
   void ClearTimedRecords(std::string_view prefix);
-  // An id with no Quest.wz entry, completed with no act, sent as LP 58
-  void CompleteRecordOnlyQuest(uint16_t quest_id);
+  // Completes the quest with no act, sent as LP 58
+  void CompleteQuestWithoutAct(uint16_t quest_id);
   // Advances the kill count of every started quest that counts the mob
   void OnMobKilled(int32_t mob_id, int32_t count);
+  // CP 449 after its checks: records the entry, then LP 273
+  void CompleteNpcSpeech(const wz::QuestTemplate& quest,
+                         const wz::QuestNpcSpeech& entry);
+  // AddQuestTimer 0x16DF940 appends a window per call, so once per login
+  void SendQuestTimers(int64_t now);
+  // Resets each timeLimit quest whose deadline passed (LP 587 type 19)
+  void UpdateQuestTimers(int64_t now);
+  // A riding field's vehicle skill as CTS RideVehicle, unless already riding
+  void ApplyRidingField(int32_t skill_id);
+  void ClearRidingField();
+  [[nodiscard]] int32_t riding_field_skill() const {
+    return riding_field_skill_;
+  }
 
   // CP 105 / 106 / 107 once drawn: skill, count, MP, keydown checks, field
   void OnAttack(const game::combat::AttackRequest& request,
@@ -1406,6 +1427,12 @@ class User : public std::enable_shared_from_this<User> {
   // CP 247. LP 61 with the list on a change
   void OnMapTransferRequest(bool add, uint8_t client_type, int32_t field_id,
                             std::chrono::steady_clock::time_point now);
+  // CP 172 type 34. The item stays, it lasts its period
+  void OnADBoardItemUse(int16_t position, int32_t item_id,
+                        std::string_view message,
+                        std::chrono::steady_clock::time_point now);
+  // CP 114, sent by CUserLocal::HandleLButtonClk 0x1509826 on the board
+  void OnADBoardClose();
   // CP 172. The field to warp to, or nullopt after the LP 61 refusal
   [[nodiscard]] std::optional<int32_t> OnHyperTeleportRockUse(
       int16_t position, std::optional<int32_t> target_field, bool by_name,
@@ -2040,6 +2067,12 @@ class User : public std::enable_shared_from_this<User> {
                      const QuestRequest& request, int64_t now);
   void RefuseQuestAct(const wz::QuestTemplate& quest,
                       game::quest::QuestActError error, bool start);
+  void LoadQuestTimers();
+  void MountRidingField();
+  [[nodiscard]] bool HasQuestTimerRoom(uint16_t quest_id) const;
+  void StartQuestTimer(const wz::QuestTemplate& quest, int64_t now);
+  // Drops the timer and its QuestEx deadline. True when one was running
+  bool StopQuestTimer(uint16_t quest_id);
   void SendItemEffect(std::span<const game::quest::QuestActItemDelta> items);
   // The request rule over GetSkillLevel, logging a mismatch now and then
   void ReportExpGained(int64_t exp);
@@ -2334,6 +2367,17 @@ class User : public std::enable_shared_from_this<User> {
   bool dev_ = false;
   uint32_t old_driver_id_ = 0;
   bool can_notify_announced_quest_ = true;
+  struct QuestTimer {
+    uint16_t quest_id = 0;
+    int64_t deadline = 0;
+  };
+  // Rebuilt from QuestEx timeEnd on the first SendQuestTimers
+  std::array<QuestTimer, kMaxQuestTimers> quest_timers_{};
+  size_t quest_timer_count_ = 0;
+  bool quest_timers_loaded_ = false;
+  bool quest_timers_shown_ = false;
+  int32_t riding_field_skill_ = 0;
+  bool riding_field_mounted_ = false;
   std::vector<std::pair<int32_t, std::string>> text_equip_info_;
   std::optional<UnknownUserState31472> unknown_31472_;
 
@@ -2381,6 +2425,7 @@ class User : public std::enable_shared_from_this<User> {
   std::optional<int32_t> active_damage_skin_;
   std::chrono::steady_clock::time_point last_nick_item_change_;
   std::chrono::steady_clock::time_point last_effect_item_change_;
+  std::chrono::steady_clock::time_point last_ad_board_open_;
   std::chrono::steady_clock::time_point last_default_wing_change_;
   // The wing the last LP 544 showed, the job's own after a job change
   int32_t announced_default_wing_ = 0;

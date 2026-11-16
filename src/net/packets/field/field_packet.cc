@@ -9,10 +9,60 @@
 
 #include "game/combat/combat.h"
 #include "game/field/quick_move/quick_move.h"
+#include "game/mob/elite_mob/elite_stage.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
 
 namespace lonems::net::packets::field {
+
+// OnCreateObtacle 0x7F8A30: a u8 0 skips the atom, any other reads it
+constexpr uint8_t kObtacleAtomPresent = 1;
+// OnCreateObtacle 0x7F8A30: 1 reads the create effect block, 0 skips it
+constexpr uint8_t kObtacleNoCreateEffect = 0;
+
+void ObtacleAtomInfo::Encode(OutPacket& packet) const {
+  packet.Encode1(kObtacleAtomPresent);
+  packet.Encode4(atom_type);
+  packet.Encode4(key);
+  packet.Encode4(static_cast<uint32_t>(start_x));
+  packet.Encode4(static_cast<uint32_t>(start_y));
+  packet.Encode4(static_cast<uint32_t>(end_x));
+  packet.Encode4(static_cast<uint32_t>(end_y));
+  packet.Encode4(hit_box_range);
+  packet.Encode4(true_dam_r);
+  packet.Encode4(mob_dam_r);
+  packet.Encode4(create_delay);
+  packet.Encode4(height);
+  packet.Encode4(v_per_sec);
+}
+
+OutPacket ObtacleAtomCreate(const std::span<const ObtacleAtomInfo> atoms) {
+  OutPacket packet(opcode::Server::kObtacleAtomCreate);
+  packet.Encode4(static_cast<uint32_t>(atoms.size()));
+  packet.Encode1(kObtacleNoCreateEffect);
+  for (const ObtacleAtomInfo& atom : atoms) {
+    atom.Encode(packet);
+  }
+  return packet;
+}
+
+OutPacket ObtacleAtomClear() {
+  return OutPacket(opcode::Server::kObtacleAtomClear);
+}
+
+OutPacket EliteState(const game::mob::EliteStage stage, const bool skip_popup,
+                     const std::string_view bgm, const std::string_view back) {
+  OutPacket packet(opcode::Server::kEliteState);
+  packet.Encode4(std::to_underlying(stage));
+  packet.Encode4(skip_popup ? 1 : 0);
+  if (stage == game::mob::EliteStage::kSpecialEliteSummon) {
+    packet.EncodeStr(bgm);
+  } else if (stage == game::mob::EliteStage::kBonus) {
+    packet.EncodeStr(bgm);
+    packet.EncodeStr(back);
+  }
+  return packet;
+}
 
 OutPacket ChangeMobZone(const uint32_t mob_id, const int32_t zone) {
   OutPacket packet(opcode::Server::kChangeMobZone);

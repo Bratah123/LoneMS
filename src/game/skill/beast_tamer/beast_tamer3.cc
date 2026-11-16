@@ -1,0 +1,229 @@
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string_view>
+#include <utility>
+
+#include "game/combat/attack_handler.h"
+#include "game/combat/combat.h"
+#include "game/constants/job/beast_tamer_constants.h"
+#include "game/constants/job/evan_constants.h"
+#include "game/field/field.h"
+#include "game/job/job.h"
+#include "game/skill/beast_tamer/beast_tamer.h"
+#include "game/skill/explorer/explorer.h"
+#include "game/skill/skill.h"
+#include "game/skill/skill_event.h"
+#include "game/skill/skill_handler.h"
+#include "game/skill/skill_id.h"
+#include "game/skill/town_portal.h"
+#include "game/stat/character_temporary_stat.h"
+#include "game/stat/temporary_stat.h"
+#include "user/user.h"
+#include "util/time.h"
+#include "wz/field_info.h"
+#include "wz/skill_info.h"
+
+namespace lonems::game::skill {
+
+namespace {
+
+using stat::CharacterTemporaryStat;
+
+// UpdateBoosterLayer 0x144D6D0 and the attack refusals test n for nonzero
+constexpr int32_t kHawkFlyFlyingValue = 1;
+// sub_57EB60 0x57EB90: an extra 0 other than 112110005 keeps the hawk home
+constexpr int32_t kHawkFlyNoFormation = 0;
+// DoActiveSkill_Fly 0x153F3B0: CField+860 bit 0x2 -> StringPool 11924
+constexpr uint32_t kHawkFlySkillFieldLimit = 0x2;
+// DoActiveSkill_Fly 0x153F3B0: CField+856 75 -> StringPool 11924
+constexpr int32_t kHawkFlyRefusedFieldType = 75;
+// 112110005's SkillValues: the steady ms its next attack is due
+constexpr size_t kDefensiveFormationDueValue = 0;
+
+struct HawkBuffStat {
+  CharacterTemporaryStat stat;
+  int32_t value;
+};
+
+// Sets the stats of one cast, leaving out the ones its level holds at 0
+template <size_t N>
+void SetHawkBuff(user::User& user, const wz::SkillEntry& skill,
+                 const int32_t level,
+                 const std::array<HawkBuffStat, N>& stats) {
+  const stat::TemporaryStatClock::time_point now =
+      stat::TemporaryStatClock::now();
+  std::array<stat::TemporaryStatEntry, N> entries{};
+  size_t count = 0;
+  for (const HawkBuffStat& held : stats) {
+    if (held.value != 0) {
+      entries[count++] =
+          MakeSkillTemporaryStat(held.stat, held.value, skill, level, now);
+    }
+  }
+  if (count != 0) {
+    user.SetTemporaryStat(std::span(entries).first(count));
+  }
+}
+
+}  // namespace
+
+LONEMS_SKILL_USE_GATE(SkillId::kBeastTamer3Fly) {
+  const field::Field* field = user.field();
+  if (field == nullptr) {
+    return std::string_view("no field");
+  }
+  const wz::FieldTemplate& map = field->field_template();
+  const auto limit = static_cast<uint32_t>(map.field_limit());
+  if ((limit & (constants::kFieldOptRocketBoosterLimit |
+                kHawkFlySkillFieldLimit)) != 0 ||
+      map.field_type() == kHawkFlyRefusedFieldType) {
+    return std::string_view("the field forbids flying");
+  }
+  // DoActiveSkill_Fly 0x153F3B0 refuses while is_vehicle holds the riding
+  if (user.temporary_stats().IsSet(CharacterTemporaryStat::kRideVehicle)) {
+    return std::string_view("riding");
+  }
+  return std::nullopt;
+}
+
+// A recast arrives as CP 230 (DoActiveSkill 0x154D193), which ends it
+LONEMS_SKILL_HANDLER(SkillId::kBeastTamer3Fly) {
+  const stat::TemporaryStatClock::time_point now =
+      stat::TemporaryStatClock::now();
+  stat::TemporaryStatEntry flying =
+      MakeSkillTemporaryStat(CharacterTemporaryStat::kNewFlying,
+                             kHawkFlyFlyingValue, skill, level, now);
+  const int32_t formation =
+      SkillIdValue(SkillId::kBeastTamer3DefensiveFormation);
+  flying.extra[kFlyDefensiveFormationExtra] =
+      user.GetLearnedSkill(formation).level > 0 ? formation
+                                                : kHawkFlyNoFormation;
+  // Skill.wz 112111000 time is in ms (10000 + 1000x)
+  flying.duration_ms = skill.GetLevelData(level).time();
+  flying.expire = now + std::chrono::milliseconds(flying.duration_ms);
+  user.SetTemporaryStat(std::span(&flying, 1));
+}
+
+// is_doublejump_skill 0xC6C4C4: the client moves, CP 229 pays only the cost
+LONEMS_SKILL_HANDLER(SkillId::kBeastTamer3SkyWalk) {}
+
+// DoActiveSkill_BoundJump 0x1548951 jumps on its own and sends only the cost
+LONEMS_SKILL_HANDLER(SkillId::kBeastTamer3VerticalDraft) {}
+
+// TryDoingWings glides on the client, no stat
+LONEMS_SKILL_HANDLER(SkillId::kBeastTamer3EkaGlider) {}
+
+LONEMS_SKILL_USE_GATE(SkillId::kBeastTamer3EkaExpress) {
+  return CheckTownPortal(user, request);
+}
+
+// The door leads to the field's returnMap, as a return scroll does
+LONEMS_SKILL_HANDLER(SkillId::kBeastTamer3EkaExpress) {
+  CastTownPortal(user, skill, level, request);
+}
+
+LONEMS_SKILL_HANDLER(SkillId::kBeastTamer3HawkFlock) {
+  const wz::SkillLevelData data = skill.GetLevelData(level);
+  SetHawkBuff(
+      user, skill, level,
+      std::to_array<HawkBuffStat>({
+          {.stat = CharacterTemporaryStat::kSpeed, .value = data.speed()},
+          {.stat = CharacterTemporaryStat::kJump, .value = data.jump()},
+      }));
+}
+
+LONEMS_SKILL_HANDLER(SkillId::kBeastTamer3RazorBeak) {
+  const wz::SkillLevelData data = skill.GetLevelData(level);
+  SetHawkBuff(user, skill, level,
+              std::to_array<HawkBuffStat>({
+                  {.stat = CharacterTemporaryStat::kIndiePAD,
+                   .value = data.indie_pad()},
+                  {.stat = CharacterTemporaryStat::kIndieMAD,
+                   .value = data.indie_mad()},
+              }));
+}
+
+LONEMS_SKILL_HANDLER(SkillId::kBeastTamer3BirdEyeView) {
+  const wz::SkillLevelData data = skill.GetLevelData(level);
+  SetHawkBuff(
+      user, skill, level,
+      std::to_array<HawkBuffStat>({
+          {.stat = CharacterTemporaryStat::kIndieCr, .value = data.indie_cr()},
+          {.stat = CharacterTemporaryStat::kEPDD, .value = data.epdd()},
+          {.stat = CharacterTemporaryStat::kEMDD, .value = data.emdd()},
+          {.stat = CharacterTemporaryStat::kACC, .value = data.acc()},
+          {.stat = CharacterTemporaryStat::kEVA, .value = data.eva()},
+      }));
+}
+
+LONEMS_SKILL_HANDLER(SkillId::kBeastTamer3RaptorTalons) {
+  const wz::SkillLevelData data = skill.GetLevelData(level);
+  SetHawkBuff(user, skill, level,
+              std::to_array<HawkBuffStat>({
+                  {.stat = CharacterTemporaryStat::kIndieMAD,
+                   .value = data.indie_mad()},
+              }));
+}
+
+// Its text: a passive bleed on every attack in hawk mode, buff or not
+LONEMS_SKILL_EVENT(SkillId::kBeastTamer3RaptorTalons,
+                   SkillEvent::kAttackResolved) {
+  const SkillEventData::AttackResolved& attack = event.attack_resolved;
+  if (level <= 0 || user.dead() || attack.result == nullptr ||
+      attack.request == nullptr ||
+      !job::IsBeastTamerJob(user.character_data().character_stat().job) ||
+      GetBeastTamerMode(user.temporary_stats()) != BeastTamerMode::kHawk) {
+    return;
+  }
+  const wz::SkillLevelData data = skill.GetLevelData(level);
+  const SkillBurn burn{.skill_id = skill.skill_id(),
+                       .lines = std::max<int32_t>(attack.request->hit_count, 1),
+                       .dot = data.dot(),
+                       .interval_seconds = data.dot_interval(),
+                       .time_seconds = data.dot_time(),
+                       .max_super_pos = 0,
+                       .keep_one_hp = true};
+  BurnHitMobsOnProp(user, *attack.result, burn, {}, data.prop(), true);
+}
+
+// 0x151F990 sends one line set per mob, the hawk's sub_57DF90 one at a time
+LONEMS_ATTACK_GATE(SkillId::kBeastTamer3DefensiveFormation) {
+  const int32_t id = SkillIdValue(SkillId::kBeastTamer3DefensiveFormation);
+  if (user.GetLearnedSkill(id).level <= 0) {
+    return {.result = combat::AttackGateResult::kRefuse,
+            .reason = "Defensive Formation is not learned"};
+  }
+  if (GetBeastTamerMode(user.temporary_stats()) != BeastTamerMode::kHawk ||
+      !IsDefensiveFormationFlying(user.temporary_stats())) {
+    return {.result = combat::AttackGateResult::kRefuse,
+            .reason = "not flying with Defensive Formation"};
+  }
+  const int32_t max_lines = std::min(
+      skill.attack_count(), static_cast<int32_t>(combat::kMaxAttackHits));
+  if (request.target_count != 1 ||
+      std::cmp_greater(request.hit_count, max_lines)) {
+    return {.result = combat::AttackGateResult::kRefuse,
+            .reason = "more mobs or lines than Defensive Formation strikes"};
+  }
+  const int64_t now_ms = util::SteadyMillis(now);
+  const int64_t interval = constants::kMinDefensiveFormationInterval.count();
+  const int64_t due = user.skill_values().Get(id, kDefensiveFormationDueValue);
+  // A one interval burst absorbs the jitter between two hawk cycles
+  if (now_ms < due - interval) {
+    return {.result = combat::AttackGateResult::kRefuse,
+            .reason = "Defensive Formation faster than the hawk attacks"};
+  }
+  if (!user.SetSkillValue(id, kDefensiveFormationDueValue,
+                          std::max(due, now_ms) + interval)) {
+    return {.result = combat::AttackGateResult::kRefuse,
+            .reason = "no SkillValues slot to pace Defensive Formation"};
+  }
+  return {.result = combat::AttackGateResult::kAllowFree, .reason = {}};
+}
+
+}  // namespace lonems::game::skill

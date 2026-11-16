@@ -459,6 +459,10 @@ class SkillEntry {
   [[nodiscard]] bool mes_to_boss() const { return mes_to_boss_; }
   // info/deadlyAttack (SKILLENTRY +0x154, LoadSkill 0xCCC9F8), no reader
   [[nodiscard]] bool deadly_attack() const { return deadly_attack_; }
+  // info/periodicAttackCount (LoadSkill 0xCCEE6E -> SKILLENTRY +0xFC)
+  [[nodiscard]] int32_t periodic_attack_count() const {
+    return periodic_attack_count_;
+  }
   // normalGauge (SKILLENTRY +140, LoadSkill 0xCC9CE0), no client reader
   [[nodiscard]] int32_t normal_gauge() const { return normal_gauge_; }
   // commandGauge (SKILLENTRY +144): the Morph Gauge of a Dragon Link use
@@ -503,6 +507,7 @@ class SkillEntry {
   int32_t zero_category_index_ = 0;
   int32_t normal_gauge_ = 0;
   int32_t command_gauge_ = 0;
+  int32_t periodic_attack_count_ = 0;
   uint16_t growth_level_quest_ = 0;
   bool pet_passive_ = false;
   bool not_removed_by_dispel_ = false;
