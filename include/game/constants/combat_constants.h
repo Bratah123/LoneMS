@@ -39,6 +39,9 @@ inline constexpr int32_t kHitRangeY = 500;
 // A CP 421 position this far from the server's is ignored for the server's
 inline constexpr int32_t kMobZonePositionSlackX = 150;
 inline constexpr int32_t kMobZonePositionSlackY = 100;
+// How far an attack's target position may trail the server's mob position
+inline constexpr int32_t kAttackTargetDriftX = 150;
+inline constexpr int32_t kAttackTargetDriftY = 100;
 
 // One mob remembers at most this many attackers for the EXP share
 inline constexpr size_t kMaxDamageLogEntries = 32;

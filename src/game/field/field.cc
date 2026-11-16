@@ -728,10 +728,16 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
   // A chain's later targets stand near an earlier one, not near the caster
   std::array<FieldPoint, combat::kMaxAttackTargets> chain_points{};
   size_t chain_count = 0;
-  const auto in_reach = [&](const mob::Mob& mob) {
+  const auto in_reach = [&](const mob::Mob& mob,
+                            const combat::AttackTarget& target) {
     if (dot_area != nullptr) {
-      return dot_area->rect.Contains(FieldPoint{.x = mob.x(), .y = mob.y()},
-                                     constants::kAreaDotRectSlack);
+      // The controller's MobMove trails its mob, so its own view stands near
+      const bool seen_near =
+          std::abs(target.x - mob.x()) <= constants::kAttackTargetDriftX &&
+          std::abs(target.y - mob.y()) <= constants::kAttackTargetDriftY;
+      const FieldPoint at = seen_near ? FieldPoint{.x = target.x, .y = target.y}
+                                      : FieldPoint{.x = mob.x(), .y = mob.y()};
+      return dot_area->rect.Contains(at, constants::kAreaDotRectSlack);
     }
     return std::abs(mob.x() - origin_x) <= reach.x &&
            std::abs(mob.y() - origin_y) <= reach.y;
@@ -770,7 +776,7 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
         mob->GetTemporaryStat(mob::MobStatFlag::kMCounter) != nullptr) {
       counters[counter_count++] = combat::MakeCounterMob(*mob, now);
     }
-    if (!server_atom && !in_reach(*mob) && !in_chain_reach(*mob)) {
+    if (!server_atom && !in_reach(*mob, target) && !in_chain_reach(*mob)) {
       util::LogWarn(
           "[Field {}] {} attack on mob {} skipped: mob at ({}, {}), attack "
           "from ({}, {}), reach ({}, {})",
