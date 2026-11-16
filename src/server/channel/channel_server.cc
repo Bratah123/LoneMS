@@ -177,6 +177,10 @@ ChannelServer::ChannelServer(
       [this](user::User& user, const game::field::ReactorHitResult& hit) {
         RunReactorScript(*this, user, hit);
       });
+  field_manager_.set_on_mob_killed(
+      [this](user::User& user, const int32_t template_id) {
+        RunMobScript(*this, user, template_id);
+      });
   field_manager_.script_engine().set_on_ask_expired(
       [this](user::User& user, const script::ConversationHandle handle) {
         FinishScriptStep(*this, user, handle);

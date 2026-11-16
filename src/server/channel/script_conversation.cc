@@ -667,6 +667,28 @@ void RunReactorScript(ChannelServer& server, user::User& user,
   FinishScriptStep(server, user, *started);
 }
 
+void RunMobScript(ChannelServer& server, user::User& user,
+                  const int32_t template_id) {
+  const game::field::Field* field = user.field();
+  if (field == nullptr) {
+    return;
+  }
+  if (HasOpenConversation(server, user)) {
+    util::LogInfo("[Script] mob {} script not run: {} is in a conversation",
+                  template_id, ConversationOwner(user));
+    return;
+  }
+  user.clear_conversation();
+  script::ConversationStart start = MakeScriptStart(
+      server, script::ScriptType::kMob, std::to_string(template_id), user);
+  start.field = script::Field{.field_id = field->field_id()};
+  const auto started = StartTrackedScript(server, std::move(start));
+  if (!started) {
+    return;
+  }
+  FinishScriptStep(server, user, *started);
+}
+
 bool RunNamedNpcScript(ChannelServer& server, user::User& user,
                        const std::string_view name,
                        const int32_t speaker_template_id) {

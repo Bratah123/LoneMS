@@ -619,6 +619,7 @@ void Field::OnMobDead(const DeadMob& mob,
       }
     }
   }
+  QueueMobScripts(mob.mob_template->template_id(), killers);
   int32_t elite_drop_r = 0;
   if (mob.elite_type == mob::EliteType::kReinforce && mob.elite_grade >= 0 &&
       std::cmp_less(mob.elite_grade, constants::kEliteMobDropBonusR.size())) {
@@ -2157,6 +2158,31 @@ size_t Field::TakePendingReactorScripts(
   std::copy_n(pending_reactor_scripts_.begin(), count, out.begin());
   pending_reactor_script_count_ = 0;
   return count;
+}
+
+size_t Field::TakePendingMobScripts(
+    const std::span<PendingMobScript, kMaxPendingMobScripts> out) {
+  const size_t count = pending_mob_script_count_;
+  std::copy_n(pending_mob_scripts_.begin(), count, out.begin());
+  pending_mob_script_count_ = 0;
+  return count;
+}
+
+void Field::QueueMobScripts(const int32_t template_id,
+                            const std::span<const uint32_t> killers) {
+  if (channel_->script_engine == nullptr ||
+      channel_->script_engine->snapshot().FindMob(template_id) == nullptr) {
+    return;
+  }
+  for (const uint32_t killer : killers) {
+    if (pending_mob_script_count_ == pending_mob_scripts_.size()) {
+      util::LogWarn("[Field {}] Mob {} script dropped, the queue is full",
+                    field_id(), template_id);
+      return;
+    }
+    pending_mob_scripts_[pending_mob_script_count_++] = {
+        .character_id = killer, .template_id = template_id};
+  }
 }
 
 void Field::RunFindItemChecks(const FieldClock::time_point now) {

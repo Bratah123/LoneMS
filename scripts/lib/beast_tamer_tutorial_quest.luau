@@ -287,6 +287,35 @@ function quests.trappedArby(speaker: Npc, user: User)
 	speaker:sayOk("The trap's in pieces! I'm free! Mrrrow, that feels better.")
 end
 
+-- scripts/mob/9390935: the broken trap lights Arby's 59003 bulb
+function quests.catTrapBroken(user: User)
+	local saveCat1 = tutorial.quest.saveCat1
+	if user.fieldId ~= field.trapWoods or user:questState(saveCat1) ~= beastTamer.kStarted then
+		return
+	end
+	if user:questEx(saveCat1, "react1") == tutorial.key.done then
+		return
+	end
+	user:quest(saveCat1):setEx("react1", tutorial.key.done)
+	user:message("You smashed the trap to pieces. Hero style.")
+end
+
+-- scripts/mob/9390931: the fifth Wolf lights Arby's 59005 bulb
+function quests.wolfKilled(user: User)
+	local wolfFight = tutorial.quest.wolfFight
+	if user:questState(wolfFight) ~= beastTamer.kStarted then
+		return
+	end
+	if user:questEx(wolfFight, "mob") == tutorial.key.returnCount then
+		return
+	end
+	if tutorial.kills(user, wolfFight, 0) < tutorial.wolfCount then
+		return
+	end
+	user:quest(wolfFight):setEx("mob", tutorial.key.returnCount)
+	user:message("You beat all five wolves! Talk to Arby.")
+end
+
 local function apSpent(user: User): boolean
 	return user.ap < (user.level - 1) * kLevelUpAp
 end

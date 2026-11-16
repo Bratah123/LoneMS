@@ -138,6 +138,11 @@ struct PendingReactorScript {
   ReactorHitResult hit;
 };
 
+struct PendingMobScript {
+  uint32_t character_id = 0;
+  int32_t template_id = 0;
+};
+
 // A killed mob after it left the pool, for the kill counts and rewards
 struct DeadMob {
   const wz::MobTemplate* mob_template = nullptr;
@@ -380,6 +385,8 @@ class Field {
   // The reactor scripts item drops queued, which the manager runs
   size_t TakePendingReactorScripts(
       std::span<PendingReactorScript, kMaxPendingReactorScripts> out);
+  size_t TakePendingMobScripts(
+      std::span<PendingMobScript, kMaxPendingMobScripts> out);
 
   // A kill: quest kill counts for the killers, then the mob's rewards
   void OnMobDead(const DeadMob& mob, std::span<const uint32_t> killers,
@@ -532,6 +539,7 @@ class Field {
   void InitEliteState();
   // The elite roll of an ordinary kill, the tally of an elite, the boss end
   void OnEliteMobDead(const DeadMob& mob, FieldClock::time_point now);
+  void QueueMobScripts(int32_t template_id, std::span<const uint32_t> killers);
   // Pending elites and boss, the boss deadline and the bonus stage waves
   void UpdateElite(FieldClock::time_point now);
   void SpawnPendingElites();
@@ -653,6 +661,8 @@ class Field {
   std::array<PendingReactorScript, kMaxPendingReactorScripts>
       pending_reactor_scripts_{};
   size_t pending_reactor_script_count_ = 0;
+  std::array<PendingMobScript, kMaxPendingMobScripts> pending_mob_scripts_{};
+  size_t pending_mob_script_count_ = 0;
   FieldClock::time_point empty_since_;
   user::User* mob_status_observer_ = nullptr;
   std::optional<FieldClock::time_point> clock_end_;

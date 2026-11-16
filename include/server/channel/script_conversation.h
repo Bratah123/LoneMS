@@ -61,6 +61,9 @@ void EndDirectionNode(user::User& user, uint8_t node, uint8_t field_key);
 void RunReactorScript(ChannelServer& server, user::User& user,
                       const game::field::ReactorHitResult& hit);
 
+// scripts/mob/<template id>, for one killer of that mob
+void RunMobScript(ChannelServer& server, user::User& user, int32_t template_id);
+
 // The position a runOnPickup item's script gets: the item is in no slot
 inline constexpr int16_t kNoItemPosition = 0;
 
