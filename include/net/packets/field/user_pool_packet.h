@@ -30,6 +30,9 @@ namespace lonems::net::packets::user_pool {
 [[nodiscard]] OutPacket UserSitResult(uint32_t character_id,
                                       int16_t field_seat_id);
 
+// CUserPool::OnUserCommonPacket -> CUser::OnADBoard 0x1433F50, owner too
+[[nodiscard]] OutPacket UserADBoard(const ::lonems::user::User& user);
+
 // CUserRemote::OnSetActivePortableChair 0x1572C40: chair id and message
 [[nodiscard]] OutPacket UserSetActivePortableChair(
     const ::lonems::user::User& user);

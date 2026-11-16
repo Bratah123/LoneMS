@@ -35,6 +35,9 @@ inline constexpr size_t kChatCrowdedRemoteUserCount = 80;
 // is_ignore_chat_limit_field: FIELDTYPE_TYPINGGAME skips TryChat (0x5FBBCD)
 inline constexpr int32_t kIgnoreChatLimitFieldType = 87;
 
+// 0x16B4700 case 34 input limit, CUser::OnADBoard 0x1433F50 cuts at it
+inline constexpr size_t kADBoardMaxLength = 40;
+
 // MEGAPHONE_USE_LEVEL_LIMIT: 0x16B4700 refuses level 10 and below (4528)
 inline constexpr uint8_t kMegaphoneUseLevelLimit = 10;
 // SPEAKER_WORLD_MAX_LENGTH, every megaphone edit's limit (StringPool 316)

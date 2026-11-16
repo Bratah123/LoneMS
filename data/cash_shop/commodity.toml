@@ -312,8 +312,6 @@ commodity = [
   # { sn = 10001238, item = 9101404, count = 1, price = 7740, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 3, refundable = true, on_sale = false },  # unnamed: item 9101404 is a package, which is not supported yet
   # { sn = 10001239, item = 9101405, count = 1, price = 3840, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 3, on_sale = false },  # unnamed: item 9101405 is a package, which is not supported yet
   { sn = 10001254, item = 5021015, count = 1, price = 4600, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, refundable = true, on_sale = false },  # Egg Throwing Star (source: old_commodity)
-  { sn = 10001255, item = 5370000, count = 1, price = 2080, period = 7, priority = 80, gender = "both", class = 0, on_sale = false },  # Chalkboard (source: old_commodity)
-  { sn = 10001256, item = 5370001, count = 1, price = 350, period = 1, priority = 80, gender = "both", class = 3, on_sale = false },  # Chalkboard (source: old_commodity)
   # { sn = 10001257, item = 9101421, count = 1, price = 1500, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 3, refundable = true, on_sale = false },  # unnamed: item 9101421 is a package, which is not supported yet
   # { sn = 10001258, item = 9101422, count = 1, price = 1500, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 3, refundable = true, on_sale = false },  # unnamed: item 9101422 is a package, which is not supported yet
   # { sn = 10001259, item = 9101423, count = 1, price = 1500, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 3, refundable = true, on_sale = false },  # unnamed: item 9101423 is a package, which is not supported yet
@@ -6016,7 +6014,6 @@ commodity = [
   { sn = 40200055, item = 5520001, count = 1, price = 5900, priority = 90, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 2, refundable = true, on_sale = false },  # Platinum Scissors of Karma  (source: old_commodity)
   { sn = 40200056, item = 5510000, count = 5, price = 1000, priority = 90, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, refundable = true, on_sale = false },  # Respawn Token (source: old_commodity)
   { sn = 40200057, item = 5370001, count = 1, price = 350, period = 1, priority = 14, bonus = 1, gender = "both", class = 3, on_sale = false },  # Chalkboard (source: old_commodity)
-  { sn = 40200058, item = 5370002, count = 1, price = 1050, period = 3, priority = 14, gender = "both", class = 3, on_sale = false },  # Chalkboard: 3 Days (source: old_commodity)
   { sn = 40200059, item = 5431001, count = 1, price = 5000, priority = 99, req_level = 13, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 4, on_sale = false },  # Parallel Coupon (source: old_commodity)
   { sn = 40200060, item = 5060003, count = 1, price = 1400, priority = 99, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 4, refundable = true, on_sale = false },  # Peanut Machine (source: old_commodity)
   { sn = 40200061, item = 5060003, count = 1, price = 1400, priority = 98, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 4, refundable = true, on_sale = false },  # Peanut Machine (source: old_commodity)

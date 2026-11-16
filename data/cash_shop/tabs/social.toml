@@ -86,12 +86,15 @@ commodity = [
 ]
 
 # ------------------------------------------------------------
-# Messenger and Social > Other (1)
+# Messenger and Social > Other (4)
 # ------------------------------------------------------------
 [[sub]]
 name = "Other"
 commodity = [
   { sn = 30000181, item = 5040004, price = 5000, period = 30, refundable = false },  # Hyper Teleport Rock
+  { sn = 10001256, item = 5370001, price = 350, period = 1, refundable = false },  # Chalkboard
+  { sn = 40200058, item = 5370002, price = 1050, period = 3, refundable = false },  # Chalkboard: 3 Days
+  { sn = 10001255, item = 5370000, price = 2080, period = 7, refundable = false },  # Chalkboard
 ]
 
 # ------------------------------------------------------------

@@ -185,6 +185,7 @@ struct RemoteUserState {
   std::string portable_chair_msg;
   int32_t chair_rand_effect = 0;
   bool gm_effect = false;
+  // CWvsContext::SetADBoard 0x141FC90, kept by the client across fields
   std::string ad_board;
   RemoteEffects effects;
   int32_t evan_dragon_glide_riding = 0;
@@ -1418,6 +1419,12 @@ class User : public std::enable_shared_from_this<User> {
   // CP 247. LP 61 with the list on a change
   void OnMapTransferRequest(bool add, uint8_t client_type, int32_t field_id,
                             std::chrono::steady_clock::time_point now);
+  // CP 172 type 34. The item stays, it lasts its period
+  void OnADBoardItemUse(int16_t position, int32_t item_id,
+                        std::string_view message,
+                        std::chrono::steady_clock::time_point now);
+  // CP 114, sent by CUserLocal::HandleLButtonClk 0x1509826 on the board
+  void OnADBoardClose();
   // CP 172. The field to warp to, or nullopt after the LP 61 refusal
   [[nodiscard]] std::optional<int32_t> OnHyperTeleportRockUse(
       int16_t position, std::optional<int32_t> target_field, bool by_name,
@@ -2410,6 +2417,7 @@ class User : public std::enable_shared_from_this<User> {
   std::optional<int32_t> active_damage_skin_;
   std::chrono::steady_clock::time_point last_nick_item_change_;
   std::chrono::steady_clock::time_point last_effect_item_change_;
+  std::chrono::steady_clock::time_point last_ad_board_open_;
   std::chrono::steady_clock::time_point last_default_wing_change_;
   // The wing the last LP 544 showed, the job's own after a job change
   int32_t announced_default_wing_ = 0;

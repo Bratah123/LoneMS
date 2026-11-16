@@ -356,6 +356,10 @@ void User::OnEnterField(game::field::Field& field, const uint32_t field_id,
   remote_state_.evan_dragon_glide_riding = 0;
   // CUser::CUser 0x147D67E turns the soul effect on for every new CUser
   remote_state_.soul_effect = true;
+  // CUserLocal::Init 0x152E232 drops the board in a personalShop field
+  if (field.field_template().personal_shop() != 0) {
+    remote_state_.ad_board.clear();
+  }
   damage_replay_.set_next_attack_critical(false);
   // CField::Init reruns ValidateStat, and item options depend on the field
   const util::ScopedFlag entering(entering_field_);
@@ -5650,6 +5654,67 @@ void User::OnMapTransferRequest(
       MapTransferListResult(add ? MapTransferResultType::kRegistered
                                 : MapTransferResultType::kDeleted,
                             client_type, *list, character_data_->records()));
+}
+
+namespace {
+
+// The shortest time between two chalkboard openings of one user
+constexpr auto kADBoardOpenInterval = std::chrono::milliseconds(1000);
+
+}  // namespace
+
+void User::OnADBoardItemUse(const int16_t position, const int32_t item_id,
+                            const std::string_view message,
+                            const std::chrono::steady_clock::time_point now) {
+  const std::string_view refusal = [&] -> std::string_view {
+    if (field_ == nullptr) {
+      return "no field";
+    }
+    if (now - last_ad_board_open_ < kADBoardOpenInterval) {
+      return "throttled";
+    }
+    const game::inventory::InventoryItem* slot =
+        character_data_->inventory(InventoryType::kCash).Find(position);
+    if (slot == nullptr || !game::item::IsADBoardItem(item_id) ||
+        game::item::Base(slot->item).item_id != item_id) {
+      return "not held at that position";
+    }
+    const int64_t now_unix_millis = util::NowUnixMillis();
+    const int64_t date_expire = game::item::Base(slot->item).date_expire;
+    if (date_expire != 0 && date_expire <= now_unix_millis) {
+      return "expired";
+    }
+    if (field_->field_template().personal_shop() != 0) {
+      return "personalShop field";
+    }
+    if (mini_room_sn_ != 0) {
+      return "in a mini room";
+    }
+    if (account().IsChatBlocked(now_unix_millis)) {
+      return "chat blocked";
+    }
+    if (!game::chat::IsValidSpeakerText(message,
+                                        game::chat::kADBoardMaxLength)) {
+      return "bad message";
+    }
+    return {};
+  }();
+  if (!refusal.empty()) {
+    util::LogDebug("[Item] {} chalkboard {} at {} refused: {}", character_id_,
+                   item_id, position, refusal);
+    return;
+  }
+  last_ad_board_open_ = now;
+  remote_state_.ad_board = message;
+  field_->user_pool().Broadcast(net::packets::user_pool::UserADBoard(*this));
+}
+
+void User::OnADBoardClose() {
+  if (field_ == nullptr || remote_state_.ad_board.empty()) {
+    return;
+  }
+  remote_state_.ad_board.clear();
+  field_->user_pool().Broadcast(net::packets::user_pool::UserADBoard(*this));
 }
 
 std::optional<int32_t> User::OnHyperTeleportRockUse(

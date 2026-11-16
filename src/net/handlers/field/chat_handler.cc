@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "command/command.h"
 #include "game/chat/chat.h"
@@ -38,6 +39,11 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserChat) {
                            std::chrono::steady_clock::now());
 }
 
+// CUserLocal::HandleLButtonClk 0x1509826 after ADBoardMouseUp: header only
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserADBoardClose) {
+  client.OnADBoardClose();
+}
+
 // CUIStatusBar::SendGroupMessage 0x12FAF70. Only friends use the recipient ids
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kGroupMessage) {
   [[maybe_unused]] const uint32_t update_time = packet.Decode4();
@@ -67,7 +73,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kGroupMessage) {
       type == net::packets::field::GroupMessageType::kAlliance;
   if (type != net::packets::field::GroupMessageType::kGuild && !alliance) {
     util::LogDebug("[Chat] Group message type {} from {} is not built.",
-                   static_cast<int>(type), client.character_id());
+                   std::to_underlying(type), client.character_id());
     return;
   }
   if (text.size() > (alliance ? game::constants::kAllianceChatMaxLength
@@ -116,7 +122,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kWhisper) {
     if (type != WhisperRequest::kFind &&
         type != WhisperRequest::kFindLocation) {
       util::LogDebug("[Chat] Whisper flag {} from {} is not known.",
-                     static_cast<int>(type), client.character_id());
+                     std::to_underlying(type), client.character_id());
       return;
     }
     const WhisperType reply = type == WhisperRequest::kFind
