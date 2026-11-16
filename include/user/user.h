@@ -1430,6 +1430,13 @@ class User : public std::enable_shared_from_this<User> {
                         std::chrono::steady_clock::time_point now);
   // CP 114, sent by CUserLocal::HandleLButtonClk 0x1509826 on the board
   void OnADBoardClose();
+  // CUserLocal::Init 0x152E232 redraws CWvsContext's board on a channel change
+  [[nodiscard]] std::string TakeADBoard() {
+    return std::exchange(remote_state_.ad_board, {});
+  }
+  void RestoreADBoard(std::string message) {
+    remote_state_.ad_board = std::move(message);
+  }
   // CP 172. The field to warp to, or nullopt after the LP 61 refusal
   [[nodiscard]] std::optional<int32_t> OnHyperTeleportRockUse(
       int16_t position, std::optional<int32_t> target_field, bool by_name,

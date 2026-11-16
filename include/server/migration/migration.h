@@ -10,6 +10,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <variant>
 #include <vector>
@@ -63,6 +64,8 @@ struct CharacterLoad {
   uint32_t summoned_familiar_id = 0;
   // The session values a class registered to outlive a channel or shop move
   game::skill::SkillValues skill_values{};
+  // The chalkboard the client keeps up through a channel move
+  std::string ad_board;
 };
 
 struct CharacterLoading {};

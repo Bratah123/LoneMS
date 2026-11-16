@@ -5710,7 +5710,12 @@ void User::OnADBoardItemUse(const int16_t position, const int32_t item_id,
 }
 
 void User::OnADBoardClose() {
-  if (field_ == nullptr || remote_state_.ad_board.empty()) {
+  if (field_ == nullptr) {
+    return;
+  }
+  if (remote_state_.ad_board.empty()) {
+    // Only LP 442 removes the balloon CWvsContext may still hold
+    socket_->SendPacket(net::packets::user_pool::UserADBoard(*this));
     return;
   }
   remote_state_.ad_board.clear();
