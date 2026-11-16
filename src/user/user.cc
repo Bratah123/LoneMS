@@ -306,7 +306,7 @@ User::User(std::shared_ptr<net::ClientSocket> socket, const uint64_t session,
   LoadSkillCooltimes(now);
   GrantNebuliteFusionSkill();
   DropUnusedBeastTamerLayouts();
-  // CFuncKeyMappedMan::OnInit 0x8BB230 ends in sub_8BB1B0's layout swap
+  // CFuncKeyMappedMan::OnInit 0x8BB230 ends in ApplyBeastTamerLayout 0x8BB1B0
   if (key_mapped_.func_key_mapped_man.beast_tamer_func_key_mapped.allocated()) {
     key_mapped_.func_key_mapped_man.ApplyBeastTamerLayout(
         std::to_underlying(game::skill::GetBeastTamerMode(temporary_stats_)));
@@ -344,6 +344,7 @@ void User::OnEnterField(game::field::Field& field, const uint32_t field_id,
   force_atom_rewards_.Clear();
   non_target_atoms_.Clear();
   explosion_tickets_.Clear();
+  held_area_dots_.Clear();
   attack_origin_.reset();
   // The new CUserLocal starts with +0xD40C and +0xD408 clear
   ex_jablin_granted_ = false;
@@ -1652,6 +1653,7 @@ void User::OnAbilityMassUpRequest(
   socket_->SendPacket(net::packets::wvs_context::StatChanged(
       *character_data_, flags | cs::kAp, ExclRequestAnswer()));
   RunStatChangedEvents(flags | cs::kAp);
+  game::job::RunJobEvent(*this, game::job::JobEvent::kAbilityUp, {});
 }
 
 namespace {

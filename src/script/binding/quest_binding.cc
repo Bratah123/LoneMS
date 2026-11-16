@@ -151,9 +151,9 @@ LONEMS_SCRIPT_METHOD(Quest, forceComplete,
   return args.Return(RunAct(self, args, false, true));
 }
 
-// For a quest whose Quest.wz act cannot run as written. False unless started
+// Sends no act result, so a skipped startNavi quest starts no navigation
 LONEMS_SCRIPT_METHOD(Quest, completeWithoutAct, "(self) -> boolean") {
-  if (GetQuestState(Character(args), self.quest_id) != QuestState::kStarted) {
+  if (GetQuestState(Character(args), self.quest_id) == QuestState::kCompleted) {
     return args.Return(false);
   }
   ConversationUser(args.state()).CompleteQuestWithoutAct(self.quest_id);

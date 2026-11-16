@@ -80,12 +80,16 @@ function quests.saveCat1End(speaker: Npc, user: User, q: Quest)
 		speaker:sayOk("Make room in your #bEtc#k inventory first. I've got something for you to hold.")
 		return
 	end
-	if finish(speaker, q, {
+	if not finish(speaker, q, {
 		say("Phew, free at last! But... oh no. My bell!"),
 		say("I found it caught in a branch over there. Here, hold on to it for me."),
-	}) and not user:hasItem(catBell) then
+	}) then
+		return
+	end
+	if not user:hasItem(catBell) then
 		user:gainItem(catBell)
 	end
+	tutorial.advance(user)
 end
 
 -- 59004 Save the Cat 2, Arby 9390300
@@ -103,9 +107,11 @@ function quests.saveCat2Start(speaker: Npc, user: User, q: Quest)
 end
 
 function quests.saveCat2End(speaker: Npc, user: User, q: Quest)
-	finish(speaker, q, {
+	if finish(speaker, q, {
 		say("My bell! *jingle jingle* Thanks, kid. You're all right."),
-	})
+	}) then
+		tutorial.advance(user)
+	end
 end
 
 -- 59005 Wolf Fight, Arby 9390463
@@ -126,13 +132,19 @@ function quests.wolfFightEnd(speaker: Npc, user: User, q: Quest)
 	end
 end
 
--- 59006 Becoming a Hero..., Arby 9390463
+local function apSpent(user: User): boolean
+	return user.ap < (user.level - 1) * kLevelUpAp
+end
+
+-- 59006 Becoming a Hero..., Arby 9390463. Spending AP later writes ap in beast_tamer_extras.cc
 function quests.becomingHeroStart(speaker: Npc, user: User, q: Quest)
-	offer(speaker, q, {
+	if offer(speaker, q, {
 		me("Whoa, I reached level 2! What does that even mean?"),
 		say("It means you got #bAbility Points#k. Put them into your stats and you get stronger."),
 		say("Press #bS#k and use #bAuto-Assign#k. Then come tell me."),
-	})
+	}) and apSpent(user) then
+		user:quest(tutorial.quest.becomingHero):setEx("ap", tutorial.key.done)
+	end
 end
 
 function quests.becomingHeroEnd(speaker: Npc, user: User, q: Quest)
@@ -151,19 +163,21 @@ end
 
 -- 59008 A Hero's Return to Town, Arby 9390463
 function quests.heroReturnStart(speaker: Npc, user: User, q: Quest)
-	offer(speaker, q, {
+	if offer(speaker, q, {
 		say("I'll round up the rest of the crew. Head back to town and we'll meet you there."),
 		say("Just walk back the way you came. Go on, Bran is waiting to be impressed!"),
-	})
+	}) then
+		tutorial.advance(user)
+	end
 end
 
 -- 59009 Snow Leopard Guardian, Lai
 function quests.snowLeopardStart(speaker: Npc, user: User, q: Quest)
 	if offer(speaker, q, {
 		say("So you are the one Arby chose. I am Lai. Let us make a pact."),
-		say("Press #bShift#k to change modes, then the #bright arrow key#k for my power. Clear out #b5 Kobolds#k."),
+		say("Press #bShift#k to change modes, then the #bright arrow key#k for my power. In my mode, #bCtrl#k strikes with my claws. Clear out #b5 Kobolds#k."),
 	}) then
-		beastTamer.teachMode(user, beastTamer.mode.snowLeopard)
+		tutorial.teachModes(user)
 		tutorial.spawnKobolds(user)
 	end
 end
@@ -172,7 +186,7 @@ function quests.snowLeopardEnd(speaker: Npc, user: User, q: Quest)
 	if finish(speaker, q, {
 		say("Well fought. My power is yours whenever you call on it."),
 	}) then
-		beastTamer.teachMode(user, beastTamer.mode.snowLeopard)
+		tutorial.teachModes(user)
 	end
 end
 
@@ -184,10 +198,13 @@ function quests.restoringHpStart(speaker: Npc, user: User, q: Quest)
 	})
 end
 
+-- 59013's Rotting Kobolds come in the invasion scene, so it follows at once
 function quests.restoringHpEnd(speaker: Npc, user: User, q: Quest)
-	finish(speaker, q, {
+	if finish(speaker, q, {
 		say("Better? Keep the rest. You will need them."),
-	})
+	}) then
+		tutorial.advance(user)
+	end
 end
 
 -- 59013 Snow Leopard Powah, Lai
@@ -201,28 +218,30 @@ function quests.powahStart(speaker: Npc, user: User, q: Quest)
 end
 
 function quests.powahEnd(speaker: Npc, user: User, q: Quest)
-	finish(speaker, q, {
+	if finish(speaker, q, {
 		say("You learn quickly. Still, they keep coming. Something is driving them here."),
-	})
+	}) then
+		tutorial.advance(user)
+	end
 end
 
 -- 59015 Like, Grrr and Stuff, Fort
 function quests.grrrStart(speaker: Npc, user: User, q: Quest)
-	if not offer(speaker, q, {
+	if offer(speaker, q, {
 		say("Lai's quick, sure. But sometimes you just need to hit things REALLY hard."),
-		say("Shift, then the #bleft arrow key#k. That's Bear Mode. Now go smash some kobolds!"),
+		say("Shift, then the #bleft arrow key#k. That's Bear Mode, and #bCtrl#k swings my paw. Now go smash some kobolds!"),
 	}) then
-		return
+		tutorial.teachModes(user)
+		tutorial.advance(user)
+		user:warp(field.fleeScene)
 	end
-	beastTamer.teachMode(user, beastTamer.mode.bear)
-	user:warp(field.fleeScene)
 end
 
 function quests.grrrEnd(speaker: Npc, user: User, q: Quest)
 	if finish(speaker, q, {
 		say("HA! Did you see 'em fly? With me and Lai backing you up, you'll be one stupendous hero."),
 	}) then
-		beastTamer.teachMode(user, beastTamer.mode.bear)
+		tutorial.teachModes(user)
 	end
 end
 
@@ -232,6 +251,7 @@ function quests.liveToFightEnd(speaker: Npc, user: User, q: Quest)
 		say("You made it up. Good. There are too many of them for us tonight."),
 		say("We will wait them out up here."),
 	}) then
+		tutorial.advance(user)
 		user:warp(field.treeScene)
 	end
 end
@@ -250,6 +270,7 @@ function quests.setOutStart(speaker: Npc, user: User, q: Quest)
 	if offer(speaker, q, {
 		say("Everybody's waiting just outside town. Ready for your first real adventure?"),
 	}) then
+		tutorial.advance(user)
 		user:warp(field.farewellWalk)
 	end
 end
@@ -265,6 +286,7 @@ function quests.readingMapsEnd(speaker: Npc, user: User, q: Quest)
 	if finish(speaker:speaker(tutorial.npc.arby), q, {
 		me("Found it! Stump Town, here we come. Maple World is SO big..."),
 	}) then
+		tutorial.advance(user)
 		user:warp(field.departure)
 	end
 end
@@ -317,10 +339,6 @@ function quests.wolfKilled(user: User)
 	user:message("You beat all five wolves! Talk to Arby.")
 end
 
-local function apSpent(user: User): boolean
-	return user.ap < (user.level - 1) * kLevelUpAp
-end
-
 -- al_tuto01 (Arby 9390463): writes the keys 59005 and 59006 end on
 function quests.woodsArby(speaker: Npc, user: User)
 	if user:questState(tutorial.quest.wolfFight) == beastTamer.kStarted then
@@ -350,6 +368,16 @@ function quests.woodsArby(speaker: Npc, user: User)
 end
 
 -- The critters' clicks: a hint, and the way on from 866137000
+-- A click on a line NPC after the step is done moves the user on, the recovery for a refusing portal
+local function moveOn(speaker: Npc, user: User, idle: string)
+	if tutorial.stepExit(user, user.fieldId) ~= nil then
+		speaker:sayOk("You're all done here. Off you go!")
+		tutorial.advance(user)
+		return
+	end
+	speaker:sayOk(idle)
+end
+
 function quests.critter(speaker: Npc, user: User)
 	if user.fieldId == field.outskirtsCritters and user:questState(tutorial.quest.readingMaps) == beastTamer.kCompleted then
 		if speaker:askYesNo("Ready to head for Stump Town?") then
@@ -357,7 +385,20 @@ function quests.critter(speaker: Npc, user: User)
 		end
 		return
 	end
-	speaker:sayOk("We're right behind you, hero. Keep an eye on your quest window.")
+	-- 59019 has no start NPC, so the crew offers it beside the quest window
+	if user.fieldId == field.outskirtsCritters and user:questState(tutorial.quest.setOut) == beastTamer.kCompleted then
+		local readingMaps = user:quest(tutorial.quest.readingMaps)
+		if readingMaps.state == beastTamer.kNotStarted then
+			quests.readingMapsStart(speaker, user, readingMaps)
+			return
+		end
+	end
+	moveOn(speaker, user, "We're right behind you, hero. Keep an eye on your quest window.")
+end
+
+-- Granny Rosanna, Hilga and Bran
+function quests.villager(speaker: Npc, user: User)
+	moveOn(speaker, user, "Run along now, and keep an eye on your quest window.")
 end
 
 return quests

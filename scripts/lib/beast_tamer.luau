@@ -64,10 +64,25 @@ function beastTamer.isBeastTamer(user: User): boolean
 	return user.job == beastTamer.job
 end
 
+-- TryDoingBeastTamerCtrlAttack 0x15056C0 per mode, Skill.wz req level 10 / 10 / 30 / 50
+beastTamer.modeAttack = {
+	bear = 112000000,
+	snowLeopard = 112100000,
+	hawk = 112110003,
+	cat = 112120000,
+}
+
 -- Teaches a mode skill once; the four modes are Skill.wz maxLevel 1
 function beastTamer.teachMode(user: User, skill: number)
 	if user:skillLevel(skill) == 0 then
 		user:teachSkill(skill, 1, 1)
+	end
+end
+
+-- Below its req level no SP can buy a mode's Ctrl attack, so its unlock gives one level
+function beastTamer.teachModeAttack(user: User, skill: number)
+	if user:skillLevel(skill) == 0 then
+		user:teachSkill(skill, 1)
 	end
 end
 

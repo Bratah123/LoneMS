@@ -2,39 +2,29 @@
 
 #include <algorithm>
 #include <array>
-#include <bit>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string_view>
-#include <tuple>
 #include <vector>
 
 #include "game/constants/skill_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_state.h"
 #include "game/field/pool/affected_area_pool.h"
-#include "game/skill/skill_event.h"
 #include "game/stat/basic_stat.h"
 #include "net/packet.h"
 #include "user/user.h"
 #include "util/log.h"
-#include "util/time.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
 
 namespace {
-
-// The area skill's SkillValues while a CP 146 may follow its attack
-constexpr size_t kAreaDotTicketTimeValue = 0;
-constexpr size_t kAreaDotTicketBoxValue = 1;
-constexpr size_t kAreaDotTicketRequestsValue = 2;
-constexpr uint32_t kTicketBoxFieldBits = 16;
-constexpr size_t kTicketBoxFields = 4;
 
 struct AreaDotRequestEntry {
   int32_t skill_id = 0;
@@ -52,36 +42,6 @@ const AreaDotRequestEntry* FindAreaDotRequest(const int32_t skill_id) {
                                               &AreaDotRequestEntry::skill_id);
   return found != table.end() && found->skill_id == skill_id ? &*found
                                                              : nullptr;
-}
-
-[[nodiscard]] int16_t ClampToTicketField(const int32_t value) {
-  return static_cast<int16_t>(
-      std::clamp<int32_t>(value, std::numeric_limits<int16_t>::min(),
-                          std::numeric_limits<int16_t>::max()));
-}
-
-[[nodiscard]] int64_t PackTicketBox(const field::AffectedAreaRect& box) {
-  const std::array<int16_t, kTicketBoxFields> fields = {
-      ClampToTicketField(box.left), ClampToTicketField(box.top),
-      ClampToTicketField(box.right), ClampToTicketField(box.bottom)};
-  uint64_t bits = 0;
-  for (size_t index = 0; index < fields.size(); ++index) {
-    bits |= uint64_t{static_cast<uint16_t>(fields[index])}
-            << (index * kTicketBoxFieldBits);
-  }
-  return std::bit_cast<int64_t>(bits);
-}
-
-[[nodiscard]] field::AffectedAreaRect UnpackTicketBox(const int64_t packed) {
-  const auto bits = std::bit_cast<uint64_t>(packed);
-  const auto coordinate = [bits](const size_t index) {
-    return int32_t{static_cast<int16_t>(
-        static_cast<uint16_t>(bits >> (index * kTicketBoxFieldBits)))};
-  };
-  return field::AffectedAreaRect{.left = coordinate(0),
-                                 .top = coordinate(1),
-                                 .right = coordinate(2),
-                                 .bottom = coordinate(3)};
 }
 
 constexpr size_t kAreaDotRectBytes = 4 * sizeof(int32_t);
@@ -154,6 +114,134 @@ enum class PlacedAreaRect : uint8_t { kPlaced, kSkipped, kRefused };
   return PlacedAreaRect::kPlaced;
 }
 
+void LogAreaDotRefused(const user::User& user, const int32_t skill_id,
+                       const size_t rect_count, const std::string_view reason) {
+  util::LogWarn("[Skill] {} area dot {} with {} rects refused: {}",
+                user.character_id(), skill_id, rect_count, reason);
+}
+
+[[nodiscard]] std::span<const field::AffectedAreaRect> HeldRects(
+    const HeldAreaDotRequests& held, const HeldAreaDotRequest& request) {
+  return std::span(held.rects).subspan(request.first_rect, request.rect_count);
+}
+
+// Keeps the requests keep accepts in order and moves their rects down
+template <typename Keep>
+void KeepHeldAreaDots(HeldAreaDotRequests& held, const Keep& keep) {
+  size_t kept_requests = 0;
+  size_t kept_rects = 0;
+  for (size_t index = 0; index < held.requests.size(); ++index) {
+    HeldAreaDotRequest request = held.requests[index];
+    if (!keep(request)) {
+      continue;
+    }
+    if (request.first_rect != kept_rects) {
+      std::ranges::copy(
+          HeldRects(held, request),
+          held.rects.begin() + static_cast<std::ptrdiff_t>(kept_rects));
+    }
+    request.first_rect = static_cast<uint32_t>(kept_rects);
+    held.requests[kept_requests] = request;
+    ++kept_requests;
+    kept_rects += request.rect_count;
+  }
+  held.requests.resize(kept_requests);
+  held.rects.resize(kept_rects);
+}
+
+void DropExpiredHeldAreaDots(const user::User& user, HeldAreaDotRequests& held,
+                             const std::chrono::steady_clock::time_point now) {
+  if (held.requests.empty() || now - held.requests.front().received <=
+                                   constants::kAreaDotRequestWindow) {
+    return;
+  }
+  KeepHeldAreaDots(held, [&](const HeldAreaDotRequest& request) {
+    if (now - request.received <= constants::kAreaDotRequestWindow) {
+      return true;
+    }
+    LogAreaDotRefused(user, request.skill_id, request.rect_count,
+                      "no accepted attack followed it");
+    return false;
+  });
+}
+
+void PlaceAreaDotRects(user::User& user, field::Field& field,
+                       const AreaDotRequestEntry& entry,
+                       const stat::LearnedSkill& learned,
+                       std::span<const field::AffectedAreaRect> rects,
+                       const field::AffectedAreaRect& box,
+                       const std::chrono::steady_clock::time_point now) {
+  const int32_t skill_id = entry.skill_id;
+  const wz::SkillLevelData data = learned.data();
+  std::array<field::AffectedAreaRect, constants::kMaxAreaDotRects> placed{};
+  size_t placed_count = 0;
+  for (const field::AffectedAreaRect& rect :
+       rects.first(std::min(rects.size(), placed.size()))) {
+    const PlacedAreaRect result =
+        entry.limits.rect_rule == AreaDotRectRule::kFootholdSegment
+            ? PlaceFootholdSegment(rect, box, entry.limits, data,
+                                   placed[placed_count])
+            : PlaceCenterNearBox(rect, box, entry.limits, data,
+                                 placed[placed_count]);
+    if (result == PlacedAreaRect::kRefused) {
+      LogAreaDotRefused(
+          user, skill_id, rects.size(),
+          "a rect larger than the level's lt / rb or away from its box");
+      return;
+    }
+    if (result == PlacedAreaRect::kPlaced) {
+      ++placed_count;
+    }
+  }
+  if (placed_count == 0) {
+    LogAreaDotRefused(user, skill_id, rects.size(),
+                      "no rect crosses the attack's box");
+    return;
+  }
+  uint32_t option = 0;
+  if (entry.limits.option_skill_id != 0) {
+    const stat::LearnedSkill option_skill =
+        user.GetLearnedSkill(entry.limits.option_skill_id);
+    option =
+        option_skill.learned() ? static_cast<uint32_t>(option_skill.level) : 0;
+  }
+  field::AffectedAreaPool& pool = field.affected_area_pool();
+  for (const field::AffectedAreaRect& rect :
+       std::span(placed).first(placed_count)) {
+    while (pool.CountOwned(user.character_id(), skill_id) >=
+           entry.limits.max_own_areas) {
+      const std::optional<field::ObjectId> oldest =
+          pool.FindOldestOwned(user.character_id(), skill_id);
+      if (!oldest) {
+        break;
+      }
+      const field::AffectedArea* old_area = pool.Find(*oldest);
+      if (old_area == nullptr || old_area->created >= now) {
+        break;
+      }
+      pool.Remove(*oldest, false, field.user_pool());
+    }
+    field::AffectedArea area;
+    area.owner_id = user.character_id();
+    area.skill_id = skill_id;
+    area.level = static_cast<uint8_t>(
+        std::clamp(learned.level, 0,
+                   static_cast<int32_t>(std::numeric_limits<uint8_t>::max())));
+    area.rect = rect;
+    area.x = static_cast<int16_t>((int64_t{rect.left} + rect.right) / 2);
+    area.y = static_cast<int16_t>((int64_t{rect.top} + rect.bottom) / 2);
+    area.option = option;
+    area.created = now;
+    area.expires = now + std::chrono::seconds(data.time());
+    if (pool.Create(area, field.user_pool()) == nullptr) {
+      return;
+    }
+  }
+  util::LogDebug("[Skill] {} area dot {} placed {} of {} rects, option {}",
+                 user.character_id(), skill_id, placed_count, rects.size(),
+                 option);
+}
+
 }  // namespace
 
 bool CreateAreaDotRequest::Decode(net::InPacket& packet) {
@@ -174,19 +262,46 @@ bool CreateAreaDotRequest::Decode(net::InPacket& packet) {
   return !packet.failed() && packet.remaining() == dropped_bytes;
 }
 
-void IssueAreaDotTicket(user::User& user, const int32_t area_skill_id,
-                        const field::AffectedAreaRect& box,
-                        const int64_t requests,
-                        const std::chrono::steady_clock::time_point now) {
-  if (requests <= 0) {
+void PlaceHeldAreaDots(user::User& user, const int32_t area_skill_id,
+                       const field::AffectedAreaRect& box,
+                       const size_t requests,
+                       const std::chrono::steady_clock::time_point now) {
+  HeldAreaDotRequests& held = user.held_area_dots();
+  DropExpiredHeldAreaDots(user, held, now);
+  if (std::ranges::none_of(held.requests,
+                           [area_skill_id](const HeldAreaDotRequest& request) {
+                             return request.skill_id == area_skill_id;
+                           })) {
     return;
   }
-  std::ignore = user.SetSkillValue(area_skill_id, kAreaDotTicketTimeValue,
-                                   util::SteadyMillis(now));
-  std::ignore = user.SetSkillValue(area_skill_id, kAreaDotTicketBoxValue,
-                                   PackTicketBox(box));
-  std::ignore =
-      user.SetSkillValue(area_skill_id, kAreaDotTicketRequestsValue, requests);
+  const AreaDotRequestEntry* entry = FindAreaDotRequest(area_skill_id);
+  field::Field* field = user.field();
+  const stat::LearnedSkill learned = user.GetLearnedSkill(area_skill_id);
+  const bool can_place =
+      entry != nullptr && field != nullptr && !user.dead() && learned.learned();
+  size_t placed_requests = 0;
+  for (const HeldAreaDotRequest& request :
+       held.requests | std::views::reverse) {
+    if (request.skill_id != area_skill_id) {
+      continue;
+    }
+    if (!can_place) {
+      LogAreaDotRefused(user, area_skill_id, request.rect_count,
+                        "not alive in a field with the skill learned");
+      continue;
+    }
+    if (placed_requests >= requests) {
+      LogAreaDotRefused(user, area_skill_id, request.rect_count,
+                        "more CP 146s than its attack allows");
+      continue;
+    }
+    ++placed_requests;
+    PlaceAreaDotRects(user, *field, *entry, learned, HeldRects(held, request),
+                      box, now);
+  }
+  KeepHeldAreaDots(held, [area_skill_id](const HeldAreaDotRequest& request) {
+    return request.skill_id != area_skill_id;
+  });
 }
 
 void RegisterAreaDotRequest(const int32_t skill_id,
@@ -209,6 +324,13 @@ bool FreezeAreaDotRequests() {
                      skill_id);
       valid = false;
     }
+    const int32_t option_skill_id = table[i].limits.option_skill_id;
+    if (option_skill_id != 0 &&
+        wz::SkillInfo::Get().GetSkill(option_skill_id) == nullptr) {
+      util::LogError("[Skill] area dot {} option skill {}, not in Skill.wz",
+                     skill_id, option_skill_id);
+      valid = false;
+    }
   }
   table.shrink_to_fit();
   util::LogInfo("[Skill] {} area dot requests registered", table.size());
@@ -219,101 +341,43 @@ void OnUserCreateAreaDotRequest(
     user::User& user, const CreateAreaDotRequest& request,
     const std::chrono::steady_clock::time_point now) {
   const auto refuse = [&](const std::string_view reason) {
-    util::LogWarn("[Skill] {} area dot {} with {} rects refused: {}",
-                  user.character_id(), request.skill_id, request.rect_count,
-                  reason);
+    LogAreaDotRefused(user, request.skill_id, request.rect_count, reason);
   };
-  field::Field* field = user.field();
-  if (field == nullptr || user.dead()) {
+  if (user.field() == nullptr || user.dead()) {
     refuse("not alive in a field");
     return;
   }
-  const AreaDotRequestEntry* entry = FindAreaDotRequest(request.skill_id);
-  if (entry == nullptr) {
+  if (FindAreaDotRequest(request.skill_id) == nullptr) {
     refuse("no skill creates its area with CP 146");
     return;
   }
-  const int32_t skill_id = request.skill_id;
-  const stat::LearnedSkill learned = user.GetLearnedSkill(skill_id);
-  if (!learned.learned()) {
+  if (!user.GetLearnedSkill(request.skill_id).learned()) {
     refuse("not learned");
-    return;
-  }
-  const SkillValues& values = user.skill_values();
-  const int64_t attack_at = values.Get(skill_id, kAreaDotTicketTimeValue);
-  const int64_t requests_left =
-      values.Get(skill_id, kAreaDotTicketRequestsValue);
-  if (attack_at == 0 || requests_left <= 0 ||
-      util::SteadyMillis(now) - attack_at >
-          constants::kAreaDotRequestWindow.count()) {
-    refuse("no attack hit just before");
     return;
   }
   if (request.rect_count == 0) {
     refuse("no rect");
     return;
   }
-  const wz::SkillLevelData data = learned.data();
-  const field::AffectedAreaRect box =
-      UnpackTicketBox(values.Get(skill_id, kAreaDotTicketBoxValue));
-  std::array<field::AffectedAreaRect, constants::kMaxAreaDotRects> placed{};
-  size_t placed_count = 0;
-  for (const field::AffectedAreaRect& rect : request.rect_list()) {
-    const PlacedAreaRect result =
-        entry->limits.rect_rule == AreaDotRectRule::kFootholdSegment
-            ? PlaceFootholdSegment(rect, box, entry->limits, data,
-                                   placed[placed_count])
-            : PlaceCenterNearBox(rect, box, entry->limits, data,
-                                 placed[placed_count]);
-    if (result == PlacedAreaRect::kRefused) {
-      refuse("a rect larger than the level's lt / rb or away from its box");
-      return;
-    }
-    if (result == PlacedAreaRect::kPlaced) {
-      ++placed_count;
-    }
-  }
-  if (placed_count == 0) {
-    refuse("no rect crosses the attack's box");
+  HeldAreaDotRequests& held = user.held_area_dots();
+  DropExpiredHeldAreaDots(user, held, now);
+  if (held.requests.size() >= constants::kMaxHeldAreaDotRequests ||
+      held.rects.size() + request.rect_count >
+          constants::kMaxHeldAreaDotRects) {
+    refuse("too many held before their attack");
     return;
   }
-  if (requests_left > 1) {
-    std::ignore = user.SetSkillValue(skill_id, kAreaDotTicketRequestsValue,
-                                     requests_left - 1);
-  } else {
-    user.ClearSkillValues(skill_id);
+  if (held.requests.capacity() == 0) {
+    held.requests.reserve(constants::kMaxHeldAreaDotRequests);
+    held.rects.reserve(constants::kMaxHeldAreaDotRects);
   }
-  field::AffectedAreaPool& pool = field->affected_area_pool();
-  for (const field::AffectedAreaRect& rect :
-       std::span(placed).first(placed_count)) {
-    while (pool.CountOwned(user.character_id(), skill_id) >=
-           entry->limits.max_own_areas) {
-      const std::optional<field::ObjectId> oldest =
-          pool.FindOldestOwned(user.character_id(), skill_id);
-      if (!oldest) {
-        break;
-      }
-      const field::AffectedArea* old_area = pool.Find(*oldest);
-      if (old_area == nullptr || old_area->created >= now) {
-        break;
-      }
-      pool.Remove(*oldest, false, field->user_pool());
-    }
-    field::AffectedArea area;
-    area.owner_id = user.character_id();
-    area.skill_id = skill_id;
-    area.level = static_cast<uint8_t>(
-        std::clamp(learned.level, 0,
-                   static_cast<int32_t>(std::numeric_limits<uint8_t>::max())));
-    area.rect = rect;
-    area.x = static_cast<int16_t>((int64_t{rect.left} + rect.right) / 2);
-    area.y = static_cast<int16_t>((int64_t{rect.top} + rect.bottom) / 2);
-    area.created = now;
-    area.expires = now + std::chrono::seconds(data.time());
-    if (pool.Create(area, field->user_pool()) == nullptr) {
-      return;
-    }
-  }
+  held.requests.push_back(HeldAreaDotRequest{
+      .skill_id = request.skill_id,
+      .first_rect = static_cast<uint32_t>(held.rects.size()),
+      .rect_count = static_cast<uint32_t>(request.rect_count),
+      .received = now});
+  const std::span<const field::AffectedAreaRect> rects = request.rect_list();
+  held.rects.insert(held.rects.end(), rects.begin(), rects.end());
 }
 
 }  // namespace lonems::game::skill

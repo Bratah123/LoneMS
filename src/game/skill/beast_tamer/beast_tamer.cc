@@ -32,10 +32,10 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-// sub_12331D0: roots every mode may cast from
+// is_beast_tamer_skill_enabled_in_mode 0x12331D0: roots any mode allows
 constexpr auto kModeFreeRoots =
     std::to_array<int32_t>({11000, 8000, 8001, 9500});
-// sub_12331D0: the two hypers of root 11212 every mode may cast
+// is_beast_tamer_skill_enabled_in_mode 0x12331D0: two hypers any mode casts
 constexpr SkillId kModeFreeHyperFirst = SkillId::kBeastTamer4GroupBearBlaster;
 constexpr SkillId kModeFreeHyperLast = SkillId::kBeastTamer4TeamRoar;
 // DoActiveSkill 0x154CD41: in mode 3 these two need the Hawk's Fly
@@ -248,7 +248,7 @@ LONEMS_SKILL_EVENT(SkillId::kBeastTamerJrCatMode,
   OnModeEnded(user, skill, event);
 }
 
-// DoActiveSkill 0x154CCEC runs sub_12331D0 for every skill of a Beast Tamer
+// DoActiveSkill 0x154CD31 runs is_beast_tamer_skill_enabled_in_mode
 LONEMS_JOB_SKILL_GATE(JobScope::Predicate(&job::IsBeastTamerJob)) {
   if (skill_id == 0) {
     return std::nullopt;

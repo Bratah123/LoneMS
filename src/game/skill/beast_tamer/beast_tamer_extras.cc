@@ -4,7 +4,6 @@
 #include <array>
 #include <charconv>
 #include <chrono>
-#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <limits>
@@ -22,6 +21,7 @@
 #include "game/inventory/inventory_change.h"
 #include "game/job/job.h"
 #include "game/job/job_event.h"
+#include "game/quest/quest_demand.h"
 #include "game/skill/beast_tamer/beast_tamer.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
@@ -64,6 +64,11 @@ constexpr int64_t kGrowthSpurtNoExp = 0;
 // An int64 as a decimal string, sign included
 constexpr size_t kGrowthSpurtValueChars = 20;
 
+// Quest.wz 59006 Becoming a Hero..., the tutorial's AP lesson
+constexpr uint16_t kBecomingHeroQuestId = 59006;
+// The 59006 Check.img end infoex key and value, AP spent
+constexpr std::string_view kBecomingHeroKey = "ap";
+constexpr std::string_view kBecomingHeroDone = "1";
 // Quest.wz 59330-59333 autoStart on one QuestEx 59334 key = 1 each
 constexpr uint16_t kChannelingMedalQuestId = 59334;
 // The 59330-59333 Check.img infoex value
@@ -120,7 +125,7 @@ bool IsEarTailQuestExSet(const std::string_view value) {
   return number != 0;
 }
 
-// sub_8ED420: the growthInfo of 110000513, read once from Skill.wz
+// SKILLGROWTHINFO_Load 0x8ED420: 110000513's Skill.wz growthInfo, read once
 struct GrowthSpurtInfo {
   uint16_t level_quest = 0;
   uint16_t exp_quest = 0;
@@ -150,7 +155,7 @@ uint16_t GrowthSpurtQuest(const wz::WzProperty node,
 
 GrowthSpurtInfo LoadGrowthSpurtInfo() {
   GrowthSpurtInfo info;
-  const int32_t skill_id = SkillIdValue(SkillId::kBeastTamerJrGrowthSpurt);
+  constexpr int32_t skill_id = SkillIdValue(SkillId::kBeastTamerJrGrowthSpurt);
   const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(skill_id);
   const wz::WzPackage* skill_wz = wz::GameData::Get().package("Skill.wz");
   if (entry == nullptr || skill_wz == nullptr) {
@@ -376,8 +381,8 @@ void ToggleBeastTamerEarTail(user::User& user, const int32_t item_id,
 }
 
 // 0x14B55D0 blinks the 59320 bulb when a step's coin count rises
-LONEMS_JOB_EVENT(job::JobScope::Predicate(&IsGuardianBlessingsJob),
-                 job::JobEvent::kLevelUp) {
+LONEMS_JOB_EVENT(JobScope::Predicate(&IsGuardianBlessingsJob),
+                 JobEvent::kLevelUp) {
   if (!IsLevelUpIncentiveJob(user.character_data().character_stat().job)) {
     return;
   }
@@ -398,8 +403,8 @@ LONEMS_JOB_EVENT(job::JobScope::Predicate(&IsGuardianBlessingsJob),
 }
 
 // Runs after IncExp's level-ups, so a level-up opens QR 59343 here
-LONEMS_JOB_EVENT(job::JobScope::Predicate(&IsGuardianBlessingsJob),
-                 job::JobEvent::kExpGained) {
+LONEMS_JOB_EVENT(JobScope::Predicate(&IsGuardianBlessingsJob),
+                 JobEvent::kExpGained) {
   GainGrowthSpurtExp(user, event.exp_gained);
 }
 
@@ -407,6 +412,18 @@ LONEMS_JOB_EVENT(job::JobScope::Predicate(&IsGuardianBlessingsJob),
 LONEMS_JOB_EVENT(job::JobScope::Predicate(&IsGuardianBlessingsJob),
                  job::JobEvent::kEnterField) {
   static_cast<void>(StartGrowthSpurt(user, GetGrowthSpurtInfo()));
+}
+
+LONEMS_JOB_EVENT(job::JobScope::Predicate(&IsGuardianBlessingsJob),
+                 job::JobEvent::kAbilityUp) {
+  const character::CharacterData& character = user.character_data();
+  if (quest::GetQuestState(character, kBecomingHeroQuestId) !=
+          quest::QuestState::kPerform ||
+      character.GetQuestEx(kBecomingHeroQuestId, kBecomingHeroKey) ==
+          kBecomingHeroDone) {
+    return;
+  }
+  user.SetQuestEx(kBecomingHeroQuestId, kBecomingHeroKey, kBecomingHeroDone);
 }
 
 LONEMS_BEAST_MODE_CHANGED() {

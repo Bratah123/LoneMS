@@ -62,9 +62,8 @@ void StunDeepBreathTargets(const user::User& user,
 
 }  // namespace
 
-void IssueBeastAreaDotTicket(user::User& user,
-                             const combat::AttackRequest& request,
-                             const int32_t area_skill_id) {
+void PlaceBeastAreaDots(user::User& user, const combat::AttackRequest& request,
+                        const int32_t area_skill_id) {
   const stat::LearnedSkill area = user.GetLearnedSkill(area_skill_id);
   if (request.area_dot || !area.learned()) {
     return;
@@ -79,17 +78,20 @@ void IssueBeastAreaDotTicket(user::User& user,
   if (!box) {
     return;
   }
-  IssueAreaDotTicket(user, area_skill_id, *box, kBeastAreaDotRequestsPerAttack,
-                     std::chrono::steady_clock::now());
+  PlaceHeldAreaDots(user, area_skill_id, *box, kBeastAreaDotRequestsPerAttack,
+                    std::chrono::steady_clock::now());
 }
 
-LONEMS_AREA_DOT_REQUEST(SkillId::kBeastTamerMajesticTrumpet,
-                        {.max_own_areas = constants::kMaxOwnAreaDots,
-                         .rect_rule = AreaDotRectRule::kFootholdSegment});
+// MakeAffectedAreaLayer 0x4C4CC7 draws 112000020's tile when +0x74 is set
+LONEMS_AREA_DOT_REQUEST(
+    SkillId::kBeastTamerMajesticTrumpet,
+    {.max_own_areas = constants::kMaxOwnAreaDots,
+     .rect_rule = AreaDotRectRule::kFootholdSegment,
+     .option_skill_id = SkillIdValue(SkillId::kBeastTamerBillowingTrumpet)});
 
-// TryDoingMagicAttack 0x15024AB sends CP 146 (0x149E800) after the CP 107
+// TryDoingMagicAttack 0x15024AB sends CP 146 (0x149E800) before the CP 107
 LONEMS_ATTACK_HANDLER(SkillId::kBeastTamerMajesticTrumpet) {
-  IssueBeastAreaDotTicket(user, request, request.skill_id);
+  PlaceBeastAreaDots(user, request, request.skill_id);
 }
 
 // info mes stun: time s on a mob, hcProp percent for hcTime s on a boss

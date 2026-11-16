@@ -14,9 +14,8 @@ struct AttackRequest;
 namespace lonems::game::skill {
 
 // SendCreateAreaDotRequest 0x149E800: one CP 146 in the level's moved lt / rb
-void IssueBeastAreaDotTicket(user::User& user,
-                             const combat::AttackRequest& request,
-                             int32_t area_skill_id);
+void PlaceBeastAreaDots(user::User& user, const combat::AttackRequest& request,
+                        int32_t area_skill_id);
 
 }  // namespace lonems::game::skill
 

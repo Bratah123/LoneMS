@@ -2,6 +2,7 @@
 -- The Beast Tamer tutorial in Arboren: 866100000-866138000, quests 59000-59020
 local beastTamer = require("lib/beast_tamer")
 local direction = require("lib/direction")
+local skip = require("lib/beast_tamer_tutorial_skip")
 
 local tutorial = {}
 
@@ -104,6 +105,10 @@ local courseDone = "2"
 
 -- quest_progress.cc keeps each demand mob's kills as 3 digits
 local kMobCountDigits = 3
+-- How long the far branches stay in view before the vines carry the user back up
+local kCourseReturnMs = 1500
+-- ps00_866131000, the Up-key portal at the tree top
+local kCourseEndPortal = "ps00"
 
 type Spawn = {
 	quest: number,
@@ -293,19 +298,26 @@ function tutorial.spawnCatTrap(user: User)
 	spawnTrap(user)
 end
 
-function tutorial.spawnWolves(user: User)
+-- A quest taken where its mobs are not goes on to their field, whose script spawns them
+local function spawnFor(user: User, spawn: Spawn)
+	if user.fieldId ~= spawn.field then
+		tutorial.advance(user)
+		return
+	end
 	tutorial.enterCopy(user)
-	spawnShort(user, wolves)
+	spawnShort(user, spawn)
+end
+
+function tutorial.spawnWolves(user: User)
+	spawnFor(user, wolves)
 end
 
 function tutorial.spawnKobolds(user: User)
-	tutorial.enterCopy(user)
-	spawnShort(user, kobolds)
+	spawnFor(user, kobolds)
 end
 
 function tutorial.spawnRottingKobolds(user: User)
-	tutorial.enterCopy(user)
-	spawnShort(user, rottingKobolds)
+	spawnFor(user, rottingKobolds)
 end
 
 -- The playable field the quest state belongs to, nil once 59019 is done
@@ -381,13 +393,27 @@ function tutorial.goHome(user: User)
 	enter(user, tutorial.home(user) or beastTamer.field.stumpTown)
 end
 
+-- A taken guardian quest teaches its mode and the mode's Ctrl attack
+function tutorial.teachModes(user: User)
+	if state(user, quest.snowLeopard) >= kStarted then
+		beastTamer.teachMode(user, beastTamer.mode.snowLeopard)
+		beastTamer.teachModeAttack(user, beastTamer.modeAttack.snowLeopard)
+	end
+	if state(user, quest.grrr) >= kStarted then
+		beastTamer.teachMode(user, beastTamer.mode.bear)
+		beastTamer.teachModeAttack(user, beastTamer.modeAttack.bear)
+	end
+end
+
 -- Keeps a Beast Tamer on its step. True when this field is the step
 local function enterStep(user: User, fieldId: number): boolean
 	if not beastTamer.isBeastTamer(user) then
 		return false
 	end
+	skip.toHenesys(user)
 	local target = tutorial.home(user)
 	if target == fieldId then
+		tutorial.teachModes(user)
 		tutorial.enterCopy(user)
 		return true
 	end
@@ -441,6 +467,14 @@ function tutorial.stepExit(user: User, fieldId: number): number?
 		return steps[index].exit
 	end
 	return nil
+end
+
+-- After a quest change: once the user's step is done, on through its exit scene
+function tutorial.advance(user: User)
+	local exit = tutorial.stepExit(user, user.fieldId)
+	if exit ~= nil then
+		enter(user, exit)
+	end
 end
 
 -- q59000_tuto (866101000): Granny's scolding, until 59000 is taken
@@ -514,8 +548,11 @@ function tutorial.treeCourse(user: User)
 	end
 	spawnBramblevines(user)
 	spawnBramblevineWall(user)
-	if ex(user, quest.course, "fly") ~= courseTurn then
-		user:message("Drop down and leap across to the far branches, then find your way back up the tree.")
+	local fly = ex(user, quest.course, "fly")
+	if fly == courseTurn then
+		user:message("Press Up at the top of the tree to rest.")
+	elseif fly ~= courseDone then
+		user:message("Drop down from the tree and leap across to the far branches.")
 	end
 end
 
@@ -550,8 +587,11 @@ function tutorial.courseTurn(user: User)
 	local fly = ex(user, quest.course, "fly")
 	if fly ~= courseTurn and fly ~= courseDone then
 		user:quest(quest.course):setEx("fly", courseTurn)
-		user:message("You made it to the far branches! Now get back up the big tree.")
+		user:message("You made it to the far branches! Lai pulls you back up the vines. Press Up at the top.")
+		user:delay(kCourseReturnMs)
 	end
+	-- Only a fall onto co12 leads back up, so the far branches carry the user to ps00
+	user:warp(field.treeCourse, kCourseEndPortal)
 end
 
 -- ps00_866131000: back at the tree top after the far branches ends the run

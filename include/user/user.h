@@ -55,6 +55,7 @@
 #include "game/reward_box/reward_box.h"
 #include "game/rune_stone/rune_stone.h"
 #include "game/shop/shop.h"
+#include "game/skill/area_dot_request.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
@@ -416,6 +417,10 @@ class User : public std::enable_shared_from_this<User> {
   // Hook values the client keeps in CWvsContext members no packet carries
   [[nodiscard]] const game::skill::SkillValues& skill_values() const {
     return skill_values_;
+  }
+  // The CP 146s whose attack has not come yet, empty in every new field
+  [[nodiscard]] game::skill::HeldAreaDotRequests& held_area_dots() {
+    return held_area_dots_;
   }
   // False when full. A skill's first or last value rebuilds the subscriptions
   bool SetSkillValue(int32_t skill_id, size_t index, int64_t value);
@@ -2294,6 +2299,7 @@ class User : public std::enable_shared_from_this<User> {
   // The CP 229 skill being applied, whose entries take nBuffTimeR
   int32_t casting_skill_id_ = 0;
   game::skill::SkillValues skill_values_;
+  game::skill::HeldAreaDotRequests held_area_dots_;
   std::array<game::combat::FreshMobStatus,
              game::constants::kMaxFreshMobStatuses>
       fresh_mob_statuses_;

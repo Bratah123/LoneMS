@@ -66,15 +66,15 @@ LONEMS_AREA_DOT_REQUEST(SkillId::kBeastTamer2ThunderTrail,
                         {.max_own_areas = constants::kMaxOwnAreaDots,
                          .rect_rule = AreaDotRectRule::kFootholdSegment});
 
-// TryDoingMeleeAttack 0x14E9989 calls SendCreateAreaDotRequest after a dash
+// TryDoingMeleeAttack 0x14E9989 sends the dash's CP 146 before its CP 105
 LONEMS_ATTACK_HANDLER(SkillId::kBeastTamer2ThunderDash) {
-  IssueBeastAreaDotTicket(user, request,
-                          SkillIdValue(SkillId::kBeastTamer2ThunderTrail));
+  PlaceBeastAreaDots(user, request,
+                     SkillIdValue(SkillId::kBeastTamer2ThunderTrail));
 }
 
 LONEMS_ATTACK_HANDLER(SkillId::kBeastTamer2AdvancedThunderDash) {
-  IssueBeastAreaDotTicket(user, request,
-                          SkillIdValue(SkillId::kBeastTamer2ThunderTrail));
+  PlaceBeastAreaDots(user, request,
+                     SkillIdValue(SkillId::kBeastTamer2ThunderTrail));
 }
 
 // DoActiveAddAttackAfterSkill 0x1557640 sends 112100006 with no cost check

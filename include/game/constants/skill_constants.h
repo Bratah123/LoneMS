@@ -91,9 +91,13 @@ inline constexpr int32_t kMaxIceStacks = 5;
 inline constexpr std::chrono::milliseconds kFlameHazeMistWindow{1500};
 // How far a forced Poison Mist point may lie from the user or a hit mob
 inline constexpr int32_t kForcedMistSlack = 200;
-// The most area rects one CP 146 may create
-inline constexpr size_t kMaxAreaDotRects = 8;
-// A CP 146 counts only this soon after the attack it follows
+// The most rects one CP 146 may create, one per foothold segment in range
+inline constexpr size_t kMaxAreaDotRects = 32;
+// Ignite sends one CP 146 per target, which kMaxMobCount caps at 15
+inline constexpr size_t kMaxHeldAreaDotRequests = 15;
+// The rects all held CP 146s of a user may carry together
+inline constexpr size_t kMaxHeldAreaDotRects = 64;
+// A held CP 146 counts only this soon before the attack sent after it
 inline constexpr std::chrono::milliseconds kAreaDotRequestWindow{1500};
 // How far a CP 146 rect may lie outside its attack's box
 inline constexpr int32_t kAreaDotRequestRectSlack = 120;

@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <optional>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "game/job/job.h"
@@ -21,7 +22,7 @@ struct JobEventEntry {
   JobEventHook hook;
 };
 
-constexpr size_t kJobEventCount = static_cast<size_t>(JobEvent::kCount);
+constexpr size_t kJobEventCount = std::to_underlying(JobEvent::kCount);
 // Events no server code runs yet: a hook on one would never be called
 constexpr auto kJobEventsWithoutCaller =
     std::to_array<JobEvent>({JobEvent::kCharacterCreated});
@@ -75,6 +76,8 @@ std::string_view JobEventName(const JobEvent event) {
       return "kDeath";
     case JobEvent::kExpGained:
       return "kExpGained";
+    case JobEvent::kAbilityUp:
+      return "kAbilityUp";
     case JobEvent::kCount:
       break;
   }
@@ -102,7 +105,7 @@ void RegisterJobEvent(const JobScope scope, const JobEvent event,
   if (event >= JobEvent::kCount) {
     return;
   }
-  JobEventHooks()[static_cast<size_t>(event)].push_back(
+  JobEventHooks()[std::to_underlying(event)].push_back(
       {.scope = scope, .hook = hook});
 }
 
@@ -148,7 +151,7 @@ void RunJobEvent(user::User& user, const JobEvent event,
   }
   const int32_t job = user.character_data().character_stat().job;
   for (const JobEventEntry& entry :
-       JobEventHooks()[static_cast<size_t>(event)]) {
+       JobEventHooks()[std::to_underlying(event)]) {
     if (entry.scope.Matches(job)) {
       entry.hook(user, data);
     }

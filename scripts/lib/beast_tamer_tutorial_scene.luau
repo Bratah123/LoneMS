@@ -1,6 +1,7 @@
 --!strict
 -- The Beast Tamer tutorial's scene fields and the portals that lead into them
 local beastTamer = require("lib/beast_tamer")
+local skip = require("lib/beast_tamer_tutorial_skip")
 local tutorial = require("lib/beast_tamer_tutorial")
 
 local scene = {}
@@ -159,6 +160,7 @@ function scene.play(user: User, fieldId: number)
 	if rule == nil or not beastTamer.isBeastTamer(user) then
 		return
 	end
+	skip.toHenesys(user)
 	if home(user) ~= rule.target then
 		goHome(user)
 	end

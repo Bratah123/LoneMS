@@ -3,5 +3,14 @@
 local scene = require("lib/beast_tamer_tutorial_scene")
 local tutorial = require("lib/beast_tamer_tutorial")
 
-local freed = user:questEx(tutorial.quest.saveCat1, "react1") == tutorial.key.done
-scene.leave(user, user.fieldId, if freed then "Arby is free. Talk to Arby first!" else "Get Arby out of that trap first!")
+local function hint(): string
+	if user:questState(tutorial.quest.saveCat1) == 0 then
+		return "Talk to the trapped Arby first."
+	end
+	if user:questEx(tutorial.quest.saveCat1, "react1") == tutorial.key.done then
+		return "Arby is free. Talk to Arby first!"
+	end
+	return "Press Ctrl to break the trap around Arby."
+end
+
+scene.leave(user, user.fieldId, hint())

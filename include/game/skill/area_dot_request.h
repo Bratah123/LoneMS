@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <vector>
 
 #include "game/constants/skill_constants.h"
 #include "game/field/pool/affected_area_pool.h"
@@ -18,7 +19,7 @@ class User;
 
 namespace lonems::game::skill {
 
-// CP 146 from TryDoingMagicAttack 0x14FAE10 and SendCreateAreaDotRequest
+// CP 146, which TryDoingMagicAttack 0x14FAE10 sends before its CP 107
 struct CreateAreaDotRequest {
   int32_t skill_id = 0;
   // ATTACKINFO +20, the delay of the target that rolled the area
@@ -49,19 +50,39 @@ struct AreaDotRequestLimits {
   int32_t side_slack = constants::kAreaDotRequestRectSlack;
   // How far the rule lets a rect lie above or below the box
   int32_t height_slack = constants::kAreaDotRequestRectSlack;
+  // LP 846 option, AFFECTEDAREA+0x74: this skill's level, 0 for none
+  int32_t option_skill_id = 0;
 };
 
-// The area skill's SkillValues 0-2: the attack time, the box, requests left
-void IssueAreaDotTicket(user::User& user, int32_t area_skill_id,
-                        const field::AffectedAreaRect& box, int64_t requests,
-                        std::chrono::steady_clock::time_point now);
+// A CP 146 waiting for the attack sent after it, its rects in the shared list
+struct HeldAreaDotRequest {
+  int32_t skill_id = 0;
+  uint32_t first_rect = 0;
+  uint32_t rect_count = 0;
+  std::chrono::steady_clock::time_point received;
+};
+
+struct HeldAreaDotRequests {
+  std::vector<HeldAreaDotRequest> requests;
+  std::vector<field::AffectedAreaRect> rects;
+
+  void Clear() {
+    requests.clear();
+    rects.clear();
+  }
+};
+
+// The newest held CP 146s of the skill, at most requests, against the box
+void PlaceHeldAreaDots(user::User& user, int32_t area_skill_id,
+                       const field::AffectedAreaRect& box, size_t requests,
+                       std::chrono::steady_clock::time_point now);
 
 // Static init only, before FreezeSkillHandlers
 void RegisterAreaDotRequest(int32_t skill_id, AreaDotRequestLimits limits);
 // Sorts the table. False on a duplicate or an id Skill.wz lacks
 [[nodiscard]] bool FreezeAreaDotRequests();
 
-// One LP 846 per accepted rect. Not exclusive, no reply
+// Holds it for PlaceHeldAreaDots. Not exclusive, no reply
 void OnUserCreateAreaDotRequest(user::User& user,
                                 const CreateAreaDotRequest& request,
                                 std::chrono::steady_clock::time_point now);

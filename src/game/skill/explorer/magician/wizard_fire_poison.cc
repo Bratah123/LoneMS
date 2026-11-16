@@ -240,12 +240,13 @@ LONEMS_SKILL_EVENT(SkillId::kWizardFirePoisonIgnite,
   if (hits == 0) {
     return;
   }
-  IssueAreaDotTicket(user, skill.skill_id(),
-                     field::AffectedAreaRect{.left = box.left,
-                                             .top = box.top,
-                                             .right = box.right,
-                                             .bottom = box.bottom},
-                     hits, std::chrono::steady_clock::now());
+  PlaceHeldAreaDots(user, skill.skill_id(),
+                    field::AffectedAreaRect{.left = box.left,
+                                            .top = box.top,
+                                            .right = box.right,
+                                            .bottom = box.bottom},
+                    static_cast<size_t>(hits),
+                    std::chrono::steady_clock::now());
 }
 
 // Its text: x percent per own burn on a mob in range, up to y burns
