@@ -84,6 +84,18 @@ local mob = {
 	bramblevineWall = 9390937,
 }
 
+local kSharedInstance = 0
+
+-- Steps that spawn quest mobs or a wall: each player gets a private copy
+local soloEvents: { [number]: string } = {
+	[field.trapWoods] = "bt_tutorial_trap",
+	[field.wolfWoods] = "bt_tutorial_wolves",
+	[field.laiTown] = "bt_tutorial_lai",
+	[field.powahTown] = "bt_tutorial_powah",
+	[field.koboldTown] = "bt_tutorial_kobolds",
+	[field.treeCourse] = "bt_tutorial_tree",
+}
+
 -- Quest.wz infoex values the end demands read
 local keyDone = "1"
 local returnCount = "5"
@@ -208,8 +220,31 @@ function tutorial.finish(speaker: Npc, q: Quest, lines: { Page }): boolean
 	return true
 end
 
+-- Quest mobs spawn only in a private copy, never in the shared field
+local function inCopy(user: User): boolean
+	return user.instanceId ~= kSharedInstance
+end
+
+-- Into the field, through a fresh private copy when it is a solo step
+local function enter(user: User, fieldId: number)
+	local event = soloEvents[fieldId]
+	if event ~= nil then
+		user:createInstance(event, fieldId)
+	else
+		user:warp(fieldId)
+	end
+end
+
+-- From the shared field of a solo step into the user's own copy
+function tutorial.enterCopy(user: User)
+	local event = soloEvents[user.fieldId]
+	if event ~= nil and not inCopy(user) then
+		user:createInstance(event, user.fieldId)
+	end
+end
+
 local function spawnShort(user: User, spawn: Spawn)
-	if user.fieldId ~= spawn.field or state(user, spawn.quest) ~= kStarted then
+	if user.fieldId ~= spawn.field or not inCopy(user) or state(user, spawn.quest) ~= kStarted then
 		return
 	end
 	local missing = spawn.need - tutorial.kills(user, spawn.quest, spawn.index)
@@ -222,7 +257,7 @@ local function spawnShort(user: User, spawn: Spawn)
 end
 
 local function spawnTrap(user: User)
-	if user.fieldId ~= field.trapWoods or state(user, quest.saveCat1) ~= kStarted then
+	if user.fieldId ~= field.trapWoods or not inCopy(user) or state(user, quest.saveCat1) ~= kStarted then
 		return
 	end
 	if ex(user, quest.saveCat1, "react1") == keyDone or user.field:mobCount(mob.catTrap) > 0 then
@@ -232,7 +267,7 @@ local function spawnTrap(user: User)
 end
 
 local function spawnBramblevines(user: User)
-	if ex(user, quest.course, "fly") == courseDone or user.field:mobCount(mob.bramblevine) > 0 then
+	if not inCopy(user) or ex(user, quest.course, "fly") == courseDone or user.field:mobCount(mob.bramblevine) > 0 then
 		return
 	end
 	for _, x in bramblevines.xs do
@@ -241,7 +276,7 @@ local function spawnBramblevines(user: User)
 end
 
 local function spawnBramblevineWall(user: User)
-	if ex(user, quest.course, "fly") == courseDone or user.field:mobCount(mob.bramblevineWall) > 0 then
+	if not inCopy(user) or ex(user, quest.course, "fly") == courseDone or user.field:mobCount(mob.bramblevineWall) > 0 then
 		return
 	end
 	user.field:spawnMobs(mob.bramblevineWall, bramblevineWall.x, bramblevineWall.y)
@@ -254,18 +289,22 @@ local function removeBramblevineWall(user: User)
 end
 
 function tutorial.spawnCatTrap(user: User)
+	tutorial.enterCopy(user)
 	spawnTrap(user)
 end
 
 function tutorial.spawnWolves(user: User)
+	tutorial.enterCopy(user)
 	spawnShort(user, wolves)
 end
 
 function tutorial.spawnKobolds(user: User)
+	tutorial.enterCopy(user)
 	spawnShort(user, kobolds)
 end
 
 function tutorial.spawnRottingKobolds(user: User)
+	tutorial.enterCopy(user)
 	spawnShort(user, rottingKobolds)
 end
 
@@ -335,11 +374,11 @@ end
 
 function tutorial.travel(user: User, fieldId: number)
 	direction.finish(user)
-	user:warp(fieldId)
+	enter(user, fieldId)
 end
 
 function tutorial.goHome(user: User)
-	user:warp(tutorial.home(user) or beastTamer.field.stumpTown)
+	enter(user, tutorial.home(user) or beastTamer.field.stumpTown)
 end
 
 -- Keeps a Beast Tamer on its step. True when this field is the step
@@ -348,14 +387,18 @@ local function enterStep(user: User, fieldId: number): boolean
 		return false
 	end
 	local target = tutorial.home(user)
-	if target == nil or target == fieldId then
-		return target == fieldId
+	if target == fieldId then
+		tutorial.enterCopy(user)
+		return true
+	end
+	if target == nil then
+		return false
 	end
 	local here = stepIndex(fieldId)
 	if stepIndex(target) > here then
-		user:warp(steps[here].exit)
+		enter(user, steps[here].exit)
 	end
-	user:warp(target)
+	enter(user, target)
 	return false
 end
 
@@ -384,6 +427,7 @@ function tutorial.mine(text: string): Line
 	return { player = true, text = text }
 end
 
+tutorial.enter = enter
 tutorial.npc = npc
 tutorial.mob = mob
 tutorial.quest = quest

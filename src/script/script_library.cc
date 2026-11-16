@@ -114,8 +114,7 @@ const CompiledScript* ScriptSnapshot::Find(const ScriptKey key) const {
   return &*found;
 }
 
-const CompiledScript* ScriptSnapshot::FindMob(
-    const int32_t template_id) const {
+const CompiledScript* ScriptSnapshot::FindMob(const int32_t template_id) const {
   std::array<char, std::numeric_limits<int32_t>::digits10 + 2> name{};
   const std::to_chars_result written =
       std::to_chars(name.data(), name.data() + name.size(), template_id);

@@ -279,6 +279,7 @@ function quests.trappedArby(speaker: Npc, user: User)
 		speaker:sayOk("I'm free! You're pretty good with that thing, kid.")
 		return
 	end
+	tutorial.enterCopy(user)
 	if user.field:mobCount(tutorial.mob.catTrap) > 0 then
 		speaker:sayOk("Don't just stand there! Press #bCtrl#k to tear down that trap!")
 		return

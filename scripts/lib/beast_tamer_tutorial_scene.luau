@@ -176,12 +176,13 @@ function scene.leave(user: User, fieldId: number, hint: string)
 	end
 	local target = scenes[fieldId] ~= nil and scenes[fieldId].nextField or nil
 	if target ~= nil then
-		user:warp(target)
+		tutorial.enter(user, target)
 	end
 	local exit = tutorial.stepExit(user, fieldId)
 	if exit ~= nil then
-		user:warp(exit)
+		tutorial.enter(user, exit)
 	end
+	tutorial.enterCopy(user)
 	user:message(hint)
 end
 

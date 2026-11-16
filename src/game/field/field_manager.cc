@@ -297,8 +297,9 @@ void FieldManager::RunPendingScripts(Field& field) {
   for (const PendingMobScript& script : std::span(scripts).first(count)) {
     user::User* user = field.user_pool().Find(script.character_id);
     if (user == nullptr || user->field() != &field) {
-      util::LogInfo("[Field {}] Mob {} script not run: killer {} left the field",
-                    field.field_id(), script.template_id, script.character_id);
+      util::LogInfo(
+          "[Field {}] Mob {} script not run: killer {} left the field",
+          field.field_id(), script.template_id, script.character_id);
       continue;
     }
     if (on_mob_killed_) {
