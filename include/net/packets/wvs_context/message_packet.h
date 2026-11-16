@@ -118,6 +118,7 @@ enum class DropPickUpMessageType : int8_t {
 
 enum class EvolvingSystemWithNameCode : uint8_t {
   kEntryLimitToday = 14,
+  kWorkingOnSomethingElse = 18,
 };
 
 [[nodiscard]] OutPacket EvolvingSystemWithName(EvolvingSystemWithNameCode code,
