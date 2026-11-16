@@ -56,6 +56,21 @@ enum class GivePopularityFailType : uint8_t {
 [[nodiscard]] OutPacket GivePopularityNotice(std::string_view giver_name,
                                              bool raise);
 
+// CWvsContext::OnBridleMobCatchFail 0x16A2B70 chat line, others show none
+enum class BridleMobCatchResult : uint8_t {
+  // StringPool 5162 "Unable to capture the monster", the mob is too strong
+  kTooStrong = 0,
+  // The item's BRIDLEITEM+52 text, else StringPool 5163
+  kItemText = 1,
+};
+
+// 0x16A2B70 reads the last u32 and drops it
+inline constexpr uint32_t kUnreadBridleFailValue = 0;
+
+// LP 129 does not clear the exclusive request: LP 240 follows it
+[[nodiscard]] OutPacket BridleMobCatchFail(BridleMobCatchResult result,
+                                           int32_t item_id);
+
 // CWvsContext::OnMapTransferResult 0x16DFAA0 modes
 enum class MapTransferResultType : uint8_t {
   kDeleted = 2,

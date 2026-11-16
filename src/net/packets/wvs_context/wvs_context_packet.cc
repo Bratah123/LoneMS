@@ -71,6 +71,15 @@ OutPacket SetMaplePoint(const int32_t maple_point) {
   return packet;
 }
 
+OutPacket BridleMobCatchFail(const BridleMobCatchResult result,
+                             const int32_t item_id) {
+  OutPacket packet(opcode::Server::kBridleMobCatchFail);
+  packet.Encode1(std::to_underlying(result));
+  packet.Encode4(static_cast<uint32_t>(item_id));
+  packet.Encode4(kUnreadBridleFailValue);
+  return packet;
+}
+
 OutPacket GivePopularityFailed(const GivePopularityFailType type) {
   OutPacket packet(opcode::Server::kGivePopularityResult);
   packet.Encode1(static_cast<uint8_t>(type));

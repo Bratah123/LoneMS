@@ -3,6 +3,9 @@
 local cygnus = require("lib/cygnus_advancement")
 local story = require("lib/kanna_story")
 
+if require("lib/mihile_npc").talk(npc, user) then
+	return
+end
 if require("lib/mercedes_story").npcTalk(npc, user) then
 	return
 end

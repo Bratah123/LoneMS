@@ -145,6 +145,14 @@ OutPacket MobStealEffect(const uint32_t object_id) {
   return packet;
 }
 
+OutPacket MobCatchEffect(const uint32_t object_id, const bool success) {
+  OutPacket packet(opcode::Server::kMobCatchEffect);
+  packet.Encode4(object_id);
+  packet.Encode1(success ? 1 : 0);
+  packet.Encode1(kCatchEffectImmediate);
+  return packet;
+}
+
 OutPacket MobDamaged(const game::mob::Mob& mob, const int32_t amount) {
   OutPacket packet(opcode::Server::kMobDamaged);
   packet.Encode4(mob.object_id());

@@ -1,10 +1,13 @@
 #include "game/skill/explorer/warrior/warrior.h"
 
+#include <algorithm>
 #include <array>
 #include <chrono>
+#include <cstdint>
 #include <span>
 #include <tuple>
 
+#include "game/character/character_stat.h"
 #include "game/field/field.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
@@ -15,6 +18,7 @@
 #include "game/stat/temporary_stat.h"
 #include "user/user.h"
 #include "util/numeric.h"
+#include "util/time.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
@@ -102,6 +106,30 @@ LONEMS_SKILL_HANDLER(SkillId::kDarkKnightMagicCrash) {
 
 LONEMS_SKILL_HANDLER(SkillId::kMichael3MagicCrash) {
   CrashTargetMobs(user, skill, level, request);
+}
+
+void TickSelfRecovery(user::User& user, const wz::SkillEntry& skill,
+                      const int32_t level) {
+  if (level <= 0 || user.dead()) {
+    return;
+  }
+  const int64_t now_ms = util::NowSteadyMillis();
+  if (now_ms <
+      user.skill_values().Get(skill.skill_id(), kSelfRecoveryReadyValue)) {
+    return;
+  }
+  std::ignore = user.SetSkillValue(skill.skill_id(), kSelfRecoveryReadyValue,
+                                   now_ms + kSelfRecoveryInterval.count());
+  const wz::SkillLevelData data = skill.GetLevelData(level);
+  const character::CharacterStat& stat = user.character_data().character_stat();
+  if (const int32_t hp = std::min(data.hp(), user.basic_stat().mhp - stat.hp);
+      hp > 0) {
+    user.IncHp(hp);
+  }
+  if (const int32_t mp = std::min(data.mp(), user.basic_stat().mmp - stat.mp);
+      mp > 0) {
+    user.IncMp(mp);
+  }
 }
 
 }  // namespace lonems::game::skill

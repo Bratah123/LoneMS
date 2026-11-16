@@ -100,12 +100,6 @@ bool ToggleOffBuff(user::User& user, const int32_t skill_id) {
   return true;
 }
 
-void HoldUntilToggledOff(stat::TemporaryStatEntry& entry,
-                         const stat::TemporaryStatClock::time_point now) {
-  entry.duration_ms = constants::kToggleTermMs;
-  entry.expire = now + std::chrono::milliseconds(constants::kToggleTermMs);
-}
-
 void ApplyRecklessHunt(user::User& user, const wz::SkillEntry& skill,
                        const int32_t level, const int32_t value,
                        const int32_t rate, const int32_t indie_dam_r) {

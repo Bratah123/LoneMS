@@ -11,6 +11,7 @@
 
 #include "game/field/field_state.h"
 #include "game/skill/skill_id.h"
+#include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
 #include "wz/skill_info.h"
 
@@ -49,6 +50,9 @@ inline constexpr int32_t kRideVehicleNoExpire = 0;
 [[nodiscard]] int32_t LearnedX(const user::User& user, SkillId skill_id);
 [[nodiscard]] wz::SkillLevelData GetLearnedData(const user::User& user,
                                                 SkillId id);
+// A stat a recast or a reset ends gets the toggle term, never term 0
+void HoldUntilToggledOff(stat::TemporaryStatEntry& entry,
+                         stat::TemporaryStatClock::time_point now);
 
 // DoActiveSkill_StatChange 0x1547090 collects at most this many mobs
 inline constexpr size_t kMaxSkillTargetMobs = 15;

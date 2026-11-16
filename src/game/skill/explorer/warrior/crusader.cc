@@ -13,6 +13,7 @@
 #include "game/mob/mob_stat_flag.h"
 #include "game/skill/explorer/warrior/fighter.h"
 #include "game/skill/explorer/warrior/spearman.h"
+#include "game/skill/explorer/warrior/warrior.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
@@ -33,10 +34,6 @@ using stat::CharacterTemporaryStat;
 constexpr int32_t kMaxComboCostInc = 8;
 // Panic's text: a boss keeps the blindness half as long
 constexpr int32_t kBossPanicBlindDivisor = 2;
-// Self Recovery's text: its hp and mp come every 4 seconds
-constexpr std::chrono::milliseconds kSelfRecoveryInterval{4000};
-// The 1110000 SkillValues slot, the steady clock ms of the next heal
-constexpr size_t kSelfRecoveryReadyValue = 0;
 
 // ComboCostInc lasts subTime from the last Panic, one orb more per use
 void RaiseComboCost(user::User& user, const wz::SkillLevelData& data,
@@ -114,31 +111,8 @@ LONEMS_SKILL_EVENT(SkillId::kCrusaderComboSynergy, SkillEvent::kHit) {
   AddComboOrbs(user, 1);
 }
 
-// No client code reads 1110000, so its text is the rule
 LONEMS_SKILL_EVENT(SkillId::kCrusaderSelfRecovery, SkillEvent::kFieldTick) {
-  if (level <= 0 || user.dead()) {
-    return;
-  }
-  const int64_t now_ms =
-      std::chrono::duration_cast<std::chrono::milliseconds>(
-          std::chrono::steady_clock::now().time_since_epoch())
-          .count();
-  if (now_ms <
-      user.skill_values().Get(skill.skill_id(), kSelfRecoveryReadyValue)) {
-    return;
-  }
-  std::ignore = user.SetSkillValue(skill.skill_id(), kSelfRecoveryReadyValue,
-                                   now_ms + kSelfRecoveryInterval.count());
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const character::CharacterStat& stat = user.character_data().character_stat();
-  if (const int32_t hp = std::min(data.hp(), user.basic_stat().mhp - stat.hp);
-      hp > 0) {
-    user.IncHp(hp);
-  }
-  if (const int32_t mp = std::min(data.mp(), user.basic_stat().mmp - stat.mp);
-      mp > 0) {
-    user.IncMp(mp);
-  }
+  TickSelfRecovery(user, skill, level);
 }
 
 // CheckConsumeForActiveSkill 0x14C146F needs n above y plus ComboCostInc n

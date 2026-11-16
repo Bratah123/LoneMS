@@ -270,6 +270,11 @@ inline constexpr int32_t kScriptRunEtcItem = 3994225;
   return ItemSubType(item_id) == 252;
 }
 
+// is_bridle_item 0x6D96F0
+[[nodiscard]] constexpr bool IsBridleItem(const int32_t item_id) {
+  return ItemSubType(item_id) == 227;
+}
+
 // is_immediate_mobsummon_item 0x6D9FE0
 inline constexpr int32_t kImmediateMobSummonItem = 2100067;
 [[nodiscard]] constexpr bool IsImmediateMobSummonItem(const int32_t item_id) {

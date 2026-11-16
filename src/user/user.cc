@@ -106,6 +106,7 @@
 #include "net/packets/equipment_enchant/equipment_enchant_packet.h"
 #include "net/packets/familiar/familiar_packet.h"
 #include "net/packets/field/field_packet.h"
+#include "net/packets/field/mob_pool_packet.h"
 #include "net/packets/field/user_pool_packet.h"
 #include "net/packets/fox_man/fox_man_packet.h"
 #include "net/packets/gold_hammer/gold_hammer_packet.h"
@@ -6111,6 +6112,71 @@ std::optional<int32_t> User::OnPortalScrollUse(
                    std::to_string(field_->field_id()));
   }
   return target;
+}
+
+void User::OnBridleItemUse(const int16_t position, const int32_t item_id,
+                           const uint32_t mob_id,
+                           const std::chrono::steady_clock::time_point now) {
+  const auto refuse = [&](const std::string_view why) {
+    util::LogDebug("[Item] {} CP 178 item {} at {} on mob {} refused: {}",
+                   character_id_, item_id, position, mob_id, why);
+    socket_->SendPacket(net::packets::wvs_context::SetExclRequestSent());
+  };
+  const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);
+  if (!game::item::IsBridleItem(item_id) || item == nullptr ||
+      !item->info_ints().Has(wz::ItemInfoInt::kMob) ||
+      !item->info_ints().Has(wz::ItemInfoInt::kCreate)) {
+    refuse("not a bridle item");
+    return;
+  }
+  game::inventory::PlanBuilder builder(*character_data_);
+  builder.RemoveAt(InventoryType::kConsume, position, item_id, 1);
+  builder.Add(item->create(), 1, 0);
+  const auto change = builder.Finish(available_item_sns());
+  if (!change) {
+    refuse(std::format("the item or room for {} is missing ({})",
+                       item->create(), std::to_underlying(change.error())));
+    return;
+  }
+  if (character_data_->character_stat().hp <= 0 || field_ == nullptr) {
+    refuse("dead or in no field");
+    return;
+  }
+  const game::mob::Mob* mob = field_->mob_pool().Find(mob_id);
+  if (mob == nullptr || mob->dead() || mob->template_id() != item->mob()) {
+    refuse("no live mob of the item's template");
+    return;
+  }
+  const int32_t dx = mob->x() - position_.x;
+  const int32_t dy = mob->y() - position_.y;
+  const int32_t slack = game::constants::kBridleRectSlack;
+  const bool in_x = dx >= item->left() - slack && dx <= item->right() + slack;
+  const bool in_y =
+      dy >= item->top() - slack &&
+      dy <= item->bottom() + slack + game::constants::kBridleMobBodyHeight;
+  if (!in_x || !in_y) {
+    refuse(std::format("out of the rect by ({}, {})", dx, dy));
+    return;
+  }
+  const bool too_strong =
+      item->info_ints().Has(wz::ItemInfoInt::kMobHp) &&
+      mob->hp() * util::kPercent > mob->max_hp() * item->mob_hp();
+  const net::OutPacket effect =
+      net::packets::mob_pool::MobCatchEffect(mob_id, !too_strong);
+  if (too_strong) {
+    socket_->SendPacket(effect);
+    socket_->SendPacket(net::packets::wvs_context::BridleMobCatchFail(
+        net::packets::wvs_context::BridleMobCatchResult::kTooStrong, item_id));
+    refuse(std::format("HP {} of {} above {}%", mob->hp(), mob->max_hp(),
+                       item->mob_hp()));
+    return;
+  }
+  field_->user_pool().Broadcast(effect);
+  if (!field_->RemoveMob(mob_id, game::mob::MobLeaveType::kRemove, now)) {
+    util::LogError("[Item] {} caught mob {} was already gone", character_id_,
+                   mob_id);
+  }
+  ApplyInventoryChange(*change, true);
 }
 
 void User::ApplyItemBuff(const game::item::ItemBuffEffect& effect,

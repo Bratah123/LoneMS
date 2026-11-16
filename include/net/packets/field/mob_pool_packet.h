@@ -56,6 +56,12 @@ inline constexpr int16_t kMobAffectedNoDelay = 0;
 // CMob::OnStealEffect 0xABB8F0 plays 4201004/affected over the mob
 [[nodiscard]] OutPacket MobStealEffect(uint32_t object_id);
 
+// CMob::OnCatchEffect 0xAAE180 second u8: nonzero delays the effect 270 ms
+inline constexpr uint8_t kCatchEffectImmediate = 0;
+
+// ShowCatchEffect 0xAA8B90 draws BasicEff Catch/Success, or Catch/Fail
+[[nodiscard]] OutPacket MobCatchEffect(uint32_t object_id, bool success);
+
 // CMob::OnDamaged 0xAE9030. A negative amount draws a heal number
 [[nodiscard]] OutPacket MobDamaged(const game::mob::Mob& mob, int32_t amount);
 

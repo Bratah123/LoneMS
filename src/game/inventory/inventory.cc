@@ -210,7 +210,7 @@ constexpr int32_t kSecondaryCategory = 135;
 constexpr int32_t kShieldCategory = 109;
 constexpr int32_t kZeroSubWeaponCategory = 156;
 constexpr int32_t kZeroWeaponCategory = 157;
-// IsAbleToEquipSubWeapon: shields 1098xxx only Mihile, 1099xxx only Demon
+// IsAbleToEquipSubWeapon: a Mihile wears only 1098xxx, a Demon only 1099xxx
 constexpr int32_t kMihileShieldGroup = 1098;
 constexpr int32_t kDemonShieldGroup = 1099;
 // is_hybrid_secondary: 13530xx is the Xenon controller

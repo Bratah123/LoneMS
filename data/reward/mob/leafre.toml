@@ -107,6 +107,7 @@ entries = [
   { item = 1422013, min = 1, max = 1, prob = 4000 },  # Leomite
   { item = 2870289, min = 1, max = 1, prob = 1000 },  # Rash Familiar
   { item = 2386050, min = 1, max = 1, prob = 10000 },  # Rash Card
+  { item = 4033232, min = 1, max = 1, prob = 100000, quest = 20617 },  # Peridot
 ]
 
 [[mob]]
@@ -133,6 +134,7 @@ entries = [
   { item = 1332026, min = 1, max = 1, prob = 4000 },  # Cursayer
   { item = 2870290, min = 1, max = 1, prob = 1000 },  # Dark Rash Familiar
   { item = 2386060, min = 1, max = 1, prob = 10000 },  # Dark Rash Card
+  { item = 4033232, min = 1, max = 1, prob = 100000, quest = 20617 },  # Peridot
 ]
 
 [[mob]]
@@ -400,6 +402,7 @@ entries = [
   { item = 1462017, min = 1, max = 1, prob = 4000 },  # Dark Neschere
   { item = 2870325, min = 1, max = 1, prob = 1000 },  # Blue Dragon Turtle Familiar
   { item = 2387062, min = 1, max = 1, prob = 10000 },  # Blue Dragon Turtle Card
+  { item = 4033118, min = 1, max = 1, prob = 400000, quest = 20753 },  # Dragon Warrant
 ]
 
 [[mob]]
@@ -426,6 +429,7 @@ entries = [
   { item = 1302023, min = 1, max = 1, prob = 4000 },  # Fraute
   { item = 2870326, min = 1, max = 1, prob = 1000 },  # Red Dragon Turtle Familiar
   { item = 2387063, min = 1, max = 1, prob = 10000 },  # Red Dragon Turtle Card
+  { item = 4033118, min = 1, max = 1, prob = 400000, quest = 20753 },  # Dragon Warrant
 ]
 
 [[mob]]
@@ -452,6 +456,7 @@ entries = [
   { item = 1452021, min = 1, max = 1, prob = 4000 },  # Dark Nisrock
   { item = 2870327, min = 1, max = 1, prob = 1000 },  # Rexton Familiar
   { item = 2387065, min = 1, max = 1, prob = 10000 },  # Rexton Card
+  { item = 4033118, min = 1, max = 1, prob = 400000, quest = 20753 },  # Dragon Warrant
 ]
 
 [[mob]]
@@ -479,6 +484,7 @@ entries = [
   { item = 1482011, min = 1, max = 1, prob = 4000 },  # White Fangz
   { item = 2870328, min = 1, max = 1, prob = 1000 },  # Brexton Familiar
   { item = 2387068, min = 1, max = 1, prob = 10000 },  # Brexton Card
+  { item = 4033118, min = 1, max = 1, prob = 400000, quest = 20753 },  # Dragon Warrant
 ]
 
 [[mob]]

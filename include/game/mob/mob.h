@@ -136,6 +136,10 @@ inline constexpr size_t kFatalityPartyExtra = 2;
 inline constexpr size_t kFatalityPartyValueExtra = 3;
 // DecodeTemporary bit 61's u32 trailer, no client owner test: the caster
 inline constexpr size_t kExplosionOwnerExtra = 0;
+// DecodeTemporary 0xD2A099 -> MobStat +728, whose party takes the rate
+inline constexpr size_t kDeadlyChargePartyExtra = 0;
+// DecodeTemporary 0xD2A0A4 -> MobStat +732, whose attacks take the rate
+inline constexpr size_t kDeadlyChargeOwnerExtra = 1;
 
 // MobStat::BURNED_INFO::Decode 0xD074E0: one damage over time on the mob
 struct BurnedInfo {

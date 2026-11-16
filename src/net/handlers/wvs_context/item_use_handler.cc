@@ -532,6 +532,22 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   }
 }
 
+// CWvsContext::SendBridleItemUseRequest 0x16A3E10, exclusive
+LONEMS_PACKET_HANDLER(ChannelServer,
+                      opcode::Client::kUserBridleItemUseRequest) {
+  static_cast<void>(packet.Decode4());
+  const auto position = static_cast<int16_t>(packet.Decode2());
+  const auto item_id = static_cast<int32_t>(packet.Decode4());
+  const uint32_t mob_id = packet.Decode4();
+  if (packet.failed()) {
+    util::LogDebug("[Item] {} CP 178 truncated", client.character_id());
+    client.socket().SendPacket(net::packets::wvs_context::SetExclRequestSent());
+    return;
+  }
+  client.OnBridleItemUse(position, item_id, mob_id,
+                         std::chrono::steady_clock::now());
+}
+
 // CWvsContext::SendStatChangeItemCancelRequest 0x16A38E0: u32 reason -item id
 LONEMS_PACKET_HANDLER(ChannelServer,
                       opcode::Client::kUserStatChangeItemCancelRequest) {

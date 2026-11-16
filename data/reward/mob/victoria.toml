@@ -171,6 +171,8 @@ entries = [
   { item = 1462001, min = 1, max = 1, prob = 4000 },  # Crossbow
   { item = 2870010, min = 1, max = 1, prob = 1000 },  # Dark Stump Familiar
   { item = 2380008, min = 1, max = 1, prob = 10000 },  # Dark Stump Card
+  { item = 4033223, min = 1, max = 1, prob = 400000, quest = 20791 },  # Chrome's Old Diary
+  { item = 4033224, min = 1, max = 1, prob = 400000, quest = 20792 },  # Diary Page
 ]
 
 [[mob]]
@@ -214,6 +216,7 @@ entries = [
   { item = 1482003, min = 1, max = 1, prob = 4000 },  # Norman Grip
   { item = 2870013, min = 1, max = 1, prob = 1000 },  # Axe Stump Familiar
   { item = 2380030, min = 1, max = 1, prob = 10000 },  # Axe Stump Card
+  { item = 4033225, min = 1, max = 1, prob = 400000, quest = 20793 },  # Diary Page
 ]
 
 [[mob]]
@@ -236,6 +239,7 @@ entries = [
   { item = 1322002, min = 1, max = 1, prob = 4000 },  # Iron Mace
   { item = 2870014, min = 1, max = 1, prob = 1000 },  # Ghost Stump Familiar
   { item = 2381001, min = 1, max = 1, prob = 10000 },  # Ghost Stump Card
+  { item = 4033228, min = 1, max = 1, prob = 400000, quest = 20800 },  # Empress Aria's Keepsake
 ]
 
 [[mob]]
@@ -366,6 +370,7 @@ entries = [
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870023, min = 1, max = 1, prob = 1000 },  # Blue Ribbon Pig Familiar
   { item = 2380037, min = 1, max = 1, prob = 10000 },  # Blue Ribbon Pig Card
+  { item = 4033218, min = 1, max = 1, prob = 400000, quest = 20776 },  # Lost Top Secret Document
 ]
 
 [[mob]]
@@ -387,6 +392,8 @@ entries = [
   { item = 1332006, min = 1, max = 1, prob = 4000 },  # Field Dagger
   { item = 2870034, min = 1, max = 1, prob = 1000 },  # Horny Mushroom Familiar
   { item = 2380031, min = 1, max = 1, prob = 10000 },  # Horny Mushroom Card
+  { item = 4033197, min = 1, max = 1, prob = 400000, quest = 20774 },  # Lost Document
+  { item = 4033198, min = 1, max = 1, prob = 400000, quest = 20775 },  # Lost Confidential Document
 ]
 
 [[mob]]
@@ -411,6 +418,7 @@ entries = [
   { item = 1482001, min = 1, max = 1, prob = 4000 },  # Leather Arms
   { item = 2870036, min = 1, max = 1, prob = 1000 },  # Dark Axe Stump Familiar
   { item = 2380038, min = 1, max = 1, prob = 10000 },  # Dark Axe Stump Card
+  { item = 4033226, min = 1, max = 1, prob = 400000, quest = 20794 },  # Diary Page
 ]
 
 [[mob]]
@@ -1042,6 +1050,9 @@ entries = [
   { item = 1482001, min = 1, max = 1, prob = 4000 },  # Leather Arms
   { item = 2870098, min = 1, max = 1, prob = 1000 },  # Jr. Boogie Familiar
   { item = 2380023, min = 1, max = 1, prob = 10000 },  # Jr. Boogie Card
+  { item = 4033220, min = 1, max = 1, prob = 400000, quest = 20780 },  # Informant Badge
+  { item = 4033221, min = 1, max = 1, prob = 400000, quest = 20782 },  # Winston's Album
+  { item = 4033222, min = 1, max = 1, prob = 400000, quest = 20785 },  # Cloth Scrap
 ]
 
 [[mob]]

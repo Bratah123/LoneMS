@@ -120,6 +120,12 @@ int32_t LearnedX(const user::User& user, const SkillId skill_id) {
   return learned.learned() ? learned.data().x() : 0;
 }
 
+void HoldUntilToggledOff(stat::TemporaryStatEntry& entry,
+                         const stat::TemporaryStatClock::time_point now) {
+  entry.duration_ms = constants::kToggleTermMs;
+  entry.expire = now + std::chrono::milliseconds(constants::kToggleTermMs);
+}
+
 wz::SkillLevelData GetLearnedData(const user::User& user, const SkillId id) {
   const stat::LearnedSkill learned = user.GetLearnedSkill(SkillIdValue(id));
   return learned.learned() ? learned.data() : wz::SkillLevelData{};

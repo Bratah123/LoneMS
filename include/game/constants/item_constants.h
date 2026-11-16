@@ -32,6 +32,10 @@ inline constexpr uint8_t kCharacterMaxSlotCount = 32;
 inline constexpr uint8_t kCharacterSlotIncrement = 1;
 // OnCashItemResEnableEquipSlotExtDone 0x5DC620: 0 days -> dword_1ACD424
 inline constexpr int64_t kEquipExtPermanentFileTime = 0x0217E646BB058000;
+// Pixels a bridle item's catch rect may miss by, for movement lag
+inline constexpr int32_t kBridleRectSlack = 50;
+// FindHitMobInRect 0xAF2BD0 tests the body, which rises this far over the foot
+inline constexpr int32_t kBridleMobBodyHeight = 120;
 
 }  // namespace lonems::game::constants
 

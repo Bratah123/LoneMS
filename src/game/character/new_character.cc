@@ -166,6 +166,11 @@ constexpr uint32_t kKaiserStartFieldId = 940001000;
 constexpr uint32_t kCygnusStartFieldId = 130030000;
 // Map.wz Scene Change 1, onUserEnter np_tuto_0_0_before (the Hectare prelude)
 constexpr uint32_t kJettStartFieldId = 552000060;
+// Map.wz Limbert's General Store, where tuto_nineHeart starts quest 20030
+constexpr uint32_t kMihileStartFieldId = 913070000;
+// sub_9E0F40 0x9E17E8: choosableGender 2 offers only male, 3 only female
+constexpr int32_t kMaleOnlyGenderChoice = 2;
+constexpr int32_t kFemaleOnlyGenderChoice = 3;
 // Skill.wz 1000.img Noblesse skills a new Cygnus Knight holds at creation
 constexpr auto kCygnusCreationSkills = std::to_array<skill::SkillId>({
     skill::SkillId::kNoblesseElementalSlash,
@@ -221,6 +226,9 @@ uint32_t GetStartFieldId(const NewCharacterPlan& plan) {
   }
   if (plan.job == job::JobId(job::Job::kJett)) {
     return kJettStartFieldId;
+  }
+  if (plan.job == job::JobId(job::Job::kMichael0)) {
+    return kMihileStartFieldId;
   }
   if (plan.job == job::JobId(job::Job::kResHybridJr)) {
     return static_cast<uint32_t>(constants::kXenonStartFieldId);
@@ -831,11 +839,13 @@ std::expected<NewCharacterPlan, NewCharacterError> ValidateNewCharacter(
   if (!make_char[kMakeCharInfoInfo].valid()) {
     return std::unexpected(NewCharacterError::kInvalidRace);
   }
-  const bool choosable_gender =
-      make_char[kMakeCharInfoInfo].GetInt("choosableGender", 0) != 0;
+  const int32_t gender_choice =
+      make_char[kMakeCharInfoInfo].GetInt("choosableGender", 0);
   const auto gender = static_cast<Gender>(request.gender);
   if ((gender != Gender::kMale && gender != Gender::kFemale) ||
-      (!choosable_gender && request.gender != account_gender)) {
+      (gender_choice == 0 && request.gender != account_gender) ||
+      (gender_choice == kMaleOnlyGenderChoice && gender != Gender::kMale) ||
+      (gender_choice == kFemaleOnlyGenderChoice && gender != Gender::kFemale)) {
     return std::unexpected(NewCharacterError::kInvalidGender);
   }
   std::optional<AppliedSelection> applied;

@@ -905,3 +905,9 @@ entries = [
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
 ]
+
+[[mob]]
+id = 9300304  # Arkarium, level 120
+entries = [
+  { item = 4033117, min = 1, max = 1, prob = 1000000, quest = 20758 },  # Stained Soul
+]

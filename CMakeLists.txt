@@ -341,6 +341,10 @@ add_library(lonems_core OBJECT
     src/game/skill/beast_tamer/beast_tamer3.cc
     src/game/skill/beast_tamer/beast_tamer4.cc
     src/game/skill/beast_tamer/beast_tamer_extras.cc
+    src/game/skill/mihile/mihile.cc
+    src/game/skill/mihile/mihile2.cc
+    src/game/skill/mihile/mihile3.cc
+    src/game/skill/mihile/mihile4.cc
     src/game/skill/resistance/demon/davenger.cc
     src/game/skill/resistance/demon/davenger1.cc
     src/game/skill/resistance/demon/davenger2.cc

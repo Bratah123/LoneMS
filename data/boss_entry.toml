@@ -1,3 +1,7 @@
+# boss_party = <id> is the number they "appear" in the boss party tab "T" button
+# period = "day" or "week" | whether the boss resets on daily or weekly
+# limit = <num> | how many times a player can enter that boss daily or weekly
+
 [boss.zakum]
 name = "Zakum"
 boss_party = 1

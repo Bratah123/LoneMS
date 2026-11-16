@@ -21,9 +21,6 @@ void TryMortalBlow(user::User& user, const wz::SkillLevelData& data,
 
 // True when the cast found its own entries set and ended them instead
 [[nodiscard]] bool ToggleOffBuff(user::User& user, int32_t skill_id);
-// A stat a recast or a reset ends gets the toggle term, never term 0
-void HoldUntilToggledOff(stat::TemporaryStatEntry& entry,
-                         stat::TemporaryStatClock::time_point now);
 // ExtremeArchery until cancelled, IndieDamR beside it when above 0
 void ApplyRecklessHunt(user::User& user, const wz::SkillEntry& skill,
                        int32_t level, int32_t value, int32_t rate,

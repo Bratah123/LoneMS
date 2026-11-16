@@ -1606,6 +1606,9 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] std::optional<int32_t> OnPortalScrollUse(
       int16_t position, int32_t item_id,
       std::chrono::steady_clock::time_point now);
+  // CP 178, always answered. A catch swaps the item for its create item
+  void OnBridleItemUse(int16_t position, int32_t item_id, uint32_t mob_id,
+                       std::chrono::steady_clock::time_point now);
   // CP 166 box items. Why the request is refused, or nullopt to run the script
   [[nodiscard]] std::optional<std::string_view> CheckScriptItemUse(
       int16_t position, int32_t item_id,

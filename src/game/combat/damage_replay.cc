@@ -1067,6 +1067,11 @@ CalcDamageMob MakeLiveCalcDamageMob(
             entry.extra[mob::kAddDamPartyOwnerExtra];
         storage[count - 1].party_id = entry.extra[mob::kAddDamPartyPartyExtra];
         break;
+      case mob::MobStatFlag::kDeadlyCharge:
+        storage[count - 1].owner_character_id =
+            entry.extra[mob::kDeadlyChargeOwnerExtra];
+        storage[count - 1].party_id = entry.extra[mob::kDeadlyChargePartyExtra];
+        break;
       case mob::MobStatFlag::kFatality:
         storage[count - 1].owner_character_id =
             entry.extra[mob::kFatalityOwnerExtra];

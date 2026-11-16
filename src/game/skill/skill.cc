@@ -216,6 +216,10 @@ constexpr std::array kFinalAttackUpgrades = {
     FinalAttackUpgrade{.skill = SkillId::kWildHunter2FinalAttack,
                        .upgrade = SkillId::kWildHunter4AdvancedFinalAttack,
                        .prop_hyper = std::nullopt},
+    // No client code turns 51100002 into 51120002, LP 672 names the upgrade
+    FinalAttackUpgrade{.skill = SkillId::kMichael2FinalAttack,
+                       .upgrade = SkillId::kMichael4AdvancedFinalAttack,
+                       .prop_hyper = std::nullopt},
     // 31220007 is its own final attack, and only 31220045 raises its prop
     FinalAttackUpgrade{.skill = SkillId::kDAvenger4InfernalExceed,
                        .upgrade = SkillId::kDAvenger4InfernalExceed,
