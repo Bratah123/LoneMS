@@ -36,74 +36,48 @@ class Summoned;
 enum class SummonedLeaveType : uint8_t;
 }  // namespace lonems::game::summoned
 
+namespace lonems::game::field {
+class MovePath;
+}  // namespace lonems::game::field
+
 namespace lonems::game::skill {
 
 // What a skill reacts to. Each fires where the client runs its own code
 enum class SkillEvent : uint8_t {
-  // LP 44 after ValidateStat 0x1710907, SetField with CharacterData 0xCF6E3C
   kStatChanged,
-  // An accepted attack after its damage and kills, before its attack handler
   kAttackResolved,
-  // A mob hit before its damage applies
   kHit,
-  // The temporary stats of one reason ended, after their LP 46
   kTemporaryStatEnded,
-  // After an LP 45 and ValidateStat
   kTemporaryStatSet,
-  // The end of Field::AddUser, after every enter packet
   kEnterField,
-  // HP fell to 0, after the death EXP loss
   kDeath,
-  // A summon left the pool, after its LP 748
   kSummonedRemoved,
-  // Every field tick, before the user's temporary stats expire
   kFieldTick,
-  // A CP 111 hit that named a reflect or countered, after its HP loss
   kMobHitReflected,
-  // A CP 111 hit by a mob that took no HP, before its relay
   kMobHitMissed,
-  // The server's ASR roll kept a mob disease off the user
   kDiseaseResisted,
-  // A CP 504 hit on a summon, after its HP loss and LP 755
   kSummonedHit,
-  // An accepted teleport skill's CP 229, before its LP 44
   kTeleported,
-  // A mob disease past the ASR roll, before it applies
   kDiseaseIncoming,
-  // A CP 111 mob hit on the owner or a party member in a summon's range
   kSummonedAllyHit,
-  // An accepted skill paid a forceCon from the gauge or an Aran combo cost
   kSkillCostPaid,
-  // CP 382 / 383, or a CP 230 of the skill, before any answer
   kComboRequest,
-  // An accepted attack with its bounded targets, before the first damage
   kAttackDamaging,
-  // CP 293 caught atoms of the skill's ForceAtomRewards, one per packet
   kForceAtomArrived,
-  // RecalcStats changed BasicStat::mhp, or CP 385 asked for the HP base
   kMaxHpChanged,
-  // CP 521 from CFoxMan::TryDoingActionSet 0x8B5DC0, before its LP 509
   kFoxManActionSet,
-  // CP 474 from TryDoingRepeatSkill 0x15565A0, on the open repeat's skill
   kRepeatSkillState,
-  // An inventory change moved a worn equip, after its LP 42 and stats
   kEquipChanged,
-  // CP 309 from CUserZeroSub::Tag 0x1586010, after the client's own swap
   kTag,
-  // CP 310 from CWvsContext::SendZeroShareCashEquipPart 0x16D7850
   kZeroShareCashPart,
-  // CP 311 from CUserLocal::UpdateZeroTagCoolTimeOut 0x1493700
   kZeroLastAssist,
-  // CP 655 from CMob::SendExplosionStart 0xAB7F50, on its skill's hooks
   kMobExplosionStart,
-  // CP 617 from CUserLocal::DoActiveSkill_FlameOrb 0x153A1A0, before its cost
   kFlameOrbRequest,
   kTemporaryStatExpiring,
   kSkillPrepared,
-  // CP 509 after the client handled an LP 759, on the summon skill's hooks
   kSummonedAssistAttackDone,
-  // A burn of the user's took mob HP, after its damage
   kMobBurnTick,
+  kMoved,
   kCount,
 };
 
@@ -365,6 +339,10 @@ struct SkillEventData {
     int64_t dealt = 0;
   };
   MobBurnTick mob_burn_tick;
+  struct Moved {
+    const field::MovePath* path = nullptr;
+  };
+  Moved moved;
 };
 
 // The learned level, 0 for a buff or value held without the skill

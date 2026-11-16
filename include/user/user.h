@@ -82,6 +82,7 @@
 
 namespace lonems::game::field {
 class Field;
+class MovePath;
 struct SummonedDecoyHit;
 struct B2BodyRequest;
 }  // namespace lonems::game::field
@@ -807,6 +808,7 @@ class User : public std::enable_shared_from_this<User> {
       int32_t field_id, std::chrono::steady_clock::time_point now);
 
   void OnMove(const FieldPosition& position) { position_ = position; }
+  void OnMovePathRelayed(const game::field::MovePath& path);
   void TakeAttackPosition(int16_t x, int16_t y);
 
   // The one StatChanged path every CharacterStat mutator ends in
@@ -1954,6 +1956,9 @@ class User : public std::enable_shared_from_this<User> {
   // CP 155's move after its rate limit, answered with LP 42 either way
   [[nodiscard]] bool MoveSlotPosition(
       const game::inventory::ChangeSlotPositionRequest& request);
+  // WearEquipItem 0x713670's BasicStat::SetFrom totals without left_out
+  [[nodiscard]] game::inventory::EquipStatTotals EquipCheckTotals(
+      const game::inventory::LeftOutEquips& left_out, int64_t now) const;
   // LP 445 to the field, the user included. A refusal goes to the user only
   void ShowItemUpgradeEffect(const game::item::UpgradeItemUseRequest& request,
                              int32_t equip_id,

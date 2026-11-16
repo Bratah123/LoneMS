@@ -149,6 +149,14 @@ struct ChangeSlotPositionRequest {
 [[nodiscard]] std::expected<InventoryChange, InventoryError> PlanMove(
     const character::CharacterData& character, const EquipStatTotals& stats,
     const ChangeSlotPositionRequest& request, int64_t now);
+// WearEquipItem 0x713670: the worn items an equip takes off, 0 for none
+[[nodiscard]] LeftOutEquips FindReplacedEquips(
+    const character::CharacterData& character,
+    const ChangeSlotPositionRequest& request);
+// GetOffEquipItem 0x70F7D0 and WearEquipItem refuse to move such an item
+[[nodiscard]] bool MovesUnchangeableEquip(
+    const character::CharacterData& character,
+    const ChangeSlotPositionRequest& request);
 
 // Takes count from item_id's unexpired stack. A rechargeable one stays at 0
 [[nodiscard]] std::expected<InventoryChange, InventoryError> PlanUse(

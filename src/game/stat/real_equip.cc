@@ -134,9 +134,9 @@ Quad EquipFlat(const item::ItemSlotEquip& equip) {
 }
 
 bool IsPetWearPart(const int16_t part) {
-  return part == static_cast<int16_t>(BodyPart::kPetWear) ||
-         part == static_cast<int16_t>(BodyPart::kPetWear2) ||
-         part == static_cast<int16_t>(BodyPart::kPetWear3);
+  return part == std::to_underlying(BodyPart::kPetWear) ||
+         part == std::to_underlying(BodyPart::kPetWear2) ||
+         part == std::to_underlying(BodyPart::kPetWear3);
 }
 
 const wz::ItemOptionLevelData* FindItemOptionLevel(const int32_t option,
@@ -167,7 +167,7 @@ EquippedItemOptions FindEquippedItemOptions(const item::ItemSlotEquip& equip,
           FindItemOptionLevel(equip.GetPotentialOption(line), levels[line]);
     }
   }
-  if (!cash && part == static_cast<int16_t>(BodyPart::kWeapon)) {
+  if (!cash && part == std::to_underlying(BodyPart::kWeapon)) {
     out.soul = FindItemOptionLevel(equip.option.soul_option,
                                    item::GetSoulOptionLevel(*item));
   }
@@ -287,7 +287,7 @@ void AddStatInc(AdditionalStatInc& out, const wz::StatIncAddition& block) {
 
 // 0x169E45C .. 0x169E677: ceilf of one float multiply, through _ftol2
 int32_t VariableStatValue(const float per_level, const int32_t levels) {
-  const auto value = static_cast<float>(per_level * static_cast<float>(levels));
+  const float value = per_level * static_cast<float>(levels);
   return static_cast<int32_t>(std::ceil(value));
 }
 
@@ -410,6 +410,7 @@ struct EquipVerdict {
 struct RealEquipState {
   const CharacterData& character;
   const CharacterStat& stat;
+  inventory::LeftOutEquips left_out{};
   bool zero_job = false;
   bool zero_beta = false;
   int32_t level = 0;
@@ -440,6 +441,14 @@ struct RealEquipState {
   Quad amount{};
 };
 
+const item::ItemSlotEquip* WornAt(const RealEquipState& state,
+                                  const inventory::Inventory& equips,
+                                  const int16_t position) {
+  return std::ranges::contains(state.left_out, position)
+             ? nullptr
+             : EquipAt(equips, position);
+}
+
 bool OptionsApply(const RealEquipState& state, const wz::ItemTemplate* item) {
   return item != nullptr && !IsNoPotentialFieldtype(item, state.field_type) &&
          state.item_options;
@@ -467,7 +476,7 @@ ItemStats NormalItemStats(const RealEquipState& state,
   }
   const EquippedItemOptions options =
       FindEquippedItemOptions(equip, item, part, false);
-  const bool zero_weapon = part == static_cast<int16_t>(BodyPart::kWeapon) &&
+  const bool zero_weapon = part == std::to_underlying(BodyPart::kWeapon) &&
                            item::IsZeroWeaponItem(equip.base.item_id);
   for (size_t line = options.first_line; line < options.last_line; ++line) {
     AddOption(out, options.lines[line]);
@@ -514,7 +523,7 @@ ItemStats RemovedItemStats(const RealEquipState& state,
     }
   }
   if (!cash && item != nullptr &&
-      part == static_cast<int16_t>(BodyPart::kWeapon)) {
+      part == std::to_underlying(BodyPart::kWeapon)) {
     AddSoul(out, FindItemOptionLevel(equip.option.soul_option,
                                      item::GetSoulOptionLevel(*item)));
   }
@@ -841,7 +850,8 @@ EquipVerdict CheckAllButStats(const RealEquipState& state,
       found != nullptr ? wz::EquipItem{} : wz::MakeEquipItem(*item);
   const wz::EquipItem& entry = found != nullptr ? *found : made;
   const auto part_id = [&state](const BodyPart part) {
-    const item::ItemSlotEquip* worn = state.normal[static_cast<size_t>(part)];
+    const item::ItemSlotEquip* worn =
+        state.normal[static_cast<size_t>(std::to_underlying(part))];
     return worn != nullptr ? worn->base.item_id : 0;
   };
   const int32_t level =
@@ -939,9 +949,9 @@ void CheckWornItems(RealEquipState& state) {
 }
 
 bool IsPairedPart(const int16_t part) {
-  return part == static_cast<int16_t>(BodyPart::kWeapon) ||
-         part == static_cast<int16_t>(BodyPart::kAndroid) ||
-         part == static_cast<int16_t>(BodyPart::kMachineHeart);
+  return part == std::to_underlying(BodyPart::kWeapon) ||
+         part == std::to_underlying(BodyPart::kAndroid) ||
+         part == std::to_underlying(BodyPart::kMachineHeart);
 }
 
 void RecomputeAmount(RealEquipState& state) {
@@ -981,12 +991,12 @@ bool RemoveOneBodyPartItem(RealEquipState& state) {
       const wz::ItemTemplate* item = state.cash_item[part];
       bool refused = !PassesNow(state, state.cash_verdict[part]);
       const int32_t item_id = equip->base.item_id;
-      if (part == static_cast<int16_t>(BodyPart::kWeapon) &&
+      if (part == std::to_underlying(BodyPart::kWeapon) &&
           item_id / kCashWeaponDivisor == kCashWeaponPrefix &&
           state.normal[part] == nullptr) {
         refused = true;
       }
-      if (part == static_cast<int16_t>(BodyPart::kShield) &&
+      if (part == std::to_underlying(BodyPart::kShield) &&
           equip->base.IsCashItem() && state.normal[part] == nullptr) {
         refused = true;
       }
@@ -1068,7 +1078,7 @@ void LoadNonBp(RealEquipState& state, const inventory::Inventory& equips,
     for (int16_t position = inventory::kNonBpEquipFirst[array];
          position < inventory::kNonBpEquipEnd[array]; ++position) {
       const item::ItemSlotEquip* equip =
-          EquipAt(equips, static_cast<int16_t>(-position));
+          WornAt(state, equips, static_cast<int16_t>(-position));
       if (array_index == kZeroNonBpArray) {
         state.zero_parts[static_cast<size_t>(
             position - inventory::kZeroPartFirst)] = equip;
@@ -1182,14 +1192,15 @@ AdditionalItemEffect ValidateAdditionalItemEffect(
 int32_t GetEqpLevMinus(const CharacterData& character, const int16_t part,
                        const int32_t item_id) {
   int32_t key = part;
-  if (part == static_cast<int16_t>(BodyPart::kClothes) && item_id != 0 &&
+  if (part == std::to_underlying(BodyPart::kClothes) && item_id != 0 &&
       item_id / kCategoryDivisor == kOverallCategory) {
     bool found_clothes = false;
     bool found_pants = false;
     const int32_t clothes = FindEqpLevMinus(character, part, found_clothes);
     const int32_t pants = FindEqpLevMinus(
-        character, static_cast<int32_t>(BodyPart::kPants), found_pants);
-    key = clothes <= pants ? static_cast<int32_t>(BodyPart::kPants) : part;
+        character, int32_t{std::to_underlying(BodyPart::kPants)}, found_pants);
+    key =
+        clothes <= pants ? int32_t{std::to_underlying(BodyPart::kPants)} : part;
   }
   bool found = false;
   return FindEqpLevMinus(character, key, found);
@@ -1237,7 +1248,8 @@ EquippedItems GetRealEquip(const RealEquipInput& input) {
   const CharacterStat& stat = character.character_stat();
   const inventory::Inventory& equips =
       character.inventory(inventory::InventoryType::kEquip);
-  RealEquipState state{.character = character, .stat = stat};
+  RealEquipState state{
+      .character = character, .stat = stat, .left_out = input.left_out};
   state.zero_job = job::IsZeroJob(stat.job);
   state.zero_beta = IsZeroBeta(character);
   state.field_type = input.options.field_type;
@@ -1258,16 +1270,16 @@ EquippedItems GetRealEquip(const RealEquipInput& input) {
   state.base = BaseStats(input, stat);
 
   const wz::ItemInfo& items = wz::ItemInfo::Get();
-  const auto shield = static_cast<int16_t>(BodyPart::kShield);
-  const auto weapon = static_cast<int16_t>(BodyPart::kWeapon);
-  const auto pendant = static_cast<int16_t>(BodyPart::kPendant2);
+  const auto shield = std::to_underlying(BodyPart::kShield);
+  const auto weapon = std::to_underlying(BodyPart::kWeapon);
+  const auto pendant = std::to_underlying(BodyPart::kPendant2);
   for (int16_t part = 1; part <= kMaxStatBodyPart; ++part) {
     if (state.zero_job && part == shield) {
       continue;
     }
     const int16_t raw_part = state.zero_beta && part == weapon ? shield : part;
     const item::ItemSlotEquip* equip =
-        EquipAt(equips, static_cast<int16_t>(-raw_part));
+        WornAt(state, equips, static_cast<int16_t>(-raw_part));
     if (equip == nullptr) {
       continue;
     }
@@ -1279,8 +1291,9 @@ EquippedItems GetRealEquip(const RealEquipInput& input) {
     state.rate += stats.rate;
   }
   for (int16_t part = 1; part <= kMaxStatBodyPart; ++part) {
-    const item::ItemSlotEquip* equip = EquipAt(
-        equips, static_cast<int16_t>(-(inventory::kCashEquipOffset + part)));
+    const item::ItemSlotEquip* equip =
+        WornAt(state, equips,
+               static_cast<int16_t>(-(inventory::kCashEquipOffset + part)));
     if (equip == nullptr) {
       continue;
     }
@@ -1355,15 +1368,15 @@ EquippedItems GetRealEquip(const RealEquipInput& input) {
     out.stat_inc = input.additional->stat_inc;
     out.unread_elem_boost = input.additional->unread_elem_boost;
   }
-  const bool has_android =
-      state.normal[static_cast<size_t>(BodyPart::kAndroid)] != nullptr;
+  const bool has_android = state.normal[static_cast<size_t>(std::to_underlying(
+                               BodyPart::kAndroid))] != nullptr;
   std::array<bool, kMaxStatBodyPart + 1> raw_used{};
   for (int16_t part = 1; part <= kMaxStatBodyPart; ++part) {
     const item::ItemSlotEquip* real = state.normal[part];
     // BasicStat::SetFrom 0xD22540 skips these two on the normal parts
     const bool expired_pendant = part == pendant && state.pendant_expired;
     const bool lone_heart =
-        part == static_cast<int16_t>(BodyPart::kMachineHeart) && !has_android;
+        part == std::to_underlying(BodyPart::kMachineHeart) && !has_android;
     const bool kept = real != nullptr && !expired_pendant && !lone_heart;
     if (!kept) {
       continue;
@@ -1376,7 +1389,7 @@ EquippedItems GetRealEquip(const RealEquipInput& input) {
   }
   for (int16_t part = 1; part <= kMaxStatBodyPart; ++part) {
     const item::ItemSlotEquip* raw =
-        EquipAt(equips, static_cast<int16_t>(-part));
+        WornAt(state, equips, static_cast<int16_t>(-part));
     if (raw != nullptr && !raw_used[static_cast<size_t>(part)]) {
       out.left_out_items[out.left_out_count++] =
           MakeEquipped(*raw, part, static_cast<int16_t>(-part), false);
@@ -1410,7 +1423,7 @@ EquippedSetItems CheckEquippedSetItem(const CharacterData& character,
   EquippedSetItems out;
   SetCounter counter(out);
   JokerList jokers;
-  const auto pendant = static_cast<int16_t>(BodyPart::kPendant2);
+  const auto pendant = std::to_underlying(BodyPart::kPendant2);
   for (const EquippedItem& worn : equipped.view()) {
     if (!worn.cash) {
       CountSetItem(character, counter, jokers, *worn.equip, worn.item, true);

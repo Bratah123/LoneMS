@@ -148,6 +148,8 @@ std::string_view SkillEventName(const SkillEvent event) {
       return "kSummonedAssistAttackDone";
     case SkillEvent::kMobBurnTick:
       return "kMobBurnTick";
+    case SkillEvent::kMoved:
+      return "kMoved";
     case SkillEvent::kCount:
       break;
   }

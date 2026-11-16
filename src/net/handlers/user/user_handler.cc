@@ -28,6 +28,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserMove) {
     return;
   }
   field->OnUserMove(client, raw_path, path);
+  client.OnMovePathRelayed(path);
 }
 
 // CStage::OnSetField 0xCF7E87 sends it empty for a Demon Avenger

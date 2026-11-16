@@ -6,6 +6,7 @@
 #include <optional>
 #include <span>
 
+#include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
 #include "wz/item_info.h"
 
@@ -199,6 +200,7 @@ struct RealEquipInput {
   const PassiveSkillData* psd = nullptr;
   const AdditionalItemEffect* additional = nullptr;
   ItemOptionContext options;
+  inventory::LeftOutEquips left_out{};
 };
 
 // get_real_equip 0xD25840: drops refused items until nothing more comes off

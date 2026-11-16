@@ -238,6 +238,9 @@ struct EquipStatTotals {
   int32_t luk = 0;
 };
 
+// get_real_equip 0xD25840 a7 / a8: worn positions it reads as empty, 0 none
+using LeftOutEquips = std::array<int16_t, 2>;
+
 // IsAbleToEquip for an equip moved to part (cash or normal)
 [[nodiscard]] bool CanEquip(const character::CharacterData& character,
                             const EquipStatTotals& stats,

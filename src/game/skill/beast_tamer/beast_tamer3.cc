@@ -13,6 +13,7 @@
 #include "game/constants/job/beast_tamer_constants.h"
 #include "game/constants/job/evan_constants.h"
 #include "game/field/field.h"
+#include "game/field/move_path.h"
 #include "game/job/job.h"
 #include "game/skill/beast_tamer/beast_tamer.h"
 #include "game/skill/explorer/explorer.h"
@@ -23,6 +24,7 @@
 #include "game/skill/town_portal.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "net/packets/user/user_remote_packet.h"
 #include "user/user.h"
 #include "util/time.h"
 #include "wz/field_info.h"
@@ -46,6 +48,25 @@ constexpr int32_t kHawkFlyRefusedFieldType = 75;
 constexpr size_t kDefensiveFormationDueValue = 0;
 // OnStatChanged 0x170D6F0 tail 0x1710A55 -> sub_1489270 drops hawk friends
 constexpr uint64_t kHawkFriendsStatChanged = 0;
+
+// 112111001's SkillValues: the steady ms its LP 537 is due
+constexpr size_t kGlideCancelDueSlot = 0;
+constexpr int64_t kNoGlideCancel = 0;
+// 112111001's SkillValues: open from the cast until a path ends off attr 18
+constexpr size_t kGlideStateSlot = 1;
+constexpr int64_t kGliding = 1;
+constexpr int64_t kLanded = 0;
+// CMovePath::CalcPassivePos 0xB378E0 plays queued paths in real time
+constexpr size_t kGlidePlaybackEndSlot = 2;
+// Past a path's playback, so LP 537 reaches a copy after its last attr 18
+constexpr std::chrono::milliseconds kGlideCancelSlack{300};
+
+// CUserRemote::Update 0x1572DD0 keeps demonFly over plain moves. LP 537 ends it
+void OpenGlide(user::User& user, const int32_t skill_id) {
+  static_cast<void>(user.SetSkillValue(skill_id, kGlideStateSlot, kGliding));
+  static_cast<void>(
+      user.SetSkillValue(skill_id, kGlideCancelDueSlot, kNoGlideCancel));
+}
 
 struct HawkBuffStat {
   CharacterTemporaryStat stat;
@@ -129,8 +150,66 @@ LONEMS_SKILL_HANDLER(SkillId::kBeastTamer3SkyWalk) {}
 // DoActiveSkill_BoundJump 0x1548951 jumps on its own and sends only the cost
 LONEMS_SKILL_HANDLER(SkillId::kBeastTamer3VerticalDraft) {}
 
-// TryDoingWings glides on the client, no stat
-LONEMS_SKILL_HANDLER(SkillId::kBeastTamer3EkaGlider) {}
+// TryDoingWings glides on the client. Its copies keep demonFly until LP 537
+LONEMS_SKILL_HANDLER(SkillId::kBeastTamer3EkaGlider) {
+  OpenGlide(user, skill.skill_id());
+}
+
+LONEMS_SKILL_EVENT(SkillId::kBeastTamer3EkaGlider, SkillEvent::kMoved) {
+  const int32_t skill_id = skill.skill_id();
+  int64_t playback_ms = 0;
+  bool wings = false;
+  bool ends_in_wings = false;
+  for (const field::MovePathElem& elem : event.moved.path->elems()) {
+    // CMovePath::CalcPassivePos 0xB378E0 drops attr 12 without playing it
+    if (elem.attr == field::MovePathAttribute::kStatChange) {
+      continue;
+    }
+    playback_ms += elem.elapse;
+    ends_in_wings = elem.attr == field::MovePathAttribute::kWings;
+    wings = wings || ends_in_wings;
+  }
+  if (!wings &&
+      user.skill_values().Get(skill_id, kGlideStateSlot) != kGliding) {
+    return;
+  }
+  const int64_t playback_end =
+      std::max(user.skill_values().Get(skill_id, kGlidePlaybackEndSlot),
+               util::NowSteadyMillis()) +
+      playback_ms;
+  static_cast<void>(
+      user.SetSkillValue(skill_id, kGlidePlaybackEndSlot, playback_end));
+  if (ends_in_wings) {
+    OpenGlide(user, skill_id);
+    return;
+  }
+  static_cast<void>(user.SetSkillValue(skill_id, kGlideStateSlot, kLanded));
+  static_cast<void>(user.SetSkillValue(
+      skill_id, kGlideCancelDueSlot, playback_end + kGlideCancelSlack.count()));
+}
+
+LONEMS_SKILL_EVENT(SkillId::kBeastTamer3EkaGlider, SkillEvent::kFieldTick) {
+  const int32_t skill_id = skill.skill_id();
+  const int64_t due = user.skill_values().Get(skill_id, kGlideCancelDueSlot);
+  if (due == kNoGlideCancel || util::NowSteadyMillis() < due) {
+    return;
+  }
+  user.ClearSkillValues(skill_id);
+  field::Field* field = user.field();
+  if (field == nullptr) {
+    return;
+  }
+  static_cast<void>(
+      user.TakeRemoteRelay(std::chrono::steady_clock::now(), true));
+  field->user_pool().BroadcastCoalesced(
+      net::packets::user_remote::UserSkillCancel(user.character_id(), skill_id),
+      &user);
+}
+
+// The new field's copies of the user start without demonFly
+LONEMS_SKILL_EVENT(SkillId::kBeastTamer3EkaGlider, SkillEvent::kEnterField) {
+  user.ClearSkillValues(skill.skill_id());
+}
 
 LONEMS_SKILL_USE_GATE(SkillId::kBeastTamer3EkaExpress) {
   return CheckTownPortal(user, request);

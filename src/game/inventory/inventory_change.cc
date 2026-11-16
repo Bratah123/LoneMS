@@ -622,6 +622,52 @@ std::expected<InventoryChange, InventoryError> PlanMove(
   return PlanSlotMove(character, request, *slot);
 }
 
+LeftOutEquips FindReplacedEquips(const character::CharacterData& character,
+                                 const ChangeSlotPositionRequest& request) {
+  LeftOutEquips replaced{};
+  if (request.tab != InventoryType::kEquip) {
+    return replaced;
+  }
+  const Inventory& equipped = character.inventory(InventoryType::kEquip);
+  if (request.from > 0 && request.to < 0) {
+    const InventoryItem* slot = equipped.Find(request.from);
+    const std::optional<EquipTarget> target = ToEquipTarget(request.to);
+    if (slot == nullptr || !target) {
+      return replaced;
+    }
+    if (equipped.Find(request.to) != nullptr) {
+      replaced[0] = request.to;
+    }
+    replaced[1] = DisplacedBy(equipped, item::Base(slot->item).item_id, *target)
+                      .value_or(0);
+  } else if (request.from < 0 && request.to > 0 &&
+             equipped.Find(request.to) != nullptr) {
+    replaced[0] = request.from;
+  }
+  return replaced;
+}
+
+bool MovesUnchangeableEquip(const character::CharacterData& character,
+                            const ChangeSlotPositionRequest& request) {
+  if (request.tab != InventoryType::kEquip ||
+      (request.from >= 0 && request.to >= 0)) {
+    return false;
+  }
+  const Inventory& equipped = character.inventory(InventoryType::kEquip);
+  const auto unchangeable = [&](const int16_t position) {
+    const InventoryItem* slot =
+        position != 0 ? equipped.Find(position) : nullptr;
+    const wz::ItemTemplate* item =
+        slot != nullptr
+            ? wz::ItemInfo::Get().GetItem(item::Base(slot->item).item_id)
+            : nullptr;
+    return item != nullptr && item->unchangeable() != 0;
+  };
+  const LeftOutEquips replaced = FindReplacedEquips(character, request);
+  return unchangeable(request.from) || unchangeable(request.to) ||
+         std::ranges::any_of(replaced, unchangeable);
+}
+
 std::expected<InventoryChange, InventoryError> PlanUse(
     const character::CharacterData& character, const InventoryType tab,
     const int16_t position, const int32_t item_id, const int32_t count,

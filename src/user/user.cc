@@ -2592,6 +2592,15 @@ std::optional<game::field::TransferTarget> User::OnSkillUseRequest(
   return transfer;
 }
 
+void User::OnMovePathRelayed(const game::field::MovePath& path) {
+  if (skill_events_.Get(game::skill::SkillEvent::kMoved).empty()) {
+    return;
+  }
+  game::skill::SkillEventData data;
+  data.moved.path = &path;
+  game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kMoved, data);
+}
+
 // The sender already played the effect, so only the field gets LP 550. A
 // super nova's CP 143 also opens its repeat (65121052 sends no CP 229)
 void User::OnSkillEffectRequest(
@@ -6298,7 +6307,38 @@ void User::OnChangeSlotPositionRequest(
     return;
   }
   last_change_slot_position_ = now;
+  if (game::inventory::MovesUnchangeableEquip(*character_data_, request)) {
+    util::LogDebug("[Item] {} CP 155 {} -> {} moves an unchangeable equip",
+                   character_id_, request.from, request.to);
+    ApplyInventoryChange({}, true);
+    return;
+  }
   std::ignore = MoveSlotPosition(request);
+}
+
+game::inventory::EquipStatTotals User::EquipCheckTotals(
+    const game::inventory::LeftOutEquips& left_out, const int64_t now) const {
+  if (std::ranges::all_of(left_out, [](const int16_t p) { return p == 0; })) {
+    return {.str = basic_stat_.str,
+            .dex = basic_stat_.dex,
+            .int_ = basic_stat_.int_,
+            .luk = basic_stat_.luk};
+  }
+  const game::character::CharacterData& character = *character_data_;
+  const game::stat::ItemOptionContext options = MakeItemOptionContext(now);
+  const game::stat::EquippedItems equipped = game::stat::GetRealEquip(
+      game::stat::RealEquipInput{.character = character,
+                                 .temporary = &temporary_stats_,
+                                 .psd = &passive_skill_data_,
+                                 .additional = &additional_item_effect_,
+                                 .options = options,
+                                 .left_out = left_out});
+  game::stat::BasicStat stat;
+  stat.SetFrom(character, equipped,
+               game::stat::CheckEquippedSetItem(character, equipped),
+               forced_stat_, temporary_stats_, passive_skill_data_,
+               secondary_stat_, options);
+  return {.str = stat.str, .dex = stat.dex, .int_ = stat.int_, .luk = stat.luk};
 }
 
 bool User::WearEquip(const int32_t item_id) {
@@ -6324,12 +6364,12 @@ bool User::WearEquip(const int32_t item_id) {
 
 bool User::MoveSlotPosition(
     const game::inventory::ChangeSlotPositionRequest& request) {
-  const auto change = game::inventory::PlanMove(*character_data_,
-                                                {.str = basic_stat_.str,
-                                                 .dex = basic_stat_.dex,
-                                                 .int_ = basic_stat_.int_,
-                                                 .luk = basic_stat_.luk},
-                                                request, util::NowUnixMillis());
+  const int64_t now = util::NowUnixMillis();
+  const auto change = game::inventory::PlanMove(
+      *character_data_,
+      EquipCheckTotals(
+          game::inventory::FindReplacedEquips(*character_data_, request), now),
+      request, now);
   if (!change) {
     util::LogDebug(
         "[Item] {} CP 155 tab {} {} -> {} refused ({})", character_id_,
