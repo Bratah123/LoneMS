@@ -2572,8 +2572,12 @@ std::optional<game::field::TransferTarget> User::OnSkillUseRequest(
       !game::skill::IsPartyReviveSkill(request.skill_id)) {
     ApplyPartySkill(*skill, level, *request.affected_member_bits);
   }
+  // CUser::OnEffect 0x14659E0 draws a glide over a grounded remote copy
+  const bool grounded_wings =
+      game::combat::IsWingsSkill(request.skill_id) && position_.foothold != 0;
   // A summon, a transfer and a repeat show through their own packets
   if (field_ != nullptr && !summon_skill && !transfer && !repeat_cast &&
+      !grounded_wings &&
       game::combat::GetSkillEffectLayout(request.skill_id) ==
           game::combat::SkillEffectLayout::kSkillUse &&
       TakeRemoteRelay(now, false)) {
@@ -3523,13 +3527,11 @@ world::party::TownPortal User::TownPortalData() const {
 }
 
 void User::PublishTownPortal() {
-  if (party_members_.party_id != 0) {
-    if (world_notifier_ != nullptr) {
-      world_notifier_->OnTownPortalChanged(*this, TownPortalData());
-    }
-    return;
-  }
+  // CField::OnTownPortalChanged 0x791800 picks the door art from LP 107 first
   socket_->SendPacket(net::packets::wvs_context::TownPortal(TownPortalData()));
+  if (party_members_.party_id != 0 && world_notifier_ != nullptr) {
+    world_notifier_->OnTownPortalChanged(*this, TownPortalData());
+  }
 }
 
 void User::set_party_members(const world::party::PartyMembers& members) {
@@ -3543,10 +3545,6 @@ void User::set_party_members(const world::party::PartyMembers& members) {
   const bool in_party = members.party_id != 0;
   if (!town_portal_ || was_in_party == in_party) {
     return;
-  }
-  if (in_party) {
-    socket_->SendPacket(
-        net::packets::wvs_context::TownPortal(world::party::TownPortal{}));
   }
   PublishTownPortal();
 }

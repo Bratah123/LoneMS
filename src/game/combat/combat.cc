@@ -535,6 +535,10 @@ SkillEffectLayout GetSkillEffectLayout(const int32_t skill_id) {
   return SkillEffectLayout::kSkillUse;
 }
 
+bool IsWingsSkill(const int32_t skill_id) {
+  return IsSkill(skill_id, skill::SkillId::kBeastTamer3EkaGlider);
+}
+
 // CUser::TryDoingRush 0x142A2F4 sends 51100006 for Radiant Driver, and
 // TryDoingRocketBoosterEnd 0x1549325 the level of Rocket Booster
 int32_t GetSkillEffectSource(const int32_t skill_id) {

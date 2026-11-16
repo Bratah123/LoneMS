@@ -620,6 +620,8 @@ enum class SkillEffectLayout : uint8_t {
   kUnsupported,
 };
 [[nodiscard]] SkillEffectLayout GetSkillEffectLayout(int32_t skill_id);
+// CUserLocal::TryDoingWings 0x14AB180 refuses on a foothold or a ladder
+[[nodiscard]] bool IsWingsSkill(int32_t skill_id);
 // The skill whose level the sender of a CP 143 effect reads
 [[nodiscard]] int32_t GetSkillEffectSource(int32_t skill_id);
 

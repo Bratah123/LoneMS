@@ -44,6 +44,8 @@ constexpr uint32_t kHawkFlySkillFieldLimit = 0x2;
 constexpr int32_t kHawkFlyRefusedFieldType = 75;
 // 112110005's SkillValues: the steady ms its next attack is due
 constexpr size_t kDefensiveFormationDueValue = 0;
+// OnStatChanged 0x170D6F0 tail 0x1710A55 -> sub_1489270 drops hawk friends
+constexpr uint64_t kHawkFriendsStatChanged = 0;
 
 struct HawkBuffStat {
   CharacterTemporaryStat stat;
@@ -107,6 +109,18 @@ LONEMS_SKILL_HANDLER(SkillId::kBeastTamer3Fly) {
   flying.duration_ms = skill.GetLevelData(level).time();
   flying.expire = now + std::chrono::milliseconds(flying.duration_ms);
   user.SetTemporaryStat(std::span(&flying, 1));
+}
+
+// CUser::OnTemporaryStatChanged 0x1484BD5 stops the friends only remotely
+LONEMS_SKILL_EVENT(SkillId::kBeastTamer3Fly, SkillEvent::kTemporaryStatEnded) {
+  const bool flying_ended = std::ranges::any_of(
+      event.temporary_stat_ended.entries,
+      [](const stat::TemporaryStatEntry& entry) {
+        return entry.stat == CharacterTemporaryStat::kNewFlying;
+      });
+  if (flying_ended) {
+    user.SendStatChanged(kHawkFriendsStatChanged);
+  }
 }
 
 // is_doublejump_skill 0xC6C4C4: the client moves, CP 229 pays only the cost
