@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
+#include <utility>
 
 #include "game/character/character_data.h"
 #include "game/field/field.h"
@@ -52,8 +53,8 @@ LONEMS_SCRIPT_PROPERTY(Quest, name, "string") {
 }
 
 LONEMS_SCRIPT_PROPERTY(Quest, state, "number") {
-  return args.Return(
-      static_cast<int32_t>(GetQuestState(Character(args), self.quest_id)));
+  return args.Return(static_cast<int32_t>(
+      std::to_underlying(GetQuestState(Character(args), self.quest_id))));
 }
 
 LONEMS_SCRIPT_PROPERTY(Quest, record, "string") {
