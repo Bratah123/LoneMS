@@ -485,6 +485,12 @@ void FieldInstance::SetTimeLimit(const std::chrono::seconds limit,
                                  const FieldClock::time_point now) {
   deadline_ =
       std::min(now + std::max(limit, {}), created_ + kFieldInstanceMaxLifetime);
+  if (!config_.show_clock) {
+    return;
+  }
+  for (const std::unique_ptr<Field>& field : fields_) {
+    field->ShowInstanceClock(now);
+  }
 }
 
 void FieldInstance::QueueWarp(const InstanceWarp& warp) {

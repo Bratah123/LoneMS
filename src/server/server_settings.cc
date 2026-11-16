@@ -47,10 +47,16 @@ constexpr std::array<uint8_t, 3> kRedirectedNetwork = {8, 31, 99};
 constexpr int64_t kMaxChannelsPerWorld = 20;
 constexpr int64_t kWorldIdCount = 17;
 
-constexpr std::array<std::string_view, 10> kFileKeys = {
-    "public_address",   "worlds", "channels_per_world", "rates",
-    "ports",            "races",  "gm_board",           "buffed_channels",
-    "mob_maple_points", "reset"};
+constexpr std::array<std::string_view, 11> kFileKeys = {
+    "public_address", "worlds",          "channels_per_world",
+    "rates",          "ports",           "races",
+    "gm_board",       "buffed_channels", "mob_maple_points",
+    "reset",          "anti_macro"};
+
+constexpr std::array<std::string_view, 1> kAntiMacroKeys = {"auto_kills"};
+
+// An automatic test needs at least this many kills between two tests
+constexpr int64_t kMaxAntiMacroAutoKills = 1000000;
 
 constexpr std::array<std::string_view, 3> kResetKeys = {
     "daily_hour", "weekly_day", "weekly_hour"};
@@ -548,6 +554,11 @@ ServerSettingsLoadResult LoadServerSettings(const std::filesystem::path& path) {
     loader.Int(*points, "spread_percent", 0, util::kPercent,
                settings.mob_maple_point_spread_percent);
   }
+  if (const toml::table* anti_macro = loader.Table(root, "anti_macro")) {
+    loader.CheckKeys(*anti_macro, kAntiMacroKeys, "[anti_macro]");
+    loader.Int(*anti_macro, "auto_kills", 0, kMaxAntiMacroAutoKills,
+               settings.anti_macro_auto_kills);
+  }
   if (const toml::table* races = loader.Table(root, "races")) {
     loader.Races(*races, settings.enabled_races);
   }
@@ -621,7 +632,8 @@ void InitServerSettings() {
       "Settings from {}: worlds {} with {} channels each, public address "
       "{}.{}.{}.{}, login port {}, channel ports from {}, cash shop port {}, "
       "chat port {}, rates EXP x{} meso x{} drop x{}, races {}, GM board {}, "
-      "buffed channels {} [{}], mob Maple Points {} +/-{}%, daily reset "
+      "buffed channels {} [{}], mob Maple Points {} +/-{}%, Lie Detector "
+      "every {} kills, daily reset "
       "{:02}:00 UTC, weekly reset {} {:02}:00 UTC.",
       path.generic_string(), worlds, settings.channels_per_world,
       settings.public_address[0], settings.public_address[1],
@@ -635,8 +647,9 @@ void InitServerSettings() {
                         settings.gm_board_url),
       settings.buffed_channels_enabled ? "on" : "off", buffed_channels,
       settings.mob_maple_points_enabled ? "on" : "off",
-      settings.mob_maple_point_spread_percent, settings.reset.daily_hour,
-      ResetWeekdayName(settings.reset.weekly_day), settings.reset.weekly_hour);
+      settings.mob_maple_point_spread_percent, settings.anti_macro_auto_kills,
+      settings.reset.daily_hour, ResetWeekdayName(settings.reset.weekly_day),
+      settings.reset.weekly_hour);
 }
 
 const ServerSettings& GetServerSettings() { return MutableSettings(); }

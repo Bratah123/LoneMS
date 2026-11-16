@@ -4,8 +4,26 @@
 #include <cstdint>
 #include <mutex>
 #include <optional>
+#include <utility>
+#include <vector>
 
 namespace lonems::server {
+
+void AccountSessions::AddCloser(AccountCloser closer) {
+  const std::scoped_lock lock(mutex_);
+  closers_.push_back(std::move(closer));
+}
+
+void AccountSessions::CloseEverywhere(const uint32_t account_id) const {
+  std::vector<AccountCloser> closers;
+  {
+    const std::scoped_lock lock(mutex_);
+    closers = closers_;
+  }
+  for (const AccountCloser& closer : closers) {
+    closer(account_id);
+  }
+}
 
 std::optional<SessionId> AccountSessions::TryClaim(const uint32_t account_id) {
   const std::scoped_lock lock(mutex_);

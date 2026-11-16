@@ -395,6 +395,7 @@ void Field::AddUser(user::User& user, TransferTarget target,
     user.ClearRidingField();
   }
   user.SendQuestTimers(util::NowUnixMillis());
+  user.ResendAdminAntiMacro(now);
   user.SyncSoulWeapon();
   job::RunJobEvent(user, job::JobEvent::kEnterField, {});
   for (const user::User* other : user_pool_.users()) {
@@ -415,9 +416,10 @@ void Field::AddUser(user::User& user, TransferTarget target,
   user.OnAndroidEnteredField(character_data);
   skill::SkillEventData entered;
   skill::RunSkillEvents(user, skill::SkillEvent::kEnterField, entered);
-  if (clock_end_ && *clock_end_ > now) {
+  if (const std::optional<FieldClock::time_point> clock_end = ClockEnd();
+      clock_end && *clock_end > now) {
     user.socket().SendPacket(net::packets::field::Clock(static_cast<int32_t>(
-        std::chrono::ceil<std::chrono::seconds>(*clock_end_ - now).count())));
+        std::chrono::ceil<std::chrono::seconds>(*clock_end - now).count())));
   }
   if (instance_ != nullptr) {
     instance_->OnUserEntered(user, field_id());
@@ -599,6 +601,7 @@ void Field::Update(const FieldClock::time_point now) {
       user->UpdateSkillObjects(now);
       user->UpdateFamiliar(now);
       user->UpdatePets(now);
+      user->UpdateAntiMacro(now);
     }
   }
   user_pool_.FlushBroadcasts();
@@ -1672,6 +1675,27 @@ void Field::ClearClock() {
   }
   clock_end_.reset();
   user_pool_.Broadcast(net::packets::field::DestroyClock(), nullptr);
+}
+
+void Field::ShowInstanceClock(const FieldClock::time_point now) {
+  if (clock_end_ || instance_ == nullptr || empty()) {
+    return;
+  }
+  const std::optional<FieldClock::time_point> end = instance_->clock_end();
+  if (!end || *end <= now) {
+    return;
+  }
+  user_pool_.Broadcast(
+      net::packets::field::Clock(static_cast<int32_t>(
+          std::chrono::ceil<std::chrono::seconds>(*end - now).count())),
+      nullptr);
+}
+
+std::optional<FieldClock::time_point> Field::ClockEnd() const {
+  if (clock_end_) {
+    return clock_end_;
+  }
+  return instance_ != nullptr ? instance_->clock_end() : std::nullopt;
 }
 
 bool Field::OnMobSelfDestruct(const user::User& user, const ObjectId mob_id,

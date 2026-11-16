@@ -354,6 +354,8 @@ class Field {
   void SetClock(int32_t seconds, FieldClock::time_point now);
   // LP 396
   void ClearClock();
+  // LP 389 with the instance's time left, unless the field runs its own clock
+  void ShowInstanceClock(FieldClock::time_point now);
   // CP 646: a self destruction mob leaves with type 2, no reward
   bool OnMobSelfDestruct(const user::User& user, ObjectId mob_id,
                          FieldClock::time_point now);
@@ -523,6 +525,8 @@ class Field {
   [[nodiscard]] util::Rng* rng() const { return channel_->rng; }
 
  private:
+  // The field's own clock, else a shown instance time limit
+  [[nodiscard]] std::optional<FieldClock::time_point> ClockEnd() const;
   // Takes a checked drop for the user or a pet. A runOnPickup item comes back
   std::optional<int32_t> CollectDrop(user::User& user, const Drop& drop,
                                      std::optional<uint8_t> pet_slot);

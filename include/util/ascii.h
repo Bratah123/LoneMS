@@ -44,6 +44,17 @@ namespace lonems::util {
           }).empty();
 }
 
+// Without leading and trailing spaces, tabs and line breaks
+[[nodiscard]] constexpr std::string_view TrimAscii(std::string_view text) {
+  constexpr std::string_view kSpaces = " \t\r\n";
+  const size_t first = text.find_first_not_of(kSpaces);
+  if (first == std::string_view::npos) {
+    return {};
+  }
+  text.remove_prefix(first);
+  return text.substr(0, text.find_last_not_of(kSpaces) + 1);
+}
+
 }  // namespace lonems::util
 
 #endif  // LONEMS_UTIL_ASCII_H_

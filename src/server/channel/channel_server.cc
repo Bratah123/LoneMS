@@ -41,6 +41,7 @@
 #include "net/packets/field/field_packet.h"
 #include "net/packets/field/user_pool_packet.h"
 #include "net/packets/key_mapped/key_mapped_packet.h"
+#include "net/packets/user/user_packet.h"
 #include "net/packets/user/user_remote_packet.h"
 #include "net/packets/wvs_context/guild_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
@@ -90,6 +91,7 @@ constexpr user::UserActivities kMigrateBlockers{
 bool CanMigrateFromField(const user::User& user,
                          const game::field::Field* field) {
   return field != nullptr && user.state() == user::UserState::kInField &&
+         !user.anti_macro().active() &&
          (field->field_template().field_limit() & kFieldOptMigrateLimit) == 0 &&
          user.character_data().character_stat().hp > 0 &&
          !user.Busy(kMigrateBlockers);
@@ -195,6 +197,9 @@ void ChannelServer::Start() {
     command::CommandRegistry::Instance().LogRegistrations();
   }
   tcp_server_.Start();
+  sessions_.AddCloser([this](const uint32_t account_id) {
+    asio::post(game_context_, [this, account_id] { CloseAccount(account_id); });
+  });
   asio::post(game_context_, [this] {
     field_manager_.Start();
     item_sn_allocator_->Prefetch();
@@ -701,6 +706,9 @@ void ChannelServer::OnClose(net::ClientSocket& socket) {
     if (user->state() == user::UserState::kMigrated) {
       migrations_.OnIssuerClosed(user->character_id(), user->session());
     }
+    if (!stopped_) {
+      user->EvadeAntiMacro();
+    }
     LeaveGame(*user);
     if (const auto found = users_by_character_.find(user->character_id());
         found != users_by_character_.end() && found->second == user.get()) {
@@ -781,6 +789,72 @@ user::User* ChannelServer::FindUserByName(const std::string_view name) const {
     }
   }
   return nullptr;
+}
+
+void ChannelServer::LocateUser(std::string name, LocateUserDone done) {
+  struct Search {
+    LocateUserDone done;
+    size_t remaining = 0;
+    bool answered = false;
+  };
+  const auto search = std::make_shared<Search>(
+      Search{.done = std::move(done), .remaining = world_channels_.size()});
+  if (search->remaining == 0) {
+    search->done(std::nullopt);
+    return;
+  }
+  const auto shared_name = std::make_shared<const std::string>(std::move(name));
+  for (ChannelServer* channel : world_channels_) {
+    asio::post(channel->game_context(), [this, channel, search, shared_name] {
+      std::optional<UserLocation> location;
+      if (const user::User* user = channel->FindUserByName(*shared_name);
+          user != nullptr && user->state() == user::UserState::kInField &&
+          user->field() != nullptr) {
+        location =
+            UserLocation{.character_id = user->character_id(),
+                         .account_id = user->account_id(),
+                         .channel_id = channel->channel().channel_id(),
+                         .field_id = user->field()->field_id(),
+                         .instanced = user->field()->instance() != nullptr};
+      }
+      asio::post(game_context_, [search, location] {
+        --search->remaining;
+        if (search->answered) {
+          return;
+        }
+        if (location || search->remaining == 0) {
+          search->answered = true;
+          search->done(location);
+        }
+      });
+    });
+  }
+}
+
+void ChannelServer::CloseAccount(const uint32_t account_id) {
+  users_.ForEach([this, account_id](user::User& user) {
+    if (user.account_id() != account_id) {
+      return;
+    }
+    user.DropAntiMacro();
+    util::LogInfo("[{}] Closing account {} (character {}) on request.", name(),
+                  account_id, user.character_id());
+    user.socket().Close();
+  });
+}
+
+void ChannelServer::OnAntiMacroEnded(const user::User& user,
+                                     const uint32_t requester_id,
+                                     const game::anti_macro::AntiMacroEnd end) {
+  const user::User* requester = FindUser(requester_id);
+  if (requester == nullptr || requester->state() != user::UserState::kInField) {
+    return;
+  }
+  requester->socket().SendPacket(net::packets::user::UserChatMsg(
+      net::packets::user::ChatLogType::kSystem,
+      std::format("[Lie Detector] {}: {}",
+                  user.character_data().character_stat().character_name,
+                  game::anti_macro::AntiMacroEndName(end))));
 }
 
 void ChannelServer::BroadcastToChannel(const net::OutPacket& packet) const {

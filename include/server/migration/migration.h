@@ -92,6 +92,8 @@ struct MigrationTicket {
   MigrationResume resume;
   MigrationSource source = MigrationSource::kLogin;
   bool issuer_connected = true;
+  // Banned or kicked while its character was still loading
+  bool revoked = false;
   // A cash shop ticket's channel, where the user goes back to
   uint8_t return_channel_id = 0;
 };
@@ -124,6 +126,8 @@ class MigrationRegistry {
   void OnIssuerClosed(uint32_t character_id, SessionId session);
   // Abandons the account's untaken ticket whose issuing socket is closed
   [[nodiscard]] bool AbandonUntaken(uint32_t account_id);
+  // Drops the account's tickets, so a ban or kick reaches a move in flight
+  void Revoke(uint32_t account_id);
   // Before any thread runs. Called for every abandoned kGame ticket
   void set_on_game_ticket_abandoned(
       std::function<void(const MigrationTicket&)> hook) {

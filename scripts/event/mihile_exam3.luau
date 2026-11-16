@@ -7,6 +7,7 @@ return {
 	fields = { advancement.field.testingGrounds },
 	returnField = mihile.field.ereve,
 	timeLimit = mihile.examSeconds,
+	showClock = true,
 	onEnter = function(instance: Instance, user: User, fieldId: number)
 		user:message(`Defeat 100 Pricklefaces within {mihile.examSeconds // 60} minutes.`)
 	end,

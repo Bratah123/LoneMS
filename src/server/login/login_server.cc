@@ -57,6 +57,18 @@ void LoginServer::Start() {
       tcp_server_.name());
   tcp_server_.Start();
   ScheduleSweep();
+  sessions_.AddCloser([this](const uint32_t account_id) {
+    asio::post(game_context_, [this, account_id] {
+      clients_.ForEach([account_id](const LoginClient& client) {
+        const account::Account* account = client.account();
+        if (account != nullptr && account->id() == account_id) {
+          util::LogInfo("[LoginServer] Closing account {} on request.",
+                        account_id);
+          client.socket().Close();
+        }
+      });
+    });
+  });
 }
 
 void LoginServer::StopNetwork() { tcp_server_.Stop(); }

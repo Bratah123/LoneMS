@@ -297,6 +297,9 @@ std::optional<std::string> ReadEventConfig(
     }
     config.time_limit = std::chrono::seconds(*limit);
   }
+  lua_getfield(thread, table, "showClock");
+  config.show_clock = lua_toboolean(thread, -1) != 0;
+  lua_pop(thread, 1);
   return ReadEventBossEntry(thread, table, config);
 }
 

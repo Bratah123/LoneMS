@@ -7,4 +7,5 @@ return {
 	fields = { advancement.field.ereveGarden },
 	returnField = mihile.field.ereve,
 	timeLimit = mihile.examSeconds,
+	showClock = true,
 }

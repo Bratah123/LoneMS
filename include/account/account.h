@@ -20,6 +20,30 @@ inline constexpr uint8_t kGradeCodeAdmin = 0x01;
 // nSubGradeCode bit 0x100, the tester flag CheckPasswordResult 0x9DD2B0 sends
 inline constexpr uint32_t kSubGradeCodeTester = 0x100;
 
+// OnCheckPasswordResult 0x9DD2B0 reads Etc/BlockReason.img/<reason>/msg
+enum class BlockReason : uint8_t {
+  kNone = 0,
+  kHack = 1,
+  kBot = 2,
+  kAd = 3,
+  kHarass = 4,
+  kCurse = 5,
+  kScam = 6,
+  kMisconduct = 7,
+  kSell = 8,
+  kIcash = 9,
+  kTemp = 10,
+  kGm = 11,
+  kIProgram = 12,
+  kMegaphone = 13,
+  kSolicitation = 14,
+  kBugExploitation = 15,
+  kManualTemporaryBlock = 16,
+};
+
+// 0x9DD2B0 shows SP 3598 "permanently blocked" for an expiry year from 2079
+inline constexpr int64_t kPermanentBlockExpire = 3439843200000;
+
 using db::CashBalance;
 using db::CashCurrency;
 

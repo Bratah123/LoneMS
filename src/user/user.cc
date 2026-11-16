@@ -30,6 +30,8 @@
 #include "game/character/new_character.h"
 #include "game/character/non_combat_stat.h"
 #include "game/character/timed_record.h"
+#include "game/anti_macro/anti_macro_image.h"
+#include "game/constants/anti_macro_constants.h"
 #include "game/combat/active_skill_consume.h"
 #include "game/combat/add_attack.h"
 #include "game/combat/attack_handler.h"
@@ -122,6 +124,7 @@
 #include "net/packets/user/temporary_stat_packet.h"
 #include "net/packets/user/user_packet.h"
 #include "net/packets/user/user_remote_packet.h"
+#include "net/packets/wvs_context/anti_macro_packet.h"
 #include "net/packets/wvs_context/bohab_manager_packet.h"
 #include "net/packets/wvs_context/buy_limit_packet.h"
 #include "net/packets/wvs_context/character_potential_packet.h"
@@ -7019,6 +7022,7 @@ void User::OnMobKilled(const int32_t mob_id, const int32_t count) {
   for (const int32_t group_id : index.QuestCountGroupsOf(mob_id)) {
     count_kills(group_id);
   }
+  CountAntiMacroKills(count);
 }
 
 void User::CompleteNpcSpeech(const wz::QuestTemplate& quest,
@@ -10830,6 +10834,204 @@ void User::OnPetsEnteredField() {
       return;
     }
   }
+}
+
+game::anti_macro::AntiMacroStartResult User::StartAntiMacro(
+    const game::anti_macro::AntiMacroType type, const uint32_t requester_id,
+    const game::anti_macro::AntiMacroGate gate,
+    const std::chrono::steady_clock::time_point now) {
+  using game::anti_macro::AntiMacroStartResult;
+  if (anti_macro_.active()) {
+    return AntiMacroStartResult::kAlreadyOpen;
+  }
+  if (!in_field()) {
+    return AntiMacroStartResult::kNotInField;
+  }
+  if (gate == game::anti_macro::AntiMacroGate::kChecked) {
+    const int64_t last_at = character_data_->ex().anti_macro_last_at;
+    const int64_t cooldown =
+        std::chrono::duration_cast<std::chrono::milliseconds>(
+            game::constants::kAntiMacroCooldown)
+            .count();
+    if (last_at != 0 && util::NowUnixMillis() - last_at < cooldown) {
+      return AntiMacroStartResult::kCooldown;
+    }
+    if ((static_cast<uint32_t>(field_->field_template().field_limit()) &
+         static_cast<uint32_t>(game::constants::kFieldOptAntiMacroLimit)) !=
+        0) {
+      return AntiMacroStartResult::kFieldLimit;
+    }
+    if (Busy({UserActivity::kConversation, UserActivity::kShop,
+              UserActivity::kTrunk, UserActivity::kMiniRoom,
+              UserActivity::kDirectionMode,
+              UserActivity::kInGameDirectionMode})) {
+      return AntiMacroStartResult::kBusy;
+    }
+  }
+  anti_macro_.Begin(type, requester_id, now,
+                    game::anti_macro::QuestionRandom());
+  if (!SendAntiMacroQuestion()) {
+    static_cast<void>(anti_macro_.End());
+    return AntiMacroStartResult::kRenderFailed;
+  }
+  util::LogInfo("[AntiMacro] start character={} type={} requester={}",
+                character_id_, std::to_underlying(type), requester_id);
+  return AntiMacroStartResult::kStarted;
+}
+
+bool User::SendAntiMacroQuestion() {
+  const std::optional<game::anti_macro::AntiMacroQuestion>& question =
+      anti_macro_.question();
+  if (!question) {
+    return false;
+  }
+  std::vector<uint8_t> jpeg;
+  if (!game::anti_macro::RenderQuestion(
+          question->answer.view(), game::anti_macro::QuestionRandom(), jpeg)) {
+    util::LogError("[AntiMacro] character={} picture render failed",
+                   character_id_);
+    return false;
+  }
+  socket_->SendPacket(
+      net::packets::wvs_context::AntiMacroQuestion(*question, jpeg));
+  return true;
+}
+
+void User::AnswerAntiMacro(const std::string_view text,
+                           const std::chrono::steady_clock::time_point now) {
+  using game::anti_macro::AntiMacroAnswerResult;
+  if (!anti_macro_.active()) {
+    util::LogDebug("[AntiMacro] {} answer with no open test dropped",
+                  character_id_);
+    return;
+  }
+  switch (anti_macro_.Answer(text, now, game::anti_macro::QuestionRandom())) {
+    case AntiMacroAnswerResult::kPass:
+      EndAntiMacro(game::anti_macro::AntiMacroEnd::kPass);
+      return;
+    case AntiMacroAnswerResult::kSecondChance:
+      if (!SendAntiMacroQuestion()) {
+        EndAntiMacro(game::anti_macro::AntiMacroEnd::kCancel);
+      }
+      return;
+    case AntiMacroAnswerResult::kFail:
+      EndAntiMacro(game::anti_macro::AntiMacroEnd::kWrong);
+      return;
+    case AntiMacroAnswerResult::kTimeout:
+      UpdateAntiMacro(now);
+      return;
+  }
+}
+
+void User::RefreshAntiMacro() {
+  if (!anti_macro_.Refresh(game::anti_macro::QuestionRandom())) {
+    util::LogDebug("[AntiMacro] {} refresh dropped: no test or none left",
+                  character_id_);
+    return;
+  }
+  if (!SendAntiMacroQuestion()) {
+    EndAntiMacro(game::anti_macro::AntiMacroEnd::kCancel);
+  }
+}
+
+bool User::CancelAntiMacro() {
+  if (!anti_macro_.active()) {
+    return false;
+  }
+  EndAntiMacro(game::anti_macro::AntiMacroEnd::kCancel);
+  return true;
+}
+
+void User::UpdateAntiMacro(const std::chrono::steady_clock::time_point now) {
+  if (!anti_macro_.Expired(now)) {
+    return;
+  }
+  EndAntiMacro(game::anti_macro::AntiMacroEnd::kTimeout);
+  if (game::constants::kAntiMacroDisconnectOnTimeout) {
+    socket_->Close();
+  }
+}
+
+void User::ResendAdminAntiMacro(
+    const std::chrono::steady_clock::time_point now) {
+  if (anti_macro_.ResendAdmin(now, game::anti_macro::QuestionRandom()) &&
+      !SendAntiMacroQuestion()) {
+    EndAntiMacro(game::anti_macro::AntiMacroEnd::kCancel);
+  }
+}
+
+void User::EvadeAntiMacro() {
+  if (anti_macro_.active()) {
+    EndAntiMacro(game::anti_macro::AntiMacroEnd::kEvade);
+  }
+}
+
+void User::DropAntiMacro() {
+  if (const std::optional<game::anti_macro::AntiMacroQuestion> dropped =
+          anti_macro_.End()) {
+    util::LogInfo("[AntiMacro] dropped character={} type={}", character_id_,
+                  std::to_underlying(dropped->type));
+  }
+}
+
+void User::EndAntiMacro(const game::anti_macro::AntiMacroEnd end) {
+  using game::anti_macro::AntiMacroEnd;
+  using net::packets::wvs_context::AntiMacroResultType;
+  const std::optional<game::anti_macro::AntiMacroQuestion> ended =
+      anti_macro_.End();
+  if (!ended) {
+    return;
+  }
+  game::character::CharacterDataEx& ex = character_data_->mutable_ex();
+  const bool counted = end != AntiMacroEnd::kCancel;
+  const bool passed =
+      end == AntiMacroEnd::kPass || end == AntiMacroEnd::kCancel;
+  if (counted) {
+    if (passed) {
+      ++ex.anti_macro_pass_count;
+    } else {
+      ++ex.anti_macro_fail_count;
+    }
+    ex.anti_macro_last_at = util::NowUnixMillis();
+    MarkDirty();
+  }
+  if (end != AntiMacroEnd::kEvade) {
+    socket_->SendPacket(net::packets::wvs_context::AntiMacroEnd(
+        passed ? AntiMacroResultType::kResSuccess
+               : AntiMacroResultType::kResFail,
+        ended->type));
+  }
+  const std::string_view reason = game::anti_macro::AntiMacroEndName(end);
+  const std::string& name = character_data_->character_stat().character_name;
+  if (passed) {
+    util::LogInfo("[AntiMacro] {} character={} name={} passes={}", reason,
+                  character_id_, name, ex.anti_macro_pass_count);
+  } else {
+    util::LogWarn("[AntiMacro] fail character={} name={} reason={} fails={}",
+                  character_id_, name, reason, ex.anti_macro_fail_count);
+  }
+  if (ended->requester_id != 0 && world_notifier_ != nullptr) {
+    world_notifier_->OnAntiMacroEnded(*this, ended->requester_id, end);
+  }
+}
+
+void User::CountAntiMacroKills(const int32_t count) {
+  const int32_t auto_kills = server::GetServerSettings().anti_macro_auto_kills;
+  if (auto_kills <= 0 || anti_macro_.active()) {
+    return;
+  }
+  if (anti_macro_kills_left_ <= 0) {
+    anti_macro_kills_left_ =
+        game::anti_macro::QuestionRandom().NextInt(auto_kills, auto_kills * 2);
+  }
+  anti_macro_kills_left_ -= count;
+  if (anti_macro_kills_left_ > 0) {
+    return;
+  }
+  static_cast<void>(
+      StartAntiMacro(game::anti_macro::AntiMacroType::kAutoRequest, 0,
+                     game::anti_macro::AntiMacroGate::kChecked,
+                     std::chrono::steady_clock::now()));
 }
 
 void User::UpdatePets(const std::chrono::steady_clock::time_point now) {

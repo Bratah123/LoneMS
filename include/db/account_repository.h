@@ -136,6 +136,12 @@ struct Account {
                                           uint32_t account_id,
                                           std::string_view pic_hash);
 
+// A ban or an unban, written at once. Reason 0 lifts the block
+[[nodiscard]] Status UpdateAccountBlock(Connection& connection,
+                                        uint32_t account_id,
+                                        uint8_t block_reason,
+                                        int64_t block_expire);
+
 }  // namespace lonems::db
 
 #endif  // LONEMS_DB_ACCOUNT_REPOSITORY_H_

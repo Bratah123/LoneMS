@@ -39,6 +39,8 @@ struct ServerSettings {
   std::vector<uint8_t> buffed_channels = {1, 2};
   bool mob_maple_points_enabled = true;
   int32_t mob_maple_point_spread_percent = 20;
+  // Kills between automatic Lie Detector tests, 0 turns them off
+  int32_t anti_macro_auto_kills = 0;
   // False locks the race on race select and refuses its CP 73
   std::array<bool, kRaceSelectCount> enabled_races = DefaultEnabledRaces();
   // OnUpdateGMBoard 0x16BCC60 -> CWvsContext+27248, 0 never notifies

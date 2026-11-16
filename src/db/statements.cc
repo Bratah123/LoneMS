@@ -43,6 +43,9 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
       .sql = "UPDATE accounts SET pin_hash = ? WHERE id = ?"},
      {.id = StatementId::kUpdateAccountPicHash,
       .sql = "UPDATE accounts SET pic_hash = ? WHERE id = ?"},
+     {.id = StatementId::kUpdateAccountBlock,
+      .sql = "UPDATE accounts SET block_reason = ?, block_expire = ? WHERE id "
+             "= ?"},
      {.id = StatementId::kSelectCharactersByAccountWorld,
       .sql =
           "SELECT id, account_id, world_id, name, gender, skin, face, hair, "
@@ -375,7 +378,8 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "red_leaf_unknown_value3, red_leaf_entries, taming_mob_level, "
           "taming_mob_exp, taming_mob_fatigue, soul_mp, "
           "beauty_album_hair_slot_extend, beauty_album_face_slot_extend, "
-          "rune_use_date FROM "
+          "rune_use_date, anti_macro_pass_count, anti_macro_fail_count, "
+          "anti_macro_last_at FROM "
           "character_data_ex "
           "WHERE "
           "character_id = ?"},
@@ -428,8 +432,9 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "red_leaf_unknown_value3, red_leaf_entries, taming_mob_level, "
           "taming_mob_exp, taming_mob_fatigue, soul_mp, "
           "beauty_album_hair_slot_extend, beauty_album_face_slot_extend, "
-          "rune_use_date) "
-          "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
+          "rune_use_date, anti_macro_pass_count, anti_macro_fail_count, "
+          "anti_macro_last_at) "
+          "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
           "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
           "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
           "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "

@@ -147,7 +147,8 @@ void MigrationRegistry::OnLoaded(const uint32_t character_id,
     if (found == tickets_.end()) {
       return;
     }
-    found->load = std::move(load);
+    found->load = found->revoked ? CharacterLoadState{CharacterLoadFailed{}}
+                                 : std::move(load);
     if (!found->resume) {
       return;
     }
@@ -245,6 +246,31 @@ bool MigrationRegistry::AbandonUntaken(const uint32_t account_id) {
       account_id, untaken->character_id);
   Abandon(std::move(*untaken));
   return true;
+}
+
+void MigrationRegistry::Revoke(const uint32_t account_id) {
+  std::vector<MigrationTicket> revoked;
+  {
+    const std::scoped_lock lock(mutex_);
+    for (size_t index = 0; index < tickets_.size();) {
+      MigrationTicket& ticket = tickets_[index];
+      if (ticket.account_id != account_id) {
+        ++index;
+        continue;
+      }
+      if (ticket.resume) {
+        ticket.revoked = true;
+        ++index;
+        continue;
+      }
+      revoked.push_back(TakeAt(tickets_, index));
+    }
+  }
+  for (MigrationTicket& ticket : revoked) {
+    util::LogInfo("[Migration] The ticket of character {} is revoked.",
+                  ticket.character_id);
+    Abandon(std::move(ticket));
+  }
 }
 
 void MigrationRegistry::Abandon(MigrationTicket ticket) {

@@ -60,6 +60,13 @@ Status UpdateAccountPinHash(Connection& connection, const uint32_t account_id,
       .Execute(pin_hash, account_id);
 }
 
+Status UpdateAccountBlock(Connection& connection, const uint32_t account_id,
+                          const uint8_t block_reason,
+                          const int64_t block_expire) {
+  return connection.statement(StatementId::kUpdateAccountBlock)
+      .Execute(block_reason, block_expire, account_id);
+}
+
 Status UpdateAccountPicHash(Connection& connection, const uint32_t account_id,
                             const std::string_view pic_hash) {
   return connection.statement(StatementId::kUpdateAccountPicHash)

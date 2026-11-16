@@ -5,6 +5,7 @@
 #include <memory>
 #include <string>
 
+#include "game/anti_macro/anti_macro.h"
 #include "game/field/field_state.h"
 #include "game/field/pool/town_portal_pool.h"
 #include "world/party/party.h"
@@ -55,6 +56,10 @@ class WorldNotifier {
       [[maybe_unused]] const User& user,
       [[maybe_unused]] const game::field::FieldKey& field,
       [[maybe_unused]] game::field::TownPortalRemoveType remove) {}
+  // A Lie Detector test someone started ended, for that requester's chat
+  virtual void OnAntiMacroEnded(
+      [[maybe_unused]] const User& user, [[maybe_unused]] uint32_t requester_id,
+      [[maybe_unused]] game::anti_macro::AntiMacroEnd end) {}
 };
 
 }  // namespace lonems::user

@@ -19,6 +19,11 @@ enabled = false
 # Each kill rolls this % above or below the mob's average, 0 to 100
 spread_percent = 5
 
+# Lie Detector tests on hunting players: one test somewhere between auto_kills
+# and twice that many kills, at most every 15 minutes. 0 turns them off
+[anti_macro]
+auto_kills = 0
+
 [rates]
 exp = 100
 meso = 10

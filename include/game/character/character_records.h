@@ -797,6 +797,11 @@ struct CharacterDataEx {
   int32_t beauty_album_face_slot_extend = 0;
   // KMST QR_Rune_Use_Date: Unix ms of the last liberated rune, 0 for never
   int64_t rune_use_date = 0;
+  // Lie Detector history: fails count timeouts and evasions too
+  uint32_t anti_macro_pass_count = 0;
+  uint32_t anti_macro_fail_count = 0;
+  // Unix ms of the last test's end, 0 for never
+  int64_t anti_macro_last_at = 0;
 
   auto Columns() {
     return std::tuple_cat(
@@ -815,7 +820,9 @@ struct CharacterDataEx {
         core_aura.Columns(), red_leaf_friendship.Columns(),
         taming_mob_info.Columns(),
         std::tie(soul_mp, beauty_album_hair_slot_extend,
-                 beauty_album_face_slot_extend, rune_use_date));
+                 beauty_album_face_slot_extend, rune_use_date,
+                 anti_macro_pass_count, anti_macro_fail_count,
+                 anti_macro_last_at));
   }
   [[nodiscard]] auto Columns() const {
     return std::tuple_cat(
@@ -834,7 +841,9 @@ struct CharacterDataEx {
         core_aura.Columns(), red_leaf_friendship.Columns(),
         taming_mob_info.Columns(),
         std::tie(soul_mp, beauty_album_hair_slot_extend,
-                 beauty_album_face_slot_extend, rune_use_date));
+                 beauty_album_face_slot_extend, rune_use_date,
+                 anti_macro_pass_count, anti_macro_fail_count,
+                 anti_macro_last_at));
   }
 };
 

@@ -212,6 +212,17 @@ void CashShopServer::Start() {
     ScheduleAutoSave();
   });
   LoadLikeCounts();
+  sessions_.AddCloser([this](const uint32_t account_id) {
+    asio::post(game_context_, [this, account_id] {
+      users_.ForEach([this, account_id](const user::User& user) {
+        if (user.account_id() == account_id) {
+          util::LogInfo("[{}] Closing account {} on request.", name(),
+                        account_id);
+          user.socket().Close();
+        }
+      });
+    });
+  });
 }
 
 void CashShopServer::LoadLikeCounts() {

@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -46,6 +47,17 @@
 namespace lonems::server {
 
 struct ScriptTrampoline;
+
+// Where an in-field character of this world is, read on its own channel
+struct UserLocation {
+  uint32_t character_id = 0;
+  uint32_t account_id = 0;
+  uint8_t channel_id = 0;
+  int32_t field_id = 0;
+  bool instanced = false;
+};
+
+using LocateUserDone = std::function<void(std::optional<UserLocation>)>;
 
 enum class TransferChannelResult : uint8_t {
   kMigrated,
@@ -111,12 +123,15 @@ class ChannelServer : public net::PacketHandler,
                            const game::field::FieldKey& field,
                            game::field::TownPortalRemoveType remove) override;
   void CheckChatLine(ChatLineCheck check) override;
+  void OnAntiMacroEnded(const user::User& user, uint32_t requester_id,
+                        game::anti_macro::AntiMacroEnd end) override;
 
   [[nodiscard]] const world::World& world() const { return world_; }
   [[nodiscard]] const world::Channel& channel() const { return channel_; }
   [[nodiscard]] const std::string& name() const { return tcp_server_.name(); }
   [[nodiscard]] asio::io_context& game_context() { return game_context_; }
   [[nodiscard]] MigrationRegistry& migrations() { return migrations_; }
+  [[nodiscard]] AccountSessions& sessions() { return sessions_; }
   [[nodiscard]] game::field::FieldManager& field_manager() {
     return field_manager_;
   }
@@ -134,6 +149,8 @@ class ChannelServer : public net::PacketHandler,
   [[nodiscard]] user::User* FindUser(uint32_t character_id) const;
   // Walks the channel's users, so only for rate limited requests
   [[nodiscard]] user::User* FindUserByName(std::string_view name) const;
+  // Asks every channel of the world. done runs once, on this game context
+  void LocateUser(std::string name, LocateUserDone done);
   // nullptr when guilds are off for this channel
   [[nodiscard]] world::guild::GuildService* guild_service() const {
     return guild_service_;
@@ -234,6 +251,8 @@ class ChannelServer : public net::PacketHandler,
   // On My Way and the summon answers: the user goes to the mate's spot
   void MoveToGuildMate(user::User& user, uint32_t mate_id);
   void FlushGuildCommitment(user::User& user) const;
+  // AccountSessions::CloseEverywhere, on this game context
+  void CloseAccount(uint32_t account_id);
 
   const world::World& world_;
   const world::Channel& channel_;

@@ -23,6 +23,7 @@
 #include "client/client_identity.h"
 #include "game/android/android.h"
 #include "game/android/android_info.h"
+#include "game/anti_macro/anti_macro.h"
 #include "game/character/character_data.h"
 #include "game/character/core_aura/core_aura.h"
 #include "game/character/timed_record.h"
@@ -1539,6 +1540,30 @@ class User : public std::enable_shared_from_this<User> {
   // Field tick: hunger and life, at most once per kPetUpdateInterval
   void UpdatePets(std::chrono::steady_clock::time_point now);
 
+  [[nodiscard]] const game::anti_macro::AntiMacro& anti_macro() const {
+    return anti_macro_;
+  }
+  // LP 62 mode 7 to this user only. A refusal sends nothing
+  [[nodiscard]] game::anti_macro::AntiMacroStartResult StartAntiMacro(
+      game::anti_macro::AntiMacroType type, uint32_t requester_id,
+      game::anti_macro::AntiMacroGate gate,
+      std::chrono::steady_clock::time_point now);
+  // CP 444. Every answer to an open test gets one LP 62 back
+  void AnswerAntiMacro(std::string_view text,
+                       std::chrono::steady_clock::time_point now);
+  // CP 251
+  void RefreshAntiMacro();
+  // Ends an open test as passed without counting it
+  bool CancelAntiMacro();
+  // Field tick: a test past its deadline fails and the socket closes
+  void UpdateAntiMacro(std::chrono::steady_clock::time_point now);
+  // Field::AddUser: the client does not keep an admin dialog
+  void ResendAdminAntiMacro(std::chrono::steady_clock::time_point now);
+  // A lost socket with a test open counts as a fail, before the save
+  void EvadeAntiMacro();
+  // A kick or a ban closes the socket without counting the test
+  void DropAntiMacro();
+
   // Sets the allocator new items take their serial numbers from
   void set_item_sn_allocator(game::inventory::ItemSnAllocator* allocator) {
     item_sn_allocator_ = allocator;
@@ -1946,6 +1971,12 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] bool SetZeroWeaponTier(int32_t tier);
 
  private:
+  // Counts the result, sends mode 8 or 10 and tells the requester
+  void EndAntiMacro(game::anti_macro::AntiMacroEnd end);
+  // LP 62 mode 7 with a new picture. False when the render failed
+  [[nodiscard]] bool SendAntiMacroQuestion();
+  // OnMobKilled: starts an automatic test when the server asks for them
+  void CountAntiMacroKills(int32_t count);
   // The gates every upgrade request passes first, nullopt when it may go on
   [[nodiscard]] std::optional<std::string_view> CheckUpgradeRequest(
       std::chrono::steady_clock::time_point now);
@@ -2420,6 +2451,9 @@ class User : public std::enable_shared_from_this<User> {
   std::optional<game::android::Android> android_;
   game::pet::PetSlots pets_;
   std::chrono::steady_clock::time_point next_pet_update_at_;
+  game::anti_macro::AntiMacro anti_macro_;
+  // Kills left before an automatic test, drawn when it reaches 0
+  int32_t anti_macro_kills_left_ = 0;
   // The pets PlacePets ended, which OnPetsEnteredField tells the client
   std::array<int16_t, game::constants::kPetSlotCount> pet_resends_{};
   size_t pet_resend_count_ = 0;

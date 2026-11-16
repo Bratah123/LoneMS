@@ -130,6 +130,7 @@ struct FieldInstanceConfig {
   std::optional<int32_t> return_field;
   uint8_t return_portal = 0;
   std::optional<std::chrono::seconds> time_limit;
+  bool show_clock = false;
   // Logs only: the event script name, or the command that made it
   std::string name;
   const boss::BossEntryGroup* boss_entry = nullptr;
@@ -182,6 +183,10 @@ class FieldInstance {
   [[nodiscard]] FieldClock::time_point created() const { return created_; }
   [[nodiscard]] std::optional<FieldClock::time_point> deadline() const {
     return deadline_;
+  }
+  // The deadline when the time limit shows as every field's countdown
+  [[nodiscard]] std::optional<FieldClock::time_point> clock_end() const {
+    return config_.show_clock ? deadline_ : std::nullopt;
   }
   // The users in the instance's field pools
   [[nodiscard]] size_t user_count() const;

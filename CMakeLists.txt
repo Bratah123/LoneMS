@@ -106,6 +106,7 @@ add_library(lonems_core OBJECT
     src/account/account.cc
     src/command/command.cc
     src/command/admin_commands.cc
+    src/command/moderation_commands.cc
     src/command/player_commands.cc
     src/command/tester_commands.cc
     src/db/account_repository.cc
@@ -136,6 +137,8 @@ add_library(lonems_core OBJECT
     src/game/character/character_stat.cc
     src/game/character/timed_record.cc
     src/game/android/android.cc
+    src/game/anti_macro/anti_macro.cc
+    src/game/anti_macro/anti_macro_image.cc
     src/game/skill_pet/skill_pet.cc
     src/game/familiar/familiar.cc
     src/game/pet/pet.cc
@@ -489,6 +492,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/vec_ctrl_user/fall_damage_handler.cc
     src/net/handlers/user/area_dot_handler.cc
     src/net/handlers/user/add_attack_handler.cc
+    src/net/handlers/user/anti_macro_handler.cc
     src/net/handlers/user/steal_skill_handler.cc
     src/net/handlers/user/attack_handler.cc
     src/net/handlers/user/combo_handler.cc
@@ -562,6 +566,7 @@ add_library(lonems_core OBJECT
     src/net/packets/field/npc_pool_packet.cc
     src/net/packets/field/reactor_pool_packet.cc
     src/net/packets/wvs_context/alliance_packet.cc
+    src/net/packets/wvs_context/anti_macro_packet.cc
     src/net/packets/wvs_context/party_skill_summon_packet.cc
     src/net/packets/wvs_context/friend_packet.cc
     src/net/packets/wvs_context/broadcast_packet.cc
@@ -664,6 +669,7 @@ add_library(lonems_core OBJECT
     src/user/key_mapped/macro_sys_man.cc
     src/user/key_mapped/quickslot_key_mapped_man.cc
     src/util/buffer_pool.cc
+    src/util/jpeg.cc
     src/util/log.cc
     src/util/mapped_file.cc
     src/util/password_hash.cc
