@@ -98,6 +98,8 @@ std::string_view InventoryErrorReason(
 
 // The most kills one !droptest rolls
 constexpr int32_t kMaxDropTestKills = 100;
+// The most mobs one !mob spawns
+constexpr int32_t kMaxMobCommandSpawns = 50;
 
 void ReloadScriptsCommand(const CommandContext& context) {
   server::ScriptReloader* reloader = context.server().script_reloader();
@@ -229,6 +231,21 @@ void ReloadFieldsCommand(const CommandContext& context) {
 constexpr std::string_view kPotentialUsage =
     "<equip position> <rank 0-4 | reveal | lines <id> [id] [id]> [bonus]";
 
+// Shows the main lines at line 0's rank, or the bonus lines, as revealed
+void RevealPotentialLines(game::item::ItemSlotEquip& equip, const bool bonus) {
+  if (bonus) {
+    equip.option.grade = static_cast<uint8_t>(
+        equip.option.grade & ~game::item::kAdditionalHiddenGrade);
+    return;
+  }
+  const auto rank = static_cast<uint8_t>(std::clamp(
+      game::item::GetOptionGrade(equip.option.options[0]), 0,
+      int32_t{std::to_underlying(game::item::PotentialGrade::kLegendary)}));
+  equip.option.grade = static_cast<uint8_t>(
+      (equip.option.grade & game::item::kAdditionalHiddenGrade) |
+      game::item::kReleasedGrade | rank);
+}
+
 }  // namespace
 
 LONEMS_COMMAND("npc", kTester, "add <npc id> | remove",
@@ -326,6 +343,48 @@ LONEMS_COMMAND("droptest", kTester, "<mob id> [times]",
   }
   context.Reply("Mob {} dropped {} items in {} kills.", *mob_id, dropped,
                 *times);
+}
+
+LONEMS_COMMAND("mob", kTester, "<mob id> [count] | clear",
+               "Spawns mobs at your position, or removes every mob here.") {
+  const std::span<const std::string_view> args = context.args();
+  user::User& user = context.user();
+  game::field::Field* field = user.field();
+  if (field == nullptr) {
+    return;
+  }
+  if (args.size() == 1 && args[0] == "clear") {
+    context.Reply("Removed {} mobs.",
+                  field->RemoveMobs(game::field::FieldClock::now()));
+    return;
+  }
+  const std::optional<int32_t> mob_id = args.size() == 1 || args.size() == 2
+                                            ? ParseNumber<int32_t>(args[0])
+                                            : std::nullopt;
+  const std::optional<int32_t> count =
+      args.size() == 2 ? ParseNumber<int32_t>(args[1]) : std::optional{1};
+  if (!mob_id || !count || *count < 1 || *count > kMaxMobCommandSpawns) {
+    context.Reply("Usage: {}mob <mob id> [1-{}] | clear", kCommandPrefix,
+                  kMaxMobCommandSpawns);
+    return;
+  }
+  if (wz::MobInfo::Get().GetMobTemplate(*mob_id) == nullptr) {
+    context.Reply("Mob {} does not exist.", *mob_id);
+    return;
+  }
+  int32_t spawned = 0;
+  while (spawned < *count &&
+         field->SpawnMob(*mob_id, user.position().x, user.position().y)) {
+    ++spawned;
+  }
+  if (spawned < *count) {
+    context.Reply(
+        "Spawned {} of {} mob {}: no floor under you or too many "
+        "mobs here.",
+        spawned, *count, *mob_id);
+    return;
+  }
+  context.Reply("Spawned {} mob {}.", spawned, *mob_id);
 }
 
 LONEMS_COMMAND("mobzone", kTester, "<zone>",
@@ -545,21 +604,11 @@ LONEMS_COMMAND("potential", kTester, kPotentialUsage,
       }
       updated.option.options[first + line] = *option;
     }
-    const auto rank = static_cast<uint8_t>(std::clamp(
-        game::item::GetOptionGrade(updated.option.options[first]), 0,
-        static_cast<int32_t>(game::item::PotentialGrade::kLegendary)));
-    if (bonus) {
-      updated.option.grade = static_cast<uint8_t>(
-          updated.option.grade & ~game::item::kAdditionalHiddenGrade);
-    } else {
-      updated.option.grade = static_cast<uint8_t>(
-          (updated.option.grade & game::item::kAdditionalHiddenGrade) |
-          game::item::kReleasedGrade | rank);
-    }
+    RevealPotentialLines(updated, bonus);
   } else {
     const std::optional<uint8_t> rank = ParseNumber<uint8_t>(args[1]);
     if (!rank ||
-        *rank > static_cast<uint8_t>(game::item::PotentialGrade::kLegendary)) {
+        *rank > std::to_underlying(game::item::PotentialGrade::kLegendary)) {
       context.Reply("Usage: {}potential {}", kCommandPrefix, kPotentialUsage);
       return;
     }
@@ -963,10 +1012,10 @@ constexpr auto kRootAbyssArmorSets = std::to_array<std::array<int32_t, 5>>({
   return {};
 }
 
-[[nodiscard]] const wz::ItemTemplate* FindFafnirWeapon(const int32_t job,
-                                                       const WeaponType type) {
+[[nodiscard]] const wz::ItemTemplate* FindNamedWeapon(
+    const std::string_view prefix, const int32_t job, const WeaponType type) {
   for (const wz::StringEntry& entry : wz::StringInfo::Get().items().entries()) {
-    if (!entry.text.starts_with("Fafnir ") ||
+    if (!entry.text.starts_with(prefix) ||
         game::character::GetWeaponType(entry.id) != type) {
       continue;
     }
@@ -989,7 +1038,8 @@ LONEMS_COMMAND(
     if (type == WeaponType::kNone) {
       continue;
     }
-    if (const wz::ItemTemplate* weapon = FindFafnirWeapon(job, type)) {
+    if (const wz::ItemTemplate* weapon =
+            FindNamedWeapon("Fafnir ", job, type)) {
       deltas.push_back({.item_id = weapon->item_id(), .count = 1});
     }
   }
@@ -1015,6 +1065,197 @@ LONEMS_COMMAND(
     return;
   }
   context.Reply("Gave {} Fafnir set items for job {}.", deltas.size(), job);
+}
+
+namespace {
+
+// ItemOption.img legendary lines: 12% up to reqLevel 150, 13% above
+enum class EndgameOption : uint16_t {
+  kStrR = 40041,
+  kDexR = 40042,
+  kIntR = 40043,
+  kLukR = 40044,
+  kMaxHpR = 40045,
+  kPadR = 40051,
+  kMadR = 40052,
+  kAllStatR = 40086,
+  kBonusMaxHpR = 42045,
+  kBonusPadR = 42051,
+  kBonusMadR = 42053,
+  kBonusStrR = 42063,
+  kBonusDexR = 42064,
+  kBonusIntR = 42065,
+  kBonusLukR = 42066,
+  kBonusAllStatR = 42087,
+};
+
+struct EndgamePotential {
+  EndgameOption attack = EndgameOption::kPadR;
+  EndgameOption stat = EndgameOption::kStrR;
+  EndgameOption bonus_attack = EndgameOption::kBonusPadR;
+  EndgameOption bonus_stat = EndgameOption::kBonusStrR;
+};
+
+struct EndgameSlot {
+  std::string_view name;
+  std::array<int32_t, 5> items{};
+};
+
+// AbsoLab, Tyrant, Superior Gollux and Sweetwater gear, ids per class
+constexpr auto kEndgameSlots = std::to_array<EndgameSlot>({
+    {.name = "hat", .items = {1004422, 1004423, 1004424, 1004425, 1004426}},
+    {.name = "overall", .items = {1052882, 1052887, 1052888, 1052889, 1052890}},
+    {.name = "gloves", .items = {1082543, 1082544, 1082545, 1082546, 1082547}},
+    {.name = "shoes", .items = {1072743, 1072744, 1072745, 1072746, 1072747}},
+    {.name = "cape", .items = {1102481, 1102482, 1102483, 1102484, 1102485}},
+    {.name = "belt", .items = {1132174, 1132175, 1132176, 1132177, 1132178}},
+    {.name = "shoulder", .items = {1152160}},
+    {.name = "face", .items = {1012438}},
+    {.name = "eye", .items = {1022211}},
+    {.name = "earrings", .items = {1032223}},
+    {.name = "pendant", .items = {1122267}},
+    {.name = "second pendant", .items = {1122269}},
+    {.name = "ring 1", .items = {1113075}},
+    {.name = "ring 2", .items = {1113078}},
+    {.name = "ring 3", .items = {1113098}},
+    {.name = "ring 4", .items = {1113055}},
+    {.name = "badge", .items = {1182087}},
+});
+
+[[nodiscard]] EndgamePotential GetEndgamePotential(const int32_t job) {
+  using enum EndgameOption;
+  switch (GetFafnirWeaponTypes(job)[0]) {
+    case WeaponType::kRod:
+    case WeaponType::kWand:
+    case WeaponType::kStaff:
+    case WeaponType::kFan:
+    case WeaponType::kScepter:
+      return {.attack = kMadR,
+              .stat = kIntR,
+              .bonus_attack = kBonusMadR,
+              .bonus_stat = kBonusIntR};
+    case WeaponType::kBow:
+    case WeaponType::kCrossbow:
+    case WeaponType::kDualBow:
+    case WeaponType::kGun:
+    case WeaponType::kSoulShooter:
+      return {.attack = kPadR,
+              .stat = kDexR,
+              .bonus_attack = kBonusPadR,
+              .bonus_stat = kBonusDexR};
+    case WeaponType::kDagger:
+    case WeaponType::kSubDagger:
+    case WeaponType::kCane:
+    case WeaponType::kThrowingGlove:
+      return {.attack = kPadR,
+              .stat = kLukR,
+              .bonus_attack = kBonusPadR,
+              .bonus_stat = kBonusLukR};
+    case WeaponType::kChainSword:
+      return {.attack = kPadR,
+              .stat = kAllStatR,
+              .bonus_attack = kBonusPadR,
+              .bonus_stat = kBonusAllStatR};
+    case WeaponType::kOhDevilSword:
+      return {.attack = kPadR,
+              .stat = kMaxHpR,
+              .bonus_attack = kBonusPadR,
+              .bonus_stat = kBonusMaxHpR};
+    default:
+      return {};
+  }
+}
+
+void SetEndgamePotential(game::item::ItemSlotEquip& equip,
+                         const EndgamePotential& potential) {
+  const std::array<EndgameOption, game::item::kPotentialOptionCount> lines = {
+      potential.attack,       potential.attack,       potential.stat,
+      potential.bonus_attack, potential.bonus_attack, potential.bonus_stat};
+  for (size_t line = 0; line < lines.size(); ++line) {
+    equip.option.options[line] = std::to_underlying(lines[line]);
+  }
+  RevealPotentialLines(equip, false);
+  RevealPotentialLines(equip, true);
+}
+
+}  // namespace
+
+LONEMS_COMMAND("endgame", kTester, "",
+               "Gives you end-game gear of your job with legendary lines.") {
+  user::User& user = context.user();
+  const int32_t job = user.character_data().character_stat().job;
+  std::vector<user::ItemDelta> deltas;
+  std::string missing;
+  const auto add_missing = [&missing](const std::string_view slot) {
+    missing += missing.empty() ? "" : ", ";
+    missing += slot;
+  };
+  for (const WeaponType type : GetFafnirWeaponTypes(job)) {
+    if (type == WeaponType::kNone) {
+      continue;
+    }
+    if (const wz::ItemTemplate* weapon =
+            FindNamedWeapon("Absolute Labs ", job, type)) {
+      deltas.push_back({.item_id = weapon->item_id(), .count = 1});
+    } else {
+      add_missing("weapon");
+    }
+  }
+  if (deltas.empty() && missing.empty()) {
+    add_missing("weapon");
+  }
+  for (const EndgameSlot& slot : kEndgameSlots) {
+    const auto* const found =
+        std::ranges::find_if(slot.items, [job](const int32_t item_id) {
+          const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);
+          return item != nullptr && game::inventory::IsJobAllowed(job, *item);
+        });
+    if (found == slot.items.end()) {
+      add_missing(slot.name);
+      continue;
+    }
+    deltas.push_back({.item_id = *found, .count = 1});
+  }
+
+  std::vector<int64_t> owned;
+  user.character_data()
+      .inventory(game::inventory::InventoryType::kEquip)
+      .ForEachItem([&owned](const game::inventory::InventoryItem& item) {
+        if (const auto* equip =
+                std::get_if<game::item::ItemSlotEquip>(&item.item)) {
+          owned.push_back(equip->sn);
+        }
+      });
+  std::ranges::sort(owned);
+  const std::optional<game::inventory::InventoryError> error =
+      user.ExchangeItems(deltas, 0, false);
+  if (error) {
+    context.Reply("Could not give the end-game set: {}.",
+                  InventoryErrorReason(*error));
+    return;
+  }
+
+  std::vector<std::pair<int16_t, game::item::ItemSlotEquip>> given;
+  user.character_data()
+      .inventory(game::inventory::InventoryType::kEquip)
+      .ForEachItem([&](const game::inventory::InventoryItem& item) {
+        const auto* equip = std::get_if<game::item::ItemSlotEquip>(&item.item);
+        if (item.position > 0 && equip != nullptr &&
+            !std::ranges::binary_search(owned, equip->sn)) {
+          given.emplace_back(item.position, *equip);
+        }
+      });
+  const EndgamePotential potential = GetEndgamePotential(job);
+  size_t rolled = 0;
+  for (auto& [position, equip] : given) {
+    SetEndgamePotential(equip, potential);
+    rolled += user.ReplaceEquip(position, equip) ? 1 : 0;
+  }
+  context.Reply("Gave {} end-game items for job {}, {} with potential.",
+                deltas.size(), job, rolled);
+  if (!missing.empty()) {
+    context.Reply(ReplyStyle::kNote, "No item for your job: {}.", missing);
+  }
 }
 
 LONEMS_COMMAND("card", kTester, "<card item id>",
@@ -1141,7 +1382,7 @@ LONEMS_COMMAND("shop", kTester, "<shop id> | tabs [open]",
   const std::span<const std::string_view> args = context.args();
   if (args.size() == 1 && args[0] == "tabs") {
     for (const game::shop::ShopTabName& tab : game::shop::kShopTabNames) {
-      context.Reply("{} = {} ({})", tab.name, static_cast<int>(tab.tab),
+      context.Reply("{} = {} ({})", tab.name, int{std::to_underlying(tab.tab)},
                     tab.label);
     }
     return;
@@ -1296,7 +1537,7 @@ LONEMS_COMMAND("nx", kTester, "<credit|prepaid|maple|reward> <amount> [name]",
   const uint32_t own_account = context.user().account_id();
   util::LogWarn("[Command] Character {} charges {} of currency {} to {}.",
                 context.user().character_id(), *amount,
-                static_cast<int>(*currency),
+                int{std::to_underlying(*currency)},
                 name.empty() ? "its own account" : name);
   db::Database& database = context.server().database();
   const size_t connection_count = database.connection_count();
@@ -1679,7 +1920,7 @@ constexpr int16_t kNoSubJob = 0;
 std::optional<int16_t> FindJobByName(const std::string_view name) {
   for (const auto& [entry_name, job] : kJobNames) {
     if (entry_name == name) {
-      return static_cast<int16_t>(job);
+      return std::to_underlying(job);
     }
   }
   for (const auto& [class_name, advancements] : kJobClasses) {
@@ -1688,12 +1929,12 @@ std::optional<int16_t> FindJobByName(const std::string_view name) {
     }
     const std::string_view rest = name.substr(class_name.size());
     if (rest.empty()) {
-      return static_cast<int16_t>(advancements.back());
+      return std::to_underlying(advancements.back());
     }
     const std::optional<size_t> advancement = ParseNumber<size_t>(rest);
     if (advancement && *advancement >= 1 &&
         *advancement <= advancements.size()) {
-      return static_cast<int16_t>(advancements[*advancement - 1]);
+      return std::to_underlying(advancements[*advancement - 1]);
     }
   }
   return std::nullopt;
