@@ -24,7 +24,7 @@ inline constexpr uint8_t kInventoryMaxSlotCount = 96;
 inline constexpr uint8_t kInventorySlotIncrement = 4;
 // CCashShop::OnExItemSlot 0x5C00A0 needs 2500 of a balance, StringPool 8236
 inline constexpr int32_t kInventorySlotIncrementPrice = 2500;
-// CCashShop::ProcessBuy 0x5D7400 type 6: every tab, its Special.wz delta each
+// OnBuyAllSlotInc 0x5D6140 fills every tab to 96, ignoring its WZ delta of 8
 inline constexpr int32_t kAllTabsSlotIncItemId = 9116000;
 // OnCashItemResIncCharacterSlotCountDone 0x5DC240 disconnects above it
 inline constexpr uint8_t kCharacterMaxSlotCount = 32;
