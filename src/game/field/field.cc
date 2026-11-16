@@ -674,8 +674,17 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
   int32_t origin_y = user.position().y;
   const combat::Grenade* grenade =
       request.grenade != 0 ? user.FindGrenade(request.grenade) : nullptr;
-  if (const std::optional<user::AttackOrigin>& origin = user.attack_origin();
-      origin && origin->skill_id == request.skill_id) {
+  // TryDoingAreaDot 0x15420C0 hits inside the area's rect, User checked it
+  const AffectedArea* dot_area =
+      request.area_dot ? affected_area_pool_.Find(
+                             static_cast<ObjectId>(request.affected_area_id))
+                       : nullptr;
+  if (dot_area != nullptr) {
+    origin_x = dot_area->x;
+    origin_y = dot_area->y;
+  } else if (const std::optional<user::AttackOrigin>& origin =
+                 user.attack_origin();
+             origin && origin->skill_id == request.skill_id) {
     origin_x = origin->point.x;
     origin_y = origin->point.y;
     reach.x += origin->extra_reach_x;
@@ -719,6 +728,14 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
   // A chain's later targets stand near an earlier one, not near the caster
   std::array<FieldPoint, combat::kMaxAttackTargets> chain_points{};
   size_t chain_count = 0;
+  const auto in_reach = [&](const mob::Mob& mob) {
+    if (dot_area != nullptr) {
+      return dot_area->rect.Contains(FieldPoint{.x = mob.x(), .y = mob.y()},
+                                     constants::kAreaDotRectSlack);
+    }
+    return std::abs(mob.x() - origin_x) <= reach.x &&
+           std::abs(mob.y() - origin_y) <= reach.y;
+  };
   const auto in_chain_reach = [&](const mob::Mob& mob) {
     return chain_hop &&
            std::ranges::any_of(
@@ -753,10 +770,7 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
         mob->GetTemporaryStat(mob::MobStatFlag::kMCounter) != nullptr) {
       counters[counter_count++] = combat::MakeCounterMob(*mob, now);
     }
-    if (!server_atom &&
-        (std::abs(mob->x() - origin_x) > reach.x ||
-         std::abs(mob->y() - origin_y) > reach.y) &&
-        !in_chain_reach(*mob)) {
+    if (!server_atom && !in_reach(*mob) && !in_chain_reach(*mob)) {
       util::LogWarn(
           "[Field {}] {} attack on mob {} skipped: mob at ({}, {}), attack "
           "from ({}, {}), reach ({}, {})",

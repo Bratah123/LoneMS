@@ -57,11 +57,17 @@ enum class PlacedAreaRect : uint8_t { kPlaced, kSkipped, kRefused };
   return y1 + (y2 - y1) * (x - x1) / (x2 - x1);
 }
 
-// The area keeps the level's lt / rb height with its bottom on the foothold
+// MakeAffectedAreaLayer 0x4C4E0A adds 20 to the rect top before MakeLayer_Fog
+constexpr int64_t kAreaFogTopInset = 20;
+// MakeLayer_Fog 0x4BDB30 starts its first row 0.2 of the rect height down
+constexpr int64_t kAreaFogRowStartDivisor = 5;
+// A height after the inset that leaves MakeLayer_Fog room for one row only
+constexpr int64_t kFootholdAreaFogHeight = 10;
+
+// MakeLayer_Fog draws the one row of tiles with their origins on the floor
 [[nodiscard]] PlacedAreaRect PlaceFootholdSegment(
     const field::AffectedAreaRect& segment, const field::AffectedAreaRect& box,
-    const AreaDotRequestLimits& limits, const wz::SkillLevelData& data,
-    field::AffectedAreaRect& placed) {
+    const AreaDotRequestLimits& limits, field::AffectedAreaRect& placed) {
   const int64_t lo_x = std::min(segment.left, segment.right);
   const int64_t hi_x = std::max(segment.left, segment.right);
   if (hi_x < int64_t{box.left} - limits.side_slack ||
@@ -82,14 +88,13 @@ enum class PlacedAreaRect : uint8_t { kPlaced, kSkipped, kRefused };
       floor > int64_t{box.bottom} + limits.height_slack) {
     return PlacedAreaRect::kRefused;
   }
-  const int64_t height = int64_t{data.rb_y()} - data.lt_y();
-  if (height <= 0) {
-    return PlacedAreaRect::kRefused;
-  }
+  const int64_t top = floor - kAreaFogTopInset -
+                      kFootholdAreaFogHeight / kAreaFogRowStartDivisor;
+  const int64_t bottom = top + kAreaFogTopInset + kFootholdAreaFogHeight;
   placed = field::AffectedAreaRect{.left = static_cast<int32_t>(left),
-                                   .top = static_cast<int32_t>(floor - height),
+                                   .top = static_cast<int32_t>(top),
                                    .right = static_cast<int32_t>(right),
-                                   .bottom = static_cast<int32_t>(floor)};
+                                   .bottom = static_cast<int32_t>(bottom)};
   return PlacedAreaRect::kPlaced;
 }
 
@@ -179,7 +184,7 @@ void PlaceAreaDotRects(user::User& user, field::Field& field,
        rects.first(std::min(rects.size(), placed.size()))) {
     const PlacedAreaRect result =
         entry.limits.rect_rule == AreaDotRectRule::kFootholdSegment
-            ? PlaceFootholdSegment(rect, box, entry.limits, data,
+            ? PlaceFootholdSegment(rect, box, entry.limits,
                                    placed[placed_count])
             : PlaceCenterNearBox(rect, box, entry.limits, data,
                                  placed[placed_count]);

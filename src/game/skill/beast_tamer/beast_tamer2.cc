@@ -60,6 +60,21 @@ constexpr int32_t kBroAttackIconIndieDamR = 0;
                              });
 }
 
+// get_cooltime_checkskill 0xD03720 gates 112100012 on 112101007's cooltime
+void ShareThunderDashCooltime(user::User& user) {
+  const std::chrono::steady_clock::time_point now =
+      std::chrono::steady_clock::now();
+  const int64_t left =
+      std::chrono::ceil<std::chrono::seconds>(
+          user.SkillCooltimeLeft(
+              SkillIdValue(SkillId::kBeastTamer2AdvancedThunderDash), now))
+          .count();
+  if (left > 0) {
+    user.SetSkillCooltime(SkillIdValue(SkillId::kBeastTamer2ThunderDash),
+                          util::ClampToInt32(left), now);
+  }
+}
+
 }  // namespace
 
 LONEMS_AREA_DOT_REQUEST(SkillId::kBeastTamer2ThunderTrail,
@@ -73,6 +88,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kBeastTamer2ThunderDash) {
 }
 
 LONEMS_ATTACK_HANDLER(SkillId::kBeastTamer2AdvancedThunderDash) {
+  ShareThunderDashCooltime(user);
   PlaceBeastAreaDots(user, request,
                      SkillIdValue(SkillId::kBeastTamer2ThunderTrail));
 }
