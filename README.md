@@ -78,6 +78,10 @@ The source contains much more features, these are the most important for server 
 - All Classes are working
 - All Bosses in the Boss Party Tab are working
 - All item progression systems (Starforcing, Scrolling, Nebs, Flame, Soul)
+- Full Stat-Tracking
+  -  Server can calculate Critical Probability
+  -  Server Tracks every stat 1:1 with Client
+  -  Server can calculate damage range
 
 ## Anti-Cheat
 - Full server-sided Damage Calculation
