@@ -25,6 +25,7 @@
 #include "game/item/item_slot.h"
 #include "game/job/job.h"
 #include "game/skill/instance_table.h"
+#include "game/skill/item_skill/item_skill.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
 #include "game/skill/skill_level.h"
@@ -1963,7 +1964,8 @@ bool IsDistortionFieldSkill(const int32_t skill_id) {
 
 bool HasSkillUsePoint(const int32_t skill_id) {
   return std::ranges::contains(kSkillUsePointSkills,
-                               static_cast<SkillId>(skill_id));
+                               static_cast<SkillId>(skill_id)) ||
+         GetDecentSkill(skill_id) == DecentSkill::kMysticDoor;
 }
 
 bool HasSkillUsePartyBits(const int32_t skill_id) {

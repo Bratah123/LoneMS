@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <utility>
@@ -25,6 +26,7 @@
 #include "game/item/item_slot.h"
 #include "game/job/job.h"
 #include "game/rune_stone/rune_stone.h"
+#include "game/skill/item_skill/item_skill.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
 #include "game/skill/skill_level_redirect.h"
@@ -474,6 +476,16 @@ void AddGrowthAbility(
 // ValidateSkillBonus 0x14CF8F0 at 0x14D0660 skips NonBPEquip arrays 2, 5, 8
 [[nodiscard]] bool IsSkippedGrowthArray(const uint8_t array) {
   return array == 2 || array == 5 || array == 8;
+}
+
+void AddDecentLevel(const std::optional<DecentSkill> decent,
+                    const wz::ItemOptionLevelData* const data,
+                    RealEquipSkillBonus& bonus) {
+  if (!decent || data == nullptr) {
+    return;
+  }
+  int32_t& level = bonus.decent_levels.at(std::to_underlying(*decent));
+  level = std::max(level, data->level());
 }
 
 void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
@@ -1420,10 +1432,17 @@ RealEquipSkillBonus GetRealEquipSkillBonus(
       bonus.all_skill += all_skill(options.soul);
       for (size_t line = options.first_line; line < options.last_line; ++line) {
         bonus.all_skill += all_skill(options.lines[line]);
+        AddDecentLevel(
+            GetPotentialDecentSkill(worn.equip->GetPotentialOption(line)),
+            options.lines[line], bonus);
       }
     }
-    for (const wz::ItemOptionLevelData* socket : options.sockets) {
-      bonus.all_skill += all_skill(socket);
+    for (size_t socket = 0; socket < options.sockets.size(); ++socket) {
+      const wz::ItemOptionLevelData* data = options.sockets.at(socket);
+      bonus.all_skill += all_skill(data);
+      AddDecentLevel(
+          GetNebuliteDecentSkill(worn.equip->option.sockets.at(socket)), data,
+          bonus);
     }
     AddGrowthAbility(item::GetLevelAbilityInfo(*worn.equip),
                      bonus.growth_abilities, bonus.growth_ability_count);

@@ -2119,6 +2119,8 @@ class User : public std::enable_shared_from_this<User> {
       int64_t now) const;
   // Grants and takes back the set skill records the worn sets decide, LP 49
   void SyncSetItemSkills();
+  // Grants and takes back the Decent skill records the worn potentials give
+  void SyncDecentSkills();
   // Grants the worn soul's skill at level 1 and takes back any other, LP 49
   void SyncSoulSkill();
   // CUserLocal::GetSoulMPCon 0x149AE80, 0 when the soul skill cannot cast
@@ -2415,6 +2417,7 @@ class User : public std::enable_shared_from_this<User> {
   game::combat::DefenseOptions defense_options_;
   // Set while SyncSetItemSkills reruns the stats
   bool syncing_set_item_skills_ = false;
+  bool syncing_decent_skills_ = false;
   // The last real equip's Soul Weapon, read by the soul syncs
   game::item::WornSoulWeapon worn_soul_weapon_;
   // The Soul Weapon the gauge was last synced for, unset before the first

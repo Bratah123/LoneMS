@@ -7,6 +7,7 @@
 #include <span>
 #include <string_view>
 
+#include "game/skill/item_skill/item_skill.h"
 #include "net/packet.h"
 
 namespace lonems::db {
@@ -193,6 +194,8 @@ struct RealEquipSkillBonus {
   std::array<const wz::GrowthAbility*, kMaxGrowthAbilities>
       fix_level_abilities{};
   size_t fix_level_ability_count = 0;
+  // The highest level a released Decent line gives, by DecentSkill
+  std::array<int32_t, kDecentSkillCount> decent_levels{};
 
   [[nodiscard]] std::span<const EpicItemSkill> epic_skills_view() const {
     return std::span(epic_skills).first(epic_skill_count);

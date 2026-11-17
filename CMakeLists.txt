@@ -419,6 +419,10 @@ add_library(lonems_core OBJECT
     src/game/skill/explorer/warrior/warrior.cc
     src/game/skill/guild/guild_skill.cc
     src/game/skill/instance_table.cc
+    src/game/skill/item_skill/decent.cc
+    src/game/skill/item_skill/equip_summon.cc
+    src/game/skill/item_skill/equipment_skill.cc
+    src/game/skill/item_skill/item_skill.cc
     src/game/skill/party_aura.cc
     src/game/skill/riding.cc
     src/game/skill/rune_stone.cc

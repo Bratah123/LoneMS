@@ -413,6 +413,15 @@ enum class CalcDamageSupport : uint8_t {
                                      const CalcDamageUser& user,
                                      int32_t total_pad, int32_t total_mad,
                                      int32_t skill_id);
+// The stats CalcDamage::GetMainStatValueByWT 0xD05B80 adds up
+struct MainStats {
+  bool str = false;
+  bool dex = false;
+  bool int_ = false;
+  bool luk = false;
+};
+[[nodiscard]] MainStats GetMainStatsByWT(int32_t weapon_type,
+                                         const stat::BasicStat& stat);
 // CalcDamage::CalcDamageByHP 0xD06420 without the PvP log and SetBaseDamage
 [[nodiscard]] int32_t CalcDamageByHP(int32_t life_tidal_extra,
                                      const CalcDamageUser& user,

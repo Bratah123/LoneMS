@@ -94,6 +94,7 @@
 #include "game/reward/reward.h"
 #include "game/shop/shop.h"
 #include "game/skill/beast_tamer/beast_tamer.h"
+#include "game/skill/item_skill/item_skill.h"
 #include "game/skill/resistance/mechanic/mechanic.h"
 #include "game/skill/resistance/xenon/xenon.h"
 #include "game/skill/skill.h"
@@ -187,6 +188,8 @@ using game::constants::kMinBasicStat;
 // Set skills the worn sets grant at once, and a sync's adds and removes
 constexpr size_t kMaxSetItemSkills = 64;
 constexpr size_t kMaxSetItemSkillChanges = 128;
+// Decent records one sync adds or takes back
+constexpr size_t kMaxDecentSkillChanges = 32;
 // OnChangeSkillRecordResult 0x16FF570 removes a record below level 0
 constexpr int32_t kRemovedSkillRecordLevel = -1;
 // No StringPool 9110 / 9111 chat line for a set skill (0x16FF570 byte 1)
@@ -4536,6 +4539,7 @@ void User::RecalcStats(const game::stat::StatLayer from) {
                           forced_stat_, options);
   skill_events_.Rebuild(character, temporary_stats_, skill_values_);
   SyncSetItemSkills();
+  SyncDecentSkills();
   SyncSoulSkill();
   SyncSoulWeapon();
   if (basic_stat_.mhp != old_max_hp && field_ != nullptr && !entering_field_) {
@@ -4641,6 +4645,79 @@ void User::SyncSetItemSkills() {
   }
   // OnChangeSkillRecordResult 0x16FF570 rebuilds the passives once more
   const util::ScopedFlag syncing(syncing_set_item_skills_);
+  RecalcStats(game::stat::StatLayer::kPassiveSkill);
+}
+
+void User::SyncDecentSkills() {
+  if (syncing_decent_skills_ || character_data_ == nullptr) {
+    return;
+  }
+  using game::character::SkillRecord;
+  using game::skill::DecentSkill;
+  const int32_t job = character_data_->character_stat().job;
+  std::array<SkillRecord, game::skill::kDecentSkillCount> desired{};
+  size_t desired_count = 0;
+  for (size_t index = 0; index < game::skill::kDecentSkillCount; ++index) {
+    const int32_t level = real_equip_skill_bonus_.decent_levels.at(index);
+    const int32_t skill_id =
+        game::skill::GetDecentSkillOfJob(job, static_cast<DecentSkill>(index));
+    if (level > 0 && skill_id != 0) {
+      desired[desired_count++] = SkillRecord{.skill_id = skill_id,
+                                             .level = level,
+                                             .master_level = 0,
+                                             .date_expire = 0};
+    }
+  }
+  const std::span<const SkillRecord> wanted =
+      std::span(desired).first(desired_count);
+  std::array<SkillRecord, kMaxDecentSkillChanges> changes{};
+  size_t change_count = 0;
+  const auto add_change = [&](const SkillRecord& change) {
+    if (change_count == changes.size()) {
+      util::LogError("[User] {} Decent skill {} change dropped: too many",
+                     character_id_, change.skill_id);
+      return;
+    }
+    changes[change_count++] = change;
+  };
+  for (const SkillRecord& record : character_data_->skill_records()) {
+    if (game::skill::GetDecentSkill(record.skill_id) &&
+        !std::ranges::contains(wanted, record.skill_id,
+                               &SkillRecord::skill_id)) {
+      add_change(SkillRecord{.skill_id = record.skill_id,
+                             .level = kRemovedSkillRecordLevel,
+                             .master_level = 0,
+                             .date_expire = 0});
+    }
+  }
+  for (const SkillRecord& skill : wanted) {
+    const SkillRecord* record = character_data_->GetSkillRecord(skill.skill_id);
+    if (record == nullptr || record->level != skill.level ||
+        record->master_level != 0 || record->date_expire != 0) {
+      add_change(skill);
+    }
+  }
+  if (change_count == 0) {
+    return;
+  }
+  const std::span<const SkillRecord> applied =
+      std::span(changes).first(change_count);
+  for (const SkillRecord& change : applied) {
+    if (change.level == kRemovedSkillRecordLevel) {
+      character_data_->RemoveSkillRecord(change.skill_id);
+    } else {
+      character_data_->SetSkillRecord(change);
+    }
+  }
+  MarkDirty();
+  util::LogDebug("[User] {} Decent skills: {} record changes", character_id_,
+                 change_count);
+  if (field_ != nullptr && socket_ != nullptr &&
+      field_->user_pool().Find(character_id_) == this) {
+    socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
+        applied, false, kShowSetItemSkillChatLog));
+  }
+  const util::ScopedFlag syncing(syncing_decent_skills_);
   RecalcStats(game::stat::StatLayer::kPassiveSkill);
 }
 

@@ -12,6 +12,7 @@
 
 #include "game/combat/calc_damage/calc_damage_summon.h"
 #include "game/combat/calc_damage/damage_branch.h"
+#include "game/item/body_part.h"
 #include "game/mob/mob.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_level.h"
@@ -654,6 +655,56 @@ int32_t CalcDamageByWT(const int32_t weapon_type, const CalcDamageUser& user,
       return CalcBaseDamage(int_, luk, 0, total_mad, job_const + 1.35);
     default:
       return 0;
+  }
+}
+
+MainStats GetMainStatsByWT(const int32_t weapon_type,
+                           const stat::BasicStat& stat) {
+  using item::WeaponType;
+  // GetMainStatValueByWT 0xD05B80 keeps 27xx and 2004 on the weapon's stats
+  constexpr int32_t kLuminousJob = 27;
+  constexpr int32_t kLuminousJrJob = 2004;
+  constexpr int32_t kMagicianCategory = 2;
+  if (IsBeginnerJobForDamage(stat.job)) {
+    return {.str = true};
+  }
+  if (GetJobCategory(stat.job) == kMagicianCategory &&
+      stat.job / 100 != kLuminousJob && stat.job != kLuminousJrJob) {
+    return {.int_ = true};
+  }
+  switch (static_cast<WeaponType>(weapon_type)) {
+    case WeaponType::kRod:
+      return {.int_ = true};
+    case WeaponType::kSoulShooter:
+    case WeaponType::kBow:
+    case WeaponType::kCrossbow:
+    case WeaponType::kGun:
+    case WeaponType::kDualBow:
+      return {.dex = true};
+    case WeaponType::kChainSword:
+      return {.str = true, .dex = true, .luk = true};
+    case WeaponType::kOhSword:
+    case WeaponType::kOhAxe:
+    case WeaponType::kOhMace:
+    case WeaponType::kBarehand:
+    case WeaponType::kThSword:
+    case WeaponType::kThAxe:
+    case WeaponType::kThMace:
+    case WeaponType::kSpear:
+    case WeaponType::kPolearm:
+    case WeaponType::kKnuckle:
+    case WeaponType::kBigSword:
+    case WeaponType::kLongSword:
+      return {.str = true};
+    case WeaponType::kDagger:
+    case WeaponType::kCane:
+    case WeaponType::kThrowingGlove:
+      return {.luk = true};
+    case WeaponType::kHandCannon:
+      return stat.str >= stat.dex ? MainStats{.str = true}
+                                  : MainStats{.dex = true};
+    default:
+      return {};
   }
 }
 
