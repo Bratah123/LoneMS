@@ -380,6 +380,117 @@ MaxDamageArgs MakeMaxDamageArgs(const character::CharacterData& character,
   };
 }
 
+int32_t GetCriticalProb(const character::CharacterData& character,
+                        const stat::SecondaryStat& secondary,
+                        const stat::PassiveSkillData& psd,
+                        const stat::TemporaryStats& temporary,
+                        const stat::AdditionalItemEffect& additional) {
+  // get_critical_prob 0xD2DCF0 counts a bow, crossbow or claw as a shot
+  constexpr int32_t kFirstRangedWeapon = std::to_underlying(WeaponType::kBow);
+  constexpr int32_t kLastRangedWeapon =
+      std::to_underlying(WeaponType::kThrowingGlove);
+  // get_critical_prob 0xD2DCF0: one ComboAbilityBuff stack per 10 combo
+  constexpr int32_t kComboPerStack = 10;
+  // get_critical_prob 0xD2DCF0: IceKnight fixes the rate at 5
+  constexpr int32_t kIceKnightCriticalRate = 5;
+  // get_critical_prob 0xD2DCF0 tests SpiritLink n for this bit
+  constexpr int32_t kSpiritLinkCriticalRateBit = 0x2;
+  // get_critical_prob 0xD2DCF0 tests FinalJudgement n for this state
+  constexpr int32_t kFinalJudgementCriticalMode = 1;
+  // get_critical_prob 0xD2DCF0 tests LifeTidal n for this mode
+  constexpr int32_t kLifeTidalCriticalMode = 2;
+  const CharacterDataSkillSource skills(character);
+  const int32_t job = character.character_stat().job;
+  const int32_t weapon_type = WeaponTypeOf(WornWeaponItemId(character));
+  const bool ranged = weapon_type >= kFirstRangedWeapon &&
+                      weapon_type <= kLastRangedWeapon;
+  int32_t skill_rate = 0;
+  int32_t skill_damage = 0;
+  GetCriticalSkillLevel(skills, job, weapon_type,
+                        std::to_underlying(ranged ? AttackType::kShoot
+                                                  : AttackType::kMelee),
+                        0, IsEquipedDualDagger(character), skill_rate,
+                        skill_damage);
+  const auto value = [&temporary](const Cts stat) {
+    return temporary.GetValue(stat);
+  };
+  const auto learned = [&skills](const SkillId id) {
+    return skills.GetSkill(skill::SkillIdValue(id));
+  };
+  int32_t rate = skill_rate + kBaseCriticalRate + value(Cts::kHowlingCritical) +
+                 ClampRate(value(Cts::kSharpEyes) >> kCriticalPackRateShift) +
+                 ClampRate(value(Cts::kBullsEye) >> kCriticalPackRateShift) +
+                 value(Cts::kIndieCr) + ClampRate(additional.critical_prob) +
+                 ClampRate(value(Cts::kItemCritical)) +
+                 ClampRate(value(Cts::kCriticalGrowing));
+  if (const int32_t combo = value(Cts::kComboAbilityBuff); combo > 0) {
+    const LearnedSkill ability =
+        learned(job == JobId(Job::kLegend) ? SkillId::kLegendTutorialSkill18
+                                           : SkillId::kAran3AdvancedComboAbility);
+    if (ability.learned()) {
+      const wz::SkillLevelData data = ability.data();
+      rate += ClampRate(std::min(data.x(), combo / kComboPerStack) * data.y());
+    }
+  }
+  rate += ClampRate(secondary.attack_socket_item_option().critical_prob) +
+          ClampRate(value(Cts::kCriticalBuff)) +
+          ClampRate(value(Cts::kEnrageCr)) +
+          ClampRate(value(Cts::kBattlePvPRevive));
+  if (value(Cts::kJudgement) == kJudgementCriticalMode) {
+    rate += ClampRate(temporary.GetExtra(Cts::kJudgement, 0));
+  }
+  if (value(Cts::kFinalJudgement) == kFinalJudgementCriticalMode) {
+    if (const LearnedSkill draw = learned(SkillId::kPhantom4FinalJudgmentDraw);
+        draw.learned()) {
+      rate += ClampRate(draw.data().v());
+    }
+  }
+  if (value(Cts::kLifeTidal) == kLifeTidalCriticalMode) {
+    rate += ClampRate(temporary.GetExtra(Cts::kLifeTidal, 0));
+  }
+  if ((value(Cts::kSpiritLink) & kSpiritLinkCriticalRateBit) != 0) {
+    if (const LearnedSkill mateys = learned(SkillId::kCaptainAhoyMateys);
+        mateys.learned()) {
+      rate += ClampRate(mateys.data().s());
+    }
+  }
+  PsdDamageParam weapon_psd;
+  weapon_psd.SetFromWpsd(psd, weapon_type);
+  rate += ClampRate(psd.cr) + ClampRate(weapon_psd.cr);
+  if (job::IsJobBranch(job, Job::kEvan) || job == JobId(Job::kEvanJr)) {
+    if (const LearnedSkill magic = learned(SkillId::kEvan6CriticalMagic);
+        magic.learned()) {
+      rate += magic.data().prop();
+    }
+  }
+  if (job == JobId(Job::kPaladin) && value(Cts::kChargeBuff) > 0) {
+    if (const LearnedSkill blast = learned(SkillId::kPaladinBlast);
+        blast.learned()) {
+      rate += std::max(blast.data().cr(), 0);
+    }
+  }
+  if (const int32_t level = value(Cts::kTimeFastABuff); level > 0) {
+    if (const wz::SkillEntry* doubletime = wz::SkillInfo::Get().GetSkill(
+            skill::SkillIdValue(SkillId::kZeroJrDoubletimeRecon));
+        doubletime != nullptr) {
+      rate += LevelDataAt(*doubletime, level).x();
+    }
+  }
+  for (const stat::TemporaryStatEntry& entry : temporary.entries()) {
+    if (entry.stat == Cts::kIndieCr &&
+        entry.reason ==
+            skill::SkillIdValue(SkillId::kCommonCriticalShiftRing) &&
+        entry.value > 0) {
+      rate = entry.value;
+      break;
+    }
+  }
+  if (value(Cts::kIceKnight) != 0) {
+    return kIceKnightCriticalRate;
+  }
+  return ClampRate(rate);
+}
+
 DamageRange GetMaxDamage(const character::CharacterData& character,
                          const stat::BasicStat& basic,
                          const stat::SecondaryStat& secondary,

@@ -680,6 +680,12 @@ struct DamageRange {
     const character::CharacterData& character,
     const stat::PassiveSkillData& psd, const stat::SecondaryStat& secondary,
     int32_t field_id, int32_t field_type, int32_t dragon_fury);
+// get_critical_prob 0xD2DCF0 as CUIStatDetail::GetCriticalProp passes it
+[[nodiscard]] int32_t GetCriticalProb(
+    const character::CharacterData& character,
+    const stat::SecondaryStat& secondary, const stat::PassiveSkillData& psd,
+    const stat::TemporaryStats& temporary,
+    const stat::AdditionalItemEffect& additional);
 // CalcDamage::GetMaxDamage 0xD2CA30 outside PvP
 [[nodiscard]] DamageRange GetMaxDamage(
     const character::CharacterData& character, const stat::BasicStat& basic,
