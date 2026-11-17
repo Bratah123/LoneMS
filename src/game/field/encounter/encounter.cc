@@ -18,6 +18,8 @@
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/seperate_soul.h"
+#include "net/packets/field/field_packet.h"
+#include "user/user.h"
 #include "util/log.h"
 #include "util/rng.h"
 #include "wz/field_info.h"
@@ -114,6 +116,20 @@ size_t EncounterContext::users_inside() const {
 
 int32_t EncounterContext::entry_field_id() const {
   return instance_->entry_field_id();
+}
+
+std::span<const int32_t> EncounterContext::field_ids() const {
+  return instance_->field_ids();
+}
+
+bool EncounterContext::IsLivingUserIn(const int32_t field_id,
+                                      const uint32_t character_id) const {
+  const Field* field = instance_->FindEncounterField(field_id);
+  if (field == nullptr) {
+    return false;
+  }
+  const user::User* user = field->user_pool().Find(character_id);
+  return user != nullptr && !user->dead();
 }
 
 std::optional<int32_t> EncounterContext::seconds_left() const {
@@ -255,11 +271,34 @@ bool EncounterContext::FieldNotice(
 
 bool EncounterContext::WarpUsers(const uint32_t character_id,
                                  const int32_t field_id, const uint8_t portal,
-                                 const bool inside) {
+                                 const bool inside, const bool living_only) {
   return Queue(EncounterWarp{.character_id = character_id,
                              .field_id = field_id,
                              .portal = portal,
-                             .inside = inside});
+                             .inside = inside,
+                             .living_only = living_only});
+}
+
+bool EncounterContext::SetMobHp(const int32_t field_id, const ObjectId mob_id,
+                                const int64_t hp, const uint32_t attacker,
+                                const bool reward) {
+  return Queue(EncounterSetMobHp{.field_id = field_id,
+                                 .mob_id = mob_id,
+                                 .hp = hp,
+                                 .attacker = attacker,
+                                 .reward = reward});
+}
+
+bool EncounterContext::FieldEffect(const int32_t field_id,
+                                   const EncounterEffect& effect) {
+  return Queue(EncounterFieldEffect{.field_id = field_id, .effect = effect});
+}
+
+bool EncounterContext::RefuseTransfer(
+    const uint32_t character_id,
+    const net::packets::field::TransferFieldReqIgnoredCode code) {
+  return Queue(
+      EncounterRefuseTransfer{.character_id = character_id, .code = code});
 }
 
 bool EncounterContext::ShowTimeLeft(
@@ -331,11 +370,12 @@ void Encounter::OnMobSpawn([[maybe_unused]] EncounterContext& context,
                            [[maybe_unused]] const mob::Mob& mob,
                            [[maybe_unused]] const int32_t field_id) {}
 
-int64_t Encounter::AdjustMobDamage([[maybe_unused]] EncounterContext& context,
-                                   [[maybe_unused]] const mob::Mob& mob,
-                                   [[maybe_unused]] const int32_t field_id,
-                                   [[maybe_unused]] const uint32_t attacker,
-                                   const int64_t amount) {
+int64_t Encounter::AdjustMobDamage(
+    [[maybe_unused]] EncounterContext& context,
+    [[maybe_unused]] const mob::Mob& mob,
+    [[maybe_unused]] const int32_t field_id,
+    [[maybe_unused]] const uint32_t attacker, const int64_t amount,
+    [[maybe_unused]] const mob::MobDamageSource source) {
   return amount;
 }
 
@@ -344,6 +384,11 @@ void Encounter::OnMobDamaged(
     [[maybe_unused]] const mob::Mob& mob,
     [[maybe_unused]] const int32_t field_id,
     [[maybe_unused]] const mob::MobDamagedEvent& event) {}
+
+void Encounter::OnMobHealed([[maybe_unused]] EncounterContext& context,
+                            [[maybe_unused]] const mob::Mob& mob,
+                            [[maybe_unused]] const int32_t field_id,
+                            [[maybe_unused]] const int64_t healed) {}
 
 void Encounter::OnMobDie([[maybe_unused]] EncounterContext& context,
                          [[maybe_unused]] const mob::Mob& mob,

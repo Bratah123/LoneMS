@@ -73,6 +73,7 @@ bool Drop::IsVisibleTo(const uint32_t character_id) const {
 
 bool Drop::IsOwnershipOver(const DropClock::time_point now) const {
   return owner_id == 0 || own_type == DropOwnType::kFreeForAll ||
+         own_type == DropOwnType::kExplosive ||
          now >= created + constants::kDropOwnershipTime;
 }
 

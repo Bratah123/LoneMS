@@ -1643,6 +1643,8 @@ class User : public std::enable_shared_from_this<User> {
   // CP 160 potions. Every refusal still answers LP 42 with byte 1
   void OnStatChangeItemUseRequest(int16_t position, int32_t item_id,
                                   std::chrono::steady_clock::time_point now);
+  bool ApplyStatChangeItemEffect(int32_t item_id,
+                                 std::chrono::steady_clock::time_point now);
   // CP 199, always answered by LP 42. The field to warp to, or nullopt
   [[nodiscard]] std::optional<int32_t> OnPortalScrollUse(
       int16_t position, int32_t item_id,

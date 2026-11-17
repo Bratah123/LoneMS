@@ -25,6 +25,7 @@
 #include "game/combat/combat.h"
 #include "game/combat/grenade.h"
 #include "game/constants/android_constants.h"
+#include "game/constants/boss_constants.h"
 #include "game/constants/combat_constants.h"
 #include "game/constants/companion_constants.h"
 #include "game/constants/elite_mob_constants.h"
@@ -106,6 +107,42 @@ constexpr bool kMobMoveRelayUnknownAfterPath = false;
 // A CP 642 priority this far below the server's own is logged as a false claim
 constexpr int32_t kMobControlPrioritySlack = 30;
 constexpr int32_t kLiveMobHpTagMinimum = 1;
+
+int32_t LiveMobHpTagMinimum(const int32_t template_id) {
+  if (template_id >= constants::kChaosHorntailHpTagFirstStage &&
+      template_id <= constants::kChaosHorntailHpTagLastStage) {
+    return static_cast<int32_t>(constants::kChaosHorntailHpTagUnit);
+  }
+  return kLiveMobHpTagMinimum;
+}
+
+bool IsHeldByReviveWait(const mob::MobDamageSource source) {
+  switch (source) {
+    case mob::MobDamageSource::kAttack:
+    case mob::MobDamageSource::kSummonAttack:
+    case mob::MobDamageSource::kFamiliarAttack:
+    case mob::MobDamageSource::kInstantKill:
+    case mob::MobDamageSource::kBurn:
+    case mob::MobDamageSource::kMob:
+      return true;
+    case mob::MobDamageSource::kBehavior:
+    case mob::MobDamageSource::kEncounter:
+    case mob::MobDamageSource::kLinkHp:
+    case mob::MobDamageSource::kExpired:
+      return false;
+  }
+  return false;
+}
+
+DropOwnType RewardOwnType(const wz::MobTemplate& mob, const uint32_t owner) {
+  if (mob.explosive_reward() != 0) {
+    return DropOwnType::kExplosive;
+  }
+  if (mob.public_reward() != 0 || owner == 0) {
+    return DropOwnType::kFreeForAll;
+  }
+  return DropOwnType::kUser;
+}
 
 user::FieldPosition PositionOf(const wz::Portal& portal) {
   return user::FieldPosition{.x = static_cast<int16_t>(portal.x),
@@ -1291,6 +1328,12 @@ MobDamageOutcome Field::DamageMob(const ObjectId mob_id,
   if (mob == nullptr || mob->dead()) {
     return {};
   }
+  if (now < mob->active_at() && IsHeldByReviveWait(request.source)) {
+    util::LogDebug(
+        "[Field {}] mob {} ({}) hit by {} during its revive wait, refused",
+        field_id(), mob_id, mob->template_id(), request.attacker);
+    return MobDamageOutcome{.applied = true, .gated = true};
+  }
   // A 201 linkHP summon shares its summoner's HP while the summoner lives
   if (const ObjectId link = mob->link_hp_target();
       link != 0 && link != mob_id && request.amount > 0) {
@@ -1324,10 +1367,10 @@ MobDamageOutcome Field::DamageMob(const ObjectId mob_id,
   if (Encounter* encounter = running_encounter();
       encounter != nullptr && amount > 0) {
     EncounterContext context(*instance_, now);
-    amount =
-        std::max<int64_t>(encounter->AdjustMobDamage(context, *mob, field_id(),
-                                                     request.attacker, amount),
-                          0);
+    amount = std::max<int64_t>(
+        encounter->AdjustMobDamage(context, *mob, field_id(), request.attacker,
+                                   amount, request.source),
+        0);
     if (amount == 0) {
       return MobDamageOutcome{.applied = true, .gated = true};
     }
@@ -1347,7 +1390,7 @@ MobDamageOutcome Field::DamageMob(const ObjectId mob_id,
                    mob::MobDeathEvent{.last_hitter = request.attacker,
                                       .source = request.source,
                                       .dealt = damage.dealt},
-                   now, true, request.hit_delay);
+                   now, request.reward, request.hit_delay);
     return outcome;
   }
   if (damage.dealt <= 0) {
@@ -1380,6 +1423,32 @@ MobDamageOutcome Field::DamageMob(const ObjectId mob_id,
     }
   }
   return outcome;
+}
+
+bool Field::SetMobHp(const ObjectId mob_id, const int64_t hp,
+                     const uint32_t attacker, const bool reward,
+                     const FieldClock::time_point now) {
+  const MobActionScope scope(*this, now);
+  const mob::Mob* mob = mob_pool_.Find(mob_id);
+  if (mob == nullptr || mob->dead()) {
+    return false;
+  }
+  const int64_t target = std::clamp<int64_t>(hp, 0, mob->max_hp());
+  const int64_t current = mob->hp();
+  if (target < current) {
+    return DamageMob(mob_id,
+                     MobDamageRequest{.attacker = attacker,
+                                      .amount = current - target,
+                                      .source = mob::MobDamageSource::kEncounter,
+                                      .show_hp_to = user_pool_.Find(attacker),
+                                      .reward = reward},
+                     now)
+        .applied;
+  }
+  if (target > current) {
+    return HealMob(mob_id, target - current, 0, 0, now) >= 0;
+  }
+  return true;
 }
 
 void Field::OnMobDie(const ObjectId mob_id, const uint32_t last_hitter,
@@ -1470,13 +1539,15 @@ void Field::HandleMobDeath(const ObjectId mob_id,
         dying->behavior() != nullptr) {
       carried = true;
       std::unique_ptr<mob::MobBehavior> behavior = dying->TakeBehavior();
-      static_cast<void>(mob_pool_.SpawnCarried(
-          *revive, spawn, mob_id, std::move(behavior), user_pool_));
+      StartReviveWait(mob_pool_.SpawnCarried(*revive, spawn, mob_id,
+                                             std::move(behavior), user_pool_),
+                      *dead.mob_template, now);
       continue;
     }
-    static_cast<void>(
+    StartReviveWait(
         mob_pool_.SpawnAt(*revive, spawn, mob::MobAppearType::kRevived,
-                          static_cast<int32_t>(mob_id), user_pool_));
+                          static_cast<int32_t>(mob_id), user_pool_),
+        *dead.mob_template, now);
   }
   mob_pool_.Remove(mob_id, mob::MobLeaveType::kDie, now, user_pool_);
   if (!reward) {
@@ -1513,6 +1584,7 @@ void Field::HandleMobDeath(const ObjectId mob_id,
     }
   }
   GiveMobExp(*dead.mob_template, attackers, max_hp, last_hitter, exp_bonus_r);
+  ApplyDeathBuff(*dead.mob_template, now);
   std::array<uint32_t, constants::kMaxDamageLogEntries> killers{};
   size_t killer_count = 0;
   for (const mob::DamageLogEntry& entry : attackers) {
@@ -1594,6 +1666,33 @@ void Field::GiveMobExp(const wz::MobTemplate& mob_template,
       }
     }
   }
+}
+
+void Field::StartReviveWait(const ObjectId revive_id,
+                            const wz::MobTemplate& dead,
+                            const FieldClock::time_point now) {
+  mob::Mob* revive = revive_id == 0 ? nullptr : mob_pool_.Find(revive_id);
+  if (revive == nullptr) {
+    return;
+  }
+  revive->set_active_at(
+      now + std::chrono::milliseconds(std::max(dead.die1_duration(), 0)));
+}
+
+void Field::ApplyDeathBuff(const wz::MobTemplate& dead,
+                           const FieldClock::time_point now) {
+  const int32_t item_id = dead.death_buff_item();
+  if (item_id == 0) {
+    return;
+  }
+  size_t buffed = 0;
+  for (user::User* user : user_pool_.users()) {
+    if (!user->dead() && user->ApplyStatChangeItemEffect(item_id, now)) {
+      ++buffed;
+    }
+  }
+  util::LogInfo("[Field {}] mob {} died: death buff {} given to {} users",
+                field_id(), dead.template_id(), item_id, buffed);
 }
 
 std::optional<ObjectId> Field::SpawnMob(const int32_t template_id,
@@ -2665,7 +2764,8 @@ size_t Field::DropRewards(const wz::MobTemplate& mob, const int16_t x,
     drop.owner_id = item::IsMonsterCard(roll.item_id) && drop.visible_count != 0
                         ? drop.visible_to.front()
                         : owner;
-    drop.own_type = owner != 0 ? DropOwnType::kUser : DropOwnType::kFreeForAll;
+    drop.own_type = RewardOwnType(mob, owner);
+    drop.explosive = drop.own_type == DropOwnType::kExplosive;
     if (roll.quest_id != 0) {
       for (const uint32_t killer : killers) {
         const user::User* user = user_pool_.Find(killer);
@@ -3457,7 +3557,8 @@ mob::MobSkillEffectResult Field::OnMobSkill(const ObjectId mob_id,
   if (plan.family == mob::MobSkillFamily::kHeal) {
     for (const mob::MobSkillPlanTarget& target : plan.mob_list()) {
       const int64_t healed =
-          HealMob(target.mob_id, target.heal, cast.slot.skill, cast.slot.level);
+          HealMob(target.mob_id, target.heal, cast.slot.skill, cast.slot.level,
+                  now);
       if (healed >= 0) {
         count_mob();
         result.hp_healed += healed;
@@ -3556,7 +3657,8 @@ mob::MobSkillTargets Field::FindMobSkillTargets(
 }
 
 int64_t Field::HealMob(const ObjectId mob_id, const int64_t amount,
-                       const int32_t skill, const int32_t level) {
+                       const int32_t skill, const int32_t level,
+                       const FieldClock::time_point now) {
   mob::Mob* mob = mob_pool_.Find(mob_id);
   if (mob == nullptr || mob->dead()) {
     return -1;
@@ -3583,6 +3685,10 @@ int64_t Field::HealMob(const ObjectId mob_id, const int64_t amount,
           net::packets::mob_pool::MobHpIndicator(*mob));
     }
   }
+  if (Encounter* encounter = running_encounter()) {
+    EncounterContext context(*instance_, now);
+    encounter->OnMobHealed(context, *mob, field_id(), healed);
+  }
   return healed;
 }
 
@@ -3605,7 +3711,8 @@ void Field::BroadcastMobHpTag(const mob::Mob& mob) const {
   user_pool_.Broadcast(
       net::packets::field::FieldEffectMobHpTag(
           net::packets::mob_pool::MobHpTagOf(
-              mob, std::max(mob.client_hp(), kLiveMobHpTagMinimum))),
+              mob, std::max(mob.client_hp(),
+                            LiveMobHpTagMinimum(mob.template_id())))),
       nullptr);
 }
 
@@ -3723,7 +3830,8 @@ void Field::ApplyMobAction(const mob::MobAction& action,
     return;
   }
   if (const auto* heal = std::get_if<mob::HealMobAction>(&action.body)) {
-    if (heal->amount <= 0 || HealMob(heal->target, heal->amount, 0, 0) < 0) {
+    if (heal->amount <= 0 ||
+        HealMob(heal->target, heal->amount, 0, 0, now) < 0) {
       refuse("HealMob", heal->target);
     }
     return;

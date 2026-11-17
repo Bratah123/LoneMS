@@ -15,7 +15,6 @@
 #include "game/field/field.h"
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
-#include "game/quest/quest_demand.h"
 #include "net/packet.h"
 #include "net/packets/user/wait_queue_packet.h"
 #include "server/channel/channel_server.h"
@@ -72,24 +71,6 @@ bool CanMove(const user::User& user) {
          field->instance() == nullptr &&
          user.character_data().character_stat().hp > 0 &&
          !user.Busy(kMoveBlockers);
-}
-
-// CTabBoss::SetAllowedBoss 0x132C230: IsAllowedLevel and GetAllowedQuest
-bool MeetsGrade(const user::User& user,
-                const wz::WaitingLinesBossGradeInfo& grade) {
-  const game::character::CharacterData& character = user.character_data();
-  const game::character::CharacterStat& stat = character.character_stat();
-  if (!grade.IsAllowedLevel(stat.level)) {
-    return false;
-  }
-  return std::ranges::all_of(
-      grade.DemandQuestsFor(stat.job),
-      [&character](const wz::WaitingLinesQuestIdState& quest) {
-        return quest.state == wz::kQuestDemandComplete
-                   ? game::quest::GetQuestState(character, quest.quest_id) ==
-                         game::quest::QuestState::kComplete
-                   : character.GetQuest(quest.quest_id) == quest.state;
-      });
 }
 
 BossPartyCheckResult ToCheckResult(const WaitQueueCheck check) {
@@ -221,7 +202,7 @@ WaitQueueCheck WaitQueue::CheckGroup(const user::User& user,
     if (!CanMove(member)) {
       return WaitQueueCheck::kCannotMove;
     }
-    if (!MeetsGrade(member, grade)) {
+    if (!game::boss::MeetsBossGrade(member, grade)) {
       return WaitQueueCheck::kLevelOrQuest;
     }
     if (boss_entry != nullptr &&

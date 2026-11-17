@@ -23,6 +23,7 @@
 #include "game/field/field_state.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
+#include "net/packet.h"
 #include "net/packets/field/field_packet.h"
 #include "user/user.h"
 #include "util/log.h"
@@ -36,6 +37,15 @@ namespace {
 // Events and warps one instance holds before the oldest ones are dropped
 constexpr size_t kMaxQueuedInstanceEvents = 4096;
 constexpr size_t kMaxQueuedInstanceWarps = 256;
+
+net::OutPacket EncounterEffectPacket(const EncounterEffect& effect) {
+  if (const auto* tremble = std::get_if<EncounterTremble>(&effect)) {
+    return net::packets::field::FieldEffectTremble(
+        tremble->heavy, tremble->delay_ms, tremble->force);
+  }
+  const auto& bgm = std::get<EncounterBgm>(effect);
+  return net::packets::field::FieldEffectChangeBgm(bgm.path, bgm.start_ms);
+}
 
 }  // namespace
 
@@ -228,7 +238,7 @@ EncounterStartResult FieldInstance::StartEncounter(
 }
 
 bool FieldInstance::SignalEncounter(const int32_t field_id,
-                                    const int32_t signal,
+                                    const int32_t signal, const int64_t value,
                                     const FieldClock::time_point now) {
   Encounter* encounter = running_encounter();
   if (encounter == nullptr) {
@@ -236,7 +246,7 @@ bool FieldInstance::SignalEncounter(const int32_t field_id,
   }
   EncounterContext context(*this, now);
   encounter->OnSignal(context, kScriptEncounterSignalSource, field_id, signal,
-                      0);
+                      value);
   static_cast<void>(DrainEncounterActions(now));
   return true;
 }
@@ -304,7 +314,20 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
           QueueWarp(InstanceWarp{.character_id = body.character_id,
                                  .field_id = body.field_id,
                                  .portal = body.portal,
-                                 .inside = body.inside});
+                                 .inside = body.inside,
+                                 .living_only = body.living_only});
+        } else if constexpr (std::is_same_v<T, EncounterRefuseTransfer>) {
+          if (user::User* user = FindUser(body.character_id)) {
+            user->socket().SendPacket(
+                net::packets::field::TransferFieldReqIgnored(body.code));
+          }
+        } else if constexpr (std::is_same_v<T, EncounterFieldEffect>) {
+          const net::OutPacket packet = EncounterEffectPacket(body.effect);
+          for (const std::unique_ptr<Field>& field : fields_) {
+            if (body.field_id == 0 || field->field_id() == body.field_id) {
+              field->user_pool().Broadcast(packet);
+            }
+          }
         } else if constexpr (std::is_same_v<T, EncounterClock> ||
                              std::is_same_v<T, EncounterDestroyClock> ||
                              std::is_same_v<T, EncounterFieldNotice>) {
@@ -355,6 +378,11 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
                 now);
             if (!outcome.applied) {
               refuse(std::format("DamageMob {}", body.mob_id), body.field_id);
+            }
+          } else if constexpr (std::is_same_v<T, EncounterSetMobHp>) {
+            if (!field->SetMobHp(body.mob_id, body.hp, body.attacker,
+                                 body.reward, now)) {
+              refuse(std::format("SetMobHp {}", body.mob_id), body.field_id);
             }
           } else {
             field->RunMobAction(mob::MobAction{.source = body.mob_id,
@@ -529,6 +557,7 @@ void FieldInstance::Update(const FieldClock::time_point now) {
   if (open()) {
     FireTimers(now);
     DrainEvents(now);
+    RunWarps(now);
   }
   if (ending_ && ending_->step != CloseStep::kClosed) {
     Close(*ending_, now);
@@ -611,6 +640,9 @@ void FieldInstance::RunWarps(const FieldClock::time_point now) {
         warp.inside && Contains(warp.field_id) ? id_ : kSharedInstance;
     target.portal = warp.portal.value_or(0);
     for (user::User* user : targets) {
+      if (warp.living_only && user->dead()) {
+        continue;
+      }
       manager_->TransferUser(*user, target, now);
     }
   }

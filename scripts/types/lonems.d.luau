@@ -27,7 +27,7 @@ declare class Field
     function npcShow(self, objectId: number, view: boolean, nameTag: boolean?): boolean
     function removeMobs(self, mobId: number): number
     function removeNpc(self, objectId: number): boolean
-    function signalEncounter(self, signal: number): boolean
+    function signalEncounter(self, signal: number, value: number?): boolean
     function spawnMobs(self, mobId: number, x: number, y: number, count: number?): { number }
     function spawnNpc(self, templateId: number, x: number, y: number, options: { flip: boolean?, hide: boolean? }?): number
     function spawnReactor(self, templateId: number, x: number, y: number, flip: boolean?): number
@@ -204,6 +204,7 @@ declare class User
     function bossEntriesLeft(self, group: string): number
     function bossEntryBlocked(self, group: string, withParty: boolean?): string?
     function bossEntryLimit(self, group: string): number
+    function bossGradeBlocked(self, group: string, difficulty: number, withParty: boolean?): string?
     function cameraBack(self, speed: number): number
     function cameraMove(self, x: number, y: number, speed: number): number
     function cameraOnNpc(self, templateId: number): boolean
@@ -336,6 +337,7 @@ end
 declare function bossEntryBlockedText(group: string, name: string): string
 declare function bossEntryName(group: string): string
 declare function bossEntryResetText(group: string): string
+declare function bossGradeMinLevel(group: string, difficulty: number): number
 declare function fieldName(fieldId: number): string
 declare function log(message: string): ()
 declare function partyQuestByButton(buttonCode: number): { questId: number, levelMin: number, levelMax: number }?

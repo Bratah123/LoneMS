@@ -139,14 +139,16 @@ LONEMS_SCRIPT_METHOD(Field, startEncounter, "(self) -> boolean") {
 }
 
 LONEMS_SCRIPT_METHOD(Field, signalEncounter,
-                     "(self, signal: number) -> boolean") {
+                     "(self, signal: number, value: number?) -> boolean") {
   const game::field::Field& field = ResolveLive(self, args);
+  const int32_t signal = args.CheckInt(1);
+  const int64_t value = args.IsNone(2) ? 0 : args.CheckInt64(2);
   game::field::FieldInstance* instance = field.instance();
   if (instance == nullptr) {
     return args.Return(false);
   }
   return args.Return(instance->SignalEncounter(
-      field.field_id(), args.CheckInt(1), game::field::FieldClock::now()));
+      field.field_id(), signal, value, game::field::FieldClock::now()));
 }
 
 namespace {

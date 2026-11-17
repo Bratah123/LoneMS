@@ -82,6 +82,7 @@ struct Drop {
   int32_t period_minutes = 0;
   uint32_t owner_id = 0;
   DropOwnType own_type = DropOwnType::kFreeForAll;
+  bool explosive = false;
   // Empty: everyone in the field sees it. Else only these characters
   std::array<uint32_t, kMaxDropViewers> visible_to{};
   uint8_t visible_count = 0;

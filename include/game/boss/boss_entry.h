@@ -16,6 +16,10 @@ namespace lonems::user {
 class User;
 }
 
+namespace lonems::wz {
+struct WaitingLinesBossGradeInfo;
+}
+
 namespace lonems::game::boss {
 
 struct BossEntryGroup {
@@ -65,6 +69,11 @@ void CountBossEntry(user::User& user, const BossEntryGroup& group,
 [[nodiscard]] const user::User* FirstBossEntryBlocked(
     const user::User& user, const BossEntryGroup& group, bool with_party,
     std::chrono::system_clock::time_point now);
+[[nodiscard]] bool MeetsBossGrade(const user::User& user,
+                                  const wz::WaitingLinesBossGradeInfo& grade);
+[[nodiscard]] const user::User* FirstBossGradeBlocked(
+    const user::User& user, const wz::WaitingLinesBossGradeInfo& grade,
+    bool with_party);
 [[nodiscard]] std::string BossEntryBlockedText(
     const BossEntryGroup& group, std::string_view name,
     std::chrono::system_clock::time_point now);

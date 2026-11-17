@@ -17,8 +17,6 @@ namespace lonems::net::packets::drop_pool {
 
 namespace {
 
-// DROP +160 bExplosiveDrop
-constexpr bool kNotExplosiveDrop = false;
 // OnDropEnterField 0x6F83A0: nonzero Putz -1073471723, above every page
 constexpr bool kNotTopLayer = false;
 // DROP +156 nFallingVY. 0 lets the client pick the vertical speed
@@ -72,7 +70,7 @@ OutPacket DropEnterField(const game::field::Drop& drop,
     packet.Encode2(static_cast<uint16_t>(drop.start_y));
     packet.Encode4(static_cast<uint32_t>(delay_millis));
   }
-  packet.Encode1(kNotExplosiveDrop ? 1 : 0);
+  packet.Encode1(drop.explosive ? 1 : 0);
   if (drop.item.has_value()) {
     packet.Encode8(static_cast<uint64_t>(util::ToFileTime(
         game::item::Base(*drop.item).date_expire, kPermanentFileTime)));
