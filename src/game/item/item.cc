@@ -91,8 +91,10 @@ std::optional<inventory::InventoryType> GetInventoryType(
     const int32_t item_id) {
   const int32_t tab = item_id / kItemIdTabDivisor;
   if (item_id <= 0 ||
-      tab < static_cast<int32_t>(inventory::InventoryType::kEquip) ||
-      tab > static_cast<int32_t>(inventory::InventoryType::kCash)) {
+      std::cmp_less(tab,
+                    std::to_underlying(inventory::InventoryType::kEquip)) ||
+      std::cmp_greater(tab,
+                       std::to_underlying(inventory::InventoryType::kCash))) {
     return std::nullopt;
   }
   return static_cast<inventory::InventoryType>(tab);
@@ -168,6 +170,16 @@ bool IsCuttableRemained(const ItemSlotEquip& equip) {
 
 }  // namespace
 
+bool IsProtected(const ItemSlot& item) {
+  if (const auto* equip = std::get_if<ItemSlotEquip>(&item)) {
+    return equip->IsProtectedItem();
+  }
+  if (const auto* bundle = std::get_if<ItemSlotBundle>(&item)) {
+    return (bundle->attribute & kProtectedAttribute) != 0;
+  }
+  return false;
+}
+
 bool IsBinded(const ItemSlot& item) {
   if (const auto* equip = std::get_if<ItemSlotEquip>(&item)) {
     return (equip->item.attribute & kBindedEquipAttribute) != 0 ||
@@ -218,7 +230,7 @@ bool IsOpenBagWithItems(const ItemSlot& item,
   }
   const bool opened = std::ranges::any_of(
       character.records().item_bags, [&](const character::ItemBag& bag) {
-        return bag.inventory_type == static_cast<uint8_t>(*tab) &&
+        return bag.inventory_type == std::to_underlying(*tab) &&
                std::cmp_equal(bag.bag_index, base.bag_index) &&
                bag.bag_item_id == base.item_id;
       });
@@ -241,15 +253,13 @@ bool CanTrade(const ItemSlot& item, const character::CharacterData& character) {
   if (source == nullptr || source->cash() != 0 || base.IsCashItem()) {
     return false;
   }
-  if (const auto* equip = std::get_if<ItemSlotEquip>(&item)) {
-    if ((equip->item.attribute & kProtectedAttribute) != 0) {
-      return false;
-    }
-  } else if (const auto* bundle = std::get_if<ItemSlotBundle>(&item)) {
-    if ((bundle->attribute &
-         (kProtectedAttribute | kAccountShareTagBundleAttribute)) != 0) {
-      return false;
-    }
+  if (IsProtected(item)) {
+    return false;
+  }
+  if (const auto* bundle = std::get_if<ItemSlotBundle>(&item);
+      bundle != nullptr &&
+      (bundle->attribute & kAccountShareTagBundleAttribute) != 0) {
+    return false;
   }
   const bool karma = IsStorable(item);
   if ((source->quest() != 0 || IsBinded(item) || source->trade_block() != 0) &&
@@ -264,6 +274,21 @@ void ClearStorableAfterTrade(ItemSlot& item) {
   if (IsStorable(item)) {
     SetStorable(item, false);
   }
+}
+
+bool IsErasedWhenDropped(const ItemSlot& item, const wz::ItemTemplate& source) {
+  const auto* equip = std::get_if<ItemSlotEquip>(&item);
+  const auto* bundle = std::get_if<ItemSlotBundle>(&item);
+  const bool share_tag =
+      equip != nullptr
+          ? equip->HasAttribute(kAccountShareTagAttribute)
+          : bundle != nullptr &&
+                (bundle->attribute & kAccountShareTagBundleAttribute) != 0;
+  if (source.account_sharable() != 0 || share_tag) {
+    return true;
+  }
+  return (source.quest() != 0 || IsBinded(item) || source.trade_block() != 0) &&
+         !IsStorable(item);
 }
 
 bool IsBindedWhenEquipped(const wz::ItemTemplate& item) {

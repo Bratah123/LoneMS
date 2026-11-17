@@ -262,9 +262,9 @@ LONEMS_SCRIPT_METHOD(Field, npcFlip,
   if (npc == nullptr) {
     return args.Return(false);
   }
-  npc->set_forced_flip(static_cast<int32_t>(flip));
+  npc->set_forced_flip(std::to_underlying(flip));
   field.user_pool().Broadcast(npc_packets::ForceFlipByScript(
-      npc->object_id(), static_cast<int32_t>(flip)));
+      npc->object_id(), std::to_underlying(flip)));
   return args.Return(true);
 }
 
@@ -320,6 +320,10 @@ LONEMS_SCRIPT_PROPERTY(Field, id, "number") {
 
 LONEMS_SCRIPT_PROPERTY(Field, name, "string") {
   return args.Return(wz::StringInfo::Get().GetMapName(self.field_id));
+}
+
+LONEMS_SCRIPT_FUNCTION(fieldName, "(fieldId: number) -> string") {
+  return args.Return(wz::StringInfo::Get().GetMapName(args.CheckInt(1)));
 }
 
 LONEMS_SCRIPT_PROPERTY(Field, returnMap, "number") {

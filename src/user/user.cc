@@ -6499,9 +6499,17 @@ std::optional<game::item::ItemSlot> User::TakeItemToDrop(
   }
   const int32_t item_id = game::item::Base(slot->item).item_id;
   const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);
-  if (item == nullptr || item->trade_block() != 0 || item->quest() != 0 ||
-      item->cash() != 0) {
+  if (item == nullptr || item->cash() != 0 ||
+      game::item::Base(slot->item).IsCashItem() || item->no_drop() != 0 ||
+      game::item::IsUnableDropItem(item_id) ||
+      game::item::IsSocketBlockedRing(item_id)) {
     return refuse("not droppable");
+  }
+  if (game::item::IsProtected(slot->item)) {
+    return refuse("sealed");
+  }
+  if (game::item::IsOpenBagWithItems(slot->item, *character_data_)) {
+    return refuse("open bag with items");
   }
   game::item::ItemSlot dropped = slot->item;
   if (auto* bundle = std::get_if<game::item::ItemSlotBundle>(&dropped)) {

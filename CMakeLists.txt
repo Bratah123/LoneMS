@@ -696,6 +696,7 @@ add_library(lonems_core OBJECT
     src/wz/fox_man_info.cc
     src/wz/mirror_dungeon_info.cc
     src/wz/time_gate_info.cc
+    src/wz/p_quest_info.cc
     src/wz/pet_info.cc
     src/wz/reactor_info.cc
     src/wz/rune_stone_info.cc

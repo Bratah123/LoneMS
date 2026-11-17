@@ -92,6 +92,8 @@ struct Drop {
   bool pet_may_pick_up = true;
   // False for a drop a skill consumes, which nobody picks up
   bool pickable = true;
+  // Sent as kFadingOut, which the client never picks up and removes itself
+  bool fading_out = false;
   DropMotionType motion = DropMotionType::kNormal;
   // DROP +180 nDropSpeed, the flow's fall step. 0 keeps the client's default
   int32_t speed = 0;
@@ -156,7 +158,7 @@ struct DropPickUpRequest {
 // Client CDropPool
 class DropPool {
  public:
-  // LP 840 kCreate to every user who may see it, delayed until created
+  // LP 840 kCreate or kFadingOut to every user who may see it
   ObjectId Spawn(Drop drop, DropClock::time_point now, const UserPool& users);
   // Removes the drop and sends LP 842 to everyone who could see it
   void Remove(ObjectId id, DropLeaveType type, uint32_t picker_id,

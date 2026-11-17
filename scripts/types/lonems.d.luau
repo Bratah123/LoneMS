@@ -338,4 +338,6 @@ declare function bossEntryBlockedText(group: string, name: string): string
 declare function bossEntryName(group: string): string
 declare function bossEntryResetText(group: string): string
 declare function bossGradeMinLevel(group: string, difficulty: number): number
+declare function fieldName(fieldId: number): string
 declare function log(message: string): ()
+declare function partyQuestByButton(buttonCode: number): { questId: number, levelMin: number, levelMax: number }?
