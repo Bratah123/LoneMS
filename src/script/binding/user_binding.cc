@@ -27,6 +27,7 @@
 #include "game/constants/android_constants.h"
 #include "game/constants/boss_entry_constants.h"
 #include "game/field/field.h"
+#include "game/field/field_instance.h"
 #include "game/field/field_state.h"
 #include "game/field/mirror_dungeon/mirror_dungeon.h"
 #include "game/inventory/inventory.h"
@@ -516,6 +517,16 @@ LONEMS_SCRIPT_PROPERTY(User, instanceId, "number") {
   const game::field::Field* field = ResolveUser(self, args.state()).field();
   return args.Return(static_cast<int64_t>(
       field != nullptr ? field->key().instance : game::field::kSharedInstance));
+}
+
+LONEMS_SCRIPT_METHOD(User, outOfLivesIn, "(self, fieldId: number) -> boolean") {
+  const user::User& user = ResolveUser(self, args.state());
+  const int32_t field_id = args.CheckInt(1);
+  const game::field::Field* field = user.field();
+  const game::field::FieldInstance* instance =
+      field != nullptr ? field->instance() : nullptr;
+  return args.Return(instance != nullptr &&
+                     instance->IsOutOfLivesIn(user.character_id(), field_id));
 }
 
 // Ends the conversation, then starts scripts/event/<name> in a new instance

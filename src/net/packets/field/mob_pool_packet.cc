@@ -106,6 +106,15 @@ OutPacket MobSuspendReset(const uint32_t object_id) {
   return packet;
 }
 
+OutPacket MobSpeaking(const uint32_t object_id, const uint32_t speak_index,
+                      const uint32_t string_index) {
+  OutPacket packet(opcode::Server::kMobSpeaking);
+  packet.Encode4(object_id);
+  packet.Encode4(speak_index);
+  packet.Encode4(string_index);
+  return packet;
+}
+
 OutPacket MobAffected(const uint32_t object_id, const int32_t skill,
                       const int32_t level) {
   OutPacket packet(opcode::Server::kMobAffected);

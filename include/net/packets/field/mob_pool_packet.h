@@ -42,6 +42,9 @@ inline constexpr int32_t kHiddenMobHpTag = 0;
 
 [[nodiscard]] OutPacket MobSuspendReset(uint32_t object_id);
 
+[[nodiscard]] OutPacket MobSpeaking(uint32_t object_id, uint32_t speak_index,
+                                    uint32_t string_index);
+
 // CMob::OnAffected 0xAB8F60 delay before the affected effect plays
 inline constexpr int16_t kMobAffectedNoDelay = 0;
 

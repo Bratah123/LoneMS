@@ -317,6 +317,7 @@ declare class User
     function openMirrorDungeonList(self): ()
     function openNpc(self, templateId: number): never
     function openUI(self, uiType: number): boolean
+    function outOfLivesIn(self, fieldId: number): boolean
     function partyMembers(self, sameField: boolean?): { number }
     function partyQuestCount(self, event: string): number
     function partyQuestLimit(self, event: string): number

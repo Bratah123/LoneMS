@@ -294,6 +294,31 @@ constexpr int8_t kMobBodyTouchAttack = -1;
   return rng == nullptr ? 0 : static_cast<uint32_t>(rng->Next());
 }
 
+constexpr int32_t kMobSpeakProbPercent = 100;
+
+struct MobSpeakPick {
+  uint32_t speak_index = 0;
+  uint32_t string_index = 0;
+};
+
+[[nodiscard]] std::optional<MobSpeakPick> PickMobSpeak(
+    const wz::MobTemplate& mob_template, const int32_t action,
+    util::Rng* const rng) {
+  const std::span<const wz::MobSpeak> speaks = mob_template.speaks();
+  if (speaks.empty() || rng == nullptr) {
+    return std::nullopt;
+  }
+  const auto found = std::ranges::find(speaks, action, &wz::MobSpeak::action);
+  if (found == speaks.end() || found->string_count <= 0 || found->prob <= 0 ||
+      rng->NextInt(1, kMobSpeakProbPercent) > found->prob) {
+    return std::nullopt;
+  }
+  return MobSpeakPick{
+      .speak_index = static_cast<uint32_t>(found - speaks.begin()),
+      .string_index =
+          static_cast<uint32_t>(rng->NextInt(0, found->string_count - 1))};
+}
+
 [[nodiscard]] bool MobsWithin(const mob::Mob& first, const mob::Mob& second,
                               const int32_t range_x, const int32_t range_y) {
   return std::abs(first.x() - second.x()) <= range_x &&
@@ -3953,9 +3978,11 @@ void Field::OnMobMove(const user::User& controller,
     mob->OnMove(last->x, last->y, last->move_action,
                 static_cast<int16_t>(last->fh));
   }
+  std::optional<MobSpeakPick> speak;
   if (const std::optional<int32_t> attack =
           mob::GetMobAttackIndex(request.action >> 1)) {
     static_cast<void>(mob->StartDamageSharing(*attack, now));
+    speak = PickMobSpeak(mob->mob_template(), request.action >> 1, rng());
   }
   std::optional<mob::MobSkillCast> cast;
   mob::MobSkillEffectMode mode = mob::MobSkillEffectMode::kWz;
@@ -3983,6 +4010,7 @@ void Field::OnMobMove(const user::User& controller,
           *data, now);
       mob->DrainMp(data->mp_con, now);
       cast = *accepted;
+      speak = PickMobSpeak(mob->mob_template(), request.action >> 1, rng());
       if (mob->behavior() != nullptr) {
         mob::MobBehaviorContext context = MakeMobContext(*mob, now);
         mode = mob->behavior()->OnSkillCast(*mob, context, *cast);
@@ -4043,6 +4071,10 @@ void Field::OnMobMove(const user::User& controller,
               .unknown_after_path = kMobMoveRelayUnknownAfterPath},
           *request.path),
       &controller);
+  if (speak.has_value()) {
+    user_pool_.BroadcastCoalesced(net::packets::mob_pool::MobSpeaking(
+        request.object_id, speak->speak_index, speak->string_index));
+  }
   if (!cast.has_value()) {
     return;
   }

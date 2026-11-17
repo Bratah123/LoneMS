@@ -265,6 +265,15 @@ struct MobBuffStage {
   int32_t md_rate = 0;
 };
 
+inline constexpr int32_t kMobSpeakInfoAction = -1;
+
+struct MobSpeak {
+  int32_t action = kMobSpeakInfoAction;
+  int32_t prob = 0;
+  int32_t float_notice = 0;
+  int32_t string_count = 0;
+};
+
 #undef LONEMS_MOB_DECLARE_INT
 
 // CMobTemplate::RegisterMob 0xB05D63 -> CMobTemplate +236
@@ -387,6 +396,7 @@ class MobTemplate {
   [[nodiscard]] std::span<const MobBuffStage> buff_stages() const {
     return buff_stages_;
   }
+  [[nodiscard]] std::span<const MobSpeak> speaks() const { return speaks_; }
   // In WZ order for DamageModificationList::FindRuleForJob 0x580B70
   [[nodiscard]] std::span<const MobDamageModification> damage_modifications()
       const {
@@ -437,6 +447,7 @@ class MobTemplate {
   std::span<const MobZoneRect> mob_zones_;
   std::span<const MobChangeImg> change_images_;
   std::span<const MobBuffStage> buff_stages_;
+  std::span<const MobSpeak> speaks_;
   std::span<const MobDamageModification> damage_modifications_;
 };
 
@@ -476,6 +487,7 @@ class MobInfo {
   std::vector<MobZoneRect> mob_zones_;
   std::vector<MobChangeImg> change_images_;
   std::vector<MobBuffStage> buff_stages_;
+  std::vector<MobSpeak> speaks_;
   std::vector<MobDamageModification> damage_modifications_;
   std::vector<int32_t> job_categories_;
   MobInfoStats stats_;

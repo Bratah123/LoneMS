@@ -14,6 +14,12 @@ boss_party = 2
 limit = 2
 period = "day"
 
+[boss.hilla]
+name = "Hilla"
+boss_party = 3
+limit = 2
+period = "day"
+
 [boss.pink_bean]
 name = "Pink Bean"
 boss_party = 11

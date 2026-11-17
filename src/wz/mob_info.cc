@@ -132,6 +132,68 @@ Range CollectBuffStages(std::vector<MobBuffStage>& stages,
   return {.offset = before, .count = stages.size() - before};
 }
 
+constexpr std::array<std::string_view, 80> kMobSpeakActionNames = {
+    "move", "stand", "jump", "fly", "rope", "regen", "bomb", "hit1", "hit2",
+    "hitF", "die1", "die2", "dieF", "attack1", "attack2", "attack3", "attack4",
+    "attack5", "attack6", "attack7", "attack8", "attack9", "attack10",
+    "attack11", "attack12", "attack13", "attack14", "attack15", "attack16",
+    "attackF", "skill1", "skill2", "skill3", "skill4", "skill5", "skill6",
+    "skill7", "skill8", "skill9", "skill10", "skill11", "skill12", "skill13",
+    "skill14", "skill15", "skill16", "skillF", "chase", "miss", "say", "eye",
+    "skillAfter1", "skillAfter2", "skillAfter3", "skillAfter4", "skillAfter5",
+    "skillAfter6", "skillAfter7", "skillAfter8", "skillAfter9", "skillAfter10",
+    "skillAfter11", "skillAfter12", "skillAfter13", "skillAfter14",
+    "skillAfter15", "skillAfter16", "sleep", "wakeup", "patrolSense",
+    "patrolUserdetect", "patrolAttractdetect", "patrolAttractarrive",
+    "transform", "skillUse", "skillFail", "revive", "sealed", "runaway",
+    "be_absolbed"};
+
+constexpr int32_t kMobSpeakDefaultProb = 100;
+
+int32_t CountMobSpeakStrings(const WzProperty speak) {
+  int32_t count = 0;
+  while (!speak[std::to_string(count)].GetString().empty()) {
+    ++count;
+  }
+  return count;
+}
+
+void AddMobSpeak(std::vector<MobSpeak>& speaks, const WzProperty speak,
+                 const int32_t action) {
+  MobSpeak entry;
+  entry.action = action;
+  entry.prob = speak.GetInt("prob", kMobSpeakDefaultProb);
+  entry.float_notice = speak.GetInt("floatNotice", 0);
+  entry.string_count = CountMobSpeakStrings(speak);
+  speaks.push_back(entry);
+}
+
+Range CollectMobSpeaks(std::vector<MobSpeak>& speaks, const WzProperty image,
+                       const WzProperty link_image) {
+  const size_t before = speaks.size();
+  const WzProperty info_speak = image["info"]["speak"];
+  if (!info_speak.valid()) {
+    return {.offset = before, .count = 0};
+  }
+  for (int32_t index = 0;; ++index) {
+    const WzProperty entry = info_speak[std::to_string(index)];
+    if (!entry.valid() || entry.type() != WzNodeType::kDirectory) {
+      break;
+    }
+    AddMobSpeak(speaks, entry, kMobSpeakInfoAction);
+  }
+  for (size_t action = 0; action < kMobSpeakActionNames.size(); ++action) {
+    WzProperty node = image[kMobSpeakActionNames[action]];
+    if (!node.valid() && link_image.valid()) {
+      node = link_image[kMobSpeakActionNames[action]];
+    }
+    if (const WzProperty speak = node["speak"]; speak.valid()) {
+      AddMobSpeak(speaks, speak, static_cast<int32_t>(action));
+    }
+  }
+  return {.offset = before, .count = speaks.size() - before};
+}
+
 MobZoneRate LoadMobZoneRate(WzProperty entry, const std::string_view side) {
   return {.damage = entry["damage"].GetInt(side, 0),
           .consume = entry["consume"].GetInt(side, 0),
@@ -478,10 +540,19 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
           find_own_die1(image->present ? image->action_link : image->info_link);
     }
   }
+  std::vector<Range> speak_ranges;
+  speak_ranges.reserve(info.mobs_.size());
   for (MobTemplate& mob : info.mobs_) {
     const MobTemplate* linked = info.GetMobTemplate(mob.link_);
-    mob.move_ability_ = GetMoveAbility(
-        mob, linked != nullptr ? linked->property_ : WzProperty{});
+    const WzProperty link_image =
+        linked != nullptr ? linked->property_ : WzProperty{};
+    mob.move_ability_ = GetMoveAbility(mob, link_image);
+    speak_ranges.push_back(
+        CollectMobSpeaks(info.speaks_, mob.property_, link_image));
+  }
+  info.speaks_.shrink_to_fit();
+  for (size_t i = 0; i < info.mobs_.size(); ++i) {
+    info.mobs_[i].speaks_ = Slice(info.speaks_, speak_ranges[i]);
   }
   info.stats_.mobs = info.mobs_.size();
   info.stats_.skills = info.skills_.size();

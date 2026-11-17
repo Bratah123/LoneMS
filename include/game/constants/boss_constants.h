@@ -27,6 +27,8 @@ inline constexpr int64_t kChaosHorntailHpTagUnit = 1000;
 
 inline constexpr std::string_view kPinkBeanSpawnReactorName = "PinkBeenPower";
 
+inline constexpr int32_t kHillaBackSignal = 1;
+inline constexpr int32_t kHillaNextRoomSignal = 2;
 
 inline constexpr int32_t kRemainLifeType45FieldType = 45;
 inline constexpr int32_t kRemainLifeType45Field = 262031300;

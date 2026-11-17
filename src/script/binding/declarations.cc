@@ -78,6 +78,12 @@ struct EncounterSignal {
 };
 
 constexpr std::array kEncounterSignals = {
+    EncounterSignal{.boss = "hilla",
+                    .name = "back",
+                    .id = game::constants::kHillaBackSignal},
+    EncounterSignal{.boss = "hilla",
+                    .name = "next",
+                    .id = game::constants::kHillaNextRoomSignal},
     EncounterSignal{.boss = "horntail",
                     .name = "nextRoom",
                     .id = game::constants::kHorntailNextRoomSignal},
