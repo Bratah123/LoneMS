@@ -8,4 +8,14 @@ return {
 	returnField = mihile.field.ereve,
 	timeLimit = mihile.examSeconds,
 	showClock = true,
+	-- The knights killed the Empress: the test is failed, 20411 is offered again at Neinheart
+	onMobDie = function(instance: Instance, templateId: number, fieldId: number, killerId: number, mobId: number)
+		if templateId ~= advancement.mob.deceptiveCygnus then
+			return
+		end
+		for _, member in instance:members() do
+			instance:forfeitQuest(member, advancement.quest.ensorcelledKnights)
+		end
+		instance:warpAll(mihile.field.ereve)
+	end,
 }

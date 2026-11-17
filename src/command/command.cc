@@ -16,6 +16,19 @@ namespace lonems::command {
 namespace {
 
 constexpr std::string_view kWhitespace = " \t";
+constexpr std::string_view kReplyIndent = "    ";
+
+std::string_view TrimReplyLeft(const std::string_view text) {
+  const size_t start = text.find_first_not_of(' ');
+  return start == std::string_view::npos ? std::string_view()
+                                         : text.substr(start);
+}
+
+std::string_view TrimReplyRight(const std::string_view text) {
+  const size_t end = text.find_last_not_of(' ');
+  return end == std::string_view::npos ? std::string_view()
+                                       : text.substr(0, end + 1);
+}
 
 // CUIStatusBar::CChatLog::IsFiltered 0x12E0900: types 12 to 26 pass every tab
 constexpr net::packets::user::ChatLogType ChatLogTypeFor(
@@ -52,6 +65,28 @@ CommandGrade GetCommandGrade(const account::Account& account) {
     return CommandGrade::kTester;
   }
   return CommandGrade::kPlayer;
+}
+
+void CommandContext::ReplyWrapped(const ReplyStyle style,
+                                  const std::string_view text) const {
+  std::string_view rest = TrimReplyRight(text);
+  bool first = true;
+  while (!rest.empty()) {
+    const std::string_view indent = first ? "" : kReplyIndent;
+    const size_t budget = kReplyLineLength - indent.size();
+    if (rest.size() <= budget) {
+      Reply(style, std::string(indent).append(rest));
+      return;
+    }
+    size_t cut = rest.rfind(' ', budget);
+    if (cut == std::string_view::npos || cut == 0) {
+      cut = budget;
+    }
+    Reply(style,
+          std::string(indent).append(TrimReplyRight(rest.substr(0, cut))));
+    rest = TrimReplyLeft(rest.substr(cut));
+    first = false;
+  }
 }
 
 void CommandContext::Reply(const std::string_view text) const {

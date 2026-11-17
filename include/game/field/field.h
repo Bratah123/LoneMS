@@ -117,6 +117,16 @@ struct MobDamageRequest {
   std::chrono::milliseconds hit_delay{};
 };
 
+// CMob::SetDamagedByMob 0xAE1410 and CMinion::DoAttackHostileMinion 0xA94860
+struct MobAttackMobRequest {
+  ObjectId attacker = 0;
+  ObjectId target = 0;
+  bool minion = false;
+  int8_t attack = 0;
+  int32_t damage = 0;
+  bool left = false;
+};
+
 struct MobDamageOutcome {
   // False when no live mob had the id
   bool applied = false;
@@ -365,6 +375,13 @@ class Field {
   // CP 660: LP 794 answers the sender, LP 795 the others inside on a change
   bool OnMobDamageShareInfo(const user::User& user, ObjectId mob_id,
                             bool inside, FieldClock::time_point now);
+  // CP 645: the server rolls the damage and sends LP 772 to the field
+  bool OnMobHitByMob(ObjectId attacker_id, ObjectId target_id,
+                     FieldClock::time_point now);
+  // CP 648: LP 810 to whoever did not draw the hit, LP 772 for the HP
+  bool OnMobAttackMob(const user::User& user,
+                      const MobAttackMobRequest& request,
+                      FieldClock::time_point now);
   // CP 655: the sender's skill hooks answer a live mob's explosion start
   bool OnMobExplosionStart(user::User& user, ObjectId mob_id,
                            uint32_t character_id, int32_t skill_id);

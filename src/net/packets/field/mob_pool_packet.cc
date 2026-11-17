@@ -26,14 +26,6 @@ constexpr uint8_t kMobAffectedByMobSkill = 0;
 constexpr uint8_t kMobAffectedByUserSkill = 1;
 // CMob::OnStealEffect 0xABB8F0 reads this u32 and never uses it
 constexpr uint32_t kUnknownStealEffectValue = 0;
-// CMob::OnDamaged 0xAE9030 type. 2 draws nothing, 0 draws the number
-constexpr uint8_t kMobDamagedShown = 0;
-// CMobTemplate::IsMinion 0xA93250 tests the template id / 10000
-constexpr int32_t kMobTemplateCategoryDivisor = 10000;
-// CMobTemplate::IsMinion 0xA93250 first category, OnDamaged reads the HP
-constexpr int32_t kFirstMinionTemplateCategory = 250;
-// CMobTemplate::IsMinion 0xA93250 second category, OnDamaged reads the HP
-constexpr int32_t kLastMinionTemplateCategory = 251;
 // MobStat::Reset 0xD107F0 burn removals: no reader, LP 768 empties the list
 constexpr uint32_t kNoBurnedRemovals = 0;
 constexpr uint8_t kMobSuspendReleased = 1;
@@ -153,18 +145,30 @@ OutPacket MobCatchEffect(const uint32_t object_id, const bool success) {
   return packet;
 }
 
-OutPacket MobDamaged(const game::mob::Mob& mob, const int32_t amount) {
+OutPacket MobDamaged(const game::mob::Mob& mob, const int32_t amount,
+                     const MobDamagedType type) {
   OutPacket packet(opcode::Server::kMobDamaged);
   packet.Encode4(mob.object_id());
-  packet.Encode1(kMobDamagedShown);
+  packet.Encode1(std::to_underlying(type));
   packet.Encode4(static_cast<uint32_t>(amount));
-  const int32_t category = mob.template_id() / kMobTemplateCategoryDivisor;
   if (mob.mob_template().damaged_by_mob() != 0 ||
-      category == kFirstMinionTemplateCategory ||
-      category == kLastMinionTemplateCategory) {
+      game::mob::IsMinionTemplate(mob.template_id())) {
     packet.Encode4(static_cast<uint32_t>(mob.client_hp()));
     packet.Encode4(static_cast<uint32_t>(mob.client_max_hp()));
   }
+  return packet;
+}
+
+OutPacket MobAttackedByMob(const uint32_t object_id, const int8_t attack,
+                           const int32_t damage,
+                           const int32_t attacker_template_id,
+                           const bool left) {
+  OutPacket packet(opcode::Server::kMobAttackedByMob);
+  packet.Encode4(object_id);
+  packet.Encode1(static_cast<uint8_t>(attack));
+  packet.Encode4(static_cast<uint32_t>(damage));
+  packet.Encode4(static_cast<uint32_t>(attacker_template_id));
+  packet.Encode1(left ? 1 : 0);
   return packet;
 }
 

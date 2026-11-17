@@ -46,6 +46,7 @@ declare class Instance
     function clearObstacleAtoms(self, fieldId: number): ()
     function createObstacleAtoms(self, fieldId: number, atoms: { { type: number, startX: number, startY: number, endX: number, endY: number, hitBox: number, damagePercent: number, delay: number, height: number, speed: number } }): ()
     function finish(self): ()
+    function forfeitQuest(self, characterId: number, questId: number): boolean
     function members(self): { number }
     function mobCount(self, fieldId: number, mobId: number?): number
     function removeMobs(self, fieldId: number): number

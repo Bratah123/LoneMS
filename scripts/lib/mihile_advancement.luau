@@ -32,6 +32,10 @@ advancement.event = {
 	fourthJob = "mihile_exam4",
 }
 
+advancement.mob = {
+	deceptiveCygnus = 9001053,
+}
+
 advancement.npc = {
 	matthias = 1103002,
 	mapleAdministrator = 9010000,

@@ -74,6 +74,20 @@ inline constexpr int32_t kDefaultMobSummonLimit = 50;
 inline constexpr int32_t kMobSelfDestructRangeX = 600;
 inline constexpr int32_t kMobSelfDestructRangeY = 400;
 
+// How far apart two mobs may stand when a CP 645 says their bodies met
+inline constexpr int32_t kMobTouchMobRangeX = 400;
+inline constexpr int32_t kMobTouchMobRangeY = 300;
+// How far apart two mobs may stand when a CP 648 says an attack landed
+inline constexpr int32_t kMobAttackMobRangeX = 1000;
+inline constexpr int32_t kMobAttackMobRangeY = 600;
+// CMob::Update 0xAEE9E0 waits sub_AA7920 between CP 645s of a non-escort mob
+inline constexpr std::chrono::milliseconds kMobTouchMobInterval{1500};
+// CMob::SetDamagedByMob 0xAE1410 waits this long between CP 648s per victim
+inline constexpr std::chrono::milliseconds kMobAttackMobInterval{2000};
+inline constexpr std::chrono::milliseconds kMobAttackEscortInterval{1500};
+// Network jitter a mob-on-mob hit may arrive early by against the interval
+inline constexpr std::chrono::milliseconds kMobHitByMobSlack{300};
+
 // Mob deaths due on one field tick (removeAfter, self destruction)
 inline constexpr size_t kMaxMobRemovalsPerTick = 64;
 // Mobs whose burns tick in one field update, the rest tick the next update

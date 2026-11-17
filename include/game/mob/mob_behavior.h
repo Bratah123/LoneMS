@@ -54,6 +54,8 @@ enum class MobDamageSource : uint8_t {
   kExpired,
   // A tick of a MobStat Burned entry
   kBurn,
+  // Another mob's body or attack, CP 645 / CP 648
+  kMob,
 };
 
 struct MobDamagedEvent {

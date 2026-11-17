@@ -879,6 +879,14 @@ bool IsBossTemplate(const wz::MobTemplate& mob_template) {
          mob_template.template_id() == kForcedBossMobId;
 }
 
+bool IsMinionTemplate(const int32_t template_id) {
+  constexpr int32_t kMinionCategoryDivisor = 10000;
+  constexpr int32_t kFirstMinionCategory = 250;
+  constexpr int32_t kLastMinionCategory = 251;
+  const int32_t category = template_id / kMinionCategoryDivisor;
+  return category == kFirstMinionCategory || category == kLastMinionCategory;
+}
+
 const wz::MobDamageModification* FindDamageModification(
     const wz::MobTemplate& mob_template, const int32_t job) {
   return FindDamageModification(mob_template.damage_modifications(), job);

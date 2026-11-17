@@ -396,7 +396,7 @@ LONEMS_COMMAND("ban", kAdmin, kBanUsage,
       names += names.empty() ? "Reasons: " : ", ";
       names += entry.name;
     }
-    context.Reply(ReplyStyle::kNote, "{}", names);
+    context.ReplyWrapped(ReplyStyle::kText, names);
     return;
   }
   const int64_t expire =

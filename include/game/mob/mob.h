@@ -71,6 +71,8 @@ inline constexpr int32_t kForcedBossMobId = 8610009;
 
 // CMobTemplate +272: Mob.wz boss, or the mob RegisterMob forces
 [[nodiscard]] bool IsBossTemplate(const wz::MobTemplate& mob_template);
+// CMobTemplate::IsMinion 0xA93250
+[[nodiscard]] bool IsMinionTemplate(int32_t template_id);
 // DamageModificationList::FindRuleForJob 0x580B70: first rule for the job
 [[nodiscard]] const wz::MobDamageModification* FindDamageModification(
     const wz::MobTemplate& mob_template, int32_t job);
@@ -325,6 +327,12 @@ class Mob {
   }
   // Damage past the log's capacity, which earns no EXP
   [[nodiscard]] int64_t unlogged_damage() const { return unlogged_damage_; }
+  [[nodiscard]] MobStatClock::time_point last_hit_by_mob() const {
+    return last_hit_by_mob_;
+  }
+  void set_last_hit_by_mob(const MobStatClock::time_point at) {
+    last_hit_by_mob_ = at;
+  }
   // Any MobStat temporary status, each of which takes its own CalcDamage path
   [[nodiscard]] bool has_temporary_stat() const {
     return !temporary_flags_.IsEmpty();
@@ -560,6 +568,7 @@ class Mob {
   std::array<DamageLogEntry, constants::kMaxDamageLogEntries> damage_log_{};
   size_t damage_log_size_ = 0;
   int64_t unlogged_damage_ = 0;
+  MobStatClock::time_point last_hit_by_mob_ = MobStatClock::time_point::min();
   MobSkillState skill_state_;
   MobStatClock::time_point next_mp_regen_ = MobStatClock::time_point::max();
   uint32_t summoner_ = 0;

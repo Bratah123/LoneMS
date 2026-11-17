@@ -15,12 +15,9 @@ namespace lonems::command {
 
 namespace {
 
-// The client splits a chat log line mid-word past 546 px less the scrollbar
-constexpr size_t kHelpLineLength = 80;
-constexpr std::string_view kHelpIndent = "    ";
 constexpr std::string_view kHelpSeparator = "  ";
 constexpr size_t kHelpPageSize = 8;
-// Keeps the unknown name reply inside kHelpLineLength
+// Keeps the unknown name reply inside kReplyLineLength
 constexpr size_t kHelpEchoLength = 24;
 
 struct HelpGroup {
@@ -36,46 +33,6 @@ constexpr std::array kHelpGroups = {
         .grade = CommandGrade::kTester, .name = "tester", .title = "Tester"},
     HelpGroup{.grade = CommandGrade::kAdmin, .name = "admin", .title = "Admin"},
 };
-
-std::string_view TrimLeft(const std::string_view text) {
-  const size_t start = text.find_first_not_of(' ');
-  return start == std::string_view::npos ? std::string_view()
-                                         : text.substr(start);
-}
-
-std::string_view TrimRight(const std::string_view text) {
-  const size_t end = text.find_last_not_of(' ');
-  return end == std::string_view::npos ? std::string_view()
-                                       : text.substr(0, end + 1);
-}
-
-// Breaks at the last space that fits, indenting every line after the first
-std::vector<std::string> WrapLine(const std::string_view text) {
-  std::vector<std::string> lines;
-  std::string_view rest = TrimRight(text);
-  while (!rest.empty()) {
-    const std::string_view indent = lines.empty() ? "" : kHelpIndent;
-    const size_t budget = kHelpLineLength - indent.size();
-    if (rest.size() <= budget) {
-      lines.push_back(std::string(indent).append(rest));
-      break;
-    }
-    size_t cut = rest.rfind(' ', budget);
-    if (cut == std::string_view::npos || cut == 0) {
-      cut = budget;
-    }
-    lines.push_back(std::string(indent).append(TrimRight(rest.substr(0, cut))));
-    rest = TrimLeft(rest.substr(cut));
-  }
-  return lines;
-}
-
-void ReplyWrapped(const CommandContext& context, const ReplyStyle style,
-                  const std::string_view text) {
-  for (const std::string& line : WrapLine(text)) {
-    context.Reply(style, line);
-  }
-}
 
 std::string UsageLine(const Command& command) {
   std::string line(1, CommandPrefixFor(command.grade));
@@ -144,7 +101,7 @@ void ShowIndex(const CommandContext& context) {
       line += CommandPrefixFor(command->grade);
       line += command->name;
     }
-    ReplyWrapped(context, ReplyStyle::kText, line);
+    context.ReplyWrapped(ReplyStyle::kText, line);
   }
   const CommandGrade account = GetCommandGrade(context.user().account());
   if (account > view) {
@@ -176,7 +133,7 @@ void ShowGroup(const CommandContext& context, const HelpGroup& group,
   const size_t count = std::min(kHelpPageSize, commands.size() - first);
   for (const Command* command :
        std::span<const Command* const>(commands).subspan(first, count)) {
-    ReplyWrapped(context, ReplyStyle::kText, UsageLine(*command));
+    context.ReplyWrapped(ReplyStyle::kText, UsageLine(*command));
   }
   if (page < pages) {
     context.Reply(ReplyStyle::kNote, "Next page: {}help {} {}", prefix,
@@ -188,8 +145,8 @@ void ShowGroup(const CommandContext& context, const HelpGroup& group,
 }
 
 void ShowCommand(const CommandContext& context, const Command& command) {
-  ReplyWrapped(context, ReplyStyle::kTitle, UsageLine(command));
-  ReplyWrapped(context, ReplyStyle::kText, command.description);
+  context.ReplyWrapped(ReplyStyle::kTitle, UsageLine(command));
+  context.ReplyWrapped(ReplyStyle::kText, command.description);
 }
 
 }  // namespace

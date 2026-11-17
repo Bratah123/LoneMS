@@ -41,6 +41,9 @@ enum class CommandGrade : uint8_t {
 [[nodiscard]] CommandGrade GetCommandGrade(const account::Account& account);
 [[nodiscard]] char CommandPrefixFor(CommandGrade grade);
 
+// The client splits a chat log line mid-word past 546 px less the scrollbar
+inline constexpr size_t kReplyLineLength = 80;
+
 // How a reply line looks in the chat log. Every style shows on every chat tab
 enum class ReplyStyle : uint8_t {
   // Light pink text, the plain Reply
@@ -72,6 +75,8 @@ class CommandContext {
     Reply(std::string_view(std::format(format, std::forward<Args>(args)...)));
   }
   void Reply(ReplyStyle style, std::string_view text) const;
+  // Breaks at spaces into kReplyLineLength lines, indenting all but the first
+  void ReplyWrapped(ReplyStyle style, std::string_view text) const;
   template <typename... Args>
   void Reply(const ReplyStyle style, std::format_string<Args...> format,
              Args&&... args) const {

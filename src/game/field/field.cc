@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "game/character/character_stat.h"
+#include "game/combat/calc_damage/calc_damage_mob.h"
 #include "game/combat/calc_damage/set_damaged.h"
 #include "game/combat/combat.h"
 #include "game/combat/grenade.h"
@@ -183,6 +184,79 @@ int32_t GetRemoteHitStanceSkill(const user::User& user) {
   return combat::GetStanceSkillId(
       user.character_data().character_stat().job,
       user.temporary_stats().GetReason(stat::CharacterTemporaryStat::kStance));
+}
+
+// CMob::IsAbleTargetEscortMob 0xAAB180 escort test of CMobTemplate +772
+constexpr int32_t kEscortMobFlag = 1;
+// CMob::Update 0xAEE9E0 CP 645 sends a body touch, which has no attack index
+constexpr int8_t kMobBodyTouchAttack = -1;
+
+[[nodiscard]] bool IsEscortMobTemplate(const wz::MobTemplate& mob) {
+  return mob.escort() == kEscortMobFlag;
+}
+
+// CMob::CheckDamagedByMob 0xAAE9B0
+[[nodiscard]] bool IsDamagedByMobTemplate(const wz::MobTemplate& target,
+                                          const int32_t attacker_template_id) {
+  if (target.damaged_by_mob() == 0) {
+    return false;
+  }
+  const std::span<const int32_t> selected = target.damaged_by_selected_mobs();
+  return selected.empty() ||
+         std::ranges::contains(selected, attacker_template_id);
+}
+
+// CMob::SetDamagedByMob 0xAE1410 teams: a hit lands across them
+[[nodiscard]] bool AreHostileMobTemplates(const wz::MobTemplate& attacker,
+                                          const wz::MobTemplate& target) {
+  return (attacker.ally_mob() != 0) != (target.ally_mob() != 0) ||
+         IsEscortMobTemplate(attacker) != IsEscortMobTemplate(target);
+}
+
+[[nodiscard]] bool IsMagicMobAttack(const wz::MobTemplate& mob,
+                                    const int8_t attack) {
+  const std::span<const wz::MobAttackInfo> attacks = mob.attacks();
+  return attack >= 0 && static_cast<size_t>(attack) < attacks.size() &&
+         attacks[static_cast<size_t>(attack)].magic != 0;
+}
+
+// CalcDamage::PDamageForMvM 0xD064E0 / MDamageForMvM 0xD06530
+[[nodiscard]] int32_t RollMobDamageForMvM(const wz::MobTemplate& attacker,
+                                          const wz::MobTemplate& target,
+                                          const bool magic,
+                                          const uint32_t random) {
+  const int32_t attack = magic ? attacker.ma_damage() : attacker.pa_damage();
+  const int32_t rate = magic ? target.md_rate() : target.pd_rate();
+  const auto base = static_cast<int64_t>(
+      combat::GetMobBaseDamageRange(std::max(attack, 0), random));
+  const auto damage =
+      static_cast<int64_t>(static_cast<double>(base) *
+                           ((util::kPercentDouble - static_cast<double>(rate)) /
+                            util::kPercentDouble));
+  return std::max(util::ClampToInt32(damage), 1);
+}
+
+// The most PDamageForMvM / MDamageForMvM can roll: the base range's top
+[[nodiscard]] int32_t MaxMobDamageForMvM(const wz::MobTemplate& attacker,
+                                         const wz::MobTemplate& target,
+                                         const bool magic) {
+  const int32_t attack = magic ? attacker.ma_damage() : attacker.pa_damage();
+  const int32_t rate = magic ? target.md_rate() : target.pd_rate();
+  const auto damage =
+      static_cast<int64_t>(static_cast<double>(std::max(attack, 0)) *
+                           ((util::kPercentDouble - static_cast<double>(rate)) /
+                            util::kPercentDouble));
+  return std::max(util::ClampToInt32(damage), 1);
+}
+
+[[nodiscard]] uint32_t NextMobHitRandom(util::Rng* const rng) {
+  return rng == nullptr ? 0 : static_cast<uint32_t>(rng->Next());
+}
+
+[[nodiscard]] bool MobsWithin(const mob::Mob& first, const mob::Mob& second,
+                              const int32_t range_x, const int32_t range_y) {
+  return std::abs(first.x() - second.x()) <= range_x &&
+         std::abs(first.y() - second.y()) <= range_y;
 }
 
 }  // namespace
@@ -1778,6 +1852,117 @@ void Field::SendDamageShareCount(const mob::Mob& mob,
   if (first != nullptr) {
     first->socket().LogBroadcast(packet, recipients);
   }
+}
+
+bool Field::OnMobHitByMob(const ObjectId attacker_id, const ObjectId target_id,
+                          const FieldClock::time_point now) {
+  const mob::Mob* attacker = mob_pool_.Find(attacker_id);
+  mob::Mob* target = mob_pool_.Find(target_id);
+  if (attacker == nullptr || target == nullptr || attacker == target ||
+      attacker->dead() || target->dead()) {
+    return false;
+  }
+  const wz::MobTemplate& attacker_template = attacker->mob_template();
+  const wz::MobTemplate& target_template = target->mob_template();
+  if (attacker_template.damaged_by_mob() != 0 ||
+      attacker_template.ally_mob() != 0 ||
+      IsEscortMobTemplate(attacker_template) ||
+      IsEscortMobTemplate(target_template) ||
+      !IsDamagedByMobTemplate(target_template, attacker->template_id()) ||
+      !MobsWithin(*attacker, *target, constants::kMobTouchMobRangeX,
+                  constants::kMobTouchMobRangeY) ||
+      now < target->last_hit_by_mob() + (constants::kMobTouchMobInterval -
+                                         constants::kMobHitByMobSlack)) {
+    return false;
+  }
+  target->set_last_hit_by_mob(now);
+  const int32_t damage = RollMobDamageForMvM(attacker_template, target_template,
+                                             false, NextMobHitRandom(rng()));
+  const MobDamageOutcome outcome = DamageMob(
+      target_id,
+      MobDamageRequest{.amount = damage, .source = mob::MobDamageSource::kMob},
+      now);
+  if (!outcome.applied || outcome.gated || outcome.killed) {
+    return outcome.applied;
+  }
+  if (const mob::Mob* damaged = mob_pool_.Find(target_id);
+      damaged != nullptr && !damaged->dead()) {
+    user_pool_.Broadcast(net::packets::mob_pool::MobDamaged(
+        *damaged, util::ClampToInt32(outcome.dealt)));
+  }
+  return true;
+}
+
+bool Field::OnMobAttackMob(const user::User& user,
+                           const MobAttackMobRequest& request,
+                           const FieldClock::time_point now) {
+  const mob::Mob* attacker = mob_pool_.Find(request.attacker);
+  mob::Mob* target = mob_pool_.Find(request.target);
+  if (attacker == nullptr || target == nullptr || attacker == target ||
+      attacker->dead() || target->dead() ||
+      request.attack < kMobBodyTouchAttack) {
+    return false;
+  }
+  const wz::MobTemplate& attacker_template = attacker->mob_template();
+  const wz::MobTemplate& target_template = target->mob_template();
+  const bool hostile =
+      request.minion
+          ? mob::IsMinionTemplate(attacker->template_id()) &&
+                mob::IsMinionTemplate(target->template_id())
+          : AreHostileMobTemplates(attacker_template, target_template);
+  const std::chrono::milliseconds interval =
+      IsEscortMobTemplate(target_template) ? constants::kMobAttackEscortInterval
+                                           : constants::kMobAttackMobInterval;
+  if (!hostile ||
+      (request.attack >= 0 && static_cast<size_t>(request.attack) >=
+                                  attacker_template.attacks().size()) ||
+      !MobsWithin(*attacker, *target, constants::kMobAttackMobRangeX,
+                  constants::kMobAttackMobRangeY) ||
+      now < target->last_hit_by_mob() +
+                (interval - constants::kMobHitByMobSlack)) {
+    return false;
+  }
+  target->set_last_hit_by_mob(now);
+  const bool magic = IsMagicMobAttack(attacker_template, request.attack);
+  int32_t damage = 0;
+  if (request.minion) {
+    damage = RollMobDamageForMvM(attacker_template, target_template, magic,
+                                 NextMobHitRandom(rng()));
+  } else {
+    const int32_t max_damage =
+        MaxMobDamageForMvM(attacker_template, target_template, magic);
+    if (request.damage > max_damage) {
+      util::LogDebug(
+          "[Field {}] {} sent mob {} hitting mob {} for {}, capped at {}",
+          field_id(), user.character_id(), request.attacker, request.target,
+          request.damage, max_damage);
+    }
+    damage = std::clamp(request.damage, 1, max_damage);
+  }
+  const int32_t attacker_template_id = attacker->template_id();
+  const bool shows_hp = target_template.damaged_by_mob() != 0 ||
+                        mob::IsMinionTemplate(target->template_id());
+  const MobDamageOutcome outcome = DamageMob(
+      request.target,
+      MobDamageRequest{.amount = damage, .source = mob::MobDamageSource::kMob},
+      now);
+  if (!outcome.applied || outcome.gated || outcome.killed) {
+    return outcome.applied;
+  }
+  const mob::Mob* damaged = mob_pool_.Find(request.target);
+  if (damaged == nullptr || damaged->dead()) {
+    return true;
+  }
+  const int32_t dealt = util::ClampToInt32(outcome.dealt);
+  user_pool_.Broadcast(net::packets::mob_pool::MobAttackedByMob(
+                           request.target, request.attack, dealt,
+                           attacker_template_id, request.left),
+                       request.minion ? nullptr : &user);
+  if (shows_hp) {
+    user_pool_.Broadcast(net::packets::mob_pool::MobDamaged(
+        *damaged, dealt, net::packets::mob_pool::MobDamagedType::kHpOnly));
+  }
+  return true;
 }
 
 bool Field::OnMobExplosionStart(user::User& user, const ObjectId mob_id,

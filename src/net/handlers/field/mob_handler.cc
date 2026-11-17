@@ -92,6 +92,59 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobApplyCtrl) {
   }
 }
 
+// CMob::Update 0xAEE9E0: a mob's body met a damagedByMob mob's body
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobHitByMob) {
+  game::field::Field* field = client.field();
+  if (field == nullptr) {
+    return;
+  }
+  const uint32_t attacker_id = packet.Decode4();
+  const uint32_t character_id = packet.Decode4();
+  const uint32_t target_id = packet.Decode4();
+  if (packet.failed() || packet.remaining() != 0 ||
+      character_id != client.character_id()) {
+    return;
+  }
+  const game::field::FieldClock::time_point now =
+      game::field::FieldClock::now();
+  if (!field->OnMobHitByMob(attacker_id, target_id, now)) {
+    util::LogDebug("[Field {}] {} touch of mob {} on mob {} dropped",
+                   field->field_id(), client.character_id(), attacker_id,
+                   target_id);
+  }
+  server.field_manager().RunPendingWarps(now);
+}
+
+// CMob::SetDamagedByMob 0xAE1410, CMinion::DoAttackHostileMinion 0xA94860
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobAttackMob) {
+  game::field::Field* field = client.field();
+  if (field == nullptr) {
+    return;
+  }
+  game::field::MobAttackMobRequest request;
+  request.attacker = packet.Decode4();
+  const uint32_t character_id = packet.Decode4();
+  request.target = packet.Decode4();
+  request.minion = packet.Decode1() != 0;
+  request.attack = static_cast<int8_t>(packet.Decode1());
+  request.damage = static_cast<int32_t>(packet.Decode4());
+  request.left = packet.Decode1() != 0;
+  [[maybe_unused]] const uint16_t target_center_x = packet.Decode2();
+  [[maybe_unused]] const uint16_t target_center_y = packet.Decode2();
+  if (packet.failed() || packet.remaining() != 0 ||
+      character_id != client.character_id()) {
+    return;
+  }
+  const game::field::FieldClock::time_point now =
+      game::field::FieldClock::now();
+  if (!field->OnMobAttackMob(client, request, now)) {
+    util::LogDebug("[Field {}] {} attack of mob {} on mob {} dropped",
+                   field->field_id(), client.character_id(), request.attacker,
+                   request.target);
+  }
+  server.field_manager().RunPendingWarps(now);
+}
+
 // CMob::InitMobUpDownState 0xAB6790 resets the up-down state, nothing to clear
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobLiftingEnd) {}
 

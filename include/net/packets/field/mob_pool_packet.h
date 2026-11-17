@@ -37,8 +37,7 @@ inline constexpr uint8_t kMobStatMoveChangeReset = 0;
 
 // CMob::OnHPIndicator 0xAE90E0 through CMobPool::OnMobPacket 0xAF2080
 inline constexpr int32_t kHiddenMobHpTag = 0;
-[[nodiscard]] field::MobHpTag MobHpTagOf(const game::mob::Mob& mob,
-                                        int32_t hp);
+[[nodiscard]] field::MobHpTag MobHpTagOf(const game::mob::Mob& mob, int32_t hp);
 [[nodiscard]] OutPacket MobHpIndicator(const game::mob::Mob& mob);
 
 [[nodiscard]] OutPacket MobSuspendReset(uint32_t object_id);
@@ -62,8 +61,22 @@ inline constexpr uint8_t kCatchEffectImmediate = 0;
 // ShowCatchEffect 0xAA8B90 draws BasicEff Catch/Success, or Catch/Fail
 [[nodiscard]] OutPacket MobCatchEffect(uint32_t object_id, bool success);
 
+// CMob::OnDamaged 0xAE9030 type byte
+enum class MobDamagedType : uint8_t {
+  kShown = 0,
+  kHpOnly = 2,
+};
+
 // CMob::OnDamaged 0xAE9030. A negative amount draws a heal number
-[[nodiscard]] OutPacket MobDamaged(const game::mob::Mob& mob, int32_t amount);
+[[nodiscard]] OutPacket MobDamaged(
+    const game::mob::Mob& mob, int32_t amount,
+    MobDamagedType type = MobDamagedType::kShown);
+
+// CMob::OnMobAttackedByMob 0xAE1910. Attack -1 is a body touch
+[[nodiscard]] OutPacket MobAttackedByMob(uint32_t object_id, int8_t attack,
+                                         int32_t damage,
+                                         int32_t attacker_template_id,
+                                         bool left);
 
 // CMobPool::OnMobChangeController 0xAF66E0. Never sends the option 2 seeds
 [[nodiscard]] OutPacket MobChangeController(

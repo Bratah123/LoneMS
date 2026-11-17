@@ -13,6 +13,8 @@
 #include "script/binding/instance.h"
 #include "script/binding/spawn.h"
 #include "script/conversation.h"
+#include "user/user.h"
+#include "wz/quest_info.h"
 
 namespace lonems::script {
 
@@ -203,6 +205,21 @@ LONEMS_SCRIPT_METHOD(Instance, warpAll,
                   .portal = OptPortal(args, 2),
                   .inside = true});
   return ScriptArgs::Return();
+}
+
+LONEMS_SCRIPT_METHOD(
+    Instance, forfeitQuest,
+    "(self, characterId: number, questId: number) -> boolean") {
+  const game::field::FieldInstance& instance = Resolve(self, args);
+  const int64_t character_id = args.CheckInt64(1);
+  if (!std::in_range<uint32_t>(character_id)) {
+    luaL_argerror(args.state(), 2, "character id out of range");
+  }
+  const wz::QuestTemplate* quest =
+      wz::QuestInfo::Get().GetQuest(args.CheckInt(2));
+  user::User* user = instance.FindUser(static_cast<uint32_t>(character_id));
+  return args.Return(quest != nullptr && user != nullptr &&
+                     user->ResignQuest(*quest));
 }
 
 // Starts the encounter registered for the entry field, once per instance
