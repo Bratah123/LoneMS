@@ -107,6 +107,39 @@ struct EncounterWarp {
   int32_t field_id = 0;
   uint8_t portal = 0;
   bool inside = true;
+  bool living_only = false;
+};
+
+struct EncounterSetMobHp {
+  int32_t field_id = 0;
+  ObjectId mob_id = 0;
+  int64_t hp = 0;
+  uint32_t attacker = 0;
+  bool reward = true;
+};
+
+struct EncounterTremble {
+  bool heavy = false;
+  int32_t delay_ms = 0;
+  uint16_t force = 0;
+};
+
+struct EncounterBgm {
+  std::string_view path;
+  int32_t start_ms = 0;
+};
+
+using EncounterEffect = std::variant<EncounterTremble, EncounterBgm>;
+
+struct EncounterFieldEffect {
+  int32_t field_id = 0;
+  EncounterEffect effect;
+};
+
+struct EncounterRefuseTransfer {
+  uint32_t character_id = 0;
+  net::packets::field::TransferFieldReqIgnoredCode code =
+      net::packets::field::TransferFieldReqIgnoredCode::kPortalClosed;
 };
 
 struct EncounterShortenTimeLimit {
@@ -121,7 +154,8 @@ using EncounterActionBody =
     std::variant<EncounterSpawnMob, EncounterRemoveMobs, EncounterDamageMob,
                  EncounterMobAction, EncounterClock, EncounterDestroyClock,
                  EncounterFieldNotice, EncounterWarp, EncounterShortenTimeLimit,
-                 EncounterEnd>;
+                 EncounterEnd, EncounterSetMobHp, EncounterFieldEffect,
+                 EncounterRefuseTransfer>;
 
 // One per FieldInstance. A drain empties it before the entry point returns
 class EncounterActionQueue {
@@ -153,6 +187,9 @@ class EncounterContext {
   [[nodiscard]] size_t member_count() const;
   [[nodiscard]] size_t users_inside() const;
   [[nodiscard]] int32_t entry_field_id() const;
+  [[nodiscard]] std::span<const int32_t> field_ids() const;
+  [[nodiscard]] bool IsLivingUserIn(int32_t field_id,
+                                    uint32_t character_id) const;
   // Whole seconds before the instance's time limit, nullopt without one
   [[nodiscard]] std::optional<int32_t> seconds_left() const;
   // Live mobs of a template in one built field of the instance (0: every mob)
@@ -181,7 +218,12 @@ class EncounterContext {
                    net::packets::field::ClosingNoticeKind kind,
                    int32_t minutes);
   bool WarpUsers(uint32_t character_id, int32_t field_id, uint8_t portal,
-                 bool inside);
+                 bool inside, bool living_only = false);
+  bool SetMobHp(int32_t field_id, ObjectId mob_id, int64_t hp,
+                uint32_t attacker, bool reward = true);
+  bool FieldEffect(int32_t field_id, const EncounterEffect& effect);
+  bool RefuseTransfer(uint32_t character_id,
+                      net::packets::field::TransferFieldReqIgnoredCode code);
   // LP 389 with the time left, then the notice in whole minutes when given
   bool ShowTimeLeft(int32_t field_id, std::optional<EncounterNotice> notice,
                     net::packets::field::ClosingNoticeKind kind =
@@ -232,10 +274,13 @@ class Encounter {
   // The amount to deal. 0 gates the damage
   virtual int64_t AdjustMobDamage(EncounterContext& context,
                                   const mob::Mob& mob, int32_t field_id,
-                                  uint32_t attacker, int64_t amount);
+                                  uint32_t attacker, int64_t amount,
+                                  mob::MobDamageSource source);
   virtual void OnMobDamaged(EncounterContext& context, const mob::Mob& mob,
                             int32_t field_id,
                             const mob::MobDamagedEvent& event);
+  virtual void OnMobHealed(EncounterContext& context, const mob::Mob& mob,
+                           int32_t field_id, int64_t healed);
   virtual void OnMobDie(EncounterContext& context, const mob::Mob& mob,
                         int32_t field_id, const mob::MobDeathEvent& event);
   virtual bool AllowRevive(EncounterContext& context, const mob::Mob& dead,

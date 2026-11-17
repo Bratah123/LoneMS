@@ -54,6 +54,7 @@
 #include "world/guild/guild.h"
 #include "wz/android_info.h"
 #include "wz/pet_info.h"
+#include "wz/waiting_lines_boss_info.h"
 
 namespace lonems::script {
 
@@ -583,6 +584,20 @@ const game::boss::BossEntryGroup& CheckBossEntryGroup(const ScriptArgs& args,
   return *group;
 }
 
+const wz::WaitingLinesBossGradeInfo& CheckBossGrade(const ScriptArgs& args,
+                                                    const int group_index) {
+  const game::boss::BossEntryGroup& group =
+      CheckBossEntryGroup(args, group_index);
+  const int32_t difficulty = args.CheckInt(group_index + 1);
+  const wz::WaitingLinesBossGradeInfo* grade =
+      wz::WaitingLinesBossInfo::Get().GetBossCon(group.boss_index, difficulty);
+  if (grade == nullptr) {
+    luaL_error(args.state(), "boss %d has no difficulty %d in BossParty.img",
+               group.boss_index, difficulty);
+  }
+  return *grade;
+}
+
 }
 
 LONEMS_SCRIPT_METHOD(User, bossEntriesLeft,
@@ -611,6 +626,26 @@ LONEMS_SCRIPT_METHOD(User, bossEntryBlocked,
   }
   return args.Return(std::string_view(
       blocked->character_data().character_stat().character_name));
+}
+
+LONEMS_SCRIPT_METHOD(User, bossGradeBlocked,
+                     "(self, group: string, difficulty: number, "
+                     "withParty: boolean?) -> string?") {
+  lua_State* state = args.state();
+  const user::User& user = ResolveUser(self, state);
+  const user::User* blocked = game::boss::FirstBossGradeBlocked(
+      user, CheckBossGrade(args, 1), args.OptBool(3, false));
+  if (blocked == nullptr) {
+    lua_pushnil(state);
+    return 1;
+  }
+  return args.Return(std::string_view(
+      blocked->character_data().character_stat().character_name));
+}
+
+LONEMS_SCRIPT_FUNCTION(bossGradeMinLevel,
+                       "(group: string, difficulty: number) -> number") {
+  return args.Return(CheckBossGrade(args, 1).level_min);
 }
 
 LONEMS_SCRIPT_FUNCTION(bossEntryName, "(group: string) -> string") {

@@ -6237,7 +6237,34 @@ void User::OnStatChangeItemUseRequest(
   }
   last_consume_item_use_ = now;
   ApplyInventoryChange(*change, true);
-  // SendStatChangeItemUseRequest 0x16AE3BB: StringPool 11368, a Giant Potion
+  ApplyStatChangeItemEffect(item_id, now);
+}
+
+bool User::ApplyStatChangeItemEffect(
+    const int32_t item_id, const std::chrono::steady_clock::time_point now) {
+  const auto refuse = [&](const std::string_view why) {
+    util::LogDebug("[Item] {} stat change effect of item {} refused: {}",
+                   character_id_, item_id, why);
+    return false;
+  };
+  if (character_data_->character_stat().hp <= 0) {
+    return refuse("dead");
+  }
+  const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);
+  if (item == nullptr) {
+    return refuse("unknown item");
+  }
+  const game::item::StatChangeEffect effect =
+      game::item::GetStatChangeEffect(*item);
+  if (!effect.Applicable()) {
+    return refuse("no effect the server applies");
+  }
+  if (effect.RefusedWhole()) {
+    return refuse("unmapped buff key");
+  }
+  if (!effect.buff.AllowsField(field_ != nullptr ? field_->field_id() : 0)) {
+    return refuse("outside the item's spec/con fields");
+  }
   if (game::item::IsInflationItem(item_id)) {
     ResetSoulMp();
   }
@@ -6247,7 +6274,6 @@ void User::OnStatChangeItemUseRequest(
   if (heal.hp > 0) {
     IncHp(heal.hp);
   }
-  // TryRecovery 0x1684A51 and TryConsumePetMP 0x14CB367 give no-mana jobs no MP
   if (heal.mp > 0 &&
       !game::character::IsNoManaJob(character_data_->character_stat().job)) {
     IncMp(heal.mp);
@@ -6262,6 +6288,7 @@ void User::OnStatChangeItemUseRequest(
     util::LogDebug("[Item] {} item {} has effects the server does not apply",
                    character_id_, item_id);
   }
+  return true;
 }
 
 std::optional<int32_t> User::OnPortalScrollUse(

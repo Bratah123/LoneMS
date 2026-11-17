@@ -456,6 +456,10 @@ class Mob {
   }
   // kDie for removeAfter (revives follow), kSelfDestruct for selfDestruction
   [[nodiscard]] MobLeaveType remove_leave() const { return remove_leave_; }
+  [[nodiscard]] MobStatClock::time_point active_at() const {
+    return active_at_;
+  }
+  void set_active_at(const MobStatClock::time_point at) { active_at_ = at; }
   [[nodiscard]] const MobSkillState& skill_state() const {
     return skill_state_;
   }
@@ -575,6 +579,7 @@ class Mob {
   uint32_t link_hp_target_ = 0;
   MobStatClock::time_point remove_at_ = MobStatClock::time_point::max();
   MobLeaveType remove_leave_ = MobLeaveType::kDie;
+  MobStatClock::time_point active_at_ = MobStatClock::time_point::min();
   std::unique_ptr<MobBehavior> behavior_;
   std::unique_ptr<DamageSharingInfo> damage_sharing_info_;
 };

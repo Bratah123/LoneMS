@@ -115,6 +115,7 @@ struct MobDamageRequest {
   const user::User* show_hp_to = nullptr;
   // The attack's ATTACKINFO tDelay: the attacker's client shows the hit then
   std::chrono::milliseconds hit_delay{};
+  bool reward = true;
 };
 
 // CMob::SetDamagedByMob 0xAE1410 and CMinion::DoAttackHostileMinion 0xA94860
@@ -308,6 +309,8 @@ class Field {
   // then its death or its damage hooks
   MobDamageOutcome DamageMob(ObjectId mob_id, const MobDamageRequest& request,
                              FieldClock::time_point now);
+  bool SetMobHp(ObjectId mob_id, int64_t hp, uint32_t attacker, bool reward,
+                FieldClock::time_point now);
   // Revives, MobLeaveField, EXP by damage share, kill counts and drops
   void OnMobDie(ObjectId mob_id, uint32_t last_hitter,
                 FieldClock::time_point now);
@@ -619,9 +622,11 @@ class Field {
   [[nodiscard]] mob::MobSkillTargets FindMobSkillTargets(
       const mob::Mob& caster, const mob::MobSkillCast& cast,
       const wz::MobSkillLevelData& data) const;
-  // Heals a live mob: LP 771, LP 772 with the negative amount, LP 776
   int64_t HealMob(ObjectId mob_id, int64_t amount, int32_t skill,
-                  int32_t level);
+                  int32_t level, FieldClock::time_point now);
+  void StartReviveWait(ObjectId revive_id, const wz::MobTemplate& dead,
+                       FieldClock::time_point now);
+  void ApplyDeathBuff(const wz::MobTemplate& dead, FieldClock::time_point now);
   // OnStatusChanged after a set or reset of one mob's statuses
   void NotifyMobStatus(ObjectId mob_id, const mob::MobStatFlags& set,
                        const mob::MobStatFlags& reset,

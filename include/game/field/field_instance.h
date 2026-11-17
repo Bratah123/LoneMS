@@ -144,6 +144,7 @@ struct InstanceWarp {
   std::optional<uint8_t> portal;
   // Into the instance's copy of the field, when the instance holds it
   bool inside = true;
+  bool living_only = false;
 };
 
 // Server-only. A private copy of one or more fields, owned by a FieldManager.
@@ -228,7 +229,7 @@ class FieldInstance {
   // Builds the encounter registered for the entry field and runs OnStart
   EncounterStartResult StartEncounter(FieldClock::time_point now);
   // A script's signal to the running encounter. False when none runs
-  bool SignalEncounter(int32_t field_id, int32_t signal,
+  bool SignalEncounter(int32_t field_id, int32_t signal, int64_t value,
                        FieldClock::time_point now);
   [[nodiscard]] Encounter* encounter() const { return encounter_.get(); }
   // The encounter while it runs (started, not ended, instance open)

@@ -19,11 +19,13 @@
 #include <utility>
 #include <vector>
 
+#include "game/character/character_data.h"
 #include "game/character/character_records.h"
 #include "game/character/timed_record.h"
 #include "game/constants/boss_entry_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/user_pool.h"
+#include "game/quest/quest_demand.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/waiting_lines_boss_info.h"
@@ -468,6 +470,45 @@ const user::User* FirstBossEntryBlocked(
     }
     const user::User* other = origin->user_pool().Find(member);
     if (other != nullptr && has_none_left(*other)) {
+      return other;
+    }
+  }
+  return nullptr;
+}
+
+bool MeetsBossGrade(const user::User& user,
+                    const wz::WaitingLinesBossGradeInfo& grade) {
+  const character::CharacterData& character = user.character_data();
+  const character::CharacterStat& stat = character.character_stat();
+  if (!grade.IsAllowedLevel(stat.level)) {
+    return false;
+  }
+  return std::ranges::all_of(
+      grade.DemandQuestsFor(stat.job),
+      [&character](const wz::WaitingLinesQuestIdState& quest) {
+        return quest.state == wz::kQuestDemandComplete
+                   ? quest::GetQuestState(character, quest.quest_id) ==
+                         quest::QuestState::kComplete
+                   : character.GetQuest(quest.quest_id) == quest.state;
+      });
+}
+
+const user::User* FirstBossGradeBlocked(
+    const user::User& user, const wz::WaitingLinesBossGradeInfo& grade,
+    const bool with_party) {
+  if (!MeetsBossGrade(user, grade)) {
+    return &user;
+  }
+  const field::Field* origin = user.field();
+  if (!with_party || origin == nullptr || user.party_members().party_id == 0) {
+    return nullptr;
+  }
+  for (const uint32_t member : user.party_members().character_ids) {
+    if (member == 0 || member == user.character_id()) {
+      continue;
+    }
+    const user::User* other = origin->user_pool().Find(member);
+    if (other != nullptr && !MeetsBossGrade(*other, grade)) {
       return other;
     }
   }

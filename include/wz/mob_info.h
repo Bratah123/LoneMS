@@ -59,6 +59,7 @@ namespace lonems::wz {
   F(will_exp, "willEXP")                                      \
   F(wp, "wp")                                                 \
   F(rare_item_drop_level, "rareItemDropLevel")                \
+  F(death_buff_item, "buff")                                  \
   F(minion, "minion")                                         \
   F(damaged_by_mob, "damagedByMob")                           \
   F(escort, "escort")                                         \
@@ -339,6 +340,7 @@ class MobTemplate {
   [[nodiscard]] int32_t mob_job_category() const { return mob_job_category_; }
   // Milliseconds from the start of die1 until its first translucent frame
   [[nodiscard]] int32_t die1_fade_start() const { return die1_fade_start_; }
+  [[nodiscard]] int32_t die1_duration() const { return die1_duration_; }
 
   // CMobTemplate::IsHaveMobZone 0xAF9210: the template has an info/mobZone
   [[nodiscard]] bool has_mob_zone() const { return has_mob_zone_; }
@@ -370,6 +372,7 @@ class MobTemplate {
   int32_t template_id_ = 0;
   int32_t mob_job_category_ = kNoMobJobCategory;
   int32_t die1_fade_start_ = 0;
+  int32_t die1_duration_ = 0;
 #define LONEMS_MOB_MEMBER(accessor, key) int32_t accessor##_ = 0;
   LONEMS_MOB_INFO_INTS(LONEMS_MOB_MEMBER)
 #undef LONEMS_MOB_MEMBER
