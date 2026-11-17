@@ -450,6 +450,25 @@ void CountBossEntry(user::User& user, const BossEntryGroup& group,
   }
 }
 
+user::User* VisitPartyMembersInField(const user::User& user,
+                                     const PartyMemberVisitor visit,
+                                     void* const context) {
+  const field::Field* origin = user.field();
+  if (origin == nullptr || user.party_members().party_id == 0) {
+    return nullptr;
+  }
+  for (const uint32_t member : user.party_members().character_ids) {
+    if (member == 0 || member == user.character_id()) {
+      continue;
+    }
+    user::User* other = origin->user_pool().Find(member);
+    if (other != nullptr && visit(context, *other)) {
+      return other;
+    }
+  }
+  return nullptr;
+}
+
 const user::User* FirstBossEntryBlocked(
     const user::User& user, const BossEntryGroup& group, const bool with_party,
     const std::chrono::system_clock::time_point now) {
@@ -460,20 +479,10 @@ const user::User* FirstBossEntryBlocked(
   if (has_none_left(user)) {
     return &user;
   }
-  const field::Field* origin = user.field();
-  if (!with_party || origin == nullptr || user.party_members().party_id == 0) {
+  if (!with_party) {
     return nullptr;
   }
-  for (const uint32_t member : user.party_members().character_ids) {
-    if (member == 0 || member == user.character_id()) {
-      continue;
-    }
-    const user::User* other = origin->user_pool().Find(member);
-    if (other != nullptr && has_none_left(*other)) {
-      return other;
-    }
-  }
-  return nullptr;
+  return FindPartyMemberInField(user, has_none_left);
 }
 
 bool MeetsBossGrade(const user::User& user,
@@ -499,20 +508,12 @@ const user::User* FirstBossGradeBlocked(
   if (!MeetsBossGrade(user, grade)) {
     return &user;
   }
-  const field::Field* origin = user.field();
-  if (!with_party || origin == nullptr || user.party_members().party_id == 0) {
+  if (!with_party) {
     return nullptr;
   }
-  for (const uint32_t member : user.party_members().character_ids) {
-    if (member == 0 || member == user.character_id()) {
-      continue;
-    }
-    const user::User* other = origin->user_pool().Find(member);
-    if (other != nullptr && !MeetsBossGrade(*other, grade)) {
-      return other;
-    }
-  }
-  return nullptr;
+  return FindPartyMemberInField(user, [&grade](const user::User& member) {
+    return !MeetsBossGrade(member, grade);
+  });
 }
 
 std::string BossEntryBlockedText(

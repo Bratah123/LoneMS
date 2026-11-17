@@ -109,11 +109,15 @@ constexpr int32_t kMobControlPrioritySlack = 30;
 constexpr int32_t kLiveMobHpTagMinimum = 1;
 
 int32_t LiveMobHpTagMinimum(const int32_t template_id) {
-  if (template_id >= constants::kChaosHorntailHpTagFirstStage &&
-      template_id <= constants::kChaosHorntailHpTagLastStage) {
-    return static_cast<int32_t>(constants::kChaosHorntailHpTagUnit);
+  const auto rule = std::ranges::find_if(
+      constants::kMobHpTagRules, [&](const constants::MobHpTagRule& entry) {
+        return template_id >= entry.first_template &&
+               template_id <= entry.last_template;
+      });
+  if (rule == constants::kMobHpTagRules.end()) {
+    return kLiveMobHpTagMinimum;
   }
-  return kLiveMobHpTagMinimum;
+  return static_cast<int32_t>(rule->minimum);
 }
 
 bool IsHeldByReviveWait(const mob::MobDamageSource source) {
@@ -559,6 +563,7 @@ void Field::AddUser(user::User& user, TransferTarget target,
 
 void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
   const MobActionScope scope(*this, now);
+  ReleaseVampDeath(user.character_id(), now);
   mini_room_pool_.OnUserLeave(user);
   // The pool drops the pointer first, so a throw below never leaves it behind
   user_pool_.Erase(user);
@@ -678,6 +683,8 @@ void Field::Update(const FieldClock::time_point now) {
         ExpireMob(id, now);
       }
     }
+    WakeStaleExchangeSleepers(now);
+    UpdateVampDeathBindings(now);
     UpdateElite(now);
     drop_pool_.Update(now, user_pool_);
     reactor_pool_.Update(now, user_pool_);
@@ -1364,6 +1371,10 @@ MobDamageOutcome Field::DamageMob(const ObjectId mob_id,
     }
     return DamageMob(body, request, now);
   }
+  if (request.amount > 0 &&
+      mob->temporary_flags().Test(mob::MobStatFlag::kExchangeAttack)) {
+    return MobDamageOutcome{.applied = true, .gated = true};
+  }
   int64_t amount = request.amount;
   if (mob->behavior() != nullptr && amount > 0) {
     mob::MobBehaviorContext context = MakeMobContext(*mob, now);
@@ -1387,7 +1398,12 @@ MobDamageOutcome Field::DamageMob(const ObjectId mob_id,
   }
   const uint8_t percent_before = mob->hp_percent();
   const mob::DamageResult damage = mob->Damage(request.attacker, amount);
-  if (request.show_hp_to != nullptr) {
+  if (!mob->mob_template().change_images().empty()) {
+    if (mob->hp_percent() != percent_before) {
+      user_pool_.Broadcast(net::packets::mob_pool::MobHpIndicator(*mob),
+                           nullptr);
+    }
+  } else if (request.show_hp_to != nullptr) {
     request.show_hp_to->socket().SendPacket(
         net::packets::mob_pool::MobHpIndicator(*mob));
   }
@@ -1408,6 +1424,11 @@ MobDamageOutcome Field::DamageMob(const ObjectId mob_id,
   }
   BroadcastMobHpTag(*mob);
   MirrorSeperateSoulHp(*mob, request.show_hp_to);
+  RefreshMobHpBandBuffStage(*mob, now);
+  mob = mob_pool_.Find(mob_id);
+  if (mob == nullptr || mob->dead()) {
+    return outcome;
+  }
   const mob::MobDamagedEvent damaged{.attacker = request.attacker,
                                      .dealt = damage.dealt,
                                      .source = request.source,
@@ -1480,7 +1501,7 @@ void Field::HandleMobDeath(const ObjectId mob_id,
   // A dummy is no reward body: no revive, afterDead, count or reward
   if (const ObjectId body = mob::GetSeperateSoulBody(*mob); body != 0) {
     EndSeperateSoul(body, mob::MobLeaveType::kDie, now);
-    mob_pool_.Remove(mob_id, mob::MobLeaveType::kDie, now, user_pool_);
+    RemoveMobFromPool(mob_id, mob::MobLeaveType::kDie, now);
     return;
   }
   if (mob->behavior() != nullptr) {
@@ -1560,7 +1581,7 @@ void Field::HandleMobDeath(const ObjectId mob_id,
                           static_cast<int32_t>(mob_id), user_pool_),
         *dead.mob_template, now);
   }
-  mob_pool_.Remove(mob_id, mob::MobLeaveType::kDie, now, user_pool_);
+  RemoveMobFromPool(mob_id, mob::MobLeaveType::kDie, now);
   if (!reward) {
     if (instance_ != nullptr) {
       instance_->OnMobDied({.mob_id = mob_id,
@@ -1670,10 +1691,17 @@ void Field::GiveMobExp(const wz::MobTemplate& mob_template,
   const size_t share_count =
       reward::DistributeMobExp(mob_exp, max_hp, mob_template.level(),
                                std::span(sharers).first(count), shares);
+  character::NonCombatStatExp charisma{};
+  charisma[character::NonCombatStatIndex(character::cs::kCharismaExp)] =
+      std::max(mob_template.charisma_exp(), 0);
+  const bool gives_charisma = mob_template.charisma_exp() > 0;
   for (const reward::ExpShare& share : std::span(shares).first(share_count)) {
     if (user::User* user = user_pool_.Find(share.character_id)) {
       static_cast<void>(user->GainMobExp(share.exp, share.party_bonus_exp,
                                          share.character_id == last_hitter));
+      if (gives_charisma && share.exp + share.party_bonus_exp > 0) {
+        static_cast<void>(user->IncNonCombatStatExp(charisma, true));
+      }
       if (share.character_id == last_hitter) {
         user->GainMobHonorExp(mob_template.level(), mob_template.boss() != 0);
       }
@@ -1737,7 +1765,8 @@ std::optional<ObjectId> Field::SpawnMob(const int32_t template_id,
 }
 
 size_t Field::SpawnSummons(const ObjectId caster,
-                           const mob::MobSkillPlan& plan) {
+                           const mob::MobSkillPlan& plan,
+                           const std::span<ObjectId> spawned_ids) {
   // summonEffect >= 0 is an Effect/Summon.img effect CMob::Init plays
   const mob::MobAppearType appear =
       plan.summon_effect >= 0 && std::in_range<int8_t>(plan.summon_effect)
@@ -1749,26 +1778,134 @@ size_t Field::SpawnSummons(const ObjectId caster,
         wz::MobInfo::Get().GetMobTemplate(summon.template_id);
     if (summon_template == nullptr ||
         mob_pool_.size() >= kMaxSpawnedMobsPerField ||
-        !std::in_range<int16_t>(summon.x) ||
         !std::in_range<int16_t>(summon.y)) {
       continue;
     }
-    const std::optional<FootholdPoint> floor =
-        GetFootholdUnderneath(*field_template_, summon.x, summon.y);
+    int32_t x = summon.x;
+    std::optional<FootholdPoint> floor;
+    for (const int32_t candidate : {summon.x, summon.fallback_x}) {
+      if (std::in_range<int16_t>(candidate)) {
+        floor = GetFootholdUnderneath(*field_template_, candidate, summon.y);
+      }
+      if (floor) {
+        x = candidate;
+        break;
+      }
+    }
     if (!floor) {
+      util::LogDebug("[Field {}] summon {} of mob {} has no floor at x {} or {}",
+                     field_id(), summon.template_id, caster, summon.x,
+                     summon.fallback_x);
       continue;
     }
-    if (mob_pool_.SpawnSummoned(
-            *summon_template,
-            mob::MobSpawn{.x = static_cast<int16_t>(summon.x),
-                          .y = static_cast<int16_t>(floor->y),
-                          .foothold = static_cast<int16_t>(floor->foothold),
-                          .flip = false},
-            appear, caster, plan.link_hp, user_pool_) != 0) {
-      ++spawned;
+    const ObjectId id = mob_pool_.SpawnSummoned(
+        *summon_template,
+        mob::MobSpawn{.x = static_cast<int16_t>(x),
+                      .y = static_cast<int16_t>(floor->y),
+                      .foothold = static_cast<int16_t>(floor->foothold),
+                      .flip = false},
+        appear, caster, plan.link_hp, user_pool_);
+    if (id == 0) {
+      continue;
     }
+    if (spawned < spawned_ids.size()) {
+      spawned_ids[spawned] = id;
+    }
+    ++spawned;
   }
   return spawned;
+}
+
+void Field::RemoveMobFromPool(const ObjectId mob_id,
+                              const mob::MobLeaveType leave,
+                              const FieldClock::time_point now) {
+  if (const mob::Mob* mob = mob_pool_.Find(mob_id); mob != nullptr) {
+    ReleaseExchangeSummon(*mob, now);
+  }
+  mob_pool_.Remove(mob_id, leave, now, user_pool_);
+  FreeVampDeathByChalice(mob_id);
+}
+
+void Field::SleepForExchangeSummons(const ObjectId caster,
+                                    const std::span<const ObjectId> summons,
+                                    const FieldClock::time_point now) {
+  mob::Mob* mob = mob_pool_.Find(caster);
+  if (mob == nullptr || mob->dead() || summons.empty()) {
+    return;
+  }
+  const bool was_sleeping = !mob->exchange_summons().empty();
+  if (mob->AddExchangeSummons(summons) == 0) {
+    return;
+  }
+  if (!was_sleeping) {
+    ++exchange_sleepers_;
+  }
+  mob::MobTemporaryStatEntry sleep{
+      .stat = mob::MobStatFlag::kExchangeAttack,
+      .value = 0,
+      .reason = 0,
+      .expire = mob::kIndefiniteMobStatExpiry,
+      .extra = {}};
+  sleep.extra[0] = mob::kExchangeAttackSleeping;
+  static_cast<void>(SetMobTemporaryStat(caster, std::span(&sleep, 1), now));
+}
+
+void Field::ReleaseExchangeSummon(const mob::Mob& summon,
+                                  const FieldClock::time_point now) {
+  if (exchange_sleepers_ == 0 || summon.summoner() == 0) {
+    return;
+  }
+  const ObjectId caster_id = summon.summoner();
+  mob::Mob* caster = mob_pool_.Find(caster_id);
+  if (caster == nullptr || !caster->ForgetExchangeSummon(summon.object_id()) ||
+      !caster->exchange_summons().empty()) {
+    return;
+  }
+  --exchange_sleepers_;
+  mob::MobStatFlags wake;
+  wake.Set(mob::MobStatFlag::kExchangeAttack);
+  static_cast<void>(ResetMobTemporaryStat(caster_id, wake, now));
+}
+
+void Field::WakeStaleExchangeSleepers(const FieldClock::time_point now) {
+  if (exchange_sleepers_ == 0) {
+    return;
+  }
+  std::array<ObjectId, constants::kMaxExchangeSleepersPerTick> wake{};
+  size_t wake_count = 0;
+  size_t sleepers = 0;
+  for (mob::Mob& mob : mob_pool_.mutable_mobs()) {
+    if (mob.exchange_summons().empty()) {
+      continue;
+    }
+    std::array<uint32_t, constants::kMaxExchangeSummons> gone{};
+    size_t gone_count = 0;
+    for (const uint32_t summon : mob.exchange_summons()) {
+      const mob::Mob* alive = mob_pool_.Find(summon);
+      if (alive == nullptr || alive->dead()) {
+        gone[gone_count++] = summon;
+      }
+    }
+    const bool all_gone = gone_count == mob.exchange_summons().size();
+    if (all_gone && wake_count == wake.size()) {
+      ++sleepers;
+      continue;
+    }
+    for (const uint32_t summon : std::span(gone).first(gone_count)) {
+      static_cast<void>(mob.ForgetExchangeSummon(summon));
+    }
+    if (all_gone) {
+      wake[wake_count++] = mob.object_id();
+    } else {
+      ++sleepers;
+    }
+  }
+  exchange_sleepers_ = sleepers;
+  mob::MobStatFlags flags;
+  flags.Set(mob::MobStatFlag::kExchangeAttack);
+  for (const ObjectId id : std::span(wake).first(wake_count)) {
+    static_cast<void>(ResetMobTemporaryStat(id, flags, now));
+  }
 }
 
 void Field::ApplyAfterDeadSkills(const mob::Mob& mob) {
@@ -1817,7 +1954,7 @@ bool Field::RemoveMob(const ObjectId mob_id, const mob::MobLeaveType leave,
   if (mob_pool_.Find(mob_id) == nullptr) {
     return false;
   }
-  mob_pool_.Remove(mob_id, leave, now, user_pool_);
+  RemoveMobFromPool(mob_id, leave, now);
   return true;
 }
 
@@ -1833,7 +1970,7 @@ size_t Field::RemoveMobs(const int32_t template_id,
     }
   }
   for (const ObjectId id : ids) {
-    mob_pool_.Remove(id, leave, now, user_pool_);
+    RemoveMobFromPool(id, leave, now);
   }
   return ids.size();
 }
@@ -2112,7 +2249,7 @@ size_t Field::RemoveMobs(const FieldClock::time_point now) {
     ids.push_back(mob.object_id());
   }
   for (const ObjectId id : ids) {
-    mob_pool_.Remove(id, mob::MobLeaveType::kRemove, now, user_pool_);
+    RemoveMobFromPool(id, mob::MobLeaveType::kRemove, now);
   }
   return ids.size();
 }
@@ -2355,11 +2492,27 @@ bool Field::ApplyMobDisease(user::User& user, const int32_t skill,
                             const int32_t level,
                             const FieldClock::time_point now) {
   const wz::MobSkillLevelData* data = mob::GetUsableDiseaseLevel(skill, level);
-  if (data == nullptr || user.dead() || user.field() != this ||
-      !mob::RollMobSkillProp(*data, rng())) {
+  if (data == nullptr) {
     return false;
   }
-  // The client rolls no disease, so this status resistance roll is inferred
+  const std::optional<stat::TemporaryStatEntry> entry =
+      mob::MakeDiseaseStat(skill, level, *data, user.temporary_stats(), now);
+  if (!entry.has_value() ||
+      !MobDiseaseLands(user, skill, level, *data, entry->stat)) {
+    return false;
+  }
+  user.SetTemporaryStat(std::span(&*entry, 1));
+  return true;
+}
+
+bool Field::MobDiseaseLands(user::User& user, const int32_t skill,
+                            const int32_t level,
+                            const wz::MobSkillLevelData& data,
+                            const stat::CharacterTemporaryStat stat) {
+  if (user.dead() || user.field() != this ||
+      !mob::RollMobSkillProp(data, rng())) {
+    return false;
+  }
   const stat::TemporaryStats& temporary = user.temporary_stats();
   const int32_t resist =
       user.passive_skill_data().asr_r + user.secondary_stat().inc_asr_r() +
@@ -2370,7 +2523,7 @@ bool Field::ApplyMobDisease(user::User& user, const int32_t skill,
       GetConcentrationAsrR(user) + game::skill::GetOnyxDragonAsrR(user) +
       game::skill::GetAdvancedComboAbilityAsrR(user) +
       game::skill::GetVitalitySiphonAsrR(user);
-  if (data->ignore_resist == 0 && resist > 0 &&
+  if (data.ignore_resist == 0 && resist > 0 &&
       (rng() == nullptr || rng()->NextInt(0, util::kPercent32 - 1) < resist)) {
     game::skill::SkillEventData resisted;
     resisted.disease_resisted = {.mob_skill_id = skill,
@@ -2379,23 +2532,171 @@ bool Field::ApplyMobDisease(user::User& user, const int32_t skill,
                                 resisted);
     return false;
   }
-  const std::optional<stat::TemporaryStatEntry> entry =
-      mob::MakeDiseaseStat(skill, level, *data, user.temporary_stats(), now);
-  if (!entry.has_value()) {
-    return false;
-  }
   game::skill::SkillEventData incoming;
   incoming.disease_incoming = {.mob_skill_id = skill,
                                .mob_skill_level = level,
-                               .stat = entry->stat,
+                               .stat = stat,
                                .prevented = false};
   game::skill::RunSkillEvents(user, game::skill::SkillEvent::kDiseaseIncoming,
                               incoming);
-  if (incoming.disease_incoming.prevented) {
+  return !incoming.disease_incoming.prevented;
+}
+
+bool Field::ApplyMobMagnet(user::User& user, const mob::MobSkillCast& cast,
+                           const wz::MobSkillLevelData& data,
+                           const FieldClock::time_point now) {
+  if (!MobDiseaseLands(user, cast.slot.skill, cast.slot.level, data,
+                       stat::CharacterTemporaryStat::kMagnet)) {
     return false;
   }
-  user.SetTemporaryStat(std::span(&*entry, 1));
+  const mob::MagnetStats stats =
+      mob::MakeMagnetStats(cast.slot.level, data, cast.x, now);
+  user.SetTemporaryStat(stats);
   return true;
+}
+
+bool Field::ApplyMobVampDeath(user::User& user, const ObjectId caster,
+                              const int32_t level,
+                              const wz::MobSkillLevelData& data,
+                              const FieldClock::time_point now) {
+  const int32_t skill = mob::MobSkillIdValue(mob::MobSkillId::kVampDeath);
+  if (vamp_death_binding_count_ == vamp_death_bindings_.size()) {
+    util::LogDebug("[Field {}] VampDeath of mob {} on {} refused: {} bound",
+                   field_id(), caster, user.character_id(),
+                   vamp_death_binding_count_);
+    return false;
+  }
+  if (FindVampDeathBinding(user.character_id()) != nullptr ||
+      !MobDiseaseLands(user, skill, level, data,
+                       stat::CharacterTemporaryStat::kVampDeath)) {
+    return false;
+  }
+  const user::FieldPosition at = user.position();
+  const std::optional<ObjectId> chalice = SpawnMob(data.z, at.x, at.y);
+  if (!chalice) {
+    util::LogWarn("[Field {}] VampDeath of mob {} on {}: mob {} not spawned",
+                  field_id(), caster, user.character_id(), data.z);
+    return false;
+  }
+  const mob::VampDeathStats stats = mob::MakeVampDeathStats(level, data, now);
+  VampDeathBinding binding;
+  binding.character_id = user.character_id();
+  binding.chalice = *chalice;
+  binding.caster = caster;
+  binding.level = level;
+  binding.heal = std::max(data.y, 0);
+  binding.deadline = now + std::chrono::milliseconds(stats[0].duration_ms);
+  vamp_death_bindings_[vamp_death_binding_count_++] = binding;
+  user.SetTemporaryStat(stats);
+  return true;
+}
+
+const VampDeathBinding* Field::FindVampDeathBinding(
+    const uint32_t character_id) const {
+  const std::span<const VampDeathBinding> bindings = vamp_death_bindings();
+  const auto found = std::ranges::find(bindings, character_id,
+                                       &VampDeathBinding::character_id);
+  return found == bindings.end() ? nullptr : &*found;
+}
+
+bool Field::EraseVampDeathBinding(const uint32_t character_id) {
+  const std::span<VampDeathBinding> bindings =
+      std::span(vamp_death_bindings_).first(vamp_death_binding_count_);
+  const auto found = std::ranges::find(bindings, character_id,
+                                       &VampDeathBinding::character_id);
+  if (found == bindings.end()) {
+    return false;
+  }
+  *found = bindings.back();
+  --vamp_death_binding_count_;
+  return true;
+}
+
+void Field::FreeVampDeathUser(const VampDeathBinding& binding) {
+  if (user::User* user = user_pool_.Find(binding.character_id)) {
+    user->ResetTemporaryStat(mob::MobSkillReason(
+        mob::MobSkillIdValue(mob::MobSkillId::kVampDeath), binding.level));
+  }
+}
+
+void Field::ReleaseVampDeath(const uint32_t character_id,
+                             const FieldClock::time_point now) {
+  const VampDeathBinding* found = FindVampDeathBinding(character_id);
+  if (found == nullptr) {
+    return;
+  }
+  const VampDeathBinding binding = *found;
+  static_cast<void>(EraseVampDeathBinding(character_id));
+  FreeVampDeathUser(binding);
+  if (mob_pool_.Find(binding.chalice) != nullptr) {
+    RemoveMobFromPool(binding.chalice, mob::MobLeaveType::kDie, now);
+  }
+}
+
+void Field::FreeVampDeathByChalice(const ObjectId chalice) {
+  if (vamp_death_binding_count_ == 0) {
+    return;
+  }
+  const std::span<const VampDeathBinding> bindings = vamp_death_bindings();
+  const auto found =
+      std::ranges::find(bindings, chalice, &VampDeathBinding::chalice);
+  if (found == bindings.end()) {
+    return;
+  }
+  const VampDeathBinding binding = *found;
+  static_cast<void>(EraseVampDeathBinding(binding.character_id));
+  FreeVampDeathUser(binding);
+}
+
+size_t Field::ReleaseVampDeathBindings(const FieldClock::time_point now) {
+  const MobActionScope scope(*this, now);
+  std::array<uint32_t, constants::kMaxVampDeathBindings> bound{};
+  const size_t count = vamp_death_binding_count_;
+  for (size_t index = 0; index < count; ++index) {
+    bound[index] = vamp_death_bindings_[index].character_id;
+  }
+  for (const uint32_t character_id : std::span(bound).first(count)) {
+    ReleaseVampDeath(character_id, now);
+  }
+  return count;
+}
+
+void Field::UpdateVampDeathBindings(const FieldClock::time_point now) {
+  if (vamp_death_binding_count_ == 0) {
+    return;
+  }
+  std::array<VampDeathBinding, constants::kMaxVampDeathBindings> snapshot{};
+  const size_t count = vamp_death_binding_count_;
+  std::ranges::copy(vamp_death_bindings(), snapshot.begin());
+  for (const VampDeathBinding& seen : std::span(snapshot).first(count)) {
+    const VampDeathBinding* current = FindVampDeathBinding(seen.character_id);
+    if (current == nullptr || current->chalice != seen.chalice) {
+      continue;
+    }
+    const VampDeathBinding binding = *current;
+    const mob::Mob* chalice = mob_pool_.Find(binding.chalice);
+    const mob::Mob* caster = mob_pool_.Find(binding.caster);
+    const user::User* bound = user_pool_.Find(binding.character_id);
+    const bool held = chalice != nullptr && !chalice->dead() &&
+                      caster != nullptr && !caster->dead() &&
+                      bound != nullptr && !bound->dead();
+    if (held && now < binding.deadline) {
+      continue;
+    }
+    ReleaseVampDeath(binding.character_id, now);
+    if (!held) {
+      continue;
+    }
+    if (binding.heal > 0) {
+      static_cast<void>(HealMob(binding.caster, binding.heal, 0, 0, now));
+    }
+    if (user::User* user = user_pool_.Find(binding.character_id);
+        user != nullptr && !user->dead()) {
+      util::LogDebug("[Field {}] VampDeath of mob {} ran out on {}",
+                     field_id(), binding.caster, binding.character_id);
+      user->IncHp(-user->character_data().character_stat().hp);
+    }
+  }
 }
 
 void Field::ApplyMobDispel(user::User& user, const int32_t skill,
@@ -2464,6 +2765,10 @@ std::optional<TransferTarget> Field::MobBanTarget(
   target.field_id = return_field;
   target.portal = static_cast<uint8_t>(FirstStartPoint(*destination));
   return target;
+}
+
+void Field::QueueDeathReturn(const user::User& user) {
+  QueueUserWarp(user.character_id(), DeathReturnTarget(user));
 }
 
 void Field::QueueUserWarp(const uint32_t character_id,
@@ -2630,14 +2935,120 @@ size_t Field::SelectUsers(const mob::Mob* source,
                                   selector.kind == Kind::kRandom, rng(), out);
 }
 
-TransferTarget Field::DeathReturnTarget(const user::User& user) const {
-  // A returnMap may point into the instance or nowhere useful, so it leaves
-  if (instance_ != nullptr) {
-    TransferTarget exit = instance_->ExitTarget();
-    exit.revive = true;
-    return exit;
+void Field::CountMobBuffStageDeath(const FieldClock::time_point now) {
+  std::array<ObjectId, constants::kMaxBuffStageMobsPerDeath> counting{};
+  size_t count = 0;
+  for (const mob::Mob& mob : mob_pool_.mobs()) {
+    if (count < counting.size() && !mob.dead() &&
+        mob::HasKillBuffStages(mob.mob_template())) {
+      counting[count++] = mob.object_id();
+    }
   }
+  for (const ObjectId id : std::span(counting).first(count)) {
+    mob::Mob* mob = mob_pool_.Find(id);
+    if (mob == nullptr || mob->dead()) {
+      continue;
+    }
+    mob->mutable_buff_stage().AddKill();
+    RefreshMobBuffStage(id, now);
+  }
+}
+
+void Field::RefreshMobHpBandBuffStage(const mob::Mob& mob,
+                                      const FieldClock::time_point now) {
+  if (!mob.mob_template().buff_stages().empty() &&
+      mob::HasHpBandBuffStages(mob.mob_template())) {
+    RefreshMobBuffStage(mob.object_id(), now);
+  }
+}
+
+void Field::RefreshMobBuffStage(const ObjectId mob_id,
+                                const FieldClock::time_point now) {
+  mob::Mob* mob = mob_pool_.Find(mob_id);
+  if (mob == nullptr || mob->dead() ||
+      mob->mob_template().buff_stages().empty()) {
+    return;
+  }
+  const mob::MobBuffStageView view = mob::ComputeMobBuffStage(
+      mob->mob_template(), mob->buff_stage().kills(), mob->hp_percent());
+  const mob::MobBuffStageView shown = mob->buff_stage().shown();
+  if (view == shown) {
+    return;
+  }
+  std::array<mob::MobTemporaryStatEntry, 2> entries{};
+  size_t entry_count = 0;
+  if (view.stage > 0 && view.stage != shown.stage) {
+    mob::MobTemporaryStatEntry& effect = entries[entry_count++];
+    effect.stat = mob::MobStatFlag::kAddEffect;
+    effect.value = view.stage;
+    effect.expire = mob::kIndefiniteMobStatExpiry;
+  }
+  if (view.has_stats && (view.stats != shown.stats || !shown.has_stats)) {
+    mob::MobTemporaryStatEntry& buff = entries[entry_count++];
+    buff.stat = mob::MobStatFlag::kAddBuffStat;
+    buff.expire = mob::kIndefiniteMobStatExpiry;
+    std::ranges::copy(view.stats, buff.extra.begin());
+  }
+  if (entry_count > 0 &&
+      !SetMobTemporaryStat(mob_id, std::span(entries).first(entry_count),
+                           now)) {
+    return;
+  }
+  mob = mob_pool_.Find(mob_id);
+  if (mob == nullptr || mob->dead()) {
+    return;
+  }
+  mob->mutable_buff_stage().set_shown(view);
+  if (!view.has_stats && shown.has_stats) {
+    mob = mob_pool_.Find(mob_id);
+    if (mob != nullptr && !mob->dead()) {
+      if (const mob::MobStatFlags cleared = mob->ClearAddBuffStat();
+          !cleared.IsEmpty()) {
+        user_pool_.Broadcast(
+            net::packets::mob_pool::MobStatSet(*mob, cleared, now), nullptr);
+        NotifyMobStatus(mob_id, cleared, {}, now);
+      }
+    }
+  }
+  if (view.stage == 0 && shown.stage > 0) {
+    mob::MobStatFlags effect;
+    effect.Set(mob::MobStatFlag::kAddEffect);
+    static_cast<void>(ResetMobTemporaryStat(mob_id, effect, now));
+  }
+}
+
+void Field::OnUserDied(user::User& user) {
+  const FieldClock::time_point now = FieldClock::now();
+  const MobActionScope scope(*this, now);
+  CountMobBuffStageDeath(now);
+  ReleaseVampDeath(user.character_id(), now);
+  if (instance_ != nullptr) {
+    instance_->OnUserDied(user, field_id());
+  }
+}
+
+TransferTarget Field::DeathReturnTarget(const user::User& user) const {
   const int32_t return_field = field_template_->return_map();
+  if (instance_ != nullptr) {
+    const wz::FieldTemplate* abode =
+        instance_->boss_entry() != nullptr && return_field != field_id() &&
+                instance_->Contains(return_field)
+            ? wz::FieldInfo::Get().GetField(return_field)
+            : nullptr;
+    if (abode == nullptr) {
+      TransferTarget exit = instance_->ExitTarget();
+      exit.revive = true;
+      return exit;
+    }
+    return TransferTarget{
+        .field_id = return_field,
+        .instance = instance_->id(),
+        .portal = static_cast<uint8_t>(FirstStartPoint(*abode)),
+        .spawn_position = std::nullopt,
+        .revive = true,
+        .white_fade_in_out = false,
+        .overlap_screen = false};
+  }
   if (return_field > 0 && return_field != kNoTargetField &&
       return_field != field_id()) {
     if (const wz::FieldTemplate* destination =
@@ -3678,8 +4089,16 @@ mob::MobSkillEffectResult Field::OnMobSkill(const ObjectId mob_id,
     }
   };
   if (plan.family == mob::MobSkillFamily::kSummon) {
-    for (size_t spawned = SpawnSummons(mob_id, plan); spawned > 0; --spawned) {
+    std::array<ObjectId, constants::kMaxMobSkillPlanSummons> spawned_ids{};
+    const size_t spawned = SpawnSummons(mob_id, plan, spawned_ids);
+    for (size_t index = 0; index < spawned; ++index) {
       count_mob();
+    }
+    if (plan.exchange_attack) {
+      SleepForExchangeSummons(
+          mob_id,
+          std::span(spawned_ids).first(std::min(spawned, spawned_ids.size())),
+          now);
     }
     return result;
   }
@@ -3703,7 +4122,16 @@ mob::MobSkillEffectResult Field::OnMobSkill(const ObjectId mob_id,
         continue;
       }
       bool affected = true;
-      if (plan.family == mob::MobSkillFamily::kUserDisease) {
+      if (plan.family == mob::MobSkillFamily::kUserDisease &&
+          cast.slot.skill ==
+              mob::MobSkillIdValue(mob::MobSkillId::kVampDeath)) {
+        affected =
+            ApplyMobVampDeath(*target, mob_id, cast.slot.level, *data, now);
+      } else if (plan.family == mob::MobSkillFamily::kUserDisease &&
+                 cast.slot.skill ==
+                     mob::MobSkillIdValue(mob::MobSkillId::kMagnet)) {
+        affected = ApplyMobMagnet(*target, cast, *data, now);
+      } else if (plan.family == mob::MobSkillFamily::kUserDisease) {
         affected =
             ApplyMobDisease(*target, cast.slot.skill, cast.slot.level, now);
       } else if (plan.family == mob::MobSkillFamily::kDispel) {
@@ -3794,6 +4222,7 @@ int64_t Field::HealMob(const ObjectId mob_id, const int64_t amount,
   if (mob::IsSeperateSoulDummy(*mob)) {
     return 0;
   }
+  const uint8_t percent_before = mob->hp_percent();
   const int64_t healed = mob->Heal(amount);
   MirrorSeperateSoulHp(*mob, nullptr);
   if (skill != 0) {
@@ -3807,11 +4236,21 @@ int64_t Field::HealMob(const ObjectId mob_id, const int64_t amount,
       net::packets::mob_pool::MobDamaged(*mob, -util::ClampToInt32(healed)),
       nullptr);
   BroadcastMobHpTag(*mob);
-  for (const mob::DamageLogEntry& entry : mob->damage_log()) {
-    if (const user::User* attacker = user_pool_.Find(entry.character_id)) {
-      attacker->socket().SendPacket(
-          net::packets::mob_pool::MobHpIndicator(*mob));
+  if (mob->mob_template().change_images().empty()) {
+    for (const mob::DamageLogEntry& entry : mob->damage_log()) {
+      if (const user::User* attacker = user_pool_.Find(entry.character_id)) {
+        attacker->socket().SendPacket(
+            net::packets::mob_pool::MobHpIndicator(*mob));
+      }
     }
+  } else if (mob->hp_percent() != percent_before) {
+    user_pool_.Broadcast(net::packets::mob_pool::MobHpIndicator(*mob),
+                         nullptr);
+  }
+  RefreshMobHpBandBuffStage(*mob, now);
+  mob = mob_pool_.Find(mob_id);
+  if (mob == nullptr || mob->dead()) {
+    return healed;
   }
   if (Encounter* encounter = running_encounter()) {
     EncounterContext context(*instance_, now);
@@ -4008,8 +4447,11 @@ void Field::ApplyMobAction(const mob::MobAction& action,
       return;
     }
     mob::MobSkillPlan plan;
-    plan.summons[plan.summon_count++] = mob::MobSkillPlanSummon{
-        .template_id = spawn->template_id, .x = spawn->x, .y = spawn->y};
+    plan.summons[plan.summon_count++] =
+        mob::MobSkillPlanSummon{.template_id = spawn->template_id,
+                                .x = spawn->x,
+                                .y = spawn->y,
+                                .fallback_x = spawn->x};
     plan.summon_effect =
         static_cast<int8_t>(std::to_underlying(spawn->appear)) >= 0
             ? static_cast<int8_t>(std::to_underlying(spawn->appear))

@@ -68,9 +68,7 @@ class FieldManager {
   [[nodiscard]] Field* Find(FieldKey key) const;
   // A shared field that exists, following forcedReturn and the safe fallback
   [[nodiscard]] Field* Resolve(int32_t field_id, FieldClock::time_point now);
-  // The only way between fields: RemoveUser, then AddUser. An instanced
-  // target the user may not enter goes to the instance's exit instead
-  void TransferUser(user::User& user, const TransferTarget& target,
+  bool TransferUser(user::User& user, const TransferTarget& target,
                     FieldClock::time_point now);
   // The warps mob skills queued in shared fields, after the packet or tick
   void RunPendingWarps(FieldClock::time_point now);

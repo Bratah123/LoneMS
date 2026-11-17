@@ -154,4 +154,12 @@ void EventScriptOwner::OnEncounterEnd(
   Call(instance, "onEncounterEnd", nullptr, args);
 }
 
+void EventScriptOwner::OnLivesGone(game::field::FieldInstance& instance) {
+  if (script_.has_lives_gone_hook) {
+    Call(instance, kEventLivesGoneHook, nullptr, {});
+    return;
+  }
+  instance.Finish(game::field::FieldInstanceEndReason::kFinished);
+}
+
 }  // namespace lonems::script

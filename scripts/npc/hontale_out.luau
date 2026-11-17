@@ -1,4 +1,4 @@
 --!strict
 local horntail = require("lib/horntail")
 
-horntail.leave(npc, user)
+horntail.boss:leave(npc, user)

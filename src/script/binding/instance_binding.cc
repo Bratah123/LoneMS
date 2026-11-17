@@ -4,11 +4,18 @@
 #include <chrono>
 #include <cstdint>
 #include <optional>
+#include <string_view>
 #include <utility>
 
+#include "game/constants/script_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_instance.h"
 #include "game/field/field_manager.h"
+#include "game/field/pool/npc_pool.h"
+#include "game/field/pool/user_pool.h"
+#include "game/npc/npc.h"
+#include "net/packets/field/field_packet.h"
+#include "net/packets/field/npc_pool_packet.h"
 #include "script/binding/binding.h"
 #include "script/binding/instance.h"
 #include "script/binding/spawn.h"
@@ -142,6 +149,69 @@ LONEMS_SCRIPT_METHOD(Instance, clearObstacleAtoms,
                      "(self, fieldId: number) -> ()") {
   LiveInstanceField(Resolve(self, args), args).ClearObstacleAtoms();
   return ScriptArgs::Return();
+}
+
+namespace {
+
+std::string_view CheckInstanceEffectPath(const ScriptArgs& args,
+                                         const int index) {
+  const std::string_view path = args.CheckString(index);
+  if (path.empty() || path.size() > game::constants::kMaxScriptPathLength) {
+    luaL_argerror(args.state(), args.stack_index(index),
+                  "path must hold 1 to 256 characters");
+  }
+  return path;
+}
+
+uint32_t CheckInstanceCharacterId(const ScriptArgs& args, const int index) {
+  const int64_t character_id = args.CheckInt64(index);
+  if (character_id <= 0 || !std::in_range<uint32_t>(character_id)) {
+    luaL_argerror(args.state(), args.stack_index(index),
+                  "character id out of range");
+  }
+  return static_cast<uint32_t>(character_id);
+}
+
+}
+
+LONEMS_SCRIPT_METHOD(Instance, npcShow,
+                     "(self, fieldId: number, templateId: number, view: "
+                     "boolean) -> boolean") {
+  game::field::Field& field = LiveInstanceField(Resolve(self, args), args);
+  const int32_t template_id = args.CheckInt(2);
+  luaL_checktype(args.state(), args.stack_index(3), LUA_TBOOLEAN);
+  const game::npc::NpcView view{.view = args.OptBool(3, true),
+                                .name_tag = true};
+  const game::npc::Npc* placed = field.npc_pool().FindByTemplate(template_id);
+  game::npc::Npc* npc =
+      placed != nullptr ? field.npc_pool().Find(placed->object_id()) : nullptr;
+  if (npc == nullptr) {
+    return args.Return(false);
+  }
+  npc->set_view(view);
+  field.user_pool().Broadcast(
+      net::packets::npc_pool::NpcViewOrHide(npc->object_id(), view));
+  return args.Return(true);
+}
+
+LONEMS_SCRIPT_METHOD(Instance, screenEffect,
+                     "(self, fieldId: number, path: string) -> ()") {
+  const game::field::Field& field = LiveInstanceField(Resolve(self, args), args);
+  field.user_pool().Broadcast(net::packets::field::FieldEffectScreen(
+      CheckInstanceEffectPath(args, 2)));
+  return ScriptArgs::Return();
+}
+
+LONEMS_SCRIPT_METHOD(Instance, livesLeft,
+                     "(self, characterId: number) -> number") {
+  return args.Return(
+      Resolve(self, args).LivesLeft(CheckInstanceCharacterId(args, 1)));
+}
+
+LONEMS_SCRIPT_METHOD(Instance, deaths,
+                     "(self, characterId: number) -> number") {
+  return args.Return(
+      Resolve(self, args).Deaths(CheckInstanceCharacterId(args, 1)));
 }
 
 LONEMS_SCRIPT_METHOD(Instance, mobCount,

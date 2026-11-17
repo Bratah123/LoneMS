@@ -1,4 +1,4 @@
 --!strict
 local zakum = require("lib/zakum")
 
-zakum.summon(user, reactor)
+zakum.boss:signal(user, "summon")

@@ -406,8 +406,10 @@ int main(const int argc, char** argv) {
   try {
     if (arguments.size() > 1 &&
         std::string_view(arguments[1]) == "--emit-script-types") {
-      script::WriteDeclarationFiles(
-          script::ScriptLibrary::RootFromEnvironment() / "types");
+      const std::filesystem::path script_root =
+          script::ScriptLibrary::RootFromEnvironment();
+      script::WriteDeclarationFiles(script_root / "types");
+      script::WriteEncounterSignals(script_root / "lib" / "generated");
       return EXIT_SUCCESS;
     }
     util::OpenLogFile(util::LogDirectoryFromEnvironment());

@@ -344,6 +344,27 @@ struct PetStatEdit {
   std::optional<int16_t> giant_rate;
 };
 
+enum class DeathHpSend : uint8_t {
+  kAfterDeathCounted,
+  kClientAlreadyKnows,
+};
+
+enum class DeathCountUiKind : uint8_t {
+  kNone,
+  kRemainLife,
+  kDeathCountInfo,
+};
+
+struct DeathCountUi {
+  DeathCountUiKind kind = DeathCountUiKind::kNone;
+  int32_t value = 0;
+};
+
+enum class HpRecoveryKind : uint8_t {
+  kRecovery,
+  kHealSkill,
+};
+
 // CalcDamage::SetSeed takes three seeds from SetField
 inline constexpr size_t kDamageSeedCount = 3;
 using DamageSeeds = std::array<uint32_t, kDamageSeedCount>;
@@ -840,8 +861,7 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] bool IncNonCombatStatExp(
       const game::character::NonCombatStatExp& delta, bool show_message);
   [[nodiscard]] bool IncPop(int32_t delta, bool show_message);
-  // HP and MP stop at 0 and at the maximum
-  void IncHp(int32_t delta);
+  void IncHp(int32_t delta, HpRecoveryKind kind = HpRecoveryKind::kRecovery);
   void IncMp(int32_t delta);
   [[nodiscard]] bool IncMaxHp(int32_t delta);
   [[nodiscard]] bool IncMaxMp(int32_t delta);
@@ -999,6 +1019,12 @@ class User : public std::enable_shared_from_this<User> {
   // A mob counter's HP after BlessOfDarkness (0 for an admin). What it took
   int32_t OnCounterHit(int32_t counter);
   [[nodiscard]] bool dead() const;
+  void OnDied();
+  void ReturnIfRevivedWithoutLives();
+  [[nodiscard]] const DeathCountUi& death_count_ui() const {
+    return death_count_ui_;
+  }
+  void set_death_count_ui(const DeathCountUi& ui) { death_count_ui_ = ui; }
   // The death return (CP 85 target 0): HP back, the client's buff clear
   void Revive();
   // CP 85 type 1 under the Respawn Token offer: spends one, the Pass none
@@ -2211,6 +2237,13 @@ class User : public std::enable_shared_from_this<User> {
                  std::chrono::steady_clock::time_point now);
   // IncHp and the HP regen effect to the user and the field
   void HealOverTime(int64_t heal);
+  [[nodiscard]] bool ChangeHp(int32_t delta);
+  void Die(DeathHpSend hp_send);
+  [[nodiscard]] int32_t UndeadHpDelta(int32_t heal, HpRecoveryKind kind) const;
+  void ShowUndeadHeal(int32_t delta);
+  [[nodiscard]] bool IsVampDeath(
+      std::chrono::steady_clock::time_point now) const;
+  [[nodiscard]] bool IsUpgradeTombAllowedHere() const;
   [[nodiscard]] game::rune_stone::RuneResultType CheckRuneStoneUse(
       const game::rune_stone::RuneStoneUseRequest& request,
       std::chrono::steady_clock::time_point now) const;
@@ -2578,6 +2611,7 @@ class User : public std::enable_shared_from_this<User> {
   game::reward_box::RewardBox reward_box_;
   game::reward_box::RewardBoxGiver* reward_box_giver_ = nullptr;
   uint32_t selected_npc_object_id_ = 0;
+  DeathCountUi death_count_ui_;
 };
 
 }  // namespace lonems::user

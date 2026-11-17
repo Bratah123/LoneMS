@@ -1,6 +1,7 @@
 #include "wz/mob_info.h"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
@@ -34,6 +35,7 @@ struct MobRanges {
   Range ban_maps;
   Range mob_zones;
   Range change_images;
+  Range buff_stages;
   Range damage_modifications;
 };
 
@@ -100,6 +102,34 @@ bool CollectDamageModifications(std::vector<DamageModificationRange>& rules,
          .value = value.GetInt("value", 0)});
   }
   return true;
+}
+
+Range CollectBuffStages(std::vector<MobBuffStage>& stages,
+                        const WzProperty dir) {
+  const size_t before = stages.size();
+  if (dir.type() != WzNodeType::kDirectory) {
+    return {.offset = before, .count = 0};
+  }
+  for (const WzProperty row : dir) {
+    if (row.type() != WzNodeType::kDirectory) {
+      continue;
+    }
+    MobBuffStage stage;
+    stage.con_kill_count = row.GetInt("conKillCount", 0);
+    stage.hp_band = row["conHpMin"].valid() || row["conHpMax"].valid();
+    stage.con_hp_min = row.GetInt("conHpMin", 0);
+    stage.con_hp_max = row.GetInt("conHpMax", 0);
+    stage.pad_rate = row.GetInt("PADRate", 0);
+    stage.mad_rate = row.GetInt("MADRate", 0);
+    stage.pa_damage = row.GetInt("PADamage", 0);
+    stage.ma_damage = row.GetInt("MADamage", 0);
+    stage.pd_rate = row.GetInt("PDRate", 0);
+    stage.md_rate = row.GetInt("MDRate", 0);
+    if (stage.con_kill_count > 0 || stage.hp_band) {
+      stages.push_back(stage);
+    }
+  }
+  return {.offset = before, .count = stages.size() - before};
 }
 
 MobZoneRate LoadMobZoneRate(WzProperty entry, const std::string_view side) {
@@ -369,6 +399,7 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
                                            .mob_id = e.GetInt("mobID", 0)});
           });
     }
+    range.buff_stages = CollectBuffStages(info.buff_stages_, mob_info["buff"]);
     const size_t rules_before = rules.size();
     const size_t categories_before = info.job_categories_.size();
     if (!CollectDamageModifications(rules, info.job_categories_,
@@ -379,6 +410,7 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
           *template_id);
       rules.resize(rules_before);
       info.job_categories_.resize(categories_before);
+      info.buff_stages_.resize(range.buff_stages.offset);
       continue;
     }
     range.damage_modifications = {.offset = rules_before,
@@ -394,6 +426,7 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
   info.ban_maps_.shrink_to_fit();
   info.mob_zones_.shrink_to_fit();
   info.change_images_.shrink_to_fit();
+  info.buff_stages_.shrink_to_fit();
   info.job_categories_.shrink_to_fit();
   info.damage_modifications_.reserve(rules.size());
   for (const DamageModificationRange& rule : rules) {
@@ -413,6 +446,7 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
     mob.ban_maps_ = Slice(info.ban_maps_, range.ban_maps);
     mob.mob_zones_ = Slice(info.mob_zones_, range.mob_zones);
     mob.change_images_ = Slice(info.change_images_, range.change_images);
+    mob.buff_stages_ = Slice(info.buff_stages_, range.buff_stages);
     mob.damage_modifications_ =
         Slice(info.damage_modifications_, range.damage_modifications);
   }

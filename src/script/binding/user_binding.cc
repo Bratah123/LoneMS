@@ -648,6 +648,11 @@ LONEMS_SCRIPT_FUNCTION(bossGradeMinLevel,
   return args.Return(CheckBossGrade(args, 1).level_min);
 }
 
+LONEMS_SCRIPT_FUNCTION(bossGradeReqItem,
+                       "(group: string, difficulty: number) -> number") {
+  return args.Return(CheckBossGrade(args, 1).req_item);
+}
+
 LONEMS_SCRIPT_FUNCTION(bossEntryName, "(group: string) -> string") {
   return args.Return(std::string_view(CheckBossEntryGroup(args, 1).name));
 }

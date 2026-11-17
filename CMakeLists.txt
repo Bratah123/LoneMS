@@ -176,6 +176,7 @@ add_library(lonems_core OBJECT
     src/game/field/field_data.cc
     src/game/field/field_elite_mob.cc
     src/game/field/field_instance.cc
+    src/game/field/instance_lives.cc
     src/game/field/field_manager.cc
     src/game/field/mob_behavior_context.cc
     src/game/field/pool/mob_pool.cc
@@ -218,6 +219,7 @@ add_library(lonems_core OBJECT
     src/game/mob/elite_mob/elite_mob.cc
     src/game/monster_book/monster_book.cc
     src/game/mob/mob_behavior.cc
+    src/game/mob/mob_buff_stage.cc
     src/game/mob/mob_skill.cc
     src/game/mob/seperate_soul.cc
     src/game/npc/npc.cc

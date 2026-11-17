@@ -1,21 +1,16 @@
 #ifndef LONEMS_GAME_CONSTANTS_BOSS_CONSTANTS_H_
 #define LONEMS_GAME_CONSTANTS_BOSS_CONSTANTS_H_
 
+#include <array>
 #include <cstdint>
 #include <string_view>
 
 namespace lonems::game::constants {
 
-// Zakum's body rises on the altar floor, under the boss reactor
-inline constexpr int32_t kZakumSpawnX = -10;
-inline constexpr int32_t kZakumSpawnY = -220;
+inline constexpr std::array<std::string_view, 2> kZakumAltarReactorNames{
+    "boss", "easyboss"};
 // The altar reactor script's signal once the Eye of Fire is offered
 inline constexpr int32_t kZakumSummonSignal = 1;
-
-inline constexpr int32_t kHorntailSummonX = 71;
-inline constexpr int32_t kHorntailSummonY = 250;
-inline constexpr int32_t kChaosHorntailSummonX = 128;
-inline constexpr int32_t kChaosHorntailSummonY = 250;
 
 inline constexpr bool kHorntailHeadTrembleHeavy = false;
 inline constexpr int32_t kHorntailHeadTrembleDelayMs = 0;
@@ -30,9 +25,28 @@ inline constexpr int32_t kChaosHorntailHpTagFirstStage = 8810118;
 inline constexpr int32_t kChaosHorntailHpTagLastStage = 8810122;
 inline constexpr int64_t kChaosHorntailHpTagUnit = 1000;
 
-// Pink Bean's spawner stands where Map.wz places the five statues
-inline constexpr int32_t kPinkBeanSpawnX = 5;
-inline constexpr int32_t kPinkBeanSpawnY = -46;
+inline constexpr std::string_view kPinkBeanSpawnReactorName = "PinkBeenPower";
+
+
+inline constexpr int32_t kRemainLifeType45FieldType = 45;
+inline constexpr int32_t kRemainLifeType45Field = 262031300;
+inline constexpr int32_t kRemainLifeNoWheelDeathCount = 15;
+inline constexpr std::array<int32_t, 3> kRemainLifeFieldTypes{
+    kRemainLifeType45FieldType, 51, 96};
+inline constexpr int32_t kMaxDeathCountInfoValue = 99;
+inline constexpr int32_t kDeathCountInfoUiType = 94;
+
+struct MobHpTagRule {
+  int32_t first_template = 0;
+  int32_t last_template = 0;
+  int64_t minimum = 0;
+};
+
+inline constexpr std::array kMobHpTagRules{
+    MobHpTagRule{.first_template = kChaosHorntailHpTagFirstStage,
+                 .last_template = kChaosHorntailHpTagLastStage,
+                 .minimum = kChaosHorntailHpTagUnit},
+};
 
 }  // namespace lonems::game::constants
 

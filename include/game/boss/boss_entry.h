@@ -4,9 +4,13 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
+#include <type_traits>
 #include <vector>
 
 #include "game/character/character_records.h"
@@ -66,6 +70,35 @@ class BossEntryInfo {
     std::chrono::system_clock::time_point now);
 void CountBossEntry(user::User& user, const BossEntryGroup& group,
                     std::chrono::system_clock::time_point now);
+
+using PartyMemberVisitor = bool (*)(void* context, user::User& member);
+
+user::User* VisitPartyMembersInField(const user::User& user,
+                                     PartyMemberVisitor visit, void* context);
+
+template <typename Visit>
+  requires std::is_invocable_r_v<bool, const Visit&, user::User&>
+user::User* FindPartyMemberInField(const user::User& user,
+                                   const Visit& visit) {
+  using Target = const Visit;
+  Target* target = std::addressof(visit);
+  return VisitPartyMembersInField(
+      user,
+      [](void* context, user::User& member) -> bool {
+        return std::invoke(**static_cast<Target**>(context), member);
+      },
+      static_cast<void*>(&target));
+}
+
+template <typename Visit>
+  requires std::is_invocable_v<const Visit&, user::User&>
+void ForEachPartyMemberInField(const user::User& user, const Visit& visit) {
+  std::ignore = FindPartyMemberInField(user, [&visit](user::User& member) {
+    std::invoke(visit, member);
+    return false;
+  });
+}
+
 [[nodiscard]] const user::User* FirstBossEntryBlocked(
     const user::User& user, const BossEntryGroup& group, bool with_party,
     std::chrono::system_clock::time_point now);

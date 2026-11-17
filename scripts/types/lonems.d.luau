@@ -54,6 +54,7 @@ declare class Instance
     function clearStage(self): boolean
     function closePortal(self, fieldId: number, name: string): boolean
     function createObstacleAtoms(self, fieldId: number, atoms: { { type: number, startX: number, startY: number, endX: number, endY: number, hitBox: number, damagePercent: number, delay: number, height: number, speed: number } }): ()
+    function deaths(self, characterId: number): number
     function fail(self, reason: string?): boolean
     function field(self, fieldId: number): Field?
     function fieldEffect(self, fieldId: number, kind: string, path: string): ()
@@ -67,12 +68,15 @@ declare class Instance
     function isLeader(self, characterId: number): boolean
     function itemCount(self, characterId: number, itemId: number): number
     function killCount(self, characterId: number): number
+    function livesLeft(self, characterId: number): number
     function members(self): { number }
     function message(self, characterId: number, text: string): ()
     function mobCount(self, fieldId: number, mobId: number?): number
+    function npcShow(self, fieldId: number, templateId: number, view: boolean): boolean
     function openPortal(self, fieldId: number, name: string): ()
     function removeMobs(self, fieldId: number): number
     function resetObjects(self, fieldId: number): ()
+    function screenEffect(self, fieldId: number, path: string): ()
     function setObjectState(self, fieldId: number, name: string, state: number): boolean
     function setTimeLimit(self, seconds: number): ()
     function setTimer(self, name: string, seconds: number): boolean
@@ -378,6 +382,7 @@ declare function bossEntryBlockedText(group: string, name: string): string
 declare function bossEntryName(group: string): string
 declare function bossEntryResetText(group: string): string
 declare function bossGradeMinLevel(group: string, difficulty: number): number
+declare function bossGradeReqItem(group: string, difficulty: number): number
 declare function fieldName(fieldId: number): string
 declare function log(message: string): ()
 declare function partyQuestByButton(buttonCode: number): { questId: number, levelMin: number, levelMax: number }?

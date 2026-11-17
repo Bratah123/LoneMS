@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <ostream>
@@ -10,6 +11,7 @@
 #include <string_view>
 #include <vector>
 
+#include "game/constants/boss_constants.h"
 #include "game/shop/shop.h"
 #include "script/binding/binding.h"
 #include "script/script_type.h"
@@ -68,6 +70,29 @@ constexpr std::string_view kDialogOptionsType =
     "}\n";
 
 constexpr std::string_view kReturnArrow = ") -> ";
+
+struct EncounterSignal {
+  std::string_view boss;
+  std::string_view name;
+  int32_t id = 0;
+};
+
+constexpr std::array kEncounterSignals = {
+    EncounterSignal{.boss = "horntail",
+                    .name = "nextRoom",
+                    .id = game::constants::kHorntailNextRoomSignal},
+    EncounterSignal{.boss = "horntail",
+                    .name = "summon",
+                    .id = game::constants::kHorntailSummonSignal},
+    EncounterSignal{.boss = "horntail",
+                    .name = "summonHead",
+                    .id = game::constants::kHorntailSummonHeadSignal},
+    EncounterSignal{.boss = "zakum",
+                    .name = "summon",
+                    .id = game::constants::kZakumSummonSignal},
+};
+
+constexpr std::string_view kEncounterSignalsFile = "encounter_signals.luau";
 
 std::string DeclarationSignature(const std::string_view signature) {
   const size_t arrow = signature.rfind(kReturnArrow);
@@ -130,6 +155,35 @@ void EmitScriptGlobals(const ScriptType type, std::ostream& out) {
       out << "declare " << global.name << ": " << global.class_name << '\n';
     }
   }
+}
+
+void EmitEncounterSignals(std::ostream& out) {
+  out << "--!strict\n"
+      << "export type EncounterSignals = { [string]: { [string]: number } "
+         "}\n\n"
+      << "local signals: EncounterSignals = {\n";
+  std::string_view open_boss;
+  for (const EncounterSignal& signal : kEncounterSignals) {
+    if (signal.boss != open_boss) {
+      if (!open_boss.empty()) {
+        out << "\t},\n";
+      }
+      out << '\t' << signal.boss << " = {\n";
+      open_boss = signal.boss;
+    }
+    out << "\t\t" << signal.name << " = " << signal.id << ",\n";
+  }
+  if (!open_boss.empty()) {
+    out << "\t},\n";
+  }
+  out << "}\n\nreturn signals\n";
+}
+
+void WriteEncounterSignals(const std::filesystem::path& generated_folder) {
+  std::filesystem::create_directories(generated_folder);
+  std::ofstream signals(generated_folder / kEncounterSignalsFile,
+                        std::ios::binary);
+  EmitEncounterSignals(signals);
 }
 
 void WriteDeclarationFiles(const std::filesystem::path& types_folder) {

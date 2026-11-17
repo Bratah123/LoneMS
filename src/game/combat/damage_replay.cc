@@ -130,9 +130,6 @@ bool MayAttackAlone(const AttackRequest& request,
          HasLearned(skills, SkillId::kCrossbowMasterLastManStanding);
 }
 
-// AddBuffStat extras 2 / 3 into MobStat +1100 / +1104 (0xD2A072)
-constexpr size_t kAddBuffStatPdrExtra = 2;
-constexpr size_t kAddBuffStatMdrExtra = 3;
 // DecodeTemporary 0xD2A37D: SeperateSoulC extra 0 / 1 land in +908 / +912
 constexpr size_t kSeperateSoulCReduceRExtra = 0;
 constexpr size_t kSeperateSoulCReduceExtra = 1;
@@ -1055,8 +1052,8 @@ CalcDamageMob MakeLiveCalcDamageMob(
         live.mdr_rate = entry.value;
         break;
       case mob::MobStatFlag::kAddBuffStat:
-        live.add_buff_pdr = entry.extra[kAddBuffStatPdrExtra];
-        live.add_buff_mdr = entry.extra[kAddBuffStatMdrExtra];
+        live.add_buff_pdr = entry.extra[mob::kAddBuffStatPdrExtra];
+        live.add_buff_mdr = entry.extra[mob::kAddBuffStatMdrExtra];
         break;
       case mob::MobStatFlag::kSeperateSoulC:
         live.damage_reduce_r = entry.extra[kSeperateSoulCReduceRExtra];

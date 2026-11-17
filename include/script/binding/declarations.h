@@ -14,6 +14,10 @@ void EmitScriptGlobals(ScriptType type, std::ostream& out);
 
 void WriteDeclarationFiles(const std::filesystem::path& types_folder);
 
+void EmitEncounterSignals(std::ostream& out);
+
+void WriteEncounterSignals(const std::filesystem::path& generated_folder);
+
 }  // namespace lonems::script
 
 #endif  // LONEMS_SCRIPT_BINDING_DECLARATIONS_H_

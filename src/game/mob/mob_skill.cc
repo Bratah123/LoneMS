@@ -85,6 +85,7 @@ constexpr std::array kAreaStatSkills{
 };
 
 constexpr std::array kUserDiseaseSkills{
+    MobSkillId::kUndead,
     MobSkillId::kSeal,           MobSkillId::kDarkness,
     MobSkillId::kWeakness,       MobSkillId::kStun,
     MobSkillId::kCurse,          MobSkillId::kPoison,
@@ -111,6 +112,7 @@ constexpr std::array kCastDisablingStats{
     MobStatFlag::kStun,
     MobStatFlag::kFreeze,
     MobStatFlag::kSealSkill,
+    MobStatFlag::kExchangeAttack,
 };
 
 using Cts = stat::CharacterTemporaryStat;
@@ -192,7 +194,18 @@ constexpr std::array kDiseaseStats{
     DiseaseStat{.skill = MobSkillId::kPainMark,
                 .stat = Cts::kPainMark,
                 .value = DiseaseValue::kPainMark},
+    DiseaseStat{.skill = MobSkillId::kUndead,
+                .stat = Cts::kUndead,
+                .value = DiseaseValue::kX},
 };
+
+constexpr std::array kCasterBoundDiseaseSkills{
+    MobSkillId::kVampDeath,
+    MobSkillId::kMagnet,
+};
+
+constexpr int32_t kVampDeathActive = 1;
+constexpr std::string_view kMobSummonExceptRangeKey = "exceptRange";
 
 // GetDeathMarkIncrease 0xD06780 reads x at n 1 and y at n 2, nothing past it
 constexpr int32_t kMaxDeathMarkStack = 2;
@@ -245,6 +258,32 @@ struct MissingMobSkillLevel {
   });
 }
 
+[[nodiscard]] int64_t GetVampDeathTimeMillis(
+    const wz::MobSkillLevelData& data) {
+  return int64_t{data.time} * util::kMillisPerSecond;
+}
+
+[[nodiscard]] bool FitsRemoteVampDeathGauge(const wz::MobSkillLevelData& data) {
+  const int64_t millis = GetVampDeathTimeMillis(data);
+  return millis > 0 && millis <= constants::kMaxVampDeathGaugeMillis;
+}
+
+[[nodiscard]] int32_t GetVampDeathGaugeMillis(
+    const wz::MobSkillLevelData& data) {
+  return static_cast<int32_t>(
+      std::clamp<int64_t>(GetVampDeathTimeMillis(data), 0,
+                          constants::kMaxVampDeathGaugeMillis));
+}
+
+[[nodiscard]] bool IsCasterBoundDiseaseLevelUsable(
+    const int32_t skill, const wz::MobSkillLevelData& data) {
+  if (skill == MobSkillIdValue(MobSkillId::kVampDeath)) {
+    return FitsRemoteVampDeathGauge(data) &&
+           wz::MobInfo::Get().GetMobTemplate(data.z) != nullptr;
+  }
+  return data.time > 0 && data.x > 0;
+}
+
 // The families the server applies today
 [[nodiscard]] bool IsBuiltFamily(const MobSkillFamily family) {
   return family == MobSkillFamily::kMobStat ||
@@ -274,6 +313,44 @@ struct MissingMobSkillLevel {
                  .top = data.lt.y,
                  .right = data.rb.x,
                  .bottom = data.rb.y};
+}
+
+[[nodiscard]] int32_t PickSummonXInRect(const MobRect& rect,
+                                        const int32_t caster_x,
+                                        util::Rng* rng) {
+  if (rect.left < rect.right && rng != nullptr) {
+    return rng->NextInt(rect.left, rect.right);
+  }
+  return caster_x;
+}
+
+[[nodiscard]] int32_t PickSummonXOutsideExceptRange(const MobRect& rect,
+                                                    const int32_t caster_x,
+                                                    const int32_t except_range,
+                                                    util::Rng* rng) {
+  const MobRect left_band{.left = rect.left,
+                          .top = rect.top,
+                          .right = std::min(rect.right,
+                                            caster_x - except_range - 1),
+                          .bottom = rect.bottom};
+  const MobRect right_band{.left = std::max(rect.left,
+                                            caster_x + except_range + 1),
+                           .top = rect.top,
+                           .right = rect.right,
+                           .bottom = rect.bottom};
+  const bool left_open = left_band.left <= left_band.right;
+  const bool right_open = right_band.left <= right_band.right;
+  if (!left_open && !right_open) {
+    return caster_x + (rng != nullptr && rng->NextInt(0, 1) == 0
+                           ? -except_range - 1
+                           : except_range + 1);
+  }
+  const bool pick_left =
+      left_open && (!right_open || rng == nullptr || rng->NextInt(0, 1) == 0);
+  const MobRect& band = pick_left ? left_band : right_band;
+  return rng != nullptr && band.left < band.right
+             ? rng->NextInt(band.left, band.right)
+             : band.left;
 }
 
 // One usable slot of the WZ picker, ranked by doFirst then priority
@@ -423,6 +500,9 @@ bool IsMobSkillLevelUsable(const int32_t skill,
       return false;
     }
   }
+  if (family == MobSkillFamily::kUserDisease && IsCasterBoundDisease(skill)) {
+    return IsCasterBoundDiseaseLevelUsable(skill, data);
+  }
   if (family == MobSkillFamily::kUserDisease) {
     const DiseaseStat* disease = FindDiseaseStat(skill);
     return disease != nullptr && data.time > 0 &&
@@ -474,7 +554,8 @@ std::optional<stat::CharacterTemporaryStat> GetMobDiseaseStat(
 
 const wz::MobSkillLevelData* GetUsableDiseaseLevel(const int32_t skill,
                                                    const int32_t level) {
-  if (GetMobSkillFamily(skill) != MobSkillFamily::kUserDisease) {
+  if (GetMobSkillFamily(skill) != MobSkillFamily::kUserDisease ||
+      IsCasterBoundDisease(skill)) {
     return nullptr;
   }
   const wz::MobSkillLevelData* data =
@@ -520,6 +601,13 @@ std::optional<stat::TemporaryStatEntry> MakeDiseaseStat(
     }
   }
   const int64_t duration_ms = int64_t{data.time} * util::kMillisPerSecond;
+  if (stat::IsTwoStateTemporaryStat(disease->stat)) {
+    return stat::MakeTwoStateTemporaryStat(
+        disease->stat, *value, MobSkillReason(skill, level),
+        static_cast<int32_t>(std::min<int64_t>(
+            duration_ms, std::numeric_limits<int32_t>::max())),
+        now);
+  }
   return stat::TemporaryStatEntry{
       .stat = disease->stat,
       .value = *value,
@@ -527,6 +615,54 @@ std::optional<stat::TemporaryStatEntry> MakeDiseaseStat(
       .duration_ms = static_cast<int32_t>(
           std::min<int64_t>(duration_ms, std::numeric_limits<int32_t>::max())),
       .expire = now + std::chrono::milliseconds(duration_ms)};
+}
+
+bool IsCasterBoundDisease(const int32_t skill) {
+  return IsAnyOf(skill, kCasterBoundDiseaseSkills);
+}
+
+VampDeathStats MakeVampDeathStats(const int32_t level,
+                                  const wz::MobSkillLevelData& data,
+                                  const MobStatClock::time_point now) {
+  const int32_t duration_ms = GetVampDeathGaugeMillis(data);
+  const int32_t reason =
+      MobSkillReason(MobSkillIdValue(MobSkillId::kVampDeath), level);
+  const auto make = [&](const Cts stat, const int32_t value) {
+    stat::TemporaryStatEntry entry;
+    entry.stat = stat;
+    entry.value = value;
+    entry.reason = reason;
+    entry.duration_ms = duration_ms;
+    entry.expire = now + std::chrono::milliseconds(duration_ms);
+    return entry;
+  };
+  return {make(Cts::kVampDeath, kVampDeathActive),
+          make(Cts::kVampDeathSummon, duration_ms)};
+}
+
+MagnetStats MakeMagnetStats(const int32_t level,
+                            const wz::MobSkillLevelData& data,
+                            const int32_t caster_x,
+                            const MobStatClock::time_point now) {
+  const int64_t duration_ms = int64_t{data.time} * util::kMillisPerSecond;
+  const auto clamped_ms = static_cast<int32_t>(
+      std::min<int64_t>(duration_ms, std::numeric_limits<int32_t>::max()));
+  const int32_t reason =
+      MobSkillReason(MobSkillIdValue(MobSkillId::kMagnet), level);
+  const auto make = [&](const Cts stat, const int32_t value) {
+    stat::TemporaryStatEntry entry;
+    entry.stat = stat;
+    entry.value = value;
+    entry.reason = reason;
+    entry.duration_ms = clamped_ms;
+    entry.expire = now + std::chrono::milliseconds(clamped_ms);
+    return entry;
+  };
+  return {make(Cts::kMagnet, caster_x), make(Cts::kMagnetArea, data.x)};
+}
+
+int32_t GetMobSummonExceptRange(const wz::MobSkillLevelData& data) {
+  return std::max(data.property[kMobSummonExceptRangeKey].GetInt(0), 0);
 }
 
 bool IsMobDiseaseActive(const stat::TemporaryStats& temporary,
@@ -868,18 +1004,24 @@ MobSkillPlan PlanMobSkill(const Mob& caster, const MobSkillCast& cast,
       const int64_t room = int64_t{GetMobSummonLimit(*data)} -
                            static_cast<int64_t>(targets.summoned_alive);
       const MobRect rect = MakeMobSkillRect(*data, cast.x, cast.y, cast.left);
-      const bool spread = rect.left < rect.right && rng != nullptr;
+      const int32_t except_range = GetMobSummonExceptRange(*data);
       plan.summon_effect = GetMobSummonEffect(*data);
       plan.link_hp = data->link_hp != 0;
+      plan.exchange_attack = data->exchange_attack != 0;
       for (const int32_t template_id : data->summons) {
         if (std::cmp_greater_equal(plan.summon_count, room) ||
             plan.summon_count == plan.summons.size()) {
           break;
         }
-        plan.summons[plan.summon_count++] = MobSkillPlanSummon{
-            .template_id = template_id,
-            .x = spread ? rng->NextInt(rect.left, rect.right) : cast.x,
-            .y = cast.y};
+        const int32_t x =
+            except_range > 0
+                ? PickSummonXOutsideExceptRange(rect, cast.x, except_range, rng)
+                : PickSummonXInRect(rect, cast.x, rng);
+        plan.summons[plan.summon_count++] =
+            MobSkillPlanSummon{.template_id = template_id,
+                               .x = x,
+                               .y = cast.y,
+                               .fallback_x = (2 * cast.x) - x};
       }
       return plan;
     }
@@ -912,7 +1054,30 @@ MobSkillPlan PlanMobSkill(const Mob& caster, const MobSkillCast& cast,
   return plan;
 }
 
+namespace {
+
+void LogRefusedVampDeathLevels() {
+  const wz::MobSkillEntry* vamp_death = wz::SkillInfo::Get().GetMobSkill(
+      MobSkillIdValue(MobSkillId::kVampDeath));
+  if (vamp_death == nullptr) {
+    return;
+  }
+  const std::span<const wz::MobSkillLevelData> levels = vamp_death->levels();
+  for (size_t index = 0; index < levels.size(); ++index) {
+    if (!FitsRemoteVampDeathGauge(levels[index])) {
+      util::LogWarn(
+          "[MobSkill] VampDeath level {} refused: time {} s is past the {} ms "
+          "a remote client's u16 gauge holds",
+          index + 1, levels[index].time,
+          constants::kMaxVampDeathGaugeMillis);
+    }
+  }
+}
+
+}
+
 void LogMobSkillCoverage(const wz::MobInfo& mobs) {
+  LogRefusedVampDeathLevels();
   size_t templates = 0;
   size_t losing = 0;
   size_t entries = 0;

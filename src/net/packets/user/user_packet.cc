@@ -149,6 +149,20 @@ OutPacket UserEffectRemoteIncDecHpRegen(const uint32_t character_id,
   return packet;
 }
 
+OutPacket UserEffectLocalIncDecHpEx(const int32_t delta) {
+  OutPacket packet = UserEffectLocal(UserEffectType::kIncDecHpEffectEx);
+  packet.Encode4(static_cast<uint32_t>(delta));
+  return packet;
+}
+
+OutPacket UserEffectRemoteIncDecHpEx(const uint32_t character_id,
+                                     const int32_t delta) {
+  OutPacket packet =
+      UserEffectRemote(character_id, UserEffectType::kIncDecHpEffectEx);
+  packet.Encode4(static_cast<uint32_t>(delta));
+  return packet;
+}
+
 OutPacket UserEffectLocalSkillAffected(const int32_t skill_id,
                                        const int32_t level) {
   OutPacket packet = UserEffectLocal(UserEffectType::kSkillAffected);
@@ -446,6 +460,12 @@ OutPacket UserFinalAttackRequest(const game::skill::FinalAttackGrant& grant) {
 OutPacket UserOpenUI(const uint16_t ui_type) {
   OutPacket packet(opcode::Server::kUserOpenUI);
   packet.Encode2(ui_type);
+  return packet;
+}
+
+OutPacket UserCloseUI(const uint8_t ui_type) {
+  OutPacket packet(opcode::Server::kUserCloseUI);
+  packet.Encode1(ui_type);
   return packet;
 }
 

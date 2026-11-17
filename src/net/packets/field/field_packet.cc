@@ -64,6 +64,19 @@ OutPacket EliteState(const game::mob::EliteStage stage, const bool skip_popup,
   return packet;
 }
 
+OutPacket FieldValue(const std::string_view key, const std::string_view value) {
+  OutPacket packet(opcode::Server::kFieldValue);
+  packet.EncodeStr(key);
+  packet.EncodeStr(value);
+  return packet;
+}
+
+OutPacket DeathCountInfo(const int32_t lives_left) {
+  OutPacket packet(opcode::Server::kDeathCountInfo);
+  packet.Encode4(static_cast<uint32_t>(lives_left));
+  return packet;
+}
+
 OutPacket ChangeMobZone(const uint32_t mob_id, const int32_t zone) {
   OutPacket packet(opcode::Server::kChangeMobZone);
   packet.Encode4(mob_id);

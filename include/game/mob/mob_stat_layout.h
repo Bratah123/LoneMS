@@ -16,7 +16,6 @@ enum class TrailerKind : uint8_t {
   kExtras,
   // u32 counter prob, u32 aggro rank, once for either counter bit
   kCounter,
-  // A u8 set when any extra is nonzero, then the extras only when set
   kFlaggedExtras,
   // u8 count, then count x MobStat::BURNED_INFO::Decode 0xD074E0
   kBurned,

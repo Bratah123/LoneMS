@@ -343,11 +343,16 @@ int32_t ElapsedMillis(const TemporaryStatEntry& entry,
   return entry.duration_ms - RemainingMillis(entry, now);
 }
 
+bool IsValueTimeLeftStat(const Cts stat) {
+  return stat == Cts::kVampDeathSummon;
+}
+
 int32_t FieldValue(const TemporaryStatEntry& entry, const Field field,
                    const TemporaryStatClock::time_point now) {
   switch (field) {
     case Field::kValue:
-      return entry.value;
+      return IsValueTimeLeftStat(entry.stat) ? RemainingMillis(entry, now)
+                                             : entry.value;
     case Field::kReason:
       return entry.reason;
     case Field::kTime:

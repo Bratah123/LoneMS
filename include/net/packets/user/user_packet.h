@@ -289,6 +289,10 @@ struct ProtectOnDieItemUse {
 [[nodiscard]] OutPacket UserEffectRemoteIncDecHpRegen(uint32_t character_id,
                                                       int32_t amount);
 
+[[nodiscard]] OutPacket UserEffectLocalIncDecHpEx(int32_t delta);
+[[nodiscard]] OutPacket UserEffectRemoteIncDecHpEx(uint32_t character_id,
+                                                   int32_t delta);
+
 // 0x14659E0 case 1 SkillUse: u32 skill, u8 the user's level, u8 the skill
 // level (none for 51100006, 0x14666A4), then the u32 the skill's branch reads
 [[nodiscard]] OutPacket UserEffectRemoteSkillUse(
@@ -443,6 +447,8 @@ enum class TeleportCallingType : uint8_t {
 
 // CUserLocal::OnOpenUI 0x148B910: u16 type into CWvsContext::UI_Open
 [[nodiscard]] OutPacket UserOpenUI(uint16_t ui_type);
+
+[[nodiscard]] OutPacket UserCloseUI(uint8_t ui_type);
 
 // CUserLocal::OnModComboResponse 0x14C47A0: u32 into CUserLocal+0xD2CC
 [[nodiscard]] OutPacket ModComboResponse(int32_t combo);

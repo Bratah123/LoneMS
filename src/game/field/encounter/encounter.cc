@@ -1,6 +1,7 @@
 #include "game/field/encounter/encounter.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
@@ -132,6 +133,21 @@ bool EncounterContext::IsLivingUserIn(const int32_t field_id,
   return user != nullptr && !user->dead();
 }
 
+size_t EncounterContext::CountLivingUsers(const int32_t field_id) const {
+  const Field* field = instance_->FindEncounterField(field_id);
+  if (field == nullptr) {
+    return 0;
+  }
+  return static_cast<size_t>(std::ranges::count_if(
+      field->user_pool().users(),
+      [](const user::User* user) { return !user->dead(); }));
+}
+
+std::optional<int64_t> EncounterContext::Param(
+    const std::string_view key) const {
+  return instance_->EncounterParam(key);
+}
+
 std::optional<int32_t> EncounterContext::seconds_left() const {
   const std::optional<FieldClock::time_point> deadline = instance_->deadline();
   if (!deadline) {
@@ -182,6 +198,15 @@ size_t EncounterContext::FindMobs(const int32_t field_id,
     }
   }
   return count;
+}
+
+std::optional<ObjectId> EncounterContext::FindMob(
+    const int32_t field_id, const int32_t template_id) const {
+  std::array<ObjectId, 1> found{};
+  if (FindMobs(field_id, template_id, found) == 0) {
+    return std::nullopt;
+  }
+  return found.front();
 }
 
 std::optional<mob::MobView> EncounterContext::GetMob(
@@ -261,12 +286,18 @@ bool EncounterContext::DestroyClock(const int32_t field_id) {
 }
 
 bool EncounterContext::FieldNotice(
-    const int32_t field_id, const EncounterNotice notice,
+    const int32_t field_id, const EncounterNotice& notice,
     const net::packets::field::ClosingNoticeKind kind, const int32_t minutes) {
   return Queue(EncounterFieldNotice{.field_id = field_id,
                                     .notice = notice,
                                     .kind = kind,
                                     .minutes = minutes});
+}
+
+bool EncounterContext::FieldNotice(const int32_t field_id,
+                                   const EncounterNotice& notice) {
+  return FieldNotice(field_id, notice,
+                     net::packets::field::ClosingNoticeKind::kUntilClose, 0);
 }
 
 bool EncounterContext::WarpUsers(const uint32_t character_id,
@@ -294,6 +325,28 @@ bool EncounterContext::FieldEffect(const int32_t field_id,
   return Queue(EncounterFieldEffect{.field_id = field_id, .effect = effect});
 }
 
+bool EncounterContext::FieldValue(const int32_t field_id,
+                                  const uint32_t character_id,
+                                  const std::string_view key,
+                                  const EncounterFieldValueText& value) {
+  if (key.empty()) {
+    return false;
+  }
+  return Queue(EncounterFieldValue{.field_id = field_id,
+                                   .character_id = character_id,
+                                   .key = key,
+                                   .value = value});
+}
+
+bool EncounterContext::NpcShow(const int32_t field_id,
+                               const int32_t template_id, const bool view,
+                               const bool name_tag) {
+  return Queue(EncounterNpcShow{.field_id = field_id,
+                                .template_id = template_id,
+                                .view = view,
+                                .name_tag = name_tag});
+}
+
 bool EncounterContext::RefuseTransfer(
     const uint32_t character_id,
     const net::packets::field::TransferFieldReqIgnoredCode code) {
@@ -302,7 +355,7 @@ bool EncounterContext::RefuseTransfer(
 }
 
 bool EncounterContext::ShowTimeLeft(
-    const int32_t field_id, const std::optional<EncounterNotice> notice,
+    const int32_t field_id, const std::optional<EncounterNotice>& notice,
     const net::packets::field::ClosingNoticeKind kind) {
   const std::optional<int32_t> seconds = seconds_left();
   if (!seconds || !Clock(field_id, *seconds)) {
@@ -318,6 +371,10 @@ bool EncounterContext::ShowTimeLeft(
 
 bool EncounterContext::ShortenTimeLimit(const std::chrono::seconds limit) {
   return Queue(EncounterShortenTimeLimit{.limit = limit});
+}
+
+bool EncounterContext::ReleaseVampDeath(const int32_t field_id) {
+  return Queue(EncounterReleaseVampDeath{.field_id = field_id});
 }
 
 bool EncounterContext::End(const EncounterResult result) {
@@ -395,11 +452,15 @@ void Encounter::OnMobDie([[maybe_unused]] EncounterContext& context,
                          [[maybe_unused]] const int32_t field_id,
                          [[maybe_unused]] const mob::MobDeathEvent& event) {}
 
+void Encounter::OnUserDie([[maybe_unused]] EncounterContext& context,
+                          [[maybe_unused]] const uint32_t character_id,
+                          [[maybe_unused]] const int32_t field_id) {}
+
 bool Encounter::AllowRevive([[maybe_unused]] EncounterContext& context,
                             [[maybe_unused]] const mob::Mob& dead,
                             [[maybe_unused]] const int32_t field_id,
                             [[maybe_unused]] const int32_t revive_template_id) {
-  return true;
+  return running();
 }
 
 void Encounter::OnSignal([[maybe_unused]] EncounterContext& context,
@@ -416,6 +477,37 @@ void Encounter::WakeAt(const FieldClock::time_point when) {
 }
 
 void Encounter::ClearWake() { wake_at_ = FieldClock::time_point::max(); }
+
+void Encounter::FailStart(EncounterContext& context,
+                          const std::string_view why) {
+  util::LogError("[Instance {}] {}: cannot start, {}", context.instance_id(),
+                 name_, why);
+  context.End(EncounterResult::kFailed);
+}
+
+void Encounter::Clear(EncounterContext& context,
+                      const std::span<const EncounterLeftover> leftovers,
+                      const std::span<const int32_t> clock_fields) const {
+  if (!running()) {
+    return;
+  }
+  for (const EncounterLeftover& leftover : leftovers) {
+    context.RemoveMobs(leftover.field_id, leftover.template_id, leftover.leave);
+  }
+  for (size_t index = 0; index < leftovers.size(); ++index) {
+    const int32_t field_id = leftovers[index].field_id;
+    if (std::ranges::none_of(leftovers.first(index),
+                             [field_id](const EncounterLeftover& earlier) {
+                               return earlier.field_id == field_id;
+                             })) {
+      context.ReleaseVampDeath(field_id);
+    }
+  }
+  for (const int32_t field_id : clock_fields) {
+    context.DestroyClock(field_id);
+  }
+  context.End(EncounterResult::kCleared);
+}
 
 void RegisterEncounter(const int32_t field_id, const EncounterFactory factory,
                        const std::string_view name) {

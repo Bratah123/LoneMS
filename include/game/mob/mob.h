@@ -15,6 +15,7 @@
 
 #include "game/constants/combat_constants.h"
 #include "game/constants/mob_skill_constants.h"
+#include "game/mob/mob_buff_stage.h"
 #include "game/mob/mob_skill.h"
 #include "game/mob/mob_stat_flag.h"
 #include "game/mob/mob_stat_layout.h"
@@ -197,6 +198,9 @@ inline constexpr std::array kMovementAffectingMobStats{
 
 // At most this many statuses on one mob at a time
 inline constexpr size_t kMaxMobTemporaryStats = 16;
+inline constexpr MobStatClock::time_point kIndefiniteMobStatExpiry =
+    MobStatClock::time_point::max();
+inline constexpr int32_t kExchangeAttackSleeping = 1;
 // At most this many skills one mob resists for a while (LP 791)
 inline constexpr size_t kMaxMobTimeResists = 4;
 // At most this many characters' acked mob MP kept per mob
@@ -348,6 +352,16 @@ class Mob {
   // Replaces each entry's stat. Unsupported stats and a full list are skipped
   MobStatFlags SetTemporaryStat(std::span<const MobTemporaryStatEntry> entries);
   MobStatFlags ResetExpiredTemporaryStats(MobStatClock::time_point now);
+  MobStatFlags ClearAddBuffStat();
+  [[nodiscard]] const MobBuffStageState& buff_stage() const {
+    return buff_stage_;
+  }
+  [[nodiscard]] MobBuffStageState& mutable_buff_stage() { return buff_stage_; }
+  [[nodiscard]] std::span<const uint32_t> exchange_summons() const {
+    return std::span(exchange_summons_).first(exchange_summon_count_);
+  }
+  size_t AddExchangeSummons(std::span<const uint32_t> summons);
+  bool ForgetExchangeSummon(uint32_t summon);
   // CMob +2124, which every status change advances
   [[nodiscard]] uint8_t calc_damage_stat_index() const {
     return calc_damage_stat_index_;
@@ -582,6 +596,9 @@ class Mob {
   MobStatClock::time_point active_at_ = MobStatClock::time_point::min();
   std::unique_ptr<MobBehavior> behavior_;
   std::unique_ptr<DamageSharingInfo> damage_sharing_info_;
+  MobBuffStageState buff_stage_;
+  std::array<uint32_t, constants::kMaxExchangeSummons> exchange_summons_{};
+  size_t exchange_summon_count_ = 0;
 };
 
 // A copy of stat whose skills are its own followed by extra, up to the slots

@@ -1,4 +1,4 @@
 --!strict
 local horntail = require("lib/horntail")
 
-horntail.summonHead(user)
+horntail.boss:signal(user, "summonHead")

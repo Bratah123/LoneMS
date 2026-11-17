@@ -152,6 +152,21 @@ enum class MobSkillFamily : uint8_t {
 [[nodiscard]] std::optional<stat::TemporaryStatEntry> MakeDiseaseStat(
     int32_t skill, int32_t level, const wz::MobSkillLevelData& data,
     const stat::TemporaryStats& current, MobStatClock::time_point now);
+[[nodiscard]] bool IsCasterBoundDisease(int32_t skill);
+inline constexpr size_t kVampDeathStatCount = 2;
+using VampDeathStats =
+    std::array<stat::TemporaryStatEntry, kVampDeathStatCount>;
+[[nodiscard]] VampDeathStats MakeVampDeathStats(
+    int32_t level, const wz::MobSkillLevelData& data,
+    MobStatClock::time_point now);
+inline constexpr size_t kMagnetStatCount = 2;
+using MagnetStats = std::array<stat::TemporaryStatEntry, kMagnetStatCount>;
+[[nodiscard]] MagnetStats MakeMagnetStats(int32_t level,
+                                          const wz::MobSkillLevelData& data,
+                                          int32_t caster_x,
+                                          MobStatClock::time_point now);
+[[nodiscard]] int32_t GetMobSummonExceptRange(
+    const wz::MobSkillLevelData& data);
 // A mob skill reason of this skill (CMob::ShowAffectedSkill 0xAD1AC0)
 [[nodiscard]] bool IsMobSkillReason(int32_t reason, MobSkillId skill);
 // An entry a mob disease skill set on a user
@@ -359,9 +374,10 @@ size_t SelectMobSkillUsers(std::span<const MobSkillTargetUser> users,
 inline constexpr size_t kCounterSpreadExtra = 0;
 // Speed extra 0 is MobStat +0xA8 mSpeed_, the ice count MDamageForPvM reads
 inline constexpr size_t kIceCountExtra = 0;
-// AddBuffStat extra 0 / 1 (MobStat +0x444 / +0x448), added to PAD / MAD
 inline constexpr size_t kAddBuffStatPadExtra = 0;
 inline constexpr size_t kAddBuffStatMadExtra = 1;
+inline constexpr size_t kAddBuffStatPdrExtra = 2;
+inline constexpr size_t kAddBuffStatMdrExtra = 3;
 
 // The MobStat a buff skill gives each target mob
 struct MobSkillStatEffect {
@@ -383,6 +399,7 @@ struct MobSkillPlanSummon {
   int32_t template_id = 0;
   int32_t x = 0;
   int32_t y = 0;
+  int32_t fallback_x = 0;
 };
 
 // MobSkill.img summonEffect when the level has none: the mob regens in
@@ -409,6 +426,7 @@ struct MobSkillPlan {
   int32_t summon_effect = kNoSummonEffect;
   // 201 linkHP: each summon passes its damage to the caster
   bool link_hp = false;
+  bool exchange_attack = false;
 
   [[nodiscard]] std::span<const MobSkillPlanSummon> summon_list() const {
     return std::span(summons).first(summon_count);

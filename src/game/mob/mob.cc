@@ -63,6 +63,7 @@ constexpr int64_t kMobStatTimeUnitMillis = 500;
 
 // The attack's target byte keeps 7 bits of CMob +2124
 constexpr uint8_t kMaxCalcDamageStatRefreshes = 0x7F;
+constexpr uint8_t kFlaggedExtrasSet = 1;
 
 bool HasAppearOption(const MobAppearType appear) {
   return appear == MobAppearType::kRevived || std::to_underlying(appear) >= 0;
@@ -569,15 +570,12 @@ void Mob::EncodeTemporary(net::OutPacket& packet, const MobStatFlags& flags,
         packet.Encode4(static_cast<uint32_t>(counter_prob_));
         packet.Encode4(static_cast<uint32_t>(aggro_rank_));
         break;
-      case layout::TrailerKind::kFlaggedExtras: {
-        const bool set = std::ranges::any_of(
-            extra, [](const int32_t value) { return value != 0; });
-        packet.Encode1(set ? 1 : 0);
-        for (size_t index = 0; set && index < extra.size(); ++index) {
+      case layout::TrailerKind::kFlaggedExtras:
+        packet.Encode1(kFlaggedExtrasSet);
+        for (size_t index = 0; index < extra.size(); ++index) {
           EncodeTrailerValue(packet, step.widths[index], extra[index]);
         }
         break;
-      }
       case layout::TrailerKind::kBurned:
         // DecodeTemporary 0xD2A14A stores the count as MobStat +692
         packet.Encode1(static_cast<uint8_t>(burned_info_count_));
@@ -672,6 +670,42 @@ MobStatFlags Mob::ResetExpiredTemporaryStats(
     calc_damage_stat_refreshes_ = 0;
   }
   return reset;
+}
+
+MobStatFlags Mob::ClearAddBuffStat() {
+  if (GetTemporaryStat(MobStatFlag::kAddBuffStat) == nullptr) {
+    return {};
+  }
+  const MobTemporaryStatEntry cleared{.stat = MobStatFlag::kAddBuffStat,
+                                      .value = 0,
+                                      .reason = 0,
+                                      .expire = kIndefiniteMobStatExpiry,
+                                      .extra = {}};
+  return SetTemporaryStat(std::span(&cleared, 1));
+}
+
+size_t Mob::AddExchangeSummons(const std::span<const uint32_t> summons) {
+  size_t added = 0;
+  for (const uint32_t summon : summons) {
+    if (exchange_summon_count_ == exchange_summons_.size()) {
+      break;
+    }
+    exchange_summons_[exchange_summon_count_++] = summon;
+    ++added;
+  }
+  return added;
+}
+
+bool Mob::ForgetExchangeSummon(const uint32_t summon) {
+  const std::span<uint32_t> held =
+      std::span(exchange_summons_).first(exchange_summon_count_);
+  const auto found = std::ranges::find(held, summon);
+  if (found == held.end()) {
+    return false;
+  }
+  *found = held.back();
+  --exchange_summon_count_;
+  return true;
 }
 
 MobStatFlags Mob::SetBurned(const BurnedInfo& burn) {

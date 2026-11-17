@@ -1,4 +1,4 @@
 --!strict
 local zakum = require("lib/zakum")
 
-zakum.leaveAltar(npc, user)
+zakum.boss:leave(npc, user)

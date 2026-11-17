@@ -44,31 +44,6 @@ inline constexpr ZakumVariant kChaosZakum{
     .arms = {8800103, 8800104, 8800105, 8800106, 8800107, 8800108, 8800109,
              8800110}};
 
-inline constexpr std::array kZakumVariants{kEasyZakum, kNormalZakum,
-                                           kChaosZakum};
-
-[[nodiscard]] constexpr const ZakumVariant* FindZakumByBody(
-    const int32_t template_id) {
-  for (const ZakumVariant& variant : kZakumVariants) {
-    if (template_id == variant.first_body ||
-        template_id == variant.second_body ||
-        template_id == variant.last_body) {
-      return &variant;
-    }
-  }
-  return nullptr;
 }
 
-[[nodiscard]] constexpr const ZakumVariant* FindZakumByAltar(
-    const int32_t field_id) {
-  for (const ZakumVariant& variant : kZakumVariants) {
-    if (field_id == variant.altar_field) {
-      return &variant;
-    }
-  }
-  return nullptr;
-}
-
-}  // namespace lonems::game::mob
-
-#endif  // LONEMS_GAME_MOB_BEHAVIOR_ZAKUM_H_
+#endif

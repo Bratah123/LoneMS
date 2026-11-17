@@ -66,6 +66,7 @@
 #include "game/field/field.h"
 #include "game/field/field_config.h"
 #include "game/field/field_data.h"
+#include "game/field/field_instance.h"
 #include "game/field/pool/summoned_pool.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
@@ -343,6 +344,7 @@ void User::OnEnterField(game::field::Field& field, const uint32_t field_id,
   AdvanceFieldKey();
   last_shared_field_ = field_id;
   state_ = UserState::kInField;
+  death_count_ui_ = {};
   // Every field builds a new CUserLocal, whose ctor reads the farm list again
   farm_potential_time_ = util::NowUnixMillis();
   // The CUserLocal ctor 0x152FB97 clears +0xBC38
@@ -1227,16 +1229,73 @@ bool User::IncPop(const int32_t delta, const bool show_message) {
   return true;
 }
 
-void User::IncHp(const int32_t delta) {
+void User::IncHp(const int32_t delta, const HpRecoveryKind kind) {
+  const bool heal = delta > 0 && !dead();
+  const int32_t applied = heal ? UndeadHpDelta(delta, kind) : delta;
+  const bool died = ChangeHp(applied);
+  if (heal && applied < 0) {
+    ShowUndeadHeal(applied);
+  }
+  if (died) {
+    Die(DeathHpSend::kAfterDeathCounted);
+  }
+}
+
+bool User::ChangeHp(const int32_t delta) {
   CharacterStat& stat = character_data_->mutable_character_stat();
+  const int32_t before = stat.hp;
   const auto hp = static_cast<int32_t>(
-      std::clamp<int64_t>(int64_t{stat.hp} + delta, 0, basic_stat_.mhp));
-  if (hp == stat.hp) {
-    return;
+      std::clamp<int64_t>(int64_t{before} + delta, 0, basic_stat_.mhp));
+  if (hp == before) {
+    return false;
   }
   stat.hp = hp;
   MarkDirty();
-  SendStatChanged(cs::kHp);
+  const bool died = before > 0 && hp == 0;
+  if (!died) {
+    SendStatChanged(cs::kHp);
+  }
+  return died;
+}
+
+int32_t User::UndeadHpDelta(const int32_t heal,
+                            const HpRecoveryKind kind) const {
+  const game::stat::TemporaryStatEntry* undead =
+      temporary_stats_.Get(game::stat::CharacterTemporaryStat::kUndead);
+  if (heal <= 0 || undead == nullptr || undead->value == 0 ||
+      !game::mob::IsMobDiseaseActive(
+          temporary_stats_, game::stat::CharacterTemporaryStat::kUndead,
+          std::chrono::steady_clock::now())) {
+    return heal;
+  }
+  const int64_t n = undead->value;
+  int64_t delta = 0;
+  if (n < 0) {
+    delta = -(int64_t{heal} * -n / util::kPercent);
+  } else if (kind == HpRecoveryKind::kHealSkill) {
+    delta = -int64_t{heal};
+  } else {
+    delta = heal - (int64_t{heal} * std::min(n, util::kPercent) /
+                    util::kPercent);
+  }
+  const int64_t most_taken =
+      std::max<int64_t>(character_data_->character_stat().hp - 1, 0);
+  return static_cast<int32_t>(std::max(delta, -most_taken));
+}
+
+void User::ShowUndeadHeal(const int32_t delta) {
+  util::LogDebug("[User] {} healed while undead: {} HP", character_id_, delta);
+  socket_->SendPacket(net::packets::user::UserEffectLocalIncDecHpEx(delta));
+  if (field_ != nullptr) {
+    field_->user_pool().BroadcastCoalesced(
+        net::packets::user::UserEffectRemoteIncDecHpEx(character_id_, delta),
+        this);
+  }
+}
+
+bool User::IsVampDeath(const std::chrono::steady_clock::time_point now) const {
+  return game::mob::IsMobDiseaseActive(
+      temporary_stats_, game::stat::CharacterTemporaryStat::kVampDeath, now);
 }
 
 void User::IncMp(const int32_t delta) {
@@ -1296,6 +1355,9 @@ void User::ApplyClientHpMp(const int32_t hp, const int32_t mp) {
   MarkDirty();
   if (stat.hp != old_hp) {
     SendPartyHP();
+  }
+  if (old_hp > 0 && stat.hp == 0) {
+    Die(DeathHpSend::kClientAlreadyKnows);
   }
 }
 
@@ -1758,7 +1820,7 @@ bool TakeRecoveryTick(std::chrono::steady_clock::time_point& ready,
 void User::OnStatChangeRequest(
     const int32_t hp, const int32_t mp, const uint8_t option,
     const std::chrono::steady_clock::time_point now) {
-  CharacterStat& stat = character_data_->mutable_character_stat();
+  const CharacterStat& stat = character_data_->character_stat();
   const bool sitting =
       option ==
       static_cast<uint8_t>(std::to_underlying(StatChangeOption::kSitting));
@@ -1779,17 +1841,11 @@ void User::OnStatChangeRequest(
                         now)) {
     return;
   }
-  const uint64_t flag = hp > 0 ? cs::kHp : cs::kMp;
-  int32_t& current = hp > 0 ? stat.hp : stat.mp;
-  const int32_t maximum = hp > 0 ? basic_stat_.mhp : basic_stat_.mmp;
-  const auto healed = static_cast<int32_t>(std::clamp<int64_t>(
-      int64_t{current} + std::max(hp, mp), 0, std::max(maximum, 0)));
-  if (healed == current) {
-    return;
+  if (hp > 0) {
+    IncHp(hp);
+  } else {
+    IncMp(mp);
   }
-  current = healed;
-  MarkDirty();
-  SendStatChanged(flag);
 }
 
 void User::OnDotHealRequest(const uint64_t flag, const uint32_t units,
@@ -2621,10 +2677,10 @@ std::optional<game::field::TransferTarget> User::OnSkillUseRequest(
   if (field_ == nullptr || stat.hp <= 0) {
     return refuse("not alive in a field");
   }
-  // The client sends no skill while sealed or stunned
   for (const game::stat::CharacterTemporaryStat disease :
        {game::stat::CharacterTemporaryStat::kSeal,
-        game::stat::CharacterTemporaryStat::kStun}) {
+        game::stat::CharacterTemporaryStat::kStun,
+        game::stat::CharacterTemporaryStat::kVampDeath}) {
     const bool exempt = game::skill::IsSealExemptSkill(request.skill_id) ||
                         (disease == game::stat::CharacterTemporaryStat::kSeal &&
                          game::skill::IsSealOnlyExemptSkill(request.skill_id));
@@ -3344,7 +3400,7 @@ void User::ApplyPartyHeal(const wz::SkillEntry& skill, const int32_t level,
     const int64_t amount =
         int64_t{target.basic_stat_.mhp} * percent / kPercentScale;
     if (amount > 0) {
-      target.IncHp(static_cast<int32_t>(amount));
+      target.IncHp(static_cast<int32_t>(amount), HpRecoveryKind::kHealSkill);
     }
   };
   heal(*this);
@@ -3442,9 +3498,10 @@ void User::OnSkillUseTick(const wz::SkillEntry& skill,
   }
   for (const game::stat::CharacterTemporaryStat disease :
        {game::stat::CharacterTemporaryStat::kSeal,
-        game::stat::CharacterTemporaryStat::kStun}) {
+        game::stat::CharacterTemporaryStat::kStun,
+        game::stat::CharacterTemporaryStat::kVampDeath}) {
     if (game::mob::IsMobDiseaseActive(temporary_stats_, disease, now)) {
-      end("sealed or stunned");
+      end("sealed, stunned or trapped by VampDeath");
       return;
     }
   }
@@ -6270,6 +6327,10 @@ void User::OnStatChangeItemUseRequest(
     refuse("potions stopped by a mob skill");
     return;
   }
+  if (IsVampDeath(now)) {
+    refuse("trapped by VampDeath");
+    return;
+  }
   if (field_ != nullptr) {
     const wz::FieldTemplate& field_template = field_->field_template();
     if ((static_cast<uint32_t>(field_template.field_limit()) &
@@ -8304,10 +8365,14 @@ void User::OnAttack(const game::combat::AttackRequest& request,
                   character_id_);
     return;
   }
-  // The client cannot attack while a mob skill freezes it
   if (game::mob::IsMobDiseaseActive(
           temporary_stats_, game::stat::CharacterTemporaryStat::kFrozen, now)) {
     util::LogDebug("[User] {} attack refused: frozen by a mob skill",
+                   character_id_);
+    return;
+  }
+  if (IsVampDeath(now)) {
+    util::LogDebug("[User] {} attack refused: trapped by VampDeath",
                    character_id_);
     return;
   }
@@ -9467,9 +9532,9 @@ void User::OnHit(const int32_t damage, const int32_t power_transfer,
     return;
   }
   IncHp(-taken);
-  if (!dead()) {
-    return;
-  }
+}
+
+void User::Die(const DeathHpSend hp_send) {
   keydown_hold_.reset();
   death_protection_ = {};
   const CharacterStat& stat = character_data_->character_stat();
@@ -9499,9 +9564,25 @@ void User::OnHit(const int32_t damage, const int32_t power_transfer,
   util::LogInfo("[User] {} died in field {} and lost {} EXP", character_id_,
                 stat.pos_map, exp_loss);
   PlayAndroidAction(game::constants::AndroidActionSet::kDead);
+  OnDied();
+  if (hp_send == DeathHpSend::kAfterDeathCounted) {
+    SendStatChanged(cs::kHp);
+  }
   game::job::RunJobEvent(*this, game::job::JobEvent::kDeath, {});
   game::skill::SkillEventData death;
   game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kDeath, death);
+  ReturnIfRevivedWithoutLives();
+}
+
+void User::ReturnIfRevivedWithoutLives() {
+  if (dead() || field_ == nullptr || field_->instance() == nullptr ||
+      !field_->instance()->IsOutOfLivesIn(character_id_, field_->field_id())) {
+    return;
+  }
+  util::LogInfo(
+      "[User] {} revived in lives field {} with no lives left, sent back",
+      character_id_, field_->field_id());
+  field_->QueueDeathReturn(*this);
 }
 
 int32_t User::OnCounterHit(const int32_t counter) {
@@ -9517,6 +9598,12 @@ int32_t User::OnCounterHit(const int32_t counter) {
 }
 
 bool User::dead() const { return character_data_->character_stat().hp <= 0; }
+
+void User::OnDied() {
+  if (field_ != nullptr) {
+    field_->OnUserDied(*this);
+  }
+}
 
 // CWvsContext::OnRevive 0x16CDC10 clears the client's buffs on the SetField
 void User::Revive() {
@@ -9584,10 +9671,33 @@ bool User::SpendSafetyCharm(const int64_t now) {
   return true;
 }
 
+bool User::IsUpgradeTombAllowedHere() const {
+  if (field_ == nullptr || !game::revive::IsUpgradeTombUsableField(
+                               field_->field_template().field_type(),
+                               field_->field_id())) {
+    return false;
+  }
+  const game::field::FieldInstance* instance = field_->instance();
+  const game::revive::UpgradeTombDeathCount death_count{
+      .death_count_info_open =
+          death_count_ui_.kind == DeathCountUiKind::kDeathCountInfo,
+      .remain_life_open = death_count_ui_.kind == DeathCountUiKind::kRemainLife,
+      .remain_life_deaths = death_count_ui_.value,
+      .out_of_lives = instance != nullptr &&
+                      instance->IsOutOfLivesIn(character_id_,
+                                               field_->field_id())};
+  if (const std::optional<std::string_view> refused =
+          game::revive::FindDeathCountUpgradeTombRefusal(
+              death_count, field_->field_template().field_type())) {
+    util::LogInfo("[User] {} Wheel of Destiny refused in field {}: {}",
+                  character_id_, field_->field_id(), *refused);
+    return false;
+  }
+  return true;
+}
+
 bool User::UseUpgradeTomb() {
-  if (!dead() || field_ == nullptr ||
-      !game::revive::IsUpgradeTombUsableField(
-          field_->field_template().field_type(), field_->field_id())) {
+  if (!dead() || !IsUpgradeTombAllowedHere()) {
     return false;
   }
   const int64_t now = util::NowUnixMillis();
@@ -9660,9 +9770,9 @@ void User::OnUpgradeTombEffectRequest(const int32_t item_id,
                                       [[maybe_unused]] const int32_t y) {
   if (!dead() || field_ == nullptr || death_protection_.upgrade_tomb_shown ||
       item_id != game::revive::kUpgradeTombItemId ||
-      !game::revive::IsUpgradeTombUsableField(
-          field_->field_template().field_type(), field_->field_id()) ||
+      !IsUpgradeTombAllowedHere() ||
       !game::revive::FindUpgradeTomb(*character_data_, util::NowUnixMillis())) {
+
     util::LogInfo("[User] {} tomb effect of item {} not relayed", character_id_,
                   item_id);
     return;
@@ -12142,6 +12252,11 @@ void User::OnSkillPrepareRequest(
     const game::combat::SkillPrepareRequest& request,
     const std::chrono::steady_clock::time_point now) {
   if (field_ == nullptr || dead()) {
+    return;
+  }
+  if (IsVampDeath(now)) {
+    util::LogDebug("[User] {} prepare {} refused: trapped by VampDeath",
+                   character_id_, request.skill_id);
     return;
   }
   if (const std::optional<std::string_view> refused =

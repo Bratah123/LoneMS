@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <string_view>
 
 namespace lonems::game::character {
 class CharacterData;
@@ -66,6 +67,16 @@ struct HeldItem {
 // is_upgradetomb_usable_field 0x63E390 and CUIRevive::OnCreate's checks
 [[nodiscard]] bool IsUpgradeTombUsableField(int32_t field_type,
                                             int32_t field_id);
+
+struct UpgradeTombDeathCount {
+  bool death_count_info_open = false;
+  bool remain_life_open = false;
+  int32_t remain_life_deaths = 0;
+  bool out_of_lives = false;
+};
+
+[[nodiscard]] std::optional<std::string_view> FindDeathCountUpgradeTombRefusal(
+    const UpgradeTombDeathCount& death_count, int32_t field_type);
 
 }  // namespace lonems::game::revive
 

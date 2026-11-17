@@ -10,11 +10,13 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 
 #include "game/field/encounter/encounter.h"
 #include "game/field/field_state.h"
+#include "game/field/instance_lives.h"
 #include "game/field/object_slots.h"
 #include "game/field/party_quest/party_quest.h"
 #include "util/rng.h"
@@ -173,6 +175,7 @@ class FieldInstanceOwner {
   virtual std::optional<std::string> ExitCheck(FieldInstance& instance,
                                                int32_t stage,
                                                uint32_t character_id);
+  virtual void OnLivesGone(FieldInstance& instance);
 };
 
 struct FieldInstanceConfig {
@@ -189,6 +192,8 @@ struct FieldInstanceConfig {
   // Set for a party quest event: the instance runs a PartyQuestRun
   std::shared_ptr<const PartyQuestDefinition> party_quest;
   PartyQuestStart party_quest_start;
+  std::optional<InstanceLivesConfig> lives;
+  std::vector<std::pair<std::string, int64_t>> encounter_params;
 };
 
 // A warp a hook asked for, run by the manager after the hook returns
@@ -234,6 +239,8 @@ class FieldInstance {
   [[nodiscard]] const boss::BossEntryGroup* boss_entry() const {
     return config_.boss_entry;
   }
+  [[nodiscard]] std::optional<int64_t> EncounterParam(
+      std::string_view key) const;
   [[nodiscard]] FieldInstanceOwner* owner() const { return owner_.get(); }
   [[nodiscard]] FieldManager& manager() const { return *manager_; }
   [[nodiscard]] FieldClock::time_point created() const { return created_; }
@@ -278,6 +285,15 @@ class FieldInstance {
   [[nodiscard]] PartyQuestRun* party_quest() const {
     return party_quest_.get();
   }
+  void OnUserDied(const user::User& user, int32_t field_id);
+  [[nodiscard]] const InstanceLives* lives() const {
+    return lives_ ? &*lives_ : nullptr;
+  }
+  [[nodiscard]] bool IsLivesField(int32_t field_id) const;
+  [[nodiscard]] bool IsOutOfLivesIn(uint32_t character_id,
+                                    int32_t field_id) const;
+  [[nodiscard]] int32_t LivesLeft(uint32_t character_id) const;
+  [[nodiscard]] int32_t Deaths(uint32_t character_id) const;
 
   // Replaces a timer of the same name. False when the timer list is full
   bool SetTimer(std::string_view name, std::chrono::milliseconds delay,
@@ -342,6 +358,9 @@ class FieldInstance {
                      FieldClock::time_point now);
   void CallOwner(const FieldInstanceEvent& event);
   void DrainEvents(FieldClock::time_point now);
+  void CheckLivesGone();
+  void CountLivesDeath(InstanceLives& lives, uint32_t character_id,
+                       int32_t field_id);
   void RunWarps(FieldClock::time_point now);
   void Close(Ending& ending, FieldClock::time_point now);
   void ApplyEncounterAction(const EncounterActionBody& action,
@@ -376,6 +395,9 @@ class FieldInstance {
   std::unique_ptr<Encounter> encounter_;
   EncounterActionQueue encounter_actions_;
   bool draining_encounter_ = false;
+  std::optional<InstanceLives> lives_;
+  bool lives_check_pending_ = false;
+  bool lives_gone_ = false;
 };
 
 }  // namespace lonems::game::field

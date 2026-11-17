@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 
 namespace lonems::game::constants {
 
@@ -98,6 +99,13 @@ inline constexpr size_t kMaxQueuedEncounterActions = 64;
 
 // Encounter actions one drain applies
 inline constexpr size_t kMaxEncounterActionsPerDrain = 256;
+
+inline constexpr size_t kMaxVampDeathBindings = 8;
+inline constexpr size_t kMaxExchangeSummons = 16;
+inline constexpr int32_t kMaxVampDeathGaugeMillis =
+    std::numeric_limits<int16_t>::max();
+inline constexpr size_t kMaxExchangeSleepersPerTick = 16;
+inline constexpr size_t kMaxBuffStageMobsPerDeath = 32;
 
 }  // namespace lonems::game::constants
 

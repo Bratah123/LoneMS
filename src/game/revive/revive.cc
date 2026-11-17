@@ -4,10 +4,12 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <string_view>
 #include <utility>
 #include <variant>
 
 #include "game/character/character_data.h"
+#include "game/constants/boss_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
 
@@ -34,7 +36,6 @@ struct FieldIdRange {
   int32_t last = 0;
 };
 
-// 0x63E390's field ids, then CUIRevive::OnCreate's 6898986xx and 262031300
 constexpr auto kNoUpgradeTombFields = std::to_array<FieldIdRange>({
     {.first = 900000000, .last = 999999999},
     {.first = 200090000, .last = 200090999},
@@ -48,7 +49,6 @@ constexpr auto kNoUpgradeTombFields = std::to_array<FieldIdRange>({
     {.first = 301050200, .last = 301050209},
     {.first = 301050300, .last = 301050304},
     {.first = 689898600, .last = 689898699},
-    {.first = 262031300, .last = 262031300},
 });
 
 bool IsExpired(const item::ItemSlotBase& base, const int64_t now) {
@@ -129,6 +129,23 @@ bool IsUpgradeTombUsableField(const int32_t field_type,
       kNoUpgradeTombFields, [field_id](const FieldIdRange& range) {
         return field_id >= range.first && field_id <= range.last;
       });
+}
+
+std::optional<std::string_view> FindDeathCountUpgradeTombRefusal(
+    const UpgradeTombDeathCount& death_count, const int32_t field_type) {
+  if (death_count.death_count_info_open) {
+    return "the death count window offers only OK";
+  }
+  if (death_count.remain_life_open &&
+      field_type == constants::kRemainLifeType45FieldType &&
+      death_count.remain_life_deaths ==
+          constants::kRemainLifeNoWheelDeathCount) {
+    return "the remaining lives window hides the Wheel at this death count";
+  }
+  if (death_count.out_of_lives) {
+    return "no lives left in this field";
+  }
+  return std::nullopt;
 }
 
 }  // namespace lonems::game::revive

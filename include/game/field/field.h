@@ -172,6 +172,15 @@ struct DeadMob {
   mob::EliteType elite_type = mob::EliteType::kNone;
 };
 
+struct VampDeathBinding {
+  uint32_t character_id = 0;
+  ObjectId chalice = 0;
+  ObjectId caster = 0;
+  int32_t level = 0;
+  int64_t heal = 0;
+  FieldClock::time_point deadline;
+};
+
 // Client CField
 class Field {
  public:
@@ -406,12 +415,18 @@ class Field {
                       FieldClock::time_point now);
   // CP 85 target 0 from a dead user: the return field, at a start point
   [[nodiscard]] TransferTarget DeathReturnTarget(const user::User& user) const;
+  void OnUserDied(user::User& user);
+  void QueueDeathReturn(const user::User& user);
   // A Respawn Token revive: this field and copy, the nearest start point
   [[nodiscard]] TransferTarget UpgradeTombReviveTarget(
       const user::User& user) const;
   // A mob skill disease after its prop and resist rolls. False if it missed
   bool ApplyMobDisease(user::User& user, int32_t skill, int32_t level,
                        FieldClock::time_point now);
+  [[nodiscard]] std::span<const VampDeathBinding> vamp_death_bindings() const {
+    return std::span(vamp_death_bindings_).first(vamp_death_binding_count_);
+  }
+  size_t ReleaseVampDeathBindings(FieldClock::time_point now);
   // CP 127: queues the warp the touched mob's Mob.wz ban gives, false for none
   bool OnUserBanMapByMob(const user::User& user, int32_t template_id);
   // The warps mob skills and behaviors queued, which the manager runs
@@ -628,8 +643,37 @@ class Field {
                   int64_t max_hp, uint32_t last_hitter, int32_t reward_bonus_r);
   // The instance's encounter while it runs, else null
   [[nodiscard]] Encounter* running_encounter() const;
-  // The plan's summons on the floor under each point. How many entered
-  size_t SpawnSummons(ObjectId caster, const mob::MobSkillPlan& plan);
+  size_t SpawnSummons(ObjectId caster, const mob::MobSkillPlan& plan,
+                      std::span<ObjectId> spawned_ids = {});
+  void RemoveMobFromPool(ObjectId mob_id, mob::MobLeaveType leave,
+                         FieldClock::time_point now);
+  void SleepForExchangeSummons(ObjectId caster,
+                               std::span<const ObjectId> summons,
+                               FieldClock::time_point now);
+  void ReleaseExchangeSummon(const mob::Mob& summon,
+                             FieldClock::time_point now);
+  void WakeStaleExchangeSleepers(FieldClock::time_point now);
+  void CountMobBuffStageDeath(FieldClock::time_point now);
+  void RefreshMobBuffStage(ObjectId mob_id, FieldClock::time_point now);
+  void RefreshMobHpBandBuffStage(const mob::Mob& mob,
+                                 FieldClock::time_point now);
+  [[nodiscard]] bool MobDiseaseLands(user::User& user, int32_t skill,
+                                     int32_t level,
+                                     const wz::MobSkillLevelData& data,
+                                     stat::CharacterTemporaryStat stat);
+  bool ApplyMobVampDeath(user::User& user, ObjectId caster, int32_t level,
+                         const wz::MobSkillLevelData& data,
+                         FieldClock::time_point now);
+  bool ApplyMobMagnet(user::User& user, const mob::MobSkillCast& cast,
+                      const wz::MobSkillLevelData& data,
+                      FieldClock::time_point now);
+  [[nodiscard]] const VampDeathBinding* FindVampDeathBinding(
+      uint32_t character_id) const;
+  bool EraseVampDeathBinding(uint32_t character_id);
+  void FreeVampDeathUser(const VampDeathBinding& binding);
+  void ReleaseVampDeath(uint32_t character_id, FieldClock::time_point now);
+  void FreeVampDeathByChalice(ObjectId chalice);
+  void UpdateVampDeathBindings(FieldClock::time_point now);
   // Mob.wz afterDead summon slots of a mob that is dying
   void ApplyAfterDeadSkills(const mob::Mob& mob);
   // removeAfter or selfDestruction/removeAfter came due
@@ -728,6 +772,10 @@ class Field {
     int32_t state = 0;
   };
   std::vector<ObjectState> object_states_;
+  std::array<VampDeathBinding, constants::kMaxVampDeathBindings>
+      vamp_death_bindings_{};
+  size_t vamp_death_binding_count_ = 0;
+  size_t exchange_sleepers_ = 0;
 };
 
 }  // namespace lonems::game::field

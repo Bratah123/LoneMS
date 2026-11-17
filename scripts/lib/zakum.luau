@@ -9,70 +9,95 @@ zakum.npc = {
 	amon = 2030010,
 }
 
-zakum.item = {
-	eyeOfFire = 4001017,
-	eyeOfFireChunk = 4001796,
-}
-
-export type Mode = {
-	name: string,
-	event: string,
-	entrance: number,
-	altar: number,
-	minLevel: number,
-	offering: number,
-}
+local BOSS_GROUP = "zakum"
+local ENTRANCE_SPAWN_PORTAL = "sp"
+local ARM_COUNT = 8
 
 zakum.mode = {
 	easy = {
-		name = "Easy",
+		key = "easy",
+		label = "Easy Zakum",
 		event = "zakum_easy",
+		difficulty = 0,
+		fields = { 280030200 },
 		entrance = 211042402,
-		altar = 280030200,
-		minLevel = 50,
-		offering = zakum.item.eyeOfFireChunk,
-	} :: Mode,
+		encounter = {
+			firstBody = 8800020,
+			secondBody = 8800021,
+			lastBody = 8800022,
+			firstArm = 8800023,
+			armCount = ARM_COUNT,
+		},
+	} :: boss.Mode,
 	normal = {
-		name = "Normal",
+		key = "normal",
+		label = "Normal Zakum",
 		event = "zakum",
+		difficulty = 1,
+		fields = { 280030100 },
 		entrance = 211042400,
-		altar = 280030100,
-		minLevel = 90,
-		offering = zakum.item.eyeOfFire,
-	} :: Mode,
+		encounter = {
+			firstBody = 8800000,
+			secondBody = 8800001,
+			lastBody = 8800002,
+			firstArm = 8800003,
+			armCount = ARM_COUNT,
+		},
+	} :: boss.Mode,
 	chaos = {
-		name = "Chaos",
+		key = "chaos",
+		label = "Chaos Zakum",
 		event = "zakum_chaos",
+		difficulty = 3,
+		fields = { 280030000 },
 		entrance = 211042401,
-		altar = 280030000,
-		minLevel = 90,
-		offering = zakum.item.eyeOfFire,
-	} :: Mode,
+		encounter = {
+			firstBody = 8800100,
+			secondBody = 8800101,
+			lastBody = 8800102,
+			firstArm = 8800103,
+			armCount = ARM_COUNT,
+		},
+	} :: boss.Mode,
 }
 
-local modes: { Mode } = { zakum.mode.easy, zakum.mode.normal, zakum.mode.chaos }
+local modes: { boss.Mode } = { zakum.mode.easy, zakum.mode.normal, zakum.mode.chaos }
 zakum.modes = modes
 
-local ENTRANCE_SPAWN_PORTAL = "sp"
-local FIGHT_SECONDS = 60 * 60
-local LOOT_SECONDS = 2 * 60
--- kZakumSummonSignal in game/constants/boss_constants.h
-local SUMMON_SIGNAL = 1
-
-function zakum.modeByEntrance(fieldId: number): Mode?
-	for _, mode in zakum.modes do
-		if mode.entrance == fieldId then
-			return mode
-		end
-	end
-	return nil
+local function offeringOf(mode: boss.Mode): number
+	return bossGradeReqItem(BOSS_GROUP, mode.difficulty)
 end
+
+local function minLevelOf(mode: boss.Mode): number
+	return bossGradeMinLevel(BOSS_GROUP, mode.difficulty)
+end
+
+zakum.boss = boss.define({
+	group = BOSS_GROUP,
+	modes = modes,
+	pickMode = "entrance",
+	text = {
+		notLeader = "You must form a party to challenge Zakum. Only the party leader may lead it into the altar.",
+		noMode = "Talk to me if you wish to challenge Zakum.",
+		confirm = function(mode: boss.Mode): string
+			return `Will your party enter the altar of #b{mode.label}#k? Your whole party will come along.\r\nSomeone must offer #b#t{offeringOf(mode)}##k on the altar to summon it.`
+		end,
+		leave = "Do you want to leave the altar? You will have to start over to come back.",
+		stay = "It won't get any easier up ahead...",
+	},
+	exit = "forcedReturn",
+	exitPortal = ENTRANCE_SPAWN_PORTAL,
+	fightSeconds = 60 * 60,
+	afterClear = "loot",
+	lootSeconds = 2 * 60,
+	startOn = "enter",
+})
 
 function zakum.offeringLevel(itemId: number): number
 	local level = math.huge
 	for _, mode in zakum.modes do
-		if mode.offering == itemId then
-			level = math.min(level, mode.minLevel)
+		if offeringOf(mode) == itemId then
+			level = math.min(level, minLevelOf(mode))
 		end
 	end
 	return level
@@ -81,7 +106,7 @@ end
 local function modeChoices(): { string }
 	local choices = {}
 	for _, mode in zakum.modes do
-		table.insert(choices, `#b{mode.name} Zakum#k (Lv. {mode.minLevel}+)`)
+		table.insert(choices, `#b{mode.label}#k (Lv. {minLevelOf(mode)}+)`)
 	end
 	return choices
 end
@@ -93,11 +118,16 @@ function zakum.enterGate(user: User)
 	if mode == nil then
 		return
 	end
-	if user.level < mode.minLevel then
-		adobis:sayOk(`You must be at least level {mode.minLevel} to face {mode.name} Zakum.`)
+	local entrance = mode.entrance
+	if entrance == nil then
 		return
 	end
-	user:warp(mode.entrance, ENTRANCE_SPAWN_PORTAL)
+	local minLevel = minLevelOf(mode)
+	if user.level < minLevel then
+		adobis:sayOk(`You must be at least level {minLevel} to face {mode.label}.`)
+		return
+	end
+	user:warp(entrance, ENTRANCE_SPAWN_PORTAL)
 end
 
 function zakum.giveOffering(npc: Npc, user: User, itemId: number)
@@ -119,71 +149,21 @@ function zakum.giveOffering(npc: Npc, user: User, itemId: number)
 end
 
 function zakum.talkAtDoor(npc: Npc, user: User)
+	local eyeOfFire = offeringOf(zakum.mode.normal)
+	local eyeOfFireChunk = offeringOf(zakum.mode.easy)
 	local choice = npc:askMenu("In the deepest part of Zakum Dungeon rests the strongest of foes. Is there anyone who dares challenge Zakum?", {
-		`I need #b#t{zakum.item.eyeOfFire}##k for Normal or Chaos Zakum.`,
-		`I need #b#t{zakum.item.eyeOfFireChunk}##k for Easy Zakum.`,
+		`I need #b#t{eyeOfFire}##k for Normal or Chaos Zakum.`,
+		`I need #b#t{eyeOfFireChunk}##k for Easy Zakum.`,
 		"How do I challenge Zakum?",
 	})
 	if choice == 0 then
-		zakum.giveOffering(npc, user, zakum.item.eyeOfFire)
+		zakum.giveOffering(npc, user, eyeOfFire)
 	elseif choice == 1 then
-		zakum.giveOffering(npc, user, zakum.item.eyeOfFireChunk)
+		zakum.giveOffering(npc, user, eyeOfFireChunk)
 	else
 		npc:sayNext("Pass through the door beside me and pick the altar you are ready for. Inside, gather your party and have the party leader talk to me.")
-		npc:sayOk(`Once you stand on the altar, drop #b#t{zakum.item.eyeOfFire}##k on it, or #b#t{zakum.item.eyeOfFireChunk}##k for Easy Zakum, and Zakum will rise. Its body cannot be hurt while any of its arms remain.`)
+		npc:sayOk(`Once you stand on the altar, drop #b#t{eyeOfFire}##k on it, or #b#t{eyeOfFireChunk}##k for Easy Zakum, and Zakum will rise. Its body cannot be hurt while any of its arms remain.`)
 	end
-end
-
-function zakum.acceptParty(npc: Npc, user: User)
-	local mode = zakum.modeByEntrance(user.fieldId)
-	if mode == nil then
-		npc:sayOk("Talk to me if you wish to challenge Zakum.")
-		return
-	end
-	if not user.partyLeader then
-		npc:sayOk("You must form a party to challenge Zakum. Only the party leader may lead it into the altar.")
-		return
-	end
-	if not boss.checkEntry(npc, user, "zakum") then
-		return
-	end
-	if not npc:askYesNo(`Will your party enter the altar of #b{mode.name} Zakum#k? Your whole party will come along.\r\nSomeone must offer #b#t{mode.offering}##k on the altar to summon it.`) then
-		npc:sayOk("Come back when your party is ready.")
-		return
-	end
-	user:createInstance(mode.event, nil, true)
-end
-
-function zakum.leaveAltar(npc: Npc, user: User)
-	if not npc:askYesNo("Do you want to leave the altar? You will have to start over to come back.") then
-		npc:sayOk("It won't get any easier up ahead...")
-		return
-	end
-	user:warp(user.field.forcedReturn, ENTRANCE_SPAWN_PORTAL)
-end
-
-function zakum.summon(user: User, reactor: Reactor)
-	if not user.field:signalEncounter(SUMMON_SIGNAL) then
-		log(`{user.name} made offering {reactor.id} in field {user.fieldId} with no Zakum to summon`)
-	end
-end
-
-function zakum.event(mode: Mode)
-	return {
-		fields = { mode.altar },
-		bossEntry = "zakum",
-		timeLimit = FIGHT_SECONDS,
-		onEnter = function(instance: Instance, user: User, fieldId: number)
-			instance:startEncounter()
-		end,
-		onEncounterEnd = function(instance: Instance, result: string)
-			if result == "cleared" then
-				instance:setTimeLimit(LOOT_SECONDS)
-			else
-				instance:finish()
-			end
-		end,
-	}
 end
 
 return zakum

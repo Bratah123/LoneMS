@@ -1,4 +1,4 @@
 --!strict
 local horntail = require("lib/horntail")
 
-return horntail.event(horntail.mode.easy)
+return horntail.boss:event(horntail.mode.easy)

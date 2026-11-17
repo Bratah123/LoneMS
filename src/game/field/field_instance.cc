@@ -21,10 +21,16 @@
 #include "game/field/field_config.h"
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
+#include "game/field/instance_lives.h"
+#include "game/field/pool/npc_pool.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
+#include "game/npc/npc.h"
 #include "net/packet.h"
 #include "net/packets/field/field_packet.h"
+#include "net/packets/field/npc_pool_packet.h"
+#include "net/packets/user/user_packet.h"
+#include "net/packets/wvs_context/wvs_context_packet.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/scope_exit.h"
@@ -34,17 +40,54 @@ namespace lonems::game::field {
 
 namespace {
 
-// Events and warps one instance holds before the oldest ones are dropped
 constexpr size_t kMaxQueuedInstanceEvents = 4096;
 constexpr size_t kMaxQueuedInstanceWarps = 256;
 
 net::OutPacket EncounterEffectPacket(const EncounterEffect& effect) {
-  if (const auto* tremble = std::get_if<EncounterTremble>(&effect)) {
-    return net::packets::field::FieldEffectTremble(
-        tremble->heavy, tremble->delay_ms, tremble->force);
+  return std::visit(
+      []<typename T>(const T& body) -> net::OutPacket {
+        if constexpr (std::is_same_v<T, EncounterTremble>) {
+          return net::packets::field::FieldEffectTremble(
+              body.heavy, body.delay_ms, body.force);
+        } else if constexpr (std::is_same_v<T, EncounterBgm>) {
+          return net::packets::field::FieldEffectChangeBgm(body.path,
+                                                           body.start_ms);
+        } else if constexpr (std::is_same_v<T, EncounterScreen>) {
+          return net::packets::field::FieldEffectScreen(body.path);
+        } else if constexpr (std::is_same_v<T, EncounterSound>) {
+          return net::packets::field::FieldEffectSound(body.path);
+        } else {
+          static_assert(std::is_same_v<T, EncounterBlind>);
+          return net::packets::field::FieldEffectBlind(body.blind);
+        }
+      },
+      effect);
+}
+
+[[nodiscard]] bool EncounterNoticeBuildable(const EncounterNotice& notice) {
+  const auto* closing = std::get_if<EncounterClosingNotice>(&notice);
+  return closing == nullptr || closing->build != nullptr;
+}
+
+net::OutPacket EncounterNoticePacket(const EncounterFieldNotice& notice) {
+  if (const auto* closing =
+          std::get_if<EncounterClosingNotice>(&notice.notice)) {
+    return closing->build(notice.kind, notice.minutes);
   }
-  const auto& bgm = std::get<EncounterBgm>(effect);
-  return net::packets::field::FieldEffectChangeBgm(bgm.path, bgm.start_ms);
+  if (const auto* progress =
+          std::get_if<EncounterProgressNotice>(&notice.notice)) {
+    return net::packets::wvs_context::ScriptProgressMessage(progress->text);
+  }
+  const auto& text = std::get<EncounterTextNotice>(notice.notice);
+  return net::packets::user::UserChatMsg(text.type, text.text);
+}
+
+net::OutPacket EncounterFieldValuePacket(const EncounterFieldValue& value) {
+  if (const auto* number = std::get_if<int64_t>(&value.value)) {
+    return net::packets::field::FieldValue(value.key, std::to_string(*number));
+  }
+  return net::packets::field::FieldValue(
+      value.key, std::get<std::string_view>(value.value));
 }
 
 }  // namespace
@@ -106,6 +149,116 @@ std::optional<std::string> FieldInstanceOwner::ExitCheck(
   return std::nullopt;
 }
 
+void FieldInstanceOwner::OnLivesGone(FieldInstance& instance) {
+  instance.Finish(FieldInstanceEndReason::kFinished);
+}
+
+void FieldInstance::OnUserDied(const user::User& user,
+                               const int32_t field_id) {
+  const uint32_t character_id = user.character_id();
+  if (lives_ && open() && lives_->IsLivesField(field_id) &&
+      IsMember(character_id)) {
+    CountLivesDeath(*lives_, character_id, field_id);
+  }
+  Encounter* encounter = running_encounter();
+  if (encounter == nullptr) {
+    return;
+  }
+  EncounterContext context(*this, FieldClock::now());
+  encounter->OnUserDie(context, character_id, field_id);
+}
+
+void FieldInstance::CountLivesDeath(InstanceLives& lives,
+                                    const uint32_t character_id,
+                                    const int32_t field_id) {
+  lives_check_pending_ = true;
+  if (!lives.AddDeath(character_id, members_)) {
+    util::LogWarn(
+        "[Instance {}] {}: no lives row is free for character {}, the death "
+        "is not counted",
+        id_, config_.name, character_id);
+    return;
+  }
+  util::LogInfo(
+      "[Instance {}] {}: character {} died in field {}, {} of {} lives left",
+      id_, config_.name, character_id, field_id,
+      lives.LivesLeft(character_id), lives.config().count);
+  user::User* inside = FindUser(character_id);
+  if (inside != nullptr && inside->field() != nullptr &&
+      inside->field()->field_id() == field_id) {
+    lives.SendDisplay(*inside);
+  }
+}
+
+bool FieldInstance::IsLivesField(const int32_t field_id) const {
+  return lives_ && lives_->IsLivesField(field_id);
+}
+
+bool FieldInstance::IsOutOfLivesIn(const uint32_t character_id,
+                                   const int32_t field_id) const {
+  return lives_ && lives_->IsLivesField(field_id) &&
+         lives_->IsOutOfLives(character_id);
+}
+
+int32_t FieldInstance::LivesLeft(const uint32_t character_id) const {
+  return lives_ ? lives_->LivesLeft(character_id) : 0;
+}
+
+int32_t FieldInstance::Deaths(const uint32_t character_id) const {
+  return lives_ ? lives_->Deaths(character_id) : 0;
+}
+
+std::optional<int64_t> FieldInstance::EncounterParam(
+    const std::string_view key) const {
+  const auto found = std::ranges::find(
+      config_.encounter_params, key,
+      [](const std::pair<std::string, int64_t>& param) -> std::string_view {
+        return param.first;
+      });
+  if (found == config_.encounter_params.end()) {
+    return std::nullopt;
+  }
+  return found->second;
+}
+
+void FieldInstance::CheckLivesGone() {
+  if (!lives_check_pending_) {
+    return;
+  }
+  lives_check_pending_ = false;
+  if (!lives_ || lives_gone_ || !open()) {
+    return;
+  }
+  size_t members_inside = 0;
+  for (const user::User* user : users()) {
+    const uint32_t character_id = user->character_id();
+    if (!IsMember(character_id)) {
+      continue;
+    }
+    if (!lives_->IsOutOfLives(character_id)) {
+      return;
+    }
+    ++members_inside;
+  }
+  if (members_inside == 0) {
+    return;
+  }
+  lives_gone_ = true;
+  util::LogInfo("[Instance {}] {}: every member inside is out of lives", id_,
+                config_.name);
+  if (owner_ == nullptr) {
+    Finish(FieldInstanceEndReason::kFinished);
+    return;
+  }
+  try {
+    owner_->OnLivesGone(*this);
+  } catch (const std::exception& error) {
+    util::LogError("[Instance {}] {}: onLivesGone threw: {}", id_,
+                   config_.name, error.what());
+    Finish(FieldInstanceEndReason::kScriptError);
+  }
+}
+
 FieldInstance::FieldInstance(const InstanceId id, FieldInstanceConfig config,
                              const int32_t return_field,
                              std::unique_ptr<FieldInstanceOwner> owner,
@@ -126,6 +279,9 @@ FieldInstance::FieldInstance(const InstanceId id, FieldInstanceConfig config,
   }
   if (config_.time_limit) {
     SetTimeLimit(*config_.time_limit, now);
+  }
+  if (config_.lives) {
+    lives_.emplace(*config_.lives);
   }
 }
 
@@ -178,7 +334,9 @@ bool FieldInstance::AddMember(const uint32_t character_id) {
 }
 
 void FieldInstance::RemoveMember(const uint32_t character_id) {
-  std::erase(members_, character_id);
+  if (std::erase(members_, character_id) > 0 && lives_) {
+    lives_check_pending_ = true;
+  }
 }
 
 user::User* FieldInstance::FindUser(const uint32_t character_id) const {
@@ -371,6 +529,19 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
               field->user_pool().Broadcast(packet);
             }
           }
+        } else if constexpr (std::is_same_v<T, EncounterFieldValue>) {
+          const net::OutPacket packet = EncounterFieldValuePacket(body);
+          for (const std::unique_ptr<Field>& field : fields_) {
+            if (body.field_id != 0 && field->field_id() != body.field_id) {
+              continue;
+            }
+            if (body.character_id == 0) {
+              field->user_pool().Broadcast(packet);
+            } else if (user::User* user =
+                           field->user_pool().Find(body.character_id)) {
+              user->socket().SendPacket(packet);
+            }
+          }
         } else if constexpr (std::is_same_v<T, EncounterClock> ||
                              std::is_same_v<T, EncounterDestroyClock> ||
                              std::is_same_v<T, EncounterFieldNotice>) {
@@ -382,13 +553,10 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
               field->SetClock(body.seconds, now);
             } else if constexpr (std::is_same_v<T, EncounterDestroyClock>) {
               field->ClearClock();
-            } else if (body.notice == EncounterNotice::kZakumTimer) {
-              field->user_pool().Broadcast(
-                  net::packets::field::ZakumTimer(body.kind, body.minutes));
+            } else if (EncounterNoticeBuildable(body.notice)) {
+              field->user_pool().Broadcast(EncounterNoticePacket(body));
             } else {
-              field->user_pool().Broadcast(
-                  net::packets::field::HorntailCaveClosureNotice(body.kind,
-                                                                 body.minutes));
+              refuse("a notice with no builder", body.field_id);
             }
           }
         } else {
@@ -427,7 +595,27 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
                                  body.reward, now)) {
               refuse(std::format("SetMobHp {}", body.mob_id), body.field_id);
             }
+          } else if constexpr (std::is_same_v<T,
+                                              EncounterReleaseVampDeath>) {
+            static_cast<void>(field->ReleaseVampDeathBindings(now));
+          } else if constexpr (std::is_same_v<T, EncounterNpcShow>) {
+            const npc::Npc* shown =
+                field->npc_pool().FindByTemplate(body.template_id);
+            npc::Npc* npc = shown == nullptr
+                                ? nullptr
+                                : field->npc_pool().Find(shown->object_id());
+            if (npc == nullptr) {
+              refuse(std::format("NpcShow {}", body.template_id),
+                     body.field_id);
+              return;
+            }
+            const npc::NpcView view{.view = body.view,
+                                    .name_tag = body.name_tag};
+            npc->set_view(view);
+            field->user_pool().Broadcast(
+                net::packets::npc_pool::NpcViewOrHide(npc->object_id(), view));
           } else {
+            static_assert(std::is_same_v<T, EncounterMobAction>);
             field->RunMobAction(mob::MobAction{.source = body.mob_id,
                                                .behavior = encounter_name,
                                                .body = body.body},
@@ -481,7 +669,6 @@ void FieldInstance::FailRunningEncounter(const FieldInstanceEndReason reason,
     util::LogError("[Instance {}] {}: the encounter end threw: {}", id_,
                    config_.name, error.what());
   }
-  // An End the close hook applied reaches the owner here, not in the tick
   DeliverEncounterEnds();
   if (encounter_->ended()) {
     return;
@@ -510,6 +697,11 @@ void FieldInstance::QueueEvent(FieldInstanceEvent event) {
 
 void FieldInstance::OnUserEntered(const user::User& user,
                                   const int32_t field_id) {
+  if (lives_ && lives_->IsLivesField(field_id)) {
+    if (user::User* inside = FindUser(user.character_id())) {
+      lives_->SendDisplay(*inside);
+    }
+  }
   QueueEvent(InstanceUserEntered{.character_id = user.character_id(),
                                  .field_id = field_id});
 }
@@ -518,6 +710,9 @@ void FieldInstance::OnUserLeft(const user::User& user, const int32_t field_id,
                                const FieldClock::time_point now) {
   if (user_count() == 0) {
     empty_since_ = now;
+  }
+  if (lives_) {
+    lives_check_pending_ = true;
   }
   QueueEvent(InstanceUserLeft{.character_id = user.character_id(),
                               .field_id = field_id});
@@ -629,6 +824,7 @@ void FieldInstance::Update(const FieldClock::time_point now) {
     static_cast<void>(DrainEncounterActions(now));
   }
   if (open()) {
+    CheckLivesGone();
     FireTimers(now);
     DrainEvents(now);
     RunWarps(now);

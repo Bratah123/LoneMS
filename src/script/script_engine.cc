@@ -3,7 +3,9 @@
 #include <lua.h>
 #include <lualib.h>
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -20,8 +22,10 @@
 #include <vector>
 
 #include "game/boss/boss_entry.h"
+#include "game/constants/boss_constants.h"
 #include "game/constants/boss_entry_constants.h"
 #include "game/field/field_instance.h"
+#include "game/field/instance_lives.h"
 #include "net/packet.h"
 #include "net/packets/script/script_man_packet.h"
 #include "script/binding/binding.h"
@@ -37,6 +41,7 @@
 #include "user/user.h"
 #include "util/log.h"
 #include "util/scope_exit.h"
+#include "wz/field_info.h"
 
 namespace lonems::script {
 
@@ -49,6 +54,11 @@ constexpr size_t kMaxEventResultLength = 32;
 
 constexpr size_t kMaxSayPages = 32;
 constexpr size_t kStartHeadroom = size_t{64} << 10U;
+constexpr size_t kMaxEventEncounterParams = 32;
+constexpr size_t kMaxEventEncounterParamKeyLength = 32;
+constexpr double kMaxEventEncounterParamMagnitude = 9007199254740992.0;
+constexpr std::string_view kEventLivesRemainLife = "remainLife";
+constexpr std::string_view kEventLivesDeathCountInfo = "deathCountInfo";
 
 void SendMessage(Conversation& conversation, const ScriptSpeaker& speaker,
                  const ScriptMessage& message) {
@@ -325,7 +335,207 @@ std::optional<std::string> ReadEventBossEntry(
   return std::nullopt;
 }
 
-// Reads the event table's config, or the reason it is not one
+std::optional<std::string> ReadEventLivesFields(
+    lua_State* thread, const int lives_table,
+    const game::field::FieldInstanceConfig& config,
+    game::field::InstanceLivesConfig& lives) {
+  lua_getfield(thread, lives_table, "fields");
+  if (lua_istable(thread, -1) == 0) {
+    lua_pop(thread, 1);
+    return "lives.fields must list the lives fields";
+  }
+  const int count = lua_objlen(thread, -1);
+  if (count <= 0 || static_cast<size_t>(count) > config.field_ids.size()) {
+    lua_pop(thread, 1);
+    return "lives.fields must list 1 to all of the event's fields";
+  }
+  lives.field_ids.reserve(static_cast<size_t>(count));
+  for (int i = 1; i <= count; ++i) {
+    lua_rawgeti(thread, -1, i);
+    if (lua_isnumber(thread, -1) == 0) {
+      lua_pop(thread, 2);
+      return "lives.fields must hold only field ids";
+    }
+    const auto field_id = static_cast<int32_t>(lua_tointeger(thread, -1));
+    lua_pop(thread, 1);
+    if (!std::ranges::contains(config.field_ids, field_id)) {
+      lua_pop(thread, 1);
+      return std::format("lives field {} is not in the event's fields",
+                         field_id);
+    }
+    if (std::ranges::contains(lives.field_ids, field_id)) {
+      lua_pop(thread, 1);
+      return std::format("lives field {} is listed twice", field_id);
+    }
+    lives.field_ids.push_back(field_id);
+  }
+  lua_pop(thread, 1);
+  return std::nullopt;
+}
+
+std::optional<std::string> CheckRemainLifeFields(
+    const game::field::InstanceLivesConfig& lives) {
+  for (const int32_t field_id : lives.field_ids) {
+    const wz::FieldTemplate* field = wz::FieldInfo::Get().GetField(field_id);
+    if (field == nullptr) {
+      return std::format("lives field {} is not in Map.wz", field_id);
+    }
+    const int32_t field_type = field->field_type();
+    if (!std::ranges::contains(game::constants::kRemainLifeFieldTypes,
+                               field_type)) {
+      return std::format(
+          "lives field {} has fieldType {}, remainLife needs 45, 51 or 96",
+          field_id, field_type);
+    }
+    if (field_type == game::constants::kRemainLifeType45FieldType &&
+        field_id != game::constants::kRemainLifeType45Field) {
+      return std::format(
+          "lives field {} is fieldType 45, where only {} shows remainLife",
+          field_id, game::constants::kRemainLifeType45Field);
+    }
+  }
+  return std::nullopt;
+}
+
+std::optional<std::string> CheckLivesDeathReturns(
+    const game::field::InstanceLivesConfig& lives) {
+  for (const int32_t field_id : lives.field_ids) {
+    const wz::FieldTemplate* field = wz::FieldInfo::Get().GetField(field_id);
+    if (field == nullptr) {
+      return std::format("lives field {} is not in Map.wz", field_id);
+    }
+    if (std::ranges::contains(lives.field_ids, field->return_map())) {
+      return std::format(
+          "lives field {} returns the dead to lives field {}, where a member "
+          "out of lives may not go",
+          field_id, field->return_map());
+    }
+  }
+  return std::nullopt;
+}
+
+std::optional<std::string> ReadEventLivesDisplay(
+    lua_State* thread, const int lives_table,
+    game::field::InstanceLivesConfig& lives) {
+  lua_getfield(thread, lives_table, "display");
+  size_t length = 0;
+  const char* text = lua_type(thread, -1) == LUA_TSTRING
+                         ? lua_tolstring(thread, -1, &length)
+                         : nullptr;
+  const std::string_view display =
+      text != nullptr ? std::string_view(text, length) : std::string_view();
+  lua_pop(thread, 1);
+  if (display == kEventLivesRemainLife) {
+    lives.display = game::field::LivesDisplay::kRemainLife;
+    return CheckRemainLifeFields(lives);
+  }
+  if (display == kEventLivesDeathCountInfo) {
+    lives.display = game::field::LivesDisplay::kDeathCountInfo;
+    return std::nullopt;
+  }
+  return "lives.display must be remainLife or deathCountInfo";
+}
+
+std::optional<std::string> ReadEventLives(
+    lua_State* thread, const int table,
+    game::field::FieldInstanceConfig& config) {
+  lua_getfield(thread, table, "lives");
+  const int type = lua_type(thread, -1);
+  if (type == LUA_TNIL) {
+    lua_pop(thread, 1);
+    return std::nullopt;
+  }
+  if (type != LUA_TTABLE) {
+    lua_pop(thread, 1);
+    return "lives must be a table";
+  }
+  const int lives_table = lua_gettop(thread);
+  game::field::InstanceLivesConfig lives;
+  const std::optional<int32_t> count =
+      OptionalIntField(thread, lives_table, "count");
+  if (!count || *count < 1 ||
+      *count > game::constants::kMaxDeathCountInfoValue) {
+    lua_pop(thread, 1);
+    return std::format("lives.count must be 1 to {}",
+                       game::constants::kMaxDeathCountInfoValue);
+  }
+  lives.count = *count;
+  std::optional<std::string> error =
+      ReadEventLivesFields(thread, lives_table, config, lives);
+  if (!error) {
+    error = ReadEventLivesDisplay(thread, lives_table, lives);
+  }
+  if (!error) {
+    error = CheckLivesDeathReturns(lives);
+  }
+  lua_pop(thread, 1);
+  if (error) {
+    return error;
+  }
+  config.lives = std::move(lives);
+  return std::nullopt;
+}
+
+std::optional<std::string> ReadEventEncounterParam(
+    lua_State* thread, game::field::FieldInstanceConfig& config) {
+  if (lua_type(thread, -2) != LUA_TSTRING) {
+    return "encounter keys must be strings";
+  }
+  size_t length = 0;
+  const char* key = lua_tolstring(thread, -2, &length);
+  if (key == nullptr || length == 0 ||
+      length > kMaxEventEncounterParamKeyLength) {
+    return std::format("encounter keys must hold 1 to {} characters",
+                       kMaxEventEncounterParamKeyLength);
+  }
+  const std::string_view name(key, length);
+  if (lua_type(thread, -1) != LUA_TNUMBER) {
+    return std::format("encounter.{} must be an integer", name);
+  }
+  const double value = lua_tonumber(thread, -1);
+  if (!std::isfinite(value) || value != std::trunc(value) ||
+      std::fabs(value) > kMaxEventEncounterParamMagnitude) {
+    return std::format("encounter.{} must be an integer", name);
+  }
+  if (config.encounter_params.size() == kMaxEventEncounterParams) {
+    return std::format("encounter holds more than {} values",
+                       kMaxEventEncounterParams);
+  }
+  config.encounter_params.emplace_back(std::string(name),
+                                       static_cast<int64_t>(value));
+  return std::nullopt;
+}
+
+std::optional<std::string> ReadEventEncounter(
+    lua_State* thread, const int table,
+    game::field::FieldInstanceConfig& config) {
+  lua_getfield(thread, table, "encounter");
+  const int type = lua_type(thread, -1);
+  if (type == LUA_TNIL) {
+    lua_pop(thread, 1);
+    return std::nullopt;
+  }
+  if (type != LUA_TTABLE) {
+    lua_pop(thread, 1);
+    return "encounter must be a table of integers";
+  }
+  const int encounter_table = lua_gettop(thread);
+  lua_pushnil(thread);
+  while (lua_next(thread, encounter_table) != 0) {
+    if (std::optional<std::string> error =
+            ReadEventEncounterParam(thread, config)) {
+      lua_settop(thread, encounter_table - 1);
+      config.encounter_params.clear();
+      return error;
+    }
+    lua_pop(thread, 1);
+  }
+  lua_pop(thread, 1);
+  std::ranges::sort(config.encounter_params, {},
+                    &std::pair<std::string, int64_t>::first);
+  return std::nullopt;
+}
+
 std::optional<std::string> ReadEventConfig(
     lua_State* thread, const int table,
     game::field::FieldInstanceConfig& config) {
@@ -371,7 +581,23 @@ std::optional<std::string> ReadEventConfig(
   lua_getfield(thread, table, "showClock");
   config.show_clock = lua_toboolean(thread, -1) != 0;
   lua_pop(thread, 1);
-  return ReadEventBossEntry(thread, table, config);
+  if (std::optional<std::string> error =
+          ReadEventBossEntry(thread, table, config)) {
+    return error;
+  }
+  if (std::optional<std::string> error =
+          ReadEventLives(thread, table, config)) {
+    return error;
+  }
+  return ReadEventEncounter(thread, table, config);
+}
+
+bool EventHasHook(lua_State* thread, const int table,
+                  const std::string_view hook) {
+  lua_getfield(thread, table, std::string(hook).c_str());
+  const bool present = lua_isfunction(thread, -1) != 0;
+  lua_pop(thread, 1);
+  return present;
 }
 
 }  // namespace
@@ -420,6 +646,8 @@ std::expected<EventScript, StartError> ScriptEngine::LoadEvent(
       Close(conversation, true);
       return std::unexpected(StartError::kLoadFailed);
     }
+    event.has_lives_gone_hook =
+        EventHasHook(thread, lua_gettop(thread), kEventLivesGoneHook);
     event.hooks_ref = lua_ref(thread, -1);
     lua_newtable(thread);
     event.state_ref = lua_ref(thread, -1);

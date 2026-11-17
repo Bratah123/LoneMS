@@ -56,6 +56,7 @@ class EventScriptOwner final : public game::field::FieldInstanceOwner {
   std::optional<std::string> ExitCheck(game::field::FieldInstance& instance,
                                        int32_t stage,
                                        uint32_t character_id) override;
+  void OnLivesGone(game::field::FieldInstance& instance) override;
 
  private:
   void Call(game::field::FieldInstance& instance, std::string_view hook,

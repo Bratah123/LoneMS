@@ -14,7 +14,9 @@
 #include "game/field/object_slots.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
+#include "net/packet.h"
 #include "net/packets/field/field_packet.h"
+#include "net/packets/user/user_packet.h"
 #include "util/rng.h"
 
 namespace lonems::game::field {
@@ -36,7 +38,6 @@ enum class EncounterPhase : uint8_t {
   kEnded,
 };
 
-// OnSignal's mob id when a script, not a mob, sent the signal
 inline constexpr ObjectId kScriptEncounterSignalSource = 0;
 
 struct EncounterMobRef {
@@ -44,13 +45,27 @@ struct EncounterMobRef {
   ObjectId mob_id = 0;
 };
 
-// The field closing notices an encounter can show
-enum class EncounterNotice : uint8_t {
-  // LP 1059 CField::OnZakumTimer 0x7AE4D0
-  kZakumTimer,
-  // LP 1018 0x7B1380, the same layout with the Horntail strings
-  kHorntailCaveClosure,
+using EncounterClosingNoticeBuilder =
+    net::OutPacket (*)(net::packets::field::ClosingNoticeKind kind,
+                       int32_t minutes);
+
+struct EncounterClosingNotice {
+  EncounterClosingNoticeBuilder build = nullptr;
 };
+
+struct EncounterTextNotice {
+  std::string_view text;
+  net::packets::user::ChatLogType type =
+      net::packets::user::ChatLogType::kNotice;
+};
+
+struct EncounterProgressNotice {
+  std::string_view text;
+};
+
+using EncounterNotice =
+    std::variant<EncounterClosingNotice, EncounterTextNotice,
+                 EncounterProgressNotice>;
 
 struct EncounterSpawnMob {
   int32_t field_id = 0;
@@ -62,7 +77,6 @@ struct EncounterSpawnMob {
 
 struct EncounterRemoveMobs {
   int32_t field_id = 0;
-  // One mob by object id, else every live mob of the template (0: every mob)
   ObjectId mob_id = 0;
   int32_t template_id = 0;
   mob::MobLeaveType leave = mob::MobLeaveType::kRemove;
@@ -75,34 +89,30 @@ struct EncounterDamageMob {
   uint32_t attacker = 0;
 };
 
-// A behavior action run on a mob of the instance, as if that mob queued it
 struct EncounterMobAction {
   int32_t field_id = 0;
   ObjectId mob_id = 0;
   mob::MobActionBody body;
 };
 
-// LP 389 countdown in one field, or every built field for field 0
 struct EncounterClock {
   int32_t field_id = 0;
   int32_t seconds = 0;
 };
 
-// LP 396
 struct EncounterDestroyClock {
   int32_t field_id = 0;
 };
 
 struct EncounterFieldNotice {
   int32_t field_id = 0;
-  EncounterNotice notice = EncounterNotice::kZakumTimer;
+  EncounterNotice notice;
   net::packets::field::ClosingNoticeKind kind =
       net::packets::field::ClosingNoticeKind::kUntilClose;
   int32_t minutes = 0;
 };
 
 struct EncounterWarp {
-  // Zero warps every user inside the instance
   uint32_t character_id = 0;
   int32_t field_id = 0;
   uint8_t portal = 0;
@@ -129,11 +139,41 @@ struct EncounterBgm {
   int32_t start_ms = 0;
 };
 
-using EncounterEffect = std::variant<EncounterTremble, EncounterBgm>;
+struct EncounterScreen {
+  std::string_view path;
+};
+
+struct EncounterSound {
+  std::string_view path;
+};
+
+struct EncounterBlind {
+  net::packets::field::FieldBlind blind;
+};
+
+using EncounterEffect =
+    std::variant<EncounterTremble, EncounterBgm, EncounterScreen,
+                 EncounterSound, EncounterBlind>;
 
 struct EncounterFieldEffect {
   int32_t field_id = 0;
   EncounterEffect effect;
+};
+
+using EncounterFieldValueText = std::variant<int64_t, std::string_view>;
+
+struct EncounterFieldValue {
+  int32_t field_id = 0;
+  uint32_t character_id = 0;
+  std::string_view key;
+  EncounterFieldValueText value;
+};
+
+struct EncounterNpcShow {
+  int32_t field_id = 0;
+  int32_t template_id = 0;
+  bool view = true;
+  bool name_tag = true;
 };
 
 struct EncounterRefuseTransfer {
@@ -146,6 +186,10 @@ struct EncounterShortenTimeLimit {
   std::chrono::seconds limit{};
 };
 
+struct EncounterReleaseVampDeath {
+  int32_t field_id = 0;
+};
+
 struct EncounterEnd {
   EncounterResult result = EncounterResult::kCleared;
 };
@@ -155,12 +199,17 @@ using EncounterActionBody =
                  EncounterMobAction, EncounterClock, EncounterDestroyClock,
                  EncounterFieldNotice, EncounterWarp, EncounterShortenTimeLimit,
                  EncounterEnd, EncounterSetMobHp, EncounterFieldEffect,
-                 EncounterRefuseTransfer>;
+                 EncounterRefuseTransfer, EncounterFieldValue,
+                 EncounterNpcShow, EncounterReleaseVampDeath>;
 
-// One per FieldInstance. A drain empties it before the entry point returns
+struct EncounterLeftover {
+  int32_t field_id = 0;
+  int32_t template_id = 0;
+  mob::MobLeaveType leave = mob::MobLeaveType::kDie;
+};
+
 class EncounterActionQueue {
  public:
-  // False when the queue is full
   bool Push(const EncounterActionBody& action);
   [[nodiscard]] std::optional<EncounterActionBody> Pop();
   [[nodiscard]] bool empty() const { return size_ == 0; }
@@ -175,13 +224,11 @@ class EncounterActionQueue {
   size_t refused_ = 0;
 };
 
-// The instance as an encounter hook sees it. Built per hook call
 class EncounterContext {
  public:
   EncounterContext(FieldInstance& instance, FieldClock::time_point now);
 
   [[nodiscard]] FieldClock::time_point now() const { return now_; }
-  // The channel's generator, null when the channel has none
   [[nodiscard]] util::Rng* rng() const;
   [[nodiscard]] uint32_t instance_id() const;
   [[nodiscard]] size_t member_count() const;
@@ -190,14 +237,16 @@ class EncounterContext {
   [[nodiscard]] std::span<const int32_t> field_ids() const;
   [[nodiscard]] bool IsLivingUserIn(int32_t field_id,
                                     uint32_t character_id) const;
-  // Whole seconds before the instance's time limit, nullopt without one
+  [[nodiscard]] size_t CountLivingUsers(int32_t field_id) const;
   [[nodiscard]] std::optional<int32_t> seconds_left() const;
-  // Live mobs of a template in one built field of the instance (0: every mob)
+  [[nodiscard]] std::optional<int64_t> Param(std::string_view key) const;
   [[nodiscard]] size_t CountMobs(int32_t field_id, int32_t template_id) const;
   [[nodiscard]] size_t CountMobs(int32_t field_id,
                                  std::span<const int32_t> template_ids) const;
   [[nodiscard]] size_t FindMobs(int32_t field_id, int32_t template_id,
                                 std::span<ObjectId> out) const;
+  [[nodiscard]] std::optional<ObjectId> FindMob(int32_t field_id,
+                                                int32_t template_id) const;
   [[nodiscard]] std::optional<mob::MobView> GetMob(int32_t field_id,
                                                    ObjectId mob_id) const;
 
@@ -214,23 +263,27 @@ class EncounterContext {
                     const mob::MobActionBody& body);
   bool Clock(int32_t field_id, int32_t seconds);
   bool DestroyClock(int32_t field_id);
-  bool FieldNotice(int32_t field_id, EncounterNotice notice,
+  bool FieldNotice(int32_t field_id, const EncounterNotice& notice,
                    net::packets::field::ClosingNoticeKind kind,
                    int32_t minutes);
+  bool FieldNotice(int32_t field_id, const EncounterNotice& notice);
   bool WarpUsers(uint32_t character_id, int32_t field_id, uint8_t portal,
                  bool inside, bool living_only = false);
   bool SetMobHp(int32_t field_id, ObjectId mob_id, int64_t hp,
                 uint32_t attacker, bool reward = true);
   bool FieldEffect(int32_t field_id, const EncounterEffect& effect);
+  bool FieldValue(int32_t field_id, uint32_t character_id,
+                  std::string_view key, const EncounterFieldValueText& value);
+  bool NpcShow(int32_t field_id, int32_t template_id, bool view,
+               bool name_tag = true);
   bool RefuseTransfer(uint32_t character_id,
                       net::packets::field::TransferFieldReqIgnoredCode code);
-  // LP 389 with the time left, then the notice in whole minutes when given
-  bool ShowTimeLeft(int32_t field_id, std::optional<EncounterNotice> notice,
+  bool ShowTimeLeft(int32_t field_id,
+                    const std::optional<EncounterNotice>& notice,
                     net::packets::field::ClosingNoticeKind kind =
                         net::packets::field::ClosingNoticeKind::kUntilClose);
-  // Never past the current deadline
   bool ShortenTimeLimit(std::chrono::seconds limit);
-  // The event script's onEncounterEnd gets the result once
+  bool ReleaseVampDeath(int32_t field_id);
   bool End(EncounterResult result);
 
  private:
@@ -240,7 +293,6 @@ class EncounterContext {
   FieldClock::time_point now_;
 };
 
-// Server-only. The fight of one instance: what spans several mobs or fields
 class Encounter {
  public:
   Encounter();
@@ -250,7 +302,6 @@ class Encounter {
   Encounter(Encounter&&) = delete;
   Encounter& operator=(Encounter&&) = delete;
 
-  // The registered type name, for logs
   [[nodiscard]] std::string_view name() const { return name_; }
   [[nodiscard]] FieldClock::time_point wake_at() const { return wake_at_; }
   [[nodiscard]] EncounterPhase phase() const { return phase_; }
@@ -258,9 +309,7 @@ class Encounter {
     return phase_ == EncounterPhase::kRunning;
   }
   [[nodiscard]] bool ended() const { return phase_ == EncounterPhase::kEnded; }
-  // Every live encounter object, for leak checks
   [[nodiscard]] static size_t LiveCount();
-  // FieldInstance::Update once the wake is due: clears it, then OnUpdate
   void Wake(EncounterContext& context);
 
   virtual void OnStart(EncounterContext& context);
@@ -269,9 +318,10 @@ class Encounter {
                            int32_t field_id);
   virtual void OnUserLeave(EncounterContext& context, uint32_t character_id,
                            int32_t field_id);
+  virtual void OnUserDie(EncounterContext& context, uint32_t character_id,
+                         int32_t field_id);
   virtual void OnMobSpawn(EncounterContext& context, const mob::Mob& mob,
                           int32_t field_id);
-  // The amount to deal. 0 gates the damage
   virtual int64_t AdjustMobDamage(EncounterContext& context,
                                   const mob::Mob& mob, int32_t field_id,
                                   uint32_t attacker, int64_t amount,
@@ -287,12 +337,15 @@ class Encounter {
                            int32_t field_id, int32_t revive_template_id);
   virtual void OnSignal(EncounterContext& context, ObjectId mob_id,
                         int32_t field_id, int32_t signal, int64_t value);
-  // The instance closes while the users are still inside
   virtual void OnEnd(EncounterContext& context, FieldInstanceEndReason reason);
 
  protected:
   void WakeAt(FieldClock::time_point when);
   void ClearWake();
+  void FailStart(EncounterContext& context, std::string_view why);
+  void Clear(EncounterContext& context,
+             std::span<const EncounterLeftover> leftovers,
+             std::span<const int32_t> clock_fields) const;
 
  private:
   friend class EncounterContext;
@@ -311,16 +364,12 @@ std::unique_ptr<Encounter> MakeEncounter() {
   return std::make_unique<Type>();
 }
 
-// Static init, or an E2E fixture between two freezes
 void RegisterEncounter(int32_t field_id, EncounterFactory factory,
                        std::string_view name);
-// Sorts the table and drops every registration it refuses: a field id
-// registered twice or one Map.wz lacks
 [[nodiscard]] bool FreezeEncounters();
-// The encounter registered for an instance's entry field, null for none
 [[nodiscard]] std::unique_ptr<Encounter> CreateEncounter(int32_t field_id);
 
-}  // namespace lonems::game::field
+}
 
 #define LONEMS_ENCOUNTER_CONCAT_INNER(a, b) a##b
 #define LONEMS_ENCOUNTER_CONCAT(a, b) LONEMS_ENCOUNTER_CONCAT_INNER(a, b)
@@ -338,4 +387,4 @@ void RegisterEncounter(int32_t field_id, EncounterFactory factory,
 #define LONEMS_ENCOUNTER(Type, ...) \
   LONEMS_ENCOUNTER_IMPL(__COUNTER__, Type, __VA_ARGS__)
 
-#endif  // LONEMS_GAME_FIELD_ENCOUNTER_ENCOUNTER_H_
+#endif

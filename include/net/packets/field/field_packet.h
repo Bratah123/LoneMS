@@ -42,6 +42,11 @@ struct ObtacleAtomInfo {
 // CField::OnClearObtacle 0x7F6B70 (LP 416) reads no body
 [[nodiscard]] OutPacket ObtacleAtomClear();
 
+[[nodiscard]] OutPacket FieldValue(std::string_view key,
+                                   std::string_view value);
+
+[[nodiscard]] OutPacket DeathCountInfo(int32_t lives_left);
+
 // LP 433 CField::OnEliteState 0x7A8E60: BGM for stage 2, BGM and back for 3
 [[nodiscard]] OutPacket EliteState(game::mob::EliteStage stage, bool skip_popup,
                                    std::string_view bgm, std::string_view back);

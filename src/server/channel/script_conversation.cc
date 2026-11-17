@@ -572,17 +572,9 @@ bool StartEvent(ChannelServer& server, user::User& user,
         party.push_back(member);
       }
     }
-  } else if (const game::field::Field* origin = user.field();
-             with_party && origin != nullptr &&
-             user.party_members().party_id != 0) {
-    for (const uint32_t member : user.party_members().character_ids) {
-      if (member == 0 || member == user.character_id()) {
-        continue;
-      }
-      if (user::User* other = origin->user_pool().Find(member)) {
-        party.push_back(other);
-      }
-    }
+  } else if (with_party) {
+    game::boss::ForEachPartyMemberInField(
+        user, [&party](user::User& member) { party.push_back(&member); });
   }
   if (boss_entry != nullptr) {
     const std::chrono::system_clock::time_point wall_now =

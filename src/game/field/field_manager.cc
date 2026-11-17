@@ -27,6 +27,7 @@
 #include "game/field/pool/npc_pool.h"
 #include "game/field/pool/user_pool.h"
 #include "net/client_socket.h"
+#include "net/packets/field/field_packet.h"
 #include "script/script_engine.h"
 #include "script/script_library.h"
 #include "user/user.h"
@@ -39,6 +40,17 @@ namespace {
 
 // Map.wz info/forcedReturn and returnMap hold this when there is none
 constexpr int32_t kNoReturnField = 999999999;
+
+[[nodiscard]] bool EntersLivesFieldOutOfLives(const user::User& user,
+                                              const FieldInstance& instance,
+                                              const int32_t field_id) {
+  if (!instance.IsOutOfLivesIn(user.character_id(), field_id)) {
+    return false;
+  }
+  const Field* current = user.field();
+  return current == nullptr || current->field_id() != field_id ||
+         current->instance() != &instance;
+}
 
 }  // namespace
 
@@ -194,7 +206,7 @@ Field* FieldManager::Resolve(const int32_t field_id,
   return GetOrCreate(kSafeFallbackField, now);
 }
 
-void FieldManager::TransferUser(user::User& user, const TransferTarget& target,
+bool FieldManager::TransferUser(user::User& user, const TransferTarget& target,
                                 const FieldClock::time_point now) {
   TransferTarget resolved = target;
   if (target.instance != kSharedInstance) {
@@ -212,6 +224,20 @@ void FieldManager::TransferUser(user::User& user, const TransferTarget& target,
         resolved.portal = instance->return_portal();
         resolved.spawn_position.reset();
       }
+    } else if (EntersLivesFieldOutOfLives(user, *instance, target.field_id)) {
+      if (user.field() != nullptr) {
+        util::LogInfo(
+            "[Field] Character {} is out of lives, field {} of instance {} "
+            "refused",
+            user.character_id(), target.field_id, target.instance);
+        user.socket().SendPacket(net::packets::field::TransferFieldReqIgnored(
+            net::packets::field::TransferFieldReqIgnoredCode::kPortalClosed));
+        return false;
+      }
+      resolved.instance = kSharedInstance;
+      resolved.field_id = instance->return_field();
+      resolved.portal = instance->return_portal();
+      resolved.spawn_position.reset();
     }
   }
   Field* destination = GetOrCreate(resolved.field_id, resolved.instance, now);
@@ -226,7 +252,7 @@ void FieldManager::TransferUser(user::User& user, const TransferTarget& target,
     destination = GetOrCreate(kSafeFallbackField, now);
   }
   if (destination == nullptr) {
-    return;
+    return false;
   }
   if (Field* origin = user.field(); origin != nullptr) {
     if (FieldInstance* leaving = origin->instance();
@@ -241,6 +267,7 @@ void FieldManager::TransferUser(user::User& user, const TransferTarget& target,
   if (user.field() != nullptr && on_user_transferred_) {
     on_user_transferred_(user);
   }
+  return true;
 }
 
 void FieldManager::RunPendingWarps(const FieldClock::time_point now) {
@@ -476,9 +503,9 @@ bool FieldManager::EnterInstance(user::User& user, FieldInstance& instance,
   TransferTarget transfer;
   transfer.field_id = target;
   transfer.instance = instance.id();
-  TransferUser(user, transfer, now);
-  const bool entered =
-      user.field() != nullptr && user.field()->instance() == &instance;
+  const bool entered = TransferUser(user, transfer, now) &&
+                       user.field() != nullptr &&
+                       user.field()->instance() == &instance;
   if (boss_entry != nullptr) {
     if (entered) {
       boss::CountBossEntry(user, *boss_entry, wall_now);

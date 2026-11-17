@@ -1,4 +1,4 @@
 --!strict
 local zakum = require("lib/zakum")
 
-return zakum.event(zakum.mode.chaos)
+return zakum.boss:event(zakum.mode.chaos)
