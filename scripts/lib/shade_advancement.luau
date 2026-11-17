@@ -45,11 +45,8 @@ local kMasterOmenY = -85
 -- Seconds between the last kill and the warp that brings the user to onEnter
 local kClearedDelaySeconds = 2
 
--- QuestEx key of 38072 holding the field the Dimensional Mirror was used in
+-- QuestEx key of 38072 the old Athenaeum menu wrote the mirror's field to
 local kReturnFieldKey = "returnField"
-
--- 302000000's Map.wz lvLimit
-local kAthenaeumLevel = 100
 
 -- The record the 32101 start demand reads (no Quest.wz entry)
 local kEllinelRecord = 32147
@@ -413,35 +410,18 @@ local function meetingEmpress(npc: Npc, current: Quest)
 	current:complete(npc.id)
 end
 
--- unityPortal: the Grand Athenaeum, for a Shade on the 4th job line
-function advancement.dimensionalMirror(npc: Npc, user: User): boolean
-	if not shade.isAdvanced(user) then
-		return false
+-- Library_out: the origin the old Athenaeum menu saved before lib/dimensional_mirror
+function advancement.athenaeumReturnField(user: User): number?
+	local saved = user:questEx(quest.allRecords, kReturnFieldKey)
+	if saved == "" then
+		return nil
 	end
-	if user.job ~= shade.job.fourth and user:questState(quest.allRecords) == shade.kNotStarted then
-		return false
-	end
-	if npc:askMenu("The #bDimensional Mirror#k shows a place you are searching for.", { "Grand Athenaeum" }) ~= 0 then
-		return true
-	end
-	if user.level < kAthenaeumLevel then
-		npc:sayOk(`Only those at level {kAthenaeumLevel} or higher may enter the #b#m{field.grandAthenaeum}##k.`)
-		return true
-	end
-	local origin = if user.instanceId == kSharedInstance then user.fieldId else field.henesys
-	user:quest(quest.allRecords):setEx(kReturnFieldKey, tostring(origin))
-	user:warp(field.grandAthenaeum, "sp")
-	return true
-end
-
--- Library_out: back to the field the Dimensional Mirror was used in
-function advancement.leaveAthenaeum(user: User)
-	local stored = tonumber(user:questEx(quest.allRecords, kReturnFieldKey))
-	local target = field.henesys
+	user:quest(quest.allRecords):setEx(kReturnFieldKey, "")
+	local stored = tonumber(saved)
 	if stored ~= nil and stored > 0 and stored == math.floor(stored) and stored ~= field.grandAthenaeum then
-		target = stored
+		return stored
 	end
-	user:warp(target)
+	return nil
 end
 
 -- Thales (2500002): the end of 38072

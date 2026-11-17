@@ -16,6 +16,7 @@
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
+#include "wz/p_quest_info.h"
 #include "wz/quest_info.h"
 
 namespace lonems::script {
@@ -194,6 +195,26 @@ LONEMS_SCRIPT_METHOD(Quest, setEx, "(self, key: string, value: string) -> ()") {
   ConversationUser(args.state())
       .SetQuestEx(self.quest_id, args.CheckString(1), args.CheckString(2));
   return ScriptArgs::Return();
+}
+
+LONEMS_SCRIPT_FUNCTION(partyQuestByButton,
+                       "(buttonCode: number) -> { questId: number, levelMin: "
+                       "number, levelMax: number }?") {
+  lua_State* state = args.state();
+  const wz::PQInfo* info =
+      wz::PQuestInfo::Get().GetPartyQuestInfoByButton(args.CheckInt(1));
+  if (info == nullptr) {
+    lua_pushnil(state);
+    return 1;
+  }
+  lua_createtable(state, 0, 3);
+  lua_pushnumber(state, info->quest_id);
+  lua_setfield(state, -2, "questId");
+  lua_pushnumber(state, info->level_min);
+  lua_setfield(state, -2, "levelMin");
+  lua_pushnumber(state, info->level_max);
+  lua_setfield(state, -2, "levelMax");
+  return 1;
 }
 
 }  // namespace lonems::script

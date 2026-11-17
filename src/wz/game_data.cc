@@ -284,6 +284,12 @@ TimeGateInfo LoadTimeGateInfo(const WzPackage& etc_wz) {
   return info;
 }
 
+PQuestInfo LoadPQuestInfo(const WzPackage& quest_wz) {
+  PQuestInfo info = PQuestInfo::Load(quest_wz);
+  util::LogInfo("[Wz] PQuestInfo: {} party quests.", info.infos().size());
+  return info;
+}
+
 RuneStoneInfo LoadRuneStoneInfo(const WzPackage& etc_wz) {
   RuneStoneInfo info = RuneStoneInfo::Load(etc_wz);
   if (!info.loaded()) {
@@ -432,6 +438,7 @@ GameData::GameData(const WzConfig& config)
           LoadMirrorDungeonInfo(RequirePackage(packages_, "Etc.wz"),
                                 RequirePackage(packages_, "String.wz"))),
       time_gate_info_(LoadTimeGateInfo(RequirePackage(packages_, "Etc.wz"))),
+      p_quest_info_(LoadPQuestInfo(RequirePackage(packages_, "Quest.wz"))),
       soul_collection_info_(
           LoadSoulCollectionInfo(RequirePackage(packages_, "Etc.wz"))),
       rune_stone_info_(LoadRuneStoneInfo(RequirePackage(packages_, "Etc.wz"))),

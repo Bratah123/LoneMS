@@ -21,6 +21,7 @@
 #include "wz/mob_info.h"
 #include "wz/monster_book_info.h"
 #include "wz/npc_info.h"
+#include "wz/p_quest_info.h"
 #include "wz/pet_info.h"
 #include "wz/quest_info.h"
 #include "wz/reactor_info.h"
@@ -103,6 +104,7 @@ class GameData {
   [[nodiscard]] const TimeGateInfo& time_gate_info() const {
     return time_gate_info_;
   }
+  [[nodiscard]] const PQuestInfo& p_quest_info() const { return p_quest_info_; }
   [[nodiscard]] const SoulCollectionInfo& soul_collection_info() const {
     return soul_collection_info_;
   }
@@ -138,6 +140,7 @@ class GameData {
   WaitingLinesBossInfo waiting_lines_boss_info_;
   MirrorDungeonInfo mirror_dungeon_info_;
   TimeGateInfo time_gate_info_;
+  PQuestInfo p_quest_info_;
   SoulCollectionInfo soul_collection_info_;
   RuneStoneInfo rune_stone_info_;
   EliteMobInfo elite_mob_info_;
