@@ -2708,6 +2708,17 @@ std::optional<ObjectId> Field::DropFromCharacter(
   drop.start_y = y;
   drop.created = now;
   drop.expires = now + constants::kDropExpireTime;
+  if (drop.item) {
+    const wz::ItemTemplate* source =
+        wz::ItemInfo::Get().GetItem(item::Base(*drop.item).item_id);
+    if (source != nullptr && item::IsErasedWhenDropped(*drop.item, *source)) {
+      drop.fading_out = true;
+      drop.pickable = false;
+      drop.expires = now + constants::kFadingOutDropLifetime;
+    } else {
+      item::ClearStorableAfterTrade(*drop.item);
+    }
+  }
   const bool item_drop = drop.item.has_value();
   const ObjectId id = drop_pool_.Spawn(std::move(drop), now, user_pool_);
   if (item_drop && reactor_pool_.has_find_item_events()) {

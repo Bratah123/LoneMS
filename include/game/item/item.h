@@ -45,6 +45,8 @@ inline constexpr int32_t kMaxBundleNumber = 32'767;
 
 [[nodiscard]] bool IsOnlyItem(const wz::ItemTemplate& item);
 
+// IsProtectedItem vtable +8: the item seal
+[[nodiscard]] bool IsProtected(const ItemSlot& item);
 // IsBindedItem vtable +20: the bound bit, or a trade blocked socket
 [[nodiscard]] bool IsBinded(const ItemSlot& item);
 // IsPossibleTradingItem vtable +24: the Karma bit lets it move once more
@@ -58,6 +60,9 @@ void SetStorable(ItemSlot& item, bool storable);
                             const character::CharacterData& character);
 // A trade or shop sale used up the Karma bit
 void ClearStorableAfterTrade(ItemSlot& item);
+// CDraggableItem::ThrowItem 0x6DF8D0 warns these can't be taken back
+[[nodiscard]] bool IsErasedWhenDropped(const ItemSlot& item,
+                                       const wz::ItemTemplate& source);
 
 // CItemInfo::IsBindedWhenEquiped 0x957AF0: Item.wz equipTradeBlock
 [[nodiscard]] bool IsBindedWhenEquipped(const wz::ItemTemplate& item);

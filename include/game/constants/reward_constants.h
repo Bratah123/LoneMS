@@ -56,6 +56,8 @@ inline constexpr std::chrono::milliseconds kMaxMobDropDelay{5000};
 
 // A drop leaves the field this long after it appeared
 inline constexpr std::chrono::seconds kDropExpireTime{180};
+// CDropPool::Update 0x6F5DA0 removes a drop that is not bReal by then
+inline constexpr std::chrono::milliseconds kFadingOutDropLifetime{3000};
 // Only the owner may pick a drop up for this long
 inline constexpr std::chrono::seconds kDropOwnershipTime{15};
 // The most drops one field holds, the oldest expires first

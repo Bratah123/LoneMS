@@ -146,11 +146,13 @@ ObjectId DropPool::Spawn(Drop drop, const DropClock::time_point now,
   Drop& stored = *drops_.Find(id);
   stored.id = id;
   next_expire_ = std::min(next_expire_, stored.expires);
-  SendToViewers(
-      stored,
-      net::packets::drop_pool::DropEnterField(stored, DropEnterType::kCreate,
-                                              RemainingDelay(stored, now)),
-      users);
+  SendToViewers(stored,
+                net::packets::drop_pool::DropEnterField(
+                    stored,
+                    stored.fading_out ? DropEnterType::kFadingOut
+                                      : DropEnterType::kCreate,
+                    RemainingDelay(stored, now)),
+                users);
   return id;
 }
 
@@ -207,7 +209,7 @@ std::optional<ObjectId> DropPool::FindOldestSkillOwned(
 void DropPool::SendEnterField(const user::User& user,
                               const DropClock::time_point now) const {
   for (const Drop& drop : drops_.objects()) {
-    if (!drop.IsVisibleTo(user.character_id())) {
+    if (drop.fading_out || !drop.IsVisibleTo(user.character_id())) {
       continue;
     }
     // A shown drop enters landed, a flow restarts its fall from above
