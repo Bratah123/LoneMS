@@ -18,6 +18,15 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSitRequest) {
   client.OnSitRequest(field_seat_id);
 }
 
+// CWvsContext::TryRecovery 0x1684AA6 sends no body and reads no reply
+LONEMS_PACKET_HANDLER(ChannelServer,
+                      opcode::Client::kUserStatChangeByPortableChairRequest) {
+  if (packet.remaining() != 0) {
+    return;
+  }
+  client.OnStatChangeByPortableChairRequest(std::chrono::steady_clock::now());
+}
+
 // CWvsContext::SendSitOnPortableChairRequest 0x16A4FE0
 LONEMS_PACKET_HANDLER(ChannelServer,
                       opcode::Client::kUserPortableChairSitRequest) {

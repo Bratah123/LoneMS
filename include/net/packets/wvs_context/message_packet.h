@@ -72,13 +72,15 @@ struct IncExpMessage {
   int32_t passive_bonus_exp = 0;
   // StringPool 9271 "Buff Bonus EXP (+%d)"
   int32_t buff_bonus_exp = 0;
+  // StringPool 333 "Item Bonus EXP (+%d)", the EXP coupon
+  int32_t item_bonus_exp = 0;
   // StringPool 9705 "% additional EXP gained from the item (+%d)"
   int32_t item_option_bonus_exp = 0;
 
   // The bonus lines, which inc_exp leaves out
   [[nodiscard]] int64_t bonus_exp() const {
     return int64_t{party_bonus_exp} + potion_bonus_exp + passive_bonus_exp +
-           buff_bonus_exp + item_option_bonus_exp;
+           buff_bonus_exp + item_bonus_exp + item_option_bonus_exp;
   }
 };
 

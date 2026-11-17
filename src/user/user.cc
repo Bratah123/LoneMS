@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "account/account.h"
+#include "game/anti_macro/anti_macro_image.h"
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
 #include "game/character/cosmetic/beauty_album.h"
@@ -30,8 +31,6 @@
 #include "game/character/new_character.h"
 #include "game/character/non_combat_stat.h"
 #include "game/character/timed_record.h"
-#include "game/anti_macro/anti_macro_image.h"
-#include "game/constants/anti_macro_constants.h"
 #include "game/combat/active_skill_consume.h"
 #include "game/combat/add_attack.h"
 #include "game/combat/attack_handler.h"
@@ -40,6 +39,7 @@
 #include "game/combat/calc_damage/calc_damage_summon.h"
 #include "game/combat/combat.h"
 #include "game/companion/companion.h"
+#include "game/constants/anti_macro_constants.h"
 #include "game/constants/beauty_album_constants.h"
 #include "game/constants/combat_constants.h"
 #include "game/constants/companion_constants.h"
@@ -72,6 +72,7 @@
 #include "game/item/body_part.h"
 #include "game/item/equipment_enchant.h"
 #include "game/item/ex_grade_option.h"
+#include "game/item/exp_coupon.h"
 #include "game/item/item.h"
 #include "game/item/item_growth.h"
 #include "game/item/item_slot.h"
@@ -79,6 +80,7 @@
 #include "game/item/item_use.h"
 #include "game/item/nebulite.h"
 #include "game/item/potential.h"
+#include "game/item/reset_item.h"
 #include "game/item/soul_weapon.h"
 #include "game/item/zero_weapon.h"
 #include "game/job/job.h"
@@ -181,8 +183,7 @@ DamageSeeds MakeDamageSeeds() {
 namespace cs = game::character::cs;
 using game::character::CharacterStat;
 
-// A GMS AP reset never takes a basic stat below 4
-constexpr int32_t kMinBasicStat = 4;
+using game::constants::kMinBasicStat;
 // Set skills the worn sets grant at once, and a sync's adds and removes
 constexpr size_t kMaxSetItemSkills = 64;
 constexpr size_t kMaxSetItemSkillChanges = 128;
@@ -943,9 +944,12 @@ bool User::IncExp(const int64_t delta,
 
 bool User::GainMobExp(const int64_t share, const int64_t party_bonus,
                       const bool is_last_hit) {
-  const game::reward::ExpBonus bonus = game::reward::GetExpBonus(
-      share, game::reward::GetUserRewardBonus(
-                 temporary_stats_, passive_skill_data_, secondary_stat_));
+  game::reward::UserRewardBonus reward_bonus = game::reward::GetUserRewardBonus(
+      temporary_stats_, passive_skill_data_, secondary_stat_);
+  reward_bonus.item_exp_r =
+      exp_coupon_.BonusRate(*character_data_, util::NowUnixMillis());
+  const game::reward::ExpBonus bonus =
+      game::reward::GetExpBonus(share, reward_bonus);
   const int32_t party_bonus_exp = util::ClampToInt32(party_bonus);
   const int64_t gain = share + party_bonus_exp + bonus.Total();
   // Worn growth items share the kill's EXP, as the dungeon result shares its
@@ -962,6 +966,7 @@ bool User::GainMobExp(const int64_t share, const int64_t party_bonus,
                           .potion_bonus_exp = bonus.potion,
                           .passive_bonus_exp = bonus.passive,
                           .buff_bonus_exp = bonus.buff,
+                          .item_bonus_exp = bonus.item,
                           .item_option_bonus_exp = bonus.item_option});
 }
 
@@ -2115,6 +2120,183 @@ void User::OnSkillLearnItemUseRequest(const int16_t position,
       net::packets::wvs_context::SkillLearnItemResult(outcome, true));
   field_->user_pool().Broadcast(
       net::packets::wvs_context::SkillLearnItemResult(outcome, false), this);
+}
+
+bool User::UseResetItem(const int16_t position, const int32_t item_id) {
+  const std::optional<game::inventory::InventoryType> tab =
+      game::item::GetInventoryType(item_id);
+  if (!tab) {
+    return false;
+  }
+  const std::expected<game::inventory::InventoryChange,
+                      game::inventory::InventoryError>
+      change = game::inventory::PlanUse(*character_data_, *tab, position,
+                                        item_id, 1, util::NowUnixMillis());
+  if (!change) {
+    return false;
+  }
+  ApplyInventoryChange(*change, false);
+  return true;
+}
+
+// SendSkillResetItemUseRequest 0x1685640 refuses while a BMageAura is on
+void User::OnSkillResetItemUseRequest(const int16_t position,
+                                      const int32_t item_id) {
+  const auto refuse = [&](const std::string_view reason) {
+    util::LogWarn("[User] {} SP reset item {} in slot {} refused: {}",
+                  character_id_, item_id, position, reason);
+    socket_->SendPacket(
+        net::packets::wvs_context::SkillResetItemResult(character_id_, false));
+  };
+  if (field_ == nullptr || dead()) {
+    refuse("not alive in a field");
+    return;
+  }
+  if (!game::item::IsSkillResetItem(item_id)) {
+    refuse("not an SP reset item");
+    return;
+  }
+  if (temporary_stats_.IsSet(game::stat::CharacterTemporaryStat::kBMageAura)) {
+    refuse("a Battle Mage aura is on");
+    return;
+  }
+  const std::expected<game::item::SkillResetPlan, std::string_view> plan =
+      game::item::PlanSkillReset(*character_data_);
+  if (!plan) {
+    refuse(plan.error());
+    return;
+  }
+  if (!UseResetItem(position, item_id)) {
+    refuse("the slot does not hold the item");
+    return;
+  }
+  character_data_->mutable_character_stat() = plan->stat;
+  for (const game::character::SkillRecord& record : plan->records) {
+    character_data_->SetSkillRecord(record);
+  }
+  MarkDirty();
+  RecalcStats();
+  SendStatChanged(cs::kSp);
+  socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
+      plan->records, false, false));
+  util::LogInfo("[User] {} reset {} skills with item {}, {} SP back",
+                character_id_, plan->records.size(), item_id, plan->refunded);
+  socket_->SendPacket(
+      net::packets::wvs_context::SkillResetItemResult(character_id_, true));
+}
+
+void User::OnAbilityResetItemUseRequest(const int16_t position,
+                                        const int32_t item_id) {
+  const auto refuse = [&](const std::string_view reason) {
+    util::LogWarn("[User] {} AP reset item {} in slot {} refused: {}",
+                  character_id_, item_id, position, reason);
+    socket_->SendPacket(net::packets::wvs_context::AbilityResetItemResult(
+        character_id_, false));
+  };
+  if (field_ == nullptr || dead() || forced_stat_.IsForced()) {
+    refuse("not alive in a field, or the stats are forced");
+    return;
+  }
+  if (!game::item::IsAbilityResetItem(item_id)) {
+    refuse("not an AP reset item");
+    return;
+  }
+  const std::expected<game::item::AbilityResetPlan, std::string_view> plan =
+      game::item::PlanAbilityReset(character_data_->character_stat());
+  if (!plan) {
+    refuse(plan.error());
+    return;
+  }
+  if (!UseResetItem(position, item_id)) {
+    refuse("the slot does not hold the item");
+    return;
+  }
+  character_data_->mutable_character_stat() = plan->stat;
+  MarkDirty();
+  RecalcStats(game::stat::StatLayer::kBasic);
+  const uint64_t flags = plan->flags | ClampHpMpToMax();
+  SendStatChanged(flags);
+  RunStatChangedEvents(flags);
+  util::LogInfo("[User] {} reset AP with item {}, {} AP back", character_id_,
+                item_id, plan->refunded);
+  socket_->SendPacket(
+      net::packets::wvs_context::AbilityResetItemResult(character_id_, true));
+}
+
+void User::OnAbilityChangeItemUseRequest(const int16_t position,
+                                         const int32_t item_id,
+                                         const uint64_t to,
+                                         const uint64_t from) {
+  const auto refuse = [&](const std::string_view reason) {
+    util::LogWarn("[User] {} AP move item {} ({:#x} to {:#x}) refused: {}",
+                  character_id_, item_id, from, to, reason);
+    socket_->SendPacket(net::packets::wvs_context::StatChanged(
+        *character_data_, 0, ExclRequestAnswer()));
+  };
+  if (field_ == nullptr || dead() || forced_stat_.IsForced()) {
+    refuse("not alive in a field, or the stats are forced");
+    return;
+  }
+  if (!game::item::IsAbilityChangeItem(item_id)) {
+    refuse("not an AP move item");
+    return;
+  }
+  const std::expected<game::item::AbilityChangePlan, std::string_view> plan =
+      game::item::PlanAbilityChange(character_data_->character_stat(), to,
+                                    from);
+  if (!plan) {
+    refuse(plan.error());
+    return;
+  }
+  if (!UseResetItem(position, item_id)) {
+    refuse("the slot does not hold the item");
+    return;
+  }
+  character_data_->mutable_character_stat() = plan->stat;
+  MarkDirty();
+  RecalcStats(game::stat::StatLayer::kBasic);
+  const uint64_t flags = plan->flags | ClampHpMpToMax();
+  socket_->SendPacket(net::packets::wvs_context::StatChanged(
+      *character_data_, flags, ExclRequestAnswer()));
+  RunStatChangedEvents(flags);
+}
+
+void User::OnSkillChangeItemUseRequest(const int16_t position,
+                                       const int32_t item_id,
+                                       const int32_t to_skill,
+                                       const int32_t from_skill) {
+  const auto refuse = [&](const std::string_view reason) {
+    util::LogWarn("[User] {} SP move item {} ({} to {}) refused: {}",
+                  character_id_, item_id, from_skill, to_skill, reason);
+    socket_->SendPacket(
+        net::packets::wvs_context::ChangeSkillRecordResult({}, true, false));
+  };
+  if (field_ == nullptr || dead()) {
+    refuse("not alive in a field");
+    return;
+  }
+  if (!game::item::IsSkillChangeItem(item_id)) {
+    refuse("not an SP move item");
+    return;
+  }
+  const std::expected<game::item::SkillChangePlan, std::string_view> plan =
+      game::item::PlanSkillChange(*character_data_, item_id, to_skill,
+                                  from_skill);
+  if (!plan) {
+    refuse(plan.error());
+    return;
+  }
+  if (!UseResetItem(position, item_id)) {
+    refuse("the slot does not hold the item");
+    return;
+  }
+  for (const game::character::SkillRecord& record : plan->records) {
+    character_data_->SetSkillRecord(record);
+  }
+  MarkDirty();
+  RecalcStats();
+  socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
+      plan->records, true, false));
 }
 
 // CUIHyperSkill::OnSkillLevelUpButton 0xFF2FE0 refuses in a PvP field
@@ -4880,6 +5062,8 @@ constexpr size_t kLongChairMessageMax = 12;
 constexpr int32_t kLongChairMessageChair = 3013749;
 // SendSitOnPortableChairRequest 0x16A502A: CanSendExclRequest(500)
 constexpr auto kPortableChairRequestInterval = std::chrono::milliseconds(500);
+// SetPortableChairStatSetSent 0x148EB50 waits 20000 ms, less transit jitter
+constexpr auto kPortableChairStatChangeDelay = std::chrono::milliseconds(18000);
 // CUserLocal::SitResult 0x1493D50 x 10 / y 30, widened for unsent moves
 constexpr int32_t kFieldSeatRangeX = 100;
 constexpr int32_t kFieldSeatRangeY = 50;
@@ -4994,6 +5178,25 @@ void User::OnPortableChairSitRequest(
       *character_data_, 0, ExclRequestAnswer()));
   field_->user_pool().BroadcastCoalesced(
       net::packets::user_pool::UserSetActivePortableChair(*this), this);
+}
+
+// SetPortableChairStatSetSent 0x148EB50 sends it once per sit
+void User::OnStatChangeByPortableChairRequest(
+    const std::chrono::steady_clock::time_point now) {
+  if (field_ == nullptr || remote_state_.portable_chair_id == 0) {
+    util::LogDebug("[User] {} CP 162 while not on a portable chair",
+                   character_id_);
+    return;
+  }
+  if (now - last_portable_chair_request_ < kPortableChairStatChangeDelay ||
+      portable_chair_stat_change_sit_ == last_portable_chair_request_) {
+    util::LogWarn("[User] {} CP 162 on chair {} too early or repeated",
+                  character_id_, remote_state_.portable_chair_id);
+    return;
+  }
+  portable_chair_stat_change_sit_ = last_portable_chair_request_;
+  util::LogDebug("[User] {} CP 162 on portable chair {}", character_id_,
+                 remote_state_.portable_chair_id);
 }
 
 void User::OnSitRequest(const int16_t field_seat_id) {
@@ -5307,6 +5510,7 @@ bool User::TakeSpeakerItem(const int16_t position, const int32_t item_id) {
 void User::RestoreCashItem(const game::inventory::InventoryType tab,
                            game::inventory::InventoryItem item) {
   character_data_->mutable_inventory(tab).Put(std::move(item));
+  exp_coupon_.Invalidate();
   MarkDirty();
 }
 
@@ -5322,6 +5526,7 @@ void User::ApplyInventoryChange(
     const bool excl_request_sent, const game::item::ItemSlot* placed,
     std::span<const game::inventory::InventoryItem> restored) {
   using game::inventory::InventoryOperationType;
+  exp_coupon_.Invalidate();
   for (const game::inventory::InventoryOperation& operation :
        change.operations()) {
     if (operation.client_only) {
@@ -10902,7 +11107,7 @@ void User::AnswerAntiMacro(const std::string_view text,
   using game::anti_macro::AntiMacroAnswerResult;
   if (!anti_macro_.active()) {
     util::LogDebug("[AntiMacro] {} answer with no open test dropped",
-                  character_id_);
+                   character_id_);
     return;
   }
   switch (anti_macro_.Answer(text, now, game::anti_macro::QuestionRandom())) {
@@ -10926,7 +11131,7 @@ void User::AnswerAntiMacro(const std::string_view text,
 void User::RefreshAntiMacro() {
   if (!anti_macro_.Refresh(game::anti_macro::QuestionRandom())) {
     util::LogDebug("[AntiMacro] {} refresh dropped: no test or none left",
-                  character_id_);
+                   character_id_);
     return;
   }
   if (!SendAntiMacroQuestion()) {

@@ -200,6 +200,7 @@ add_library(lonems_core OBJECT
     src/game/field/quick_move/quick_move.cc
     src/game/item/item.cc
     src/game/item/equipment_enchant.cc
+    src/game/item/exp_coupon.cc
     src/game/item/ex_grade_option.cc
     src/game/item/item_upgrade.cc
     src/game/item/potential.cc
@@ -209,6 +210,7 @@ add_library(lonems_core OBJECT
     src/game/item/item_slot.cc
     src/game/item/item_use.cc
     src/game/item/random_equip.cc
+    src/game/item/reset_item.cc
     src/game/item/zero_weapon.cc
     src/game/mob/mob.cc
     src/game/mob/channel_stats.cc

@@ -72,6 +72,34 @@ OutPacket ChangeSkillRecordResult(
   return packet;
 }
 
+namespace {
+
+// 0x16D9450 / 0x16D9560 first u8: nonzero calls SetExclRequestSent(0)
+constexpr uint8_t kResetItemResultUnlocks = 1;
+
+OutPacket ResetItemResult(const opcode::Server opcode,
+                          const uint32_t character_id, const bool success) {
+  OutPacket packet(opcode);
+  packet.Encode1(kResetItemResultUnlocks);
+  packet.Encode4(character_id);
+  packet.Encode1(success ? 1 : 0);
+  return packet;
+}
+
+}  // namespace
+
+OutPacket SkillResetItemResult(const uint32_t character_id,
+                               const bool success) {
+  return ResetItemResult(opcode::Server::kSkillResetItemResult, character_id,
+                         success);
+}
+
+OutPacket AbilityResetItemResult(const uint32_t character_id,
+                                 const bool success) {
+  return ResetItemResult(opcode::Server::kAbilityResetItemResult, character_id,
+                         success);
+}
+
 OutPacket SkillLearnItemResult(const SkillLearnItemOutcome& outcome,
                                const bool excl_request_sent) {
   OutPacket packet(opcode::Server::kSkillLearnItemResult);
@@ -91,7 +119,7 @@ OutPacket SonOfLinkedSkillHeader(
     const game::skill::SetSonOfLinkedSkillResult result,
     const int32_t original_skill_id) {
   OutPacket packet(opcode::Server::kSetSonOfLinkedSkillResult);
-  packet.Encode4(static_cast<uint32_t>(result));
+  packet.Encode4(std::to_underlying(result));
   packet.Encode4(static_cast<uint32_t>(original_skill_id));
   return packet;
 }
@@ -160,7 +188,7 @@ OutPacket TemporaryStatReset(
 
 OutPacket SkillUseResultPacket(const SkillUseResult result) {
   OutPacket packet(opcode::Server::kSkillUseResult);
-  packet.Encode1(static_cast<uint8_t>(result));
+  packet.Encode1(std::to_underlying(result));
   return packet;
 }
 

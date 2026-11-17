@@ -307,6 +307,24 @@ bool IsKannaJob(const int32_t job) {
   return IsJobBranch(job, Job::kKanna) || IsJob(job, Job::kKannaJr);
 }
 
+bool IsSoulMasterJob(const int32_t job) {
+  constexpr std::array kSoulMasterJobs{Job::kSoulFighter, Job::kSoulFighter2,
+                                       Job::kSoulFighter3, Job::kSoulFighter4};
+  return IsJobIn(job, kSoulMasterJobs);
+}
+
+int32_t GetJobCategory(const int32_t job) {
+  constexpr int32_t kLuminousCategory = 2;
+  constexpr int32_t kResHybridCategory = 4;
+  if (IsJobBranch(job, Job::kLuminous)) {
+    return kLuminousCategory;
+  }
+  if (IsJobBranch(job, Job::kResHybrid)) {
+    return kResHybridCategory;
+  }
+  return job % kRaceJobModulo / kBranchJobModulo;
+}
+
 // is_luminous_job 0x471860
 bool IsLuminousJob(const int32_t job) {
   return IsJobBranch(job, Job::kLuminous) || IsJob(job, Job::kLuminousJr);

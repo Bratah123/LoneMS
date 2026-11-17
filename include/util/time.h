@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <ctime>
 #include <optional>
 #include <string_view>
 #include <system_error>
@@ -68,6 +69,35 @@ inline constexpr int32_t kMillisPerSecond32 = 1000;
 [[nodiscard]] constexpr int64_t FromFileTime(
     const int64_t file_time, const int64_t unset_file_time = 0) {
   return file_time == unset_file_time ? 0 : FileTimeToUnixMillis(file_time);
+}
+
+struct LocalWeekHour {
+  // 0 is Sunday
+  int32_t weekday = 0;
+  int32_t hour = 0;
+  // Unix millis of the next local hour
+  int64_t next_hour = 0;
+};
+
+// The host's local weekday and hour, so a half hour time zone works too
+[[nodiscard]] inline LocalWeekHour ToLocalWeekHour(const int64_t unix_millis) {
+  constexpr int64_t kSecondsPerMinute = 60;
+  constexpr int64_t kMinutesPerHour = 60;
+  const auto seconds = static_cast<std::time_t>(unix_millis / kMillisPerSecond);
+  std::tm local{};
+#ifdef _WIN32
+  localtime_s(&local, &seconds);
+#else
+  localtime_r(&seconds, &local);
+#endif
+  const int64_t into_hour =
+      ((local.tm_min * kSecondsPerMinute) + local.tm_sec) * kMillisPerSecond +
+      unix_millis % kMillisPerSecond;
+  return {
+      .weekday = local.tm_wday,
+      .hour = local.tm_hour,
+      .next_hour = unix_millis - into_hour +
+                   (kMinutesPerHour * kSecondsPerMinute * kMillisPerSecond)};
 }
 
 // A YYYYMMDDHH text of exactly 10 digits as Unix millis, read as UTC

@@ -130,6 +130,8 @@ struct UserRewardBonus {
   int32_t buff_exp_r = 0;
   // Item option incEXPr
   int32_t item_option_exp_r = 0;
+  // The best active EXP coupon, which GetUserRewardBonus leaves at 0
+  int32_t item_exp_r = 0;
   // MesoUpByItem, DropRate, PassiveSkillData mesoR and incMesoProp
   int32_t meso_r = 0;
   // DropRate and item option incRewardProp
@@ -152,9 +154,10 @@ struct ExpBonus {
   int32_t passive = 0;
   int32_t buff = 0;
   int32_t item_option = 0;
+  int32_t item = 0;
 
   [[nodiscard]] int64_t Total() const {
-    return int64_t{potion} + passive + buff + item_option;
+    return int64_t{potion} + passive + buff + item_option + item;
   }
 };
 

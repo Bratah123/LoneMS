@@ -324,6 +324,481 @@ int32_t GetApMaxHpGain(const int32_t job) {
                                  : constants::kApMaxHpMpGain;
 }
 
+namespace {
+
+// get_IncValArray 0xD012A0 level rows at 0x1B0A810 by get_job_category
+constexpr std::array<int32_t, 10> kLevelUpMinHpByCategory = {12, 64, 10, 20, 20,
+                                                             22, 37, 0,  0,  0};
+// get_IncValArray 0xD012A0 job / 1000 == 2 rows for categories 1 to 4
+constexpr std::array<int32_t, 4> kRace2LevelUpMinHp = {44, 16, 20, 20};
+
+// The formula v3 * (level - from) + base of most get_minHP rows
+int32_t MinHpLine(const int32_t per_level, const int32_t level,
+                  const int32_t from, const int32_t base) {
+  return per_level * (level - from) + base;
+}
+
+// get_minHP 0xD01500 for the cannon, demon, Mercedes and Xenon lines
+int32_t GetHybridMinHp(const int32_t job, const int32_t level,
+                       const int32_t per_level) {
+  switch (job) {
+    case 501:
+    case 2310:
+    case 2311:
+    case 2312:
+    case 2410:
+    case 2411:
+    case 2412:
+    case 3610:
+    case 3611:
+    case 3612:
+      return MinHpLine(per_level, level, 10, job == 501 ? 358 : 408);
+    case 530:
+    case 531:
+    case 532:
+      return MinHpLine(per_level, level, 10, 658);
+    case 2002:
+    case 2003:
+    case 3002:
+      return 158;
+    case 2300:
+    case 2400:
+    case 3600:
+      return MinHpLine(per_level, level, 10, 258);
+    case 3001:
+      return MinHpLine(per_level, level, 1, 50);
+    case 3100:
+    case 3101:
+      return MinHpLine(per_level, level, 1, 250);
+    case 3110:
+    case 3111:
+    case 3112:
+    case 3120:
+    case 3121:
+    case 3122:
+      return MinHpLine(per_level, level, 1, 550);
+    default:
+      return 0;
+  }
+}
+
+// get_minHP 0xD01500 for Battle Mage, Wild Hunter, Mechanic and AB
+int32_t GetResistanceMinHp(const int32_t job, const int32_t level,
+                           const int32_t per_level) {
+  switch (job) {
+    case 3200:
+    case 3300:
+    case 3500:
+    case 6500:
+      return MinHpLine(per_level, level, 10, 308);
+    case 3210:
+    case 3211:
+    case 3212:
+      return MinHpLine(per_level, level, 10, 508);
+    case 3310:
+    case 3311:
+    case 3312:
+    case 3510:
+    case 3511:
+    case 3512:
+    case 6510:
+    case 6511:
+    case 6512:
+      return MinHpLine(per_level, level, 10, 458);
+    default:
+      return 0;
+  }
+}
+
+// get_minHP 0xD01500 for Hayato and Kanna
+int32_t GetSengokuMinHp(const int32_t job, const int32_t level,
+                        const int32_t per_level) {
+  switch (job) {
+    case 4001:
+    case 4002:
+      return 158;
+    case 4100:
+      return MinHpLine(per_level, level, 10, 408);
+    case 4110:
+    case 4111:
+    case 4112:
+      return MinHpLine(per_level, level, 10, 758);
+    case 4200:
+      return MinHpLine(per_level, level, 10, 358);
+    case 4210:
+    case 4211:
+    case 4212:
+      return MinHpLine(per_level, level, 10, 658);
+    default:
+      return 0;
+  }
+}
+
+// get_minHP 0xD01500 cygnus branch, Dawn Warrior 1st job adding 250
+int32_t GetCygnusMinHp(const int32_t job, const int32_t level,
+                       const int32_t per_level) {
+  const bool beginner = job::IsBeginnerJob(job);
+  const int32_t start = beginner ? MinHpLine(per_level, level, 1, 50) : 194;
+  const int32_t gained = beginner ? 0 : per_level * (level - 10);
+  const int32_t late =
+      (job / 10 == 51 || job / 10 == 151) && level > 30 ? 30 * (level - 30) : 0;
+  int32_t advancement = 0;
+  const int32_t category = job::GetJobCategory(job);
+  if (category == 5 || category == 3 || category == 1) {
+    const int32_t job_level = job::GetJobLevel(job);
+    if (job_level >= 1) {
+      advancement = job::IsSoulMasterJob(job) ? 250 : 150;
+    }
+    if (job_level >= 2) {
+      advancement += 300;
+    }
+  }
+  return start + gained + advancement + late;
+}
+
+// get_minHP 0xD01500 LABEL_44: the explorer, Zero and Shade rows
+int32_t GetExplorerMinHp(const int32_t job, const int32_t level,
+                         const int32_t per_level) {
+  const int32_t line = job / 10;
+  if (line == 11 || job::IsZeroJob(job)) {
+    return MinHpLine(per_level, level, 10, 658);
+  }
+  if (job == 100 || line == 12 || line == 13) {
+    return MinHpLine(per_level, level, 10, 358);
+  }
+  if (job == 200 || line == 21 || line == 22 || line == 23) {
+    return MinHpLine(per_level, level, 8, 134);
+  }
+  const bool cygnus = job / 1000 == 1;
+  if (line == 31 || line == 32 || line == 41 || line == 42 || line == 52) {
+    return MinHpLine(per_level, level, 10, cygnus ? 608 : 558);
+  }
+  if (line == 51 || job / 100 == 25 || job == 2005) {
+    return MinHpLine(per_level, level, 10, 30 * level - (cygnus ? 592 : 642));
+  }
+  return 0;
+}
+
+}  // namespace
+
+int32_t GetLevelUpMinHp(const int32_t job) {
+  const int32_t category = job::GetJobCategory(job);
+  if (category < 0 ||
+      std::cmp_greater_equal(category, kLevelUpMinHpByCategory.size())) {
+    return 0;
+  }
+  if (job / 10 == 53 || job == 501) {
+    return 37;
+  }
+  if (job::IsLuminousJob(job)) {
+    return 16;
+  }
+  if (job / 1000 == 2 && category >= 1 &&
+      std::cmp_less_equal(category, kRace2LevelUpMinHp.size())) {
+    return kRace2LevelUpMinHp[static_cast<size_t>(category - 1)];
+  }
+  const int32_t branch = job / 100;
+  if (branch == 32) {
+    return 34;
+  }
+  if (branch == 33) {
+    return 20;
+  }
+  if (branch == 35) {
+    return 22;
+  }
+  if (job::IsDSlayerJob(job)) {
+    return 52;
+  }
+  if (job::IsAngelicBursterJob(job)) {
+    return 28;
+  }
+  if (job::IsDAvengerJob(job)) {
+    return 30;
+  }
+  if (job::IsXenonJob(job)) {
+    return 20;
+  }
+  if (job::IsZeroJob(job)) {
+    return 64;
+  }
+  if (job / 10 == 57 || job == 508) {
+    return 44;
+  }
+  if (branch == 112 || job == 11000) {
+    return 37;
+  }
+  if (branch == 41 || job == 4001) {
+    return 44;
+  }
+  if (job::IsKannaJob(job)) {
+    return 40;
+  }
+  return kLevelUpMinHpByCategory[static_cast<size_t>(category)];
+}
+
+int32_t GetMinHp(const int32_t job, const int32_t level) {
+  const int32_t per_level = GetLevelUpMinHp(job);
+  const int32_t branch = job / 100;
+  if (branch == 22 && job != 2001) {
+    return MinHpLine(per_level, level, 10, 158);
+  }
+  if (branch == 21 && job != 2000) {
+    return MinHpLine(per_level, level, 10, 408);
+  }
+  if (job / 1000 == 4) {
+    return GetSengokuMinHp(job, level, per_level);
+  }
+  if (branch == 32 || branch == 33 || branch == 35 ||
+      job::IsAngelicBursterJob(job)) {
+    return GetResistanceMinHp(job, level, per_level);
+  }
+  if (job / 10 == 53 || job == 501 || branch == 31 || job == 3001 ||
+      job::IsMercedesJob(job) || job::IsXenonJob(job)) {
+    return GetHybridMinHp(job, level, per_level);
+  }
+  if (job::IsLuminousJob(job)) {
+    return MinHpLine(per_level, level, 10, 158);
+  }
+  if (job / 1000 == 1) {
+    return GetCygnusMinHp(job, level, per_level);
+  }
+  const int32_t advancement = job % 1000;
+  if (advancement >= 0 && advancement <= 2) {
+    return 158;
+  }
+  if (advancement >= 430 && advancement <= 434) {
+    return MinHpLine(per_level, level, 10, 1008);
+  }
+  if (advancement == 300 || advancement == 400 || advancement == 500) {
+    return MinHpLine(per_level, level, 10, job / 1000 == 1 ? 308 : 258);
+  }
+  return GetExplorerMinHp(job, level, per_level);
+}
+
+namespace {
+
+// get_IncValArray 0xD012A0 level rows at 0x1B0A810, the fourth dword
+constexpr std::array<int32_t, 10> kLevelUpMinMpByCategory = {10, 4,  22, 14, 14,
+                                                             18, 18, 0,  0,  0};
+// get_IncValArray 0xD012A0 job / 1000 == 2 rows, the fourth dword
+constexpr std::array<int32_t, 4> kRace2LevelUpMinMp = {4, 35, 14, 14};
+
+// get_minMP 0xD01D00 for the cannon, Demon Slayer and Mercedes lines
+int32_t GetHybridMinMp(const int32_t job, const int32_t level,
+                       const int32_t per_level) {
+  switch (job) {
+    case 501:
+      return MinHpLine(per_level, level, 10, 95);
+    case 530:
+    case 531:
+    case 532:
+      return MinHpLine(per_level, level, 10, 245);
+    case 2002:
+    case 2003:
+      return 95;
+    case 2300:
+    case 2400:
+      return MinHpLine(per_level, level, 10, 195);
+    case 2310:
+    case 2311:
+    case 2312:
+    case 2410:
+    case 2411:
+    case 2412:
+      return MinHpLine(per_level, level, 10, 345);
+    case 3001:
+    case 3100:
+    case 3110:
+    case 3111:
+    case 3112:
+      return 10;
+    default:
+      return 0;
+  }
+}
+
+// get_minMP 0xD01D00 for Battle Mage, Wild Hunter and Mechanic
+int32_t GetResistanceMinMp(const int32_t job, const int32_t level,
+                           const int32_t per_level) {
+  switch (job) {
+    case 3300:
+    case 3500:
+      return MinHpLine(per_level, level, 10, 145);
+    case 3200:
+    case 3310:
+    case 3311:
+    case 3312:
+    case 3510:
+    case 3511:
+    case 3512:
+      return MinHpLine(per_level, level, 10, 245);
+    case 3210:
+    case 3211:
+    case 3212:
+      return MinHpLine(per_level, level, 10, 345);
+    default:
+      return 0;
+  }
+}
+
+// get_minMP 0xD01D00 for Hayato, Kanna and Luminous
+int32_t GetSengokuLuminousMinMp(const int32_t job, const int32_t level,
+                                const int32_t per_level) {
+  switch (job) {
+    case 4001:
+    case 4002:
+      return 95;
+    case 4100:
+      return MinHpLine(per_level, level, 10, 95);
+    case 4110:
+    case 4111:
+    case 4112:
+      return MinHpLine(per_level, level, 10, 195);
+    case 4200:
+      return MinHpLine(per_level, level, 10, 295);
+    case 4210:
+    case 4211:
+    case 4212:
+      return MinHpLine(per_level, level, 10, 595);
+    case 2700:
+      return MinHpLine(per_level, level, 10, 245);
+    case 2710:
+      return MinHpLine(per_level, level, 10, 545);
+    case 2711:
+    case 2712:
+      return MinHpLine(per_level, level, 10, 845);
+    default:
+      return 0;
+  }
+}
+
+// get_minMP 0xD01D00 cygnus branch, Soul Master adding nothing
+int32_t GetCygnusMinMp(const int32_t job, const int32_t level,
+                       const int32_t per_level) {
+  const bool beginner = job::IsBeginnerJob(job);
+  const int32_t start = beginner ? MinHpLine(per_level, level, 1, 50) : 113;
+  const int32_t gained = beginner ? 0 : per_level * (level - 10);
+  int32_t advancement = 0;
+  const int32_t category = job::GetJobCategory(job);
+  if ((category == 5 || category == 3 || category == 1) &&
+      !job::IsSoulMasterJob(job)) {
+    const int32_t job_level = job::GetJobLevel(job);
+    if (job_level >= 1) {
+      advancement = 50;
+    }
+    if (job_level >= 2) {
+      advancement += 150;
+    }
+  }
+  return start + advancement + gained;
+}
+
+// get_minMP 0xD01D00 LABEL_53: the explorer rows
+int32_t GetExplorerMinMp(const int32_t job, const int32_t level,
+                         const int32_t per_level) {
+  const int32_t line = job / 10;
+  if (line == 11 || job == 100) {
+    return MinHpLine(per_level, level, 10, 95);
+  }
+  if (line == 12 || line == 13) {
+    return MinHpLine(per_level, level, 10, 195);
+  }
+  if (line == 21 || line == 22 || line == 23) {
+    return (level - 8) * (per_level + 20) + 625;
+  }
+  if (line == 31 || line == 32 || line == 41 || line == 42 || line == 52) {
+    return MinHpLine(per_level, level, 10, 275);
+  }
+  return 0;
+}
+
+}  // namespace
+
+int32_t GetLevelUpMinMp(const int32_t job) {
+  const int32_t category = job::GetJobCategory(job);
+  if (category < 0 ||
+      std::cmp_greater_equal(category, kLevelUpMinMpByCategory.size())) {
+    return 0;
+  }
+  if (job / 10 == 53 || job == 501) {
+    return 18;
+  }
+  if (job::IsLuminousJob(job)) {
+    return 198;
+  }
+  if (job / 1000 == 2 && category >= 1 &&
+      std::cmp_less_equal(category, kRace2LevelUpMinMp.size())) {
+    return kRace2LevelUpMinMp[static_cast<size_t>(category - 1)];
+  }
+  const int32_t branch = job / 100;
+  if (branch == 32) {
+    return 22;
+  }
+  if (branch == 33 || job::IsXenonJob(job)) {
+    return 14;
+  }
+  if (branch == 35 || job / 10 == 57 || job == 508) {
+    return 18;
+  }
+  if (job::IsDSlayerJob(job) || job::IsAngelicBursterJob(job) ||
+      job::IsDAvengerJob(job) || job::IsZeroJob(job) || job::IsKannaJob(job)) {
+    return 0;
+  }
+  if (branch == 112 || job == 11000) {
+    return 22;
+  }
+  if (branch == 41 || job == 4001) {
+    return 4;
+  }
+  return kLevelUpMinMpByCategory[static_cast<size_t>(category)];
+}
+
+int32_t GetMinMp(const int32_t job, const int32_t level) {
+  const int32_t per_level = GetLevelUpMinMp(job);
+  const int32_t branch = job / 100;
+  if (branch == 22 && job != 2001) {
+    if (job >= 2210 && job <= 2214) {
+      return MinHpLine(per_level, level, 10, 100 * (job % 10) + 325);
+    }
+    return MinHpLine(per_level, level, 10, job >= 2215 ? 725 : 225);
+  }
+  if (branch == 21 && job != 2000) {
+    if (job == 2100) {
+      return MinHpLine(per_level, level, 10, 95);
+    }
+    return job >= 2110 && job <= 2112 ? MinHpLine(per_level, level, 10, 195)
+                                      : 0;
+  }
+  if (job / 1000 == 4 || job::IsLuminousJob(job)) {
+    return GetSengokuLuminousMinMp(job, level, per_level);
+  }
+  if (branch == 32 || branch == 33 || branch == 35) {
+    return GetResistanceMinMp(job, level, per_level);
+  }
+  if (job / 10 == 53 || job == 501 || branch == 31 || job == 3001 ||
+      job::IsMercedesJob(job)) {
+    return GetHybridMinMp(job, level, per_level);
+  }
+  if (job / 1000 == 1) {
+    return GetCygnusMinMp(job, level, per_level);
+  }
+  const int32_t advancement = job % 1000;
+  if (advancement >= 430 && advancement <= 434) {
+    return MinHpLine(per_level, level, 10, 495);
+  }
+  if (advancement == 200) {
+    return (level - 8) * (per_level + 20) + 175;
+  }
+  if (advancement == 0 || advancement == 1) {
+    return 95;
+  }
+  if (advancement == 300 || advancement == 400 || advancement == 500) {
+    return MinHpLine(per_level, level, 10, 125);
+  }
+  return GetExplorerMinMp(job, level, per_level);
+}
+
 BeginnerApRule GetBeginnerApRule(const int32_t job, const int32_t level) {
   if (!job::IsBeginnerJob(job) || job::IsBeastTamerJob(job) ||
       level > kAutoApMaxLevel) {

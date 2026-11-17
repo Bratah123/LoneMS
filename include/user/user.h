@@ -44,6 +44,7 @@
 #include "game/field/pool/town_portal_pool.h"
 #include "game/inventory/inventory_change.h"
 #include "game/inventory/item_sn_allocator.h"
+#include "game/item/exp_coupon.h"
 #include "game/item/item_slot.h"
 #include "game/item/item_upgrade.h"
 #include "game/item/item_use.h"
@@ -909,6 +910,9 @@ class User : public std::enable_shared_from_this<User> {
   // CP 103. The client sits first, so a refusal stands it up with LP 481
   void OnPortableChairSitRequest(const PortableChairSitRequest& request,
                                  std::chrono::steady_clock::time_point now);
+  // CP 162, an empty notice with no answer. Validated and logged only
+  void OnStatChangeByPortableChairRequest(
+      std::chrono::steady_clock::time_point now);
   // CP 102. kNoFieldSeat leaves a chair or seat, else sits on a Map.wz seat
   void OnSitRequest(int16_t field_seat_id);
   // CP 228. Always answers LP 49 so the client unlocks
@@ -917,6 +921,16 @@ class User : public std::enable_shared_from_this<User> {
   void OnHyperSkillUpRequest(int32_t skill_id);
   // CP 179. Always answers LP 72 so the client unlocks
   void OnSkillLearnItemUseRequest(int16_t position, int32_t item_id);
+  // CP 180 or CP 172 type 78. Always answers LP 73 so the client unlocks
+  void OnSkillResetItemUseRequest(int16_t position, int32_t item_id);
+  // CP 181 or CP 172 type 110. Always answers LP 74 so the client unlocks
+  void OnAbilityResetItemUseRequest(int16_t position, int32_t item_id);
+  // CP 182 or CP 172 type 23. Always answers LP 44 so the client unlocks
+  void OnAbilityChangeItemUseRequest(int16_t position, int32_t item_id,
+                                     uint64_t to, uint64_t from);
+  // CP 172 type 24. Always answers LP 49 so the client unlocks
+  void OnSkillChangeItemUseRequest(int16_t position, int32_t item_id,
+                                   int32_t to_skill, int32_t from_skill);
   // Sets a skill's level, and its master level when given, then LP 49
   [[nodiscard]] bool TeachSkill(int32_t skill_id, int32_t level,
                                 std::optional<int32_t> master_level);
@@ -1624,6 +1638,8 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] bool HasSpeakerItem(int16_t position, int32_t item_id) const;
   // Takes one and unlocks the client either way. False when it was not there
   bool TakeSpeakerItem(int16_t position, int32_t item_id);
+  // Uses one of item_id at position, in the Consume or Cash tab
+  [[nodiscard]] bool UseResetItem(int16_t position, int32_t item_id);
   // CP 160 potions. Every refusal still answers LP 42 with byte 1
   void OnStatChangeItemUseRequest(int16_t position, int32_t item_id,
                                   std::chrono::steady_clock::time_point now);
@@ -2332,6 +2348,7 @@ class User : public std::enable_shared_from_this<User> {
   int64_t remote_relay_budget_ = 0;
   std::chrono::steady_clock::time_point remote_relay_refilled_;
   game::stat::TemporaryStats temporary_stats_;
+  game::item::ExpCouponCache exp_coupon_;
   struct PendingTemporaryStatExpiry {
     game::skill::TemporaryStatEndWatch ended;
     game::stat::CharacterTemporaryStatFlag flag;
@@ -2499,6 +2516,8 @@ class User : public std::enable_shared_from_this<User> {
   std::chrono::steady_clock::time_point last_transfer_channel_request_;
   std::chrono::steady_clock::time_point last_field_transfer_skill_;
   std::chrono::steady_clock::time_point last_portable_chair_request_;
+  // The sit, by its request time, that already sent CP 162
+  std::chrono::steady_clock::time_point portable_chair_stat_change_sit_;
   std::chrono::steady_clock::time_point last_stat_change_item_use_;
   std::chrono::steady_clock::time_point last_portal_scroll_use_;
   std::chrono::steady_clock::time_point last_script_item_use_;

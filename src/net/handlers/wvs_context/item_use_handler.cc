@@ -25,6 +25,7 @@
 #include "game/item/item.h"
 #include "game/item/item_upgrade.h"
 #include "game/item/item_use.h"
+#include "game/item/reset_item.h"
 #include "game/pet/pet.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
@@ -316,7 +317,71 @@ bool UseSpeakerCashItem(ChannelServer& server, user::User& client,
   return true;
 }
 
+// SendAbilityChangeItemUseRequest 0x16A4850: u64 stat raised, u64 lowered
+void UseAbilityChangeItem(user::User& client, net::InPacket& packet,
+                          const int16_t position, const int32_t item_id) {
+  const uint64_t to = packet.Decode8();
+  const uint64_t from = packet.Decode8();
+  client.OnAbilityChangeItemUseRequest(position, item_id,
+                                       packet.failed() ? 0 : to, from);
+}
+
+// get_cashslot_item_type 0x55A1D0 case 505: types 23, 24, 78 and 110
+bool UseResetCashItem(user::User& client, net::InPacket& packet,
+                      const int16_t position, const int32_t item_id) {
+  if (game::item::IsSkillResetItem(item_id)) {
+    client.OnSkillResetItemUseRequest(position, item_id);
+    return true;
+  }
+  if (game::item::IsAbilityResetItem(item_id)) {
+    client.OnAbilityResetItemUseRequest(position, item_id);
+    return true;
+  }
+  if (game::item::IsAbilityChangeItem(item_id)) {
+    UseAbilityChangeItem(client, packet, position, item_id);
+    return true;
+  }
+  if (!game::item::IsSkillChangeItem(item_id)) {
+    return false;
+  }
+  // SendConsumeCashItemUseRequest 0x16B4700 case 24: u32 raised, u32 lowered
+  const auto to_skill = static_cast<int32_t>(packet.Decode4());
+  const auto from_skill = static_cast<int32_t>(packet.Decode4());
+  client.OnSkillChangeItemUseRequest(
+      position, item_id, packet.failed() ? 0 : to_skill, from_skill);
+  return true;
+}
+
 }  // namespace
+
+// SendSkillResetItemUseRequest 0x1685640: time, slot, item id, exclusive
+LONEMS_PACKET_HANDLER(ChannelServer,
+                      opcode::Client::kUserSkillResetItemUseRequest) {
+  static_cast<void>(packet.Decode4());
+  const auto position = static_cast<int16_t>(packet.Decode2());
+  const auto item_id = static_cast<int32_t>(packet.Decode4());
+  client.OnSkillResetItemUseRequest(packet.failed() ? int16_t{0} : position,
+                                    item_id);
+}
+
+// SendAbilityResetItemUseRequest 0x16859B0: time, slot, item id, exclusive
+LONEMS_PACKET_HANDLER(ChannelServer,
+                      opcode::Client::kUserAbilityResetItemUseRequest) {
+  static_cast<void>(packet.Decode4());
+  const auto position = static_cast<int16_t>(packet.Decode2());
+  const auto item_id = static_cast<int32_t>(packet.Decode4());
+  client.OnAbilityResetItemUseRequest(packet.failed() ? int16_t{0} : position,
+                                      item_id);
+}
+
+// SendAbilityChangeItemUseRequest 0x16A4850 for 2502000, exclusive
+LONEMS_PACKET_HANDLER(ChannelServer,
+                      opcode::Client::kUserAbilityChangeItemUseRequest) {
+  static_cast<void>(packet.Decode4());
+  const auto position = static_cast<int16_t>(packet.Decode2());
+  const auto item_id = static_cast<int32_t>(packet.Decode4());
+  UseAbilityChangeItem(client, packet, position, item_id);
+}
 
 // CWvsContext::SendConsumeCashItemUseRequest 0x16B4700 case 95, exclusive
 LONEMS_PACKET_HANDLER(ChannelServer,
@@ -340,6 +405,9 @@ LONEMS_PACKET_HANDLER(ChannelServer,
       UseCubeCashItem(client, packet, position, item_id) ||
       UseNebuliteCashItem(client, packet, position, item_id) ||
       UseSpeakerCashItem(server, client, packet, position, item_id)) {
+    return;
+  }
+  if (UseResetCashItem(client, packet, position, item_id)) {
     return;
   }
   if (game::item::IsRewardBoxCashItem(item_id)) {

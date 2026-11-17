@@ -22,6 +22,7 @@
 #include "game/combat/calc_damage/damage_branch.h"
 #include "game/field/encounter/encounter.h"
 #include "game/field/field_data.h"
+#include "game/item/exp_coupon.h"
 #include "game/item/item_use.h"
 #include "game/item/random_equip.h"
 #include "game/job/job_event.h"
@@ -95,6 +96,7 @@ int Run() {
   lonems::game::mob::InitMobChannelStats();
   lonems::game::mob::InitEliteMobTables();
   lonems::game::item::InitRandomEquipPool();
+  lonems::game::item::InitExpCoupons();
   std::ignore = lonems::game::quest::QuestIndex::Get();
   lonems::game::quest::LogQuestCoverage(game_data.quest_info());
   lonems::game::item::LogItemBuffCoverage(game_data.item_info());

@@ -28,6 +28,14 @@ inline constexpr int64_t kNoNextLevelExp = -1;
 [[nodiscard]] bool CanIncMhpOrMmp(int32_t job, int32_t level);
 // The Max HP one AP adds for the job
 [[nodiscard]] int32_t GetApMaxHpGain(int32_t job);
+// get_IncValArray 0xD012A0 level row: the least Max HP a level up adds
+[[nodiscard]] int32_t GetLevelUpMinHp(int32_t job);
+// get_minHP 0xD01500: the Max HP an AP move or reset may not go below
+[[nodiscard]] int32_t GetMinHp(int32_t job, int32_t level);
+// get_IncValArray 0xD012A0 level row: the least Max MP a level up adds
+[[nodiscard]] int32_t GetLevelUpMinMp(int32_t job);
+// get_minMP 0xD01D00: the Max MP an AP move may not go below
+[[nodiscard]] int32_t GetMinMp(int32_t job, int32_t level);
 
 // CUIStat::Draw 0x12D2820 covers the AP buttons of a beginner up to this level
 inline constexpr int32_t kAutoApMaxLevel = 10;

@@ -154,6 +154,12 @@ inline constexpr int32_t kDAvengerApMaxHpGain = 30;
 inline constexpr int64_t kMaxMoney = 9'999'999'999;
 // GW_CharacterStat keeps str, dex, int and luk in a short
 inline constexpr int16_t kMaxBasicStat = 32'767;
+// CUIStatChange::SetButtons 0x12D53E0 keeps a basic stat above 4
+inline constexpr int32_t kMinBasicStat = 4;
+// SendAbilityResetItemUseRequest 0x16859B0 refuses a refund above this
+inline constexpr int32_t kMaxAbilityResetRefund = 19'980;
+// SendAbilityResetItemUseRequest 0x16859B0 refuses a beginner this low
+inline constexpr int32_t kAbilityResetRefusedBeginnerLevel = 10;
 // GMS caps max HP and max MP at 500,000
 inline constexpr int32_t kMaxHpMp = 500'000;
 // GMS fame stays within -30,000 and 30,000

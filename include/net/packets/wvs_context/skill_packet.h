@@ -34,6 +34,13 @@ struct SkillLearnItemOutcome {
 [[nodiscard]] OutPacket SkillLearnItemResult(
     const SkillLearnItemOutcome& outcome, bool excl_request_sent);
 
+// LP 73 CWvsContext::OnSkillResetItemResult 0x16D9450, local user only
+[[nodiscard]] OutPacket SkillResetItemResult(uint32_t character_id,
+                                             bool success);
+// LP 74 CWvsContext::OnAbilityResetItemResult 0x16D9560, local user only
+[[nodiscard]] OutPacket AbilityResetItemResult(uint32_t character_id,
+                                               bool success);
+
 // CWvsContext::OnWildHunterInfo 0x16DD8A0: GW_WildHunterInfo::Decode 0x6B4CC0
 [[nodiscard]] OutPacket WildHunterInfo(
     const game::character::WildHunterInfo& info);

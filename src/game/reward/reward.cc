@@ -597,7 +597,8 @@ ExpBonus GetExpBonus(const int64_t base, const UserRewardBonus& bonus) {
   return {.potion = part(bonus.potion_exp_r),
           .passive = part(bonus.passive_exp_r),
           .buff = part(bonus.buff_exp_r),
-          .item_option = part(bonus.item_option_exp_r)};
+          .item_option = part(bonus.item_option_exp_r),
+          .item = part(bonus.item_exp_r)};
 }
 
 // A fitted fallback fills gaps where no observed award is available

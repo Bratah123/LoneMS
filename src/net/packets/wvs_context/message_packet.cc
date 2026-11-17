@@ -19,6 +19,7 @@ constexpr uint64_t kIncExpPartyBonus = 0x10;
 constexpr uint64_t kIncExpPotionBonus = 0x400;
 constexpr uint64_t kIncExpPassiveBonus = 0x800;
 constexpr uint64_t kIncExpBuffBonus = 0x1000;
+constexpr uint64_t kIncExpItemBonus = 0x4000;
 constexpr uint64_t kIncExpItemOptionBonus = 0x10000;
 // CWvsContext::OnIncMoneyMessage 0x16F4260 -1 prints the plain gain or loss
 constexpr int32_t kIncMoneyPlain = -1;
@@ -31,7 +32,7 @@ constexpr uint16_t kNoSpottingSmallChange = 0;
 
 OutPacket Message(const MessageType type) {
   OutPacket packet(opcode::Server::kMessage);
-  packet.Encode1(static_cast<uint8_t>(type));
+  packet.Encode1(std::to_underlying(type));
   return packet;
 }
 
@@ -48,6 +49,7 @@ OutPacket IncExp(const IncExpMessage& message) {
       std::pair{kIncExpPotionBonus, message.potion_bonus_exp},
       std::pair{kIncExpPassiveBonus, message.passive_bonus_exp},
       std::pair{kIncExpBuffBonus, message.buff_bonus_exp},
+      std::pair{kIncExpItemBonus, message.item_bonus_exp},
       std::pair{kIncExpItemOptionBonus, message.item_option_bonus_exp}};
   uint64_t mask = 0;
   for (const auto& [bit, value] : bonuses) {
@@ -127,7 +129,7 @@ OutPacket EvolvingSystemWithName(const EvolvingSystemWithNameCode code,
 
 OutPacket DropPickUpBundle(const int32_t item_id, const int32_t count) {
   OutPacket packet = Message(MessageType::kDropPickUp);
-  packet.Encode1(static_cast<uint8_t>(DropPickUpMessageType::kBundle));
+  packet.Encode1(std::to_underlying(DropPickUpMessageType::kBundle));
   packet.Encode4(static_cast<uint32_t>(item_id));
   packet.Encode4(static_cast<uint32_t>(count));
   return packet;
@@ -135,14 +137,14 @@ OutPacket DropPickUpBundle(const int32_t item_id, const int32_t count) {
 
 OutPacket DropPickUpItem(const int32_t item_id) {
   OutPacket packet = Message(MessageType::kDropPickUp);
-  packet.Encode1(static_cast<uint8_t>(DropPickUpMessageType::kItem));
+  packet.Encode1(std::to_underlying(DropPickUpMessageType::kItem));
   packet.Encode4(static_cast<uint32_t>(item_id));
   return packet;
 }
 
 OutPacket DropPickUpMoney(const int32_t money) {
   OutPacket packet = Message(MessageType::kDropPickUp);
-  packet.Encode1(static_cast<uint8_t>(DropPickUpMessageType::kMoney));
+  packet.Encode1(std::to_underlying(DropPickUpMessageType::kMoney));
   packet.Encode1(kNoMoneyPortionLost ? 1 : 0);
   packet.Encode4(static_cast<uint32_t>(money));
   packet.Encode2(kNoInternetCafeMoneyBonus);
@@ -152,7 +154,7 @@ OutPacket DropPickUpMoney(const int32_t money) {
 
 OutPacket DropPickUpRefused(const DropPickUpMessageType type) {
   OutPacket packet = Message(MessageType::kDropPickUp);
-  packet.Encode1(static_cast<uint8_t>(type));
+  packet.Encode1(std::to_underlying(type));
   return packet;
 }
 
