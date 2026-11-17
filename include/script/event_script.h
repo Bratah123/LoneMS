@@ -2,7 +2,9 @@
 #define LONEMS_SCRIPT_EVENT_SCRIPT_H_
 
 #include <cstdint>
+#include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "game/field/field_instance.h"
@@ -21,6 +23,9 @@ class EventScriptOwner final : public game::field::FieldInstanceOwner {
   EventScriptOwner(EventScriptOwner&&) = delete;
   EventScriptOwner& operator=(EventScriptOwner&&) = delete;
 
+  // The event's own state table, for a script that reaches the run
+  [[nodiscard]] int state_ref() const { return script_.state_ref; }
+
   void OnStart(game::field::FieldInstance& instance) override;
   void OnEnter(game::field::FieldInstance& instance, user::User& user,
                int32_t field_id) override;
@@ -34,6 +39,23 @@ class EventScriptOwner final : public game::field::FieldInstanceOwner {
              game::field::FieldInstanceEndReason reason) override;
   void OnEncounterEnd(game::field::FieldInstance& instance,
                       game::field::EncounterResult result) override;
+  void OnStageEnter(game::field::FieldInstance& instance, user::User& user,
+                    int32_t stage) override;
+  void OnStageClear(game::field::FieldInstance& instance,
+                    int32_t stage) override;
+  void OnReactorHit(
+      game::field::FieldInstance& instance,
+      const game::field::InstanceReactorChanged& reactor) override;
+  void OnReactorDestroy(
+      game::field::FieldInstance& instance,
+      const game::field::InstanceReactorChanged& reactor) override;
+  void OnSignal(game::field::FieldInstance& instance,
+                const game::field::PartyQuestSignal& signal) override;
+  void OnFail(game::field::FieldInstance& instance,
+              std::string_view reason) override;
+  std::optional<std::string> ExitCheck(game::field::FieldInstance& instance,
+                                       int32_t stage,
+                                       uint32_t character_id) override;
 
  private:
   void Call(game::field::FieldInstance& instance, std::string_view hook,

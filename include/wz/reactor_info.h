@@ -40,6 +40,10 @@ struct ReactorEvent {
   std::string_view message;
   std::span<const int32_t> args;
   std::span<const int32_t> active_skill_ids;
+  // CheckClick 0xC20C50: the user stands inside clickArea lt / rb when set
+  WzVector click_lt;
+  WzVector click_rb;
+  bool has_click_area = false;
 };
 
 struct ReactorState {

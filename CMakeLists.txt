@@ -214,6 +214,7 @@ add_library(lonems_core OBJECT
     src/game/item/zero_weapon.cc
     src/game/mob/mob.cc
     src/game/mob/channel_stats.cc
+    src/game/mob/changeable_mob.cc
     src/game/mob/elite_mob/elite_mob.cc
     src/game/monster_book/monster_book.cc
     src/game/mob/mob_behavior.cc
@@ -632,6 +633,7 @@ add_library(lonems_core OBJECT
     src/script/binding/field_binding.cc
     src/script/binding/global_binding.cc
     src/script/binding/instance_binding.cc
+    src/script/binding/party_quest_binding.cc
     src/script/binding/spawn.cc
     src/script/binding/item_binding.cc
     src/script/binding/npc_binding.cc
@@ -641,6 +643,7 @@ add_library(lonems_core OBJECT
     src/script/binding/user_binding.cc
     src/script/script_compiler.cc
     src/script/event_script.cc
+    src/script/party_quest_config.cc
     src/script/script_engine.cc
     src/script/script_library.cc
     src/script/script_message.cc
@@ -736,6 +739,8 @@ if (LONEMS_MOB_BEHAVIOR_SOURCES)
 endif()
 file(GLOB LONEMS_ENCOUNTER_SOURCES CONFIGURE_DEPENDS src/game/field/encounter/*.cc)
 target_sources(lonems_core PRIVATE ${LONEMS_ENCOUNTER_SOURCES})
+file(GLOB LONEMS_PARTY_QUEST_SOURCES CONFIGURE_DEPENDS src/game/field/party_quest/*.cc)
+target_sources(lonems_core PRIVATE ${LONEMS_PARTY_QUEST_SOURCES})
 file(GLOB LONEMS_DAMAGE_BRANCH_SOURCES CONFIGURE_DEPENDS src/game/combat/calc_damage/branch/*.cc)
 if (LONEMS_DAMAGE_BRANCH_SOURCES)
     target_sources(lonems_core PRIVATE ${LONEMS_DAMAGE_BRANCH_SOURCES})

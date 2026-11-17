@@ -3,6 +3,7 @@
 
 #include "game/combat/calc_damage/calc_damage.h"
 #include "game/combat/calc_damage/damage_branch.h"
+#include "game/constants/job/aran_constants.h"
 #include "game/job/job.h"
 #include "game/mob/mob_stat_flag.h"
 #include "game/skill/skill_id.h"
@@ -55,8 +56,8 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPCriticalPassive, 0xD30175) {
     return;
   }
   const wz::SkillLevelData data = ability.data();
-  constexpr int32_t kComboPerStack = 10;
-  const int32_t stacks = std::min(data.x(), combo / kComboPerStack);
+  const int32_t stacks =
+      std::min(data.x(), combo / constants::kComboAbilityComboPerStack);
   context.critical_rate += std::clamp(stacks * data.y(), 0, 100);
   context.critical_min += data.damage() * stacks;
 }

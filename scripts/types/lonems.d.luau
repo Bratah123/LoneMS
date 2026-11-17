@@ -18,6 +18,7 @@ declare class Field
     town: boolean
     function clearObstacleAtoms(self): ()
     function createObstacleAtoms(self, atoms: { { type: number, startX: number, startY: number, endX: number, endY: number, hitBox: number, damagePercent: number, delay: number, height: number, speed: number } }): ()
+    function dropItemAt(self, itemId: number, x: number, y: number, count: number?): boolean
     function findNpc(self, templateId: number): number
     function mobCount(self, mobId: number?): number
     function npcAction(self, objectId: number, action: string, repeatMs: number?): boolean
@@ -25,8 +26,13 @@ declare class Field
     function npcMove(self, objectId: number, direction: string, distance: number, speed: number): boolean
     function npcResetAction(self, objectId: number): boolean
     function npcShow(self, objectId: number, view: boolean, nameTag: boolean?): boolean
+    function reactorByName(self, name: string): Reactor?
     function removeMobs(self, mobId: number): number
     function removeNpc(self, objectId: number): boolean
+    function setMobRespawn(self, on: boolean): ()
+    function setReactorState(self, name: string, state: number): boolean
+    function setRespawnTemplates(self, templateIds: { number }): boolean
+    function setSpawnRect(self, left: number, top: number, right: number, bottom: number, on: boolean): boolean
     function signalEncounter(self, signal: number, value: number?): boolean
     function spawnMobs(self, mobId: number, x: number, y: number, count: number?): { number }
     function spawnNpc(self, templateId: number, x: number, y: number, options: { flip: boolean?, hide: boolean? }?): number
@@ -40,21 +46,40 @@ declare class Instance
     id: number
     name: string
     returnField: number
+    stage: number
     state: { [string]: any }
     userCount: number
     function cancelTimer(self, name: string): boolean
     function clearObstacleAtoms(self, fieldId: number): ()
+    function clearStage(self): boolean
+    function closePortal(self, fieldId: number, name: string): boolean
     function createObstacleAtoms(self, fieldId: number, atoms: { { type: number, startX: number, startY: number, endX: number, endY: number, hitBox: number, damagePercent: number, delay: number, height: number, speed: number } }): ()
+    function fail(self, reason: string?): boolean
+    function field(self, fieldId: number): Field?
+    function fieldEffect(self, fieldId: number, kind: string, path: string): ()
     function finish(self): ()
     function forfeitQuest(self, characterId: number, questId: number): boolean
+    function gainExp(self, characterId: number, exp: number): boolean
+    function gainExpPercent(self, characterId: number, percent: number): boolean
+    function gainPartyExp(self, exp: number, fieldId: number?): ()
+    function gainPartyExpPercent(self, percent: number, fieldId: number?): ()
+    function giveItem(self, characterId: number, itemId: number, count: number): boolean
+    function isLeader(self, characterId: number): boolean
+    function itemCount(self, characterId: number, itemId: number): number
+    function killCount(self, characterId: number): number
     function members(self): { number }
+    function message(self, characterId: number, text: string): ()
     function mobCount(self, fieldId: number, mobId: number?): number
+    function openPortal(self, fieldId: number, name: string): ()
     function removeMobs(self, fieldId: number): number
+    function resetObjects(self, fieldId: number): ()
+    function setObjectState(self, fieldId: number, name: string, state: number): boolean
     function setTimeLimit(self, seconds: number): ()
     function setTimer(self, name: string, seconds: number): boolean
     function spawnMobs(self, fieldId: number, mobId: number, x: number, y: number, count: number?): { number }
     function spawnReactor(self, fieldId: number, templateId: number, x: number, y: number, flip: boolean?): number
     function startEncounter(self): boolean
+    function takeItem(self, characterId: number, itemId: number, count: number): number
     function warp(self, characterId: number, fieldId: number, portal: number?): ()
     function warpAll(self, fieldId: number, portal: number?): ()
 end
@@ -117,6 +142,17 @@ declare class Npc
     function sayOk(self, text: string, options: DialogOptions?): ()
     function sayPrev(self, text: string, options: DialogOptions?): ()
     function speaker(self, templateId: number): Npc
+end
+
+declare class PartyQuest
+    isLeader: boolean
+    killCount: number
+    name: string
+    stage: number
+    state: { [string]: any }
+    function clearStage(self): boolean
+    function fail(self, reason: string?): boolean
+    function signal(self, name: string, ...: number | string): boolean
 end
 
 declare class Portal
@@ -192,6 +228,7 @@ declare class User
     mp: number
     name: string
     partyLeader: boolean
+    partyQuest: PartyQuest?
     skin: number
     sp: number
     str: number
@@ -218,6 +255,7 @@ declare class User
     function checkAllianceCapacity(self): string
     function checkAllianceCreate(self): string
     function checkGuildCapacity(self): string
+    function checkPartyQuest(self, event: string): string
     function createAlliance(self, name: string): string
     function createInstance(self, name: string, fieldId: number?, withParty: boolean?): never
     function damageSkin(self): number
@@ -276,6 +314,8 @@ declare class User
     function openNpc(self, templateId: number): never
     function openUI(self, uiType: number): boolean
     function partyMembers(self, sameField: boolean?): { number }
+    function partyQuestCount(self, event: string): number
+    function partyQuestLimit(self, event: string): number
     function patternInput(self, pattern: string, act: number, count: number, timeMs: number): boolean
     function pets(self): { { sn: string, itemId: number, name: string, level: number, tameness: number, repleteness: number, dead: boolean, active: boolean, canEvolve: boolean } }
     function playVideo(self, path: string, muteSound: boolean?): boolean

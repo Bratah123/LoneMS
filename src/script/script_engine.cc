@@ -30,15 +30,22 @@
 #include "script/binding/user.h"
 #include "script/compiled_script.h"
 #include "script/conversation.h"
+#include "script/party_quest_config.h"
 #include "script/script_library.h"
 #include "script/script_message.h"
 #include "server/server_config.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/scope_exit.h"
 
 namespace lonems::script {
 
 namespace {
+
+// The key whose bytecode string marks an event script with a party quest
+constexpr std::string_view kPartyQuestKey = "partyQuest";
+// Bytes of an event hook's string result that are kept
+constexpr size_t kMaxEventResultLength = 32;
 
 constexpr size_t kMaxSayPages = 32;
 constexpr size_t kStartHeadroom = size_t{64} << 10U;
@@ -93,6 +100,7 @@ ScriptEngine::ScriptEngine(std::shared_ptr<const ScriptSnapshot> snapshot,
   lua_setglobal(state, "require");
   vm_.Sandbox();
   ResetModules();
+  LoadPartyQuests();
 }
 
 ScriptEngine::~ScriptEngine() = default;
@@ -105,6 +113,69 @@ void ScriptEngine::SetSnapshot(std::shared_ptr<const ScriptSnapshot> snapshot) {
   snapshot_ = std::move(snapshot);
   ResetChunks();
   ResetModules();
+  LoadPartyQuests();
+}
+
+void ScriptEngine::LoadPartyQuests() {
+  party_quests_.clear();
+  broken_party_quests_.clear();
+  const util::ScopedFlag loading(loading_party_quests_);
+  for (const CompiledScript& script : snapshot_->scripts) {
+    if (script.type != ScriptType::kEvent ||
+        !script.bytecode.contains(kPartyQuestKey)) {
+      continue;
+    }
+    std::expected<EventScript, StartError> loaded =
+        LoadEvent(script.name, "party quest check");
+    if (!loaded) {
+      continue;
+    }
+    if (loaded->config.party_quest != nullptr) {
+      party_quests_.push_back(loaded->config.party_quest);
+    }
+    ReleaseEvent(*loaded);
+  }
+}
+
+std::shared_ptr<const game::field::PartyQuestDefinition>
+ScriptEngine::FindPartyQuest(const std::string_view name) const {
+  for (const std::shared_ptr<const game::field::PartyQuestDefinition>&
+           definition : party_quests_) {
+    if (definition->name == name) {
+      return definition;
+    }
+  }
+  return nullptr;
+}
+
+bool ScriptEngine::IsBrokenPartyQuest(const std::string_view name) const {
+  return std::ranges::contains(broken_party_quests_, name);
+}
+
+std::optional<std::string> ScriptEngine::ReadEventPartyQuest(
+    lua_State* thread, const int table,
+    game::field::FieldInstanceConfig& config) {
+  lua_getfield(thread, table, std::string(kPartyQuestKey).c_str());
+  const bool declared = !lua_isnil(thread, -1);
+  lua_pop(thread, 1);
+  if (!declared) {
+    return std::nullopt;
+  }
+  if (!loading_party_quests_) {
+    config.party_quest = FindPartyQuest(config.name);
+    if (config.party_quest == nullptr) {
+      return "its partyQuest failed the checks when the scripts loaded";
+    }
+    return std::nullopt;
+  }
+  auto definition = std::make_shared<game::field::PartyQuestDefinition>();
+  if (std::optional<std::string> error =
+          ReadPartyQuestConfig(thread, table, config, *definition)) {
+    broken_party_quests_.push_back(config.name);
+    return std::format("partyQuest: {}", *error);
+  }
+  config.party_quest = std::move(definition);
+  return std::nullopt;
 }
 
 std::expected<ConversationHandle, StartError> ScriptEngine::Start(
@@ -334,10 +405,18 @@ std::expected<EventScript, StartError> ScriptEngine::LoadEvent(
     EventScript event;
     event.path = script->path;
     event.config.name = std::string(name);
+    const int table = lua_gettop(thread);
     if (const std::optional<std::string> error =
-            ReadEventConfig(thread, lua_gettop(thread), event.config)) {
+            ReadEventConfig(thread, table, event.config)) {
       util::LogWarn("[Script] {}: {} ({})", script->path, *error,
                     conversation.owner);
+      Close(conversation, true);
+      return std::unexpected(StartError::kLoadFailed);
+    }
+    if (const std::optional<std::string> error =
+            ReadEventPartyQuest(thread, table, event.config)) {
+      util::LogError("[Script] {}: {} ({})", script->path, *error,
+                     conversation.owner);
       Close(conversation, true);
       return std::unexpected(StartError::kLoadFailed);
     }
@@ -356,7 +435,8 @@ bool ScriptEngine::CallEvent(const EventScript& script,
                              const std::string_view hook,
                              game::field::FieldInstance& instance,
                              user::User* user,
-                             const std::span<const EventValue> args) {
+                             const std::span<const EventValue> args,
+                             std::string* result) {
   if (script.hooks_ref == LUA_NOREF) {
     return true;
   }
@@ -401,7 +481,13 @@ bool ScriptEngine::CallEvent(const EventScript& script,
       }
       ++argument_count;
     }
-    const bool ran = RunToEnd(conversation, argument_count, 0);
+    const bool ran =
+        RunToEnd(conversation, argument_count, result != nullptr ? 1 : 0);
+    if (ran && result != nullptr && lua_type(thread, -1) == LUA_TSTRING) {
+      size_t length = 0;
+      const char* text = lua_tolstring(thread, -1, &length);
+      result->assign(text, std::min(length, kMaxEventResultLength));
+    }
     Close(conversation, !ran);
     return ran;
   } catch (const std::exception& error) {

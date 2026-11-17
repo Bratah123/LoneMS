@@ -425,8 +425,8 @@ void TellBossEntryBlocked(user::User& leader,
       game::boss::BossEntryBlockedText(group, name, now)));
 }
 
-const user::User* FirstInFlightMember(const user::User& leader,
-                                      const std::span<user::User* const> party) {
+const user::User* FirstInFlightMember(
+    const user::User& leader, const std::span<user::User* const> party) {
   if (leader.Busy(kPartyEntryInFlightBlockers)) {
     return &leader;
   }
@@ -511,7 +511,8 @@ void FinishScriptStep(ChannelServer& server, user::User& user,
 
 bool StartEvent(ChannelServer& server, user::User& user,
                 const std::string_view name,
-                const std::optional<int32_t> field_id, const bool with_party) {
+                const std::optional<int32_t> field_id, const bool with_party,
+                const EventStartOptions& options) {
   game::field::FieldManager& manager = server.field_manager();
   script::ScriptEngine& engine = manager.script_engine();
   const game::field::FieldClock::time_point now =
@@ -538,8 +539,42 @@ bool StartEvent(ChannelServer& server, user::User& user,
     return false;
   }
   std::vector<user::User*> party;
-  if (const game::field::Field* origin = user.field();
-      with_party && origin != nullptr && user.party_members().party_id != 0) {
+  game::field::FieldInstanceConfig config = loaded->config;
+  if (config.party_quest != nullptr) {
+    std::optional<game::field::PartyQuestAdmission> admission;
+    if (with_party) {
+      auto checked = game::field::CheckPartyQuestEntry(
+          *config.party_quest, user, manager,
+          {.ignore_daily = options.ignore_daily,
+           .ignore_entry_field = options.stage.has_value()});
+      if (!checked) {
+        util::LogInfo(
+            "[Script] event {} refused for {}: {} {}", name,
+            ConversationOwner(user),
+            game::field::PartyQuestRefusalName(checked.error().refusal),
+            checked.error().name);
+        user.socket().SendPacket(net::packets::user::UserChatMsg(
+            net::packets::user::ChatLogType::kSystem,
+            game::field::PartyQuestBlockText(checked.error())));
+        engine.ReleaseEvent(*loaded);
+        return false;
+      }
+      admission = *checked;
+    }
+    config.party_quest_start = game::field::PartyQuestStart{
+        .party_id = user.party_members().party_id,
+        .leader_id = user.party_members().leader_id,
+        .mob_level = admission ? admission->mob_level
+                               : user.character_data().character_stat().level,
+        .charge_daily = with_party && !options.ignore_daily};
+    if (admission) {
+      for (user::User* member : admission->users().subspan(1)) {
+        party.push_back(member);
+      }
+    }
+  } else if (const game::field::Field* origin = user.field();
+             with_party && origin != nullptr &&
+             user.party_members().party_id != 0) {
     for (const uint32_t member : user.party_members().character_ids) {
       if (member == 0 || member == user.character_id()) {
         continue;
@@ -574,7 +609,7 @@ bool StartEvent(ChannelServer& server, user::User& user,
       return false;
     }
   }
-  game::field::FieldInstanceConfig config = loaded->config;
+  const bool party_quest = config.party_quest != nullptr;
   auto created = manager.CreateInstance(
       std::move(config),
       std::make_unique<script::EventScriptOwner>(engine, std::move(*loaded)),
@@ -583,6 +618,19 @@ bool StartEvent(ChannelServer& server, user::User& user,
     util::LogWarn("[Script] event {} not started for {}: {}", name,
                   ConversationOwner(user),
                   game::field::InstanceCreateErrorName(created.error()));
+    if (party_quest) {
+      game::field::PartyQuestRefusal refusal =
+          game::field::PartyQuestRefusal::kUnavailable;
+      if (created.error() == game::field::InstanceCreateError::kTooMany) {
+        refusal = game::field::PartyQuestRefusal::kChannelFull;
+      } else if (created.error() ==
+                 game::field::InstanceCreateError::kTooFast) {
+        refusal = game::field::PartyQuestRefusal::kTooFast;
+      }
+      user.socket().SendPacket(net::packets::user::UserChatMsg(
+          net::packets::user::ChatLogType::kSystem,
+          game::field::PartyQuestBlockText({.refusal = refusal, .name = {}})));
+    }
     return false;
   }
   game::field::FieldInstance& instance = **created;
@@ -613,6 +661,14 @@ bool StartEvent(ChannelServer& server, user::User& user,
           "[Script] event {} (instance {}): party member {} stayed "
           "out",
           name, instance.id(), member->character_id());
+    }
+  }
+  if (game::field::PartyQuestRun* run = instance.party_quest()) {
+    if (options.stage) {
+      run->JumpToStage(instance, *options.stage - 1, now);
+    }
+    if (with_party) {
+      run->CheckMemberCountAfterEntry(instance, now);
     }
   }
   if (scope) {

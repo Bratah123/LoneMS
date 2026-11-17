@@ -72,7 +72,19 @@ This project uses C++26
 
 
 # Features
-- Full server-sided Damage Calculation (Player vs Mob, Summon vs Mob, Mob vs Player)
+The source contains much more features, these are the most important for server developers.
+
+## Core Gameplay
+- All Classes are working
+- All Bosses in the Boss Party Tab are working
+- All item progression systems (Starforcing, Scrolling, Nebs, Flame, Soul)
+
+## Anti-Cheat
+- Full server-sided Damage Calculation
+  - Player vs Mob (Physical and Magic)
+  - Mob vs Mob
+  - Mob vs Player
+- Anti-Macro (Lie Detector)
 
 # Gallery
 ![WorldSelect.png](gallery/WorldSelect.png)

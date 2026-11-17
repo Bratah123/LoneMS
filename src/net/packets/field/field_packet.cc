@@ -147,6 +147,52 @@ OutPacket FieldEffectSound(const std::string_view path) {
   return packet;
 }
 
+OutPacket FieldEffectObject(const std::string_view name) {
+  OutPacket packet = FieldEffect(FieldEffectType::kObject);
+  packet.EncodeStr(name);
+  return packet;
+}
+
+OutPacket FieldEffectTopScreen(const std::string_view path) {
+  OutPacket packet = FieldEffect(FieldEffectType::kTopScreen);
+  packet.EncodeStr(path);
+  return packet;
+}
+
+OutPacket FieldEffectStageClear(const int32_t exp) {
+  OutPacket packet = FieldEffect(FieldEffectType::kStageClear);
+  packet.Encode4(static_cast<uint32_t>(exp));
+  return packet;
+}
+
+OutPacket FieldKillCount(const int32_t count) {
+  OutPacket packet(opcode::Server::kFieldKillCount);
+  packet.Encode4(static_cast<uint32_t>(count));
+  return packet;
+}
+
+OutPacket SetObjectState(const std::string_view name, const int32_t state) {
+  OutPacket packet(opcode::Server::kSetObjectState);
+  packet.EncodeStr(name);
+  packet.Encode4(static_cast<uint32_t>(state));
+  return packet;
+}
+
+OutPacket SetChangingObjectStates(
+    const std::span<const ChangingObjectState> states) {
+  OutPacket packet(opcode::Server::kSetChangingObjectStates);
+  packet.Encode4(static_cast<uint32_t>(states.size()));
+  for (const ChangingObjectState& state : states) {
+    packet.EncodeStr(state.name);
+    packet.Encode4(static_cast<uint32_t>(state.state));
+  }
+  return packet;
+}
+
+OutPacket ResetChangingObjectStates() {
+  return OutPacket(opcode::Server::kResetChangingObjectStates);
+}
+
 OutPacket FieldEffectChangeBgm(const std::string_view path,
                                const int32_t start_ms) {
   OutPacket packet = FieldEffect(FieldEffectType::kChangeBgm);

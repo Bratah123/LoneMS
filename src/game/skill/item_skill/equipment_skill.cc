@@ -167,6 +167,14 @@ LONEMS_SKILL_HANDLER(SkillId::kCommonMaxCriticalRing) {
   SetRingStats(user, skill, level, stats);
 }
 
+LONEMS_SKILL_HANDLER(SkillId::kCommonCriticalDefenseRing) {
+  SetStatJump(
+      user, skill, level, CharacterTemporaryStat::kIndieIgnoreMobpdpR,
+      combat::GetCriticalProb(user.character_data(), user.secondary_stat(),
+                              user.passive_skill_data(), user.temporary_stats(),
+                              user.additional_item_effect()));
+}
+
 // PDamageForPvM 0xD30925 and MDamageForPvM 0xD350D9 take this as the rate
 LONEMS_SKILL_HANDLER(SkillId::kCommonCriticalShiftRing) {
   SetStatJump(user, skill, level, CharacterTemporaryStat::kIndieCr,

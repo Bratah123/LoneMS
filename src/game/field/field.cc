@@ -532,6 +532,16 @@ void Field::AddUser(user::User& user, TransferTarget target,
     user.socket().SendPacket(net::packets::field::Clock(static_cast<int32_t>(
         std::chrono::ceil<std::chrono::seconds>(*clock_end - now).count())));
   }
+  if (!object_states_.empty()) {
+    std::array<net::packets::field::ChangingObjectState, kMaxFieldObjectStates>
+        states{};
+    for (size_t index = 0; index < object_states_.size(); ++index) {
+      states[index] = {.name = object_states_[index].name,
+                       .state = object_states_[index].state};
+    }
+    user.socket().SendPacket(net::packets::field::SetChangingObjectStates(
+        std::span(states).first(object_states_.size())));
+  }
   if (instance_ != nullptr) {
     instance_->OnUserEntered(user, field_id());
   }
@@ -1436,13 +1446,14 @@ bool Field::SetMobHp(const ObjectId mob_id, const int64_t hp,
   const int64_t target = std::clamp<int64_t>(hp, 0, mob->max_hp());
   const int64_t current = mob->hp();
   if (target < current) {
-    return DamageMob(mob_id,
-                     MobDamageRequest{.attacker = attacker,
-                                      .amount = current - target,
-                                      .source = mob::MobDamageSource::kEncounter,
-                                      .show_hp_to = user_pool_.Find(attacker),
-                                      .reward = reward},
-                     now)
+    return DamageMob(
+               mob_id,
+               MobDamageRequest{.attacker = attacker,
+                                .amount = current - target,
+                                .source = mob::MobDamageSource::kEncounter,
+                                .show_hp_to = user_pool_.Find(attacker),
+                                .reward = reward},
+               now)
         .applied;
   }
   if (target > current) {
@@ -1557,7 +1568,8 @@ void Field::HandleMobDeath(const ObjectId mob_id,
                             .field_id = field_id(),
                             .killer = last_hitter,
                             .x = dead.x,
-                            .y = dead.y});
+                            .y = dead.y,
+                            .rewarded = false});
     }
     return;
   }
@@ -1599,7 +1611,8 @@ void Field::HandleMobDeath(const ObjectId mob_id,
                           .field_id = field_id(),
                           .killer = last_hitter,
                           .x = dead.x,
-                          .y = dead.y});
+                          .y = dead.y,
+                          .rewarded = true});
   }
 }
 
@@ -2533,7 +2546,7 @@ void Field::RunFindItemChecks(const FieldClock::time_point now) {
                   pending.dropper_id);
     drop_pool_.Remove(pending.drop_id, DropLeaveType::kByTimeOut, 0,
                       user_pool_);
-    if (!hit->destroyed) {
+    if (ReportReactorChange(*hit, pending.dropper_id) || !hit->destroyed) {
       continue;
     }
     if (pending_reactor_script_count_ == pending_reactor_scripts_.size()) {
@@ -3158,13 +3171,129 @@ size_t Field::PushMesoDrops(const user::User& user,
 std::optional<ReactorHitResult> Field::OnReactorHit(
     const user::User& user, const ReactorHitRequest& request,
     const FieldClock::time_point now) {
-  return reactor_pool_.OnHit(user, request, now, user_pool_);
+  std::optional<ReactorHitResult> result =
+      reactor_pool_.OnHit(user, request, now, user_pool_);
+  if (result) {
+    static_cast<void>(ReportReactorChange(*result, user.character_id()));
+  }
+  return result;
+}
+
+bool Field::runs_party_quest() const {
+  return instance_ != nullptr && instance_->party_quest() != nullptr;
+}
+
+bool Field::ReportReactorChange(const ReactorHitResult& hit,
+                                const uint32_t character_id) {
+  if (!runs_party_quest()) {
+    return false;
+  }
+  instance_->OnReactorChanged(
+      InstanceReactorChanged{.template_id = hit.template_id,
+                             .object_id = hit.object_id,
+                             .name = hit.name,
+                             .field_id = field_id(),
+                             .character_id = character_id,
+                             .state = hit.state,
+                             .destroyed = hit.destroyed});
+  return true;
+}
+
+void Field::ShuffleReactors(util::Rng& rng) { reactor_pool_.Shuffle(rng); }
+
+bool Field::SetObjectState(const std::string_view name, const int32_t state) {
+  const auto found =
+      std::ranges::find(object_states_, name, &ObjectState::name);
+  if (found != object_states_.end()) {
+    found->state = state;
+  } else if (object_states_.size() < kMaxFieldObjectStates) {
+    object_states_.push_back({.name = std::string(name), .state = state});
+  } else {
+    return false;
+  }
+  user_pool_.Broadcast(net::packets::field::SetObjectState(name, state));
+  return true;
+}
+
+void Field::ResetObjectStates() {
+  object_states_.clear();
+  user_pool_.Broadcast(net::packets::field::ResetChangingObjectStates());
+}
+
+bool Field::SetReactorStateByName(const std::string_view name,
+                                  const int32_t state) {
+  const Reactor* reactor = reactor_pool_.FindByName(name);
+  return reactor != nullptr &&
+         reactor_pool_.SetState(reactor->object_id, state, user_pool_);
+}
+
+std::optional<ObjectId> Field::DropItemAt(const int32_t item_id,
+                                          const int32_t count, const int16_t x,
+                                          const int16_t y,
+                                          const FieldClock::time_point now) {
+  const std::optional<ObjectId> id =
+      DropReactorItem(item_id, count, x, y, 0, 0, now);
+  if (id && reactor_pool_.has_find_item_events()) {
+    reactor_pool_.QueueFindItem(
+        {.drop_id = *id, .dropper_id = 0, .at = now + kReactorFindItemDelay});
+  }
+  return id;
+}
+
+bool Field::IsUserAtPortal(const user::User& user, const wz::Portal& portal) {
+  return IsServerPositionNearPortal(user.position(), portal);
+}
+
+void Field::HideInstanceClock() {
+  if (clock_end_ || empty()) {
+    return;
+  }
+  user_pool_.Broadcast(net::packets::field::DestroyClock(), nullptr);
 }
 
 std::optional<ReactorHitResult> Field::OnReactorClick(
-    const user::User& user, const ObjectId object_id,
+    user::User& user, const ObjectId object_id,
     const FieldClock::time_point now) {
-  return reactor_pool_.OnClick(user, object_id, now, user_pool_);
+  const std::expected<ReactorClickPermit, ReactorClickRefusal> permit =
+      reactor_pool_.CheckClick(user, object_id, now);
+  if (!permit) {
+    if (permit.error() != ReactorClickRefusal::kTooSoon) {
+      reactor_pool_.ResyncClick(user, object_id);
+    }
+    return std::nullopt;
+  }
+  std::array<user::ItemDelta, kMaxReactorClickItemPairs> taken{};
+  size_t taken_count = 0;
+  const std::span<const int32_t> pairs = permit->consumed_items;
+  for (size_t index = 0; index + 1 < pairs.size() && taken_count < taken.size();
+       index += 2) {
+    if (pairs[index + 1] > 0 && pairs[index + 1] <= kMaxClickItemCount) {
+      taken[taken_count++] = {.item_id = pairs[index],
+                              .count = -pairs[index + 1]};
+    }
+  }
+  if (taken_count > 0 &&
+      user.ExchangeItems(std::span(taken.data(), taken_count), 0, true)) {
+    util::LogInfo(
+        "[Reactor] {} refused for character {}: the items could "
+        "not be taken",
+        object_id, user.character_id());
+    reactor_pool_.ResyncClick(user, object_id);
+    return std::nullopt;
+  }
+  std::optional<ReactorHitResult> result =
+      reactor_pool_.ApplyClick(*permit, now, user_pool_);
+  if (!result) {
+    reactor_pool_.ResyncClick(user, object_id);
+    return result;
+  }
+  static_cast<void>(ReportReactorChange(*result, user.character_id()));
+  return result;
+}
+
+void Field::ResyncReactorClick(const user::User& user,
+                               const ObjectId object_id) const {
+  reactor_pool_.ResyncClick(user, object_id);
 }
 
 std::optional<int32_t> Field::OnDropPickUp(user::User& user,
@@ -3556,9 +3685,8 @@ mob::MobSkillEffectResult Field::OnMobSkill(const ObjectId mob_id,
   }
   if (plan.family == mob::MobSkillFamily::kHeal) {
     for (const mob::MobSkillPlanTarget& target : plan.mob_list()) {
-      const int64_t healed =
-          HealMob(target.mob_id, target.heal, cast.slot.skill, cast.slot.level,
-                  now);
+      const int64_t healed = HealMob(target.mob_id, target.heal,
+                                     cast.slot.skill, cast.slot.level, now);
       if (healed >= 0) {
         count_mob();
         result.hp_healed += healed;

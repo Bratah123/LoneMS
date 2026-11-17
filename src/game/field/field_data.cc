@@ -553,6 +553,8 @@ std::vector<wz::FieldLife> PlacedNpcs(const wz::FieldTemplate& field_template,
   std::vector<wz::FieldLife> lives;
   for (const wz::FieldLife& life : field_template.lives()) {
     if (life.type == wz::LifeType::kNpc && !life.hide &&
+        (life.limited_name.empty() ||
+         life.limited_name == wz::kNoLifeLimitedName) &&
         (data == nullptr || !data->IsNpcHidden(life.id))) {
       lives.push_back(life);
     }

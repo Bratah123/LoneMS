@@ -9,6 +9,7 @@
 #include "game/character/new_character.h"
 #include "game/combat/calc_damage/calc_damage.h"
 #include "game/combat/calc_damage/calc_damage_pvm.h"
+#include "game/constants/job/aran_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
 #include "game/item/item.h"
@@ -77,7 +78,7 @@ constexpr int32_t kMeleeAttackType = 0;
 constexpr int32_t kNoSkill = 0;
 
 int32_t WeaponTypeOf(const int32_t item_id) {
-  return static_cast<int32_t>(character::GetWeaponType(item_id));
+  return std::to_underlying(character::GetWeaponType(item_id));
 }
 
 // SKILLENTRY::GetLevelData 0xCBE7A0 reads level 1 for a level out of range
@@ -204,7 +205,7 @@ int32_t GetWindowMastery(const character::CharacterData& character,
       const bool shoot =
           std::ranges::contains(kBulletWeaponTypes,
                                 static_cast<WeaponType>(weapon_type)) &&
-          weapon_type != static_cast<int32_t>(WeaponType::kSoulShooter);
+          weapon_type != std::to_underlying(WeaponType::kSoulShooter);
       return GetWeaponMasteryForWT(skills, job, weapon_type,
                                    shoot ? kShootAttackType : kMeleeAttackType,
                                    kNoSkill, IsEquipedDualDagger(character));
@@ -297,7 +298,7 @@ int32_t GetWindowDamageRate(const character::CharacterData& character,
 int32_t GetKasenDamageRate(const character::CharacterData& character,
                            const CalcDamageSkillSource& skills,
                            const int32_t weapon_type) {
-  if (weapon_type != static_cast<int32_t>(WeaponType::kFan) ||
+  if (weapon_type != std::to_underlying(WeaponType::kFan) ||
       !IsKannaJob(character.character_stat().job)) {
     return 0;
   }
@@ -389,28 +390,19 @@ int32_t GetCriticalProb(const character::CharacterData& character,
   constexpr int32_t kFirstRangedWeapon = std::to_underlying(WeaponType::kBow);
   constexpr int32_t kLastRangedWeapon =
       std::to_underlying(WeaponType::kThrowingGlove);
-  // get_critical_prob 0xD2DCF0: one ComboAbilityBuff stack per 10 combo
-  constexpr int32_t kComboPerStack = 10;
   // get_critical_prob 0xD2DCF0: IceKnight fixes the rate at 5
   constexpr int32_t kIceKnightCriticalRate = 5;
-  // get_critical_prob 0xD2DCF0 tests SpiritLink n for this bit
-  constexpr int32_t kSpiritLinkCriticalRateBit = 0x2;
-  // get_critical_prob 0xD2DCF0 tests FinalJudgement n for this state
-  constexpr int32_t kFinalJudgementCriticalMode = 1;
-  // get_critical_prob 0xD2DCF0 tests LifeTidal n for this mode
-  constexpr int32_t kLifeTidalCriticalMode = 2;
   const CharacterDataSkillSource skills(character);
   const int32_t job = character.character_stat().job;
   const int32_t weapon_type = WeaponTypeOf(WornWeaponItemId(character));
-  const bool ranged = weapon_type >= kFirstRangedWeapon &&
-                      weapon_type <= kLastRangedWeapon;
+  const bool ranged =
+      weapon_type >= kFirstRangedWeapon && weapon_type <= kLastRangedWeapon;
   int32_t skill_rate = 0;
   int32_t skill_damage = 0;
-  GetCriticalSkillLevel(skills, job, weapon_type,
-                        std::to_underlying(ranged ? AttackType::kShoot
-                                                  : AttackType::kMelee),
-                        0, IsEquipedDualDagger(character), skill_rate,
-                        skill_damage);
+  GetCriticalSkillLevel(
+      skills, job, weapon_type,
+      std::to_underlying(ranged ? AttackType::kShoot : AttackType::kMelee), 0,
+      IsEquipedDualDagger(character), skill_rate, skill_damage);
   const auto value = [&temporary](const Cts stat) {
     return temporary.GetValue(stat);
   };
@@ -424,12 +416,14 @@ int32_t GetCriticalProb(const character::CharacterData& character,
                  ClampRate(value(Cts::kItemCritical)) +
                  ClampRate(value(Cts::kCriticalGrowing));
   if (const int32_t combo = value(Cts::kComboAbilityBuff); combo > 0) {
-    const LearnedSkill ability =
-        learned(job == JobId(Job::kLegend) ? SkillId::kLegendTutorialSkill18
-                                           : SkillId::kAran3AdvancedComboAbility);
+    const LearnedSkill ability = learned(
+        job == JobId(Job::kLegend) ? SkillId::kLegendTutorialSkill18
+                                   : SkillId::kAran3AdvancedComboAbility);
     if (ability.learned()) {
       const wz::SkillLevelData data = ability.data();
-      rate += ClampRate(std::min(data.x(), combo / kComboPerStack) * data.y());
+      rate += ClampRate(
+          std::min(data.x(), combo / constants::kComboAbilityComboPerStack) *
+          data.y());
     }
   }
   rate += ClampRate(secondary.attack_socket_item_option().critical_prob) +
@@ -439,7 +433,7 @@ int32_t GetCriticalProb(const character::CharacterData& character,
   if (value(Cts::kJudgement) == kJudgementCriticalMode) {
     rate += ClampRate(temporary.GetExtra(Cts::kJudgement, 0));
   }
-  if (value(Cts::kFinalJudgement) == kFinalJudgementCriticalMode) {
+  if (value(Cts::kFinalJudgement) == kJudgementCriticalMode) {
     if (const LearnedSkill draw = learned(SkillId::kPhantom4FinalJudgmentDraw);
         draw.learned()) {
       rate += ClampRate(draw.data().v());
@@ -503,7 +497,7 @@ DamageRange GetMaxDamage(const character::CharacterData& character,
   param.SetFromPsd(psd);
   param.SetFromWpsd(psd, weapon_type);
   const bool shield = args.sub_weapon_item_id / item::kItemSubTypeDivisor ==
-                      static_cast<int32_t>(item::EquipCategory::kShield);
+                      std::to_underlying(item::EquipCategory::kShield);
   const int32_t inc_pad = std::max(temporary.GetValue(Cts::kWizardIgnite), 0) +
                           temporary.GetValue(Cts::kBlessingArmorIncPAD);
   const int32_t pad = secondary.GetPad(

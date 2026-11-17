@@ -151,6 +151,9 @@ struct Portal {
 
 enum class LifeType : uint8_t { kMob, kNpc };
 
+// A Map.wz life whose limitedname is this belongs to no event
+inline constexpr std::string_view kNoLifeLimitedName = "-1";
+
 // One Map.wz life/<n> spawn point
 struct FieldLife {
   LifeType type = LifeType::kMob;

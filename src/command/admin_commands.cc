@@ -32,6 +32,7 @@
 #include "game/field/field_instance.h"
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
+#include "game/field/party_quest/party_quest.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/body_part.h"
@@ -2356,6 +2357,128 @@ LONEMS_COMMAND("instance", kTester,
   context.Reply("Usage: {}instance {}", kCommandPrefix,
                 "[new [field id]|join <id>|leave|list|finish [id]|event "
                 "<name> [field id]]");
+}
+
+namespace {
+
+std::string_view PartyQuestPhaseName(const game::field::PartyQuestPhase phase) {
+  switch (phase) {
+    case game::field::PartyQuestPhase::kRunning:
+      return "running";
+    case game::field::PartyQuestPhase::kReward:
+      return "reward";
+    case game::field::PartyQuestPhase::kFailing:
+      return "failing";
+    case game::field::PartyQuestPhase::kFinishing:
+      return "finishing";
+  }
+  return "running";
+}
+
+void ReplyPartyQuest(const CommandContext& context,
+                     const game::field::FieldInstance& instance,
+                     const game::field::PartyQuestRun& run) {
+  const game::field::FieldClock::time_point now =
+      game::field::FieldClock::now();
+  const std::optional<game::field::FieldClock::time_point> end =
+      instance.clock_end();
+  context.Reply(
+      "{} (instance {}): stage {} of {}, {}, party {}, leader {}, {} inside, "
+      "{} s left",
+      run.definition().name, instance.id(), run.stage() + 1,
+      run.definition().stages.size(), PartyQuestPhaseName(run.phase()),
+      run.party_id(), run.leader_id(), instance.user_count(),
+      end && *end > now
+          ? std::chrono::ceil<std::chrono::seconds>(*end - now).count()
+          : 0);
+  for (const uint32_t member : instance.members()) {
+    context.Reply("  member {}: {} kills{}", member, run.KillCount(member),
+                  instance.FindUser(member) != nullptr ? "" : ", outside");
+  }
+  for (const game::field::ClosedPortal& portal : run.closed_portals()) {
+    context.Reply("  closed {} in {}", portal.portal, portal.field_id);
+  }
+}
+
+}  // namespace
+
+LONEMS_COMMAND("pq", kAdmin,
+               "[start <event> [stage]|clear|fail|info|daily <event> [count]]",
+               "Starts, steps and inspects party quests.") {
+  const std::span<const std::string_view> args = context.args();
+  user::User& user = context.user();
+  const std::string_view action = args.empty() ? "" : args[0];
+  game::field::Field* field = user.field();
+  if (field == nullptr) {
+    return;
+  }
+  game::field::FieldInstance* instance = field->instance();
+  game::field::PartyQuestRun* run =
+      instance != nullptr ? instance->party_quest() : nullptr;
+  if (action == "start" && (args.size() == 2 || args.size() == 3)) {
+    std::optional<int32_t> stage;
+    if (args.size() == 3) {
+      stage = ParseNumber<int32_t>(args[2]);
+      if (!stage || *stage <= 0) {
+        context.Reply("Usage: {}pq start <event> [stage]", kCommandPrefix);
+        return;
+      }
+    }
+    if (!server::StartEvent(context.server(), user, args[1], std::nullopt, true,
+                            {.ignore_daily = true, .stage = stage})) {
+      context.Reply("Party quest {} did not start, the log says why.", args[1]);
+    }
+    return;
+  }
+  if (action == "daily" && (args.size() == 2 || args.size() == 3)) {
+    const std::shared_ptr<const game::field::PartyQuestDefinition> definition =
+        field->script_engine().FindPartyQuest(args[1]);
+    if (definition == nullptr) {
+      context.Reply("{} is not a loaded party quest.", args[1]);
+      return;
+    }
+    const std::chrono::system_clock::time_point wall_now =
+        std::chrono::system_clock::now();
+    if (args.size() == 3) {
+      const std::optional<int32_t> count = ParseNumber<int32_t>(args[2]);
+      if (!count || *count < 0) {
+        context.Reply("Usage: {}pq daily <event> [count]", kCommandPrefix);
+        return;
+      }
+      game::field::SetPartyQuestDailyCount(user, *definition, *count, wall_now);
+    }
+    context.Reply("{}: {} of {} today.", definition->name,
+                  game::field::PartyQuestDailyCount(user.character_data(),
+                                                    *definition, wall_now),
+                  game::field::PartyQuestDailyLimit(*definition));
+    return;
+  }
+  if (run == nullptr) {
+    context.Reply("You are not in a party quest. Usage: {}pq {}",
+                  kCommandPrefix,
+                  "[start <event> [stage]|clear|fail|info|daily <event> "
+                  "[count]]");
+    return;
+  }
+  if ((action == "clear" || action == "fail") && args.size() == 1) {
+    game::field::InstancePartyQuestRequest request;
+    request.kind = action == "clear"
+                       ? game::field::PartyQuestRequestKind::kClearStage
+                       : game::field::PartyQuestRequestKind::kFail;
+    request.signal.name = "command";
+    request.signal.character_id = user.character_id();
+    context.Reply(instance->QueuePartyQuestRequest(std::move(request))
+                      ? "Queued for the next tick."
+                      : "The run is closing or busy.");
+    return;
+  }
+  if (action == "info" && args.size() == 1) {
+    ReplyPartyQuest(context, *instance, *run);
+    return;
+  }
+  context.Reply("Usage: {}pq {}", kCommandPrefix,
+                "[start <event> [stage]|clear|fail|info|daily <event> "
+                "[count]]");
 }
 
 LONEMS_COMMAND("closeshop", kAdmin, "<employer character id>",

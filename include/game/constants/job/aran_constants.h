@@ -14,6 +14,8 @@ inline constexpr std::chrono::milliseconds kComboTickSlack{200};
 inline constexpr int64_t kMaxComboHitCredits = 225;
 // DecodeForLocal reads ComboAbilityBuff n as a u16, kept non-negative
 inline constexpr int32_t kComboAbilityBuffMaxValue = 32767;
+// Every ComboAbilityBuff reader takes min(x, n / 10) stacks (0xD0BBFD)
+inline constexpr int32_t kComboAbilityComboPerStack = 10;
 // Combo Drain's text: one attack heals at most 20% of max HP
 inline constexpr int64_t kComboDrainCapPercent = 20;
 // How long after an accepted Beyond Blade hit the next one is accepted

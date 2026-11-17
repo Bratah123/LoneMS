@@ -4,6 +4,7 @@
 
 #include "game/field/field.h"
 #include "game/field/field_state.h"
+#include "game/field/party_quest/party_quest.h"
 #include "game/revive/revive.h"
 #include "net/client_socket.h"
 #include "net/packet.h"
@@ -162,6 +163,13 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   request.position.y = static_cast<int16_t>(packet.Decode2());
   if (packet.failed()) {
     client.socket().Close();
+    return;
+  }
+  if (request.field_key == client.field_key() &&
+      game::field::TakePartyQuestPortal(client, request.portal_name,
+                                        server.field_manager(),
+                                        game::field::FieldClock::now()) ==
+          game::field::PartyQuestPortalResult::kAnswered) {
     return;
   }
   const std::optional<game::field::TransferTarget> target =

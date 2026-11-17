@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -14,6 +15,7 @@
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
 #include "user/user.h"
+#include "util/rng.h"
 #include "wz/field_info.h"
 #include "wz/reactor_info.h"
 
@@ -33,6 +35,9 @@ struct Reactor {
   bool flip = false;
   std::string_view name;
   FieldClock::time_point last_hit;
+  // The last CP 673 that reached a check, for the per user click interval
+  uint32_t last_clicker = 0;
+  FieldClock::time_point last_click;
 };
 
 // CP 672 by CReactorPool::FindHitReactor 0xC1D510 / FindSkillReactor 0xC1E0B0
@@ -52,9 +57,38 @@ struct ReactorHitResult {
   ObjectId object_id = 0;
   int16_t x = 0;
   int16_t y = 0;
+  // The state it reached
+  int32_t state = 0;
+  // The Map.wz placement name, empty for a scripted reactor
+  std::string_view name;
   // Reached a state with no event: its script runs, it waits for its respawn
   bool destroyed = false;
 };
+
+// CheckClick 0xC2113C reads (item id, count) pairs with count in 1-2000
+inline constexpr int32_t kMaxClickItemCount = 2000;
+// Item pairs one click takes at most
+inline constexpr size_t kMaxReactorClickItemPairs = 8;
+
+// A CP 673 the checks accepted, applied by ReactorPool::ApplyClick
+struct ReactorClickPermit {
+  ObjectId object_id = 0;
+  size_t event_index = 0;
+  // The (item id, count) pairs to take first, empty when the event keeps them
+  std::span<const int32_t> consumed_items;
+};
+
+enum class ReactorClickRefusal : uint8_t {
+  kNoReactor,
+  // Within the hit or the per user click interval
+  kTooSoon,
+  kOutOfReach,
+  kOutsideClickArea,
+  kNoClickEvent,
+  kMissingItems,
+};
+[[nodiscard]] std::string_view ReactorClickRefusalName(
+    ReactorClickRefusal refusal);
 
 // A user's item drop waiting to be checked against the type 100 events
 struct PendingFindItem {
@@ -91,11 +125,23 @@ class ReactorPool {
                                         const ReactorHitRequest& request,
                                         FieldClock::time_point now,
                                         const UserPool& users);
-  // CP 673 (CReactorPool::CheckClick 0xC20C50). nullopt: refused
-  std::optional<ReactorHitResult> OnClick(const user::User& user,
-                                          ObjectId object_id,
-                                          FieldClock::time_point now,
-                                          const UserPool& users);
+  // CP 673 (CReactorPool::CheckClick 0xC20C50) checks, nothing changes
+  [[nodiscard]] std::expected<ReactorClickPermit, ReactorClickRefusal>
+  CheckClick(const user::User& user, ObjectId object_id,
+             FieldClock::time_point now);
+  // Advances the reactor CheckClick accepted, nullopt when it is gone
+  std::optional<ReactorHitResult> ApplyClick(const ReactorClickPermit& permit,
+                                             FieldClock::time_point now,
+                                             const UserPool& users);
+  // LP 853 at the unchanged state ends the wait of a refused click
+  void ResyncClick(const user::User& user, ObjectId object_id) const;
+
+  // The first Map.wz placement with the name, else null
+  [[nodiscard]] const Reactor* FindByName(std::string_view name) const;
+  // LP 853 to everyone. False for a missing reactor or an unknown state
+  bool SetState(ObjectId object_id, int32_t state, const UserPool& users);
+  // Map.wz reactorShuffle: placements trade positions, respawns included
+  void Shuffle(util::Rng& rng);
 
   // Some placed reactor has an item drop event (type 100) in any state
   [[nodiscard]] bool has_find_item_events() const {
@@ -135,6 +181,8 @@ class ReactorPool {
   bool has_find_item_events_ = false;
   // The field's Map.wz placements, for a respawn and its reactorTime
   std::span<const wz::FieldReactor> placements_;
+  // The placement whose position each placement takes. Empty: its own
+  std::vector<uint32_t> positions_;
 };
 
 }  // namespace lonems::game::field

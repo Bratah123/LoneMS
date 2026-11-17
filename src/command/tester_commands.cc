@@ -20,6 +20,7 @@
 #include "game/character/character_stat.h"
 #include "game/character/core_aura/core_aura.h"
 #include "game/character/timed_record.h"
+#include "game/combat/calc_damage/calc_damage.h"
 #include "game/constants/boss_entry_constants.h"
 #include "game/constants/core_aura_constants.h"
 #include "game/constants/timed_record_constants.h"
@@ -450,6 +451,10 @@ LONEMS_COMMAND("stats", kTester, "[name]",
   } else {
     context.Reply("Damage: none (no weapon type)");
   }
+  context.Reply("Critical rate {}%", game::combat::GetCriticalProb(
+                                         target->character_data(), secondary,
+                                         psd, target->temporary_stats(),
+                                         target->additional_item_effect()));
   context.Reply(
       "Traits: ambition {} insight {} willpower {} diligence {} "
       "empathy {} charm {}",
@@ -687,8 +692,8 @@ std::string_view TimedRecordCommandPeriodName(
   return period == game::character::TimedRecordPeriod::kWeek ? "week" : "day";
 }
 
-std::optional<game::character::TimedRecordPeriod>
-ParseTimedRecordCommandPeriod(const std::string_view text) {
+std::optional<game::character::TimedRecordPeriod> ParseTimedRecordCommandPeriod(
+    const std::string_view text) {
   if (text == "day") {
     return game::character::TimedRecordPeriod::kDay;
   }
@@ -698,7 +703,7 @@ ParseTimedRecordCommandPeriod(const std::string_view text) {
   return std::nullopt;
 }
 
-}
+}  // namespace
 
 LONEMS_COMMAND("bossentry", kTester, "[info | reset [group]]",
                "Shows your boss entries, or clears every group or one.") {
@@ -713,8 +718,8 @@ LONEMS_COMMAND("bossentry", kTester, "[info | reset [group]]",
     }
     for (const game::boss::BossEntryGroup& group : info.groups()) {
       context.Reply("{} ({}) {}/{}, resets in {}.", group.name, group.key,
-                    game::boss::BossEntriesUsed(
-                        user.character_data().records(), group, now),
+                    game::boss::BossEntriesUsed(user.character_data().records(),
+                                                group, now),
                     group.limit,
                     game::boss::TimeUntilResetText(group.period, now));
     }
@@ -783,8 +788,7 @@ LONEMS_COMMAND("timedrecord", kTester,
     return;
   }
   const std::optional<game::character::TimedRecordPeriod> period =
-      args.size() == 4 ? ParseTimedRecordCommandPeriod(args[2])
-                       : std::nullopt;
+      args.size() == 4 ? ParseTimedRecordCommandPeriod(args[2]) : std::nullopt;
   const std::optional<int64_t> value =
       args.size() == 4 ? ParseNumber<int64_t>(args[3]) : std::nullopt;
   if (args[0] != "set" || args.size() != 4 ||
@@ -801,8 +805,8 @@ LONEMS_COMMAND("timedrecord", kTester,
     context.Reply("Could not set {}.", args[1]);
     return;
   }
-  context.Reply("{} ({}) = {}.", args[1],
-                TimedRecordCommandPeriodName(*period), *value);
+  context.Reply("{} ({}) = {}.", args[1], TimedRecordCommandPeriodName(*period),
+                *value);
 }
 
 }  // namespace lonems::command

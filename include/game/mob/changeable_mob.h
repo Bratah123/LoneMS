@@ -1,0 +1,76 @@
+#ifndef LONEMS_GAME_MOB_CHANGEABLE_MOB_H_
+#define LONEMS_GAME_MOB_CHANGEABLE_MOB_H_
+
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <span>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "wz/mob_info.h"
+
+namespace lonems::game::mob {
+
+// Which row set a Mob.wz changeableMob template scales by
+enum class ChangeableMobKind : uint8_t {
+  kNormal,
+  // Mob.wz changeableMob_Type partyQuestBoss, a value only the server reads
+  kPartyQuestBoss,
+};
+
+// One level band of data/mob/changeable_mob.toml
+struct ChangeableMobRow {
+  int32_t level = 0;
+  wz::MobScaledStats stats;
+};
+
+struct ChangeableMobLoadResult {
+  size_t row_count = 0;
+  std::vector<std::string> errors;
+};
+
+// Server-only stats by level. The client shows the ForcedMobStat it gets
+class ChangeableMobTable {
+ public:
+  [[nodiscard]] static ChangeableMobLoadResult Load(
+      const std::filesystem::path& path);
+  [[nodiscard]] static const ChangeableMobTable& Get();
+
+  // The highest band at or below the level, else the lowest. Null when empty
+  [[nodiscard]] const ChangeableMobRow* Find(ChangeableMobKind kind,
+                                             int32_t level) const;
+  [[nodiscard]] std::span<const ChangeableMobRow> rows(
+      ChangeableMobKind kind) const;
+
+ private:
+  // Sorted by level
+  std::vector<ChangeableMobRow> normal_;
+  std::vector<ChangeableMobRow> boss_;
+};
+
+[[nodiscard]] std::filesystem::path ChangeableMobPathFromEnvironment();
+[[nodiscard]] ChangeableMobKind ChangeableMobKindOf(
+    const wz::MobTemplate& mob_template);
+
+// One owned template per changeableMob template at a party quest's level
+class ChangeableMobScaler {
+ public:
+  explicit ChangeableMobScaler(int32_t level) : level_(level) {}
+
+  [[nodiscard]] int32_t level() const { return level_; }
+  // Null for a template without changeableMob or a table with no row
+  [[nodiscard]] std::shared_ptr<const wz::MobTemplate> Scale(
+      const wz::MobTemplate& base);
+
+ private:
+  int32_t level_;
+  std::vector<std::pair<int32_t, std::shared_ptr<const wz::MobTemplate>>>
+      cache_;
+};
+
+}  // namespace lonems::game::mob
+
+#endif  // LONEMS_GAME_MOB_CHANGEABLE_MOB_H_

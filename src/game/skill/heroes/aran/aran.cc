@@ -39,8 +39,6 @@ using stat::CharacterTemporaryStat;
 
 constexpr size_t kComboCreditsValue = 1;
 constexpr size_t kComboTickValue = 2;
-// Every ComboAbilityBuff reader takes min(x, n / 10) stacks (0xD0BBFD)
-constexpr int32_t kComboPerStack = 10;
 // CUserLocal::Update 0x1526600: clamp(3500 - combo / 5, 600, 3500) ms
 constexpr int32_t kComboTickBaseMs = 3500;
 constexpr int32_t kComboTickComboDivisor = 5;
@@ -111,7 +109,8 @@ void Store(user::User& user, const size_t index, const int64_t value) {
 }
 
 [[nodiscard]] int32_t ComboStacks(const int32_t combo, const int32_t cap) {
-  return std::min(std::max(combo, 0) / kComboPerStack, cap);
+  return std::min(std::max(combo, 0) / constants::kComboAbilityComboPerStack,
+                  cap);
 }
 
 // CTS 114 n follows the combo only when a reader's stack count would change
@@ -340,7 +339,8 @@ int32_t GetAdvancedComboAbilityAsrR(const user::User& user) {
   const wz::SkillLevelData data = advanced.data();
   const int32_t combo = user.temporary_stats().GetValue(
       CharacterTemporaryStat::kComboAbilityBuff);
-  return std::min(data.x(), combo / kComboPerStack) * data.w();
+  return std::min(data.x(), combo / constants::kComboAbilityComboPerStack) *
+         data.w();
 }
 
 LONEMS_SKILL_EVENT(SkillId::kAranComboAbility, SkillEvent::kComboRequest) {

@@ -72,7 +72,8 @@ FieldManager::FieldManager(
                .field_data = nullptr,
                .rng = &rng_,
                .broadcast_queue = &broadcast_queue_,
-               .elite_boss_board = &elite_boss_board_} {}
+               .elite_boss_board = &elite_boss_board_,
+               .manager = this} {}
 
 NpcReloadCount FieldManager::set_field_data(
     std::shared_ptr<const FieldDataInfo> field_data) {
@@ -227,8 +228,12 @@ void FieldManager::TransferUser(user::User& user, const TransferTarget& target,
   if (destination == nullptr) {
     return;
   }
-  if (user.field() != nullptr) {
-    user.field()->RemoveUser(user, now);
+  if (Field* origin = user.field(); origin != nullptr) {
+    if (FieldInstance* leaving = origin->instance();
+        leaving != nullptr && leaving != destination->instance()) {
+      leaving->OnMemberLeaving(user);
+    }
+    origin->RemoveUser(user, now);
   }
   resolved.field_id = destination->field_id();
   resolved.instance = destination->key().instance;
@@ -481,7 +486,35 @@ bool FieldManager::EnterInstance(user::User& user, FieldInstance& instance,
       instance.RemoveMember(user.character_id());
     }
   }
+  if (const PartyQuestRun* run = instance.party_quest();
+      run != nullptr && new_member && entered && run->charge_daily()) {
+    ChargePartyQuestDaily(user, run->definition(), wall_now);
+  }
   return entered;
+}
+
+void FieldManager::OnPartyChanged(const user::User& user) {
+  Field* field = user.field();
+  FieldInstance* instance = field != nullptr ? field->instance() : nullptr;
+  const PartyQuestRun* run =
+      instance != nullptr ? instance->party_quest() : nullptr;
+  if (run == nullptr || !instance->open()) {
+    return;
+  }
+  InstancePartyQuestRequest request;
+  request.signal.character_id = user.character_id();
+  if (!run->IsBoundTo(user)) {
+    request.kind = PartyQuestRequestKind::kEject;
+    request.signal.name = "left the party";
+    static_cast<void>(instance->QueuePartyQuestRequest(std::move(request)));
+    return;
+  }
+  const uint32_t leader = user.party_members().leader_id;
+  if (run->party_id() != 0 && leader != 0 && leader != run->leader_id()) {
+    request.kind = PartyQuestRequestKind::kLeaderChanged;
+    request.signal.character_id = leader;
+    static_cast<void>(instance->QueuePartyQuestRequest(std::move(request)));
+  }
 }
 
 void FieldManager::CloseInstances(const FieldInstanceEndReason reason,

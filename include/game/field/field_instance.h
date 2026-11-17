@@ -16,6 +16,7 @@
 #include "game/field/encounter/encounter.h"
 #include "game/field/field_state.h"
 #include "game/field/object_slots.h"
+#include "game/field/party_quest/party_quest.h"
 #include "util/rng.h"
 
 namespace lonems::user {
@@ -50,6 +51,8 @@ enum class FieldInstanceEndReason : uint8_t {
   kScriptError,
   kCommand,
   kShutdown,
+  // A party quest failed and its grace ended
+  kFailed,
 };
 [[nodiscard]] std::string_view FieldInstanceEndReasonName(
     FieldInstanceEndReason reason);
@@ -72,6 +75,38 @@ struct InstanceMobDied {
   uint32_t killer = 0;
   int16_t x = 0;
   int16_t y = 0;
+  bool rewarded = false;
+};
+
+// A reactor of a party quest field changed state, by any source
+struct InstanceReactorChanged {
+  int32_t template_id = 0;
+  ObjectId object_id = 0;
+  // The Map.wz placement name, empty for a script's reactor
+  std::string_view name;
+  int32_t field_id = 0;
+  // Zero for a drop no user made
+  uint32_t character_id = 0;
+  int32_t state = 0;
+  bool destroyed = false;
+};
+
+enum class PartyQuestRequestKind : uint8_t {
+  kClearStage,
+  kFail,
+  kSignal,
+  kEject,
+  // The bound party's leader is now signal.character_id
+  kLeaderChanged,
+};
+
+// A party quest change asked for outside an event hook, run in the tick
+struct InstancePartyQuestRequest {
+  PartyQuestRequestKind kind = PartyQuestRequestKind::kSignal;
+  // The signal, or the requester and the fail or eject reason in name
+  PartyQuestSignal signal;
+  // A clear asked for this 0-based stage is dropped once the run moved on
+  int32_t stage = -1;
 };
 
 struct InstanceTimerFired {
@@ -86,7 +121,8 @@ struct InstanceEncounterEnded {
 // Queued by the instance's fields and handed to the owner in the field tick
 using FieldInstanceEvent =
     std::variant<InstanceUserEntered, InstanceUserLeft, InstanceMobDied,
-                 InstanceTimerFired, InstanceEncounterEnded>;
+                 InstanceTimerFired, InstanceEncounterEnded,
+                 InstanceReactorChanged, InstancePartyQuestRequest>;
 
 enum class EncounterStartResult : uint8_t {
   kStarted,
@@ -121,6 +157,22 @@ class FieldInstanceOwner {
   // Once, while the users are still inside
   virtual void OnEnd(FieldInstance& instance,
                      FieldInstanceEndReason reason) = 0;
+
+  // The first member to reach a party quest stage. Stages count from 1
+  virtual void OnStageEnter(FieldInstance& instance, user::User& user,
+                            int32_t stage);
+  virtual void OnStageClear(FieldInstance& instance, int32_t stage);
+  virtual void OnReactorHit(FieldInstance& instance,
+                            const InstanceReactorChanged& reactor);
+  virtual void OnReactorDestroy(FieldInstance& instance,
+                                const InstanceReactorChanged& reactor);
+  virtual void OnSignal(FieldInstance& instance,
+                        const PartyQuestSignal& signal);
+  virtual void OnFail(FieldInstance& instance, std::string_view reason);
+  // A refusal code name for a member taking a stage exit, else nullopt
+  virtual std::optional<std::string> ExitCheck(FieldInstance& instance,
+                                               int32_t stage,
+                                               uint32_t character_id);
 };
 
 struct FieldInstanceConfig {
@@ -134,6 +186,9 @@ struct FieldInstanceConfig {
   // Logs only: the event script name, or the command that made it
   std::string name;
   const boss::BossEntryGroup* boss_entry = nullptr;
+  // Set for a party quest event: the instance runs a PartyQuestRun
+  std::shared_ptr<const PartyQuestDefinition> party_quest;
+  PartyQuestStart party_quest_start;
 };
 
 // A warp a hook asked for, run by the manager after the hook returns
@@ -215,6 +270,14 @@ class FieldInstance {
   void OnUserLeft(const user::User& user, int32_t field_id,
                   FieldClock::time_point now);
   void OnMobDied(const InstanceMobDied& mob);
+  void OnReactorChanged(const InstanceReactorChanged& reactor);
+  // False when the queue is full or the instance runs no party quest
+  bool QueuePartyQuestRequest(InstancePartyQuestRequest request);
+  // Before the user leaves the instance's fields for another place
+  void OnMemberLeaving(user::User& user);
+  [[nodiscard]] PartyQuestRun* party_quest() const {
+    return party_quest_.get();
+  }
 
   // Replaces a timer of the same name. False when the timer list is full
   bool SetTimer(std::string_view name, std::chrono::milliseconds delay,
@@ -222,6 +285,8 @@ class FieldInstance {
   bool CancelTimer(std::string_view name);
   // A shorter time limit counts from now. Never past the maximum lifetime
   void SetTimeLimit(std::chrono::seconds limit, FieldClock::time_point now);
+  // No deadline, and the shown clocks go
+  void ClearTimeLimit();
   void QueueWarp(const InstanceWarp& warp);
   // The first call wins, later ones change nothing
   void Finish(FieldInstanceEndReason reason);
@@ -271,6 +336,11 @@ class FieldInstance {
 
   void CheckDeadlines(FieldClock::time_point now);
   void FireTimers(FieldClock::time_point now);
+  void QueueEvent(FieldInstanceEvent event);
+  // The run's part of an event, before the owner's hook
+  void RunPartyQuest(const FieldInstanceEvent& event,
+                     FieldClock::time_point now);
+  void CallOwner(const FieldInstanceEvent& event);
   void DrainEvents(FieldClock::time_point now);
   void RunWarps(FieldClock::time_point now);
   void Close(Ending& ending, FieldClock::time_point now);
@@ -290,6 +360,8 @@ class FieldInstance {
   std::unique_ptr<FieldInstanceOwner> owner_;
   FieldManager* manager_;
   const FieldChannel* channel_;
+  // Before fields_, whose mob pools point at its scaler
+  std::unique_ptr<PartyQuestRun> party_quest_;
   // Sorted by field id
   std::vector<std::unique_ptr<Field>> fields_;
   // Set by Finish, the only way out of kOpen

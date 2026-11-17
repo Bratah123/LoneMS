@@ -8,7 +8,9 @@
 #include <span>
 #include <string_view>
 #include <utility>
+#include <vector>
 
+#include "game/constants/party_quest_constants.h"
 #include "game/constants/script_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_data.h"
@@ -20,12 +22,14 @@
 #include "net/packets/field/npc_pool_packet.h"
 #include "script/binding/binding.h"
 #include "script/binding/field.h"
+#include "script/binding/reactor.h"
 #include "script/binding/spawn.h"
 #include "script/conversation.h"
 #include "user/direction_mode.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/field_info.h"
+#include "wz/item_info.h"
 #include "wz/npc_info.h"
 #include "wz/string_info.h"
 
@@ -41,13 +45,17 @@ const wz::FieldTemplate& Resolve(const Field& self, const ScriptArgs& args) {
   return *field;
 }
 
-// The live field of the conversation's user, when it is this one
+// The conversation user's live field, else an event hook's instance copy
 game::field::Field& ResolveLive(const Field& self, const ScriptArgs& args) {
   const Conversation* conversation = RunningConversation(args.state());
   game::field::Field* field =
       conversation != nullptr && conversation->user != nullptr
           ? conversation->user->field()
           : nullptr;
+  if ((field == nullptr || field->field_id() != self.field_id) &&
+      conversation != nullptr && conversation->instance != nullptr) {
+    field = conversation->instance->FindField(self.field_id);
+  }
   if (field == nullptr || field->field_id() != self.field_id) {
     luaL_error(args.state(), "the user is not in field %d", self.field_id);
   }
@@ -147,8 +155,8 @@ LONEMS_SCRIPT_METHOD(Field, signalEncounter,
   if (instance == nullptr) {
     return args.Return(false);
   }
-  return args.Return(instance->SignalEncounter(
-      field.field_id(), signal, value, game::field::FieldClock::now()));
+  return args.Return(instance->SignalEncounter(field.field_id(), signal, value,
+                                               game::field::FieldClock::now()));
 }
 
 namespace {
@@ -340,6 +348,77 @@ LONEMS_SCRIPT_PROPERTY(Field, fieldLimit, "number") {
 
 LONEMS_SCRIPT_PROPERTY(Field, town, "boolean") {
   return args.Return(Resolve(self, args).town() != 0);
+}
+
+// The first Map.wz reactor with the name, nil when none stands
+LONEMS_SCRIPT_METHOD(Field, reactorByName, "(self, name: string) -> Reactor?") {
+  const game::field::Reactor* reactor =
+      ResolveLive(self, args).reactor_pool().FindByName(args.CheckString(1));
+  if (reactor == nullptr) {
+    lua_pushnil(args.state());
+    return 1;
+  }
+  return args.ReturnObject(
+      Reactor{.template_id = reactor->reactor_template->template_id(),
+              .object_id = reactor->object_id,
+              .x = reactor->x,
+              .y = reactor->y});
+}
+
+LONEMS_SCRIPT_METHOD(Field, setReactorState,
+                     "(self, name: string, state: number) -> boolean") {
+  return args.Return(
+      ResolveLive(self, args)
+          .SetReactorStateByName(args.CheckString(1), args.CheckInt(2)));
+}
+
+// Off: Map.wz life stops spawning and coming back
+LONEMS_SCRIPT_METHOD(Field, setMobRespawn, "(self, on: boolean) -> ()") {
+  ResolveLive(self, args).mob_pool().set_respawn(args.OptBool(1, true));
+  return ScriptArgs::Return();
+}
+
+// Only these Map.wz life templates spawn. An empty list allows every one
+LONEMS_SCRIPT_METHOD(Field, setRespawnTemplates,
+                     "(self, templateIds: { number }) -> boolean") {
+  const std::vector<int32_t> ids =
+      args.CheckIntList(1, game::constants::kMaxRespawnTemplates);
+  return args.Return(
+      ResolveLive(self, args).mob_pool().SetRespawnTemplates(ids));
+}
+
+// Off: Map.wz life placed inside the rect does not spawn
+LONEMS_SCRIPT_METHOD(Field, setSpawnRect,
+                     "(self, left: number, top: number, right: number, "
+                     "bottom: number, on: boolean) -> boolean") {
+  const game::field::SpawnRect rect{.left = args.CheckInt(1),
+                                    .top = args.CheckInt(2),
+                                    .right = args.CheckInt(3),
+                                    .bottom = args.CheckInt(4)};
+  if (rect.left > rect.right || rect.top > rect.bottom) {
+    luaL_argerror(args.state(), 2, "the rect is empty");
+  }
+  return args.Return(ResolveLive(self, args)
+                         .mob_pool()
+                         .SetSpawnRectEnabled(rect, args.OptBool(5, true)));
+}
+
+LONEMS_SCRIPT_METHOD(Field, dropItemAt,
+                     "(self, itemId: number, x: number, y: number, count: "
+                     "number?) -> boolean") {
+  const int32_t item_id = args.CheckInt(1);
+  const int32_t count = args.OptInt(4, 1);
+  const int32_t x = args.CheckInt(2);
+  const int32_t y = args.CheckInt(3);
+  if (wz::ItemInfo::Get().GetItem(item_id) == nullptr || count <= 0 ||
+      !std::in_range<int16_t>(x) || !std::in_range<int16_t>(y)) {
+    luaL_argerror(args.state(), 2, "not an item, a count and a position");
+  }
+  return args.Return(ResolveLive(self, args)
+                         .DropItemAt(item_id, count, static_cast<int16_t>(x),
+                                     static_cast<int16_t>(y),
+                                     game::field::FieldClock::now())
+                         .has_value());
 }
 
 }  // namespace lonems::script

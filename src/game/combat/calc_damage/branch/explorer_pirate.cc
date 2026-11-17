@@ -2,6 +2,7 @@
 #include <cstdint>
 
 #include "game/combat/calc_damage/calc_damage.h"
+#include "game/combat/calc_damage/calc_damage_pvm.h"
 #include "game/combat/calc_damage/damage_branch.h"
 #include "game/job/job.h"
 #include "game/mob/mob_stat_flag.h"
@@ -16,14 +17,6 @@ using job::Job;
 using mob::MobStatFlag;
 using skill::SkillId;
 using Cts = stat::CharacterTemporaryStat;
-
-namespace {
-
-// 0xD3075F / 0xD307AC test these bits of SpiritLink n
-constexpr int32_t kSpiritLinkCriticalRateBit = 0x2;
-constexpr int32_t kSpiritLinkCriticalDamageBit = 0x1;
-
-}  // namespace
 
 LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPCriticalPassive, 0xD2FC5A) {
   if (context.MobStatusValue(MobStatFlag::kStun) == 0) {

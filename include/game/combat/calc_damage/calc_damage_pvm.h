@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <initializer_list>
 #include <optional>
+#include <utility>
 
 #include "game/combat/calc_damage/calc_damage.h"
 #include "game/combat/calc_damage/damage_branch.h"
@@ -438,7 +439,7 @@ static_assert(std::ranges::is_sorted(kStormArrowSkills, {}, SkillIdValue));
                                              int32_t* const mad = nullptr) {
   const int32_t job = user.job;
   if (IsKannaJob(job)) {
-    if (weapon_type != static_cast<int32_t>(item::WeaponType::kFan)) {
+    if (weapon_type != std::to_underlying(item::WeaponType::kFan)) {
       return 0;
     }
     const int32_t mana_font =
@@ -576,7 +577,7 @@ struct SkillElementInput {
 // CalcDamage_GetKannaFanDamR 0xD05200: Kasen damage percent of a Kanna fan
 [[nodiscard]] inline int32_t GetKannaFanDamageRate(const CalcDamageUser& user,
                                                    const int32_t weapon_type) {
-  if (weapon_type != static_cast<int32_t>(item::WeaponType::kFan) ||
+  if (weapon_type != std::to_underlying(item::WeaponType::kFan) ||
       !IsKannaJob(user.job)) {
     return 0;
   }
@@ -718,6 +719,12 @@ inline constexpr int32_t kCriticalPackRateShift = 8;
 inline constexpr int32_t kCriticalPackMaxMask = 0xFF;
 // Judgement and FinalJudgement n while their critical bonus is on
 inline constexpr int32_t kJudgementCriticalMode = 1;
+// LifeTidal n 1 adds its extra to the damage rate, 2 to the critical rate
+inline constexpr int32_t kLifeTidalDamageMode = 1;
+inline constexpr int32_t kLifeTidalCriticalMode = 2;
+// 0xD3075F / 0xD307AC test these bits of SpiritLink n
+inline constexpr int32_t kSpiritLinkCriticalRateBit = 0x2;
+inline constexpr int32_t kSpiritLinkCriticalDamageBit = 0x1;
 // P/MDamageForPvM clamp the mob's EVA to this before the hit rate
 inline constexpr int32_t kMaxMobEva = 9999;
 // P/MDamageForPvM dbl_1AC7890, the share of the PSD sudden death rate

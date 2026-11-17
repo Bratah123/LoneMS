@@ -5,6 +5,7 @@
 #include <initializer_list>
 #include <optional>
 #include <span>
+#include <utility>
 
 #include "game/combat/calc_damage/calc_damage.h"
 #include "game/combat/calc_damage/calc_damage_pvm.h"
@@ -25,9 +26,6 @@
 namespace lonems::game::combat {
 namespace {
 
-// LifeTidal n 1 adds its extra to the damage rate, 2 to the critical rate
-constexpr int32_t kLifeTidalDamageMode = 1;
-constexpr int32_t kLifeTidalCriticalMode = 2;
 // MDamageForPvM caps the 2210013 ignore defense at this
 constexpr int32_t kMaxIceIgnoreDefense = 100;
 // MDamageForPvM dbl_1AEC280, the share of the rune line on a boss
@@ -234,7 +232,7 @@ void ApplyIceBlock(DamageBranchContext& context, MDamageLocals& locals) {
     context.critical_max = AtLeastZero(util::AddWrapped(
         context.critical_max, util::MulWrapped(data.x(), freeze_count)));
     if (locals.entry.element() ==
-        static_cast<int32_t>(SkillElement::kLightning)) {
+        std::to_underlying(SkillElement::kLightning)) {
       locals.ice_damage_r =
           AtLeastZero(util::MulWrapped(freeze_count, data.y()));
     }

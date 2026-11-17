@@ -71,8 +71,18 @@ inline constexpr int16_t kNoItemPosition = 0;
 bool RunItemScript(ChannelServer& server, user::User& user, int16_t position,
                    int32_t item_id);
 
+// How a command starts an event script instance
+struct EventStartOptions {
+  // A party quest's daily count is neither checked nor charged
+  bool ignore_daily = false;
+  // A party quest starts at this 1-based stage
+  std::optional<int32_t> stage;
+};
+
+// A party quest event checks admission unless with_party is false
 bool StartEvent(ChannelServer& server, user::User& user, std::string_view name,
-                std::optional<int32_t> field_id, bool with_party);
+                std::optional<int32_t> field_id, bool with_party,
+                const EventStartOptions& options = {});
 
 // A Check.img npcSpeech script entry: scripts/quest/<name> spoken by the NPC
 bool RunNpcSpeechScript(ChannelServer& server, user::User& user,

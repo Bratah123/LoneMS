@@ -94,6 +94,8 @@ class FieldManager {
       const {
     return instances_;
   }
+  // A party delivery reached the user: a run of another party ejects it
+  static void OnPartyChanged(const user::User& user);
   // Every open instance closes now, its users warped out
   void CloseInstances(FieldInstanceEndReason reason,
                       FieldClock::time_point now);

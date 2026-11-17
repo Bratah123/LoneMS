@@ -61,6 +61,7 @@ struct FieldChannel {
   BroadcastQueue* broadcast_queue = nullptr;
   // The channel's LP 317 world map notices of live elite bosses
   mob::EliteBossBoard* elite_boss_board = nullptr;
+  const FieldManager* manager = nullptr;
 };
 
 // A CP 641 MobMove request, decoded by the handler
@@ -369,6 +370,18 @@ class Field {
   void ClearClock();
   // LP 389 with the instance's time left, unless the field runs its own clock
   void ShowInstanceClock(FieldClock::time_point now);
+  // LP 396, unless the field shows its own clock
+  void HideInstanceClock();
+  [[nodiscard]] const FieldManager& manager() const {
+    return *channel_->manager;
+  }
+  [[nodiscard]] script::ScriptEngine& script_engine() const {
+    return *channel_->script_engine;
+  }
+  // LP 395 to everyone, and LP 382 to each later enterer. False when full
+  bool SetObjectState(std::string_view name, int32_t state);
+  // LP 383: every named obj back to state 0
+  void ResetObjectStates();
   // CP 646: a self destruction mob leaves with type 2, no reward
   bool OnMobSelfDestruct(const user::User& user, ObjectId mob_id,
                          FieldClock::time_point now);
@@ -463,9 +476,24 @@ class Field {
   std::optional<ReactorHitResult> OnReactorHit(const user::User& user,
                                                const ReactorHitRequest& request,
                                                FieldClock::time_point now);
-  std::optional<ReactorHitResult> OnReactorClick(const user::User& user,
+  // A refusal resends the unchanged state, the click's held items go on 1
+  std::optional<ReactorHitResult> OnReactorClick(user::User& user,
                                                  ObjectId object_id,
                                                  FieldClock::time_point now);
+  // LP 853 at the unchanged state to one user, a click the caller refused
+  void ResyncReactorClick(const user::User& user, ObjectId object_id) const;
+  // A party quest run takes every reactor change here instead of its script
+  [[nodiscard]] bool runs_party_quest() const;
+  // A script's change of the first Map.wz reactor with the name, no hooks
+  bool SetReactorStateByName(std::string_view name, int32_t state);
+  // Map.wz reactorShuffle, before the first user enters the copy
+  void ShuffleReactors(util::Rng& rng);
+  // A script's item, free for all, that reactors waiting for it can take
+  std::optional<ObjectId> DropItemAt(int32_t item_id, int32_t count, int16_t x,
+                                     int16_t y, FieldClock::time_point now);
+  // The server position is within the portal's reach, as CP 85 checks
+  [[nodiscard]] static bool IsUserAtPortal(const user::User& user,
+                                           const wz::Portal& portal);
 
   // CP 488, no answer to a refusal. A runOnPickup item for the caller to run
   std::optional<int32_t> OnPetDropPickUp(
@@ -622,8 +650,8 @@ class Field {
   [[nodiscard]] mob::MobSkillTargets FindMobSkillTargets(
       const mob::Mob& caster, const mob::MobSkillCast& cast,
       const wz::MobSkillLevelData& data) const;
-  int64_t HealMob(ObjectId mob_id, int64_t amount, int32_t skill,
-                  int32_t level, FieldClock::time_point now);
+  int64_t HealMob(ObjectId mob_id, int64_t amount, int32_t skill, int32_t level,
+                  FieldClock::time_point now);
   void StartReviveWait(ObjectId revive_id, const wz::MobTemplate& dead,
                        FieldClock::time_point now);
   void ApplyDeathBuff(const wz::MobTemplate& dead, FieldClock::time_point now);
@@ -645,6 +673,8 @@ class Field {
   void QueueUserWarp(uint32_t character_id, const TransferTarget& target);
   // Due user drops against the item drop reactors. A match takes the drop
   void RunFindItemChecks(FieldClock::time_point now);
+  // Hands the change to the party quest run. False outside a run
+  bool ReportReactorChange(const ReactorHitResult& hit, uint32_t character_id);
   // A Mob.wz ban map, else this field's returnMap, at its portal
   [[nodiscard]] std::optional<TransferTarget> MobBanTarget(
       const wz::MobTemplate& mob_template) const;
@@ -693,6 +723,11 @@ class Field {
   user::User* mob_status_observer_ = nullptr;
   std::optional<FieldClock::time_point> clock_end_;
   mob::FieldEliteState elite_state_;
+  struct ObjectState {
+    std::string name;
+    int32_t state = 0;
+  };
+  std::vector<ObjectState> object_states_;
 };
 
 }  // namespace lonems::game::field

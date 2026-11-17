@@ -106,6 +106,7 @@ ReactorInfo ReactorInfo::Load(const WzPackage& reactor_wz) {
         }
         event_skills.push_back(
             {.offset = first_skill, .count = info.ints_.size() - first_skill});
+        const WzProperty click_area = event["clickArea"];
         info.events_.push_back({
             .type = event.GetInt("type", 0),
             .state = event.GetInt("state", 0),
@@ -114,6 +115,9 @@ ReactorInfo ReactorInfo::Load(const WzPackage& reactor_wz) {
             .message = FirstOf(event, "Message", "message").GetString(),
             .args = {},
             .active_skill_ids = {},
+            .click_lt = click_area["lt"].GetVector(),
+            .click_rb = click_area["rb"].GetVector(),
+            .has_click_area = static_cast<bool>(click_area),
         });
       }
       state_events.push_back(

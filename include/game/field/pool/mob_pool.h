@@ -1,14 +1,19 @@
 #ifndef LONEMS_GAME_FIELD_POOL_MOB_POOL_H_
 #define LONEMS_GAME_FIELD_POOL_MOB_POOL_H_
 
+#include <array>
 #include <chrono>
+#include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <memory>
 #include <span>
 #include <vector>
 
+#include "game/constants/party_quest_constants.h"
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
+#include "game/mob/changeable_mob.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/seperate_soul.h"
@@ -96,6 +101,19 @@ struct MobCapacity {
 [[nodiscard]] int32_t MobCapacityFor(const MobCapacity& capacity,
                                      size_t user_count);
 
+// A rect of field coordinates whose Map.wz mob lives a script switched off
+struct SpawnRect {
+  int32_t left = 0;
+  int32_t top = 0;
+  int32_t right = 0;
+  int32_t bottom = 0;
+
+  [[nodiscard]] bool Contains(int32_t x, int32_t y) const {
+    return x >= left && x <= right && y >= top && y <= bottom;
+  }
+  friend bool operator==(const SpawnRect&, const SpawnRect&) = default;
+};
+
 // Client CMobPool
 class MobPool {
  public:
@@ -158,6 +176,17 @@ class MobPool {
   [[nodiscard]] size_t CountSummoned(ObjectId summoner) const;
   // While an encounter runs, every spawn reaches the drain, not only AI mobs
   void set_report_all_spawns(const bool report) { report_all_spawns_ = report; }
+  // Every changeableMob spawn takes the scaler's stats. Null: WZ stats
+  void set_mob_scaler(mob::ChangeableMobScaler* scaler) {
+    mob_scaler_ = scaler;
+  }
+  // Off: no Map.wz life spawns or comes back, the first fill included
+  void set_respawn(const bool on) { respawn_ = on; }
+  [[nodiscard]] bool respawn() const { return respawn_; }
+  // Only these templates come back. Empty: all. False past the cap
+  bool SetRespawnTemplates(std::span<const int32_t> template_ids);
+  // False when the disabled set is full
+  bool SetSpawnRectEnabled(const SpawnRect& rect, bool enabled);
 
   void SendEnterField(const user::User& user) const;
   void OnUserEnter(const user::User& user);
@@ -206,6 +235,12 @@ class MobPool {
   FieldClock::time_point next_create_;
   bool started_ = false;
   bool report_all_spawns_ = false;
+  bool respawn_ = true;
+  mob::ChangeableMobScaler* mob_scaler_ = nullptr;
+  std::array<int32_t, constants::kMaxRespawnTemplates> respawn_templates_{};
+  size_t respawn_template_count_ = 0;
+  std::array<SpawnRect, constants::kMaxDisabledSpawnRects> disabled_rects_{};
+  size_t disabled_rect_count_ = 0;
 };
 
 }  // namespace lonems::game::field

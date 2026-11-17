@@ -413,6 +413,8 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
     load->account.AddMaplePoint(0, item_sn_allocator_->Take());
   }
   const bool carries_unsaved = ticket.unsaved_save_seq.has_value();
+  game::field::NormalizePartyQuestDailyOnLoad(*load->character,
+                                              std::chrono::system_clock::now());
   auto user = std::make_shared<user::User>(
       socket, ticket.session, std::move(load->account),
       std::move(load->character), load->key_mapped,
@@ -456,6 +458,8 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
   if (entered.state() != user::UserState::kInField) {
     return;
   }
+  game::field::StripPartyQuestItems(
+      entered, field_manager_.script_engine().party_quests());
   SendKeyMappedInit(entered);
   socket->SendPacket(net::packets::wvs_context::SetMaplePoint(
       entered.account().maple_point()));
@@ -491,6 +495,9 @@ bool ChannelServer::MigrateUser(user::User& user, MigrationTicket ticket) {
   const uint32_t familiar_id = user.TakeFamiliarForMigration();
   user.CloseTownPortal(game::field::TownPortalRemoveType::kInstant);
   if (game::field::Field* field = user.field(); field != nullptr) {
+    if (game::field::FieldInstance* instance = field->instance()) {
+      instance->OnMemberLeaving(user);
+    }
     field->RemoveUser(user, game::field::FieldClock::now());
   }
   user.DropCarriedSummoned(game::summoned::SummonedLeaveType::kLeaveField);
@@ -659,6 +666,9 @@ void ChannelServer::LeaveGame(user::User& user) {
   try {
     user.CloseTownPortal(game::field::TownPortalRemoveType::kInstant);
     if (game::field::Field* field = user.field(); field != nullptr) {
+      if (game::field::FieldInstance* instance = field->instance()) {
+        instance->OnMemberLeaving(user);
+      }
       field->RemoveUser(user, game::field::FieldClock::now());
     }
   } catch (const std::exception& error) {
@@ -911,6 +921,7 @@ void ChannelServer::Deliver(const world::party::PartyDelivery& delivery) const {
   }
   if (delivery.members) {
     user->set_party_members(*delivery.members);
+    game::field::FieldManager::OnPartyChanged(*user);
   }
   if (delivery.packet) {
     user->socket().SendPacket(*delivery.packet);

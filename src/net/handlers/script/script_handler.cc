@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "game/field/field.h"
+#include "game/field/party_quest/party_quest.h"
 #include "game/npc/npc.h"
 #include "net/client_socket.h"
 #include "net/packet.h"
@@ -110,7 +111,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserScriptMessageAnswer) {
 // CUserLocal::CheckPortal_Collision 0x14D9D40 and HandleUpKeyDown 0x14DA2A0
 // Field key, portal name, then the user's x and y
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserPortalScriptRequest) {
-  [[maybe_unused]] const uint8_t field_key = packet.Decode1();
+  const uint8_t field_key = packet.Decode1();
   const std::string_view portal_name = packet.DecodeStr();
   const auto x = static_cast<int16_t>(packet.Decode2());
   const auto y = static_cast<int16_t>(packet.Decode2());
@@ -121,6 +122,13 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserPortalScriptRequest) {
   client.socket().SendPacket(net::packets::wvs_context::SetExclRequestSent());
   const game::field::Field* field = client.field();
   if (field == nullptr) {
+    return;
+  }
+  if (field_key == client.field_key() &&
+      game::field::TakePartyQuestPortal(client, portal_name,
+                                        server.field_manager(),
+                                        game::field::FieldClock::now()) ==
+          game::field::PartyQuestPortalResult::kAnswered) {
     return;
   }
   const wz::Portal* portal =

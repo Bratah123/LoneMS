@@ -2198,6 +2198,8 @@ enum class Server : int32_t {
   kFootHoldInfo = 402,
   // CField::OnRequestFootHoldInfo 0x790480
   kRequestFootHoldInfo = 403,
+  // CField_KillCount::OnKillCountInfo 0x80A480
+  kFieldKillCount = 404,
   // CField::OnSmartMobNotice 0x7B9D90
   kSmartMobNotice = 405,
   // CField::OnChangePhase 0x796870

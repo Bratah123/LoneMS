@@ -120,7 +120,11 @@ enum class WhisperFindResult : uint8_t {
 enum class TransferFieldReqIgnoredCode : uint8_t {
   kPortalClosed = 1,
   kCannotGoThere = 2,
+  kPartyMembersOnly = 7,
+  kPartyLeaderOnly = 8,
   kPartyNotGathered = 9,
+  kEntranceTimeExpired = 12,
+  kReformParty = 19,
 };
 
 // Unlocks exclusive requests and shows the code's message
@@ -174,11 +178,14 @@ enum class ClosingNoticeKind : uint8_t {
 // CField::OnFieldEffect 0x7B82D0 type. v162 lacks KMST 8 and 9
 enum class FieldEffectType : uint8_t {
   kTremble = 1,
+  kObject = 2,
   kScreen = 4,
   kSound = 5,
   kMobHpTag = 6,
   kChangeBgm = 7,
+  kTopScreen = 9,
   kBlind = 14,
+  kStageClear = 21,
 };
 
 // LP 380 type 1 -> Effect_Tremble(force, heavy, delay)
@@ -188,6 +195,28 @@ enum class FieldEffectType : uint8_t {
 [[nodiscard]] OutPacket FieldEffectScreen(std::string_view path);
 // LP 380 type 5: a path without .img is under Sound/Field.img
 [[nodiscard]] OutPacket FieldEffectSound(std::string_view path);
+// LP 380 type 2 -> SetObjectState(name, -1), replays the obj's current state
+[[nodiscard]] OutPacket FieldEffectObject(std::string_view name);
+// LP 380 type 9 -> ShowTopScreenEffect(path, 0)
+[[nodiscard]] OutPacket FieldEffectTopScreen(std::string_view path);
+// LP 380 type 21: UIWindow4.img/stageClear/onlyExp with exp drawn when >= 0
+[[nodiscard]] OutPacket FieldEffectStageClear(int32_t exp);
+
+// CField_KillCount::OnKillCountInfo 0x80A480 -> m_nOnKill, drawn under the map
+[[nodiscard]] OutPacket FieldKillCount(int32_t count);
+
+struct ChangingObjectState {
+  std::string_view name;
+  int32_t state = 0;
+};
+// CField::OnSetObjectState 0x79F5E0: a named Map.wz obj to a state
+[[nodiscard]] OutPacket SetObjectState(std::string_view name, int32_t state);
+// CField::OnSetChangingObjectStates 0x79DD80: u32 n, n x (str, u32)
+[[nodiscard]] OutPacket SetChangingObjectStates(
+    std::span<const ChangingObjectState> states);
+// CField::OnResetChangingObjectStates 0x788090: every named obj to state 0
+[[nodiscard]] OutPacket ResetChangingObjectStates();
+
 // LP 380 type 7 -> PlayBGM("Sound/" + path) from start_ms
 [[nodiscard]] OutPacket FieldEffectChangeBgm(std::string_view path,
                                              int32_t start_ms);

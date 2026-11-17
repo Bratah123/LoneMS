@@ -22,11 +22,13 @@
 #include "game/combat/calc_damage/damage_branch.h"
 #include "game/field/encounter/encounter.h"
 #include "game/field/field_data.h"
+#include "game/field/party_quest/party_quest.h"
 #include "game/item/exp_coupon.h"
 #include "game/item/item_use.h"
 #include "game/item/random_equip.h"
 #include "game/job/job_event.h"
 #include "game/job/job_remote_view.h"
+#include "game/mob/changeable_mob.h"
 #include "game/mob/channel_stats.h"
 #include "game/mob/elite_mob/elite_mob.h"
 #include "game/mob/mob_behavior.h"
@@ -109,7 +111,8 @@ int Run() {
       !lonems::game::job::FreezeJobEvents() ||
       !lonems::game::job::FreezeJobRemoteViews() ||
       !lonems::game::mob::FreezeMobBehaviors() ||
-      !lonems::game::field::FreezeEncounters()) {
+      !lonems::game::field::FreezeEncounters() ||
+      !lonems::game::field::FreezePartyQuestRules()) {
     return 1;
   }
 
@@ -125,6 +128,19 @@ int Run() {
   }
   util::LogInfo("Boss entry groups: {} from {}.", boss_entries.group_count,
                 boss_entry_path.generic_string());
+
+  const std::filesystem::path changeable_mob_path =
+      lonems::game::mob::ChangeableMobPathFromEnvironment();
+  const lonems::game::mob::ChangeableMobLoadResult changeable_mobs =
+      lonems::game::mob::ChangeableMobTable::Load(changeable_mob_path);
+  for (const std::string& error : changeable_mobs.errors) {
+    util::LogError("[ChangeableMob] {}", error);
+  }
+  if (!changeable_mobs.errors.empty()) {
+    throw std::runtime_error("changeable mob stats failed to load");
+  }
+  util::LogInfo("Changeable mob rows: {} from {}.", changeable_mobs.row_count,
+                changeable_mob_path.generic_string());
 
   script::ScriptLibrary script_library(
       script::ScriptLibrary::RootFromEnvironment());

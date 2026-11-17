@@ -29,8 +29,6 @@ namespace {
 
 // KMST FIELDOPT_NOMOBCAPACITYLIMIT, a Map.wz fieldLimit bit
 constexpr int32_t kFieldOptNoMobCapacityLimit = 0x1000;
-// The Map.wz limitedname of a mob life that waits for no event switch
-constexpr std::string_view kNoLimitedName = "-1";
 constexpr int64_t kMillisPerHour = 3'600'000;
 constexpr int64_t kHoursPerDay = 24;
 
@@ -97,7 +95,8 @@ DayTime DayTimeAt(const int64_t unix_millis) {
 
 bool IsMobGenLife(const wz::FieldLife& life) {
   return life.type == wz::LifeType::kMob && !life.hide && !life.dummy &&
-         (life.limited_name.empty() || life.limited_name == kNoLimitedName);
+         (life.limited_name.empty() ||
+          life.limited_name == wz::kNoLifeLimitedName);
 }
 
 bool SpawnsAt(const wz::FieldLife& life, const DayTime day_time) {
@@ -207,6 +206,34 @@ void MobPool::BuildGens(const wz::FieldTemplate& field_template,
           : kDefaultCreateMobInterval;
 }
 
+bool MobPool::SetRespawnTemplates(const std::span<const int32_t> template_ids) {
+  if (template_ids.size() > respawn_templates_.size()) {
+    return false;
+  }
+  std::ranges::copy(template_ids, respawn_templates_.begin());
+  respawn_template_count_ = template_ids.size();
+  return true;
+}
+
+bool MobPool::SetSpawnRectEnabled(const SpawnRect& rect, const bool enabled) {
+  const auto disabled = std::span(disabled_rects_).first(disabled_rect_count_);
+  const auto found = std::ranges::find(disabled, rect);
+  if (enabled) {
+    if (found != disabled.end()) {
+      *found = disabled_rects_[--disabled_rect_count_];
+    }
+    return true;
+  }
+  if (found != disabled.end()) {
+    return true;
+  }
+  if (disabled_rect_count_ == disabled_rects_.size()) {
+    return false;
+  }
+  disabled_rects_[disabled_rect_count_++] = rect;
+  return true;
+}
+
 void MobPool::SpawnInitial(const FieldClock::time_point now,
                            const DayTime day_time, const UserPool& users,
                            util::Rng* rng) {
@@ -254,6 +281,22 @@ void MobPool::SpawnDue(const FieldClock::time_point now, const DayTime day_time,
 }
 
 bool MobPool::CanSpawn(const MobGen& gen, const DayTime day_time) const {
+  if (!respawn_) {
+    return false;
+  }
+  const auto templates =
+      std::span(respawn_templates_).first(respawn_template_count_);
+  if (!templates.empty() &&
+      std::ranges::find(templates, gen.life->id) == templates.end()) {
+    return false;
+  }
+  if (std::ranges::any_of(
+          std::span(disabled_rects_).first(disabled_rect_count_),
+          [&gen](const SpawnRect& rect) {
+            return rect.Contains(gen.life->x, gen.life->y);
+          })) {
+    return false;
+  }
   return SpawnsAt(*gen.life, day_time) &&
          (gen.alive_requirement == kNoAliveRequirement ||
           alive_requirements_[gen.alive_requirement].alive > 0);
@@ -354,6 +397,9 @@ ObjectId MobPool::Insert(mob::Mob mob, const mob::MobAppearType appear,
                          std::unique_ptr<mob::MobBehavior> carried) {
   const mob::MobSpawnStats stats =
       mob::GetMobSpawnStats(field_id_, mob.template_id(), buffed_);
+  if (mob_scaler_ != nullptr && mob.owned_template() == nullptr) {
+    mob.SetOwnedTemplate(mob_scaler_->Scale(mob.mob_template()));
+  }
   if (stats.forced_stat != nullptr && mob.owned_template() == nullptr) {
     mob.ApplyForcedStat(*stats.forced_stat);
   }

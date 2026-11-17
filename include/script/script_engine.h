@@ -100,11 +100,23 @@ class ScriptEngine {
   // returnPortal and timeLimit. Release the refs with ReleaseEvent
   [[nodiscard]] std::expected<EventScript, StartError> LoadEvent(
       std::string_view name, std::string owner);
-  // Calls one hook, if the script has it. False when the hook failed
+  // False when the hook failed. A result takes its string return value
   bool CallEvent(const EventScript& script, std::string_view hook,
                  game::field::FieldInstance& instance, user::User* user,
-                 std::span<const EventValue> args);
+                 std::span<const EventValue> args,
+                 std::string* result = nullptr);
   void ReleaseEvent(EventScript& script);
+
+  // The event's checked partyQuest in this snapshot, else null
+  [[nodiscard]] std::shared_ptr<const game::field::PartyQuestDefinition>
+  FindPartyQuest(std::string_view name) const;
+  // True when the event declares a partyQuest that failed its checks
+  [[nodiscard]] bool IsBrokenPartyQuest(std::string_view name) const;
+  [[nodiscard]] std::span<
+      const std::shared_ptr<const game::field::PartyQuestDefinition>>
+  party_quests() const {
+    return party_quests_;
+  }
 
   [[nodiscard]] static ScriptEngine& From(lua_State* state);
 
@@ -140,6 +152,11 @@ class ScriptEngine {
                int main_top);
   void ResetChunks();
   void ResetModules();
+  // Runs every event script that names partyQuest and checks its tables
+  void LoadPartyQuests();
+  // Parses while loading the registry, else takes the registry's entry
+  [[nodiscard]] std::optional<std::string> ReadEventPartyQuest(
+      lua_State* thread, int table, game::field::FieldInstanceConfig& config);
 
   ScriptVm vm_;
   ScriptEngineConfig config_;
@@ -154,6 +171,10 @@ class ScriptEngine {
   std::optional<std::pair<ConversationHandle, EndAction>> ended_;
   AskExpired on_ask_expired_;
   std::vector<ConversationHandle> expired_asks_;
+  std::vector<std::shared_ptr<const game::field::PartyQuestDefinition>>
+      party_quests_;
+  std::vector<std::string> broken_party_quests_;
+  bool loading_party_quests_ = false;
 };
 
 }  // namespace lonems::script

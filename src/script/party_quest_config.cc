@@ -1,0 +1,411 @@
+#include "script/party_quest_config.h"
+
+#include <lua.h>
+
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <format>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "game/constants/party_quest_constants.h"
+#include "game/field/field_instance.h"
+#include "game/field/party_quest/party_quest.h"
+
+namespace lonems::script {
+
+namespace {
+
+using game::field::PartyQuestDefinition;
+using game::field::PartyQuestStage;
+
+// Puts the stack back to its height when a reader returns
+class PartyQuestStackRestore {
+ public:
+  explicit PartyQuestStackRestore(lua_State* thread)
+      : thread_(thread), top_(lua_gettop(thread)) {}
+  ~PartyQuestStackRestore() { lua_settop(thread_, top_); }
+  PartyQuestStackRestore(const PartyQuestStackRestore&) = delete;
+  PartyQuestStackRestore& operator=(const PartyQuestStackRestore&) = delete;
+  PartyQuestStackRestore(PartyQuestStackRestore&&) = delete;
+  PartyQuestStackRestore& operator=(PartyQuestStackRestore&&) = delete;
+
+ private:
+  lua_State* thread_;
+  int top_;
+};
+
+std::optional<int64_t> PartyQuestInt(lua_State* thread, const int table,
+                                     const char* key) {
+  lua_getfield(thread, table, key);
+  std::optional<int64_t> value;
+  if (lua_isnumber(thread, -1) != 0) {
+    value = static_cast<int64_t>(lua_tonumber(thread, -1));
+  }
+  lua_pop(thread, 1);
+  return value;
+}
+
+bool PartyQuestBool(lua_State* thread, const int table, const char* key,
+                    const bool fallback) {
+  lua_getfield(thread, table, key);
+  const bool value =
+      lua_isnil(thread, -1) ? fallback : lua_toboolean(thread, -1) != 0;
+  lua_pop(thread, 1);
+  return value;
+}
+
+std::optional<std::string> PartyQuestString(lua_State* thread, const int table,
+                                            const char* key) {
+  lua_getfield(thread, table, key);
+  std::optional<std::string> value;
+  if (lua_type(thread, -1) == LUA_TSTRING) {
+    size_t length = 0;
+    const char* text = lua_tolstring(thread, -1, &length);
+    if (length <= game::constants::kMaxPartyQuestNameLength) {
+      value = std::string(text, length);
+    }
+  }
+  lua_pop(thread, 1);
+  return value;
+}
+
+// A list of ids under key, at most cap of them. nullopt when malformed
+std::optional<std::vector<int32_t>> PartyQuestIds(lua_State* thread,
+                                                  const int table,
+                                                  const char* key,
+                                                  const size_t cap) {
+  const PartyQuestStackRestore restore(thread);
+  lua_getfield(thread, table, key);
+  std::vector<int32_t> ids;
+  if (lua_isnil(thread, -1)) {
+    return ids;
+  }
+  if (lua_istable(thread, -1) == 0) {
+    return std::nullopt;
+  }
+  const int count = lua_objlen(thread, -1);
+  if (count < 0 || std::cmp_greater(count, cap)) {
+    return std::nullopt;
+  }
+  for (int index = 1; index <= count; ++index) {
+    lua_rawgeti(thread, -1, index);
+    if (lua_isnumber(thread, -1) == 0) {
+      return std::nullopt;
+    }
+    ids.push_back(static_cast<int32_t>(lua_tointeger(thread, -1)));
+    lua_pop(thread, 1);
+  }
+  return ids;
+}
+
+std::optional<std::string> ReadStageClear(lua_State* thread, const int stage,
+                                          PartyQuestStage& out) {
+  const PartyQuestStackRestore restore(thread);
+  lua_getfield(thread, stage, "clear");
+  if (lua_isnil(thread, -1)) {
+    out.clear = game::field::StageClearKind::kScript;
+    return std::nullopt;
+  }
+  if (lua_istable(thread, -1) == 0) {
+    return "clear must be a table";
+  }
+  const int clear = lua_gettop(thread);
+  const std::optional<std::string> kind =
+      PartyQuestString(thread, clear, "kind");
+  if (kind == "kill") {
+    out.clear = game::field::StageClearKind::kKill;
+  } else if (kind == "script") {
+    out.clear = game::field::StageClearKind::kScript;
+  } else if (kind == "reactor") {
+    out.clear = game::field::StageClearKind::kReactor;
+    out.reactor_goal.template_id = static_cast<int32_t>(
+        PartyQuestInt(thread, clear, "template").value_or(0));
+    out.reactor_goal.state =
+        static_cast<int32_t>(PartyQuestInt(thread, clear, "state")
+                                 .value_or(game::field::kReactorGoalDestroyed));
+    out.reactor_goal.count =
+        static_cast<int32_t>(PartyQuestInt(thread, clear, "count").value_or(1));
+  } else if (kind == "killCount") {
+    out.clear = game::field::StageClearKind::kKillCount;
+    lua_getfield(thread, clear, "mobs");
+    if (lua_istable(thread, -1) == 0) {
+      return "a killCount clear needs mobs = { [template] = count }";
+    }
+    const int mobs = lua_gettop(thread);
+    lua_pushnil(thread);
+    while (lua_next(thread, mobs) != 0) {
+      if (lua_isnumber(thread, -2) == 0 || lua_isnumber(thread, -1) == 0 ||
+          out.kill_goals.size() == game::constants::kMaxPartyQuestStageGoals) {
+        return "killCount mobs must map at most 8 templates to counts";
+      }
+      out.kill_goals.push_back(
+          {.template_id = static_cast<int32_t>(lua_tointeger(thread, -2)),
+           .count = static_cast<int32_t>(lua_tointeger(thread, -1))});
+      lua_pop(thread, 1);
+    }
+  } else {
+    return "clear.kind must be kill, killCount, reactor or script";
+  }
+  return std::nullopt;
+}
+
+std::optional<std::string> ReadStageExit(lua_State* thread, const int exit,
+                                         PartyQuestStage& out) {
+  const std::optional<std::string> portal =
+      PartyQuestString(thread, exit, "portal");
+  const std::optional<int64_t> to = PartyQuestInt(thread, exit, "to");
+  if (!portal || !to) {
+    return "an exit needs portal and to";
+  }
+  out.exits.push_back({.portal = *portal, .to = static_cast<int32_t>(*to)});
+  return std::nullopt;
+}
+
+std::optional<std::string> ReadStageExits(lua_State* thread, const int stage,
+                                          PartyQuestStage& out) {
+  const PartyQuestStackRestore restore(thread);
+  lua_getfield(thread, stage, "exit");
+  if (lua_istable(thread, -1) != 0) {
+    return ReadStageExit(thread, lua_gettop(thread), out);
+  }
+  lua_pop(thread, 1);
+  lua_getfield(thread, stage, "exits");
+  if (lua_isnil(thread, -1)) {
+    return std::nullopt;
+  }
+  if (lua_istable(thread, -1) == 0) {
+    return "exits must be a list of { portal, to }";
+  }
+  const int count = lua_objlen(thread, -1);
+  if (count < 0 ||
+      std::cmp_greater(count, game::constants::kMaxPartyQuestStageExits)) {
+    return "a stage has at most 4 exits";
+  }
+  for (int index = 1; index <= count; ++index) {
+    lua_rawgeti(thread, -1, index);
+    if (lua_istable(thread, -1) == 0) {
+      return "exits must be a list of { portal, to }";
+    }
+    if (std::optional<std::string> error =
+            ReadStageExit(thread, lua_gettop(thread), out)) {
+      return error;
+    }
+    lua_pop(thread, 1);
+  }
+  return std::nullopt;
+}
+
+std::optional<std::string> ReadStageReveals(lua_State* thread, const int stage,
+                                            PartyQuestStage& out) {
+  const PartyQuestStackRestore restore(thread);
+  lua_getfield(thread, stage, "revealReactors");
+  if (lua_isnil(thread, -1)) {
+    return std::nullopt;
+  }
+  if (lua_istable(thread, -1) == 0) {
+    return "revealReactors must be a list of { name, state }";
+  }
+  const int count = lua_objlen(thread, -1);
+  if (count < 0 ||
+      std::cmp_greater(count, game::constants::kMaxPartyQuestReveals)) {
+    return "revealReactors lists at most 16 reactors";
+  }
+  for (int index = 1; index <= count; ++index) {
+    lua_rawgeti(thread, -1, index);
+    const int reveal = lua_gettop(thread);
+    const std::optional<std::string> name =
+        lua_istable(thread, reveal) != 0
+            ? PartyQuestString(thread, reveal, "name")
+            : std::nullopt;
+    if (!name) {
+      return "revealReactors must be a list of { name, state }";
+    }
+    out.reveals.push_back(
+        {.name = *name,
+         .state = static_cast<int32_t>(
+             PartyQuestInt(thread, reveal, "state").value_or(1))});
+    lua_pop(thread, 1);
+  }
+  return std::nullopt;
+}
+
+std::optional<std::string> ReadStageGates(lua_State* thread, const int stage,
+                                          PartyQuestStage& out) {
+  const PartyQuestStackRestore restore(thread);
+  lua_getfield(thread, stage, "gateObjs");
+  if (lua_isnil(thread, -1)) {
+    return std::nullopt;
+  }
+  if (lua_istable(thread, -1) == 0) {
+    return "gateObjs must be a list of obj names";
+  }
+  const int count = lua_objlen(thread, -1);
+  if (count < 0 ||
+      std::cmp_greater(count, game::constants::kMaxPartyQuestReveals)) {
+    return "gateObjs lists at most 16 names";
+  }
+  for (int index = 1; index <= count; ++index) {
+    lua_rawgeti(thread, -1, index);
+    size_t length = 0;
+    const char* text = lua_type(thread, -1) == LUA_TSTRING
+                           ? lua_tolstring(thread, -1, &length)
+                           : nullptr;
+    if (text == nullptr || length == 0 ||
+        length > game::constants::kMaxPartyQuestNameLength) {
+      return "gateObjs must be a list of obj names";
+    }
+    out.gate_objs.emplace_back(text, length);
+    lua_pop(thread, 1);
+  }
+  return std::nullopt;
+}
+
+std::optional<std::string> ReadStage(lua_State* thread, const int stage,
+                                     PartyQuestStage& out) {
+  const std::optional<int64_t> field = PartyQuestInt(thread, stage, "field");
+  if (!field) {
+    return "a stage needs field";
+  }
+  out.field_id = static_cast<int32_t>(*field);
+  if (const std::optional<int64_t> limit =
+          PartyQuestInt(thread, stage, "timeLimit")) {
+    if (*limit <= 0) {
+      return "a stage timeLimit must be above 0 seconds";
+    }
+    out.time_limit = std::chrono::seconds(*limit);
+  }
+  out.exp =
+      static_cast<int32_t>(PartyQuestInt(thread, stage, "exp").value_or(0));
+  out.exp_percent = static_cast<int32_t>(
+      PartyQuestInt(thread, stage, "expPercent").value_or(0));
+  out.reward = PartyQuestBool(thread, stage, "reward", false);
+  if (std::optional<std::string> error = ReadStageClear(thread, stage, out)) {
+    return error;
+  }
+  if (std::optional<std::string> error = ReadStageExits(thread, stage, out)) {
+    return error;
+  }
+  if (std::optional<std::string> error = ReadStageReveals(thread, stage, out)) {
+    return error;
+  }
+  return ReadStageGates(thread, stage, out);
+}
+
+std::optional<std::string> ReadStages(lua_State* thread, const int table,
+                                      PartyQuestDefinition& definition) {
+  const PartyQuestStackRestore restore(thread);
+  lua_getfield(thread, table, "stages");
+  if (lua_istable(thread, -1) == 0) {
+    return "a party quest needs a stages list";
+  }
+  const int count = lua_objlen(thread, -1);
+  if (count <= 0 ||
+      std::cmp_greater(count, game::constants::kMaxPartyQuestStages)) {
+    return "stages must list 1 to 16 stages";
+  }
+  for (int index = 1; index <= count; ++index) {
+    lua_rawgeti(thread, -1, index);
+    if (lua_istable(thread, -1) == 0) {
+      return std::format("stage {} is not a table", index);
+    }
+    PartyQuestStage stage;
+    if (std::optional<std::string> error =
+            ReadStage(thread, lua_gettop(thread), stage)) {
+      return std::format("stage {}: {}", index, *error);
+    }
+    definition.stages.push_back(std::move(stage));
+    lua_pop(thread, 1);
+  }
+  return std::nullopt;
+}
+
+std::optional<std::string> ReadPartyQuestTable(
+    lua_State* thread, const int quest, PartyQuestDefinition& definition) {
+  const std::optional<int64_t> pquest = PartyQuestInt(thread, quest, "pquest");
+  if (!pquest) {
+    return "partyQuest needs pquest, a PQuest.img id";
+  }
+  definition.pquest = static_cast<int32_t>(*pquest);
+  std::optional<std::vector<int32_t>> entry_fields = PartyQuestIds(
+      thread, quest, "entryFields", game::constants::kMaxPartyQuestEntryFields);
+  std::optional<std::vector<int32_t>> items = PartyQuestIds(
+      thread, quest, "items", game::constants::kMaxPartyQuestStripItems);
+  if (!entry_fields || !items) {
+    return "entryFields and items must be short lists of ids";
+  }
+  definition.entry_fields = std::move(*entry_fields);
+  definition.items = std::move(*items);
+  definition.leader_only = PartyQuestBool(thread, quest, "leaderOnly", true);
+  definition.whole_party = PartyQuestBool(thread, quest, "wholeParty", false);
+  definition.solo = PartyQuestBool(thread, quest, "solo", false);
+  definition.rejoin = PartyQuestBool(thread, quest, "rejoin", false);
+  definition.close_below_min =
+      PartyQuestBool(thread, quest, "closeBelowMin", true);
+  if (const std::optional<int64_t> limit =
+          PartyQuestInt(thread, quest, "timeLimit")) {
+    if (*limit < 0) {
+      return "partyQuest.timeLimit must be 0 (no run clock) or seconds";
+    }
+    definition.time_limit = std::chrono::seconds(*limit);
+  }
+  definition.required_quest = static_cast<uint16_t>(
+      PartyQuestInt(thread, quest, "requiredQuest").value_or(0));
+  definition.clear_record = static_cast<uint16_t>(
+      PartyQuestInt(thread, quest, "clearRecord").value_or(0));
+  const std::optional<std::string> leader_leave =
+      PartyQuestString(thread, quest, "leaderLeave");
+  if (leader_leave == "fail") {
+    definition.leader_leave = game::field::PartyQuestLeaderLeave::kFail;
+  } else if (leader_leave && *leader_leave != "continue") {
+    return "leaderLeave must be continue or fail";
+  }
+  const std::optional<std::string> scaling =
+      PartyQuestString(thread, quest, "mobScaling");
+  if (scaling == "party") {
+    definition.scale_mobs = true;
+  } else if (scaling) {
+    return "mobScaling must be party or nil";
+  }
+  lua_getfield(thread, quest, "daily");
+  if (lua_istable(thread, -1) != 0) {
+    definition.record_daily_limit = static_cast<int32_t>(
+        PartyQuestInt(thread, lua_gettop(thread), "limit").value_or(0));
+  }
+  lua_pop(thread, 1);
+  return std::nullopt;
+}
+
+}  // namespace
+
+std::optional<std::string> ReadPartyQuestConfig(
+    lua_State* thread, const int table,
+    const game::field::FieldInstanceConfig& config,
+    PartyQuestDefinition& definition) {
+  const PartyQuestStackRestore restore(thread);
+  if (!config.return_field) {
+    return "a party quest needs returnField";
+  }
+  definition.name = config.name;
+  definition.fields = config.field_ids;
+  definition.return_field = *config.return_field;
+  lua_getfield(thread, table, "partyQuest");
+  if (lua_istable(thread, -1) == 0) {
+    return "partyQuest must be a table";
+  }
+  if (std::optional<std::string> error =
+          ReadPartyQuestTable(thread, lua_gettop(thread), definition)) {
+    return error;
+  }
+  if (std::optional<std::string> error =
+          ReadStages(thread, table, definition)) {
+    return error;
+  }
+  return game::field::CompletePartyQuestDefinition(definition);
+}
+
+}  // namespace lonems::script

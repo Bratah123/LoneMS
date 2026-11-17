@@ -49,6 +49,10 @@ inline constexpr int32_t kReactorReachX = 300;
 inline constexpr int32_t kReactorReachY = 200;
 // Hits one reactor takes at most this often, from any user
 inline constexpr std::chrono::milliseconds kMinReactorHitInterval{200};
+// One user's clicks on one reactor are taken at most this often
+inline constexpr std::chrono::milliseconds kReactorClickInterval{300};
+// Named Map.wz objs a field remembers a script-set state for
+inline constexpr size_t kMaxFieldObjectStates = 32;
 // A user's drop is matched to item drop reactors this long after it shows
 inline constexpr std::chrono::milliseconds kReactorFindItemDelay{1000};
 // Drops one field holds waiting for that match

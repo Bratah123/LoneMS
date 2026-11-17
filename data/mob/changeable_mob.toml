@@ -1,0 +1,391 @@
+# Stats of Mob.wz changeableMob templates by level, for party quests that
+# scale their mobs (party-quest mobScaling = "party"). The client has no such
+# table: it shows the ForcedMobStat the server sends. A mob takes the highest
+# row at or below the run's level (the lowest row below it); its level is the
+# run's level. [[boss]] rows are for changeableMob_Type partyQuestBoss.
+# Server-chosen values: at level 100 a normal row is about 10x the HP of
+# 9300114 and a boss row about 8x the HP of 9300119.
+
+[[normal]]
+level = 100
+max_hp = 80000
+max_mp = 1500
+exp = 1800
+pad = 600
+mad = 600
+pdr = 20
+mdr = 20
+acc = 120
+eva = 30
+
+[[normal]]
+level = 110
+max_hp = 96000
+max_mp = 1600
+exp = 2090
+pad = 680
+mad = 680
+pdr = 22
+mdr = 22
+acc = 130
+eva = 33
+
+[[normal]]
+level = 120
+max_hp = 115200
+max_mp = 1700
+exp = 2420
+pad = 760
+mad = 760
+pdr = 24
+mdr = 24
+acc = 140
+eva = 36
+
+[[normal]]
+level = 130
+max_hp = 138200
+max_mp = 1800
+exp = 2810
+pad = 840
+mad = 840
+pdr = 26
+mdr = 26
+acc = 150
+eva = 39
+
+[[normal]]
+level = 140
+max_hp = 165900
+max_mp = 1900
+exp = 3260
+pad = 920
+mad = 920
+pdr = 28
+mdr = 28
+acc = 160
+eva = 42
+
+[[normal]]
+level = 150
+max_hp = 199100
+max_mp = 2000
+exp = 3780
+pad = 1000
+mad = 1000
+pdr = 30
+mdr = 30
+acc = 170
+eva = 45
+
+[[normal]]
+level = 160
+max_hp = 238900
+max_mp = 2100
+exp = 4390
+pad = 1080
+mad = 1080
+pdr = 32
+mdr = 32
+acc = 180
+eva = 48
+
+[[normal]]
+level = 170
+max_hp = 286700
+max_mp = 2200
+exp = 5090
+pad = 1160
+mad = 1160
+pdr = 34
+mdr = 34
+acc = 190
+eva = 51
+
+[[normal]]
+level = 180
+max_hp = 344000
+max_mp = 2300
+exp = 5900
+pad = 1240
+mad = 1240
+pdr = 36
+mdr = 36
+acc = 200
+eva = 54
+
+[[normal]]
+level = 190
+max_hp = 412800
+max_mp = 2400
+exp = 6850
+pad = 1320
+mad = 1320
+pdr = 38
+mdr = 38
+acc = 210
+eva = 57
+
+[[normal]]
+level = 200
+max_hp = 495300
+max_mp = 2500
+exp = 7940
+pad = 1400
+mad = 1400
+pdr = 40
+mdr = 40
+acc = 220
+eva = 60
+
+[[normal]]
+level = 210
+max_hp = 594400
+max_mp = 2600
+exp = 9210
+pad = 1480
+mad = 1480
+pdr = 42
+mdr = 42
+acc = 230
+eva = 63
+
+[[normal]]
+level = 220
+max_hp = 713300
+max_mp = 2700
+exp = 10680
+pad = 1560
+mad = 1560
+pdr = 44
+mdr = 44
+acc = 240
+eva = 66
+
+[[normal]]
+level = 230
+max_hp = 855900
+max_mp = 2800
+exp = 12390
+pad = 1640
+mad = 1640
+pdr = 46
+mdr = 46
+acc = 250
+eva = 69
+
+[[normal]]
+level = 240
+max_hp = 1027100
+max_mp = 2900
+exp = 14380
+pad = 1720
+mad = 1720
+pdr = 48
+mdr = 48
+acc = 260
+eva = 72
+
+[[normal]]
+level = 250
+max_hp = 1232600
+max_mp = 3000
+exp = 16680
+pad = 1800
+mad = 1800
+pdr = 50
+mdr = 50
+acc = 270
+eva = 75
+
+[[boss]]
+level = 100
+max_hp = 3750000
+max_mp = 5000
+exp = 57600
+pad = 900
+mad = 900
+pdr = 35
+mdr = 35
+acc = 160
+eva = 40
+
+[[boss]]
+level = 110
+max_hp = 4500000
+max_mp = 5500
+exp = 66800
+pad = 1010
+mad = 1010
+pdr = 37
+mdr = 37
+acc = 172
+eva = 44
+
+[[boss]]
+level = 120
+max_hp = 5400000
+max_mp = 6000
+exp = 77500
+pad = 1120
+mad = 1120
+pdr = 39
+mdr = 39
+acc = 184
+eva = 48
+
+[[boss]]
+level = 130
+max_hp = 6480000
+max_mp = 6500
+exp = 89900
+pad = 1230
+mad = 1230
+pdr = 41
+mdr = 41
+acc = 196
+eva = 52
+
+[[boss]]
+level = 140
+max_hp = 7776000
+max_mp = 7000
+exp = 104300
+pad = 1340
+mad = 1340
+pdr = 43
+mdr = 43
+acc = 208
+eva = 56
+
+[[boss]]
+level = 150
+max_hp = 9331000
+max_mp = 7500
+exp = 121000
+pad = 1450
+mad = 1450
+pdr = 45
+mdr = 45
+acc = 220
+eva = 60
+
+[[boss]]
+level = 160
+max_hp = 11197000
+max_mp = 8000
+exp = 140300
+pad = 1560
+mad = 1560
+pdr = 47
+mdr = 47
+acc = 232
+eva = 64
+
+[[boss]]
+level = 170
+max_hp = 13437000
+max_mp = 8500
+exp = 162800
+pad = 1670
+mad = 1670
+pdr = 49
+mdr = 49
+acc = 244
+eva = 68
+
+[[boss]]
+level = 180
+max_hp = 16124000
+max_mp = 9000
+exp = 188800
+pad = 1780
+mad = 1780
+pdr = 51
+mdr = 51
+acc = 256
+eva = 72
+
+[[boss]]
+level = 190
+max_hp = 19349000
+max_mp = 9500
+exp = 219100
+pad = 1890
+mad = 1890
+pdr = 53
+mdr = 53
+acc = 268
+eva = 76
+
+[[boss]]
+level = 200
+max_hp = 23219000
+max_mp = 10000
+exp = 254100
+pad = 2000
+mad = 2000
+pdr = 55
+mdr = 55
+acc = 280
+eva = 80
+
+[[boss]]
+level = 210
+max_hp = 27863000
+max_mp = 10500
+exp = 294800
+pad = 2110
+mad = 2110
+pdr = 57
+mdr = 57
+acc = 292
+eva = 84
+
+[[boss]]
+level = 220
+max_hp = 33435000
+max_mp = 11000
+exp = 341900
+pad = 2220
+mad = 2220
+pdr = 59
+mdr = 59
+acc = 304
+eva = 88
+
+[[boss]]
+level = 230
+max_hp = 40122000
+max_mp = 11500
+exp = 396600
+pad = 2330
+mad = 2330
+pdr = 60
+mdr = 60
+acc = 316
+eva = 92
+
+[[boss]]
+level = 240
+max_hp = 48147000
+max_mp = 12000
+exp = 460100
+pad = 2440
+mad = 2440
+pdr = 60
+mdr = 60
+acc = 328
+eva = 96
+
+[[boss]]
+level = 250
+max_hp = 57776000
+max_mp = 12500
+exp = 533700
+pad = 2550
+mad = 2550
+pdr = 60
+mdr = 60
+acc = 340
+eva = 100

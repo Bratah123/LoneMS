@@ -66,6 +66,8 @@ std::string_view FieldInstanceEndReasonName(
       return "command";
     case FieldInstanceEndReason::kShutdown:
       return "shutdown";
+    case FieldInstanceEndReason::kFailed:
+      return "failed";
   }
   return "unknown";
 }
@@ -73,6 +75,36 @@ std::string_view FieldInstanceEndReasonName(
 void FieldInstanceOwner::OnEncounterEnd(
     [[maybe_unused]] FieldInstance& instance,
     [[maybe_unused]] const EncounterResult result) {}
+
+void FieldInstanceOwner::OnStageEnter([[maybe_unused]] FieldInstance& instance,
+                                      [[maybe_unused]] user::User& user,
+                                      [[maybe_unused]] const int32_t stage) {}
+
+void FieldInstanceOwner::OnStageClear([[maybe_unused]] FieldInstance& instance,
+                                      [[maybe_unused]] const int32_t stage) {}
+
+void FieldInstanceOwner::OnReactorHit(
+    [[maybe_unused]] FieldInstance& instance,
+    [[maybe_unused]] const InstanceReactorChanged& reactor) {}
+
+void FieldInstanceOwner::OnReactorDestroy(
+    [[maybe_unused]] FieldInstance& instance,
+    [[maybe_unused]] const InstanceReactorChanged& reactor) {}
+
+void FieldInstanceOwner::OnSignal(
+    [[maybe_unused]] FieldInstance& instance,
+    [[maybe_unused]] const PartyQuestSignal& signal) {}
+
+void FieldInstanceOwner::OnFail(
+    [[maybe_unused]] FieldInstance& instance,
+    [[maybe_unused]] const std::string_view reason) {}
+
+std::optional<std::string> FieldInstanceOwner::ExitCheck(
+    [[maybe_unused]] FieldInstance& instance,
+    [[maybe_unused]] const int32_t stage,
+    [[maybe_unused]] const uint32_t character_id) {
+  return std::nullopt;
+}
 
 FieldInstance::FieldInstance(const InstanceId id, FieldInstanceConfig config,
                              const int32_t return_field,
@@ -87,6 +119,11 @@ FieldInstance::FieldInstance(const InstanceId id, FieldInstanceConfig config,
       channel_(&channel),
       created_(now),
       empty_since_(now) {
+  if (config_.party_quest != nullptr) {
+    config_.show_clock = true;
+    party_quest_ = std::make_unique<PartyQuestRun>(config_.party_quest,
+                                                   config_.party_quest_start);
+  }
   if (config_.time_limit) {
     SetTimeLimit(*config_.time_limit, now);
   }
@@ -199,6 +236,12 @@ Field* FieldInstance::GetField(const int32_t field_id,
                                         *field_template, *channel_, this, now))
                      ->get();
   field->mob_pool().set_report_all_spawns(running_encounter() != nullptr);
+  if (party_quest_ != nullptr) {
+    field->mob_pool().set_mob_scaler(party_quest_->mob_scaler());
+  }
+  if (field_template->reactor_shuffle() != 0 && channel_->rng != nullptr) {
+    field->ShuffleReactors(*channel_->rng);
+  }
   return field;
 }
 
@@ -458,13 +501,17 @@ void FieldInstance::FailRunningEncounter(const FieldInstanceEndReason reason,
   }
 }
 
-void FieldInstance::OnUserEntered(const user::User& user,
-                                  const int32_t field_id) {
+void FieldInstance::QueueEvent(FieldInstanceEvent event) {
   if (events_.size() >= kMaxQueuedInstanceEvents) {
     events_.pop_front();
   }
-  events_.emplace_back(InstanceUserEntered{.character_id = user.character_id(),
-                                           .field_id = field_id});
+  events_.push_back(std::move(event));
+}
+
+void FieldInstance::OnUserEntered(const user::User& user,
+                                  const int32_t field_id) {
+  QueueEvent(InstanceUserEntered{.character_id = user.character_id(),
+                                 .field_id = field_id});
 }
 
 void FieldInstance::OnUserLeft(const user::User& user, const int32_t field_id,
@@ -472,18 +519,29 @@ void FieldInstance::OnUserLeft(const user::User& user, const int32_t field_id,
   if (user_count() == 0) {
     empty_since_ = now;
   }
-  if (events_.size() >= kMaxQueuedInstanceEvents) {
-    events_.pop_front();
-  }
-  events_.emplace_back(InstanceUserLeft{.character_id = user.character_id(),
-                                        .field_id = field_id});
+  QueueEvent(InstanceUserLeft{.character_id = user.character_id(),
+                              .field_id = field_id});
 }
 
-void FieldInstance::OnMobDied(const InstanceMobDied& mob) {
-  if (events_.size() >= kMaxQueuedInstanceEvents) {
-    events_.pop_front();
+void FieldInstance::OnMobDied(const InstanceMobDied& mob) { QueueEvent(mob); }
+
+void FieldInstance::OnReactorChanged(const InstanceReactorChanged& reactor) {
+  QueueEvent(reactor);
+}
+
+bool FieldInstance::QueuePartyQuestRequest(InstancePartyQuestRequest request) {
+  if (party_quest_ == nullptr || !open() ||
+      events_.size() >= kMaxQueuedInstanceEvents) {
+    return false;
   }
-  events_.emplace_back(mob);
+  events_.emplace_back(std::move(request));
+  return true;
+}
+
+void FieldInstance::OnMemberLeaving(user::User& user) {
+  if (party_quest_ != nullptr) {
+    party_quest_->OnMemberLeaving(*this, user);
+  }
 }
 
 bool FieldInstance::SetTimer(const std::string_view name,
@@ -521,6 +579,19 @@ void FieldInstance::SetTimeLimit(const std::chrono::seconds limit,
   }
 }
 
+void FieldInstance::ClearTimeLimit() {
+  if (!deadline_) {
+    return;
+  }
+  deadline_.reset();
+  if (!config_.show_clock) {
+    return;
+  }
+  for (const std::unique_ptr<Field>& field : fields_) {
+    field->HideInstanceClock();
+  }
+}
+
 void FieldInstance::QueueWarp(const InstanceWarp& warp) {
   if (warps_.size() >= kMaxQueuedInstanceWarps) {
     util::LogWarn("[Instance {}] {}: dropped a warp, {} are queued", id_,
@@ -545,6 +616,9 @@ void FieldInstance::Update(const FieldClock::time_point now) {
       field->Update(now);
     }
   }
+  if (open() && party_quest_ != nullptr && deadline_ && now >= *deadline_) {
+    static_cast<void>(party_quest_->OnDeadline(*this, now));
+  }
   if (open()) {
     CheckDeadlines(now);
   }
@@ -558,6 +632,9 @@ void FieldInstance::Update(const FieldClock::time_point now) {
     FireTimers(now);
     DrainEvents(now);
     RunWarps(now);
+    if (party_quest_ != nullptr) {
+      party_quest_->FlushKillCounts(*this);
+    }
   }
   if (ending_ && ending_->step != CloseStep::kClosed) {
     Close(*ending_, now);
@@ -592,33 +669,70 @@ void FieldInstance::DrainEvents(const FieldClock::time_point now) {
        ++handled) {
     const FieldInstanceEvent event = std::move(events_.front());
     events_.pop_front();
-    if (owner_ != nullptr) {
-      try {
-        std::visit(
-            [&]<typename T>(const T& value) {
-              if constexpr (std::is_same_v<T, InstanceUserEntered>) {
-                if (user::User* user = FindUser(value.character_id)) {
-                  owner_->OnEnter(*this, *user, value.field_id);
-                }
-              } else if constexpr (std::is_same_v<T, InstanceUserLeft>) {
-                owner_->OnLeave(*this, value.character_id, value.field_id);
-              } else if constexpr (std::is_same_v<T, InstanceMobDied>) {
-                owner_->OnMobDie(*this, value);
-              } else if constexpr (std::is_same_v<T, InstanceEncounterEnded>) {
-                owner_->OnEncounterEnd(*this, value.result);
-              } else {
-                owner_->OnTimer(*this, value.name);
-              }
-            },
-            event);
-      } catch (const std::exception& error) {
-        util::LogError("[Instance {}] {}: a hook threw: {}", id_, config_.name,
-                       error.what());
-        Finish(FieldInstanceEndReason::kScriptError);
+    try {
+      RunPartyQuest(event, now);
+      if (open()) {
+        CallOwner(event);
       }
+    } catch (const std::exception& error) {
+      util::LogError("[Instance {}] {}: a hook threw: {}", id_, config_.name,
+                     error.what());
+      Finish(FieldInstanceEndReason::kScriptError);
     }
     RunWarps(now);
   }
+}
+
+void FieldInstance::RunPartyQuest(const FieldInstanceEvent& event,
+                                  const FieldClock::time_point now) {
+  if (party_quest_ == nullptr) {
+    return;
+  }
+  std::visit(
+      [&]<typename T>(const T& value) {
+        if constexpr (std::is_same_v<T, InstanceUserEntered>) {
+          if (user::User* user = FindUser(value.character_id)) {
+            party_quest_->OnUserEntered(*this, *user, value.field_id, now);
+          }
+        } else if constexpr (std::is_same_v<T, InstanceUserLeft>) {
+          party_quest_->OnUserLeft(*this, value.character_id, now);
+        } else if constexpr (std::is_same_v<T, InstanceMobDied>) {
+          party_quest_->OnMobDied(*this, value, now);
+        } else if constexpr (std::is_same_v<T, InstanceReactorChanged>) {
+          party_quest_->OnReactorChanged(*this, value, now);
+        } else if constexpr (std::is_same_v<T, InstancePartyQuestRequest>) {
+          party_quest_->OnRequest(*this, value, now);
+        }
+      },
+      event);
+}
+
+void FieldInstance::CallOwner(const FieldInstanceEvent& event) {
+  if (owner_ == nullptr) {
+    return;
+  }
+  std::visit(
+      [&]<typename T>(const T& value) {
+        if constexpr (std::is_same_v<T, InstanceUserEntered>) {
+          if (user::User* user = FindUser(value.character_id)) {
+            owner_->OnEnter(*this, *user, value.field_id);
+          }
+        } else if constexpr (std::is_same_v<T, InstanceUserLeft>) {
+          owner_->OnLeave(*this, value.character_id, value.field_id);
+        } else if constexpr (std::is_same_v<T, InstanceMobDied>) {
+          owner_->OnMobDie(*this, value);
+        } else if constexpr (std::is_same_v<T, InstanceEncounterEnded>) {
+          owner_->OnEncounterEnd(*this, value.result);
+        } else if constexpr (std::is_same_v<T, InstanceTimerFired>) {
+          owner_->OnTimer(*this, value.name);
+        } else if constexpr (std::is_same_v<T, InstanceReactorChanged>) {
+          owner_->OnReactorHit(*this, value);
+          if (value.destroyed && open()) {
+            owner_->OnReactorDestroy(*this, value);
+          }
+        }
+      },
+      event);
 }
 
 void FieldInstance::RunWarps(const FieldClock::time_point now) {

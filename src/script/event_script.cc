@@ -1,16 +1,29 @@
 #include "script/event_script.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 
+#include "game/constants/party_quest_constants.h"
 #include "game/field/field_instance.h"
+#include "game/field/party_quest/party_quest.h"
 #include "script/script_engine.h"
 #include "user/user.h"
 
 namespace lonems::script {
+
+namespace {
+
+// The LP 371 code name a failed exitCheck answers with
+constexpr std::string_view kExitCheckFailed = "portalClosed";
+
+}  // namespace
 
 EventScriptOwner::EventScriptOwner(ScriptEngine& engine, EventScript script)
     : engine_(&engine), script_(std::move(script)) {}
@@ -62,6 +75,75 @@ void EventScriptOwner::OnEnd(game::field::FieldInstance& instance,
   const std::array<EventValue, 1> args{
       game::field::FieldInstanceEndReasonName(reason)};
   Call(instance, "onEnd", nullptr, args);
+}
+
+void EventScriptOwner::OnStageEnter(game::field::FieldInstance& instance,
+                                    user::User& user, const int32_t stage) {
+  const std::array<EventValue, 1> args{int64_t{stage}};
+  Call(instance, "onStageEnter", &user, args);
+}
+
+void EventScriptOwner::OnStageClear(game::field::FieldInstance& instance,
+                                    const int32_t stage) {
+  const std::array<EventValue, 1> args{int64_t{stage}};
+  Call(instance, "onStageClear", nullptr, args);
+}
+
+void EventScriptOwner::OnReactorHit(
+    game::field::FieldInstance& instance,
+    const game::field::InstanceReactorChanged& reactor) {
+  const std::array<EventValue, 5> args{
+      int64_t{reactor.template_id}, reactor.name, int64_t{reactor.field_id},
+      int64_t{reactor.character_id}, int64_t{reactor.state}};
+  Call(instance, "onReactorHit", nullptr, args);
+}
+
+void EventScriptOwner::OnReactorDestroy(
+    game::field::FieldInstance& instance,
+    const game::field::InstanceReactorChanged& reactor) {
+  const std::array<EventValue, 4> args{int64_t{reactor.template_id},
+                                       reactor.name, int64_t{reactor.field_id},
+                                       int64_t{reactor.character_id}};
+  Call(instance, "onReactorDestroy", nullptr, args);
+}
+
+void EventScriptOwner::OnSignal(game::field::FieldInstance& instance,
+                                const game::field::PartyQuestSignal& signal) {
+  std::array<EventValue, 2 + game::constants::kMaxPartyQuestSignalArgs> args{};
+  args[0] = std::string_view(signal.name);
+  args[1] = int64_t{signal.character_id};
+  for (size_t index = 0; index < signal.arg_count; ++index) {
+    const game::field::PartyQuestSignalArg& arg = signal.args[index];
+    if (const int64_t* number = std::get_if<int64_t>(&arg)) {
+      args[2 + index] = *number;
+    } else {
+      args[2 + index] = std::string_view(std::get<std::string>(arg));
+    }
+  }
+  Call(instance, "onSignal", nullptr,
+       std::span(args).first(2 + signal.arg_count));
+}
+
+void EventScriptOwner::OnFail(game::field::FieldInstance& instance,
+                              const std::string_view reason) {
+  const std::array<EventValue, 1> args{reason};
+  Call(instance, "onFail", nullptr, args);
+}
+
+std::optional<std::string> EventScriptOwner::ExitCheck(
+    game::field::FieldInstance& instance, const int32_t stage,
+    const uint32_t character_id) {
+  const std::array<EventValue, 2> args{int64_t{stage}, int64_t{character_id}};
+  std::string refusal;
+  if (!engine_->CallEvent(script_, "exitCheck", instance, nullptr, args,
+                          &refusal)) {
+    instance.Finish(game::field::FieldInstanceEndReason::kScriptError);
+    return std::string(kExitCheckFailed);
+  }
+  if (refusal.empty()) {
+    return std::nullopt;
+  }
+  return refusal;
 }
 
 void EventScriptOwner::OnEncounterEnd(

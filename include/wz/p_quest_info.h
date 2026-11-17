@@ -15,9 +15,17 @@ inline constexpr int32_t kNoPartyQuestButton = -1;
 // CQuestMan::LoadPartyQuestInfo 0xC06570, Quest.wz/PQuest.img/<quest>/info
 struct PQInfo {
   int32_t quest_id = 0;
+  int32_t member_min = 1;
+  int32_t member_max = 6;
   int32_t level_min = 1;
   // 0 sets no upper bound
   int32_t level_max = 0;
+  int32_t recommendation_level_min = 1;
+  int32_t recommendation_level_max = 250;
+  // Seconds, 0 when the quest sets none
+  int32_t time_out = 0;
+  // The quest whose QR holds today's entry count, 0 for none
+  uint16_t daily_challenge = 0;
   // UI/UIWindow2.img/SlideMenu/0/BtMain/<code>
   int32_t button_code = kNoPartyQuestButton;
 };

@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <expected>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -29,14 +30,22 @@ namespace {
 constexpr int32_t kMaxHitEventType = 4;
 // CReactorPool::CheckClick 0xC20D3B clicks only events of this type
 constexpr int32_t kClickEventType = 9;
-// CheckClick 0xC2113C reads (item id, count) pairs with count in 1-2000
-constexpr int32_t kMaxClickItemCount = 2000;
 // KMST REACTOR_EVENT_TYPE FINDITEM_UPDATE, no client function compares it
 constexpr int32_t kFindItemEventType = 100;
 // The item drop event args: 0 the item, 1 the count, absent meaning one
 constexpr size_t kFindItemIdArg = 0;
 constexpr size_t kFindItemCountArg = 1;
 constexpr int32_t kDefaultFindItemCount = 1;
+// Server reading of a click event's odd tail value, which CheckClick drops
+constexpr int32_t kReactorClickConsumesItems = 1;
+// sub_C21260 0xC21260 leaves its wait for LP 853 on any index but -2
+constexpr int8_t kReactorResyncEventIndex = -1;
+// sub_C21260 0xC21260 plays the change, then the state's idle layer
+constexpr int8_t kReactorScriptedChangeIndex = -1;
+// Pixels past clickArea a click passes, for the last move the server saw
+constexpr int32_t kReactorClickAreaSlack = 20;
+// LP 853 delay of a script's state change and of a resync, played at once
+constexpr uint16_t kReactorNoChangeDelay = 0;
 
 const wz::ReactorState* FindState(const Reactor& reactor) {
   for (const wz::ReactorState& state : reactor.reactor_template->states()) {
@@ -66,6 +75,30 @@ bool HasClickItems(const user::User& user, const wz::ReactorEvent& event) {
     }
   }
   return true;
+}
+
+// The pairs a click takes: all of them when the odd tail value asks for it
+std::span<const int32_t> ConsumedReactorClickItems(
+    const wz::ReactorEvent& event) {
+  const std::span<const int32_t> args = event.args;
+  if (args.size() % 2 == 0 || args.back() != kReactorClickConsumesItems) {
+    return {};
+  }
+  return args.first(args.size() - 1);
+}
+
+// CheckClick 0xC20C50: PtInRect on clickArea offset by the reactor, unflipped
+bool InReactorClickArea(const user::User& user, const Reactor& reactor,
+                        const wz::ReactorEvent& event) {
+  if (!event.has_click_area || event.click_lt.x >= event.click_rb.x ||
+      event.click_lt.y >= event.click_rb.y) {
+    return true;
+  }
+  const user::FieldPosition& position = user.position();
+  return position.x >= reactor.x + event.click_lt.x - kReactorClickAreaSlack &&
+         position.x < reactor.x + event.click_rb.x + kReactorClickAreaSlack &&
+         position.y >= reactor.y + event.click_lt.y - kReactorClickAreaSlack &&
+         position.y < reactor.y + event.click_rb.y + kReactorClickAreaSlack;
 }
 
 void LogRefused(const user::User& user, const ObjectId object_id,
@@ -108,6 +141,24 @@ bool WantsDrop(const Reactor& reactor, const wz::ReactorEvent& event,
 
 }  // namespace
 
+std::string_view ReactorClickRefusalName(const ReactorClickRefusal refusal) {
+  switch (refusal) {
+    case ReactorClickRefusal::kNoReactor:
+      return "no such reactor";
+    case ReactorClickRefusal::kTooSoon:
+      return "too soon";
+    case ReactorClickRefusal::kOutOfReach:
+      return "out of reach";
+    case ReactorClickRefusal::kOutsideClickArea:
+      return "outside its click area";
+    case ReactorClickRefusal::kNoClickEvent:
+      return "no click event in its state";
+    case ReactorClickRefusal::kMissingItems:
+      return "the items the click needs are not held";
+  }
+  return "unknown";
+}
+
 void ReactorPool::Spawn(const wz::FieldTemplate& field_template) {
   placements_ = field_template.reactors();
   reactors_.Reserve(placements_.size());
@@ -140,7 +191,9 @@ ObjectId ReactorPool::SpawnScripted(const int32_t template_id, const int16_t x,
                                .y = y,
                                .flip = flip,
                                .name = {},
-                               .last_hit = {}});
+                               .last_hit = {},
+                               .last_clicker = 0,
+                               .last_click = {}});
   Reactor* reactor = reactors_.Find(id);
   reactor->object_id = id;
   if (HasFindItemEvent(*reactor_template)) {
@@ -152,10 +205,12 @@ ObjectId ReactorPool::SpawnScripted(const int32_t template_id, const int16_t x,
 
 ObjectId ReactorPool::Insert(const size_t spawn_index) {
   const wz::FieldReactor& placement = placements_[spawn_index];
+  const wz::FieldReactor& position =
+      positions_.empty() ? placement : placements_[positions_[spawn_index]];
   const wz::ReactorTemplate* reactor_template =
       wz::ReactorInfo::Get().GetReactorTemplate(placement.id);
-  if (reactor_template == nullptr || !std::in_range<int16_t>(placement.x) ||
-      !std::in_range<int16_t>(placement.y)) {
+  if (reactor_template == nullptr || !std::in_range<int16_t>(position.x) ||
+      !std::in_range<int16_t>(position.y)) {
     return 0;
   }
   const ObjectId id =
@@ -163,11 +218,13 @@ ObjectId ReactorPool::Insert(const size_t spawn_index) {
                                .reactor_template = reactor_template,
                                .spawn_index = spawn_index,
                                .state = 0,
-                               .x = static_cast<int16_t>(placement.x),
-                               .y = static_cast<int16_t>(placement.y),
-                               .flip = placement.flip,
+                               .x = static_cast<int16_t>(position.x),
+                               .y = static_cast<int16_t>(position.y),
+                               .flip = position.flip,
                                .name = placement.name,
-                               .last_hit = {}});
+                               .last_hit = {},
+                               .last_clicker = 0,
+                               .last_click = {}});
   reactors_.Find(id)->object_id = id;
   return id;
 }
@@ -247,37 +304,119 @@ std::optional<ReactorHitResult> ReactorPool::OnHit(
   return std::nullopt;
 }
 
-std::optional<ReactorHitResult> ReactorPool::OnClick(
+std::expected<ReactorClickPermit, ReactorClickRefusal> ReactorPool::CheckClick(
     const user::User& user, const ObjectId object_id,
-    const FieldClock::time_point now, const UserPool& users) {
+    const FieldClock::time_point now) {
   Reactor* reactor = reactors_.Find(object_id);
   if (reactor == nullptr) {
-    return std::nullopt;
+    return std::unexpected(ReactorClickRefusal::kNoReactor);
   }
+  const bool same_clicker = reactor->last_clicker == user.character_id() &&
+                            now - reactor->last_click < kReactorClickInterval;
+  if (same_clicker || now - reactor->last_hit < kMinReactorHitInterval) {
+    return std::unexpected(ReactorClickRefusal::kTooSoon);
+  }
+  reactor->last_clicker = user.character_id();
+  reactor->last_click = now;
   if (!InReach(user, *reactor)) {
     LogRefused(user, object_id, "out of reach");
-    return std::nullopt;
-  }
-  if (now - reactor->last_hit < kMinReactorHitInterval) {
-    return std::nullopt;
+    return std::unexpected(ReactorClickRefusal::kOutOfReach);
   }
   const wz::ReactorState* state = FindState(*reactor);
   if (state == nullptr) {
-    return std::nullopt;
+    return std::unexpected(ReactorClickRefusal::kNoClickEvent);
   }
   for (size_t index = 0; index < state->events.size(); ++index) {
     const wz::ReactorEvent& event = state->events[index];
     if (event.type != kClickEventType) {
       continue;
     }
+    if (!InReactorClickArea(user, *reactor, event)) {
+      LogRefused(user, object_id, "outside its click area");
+      return std::unexpected(ReactorClickRefusal::kOutsideClickArea);
+    }
     if (!HasClickItems(user, event)) {
       LogRefused(user, object_id, "the items the click needs are not held");
-      return std::nullopt;
+      return std::unexpected(ReactorClickRefusal::kMissingItems);
     }
-    return Advance(*reactor, index, 0, now, users);
+    return ReactorClickPermit{
+        .object_id = object_id,
+        .event_index = index,
+        .consumed_items = ConsumedReactorClickItems(event)};
   }
   LogRefused(user, object_id, "no click event in its state");
-  return std::nullopt;
+  return std::unexpected(ReactorClickRefusal::kNoClickEvent);
+}
+
+std::optional<ReactorHitResult> ReactorPool::ApplyClick(
+    const ReactorClickPermit& permit, const FieldClock::time_point now,
+    const UserPool& users) {
+  Reactor* reactor = reactors_.Find(permit.object_id);
+  const wz::ReactorState* state =
+      reactor != nullptr ? FindState(*reactor) : nullptr;
+  if (state == nullptr || permit.event_index >= state->events.size()) {
+    return std::nullopt;
+  }
+  return Advance(*reactor, permit.event_index, kReactorNoChangeDelay, now,
+                 users);
+}
+
+void ReactorPool::ResyncClick(const user::User& user,
+                              const ObjectId object_id) const {
+  if (const Reactor* reactor = reactors_.Find(object_id)) {
+    user.socket().SendPacket(net::packets::reactor_pool::ReactorChangeState(
+        *reactor, kReactorNoChangeDelay, kReactorResyncEventIndex));
+  }
+}
+
+const Reactor* ReactorPool::FindByName(const std::string_view name) const {
+  for (const Reactor& reactor : reactors_.objects()) {
+    if (reactor.spawn_index != kScriptedReactor && reactor.name == name) {
+      return &reactor;
+    }
+  }
+  return nullptr;
+}
+
+bool ReactorPool::SetState(const ObjectId object_id, const int32_t state,
+                           const UserPool& users) {
+  Reactor* reactor = reactors_.Find(object_id);
+  if (reactor == nullptr ||
+      std::ranges::none_of(reactor->reactor_template->states(),
+                           [state](const wz::ReactorState& known) {
+                             return known.state == state;
+                           })) {
+    return false;
+  }
+  reactor->state = state;
+  users.Broadcast(net::packets::reactor_pool::ReactorChangeState(
+      *reactor, kReactorNoChangeDelay, kReactorScriptedChangeIndex));
+  return true;
+}
+
+void ReactorPool::Shuffle(util::Rng& rng) {
+  positions_.resize(placements_.size());
+  for (uint32_t index = 0; index < positions_.size(); ++index) {
+    positions_[index] = index;
+  }
+  for (size_t index = positions_.size(); index > 1; --index) {
+    const auto other =
+        static_cast<size_t>(rng.NextInt(0, static_cast<int32_t>(index) - 1));
+    std::swap(positions_[index - 1], positions_[other]);
+  }
+  for (Reactor& reactor : reactors_.objects()) {
+    if (reactor.spawn_index == kScriptedReactor) {
+      continue;
+    }
+    const wz::FieldReactor& position =
+        placements_[positions_[reactor.spawn_index]];
+    if (std::in_range<int16_t>(position.x) &&
+        std::in_range<int16_t>(position.y)) {
+      reactor.x = static_cast<int16_t>(position.x);
+      reactor.y = static_cast<int16_t>(position.y);
+      reactor.flip = position.flip;
+    }
+  }
 }
 
 void ReactorPool::QueueFindItem(const PendingFindItem& pending) {
@@ -335,6 +474,8 @@ ReactorHitResult ReactorPool::Advance(Reactor& reactor,
       .object_id = reactor.object_id,
       .x = reactor.x,
       .y = reactor.y,
+      .state = reactor.state,
+      .name = reactor.name,
       .destroyed = next == nullptr || next->events.empty()};
   // The client has no layer for a state Reactor.wz lacks, so it leaves now
   if (next == nullptr) {

@@ -277,9 +277,24 @@ struct MobDamageModification {
 // CMobTemplate::RegisterMob 0xB07C67 default when info/mobJobCategory is absent
 inline constexpr int32_t kNoMobJobCategory = -1;
 
+// The ForcedMobStat fields a scaled template replaces (ForcedMobStat::Decode)
+struct MobScaledStats {
+  int32_t level = 0;
+  int64_t max_hp = 0;
+  int32_t max_mp = 0;
+  int32_t exp = 0;
+  int32_t pa_damage = 0;
+  int32_t ma_damage = 0;
+  int32_t pd_rate = 0;
+  int32_t md_rate = 0;
+  int32_t acc = 0;
+  int32_t eva = 0;
+};
+
 class MobTemplate {
  public:
   [[nodiscard]] int32_t template_id() const { return template_id_; }
+  [[nodiscard]] MobTemplate WithScaledStats(const MobScaledStats& stats) const;
   [[nodiscard]] MobTemplate WithCombatStats(int32_t level, int64_t max_hp,
                                             int32_t exp, int32_t pd_rate,
                                             int32_t md_rate) const;

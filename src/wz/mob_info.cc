@@ -257,6 +257,17 @@ MobTemplate MobTemplate::WithCombatStats(const int32_t level,
   return result;
 }
 
+MobTemplate MobTemplate::WithScaledStats(const MobScaledStats& stats) const {
+  MobTemplate result = WithCombatStats(stats.level, stats.max_hp, stats.exp,
+                                       stats.pd_rate, stats.md_rate);
+  result.max_mp_ = stats.max_mp;
+  result.pa_damage_ = stats.pa_damage;
+  result.ma_damage_ = stats.ma_damage;
+  result.acc_ = stats.acc;
+  result.eva_ = stats.eva;
+  return result;
+}
+
 MobTemplate MobTemplate::WithSkills(
     const std::span<const MobSkillInfo> skills) const {
   MobTemplate result = *this;
