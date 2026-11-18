@@ -7,6 +7,7 @@
 
 #include "game/field/move_path.h"
 #include "game/mob/mob.h"
+#include "game/mob/mob_teleport.h"
 #include "net/packet.h"
 #include "net/packets/field/field_packet.h"
 
@@ -136,6 +137,10 @@ struct MobMoveInfo {
 // CMob::OnDamageShareInfoToRemote 0xAAEAA0: u8 count -> DamageSharingInfo +28
 [[nodiscard]] OutPacket MobDamageShareInfoToRemote(uint32_t object_id,
                                                    uint8_t count);
+
+[[nodiscard]] OutPacket MobTeleport(
+    uint32_t object_id, const game::mob::MobTeleportRequest& request);
+[[nodiscard]] OutPacket MobSkillAfterAction(uint32_t object_id);
 
 }  // namespace lonems::net::packets::mob_pool
 

@@ -55,10 +55,6 @@ constexpr int32_t kEasyHorntailTrialOne = 240060002;
   return static_cast<int32_t>(*value);
 }
 
-[[nodiscard]] int64_t HorntailTemplateMaxHp(const wz::MobTemplate& mob) {
-  return mob.final_max_hp() > 0 ? mob.final_max_hp() : mob.max_hp();
-}
-
 [[nodiscard]] int32_t NextHorntailStage(const wz::MobTemplate& stage) {
   for (const int32_t revive : stage.revives()) {
     const wz::MobTemplate* child = wz::MobInfo::Get().GetMobTemplate(revive);
@@ -395,14 +391,14 @@ class HorntailEncounter final : public Encounter {
                                      main_summoner_, kHorntailMaxParts));
       return false;
     }
-    if (part.revives().size() != 1 || HorntailTemplateMaxHp(part) <= 0) {
+    if (part.revives().size() != 1 || MobFullHp(part) <= 0) {
       FailStart(context,
                 std::format("part {} needs max HP and one shell revive",
                             part.template_id()));
       return false;
     }
     return sink_.AddPart(part.template_id(), part.revives().front(),
-                         HorntailTemplateMaxHp(part));
+                         MobFullHp(part));
   }
 
   [[nodiscard]] bool PrepareStages(EncounterContext& context,
@@ -415,8 +411,7 @@ class HorntailEncounter final : public Encounter {
     for (int32_t stage = first_stage; stage != 0;) {
       const wz::MobTemplate* mob = wz::MobInfo::Get().GetMobTemplate(stage);
       if (sink_.stage_count() == kHorntailMaxStages || mob == nullptr ||
-          HorntailTemplateMaxHp(*mob) <= 0 ||
-          !sink_.AddStage(stage, HorntailTemplateMaxHp(*mob))) {
+          MobFullHp(*mob) <= 0 || !sink_.AddStage(stage, MobFullHp(*mob))) {
         FailStart(context,
                   std::format("HP stage {} is missing, has no max HP or "
                               "passes {} stages",

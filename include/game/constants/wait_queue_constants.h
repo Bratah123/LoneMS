@@ -43,6 +43,8 @@ inline constexpr std::array kWaitQueueDestinations{
     WaitQueueDestination{.waiting_queue_id = 8, .field_id = 262030000},
     WaitQueueDestination{.waiting_queue_id = 19, .field_id = 272020110},
     WaitQueueDestination{.waiting_queue_id = 20, .field_id = 272020110},
+    WaitQueueDestination{.waiting_queue_id = 24, .field_id = 270050000},
+    WaitQueueDestination{.waiting_queue_id = 25, .field_id = 270050000},
     WaitQueueDestination{.waiting_queue_id = 26, .field_id = 271040000},
     WaitQueueDestination{.waiting_queue_id = 27, .field_id = 240050400},
 };

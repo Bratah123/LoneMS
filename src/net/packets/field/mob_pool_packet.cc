@@ -8,6 +8,7 @@
 #include "game/field/move_path.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_skill.h"
+#include "game/mob/mob_teleport.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
 #include "wz/mob_info.h"
@@ -29,6 +30,8 @@ constexpr uint32_t kUnknownStealEffectValue = 0;
 // MobStat::Reset 0xD107F0 burn removals: no reader, LP 768 empties the list
 constexpr uint32_t kNoBurnedRemovals = 0;
 constexpr uint8_t kMobSuspendReleased = 1;
+constexpr uint8_t kMobTeleportRequestFollows = 0;
+constexpr uint8_t kMobTeleportPlaySkillAfter = 1;
 
 }  // namespace
 
@@ -96,6 +99,28 @@ OutPacket MobHpIndicator(const game::mob::Mob& mob) {
   OutPacket packet(opcode::Server::kMobHPIndicator);
   packet.Encode4(mob.object_id());
   packet.Encode1(mob.hp_percent());
+  return packet;
+}
+
+OutPacket MobTeleport(const uint32_t object_id,
+                      const game::mob::MobTeleportRequest& request) {
+  OutPacket packet(opcode::Server::kMobTeleport);
+  packet.Encode4(object_id);
+  packet.Encode1(kMobTeleportRequestFollows);
+  packet.Encode4(request.type);
+  if (request.type == game::mob::kMobTeleportAwayFromNearerEdge) {
+    packet.Encode4(static_cast<uint32_t>(request.distance));
+  } else if (game::mob::IsMobTeleportToPointType(request.type)) {
+    packet.Encode4(static_cast<uint32_t>(request.x));
+    packet.Encode4(static_cast<uint32_t>(request.y));
+  }
+  return packet;
+}
+
+OutPacket MobSkillAfterAction(const uint32_t object_id) {
+  OutPacket packet(opcode::Server::kMobTeleport);
+  packet.Encode4(object_id);
+  packet.Encode1(kMobTeleportPlaySkillAfter);
   return packet;
 }
 

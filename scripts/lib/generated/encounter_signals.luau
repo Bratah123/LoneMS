@@ -11,6 +11,10 @@ local signals: EncounterSignals = {
 		summon = 3,
 		summonHead = 1,
 	},
+	pink_bean = {
+		back = 2,
+		summon = 1,
+	},
 	zakum = {
 		summon = 1,
 	},

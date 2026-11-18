@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string_view>
 
 #include "game/constants/skill_constants.h"
 #include "game/field/field_state.h"
@@ -39,10 +40,15 @@ struct AffectedAreaRect {
 [[nodiscard]] std::optional<AffectedAreaRect> MakeSkillSecondRect(
     const wz::SkillLevelData& data, FieldPoint point, bool left);
 
-// OnAffectedAreaCreated 0x4C6990 u8 -> AFFECTEDAREA+0x04, 2 is an item area
 enum class AffectedAreaType : uint8_t {
   kUserSkill = 0,
+  kMob = 1,
 };
+
+inline constexpr size_t kMaxMobAffectedAreas = 32;
+inline constexpr uint32_t kNoAffectedAreaElement = 0;
+
+[[nodiscard]] uint32_t GetAffectedAreaElement(std::string_view elem_attr);
 
 struct AreaDotHit {
   uint32_t mob_id = 0;
@@ -75,6 +81,7 @@ struct AffectedArea {
   uint32_t option = 0;
   // AFFECTEDAREA+0xB4, GetAffectAreaByPoint 0x4BBB20 matches the user's team
   uint32_t team = 0;
+  uint32_t elem_attr = kNoAffectedAreaElement;
   AffectedAreaClock::time_point created;
   AffectedAreaClock::time_point expires;
   AffectedAreaClock::time_point next_tick;
@@ -137,9 +144,25 @@ class AffectedAreaPool {
       uint32_t owner_id, const wz::SkillEntry& skill, int32_t level,
       FieldPoint point, bool left, std::optional<AffectedAreaPhase> phase,
       AffectedAreaClock::time_point now, const UserPool& users);
+  const AffectedArea* CreateMobSkillArea(uint32_t mob_id, int32_t skill_id,
+                                         int32_t level,
+                                         const wz::MobSkillLevelData& data,
+                                         FieldPoint mob_position,
+                                         bool facing_left,
+                                         AffectedAreaClock::time_point now,
+                                         const UserPool& users);
   // LP 848, explode only matters to a Poison Mist
   void Remove(ObjectId id, bool explode, const UserPool& users);
   void RemoveOwned(uint32_t owner_id, const UserPool& users);
+  void RemoveOwnedByMob(uint32_t mob_id, const UserPool& users);
+  [[nodiscard]] const AffectedArea* FindMobAreaAt(FieldPoint point,
+                                                  int32_t skill_id,
+                                                  int32_t level,
+                                                  int32_t slack) const;
+  [[nodiscard]] size_t mob_area_count() const { return mob_area_count_; }
+  bool TakeUserTick(ObjectId id, uint32_t character_id,
+                    AffectedAreaClock::duration min_interval,
+                    AffectedAreaClock::time_point now);
 
   [[nodiscard]] const AffectedArea* Find(ObjectId id) const {
     return areas_.Find(id);
@@ -176,6 +199,7 @@ class AffectedAreaPool {
   std::array<RemovedAr01Area, kMaxRemovedAr01Areas> removed_ar01_areas_{};
   size_t next_removed_ar01_area_ = 0;
   size_t attack_hooked_count_ = 0;
+  size_t mob_area_count_ = 0;
 };
 
 }  // namespace lonems::game::field

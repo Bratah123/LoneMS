@@ -378,6 +378,7 @@ class MobTemplate {
   // Milliseconds from the start of die1 until its first translucent frame
   [[nodiscard]] int32_t die1_fade_start() const { return die1_fade_start_; }
   [[nodiscard]] int32_t die1_duration() const { return die1_duration_; }
+  [[nodiscard]] int32_t skill_action_duration(int32_t action) const;
 
   // CMobTemplate::IsHaveMobZone 0xAF9210: the template has an info/mobZone
   [[nodiscard]] bool has_mob_zone() const { return has_mob_zone_; }
@@ -449,6 +450,7 @@ class MobTemplate {
   std::span<const MobBuffStage> buff_stages_;
   std::span<const MobSpeak> speaks_;
   std::span<const MobDamageModification> damage_modifications_;
+  std::span<const int32_t> skill_action_durations_;
 };
 
 struct MobInfoStats {
@@ -488,6 +490,7 @@ class MobInfo {
   std::vector<MobChangeImg> change_images_;
   std::vector<MobBuffStage> buff_stages_;
   std::vector<MobSpeak> speaks_;
+  std::vector<int32_t> skill_action_durations_;
   std::vector<MobDamageModification> damage_modifications_;
   std::vector<int32_t> job_categories_;
   MobInfoStats stats_;

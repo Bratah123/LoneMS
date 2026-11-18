@@ -13,6 +13,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 #include "util/ascii.h"
@@ -211,6 +212,8 @@ constexpr int32_t kOpaqueFrameAlpha = 255;
 constexpr int32_t kMaxUolHops = 8;
 // An info/link or action link chain is followed at most this many mobs deep
 constexpr int32_t kMaxLinkHops = 8;
+constexpr int32_t kDefaultMobSkillEntryActionNumber = 1;
+constexpr int32_t kMaxMobSkillEntryActionNumber = 17;
 
 constexpr std::string_view kMobSourcePathPrefix = "Mob/";
 
@@ -554,6 +557,49 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
   for (size_t i = 0; i < info.mobs_.size(); ++i) {
     info.mobs_[i].speaks_ = Slice(info.speaks_, speak_ranges[i]);
   }
+  const auto skill_action_duration = [&info, &mob_wz](
+                                         const MobTemplate& mob,
+                                         const std::string& action_name) {
+    const MobTemplate* image = &mob;
+    for (int32_t hop = 0; hop <= kMaxLinkHops && image != nullptr; ++hop) {
+      const WzProperty action = ResolveUol(image->property_[action_name]);
+      if (!action.valid()) {
+        image = info.GetMobTemplate(image->link_);
+        continue;
+      }
+      const int32_t action_link = action.GetInt("link", 0);
+      if (action_link == 0) {
+        return GetActionDuration(mob_wz.root(), action);
+      }
+      image = info.GetMobTemplate(action_link);
+    }
+    return 0;
+  };
+  std::vector<Range> action_ranges;
+  action_ranges.reserve(info.mobs_.size());
+  for (const MobTemplate& mob : info.mobs_) {
+    int32_t last_action = 0;
+    for (const MobSkillInfo& skill : mob.skills_) {
+      last_action = std::max(last_action,
+                             skill.action > 0
+                                 ? skill.action
+                                 : kDefaultMobSkillEntryActionNumber);
+    }
+    last_action = std::min(last_action, kMaxMobSkillEntryActionNumber);
+    const size_t before = info.skill_action_durations_.size();
+    for (int32_t action = 1; action <= last_action; ++action) {
+      info.skill_action_durations_.push_back(
+          skill_action_duration(mob, std::format("skill{}", action)));
+    }
+    action_ranges.push_back(
+        {.offset = before,
+         .count = info.skill_action_durations_.size() - before});
+  }
+  info.skill_action_durations_.shrink_to_fit();
+  for (size_t i = 0; i < info.mobs_.size(); ++i) {
+    info.mobs_[i].skill_action_durations_ =
+        Slice(info.skill_action_durations_, action_ranges[i]);
+  }
   info.stats_.mobs = info.mobs_.size();
   info.stats_.skills = info.skills_.size();
   info.stats_.attacks = info.attacks_.size();
@@ -562,6 +608,13 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
     info.stats_.revives += mob.revives_.size();
   }
   return info;
+}
+
+int32_t MobTemplate::skill_action_duration(const int32_t action) const {
+  if (action <= 0 || std::cmp_greater(action, skill_action_durations_.size())) {
+    return 0;
+  }
+  return skill_action_durations_[static_cast<size_t>(action - 1)];
 }
 
 const MobTemplate* MobInfo::GetMobTemplate(const int32_t template_id) const {

@@ -176,6 +176,19 @@ struct EncounterNpcShow {
   bool name_tag = true;
 };
 
+struct EncounterSpawnNpc {
+  int32_t field_id = 0;
+  int32_t template_id = 0;
+  int32_t x = 0;
+  int32_t y = 0;
+  bool flip = false;
+};
+
+struct EncounterRemoveNpc {
+  int32_t field_id = 0;
+  int32_t template_id = 0;
+};
+
 struct EncounterRefuseTransfer {
   uint32_t character_id = 0;
   net::packets::field::TransferFieldReqIgnoredCode code =
@@ -200,7 +213,8 @@ using EncounterActionBody =
                  EncounterFieldNotice, EncounterWarp, EncounterShortenTimeLimit,
                  EncounterEnd, EncounterSetMobHp, EncounterFieldEffect,
                  EncounterRefuseTransfer, EncounterFieldValue,
-                 EncounterNpcShow, EncounterReleaseVampDeath>;
+                 EncounterNpcShow, EncounterReleaseVampDeath,
+                 EncounterSpawnNpc, EncounterRemoveNpc>;
 
 struct EncounterLeftover {
   int32_t field_id = 0;
@@ -276,6 +290,9 @@ class EncounterContext {
                   std::string_view key, const EncounterFieldValueText& value);
   bool NpcShow(int32_t field_id, int32_t template_id, bool view,
                bool name_tag = true);
+  bool SpawnNpc(int32_t field_id, int32_t template_id, int32_t x, int32_t y,
+                bool flip = false);
+  bool RemoveNpc(int32_t field_id, int32_t template_id);
   bool RefuseTransfer(uint32_t character_id,
                       net::packets::field::TransferFieldReqIgnoredCode code);
   bool ShowTimeLeft(int32_t field_id,
@@ -337,6 +354,9 @@ class Encounter {
                            int32_t field_id, int32_t revive_template_id);
   virtual void OnSignal(EncounterContext& context, ObjectId mob_id,
                         int32_t field_id, int32_t signal, int64_t value);
+  virtual void OnReactorChanged(EncounterContext& context, int32_t field_id,
+                                std::string_view name, int32_t old_state,
+                                int32_t new_state);
   virtual void OnEnd(EncounterContext& context, FieldInstanceEndReason reason);
 
  protected:

@@ -1,4 +1,4 @@
 --!strict
--- Between Twilight and Daybreak (270050300), portal in00, and 1 more
+local pinkBean = require("lib/pink_bean")
 
-user:warp(270050000)
+pinkBean.leaveExitRoom(user)

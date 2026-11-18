@@ -20,6 +20,16 @@ __extension__ typedef __int128 HpSinkWideHp;  // NOLINT(modernize-use-using)
 
 }
 
+void HpSink::Reset() {
+  parts_ = {};
+  part_count_ = 0;
+  stages_ = {};
+  stage_count_ = 0;
+  live_stage_ = 0;
+  sync_pending_ = false;
+  pending_attacker_ = 0;
+}
+
 bool HpSink::AddPart(const int32_t template_id, const int32_t shell,
                      const int64_t max_hp) {
   if (part_count_ == parts_.size()) {
@@ -41,14 +51,6 @@ bool HpSink::AddStage(const int32_t template_id, const int64_t max_hp) {
 
 HpSinkMember HpSink::OnSpawn(const mob::Mob& mob, const int32_t field_id) {
   const int32_t template_id = mob.template_id();
-  if (policy_ == HpSinkPolicy::kForwardDealt) {
-    if (!FindStageIndex(template_id)) {
-      return HpSinkMember::kNone;
-    }
-    forward_stage_ =
-        EncounterMobRef{.field_id = field_id, .mob_id = mob.object_id()};
-    return HpSinkMember::kStage;
-  }
   if (field_id != field_id_) {
     return HpSinkMember::kNone;
   }
@@ -68,49 +70,30 @@ HpSinkMember HpSink::OnSpawn(const mob::Mob& mob, const int32_t field_id) {
 int64_t HpSink::AdjustSinkDamage(const mob::Mob& mob, const int32_t field_id,
                                  const int64_t amount,
                                  const mob::MobDamageSource source) const {
-  if (policy_ == HpSinkPolicy::kSyncFromParts && field_id == field_id_ &&
-      source != mob::MobDamageSource::kEncounter &&
+  if (field_id == field_id_ && source != mob::MobDamageSource::kEncounter &&
       FindStageIndex(mob.template_id())) {
     return 0;
   }
   return amount;
 }
 
-bool HpSink::OnDamaged(EncounterContext& context, const mob::Mob& mob,
-                       const int32_t field_id,
+bool HpSink::OnDamaged([[maybe_unused]] EncounterContext& context,
+                       const mob::Mob& mob, const int32_t field_id,
                        const mob::MobDamagedEvent& event) const {
-  if (policy_ == HpSinkPolicy::kForwardDealt) {
-    if (FindPartByTemplate(mob.template_id()) != nullptr) {
-      ForwardToStage(context, event.dealt, event.attacker);
-    }
-    return false;
-  }
   return field_id == field_id_ && event.dealt > 0 &&
          FindPartByMob(mob.object_id()) != nullptr;
 }
 
 bool HpSink::OnHealed(const mob::Mob& mob, const int32_t field_id,
                       const int64_t healed) const {
-  return policy_ == HpSinkPolicy::kSyncFromParts && field_id == field_id_ &&
-         healed > 0 &&
+  return field_id == field_id_ && healed > 0 &&
          (FindPartByMob(mob.object_id()) != nullptr ||
           FindStageIndex(mob.template_id()));
 }
 
-HpSinkMember HpSink::OnDie(EncounterContext& context, const mob::Mob& mob,
-                           const int32_t field_id,
-                           const mob::MobDeathEvent& event) {
-  if (policy_ == HpSinkPolicy::kForwardDealt) {
-    if (FindPartByTemplate(mob.template_id()) != nullptr) {
-      ForwardToStage(context, event.dealt, event.last_hitter);
-      return HpSinkMember::kPart;
-    }
-    if (forward_stage_ && mob.object_id() == forward_stage_->mob_id) {
-      forward_stage_.reset();
-      return HpSinkMember::kStage;
-    }
-    return HpSinkMember::kNone;
-  }
+HpSinkMember HpSink::OnDie([[maybe_unused]] EncounterContext& context,
+                           const mob::Mob& mob, const int32_t field_id,
+                           [[maybe_unused]] const mob::MobDeathEvent& event) {
   if (field_id != field_id_) {
     return HpSinkMember::kNone;
   }
@@ -156,9 +139,9 @@ bool HpSink::Sync(EncounterContext& context, const uint32_t attacker) {
       !view || view->hp == target) {
     return true;
   }
-  const bool final_stage = live_stage_ + 1 == stage_count_;
-  if (!context.SetMobHp(field_id_, *stage_mob, target, attacker,
-                        final_stage)) {
+  const bool rewards =
+      live_stage_ + 1 == stage_count_ && last_stage_rewards_;
+  if (!context.SetMobHp(field_id_, *stage_mob, target, attacker, rewards)) {
     util::LogWarn("[Instance {}] HP sink: HP sync of {} not queued, retried",
                   context.instance_id(), *stage_mob);
     sync_pending_ = true;
@@ -201,14 +184,6 @@ int64_t HpSink::RemainingPartHp(const EncounterContext& context) const {
     }
   }
   return remaining;
-}
-
-void HpSink::ForwardToStage(EncounterContext& context, const int64_t dealt,
-                            const uint32_t attacker) const {
-  if (forward_stage_ && dealt > 0) {
-    context.DamageMob(forward_stage_->field_id, forward_stage_->mob_id, dealt,
-                      attacker);
-  }
 }
 
 int64_t HpSink::StageTarget(const int64_t parts_remaining) const {

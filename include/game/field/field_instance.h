@@ -89,6 +89,7 @@ struct InstanceReactorChanged {
   int32_t field_id = 0;
   // Zero for a drop no user made
   uint32_t character_id = 0;
+  int32_t old_state = 0;
   int32_t state = 0;
   bool destroyed = false;
 };
@@ -178,6 +179,11 @@ class FieldInstanceOwner {
   virtual void OnLivesGone(FieldInstance& instance);
 };
 
+struct InstanceEntryItem {
+  int32_t item_id = 0;
+  int32_t count = 0;
+};
+
 struct FieldInstanceConfig {
   // Every field the instance holds, the first is where members enter
   std::vector<int32_t> field_ids;
@@ -194,6 +200,7 @@ struct FieldInstanceConfig {
   PartyQuestStart party_quest_start;
   std::optional<InstanceLivesConfig> lives;
   std::vector<std::pair<std::string, int64_t>> encounter_params;
+  std::optional<InstanceEntryItem> entry_item;
 };
 
 // A warp a hook asked for, run by the manager after the hook returns
@@ -278,6 +285,8 @@ class FieldInstance {
                   FieldClock::time_point now);
   void OnMobDied(const InstanceMobDied& mob);
   void OnReactorChanged(const InstanceReactorChanged& reactor);
+  void DeliverEncounterReactorChange(const InstanceReactorChanged& reactor,
+                                     FieldClock::time_point now);
   // False when the queue is full or the instance runs no party quest
   bool QueuePartyQuestRequest(InstancePartyQuestRequest request);
   // Before the user leaves the instance's fields for another place

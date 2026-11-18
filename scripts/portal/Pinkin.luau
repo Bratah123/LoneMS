@@ -1,4 +1,4 @@
 --!strict
--- Forgotten Twilight (270050200), portal in00, and 1 more
+local pinkBean = require("lib/pink_bean")
 
-user:warp(270050300, "in00")
+pinkBean.backFromBan(user)

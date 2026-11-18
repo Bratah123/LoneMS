@@ -1,25 +1,4 @@
 --!strict
--- Twilight of Gods for one party. The fight itself is the server's encounter
-local field = {
-	twilightOfGods = 270050100,
-}
+local pinkBean = require("lib/pink_bean")
 
--- Time to pick up the drops once Pink Bean falls
-local LOOT_SECONDS = 2 * 60
-
-return {
-	fields = { field.twilightOfGods },
-	bossEntry = "pink_bean",
-	-- An hour for the whole fight, then out through the field's forcedReturn
-	timeLimit = 60 * 60,
-	onEnter = function(instance: Instance, user: User, fieldId: number)
-		instance:startEncounter()
-	end,
-	onEncounterEnd = function(instance: Instance, result: string)
-		if result == "cleared" then
-			instance:setTimeLimit(LOOT_SECONDS)
-		else
-			instance:finish()
-		end
-	end,
-}
+return pinkBean.boss:event(pinkBean.mode.normal)

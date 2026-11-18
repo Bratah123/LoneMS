@@ -10,6 +10,7 @@
 
 #include "game/field/encounter/encounter.h"
 #include "wz/field_info.h"
+#include "wz/mob_info.h"
 
 namespace lonems::game::field {
 
@@ -41,6 +42,17 @@ std::optional<int32_t> FindFieldByType(const EncounterContext& context,
     }
   }
   return std::nullopt;
+}
+
+const wz::FieldLife* FindLifePoint(
+    const int32_t field_id, const std::span<const int32_t> template_ids) {
+  return FindLifeMob(field_id, [template_ids](const wz::FieldLife& life) {
+    return std::ranges::contains(template_ids, life.id);
+  });
+}
+
+int64_t MobFullHp(const wz::MobTemplate& mob) {
+  return mob.final_max_hp() > 0 ? mob.final_max_hp() : mob.max_hp();
 }
 
 const wz::FieldReactor* FindFieldReactor(const int32_t field_id,

@@ -51,6 +51,7 @@
 #include "wz/npc_info.h"
 #include "wz/quest_info.h"
 #include "wz/reactor_info.h"
+#include "wz/string_info.h"
 
 namespace lonems::server {
 
@@ -457,6 +458,40 @@ void TellWholePartyNeeded(user::User& user) {
       net::packets::field::TransferFieldReqIgnoredCode::kPartyNotGathered));
 }
 
+user::ItemDelta EventEntryItemLoss(
+    const game::field::InstanceEntryItem& entry_item) {
+  return user::ItemDelta{.item_id = entry_item.item_id,
+                         .count = -entry_item.count};
+}
+
+bool LeaderHoldsEventEntryItem(
+    const user::User& leader,
+    const game::field::InstanceEntryItem& entry_item) {
+  const user::ItemDelta loss = EventEntryItemLoss(entry_item);
+  return !leader.CanExchangeItems(std::span(&loss, 1)).has_value();
+}
+
+void TellEventEntryItemMissing(
+    user::User& leader, const game::field::InstanceEntryItem& entry_item) {
+  leader.socket().SendPacket(net::packets::user::UserChatMsg(
+      net::packets::user::ChatLogType::kSystem,
+      std::format("You need {} {} to enter.", entry_item.count,
+                  wz::StringInfo::Get().GetItemName(entry_item.item_id))));
+}
+
+void TakeEventEntryItem(user::User& leader,
+                        const game::field::InstanceEntryItem& entry_item,
+                        const std::string_view event_name,
+                        const game::field::InstanceId instance_id) {
+  const user::ItemDelta loss = EventEntryItemLoss(entry_item);
+  if (leader.ExchangeItems(std::span(&loss, 1), 0, true).has_value()) {
+    util::LogError(
+        "[Script] event {} (instance {}): {} entered without losing {} x{}",
+        event_name, instance_id, ConversationOwner(leader), entry_item.item_id,
+        entry_item.count);
+  }
+}
+
 }  // namespace
 
 bool HasOpenConversation(ChannelServer& server, const user::User& user) {
@@ -601,6 +636,16 @@ bool StartEvent(ChannelServer& server, user::User& user,
       return false;
     }
   }
+  const std::optional<game::field::InstanceEntryItem> entry_item =
+      config.entry_item;
+  if (entry_item && !LeaderHoldsEventEntryItem(user, *entry_item)) {
+    util::LogInfo("[Script] event {} refused for {}: no {} x{} to enter", name,
+                  ConversationOwner(user), entry_item->item_id,
+                  entry_item->count);
+    TellEventEntryItemMissing(user, *entry_item);
+    engine.ReleaseEvent(*loaded);
+    return false;
+  }
   const bool party_quest = config.party_quest != nullptr;
   auto created = manager.CreateInstance(
       std::move(config),
@@ -654,6 +699,9 @@ bool StartEvent(ChannelServer& server, user::User& user,
           "out",
           name, instance.id(), member->character_id());
     }
+  }
+  if (entry_item) {
+    TakeEventEntryItem(user, *entry_item, name, instance.id());
   }
   if (game::field::PartyQuestRun* run = instance.party_quest()) {
     if (options.stage) {

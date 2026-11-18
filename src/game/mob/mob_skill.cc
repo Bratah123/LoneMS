@@ -18,6 +18,7 @@
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_stat_flag.h"
+#include "game/mob/mob_teleport.h"
 #include "util/log.h"
 #include "util/numeric.h"
 #include "util/rng.h"
@@ -284,15 +285,13 @@ struct MissingMobSkillLevel {
   return data.time > 0 && data.x > 0;
 }
 
-// The families the server applies today
 [[nodiscard]] bool IsBuiltFamily(const MobSkillFamily family) {
-  return family == MobSkillFamily::kMobStat ||
-         family == MobSkillFamily::kMobStatArea ||
-         family == MobSkillFamily::kHeal ||
-         family == MobSkillFamily::kCounter ||
-         family == MobSkillFamily::kUserDisease ||
-         family == MobSkillFamily::kDispel ||
-         family == MobSkillFamily::kBanMap || family == MobSkillFamily::kSummon;
+  return family != MobSkillFamily::kUnsupported;
+}
+
+[[nodiscard]] bool IsAreaPoisonLevelUsable(const wz::MobSkillLevelData& data) {
+  return data.lt.x < data.rb.x && data.lt.y < data.rb.y && data.time > 0 &&
+         data.x > 0;
 }
 
 [[nodiscard]] bool NeedsUserTarget(const MobSkillFamily family) {
@@ -449,6 +448,12 @@ MobSkillFamily GetMobSkillFamily(const int32_t skill) {
       skill == MobSkillIdValue(MobSkillId::kSummon2)) {
     return MobSkillFamily::kSummon;
   }
+  if (skill == MobSkillIdValue(MobSkillId::kTeleport)) {
+    return MobSkillFamily::kTeleport;
+  }
+  if (skill == MobSkillIdValue(MobSkillId::kAreaPoison)) {
+    return MobSkillFamily::kAreaPoison;
+  }
   return MobSkillFamily::kUnsupported;
 }
 
@@ -470,6 +475,10 @@ std::string_view MobSkillFamilyName(const MobSkillFamily family) {
       return "ban map";
     case MobSkillFamily::kSummon:
       return "summon";
+    case MobSkillFamily::kTeleport:
+      return "teleport";
+    case MobSkillFamily::kAreaPoison:
+      return "area poison";
     case MobSkillFamily::kUnsupported:
       break;
   }
@@ -515,6 +524,12 @@ bool IsMobSkillLevelUsable(const int32_t skill,
   }
   if (family == MobSkillFamily::kSummon) {
     return !data.summons.empty();
+  }
+  if (family == MobSkillFamily::kTeleport) {
+    return IsMobTeleportLevelUsable(data);
+  }
+  if (family == MobSkillFamily::kAreaPoison) {
+    return IsAreaPoisonLevelUsable(data);
   }
   return skill != MobSkillIdValue(MobSkillId::kInvincible) ||
          data.target_mob_type == 0 ||
@@ -761,10 +776,13 @@ bool IsMobSkillMoveAction(const uint8_t action) {
          action <= kLastMobSkillMoveAction;
 }
 
+int32_t GetMobSkillEntryAction(const wz::MobSkillInfo& entry) {
+  return entry.action > 0 ? entry.action : kDefaultMobSkillEntryAction;
+}
+
 uint8_t GetMobSkillMoveAction(const wz::MobSkillInfo& entry) {
-  const int32_t action =
-      entry.action > 0 ? entry.action : kDefaultMobSkillEntryAction;
-  return static_cast<uint8_t>(kMobSkillMoveActionBase + action);
+  return static_cast<uint8_t>(kMobSkillMoveActionBase +
+                              GetMobSkillEntryAction(entry));
 }
 
 MobRect MakeMobRect(const MobRect& relative, const int32_t x, const int32_t y,
@@ -1025,6 +1043,8 @@ MobSkillPlan PlanMobSkill(const Mob& caster, const MobSkillCast& cast,
       }
       return plan;
     }
+    case MobSkillFamily::kTeleport:
+    case MobSkillFamily::kAreaPoison:
     case MobSkillFamily::kUnsupported:
       return plan;
   }
@@ -1167,7 +1187,8 @@ void LogMobSkillCoverage(const wz::MobInfo& mobs) {
   util::LogInfo(
       "[MobSkill] Not commanded: mob stat {}, mob stat area {}, heal {}, "
       "counter {}, user disease {}, dispel {}, ban map {}, summon {}, "
-      "unsupported {}, missing level {}, past the cap {}",
+      "teleport {}, area poison {}, unsupported {}, missing level {}, past "
+      "the cap {}",
       lost[static_cast<size_t>(MobSkillFamily::kMobStat)],
       lost[static_cast<size_t>(MobSkillFamily::kMobStatArea)],
       lost[static_cast<size_t>(MobSkillFamily::kHeal)],
@@ -1176,6 +1197,8 @@ void LogMobSkillCoverage(const wz::MobInfo& mobs) {
       lost[static_cast<size_t>(MobSkillFamily::kDispel)],
       lost[static_cast<size_t>(MobSkillFamily::kBanMap)],
       lost[static_cast<size_t>(MobSkillFamily::kSummon)],
+      lost[static_cast<size_t>(MobSkillFamily::kTeleport)],
+      lost[static_cast<size_t>(MobSkillFamily::kAreaPoison)],
       lost[static_cast<size_t>(MobSkillFamily::kUnsupported)], missing_level,
       over_cap);
   for (const MissingMobSkillLevel& pair :

@@ -51,12 +51,15 @@ struct ReactorHitRequest {
   int32_t skill_id = 0;
 };
 
+inline constexpr size_t kMaxReactorTimers = 64;
+
 // What the user's action did to a reactor. The handler runs the script
 struct ReactorHitResult {
   int32_t template_id = 0;
   ObjectId object_id = 0;
   int16_t x = 0;
   int16_t y = 0;
+  int32_t old_state = 0;
   // The state it reached
   int32_t state = 0;
   // The Map.wz placement name, empty for a scripted reactor
@@ -117,8 +120,8 @@ class ReactorPool {
 
   // Sends every reactor to a user who just entered
   void SendEnterField(const user::User& user) const;
-  // Brings back destroyed reactors whose reactorTime passed
-  void Update(FieldClock::time_point now, const UserPool& users);
+  size_t Update(FieldClock::time_point now, const UserPool& users,
+                std::span<ReactorHitResult> timed_changes);
 
   // CP 672. nullopt: refused, nothing changed
   std::optional<ReactorHitResult> OnHit(const user::User& user,
@@ -166,16 +169,28 @@ class ReactorPool {
     FieldClock::time_point at;
   };
 
-  ObjectId Insert(size_t spawn_index);
-  // LP 853. A spent reactor stays on its last state until its respawn
+  struct DueTimer {
+    ObjectId object_id = 0;
+    FieldClock::time_point due;
+  };
+
+  ObjectId Insert(size_t spawn_index, FieldClock::time_point now);
   ReactorHitResult Advance(Reactor& reactor, size_t event_index, uint16_t delay,
-                           FieldClock::time_point now, const UserPool& users);
+                           FieldClock::time_point now,
+                           FieldClock::time_point timer_base,
+                           const UserPool& users);
+  void ArmTimer(const Reactor& reactor, FieldClock::time_point base);
+  void DisarmTimer(ObjectId object_id);
+  size_t AdvanceDueTimers(FieldClock::time_point now, const UserPool& users,
+                          std::span<ReactorHitResult> timed_changes);
   // Map.wz reactorTime is in seconds. Zero or less never comes back
   void QueueRespawn(size_t spawn_index, ObjectId spent_id,
                     FieldClock::time_point now);
 
   ObjectSlots<Reactor> reactors_;
   std::vector<Respawn> respawns_;
+  std::array<DueTimer, kMaxReactorTimers> timers_{};
+  size_t timer_count_ = 0;
   std::array<PendingFindItem, kMaxPendingFindItems> find_items_{};
   size_t find_item_count_ = 0;
   bool has_find_item_events_ = false;

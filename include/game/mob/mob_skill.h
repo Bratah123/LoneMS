@@ -122,6 +122,8 @@ enum class MobSkillFamily : uint8_t {
   kDispel,
   kBanMap,
   kSummon,
+  kTeleport,
+  kAreaPoison,
   kUnsupported,
 };
 
@@ -237,6 +239,7 @@ enum class MobSkillCastRefusal : uint8_t {
 [[nodiscard]] bool IsMobSkillMoveAction(uint8_t action);
 // CMob::TryDoingSkill 0xABB960: the move action of a Mob.wz entry action
 [[nodiscard]] uint8_t GetMobSkillMoveAction(const wz::MobSkillInfo& entry);
+[[nodiscard]] int32_t GetMobSkillEntryAction(const wz::MobSkillInfo& entry);
 
 // A rect in field coordinates, both edges included
 struct MobRect {

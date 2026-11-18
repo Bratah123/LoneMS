@@ -221,6 +221,7 @@ add_library(lonems_core OBJECT
     src/game/mob/mob_behavior.cc
     src/game/mob/mob_buff_stage.cc
     src/game/mob/mob_skill.cc
+    src/game/mob/mob_teleport.cc
     src/game/mob/seperate_soul.cc
     src/game/npc/npc.cc
     src/game/quest/quest_act.cc

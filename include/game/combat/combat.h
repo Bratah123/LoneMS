@@ -514,15 +514,13 @@ inline constexpr int8_t kHitByObstacleAtom = -5;
 // CUserLocal::SetDamagedByHekatonFieldSkill 0x14D52D0
 inline constexpr int8_t kHitByHekatonFieldSkill = -7;
 
-// The last byte of a CP 111 index -4 (CUserLocal::Update 0x1526600)
 enum class ClientTickSource : uint8_t {
   kPoison = 1,
-  // SecondaryStat +0xF90 every 2000 ms, the CTS bit not mapped
+  kMobAffectedArea = 2,
   kUnknownTick3 = 3,
-  // SecondaryStat +0x17DC every 1000 ms, the CTS bit not mapped
   kUnknownTick4 = 4,
-  // Standing in a mob skill 211 area, which carries no damage
-  kAffectedArea = 5,
+  kMobSkill211Area = 5,
+  kMobAffectedAreaSkill221Or222 = 6,
 };
 
 // SetDamaged 0x150A9F0 CP 111 byte after the guard: 1 + v364 when v361

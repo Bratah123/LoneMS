@@ -347,6 +347,22 @@ bool EncounterContext::NpcShow(const int32_t field_id,
                                 .name_tag = name_tag});
 }
 
+bool EncounterContext::SpawnNpc(const int32_t field_id,
+                                const int32_t template_id, const int32_t x,
+                                const int32_t y, const bool flip) {
+  return Queue(EncounterSpawnNpc{.field_id = field_id,
+                                 .template_id = template_id,
+                                 .x = x,
+                                 .y = y,
+                                 .flip = flip});
+}
+
+bool EncounterContext::RemoveNpc(const int32_t field_id,
+                                 const int32_t template_id) {
+  return Queue(
+      EncounterRemoveNpc{.field_id = field_id, .template_id = template_id});
+}
+
 bool EncounterContext::RefuseTransfer(
     const uint32_t character_id,
     const net::packets::field::TransferFieldReqIgnoredCode code) {
@@ -468,6 +484,12 @@ void Encounter::OnSignal([[maybe_unused]] EncounterContext& context,
                          [[maybe_unused]] const int32_t field_id,
                          [[maybe_unused]] const int32_t signal,
                          [[maybe_unused]] const int64_t value) {}
+
+void Encounter::OnReactorChanged([[maybe_unused]] EncounterContext& context,
+                                 [[maybe_unused]] const int32_t field_id,
+                                 [[maybe_unused]] const std::string_view name,
+                                 [[maybe_unused]] const int32_t old_state,
+                                 [[maybe_unused]] const int32_t new_state) {}
 
 void Encounter::OnEnd([[maybe_unused]] EncounterContext& context,
                       [[maybe_unused]] const FieldInstanceEndReason reason) {}

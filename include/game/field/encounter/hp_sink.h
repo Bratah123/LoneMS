@@ -15,7 +15,6 @@
 namespace lonems::game::field {
 
 enum class HpSinkPolicy : uint8_t {
-  kForwardDealt,
   kSyncFromParts,
 };
 
@@ -50,6 +49,7 @@ class HpSink {
   [[nodiscard]] HpSinkPolicy policy() const { return policy_; }
   [[nodiscard]] int32_t field_id() const { return field_id_; }
   void set_field_id(int32_t field_id) { field_id_ = field_id; }
+  void set_last_stage_rewards(bool rewards) { last_stage_rewards_ = rewards; }
   [[nodiscard]] size_t part_count() const { return part_count_; }
   [[nodiscard]] size_t stage_count() const { return stage_count_; }
   [[nodiscard]] std::span<const HpSinkPart> parts() const {
@@ -57,6 +57,7 @@ class HpSink {
   }
   [[nodiscard]] uint32_t last_attacker() const { return last_attacker_; }
 
+  void Reset();
   bool AddPart(int32_t template_id, int32_t shell, int64_t max_hp);
   bool AddStage(int32_t template_id, int64_t max_hp);
 
@@ -81,8 +82,6 @@ class HpSink {
   [[nodiscard]] int64_t RemainingPartHp(const EncounterContext& context) const;
 
  private:
-  void ForwardToStage(EncounterContext& context, int64_t dealt,
-                      uint32_t attacker) const;
   [[nodiscard]] int64_t StageTarget(int64_t parts_remaining) const;
   [[nodiscard]] const HpSinkPart* FindPartByTemplate(int32_t template_id) const;
   [[nodiscard]] HpSinkPart* FindPartByTemplate(int32_t template_id);
@@ -97,10 +96,10 @@ class HpSink {
   std::array<HpSinkStage, kMaxHpSinkStages> stages_{};
   size_t stage_count_ = 0;
   size_t live_stage_ = 0;
-  std::optional<EncounterMobRef> forward_stage_;
   bool sync_pending_ = false;
   uint32_t pending_attacker_ = 0;
   uint32_t last_attacker_ = 0;
+  bool last_stage_rewards_ = true;
 };
 
 }

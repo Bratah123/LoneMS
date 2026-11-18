@@ -9,6 +9,7 @@
 
 #include "game/field/encounter/encounter.h"
 #include "wz/field_info.h"
+#include "wz/mob_info.h"
 
 namespace lonems::game::field {
 
@@ -35,6 +36,11 @@ template <class Predicate>
   }
   return nullptr;
 }
+
+[[nodiscard]] const wz::FieldLife* FindLifePoint(
+    int32_t field_id, std::span<const int32_t> template_ids);
+
+[[nodiscard]] int64_t MobFullHp(const wz::MobTemplate& mob);
 
 [[nodiscard]] const wz::FieldReactor* FindFieldReactor(int32_t field_id,
                                                        std::string_view name);

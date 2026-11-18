@@ -6416,6 +6416,11 @@ bool User::ApplyStatChangeItemEffect(
       !game::character::IsNoManaJob(character_data_->character_stat().job)) {
     IncMp(heal.mp);
   }
+  for (const game::item::ItemCureStat& cure : game::item::kItemCureStats) {
+    if (effect.Cures(cure.cure)) {
+      ResetTemporaryStatByStat(cure.stat);
+    }
+  }
   if (effect.GivesTraitExp()) {
     std::ignore = IncNonCombatStatExp(effect.trait_exp, true);
   }
@@ -7101,6 +7106,7 @@ void LogForcedUnsupportedQuestAct(const wz::QuestTemplate& quest,
         "[Quest] forced quest {} skips act keys the server does not apply",
         quest.quest_id());
   }
+}
 
 }
 

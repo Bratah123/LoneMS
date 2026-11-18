@@ -21,6 +21,14 @@ export type Lives = {
 	count: number,
 	fields: { number },
 	display: LivesDisplay,
+	respawn: "room"?,
+}
+
+export type ReqItem = "consume" | "hold"
+
+export type EntryItem = {
+	item: number,
+	count: number,
 }
 
 export type Text = {
@@ -32,6 +40,7 @@ export type Text = {
 	leave: string,
 	stay: string?,
 	notInside: string?,
+	noReqItem: ((number) -> string)?,
 }
 
 export type Spec = {
@@ -41,6 +50,8 @@ export type Spec = {
 	text: Text,
 	exit: "forcedReturn" | number,
 	exitPortal: string?,
+	returnField: number?,
+	reqItem: ReqItem?,
 	fightSeconds: number,
 	afterClear: "loot" | "keepClock",
 	lootSeconds: number?,
@@ -59,6 +70,8 @@ export type Event = {
 	showClock: boolean?,
 	lives: Lives?,
 	encounter: { [string]: number }?,
+	entryItem: EntryItem?,
+	returnField: number?,
 	onEnter: ((Instance, User, number) -> ())?,
 	onEncounterEnd: (Instance, string) -> (),
 	onLivesGone: (Instance) -> (),
@@ -76,6 +89,11 @@ export type Boss = {
 
 local DEFAULT_DECLINED = "Come back when your party is ready."
 local DEFAULT_NO_MODE = "There is nothing to enter from here."
+local REQ_ITEM_CONSUMED = 1
+
+local function defaultNoReqItem(itemId: number): string
+	return `The party leader must carry #b#t{itemId}##k to enter.`
+end
 
 local function timesText(count: number): string
 	if count == 1 then
@@ -168,6 +186,30 @@ local function meetsGrade(self: Boss, npc: Npc, user: User, mode: Mode): boolean
 	return false
 end
 
+local function holdsReqItem(spec: Spec, npc: Npc, user: User, mode: Mode): boolean
+	if spec.reqItem == nil then
+		return true
+	end
+	local itemId = bossGradeReqItem(spec.group, mode.difficulty)
+	if itemId == 0 or user:hasItem(itemId) then
+		return true
+	end
+	local noReqItem = spec.text.noReqItem or defaultNoReqItem
+	npc:sayOk(noReqItem(itemId))
+	return false
+end
+
+local function entryItemOf(spec: Spec, mode: Mode): EntryItem?
+	if spec.reqItem ~= "consume" then
+		return nil
+	end
+	local itemId = bossGradeReqItem(spec.group, mode.difficulty)
+	if itemId == 0 then
+		return nil
+	end
+	return { item = itemId, count = REQ_ITEM_CONSUMED }
+end
+
 local function acceptParty(self: Boss, npc: Npc, user: User)
 	local spec = self.spec
 	if not user.partyLeader then
@@ -184,11 +226,17 @@ local function acceptParty(self: Boss, npc: Npc, user: User)
 	if not boss.checkEntry(npc, user, spec.group) then
 		return
 	end
+	if not holdsReqItem(spec, npc, user, mode) then
+		return
+	end
 	if not npc:askYesNo(spec.text.confirm(mode)) then
 		npc:sayOk(spec.text.declined or DEFAULT_DECLINED)
 		return
 	end
 	if not self:meetsGrade(npc, user, mode) then
+		return
+	end
+	if not holdsReqItem(spec, npc, user, mode) then
 		return
 	end
 	user:createInstance(mode.event, nil, true)
@@ -247,6 +295,8 @@ local function event(self: Boss, mode: Mode): Event
 		showClock = spec.showClock,
 		lives = mode.lives or spec.lives,
 		encounter = mergedEncounter(spec, mode),
+		entryItem = entryItemOf(spec, mode),
+		returnField = spec.returnField,
 		onEnter = onEnter,
 		onEncounterEnd = function(instance: Instance, result: string)
 			if result ~= "cleared" then

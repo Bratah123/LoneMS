@@ -1,6 +1,8 @@
 #include "game/field/pool/reactor_pool.h"
 
 #include <algorithm>
+#include <array>
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -44,8 +46,11 @@ constexpr int8_t kReactorResyncEventIndex = -1;
 constexpr int8_t kReactorScriptedChangeIndex = -1;
 // Pixels past clickArea a click passes, for the last move the server saw
 constexpr int32_t kReactorClickAreaSlack = 20;
+constexpr std::chrono::seconds kReactorTimerMaxCatchUp{60};
 // LP 853 delay of a script's state change and of a resync, played at once
 constexpr uint16_t kReactorNoChangeDelay = 0;
+constexpr int32_t kReactorTimerEventType = 101;
+constexpr size_t kReactorTimerLoggedTemplateSlots = 256;
 
 const wz::ReactorState* FindState(const Reactor& reactor) {
   for (const wz::ReactorState& state : reactor.reactor_template->states()) {
@@ -139,6 +144,38 @@ bool WantsDrop(const Reactor& reactor, const wz::ReactorEvent& event,
   return x >= left && x <= right && y >= top && y <= bottom;
 }
 
+std::optional<size_t> ReactorTimerEventIndex(const wz::ReactorState& state) {
+  if (state.timeout <= 0) {
+    return std::nullopt;
+  }
+  for (size_t index = 0; index < state.events.size(); ++index) {
+    const wz::ReactorEvent& event = state.events[index];
+    if (event.type == kReactorTimerEventType && event.state != state.state) {
+      return index;
+    }
+  }
+  return std::nullopt;
+}
+
+bool ReactorTimerFirstChangeOfTemplate(const int32_t template_id) {
+  static std::array<std::atomic<uint32_t>, kReactorTimerLoggedTemplateSlots>
+      logged_keys{};
+  const uint32_t key = static_cast<uint32_t>(template_id) + 1U;
+  for (size_t probe = 0; probe < logged_keys.size(); ++probe) {
+    std::atomic<uint32_t>& slot =
+        logged_keys[(key + probe) % logged_keys.size()];
+    uint32_t seen = slot.load(std::memory_order_relaxed);
+    if (seen == 0 &&
+        slot.compare_exchange_strong(seen, key, std::memory_order_relaxed)) {
+      return true;
+    }
+    if (seen == key) {
+      return false;
+    }
+  }
+  return false;
+}
+
 }  // namespace
 
 std::string_view ReactorClickRefusalName(const ReactorClickRefusal refusal) {
@@ -162,8 +199,10 @@ std::string_view ReactorClickRefusalName(const ReactorClickRefusal refusal) {
 void ReactorPool::Spawn(const wz::FieldTemplate& field_template) {
   placements_ = field_template.reactors();
   reactors_.Reserve(placements_.size());
+  respawns_.reserve(placements_.size());
+  const FieldClock::time_point now = FieldClock::now();
   for (size_t index = 0; index < placements_.size(); ++index) {
-    const ObjectId id = Insert(index);
+    const ObjectId id = Insert(index, now);
     if (const Reactor* reactor = reactors_.Find(id);
         reactor != nullptr && HasFindItemEvent(*reactor->reactor_template)) {
       has_find_item_events_ = true;
@@ -199,11 +238,13 @@ ObjectId ReactorPool::SpawnScripted(const int32_t template_id, const int16_t x,
   if (HasFindItemEvent(*reactor_template)) {
     has_find_item_events_ = true;
   }
+  ArmTimer(*reactor, FieldClock::now());
   users.Broadcast(net::packets::reactor_pool::ReactorEnterField(*reactor));
   return id;
 }
 
-ObjectId ReactorPool::Insert(const size_t spawn_index) {
+ObjectId ReactorPool::Insert(const size_t spawn_index,
+                             const FieldClock::time_point now) {
   const wz::FieldReactor& placement = placements_[spawn_index];
   const wz::FieldReactor& position =
       positions_.empty() ? placement : placements_[positions_[spawn_index]];
@@ -225,7 +266,9 @@ ObjectId ReactorPool::Insert(const size_t spawn_index) {
                                .last_hit = {},
                                .last_clicker = 0,
                                .last_click = {}});
-  reactors_.Find(id)->object_id = id;
+  Reactor* reactor = reactors_.Find(id);
+  reactor->object_id = id;
+  ArmTimer(*reactor, now);
   return id;
 }
 
@@ -236,8 +279,9 @@ void ReactorPool::SendEnterField(const user::User& user) const {
   }
 }
 
-void ReactorPool::Update(const FieldClock::time_point now,
-                         const UserPool& users) {
+size_t ReactorPool::Update(const FieldClock::time_point now,
+                           const UserPool& users,
+                           const std::span<ReactorHitResult> timed_changes) {
   for (auto it = respawns_.begin(); it != respawns_.end();) {
     if (it->at > now) {
       ++it;
@@ -245,14 +289,93 @@ void ReactorPool::Update(const FieldClock::time_point now,
     }
     if (const Reactor* spent = reactors_.Find(it->spent_id)) {
       users.Broadcast(net::packets::reactor_pool::ReactorLeaveField(*spent));
+      DisarmTimer(it->spent_id);
       reactors_.Erase(it->spent_id);
     }
-    const ObjectId id = Insert(it->spawn_index);
+    const ObjectId id = Insert(it->spawn_index, now);
     it = respawns_.erase(it);
     if (const Reactor* reactor = reactors_.Find(id)) {
       users.Broadcast(net::packets::reactor_pool::ReactorEnterField(*reactor));
     }
   }
+  return AdvanceDueTimers(now, users, timed_changes);
+}
+
+size_t ReactorPool::AdvanceDueTimers(
+    const FieldClock::time_point now, const UserPool& users,
+    const std::span<ReactorHitResult> timed_changes) {
+  if (timer_count_ == 0) {
+    return 0;
+  }
+  std::array<DueTimer, kMaxReactorTimers> due{};
+  size_t due_count = 0;
+  for (const DueTimer& timer : std::span(timers_).first(timer_count_)) {
+    if (timer.due <= now && due_count < timed_changes.size()) {
+      due[due_count++] = timer;
+    }
+  }
+  size_t change_count = 0;
+  for (const DueTimer& timer : std::span(due).first(due_count)) {
+    Reactor* reactor = reactors_.Find(timer.object_id);
+    const wz::ReactorState* state =
+        reactor != nullptr ? FindState(*reactor) : nullptr;
+    const std::optional<size_t> event_index =
+        state != nullptr ? ReactorTimerEventIndex(*state) : std::nullopt;
+    if (!event_index) {
+      DisarmTimer(timer.object_id);
+      continue;
+    }
+    const FieldClock::time_point timer_base =
+        now - timer.due > kReactorTimerMaxCatchUp ? now : timer.due;
+    const ReactorHitResult change = Advance(
+        *reactor, *event_index, kReactorNoChangeDelay, now, timer_base, users);
+    if (ReactorTimerFirstChangeOfTemplate(change.template_id)) {
+      util::LogInfo(
+          "[Reactor] First timed change of template {}: {} '{}' state {} -> "
+          "{}{}",
+          change.template_id, change.object_id, change.name, change.old_state,
+          change.state, change.destroyed ? " (destroyed)" : "");
+    }
+    timed_changes[change_count++] = change;
+  }
+  return change_count;
+}
+
+void ReactorPool::ArmTimer(const Reactor& reactor,
+                           const FieldClock::time_point base) {
+  const wz::ReactorState* state = FindState(reactor);
+  if (state == nullptr || !ReactorTimerEventIndex(*state)) {
+    DisarmTimer(reactor.object_id);
+    return;
+  }
+  const FieldClock::time_point due =
+      base + std::chrono::milliseconds(state->timeout);
+  const std::span<DueTimer> pending = std::span(timers_).first(timer_count_);
+  if (const auto found =
+          std::ranges::find(pending, reactor.object_id, &DueTimer::object_id);
+      found != pending.end()) {
+    found->due = due;
+    return;
+  }
+  if (timer_count_ == timers_.size()) {
+    util::LogWarn(
+        "[Reactor] {} (template {}) timer refused: {} timers already pending",
+        reactor.object_id, reactor.reactor_template->template_id(),
+        timers_.size());
+    return;
+  }
+  timers_[timer_count_++] = {.object_id = reactor.object_id, .due = due};
+}
+
+void ReactorPool::DisarmTimer(const ObjectId object_id) {
+  const std::span<DueTimer> pending = std::span(timers_).first(timer_count_);
+  const auto found =
+      std::ranges::find(pending, object_id, &DueTimer::object_id);
+  if (found == pending.end()) {
+    return;
+  }
+  *found = pending.back();
+  --timer_count_;
 }
 
 std::optional<ReactorHitResult> ReactorPool::OnHit(
@@ -298,7 +421,7 @@ std::optional<ReactorHitResult> ReactorPool::OnHit(
          !std::ranges::contains(event.active_skill_ids, request.skill_id))) {
       continue;
     }
-    return Advance(*reactor, index, request.delay, now, users);
+    return Advance(*reactor, index, request.delay, now, now, users);
   }
   LogRefused(user, request.object_id, "no hit event in its state");
   return std::nullopt;
@@ -358,7 +481,7 @@ std::optional<ReactorHitResult> ReactorPool::ApplyClick(
     return std::nullopt;
   }
   return Advance(*reactor, permit.event_index, kReactorNoChangeDelay, now,
-                 users);
+                 now, users);
 }
 
 void ReactorPool::ResyncClick(const user::User& user,
@@ -389,6 +512,7 @@ bool ReactorPool::SetState(const ObjectId object_id, const int32_t state,
     return false;
   }
   reactor->state = state;
+  ArmTimer(*reactor, FieldClock::now());
   users.Broadcast(net::packets::reactor_pool::ReactorChangeState(
       *reactor, kReactorNoChangeDelay, kReactorScriptedChangeIndex));
   return true;
@@ -453,7 +577,7 @@ std::optional<ReactorHitResult> ReactorPool::OnItemFound(
     }
     for (size_t index = 0; index < state->events.size(); ++index) {
       if (WantsDrop(*reactor, state->events[index], item_id, count, x, y)) {
-        return Advance(*reactor, index, 0, now, users);
+        return Advance(*reactor, index, 0, now, now, users);
       }
     }
   }
@@ -464,8 +588,10 @@ ReactorHitResult ReactorPool::Advance(Reactor& reactor,
                                       const size_t event_index,
                                       const uint16_t delay,
                                       const FieldClock::time_point now,
+                                      const FieldClock::time_point timer_base,
                                       const UserPool& users) {
   const wz::ReactorState* state = FindState(reactor);
+  const int32_t old_state = reactor.state;
   reactor.state = state->events[event_index].state;
   reactor.last_hit = now;
   const wz::ReactorState* next = FindState(reactor);
@@ -474,17 +600,19 @@ ReactorHitResult ReactorPool::Advance(Reactor& reactor,
       .object_id = reactor.object_id,
       .x = reactor.x,
       .y = reactor.y,
+      .old_state = old_state,
       .state = reactor.state,
       .name = reactor.name,
       .destroyed = next == nullptr || next->events.empty()};
-  // The client has no layer for a state Reactor.wz lacks, so it leaves now
   if (next == nullptr) {
     users.Broadcast(net::packets::reactor_pool::ReactorLeaveField(reactor));
     const size_t spawn_index = reactor.spawn_index;
+    DisarmTimer(reactor.object_id);
     reactors_.Erase(reactor.object_id);
     QueueRespawn(spawn_index, 0, now);
     return result;
   }
+  ArmTimer(reactor, timer_base);
   // LP 853 plays the break on the attack delay. LP 857 alone waits 400 ms
   users.Broadcast(net::packets::reactor_pool::ReactorChangeState(
       reactor, delay, static_cast<int8_t>(event_index)));

@@ -6,6 +6,8 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string_view>
+#include <utility>
 
 #include "game/constants/skill_constants.h"
 #include "game/field/field_state.h"
@@ -66,7 +68,34 @@ std::optional<AffectedAreaRect> MirrorRect(const AffectedAreaRect& offsets,
       .bottom = point.y + offsets.bottom};
 }
 
+constexpr uint32_t kMobAreaIceElement = 1;
+constexpr uint32_t kMobAreaFireElement = 2;
+constexpr uint32_t kMobAreaLightningElement = 3;
+constexpr uint32_t kMobAreaPoisonElement = 4;
+
 }  // namespace
+
+uint32_t GetAffectedAreaElement(const std::string_view elem_attr) {
+  if (elem_attr.empty()) {
+    return kNoAffectedAreaElement;
+  }
+  switch (elem_attr.front()) {
+    case 'I':
+    case 'i':
+      return kMobAreaIceElement;
+    case 'F':
+    case 'f':
+      return kMobAreaFireElement;
+    case 'L':
+    case 'l':
+      return kMobAreaLightningElement;
+    case 'S':
+    case 's':
+      return kMobAreaPoisonElement;
+    default:
+      return kNoAffectedAreaElement;
+  }
+}
 
 bool AffectedAreaRect::Contains(const FieldPoint point,
                                 const int32_t slack) const {
@@ -142,12 +171,53 @@ const AffectedArea* AffectedAreaPool::CreateSkillArea(
   return Create(area, users);
 }
 
+const AffectedArea* AffectedAreaPool::CreateMobSkillArea(
+    const uint32_t mob_id, const int32_t skill_id, const int32_t level,
+    const wz::MobSkillLevelData& data, const FieldPoint mob_position,
+    const bool facing_left, const AffectedAreaClock::time_point now,
+    const UserPool& users) {
+  if (mob_area_count_ >= kMaxMobAffectedAreas) {
+    util::LogWarn(
+        "[AffectedArea] mob {} skill {} level {} refused: {} mob areas on the "
+        "field",
+        mob_id, skill_id, level, mob_area_count_);
+    return nullptr;
+  }
+  const std::optional<AffectedAreaRect> rect =
+      MirrorRect({.left = data.lt.x,
+                  .top = data.lt.y,
+                  .right = data.rb.x,
+                  .bottom = data.rb.y},
+                 mob_position, facing_left);
+  if (!rect || data.time <= 0 || !std::in_range<uint8_t>(level)) {
+    util::LogWarn("[AffectedArea] mob {} skill {} level {} refused: no rect",
+                  mob_id, skill_id, level);
+    return nullptr;
+  }
+  AffectedArea area;
+  area.type = AffectedAreaType::kMob;
+  area.owner_id = mob_id;
+  area.skill_id = skill_id;
+  area.level = static_cast<uint8_t>(level);
+  area.rect = *rect;
+  area.x = static_cast<int16_t>(mob_position.x);
+  area.y = static_cast<int16_t>(mob_position.y);
+  area.flip = !facing_left;
+  area.elem_attr = GetAffectedAreaElement(data.elem_attr);
+  area.created = now;
+  area.expires = now + std::chrono::seconds(data.time);
+  return Create(area, users);
+}
+
 const AffectedArea* AffectedAreaPool::Create(AffectedArea area,
                                              const UserPool& users) {
   if (areas_.size() >= constants::kMaxAreasPerField) {
     util::LogWarn("[AffectedArea] {} skill {} refused: the field is full",
                   area.owner_id, area.skill_id);
     return nullptr;
+  }
+  if (area.type == AffectedAreaType::kMob) {
+    ++mob_area_count_;
   }
   area.next_tick = area.created + constants::kAreaTick;
   if (skill::FindAffectedAreaAttack(area.skill_id) != nullptr) {
@@ -185,6 +255,9 @@ void AffectedAreaPool::Remove(const ObjectId id, const bool explode,
       skill::FindAffectedAreaAttack(area->skill_id) != nullptr) {
     --attack_hooked_count_;
   }
+  if (area->type == AffectedAreaType::kMob && mob_area_count_ > 0) {
+    --mob_area_count_;
+  }
   areas_.Erase(id);
 }
 
@@ -193,10 +266,47 @@ void AffectedAreaPool::RemoveOwned(const uint32_t owner_id,
   // Erase moves the last area into the hole, which this loop already checked
   for (size_t i = areas_.size(); i > 0; --i) {
     const AffectedArea& area = areas_.objects()[i - 1];
-    if (area.owner_id == owner_id) {
+    if (area.type == AffectedAreaType::kUserSkill &&
+        area.owner_id == owner_id) {
       Remove(area.id, false, users);
     }
   }
+}
+
+void AffectedAreaPool::RemoveOwnedByMob(const uint32_t mob_id,
+                                        const UserPool& users) {
+  if (mob_area_count_ == 0) {
+    return;
+  }
+  for (size_t i = areas_.size(); i > 0; --i) {
+    const AffectedArea& area = areas_.objects()[i - 1];
+    if (area.type == AffectedAreaType::kMob && area.owner_id == mob_id) {
+      Remove(area.id, false, users);
+    }
+  }
+}
+
+const AffectedArea* AffectedAreaPool::FindMobAreaAt(const FieldPoint point,
+                                                    const int32_t skill_id,
+                                                    const int32_t level,
+                                                    const int32_t slack) const {
+  if (mob_area_count_ == 0) {
+    return nullptr;
+  }
+  for (const AffectedArea& area : areas_.objects()) {
+    if (area.type == AffectedAreaType::kMob && area.skill_id == skill_id &&
+        std::cmp_equal(area.level, level) && area.rect.Contains(point, slack)) {
+      return &area;
+    }
+  }
+  return nullptr;
+}
+
+bool AffectedAreaPool::TakeUserTick(
+    const ObjectId id, const uint32_t character_id,
+    const AffectedAreaClock::duration min_interval,
+    const AffectedAreaClock::time_point now) {
+  return TakeDotHit(id, character_id, min_interval, now);
 }
 
 size_t AffectedAreaPool::CountOwned(const uint32_t owner_id,
@@ -310,7 +420,8 @@ size_t AffectedAreaPool::Update(
   }
   size_t count = 0;
   for (AffectedArea& area : areas_.objects()) {
-    if (now >= area.next_tick && count < due.size()) {
+    if (area.type == AffectedAreaType::kUserSkill && now >= area.next_tick &&
+        count < due.size()) {
       area.next_tick = now + constants::kAreaTick;
       due[count++] = area.id;
     }

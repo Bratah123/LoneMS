@@ -42,6 +42,7 @@ namespace {
 
 constexpr size_t kMaxQueuedInstanceEvents = 4096;
 constexpr size_t kMaxQueuedInstanceWarps = 256;
+constexpr size_t kMaxEncounterNpcRemovals = 16;
 
 net::OutPacket EncounterEffectPacket(const EncounterEffect& effect) {
   return std::visit(
@@ -614,6 +615,32 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
             npc->set_view(view);
             field->user_pool().Broadcast(
                 net::packets::npc_pool::NpcViewOrHide(npc->object_id(), view));
+          } else if constexpr (std::is_same_v<T, EncounterSpawnNpc>) {
+            const ScriptNpcSpawn spawn{.template_id = body.template_id,
+                                       .x = body.x,
+                                       .y = body.y,
+                                       .flip = body.flip};
+            if (!field->npc_pool().Add(field->field_template(), spawn,
+                                       field->user_pool())) {
+              refuse(std::format("SpawnNpc {}", body.template_id),
+                     body.field_id);
+            }
+          } else if constexpr (std::is_same_v<T, EncounterRemoveNpc>) {
+            size_t removed = 0;
+            while (removed < kMaxEncounterNpcRemovals) {
+              const npc::Npc* npc =
+                  field->npc_pool().FindByTemplate(body.template_id);
+              if (npc == nullptr ||
+                  !field->npc_pool().Remove(npc->object_id(),
+                                            field->user_pool())) {
+                break;
+              }
+              ++removed;
+            }
+            if (removed == 0) {
+              refuse(std::format("RemoveNpc {}", body.template_id),
+                     body.field_id);
+            }
           } else {
             static_assert(std::is_same_v<T, EncounterMobAction>);
             field->RunMobAction(mob::MobAction{.source = body.mob_id,
@@ -722,6 +749,17 @@ void FieldInstance::OnMobDied(const InstanceMobDied& mob) { QueueEvent(mob); }
 
 void FieldInstance::OnReactorChanged(const InstanceReactorChanged& reactor) {
   QueueEvent(reactor);
+}
+
+void FieldInstance::DeliverEncounterReactorChange(
+    const InstanceReactorChanged& reactor, const FieldClock::time_point now) {
+  Encounter* encounter = running_encounter();
+  if (encounter == nullptr) {
+    return;
+  }
+  EncounterContext context(*this, now);
+  encounter->OnReactorChanged(context, reactor.field_id, reactor.name,
+                              reactor.old_state, reactor.state);
 }
 
 bool FieldInstance::QueuePartyQuestRequest(InstancePartyQuestRequest request) {

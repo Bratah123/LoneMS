@@ -42,6 +42,7 @@
 #include "util/log.h"
 #include "util/scope_exit.h"
 #include "wz/field_info.h"
+#include "wz/item_info.h"
 
 namespace lonems::script {
 
@@ -59,6 +60,8 @@ constexpr size_t kMaxEventEncounterParamKeyLength = 32;
 constexpr double kMaxEventEncounterParamMagnitude = 9007199254740992.0;
 constexpr std::string_view kEventLivesRemainLife = "remainLife";
 constexpr std::string_view kEventLivesDeathCountInfo = "deathCountInfo";
+constexpr std::string_view kEventLivesRespawnRoom = "room";
+constexpr int32_t kMaxEventEntryItemCount = 100;
 
 void SendMessage(Conversation& conversation, const ScriptSpeaker& speaker,
                  const ScriptMessage& message) {
@@ -436,6 +439,27 @@ std::optional<std::string> ReadEventLivesDisplay(
   return "lives.display must be remainLife or deathCountInfo";
 }
 
+std::optional<std::string> ReadEventLivesRespawn(
+    lua_State* thread, const int lives_table,
+    game::field::InstanceLivesConfig& lives) {
+  lua_getfield(thread, lives_table, "respawn");
+  const int type = lua_type(thread, -1);
+  size_t length = 0;
+  const char* text =
+      type == LUA_TSTRING ? lua_tolstring(thread, -1, &length) : nullptr;
+  const std::string_view respawn =
+      text != nullptr ? std::string_view(text, length) : std::string_view();
+  lua_pop(thread, 1);
+  if (type == LUA_TNIL) {
+    return std::nullopt;
+  }
+  if (respawn == kEventLivesRespawnRoom) {
+    lives.respawn_in_room = true;
+    return std::nullopt;
+  }
+  return "lives.respawn must be room or absent";
+}
+
 std::optional<std::string> ReadEventLives(
     lua_State* thread, const int table,
     game::field::FieldInstanceConfig& config) {
@@ -464,6 +488,9 @@ std::optional<std::string> ReadEventLives(
       ReadEventLivesFields(thread, lives_table, config, lives);
   if (!error) {
     error = ReadEventLivesDisplay(thread, lives_table, lives);
+  }
+  if (!error) {
+    error = ReadEventLivesRespawn(thread, lives_table, lives);
   }
   if (!error) {
     error = CheckLivesDeathReturns(lives);
@@ -536,6 +563,37 @@ std::optional<std::string> ReadEventEncounter(
   return std::nullopt;
 }
 
+std::optional<std::string> ReadEventEntryItem(
+    lua_State* thread, const int table,
+    game::field::FieldInstanceConfig& config) {
+  lua_getfield(thread, table, "entryItem");
+  const int type = lua_type(thread, -1);
+  if (type == LUA_TNIL) {
+    lua_pop(thread, 1);
+    return std::nullopt;
+  }
+  if (type != LUA_TTABLE) {
+    lua_pop(thread, 1);
+    return "entryItem must be a table of item and count";
+  }
+  const int entry_table = lua_gettop(thread);
+  const std::optional<int32_t> item_id =
+      OptionalIntField(thread, entry_table, "item");
+  const std::optional<int32_t> count =
+      OptionalIntField(thread, entry_table, "count");
+  lua_pop(thread, 1);
+  if (!item_id || wz::ItemInfo::Get().GetItem(*item_id) == nullptr) {
+    return "entryItem.item must be an item id in Item.wz";
+  }
+  if (!count || *count < 1 || *count > kMaxEventEntryItemCount) {
+    return std::format("entryItem.count must be 1 to {}",
+                       kMaxEventEntryItemCount);
+  }
+  config.entry_item =
+      game::field::InstanceEntryItem{.item_id = *item_id, .count = *count};
+  return std::nullopt;
+}
+
 std::optional<std::string> ReadEventConfig(
     lua_State* thread, const int table,
     game::field::FieldInstanceConfig& config) {
@@ -587,6 +645,10 @@ std::optional<std::string> ReadEventConfig(
   }
   if (std::optional<std::string> error =
           ReadEventLives(thread, table, config)) {
+    return error;
+  }
+  if (std::optional<std::string> error =
+          ReadEventEntryItem(thread, table, config)) {
     return error;
   }
   return ReadEventEncounter(thread, table, config);

@@ -25,7 +25,11 @@ inline constexpr int32_t kChaosHorntailHpTagFirstStage = 8810118;
 inline constexpr int32_t kChaosHorntailHpTagLastStage = 8810122;
 inline constexpr int64_t kChaosHorntailHpTagUnit = 1000;
 
-inline constexpr std::string_view kPinkBeanSpawnReactorName = "PinkBeenPower";
+inline constexpr int32_t kPinkBeanSummonSignal = 1;
+inline constexpr int32_t kPinkBeanBackSignal = 2;
+inline constexpr std::string_view kPinkBeanClearText =
+    "Oh, the exploration team who has defeated Pink Bean with undying fervor! "
+    "You are the true victors of time!";
 
 inline constexpr int32_t kHillaBackSignal = 1;
 inline constexpr int32_t kHillaNextRoomSignal = 2;

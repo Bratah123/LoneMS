@@ -999,6 +999,47 @@ int32_t GetAchillesReduce(const SetDamagedUser& user, const int32_t damage) {
   return achilles->percent ? PercentOf(damage, x) : PermilleLeftOf(damage, x);
 }
 
+int32_t ClientTickDamReduce(const ClientTickUser& user, const int32_t damage) {
+  const SetDamagedUser achilles_user{
+      .job = user.job, .temporary = user.temporary, .skills = user.skills};
+  const stat::TemporaryStats* temporary = user.temporary;
+  int32_t reduce = 0;
+  if (user.job == JobId(Job::kDual5) && user.mirrored_target_out) {
+    if (const LearnedSkill mirrored =
+            Skill(achilles_user, SkillId::kDual5MirroredTarget);
+        mirrored.learned()) {
+      reduce += PercentOf(damage, mirrored.data().y());
+    }
+  }
+  reduce += GetAchillesReduce(achilles_user, damage);
+  if (const int32_t combo =
+          Value(temporary, CharacterTemporaryStat::kComboBarrier);
+      combo > 0) {
+    reduce += PermilleLeftOf(damage, combo);
+  }
+  if (const int32_t barrier =
+          Value(temporary, CharacterTemporaryStat::kPartyBarrier);
+      barrier > 0) {
+    reduce += PercentOf(damage, kPercentScale - barrier);
+  }
+  if (const int32_t ice = Value(temporary, CharacterTemporaryStat::kIceAura);
+      ice > 0) {
+    reduce += PercentOf(
+        damage,
+        LevelData(Reason(temporary, CharacterTemporaryStat::kIceAura), ice)
+            .y());
+  }
+  return std::max(reduce, 0);
+}
+
+MobHitLoss ClientTickHitLoss(const ClientTickUser& user, const int32_t damage) {
+  MobHitLoss loss;
+  const int32_t shown = std::max(damage, 0);
+  loss.reduced = std::min(ClientTickDamReduce(user, shown), shown);
+  loss.hp = shown - loss.reduced;
+  return loss;
+}
+
 // SetDamaged 0x150A9F0 lines from GetAchillesReduce to the 12000024 MP share
 MobHitLoss GetMobHitLoss(const SetDamagedUser& user, const SetDamagedMob& mob,
                          const MobHitLossInput& input) {

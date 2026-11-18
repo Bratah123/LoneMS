@@ -24,6 +24,7 @@ struct InstanceLivesConfig {
   int32_t count = 0;
   std::vector<int32_t> field_ids;
   LivesDisplay display = LivesDisplay::kRemainLife;
+  bool respawn_in_room = false;
 };
 
 struct InstanceLivesRow {

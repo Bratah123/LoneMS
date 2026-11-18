@@ -240,6 +240,18 @@ struct MobHitLoss {
 [[nodiscard]] int32_t GetAchillesReduce(const SetDamagedUser& user,
                                         int32_t damage);
 
+struct ClientTickUser {
+  int32_t job = 0;
+  const stat::TemporaryStats* temporary = nullptr;
+  const CalcDamageSkillSource* skills = nullptr;
+  bool mirrored_target_out = false;
+};
+
+[[nodiscard]] int32_t ClientTickDamReduce(const ClientTickUser& user,
+                                          int32_t damage);
+[[nodiscard]] MobHitLoss ClientTickHitLoss(const ClientTickUser& user,
+                                           int32_t damage);
+
 // get_resistance 0xC744C0: MagicResistance n for the attack's element
 [[nodiscard]] int32_t GetResistance(int32_t magic_resistance, int32_t element);
 // get_magic_attack_element_attribute 0xAF89B0 of Mob.wz elemAttr

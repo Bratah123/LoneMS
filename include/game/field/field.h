@@ -10,6 +10,7 @@
 #include <span>
 #include <string_view>
 
+#include "game/combat/calc_damage/set_damaged.h"
 #include "game/combat/combat.h"
 #include "game/combat/damage_replay.h"
 #include "game/constants/mob_skill_constants.h"
@@ -33,6 +34,7 @@
 #include "game/mob/elite_mob/elite_mob.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
+#include "game/mob/mob_teleport.h"
 #include "game/mob/seperate_soul.h"
 #include "game/reward/reward.h"
 #include "net/packets/field/field_packet.h"
@@ -691,6 +693,20 @@ class Field {
   // LP 795 to every user inside the mob's zone but the one who reported
   void SendDamageShareCount(const mob::Mob& mob, uint32_t reporter) const;
   void BroadcastMobHpTag(const mob::Mob& mob) const;
+  void QueueMobHpTagOnEnter(const mob::Mob& mob, FieldClock::time_point now);
+  void QueueNewMobHpTags(size_t first_new_mob, FieldClock::time_point now);
+  void UpdatePendingMobHpTag(FieldClock::time_point now);
+  void SendNewestMobHpTag(const user::User& user,
+                          FieldClock::time_point now) const;
+  void QueueMobTeleport(const mob::Mob& caster, const mob::MobSkillCast& cast,
+                        FieldClock::time_point now);
+  void UpdatePendingMobTeleports(FieldClock::time_point now);
+  void ApplyMobTeleport(const mob::PendingMobTeleport& pending);
+  [[nodiscard]] mob::MobTeleportBounds MobTeleportBoundsOfField() const;
+  bool CreateMobAreaPoison(const mob::Mob& caster,
+                           const mob::MobSkillCast& cast,
+                           const wz::MobSkillLevelData& data,
+                           FieldClock::time_point now);
   [[nodiscard]] mob::MobBehaviorContext MakeMobContext(
       const mob::Mob& mob, FieldClock::time_point now);
   // Every mob within the cast's rect, the caster first
@@ -722,6 +738,10 @@ class Field {
   void RunFindItemChecks(FieldClock::time_point now);
   // Hands the change to the party quest run. False outside a run
   bool ReportReactorChange(const ReactorHitResult& hit, uint32_t character_id);
+  [[nodiscard]] InstanceReactorChanged MakeInstanceReactorChanged(
+      const ReactorHitResult& hit, uint32_t character_id) const;
+  void UpdateTimedReactors(FieldClock::time_point now);
+  [[nodiscard]] bool RespawnsInRoom(const user::User& user) const;
   // A Mob.wz ban map, else this field's returnMap, at its portal
   [[nodiscard]] std::optional<TransferTarget> MobBanTarget(
       const wz::MobTemplate& mob_template) const;
@@ -730,9 +750,14 @@ class Field {
   // Mob skill 129: the BanMap icon, then the warp once the entry returns
   void ApplyMobBan(user::User& user, const mob::Mob& caster, int32_t skill,
                    int32_t level, FieldClock::time_point now);
-  // CP 111 index -4: the client's own tick damage, checked and logged
-  void CheckClientTickHit(user::User& user, const combat::HitRequest& hit,
-                          FieldClock::time_point now) const;
+  [[nodiscard]] bool CheckClientTickHit(user::User& user,
+                                        const combat::HitRequest& hit,
+                                        FieldClock::time_point now);
+  [[nodiscard]] bool CheckMobAreaTickHit(const user::User& user,
+                                         const combat::HitRequest& hit,
+                                         FieldClock::time_point now);
+  [[nodiscard]] combat::MobHitLoss ClientTickLoss(
+      const user::User& user, const combat::HitRequest& hit) const;
   // The counters an accepted attack's targets dealt the attacker, and LP 474
   void ApplyCounterDamage(user::User& user,
                           const combat::AttackRequest& request,
@@ -779,6 +804,13 @@ class Field {
       vamp_death_bindings_{};
   size_t vamp_death_binding_count_ = 0;
   size_t exchange_sleepers_ = 0;
+  mob::MobTeleportQueue pending_mob_teleports_;
+  struct PendingMobHpTag {
+    ObjectId mob_id = 0;
+    FieldClock::time_point at;
+  };
+  PendingMobHpTag pending_mob_hp_tag_;
+  ObjectId newest_hp_tag_mob_ = 0;
 };
 
 }  // namespace lonems::game::field
