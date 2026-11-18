@@ -33,6 +33,24 @@ enum class StatChangeCure : uint8_t {
   kSeal = 1U << 4U,
 };
 
+struct ItemCureStat {
+  StatChangeCure cure = StatChangeCure::kPoison;
+  stat::CharacterTemporaryStat stat = stat::CharacterTemporaryStat::kPoison;
+};
+
+inline constexpr std::array kItemCureStats = {
+    ItemCureStat{.cure = StatChangeCure::kPoison,
+                 .stat = stat::CharacterTemporaryStat::kPoison},
+    ItemCureStat{.cure = StatChangeCure::kDarkness,
+                 .stat = stat::CharacterTemporaryStat::kDarkness},
+    ItemCureStat{.cure = StatChangeCure::kWeakness,
+                 .stat = stat::CharacterTemporaryStat::kWeakness},
+    ItemCureStat{.cure = StatChangeCure::kCurse,
+                 .stat = stat::CharacterTemporaryStat::kCurse},
+    ItemCureStat{.cure = StatChangeCure::kSeal,
+                 .stat = stat::CharacterTemporaryStat::kSeal},
+};
+
 // Temporary stats one item sets, above the largest timed item in Item.wz
 inline constexpr size_t kMaxItemBuffStats = 16;
 // spec/con field ranges one item keeps, above the most any item lists
@@ -85,6 +103,9 @@ struct StatChangeEffect {
 
   [[nodiscard]] bool heals() const {
     return hp > 0 || mp > 0 || hp_rate > 0 || mp_rate > 0;
+  }
+  [[nodiscard]] bool Cures(const StatChangeCure cure) const {
+    return (cures & static_cast<uint8_t>(cure)) != 0;
   }
   [[nodiscard]] bool GivesTraitExp() const {
     return std::ranges::any_of(trait_exp,
