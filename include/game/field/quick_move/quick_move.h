@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -51,6 +52,7 @@ struct QuickMoveInfo {
   int64_t end = 0;
   // Listed only in Map.wz info/town fields
   bool town_only = false;
+  std::optional<std::string_view> script_name = std::nullopt;
 
   void Encode(net::OutPacket& packet) const;
   [[nodiscard]] bool IsOpen(int64_t now_unix_millis) const;

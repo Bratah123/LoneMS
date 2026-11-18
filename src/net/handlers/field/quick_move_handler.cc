@@ -1,5 +1,6 @@
 #include <cstdint>
 #include <optional>
+#include <tuple>
 
 #include "game/field/field.h"
 #include "game/field/quick_move/quick_move.h"
@@ -43,7 +44,8 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   if (packet.failed()) {
     return;
   }
-  if (FindListed(client, template_id) == nullptr ||
+  const game::field::QuickMoveInfo* info = FindListed(client, template_id);
+  if (info == nullptr ||
       wz::NpcInfo::Get().GetNpcTemplate(template_id) == nullptr) {
     util::LogWarn("[QuickMove] npc {} is not listed in field {} ({} {})",
                   template_id, field->field_id(),
@@ -56,6 +58,11 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   }
   client.clear_conversation();
   client.set_selected_npc_object_id(0);
+  if (info->script_name) {
+    std::ignore =
+        RunNamedNpcScript(server, client, *info->script_name, template_id);
+    return;
+  }
   if (TryOpenShopForNpc(server, client, template_id, std::nullopt)) {
     return;
   }

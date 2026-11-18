@@ -1,6 +1,7 @@
 #include "game/field/quick_move/quick_move.h"
 
 #include <cstdint>
+#include <utility>
 
 #include "game/field/quick_move/quick_move_config.h"
 #include "net/packet.h"
@@ -23,7 +24,7 @@ static_assert(kQuickMoveInfos.size() <= kMaxQuickMoveInfos);
 void QuickMoveInfo::Encode(net::OutPacket& packet) const {
   packet.Encode4(static_cast<uint32_t>(qmi_id));
   packet.Encode4(static_cast<uint32_t>(template_id));
-  packet.Encode4(static_cast<uint32_t>(code));
+  packet.Encode4(static_cast<uint32_t>(std::to_underlying(code)));
   packet.Encode4(static_cast<uint32_t>(level_min));
   packet.EncodeStr(message);
   packet.Encode8(
