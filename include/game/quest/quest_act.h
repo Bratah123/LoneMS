@@ -78,6 +78,7 @@ struct PlanActInput {
   uint32_t random = 0;
   size_t sns_available = 0;
   int64_t now = 0;
+  bool skip_unsupported_keys = false;
 };
 
 // Plans the whole act, or fails without touching anything

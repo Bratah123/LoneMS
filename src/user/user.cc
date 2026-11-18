@@ -7091,6 +7091,19 @@ void User::ClearTimedRecords(const std::string_view prefix) {
   }
 }
 
+namespace {
+
+void LogForcedUnsupportedQuestAct(const wz::QuestTemplate& quest,
+                                  const wz::QuestAct& act,
+                                  const QuestRequest& request) {
+  if (request.force && !game::quest::IsActSupported(act)) {
+    util::LogWarn(
+        "[Quest] forced quest {} skips act keys the server does not apply",
+        quest.quest_id());
+  }
+
+}
+
 void User::RefuseQuestAct(const wz::QuestTemplate& quest,
                           const game::quest::QuestActError error,
                           const bool start) {
@@ -7267,13 +7280,16 @@ QuestActOutcome User::StartQuest(const wz::QuestTemplate& quest,
             .transfer_field = 0,
             .portal_name = {}};
   }
-  auto plan = game::quest::PlanAct({.quest = quest,
-                                    .act = quest.start_act(),
-                                    .character = *character_data_,
-                                    .selection = request.selection,
-                                    .random = QuestRandom(),
-                                    .sns_available = available_item_sns(),
-                                    .now = now});
+  LogForcedUnsupportedQuestAct(quest, quest.start_act(), request);
+  auto plan = game::quest::PlanAct(
+      {.quest = quest,
+       .act = quest.start_act(),
+       .character = *character_data_,
+       .selection = request.selection,
+       .random = QuestRandom(),
+       .sns_available = available_item_sns(),
+       .now = now,
+       .skip_unsupported_keys = request.force});
   if (!plan) {
     RefuseQuestAct(quest, plan.error(), true);
     return {.result = QuestActResult::kActFailed,
@@ -7308,13 +7324,16 @@ QuestActOutcome User::CompleteQuest(const wz::QuestTemplate& quest,
             .transfer_field = 0,
             .portal_name = {}};
   }
-  auto plan = game::quest::PlanAct({.quest = quest,
-                                    .act = quest.complete_act(),
-                                    .character = *character_data_,
-                                    .selection = request.selection,
-                                    .random = QuestRandom(),
-                                    .sns_available = available_item_sns(),
-                                    .now = now});
+  LogForcedUnsupportedQuestAct(quest, quest.complete_act(), request);
+  auto plan = game::quest::PlanAct(
+      {.quest = quest,
+       .act = quest.complete_act(),
+       .character = *character_data_,
+       .selection = request.selection,
+       .random = QuestRandom(),
+       .sns_available = available_item_sns(),
+       .now = now,
+       .skip_unsupported_keys = request.force});
   if (!plan) {
     RefuseQuestAct(quest, plan.error(), false);
     return {.result = QuestActResult::kActFailed,

@@ -256,7 +256,7 @@ bool IsActSupported(const wz::QuestAct& act) {
 
 std::expected<QuestActPlan, QuestActError> PlanAct(const PlanActInput& input) {
   const wz::QuestAct& act = input.act;
-  if (!IsActSupported(act)) {
+  if (!input.skip_unsupported_keys && !IsActSupported(act)) {
     return std::unexpected(QuestActError::kUnsupported);
   }
   const auto& stat = input.character.character_stat();
