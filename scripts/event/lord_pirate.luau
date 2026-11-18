@@ -9,11 +9,14 @@ local kBossStage = 4
 local kRewardStage = 5
 local kMarkStage = 2
 local kDeckStage = 3
+local kShoreStage = 1
 
 local function stateOf(instance: Instance): { [string]: any }
 	local state = instance.state
 	if state.ready ~= true then
 		state.ready = true
+		state.boxes = 0
+		state.openedBoxes = {}
 		state.chests = 0
 		state.phase = 1
 		state.marks = 0
@@ -35,15 +38,27 @@ local function copyOf(instance: Instance, fieldId: number): Field?
 	return instance:field(fieldId)
 end
 
-local function spawnAmbush(instance: Instance, name: string)
-	local copy = copyOf(instance, field.step1)
-	local box = if copy ~= nil then copy:reactorByName(name) else nil
-	if box == nil then
+local function clearShoreWhenDone(instance: Instance, state: { [string]: any })
+	if instance.stage == kShoreStage and state.boxes >= lordPirate.box.count and instance:mobCount(field.step1) == 0 then
+		instance:clearStage()
+	end
+end
+
+local function openBox(instance: Instance, state: { [string]: any }, name: string)
+	if state.openedBoxes[name] == true then
 		return
 	end
-	for _, wave in lordPirate.box.ambush do
-		instance:spawnMobs(field.step1, wave.mob, box.x, box.y, wave.count)
+	state.openedBoxes[name] = true
+	state.boxes += 1
+	local copy = copyOf(instance, field.step1)
+	local box = if copy ~= nil then copy:reactorByName(name) else nil
+	if box ~= nil then
+		for _, wave in lordPirate.box.ambush do
+			instance:spawnMobs(field.step1, wave.mob, box.x, box.y, wave.count)
+		end
 	end
+	instance:message(0, `A box has been opened. ({state.boxes} / {lordPirate.box.count})`)
+	clearShoreWhenDone(instance, state)
 end
 
 local function dropChestLoot(instance: Instance, fieldId: number, name: string)
@@ -183,7 +198,8 @@ return {
 		pquest = 1204,
 		entryFields = { 910002000, 910002010 },
 		leaderOnly = true,
-		closeBelowMin = true,
+		closeBelowMin = false,
+		pullParty = true,
 		leaderLeave = "continue",
 		mobScaling = "party",
 		items = { 4001117, 4001120, 4001121, 4001122, 4001123, 4001074 },
@@ -192,14 +208,12 @@ return {
 	stages = {
 		{
 			field = 925100000,
-			timeLimit = 240,
 			expPercent = 2,
-			clear = { kind = "kill" },
+			clear = { kind = "script" },
 			exit = { portal = "next00", to = 925100100 },
 		},
 		{
 			field = 925100100,
-			timeLimit = 420,
 			expPercent = 2,
 			clear = { kind = "script" },
 			exit = { portal = "next00", to = 925100400 },
@@ -207,14 +221,13 @@ return {
 		},
 		{
 			field = 925100400,
-			timeLimit = 300,
 			expPercent = 2,
 			clear = { kind = "script" },
 			exit = { portal = "next00", to = 925100500 },
 			revealReactors = { { name = "treasure2", state = 1 } },
 		},
-		{ field = 925100500, timeLimit = 360, expPercent = 2, clear = { kind = "script" } },
-		{ field = 925100600, timeLimit = 120, reward = true },
+		{ field = 925100500, expPercent = 2, clear = { kind = "script" } },
+		{ field = 925100600, reward = true },
 	},
 	onStart = function(instance: Instance)
 		stateOf(instance)
@@ -240,15 +253,10 @@ return {
 			logRun(instance, `boss {boss} for {state.chests} chests`)
 		end
 	end,
-	onStageClear = function(instance: Instance, stage: number)
-		if stage == kBossStage then
-			instance:setTimeLimit(lordPirate.clearedBossSeconds)
-		end
-	end,
 	onReactorHit = function(instance: Instance, templateId: number, name: string, fieldId: number, characterId: number, reactorState: number)
 		local state = stateOf(instance)
 		if templateId == lordPirate.box.template and fieldId == field.step1 then
-			spawnAmbush(instance, name)
+			openBox(instance, state, name)
 		elseif templateId == lordPirate.chest.template and (fieldId == field.step2 or fieldId == field.step3) then
 			openChest(instance, state, fieldId, name)
 		elseif fieldId == field.step3 then
@@ -259,7 +267,9 @@ return {
 	end,
 	onMobDie = function(instance: Instance, templateId: number, fieldId: number, killerId: number, mobId: number)
 		local state = stateOf(instance)
-		if fieldId == field.step3 then
+		if fieldId == field.step1 then
+			clearShoreWhenDone(instance, state)
+		elseif fieldId == field.step3 then
 			clearDeckWhenDone(instance, state)
 		elseif fieldId == field.step4 and lordPirate.isBoss(templateId) and state.bossDown ~= true then
 			state.bossDown = true

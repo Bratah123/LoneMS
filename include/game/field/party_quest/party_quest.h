@@ -110,6 +110,8 @@ struct PartyQuestDefinition {
   uint16_t required_quest = 0;
   bool rejoin = false;
   bool close_below_min = true;
+  // The first member into a newly started stage brings the rest inside
+  bool pull_party = false;
   PartyQuestLeaderLeave leader_leave = PartyQuestLeaderLeave::kContinue;
   bool scale_mobs = false;
   std::vector<int32_t> items;
@@ -369,6 +371,9 @@ class PartyQuestRun {
 
   void StartStage(FieldInstance& instance, int32_t stage,
                   FieldClock::time_point now);
+  // Every member inside but the arrival, to the stage field
+  static void PullParty(FieldInstance& instance, uint32_t arrival_id,
+                        int32_t field_id);
   void CheckKillClear(FieldInstance& instance, int32_t stage,
                       FieldClock::time_point now);
   void AddKill(uint32_t character_id);

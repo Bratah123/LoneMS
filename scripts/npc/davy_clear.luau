@@ -19,9 +19,13 @@ if user.fieldId == field.step4 then
 elseif user.fieldId == field.reward then
 	local rewarded = run.state.rewarded
 	if rewarded ~= nil and rewarded[user.id] == true then
-		npc:sayOk("You already have my thanks. Safe travels, my friend.")
+		if npc:askYesNo("You already have my thanks. Shall I take you off the ship now?") then
+			user:warp(field.exit)
+		end
 		return
 	end
 	run:signal("reward")
-	npc:sayOk("Please take this as a token of my gratitude. Finally the Bellflowers can escape the grasp of Lord Pirate.")
+	npc:sayOk(
+		"Please take this as a token of my gratitude. Finally the Bellflowers can escape the grasp of Lord Pirate. Talk to me again when you are ready to leave."
+	)
 end

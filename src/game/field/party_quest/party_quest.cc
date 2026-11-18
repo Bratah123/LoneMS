@@ -736,6 +736,9 @@ void PartyQuestRun::OnUserEntered(FieldInstance& instance, user::User& user,
       return;
     }
     StartStage(instance, stage, now);
+    if (definition_->pull_party && stage > 0) {
+      PullParty(instance, user.character_id(), field_id);
+    }
     if (FieldInstanceOwner* owner = instance.owner();
         owner != nullptr && instance.open()) {
       owner->OnStageEnter(instance, user, stage + 1);
@@ -745,6 +748,25 @@ void PartyQuestRun::OnUserEntered(FieldInstance& instance, user::User& user,
       instance.FindUser(user.character_id()) != nullptr) {
     RecordClear(user);
   }
+}
+
+void PartyQuestRun::PullParty(FieldInstance& instance,
+                              const uint32_t arrival_id,
+                              const int32_t field_id) {
+  for (const user::User* member : instance.users()) {
+    const Field* field = member->field();
+    if (member->character_id() == arrival_id || field == nullptr ||
+        field->field_id() == field_id) {
+      continue;
+    }
+    instance.QueueWarp(InstanceWarp{.character_id = member->character_id(),
+                                    .field_id = field_id,
+                                    .portal = std::nullopt,
+                                    .inside = true,
+                                    .living_only = false});
+  }
+  util::LogInfo("[Instance {}] {}: character {} opened field {}, party pulled",
+                instance.id(), instance.name(), arrival_id, field_id);
 }
 
 void PartyQuestRun::RecordClear(user::User& user) {

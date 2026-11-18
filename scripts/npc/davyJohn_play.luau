@@ -19,7 +19,7 @@ end
 local fieldId = user.fieldId
 if fieldId == field.step1 then
 	npc:sayOk(
-		"Lord Pirate's minions guard the way to the ship. Defeat every one of them! The boxes hide even more of them, so open them only when you are ready."
+		"Lord Pirate's minions guard the way to the ship. Open every box and defeat every one of them, the ones hiding in the boxes too!"
 	)
 elseif fieldId == field.step2 then
 	local state = run.state
@@ -29,9 +29,22 @@ elseif fieldId == field.step2 then
 		return
 	end
 	local needed = lordPirate.marksPerPhase - (state.marks or 0)
-	if user:itemCount(phase.mark) > 0 then
+	local held = user:itemCount(phase.mark)
+	if held > 0 then
 		run:signal("marks")
-		npc:sayOk(`Let me see your #t{phase.mark}#s. I needed {needed} more of them.`)
+		local left = needed - math.min(held, needed)
+		if left > 0 then
+			npc:sayOk(`Thank you! Bring me #b{left}# more #t{phase.mark}#s#k.`)
+			return
+		end
+		local upcoming = lordPirate.markPhases[(state.phase or 1) + 1]
+		if upcoming == nil then
+			npc:sayOk("Excellent! You have brought me every mark. Now let us go!")
+			return
+		end
+		npc:sayOk(
+			`Excellent! Now hunt me {lordPirate.marksPerPhase} {upcoming.medal} Medals. Defeat #o{upcoming.mob}# and bring me #b{lordPirate.marksPerPhase} #t{upcoming.mark}#s#k.`
+		)
 		return
 	end
 	npc:sayOk(`Defeat #o{phase.mob}# and bring me #b{needed} #t{phase.mark}#s#k.`)

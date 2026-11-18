@@ -21,9 +21,10 @@ lordPirate.item = {
 	chestKey = 4031437,
 }
 
--- Step 1: the boxes 2511000 and the ambush each one hides
+-- Step 1: the boxes 2511000 named 1-7 in 925100000, and the ambush each one hides
 lordPirate.box = {
 	template = 2511000,
+	count = 7,
 	ambush = {
 		{ mob = 9300109, count = 3 },
 		{ mob = 9300110, count = 5 },
@@ -53,8 +54,6 @@ lordPirate.wuYangSpawn = { x = 777, y = 238 }
 lordPirate.wuYangReactor = { template = 2516000, x = 411, y = 238 }
 -- Longer than the reactor's 1 s find-item delay, in case the drop is refused
 lordPirate.wuYangFallbackSeconds = 3
--- The wrap-up clock of a cleared step 4, so a slow talk never fails the run
-lordPirate.clearedBossSeconds = 60
 
 -- The chest 2512001: its loot, dropped where it stands
 lordPirate.chest = {
@@ -83,11 +82,11 @@ lordPirate.hats = {
 
 -- The line each member reads on entering a stage's field
 lordPirate.stageNotice = {
-	[925100000] = "Defeat the pirates guarding the way! The boxes hide more of them.",
+	[925100000] = "Open every box and defeat all the pirates guarding the way, the ones hiding in the boxes too!",
 	[925100100] = "Bring Guon 10 Rookie, 10 Rising and 10 Veteran Pirate marks.",
 	[925100400] = "Seal the four doors with Old Metal Keys and clear the deck!",
 	[925100500] = "Lord Pirate is here. Free Wu Yang!",
-	[925100600] = "Talk to Wu Yang before the ship leaves.",
+	[925100600] = "Talk to Wu Yang for your reward, then again to leave the ship.",
 }
 
 -- The boss by chests opened: none, one, two or more

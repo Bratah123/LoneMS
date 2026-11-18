@@ -33,6 +33,17 @@ std::optional<int32_t> ParseNumber(const std::string_view text) {
   return value;
 }
 
+// 15 events (2519000's key) store a number arg as a string
+std::optional<int32_t> EventArgValue(const WzProperty arg) {
+  if (arg.type() == WzNodeType::kInt) {
+    return arg.GetInt(0);
+  }
+  if (arg.type() == WzNodeType::kString) {
+    return ParseNumber(arg.GetString());
+  }
+  return std::nullopt;
+}
+
 WzProperty FirstOf(WzProperty parent, const std::string_view key,
                    const std::string_view fallback_key) {
   const WzProperty found = parent[key];
@@ -88,15 +99,18 @@ ReactorInfo ReactorInfo::Load(const WzPackage& reactor_wz) {
         // By name: nine events list "2" or "1" before "0", absent ones are 0
         for (const WzProperty arg : event) {
           const std::optional<int32_t> slot = ParseNumber(arg.name());
-          if (!slot || *slot < 0 || *slot >= kMaxReactorEventArgs ||
-              arg.type() != WzNodeType::kInt) {
+          if (!slot || *slot < 0 || *slot >= kMaxReactorEventArgs) {
+            continue;
+          }
+          const std::optional<int32_t> value = EventArgValue(arg);
+          if (!value) {
             continue;
           }
           const size_t at = first_arg + static_cast<size_t>(*slot);
           if (info.ints_.size() <= at) {
             info.ints_.resize(at + 1, 0);
           }
-          info.ints_[at] = arg.GetInt(0);
+          info.ints_[at] = *value;
         }
         event_args.push_back(
             {.offset = first_arg, .count = info.ints_.size() - first_arg});
