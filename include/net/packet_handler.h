@@ -122,6 +122,7 @@ void DispatchPacket(Server& server, std::string_view server_name,
   const typename Registry::Entry& entry = Registry::Instance().Find(opcode);
   if (entry.socket_handler != nullptr) {
     entry.socket_handler(server, socket, packet);
+    CloseIfTruncated(server_name, socket, opcode, packet);
     return;
   }
   if (entry.client_handler == nullptr) {
@@ -135,6 +136,7 @@ void DispatchPacket(Server& server, std::string_view server_name,
     return;
   }
   entry.client_handler(server, *client, packet);
+  CloseIfTruncated(server_name, socket, opcode, packet);
 }
 
 // Runs a deferred reply if the client is still here. A throw disconnects it

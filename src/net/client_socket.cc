@@ -1130,6 +1130,22 @@ void LogUnhandledPacket(const std::string_view server_name,
                   dumped.size() < payload.size() ? " ..." : ""));
 }
 
+void CloseIfTruncated(const std::string_view server_name, ClientSocket& socket,
+                      const uint16_t opcode, const InPacket& packet) {
+  if (!packet.failed()) {
+    return;
+  }
+  const std::span<const uint8_t> payload = packet.data();
+  const std::span<const uint8_t> dumped =
+      payload.first(std::min(payload.size(), kMaxDumpedBytes));
+  util::LogWarn("[{}] [InPacket] Truncated {} ({} bytes) from {}: {}{}",
+                server_name,
+                DescribeOpcode(socket.protocol(), PacketDirection::kIn, opcode),
+                payload.size(), socket.address(), util::HexDump(dumped),
+                dumped.size() < payload.size() ? " ..." : "");
+  socket.Close();
+}
+
 namespace {
 
 asio::awaitable<void> SendStatsLoop(const std::chrono::seconds interval) {

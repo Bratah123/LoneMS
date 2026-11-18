@@ -298,6 +298,10 @@ void LogUnhandledPacket(std::string_view server_name,
                         const ClientSocket& socket, uint16_t opcode,
                         const InPacket& packet);
 
+// A handler that read past the end ran on zeroed fields; no client sends one
+void CloseIfTruncated(std::string_view server_name, ClientSocket& socket,
+                      uint16_t opcode, const InPacket& packet);
+
 }  // namespace lonems::net
 
 #endif  // LONEMS_NET_CLIENT_SOCKET_H_
