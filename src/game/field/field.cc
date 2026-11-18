@@ -3676,6 +3676,26 @@ std::optional<ObjectId> Field::DropItemAt(const int32_t item_id,
   return id;
 }
 
+std::optional<ObjectId> Field::DropMesoAt(const int32_t meso, const int16_t x,
+                                          const int16_t y,
+                                          const FieldClock::time_point now) {
+  if (meso <= 0) {
+    return std::nullopt;
+  }
+  Drop drop;
+  drop.meso = meso;
+  drop.own_type = DropOwnType::kFreeForAll;
+  drop.source_id = kNoDropSource;
+  const DropPoint end = GetDropEndPoint(*field_template_, x, y, x);
+  drop.x = end.x;
+  drop.y = end.y;
+  drop.start_x = x;
+  drop.start_y = y;
+  drop.created = now;
+  drop.expires = now + constants::kDropExpireTime;
+  return drop_pool_.Spawn(std::move(drop), now, user_pool_);
+}
+
 bool Field::IsUserAtPortal(const user::User& user, const wz::Portal& portal) {
   return IsServerPositionNearPortal(user.position(), portal);
 }

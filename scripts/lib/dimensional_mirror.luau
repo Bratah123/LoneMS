@@ -46,6 +46,8 @@ type Destination = {
 	hub: string,
 	-- The QuestInfo guide naming a button with no PQuest.img buttonCode
 	guide: number?,
+	-- The party quest event whose QR dailyChallenge the hover tooltip reads
+	event: string?,
 }
 
 -- The buttons whose QuestInfo guide routes through the Dimensional Mirror
@@ -57,7 +59,7 @@ local destinations: { Destination } = {
 	{ button = 4, field = 923020000, hub = "seaOfFog" },
 	{ button = 5, field = 926010000, hub = "pyramid" },
 	-- { button = 11, field = 910002000, hub = "guestHouse" },
-	-- { button = 14, field = 910002000, hub = "guestHouse" },
+	{ button = 14, field = 910002000, hub = "guestHouse", event = "lord_pirate" },
 	-- { button = 15, field = 910002000, hub = "guestHouse" },
 	-- { button = 16, field = 910002000, hub = "guestHouse" },
 	-- { button = 17, field = 910002000, hub = "guestHouse" },
@@ -155,6 +157,9 @@ function mirror.open(npc: Npc, user: User)
 	local entries: { string } = {}
 	local offered: { number } = {}
 	for _, destination in destinations do
+		if destination.event ~= nil then
+			user:partyQuestCount(destination.event)
+		end
 		if isOpen(user, destination) then
 			table.insert(entries, `#{destination.button}#{nameOf(user, destination)}`)
 			table.insert(offered, destination.button)

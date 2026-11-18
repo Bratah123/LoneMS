@@ -1,0 +1,147 @@
+# Mob drops: the Lord Pirate party quest (925100000-925100500). These templates
+# live only in that party quest. prob is in millionths (1000000 always drops).
+# No v162 rate exists for the marks, keys and chest key: the server picked them
+# so a party of 3 finishes each stage in about half its clock. The potions use
+# the category default (potion 10000). Mobs without a meso entry use the meso rule
+
+# Step 1, 925100000 "On the Way to the Pirate Ship"
+[[mob]]
+id = 9300108  # Lord Pirate's Jar, level 61
+entries = [
+  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+]
+
+[[mob]]
+id = 9300109  # Lord Pirate's Ginseng Jar, level 61
+entries = [
+  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+]
+
+[[mob]]
+id = 9300110  # Lord Pirate's Bellflower, level 61
+entries = [
+  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+]
+
+[[mob]]
+id = 9300111  # Lord Pirate's Ancient Bellflower, level 61
+entries = [
+  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+]
+
+# Step 2, 925100100 "Through the Head of the Ship!": one mark per phase
+[[mob]]
+id = 9300114  # Lord Pirate's Enraged Mr. Alli, level 63
+entries = [
+  { item = 4001120, min = 1, max = 1, prob = 600000 },  # Mark of the Rookie Pirate
+  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+]
+
+[[mob]]
+id = 9300115  # Lord Pirate's Enraged Kru, level 63
+entries = [
+  { item = 4001121, min = 1, max = 1, prob = 600000 },  # Mark of the Rising Pirate
+  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+]
+
+[[mob]]
+id = 9300116  # Lord Pirate's Enraged Captain, level 63
+entries = [
+  { item = 4001122, min = 1, max = 1, prob = 600000 },  # Mark of the Veteran Pirate
+  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+]
+
+# Step 3, 925100400 "Eliminate Pirates!": the Old Metal Keys for the doors
+[[mob]]
+id = 9300120  # Lord Pirate's Furious Mr. Alli, level 65
+entries = [
+  { item = 4001117, min = 1, max = 1, prob = 150000 },  # Old Metal Key
+  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+]
+
+[[mob]]
+id = 9300121  # Lord Pirate's Furious Kru, level 65
+entries = [
+  { item = 4001117, min = 1, max = 1, prob = 150000 },  # Old Metal Key
+  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+]
+
+[[mob]]
+id = 9300122  # Lord Pirate's Furious Captain, level 65
+entries = [
+  { item = 4001117, min = 1, max = 1, prob = 150000 },  # Old Metal Key
+  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+]
+
+[[mob]]
+id = 9300126  # Lord Pirate's Enraged Ginseng Jar, level 65
+entries = [
+  { item = 4001117, min = 1, max = 1, prob = 150000 },  # Old Metal Key
+  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+]
+
+# Step 4, 925100500 "The Captain's Dignity": the boss by chests opened and its
+# summons (MobSkill 200 lv 62 / 63). The chest key is carried to the next run
+[[mob]]
+id = 9300119  # Lord Pirate, level 67
+entries = [
+  { item = 4031437, min = 1, max = 1, prob = 200000 },  # Lord Pirate's Key to Chest
+  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+  { item = 2041010, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for MP 60%
+  { item = 2040502, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for DEX 10%
+  { item = 2044201, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed BW for ATT 60%
+  { item = 2040001, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for DEF 60%
+  { item = 2040601, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for DEF 60%
+  { item = 2040505, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for DEF 10%
+  { item = 2040002, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for DEF 10%
+  { item = 2040401, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for DEF 60%
+  { item = 2043201, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed BW for ATT 60%
+  { item = 2044101, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed Axe for ATT 60%
+  { item = 2043101, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Axe for ATT 60%
+  { item = 2040801, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for DEX 60%
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870409, min = 1, max = 1, prob = 5000 },  # Lord Pirate Familiar
+  { item = 2388011, min = 1, max = 1, prob = 10000 },  # Lord Pirate Card
+]
+
+[[mob]]
+id = 9300105  # Angry Lord Pirate, level 68
+entries = [
+  { item = 4031437, min = 1, max = 1, prob = 200000 },  # Lord Pirate's Key to Chest
+  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+]
+
+[[mob]]
+id = 9300106  # Enraged Lord Pirate, level 70
+entries = [
+  { item = 4031437, min = 1, max = 1, prob = 200000 },  # Lord Pirate's Key to Chest
+  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+]
+
+[[mob]]
+id = 9300124  # Lord Pirate's Kru, level 65
+entries = [
+  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+]
+
+[[mob]]
+id = 9300125  # Lord Pirate's Captain, level 65
+entries = [
+  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+]

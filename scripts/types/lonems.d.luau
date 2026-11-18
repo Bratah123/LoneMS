@@ -19,6 +19,7 @@ declare class Field
     function clearObstacleAtoms(self): ()
     function createObstacleAtoms(self, atoms: { { type: number, startX: number, startY: number, endX: number, endY: number, hitBox: number, damagePercent: number, delay: number, height: number, speed: number } }): ()
     function dropItemAt(self, itemId: number, x: number, y: number, count: number?): boolean
+    function dropMesoAt(self, meso: number, x: number, y: number): boolean
     function findNpc(self, templateId: number): number
     function mobCount(self, mobId: number?): number
     function npcAction(self, objectId: number, action: string, repeatMs: number?): boolean

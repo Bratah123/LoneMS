@@ -1,6 +1,7 @@
 #include "server/channel/channel_server.h"
 
 #include <algorithm>
+#include <array>
 #include <asio/error_code.hpp>
 #include <asio/post.hpp>
 #include <chrono>
@@ -87,6 +88,55 @@ constexpr user::UserActivities kMigrateBlockers{
     user::UserActivity::kRewardBoxClaim,
     user::UserActivity::kDirectionMode,
     user::UserActivity::kInGameDirectionMode};
+
+constexpr user::UserActivities kItemUseBlockers{
+    user::UserActivity::kShop, user::UserActivity::kMiniRoom,
+    user::UserActivity::kMiniRoomSave};
+
+constexpr std::array kItemUseRequests{
+    net::opcode::Client::kUserStatChangeItemUseRequest,
+    net::opcode::Client::kUserPetFoodItemUseRequest,
+    net::opcode::Client::kUserScriptItemUseRequest,
+    net::opcode::Client::kNebuliteSocketMountRequest,
+    net::opcode::Client::kNebuliteSocketCreateRequest,
+    net::opcode::Client::kNebuliteFusionRequest,
+    net::opcode::Client::kUserConsumeCashItemUseRequest,
+    net::opcode::Client::kUserAdditionalSlotExtendItemUseRequest,
+    net::opcode::Client::kUserBridleItemUseRequest,
+    net::opcode::Client::kUserSkillLearnItemUseRequest,
+    net::opcode::Client::kUserSkillResetItemUseRequest,
+    net::opcode::Client::kUserAbilityResetItemUseRequest,
+    net::opcode::Client::kUserAbilityChangeItemUseRequest,
+    net::opcode::Client::kUserCharSlotIncItemUseRequest,
+    net::opcode::Client::kUserKaiserColorChangeItemUseRequest,
+    net::opcode::Client::kUserPortalScrollUseRequest,
+    net::opcode::Client::kUserUpgradeItemUseRequest,
+    net::opcode::Client::kUserUpgradeAssistItemUseRequest,
+    net::opcode::Client::kUserHyperUpgradeItemUseRequest,
+    net::opcode::Client::kUserExItemUpgradeItemUseRequest,
+    net::opcode::Client::kUserEventUpgradeItemUseRequest,
+    net::opcode::Client::kUserItemOptionUpgradeItemUseRequest,
+    net::opcode::Client::kUserAdditionalOptUpgradeItemUseRequest,
+    net::opcode::Client::kUserItemSlotExtendItemUseRequest,
+    net::opcode::Client::kUserItemSkillSocketUpgradeItemUseRequest,
+    net::opcode::Client::kUserItemSkillOptionUpgradeItemUseRequest,
+    net::opcode::Client::kUserFreeMiracleCubeItemUseRequest,
+    net::opcode::Client::kUserEquipmentEnchantWithSingleUIRequest,
+    net::opcode::Client::kUserItemReleaseRequest,
+    net::opcode::Client::kUserMemorialCubeOptionRequest,
+    net::opcode::Client::kPetLifeItemUseRequest,
+    net::opcode::Client::kUserConsumeHairItemUseRequest,
+    net::opcode::Client::kUserLuckyItemUseRequest,
+    net::opcode::Client::kPetStatChangeItemUseRequest,
+    net::opcode::Client::kPetFoodItemUseRequest,
+    net::opcode::Client::kEgoEquipCreateUpgradeItem};
+
+bool IsItemUseRequest(const uint16_t opcode) {
+  return std::ranges::any_of(
+      kItemUseRequests, [opcode](const net::opcode::Client request) {
+        return std::cmp_equal(std::to_underlying(request), opcode);
+      });
+}
 
 bool CanMigrateFromField(const user::User& user,
                          const game::field::Field* field) {
@@ -366,8 +416,15 @@ void ChannelServer::OnConnect(net::ClientSocket& socket) {
 }
 
 void ChannelServer::OnPacket(net::ClientSocket& socket, net::InPacket& packet) {
-  if (const user::User* user = socket.context<user::User>();
-      user != nullptr && user->state() != user::UserState::kInField) {
+  user::User* user = socket.context<user::User>();
+  if (user != nullptr && user->state() != user::UserState::kInField) {
+    return;
+  }
+  if (user != nullptr && user->Busy(kItemUseBlockers) &&
+      IsItemUseRequest(net::InPacket(packet.unread()).Decode2())) {
+    util::LogDebug("[{}] {} item use refused in a trade or shop",
+                   tcp_server_.name(), user->character_id());
+    user->ApplyInventoryChange({}, true);
     return;
   }
   net::DispatchPacket(*this, tcp_server_.name(), socket, packet);

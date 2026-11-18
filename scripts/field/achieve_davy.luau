@@ -1,0 +1,2 @@
+--!strict
+-- Map.wz onUserEnter of the Lord Pirate stages: nothing to do in v162

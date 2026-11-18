@@ -880,7 +880,6 @@ entries = [
   { item = 2044701, min = 1, max = 1, prob = 3000 },  # Scroll for Claw for ATT 60%
   { item = 2043801, min = 1, max = 1, prob = 3000 },  # Scroll for Staff for Magic Attack 60%
   { item = 2043301, min = 1, max = 1, prob = 3000 },  # Scroll for Dagger for ATT 60%
-  { item = 4001123, min = 1, max = 1, prob = 400000 },  # Transparent Item
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2870410, min = 1, max = 1, prob = 5000 },  # Frankenroid Familiar
   { item = 2388014, min = 1, max = 1, prob = 10000 },  # Frankenroid Card

@@ -2,7 +2,6 @@
 #define LONEMS_GAME_MOB_BEHAVIOR_ZAKUM_H_
 
 #include <array>
-#include <cstddef>
 #include <cstdint>
 
 #include "game/mob/mob.h"

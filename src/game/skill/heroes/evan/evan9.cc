@@ -19,6 +19,8 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "game/summoned/summoned.h"
+#include "game/summoned/summoned_handler.h"
 #include "user/user.h"
 #include "wz/skill_info.h"
 
@@ -54,6 +56,11 @@ LONEMS_ATTACK_HANDLER(SkillId::kEvan9FlameWheel) {
 LONEMS_SKILL_HANDLER(SkillId::kEvan9HeroicMemories) {
   ApplyEpicAdventure(user, skill, level);
 }
+
+// Its Skill.wz summon node has no fly or move action, yet it follows Evan
+LONEMS_SUMMONED_TYPE(SkillId::kEvan9SummonOnyxDragon,
+                     summoned::MoveAbility::kFly,
+                     summoned::AssistType::kAttack);
 
 int32_t GetOnyxDragonAsrR(const user::User& user) {
   const field::Field* field = user.field();

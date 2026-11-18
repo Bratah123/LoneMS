@@ -506,6 +506,9 @@ class Field {
   // A script's item, free for all, that reactors waiting for it can take
   std::optional<ObjectId> DropItemAt(int32_t item_id, int32_t count, int16_t x,
                                      int16_t y, FieldClock::time_point now);
+  // A script's mesos, free for all, from (x, y) to the floor
+  std::optional<ObjectId> DropMesoAt(int32_t meso, int16_t x, int16_t y,
+                                     FieldClock::time_point now);
   // The server position is within the portal's reach, as CP 85 checks
   [[nodiscard]] static bool IsUserAtPortal(const user::User& user,
                                            const wz::Portal& portal);

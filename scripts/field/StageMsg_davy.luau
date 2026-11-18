@@ -1,0 +1,2 @@
+--!strict
+-- Map.wz onFirstUserEnter of the Lord Pirate stages: the event script tells each member the stage's line instead

@@ -421,4 +421,20 @@ LONEMS_SCRIPT_METHOD(Field, dropItemAt,
                          .has_value());
 }
 
+LONEMS_SCRIPT_METHOD(Field, dropMesoAt,
+                     "(self, meso: number, x: number, y: number) -> boolean") {
+  const int32_t meso = args.CheckInt(1);
+  const int32_t x = args.CheckInt(2);
+  const int32_t y = args.CheckInt(3);
+  if (meso <= 0 || meso > game::constants::kMaxScriptDropMeso ||
+      !std::in_range<int16_t>(x) || !std::in_range<int16_t>(y)) {
+    luaL_argerror(args.state(), 2, "not a meso amount and a position");
+  }
+  return args.Return(ResolveLive(self, args)
+                         .DropMesoAt(meso, static_cast<int16_t>(x),
+                                     static_cast<int16_t>(y),
+                                     game::field::FieldClock::now())
+                         .has_value());
+}
+
 }  // namespace lonems::script

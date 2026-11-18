@@ -352,6 +352,19 @@ bool UseResetCashItem(user::User& client, net::InPacket& packet,
   return true;
 }
 
+// The user left before the raise landed, so the coupon it kept buys nothing
+void UndoCharSlotInc(ChannelServer& server, const user::User& user,
+                     const uint8_t restored, const uint8_t raised) {
+  util::LogWarn("[Item] {} left before its slot raise, undoing it",
+                user.character_id());
+  server.database().Run(user.character_id(),
+                        [account_id = user.account_id(), restored,
+                         raised](db::Connection& connection) {
+                          return db::UpdateCharacterSlotCount(
+                              connection, account_id, raised, restored);
+                        });
+}
+
 }  // namespace
 
 // SendSkillResetItemUseRequest 0x1685640: time, slot, item id, exclusive
@@ -541,9 +554,15 @@ LONEMS_PACKET_HANDLER(ChannelServer,
         return db::UpdateCharacterSlotCount(connection, account_id, before,
                                             after);
       },
-      [&server, weak = client.weak_from_this(), item_id,
+      [&server, weak = client.weak_from_this(), item_id, before,
        after](const db::Result<bool>& result) {
         net::RunForClient(server.name(), weak, [&](user::User& user) {
+          if (user.state() != user::UserState::kInField) {
+            if (result && *result) {
+              UndoCharSlotInc(server, user, before, after);
+            }
+            return;
+          }
           if (!result || !*result) {
             user.socket().SendPacket(
                 CharSlotIncResultPacket(CharSlotIncResult::kFailed));

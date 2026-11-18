@@ -660,29 +660,6 @@ entries = [
 ]
 
 [[mob]]
-id = 9300119  # Lord Pirate, level 67
-entries = [
-  { item = 4001123, min = 1, max = 1, prob = 400000 },  # Transparent Item
-  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion
-  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
-  { item = 2041010, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for MP 60%
-  { item = 2040502, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for DEX 10%
-  { item = 2044201, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed BW for ATT 60%
-  { item = 2040001, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for DEF 60%
-  { item = 2040601, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for DEF 60%
-  { item = 2040505, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for DEF 10%
-  { item = 2040002, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for DEF 10%
-  { item = 2040401, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for DEF 60%
-  { item = 2043201, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed BW for ATT 60%
-  { item = 2044101, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed Axe for ATT 60%
-  { item = 2043101, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Axe for ATT 60%
-  { item = 2040801, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for DEX 60%
-  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
-  { item = 2870409, min = 1, max = 1, prob = 5000 },  # Lord Pirate Familiar
-  { item = 2388011, min = 1, max = 1, prob = 10000 },  # Lord Pirate Card
-]
-
-[[mob]]
 id = 9300215  # Mu Gong, level 95
 entries = [
   { item = 2022413, min = 1, max = 1, prob = 10000 },  # Increases Physical Attack Rate
