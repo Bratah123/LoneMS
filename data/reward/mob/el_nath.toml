@@ -726,68 +726,7 @@ entries = [
 id = 8800002  # Zakum, level 110
 meso = { min = 612000, max = 613000, prob = 1000000 }  # dump
 entries = [
-  { item = 1002390, min = 1, max = 1, prob = 4000 },  # Zakum Helmet (2)
-  { item = 2280007, min = 1, max = 1, prob = 10000 },  # [Skill Book] Advanced Combo Attack
-  { item = 2280008, min = 1, max = 1, prob = 10000 },  # [Skill Book] Advanced Charge
-  { item = 2280009, min = 1, max = 1, prob = 10000 },  # [Skill Book] Angel Ray
-  { item = 2280010, min = 1, max = 1, prob = 10000 },  # [Skill Book] Triple Throw
-  { item = 2290007, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Power Stance
-  { item = 2290016, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Enrage
-  { item = 2290020, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Heaven's Hammer
-  { item = 2290022, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Berserk
-  { item = 2290029, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Infinity
-  { item = 2290040, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Meteor Shower
-  { item = 2290046, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Blizzard
-  { item = 2290048, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Genesis
-  { item = 2290057, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Bow Expert
-  { item = 2290064, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Advanced Final Attack 20
-  { item = 2290067, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Marksman Boost
-  { item = 2290074, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Snipe
-  { item = 2290079, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Venomous Star/Venomous Stab
-  { item = 2290084, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Triple Throw
-  { item = 2290094, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Smokescreen
-  { item = 1302056, min = 1, max = 1, prob = 4000 },  # Sparta
-  { item = 1312030, min = 1, max = 1, prob = 4000 },  # Tomahawk
-  { item = 1322045, min = 1, max = 1, prob = 4000 },  # Battle Hammer
-  { item = 1332051, min = 1, max = 1, prob = 4000 },  # Gold Double Knife
-  { item = 1332052, min = 1, max = 1, prob = 4000 },  # Blood Dagger
-  { item = 1372010, min = 1, max = 1, prob = 4000 },  # Dimon Wand
-  { item = 1382035, min = 1, max = 1, prob = 4000 },  # Blue Marine
-  { item = 1402035, min = 1, max = 1, prob = 4000 },  # The Beheader
-  { item = 1412021, min = 1, max = 1, prob = 4000 },  # Tavar
-  { item = 1422027, min = 1, max = 1, prob = 4000 },  # Golden Smith Hammer
-  { item = 1432030, min = 1, max = 1, prob = 4000 },  # Pinaka
-  { item = 1442044, min = 1, max = 1, prob = 4000 },  # Zedbug
-  { item = 1452019, min = 1, max = 1, prob = 4000 },  # White Nisrock
-  { item = 1452020, min = 1, max = 1, prob = 4000 },  # Golden Nisrock
-  { item = 1462015, min = 1, max = 1, prob = 4000 },  # White Neschere
-  { item = 1462016, min = 1, max = 1, prob = 4000 },  # Golden Neschere
-  { item = 1472053, min = 1, max = 1, prob = 4000 },  # Red Craven
   { item = 4001083, min = 1, max = 1, prob = 10000 },  # Zakum Certificate, dump
-  { item = 2049000, min = 1, max = 1, prob = 3000 },  # Clean Slate Scroll 1%
-  { item = 2040512, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for INT 100%
-  { item = 2040321, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for LUK 60%
-  { item = 2040026, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for INT 10%
-  { item = 2040031, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for DEX 10%
-  { item = 2290110, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Time Leap
-  { item = 1482012, min = 1, max = 1, prob = 4000 },  # King Cent
-  { item = 1492012, min = 1, max = 1, prob = 4000 },  # Concerto
-  { item = 2280013, min = 1, max = 1, prob = 10000 },  # [Skill Book] Final Blow
-  { item = 2280014, min = 1, max = 1, prob = 10000 },  # [Skill Book] High Defense
-  { item = 2280015, min = 1, max = 1, prob = 10000 },  # [Skill Book] Combo Tempest
-  { item = 2280016, min = 1, max = 1, prob = 10000 },  # [Skill Book] Combo Barrier
-  { item = 2040328, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for HP 10%
-  { item = 2280030, min = 1, max = 1, prob = 10000 },  # [Skill Book] Final Cut
-  { item = 2280031, min = 1, max = 1, prob = 10000 },  # [Skill Book] Phantom Blow
-  { item = 2280026, min = 1, max = 1, prob = 10000 },  # [Skill Book] Flame Wheel
-  { item = 2280027, min = 1, max = 1, prob = 10000 },  # [Skill Book] Magic Mastery
-  { item = 2280028, min = 1, max = 1, prob = 10000 },  # [Skill Book] Dark Fog
-  { item = 2280029, min = 1, max = 1, prob = 10000 },  # [Skill Book] Soul Stone 
-  { item = 2049300, min = 1, max = 1, prob = 3000 },  # Advanced Equip Enhancement Scroll
-  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
-  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
-  { item = 2049400, min = 1, max = 1, prob = 3000 },  # Advanced Potential Scroll
-  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2431710, min = 1, max = 3, prob = 1000000 },  # Zakum's Soul Shard
   { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
   { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
@@ -799,11 +738,36 @@ entries = [
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
   { item = 1002357, min = 1, max = 1, prob = 30000 },  # Zakum Helmet
-  { item = 1002430, min = 1, max = 1, prob = 4000 },  # Zakum Helmet (3)
   { item = 1022231, min = 1, max = 1, prob = 15000 },  # Aquatic Letter Eye Accessory
   { item = 1012478, min = 1, max = 1, prob = 15000 },  # Condensed Power Crystal
-  { item = 4001832, min = 5, max = 10, prob = 1000000 },  # Spell Trace
-  { item = 4310029, min = 1, max = 1, prob = 1000000 },  # Crusader Coins
+  { item = 1212098, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Shining Rod
+  { item = 1222092, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Soul Shooter
+  { item = 1232092, min = 1, max = 1, prob = 4000 },  # Zakun' Poisonic Desperado
+  { item = 1242099, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Whip Blade
+  { item = 1252083, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Shining Stick
+  { item = 1302312, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Sword
+  { item = 1312182, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Axe
+  { item = 1322233, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Hammer
+  { item = 1332257, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Dagger
+  { item = 1342097, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Katara
+  { item = 1362118, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Cane
+  { item = 1372204, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Wand
+  { item = 1382242, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Staff
+  { item = 1402233, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Two-handed Sword
+  { item = 1412161, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Two-handed Axe
+  { item = 1422168, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Sledgehammer
+  { item = 1432197, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Spear
+  { item = 1442251, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Polearm
+  { item = 1452235, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Bow
+  { item = 1462222, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Crossbow
+  { item = 1472244, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Guards
+  { item = 1482199, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Knuckle
+  { item = 1492209, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Gun
+  { item = 1522121, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Dual Bowguns
+  { item = 1532127, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Hand Cannon
+  { item = 1542098, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Katana
+  { item = 1552099, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Fan
+  { item = 2711000, min = 1, max = 1, prob = 10000 },  # Occult Cube
 ]
 
 [[mob]]
@@ -811,10 +775,6 @@ id = 8800022  # Crumbling Zakum, level 55 (Easy Zakum)
 entries = [
   { item = 2431710, min = 1, max = 1, prob = 1000000 },  # Zakum's Soul Shard
   { item = 1002357, min = 1, max = 1, prob = 10000 },  # Zakum Helmet
-  { item = 1022231, min = 1, max = 1, prob = 8000 },  # Aquatic Letter Eye Accessory
-  { item = 1012478, min = 1, max = 1, prob = 8000 },  # Condensed Power Crystal
-  { item = 4001832, min = 3, max = 6, prob = 1000000 },  # Spell Trace
-  { item = 4310029, min = 1, max = 1, prob = 1000000 },  # Crusader Coins
 ]
 
 [[mob]]
@@ -824,8 +784,6 @@ entries = [
   { item = 1003112, min = 1, max = 1, prob = 30000 },  # Chaos Zakum Helmet
   { item = 1022231, min = 1, max = 1, prob = 50000 },  # Aquatic Letter Eye Accessory
   { item = 1012478, min = 1, max = 1, prob = 50000 },  # Condensed Power Crystal
-  { item = 4001832, min = 5, max = 10, prob = 1000000 },  # Spell Trace
-  { item = 4310029, min = 1, max = 2, prob = 1000000 },  # Crusader Coins
   { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
   { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
   { item = 2590006, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
@@ -835,6 +793,34 @@ entries = [
   { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
+  { item = 1212098, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Shining Rod
+  { item = 1222092, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Soul Shooter
+  { item = 1232092, min = 1, max = 1, prob = 4000 },  # Zakun' Poisonic Desperado
+  { item = 1242099, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Whip Blade
+  { item = 1252083, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Shining Stick
+  { item = 1302312, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Sword
+  { item = 1312182, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Axe
+  { item = 1322233, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Hammer
+  { item = 1332257, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Dagger
+  { item = 1342097, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Katara
+  { item = 1362118, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Cane
+  { item = 1372204, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Wand
+  { item = 1382242, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Staff
+  { item = 1402233, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Two-handed Sword
+  { item = 1412161, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Two-handed Axe
+  { item = 1422168, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Sledgehammer
+  { item = 1432197, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Spear
+  { item = 1442251, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Polearm
+  { item = 1452235, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Bow
+  { item = 1462222, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Crossbow
+  { item = 1472244, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Guards
+  { item = 1482199, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Knuckle
+  { item = 1492209, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Gun
+  { item = 1522121, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Dual Bowguns
+  { item = 1532127, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Hand Cannon
+  { item = 1542098, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Katana
+  { item = 1552099, min = 1, max = 1, prob = 4000 },  # Zakum's Poisonic Fan
+  { item = 2711000, min = 1, max = 1, prob = 10000 },  # Occult Cube
 ]
 
 [[mob]]

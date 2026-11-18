@@ -496,72 +496,6 @@ entries = [
 ]
 
 [[mob]]
-id = 8820001  # Pink Bean, level 180
-meso = { min = 1100000, max = 1200000, prob = 1000000 }
-entries = [
-  { item = 2870379, min = 1, max = 1, prob = 5000 },  # Pink Bean Familiar
-  { item = 2388043, min = 1, max = 1, prob = 10000 },  # Pink Bean
-  { item = 2431661, min = 1, max = 3, prob = 1000000 },  # Pink Bean's Soul Shard
-  { item = 1132272, min = 1, max = 1, prob = 50000 },  # Golden Clover Belt
-  { item = 1162025, min = 1, max = 1, prob = 50000 },  # Pink Holy Cup
-  { item = 1022232, min = 1, max = 1, prob = 5000 },  # Black Bean Mark
-  { item = 2000005, min = 1, max = 5, prob = 300000 },  # Power Elixir
-  { item = 2049401, min = 1, max = 1, prob = 30000 },  # Potential Scroll
-  { item = 2049400, min = 1, max = 1, prob = 10000 },  # Advanced Potential Scroll
-  { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
-  { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
-  { item = 2590006, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
-  { item = 2590007, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
-  { item = 2590014, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
-  { item = 2590008, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
-  { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
-  { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
-  { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
-]
-
-[[mob]]
-id = 8820007  # Mini Bean, level 150
-entries = [
-  { item = 2870380, min = 1, max = 1, prob = 5000 },  # Mini Bean Familiar
-  { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
-  { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
-  { item = 2590006, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
-  { item = 2590007, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
-  { item = 2590014, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
-  { item = 2590008, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
-  { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
-  { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
-  { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
-]
-
-[[mob]]
-id = 8820212  # Chaos Pink Bean, level 190 (the last of the 8820101 revive chain)
-meso = { min = 1500000, max = 1600000, prob = 1000000 }
-entries = [
-  { item = 2431661, min = 1, max = 3, prob = 1000000 },  # Pink Bean's Soul Shard
-  { item = 1003621, min = 1, max = 1, prob = 30000 },  # Chaos Pink Bean Hat
-  { item = 1052526, min = 1, max = 1, prob = 30000 },  # Chaos Pink Bean Suit
-  { item = 1003622, min = 1, max = 1, prob = 15000 },  # Black Bean Hat
-  { item = 1052527, min = 1, max = 1, prob = 15000 },  # Black Bean Suit
-  { item = 1132272, min = 1, max = 1, prob = 100000 },  # Golden Clover Belt
-  { item = 1162025, min = 1, max = 1, prob = 100000 },  # Pink Holy Cup
-  { item = 1022232, min = 1, max = 1, prob = 10000 },  # Black Bean Mark
-  { item = 4021010, min = 1, max = 3, prob = 200000 },  # Rock of Time
-  { item = 2000005, min = 1, max = 10, prob = 600000 },  # Power Elixir
-  { item = 2049401, min = 1, max = 1, prob = 50000 },  # Potential Scroll
-  { item = 2049400, min = 1, max = 1, prob = 20000 },  # Advanced Potential Scroll
-  { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
-  { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
-  { item = 2590006, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
-  { item = 2590007, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
-  { item = 2590014, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
-  { item = 2590008, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
-  { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
-  { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
-  { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
-]
-
-[[mob]]
 id = 8840001  # Demon Gargoyle, level 125
 entries = [
   { item = 2870474, min = 1, max = 1, prob = 1000 },  # Demon Gargoyle Familiar
@@ -2794,6 +2728,58 @@ entries = [
   { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
+  { item = 1004214, min = 1, max = 1, prob = 4000 },  # Necromancer Warrior Hat
+  { item = 1004215, min = 1, max = 1, prob = 4000 },  # Necromancer Magician Hat
+  { item = 1004216, min = 1, max = 1, prob = 4000 },  # Necromancer Sentinel Hat
+  { item = 1004217, min = 1, max = 1, prob = 4000 },  # Necromancer Chaser Hat
+  { item = 1004218, min = 1, max = 1, prob = 4000 },  # Necromancer Skipper Hat
+  { item = 1052784, min = 1, max = 1, prob = 4000 },  # Necromancer Warrior Suit
+  { item = 1052785, min = 1, max = 1, prob = 4000 },  # Necromancer Magician Suit
+  { item = 1052786, min = 1, max = 1, prob = 4000 },  # Necromancer Sentinel Suit
+  { item = 1052787, min = 1, max = 1, prob = 4000 },  # Necromancer Chaser Suit
+  { item = 1052788, min = 1, max = 1, prob = 4000 },  # Necromancer Skipper Suit
+  { item = 1072952, min = 1, max = 1, prob = 4000 },  # Necromancer Warrior Shoes
+  { item = 1072953, min = 1, max = 1, prob = 4000 },  # Necromancer Magician Shoes
+  { item = 1072954, min = 1, max = 1, prob = 4000 },  # Necromancer Sentinel Shoes
+  { item = 1072955, min = 1, max = 1, prob = 4000 },  # Necromancer Chaser Shoes
+  { item = 1072956, min = 1, max = 1, prob = 4000 },  # Necromancer Skipper Shoes
+  { item = 1082593, min = 1, max = 1, prob = 4000 },  # Necromancer Warrior Gloves
+  { item = 1082594, min = 1, max = 1, prob = 4000 },  # Necromancer Magician Gloves
+  { item = 1082595, min = 1, max = 1, prob = 4000 },  # Necromancer Sentinel Gloves
+  { item = 1082596, min = 1, max = 1, prob = 4000 },  # Necromancer Chaser Gloves
+  { item = 1082597, min = 1, max = 1, prob = 4000 },  # Necromancer Skipper Gloves
+  { item = 1212035, min = 1, max = 1, prob = 4000 },  # Necro Shining Rod
+  { item = 1222035, min = 1, max = 1, prob = 4000 },  # Necro Purple Dragon
+  { item = 1232035, min = 1, max = 1, prob = 4000 },  # Necro Grim Seeker
+  { item = 1242035, min = 1, max = 1, prob = 4000 },  # Necro Hefty Head
+  { item = 1252020, min = 1, max = 1, prob = 4000 },  # Necro Kitten Soul Scepter
+  { item = 1302213, min = 1, max = 1, prob = 4000 },  # Necro Terror
+  { item = 1312112, min = 1, max = 1, prob = 4000 },  # Necro Headsplitter
+  { item = 1322151, min = 1, max = 1, prob = 4000 },  # Necro Hammer
+  { item = 1332187, min = 1, max = 1, prob = 4000 },  # Necro Slayer
+  { item = 1332188, min = 1, max = 1, prob = 4000 },  # Necro Pescas
+  { item = 1342066, min = 1, max = 1, prob = 4000 },  # Necro Katara
+  { item = 1362061, min = 1, max = 1, prob = 4000 },  # Necro Jester
+  { item = 1372132, min = 1, max = 1, prob = 4000 },  # Necro Wand
+  { item = 1382159, min = 1, max = 1, prob = 4000 },  # Necro Rod
+  { item = 1402143, min = 1, max = 1, prob = 4000 },  # Necro Zweihander
+  { item = 1412100, min = 1, max = 1, prob = 4000 },  # Necro Giant Axe
+  { item = 1422103, min = 1, max = 1, prob = 4000 },  # Necro Maul
+  { item = 1432133, min = 1, max = 1, prob = 4000 },  # Necro Spear
+  { item = 1442171, min = 1, max = 1, prob = 4000 },  # Necro Polearm
+  { item = 1452163, min = 1, max = 1, prob = 4000 },  # Necro Longbow
+  { item = 1462153, min = 1, max = 1, prob = 4000 },  # Necro Crossbow
+  { item = 1472175, min = 1, max = 1, prob = 4000 },  # Necro Bloody Mist
+  { item = 1482136, min = 1, max = 1, prob = 4000 },  # Necro Wolf
+  { item = 1492136, min = 1, max = 1, prob = 4000 },  # Necro Eagle
+  { item = 1522067, min = 1, max = 1, prob = 4000 },  # Necro Dual Bowguns
+  { item = 1532071, min = 1, max = 1, prob = 4000 },  # Necro Oblivion
+  { item = 1542040, min = 1, max = 1, prob = 4000 },  # Necromancer's Blade
+  { item = 1552040, min = 1, max = 1, prob = 4000 },  # Necromancer's Fan
+  { item = 1162009, min = 1, max = 1, prob = 4000 },  # Stone of Eternal Life
+  { item = 2430690, min = 1, max = 1, prob = 10000 },  # [Pet Box] Blackheart
+  { item = 2711000, min = 1, max = 1, prob = 10000 },  # Occult Cube
+  { item = 2000004, min = 1, max = 1, prob = 10000 },  # Elixir
 ]
 
 [[mob]]
@@ -2809,6 +2795,59 @@ entries = [
   { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
+  { item = 1004214, min = 1, max = 1, prob = 4000 },  # Necromancer Warrior Hat
+  { item = 1004215, min = 1, max = 1, prob = 4000 },  # Necromancer Magician Hat
+  { item = 1004216, min = 1, max = 1, prob = 4000 },  # Necromancer Sentinel Hat
+  { item = 1004217, min = 1, max = 1, prob = 4000 },  # Necromancer Chaser Hat
+  { item = 1004218, min = 1, max = 1, prob = 4000 },  # Necromancer Skipper Hat
+  { item = 1052784, min = 1, max = 1, prob = 4000 },  # Necromancer Warrior Suit
+  { item = 1052785, min = 1, max = 1, prob = 4000 },  # Necromancer Magician Suit
+  { item = 1052786, min = 1, max = 1, prob = 4000 },  # Necromancer Sentinel Suit
+  { item = 1052787, min = 1, max = 1, prob = 4000 },  # Necromancer Chaser Suit
+  { item = 1052788, min = 1, max = 1, prob = 4000 },  # Necromancer Skipper Suit
+  { item = 1072952, min = 1, max = 1, prob = 4000 },  # Necromancer Warrior Shoes
+  { item = 1072953, min = 1, max = 1, prob = 4000 },  # Necromancer Magician Shoes
+  { item = 1072954, min = 1, max = 1, prob = 4000 },  # Necromancer Sentinel Shoes
+  { item = 1072955, min = 1, max = 1, prob = 4000 },  # Necromancer Chaser Shoes
+  { item = 1072956, min = 1, max = 1, prob = 4000 },  # Necromancer Skipper Shoes
+  { item = 1082593, min = 1, max = 1, prob = 4000 },  # Necromancer Warrior Gloves
+  { item = 1082594, min = 1, max = 1, prob = 4000 },  # Necromancer Magician Gloves
+  { item = 1082595, min = 1, max = 1, prob = 4000 },  # Necromancer Sentinel Gloves
+  { item = 1082596, min = 1, max = 1, prob = 4000 },  # Necromancer Chaser Gloves
+  { item = 1082597, min = 1, max = 1, prob = 4000 },  # Necromancer Skipper Gloves
+  { item = 1212035, min = 1, max = 1, prob = 4000 },  # Necro Shining Rod
+  { item = 1222035, min = 1, max = 1, prob = 4000 },  # Necro Purple Dragon
+  { item = 1232035, min = 1, max = 1, prob = 4000 },  # Necro Grim Seeker
+  { item = 1242035, min = 1, max = 1, prob = 4000 },  # Necro Hefty Head
+  { item = 1252020, min = 1, max = 1, prob = 4000 },  # Necro Kitten Soul Scepter
+  { item = 1302213, min = 1, max = 1, prob = 4000 },  # Necro Terror
+  { item = 1312112, min = 1, max = 1, prob = 4000 },  # Necro Headsplitter
+  { item = 1322151, min = 1, max = 1, prob = 4000 },  # Necro Hammer
+  { item = 1332187, min = 1, max = 1, prob = 4000 },  # Necro Slayer
+  { item = 1332188, min = 1, max = 1, prob = 4000 },  # Necro Pescas
+  { item = 1342066, min = 1, max = 1, prob = 4000 },  # Necro Katara
+  { item = 1362061, min = 1, max = 1, prob = 4000 },  # Necro Jester
+  { item = 1372132, min = 1, max = 1, prob = 4000 },  # Necro Wand
+  { item = 1382159, min = 1, max = 1, prob = 4000 },  # Necro Rod
+  { item = 1402143, min = 1, max = 1, prob = 4000 },  # Necro Zweihander
+  { item = 1412100, min = 1, max = 1, prob = 4000 },  # Necro Giant Axe
+  { item = 1422103, min = 1, max = 1, prob = 4000 },  # Necro Maul
+  { item = 1432133, min = 1, max = 1, prob = 4000 },  # Necro Spear
+  { item = 1442171, min = 1, max = 1, prob = 4000 },  # Necro Polearm
+  { item = 1452163, min = 1, max = 1, prob = 4000 },  # Necro Longbow
+  { item = 1462153, min = 1, max = 1, prob = 4000 },  # Necro Crossbow
+  { item = 1472175, min = 1, max = 1, prob = 4000 },  # Necro Bloody Mist
+  { item = 1482136, min = 1, max = 1, prob = 4000 },  # Necro Wolf
+  { item = 1492136, min = 1, max = 1, prob = 4000 },  # Necro Eagle
+  { item = 1522067, min = 1, max = 1, prob = 4000 },  # Necro Dual Bowguns
+  { item = 1532071, min = 1, max = 1, prob = 4000 },  # Necro Oblivion
+  { item = 1542040, min = 1, max = 1, prob = 4000 },  # Necromancer's Blade
+  { item = 1552040, min = 1, max = 1, prob = 4000 },  # Necromancer's Fan
+  { item = 1162009, min = 1, max = 1, prob = 4000 },  # Stone of Eternal Life
+  { item = 2430690, min = 1, max = 1, prob = 10000 },  # [Pet Box] Blackheart
+  { item = 2711000, min = 1, max = 1, prob = 10000 },  # Occult Cube
+  { item = 2000005, min = 1, max = 1, prob = 10000 },  # Power Elixir
+  { item = 1032136, min = 1, max = 1, prob = 4000 },  # Will o' the Wisps
 ]
 
 [[mob]]
