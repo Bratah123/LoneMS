@@ -50,6 +50,10 @@ struct RewardBoxWriteAttempt {
     Connection& connection, const RewardBoxRow& row,
     RewardBoxWriteAttempt& attempt);
 
+[[nodiscard]] Result<bool> StoreDojangRankingGift(Connection& connection,
+                                                  const RewardBoxRow& row,
+                                                  int32_t week, uint32_t place);
+
 // Puts a claimed row back with its sn. A row already there is left as is
 [[nodiscard]] Status RestoreRewardBoxItem(Connection& connection,
                                           const RewardBoxRow& row);

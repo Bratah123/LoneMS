@@ -22,6 +22,7 @@
 #include "command/command.h"
 #include "db/database.h"
 #include "db/pending_money_repository.h"
+#include "game/constants/dojang_constants.h"
 #include "game/constants/guild_constants.h"
 #include "game/evolving/evolving_system.h"
 #include "game/field/field.h"
@@ -45,6 +46,8 @@
 #include "net/packets/key_mapped/key_mapped_packet.h"
 #include "net/packets/user/user_packet.h"
 #include "net/packets/user/user_remote_packet.h"
+#include "net/packets/wvs_context/broadcast_packet.h"
+#include "net/packets/wvs_context/dojang_packet.h"
 #include "net/packets/wvs_context/guild_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "script/conversation.h"
@@ -62,6 +65,7 @@
 #include "user/user.h"
 #include "util/ascii.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "util/time.h"
 #include "world/channel.h"
 #include "world/friends/friend.h"
@@ -537,6 +541,9 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
       now,
       [&socket](const net::OutPacket& packet) { socket->SendPacket(packet); });
   party_service_.OnUserEnter(MakePartyCharacter(entered));
+  if (dojang_service_ != nullptr) {
+    dojang_service_->OnUserEnter(channel_.channel_id(), entered.character_id());
+  }
   if (guild_service_ != nullptr) {
     guild_service_->OnUserEnter(MakeGuildCharacter(entered));
   }
@@ -611,6 +618,9 @@ bool ChannelServer::MigrateUser(user::User& user, MigrationTicket ticket) {
   party_service_.OnUserMigrate(
       user.character_id(), cash_shop ? world::party::PartyMigration::kCashShop
                                      : world::party::PartyMigration::kChannel);
+  if (dojang_service_ != nullptr) {
+    dojang_service_->OnUserLeave(channel_.channel_id(), user.character_id());
+  }
   if (guild_service_ != nullptr) {
     guild_service_->OnUserMigrate(user.character_id(), cash_shop);
   }
@@ -771,6 +781,9 @@ void ChannelServer::LeaveGame(user::User& user) {
                               std::move(release));
   }
   party_service_.OnUserLeave(user.character_id());
+  if (dojang_service_ != nullptr) {
+    dojang_service_->OnUserLeave(channel_.channel_id(), user.character_id());
+  }
   if (guild_service_ != nullptr) {
     guild_service_->OnUserLeave(user.character_id());
   }
@@ -1016,6 +1029,80 @@ void ChannelServer::Deliver(const world::party::PartyDelivery& delivery) {
 void ChannelServer::set_guild_service(world::guild::GuildService& service) {
   guild_service_ = &service;
   service.RegisterChannel(channel_.channel_id(), *this);
+}
+
+void ChannelServer::set_dojang_service(
+    world::dojang::DojangRankingService& service) {
+  dojang_service_ = &service;
+  service.RegisterChannel(channel_.channel_id(), *this);
+}
+
+void ChannelServer::OnDojangRankingRequested(const user::User& user) {
+  if (dojang_service_ != nullptr) {
+    dojang_service_->ShowRanking(
+        channel_.channel_id(), user.character_id(),
+        user.character_data().character_stat().character_name);
+  }
+}
+
+void ChannelServer::OnDojangClear(const user::User& user,
+                                  const uint32_t seconds,
+                                  const int64_t cleared_at) {
+  if (dojang_service_ != nullptr) {
+    dojang_service_->ReportClear(
+        user.character_id(),
+        user.character_data().character_stat().character_name, seconds,
+        cleared_at);
+  }
+}
+
+void ChannelServer::OnDojangWeekReset() {
+  if (dojang_service_ != nullptr) {
+    dojang_service_->ForceReset();
+  }
+}
+
+void ChannelServer::PostDojangRanking(
+    const uint32_t character_id,
+    std::vector<world::dojang::DojangRanker> rows) {
+  asio::post(game_context_, [this, character_id, rows = std::move(rows)] {
+    if (const user::User* user = FindUser(character_id);
+        user != nullptr && user->state() == user::UserState::kInField) {
+      user->socket().SendPacket(
+          net::packets::wvs_context::DojangRankingResult(rows));
+    }
+  });
+}
+
+void ChannelServer::PostDojangWeekResult(const uint32_t character_id,
+                                         const int32_t week,
+                                         const uint32_t place) {
+  asio::post(game_context_, [this, character_id, week, place] {
+    user::User* user = FindUser(character_id);
+    if (user == nullptr || user->state() != user::UserState::kInField) {
+      return;
+    }
+    const auto& character = user->character_data();
+    const auto applied = util::ParseInt32(
+        character.GetQuestEx(game::constants::kDojangEntryRecord,
+                             game::constants::kDojangRankWeekKey));
+    if (applied.value_or(0) >= week ||
+        (place == 0 && util::ParseInt32(character.GetQuest(
+                                            game::constants::kDojangPlaceQuest))
+                               .value_or(0) == 0)) {
+      return;
+    }
+    user->SetQuestEx(game::constants::kDojangEntryRecord,
+                     game::constants::kDojangRankWeekKey, std::to_string(week));
+    user->SetQuestRecord(game::constants::kDojangPlaceQuest,
+                         std::to_string(place));
+  });
+}
+
+void ChannelServer::PostDojangNotice(std::string text) {
+  asio::post(game_context_, [this, text = std::move(text)] {
+    BroadcastToChannel(net::packets::wvs_context::BroadcastNotice(text));
+  });
 }
 
 void ChannelServer::set_friend_service(world::friends::FriendService& service) {

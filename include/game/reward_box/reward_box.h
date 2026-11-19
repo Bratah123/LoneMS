@@ -163,9 +163,17 @@ class RewardBox {
   void set_pending_claim(const uint32_t sn) { pending_claim_ = sn; }
   void clear_pending_claim() { pending_claim_.reset(); }
 
+  [[nodiscard]] bool dojang_gift_pending() const {
+    return dojang_gift_pending_;
+  }
+  void set_dojang_gift_pending(const bool pending) {
+    dojang_gift_pending_ = pending;
+  }
+
  private:
   std::vector<RewardBoxItem> items_;
   std::optional<uint32_t> pending_claim_;
+  bool dojang_gift_pending_ = false;
 };
 
 // When a new entry is listed, and the text the box shows with it
@@ -192,6 +200,12 @@ struct RewardBoxGrant {
                                                  const RewardBoxGrant& grant,
                                                  int64_t now);
 
+struct DojangRankingGift {
+  uint16_t quest_id = 0;
+  int32_t week = 0;
+  uint32_t place = 0;
+};
+
 // Stores a reward for a user and shows it. The user's channel sets one
 class RewardBoxGiver {
  public:
@@ -204,7 +218,8 @@ class RewardBoxGiver {
 
   // Why the reward is refused, nullopt once it is on its way to the box
   [[nodiscard]] virtual std::optional<std::string_view> Give(
-      user::User& user, RewardBoxItem item) = 0;
+      user::User& user, RewardBoxItem item,
+      std::optional<DojangRankingGift> ranking_gift) = 0;
 };
 
 }  // namespace lonems::game::reward_box

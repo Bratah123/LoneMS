@@ -17,6 +17,7 @@
 #include "server/migration/account_sessions.h"
 #include "server/migration/migration.h"
 #include "server/password_hasher.h"
+#include "world/dojang/dojang_ranking.h"
 #include "world/friends/friend_service.h"
 #include "world/guild/guild_service.h"
 #include "world/party/party_service.h"
@@ -47,6 +48,13 @@ class LoginServer : public net::PacketHandler {
   [[nodiscard]] AccountSessions& sessions() { return sessions_; }
   [[nodiscard]] MigrationRegistry& migrations() { return migrations_; }
   [[nodiscard]] world::party::PartyServices& parties() { return parties_; }
+  void set_dojang_services(world::dojang::DojangRankingServices& services) {
+    dojang_ = &services;
+  }
+  [[nodiscard]] world::dojang::DojangRankingService* FindDojangService(
+      uint8_t world_id) const {
+    return dojang_ == nullptr ? nullptr : dojang_->Find(world_id);
+  }
   // Before Start. Without it a deleted character stays in its guild
   void set_guild_services(world::guild::GuildServices& guilds) {
     guilds_ = &guilds;
@@ -82,6 +90,7 @@ class LoginServer : public net::PacketHandler {
   AccountSessions& sessions_;
   MigrationRegistry& migrations_;
   world::party::PartyServices& parties_;
+  world::dojang::DojangRankingServices* dojang_ = nullptr;
   world::guild::GuildServices* guilds_ = nullptr;
   world::friends::FriendServices* friends_ = nullptr;
   ClientTable<LoginClient> clients_;

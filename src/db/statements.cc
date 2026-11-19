@@ -440,6 +440,33 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
           "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
           "?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"},
+     {.id = StatementId::kSelectDojangWeekOffset,
+      .sql = "SELECT week_offset FROM dojang_worlds WHERE world_id = ?"},
+     {.id = StatementId::kUpsertDojangWeekOffset,
+      .sql = "INSERT INTO dojang_worlds (world_id, week_offset) VALUES (?, ?) "
+             "ON DUPLICATE KEY UPDATE week_offset = VALUES(week_offset)"},
+     {.id = StatementId::kSelectDojangRankings,
+      .sql = "SELECT r.week, r.character_id, c.name, r.best_seconds, "
+             "r.cleared_at, r.final_place FROM dojang_rankings r "
+             "JOIN characters c ON c.id = r.character_id "
+             "WHERE r.world_id = ? AND r.week BETWEEN ? AND ? "
+             "ORDER BY r.week, r.best_seconds, r.cleared_at, r.character_id"},
+     {.id = StatementId::kUpsertDojangRanking,
+      .sql = "INSERT INTO dojang_rankings "
+             "(world_id, week, character_id, best_seconds, cleared_at) "
+             "VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE "
+             "cleared_at = IF(VALUES(best_seconds) < best_seconds, "
+             "VALUES(cleared_at), cleared_at), "
+             "best_seconds = LEAST(best_seconds, VALUES(best_seconds))"},
+     {.id = StatementId::kFreezeDojangPlaces,
+      .sql = "UPDATE dojang_rankings r JOIN "
+             "(SELECT character_id, ROW_NUMBER() OVER "
+             "(ORDER BY best_seconds, cleared_at, character_id) AS place "
+             "FROM dojang_rankings WHERE world_id = ? AND week = ?) p "
+             "ON r.character_id = p.character_id SET r.final_place = p.place "
+             "WHERE r.world_id = ? AND r.week = ? AND r.final_place = 0"},
+     {.id = StatementId::kDeleteOldDojangRankings,
+      .sql = "DELETE FROM dojang_rankings WHERE world_id = ? AND week < ?"},
      {.id = StatementId::kSelectPartiesByWorld,
       .sql = "SELECT id, leader_id, appliable, name FROM parties WHERE "
              "world_id = ? ORDER BY id"},
@@ -749,6 +776,12 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
       .sql = "INSERT INTO reward_box_items (character_id, type, item_id, "
              "item_count, maple_point, meso, exp, date_start, date_end, "
              "description) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"},
+     {.id = StatementId::kSelectDojangGiftForUpdate,
+      .sql = "SELECT gift_claimed FROM dojang_rankings WHERE character_id = ? "
+             "AND week = ? AND final_place = ? FOR UPDATE"},
+     {.id = StatementId::kSetDojangGiftClaimed,
+      .sql = "UPDATE dojang_rankings SET gift_claimed = 1 WHERE character_id "
+             "= ? AND week = ?"},
      {.id = StatementId::kRestoreRewardBoxItem,
       .sql = "INSERT INTO reward_box_items (sn, character_id, type, item_id, "
              "item_count, maple_point, meso, exp, date_start, date_end, "

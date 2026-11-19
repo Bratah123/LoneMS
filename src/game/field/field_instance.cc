@@ -902,6 +902,9 @@ bool FieldInstance::QueuePartyQuestRequest(InstancePartyQuestRequest request) {
 }
 
 void FieldInstance::OnMemberLeaving(user::User& user) {
+  if (owner_ != nullptr) {
+    owner_->OnMemberLeaving(*this, user);
+  }
   if (party_quest_ != nullptr) {
     party_quest_->OnMemberLeaving(*this, user);
   }
@@ -962,6 +965,14 @@ void FieldInstance::QueueWarp(const InstanceWarp& warp) {
     return;
   }
   warps_.push_back(warp);
+}
+
+bool FieldInstance::HasPendingWarpTo(const uint32_t character_id,
+                                     const int32_t field_id) const {
+  return std::ranges::any_of(warps_, [&](const InstanceWarp& warp) {
+    return warp.inside && warp.field_id == field_id &&
+           (warp.character_id == 0 || warp.character_id == character_id);
+  });
 }
 
 void FieldInstance::Finish(const FieldInstanceEndReason reason) {
@@ -1143,7 +1154,19 @@ void FieldInstance::Close(Ending& ending, const FieldClock::time_point now) {
   }
   const TransferTarget exit = ExitTarget();
   for (user::User* user : users()) {
-    manager_->TransferUser(*user, exit, now);
+    if (config_.revive_on_close && user->dead()) {
+      TransferTarget revive = exit;
+      revive.revive = true;
+      user->Revive();
+      if (manager_->TransferUser(*user, revive, now) &&
+          user->field() != nullptr) {
+        user->socket().SendPacket(net::packets::user::UserRespawn(
+            user->character_id(),
+            net::packets::user::UserRespawnResult::kRevived));
+      }
+    } else {
+      manager_->TransferUser(*user, exit, now);
+    }
   }
   events_.clear();
   timers_.clear();

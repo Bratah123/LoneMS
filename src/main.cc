@@ -61,6 +61,7 @@
 #include "util/log.h"
 #include "util/time.h"
 #include "world/channel.h"
+#include "world/dojang/dojang_ranking.h"
 #include "world/friends/friend_service.h"
 #include "world/guild/guild_service.h"
 #include "world/party/party_service.h"
@@ -241,7 +242,10 @@ int Run() {
                                   std::to_underlying(world.world_id())));
   }
   world::guild::GuildServices guilds;
+  world::dojang::DojangRankingServices dojang;
   for (const world::World& world : worlds) {
+    dojang.Add(game_pool.Next(), database,
+               std::to_underlying(world.world_id()));
     static_cast<void>(guilds.Add(game_pool.Next(), database,
                                  std::to_underlying(world.world_id())));
   }
@@ -275,6 +279,7 @@ int Run() {
                                    password_hasher, worlds, sessions,
                                    migrations, parties);
   login_server.set_guild_services(guilds);
+  login_server.set_dojang_services(dojang);
   login_server.set_friend_services(friends);
   login_server.Start();
 
@@ -287,6 +292,8 @@ int Run() {
           database, *parties.Find(std::to_underlying(world.world_id())),
           scripts.snapshot));
       channel_servers.back()->set_shop_library(shop_library);
+      channel_servers.back()->set_dojang_service(
+          *dojang.Find(std::to_underlying(world.world_id())));
       channel_servers.back()->set_reward_library(reward_library);
       channel_servers.back()->set_field_data_library(field_data_library);
       channel_servers.back()->set_cash_shop_library(cash_shop_library);
@@ -342,6 +349,7 @@ int Run() {
   net::StartSendStatsLog(network_pool.Main(), server::kSendStatsLogInterval);
   parties.Start();
   guilds.Start();
+  dojang.Start();
   friends.Start();
   database.Start();
   password_hasher.Start();
@@ -372,6 +380,7 @@ int Run() {
                 chat_sessions, util::MillisSince(shutdown_started));
 
   do {
+    dojang.Drain();
     parties.Drain();
     guilds.Drain();
     friends.Drain();
@@ -379,6 +388,7 @@ int Run() {
     migrations.ExpireAll();
     database.WaitUntilIdle();
     game_pool.Fence();
+    dojang.Drain();
     parties.Drain();
     guilds.Drain();
     friends.Drain();

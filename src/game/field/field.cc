@@ -28,6 +28,7 @@
 #include "game/constants/boss_constants.h"
 #include "game/constants/combat_constants.h"
 #include "game/constants/companion_constants.h"
+#include "game/constants/dojang_constants.h"
 #include "game/constants/elite_mob_constants.h"
 #include "game/constants/familiar_constants.h"
 #include "game/constants/job/kanna_constants.h"
@@ -37,6 +38,8 @@
 #include "game/constants/soul_weapon_constants.h"
 #include "game/evolving/evolving_system.h"
 #include "game/familiar/familiar.h"
+#include "game/field/dojang/dojang.h"
+#include "game/field/dojang/dojang_skill.h"
 #include "game/field/field_config.h"
 #include "game/field/field_data.h"
 #include "game/field/field_state.h"
@@ -1160,6 +1163,12 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
     }
   }
 
+  const bool dojang =
+      field_template().field_type() == constants::kDojangFieldType;
+  const bool bamboo = dojang && IsDojangBambooRain(request.skill_id);
+  if (bamboo && !SpendDojangEnergy(user, true)) {
+    return std::nullopt;
+  }
   std::array<skill::SkillEventData::AttackDamagingTarget,
              combat::kMaxAttackTargets>
       damaging_targets{};
@@ -1235,6 +1244,15 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
         .y = hit_y};
     if (damage.killed && user.field() != this) {
       break;
+    }
+  }
+  if (dojang && !bamboo && user.field() == this) {
+    for (const combat::AttackTargetResult& hit : result.target_list()) {
+      if (hit.damage > 0 &&
+          AddDojangBossEnergy(user, hit.mob_id,
+                              constants::kDojangEnergyPerAttack)) {
+        break;
+      }
     }
   }
   if (!request.area_dot) {
@@ -2563,6 +2581,16 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
                                 reflected);
   }
   if (hit.by_mob() && relay && user.field() == this) {
+    if (field_template().field_type() == constants::kDojangFieldType &&
+        !user.dead() &&
+        (replay.verdict == combat::HitReplayVerdict::kMatched ||
+         replay.verdict == combat::HitReplayVerdict::kReduced)) {
+      if (const mob::Mob* attacker = mob_pool_.Find(hit.mob_id);
+          attacker != nullptr && !attacker->dead() &&
+          attacker->template_id() == hit.template_id) {
+        AddDojangBossEnergy(user, hit.mob_id, constants::kDojangEnergyPerHit);
+      }
+    }
     RunSummonedAllyHits(
         user, hit.mob_id,
         static_cast<int32_t>(std::min<int64_t>(hit.damage, max_damage)));
@@ -3551,6 +3579,7 @@ size_t Field::DropRewards(const wz::MobTemplate& mob, const int16_t x,
       }
     }
     drop.source_id = source_id;
+    drop.from_mob = true;
     const DropPoint end = GetDropEndPoint(
         *field_template_, x, y,
         x + ((2 * i - (count - 1)) * constants::kDropSpacing / 2));
@@ -3784,6 +3813,7 @@ std::optional<ObjectId> Field::SpawnMobDrop(const user::User& user,
   drop.owner_id = user.character_id();
   drop.own_type = DropOwnType::kUser;
   drop.source_id = mob_id;
+  drop.from_mob = true;
   const DropPoint end =
       GetDropEndPoint(*field_template_, mob->x(), mob->y(), mob->x());
   drop.x = end.x;
@@ -4232,11 +4262,34 @@ std::optional<int32_t> Field::CollectDrop(
     return std::nullopt;
   }
   // spec/runOnPickup: the item runs its script and is never carried
-  if (const wz::ItemTemplate* run = wz::ItemInfo::Get().GetItem(item_id);
-      run != nullptr && run->spec_run_on_pickup() != 0) {
+  const wz::ItemTemplate* pickup = wz::ItemInfo::Get().GetItem(item_id);
+  if (pickup != nullptr && pickup->spec_run_on_pickup() != 0) {
     remove();
     user.PickUpScriptItem(item_id, by_user);
     return item_id;
+  }
+  if (pickup != nullptr && pickup->spec_consume_on_pickup() != 0 &&
+      constants::IsDojangPotion(item_id) && GetDojangMode(user).has_value()) {
+    const auto now = FieldClock::now();
+    const uint32_t source_id = drop.from_mob ? drop.source_id : kNoDropSource;
+    if (!user.ApplyStatChangeItemEffect(item_id, now)) {
+      if (by_user) {
+        user.RefusePickUp(std::nullopt);
+      }
+      return std::nullopt;
+    }
+    remove();
+    if (pickup->spec_party() != 0 && user.party_members().party_id != 0) {
+      for (user::User* member : user_pool_.users()) {
+        if (member != &user && !member->dead() &&
+            member->party_members().party_id == user.party_members().party_id) {
+          member->ApplyStatChangeItemEffect(item_id, now);
+        }
+      }
+    }
+    CountDojangBonusItem(user, source_id);
+    user.PickUpScriptItem(item_id, by_user);
+    return std::nullopt;
   }
   item::ItemSlot item = *drop.item;
   if (drop.period_minutes != 0) {

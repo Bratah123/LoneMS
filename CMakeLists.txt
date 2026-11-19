@@ -731,6 +731,11 @@ add_library(lonems_core OBJECT
     src/wz/soul_collection_info.cc
     src/wz/string_info.cc
     src/wz/wz_package.cc
+    src/db/dojang_ranking_repository.cc
+    src/game/field/dojang/dojang.cc
+    src/game/field/dojang/dojang_skill.cc
+    src/net/packets/wvs_context/dojang_packet.cc
+    src/world/dojang/dojang_ranking.cc
 )
 target_include_directories(lonems_core PUBLIC include)
 target_link_libraries(lonems_core PUBLIC asio mariadb argon2 Luau.VM Luau.Compiler)

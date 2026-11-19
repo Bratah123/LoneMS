@@ -19,6 +19,7 @@
 
 #include "game/boss/boss_entry.h"
 #include "game/character/timed_record.h"
+#include "game/field/dojang/dojang.h"
 #include "game/field/field.h"
 #include "game/field/field_instance.h"
 #include "game/field/field_manager.h"
@@ -207,6 +208,16 @@ std::string DescribeEndAction(const script::EndAction& action) {
   if (const auto* event = std::get_if<script::EventStartAction>(&action)) {
     return std::format("startEvent({})", event->name);
   }
+  if (const auto* enter = std::get_if<script::EnterDojangAction>(&action)) {
+    return std::format("enterDojang({})",
+                       game::field::DojangModeName(enter->mode));
+  }
+  if (std::holds_alternative<script::LeaveDojangAction>(action)) {
+    return "leaveDojang";
+  }
+  if (std::holds_alternative<script::DojangNextFloorAction>(action)) {
+    return "dojangNextFloor";
+  }
   return "unknown";
 }
 
@@ -268,6 +279,19 @@ void RunEndAction(ChannelServer& server, user::User& user,
                  std::get_if<script::EventStartAction>(&action)) {
     std::ignore = StartEvent(server, user, event->name, event->field_id,
                              event->with_party);
+  } else if (const auto* enter =
+                 std::get_if<script::EnterDojangAction>(&action)) {
+    if (const auto refusal = game::field::EnterDojang(server.field_manager(),
+                                                      user, enter->mode)) {
+      user.socket().SendPacket(net::packets::user::UserChatMsg(
+          net::packets::user::ChatLogType::kSystem, *refusal));
+    }
+  } else if (std::holds_alternative<script::LeaveDojangAction>(action)) {
+    game::field::LeaveDojang(user);
+  } else if (std::holds_alternative<script::DojangNextFloorAction>(action) &&
+             !game::field::DojangNextFloor(user)) {
+    user.socket().SendPacket(net::packets::field::TransferFieldReqIgnored(
+        net::packets::field::TransferFieldReqIgnoredCode::kPortalClosed));
   }
 }
 

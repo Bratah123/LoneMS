@@ -4,17 +4,22 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <string_view>
 #include <utility>
 
 #include "game/character/character_data.h"
+#include "game/constants/dojang_constants.h"
 #include "game/field/field.h"
+#include "game/inventory/inventory_change.h"
 #include "game/quest/quest_demand.h"
+#include "game/reward_box/reward_box.h"
 #include "script/binding/binding.h"
 #include "script/binding/quest.h"
 #include "script/binding/user.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "util/time.h"
 #include "wz/p_quest_info.h"
 #include "wz/quest_info.h"
@@ -131,6 +136,76 @@ LONEMS_SCRIPT_METHOD(Quest, start,
 LONEMS_SCRIPT_METHOD(Quest, complete,
                      "(self, npc: number?, selection: number?) -> boolean") {
   return args.Return(RunAct(self, args, false, false));
+}
+
+LONEMS_SCRIPT_METHOD(
+    Quest, claimDojangGift,
+    "(self, itemId: number, count: number, periodDays: number?) -> boolean") {
+  const int32_t item_id = args.CheckInt(1);
+  const int32_t count = args.CheckInt(2);
+  const int32_t days = args.OptInt(3, 0);
+  const int64_t now = util::NowUnixMillis();
+  constexpr int64_t kLastItemExpiry =
+      util::FileTimeToUnixMillis(std::numeric_limits<int64_t>::max());
+  if (count <= 0 || !std::in_range<int16_t>(count) || days < 0 ||
+      days > (kLastItemExpiry - now) / util::kMillisPerDay) {
+    return args.Return(false);
+  }
+  auto& player = ConversationUser(args.state());
+  const auto& quest = CheckQuest(self, args.state());
+  const auto& demand = quest.start_demand();
+  const auto& character = player.character_data();
+  if (!game::quest::CheckStartDemand(
+          quest,
+          {.character = character,
+           .npc_template_id = demand.npc(),
+           .field_id =
+               player.field() == nullptr ? 0 : player.field()->field_id(),
+           .now = now,
+           .temporary_stats = &player.temporary_stats()})) {
+    return args.Return(false);
+  }
+  if (demand.info_number() == game::constants::kDojangPlaceQuest) {
+    const auto place = util::ParseInt32(
+        character.GetQuest(game::constants::kDojangPlaceQuest));
+    const auto week = util::ParseInt32(
+        character.GetQuestEx(game::constants::kDojangEntryRecord,
+                             game::constants::kDojangRankWeekKey));
+    if (!place || *place <= 0 || !week || days != 0) {
+      return args.Return(false);
+    }
+    game::reward_box::RewardBoxGrant grant;
+    grant.title = "Mu Lung Dojo";
+    grant.description = "Weekly Ranked Mode reward";
+    const game::reward_box::DojangRankingGift gift{
+        .quest_id = self.quest_id,
+        .week = *week,
+        .place = static_cast<uint32_t>(*place)};
+    return args.Return(!player.GiveRewardBox(
+        game::reward_box::MakeGameItemReward(item_id, count, grant, now),
+        gift));
+  }
+  if (demand.info_number() != game::constants::kDojangHardGradeRecord ||
+      demand.info_ex.size() != 1) {
+    return args.Return(false);
+  }
+  game::inventory::PlanBuilder builder(character);
+  builder.Add(item_id, count, days == 0 ? 0 : now + days * util::kMillisPerDay);
+  auto change = builder.Finish(player.available_item_sns());
+  if (!change) {
+    return args.Return(false);
+  }
+  const user::QuestRequest request{.npc_template_id = demand.npc()};
+  if (player.StartQuest(quest, request, now).result !=
+          user::QuestActResult::kDone ||
+      player.CompleteQuest(quest, request, now).result !=
+          user::QuestActResult::kDone) {
+    return args.Return(false);
+  }
+  player.ApplyInventoryChange(*change, false);
+  player.SetQuestEx(game::constants::kDojangHardGradeRecord,
+                    demand.info_ex.front().ex_variable, "");
+  return args.Return(true);
 }
 
 // Skips the demand, but never restarts a completed quest outside its repeat

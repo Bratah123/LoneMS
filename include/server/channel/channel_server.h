@@ -39,6 +39,7 @@
 #include "user/user.h"
 #include "user/world_notifier.h"
 #include "world/channel.h"
+#include "world/dojang/dojang_ranking.h"
 #include "world/friends/friend.h"
 #include "world/friends/friend_service.h"
 #include "world/guild/guild_service.h"
@@ -69,6 +70,7 @@ enum class TransferChannelResult : uint8_t {
 class ChannelServer : public net::PacketHandler,
                       public world::party::PartyMailbox,
                       public world::guild::GuildMailbox,
+                      public world::dojang::DojangRankingMailbox,
                       public world::friends::FriendMailbox,
                       public ChatHome,
                       public user::WorldNotifier {
@@ -107,6 +109,16 @@ class ChannelServer : public net::PacketHandler,
   void OnGuildNameChangeRequested(const user::User& user,
                                   std::string name) override;
   void OnGuildRankingRequested(const user::User& user) override;
+  void OnDojangRankingRequested(const user::User& user) override;
+  void OnDojangClear(const user::User& user, uint32_t seconds,
+                     int64_t cleared_at) override;
+  void OnDojangWeekReset() override;
+  void PostDojangRanking(
+      uint32_t character_id,
+      std::vector<world::dojang::DojangRanker> rows) override;
+  void PostDojangWeekResult(uint32_t character_id, int32_t week,
+                            uint32_t place) override;
+  void PostDojangNotice(std::string text) override;
   void OnAllianceCreateRequested(
       const user::User& user, uint32_t partner_id, std::string name,
       std::shared_ptr<user::CharacterSnapshot> snapshot) override;
@@ -161,6 +173,7 @@ class ChannelServer : public net::PacketHandler,
   }
   // Before Start. Without it the channel has no guilds
   void set_guild_service(world::guild::GuildService& service);
+  void set_dojang_service(world::dojang::DojangRankingService& service);
   [[nodiscard]] world::guild::GuildCharacter MakeGuildCharacter(
       const user::User& user) const;
   // nullptr when friends are off for this channel
@@ -285,6 +298,7 @@ class ChannelServer : public net::PacketHandler,
   CashShopLibrary* cash_shop_library_ = nullptr;
   ScriptReloader* script_reloader_ = nullptr;
   world::guild::GuildService* guild_service_ = nullptr;
+  world::dojang::DojangRankingService* dojang_service_ = nullptr;
   world::friends::FriendService* friend_service_ = nullptr;
   ChatServer* chat_server_ = nullptr;
   std::vector<ChannelServer*> world_channels_;

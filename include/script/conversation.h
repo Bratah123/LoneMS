@@ -27,6 +27,7 @@ class User;
 
 namespace lonems::game::field {
 class FieldInstance;
+enum class DojangMode : uint8_t;
 }  // namespace lonems::game::field
 
 namespace lonems::script {
@@ -74,9 +75,17 @@ struct EventStartAction {
   bool with_party = false;
 };
 
+struct EnterDojangAction {
+  game::field::DojangMode mode;
+};
+
+struct LeaveDojangAction {};
+struct DojangNextFloorAction {};
+
 using EndAction =
     std::variant<WarpAction, OpenShopAction, OpenTrunkAction,
-                 OpenStoreBankAction, NpcTalkAction, EventStartAction>;
+                 OpenStoreBankAction, NpcTalkAction, EventStartAction,
+                 EnterDojangAction, LeaveDojangAction, DojangNextFloorAction>;
 
 using ConversationSink = std::move_only_function<void(const net::OutPacket&)>;
 struct ConversationEnd {

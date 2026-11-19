@@ -42,7 +42,8 @@ class ChannelRewardBoxGiver final : public game::reward_box::RewardBoxGiver {
   explicit ChannelRewardBoxGiver(ChannelServer& server) : server_(server) {}
 
   [[nodiscard]] std::optional<std::string_view> Give(
-      user::User& user, game::reward_box::RewardBoxItem item) override;
+      user::User& user, game::reward_box::RewardBoxItem item,
+      std::optional<game::reward_box::DojangRankingGift> ranking_gift) override;
 
  private:
   ChannelServer& server_;

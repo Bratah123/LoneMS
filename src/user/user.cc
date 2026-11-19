@@ -5524,11 +5524,12 @@ size_t User::available_item_sns() const {
 }
 
 std::optional<std::string_view> User::GiveRewardBox(
-    game::reward_box::RewardBoxItem item) {
+    game::reward_box::RewardBoxItem item,
+    const std::optional<game::reward_box::DojangRankingGift> ranking_gift) {
   if (reward_box_giver_ == nullptr) {
     return "the user is not on a channel";
   }
-  return reward_box_giver_->Give(*this, std::move(item));
+  return reward_box_giver_->Give(*this, std::move(item), ranking_gift);
 }
 
 std::optional<int64_t> User::PlaceCashItem(
@@ -13492,6 +13493,14 @@ bool User::ShowGuildRanking() const {
     return false;
   }
   world_notifier_->OnGuildRankingRequested(*this);
+  return true;
+}
+
+bool User::ShowDojangRanking() const {
+  if (world_notifier_ == nullptr) {
+    return false;
+  }
+  world_notifier_->OnDojangRankingRequested(*this);
   return true;
 }
 

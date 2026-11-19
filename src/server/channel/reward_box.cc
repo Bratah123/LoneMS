@@ -18,18 +18,23 @@
 #include "db/reward_box_repository.h"
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
+#include "game/constants/dojang_constants.h"
 #include "game/constants/level_constants.h"
 #include "game/constants/reward_box_constants.h"
 #include "game/item/item.h"
+#include "game/quest/quest_demand.h"
 #include "game/reward_box/reward_box.h"
 #include "net/packet_handler.h"
+#include "net/packets/wvs_context/broadcast_packet.h"
 #include "net/packets/wvs_context/reward_box_packet.h"
 #include "server/channel/channel_server.h"
 #include "user/character_save.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "util/time.h"
 #include "wz/item_info.h"
+#include "wz/quest_info.h"
 
 namespace lonems::server {
 
@@ -44,7 +49,7 @@ db::RewardBoxRow ToRow(const RewardBoxItem& item, const uint32_t character_id) {
   db::RewardBoxRow row;
   row.sn = item.sn;
   row.character_id = character_id;
-  row.type = static_cast<uint8_t>(item.type);
+  row.type = std::to_underlying(item.type);
   row.item_id = item.item_id;
   row.item_count = item.count;
   row.maple_point = item.maple_point;
@@ -387,11 +392,76 @@ void GiveRewardBox(ChannelServer& server, user::User& user,
       });
 }
 
+namespace {
+
+void DeliverDojangGift(ChannelServer& server, user::User& user,
+                       const RewardBoxItem& item,
+                       const game::reward_box::DojangRankingGift gift) {
+  const auto row = ToRow(item, user.character_id());
+  user.mutable_reward_box().set_dojang_gift_pending(true);
+  server.database().Run(
+      row.character_id, server.game_context().get_executor(),
+      [row, gift](db::Connection& connection) {
+        return db::StoreDojangRankingGift(connection, row, gift.week,
+                                          gift.place);
+      },
+      [&server, gift, weak = user.weak_from_this(),
+       character_id = row.character_id](const db::Result<bool>& stored) {
+        if (!stored) {
+          util::LogError("[Dojang] Ranked gift for {} failed: {}", character_id,
+                         stored.error().message);
+        }
+        net::RunForClient(server.name(), weak, [&](user::User& receiver) {
+          receiver.mutable_reward_box().set_dojang_gift_pending(false);
+          if (!CanReceive(receiver)) {
+            return;
+          }
+          if (!stored || !*stored) {
+            receiver.socket().SendPacket(
+                packets::BroadcastNotice("The Mu Lung Dojo gift could not be "
+                                         "delivered. Please try again."));
+            return;
+          }
+          LoadRewardBox(server, receiver);
+          const auto& data = receiver.character_data();
+          const auto week = util::ParseInt32(
+              data.GetQuestEx(game::constants::kDojangEntryRecord,
+                              game::constants::kDojangRankWeekKey));
+          const auto* quest = wz::QuestInfo::Get().GetQuest(gift.quest_id);
+          const int64_t now = util::NowUnixMillis();
+          if (week != gift.week || quest == nullptr ||
+              !game::quest::CanStartAgain(*quest, data, now)) {
+            return;
+          }
+          const user::QuestRequest request{.npc_template_id =
+                                               quest->start_demand().npc()};
+          if (receiver.StartQuest(*quest, request, now).result !=
+                  user::QuestActResult::kDone ||
+              receiver.CompleteQuest(*quest, request, now).result !=
+                  user::QuestActResult::kDone) {
+            return;
+          }
+          receiver.socket().SendPacket(packets::BroadcastNotice(
+              "A gift has arrived from Mu Lung Dojo."));
+        });
+      });
+}
+
+}  // namespace
+
 std::optional<std::string_view> ChannelRewardBoxGiver::Give(
-    user::User& user, RewardBoxItem item) {
+    user::User& user, RewardBoxItem item,
+    const std::optional<game::reward_box::DojangRankingGift> ranking_gift) {
   if (const std::optional<std::string_view> error = CheckRewardBoxItem(item);
       error) {
     return error;
+  }
+  if (ranking_gift) {
+    if (user.reward_box().dojang_gift_pending()) {
+      return "a Mu Lung Dojo gift is already being delivered";
+    }
+    DeliverDojangGift(server_, user, item, *ranking_gift);
+    return std::nullopt;
   }
   GiveRewardBox(server_, user, std::move(item));
   return std::nullopt;

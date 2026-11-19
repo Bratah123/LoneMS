@@ -29,6 +29,19 @@ Result<bool> RewardBoxItemExists(Connection& connection, const uint32_t sn) {
   return rows->Next(found_sn);
 }
 
+Result<uint32_t> InsertRewardBoxRow(Connection& connection,
+                                    const RewardBoxRow& row) {
+  Statement& insert = connection.statement(StatementId::kInsertRewardBoxItem);
+  if (auto status =
+          insert.Execute(row.character_id, row.type, row.item_id,
+                         row.item_count, row.maple_point, row.meso, row.exp,
+                         row.date_start, row.date_end, row.description);
+      !status) {
+    return std::unexpected(std::move(status.error()));
+  }
+  return static_cast<uint32_t>(insert.insert_id());
+}
+
 }  // namespace
 
 Result<std::vector<RewardBoxRow>> LoadRewardBox(Connection& connection,
@@ -74,16 +87,39 @@ Result<uint32_t> InsertRewardBoxItem(Connection& connection,
   }
   // The sn is known before COMMIT, so a retry can tell whether it landed
   return connection.Transaction([&] -> Result<uint32_t> {
-    Statement& insert = connection.statement(StatementId::kInsertRewardBoxItem);
-    if (auto status =
-            insert.Execute(row.character_id, row.type, row.item_id,
-                           row.item_count, row.maple_point, row.meso, row.exp,
-                           row.date_start, row.date_end, row.description);
+    auto sn = InsertRewardBoxRow(connection, row);
+    if (sn) {
+      attempt.inserted_sn = *sn;
+    }
+    return sn;
+  });
+}
+
+Result<bool> StoreDojangRankingGift(Connection& connection,
+                                    const RewardBoxRow& row, const int32_t week,
+                                    const uint32_t place) {
+  return connection.Transaction([&] -> Result<bool> {
+    {
+      auto rows = connection.statement(StatementId::kSelectDojangGiftForUpdate)
+                      .Query(row.character_id, week, place);
+      if (!rows) {
+        return std::unexpected(std::move(rows.error()));
+      }
+      uint8_t claimed = 0;
+      auto found = rows->Next(claimed);
+      if (!found || !*found || claimed != 0) {
+        return found;
+      }
+    }
+    if (auto sn = InsertRewardBoxRow(connection, row); !sn) {
+      return std::unexpected(std::move(sn.error()));
+    }
+    if (auto status = connection.statement(StatementId::kSetDojangGiftClaimed)
+                          .Execute(row.character_id, week);
         !status) {
       return std::unexpected(std::move(status.error()));
     }
-    attempt.inserted_sn = static_cast<uint32_t>(insert.insert_id());
-    return *attempt.inserted_sn;
+    return true;
   });
 }
 

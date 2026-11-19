@@ -126,14 +126,13 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserPortalScriptRequest) {
   }
   client.socket().SendPacket(net::packets::wvs_context::SetExclRequestSent());
   const game::field::Field* field = client.field();
-  if (field == nullptr) {
+  if (field == nullptr || field_key != client.field_key()) {
     return;
   }
-  if (field_key == client.field_key() &&
-      game::field::TakePartyQuestPortal(client, portal_name,
+  if (game::field::TakePartyQuestPortal(client, portal_name,
                                         server.field_manager(),
                                         game::field::FieldClock::now()) ==
-          game::field::PartyQuestPortalResult::kAnswered) {
+      game::field::PartyQuestPortalResult::kAnswered) {
     return;
   }
   const wz::Portal* portal =

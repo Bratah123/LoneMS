@@ -27,6 +27,12 @@ OutPacket BroadcastMsg(const BroadcastMsgType type) {
 
 }  // namespace
 
+OutPacket BroadcastNotice(const std::string_view text) {
+  OutPacket packet = BroadcastMsg(BroadcastMsgType::kNotice);
+  packet.EncodeStr(text);
+  return packet;
+}
+
 OutPacket SpeakerChannel(const std::string_view speaker,
                          const std::string_view text) {
   OutPacket packet = BroadcastMsg(BroadcastMsgType::kSpeakerChannel);

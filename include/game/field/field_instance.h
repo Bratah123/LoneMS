@@ -155,6 +155,7 @@ class FieldInstanceOwner {
                        int32_t field_id) = 0;
   virtual void OnLeave(FieldInstance& instance, uint32_t character_id,
                        int32_t field_id) = 0;
+  virtual void OnMemberLeaving(FieldInstance&, user::User&) {}
   virtual void OnMobDie(FieldInstance& instance,
                         const InstanceMobDied& mob) = 0;
   virtual void OnTimer(FieldInstance& instance, std::string_view name) = 0;
@@ -200,6 +201,7 @@ struct FieldInstanceConfig {
   uint8_t return_portal = 0;
   std::optional<std::chrono::seconds> time_limit;
   bool show_clock = false;
+  bool revive_on_close = false;
   // Logs only: the event script name, or the command that made it
   std::string name;
   const boss::BossEntryGroup* boss_entry = nullptr;
@@ -324,6 +326,8 @@ class FieldInstance {
   // No deadline, and the shown clocks go
   void ClearTimeLimit();
   void QueueWarp(const InstanceWarp& warp);
+  [[nodiscard]] bool HasPendingWarpTo(uint32_t character_id,
+                                      int32_t field_id) const;
   // The first call wins, later ones change nothing
   void Finish(FieldInstanceEndReason reason);
 

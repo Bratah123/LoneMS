@@ -36,6 +36,9 @@ class WorldNotifier {
   virtual void OnGuildNameChangeRequested(const User& user,
                                           std::string name) = 0;
   virtual void OnGuildRankingRequested(const User& user) = 0;
+  virtual void OnDojangRankingRequested(const User&) {}
+  virtual void OnDojangClear(const User&, uint32_t, int64_t) {}
+  virtual void OnDojangWeekReset() {}
   // The alliance NPC. A fee is in snapshot, refunded when it is not used
   virtual void OnAllianceCreateRequested(
       const User& user, uint32_t partner_id, std::string name,

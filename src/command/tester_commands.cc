@@ -24,6 +24,7 @@
 #include "game/constants/boss_entry_constants.h"
 #include "game/constants/core_aura_constants.h"
 #include "game/constants/timed_record_constants.h"
+#include "game/field/dojang/dojang.h"
 #include "game/field/field.h"
 #include "game/field/pool/rune_stone_pool.h"
 #include "game/field/pool/user_pool.h"
@@ -44,6 +45,7 @@
 #include "net/packets/user/user_packet.h"
 #include "server/channel/channel_server.h"
 #include "user/user.h"
+#include "user/world_notifier.h"
 #include "util/ascii.h"
 #include "util/rng.h"
 #include "util/time.h"
@@ -807,6 +809,56 @@ LONEMS_COMMAND("timedrecord", kTester,
   }
   context.Reply("{} ({}) = {}.", args[1], TimedRecordCommandPeriodName(*period),
                 *value);
+}
+
+LONEMS_COMMAND(
+    "dojang", kTester,
+    "mode <normal|hard|ranked> | floor <n> | energy <n> | clear | week",
+    "Starts or advances a Dojo run, or resets this world's rankings.") {
+  const std::span<const std::string_view> args = context.args();
+  user::User& user = context.user();
+  if (args.size() == 1 && args.front() == "week") {
+    if (user.world_notifier() == nullptr) {
+      context.Reply("The ranking service is unavailable.");
+      return;
+    }
+    user.world_notifier()->OnDojangWeekReset();
+    context.Reply("Requested the weekly Dojo ranking reset.");
+    return;
+  }
+  if (args.size() == 1 && args.front() == "clear") {
+    context.Reply(game::field::ClearDojangFloor(user)
+                      ? "Cleared the floor."
+                      : "There is no active Dojo boss to clear.");
+    return;
+  }
+  if (args.size() == 2 && args.front() == "mode") {
+    if (const auto mode = game::field::ParseDojangMode(args[1])) {
+      const auto refusal = game::field::EnterDojang(
+          context.server().field_manager(), user, *mode, true);
+      context.Reply(refusal.value_or("Entered the Dojo."));
+      return;
+    }
+  }
+  if (args.size() == 2 &&
+      (args.front() == "floor" || args.front() == "energy")) {
+    if (const auto value = ParseNumber<int32_t>(args[1])) {
+      if (args.front() == "floor") {
+        context.Reply(game::field::SetDojangFloor(user, *value)
+                          ? "Moved to the requested Dojo floor."
+                          : "Choose a floor in your active Dojo run.");
+      } else {
+        context.Reply(
+            game::field::SetDojangEnergy(user, *value)
+                ? "Set your Dojo energy."
+                : "Choose energy from 0 to 10000 in an active Dojo run.");
+      }
+      return;
+    }
+  }
+  context.Reply(
+      "Usage: !dojang mode <normal|hard|ranked> | floor <n> | energy <n> | "
+      "clear | week");
 }
 
 }  // namespace lonems::command

@@ -41,6 +41,24 @@ OutPacket SetExclRequestSent() {
   return OutPacket(opcode::Server::kSetExclRequestSent);
 }
 
+// CWvsContext::OnSessionValue 0x16A6E80
+OutPacket SessionValue(const std::string_view key,
+                       const std::string_view value) {
+  OutPacket packet(opcode::Server::kSessionValue);
+  packet.EncodeStr(key);
+  packet.EncodeStr(value);
+  return packet;
+}
+
+// CWvsContext::OnFieldSetVariable 0x1687650
+OutPacket FieldSetVariable(const std::string_view key,
+                           const std::string_view value) {
+  OutPacket packet(opcode::Server::kFieldSetVariable);
+  packet.EncodeStr(key);
+  packet.EncodeStr(value);
+  return packet;
+}
+
 OutPacket DressUpInfoModified(const game::character::DressUpInfo& info) {
   OutPacket packet(opcode::Server::kDressUpInfoModified);
   info.Encode(packet);
@@ -82,7 +100,7 @@ OutPacket BridleMobCatchFail(const BridleMobCatchResult result,
 
 OutPacket GivePopularityFailed(const GivePopularityFailType type) {
   OutPacket packet(opcode::Server::kGivePopularityResult);
-  packet.Encode1(static_cast<uint8_t>(type));
+  packet.Encode1(std::to_underlying(type));
   return packet;
 }
 
@@ -113,7 +131,7 @@ OutPacket MapTransferResult(const MapTransferResultType type) {
   // OnMapTransferResult 0x16DFAE2 reads the list byte and shows no use for it
   constexpr uint8_t kNoMapTransferList = 0;
   OutPacket packet(opcode::Server::kMapTransferResult);
-  packet.Encode1(static_cast<uint8_t>(type));
+  packet.Encode1(std::to_underlying(type));
   packet.Encode1(kNoMapTransferList);
   return packet;
 }
@@ -122,7 +140,7 @@ OutPacket MapTransferListResult(
     const MapTransferResultType type, const uint8_t client_type,
     const uint8_t list, const game::character::CharacterRecords& records) {
   OutPacket packet(opcode::Server::kMapTransferResult);
-  packet.Encode1(static_cast<uint8_t>(type));
+  packet.Encode1(std::to_underlying(type));
   packet.Encode1(client_type);
   for (uint8_t slot = 0; slot < game::constants::kMapTransferSizes[list];
        ++slot) {

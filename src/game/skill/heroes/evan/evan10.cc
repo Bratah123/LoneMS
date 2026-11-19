@@ -10,6 +10,7 @@
 
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
+#include "game/constants/dojang_constants.h"
 #include "game/field/field.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
@@ -36,8 +37,6 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-// DoActiveSkill_StatChange 0x15477B0 refuses Soul Stone in FIELDTYPE_DOJANG
-constexpr int32_t kDojangFieldType = 14;
 // SecondaryStat+4140 SoulStone n, read by no client code past its Decode
 constexpr int32_t kSoulStoneHeld = 1;
 // SoulStone extra 0, never encoded: the caster's level, which sets the revive
@@ -77,7 +76,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kEvan10Blaze) {
 LONEMS_SKILL_USE_GATE(SkillId::kEvan10SoulStone) {
   const field::Field* field = user.field();
   if (field != nullptr &&
-      field->field_template().field_type() == kDojangFieldType) {
+      field->field_template().field_type() == constants::kDojangFieldType) {
     return std::string_view("a Dojo field");
   }
   return std::nullopt;

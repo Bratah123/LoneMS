@@ -19,6 +19,10 @@ namespace lonems::net::packets::wvs_context {
     const game::character::CharacterRecords& records);
 
 [[nodiscard]] OutPacket SetExclRequestSent();
+[[nodiscard]] OutPacket SessionValue(std::string_view key,
+                                     std::string_view value);
+[[nodiscard]] OutPacket FieldSetVariable(std::string_view key,
+                                         std::string_view value);
 
 // CWvsContext::OnDressUpInfoModified 0x16A99E0: GW_DressUpInfo, then dresses
 [[nodiscard]] OutPacket DressUpInfoModified(

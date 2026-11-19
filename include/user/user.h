@@ -764,6 +764,7 @@ class User : public std::enable_shared_from_this<User> {
       std::string_view name) const;
   // Case 106, the ranking dialog. False when not on a channel
   [[nodiscard]] bool ShowGuildRanking() const;
+  [[nodiscard]] bool ShowDojangRanking() const;
   // Pays a pending_money debt to this session once, so the next save
   // deletes the row. False when it would pass the meso cap
   [[nodiscard]] bool ClaimPendingMoney(uint64_t request_id, int64_t money);
@@ -1895,7 +1896,9 @@ class User : public std::enable_shared_from_this<User> {
   }
   // Stores the reward and shows it. Why it is refused, nullopt once queued
   [[nodiscard]] std::optional<std::string_view> GiveRewardBox(
-      game::reward_box::RewardBoxItem item);
+      game::reward_box::RewardBoxItem item,
+      std::optional<game::reward_box::DojangRankingGift> ranking_gift =
+          std::nullopt);
 
   // CP 201, always answered by LP 42 and LP 445
   void OnUpgradeItemUseRequest(const game::item::UpgradeItemUseRequest& request,

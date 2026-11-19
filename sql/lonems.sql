@@ -15,7 +15,7 @@ CREATE TABLE schema_version (
   CONSTRAINT schema_version_single_row CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO schema_version (id, version) VALUES (1, 38);
+INSERT INTO schema_version (id, version) VALUES (1, 39);
 
 CREATE TABLE accounts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -144,6 +144,26 @@ CREATE TABLE characters (
   UNIQUE KEY characters_name (name),
   KEY characters_account_world (account_id, world_id),
   CONSTRAINT characters_account FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE dojang_worlds (
+  world_id TINYINT UNSIGNED NOT NULL,
+  week_offset INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (world_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE dojang_rankings (
+  character_id INT UNSIGNED NOT NULL,
+  world_id TINYINT UNSIGNED NOT NULL,
+  week INT NOT NULL,
+  best_seconds INT UNSIGNED NOT NULL,
+  cleared_at BIGINT NOT NULL,
+  final_place INT UNSIGNED NOT NULL DEFAULT 0,
+  gift_claimed TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, week),
+  KEY dojang_rankings_board (world_id, week, best_seconds),
+  CONSTRAINT dojang_rankings_character FOREIGN KEY (character_id)
+    REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE character_card_decks (

@@ -27,6 +27,7 @@
 #include "game/constants/android_constants.h"
 #include "game/constants/boss_entry_constants.h"
 #include "game/evolving/evolving_system.h"
+#include "game/field/dojang/dojang.h"
 #include "game/field/field.h"
 #include "game/field/field_instance.h"
 #include "game/field/field_state.h"
@@ -40,6 +41,7 @@
 #include "game/job/job.h"
 #include "game/monster_book/monster_book.h"
 #include "game/pet/pet.h"
+#include "game/reward_box/reward_box.h"
 #include "game/skill/zero/zero.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
@@ -59,6 +61,7 @@
 #include "wz/item_info.h"
 #include "wz/monster_book_info.h"
 #include "wz/pet_info.h"
+#include "wz/string_info.h"
 #include "wz/waiting_lines_boss_info.h"
 
 namespace lonems::script {
@@ -1229,6 +1232,27 @@ LONEMS_SCRIPT_METHOD(User, gainCore,
                          .GainCore(args.CheckInt(1), CheckItemCount(args, 2)));
 }
 
+LONEMS_SCRIPT_METHOD(
+    User, giveRewardBox,
+    "(self, itemId: number, count: number, claimDays: number?) -> boolean") {
+  const int32_t item_id = args.CheckInt(1);
+  const int32_t count = args.CheckInt(2);
+  const int32_t days = args.OptInt(3, 0);
+  const int64_t now = util::NowUnixMillis();
+  constexpr int64_t kLastFileTimeMillis =
+      util::FileTimeToUnixMillis(std::numeric_limits<int64_t>::max());
+  if (days < 0 || days > (kLastFileTimeMillis - now) / util::kMillisPerDay) {
+    return args.Return(false);
+  }
+  const game::reward_box::RewardBoxGrant grant{
+      .date_end = days == 0 ? 0 : now + days * util::kMillisPerDay,
+      .title = "Quest reward",
+      .description = std::string(wz::StringInfo::Get().GetItemName(item_id))};
+  return args.Return(!ResolveUser(self, args.state())
+                          .GiveRewardBox(game::reward_box::MakeGameItemReward(
+                              item_id, count, grant, now)));
+}
+
 LONEMS_SCRIPT_METHOD(User, coreCount, "(self, itemId: number) -> number") {
   return args.Return(
       ResolveUser(self, args.state()).CoreCount(args.CheckInt(1)));
@@ -1449,6 +1473,55 @@ LONEMS_SCRIPT_METHOD(User, mirrorDungeonStage,
 LONEMS_SCRIPT_METHOD(User, spawnMirrorDungeonBoss, "(self) -> boolean") {
   return args.Return(
       game::field::SpawnMirrorDungeonBoss(ResolveUser(self, args.state())));
+}
+
+LONEMS_SCRIPT_PROPERTY(User, dojangMode, "string?") {
+  const auto mode = game::field::GetDojangMode(ResolveUser(self, args.state()));
+  if (mode) {
+    return args.Return(game::field::DojangModeName(*mode));
+  }
+  lua_pushnil(args.state());
+  return 1;
+}
+
+LONEMS_SCRIPT_METHOD(User, dojangEntriesLeft,
+                     "(self, mode: string) -> number") {
+  const auto mode = game::field::ParseDojangMode(args.CheckString(1));
+  const user::User& user = ResolveUser(self, args.state());
+  return args.Return(mode ? game::field::DojangEntriesLeft(user, *mode) : 0);
+}
+
+LONEMS_SCRIPT_METHOD(User, enterDojang, "(self, mode: string) -> string?") {
+  const auto mode = game::field::ParseDojangMode(args.CheckString(1));
+  if (!mode) {
+    return args.Return(std::string_view("Choose Normal, Hard or Ranked."));
+  }
+  if (const auto refusal = game::field::CheckDojangEntry(
+          ResolveUser(self, args.state()), *mode)) {
+    return args.Return(*refusal);
+  }
+  return ScriptEngine::From(args.state())
+      .End(args.state(), EnterDojangAction{*mode});
+}
+
+LONEMS_SCRIPT_METHOD(User, leaveDojang, "(self) -> ()") {
+  if (!game::field::GetDojangMode(ResolveUser(self, args.state()))) {
+    return ScriptArgs::Return();
+  }
+  return ScriptEngine::From(args.state())
+      .End(args.state(), LeaveDojangAction{});
+}
+
+LONEMS_SCRIPT_METHOD(User, dojangNextFloor, "(self) -> boolean") {
+  if (!game::field::CanAdvanceDojang(ResolveUser(self, args.state()))) {
+    return args.Return(false);
+  }
+  return ScriptEngine::From(args.state())
+      .End(args.state(), DojangNextFloorAction{});
+}
+
+LONEMS_SCRIPT_METHOD(User, showDojangRanking, "(self) -> boolean") {
+  return args.Return(ResolveUser(self, args.state()).ShowDojangRanking());
 }
 
 }  // namespace lonems::script

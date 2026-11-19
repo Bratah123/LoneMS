@@ -88,6 +88,7 @@ struct Drop {
   uint8_t visible_count = 0;
   // The mob object id or the dropping character id
   uint32_t source_id = 0;
+  bool from_mob = false;
   // DROP +152, which TryPickUpDropByPet 0x6F0A10 needs set
   bool pet_may_pick_up = true;
   // False for a drop a skill consumes, which nobody picks up

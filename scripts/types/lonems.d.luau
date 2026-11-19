@@ -188,6 +188,7 @@ declare class Quest
     state: number
     function canComplete(self, npc: number?): boolean
     function canStart(self, npc: number?): boolean
+    function claimDojangGift(self, itemId: number, count: number, periodDays: number?): boolean
     function complete(self, npc: number?, selection: number?): boolean
     function completeWithoutAct(self): boolean
     function forceComplete(self, npc: number?, selection: number?): boolean
@@ -217,6 +218,7 @@ declare class User
     allianceName: string
     ap: number
     dex: number
+    dojangMode: string?
     dressChanged: boolean
     exp: number
     face: number
@@ -282,6 +284,9 @@ declare class User
     function directionInput(self, index: number): boolean
     function disbandAlliance(self): string
     function disbandGuild(self): boolean
+    function dojangEntriesLeft(self, mode: string): number
+    function dojangNextFloor(self): boolean
+    function enterDojang(self, mode: string): string?
     function evolvePet(self, sn: string): boolean
     function exchange(self, items: { [number]: number }, meso: number?): boolean
     function expToLevel(self, level: number): number
@@ -312,6 +317,7 @@ declare class User
     function gainStr(self, amount: number): boolean
     function gainWp(self, amount: number): boolean
     function giveItemBuff(self, itemId: number, stat: string, value: number, seconds: number): boolean
+    function giveRewardBox(self, itemId: number, count: number, claimDays: number?): boolean
     function hasCircuitCore(self, itemId: number): boolean
     function hasFamiliar(self, familiarId: number): boolean
     function hasItem(self, itemId: number, count: number?): boolean
@@ -322,6 +328,7 @@ declare class User
     function isWearing(self, itemId: number): boolean
     function isZeroBeta(self): boolean
     function itemCount(self, itemId: number): number
+    function leaveDojang(self): ()
     function message(self, text: string, kind: ("system" | "notice" | "gameDesc")?): ()
     function mirrorDungeonStage(self, offset: number): number
     function monologue(self, text: string, last: boolean?): ()
@@ -375,6 +382,7 @@ declare class User
     function showAdditionalEffect(self): boolean
     function showAvatarOriented(self, path: string): ()
     function showDirectionEffect(self, path: string, durationMs: number, x: number, y: number, options: { z: number?, npc: number?, screenLayer: boolean?, faceLayer: boolean? }?): boolean
+    function showDojangRanking(self): boolean
     function showGuildRanking(self): boolean
     function showNpc(self, templateId: number, view: boolean, nameTag: boolean?): boolean
     function showReservedEffect(self, scene: string, screenCoord: boolean?): boolean
