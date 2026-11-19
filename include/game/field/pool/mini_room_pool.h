@@ -1,5 +1,5 @@
-#ifndef LONEMS_GAME_MINI_ROOM_MINI_ROOM_POOL_H_
-#define LONEMS_GAME_MINI_ROOM_MINI_ROOM_POOL_H_
+#ifndef LONEMS_GAME_FIELD_POOL_MINI_ROOM_POOL_H_
+#define LONEMS_GAME_FIELD_POOL_MINI_ROOM_POOL_H_
 
 #include <array>
 #include <chrono>
@@ -28,47 +28,9 @@ class Field;
 
 namespace lonems::game::mini_room {
 
+class ShopDirectory;
+
 using MiniRoomClock = std::chrono::steady_clock;
-
-struct MiniGameCreateRequest {
-  std::string_view title;
-  std::string_view password;
-  uint16_t position;
-  uint8_t spec;
-};
-
-// SendOpenShopRequest 0x16FEA60: CP 321/16 type 5 or 6
-struct ShopCreateRequest {
-  MiniRoomType type = MiniRoomType::kPersonalShop;
-  std::string title;
-  int16_t position = 0;
-  int32_t item_id = 0;
-};
-
-// CTradingRoomDlg::PutItem 0xD99100: CP 321/0-3
-struct TradePutItemRequest {
-  inventory::InventoryType tab = inventory::InventoryType::kEquip;
-  int16_t position = 0;
-  int16_t count = 0;
-  uint8_t slot = 0;
-};
-
-// CP 321/33-36 and 62-65, the KMST layout
-struct ShopPutItemRequest {
-  inventory::InventoryType tab = inventory::InventoryType::kEquip;
-  int16_t position = 0;
-  uint16_t bundles = 0;
-  uint16_t per_bundle = 0;
-  int64_t price = 0;
-};
-
-// CP 321/8-11 and 14 rows: the item id and its GetItemCRC 0x99A750
-struct TradeItemCheck {
-  int32_t item_id = 0;
-  uint32_t crc = 0;
-};
-inline constexpr size_t kMaxTradeItemChecks =
-    size_t{constants::kTradingRoomSlotCount} * constants::kTradingRoomMaxUsers;
 
 // A Hired Merchant as one write: every row of the store
 struct EntrustedShopSnapshot {
@@ -91,6 +53,12 @@ struct MiniRoomSave {
 class MiniRoomPool {
  public:
   explicit MiniRoomPool(field::Field& field) : field_(field) {}
+  ~MiniRoomPool();
+  MiniRoomPool(const MiniRoomPool&) = delete;
+  MiniRoomPool& operator=(const MiniRoomPool&) = delete;
+  MiniRoomPool(MiniRoomPool&&) = delete;
+  MiniRoomPool& operator=(MiniRoomPool&&) = delete;
+  void SetShopDirectory(ShopDirectory* directory);
 
   [[nodiscard]] MiniRoom* Find(field::ObjectId sn) { return rooms_.Find(sn); }
   [[nodiscard]] const MiniRoom* Find(field::ObjectId sn) const {
@@ -183,13 +151,15 @@ class MiniRoomPool {
       uint32_t employer_id, constants::MiniRoomLeaveReason reason);
 
  private:
+  [[nodiscard]] static bool HasMiniGameDialogConflict(const user::User& user);
+  void UpdateEntrustedShops(MiniRoomClock::time_point now);
   void EndMiniGame(MiniRoom& room, constants::MiniGameResult result,
                    uint8_t winner, const user::User* leaver = nullptr);
   void LeaveMiniGame(MiniRoom& room, uint8_t slot,
                      constants::MiniRoomLeaveReason reason, bool tell_self);
   void UpdateMiniGames(MiniRoomClock::time_point now);
   [[nodiscard]] bool StartMemoryGame(MiniRoom& room, MemoryGameRoom& game,
-                                     MiniRoomClock::time_point now);
+                                     MiniRoomClock::time_point now) const;
   void PassMemoryTurn(MiniRoom& room, MemoryGameRoom& game,
                       MiniRoomClock::time_point now);
   void CancelMiniGameTie(MiniRoom& room, MiniGameRoom& game);
@@ -245,6 +215,9 @@ class MiniRoomPool {
                            constants::MiniRoomLeaveReason reason);
 
   field::Field& field_;
+  ShopDirectory* shop_directory_ = nullptr;
+  void PublishShop(const MiniRoom& room) const;
+  void UnpublishShop(const MiniRoom& room) const;
   field::ObjectSlots<MiniRoom> rooms_;
   std::vector<std::pair<field::ObjectId, MiniRoomClock::time_point>>
       entrusted_expiry_;
@@ -260,4 +233,4 @@ class MiniRoomPool {
 
 }  // namespace lonems::game::mini_room
 
-#endif  // LONEMS_GAME_MINI_ROOM_MINI_ROOM_POOL_H_
+#endif  // LONEMS_GAME_FIELD_POOL_MINI_ROOM_POOL_H_

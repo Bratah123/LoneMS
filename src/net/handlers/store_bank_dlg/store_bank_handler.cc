@@ -1,10 +1,11 @@
 #include <cstdint>
+#include <utility>
 
 #include "game/constants/mini_room_constants.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
-#include "server/channel/mini_room.h"
+#include "server/channel/mini_room/shop/entrusted_shop.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -16,9 +17,9 @@ using game::constants::StoreBankRequest;
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserStoreBankRequest) {
   const uint8_t request = packet.Decode1();
   if (packet.failed() ||
-      (request != static_cast<uint8_t>(StoreBankRequest::kCalculateFee) &&
-       request != static_cast<uint8_t>(StoreBankRequest::kGetAll) &&
-       request != static_cast<uint8_t>(StoreBankRequest::kClose))) {
+      (request != std::to_underlying(StoreBankRequest::kCalculateFee) &&
+       request != std::to_underlying(StoreBankRequest::kGetAll) &&
+       request != std::to_underlying(StoreBankRequest::kClose))) {
     util::LogDebug("[MiniRoom] {} sent a bad CP 141 ({})",
                    client.character_id(), request);
     return;

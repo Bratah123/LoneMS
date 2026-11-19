@@ -9,16 +9,16 @@
 #include "game/item/item_slot.h"
 #include "game/mini_room/mini_room.h"
 #include "net/packet.h"
+#include "net/packets/mini_room/mini_games/mini_game_packet.h"
+#include "net/packets/mini_room/shop/shop_packet.h"
 
 namespace lonems::user {
 class User;
 }  // namespace lonems::user
 
-namespace lonems::game::character {
-struct MiniGameRecord;
-}  // namespace lonems::game::character
-
 namespace lonems::net::packets::mini_room {
+
+[[nodiscard]] OutPacket Action(game::constants::MiniRoomAction action);
 
 // The balloon CUserRemote::Init and CUser::OnMiniRoomBalloon 0x1434180 read
 void EncodeMiniRoomBalloon(OutPacket& packet,
@@ -80,57 +80,6 @@ void EncodeMiniRoomBalloon(OutPacket& packet,
 [[nodiscard]] OutPacket TradeRestraintItem();
 // LP 1094/32 CTradingRoomDlg::OnTradeMesoLimitNotice 0xD98D70: SP 4773, unlock
 [[nodiscard]] OutPacket TradeMoneyLimit();
-
-// LP 1094/77 OnRefresh 0xBB3CA0. unlock clears the exclusive flag
-[[nodiscard]] OutPacket ShopRefresh(const game::mini_room::MiniRoom& room,
-                                    bool unlock);
-// LP 1094/71 OnBuyResult 0xBB5E80. Leaves the exclusive flag set
-[[nodiscard]] OutPacket ShopBuyResult(game::constants::ShopBuyResult result);
-// LP 1094/78 OnSoldItemResult 0xBB9C30
-[[nodiscard]] OutPacket ShopSoldItem(uint8_t index, uint16_t bundles,
-                                     std::string_view buyer);
-// LP 1094/79 OnMoveItemToInventory 0xBB3E70 for the item list
-[[nodiscard]] OutPacket ShopMoveItemToInventory(uint8_t count, uint16_t index);
-// LP 1094/86 SP 11252
-[[nodiscard]] OutPacket ShopTradeRestraintItem();
-
-// LP 1094/51 OnArrangeItemResult 0x7043B0
-[[nodiscard]] OutPacket EntrustedArrangeItem(int64_t money);
-// LP 1094/53 OnWithdrawAllResult 0x705670
-[[nodiscard]] OutPacket EntrustedWithdrawAll(
-    game::constants::WithdrawAllResult result);
-// LP 1094/55 OnWithdrawMoneyResult 0x703C50
-[[nodiscard]] OutPacket EntrustedWithdrawMoney(int64_t money);
-// LP 1094/57 OnVisitListResult 0x707620
-[[nodiscard]] OutPacket EntrustedVisitList(
-    std::span<const game::mini_room::EntrustedShopVisit> visits, int64_t now);
-// LP 1094/58 OnBlackListResult 0x707AC0
-[[nodiscard]] OutPacket EntrustedBlackList(std::span<const std::string> names);
-
-// LP 1094/87 to 106 for COmokDlg 0xB8C960 and CMemoryGameDlg 0xA83F00
-[[nodiscard]] OutPacket MiniGameTieRequest();
-[[nodiscard]] OutPacket MiniGameTieResult();
-[[nodiscard]] OutPacket MiniGameRetreatRequest();
-[[nodiscard]] OutPacket MiniGameRetreatResult(bool accepted, uint8_t removed,
-                                              uint8_t next_slot);
-[[nodiscard]] OutPacket MiniGameUserReady();
-[[nodiscard]] OutPacket MiniGameUserCancelReady();
-[[nodiscard]] OutPacket OmokUserStart(uint8_t second_slot);
-[[nodiscard]] OutPacket MemoryGameUserStart(uint8_t second_slot,
-                                            std::span<const int32_t> faces);
-[[nodiscard]] OutPacket MiniGameResult(
-    game::constants::MiniGameResult result, uint8_t winner_slot,
-    std::span<const game::character::MiniGameRecord,
-              game::constants::kMiniGameMaxUsers> records);
-[[nodiscard]] OutPacket MiniGameTimeOver(uint8_t next_slot);
-[[nodiscard]] OutPacket OmokPutStoneChecker(int32_t x, int32_t y,
-                                            uint8_t stone);
-[[nodiscard]] OutPacket OmokPutStoneCheckerErr(
-    game::constants::OmokStoneError error);
-[[nodiscard]] OutPacket MemoryTurnUpCardFirst(uint8_t position);
-[[nodiscard]] OutPacket MemoryTurnUpCardSecond(
-    uint8_t position, uint8_t first_position, uint8_t mover,
-    game::mini_room::MemoryCardResult result);
 
 }  // namespace lonems::net::packets::mini_room
 

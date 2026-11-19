@@ -19,6 +19,7 @@
 #include "client/client_identity.h"
 #include "db/database.h"
 #include "game/character/character_data.h"
+#include "game/mini_room/shop/shop_scanner.h"
 #include "game/skill/skill_event.h"
 #include "game/stat/temporary_stat.h"
 #include "net/packet.h"
@@ -96,6 +97,7 @@ struct MigrationTicket {
   bool revoked = false;
   // A cash shop ticket's channel, where the user goes back to
   uint8_t return_channel_id = 0;
+  std::optional<game::mini_room::ShopLink> shop_link = std::nullopt;
 };
 
 struct MigrationWaiting {};

@@ -191,13 +191,14 @@ add_library(lonems_core OBJECT
     src/game/field/pool/town_portal_pool.cc
     src/game/field/pool/rune_stone_pool.cc
     src/game/field/pool/employee_pool.cc
-    src/game/mini_room/mini_game.cc
+    src/game/field/pool/mini_room_pool.cc
+    src/game/mini_room/mini_games/mini_game.cc
     src/game/mini_room/mini_room.cc
-    src/game/mini_room/mini_room_pool.cc
-    src/game/mini_room/omok.cc
-    src/game/mini_room/mini_game_room.cc
-    src/game/mini_room/memory_game.cc
-    src/game/mini_room/shop.cc
+    src/game/mini_room/mini_games/omok.cc
+    src/game/mini_room/mini_games/mini_game_room.cc
+    src/game/mini_room/mini_games/memory_game.cc
+    src/game/mini_room/shop/shop.cc
+    src/game/mini_room/shop/shop_directory.cc
     src/game/field/move_path.cc
     src/game/field/pool/npc_pool.cc
     src/game/field/pool/reactor_pool.cc
@@ -608,6 +609,8 @@ add_library(lonems_core OBJECT
     src/net/packets/shop_dlg/shop_dlg_packet.cc
     src/net/packets/trunk_dlg/trunk_packet.cc
     src/net/packets/mini_room/mini_room_packet.cc
+    src/net/packets/mini_room/mini_games/mini_game_packet.cc
+    src/net/packets/mini_room/shop/shop_packet.cc
     src/net/packets/field/employee_pool_packet.cc
     src/net/packets/store_bank_dlg/store_bank_packet.cc
     src/net/packets/wvs_context/entrusted_shop_packet.cc
@@ -673,6 +676,8 @@ add_library(lonems_core OBJECT
     src/server/channel/npc_shop.cc
     src/server/channel/trunk.cc
     src/server/channel/mini_room.cc
+    src/server/channel/mini_room/shop/entrusted_shop.cc
+    src/server/channel/mini_room/shop/shop_scanner.cc
     src/server/channel/wait_queue.cc
     src/server/channel/user_drop.cc
     src/server/channel/reward_box.cc
@@ -736,6 +741,7 @@ add_library(lonems_core OBJECT
     src/game/field/dojang/dojang_skill.cc
     src/net/packets/wvs_context/dojang_packet.cc
     src/world/dojang/dojang_ranking.cc
+    src/game/mini_room/trading_room.cc
 )
 target_include_directories(lonems_core PUBLIC include)
 target_link_libraries(lonems_core PUBLIC asio mariadb argon2 Luau.VM Luau.Compiler)

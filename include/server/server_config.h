@@ -37,7 +37,7 @@ inline constexpr bool kNotifyCombatNotices = true;
 inline constexpr std::chrono::minutes kScriptDirectionAnswerTimeout{5};
 inline constexpr std::chrono::milliseconds kScriptResumeBudget{50};
 inline constexpr size_t kScriptVmMemoryLimit = size_t{64} << 20U;
-// CClientSocket_OnCheckAliveAck 0x612C70 answers kAliveReq with kAliveAck
+// CClientSocket::OnCheckAliveAck 0x612C70 answers LP 34 with empty CP 76
 inline constexpr std::chrono::seconds kAliveInterval{30};
 inline constexpr std::chrono::seconds kIdleTimeout{90};
 // How often the log file gets a line of send counters

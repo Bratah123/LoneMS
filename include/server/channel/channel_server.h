@@ -242,7 +242,8 @@ class ChannelServer : public net::PacketHandler,
   [[nodiscard]] TransferChannelResult TransferChannel(
       user::User& user, uint8_t channel_id,
       std::chrono::steady_clock::time_point now,
-      std::optional<int32_t> field_id = std::nullopt);
+      std::optional<int32_t> field_id = std::nullopt,
+      std::optional<game::mini_room::ShopLink> shop_link = std::nullopt);
   // CP 394. kMigrated has sent SetField or MigrateCommand
   [[nodiscard]] TransferChannelResult TransferFreeMarket(
       user::User& user, uint8_t channel_id, int32_t field_id,

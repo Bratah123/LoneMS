@@ -1,4 +1,4 @@
-#include "game/mini_room/mini_game.h"
+#include "game/mini_room/mini_games/mini_game.h"
 
 #include <algorithm>
 #include <array>

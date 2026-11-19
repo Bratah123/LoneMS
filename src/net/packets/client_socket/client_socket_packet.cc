@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <utility>
 
 #include "net/opcodes.h"
 #include "net/packet.h"
@@ -17,7 +18,7 @@ constexpr uint8_t kMigrateCommandSuccess = 1;
 
 // KMST OnPrivateServerAuth 0x6E9D80: accepts (thread id ^ 0x86) ^ its opcode
 uint32_t PrivateServerAuthKey(const uint32_t request) {
-  return request ^ static_cast<uint32_t>(opcode::Server::kPrivateServerAuth);
+  return request ^ std::to_underlying(opcode::Server::kPrivateServerAuth);
 }
 
 OutPacket PrivateServerAuth(const uint32_t request) {
@@ -26,7 +27,7 @@ OutPacket PrivateServerAuth(const uint32_t request) {
   return packet;
 }
 
-OutPacket AliveReq() { return OutPacket(opcode::Server::kAliveReq); }
+OutPacket CheckAliveAck() { return OutPacket(opcode::Server::kCheckAliveAck); }
 
 // The address u32 is copied into sin_addr as is, so the bytes go in order
 OutPacket MigrateCommand(const std::array<uint8_t, 4>& address,
@@ -36,7 +37,7 @@ OutPacket MigrateCommand(const std::array<uint8_t, 4>& address,
   packet.Encode1(kMigrateCommandSuccess);
   packet.EncodeBuffer(address);
   packet.Encode2(port);
-  packet.Encode4(static_cast<uint32_t>(dest_server_type));
+  packet.Encode4(std::to_underlying(dest_server_type));
   return packet;
 }
 

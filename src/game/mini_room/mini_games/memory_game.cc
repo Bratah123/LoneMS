@@ -3,7 +3,7 @@
 #include <utility>
 
 #include "game/field/field.h"
-#include "game/mini_room/mini_room_pool.h"
+#include "game/field/pool/mini_room_pool.h"
 #include "net/packets/mini_room/mini_room_packet.h"
 #include "user/user.h"
 #include "util/log.h"
@@ -60,7 +60,7 @@ void MiniRoomPool::UpdateMemoryGameAvatar(const user::User& user) const {
 }
 
 bool MiniRoomPool::StartMemoryGame(MiniRoom& room, MemoryGameRoom& game,
-                                   const MiniRoomClock::time_point now) {
+                                   const MiniRoomClock::time_point now) const {
   util::Rng* rng = field_.rng();
   if (rng == nullptr) {
     util::LogError("[MiniRoom] missing RNG for Memory Game {}", room.sn());

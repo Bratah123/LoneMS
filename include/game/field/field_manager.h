@@ -56,6 +56,9 @@ class FieldManager {
   void Start();
   void Stop();
   void EndMiniGamesForShutdown();
+  void set_shop_directory(mini_room::ShopDirectory& directory) {
+    shop_directory_ = &directory;
+  }
 
   // nullptr when FieldInfo has no such field, or for an instance that is not
   // open or does not hold the field
@@ -160,6 +163,7 @@ class FieldManager {
   FieldChannel channel_;
   // The shared fields, sorted by id. An instance owns its own copies
   std::vector<std::unique_ptr<Field>> fields_;
+  mini_room::ShopDirectory* shop_directory_ = nullptr;
   // Sorted by id. Declared after fields_, so instances go first
   std::vector<std::unique_ptr<FieldInstance>> instances_;
   InstanceId next_instance_id_ = kSharedInstance + 1;

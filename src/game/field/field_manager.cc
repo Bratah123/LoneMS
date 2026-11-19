@@ -120,6 +120,10 @@ void FieldManager::Start() {
 }
 
 void FieldManager::Stop() {
+  for (const auto& field : fields_) {
+    field->mini_room_pool().SetShopDirectory(nullptr);
+  }
+  shop_directory_ = nullptr;
   FlushBroadcasts();
   stopped_ = true;
   tick_timer_.cancel();
@@ -205,6 +209,9 @@ Field* FieldManager::GetOrCreate(const int32_t field_id,
   }
   const auto inserted = fields_.insert(
       found, std::make_unique<Field>(*field_template, channel_, nullptr, now));
+  if (shop_directory_ != nullptr && mini_room::IsShopScannerField(field_id)) {
+    (*inserted)->mini_room_pool().SetShopDirectory(shop_directory_);
+  }
   return inserted->get();
 }
 

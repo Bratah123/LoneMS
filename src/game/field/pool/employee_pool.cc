@@ -4,9 +4,9 @@
 #include <cstdint>
 #include <utility>
 
+#include "game/field/pool/mini_room_pool.h"
 #include "game/field/pool/user_pool.h"
 #include "game/mini_room/mini_room.h"
-#include "game/mini_room/mini_room_pool.h"
 #include "net/packets/field/employee_pool_packet.h"
 #include "user/user.h"
 

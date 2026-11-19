@@ -41,7 +41,7 @@
 #include "script/script_resolver.h"
 #include "script/script_type.h"
 #include "server/channel/channel_server.h"
-#include "server/channel/mini_room.h"
+#include "server/channel/mini_room/shop/entrusted_shop.h"
 #include "server/channel/npc_shop.h"
 #include "server/channel/trunk.h"
 #include "user/direction_state.h"

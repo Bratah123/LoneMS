@@ -1,3 +1,5 @@
+#include "game/mini_room/shop/shop.h"
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -15,17 +17,18 @@
 #include "game/constants/mini_room_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/employee_pool.h"
+#include "game/field/pool/mini_room_pool.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
 #include "game/mini_room/mini_room.h"
-#include "game/mini_room/mini_room_pool.h"
 #include "net/packets/mini_room/mini_room_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "user/user.h"
 #include "util/ascii.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "util/time.h"
 #include "wz/field_info.h"
 #include "wz/item_info.h"
@@ -33,6 +36,8 @@
 namespace lonems::game::mini_room {
 
 namespace {
+
+constexpr int64_t kTaxDivisor = 10'000;
 
 namespace packets = net::packets::mini_room;
 using constants::MiniRoomEnterResult;
@@ -88,6 +93,61 @@ void EditNameList(std::vector<std::string>& names, const std::string_view name,
 }
 
 }  // namespace
+
+int64_t GetPersonalShopTax(const int64_t total) {
+  size_t tier = 0;
+  while (tier < constants::kShopTaxThresholds.size() &&
+         total >= constants::kShopTaxThresholds[tier]) {
+    ++tier;
+  }
+  return total * constants::kShopTaxPerTenThousand[tier] / kTaxDivisor;
+}
+
+int64_t GetStoreBankDays(const int64_t closed_at, const int64_t now) {
+  if (closed_at <= 0 || now <= closed_at) {
+    return 0;
+  }
+  return (now - closed_at) / constants::kMillisPerDay;
+}
+
+int64_t GetStoreBankFee(const int64_t worth, const int64_t closed_at,
+                        const int64_t now) {
+  const int64_t days =
+      GetStoreBankDays(closed_at, now) - constants::kStoreBankFreeDays;
+  if (days <= 0 || worth <= 0) {
+    return 0;
+  }
+  const int64_t percent = std::min(days * constants::kStoreBankFeePercentPerDay,
+                                   constants::kStoreBankMaxFeePercent);
+  return worth / util::kPercent * percent;
+}
+
+const MiniRoom* MiniRoomPool::FindEntrusted(const uint32_t employer_id) const {
+  for (const MiniRoom& room : rooms_.objects()) {
+    const EntrustedShop* shop = room.entrusted_shop();
+    if (shop != nullptr && shop->employer_id == employer_id) {
+      return &room;
+    }
+  }
+  return nullptr;
+}
+
+void MiniRoomPool::OnCheckSsn2Enter(user::User& user,
+                                    const field::ObjectId sn) {
+  const MiniRoom* room = rooms_.Find(sn);
+  const EntrustedShop* shop =
+      room != nullptr ? room->entrusted_shop() : nullptr;
+  if (user.mini_room_sn() != 0) {
+    util::LogDebug("[MiniRoom] {} re-entered {} while in a room",
+                   user.character_id(), sn);
+    return;
+  }
+  if (shop == nullptr || shop->account_id != user.account_id()) {
+    RefuseEnter(user, MiniRoomEnterResult::kNoRoom, "no merchant to manage");
+    return;
+  }
+  user.socket().SendPacket(packets::CheckSsn2Enter(room->type(), sn));
+}
 
 bool MiniRoomPool::IsShopTooClose(const int16_t x, const int16_t y) const {
   const int64_t limit =
@@ -405,6 +465,7 @@ std::optional<MiniRoomSave> MiniRoomPool::BuyPersonalShopItem(
   }
   listing.held.count -= take;
   listing.bundles = static_cast<uint16_t>(listing.bundles - bundles);
+  PublishShop(room);
   item::ClearStorableAfterTrade(taken->item);
   std::ignore = buyer.PlaceItems(std::span(&*taken, 1), false);
   std::ignore = buyer.IncMoney(-cost, false);
@@ -486,6 +547,7 @@ std::optional<MiniRoomSave> MiniRoomPool::BuyEntrustedShopItem(
     stock->number = static_cast<uint16_t>(number - take);
   }
   listing.bundles = static_cast<uint16_t>(listing.bundles - bundles);
+  PublishShop(room);
   shop.money += income;
   if (shop.sold.size() >= constants::kMaxEntrustedShopSold) {
     shop.sold.erase(shop.sold.begin());
@@ -609,6 +671,7 @@ void MiniRoomPool::OnShopSetTitle(user::User& user,
     return;
   }
   room->set_title(std::string(title));
+  PublishShop(*room);
   UpdateBalloon(*room);
 }
 
@@ -617,6 +680,7 @@ void MiniRoomPool::EndManage(MiniRoom& room) {
     owner->set_mini_room_sn(0);
   }
   room.SetUser(kOwnerSlot, 0);
+  PublishShop(room);
   UpdateBalloon(room);
 }
 
@@ -788,6 +852,7 @@ std::optional<MiniRoomSave> MiniRoomPool::OpenEntrustedShop(
   shop.state = EntrustedShopState::kOpen;
   shop.opened_at = unix_now;
   room.SetUser(kOwnerSlot, 0);
+  PublishShop(room);
   owner.set_mini_room_sn(0);
   field_.employee_pool().Spawn({.employer_id = shop.employer_id,
                                 .template_id = shop.template_id,
@@ -826,8 +891,7 @@ void MiniRoomPool::RemoveEntrustedShop(MiniRoom& room,
   Destroy(room.sn(), reason);
 }
 
-void MiniRoomPool::Update(const MiniRoomClock::time_point now) {
-  UpdateMiniGames(now);
+void MiniRoomPool::UpdateEntrustedShops(const MiniRoomClock::time_point now) {
   std::vector<field::ObjectId> expired;
   for (const auto& [sn, deadline] : entrusted_expiry_) {
     if (deadline <= now) {

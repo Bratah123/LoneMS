@@ -54,6 +54,7 @@
 #include "game/item/soul_weapon.h"
 #include "game/item/zero_weapon.h"
 #include "game/mini_room/mini_room.h"
+#include "game/mini_room/shop/shop_scanner.h"
 #include "game/pet/pet.h"
 #include "game/quest/quest_act.h"
 #include "game/revive/revive.h"
@@ -1837,6 +1838,9 @@ class User : public std::enable_shared_from_this<User> {
 
   // Mini room (CMiniRoomBaseDlg). The room lives in the field's pool
   [[nodiscard]] uint32_t mini_room_sn() const { return mini_room_sn_; }
+  [[nodiscard]] game::mini_room::ShopScanResults& shop_scanner() {
+    return shop_scanner_;
+  }
   void BroadcastAvatarModified(bool coalesced = true) const;
   void set_mini_room_sn(const uint32_t sn) { mini_room_sn_ = sn; }
   [[nodiscard]] game::character::MiniGameRecord MiniGameRecordOf(
@@ -2069,6 +2073,7 @@ class User : public std::enable_shared_from_this<User> {
       const std::chrono::steady_clock::time_point now) const {
     return now < consumables_blocked_until_;
   }
+
  private:
   // Counts the result, sends mode 8 or 10 and tells the requester
   void EndAntiMacro(game::anti_macro::AntiMacroEnd end);
@@ -2654,6 +2659,7 @@ class User : public std::enable_shared_from_this<User> {
   NpcDialog npc_dialog_;
   std::unique_ptr<world::trunk::Trunk> trunk_;
   uint32_t mini_room_sn_ = 0;
+  game::mini_room::ShopScanResults shop_scanner_;
   uint32_t mini_room_saves_in_flight_ = 0;
   std::optional<game::mini_room::StoreBankSession> store_bank_;
   int64_t mini_room_request_budget_ = game::constants::kMiniRoomRequestBurst;

@@ -1,7 +1,7 @@
 #include <cstdint>
 #include <utility>
 
-#include "game/mini_room/mini_room_pool.h"
+#include "game/field/pool/mini_room_pool.h"
 #include "net/packets/mini_room/mini_room_packet.h"
 #include "user/user.h"
 #include "util/log.h"

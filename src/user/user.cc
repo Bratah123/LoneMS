@@ -598,6 +598,7 @@ bool User::TakeReservedTransfer(
 
 // A new key per SetField, skipping 0. The counter itself is inferred
 void User::AdvanceFieldKey() {
+  shop_scanner_ = {};
   ++field_key_;
   if (field_key_ == 0) {
     field_key_ = 1;

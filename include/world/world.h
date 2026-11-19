@@ -14,6 +14,10 @@
 #include "world/world_id.h"
 #include "world/world_information.h"
 
+namespace lonems::game::mini_room {
+class ShopDirectory;
+}
+
 namespace lonems::world {
 
 // CUIChannelSelect::SetUserLimitResult 0xA2E3D0: StringPool 1785, then opens
@@ -26,8 +30,16 @@ enum class UserLimitWarning : uint8_t {
 class World {
  public:
   World(WorldId world_id, uint8_t channel_count);
+  ~World();
+  World(World&&) noexcept;
+  World& operator=(World&&) noexcept;
+  World(const World&) = delete;
+  World& operator=(const World&) = delete;
 
   [[nodiscard]] WorldId world_id() const { return world_id_; }
+  [[nodiscard]] game::mini_room::ShopDirectory& shop_directory() const {
+    return *shop_directory_;
+  }
   [[nodiscard]] const std::string& name() const { return name_; }
   [[nodiscard]] std::span<const Channel> channels() const { return channels_; }
   [[nodiscard]] const Channel* GetChannel(uint8_t channel_id) const;
@@ -46,6 +58,7 @@ class World {
 
  private:
   WorldId world_id_;
+  std::unique_ptr<game::mini_room::ShopDirectory> shop_directory_;
   std::string name_;
   std::vector<Channel> channels_;
   std::unique_ptr<std::atomic<std::chrono::steady_clock::rep>>

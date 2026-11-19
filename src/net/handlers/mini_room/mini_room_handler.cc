@@ -9,8 +9,8 @@
 
 #include "game/constants/mini_room_constants.h"
 #include "game/field/field.h"
+#include "game/field/pool/mini_room_pool.h"
 #include "game/inventory/inventory.h"
-#include "game/mini_room/mini_room_pool.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"

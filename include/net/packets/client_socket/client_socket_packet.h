@@ -12,7 +12,7 @@ namespace lonems::net::packets::client_socket {
 
 [[nodiscard]] OutPacket PrivateServerAuth(uint32_t request);
 
-[[nodiscard]] OutPacket AliveReq();
+[[nodiscard]] OutPacket CheckAliveAck();
 
 // get_dest_server_name 0x63FE40 (KMST DEST_SERVER_*). It only names the stage
 enum class DestServerType : uint32_t {

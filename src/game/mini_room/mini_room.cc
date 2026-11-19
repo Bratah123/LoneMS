@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <cstdint>
 #include <optional>
 #include <string_view>
 #include <variant>
@@ -15,12 +14,6 @@
 #include "util/numeric.h"
 
 namespace lonems::game::mini_room {
-
-namespace {
-
-constexpr int64_t kTaxDivisor = 10'000;
-
-}  // namespace
 
 [[nodiscard]] std::string_view NameOf(const user::User& user) {
   return user.character_data().character_stat().character_name;
@@ -84,15 +77,6 @@ uint8_t MiniRoom::user_count() const {
       users(), [](const uint32_t id) { return id != 0; }));
 }
 
-int64_t GetPersonalShopTax(const int64_t total) {
-  size_t tier = 0;
-  while (tier < constants::kShopTaxThresholds.size() &&
-         total >= constants::kShopTaxThresholds[tier]) {
-    ++tier;
-  }
-  return total * constants::kShopTaxPerTenThousand[tier] / kTaxDivisor;
-}
-
 int64_t AfterTradeFee(const int64_t money) {
   return money - (money * constants::kTradeFeePercent / util::kPercent);
 }
@@ -128,25 +112,6 @@ std::optional<item::ItemSlot> OfferedItem(
     return shown;
   }
   return slot->item;
-}
-
-int64_t GetStoreBankDays(const int64_t closed_at, const int64_t now) {
-  if (closed_at <= 0 || now <= closed_at) {
-    return 0;
-  }
-  return (now - closed_at) / constants::kMillisPerDay;
-}
-
-int64_t GetStoreBankFee(const int64_t worth, const int64_t closed_at,
-                        const int64_t now) {
-  const int64_t days =
-      GetStoreBankDays(closed_at, now) - constants::kStoreBankFreeDays;
-  if (days <= 0 || worth <= 0) {
-    return 0;
-  }
-  const int64_t percent = std::min(days * constants::kStoreBankFeePercentPerDay,
-                                   constants::kStoreBankMaxFeePercent);
-  return worth / util::kPercent * percent;
 }
 
 }  // namespace lonems::game::mini_room

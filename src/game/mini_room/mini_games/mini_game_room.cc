@@ -3,10 +3,14 @@
 #include <utility>
 
 #include "game/character/character_records.h"
-#include "game/mini_room/mini_room_pool.h"
+#include "game/field/field.h"
+#include "game/field/pool/mini_room_pool.h"
+#include "game/stat/character_temporary_stat.h"
 #include "net/packets/mini_room/mini_room_packet.h"
 #include "user/user.h"
+#include "util/ascii.h"
 #include "util/log.h"
+#include "wz/field_info.h"
 
 namespace lonems::game::mini_room {
 namespace {
@@ -23,6 +27,87 @@ void LogMiniGameRefusal(const user::User& user, const MiniRoomAction action) {
 }
 
 }  // namespace
+
+bool MiniRoomPool::HasMiniGameDialogConflict(const user::User& user) {
+  constexpr user::UserActivities kDialogBlockers{
+      user::UserActivity::kConversation, user::UserActivity::kStoreBank,
+      user::UserActivity::kTrunkMove};
+  return user.trunk_loading() || user.Busy(kDialogBlockers);
+}
+
+void MiniRoomPool::OnCreateMiniGame(user::User& user, const MiniRoomType type,
+                                    const MiniGameCreateRequest& request,
+                                    const MiniRoomClock::time_point now) {
+  if (user.mini_room_sn() != 0) {
+    util::LogDebug("[MiniRoom] {} created mini-game while in a room",
+                   user.character_id());
+    return;
+  }
+  using stat::CharacterTemporaryStat;
+  const auto& temporary = user.temporary_stats();
+  const auto& remote = user.remote_state();
+  if (!CanUseRoom(user) || HasMiniGameDialogConflict(user) ||
+      !remote.ad_board.empty() || remote.portable_chair_id != 0 ||
+      remote.field_seat_id != user::kNoFieldSeat ||
+      user.position().foothold == 0 ||
+      temporary.IsSet(CharacterTemporaryStat::kRideVehicle) ||
+      temporary.IsSet(CharacterTemporaryStat::kMorph) ||
+      temporary.IsSet(CharacterTemporaryStat::kDarkSight) ||
+      temporary.IsSet(CharacterTemporaryStat::kSneak)) {
+    RefuseEnter(user, constants::MiniRoomEnterResult::kBusy,
+                "not free to play");
+    return;
+  }
+  if ((field_.field_template().field_limit() &
+       constants::kFieldOptMiniGameLimit) != 0) {
+    RefuseEnter(user, constants::MiniRoomEnterResult::kNotAvailableFieldGame,
+                "field forbids mini games");
+    return;
+  }
+  const auto title = util::TrimAscii(request.title);
+  const auto& inventory =
+      user.character_data().inventory(inventory::InventoryType::kEtc);
+  if (title.empty() || title.size() > constants::kMaxMiniGameTitleLength ||
+      request.password.size() > constants::kMaxMiniGamePasswordLength ||
+      request.position == 0 || request.position > inventory.slot_count()) {
+    RefuseEnter(user, constants::MiniRoomEnterResult::kPermissionDenied,
+                "bad room parameters");
+    return;
+  }
+  const auto* kit = inventory.Find(static_cast<int16_t>(request.position));
+  const int32_t item_id = kit != nullptr ? item::Base(kit->item).item_id : 0;
+  const bool omok = type == MiniRoomType::kOmok &&
+                    request.spec < constants::kOmokSetCount &&
+                    item_id == constants::kOmokFirstItem + request.spec;
+  const bool memory = type == MiniRoomType::kMemoryGame &&
+                      request.spec < constants::kMemoryCardCounts.size() &&
+                      item_id == constants::kMemoryGameKit;
+  if (!omok && !memory) {
+    RefuseEnter(user, constants::MiniRoomEnterResult::kPermissionDenied,
+                "invalid mini-game kit or spec");
+    return;
+  }
+  MiniRoom room(
+      type, constants::kMiniGameMaxUsers,
+      omok ? MiniRoomDetail{OmokRoom{}} : MiniRoomDetail{MemoryGameRoom{}});
+  room.set_title(std::string(title));
+  room.set_password(std::string(request.password));
+  room.set_spec(request.spec);
+  room.set_position(user.position().x, user.position().y);
+  const auto sn = rooms_.Insert(std::move(room));
+  MiniRoom& created = *rooms_.Find(sn);
+  created.set_sn(sn);
+  Join(created, user, kOwnerSlot, now);
+}
+
+void MiniRoomPool::EndMiniGamesForShutdown() {
+  for (MiniRoom& room : rooms_.objects()) {
+    if (MiniGameRoom* game = room.mini_game();
+        game != nullptr && game->game_on()) {
+      game->phase = MiniGamePhase::kOpen;
+    }
+  }
+}
 
 void MiniRoomPool::CancelMiniGameTie(MiniRoom& room, MiniGameRoom& game) {
   if (game.tie_asker) {

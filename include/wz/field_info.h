@@ -74,7 +74,8 @@ namespace lonems::wz {
   F(riding_field, "ridingField")                   \
   F(login_return, "loginReturn")                   \
   F(large_split, "largeSplit")                     \
-  F(no_regen_map, "noRegenMap")
+  F(no_regen_map, "noRegenMap")                    \
+  F(no_follow_character, "nofollowCharacter")
 
 #define LONEMS_FIELD_INFO_DOUBLES(F) \
   F(mob_rate, "mobRate")             \

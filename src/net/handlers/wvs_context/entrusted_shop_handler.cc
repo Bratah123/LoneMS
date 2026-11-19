@@ -3,7 +3,7 @@
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
-#include "server/channel/mini_room.h"
+#include "server/channel/mini_room/shop/entrusted_shop.h"
 #include "user/user.h"
 #include "util/log.h"
 

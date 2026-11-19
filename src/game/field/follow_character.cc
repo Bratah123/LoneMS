@@ -50,8 +50,6 @@ void RefuseFollow(const user::User& passenger,
 
 // CUserLocal::Update 0x1527C0F and CUserRemote::Update 0x1572E55
 user::FieldPosition FollowCharacterPosition(const user::User& driver) {
-  constexpr int32_t kFollowDistance = 50;
-  constexpr int32_t kClimbDistance = 30;
   constexpr int kLadderAction = 7;
   constexpr int kRopeAction = 8;
   auto position = driver.position();
@@ -60,8 +58,10 @@ user::FieldPosition FollowCharacterPosition(const user::User& driver) {
   if (climbing &&
       driver.temporary_stats().GetValue(
           stat::CharacterTemporaryStat::kRideVehicle) != kPassengerMount) {
+    constexpr int32_t kClimbDistance = 30;
     position.y = util::ClampToInt16(position.y + kClimbDistance);
   } else {
+    constexpr int32_t kFollowDistance = 50;
     const bool left = (position.move_action & 1) != 0;
     position.x = util::ClampToInt16(
         position.x + (left || climbing ? kFollowDistance : -kFollowDistance));
@@ -91,7 +91,7 @@ void Field::RequestFollowCharacter(user::User& passenger,
     RefuseFollow(passenger, failure, driver_id);
     return;
   }
-  if (field_template().info()["nofollowCharacter"].GetInt() != 0) {
+  if (field_template().no_follow_character() != 0) {
     RefuseFollow(passenger, FollowCharacterFailure::kFieldRestricted,
                  driver_id);
     return;
@@ -193,7 +193,7 @@ void Field::PrepareFollowPortal(user::User& user, const Field& destination,
   }
   const wz::Portal& portal = *target.follow_portal;
   if (destination.field_id() != portal.target_field ||
-      destination.field_template().info()["nofollowCharacter"].GetInt() != 0) {
+      destination.field_template().no_follow_character() != 0) {
     return;
   }
   if (state.phase == FollowPhase::kAwaitingPortal) {

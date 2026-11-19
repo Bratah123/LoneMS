@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <string_view>
+#include <utility>
 
 namespace lonems::net {
 
@@ -66,10 +67,12 @@ enum class Client : int32_t {
   kSelectCharacter = 72,
   // The live client's creation packet, KMST CP_CreateNewCharacter layout
   kCreateNewCharacter = 73,
+  // CClientSocket::OnAliveReq 0x612B60
+  kAliveAck = 74,
   // CLogin_Update 0x9E1BC0
   kSelectCharacterWithSPW = 75,
-  // CClientSocket_OnCheckAliveAck 0x612C70
-  kAliveAck = 76,
+  // CClientSocket::OnCheckAliveAck 0x612C70
+  kResponseToCheckAliveAck = 76,
   // CWvsApp_SendBackupPacket 0x16543B0
   kClientDumpLog = 77,
   // CLogin_SendCheckPasswordPacket 0x9DC1B0
@@ -787,15 +790,11 @@ enum class Client : int32_t {
   // CWvsContext::CheckOpBoardHasNew 0x1673250
   kOpBoardHasNewRequest = 470,
   // CUserLocal::OnLevelEventResetItemOffer 0x149F620
-  // CUserLocal::OnLevelEventResetItemOffer 0x149F620
   kLevelEventResetItemClaim = 471,
-  // CWvsContext::SendChocolateEventRequest 0x166FA10
   // CWvsContext::SendChocolateEventRequest 0x166FA10
   kChocolateEventRequest = 472,
   // CWvsContext::SendDragonLordSummonRequest 0x1676D40
-  // CWvsContext::SendDragonLordSummonRequest 0x1676D40
   kDragonLordSummonRequest = 473,
-  // CUserLocal::DoActiveSkill_RepeatSkill 0x1547CB0
   // CUserLocal::TryDoingRepeatSkill 0x15565A0
   kDemonsFuryStateRequest = 474,
   // CUISoulWaitingLines_OnButtonClicked 0x127E530
@@ -886,6 +885,8 @@ enum class Client : int32_t {
   kUserLaserInfoForRemote = 533,
   // CUserLocal::TryDoingReturnTeleport 0x14B75F0
   kReturnTeleportDebuff = 534,
+  // CWvsContext::OnCheckProcessResult 0x16E2DC0
+  kCheckProcess = 535,
   // CUIEgoEquip_Update 0xE98D60
   kEgoEquipGaugeCompleteReturn = 536,
   // CUIEgoEquip::OnCreateUpgradeItemCostInfo 0xE97530
@@ -1024,7 +1025,8 @@ enum class Client : int32_t {
   kFamiliarBoosterPackRequest = 632,
   // CVecCtrlUser::SendFallDamage 0x14945C0
   kUserFallDamage = 634,
-  kUnknown635 = 635,
+  // CWvsApp::Run 0x1657E00, packet construction at 0x215A2C8
+  kImportHookReport = 635,
   // BeautyAlbum_SendRefreshRequest 0xE06310
   kBeautyAlbumRequest = 636,
   // CMob::GenerateMovePath 0xAE6B20
@@ -1069,7 +1071,7 @@ enum class Client : int32_t {
   kMobDamageShareInfo = 660,
   // CMob::CreateAffectedArea 0xAB7D40
   kMobCreateAffectedArea = 661,
-  // CNpc::GenerateMovePath 0xB584C0 (structural)
+  // CNpc::GenerateMovePath 0xB584C0
   kNpcMove = 664,
   // CNpc::SendSpecialAction 0xB60120
   kNpcSpecialAction = 665,
@@ -1109,7 +1111,7 @@ enum class Client : int32_t {
   kInvitePartyMatch = 698,
   // CWvsContext::SendCancelPartyWanted 0x1723630
   kCancelInvitePartyMatch = 699,
-  // CUIPartyInvitation CUIPartyInvitation::ResetInfo -> sender 0x17236A0
+  // CWvsContext::SendPartyMemberCandidateRequest 0x17236A0
   kPartyMemberCandidateRequest = 700,
   // TabPartySearch::ResetInfo 0x114C250 -> sender 0x1723710
   kPartyCandidateRequest = 701,
@@ -1245,6 +1247,8 @@ enum class Client : int32_t {
   kGolluxFieldEnter = 804,
   // CField_Gollux::Init 0x7F4200
   kGolluxFieldEnterComplete = 805,
+  // Gollux timer 0x7F3F00 -> 0x617332 -> sender 0x6164F0
+  kGolluxTimerExpired = 806,
   // CUIGiantBossMonitor::OnButtonClicked 0xF8EC80
   kGolluxOutRequest = 807,
   // CVoyageField_SendCommerciOutRequest0 0x84B980
@@ -1423,8 +1427,6 @@ enum class Client : int32_t {
   kUserSkillPrepareEnd = 927,
   // CUIArcadeMap::Update 0xEC69C0
   kArcadeMapTimeout = 928,
-  // COutPacket::COutPacket 0xBA3E70
-  kUnknownWvsContext2147483647 = 2147483647,
 };
 
 enum class Server : int32_t {
@@ -1468,8 +1470,8 @@ enum class Server : int32_t {
   kSetCharacterID = 17,
   // CClientSocket_ProcessPacket 0x612E90
   kMigrateCommand = 18,
-  // CClientSocket_ProcessPacket 0x612E90
-  kSocketAliveCheck = 19,
+  // CClientSocket::OnAliveReq 0x612B60
+  kAliveReq = 19,
   // CClientSocket_ProcessPacket 0x612E90
   kAuthenCodeChanged = 20,
   // CClientSocket_ProcessPacket 0x612E90
@@ -1496,8 +1498,8 @@ enum class Server : int32_t {
   kSetPhysicalWorldID = 32,
   // CLogin::OnSetClientKey 0x9CF940
   kSetClientKey = 33,
-  // CClientSocket_ProcessPacket 0x612E90
-  kAliveReq = 34,
+  // CClientSocket::OnCheckAliveAck 0x612C70
+  kCheckAliveAck = 34,
   // CLogin::OnSetAutoSelectedWorld 0x9D4FF0
   kSetAutoSelectedWorld = 35,
   // nullsub_258 0x9CF930
@@ -1611,7 +1613,7 @@ enum class Server : int32_t {
   // CWvsContext::OnIntrusionLobbyCandidateResult 0x17226B0
   kIntrusionLobbyCandidateResult = 97,
   // CWvsContext::OnRemoteMonsterBookInfo 0x16BCB90
-  kExpeditionRequest = 98,
+  kRemoteMonsterBookInfo = 98,
   // CWvsContext::OnExpedtionResult 0x1722F20
   kExpedtionResult = 100,
   // CWvsContext::OnFriendResult 0x1728380
@@ -1795,9 +1797,7 @@ enum class Server : int32_t {
   // CWvsContext::OnZeroInfoSubHP 0x16EF9D0
   kZeroInfoSubHP = 194,
   // CWvsContext::OnStageSystemUpdate 0x1690120
-  // CWvsContext::OnStageSystemUpdate 0x1690120
   kStageSystemUpdate = 195,
-  // CWvsContext::OnChocolateEventUIUpdate 0x16BCD60
   // CWvsContext::OnChocolateEventUIUpdate 0x16BCD60
   kChocolateEventUIUpdate = 196,
   // CWvsContext::OnPamsSongDialog 0x167C210
@@ -1837,9 +1837,9 @@ enum class Server : int32_t {
   // CWvsContext::OnDojangRankingResult 0x1694750
   kDojangRankingResult = 214,
   // CUIFieldItem::OnPacket 0xF80DC0
-  kUPacket = 215,
+  kDefenseGameResponseShop = 215,
   // CUIFieldItemInventory::OnPacket 0xF81060
-  kUPacket216 = 216,
+  kDefenseGameResponseInventory = 216,
   // CWvsContext::OnShutdownMessage 0x16A8BB0
   kShutdownMessage = 217,
   // CWvsContext::OnResultSetStealSkill 0x16D3560
@@ -1857,7 +1857,7 @@ enum class Server : int32_t {
   // CWvsContext::OnCharacterHonorExp 0x16D6900
   kCharacterHonorExp = 224,
   // CUIAswanState::OnPacket 0xDCFE40
-  kUPacket225 = 225,
+  kAswanStateInfo = 225,
   // CWvsContext::OnAswanResult 0x16CE370
   kAswanResult = 226,
   // CWvsContext::OnReadyForRespawn 0x1675780
@@ -1900,8 +1900,8 @@ enum class Server : int32_t {
   kMesoRangerResult = 245,
   // CWvsContext::OnSetMaplePoint 0x16A99B0
   kSetMaplePoint = 246,
-  // ADDITIONALCASHINFO::Decode 0x165C140
-  kADecode = 247,
+  // CWvsContext::OnPacket 0x16C6B90 case 247
+  kSetAdditionalCashInfo = 247,
   // CWvsContext::OnSetMiracleTimeInfo 0x16EC8F0
   kSetMiracleTimeInfo = 248,
   // CWvsContext::OnHyperSkillResetResult 0x16D6CD0
@@ -1939,7 +1939,7 @@ enum class Server : int32_t {
   // CWvsContext::OnGuildSearchResult 0x16AAEE0
   kGuildSearchResult = 266,
   // CUIButterFlyCustomize::OnPacket 0xE52590
-  kUPacket267 = 267,
+  kBufferFlyResult = 267,
   // CWvsContext::OnHalloweenCandyRankingResult 0x16BB610
   kHalloweenCandyRankingResult = 268,
   // CWvsContext::OnGetRewardResult 0x16FBB90
@@ -1995,7 +1995,7 @@ enum class Server : int32_t {
   // CWvsContext::OnScreenMsg 0x1694900
   kScreenMsg = 295,
   // CWvsContext::OnDifferentIPConnectNotice 0x16E5350
-  kLimitGoodsNoticeResult = 296,
+  kDifferentIPConnectNotice = 296,
   // CWvsContext::OnMonsterBattleSystemResult 0x1714250
   kMonsterBattleSystemResult = 298,
   // CWvsContext::OnMonsterBattleCombatResult 0x1715730
@@ -2176,6 +2176,10 @@ enum class Server : int32_t {
   kDesc = 388,
   // CField::OnPacket 0x7BAEC0
   kClock = 389,
+  // CField_ContiMove::OnPacket 0x7DE180 case 390
+  kContiMove = 390,
+  // CField_ContiMove::OnPacket 0x7DE180 case 391
+  kContiState = 391,
   // CField::OnSetQuestClear 0x78B1E0
   kSetQuestClear = 392,
   // CField::OnSetQuestTime 0x788510
@@ -2186,6 +2190,8 @@ enum class Server : int32_t {
   kSetObjectState = 395,
   // CField::OnDestroyClock 0x782540
   kDestroyClock = 396,
+  // CField_AriantArena::OnPacket 0x7D4CE0 case 397
+  kShowArenaResult = 397,
   // CField::OnStalkResult 0x79F660
   kStalkResult = 398,
   // CField_Massacre::OnMassacreIncGauge 0x80D920
@@ -2251,7 +2257,7 @@ enum class Server : int32_t {
   // CField::OnChatInduceClientConnect 0x7887D0
   kChatInduceClientConnect = 431,
   // CUICoordinationContest::OnPacket 0xE3D9C0
-  kUPacket432 = 432,
+  kCoordinationContestResult = 432,
   // CField::OnEliteState 0x7A8E60
   kEliteState = 433,
   // CField::OnPlaySound 0x7A5910
@@ -2522,8 +2528,8 @@ enum class Server : int32_t {
   kUserRepeatSkillControl = 574,
   // CUserRemote::OnThrowGrenade 0x15684D0
   kUserThrowGrenade = 575,
-  // CUser::OnEmotion 0x1419950
-  kUserEmotion576 = 576,
+  // CUserLocal::OnPacket 0x152B820 -> CUser::OnEmotion 0x1419950
+  kUserEmotionLocal = 576,
   // CUser::OnAndroidEmotion 0x14199A0
   kUserAndroidEmotion = 577,
   // CUser::OnEffect 0x14659E0 (KMST LP_UserEffectLocal)
@@ -2612,7 +2618,6 @@ enum class Server : int32_t {
   kUserFollowCharacterFailed = 621,
   // CUserLocal::OnRequestExJablin 0x1486DF0
   kUserRequestExJablin = 622,
-  // CUserLocal::OnLevelEventResetItemOffer 0x149F620
   // CUserLocal::OnLevelEventResetItemOffer 0x149F620
   kLevelEventResetItemOffer = 623,
   // CUserLocal::OnWorldMapSearchResult 0x149EB80
@@ -3110,12 +3115,46 @@ enum class Server : int32_t {
   kMCarnivalGameResult = 876,
   // CField_MonsterCarnival::OnUpdateRankInfo 0x815FD0
   kMCarnivalUpdateRankInfo = 877,
+  // CField_AriantArena::OnPacket 0x7D4CE0 case 878
+  kArenaScore = 878,
+  // CField_Battlefield::OnPacket 0x7D6CD0 case 880
+  kBattlefieldScore = 880,
+  // CField_Battlefield::OnPacket 0x7D6CD0 case 881
+  kBattlefieldTeamChanged = 881,
   // CField_Witchtower::OnScoreUpdate 0x876D80
   kWitchtowerScore = 882,
+  // CField::OnPacket 0x7BB2A6 -> 0x7AE810
+  kSummonBossTimer = 883,
   // CField::OnZakumTimer2 0x7AE670
   kZakumTimer2 = 884,
   // CField::OnZakumTimer3 0x7B1520
   kZakumTimer3 = 885,
+  // CField_PvP::OnPacket 0x830A30 case 886
+  kPvPFieldEnter = 886,
+  // CField_PvP::OnPacket 0x830A30 case 887
+  kPvPTeamChange = 887,
+  // CField_PvP::OnPacket 0x830A30 case 888
+  kPvPModeChange = 888,
+  // CField_PvP::OnPacket 0x830A30 case 889
+  kPvPStateChange = 889,
+  // CField_PvP::OnPacket 0x830A30 case 890
+  kPvPUpdateCount = 890,
+  // CField_PvP::OnPacket 0x830A30 case 891
+  kPvPModeResult = 891,
+  // CField_PvP::OnPacket 0x830A30 case 892
+  kPvPUpdateTeamInfo = 892,
+  // CField_PvP::OnPacket 0x830A30 case 893
+  kPvPUpdateRankInfo = 893,
+  // CField_PvP::OnPacket 0x830A30 case 894
+  kPvPHPChanged = 894,
+  // CField_PvP::OnPacket 0x830A30 case 895
+  kPvPTeamScore = 895,
+  // CField_PvP::OnPacket 0x830A30 case 896
+  kPvPReviveMessage = 896,
+  // CField_PvP::OnPacket 0x830A30 case 897
+  kPvPScreenEffect = 897,
+  // CField_PvP::OnPacket 0x830A30 case 898
+  kPvPIceKnightHPChange = 898,
   // CField_Defense::OnSetWave 0x7E78E0
   kDefenseWave = 899,
   // CField_Defense::OnSetLife 0x7E7900
@@ -3125,7 +3164,7 @@ enum class Server : int32_t {
   // CField_Defense::OnPacket 0x7E8FB0
   kDefenseScoreRank = 902,
   // CField_Defense::OnResult 0x7E8500
-  kResult = 903,
+  kDefenseResult = 903,
   // CField_RandomDrop::OnPacket 0x8352A0
   kRandomDropPicked = 904,
   // CField_FlyingKiteDrop::OnPacket 0x83DA90
@@ -3135,59 +3174,93 @@ enum class Server : int32_t {
   // CField_RandomDrop::OnPacket 0x8352A0
   kRandomDropResult = 907,
   // CField_FlyingKiteDrop::OnPointEffect 0x83D7D0
-  kPointEffect = 908,
+  kRandomDropPointEffect = 908,
   // CField_PvPHardCore::OnMigrate 0x830CF0
   kPvPHardCoreMigrate = 909,
   // CField_PvPHardCore::OnDead 0x834EF0
   kPvPHardCoreDead = 910,
   // CField_PvPHardCore::OnKill 0x8350E0
-  kKill = 911,
+  kPvPHardCoreKill = 911,
   // CField_PvPHardCore::OnHardCoreGauge 0x835160
-  kHardCoreGauge = 912,
+  kPvPHardcoreGauge = 912,
   // CField_PvPHardCore::OnHardCoreLevelExp 0x831310
-  kHardCoreLevelExp = 913,
+  kPvPHardCoreLevelExp = 913,
   // CField_PvPHardCore::OnEnter 0x834E90
-  kEnter = 914,
+  kPvPHardcoreEnter = 914,
   // CField_PvPHardCore::OnFieldChange 0x831830
   kPvPHardcoreFieldChange = 915,
   // CField_PvPHardCore::OnShutDown 0x831580
   kPvPHardcoreShutDown = 916,
   // CField_PvPHardCore::OnChampionEffect 0x8311D0
-  kChampionEffect = 917,
+  kPvPHardcoreChampionEffect = 917,
+  // CField_MultiStage::OnPacket 0x81AF30 case 918
+  kMultiStageStageSet = 918,
+  // CField_MultiStage::OnPacket 0x81AF30 case 919
+  kMultiStageMobCount = 919,
   // CField_Cook::OnUIRecipeSummon 0x7DE220
   kCookSetRecipes = 920,
   // CField_RhythmGame::OnGameInit 0x847880
   kRhythmGameInit = 921,
   // CField_RhythmGame::OnUserInfo 0x849B30
-  kUserInfo = 922,
+  kRhythmGameUserInfo = 922,
   // CField_RhythmGame::OnGameResult 0x847C50
-  kGameResult = 923,
+  kRhythmGameResult = 923,
   // CField_RhythmGame::OnRegionResult 0x849270
-  kRegionResult = 924,
+  kRhythmGameRegionResult = 924,
   // CField_RhythmGame::OnSpecialAttackResult 0x840450
-  kSpecialAttackResult = 925,
+  kRhythmGameSpecialAttackResult = 925,
   // CField_RhythmGame::OnMobAttackEffect 0x849310
-  kMobAttackEffect = 926,
+  kRhythmGameAttackEffect = 926,
   // CField_RhythmGame::OnSpecialMissionEffect 0x849670
-  kSpecialMissionEffect = 927,
+  kRhythmGameSpecialMissionEffect = 927,
   // CField_RhythmGame::OnSpecialAttackEffect 0x849890
-  kSpecialAttackEffect = 928,
+  kRhythmGameSpecialAttackEffect = 928,
   // CField_RhythmGame::OnShowFeverEffect 0x8455A0
-  kShowFeverEffect = 929,
+  kRhythmGameShowFeverEffect = 929,
   // CField_RhythmGame::OnShowLongNoteEffect 0x845BA0
-  kShowLongNoteEffect = 930,
+  kRhythmGameShowLongNoteEffect = 930,
   // CField_RhythmGame::OnSpecialMissionSpotEffect 0x846DB0
-  kSpecialMissionSpotEffect = 931,
+  kRhythmGameSpecialMissionSpotEffect = 931,
   // CField_RhythmGame::OnGameInfo 0x8404B0
   kRhythmGameInfo = 932,
+  // CField_MountainRiding::OnPacket 0x839210 case 933
+  kMountainRidingHpInfo = 933,
+  // CField_MountainRiding::OnPacket 0x839210 case 934
+  kMountainRidingUIInfo = 934,
+  // CField_MountainRiding::OnPacket 0x839210 case 935
+  kMountainRidingMobInfo = 935,
   // CField_RhythmGame::OnUserName 0x847770
-  kUserName = 936,
+  kRhythmGameUserName = 936,
   // CField::OnRankCreate 0x78E890
   kFieldRankCreate = 937,
   // CField::OnRankSetUserName 0x782910
   kFieldRankSetUserName = 938,
   // CField::OnRankSystemResult 0x782930
   kFieldRankResult = 939,
+  // CField_Piranha::OnPacket 0x8255D0 case 940
+  kPiranhaInit = 940,
+  // CField_Piranha::OnPacket 0x8255D0 case 941
+  kPiranhaOnOff = 941,
+  // CField_Piranha::OnPacket 0x8255D0 case 942
+  kPiranhaDie = 942,
+  // CField_FallingStone::OnPacket 0x7F14D0 case 943
+  kFallingStoneInit = 943,
+  // CField_FallingStone::OnPacket 0x7F14D0 case 944
+  kFallingStoneHpInfo = 944,
+  // CField_FallingStone::OnPacket 0x7F14D0 case 945
+  kFallingStonePointEffect = 945,
+  // CField_FallingStone::OnPacket 0x7F14D0 case 946
+  kFallingStoneUserExit = 946,
+  // CField_Battlefield::OnPacket 0x7D6CD0 case 947
+  kBattleFieldSpecialEffect = 947,
+  // CField_Battlefield::OnPacket 0x7D6CD0 case 948
+  kBattleFieldLifeScore = 948,
+  // CField_Battlefield::OnPacket 0x7D6CD0 case 949
+  kBattleFieldSheepMorph = 949,
+  // CField_Battlefield::OnPacket 0x7D6CD0 case 950
+  kBattleFieldDamageEffect = 950,
+  // CField_Battlefield::OnPacket 0x7D6CD0 case 951
+  kBattleFieldGuidMsg = 951,
   // CField_BossArena::OnFieldStateChange 0x7D7E90
   kFieldStateChange = 952,
   // CField_BossArena::OnCurrentTeamInfo 0x7D7390
@@ -3220,6 +3293,20 @@ enum class Server : int32_t {
   kBossArenaBossInfo = 966,
   // CField_BossArena::OnUserHPChanged 0x7D7A90
   kUserHPChanged = 967,
+  // CField_SpaceMoonRabbit::OnPacket 0x85F2C0 case 968
+  kSpaceMoonRabbitFieldInfo = 968,
+  // CField_SpaceMoonRabbit::OnPacket 0x85F2C0 case 969
+  kSpaceMoonRabbitFieldState = 969,
+  // CField_SpaceMoonRabbit::OnPacket 0x85F2C0 case 970
+  kSpaceMoonRabbitUserInfoDC = 970,
+  // CField_SpaceMoonRabbit::OnPacket 0x85F2C0 case 971
+  kSpaceMoonRabbitUserEffect = 971,
+  // CField_SpaceMoonRabbit::OnPacket 0x85F2C0 case 972
+  kSpaceMoonRabbitAttack = 972,
+  // CField_SpaceMoonRabbit::OnPacket 0x85F2C0 case 973
+  kSpaceMoonRabbitDamage = 973,
+  // CField_SpaceMoonRabbit::OnPacket 0x85F2C0 case 974
+  kSpaceMoonRabbitPhase = 974,
   // CField::OnFieldFadeObjectInfo 0x79FC40
   kFieldFadeObjectInfo = 975,
   // CRuneStoneMgrForClient::OnRuneStoneClearAndAllRegister 0xC3B5C0
@@ -3250,30 +3337,46 @@ enum class Server : int32_t {
   kRhythmGameJpNoteSequence = 988,
   // CField_RhythmGameJp::OnNoteOutcome 0x8663A0
   kRhythmGameJpNoteOutcome = 989,
+  // CField_HundredBingo::OnPacket 0x802080 case 990
+  kHBingoBingoGame = 990,
+  // CField_HundredBingo::OnPacket 0x802080 case 991
+  kHBingoHostNumber = 991,
+  // CField_HundredBingo::OnPacket 0x802080 case 992
+  kHBingoHostNumberReady = 992,
+  // CField_HundredBingo::OnPacket 0x802080 case 993
+  kHBingoAddRank = 993,
+  // CField_HundredBingo::OnPacket 0x802080 case 994
+  kHBingoRemoveRank = 994,
+  // CField_HundredBingo::OnPacket 0x802080 case 995
+  kHBingoFinishRank = 995,
+  // CField_HundredBingo::OnPacket 0x802080 case 996
+  kHBingoCheckNumberAck = 996,
+  // CField_HundredBingo::OnPacket 0x802080 case 997
+  kHBingoGameState = 997,
   // CField_TypingGame::OnWaveInfo 0x86F320
   kTypingGameWaveInfo = 998,
   // CField_TypingGame::OnEnter 0x876270
-  kEnter999 = 999,
+  kTypingGameEnter = 999,
   // CField_TypingGame::OnMoveToPortal 0x86F3A0
   kTypingGameMoveToPortal = 1000,
   // CField_TypingGame::OnStart 0x86ABA0
   kTypingGameStart = 1001,
   // CField_TypingGame::OnResetWordMob 0x875BB0
-  kResetWordMob = 1002,
+  kTypingGameResetWord = 1002,
   // CField_TypingGame::OnScoreInfo 0x876150
-  kScoreInfo = 1003,
+  kTypingGameScore = 1003,
   // CField_TypingGame::OnResultInfo 0x8707B0
-  kResultInfo = 1004,
+  kTypingGameResult = 1004,
   // CField_TypingGame::OnTypingEffect 0x874BA0
   kTypingGameEffect = 1005,
   // CField_TypingGame::OnFieldState 0x86ACD0
   kTypingGameState = 1006,
   // CField_TypingGame::OnPointEffect 0x86B760
-  kPointEffect1007 = 1007,
+  kTypingGamePointEffect = 1007,
   // CField_TypingGame::OnUserSkillAttackResult 0x875290
   kTypingGameUserSkillAttack = 1008,
   // CField_TypingGame::OnSummonWord 0x875840
-  kSummonWord = 1009,
+  kTypingGameSummon = 1009,
   // CField_HundredOXQuiz::OnGameState 0x8021B0
   kHOxQuizState = 1010,
   // CField_HundredOXQuiz::OnOxQuizEnter 0x803020
@@ -3287,13 +3390,19 @@ enum class Server : int32_t {
   // CField_HundredOXQuiz::OnOxQuizMoveToPortal 0x8021D0
   kHOxQuizMoveToPortal = 1015,
   // CField_HundredOXQuiz::OnAnswerResult 0x802CA0
-  kAnswerResult = 1016,
+  kHOxQuizResult = 1016,
   // CVoyageField_OnVoyagePacket 0x84C570
   kVoyagePacket = 1017,
   // CField::OnHorntailCaveClosureNotice 0x7B1380
   kHorntailCaveClosureNotice = 1018,
+  // CField_PvP::OnPacket 0x830A30 case 1019
+  kPvPCtfConfig = 1019,
+  // CField_PvP::OnPacket 0x830A30 case 1020
+  kPvPCtfFlagState = 1020,
+  // CField_PvP::OnPacket 0x830A30 case 1021
+  kPvPCtfTailEffect = 1021,
   // CField_StarPlanetRps::OnGameInit 0x863F00
-  kGameInit = 1022,
+  kSPRpsGameInit = 1022,
   // CField_StarPlanetRps::OnGameState 0x860900
   kSPRpsGameState = 1023,
   // CField_StarPlanetRps::OnGameReady 0x860970
@@ -3306,6 +3415,20 @@ enum class Server : int32_t {
   kSPRpsGameLeaveAck = 1027,
   // CField_StarPlanetRps::OnGameResult 0x8631E0
   kSPRpsGameResult = 1028,
+  // CField_SideScrollFlyShooting::OnPacket 0x8547F0 case 1029
+  kSSFSGameInit = 1029,
+  // CField_SideScrollFlyShooting::OnPacket 0x8547F0 case 1030
+  kSSFSReady = 1030,
+  // CField_SideScrollFlyShooting::OnPacket 0x8547F0 case 1031
+  kSSFSStart = 1031,
+  // CField_SideScrollFlyShooting::OnPacket 0x8547F0 case 1032
+  kSSFSClear = 1032,
+  // CField_SideScrollFlyShooting::OnPacket 0x8547F0 case 1033
+  kSSFSFail = 1033,
+  // CField_SideScrollFlyShooting::OnPacket 0x8547F0 case 1034
+  kSSFSUserInfo = 1034,
+  // CField_SideScrollFlyShooting::OnPacket 0x8547F0 case 1035
+  kSSFSLethalAttack = 1035,
   kBeginFieldState = 1037,
   // CFieldState_HundredBingo::OnHostNumber 0x8915F0
   kStarPlanetHBingoHostNumber = 1038,
@@ -3356,10 +3479,46 @@ enum class Server : int32_t {
   kOpenShopDlg = 1061,
   // CShopDlg::OnPacket 0xC64EA0 case 1062
   kShopResult = 1062,
+  // CUIGachaponRenewal dispatcher 0xF89190 case 1063
+  kGachaponOpen = 1063,
+  // CUIGachaponRenewal dispatcher 0xF89190 case 1064
+  kGachaponResult = 1064,
+  // CAdminShopDlg::OnPacket 0x4B2E60 case 1065
+  kAdminShopResult = 1065,
+  // CAdminShopDlg::OnPacket 0x4B2E60 case 1066
+  kAdminShopCommodity = 1066,
+  // CField::OnPacket 0x7BAEC0 -> 0x795D70 case 1067
+  kQuestDataLoadStart = 1067,
+  // CField::OnPacket 0x7BAEC0 -> 0x795D70 case 1068
+  kQuestDataLoadComplete = 1068,
+  // CField::OnPacket 0x7BAEC0 -> 0x795B40 case 1069
+  kQuestLoadDialogOpen = 1069,
+  // CField::OnPacket 0x7BAEC0 -> 0x795B40 case 1070
+  kQuestLoadDialogComplete = 1070,
   // CField::OnFieldRangeLoading 0x79D8B0
   kFieldRangeLoadingStart = 1071,
   // CField::OnFieldRangeLoading 0x79D8B0
   kFieldRangeLoadingComplete = 1072,
+  // CField_Soul::OnPacket 0x858270 case 1074
+  kSoulDungeonSoulPieceChange = 1074,
+  // CField_Soul::OnPacket 0x858270 case 1075
+  kSoulDungeonSoulItemUseVoteRequest = 1075,
+  // CField_Soul::OnPacket 0x858270 case 1076
+  kSoulDungeonSoulItemUseResult = 1076,
+  // CField_Soul::OnPacket 0x858270 case 1077
+  kSoulDungeonSoulItemMapInfo = 1077,
+  // CField_Soul::OnPacket 0x858270 case 1078
+  kSoulDungeonSoulItemMapInfoClose = 1078,
+  // CField_Soul::OnPacket 0x858270 case 1079
+  kSoulDungeonSoulItemDataChange = 1079,
+  // CField_Soul::OnPacket 0x858270 case 1080
+  kSoulDungeonSoulItemVoteResult = 1080,
+  // CField_Soul::OnPacket 0x858270 case 1081
+  kSoulDungeonEffect = 1081,
+  // CField_Soul::OnPacket 0x858270 case 1082
+  kSoulDungeonMiniMapInfo = 1082,
+  // Field_Coordy::OnPacket 0x7E3AF0 case 1085
+  kCoordinationRunWayAvata = 1085,
   // CTrunkDlg::OnPacket 0xDA2E90
   kTrunkResult = 1087,
   // CField::OnPacket 0x7BB65B -> CStoreBankDlg::OnPacket 0xD3D220
@@ -3373,7 +3532,7 @@ enum class Server : int32_t {
   // CStarPlanetGoStopRPSGameDlg::OnPacket 0xC37700
   kStarPlanetGSRPSGame = 1092,
   // CUIMessenger::OnPacket 0x10C1110
-  kUPacket1093 = 1093,
+  kMessenger = 1093,
   // CMiniRoomBaseDlg::OnPacketBase 0xAA3590
   kMiniPacketBase = 1094,
   // CField::OnSetCashShopInitialItem 0x79F9E0
@@ -3510,6 +3669,8 @@ enum class Server : int32_t {
   kEndEgoEquip = 1203,
   // CField::OnInheritance 0x7886A0
   kInheritanceInfo = 1205,
+  // CUIInheritance::OnInheritanceComplete 0xFFA780
+  kInheritanceComplete = 1206,
   // CUIMirrorReading::OnPacket 0x13251D0
   kBeginMirrorReading = 1208,
   // CUIMirrorReading::OnPacket 0x13251D0
@@ -3552,6 +3713,12 @@ enum class Server : int32_t {
   kBattleRecordAggroInfo = 1230,
   // CUIViciousHammer::OnPacket -> OnItemUpgradeResult 0xF94850
   kViciousHammerResult = 1233,
+  // Vega Spell dispatcher 0xF92880 -> 0xF923A0
+  kVegaSpellResult = 1237,
+  // CField::OnPacket 0x7BB458 -> 0x165D630
+  kLogoutGiftResult = 1240,
+  // Familiar booster dispatcher 0xE1BBC0 -> 0xE1B8F0
+  kFamiliarBoosterPackResult = 1242,
   // CMonsterFarm::OnUpdateFarmInventory 0xB1C830
   kUpdateFarmInventory = 1246,
   // CMonsterFarm::OnConsoleMessage 0xB23540
@@ -3759,26 +3926,22 @@ enum class ChatServer : int32_t {
 }  // namespace opcode
 
 constexpr bool IsKnown(opcode::Client opcode) {
-  return static_cast<int32_t>(opcode) >= 0 &&
-         static_cast<int32_t>(opcode) <= 0xFFFF;
+  return std::in_range<uint16_t>(std::to_underlying(opcode));
 }
 
 constexpr bool IsKnown(opcode::Server opcode) {
-  return static_cast<int32_t>(opcode) >= 0 &&
-         static_cast<int32_t>(opcode) <= 0xFFFF;
+  return std::in_range<uint16_t>(std::to_underlying(opcode));
 }
 
 [[nodiscard]] std::string_view OpcodeName(opcode::Client opcode);
 [[nodiscard]] std::string_view OpcodeName(opcode::Server opcode);
 
 constexpr bool IsKnown(opcode::ChatClient opcode) {
-  return static_cast<int32_t>(opcode) >= 0 &&
-         static_cast<int32_t>(opcode) <= 0xFFFF;
+  return std::in_range<uint16_t>(std::to_underlying(opcode));
 }
 
 constexpr bool IsKnown(opcode::ChatServer opcode) {
-  return static_cast<int32_t>(opcode) >= 0 &&
-         static_cast<int32_t>(opcode) <= 0xFFFF;
+  return std::in_range<uint16_t>(std::to_underlying(opcode));
 }
 
 [[nodiscard]] std::string_view OpcodeName(opcode::ChatClient opcode);

@@ -53,7 +53,8 @@
 #include "script/conversation.h"
 #include "script/script_engine.h"
 #include "server/channel/event_list.h"
-#include "server/channel/mini_room.h"
+#include "server/channel/mini_room/shop/entrusted_shop.h"
+#include "server/channel/mini_room/shop/shop_scanner.h"
 #include "server/channel/reward_box.h"
 #include "server/channel/script_conversation.h"
 #include "server/chat/chat_server.h"
@@ -230,6 +231,7 @@ ChannelServer::ChannelServer(
                              .log_packets = kLogPackets,
                              .log_quiet_packets = kLogMovementPackets}) {
   party_service_.RegisterChannel(channel.channel_id(), *this);
+  field_manager_.set_shop_directory(world.shop_directory());
   field_manager_.set_on_user_transferred([this](user::User& user) {
     evolving_entry_.OnFieldChanged(user);
     party_service_.OnUserMove(user.character_id(), channel_.channel_id(),
@@ -562,6 +564,9 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
   util::LogInfo("[{}] Character {} entered field {}.", name(),
                 entered.character_id(), field->field_id());
   RunFieldEnterScripts(*this, entered);
+  if (ticket.shop_link) {
+    EnterLinkedShop(*this, entered, *ticket.shop_link);
+  }
 }
 
 bool ChannelServer::MigrateUser(user::User& user, MigrationTicket ticket) {
@@ -633,7 +638,8 @@ bool ChannelServer::MigrateUser(user::User& user, MigrationTicket ticket) {
 TransferChannelResult ChannelServer::TransferChannel(
     user::User& user, const uint8_t channel_id,
     const std::chrono::steady_clock::time_point now,
-    const std::optional<int32_t> field_id) {
+    const std::optional<int32_t> field_id,
+    const std::optional<game::mini_room::ShopLink> shop_link) {
   if (!user.TryTransferChannelRequest(now)) {
     return TransferChannelResult::kThrottled;
   }
@@ -662,6 +668,7 @@ TransferChannelResult ChannelServer::TransferChannel(
     }
   }
   MigrationTicket ticket;
+  ticket.shop_link = shop_link;
   ticket.target = MigrationTarget{.world_id = target->world_id(),
                                   .channel_id = target->channel_id(),
                                   .cash_shop = false};

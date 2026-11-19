@@ -133,8 +133,9 @@ bool IsKeepAliveOpcode(const SocketProtocol protocol,
                : value == std::to_underlying(opcode::ChatServer::kAliveReq);
   }
   return direction == PacketDirection::kIn
-             ? value == std::to_underlying(opcode::Client::kAliveAck)
-             : value == std::to_underlying(opcode::Server::kAliveReq);
+             ? value ==
+                   std::to_underlying(opcode::Client::kResponseToCheckAliveAck)
+             : value == std::to_underlying(opcode::Server::kCheckAliveAck);
 }
 
 bool IsQuietOpcode(const SocketProtocol protocol,
@@ -178,8 +179,9 @@ std::string DescribeOpcode(const SocketProtocol protocol,
 }
 
 OutPacket AliveRequest(const SocketProtocol protocol) {
-  return protocol == SocketProtocol::kChat ? packets::chat_socket::AliveReq()
-                                           : packets::client_socket::AliveReq();
+  return protocol == SocketProtocol::kChat
+             ? packets::chat_socket::AliveReq()
+             : packets::client_socket::CheckAliveAck();
 }
 
 void LogPacket(const std::string_view server_name,

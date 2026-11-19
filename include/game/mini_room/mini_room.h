@@ -11,17 +11,12 @@
 #include <string_view>
 #include <utility>
 #include <variant>
-#include <vector>
 
 #include "game/constants/mini_room_constants.h"
 #include "game/field/object_slots.h"
-#include "game/inventory/inventory.h"
-#include "game/item/item_slot.h"
-#include "game/mini_room/mini_game.h"
-
-namespace lonems::game::character {
-class CharacterData;
-}  // namespace lonems::game::character
+#include "game/mini_room/held_offer.h"
+#include "game/mini_room/mini_games/mini_game.h"
+#include "game/mini_room/shop/shop.h"
 
 namespace lonems::user {
 class User;
@@ -35,14 +30,21 @@ inline constexpr uint8_t kOwnerSlot = 0;
 
 [[nodiscard]] std::string_view NameOf(const user::User& user);
 
-// An offered or listed item. It stays in the owner's inventory, held
-struct HeldOffer {
+// CTradingRoomDlg::PutItem 0xD99100: CP 321/0-3
+struct TradePutItemRequest {
   inventory::InventoryType tab = inventory::InventoryType::kEquip;
   int16_t position = 0;
-  int64_t sn = 0;
-  int32_t item_id = 0;
-  int32_t count = 0;
+  int16_t count = 0;
+  uint8_t slot = 0;
 };
+
+// CP 321/8-11 and 14 rows: the item id and its GetItemCRC 0x99A750
+struct TradeItemCheck {
+  int32_t item_id = 0;
+  uint32_t crc = 0;
+};
+inline constexpr size_t kMaxTradeItemChecks =
+    size_t{constants::kTradingRoomSlotCount} * constants::kTradingRoomMaxUsers;
 
 // One side of a CTradingRoomDlg, indexed by the user's room slot
 struct TradeSide {
@@ -63,94 +65,8 @@ struct TradingRoom {
   }
 };
 
-// A Personal Shop row (OnRefresh 0xBB3CA0): bundles of per_bundle units
-struct ShopItem {
-  HeldOffer held;
-  // The listed item with per_bundle units, shown after the stock is gone
-  item::ItemSlot item;
-  uint16_t bundles = 0;
-  uint16_t per_bundle = 0;
-  int64_t price = 0;
-};
-
-struct PersonalShop {
-  std::vector<ShopItem> items;
-  // Names the owner's CP 83 added, refused at CP 19 with code 17
-  std::vector<std::string> blacklist;
-  // CP 26 published the balloon: the shop takes visitors from now on
-  bool open = false;
-};
-
-// A Hired Merchant row. The item left its owner and the store holds it
-struct EntrustedShopItem {
-  inventory::InventoryItem item;
-  uint16_t bundles = 0;
-  uint16_t per_bundle = 0;
-  int64_t price = 0;
-};
-
-// DecodeSoldItemList 0x706850 row
-struct EntrustedShopSold {
-  int32_t item_id = 0;
-  uint16_t quantity = 0;
-  int64_t money = 0;
-  std::string buyer;
-};
-
-// CVisitListDlg::Draw 0x705B90 row
-struct EntrustedShopVisit {
-  std::string name;
-  int64_t entered_at = 0;
-  int64_t stay = 0;
-};
-
-// The entrusted EnterResult tail's chat lines
-struct EntrustedShopChat {
-  std::string text;
-  uint8_t slot = 0;
-};
-
-enum class EntrustedShopState : uint8_t {
-  // Listed in the owner's dialog, nothing saved yet
-  kPreparing = 0,
-  kOpen = 1,
-  // Its goods wait at Fredrick
-  kClosed = 2,
-};
-
-// A Hired Merchant. Its rows are the source, memory mirrors the last write
-struct EntrustedShop {
-  uint32_t account_id = 0;
-  uint8_t world_id = 0;
-  uint32_t employer_id = 0;
-  std::string employer_name;
-  int32_t template_id = 0;
-  uint8_t slot_count = constants::kDefaultEntrustedShopSlots;
-  EntrustedShopState state = EntrustedShopState::kPreparing;
-  int64_t money = 0;
-  int64_t opened_at = 0;
-  int64_t closed_at = 0;
-  uint64_t save_seq = 0;
-  int16_t foothold = 0;
-  // Listings while preparing, held in the owner's inventory
-  std::vector<ShopItem> preparing;
-  std::vector<EntrustedShopItem> items;
-  std::vector<EntrustedShopSold> sold;
-  std::vector<std::string> blacklist;
-  std::vector<EntrustedShopVisit> visits;
-  std::vector<EntrustedShopChat> chat;
-};
-
 using MiniRoomDetail = std::variant<TradingRoom, PersonalShop, EntrustedShop,
                                     OmokRoom, MemoryGameRoom>;
-
-// An open CStoreBankDlg: the closed store loaded at Fredrick
-struct StoreBankSession {
-  int32_t npc_template_id = 0;
-  EntrustedShop shop;
-  // CP 141 0x20 is being written. The dialog waits for LP 1088
-  bool get_all_in_flight = false;
-};
 
 // One CMiniRoomBaseDlg room. Slot 0 is the owner, or the Hired Merchant
 class MiniRoom {
@@ -238,25 +154,8 @@ class MiniRoom {
   MiniRoomDetail detail_;
 };
 
-// GetPersonalShopTax 0xBB2BD0 on a sale's total
-[[nodiscard]] int64_t GetPersonalShopTax(int64_t total);
-
 // The meso a trade offer delivers after the trade fee
 [[nodiscard]] int64_t AfterTradeFee(int64_t money);
-
-// Whether a held offer may be taken: same serial, enough units, not expired
-[[nodiscard]] bool IsOfferIntact(const character::CharacterData& character,
-                                 const HeldOffer& offer, int64_t now);
-
-// The item as a room shows it: the owner's copy with count units
-[[nodiscard]] std::optional<item::ItemSlot> OfferedItem(
-    const character::CharacterData& character, const HeldOffer& offer,
-    int32_t count);
-
-// A Fredrick fee: 1% of the goods' worth a day after the first, at most all
-[[nodiscard]] int64_t GetStoreBankFee(int64_t worth, int64_t closed_at,
-                                      int64_t now);
-[[nodiscard]] int64_t GetStoreBankDays(int64_t closed_at, int64_t now);
 
 }  // namespace lonems::game::mini_room
 

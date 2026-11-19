@@ -33,6 +33,7 @@
 #include "net/packets/wvs_context/inventory_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "server/channel/channel_server.h"
+#include "server/channel/mini_room/shop/shop_scanner.h"
 #include "server/channel/script_conversation.h"
 #include "user/user.h"
 #include "util/log.h"
@@ -402,6 +403,11 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   static_cast<void>(packet.Decode4());
   const auto position = static_cast<int16_t>(packet.Decode2());
   const auto item_id = static_cast<int32_t>(packet.Decode4());
+  if (IsShopScannerCashItem(item_id)) {
+    UseShopScanner(server, client, packet, position, item_id,
+                   game::inventory::InventoryType::kCash);
+    return;
+  }
   // CWvsContext::SendMiracleCirculatorUse 0x168A250 sends only the header
   if (game::character::IsMiracleCirculatorItem(item_id)) {
     client.OnMiracleCirculatorUse(packet.failed() ? int16_t{0} : position,

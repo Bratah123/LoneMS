@@ -7,10 +7,13 @@
 
 namespace lonems::server {
 
-LONEMS_SOCKET_PACKET_HANDLER(LoginServer, opcode::Client::kAliveAck) {}
+LONEMS_SOCKET_PACKET_HANDLER(LoginServer,
+                             opcode::Client::kResponseToCheckAliveAck) {}
 
-LONEMS_SOCKET_PACKET_HANDLER(ChannelServer, opcode::Client::kAliveAck) {}
+LONEMS_SOCKET_PACKET_HANDLER(ChannelServer,
+                             opcode::Client::kResponseToCheckAliveAck) {}
 
-LONEMS_SOCKET_PACKET_HANDLER(CashShopServer, opcode::Client::kAliveAck) {}
+LONEMS_SOCKET_PACKET_HANDLER(CashShopServer,
+                             opcode::Client::kResponseToCheckAliveAck) {}
 
 }  // namespace lonems::server

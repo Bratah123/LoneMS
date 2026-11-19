@@ -6,8 +6,10 @@
 #include <format>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "game/mini_room/shop/shop_directory.h"
 #include "server/server_config.h"
 #include "server/server_settings.h"
 #include "world/channel.h"
@@ -17,7 +19,9 @@
 namespace lonems::world {
 
 World::World(const WorldId world_id, const uint8_t channel_count)
-    : world_id_(world_id), name_(WorldName(world_id)) {
+    : world_id_(world_id),
+      shop_directory_(std::make_unique<game::mini_room::ShopDirectory>()),
+      name_(WorldName(world_id)) {
   channels_.reserve(channel_count);
   for (uint8_t channel_id = 0; channel_id < channel_count; ++channel_id) {
     channels_.emplace_back(
@@ -25,6 +29,10 @@ World::World(const WorldId world_id, const uint8_t channel_count)
         server::GetServerSettings().ChannelPort(world_id, channel_id));
   }
 }
+
+World::~World() = default;
+World::World(World&&) noexcept = default;
+World& World::operator=(World&&) noexcept = default;
 
 std::optional<std::chrono::steady_clock::time_point>
 World::ReserveAvatarMegaphone(
@@ -87,7 +95,7 @@ uint8_t World::populate_level() const {
 
 WorldInformation World::MakeWorldInformation() const {
   WorldInformation information;
-  information.world_id = static_cast<uint8_t>(world_id_);
+  information.world_id = std::to_underlying(world_id_);
   information.name = name_;
   information.channels.reserve(channels_.size());
   for (const Channel& channel : channels_) {

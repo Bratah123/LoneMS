@@ -1,11 +1,12 @@
-#ifndef LONEMS_GAME_MINI_ROOM_MINI_GAME_H_
-#define LONEMS_GAME_MINI_ROOM_MINI_GAME_H_
+#ifndef LONEMS_GAME_MINI_ROOM_MINI_GAMES_MINI_GAME_H_
+#define LONEMS_GAME_MINI_ROOM_MINI_GAMES_MINI_GAME_H_
 
 #include <array>
 #include <chrono>
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string_view>
 
 #include "game/constants/mini_room_constants.h"
 
@@ -14,6 +15,13 @@ class Rng;
 }  // namespace lonems::util
 
 namespace lonems::game::mini_room {
+
+struct MiniGameCreateRequest {
+  std::string_view title;
+  std::string_view password;
+  uint16_t position;
+  uint8_t spec;
+};
 
 enum class MiniGameOutcome : uint8_t { kWin, kDraw, kLose };
 
@@ -103,4 +111,4 @@ struct MemoryGameRoom : MiniGameRoom {
 
 }  // namespace lonems::game::mini_room
 
-#endif  // LONEMS_GAME_MINI_ROOM_MINI_GAME_H_
+#endif  // LONEMS_GAME_MINI_ROOM_MINI_GAMES_MINI_GAME_H_
