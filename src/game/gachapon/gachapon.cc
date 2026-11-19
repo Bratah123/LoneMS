@@ -626,7 +626,8 @@ GachaponLoadResult LoadGachaponInfo(const std::filesystem::path& root) {
 const GachaponEntry& Roll(const GachaponPool& pool, util::Rng& rng) {
   const uint64_t pick = rng.Next() % pool.cumulative_weights.back();
   const auto found = std::ranges::upper_bound(pool.cumulative_weights, pick);
-  return pool.entries[static_cast<size_t>(found - pool.cumulative_weights.begin())];
+  return pool
+      .entries[static_cast<size_t>(found - pool.cumulative_weights.begin())];
 }
 
 uint16_t PrizeQuantity(const item::ItemSlot& item) {

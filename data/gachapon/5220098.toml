@@ -31,3 +31,10 @@ weight = 100
 # [D] Nebulite (Max MP)
 item = 3060050
 weight = 100
+
+[[item]]
+# [A] Nebulite (Magic ATT %)
+item = 3063231
+weight = 2
+announce = true
+featured = true

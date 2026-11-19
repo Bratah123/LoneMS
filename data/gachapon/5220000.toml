@@ -2,85 +2,2189 @@
 ticket = 5220000
 
 [[item]]
+# Lightning God Ring
+item = 1113020
+weight = 25
+announce = true
+featured = true
+
+[[item]]
+# Sun Chair
+item = 3010832
+weight = 25
+announce = true
+featured = true
+
+[[item]]
+# Incredible Chaos Scroll of Goodness 20%
+item = 2049136
+weight = 25
+announce = true
+featured = true
+
+[[item]]
+# Iron Heart (Permanent)
+item = 1672012
+weight = 25
+announce = true
+featured = true
+
+[[item]]
+# Pet Equipment Attack & Magic Attack Scroll 20%
+item = 2048081
+weight = 25
+featured = true
+
+[[item]]
+# Tinkerer's Chest
+item = 4033667
+weight = 475
+announce = true
+
+[[item]]
+# Chaos Scroll of Goodness 50%
+item = 2049129
+weight = 475
+
+[[item]]
+# Android (M)
+item = 1662000
+weight = 475
+announce = true
+
+[[item]]
+# Android (F)
+item = 1662001
+weight = 475
+announce = true
+
+[[item]]
+# Scroll for Pet Equip. for ATT 20%
+item = 2048079
+weight = 475
+
+[[item]]
+# Scroll for Pet Equip. for  Magic Attack 20%
+item = 2048080
+weight = 475
+
+[[item]]
+# Chaos Scroll of Goodness 30%
+item = 2049130
+weight = 178
+
+[[item]]
+# Chaos Scroll of Goodness 20%
+item = 2049131
+weight = 178
+
+[[item]]
+# Miraculous Chaos Scroll 30%
+item = 2049132
+weight = 178
+
+[[item]]
+# Miraculous Chaos Scroll 40%
+item = 2049142
+weight = 178
+
+[[item]]
+# Miraculous Chaos Scroll 50%
+item = 2049133
+weight = 178
+
+[[item]]
+# Miraculous Chaos Scroll 70%
+item = 2049134
+weight = 178
+
+[[item]]
+# Mercury Chair
+item = 3010824
+weight = 178
+announce = true
+
+[[item]]
+# Venus Chair
+item = 3010825
+weight = 178
+announce = true
+
+[[item]]
+# Earth Chair
+item = 3010826
+weight = 178
+announce = true
+
+[[item]]
+# Mars Chair
+item = 3010827
+weight = 178
+announce = true
+
+[[item]]
+# Jupiter Chair
+item = 3010828
+weight = 178
+announce = true
+
+[[item]]
+# Saturn Chair
+item = 3010829
+weight = 178
+announce = true
+
+[[item]]
+# Uranus Chair
+item = 3010830
+weight = 178
+announce = true
+
+[[item]]
+# Neptune Chair
+item = 3010831
+weight = 178
+announce = true
+
+[[item]]
+# Aries Chair
+item = 3015015
+weight = 178
+
+[[item]]
+# Taurus Chair\r\n
+item = 3015016
+weight = 178
+
+[[item]]
+# Pisces Chair\r\n
+item = 3015017
+weight = 178
+
+[[item]]
+# Gemini Chair\r\n
+item = 3015018
+weight = 178
+
+[[item]]
+# Cancer Chair\r\n
+item = 3015019
+weight = 178
+
+[[item]]
+# Leo Chair\r\n
+item = 3015020
+weight = 178
+
+[[item]]
+# Libra Chair\r\n
+item = 3015021
+weight = 178
+
+[[item]]
+# Scorpio Chair\r\n
+item = 3015022
+weight = 178
+
+[[item]]
+# Virgo Chair\r\n
+item = 3015023
+weight = 178
+
+[[item]]
+# Sagittarius Chair
+item = 3015024
+weight = 178
+
+[[item]]
+# Capricorn Chair\r\n
+item = 3015025
+weight = 178
+
+[[item]]
+# Aquarius Chair\r\n\r\n
+item = 3015026
+weight = 178
+
+[[item]]
+# Enjoyable Winter
+item = 2022729
+weight = 178
+announce = true
+
+[[item]]
+# Lucky Winter
+item = 2022731
+weight = 178
+announce = true
+
+[[item]]
+# VIP One-Handed Sword
+item = 1302147
+weight = 228
+
+[[item]]
+# VIP One-Handed Axe
+item = 1312062
+weight = 228
+
+[[item]]
+# VIP One-Handed Blunt Weapon
+item = 1322090
+weight = 228
+
+[[item]]
+# VIP Dagger (LUK)
+item = 1332120
+weight = 228
+
+[[item]]
+# VIP Dagger (STR)
+item = 1332125
+weight = 228
+
+[[item]]
+# VIP Katara
+item = 1342033
+weight = 228
+
+[[item]]
+# VIP Wand
+item = 1372078
+weight = 228
+
+[[item]]
+# VIP Staff
+item = 1382099
+weight = 228
+
+[[item]]
+# VIP Two-Handed Sword
+item = 1402090
+weight = 228
+
+[[item]]
+# VIP Two-Handed Axe
+item = 1412062
+weight = 228
+
+[[item]]
+# VIP Two-Handed Blunt Weapon
+item = 1422063
+weight = 228
+
+[[item]]
+# VIP Spear
+item = 1432081
+weight = 228
+
+[[item]]
+# VIP Polearm
+item = 1442111
+weight = 228
+
+[[item]]
+# VIP Bow
+item = 1452106
+weight = 228
+
+[[item]]
+# VIP Crossbow
+item = 1462091
+weight = 228
+
+[[item]]
+# VIP Claw
+item = 1472117
+weight = 228
+
+[[item]]
+# VIP Knuckle
+item = 1482079
+weight = 228
+
+[[item]]
+# VIP Gun
+item = 1492079
+weight = 228
+
+[[item]]
+# VIP Warrior Shield
+item = 1092074
+weight = 228
+
+[[item]]
+# VIP Magician Shield
+item = 1092079
+weight = 228
+
+[[item]]
+# VIP Thief Shield
+item = 1092084
+weight = 228
+
+[[item]]
+# VIP Glasses
+item = 1022229
+weight = 228
+
+[[item]]
+# VIP Earrings
+item = 1032084
+weight = 228
+
+[[item]]
+# VIP Ring
+item = 1112439
+weight = 228
+
+[[item]]
+# VIP Necklace
+item = 1122085
+weight = 228
+
+[[item]]
+# VIP Belt
+item = 1132040
+weight = 228
+
+[[item]]
+# Nebulite Box\r\n
+item = 2430692
+weight = 228
+
+[[item]]
+# Pink Seal Cushion
+item = 3010007
+weight = 228
+
+[[item]]
+# Blue Seal Cushion
+item = 3010008
+weight = 228
+
+[[item]]
+# White Seal Cushion
+item = 3010010
+weight = 228
+
+[[item]]
+# Pink Beach Chair
+item = 3010013
+weight = 228
+
+[[item]]
+# Grey Seal Cushion
+item = 3010016
+weight = 228
+
+[[item]]
+# Gold Seal Cushion
+item = 3010017
+weight = 228
+
+[[item]]
+# Beach Chair(Blue)
+item = 3010035
+weight = 228
+
+[[item]]
+# Halloween Broomstick Chair
+item = 3010043
+weight = 228
+
+[[item]]
+# Sand Bunny
+item = 3010052
+weight = 228
+
+[[item]]
+# Giant Pink Bean Cushion
+item = 3010073
+weight = 228
+
+[[item]]
+# Olivia's Chair
+item = 3010085
+weight = 228
+
+[[item]]
+# Polar Bear Chair
+item = 3010110
+weight = 228
+
+[[item]]
+# Musical Note Chair
+item = 3010118
+weight = 228
+
+[[item]]
+# Cat's Love Chair
+item = 3010171
+weight = 228
+
+[[item]]
+# Bunny Chair
+item = 3010186
+weight = 228
+
+[[item]]
+# Clear Chair
+item = 3010256
+weight = 228
+
+[[item]]
+# プリン椅子
+item = 3010750
+weight = 228
+
+[[item]]
+# Whale Chair
+item = 3010751
+weight = 228
+
+[[item]]
+# Chaos Scroll 60%
+item = 2049100
+weight = 643
+
+[[item]]
 # Elixir
 item = 2000004
-weight = 200
+weight = 643
 min = 5
 max = 20
 
 [[item]]
 # Power Elixir
 item = 2000005
-weight = 200
+weight = 643
 min = 5
 max = 20
 
 [[item]]
+# Superior Hero Potion
+item = 2003524
+weight = 643
+
+[[item]]
+# Mushroom Miso Ramen
+item = 2022015
+weight = 643
+
+[[item]]
+# Cookie
+item = 2022042
+weight = 643
+
+[[item]]
+# Hair Wax
+item = 2022740
+weight = 643
+
+[[item]]
+# Carrot Juice
+item = 2022741
+weight = 643
+
+[[item]]
+# Snake Soup
+item = 2022742
+weight = 643
+
+[[item]]
+# Hand Sanitizer
+item = 2022743
+weight = 643
+
+[[item]]
+# Cup of Coffee
+item = 2022744
+weight = 643
+
+[[item]]
+# Cologne
+item = 2022745
+weight = 643
+
+[[item]]
+# Scroll for Armor ATT 15%
+item = 2046227
+weight = 643
+
+[[item]]
+# Scroll for Armor Magic ATT 15%
+item = 2046228
+weight = 643
+
+[[item]]
+# Legends Scroll for Armor STR 20%
+item = 2046253
+weight = 643
+
+[[item]]
+# Legends Scroll for Armor INT 20%
+item = 2046254
+weight = 643
+
+[[item]]
+# Legends Scroll for Armor for DEX 20%
+item = 2046255
+weight = 643
+
+[[item]]
+# Legends Scroll for Armor LUK 20%
+item = 2046256
+weight = 643
+
+[[item]]
+# Scroll for Armor for ATT 40%
+item = 2047912
+weight = 643
+
+[[item]]
+# Scroll for Armor for Magic ATT 40%
+item = 2047913
+weight = 643
+
+[[item]]
+# Scroll for Shoes for ATT 100%
+item = 2040758
+weight = 643
+
+[[item]]
+# Scroll for Shoes for ATT 60%
+item = 2040759
+weight = 643
+
+[[item]]
+# Scroll for Gloves for ATT 100%
+item = 2040803
+weight = 643
+
+[[item]]
+# Scroll for Gloves for ATT 60%
+item = 2040804
+weight = 643
+
+[[item]]
+# Dark scroll for Gloves for ATT 70%
+item = 2040810
+weight = 643
+
+[[item]]
+# Dark Scroll for Gloves for Magic Attack 70%
+item = 2040814
+weight = 643
+
+[[item]]
+# Dark Scroll for Gloves for Magic Attack 30%
+item = 2040815
+weight = 643
+
+[[item]]
+# Scroll for Gloves for Magic Attack 10%
+item = 2040816
+weight = 643
+
+[[item]]
+# Scroll for Gloves for Magic Attack 60%
+item = 2040817
+weight = 643
+
+[[item]]
+# Scroll for Gloves for Magic Attack 100%
+item = 2040818
+weight = 643
+
+[[item]]
+# Scroll for Gloves for Magic ATT 60%
+item = 2040845
+weight = 643
+
+[[item]]
+# Scroll for Shield for Weapon ATT 60%
+item = 2040914
+weight = 643
+
+[[item]]
+# Scroll for Shield for Weapon ATT 10%
+item = 2040915
+weight = 643
+
+[[item]]
+# Scroll for Shield for Magic Attack 60%
+item = 2040919
+weight = 643
+
+[[item]]
+# Scroll for Shield for Magic Attack 10%
+item = 2040920
+weight = 643
+
+[[item]]
+# Scroll for Accessory STR 60%
+item = 2046314
+weight = 643
+
+[[item]]
+# Scroll for Accessory INT 60%
+item = 2046315
+weight = 643
+
+[[item]]
+# Scroll for Accessory for DEX 60%
+item = 2046316
+weight = 643
+
+[[item]]
+# Scroll for Accessory LUK 60%
+item = 2046317
+weight = 643
+
+[[item]]
+# Scroll for Accessory for ATT 15%
+item = 2046318
+weight = 643
+
+[[item]]
+# Scroll for Accessory Magic ATT 15%
+item = 2046319
+weight = 643
+
+[[item]]
+# Blizzard Helmet
+item = 1000040
+weight = 169
+
+[[item]]
+# Mesoranger Red Helmet
+item = 1000054
+weight = 169
+
+[[item]]
+# Mesoranger Green Helmet
+item = 1000055
+weight = 169
+
+[[item]]
+# Mesoranger Blue Helmet
+item = 1000056
+weight = 169
+
+[[item]]
+# Mesoranger Black Helmet
+item = 1000057
+weight = 169
+
+[[item]]
+# Mesoranger Pink Helmet
+item = 1001079
+weight = 169
+
+[[item]]
+# Mesoranger Yellow Helmet
+item = 1001080
+weight = 169
+
+[[item]]
+# Mesoranger Shadow Helmet
+item = 1001081
+weight = 169
+
+[[item]]
+# Green Bandana
+item = 1002391
+weight = 169
+
+[[item]]
+# Brown Bandana
+item = 1002392
+weight = 169
+
+[[item]]
+# Pink Bandana
+item = 1002393
+weight = 169
+
+[[item]]
+# Grey Bandana
+item = 1002394
+weight = 169
+
+[[item]]
+# Purple Bandana
+item = 1002395
+weight = 169
+
+[[item]]
+# Maple Bandana White
+item = 1002515
+weight = 169
+
+[[item]]
+# Maple Bandana Yellow
+item = 1002516
+weight = 169
+
+[[item]]
+# Maple Bandana Blue
+item = 1002518
+weight = 169
+
+[[item]]
+# Genesis Bandana
+item = 1002553
+weight = 169
+
+[[item]]
+# Red Maple Bandana
+item = 1002600
+weight = 169
+
+[[item]]
+# Yellow Maple Bandana
+item = 1002601
+weight = 169
+
+[[item]]
+# Blue Maple Bandana
+item = 1002602
+weight = 169
+
+[[item]]
+# White Maple Bandana
+item = 1002603
+weight = 169
+
+[[item]]
+# Coke Hat
+item = 1002663
+weight = 169
+
+[[item]]
+# Toymaker Cap
+item = 1002677
+weight = 169
+
+[[item]]
+# Halloween Pumpkin Hat
+item = 1002699
+weight = 169
+
+[[item]]
+# Legends Bandana
+item = 1002702
+weight = 169
+
+[[item]]
+# White Mouse Headband
+item = 1002737
+weight = 169
+
+[[item]]
+# Talking Witch Hat
+item = 1003027
+weight = 169
+
+[[item]]
+# Pink Bean Hairband
+item = 1003090
+weight = 169
+
+[[item]]
+# Royal Moonlight Flower Hairpin
+item = 1003151
+weight = 169
+
+[[item]]
+# Jumbo Primary Ribbon
+item = 1003219
+weight = 169
+
+[[item]]
+# Royal Elven Tiara
+item = 1003359
+weight = 169
+
+[[item]]
+# Devil Horns
+item = 1003360
+weight = 169
+
+[[item]]
+# Azalea Hair Pin
+item = 1003577
+weight = 169
+
+[[item]]
+# Azure Loop
+item = 1003579
+weight = 169
+
+[[item]]
+# Angel Wing Band
+item = 1003635
+weight = 169
+
+[[item]]
+# Ultimate Devil Horns
+item = 1003734
+weight = 169
+
+[[item]]
+# Black Sheep Hat
+item = 1003744
+weight = 169
+
+[[item]]
+# White Sheep Hat
+item = 1003745
+weight = 169
+
+[[item]]
+# Belial Devil Horns
+item = 1003752
+weight = 169
+
+[[item]]
+# Xenon Cap
+item = 1003753
+weight = 169
+
+[[item]]
+# Pinnacle Snow
+item = 1003754
+weight = 169
+
+[[item]]
+# Unleashed Snow
+item = 1003755
+weight = 169
+
+[[item]]
+# Aether Snow
+item = 1003758
+weight = 169
+
+[[item]]
+# Thunderous Focus Hat
+item = 1003805
+weight = 169
+
+[[item]]
+# Strikeback Goggles
+item = 1003806
+weight = 169
+
+[[item]]
+# Galeforce Focus Hat
+item = 1003822
+weight = 169
+
+[[item]]
+# Dream Zakum Helmet
+item = 1003854
+weight = 169
+
+[[item]]
+# Intense Focus Dawn Warrior
+item = 1003879
+weight = 169
+
+[[item]]
+# Werebeast
+item = 1003916
+weight = 169
+
+[[item]]
+# Alchemist Hat
+item = 1003923
+weight = 169
+
+[[item]]
+# Wings of Harmony
+item = 1003947
+weight = 169
+
+[[item]]
+# Space Pirate Helmet
+item = 1003980
+weight = 169
+
+[[item]]
+# Sealed Nine-Tailed Fox Mask
+item = 1003999
+weight = 169
+
+[[item]]
+# Pointy Ear Hat
+item = 1004057
+weight = 169
+
+[[item]]
+# Nature Guardian’s Crown
+item = 1004107
+weight = 169
+
+[[item]]
+# Blazing Focus Hat
+item = 1004297
+weight = 169
+
+[[item]]
+# Dark Focus Hat\r\n
+item = 1004383
+weight = 169
+
+[[item]]
+# Old School Blazer
+item = 1040149
+weight = 169
+
+[[item]]
+# Blue Line Tanktop
+item = 1040150
+weight = 169
+
+[[item]]
+# Black Trainer Jacket
+item = 1040151
+weight = 169
+
+[[item]]
+# Sky Blue Snowboard Top
+item = 1040152
+weight = 169
+
+[[item]]
+# Green Double-Coat
+item = 1040153
+weight = 169
+
+[[item]]
+# Blue Sailor Shirt
+item = 1041151
+weight = 169
+
+[[item]]
+# Pink Mimi Blouse
+item = 1041152
+weight = 169
+
+[[item]]
+# Pink Frill Pajama Top
+item = 1041153
+weight = 169
+
+[[item]]
+# Angora Mustang
+item = 1041154
+weight = 169
+
+[[item]]
+# Pink Snowboard Top
+item = 1041155
+weight = 169
+
+[[item]]
+# Homecoming Victory Jacket
+item = 1042231
+weight = 169
+
+[[item]]
+# Horntail's Ab T-Shirt
+item = 1042243
+weight = 169
+
+[[item]]
+# Stirgeman Utility Pants Mk V
+item = 1060131
+weight = 169
+
+[[item]]
+# Stirgeman Power Pants Mk II
+item = 1060133
+weight = 169
+
+[[item]]
+# Denim Shorts
+item = 1060138
+weight = 169
+
+[[item]]
+# Black Suit Pants
+item = 1060140
+weight = 169
+
+[[item]]
+# Blue Disco Pants
+item = 1060141
+weight = 169
+
+[[item]]
+# Washed Jeans
+item = 1060142
+weight = 169
+
+[[item]]
+# Black Trainer Pants
+item = 1060143
+weight = 169
+
+[[item]]
+# Sky Blue Training Shorts
+item = 1060144
+weight = 169
+
+[[item]]
+# Stirgeman Utility Skirt Mk V
+item = 1061153
+weight = 169
+
+[[item]]
+# Stirgeman Power Skirt Mk II
+item = 1061155
+weight = 169
+
+[[item]]
+# Denim Skirt
+item = 1061160
+weight = 169
+
+[[item]]
+# Plitz Skirt
+item = 1061161
+weight = 169
+
+[[item]]
+# Pink Training Shorts
+item = 1061162
+weight = 169
+
+[[item]]
+# Yellow Mimi Skirt
+item = 1061163
+weight = 169
+
+[[item]]
+# Blue Jeans
+item = 1061164
+weight = 169
+
+[[item]]
+# Blue Sailor Skirt
+item = 1061165
+weight = 169
+
+[[item]]
+# Blue Groomsman's Suit
+item = 1050131
+weight = 169
+
+[[item]]
+# Brown Groomsman's Suit
+item = 1050132
+weight = 169
+
+[[item]]
+# Red Groomsman's Suit
+item = 1050133
+weight = 169
+
+[[item]]
+# White Groomsman's Suit
+item = 1050134
+weight = 169
+
+[[item]]
+# Mesoranger Red Suit
+item = 1050237
+weight = 169
+
+[[item]]
+# Mesoranger Green Suit
+item = 1050238
+weight = 169
+
+[[item]]
+# Mesoranger Blue Suit
+item = 1050239
+weight = 169
+
+[[item]]
+# Mesoranger Black Suit
+item = 1050240
+weight = 169
+
+[[item]]
+# Blue Bridesmaid's Dress
+item = 1051150
+weight = 169
+
+[[item]]
+# Pink Bridesmaid's Dress
+item = 1051151
+weight = 169
+
+[[item]]
+# Red Bridesmaid's Dress
+item = 1051152
+weight = 169
+
+[[item]]
+# White Bridesmaid's Dress
+item = 1051153
+weight = 169
+
+[[item]]
+# Red Swimming Suit
+item = 1051222
+weight = 169
+
+[[item]]
+# Western Cowgirl
+item = 1051223
+weight = 169
+
+[[item]]
+# Purple Frill One Piece
+item = 1051224
+weight = 169
+
+[[item]]
+# Violet Strapless Dress
+item = 1051225
+weight = 169
+
+[[item]]
+# Vibrant Yellow Dress
+item = 1051226
+weight = 169
+
+[[item]]
+# Mesoranger Pink Suit
+item = 1051287
+weight = 169
+
+[[item]]
+# Mesoranger Yellow Suit
+item = 1051288
+weight = 169
+
+[[item]]
+# Mesoranger Shadow Suit
+item = 1051289
+weight = 169
+
+[[item]]
+# Cloud Robe
+item = 1052217
+weight = 169
+
+[[item]]
+# Former Hero Robe
+item = 1052226
+weight = 169
+
+[[item]]
+# Bing Machine-Alpha Suit
+item = 1052277
+weight = 169
+
+[[item]]
+# Powerful Visitor Suit
+item = 1052278
+weight = 169
+
+[[item]]
+# Wise Visitor Suit
+item = 1052279
+weight = 169
+
+[[item]]
+# Dexterous Visitor Suit
+item = 1052280
+weight = 169
+
+[[item]]
+# Unstylish Training Outfit
+item = 1052350
+weight = 169
+
+[[item]]
+# Purple Snowshoes
+item = 1072338
+weight = 169
+
+[[item]]
+# White & Blue Sandals
+item = 1072360
+weight = 169
+
+[[item]]
+# Ultimate Agent Shoes
+item = 1072368
+weight = 169
+
+[[item]]
+# Red Christmas Sock
+item = 1072427
+weight = 169
+
+[[item]]
+# Green Christmas Sock
+item = 1072428
+weight = 169
+
+[[item]]
+# Navy Christmas Sock
+item = 1072429
+weight = 169
+
+[[item]]
+# White Christmas Sock
+item = 1072430
+weight = 169
+
+[[item]]
+# Yellow Christmas Sock
+item = 1072431
+weight = 169
+
+[[item]]
+# Purple Christmas Sock
+item = 1072432
+weight = 169
+
+[[item]]
+# Dandy Silver Sneaks
+item = 1072497
+weight = 169
+
+[[item]]
+# Red Western Walkers
+item = 1072498
+weight = 169
+
+[[item]]
+# White High Top
+item = 1072499
+weight = 169
+
+[[item]]
+# Green Ting Slippers
+item = 1072500
+weight = 169
+
+[[item]]
+# Black Shoes of Death
+item = 1072501
+weight = 169
+
+[[item]]
+# Lion King's Foot
+item = 1072679
+weight = 169
+
+[[item]]
+# Mesoranger Boots
+item = 1072718
+weight = 169
+
+[[item]]
+# Spark Fairy Boots
+item = 1072799
+weight = 169
+
+[[item]]
+# Maple Racer Shoes
+item = 1072844
+weight = 169
+
+[[item]]
+# Yellow Work Gloves
+item = 1082145
+weight = 169
+
+[[item]]
+# Red Work Gloves
+item = 1082146
+weight = 169
+
+[[item]]
+# Blue Work Gloves
+item = 1082147
+weight = 169
+
+[[item]]
+# Purple Work Gloves
+item = 1082148
+weight = 169
+
+[[item]]
+# Brown Work Gloves
+item = 1082149
+weight = 169
+
+[[item]]
+# Grey Work Gloves
+item = 1082150
+weight = 169
+
+[[item]]
+# Lunar Gloves
+item = 1082174
+weight = 169
+
+[[item]]
+# 2014 Homecoming Victory Gloves
+item = 1082219
+weight = 169
+
+[[item]]
+# Mechanical Gloves
+item = 1082222
+weight = 169
+
+[[item]]
+# Stormcaster Gloves
+item = 1082223
+weight = 169
+
+[[item]]
+# Green Mittens
+item = 1082228
+weight = 169
+
+[[item]]
+# Glitter Gloves
+item = 1082230
+weight = 169
+
+[[item]]
+# Agent O's Leather Gloves
+item = 1082245
+weight = 169
+
+[[item]]
+# Mesoranger Gloves
+item = 1082477
+weight = 169
+
+[[item]]
+# Valentine's Bracelet <Advanced>
+item = 1082512
+weight = 169
+
+[[item]]
+# Valentine's Bracelet <Intermediate>
+item = 1082513
+weight = 169
+
+[[item]]
+# Valentine's Bracelet <Basic>
+item = 1082514
+weight = 169
+
+[[item]]
+# Valentine's Bracelet <Superior>
+item = 1082518
+weight = 169
+
+[[item]]
+# Ellinel Bracelet
+item = 1082533
+weight = 169
+
+[[item]]
+# Maple Racer Gloves
+item = 1082536
+weight = 169
+
+[[item]]
+# Yellow Adventurer Cape
+item = 1102040
+weight = 169
+
+[[item]]
+# Pink Adventurer Cape
+item = 1102041
+weight = 169
+
+[[item]]
+# Purple Adventurer Cape
+item = 1102042
+weight = 169
+
+[[item]]
+# Brown Adventurer Cape
+item = 1102043
+weight = 169
+
+[[item]]
+# Eclipse Cloak
+item = 1102078
+weight = 169
+
+[[item]]
+# Amos's Royal Cape
+item = 1102099
+weight = 169
+
+[[item]]
+# Amos's Spirit Cape
+item = 1102100
+weight = 169
+
+[[item]]
+# Waterworks Cape
+item = 1102143
+weight = 169
+
+[[item]]
+# Toymaker Cape
+item = 1102147
+weight = 169
+
+[[item]]
+# Stirgeman Cape Mk IV
+item = 1102180
+weight = 169
+
+[[item]]
+# Stirgeman's Cloak of Justice
+item = 1102183
+weight = 169
+
+[[item]]
+# Cloak of Corruption
+item = 1102193
+weight = 169
+
+[[item]]
+# Cupid's Wings Cape
+item = 1102236
+weight = 169
+
+[[item]]
+# Moon Bunny Tail
+item = 1102289
+weight = 169
+
+[[item]]
+# Cygnus Fan Club Balloon
+item = 1102297
+weight = 169
+
+[[item]]
+# Valerie Fan Club Balloon
+item = 1102298
+weight = 169
+
+[[item]]
+# Lilin Fan Club Balloon
+item = 1102299
+weight = 169
+
+[[item]]
+# Super Pink Adventurer Cape
+item = 1102337
+weight = 169
+
+[[item]]
+# White Day Heart Balloon
+item = 1102379
+weight = 169
+
+[[item]]
+# Stellar Cloak
+item = 1102502
+weight = 169
+
+[[item]]
+# Ellinel Wings
+item = 1102590
+weight = 169
+
+[[item]]
+# Two-handed Sword
+item = 1102601
+weight = 169
+
+[[item]]
+# Bounty Rookie's Ring
+item = 1112018
+weight = 169
+
+[[item]]
+# Ring of Alchemist
+item = 1112400
+weight = 169
+
+[[item]]
+# Circle of Ancient Thought
+item = 1112407
+weight = 169
+
+[[item]]
+# Circle of Ancient Strength
+item = 1112408
+weight = 169
+
+[[item]]
+# Angelic Blessing
+item = 1112585
+weight = 169
+
+[[item]]
+# Snowdrop Angelic Blessing
+item = 1112594
+weight = 169
+
+[[item]]
+# Snowdrop Crescent Moon Ring
+item = 1112595
+weight = 169
+
+[[item]]
+# Goddess' Guard Ring
+item = 1112932
+weight = 169
+
+[[item]]
+# Black Sheep Ring
+item = 1113005
+weight = 169
+
+[[item]]
+# White Sheep Ring
+item = 1113006
+weight = 169
+
+[[item]]
+# Secret Ring
+item = 1113015
+weight = 169
+
+[[item]]
+# Strawberry Popsicle
+item = 1012070
+weight = 169
+
+[[item]]
+# Chocolate Popsicle
+item = 1012071
+weight = 169
+
+[[item]]
+# Melon Popsicle
+item = 1012072
+weight = 169
+
+[[item]]
+# Watermelon Popsicle
+item = 1012073
+weight = 169
+
+[[item]]
+# Sailor Mask
+item = 1012389
+weight = 169
+
+[[item]]
+# Spectrum Goggles
+item = 1022082
+weight = 169
+
+[[item]]
+# Cyclops Eye Lv. 1
+item = 1022224
+weight = 169
+
+[[item]]
+# Coke Earrings
+item = 1032047
+weight = 169
+
+[[item]]
+# Carrot Earrings
+item = 1032098
+weight = 169
+
+[[item]]
+# Tangy Earrings
+item = 1032114
+weight = 169
+
+[[item]]
+# Rainbow Earring
+item = 1032195
+weight = 169
+
+[[item]]
+# Rabbit Earrings
+item = 1032226
+weight = 169
+
+[[item]]
+# Bounty Rookie's Earrings
+item = 1032242
+weight = 169
+
+[[item]]
+# Bow-tie(Green)
+item = 1122001
+weight = 169
+
+[[item]]
+# Bow-tie (Red)
+item = 1122002
+weight = 169
+
+[[item]]
+# Bow-tie (Yellow)
+item = 1122003
+weight = 169
+
+[[item]]
+# Bow-tie (Pink)
+item = 1122004
+weight = 169
+
+[[item]]
+# Bow-tie (Black)
+item = 1122005
+weight = 169
+
+[[item]]
+# Bow-tie (Blue)
+item = 1122006
+weight = 169
+
+[[item]]
+# Maple Scarf
+item = 1122015
+weight = 169
+
+[[item]]
+# Toasty Muffler
+item = 1122018
+weight = 169
+
+[[item]]
+# Owl Pendant
+item = 1122073
+weight = 169
+
+[[item]]
+# Legendary Maple Scarf
+item = 1122152
+weight = 169
+
+[[item]]
+# Spiegelmann's Bow Tie
+item = 1122162
+weight = 169
+
+[[item]]
+# Sengoku Pendant
+item = 1122204
+weight = 169
+
+[[item]]
+# Bounty Rookie's Necklace
+item = 1122285
+weight = 169
+
+[[item]]
+# White Cookie Belt
+item = 1132005
+weight = 169
+
+[[item]]
+# Yellow Cookie Belt
+item = 1132006
+weight = 169
+
+[[item]]
+# Blue Cookie Belt
+item = 1132007
+weight = 169
+
+[[item]]
+# Red Cookie Belt
+item = 1132008
+weight = 169
+
+[[item]]
+# Violet Cookie Belt
+item = 1132009
+weight = 169
+
+[[item]]
+# Golden Pig Belt
+item = 1132010
+weight = 169
+
+[[item]]
+# Witch's Crimson Belt
+item = 1132014
+weight = 169
+
+[[item]]
+# Witch's Ocean Blue Belt
+item = 1132015
+weight = 169
+
+[[item]]
+# Witch's Deep Purple Belt
+item = 1132016
+weight = 169
+
+[[item]]
+# Azalea Corsage
+item = 1142204
+weight = 169
+
+[[item]]
+# Forsythia Corsage
+item = 1142205
+weight = 169
+
+[[item]]
+# Clover Corsage
+item = 1142206
+weight = 169
+
+[[item]]
+# Spring Flower Corsage
+item = 1142207
+weight = 169
+
+[[item]]
+# Moon Bunny Epaulette
+item = 1152052
+weight = 169
+
+[[item]]
+# Alliance Unbound Shoulder
+item = 1152084
+weight = 169
+
+[[item]]
+# Absolute Shoulder
+item = 1152159
+weight = 169
+
+[[item]]
+# Witch's Pumpkin Badge
+item = 1182008
+weight = 169
+
+[[item]]
+# Rabbit Badge
+item = 1182151
+weight = 169
+
+[[item]]
+# Pan Lid
+item = 1092008
+weight = 169
+
+[[item]]
+# Seclusion Wristguard
+item = 1092018
+weight = 169
+
+[[item]]
+# Nimble Wristguard
+item = 1092019
+weight = 169
+
+[[item]]
+# Jurgen Wristguard
+item = 1092020
+weight = 169
+
+[[item]]
+# Mystic Shield
+item = 1092021
+weight = 169
+
+[[item]]
+# Palette
+item = 1092022
+weight = 169
+
+[[item]]
+# Esther Shield
+item = 1092029
+weight = 169
+
+[[item]]
+# Maple Shield
+item = 1092030
+weight = 169
+
+[[item]]
+# Cokeplay Shield
+item = 1092035
+weight = 169
+
+[[item]]
+# Maple Magician shield
+item = 1092045
+weight = 169
+
+[[item]]
+# Maple Warrior shield
+item = 1092046
+weight = 169
+
+[[item]]
+# Maple Thief shield
+item = 1092047
+weight = 169
+
+[[item]]
+# Dragon Khanjar
+item = 1092049
+weight = 169
+
+[[item]]
+# Khanjar
+item = 1092050
+weight = 169
+
+[[item]]
+# Stone Shield
+item = 1092068
+weight = 169
+
+[[item]]
+# Lionheart Battle Shoulder
+item = 1152108
+weight = 25
+announce = true
+
+[[item]]
+# 2014 Homecoming Victory Epaulette
+item = 1152109
+weight = 25
+announce = true
+
+[[item]]
+# Dragon Tail Mage Shoulder
+item = 1152110
+weight = 25
+announce = true
+
+[[item]]
+# Falcon Wing Sentinel Shoulder
+item = 1152111
+weight = 25
+announce = true
+
+[[item]]
+# Raven Horn Chaser Shoulder
+item = 1152112
+weight = 25
+announce = true
+
+[[item]]
+# Shark Tooth Skipper Shoulder
+item = 1152113
+weight = 25
+announce = true
+
+[[item]]
+# Lionheart Battle Helm
+item = 1003172
+weight = 25
+announce = true
+
+[[item]]
+# Dragon Tail Mage Sallet
+item = 1003173
+weight = 25
+announce = true
+
+[[item]]
+# Falcon Wing Sentinel Cap
+item = 1003174
+weight = 25
+announce = true
+
+[[item]]
+# Raven Horn Chaser Hat
+item = 1003175
+weight = 25
+announce = true
+
+[[item]]
+# Shark Tooth Skipper Hat
+item = 1003176
+weight = 25
+announce = true
+
+[[item]]
+# Lionheart Battle Cape
+item = 1102275
+weight = 25
+announce = true
+
+[[item]]
+# Dragon Tail Mage Cape
+item = 1102276
+weight = 25
+announce = true
+
+[[item]]
+# Falcon Wing Sentinel Cape
+item = 1102277
+weight = 25
+announce = true
+
+[[item]]
+# Raven Horn Chaser Cape
+item = 1102278
+weight = 25
+announce = true
+
+[[item]]
+# Shark Tooth Skipper Cape
+item = 1102279
+weight = 25
+announce = true
+
+[[item]]
+# Lionheart Battle Bracers
+item = 1082295
+weight = 25
+announce = true
+
+[[item]]
+# Dragon Tail Mage Gloves
+item = 1082296
+weight = 25
+announce = true
+
+[[item]]
+# Falcon Wing Sentinel Gloves
+item = 1082297
+weight = 25
+announce = true
+
+[[item]]
+# Raven Horn Chaser Gloves
+item = 1082298
+weight = 25
+announce = true
+
+[[item]]
+# Shark Tooth Skipper Gloves
+item = 1082299
+weight = 25
+announce = true
+
+[[item]]
+# Lionheart Battle Mail
+item = 1052314
+weight = 25
+announce = true
+
+[[item]]
+# Dragon Tail Mage Robe
+item = 1052315
+weight = 25
+announce = true
+featured = true
+
+[[item]]
+# Falcon Wing Sentinel Suit
+item = 1052316
+weight = 25
+announce = true
+
+[[item]]
+# Raven Horn Chaser Armor
+item = 1052317
+weight = 25
+announce = true
+
+[[item]]
+# Shark Tooth Skipper Coat
+item = 1052318
+weight = 25
+announce = true
+
+[[item]]
+# Lionheart Battle Boots
+item = 1072485
+weight = 25
+announce = true
+
+[[item]]
+# Dragon Tail Mage Shoes
+item = 1072486
+weight = 25
+announce = true
+
+[[item]]
+# Falcon Wing Sentinel Boots
+item = 1072487
+weight = 25
+announce = true
+
+[[item]]
+# Raven Horn Chaser Boots
+item = 1072488
+weight = 25
+announce = true
+
+[[item]]
+# Shark Tooth Skipper Boots
+item = 1072489
+weight = 25
+announce = true
+
+[[item]]
+# Lionheart Cutlass
+item = 1302152
+weight = 25
+announce = true
+
+[[item]]
+# Lionheart Champion Axe
+item = 1312065
+weight = 25
+announce = true
+
+[[item]]
+# Lionheart Battle Hammer
+item = 1322096
+weight = 25
+announce = true
+
+[[item]]
+# Lionheart Battle Scimitar
+item = 1402095
+weight = 25
+announce = true
+
+[[item]]
+# Lionheart Fuscina
+item = 1432086
+weight = 25
+announce = true
+
+[[item]]
+# [A] Nebulite (LUK %)
+item = 3063171
+weight = 25
+announce = true
+
+[[item]]
+# Balrog Coupon
+item = 2430307
+weight = 25
+announce = true
+
+[[item]]
+# Amaterasu's Nimbus Sword
+item = 1302229
+weight = 25
+announce = true
+
+[[item]]
+# Abyss Kitty Pride Scepter
+item = 1252018
+weight = 25
+announce = true
+
+[[item]]
+# Schrodinger Chair
+item = 3015094
+weight = 25
+announce = true
+
+[[item]]
+# Blazing Sun Earrings
+item = 1032110
+weight = 25
+announce = true
+
+[[item]]
+# Susano-o's Belt
+item = 1132160
+weight = 25
+announce = true
+
+[[item]]
+# [A] Nebulite (Magic ATT %)
+item = 3063231
+weight = 25
+announce = true
+featured = true
+
+[[item]]
+# Abyss Persona
+item = 1362022
+weight = 25
+announce = true
+featured = true
+
+[[item]]
 # Onyx Apple
 item = 2022179
-weight = 60
+weight = 193
 min = 1
 max = 3
 
 [[item]]
 # Cassandra's Reward 3
 item = 2022461
-weight = 60
+weight = 193
 
 [[item]]
 # Scroll for Shoes for ATT 10%
 item = 2040760
-weight = 40
+weight = 129
 
 [[item]]
-# Scroll for Shoes for ATT 60%
-item = 2040759
-weight = 20
-
-[[item]]
-# Innocence Scroll 20%
+# item 2049601
 item = 2049601
-weight = 30
+weight = 96
 
 [[item]]
-# Innocence Scroll 60%
+# item 2049604
 item = 2049604
-weight = 10
+weight = 32
 
 [[item]]
-# Innocence Scroll 70%
+# item 2049600
 item = 2049600
-weight = 5
+weight = 16
 announce = true
-
-[[item]]
-# Chaos Scroll 60%
-item = 2049100
-weight = 20
-featured = true
 
 [[item]]
 # Miraculous Chaos Scroll 60%
 item = 2049116
-weight = 8
+weight = 26
 announce = true
 featured = true
 
 [[item]]
 # Chaos Scroll of Goodness 50%
 item = 2049122
-weight = 5
+weight = 16
 announce = true
 featured = true
 
 [[item]]
 # Incredible Chaos Scroll of Goodness 20%
 item = 2049135
-weight = 2
+weight = 6
 announce = true
 featured = true
-
-[[item]]
-# Pink Beach Chair
-item = 3010013
-weight = 20

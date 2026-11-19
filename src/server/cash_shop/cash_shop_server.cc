@@ -521,8 +521,8 @@ void CashShopServer::OnAccountLoaded(user::User& user,
   session->likes = account.likes;
 
   const uint8_t saved_max_level = account.max_character_level;
-  const uint8_t max_character_level = std::max(
-      saved_max_level, user.character_data().character_stat().level);
+  const uint8_t max_character_level =
+      std::max(saved_max_level, user.character_data().character_stat().level);
   const net::OutPacket set_cash_shop = net::packets::stage::SetCashShop(
       user.character_data(), *catalog_, max_character_level);
   if (set_cash_shop.size() > net::kMaxSendPacketSize) {
