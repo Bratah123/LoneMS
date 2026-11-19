@@ -1512,6 +1512,10 @@ LONEMS_SCRIPT_METHOD(User, leaveDojang, "(self) -> ()") {
       .End(args.state(), LeaveDojangAction{});
 }
 
+LONEMS_SCRIPT_METHOD(User, dojangUp, "(self) -> boolean") {
+  return args.Return(game::field::DojangUp(ResolveUser(self, args.state())));
+}
+
 LONEMS_SCRIPT_METHOD(User, dojangNextFloor, "(self) -> boolean") {
   if (!game::field::CanAdvanceDojang(ResolveUser(self, args.state()))) {
     return args.Return(false);

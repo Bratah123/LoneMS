@@ -19,6 +19,7 @@
 #include "game/field/field_instance.h"
 #include "game/field/field_manager.h"
 #include "net/packets/field/field_packet.h"
+#include "net/packets/user/user_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "user/user.h"
 #include "user/world_notifier.h"
@@ -207,7 +208,9 @@ enum class DojangFloorPhase : uint8_t {
 
 class DojangRun final : public FieldInstanceOwner {
  public:
-  DojangRun(const DojangMode mode, const DojangRoster& roster) : mode_(mode) {
+  DojangRun(const DojangMode mode, const DojangRoster& roster,
+            const FieldClock::time_point now)
+      : mode_(mode), run_started_(now) {
     for (size_t i = 0; i < roster.size() && roster[i] != nullptr; ++i) {
       members_[i].id = roster[i]->character_id();
     }
@@ -258,18 +261,10 @@ class DojangRun final : public FieldInstanceOwner {
     if (phase_ == DojangFloorPhase::kEntering) {
       StartFloor(instance, now);
     }
-    const auto elapsed = now - started_;
-    user.SetQuestRecord(
-        constants::kDojangElapsedRecord,
-        std::to_string(Seconds(elapsed_ + (phase_ == DojangFloorPhase::kCleared
-                                               ? FieldClock::duration::zero()
-                                               : elapsed))));
+    user.SetQuestRecord(constants::kDojangElapsedRecord,
+                        std::to_string(RunSeconds(now)));
     user.socket().SendPacket(
-        phase_ == DojangFloorPhase::kCleared
-            ? net::packets::field::DestroyClock()
-            : net::packets::field::Clock(std::max(
-                  1,
-                  static_cast<int32_t>(Limit().count()) - Seconds(elapsed))));
+        net::packets::field::Clock(ClockSecondsLeft(instance, now)));
     user.socket().SendPacket(DojangBambooUsed(bamboo_used_));
     SendDojangEnergy(user, member->energy);
     if (!Rest() && phase_ != DojangFloorPhase::kCleared) {
@@ -313,16 +308,19 @@ class DojangRun final : public FieldInstanceOwner {
     }
     const auto now = FieldClock::now();
     const auto used = std::min(now - started_, FieldClock::duration(Limit()));
-    elapsed_ += used;
     phase_ = DojangFloorPhase::kCleared;
     instance.CancelTimer("stage");
-    field->user_pool().Broadcast(net::packets::field::DestroyClock());
     field->user_pool().Broadcast(
         net::packets::field::FieldEffectScreen("dojang/end/clear"));
     field->SetReactorStateByName("door", kDojangDoorOpen);
     const bool final = floor_ == Course(mode_).floors;
+    const auto run_seconds = RunSeconds(now);
+    const auto clock_base = std::to_string(run_seconds);
     const int64_t cleared_at = util::NowUnixMillis();
     for (user::User* user : field->user_pool().users()) {
+      if (!final) {
+        user->SetQuestRecord(constants::kDojangElapsedRecord, clock_base);
+      }
       DojangParticipant* member = Member(user->character_id());
       if (member == nullptr || user->dead() || !instance.IsMember(member->id)) {
         continue;
@@ -338,7 +336,7 @@ class DojangRun final : public FieldInstanceOwner {
         }
         if (final && user->world_notifier() != nullptr) {
           user->world_notifier()->OnDojangClear(
-              *user, static_cast<uint32_t>(Seconds(elapsed_)), cleared_at);
+              *user, static_cast<uint32_t>(run_seconds), cleared_at);
         }
       } else if (final) {
         user->SetQuestRecord(constants::kDojangNormalClearRecord, "1");
@@ -348,6 +346,9 @@ class DojangRun final : public FieldInstanceOwner {
                   instance.id(), Stage(), Seconds(used));
     if (final) {
       instance.Finish(FieldInstanceEndReason::kFinished);
+    } else {
+      field->user_pool().Broadcast(
+          net::packets::field::Clock(ClockSecondsLeft(instance, now)));
     }
   }
 
@@ -391,10 +392,6 @@ class DojangRun final : public FieldInstanceOwner {
       instance.Finish(FieldInstanceEndReason::kTimeLimit);
       return false;
     }
-    if (phase_ != DojangFloorPhase::kCleared &&
-        phase_ != DojangFloorPhase::kEntering) {
-      elapsed_ += now - started_;
-    }
     instance.CancelTimer("boss");
     instance.CancelTimer("stage");
     floor_ = target;
@@ -408,25 +405,15 @@ class DojangRun final : public FieldInstanceOwner {
     }
     InstanceWarp warp;
     warp.field_id = field_id();
-    warp.living_only = true;
     warp.portal = portal;
+    if (Field* destination = instance.FindField(field_id())) {
+      const Reactor* door = destination->reactor_pool().FindByName("door");
+      if (door != nullptr && door->state != kDojangDoorClosed) {
+        destination->SetReactorStateByName("door", kDojangDoorClosed);
+      }
+    }
     instance.QueueWarp(warp);
     return true;
-  }
-
-  bool RejoinFloor(FieldInstance& instance, user::User& user) const {
-    if (instance.HasPendingWarpTo(user.character_id(), field_id())) {
-      return true;
-    }
-    const auto portal = ArrivalPortal();
-    if (!portal) {
-      return false;
-    }
-    TransferTarget target;
-    target.field_id = field_id();
-    target.instance = instance.id();
-    target.portal = *portal;
-    return instance.manager().TransferUser(user, target, FieldClock::now());
   }
 
   void UseBamboo(const Field& field) {
@@ -463,13 +450,34 @@ class DojangRun final : public FieldInstanceOwner {
     return static_cast<int32_t>(
         std::chrono::duration_cast<std::chrono::seconds>(duration).count());
   }
+  [[nodiscard]] int32_t RunSeconds(const FieldClock::time_point now) const {
+    return Seconds(rest_started_.value_or(now) - run_started_);
+  }
+  [[nodiscard]] int32_t ClockSecondsLeft(
+      const FieldInstance& instance, const FieldClock::time_point now) const {
+    const auto deadline =
+        phase_ == DojangFloorPhase::kCleared
+            ? instance.deadline().value_or(now + constants::kDojangRunTimeLimit)
+            : started_ + Limit();
+    return std::max(
+        1,
+        static_cast<int32_t>(
+            std::chrono::ceil<std::chrono::seconds>(deadline - now).count()));
+  }
   void StartFloor(FieldInstance& instance, const FieldClock::time_point now) {
+    if (Rest()) {
+      if (!rest_started_) {
+        rest_started_ = now;
+      }
+    } else if (rest_started_) {
+      run_started_ += now - *rest_started_;
+      rest_started_.reset();
+    }
     started_ = now;
     phase_ = Rest() ? DojangFloorPhase::kResting : DojangFloorPhase::kSpawning;
     if (!Rest()) {
       if (Field* field = instance.FindField(field_id())) {
         field->RemoveMobs(now);
-        field->SetReactorStateByName("door", kDojangDoorClosed);
       }
       instance.SetTimer("boss", constants::kDojangBossSpawnDelay, now);
     }
@@ -485,7 +493,8 @@ class DojangRun final : public FieldInstanceOwner {
   bool bamboo_used_ = false;
   bool admitted_ = false;
   FieldClock::time_point started_;
-  FieldClock::duration elapsed_{};
+  FieldClock::time_point run_started_;
+  std::optional<FieldClock::time_point> rest_started_;
   std::array<DojangParticipant, world::party::kMaxPartyMembers> members_{};
 };
 
@@ -576,8 +585,8 @@ std::optional<std::string_view> EnterDojang(FieldManager& manager,
                                                   : constants::kDojangExit;
   config.name = kDojangRunName;
   config.time_limit = constants::kDojangRunTimeLimit;
-  config.revive_on_close = true;
-  auto owner = std::make_unique<DojangRun>(mode, members);
+  config.revive_on_warp = true;
+  auto owner = std::make_unique<DojangRun>(mode, members, now);
   DojangRun& run = *owner;
   const auto created = manager.CreateInstance(
       std::move(config), std::move(owner), user.character_id(), now);
@@ -630,21 +639,36 @@ void LeaveDojang(user::User& user) {
 }
 
 bool CanAdvanceDojang(const user::User& user) {
-  const DojangRun* run = DojangMemberRunOf(user);
-  return run != nullptr && !user.dead() &&
-         (user.field()->field_id() != run->field_id() || run->can_advance());
+  const DojangRun* run = DojangRunOf(user);
+  return run != nullptr && !user.dead() && run->can_advance();
 }
 
-bool DojangNextFloor(user::User& user) {
+bool DojangUp(user::User& user) {
   if (!CanAdvanceDojang(user)) {
     return false;
   }
-  DojangRun& run = *DojangMemberRunOf(user);
-  FieldInstance& instance = *user.field()->instance();
-  if (user.field()->field_id() != run.field_id()) {
-    return run.RejoinFloor(instance, user);
+  const auto* platform =
+      user.field()->field_template().GetPortalByName("out01");
+  if (platform == nullptr || !std::in_range<int16_t>(platform->x) ||
+      !std::in_range<int16_t>(platform->y)) {
+    return false;
   }
-  return run.Move(instance, run.floor() + 1);
+  const auto x = static_cast<int16_t>(platform->x);
+  const auto y = static_cast<int16_t>(platform->y);
+  user.OnMove({.x = x,
+               .y = y,
+               .foothold = 0,
+               .move_action = user.position().move_action});
+  user.socket().SendPacket(net::packets::user::UserTeleportByCalling(
+      false, net::packets::user::TeleportCallingType::kNoEcho,
+      user.character_id(), x, y));
+  return true;
+}
+
+bool DojangNextFloor(user::User& user) {
+  DojangRun* run = DojangRunOf(user);
+  return run != nullptr && !user.dead() && run->can_advance() &&
+         run->Move(*user.field()->instance(), run->floor() + 1);
 }
 
 bool SetDojangFloor(user::User& user, const int32_t floor) {

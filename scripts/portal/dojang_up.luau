@@ -1,4 +1,4 @@
 --!strict
-if not user:dojangNextFloor() then
+if not user:dojangUp() then
 	portal:refuse()
 end

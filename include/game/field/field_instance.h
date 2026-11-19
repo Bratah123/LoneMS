@@ -201,7 +201,7 @@ struct FieldInstanceConfig {
   uint8_t return_portal = 0;
   std::optional<std::chrono::seconds> time_limit;
   bool show_clock = false;
-  bool revive_on_close = false;
+  bool revive_on_warp = false;
   // Logs only: the event script name, or the command that made it
   std::string name;
   const boss::BossEntryGroup* boss_entry = nullptr;
@@ -326,8 +326,6 @@ class FieldInstance {
   // No deadline, and the shown clocks go
   void ClearTimeLimit();
   void QueueWarp(const InstanceWarp& warp);
-  [[nodiscard]] bool HasPendingWarpTo(uint32_t character_id,
-                                      int32_t field_id) const;
   // The first call wins, later ones change nothing
   void Finish(FieldInstanceEndReason reason);
 
@@ -386,6 +384,8 @@ class FieldInstance {
   void CountLivesDeath(InstanceLives& lives, uint32_t character_id,
                        int32_t field_id);
   void RunWarps(FieldClock::time_point now);
+  void WarpUser(user::User& user, TransferTarget target,
+                FieldClock::time_point now);
   void Close(Ending& ending, FieldClock::time_point now);
   void ApplyEncounterAction(const EncounterActionBody& action,
                             FieldClock::time_point now);

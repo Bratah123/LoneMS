@@ -28,6 +28,7 @@ enum class DojangMode : uint8_t { kNormal, kHard, kRanked };
                                                           bool tester = false);
 void LeaveDojang(user::User& user);
 [[nodiscard]] bool CanAdvanceDojang(const user::User& user);
+[[nodiscard]] bool DojangUp(user::User& user);
 [[nodiscard]] bool DojangNextFloor(user::User& user);
 [[nodiscard]] bool SetDojangFloor(user::User& user, int32_t floor);
 [[nodiscard]] bool ClearDojangFloor(user::User& user);

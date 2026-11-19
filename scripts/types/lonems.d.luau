@@ -286,6 +286,7 @@ declare class User
     function disbandGuild(self): boolean
     function dojangEntriesLeft(self, mode: string): number
     function dojangNextFloor(self): boolean
+    function dojangUp(self): boolean
     function enterDojang(self, mode: string): string?
     function evolvePet(self, sn: string): boolean
     function exchange(self, items: { [number]: number }, meso: number?): boolean
