@@ -1761,6 +1761,9 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] bool trunk_open() const {
     return std::holds_alternative<OpenTrunkSession>(npc_dialog_);
   }
+  [[nodiscard]] bool trunk_loading() const {
+    return std::holds_alternative<LoadingTrunkSession>(npc_dialog_);
+  }
   [[nodiscard]] bool trunk_dirty() const {
     return trunk_save_ != TrunkSaveState::kSaved;
   }
@@ -1795,6 +1798,10 @@ class User : public std::enable_shared_from_this<User> {
   // Mini room (CMiniRoomBaseDlg). The room lives in the field's pool
   [[nodiscard]] uint32_t mini_room_sn() const { return mini_room_sn_; }
   void set_mini_room_sn(const uint32_t sn) { mini_room_sn_ = sn; }
+  [[nodiscard]] game::character::MiniGameRecord MiniGameRecordOf(
+      int32_t game_id) const;
+  void AddMiniGameResult(int32_t game_id,
+                         game::mini_room::MiniGameOutcome outcome);
   [[nodiscard]] bool mini_room_save_in_flight() const {
     return mini_room_saves_in_flight_ != 0;
   }

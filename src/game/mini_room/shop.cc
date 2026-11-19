@@ -827,6 +827,7 @@ void MiniRoomPool::RemoveEntrustedShop(MiniRoom& room,
 }
 
 void MiniRoomPool::Update(const MiniRoomClock::time_point now) {
+  UpdateOmokGames(now);
   std::vector<field::ObjectId> expired;
   for (const auto& [sn, deadline] : entrusted_expiry_) {
     if (deadline <= now) {

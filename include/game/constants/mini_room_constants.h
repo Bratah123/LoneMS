@@ -93,6 +93,7 @@ enum class MiniRoomAction : uint8_t {
   kMgrpTieRequest = 87,
   kMgrpTieResult = 88,
   kMgrpGiveUpRequest = 89,
+  kMgrpGiveUpResult = 90,
   kMgrpRetreatRequest = 91,
   kMgrpRetreatResult = 92,
   kMgrpLeaveEngage = 93,
@@ -214,6 +215,38 @@ enum class MiniRoomGameMessage : uint8_t {
   kGameStarted = 102,
   kGameEnded = 103,
 };
+
+// COmokDlg::OnGameResult 0xB7C330 stores the result in this[1476]
+enum class MiniGameResult : uint8_t { kGiveUp = 0, kTie = 1, kWin = 2 };
+
+// COmokDlg::OnPutStoneCheckerErr 0xB7C120 selects message 635 or 634
+enum class OmokStoneError : uint8_t { kNormal = 103, kDoubleThree = 104 };
+
+// COmokDlg::OnEnterResult 0xB833E0 reads the tournament flag into this[68]
+inline constexpr uint8_t kMiniGameTournamentOff = 0;
+// COmokDlg::OnGameResult 0xB7C330 reads one record for each slot
+inline constexpr uint8_t kMiniGameMaxUsers = 2;
+// COmokDlg::OnEnterResult 0xB833E0 reads game_id at record offset 0
+inline constexpr int32_t kOmokGameId = std::to_underlying(MiniRoomType::kOmok);
+// GetStoneCheckerPositionFromPoint 0xB7B4E0 maps a click to this board
+inline constexpr int32_t kOmokBoardSize = 15;
+// SendCreateMiniGameRequest 0x16FE570 sends the kit's stone set in spec
+inline constexpr uint8_t kOmokSetCount = 12;
+inline constexpr int32_t kOmokFirstItem = 4'080'000;
+// is_minigame_item 0x6D97E0 checks the kit's category
+inline constexpr int32_t kMiniGameItemType = 408;
+inline constexpr size_t kMaxMiniGameTitleLength = 30;
+inline constexpr size_t kMaxMiniGamePasswordLength = 12;
+// COmokDlg::OnUserStart 0xB83C60 sets the local colour at this[1464]
+inline constexpr uint8_t kOmokFirstStone = 1;
+inline constexpr uint8_t kOmokSecondStone = 2;
+// COmokDlg::OnUserStart 0xB83C60 sets the turn timer at this[1473]
+inline constexpr std::chrono::seconds kOmokTurnTime{30};
+inline constexpr std::chrono::seconds kOmokTimeOverEarly{2};
+inline constexpr std::chrono::seconds kOmokTimeOverGrace{3};
+inline constexpr int32_t kOmokWinScore = 2;
+inline constexpr int32_t kOmokDrawScore = 1;
+inline constexpr uint8_t kOmokFirstMoverOfFirstGame = 0;
 
 // CPersonalShopDlg::OnPacket 0xBC0100 case 71, BuyResult u8
 enum class ShopBuyResult : uint8_t {

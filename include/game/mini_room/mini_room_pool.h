@@ -30,6 +30,13 @@ namespace lonems::game::mini_room {
 
 using MiniRoomClock = std::chrono::steady_clock;
 
+struct MiniGameCreateRequest {
+  std::string_view title;
+  std::string_view password;
+  uint16_t position;
+  uint8_t spec;
+};
+
 // SendOpenShopRequest 0x16FEA60: CP 321/16 type 5 or 6
 struct ShopCreateRequest {
   MiniRoomType type = MiniRoomType::kPersonalShop;
@@ -96,6 +103,8 @@ class MiniRoomPool {
 
   // CP 321/16 and 17
   void OnCreateTrade(user::User& user);
+  void OnCreateOmok(user::User& user, const MiniGameCreateRequest& request,
+                    MiniRoomClock::time_point now);
   void OnCreateShop(user::User& user, const ShopCreateRequest& request,
                     MiniRoomClock::time_point now);
   static void OnCreateRefused(user::User& user, MiniRoomType type);
@@ -115,6 +124,11 @@ class MiniRoomPool {
       user::User& user, MiniRoomClock::time_point now);
   // CP 321/28
   void OnLeave(user::User& user);
+  void OnOmokAction(user::User& user, constants::MiniRoomAction action,
+                    bool accepted, MiniRoomClock::time_point now);
+  void OnOmokPutStone(user::User& user, int32_t x, int32_t y, uint8_t stone,
+                      MiniRoomClock::time_point now);
+  void EndMiniGamesForShutdown();
 
   // Trade, CP 321/0-14
   void OnTradePutItem(user::User& user, const TradePutItemRequest& request,
@@ -165,6 +179,13 @@ class MiniRoomPool {
       uint32_t employer_id, constants::MiniRoomLeaveReason reason);
 
  private:
+  void EndOmokGame(MiniRoom& room, constants::MiniGameResult result,
+                   uint8_t winner, const user::User* leaver = nullptr);
+  void LeaveOmokRoom(MiniRoom& room, uint8_t slot,
+                     constants::MiniRoomLeaveReason reason, bool tell_self);
+  void UpdateOmokGames(MiniRoomClock::time_point now);
+  void PassOmokTurn(MiniRoom& room, MiniRoomClock::time_point now);
+  void CancelOmokAsks(MiniRoom& room);
   // The room the user is in and its slot, nullptr after clearing a stale link
   [[nodiscard]] MiniRoom* RoomOf(user::User& user, uint8_t* slot = nullptr);
   [[nodiscard]] user::User* UserAt(const MiniRoom& room, uint8_t slot) const;

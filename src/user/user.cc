@@ -1275,8 +1275,8 @@ int32_t User::UndeadHpDelta(const int32_t heal,
   } else if (kind == HpRecoveryKind::kHealSkill) {
     delta = -int64_t{heal};
   } else {
-    delta = heal - (int64_t{heal} * std::min(n, util::kPercent) /
-                    util::kPercent);
+    delta =
+        heal - (int64_t{heal} * std::min(n, util::kPercent) / util::kPercent);
   }
   const int64_t most_taken =
       std::max<int64_t>(character_data_->character_stat().hp - 1, 0);
@@ -7108,7 +7108,7 @@ void LogForcedUnsupportedQuestAct(const wz::QuestTemplate& quest,
   }
 }
 
-}
+}  // namespace
 
 void User::RefuseQuestAct(const wz::QuestTemplate& quest,
                           const game::quest::QuestActError error,
@@ -7287,15 +7287,14 @@ QuestActOutcome User::StartQuest(const wz::QuestTemplate& quest,
             .portal_name = {}};
   }
   LogForcedUnsupportedQuestAct(quest, quest.start_act(), request);
-  auto plan = game::quest::PlanAct(
-      {.quest = quest,
-       .act = quest.start_act(),
-       .character = *character_data_,
-       .selection = request.selection,
-       .random = QuestRandom(),
-       .sns_available = available_item_sns(),
-       .now = now,
-       .skip_unsupported_keys = request.force});
+  auto plan = game::quest::PlanAct({.quest = quest,
+                                    .act = quest.start_act(),
+                                    .character = *character_data_,
+                                    .selection = request.selection,
+                                    .random = QuestRandom(),
+                                    .sns_available = available_item_sns(),
+                                    .now = now,
+                                    .skip_unsupported_keys = request.force});
   if (!plan) {
     RefuseQuestAct(quest, plan.error(), true);
     return {.result = QuestActResult::kActFailed,
@@ -7331,15 +7330,14 @@ QuestActOutcome User::CompleteQuest(const wz::QuestTemplate& quest,
             .portal_name = {}};
   }
   LogForcedUnsupportedQuestAct(quest, quest.complete_act(), request);
-  auto plan = game::quest::PlanAct(
-      {.quest = quest,
-       .act = quest.complete_act(),
-       .character = *character_data_,
-       .selection = request.selection,
-       .random = QuestRandom(),
-       .sns_available = available_item_sns(),
-       .now = now,
-       .skip_unsupported_keys = request.force});
+  auto plan = game::quest::PlanAct({.quest = quest,
+                                    .act = quest.complete_act(),
+                                    .character = *character_data_,
+                                    .selection = request.selection,
+                                    .random = QuestRandom(),
+                                    .sns_available = available_item_sns(),
+                                    .now = now,
+                                    .skip_unsupported_keys = request.force});
   if (!plan) {
     RefuseQuestAct(quest, plan.error(), false);
     return {.result = QuestActResult::kActFailed,
@@ -9697,9 +9695,9 @@ bool User::SpendSafetyCharm(const int64_t now) {
 }
 
 bool User::IsUpgradeTombAllowedHere() const {
-  if (field_ == nullptr || !game::revive::IsUpgradeTombUsableField(
-                               field_->field_template().field_type(),
-                               field_->field_id())) {
+  if (field_ == nullptr ||
+      !game::revive::IsUpgradeTombUsableField(
+          field_->field_template().field_type(), field_->field_id())) {
     return false;
   }
   const game::field::FieldInstance* instance = field_->instance();
@@ -9708,9 +9706,9 @@ bool User::IsUpgradeTombAllowedHere() const {
           death_count_ui_.kind == DeathCountUiKind::kDeathCountInfo,
       .remain_life_open = death_count_ui_.kind == DeathCountUiKind::kRemainLife,
       .remain_life_deaths = death_count_ui_.value,
-      .out_of_lives = instance != nullptr &&
-                      instance->IsOutOfLivesIn(character_id_,
-                                               field_->field_id())};
+      .out_of_lives =
+          instance != nullptr &&
+          instance->IsOutOfLivesIn(character_id_, field_->field_id())};
   if (const std::optional<std::string_view> refused =
           game::revive::FindDeathCountUpgradeTombRefusal(
               death_count, field_->field_template().field_type())) {
@@ -9797,7 +9795,6 @@ void User::OnUpgradeTombEffectRequest(const int32_t item_id,
       item_id != game::revive::kUpgradeTombItemId ||
       !IsUpgradeTombAllowedHere() ||
       !game::revive::FindUpgradeTomb(*character_data_, util::NowUnixMillis())) {
-
     util::LogInfo("[User] {} tomb effect of item {} not relayed", character_id_,
                   item_id);
     return;
@@ -13062,6 +13059,43 @@ bool User::TryMiniRoomRequest(const std::chrono::steady_clock::time_point now) {
       {.burst = game::constants::kMiniRoomRequestBurst,
        .refill_per_second = game::constants::kMiniRoomRequestRefillPerSecond},
       mini_room_request_budget_, mini_room_request_refilled_, now);
+}
+
+game::character::MiniGameRecord User::MiniGameRecordOf(
+    const int32_t game_id) const {
+  using game::character::MiniGameRecord;
+  const auto& records = character_data_->records().mini_game_records;
+  const auto it = std::ranges::find(records, game_id, &MiniGameRecord::game_id);
+  return it == records.end() ? MiniGameRecord{.game_id = game_id} : *it;
+}
+
+void User::AddMiniGameResult(const int32_t game_id,
+                             const game::mini_room::MiniGameOutcome outcome) {
+  using game::character::MiniGameRecord;
+  using game::mini_room::MiniGameOutcome;
+  auto& records = character_data_->mutable_records().mini_game_records;
+  const auto it = std::ranges::find(records, game_id, &MiniGameRecord::game_id);
+  MiniGameRecord& record =
+      it == records.end()
+          ? records.emplace_back(MiniGameRecord{.game_id = game_id})
+          : *it;
+  const auto add = [](int32_t& value, const int32_t amount) {
+    value = util::ClampToInt32(static_cast<int64_t>(value) + amount);
+  };
+  switch (outcome) {
+    case MiniGameOutcome::kWin:
+      add(record.win, 1);
+      add(record.score, game::constants::kOmokWinScore);
+      break;
+    case MiniGameOutcome::kDraw:
+      add(record.draw, 1);
+      add(record.score, game::constants::kOmokDrawScore);
+      break;
+    case MiniGameOutcome::kLose:
+      add(record.lose, 1);
+      break;
+  }
+  MarkDirty();
 }
 
 bool User::TryMiniRoomInvite(const std::chrono::steady_clock::time_point now) {

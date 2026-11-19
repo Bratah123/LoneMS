@@ -125,6 +125,16 @@ void FieldManager::Stop() {
   tick_timer_.cancel();
 }
 
+void FieldManager::EndMiniGamesForShutdown() {
+  const auto end_games = [](const std::unique_ptr<Field>& field) {
+    field->mini_room_pool().EndMiniGamesForShutdown();
+  };
+  std::ranges::for_each(fields_, end_games);
+  for (const auto& instance : instances_) {
+    std::ranges::for_each(instance->fields(), end_games);
+  }
+}
+
 void FieldManager::ScheduleTick() {
   const auto now = FieldClock::now();
   if (next_tick_ <= now) {

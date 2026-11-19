@@ -83,7 +83,6 @@ constexpr user::UserActivities kMigrateBlockers{
     user::UserActivity::kShop,
     user::UserActivity::kTrunkMove,
     user::UserActivity::kLinkSkillRequest,
-    user::UserActivity::kMiniRoom,
     user::UserActivity::kMiniRoomSave,
     user::UserActivity::kRewardBoxClaim,
     user::UserActivity::kDirectionMode,
@@ -140,6 +139,14 @@ bool IsItemUseRequest(const uint16_t opcode) {
 
 bool CanMigrateFromField(const user::User& user,
                          const game::field::Field* field) {
+  if (user.mini_room_sn() != 0) {
+    const auto* room = field != nullptr
+                           ? field->mini_room_pool().Find(user.mini_room_sn())
+                           : nullptr;
+    if (room == nullptr || !room->IsMiniGame()) {
+      return false;
+    }
+  }
   return field != nullptr && user.state() == user::UserState::kInField &&
          !user.anti_macro().active() &&
          (field->field_template().field_limit() & kFieldOptMigrateLimit) == 0 &&
@@ -266,6 +273,7 @@ size_t ChannelServer::Shutdown() {
     stopped_ = true;
     auto_save_timer_.cancel();
     wait_queue_.Stop();
+    field_manager_.EndMiniGamesForShutdown();
     std::vector<std::shared_ptr<net::ClientSocket>> sockets;
     sockets.reserve(users_.size());
     users_.ForEach([&sockets](const user::User& user) {

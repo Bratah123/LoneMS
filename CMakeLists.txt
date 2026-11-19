@@ -188,8 +188,10 @@ add_library(lonems_core OBJECT
     src/game/field/pool/town_portal_pool.cc
     src/game/field/pool/rune_stone_pool.cc
     src/game/field/pool/employee_pool.cc
+    src/game/mini_room/mini_game.cc
     src/game/mini_room/mini_room.cc
     src/game/mini_room/mini_room_pool.cc
+    src/game/mini_room/omok.cc
     src/game/mini_room/shop.cc
     src/game/field/move_path.cc
     src/game/field/pool/npc_pool.cc

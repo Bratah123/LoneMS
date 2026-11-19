@@ -31,6 +31,10 @@ using game::mini_room::MiniRoomPool;
 constexpr size_t kRemoteEnterExtraBytes = 10;
 // MoveItemToInventory 0xBB7460 u8 IsBuyTab == 0: 0 is the sale list
 constexpr uint8_t kSaleListTab = 0;
+// SendCreateMiniGameRequest 0x16FE570 writes the private checkbox as a byte
+constexpr uint8_t kMiniRoomFlagSet = 1;
+// HandleLButtonDblClk 0x1509CE0 clears the remote flag on balloon entry
+constexpr uint8_t kMiniRoomFlagClear = 0;
 
 // CP 321/8-11 and 14: u8 count, then id and GetItemCRC 0x99A750 pairs
 [[nodiscard]] std::optional<std::span<const game::mini_room::TradeItemCheck>>
@@ -53,8 +57,30 @@ DecodeItemChecks(net::InPacket& packet,
 
 void OnCreate(user::User& user, MiniRoomPool& rooms, net::InPacket& packet,
               const std::chrono::steady_clock::time_point now) {
+  if (!user.TryMiniRoomRequest(now)) {
+    return;
+  }
   const auto type = static_cast<MiniRoomType>(packet.Decode1());
   if (packet.failed()) {
+    MiniRoomPool::OnCreateRefused(user, type);
+    return;
+  }
+  if (type == MiniRoomType::kOmok) {
+    game::mini_room::MiniGameCreateRequest request;
+    request.title = packet.DecodeStr();
+    const uint8_t private_room = packet.Decode1();
+    if (private_room == kMiniRoomFlagSet) {
+      request.password = packet.DecodeStr();
+    }
+    request.position = packet.Decode2();
+    request.spec = packet.Decode1();
+    if (packet.failed() || packet.remaining() != 0 ||
+        private_room > kMiniRoomFlagSet ||
+        (private_room == kMiniRoomFlagSet && request.password.empty())) {
+      MiniRoomPool::OnCreateRefused(user, type);
+      return;
+    }
+    rooms.OnCreateOmok(user, request, now);
     return;
   }
   if (type == MiniRoomType::kTradingRoom) {
@@ -81,13 +107,25 @@ void OnCreate(user::User& user, MiniRoomPool& rooms, net::InPacket& packet,
 
 void OnEnter(user::User& user, MiniRoomPool& rooms, net::InPacket& packet,
              const std::chrono::steady_clock::time_point now) {
+  if (!user.TryMiniRoomRequest(now)) {
+    return;
+  }
   const uint32_t sn = packet.Decode4();
-  const bool has_password = packet.Decode1() != 0;
+  const uint8_t has_password = packet.Decode1();
   std::string_view password;
-  if (has_password) {
+  if (has_password == kMiniRoomFlagSet) {
     password = packet.DecodeStr();
   }
-  if (packet.failed()) {
+  const uint8_t remote = packet.Decode1();
+  if (remote == kMiniRoomFlagSet) {
+    const auto* room = rooms.Find(sn);
+    if (room == nullptr || room->type() != MiniRoomType::kEntrustedShop) {
+      return;
+    }
+    std::ignore = packet.DecodeBuffer(kRemoteEnterExtraBytes);
+  }
+  if (packet.failed() || packet.remaining() != 0 ||
+      has_password > kMiniRoomFlagSet || remote > kMiniRoomFlagSet) {
     return;
   }
   rooms.OnEnter(user, sn, password, now);
@@ -150,16 +188,20 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMiniRoom) {
     case MiniRoomAction::kChat: {
       std::ignore = packet.Decode4();
       const std::string_view text = packet.DecodeStr();
-      if (!packet.failed()) {
+      if (!packet.failed() && packet.remaining() == 0) {
         rooms.OnChat(client, text, now);
       }
       return;
     }
     case MiniRoomAction::kBalloon:
-      SaveMiniRoom(server, *field, rooms.OnBalloon(client, now));
+      if (packet.Decode1() == kMiniRoomFlagSet && packet.remaining() == 0) {
+        SaveMiniRoom(server, *field, rooms.OnBalloon(client, now));
+      }
       return;
     case MiniRoomAction::kLeave:
-      rooms.OnLeave(client);
+      if (packet.remaining() == 0) {
+        rooms.OnLeave(client);
+      }
       return;
     case MiniRoomAction::kCheckSsn2:
       OnCheckSsn2(client, rooms, packet);
@@ -298,6 +340,38 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMiniRoom) {
     case MiniRoomAction::kPspDeliverBlackList:
     case MiniRoomAction::kEspAdminChangeTitle:
       return;
+    case MiniRoomAction::kMgrpTieResult:
+    case MiniRoomAction::kMgrpRetreatResult: {
+      const uint8_t accept = packet.Decode1();
+      if (!packet.failed() && packet.remaining() == 0 &&
+          accept <= kMiniRoomFlagSet) {
+        rooms.OnOmokAction(client, action, accept != kMiniRoomFlagClear, now);
+      }
+      return;
+    }
+    case MiniRoomAction::kMgrpTieRequest:
+    case MiniRoomAction::kMgrpGiveUpRequest:
+    case MiniRoomAction::kMgrpRetreatRequest:
+    case MiniRoomAction::kMgrpLeaveEngage:
+    case MiniRoomAction::kMgrpLeaveEngageCancel:
+    case MiniRoomAction::kMgrpUserReady:
+    case MiniRoomAction::kMgrpUserCancelReady:
+    case MiniRoomAction::kMgrpUserBan:
+    case MiniRoomAction::kMgrpUserStart:
+    case MiniRoomAction::kMgrpTimeOver:
+      if (packet.remaining() == 0) {
+        rooms.OnOmokAction(client, action, false, now);
+      }
+      return;
+    case MiniRoomAction::kOmokPutStoneChecker: {
+      const auto x = static_cast<int32_t>(packet.Decode4());
+      const auto y = static_cast<int32_t>(packet.Decode4());
+      const uint8_t stone = packet.Decode1();
+      if (!packet.failed() && packet.remaining() == 0) {
+        rooms.OnOmokPutStone(client, x, y, stone, now);
+      }
+      return;
+    }
     default:
       break;
   }
