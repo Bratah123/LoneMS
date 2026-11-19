@@ -55,10 +55,19 @@ class ChangeableMobTable {
 [[nodiscard]] ChangeableMobKind ChangeableMobKindOf(
     const wz::MobTemplate& mob_template);
 
+struct ChangeableMobModifiers {
+  int32_t hp_rate = 0;
+  int32_t attack_rate = 0;
+  int32_t defense_rate = 0;
+  bool use_boss_flag = false;
+};
+
 // One owned template per changeableMob template at a party quest's level
 class ChangeableMobScaler {
  public:
-  explicit ChangeableMobScaler(int32_t level) : level_(level) {}
+  explicit ChangeableMobScaler(int32_t level,
+                               ChangeableMobModifiers modifiers = {})
+      : level_(level), modifiers_(modifiers) {}
 
   [[nodiscard]] int32_t level() const { return level_; }
   // Null for a template without changeableMob or a table with no row
@@ -67,6 +76,7 @@ class ChangeableMobScaler {
 
  private:
   int32_t level_;
+  ChangeableMobModifiers modifiers_;
   std::vector<std::pair<int32_t, std::shared_ptr<const wz::MobTemplate>>>
       cache_;
 };

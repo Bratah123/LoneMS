@@ -88,10 +88,18 @@ void RollEntry(const RewardEntry& entry, const RewardRates& rates,
       !std::ranges::contains(active_quests, entry.quest_id)) {
     return;
   }
-  const int64_t bonus_r =
+  int64_t bonus_r =
       int64_t{rates.drop_bonus_r} +
       (ItemUpApplies(rates.item_up, entry.item_id, mob) ? rates.item_up.rate
                                                         : 0);
+  if (rates.field != nullptr) {
+    bonus_r += rates.field->drop_rate;
+    for (const ItemDropRateRange& range : rates.field->item_rates) {
+      if (entry.item_id >= range.first && entry.item_id <= range.last) {
+        bonus_r += range.rate;
+      }
+    }
+  }
   const int64_t prob = std::min<int64_t>(
       constants::kRewardProbMax,
       AddPercent(int64_t{entry.prob} * rates.drop_rate, bonus_r));
@@ -258,15 +266,12 @@ void LoadMob(FileLoader& loader, const toml::table& table,
              std::vector<MobReward>& mobs, std::vector<RewardEntry>& entries,
              std::vector<int32_t>& lines) {
   loader.CheckKeys(table, kMobKeys, "[[mob]]");
-  const std::optional<int64_t> id = loader.Int(table, "id", 1, kInt32Max, true);
-  if (!id) {
+  const toml::node* ids = table.get("id");
+  if (ids == nullptr) {
+    loader.Error(table, "id", "a mob reward needs at least one mob id");
     return;
   }
-  if (wz::MobInfo::Get().GetMobTemplate(static_cast<int32_t>(*id)) == nullptr) {
-    loader.Error(table, "id", std::format("mob {} is not in Mob.wz", *id));
-    return;
-  }
-  MobReward mob{.mob_id = static_cast<int32_t>(*id),
+  MobReward mob{.mob_id = 0,
                 .meso = std::nullopt,
                 .first_entry = static_cast<uint32_t>(entries.size()),
                 .entry_count = 0};
@@ -295,11 +300,34 @@ void LoadMob(FileLoader& loader, const toml::table& table,
   if (mob.entry_count + 1 > constants::kMaxRewardsPerKill) {
     loader.Error(
         table, "entries",
-        std::format("mob {} has {} entries, at most {} can drop", *id,
+        std::format("mob reward has {} entries, at most {} can drop",
                     mob.entry_count, constants::kMaxRewardsPerKill - 1));
   }
-  mobs.push_back(mob);
-  lines.push_back(static_cast<int32_t>(table.source().begin.line));
+  const auto add = [&](const toml::node& node) {
+    const auto id = node.value_exact<int64_t>();
+    if (!id || *id < 1 || *id > kInt32Max) {
+      loader.Error(node, "id", "expected a positive mob id");
+      return;
+    }
+    mob.mob_id = static_cast<int32_t>(*id);
+    if (wz::MobInfo::Get().GetMobTemplate(mob.mob_id) == nullptr) {
+      loader.Error(node, "id",
+                   std::format("mob {} is not in Mob.wz", mob.mob_id));
+      return;
+    }
+    mobs.push_back(mob);
+    lines.push_back(static_cast<int32_t>(node.source().begin.line));
+  };
+  if (const toml::array* list = ids->as_array()) {
+    if (list->empty()) {
+      loader.Error(*ids, "id", "a mob reward needs at least one mob id");
+    }
+    for (const toml::node& node : *list) {
+      add(node);
+    }
+  } else {
+    add(*ids);
+  }
 }
 
 void LoadGlobal(FileLoader& loader, const toml::table& table,
@@ -465,6 +493,17 @@ void Roll(const RewardInfo& info, const wz::MobTemplate& mob,
   if (table != nullptr) {
     for (const RewardEntry& entry : info.entries(*table)) {
       RollEntry(entry, rates, mob, active_quests, rng, out);
+    }
+  }
+  if (rates.field != nullptr) {
+    for (const RandomItemReward& reward : rates.field->random_items) {
+      if (reward.items.empty() || (reward.boss_only && mob.boss() == 0)) {
+        continue;
+      }
+      const size_t index = static_cast<size_t>(
+          rng.NextInt(0, static_cast<int32_t>(reward.items.size() - 1)));
+      RollEntry({.item_id = reward.items[index], .prob = reward.prob}, rates,
+                mob, active_quests, rng, out);
     }
   }
   for (const GlobalReward& global : info.globals()) {
@@ -689,7 +728,8 @@ bool IsExpEligible(const ExpSharer& sharer, const int32_t min_level) {
 void SplitPartyExp(const int64_t mob_exp, const int64_t max_hp,
                    const int32_t mob_level,
                    const std::span<const ExpSharer> party,
-                   const std::span<ExpShare> out, size_t& count) {
+                   const std::span<ExpShare> out, size_t& count,
+                   const int32_t party_exp_rate) {
   int64_t party_damage = 0;
   int32_t lowest_attacker = std::numeric_limits<int32_t>::max();
   for (const ExpSharer& member : party) {
@@ -723,7 +763,8 @@ void SplitPartyExp(const int64_t mob_exp, const int64_t max_hp,
     return;
   }
   const int64_t split = GetDamageExpShare(mob_exp, party_damage, max_hp);
-  const int64_t bonus_r = GetPartyBonusR(eligible);
+  const int64_t bonus_r =
+      eligible >= 2 ? GetPartyBonusR(eligible) + party_exp_rate : 0;
   for (size_t index = 0; index < party.size(); ++index) {
     const ExpSharer& member = party[index];
     if (!IsExpEligible(member, min_level)) {
@@ -743,7 +784,8 @@ void SplitPartyExp(const int64_t mob_exp, const int64_t max_hp,
 size_t DistributeMobExp(const int64_t mob_exp, const int64_t max_hp,
                         const int32_t mob_level,
                         const std::span<const ExpSharer> sharers,
-                        const std::span<ExpShare> out) {
+                        const std::span<ExpShare> out,
+                        const int32_t party_exp_rate) {
   std::array<ExpSharer, constants::kMaxExpSharers> sorted{};
   const size_t size = std::min(sharers.size(), sorted.size());
   std::ranges::copy(sharers.first(size), sorted.begin());
@@ -765,7 +807,7 @@ size_t DistributeMobExp(const int64_t mob_exp, const int64_t max_hp,
       ++end;
     }
     SplitPartyExp(mob_exp, max_hp, mob_level, view.subspan(begin, end - begin),
-                  out, count);
+                  out, count, party_exp_rate);
     begin = end;
   }
   return count;

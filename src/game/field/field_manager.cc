@@ -248,6 +248,12 @@ bool FieldManager::TransferUser(user::User& user, const TransferTarget& target,
       resolved.field_id = instance->return_field();
       resolved.portal = instance->return_portal();
       resolved.spawn_position.reset();
+    } else if (const PartyQuestRun* run = instance->party_quest();
+               run != nullptr && run->rules() != nullptr) {
+      const int32_t field_id = run->rules()->ResolveField(target.field_id);
+      if (instance->Contains(field_id)) {
+        resolved.field_id = field_id;
+      }
     }
   }
   Field* destination = GetOrCreate(resolved.field_id, resolved.instance, now);
@@ -268,6 +274,10 @@ bool FieldManager::TransferUser(user::User& user, const TransferTarget& target,
     if (FieldInstance* leaving = origin->instance();
         leaving != nullptr && leaving != destination->instance()) {
       leaving->OnMemberLeaving(user);
+    }
+    if (resolved.follow_portal != nullptr &&
+        destination->key().instance == target.instance) {
+      origin->PrepareFollowPortal(user, *destination, resolved, now);
     }
     origin->RemoveUser(user, now);
   }
@@ -488,12 +498,14 @@ FieldInstance* FieldManager::InstanceOf(const uint32_t character_id) const {
 
 bool FieldManager::EnterInstance(user::User& user, FieldInstance& instance,
                                  const std::optional<int32_t> field_id,
-                                 const FieldClock::time_point now) {
+                                 const FieldClock::time_point now,
+                                 const bool prepared_entry) {
   const int32_t target = field_id.value_or(instance.entry_field_id());
   if (!instance.open() || !instance.Contains(target)) {
     return false;
   }
   const bool new_member = !instance.IsMember(user.character_id());
+  const PartyQuestRun* run = instance.party_quest();
   const boss::BossEntryGroup* boss_entry =
       new_member ? instance.boss_entry() : nullptr;
   const std::chrono::system_clock::time_point wall_now =
@@ -503,12 +515,12 @@ bool FieldManager::EnterInstance(user::User& user, FieldInstance& instance,
                             wall_now) == 0) {
     return false;
   }
-  if (FieldInstance* previous = InstanceOf(user.character_id());
-      previous != nullptr && previous != &instance) {
-    previous->RemoveMember(user.character_id());
-  }
-  if (!instance.AddMember(user.character_id())) {
+  FieldInstance* previous = InstanceOf(user.character_id());
+  if (!instance.AddMember(user.character_id(), prepared_entry)) {
     return false;
+  }
+  if (previous != nullptr && previous != &instance) {
+    previous->RemoveMember(user.character_id());
   }
   TransferTarget transfer;
   transfer.field_id = target;
@@ -523,9 +535,8 @@ bool FieldManager::EnterInstance(user::User& user, FieldInstance& instance,
       instance.RemoveMember(user.character_id());
     }
   }
-  if (const PartyQuestRun* run = instance.party_quest();
-      run != nullptr && new_member && entered && run->charge_daily()) {
-    ChargePartyQuestDaily(user, run->definition(), wall_now);
+  if (run != nullptr && new_member && entered && !prepared_entry) {
+    run->CommitAdmission(instance, user, wall_now);
   }
   return entered;
 }

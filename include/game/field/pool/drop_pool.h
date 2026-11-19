@@ -92,6 +92,7 @@ struct Drop {
   bool pet_may_pick_up = true;
   // False for a drop a skill consumes, which nobody picks up
   bool pickable = true;
+  bool share_with_party = false;
   // Sent as kFadingOut, which the client never picks up and removes itself
   bool fading_out = false;
   DropMotionType motion = DropMotionType::kNormal;

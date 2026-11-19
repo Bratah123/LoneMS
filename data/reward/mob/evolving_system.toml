@@ -1,0 +1,308 @@
+[[mob]]
+id = [9306000, 9306005, 9306006, 9306100, 9306200, 9306306]
+entries = [
+  { item = 4310060, min = 1, max = 1, prob = 80000 },  # Evolving Coin
+  { item = 3600000, min = 1, max = 1, prob = 1500 },  # Monster Level Core +3
+  { item = 3600001, min = 1, max = 1, prob = 1500 },  # Monster Level Core +4
+  { item = 3600002, min = 1, max = 1, prob = 1500 },  # Monster Level Core +5
+  { item = 3600003, min = 1, max = 1, prob = 1500 },  # Monster Level Core +7
+  { item = 3600004, min = 1, max = 1, prob = 1500 },  # Monster Level Core +9
+  { item = 3600005, min = 1, max = 1, prob = 1500 },  # Monster Level Core +10
+  { item = 3600100, min = 1, max = 1, prob = 1500 },  # Monster HP X1.2
+  { item = 3600101, min = 1, max = 1, prob = 1500 },  # Monster HP X1.5
+  { item = 3600102, min = 1, max = 1, prob = 1500 },  # Monster HP X5
+  { item = 3600103, min = 1, max = 1, prob = 1500 },  # Monster HP X10
+  { item = 3600104, min = 1, max = 1, prob = 1500 },  # Monster HP X20
+  { item = 3600200, min = 1, max = 1, prob = 1500 },  # Monster Population +20%
+  { item = 3600201, min = 1, max = 1, prob = 1500 },  # Monster Population 30%
+  { item = 3600202, min = 1, max = 1, prob = 1500 },  # Monster Population 70%
+  { item = 3600203, min = 1, max = 1, prob = 1500 },  # Monster Population 100%
+  { item = 3600204, min = 1, max = 1, prob = 1500 },  # (Unique Core) Monster Population +50%
+  { item = 4033452, min = 1, max = 2, prob = 450000, quest = 1810 },  # Error Code 306
+  { item = 4033453, min = 1, max = 2, prob = 450000, quest = 1811 },  # Error Code 307
+  { item = 4033454, min = 1, max = 2, prob = 450000, quest = 1812 },  # Error Code 308
+  { item = 4033455, min = 1, max = 2, prob = 450000, quest = 1813 },  # Error Code 309
+  { item = 4033456, min = 1, max = 2, prob = 450000, quest = 1814 },  # Evolution Socket
+]
+
+[[mob]]
+id = 9306001
+entries = [
+  { item = 4310060, min = 1, max = 1, prob = 80000 },  # Evolving Coin
+  { item = 3601000, min = 1, max = 1, prob = 1500 },  # Monster Skin - Classic
+  { item = 3601001, min = 1, max = 1, prob = 1500 },  # Monster Skin - Fairy
+  { item = 3601002, min = 1, max = 1, prob = 1500 },  # Monster Skin - Ghost
+  { item = 3601003, min = 1, max = 1, prob = 1500 },  # Monster Skin - Animal
+  { item = 3601004, min = 1, max = 1, prob = 1500 },  # Monster Skin - Plant
+  { item = 3601005, min = 1, max = 1, prob = 1500 },  # Monster Skin - Thief
+  { item = 3601006, min = 1, max = 1, prob = 1500 },  # Monster Skin - Giganto
+  { item = 3601100, min = 1, max = 1, prob = 1500 },  # BGM - Darkness
+  { item = 3601101, min = 1, max = 1, prob = 1500 },  # BGM - Snow Drop
+  { item = 3601102, min = 1, max = 1, prob = 1500 },  # BGM - Dancing with the Moon
+  { item = 3601103, min = 1, max = 1, prob = 1500 },  # BGM - Wind and Flower
+  { item = 3601104, min = 1, max = 1, prob = 1500 },  # BGM - Dream
+  { item = 3601105, min = 1, max = 1, prob = 1500 },  # BGM - Cygnus
+  { item = 3601106, min = 1, max = 1, prob = 1500 },  # BGM - Rising Star
+  { item = 3601107, min = 1, max = 1, prob = 1500 },  # BGM - Opening
+  { item = 3601200, min = 1, max = 1, prob = 1500 },  # Map Skin - Empress Road
+  { item = 3601201, min = 1, max = 1, prob = 1500 },  # Map Skin - Tranquil Moonlight
+  { item = 3601202, min = 1, max = 1, prob = 1500 },  # Map Skin - Elven Forest
+  { item = 3601203, min = 1, max = 1, prob = 1500 },  # Map Skin - Desolate Moor
+  { item = 3601204, min = 1, max = 1, prob = 1500 },  # Map Skin - Forbidden Time
+  { item = 3601205, min = 1, max = 1, prob = 1500 },  # Map Skin - Outer Space
+  { item = 3601206, min = 1, max = 1, prob = 1500 },  # Map Skin - Omega Sector
+  { item = 3601207, min = 1, max = 1, prob = 1500 },  # Map Skin - Neo City
+  { item = 4033452, min = 1, max = 2, prob = 450000, quest = 1810 },  # Error Code 306
+  { item = 4033453, min = 1, max = 2, prob = 450000, quest = 1811 },  # Error Code 307
+  { item = 4033454, min = 1, max = 2, prob = 450000, quest = 1812 },  # Error Code 308
+  { item = 4033455, min = 1, max = 2, prob = 450000, quest = 1813 },  # Error Code 309
+  { item = 4033456, min = 1, max = 2, prob = 450000, quest = 1814 },  # Evolution Socket
+  { item = 4033451, min = 1, max = 1, prob = 500000, quest = 1821 },  # Memory Chip
+]
+
+[[mob]]
+id = [9306002, 9306202, 9306203, 9306300, 9306301, 9306302, 9306303, 9306304, 9306305]
+entries = [
+  { item = 4310060, min = 1, max = 1, prob = 80000 },  # Evolving Coin
+  { item = 3602000, min = 1, max = 1, prob = 1500 },  # Party EXP +5%
+  { item = 3602001, min = 1, max = 1, prob = 1500 },  # Party EXP 10%
+  { item = 3602002, min = 1, max = 1, prob = 1500 },  # Party EXP 15%
+  { item = 3602003, min = 1, max = 1, prob = 1500 },  # (Unique Core) Party EXP +5%
+  { item = 3602100, min = 1, max = 1, prob = 1500 },  # Threat Fabrication - Manon
+  { item = 3602101, min = 1, max = 1, prob = 1500 },  # Threat Fabrication - Pianus
+  { item = 3602102, min = 1, max = 1, prob = 1500 },  # Threat Fabrication - Griffey
+  { item = 3602103, min = 1, max = 1, prob = 1500 },  # Threat Fabrication - Broken Auto Security
+  { item = 3602104, min = 1, max = 1, prob = 1500 },  # Threat Fabrication - Mihile
+  { item = 3602105, min = 1, max = 1, prob = 1500 },  # Threat Fabrication - Oz
+  { item = 3602106, min = 1, max = 1, prob = 1500 },  # Threat Fabrication - Irena
+  { item = 3602107, min = 1, max = 1, prob = 1500 },  # Threat Fabrication - Eckhart
+  { item = 3602108, min = 1, max = 1, prob = 1500 },  # Threat Fabrication - Hawkeye
+  { item = 3603000, min = 1, max = 1, prob = 1500 },  # Drop Rate +5%
+  { item = 3603001, min = 1, max = 1, prob = 1500 },  # Drop Rate 10%
+  { item = 3603002, min = 1, max = 1, prob = 1500 },  # Drop Rate 15%
+  { item = 3603003, min = 1, max = 1, prob = 1500 },  # Drop Rate 20%
+  { item = 3603004, min = 1, max = 1, prob = 1500 },  # Drop Rate 25%
+  { item = 3603005, min = 1, max = 1, prob = 1500 },  # Drop Rate 30%
+  { item = 3603006, min = 1, max = 1, prob = 1500 },  # (Unique Core) Drop Rate +20%
+  { item = 4033452, min = 1, max = 2, prob = 450000, quest = 1810 },  # Error Code 306
+  { item = 4033453, min = 1, max = 2, prob = 450000, quest = 1811 },  # Error Code 307
+  { item = 4033454, min = 1, max = 2, prob = 450000, quest = 1812 },  # Error Code 308
+  { item = 4033455, min = 1, max = 2, prob = 450000, quest = 1813 },  # Error Code 309
+  { item = 4033456, min = 1, max = 2, prob = 450000, quest = 1814 },  # Evolution Socket
+]
+
+[[mob]]
+id = [9306003, 9306008, 9306206, 9306207]
+entries = [
+  { item = 4310060, min = 1, max = 1, prob = 80000 },  # Evolving Coin
+  { item = 3603100, min = 1, max = 1, prob = 1500 },  # Herb Drop Rate +10%
+  { item = 3603101, min = 1, max = 1, prob = 1500 },  # Herb Drop Rate +20%
+  { item = 3603102, min = 1, max = 1, prob = 1500 },  # Herb Drop Rate 30%
+  { item = 3603103, min = 1, max = 1, prob = 1500 },  # Herb Drop Rate 40%
+  { item = 3603104, min = 1, max = 1, prob = 1500 },  # Herb Drop Rate 50%
+  { item = 3603105, min = 1, max = 1, prob = 1500 },  # Herb Drop Rate 100%
+  { item = 3603200, min = 1, max = 1, prob = 1500 },  # Mineral Drop Rate +10%
+  { item = 3603201, min = 1, max = 1, prob = 1500 },  # Mineral Drop Rate 20%
+  { item = 3603202, min = 1, max = 1, prob = 1500 },  # Mineral Drop Rate 30%
+  { item = 3603203, min = 1, max = 1, prob = 1500 },  # Mineral Drop Rate 40%
+  { item = 3603204, min = 1, max = 1, prob = 1500 },  # Mineral Drop Rate 50%
+  { item = 3603205, min = 1, max = 1, prob = 1500 },  # Mineral Drop Rate 100%
+  { item = 3603300, min = 1, max = 1, prob = 1500 },  # Rare Equipment Drop
+  { item = 3603400, min = 1, max = 1, prob = 1500 },  # Herb Drop - Marjoram
+  { item = 3603401, min = 1, max = 1, prob = 1500 },  # Herb Drop - Lavender
+  { item = 3603402, min = 1, max = 1, prob = 1500 },  # Herb Drop - Rosemary
+  { item = 3603403, min = 1, max = 1, prob = 1500 },  # Herb Drop - Mandarin
+  { item = 3603404, min = 1, max = 1, prob = 1500 },  # Herb Drop - Lemon Balm
+  { item = 3603405, min = 1, max = 1, prob = 1500 },  # Herb Drop - Peppermint
+  { item = 3603406, min = 1, max = 1, prob = 1500 },  # Herb Drop - Jasmine
+  { item = 3603407, min = 1, max = 1, prob = 1500 },  # Herb Drop - Tea Tree
+  { item = 3603408, min = 1, max = 1, prob = 1500 },  # Herb Drop - Chamomile
+  { item = 3603409, min = 1, max = 1, prob = 1500 },  # Herb Drop - Patchouli
+  { item = 3603410, min = 1, max = 1, prob = 1500 },  # Herb Drop - Juniper Berry
+  { item = 3603411, min = 1, max = 1, prob = 1500 },  # Herb Drop - Hyssop
+  { item = 4033452, min = 1, max = 2, prob = 450000, quest = 1810 },  # Error Code 306
+  { item = 4033453, min = 1, max = 2, prob = 450000, quest = 1811 },  # Error Code 307
+  { item = 4033454, min = 1, max = 2, prob = 450000, quest = 1812 },  # Error Code 308
+  { item = 4033455, min = 1, max = 2, prob = 450000, quest = 1813 },  # Error Code 309
+  { item = 4033456, min = 1, max = 2, prob = 450000, quest = 1814 },  # Evolution Socket
+]
+
+[[mob]]
+id = [9306004, 9306204, 9306205]
+entries = [
+  { item = 4310060, min = 1, max = 1, prob = 80000 },  # Evolving Coin
+  { item = 3603500, min = 1, max = 1, prob = 1500 },  # Mineral Drop - Bronze Ore
+  { item = 3603501, min = 1, max = 1, prob = 1500 },  # Mineral Drop - Steel Ore
+  { item = 3603502, min = 1, max = 1, prob = 1500 },  # Mineral Drop - Mithril Ore
+  { item = 3603503, min = 1, max = 1, prob = 1500 },  # Mineral Drop - Adamantium Ore
+  { item = 3603504, min = 1, max = 1, prob = 1500 },  # Mineral Drop - Silver Ore
+  { item = 3603505, min = 1, max = 1, prob = 1500 },  # Mineral Drop - Orihalcon Ore
+  { item = 3603506, min = 1, max = 1, prob = 1500 },  # Mineral Drop - Gold Ore
+  { item = 3603507, min = 1, max = 1, prob = 1500 },  # Mineral Drop - Lidium Ore
+  { item = 3603508, min = 1, max = 1, prob = 1500 },  # Mineral Drop - Garnet Ore
+  { item = 3603509, min = 1, max = 1, prob = 1500 },  # Mineral Drop - Amethyst Ore
+  { item = 3603510, min = 1, max = 1, prob = 1500 },  # Mineral Drop - AquaMarine Ore
+  { item = 3603511, min = 1, max = 1, prob = 1500 },  # Mineral Drop - Emerald Ore
+  { item = 3603512, min = 1, max = 1, prob = 1500 },  # Mineral Drop - Opal Ore
+  { item = 3603513, min = 1, max = 1, prob = 1500 },  # Mineral Drop - Sapphire Ore
+  { item = 3603514, min = 1, max = 1, prob = 1500 },  # Mineral Drop - Topaz Ore
+  { item = 3603515, min = 1, max = 1, prob = 1500 },  # Mineral Drop - Diamond Ore
+  { item = 3603516, min = 1, max = 1, prob = 1500 },  # Mineral Drop - Black Crystal Ore
+  { item = 3603600, min = 1, max = 1, prob = 1500 },  # Armor Drop - Lv. 100 Warrior
+  { item = 3603601, min = 1, max = 1, prob = 1500 },  # Armor Drop - Lv. 110 Warrior
+  { item = 3603602, min = 1, max = 1, prob = 1500 },  # Armor Drop - Lv. 100 Magician
+  { item = 3603603, min = 1, max = 1, prob = 1500 },  # Armor Drop - Lv. 110 Magician
+  { item = 3603604, min = 1, max = 1, prob = 1500 },  # Armor Drop - Lv. 100 Bowman
+  { item = 3603605, min = 1, max = 1, prob = 1500 },  # Armor Drop - Lv. 110 Bowman
+  { item = 3603606, min = 1, max = 1, prob = 1500 },  # Armor Drop - Lv. 100 Thief
+  { item = 3603607, min = 1, max = 1, prob = 1500 },  # Armor Drop - Lv. 110 Thief
+  { item = 3603608, min = 1, max = 1, prob = 1500 },  # Armor Drop - Lv. 100 Pirate
+  { item = 3603609, min = 1, max = 1, prob = 1500 },  # Armor Drop - Lv. 110 Pirate
+  { item = 3603610, min = 1, max = 1, prob = 1500 },  # Weapon Drop - Lv. 100 Weapon
+  { item = 3603611, min = 1, max = 1, prob = 1500 },  # Weapon Drop - Lv. 105 Weapon
+  { item = 3603612, min = 1, max = 1, prob = 1500 },  # Weapon Drop - Lv. 110 Weapon
+  { item = 3603613, min = 1, max = 1, prob = 1500 },  # Weapon Drop - Lv. 120 Necromancer Weapon
+  { item = 4033452, min = 1, max = 2, prob = 450000, quest = 1810 },  # Error Code 306
+  { item = 4033453, min = 1, max = 2, prob = 450000, quest = 1811 },  # Error Code 307
+  { item = 4033454, min = 1, max = 2, prob = 450000, quest = 1812 },  # Error Code 308
+  { item = 4033455, min = 1, max = 2, prob = 450000, quest = 1813 },  # Error Code 309
+  { item = 4033456, min = 1, max = 2, prob = 450000, quest = 1814 },  # Evolution Socket
+]
+
+[[mob]]
+id = 9306007
+entries = [
+  { item = 4310060, min = 1, max = 1, prob = 80000 },  # Evolving Coin
+  { item = 3604000, min = 1, max = 1, prob = 1500 },  # Mission Added - Evolution System
+  { item = 3604001, min = 1, max = 1, prob = 1500 },  # Mission Added - Accelerator
+  { item = 3604002, min = 1, max = 1, prob = 1500 },  # Mission Added - Link 6 Access Error
+  { item = 3604003, min = 1, max = 1, prob = 1500 },  # Mission Added - Link 7 Access Error
+  { item = 3604004, min = 1, max = 1, prob = 1500 },  # Mission Added - Link 8 Access Error
+  { item = 3604005, min = 1, max = 1, prob = 1500 },  # Mission Added - Link 9 Access Error
+  { item = 3604006, min = 1, max = 1, prob = 1500 },  # Mission Added - Difficulty Challenge
+  { item = 3604007, min = 1, max = 1, prob = 1500 },  # Mission Added - Determine Weakness
+  { item = 3604009, min = 1, max = 1, prob = 1500 },  # Mission Added - Energy Distribution
+  { item = 3604010, min = 1, max = 1, prob = 1500 },  # Mission Added - Monster Enhancement
+  { item = 3604011, min = 1, max = 1, prob = 1500 },  # Mission - Shadow Monster
+  { item = 4033452, min = 1, max = 2, prob = 450000, quest = 1810 },  # Error Code 306
+  { item = 4033453, min = 1, max = 2, prob = 450000, quest = 1811 },  # Error Code 307
+  { item = 4033454, min = 1, max = 2, prob = 450000, quest = 1812 },  # Error Code 308
+  { item = 4033455, min = 1, max = 2, prob = 450000, quest = 1813 },  # Error Code 309
+  { item = 4033456, min = 1, max = 2, prob = 450000, quest = 1814 },  # Evolution Socket
+  { item = 4033458, min = 1, max = 2, prob = 500000, quest = 1836 },  # Power Supply
+]
+
+[[mob]]
+id = [9306201, 9306307, 9306308, 9306309]
+entries = [
+  { item = 4310060, min = 1, max = 1, prob = 80000 },  # Evolving Coin
+  { item = 3604000, min = 1, max = 1, prob = 1500 },  # Mission Added - Evolution System
+  { item = 3604001, min = 1, max = 1, prob = 1500 },  # Mission Added - Accelerator
+  { item = 3604002, min = 1, max = 1, prob = 1500 },  # Mission Added - Link 6 Access Error
+  { item = 3604003, min = 1, max = 1, prob = 1500 },  # Mission Added - Link 7 Access Error
+  { item = 3604004, min = 1, max = 1, prob = 1500 },  # Mission Added - Link 8 Access Error
+  { item = 3604005, min = 1, max = 1, prob = 1500 },  # Mission Added - Link 9 Access Error
+  { item = 3604006, min = 1, max = 1, prob = 1500 },  # Mission Added - Difficulty Challenge
+  { item = 3604007, min = 1, max = 1, prob = 1500 },  # Mission Added - Determine Weakness
+  { item = 3604009, min = 1, max = 1, prob = 1500 },  # Mission Added - Energy Distribution
+  { item = 3604010, min = 1, max = 1, prob = 1500 },  # Mission Added - Monster Enhancement
+  { item = 3604011, min = 1, max = 1, prob = 1500 },  # Mission - Shadow Monster
+  { item = 4033452, min = 1, max = 2, prob = 450000, quest = 1810 },  # Error Code 306
+  { item = 4033453, min = 1, max = 2, prob = 450000, quest = 1811 },  # Error Code 307
+  { item = 4033454, min = 1, max = 2, prob = 450000, quest = 1812 },  # Error Code 308
+  { item = 4033455, min = 1, max = 2, prob = 450000, quest = 1813 },  # Error Code 309
+  { item = 4033456, min = 1, max = 2, prob = 450000, quest = 1814 },  # Evolution Socket
+]
+
+[[mob]]
+id = 9306101
+entries = [
+  { item = 4310060, min = 1, max = 1, prob = 80000 },  # Evolving Coin
+  { item = 3603600, min = 1, max = 1, prob = 1500 },  # Armor Drop - Lv. 100 Warrior
+  { item = 3603601, min = 1, max = 1, prob = 1500 },  # Armor Drop - Lv. 110 Warrior
+  { item = 3603602, min = 1, max = 1, prob = 1500 },  # Armor Drop - Lv. 100 Magician
+  { item = 3603603, min = 1, max = 1, prob = 1500 },  # Armor Drop - Lv. 110 Magician
+  { item = 3603604, min = 1, max = 1, prob = 1500 },  # Armor Drop - Lv. 100 Bowman
+  { item = 3603605, min = 1, max = 1, prob = 1500 },  # Armor Drop - Lv. 110 Bowman
+  { item = 3603606, min = 1, max = 1, prob = 1500 },  # Armor Drop - Lv. 100 Thief
+  { item = 3603607, min = 1, max = 1, prob = 1500 },  # Armor Drop - Lv. 110 Thief
+  { item = 3603608, min = 1, max = 1, prob = 1500 },  # Armor Drop - Lv. 100 Pirate
+  { item = 3603609, min = 1, max = 1, prob = 1500 },  # Armor Drop - Lv. 110 Pirate
+  { item = 3603610, min = 1, max = 1, prob = 1500 },  # Weapon Drop - Lv. 100 Weapon
+  { item = 3603611, min = 1, max = 1, prob = 1500 },  # Weapon Drop - Lv. 105 Weapon
+  { item = 3603612, min = 1, max = 1, prob = 1500 },  # Weapon Drop - Lv. 110 Weapon
+  { item = 3603613, min = 1, max = 1, prob = 1500 },  # Weapon Drop - Lv. 120 Necromancer Weapon
+  { item = 4033452, min = 1, max = 2, prob = 450000, quest = 1810 },  # Error Code 306
+  { item = 4033453, min = 1, max = 2, prob = 450000, quest = 1811 },  # Error Code 307
+  { item = 4033454, min = 1, max = 2, prob = 450000, quest = 1812 },  # Error Code 308
+  { item = 4033455, min = 1, max = 2, prob = 450000, quest = 1813 },  # Error Code 309
+  { item = 4033456, min = 1, max = 2, prob = 450000, quest = 1814 },  # Evolution Socket
+  { item = 4033457, min = 1, max = 3, prob = 750000, quest = 1815 },  # Accelerator
+]
+
+[[mob]]
+id = [9306102, 9306103, 9306104, 9306107, 9306108, 9306109, 9306110, 9306111, 9306112]
+entries = [
+  { item = 4310060, min = 1, max = 5, prob = 1000000 },  # Evolving Coin
+  { item = 3602100, min = 1, max = 1, prob = 15000 },  # Threat Fabrication - Manon
+  { item = 3602101, min = 1, max = 1, prob = 15000 },  # Threat Fabrication - Pianus
+  { item = 3602102, min = 1, max = 1, prob = 15000 },  # Threat Fabrication - Griffey
+  { item = 3602103, min = 1, max = 1, prob = 15000 },  # Threat Fabrication - Broken Auto Security
+  { item = 3602104, min = 1, max = 1, prob = 15000 },  # Threat Fabrication - Mihile
+  { item = 3602105, min = 1, max = 1, prob = 15000 },  # Threat Fabrication - Oz
+  { item = 3602106, min = 1, max = 1, prob = 15000 },  # Threat Fabrication - Irena
+  { item = 3602107, min = 1, max = 1, prob = 15000 },  # Threat Fabrication - Eckhart
+  { item = 3602108, min = 1, max = 1, prob = 15000 },  # Threat Fabrication - Hawkeye
+  { item = 3604000, min = 1, max = 1, prob = 15000 },  # Mission Added - Evolution System
+  { item = 3604001, min = 1, max = 1, prob = 15000 },  # Mission Added - Accelerator
+  { item = 3604002, min = 1, max = 1, prob = 15000 },  # Mission Added - Link 6 Access Error
+  { item = 3604003, min = 1, max = 1, prob = 15000 },  # Mission Added - Link 7 Access Error
+  { item = 3604004, min = 1, max = 1, prob = 15000 },  # Mission Added - Link 8 Access Error
+  { item = 3604005, min = 1, max = 1, prob = 15000 },  # Mission Added - Link 9 Access Error
+  { item = 3604006, min = 1, max = 1, prob = 15000 },  # Mission Added - Difficulty Challenge
+  { item = 3604007, min = 1, max = 1, prob = 15000 },  # Mission Added - Determine Weakness
+  { item = 3604009, min = 1, max = 1, prob = 15000 },  # Mission Added - Energy Distribution
+  { item = 3604010, min = 1, max = 1, prob = 15000 },  # Mission Added - Monster Enhancement
+  { item = 3604011, min = 1, max = 1, prob = 15000 },  # Mission - Shadow Monster
+  { item = 4033452, min = 1, max = 2, prob = 450000, quest = 1810 },  # Error Code 306
+  { item = 4033453, min = 1, max = 2, prob = 450000, quest = 1811 },  # Error Code 307
+  { item = 4033454, min = 1, max = 2, prob = 450000, quest = 1812 },  # Error Code 308
+  { item = 4033455, min = 1, max = 2, prob = 450000, quest = 1813 },  # Error Code 309
+  { item = 4033456, min = 1, max = 2, prob = 450000, quest = 1814 },  # Evolution Socket
+]
+
+[[mob]]
+id = 9306105
+entries = [
+  { item = 4310060, min = 1, max = 5, prob = 1000000 },  # Evolving Coin
+  { item = 3602100, min = 1, max = 1, prob = 15000 },  # Threat Fabrication - Manon
+  { item = 3602101, min = 1, max = 1, prob = 15000 },  # Threat Fabrication - Pianus
+  { item = 3602102, min = 1, max = 1, prob = 15000 },  # Threat Fabrication - Griffey
+  { item = 3602103, min = 1, max = 1, prob = 15000 },  # Threat Fabrication - Broken Auto Security
+  { item = 3602104, min = 1, max = 1, prob = 15000 },  # Threat Fabrication - Mihile
+  { item = 3602105, min = 1, max = 1, prob = 15000 },  # Threat Fabrication - Oz
+  { item = 3602106, min = 1, max = 1, prob = 15000 },  # Threat Fabrication - Irena
+  { item = 3602107, min = 1, max = 1, prob = 15000 },  # Threat Fabrication - Eckhart
+  { item = 3602108, min = 1, max = 1, prob = 15000 },  # Threat Fabrication - Hawkeye
+  { item = 3604000, min = 1, max = 1, prob = 15000 },  # Mission Added - Evolution System
+  { item = 3604001, min = 1, max = 1, prob = 15000 },  # Mission Added - Accelerator
+  { item = 3604002, min = 1, max = 1, prob = 15000 },  # Mission Added - Link 6 Access Error
+  { item = 3604003, min = 1, max = 1, prob = 15000 },  # Mission Added - Link 7 Access Error
+  { item = 3604004, min = 1, max = 1, prob = 15000 },  # Mission Added - Link 8 Access Error
+  { item = 3604005, min = 1, max = 1, prob = 15000 },  # Mission Added - Link 9 Access Error
+  { item = 3604006, min = 1, max = 1, prob = 15000 },  # Mission Added - Difficulty Challenge
+  { item = 3604007, min = 1, max = 1, prob = 15000 },  # Mission Added - Determine Weakness
+  { item = 3604009, min = 1, max = 1, prob = 15000 },  # Mission Added - Energy Distribution
+  { item = 3604010, min = 1, max = 1, prob = 15000 },  # Mission Added - Monster Enhancement
+  { item = 3604011, min = 1, max = 1, prob = 15000 },  # Mission - Shadow Monster
+  { item = 4033452, min = 1, max = 2, prob = 450000, quest = 1810 },  # Error Code 306
+  { item = 4033453, min = 1, max = 2, prob = 450000, quest = 1811 },  # Error Code 307
+  { item = 4033454, min = 1, max = 2, prob = 450000, quest = 1812 },  # Error Code 308
+  { item = 4033455, min = 1, max = 2, prob = 450000, quest = 1813 },  # Error Code 309
+  { item = 4033456, min = 1, max = 2, prob = 450000, quest = 1814 },  # Evolution Socket
+  { item = 1152108, min = 1, max = 1, prob = 20000 },  # Lionheart Battle Shoulder
+  { item = 1152110, min = 1, max = 1, prob = 20000 },  # Dragon Tail Mage Shoulder
+  { item = 1152111, min = 1, max = 1, prob = 20000 },  # Falcon Wing Sentinel Shoulder
+  { item = 1152112, min = 1, max = 1, prob = 20000 },  # Raven Horn Chaser Shoulder
+  { item = 1152113, min = 1, max = 1, prob = 20000 },  # Shark Tooth Skipper Shoulder
+]

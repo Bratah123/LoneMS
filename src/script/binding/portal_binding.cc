@@ -1,9 +1,13 @@
 #include <lua.h>
 #include <lualib.h>
 
+#include "net/client_socket.h"
+#include "net/packets/field/field_packet.h"
 #include "script/binding/binding.h"
 #include "script/binding/field.h"
 #include "script/binding/portal.h"
+#include "script/binding/user.h"
+#include "user/user.h"
 #include "wz/field_info.h"
 
 namespace lonems::script {
@@ -18,6 +22,15 @@ const wz::Portal& Resolve(const Portal& self, const ScriptArgs& args) {
 }
 
 }  // namespace
+
+LONEMS_SCRIPT_METHOD(Portal, refuse, "(self) -> ()") {
+  static_cast<void>(Resolve(self, args));
+  ConversationUser(args.state())
+      .socket()
+      .SendPacket(net::packets::field::TransferFieldReqIgnored(
+          net::packets::field::TransferFieldReqIgnoredCode::kPortalClosed));
+  return ScriptArgs::Return();
+}
 
 LONEMS_SCRIPT_PROPERTY(Portal, id, "number") {
   return args.Return(Resolve(self, args).sn);

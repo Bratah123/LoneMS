@@ -545,8 +545,10 @@ std::expected<ItemSlot, ItemCreateError> CreateItem(
         equip.android = android::RollAndroidInfo(*android_template, rng);
       }
       InitGrowth(equip, rng);
-      if (grant.potential == ItemPotential::kDropRoll) {
-        RollDropPotential(equip, item, rng);
+      if (grant.potential != ItemPotential::kNone) {
+        RollDropPotential(
+            equip, item, rng,
+            grant.potential == ItemPotential::kGuaranteedDropRoll);
       }
       return equip;
     }

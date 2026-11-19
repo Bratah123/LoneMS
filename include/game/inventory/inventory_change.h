@@ -59,13 +59,25 @@ enum class InventoryError : uint8_t {
   kNotSupported,
 };
 
-// A planned change in LP 42 order, with no item copies
+struct ItemDelta {
+  int32_t item_id = 0;
+  int32_t count = 0;
+};
+
+inline constexpr size_t kMaxPlanRequests = 32;
+
+// Bag operations are in LP 42 order. Core changes go through LP 263
 class InventoryChange {
  public:
   [[nodiscard]] std::span<const InventoryOperation> operations() const {
     return std::span(operations_).first(count_);
   }
-  [[nodiscard]] bool empty() const { return count_ == 0; }
+  [[nodiscard]] std::span<const ItemDelta> core_changes() const {
+    return std::span(core_changes_).first(core_change_count_);
+  }
+  [[nodiscard]] bool empty() const {
+    return count_ == 0 && core_change_count_ == 0;
+  }
   [[nodiscard]] size_t new_item_count() const { return new_item_count_; }
   // An equipped item moved or went, so LP 42 ends with the extra byte
   [[nodiscard]] bool touches_equipped() const { return touches_equipped_; }
@@ -73,14 +85,14 @@ class InventoryChange {
   [[nodiscard]] bool Push(const InventoryOperation& operation);
 
  private:
+  friend class PlanBuilder;
+  std::array<ItemDelta, kMaxPlanRequests * 2> core_changes_{};
+  size_t core_change_count_ = 0;
   std::array<InventoryOperation, kMaxInventoryOperations> operations_{};
   size_t count_ = 0;
   size_t new_item_count_ = 0;
   bool touches_equipped_ = false;
 };
-
-// One plan takes or gives at most 32 different stacks
-inline constexpr size_t kMaxPlanRequests = 32;
 
 // Plans every remove before any add, so an add may use a freed slot
 class PlanBuilder {
@@ -95,6 +107,7 @@ class PlanBuilder {
                 int32_t count);
   // Fills matching stacks to slotMax, then the lowest empty slots
   void Add(int32_t item_id, int32_t count, int64_t date_expire);
+  void Adjust(ItemDelta delta);
 
   // Fails as a whole. sns_available is what the SN allocator holds now
   [[nodiscard]] std::expected<InventoryChange, InventoryError> Finish(

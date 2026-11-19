@@ -654,10 +654,10 @@ CubeOutcome RollCube(const int32_t cube_id, const UpgradeTarget& target,
 }
 
 void RollDropPotential(ItemSlotEquip& equip, const wz::ItemTemplate& equip_item,
-                       util::Rng& rng) {
+                       util::Rng& rng, const bool guaranteed) {
   const UpgradeTarget target{.equip = equip, .equip_item = equip_item};
   if (CheckPotentialEquip(target) || equip.GetGrade() != 0 ||
-      !RollChance(rng, constants::kDropPotentialChance)) {
+      (!guaranteed && !RollChance(rng, constants::kDropPotentialChance))) {
     return;
   }
   SetHiddenPotential(equip, RollDropGrade(rng), false);

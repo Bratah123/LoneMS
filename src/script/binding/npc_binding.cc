@@ -4,6 +4,7 @@
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <limits>
 #include <optional>
 #include <string>
@@ -16,6 +17,8 @@
 #include "game/character/character_stat.h"
 #include "game/character/cosmetic/cosmetic.h"
 #include "game/constants/script_constants.h"
+#include "game/field/field.h"
+#include "game/npc/npc.h"
 #include "net/packet.h"
 #include "script/binding/binding.h"
 #include "script/binding/npc.h"
@@ -101,6 +104,22 @@ std::string MenuText(const std::string_view text,
 
 LONEMS_SCRIPT_PROPERTY(Npc, id, "number") {
   return args.Return(self.speaker.template_id);
+}
+
+LONEMS_SCRIPT_METHOD(
+    Npc, withinRange,
+    "(self, horizontal: number, vertical: number) -> boolean") {
+  const int32_t horizontal = args.CheckInt(1);
+  const int32_t vertical = args.CheckInt(2);
+  const user::User& user = ConversationUser(args.state());
+  const game::field::Field* field = user.field();
+  const game::npc::Npc* npc =
+      field == nullptr ? nullptr
+                       : field->npc_pool().Find(user.selected_npc_object_id());
+  return args.Return(npc != nullptr &&
+                     npc->template_id() == self.speaker.template_id &&
+                     std::abs(user.position().x - npc->x()) <= horizontal &&
+                     std::abs(user.position().y - npc->y()) <= vertical);
 }
 
 LONEMS_SCRIPT_METHOD(Npc, speaker, "(self, templateId: number) -> Npc") {

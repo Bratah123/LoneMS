@@ -31,10 +31,7 @@ enum class QuestActError : uint8_t {
 [[nodiscard]] bool IsActItemForCharacter(const wz::QuestActItem& item,
                                          int32_t job, uint8_t gender);
 
-struct QuestActItemDelta {
-  int32_t item_id = 0;
-  int32_t count = 0;
-};
+using QuestActItemDelta = inventory::ItemDelta;
 
 // The most act skills one plan applies
 inline constexpr size_t kMaxQuestActSkills = 16;
@@ -68,6 +65,11 @@ struct QuestActPlan {
   }
 };
 
+struct QuestActSupplement {
+  int64_t exp = 0;
+  bool hand_in_demand_items = false;
+};
+
 struct PlanActInput {
   const wz::QuestTemplate& quest;
   const wz::QuestAct& act;
@@ -79,6 +81,7 @@ struct PlanActInput {
   size_t sns_available = 0;
   int64_t now = 0;
   bool skip_unsupported_keys = false;
+  QuestActSupplement supplement{};
 };
 
 // Plans the whole act, or fails without touching anything

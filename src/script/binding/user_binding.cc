@@ -26,6 +26,7 @@
 #include "game/character/new_character.h"
 #include "game/constants/android_constants.h"
 #include "game/constants/boss_entry_constants.h"
+#include "game/evolving/evolving_system.h"
 #include "game/field/field.h"
 #include "game/field/field_instance.h"
 #include "game/field/field_state.h"
@@ -86,6 +87,9 @@ int64_t CheckPetSn(const ScriptArgs& args, const int index) {
 }
 
 int32_t CountItem(const CharacterData& character, const int32_t item_id) {
+  if (game::evolving::IsCoreItem(item_id)) {
+    return game::evolving::CoreCount(character.records().cores, item_id);
+  }
   const std::optional<InventoryType> type = ItemInventoryType(item_id);
   if (!type) {
     return 0;
@@ -1212,9 +1216,28 @@ LONEMS_SCRIPT_METHOD(User, gainItem,
                      "(self, itemId: number, count: number?) -> boolean") {
   const user::ItemDelta item{.item_id = args.CheckInt(1),
                              .count = CheckItemCount(args, 2)};
-  return args.Return(!ResolveUser(self, args.state())
-                          .ExchangeItems(std::span(&item, 1), 0, true)
-                          .has_value());
+  user::User& user = ResolveUser(self, args.state());
+  if (game::evolving::IsCoreItem(item.item_id)) {
+    return args.Return(user.GainCore(item.item_id, item.count));
+  }
+  return args.Return(!user.ExchangeItems(std::span(&item, 1), 0, true));
+}
+
+LONEMS_SCRIPT_METHOD(User, gainCore,
+                     "(self, itemId: number, count: number?) -> boolean") {
+  return args.Return(ResolveUser(self, args.state())
+                         .GainCore(args.CheckInt(1), CheckItemCount(args, 2)));
+}
+
+LONEMS_SCRIPT_METHOD(User, coreCount, "(self, itemId: number) -> number") {
+  return args.Return(
+      ResolveUser(self, args.state()).CoreCount(args.CheckInt(1)));
+}
+
+LONEMS_SCRIPT_METHOD(User, hasCircuitCore,
+                     "(self, itemId: number) -> boolean") {
+  return args.Return(
+      ResolveUser(self, args.state()).HasCircuitCore(args.CheckInt(1)));
 }
 
 LONEMS_SCRIPT_METHOD(User, gainRandomEquip,
@@ -1255,9 +1278,11 @@ LONEMS_SCRIPT_METHOD(User, canHold,
                      "(self, itemId: number, count: number?) -> boolean") {
   const user::ItemDelta item{.item_id = args.CheckInt(1),
                              .count = CheckItemCount(args, 2)};
-  return args.Return(!ResolveUser(self, args.state())
-                          .CanExchangeItems(std::span(&item, 1))
-                          .has_value());
+  const user::User& user = ResolveUser(self, args.state());
+  if (game::evolving::IsCoreItem(item.item_id)) {
+    return args.Return(user.CanGainCore(item.item_id, item.count));
+  }
+  return args.Return(!user.CanExchangeItems(std::span(&item, 1)));
 }
 
 LONEMS_SCRIPT_METHOD(

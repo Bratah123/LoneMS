@@ -346,9 +346,9 @@ db::Item ItemToRow(const uint32_t character_id,
   db::Item row;
   row.sn = entry.sn;
   row.character_id = character_id;
-  row.inventory_type = static_cast<uint8_t>(type);
+  row.inventory_type = std::to_underlying(type);
   row.position = entry.position;
-  row.item_slot_type = static_cast<uint8_t>(item::Type(entry.item));
+  row.item_slot_type = std::to_underlying(item::Type(entry.item));
   std::visit(
       [&row](const auto& slot) {
         using Slot = std::decay_t<decltype(slot)>;
@@ -556,7 +556,7 @@ CharacterData CharacterData::FromRows(
   }
   std::ranges::sort(data.skill_records_, {}, &SkillRecord::skill_id);
   for (const db::QuestRecord& row : quest_records) {
-    if (row.state == static_cast<uint8_t>(QuestState::kCompleted)) {
+    if (row.state == std::to_underlying(QuestState::kCompleted)) {
       data.quest_complete_.push_back(
           {.quest_id = row.quest_id, .completed_at = row.date_complete});
     } else {
@@ -565,6 +565,7 @@ CharacterData CharacterData::FromRows(
                                .value = std::string(row.value.view())});
     }
   }
+  std::ranges::sort(data.quest_complete_, {}, &QuestComplete::quest_id);
   for (const db::QuestRecordEx& row : quest_records_ex) {
     UpsertSorted(data.quest_records_ex_,
                  QuestRecordEx{.quest_id = row.quest_id,
@@ -656,7 +657,7 @@ db::CharacterRows CharacterData::ToRows(const uint64_t save_seq) const {
     rows.quest_records.push_back(
         {.character_id = id(),
          .quest_id = quest.quest_id,
-         .state = static_cast<uint8_t>(QuestState::kStarted),
+         .state = std::to_underlying(QuestState::kStarted),
          .value = ToFixed<db::kQuestValueLength>(quest.value),
          .date_complete = 0});
   }
@@ -664,7 +665,7 @@ db::CharacterRows CharacterData::ToRows(const uint64_t save_seq) const {
     rows.quest_records.push_back(
         {.character_id = id(),
          .quest_id = quest.quest_id,
-         .state = static_cast<uint8_t>(QuestState::kCompleted),
+         .state = std::to_underlying(QuestState::kCompleted),
          .value = {},
          .date_complete = quest.completed_at});
   }
@@ -740,14 +741,8 @@ bool CharacterData::RemoveQuest(const uint16_t quest_id) {
 void CharacterData::SetQuestComplete(const uint16_t quest_id,
                                      const int64_t completed_at) {
   RemoveQuest(quest_id);
-  const auto found =
-      std::ranges::find(quest_complete_, quest_id, &QuestComplete::quest_id);
-  if (found != quest_complete_.end()) {
-    found->completed_at = completed_at;
-    return;
-  }
-  quest_complete_.push_back(
-      QuestComplete{.quest_id = quest_id, .completed_at = completed_at});
+  UpsertSorted(quest_complete_, QuestComplete{.quest_id = quest_id,
+                                              .completed_at = completed_at});
 }
 
 bool CharacterData::RemoveQuestComplete(const uint16_t quest_id) {

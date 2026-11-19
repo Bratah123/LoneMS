@@ -23,6 +23,7 @@
 #include "db/database.h"
 #include "db/pending_money_repository.h"
 #include "game/constants/guild_constants.h"
+#include "game/evolving/evolving_system.h"
 #include "game/field/field.h"
 #include "game/field/field_data.h"
 #include "game/field/field_manager.h"
@@ -226,6 +227,7 @@ ChannelServer::ChannelServer(
                              .log_quiet_packets = kLogMovementPackets}) {
   party_service_.RegisterChannel(channel.channel_id(), *this);
   field_manager_.set_on_user_transferred([this](user::User& user) {
+    evolving_entry_.OnFieldChanged(user);
     party_service_.OnUserMove(user.character_id(), channel_.channel_id(),
                               MakePartyCharacter(user).field_id);
     RunFieldEnterScripts(*this, user);
@@ -273,6 +275,7 @@ size_t ChannelServer::Shutdown() {
     stopped_ = true;
     auto_save_timer_.cancel();
     wait_queue_.Stop();
+    evolving_entry_.Stop();
     field_manager_.EndMiniGamesForShutdown();
     std::vector<std::shared_ptr<net::ClientSocket>> sockets;
     sockets.reserve(users_.size());
@@ -478,6 +481,8 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
     load->account.AddMaplePoint(0, item_sn_allocator_->Take());
   }
   const bool carries_unsaved = ticket.unsaved_save_seq.has_value();
+  const bool restored_cores =
+      game::evolving::RestoreInventoryCores(*load->character);
   game::field::NormalizePartyQuestDailyOnLoad(*load->character,
                                               std::chrono::system_clock::now());
   auto user = std::make_shared<user::User>(
@@ -492,7 +497,7 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
   user->set_reward_box_giver(&reward_box_giver_);
   user->set_world_notifier(this);
   user::User& entered = AttachUser(*socket, std::move(user));
-  if (carries_unsaved) {
+  if (carries_unsaved || restored_cores) {
     entered.MarkDirty();
   }
   sessions_.Move(entered.account_id(), entered.session(),
@@ -557,6 +562,7 @@ bool ChannelServer::MigrateUser(user::User& user, MigrationTicket ticket) {
     return false;
   }
   wait_queue_.OnUserLeave(user.character_id());
+  evolving_entry_.OnLeave(user.character_id());
   const uint32_t familiar_id = user.TakeFamiliarForMigration();
   user.CloseTownPortal(game::field::TownPortalRemoveType::kInstant);
   if (game::field::Field* field = user.field(); field != nullptr) {
@@ -728,6 +734,7 @@ void ChannelServer::LeaveGame(user::User& user) {
     return;
   }
   wait_queue_.OnUserLeave(user.character_id());
+  evolving_entry_.OnLeave(user.character_id());
   try {
     user.CloseTownPortal(game::field::TownPortalRemoveType::kInstant);
     if (game::field::Field* field = user.field(); field != nullptr) {
@@ -979,13 +986,14 @@ void ChannelServer::Post(world::party::PartyDelivery delivery) {
 }
 
 // Members in one field see each other's HP bar (CUserRemote::OnReceiveHP)
-void ChannelServer::Deliver(const world::party::PartyDelivery& delivery) const {
+void ChannelServer::Deliver(const world::party::PartyDelivery& delivery) {
   user::User* user = FindUser(delivery.character_id);
   if (user == nullptr || user->state() == user::UserState::kDetached) {
     return;
   }
   if (delivery.members) {
     user->set_party_members(*delivery.members);
+    evolving_entry_.OnPartyChanged(*user);
     game::field::FieldManager::OnPartyChanged(*user);
   }
   if (delivery.packet) {

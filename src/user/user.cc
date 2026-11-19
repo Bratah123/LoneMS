@@ -63,6 +63,7 @@
 #include "game/constants/soul_weapon_constants.h"
 #include "game/constants/summoned_constants.h"
 #include "game/constants/timed_record_constants.h"
+#include "game/evolving/evolving_system.h"
 #include "game/field/field.h"
 #include "game/field/field_config.h"
 #include "game/field/field_data.h"
@@ -5644,6 +5645,19 @@ void User::ApplyInventoryChange(
     const bool excl_request_sent, const game::item::ItemSlot* placed,
     std::span<const game::inventory::InventoryItem> restored) {
   using game::inventory::InventoryOperationType;
+  for (const game::inventory::ItemDelta& core : change.core_changes()) {
+    const bool applied = core.count > 0 ? GainCore(core.item_id, core.count)
+                                        : RemoveCore(core.item_id, -core.count);
+    if (!applied) {
+      util::LogError("[Evolving] {} could not apply planned core {} x{}",
+                     character_id_, core.item_id, core.count);
+      return;
+    }
+  }
+  if (!change.core_changes().empty() && change.operations().empty() &&
+      !excl_request_sent) {
+    return;
+  }
   exp_coupon_.Invalidate();
   for (const game::inventory::InventoryOperation& operation :
        change.operations()) {
@@ -6931,11 +6945,7 @@ std::optional<game::inventory::InventoryError> User::CanExchangeItems(
     const std::span<const ItemDelta> items) const {
   game::inventory::PlanBuilder builder(*character_data_);
   for (const ItemDelta& item : items) {
-    if (item.count > 0) {
-      builder.Add(item.item_id, item.count, 0);
-    } else if (item.count < 0) {
-      builder.Remove(item.item_id, -item.count);
-    }
+    builder.Adjust(item);
   }
   const auto change = builder.Finish(available_item_sns());
   return change ? std::nullopt : std::optional(change.error());
@@ -6945,7 +6955,7 @@ std::optional<game::inventory::InventoryError> User::ExchangeItems(
     const std::span<const ItemDelta> items, const int64_t money,
     const bool show_effect) {
   const CharacterStat& stat = character_data_->character_stat();
-  if ((money < 0 && stat.money < -money) ||
+  if ((money < 0 && money < -stat.money) ||
       (money > 0 && stat.money > game::constants::kMaxMoney - money)) {
     return game::inventory::InventoryError::kInvalidCount;
   }
@@ -6954,11 +6964,7 @@ std::optional<game::inventory::InventoryError> User::ExchangeItems(
       shown{};
   size_t shown_count = 0;
   for (const ItemDelta& item : items) {
-    if (item.count > 0) {
-      builder.Add(item.item_id, item.count, 0);
-    } else if (item.count < 0) {
-      builder.Remove(item.item_id, -item.count);
-    }
+    builder.Adjust(item);
     if (item.count != 0 && shown_count < shown.size()) {
       shown[shown_count++] = {.item_id = item.item_id, .count = item.count};
     }
@@ -7313,6 +7319,8 @@ QuestActOutcome User::CompleteQuest(const wz::QuestTemplate& quest,
             .portal_name = {}};
   }
   LogForcedUnsupportedQuestAct(quest, quest.complete_act(), request);
+  const auto supplement = game::evolving::TrainingCourseReward(
+      quest_id, character_data_->character_stat().level);
   auto plan = game::quest::PlanAct({.quest = quest,
                                     .act = quest.complete_act(),
                                     .character = *character_data_,
@@ -7320,7 +7328,8 @@ QuestActOutcome User::CompleteQuest(const wz::QuestTemplate& quest,
                                     .random = QuestRandom(),
                                     .sns_available = available_item_sns(),
                                     .now = now,
-                                    .skip_unsupported_keys = request.force});
+                                    .skip_unsupported_keys = request.force,
+                                    .supplement = supplement});
   if (!plan) {
     RefuseQuestAct(quest, plan.error(), false);
     return {.result = QuestActResult::kActFailed,
@@ -7375,6 +7384,17 @@ void User::CompleteQuestWithoutAct(const uint16_t quest_id) {
   MarkDirty();
   socket_->SendPacket(
       net::packets::quest::QuestRecordMessageComplete(quest_id, now));
+}
+
+void User::ResetQuestWithoutAct(const uint16_t quest_id) {
+  const bool active = character_data_->RemoveQuest(quest_id);
+  const bool completed = character_data_->RemoveQuestComplete(quest_id);
+  if (active || completed) {
+    StopQuestTimer(quest_id);
+    MarkDirty();
+    socket_->SendPacket(
+        net::packets::quest::QuestRecordMessageNone(quest_id, completed));
+  }
 }
 
 void User::OnMobKilled(const int32_t mob_id, const int32_t count) {
@@ -9541,6 +9561,9 @@ void User::OnHit(const int32_t damage, const int32_t power_transfer,
 }
 
 void User::Die(const DeathHpSend hp_send) {
+  if (field_ != nullptr) {
+    field_->StopFollowing(*this);
+  }
   keydown_hold_.reset();
   death_protection_ = {};
   const CharacterStat& stat = character_data_->character_stat();

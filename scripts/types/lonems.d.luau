@@ -95,6 +95,8 @@ declare class Item
     id: number
     name: string
     position: number
+    function masterySkills(self, masterLevel: number, requiredLevel: number): {number}
+    function useMasteryBook(self, skill: number, masterLevel: number, requiredLevel: number): boolean
 end
 
 declare class Npc
@@ -148,6 +150,7 @@ declare class Npc
     function sayOk(self, text: string, options: DialogOptions?): ()
     function sayPrev(self, text: string, options: DialogOptions?): ()
     function speaker(self, templateId: number): Npc
+    function withinRange(self, horizontal: number, vertical: number): boolean
 end
 
 declare class PartyQuest
@@ -171,6 +174,7 @@ declare class Portal
     type: number
     x: number
     y: number
+    function refuse(self): ()
 end
 
 declare class Quest
@@ -233,6 +237,7 @@ declare class User
     maxMp: number
     money: number
     monsterBookSetName: string
+    morph: number
     mp: number
     name: string
     partyLeader: boolean
@@ -265,6 +270,7 @@ declare class User
     function checkAllianceCreate(self): string
     function checkGuildCapacity(self): string
     function checkPartyQuest(self, event: string): string
+    function coreCount(self, itemId: number): number
     function createAlliance(self, name: string): string
     function createInstance(self, name: string, fieldId: number?, withParty: boolean?): never
     function damageSkin(self): number
@@ -284,6 +290,7 @@ declare class User
     function forcedMove(self, direction: string, distance: number): boolean
     function freeSlots(self, inventoryType: number): number
     function gainAp(self, amount: number): boolean
+    function gainCore(self, itemId: number, count: number?): boolean
     function gainDex(self, amount: number): boolean
     function gainExp(self, amount: number, showMessage: boolean?): boolean
     function gainFame(self, amount: number, showMessage: boolean?): boolean
@@ -301,6 +308,7 @@ declare class User
     function gainStr(self, amount: number): boolean
     function gainWp(self, amount: number): boolean
     function giveItemBuff(self, itemId: number, stat: string, value: number, seconds: number): boolean
+    function hasCircuitCore(self, itemId: number): boolean
     function hasFamiliar(self, familiarId: number): boolean
     function hasItem(self, itemId: number, count: number?): boolean
     function hireTutor(self, on: boolean): ()

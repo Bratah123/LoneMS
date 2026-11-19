@@ -575,7 +575,16 @@ bool StartEvent(ChannelServer& server, user::User& user,
   }
   std::vector<user::User*> party;
   game::field::FieldInstanceConfig config = loaded->config;
+  if (options.prepared != nullptr && config.party_quest == nullptr) {
+    engine.ReleaseEvent(*loaded);
+    return false;
+  }
   if (config.party_quest != nullptr) {
+    if (config.party_quest->prepared_entry != (options.prepared != nullptr) ||
+        (options.prepared != nullptr && !with_party)) {
+      engine.ReleaseEvent(*loaded);
+      return false;
+    }
     std::optional<game::field::PartyQuestAdmission> admission;
     if (with_party) {
       auto checked = game::field::CheckPartyQuestEntry(
@@ -601,7 +610,14 @@ bool StartEvent(ChannelServer& server, user::User& user,
         .leader_id = user.party_members().leader_id,
         .mob_level = admission ? admission->mob_level
                                : user.character_data().character_stat().level,
-        .charge_daily = with_party && !options.ignore_daily};
+        .charge_daily = with_party && !options.ignore_daily,
+        .options = {}};
+    if (const PreparedPartyQuestEntry* prepared = options.prepared) {
+      config.party_quest_start.options.assign(prepared->options.begin(),
+                                              prepared->options.end());
+      config.party_quest_start.mob_level = prepared->mob_level;
+      config.party_quest_start.leader_id = user.character_id();
+    }
     if (admission) {
       for (user::User* member : admission->users().subspan(1)) {
         party.push_back(member);
@@ -676,7 +692,8 @@ bool StartEvent(ChannelServer& server, user::User& user,
   if (!trampoline.active) {
     scope.emplace(trampoline);
   }
-  if (!manager.EnterInstance(user, instance, field_id, now)) {
+  const bool prepared_entry = options.prepared != nullptr;
+  if (!manager.EnterInstance(user, instance, field_id, now, prepared_entry)) {
     util::LogWarn(
         "[Script] event {} (instance {}): {} could not enter field "
         "{}",
@@ -685,19 +702,35 @@ bool StartEvent(ChannelServer& server, user::User& user,
     instance.Finish(game::field::FieldInstanceEndReason::kFinished);
     return false;
   }
+  bool whole_party_entered = true;
   for (user::User* member : party) {
     if (member->Busy(kPartyEntryInFlightBlockers)) {
+      whole_party_entered = false;
       util::LogInfo(
           "[Script] event {} (instance {}): party member {} stayed out with "
           "a request in flight",
           name, instance.id(), member->character_id());
       continue;
     }
-    if (!manager.EnterInstance(*member, instance, field_id, now)) {
+    if (!manager.EnterInstance(*member, instance, field_id, now,
+                               prepared_entry)) {
+      whole_party_entered = false;
       util::LogInfo(
           "[Script] event {} (instance {}): party member {} stayed "
           "out",
           name, instance.id(), member->character_id());
+    }
+  }
+  if (const PreparedPartyQuestEntry* prepared = options.prepared) {
+    if (!whole_party_entered || !instance.open() || !prepared->consume()) {
+      instance.Finish(game::field::FieldInstanceEndReason::kFinished);
+      return false;
+    }
+    const auto wall_now = std::chrono::system_clock::now();
+    const auto* run = instance.party_quest();
+    run->CommitAdmission(instance, user, wall_now);
+    for (user::User* member : party) {
+      run->CommitAdmission(instance, *member, wall_now);
     }
   }
   if (entry_item) {

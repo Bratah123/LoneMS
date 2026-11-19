@@ -1,6 +1,7 @@
 #include <cstdint>
 #include <optional>
 #include <string_view>
+#include <utility>
 
 #include "game/field/field.h"
 #include "game/field/field_state.h"
@@ -10,6 +11,7 @@
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "net/packets/field/field_packet.h"
+#include "net/packets/user/user_packet.h"
 #include "server/channel/channel_server.h"
 #include "user/user.h"
 #include "util/log.h"
@@ -78,8 +80,14 @@ void ReturnAfterDeath(ChannelServer& server, user::User& user,
       here ? field->UpgradeTombReviveTarget(user)
            : field->DeathReturnTarget(user);
   user.Revive();
-  server.field_manager().TransferUser(user, target,
-                                      game::field::FieldClock::now());
+  if (!server.field_manager().TransferUser(user, target,
+                                           game::field::FieldClock::now()) ||
+      user.field() == nullptr) {
+    return;
+  }
+  // OnUserRespawn needs the CUserLocal and CField the SetField just built
+  user.socket().SendPacket(net::packets::user::UserRespawn(
+      user.character_id(), net::packets::user::UserRespawnResult::kRevived));
 }
 
 // RESERVEDINFO::Update 0x528D30 case 2 sends the scene's field with no portal
@@ -180,6 +188,22 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   }
   server.field_manager().TransferUser(client, *target,
                                       game::field::FieldClock::now());
+}
+
+// CField::OnFieldRespawn 0x790DB0 echoes LP 692 after the client revived
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kFieldRespawn) {
+  const uint32_t character_id = packet.Decode4();
+  const uint32_t result = packet.Decode4();
+  if (packet.failed()) {
+    client.socket().Close();
+    return;
+  }
+  if (character_id != client.character_id() ||
+      result !=
+          std::to_underlying(net::packets::user::UserRespawnResult::kRevived)) {
+    util::LogWarn("[{}] Character {} echoed respawn of {} with result {}",
+                  server.name(), client.character_id(), character_id, result);
+  }
 }
 
 }  // namespace lonems::server

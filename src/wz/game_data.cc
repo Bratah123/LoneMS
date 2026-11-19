@@ -413,6 +413,7 @@ GameData::GameData(const WzConfig& config)
       item_info_(LoadItemInfo(RequirePackage(packages_, "Item.wz"),
                               RequirePackage(packages_, "Character.wz"),
                               RequirePackage(packages_, "Etc.wz"))),
+      core_info_(CoreInfo::Load(RequirePackage(packages_, "Item.wz"))),
       item_option_info_(
           LoadItemOptionInfo(RequirePackage(packages_, "Item.wz"), item_info_)),
       string_info_(LoadStringInfo(RequirePackage(packages_, "String.wz"))),

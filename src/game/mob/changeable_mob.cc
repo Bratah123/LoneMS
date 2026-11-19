@@ -18,6 +18,7 @@
 
 #include "game/character/character_stat.h"
 #include "game/mob/mob.h"
+#include "util/numeric.h"
 #include "wz/mob_info.h"
 
 namespace lonems::game::mob {
@@ -182,13 +183,24 @@ std::shared_ptr<const wz::MobTemplate> ChangeableMobScaler::Scale(
   if (cached != cache_.end()) {
     return cached->second;
   }
-  const ChangeableMobRow* row =
-      ChangeableMobTable::Get().Find(ChangeableMobKindOf(base), level_);
+  const ChangeableMobKind kind = modifiers_.use_boss_flag && base.boss() != 0
+                                     ? ChangeableMobKind::kPartyQuestBoss
+                                     : ChangeableMobKindOf(base);
+  const ChangeableMobRow* row = ChangeableMobTable::Get().Find(kind, level_);
   if (row == nullptr) {
     return nullptr;
   }
   wz::MobScaledStats stats = row->stats;
   stats.level = level_;
+  stats.max_hp += stats.max_hp * modifiers_.hp_rate / util::kPercent;
+  const auto raise_attack = [this](const int32_t attack) {
+    return util::ClampToInt32(
+        attack + int64_t{attack} * modifiers_.attack_rate / util::kPercent);
+  };
+  stats.pa_damage = raise_attack(stats.pa_damage);
+  stats.ma_damage = raise_attack(stats.ma_damage);
+  stats.pd_rate += modifiers_.defense_rate;
+  stats.md_rate += modifiers_.defense_rate;
   std::shared_ptr<const wz::MobTemplate> scaled =
       MakeOwnedMobTemplate(base.WithScaledStats(stats), {});
   if (cache_.size() < kMaxChangeableMobTemplates) {

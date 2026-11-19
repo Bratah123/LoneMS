@@ -15,6 +15,7 @@
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
 #include "game/constants/monster_book_constants.h"
+#include "game/evolving/evolving_system.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
 #include "game/item/item.h"
@@ -81,16 +82,52 @@ void PlanBuilder::Add(const int32_t item_id, const int32_t count,
       .item_id = item_id, .count = count, .date_expire = date_expire};
 }
 
+void PlanBuilder::Adjust(const ItemDelta delta) {
+  if (delta.count == std::numeric_limits<int32_t>::min()) {
+    error_ = InventoryError::kInvalidCount;
+  } else if (delta.count < 0) {
+    Remove(delta.item_id, -delta.count);
+  } else if (delta.count > 0) {
+    Add(delta.item_id, delta.count, 0);
+  }
+}
+
 std::expected<InventoryChange, InventoryError> PlanBuilder::Finish(
     const size_t sns_available) {
+  const auto add_core_change = [&](const int32_t item_id, const int32_t count) {
+    if (change_.core_change_count_ == change_.core_changes_.size()) {
+      error_ = InventoryError::kTooManyOperations;
+      return;
+    }
+    change_.core_changes_[change_.core_change_count_++] = {.item_id = item_id,
+                                                           .count = count};
+  };
   for (size_t i = 0; i < remove_count_ && !error_; ++i) {
-    error_ = PlanRemove(removes_[i]);
+    const Request& request = removes_[i];
+    if (request.position == 0 && evolving::IsCoreItem(request.item_id)) {
+      add_core_change(request.item_id, -request.count);
+    } else {
+      error_ = PlanRemove(request);
+    }
   }
   for (size_t i = 0; i < add_count_ && !error_; ++i) {
-    error_ = PlanAdd(adds_[i]);
+    const Request& request = adds_[i];
+    if (evolving::IsCoreItem(request.item_id)) {
+      add_core_change(request.item_id, request.count);
+    } else {
+      error_ = PlanAdd(request);
+    }
   }
   if (!error_ && change_.new_item_count() > sns_available) {
     error_ = InventoryError::kServerBusy;
+  }
+  if (!error_ && !change_.core_changes().empty()) {
+    if (const auto invalid = evolving::FirstInvalidCoreChange(
+            character_.records().cores, change_.core_changes())) {
+      error_ = change_.core_changes()[*invalid].count > 0
+                   ? InventoryError::kInventoryFull
+                   : InventoryError::kNotEnoughItems;
+    }
   }
   if (error_) {
     return std::unexpected(*error_);

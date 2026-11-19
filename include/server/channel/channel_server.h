@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "db/database.h"
+#include "game/evolving/evolving_entry.h"
 #include "game/field/field_manager.h"
 #include "game/inventory/item_sn_allocator.h"
 #include "net/client_socket.h"
@@ -143,6 +144,9 @@ class ChannelServer : public net::PacketHandler,
     return party_service_;
   }
   [[nodiscard]] WaitQueue& wait_queue() { return wait_queue_; }
+  [[nodiscard]] game::evolving::EvolvingEntry& evolving_entry() {
+    return evolving_entry_;
+  }
   // What the party service knows about a user of this channel
   [[nodiscard]] world::party::PartyCharacter MakePartyCharacter(
       const user::User& user) const;
@@ -243,7 +247,7 @@ class ChannelServer : public net::PacketHandler,
                      size_t max_count = 0,
                      std::chrono::milliseconds budget = {});
   void LeaveGame(user::User& user);
-  void Deliver(const world::party::PartyDelivery& delivery) const;
+  void Deliver(const world::party::PartyDelivery& delivery);
   void Deliver(const world::guild::GuildDelivery& delivery);
   // The service stored the debt. Pays it once while the same user is here
   void PayGuildRefund(user::User& user,
@@ -268,6 +272,7 @@ class ChannelServer : public net::PacketHandler,
   ChannelRewardBoxGiver reward_box_giver_{*this};
   asio::steady_timer auto_save_timer_;
   WaitQueue wait_queue_{*this};
+  game::evolving::EvolvingEntry evolving_entry_{*this};
   ClientTable<user::User> users_;
   std::unordered_map<uint32_t, user::User*> users_by_character_;
   std::vector<user::User*> auto_save_candidates_;

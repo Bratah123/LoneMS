@@ -173,6 +173,7 @@ add_library(lonems_core OBJECT
     src/game/reward_box/reward_box.cc
     src/game/rune_stone/rune_stone.cc
     src/game/field/field.cc
+    src/game/field/follow_character.cc
     src/game/field/field_data.cc
     src/game/field/field_elite_mob.cc
     src/game/field/field_instance.cc
@@ -201,6 +202,8 @@ add_library(lonems_core OBJECT
     src/game/field/pool/user_pool.cc
     src/game/field/free_market/free_market.cc
     src/game/field/mirror_dungeon/mirror_dungeon.cc
+    src/game/evolving/evolving_system.cc
+    src/game/evolving/evolving_entry.cc
     src/game/field/growth_helper/growth_helper.cc
     src/game/field/quick_move/quick_move.cc
     src/game/item/item.cc
@@ -483,6 +486,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/wvs_context/soul_weapon_handler.cc
     src/net/handlers/ego_equip/ego_equip_handler.cc
     src/net/handlers/mirror_dungeon/mirror_dungeon_handler.cc
+    src/net/handlers/wvs_context/evolving_handler.cc
     src/net/handlers/time_gate/time_gate_handler.cc
     src/net/handlers/equipment_enchant/equipment_enchant_handler.cc
     src/net/handlers/gold_hammer/gold_hammer_handler.cc
@@ -528,6 +532,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/user/quest_handler.cc
     src/net/handlers/user/skill_use_handler.cc
     src/net/handlers/user/user_handler.cc
+    src/net/handlers/wvs_context/follow_character_handler.cc
     src/net/handlers/user/user_look_handler.cc
     src/net/handlers/client_socket/connect_handler.cc
     src/net/handlers/client_socket/private_server_handler.cc
@@ -594,6 +599,7 @@ add_library(lonems_core OBJECT
     src/net/packets/user/beauty_album_packet.cc
     src/net/packets/ego_equip/ego_equip_packet.cc
     src/net/packets/mirror_dungeon/mirror_dungeon_packet.cc
+    src/net/packets/wvs_context/evolving_packet.cc
     src/net/packets/user/quest_packet.cc
     src/net/packets/script/script_man_packet.cc
     src/net/packets/shop_dlg/shop_dlg_packet.cc
@@ -615,6 +621,7 @@ add_library(lonems_core OBJECT
     src/net/packets/field/user_pool_packet.cc
     src/net/packets/user/temporary_stat_packet.cc
     src/net/packets/user/user_packet.cc
+    src/net/packets/user/follow_character_packet.cc
     src/net/packets/user/wait_queue_packet.cc
     src/net/packets/user/in_game_direction_packet.cc
     src/net/packets/user/item_upgrade_packet.cc
@@ -706,6 +713,7 @@ add_library(lonems_core OBJECT
     src/wz/quest_info.cc
     src/wz/android_info.cc
     src/wz/familiar_info.cc
+    src/wz/core_info.cc
     src/wz/level_up_incentive_info.cc
     src/wz/fox_man_info.cc
     src/wz/mirror_dungeon_info.cc

@@ -8,6 +8,10 @@
 
 #include "net/packet.h"
 
+namespace lonems::wz {
+struct Portal;
+}  // namespace lonems::wz
+
 namespace lonems::game::field {
 
 // SetField mob stat adjust rate. The client reads it and drops it
@@ -62,6 +66,8 @@ struct TransferTarget {
   bool revive = false;
   bool white_fade_in_out = false;
   bool overlap_screen = false;
+  const wz::Portal* follow_portal = nullptr;
+  uint32_t old_driver_id = 0;
 };
 
 }  // namespace lonems::game::field

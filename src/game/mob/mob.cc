@@ -128,6 +128,11 @@ Mob& Mob::operator=(Mob&& other) noexcept = default;
 
 int32_t Mob::template_id() const { return template_->template_id(); }
 
+bool Mob::IsRefImgMobId(const int32_t id) const {
+  return (ref_image_mob_id_ != 0 && ref_image_mob_id_ == id) ||
+         template_->IsRefImgMobId(id);
+}
+
 void Mob::ApplyForcedStat(const wz::MobTemplate& mob_template) {
   template_ = &mob_template;
   has_forced_stat_ = true;

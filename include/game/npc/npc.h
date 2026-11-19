@@ -53,6 +53,8 @@ class Npc {
   // CNpcTemplate bMove. CNpc::OnMove 0xB65E20 reads a path only when set
   [[nodiscard]] bool moves() const { return moves_; }
   [[nodiscard]] int32_t template_id() const { return template_id_; }
+  [[nodiscard]] int16_t x() const { return x_; }
+  [[nodiscard]] int16_t y() const { return y_; }
   [[nodiscard]] uint32_t controller() const { return controller_; }
   void set_controller(uint32_t character_id) { controller_ = character_id; }
   // The controller's last path element, so newcomers see it there

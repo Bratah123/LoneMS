@@ -767,6 +767,7 @@ enum class ItemVariance : uint8_t {
 enum class ItemPotential : uint8_t {
   kNone,
   kDropRoll,
+  kGuaranteedDropRoll,
 };
 
 // A request to make one item instance. Bundles: count is the stack size

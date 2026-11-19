@@ -86,4 +86,15 @@ if user.job == resistance.job.citizen and invitation.state == resistance.kComple
 	npc:sayOk("Talk to each job instructor here and #bchoose your path#k. Your new instructor will make you an official member of the Resistance.")
 	return
 end
+local movement = user:quest(1800)
+if movement.state == kStarted and movement:complete() then
+	npc:sayOk("Thank you for coming. We have news from Gelimer's laboratory.")
+	return
+end
+if user:questState(1801) == kStarted and user:quest(1801).record ~= "end" then
+	if npc:askYesNo("Would you like to see what happened in Gelimer's laboratory?") then
+		user:warp(957020001)
+	end
+	return
+end
 npc:sayOk("Patients by day, the Resistance by night. Don't tell anyone in town, all right?")

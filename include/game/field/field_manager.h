@@ -88,7 +88,7 @@ class FieldManager {
   // No field: the instance's entry field. False when it may not join
   bool EnterInstance(user::User& user, FieldInstance& instance,
                      std::optional<int32_t> field_id,
-                     FieldClock::time_point now);
+                     FieldClock::time_point now, bool prepared_entry = false);
   [[nodiscard]] std::span<const std::unique_ptr<FieldInstance>> instances()
       const {
     return instances_;
