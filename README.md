@@ -90,6 +90,11 @@ The source contains much more features, these are the most important for server 
 - Full Monster Card / Familiar / Codex System
 - Many many more...
 
+## Social
+- Fully working Merchant ecosystem (Owl of Minerva, Frederick Bank)
+- Omok / Memory
+- Guild, Alliance, Friends, and Party systems
+
 ## Anti-Cheat
 - Full server-sided Damage Calculation
   - Player vs Mob (Physical and Magic)
