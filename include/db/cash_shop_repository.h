@@ -61,6 +61,7 @@ struct CashShopAccountRows {
   uint8_t character_slots = 0;
   int32_t buy_char_count = 0;
   uint32_t character_count = 0;
+  uint8_t max_character_level = 0;
   std::vector<CashLockerRow> locker;
   std::vector<int32_t> favorites;
   std::vector<int32_t> cart;

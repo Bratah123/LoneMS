@@ -42,6 +42,7 @@ enum class StatementId : uint16_t {
   kSelectNextItemSnBlock,
   kSelectCharacterIdByName,
   kCountCharactersByAccountWorld,
+  kSelectAccountMaxCharacterLevel,
   kDeleteCharacter,
   kDeleteReservedCharacter,
   kCancelReservedDeleteCharacter,

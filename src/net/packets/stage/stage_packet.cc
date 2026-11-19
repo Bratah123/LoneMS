@@ -51,8 +51,8 @@ constexpr uint8_t kCashShopEventOff = 0;
 constexpr uint8_t kLockerTransferDisabled = 0;
 // SendCheckMileageHistoryRequest 0x5BE0D0 checks +1324 before sending
 constexpr uint8_t kMileageHistoryDisabled = 0;
-// OnBuyPackage 0x5CB7E0 checks +1328 against account character level limits
-constexpr uint32_t kDefaultAccountMaxCharacterLevel = 0;
+// CCashShop 0x5D2F20 -> +1328. The size probe has no account to read
+constexpr uint32_t kNoAccountMaxCharacterLevel = 0;
 // OnBuyPackage 0x5CC352 selects the package warning via +21628
 constexpr uint8_t kRefundUnavailable = 0;
 // CCashShop 0x5D330F discards the KMST m_bUsingOTP slot
@@ -71,7 +71,8 @@ constexpr uint32_t kNoRedeemableEventPoints = 0;
 constexpr uint8_t kNoTotalSpentDate = 0;
 
 void EncodeCashShopBody(OutPacket& packet,
-                        const game::cash_shop::CashShopInfo& catalog) {
+                        const game::cash_shop::CashShopInfo& catalog,
+                        const uint32_t account_max_character_level) {
   static constexpr std::array<uint8_t, kBestBytes> kNoBest{};
   packet.Encode1(kCashShopAvailable);
   packet.Encode4(kNoRemovedCommodity);
@@ -84,7 +85,7 @@ void EncodeCashShopBody(OutPacket& packet,
   packet.Encode1(kCashShopEventOff);
   packet.Encode1(kLockerTransferDisabled);
   packet.Encode1(kMileageHistoryDisabled);
-  packet.Encode4(kDefaultAccountMaxCharacterLevel);
+  packet.Encode4(account_max_character_level);
   packet.Encode1(kRefundUnavailable);
   packet.Encode1(kUnusedUsingOtp);
   packet.Encode1(kUnusedUsingNewOtp);
@@ -206,17 +207,18 @@ OutPacket SetField(const user::User& user, const uint8_t channel_id,
 }
 
 OutPacket SetCashShop(const game::character::CharacterData& character,
-                      const game::cash_shop::CashShopInfo& catalog) {
+                      const game::cash_shop::CashShopInfo& catalog,
+                      const uint32_t account_max_character_level) {
   OutPacket packet(opcode::Server::kSetCashShop);
   character.Encode(packet, game::character::dbchar::kAll);
-  EncodeCashShopBody(packet, catalog);
+  EncodeCashShopBody(packet, catalog, account_max_character_level);
   return packet;
 }
 
 size_t SetCashShopSizeWithoutCharacterData(
     const game::cash_shop::CashShopInfo& catalog) {
   OutPacket packet(opcode::Server::kSetCashShop);
-  EncodeCashShopBody(packet, catalog);
+  EncodeCashShopBody(packet, catalog, kNoAccountMaxCharacterLevel);
   return packet.size();
 }
 

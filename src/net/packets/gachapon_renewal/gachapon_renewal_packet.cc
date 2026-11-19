@@ -21,7 +21,7 @@ using game::gachapon::GachaponResultCode;
 // CUIGachaponRenewal_SelectTab 0xF84DA0: mode 0 index into the built tabs
 constexpr uint8_t kFirstOwnedTabIndex = 0;
 
-// CUIGachaponRenewal_OnPacket 0xF89190: u32 item id, u16 quantity, the item
+// CUIGachaponRenewal_OnPacket 0xF89190 result 0 and each history entry
 void EncodePrize(OutPacket& packet, const game::item::ItemSlot& prize) {
   packet.Encode4(static_cast<uint32_t>(game::item::Base(prize).item_id));
   packet.Encode2(game::gachapon::PrizeQuantity(prize));

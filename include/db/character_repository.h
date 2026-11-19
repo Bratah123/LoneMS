@@ -449,6 +449,10 @@ struct CharacterLookRows {
                                                uint32_t account_id,
                                                uint8_t world_id);
 
+// Over every world. 0 when the account has no character
+[[nodiscard]] Result<uint8_t> SelectAccountMaxCharacterLevel(
+    Connection& connection, uint32_t account_id);
+
 struct CharacterOwner {
   uint32_t account_id = 0;
   uint8_t world_id = 0;

@@ -65,7 +65,7 @@ struct OpenStoreBankAction {
   int32_t npc_template_id = 0;
 };
 
-// npc:openGachapon. No tab shows the tabs of the held tickets
+// No tab shows the tabs of the held tickets
 struct OpenGachaponAction {
   std::optional<game::gachapon::GachaponTab> tab;
 };

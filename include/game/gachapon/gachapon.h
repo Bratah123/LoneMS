@@ -85,7 +85,6 @@ inline constexpr size_t kOwnedTicketTabCount = 5;
   return static_cast<GachaponTab>(index);
 }
 
-// The tabs one open window shows
 class GachaponTabs {
  public:
   constexpr void Add(const GachaponTab tab) {
@@ -126,11 +125,9 @@ struct GachaponPool {
   int32_t ticket_id = 0;
   std::string path;
   std::vector<GachaponEntry> entries;
-  // weight_sums[i] is the weight of entries 0 to i
-  std::vector<uint64_t> weight_sums;
+  std::vector<uint64_t> cumulative_weights;
 };
 
-// One line of the window's prize ticker: the tab of the pool and the item
 struct GachaponFeatured {
   GachaponTab tab = GachaponTab::kGachapon;
   int32_t item_id = 0;
@@ -144,7 +141,6 @@ class GachaponInfo {
                std::vector<std::string> notices,
                std::vector<GachaponFeatured> featured);
 
-  // The pool a ticket draws from, its own or the one it shares
   [[nodiscard]] const GachaponPool* GetPool(int32_t ticket_id) const;
   [[nodiscard]] std::span<const GachaponPool> pools() const { return pools_; }
   [[nodiscard]] std::span<const std::string> notices() const {
@@ -181,21 +177,18 @@ struct GachaponLoadResult {
   std::vector<std::string> warnings;
 };
 
-// data/gachapon under LONEMS_DATA_DIR
 [[nodiscard]] std::filesystem::path GachaponRootFromEnvironment();
 
-// window.toml plus every <ticket id>.toml. Errors leave info empty
+// Errors leave info empty
 [[nodiscard]] GachaponLoadResult LoadGachaponInfo(
     const std::filesystem::path& root);
 
-// Picks an entry by weight. The pool has at least one entry
+// The pool has at least one entry
 [[nodiscard]] const GachaponEntry& Roll(const GachaponPool& pool,
                                         util::Rng& rng);
 
-// The quantity the window draws next to a prize: 1 for a single item
 [[nodiscard]] uint16_t PrizeQuantity(const item::ItemSlot& item);
 
-// The prizes of this session's draws, oldest first
 class GachaponHistory {
  public:
   [[nodiscard]] std::span<const item::ItemSlot> prizes() const {
@@ -216,18 +209,17 @@ class GachaponHistory {
   std::optional<std::chrono::steady_clock::time_point> last_draw_;
 };
 
-// A prize the world is told about
 struct GachaponAnnouncement {
   int32_t ticket_id = 0;
   item::ItemSlot prize;
 };
 
-// CP 138 mode 0. Sends exactly one LP 1064, and closes the window unless won
+// Sends exactly one LP 1064. Any refusal closes the window
 [[nodiscard]] std::optional<GachaponAnnouncement> DrawGachapon(
     user::User& user, int32_t ticket_id, int64_t now,
     std::chrono::steady_clock::time_point steady_now, util::Rng& rng);
 
-// CP 138 mode 1. Always answers LP 1064 result 1
+// Answers LP 1064 even with no window open, the client waits for it
 void CancelGachapon(user::User& user);
 
 }  // namespace lonems::game::gachapon

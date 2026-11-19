@@ -272,7 +272,6 @@ struct LoadingTrunkSession {
   uint64_t load = 0;
 };
 
-// An open Gachapon window: the pools and tabs it was opened with
 struct OpenGachaponSession {
   std::shared_ptr<const game::gachapon::GachaponInfo> snapshot;
   game::gachapon::GachaponTabs tabs;
@@ -1805,14 +1804,13 @@ class User : public std::enable_shared_from_this<User> {
   // CP 137 mode 3, answered with nothing
   void CloseShop();
 
-  // Gachapon window. The session keeps the pools it opened with
   [[nodiscard]] OpenGachaponSession* open_gachapon() {
     return std::get_if<OpenGachaponSession>(&npc_dialog_);
   }
   [[nodiscard]] const OpenGachaponSession* open_gachapon() const {
     return std::get_if<OpenGachaponSession>(&npc_dialog_);
   }
-  // Sends LP 1063. No tab shows the held tickets of tabs 0 to 4
+  // No tab shows the held tickets of tabs 0 to 4
   [[nodiscard]] bool OpenGachapon(
       std::shared_ptr<const game::gachapon::GachaponInfo> snapshot,
       std::optional<game::gachapon::GachaponTab> tab);

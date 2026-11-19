@@ -287,7 +287,7 @@ std::optional<LoadedPool> LoadPoolFile(FileLoader& loader,
     } else {
       uint64_t sum = 0;
       loaded.pool.entries.reserve(array->size());
-      loaded.pool.weight_sums.reserve(array->size());
+      loaded.pool.cumulative_weights.reserve(array->size());
       for (const toml::node& node : *array) {
         const std::optional<LoadedEntry> entry = LoadEntry(loader, node);
         if (!entry) {
@@ -295,7 +295,7 @@ std::optional<LoadedPool> LoadPoolFile(FileLoader& loader,
         }
         sum += entry->weight;
         loaded.pool.entries.push_back(entry->entry);
-        loaded.pool.weight_sums.push_back(sum);
+        loaded.pool.cumulative_weights.push_back(sum);
       }
     }
   }
@@ -624,9 +624,9 @@ GachaponLoadResult LoadGachaponInfo(const std::filesystem::path& root) {
 }
 
 const GachaponEntry& Roll(const GachaponPool& pool, util::Rng& rng) {
-  const uint64_t pick = rng.Next() % pool.weight_sums.back();
-  const auto found = std::ranges::upper_bound(pool.weight_sums, pick);
-  return pool.entries[static_cast<size_t>(found - pool.weight_sums.begin())];
+  const uint64_t pick = rng.Next() % pool.cumulative_weights.back();
+  const auto found = std::ranges::upper_bound(pool.cumulative_weights, pick);
+  return pool.entries[static_cast<size_t>(found - pool.cumulative_weights.begin())];
 }
 
 uint16_t PrizeQuantity(const item::ItemSlot& item) {

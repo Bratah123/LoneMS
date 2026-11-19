@@ -30,7 +30,8 @@ struct FieldNotifier {
 // CStage::OnSetCashShop 0xCF8110: CharacterData, then the CCashShop ctor
 [[nodiscard]] OutPacket SetCashShop(
     const game::character::CharacterData& character,
-    const game::cash_shop::CashShopInfo& catalog);
+    const game::cash_shop::CashShopInfo& catalog,
+    uint32_t account_max_character_level);
 
 // LP 365 without its CharacterData, for the catalog size check
 [[nodiscard]] size_t SetCashShopSizeWithoutCharacterData(

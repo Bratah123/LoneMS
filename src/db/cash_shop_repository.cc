@@ -237,6 +237,7 @@ Result<CashShopAccountRows> LoadCashShopAccount(
                                .character_slots = cash->character_slots,
                                .buy_char_count = cash->buy_char_count,
                                .character_count = 0,
+                               .max_character_level = 0,
                                .locker = {},
                                .favorites = {},
                                .cart = {},
@@ -246,6 +247,11 @@ Result<CashShopAccountRows> LoadCashShopAccount(
       return std::unexpected(std::move(count.error()));
     }
     result.character_count = *count;
+    auto max_level = SelectAccountMaxCharacterLevel(connection, account_id);
+    if (!max_level) {
+      return std::unexpected(std::move(max_level.error()));
+    }
+    result.max_character_level = *max_level;
     {
       auto rows = connection.statement(StatementId::kSelectCashLockerItems)
                       .Query(account_id, world_id);

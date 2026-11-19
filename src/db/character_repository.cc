@@ -414,6 +414,21 @@ Result<uint32_t> CountCharacters(Connection& connection,
   return static_cast<uint32_t>(count);
 }
 
+Result<uint8_t> SelectAccountMaxCharacterLevel(Connection& connection,
+                                               const uint32_t account_id) {
+  auto rows = connection.statement(StatementId::kSelectAccountMaxCharacterLevel)
+                  .Query(account_id);
+  if (!rows) {
+    return std::unexpected(std::move(rows.error()));
+  }
+  int64_t level = 0;
+  auto found = rows->Next(level);
+  if (!found) {
+    return std::unexpected(std::move(found.error()));
+  }
+  return static_cast<uint8_t>(level);
+}
+
 Result<bool> DeleteCharacter(Connection& connection, uint32_t character_id,
                              CharacterOwner owner) {
   Statement& remove = connection.statement(StatementId::kDeleteCharacter);

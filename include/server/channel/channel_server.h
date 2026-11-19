@@ -208,7 +208,6 @@ class ChannelServer : public net::PacketHandler,
   [[nodiscard]] ShopLibrary* shop_library() const { return shop_library_; }
   // Before Start. Takes the current snapshot and every reload after it
   void set_shop_library(ShopLibrary& library);
-  // The pools a new Gachapon window opens with, and their reloader
   [[nodiscard]] const std::shared_ptr<const game::gachapon::GachaponInfo>&
   gachapon() const {
     return gachapon_;
@@ -216,7 +215,7 @@ class ChannelServer : public net::PacketHandler,
   [[nodiscard]] GachaponLibrary* gachapon_library() const {
     return gachapon_library_;
   }
-  // Before Start. Takes the current snapshot and every reload after it
+  // Only before Start
   void set_gachapon_library(GachaponLibrary& library);
   [[nodiscard]] RewardLibrary* reward_library() const {
     return reward_library_;

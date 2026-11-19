@@ -14,7 +14,6 @@
 
 namespace lonems::server {
 
-// Owns the gachapon files: loads them, and reloads them off the game threads
 class GachaponLibrary {
  public:
   using Publish =
@@ -39,7 +38,7 @@ class GachaponLibrary {
   // Only before any Reload. Each publish is posted to its context
   void Subscribe(asio::io_context& context, Publish publish);
 
-  // Reads the files on the library thread. A failed reload changes nothing
+  // A failed reload changes nothing
   void Reload(asio::io_context& reply_context, ReloadDone done);
 
  private:

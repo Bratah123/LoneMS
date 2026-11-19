@@ -319,6 +319,9 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
      {.id = StatementId::kCountCharactersByAccountWorld,
       .sql = "SELECT COUNT(*) FROM characters WHERE account_id = ? AND "
              "world_id = ?"},
+     {.id = StatementId::kSelectAccountMaxCharacterLevel,
+      .sql = "SELECT COALESCE(MAX(level), 0) FROM characters WHERE "
+             "account_id = ?"},
      {.id = StatementId::kDeleteCharacter,
       .sql = "DELETE FROM characters WHERE id = ? AND account_id = ? AND "
              "world_id = ?"},

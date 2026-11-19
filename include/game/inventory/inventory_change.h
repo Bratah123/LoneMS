@@ -204,7 +204,7 @@ RemoveItemAcrossStacks(const character::CharacterData& character,
     const character::CharacterData& character,
     std::span<const item::ItemSlot> items);
 
-// Takes count from the first usable stack of item_id and places a whole item
+// The placed item may take the slot the removal frees
 [[nodiscard]] std::expected<InventoryChange, InventoryError> PlanRemoveAndPlace(
     const character::CharacterData& character, int32_t item_id, int32_t count,
     const item::ItemSlot& placed, int64_t now);
