@@ -15,10 +15,37 @@ namespace lonems::net::packets::wvs_context {
 
 // CWvsContext::OnBroadcastMsg 0x16F4DE0 types, KMST BM_* up to 23
 enum class BroadcastMsgType : uint8_t {
+  kNotice = 0,
+  kAlert = 1,
   kSpeakerChannel = 2,
   kSpeakerWorld = 3,
+  kSlide = 4,
+  kEvent = 5,
+  kNoticeWithoutPrefix = 6,
+  kUtilDlgEx = 7,
   kItemSpeaker = 8,
+  kSpeakerBridge = 9,
   kArtSpeakerWorld = 10,
+  kGachaponMsg = 11,
+  kBlowWeather = 12,
+  kAnnouncedQuestOpen = 13,
+  kAnnouncedQuestClosed = 14,
+  kMiracleTime = 15,
+  kEventMsgWithChannel = 16,
+  kLotteryItemSpeaker = 17,
+  kLotteryItemSpeakerWorld = 18,
+  kMonsterLifeWorldMsg = 19,
+  kNoticeWindow = 20,
+  kPickupItemWorld = 21,
+  kMakingSkillMeisterItem = 22,
+  kSpeakerWorldGuildSkill = 23,
+  kGachapon = 24,
+  kUnknown25 = 25,
+  kTwinDragonEgg = 26,
+  kTwinDragonEggDuplicate = 27,
+  kClipboardNotice28 = 28,
+  kClipboardNotice29 = 29,
+  kItemNotice = 31,
   kSkullSpeakerWorld = 33,
   kCakeSpeakerWorld = 34,
   kPieSpeakerWorld = 35,
@@ -30,10 +57,11 @@ enum class AvatarMegaphoneResult : uint8_t {
   kLevelTooLow = 118,
 };
 
+[[nodiscard]] OutPacket BroadcastNotice(std::string_view text);
 // LP 110 type 2, drawn as chat log type 13
 [[nodiscard]] OutPacket SpeakerChannel(std::string_view speaker,
                                        std::string_view text);
-// LP 110 types 3, 33, 34 and 35: text, u8 channel, u8 whisper icon
+// OnBroadcastMsg 0x16F4DE0 reads text, channel and whisper for 3, 23 and 33-35
 [[nodiscard]] OutPacket SpeakerWorld(BroadcastMsgType type,
                                      std::string_view speaker,
                                      std::string_view text, uint8_t channel_id,
