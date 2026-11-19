@@ -2863,6 +2863,41 @@ entries = [
   { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
+  { item = 4310059, min = 3, max = 6, prob = 1000000 },  # Shadow Merchant Coin
+  { item = 4310058, min = 4, max = 6, prob = 1000000 },  # Magnus Coin
+  { item = 1102481, min = 1, max = 1, prob = 4000 },  # Tyrant Hyades Cloak
+  { item = 1102482, min = 1, max = 1, prob = 4000 },  # Tyrant Hermes Cloak
+  { item = 1102483, min = 1, max = 1, prob = 4000 },  # Tyrant Charon Cloak
+  { item = 1102484, min = 1, max = 1, prob = 4000 },  # Tyrant Lycaon Cloak
+  { item = 1102485, min = 1, max = 1, prob = 4000 },  # Tyrant Altair Cloak
+  { item = 1072737, min = 1, max = 1, prob = 4000 },  # Nova Hyades Boots
+  { item = 1072738, min = 1, max = 1, prob = 4000 },  # Nova Hermes Boots
+  { item = 1072739, min = 1, max = 1, prob = 4000 },  # Nova Charon Boots
+  { item = 1072740, min = 1, max = 1, prob = 4000 },  # Nova Lycaon Boots
+  { item = 1072741, min = 1, max = 1, prob = 4000 },  # Nova Altair Boots
+  { item = 1132169, min = 1, max = 1, prob = 4000 },  # Nova Hyades Belt
+  { item = 1132170, min = 1, max = 1, prob = 4000 },  # Nova Hermes Belt
+  { item = 1132171, min = 1, max = 1, prob = 4000 },  # Nova Charon Belt
+  { item = 1132172, min = 1, max = 1, prob = 4000 },  # Nova Lycaon Belt
+  { item = 1132173, min = 1, max = 1, prob = 4000 },  # Nova Altair Belt
+  { item = 1102476, min = 1, max = 1, prob = 4000 },  # Nova Hyades Cloak
+  { item = 1102477, min = 1, max = 1, prob = 4000 },  # Nova Hermes Cloak
+  { item = 1102478, min = 1, max = 1, prob = 4000 },  # Nova Charon Cloak
+  { item = 1102479, min = 1, max = 1, prob = 4000 },  # Nova Lycaon Cloak
+  { item = 1102480, min = 1, max = 1, prob = 4000 },  # Nova Altair Cloak
+  { item = 1132164, min = 1, max = 1, prob = 4000 },  # Elite Heliseum Warrior Belt
+  { item = 1132165, min = 1, max = 1, prob = 4000 },  # Elite Heliseum Magician Belt
+  { item = 1132166, min = 1, max = 1, prob = 4000 },  # Elite Heliseum Bowman Belt
+  { item = 1132167, min = 1, max = 1, prob = 4000 },  # Elite Heliseum Thief Belt
+  { item = 1132168, min = 1, max = 1, prob = 4000 },  # Elite Heliseum Pirate Belt
+  { item = 1152170, min = 1, max = 1, prob = 4000 },  # Royal Black Metal Shoulder
+  { item = 1182087, min = 1, max = 1, prob = 4000 },  # Crystal Ventus Badge
+  { item = 2433103, min = 1, max = 1, prob = 1000000 },  # Boss Medal of Honor
+  { item = 4021036, min = 1, max = 3, prob = 300000 },  # Cube Fragment
+  { item = 2711003, min = 1, max = 1, prob = 10000 },  # Master Craftsman's Cube
+  { item = 2702000, min = 1, max = 1, prob = 10000 },  # Ability Circulator
+  { item = 2000004, min = 1, max = 3, prob = 300000 },  # Elixir
+  { item = 2000005, min = 1, max = 3, prob = 100000 },  # Power Elixir
 ]
 
 [[mob]]
@@ -2879,6 +2914,25 @@ entries = [
   { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
+  { item = 4310059, min = 3, max = 6, prob = 1000000 },  # Shadow Merchant Coin
+  { item = 1102476, min = 1, max = 1, prob = 4000 },  # Nova Hyades Cloak
+  { item = 1102477, min = 1, max = 1, prob = 4000 },  # Nova Hermes Cloak
+  { item = 1102478, min = 1, max = 1, prob = 4000 },  # Nova Charon Cloak
+  { item = 1102479, min = 1, max = 1, prob = 4000 },  # Nova Lycaon Cloak
+  { item = 1102480, min = 1, max = 1, prob = 4000 },  # Nova Altair Cloak
+  { item = 1132164, min = 1, max = 1, prob = 4000 },  # Elite Heliseum Warrior Belt
+  { item = 1132165, min = 1, max = 1, prob = 4000 },  # Elite Heliseum Magician Belt
+  { item = 1132166, min = 1, max = 1, prob = 4000 },  # Elite Heliseum Bowman Belt
+  { item = 1132167, min = 1, max = 1, prob = 4000 },  # Elite Heliseum Thief Belt
+  { item = 1132168, min = 1, max = 1, prob = 4000 },  # Elite Heliseum Pirate Belt
+  { item = 1152170, min = 1, max = 1, prob = 4000 },  # Royal Black Metal Shoulder
+  { item = 1182087, min = 1, max = 1, prob = 4000 },  # Crystal Ventus Badge
+  { item = 2433103, min = 1, max = 1, prob = 1000000 },  # Boss Medal of Honor
+  { item = 4021036, min = 1, max = 3, prob = 300000 },  # Cube Fragment
+  { item = 2711003, min = 1, max = 1, prob = 10000 },  # Master Craftsman's Cube
+  { item = 2702000, min = 1, max = 1, prob = 10000 },  # Ability Circulator
+  { item = 2000004, min = 1, max = 3, prob = 300000 },  # Elixir
+  { item = 2000005, min = 1, max = 3, prob = 100000 },  # Power Elixir
 ]
 
 [[mob]]
@@ -2929,7 +2983,6 @@ entries = [
 [[mob]]
 id = 8880010  # Magnus, level 110 (Easy Magnus)
 entries = [
-  { item = 2431964, min = 1, max = 1, prob = 1000000 },  # Magnus's Soul Shard
   { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
   { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
   { item = 2590006, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
@@ -2939,6 +2992,26 @@ entries = [
   { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
+  { item = 4310059, min = 1, max = 4, prob = 1000000 },  # Shadow Merchant Coin
+  { item = 1402205, min = 1, max = 1, prob = 4000 },  # Kaiserion
+  { item = 1102476, min = 1, max = 1, prob = 4000 },  # Nova Hyades Cloak
+  { item = 1102477, min = 1, max = 1, prob = 4000 },  # Nova Hermes Cloak
+  { item = 1102478, min = 1, max = 1, prob = 4000 },  # Nova Charon Cloak
+  { item = 1102479, min = 1, max = 1, prob = 4000 },  # Nova Lycaon Cloak
+  { item = 1102480, min = 1, max = 1, prob = 4000 },  # Nova Altair Cloak
+  { item = 1132164, min = 1, max = 1, prob = 4000 },  # Elite Heliseum Warrior Belt
+  { item = 1132165, min = 1, max = 1, prob = 4000 },  # Elite Heliseum Magician Belt
+  { item = 1132166, min = 1, max = 1, prob = 4000 },  # Elite Heliseum Bowman Belt
+  { item = 1132167, min = 1, max = 1, prob = 4000 },  # Elite Heliseum Thief Belt
+  { item = 1132168, min = 1, max = 1, prob = 4000 },  # Elite Heliseum Pirate Belt
+  { item = 1152170, min = 1, max = 1, prob = 4000 },  # Royal Black Metal Shoulder
+  { item = 1182087, min = 1, max = 1, prob = 4000 },  # Crystal Ventus Badge
+  { item = 2433103, min = 1, max = 1, prob = 1000000 },  # Boss Medal of Honor
+  { item = 4021036, min = 1, max = 3, prob = 300000 },  # Cube Fragment
+  { item = 2711003, min = 1, max = 1, prob = 10000 },  # Master Craftsman's Cube
+  { item = 2702000, min = 1, max = 1, prob = 10000 },  # Ability Circulator
+  { item = 2000004, min = 1, max = 3, prob = 300000 },  # Elixir
+  { item = 2000005, min = 1, max = 3, prob = 100000 },  # Power Elixir
 ]
 
 [[mob]]

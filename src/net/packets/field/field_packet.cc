@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <utility>
@@ -15,31 +16,47 @@
 
 namespace lonems::net::packets::field {
 
-// OnCreateObtacle 0x7F8A30: a u8 0 skips the atom, any other reads it
 constexpr uint8_t kObtacleAtomPresent = 1;
-// OnCreateObtacle 0x7F8A30: 1 reads the create effect block, 0 skips it
 constexpr uint8_t kObtacleNoCreateEffect = 0;
+constexpr uint8_t kObtacleHasCreateEffect = 1;
+constexpr uint8_t kDebuffObjMore = 1;
+constexpr uint8_t kDebuffObjListEnd = 0;
+constexpr uint32_t kDebuffObjOffIterations = 1;
+constexpr uint32_t kDebuffObjOffIgnoredKey = 0;
+constexpr uint32_t kDebuffObjOffIgnoredDataType = 0;
 
 void ObtacleAtomInfo::Encode(OutPacket& packet) const {
   packet.Encode1(kObtacleAtomPresent);
-  packet.Encode4(atom_type);
+  packet.Encode4(type);
   packet.Encode4(key);
-  packet.Encode4(static_cast<uint32_t>(start_x));
-  packet.Encode4(static_cast<uint32_t>(start_y));
-  packet.Encode4(static_cast<uint32_t>(end_x));
-  packet.Encode4(static_cast<uint32_t>(end_y));
-  packet.Encode4(hit_box_range);
-  packet.Encode4(true_dam_r);
-  packet.Encode4(mob_dam_r);
-  packet.Encode4(create_delay);
-  packet.Encode4(height);
-  packet.Encode4(v_per_sec);
+  packet.Encode4(static_cast<uint32_t>(x));
+  packet.Encode4(static_cast<uint32_t>(y));
+  packet.Encode4(static_cast<uint32_t>(speed));
+  packet.Encode4(static_cast<uint32_t>(speed_factor));
+  packet.Encode4(unused);
+  packet.Encode4(radius);
+  packet.Encode4(damage_r);
+  packet.Encode4(delay_ms);
+  packet.Encode4(distance);
+  packet.Encode4(angle);
 }
 
-OutPacket ObtacleAtomCreate(const std::span<const ObtacleAtomInfo> atoms) {
+OutPacket ObtacleAtomCreate(
+    const std::span<const ObtacleAtomInfo> atoms,
+    const std::optional<ObtacleAtomCreateEffect>& effect) {
   OutPacket packet(opcode::Server::kObtacleAtomCreate);
   packet.Encode4(static_cast<uint32_t>(atoms.size()));
-  packet.Encode1(kObtacleNoCreateEffect);
+  if (effect) {
+    packet.Encode1(kObtacleHasCreateEffect);
+    packet.Encode4(effect->effect_id);
+    packet.Encode1(effect->flip ? 1 : 0);
+    packet.Encode4(effect->duration_ms);
+    packet.Encode4(static_cast<uint32_t>(effect->y));
+    packet.Encode4(static_cast<uint32_t>(effect->x1));
+    packet.Encode4(static_cast<uint32_t>(effect->x2));
+  } else {
+    packet.Encode1(kObtacleNoCreateEffect);
+  }
   for (const ObtacleAtomInfo& atom : atoms) {
     atom.Encode(packet);
   }
@@ -48,6 +65,41 @@ OutPacket ObtacleAtomCreate(const std::span<const ObtacleAtomInfo> atoms) {
 
 OutPacket ObtacleAtomClear() {
   return OutPacket(opcode::Server::kObtacleAtomClear);
+}
+
+namespace {
+
+OutPacket EncodeDebuffObjList(const opcode::Server opcode,
+                              const std::span<const DebuffObjEntry> entries) {
+  OutPacket packet(opcode);
+  for (const DebuffObjEntry& entry : entries) {
+    packet.Encode1(kDebuffObjMore);
+    packet.Encode4(entry.key);
+    packet.Encode4(entry.data_type);
+    packet.EncodeStr(entry.tag);
+    packet.EncodeStr(entry.effect);
+    packet.Encode1(std::to_underlying(entry.kind));
+  }
+  packet.Encode1(kDebuffObjListEnd);
+  return packet;
+}
+
+}
+
+OutPacket DebuffObjOn(const std::span<const DebuffObjEntry> entries) {
+  return EncodeDebuffObjList(opcode::Server::kDebuffObjOn, entries);
+}
+
+OutPacket DebuffObjOnIfAbsent(const std::span<const DebuffObjEntry> entries) {
+  return EncodeDebuffObjList(opcode::Server::kDebuffObjOnIfAbsent, entries);
+}
+
+OutPacket DebuffObjOff() {
+  OutPacket packet(opcode::Server::kDebuffObjOff);
+  packet.Encode4(kDebuffObjOffIterations);
+  packet.Encode4(kDebuffObjOffIgnoredKey);
+  packet.Encode4(kDebuffObjOffIgnoredDataType);
+  return packet;
 }
 
 OutPacket EliteState(const game::mob::EliteStage stage, const bool skip_popup,

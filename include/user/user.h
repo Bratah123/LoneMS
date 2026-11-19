@@ -2021,6 +2021,13 @@ class User : public std::enable_shared_from_this<User> {
   // Both weapons replaced by fresh items of the tier
   [[nodiscard]] bool SetZeroWeaponTier(int32_t tier);
 
+  void BlockConsumablesUntil(std::chrono::steady_clock::time_point until) {
+    consumables_blocked_until_ = std::max(consumables_blocked_until_, until);
+  }
+  [[nodiscard]] bool AreConsumablesBlocked(
+      const std::chrono::steady_clock::time_point now) const {
+    return now < consumables_blocked_until_;
+  }
  private:
   // Counts the result, sends mode 8 or 10 and tells the requester
   void EndAntiMacro(game::anti_macro::AntiMacroEnd end);
@@ -2569,6 +2576,7 @@ class User : public std::enable_shared_from_this<User> {
   std::chrono::steady_clock::time_point last_change_slot_position_;
   std::chrono::steady_clock::time_point last_arrange_item_;
   std::chrono::steady_clock::time_point last_consume_item_use_;
+  std::chrono::steady_clock::time_point consumables_blocked_until_;
   std::chrono::steady_clock::time_point last_monster_book_request_;
   std::chrono::steady_clock::time_point last_monster_book_mob_info_;
   std::chrono::steady_clock::time_point last_map_transfer_request_;

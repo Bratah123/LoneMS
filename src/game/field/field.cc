@@ -98,6 +98,8 @@ namespace lonems::game::field {
 
 namespace {
 
+constexpr std::chrono::seconds kHazardRefusalLogInterval{1};
+
 // Map.wz portal type 0 is a start point (sp), where CField puts a new user
 constexpr int32_t kStartPointPortalType = 0;
 // CMob::OnMove 0xAE8840 flags. Their mapping from CP 641 is not traced yet
@@ -563,6 +565,7 @@ void Field::AddUser(user::User& user, TransferTarget target,
   reactor_pool_.SendEnterField(user);
   field_attack_obj_pool_.SendEnterField(user);
   affected_area_pool_.SendEnterField(user);
+  debuff_obj_pool_.SendEnterField(user, now);
   town_portal_pool_.SendEnterField(user);
   rune_stone_pool_.SendEnterField(user);
   open_gate_pool_.SendEnterField(user);
@@ -647,8 +650,11 @@ void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
   mini_room_pool_.OnUserLeave(user);
   // The pool drops the pointer first, so a throw below never leaves it behind
   user_pool_.Erase(user);
+  debuff_obj_pool_.RemoveUser(user.character_id());
   if (user_pool_.empty()) {
     empty_since_ = now;
+    obtacle_atom_pool_.Clear();
+    debuff_obj_pool_.Clear();
   }
   // The splits the user made end with the user's stay
   UpdateSeperateSouls(now);
@@ -700,16 +706,73 @@ ObjectId Field::SpawnScriptedReactor(const int32_t template_id, const int16_t x,
   return reactor_pool_.SpawnScripted(template_id, x, y, flip, user_pool_);
 }
 
-void Field::CreateObstacleAtoms(
-    const std::span<net::packets::field::ObtacleAtomInfo> atoms) {
-  for (net::packets::field::ObtacleAtomInfo& atom : atoms) {
-    atom.key = ++next_obstacle_atom_key_;
+size_t Field::CreateObstacleAtoms(
+    const std::span<const net::packets::field::ObtacleAtomInfo> atoms,
+    const FieldClock::time_point now) {
+  std::array<net::packets::field::ObtacleAtomInfo, kMaxObstacleAtomsPerPacket>
+      keyed{};
+  const size_t requested = std::min(atoms.size(), keyed.size());
+  std::ranges::copy(atoms.first(requested), keyed.begin());
+  const size_t created = obtacle_atom_pool_.Create(
+      std::span(keyed).first(requested), now);
+  if (created > 0) {
+    user_pool_.Broadcast(net::packets::field::ObtacleAtomCreate(
+        std::span(keyed).first(created)));
   }
-  user_pool_.Broadcast(net::packets::field::ObtacleAtomCreate(atoms));
+  return created;
 }
 
-void Field::ClearObstacleAtoms() const {
+void Field::ClearObstacleAtoms() {
+  obtacle_atom_pool_.Clear();
   user_pool_.Broadcast(net::packets::field::ObtacleAtomClear());
+}
+
+void Field::OnObtacleAtomEnded(const uint32_t character_id,
+                               const uint32_t key) {
+  static_cast<void>(obtacle_atom_pool_.MarkEnded(key, character_id));
+}
+
+size_t Field::DebuffObjOn(const std::span<const DebuffObjRequest> requests,
+                          const FieldClock::time_point now) {
+  return debuff_obj_pool_.On(requests, *field_template_, user_pool_, now);
+}
+
+void Field::DebuffObjOff() { debuff_obj_pool_.Off(user_pool_); }
+
+void Field::OnDebuffObjCollision(user::User& user, const uint32_t key,
+                                 const uint32_t data_type,
+                                 const FieldClock::time_point now) {
+  const MobActionScope scope(*this, now);
+  const bool accepted =
+      !user.dead() && user.field() == this &&
+      debuff_obj_pool_.OnCollision(user, key, data_type, *field_template_, now);
+  if (!accepted) {
+    if (TakeHazardRefusalLog(now)) {
+      util::LogDebug(
+          "[Field {}] {} debuff object contact {} ({}) at ({}, {}) refused",
+          field_id(), user.character_id(), key, data_type, user.position().x,
+          user.position().y);
+    }
+    return;
+  }
+  Encounter* encounter = running_encounter();
+  if (encounter == nullptr) {
+    util::LogDebug("[Field {}] {} touched debuff object {} ({}) at ({}, {})",
+                   field_id(), user.character_id(), key, data_type,
+                   user.position().x, user.position().y);
+    return;
+  }
+  EncounterContext context(*instance_, now);
+  encounter->OnDebuffObjCollision(context, user.character_id(), field_id(),
+                                  key, data_type);
+}
+
+bool Field::TakeHazardRefusalLog(const FieldClock::time_point now) {
+  if (now < hazard_refusal_log_after_) {
+    return false;
+  }
+  hazard_refusal_log_after_ = now + kHazardRefusalLogInterval;
+  return true;
 }
 
 void Field::UpdateTownPortals(const FieldClock::time_point now) {
@@ -769,6 +832,13 @@ void Field::Update(const FieldClock::time_point now) {
     UpdatePendingMobTeleports(now);
     UpdatePendingMobHpTag(now);
     UpdateVampDeathBindings(now);
+    mob_zone_drain_.Update(*this, now);
+    if (!obtacle_atom_pool_.empty()) {
+      obtacle_atom_pool_.Sweep(now);
+    }
+    if (!debuff_obj_pool_.empty()) {
+      debuff_obj_pool_.Sweep(user_pool_, now);
+    }
     UpdateElite(now);
     drop_pool_.Update(now, user_pool_);
     UpdateTimedReactors(now);
@@ -2355,6 +2425,10 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
   if (user.dead()) {
     return;
   }
+  if (hit.attack_index == combat::kHitByObstacleAtom) {
+    OnUserHitByObtacleAtom(user, hit, now);
+    return;
+  }
   if (hit.damage < kMissDamage) {
     util::LogWarn("[Field {}] {} hit refused: damage {} (index {})", field_id(),
                   user.character_id(), hit.damage, hit.attack_index);
@@ -2495,6 +2569,42 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
                          mob::MobAttackHit{.character_id = user.character_id(),
                                            .attack_index = hit.attack_index,
                                            .damage = hit.damage});
+  }
+}
+
+void Field::OnUserHitByObtacleAtom(user::User& user,
+                                   const combat::HitRequest& hit,
+                                   const FieldClock::time_point now) {
+  const std::optional<uint32_t> damage_r =
+      obtacle_atom_pool_.TakeHit(hit.field_object_id, user.character_id(), now);
+  if (!damage_r) {
+    if (TakeHazardRefusalLog(now)) {
+      util::LogWarn(
+          "[Field {}] {} hit by obstacle atom {} for {} refused: not live or "
+          "already reported",
+          field_id(), user.character_id(), hit.field_object_id, hit.damage);
+    }
+    return;
+  }
+  const auto damage = static_cast<int32_t>(
+      std::min<int64_t>(int64_t{*damage_r} * user.basic_stat().mhp /
+                            util::kPercent,
+                        std::numeric_limits<int32_t>::max()));
+  if (damage != hit.damage && TakeHazardRefusalLog(now)) {
+    util::LogWarn(
+        "[Field {}] {} obstacle atom {} hit for {}, the server's is {} ({}% of "
+        "{})",
+        field_id(), user.character_id(), hit.field_object_id, hit.damage,
+        damage, *damage_r, user.basic_stat().mhp);
+  }
+  user.OnHit(damage);
+  if (user.field() == this && user.TakeRemoteRelay(now, false)) {
+    combat::HitRequest relayed = hit;
+    relayed.damage = damage;
+    user_pool_.BroadcastCoalesced(
+        net::packets::user_remote::UserHit(user.character_id(), relayed, damage,
+                                           GetRemoteHitStanceSkill(user)),
+        &user);
   }
 }
 
@@ -2659,7 +2769,8 @@ combat::MobHitLoss Field::ClientTickLoss(const user::User& user,
 
 bool Field::ApplyMobDisease(user::User& user, const int32_t skill,
                             const int32_t level,
-                            const FieldClock::time_point now) {
+                            const FieldClock::time_point now,
+                            const bool ignore_resist) {
   const wz::MobSkillLevelData* data = mob::GetUsableDiseaseLevel(skill, level);
   if (data == nullptr) {
     return false;
@@ -2667,7 +2778,8 @@ bool Field::ApplyMobDisease(user::User& user, const int32_t skill,
   const std::optional<stat::TemporaryStatEntry> entry =
       mob::MakeDiseaseStat(skill, level, *data, user.temporary_stats(), now);
   if (!entry.has_value() ||
-      !MobDiseaseLands(user, skill, level, *data, entry->stat)) {
+      !MobDiseaseLands(user, skill, level, *data, entry->stat,
+                       ignore_resist)) {
     return false;
   }
   user.SetTemporaryStat(std::span(&*entry, 1));
@@ -2677,7 +2789,8 @@ bool Field::ApplyMobDisease(user::User& user, const int32_t skill,
 bool Field::MobDiseaseLands(user::User& user, const int32_t skill,
                             const int32_t level,
                             const wz::MobSkillLevelData& data,
-                            const stat::CharacterTemporaryStat stat) {
+                            const stat::CharacterTemporaryStat stat,
+                            const bool ignore_resist) {
   if (user.dead() || user.field() != this ||
       !mob::RollMobSkillProp(data, rng())) {
     return false;
@@ -2692,7 +2805,7 @@ bool Field::MobDiseaseLands(user::User& user, const int32_t skill,
       GetConcentrationAsrR(user) + game::skill::GetOnyxDragonAsrR(user) +
       game::skill::GetAdvancedComboAbilityAsrR(user) +
       game::skill::GetVitalitySiphonAsrR(user);
-  if (data.ignore_resist == 0 && resist > 0 &&
+  if (!ignore_resist && data.ignore_resist == 0 && resist > 0 &&
       (rng() == nullptr || rng()->NextInt(0, util::kPercent32 - 1) < resist)) {
     game::skill::SkillEventData resisted;
     resisted.disease_resisted = {.mob_skill_id = skill,

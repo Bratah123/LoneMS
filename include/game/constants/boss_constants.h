@@ -54,6 +54,9 @@ inline constexpr std::array kMobHpTagRules{
                  .minimum = kChaosHorntailHpTagUnit},
 };
 
+inline constexpr std::string_view kMagnusGasEffect = "sleepGas";
+inline constexpr uint32_t kUnknownDebuffObjDataType = 0;
+
 }  // namespace lonems::game::constants
 
 #endif  // LONEMS_GAME_CONSTANTS_BOSS_CONSTANTS_H_

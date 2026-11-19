@@ -19,11 +19,13 @@
 #include "game/field/field_state.h"
 #include "game/field/move_path.h"
 #include "game/field/pool/affected_area_pool.h"
+#include "game/field/pool/debuff_obj_pool.h"
 #include "game/field/pool/drop_pool.h"
 #include "game/field/pool/employee_pool.h"
 #include "game/field/pool/field_attack_obj_pool.h"
 #include "game/field/pool/mob_pool.h"
 #include "game/field/pool/npc_pool.h"
+#include "game/field/pool/obtacle_atom_pool.h"
 #include "game/field/pool/open_gate_pool.h"
 #include "game/field/pool/reactor_pool.h"
 #include "game/field/pool/rune_stone_pool.h"
@@ -35,6 +37,7 @@
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
 #include "game/mob/mob_teleport.h"
+#include "game/mob/mob_zone_effects.h"
 #include "game/mob/seperate_soul.h"
 #include "game/reward/reward.h"
 #include "net/packets/field/field_packet.h"
@@ -422,9 +425,8 @@ class Field {
   // A Respawn Token revive: this field and copy, the nearest start point
   [[nodiscard]] TransferTarget UpgradeTombReviveTarget(
       const user::User& user) const;
-  // A mob skill disease after its prop and resist rolls. False if it missed
   bool ApplyMobDisease(user::User& user, int32_t skill, int32_t level,
-                       FieldClock::time_point now);
+                       FieldClock::time_point now, bool ignore_resist = false);
   [[nodiscard]] std::span<const VampDeathBinding> vamp_death_bindings() const {
     return std::span(vamp_death_bindings_).first(vamp_death_binding_count_);
   }
@@ -539,11 +541,25 @@ class Field {
   // A script's reactor, shown to the field, never respawned. 0 when refused
   ObjectId SpawnScriptedReactor(int32_t template_id, int16_t x, int16_t y,
                                 bool flip);
-  // LP 415 to the field. Each atom takes the field's next atom key
-  void CreateObstacleAtoms(
-      std::span<net::packets::field::ObtacleAtomInfo> atoms);
-  // LP 416 to the field
-  void ClearObstacleAtoms() const;
+  size_t CreateObstacleAtoms(
+      std::span<const net::packets::field::ObtacleAtomInfo> atoms,
+      FieldClock::time_point now);
+  void ClearObstacleAtoms();
+  void OnObtacleAtomEnded(uint32_t character_id, uint32_t key);
+  size_t DebuffObjOn(std::span<const DebuffObjRequest> requests,
+                     FieldClock::time_point now);
+  void DebuffObjOff();
+  [[nodiscard]] uint32_t NextDebuffObjKey() {
+    return debuff_obj_pool_.NextKey();
+  }
+  void OnDebuffObjCollision(user::User& user, uint32_t key, uint32_t data_type,
+                            FieldClock::time_point now);
+  [[nodiscard]] const ObtacleAtomPool& obtacle_atom_pool() const {
+    return obtacle_atom_pool_;
+  }
+  [[nodiscard]] const DebuffObjPool& debuff_obj_pool() const {
+    return debuff_obj_pool_;
+  }
   [[nodiscard]] const SummonedPool& summoned_pool() const {
     return summoned_pool_;
   }
@@ -665,7 +681,8 @@ class Field {
   [[nodiscard]] bool MobDiseaseLands(user::User& user, int32_t skill,
                                      int32_t level,
                                      const wz::MobSkillLevelData& data,
-                                     stat::CharacterTemporaryStat stat);
+                                     stat::CharacterTemporaryStat stat,
+                                     bool ignore_resist = false);
   bool ApplyMobVampDeath(user::User& user, ObjectId caster, int32_t level,
                          const wz::MobSkillLevelData& data,
                          FieldClock::time_point now);
@@ -679,6 +696,9 @@ class Field {
   void ReleaseVampDeath(uint32_t character_id, FieldClock::time_point now);
   void FreeVampDeathByChalice(ObjectId chalice);
   void UpdateVampDeathBindings(FieldClock::time_point now);
+  void OnUserHitByObtacleAtom(user::User& user, const combat::HitRequest& hit,
+                              FieldClock::time_point now);
+  [[nodiscard]] bool TakeHazardRefusalLog(FieldClock::time_point now);
   // Mob.wz afterDead summon slots of a mob that is dying
   void ApplyAfterDeadSkills(const mob::Mob& mob);
   // removeAfter or selfDestruction/removeAfter came due
@@ -772,10 +792,13 @@ class Field {
   MobPool mob_pool_;
   DropPool drop_pool_;
   ReactorPool reactor_pool_;
-  uint32_t next_obstacle_atom_key_ = 0;
+  FieldClock::time_point hazard_refusal_log_after_;
   SummonedPool summoned_pool_;
   FieldAttackObjPool field_attack_obj_pool_;
   AffectedAreaPool affected_area_pool_;
+  ObtacleAtomPool obtacle_atom_pool_;
+  DebuffObjPool debuff_obj_pool_;
+  mob::MobZoneDrain mob_zone_drain_;
   TownPortalPool town_portal_pool_;
   RuneStonePool rune_stone_pool_;
   OpenGatePool open_gate_pool_;

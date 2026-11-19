@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "wz/android_info.h"
+#include "wz/effect_art_info.h"
 #include "wz/elite_mob_info.h"
 #include "wz/familiar_info.h"
 #include "wz/field_attack_obj_info.h"
@@ -117,6 +118,9 @@ class GameData {
   [[nodiscard]] const LevelUpIncentiveInfo& level_up_incentive_info() const {
     return level_up_incentive_info_;
   }
+  [[nodiscard]] const EffectArtInfo& effect_art_info() const {
+    return effect_art_info_;
+  }
 
  private:
   std::vector<std::unique_ptr<WzPackage>> packages_;
@@ -145,6 +149,7 @@ class GameData {
   RuneStoneInfo rune_stone_info_;
   EliteMobInfo elite_mob_info_;
   LevelUpIncentiveInfo level_up_incentive_info_;
+  EffectArtInfo effect_art_info_;
 };
 
 }  // namespace lonems::wz

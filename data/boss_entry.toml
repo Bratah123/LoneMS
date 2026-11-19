@@ -25,3 +25,24 @@ name = "Pink Bean"
 boss_party = 11
 limit = 1
 period = "day"
+
+[boss.magnus_easy]
+name = "Easy Magnus"
+boss_party = 10
+difficulties = [0]
+limit = 1
+period = "day"
+
+[boss.magnus_normal]
+name = "Magnus"
+boss_party = 10
+difficulties = [1]
+limit = 1
+period = "day"
+
+[boss.magnus_hard]
+name = "Hard Magnus"
+boss_party = 10
+difficulties = [2]
+limit = 1
+period = "week"

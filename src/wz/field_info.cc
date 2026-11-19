@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "util/log.h"
 #include "util/numeric.h"
 #include "wz/game_data.h"
 #include "wz/wz_package.h"
@@ -359,6 +360,40 @@ std::span<const T> SliceSection(const std::vector<T>& values,
   return std::span(values).subspan(range.offset, range.count);
 }
 
+constexpr auto kTaggedObjectLayerNames = std::to_array<std::string_view>(
+    {"0", "1", "2", "3", "4", "5", "6", "7"});
+
+SectionRange ParseFieldTaggedObjects(const int32_t field_id, WzProperty image,
+                                     std::vector<TaggedObject>& tagged) {
+  SectionRange range{.offset = tagged.size(), .count = 0, .present = false};
+  for (const std::string_view layer_name : kTaggedObjectLayerNames) {
+    const WzProperty layer = image[layer_name];
+    if (!layer) {
+      continue;
+    }
+    range.present = true;
+    for (const WzProperty object : layer["obj"]) {
+      const std::string_view tag = object["tags"].GetString();
+      if (tag.empty()) {
+        continue;
+      }
+      if (tagged.size() - range.offset == kMaxFieldTemplateTaggedObjects) {
+        util::LogDebug(
+            "[Wz] Map.wz field {}: more than {} tagged objects, the rest are "
+            "ignored",
+            field_id, kMaxFieldTemplateTaggedObjects);
+        range.count = tagged.size() - range.offset;
+        return range;
+      }
+      tagged.push_back({.tag = tag,
+                        .x = object.GetInt("x", 0),
+                        .y = object.GetInt("y", 0)});
+    }
+  }
+  range.count = tagged.size() - range.offset;
+  return range;
+}
+
 }  // namespace
 
 void FieldInfo::LoadInfo(FieldTemplate& field, WzProperty info) {
@@ -408,6 +443,7 @@ WzProperty FieldTemplate::section_property(
 FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
   FieldInfo info;
   std::vector<SectionRanges> own_ranges;
+  std::vector<SectionRange> own_tagged_ranges;
   for (const WzProperty group : map_wz.root()["Map"]) {
     if (!group.name().starts_with("Map")) {
       continue;
@@ -430,6 +466,8 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
                            info.portals_, info.lives_, info.reactors_,
                            info.areas_, info.seats_, info.direction_nodes_);
       own_ranges.push_back(parser.Parse(image));
+      own_tagged_ranges.push_back(
+          ParseFieldTaggedObjects(*field_id, image, info.tagged_objects_));
       info.fields_.push_back(field);
     }
   }
@@ -442,11 +480,14 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
                     [&](size_t i) { return info.fields_[i].field_id_; });
   std::vector<FieldTemplate> sorted;
   std::vector<SectionRanges> sorted_ranges;
+  std::vector<SectionRange> sorted_tagged_ranges;
   sorted.reserve(order.size());
   sorted_ranges.reserve(order.size());
+  sorted_tagged_ranges.reserve(order.size());
   for (const size_t i : order) {
     sorted.push_back(info.fields_[i]);
     sorted_ranges.push_back(own_ranges[i]);
+    sorted_tagged_ranges.push_back(own_tagged_ranges[i]);
   }
   info.fields_ = std::move(sorted);
 
@@ -465,9 +506,11 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
   info.areas_.shrink_to_fit();
   info.seats_.shrink_to_fit();
   info.direction_nodes_.shrink_to_fit();
+  info.tagged_objects_.shrink_to_fit();
   for (size_t i = 0; i < info.fields_.size(); ++i) {
     FieldTemplate& field = info.fields_[i];
     SectionRanges ranges = sorted_ranges[i];
+    SectionRange tagged_range = sorted_tagged_ranges[i];
     if (field.link_ != 0) {
       const auto target = std::ranges::lower_bound(
           info.fields_, field.link_, {}, &FieldTemplate::field_id_);
@@ -484,6 +527,9 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
           ranges[section] = sorted_ranges[target_index][section];
         }
       }
+      if (!tagged_range.present) {
+        tagged_range = sorted_tagged_ranges[target_index];
+      }
       ++info.stats_.linked_fields;
     }
     field.footholds_ = SliceSection(info.footholds_, ranges[kFoothold]);
@@ -495,6 +541,7 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
     field.seats_ = SliceSection(info.seats_, ranges[kSeat]);
     field.direction_nodes_ =
         SliceSection(info.direction_nodes_, ranges[kDirectionInfo]);
+    field.tagged_objects_ = SliceSection(info.tagged_objects_, tagged_range);
   }
 
   info.stats_.fields = info.fields_.size();
@@ -506,6 +553,7 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
   info.stats_.areas = info.areas_.size();
   info.stats_.seats = info.seats_.size();
   info.stats_.direction_nodes = info.direction_nodes_.size();
+  info.stats_.tagged_objects = info.tagged_objects_.size();
 
   for (const WzProperty world_map : map_wz.root()["WorldMap"]) {
     for (const WzProperty spot : world_map["MapList"]) {

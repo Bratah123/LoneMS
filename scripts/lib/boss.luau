@@ -10,6 +10,10 @@ export type Mode = {
 	difficulty: number,
 	fields: { number },
 	entrance: number?,
+	entranceNpc: number?,
+	menuChoice: string?,
+	group: string?,
+	returnField: number?,
 	encounter: { [string]: number }?,
 	lives: Lives?,
 	[string]: any,
@@ -17,8 +21,11 @@ export type Mode = {
 
 export type LivesDisplay = "remainLife" | "deathCountInfo"
 
+export type LivesPool = "perMember" | "shared"
+
 export type Lives = {
-	count: number,
+	count: number | "field",
+	pool: LivesPool?,
 	fields: { number },
 	display: LivesDisplay,
 	respawn: "room"?,
@@ -33,6 +40,7 @@ export type EntryItem = {
 
 export type Text = {
 	menu: string?,
+	menuCancel: string?,
 	notLeader: string,
 	noMode: string?,
 	confirm: (Mode) -> string,
@@ -46,7 +54,8 @@ export type Text = {
 export type Spec = {
 	group: string,
 	modes: { Mode },
-	pickMode: "menu" | "entrance",
+	pickMode: "menu" | "entrance" | "entranceMenu",
+	menuOrder: { string }?,
 	text: Text,
 	exit: "forcedReturn" | number,
 	exitPortal: string?,
@@ -85,6 +94,7 @@ export type Boss = {
 	signal: (self: Boss, user: User, name: string) -> boolean,
 	modeByField: (self: Boss, fieldId: number) -> Mode?,
 	meetsGrade: (self: Boss, npc: Npc, user: User, mode: Mode) -> boolean,
+	openDoor: (self: Boss, user: User) -> (),
 }
 
 local DEFAULT_DECLINED = "Come back when your party is ready."
@@ -120,6 +130,10 @@ function boss.checkEntry(npc: Npc, user: User, group: string): boolean
 	return false
 end
 
+local function groupOf(spec: Spec, mode: Mode): string
+	return mode.group or spec.group
+end
+
 local function modeByEntrance(spec: Spec, fieldId: number): Mode?
 	for _, mode in spec.modes do
 		if mode.entrance == fieldId then
@@ -129,12 +143,64 @@ local function modeByEntrance(spec: Spec, fieldId: number): Mode?
 	return nil
 end
 
-local function modeChoices(spec: Spec): { string }
-	local choices = {}
+local function modesAtEntrance(spec: Spec, fieldId: number): { Mode }
+	local modes = {}
 	for _, mode in spec.modes do
-		table.insert(choices, `#b{mode.label}#k (Lv. {bossGradeMinLevel(spec.group, mode.difficulty)}+)`)
+		if mode.entrance == fieldId then
+			table.insert(modes, mode)
+		end
+	end
+	return modes
+end
+
+local function modeChoice(mode: Mode, minLevel: number): string
+	local menuChoice = mode.menuChoice
+	if menuChoice ~= nil then
+		return `#b{string.format(menuChoice, minLevel)}#k`
+	end
+	return `#b{mode.label}#k (Lv. {minLevel}+)`
+end
+
+local function menuRank(order: { string }, mode: Mode, fallback: number): number
+	local rank = table.find(order, mode.key)
+	if rank == nil then
+		return #order + fallback
+	end
+	return rank
+end
+
+local function menuModes(spec: Spec, modes: { Mode }): { Mode }
+	local order = spec.menuOrder
+	if order == nil then
+		return modes
+	end
+	local ranks: { [Mode]: number } = {}
+	for index, mode in modes do
+		ranks[mode] = menuRank(order, mode, index)
+	end
+	local ordered = table.clone(modes)
+	table.sort(ordered, function(left: Mode, right: Mode): boolean
+		return ranks[left] < ranks[right]
+	end)
+	return ordered
+end
+
+local function modeChoices(spec: Spec, modes: { Mode }): { string }
+	local choices = {}
+	for _, mode in modes do
+		table.insert(choices, modeChoice(mode, bossGradeMinLevel(groupOf(spec, mode), mode.difficulty)))
+	end
+	local menuCancel = spec.text.menuCancel
+	if menuCancel ~= nil then
+		table.insert(choices, `#b{menuCancel}#k`)
 	end
 	return choices
+end
+
+local function askMode(spec: Spec, npc: Npc, modes: { Mode }): Mode?
+	local ordered = menuModes(spec, modes)
+	local choice = npc:askMenu(spec.text.menu or "Which one will your party face?", modeChoices(spec, ordered))
+	return ordered[choice + 1]
 end
 
 local function pickMode(spec: Spec, npc: Npc, user: User): Mode?
@@ -145,8 +211,18 @@ local function pickMode(spec: Spec, npc: Npc, user: User): Mode?
 		end
 		return mode
 	end
-	local choice = npc:askMenu(spec.text.menu or "Which one will your party face?", modeChoices(spec))
-	return spec.modes[choice + 1]
+	if spec.pickMode == "entranceMenu" then
+		local modes = modesAtEntrance(spec, user.fieldId)
+		if #modes == 0 then
+			npc:sayOk(spec.text.noMode or DEFAULT_NO_MODE)
+			return nil
+		end
+		if #modes == 1 then
+			return modes[1]
+		end
+		return askMode(spec, npc, modes)
+	end
+	return askMode(spec, npc, spec.modes)
 end
 
 local function copyEncounter(source: { [string]: number }?, into: { [string]: number })
@@ -178,7 +254,7 @@ local function modeByField(self: Boss, fieldId: number): Mode?
 end
 
 local function meetsGrade(self: Boss, npc: Npc, user: User, mode: Mode): boolean
-	local blocked = user:bossGradeBlocked(self.spec.group, mode.difficulty, true)
+	local blocked = user:bossGradeBlocked(groupOf(self.spec, mode), mode.difficulty, true)
 	if blocked == nil then
 		return true
 	end
@@ -190,7 +266,7 @@ local function holdsReqItem(spec: Spec, npc: Npc, user: User, mode: Mode): boole
 	if spec.reqItem == nil then
 		return true
 	end
-	local itemId = bossGradeReqItem(spec.group, mode.difficulty)
+	local itemId = bossGradeReqItem(groupOf(spec, mode), mode.difficulty)
 	if itemId == 0 or user:hasItem(itemId) then
 		return true
 	end
@@ -203,7 +279,7 @@ local function entryItemOf(spec: Spec, mode: Mode): EntryItem?
 	if spec.reqItem ~= "consume" then
 		return nil
 	end
-	local itemId = bossGradeReqItem(spec.group, mode.difficulty)
+	local itemId = bossGradeReqItem(groupOf(spec, mode), mode.difficulty)
 	if itemId == 0 then
 		return nil
 	end
@@ -223,7 +299,7 @@ local function acceptParty(self: Boss, npc: Npc, user: User)
 	if not self:meetsGrade(npc, user, mode) then
 		return
 	end
-	if not boss.checkEntry(npc, user, spec.group) then
+	if not boss.checkEntry(npc, user, groupOf(spec, mode)) then
 		return
 	end
 	if not holdsReqItem(spec, npc, user, mode) then
@@ -278,6 +354,24 @@ local function signal(self: Boss, user: User, name: string): boolean
 	return false
 end
 
+local function entranceNpcAt(spec: Spec, fieldId: number): number?
+	for _, mode in modesAtEntrance(spec, fieldId) do
+		if mode.entranceNpc ~= nil then
+			return mode.entranceNpc
+		end
+	end
+	return nil
+end
+
+local function openDoor(self: Boss, user: User)
+	local entranceNpc = entranceNpcAt(self.spec, user.fieldId)
+	if entranceNpc == nil then
+		log(`{user.name} used a {self.spec.group} door in field {user.fieldId}, which is no entrance with an entrance NPC`)
+		return
+	end
+	user:openNpc(entranceNpc)
+end
+
 local function event(self: Boss, mode: Mode): Event
 	local spec = self.spec
 	local onEnter: ((Instance, User, number) -> ())? = nil
@@ -290,13 +384,13 @@ local function event(self: Boss, mode: Mode): Event
 	end
 	return {
 		fields = mode.fields,
-		bossEntry = spec.group,
+		bossEntry = groupOf(spec, mode),
 		timeLimit = spec.fightSeconds,
 		showClock = spec.showClock,
 		lives = mode.lives or spec.lives,
 		encounter = mergedEncounter(spec, mode),
 		entryItem = entryItemOf(spec, mode),
-		returnField = spec.returnField,
+		returnField = mode.returnField or spec.returnField,
 		onEnter = onEnter,
 		onEncounterEnd = function(instance: Instance, result: string)
 			if result ~= "cleared" then
@@ -332,6 +426,7 @@ function boss.define(spec: Spec): Boss
 		signal = signal,
 		modeByField = modeByField,
 		meetsGrade = meetsGrade,
+		openDoor = openDoor,
 	}
 end
 

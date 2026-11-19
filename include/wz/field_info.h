@@ -221,6 +221,14 @@ struct DirectionNode {
   }
 };
 
+inline constexpr size_t kMaxFieldTemplateTaggedObjects = 64;
+
+struct TaggedObject {
+  std::string_view tag;
+  int32_t x = 0;
+  int32_t y = 0;
+};
+
 class FieldTemplate {
  public:
   [[nodiscard]] int32_t field_id() const { return field_id_; }
@@ -252,6 +260,9 @@ class FieldTemplate {
   }
   [[nodiscard]] std::span<const AreaInfo> areas() const { return areas_; }
   [[nodiscard]] std::span<const FieldSeat> seats() const { return seats_; }
+  [[nodiscard]] std::span<const TaggedObject> tagged_objects() const {
+    return tagged_objects_;
+  }
   [[nodiscard]] std::span<const DirectionNode> direction_nodes() const {
     return direction_nodes_;
   }
@@ -291,6 +302,7 @@ class FieldTemplate {
   std::span<const AreaInfo> areas_;
   std::span<const FieldSeat> seats_;
   std::span<const DirectionNode> direction_nodes_;
+  std::span<const TaggedObject> tagged_objects_;
 };
 
 struct FieldInfoStats {
@@ -304,6 +316,7 @@ struct FieldInfoStats {
   size_t areas = 0;
   size_t seats = 0;
   size_t direction_nodes = 0;
+  size_t tagged_objects = 0;
 };
 
 // Every Map.wz/Map/Map<n>/<id>.img. Strings view the package's mapped cache,
@@ -342,6 +355,7 @@ class FieldInfo {
   std::vector<AreaInfo> areas_;
   std::vector<FieldSeat> seats_;
   std::vector<DirectionNode> direction_nodes_;
+  std::vector<TaggedObject> tagged_objects_;
   FieldInfoStats stats_;
 };
 

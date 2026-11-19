@@ -17,7 +17,9 @@ declare class Field
     returnMap: number
     town: boolean
     function clearObstacleAtoms(self): ()
-    function createObstacleAtoms(self, atoms: { { type: number, startX: number, startY: number, endX: number, endY: number, hitBox: number, damagePercent: number, delay: number, height: number, speed: number } }): ()
+    function createObstacleAtoms(self, atoms: { { type: number, x: number, y: number, speed: number, speedFactor: number, radius: number, damagePercent: number, delay: number, distance: number, angle: number } }): ()
+    function debuffObjOff(self): ()
+    function debuffObjOn(self, objects: { { tag: string, effect: string, kind: number, seconds: number } }): ()
     function dropItemAt(self, itemId: number, x: number, y: number, count: number?): boolean
     function dropMesoAt(self, meso: number, x: number, y: number): boolean
     function findNpc(self, templateId: number): number
@@ -54,7 +56,7 @@ declare class Instance
     function clearObstacleAtoms(self, fieldId: number): ()
     function clearStage(self): boolean
     function closePortal(self, fieldId: number, name: string): boolean
-    function createObstacleAtoms(self, fieldId: number, atoms: { { type: number, startX: number, startY: number, endX: number, endY: number, hitBox: number, damagePercent: number, delay: number, height: number, speed: number } }): ()
+    function createObstacleAtoms(self, fieldId: number, atoms: { { type: number, x: number, y: number, speed: number, speedFactor: number, radius: number, damagePercent: number, delay: number, distance: number, angle: number } }): ()
     function deaths(self, characterId: number): number
     function fail(self, reason: string?): boolean
     function field(self, fieldId: number): Field?

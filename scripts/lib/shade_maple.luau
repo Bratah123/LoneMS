@@ -63,11 +63,13 @@ maple.snowball = {
 	maxSpeed = 400,
 	-- The delay between the atoms of one wave, in ms
 	stagger = 300,
+	speedFactor = 1,
+	straightDown = 0,
 	-- Effect/BasicEff.img/ObtacleAtom 39-41, the large, medium and little snow
 	kinds = {
-		{ type = 39, hitBox = 20 },
-		{ type = 40, hitBox = 15 },
-		{ type = 41, hitBox = 10 },
+		{ type = 39, radius = 20 },
+		{ type = 40, radius = 15 },
+		{ type = 41, radius = 10 },
 	},
 	timeLimit = 180,
 }
@@ -1024,35 +1026,33 @@ end
 
 export type Atom = {
 	type: number,
-	startX: number,
-	startY: number,
-	endX: number,
-	endY: number,
-	hitBox: number,
+	x: number,
+	y: number,
+	speed: number,
+	speedFactor: number,
+	radius: number,
 	damagePercent: number,
 	delay: number,
-	height: number,
-	speed: number,
+	distance: number,
+	angle: number,
 }
 
--- One wave of snowballs across 914050002
 function maple.snowWave(): { Atom }
 	local rule = maple.snowball
 	local atoms: { Atom } = {}
 	for index = 1, rule.perWave do
 		local kind = rule.kinds[math.random(#rule.kinds)]
-		local x = math.random(rule.minX, rule.maxX)
 		table.insert(atoms, {
 			type = kind.type,
-			startX = x,
-			startY = rule.skyY,
-			endX = x,
-			endY = rule.floorY,
-			hitBox = kind.hitBox,
+			x = math.random(rule.minX, rule.maxX),
+			y = rule.skyY,
+			speed = math.random(rule.minSpeed, rule.maxSpeed),
+			speedFactor = rule.speedFactor,
+			radius = kind.radius,
 			damagePercent = rule.damagePercent,
 			delay = (index - 1) * rule.stagger,
-			height = rule.floorY - rule.skyY,
-			speed = math.random(rule.minSpeed, rule.maxSpeed),
+			distance = rule.floorY - rule.skyY,
+			angle = rule.straightDown,
 		})
 	end
 	return atoms

@@ -1,6 +1,7 @@
 #include "game/field/field_instance.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -8,6 +9,7 @@
 #include <format>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -25,6 +27,7 @@
 #include "game/field/pool/npc_pool.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
+#include "game/mob/mob_skill.h"
 #include "game/npc/npc.h"
 #include "net/packet.h"
 #include "net/packets/field/field_packet.h"
@@ -35,6 +38,7 @@
 #include "util/log.h"
 #include "util/scope_exit.h"
 #include "wz/field_info.h"
+#include "wz/skill_info.h"
 
 namespace lonems::game::field {
 
@@ -89,6 +93,54 @@ net::OutPacket EncounterFieldValuePacket(const EncounterFieldValue& value) {
   }
   return net::packets::field::FieldValue(
       value.key, std::get<std::string_view>(value.value));
+}
+
+bool ApplyEncounterDebuffObjOn(Field& field, const EncounterDebuffObjOn& body,
+                               const FieldClock::time_point now) {
+  std::array<DebuffObjRequest, kMaxDebuffObjs> requests{};
+  const size_t count = std::min(body.count, body.entries.size());
+  for (size_t index = 0; index < count; ++index) {
+    const EncounterDebuffObj& entry = body.entries[index];
+    requests[index] = DebuffObjRequest{.key = entry.key,
+                                       .data_type = entry.data_type,
+                                       .tag = entry.tag,
+                                       .effect = entry.effect,
+                                       .kind = entry.kind,
+                                       .duration_ms = entry.duration_ms};
+  }
+  return count > 0 &&
+         field.DebuffObjOn(std::span(requests).first(count), now) == count;
+}
+
+void ApplyEncounterUserDisease(Field& field,
+                               const EncounterApplyUserDisease& body,
+                               const FieldClock::time_point now) {
+  user::User* user = field.user_pool().Find(body.character_id);
+  if (user == nullptr) {
+    util::LogDebug("[Field {}] disease {}/{} for {}: not in the field",
+                   field.field_id(), body.skill, body.level, body.character_id);
+    return;
+  }
+  if (const std::optional<stat::CharacterTemporaryStat> disease =
+          mob::GetMobDiseaseStat(body.skill);
+      disease &&
+      mob::IsMobDiseaseActive(user->temporary_stats(), *disease, now)) {
+    util::LogDebug("[Field {}] disease {}/{} on {} skipped: already active",
+                   field.field_id(), body.skill, body.level, body.character_id);
+    return;
+  }
+  if (!field.ApplyMobDisease(*user, body.skill, body.level, now,
+                             body.ignore_resist)) {
+    util::LogDebug("[Field {}] disease {}/{} on {} did not land",
+                   field.field_id(), body.skill, body.level, body.character_id);
+    return;
+  }
+  const wz::MobSkillLevelData* data =
+      mob::GetUsableDiseaseLevel(body.skill, body.level);
+  if (body.block_consumables && data != nullptr) {
+    user->BlockConsumablesUntil(
+        now + std::chrono::seconds(std::max(data->time, 0)));
+  }
 }
 
 }  // namespace
@@ -184,6 +236,16 @@ void FieldInstance::CountLivesDeath(InstanceLives& lives,
       "[Instance {}] {}: character {} died in field {}, {} of {} lives left",
       id_, config_.name, character_id, field_id,
       lives.LivesLeft(character_id), lives.config().count);
+  if (lives.config().pool == LivesPool::kShared) {
+    for (const uint32_t member : members_) {
+      user::User* standing = FindUser(member);
+      if (standing != nullptr && standing->field() != nullptr &&
+          lives.IsLivesField(standing->field()->field_id())) {
+        lives.SendDisplay(*standing);
+      }
+    }
+    return;
+  }
   user::User* inside = FindUser(character_id);
   if (inside != nullptr && inside->field() != nullptr &&
       inside->field()->field_id() == field_id) {
@@ -641,6 +703,31 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
               refuse(std::format("RemoveNpc {}", body.template_id),
                      body.field_id);
             }
+          } else if constexpr (std::is_same_v<T,
+                                              EncounterCreateObtacleAtoms>) {
+            const size_t count = std::min(body.count, body.atoms.size());
+            if (count == 0 ||
+                field->CreateObstacleAtoms(std::span(body.atoms).first(count),
+                                           now) != count) {
+              refuse(std::format("CreateObtacleAtoms of {}", count),
+                     body.field_id);
+            }
+          } else if constexpr (std::is_same_v<T, EncounterClearObtacleAtoms>) {
+            field->ClearObstacleAtoms();
+          } else if constexpr (std::is_same_v<T, EncounterDebuffObjOn>) {
+            if (!ApplyEncounterDebuffObjOn(*field, body, now)) {
+              refuse(std::format("DebuffObjOn of {}", body.count),
+                     body.field_id);
+            }
+          } else if constexpr (std::is_same_v<T, EncounterDebuffObjOff>) {
+            field->DebuffObjOff();
+          } else if constexpr (std::is_same_v<T, EncounterSetMobZone>) {
+            if (!field->SetMobZone(body.mob_id, body.zone)) {
+              refuse(std::format("SetMobZone {} {}", body.mob_id, body.zone),
+                     body.field_id);
+            }
+          } else if constexpr (std::is_same_v<T, EncounterApplyUserDisease>) {
+            ApplyEncounterUserDisease(*field, body, now);
           } else {
             static_assert(std::is_same_v<T, EncounterMobAction>);
             field->RunMobAction(mob::MobAction{.source = body.mob_id,

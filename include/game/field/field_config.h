@@ -65,6 +65,15 @@ inline constexpr size_t kMaxPendingMobScripts = 16;
 inline constexpr size_t kMaxScriptedReactors = 32;
 // Obstacle atoms one LP 415 carries
 inline constexpr size_t kMaxObstacleAtomsPerPacket = 32;
+inline constexpr size_t kMaxLiveObtacleAtoms = 256;
+inline constexpr int64_t kObtacleAtomAccelerationMs = 1000;
+inline constexpr int64_t kObtacleAtomExpirySlackMs = 2000;
+inline constexpr size_t kMaxObtacleAtomCollisions = 64;
+inline constexpr size_t kMaxDebuffObjs = 16;
+inline constexpr int64_t kDebuffObjRepeatReportMs = 3000;
+inline constexpr int32_t kDebuffObjContactSlackPx = 60;
+inline constexpr int64_t kDebuffObjOneShotTailMs = 30;
+inline constexpr size_t kMaxTaggedObjectsPerField = 64;
 
 static_assert(kMobCapacityMaxFactor >= 1);
 static_assert(kMobCapacityRiseStartPercent >= 0 &&

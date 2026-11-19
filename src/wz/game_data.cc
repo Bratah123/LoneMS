@@ -19,6 +19,7 @@
 #include "util/log.h"
 #include "util/numeric.h"
 #include "util/time.h"
+#include "wz/effect_art_info.h"
 #include "wz/elite_mob_info.h"
 #include "wz/field_info.h"
 #include "wz/inner_ability_info.h"
@@ -155,10 +156,11 @@ FieldInfo LoadFieldInfo(const WzPackage& package) {
   const FieldInfoStats& stats = info.stats();
   util::LogInfo(
       "[Wz] FieldInfo: {} fields ({} linked), {} footholds, {} ladders/ropes, "
-      "{} portals, {} life, {} reactors, {} areas, {} seats in {:.0f} ms.",
+      "{} portals, {} life, {} reactors, {} areas, {} seats, {} tagged "
+      "objects in {:.0f} ms.",
       stats.fields, stats.linked_fields, stats.footholds, stats.ladder_ropes,
       stats.portals, stats.lives, stats.reactors, stats.areas, stats.seats,
-      util::MillisSince(start));
+      stats.tagged_objects, util::MillisSince(start));
   return info;
 }
 
@@ -340,6 +342,20 @@ LevelUpIncentiveInfo LoadLevelUpIncentiveInfo(const WzPackage& etc_wz) {
   return info;
 }
 
+EffectArtInfo LoadEffectArtInfo(
+    const std::vector<std::unique_ptr<WzPackage>>& packages) {
+  EffectArtInfo info = EffectArtInfo::Load(FindPackage(packages, "Effect.wz"));
+  if (info.debuff_obj_count() == 0 && info.obtacle_atom_count() == 0) {
+    util::LogWarn(
+        "[Wz] EffectArtInfo: no DebuffObjEff.img or BasicEff.img/ObtacleAtom "
+        "art, no debuff object or obstacle atom rain can start.");
+    return info;
+  }
+  util::LogInfo("[Wz] EffectArtInfo: {} debuff objects, {} obstacle atoms.",
+                info.debuff_obj_count(), info.obtacle_atom_count());
+  return info;
+}
+
 QuestInfo LoadQuestInfo(const WzPackage& package) {
   const auto start = std::chrono::steady_clock::now();
   QuestInfo info = QuestInfo::Load(package);
@@ -444,7 +460,8 @@ GameData::GameData(const WzConfig& config)
       rune_stone_info_(LoadRuneStoneInfo(RequirePackage(packages_, "Etc.wz"))),
       elite_mob_info_(LoadEliteMobInfo(packages_)),
       level_up_incentive_info_(
-          LoadLevelUpIncentiveInfo(RequirePackage(packages_, "Etc.wz"))) {
+          LoadLevelUpIncentiveInfo(RequirePackage(packages_, "Etc.wz"))),
+      effect_art_info_(LoadEffectArtInfo(packages_)) {
   g_game_data = this;
 }
 

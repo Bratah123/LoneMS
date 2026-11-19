@@ -61,6 +61,9 @@ InstanceLivesRow* InstanceLives::FindOrAddRow(
 }
 
 int32_t InstanceLives::Deaths(const uint32_t character_id) const {
+  if (config_.pool == LivesPool::kShared) {
+    return shared_deaths_;
+  }
   const InstanceLivesRow* row = FindRow(character_id);
   return row == nullptr ? 0 : row->deaths;
 }
@@ -75,6 +78,10 @@ bool InstanceLives::IsOutOfLives(const uint32_t character_id) const {
 
 bool InstanceLives::AddDeath(const uint32_t character_id,
                              const std::span<const uint32_t> members) {
+  if (config_.pool == LivesPool::kShared) {
+    shared_deaths_ = std::min(shared_deaths_ + 1, config_.count);
+    return true;
+  }
   InstanceLivesRow* row = FindOrAddRow(character_id, members);
   if (row == nullptr) {
     return false;
