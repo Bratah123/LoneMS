@@ -161,7 +161,7 @@ OutPacket SetField(const lonems::user::User& user, const uint8_t channel_id,
   EncodeClientOptions(packet, user);
   packet.Encode4(channel_id);
   packet.Encode1(user.dev() ? 1 : 0);
-  packet.Encode4(user.old_driver_id());
+  packet.Encode4(target.old_driver_id);
   packet.Encode1(user.field_key());
   packet.Encode4(kUnknownSetField6);
   const bool character_data = !user.character_data_sent();

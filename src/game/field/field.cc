@@ -35,6 +35,7 @@
 #include "game/constants/reward_constants.h"
 #include "game/constants/skill_constants.h"
 #include "game/constants/soul_weapon_constants.h"
+#include "game/evolving/evolving_system.h"
 #include "game/familiar/familiar.h"
 #include "game/field/field_config.h"
 #include "game/field/field_data.h"
@@ -80,6 +81,7 @@
 #include "net/packets/pet/pet_packet.h"
 #include "net/packets/skill_pet/skill_pet_packet.h"
 #include "net/packets/stage/stage_packet.h"
+#include "net/packets/user/follow_character_packet.h"
 #include "net/packets/user/user_packet.h"
 #include "net/packets/user/user_remote_packet.h"
 #include "net/packets/wvs_context/message_packet.h"
@@ -112,7 +114,7 @@ constexpr int32_t kMobControlPrioritySlack = 30;
 constexpr int32_t kLiveMobHpTagMinimum = 1;
 
 int32_t LiveMobHpTagMinimum(const int32_t template_id) {
-  const auto rule = std::ranges::find_if(
+  const auto* const rule = std::ranges::find_if(
       constants::kMobHpTagRules, [&](const constants::MobHpTagRule& entry) {
         return template_id >= entry.first_template &&
                template_id <= entry.last_template;
@@ -126,8 +128,8 @@ int32_t LiveMobHpTagMinimum(const int32_t template_id) {
 net::OutPacket MakeLiveMobHpTagPacket(const mob::Mob& mob) {
   return net::packets::field::FieldEffectMobHpTag(
       net::packets::mob_pool::MobHpTagOf(
-          mob, std::max(mob.client_hp(),
-                        LiveMobHpTagMinimum(mob.template_id()))));
+          mob,
+          std::max(mob.client_hp(), LiveMobHpTagMinimum(mob.template_id()))));
 }
 
 bool IsHeldByReviveWait(const mob::MobDamageSource source) {
@@ -564,8 +566,9 @@ void Field::AddUser(user::User& user, TransferTarget target,
     user.socket().SendPacket(
         net::packets::npc_pool::ImitatedNpcData(data->imitated_npcs));
   }
-  user.socket().SendPacket(net::packets::field::SetQuickMoveInfo(
-      QuickMoveInfosFor(*field_template_, util::NowUnixMillis())));
+  user.socket().SendPacket(
+      net::packets::field::SetQuickMoveInfo(QuickMoveInfosFor(
+          *field_template_, key().instance, util::NowUnixMillis())));
   SendMirrorDungeonList(user, field_id());
   mob_pool_.SendEnterField(user);
   SendNewestMobHpTag(user, now);
@@ -654,10 +657,12 @@ void Field::AddUser(user::User& user, TransferTarget target,
 
 void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
   const MobActionScope scope(*this, now);
-  ReleaseVampDeath(user.character_id(), now);
-  mini_room_pool_.OnUserLeave(user);
-  // The pool drops the pointer first, so a throw below never leaves it behind
-  user_pool_.Erase(user);
+  {
+    const util::ScopeExit erase([&] { user_pool_.Erase(user); });
+    StopFollowing(user);
+    ReleaseVampDeath(user.character_id(), now);
+    mini_room_pool_.OnUserLeave(user);
+  }
   debuff_obj_pool_.RemoveUser(user.character_id());
   if (user_pool_.empty()) {
     empty_since_ = now;
@@ -886,6 +891,11 @@ void Field::Update(const FieldClock::time_point now) {
     }
     const int64_t unix_now = util::NowUnixMillis();
     for (user::User* user : user_pool_.users()) {
+      if ((user->follow().phase == FollowPhase::kRequesting ||
+           user->follow().phase == FollowPhase::kAwaitingPortal) &&
+          now >= user->follow().expires) {
+        StopFollowing(*user);
+      }
       user->UpdateQuestTimers(unix_now);
       user->UpdateTemporaryStats(now);
       user->UpdateSkillObjects(now);
@@ -1059,7 +1069,7 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
                      user.character_id(), target.mob_id);
       continue;
     }
-    if (!mob->mob_template().IsRefImgMobId(target.template_id)) {
+    if (!mob->IsRefImgMobId(target.template_id)) {
       util::LogWarn("[Field {}] {} attack refused: mob {} is {}, sent {}",
                     field_id(), user.character_id(), target.mob_id,
                     mob->template_id(), target.template_id);
@@ -1850,9 +1860,10 @@ void Field::GiveMobExp(const wz::MobTemplate& mob_template,
     }
   }
   std::array<reward::ExpShare, constants::kMaxExpSharers> shares{};
-  const size_t share_count =
-      reward::DistributeMobExp(mob_exp, max_hp, mob_template.level(),
-                               std::span(sharers).first(count), shares);
+  const size_t share_count = reward::DistributeMobExp(
+      mob_exp, max_hp, mob_template.level(), std::span(sharers).first(count),
+      shares,
+      reward_modifiers_ == nullptr ? 0 : reward_modifiers_->party_exp_rate);
   character::NonCombatStatExp charisma{};
   charisma[character::NonCombatStatIndex(character::cs::kCharismaExp)] =
       std::max(mob_template.charisma_exp(), 0);
@@ -1930,8 +1941,7 @@ std::optional<ObjectId> Field::SpawnMob(const int32_t template_id,
   return id;
 }
 
-size_t Field::SpawnSummons(const ObjectId caster,
-                           const mob::MobSkillPlan& plan,
+size_t Field::SpawnSummons(const ObjectId caster, const mob::MobSkillPlan& plan,
                            const std::span<ObjectId> spawned_ids) {
   // summonEffect >= 0 is an Effect/Summon.img effect CMob::Init plays
   const mob::MobAppearType appear =
@@ -1959,9 +1969,9 @@ size_t Field::SpawnSummons(const ObjectId caster,
       }
     }
     if (!floor) {
-      util::LogDebug("[Field {}] summon {} of mob {} has no floor at x {} or {}",
-                     field_id(), summon.template_id, caster, summon.x,
-                     summon.fallback_x);
+      util::LogDebug(
+          "[Field {}] summon {} of mob {} has no floor at x {} or {}",
+          field_id(), summon.template_id, caster, summon.x, summon.fallback_x);
       continue;
     }
     const ObjectId id = mob_pool_.SpawnSummoned(
@@ -2011,12 +2021,11 @@ void Field::SleepForExchangeSummons(const ObjectId caster,
   if (!was_sleeping) {
     ++exchange_sleepers_;
   }
-  mob::MobTemporaryStatEntry sleep{
-      .stat = mob::MobStatFlag::kExchangeAttack,
-      .value = 0,
-      .reason = 0,
-      .expire = mob::kIndefiniteMobStatExpiry,
-      .extra = {}};
+  mob::MobTemporaryStatEntry sleep{.stat = mob::MobStatFlag::kExchangeAttack,
+                                   .value = 0,
+                                   .reason = 0,
+                                   .expire = mob::kIndefiniteMobStatExpiry,
+                                   .extra = {}};
   sleep.extra[0] = mob::kExchangeAttackSleeping;
   static_cast<void>(SetMobTemporaryStat(caster, std::span(&sleep, 1), now));
 }
@@ -2674,7 +2683,8 @@ bool Field::CheckClientTickHit(user::User& user, const combat::HitRequest& hit,
   if (IsMobAreaTickSource(hit.tick_source)) {
     return CheckMobAreaTickHit(user, hit, now);
   }
-  if (hit.tick_source != std::to_underlying(combat::ClientTickSource::kPoison)) {
+  if (hit.tick_source !=
+      std::to_underlying(combat::ClientTickSource::kPoison)) {
     util::LogDebug("[Field {}] {} tick damage {} from source {}", field_id(),
                    user.character_id(), hit.damage, hit.tick_source);
     return true;
@@ -2715,8 +2725,8 @@ bool Field::CheckMobAreaTickHit(const user::User& user,
   const int32_t level = MobAreaTickLevel(hit);
   const wz::MobSkillLevelData* data =
       wz::SkillInfo::Get().GetMobSkillLevelData(skill, level);
-  if (data == nullptr || mob::GetMobSkillFamily(skill) !=
-                             mob::MobSkillFamily::kAreaPoison) {
+  if (data == nullptr ||
+      mob::GetMobSkillFamily(skill) != mob::MobSkillFamily::kAreaPoison) {
     util::LogWarn("[Field {}] {} area tick of {} names mob skill {} level {}",
                   field_id(), user.character_id(), hit.damage, skill, level);
     return false;
@@ -2731,8 +2741,8 @@ bool Field::CheckMobAreaTickHit(const user::User& user,
         field_id(), user.character_id(), hit.damage, skill, level, at.x, at.y);
     return false;
   }
-  const int64_t bound = MobAreaTickBound(
-      *data, user.character_data().character_stat().max_hp);
+  const int64_t bound =
+      MobAreaTickBound(*data, user.character_data().character_stat().max_hp);
   if (hit.damage > bound) {
     util::LogWarn(
         "[Field {}] {} area tick of {} above {} (mob skill {} level {})",
@@ -2767,11 +2777,10 @@ combat::MobHitLoss Field::ClientTickLoss(const user::User& user,
           user.character_id(),
           skill::SkillIdValue(skill::SkillId::kDual5MirroredTarget)) != nullptr;
   return combat::ClientTickHitLoss(
-      combat::ClientTickUser{
-          .job = user.character_data().character_stat().job,
-          .temporary = &user.temporary_stats(),
-          .skills = &skills,
-          .mirrored_target_out = mirrored_target_out},
+      combat::ClientTickUser{.job = user.character_data().character_stat().job,
+                             .temporary = &user.temporary_stats(),
+                             .skills = &skills,
+                             .mirrored_target_out = mirrored_target_out},
       hit.damage);
 }
 
@@ -2982,8 +2991,8 @@ void Field::UpdateVampDeathBindings(const FieldClock::time_point now) {
     }
     if (user::User* user = user_pool_.Find(binding.character_id);
         user != nullptr && !user->dead()) {
-      util::LogDebug("[Field {}] VampDeath of mob {} ran out on {}",
-                     field_id(), binding.caster, binding.character_id);
+      util::LogDebug("[Field {}] VampDeath of mob {} ran out on {}", field_id(),
+                     binding.caster, binding.character_id);
       user->IncHp(-user->character_data().character_stat().hp);
     }
   }
@@ -3324,10 +3333,13 @@ void Field::OnUserDied(user::User& user) {
 
 TransferTarget Field::DeathReturnTarget(const user::User& user) const {
   const int32_t return_field = field_template_->return_map();
-  if (instance_ != nullptr && RespawnsInRoom(user)) {
+  const bool current_field =
+      field_template_->revive_cur_field() != 0 &&
+      (instance_ == nullptr || instance_->lives() == nullptr);
+  if (current_field || (instance_ != nullptr && RespawnsInRoom(user))) {
     return TransferTarget{
         .field_id = field_id(),
-        .instance = instance_->id(),
+        .instance = instance_ != nullptr ? instance_->id() : kSharedInstance,
         .portal = static_cast<uint8_t>(FirstStartPoint(*field_template_)),
         .spawn_position = std::nullopt,
         .revive = true,
@@ -3459,11 +3471,12 @@ size_t Field::DropRewards(const wz::MobTemplate& mob, const int16_t x,
   }
   bonus.drop_r += mob_drop_r;
   reward::RewardRollList rolls;
-  reward::Roll(
-      *rewards, mob,
+  reward::RewardRates rates =
       reward::MakeRewardRates(server::GetServerSettings().drop_rate,
-                              server::GetServerSettings().meso_rate, bonus),
-      std::span(quests).first(quest_count), rng, rolls);
+                              server::GetServerSettings().meso_rate, bonus);
+  rates.field = reward_modifiers_;
+  reward::Roll(*rewards, mob, rates, std::span(quests).first(quest_count), rng,
+               rolls);
   const int64_t now_millis = util::NowUnixMillis();
   const auto count = static_cast<int32_t>(rolls.size);
   constexpr size_t kMaxBatchedViewers = 32;
@@ -3495,12 +3508,16 @@ size_t Field::DropRewards(const wz::MobTemplate& mob, const int16_t x,
     if (roll.item_id != 0) {
       std::expected<item::ItemSlot, item::ItemCreateError> created =
           item::CreateItem(
-              item::ItemGrant{.item_id = roll.item_id,
-                              .count = roll.count,
-                              .source = item::ItemSource::kMobDrop,
-                              .period_millis = 0,
-                              .variance = item::ItemVariance::kNormal,
-                              .potential = item::ItemPotential::kDropRoll},
+              item::ItemGrant{
+                  .item_id = roll.item_id,
+                  .count = roll.count,
+                  .source = item::ItemSource::kMobDrop,
+                  .period_millis = 0,
+                  .variance = item::ItemVariance::kNormal,
+                  .potential = reward_modifiers_ != nullptr &&
+                                       reward_modifiers_->guaranteed_potential
+                                   ? item::ItemPotential::kGuaranteedDropRoll
+                                   : item::ItemPotential::kDropRoll},
               now_millis, rng);
       if (!created) {
         util::LogError("[Field {}] Mob {} reward {} x{} not created: {}",
@@ -3510,6 +3527,11 @@ size_t Field::DropRewards(const wz::MobTemplate& mob, const int16_t x,
       }
       drop.item = std::move(*created);
       drop.period_minutes = roll.period_minutes;
+      drop.share_with_party =
+          runs_party_quest() &&
+          std::ranges::contains(
+              instance_->party_quest()->definition().shared_pickups,
+              roll.item_id);
     } else {
       drop.meso = roll.meso;
     }
@@ -3825,6 +3847,10 @@ std::optional<ObjectId> Field::DropItemFromMob(
   Drop drop;
   drop.item = std::move(*created);
   drop.period_minutes = period_minutes;
+  drop.share_with_party =
+      runs_party_quest() &&
+      std::ranges::contains(
+          instance_->party_quest()->definition().shared_pickups, item_id);
   return SpawnMobDrop(user, mob_id, std::move(drop), now);
 }
 
@@ -3959,8 +3985,8 @@ void Field::UpdateTimedReactors(const FieldClock::time_point now) {
     return;
   }
   for (const ReactorHitResult& hit : std::span(timed).first(count)) {
-    instance_->DeliverEncounterReactorChange(
-        MakeInstanceReactorChanged(hit, 0), now);
+    instance_->DeliverEncounterReactorChange(MakeInstanceReactorChanged(hit, 0),
+                                             now);
   }
 }
 
@@ -4188,6 +4214,16 @@ std::optional<int32_t> Field::CollectDrop(
     return std::nullopt;
   }
   const int32_t item_id = item::Base(*drop.item).item_id;
+  if (evolving::IsCoreItem(item_id)) {
+    const auto* bundle = std::get_if<item::ItemSlotBundle>(&*drop.item);
+    if (bundle != nullptr && user.GainCore(item_id, bundle->number)) {
+      remove();
+    }
+    if (by_user) {
+      user.ApplyInventoryChange({}, true);
+    }
+    return std::nullopt;
+  }
   // A card is recorded, never carried, so a full bag can still collect it
   if (item::IsMonsterCard(item_id)) {
     if (user.PickUpMonsterCard(item_id, by_user)) {
@@ -4220,9 +4256,41 @@ std::optional<int32_t> Field::CollectDrop(
     }
     return std::nullopt;
   }
+  const bool share = drop.share_with_party;
+  const auto viewers = drop.visible_to;
+  const size_t viewer_count = drop.visible_count;
   remove();
   user.ApplyPickUp(*plan, item, by_user);
+  if (share) {
+    SharePartyQuestDrop(user, item, std::span(viewers).first(viewer_count));
+  }
   return std::nullopt;
+}
+
+void Field::SharePartyQuestDrop(const user::User& picker,
+                                const item::ItemSlot& item,
+                                const std::span<const uint32_t> viewers) const {
+  const world::party::PartyMembers& party = picker.party_members();
+  if (!runs_party_quest() || party.party_id == 0 ||
+      party.party_id != instance_->party_quest()->party_id() ||
+      !instance_->IsMember(picker.character_id())) {
+    return;
+  }
+  for (const uint32_t id : party.character_ids) {
+    if (id == 0 || id == picker.character_id() ||
+        (!viewers.empty() && !std::ranges::contains(viewers, id)) ||
+        !instance_->IsMember(id)) {
+      continue;
+    }
+    user::User* member = user_pool_.Find(id);
+    if (member == nullptr || member->dead() ||
+        member->party_members().party_id != party.party_id) {
+      continue;
+    }
+    if (const auto plan = member->PlanPickUp(item)) {
+      member->ApplyPickUp(*plan, item, false);
+    }
+  }
 }
 
 bool Field::PickUpPartyMoney(user::User& user, const int32_t meso,
@@ -4296,8 +4364,20 @@ void Field::OnUserMove(user::User& user,
                                     .move_action = last->move_action});
   }
   static_cast<void>(user.TakeRemoteRelay(FieldClock::now(), true));
+  const auto remote_path = raw_path.first(path.size_without_trailer());
   user_pool_.BroadcastCoalesced(
-      net::packets::user_pool::UserMove(user.character_id(), raw_path), &user);
+      net::packets::user_pool::UserMove(user.character_id(), remote_path),
+      &user);
+  if (user.follow().phase == FollowPhase::kDriver) {
+    user::User& passenger = *user.follow().peer;
+    user_pool_.BroadcastCoalesced(net::packets::user_pool::UserMove(
+                                      passenger.character_id(), remote_path),
+                                  &passenger);
+    const net::ClientSocket::SendBatch batch(passenger.socket());
+    user_pool_.FlushBroadcasts();
+    passenger.socket().SendPacket(
+        net::packets::user::UserPassiveMove(raw_path));
+  }
 }
 
 void Field::OnMobMove(const user::User& controller,
@@ -4571,8 +4651,8 @@ void Field::QueueMobTeleport(const mob::Mob& caster,
     return;
   }
   const int32_t action = mob::GetMobSkillEntryAction(skills[cast.slot.index]);
-  const int32_t hold_ms = std::max(
-      caster.mob_template().skill_action_duration(action), 0);
+  const int32_t hold_ms =
+      std::max(caster.mob_template().skill_action_duration(action), 0);
   const mob::PendingMobTeleport pending{
       .mob_id = caster.object_id(),
       .skill = cast.slot.skill,
@@ -4607,10 +4687,10 @@ mob::MobTeleportBounds Field::MobTeleportBoundsOfField() const {
   mob::MobTeleportBounds bounds{.left = std::numeric_limits<int32_t>::max(),
                                 .right = std::numeric_limits<int32_t>::min()};
   for (const wz::StaticFoothold& foothold : footholds) {
-    bounds.left = std::min({bounds.left, int32_t{foothold.x1},
-                            int32_t{foothold.x2}});
-    bounds.right = std::max({bounds.right, int32_t{foothold.x1},
-                             int32_t{foothold.x2}});
+    bounds.left =
+        std::min({bounds.left, int32_t{foothold.x1}, int32_t{foothold.x2}});
+    bounds.right =
+        std::max({bounds.right, int32_t{foothold.x1}, int32_t{foothold.x2}});
   }
   return bounds;
 }
@@ -4673,9 +4753,9 @@ void Field::ApplyMobTeleport(const mob::PendingMobTeleport& pending) {
   if (!x || !y) {
     return;
   }
-  const int32_t clamped_x =
-      bounds.left <= bounds.right ? std::clamp(*x, bounds.left, bounds.right)
-                                  : *x;
+  const int32_t clamped_x = bounds.left <= bounds.right
+                                ? std::clamp(*x, bounds.left, bounds.right)
+                                : *x;
   if (!std::in_range<int16_t>(clamped_x) || !std::in_range<int16_t>(*y)) {
     return;
   }
@@ -4762,9 +4842,8 @@ bool Field::CreateMobAreaPoison(const mob::Mob& caster,
       caster.object_id(), cast.slot.skill, cast.slot.level, data,
       FieldPoint{.x = cast.x, .y = cast.y}, facing_left, now, user_pool_);
   if (area == nullptr) {
-    util::LogWarn("[Field {}] mob {} cast {} level {} with no area",
-                  field_id(), caster.object_id(), cast.slot.skill,
-                  cast.slot.level);
+    util::LogWarn("[Field {}] mob {} cast {} level {} with no area", field_id(),
+                  caster.object_id(), cast.slot.skill, cast.slot.level);
     return false;
   }
   return true;
@@ -4845,8 +4924,7 @@ int64_t Field::HealMob(const ObjectId mob_id, const int64_t amount,
       }
     }
   } else if (mob->hp_percent() != percent_before) {
-    user_pool_.Broadcast(net::packets::mob_pool::MobHpIndicator(*mob),
-                         nullptr);
+    user_pool_.Broadcast(net::packets::mob_pool::MobHpIndicator(*mob), nullptr);
   }
   RefreshMobHpBandBuffStage(*mob, now);
   mob = mob_pool_.Find(mob_id);
@@ -4883,8 +4961,8 @@ void Field::QueueMobHpTagOnEnter(const mob::Mob& mob,
   if (mob.mob_template().hp_tag_color() == 0 || mob.dead()) {
     return;
   }
-  pending_mob_hp_tag_ = PendingMobHpTag{
-      .mob_id = mob.object_id(), .at = std::max(now, mob.active_at())};
+  pending_mob_hp_tag_ = PendingMobHpTag{.mob_id = mob.object_id(),
+                                        .at = std::max(now, mob.active_at())};
   newest_hp_tag_mob_ = mob.object_id();
 }
 
@@ -5688,6 +5766,7 @@ std::optional<TransferTarget> Field::OnUserTransferFieldRequest(
   }
   TransferTarget target;
   target.field_id = portal->target_field;
+  target.follow_portal = portal;
   if (instance_ != nullptr && instance_->Contains(portal->target_field)) {
     target.instance = instance_->id();
   }

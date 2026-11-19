@@ -141,8 +141,8 @@ struct EntrustedShop {
   std::vector<EntrustedShopChat> chat;
 };
 
-using MiniRoomDetail =
-    std::variant<TradingRoom, PersonalShop, EntrustedShop, OmokRoom>;
+using MiniRoomDetail = std::variant<TradingRoom, PersonalShop, EntrustedShop,
+                                    OmokRoom, MemoryGameRoom>;
 
 // An open CStoreBankDlg: the closed store loaded at Fredrick
 struct StoreBankSession {
@@ -195,7 +195,13 @@ class MiniRoom {
     return type_ == MiniRoomType::kPersonalShop ||
            type_ == MiniRoomType::kEntrustedShop;
   }
-  [[nodiscard]] bool IsMiniGame() const { return type_ == MiniRoomType::kOmok; }
+  [[nodiscard]] bool IsMiniGame() const { return mini_game() != nullptr; }
+  [[nodiscard]] int32_t game_id() const { return std::to_underlying(type_); }
+  [[nodiscard]] MiniGameRoom* mini_game();
+  [[nodiscard]] const MiniGameRoom* mini_game() const;
+  [[nodiscard]] MemoryGameRoom* memory_game() {
+    return std::get_if<MemoryGameRoom>(&detail_);
+  }
   [[nodiscard]] bool game_on() const;
   [[nodiscard]] OmokRoom* omok_room() {
     return std::get_if<OmokRoom>(&detail_);

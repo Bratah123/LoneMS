@@ -97,6 +97,10 @@ struct MobCapacity {
   int32_t max = 1;
   bool unlimited = false;
 };
+struct MobImageOverride {
+  int32_t template_id = 0;
+  int32_t image_id = 0;
+};
 [[nodiscard]] MobCapacity GetMobCapacity(const wz::FieldTemplate& field);
 [[nodiscard]] int32_t MobCapacityFor(const MobCapacity& capacity,
                                      size_t user_count);
@@ -133,6 +137,10 @@ class MobPool {
   [[nodiscard]] std::span<mob::Mob> mutable_mobs() { return mobs_.objects(); }
   [[nodiscard]] std::span<const MobGen> gens() const { return gens_; }
   [[nodiscard]] const MobCapacity& capacity() const { return capacity_; }
+  void IncreasePopulation(int32_t percent);
+  void set_ref_image_mobs(std::span<const MobImageOverride> images) {
+    ref_image_mobs_ = images;
+  }
 
   // The first user arrived. The field's first call starts the regenStart waits
   void SpawnInitial(FieldClock::time_point now, DayTime day_time,
@@ -240,6 +248,7 @@ class MobPool {
   bool report_all_spawns_ = false;
   bool respawn_ = true;
   mob::ChangeableMobScaler* mob_scaler_ = nullptr;
+  std::span<const MobImageOverride> ref_image_mobs_;
   std::array<int32_t, constants::kMaxRespawnTemplates> respawn_templates_{};
   size_t respawn_template_count_ = 0;
   std::array<SpawnRect, constants::kMaxDisabledSpawnRects> disabled_rects_{};

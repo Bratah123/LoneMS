@@ -28,6 +28,7 @@ namespace lonems::game::field {
 
 using FieldClock = std::chrono::steady_clock;
 
+class Field;
 class FieldInstance;
 class FieldManager;
 struct InstanceMobDied;
@@ -103,6 +104,8 @@ struct PartyQuestDefinition {
   bool leader_only = true;
   bool whole_party = false;
   bool solo = false;
+  bool prepared_entry = false;
+  uint16_t record_daily_quest = 0;
   // A timed record limit, only for a PQuest.img entry with no dailyChallenge
   int32_t record_daily_limit = 0;
   // PQuest.img dailyChallenge: the QR the Dimensional Mirror counts
@@ -114,7 +117,9 @@ struct PartyQuestDefinition {
   bool pull_party = false;
   PartyQuestLeaderLeave leader_leave = PartyQuestLeaderLeave::kContinue;
   bool scale_mobs = false;
+  bool show_clock = true;
   std::vector<int32_t> items;
+  std::vector<int32_t> shared_pickups;
   uint16_t clear_record = 0;
   int32_t member_min = 1;
   int32_t member_max = 1;
@@ -221,6 +226,7 @@ struct PartyQuestStart {
   uint32_t leader_id = 0;
   int32_t mob_level = 1;
   bool charge_daily = true;
+  std::vector<int32_t> options;
 };
 
 enum class PartyQuestPhase : uint8_t {
@@ -260,6 +266,15 @@ class PartyQuestRules {
   PartyQuestRules& operator=(const PartyQuestRules&) = delete;
   PartyQuestRules(PartyQuestRules&&) = delete;
   PartyQuestRules& operator=(PartyQuestRules&&) = delete;
+
+  virtual void Configure(const PartyQuestStart&) {}
+  virtual void PrepareField(Field&) {}
+  [[nodiscard]] virtual int32_t ResolveField(const int32_t field_id) const {
+    return field_id;
+  }
+  virtual void OnUserEntered(const FieldInstance&, user::User&, int32_t) {}
+  virtual void OnAdmitted(const FieldInstance&, user::User&) {}
+  virtual void OnMemberLeaving(user::User&) {}
 
   // Once, before the first member enters
   virtual void OnRunStart(PartyQuestRun& run) { static_cast<void>(run); }
@@ -302,6 +317,9 @@ class PartyQuestRun {
     return *definition_;
   }
   [[nodiscard]] uint32_t party_id() const { return party_id_; }
+  [[nodiscard]] PartyQuestRules* rules() const { return rules_.get(); }
+  void CommitAdmission(const FieldInstance& instance, user::User& user,
+                       std::chrono::system_clock::time_point now) const;
   [[nodiscard]] bool charge_daily() const { return charge_daily_; }
   [[nodiscard]] PartyQuestPhase phase() const { return phase_; }
   // 0-based. -1 before the first member reaches stage 1
@@ -423,23 +441,17 @@ enum class PartyQuestPortalResult : uint8_t {
 
 #define LONEMS_PARTY_QUEST_RULES_CONCAT_INNER(a, b) a##b
 #define LONEMS_PARTY_QUEST_RULES_CONCAT(a, b) \
-  \n LONEMS_PARTY_QUEST_RULES_CONCAT_INNER(a, b)
+  LONEMS_PARTY_QUEST_RULES_CONCAT_INNER(a, b)
 
-#define LONEMS_PARTY_QUEST_RULES_IMPL(counter, Type, event)                    \
-  \n [[maybe_unused]] static const bool                                        \
-  LONEMS_PARTY_QUEST_RULES_CONCAT(    \n kLoneMSPartyQuestRulesRegistered,     \
-                                      counter) = [] {                          \
-    \n ::lonems::game::field::                                                 \
-        RegisterPartyQuestRules(                      \n event,                \
-                                                      &::lonems::game::field:: \
-                                                          MakePartyQuestRules< \
-                                                              Type>,           \
-                                                      #Type);                  \
-    \n return true;                                                            \
-    \n                                                                         \
+#define LONEMS_PARTY_QUEST_RULES_IMPL(counter, Type, event)               \
+  [[maybe_unused]] static const bool LONEMS_PARTY_QUEST_RULES_CONCAT(     \
+      kLoneMSPartyQuestRulesRegistered, counter) = [] {                   \
+    ::lonems::game::field::RegisterPartyQuestRules(                       \
+        event, &::lonems::game::field::MakePartyQuestRules<Type>, #Type); \
+    return true;                                                          \
   }()
 
 #define LONEMS_PARTY_QUEST_RULES(Type, event) \
-  \n LONEMS_PARTY_QUEST_RULES_IMPL(__COUNTER__, Type, event)
+  LONEMS_PARTY_QUEST_RULES_IMPL(__COUNTER__, Type, event)
 
 #endif  // LONEMS_GAME_FIELD_PARTY_QUEST_PARTY_QUEST_H_

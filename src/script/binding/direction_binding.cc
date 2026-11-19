@@ -225,6 +225,12 @@ int AskMonologue(const User& self, const ScriptArgs& args,
 
 }  // namespace
 
+LONEMS_SCRIPT_PROPERTY(User, morph, "number") {
+  return args.Return(ResolveUser(self, args.state())
+                         .temporary_stats()
+                         .GetValue(game::stat::CharacterTemporaryStat::kMorph));
+}
+
 LONEMS_SCRIPT_METHOD(User, setDirectionMode,
                      "(self, set: boolean, delay: number?) -> ()") {
   const bool set = args.OptBool(1, true);

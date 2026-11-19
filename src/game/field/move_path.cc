@@ -245,6 +245,7 @@ void EncodeElem(net::OutPacket& packet, const MovePathElem& elem) {
 }  // namespace
 
 void MovePath::Decode(net::InPacket& packet, const bool with_trailer) {
+  const size_t start_offset = packet.offset();
   encoded_gather_duration_ = packet.Decode4();
   start_x_ = DecodeI16(packet);
   start_y_ = DecodeI16(packet);
@@ -256,6 +257,7 @@ void MovePath::Decode(net::InPacket& packet, const bool with_trailer) {
     elems_[index] = MovePathElem{};
     DecodeElem(packet, elems_[index], index == 0 ? start : elems_[index - 1]);
   }
+  size_without_trailer_ = packet.offset() - start_offset;
   key_pad_state_count_ = 0;
   rect_ = MovePathRect{};
   if (!with_trailer) {

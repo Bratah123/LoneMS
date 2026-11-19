@@ -27,6 +27,7 @@
 #include "game/character/new_character.h"
 #include "game/constants/elite_mob_constants.h"
 #include "game/constants/enchant_constants.h"
+#include "game/evolving/evolving_system.h"
 #include "game/field/field.h"
 #include "game/field/field_data.h"
 #include "game/field/field_instance.h"
@@ -1411,6 +1412,66 @@ LONEMS_COMMAND("endgame", kTester, "",
   }
 }
 
+LONEMS_COMMAND("core", kTester, "<core id> [count]",
+               "Adds cores to your Evolution System storage.") {
+  const auto args = context.args();
+  const auto id = args.size() == 1 || args.size() == 2
+                      ? ParseNumber<int32_t>(args[0])
+                      : std::nullopt;
+  const auto count =
+      args.size() == 2 ? ParseNumber<int32_t>(args[1]) : std::optional(1);
+  if (!id || !count || *count <= 0 || !game::evolving::IsCoreItem(*id)) {
+    context.Reply("Usage: {}core <core id> [count]", kCommandPrefix);
+    return;
+  }
+  if (context.user().GainCore(*id, *count)) {
+    context.Reply("Added {} of core {}.", *count, *id);
+  }
+}
+
+LONEMS_COMMAND("cores", kTester, "",
+               "Lists your core circuit and storage slots.") {
+  const auto& cores = context.user().character_data().records().cores;
+  for (const auto type : {game::evolving::SlotType::kCircuit,
+                          game::evolving::SlotType::kInventory}) {
+    std::string slots;
+    for (const game::character::Core& core : cores) {
+      if (core.slot_type == std::to_underlying(type)) {
+        slots +=
+            std::format(" [{}]{}x{}", core.slot, core.core_id, core.left_count);
+      }
+    }
+    context.ReplyWrapped(
+        ReplyStyle::kText,
+        std::format(
+            "{}:{}",
+            type == game::evolving::SlotType::kCircuit ? "Circuit" : "Storage",
+            slots.empty() ? " empty" : slots));
+  }
+}
+
+LONEMS_COMMAND("evolving", kTester, "reset",
+               "Resets your Evolution System entries for today.") {
+  const auto args = context.args();
+  user::User& user = context.user();
+  if (args.size() != 1 || args[0] != "reset") {
+    context.Reply("Usage: {}evolving reset", kCommandPrefix);
+    return;
+  }
+  const auto* field = user.field();
+  const auto definition =
+      field != nullptr
+          ? field->script_engine().FindPartyQuest("evolving_system")
+          : nullptr;
+  if (!definition) {
+    context.Reply("The Evolution System event is unavailable.");
+    return;
+  }
+  game::field::SetPartyQuestDailyCount(user, *definition, 0,
+                                       std::chrono::system_clock::now());
+  context.Reply("Today's Evolution System entry count is now zero.");
+}
+
 LONEMS_COMMAND("card", kTester, "<card item id>",
                "Records a monster card as if you picked it up.") {
   const std::span<const std::string_view> args = context.args();
@@ -2291,7 +2352,12 @@ LONEMS_COMMAND("instance", kTester,
                                ? field->field_id()
                                : instance->entry_field_id();
     if (!instance->AddMember(user.character_id())) {
-      context.Reply("Instance {} is full.", instance->id());
+      const auto* run = instance->party_quest();
+      if (run != nullptr && run->definition().prepared_entry) {
+        context.Reply("This event admits players through its entrance.");
+      } else {
+        context.Reply("Instance {} is full.", instance->id());
+      }
       return;
     }
     if (current != nullptr && current != instance) {

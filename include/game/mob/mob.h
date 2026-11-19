@@ -287,6 +287,9 @@ class Mob {
   [[nodiscard]] uint32_t object_id() const { return object_id_; }
   void set_object_id(uint32_t object_id) { object_id_ = object_id; }
   [[nodiscard]] int32_t template_id() const;
+  [[nodiscard]] bool IsRefImgMobId(int32_t id) const;
+  [[nodiscard]] int32_t ref_image_mob_id() const { return ref_image_mob_id_; }
+  void set_ref_image_mob_id(int32_t id) { ref_image_mob_id_ = id; }
   [[nodiscard]] const wz::MobTemplate& mob_template() const {
     return *template_;
   }

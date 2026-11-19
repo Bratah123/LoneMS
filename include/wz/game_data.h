@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "wz/android_info.h"
+#include "wz/core_info.h"
 #include "wz/effect_art_info.h"
 #include "wz/elite_mob_info.h"
 #include "wz/familiar_info.h"
@@ -70,6 +71,7 @@ class GameData {
     return mob_zone_info_;
   }
   [[nodiscard]] const ItemInfo& item_info() const { return item_info_; }
+  [[nodiscard]] const CoreInfo& core_info() const { return core_info_; }
   [[nodiscard]] const ItemOptionInfo& item_option_info() const {
     return item_option_info_;
   }
@@ -129,6 +131,7 @@ class GameData {
   MobInfo mob_info_;
   MobZoneInfo mob_zone_info_;
   ItemInfo item_info_;
+  CoreInfo core_info_;
   ItemOptionInfo item_option_info_;
   StringInfo string_info_;
   NpcInfo npc_info_;

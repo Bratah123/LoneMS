@@ -119,12 +119,8 @@ OutPacket AndroidMachineHeartAlert() {
 
 OutPacket EvolvingSystemWithName(const EvolvingSystemWithNameCode code,
                                  const std::string_view name) {
-  constexpr uint8_t kKeepExclRequest = 0;
-  OutPacket packet = Message(MessageType::kEvolvingSystemWithName);
-  packet.Encode1(kKeepExclRequest);
-  packet.Encode1(std::to_underlying(code));
-  packet.EncodeStr(name);
-  return packet;
+  return evolving::EntryMessage(static_cast<evolving::MessageCode>(code), false,
+                                name);
 }
 
 OutPacket DropPickUpBundle(const int32_t item_id, const int32_t count) {

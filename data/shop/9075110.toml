@@ -1,0 +1,92 @@
+npc = [9075110]
+
+[[tab]]
+name = "equip_2"
+items = [
+  { item = 1352203, token_item = 4310060, token_price = 400 },  # Virtues Medal
+  { item = 1352213, token_item = 4310060, token_price = 400 },  # Sacred Rosary
+  { item = 1352223, token_item = 4310060, token_price = 400 },  # Berserk Chain
+  { item = 1352233, token_item = 4310060, token_price = 400 },  # Rusty Book <Epode>
+  { item = 1352243, token_item = 4310060, token_price = 400 },  # Metallic Blue Book <Epode>
+  { item = 1352253, token_item = 4310060, token_price = 400 },  # White Gold Book <Epode>
+  { item = 1352263, token_item = 4310060, token_price = 400 },  # Blasted Feather
+  { item = 1352273, token_item = 4310060, token_price = 400 },  # True Shot
+  { item = 1352283, token_item = 4310060, token_price = 400 },  # Slashing Shadow
+  { item = 1352293, token_item = 4310060, token_price = 400 },  # Death Sender Charm
+  { item = 1352813, token_item = 4310060, token_price = 400 },  # Mother Nature Whisper
+  { item = 1352903, token_item = 4310060, token_price = 400 },  # Wrist Armor
+  { item = 1352913, token_item = 4310060, token_price = 400 },  # Falcon Eye
+  { item = 1352923, token_item = 4310060, token_price = 400 },  # Center Fire Bomb
+  { item = 1352933, token_item = 4310060, token_price = 400 },  # Dragon Mass
+  { item = 1352943, token_item = 4310060, token_price = 400 },  # Dragon Master's Legacy
+  { item = 1352953, token_item = 4310060, token_price = 400 },  # Maximizer Ball
+  { item = 1352963, token_item = 4310060, token_price = 400 },  # Wild Heron
+  { item = 1352973, token_item = 4310060, token_price = 400 },  # Ereve Brilliance
+]
+
+[[tab]]
+name = "use"
+items = [
+  { item = 2431789, token_item = 4310060, token_price = 30 },  # Mastery Book 20
+  { item = 2431790, token_item = 4310060, token_price = 50 },  # Mastery Book 30
+  { item = 4001832, quantity = 100, max_per_slot = 327, token_item = 4310060, token_price = 5 },  # Spell Trace
+]
+
+[[tab]]
+name = "core"
+items = [
+  { item = 3600000, token_item = 4310060, token_price = 3 },  # Monster Level Core +3
+  { item = 3600100, token_item = 4310060, token_price = 3 },  # Monster HP X1.2
+  { item = 3600200, token_item = 4310060, token_price = 3 },  # Monster Population +20%
+  { item = 3601000, token_item = 4310060, token_price = 5 },  # Monster Skin - Classic
+  { item = 3601001, token_item = 4310060, token_price = 5 },  # Monster Skin - Fairy
+  { item = 3601002, token_item = 4310060, token_price = 5 },  # Monster Skin - Ghost
+  { item = 3601003, token_item = 4310060, token_price = 5 },  # Monster Skin - Animal
+  { item = 3601004, token_item = 4310060, token_price = 5 },  # Monster Skin - Plant
+  { item = 3601005, token_item = 4310060, token_price = 5 },  # Monster Skin - Thief
+  { item = 3601006, token_item = 4310060, token_price = 5 },  # Monster Skin - Giganto
+  { item = 3601100, token_item = 4310060, token_price = 5 },  # BGM - Darkness
+  { item = 3601101, token_item = 4310060, token_price = 5 },  # BGM - Snow Drop
+  { item = 3601102, token_item = 4310060, token_price = 5 },  # BGM - Dancing with the Moon
+  { item = 3601103, token_item = 4310060, token_price = 5 },  # BGM - Wind and Flower
+  { item = 3601104, token_item = 4310060, token_price = 5 },  # BGM - Dream
+  { item = 3601105, token_item = 4310060, token_price = 5 },  # BGM - Cygnus
+  { item = 3601106, token_item = 4310060, token_price = 5 },  # BGM - Rising Star
+  { item = 3601107, token_item = 4310060, token_price = 5 },  # BGM - Opening
+  { item = 3601200, token_item = 4310060, token_price = 5 },  # Map Skin - Empress Road
+  { item = 3601201, token_item = 4310060, token_price = 5 },  # Map Skin - Tranquil Moonlight
+  { item = 3601202, token_item = 4310060, token_price = 5 },  # Map Skin - Elven Forest
+  { item = 3601203, token_item = 4310060, token_price = 5 },  # Map Skin - Desolate Moor
+  { item = 3601204, token_item = 4310060, token_price = 5 },  # Map Skin - Forbidden Time
+  { item = 3601205, token_item = 4310060, token_price = 5 },  # Map Skin - Outer Space
+  { item = 3601206, token_item = 4310060, token_price = 5 },  # Map Skin - Omega Sector
+  { item = 3601207, token_item = 4310060, token_price = 5 },  # Map Skin - Neo City
+  { item = 3602000, token_item = 4310060, token_price = 3 },  # Party EXP +5%
+  { item = 3602100, token_item = 4310060, token_price = 30 },  # Threat Fabrication - Manon
+  { item = 3602101, token_item = 4310060, token_price = 30 },  # Threat Fabrication - Pianus
+  { item = 3602102, token_item = 4310060, token_price = 30 },  # Threat Fabrication - Griffey
+  { item = 3602103, token_item = 4310060, token_price = 30 },  # Threat Fabrication - Broken Auto Security
+  { item = 3602104, token_item = 4310060, token_price = 30 },  # Threat Fabrication - Mihile
+  { item = 3602105, token_item = 4310060, token_price = 30 },  # Threat Fabrication - Oz
+  { item = 3602106, token_item = 4310060, token_price = 30 },  # Threat Fabrication - Irena
+  { item = 3602107, token_item = 4310060, token_price = 30 },  # Threat Fabrication - Eckhart
+  { item = 3602108, token_item = 4310060, token_price = 30 },  # Threat Fabrication - Hawkeye
+  { item = 3603000, token_item = 4310060, token_price = 3 },  # Drop Rate +5%
+  { item = 3603100, token_item = 4310060, token_price = 3 },  # Herb Drop Rate +10%
+  { item = 3603200, token_item = 4310060, token_price = 3 },  # Mineral Drop Rate +10%
+  { item = 3603300, token_item = 4310060, token_price = 3 },  # Rare Equipment Drop
+  { item = 3603400, token_item = 4310060, token_price = 3 },  # Herb Drop - Marjoram
+  { item = 3603500, token_item = 4310060, token_price = 3 },  # Mineral Drop - Bronze Ore
+  { item = 3603600, token_item = 4310060, token_price = 3 },  # Armor Drop - Lv. 100 Warrior
+  { item = 3604000, token_item = 4310060, token_price = 10 },  # Mission Added - Evolution System
+  { item = 3604001, token_item = 4310060, token_price = 10 },  # Mission Added - Accelerator
+  { item = 3604002, token_item = 4310060, token_price = 10 },  # Mission Added - Link 6 Access Error
+  { item = 3604003, token_item = 4310060, token_price = 10 },  # Mission Added - Link 7 Access Error
+  { item = 3604004, token_item = 4310060, token_price = 10 },  # Mission Added - Link 8 Access Error
+  { item = 3604005, token_item = 4310060, token_price = 10 },  # Mission Added - Link 9 Access Error
+  { item = 3604006, token_item = 4310060, token_price = 10 },  # Mission Added - Difficulty Challenge
+  { item = 3604007, token_item = 4310060, token_price = 10 },  # Mission Added - Determine Weakness
+  { item = 3604009, token_item = 4310060, token_price = 10 },  # Mission Added - Energy Distribution
+  { item = 3604010, token_item = 4310060, token_price = 10 },  # Mission Added - Monster Enhancement
+  { item = 3604011, token_item = 4310060, token_price = 600 },  # Mission - Shadow Monster
+]

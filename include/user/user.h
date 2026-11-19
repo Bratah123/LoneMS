@@ -39,7 +39,9 @@
 #include "game/constants/job/evan_constants.h"
 #include "game/constants/mini_room_constants.h"
 #include "game/constants/trunk_constants.h"
+#include "game/evolving/evolving_system.h"
 #include "game/familiar/familiar.h"
+#include "game/field/follow_character.h"
 #include "game/field/pool/open_gate_pool.h"
 #include "game/field/pool/town_portal_pool.h"
 #include "game/inventory/inventory_change.h"
@@ -176,11 +178,9 @@ inline constexpr int32_t kReviveFullHpPercent = 100;
 struct RemoteUserState {
   int32_t name_tag_mark = 0;
   int32_t total_chuc = 0;
-  uint32_t driver_id = 0;
-  uint32_t passenger_id = 0;
-  int32_t unknown_f598 = 0;
-  int32_t unknown_f59c = 0;
-  std::vector<std::pair<int32_t, int32_t>> unknown_f5a4;
+  int32_t vehicle_item_id = 0;
+  uint32_t driver_character_id = 0;
+  std::vector<std::pair<int32_t, uint32_t>> passengers_by_seat;
   int32_t carry_item_effect = 0;
   int32_t active_effect_item = 0;
   int32_t bling_monkey_item = 0;
@@ -221,10 +221,7 @@ struct PortableChairSitRequest {
   int32_t rand_effect = 0;
 };
 
-struct ItemDelta {
-  int32_t item_id = 0;
-  int32_t count = 0;
-};
+using game::inventory::ItemDelta;
 
 // Who asked for a quest act and how
 struct QuestRequest {
@@ -478,12 +475,34 @@ class User : public std::enable_shared_from_this<User> {
     return remote_state_;
   }
 
+  [[nodiscard]] const game::field::FollowCharacterState& follow() const {
+    return follow_;
+  }
+  void set_follow(game::field::FollowCharacterState state) { follow_ = state; }
+  bool TakeFollowRequest(std::chrono::steady_clock::time_point now) {
+    if (now < next_follow_request_) {
+      return false;
+    }
+    // CWvsContext::SendFollowCharacterRequest 0x17002E1 gates requests for 1 s
+    next_follow_request_ = now + std::chrono::seconds(1);
+    return true;
+  }
+  [[nodiscard]] uint32_t driver_id() const {
+    return follow_.phase == game::field::FollowPhase::kPassenger
+               ? follow_.peer->character_id()
+               : game::field::kNoFollowCharacter;
+  }
+  [[nodiscard]] uint32_t passenger_id() const {
+    return follow_.phase == game::field::FollowPhase::kDriver
+               ? follow_.peer->character_id()
+               : game::field::kNoFollowCharacter;
+  }
+
   [[nodiscard]] const std::vector<std::pair<uint32_t, uint32_t>>&
   client_options() const {
     return client_options_;
   }
   [[nodiscard]] bool dev() const { return dev_; }
-  [[nodiscard]] uint32_t old_driver_id() const { return old_driver_id_; }
   [[nodiscard]] bool can_notify_announced_quest() const {
     return can_notify_announced_quest_;
   }
@@ -830,7 +849,15 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] bool TakeReservedTransfer(
       int32_t field_id, std::chrono::steady_clock::time_point now);
 
-  void OnMove(const FieldPosition& position) { position_ = position; }
+  void OnMove(const FieldPosition& position) {
+    if (follow_.phase == game::field::FollowPhase::kPassenger) {
+      return;
+    }
+    position_ = position;
+    if (follow_.phase == game::field::FollowPhase::kDriver) {
+      follow_.peer->position_ = game::field::FollowCharacterPosition(*this);
+    }
+  }
   void OnMovePathRelayed(const game::field::MovePath& path);
   void TakeAttackPosition(int16_t x, int16_t y);
 
@@ -968,6 +995,17 @@ class User : public std::enable_shared_from_this<User> {
   // mStealSkillInfo of the memory skill, 0 erases the pair
   void SetStealSkill(int32_t memory_skill_id, int32_t stolen_skill_id);
 
+  [[nodiscard]] int32_t CoreCount(int32_t id) const;
+  [[nodiscard]] bool HasCircuitCore(int32_t id) const;
+  [[nodiscard]] bool CanGainCore(int32_t id, int32_t count) const;
+  [[nodiscard]] bool GainCore(int32_t id, int32_t count);
+  [[nodiscard]] bool RemoveCore(int32_t id, int32_t count);
+  [[nodiscard]] bool ConsumeCircuitCores(
+      const game::evolving::Circuit& circuit);
+  void MoveCore(game::evolving::CoreSlot src, game::evolving::CoreSlot dst);
+  void SortCores();
+  void ThrowCore(game::evolving::CoreSlot src, uint32_t count);
+
   // CP 253 and the quest bindings. Each answers the client itself
   [[nodiscard]] QuestActOutcome StartQuest(const wz::QuestTemplate& quest,
                                            const QuestRequest& request,
@@ -990,6 +1028,7 @@ class User : public std::enable_shared_from_this<User> {
   void ClearTimedRecords(std::string_view prefix);
   // Completes the quest with no act, sent as LP 58
   void CompleteQuestWithoutAct(uint16_t quest_id);
+  void ResetQuestWithoutAct(uint16_t quest_id);
   // Advances the kill count of every started quest that counts the mob
   void OnMobKilled(int32_t mob_id, int32_t count);
   // CP 449 after its checks: records the entry, then LP 273
@@ -1797,6 +1836,7 @@ class User : public std::enable_shared_from_this<User> {
 
   // Mini room (CMiniRoomBaseDlg). The room lives in the field's pool
   [[nodiscard]] uint32_t mini_room_sn() const { return mini_room_sn_; }
+  void BroadcastAvatarModified(bool coalesced = true) const;
   void set_mini_room_sn(const uint32_t sn) { mini_room_sn_ = sn; }
   [[nodiscard]] game::character::MiniGameRecord MiniGameRecordOf(
       int32_t game_id) const;
@@ -2484,9 +2524,10 @@ class User : public std::enable_shared_from_this<User> {
   UserState state_ = UserState::kEntering;
 
   RemoteUserState remote_state_;
+  game::field::FollowCharacterState follow_;
+  std::chrono::steady_clock::time_point next_follow_request_;
   std::vector<std::pair<uint32_t, uint32_t>> client_options_;
   bool dev_ = false;
-  uint32_t old_driver_id_ = 0;
   bool can_notify_announced_quest_ = true;
   struct QuestTimer {
     uint16_t quest_id = 0;

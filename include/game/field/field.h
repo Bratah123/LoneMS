@@ -10,6 +10,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "game/combat/calc_damage/set_damaged.h"
@@ -209,12 +210,24 @@ class Field {
   [[nodiscard]] const FieldStageState& stage_state() const {
     return stage_state_;
   }
+  void set_field_custom(FieldCustom custom) {
+    stage_state_.custom = std::move(custom);
+  }
 
   // The only entry into a field: sends SetField and the field contents
   void AddUser(user::User& user, TransferTarget target,
                FieldClock::time_point now);
   // The only exit: clears every reference the field has to the user
   void RemoveUser(user::User& user, FieldClock::time_point now);
+  void RequestFollowCharacter(user::User& passenger, uint32_t driver_id,
+                              FieldClock::time_point now) const;
+  void OnSetPassenserResult(user::User& driver, uint32_t passenger_id,
+                            std::optional<FollowCharacterFailure> failure,
+                            FieldClock::time_point now) const;
+  void StopFollowing(user::User& participant) const;
+  void PrepareFollowPortal(user::User& user, const Field& destination,
+                           TransferTarget& target,
+                           FieldClock::time_point now) const;
 
   // The sn of the start point portal nearest to position, else fallback
   [[nodiscard]] int32_t NearestStartPoint(const user::FieldPosition& position,
@@ -543,6 +556,9 @@ class Field {
   [[nodiscard]] const NpcPool& npc_pool() const { return npc_pool_; }
   [[nodiscard]] NpcPool& npc_pool() { return npc_pool_; }
   [[nodiscard]] MobPool& mob_pool() { return mob_pool_; }
+  void set_reward_modifiers(const reward::FieldRewardModifiers& modifiers) {
+    reward_modifiers_ = &modifiers;
+  }
   [[nodiscard]] const MobPool& mob_pool() const { return mob_pool_; }
   [[nodiscard]] const ReactorPool& reactor_pool() const {
     return reactor_pool_;
@@ -629,6 +645,8 @@ class Field {
                        std::span<ObjectId> out) const;
   std::optional<ObjectId> SpawnMobDrop(const user::User& user, ObjectId mob_id,
                                        Drop drop, FieldClock::time_point now);
+  void SharePartyQuestDrop(const user::User& picker, const item::ItemSlot& item,
+                           std::span<const uint32_t> viewers) const;
   // Splits the mesos evenly with the user's party members in this field
   [[nodiscard]] bool PickUpPartyMoney(user::User& user, int32_t meso,
                                       bool by_user);
@@ -803,6 +821,7 @@ class Field {
   UserPool user_pool_;
   NpcPool npc_pool_;
   MobPool mob_pool_;
+  const reward::FieldRewardModifiers* reward_modifiers_ = nullptr;
   DropPool drop_pool_;
   ReactorPool reactor_pool_;
   FieldClock::time_point hazard_refusal_log_after_;

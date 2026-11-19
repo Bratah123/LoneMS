@@ -108,11 +108,15 @@ class MovePath {
   }
   [[nodiscard]] int16_t start_x() const { return start_x_; }
   [[nodiscard]] int16_t start_y() const { return start_y_; }
+  [[nodiscard]] size_t size_without_trailer() const {
+    return size_without_trailer_;
+  }
   // The last element that carries a position, or the start
   [[nodiscard]] const MovePathElem* LastPositioned() const;
 
  private:
   uint32_t encoded_gather_duration_ = 0;
+  size_t size_without_trailer_ = 0;
   int16_t start_x_ = 0;
   int16_t start_y_ = 0;
   int16_t start_vx_ = 0;

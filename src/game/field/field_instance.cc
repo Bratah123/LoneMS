@@ -206,8 +206,7 @@ void FieldInstanceOwner::OnLivesGone(FieldInstance& instance) {
   instance.Finish(FieldInstanceEndReason::kFinished);
 }
 
-void FieldInstance::OnUserDied(const user::User& user,
-                               const int32_t field_id) {
+void FieldInstance::OnUserDied(const user::User& user, const int32_t field_id) {
   const uint32_t character_id = user.character_id();
   if (lives_ && open() && lives_->IsLivesField(field_id) &&
       IsMember(character_id)) {
@@ -326,8 +325,8 @@ void FieldInstance::CheckLivesGone() {
   try {
     owner_->OnLivesGone(*this);
   } catch (const std::exception& error) {
-    util::LogError("[Instance {}] {}: onLivesGone threw: {}", id_,
-                   config_.name, error.what());
+    util::LogError("[Instance {}] {}: onLivesGone threw: {}", id_, config_.name,
+                   error.what());
     Finish(FieldInstanceEndReason::kScriptError);
   }
 }
@@ -346,7 +345,7 @@ FieldInstance::FieldInstance(const InstanceId id, FieldInstanceConfig config,
       created_(now),
       empty_since_(now) {
   if (config_.party_quest != nullptr) {
-    config_.show_clock = true;
+    config_.show_clock = config_.party_quest->show_clock;
     party_quest_ = std::make_unique<PartyQuestRun>(config_.party_quest,
                                                    config_.party_quest_start);
   }
@@ -392,14 +391,17 @@ bool FieldInstance::IsMember(const uint32_t character_id) const {
   return std::ranges::find(members_, character_id) != members_.end();
 }
 
-bool FieldInstance::AddMember(const uint32_t character_id) {
+bool FieldInstance::AddMember(const uint32_t character_id,
+                              const bool prepared_entry) {
   if (!open()) {
     return false;
   }
   if (IsMember(character_id)) {
     return true;
   }
-  if (members_.size() >= kMaxFieldInstanceMembers) {
+  if (members_.size() >= kMaxFieldInstanceMembers ||
+      (party_quest_ && party_quest_->definition().prepared_entry &&
+       !prepared_entry)) {
     return false;
   }
   members_.push_back(character_id);
@@ -469,6 +471,9 @@ Field* FieldInstance::GetField(const int32_t field_id,
   field->mob_pool().set_report_all_spawns(running_encounter() != nullptr);
   if (party_quest_ != nullptr) {
     field->mob_pool().set_mob_scaler(party_quest_->mob_scaler());
+    if (PartyQuestRules* rules = party_quest_->rules()) {
+      rules->PrepareField(*field);
+    }
   }
   if (field_template->reactor_shuffle() != 0 && channel_->rng != nullptr) {
     field->ShuffleReactors(*channel_->rng);
@@ -668,8 +673,7 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
                                  body.reward, now)) {
               refuse(std::format("SetMobHp {}", body.mob_id), body.field_id);
             }
-          } else if constexpr (std::is_same_v<T,
-                                              EncounterReleaseVampDeath>) {
+          } else if constexpr (std::is_same_v<T, EncounterReleaseVampDeath>) {
             static_cast<void>(field->ReleaseVampDeathBindings(now));
           } else if constexpr (std::is_same_v<T, EncounterNpcShow>) {
             const npc::Npc* shown =
@@ -702,9 +706,8 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
             while (removed < kMaxEncounterNpcRemovals) {
               const npc::Npc* npc =
                   field->npc_pool().FindByTemplate(body.template_id);
-              if (npc == nullptr ||
-                  !field->npc_pool().Remove(npc->object_id(),
-                                            field->user_pool())) {
+              if (npc == nullptr || !field->npc_pool().Remove(
+                                        npc->object_id(), field->user_pool())) {
                 break;
               }
               ++removed;

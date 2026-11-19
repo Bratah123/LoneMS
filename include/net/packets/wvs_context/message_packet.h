@@ -3,9 +3,11 @@
 
 #include <cstdint>
 #include <string_view>
+#include <utility>
 
 #include "game/character/character_stat.h"
 #include "net/packet.h"
+#include "net/packets/wvs_context/evolving_packet.h"
 
 namespace lonems::net::packets::message {
 
@@ -119,8 +121,10 @@ enum class DropPickUpMessageType : int8_t {
 };
 
 enum class EvolvingSystemWithNameCode : uint8_t {
-  kEntryLimitToday = 14,
-  kWorkingOnSomethingElse = 18,
+  kEntryLimitToday =
+      std::to_underlying(evolving::MessageCode::kEnterFailMemberDayLimit),
+  kWorkingOnSomethingElse =
+      std::to_underlying(evolving::MessageCode::kEnterFailMemberBusy),
 };
 
 [[nodiscard]] OutPacket EvolvingSystemWithName(EvolvingSystemWithNameCode code,

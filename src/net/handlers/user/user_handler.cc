@@ -14,17 +14,19 @@ namespace lonems::server {
 // CUserLocal::SendMoveRequest, KMST CP 174 layout. Not live verified
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserMove) {
   game::field::Field* field = client.field();
-  if (field == nullptr) {
+  if (field == nullptr ||
+      client.follow().phase == game::field::FollowPhase::kPassenger) {
     return;
   }
-  [[maybe_unused]] const uint8_t field_key = packet.Decode1();
+  const uint8_t field_key = packet.Decode1();
   [[maybe_unused]] const uint32_t field_crc = packet.Decode4();
   [[maybe_unused]] const uint32_t update_time = packet.Decode4();
   [[maybe_unused]] const uint8_t forced_flush = packet.Decode1();
   const std::span<const uint8_t> raw_path = packet.unread();
   game::field::MovePath path;
   path.Decode(packet, true);
-  if (packet.failed()) {
+  if (packet.failed() || packet.remaining() != 0 ||
+      field_key != client.field_key()) {
     return;
   }
   field->OnUserMove(client, raw_path, path);

@@ -264,7 +264,8 @@ std::expected<QuestActPlan, QuestActError> PlanAct(const PlanActInput& input) {
   const uint8_t gender = stat.gender;
   QuestActPlan plan;
   plan.exp =
-      static_cast<int64_t>(act.exp()) * server::GetServerSettings().exp_rate;
+      static_cast<int64_t>(act.exp()) * server::GetServerSettings().exp_rate +
+      input.supplement.exp;
   plan.money = act.money() > 0 ? static_cast<int64_t>(act.money()) *
                                      server::GetServerSettings().meso_rate
                                : act.money();
@@ -312,6 +313,17 @@ std::expected<QuestActPlan, QuestActError> PlanAct(const PlanActInput& input) {
     return std::unexpected(QuestActError::kUnknown);
   }
   inventory::PlanBuilder builder(input.character);
+  if (input.supplement.hand_in_demand_items) {
+    for (const wz::QuestItemDemand& item :
+         input.quest.complete_demand().items) {
+      if (item.count <= 0 || plan.item_delta_count == plan.item_deltas.size()) {
+        return std::unexpected(QuestActError::kUnsupported);
+      }
+      builder.Remove(item.id, item.count);
+      plan.item_deltas[plan.item_delta_count++] = {.item_id = item.id,
+                                                   .count = -item.count};
+    }
+  }
   for (size_t index = 0; index < act.items.size(); ++index) {
     const wz::QuestActItem& item = act.items[index];
     if (item.count == 0 || !IsActItemForCharacter(item, job, gender)) {

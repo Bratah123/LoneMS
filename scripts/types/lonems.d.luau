@@ -10,6 +10,7 @@ type DialogOptions = {
 type ShopTabName = "equip" | "use" | "setup" | "etc" | "recipe" | "scroll" | "special" | "8th_year" | "button" | "ticket" | "material" | "maple" | "homecoming" | "core" | "core_2" | "lunar_new_year" | "joe_joe" | "hermoninny" | "little_dragon" | "ika" | "captain_finger" | "equip_2"
 
 declare class Field
+    channelId: number
     encounterRunning: boolean
     fieldLimit: number
     forcedReturn: number
@@ -98,6 +99,8 @@ declare class Item
     id: number
     name: string
     position: number
+    function masterySkills(self, masterLevel: number, requiredLevel: number): {number}
+    function useMasteryBook(self, skill: number, masterLevel: number, requiredLevel: number): boolean
 end
 
 declare class Npc
@@ -151,6 +154,7 @@ declare class Npc
     function sayOk(self, text: string, options: DialogOptions?): ()
     function sayPrev(self, text: string, options: DialogOptions?): ()
     function speaker(self, templateId: number): Npc
+    function withinRange(self, horizontal: number, vertical: number): boolean
 end
 
 declare class PartyQuest
@@ -174,6 +178,7 @@ declare class Portal
     type: number
     x: number
     y: number
+    function refuse(self): ()
 end
 
 declare class Quest
@@ -231,9 +236,12 @@ declare class User
     job: number
     level: number
     luk: number
+    maplePoint: number
     maxHp: number
     maxMp: number
     money: number
+    monsterBookSetName: string
+    morph: number
     mp: number
     name: string
     partyLeader: boolean
@@ -258,6 +266,7 @@ declare class User
     function cameraZoom(self, timeMs: number, scale: number, timePos: number, x: number, y: number): number
     function canExchange(self, items: { [number]: number }): boolean
     function canHold(self, itemId: number, count: number?): boolean
+    function cashItemIds(self): {number}
     function changeAllianceName(self, name: string): string
     function changeBgm(self, path: string, startMs: number?): ()
     function changeGuildName(self, name: string): string
@@ -265,6 +274,7 @@ declare class User
     function checkAllianceCreate(self): string
     function checkGuildCapacity(self): string
     function checkPartyQuest(self, event: string): string
+    function coreCount(self, itemId: number): number
     function createAlliance(self, name: string): string
     function createInstance(self, name: string, fieldId: number?, withParty: boolean?): never
     function damageSkin(self): number
@@ -284,6 +294,7 @@ declare class User
     function forcedMove(self, direction: string, distance: number): boolean
     function freeSlots(self, inventoryType: number): number
     function gainAp(self, amount: number): boolean
+    function gainCore(self, itemId: number, count: number?): boolean
     function gainDex(self, amount: number): boolean
     function gainExp(self, amount: number, showMessage: boolean?): boolean
     function gainFame(self, amount: number, showMessage: boolean?): boolean
@@ -301,6 +312,7 @@ declare class User
     function gainStr(self, amount: number): boolean
     function gainWp(self, amount: number): boolean
     function giveItemBuff(self, itemId: number, stat: string, value: number, seconds: number): boolean
+    function hasCircuitCore(self, itemId: number): boolean
     function hasFamiliar(self, familiarId: number): boolean
     function hasItem(self, itemId: number, count: number?): boolean
     function hireTutor(self, on: boolean): ()
@@ -389,6 +401,7 @@ declare function bossEntryName(group: string): string
 declare function bossEntryResetText(group: string): string
 declare function bossGradeMinLevel(group: string, difficulty: number): number
 declare function bossGradeReqItem(group: string, difficulty: number): number
+declare function fieldLevelLimit(fieldId: number): number?
 declare function fieldName(fieldId: number): string
 declare function log(message: string): ()
 declare function partyQuestByButton(buttonCode: number): { questId: number, levelMin: number, levelMax: number }?

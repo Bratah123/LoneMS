@@ -280,14 +280,15 @@ OutPacket UserEnterField(const ::lonems::user::User& user) {
   if (game::job::IsZeroJob(stat.job) && avatar.zero_sub_avatar_look) {
     avatar.zero_sub_avatar_look->Encode(packet);
   }
-  packet.Encode4(remote.driver_id);
-  packet.Encode4(remote.passenger_id);
-  packet.Encode4(static_cast<uint32_t>(remote.unknown_f598));
-  packet.Encode4(static_cast<uint32_t>(remote.unknown_f59c));
-  packet.Encode4(static_cast<uint32_t>(remote.unknown_f5a4.size()));
-  for (const auto& [key, value] : remote.unknown_f5a4) {
-    packet.Encode4(static_cast<uint32_t>(key));
-    packet.Encode4(static_cast<uint32_t>(value));
+  packet.Encode4(user.driver_id());
+  packet.Encode4(user.passenger_id());
+  packet.Encode4(static_cast<uint32_t>(remote.vehicle_item_id));
+  packet.Encode4(remote.driver_character_id);
+  packet.Encode4(static_cast<uint32_t>(remote.passengers_by_seat.size()));
+  for (const auto& [seat_index, passenger_character_id] :
+       remote.passengers_by_seat) {
+    packet.Encode4(static_cast<uint32_t>(seat_index));
+    packet.Encode4(passenger_character_id);
   }
   EncodeLookEffects(packet, remote, user);
   EncodeChair(packet, remote);

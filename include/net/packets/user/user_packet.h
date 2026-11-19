@@ -283,6 +283,15 @@ struct ProtectOnDieItemUse {
 // CUserLocal::OnSetBuffProtector 0x14CD9F0 (LP 648) -> CWvsContext+28672
 [[nodiscard]] OutPacket SetBuffProtector(int32_t item_id);
 
+// CUserLocal::OnUserRespawn 0x149D210: only 0 revives, any value is echoed
+enum class UserRespawnResult : uint32_t {
+  kRevived = 0,
+};
+
+// LP 692 0x149D210: CUserLocal::OnRevive and 3000 ms at CUser+0x8CAC
+[[nodiscard]] OutPacket UserRespawn(uint32_t character_id,
+                                    UserRespawnResult result);
+
 // 0x14659E0 case 36: the green regen number, one row higher while the
 // client shows its own recovery tick (IsTryHPRecoveryJust)
 [[nodiscard]] OutPacket UserEffectLocalIncDecHpRegen(int32_t amount);

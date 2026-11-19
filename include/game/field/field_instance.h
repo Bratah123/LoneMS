@@ -275,7 +275,7 @@ class FieldInstance {
   [[nodiscard]] std::span<const uint32_t> members() const { return members_; }
   [[nodiscard]] bool IsMember(uint32_t character_id) const;
   // False when the instance is full or not open
-  bool AddMember(uint32_t character_id);
+  bool AddMember(uint32_t character_id, bool prepared_entry = false);
   void RemoveMember(uint32_t character_id);
   // A member standing in one of the instance's fields, else null
   [[nodiscard]] user::User* FindUser(uint32_t character_id) const;

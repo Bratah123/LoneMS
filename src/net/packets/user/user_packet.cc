@@ -107,6 +107,14 @@ OutPacket SetBuffProtector(const int32_t item_id) {
   return packet;
 }
 
+OutPacket UserRespawn(const uint32_t character_id,
+                      const UserRespawnResult result) {
+  OutPacket packet(opcode::Server::kUserRespawn);
+  packet.Encode4(character_id);
+  packet.Encode4(std::to_underlying(result));
+  return packet;
+}
+
 OutPacket UserEffectLocalQuest(const std::span<const QuestEffectItem> items) {
   OutPacket packet(opcode::Server::kUserEffectLocal);
   packet.Encode1(static_cast<uint8_t>(UserEffectType::kQuest));

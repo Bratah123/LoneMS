@@ -1,4 +1,9 @@
 --!strict
+if user.fieldId == 957020001 then
+	npc:sayOk("The Evolution System is my creation. Stand away from the terminal.")
+	return
+end
+
 -- Gelimer (2154009 in the Second Square, 2159349): his loyalty quiz (Quest.wz Say 23047) gives the Key Card
 local resistance = require("lib/resistance")
 

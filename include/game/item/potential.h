@@ -105,7 +105,7 @@ struct CubeOutcome {
 
 // A hidden rank for a new mob drop, no lines until it is revealed
 void RollDropPotential(ItemSlotEquip& equip, const wz::ItemTemplate& equip_item,
-                       util::Rng& rng);
+                       util::Rng& rng, bool guaranteed = false);
 
 struct ReleaseOutcome {
   ItemSlotEquip equip;

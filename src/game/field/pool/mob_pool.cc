@@ -19,6 +19,7 @@
 #include "net/packets/field/mob_pool_packet.h"
 #include "server/server_settings.h"
 #include "user/user.h"
+#include "util/numeric.h"
 #include "util/rng.h"
 #include "wz/field_info.h"
 #include "wz/mob_info.h"
@@ -204,6 +205,32 @@ void MobPool::BuildGens(const wz::FieldTemplate& field_template,
       field_template.create_mob_interval() > 0
           ? std::chrono::milliseconds(field_template.create_mob_interval())
           : kDefaultCreateMobInterval;
+}
+
+void MobPool::IncreasePopulation(const int32_t percent) {
+  if (percent <= 0 || started_) {
+    return;
+  }
+  const auto capacity = [percent](const int32_t base) {
+    return util::ClampToInt32(base + int64_t{base} * percent / util::kPercent);
+  };
+  capacity_.min = capacity(capacity_.min);
+  capacity_.max = capacity(capacity_.max);
+  const size_t original = gens_.size();
+  int64_t extra = 0;
+  for (size_t index = 0; index < original; ++index) {
+    if (gens_[index].regen != MobRegen::kCapacity) {
+      continue;
+    }
+    extra += percent;
+    while (extra >= util::kPercent && gens_.size() < kMaxSpawnedMobsPerField) {
+      const MobGen additional = gens_[index];
+      gens_.push_back(additional);
+      extra -= util::kPercent;
+    }
+  }
+  refill_candidates_.reserve(gens_.size());
+  mobs_.Reserve(gens_.size());
 }
 
 bool MobPool::SetRespawnTemplates(const std::span<const int32_t> template_ids) {
@@ -403,6 +430,14 @@ ObjectId MobPool::Insert(mob::Mob mob, const mob::MobAppearType appear,
   if (stats.forced_stat != nullptr && mob.owned_template() == nullptr) {
     mob.ApplyForcedStat(*stats.forced_stat);
   }
+  if (!ref_image_mobs_.empty()) {
+    const auto found = std::ranges::lower_bound(
+        ref_image_mobs_, mob.template_id(), {}, &MobImageOverride::template_id);
+    if (found != ref_image_mobs_.end() &&
+        found->template_id == mob.template_id()) {
+      mob.set_ref_image_mob_id(found->image_id);
+    }
+  }
   if (server::GetServerSettings().mob_maple_points_enabled) {
     mob.set_maple_point_reward(stats.maple_points);
   }
@@ -491,6 +526,7 @@ ObjectId MobPool::SpawnSeperateSoul(const ObjectId body_id,
                                .flip = !body->facing_left()},
                  kNoMobGen);
   dummy.SetOwnedTemplate(body->owned_template());
+  dummy.set_ref_image_mob_id(body->ref_image_mob_id());
   dummy.SetElite(body->elite_grade(), body->elite_skills(), body->elite_type());
   dummy.MirrorHp(body->hp());
   const mob::MobTemporaryStatEntry soul =

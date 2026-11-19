@@ -110,6 +110,26 @@ struct ItemUpBonus {
   int32_t code = 0;
 };
 
+struct ItemDropRateRange {
+  int32_t first = 0;
+  int32_t last = 0;
+  int32_t rate = 0;
+};
+
+struct RandomItemReward {
+  std::span<const int32_t> items;
+  int32_t prob = 0;
+  bool boss_only = false;
+};
+
+struct FieldRewardModifiers {
+  int32_t party_exp_rate = 0;
+  int32_t drop_rate = 0;
+  bool guaranteed_potential = false;
+  std::vector<ItemDropRateRange> item_rates;
+  std::vector<RandomItemReward> random_items;
+};
+
 struct RewardRates {
   int32_t drop_rate = 1;
   int32_t meso_rate = 1;
@@ -118,6 +138,7 @@ struct RewardRates {
   // Percent added to the meso amount
   int32_t meso_bonus_r = 0;
   ItemUpBonus item_up;
+  const FieldRewardModifiers* field = nullptr;
 };
 
 // What one user's buffs, passives and item options add to a kill, in percent
@@ -195,7 +216,8 @@ struct ExpShare {
 [[nodiscard]] size_t DistributeMobExp(int64_t mob_exp, int64_t max_hp,
                                       int32_t mob_level,
                                       std::span<const ExpSharer> sharers,
-                                      std::span<ExpShare> out);
+                                      std::span<ExpShare> out,
+                                      int32_t party_exp_rate = 0);
 
 // One rolled drop. meso is set for a meso drop, item_id otherwise
 struct RewardRoll {

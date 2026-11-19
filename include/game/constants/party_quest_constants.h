@@ -36,6 +36,7 @@ inline constexpr size_t kMaxPartyQuestStages = 16;
 inline constexpr size_t kMaxPartyQuestEntryFields = 8;
 inline constexpr size_t kMaxPartyQuestClosedPortals = 32;
 inline constexpr size_t kMaxPartyQuestStripItems = 16;
+inline constexpr size_t kMaxPartyQuestSharedPickups = 16;
 inline constexpr size_t kMaxPartyQuestStageExits = 4;
 inline constexpr size_t kMaxPartyQuestStageGoals = 8;
 inline constexpr size_t kMaxPartyQuestReveals = 16;

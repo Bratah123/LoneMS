@@ -12,6 +12,7 @@
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
 #include "game/character/new_character.h"
+#include "game/evolving/evolving_system.h"
 #include "game/item/body_part.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
@@ -135,6 +136,9 @@ int32_t Number(const item::ItemSlot& item) {
 
 int32_t GetItemCount(const character::CharacterData& character,
                      const int32_t item_id) {
+  if (evolving::IsCoreItem(item_id)) {
+    return evolving::CoreCount(character.records().cores, item_id);
+  }
   const std::optional<InventoryType> tab = item::GetInventoryType(item_id);
   if (!tab) {
     return 0;
@@ -150,6 +154,9 @@ int32_t GetItemCount(const character::CharacterData& character,
 
 int32_t GetSlotItemCount(const character::CharacterData& character,
                          const int32_t item_id) {
+  if (evolving::IsCoreItem(item_id)) {
+    return evolving::CoreCount(character.records().cores, item_id);
+  }
   const std::optional<InventoryType> tab = item::GetInventoryType(item_id);
   if (!tab) {
     return 0;

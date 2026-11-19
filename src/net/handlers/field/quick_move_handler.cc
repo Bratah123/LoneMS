@@ -1,6 +1,7 @@
 #include <cstdint>
 #include <optional>
 #include <tuple>
+#include <utility>
 
 #include "game/field/field.h"
 #include "game/field/quick_move/quick_move.h"
@@ -18,72 +19,53 @@ namespace lonems::server {
 
 namespace {
 
-const game::field::QuickMoveInfo* FindListed(const user::User& user,
-                                             const int32_t template_id) {
-  const game::field::QuickMoveInfo* info =
-      game::field::QuickMoveInfosFor(user.field()->field_template(),
-                                     util::NowUnixMillis())
-          .FindByTemplate(template_id);
-  if (info == nullptr) {
-    return nullptr;
-  }
-  const int32_t level = user.character_data().character_stat().level;
-  return level >= info->level_min ? info : nullptr;
-}
-
-}  // namespace
-
-// CUIQuickMove::SelectQuickMove 0x11AC690. Starts the NPC's script, no spawn
-LONEMS_PACKET_HANDLER(ChannelServer,
-                      opcode::Client::kMakeEnterFieldPacketForQuickMove) {
+void OpenQuickMove(ChannelServer& server, user::User& client,
+                   net::InPacket& packet, const bool by_qmi_id) {
   const game::field::Field* field = client.field();
-  if (field == nullptr) {
+  const auto id = static_cast<int32_t>(packet.Decode4());
+  if (field == nullptr || packet.failed()) {
     return;
   }
-  const auto template_id = static_cast<int32_t>(packet.Decode4());
-  if (packet.failed()) {
-    return;
-  }
-  const game::field::QuickMoveInfo* info = FindListed(client, template_id);
-  if (info == nullptr ||
-      wz::NpcInfo::Get().GetNpcTemplate(template_id) == nullptr) {
-    util::LogWarn("[QuickMove] npc {} is not listed in field {} ({} {})",
-                  template_id, field->field_id(),
+  const auto list = game::field::QuickMoveInfosFor(
+      field->field_template(), field->key().instance, util::NowUnixMillis());
+  const auto* info = by_qmi_id ? list.FindByQmiId(id) : list.FindByTemplate(id);
+  if (info == nullptr || info->script.has_value() != by_qmi_id ||
+      std::cmp_less(client.character_data().character_stat().level,
+                    info->level_min)) {
+    util::LogWarn("[QuickMove] entry {} is not available in field {} ({} {})",
+                  id, field->field_id(),
                   client.character_data().character_stat().character_name,
                   client.character_id());
     return;
   }
-  if (HasOpenConversation(server, client)) {
+  const int32_t template_id =
+      info->script ? info->script->speaker_id : info->template_id;
+  if (wz::NpcInfo::Get().GetNpcTemplate(template_id) == nullptr ||
+      HasOpenConversation(server, client)) {
     return;
   }
   client.clear_conversation();
   client.set_selected_npc_object_id(0);
-  if (info->script_name) {
+  if (info->script) {
     std::ignore =
-        RunNamedNpcScript(server, client, *info->script_name, template_id);
+        RunNamedNpcScript(server, client, info->script->name, template_id);
     return;
   }
-  if (TryOpenShopForNpc(server, client, template_id, std::nullopt)) {
-    return;
+  if (!TryOpenShopForNpc(server, client, template_id, std::nullopt)) {
+    StartNpcConversation(server, client, template_id);
   }
-  StartNpcConversation(server, client, template_id);
 }
 
-// SelectQuickMove 0x11AC690 sends the qmi id of an entry with no NPC
+}  // namespace
+
+// CUIQuickMove::SelectQuickMove 0x11AC690
+LONEMS_PACKET_HANDLER(ChannelServer,
+                      opcode::Client::kMakeEnterFieldPacketForQuickMove) {
+  OpenQuickMove(server, client, packet, false);
+}
+
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserQuickMoveScript) {
-  const game::field::Field* field = client.field();
-  if (field == nullptr) {
-    return;
-  }
-  const auto qmi_id = static_cast<int32_t>(packet.Decode4());
-  if (packet.failed()) {
-    return;
-  }
-  util::LogWarn(
-      "[QuickMove] qmi {} asked for a script, and no entry without an NPC "
-      "is configured ({} {})",
-      qmi_id, client.character_data().character_stat().character_name,
-      client.character_id());
+  OpenQuickMove(server, client, packet, true);
 }
 
 }  // namespace lonems::server

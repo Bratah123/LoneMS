@@ -111,6 +111,7 @@ constexpr std::array kQuietClientOpcodes = {
 
 constexpr std::array kQuietServerOpcodes = {
     opcode::Server::kUserMove,
+    opcode::Server::kUserPassiveMove,
     opcode::Server::kMobMove,
     opcode::Server::kMobCtrlAck,
     opcode::Server::kNpcMove,

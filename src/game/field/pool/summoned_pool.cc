@@ -654,8 +654,7 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
       return;
     }
     const mob::Mob* mob = field.mob_pool().Find(target.mob_id);
-    if (mob != nullptr &&
-        !mob->mob_template().IsRefImgMobId(target.template_id)) {
+    if (mob != nullptr && !mob->IsRefImgMobId(target.template_id)) {
       refuse("a mob of another template");
       return;
     }

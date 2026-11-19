@@ -46,7 +46,8 @@ struct CompletionField {
   int32_t field_id = 0;
 };
 // Quests whose empty complete demand ends only in one field
-constexpr std::array<CompletionField, 1> kCompletionFields = {{
+constexpr std::array<CompletionField, 2> kCompletionFields = {{
+    {.quest_id = 1800, .field_id = 310010000},
     {.quest_id = 23610, .field_id = 230050000},
 }};
 

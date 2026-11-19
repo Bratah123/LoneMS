@@ -63,6 +63,7 @@
 #include "game/constants/soul_weapon_constants.h"
 #include "game/constants/summoned_constants.h"
 #include "game/constants/timed_record_constants.h"
+#include "game/evolving/evolving_system.h"
 #include "game/field/field.h"
 #include "game/field/field_config.h"
 #include "game/field/field_data.h"
@@ -1516,8 +1517,7 @@ bool User::SetJob(const int16_t job) {
         net::packets::user::UserEffectRemote(
             character_id_, net::packets::user::UserEffectType::kJobChanged),
         this);
-    field_->user_pool().BroadcastCoalesced(
-        net::packets::user_pool::UserAvatarModified(*this), this);
+    BroadcastAvatarModified();
   }
   PlayAndroidAction(game::constants::AndroidActionSet::kJob);
   game::job::RunJobEvent(*this, game::job::JobEvent::kJobChanged,
@@ -1627,10 +1627,7 @@ bool User::SetSkin(const uint8_t skin) {
   stat.skin = skin;
   MarkDirty();
   SendStatChanged(cs::kSkin);
-  if (field_ != nullptr) {
-    field_->user_pool().BroadcastCoalesced(
-        net::packets::user_pool::UserAvatarModified(*this), this);
-  }
+  BroadcastAvatarModified();
   return true;
 }
 
@@ -1643,10 +1640,7 @@ bool User::SetFace(const int32_t face) {
   stat.face = face;
   MarkDirty();
   SendStatChanged(cs::kFace);
-  if (field_ != nullptr) {
-    field_->user_pool().BroadcastCoalesced(
-        net::packets::user_pool::UserAvatarModified(*this), this);
-  }
+  BroadcastAvatarModified();
   return true;
 }
 
@@ -1659,10 +1653,7 @@ bool User::SetHair(const int32_t hair) {
   stat.hair = hair;
   MarkDirty();
   SendStatChanged(cs::kHair);
-  if (field_ != nullptr) {
-    field_->user_pool().BroadcastCoalesced(
-        net::packets::user_pool::UserAvatarModified(*this), this);
-  }
+  BroadcastAvatarModified();
   return true;
 }
 
@@ -5012,10 +5003,7 @@ void User::OnSetDressChangedRequest(
   previous_dress_change_ = last_dress_change_;
   last_dress_change_ = now;
   remote_state_.dress_changed = dressed;
-  if (field_ != nullptr) {
-    field_->user_pool().Broadcast(
-        net::packets::user_pool::UserAvatarModified(*this), this);
-  }
+  BroadcastAvatarModified(false);
 }
 
 // SendConsumeCashItemUseRequest 0x16B4700 case 125, CItemInfo 0x656160
@@ -5055,10 +5043,7 @@ void User::SetDressUpInfo(const game::character::DressUpInfo& info) {
   socket_->SendPacket(net::packets::wvs_context::DressUpInfoModified(
       character_data_->ex().dress_up_info));
   remote_state_.dress_changed = true;
-  if (field_ != nullptr) {
-    field_->user_pool().Broadcast(
-        net::packets::user_pool::UserAvatarModified(*this), this);
-  }
+  BroadcastAvatarModified(false);
 }
 
 ActiveLookChange User::SetActiveNickItem(
@@ -5666,6 +5651,19 @@ void User::ApplyInventoryChange(
     const bool excl_request_sent, const game::item::ItemSlot* placed,
     std::span<const game::inventory::InventoryItem> restored) {
   using game::inventory::InventoryOperationType;
+  for (const game::inventory::ItemDelta& core : change.core_changes()) {
+    const bool applied = core.count > 0 ? GainCore(core.item_id, core.count)
+                                        : RemoveCore(core.item_id, -core.count);
+    if (!applied) {
+      util::LogError("[Evolving] {} could not apply planned core {} x{}",
+                     character_id_, core.item_id, core.count);
+      return;
+    }
+  }
+  if (!change.core_changes().empty() && change.operations().empty() &&
+      !excl_request_sent) {
+    return;
+  }
   exp_coupon_.Invalidate();
   for (const game::inventory::InventoryOperation& operation :
        change.operations()) {
@@ -6862,8 +6860,7 @@ bool User::MoveSlotPosition(
                      static_cast<int16_t>(operation.value))));
       });
   if (look_changed && field_ != nullptr) {
-    field_->user_pool().BroadcastCoalesced(
-        net::packets::user_pool::UserAvatarModified(*this), this);
+    BroadcastAvatarModified();
   }
   return true;
 }
@@ -6967,11 +6964,7 @@ std::optional<game::inventory::InventoryError> User::CanExchangeItems(
     const std::span<const ItemDelta> items) const {
   game::inventory::PlanBuilder builder(*character_data_);
   for (const ItemDelta& item : items) {
-    if (item.count > 0) {
-      builder.Add(item.item_id, item.count, 0);
-    } else if (item.count < 0) {
-      builder.Remove(item.item_id, -item.count);
-    }
+    builder.Adjust(item);
   }
   const auto change = builder.Finish(available_item_sns());
   return change ? std::nullopt : std::optional(change.error());
@@ -6981,7 +6974,7 @@ std::optional<game::inventory::InventoryError> User::ExchangeItems(
     const std::span<const ItemDelta> items, const int64_t money,
     const bool show_effect) {
   const CharacterStat& stat = character_data_->character_stat();
-  if ((money < 0 && stat.money < -money) ||
+  if ((money < 0 && money < -stat.money) ||
       (money > 0 && stat.money > game::constants::kMaxMoney - money)) {
     return game::inventory::InventoryError::kInvalidCount;
   }
@@ -6990,11 +6983,7 @@ std::optional<game::inventory::InventoryError> User::ExchangeItems(
       shown{};
   size_t shown_count = 0;
   for (const ItemDelta& item : items) {
-    if (item.count > 0) {
-      builder.Add(item.item_id, item.count, 0);
-    } else if (item.count < 0) {
-      builder.Remove(item.item_id, -item.count);
-    }
+    builder.Adjust(item);
     if (item.count != 0 && shown_count < shown.size()) {
       shown[shown_count++] = {.item_id = item.item_id, .count = item.count};
     }
@@ -7349,6 +7338,8 @@ QuestActOutcome User::CompleteQuest(const wz::QuestTemplate& quest,
             .portal_name = {}};
   }
   LogForcedUnsupportedQuestAct(quest, quest.complete_act(), request);
+  const auto supplement = game::evolving::TrainingCourseReward(
+      quest_id, character_data_->character_stat().level);
   auto plan = game::quest::PlanAct({.quest = quest,
                                     .act = quest.complete_act(),
                                     .character = *character_data_,
@@ -7356,7 +7347,8 @@ QuestActOutcome User::CompleteQuest(const wz::QuestTemplate& quest,
                                     .random = QuestRandom(),
                                     .sns_available = available_item_sns(),
                                     .now = now,
-                                    .skip_unsupported_keys = request.force});
+                                    .skip_unsupported_keys = request.force,
+                                    .supplement = supplement});
   if (!plan) {
     RefuseQuestAct(quest, plan.error(), false);
     return {.result = QuestActResult::kActFailed,
@@ -7411,6 +7403,17 @@ void User::CompleteQuestWithoutAct(const uint16_t quest_id) {
   MarkDirty();
   socket_->SendPacket(
       net::packets::quest::QuestRecordMessageComplete(quest_id, now));
+}
+
+void User::ResetQuestWithoutAct(const uint16_t quest_id) {
+  const bool active = character_data_->RemoveQuest(quest_id);
+  const bool completed = character_data_->RemoveQuestComplete(quest_id);
+  if (active || completed) {
+    StopQuestTimer(quest_id);
+    MarkDirty();
+    socket_->SendPacket(
+        net::packets::quest::QuestRecordMessageNone(quest_id, completed));
+  }
 }
 
 void User::OnMobKilled(const int32_t mob_id, const int32_t count) {
@@ -9577,6 +9580,9 @@ void User::OnHit(const int32_t damage, const int32_t power_transfer,
 }
 
 void User::Die(const DeathHpSend hp_send) {
+  if (field_ != nullptr) {
+    field_->StopFollowing(*this);
+  }
   keydown_hold_.reset();
   death_protection_ = {};
   const CharacterStat& stat = character_data_->character_stat();
@@ -10790,10 +10796,7 @@ void User::OnBeautyAlbumChangeRequest(const int32_t slot,
   stat.money -= game::character::kBeautyAlbumChangePrice;
   MarkDirty();
   SendStatChanged(flags);
-  if (field_ != nullptr) {
-    field_->user_pool().BroadcastCoalesced(
-        net::packets::user_pool::UserAvatarModified(*this), this);
-  }
+  BroadcastAvatarModified();
   socket_->SendPacket(net::packets::user::BeautyAlbumChangeResponse(
       BeautyAlbumResult::kSuccess));
   util::LogInfo(
@@ -13073,6 +13076,21 @@ void User::FinishTrunkSave(const TrunkReply& reply, const uint64_t edit_seq,
 
 // Mini room (CMiniRoomBaseDlg)
 
+void User::BroadcastAvatarModified(const bool coalesced) const {
+  if (field_ == nullptr) {
+    return;
+  }
+  const auto packet = net::packets::user_pool::UserAvatarModified(*this);
+  if (coalesced) {
+    field_->user_pool().BroadcastCoalesced(packet, this);
+  } else {
+    field_->user_pool().Broadcast(packet, this);
+  }
+  if (mini_room_sn_ != 0) {
+    field_->mini_room_pool().UpdateMemoryGameAvatar(*this);
+  }
+}
+
 bool User::TryMiniRoomRequest(const std::chrono::steady_clock::time_point now) {
   return TakeRequestBudget(
       {.burst = game::constants::kMiniRoomRequestBurst,
@@ -13104,11 +13122,11 @@ void User::AddMiniGameResult(const int32_t game_id,
   switch (outcome) {
     case MiniGameOutcome::kWin:
       add(record.win, 1);
-      add(record.score, game::constants::kOmokWinScore);
+      add(record.score, game::constants::kMiniGameWinScore);
       break;
     case MiniGameOutcome::kDraw:
       add(record.draw, 1);
-      add(record.score, game::constants::kOmokDrawScore);
+      add(record.score, game::constants::kMiniGameDrawScore);
       break;
     case MiniGameOutcome::kLose:
       add(record.lose, 1);
@@ -13661,8 +13679,7 @@ void User::ApplyEquipUpgrade(const game::inventory::InventoryChange& scroll_use,
   MarkDirty();
   ApplyInventoryChange(change, excl);
   if (look_changed && field_ != nullptr) {
-    field_->user_pool().BroadcastCoalesced(
-        net::packets::user_pool::UserAvatarModified(*this), this);
+    BroadcastAvatarModified();
   }
 }
 
@@ -14765,8 +14782,7 @@ bool User::WearNewEquip(const int32_t item_id) {
   }
   ApplyInventoryChange(change, false);
   if (game::inventory::IsVisibleEquipPosition(position) && field_ != nullptr) {
-    field_->user_pool().BroadcastCoalesced(
-        net::packets::user_pool::UserAvatarModified(*this), this);
+    BroadcastAvatarModified();
   }
   util::LogInfo("[Item] {} wears new equip {} at {}", character_id_, item_id,
                 position);
@@ -16455,10 +16471,7 @@ bool User::ReplaceZeroWeapons(const game::item::ItemSlotEquip& lazuli,
   }
   MarkDirty();
   ApplyInventoryChange(change, false);
-  if (field_ != nullptr) {
-    field_->user_pool().BroadcastCoalesced(
-        net::packets::user_pool::UserAvatarModified(*this), this);
-  }
+  BroadcastAvatarModified();
   return true;
 }
 

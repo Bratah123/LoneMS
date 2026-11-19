@@ -14,6 +14,7 @@
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
 #include "game/constants/map_transfer_constants.h"
+#include "game/evolving/evolving_system.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
 #include "game/job/job.h"
@@ -60,9 +61,8 @@ constexpr auto kStealSkillIds = std::to_array<SkillId>({
 // Monster Battle rankings (u8 counts) are world data the server does not
 // build yet
 constexpr uint8_t kMonsterBattleRankingCount = 0;
-// m_aCoreCircuit (10 entries) is slot type 0, m_aCoreInven (96) type 1
-constexpr uint8_t kCoreCircuit = 0;
-constexpr uint8_t kCoreInventory = 1;
+constexpr std::array kCoreSlotTypes{evolving::SlotType::kCircuit,
+                                    evolving::SlotType::kInventory};
 constexpr int16_t kEquippedLast = 65;
 
 template <typename Count>
@@ -262,6 +262,10 @@ CharacterData CharacterData::FromRows(const db::CharacterRows& rows,
                rows.quest_records, rows.quest_records_ex, account_last_logout);
   data.ex_ = rows.ex;
   data.records_ = rows.records;
+  if (!data.records_.cores.empty()) {
+    data.records_.cores.reserve(evolving::kMaxCoreCircuitSlots +
+                                evolving::kMaxCoreInventorySlots);
+  }
   data.character_card_deck_ =
       CharacterCardDeckFromRows(rows.character_card_deck);
   data.account_skills_ =
@@ -359,7 +363,7 @@ void CharacterData::EncodeBags(net::OutPacket& packet,
                                const inventory::InventoryType type) const {
   const inventory::Inventory& items = inventory(type);
   auto bags = records_.item_bags | std::views::filter([&](const ItemBag& bag) {
-                return bag.inventory_type == static_cast<uint8_t>(type);
+                return bag.inventory_type == std::to_underlying(type);
               });
   packet.Encode4(static_cast<uint32_t>(std::ranges::distance(bags)));
   for (const ItemBag& bag : bags) {
@@ -389,7 +393,7 @@ void CharacterData::DecodeBags(net::InPacket& packet,
     const bool valid = bag_index < bag_count;
     if (valid) {
       records_.item_bags.push_back(
-          {.inventory_type = static_cast<uint8_t>(type),
+          {.inventory_type = std::to_underlying(type),
            .bag_index = static_cast<uint8_t>(bag_index),
            .bag_item_id = bag_item_id});
     }
@@ -750,9 +754,9 @@ void CharacterData::Encode(net::OutPacket& packet, const uint64_t flags) const {
     ex_.basic_eff_damage_skin.Encode(packet);
   }
   if (has(dbchar::kCoreInfo)) {
-    for (const uint8_t slot_type : {kCoreCircuit, kCoreInventory}) {
+    for (const auto slot_type : kCoreSlotTypes) {
       auto cores = r.cores | std::views::filter([slot_type](const Core& core) {
-                     return core.slot_type == slot_type;
+                     return core.slot_type == std::to_underlying(slot_type);
                    });
       packet.Encode2(static_cast<uint16_t>(std::ranges::distance(cores)));
       for (const Core& core : cores) {
@@ -950,6 +954,7 @@ void CharacterData::Decode(net::InPacket& packet) {
       quest.completed_at = DecodeQuestDate(packet.Decode4());
       quest_complete_.push_back(quest);
     }
+    std::ranges::sort(quest_complete_, {}, &QuestComplete::quest_id);
   }
   if (has(dbchar::kMiniGameRecord)) {
     DecodeRecords<uint16_t>(packet, r.mini_game_records);
@@ -1095,11 +1100,11 @@ void CharacterData::Decode(net::InPacket& packet) {
   }
   if (has(dbchar::kCoreInfo)) {
     r.cores.clear();
-    for (const uint8_t slot_type : {kCoreCircuit, kCoreInventory}) {
+    for (const auto slot_type : kCoreSlotTypes) {
       for (size_t i = DecodeCount<uint16_t>(packet); i > 0 && !packet.failed();
            --i) {
         Core core;
-        core.slot_type = slot_type;
+        core.slot_type = std::to_underlying(slot_type);
         core.slot = packet.Decode2();
         core.core_id = static_cast<int32_t>(packet.Decode4());
         core.left_count = static_cast<int32_t>(packet.Decode4());

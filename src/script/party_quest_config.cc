@@ -335,14 +335,21 @@ std::optional<std::string> ReadPartyQuestTable(
       thread, quest, "entryFields", game::constants::kMaxPartyQuestEntryFields);
   std::optional<std::vector<int32_t>> items = PartyQuestIds(
       thread, quest, "items", game::constants::kMaxPartyQuestStripItems);
-  if (!entry_fields || !items) {
-    return "entryFields and items must be short lists of ids";
+  auto shared_pickups =
+      PartyQuestIds(thread, quest, "sharedPickups",
+                    game::constants::kMaxPartyQuestSharedPickups);
+  if (!entry_fields || !items || !shared_pickups) {
+    return "entryFields, items and sharedPickups must be short lists of ids";
   }
   definition.entry_fields = std::move(*entry_fields);
   definition.items = std::move(*items);
+  definition.shared_pickups = std::move(*shared_pickups);
   definition.leader_only = PartyQuestBool(thread, quest, "leaderOnly", true);
   definition.whole_party = PartyQuestBool(thread, quest, "wholeParty", false);
   definition.solo = PartyQuestBool(thread, quest, "solo", false);
+  definition.prepared_entry =
+      PartyQuestBool(thread, quest, "preparedEntry", false);
+  definition.show_clock = PartyQuestBool(thread, quest, "showClock", true);
   definition.rejoin = PartyQuestBool(thread, quest, "rejoin", false);
   definition.close_below_min =
       PartyQuestBool(thread, quest, "closeBelowMin", true);
@@ -374,8 +381,17 @@ std::optional<std::string> ReadPartyQuestTable(
   }
   lua_getfield(thread, quest, "daily");
   if (lua_istable(thread, -1) != 0) {
-    definition.record_daily_limit = static_cast<int32_t>(
-        PartyQuestInt(thread, lua_gettop(thread), "limit").value_or(0));
+    const int daily = lua_gettop(thread);
+    const int64_t limit = PartyQuestInt(thread, daily, "limit").value_or(0);
+    const int64_t daily_quest =
+        PartyQuestInt(thread, daily, "quest").value_or(0);
+    if (limit < 0 || !std::in_range<int32_t>(limit) ||
+        !std::in_range<uint16_t>(daily_quest) ||
+        (daily_quest != 0 && limit == 0)) {
+      return "daily needs a valid limit and quest id";
+    }
+    definition.record_daily_limit = static_cast<int32_t>(limit);
+    definition.record_daily_quest = static_cast<uint16_t>(daily_quest);
   }
   lua_pop(thread, 1);
   return std::nullopt;

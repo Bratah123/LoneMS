@@ -20,11 +20,13 @@
 #include "game/character/level.h"
 #include "game/character/timed_record.h"
 #include "game/constants/party_quest_constants.h"
+#include "game/evolving/evolving_system.h"
 #include "game/field/field.h"
 #include "game/field/field_instance.h"
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
 #include "game/inventory/inventory.h"
+#include "game/item/item.h"
 #include "net/packets/field/field_packet.h"
 #include "net/packets/user/user_packet.h"
 #include "user/user.h"
@@ -241,6 +243,9 @@ std::optional<std::string> CompletePartyQuestDefinition(
     definition.time_limit.reset();
   }
   if (definition.daily_challenge != 0) {
+    if (definition.record_daily_quest != 0) {
+      return "daily.quest conflicts with the PQuest.img dailyChallenge";
+    }
     definition.record_daily_limit = 0;
   }
   if (definition.solo) {
@@ -265,6 +270,18 @@ std::optional<std::string> CompletePartyQuestDefinition(
   for (const int32_t item_id : definition.items) {
     if (wz::ItemInfo::Get().GetItem(item_id) == nullptr) {
       return std::format("item {} does not exist", item_id);
+    }
+  }
+  if (definition.shared_pickups.size() >
+      constants::kMaxPartyQuestSharedPickups) {
+    return "sharedPickups lists more than 16 items";
+  }
+  for (const int32_t id : definition.shared_pickups) {
+    const auto* item = wz::ItemInfo::Get().GetItem(id);
+    if (item == nullptr || item->spec_run_on_pickup() != 0 ||
+        game::item::GetItemSlotType(id) != game::item::ItemSlotType::kBundle ||
+        game::item::IsMonsterCard(id) || evolving::IsCoreItem(id)) {
+      return std::format("shared pickup {} must be an inventory bundle", id);
     }
   }
   if (definition.fields.empty() ||
@@ -536,6 +553,13 @@ int32_t PartyQuestDailyLimit(const PartyQuestDefinition& definition) {
 int32_t PartyQuestDailyCount(const character::CharacterData& data,
                              const PartyQuestDefinition& definition,
                              const std::chrono::system_clock::time_point now) {
+  if (definition.record_daily_quest != 0) {
+    const uint16_t quest = definition.record_daily_quest;
+    return data.GetQuestEx(quest, constants::kDailyChallengeDayKey) ==
+                   DayIndexText(now)
+               ? ParseCount(data.GetQuestEx(quest, "count"))
+               : 0;
+  }
   if (definition.daily_challenge == 0) {
     if (definition.record_daily_limit == 0) {
       return 0;
@@ -583,6 +607,13 @@ void SetPartyQuestDailyCount(user::User& user,
                              const PartyQuestDefinition& definition,
                              const int32_t count,
                              const std::chrono::system_clock::time_point now) {
+  if (definition.record_daily_quest != 0) {
+    user.SetQuestEx(definition.record_daily_quest, "count",
+                    std::to_string(count));
+    user.SetQuestEx(definition.record_daily_quest,
+                    constants::kDailyChallengeDayKey, DayIndexText(now));
+    return;
+  }
   if (definition.daily_challenge == 0) {
     static_cast<void>(user.SetTimedRecord(DailyRecordKey(definition),
                                           character::TimedRecordPeriod::kDay,
@@ -613,6 +644,9 @@ PartyQuestRun::PartyQuestRun(
       leader_id_(start.leader_id),
       charge_daily_(start.charge_daily),
       rules_(CreatePartyQuestRules(definition_->name)) {
+  if (rules_ != nullptr) {
+    rules_->Configure(start);
+  }
   if (definition_->scale_mobs) {
     mob_scaler_.emplace(std::clamp(
         rules_ != nullptr ? rules_->MobLevel(start.mob_level) : start.mob_level,
@@ -632,6 +666,17 @@ PartyQuestRun::PartyQuestRun(
   }
   if (rules_ != nullptr) {
     rules_->OnRunStart(*this);
+  }
+}
+
+void PartyQuestRun::CommitAdmission(
+    const FieldInstance& instance, user::User& user,
+    const std::chrono::system_clock::time_point now) const {
+  if (charge_daily_) {
+    ChargePartyQuestDaily(user, *definition_, now);
+  }
+  if (rules_ != nullptr) {
+    rules_->OnAdmitted(instance, user);
   }
 }
 
@@ -708,6 +753,10 @@ void PartyQuestRun::OnUserEntered(FieldInstance& instance, user::User& user,
   if (!IsBoundTo(user)) {
     Eject(instance, user.character_id(), "not in the bound party");
     return;
+  }
+  if (rules_ != nullptr && user.field() != nullptr &&
+      user.field()->field_id() == field_id) {
+    rules_->OnUserEntered(instance, user, field_id);
   }
   const uint16_t kills = KillCount(user.character_id());
   if (const Field* field = user.field();
@@ -1171,6 +1220,9 @@ void PartyQuestRun::FlushKillCounts(FieldInstance& instance) {
 }
 
 void PartyQuestRun::OnMemberLeaving(FieldInstance& instance, user::User& user) {
+  if (rules_ != nullptr) {
+    rules_->OnMemberLeaving(user);
+  }
   if (Field* field = user.field()) {
     field->mini_room_pool().OnUserLeave(user);
   }

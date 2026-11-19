@@ -2,7 +2,9 @@
 #define LONEMS_SERVER_CHANNEL_SCRIPT_CONVERSATION_H_
 
 #include <cstdint>
+#include <functional>
 #include <optional>
+#include <span>
 #include <string_view>
 
 #include "script/conversation.h"
@@ -71,12 +73,18 @@ inline constexpr int16_t kNoItemPosition = 0;
 bool RunItemScript(ChannelServer& server, user::User& user, int16_t position,
                    int32_t item_id);
 
-// How a command starts an event script instance
+struct PreparedPartyQuestEntry {
+  std::span<const int32_t> options;
+  int32_t mob_level = 1;
+  std::function<bool()> consume;
+};
+
 struct EventStartOptions {
   // A party quest's daily count is neither checked nor charged
   bool ignore_daily = false;
   // A party quest starts at this 1-based stage
   std::optional<int32_t> stage;
+  const PreparedPartyQuestEntry* prepared = nullptr;
 };
 
 // A party quest event checks admission unless with_party is false
