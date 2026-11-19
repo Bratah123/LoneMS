@@ -239,11 +239,11 @@ void EncodeActiveSkillEffect(OutPacket& packet,
   }
   const lonems::user::ActiveSkillEffect& effect = *remote.active_skill_effect;
   packet.Encode4(static_cast<uint32_t>(effect.skill_id));
-  packet.Encode4(static_cast<uint32_t>(effect.unknown_f79c));
+  packet.Encode4(static_cast<uint32_t>(effect.skill_level));
   packet.Encode4(static_cast<uint32_t>(effect.unknown_f7a0));
-  packet.Encode4(static_cast<uint32_t>(effect.unknown_f7a4));
-  packet.Encode2(static_cast<uint16_t>(effect.unknown_f7a8));
-  packet.Encode2(static_cast<uint16_t>(effect.unknown_f7ac));
+  packet.Encode4(static_cast<uint32_t>(effect.action_speed));
+  packet.Encode2(static_cast<uint16_t>(effect.rect_move_x));
+  packet.Encode2(static_cast<uint16_t>(effect.rect_move_y));
 }
 
 void EncodeKaiser(OutPacket& packet, const ::lonems::user::User& user) {

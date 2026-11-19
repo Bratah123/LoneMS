@@ -147,11 +147,11 @@ struct AttackOrigin {
 // CUserRemote::Init 0x1571810 effect from CUser::SetKeyDownSkillStart 0x15675E0
 struct ActiveSkillEffect {
   int32_t skill_id = 0;
-  int32_t unknown_f79c = 0;
+  int32_t skill_level = 0;
   int32_t unknown_f7a0 = 0;
-  int32_t unknown_f7a4 = 0;
-  int16_t unknown_f7a8 = 0;
-  int16_t unknown_f7ac = 0;
+  int32_t action_speed = 0;
+  int16_t rect_move_x = 0;
+  int16_t rect_move_y = 0;
 };
 
 // CUserLocal::UpdatePassiveSkillData 0x152C360, the last CP 530 sent
@@ -1942,9 +1942,7 @@ class User : public std::enable_shared_from_this<User> {
   // One line as given, false for a gap in the keys or a skill not in the pool
   [[nodiscard]] bool SetCharacterPotentialLine(
       const game::character::CharacterPotentialSkill& line);
-  // Every line removed, LP 223
   void ClearCharacterPotentialLines();
-  // CP 209 (main lines, LP 450) and CP 173 (bonus lines, LP 454)
   void OnItemSlotExtendItemUseRequest(
       int16_t stamp_position, int16_t equip_position, bool additional,
       std::chrono::steady_clock::time_point now);

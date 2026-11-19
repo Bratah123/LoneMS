@@ -17,7 +17,7 @@ namespace lonems::net::packets::stage {
 
 namespace {
 
-// CStage::OnSetField 0xCF6240 reads this u32 and drops it
+// CStage::OnSetField discards Decode4 at 0xCF6395 before bCharacterData
 constexpr uint32_t kUnknownSetField6 = 0;
 // CWvsContext::DecodeLogoutGift 0x16AFA90: count 0 skips the three CashShopItem
 constexpr uint32_t kNoLogoutGift = 0;
@@ -153,7 +153,7 @@ void EncodeUnknownUserState(OutPacket& packet, const lonems::user::User& user) {
 
 }  // namespace
 
-OutPacket SetField(const lonems::user::User& user, const uint8_t channel_id,
+OutPacket SetField(const user::User& user, const uint8_t channel_id,
                    const FieldNotifier& notifier,
                    const game::field::FieldStageState& field,
                    const game::field::TransferTarget& target) {
