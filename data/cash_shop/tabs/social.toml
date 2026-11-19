@@ -122,7 +122,7 @@ commodity = [
 ]
 
 # ------------------------------------------------------------
-# Messenger and Social > Shop (24)
+# Messenger and Social > Shop (25)
 # ------------------------------------------------------------
 [[sub]]
 name = "Shop"
@@ -151,4 +151,5 @@ commodity = [
   { sn = 40100003, item = 5140003, price = 1200, period = 90, priority = 2, pb_cash = 0, refundable = false },  # Fall Store Permit(SE)
   { sn = 40100004, item = 5140004, price = 1200, period = 90, pb_cash = 0, refundable = false },  # Spring Store Permit (SE)
   { sn = 10009025, item = 5140006, price = 1200, period = 90, pb_cash = 0, refundable = false },  # Holiday Store Permit
+  { sn = 10000871, item = 5230000, price = 460, priority = 80, pb_point = 30, pb_gift = 30, class = 3 },  # The Owl of Minerva
 ]

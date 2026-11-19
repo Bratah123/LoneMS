@@ -162,7 +162,6 @@ commodity = [
   { sn = 10000867, item = 1112800, count = 1, price = 3500, period = 90, priority = 91, gender = "both", class = 3, on_sale = false },  # Friendship Ring: Clover (source: old_commodity)
   { sn = 10000868, item = 1112801, count = 1, price = 3500, period = 90, priority = 41, gender = "both", class = 0, on_sale = false },  # Friendship Ring: Flower Petal (source: old_commodity)
   { sn = 10000869, item = 1112802, count = 1, price = 3500, period = 90, priority = 91, gender = "both", class = 3, on_sale = false },  # Friendship Ring: Star (source: old_commodity)
-  { sn = 10000871, item = 5230000, count = 1, price = 460, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 3, refundable = true, on_sale = false },  # The Owl of Minerva (source: old_commodity)
   { sn = 10000872, item = 5230000, count = 6, price = 2310, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 3, refundable = true, on_sale = false },  # The Owl of Minerva (source: old_commodity)
   # { sn = 10000874, item = 1702083, count = 1, price = 0, period = 90, priority = 80, gender = "both", class = 0, on_sale = false },  # Foam Hand: the price is not positive
   # { sn = 10000876, item = 9101000, count = 1, price = 3300, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 3, on_sale = false },  # unnamed: item 9101000 is a package, which is not supported yet
