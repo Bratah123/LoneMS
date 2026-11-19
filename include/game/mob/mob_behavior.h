@@ -94,10 +94,15 @@ struct MobView {
   int16_t y = 0;
   uint32_t controller = 0;
   bool alive = false;
+  bool cast_disabled = false;
+  bool facing_left = false;
+  bool skill_pending = false;
 };
 
 struct CommandSkillAction {
   uint8_t slot = 0;
+  uint32_t target_character = 0;
+  int32_t consume_template = 0;
 };
 
 struct SetMobStatsAction {

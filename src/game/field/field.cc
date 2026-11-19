@@ -80,6 +80,7 @@
 #include "net/packets/pet/pet_packet.h"
 #include "net/packets/skill_pet/skill_pet_packet.h"
 #include "net/packets/stage/stage_packet.h"
+#include "net/packets/user/user_packet.h"
 #include "net/packets/user/user_remote_packet.h"
 #include "net/packets/wvs_context/message_packet.h"
 #include "server/server_settings.h"
@@ -342,6 +343,13 @@ constexpr uint32_t kMobAreaTickLevelMask = 0xFF;
 constexpr int64_t kMobAreaFixDamRScale = 100;
 constexpr uint8_t kMobTeleportFacingLeftAction = 1;
 constexpr uint8_t kMobTeleportFacingRightAction = 0;
+constexpr size_t kMaxCancelledDiseaseReasons = 8;
+constexpr size_t kMaxWarnedMissingPortals = 64;
+
+bool ShowsMobHpIndicatorToField(const wz::MobTemplate& mob_template) {
+  return !mob_template.change_images().empty() ||
+         mob_template.hp_gauge_hide() != 0;
+}
 
 [[nodiscard]] bool IsMobAreaTickSource(const uint8_t source) {
   return source ==
@@ -1552,7 +1560,7 @@ MobDamageOutcome Field::DamageMob(const ObjectId mob_id,
   }
   const uint8_t percent_before = mob->hp_percent();
   const mob::DamageResult damage = mob->Damage(request.attacker, amount);
-  if (!mob->mob_template().change_images().empty()) {
+  if (ShowsMobHpIndicatorToField(mob->mob_template())) {
     if (mob->hp_percent() != percent_before) {
       user_pool_.Broadcast(net::packets::mob_pool::MobHpIndicator(*mob),
                            nullptr);
@@ -3016,6 +3024,11 @@ void Field::ApplyMobBan(user::User& user, const mob::Mob& caster,
     user.SetTemporaryStat(std::span(&icon, 1));
   }
   QueueUserWarp(user.character_id(), *target);
+  if (const std::string_view message = caster.mob_template().ban_msg();
+      !message.empty()) {
+    user.socket().SendPacket(net::packets::user::UserChatMsg(
+        net::packets::user::ChatLogType::kNotice, message));
+  }
 }
 
 std::optional<TransferTarget> Field::MobBanTarget(
@@ -3322,6 +3335,22 @@ TransferTarget Field::DeathReturnTarget(const user::User& user) const {
         .overlap_screen = false};
   }
   if (instance_ != nullptr) {
+    if (const std::optional<int32_t> override_field =
+            instance_->DeathReturnOverride(field_id());
+        override_field && *override_field != field_id() &&
+        instance_->Contains(*override_field)) {
+      if (const wz::FieldTemplate* destination =
+              wz::FieldInfo::Get().GetField(*override_field)) {
+        return TransferTarget{
+            .field_id = *override_field,
+            .instance = instance_->id(),
+            .portal = static_cast<uint8_t>(FirstStartPoint(*destination)),
+            .spawn_position = std::nullopt,
+            .revive = true,
+            .white_fade_in_out = false,
+            .overlap_screen = false};
+      }
+    }
     const wz::FieldTemplate* abode =
         instance_->boss_entry() != nullptr && return_field != field_id() &&
                 instance_->Contains(return_field)
@@ -3902,7 +3931,10 @@ InstanceReactorChanged Field::MakeInstanceReactorChanged(
                                 .character_id = character_id,
                                 .old_state = hit.old_state,
                                 .state = hit.state,
-                                .destroyed = hit.destroyed};
+                                .x = hit.x,
+                                .y = hit.y,
+                                .destroyed = hit.destroyed,
+                                .broken = hit.broken};
 }
 
 bool Field::ReportReactorChange(const ReactorHitResult& hit,
@@ -4459,6 +4491,10 @@ mob::MobSkillEffectResult Field::OnMobSkill(const ObjectId mob_id,
     static_cast<void>(CreateMobAreaPoison(*caster, cast, *data, now));
     return result;
   }
+  if (plan.family == mob::MobSkillFamily::kMobConsume) {
+    ApplyMobConsume(mob_id, cast, *data, now, result);
+    return result;
+  }
   if (plan.family == mob::MobSkillFamily::kHeal) {
     for (const mob::MobSkillPlanTarget& target : plan.mob_list()) {
       const int64_t healed = HealMob(target.mob_id, target.heal,
@@ -4541,7 +4577,8 @@ void Field::QueueMobTeleport(const mob::Mob& caster,
       .mob_id = caster.object_id(),
       .skill = cast.slot.skill,
       .level = cast.slot.level,
-      .due = now + std::chrono::milliseconds(hold_ms)};
+      .due = now + std::chrono::milliseconds(hold_ms),
+      .target_character = cast.target_character};
   if (!pending_mob_teleports_.Schedule(pending)) {
     util::LogWarn(
         "[Field {}] mob {} teleport {} level {} dropped: {} teleports pending",
@@ -4595,9 +4632,32 @@ void Field::ApplyMobTeleport(const mob::PendingMobTeleport& pending) {
   if (!request) {
     return;
   }
+  mob::MobTeleportRequest sent = *request;
   std::optional<int32_t> x = request->server_x;
   std::optional<int32_t> y = request->server_y;
-  if (request->moves_to_receiving_user()) {
+  const user::User* target = nullptr;
+  if (request->moves_to_receiving_user() && pending.target_character != 0) {
+    target = user_pool_.Find(pending.target_character);
+    if (target == nullptr || target->dead()) {
+      util::LogDebug(
+          "[Field {}] mob {} teleport {} level {}: target {} is not alive "
+          "here, falling back to the controller",
+          field_id(), pending.mob_id, pending.skill, pending.level,
+          pending.target_character);
+      target = nullptr;
+    }
+  }
+  if (target != nullptr) {
+    sent.type = mob::kMobTeleportToPoint;
+    sent.x = target->position().x;
+    sent.y = target->position().y;
+    x = sent.x;
+    y = sent.y;
+    util::LogDebug(
+        "[Field {}] mob {} teleport {} level {} onto character {} at ({}, {})",
+        field_id(), pending.mob_id, pending.skill, pending.level,
+        pending.target_character, sent.x, sent.y);
+  } else if (request->moves_to_receiving_user()) {
     if (const user::User* controller = user_pool_.Find(mob->controller())) {
       x = controller->position().x;
       y = controller->position().y;
@@ -4607,7 +4667,7 @@ void Field::ApplyMobTeleport(const mob::PendingMobTeleport& pending) {
     y = request->y;
   }
   user_pool_.Broadcast(
-      net::packets::mob_pool::MobTeleport(pending.mob_id, *request), nullptr);
+      net::packets::mob_pool::MobTeleport(pending.mob_id, sent), nullptr);
   user_pool_.Broadcast(
       net::packets::mob_pool::MobSkillAfterAction(pending.mob_id), nullptr);
   if (!x || !y) {
@@ -4625,6 +4685,72 @@ void Field::ApplyMobTeleport(const mob::PendingMobTeleport& pending) {
               mob->facing_left() ? kMobTeleportFacingLeftAction
                                  : kMobTeleportFacingRightAction,
               floor ? static_cast<int16_t>(floor->foothold) : mob->foothold());
+}
+
+void Field::ApplyMobConsume(const ObjectId caster_id,
+                            const mob::MobSkillCast& cast,
+                            const wz::MobSkillLevelData& data,
+                            const FieldClock::time_point now,
+                            mob::MobSkillEffectResult& result) {
+  const mob::Mob* caster = mob_pool_.Find(caster_id);
+  if (caster == nullptr || caster->dead()) {
+    return;
+  }
+  const std::span<const int32_t> templates =
+      cast.consume_template != 0 ? std::span(&cast.consume_template, 1)
+                                 : data.summons;
+  const mob::MobRect rect =
+      mob::MakeMobSkillRect(data, caster->x(), caster->y(), cast.left);
+  struct ConsumeCandidate {
+    ObjectId mob_id = 0;
+    int64_t distance = 0;
+  };
+  std::array<ConsumeCandidate, constants::kMaxMobSkillMobTargets> candidates{};
+  size_t candidate_count = 0;
+  for (const mob::Mob& other : mob_pool_.mobs()) {
+    if (candidate_count == candidates.size()) {
+      break;
+    }
+    if (other.object_id() == caster_id || other.dead() ||
+        mob::IsSeperateSoulDummy(other) ||
+        std::ranges::find(templates, other.template_id()) == templates.end() ||
+        !rect.Contains(other.x(), other.y())) {
+      continue;
+    }
+    const int64_t dx = int64_t{other.x()} - caster->x();
+    const int64_t dy = int64_t{other.y()} - caster->y();
+    candidates[candidate_count++] = ConsumeCandidate{
+        .mob_id = other.object_id(), .distance = (dx * dx) + (dy * dy)};
+  }
+  const std::span<ConsumeCandidate> found =
+      std::span(candidates).first(candidate_count);
+  std::ranges::sort(found, std::ranges::less{}, &ConsumeCandidate::distance);
+  const size_t take = std::min(found.size(), mob::GetMobConsumeLimit(data));
+  int64_t consumed = 0;
+  for (const ConsumeCandidate& candidate : found.first(take)) {
+    const mob::Mob* eaten = mob_pool_.Find(candidate.mob_id);
+    if (eaten == nullptr || eaten->dead()) {
+      continue;
+    }
+    RemoveMobFromPool(candidate.mob_id, mob::MobLeaveType::kDie, now);
+    ++consumed;
+    if (result.mobs_affected < std::numeric_limits<uint8_t>::max()) {
+      ++result.mobs_affected;
+    }
+  }
+  int64_t healed = 0;
+  if (consumed > 0) {
+    healed = std::max<int64_t>(
+        HealMob(caster_id, int64_t{data.x} * consumed, cast.slot.skill,
+                cast.slot.level, now),
+        0);
+    result.hp_healed += healed;
+  }
+  util::LogInfo(
+      "[Field {}] mob {} MobConsume {} level {}: {} of {} in range consumed, "
+      "healed {}",
+      field_id(), caster_id, cast.slot.skill, cast.slot.level, consumed,
+      found.size(), healed);
 }
 
 bool Field::CreateMobAreaPoison(const mob::Mob& caster,
@@ -4711,7 +4837,7 @@ int64_t Field::HealMob(const ObjectId mob_id, const int64_t amount,
       net::packets::mob_pool::MobDamaged(*mob, -util::ClampToInt32(healed)),
       nullptr);
   BroadcastMobHpTag(*mob);
-  if (mob->mob_template().change_images().empty()) {
+  if (!ShowsMobHpIndicatorToField(mob->mob_template())) {
     for (const mob::DamageLogEntry& entry : mob->damage_log()) {
       if (const user::User* attacker = user_pool_.Find(entry.character_id)) {
         attacker->socket().SendPacket(
@@ -4896,8 +5022,12 @@ void Field::ApplyMobAction(const mob::MobAction& action,
       refuse(std::format("CommandSkill slot {}", command->slot), action.source);
       return;
     }
-    mob->mutable_skill_state().SetPending(
-        mob::MobSkillCommand{.slot = *slot, .issued = now, .forced = true});
+    mob->mutable_skill_state().SetPending(mob::MobSkillCommand{
+        .slot = *slot,
+        .issued = now,
+        .forced = true,
+        .target_character = command->target_character,
+        .consume_template = command->consume_template});
     return;
   }
   if (const auto* set = std::get_if<mob::SetMobStatsAction>(&action.body)) {
@@ -5565,13 +5695,79 @@ std::optional<TransferTarget> Field::OnUserTransferFieldRequest(
           destination->GetPortalByName(portal->target_name);
       arrival != nullptr) {
     target.portal = static_cast<uint8_t>(arrival->sn);
-  } else {
+  } else if (NoteMissingPortalWarning(portal->name)) {
     util::LogWarn(
+        "[Field {}] Portal '{}' leads to missing portal '{}' of field {}, "
+        "using a start point.",
+        field_id(), portal->name, portal->target_name, portal->target_field);
+  } else {
+    util::LogDebug(
         "[Field {}] Portal '{}' leads to missing portal '{}' of field {}, "
         "using a start point.",
         field_id(), portal->name, portal->target_name, portal->target_field);
   }
   return target;
+}
+
+bool Field::NoteMissingPortalWarning(const std::string_view portal_name) const {
+  if (warned_missing_portals_.size() >= kMaxWarnedMissingPortals ||
+      std::ranges::contains(warned_missing_portals_, portal_name)) {
+    return false;
+  }
+  warned_missing_portals_.emplace_back(portal_name);
+  return true;
+}
+
+bool Field::SetNpcEnabled(const int32_t template_id, const bool enabled) {
+  const std::optional<ObjectId> object_id =
+      npc_pool_.SetEnabledByTemplate(template_id, enabled);
+  if (!object_id) {
+    return false;
+  }
+  user_pool_.Broadcast(
+      net::packets::npc_pool::NpcUpdateLimitedInfo(*object_id, enabled),
+      nullptr);
+  return true;
+}
+
+bool Field::CancelUserDisease(
+    const uint32_t character_id, const int32_t skill,
+    [[maybe_unused]] const FieldClock::time_point now) {
+  user::User* user = user_pool_.Find(character_id);
+  if (user == nullptr || skill <= 0) {
+    return false;
+  }
+  const auto mob_skill = static_cast<mob::MobSkillId>(skill);
+  std::array<int32_t, kMaxCancelledDiseaseReasons> reasons{};
+  size_t reason_count = 0;
+  for (const stat::TemporaryStatEntry& entry :
+       user->temporary_stats().entries()) {
+    if (reason_count == reasons.size()) {
+      break;
+    }
+    const std::span<const int32_t> seen =
+        std::span(reasons).first(reason_count);
+    if (mob::IsMobSkillReason(entry.reason, mob_skill) &&
+        !std::ranges::contains(seen, entry.reason)) {
+      reasons[reason_count++] = entry.reason;
+    }
+  }
+  for (const int32_t reason : std::span(reasons).first(reason_count)) {
+    user->ResetTemporaryStat(reason);
+  }
+  return reason_count > 0;
+}
+
+bool Field::SetMobController(const ObjectId mob_id,
+                             const uint32_t character_id,
+                             const FieldClock::time_point pin_until,
+                             const FieldClock::time_point now) {
+  const MobActionScope scope(*this, now);
+  const user::User* user = user_pool_.Find(character_id);
+  if (user == nullptr || user->dead()) {
+    return false;
+  }
+  return mob_pool_.ForceController(mob_id, *user, user_pool_, pin_until, now);
 }
 
 }  // namespace lonems::game::field

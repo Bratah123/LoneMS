@@ -833,6 +833,11 @@ id = 8840000  # Von Leon, level 129
 entries = [
   { item = 2388146, min = 1, max = 1, prob = 10000 },  # Von Leon Card
   { item = 2431662, min = 1, max = 3, prob = 1000000 },  # Von Leon Soul Shard
+  { item = 2430158, min = 1, max = 2, prob = 1000000 },
+  { item = 2433103, min = 1, max = 1, prob = 1000000 },
+  { item = 2430692, min = 1, max = 1, prob = 50000 },
+  { item = 2000004, min = 1, max = 3, prob = 300000 },
+  { item = 2000005, min = 1, max = 2, prob = 100000 },
   { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
   { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
   { item = 2590006, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
@@ -848,6 +853,11 @@ entries = [
 id = 8840007  # Von Leon, level 120 (Easy Von Leon)
 entries = [
   { item = 2431662, min = 1, max = 1, prob = 1000000 },  # Von Leon Soul Shard
+  { item = 2430158, min = 1, max = 1, prob = 1000000 },
+  { item = 2433103, min = 1, max = 1, prob = 1000000 },
+  { item = 2430692, min = 1, max = 1, prob = 30000 },
+  { item = 2000004, min = 1, max = 3, prob = 300000 },
+  { item = 2000005, min = 1, max = 2, prob = 100000 },
   { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
   { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
   { item = 2590006, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter

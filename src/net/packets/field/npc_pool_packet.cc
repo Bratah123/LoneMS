@@ -97,6 +97,13 @@ OutPacket ImitatedNpcData(
   return packet;
 }
 
+OutPacket NpcUpdateLimitedInfo(const uint32_t object_id, const bool enabled) {
+  OutPacket packet(opcode::Server::kNpcUpdateLimitedInfo);
+  packet.Encode4(object_id);
+  packet.Encode1(enabled ? 1 : 0);
+  return packet;
+}
+
 OutPacket NpcSpecialActionReset(const uint32_t object_id) {
   OutPacket packet(opcode::Server::kNpcSpecialActionReset);
   packet.Encode4(object_id);

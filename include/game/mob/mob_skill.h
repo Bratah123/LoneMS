@@ -124,6 +124,7 @@ enum class MobSkillFamily : uint8_t {
   kSummon,
   kTeleport,
   kAreaPoison,
+  kMobConsume,
   kUnsupported,
 };
 
@@ -201,6 +202,8 @@ struct MobSkillCommand {
   MobStatClock::time_point issued;
   // Commanded past the WZ gates by a behavior
   bool forced = false;
+  uint32_t target_character = 0;
+  int32_t consume_template = 0;
   // The ctrl SN of the first LP 766 that carried it, nullopt until then
   std::optional<uint16_t> sent_ctrl_sn = std::nullopt;
 
@@ -213,6 +216,8 @@ struct MobSkillCast {
   bool left = false;
   int16_t x = 0;
   int16_t y = 0;
+  uint32_t target_character = 0;
+  int32_t consume_template = 0;
 };
 
 // The CP 641 fields CMob::TryDoingSkill 0xABB960 sets for a cast
@@ -337,6 +342,7 @@ class MobSkillState {
 // Whether CP 641 reported the pending command, from a mob able to cast
 [[nodiscard]] std::expected<MobSkillCast, MobSkillCastRefusal>
 AcceptMobSkillCast(const Mob& mob, const MobSkillCastReport& report);
+[[nodiscard]] bool IsMobSkillCastDisabled(const Mob& mob);
 
 // What the Field found in a cast's rect
 struct MobSkillTargetMob {
@@ -413,6 +419,10 @@ inline constexpr int32_t kNoSummonEffect = -1;
 [[nodiscard]] int32_t GetMobSummonLimit(const wz::MobSkillLevelData& data);
 // MobSkill.img summonEffect, kNoSummonEffect when the level has none
 [[nodiscard]] int32_t GetMobSummonEffect(const wz::MobSkillLevelData& data);
+
+inline constexpr int32_t kUnknownMobConsumeY = 10;
+inline constexpr size_t kMaxMobConsumeTargets = 32;
+[[nodiscard]] size_t GetMobConsumeLimit(const wz::MobSkillLevelData& data);
 
 // What Field::OnMobSkill applies, decided without touching any object
 struct MobSkillPlan {

@@ -284,6 +284,16 @@ std::optional<int64_t> FieldInstance::EncounterParam(
   return found->second;
 }
 
+std::optional<int32_t> FieldInstance::DeathReturnOverride(
+    const int32_t field_id) const {
+  const auto found = std::ranges::find(config_.death_returns, field_id,
+                                       &InstanceDeathReturn::field_id);
+  if (found == config_.death_returns.end()) {
+    return std::nullopt;
+  }
+  return found->return_field_id;
+}
+
 void FieldInstance::CheckLivesGone() {
   if (!lives_check_pending_) {
     return;
@@ -728,6 +738,26 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
             }
           } else if constexpr (std::is_same_v<T, EncounterApplyUserDisease>) {
             ApplyEncounterUserDisease(*field, body, now);
+          } else if constexpr (std::is_same_v<T, EncounterSetMobController>) {
+            if (!field->SetMobController(body.mob_id, body.character_id,
+                                         now + body.pin, now)) {
+              refuse(std::format("SetMobController {} {}", body.mob_id,
+                                 body.character_id),
+                     body.field_id);
+            }
+          } else if constexpr (std::is_same_v<T, EncounterNpcEnable>) {
+            if (!field->SetNpcEnabled(body.template_id, body.enabled)) {
+              refuse(std::format("NpcEnable {}", body.template_id),
+                     body.field_id);
+            }
+          } else if constexpr (std::is_same_v<T, EncounterDropItem>) {
+            if (!field->DropReactorItem(body.item_id, body.count, body.x,
+                                        body.y, 0, body.owner, now)) {
+              refuse(std::format("DropItem {}", body.item_id), body.field_id);
+            }
+          } else if constexpr (std::is_same_v<T, EncounterCancelUserDisease>) {
+            static_cast<void>(
+                field->CancelUserDisease(body.character_id, body.skill, now));
           } else {
             static_assert(std::is_same_v<T, EncounterMobAction>);
             field->RunMobAction(mob::MobAction{.source = body.mob_id,
@@ -845,8 +875,18 @@ void FieldInstance::DeliverEncounterReactorChange(
     return;
   }
   EncounterContext context(*this, now);
-  encounter->OnReactorChanged(context, reactor.field_id, reactor.name,
-                              reactor.old_state, reactor.state);
+  encounter->OnReactorChanged(
+      context, EncounterReactorEvent{.field_id = reactor.field_id,
+                                     .template_id = reactor.template_id,
+                                     .object_id = reactor.object_id,
+                                     .name = reactor.name,
+                                     .character_id = reactor.character_id,
+                                     .old_state = reactor.old_state,
+                                     .state = reactor.state,
+                                     .x = reactor.x,
+                                     .y = reactor.y,
+                                     .destroyed = reactor.destroyed,
+                                     .broken = reactor.broken});
 }
 
 bool FieldInstance::QueuePartyQuestRequest(InstancePartyQuestRequest request) {

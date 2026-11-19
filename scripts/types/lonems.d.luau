@@ -10,6 +10,7 @@ type DialogOptions = {
 type ShopTabName = "equip" | "use" | "setup" | "etc" | "recipe" | "scroll" | "special" | "8th_year" | "button" | "ticket" | "material" | "maple" | "homecoming" | "core" | "core_2" | "lunar_new_year" | "joe_joe" | "hermoninny" | "little_dragon" | "ika" | "captain_finger" | "equip_2"
 
 declare class Field
+    encounterRunning: boolean
     fieldLimit: number
     forcedReturn: number
     id: number
@@ -25,6 +26,7 @@ declare class Field
     function findNpc(self, templateId: number): number
     function mobCount(self, mobId: number?): number
     function npcAction(self, objectId: number, action: string, repeatMs: number?): boolean
+    function npcEnable(self, templateId: number, enabled: boolean): boolean
     function npcFlip(self, objectId: number, facing: string): boolean
     function npcMove(self, objectId: number, direction: string, distance: number, speed: number): boolean
     function npcResetAction(self, objectId: number): boolean

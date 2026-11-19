@@ -446,6 +446,13 @@ class Mob {
   void set_control_applied_at(const MobStatClock::time_point at) {
     control_applied_at_ = at;
   }
+  [[nodiscard]] bool ControllerPinned(
+      const MobStatClock::time_point now) const {
+    return controller_ != 0 && now < controller_pinned_until_;
+  }
+  void PinController(const MobStatClock::time_point until) {
+    controller_pinned_until_ = until;
+  }
   // Move action bit 0, which CMob::Init sets for a mob facing left
   [[nodiscard]] bool facing_left() const { return (move_action_ & 1) != 0; }
 
@@ -581,6 +588,7 @@ class Mob {
   // A character went unrecorded, so a missing one may hold an acked MP
   bool client_mp_overflow_ = false;
   MobStatClock::time_point control_applied_at_;
+  MobStatClock::time_point controller_pinned_until_;
   bool dead_ = false;
   uint8_t steal_flags_ = 0;
   std::array<DamageLogEntry, constants::kMaxDamageLogEntries> damage_log_{};

@@ -196,6 +196,9 @@ class MobPool {
                                      const user::User& requester,
                                      const UserPool& users,
                                      FieldClock::time_point now);
+  bool ForceController(ObjectId object_id, const user::User& controller,
+                       const UserPool& users, FieldClock::time_point pin_until,
+                       FieldClock::time_point now);
 
   // Spawns and controller changes of mobs with a behavior, for the drain
   [[nodiscard]] std::vector<MobBehaviorEvent>& behavior_events() {

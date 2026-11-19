@@ -139,6 +139,18 @@ const npc::Npc* NpcPool::FindByTemplate(const int32_t template_id) const {
   return found != npcs.end() ? &*found : nullptr;
 }
 
+std::optional<ObjectId> NpcPool::SetEnabledByTemplate(
+    const int32_t template_id, const bool enabled) {
+  const std::span<npc::Npc> npcs = npcs_.objects();
+  const auto found =
+      std::ranges::find(npcs, template_id, &npc::Npc::template_id);
+  if (found == npcs.end()) {
+    return std::nullopt;
+  }
+  found->set_enabled(enabled);
+  return found->object_id();
+}
+
 std::expected<ObjectId, NpcAddError> NpcPool::Add(
     const wz::FieldTemplate& field_template, const ScriptNpcSpawn& spawn,
     const UserPool& users) {

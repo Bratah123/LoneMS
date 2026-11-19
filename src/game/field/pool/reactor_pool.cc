@@ -603,7 +603,13 @@ ReactorHitResult ReactorPool::Advance(Reactor& reactor,
       .old_state = old_state,
       .state = reactor.state,
       .name = reactor.name,
-      .destroyed = next == nullptr || next->events.empty()};
+      .destroyed = next == nullptr || next->events.empty(),
+      .broken = next != nullptr && !next->events.empty() &&
+                std::ranges::all_of(next->events,
+                                    [](const wz::ReactorEvent& event) {
+                                      return event.type ==
+                                             kReactorTimerEventType;
+                                    })};
   if (next == nullptr) {
     users.Broadcast(net::packets::reactor_pool::ReactorLeaveField(reactor));
     const size_t spawn_index = reactor.spawn_index;
