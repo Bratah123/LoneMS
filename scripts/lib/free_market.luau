@@ -11,22 +11,28 @@ local kNoForcedReturn = 999999999
 -- In no Quest.wz table or script, holds only the return point
 local kReturnQuest = 7083
 
-function freeMarket.enter(user: User, portal: Portal?)
+local function saveReturn(user: User, field: number, portal: Portal?)
 	local record = user:quest(kReturnQuest)
-	record:setEx("field", tostring(user.fieldId))
+	record:setEx("field", tostring(field))
 	record:setEx("portal", if portal then tostring(portal.id) else "")
+end
+
+function freeMarket.enter(user: User, portal: Portal?)
+	saveReturn(user, user.fieldId, portal)
 	user:warp(kEntrance, kEntrancePortal)
 end
 
 function freeMarket.quickMove(user: User, npc: Npc)
+	local forcedReturn = user.field.forcedReturn
 	if user.fieldId == kEntrance then
 		npc:sayOk("You are already in the #bFree Market Entrance#k.")
 	elseif user.instanceId ~= 0 then
-		npc:sayOk("You cannot enter the Free Market from here.")
+		npc:sayOk("You cannot enter the Free Market from an instance.")
 	elseif user.field.returnMap == kEntrance then
 		user:warp(kEntrance, kEntrancePortal)
-	elseif user.field.forcedReturn > 0 and user.field.forcedReturn ~= kNoForcedReturn then
-		npc:sayOk("You cannot enter the Free Market from here.")
+	elseif forcedReturn > 0 and forcedReturn ~= kNoForcedReturn then
+		saveReturn(user, forcedReturn, nil)
+		user:warp(kEntrance, kEntrancePortal)
 	else
 		freeMarket.enter(user, nil)
 	end
