@@ -18,8 +18,6 @@
 #include "game/mob/changeable_mob.h"
 #include "game/mob/mob.h"
 #include "game/reward/reward.h"
-#include "net/client_socket.h"
-#include "net/packets/field/field_packet.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "wz/core_info.h"
@@ -31,9 +29,6 @@ namespace {
 constexpr int32_t kFirstEvolvingLink = 957010000;
 constexpr int32_t kControlField = 957019000;
 constexpr int32_t kLinkStride = 1000;
-constexpr int32_t kLinkFive = 957014000;
-constexpr int32_t kFirstBackgroundField = 957030000;
-constexpr int32_t kLastBackgroundField = 957030007;
 constexpr int32_t kLinkCount = 9;
 constexpr uint16_t kMedalRecord = 1842;
 constexpr int32_t kMedalCoreUses = 500;
@@ -92,6 +87,8 @@ struct EvolvingSpawn {
 };
 
 struct LinkEffects {
+  int32_t bg_field_id = 0;
+  std::string_view bgm;
   int32_t level_bonus = 0;
   int32_t population = 0;
   mob::ChangeableMobModifiers stats{.use_boss_flag = true};
@@ -102,6 +99,12 @@ struct LinkEffects {
 
 void AddLinkCore(LinkEffects& link, const wz::CoreSpec& core,
                  const int32_t index) {
+  if (core.background != 0) {
+    link.bg_field_id = core.background;
+  }
+  if (!core.bgm.empty()) {
+    link.bgm = core.bgm;
+  }
   link.level_bonus += core.mob_lv;
   link.stats.hp_rate += core.mob_hp_rate;
   link.stats.attack_rate += core.mob_attack_rate;
@@ -157,12 +160,6 @@ class EvolvingSystemRules final : public PartyQuestRules {
         continue;
       }
       ++cores_used_;
-      if (core->background != 0) {
-        background_ = core->background;
-      }
-      if (!core->bgm.empty()) {
-        bgm_ = core->bgm;
-      }
       if (!core->mob_skin.empty()) {
         const auto* const skin = std::ranges::find(
             kEvolvingSkins, core->mob_skin, &EvolvingMobSkin::name);
@@ -190,22 +187,20 @@ class EvolvingSystemRules final : public PartyQuestRules {
     }
   }
 
-  [[nodiscard]] int32_t ResolveField(const int32_t field_id) const override {
-    if (field_id == kLinkFive || (field_id >= kFirstBackgroundField &&
-                                  field_id <= kLastBackgroundField)) {
-      return background_ == 0 ? kLinkFive : background_;
-    }
-    return field_id;
-  }
-
   void PrepareField(Field& field) override {
-    const int32_t id =
-        field.field_id() == background_ ? kLinkFive : field.field_id();
+    const int32_t id = field.field_id();
     if (id < kFirstEvolvingLink || id >= kControlField) {
       return;
     }
     LinkEffects& link =
         links_[static_cast<size_t>((id - kFirstEvolvingLink) / kLinkStride)];
+    if (link.bg_field_id != 0 || !link.bgm.empty() ||
+        link.rewards.party_exp_rate != 0) {
+      field.set_field_custom(
+          {.party_bonus_exp_rate = link.rewards.party_exp_rate,
+           .bgm = std::string(link.bgm),
+           .bg_field_id = link.bg_field_id});
+    }
     field.mob_pool().set_mob_scaler(&link.scaler);
     field.mob_pool().IncreasePopulation(link.population);
     field.mob_pool().set_ref_image_mobs(images_);
@@ -236,14 +231,6 @@ class EvolvingSystemRules final : public PartyQuestRules {
     }
   }
 
-  void OnUserEntered(const FieldInstance&, user::User& user,
-                     const int32_t field_id) override {
-    if (!bgm_.empty() && field_id != kControlField) {
-      user.socket().SendPacket(
-          net::packets::field::FieldEffectChangeBgm(bgm_, 0));
-    }
-  }
-
   void OnMemberLeaving(user::User& user) override { SetMissions(user, false); }
 
  private:
@@ -258,8 +245,6 @@ class EvolvingSystemRules final : public PartyQuestRules {
 
   uint32_t leader_id_ = 0;
   int32_t cores_used_ = 0;
-  int32_t background_ = 0;
-  std::string_view bgm_;
   std::span<const MobImageOverride> images_;
   std::array<LinkEffects, kLinkCount> links_;
   std::vector<const wz::QuestDemand*> missions_;

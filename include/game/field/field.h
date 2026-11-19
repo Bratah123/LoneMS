@@ -9,6 +9,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <utility>
 
 #include "game/combat/calc_damage/set_damaged.h"
 #include "game/combat/combat.h"
@@ -203,6 +204,9 @@ class Field {
   }
   [[nodiscard]] const FieldStageState& stage_state() const {
     return stage_state_;
+  }
+  void set_field_custom(FieldCustom custom) {
+    stage_state_.custom = std::move(custom);
   }
 
   // The only entry into a field: sends SetField and the field contents

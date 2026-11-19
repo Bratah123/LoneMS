@@ -4,8 +4,6 @@ local evolution = {}
 evolution.lab = 957000000
 evolution.control = 957019000
 evolution.links = { 957010000, 957011000, 957012000, 957013000, 957014000, 957015000, 957016000, 957017000, 957018000 }
-evolution.firstSkin = 957030000
-evolution.lastSkin = 957030007
 evolution.tutorial = "evolving_tutorial"
 evolution.event = "evolving_system"
 

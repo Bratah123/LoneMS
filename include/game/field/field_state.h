@@ -17,16 +17,16 @@ namespace lonems::game::field {
 // SetField mob stat adjust rate. The client reads it and drops it
 inline constexpr int32_t kDefaultMobStatAdjustRate = 100;
 
-// CFieldCustom::Decode 0x883000. The member names are not traced yet
+// CFieldCustom::Decode 0x883000
 struct FieldCustom {
-  int32_t unknown_12 = 0;
-  std::string unknown_16;
-  int32_t unknown_20 = 0;
+  int32_t party_bonus_exp_rate = 0;
+  std::string bgm;
+  int32_t bg_field_id = 0;
 
   void Encode(net::OutPacket& packet) const {
-    packet.Encode4(static_cast<uint32_t>(unknown_12));
-    packet.EncodeStr(unknown_16);
-    packet.Encode4(static_cast<uint32_t>(unknown_20));
+    packet.Encode4(static_cast<uint32_t>(party_bonus_exp_rate));
+    packet.EncodeStr(bgm);
+    packet.Encode4(static_cast<uint32_t>(bg_field_id));
   }
 };
 

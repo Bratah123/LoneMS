@@ -5,9 +5,6 @@ local fields = { evolution.control }
 for _, id in evolution.links do
 	table.insert(fields, id)
 end
-for id = evolution.firstSkin, evolution.lastSkin do
-	table.insert(fields, id)
-end
 
 return {
 	fields = fields,
@@ -31,7 +28,7 @@ return {
 			instance:spawnMobs(fieldId, 9306202, 138, -327)
 			return
 		end
-		if fieldId ~= evolution.links[5] and (fieldId < evolution.firstSkin or fieldId > evolution.lastSkin) then
+		if fieldId ~= evolution.links[5] then
 			return
 		end
 		if templateId == 9306004 and instance:mobCount(fieldId, 9306005) < 5 then

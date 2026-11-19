@@ -1,8 +1,7 @@
 npc = [9075110]
-coins = [{ item = 4310060, name = "Evolving Coin" }]
 
 [[tab]]
-name = "equip"
+name = "equip_2"
 items = [
   { item = 1352203, token_item = 4310060, token_price = 400 },  # Virtues Medal
   { item = 1352213, token_item = 4310060, token_price = 400 },  # Sacred Rosary
@@ -34,7 +33,7 @@ items = [
 ]
 
 [[tab]]
-name = "setup"
+name = "core"
 items = [
   { item = 3600000, token_item = 4310060, token_price = 3 },  # Monster Level Core +3
   { item = 3600100, token_item = 4310060, token_price = 3 },  # Monster HP X1.2

@@ -2,7 +2,7 @@
 local evolution = require("lib/evolving_system")
 
 local quest = user:quest(1825)
-if evolution.isRun(user) and user.fieldId >= evolution.firstSkin and user.fieldId <= evolution.lastSkin and user.level >= 100 then
+if evolution.isRun(user) and user.fieldId == evolution.links[5] and user.level >= 100 then
 	if quest.state == 0 and npc:askYesNo("Start the Link 5 system correction program?") then
 		quest:forceStart()
 	elseif quest.state == 1 then
