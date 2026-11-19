@@ -76,7 +76,7 @@ This project uses C++26
 The source contains much more features, these are the most important for server developers. The goal was to implement just about everything that a server would need for gameplay and progression.
 
 ## Core Gameplay
-- All Classes are working
+- All Classes are working (and their questlines except Zeros and Beast Tamers)
 - All Bosses in the Boss Party Tab are working
 - All item progression systems (Cubing, Starforcing, Scrolling, Nebs, Flame, Soul)
 - Full Stat-Tracking
@@ -92,6 +92,14 @@ The source contains much more features, these are the most important for server 
   - Mob vs Mob
   - Mob vs Player
 - Anti-Macro (Lie Detector)
+
+## Performance
+- In a 5000 user soak test
+  - the server maintained about 3.1GB of RAM Usage.
+  - No memory leaks/buildup across all fields, attacks, and mob spawns.
+  - Server Latency (on LAN) 9.3ms round trip on chats and attacks.
+- One game thread per channel
+- Packet Coalescing, DB Process Workers and Encryption Threading
 
 # Gallery
 ![WorldSelect.png](gallery/WorldSelect.png)
