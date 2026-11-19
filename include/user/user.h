@@ -162,10 +162,10 @@ struct PassiveSkillInfoUpdate {
 };
 
 // CWvsContext::DecodeStarPlanetRoundInfo 0x1663D00 in CStage::OnSetField
-struct UnknownUserState31472 {
-  int32_t unknown_31472 = 0;
-  uint8_t unknown_31476 = 0;
-  uint64_t unknown_31480 = 0;
+struct StarPlanetRoundInfo {
+  int32_t round_id = 0;
+  uint8_t round_state = 0;
+  uint64_t round_end_date = 0;
 };
 
 // CWvsContext::SendGetUpFromChairRequest 0x167A600: CP 102 seat when standing
@@ -511,9 +511,9 @@ class User : public std::enable_shared_from_this<User> {
     return text_equip_info_;
   }
 
-  [[nodiscard]] const std::optional<UnknownUserState31472>& unknown_31472()
-      const {
-    return unknown_31472_;
+  [[nodiscard]] const std::optional<StarPlanetRoundInfo>&
+  star_planet_round_info() const {
+    return star_planet_round_info_;
   }
 
   [[nodiscard]] game::field::Field* field() const { return field_; }
@@ -2539,7 +2539,7 @@ class User : public std::enable_shared_from_this<User> {
   int32_t riding_field_skill_ = 0;
   bool riding_field_mounted_ = false;
   std::vector<std::pair<int32_t, std::string>> text_equip_info_;
-  std::optional<UnknownUserState31472> unknown_31472_;
+  std::optional<StarPlanetRoundInfo> star_planet_round_info_;
 
   game::field::Field* field_ = nullptr;
   FieldPosition position_;

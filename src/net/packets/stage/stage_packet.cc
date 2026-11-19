@@ -18,7 +18,7 @@ namespace lonems::net::packets::stage {
 namespace {
 
 // CStage::OnSetField discards Decode4 at 0xCF6395 before bCharacterData
-constexpr uint32_t kUnknownSetField6 = 0;
+constexpr uint32_t kUnusedSetFieldWord = 0;
 // CWvsContext::DecodeLogoutGift 0x16AFA90: count 0 skips the three CashShopItem
 constexpr uint32_t kNoLogoutGift = 0;
 // CUser::StarPlanetRank::Decode 0xCF1B70 u8 0 means no rank follows
@@ -43,29 +43,31 @@ constexpr size_t kBestBytes = size_t{90} * 12;
 constexpr uint16_t kNoStock = 0;
 // CCashShop::DecodeLimitGoods 0x5CF510: u16 count of 112-byte limit goods
 constexpr uint16_t kNoLimitGoods = 0;
-// CCashShop::DecodeSNRangeSaleInfo 0x5BA880: u16 count of 68-byte entries
-constexpr uint16_t kUnknownCashShop1332Count = 0;
-// CCashShop::CCashShop 0x5D2F20 u8 -> CCashShop+1316
-constexpr uint8_t kUnknownCashShop1316 = 0;
-// CCashShop ctor u8 -> CCashShop+1320
-constexpr uint8_t kUnknownCashShop1320 = 0;
-// CCashShop ctor u8 -> CCashShop+1324
-constexpr uint8_t kUnknownCashShop1324 = 0;
-// CCashShop ctor u32 -> CCashShop+1328
-constexpr uint32_t kUnknownCashShop1328 = 0;
-// CCashShop ctor u8 -> CCashShop+21628
-constexpr uint8_t kUnknownCashShop21628 = 0;
-// CCashShop ctor reads two u8 and drops them
-constexpr uint8_t kUnknownCashShopIgnored = 0;
-// CCashShop ctor 8 bytes -> CWvsContext+31912
-constexpr std::array<uint8_t, 8> kUnknownWvsContext31912{};
-// CCashShop ctor u8 -> CCashShop+21664
-constexpr uint8_t kUnknownCashShop21664 = 0;
-// CCashShop ctor u8 0 skips the string at CCashShop+21700
-constexpr uint8_t kNoCashShopString21700 = 0;
-// CCashShop ctor u32 -> CCashShop+21696
-constexpr uint32_t kUnknownCashShop21696 = 0;
-// CCashShop ctor u8 0 skips StringPool 713 "Total spent since %s : %d NX"
+// DecodeSNRangeSaleInfo 0x5BA880 -> +1332, free trial ranges in 0x5D3430
+constexpr uint16_t kNoFreeTrialSnRanges = 0;
+// CCashShop 0x5D32CC -> +1316, KMST m_bEventOn precedes m_bLockerTransfer
+constexpr uint8_t kCashShopEventOff = 0;
+// OnTransferLockerItem 0x5BDD80 checks +1320 before opening the transfer dialog
+constexpr uint8_t kLockerTransferDisabled = 0;
+// SendCheckMileageHistoryRequest 0x5BE0D0 checks +1324 before sending
+constexpr uint8_t kMileageHistoryDisabled = 0;
+// OnBuyPackage 0x5CB7E0 checks +1328 against account character level limits
+constexpr uint32_t kDefaultAccountMaxCharacterLevel = 0;
+// OnBuyPackage 0x5CC352 selects the package warning via +21628
+constexpr uint8_t kRefundUnavailable = 0;
+// CCashShop 0x5D330F discards the KMST m_bUsingOTP slot
+constexpr uint8_t kUnusedUsingOtp = 0;
+// CCashShop 0x5D3316 discards the KMST m_bUsingNewOTP slot
+constexpr uint8_t kUnusedUsingNewOtp = 0;
+// OnSaleTimeReference 0x5D8820 -> CWvsContext+31912, tooltip FILETIME baseline
+constexpr uint64_t kNoSaleTimeReference = 0;
+// CCashShop::Init 0x5C779F checks +21664 before offering Black Friday Coins
+constexpr uint8_t kBlackFridayCoinClaimDisabled = 0;
+// SendRewardItemListRequest 0x5BAA20 checks +21688, which gates the entry str
+constexpr uint8_t kRewardPointEventDisabled = 0;
+// SendRewardPointExchangeRequest 0x5BD980 checks the cost against +21696
+constexpr uint32_t kNoRedeemableEventPoints = 0;
+// CCashShop 0x5D33B2 reads the presence byte for the total-spent-since FILETIME
 constexpr uint8_t kNoTotalSpentDate = 0;
 
 void EncodeCashShopBody(OutPacket& packet,
@@ -78,18 +80,18 @@ void EncodeCashShopBody(OutPacket& packet,
   packet.EncodeBuffer(kNoBest);
   packet.Encode2(kNoStock);
   packet.Encode2(kNoLimitGoods);
-  packet.Encode2(kUnknownCashShop1332Count);
-  packet.Encode1(kUnknownCashShop1316);
-  packet.Encode1(kUnknownCashShop1320);
-  packet.Encode1(kUnknownCashShop1324);
-  packet.Encode4(kUnknownCashShop1328);
-  packet.Encode1(kUnknownCashShop21628);
-  packet.Encode1(kUnknownCashShopIgnored);
-  packet.Encode1(kUnknownCashShopIgnored);
-  packet.EncodeBuffer(kUnknownWvsContext31912);
-  packet.Encode1(kUnknownCashShop21664);
-  packet.Encode1(kNoCashShopString21700);
-  packet.Encode4(kUnknownCashShop21696);
+  packet.Encode2(kNoFreeTrialSnRanges);
+  packet.Encode1(kCashShopEventOff);
+  packet.Encode1(kLockerTransferDisabled);
+  packet.Encode1(kMileageHistoryDisabled);
+  packet.Encode4(kDefaultAccountMaxCharacterLevel);
+  packet.Encode1(kRefundUnavailable);
+  packet.Encode1(kUnusedUsingOtp);
+  packet.Encode1(kUnusedUsingNewOtp);
+  packet.Encode8(kNoSaleTimeReference);
+  packet.Encode1(kBlackFridayCoinClaimDisabled);
+  packet.Encode1(kRewardPointEventDisabled);
+  packet.Encode4(kNoRedeemableEventPoints);
   packet.Encode1(kNoTotalSpentDate);
 }
 
@@ -141,13 +143,14 @@ void EncodeTransfer(OutPacket& packet, const lonems::user::User& user,
   }
 }
 
-void EncodeUnknownUserState(OutPacket& packet, const lonems::user::User& user) {
-  const auto& state = user.unknown_31472();
-  packet.Encode1(state ? 1 : 0);
-  if (state) {
-    packet.Encode4(static_cast<uint32_t>(state->unknown_31472));
-    packet.Encode1(state->unknown_31476);
-    packet.Encode8(state->unknown_31480);
+void EncodeStarPlanetRoundInfo(OutPacket& packet,
+                               const lonems::user::User& user) {
+  const auto& round_info = user.star_planet_round_info();
+  packet.Encode1(round_info ? 1 : 0);
+  if (round_info) {
+    packet.Encode4(static_cast<uint32_t>(round_info->round_id));
+    packet.Encode1(round_info->round_state);
+    packet.Encode8(round_info->round_end_date);
   }
 }
 
@@ -163,7 +166,7 @@ OutPacket SetField(const user::User& user, const uint8_t channel_id,
   packet.Encode1(user.dev() ? 1 : 0);
   packet.Encode4(target.old_driver_id);
   packet.Encode1(user.field_key());
-  packet.Encode4(kUnknownSetField6);
+  packet.Encode4(kUnusedSetFieldWord);
   const bool character_data = !user.character_data_sent();
   packet.Encode1(character_data ? 1 : 0);
   EncodeNotifier(packet, notifier);
@@ -193,7 +196,7 @@ OutPacket SetField(const user::User& user, const uint8_t channel_id,
     packet.Encode4(static_cast<uint32_t>(field.stack_event_gauge));
   }
   packet.Encode1(kNoStarPlanetRank);
-  EncodeUnknownUserState(packet, user);
+  EncodeStarPlanetRoundInfo(packet, user);
   packet.Encode4(static_cast<uint32_t>(user.text_equip_info().size()));
   for (const auto& [key, text] : user.text_equip_info()) {
     packet.Encode4(static_cast<uint32_t>(key));
