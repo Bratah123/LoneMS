@@ -5,6 +5,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
@@ -24,8 +25,6 @@ using game::constants::MiniRoomType;
 
 // CUser::OnMiniRoomBalloon 0x1434180 u8 type 0 destroys the balloon
 constexpr uint8_t kNoBalloon = 0;
-// MakeMiniRoomBalloon 0x5F28C0 a12 picks the playing frame of a game
-constexpr uint8_t kShopGameOff = 0;
 // OnEnterResultStatic 0xAA21F0 type 0 means a refusal follows
 constexpr uint8_t kEnterRefused = 0;
 // OnEnterResultBase 0xAA1C30 ends the slot list at a negative slot
@@ -45,16 +44,13 @@ constexpr uint8_t kSsn2Correct = 1;
 constexpr uint8_t kEnterNoRemoteControl = 0;
 // CEntrustedShopDlg::OnEnterResult 0x706990 font of a repeated chat line
 constexpr uint8_t kEntrustedChatFont = 0;
-// COmokDlg::OnGameResult 0x63 u8: 1 is a tie, else the winner slot follows
-constexpr uint8_t kGameResultTie = 1;
-constexpr uint8_t kGameResultWin = 2;
 // CMemoryGameDlg 0x69 first flip u8 1, the second carries the match result
 constexpr uint8_t kTurnUpFirst = 1;
 constexpr uint8_t kTurnUpSecond = 0;
 
 OutPacket Action(const MiniRoomAction action) {
   OutPacket packet(opcode::Server::kMiniPacketBase);
-  packet.Encode1(static_cast<uint8_t>(action));
+  packet.Encode1(std::to_underlying(action));
   return packet;
 }
 
@@ -171,14 +167,14 @@ void EncodeMiniRoomBalloon(OutPacket& packet,
     packet.Encode1(kNoBalloon);
     return;
   }
-  packet.Encode1(static_cast<uint8_t>(room->type()));
+  packet.Encode1(std::to_underlying(room->type()));
   packet.Encode4(room->sn());
   packet.EncodeStr(room->title());
   packet.Encode1(room->password().empty() ? 0 : 1);
   packet.Encode1(room->spec());
   packet.Encode1(BalloonUsers(*room));
   packet.Encode1(room->max_users());
-  packet.Encode1(kShopGameOff);
+  packet.Encode1(room->game_on() ? 1 : 0);
 }
 
 OutPacket UserMiniRoomBalloon(const uint32_t character_id,
@@ -193,7 +189,7 @@ OutPacket EnterResultRefused(
     const game::constants::MiniRoomEnterResult result) {
   OutPacket packet = Action(MiniRoomAction::kEnterResult);
   packet.Encode1(kEnterRefused);
-  packet.Encode1(static_cast<uint8_t>(result));
+  packet.Encode1(std::to_underlying(result));
   return packet;
 }
 
@@ -202,7 +198,7 @@ OutPacket EnterResult(
     const std::span<const lonems::user::User* const> slot_users,
     const int64_t now) {
   OutPacket packet = Action(MiniRoomAction::kEnterResult);
-  packet.Encode1(static_cast<uint8_t>(room.type()));
+  packet.Encode1(std::to_underlying(room.type()));
   packet.Encode1(room.max_users());
   packet.Encode1(my_slot);
   const game::mini_room::EntrustedShop* entrusted = room.entrusted_shop();
@@ -222,6 +218,18 @@ OutPacket EnterResult(
   }
   packet.Encode1(kSlotListEnd);
   switch (room.type()) {
+    case MiniRoomType::kOmok:
+      for (size_t index = 0; index < slot_users.size(); ++index) {
+        if (const auto* player = slot_users[index]) {
+          packet.Encode1(static_cast<uint8_t>(index));
+          player->MiniGameRecordOf(game::constants::kOmokGameId).Encode(packet);
+        }
+      }
+      packet.Encode1(kSlotListEnd);
+      packet.EncodeStr(room.title());
+      packet.Encode1(room.spec());
+      packet.Encode1(game::constants::kMiniGameTournamentOff);
+      break;
     case MiniRoomType::kPersonalShop:
       packet.Encode4(room.sn());
       packet.EncodeStr(room.title());
@@ -237,18 +245,27 @@ OutPacket EnterResult(
   return packet;
 }
 
-OutPacket Enter(const uint8_t slot, const lonems::user::User& user) {
+OutPacket Enter(const uint8_t slot, const lonems::user::User& user,
+                const game::mini_room::MiniRoom& room) {
   OutPacket packet = Action(MiniRoomAction::kEnter);
   packet.Encode1(slot);
   EncodeAvatar(packet, user);
+  if (room.type() == MiniRoomType::kOmok) {
+    user.MiniGameRecordOf(game::constants::kOmokGameId).Encode(packet);
+  }
+  return packet;
+}
+
+OutPacket Leave(const uint8_t slot) {
+  OutPacket packet = Action(MiniRoomAction::kLeave);
+  packet.Encode1(slot);
   return packet;
 }
 
 OutPacket Leave(const uint8_t slot,
                 const game::constants::MiniRoomLeaveReason reason) {
-  OutPacket packet = Action(MiniRoomAction::kLeave);
-  packet.Encode1(slot);
-  packet.Encode1(static_cast<uint8_t>(reason));
+  OutPacket packet = Leave(slot);
+  packet.Encode1(std::to_underlying(reason));
   return packet;
 }
 
@@ -262,7 +279,7 @@ OutPacket Avatar(const uint8_t slot, const lonems::user::User& user) {
 OutPacket UserChat(const uint8_t slot, const std::string_view name,
                    const std::string_view text) {
   OutPacket packet = Action(MiniRoomAction::kChat);
-  packet.Encode1(static_cast<uint8_t>(MiniRoomAction::kUserChat));
+  packet.Encode1(std::to_underlying(MiniRoomAction::kUserChat));
   packet.Encode1(slot);
   std::string line;
   line.reserve(name.size() + text.size() + 3);
@@ -274,8 +291,8 @@ OutPacket UserChat(const uint8_t slot, const std::string_view name,
 OutPacket GameMessage(const game::constants::MiniRoomGameMessage type,
                       const std::string_view argument) {
   OutPacket packet = Action(MiniRoomAction::kChat);
-  packet.Encode1(static_cast<uint8_t>(MiniRoomAction::kGameMessage));
-  packet.Encode1(static_cast<uint8_t>(type));
+  packet.Encode1(std::to_underlying(MiniRoomAction::kGameMessage));
+  packet.Encode1(std::to_underlying(type));
   packet.EncodeStr(argument);
   return packet;
 }
@@ -283,7 +300,7 @@ OutPacket GameMessage(const game::constants::MiniRoomGameMessage type,
 OutPacket Invite(const game::constants::MiniRoomType type,
                  const std::string_view inviter, const uint32_t sn) {
   OutPacket packet = Action(MiniRoomAction::kInvite);
-  packet.Encode1(static_cast<uint8_t>(type));
+  packet.Encode1(std::to_underlying(type));
   packet.EncodeStr(inviter);
   packet.Encode4(sn);
   return packet;
@@ -293,7 +310,7 @@ OutPacket InviteResult(const game::constants::MiniRoomInviteResult result,
                        const std::string_view name) {
   using game::constants::MiniRoomInviteResult;
   OutPacket packet = Action(MiniRoomAction::kInviteResult);
-  packet.Encode1(static_cast<uint8_t>(result));
+  packet.Encode1(std::to_underlying(result));
   if (result == MiniRoomInviteResult::kSuccess) {
     return packet;
   }
@@ -313,8 +330,8 @@ OutPacket InviteResult(const game::constants::MiniRoomInviteResult result,
 OutPacket CheckSsn2Enter(const game::constants::MiniRoomType type,
                          const uint32_t sn) {
   OutPacket packet = Action(MiniRoomAction::kCheckSsn2);
-  packet.Encode1(static_cast<uint8_t>(MiniRoomAction::kEnter));
-  packet.Encode1(static_cast<uint8_t>(type));
+  packet.Encode1(std::to_underlying(MiniRoomAction::kEnter));
+  packet.Encode1(std::to_underlying(type));
   packet.Encode1(kSsn2Correct);
   packet.Encode4(sn);
   packet.Encode1(kEnterNoRemoteControl);
@@ -356,7 +373,7 @@ OutPacket ShopRefresh(const game::mini_room::MiniRoom& room,
 
 OutPacket ShopBuyResult(const game::constants::ShopBuyResult result) {
   OutPacket packet = Action(MiniRoomAction::kPspBuyResult);
-  packet.Encode1(static_cast<uint8_t>(result));
+  packet.Encode1(std::to_underlying(result));
   return packet;
 }
 
@@ -390,7 +407,7 @@ OutPacket EntrustedArrangeItem(const int64_t money) {
 OutPacket EntrustedWithdrawAll(
     const game::constants::WithdrawAllResult result) {
   OutPacket packet = Action(MiniRoomAction::kEspWithdrawAllResult);
-  packet.Encode1(static_cast<uint8_t>(result));
+  packet.Encode1(std::to_underlying(result));
   return packet;
 }
 
@@ -466,12 +483,14 @@ OutPacket MemoryGameUserStart(const uint8_t second_slot,
   return packet;
 }
 
-OutPacket MiniGameResult(
-    const bool tie, const uint8_t winner_slot,
-    const std::span<const game::character::MiniGameRecord> records) {
+OutPacket MiniGameResult(const game::constants::MiniGameResult result,
+                         const uint8_t winner_slot,
+                         const std::span<const game::character::MiniGameRecord,
+                                         game::constants::kMiniGameMaxUsers>
+                             records) {
   OutPacket packet = Action(MiniRoomAction::kMgrpGameResult);
-  packet.Encode1(tie ? kGameResultTie : kGameResultWin);
-  if (!tie) {
+  packet.Encode1(std::to_underlying(result));
+  if (result != game::constants::MiniGameResult::kTie) {
     packet.Encode1(winner_slot);
   }
   for (const game::character::MiniGameRecord& record : records) {
@@ -495,9 +514,9 @@ OutPacket OmokPutStoneChecker(const int32_t x, const int32_t y,
   return packet;
 }
 
-OutPacket OmokPutStoneCheckerErr(const uint8_t error) {
+OutPacket OmokPutStoneCheckerErr(const game::constants::OmokStoneError error) {
   OutPacket packet = Action(MiniRoomAction::kOmokPutStoneCheckerErr);
-  packet.Encode1(error);
+  packet.Encode1(std::to_underlying(error));
   return packet;
 }
 

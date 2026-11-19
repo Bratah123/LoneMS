@@ -38,11 +38,13 @@ void EncodeMiniRoomBalloon(OutPacket& packet,
     std::span<const lonems::user::User* const> slot_users, int64_t now);
 
 // LP 1094/19 OnEnterBase 0xAA1E80. The slot must be empty on the client
-[[nodiscard]] OutPacket Enter(uint8_t slot, const lonems::user::User& user);
+[[nodiscard]] OutPacket Enter(uint8_t slot, const lonems::user::User& user,
+                              const game::mini_room::MiniRoom& room);
 
 // LP 1094/28 OnLeaveBase 0xAA04B0. The slot must be occupied on the client
 [[nodiscard]] OutPacket Leave(uint8_t slot,
                               game::constants::MiniRoomLeaveReason reason);
+[[nodiscard]] OutPacket Leave(uint8_t slot);
 
 // LP 1094/27 OnAvatar
 [[nodiscard]] OutPacket Avatar(uint8_t slot, const lonems::user::User& user);
@@ -117,12 +119,14 @@ void EncodeMiniRoomBalloon(OutPacket& packet,
 [[nodiscard]] OutPacket MemoryGameUserStart(uint8_t second_slot,
                                             std::span<const int32_t> faces);
 [[nodiscard]] OutPacket MiniGameResult(
-    bool tie, uint8_t winner_slot,
-    std::span<const game::character::MiniGameRecord> records);
+    game::constants::MiniGameResult result, uint8_t winner_slot,
+    std::span<const game::character::MiniGameRecord,
+              game::constants::kMiniGameMaxUsers> records);
 [[nodiscard]] OutPacket MiniGameTimeOver(uint8_t next_slot);
 [[nodiscard]] OutPacket OmokPutStoneChecker(int32_t x, int32_t y,
                                             uint8_t stone);
-[[nodiscard]] OutPacket OmokPutStoneCheckerErr(uint8_t error);
+[[nodiscard]] OutPacket OmokPutStoneCheckerErr(
+    game::constants::OmokStoneError error);
 [[nodiscard]] OutPacket MemoryTurnUpCardFirst(uint8_t position);
 [[nodiscard]] OutPacket MemoryTurnUpCardSecond(uint8_t position,
                                                uint8_t first_position,

@@ -55,6 +55,7 @@ class FieldManager {
 
   void Start();
   void Stop();
+  void EndMiniGamesForShutdown();
 
   // nullptr when FieldInfo has no such field, or for an instance that is not
   // open or does not hold the field

@@ -57,7 +57,7 @@ constexpr user::UserActivities kStoreBankBlockers{
 // The row says open and its time has not run out. Expiry writes no row
 [[nodiscard]] bool IsShopOpen(const db::EntrustedShopRow& row,
                               const int64_t now) {
-  return row.state == static_cast<uint8_t>(EntrustedShopState::kOpen) &&
+  return row.state == std::to_underlying(EntrustedShopState::kOpen) &&
          row.opened_at + EntrustedShopDurationMillis() > now;
 }
 
@@ -221,9 +221,13 @@ void CheckEntrustedShop(ChannelServer& server, user::User& user,
 void OpenStoreBank(ChannelServer& server, user::User& user,
                    const int32_t npc_template_id) {
   const game::field::Field* field = user.field();
+  if (field == nullptr) {
+    return;
+  }
+  const uint32_t selected_npc = user.selected_npc_object_id();
   const game::npc::Npc* npc =
-      field != nullptr ? field->npc_pool().Find(user.selected_npc_object_id())
-                       : nullptr;
+      selected_npc == 0 ? field->npc_pool().FindByTemplate(npc_template_id)
+                        : field->npc_pool().Find(selected_npc);
   if (npc == nullptr || npc->template_id() != npc_template_id ||
       user.Busy(kStoreBankBlockers)) {
     util::LogDebug("[MiniRoom] {} cannot open Fredrick {}", user.character_id(),
@@ -232,14 +236,21 @@ void OpenStoreBank(ChannelServer& server, user::User& user,
   }
   const uint32_t account_id = user.account_id();
   const uint8_t world_id = user.character_data().world_id();
+  const uint8_t field_key = user.field_key();
+  const uint32_t npc_object_id = npc->object_id();
   server.database().Run(
       account_id, server.game_context().get_executor(),
       [account_id, world_id](db::Connection& connection) {
         return db::LoadEntrustedShop(connection, account_id, world_id);
       },
-      [&server, weak = user.weak_from_this(),
-       npc_template_id](db::Result<std::optional<db::EntrustedShopRows>> rows) {
+      [&server, weak = user.weak_from_this(), npc_template_id, field_key,
+       npc_object_id](db::Result<std::optional<db::EntrustedShopRows>> rows) {
         net::RunForClient(server.name(), weak, [&](user::User& loaded) {
+          if (loaded.field() == nullptr || loaded.field_key() != field_key ||
+              loaded.field()->npc_pool().Find(npc_object_id) == nullptr ||
+              loaded.Busy(kStoreBankBlockers)) {
+            return;
+          }
           if (!rows) {
             util::LogError("[MiniRoom] Fredrick load of account {} failed: {}",
                            loaded.account_id(), rows.error().message);
@@ -256,9 +267,6 @@ void OpenStoreBank(ChannelServer& server, user::User& user,
           if (IsShopOpen(found.shop, util::NowUnixMillis())) {
             loaded.socket().SendPacket(bank_packets::StoreBankShopOpen(
                 npc_template_id, found.shop.field_id, found.shop.channel));
-            return;
-          }
-          if (loaded.Busy(kStoreBankBlockers)) {
             return;
           }
           game::mini_room::StoreBankSession session{
@@ -388,7 +396,7 @@ void OnStoreBankRequest(ChannelServer& server, user::User& user,
 }
 
 void CloseEntrustedShopsAtStart(ChannelServer& server) {
-  const auto world_id = static_cast<uint8_t>(server.channel().world_id());
+  const uint8_t world_id = std::to_underlying(server.channel().world_id());
   const uint8_t channel = server.channel().channel_id();
   const int64_t now = util::NowUnixMillis();
   server.database().Run(

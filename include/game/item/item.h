@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "game/character/character_stat.h"
+#include "game/constants/mini_room_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
 #include "util/rng.h"
@@ -114,6 +115,24 @@ inline constexpr int32_t kItemGroupDivisor = 1'000;
 
 [[nodiscard]] constexpr int32_t ItemSubType(const int32_t item_id) {
   return item_id / kItemSubTypeDivisor;
+}
+
+// is_minigame_item 0x6D97E0
+[[nodiscard]] constexpr bool IsMiniGameItem(const int32_t item_id) {
+  return ItemSubType(item_id) == constants::kMiniGameItemType;
+}
+
+// get_minigame_type 0x16CC8E0
+[[nodiscard]] constexpr constants::MiniRoomType GetMiniGameType(
+    const int32_t item_id) {
+  switch (item_id / 100 % 10) {
+    case 0:
+      return constants::MiniRoomType::kOmok;
+    case 1:
+      return constants::MiniRoomType::kMemoryGame;
+    default:
+      return constants::MiniRoomType::kNone;
+  }
 }
 
 // is_bundle_item 0x1486280: consume, install and etc tabs

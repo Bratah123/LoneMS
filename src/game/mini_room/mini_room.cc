@@ -48,6 +48,9 @@ std::optional<uint8_t> MiniRoom::FreeSlot(const uint8_t first) const {
 }
 
 bool MiniRoom::open() const {
+  if (const OmokRoom* game = omok_room()) {
+    return game->open();
+  }
   if (const PersonalShop* shop = personal_shop()) {
     return shop->open;
   }
@@ -55,6 +58,11 @@ bool MiniRoom::open() const {
     return shop->state == EntrustedShopState::kOpen;
   }
   return false;
+}
+
+bool MiniRoom::game_on() const {
+  const OmokRoom* game = omok_room();
+  return game != nullptr && game->game_on();
 }
 
 uint8_t MiniRoom::user_count() const {

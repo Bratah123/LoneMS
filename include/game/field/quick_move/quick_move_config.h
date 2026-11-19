@@ -10,6 +10,15 @@ namespace lonems::game::field {
 // The Quick Move entries LP 413 lists. qmi ids must be unique
 inline constexpr std::array kQuickMoveInfos = {
     QuickMoveInfo{
+        .qmi_id = 4,
+        .template_id = 9270035,
+        .code = QuickMoveCode::kBoat,
+        .level_min = 1,
+        .message = "Travel and Services",
+        .town_only = true,
+        .script_name = "eunice_quick_move",
+    },
+    QuickMoveInfo{
         .qmi_id = 1,
         .template_id = 9010022,
         .code = QuickMoveCode::kDimensionalPortal,

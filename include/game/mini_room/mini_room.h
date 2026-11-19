@@ -17,6 +17,7 @@
 #include "game/field/object_slots.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
+#include "game/mini_room/mini_game.h"
 
 namespace lonems::game::character {
 class CharacterData;
@@ -140,7 +141,8 @@ struct EntrustedShop {
   std::vector<EntrustedShopChat> chat;
 };
 
-using MiniRoomDetail = std::variant<TradingRoom, PersonalShop, EntrustedShop>;
+using MiniRoomDetail =
+    std::variant<TradingRoom, PersonalShop, EntrustedShop, OmokRoom>;
 
 // An open CStoreBankDlg: the closed store loaded at Fredrick
 struct StoreBankSession {
@@ -166,7 +168,6 @@ class MiniRoom {
   void set_password(std::string password) { password_ = std::move(password); }
   [[nodiscard]] uint8_t spec() const { return spec_; }
   void set_spec(uint8_t spec) { spec_ = spec; }
-  // An open Personal Shop, or a Hired Merchant in EntrustedShopState::kOpen
   [[nodiscard]] bool open() const;
   [[nodiscard]] int16_t x() const { return x_; }
   [[nodiscard]] int16_t y() const { return y_; }
@@ -193,6 +194,14 @@ class MiniRoom {
   [[nodiscard]] bool IsShop() const {
     return type_ == MiniRoomType::kPersonalShop ||
            type_ == MiniRoomType::kEntrustedShop;
+  }
+  [[nodiscard]] bool IsMiniGame() const { return type_ == MiniRoomType::kOmok; }
+  [[nodiscard]] bool game_on() const;
+  [[nodiscard]] OmokRoom* omok_room() {
+    return std::get_if<OmokRoom>(&detail_);
+  }
+  [[nodiscard]] const OmokRoom* omok_room() const {
+    return std::get_if<OmokRoom>(&detail_);
   }
   [[nodiscard]] TradingRoom* trading_room() {
     return std::get_if<TradingRoom>(&detail_);
