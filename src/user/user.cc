@@ -89,6 +89,7 @@
 #include "game/job/job_event.h"
 #include "game/mob/channel_stats.h"
 #include "game/mob/mob_skill.h"
+#include "game/mob/mob_zone_effects.h"
 #include "game/monster_book/monster_book.h"
 #include "game/quest/quest_act.h"
 #include "game/quest/quest_demand.h"
@@ -3387,9 +3388,14 @@ void User::ApplyPartyHeal(const wz::SkillEntry& skill, const int32_t level,
                           const uint8_t affected_member_bits,
                           const int32_t percent) {
   constexpr int64_t kPercentScale = 100;
-  const auto heal = [percent](User& target) {
-    const int64_t amount =
-        int64_t{target.basic_stat_.mhp} * percent / kPercentScale;
+  const auto heal = [this, percent](User& target) {
+    const int64_t zone_rate =
+        field_ != nullptr
+            ? game::mob::MobZoneRecoveryRate(
+                  *field_, target, game::mob::MobZoneRecovery::kHeal)
+            : game::mob::kMobZoneFullRecoveryRate;
+    const int64_t amount = int64_t{target.basic_stat_.mhp} * percent /
+                           kPercentScale * zone_rate / kPercentScale;
     if (amount > 0) {
       target.IncHp(static_cast<int32_t>(amount), HpRecoveryKind::kHealSkill);
     }
@@ -6329,6 +6335,12 @@ void User::OnStatChangeItemUseRequest(
     refuse("trapped by VampDeath");
     return;
   }
+  if (AreConsumablesBlocked(now) &&
+      game::mob::IsMobDiseaseActive(
+          temporary_stats_, game::stat::CharacterTemporaryStat::kStun, now)) {
+    refuse("consumables blocked by an encounter stun");
+    return;
+  }
   if (field_ != nullptr) {
     const wz::FieldTemplate& field_template = field_->field_template();
     if ((static_cast<uint32_t>(field_template.field_limit()) &
@@ -6404,9 +6416,16 @@ bool User::ApplyStatChangeItemEffect(
   if (game::item::IsInflationItem(item_id)) {
     ResetSoulMp();
   }
-  const game::item::StatChangeHeal heal =
-      game::item::ResolveHeal(effect, basic_stat_.mhp, basic_stat_.mmp,
-                              game::skill::GetPotionHpRate(*character_data_));
+  const int32_t zone_rate =
+      field_ != nullptr
+          ? game::mob::MobZoneRecoveryRate(*field_, *this,
+                                           game::mob::MobZoneRecovery::kConsume)
+          : game::mob::kMobZoneFullRecoveryRate;
+  const game::item::StatChangeHeal heal = game::item::ResolveHeal(
+      effect, basic_stat_.mhp, basic_stat_.mmp,
+      static_cast<int32_t>(
+          int64_t{game::skill::GetPotionHpRate(*character_data_)} * zone_rate /
+          game::mob::kMobZoneFullRecoveryRate));
   if (heal.hp > 0) {
     IncHp(heal.hp);
   }

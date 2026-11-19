@@ -18,9 +18,11 @@ int PushSpawnedMobs(const ScriptArgs& args, game::field::Field& field,
 int PushSpawnedReactor(const ScriptArgs& args, game::field::Field& field,
                        int first_arg);
 
-// LP 415 from the atom list at atoms_arg, after its range checks
 void CreateObstacleAtoms(const ScriptArgs& args, game::field::Field& field,
                          int atoms_arg);
+
+void CreateDebuffObjs(const ScriptArgs& args, game::field::Field& field,
+                      int entries_arg);
 
 }  // namespace lonems::script
 

@@ -55,12 +55,15 @@ constexpr size_t kMaxEventResultLength = 32;
 
 constexpr size_t kMaxSayPages = 32;
 constexpr size_t kStartHeadroom = size_t{64} << 10U;
-constexpr size_t kMaxEventEncounterParams = 32;
+constexpr size_t kMaxEventEncounterParams = 64;
 constexpr size_t kMaxEventEncounterParamKeyLength = 32;
 constexpr double kMaxEventEncounterParamMagnitude = 9007199254740992.0;
 constexpr std::string_view kEventLivesRemainLife = "remainLife";
 constexpr std::string_view kEventLivesDeathCountInfo = "deathCountInfo";
 constexpr std::string_view kEventLivesRespawnRoom = "room";
+constexpr std::string_view kEventLivesPoolShared = "shared";
+constexpr std::string_view kEventLivesPoolPerMember = "perMember";
+constexpr std::string_view kEventLivesCountFromField = "field";
 constexpr int32_t kMaxEventEntryItemCount = 100;
 
 void SendMessage(Conversation& conversation, const ScriptSpeaker& speaker,
@@ -407,7 +410,8 @@ std::optional<std::string> CheckLivesDeathReturns(
     if (field == nullptr) {
       return std::format("lives field {} is not in Map.wz", field_id);
     }
-    if (std::ranges::contains(lives.field_ids, field->return_map())) {
+    if (field->return_map() != field_id &&
+        std::ranges::contains(lives.field_ids, field->return_map())) {
       return std::format(
           "lives field {} returns the dead to lives field {}, where a member "
           "out of lives may not go",
@@ -460,6 +464,88 @@ std::optional<std::string> ReadEventLivesRespawn(
   return "lives.respawn must be room or absent";
 }
 
+std::optional<std::string> ReadEventLivesPool(
+    lua_State* thread, const int lives_table,
+    game::field::InstanceLivesConfig& lives) {
+  lua_getfield(thread, lives_table, "pool");
+  const int type = lua_type(thread, -1);
+  size_t length = 0;
+  const char* text =
+      type == LUA_TSTRING ? lua_tolstring(thread, -1, &length) : nullptr;
+  const std::string_view pool =
+      text != nullptr ? std::string_view(text, length) : std::string_view();
+  lua_pop(thread, 1);
+  if (type == LUA_TNIL || pool == kEventLivesPoolPerMember) {
+    lives.pool = game::field::LivesPool::kPerMember;
+    return std::nullopt;
+  }
+  if (pool == kEventLivesPoolShared) {
+    lives.pool = game::field::LivesPool::kShared;
+    return std::nullopt;
+  }
+  return "lives.pool must be shared, perMember or absent";
+}
+
+std::optional<std::string> ReadEventLivesCount(
+    lua_State* thread, const int lives_table,
+    game::field::InstanceLivesConfig& lives) {
+  lua_getfield(thread, lives_table, "count");
+  if (lua_type(thread, -1) == LUA_TSTRING) {
+    size_t length = 0;
+    const char* text = lua_tolstring(thread, -1, &length);
+    const bool from_field =
+        text != nullptr &&
+        std::string_view(text, length) == kEventLivesCountFromField;
+    lua_pop(thread, 1);
+    if (!from_field) {
+      return std::format("lives.count must be 1 to {} or field",
+                         game::constants::kMaxDeathCountInfoValue);
+    }
+    lives.count_from_field = true;
+    return std::nullopt;
+  }
+  lua_pop(thread, 1);
+  const std::optional<int32_t> count =
+      OptionalIntField(thread, lives_table, "count");
+  if (!count || *count < 1 ||
+      *count > game::constants::kMaxDeathCountInfoValue) {
+    return std::format("lives.count must be 1 to {} or field",
+                       game::constants::kMaxDeathCountInfoValue);
+  }
+  lives.count = *count;
+  return std::nullopt;
+}
+
+std::optional<std::string> ResolveLivesCountFromFields(
+    game::field::InstanceLivesConfig& lives) {
+  if (!lives.count_from_field) {
+    return std::nullopt;
+  }
+  int32_t count = 0;
+  for (const int32_t field_id : lives.field_ids) {
+    const wz::FieldTemplate* field = wz::FieldInfo::Get().GetField(field_id);
+    if (field == nullptr) {
+      return std::format("lives field {} is not in Map.wz", field_id);
+    }
+    const int32_t death_count = field->death_count();
+    if (death_count < 1 ||
+        death_count > game::constants::kMaxDeathCountInfoValue) {
+      return std::format(
+          "lives field {} has deathCount {}, lives.count = field needs 1 to "
+          "{}",
+          field_id, death_count, game::constants::kMaxDeathCountInfoValue);
+    }
+    if (count != 0 && death_count != count) {
+      return std::format(
+          "lives field {} has deathCount {}, another lives field has {}",
+          field_id, death_count, count);
+    }
+    count = death_count;
+  }
+  lives.count = count;
+  return std::nullopt;
+}
+
 std::optional<std::string> ReadEventLives(
     lua_State* thread, const int table,
     game::field::FieldInstanceConfig& config) {
@@ -475,17 +561,17 @@ std::optional<std::string> ReadEventLives(
   }
   const int lives_table = lua_gettop(thread);
   game::field::InstanceLivesConfig lives;
-  const std::optional<int32_t> count =
-      OptionalIntField(thread, lives_table, "count");
-  if (!count || *count < 1 ||
-      *count > game::constants::kMaxDeathCountInfoValue) {
-    lua_pop(thread, 1);
-    return std::format("lives.count must be 1 to {}",
-                       game::constants::kMaxDeathCountInfoValue);
-  }
-  lives.count = *count;
   std::optional<std::string> error =
-      ReadEventLivesFields(thread, lives_table, config, lives);
+      ReadEventLivesCount(thread, lives_table, lives);
+  if (!error) {
+    error = ReadEventLivesFields(thread, lives_table, config, lives);
+  }
+  if (!error) {
+    error = ResolveLivesCountFromFields(lives);
+  }
+  if (!error) {
+    error = ReadEventLivesPool(thread, lives_table, lives);
+  }
   if (!error) {
     error = ReadEventLivesDisplay(thread, lives_table, lives);
   }

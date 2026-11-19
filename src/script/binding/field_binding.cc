@@ -108,15 +108,27 @@ LONEMS_SCRIPT_METHOD(Field, spawnReactor,
 
 LONEMS_SCRIPT_METHOD(
     Field, createObstacleAtoms,
-    "(self, atoms: { { type: number, startX: number, startY: number, endX: "
-    "number, endY: number, hitBox: number, damagePercent: number, delay: "
-    "number, height: number, speed: number } }) -> ()") {
+    "(self, atoms: { { type: number, x: number, y: number, speed: number, "
+    "speedFactor: number, radius: number, damagePercent: number, delay: "
+    "number, distance: number, angle: number } }) -> ()") {
   CreateObstacleAtoms(args, ResolveLive(self, args), 1);
   return ScriptArgs::Return();
 }
 
 LONEMS_SCRIPT_METHOD(Field, clearObstacleAtoms, "(self) -> ()") {
   ResolveLive(self, args).ClearObstacleAtoms();
+  return ScriptArgs::Return();
+}
+
+LONEMS_SCRIPT_METHOD(Field, debuffObjOn,
+                     "(self, objects: { { tag: string, effect: string, kind: "
+                     "number, seconds: number } }) -> ()") {
+  CreateDebuffObjs(args, ResolveLive(self, args), 1);
+  return ScriptArgs::Return();
+}
+
+LONEMS_SCRIPT_METHOD(Field, debuffObjOff, "(self) -> ()") {
+  ResolveLive(self, args).DebuffObjOff();
   return ScriptArgs::Return();
 }
 

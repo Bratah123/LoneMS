@@ -15,6 +15,11 @@ class User;
 
 namespace lonems::game::field {
 
+enum class LivesPool : uint8_t {
+  kPerMember,
+  kShared,
+};
+
 enum class LivesDisplay : uint8_t {
   kRemainLife,
   kDeathCountInfo,
@@ -25,6 +30,8 @@ struct InstanceLivesConfig {
   std::vector<int32_t> field_ids;
   LivesDisplay display = LivesDisplay::kRemainLife;
   bool respawn_in_room = false;
+  LivesPool pool = LivesPool::kPerMember;
+  bool count_from_field = false;
 };
 
 struct InstanceLivesRow {
@@ -52,6 +59,7 @@ class InstanceLives {
   InstanceLivesConfig config_;
   std::array<InstanceLivesRow, kMaxFieldInstanceMembers> rows_{};
   size_t row_count_ = 0;
+  int32_t shared_deaths_ = 0;
 };
 
 }

@@ -393,6 +393,57 @@ bool EncounterContext::ReleaseVampDeath(const int32_t field_id) {
   return Queue(EncounterReleaseVampDeath{.field_id = field_id});
 }
 
+bool EncounterContext::CreateObtacleAtoms(
+    const int32_t field_id,
+    const std::span<const net::packets::field::ObtacleAtomInfo> atoms) {
+  if (atoms.empty() || atoms.size() > kMaxObstacleAtomsPerPacket) {
+    return false;
+  }
+  EncounterCreateObtacleAtoms action{.field_id = field_id};
+  std::ranges::copy(atoms, action.atoms.begin());
+  action.count = atoms.size();
+  return Queue(action);
+}
+
+bool EncounterContext::ClearObtacleAtoms(const int32_t field_id) {
+  return Queue(EncounterClearObtacleAtoms{.field_id = field_id});
+}
+
+bool EncounterContext::DebuffObjOn(
+    const int32_t field_id, const std::span<const EncounterDebuffObj> entries) {
+  if (entries.empty() || entries.size() > kMaxDebuffObjs) {
+    return false;
+  }
+  EncounterDebuffObjOn action{.field_id = field_id};
+  std::ranges::copy(entries, action.entries.begin());
+  action.count = entries.size();
+  return Queue(action);
+}
+
+bool EncounterContext::DebuffObjOff(const int32_t field_id) {
+  return Queue(EncounterDebuffObjOff{.field_id = field_id});
+}
+
+bool EncounterContext::SetMobZone(const int32_t field_id,
+                                  const ObjectId mob_id, const int32_t zone) {
+  return Queue(
+      EncounterSetMobZone{.field_id = field_id, .mob_id = mob_id, .zone = zone});
+}
+
+bool EncounterContext::ApplyUserDisease(const int32_t field_id,
+                                        const uint32_t character_id,
+                                        const int32_t skill,
+                                        const int32_t level,
+                                        const bool ignore_resist,
+                                        const bool block_consumables) {
+  return Queue(EncounterApplyUserDisease{.field_id = field_id,
+                                         .character_id = character_id,
+                                         .skill = skill,
+                                         .level = level,
+                                         .ignore_resist = ignore_resist,
+                                         .block_consumables = block_consumables});
+}
+
 bool EncounterContext::End(const EncounterResult result) {
   if (Encounter* encounter = instance_->encounter();
       encounter != nullptr && encounter->running()) {
@@ -490,6 +541,12 @@ void Encounter::OnReactorChanged([[maybe_unused]] EncounterContext& context,
                                  [[maybe_unused]] const std::string_view name,
                                  [[maybe_unused]] const int32_t old_state,
                                  [[maybe_unused]] const int32_t new_state) {}
+
+void Encounter::OnDebuffObjCollision(
+    [[maybe_unused]] EncounterContext& context,
+    [[maybe_unused]] const uint32_t character_id,
+    [[maybe_unused]] const int32_t field_id, [[maybe_unused]] const uint32_t key,
+    [[maybe_unused]] const uint32_t data_type) {}
 
 void Encounter::OnEnd([[maybe_unused]] EncounterContext& context,
                       [[maybe_unused]] const FieldInstanceEndReason reason) {}

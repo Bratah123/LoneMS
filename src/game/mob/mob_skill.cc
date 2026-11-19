@@ -623,13 +623,17 @@ std::optional<stat::TemporaryStatEntry> MakeDiseaseStat(
             duration_ms, std::numeric_limits<int32_t>::max())),
         now);
   }
-  return stat::TemporaryStatEntry{
+  stat::TemporaryStatEntry entry{
       .stat = disease->stat,
       .value = *value,
       .reason = MobSkillReason(skill, level),
       .duration_ms = static_cast<int32_t>(
           std::min<int64_t>(duration_ms, std::numeric_limits<int32_t>::max())),
       .expire = now + std::chrono::milliseconds(duration_ms)};
+  if (disease->stat == Cts::kSlow) {
+    entry.extra[kSlowLimitMoveSkillExtra] = data.limit_move_skill != 0 ? 1 : 0;
+  }
+  return entry;
 }
 
 bool IsCasterBoundDisease(const int32_t skill) {

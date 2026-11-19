@@ -72,16 +72,18 @@ This project uses C++26
 
 
 # Features
-The source contains much more features, these are the most important for server developers.
+The source contains much more features, these are the most important for server developers. The goal was to implement just about everything that a server would need for gameplay and progression.
 
 ## Core Gameplay
 - All Classes are working
 - All Bosses in the Boss Party Tab are working
-- All item progression systems (Starforcing, Scrolling, Nebs, Flame, Soul)
+- All item progression systems (Cubing, Starforcing, Scrolling, Nebs, Flame, Soul)
 - Full Stat-Tracking
   -  Server can calculate Critical Probability
   -  Server Tracks every stat 1:1 with Client
   -  Server can calculate damage range
+- Full Monster Card / Familiar / Codex System
+- Many many more...
 
 ## Anti-Cheat
 - Full server-sided Damage Calculation

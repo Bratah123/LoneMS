@@ -137,10 +137,9 @@ LONEMS_SCRIPT_METHOD(Instance, spawnReactor,
 
 LONEMS_SCRIPT_METHOD(
     Instance, createObstacleAtoms,
-    "(self, fieldId: number, atoms: { { type: number, startX: number, "
-    "startY: number, endX: number, endY: number, hitBox: number, "
-    "damagePercent: number, delay: number, height: number, speed: number } "
-    "}) -> ()") {
+    "(self, fieldId: number, atoms: { { type: number, x: number, y: number, "
+    "speed: number, speedFactor: number, radius: number, damagePercent: "
+    "number, delay: number, distance: number, angle: number } }) -> ()") {
   CreateObstacleAtoms(args, LiveInstanceField(Resolve(self, args), args), 2);
   return ScriptArgs::Return();
 }

@@ -11,6 +11,7 @@
 #include <variant>
 
 #include "game/constants/mob_skill_constants.h"
+#include "game/field/field_config.h"
 #include "game/field/object_slots.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
@@ -203,6 +204,52 @@ struct EncounterReleaseVampDeath {
   int32_t field_id = 0;
 };
 
+struct EncounterCreateObtacleAtoms {
+  int32_t field_id = 0;
+  std::array<net::packets::field::ObtacleAtomInfo, kMaxObstacleAtomsPerPacket>
+      atoms{};
+  size_t count = 0;
+};
+
+struct EncounterClearObtacleAtoms {
+  int32_t field_id = 0;
+};
+
+struct EncounterDebuffObj {
+  uint32_t key = 0;
+  uint32_t data_type = 0;
+  std::string_view tag;
+  std::string_view effect;
+  net::packets::field::DebuffObjKind kind =
+      net::packets::field::DebuffObjKind::kPersistent;
+  int32_t duration_ms = 0;
+};
+
+struct EncounterDebuffObjOn {
+  int32_t field_id = 0;
+  std::array<EncounterDebuffObj, kMaxDebuffObjs> entries{};
+  size_t count = 0;
+};
+
+struct EncounterDebuffObjOff {
+  int32_t field_id = 0;
+};
+
+struct EncounterSetMobZone {
+  int32_t field_id = 0;
+  ObjectId mob_id = 0;
+  int32_t zone = 0;
+};
+
+struct EncounterApplyUserDisease {
+  int32_t field_id = 0;
+  uint32_t character_id = 0;
+  int32_t skill = 0;
+  int32_t level = 0;
+  bool ignore_resist = false;
+  bool block_consumables = false;
+};
+
 struct EncounterEnd {
   EncounterResult result = EncounterResult::kCleared;
 };
@@ -214,7 +261,10 @@ using EncounterActionBody =
                  EncounterEnd, EncounterSetMobHp, EncounterFieldEffect,
                  EncounterRefuseTransfer, EncounterFieldValue,
                  EncounterNpcShow, EncounterReleaseVampDeath,
-                 EncounterSpawnNpc, EncounterRemoveNpc>;
+                 EncounterSpawnNpc, EncounterRemoveNpc,
+                 EncounterCreateObtacleAtoms, EncounterClearObtacleAtoms,
+                 EncounterDebuffObjOn, EncounterDebuffObjOff,
+                 EncounterSetMobZone, EncounterApplyUserDisease>;
 
 struct EncounterLeftover {
   int32_t field_id = 0;
@@ -301,6 +351,17 @@ class EncounterContext {
                         net::packets::field::ClosingNoticeKind::kUntilClose);
   bool ShortenTimeLimit(std::chrono::seconds limit);
   bool ReleaseVampDeath(int32_t field_id);
+  bool CreateObtacleAtoms(
+      int32_t field_id,
+      std::span<const net::packets::field::ObtacleAtomInfo> atoms);
+  bool ClearObtacleAtoms(int32_t field_id);
+  bool DebuffObjOn(int32_t field_id,
+                   std::span<const EncounterDebuffObj> entries);
+  bool DebuffObjOff(int32_t field_id);
+  bool SetMobZone(int32_t field_id, ObjectId mob_id, int32_t zone);
+  bool ApplyUserDisease(int32_t field_id, uint32_t character_id,
+                        int32_t skill, int32_t level, bool ignore_resist,
+                        bool block_consumables);
   bool End(EncounterResult result);
 
  private:
@@ -357,6 +418,9 @@ class Encounter {
   virtual void OnReactorChanged(EncounterContext& context, int32_t field_id,
                                 std::string_view name, int32_t old_state,
                                 int32_t new_state);
+  virtual void OnDebuffObjCollision(EncounterContext& context,
+                                    uint32_t character_id, int32_t field_id,
+                                    uint32_t key, uint32_t data_type);
   virtual void OnEnd(EncounterContext& context, FieldInstanceEndReason reason);
 
  protected:

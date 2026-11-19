@@ -150,6 +150,7 @@ enum class MobSkillFamily : uint8_t {
 // The level data of a disease the server applies, else null
 [[nodiscard]] const wz::MobSkillLevelData* GetUsableDiseaseLevel(int32_t skill,
                                                                  int32_t level);
+inline constexpr size_t kSlowLimitMoveSkillExtra = 0;
 // The entry a disease puts on a user, given what the user holds now
 [[nodiscard]] std::optional<stat::TemporaryStatEntry> MakeDiseaseStat(
     int32_t skill, int32_t level, const wz::MobSkillLevelData& data,

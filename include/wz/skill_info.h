@@ -581,6 +581,7 @@ struct SkillInfoStats {
   F(target_type, "targetType")          \
   F(random_target, "randomTarget")      \
   F(call_skill, "callSkill")            \
+  F(limit_move_skill, "limitMoveSkill") \
   F(interval_misspelled, "inteval")     \
   F(hp_upper_case, "HP")
 

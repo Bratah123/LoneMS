@@ -88,8 +88,7 @@ zakum.boss = boss.define({
 	exit = "forcedReturn",
 	exitPortal = ENTRANCE_SPAWN_PORTAL,
 	fightSeconds = 60 * 60,
-	afterClear = "loot",
-	lootSeconds = 2 * 60,
+	afterClear = "keepClock",
 	startOn = "enter",
 })
 

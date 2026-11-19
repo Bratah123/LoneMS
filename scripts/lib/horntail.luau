@@ -69,8 +69,7 @@ horntail.boss = boss.define({
 	exit = "forcedReturn",
 	exitPortal = "sp",
 	fightSeconds = 60 * 60,
-	afterClear = "loot",
-	lootSeconds = 2 * 60,
+	afterClear = "keepClock",
 	startOn = "enter",
 })
 

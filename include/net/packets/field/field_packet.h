@@ -2,6 +2,7 @@
 #define LONEMS_NET_PACKETS_FIELD_FIELD_PACKET_H_
 
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -17,30 +18,57 @@ struct ForceAtomRect;
 
 namespace lonems::net::packets::field {
 
-// One LP 415 atom, in CField::OnCreateObtacle 0x7F8A30 read order
 struct ObtacleAtomInfo {
-  uint32_t atom_type = 0;
+  uint32_t type = 0;
   uint32_t key = 0;
-  int32_t start_x = 0;
-  int32_t start_y = 0;
-  int32_t end_x = 0;
-  int32_t end_y = 0;
-  uint32_t hit_box_range = 0;
-  uint32_t true_dam_r = 0;
-  uint32_t mob_dam_r = 0;
-  uint32_t create_delay = 0;
-  uint32_t height = 0;
-  uint32_t v_per_sec = 0;
+  int32_t x = 0;
+  int32_t y = 0;
+  int32_t speed = 0;
+  int32_t speed_factor = 0;
+  uint32_t unused = 0;
+  uint32_t radius = 0;
+  uint32_t damage_r = 0;
+  uint32_t delay_ms = 0;
+  uint32_t distance = 0;
+  uint32_t angle = 0;
 
   void Encode(OutPacket& packet) const;
 };
 
-// CField::OnCreateObtacle 0x7F8A30 (LP 415), with no create effect
-[[nodiscard]] OutPacket ObtacleAtomCreate(
-    std::span<const ObtacleAtomInfo> atoms);
+struct ObtacleAtomCreateEffect {
+  uint32_t effect_id = 0;
+  bool flip = false;
+  uint32_t duration_ms = 0;
+  int32_t y = 0;
+  int32_t x1 = 0;
+  int32_t x2 = 0;
+};
 
-// CField::OnClearObtacle 0x7F6B70 (LP 416) reads no body
+[[nodiscard]] OutPacket ObtacleAtomCreate(
+    std::span<const ObtacleAtomInfo> atoms,
+    const std::optional<ObtacleAtomCreateEffect>& effect = std::nullopt);
+
 [[nodiscard]] OutPacket ObtacleAtomClear();
+
+enum class DebuffObjKind : uint8_t {
+  kOneShot = 0,
+  kPersistent = 1,
+};
+
+struct DebuffObjEntry {
+  uint32_t key = 0;
+  uint32_t data_type = 0;
+  std::string_view tag;
+  std::string_view effect;
+  DebuffObjKind kind = DebuffObjKind::kPersistent;
+};
+
+[[nodiscard]] OutPacket DebuffObjOn(std::span<const DebuffObjEntry> entries);
+
+[[nodiscard]] OutPacket DebuffObjOnIfAbsent(
+    std::span<const DebuffObjEntry> entries);
+
+[[nodiscard]] OutPacket DebuffObjOff();
 
 [[nodiscard]] OutPacket FieldValue(std::string_view key,
                                    std::string_view value);

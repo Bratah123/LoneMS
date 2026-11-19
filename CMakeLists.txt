@@ -184,6 +184,8 @@ add_library(lonems_core OBJECT
     src/game/field/pool/drop_pool.cc
     src/game/field/pool/summoned_pool.cc
     src/game/field/pool/affected_area_pool.cc
+    src/game/field/pool/debuff_obj_pool.cc
+    src/game/field/pool/obtacle_atom_pool.cc
     src/game/field/pool/field_attack_obj_pool.cc
     src/game/field/pool/open_gate_pool.cc
     src/game/field/pool/town_portal_pool.cc
@@ -229,6 +231,7 @@ add_library(lonems_core OBJECT
     src/game/mob/mob_buff_stage.cc
     src/game/mob/mob_skill.cc
     src/game/mob/mob_teleport.cc
+    src/game/mob/mob_zone_effects.cc
     src/game/mob/seperate_soul.cc
     src/game/npc/npc.cc
     src/game/quest/quest_act.cc
@@ -708,6 +711,7 @@ add_library(lonems_core OBJECT
     src/wz/item_option_info.cc
     src/wz/mob_info.cc
     src/wz/elite_mob_info.cc
+    src/wz/effect_art_info.cc
     src/wz/monster_book_info.cc
     src/wz/npc_info.cc
     src/wz/quest_info.cc
