@@ -23,6 +23,7 @@
 #include "game/field/encounter/encounter.h"
 #include "game/field/field_data.h"
 #include "game/field/party_quest/party_quest.h"
+#include "game/gachapon/gachapon.h"
 #include "game/item/exp_coupon.h"
 #include "game/item/item_use.h"
 #include "game/item/random_equip.h"
@@ -49,6 +50,7 @@
 #include "server/channel/channel_server.h"
 #include "server/chat/chat_server.h"
 #include "server/field_data_library.h"
+#include "server/gachapon_library.h"
 #include "server/login/login_server.h"
 #include "server/migration/account_sessions.h"
 #include "server/migration/migration.h"
@@ -174,6 +176,25 @@ int Run() {
                 shop_library.root().generic_string());
   lonems::game::shop::LogShopCoverage(*shops.info);
 
+  server::GachaponLibrary gachapon_library(
+      lonems::game::gachapon::GachaponRootFromEnvironment());
+  const lonems::game::gachapon::GachaponLoadResult gachapon =
+      gachapon_library.Load();
+  for (const lonems::game::gachapon::GachaponLoadError& error :
+       gachapon.errors) {
+    util::LogError("[Gachapon] {}", error.ToString());
+  }
+  if (!gachapon.errors.empty()) {
+    throw std::runtime_error("gachapon files failed to load");
+  }
+  for (const std::string& warning : gachapon.warnings) {
+    util::LogWarn("[Gachapon] {}", warning);
+  }
+  util::LogInfo("Gachapon: {} pools, {} entries and {} notices from {}.",
+                gachapon.info->pools().size(), gachapon.info->entry_count(),
+                gachapon.info->notices().size(),
+                gachapon_library.root().generic_string());
+
   server::RewardLibrary reward_library(
       lonems::game::reward::RewardRootFromEnvironment());
   const lonems::game::reward::RewardLoadResult rewards = reward_library.Load();
@@ -292,6 +313,7 @@ int Run() {
           database, *parties.Find(std::to_underlying(world.world_id())),
           scripts.snapshot));
       channel_servers.back()->set_shop_library(shop_library);
+      channel_servers.back()->set_gachapon_library(gachapon_library);
       channel_servers.back()->set_dojang_service(
           *dojang.Find(std::to_underlying(world.world_id())));
       channel_servers.back()->set_reward_library(reward_library);

@@ -927,6 +927,78 @@ std::expected<InventoryChange, InventoryError> PlanPlace(
   return Fail(InventoryError::kInventoryFull);
 }
 
+std::expected<InventoryChange, InventoryError> PlanRemoveAndPlace(
+    const character::CharacterData& character, const int32_t item_id,
+    const int32_t count, const item::ItemSlot& placed, const int64_t now) {
+  const item::ItemSlotBase& base = item::Base(placed);
+  const std::optional<InventoryType> from = item::GetInventoryType(item_id);
+  const std::optional<InventoryType> to = item::GetInventoryType(base.item_id);
+  const wz::ItemTemplate* source = wz::ItemInfo::Get().GetItem(base.item_id);
+  if (!from || !to || source == nullptr) {
+    return Fail(InventoryError::kUnknownItem);
+  }
+  if (count <= 0) {
+    return Fail(InventoryError::kInvalidCount);
+  }
+  if (item::IsOnlyItem(*source) && GetItemCount(character, base.item_id) > 0) {
+    return Fail(InventoryError::kOnlyItem);
+  }
+  const Inventory& taken = character.inventory(*from);
+  InventoryChange change;
+  std::optional<int16_t> freed;
+  bool removed = false;
+  for (int16_t position = 1; std::cmp_less_equal(position, taken.slot_count());
+       ++position) {
+    const InventoryItem* slot = taken.Find(position);
+    if (slot == nullptr || item::Base(slot->item).item_id != item_id ||
+        IsExpired(slot->item, now) || taken.held(position) != 0) {
+      continue;
+    }
+    const auto* bundle = std::get_if<item::ItemSlotBundle>(&slot->item);
+    const int32_t number = bundle != nullptr ? bundle->number : 1;
+    if (number < count) {
+      return Fail(InventoryError::kNotEnoughItems);
+    }
+    const int32_t rest = number - count;
+    const bool kept = rest > 0 || item::IsRechargeableItem(item_id);
+    if (!change.Push({.type = kept ? InventoryOperationType::kUpdateQuantity
+                                   : InventoryOperationType::kRemove,
+                      .tab = *from,
+                      .position = position,
+                      .value = rest})) {
+      return Fail(InventoryError::kTooManyOperations);
+    }
+    if (!kept) {
+      freed = position;
+    }
+    removed = true;
+    break;
+  }
+  if (!removed) {
+    return Fail(InventoryError::kNotEnoughItems);
+  }
+  const Inventory& target = character.inventory(*to);
+  const auto* placed_bundle = std::get_if<item::ItemSlotBundle>(&placed);
+  for (int16_t position = 1; std::cmp_less_equal(position, target.slot_count());
+       ++position) {
+    const bool reused = *to == *from && freed == position;
+    if (target.Find(position) != nullptr && !reused) {
+      continue;
+    }
+    if (!change.Push(
+            {.type = InventoryOperationType::kAdd,
+             .tab = *to,
+             .position = position,
+             .value = placed_bundle != nullptr ? placed_bundle->number : 1,
+             .item_id = base.item_id,
+             .date_expire = base.date_expire})) {
+      return Fail(InventoryError::kTooManyOperations);
+    }
+    return change;
+  }
+  return Fail(InventoryError::kInventoryFull);
+}
+
 std::expected<InventoryChange, InventoryError> PlanRecharge(
     const character::CharacterData& character, const int16_t position,
     const int32_t item_id, const int32_t number, const int64_t now) {

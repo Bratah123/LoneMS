@@ -29,6 +29,7 @@
 #include "server/chat/chat_server.h"
 #include "server/client_table.h"
 #include "server/field_data_library.h"
+#include "server/gachapon_library.h"
 #include "server/migration/account_sessions.h"
 #include "server/migration/migration.h"
 #include "server/reward_library.h"
@@ -207,6 +208,16 @@ class ChannelServer : public net::PacketHandler,
   [[nodiscard]] ShopLibrary* shop_library() const { return shop_library_; }
   // Before Start. Takes the current snapshot and every reload after it
   void set_shop_library(ShopLibrary& library);
+  // The pools a new Gachapon window opens with, and their reloader
+  [[nodiscard]] const std::shared_ptr<const game::gachapon::GachaponInfo>&
+  gachapon() const {
+    return gachapon_;
+  }
+  [[nodiscard]] GachaponLibrary* gachapon_library() const {
+    return gachapon_library_;
+  }
+  // Before Start. Takes the current snapshot and every reload after it
+  void set_gachapon_library(GachaponLibrary& library);
   [[nodiscard]] RewardLibrary* reward_library() const {
     return reward_library_;
   }
@@ -294,6 +305,9 @@ class ChannelServer : public net::PacketHandler,
   std::shared_ptr<const game::shop::ShopInfo> shops_ =
       std::make_shared<const game::shop::ShopInfo>();
   ShopLibrary* shop_library_ = nullptr;
+  std::shared_ptr<const game::gachapon::GachaponInfo> gachapon_ =
+      std::make_shared<const game::gachapon::GachaponInfo>();
+  GachaponLibrary* gachapon_library_ = nullptr;
   RewardLibrary* reward_library_ = nullptr;
   FieldDataLibrary* field_data_library_ = nullptr;
   CashShopLibrary* cash_shop_library_ = nullptr;

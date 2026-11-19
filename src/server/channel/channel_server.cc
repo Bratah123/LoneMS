@@ -846,6 +846,16 @@ void ChannelServer::set_shop_library(ShopLibrary& library) {
                     });
 }
 
+void ChannelServer::set_gachapon_library(GachaponLibrary& library) {
+  gachapon_library_ = &library;
+  gachapon_ = library.current();
+  library.Subscribe(
+      game_context_,
+      [this](std::shared_ptr<const game::gachapon::GachaponInfo> gachapon) {
+        gachapon_ = std::move(gachapon);
+      });
+}
+
 void ChannelServer::set_reward_library(RewardLibrary& library) {
   reward_library_ = &library;
   field_manager_.set_rewards(library.current());

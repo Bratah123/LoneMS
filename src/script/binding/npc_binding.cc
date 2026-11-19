@@ -18,6 +18,7 @@
 #include "game/character/cosmetic/cosmetic.h"
 #include "game/constants/script_constants.h"
 #include "game/field/field.h"
+#include "game/gachapon/gachapon.h"
 #include "game/npc/npc.h"
 #include "net/packet.h"
 #include "script/binding/binding.h"
@@ -757,6 +758,17 @@ LONEMS_SCRIPT_METHOD(Npc, openShop, "(self, shopId: number?) -> ()") {
       luaL_argerror(args.state(), 2, "shop id must be positive");
     }
     action.shop_id = shop_id;
+  }
+  return ScriptEngine::From(args.state()).End(args.state(), action);
+}
+
+LONEMS_SCRIPT_METHOD(Npc, openGachapon, "(self, tab: number?) -> ()") {
+  OpenGachaponAction action;
+  if (!args.IsNone(1)) {
+    action.tab = game::gachapon::GachaponTabFromIndex(args.CheckInt(1));
+    if (!action.tab) {
+      luaL_argerror(args.state(), 2, "tab must be 0 to 6");
+    }
   }
   return ScriptEngine::From(args.state()).End(args.state(), action);
 }

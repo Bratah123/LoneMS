@@ -44,6 +44,7 @@
 #include "game/field/follow_character.h"
 #include "game/field/pool/open_gate_pool.h"
 #include "game/field/pool/town_portal_pool.h"
+#include "game/gachapon/gachapon.h"
 #include "game/inventory/inventory_change.h"
 #include "game/inventory/item_sn_allocator.h"
 #include "game/item/exp_coupon.h"
@@ -271,9 +272,16 @@ struct LoadingTrunkSession {
   uint64_t load = 0;
 };
 
-// The one NPC shop or trunk dialog a user has, from open to close
-using NpcDialog = std::variant<std::monostate, OpenShopSession,
-                               LoadingTrunkSession, OpenTrunkSession>;
+// An open Gachapon window: the pools and tabs it was opened with
+struct OpenGachaponSession {
+  std::shared_ptr<const game::gachapon::GachaponInfo> snapshot;
+  game::gachapon::GachaponTabs tabs;
+};
+
+// The one shop, trunk or Gachapon window a user has, from open to close
+using NpcDialog =
+    std::variant<std::monostate, OpenShopSession, LoadingTrunkSession,
+                 OpenTrunkSession, OpenGachaponSession>;
 
 // Whether the trunk in memory is known saved. Unsaved rides every snapshot
 enum class TrunkSaveState : uint8_t {
@@ -295,6 +303,7 @@ enum class UserActivity : uint16_t {
   kDirectionMode = 1U << 8U,
   kInGameDirectionMode = 1U << 9U,
   kStoreBank = 1U << 10U,
+  kGachapon = 1U << 11U,
 };
 
 inline constexpr std::array kUserActivities{UserActivity::kConversation,
@@ -307,7 +316,8 @@ inline constexpr std::array kUserActivities{UserActivity::kConversation,
                                             UserActivity::kRewardBoxClaim,
                                             UserActivity::kDirectionMode,
                                             UserActivity::kInGameDirectionMode,
-                                            UserActivity::kStoreBank};
+                                            UserActivity::kStoreBank,
+                                            UserActivity::kGachapon};
 
 // The activities one request is refused for. The rest it tolerates
 class UserActivities {
@@ -1795,6 +1805,22 @@ class User : public std::enable_shared_from_this<User> {
   // CP 137 mode 3, answered with nothing
   void CloseShop();
 
+  // Gachapon window. The session keeps the pools it opened with
+  [[nodiscard]] OpenGachaponSession* open_gachapon() {
+    return std::get_if<OpenGachaponSession>(&npc_dialog_);
+  }
+  [[nodiscard]] const OpenGachaponSession* open_gachapon() const {
+    return std::get_if<OpenGachaponSession>(&npc_dialog_);
+  }
+  // Sends LP 1063. No tab shows the held tickets of tabs 0 to 4
+  [[nodiscard]] bool OpenGachapon(
+      std::shared_ptr<const game::gachapon::GachaponInfo> snapshot,
+      std::optional<game::gachapon::GachaponTab> tab);
+  void CloseGachapon();
+  [[nodiscard]] game::gachapon::GachaponHistory& gachapon_history() {
+    return gachapon_history_;
+  }
+
   // Trunk (CTrunkDlg). Loaded per dialog and never carried past it
   [[nodiscard]] const world::trunk::Trunk* trunk() const {
     return trunk_.get();
@@ -2657,6 +2683,7 @@ class User : public std::enable_shared_from_this<User> {
   std::optional<PassiveSkillInfoUpdate> passive_skill_info_update_;
   game::inventory::ItemSnAllocator* item_sn_allocator_ = nullptr;
   NpcDialog npc_dialog_;
+  game::gachapon::GachaponHistory gachapon_history_;
   std::unique_ptr<world::trunk::Trunk> trunk_;
   uint32_t mini_room_sn_ = 0;
   game::mini_room::ShopScanResults shop_scanner_;

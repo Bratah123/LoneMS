@@ -46,7 +46,8 @@ constexpr uint8_t kNoShopChannel = 0;
 constexpr user::UserActivities kEntrustedShopCheckBlockers{
     user::UserActivity::kMiniRoom, user::UserActivity::kMiniRoomSave};
 constexpr user::UserActivities kStoreBankBlockers{
-    user::UserActivity::kStoreBank, user::UserActivity::kMiniRoom};
+    user::UserActivity::kStoreBank, user::UserActivity::kMiniRoom,
+    user::UserActivity::kGachapon};
 
 [[nodiscard]] int64_t EntrustedShopDurationMillis() {
   return std::chrono::duration_cast<std::chrono::milliseconds>(

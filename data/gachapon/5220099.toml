@@ -1,0 +1,35 @@
+# Mount Gachapon Ticket (tab 4), entries and weights chosen by this server
+ticket = 5220099
+
+[[item]]
+# Ostrich Mount Coupon
+item = 2430093
+weight = 100
+
+[[item]]
+# Yeti Mount Coupon
+item = 2430092
+weight = 100
+
+[[item]]
+# Orange Mushroom Mount Coupon
+item = 2430260
+weight = 80
+
+[[item]]
+# Chicken Mount Coupon
+item = 2430266
+weight = 80
+
+[[item]]
+# Owl Mount Coupon
+item = 2430271
+weight = 40
+featured = true
+
+[[item]]
+# Witch's Broomstick Mount Coupon
+item = 2430264
+weight = 10
+announce = true
+featured = true

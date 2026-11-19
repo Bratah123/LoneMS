@@ -1,0 +1,46 @@
+# Chair Gachapon Ticket (tab 3), entries and weights chosen by this server
+ticket = 5220097
+
+[[item]]
+# The Relaxer
+item = 3010000
+weight = 100
+
+[[item]]
+# Sky-blue Wooden Chair
+item = 3010001
+weight = 100
+
+[[item]]
+# Pink Seal Cushion
+item = 3010007
+weight = 80
+
+[[item]]
+# Blue Seal Cushion
+item = 3010008
+weight = 80
+
+[[item]]
+# Pink Beach Chair
+item = 3010013
+weight = 60
+
+[[item]]
+# Palm Tree Beach Chair
+item = 3010018
+weight = 60
+
+[[item]]
+# Moon Star Chair
+item = 3010014
+weight = 20
+announce = true
+featured = true
+
+[[item]]
+# Warrior Throne
+item = 3010012
+weight = 10
+announce = true
+featured = true

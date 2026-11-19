@@ -1,0 +1,86 @@
+# Gachapon Ticket (tab 0), entries and weights chosen by this server
+ticket = 5220000
+
+[[item]]
+# Elixir
+item = 2000004
+weight = 200
+min = 5
+max = 20
+
+[[item]]
+# Power Elixir
+item = 2000005
+weight = 200
+min = 5
+max = 20
+
+[[item]]
+# Onyx Apple
+item = 2022179
+weight = 60
+min = 1
+max = 3
+
+[[item]]
+# Cassandra's Reward 3
+item = 2022461
+weight = 60
+
+[[item]]
+# Scroll for Shoes for ATT 10%
+item = 2040760
+weight = 40
+
+[[item]]
+# Scroll for Shoes for ATT 60%
+item = 2040759
+weight = 20
+
+[[item]]
+# Innocence Scroll 20%
+item = 2049601
+weight = 30
+
+[[item]]
+# Innocence Scroll 60%
+item = 2049604
+weight = 10
+
+[[item]]
+# Innocence Scroll 70%
+item = 2049600
+weight = 5
+announce = true
+
+[[item]]
+# Chaos Scroll 60%
+item = 2049100
+weight = 20
+featured = true
+
+[[item]]
+# Miraculous Chaos Scroll 60%
+item = 2049116
+weight = 8
+announce = true
+featured = true
+
+[[item]]
+# Chaos Scroll of Goodness 50%
+item = 2049122
+weight = 5
+announce = true
+featured = true
+
+[[item]]
+# Incredible Chaos Scroll of Goodness 20%
+item = 2049135
+weight = 2
+announce = true
+featured = true
+
+[[item]]
+# Pink Beach Chair
+item = 3010013
+weight = 20

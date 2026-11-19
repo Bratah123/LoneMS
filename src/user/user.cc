@@ -117,6 +117,7 @@
 #include "net/packets/field/mob_pool_packet.h"
 #include "net/packets/field/user_pool_packet.h"
 #include "net/packets/fox_man/fox_man_packet.h"
+#include "net/packets/gachapon_renewal/gachapon_renewal_packet.h"
 #include "net/packets/gold_hammer/gold_hammer_packet.h"
 #include "net/packets/pet/pet_packet.h"
 #include "net/packets/shop_dlg/shop_dlg_packet.h"
@@ -3392,8 +3393,8 @@ void User::ApplyPartyHeal(const wz::SkillEntry& skill, const int32_t level,
   const auto heal = [this, percent](User& target) {
     const int64_t zone_rate =
         field_ != nullptr
-            ? game::mob::MobZoneRecoveryRate(
-                  *field_, target, game::mob::MobZoneRecovery::kHeal)
+            ? game::mob::MobZoneRecoveryRate(*field_, target,
+                                             game::mob::MobZoneRecovery::kHeal)
             : game::mob::kMobZoneFullRecoveryRate;
     const int64_t amount = int64_t{target.basic_stat_.mhp} * percent /
                            kPercentScale * zone_rate / kPercentScale;
@@ -12634,6 +12635,8 @@ bool User::IsDoing(const UserActivity activity) const {
       return in_game_direction_mode();
     case UserActivity::kStoreBank:
       return store_bank_.has_value();
+    case UserActivity::kGachapon:
+      return open_gachapon() != nullptr;
   }
   return false;
 }
@@ -12648,7 +12651,13 @@ bool User::Busy(const UserActivities blockers) const {
 namespace {
 
 constexpr UserActivities kShopBlockers{
-    UserActivity::kShop, UserActivity::kTrunk, UserActivity::kMiniRoom};
+    UserActivity::kShop, UserActivity::kTrunk, UserActivity::kMiniRoom,
+    UserActivity::kGachapon};
+
+// Every activity that holds the client's one CUniqueModeless window
+constexpr UserActivities kGachaponBlockers{
+    UserActivity::kShop, UserActivity::kTrunk, UserActivity::kMiniRoom,
+    UserActivity::kStoreBank, UserActivity::kGachapon};
 
 }  // namespace
 
@@ -12674,6 +12683,47 @@ bool User::OpenShop(std::shared_ptr<const game::shop::ShopInfo> snapshot,
 
 void User::CloseShop() {
   if (open_shop() != nullptr) {
+    npc_dialog_ = std::monostate{};
+  }
+}
+
+bool User::OpenGachapon(
+    std::shared_ptr<const game::gachapon::GachaponInfo> snapshot,
+    const std::optional<game::gachapon::GachaponTab> tab) {
+  using game::gachapon::GachaponTab;
+  if (Busy(kGachaponBlockers) || field_ == nullptr ||
+      !std::holds_alternative<std::monostate>(npc_dialog_)) {
+    util::LogDebug("[Gachapon] {} cannot open the window now", character_id_);
+    return false;
+  }
+  game::gachapon::GachaponTabs tabs;
+  if (tab) {
+    tabs.Add(*tab);
+  } else {
+    // CUIGachaponRenewal_Decode 0xF87230 counts every stack in the main slots
+    for (size_t index = 0; index < game::gachapon::kOwnedTicketTabCount;
+         ++index) {
+      const auto owned = static_cast<GachaponTab>(index);
+      if (game::inventory::GetSlotItemCount(
+              *character_data_, game::gachapon::GachaponTicket(owned)) > 0) {
+        tabs.Add(owned);
+      }
+    }
+  }
+  if (tabs.empty()) {
+    util::LogDebug("[Gachapon] {} holds no ticket of the window's tabs",
+                   character_id_);
+    return false;
+  }
+  socket_->SendPacket(net::packets::gachapon_renewal::GachaponOpen(
+      tab, *snapshot, gachapon_history_));
+  npc_dialog_ =
+      OpenGachaponSession{.snapshot = std::move(snapshot), .tabs = tabs};
+  return true;
+}
+
+void User::CloseGachapon() {
+  if (open_gachapon() != nullptr) {
     npc_dialog_ = std::monostate{};
   }
 }

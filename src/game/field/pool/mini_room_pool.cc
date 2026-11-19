@@ -98,7 +98,8 @@ void MiniRoomPool::RefuseEnter(user::User& user,
 bool MiniRoomPool::CanUseRoom(const user::User& user) const {
   constexpr user::UserActivities kRoomBlockers{
       user::UserActivity::kMiniRoom, user::UserActivity::kShop,
-      user::UserActivity::kTrunk, user::UserActivity::kMiniRoomSave};
+      user::UserActivity::kTrunk, user::UserActivity::kMiniRoomSave,
+      user::UserActivity::kGachapon};
   const int32_t field_id = field_.field_id();
   return user.state() == user::UserState::kInField && user.field() == &field_ &&
          user.character_data().character_stat().hp > 0 &&

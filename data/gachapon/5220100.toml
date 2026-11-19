@@ -1,0 +1,32 @@
+# Powergacha Ticket (tab 5), entries and weights chosen by this server
+ticket = 5220100
+
+[[item]]
+# Innocence Scroll 20%
+item = 2049601
+weight = 100
+
+[[item]]
+# Lucky Day Scroll
+item = 2530000
+weight = 80
+
+[[item]]
+# Miraculous Chaos Scroll 60%
+item = 2049116
+weight = 60
+featured = true
+
+[[item]]
+# Chaos Scroll of Goodness 50%
+item = 2049122
+weight = 40
+announce = true
+featured = true
+
+[[item]]
+# Incredible Chaos Scroll of Goodness 20%
+item = 2049135
+weight = 20
+announce = true
+featured = true

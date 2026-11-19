@@ -143,6 +143,7 @@ declare class Npc
     function askYesNo(self, text: string, options: DialogOptions?): boolean
     function askYesNoDualIllustration(self, text: string, firstId: number, firstFace: number, secondId: number, secondFace: number): boolean
     function askYesNoIllustration(self, text: string, illustrationId: number, face: number, side: number?): boolean
+    function openGachapon(self, tab: number?): ()
     function openShop(self, shopId: number?): ()
     function openStoreBank(self): ()
     function openTrunk(self): ()

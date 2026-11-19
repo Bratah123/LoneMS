@@ -1,7 +1,9 @@
 #include "net/packets/wvs_context/broadcast_packet.h"
 
 #include <format>
+#include <utility>
 
+#include "game/gachapon/gachapon.h"
 #include "net/opcodes.h"
 
 namespace lonems::net::packets::wvs_context {
@@ -13,6 +15,10 @@ constexpr std::string_view kSpeakerFormat = "{} : {}";
 // OnBroadcastMsg type 8 reads a u8 before GW_ItemSlotBase::Decode
 constexpr uint8_t kItemSpeakerNoItem = 0;
 constexpr uint8_t kItemSpeakerHasItem = 1;
+// OnBroadcastMsg 0x16F4DE0 type 24: -1 names the source item, StringPool 5891
+constexpr uint32_t kGachaponSourceItem = 0xFFFFFFFF;
+// OnBroadcastMsg 0x16F4DE0 type 24: the source name of StringPool 5890, unused
+constexpr std::string_view kNoGachaponSourceName;
 
 void EncodeSpeakerLine(OutPacket& packet, const std::string_view speaker,
                        const std::string_view text) {
@@ -21,7 +27,7 @@ void EncodeSpeakerLine(OutPacket& packet, const std::string_view speaker,
 
 OutPacket BroadcastMsg(const BroadcastMsgType type) {
   OutPacket packet(opcode::Server::kBroadcastMsg);
-  packet.Encode1(static_cast<uint8_t>(type));
+  packet.Encode1(std::to_underlying(type));
   return packet;
 }
 
@@ -82,9 +88,21 @@ OutPacket ArtSpeakerWorld(const std::string_view speaker,
   return packet;
 }
 
+OutPacket GachaponBroadcast(const std::string_view name,
+                            const int32_t ticket_id,
+                            const game::item::ItemSlot& prize) {
+  OutPacket packet = BroadcastMsg(BroadcastMsgType::kGachapon);
+  EncodeSpeakerLine(packet, name, game::gachapon::kGachaponWinPhrase);
+  packet.Encode4(kGachaponSourceItem);
+  packet.Encode4(static_cast<uint32_t>(ticket_id));
+  packet.EncodeStr(kNoGachaponSourceName);
+  game::item::Encode(packet, prize);
+  return packet;
+}
+
 OutPacket AvatarMegaphoneRes(const AvatarMegaphoneResult result) {
   OutPacket packet(opcode::Server::kAvatarMegaphoneRes);
-  packet.Encode1(static_cast<uint8_t>(result));
+  packet.Encode1(std::to_underlying(result));
   return packet;
 }
 

@@ -202,6 +202,11 @@ std::string DescribeEndAction(const script::EndAction& action) {
   if (const auto* bank = std::get_if<script::OpenStoreBankAction>(&action)) {
     return std::format("openStoreBank(npc={})", bank->npc_template_id);
   }
+  if (const auto* gachapon = std::get_if<script::OpenGachaponAction>(&action)) {
+    return gachapon->tab ? std::format("openGachapon({})",
+                                       std::to_underlying(*gachapon->tab))
+                         : "openGachapon()";
+  }
   if (const auto* talk = std::get_if<script::NpcTalkAction>(&action)) {
     return std::format("openNpc({})", talk->npc_template_id);
   }
@@ -273,6 +278,13 @@ void RunEndAction(ChannelServer& server, user::User& user,
   } else if (const auto* bank =
                  std::get_if<script::OpenStoreBankAction>(&action)) {
     OpenStoreBank(server, user, bank->npc_template_id);
+  } else if (const auto* gachapon =
+                 std::get_if<script::OpenGachaponAction>(&action)) {
+    if (!user.OpenGachapon(server.gachapon(), gachapon->tab)) {
+      user.socket().SendPacket(net::packets::user::UserChatMsg(
+          net::packets::user::ChatLogType::kSystem,
+          "The Gachapon cannot be opened right now."));
+    }
   } else if (const auto* talk = std::get_if<script::NpcTalkAction>(&action)) {
     StartNpcConversation(server, user, talk->npc_template_id);
   } else if (const auto* event =

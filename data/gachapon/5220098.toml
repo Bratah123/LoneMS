@@ -1,0 +1,33 @@
+# Nebulite Gachapon Ticket (tab 2), entries and weights chosen by this server
+ticket = 5220098
+
+[[item]]
+# [D] Nebulite (STR)
+item = 3060000
+weight = 100
+
+[[item]]
+# [D] Nebulite (DEX)
+item = 3060010
+weight = 100
+
+[[item]]
+# [D] Nebulite (INT)
+item = 3060020
+weight = 100
+
+[[item]]
+# [D] Nebulite (LUK)
+item = 3060030
+weight = 100
+featured = true
+
+[[item]]
+# [D] Nebulite (Max HP)
+item = 3060040
+weight = 100
+
+[[item]]
+# [D] Nebulite (Max MP)
+item = 3060050
+weight = 100

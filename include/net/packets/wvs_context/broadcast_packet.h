@@ -75,6 +75,10 @@ enum class AvatarMegaphoneResult : uint8_t {
 [[nodiscard]] OutPacket ArtSpeakerWorld(std::string_view speaker,
                                         std::span<const std::string_view> lines,
                                         uint8_t channel_id, bool whisper_icon);
+// LP 110 type 24: "<name> : got a(n) <prize> from the <ticket>! Congrats!"
+[[nodiscard]] OutPacket GachaponBroadcast(std::string_view name,
+                                          int32_t ticket_id,
+                                          const game::item::ItemSlot& prize);
 [[nodiscard]] OutPacket AvatarMegaphoneRes(AvatarMegaphoneResult result);
 // CWvsContext::OnSetAvatarMegaphone 0x16E3690
 [[nodiscard]] OutPacket SetAvatarMegaphone(

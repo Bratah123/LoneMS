@@ -25,6 +25,10 @@ namespace lonems::user {
 class User;
 }  // namespace lonems::user
 
+namespace lonems::game::gachapon {
+enum class GachaponTab : uint8_t;
+}  // namespace lonems::game::gachapon
+
 namespace lonems::game::field {
 class FieldInstance;
 enum class DojangMode : uint8_t;
@@ -61,6 +65,11 @@ struct OpenStoreBankAction {
   int32_t npc_template_id = 0;
 };
 
+// npc:openGachapon. No tab shows the tabs of the held tickets
+struct OpenGachaponAction {
+  std::optional<game::gachapon::GachaponTab> tab;
+};
+
 // user:openNpc. Starts that NPC's conversation as if the user clicked it
 struct NpcTalkAction {
   int32_t npc_template_id = 0;
@@ -84,8 +93,9 @@ struct DojangNextFloorAction {};
 
 using EndAction =
     std::variant<WarpAction, OpenShopAction, OpenTrunkAction,
-                 OpenStoreBankAction, NpcTalkAction, EventStartAction,
-                 EnterDojangAction, LeaveDojangAction, DojangNextFloorAction>;
+                 OpenStoreBankAction, OpenGachaponAction, NpcTalkAction,
+                 EventStartAction, EnterDojangAction, LeaveDojangAction,
+                 DojangNextFloorAction>;
 
 using ConversationSink = std::move_only_function<void(const net::OutPacket&)>;
 struct ConversationEnd {

@@ -972,4 +972,4 @@ class VonLeonEncounter final : public Encounter {
 LONEMS_ENCOUNTER(VonLeonEncounter, kVonLeonNormalFightRoom,
                  kVonLeonEasyFightRoom);
 
-}
+}  // namespace lonems::game::field

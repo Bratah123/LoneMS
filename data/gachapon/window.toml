@@ -1,0 +1,6 @@
+# The lines that scroll across the Gachapon window, one picked at random
+notices = [
+  "Welcome to The Great Gachapierrot! One ticket, one prize.",
+  "Keep an empty slot in every inventory tab before you draw.",
+  "A rare prize is announced to the whole world.",
+]

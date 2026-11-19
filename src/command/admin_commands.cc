@@ -35,6 +35,7 @@
 #include "game/field/field_state.h"
 #include "game/field/party_quest/party_quest.h"
 #include "game/field/pool/mini_room_pool.h"
+#include "game/gachapon/gachapon.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/body_part.h"
@@ -61,6 +62,7 @@
 #include "server/channel/mini_room.h"
 #include "server/channel/script_conversation.h"
 #include "server/field_data_library.h"
+#include "server/gachapon_library.h"
 #include "server/reward_library.h"
 #include "server/script_reloader.h"
 #include "server/shop_library.h"
@@ -140,6 +142,46 @@ void ReloadScriptsCommand(const CommandContext& context) {
         reply(std::format("Reloaded {} scripts and {} modules, {} recompiled.",
                           result.snapshot->scripts.size(),
                           result.snapshot->modules.size(), result.compiled));
+      });
+}
+
+void ReloadGachaponCommand(const CommandContext& context) {
+  server::GachaponLibrary* library = context.server().gachapon_library();
+  if (library == nullptr) {
+    context.Reply("This channel has no gachapon library.");
+    return;
+  }
+  context.Reply("Reloading the gachapon from {}.",
+                library->root().generic_string());
+  library->Reload(
+      context.server().game_context(),
+      [weak = context.user().weak_from_this()](
+          const game::gachapon::GachaponLoadResult& result) {
+        for (const game::gachapon::GachaponLoadError& error : result.errors) {
+          util::LogError("[Gachapon] {}", error.ToString());
+        }
+        for (const std::string& warning : result.warnings) {
+          util::LogWarn("[Gachapon] {}", warning);
+        }
+        const std::shared_ptr<user::User> user = weak.lock();
+        if (user == nullptr || user->state() == user::UserState::kDetached) {
+          return;
+        }
+        const auto reply = [&](const std::string& text) {
+          user->socket().SendPacket(net::packets::user::UserChatMsg(
+              net::packets::user::ChatLogType::kSystem, text));
+        };
+        if (!result.errors.empty()) {
+          reply(std::format("Gachapon not reloaded: {} errors.",
+                            result.errors.size()));
+          for (size_t i = 0; i < result.errors.size() && i < 5; ++i) {
+            reply(result.errors[i].ToString());
+          }
+          return;
+        }
+        reply(std::format("Reloaded {} gachapon pools ({} entries).",
+                          result.info->pools().size(),
+                          result.info->entry_count()));
       });
 }
 
@@ -1591,6 +1633,26 @@ void OpenShopCommand(const CommandContext& context,
 
 }  // namespace
 
+LONEMS_COMMAND("gachapon", kTester, "[tab]",
+               "Opens the Gachapon window on your tickets, or on tab 0-6.") {
+  const std::span<const std::string_view> args = context.args();
+  std::optional<game::gachapon::GachaponTab> tab;
+  if (args.size() == 1) {
+    const std::optional<int32_t> index = ParseNumber<int32_t>(args[0]);
+    tab = index ? game::gachapon::GachaponTabFromIndex(*index) : std::nullopt;
+  }
+  if (args.size() > 1 || (args.size() == 1 && !tab)) {
+    context.Reply("Usage: {}gachapon [tab]", kCommandPrefix);
+    return;
+  }
+  if (!context.user().OpenGachapon(context.server().gachapon(), tab)) {
+    context.Reply(tab ? "Close the window you have open first."
+                      : "Close the open window, and hold a ticket of tab 0-4.");
+    return;
+  }
+  context.Reply("Opened the Gachapon window.");
+}
+
 LONEMS_COMMAND("shop", kTester, "<shop id> | tabs [open]",
                "Opens a shop, or lists the tab names.") {
   const std::span<const std::string_view> args = context.args();
@@ -1823,8 +1885,12 @@ LONEMS_COMMAND("nx", kTester, "<credit|prepaid|maple|reward> <amount> [name]",
 }
 
 LONEMS_COMMAND("reload", kTester,
-               "shops | rewards | fields | cashshop | scripts",
+               "shops | rewards | fields | cashshop | gachapon | scripts",
                "Reloads data files without a restart.") {
+  if (context.args().size() == 1 && context.args()[0] == "gachapon") {
+    ReloadGachaponCommand(context);
+    return;
+  }
   if (context.args().size() == 1 && context.args()[0] == "scripts") {
     ReloadScriptsCommand(context);
     return;
@@ -1843,7 +1909,8 @@ LONEMS_COMMAND("reload", kTester,
   }
   if (context.args().size() != 1 || context.args()[0] != "shops") {
     context.Reply(
-        "Usage: {}reload shops | rewards | fields | cashshop | scripts",
+        "Usage: {}reload shops | rewards | fields | cashshop | gachapon | "
+        "scripts",
         kCommandPrefix);
     return;
   }

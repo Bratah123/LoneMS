@@ -239,6 +239,7 @@ add_library(lonems_core OBJECT
     src/game/quest/quest_demand.cc
     src/game/quest/quest_progress.cc
     src/game/shop/shop.cc
+    src/game/gachapon/gachapon.cc
     src/game/reward/reward.cc
     src/game/job/job.cc
     src/game/job/job_event.cc
@@ -542,6 +543,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/client_socket/private_server_handler.cc
     src/net/handlers/script/script_handler.cc
     src/net/handlers/shop_dlg/shop_handler.cc
+    src/net/handlers/gachapon_renewal/gachapon_handler.cc
     src/net/handlers/trunk_dlg/trunk_handler.cc
     src/net/handlers/mini_room/mini_room_handler.cc
     src/net/handlers/store_bank_dlg/store_bank_handler.cc
@@ -607,6 +609,7 @@ add_library(lonems_core OBJECT
     src/net/packets/user/quest_packet.cc
     src/net/packets/script/script_man_packet.cc
     src/net/packets/shop_dlg/shop_dlg_packet.cc
+    src/net/packets/gachapon_renewal/gachapon_renewal_packet.cc
     src/net/packets/trunk_dlg/trunk_packet.cc
     src/net/packets/mini_room/mini_room_packet.cc
     src/net/packets/mini_room/mini_games/mini_game_packet.cc
@@ -690,6 +693,7 @@ add_library(lonems_core OBJECT
     src/server/password_hasher.cc
     src/server/script_reloader.cc
     src/server/shop_library.cc
+    src/server/gachapon_library.cc
     src/server/reward_library.cc
     src/server/field_data_library.cc
     src/server/server_settings.cc
