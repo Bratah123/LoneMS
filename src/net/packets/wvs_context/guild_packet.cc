@@ -1,14 +1,15 @@
 #include "net/packets/wvs_context/guild_packet.h"
 
 #include <cstdint>
-#include <format>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "game/constants/guild_constants.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
+#include "net/packets/wvs_context/broadcast_packet.h"
 #include "util/time.h"
 #include "world/guild/guild.h"
 
@@ -30,10 +31,6 @@ constexpr uint32_t kUnusedGuildRankingValue = 0;
 constexpr uint32_t kEmptySecondRankList = 0;
 // GUILDRANK ftIncTime of a guild whose points never rose (the 1900 unset)
 constexpr int64_t kUnsetRankIncFileTime = 94354848000000000;
-// OnBroadcastMsg 0x16F4DE0 type, drawn as chat log type 15
-constexpr uint8_t kBroadcastMsgSpeakerWorldGuildSkill = 23;
-// OnBroadcastMsg splits the line at " : " and rebuilds it with 12639
-constexpr std::string_view kBroadcastSpeakerFormat = "{} : {}";
 // OnLoadPages 0xFDA900 has notice flag
 constexpr uint8_t kBbsNoNotice = 0;
 constexpr uint8_t kBbsHasNotice = 1;
@@ -52,7 +49,7 @@ void EncodeBbsEntry(OutPacket& packet, const GuildBbsEntry& entry) {
 
 OutPacket MakeResult(const GuildResultType type) {
   OutPacket packet(opcode::Server::kGuildResult);
-  packet.Encode1(static_cast<uint8_t>(type));
+  packet.Encode1(std::to_underlying(type));
   return packet;
 }
 
@@ -197,7 +194,7 @@ OutPacket SetMemberGradeDone(const uint32_t guild_id,
   OutPacket packet = MakeResult(GuildResultType::kSetMemberGradeDone);
   packet.Encode4(guild_id);
   packet.Encode4(character_id);
-  packet.Encode1(static_cast<uint8_t>(grade));
+  packet.Encode1(std::to_underlying(grade));
   return packet;
 }
 
@@ -268,13 +265,13 @@ OutPacket SetSkillDone(const uint32_t guild_id,
 
 OutPacket SetSkillLevelSetUnknown(const GuildSkillLevelSetError error) {
   OutPacket packet = MakeResult(GuildResultType::kSetSkillLevelSetUnknown);
-  packet.Encode1(static_cast<uint8_t>(error));
+  packet.Encode1(std::to_underlying(error));
   return packet;
 }
 
 OutPacket UseGuildSkillErr(const GuildSkillUseError error) {
   OutPacket packet = MakeResult(GuildResultType::kUseSkillErr);
-  packet.Encode4(static_cast<uint32_t>(error));
+  packet.Encode4(std::to_underlying(error));
   return packet;
 }
 
@@ -348,7 +345,7 @@ OutPacket ResetBattleSkill(const uint32_t guild_id) {
 OutPacket GuildSkillSummonRequest(const int32_t skill_id,
                                   const uint32_t requester_id) {
   OutPacket packet(opcode::Server::kGuildRequest);
-  packet.Encode1(static_cast<uint8_t>(GuildRequestPrompt::kSkillSummon));
+  packet.Encode1(std::to_underlying(GuildRequestPrompt::kSkillSummon));
   packet.Encode4(static_cast<uint32_t>(skill_id));
   packet.Encode4(requester_id);
   return packet;
@@ -356,7 +353,7 @@ OutPacket GuildSkillSummonRequest(const int32_t skill_id,
 
 OutPacket GuildContentInitRank(const std::span<const Guild* const> guilds) {
   OutPacket packet(opcode::Server::kGuildContentResult);
-  packet.Encode1(static_cast<uint8_t>(GuildContentResultMode::kInitRank));
+  packet.Encode1(std::to_underlying(GuildContentResultMode::kInitRank));
   packet.Encode4(static_cast<uint32_t>(guilds.size()));
   for (const Guild* guild : guilds) {
     packet.Encode4(guild->id);
@@ -386,7 +383,7 @@ OutPacket GuildSearchResult(const std::span<const GuildSearchEntry> entries) {
 OutPacket GuildBbsLoadPages(const GuildBbsEntry* notice, const uint32_t total,
                             const std::span<const GuildBbsEntry> page) {
   OutPacket packet(opcode::Server::kGuildBBSResult);
-  packet.Encode1(static_cast<uint8_t>(GuildBbsResultMode::kLoadPages));
+  packet.Encode1(std::to_underlying(GuildBbsResultMode::kLoadPages));
   if (notice == nullptr) {
     packet.Encode1(kBbsNoNotice);
   } else {
@@ -405,7 +402,7 @@ OutPacket GuildBbsLoadPages(const GuildBbsEntry* notice, const uint32_t total,
 
 OutPacket GuildBbsLoadRecord(const GuildBbsRecordView& record) {
   OutPacket packet(opcode::Server::kGuildBBSResult);
-  packet.Encode1(static_cast<uint8_t>(GuildBbsResultMode::kLoadRecord));
+  packet.Encode1(std::to_underlying(GuildBbsResultMode::kLoadRecord));
   packet.Encode4(record.record_id);
   packet.Encode4(record.poster_id);
   packet.Encode8(static_cast<uint64_t>(
@@ -426,7 +423,7 @@ OutPacket GuildBbsLoadRecord(const GuildBbsRecordView& record) {
 
 OutPacket GuildBbsDeletedRecord() {
   OutPacket packet(opcode::Server::kGuildBBSResult);
-  packet.Encode1(static_cast<uint8_t>(GuildBbsResultMode::kDeletedRecord));
+  packet.Encode1(std::to_underlying(GuildBbsResultMode::kDeletedRecord));
   return packet;
 }
 
@@ -434,12 +431,8 @@ OutPacket GuildMegaphoneBroadcast(const std::string_view speaker,
                                   const std::string_view text,
                                   const uint8_t channel_id,
                                   const bool whisper_icon) {
-  OutPacket packet(opcode::Server::kBroadcastMsg);
-  packet.Encode1(kBroadcastMsgSpeakerWorldGuildSkill);
-  packet.EncodeStr(std::format(kBroadcastSpeakerFormat, speaker, text));
-  packet.Encode1(channel_id);
-  packet.Encode1(whisper_icon ? 1 : 0);
-  return packet;
+  return SpeakerWorld(BroadcastMsgType::kSpeakerWorldGuildSkill, speaker, text,
+                      channel_id, whisper_icon);
 }
 
 }  // namespace lonems::net::packets::wvs_context
