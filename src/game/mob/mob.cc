@@ -150,6 +150,7 @@ void Mob::SetOwnedTemplate(std::shared_ptr<const wz::MobTemplate> owned) {
 
 void Mob::SetController(const uint32_t character_id) {
   controller_ = character_id;
+  controller_pinned_until_ = {};
   ++ctrl_sn_;
   skill_state_.ClearPending();
 }

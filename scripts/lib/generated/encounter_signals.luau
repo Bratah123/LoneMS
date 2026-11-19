@@ -15,6 +15,9 @@ local signals: EncounterSignals = {
 		back = 2,
 		summon = 1,
 	},
+	von_leon = {
+		summon = 1,
+	},
 	zakum = {
 		summon = 1,
 	},

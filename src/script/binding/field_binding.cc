@@ -171,6 +171,13 @@ LONEMS_SCRIPT_METHOD(Field, signalEncounter,
                                                game::field::FieldClock::now()));
 }
 
+LONEMS_SCRIPT_PROPERTY(Field, encounterRunning, "boolean") {
+  const game::field::FieldInstance* instance =
+      ResolveLive(self, args).instance();
+  return args.Return(instance != nullptr &&
+                     instance->running_encounter() != nullptr);
+}
+
 namespace {
 
 namespace npc_packets = net::packets::npc_pool;
@@ -332,6 +339,19 @@ LONEMS_SCRIPT_METHOD(Field, npcShow,
   field.user_pool().Broadcast(
       npc_packets::NpcViewOrHide(npc->object_id(), view));
   return args.Return(true);
+}
+
+LONEMS_SCRIPT_METHOD(Field, npcEnable,
+                     "(self, templateId: number, enabled: boolean) -> "
+                     "boolean") {
+  game::field::Field& field = ResolveLive(self, args);
+  const int32_t template_id = args.CheckInt(1);
+  luaL_checktype(args.state(), args.stack_index(2), LUA_TBOOLEAN);
+  const bool enabled = args.OptBool(2, true);
+  if (template_id <= 0) {
+    return args.Return(false);
+  }
+  return args.Return(field.SetNpcEnabled(template_id, enabled));
 }
 
 LONEMS_SCRIPT_PROPERTY(Field, id, "number") {

@@ -49,6 +49,8 @@ enum class NpcForceMoveDirection : int32_t {
 [[nodiscard]] OutPacket ImitatedNpcData(
     std::span<const game::field::FieldImitatedNpc> npcs);
 
+[[nodiscard]] OutPacket NpcUpdateLimitedInfo(uint32_t object_id, bool enabled);
+
 // CNpc::OnResetSpecialAction 0xB5A500 reads nothing after the object id
 [[nodiscard]] OutPacket NpcSpecialActionReset(uint32_t object_id);
 

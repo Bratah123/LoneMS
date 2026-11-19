@@ -58,6 +58,7 @@ struct PendingMobTeleport {
   int32_t skill = 0;
   int32_t level = 0;
   MobTeleportClock::time_point due;
+  uint32_t target_character = 0;
 };
 
 class MobTeleportQueue {

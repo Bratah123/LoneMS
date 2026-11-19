@@ -2,6 +2,7 @@
 #define LONEMS_GAME_CONSTANTS_BOSS_CONSTANTS_H_
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string_view>
 
@@ -56,6 +57,17 @@ inline constexpr std::array kMobHpTagRules{
 
 inline constexpr std::string_view kMagnusGasEffect = "sleepGas";
 inline constexpr uint32_t kUnknownDebuffObjDataType = 0;
+
+inline constexpr int32_t kVonLeonSummonSignal = 1;
+inline constexpr int32_t kVonLeonPrisonKey = 4032860;
+inline constexpr std::string_view kVonLeonClearText =
+    "You have defeated Von Leon the Lion King. Exit through the main entrance "
+    "in the Audience Room.";
+
+inline constexpr size_t kMaxFsmSkillSlots = 8;
+inline constexpr size_t kDamageLedgerEntries = 256;
+inline constexpr size_t kMaxDeathReturns = 8;
+inline constexpr size_t kMaxEncounterReactorViews = 64;
 
 }  // namespace lonems::game::constants
 

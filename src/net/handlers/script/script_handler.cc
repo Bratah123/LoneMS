@@ -92,6 +92,11 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSelectNpc) {
     }
     return;
   }
+  if (!npc->enabled()) {
+    util::LogDebug("[Script] npc {} ({}) is disabled, talk from {} refused",
+                   object_id, npc->template_id(), client.character_id());
+    return;
+  }
   client.set_selected_npc_object_id(object_id);
   if (TryOpenShopForNpc(server, client, npc->template_id(), object_id)) {
     return;

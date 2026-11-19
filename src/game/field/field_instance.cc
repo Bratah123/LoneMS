@@ -233,10 +233,6 @@ void FieldInstance::CountLivesDeath(InstanceLives& lives,
   }
   util::LogInfo(
       "[Instance {}] {}: character {} died in field {}, {} of {} lives left",
-<<<<<<< HEAD
-      id_, config_.name, character_id, field_id, lives.LivesLeft(character_id),
-      lives.config().count);
-=======
       id_, config_.name, character_id, field_id,
       lives.LivesLeft(character_id), lives.config().count);
   if (lives.config().pool == LivesPool::kShared) {
@@ -249,7 +245,6 @@ void FieldInstance::CountLivesDeath(InstanceLives& lives,
     }
     return;
   }
->>>>>>> 996d814f98e3bc3947e3f93d3907a85af8967de7
   user::User* inside = FindUser(character_id);
   if (inside != nullptr && inside->field() != nullptr &&
       inside->field()->field_id() == field_id) {
@@ -286,6 +281,16 @@ std::optional<int64_t> FieldInstance::EncounterParam(
     return std::nullopt;
   }
   return found->second;
+}
+
+std::optional<int32_t> FieldInstance::DeathReturnOverride(
+    const int32_t field_id) const {
+  const auto found = std::ranges::find(config_.death_returns, field_id,
+                                       &InstanceDeathReturn::field_id);
+  if (found == config_.death_returns.end()) {
+    return std::nullopt;
+  }
+  return found->return_field_id;
 }
 
 void FieldInstance::CheckLivesGone() {
@@ -736,6 +741,26 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
             }
           } else if constexpr (std::is_same_v<T, EncounterApplyUserDisease>) {
             ApplyEncounterUserDisease(*field, body, now);
+          } else if constexpr (std::is_same_v<T, EncounterSetMobController>) {
+            if (!field->SetMobController(body.mob_id, body.character_id,
+                                         now + body.pin, now)) {
+              refuse(std::format("SetMobController {} {}", body.mob_id,
+                                 body.character_id),
+                     body.field_id);
+            }
+          } else if constexpr (std::is_same_v<T, EncounterNpcEnable>) {
+            if (!field->SetNpcEnabled(body.template_id, body.enabled)) {
+              refuse(std::format("NpcEnable {}", body.template_id),
+                     body.field_id);
+            }
+          } else if constexpr (std::is_same_v<T, EncounterDropItem>) {
+            if (!field->DropReactorItem(body.item_id, body.count, body.x,
+                                        body.y, 0, body.owner, now)) {
+              refuse(std::format("DropItem {}", body.item_id), body.field_id);
+            }
+          } else if constexpr (std::is_same_v<T, EncounterCancelUserDisease>) {
+            static_cast<void>(
+                field->CancelUserDisease(body.character_id, body.skill, now));
           } else {
             static_assert(std::is_same_v<T, EncounterMobAction>);
             field->RunMobAction(mob::MobAction{.source = body.mob_id,
@@ -853,8 +878,18 @@ void FieldInstance::DeliverEncounterReactorChange(
     return;
   }
   EncounterContext context(*this, now);
-  encounter->OnReactorChanged(context, reactor.field_id, reactor.name,
-                              reactor.old_state, reactor.state);
+  encounter->OnReactorChanged(
+      context, EncounterReactorEvent{.field_id = reactor.field_id,
+                                     .template_id = reactor.template_id,
+                                     .object_id = reactor.object_id,
+                                     .name = reactor.name,
+                                     .character_id = reactor.character_id,
+                                     .old_state = reactor.old_state,
+                                     .state = reactor.state,
+                                     .x = reactor.x,
+                                     .y = reactor.y,
+                                     .destroyed = reactor.destroyed,
+                                     .broken = reactor.broken});
 }
 
 bool FieldInstance::QueuePartyQuestRequest(InstancePartyQuestRequest request) {

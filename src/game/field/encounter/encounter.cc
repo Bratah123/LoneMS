@@ -59,7 +59,10 @@ std::atomic<size_t>& LiveEncounters() {
                       .x = mob.x(),
                       .y = mob.y(),
                       .controller = mob.controller(),
-                      .alive = !mob.dead()};
+                      .alive = !mob.dead(),
+                      .cast_disabled = mob::IsMobSkillCastDisabled(mob),
+                      .facing_left = mob.facing_left(),
+                      .skill_pending = mob.skill_state().pending().has_value()};
 }
 
 }  // namespace
@@ -444,6 +447,87 @@ bool EncounterContext::ApplyUserDisease(const int32_t field_id,
                                          .block_consumables = block_consumables});
 }
 
+size_t EncounterContext::FindReactors(
+    const int32_t field_id, const int32_t template_id,
+    const std::span<EncounterReactorView> out) const {
+  const Field* field = instance_->FindEncounterField(field_id);
+  if (field == nullptr) {
+    return 0;
+  }
+  size_t found = 0;
+  for (const Reactor& reactor : field->reactor_pool().reactors()) {
+    if (found >= out.size()) {
+      break;
+    }
+    if (reactor.reactor_template == nullptr ||
+        reactor.reactor_template->template_id() != template_id) {
+      continue;
+    }
+    out[found++] = EncounterReactorView{.object_id = reactor.object_id,
+                                        .template_id = template_id,
+                                        .x = reactor.x,
+                                        .y = reactor.y,
+                                        .state = reactor.state};
+  }
+  return found;
+}
+
+std::optional<UserPosition> EncounterContext::GetUserPosition(
+    const int32_t field_id, const uint32_t character_id) const {
+  const Field* field = instance_->FindEncounterField(field_id);
+  const user::User* user =
+      field == nullptr ? nullptr : field->user_pool().Find(character_id);
+  if (user == nullptr) {
+    return std::nullopt;
+  }
+  return UserPosition{.x = user->position().x, .y = user->position().y};
+}
+
+std::optional<FieldBounds> EncounterContext::GetFieldBounds(
+    const int32_t field_id) const {
+  const Field* field = instance_->FindEncounterField(field_id);
+  if (field == nullptr || field->field_template().footholds().empty()) {
+    return std::nullopt;
+  }
+  const mob::MobTeleportBounds bounds = field->MobTeleportBoundsOfField();
+  return FieldBounds{.left = bounds.left, .right = bounds.right};
+}
+
+bool EncounterContext::SetMobController(const int32_t field_id,
+                                        const ObjectId mob_id,
+                                        const uint32_t character_id,
+                                        const std::chrono::milliseconds pin) {
+  return Queue(EncounterSetMobController{.field_id = field_id,
+                                         .mob_id = mob_id,
+                                         .character_id = character_id,
+                                         .pin = pin});
+}
+
+bool EncounterContext::NpcEnable(const int32_t field_id,
+                                 const int32_t template_id,
+                                 const bool enabled) {
+  return Queue(EncounterNpcEnable{
+      .field_id = field_id, .template_id = template_id, .enabled = enabled});
+}
+
+bool EncounterContext::DropItem(const int32_t field_id, const int32_t item_id,
+                                const int32_t count, const int16_t x,
+                                const int16_t y, const uint32_t owner) {
+  return Queue(EncounterDropItem{.field_id = field_id,
+                                 .item_id = item_id,
+                                 .count = count,
+                                 .x = x,
+                                 .y = y,
+                                 .owner = owner});
+}
+
+bool EncounterContext::CancelUserDisease(const int32_t field_id,
+                                         const uint32_t character_id,
+                                         const int32_t skill) {
+  return Queue(EncounterCancelUserDisease{
+      .field_id = field_id, .character_id = character_id, .skill = skill});
+}
+
 bool EncounterContext::End(const EncounterResult result) {
   if (Encounter* encounter = instance_->encounter();
       encounter != nullptr && encounter->running()) {
@@ -536,11 +620,9 @@ void Encounter::OnSignal([[maybe_unused]] EncounterContext& context,
                          [[maybe_unused]] const int32_t signal,
                          [[maybe_unused]] const int64_t value) {}
 
-void Encounter::OnReactorChanged([[maybe_unused]] EncounterContext& context,
-                                 [[maybe_unused]] const int32_t field_id,
-                                 [[maybe_unused]] const std::string_view name,
-                                 [[maybe_unused]] const int32_t old_state,
-                                 [[maybe_unused]] const int32_t new_state) {}
+void Encounter::OnReactorChanged(
+    [[maybe_unused]] EncounterContext& context,
+    [[maybe_unused]] const EncounterReactorEvent& event) {}
 
 void Encounter::OnDebuffObjCollision(
     [[maybe_unused]] EncounterContext& context,

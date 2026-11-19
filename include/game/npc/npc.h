@@ -48,6 +48,8 @@ class Npc {
   // LP 825 value, 0 while no script set one
   [[nodiscard]] int32_t forced_flip() const { return forced_flip_; }
   void set_forced_flip(const int32_t flip) { forced_flip_ = flip; }
+  [[nodiscard]] bool enabled() const { return enabled_; }
+  void set_enabled(const bool enabled) { enabled_ = enabled; }
   [[nodiscard]] uint32_t object_id() const { return object_id_; }
   void set_object_id(uint32_t object_id) { object_id_ = object_id; }
   // CNpcTemplate bMove. CNpc::OnMove 0xB65E20 reads a path only when set

@@ -370,6 +370,28 @@ struct Candidate {
   return left.do_first == right.do_first && left.priority == right.priority;
 }
 
+[[nodiscard]] bool HasMobConsumeTargetInReach(
+    const Mob& mob, const MobBehaviorContext& context,
+    const wz::MobSkillLevelData& data) {
+  const MobRect reach =
+      MakeMobSkillRect(data, mob.x(), mob.y(), mob.facing_left());
+  std::array<uint32_t, kMaxMobConsumeTargets> found{};
+  for (const int32_t template_id : data.summons) {
+    const size_t count = context.FindMobs(template_id, found);
+    for (const uint32_t object_id : std::span(found).first(count)) {
+      if (object_id == mob.object_id()) {
+        continue;
+      }
+      const std::optional<MobView> target = context.GetMob(object_id);
+      if (target.has_value() && target->alive &&
+          reach.Contains(target->x, target->y)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 // Gates 2 to 9 of a slot whose level the server can apply
 [[nodiscard]] bool PassesWzGates(const Mob& mob, MobBehaviorContext& context,
                                  const MobSkillPickContext& pick,
@@ -409,6 +431,12 @@ struct Candidate {
       ((data.summon_once != 0 && state.summoned_once(index)) ||
        std::cmp_greater_equal(context.CountSummoned(),
                               GetMobSummonLimit(data)))) {
+    return false;
+  }
+  if (family == MobSkillFamily::kMobConsume &&
+      ((data.limit > 0 &&
+        std::cmp_greater_equal(state.uses(index), data.limit)) ||
+       !HasMobConsumeTargetInReach(mob, context, data))) {
     return false;
   }
   if (NeedsUserTarget(family)) {
@@ -454,6 +482,9 @@ MobSkillFamily GetMobSkillFamily(const int32_t skill) {
   if (skill == MobSkillIdValue(MobSkillId::kAreaPoison)) {
     return MobSkillFamily::kAreaPoison;
   }
+  if (skill == MobSkillIdValue(MobSkillId::kMobConsume)) {
+    return MobSkillFamily::kMobConsume;
+  }
   return MobSkillFamily::kUnsupported;
 }
 
@@ -479,6 +510,8 @@ std::string_view MobSkillFamilyName(const MobSkillFamily family) {
       return "teleport";
     case MobSkillFamily::kAreaPoison:
       return "area poison";
+    case MobSkillFamily::kMobConsume:
+      return "mob consume";
     case MobSkillFamily::kUnsupported:
       break;
   }
@@ -531,6 +564,9 @@ bool IsMobSkillLevelUsable(const int32_t skill,
   if (family == MobSkillFamily::kAreaPoison) {
     return IsAreaPoisonLevelUsable(data);
   }
+  if (family == MobSkillFamily::kMobConsume) {
+    return !data.summons.empty() && data.x > 0;
+  }
   return skill != MobSkillIdValue(MobSkillId::kInvincible) ||
          data.target_mob_type == 0 ||
          data.target_mob_type == kTargetMobTypeSelf;
@@ -542,6 +578,11 @@ int32_t GetMobSummonLimit(const wz::MobSkillLevelData& data) {
 
 int32_t GetMobSummonEffect(const wz::MobSkillLevelData& data) {
   return data.property["summonEffect"].GetInt(kNoSummonEffect);
+}
+
+size_t GetMobConsumeLimit(const wz::MobSkillLevelData& data) {
+  const int32_t limit = data.y > 0 ? data.y : kUnknownMobConsumeY;
+  return std::min(static_cast<size_t>(limit), kMaxMobConsumeTargets);
 }
 
 const wz::MobSkillLevelData* GetCommandableLevel(
@@ -909,6 +950,12 @@ std::optional<MobSkillCommand> WzPickNextSkill(
   return MobSkillCommand{.slot = *slot, .issued = pick.now, .forced = false};
 }
 
+bool IsMobSkillCastDisabled(const Mob& mob) {
+  return std::ranges::any_of(kCastDisablingStats, [&](const MobStatFlag stat) {
+    return mob.temporary_flags().Test(stat);
+  });
+}
+
 std::expected<MobSkillCast, MobSkillCastRefusal> AcceptMobSkillCast(
     const Mob& mob, const MobSkillCastReport& report) {
   const std::optional<MobSkillCommand>& pending = mob.skill_state().pending();
@@ -924,9 +971,7 @@ std::expected<MobSkillCast, MobSkillCastRefusal> AcceptMobSkillCast(
   if (mob.dead()) {
     return std::unexpected(MobSkillCastRefusal::kDead);
   }
-  if (std::ranges::any_of(kCastDisablingStats, [&](const MobStatFlag stat) {
-        return mob.temporary_flags().Test(stat);
-      })) {
+  if (IsMobSkillCastDisabled(mob)) {
     return std::unexpected(MobSkillCastRefusal::kDisabled);
   }
   const std::span<const wz::MobSkillInfo> skills = mob.mob_template().skills();
@@ -947,7 +992,9 @@ std::expected<MobSkillCast, MobSkillCastRefusal> AcceptMobSkillCast(
   return MobSkillCast{.slot = pending->slot,
                       .left = (report.action & 1) != 0,
                       .x = mob.x(),
-                      .y = mob.y()};
+                      .y = mob.y(),
+                      .target_character = pending->target_character,
+                      .consume_template = pending->consume_template};
 }
 
 MobSkillPlan PlanMobSkill(const Mob& caster, const MobSkillCast& cast,
@@ -1049,6 +1096,7 @@ MobSkillPlan PlanMobSkill(const Mob& caster, const MobSkillCast& cast,
     }
     case MobSkillFamily::kTeleport:
     case MobSkillFamily::kAreaPoison:
+    case MobSkillFamily::kMobConsume:
     case MobSkillFamily::kUnsupported:
       return plan;
   }
@@ -1191,8 +1239,8 @@ void LogMobSkillCoverage(const wz::MobInfo& mobs) {
   util::LogInfo(
       "[MobSkill] Not commanded: mob stat {}, mob stat area {}, heal {}, "
       "counter {}, user disease {}, dispel {}, ban map {}, summon {}, "
-      "teleport {}, area poison {}, unsupported {}, missing level {}, past "
-      "the cap {}",
+      "teleport {}, area poison {}, mob consume {}, unsupported {}, missing "
+      "level {}, past the cap {}",
       lost[static_cast<size_t>(MobSkillFamily::kMobStat)],
       lost[static_cast<size_t>(MobSkillFamily::kMobStatArea)],
       lost[static_cast<size_t>(MobSkillFamily::kHeal)],
@@ -1203,6 +1251,7 @@ void LogMobSkillCoverage(const wz::MobInfo& mobs) {
       lost[static_cast<size_t>(MobSkillFamily::kSummon)],
       lost[static_cast<size_t>(MobSkillFamily::kTeleport)],
       lost[static_cast<size_t>(MobSkillFamily::kAreaPoison)],
+      lost[static_cast<size_t>(MobSkillFamily::kMobConsume)],
       lost[static_cast<size_t>(MobSkillFamily::kUnsupported)], missing_level,
       over_cap);
   for (const MissingMobSkillLevel& pair :

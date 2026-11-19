@@ -66,6 +66,7 @@ struct ReactorHitResult {
   std::string_view name;
   // Reached a state with no event: its script runs, it waits for its respawn
   bool destroyed = false;
+  bool broken = false;
 };
 
 // CheckClick 0xC2113C reads (item id, count) pairs with count in 1-2000

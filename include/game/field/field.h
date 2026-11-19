@@ -8,8 +8,10 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "game/combat/calc_damage/set_damaged.h"
 #include "game/combat/combat.h"
@@ -433,6 +435,13 @@ class Field {
                       FieldClock::time_point now);
   // CP 85 target 0 from a dead user: the return field, at a start point
   [[nodiscard]] TransferTarget DeathReturnTarget(const user::User& user) const;
+  bool SetNpcEnabled(int32_t template_id, bool enabled);
+  bool CancelUserDisease(uint32_t character_id, int32_t skill,
+                         FieldClock::time_point now);
+  bool SetMobController(ObjectId mob_id, uint32_t character_id,
+                        FieldClock::time_point pin_until,
+                        FieldClock::time_point now);
+  [[nodiscard]] mob::MobTeleportBounds MobTeleportBoundsOfField() const;
   void OnUserDied(user::User& user);
   void QueueDeathReturn(const user::User& user);
   // A Respawn Token revive: this field and copy, the nearest start point
@@ -740,7 +749,10 @@ class Field {
                         FieldClock::time_point now);
   void UpdatePendingMobTeleports(FieldClock::time_point now);
   void ApplyMobTeleport(const mob::PendingMobTeleport& pending);
-  [[nodiscard]] mob::MobTeleportBounds MobTeleportBoundsOfField() const;
+  void ApplyMobConsume(ObjectId caster_id, const mob::MobSkillCast& cast,
+                       const wz::MobSkillLevelData& data,
+                       FieldClock::time_point now,
+                       mob::MobSkillEffectResult& result);
   bool CreateMobAreaPoison(const mob::Mob& caster,
                            const mob::MobSkillCast& cast,
                            const wz::MobSkillLevelData& data,
@@ -779,6 +791,7 @@ class Field {
   [[nodiscard]] InstanceReactorChanged MakeInstanceReactorChanged(
       const ReactorHitResult& hit, uint32_t character_id) const;
   void UpdateTimedReactors(FieldClock::time_point now);
+  bool NoteMissingPortalWarning(std::string_view portal_name) const;
   [[nodiscard]] bool RespawnsInRoom(const user::User& user) const;
   // A Mob.wz ban map, else this field's returnMap, at its portal
   [[nodiscard]] std::optional<TransferTarget> MobBanTarget(
@@ -853,6 +866,7 @@ class Field {
   };
   PendingMobHpTag pending_mob_hp_tag_;
   ObjectId newest_hp_tag_mob_ = 0;
+  mutable std::vector<std::string> warned_missing_portals_;
 };
 
 }  // namespace lonems::game::field

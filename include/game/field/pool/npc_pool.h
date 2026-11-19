@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <expected>
+#include <optional>
 
 #include "game/field/field_data.h"
 #include "game/field/object_slots.h"
@@ -48,6 +49,8 @@ class NpcPool {
   }
   [[nodiscard]] bool HasNpc(int32_t template_id) const;
   [[nodiscard]] const npc::Npc* FindByTemplate(int32_t template_id) const;
+  [[nodiscard]] std::optional<ObjectId> SetEnabledByTemplate(
+      int32_t template_id, bool enabled);
 
   // Adds a script NPC, shows it to the field and gives it a controller
   [[nodiscard]] std::expected<ObjectId, NpcAddError> Add(

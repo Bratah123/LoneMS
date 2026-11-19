@@ -636,6 +636,9 @@ MobApplyControlResult MobPool::ApplyControl(const ObjectId object_id,
   }
   const user::User* current =
       old_controller == 0 ? nullptr : users.Find(old_controller);
+  if (current != nullptr && !current->dead() && mob->ControllerPinned(now)) {
+    return MobApplyControlResult::kNotCloser;
+  }
   if (current != nullptr && ServerControlPriority(*mob, *current) <=
                                 ServerControlPriority(*mob, requester)) {
     return MobApplyControlResult::kNotCloser;
@@ -652,6 +655,33 @@ MobApplyControlResult MobPool::ApplyControl(const ObjectId object_id,
       *mob, mob::MobControllerLevel::kControlAggro));
   NoteControllerChange(*mob, old_controller);
   return MobApplyControlResult::kChanged;
+}
+
+bool MobPool::ForceController(const ObjectId object_id,
+                              const user::User& controller,
+                              const UserPool& users,
+                              const FieldClock::time_point pin_until,
+                              const FieldClock::time_point now) {
+  mob::Mob* mob = mobs_.Find(object_id);
+  if (mob == nullptr || mob->dead() || mob::IsSeperateSoulDummy(*mob)) {
+    return false;
+  }
+  const uint32_t old_controller = mob->controller();
+  if (old_controller != controller.character_id()) {
+    users.FlushBroadcasts();
+    if (const user::User* current =
+            old_controller == 0 ? nullptr : users.Find(old_controller)) {
+      current->socket().SendPacket(net::packets::mob_pool::MobChangeController(
+          *mob, mob::MobControllerLevel::kNone));
+    }
+    mob->SetController(controller.character_id());
+    mob->set_control_applied_at(now);
+    controller.socket().SendPacket(net::packets::mob_pool::MobChangeController(
+        *mob, mob::MobControllerLevel::kControlAggro));
+    NoteControllerChange(*mob, old_controller);
+  }
+  mob->PinController(pin_until);
+  return true;
 }
 
 }  // namespace lonems::game::field

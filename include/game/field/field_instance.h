@@ -91,7 +91,10 @@ struct InstanceReactorChanged {
   uint32_t character_id = 0;
   int32_t old_state = 0;
   int32_t state = 0;
+  int16_t x = 0;
+  int16_t y = 0;
   bool destroyed = false;
+  bool broken = false;
 };
 
 enum class PartyQuestRequestKind : uint8_t {
@@ -184,6 +187,11 @@ struct InstanceEntryItem {
   int32_t count = 0;
 };
 
+struct InstanceDeathReturn {
+  int32_t field_id = 0;
+  int32_t return_field_id = 0;
+};
+
 struct FieldInstanceConfig {
   // Every field the instance holds, the first is where members enter
   std::vector<int32_t> field_ids;
@@ -201,6 +209,7 @@ struct FieldInstanceConfig {
   std::optional<InstanceLivesConfig> lives;
   std::vector<std::pair<std::string, int64_t>> encounter_params;
   std::optional<InstanceEntryItem> entry_item;
+  std::vector<InstanceDeathReturn> death_returns;
 };
 
 // A warp a hook asked for, run by the manager after the hook returns
@@ -248,6 +257,8 @@ class FieldInstance {
   }
   [[nodiscard]] std::optional<int64_t> EncounterParam(
       std::string_view key) const;
+  [[nodiscard]] std::optional<int32_t> DeathReturnOverride(
+      int32_t field_id) const;
   [[nodiscard]] FieldInstanceOwner* owner() const { return owner_.get(); }
   [[nodiscard]] FieldManager& manager() const { return *manager_; }
   [[nodiscard]] FieldClock::time_point created() const { return created_; }

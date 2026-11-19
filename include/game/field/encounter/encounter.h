@@ -41,6 +41,16 @@ enum class EncounterPhase : uint8_t {
 
 inline constexpr ObjectId kScriptEncounterSignalSource = 0;
 
+struct UserPosition {
+  int16_t x = 0;
+  int16_t y = 0;
+};
+
+struct FieldBounds {
+  int32_t left = 0;
+  int32_t right = 0;
+};
+
 struct EncounterMobRef {
   int32_t field_id = 0;
   ObjectId mob_id = 0;
@@ -250,8 +260,58 @@ struct EncounterApplyUserDisease {
   bool block_consumables = false;
 };
 
+struct EncounterSetMobController {
+  int32_t field_id = 0;
+  ObjectId mob_id = 0;
+  uint32_t character_id = 0;
+  std::chrono::milliseconds pin{};
+};
+
+struct EncounterNpcEnable {
+  int32_t field_id = 0;
+  int32_t template_id = 0;
+  bool enabled = true;
+};
+
+struct EncounterDropItem {
+  int32_t field_id = 0;
+  int32_t item_id = 0;
+  int32_t count = 1;
+  int16_t x = 0;
+  int16_t y = 0;
+  uint32_t owner = 0;
+};
+
+struct EncounterCancelUserDisease {
+  int32_t field_id = 0;
+  uint32_t character_id = 0;
+  int32_t skill = 0;
+};
+
 struct EncounterEnd {
   EncounterResult result = EncounterResult::kCleared;
+};
+
+struct EncounterReactorEvent {
+  int32_t field_id = 0;
+  int32_t template_id = 0;
+  ObjectId object_id = 0;
+  std::string_view name;
+  uint32_t character_id = 0;
+  int32_t old_state = 0;
+  int32_t state = 0;
+  int16_t x = 0;
+  int16_t y = 0;
+  bool destroyed = false;
+  bool broken = false;
+};
+
+struct EncounterReactorView {
+  ObjectId object_id = 0;
+  int32_t template_id = 0;
+  int16_t x = 0;
+  int16_t y = 0;
+  int32_t state = 0;
 };
 
 using EncounterActionBody =
@@ -264,7 +324,9 @@ using EncounterActionBody =
                  EncounterSpawnNpc, EncounterRemoveNpc,
                  EncounterCreateObtacleAtoms, EncounterClearObtacleAtoms,
                  EncounterDebuffObjOn, EncounterDebuffObjOff,
-                 EncounterSetMobZone, EncounterApplyUserDisease>;
+                 EncounterSetMobZone, EncounterApplyUserDisease,
+                 EncounterSetMobController, EncounterNpcEnable,
+                 EncounterDropItem, EncounterCancelUserDisease>;
 
 struct EncounterLeftover {
   int32_t field_id = 0;
@@ -313,6 +375,12 @@ class EncounterContext {
                                                 int32_t template_id) const;
   [[nodiscard]] std::optional<mob::MobView> GetMob(int32_t field_id,
                                                    ObjectId mob_id) const;
+  [[nodiscard]] size_t FindReactors(int32_t field_id, int32_t template_id,
+                                    std::span<EncounterReactorView> out) const;
+  [[nodiscard]] std::optional<UserPosition> GetUserPosition(
+      int32_t field_id, uint32_t character_id) const;
+  [[nodiscard]] std::optional<FieldBounds> GetFieldBounds(
+      int32_t field_id) const;
 
   bool SpawnMob(int32_t field_id, int32_t template_id, int32_t x, int32_t y,
                 mob::MobAppearType appear);
@@ -362,6 +430,13 @@ class EncounterContext {
   bool ApplyUserDisease(int32_t field_id, uint32_t character_id,
                         int32_t skill, int32_t level, bool ignore_resist,
                         bool block_consumables);
+  bool SetMobController(int32_t field_id, ObjectId mob_id,
+                        uint32_t character_id, std::chrono::milliseconds pin);
+  bool NpcEnable(int32_t field_id, int32_t template_id, bool enabled);
+  bool DropItem(int32_t field_id, int32_t item_id, int32_t count, int16_t x,
+                int16_t y, uint32_t owner);
+  bool CancelUserDisease(int32_t field_id, uint32_t character_id,
+                         int32_t skill);
   bool End(EncounterResult result);
 
  private:
@@ -415,9 +490,8 @@ class Encounter {
                            int32_t field_id, int32_t revive_template_id);
   virtual void OnSignal(EncounterContext& context, ObjectId mob_id,
                         int32_t field_id, int32_t signal, int64_t value);
-  virtual void OnReactorChanged(EncounterContext& context, int32_t field_id,
-                                std::string_view name, int32_t old_state,
-                                int32_t new_state);
+  virtual void OnReactorChanged(EncounterContext& context,
+                                const EncounterReactorEvent& event);
   virtual void OnDebuffObjCollision(EncounterContext& context,
                                     uint32_t character_id, int32_t field_id,
                                     uint32_t key, uint32_t data_type);

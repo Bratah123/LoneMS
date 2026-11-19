@@ -203,13 +203,13 @@ class PinkBeanEncounter final : public Encounter {
     return false;
   }
 
-  void OnReactorChanged(EncounterContext& context, const int32_t field_id,
-                        const std::string_view name, const int32_t old_state,
-                        const int32_t new_state) override {
+  void OnReactorChanged(EncounterContext& context,
+                        const EncounterReactorEvent& event) override {
     util::LogInfo(
         "[Instance {}] pink_bean: reactor '{}' in field {} went from state {} "
         "to {}",
-        context.instance_id(), name, field_id, old_state, new_state);
+        context.instance_id(), event.name, event.field_id, event.old_state,
+        event.state);
   }
 
  private:

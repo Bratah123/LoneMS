@@ -16,6 +16,8 @@ export type Mode = {
 	returnField: number?,
 	encounter: { [string]: number }?,
 	lives: Lives?,
+	deathReturns: { [number]: number }?,
+	keepItemsIn: number?,
 	[string]: any,
 }
 
@@ -68,6 +70,8 @@ export type Spec = {
 	startOn: "enter" | "script",
 	lives: Lives?,
 	encounter: { [string]: number }?,
+	removeItems: { number }?,
+	onEnter: ((Instance, User, Mode, number) -> ())?,
 	onClear: ((Instance, Mode) -> ())?,
 	onLivesGone: ((Instance, Mode) -> ())?,
 }
@@ -81,6 +85,7 @@ export type Event = {
 	encounter: { [string]: number }?,
 	entryItem: EntryItem?,
 	returnField: number?,
+	deathReturns: { [number]: number }?,
 	onEnter: ((Instance, User, number) -> ())?,
 	onEncounterEnd: (Instance, string) -> (),
 	onLivesGone: (Instance) -> (),
@@ -318,6 +323,23 @@ local function acceptParty(self: Boss, npc: Npc, user: User)
 	user:createInstance(mode.event, nil, true)
 end
 
+local function takeAllOf(user: User, itemId: number)
+	local held = user:itemCount(itemId)
+	if held > 0 then
+		user:removeItem(itemId, held)
+	end
+end
+
+local function takeRemoveItems(spec: Spec, user: User)
+	local removeItems = spec.removeItems
+	if removeItems == nil then
+		return
+	end
+	for _, itemId in removeItems do
+		takeAllOf(user, itemId)
+	end
+end
+
 local function leave(self: Boss, npc: Npc, user: User)
 	local spec = self.spec
 	if spec.text.notInside ~= nil and self:modeByField(user.fieldId) == nil then
@@ -332,6 +354,7 @@ local function leave(self: Boss, npc: Npc, user: User)
 	end
 	local exit = spec.exit
 	local target = if type(exit) == "number" then exit else user.field.forcedReturn
+	takeRemoveItems(spec, user)
 	if spec.exitPortal ~= nil then
 		user:warp(target, spec.exitPortal)
 	else
@@ -372,16 +395,30 @@ local function openDoor(self: Boss, user: User)
 	user:openNpc(entranceNpc)
 end
 
-local function event(self: Boss, mode: Mode): Event
-	local spec = self.spec
-	local onEnter: ((Instance, User, number) -> ())? = nil
-	if spec.startOn == "enter" then
-		onEnter = function(instance: Instance, user: User, fieldId: number)
-			if not instance.encounterRunning then
-				instance:startEncounter()
-			end
+local function needsOnEnter(spec: Spec): boolean
+	return spec.startOn == "enter" or spec.removeItems ~= nil or spec.onEnter ~= nil
+end
+
+local function enterHook(spec: Spec, mode: Mode): ((Instance, User, number) -> ())?
+	if not needsOnEnter(spec) then
+		return nil
+	end
+	return function(instance: Instance, user: User, fieldId: number)
+		if spec.startOn == "enter" and not instance.encounterRunning then
+			instance:startEncounter()
+		end
+		if fieldId ~= mode.keepItemsIn then
+			takeRemoveItems(spec, user)
+		end
+		local onEnter = spec.onEnter
+		if onEnter ~= nil then
+			onEnter(instance, user, mode, fieldId)
 		end
 	end
+end
+
+local function event(self: Boss, mode: Mode): Event
+	local spec = self.spec
 	return {
 		fields = mode.fields,
 		bossEntry = groupOf(spec, mode),
@@ -391,7 +428,8 @@ local function event(self: Boss, mode: Mode): Event
 		encounter = mergedEncounter(spec, mode),
 		entryItem = entryItemOf(spec, mode),
 		returnField = mode.returnField or spec.returnField,
-		onEnter = onEnter,
+		deathReturns = mode.deathReturns,
+		onEnter = enterHook(spec, mode),
 		onEncounterEnd = function(instance: Instance, result: string)
 			if result ~= "cleared" then
 				instance:finish()

@@ -11,6 +11,7 @@
 #include <exception>
 #include <expected>
 #include <format>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -680,6 +681,78 @@ std::optional<std::string> ReadEventEntryItem(
   return std::nullopt;
 }
 
+std::optional<int32_t> EventDeathReturnFieldAt(
+    lua_State* thread, const int index,
+    const game::field::FieldInstanceConfig& config) {
+  if (lua_type(thread, index) != LUA_TNUMBER) {
+    return std::nullopt;
+  }
+  const double value = lua_tonumber(thread, index);
+  if (!std::isfinite(value) || value != std::trunc(value) ||
+      value < std::numeric_limits<int32_t>::min() ||
+      value > std::numeric_limits<int32_t>::max()) {
+    return std::nullopt;
+  }
+  const auto field_id = static_cast<int32_t>(value);
+  if (!std::ranges::contains(config.field_ids, field_id)) {
+    return std::nullopt;
+  }
+  return field_id;
+}
+
+std::optional<std::string> ReadEventDeathReturn(
+    lua_State* thread, game::field::FieldInstanceConfig& config) {
+  const std::optional<int32_t> field_id =
+      EventDeathReturnFieldAt(thread, -2, config);
+  if (!field_id) {
+    return "deathReturns keys must be field ids in the event's fields";
+  }
+  const std::optional<int32_t> return_field_id =
+      EventDeathReturnFieldAt(thread, -1, config);
+  if (!return_field_id) {
+    return std::format(
+        "deathReturns[{}] must be a field id in the event's fields",
+        *field_id);
+  }
+  if (config.death_returns.size() == game::constants::kMaxDeathReturns) {
+    return std::format("deathReturns holds more than {} pairs",
+                       game::constants::kMaxDeathReturns);
+  }
+  config.death_returns.push_back(game::field::InstanceDeathReturn{
+      .field_id = *field_id, .return_field_id = *return_field_id});
+  return std::nullopt;
+}
+
+std::optional<std::string> ReadEventDeathReturns(
+    lua_State* thread, const int table,
+    game::field::FieldInstanceConfig& config) {
+  lua_getfield(thread, table, "deathReturns");
+  const int type = lua_type(thread, -1);
+  if (type == LUA_TNIL) {
+    lua_pop(thread, 1);
+    return std::nullopt;
+  }
+  if (type != LUA_TTABLE) {
+    lua_pop(thread, 1);
+    return "deathReturns must map field ids to return field ids";
+  }
+  const int death_returns_table = lua_gettop(thread);
+  lua_pushnil(thread);
+  while (lua_next(thread, death_returns_table) != 0) {
+    if (std::optional<std::string> error =
+            ReadEventDeathReturn(thread, config)) {
+      lua_settop(thread, death_returns_table - 1);
+      config.death_returns.clear();
+      return error;
+    }
+    lua_pop(thread, 1);
+  }
+  lua_pop(thread, 1);
+  std::ranges::sort(config.death_returns, {},
+                    &game::field::InstanceDeathReturn::field_id);
+  return std::nullopt;
+}
+
 std::optional<std::string> ReadEventConfig(
     lua_State* thread, const int table,
     game::field::FieldInstanceConfig& config) {
@@ -708,6 +781,10 @@ std::optional<std::string> ReadEventConfig(
   }
   lua_pop(thread, 1);
   config.return_field = OptionalIntField(thread, table, "returnField");
+  if (std::optional<std::string> error =
+          ReadEventDeathReturns(thread, table, config)) {
+    return error;
+  }
   if (const std::optional<int32_t> portal =
           OptionalIntField(thread, table, "returnPortal")) {
     if (!std::in_range<uint8_t>(*portal)) {
