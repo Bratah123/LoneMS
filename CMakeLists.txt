@@ -192,6 +192,8 @@ add_library(lonems_core OBJECT
     src/game/mini_room/mini_room.cc
     src/game/mini_room/mini_room_pool.cc
     src/game/mini_room/omok.cc
+    src/game/mini_room/mini_game_room.cc
+    src/game/mini_room/memory_game.cc
     src/game/mini_room/shop.cc
     src/game/field/move_path.cc
     src/game/field/pool/npc_pool.cc

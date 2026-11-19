@@ -47,8 +47,22 @@ std::optional<uint8_t> MiniRoom::FreeSlot(const uint8_t first) const {
   return std::nullopt;
 }
 
+MiniGameRoom* MiniRoom::mini_game() {
+  if (auto* game = omok_room()) {
+    return game;
+  }
+  return memory_game();
+}
+
+const MiniGameRoom* MiniRoom::mini_game() const {
+  if (const auto* game = omok_room()) {
+    return game;
+  }
+  return std::get_if<MemoryGameRoom>(&detail_);
+}
+
 bool MiniRoom::open() const {
-  if (const OmokRoom* game = omok_room()) {
+  if (const MiniGameRoom* game = mini_game()) {
     return game->open();
   }
   if (const PersonalShop* shop = personal_shop()) {
@@ -61,7 +75,7 @@ bool MiniRoom::open() const {
 }
 
 bool MiniRoom::game_on() const {
-  const OmokRoom* game = omok_room();
+  const MiniGameRoom* game = mini_game();
   return game != nullptr && game->game_on();
 }
 

@@ -64,8 +64,12 @@ const QuickMoveInfo* QuickMoveList::FindByQmiId(const int32_t qmi_id) const {
 }
 
 QuickMoveList QuickMoveInfosFor(const wz::FieldTemplate& field_template,
+                                const InstanceId instance,
                                 const int64_t now_unix_millis) {
   QuickMoveList list;
+  if (instance != kSharedInstance) {
+    return list;
+  }
   const bool town = field_template.town() != 0;
   for (const QuickMoveInfo& info : kQuickMoveInfos) {
     if ((town || !info.town_only) && info.IsOpen(now_unix_millis)) {

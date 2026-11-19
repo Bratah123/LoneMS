@@ -65,7 +65,7 @@ void OnCreate(user::User& user, MiniRoomPool& rooms, net::InPacket& packet,
     MiniRoomPool::OnCreateRefused(user, type);
     return;
   }
-  if (type == MiniRoomType::kOmok) {
+  if (type == MiniRoomType::kOmok || type == MiniRoomType::kMemoryGame) {
     game::mini_room::MiniGameCreateRequest request;
     request.title = packet.DecodeStr();
     const uint8_t private_room = packet.Decode1();
@@ -80,7 +80,7 @@ void OnCreate(user::User& user, MiniRoomPool& rooms, net::InPacket& packet,
       MiniRoomPool::OnCreateRefused(user, type);
       return;
     }
-    rooms.OnCreateOmok(user, request, now);
+    rooms.OnCreateMiniGame(user, type, request, now);
     return;
   }
   if (type == MiniRoomType::kTradingRoom) {
@@ -345,7 +345,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMiniRoom) {
       const uint8_t accept = packet.Decode1();
       if (!packet.failed() && packet.remaining() == 0 &&
           accept <= kMiniRoomFlagSet) {
-        rooms.OnOmokAction(client, action, accept != kMiniRoomFlagClear, now);
+        rooms.OnMiniGameAction(client, action, accept != kMiniRoomFlagClear,
+                               now);
       }
       return;
     }
@@ -360,9 +361,19 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMiniRoom) {
     case MiniRoomAction::kMgrpUserStart:
     case MiniRoomAction::kMgrpTimeOver:
       if (packet.remaining() == 0) {
-        rooms.OnOmokAction(client, action, false, now);
+        rooms.OnMiniGameAction(client, action, false, now);
       }
       return;
+    case MiniRoomAction::kMemoryTurnUpCard: {
+      const uint8_t first = packet.Decode1();
+      const uint8_t position = packet.Decode1();
+      if (!packet.failed() && packet.remaining() == 0 &&
+          first <= kMiniRoomFlagSet) {
+        rooms.OnMemoryTurnUpCard(client, first == kMiniRoomFlagSet, position,
+                                 now);
+      }
+      return;
+    }
     case MiniRoomAction::kOmokPutStoneChecker: {
       const auto x = static_cast<int32_t>(packet.Decode4());
       const auto y = static_cast<int32_t>(packet.Decode4());

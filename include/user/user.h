@@ -1797,6 +1797,7 @@ class User : public std::enable_shared_from_this<User> {
 
   // Mini room (CMiniRoomBaseDlg). The room lives in the field's pool
   [[nodiscard]] uint32_t mini_room_sn() const { return mini_room_sn_; }
+  void BroadcastAvatarModified(bool coalesced = true) const;
   void set_mini_room_sn(const uint32_t sn) { mini_room_sn_ = sn; }
   [[nodiscard]] game::character::MiniGameRecord MiniGameRecordOf(
       int32_t game_id) const;

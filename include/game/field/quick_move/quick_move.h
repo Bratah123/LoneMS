@@ -8,12 +8,13 @@
 #include <span>
 #include <string_view>
 
+#include "game/field/field_state.h"
 #include "net/packet.h"
 #include "wz/field_info.h"
 
 namespace lonems::game::field {
 
-// UI/UIWindow2.img/QuickMove/<code> icon. Descriptive names, not Wizet names
+// CUIQuickMove 0x11AC9A0 loads UI/UIWindow2.img/EasyMove/<code>
 enum class QuickMoveCode : int32_t {
   kGladiator = 0,
   kMonsterPark = 1,
@@ -39,6 +40,11 @@ enum class QuickMoveCode : int32_t {
   kMobileWoman = 21,
 };
 
+struct QuickMoveScript {
+  std::string_view name;
+  int32_t speaker_id;
+};
+
 // Client QuickMoveInfo, read by QuickMoveInfo::Decode 0x881CF0 in this order
 struct QuickMoveInfo {
   int32_t qmi_id = 0;
@@ -52,7 +58,7 @@ struct QuickMoveInfo {
   int64_t end = 0;
   // Listed only in Map.wz info/town fields
   bool town_only = false;
-  std::optional<std::string_view> script_name = std::nullopt;
+  std::optional<QuickMoveScript> script = std::nullopt;
 
   void Encode(net::OutPacket& packet) const;
   [[nodiscard]] bool IsOpen(int64_t now_unix_millis) const;
@@ -79,7 +85,8 @@ class QuickMoveList {
 
 // The configured entries open now that this field lists
 [[nodiscard]] QuickMoveList QuickMoveInfosFor(
-    const wz::FieldTemplate& field_template, int64_t now_unix_millis);
+    const wz::FieldTemplate& field_template, InstanceId instance,
+    int64_t now_unix_millis);
 
 }  // namespace lonems::game::field
 

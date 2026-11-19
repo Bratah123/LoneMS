@@ -10,6 +10,7 @@ type DialogOptions = {
 type ShopTabName = "equip" | "use" | "setup" | "etc" | "recipe" | "scroll" | "special" | "8th_year" | "button" | "ticket" | "material" | "maple" | "homecoming" | "core" | "core_2" | "lunar_new_year" | "joe_joe" | "hermoninny" | "little_dragon" | "ika" | "captain_finger" | "equip_2"
 
 declare class Field
+    channelId: number
     fieldLimit: number
     forcedReturn: number
     id: number
@@ -227,9 +228,11 @@ declare class User
     job: number
     level: number
     luk: number
+    maplePoint: number
     maxHp: number
     maxMp: number
     money: number
+    monsterBookSetName: string
     mp: number
     name: string
     partyLeader: boolean
@@ -254,6 +257,7 @@ declare class User
     function cameraZoom(self, timeMs: number, scale: number, timePos: number, x: number, y: number): number
     function canExchange(self, items: { [number]: number }): boolean
     function canHold(self, itemId: number, count: number?): boolean
+    function cashItemIds(self): {number}
     function changeAllianceName(self, name: string): string
     function changeBgm(self, path: string, startMs: number?): ()
     function changeGuildName(self, name: string): string
@@ -385,6 +389,7 @@ declare function bossEntryName(group: string): string
 declare function bossEntryResetText(group: string): string
 declare function bossGradeMinLevel(group: string, difficulty: number): number
 declare function bossGradeReqItem(group: string, difficulty: number): number
+declare function fieldLevelLimit(fieldId: number): number?
 declare function fieldName(fieldId: number): string
 declare function log(message: string): ()
 declare function partyQuestByButton(buttonCode: number): { questId: number, levelMin: number, levelMax: number }?

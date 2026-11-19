@@ -62,9 +62,13 @@ uint8_t BalloonUsers(const game::mini_room::MiniRoom& room) {
   return room.user_count();
 }
 
-void EncodeAvatar(OutPacket& packet, const lonems::user::User& user) {
+void EncodeAvatar(OutPacket& packet, const lonems::user::User& user,
+                  const MiniRoomType type) {
   const game::character::CharacterData& character = user.character_data();
-  character.MakeAvatarLook().Encode(packet);
+  character
+      .MakeAvatarLook(type == MiniRoomType::kMemoryGame &&
+                      user.remote_state().dress_changed)
+      .Encode(packet);
   packet.EncodeStr(character.character_stat().character_name);
   packet.Encode2(static_cast<uint16_t>(character.character_stat().job));
 }
@@ -214,15 +218,16 @@ OutPacket EnterResult(
       continue;
     }
     packet.Encode1(slot);
-    EncodeAvatar(packet, *slot_users[slot]);
+    EncodeAvatar(packet, *slot_users[slot], room.type());
   }
   packet.Encode1(kSlotListEnd);
   switch (room.type()) {
     case MiniRoomType::kOmok:
+    case MiniRoomType::kMemoryGame:
       for (size_t index = 0; index < slot_users.size(); ++index) {
         if (const auto* player = slot_users[index]) {
           packet.Encode1(static_cast<uint8_t>(index));
-          player->MiniGameRecordOf(game::constants::kOmokGameId).Encode(packet);
+          player->MiniGameRecordOf(room.game_id()).Encode(packet);
         }
       }
       packet.Encode1(kSlotListEnd);
@@ -249,9 +254,9 @@ OutPacket Enter(const uint8_t slot, const lonems::user::User& user,
                 const game::mini_room::MiniRoom& room) {
   OutPacket packet = Action(MiniRoomAction::kEnter);
   packet.Encode1(slot);
-  EncodeAvatar(packet, user);
-  if (room.type() == MiniRoomType::kOmok) {
-    user.MiniGameRecordOf(game::constants::kOmokGameId).Encode(packet);
+  EncodeAvatar(packet, user, room.type());
+  if (room.IsMiniGame()) {
+    user.MiniGameRecordOf(room.game_id()).Encode(packet);
   }
   return packet;
 }
@@ -272,7 +277,9 @@ OutPacket Leave(const uint8_t slot,
 OutPacket Avatar(const uint8_t slot, const lonems::user::User& user) {
   OutPacket packet = Action(MiniRoomAction::kAvatar);
   packet.Encode1(slot);
-  user.character_data().MakeAvatarLook().Encode(packet);
+  user.character_data()
+      .MakeAvatarLook(user.remote_state().dress_changed)
+      .Encode(packet);
   return packet;
 }
 
@@ -527,14 +534,16 @@ OutPacket MemoryTurnUpCardFirst(const uint8_t position) {
   return packet;
 }
 
-OutPacket MemoryTurnUpCardSecond(const uint8_t position,
-                                 const uint8_t first_position,
-                                 const uint8_t result) {
+OutPacket MemoryTurnUpCardSecond(
+    const uint8_t position, const uint8_t first_position, const uint8_t mover,
+    const game::mini_room::MemoryCardResult result) {
   OutPacket packet = Action(MiniRoomAction::kMemoryTurnUpCard);
   packet.Encode1(kTurnUpSecond);
   packet.Encode1(position);
   packet.Encode1(first_position);
-  packet.Encode1(result);
+  packet.Encode1(result == game::mini_room::MemoryCardResult::kMatch
+                     ? game::constants::kMiniGameMaxUsers + mover
+                     : mover);
   return packet;
 }
 

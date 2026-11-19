@@ -334,6 +334,19 @@ LONEMS_SCRIPT_FUNCTION(fieldName, "(fieldId: number) -> string") {
   return args.Return(wz::StringInfo::Get().GetMapName(args.CheckInt(1)));
 }
 
+LONEMS_SCRIPT_FUNCTION(fieldLevelLimit, "(fieldId: number) -> number?") {
+  const auto* field = wz::FieldInfo::Get().GetField(args.CheckInt(1));
+  if (field == nullptr) {
+    lua_pushnil(args.state());
+    return 1;
+  }
+  return args.Return(field->lv_limit());
+}
+
+LONEMS_SCRIPT_PROPERTY(Field, channelId, "number") {
+  return args.Return(ResolveLive(self, args).channel_id());
+}
+
 LONEMS_SCRIPT_PROPERTY(Field, returnMap, "number") {
   return args.Return(Resolve(self, args).return_map());
 }

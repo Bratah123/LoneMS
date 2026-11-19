@@ -37,6 +37,7 @@
 #include "game/item/random_equip.h"
 #include "game/item/zero_weapon.h"
 #include "game/job/job.h"
+#include "game/monster_book/monster_book.h"
 #include "game/pet/pet.h"
 #include "game/skill/zero/zero.h"
 #include "game/stat/basic_stat.h"
@@ -54,6 +55,8 @@
 #include "world/alliance/alliance.h"
 #include "world/guild/guild.h"
 #include "wz/android_info.h"
+#include "wz/item_info.h"
+#include "wz/monster_book_info.h"
 #include "wz/pet_info.h"
 #include "wz/waiting_lines_boss_info.h"
 
@@ -242,6 +245,20 @@ LONEMS_SCRIPT_PROPERTY(User, fame, "number") {
 
 LONEMS_SCRIPT_PROPERTY(User, money, "number") {
   return args.Return(Stat(self, args).money);
+}
+
+LONEMS_SCRIPT_PROPERTY(User, maplePoint, "number") {
+  return args.Return(ResolveUser(self, args.state()).account().maple_point());
+}
+
+LONEMS_SCRIPT_PROPERTY(User, monsterBookSetName, "string") {
+  const auto& data = ResolveUser(self, args.state()).character_data();
+  const auto* set =
+      wz::MonsterBookInfo::Get().GetSet(data.ex().monster_book_selected_set_id);
+  return args.Return(set != nullptr &&
+                             game::monster_book::IsSetComplete(data, *set)
+                         ? set->name
+                         : std::string_view{});
 }
 
 LONEMS_SCRIPT_PROPERTY(User, sp, "number") {
@@ -609,10 +626,9 @@ const wz::WaitingLinesBossGradeInfo& CheckBossGrade(const ScriptArgs& args,
   return *grade;
 }
 
-}
+}  // namespace
 
-LONEMS_SCRIPT_METHOD(User, bossEntriesLeft,
-                     "(self, group: string) -> number") {
+LONEMS_SCRIPT_METHOD(User, bossEntriesLeft, "(self, group: string) -> number") {
   const user::User& user = ResolveUser(self, args.state());
   return args.Return(game::boss::BossEntriesLeft(
       user.character_data().records(), CheckBossEntryGroup(args, 1),
@@ -759,6 +775,31 @@ LONEMS_SCRIPT_METHOD(User, setDressUpInfo,
   info.skin = static_cast<uint8_t>(skin);
   user.SetDressUpInfo(info);
   return args.Return(true);
+}
+
+LONEMS_SCRIPT_METHOD(User, cashItemIds, "(self) -> {number}") {
+  lua_State* state = args.state();
+  const auto& data = ResolveUser(self, state).character_data();
+  lua_createtable(state, 0, 0);
+  int index = 1;
+  for (const InventoryType type :
+       {InventoryType::kEquip, InventoryType::kConsume, InventoryType::kInstall,
+        InventoryType::kEtc, InventoryType::kCash}) {
+    const Inventory& inventory = data.inventory(type);
+    inventory.ForEachItem([&](const InventoryItem& slot) {
+      if (slot.position <= 0 ||
+          std::cmp_greater(slot.position, inventory.slot_count())) {
+        return;
+      }
+      const auto& base = game::item::Base(slot.item);
+      const auto* item = wz::ItemInfo::Get().GetItem(base.item_id);
+      if (base.IsCashItem() || (item != nullptr && item->cash() != 0)) {
+        lua_pushinteger(state, base.item_id);
+        lua_rawseti(state, -2, index++);
+      }
+    });
+  }
+  return 1;
 }
 
 LONEMS_SCRIPT_METHOD(User, pets,

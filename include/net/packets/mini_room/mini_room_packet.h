@@ -128,9 +128,9 @@ void EncodeMiniRoomBalloon(OutPacket& packet,
 [[nodiscard]] OutPacket OmokPutStoneCheckerErr(
     game::constants::OmokStoneError error);
 [[nodiscard]] OutPacket MemoryTurnUpCardFirst(uint8_t position);
-[[nodiscard]] OutPacket MemoryTurnUpCardSecond(uint8_t position,
-                                               uint8_t first_position,
-                                               uint8_t result);
+[[nodiscard]] OutPacket MemoryTurnUpCardSecond(
+    uint8_t position, uint8_t first_position, uint8_t mover,
+    game::mini_room::MemoryCardResult result);
 
 }  // namespace lonems::net::packets::mini_room
 

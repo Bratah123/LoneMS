@@ -1,0 +1,292 @@
+#include <array>
+#include <cstdint>
+#include <utility>
+
+#include "game/character/character_records.h"
+#include "game/mini_room/mini_room_pool.h"
+#include "net/packets/mini_room/mini_room_packet.h"
+#include "user/user.h"
+#include "util/log.h"
+
+namespace lonems::game::mini_room {
+namespace {
+
+namespace game_packets = net::packets::mini_room;
+using constants::MiniGameResult;
+using constants::MiniRoomAction;
+using constants::MiniRoomGameMessage;
+using constants::MiniRoomLeaveReason;
+
+void LogMiniGameRefusal(const user::User& user, const MiniRoomAction action) {
+  util::LogDebug("[MiniRoom] {} refused mini-game action {}",
+                 user.character_id(), std::to_underlying(action));
+}
+
+}  // namespace
+
+void MiniRoomPool::CancelMiniGameTie(MiniRoom& room, MiniGameRoom& game) {
+  if (game.tie_asker) {
+    game.cancelled_tie_reply[OtherMiniGameSlot(*game.tie_asker)] = true;
+    if (user::User* asker = UserAt(room, *game.tie_asker)) {
+      asker->socket().SendPacket(game_packets::MiniGameTieResult());
+    }
+    game.tie_asker.reset();
+  }
+}
+
+void MiniRoomPool::UpdateMiniGames(const MiniRoomClock::time_point now) {
+  for (MiniRoom& room : rooms_.objects()) {
+    const OmokRoom* game = room.omok_room();
+    if (game != nullptr && game->game_on() &&
+        now >= game->turn_started + constants::kOmokTurnTime +
+                   constants::kOmokTimeOverGrace) {
+      PassOmokTurn(room, now);
+    } else if (auto* memory = room.memory_game(); memory != nullptr &&
+                                                  memory->game_on() &&
+                                                  now >= memory->deadline) {
+      PassMemoryTurn(room, *memory, now);
+    }
+  }
+}
+
+void MiniRoomPool::LeaveMiniGame(MiniRoom& room, const uint8_t slot,
+                                 const MiniRoomLeaveReason reason,
+                                 const bool tell_self) {
+  MiniGameRoom& game = *room.mini_game();
+  if (game.game_on()) {
+    EndMiniGame(room, MiniGameResult::kGiveUp, OtherMiniGameSlot(slot),
+                UserAt(room, slot));
+    return;
+  }
+  if (slot != kOwnerSlot) {
+    game.phase = MiniGamePhase::kOpen;
+    game.cancelled_tie_reply[slot] = false;
+    if (auto* omok = room.omok_room()) {
+      omok->cancelled_retreat_reply[slot] = false;
+    }
+    RemoveFromRoom(room, slot, reason, tell_self);
+    return;
+  }
+  RemoveBalloon(room);
+  game.phase = MiniGamePhase::kPreparing;
+  if (user::User* owner = UserAt(room, slot)) {
+    if (tell_self) {
+      owner->socket().SendPacket(game_packets::Leave(slot, reason));
+    }
+    owner->set_mini_room_sn(0);
+  }
+  room.SetUser(slot, 0);
+  Destroy(room.sn(), MiniRoomLeaveReason::kHostOut);
+}
+
+void MiniRoomPool::EndMiniGame(MiniRoom& room, const MiniGameResult result,
+                               const uint8_t winner, const user::User* leaver) {
+  MiniGameRoom& game = *room.mini_game();
+  const bool tie = result == MiniGameResult::kTie;
+  std::array<character::MiniGameRecord, constants::kMiniGameMaxUsers> records{};
+  const std::array players{UserAt(room, kOwnerSlot),
+                           UserAt(room, OtherMiniGameSlot(kOwnerSlot))};
+  if (players.front() == nullptr || players.back() == nullptr) {
+    util::LogError("[MiniRoom] missing player in mini-game room {}", room.sn());
+    Destroy(room.sn(), MiniRoomLeaveReason::kClosed);
+    return;
+  }
+  for (uint8_t slot = 0; slot < constants::kMiniGameMaxUsers; ++slot) {
+    auto outcome = MiniGameOutcome::kDraw;
+    if (!tie) {
+      outcome = slot == winner ? MiniGameOutcome::kWin : MiniGameOutcome::kLose;
+    }
+    players[slot]->AddMiniGameResult(room.game_id(), outcome);
+    records[slot] = players[slot]->MiniGameRecordOf(room.game_id());
+  }
+  SendToRoom(room, game_packets::MiniGameResult(result, winner, records),
+             leaver);
+  const auto booked = game.leave_booked;
+  if (game.tie_asker) {
+    game.cancelled_tie_reply[OtherMiniGameSlot(*game.tie_asker)] = true;
+    game.tie_asker.reset();
+  }
+  if (auto* omok = room.omok_room()) {
+    if (omok->retreat_asker) {
+      omok->cancelled_retreat_reply[OtherMiniGameSlot(*omok->retreat_asker)] =
+          true;
+      omok->retreat_asker.reset();
+    }
+    omok->retreat_used = {};
+    omok->board.Clear();
+  } else if (auto* memory = room.memory_game()) {
+    memory->board = {};
+    memory->first_position.reset();
+  }
+  game.next_first = OtherMiniGameSlot(tie ? game.next_first : winner);
+  game.leave_booked = {};
+  game.tie_asked = {};
+  game.phase = MiniGamePhase::kOpen;
+  if (!booked[kOwnerSlot] && !booked[OtherMiniGameSlot(kOwnerSlot)] &&
+      leaver == nullptr) {
+    UpdateBalloon(room);
+  }
+  if (leaver != nullptr) {
+    const uint8_t leaving = OtherMiniGameSlot(winner);
+    LeaveMiniGame(room, leaving, MiniRoomLeaveReason::kUserRequest, false);
+    if (leaving == kOwnerSlot) {
+      return;
+    }
+  }
+  if (booked[kOwnerSlot]) {
+    LeaveMiniGame(room, kOwnerSlot, MiniRoomLeaveReason::kBooked, true);
+  } else if (leaver == nullptr && booked[OtherMiniGameSlot(kOwnerSlot)]) {
+    LeaveMiniGame(room, OtherMiniGameSlot(kOwnerSlot),
+                  MiniRoomLeaveReason::kBooked, true);
+  }
+}
+
+void MiniRoomPool::OnMiniGameAction(user::User& user,
+                                    const MiniRoomAction action,
+                                    const bool accepted,
+                                    const MiniRoomClock::time_point now) {
+  const bool within_budget = user.TryMiniRoomRequest(now);
+  uint8_t slot = 0;
+  MiniRoom* room = RoomOf(user, &slot);
+  MiniGameRoom* game = room == nullptr ? nullptr : room->mini_game();
+  if (game == nullptr || !game->open()) {
+    if (within_budget) {
+      LogMiniGameRefusal(user, action);
+    }
+    return;
+  }
+  const uint8_t other = OtherMiniGameSlot(slot);
+  OmokRoom* omok = room->omok_room();
+  MemoryGameRoom* memory = room->memory_game();
+  if (memory != nullptr && memory->game_on() && now >= memory->deadline &&
+      (action != MiniRoomAction::kMgrpTimeOver || slot == memory->turn)) {
+    PassMemoryTurn(*room, *memory, now);
+  }
+  if ((action == MiniRoomAction::kMgrpTieResult &&
+       std::exchange(game->cancelled_tie_reply[slot], false)) ||
+      (omok != nullptr && action == MiniRoomAction::kMgrpRetreatResult &&
+       std::exchange(omok->cancelled_retreat_reply[slot], false))) {
+    return;
+  }
+  if (!within_budget && (memory == nullptr || !memory->game_on())) {
+    return;
+  }
+  if (!game->game_on()) {
+    switch (action) {
+      case MiniRoomAction::kMgrpUserReady:
+      case MiniRoomAction::kMgrpUserCancelReady: {
+        const bool ready = action == MiniRoomAction::kMgrpUserReady;
+        if (slot == kOwnerSlot ||
+            ready == (game->phase == MiniGamePhase::kReady)) {
+          break;
+        }
+        game->phase = ready ? MiniGamePhase::kReady : MiniGamePhase::kOpen;
+        SendToRoom(*room, ready ? game_packets::MiniGameUserReady()
+                                : game_packets::MiniGameUserCancelReady());
+        return;
+      }
+      case MiniRoomAction::kMgrpUserBan:
+        if (slot == kOwnerSlot && room->user(other) != 0) {
+          LeaveMiniGame(*room, other, MiniRoomLeaveReason::kKicked, true);
+          return;
+        }
+        break;
+      case MiniRoomAction::kMgrpUserStart:
+        if (slot == kOwnerSlot && game->phase == MiniGamePhase::kReady &&
+            UserAt(*room, other) != nullptr) {
+          game->turn = game->next_first;
+          if (omok != nullptr) {
+            const uint8_t second = OtherMiniGameSlot(game->turn);
+            omok->stone[game->turn] = constants::kOmokFirstStone;
+            omok->stone[second] = constants::kOmokSecondStone;
+            omok->turn_started = now;
+            SendToRoom(*room, game_packets::OmokUserStart(second));
+          } else if (!StartMemoryGame(*room, *memory, now)) {
+            return;
+          }
+          game->phase = MiniGamePhase::kPlaying;
+          SendToRoom(*room,
+                     game_packets::GameMessage(
+                         MiniRoomGameMessage::kGameStarted, NameOf(user)));
+          UpdateBalloon(*room);
+          return;
+        }
+        break;
+      default:
+        break;
+    }
+    LogMiniGameRefusal(user, action);
+    return;
+  }
+  switch (action) {
+    case MiniRoomAction::kMgrpGiveUpRequest:
+      SendToRoom(*room, game_packets::GameMessage(MiniRoomGameMessage::kGiveUp,
+                                                  NameOf(user)));
+      EndMiniGame(*room, MiniGameResult::kGiveUp, other);
+      return;
+    case MiniRoomAction::kMgrpTimeOver:
+      if (omok != nullptr && slot == game->turn &&
+          now >= omok->turn_started + constants::kOmokTurnTime -
+                     constants::kOmokTimeOverEarly) {
+        PassOmokTurn(*room, now);
+      }
+      return;
+    case MiniRoomAction::kMgrpLeaveEngage:
+    case MiniRoomAction::kMgrpLeaveEngageCancel: {
+      const bool booked = action == MiniRoomAction::kMgrpLeaveEngage;
+      if (booked == game->leave_booked[slot]) {
+        return;
+      }
+      game->leave_booked[slot] = booked;
+      if (within_budget) {
+        SendToRoom(*room,
+                   game_packets::GameMessage(
+                       booked ? MiniRoomGameMessage::kLeaveEngaged
+                              : MiniRoomGameMessage::kLeaveEngageCancelled,
+                       NameOf(user)));
+      }
+      return;
+    }
+    case MiniRoomAction::kMgrpTieRequest:
+      if (game->tie_asked[slot]) {
+        return;
+      }
+      game->tie_asked[slot] = true;
+      if (!within_budget || game->cancelled_tie_reply[other] ||
+          game->tie_asker) {
+        if (game->tie_asker == slot) {
+          return;
+        }
+        user.socket().SendPacket(game_packets::MiniGameTieResult());
+        return;
+      }
+      game->tie_asker = slot;
+      SendToRoom(*room, game_packets::MiniGameTieRequest(), &user);
+      return;
+    case MiniRoomAction::kMgrpTieResult:
+      if (game->tie_asker != other) {
+        break;
+      }
+      game->tie_asker.reset();
+      if (accepted) {
+        EndMiniGame(*room, MiniGameResult::kTie, other);
+      } else {
+        SendToRoom(*room, game_packets::MiniGameTieResult(), &user);
+      }
+      return;
+    case MiniRoomAction::kMgrpRetreatRequest:
+    case MiniRoomAction::kMgrpRetreatResult:
+      if (omok != nullptr) {
+        OnOmokRetreat(user, *room, *omok, slot, action, accepted, now);
+        return;
+      }
+      break;
+    default:
+      break;
+  }
+  if (within_budget) {
+    LogMiniGameRefusal(user, action);
+  }
+}
+
+}  // namespace lonems::game::mini_room

@@ -301,11 +301,11 @@ void MiniRoomPool::OnCreateTrade(user::User& user) {
   util::LogDebug("[MiniRoom] {} opened trade {}", user.character_id(), sn);
 }
 
-void MiniRoomPool::OnCreateOmok(user::User& user,
-                                const MiniGameCreateRequest& request,
-                                const MiniRoomClock::time_point now) {
+void MiniRoomPool::OnCreateMiniGame(user::User& user, const MiniRoomType type,
+                                    const MiniGameCreateRequest& request,
+                                    const MiniRoomClock::time_point now) {
   if (user.mini_room_sn() != 0) {
-    util::LogDebug("[MiniRoom] {} created Omok while in a room",
+    util::LogDebug("[MiniRoom] {} created mini-game while in a room",
                    user.character_id());
     return;
   }
@@ -334,21 +334,27 @@ void MiniRoomPool::OnCreateOmok(user::User& user,
       user.character_data().inventory(inventory::InventoryType::kEtc);
   if (title.empty() || title.size() > constants::kMaxMiniGameTitleLength ||
       request.password.size() > constants::kMaxMiniGamePasswordLength ||
-      request.spec >= constants::kOmokSetCount || request.position == 0 ||
-      request.position > inventory.slot_count()) {
+      request.position == 0 || request.position > inventory.slot_count()) {
     RefuseEnter(user, MiniRoomEnterResult::kPermissionDenied,
                 "bad room parameters");
     return;
   }
   const auto* kit = inventory.Find(static_cast<int16_t>(request.position));
   const int32_t item_id = kit != nullptr ? item::Base(kit->item).item_id : 0;
-  if (!item::IsMiniGameItem(item_id) ||
-      item::GetMiniGameType(item_id) != MiniRoomType::kOmok ||
-      item_id != constants::kOmokFirstItem + request.spec) {
-    RefuseEnter(user, MiniRoomEnterResult::kPermissionDenied, "wrong Omok kit");
+  const bool omok = type == MiniRoomType::kOmok &&
+                    request.spec < constants::kOmokSetCount &&
+                    item_id == constants::kOmokFirstItem + request.spec;
+  const bool memory = type == MiniRoomType::kMemoryGame &&
+                      request.spec < constants::kMemoryCardCounts.size() &&
+                      item_id == constants::kMemoryGameKit;
+  if (!omok && !memory) {
+    RefuseEnter(user, MiniRoomEnterResult::kPermissionDenied,
+                "invalid mini-game kit or spec");
     return;
   }
-  MiniRoom room(MiniRoomType::kOmok, constants::kMiniGameMaxUsers, OmokRoom{});
+  MiniRoom room(
+      type, constants::kMiniGameMaxUsers,
+      omok ? MiniRoomDetail{OmokRoom{}} : MiniRoomDetail{MemoryGameRoom{}});
   room.set_title(std::string(title));
   room.set_password(std::string(request.password));
   room.set_spec(request.spec);
@@ -554,8 +560,8 @@ std::optional<MiniRoomSave> MiniRoomPool::OnBalloon(
                    room->sn());
     return std::nullopt;
   }
-  if (OmokRoom* game = room->omok_room()) {
-    game->phase = OmokPhase::kOpen;
+  if (MiniGameRoom* game = room->mini_game()) {
+    game->phase = MiniGamePhase::kOpen;
     UpdateBalloon(*room);
     return std::nullopt;
   }
@@ -569,8 +575,9 @@ void MiniRoomPool::OnLeave(user::User& user) { OnUserLeave(user); }
 
 void MiniRoomPool::EndMiniGamesForShutdown() {
   for (MiniRoom& room : rooms_.objects()) {
-    if (OmokRoom* game = room.omok_room(); game != nullptr && game->game_on()) {
-      game->phase = OmokPhase::kOpen;
+    if (MiniGameRoom* game = room.mini_game();
+        game != nullptr && game->game_on()) {
+      game->phase = MiniGamePhase::kOpen;
     }
   }
 }
@@ -587,7 +594,7 @@ void MiniRoomPool::OnUserLeave(user::User& user) {
     return;
   }
   if (room->IsMiniGame()) {
-    LeaveOmokRoom(*room, slot, MiniRoomLeaveReason::kUserRequest, false);
+    LeaveMiniGame(*room, slot, MiniRoomLeaveReason::kUserRequest, false);
     return;
   }
   if (EntrustedShop* shop = room->entrusted_shop()) {

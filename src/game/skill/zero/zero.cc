@@ -124,6 +124,9 @@ void SwapForm(user::User& user, const int32_t mp, const int32_t sub_mp,
                     net::packets::user::ZeroTag(user.character_id(),
                                                 character.MakeAvatarLook()),
                     false);
+  if (user.mini_room_sn() != 0 && user.field() != nullptr) {
+    user.field()->mini_room_pool().UpdateMemoryGameAvatar(user);
+  }
 }
 
 LONEMS_SKILL_EVENT(SkillId::kZeroJrDualCombat1270, SkillEvent::kTag) {
@@ -185,8 +188,7 @@ LONEMS_SKILL_EVENT(SkillId::kZeroJrDualCombat1270,
   next.zero_link_cash_part = request.link ? next.zero_link_cash_part | bit
                                           : next.zero_link_cash_part & ~bit;
   user.SetZeroInfo(next, zi::kLinkCashPart);
-  BroadcastToOthers(user, net::packets::user_pool::UserAvatarModified(user),
-                    true);
+  user.BroadcastAvatarModified();
 }
 
 // UpdateZeroFPRegen 0x150A6A0: every client tick the server could have seen
@@ -461,8 +463,7 @@ bool SetZeroSubLook(user::User& user, const uint8_t skin, const int32_t hair,
   next.sub_hair = hair;
   next.sub_face = face;
   user.SetZeroInfo(next, zi::kSubSkin | zi::kSubHair | zi::kSubFace);
-  BroadcastToOthers(user, net::packets::user_pool::UserAvatarModified(user),
-                    true);
+  user.BroadcastAvatarModified();
   return true;
 }
 

@@ -1515,8 +1515,7 @@ bool User::SetJob(const int16_t job) {
         net::packets::user::UserEffectRemote(
             character_id_, net::packets::user::UserEffectType::kJobChanged),
         this);
-    field_->user_pool().BroadcastCoalesced(
-        net::packets::user_pool::UserAvatarModified(*this), this);
+    BroadcastAvatarModified();
   }
   PlayAndroidAction(game::constants::AndroidActionSet::kJob);
   game::job::RunJobEvent(*this, game::job::JobEvent::kJobChanged,
@@ -1626,10 +1625,7 @@ bool User::SetSkin(const uint8_t skin) {
   stat.skin = skin;
   MarkDirty();
   SendStatChanged(cs::kSkin);
-  if (field_ != nullptr) {
-    field_->user_pool().BroadcastCoalesced(
-        net::packets::user_pool::UserAvatarModified(*this), this);
-  }
+  BroadcastAvatarModified();
   return true;
 }
 
@@ -1642,10 +1638,7 @@ bool User::SetFace(const int32_t face) {
   stat.face = face;
   MarkDirty();
   SendStatChanged(cs::kFace);
-  if (field_ != nullptr) {
-    field_->user_pool().BroadcastCoalesced(
-        net::packets::user_pool::UserAvatarModified(*this), this);
-  }
+  BroadcastAvatarModified();
   return true;
 }
 
@@ -1658,10 +1651,7 @@ bool User::SetHair(const int32_t hair) {
   stat.hair = hair;
   MarkDirty();
   SendStatChanged(cs::kHair);
-  if (field_ != nullptr) {
-    field_->user_pool().BroadcastCoalesced(
-        net::packets::user_pool::UserAvatarModified(*this), this);
-  }
+  BroadcastAvatarModified();
   return true;
 }
 
@@ -5006,10 +4996,7 @@ void User::OnSetDressChangedRequest(
   previous_dress_change_ = last_dress_change_;
   last_dress_change_ = now;
   remote_state_.dress_changed = dressed;
-  if (field_ != nullptr) {
-    field_->user_pool().Broadcast(
-        net::packets::user_pool::UserAvatarModified(*this), this);
-  }
+  BroadcastAvatarModified(false);
 }
 
 // SendConsumeCashItemUseRequest 0x16B4700 case 125, CItemInfo 0x656160
@@ -5049,10 +5036,7 @@ void User::SetDressUpInfo(const game::character::DressUpInfo& info) {
   socket_->SendPacket(net::packets::wvs_context::DressUpInfoModified(
       character_data_->ex().dress_up_info));
   remote_state_.dress_changed = true;
-  if (field_ != nullptr) {
-    field_->user_pool().Broadcast(
-        net::packets::user_pool::UserAvatarModified(*this), this);
-  }
+  BroadcastAvatarModified(false);
 }
 
 ActiveLookChange User::SetActiveNickItem(
@@ -6843,8 +6827,7 @@ bool User::MoveSlotPosition(
                      static_cast<int16_t>(operation.value))));
       });
   if (look_changed && field_ != nullptr) {
-    field_->user_pool().BroadcastCoalesced(
-        net::packets::user_pool::UserAvatarModified(*this), this);
+    BroadcastAvatarModified();
   }
   return true;
 }
@@ -10771,10 +10754,7 @@ void User::OnBeautyAlbumChangeRequest(const int32_t slot,
   stat.money -= game::character::kBeautyAlbumChangePrice;
   MarkDirty();
   SendStatChanged(flags);
-  if (field_ != nullptr) {
-    field_->user_pool().BroadcastCoalesced(
-        net::packets::user_pool::UserAvatarModified(*this), this);
-  }
+  BroadcastAvatarModified();
   socket_->SendPacket(net::packets::user::BeautyAlbumChangeResponse(
       BeautyAlbumResult::kSuccess));
   util::LogInfo(
@@ -13054,6 +13034,21 @@ void User::FinishTrunkSave(const TrunkReply& reply, const uint64_t edit_seq,
 
 // Mini room (CMiniRoomBaseDlg)
 
+void User::BroadcastAvatarModified(const bool coalesced) const {
+  if (field_ == nullptr) {
+    return;
+  }
+  const auto packet = net::packets::user_pool::UserAvatarModified(*this);
+  if (coalesced) {
+    field_->user_pool().BroadcastCoalesced(packet, this);
+  } else {
+    field_->user_pool().Broadcast(packet, this);
+  }
+  if (mini_room_sn_ != 0) {
+    field_->mini_room_pool().UpdateMemoryGameAvatar(*this);
+  }
+}
+
 bool User::TryMiniRoomRequest(const std::chrono::steady_clock::time_point now) {
   return TakeRequestBudget(
       {.burst = game::constants::kMiniRoomRequestBurst,
@@ -13085,11 +13080,11 @@ void User::AddMiniGameResult(const int32_t game_id,
   switch (outcome) {
     case MiniGameOutcome::kWin:
       add(record.win, 1);
-      add(record.score, game::constants::kOmokWinScore);
+      add(record.score, game::constants::kMiniGameWinScore);
       break;
     case MiniGameOutcome::kDraw:
       add(record.draw, 1);
-      add(record.score, game::constants::kOmokDrawScore);
+      add(record.score, game::constants::kMiniGameDrawScore);
       break;
     case MiniGameOutcome::kLose:
       add(record.lose, 1);
@@ -13642,8 +13637,7 @@ void User::ApplyEquipUpgrade(const game::inventory::InventoryChange& scroll_use,
   MarkDirty();
   ApplyInventoryChange(change, excl);
   if (look_changed && field_ != nullptr) {
-    field_->user_pool().BroadcastCoalesced(
-        net::packets::user_pool::UserAvatarModified(*this), this);
+    BroadcastAvatarModified();
   }
 }
 
@@ -14746,8 +14740,7 @@ bool User::WearNewEquip(const int32_t item_id) {
   }
   ApplyInventoryChange(change, false);
   if (game::inventory::IsVisibleEquipPosition(position) && field_ != nullptr) {
-    field_->user_pool().BroadcastCoalesced(
-        net::packets::user_pool::UserAvatarModified(*this), this);
+    BroadcastAvatarModified();
   }
   util::LogInfo("[Item] {} wears new equip {} at {}", character_id_, item_id,
                 position);
@@ -16436,10 +16429,7 @@ bool User::ReplaceZeroWeapons(const game::item::ItemSlotEquip& lazuli,
   }
   MarkDirty();
   ApplyInventoryChange(change, false);
-  if (field_ != nullptr) {
-    field_->user_pool().BroadcastCoalesced(
-        net::packets::user_pool::UserAvatarModified(*this), this);
-  }
+  BroadcastAvatarModified();
   return true;
 }
 

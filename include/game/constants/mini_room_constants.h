@@ -226,8 +226,15 @@ enum class OmokStoneError : uint8_t { kNormal = 103, kDoubleThree = 104 };
 inline constexpr uint8_t kMiniGameTournamentOff = 0;
 // COmokDlg::OnGameResult 0xB7C330 reads one record for each slot
 inline constexpr uint8_t kMiniGameMaxUsers = 2;
-// COmokDlg::OnEnterResult 0xB833E0 reads game_id at record offset 0
-inline constexpr int32_t kOmokGameId = std::to_underlying(MiniRoomType::kOmok);
+// CMemoryGameDlg::OnEnterResult 0xA7E5A0 sets count from the room spec
+inline constexpr std::array<uint8_t, 3> kMemoryCardCounts{12, 20, 30};
+inline constexpr int32_t kMemoryGameKit = 4'080'100;
+// OnUserStart 0xA7EBB0 adds 200 ms per card before the first turn
+inline constexpr std::chrono::milliseconds kMemoryPreviewPerCard{200};
+inline constexpr std::chrono::milliseconds kMemoryPreviewTail{1500};
+// OnTurnUpCard 0xA7E910 blocks the next turn during the miss animation
+inline constexpr std::chrono::milliseconds kMemoryMissDisplay{1600};
+inline constexpr std::chrono::seconds kMemoryTurnTime{10};
 // GetStoneCheckerPositionFromPoint 0xB7B4E0 maps a click to this board
 inline constexpr int32_t kOmokBoardSize = 15;
 // SendCreateMiniGameRequest 0x16FE570 sends the kit's stone set in spec
@@ -244,9 +251,9 @@ inline constexpr uint8_t kOmokSecondStone = 2;
 inline constexpr std::chrono::seconds kOmokTurnTime{30};
 inline constexpr std::chrono::seconds kOmokTimeOverEarly{2};
 inline constexpr std::chrono::seconds kOmokTimeOverGrace{3};
-inline constexpr int32_t kOmokWinScore = 2;
-inline constexpr int32_t kOmokDrawScore = 1;
-inline constexpr uint8_t kOmokFirstMoverOfFirstGame = 0;
+inline constexpr int32_t kMiniGameWinScore = 2;
+inline constexpr int32_t kMiniGameDrawScore = 1;
+inline constexpr uint8_t kMiniGameFirstMover = 0;
 
 // CPersonalShopDlg::OnPacket 0xBC0100 case 71, BuyResult u8
 enum class ShopBuyResult : uint8_t {
