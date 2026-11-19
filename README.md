@@ -1,5 +1,6 @@
 # LoneMS
 A v162.4 MapleStory Sever Emulator written in C++ aimed to be performant, stable, and expandable.
+By default a lot of the server is GMS-Like with some QoL features, however the many important systems are in place for server developers to easily make their own experiences.
 
 # Server Setup Guide
 Instructions on how to get this server up and running on a Windows 11 Machine.
