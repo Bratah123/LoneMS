@@ -513,6 +513,7 @@ inline constexpr int8_t kHitByClientTick = -4;
 inline constexpr int8_t kHitByObstacleAtom = -5;
 // CUserLocal::SetDamagedByHekatonFieldSkill 0x14D52D0
 inline constexpr int8_t kHitByHekatonFieldSkill = -7;
+inline constexpr int8_t kHitByOnekill = -6;
 
 enum class ClientTickSource : uint8_t {
   kPoison = 1,

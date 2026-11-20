@@ -79,6 +79,7 @@
 #include "user/direction_mode.h"
 #include "user/direction_state.h"
 #include "user/key_mapped/key_mapped_data.h"
+#include "user/mob_skill_victim_state.h"
 #include "user/world_notifier.h"
 #include "util/rng.h"
 #include "world/alliance/alliance.h"
@@ -1103,6 +1104,24 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] const std::optional<game::combat::KeydownHold>& keydown_hold()
       const {
     return keydown_hold_;
+  }
+  [[nodiscard]] const std::optional<PendingOnekill>& pending_onekill() const {
+    return pending_onekill_;
+  }
+  void ArmOnekill(const PendingOnekill& pending) { pending_onekill_ = pending; }
+  void ClearOnekill() { pending_onekill_.reset(); }
+  [[nodiscard]] const std::optional<LapidificationState>& lapidification()
+      const {
+    return lapidification_;
+  }
+  void set_lapidification(const std::optional<LapidificationState>& state) {
+    lapidification_ = state;
+  }
+  [[nodiscard]] const std::optional<VenomSnakeState>& venom_snake() const {
+    return venom_snake_;
+  }
+  void set_venom_snake(const std::optional<VenomSnakeState>& state) {
+    venom_snake_ = state;
   }
   // CP 110: LP 536 to the field for a rider shot on the Wild Hunter jaguar
   void OnMovingShootAttackPrepare(
@@ -2428,6 +2447,9 @@ class User : public std::enable_shared_from_this<User> {
   KeyMappedData key_mapped_;
   game::stat::SecondaryStat secondary_stat_;
   std::optional<game::combat::KeydownHold> keydown_hold_;
+  std::optional<PendingOnekill> pending_onekill_;
+  std::optional<LapidificationState> lapidification_;
+  std::optional<VenomSnakeState> venom_snake_;
   game::revive::DeathProtection death_protection_;
   // The last CP 229 tick of the held IsSkillUseTickSkill
   std::chrono::steady_clock::time_point last_skill_tick_;

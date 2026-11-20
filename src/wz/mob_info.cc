@@ -208,8 +208,6 @@ constexpr int32_t kDefaultMobFrameDelay = 120;
 constexpr int32_t kUnsetFrameAlpha = -1;
 // PrepareActionLayer 0xADF8C0 hands a0 / a1 to InsertCanvas, 255 is opaque
 constexpr int32_t kOpaqueFrameAlpha = 255;
-// A uol that names another uol is followed at most this many times
-constexpr int32_t kMaxUolHops = 8;
 // An info/link or action link chain is followed at most this many mobs deep
 constexpr int32_t kMaxLinkHops = 8;
 constexpr int32_t kDefaultMobSkillEntryActionNumber = 1;
@@ -226,16 +224,6 @@ struct OwnDie1 {
   int32_t duration = 0;
 };
 
-// A uol's path is relative to the directory that holds it
-WzProperty ResolveUol(WzProperty node) {
-  for (int32_t hop = 0;
-       hop < kMaxUolHops && node.valid() && node.type() == WzNodeType::kUol;
-       ++hop) {
-    node = node.parent().Resolve(node.GetString());
-  }
-  return node;
-}
-
 bool IsTranslucentAlpha(const int32_t alpha) {
   return alpha >= 0 && alpha < kOpaqueFrameAlpha;
 }
@@ -244,7 +232,7 @@ bool IsTranslucentAlpha(const int32_t alpha) {
 int32_t GetFadeStart(const WzProperty action) {
   int32_t elapsed = 0;
   for (const WzProperty child : action) {
-    const WzProperty frame = ResolveUol(child);
+    const WzProperty frame = child.ResolveUol();
     if (!frame.valid() || frame.type() != WzNodeType::kCanvas) {
       continue;
     }
@@ -262,8 +250,8 @@ WzProperty ResolveMobSourceCanvas(const WzProperty mob_root,
   if (!source.starts_with(kMobSourcePathPrefix)) {
     return {};
   }
-  return ResolveUol(
-      mob_root.Resolve(source.substr(kMobSourcePathPrefix.size())));
+  return mob_root.Resolve(source.substr(kMobSourcePathPrefix.size()))
+      .ResolveUol();
 }
 
 int32_t GetMobFrameDelay(const WzProperty mob_root, const WzProperty frame) {
@@ -282,7 +270,7 @@ int32_t GetMobFrameDelay(const WzProperty mob_root, const WzProperty frame) {
 int32_t GetActionDuration(const WzProperty mob_root, const WzProperty action) {
   int32_t elapsed = 0;
   for (const WzProperty child : action) {
-    const WzProperty frame = ResolveUol(child);
+    const WzProperty frame = child.ResolveUol();
     if (frame.valid() && frame.type() == WzNodeType::kCanvas) {
       elapsed += GetMobFrameDelay(mob_root, frame);
     }
@@ -292,7 +280,7 @@ int32_t GetActionDuration(const WzProperty mob_root, const WzProperty action) {
 
 OwnDie1 LoadOwnDie1(const WzProperty mob_root, const int32_t template_id,
                     const WzProperty image, const int32_t info_link) {
-  const WzProperty die1 = ResolveUol(image["die1"]);
+  const WzProperty die1 = image["die1"].ResolveUol();
   if (!die1.valid()) {
     return {.template_id = template_id, .info_link = info_link};
   }
@@ -399,6 +387,10 @@ void MobInfo::LoadInfo(MobTemplate& mob, WzProperty info) {
   mob.self_destruction_action_ = destruction.GetInt("action", 0);
   mob.self_destruction_hp_ = destruction.GetInt("hp", 0);
   mob.self_destruction_remove_after_ = destruction.GetInt("removeAfter", 0);
+  const WzProperty copy_character = info["copyCharacter"];
+  mob.has_copy_character_ = copy_character.valid();
+  mob.copy_character_hp_ratio_ = copy_character.GetInt("hpRatio", 0);
+  mob.copy_character_mp_ratio_ = copy_character.GetInt("mpRatio", 0);
   mob.mob_job_category_ = info.GetInt("mobJobCategory", kNoMobJobCategory);
   mob.has_mob_zone_ = info["mobZone"].valid();
 }
@@ -562,7 +554,7 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
                                          const std::string& action_name) {
     const MobTemplate* image = &mob;
     for (int32_t hop = 0; hop <= kMaxLinkHops && image != nullptr; ++hop) {
-      const WzProperty action = ResolveUol(image->property_[action_name]);
+      const WzProperty action = image->property_[action_name].ResolveUol();
       if (!action.valid()) {
         image = info.GetMobTemplate(image->link_);
         continue;

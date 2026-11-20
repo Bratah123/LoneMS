@@ -9,7 +9,9 @@
 #include <utility>
 
 #include "game/field/encounter/encounter.h"
+#include "game/item/item.h"
 #include "wz/field_info.h"
+#include "wz/item_info.h"
 #include "wz/mob_info.h"
 
 namespace lonems::game::field {
@@ -53,6 +55,27 @@ const wz::FieldLife* FindLifePoint(
 
 int64_t MobFullHp(const wz::MobTemplate& mob) {
   return mob.final_max_hp() > 0 ? mob.final_max_hp() : mob.max_hp();
+}
+
+int64_t CopyCharacterHp(const wz::MobTemplate& mob, const int64_t user_max_hp) {
+  if (!mob.has_copy_character()) {
+    return 0;
+  }
+  const int64_t ratio = std::max(mob.copy_character_hp_ratio(), 0);
+  const int64_t cap = std::max<int64_t>(MobFullHp(mob), 1);
+  const int64_t base = std::clamp<int64_t>(user_max_hp, 0, cap);
+  const int64_t copied =
+      ratio != 0 && base > cap / ratio ? cap : base * ratio;
+  return std::clamp<int64_t>(copied, 1, cap);
+}
+
+bool IsBlowWeatherItem(const int32_t item_id) {
+  constexpr int32_t kBlowWeatherItemSubType = 512;
+  if (item::ItemSubType(item_id) != kBlowWeatherItemSubType) {
+    return false;
+  }
+  const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);
+  return item != nullptr && !item->path().empty();
 }
 
 const wz::FieldReactor* FindFieldReactor(const int32_t field_id,

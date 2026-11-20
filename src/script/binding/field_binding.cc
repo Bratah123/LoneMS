@@ -12,6 +12,7 @@
 
 #include "game/constants/party_quest_constants.h"
 #include "game/constants/script_constants.h"
+#include "game/field/encounter/encounter_util.h"
 #include "game/field/field.h"
 #include "game/field/field_data.h"
 #include "game/field/field_instance.h"
@@ -352,6 +353,21 @@ LONEMS_SCRIPT_METHOD(Field, npcEnable,
     return args.Return(false);
   }
   return args.Return(field.SetNpcEnabled(template_id, enabled));
+}
+
+LONEMS_SCRIPT_METHOD(Field, blowWeather,
+                     "(self, itemId: number, text: string) -> ()") {
+  const int32_t item_id = args.CheckInt(1);
+  const std::string_view text = args.CheckString(2);
+  if (item_id != 0 && !game::field::IsBlowWeatherItem(item_id)) {
+    luaL_argerror(args.state(), 2,
+                  "itemId must be 0 or a 512 weather item with a path");
+  }
+  if (text.size() > game::constants::kMaxScriptMessageLength) {
+    luaL_argerror(args.state(), 3, "text is too long");
+  }
+  ResolveLive(self, args).BlowWeather(item_id, text);
+  return ScriptArgs::Return();
 }
 
 LONEMS_SCRIPT_PROPERTY(Field, id, "number") {

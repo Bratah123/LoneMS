@@ -373,6 +373,14 @@ class MobTemplate {
     return self_destruction_remove_after_;
   }
 
+  [[nodiscard]] bool has_copy_character() const { return has_copy_character_; }
+  [[nodiscard]] int32_t copy_character_hp_ratio() const {
+    return copy_character_hp_ratio_;
+  }
+  [[nodiscard]] int32_t copy_character_mp_ratio() const {
+    return copy_character_mp_ratio_;
+  }
+
   // CMobTemplate +804, the soul dungeon job category
   [[nodiscard]] int32_t mob_job_category() const { return mob_job_category_; }
   // Milliseconds from the start of die1 until its first translucent frame
@@ -437,6 +445,9 @@ class MobTemplate {
   int32_t self_destruction_action_ = 0;
   int32_t self_destruction_hp_ = 0;
   int32_t self_destruction_remove_after_ = 0;
+  bool has_copy_character_ = false;
+  int32_t copy_character_hp_ratio_ = 0;
+  int32_t copy_character_mp_ratio_ = 0;
 
   WzProperty property_;
   std::span<const MobSkillInfo> skills_;

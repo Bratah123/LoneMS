@@ -19,7 +19,6 @@ namespace lonems::wz {
 namespace {
 
 constexpr int32_t kEffectArtDefaultFrameDelayMs = 100;
-constexpr int32_t kEffectArtMaxUolHops = 8;
 constexpr int32_t kEffectArtMaxFrames = 1024;
 constexpr size_t kEffectArtFrameNameLength = 12;
 
@@ -29,15 +28,6 @@ struct EffectArtAnimation {
   int32_t frames = 0;
 };
 
-WzProperty ResolveEffectArtUol(WzProperty node) {
-  for (int32_t hop = 0; hop < kEffectArtMaxUolHops && node.valid() &&
-                        node.type() == WzNodeType::kUol;
-       ++hop) {
-    node = node.parent().Resolve(node.GetString());
-  }
-  return node;
-}
-
 WzProperty EffectArtFrame(const WzProperty animation, const int32_t index) {
   std::array<char, kEffectArtFrameNameLength> name{};
   const auto [end, error] =
@@ -45,8 +35,8 @@ WzProperty EffectArtFrame(const WzProperty animation, const int32_t index) {
   if (error != std::errc{}) {
     return {};
   }
-  const WzProperty frame = ResolveEffectArtUol(
-      animation[std::string_view(name.data(), end)]);
+  const WzProperty frame =
+      animation[std::string_view(name.data(), end)].ResolveUol();
   return frame.valid() && frame.type() == WzNodeType::kCanvas ? frame
                                                               : WzProperty{};
 }

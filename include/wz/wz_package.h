@@ -69,6 +69,7 @@ class WzProperty {
   [[nodiscard]] WzProperty operator[](std::string_view child_name) const;
   // Slash-separated path relative to this node. ".." moves to the parent
   [[nodiscard]] WzProperty Resolve(std::string_view path) const;
+  [[nodiscard]] WzProperty ResolveUol() const;
 
   [[nodiscard]] int32_t GetInt(int32_t fallback = 0) const;
   [[nodiscard]] int64_t GetLong(int64_t fallback = 0) const;

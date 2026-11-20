@@ -234,6 +234,19 @@ bool EncounterContext::SpawnMob(const int32_t field_id,
                                  .appear = appear});
 }
 
+bool EncounterContext::SpawnMob(const int32_t field_id,
+                                const int32_t template_id, const int32_t x,
+                                const int32_t y,
+                                const mob::MobAppearType appear,
+                                const int64_t max_hp) {
+  return Queue(EncounterSpawnMob{.field_id = field_id,
+                                 .template_id = template_id,
+                                 .x = x,
+                                 .y = y,
+                                 .appear = appear,
+                                 .max_hp = max_hp});
+}
+
 bool EncounterContext::RemoveMob(const int32_t field_id, const ObjectId mob_id,
                                  const mob::MobLeaveType leave) {
   if (mob_id == 0) {
@@ -528,6 +541,50 @@ bool EncounterContext::CancelUserDisease(const int32_t field_id,
       .field_id = field_id, .character_id = character_id, .skill = skill});
 }
 
+bool EncounterContext::SetReactorState(const int32_t field_id,
+                                       const std::string_view name,
+                                       const int32_t state) {
+  return Queue(EncounterSetReactorState{
+      .field_id = field_id, .name = name, .state = state});
+}
+
+bool EncounterContext::SetQuestRecord(const int32_t field_id,
+                                      const uint32_t character_id,
+                                      const uint16_t quest,
+                                      const std::string_view value) {
+  return Queue(EncounterSetQuestRecord{.field_id = field_id,
+                                       .character_id = character_id,
+                                       .quest = quest,
+                                       .value = value});
+}
+
+bool EncounterContext::BlowWeather(const int32_t field_id,
+                                   const int32_t item_id,
+                                   const std::string_view text) {
+  return Queue(EncounterBlowWeather{
+      .field_id = field_id, .item_id = item_id, .text = text});
+}
+
+std::optional<int64_t> EncounterContext::GetUserMaxHp(
+    const int32_t field_id, const uint32_t character_id) const {
+  const Field* field = instance_->FindEncounterField(field_id);
+  const user::User* user =
+      field == nullptr ? nullptr : field->user_pool().Find(character_id);
+  if (user == nullptr) {
+    return std::nullopt;
+  }
+  return int64_t{user->basic_stat().mhp};
+}
+
+bool EncounterContext::IsPartyLeaderIn(const int32_t field_id,
+                                       const uint32_t character_id) const {
+  const Field* field = instance_->FindEncounterField(field_id);
+  const user::User* user =
+      field == nullptr ? nullptr : field->user_pool().Find(character_id);
+  return user != nullptr && user->party_members().party_id != 0 &&
+         user->party_members().leader_id == character_id;
+}
+
 bool EncounterContext::End(const EncounterResult result) {
   if (Encounter* encounter = instance_->encounter();
       encounter != nullptr && encounter->running()) {
@@ -629,6 +686,19 @@ void Encounter::OnDebuffObjCollision(
     [[maybe_unused]] const uint32_t character_id,
     [[maybe_unused]] const int32_t field_id, [[maybe_unused]] const uint32_t key,
     [[maybe_unused]] const uint32_t data_type) {}
+
+EncounterBanRoute Encounter::RouteMobBan(
+    [[maybe_unused]] EncounterContext& context,
+    [[maybe_unused]] const mob::Mob& caster,
+    [[maybe_unused]] const EncounterBanRequest& request) {
+  return EncounterBanRoute{};
+}
+
+void Encounter::OnMobSkillUsed([[maybe_unused]] EncounterContext& context,
+                               [[maybe_unused]] const mob::Mob& caster,
+                               [[maybe_unused]] const int32_t field_id,
+                               [[maybe_unused]] const int32_t skill,
+                               [[maybe_unused]] const int32_t level) {}
 
 void Encounter::OnEnd([[maybe_unused]] EncounterContext& context,
                       [[maybe_unused]] const FieldInstanceEndReason reason) {}

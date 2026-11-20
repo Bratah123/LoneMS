@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <limits>
 #include <optional>
 #include <set>
 #include <span>
@@ -283,6 +284,21 @@ class EntryBuilder {
   std::vector<FieldSource> fields_;
 };
 
+constexpr int32_t kMobSkillScreenDefaultFrameDelayMs = 120;
+
+int32_t GetMobSkillScreenDurationMs(const WzProperty screen) {
+  int64_t duration_ms = 0;
+  for (const WzProperty child : screen) {
+    const WzProperty frame = child.ResolveUol();
+    if (frame.valid() && frame.type() == WzNodeType::kCanvas) {
+      duration_ms += std::max(
+          frame.GetInt("delay", kMobSkillScreenDefaultFrameDelayMs), 0);
+    }
+  }
+  return static_cast<int32_t>(
+      std::min<int64_t>(duration_ms, std::numeric_limits<int32_t>::max()));
+}
+
 }  // namespace
 
 SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
@@ -541,6 +557,11 @@ void SkillInfo::LoadMobSkill(WzProperty mob_skill_img) {
 #undef LONEMS_MOB_SKILL_LOAD
       data.lt = level["lt"].GetVector();
       data.rb = level["rb"].GetVector();
+      const WzProperty bomb_info = level["bombInfo"];
+      data.bomb_lt = bomb_info["lt"].GetVector();
+      data.bomb_rb = bomb_info["rb"].GetVector();
+      data.screen_duration_ms =
+          GetMobSkillScreenDurationMs(level["screen"].ResolveUol());
       data.property = level;
       const size_t summon_start = mob_skill_summons_.size();
       for (const WzProperty summon : level) {

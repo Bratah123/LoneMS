@@ -2,6 +2,11 @@
 export type EncounterSignals = { [string]: { [string]: number } }
 
 local signals: EncounterSignals = {
+	arkarium = {
+		summon = 1,
+		prisonEnter = 2,
+		prisonExit = 3,
+	},
 	hilla = {
 		back = 1,
 		next = 2,

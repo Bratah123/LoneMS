@@ -163,6 +163,15 @@ struct PendingMobScript {
   int32_t template_id = 0;
 };
 
+inline constexpr size_t kMaxPendingMobScreenDamages = 8;
+
+struct PendingMobScreenDamage {
+  ObjectId caster_id = 0;
+  int32_t skill = 0;
+  int32_t level = 0;
+  FieldClock::time_point due;
+};
+
 // A killed mob after it left the pool, for the kill counts and rewards
 struct DeadMob {
   const wz::MobTemplate* mob_template = nullptr;
@@ -381,6 +390,9 @@ class Field {
   [[nodiscard]] std::optional<ObjectId> SpawnMob(
       int32_t template_id, int32_t x, int32_t y,
       mob::MobAppearType appear = mob::MobAppearType::kRegen);
+  [[nodiscard]] std::optional<ObjectId> SpawnMobWithMaxHp(
+      int32_t template_id, int32_t x, int32_t y, mob::MobAppearType appear,
+      int64_t max_hp);
   // Live mobs of one template, or of every template when it is 0
   [[nodiscard]] size_t CountMobs(int32_t template_id) const;
   // Removes every live mob with no drop and no EXP. How many left
@@ -443,6 +455,11 @@ class Field {
                         FieldClock::time_point now);
   [[nodiscard]] mob::MobTeleportBounds MobTeleportBoundsOfField() const;
   void OnUserDied(user::User& user);
+  void ForceUserDeath(user::User& user, uint8_t effect,
+                      FieldClock::time_point now);
+  size_t SetQuestRecordOfUsers(uint32_t character_id, uint16_t quest,
+                               std::string_view value);
+  void BlowWeather(int32_t item_id, std::string_view text) const;
   void QueueDeathReturn(const user::User& user);
   // A Respawn Token revive: this field and copy, the nearest start point
   [[nodiscard]] TransferTarget UpgradeTombReviveTarget(
@@ -723,6 +740,24 @@ class Field {
   void ReleaseVampDeath(uint32_t character_id, FieldClock::time_point now);
   void FreeVampDeathByChalice(ObjectId chalice);
   void UpdateVampDeathBindings(FieldClock::time_point now);
+  void QueueMobScreenDamage(const mob::Mob& caster,
+                            const mob::MobSkillCast& cast,
+                            FieldClock::time_point now);
+  void UpdatePendingMobScreenDamages(FieldClock::time_point now);
+  void ForgetMobScreenDamages(ObjectId caster_id);
+  void ApplyMobScreenDamage(const PendingMobScreenDamage& pending,
+                            FieldClock::time_point now);
+  void FlushMobScreenDamages(FieldClock::time_point now);
+  size_t HitUsersByMobScreenDamage(const mob::Mob& caster,
+                                   const PendingMobScreenDamage& pending,
+                                   const wz::MobSkillLevelData& data,
+                                   FieldClock::time_point now);
+  void OnUserHitByOnekill(user::User& user, const combat::HitRequest& hit,
+                          FieldClock::time_point now);
+  static void KillUserByMobSkill(user::User& user);
+  void UpdateOnekillDeadlines(FieldClock::time_point now);
+  void UpdateVenomSnakes(FieldClock::time_point now);
+  void TickVenomSnake(uint32_t carrier_id, FieldClock::time_point now);
   void OnUserHitByObtacleAtom(user::User& user, const combat::HitRequest& hit,
                               FieldClock::time_point now);
   [[nodiscard]] bool TakeHazardRefusalLog(FieldClock::time_point now);
@@ -799,7 +834,7 @@ class Field {
   // Mob skill 127: every buff a player skill gave the user ends
   void ApplyMobDispel(user::User& user, int32_t skill, int32_t level) const;
   // Mob skill 129: the BanMap icon, then the warp once the entry returns
-  void ApplyMobBan(user::User& user, const mob::Mob& caster, int32_t skill,
+  bool ApplyMobBan(user::User& user, const mob::Mob& caster, int32_t skill,
                    int32_t level, FieldClock::time_point now);
   [[nodiscard]] bool CheckClientTickHit(user::User& user,
                                         const combat::HitRequest& hit,
@@ -860,6 +895,9 @@ class Field {
   size_t vamp_death_binding_count_ = 0;
   size_t exchange_sleepers_ = 0;
   mob::MobTeleportQueue pending_mob_teleports_;
+  std::array<PendingMobScreenDamage, kMaxPendingMobScreenDamages>
+      pending_mob_screen_damages_{};
+  size_t pending_mob_screen_damage_count_ = 0;
   struct PendingMobHpTag {
     ObjectId mob_id = 0;
     FieldClock::time_point at;

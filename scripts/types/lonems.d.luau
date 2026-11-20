@@ -18,6 +18,7 @@ declare class Field
     name: string
     returnMap: number
     town: boolean
+    function blowWeather(self, itemId: number, text: string): ()
     function clearObstacleAtoms(self): ()
     function createObstacleAtoms(self, atoms: { { type: number, x: number, y: number, speed: number, speedFactor: number, radius: number, damagePercent: number, delay: number, distance: number, angle: number } }): ()
     function debuffObjOff(self): ()

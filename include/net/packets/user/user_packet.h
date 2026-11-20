@@ -577,6 +577,17 @@ struct MoveParticle {
 // LP 699 -> CAnimationDisplayer::RegisterMoveRandSprayEffect 0x522C50
 [[nodiscard]] OutPacket MoveParticleEff(const MoveParticle& particle);
 
+struct ExplodeVictim {
+  uint32_t character_id = 0;
+  int32_t damage = 0;
+};
+
+[[nodiscard]] OutPacket UserExplode(uint32_t character_id, int32_t reason,
+                                    int16_t x, int16_t y,
+                                    std::span<const ExplodeVictim> victims);
+
+[[nodiscard]] OutPacket SetDead(uint8_t effect);
+
 }  // namespace lonems::net::packets::user
 
 #endif  // LONEMS_NET_PACKETS_USER_USER_PACKET_H_

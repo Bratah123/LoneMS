@@ -44,6 +44,7 @@
 #include "util/scope_exit.h"
 #include "wz/field_info.h"
 #include "wz/item_info.h"
+#include "wz/skill_info.h"
 
 namespace lonems::script {
 
@@ -382,6 +383,7 @@ std::optional<std::string> ReadEventLivesFields(
 
 std::optional<std::string> CheckRemainLifeFields(
     const game::field::InstanceLivesConfig& lives) {
+  bool shows_remain_life = false;
   for (const int32_t field_id : lives.field_ids) {
     const wz::FieldTemplate* field = wz::FieldInfo::Get().GetField(field_id);
     if (field == nullptr) {
@@ -390,9 +392,7 @@ std::optional<std::string> CheckRemainLifeFields(
     const int32_t field_type = field->field_type();
     if (!std::ranges::contains(game::constants::kRemainLifeFieldTypes,
                                field_type)) {
-      return std::format(
-          "lives field {} has fieldType {}, remainLife needs 45, 51 or 96",
-          field_id, field_type);
+      continue;
     }
     if (field_type == game::constants::kRemainLifeType45FieldType &&
         field_id != game::constants::kRemainLifeType45Field) {
@@ -400,6 +400,11 @@ std::optional<std::string> CheckRemainLifeFields(
           "lives field {} is fieldType 45, where only {} shows remainLife",
           field_id, game::constants::kRemainLifeType45Field);
     }
+    shows_remain_life = true;
+  }
+  if (!shows_remain_life) {
+    return std::string(
+        "no lives field has fieldType 45, 51 or 96, so none shows remainLife");
   }
   return std::nullopt;
 }
@@ -528,20 +533,30 @@ std::optional<std::string> ResolveLivesCountFromFields(
     if (field == nullptr) {
       return std::format("lives field {} is not in Map.wz", field_id);
     }
-    const int32_t death_count = field->death_count();
+    const int32_t death_count = field->death_count() != 0
+                                    ? field->death_count()
+                                    : field->max_death_count();
+    if (death_count == 0) {
+      continue;
+    }
     if (death_count < 1 ||
         death_count > game::constants::kMaxDeathCountInfoValue) {
       return std::format(
-          "lives field {} has deathCount {}, lives.count = field needs 1 to "
-          "{}",
+          "lives field {} has a death count of {}, lives.count = field needs "
+          "1 to {}",
           field_id, death_count, game::constants::kMaxDeathCountInfoValue);
     }
     if (count != 0 && death_count != count) {
       return std::format(
-          "lives field {} has deathCount {}, another lives field has {}",
+          "lives field {} has a death count of {}, another lives field has {}",
           field_id, death_count, count);
     }
     count = death_count;
+  }
+  if (count == 0) {
+    return std::string(
+        "no lives field has a deathCount or maxDeathCount, lives.count = "
+        "field needs one");
   }
   lives.count = count;
   return std::nullopt;
@@ -753,6 +768,59 @@ std::optional<std::string> ReadEventDeathReturns(
   return std::nullopt;
 }
 
+std::optional<std::string> ReadEventClearDisease(
+    lua_State* thread, game::field::FieldInstanceConfig& config) {
+  if (lua_type(thread, -1) != LUA_TNUMBER) {
+    return "clearDiseases must hold only MobSkill ids";
+  }
+  const double value = lua_tonumber(thread, -1);
+  if (!std::isfinite(value) || value != std::trunc(value) || value < 1 ||
+      value > std::numeric_limits<int32_t>::max()) {
+    return "clearDiseases must hold only MobSkill ids";
+  }
+  const auto skill = static_cast<int32_t>(value);
+  if (wz::SkillInfo::Get().GetMobSkill(skill) == nullptr) {
+    return std::format("clearDiseases lists {}, which MobSkill.img lacks",
+                       skill);
+  }
+  if (std::ranges::contains(config.clear_diseases, skill)) {
+    return std::format("clearDiseases lists {} twice", skill);
+  }
+  config.clear_diseases.push_back(skill);
+  return std::nullopt;
+}
+
+std::optional<std::string> ReadEventClearDiseases(
+    lua_State* thread, const int table,
+    game::field::FieldInstanceConfig& config) {
+  lua_getfield(thread, table, "clearDiseases");
+  const int type = lua_type(thread, -1);
+  if (type == LUA_TNIL) {
+    lua_pop(thread, 1);
+    return std::nullopt;
+  }
+  const int count = type == LUA_TTABLE ? lua_objlen(thread, -1) : 0;
+  if (count <= 0 ||
+      std::cmp_greater(count, game::constants::kMaxClearDiseases)) {
+    lua_pop(thread, 1);
+    return std::format("clearDiseases must list 1 to {} MobSkill ids",
+                       game::constants::kMaxClearDiseases);
+  }
+  config.clear_diseases.reserve(static_cast<size_t>(count));
+  for (int index = 1; index <= count; ++index) {
+    lua_rawgeti(thread, -1, index);
+    std::optional<std::string> error = ReadEventClearDisease(thread, config);
+    lua_pop(thread, 1);
+    if (error) {
+      lua_pop(thread, 1);
+      config.clear_diseases.clear();
+      return error;
+    }
+  }
+  lua_pop(thread, 1);
+  return std::nullopt;
+}
+
 std::optional<std::string> ReadEventConfig(
     lua_State* thread, const int table,
     game::field::FieldInstanceConfig& config) {
@@ -812,6 +880,10 @@ std::optional<std::string> ReadEventConfig(
   }
   if (std::optional<std::string> error =
           ReadEventEntryItem(thread, table, config)) {
+    return error;
+  }
+  if (std::optional<std::string> error =
+          ReadEventClearDiseases(thread, table, config)) {
     return error;
   }
   return ReadEventEncounter(thread, table, config);
