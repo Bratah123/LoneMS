@@ -389,3 +389,41 @@ pdr = 60
 mdr = 60
 acc = 340
 eva = 100
+
+# Typed rows: a changeableMob_Type that takes a percent of the level's normal
+# or boss row instead of its own kind. With reference = <template>, HP and EXP
+# also follow the template's own Mob.wz maxHP and exp against that template's,
+# since one type covers bodies of different strength. attack = 0 keeps the
+# Mob.wz touch damage of 0.
+# Nett's Pyramid, Normal (926010100) and its third family, Hard (926010300).
+# Server-chosen values: the reference body 9305402 is 100% HP of the normal
+# row, EXP 10% (the run's clear EXP is the main reward), Hard 150% HP.
+[[typed]]
+types = ["pyramidMob1", "pyramidMob2", "pyramidMob3", "pyramidMob4", "pyramidMob5", "pyramidMob6", "pyramidMob7", "pyramidMob8", "pyramidMob9", "pyramidMob10", "pyramidMob11", "pyramidMob12", "pyramidMob13", "pyramidMob14", "pyramidMob15", "pyramidMob16", "pyramidMob17"]
+kind = "normal"
+hp = 100
+exp = 10
+attack = 0
+reference = 9305402
+
+[[typed]]
+types = ["pyramidMob101", "pyramidMob102", "pyramidMob103", "pyramidMob104", "pyramidMob105", "pyramidMob106", "pyramidMob107", "pyramidMob108", "pyramidMob109", "pyramidMob110", "pyramidMob111", "pyramidMob112", "pyramidMob113", "pyramidMob114", "pyramidMob115", "pyramidMob116", "pyramidMob117"]
+kind = "normal"
+hp = 150
+exp = 10
+attack = 0
+reference = 9305402
+
+[[typed]]
+types = ["pyramidBoss1", "pyramidBoss101"]
+kind = "boss"
+hp = 100
+exp = 10
+attack = 0
+
+[[typed]]
+types = ["pyramidBoss2", "pyramidBoss102"]
+kind = "boss"
+hp = 300
+exp = 10
+attack = 0

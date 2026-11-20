@@ -29,6 +29,7 @@
 #include "game/constants/boss_constants.h"
 #include "game/constants/combat_constants.h"
 #include "game/constants/companion_constants.h"
+#include "game/constants/defense_constants.h"
 #include "game/constants/dojang_constants.h"
 #include "game/constants/elite_mob_constants.h"
 #include "game/constants/familiar_constants.h"
@@ -40,6 +41,7 @@
 #include "game/constants/weather_constants.h"
 #include "game/evolving/evolving_system.h"
 #include "game/familiar/familiar.h"
+#include "game/field/defense/defense_game.h"
 #include "game/field/dojang/dojang.h"
 #include "game/field/dojang/dojang_skill.h"
 #include "game/field/field_config.h"
@@ -101,6 +103,7 @@
 #include "wz/field_info.h"
 #include "wz/item_info.h"
 #include "wz/mob_info.h"
+#include "wz/monster_defense_info.h"
 #include "wz/skill_info.h"
 #include "wz/string_info.h"
 
@@ -507,6 +510,34 @@ Field::Field(const wz::FieldTemplate& field_template,
   reactor_pool_.Spawn(field_template);
   rune_stone_pool_.Init(field_template, mob_pool_, instance != nullptr);
   InitEliteState();
+  if (instance != nullptr &&
+      field_template.field_type() == constants::kDefenseFieldType) {
+    if (const wz::MonsterDefense* schedule =
+            wz::MonsterDefenseInfo::Get().Find(field_id())) {
+      defense_ = std::make_unique<DefenseGame>(*this, *schedule);
+    }
+  }
+}
+
+Field::~Field() = default;
+
+void Field::OnReactorRectInMob(const user::User& user,
+                               const ObjectId reactor_id, const ObjectId mob_id,
+                               const FieldClock::time_point now) {
+  if (defense_ == nullptr) {
+    return;
+  }
+  const MobActionScope scope(*this, now);
+  defense_->OnReactorRectInMob(user, reactor_id, mob_id, now);
+}
+
+void Field::OnDefenseBuy(user::User& user, const int32_t item_id,
+                         const FieldClock::time_point now) {
+  if (defense_ == nullptr) {
+    return;
+  }
+  const MobActionScope scope(*this, now);
+  defense_->OnBuy(user, item_id, now);
 }
 
 const FieldData* Field::field_data() const {
@@ -711,6 +742,9 @@ void Field::AddUser(user::User& user, TransferTarget target,
     }
     user.socket().SendPacket(net::packets::field::SetChangingObjectStates(
         std::span(states).first(object_states_.size())));
+  }
+  if (defense_ != nullptr) {
+    defense_->OnUserEnter(user);
   }
   if (instance_ != nullptr) {
     instance_->OnUserEntered(user, field_id());
@@ -931,6 +965,9 @@ void Field::Update(const FieldClock::time_point now) {
       debuff_obj_pool_.Sweep(user_pool_, now);
     }
     UpdateElite(now);
+    if (defense_ != nullptr) {
+      defense_->Update(now);
+    }
     drop_pool_.Update(now, user_pool_);
     if (cash_weather_ && now >= cash_weather_->end) {
       cash_weather_.reset();
@@ -1856,6 +1893,9 @@ void Field::HandleMobDeath(const ObjectId mob_id,
         *dead.mob_template, now);
   }
   RemoveMobFromPool(mob_id, mob::MobLeaveType::kDie, now);
+  if (defense_ != nullptr) {
+    defense_->OnMobDie(mob_id, *dead.mob_template, reward ? last_hitter : 0);
+  }
   if (!reward) {
     if (instance_ != nullptr) {
       instance_->OnMobDied({.mob_id = mob_id,

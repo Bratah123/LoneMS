@@ -39,6 +39,8 @@ class EventScriptOwner final : public game::field::FieldInstanceOwner {
              game::field::FieldInstanceEndReason reason) override;
   void OnEncounterEnd(game::field::FieldInstance& instance,
                       game::field::EncounterResult result) override;
+  void OnDefenseEnd(game::field::FieldInstance& instance,
+                    const game::field::InstanceDefenseEnded& defense) override;
   void OnStageEnter(game::field::FieldInstance& instance, user::User& user,
                     int32_t stage) override;
   void OnStageClear(game::field::FieldInstance& instance,

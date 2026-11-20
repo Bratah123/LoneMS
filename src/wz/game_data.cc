@@ -28,6 +28,7 @@
 #include "wz/level_up_incentive_info.h"
 #include "wz/mob_info.h"
 #include "wz/monster_book_info.h"
+#include "wz/monster_defense_info.h"
 #include "wz/npc_info.h"
 #include "wz/quest_info.h"
 #include "wz/reactor_info.h"
@@ -298,6 +299,13 @@ TimeGateInfo LoadTimeGateInfo(const WzPackage& etc_wz) {
   return info;
 }
 
+MonsterDefenseInfo LoadMonsterDefenseInfo(const FieldInfo& fields) {
+  MonsterDefenseInfo info = MonsterDefenseInfo::Load(fields);
+  util::LogInfo("[Wz] MonsterDefenseInfo: {} fields, {} schedules, {} spawns.",
+                info.field_count(), info.schedule_count(), info.spawn_count());
+  return info;
+}
+
 PQuestInfo LoadPQuestInfo(const WzPackage& quest_wz) {
   PQuestInfo info = PQuestInfo::Load(quest_wz);
   util::LogInfo("[Wz] PQuestInfo: {} party quests.", info.infos().size());
@@ -476,7 +484,8 @@ GameData::GameData(const WzConfig& config)
           LoadLevelUpIncentiveInfo(RequirePackage(packages_, "Etc.wz"))),
       effect_art_info_(LoadEffectArtInfo(packages_)),
       commerce_info_(LoadCommerceInfo(RequirePackage(packages_, "Etc.wz"),
-                                      RequirePackage(packages_, "Item.wz"))) {
+                                      RequirePackage(packages_, "Item.wz"))),
+      monster_defense_info_(LoadMonsterDefenseInfo(field_info_)) {
   g_game_data = this;
 }
 

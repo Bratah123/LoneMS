@@ -98,7 +98,7 @@ void PlanBuilder::Adjust(const ItemDelta delta) {
   } else if (delta.count < 0) {
     Remove(delta.item_id, -delta.count);
   } else if (delta.count > 0) {
-    Add(delta.item_id, delta.count, 0);
+    Add(delta.item_id, delta.count, delta.date_expire);
   }
 }
 

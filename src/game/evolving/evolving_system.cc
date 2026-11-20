@@ -469,7 +469,8 @@ std::optional<size_t> FirstInvalidCoreChange(
     const std::span<const inventory::ItemDelta> changes) {
   CoreInventoryPlan plan{.inventory = ReadInventory(records)};
   for (size_t i = 0; i < changes.size(); ++i) {
-    const auto [id, count] = changes[i];
+    const int32_t id = changes[i].item_id;
+    const int32_t count = changes[i].count;
     plan.size = 0;
     if (count == std::numeric_limits<int32_t>::min() ||
         !(count > 0 ? PlanCoreGain(plan, wz::CoreInfo::Get().Find(id), count)

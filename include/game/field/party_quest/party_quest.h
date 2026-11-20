@@ -126,6 +126,9 @@ struct PartyQuestDefinition {
   int32_t level_min = 1;
   // 0: no upper limit
   int32_t level_max = 0;
+  // partyQuest.levelMin / levelMax, over the PQuest.img band
+  std::optional<int32_t> script_level_min;
+  std::optional<int32_t> script_level_max;
   // The whole run's clock: partyQuest.timeLimit, else PQuest.img timeOut
   std::optional<std::chrono::seconds> time_limit;
   std::vector<PartyQuestStage> stages;

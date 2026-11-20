@@ -28,6 +28,7 @@
 #include "game/constants/elite_mob_constants.h"
 #include "game/constants/enchant_constants.h"
 #include "game/evolving/evolving_system.h"
+#include "game/field/defense/defense_game.h"
 #include "game/field/field.h"
 #include "game/field/field_data.h"
 #include "game/field/field_instance.h"
@@ -2778,6 +2779,40 @@ LONEMS_COMMAND("elite", kAdmin,
     context.Reply(
         "Boss {} in field {}, {} s left.", notice.template_id, notice.field_id,
         std::chrono::ceil<std::chrono::seconds>(notice.deadline - now).count());
+  }
+}
+
+LONEMS_COMMAND("defense", kAdmin, "wave <n> | life <n> | points <n>",
+               "Edits the Nett's Pyramid defense of your field.") {
+  const std::span<const std::string_view> args = context.args();
+  game::field::Field* field = context.user().field();
+  game::field::DefenseGame* defense =
+      field != nullptr ? field->defense() : nullptr;
+  if (defense == nullptr) {
+    context.Reply("This field has no defense game.");
+    return;
+  }
+  const std::optional<int32_t> value =
+      args.size() == 2 ? ParseNumber<int32_t>(args[1]) : std::nullopt;
+  if (!value) {
+    context.Reply("Usage: {}defense wave <n> | life <n> | points <n>",
+                  kCommandPrefix);
+    return;
+  }
+  const game::field::FieldClock::time_point now =
+      game::field::FieldClock::now();
+  bool done = false;
+  if (args[0] == "wave") {
+    done = defense->SetWave(*value, now);
+  } else if (args[0] == "life") {
+    done = defense->SetLife(*value, now);
+  } else if (args[0] == "points") {
+    done = defense->SetPoints(context.user(), *value);
+  }
+  if (done) {
+    context.Reply("Defense {} set to {}.", args[0], *value);
+  } else {
+    context.Reply("Defense {} {} was refused.", args[0], *value);
   }
 }
 

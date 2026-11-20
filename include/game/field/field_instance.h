@@ -124,11 +124,20 @@ struct InstanceEncounterEnded {
   EncounterResult result = EncounterResult::kCleared;
 };
 
+// A field's DefenseGame ended: the Obelisk held every wave or fell
+struct InstanceDefenseEnded {
+  int32_t field_id = 0;
+  bool cleared = false;
+  int32_t waves_cleared = 0;
+  int32_t life = 0;
+};
+
 // Queued by the instance's fields and handed to the owner in the field tick
 using FieldInstanceEvent =
     std::variant<InstanceUserEntered, InstanceUserLeft, InstanceMobDied,
                  InstanceTimerFired, InstanceEncounterEnded,
-                 InstanceReactorChanged, InstancePartyQuestRequest>;
+                 InstanceReactorChanged, InstancePartyQuestRequest,
+                 InstanceDefenseEnded>;
 
 enum class EncounterStartResult : uint8_t {
   kStarted,
@@ -163,6 +172,8 @@ class FieldInstanceOwner {
   virtual void OnTimer(FieldInstance& instance, std::string_view name) = 0;
   // Once per started encounter: its End, or kFailed when the instance closes
   virtual void OnEncounterEnd(FieldInstance& instance, EncounterResult result);
+  virtual void OnDefenseEnd(FieldInstance& instance,
+                            const InstanceDefenseEnded& defense);
   // Once, while the users are still inside
   virtual void OnEnd(FieldInstance& instance,
                      FieldInstanceEndReason reason) = 0;
@@ -300,6 +311,7 @@ class FieldInstance {
   void OnUserLeft(const user::User& user, int32_t field_id,
                   FieldClock::time_point now);
   void OnMobDied(const InstanceMobDied& mob);
+  void OnDefenseEnded(const InstanceDefenseEnded& defense);
   void OnReactorChanged(const InstanceReactorChanged& reactor);
   void DeliverEncounterReactorChange(const InstanceReactorChanged& reactor,
                                      FieldClock::time_point now);

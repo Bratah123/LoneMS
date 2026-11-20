@@ -62,6 +62,8 @@ enum class InventoryError : uint8_t {
 struct ItemDelta {
   int32_t item_id = 0;
   int32_t count = 0;
+  // A gain's expiry in Unix milliseconds, 0 for none
+  int64_t date_expire = 0;
 };
 
 inline constexpr size_t kMaxPlanRequests = 32;

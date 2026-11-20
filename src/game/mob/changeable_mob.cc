@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <format>
 #include <iterator>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -28,6 +29,11 @@ namespace {
 constexpr std::string_view kChangeableMobDataFile = "mob/changeable_mob.toml";
 constexpr std::string_view kChangeableMobNormalRows = "normal";
 constexpr std::string_view kChangeableMobBossRows = "boss";
+constexpr std::string_view kChangeableMobTypedRows = "typed";
+constexpr std::string_view kChangeableMobBossKind = "boss";
+constexpr std::string_view kChangeableMobNormalKind = "normal";
+constexpr size_t kMaxChangeableMobTyped = 64;
+constexpr int64_t kMaxChangeableMobRate = 100'000;
 // Mob.wz changeableMob_Type of the bosses that take the boss rows
 constexpr std::string_view kPartyQuestBossType = "partyQuestBoss";
 constexpr size_t kMaxChangeableMobRows = 64;
@@ -113,6 +119,113 @@ std::vector<ChangeableMobRow> ReadChangeableMobRows(
   return rows;
 }
 
+std::optional<ChangeableMobKind> ReadChangeableMobKind(
+    const toml::table& row, const std::string& where,
+    std::vector<std::string>& errors) {
+  const std::optional<std::string_view> kind =
+      row["kind"].value<std::string_view>();
+  if (kind == kChangeableMobNormalKind) {
+    return ChangeableMobKind::kNormal;
+  }
+  if (kind == kChangeableMobBossKind) {
+    return ChangeableMobKind::kPartyQuestBoss;
+  }
+  errors.push_back(std::format("{}:{}: kind must be normal or boss", where,
+                               row.source().begin.line));
+  return std::nullopt;
+}
+
+// [[typed]] is optional: a file without it scales every template untyped
+std::vector<ChangeableMobTypedRate> ReadChangeableMobTyped(
+    const toml::table& root, const std::string& where,
+    std::vector<std::string>& errors) {
+  std::vector<ChangeableMobTypedRate> typed;
+  const toml::array* list = root[kChangeableMobTypedRows].as_array();
+  if (list == nullptr) {
+    return typed;
+  }
+  for (const toml::node& node : *list) {
+    const toml::table* row = node.as_table();
+    const toml::array* types =
+        row != nullptr ? (*row)["types"].as_array() : nullptr;
+    if (types == nullptr) {
+      errors.push_back(
+          std::format("{}: a [[typed]] row needs a types list", where));
+      continue;
+    }
+    const std::optional<ChangeableMobKind> kind =
+        ReadChangeableMobKind(*row, where, errors);
+    const auto read = [&](const std::string_view field, const int64_t fallback,
+                          const int64_t max) {
+      if (!row->contains(field)) {
+        return static_cast<int32_t>(fallback);
+      }
+      return static_cast<int32_t>(
+          ReadChangeableMobInt(*row, field, 0, max, where, errors)
+              .value_or(fallback));
+    };
+    ChangeableMobTypedRate rate;
+    rate.kind = kind.value_or(ChangeableMobKind::kNormal);
+    rate.hp = read("hp", util::kPercent, kMaxChangeableMobRate);
+    rate.exp = read("exp", util::kPercent, kMaxChangeableMobRate);
+    rate.attack = read("attack", util::kPercent, kMaxChangeableMobRate);
+    rate.reference = read("reference", 0, std::numeric_limits<int32_t>::max());
+    if (rate.reference != 0 &&
+        wz::MobInfo::Get().GetMobTemplate(rate.reference) == nullptr) {
+      errors.push_back(std::format("{}:{}: reference {} is not a mob", where,
+                                   row->source().begin.line, rate.reference));
+    }
+    for (const toml::node& type : *types) {
+      const std::optional<std::string_view> name =
+          type.value<std::string_view>();
+      if (!name || name->empty()) {
+        errors.push_back(std::format("{}:{}: types must be strings", where,
+                                     row->source().begin.line));
+        continue;
+      }
+      if (typed.size() == kMaxChangeableMobTyped) {
+        errors.push_back(std::format("{}: at most {} typed names", where,
+                                     kMaxChangeableMobTyped));
+        return typed;
+      }
+      rate.type = std::string(*name);
+      typed.push_back(rate);
+    }
+  }
+  std::ranges::sort(typed, {}, &ChangeableMobTypedRate::type);
+  if (std::ranges::adjacent_find(typed, {}, &ChangeableMobTypedRate::type) !=
+      typed.end()) {
+    errors.push_back(
+        std::format("{}: a changeableMob_Type is typed twice", where));
+  }
+  return typed;
+}
+
+int64_t ScaleByRatio(const int64_t value, const int64_t numerator,
+                     const int64_t denominator) {
+  return denominator > 0 ? value * numerator / denominator : value;
+}
+
+void ApplyTypedRate(const ChangeableMobTypedRate& rate,
+                    const wz::MobTemplate& base, wz::MobScaledStats& stats) {
+  const wz::MobTemplate* reference =
+      rate.reference != 0 ? wz::MobInfo::Get().GetMobTemplate(rate.reference)
+                          : nullptr;
+  stats.max_hp = std::max<int64_t>(stats.max_hp * rate.hp / util::kPercent, 1);
+  int64_t exp = int64_t{stats.exp} * rate.exp / util::kPercent;
+  if (reference != nullptr) {
+    stats.max_hp = std::max<int64_t>(
+        ScaleByRatio(stats.max_hp, base.max_hp(), reference->max_hp()), 1);
+    exp = ScaleByRatio(exp, base.exp(), reference->exp());
+  }
+  stats.max_hp = std::min(stats.max_hp, kMaxChangeableMobHp);
+  stats.exp = util::ClampToInt32(exp);
+  stats.pa_damage = util::ClampToInt32(int64_t{stats.pa_damage} * rate.attack /
+                                       util::kPercent);
+  stats.ma_damage = util::ClampToInt32(int64_t{stats.ma_damage} * rate.attack /
+                                       util::kPercent);
+}
+
 }  // namespace
 
 ChangeableMobLoadResult ChangeableMobTable::Load(
@@ -132,6 +245,7 @@ ChangeableMobLoadResult ChangeableMobTable::Load(
                                         result.errors);
   table.boss_ =
       ReadChangeableMobRows(root, kChangeableMobBossRows, where, result.errors);
+  table.typed_ = ReadChangeableMobTyped(root, where, result.errors);
   if (result.errors.empty()) {
     result.row_count = table.normal_.size() + table.boss_.size();
     MutableChangeableMobTable() = std::move(table);
@@ -146,6 +260,13 @@ const ChangeableMobTable& ChangeableMobTable::Get() {
 std::span<const ChangeableMobRow> ChangeableMobTable::rows(
     const ChangeableMobKind kind) const {
   return kind == ChangeableMobKind::kPartyQuestBoss ? boss_ : normal_;
+}
+
+const ChangeableMobTypedRate* ChangeableMobTable::FindTyped(
+    const std::string_view type) const {
+  const auto found =
+      std::ranges::lower_bound(typed_, type, {}, &ChangeableMobTypedRate::type);
+  return found != typed_.end() && found->type == type ? &*found : nullptr;
 }
 
 const ChangeableMobRow* ChangeableMobTable::Find(const ChangeableMobKind kind,
@@ -183,15 +304,24 @@ std::shared_ptr<const wz::MobTemplate> ChangeableMobScaler::Scale(
   if (cached != cache_.end()) {
     return cached->second;
   }
-  const ChangeableMobKind kind = modifiers_.use_boss_flag && base.boss() != 0
-                                     ? ChangeableMobKind::kPartyQuestBoss
-                                     : ChangeableMobKindOf(base);
-  const ChangeableMobRow* row = ChangeableMobTable::Get().Find(kind, level_);
+  const ChangeableMobTable& table = ChangeableMobTable::Get();
+  const ChangeableMobTypedRate* typed =
+      table.FindTyped(base.changeable_mob_type());
+  ChangeableMobKind kind = modifiers_.use_boss_flag && base.boss() != 0
+                               ? ChangeableMobKind::kPartyQuestBoss
+                               : ChangeableMobKindOf(base);
+  if (typed != nullptr) {
+    kind = typed->kind;
+  }
+  const ChangeableMobRow* row = table.Find(kind, level_);
   if (row == nullptr) {
     return nullptr;
   }
   wz::MobScaledStats stats = row->stats;
   stats.level = level_;
+  if (typed != nullptr) {
+    ApplyTypedRate(*typed, base, stats);
+  }
   stats.max_hp += stats.max_hp * modifiers_.hp_rate / util::kPercent;
   const auto raise_attack = [this](const int32_t attack) {
     return util::ClampToInt32(

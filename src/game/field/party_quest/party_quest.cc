@@ -233,8 +233,10 @@ std::optional<std::string> CompletePartyQuestDefinition(
   definition.member_max =
       std::clamp(info->member_max, definition.member_min,
                  static_cast<int32_t>(world::party::kMaxPartyMembers));
-  definition.level_min = std::max(info->level_min, 1);
-  definition.level_max = std::max(info->level_max, 0);
+  definition.level_min =
+      definition.script_level_min.value_or(std::max(info->level_min, 1));
+  definition.level_max =
+      definition.script_level_max.value_or(std::max(info->level_max, 0));
   definition.daily_challenge = info->daily_challenge;
   if (!definition.time_limit && info->time_out > 0) {
     definition.time_limit = std::chrono::seconds(info->time_out);

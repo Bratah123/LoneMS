@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "game/constants/script_constants.h"
+#include "game/field/defense/defense_game.h"
 #include "game/field/field.h"
 #include "game/field/field_instance.h"
 #include "game/field/field_manager.h"
@@ -295,6 +296,39 @@ LONEMS_SCRIPT_METHOD(
 LONEMS_SCRIPT_METHOD(Instance, startEncounter, "(self) -> boolean") {
   return args.Return(Resolve(self, args).StartEncounter(FieldClock::now()) ==
                      game::field::EncounterStartResult::kStarted);
+}
+
+// Starts the fieldType 38 defense of an instanced field, once
+LONEMS_SCRIPT_METHOD(Instance, startDefense,
+                     "(self, fieldId: number) -> boolean") {
+  game::field::Field* field = Resolve(self, args).FindField(args.CheckInt(1));
+  game::field::DefenseGame* defense =
+      field != nullptr ? field->defense() : nullptr;
+  return args.Return(defense != nullptr && defense->Start(FieldClock::now()));
+}
+
+LONEMS_SCRIPT_METHOD(
+    Instance, defenseResult,
+    "(self, fieldId: number) -> { cleared: boolean, waves: number, life: "
+    "number }?") {
+  const game::field::Field* field =
+      Resolve(self, args).FindField(args.CheckInt(1));
+  const game::field::DefenseGame* defense =
+      field != nullptr ? field->defense() : nullptr;
+  if (defense == nullptr || !defense->outcome()) {
+    lua_pushnil(args.state());
+    return 1;
+  }
+  const game::field::DefenseOutcome& outcome = *defense->outcome();
+  lua_State* state = args.state();
+  lua_createtable(state, 0, 3);
+  lua_pushboolean(state, outcome.cleared ? 1 : 0);
+  lua_setfield(state, -2, "cleared");
+  lua_pushinteger(state, outcome.waves_cleared);
+  lua_setfield(state, -2, "waves");
+  lua_pushinteger(state, outcome.life);
+  lua_setfield(state, -2, "life");
+  return 1;
 }
 
 LONEMS_SCRIPT_PROPERTY(Instance, encounterRunning, "boolean") {

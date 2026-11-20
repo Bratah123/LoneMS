@@ -172,6 +172,10 @@ void FieldInstanceOwner::OnEncounterEnd(
     [[maybe_unused]] FieldInstance& instance,
     [[maybe_unused]] const EncounterResult result) {}
 
+void FieldInstanceOwner::OnDefenseEnd(
+    [[maybe_unused]] FieldInstance& instance,
+    [[maybe_unused]] const InstanceDefenseEnded& defense) {}
+
 void FieldInstanceOwner::OnStageEnter([[maybe_unused]] FieldInstance& instance,
                                       [[maybe_unused]] user::User& user,
                                       [[maybe_unused]] const int32_t stage) {}
@@ -882,6 +886,10 @@ void FieldInstance::OnUserLeft(const user::User& user, const int32_t field_id,
 
 void FieldInstance::OnMobDied(const InstanceMobDied& mob) { QueueEvent(mob); }
 
+void FieldInstance::OnDefenseEnded(const InstanceDefenseEnded& defense) {
+  QueueEvent(defense);
+}
+
 void FieldInstance::OnReactorChanged(const InstanceReactorChanged& reactor) {
   QueueEvent(reactor);
 }
@@ -1118,6 +1126,8 @@ void FieldInstance::CallOwner(const FieldInstanceEvent& event) {
           owner_->OnMobDie(*this, value);
         } else if constexpr (std::is_same_v<T, InstanceEncounterEnded>) {
           owner_->OnEncounterEnd(*this, value.result);
+        } else if constexpr (std::is_same_v<T, InstanceDefenseEnded>) {
+          owner_->OnDefenseEnd(*this, value);
         } else if constexpr (std::is_same_v<T, InstanceTimerFired>) {
           owner_->OnTimer(*this, value.name);
         } else if constexpr (std::is_same_v<T, InstanceReactorChanged>) {

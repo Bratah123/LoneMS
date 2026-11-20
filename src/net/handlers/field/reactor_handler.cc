@@ -64,4 +64,19 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kReactorClick) {
       field->OnReactorClick(client, object_id, game::field::FieldClock::now()));
 }
 
+// CReactorPool::CheckRectInMob 0xC1DDA0
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kReactorRectInMob) {
+  game::field::Field* field = client.field();
+  if (field == nullptr) {
+    return;
+  }
+  const game::field::ObjectId reactor_id = packet.Decode4();
+  const game::field::ObjectId mob_id = packet.Decode4();
+  if (packet.failed()) {
+    return;
+  }
+  field->OnReactorRectInMob(client, reactor_id, mob_id,
+                            game::field::FieldClock::now());
+}
+
 }  // namespace lonems::server

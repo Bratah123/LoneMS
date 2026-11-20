@@ -1328,12 +1328,28 @@ LONEMS_SCRIPT_METHOD(
 }
 
 LONEMS_SCRIPT_METHOD(User, exchange,
-                     "(self, items: { [number]: number }, meso: number?) -> "
-                     "boolean") {
+                     "(self, items: { [number]: number }, meso: number?, "
+                     "periodDays: number?) -> boolean") {
   ItemDeltas items{};
   const std::span<const user::ItemDelta> deltas =
       CheckItemDeltas(args, 1, items);
   const int64_t meso = args.IsNone(2) ? 0 : args.CheckInt64(2);
+  const int32_t days = args.OptInt(3, 0);
+  const int64_t now = util::NowUnixMillis();
+  constexpr int64_t kLastItemExpiry =
+      util::FileTimeToUnixMillis(std::numeric_limits<int64_t>::max());
+  if (days < 0 || days > (kLastItemExpiry - now) / util::kMillisPerDay) {
+    luaL_argerror(args.state(), args.stack_index(3),
+                  "periodDays is out of range");
+  }
+  if (days > 0) {
+    const int64_t date_expire = now + (days * util::kMillisPerDay);
+    for (user::ItemDelta& item : std::span(items).first(deltas.size())) {
+      if (item.count > 0) {
+        item.date_expire = date_expire;
+      }
+    }
+  }
   return args.Return(!ResolveUser(self, args.state())
                           .ExchangeItems(deltas, meso, true)
                           .has_value());

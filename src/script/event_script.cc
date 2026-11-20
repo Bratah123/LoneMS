@@ -154,6 +154,16 @@ void EventScriptOwner::OnEncounterEnd(
   Call(instance, "onEncounterEnd", nullptr, args);
 }
 
+void EventScriptOwner::OnDefenseEnd(
+    game::field::FieldInstance& instance,
+    const game::field::InstanceDefenseEnded& defense) {
+  const std::array<EventValue, 4> args{
+      int64_t{defense.field_id},
+      std::string_view(defense.cleared ? "cleared" : "failed"),
+      int64_t{defense.waves_cleared}, int64_t{defense.life}};
+  Call(instance, "onDefenseEnd", nullptr, args);
+}
+
 void EventScriptOwner::OnLivesGone(game::field::FieldInstance& instance) {
   if (script_.has_lives_gone_hook) {
     Call(instance, kEventLivesGoneHook, nullptr, {});

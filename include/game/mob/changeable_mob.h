@@ -7,6 +7,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -27,6 +28,17 @@ struct ChangeableMobRow {
   wz::MobScaledStats stats;
 };
 
+// A [[typed]] row: changeableMob_Type names on a percent of the level's row
+struct ChangeableMobTypedRate {
+  std::string type;
+  ChangeableMobKind kind = ChangeableMobKind::kNormal;
+  int32_t hp = 100;
+  int32_t exp = 100;
+  int32_t attack = 100;
+  // HP and EXP also scale by the template's own maxHP and exp against this
+  int32_t reference = 0;
+};
+
 struct ChangeableMobLoadResult {
   size_t row_count = 0;
   std::vector<std::string> errors;
@@ -44,11 +56,15 @@ class ChangeableMobTable {
                                              int32_t level) const;
   [[nodiscard]] std::span<const ChangeableMobRow> rows(
       ChangeableMobKind kind) const;
+  // The typed rate of a changeableMob_Type, null for an untyped template
+  [[nodiscard]] const ChangeableMobTypedRate* FindTyped(
+      std::string_view type) const;
 
  private:
   // Sorted by level
   std::vector<ChangeableMobRow> normal_;
   std::vector<ChangeableMobRow> boss_;
+  std::vector<ChangeableMobTypedRate> typed_;
 };
 
 [[nodiscard]] std::filesystem::path ChangeableMobPathFromEnvironment();

@@ -62,6 +62,7 @@ declare class Instance
     function closePortal(self, fieldId: number, name: string): boolean
     function createObstacleAtoms(self, fieldId: number, atoms: { { type: number, x: number, y: number, speed: number, speedFactor: number, radius: number, damagePercent: number, delay: number, distance: number, angle: number } }): ()
     function deaths(self, characterId: number): number
+    function defenseResult(self, fieldId: number): { cleared: boolean, waves: number, life: number }?
     function fail(self, reason: string?): boolean
     function field(self, fieldId: number): Field?
     function fieldEffect(self, fieldId: number, kind: string, path: string): ()
@@ -89,6 +90,7 @@ declare class Instance
     function setTimer(self, name: string, seconds: number): boolean
     function spawnMobs(self, fieldId: number, mobId: number, x: number, y: number, count: number?): { number }
     function spawnReactor(self, fieldId: number, templateId: number, x: number, y: number, flip: boolean?): number
+    function startDefense(self, fieldId: number): boolean
     function startEncounter(self): boolean
     function takeItem(self, characterId: number, itemId: number, count: number): number
     function warp(self, characterId: number, fieldId: number, portal: number?): ()
@@ -295,7 +297,7 @@ declare class User
     function enterDojang(self, mode: string): string?
     function enterMerchantUnionDock(self): string?
     function evolvePet(self, sn: string): boolean
-    function exchange(self, items: { [number]: number }, meso: number?): boolean
+    function exchange(self, items: { [number]: number }, meso: number?, periodDays: number?): boolean
     function expToLevel(self, level: number): number
     function fadeInOut(self, fadeInMs: number, holdMs: number, fadeOutMs: number, alpha: number): ()
     function familiarCount(self): number

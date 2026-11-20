@@ -74,6 +74,15 @@ enum class KeyDownAreaMove : uint8_t { kRight = 0, kNone = 1, kLeft = 2 };
 // CUser::OnUserHitByCounter 0x141CCA0 (LP 474): the counter a user took
 [[nodiscard]] OutPacket UserHitByCounter(uint32_t character_id, int32_t damage);
 
+struct PyramidLethalHit {
+  uint32_t mob_id = 0;
+  int32_t damage = 0;
+};
+
+// CUser::OnPyramidLethalAttack 0x1459160 (LP 475): Ra's Eye on each mob
+[[nodiscard]] OutPacket PyramidLethalAttack(
+    uint32_t character_id, std::span<const PyramidLethalHit> hits);
+
 // CUserRemote::OnGuildNameChanged 0x1572BC0 (LP 554): guild name, "" for none
 [[nodiscard]] OutPacket UserGuildNameChanged(uint32_t character_id,
                                              std::string_view guild_name);

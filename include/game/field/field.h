@@ -56,6 +56,8 @@
 
 namespace lonems::game::field {
 
+class DefenseGame;
+
 // What every field of one channel shares, owned by its FieldManager
 struct FieldChannel {
   uint8_t channel_id = 0;
@@ -204,6 +206,11 @@ class Field {
   // A null instance is the shared field
   Field(const wz::FieldTemplate& field_template, const FieldChannel& channel,
         FieldInstance* instance, FieldClock::time_point now);
+  ~Field();
+  Field(const Field&) = delete;
+  Field& operator=(const Field&) = delete;
+  Field(Field&&) = delete;
+  Field& operator=(Field&&) = delete;
 
   [[nodiscard]] int32_t field_id() const { return field_template_->field_id(); }
   [[nodiscard]] uint8_t channel_id() const { return channel_->channel_id; }
@@ -654,6 +661,12 @@ class Field {
   }
   // The channel's generator, or null when the channel has none
   [[nodiscard]] util::Rng* rng() const { return channel_->rng; }
+  // The fieldType 38 game of an instanced copy, null elsewhere
+  [[nodiscard]] DefenseGame* defense() const { return defense_.get(); }
+  void OnReactorRectInMob(const user::User& user, ObjectId reactor_id,
+                          ObjectId mob_id, FieldClock::time_point now);
+  void OnDefenseBuy(user::User& user, int32_t item_id,
+                    FieldClock::time_point now);
 
  private:
   // The field's own clock, else a shown instance time limit
@@ -864,6 +877,7 @@ class Field {
   const reward::FieldRewardModifiers* reward_modifiers_ = nullptr;
   DropPool drop_pool_;
   ReactorPool reactor_pool_;
+  std::unique_ptr<DefenseGame> defense_;
   FieldClock::time_point hazard_refusal_log_after_;
   SummonedPool summoned_pool_;
   FieldAttackObjPool field_attack_obj_pool_;

@@ -23,6 +23,7 @@
 #include "wz/mirror_dungeon_info.h"
 #include "wz/mob_info.h"
 #include "wz/monster_book_info.h"
+#include "wz/monster_defense_info.h"
 #include "wz/npc_info.h"
 #include "wz/p_quest_info.h"
 #include "wz/pet_info.h"
@@ -127,6 +128,9 @@ class GameData {
   [[nodiscard]] const CommerceInfo& commerce_info() const {
     return commerce_info_;
   }
+  [[nodiscard]] const MonsterDefenseInfo& monster_defense_info() const {
+    return monster_defense_info_;
+  }
 
  private:
   std::vector<std::unique_ptr<WzPackage>> packages_;
@@ -158,6 +162,7 @@ class GameData {
   LevelUpIncentiveInfo level_up_incentive_info_;
   EffectArtInfo effect_art_info_;
   CommerceInfo commerce_info_;
+  MonsterDefenseInfo monster_defense_info_;
 };
 
 }  // namespace lonems::wz

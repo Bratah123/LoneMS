@@ -361,6 +361,23 @@ std::optional<std::string> ReadPartyQuestTable(
     }
     definition.time_limit = std::chrono::seconds(*limit);
   }
+  const std::optional<int64_t> level_min =
+      PartyQuestInt(thread, quest, "levelMin");
+  const std::optional<int64_t> level_max =
+      PartyQuestInt(thread, quest, "levelMax");
+  if ((level_min &&
+       (*level_min < 1 || *level_min > game::constants::kMaxPartyQuestLevel)) ||
+      (level_max &&
+       (*level_max < 0 || *level_max > game::constants::kMaxPartyQuestLevel)) ||
+      (level_min && level_max && *level_max != 0 && *level_max < *level_min)) {
+    return "partyQuest.levelMin and levelMax must be levels, min <= max";
+  }
+  if (level_min) {
+    definition.script_level_min = static_cast<int32_t>(*level_min);
+  }
+  if (level_max) {
+    definition.script_level_max = static_cast<int32_t>(*level_max);
+  }
   definition.required_quest = static_cast<uint16_t>(
       PartyQuestInt(thread, quest, "requiredQuest").value_or(0));
   definition.clear_record = static_cast<uint16_t>(

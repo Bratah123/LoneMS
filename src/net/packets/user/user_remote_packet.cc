@@ -3,7 +3,10 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cstddef>
 #include <cstdint>
+#include <limits>
+#include <span>
 #include <string_view>
 #include <utility>
 
@@ -373,6 +376,20 @@ OutPacket UserHitByCounter(const uint32_t character_id, const int32_t damage) {
   OutPacket packet(opcode::Server::kUserHitByCounter);
   packet.Encode4(character_id);
   packet.Encode4(static_cast<uint32_t>(damage));
+  return packet;
+}
+
+OutPacket PyramidLethalAttack(const uint32_t character_id,
+                              const std::span<const PyramidLethalHit> hits) {
+  OutPacket packet(opcode::Server::kPyramidLethalAttack);
+  packet.Encode4(character_id);
+  const size_t count =
+      std::min<size_t>(hits.size(), std::numeric_limits<uint8_t>::max());
+  packet.Encode1(static_cast<uint8_t>(count));
+  for (const PyramidLethalHit& hit : hits.first(count)) {
+    packet.Encode4(hit.mob_id);
+    packet.Encode4(static_cast<uint32_t>(hit.damage));
+  }
   return packet;
 }
 
