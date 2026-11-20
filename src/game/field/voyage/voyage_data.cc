@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <format>
 #include <limits>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -41,6 +42,9 @@ constexpr int64_t kMaxVoyageStreamSeconds = 60;
 constexpr int64_t kMaxVoyageMobHp = int64_t{1} << 40;
 constexpr int64_t kMaxVoyageFreight = 100;
 constexpr int64_t kMaxVoyageSpawnCoordinate = 10000;
+constexpr size_t kMaxVoyageSpawnPoints = 16;
+
+using VoyageSpawnPoints = std::map<std::string, VoyageSpawnPoint, std::less<>>;
 
 struct VoyageDataHolder {
   std::mutex mutex;
@@ -101,8 +105,17 @@ class VoyageDataReader {
   std::vector<std::string> errors_;
 };
 
-std::optional<VoyageMobGroup> ReadVoyageMobGroup(VoyageDataReader& reader,
-                                                 const toml::table& table) {
+bool VoyageFloorBelow(const int32_t field_id, const int32_t x,
+                      const int32_t y) {
+  const wz::FieldTemplate* field_template =
+      wz::FieldInfo::Get().GetField(field_id);
+  return field_template != nullptr &&
+         GetFootholdUnderneath(*field_template, x, y).has_value();
+}
+
+std::optional<VoyageMobGroup> ReadVoyageMobGroup(
+    VoyageDataReader& reader, const toml::table& table,
+    const VoyageSpawnPoints& points, const int32_t sea_field) {
   const std::optional<int64_t> id =
       reader.Int(table, "id", 0, std::numeric_limits<int32_t>::max());
   const std::optional<int64_t> count = reader.Int(
@@ -118,7 +131,25 @@ std::optional<VoyageMobGroup> ReadVoyageMobGroup(VoyageDataReader& reader,
   }
   VoyageMobGroup group{.template_id = static_cast<int32_t>(*id),
                        .count = static_cast<int32_t>(*count),
-                       .hp_override = nullptr};
+                       .hp_override = nullptr,
+                       .spawn_point = std::nullopt};
+  if (table.contains("at")) {
+    const std::optional<std::string_view> name =
+        table["at"].value_exact<std::string_view>();
+    const auto found =
+        name ? points.find(*name) : VoyageSpawnPoints::const_iterator{};
+    if (!name || found == points.end()) {
+      reader.Error(table, "at must name a [spawn.points] entry");
+      return std::nullopt;
+    }
+    if (!VoyageFloorBelow(sea_field, found->second.x, found->second.y)) {
+      reader.Error(table, std::format("spawn point {} has no floor below it "
+                                      "in field {}",
+                                      *name, sea_field));
+      return std::nullopt;
+    }
+    group.spawn_point = found->second;
+  }
   if (table.contains("hp")) {
     const std::optional<int64_t> hp =
         reader.Int(table, "hp", 1, kMaxVoyageMobHp);
@@ -135,7 +166,8 @@ std::optional<VoyageMobGroup> ReadVoyageMobGroup(VoyageDataReader& reader,
 }
 
 bool ReadVoyageWaves(VoyageDataReader& reader, const toml::table& route_table,
-                     const size_t max_live_mobs, VoyageRouteData& route) {
+                     const VoyageData& data, const VoyageSpawnPoints& points,
+                     const int32_t sea_field, VoyageRouteData& route) {
   const toml::array* waves = route_table["waves"].as_array();
   if (waves == nullptr || waves->empty()) {
     reader.Error(route_table, "waves = [...] needs at least one wave");
@@ -155,7 +187,7 @@ bool ReadVoyageWaves(VoyageDataReader& reader, const toml::table& route_table,
             ? reader.Int(*table, "repeat", 1, kMaxVoyageWaveRepeat).value_or(1)
             : 1;
     VoyageWave wave;
-    wave.boss = reader.Flag(*table, "boss");
+    wave.halt = reader.Flag(*table, "halt");
     wave.stream = reader.Flag(*table, "stream");
     const toml::array* mobs = (*table)["mobs"].as_array();
     if (mobs == nullptr || mobs->empty() ||
@@ -171,14 +203,14 @@ bool ReadVoyageWaves(VoyageDataReader& reader, const toml::table& route_table,
         continue;
       }
       if (std::optional<VoyageMobGroup> group =
-              ReadVoyageMobGroup(reader, *mob_table)) {
+              ReadVoyageMobGroup(reader, *mob_table, points, sea_field)) {
         wave.mob_count += group->count;
         wave.groups.push_back(std::move(*group));
       }
     }
-    if (std::cmp_greater(wave.mob_count, max_live_mobs)) {
-      reader.Error(*table,
-                   std::format("a wave spawns at most {} mobs", max_live_mobs));
+    if (std::cmp_greater(wave.mob_count, data.max_live_mobs())) {
+      reader.Error(*table, std::format("a wave spawns at most {} mobs",
+                                       data.max_live_mobs()));
     }
     if (!seconds || reader.errors().size() != errors_before) {
       continue;
@@ -218,16 +250,44 @@ void SplitVoyageSailing(VoyageDataReader& reader, const toml::table& table,
 }
 
 bool VoyageSpawnAreaFits(const VoyageSpawnArea& area, const int32_t field_id) {
-  const wz::FieldTemplate* field_template =
-      wz::FieldInfo::Get().GetField(field_id);
-  if (field_template == nullptr) {
-    return false;
-  }
   const int32_t middle = area.left + ((area.right - area.left) / 2);
   return std::ranges::all_of(
-      std::array{area.left, middle, area.right}, [&](const int32_t x) {
-        return GetFootholdUnderneath(*field_template, x, area.top).has_value();
-      });
+      std::array{area.left, middle, area.right},
+      [&](const int32_t x) { return VoyageFloorBelow(field_id, x, area.top); });
+}
+
+VoyageSpawnPoints ReadVoyageSpawnPoints(VoyageDataReader& reader,
+                                        const toml::table& root) {
+  VoyageSpawnPoints points;
+  const toml::node_view<const toml::node> node = root["spawn"]["points"];
+  if (!node) {
+    return points;
+  }
+  const toml::table* table = node.as_table();
+  if (table == nullptr || table->size() > kMaxVoyageSpawnPoints) {
+    reader.Error(
+        std::format("[spawn.points] must be a table of at most {} "
+                    "{{ x, y }} points",
+                    kMaxVoyageSpawnPoints));
+    return points;
+  }
+  for (const auto& [key, value] : *table) {
+    const toml::table* point = value.as_table();
+    if (point == nullptr) {
+      reader.Error(value, "a spawn point must be { x = ..., y = ... }");
+      continue;
+    }
+    const std::optional<int64_t> x = reader.Int(
+        *point, "x", -kMaxVoyageSpawnCoordinate, kMaxVoyageSpawnCoordinate);
+    const std::optional<int64_t> y = reader.Int(
+        *point, "y", -kMaxVoyageSpawnCoordinate, kMaxVoyageSpawnCoordinate);
+    if (x && y) {
+      points.emplace(std::string(key.str()),
+                     VoyageSpawnPoint{.x = static_cast<int32_t>(*x),
+                                      .y = static_cast<int32_t>(*y)});
+    }
+  }
+  return points;
 }
 
 std::optional<VoyageSpawnArea> ReadVoyageSpawnArea(VoyageDataReader& reader,
@@ -258,7 +318,7 @@ std::optional<VoyageSpawnArea> ReadVoyageSpawnArea(VoyageDataReader& reader,
 
 void ReadVoyageRoutes(VoyageDataReader& reader, const toml::table& root,
                       const std::string_view key, const bool merchant_union,
-                      const VoyageData& data,
+                      const VoyageData& data, const VoyageSpawnPoints& points,
                       std::vector<VoyageRouteData>& routes) {
   const toml::array* list = root[key].as_array();
   if (list == nullptr) {
@@ -305,7 +365,7 @@ void ReadVoyageRoutes(VoyageDataReader& reader, const toml::table& root,
           *table,
           std::format("[spawn] has no floor below it in field {}", sea_field));
     }
-    if (!ReadVoyageWaves(reader, *table, data.max_live_mobs(), route)) {
+    if (!ReadVoyageWaves(reader, *table, data, points, sea_field, route)) {
       continue;
     }
     SplitVoyageSailing(reader, *table, *local, route);
@@ -347,8 +407,9 @@ VoyageLoadResult VoyageData::Load(const std::filesystem::path& path) {
           ReadVoyageSpawnArea(reader, root)) {
     data->spawn_area_ = *area;
   }
-  ReadVoyageRoutes(reader, root, "solo", false, *data, data->solo_);
-  ReadVoyageRoutes(reader, root, "merchant_union", true, *data,
+  const VoyageSpawnPoints points = ReadVoyageSpawnPoints(reader, root);
+  ReadVoyageRoutes(reader, root, "solo", false, *data, points, data->solo_);
+  ReadVoyageRoutes(reader, root, "merchant_union", true, *data, points,
                    data->merchant_union_);
   for (const constants::VoyageRoute& solo : constants::kSoloVoyageRoutes) {
     if (data->FindSolo(solo.destination) == nullptr) {

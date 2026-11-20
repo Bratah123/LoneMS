@@ -417,7 +417,7 @@ class VoyageRun final : public FieldInstanceOwner {
       progress.wave = voyage_packets::VoyageWaveClock{
           .elapsed_ms = VoyageWireMillis(now - wave_started_),
           .limit_ms = VoyageWireMillis(CurrentWave().limit),
-          .kind = CurrentWave().boss ? voyage_packets::VoyageWaveKind::kHalted
+          .kind = CurrentWave().halt ? voyage_packets::VoyageWaveKind::kHalted
                                      : voyage_packets::VoyageWaveKind::kSlowed};
     }
     return progress;
@@ -485,7 +485,7 @@ class VoyageRun final : public FieldInstanceOwner {
     Broadcast(instance,
               voyage_packets::VoyageWaveStart(
                   VoyageWireMillis(wave.limit),
-                  wave.boss ? voyage_packets::VoyageWaveKind::kHalted
+                  wave.halt ? voyage_packets::VoyageWaveKind::kHalted
                             : voyage_packets::VoyageWaveKind::kSlowed));
     util::LogDebug("[Voyage] instance {}: wave {} of {}, {} mobs",
                    instance.id(), next_wave_, order_.size(), spawned);
@@ -532,13 +532,18 @@ class VoyageRun final : public FieldInstanceOwner {
                                          const VoyageMobGroup& group) const {
     const VoyageSpawnArea& area = data_->spawn_area();
     util::Rng* rng = instance.rng();
-    const int32_t x = rng != nullptr ? rng->NextInt(area.left, area.right)
-                                     : (area.left + area.right) / 2;
+    int32_t x = rng != nullptr ? rng->NextInt(area.left, area.right)
+                               : (area.left + area.right) / 2;
+    int32_t y = area.top;
+    if (group.spawn_point) {
+      x = group.spawn_point->x;
+      y = group.spawn_point->y;
+    }
     if (group.hp_override == nullptr) {
-      return field.SpawnMob(group.template_id, x, area.top);
+      return field.SpawnMob(group.template_id, x, y);
     }
     const std::optional<FootholdPoint> floor =
-        GetFootholdUnderneath(field.field_template(), x, area.top);
+        GetFootholdUnderneath(field.field_template(), x, y);
     if (!floor || field.mob_pool().size() >= kMaxSpawnedMobsPerField ||
         !std::in_range<int16_t>(x) || !std::in_range<int16_t>(floor->y) ||
         !std::in_range<int16_t>(floor->foothold)) {

@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -14,17 +15,26 @@
 
 namespace lonems::game::field {
 
+// A mob falls from here to the first foothold below, whose layer draws it
+struct VoyageSpawnPoint {
+  int32_t x = 0;
+  int32_t y = 0;
+};
+
 struct VoyageMobGroup {
   int32_t template_id = 0;
   int32_t count = 0;
   // The reef runners' max HP. Null: the WZ or changeable mob stats
   std::shared_ptr<const wz::MobTemplate> hp_override;
+  // Null: a random spot of the deck spawn area
+  std::optional<VoyageSpawnPoint> spawn_point;
 };
 
 struct VoyageWave {
   std::vector<VoyageMobGroup> groups;
   std::chrono::milliseconds limit{};
-  bool boss = false;
+  // Stops the ship (LP 1017/7 kind 1) while a reef runner or a boss is out
+  bool halt = false;
   // Spawns its groups again every stream interval and never ends early
   bool stream = false;
   int32_t mob_count = 0;
