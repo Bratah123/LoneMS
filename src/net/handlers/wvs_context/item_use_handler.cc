@@ -184,12 +184,18 @@ void UseAvatarMegaphone(ChannelServer& server, user::User& client,
     text.append(line);
   }
   const bool whisper_icon = packet.Decode1() != 0;
-  const std::string_view refused =
-      packet.failed() ? "truncated"
-      : !chat::IsValidSpeakerText(text, chat::kAvatarMegaphoneMaxLength)
-          ? "bad text"
-      : !client.HasSpeakerItem(position, item_id) ? "no item at the position"
-                                                  : "";
+  const std::string_view refused = [&] -> std::string_view {
+    if (packet.failed()) {
+      return "truncated";
+    }
+    if (!chat::IsValidSpeakerText(text, chat::kAvatarMegaphoneMaxLength)) {
+      return "bad text";
+    }
+    if (!client.HasSpeakerItem(position, item_id)) {
+      return "no item at the position";
+    }
+    return {};
+  }();
   if (!refused.empty()) {
     util::LogDebug("[Megaphone] {} avatar megaphone {} refused: {}",
                    client.character_id(), item_id, refused);
@@ -472,6 +478,7 @@ LONEMS_PACKET_HANDLER(ChannelServer,
     if (packet.failed()) {
       util::LogDebug("[Item] {} CP 172 weather truncated",
                      client.character_id());
+      client.ApplyInventoryChange({}, true);
       return;
     }
     client.OnWeatherItemUse(position, item_id, message,

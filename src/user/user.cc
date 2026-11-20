@@ -31,13 +31,13 @@
 #include "game/character/new_character.h"
 #include "game/character/non_combat_stat.h"
 #include "game/character/timed_record.h"
+#include "game/chat/chat.h"
 #include "game/combat/active_skill_consume.h"
 #include "game/combat/add_attack.h"
 #include "game/combat/attack_handler.h"
 #include "game/combat/calc_damage/attack_post_step.h"
 #include "game/combat/calc_damage/calc_damage.h"
 #include "game/combat/calc_damage/calc_damage_summon.h"
-#include "game/chat/chat.h"
 #include "game/combat/combat.h"
 #include "game/companion/companion.h"
 #include "game/constants/anti_macro_constants.h"
@@ -4089,7 +4089,7 @@ void KillOnLapidificationExpiry(User& user, const LapidificationState& ended,
   field->ForceUserDeath(user, game::constants::kSetDeadPlainEffect, now);
 }
 
-}
+}  // namespace
 
 void User::SetTemporaryStat(
     const std::span<const game::stat::TemporaryStatEntry> stats) {
@@ -6230,9 +6230,9 @@ void User::OnWeatherItemUse(const int16_t position, const int32_t item_id,
                             const std::chrono::steady_clock::time_point now) {
   namespace constants = game::constants;
   const int64_t now_unix_millis = util::NowUnixMillis();
-  const auto change = game::inventory::PlanRemoveAt(
-      *character_data_, InventoryType::kCash, position, item_id, 1,
-      now_unix_millis);
+  const auto change =
+      game::inventory::PlanRemoveAt(*character_data_, InventoryType::kCash,
+                                    position, item_id, 1, now_unix_millis);
   const std::string_view refusal = [&] -> std::string_view {
     if (field_ == nullptr || dead()) {
       return "dead or in no field";
@@ -6252,8 +6252,8 @@ void User::OnWeatherItemUse(const int16_t position, const int32_t item_id,
     if (account().IsChatBlocked(now_unix_millis)) {
       return "chat blocked";
     }
-    if (!game::chat::IsValidSpeakerText(
-            message, game::chat::kWeatherMessageMaxLength)) {
+    if (!game::chat::IsValidSpeakerText(message,
+                                        game::chat::kWeatherMessageMaxLength)) {
       return "bad message";
     }
     return {};
@@ -6264,9 +6264,8 @@ void User::OnWeatherItemUse(const int16_t position, const int32_t item_id,
     return;
   }
   ApplyInventoryChange(*change, true);
-  field_->StartCashWeather(item_id,
-                           character_data_->character_stat().character_name,
-                           message, now);
+  field_->StartCashWeather(
+      item_id, character_data_->character_stat().character_name, message, now);
 }
 
 void User::OnADBoardClose() {

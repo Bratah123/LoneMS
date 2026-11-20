@@ -20,7 +20,7 @@ refundable = true
 on_sale = true
 
 # ------------------------------------------------------------
-# Pet > Pets (19)
+# Pet > Pets (68)
 # ------------------------------------------------------------
 [[sub]]
 name = "Pets"
@@ -44,10 +44,59 @@ commodity = [
   { sn = 10001054, item = 5000023, price = 6600, priority = 80, class = 0, refundable = false },  # Penguin
   { sn = 10001056, item = 5000024, price = 10600, priority = 80, class = 0, refundable = false },  # Jr. Balrog
   { sn = 10001191, item = 5000026, price = 10600, priority = 80, class = 0, refundable = false },  # Sun Wu Kong
+  { sn = 10001975, item = 5000002, price = 8400, priority = 80, pb_point = 30, pb_gift = 30, class = 0, refundable = false },  # Pink Bunny
+  { sn = 10002117, item = 5000083, price = 7500, priority = 80, pb_point = 30, pb_gift = 30, class = 0, refundable = false },  # Persian Cat
+  { sn = 10002190, item = 5000084, price = 10600, priority = 80, pb_point = 30, pb_gift = 30, class = 0, refundable = false },  # Esel
+  { sn = 10002221, item = 5000089, price = 11700, priority = 80, pb_point = 30, pb_gift = 30, class = 0, refundable = false },  # Tiel
+  { sn = 10002250, item = 5000090, price = 8700, priority = 80, pb_point = 30, pb_gift = 30, class = 0, refundable = false },  # Galiel
+  { sn = 10002294, item = 5000091, price = 8400, priority = 80, pb_point = 30, pb_gift = 30, class = 0, refundable = false },  # Esel
+  { sn = 10002295, item = 5000092, price = 9600, priority = 80, pb_point = 30, pb_gift = 30, class = 0, refundable = false },  # Tiel
+  { sn = 10002296, item = 5000093, price = 8700, priority = 80, pb_point = 30, pb_gift = 30, class = 0, refundable = false },  # Galiel
+  { sn = 10002383, item = 5000201, price = 14400, priority = 80, pb_point = 30, pb_gift = 30, class = 0, refundable = false },  # Pink Bean
+  { sn = 10002415, item = 5000202, price = 10600, priority = 80, pb_point = 30, pb_gift = 30, class = 0, refundable = false },  # Corgi Pup
+  { sn = 10002422, item = 5000206, price = 9600, priority = 80, pb_point = 30, pb_gift = 30, class = 4, refundable = false },  # Fennec Fox
+  { sn = 10002438, item = 5000211, price = 14400, priority = 80, pb_point = 30, pb_gift = 30, class = 4, refundable = false },  # Pirate Parrot
+  { sn = 10002442, item = 5000210, price = 8700, priority = 80, pb_point = 30, pb_gift = 30, class = 4, refundable = false },  # Penguin
+  { sn = 10002561, item = 5000215, price = 14400, priority = 80, pb_point = 30, pb_gift = 30, class = 4, refundable = false },  # Chunky 
+  { sn = 10002568, item = 5000216, price = 6600, priority = 80, pb_point = 30, pb_gift = 30, class = 4, refundable = false },  # Brown Burro
+  { sn = 10002631, item = 5000221, price = 14400, priority = 80, pb_point = 30, pb_gift = 30, class = 4, refundable = false },  # Harp Seal
+  { sn = 10002649, item = 5000225, price = 8700, priority = 80, pb_point = 30, pb_gift = 30, class = 4, refundable = false },  # Puffram
+  { sn = 10002708, item = 5000228, price = 6600, priority = 80, pb_point = 30, pb_gift = 30, class = 4, refundable = false },  # Demon Metus
+  { sn = 10002709, item = 5000229, price = 10600, priority = 80, pb_point = 30, pb_gift = 30, class = 4, refundable = false },  # Demon Mors
+  { sn = 10002710, item = 5000230, price = 9600, priority = 80, pb_point = 30, pb_gift = 30, class = 4, refundable = false },  # Demon Invidia
+  { sn = 10002815, item = 5000237, price = 8700, priority = 80, pb_point = 30, pb_gift = 30, class = 4, refundable = false },  # Starwing
+  { sn = 10002862, item = 5000239, price = 6600, priority = 80, pb_point = 30, pb_gift = 30, class = 0, refundable = false },  # Shark
+  { sn = 10002890, item = 5000240, price = 10600, priority = 80, pb_point = 30, pb_gift = 30, class = 4, refundable = false },  # Pink Bean
+  { sn = 10002929, item = 5000243, price = 6000, priority = 80, pb_point = 30, pb_gift = 30, class = 8, refundable = false },  # Pink Dragon
+  { sn = 10002930, item = 5000244, price = 7500, priority = 80, pb_point = 30, pb_gift = 30, class = 8, refundable = false },  # Ice Dragon
+  { sn = 10002931, item = 5000245, price = 7500, priority = 80, pb_point = 30, pb_gift = 30, class = 8, refundable = false },  # Red Dragon
+  { sn = 10002992, item = 5000152, price = 6000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Miracle Cat
+  { sn = 10003276, item = 5000293, price = 9600, priority = 100, pb_point = 30, pb_gift = 30, class = 4, refundable = false },  # Roo-A
+  { sn = 10003277, item = 5000294, price = 9600, priority = 100, pb_point = 30, pb_gift = 30, class = 4, refundable = false },  # Roo-B
+  { sn = 10003278, item = 5000295, price = 14400, priority = 100, pb_point = 30, pb_gift = 30, class = 4, refundable = false },  # Roo-C
+  { sn = 60000026, item = 5000021, price = 6600, pb_cash = 0, refundable = false },  # Monkey
+  { sn = 60000093, item = 5000249, price = 6000, priority = 90, pb_point = 30, pb_gift = 30, class = 0, refundable = false },  # Fluffy Teddy
+  { sn = 60000094, item = 5000250, price = 6000, priority = 90, pb_point = 30, pb_gift = 30, class = 0, refundable = false },  # Cutie Teddy
+  { sn = 60000095, item = 5000251, price = 11700, priority = 90, pb_point = 30, pb_gift = 30, class = 0, refundable = false },  # Puffy Teddy
+  { sn = 60000102, item = 5000256, price = 11700, priority = 90, pb_point = 30, pb_gift = 30, class = 0, refundable = false },  # Pumpkin Jack
+  { sn = 60000103, item = 5000257, price = 9600, priority = 90, pb_point = 30, pb_gift = 30, class = 0, refundable = false },  # Pumpkin Zack
+  { sn = 60000104, item = 5000258, price = 14400, priority = 90, pb_point = 30, pb_gift = 30, class = 0, refundable = false },  # Pumpkin Mack
+  { sn = 60000111, item = 5000271, price = 14400, priority = 90, pb_point = 30, pb_gift = 30, class = 0, refundable = false },  # Frumpy Koala
+  { sn = 60000112, item = 5000272, price = 6600, priority = 90, pb_point = 30, pb_gift = 30, class = 0, refundable = false },  # Grumpy Koala
+  { sn = 60000113, item = 5000273, price = 9800, priority = 90, pb_point = 30, pb_gift = 30, class = 0, refundable = false },  # Nerdy Koala
+  { sn = 60000120, item = 5000275, price = 7500, priority = 90, pb_point = 30, pb_gift = 30, class = 0, refundable = false },  # Chippermunk
+  { sn = 60000121, item = 5000276, price = 8400, priority = 90, pb_point = 30, pb_gift = 30, class = 0, refundable = false },  # Chipmunch
+  { sn = 60000122, item = 5000277, price = 7500, priority = 90, pb_point = 30, pb_gift = 30, class = 0, refundable = false },  # Chubmunk
+  { sn = 60000129, item = 5000281, price = 6000, priority = 50, pb_point = 30, pb_gift = 30, class = 0, refundable = false },  # Vile Metus
+  { sn = 60000130, item = 5000282, price = 7500, priority = 50, pb_point = 30, pb_gift = 30, class = 0, refundable = false },  # Dire Mors
+  { sn = 60000131, item = 5000283, price = 8400, priority = 50, pb_point = 30, pb_gift = 30, class = 0, refundable = false },  # Wild Invidia
+  { sn = 60000138, item = 5000290, price = 8700, priority = 50, pb_point = 30, pb_gift = 30, class = 0, refundable = false },  # Honey Angel
+  { sn = 60000139, item = 5000291, price = 8700, priority = 50, pb_point = 30, pb_gift = 30, class = 0, refundable = false },  # Lime Angel
+  { sn = 60000140, item = 5000292, price = 9600, priority = 50, pb_point = 30, pb_gift = 30, class = 0, refundable = false },  # Peach Angel
 ]
 
 # ------------------------------------------------------------
-# Pet > Pet Appearance (35)
+# Pet > Pet Appearance (84)
 # ------------------------------------------------------------
 [[sub]]
 name = "Pet Appearance"
@@ -87,6 +136,55 @@ commodity = [
   { sn = 10001214, item = 1802042, price = 6800, priority = 80, class = 0 },  # Baby Turkey Carriage
   { sn = 10001371, item = 1802045, price = 7400, priority = 80, class = 0 },  # Jr. Reaper's Guitar 
   { sn = 10001546, item = 1802054, price = 6300, priority = 80, class = 2 },  # Kino's Green Mushroom Hat
+  { sn = 10001822, item = 1802039, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Golden Pig Lucky Sack
+  { sn = 10001889, item = 1802065, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Baby Tiger Wings
+  { sn = 10001968, item = 1802067, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Scuba Mask
+  { sn = 10001977, item = 1802068, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Gas Mask
+  { sn = 10002119, item = 1802072, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Caught Fish
+  { sn = 10002189, item = 1802078, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Esel's Coronet
+  { sn = 10002220, item = 1802080, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Tiel's Tiara
+  { sn = 10002249, item = 1802081, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Galiel's Angel Star
+  { sn = 10002384, item = 1802338, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pink Bean's Headset
+  { sn = 10002418, item = 1802339, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Blue Birdy
+  { sn = 10002423, item = 1802343, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Starry Muffler
+  { sn = 10002439, item = 1802344, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Parrot Admiral Hat
+  { sn = 10002443, item = 1802345, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Penguin Earmuff Set
+  { sn = 10002500, item = 1802350, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Caught Fish
+  { sn = 10002522, item = 1802351, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Chroma Bean's Headset
+  { sn = 10002562, item = 1802352, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Bandit Goggles
+  { sn = 10002569, item = 1802353, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Sanchito's Carrot
+  { sn = 10002632, item = 1802365, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Harp Seal Hat
+  { sn = 10002654, item = 1802366, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Puffram's Golden Horn
+  { sn = 10002714, item = 1802369, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Tiny Fright
+  { sn = 10002715, item = 1802370, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Tiny Sadness
+  { sn = 10002716, item = 1802371, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Tiny Envy
+  { sn = 10002816, item = 1802375, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Starwing's Star Trail
+  { sn = 10002867, item = 1802378, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Shark's Mini Tube
+  { sn = 10002935, item = 1802380, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 8 },  # Blue Light Ring
+  { sn = 10002936, item = 1802381, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 8 },  # Golden Light Ring
+  { sn = 10002937, item = 1802382, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 8 },  # Purple Light Ring
+  { sn = 10003282, item = 1802427, price = 4700, priority = 100, pb_point = 30, pb_gift = 30, class = 4 },  # Roo-A Baby Bonnet
+  { sn = 10003283, item = 1802428, price = 7400, priority = 100, pb_point = 30, pb_gift = 30, class = 4 },  # Roo-B Baby Bonnet
+  { sn = 10003284, item = 1802429, price = 4700, priority = 100, pb_point = 30, pb_gift = 30, class = 4 },  # Roo-C Baby Bonnet
+  { sn = 60100003, item = 1802003, price = 3200, priority = 7, pb_point = 30, pb_gift = 30 },  # Black Hat
+  { sn = 60100006, item = 1802006, price = 4700, priority = 32, pb_point = 30, pb_gift = 30 },  # Blue Top Hat
+  { sn = 60100007, item = 1802007, price = 4300, priority = 30, pb_point = 30, pb_gift = 30 },  # Red Top Hat
+  { sn = 60100051, item = 1802047, price = 5600, priority = 38, pb_point = 30, pb_gift = 30 },  # Porcupine Sunglasses
+  { sn = 60100086, item = 1802384, price = 6300, priority = 100, pb_point = 30, pb_gift = 30, class = 0 },  # Fluffy Teddy's Bunny Ears
+  { sn = 60100087, item = 1802385, price = 3200, priority = 100, pb_point = 30, pb_gift = 30, class = 0 },  # Cutie Teddy's Baby Bonnet
+  { sn = 60100088, item = 1802386, price = 6300, priority = 100, pb_point = 30, pb_gift = 30, class = 0 },  # Puffy Teddy's Crown
+  { sn = 60100089, item = 1802389, price = 3700, priority = 100, pb_point = 30, pb_gift = 30, class = 0 },  # Pumpkin Jack's Magic Lantern
+  { sn = 60100090, item = 1802390, price = 2700, priority = 100, pb_point = 30, pb_gift = 30, class = 0 },  # Pumpkin Zack's Magic Lantern
+  { sn = 60100091, item = 1802391, price = 7400, priority = 100, pb_point = 30, pb_gift = 30, class = 0 },  # Pumpkin Mack's Magic Lantern
+  { sn = 60100092, item = 1802394, price = 5600, priority = 100, bonus = 1, class = 0, pb_cash = 0 },  # Baby Frumpy Koala
+  { sn = 60100093, item = 1802395, price = 3700, priority = 100, bonus = 1, class = 0, pb_cash = 0 },  # Baby Grumpy Koala
+  { sn = 60100094, item = 1802396, price = 2700, priority = 100, bonus = 1, class = 0, pb_cash = 0 },  # Baby Nerdy Koala
+  { sn = 60100095, item = 1802418, price = 4700, priority = 90, pb_point = 30, pb_gift = 30, class = 0 },  # Chippermunk's Acorn 
+  { sn = 60100096, item = 1802419, price = 4700, priority = 90, pb_point = 30, pb_gift = 30, class = 0 },  # Chipmunch's Acorn
+  { sn = 60100097, item = 1802420, price = 2700, priority = 90, pb_point = 30, pb_gift = 30, class = 0 },  # Chubmunk's Acorn
+  { sn = 60100101, item = 1802424, price = 5000, priority = 50, pb_point = 30, pb_gift = 30, class = 0 },  # Honey Halo
+  { sn = 60100102, item = 1802425, price = 5600, priority = 50, pb_point = 30, pb_gift = 30, class = 0 },  # Lime Halo
+  { sn = 60100103, item = 1802426, price = 6300, priority = 50, pb_point = 30, pb_gift = 30, class = 0 },  # Peach Halo
 ]
 
 # ------------------------------------------------------------
@@ -111,11 +209,115 @@ commodity = [
 ]
 
 # ------------------------------------------------------------
-# Pet > Pet Food (0)
+# Pet > Pet Food (104)
 # ------------------------------------------------------------
 [[sub]]
 name = "Pet Food"
 commodity = [
+  { sn = 10000966, item = 5240000, price = 500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Monkey Banana
+  { sn = 10000967, item = 5240001, price = 500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Micro-Chips
+  { sn = 10000968, item = 5240002, price = 500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Dog Bone
+  { sn = 10000969, item = 5240003, price = 500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Bamboo
+  { sn = 10000970, item = 5240004, price = 500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Porgy
+  { sn = 10000971, item = 5240005, price = 500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Clover
+  { sn = 10000972, item = 5240006, price = 500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Red Meat
+  { sn = 10000973, item = 5240007, price = 500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Frozen Fruits
+  { sn = 10000974, item = 5240000, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Monkey Banana
+  { sn = 10000975, item = 5240001, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Micro-Chips
+  { sn = 10000976, item = 5240002, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Dog Bone
+  { sn = 10000977, item = 5240003, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Bamboo
+  { sn = 10000978, item = 5240004, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Porgy
+  { sn = 10000979, item = 5240005, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Clover
+  { sn = 10000980, item = 5240006, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Red Meat
+  { sn = 10000981, item = 5240007, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Frozen Fruits
+  { sn = 10001070, item = 5240009, price = 500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Purple Heart Pudding
+  { sn = 10001071, item = 5240009, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Purple Heart Pudding
+  { sn = 10001187, item = 5240008, price = 500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Turkey Feed
+  { sn = 10001188, item = 5240011, price = 500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Cotton Candy
+  { sn = 10001189, item = 5240008, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Turkey Feed
+  { sn = 10001190, item = 5240011, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Cotton Candy
+  { sn = 10001390, item = 5240016, price = 500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Caramel Beetle
+  { sn = 10001391, item = 5240016, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Caramel Beetle
+  { sn = 10001549, item = 5240018, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Sprout
+  { sn = 10001826, item = 5240010, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Golden Coin Chocolate
+  { sn = 10001891, item = 5240029, price = 500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Golden Drumstick
+  { sn = 10001892, item = 5240029, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Golden Drumstick
+  { sn = 10001970, item = 5240030, price = 500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Bread
+  { sn = 10001971, item = 5240032, price = 500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Caviar
+  { sn = 10001973, item = 5240030, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Bread
+  { sn = 10001974, item = 5240032, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Caviar
+  { sn = 10002118, item = 5240035, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Canned Food
+  { sn = 10002197, item = 5240039, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Sugar Lump
+  { sn = 10002198, item = 5240039, price = 500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Sugar Lump
+  { sn = 10002385, item = 5240042, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pink Bean's Giant Rib
+  { sn = 10002386, item = 5240042, price = 500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pink Bean's Giant Rib
+  { sn = 10002416, item = 5240043, price = 500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Corgi Cookie
+  { sn = 10002417, item = 5240043, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Corgi Cookie
+  { sn = 10002424, item = 5240047, count = 6, price = 500, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Star Candy
+  { sn = 10002425, item = 5240047, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Star Candy
+  { sn = 10002440, item = 5240049, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Blueberry
+  { sn = 10002441, item = 5240049, price = 500, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Blueberry
+  { sn = 10002453, item = 5240047, count = 10, price = 3900, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Star Candy
+  { sn = 10002454, item = 5240049, count = 10, price = 3900, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Blueberry
+  { sn = 10002455, item = 5240004, count = 10, price = 3900, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Porgy
+  { sn = 10002488, item = 5240035, count = 10, price = 3900, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Canned Food
+  { sn = 10002504, item = 5240042, count = 10, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Pink Bean's Giant Rib
+  { sn = 10002563, item = 5240053, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Bandit Cup Ramen
+  { sn = 10002570, item = 5240054, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Veggies
+  { sn = 10002588, item = 5240053, count = 10, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Bandit Cup Ramen
+  { sn = 10002590, item = 5240054, count = 10, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Veggies
+  { sn = 10002633, item = 5240055, price = 500, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Navigator Oyster
+  { sn = 10002634, item = 5240055, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Navigator Oyster
+  { sn = 10002635, item = 5240055, count = 10, price = 3900, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Navigator Oyster
+  { sn = 10002650, item = 5240056, price = 500, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Helmsman's Watermelon
+  { sn = 10002651, item = 5240056, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Helmsman's Watermelon
+  { sn = 10002652, item = 5240056, count = 10, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Helmsman's Watermelon
+  { sn = 10002720, item = 5240059, price = 500, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Scary Spirit
+  { sn = 10002721, item = 5240060, price = 500, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Mopey Spirit
+  { sn = 10002722, item = 5240061, price = 500, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Jealous Spirit
+  { sn = 10002723, item = 5240059, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Scary Spirit
+  { sn = 10002724, item = 5240060, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Mopey Spirit
+  { sn = 10002725, item = 5240061, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Jealous Spirit
+  { sn = 10002729, item = 5240059, count = 10, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Scary Spirit
+  { sn = 10002730, item = 5240060, count = 10, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Mopey Spirit
+  { sn = 10002731, item = 5240061, count = 10, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Jealous Spirit
+  { sn = 10002817, item = 5240065, price = 500, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Milky Way Essence
+  { sn = 10002818, item = 5240065, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Milky Way Essence
+  { sn = 10002820, item = 5240065, count = 10, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Milky Way Essence
+  { sn = 10002863, item = 5240067, price = 500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Shining Tuna
+  { sn = 10002864, item = 5240067, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Shining Tuna
+  { sn = 10002865, item = 5240067, count = 10, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Shining Tuna
+  { sn = 10002941, item = 5240069, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 8 },  # Pink Pudding
+  { sn = 10002942, item = 5240070, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 8 },  # Ice Pudding
+  { sn = 10002943, item = 5240071, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 8 },  # Red Pudding
+  { sn = 10002947, item = 5240069, price = 500, priority = 80, pb_point = 30, pb_gift = 30, class = 8 },  # Pink Pudding
+  { sn = 10002948, item = 5240070, price = 500, priority = 80, pb_point = 30, pb_gift = 30, class = 8 },  # Ice Pudding
+  { sn = 10002949, item = 5240071, price = 500, priority = 80, pb_point = 30, pb_gift = 30, class = 8 },  # Red Pudding
+  { sn = 10002993, item = 5240072, count = 6, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Miracle Canned Food
+  { sn = 10002994, item = 5240072, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Miracle Canned Food
+  { sn = 10003288, item = 5240084, price = 500, priority = 100, pb_point = 30, pb_gift = 30, class = 4 },  # Roo-bot Recharge Unit
+  { sn = 10003289, item = 5240084, count = 6, price = 2500, priority = 100, pb_point = 30, pb_gift = 30, class = 4 },  # Roo-bot Recharge Unit
+  { sn = 60200053, item = 5240019, price = 500, priority = 12, pb_point = 30, pb_gift = 30 },  # Hedgehog Food           Is this supposed to be for the Porcupine?
+  { sn = 60200054, item = 5240019, count = 6, price = 2500, priority = 12, pb_point = 30, pb_gift = 30 },  # Hedgehog Food           Is this supposed to be for the Porcupine?
+  { sn = 60200055, item = 5240018, price = 500, priority = 90, pb_point = 30, pb_gift = 30, class = 0 },  # Sprout
+  { sn = 60200058, item = 5240010, price = 500, priority = 90, pb_point = 30, pb_gift = 30, class = 0 },  # Golden Coin Chocolate
+  { sn = 60200060, item = 5240010, count = 12, price = 5000, priority = 90, pb_point = 30, pb_gift = 30, class = 0 },  # Golden Coin Chocolate
+  { sn = 60200070, item = 5240035, price = 500, priority = 91, pb_point = 30, pb_gift = 30, class = 0 },  # Canned Food
+  { sn = 60200093, item = 5240053, count = 6, price = 2500, priority = 98, pb_point = 30, pb_gift = 30, class = 0 },  # Bandit Cup Ramen
+  { sn = 60200095, item = 5240054, count = 6, price = 2500, priority = 90, pb_point = 30, pb_gift = 30, class = 0 },  # Veggies
+  { sn = 60200144, item = 5240073, price = 500, priority = 102, pb_point = 30, pb_gift = 30, class = 0 },  # Teddy's Honey Stash
+  { sn = 60200145, item = 5240073, count = 6, price = 2500, priority = 101, pb_point = 30, pb_gift = 30, class = 0 },  # Teddy's Honey Stash
+  { sn = 60200146, item = 5240074, price = 500, priority = 102, pb_point = 30, pb_gift = 30, class = 0 },  # Hot Pumpkin Porridge
+  { sn = 60200147, item = 5240074, count = 6, price = 2500, priority = 101, pb_point = 30, pb_gift = 30, class = 0 },  # Hot Pumpkin Porridge
+  { sn = 60200148, item = 5240077, price = 500, priority = 103, pb_point = 30, pb_gift = 30, class = 0 },  # Eucalyptus Leaves
+  { sn = 60200149, item = 5240077, count = 6, price = 2500, priority = 104, pb_point = 30, pb_gift = 30, class = 0 },  # Eucalyptus Leaves
+  { sn = 60200152, item = 5240078, price = 400, priority = 104, pb_point = 30, pb_gift = 30, class = 0 },  # Acorn
+  { sn = 60200153, item = 5240078, count = 6, price = 2000, priority = 104, pb_point = 30, pb_gift = 30, class = 0 },  # Acorn
+  { sn = 60200157, item = 5240081, count = 6, price = 2500, priority = 50, pb_point = 30, pb_gift = 30, class = 0 },  # Honey Soul Candy
+  { sn = 60200158, item = 5240082, count = 6, price = 2500, priority = 50, pb_point = 30, pb_gift = 30, class = 0 },  # Lime Soul Candy
+  { sn = 60200159, item = 5240083, count = 6, price = 2500, priority = 50, pb_point = 30, pb_gift = 30, class = 0 },  # Peach Soul Candy
+  { sn = 60200164, item = 5240086, price = 500, priority = 104, pb_point = 30, pb_gift = 30, class = 0 },  # Gingerbread Crumbs
+  { sn = 60200165, item = 5240086, count = 6, price = 2500, priority = 104, pb_point = 30, pb_gift = 30, class = 0 },  # Gingerbread Crumbs
 ]
 
 # ------------------------------------------------------------

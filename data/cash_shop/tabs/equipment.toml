@@ -27,7 +27,7 @@ refundable = true
 on_sale = true
 
 # ------------------------------------------------------------
-# Equipment > Weapon (135)
+# Equipment > Weapon (202)
 # ------------------------------------------------------------
 [[sub]]
 name = "Weapon"
@@ -167,10 +167,77 @@ commodity = [
   { sn = 10001641, item = 1702202, price = 7400, priority = 80, class = 0 },  # Baby Ellie
   { sn = 10001642, item = 1702203, price = 3700, priority = 80, class = 0 },  # Halloween Teddy
   { sn = 10001661, item = 1702207, price = 2700, priority = 80, class = 0 },  # Musical Violin
+  { sn = 10000571, item = 1092031, price = 3400, priority = 7, pb_point = 30, pb_gift = 30, class = 2 },  # Ladybug Shield
+  { sn = 10000624, item = 1092032, price = 3400, priority = 9, pb_point = 30, pb_gift = 30, class = 0 },  # Cookie Shield
+  { sn = 10000637, item = 1092033, price = 3300, priority = 9, pb_point = 30, pb_gift = 30, class = 0 },  # Clover Shield
+  { sn = 10000833, item = 1092034, price = 2600, priority = 50, pb_point = 30, pb_gift = 30, class = 0 },  # Red Devil Shield
+  { sn = 10001051, item = 1092040, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Snowflake Shield
+  { sn = 10001106, item = 1092044, price = 3900, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Love Knuckler
+  { sn = 10001602, item = 1092062, price = 4900, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Maple Girl Shield
+  { sn = 10001673, item = 1702211, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Blizzard Stick
+  { sn = 10001686, item = 1702212, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Galactic Legend
+  { sn = 10001730, item = 1702216, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Magic Heart Stick
+  { sn = 10001731, item = 1702217, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Ducky Tube
+  { sn = 10001764, item = 1702188, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pink Seraphim
+  { sn = 10001788, item = 1702233, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Rainbow Brush
+  { sn = 10001810, item = 1702238, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Soft Plush Dolphin
+  { sn = 10001821, item = 1092067, price = 3500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Transparent Shield
+  { sn = 10001868, item = 1702254, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Rudolph
+  { sn = 10001869, item = 1702253, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Bunny Umbrella
+  { sn = 10001943, item = 1702269, price = 6300, priority = 80, class = 0, pb_cash = 0, refundable = false },  # Mini Dawn Warrior
+  { sn = 10001944, item = 1702270, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Mini Blaze Wizard
+  { sn = 10001945, item = 1702271, price = 7400, priority = 80, class = 0, pb_cash = 0, refundable = false },  # Mini Wind Archer
+  { sn = 10001946, item = 1702272, price = 6300, priority = 80, class = 0, pb_cash = 0, refundable = false },  # Mini Night Walker
+  { sn = 10001947, item = 1702273, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Mini Thunder Breaker
+  { sn = 10001966, item = 1702275, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Rainbow Umbrella
+  { sn = 10002003, item = 1702277, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Test Pen
+  { sn = 10002023, item = 1702287, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Battle Mage Staff
+  { sn = 10002024, item = 1702288, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Wild Hunter Crossbow
+  { sn = 10002050, item = 1702289, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Royal Marine Flag
+  { sn = 10002066, item = 1702293, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Suitcase
+  { sn = 10002073, item = 1702291, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Elizabeth Fan
+  { sn = 10002087, item = 1702299, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Chocolate Dipped Stick
+  { sn = 10002102, item = 1702304, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Funny Punch Yo-yo
+  { sn = 10002116, item = 1702306, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Burning Breeze Fan
+  { sn = 10002139, item = 1702308, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Spring Blossoms
+  { sn = 10002188, item = 1702309, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Rainbow Sparkle
+  { sn = 10002266, item = 1702328, price = 5600, priority = 80, pb_point = 30, pb_gift = 30 },  # Pink Angel Syringe
+  { sn = 10002267, item = 1702329, price = 5600, priority = 80, pb_point = 30, pb_gift = 30 },  # Strawberry Delight
+  { sn = 10002331, item = 1702330, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Milky Way
+  { sn = 10002339, item = 1702334, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Crystal Fantasia Wand
+  { sn = 10002363, item = 1702337, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Lightning Soul
+  { sn = 10002368, item = 1702336, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Lord Tempest
+  { sn = 10002381, item = 1702342, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Orchid's Bunny Doll
+  { sn = 10002487, item = 1702347, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Fortune Flash
+  { sn = 10002528, item = 1702348, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Snowflake Rod
+  { sn = 10002550, item = 1702350, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Chocolatier Stick
+  { sn = 10002592, item = 1702352, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Magic Herb Teaspoon
+  { sn = 10002661, item = 1342069, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Transparent Katara
+  { sn = 10002668, item = 1702357, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Starfall Magic Square
+  { sn = 10002766, item = 1702361, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Hunter Hawk
+  { sn = 10002767, item = 1702362, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Pink Bean Buddy
+  { sn = 10002768, item = 1702363, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Crystalline Sheen
+  { sn = 10002769, item = 1702364, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Dragon Familiar
+  { sn = 10002771, item = 1702365, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Tedimus Beartaculous
+  { sn = 10002826, item = 1702367, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Rose Butterwand
+  { sn = 10002827, item = 1702368, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Iris Butterwand
+  { sn = 10002976, item = 1702375, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Atlantis
+  { sn = 10003169, item = 1702366, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Shark-sicle
+  { sn = 10003170, item = 1702398, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Fairy Lamp
+  { sn = 10003206, item = 1702394, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Golden Holy Cup
+  { sn = 10003207, item = 1702395, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Baller Cane
+  { sn = 10003264, item = 1702405, price = 6800, priority = 10, pb_point = 30, pb_gift = 30, class = 4 },  # Starlight Heart Scepter
+  { sn = 10003272, item = 1702406, price = 2700, priority = 10, pb_point = 30, pb_gift = 30, class = 4 },  # Starfall Magic Square
+  { sn = 10003327, item = 1702416, price = 7400, priority = 100, pb_point = 30, pb_gift = 30, class = 4 },  # Lord of the Carrots
+  { sn = 10003401, item = 1702418, price = 4300, priority = 2, pb_point = 30, pb_gift = 30 },  # Hunter Hawk
+  { sn = 10003402, item = 1702419, price = 6800, priority = 2, pb_point = 30, pb_gift = 30 },  # Pink Bean Buddy
+  { sn = 10003403, item = 1702420, price = 2700, priority = 2, pb_point = 30, pb_gift = 30 },  # Crystalline Sheen
+  { sn = 10003404, item = 1702421, price = 5000, priority = 2, pb_point = 30, pb_gift = 30 },  # Dragon Familiar
+  { sn = 10003421, item = 1702415, price = 5000, priority = 2, pb_point = 30, pb_gift = 30 },  # Dreamy Candy Pillow
 ]
 
 # ------------------------------------------------------------
-# Equipment > Hat (245)
+# Equipment > Hat (490)
 # ------------------------------------------------------------
 [[sub]]
 name = "Hat"
@@ -420,10 +487,255 @@ commodity = [
   { sn = 10001649, item = 1002849, price = 6800, priority = 80, class = 0 },  # Panda Hat
   { sn = 10001650, item = 1002863, price = 3700, priority = 80, class = 0 },  # Bear Tassel Hat
   { sn = 10001669, item = 1002878, price = 3700, priority = 80, class = 0 },  # Snow Flake Hat
+  { sn = 10001693, item = 1002907, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Checkered Fedora
+  { sn = 10001694, item = 1002912, price = 3200, priority = 80, bonus = 1, class = 0, pb_cash = 0 },  # Iljimae Mask
+  { sn = 10001695, item = 1002913, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Miranda Ribbon
+  { sn = 10001707, item = 1002920, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pink Mini Hat
+  { sn = 10001708, item = 1002921, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Blue Mini Hat
+  { sn = 10001709, item = 1002922, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Navy Hoodie Cap
+  { sn = 10001716, item = 1002928, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pink Star Beanie
+  { sn = 10001717, item = 1002929, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Colorful Striped Beanie
+  { sn = 10001718, item = 1002930, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 3 },  # 6th Anniversary Cone Hat
+  { sn = 10001719, item = 1002943, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Sailor Hat
+  { sn = 10001720, item = 1002945, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Heart Hairband
+  { sn = 10001755, item = 1002970, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Moon Bunny Hat
+  { sn = 10001756, item = 1002877, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Cow Mask
+  { sn = 10001765, item = 1002978, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Cute Mouse Ears
+  { sn = 10001766, item = 1002979, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Marbum Headgear
+  { sn = 10001778, item = 1002995, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Royal Navy Hat
+  { sn = 10001799, item = 1003006, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Kitty Camping Hat
+  { sn = 10001800, item = 1003008, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pharaoh Crown
+  { sn = 10001817, item = 1003013, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Red Loose-Fit Beanie
+  { sn = 10001833, item = 1002665, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Tomato Hat
+  { sn = 10001834, item = 1003038, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Doll Face Hat
+  { sn = 10001843, item = 1003052, price = 5000, priority = 80, pb_point = 30, pb_gift = 30 },  # Tilted Fedora
+  { sn = 10001856, item = 1003010, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Dancing Blue Butterfly
+  { sn = 10001857, item = 1003050, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Bunny Ears
+  { sn = 10001858, item = 1003051, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Desert Fox
+  { sn = 10001859, item = 1003057, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Mini Crown
+  { sn = 10001860, item = 1003058, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Christmas Hairpin
+  { sn = 10001881, item = 1003070, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Tiger-Print Cap
+  { sn = 10001882, item = 1003071, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pinky Bow
+  { sn = 10001883, item = 1003072, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Black-Lace Ribbon
+  { sn = 10001897, item = 1003077, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Knitted Corsage Hat
+  { sn = 10001898, item = 1003078, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Sparkling Butterfly
+  { sn = 10001948, item = 1003092, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Hawkeye Captain Hat
+  { sn = 10001959, item = 1003103, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # 6th Anniversary Top Hat
+  { sn = 10001962, item = 1003109, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Royal Rainbow Hood
+  { sn = 10001990, item = 1003120, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Oz Magic Hat
+  { sn = 10001997, item = 1003122, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Yellow Petite Scarf
+  { sn = 10001998, item = 1003123, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Black Petite Scarf
+  { sn = 10002014, item = 1003135, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Wild Hunter's Hat
+  { sn = 10002015, item = 1003136, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Battle Mage Goggles
+  { sn = 10002035, item = 1003141, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Straw Sun Hat
+  { sn = 10002064, item = 1003163, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Brown Hunting Cap
+  { sn = 10002070, item = 1001062, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Elizabeth Hat
+  { sn = 10002074, item = 1000042, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Napoleon Hat
+  { sn = 10002081, item = 1003170, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Star Head Wrap
+  { sn = 10002088, item = 1003171, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Leather Cap
+  { sn = 10002093, item = 1003196, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Rudolph Santa Hat
+  { sn = 10002099, item = 1003210, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Earmuffs and Pom Pom Beanie
+  { sn = 10002106, item = 1003214, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Blue Snowdrop Cunning Hat
+  { sn = 10002107, item = 1003215, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pink Snowdrop Cunning Hat
+  { sn = 10002111, item = 1003217, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Flower Heir Cap
+  { sn = 10002112, item = 1003218, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Flower Heiress Band
+  { sn = 10002128, item = 1003220, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Knit Flower Hairband
+  { sn = 10002134, item = 1003221, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pink Polka Dot Bow
+  { sn = 10002135, item = 1003222, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Blue Polka Dot Bow
+  { sn = 10002137, item = 1003223, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Lost Baby Chick
+  { sn = 10002157, item = 1003232, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pretty Teddy
+  { sn = 10002158, item = 1003233, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Honey Rabbit 
+  { sn = 10002159, item = 1003234, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pink Jeweled Chaplain Hat
+  { sn = 10002160, item = 1003235, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Blue Jeweled Chaplain Hat
+  { sn = 10002161, item = 1003239, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Raspberry Candy Hoodie
+  { sn = 10002162, item = 1003240, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Blueberry Candy Hoodie
+  { sn = 10002180, item = 1000044, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Twinkling Boy Hat
+  { sn = 10002181, item = 1001064, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Twinkling Girl Hat
+  { sn = 10002212, item = 1003264, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Rose Tinia Shades
+  { sn = 10002213, item = 1003265, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Marine Tinia Shades
+  { sn = 10002214, item = 1003268, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Button-a-holic Sugar Cap
+  { sn = 10002215, item = 1003269, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Button-a-holic Toy Cap
+  { sn = 10002239, item = 1003271, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pink Heart Transparent Hat
+  { sn = 10002240, item = 1003276, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Blue Heart Transparent Hat
+  { sn = 10002241, item = 1003278, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Mermaid Shell
+  { sn = 10002242, item = 1003279, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Chain Crusher Cap
+  { sn = 10002246, item = 1003277, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Grass Spirit
+  { sn = 10002255, item = 1001065, price = 7400, priority = 80, pb_point = 30, pb_gift = 30 },  # Pink Angel Wing Cap
+  { sn = 10002256, item = 1001066, price = 3700, priority = 80, pb_point = 30, pb_gift = 30 },  # Red Hood Bandana
+  { sn = 10002257, item = 1002845, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pink Bunny Cap
+  { sn = 10002276, item = 1002842, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Golden Fox Ears
+  { sn = 10002277, item = 1002843, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Silver Fox Ears
+  { sn = 10002278, item = 1002846, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Blue Bow Beret
+  { sn = 10002279, item = 1002884, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Red Panda Cap
+  { sn = 10002280, item = 1002903, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pink Bandana
+  { sn = 10002281, item = 1002944, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Honey Bee Hat
+  { sn = 10002282, item = 1002953, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Fluttering Sunhat
+  { sn = 10002283, item = 1002969, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Brown Puppy Ears
+  { sn = 10002284, item = 1002974, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Jr. Lucida Hat
+  { sn = 10002285, item = 1003049, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Giant Bear Cap
+  { sn = 10002286, item = 1003149, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Rabbit Ear Hood
+  { sn = 10002287, item = 1003204, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Courageous Bunny Hat
+  { sn = 10002288, item = 1003216, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pirate Captain's Hat
+  { sn = 10002315, item = 1003089, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Evan Wing Headband
+  { sn = 10002327, item = 1003367, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Crown of Flowers
+  { sn = 10002332, item = 1003237, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Lion Head
+  { sn = 10002340, item = 1003376, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Memorial Angel
+  { sn = 10002356, item = 1002885, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pink Bow
+  { sn = 10002357, item = 1003132, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Red Bow
+  { sn = 10002358, item = 1003147, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Maid Headband (Blue)
+  { sn = 10002373, item = 1002976, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Maid Headband
+  { sn = 10002374, item = 1003084, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Royal Crown
+  { sn = 10002375, item = 1003362, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Rosy Pink Twin Ribbons
+  { sn = 10002378, item = 1003390, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Orchid's Black Wing Hat
+  { sn = 10002392, item = 1003392, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Honeybee Antenna Hairband
+  { sn = 10002428, item = 1003043, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Christmas Bell
+  { sn = 10002429, item = 1003009, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Christmas Light Hairband
+  { sn = 10002430, item = 1001063, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Dear Christmas
+  { sn = 10002431, item = 1003048, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Christmas Wreath
+  { sn = 10002432, item = 1002720, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Lovely Christmas
+  { sn = 10002452, item = 1003416, price = 3200, priority = 80, class = 7, pb_cash = 0, refundable = false },  # White Combat Veil
+  { sn = 10002462, item = 1001055, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Strawberry Milk Frill Bonnet
+  { sn = 10002463, item = 1001070, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Gold Angora Gatsby
+  { sn = 10002464, item = 1001071, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Silver Angora Gatsby
+  { sn = 10002472, item = 1003422, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Garnet Raven Persona
+  { sn = 10002473, item = 1001075, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Star of Ereve
+  { sn = 10002501, item = 1002745, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Baby Gold Dragon
+  { sn = 10002515, item = 1000051, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Aerial Elven Spirit Band
+  { sn = 10002516, item = 1001077, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Aerial Elven Spirit Band
+  { sn = 10002524, item = 1000050, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Mint Snow Cap
+  { sn = 10002525, item = 1001076, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Cherry Snow Cap
+  { sn = 10002535, item = 1002746, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Sleepy Turkey
+  { sn = 10002548, item = 1003460, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Milk Chocolate Cone
+  { sn = 10002593, item = 1003503, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Alice's Teacup
+  { sn = 10002596, item = 1003492, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Crisp Egg Nigiri
+  { sn = 10002597, item = 1003493, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Fresh Salmon Nigiri
+  { sn = 10002598, item = 1003494, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Chewy Octopus Nigiri
+  { sn = 10002599, item = 1003495, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Tangy Fish Egg Nigiri
+  { sn = 10002600, item = 1003496, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Cute Shrimp Nigiri
+  { sn = 10002615, item = 1003519, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Sunset-colored Straw Hat
+  { sn = 10002616, item = 1003520, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Wire Headband
+  { sn = 10002617, item = 1003398, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Dark Mihile
+  { sn = 10002618, item = 1003399, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Dark Oz
+  { sn = 10002619, item = 1003400, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Dark Irena
+  { sn = 10002620, item = 1003401, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Dark Eckhart
+  { sn = 10002621, item = 1003402, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Dark Hawkeye
+  { sn = 10002670, item = 1003548, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Aerial Mystic Black Silk Hat
+  { sn = 10002671, item = 1003549, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Aerial Mystic Black Silk Ribbon
+  { sn = 10002686, item = 1003542, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Strawberry Macaroon Hairpin
+  { sn = 10002687, item = 1003543, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Macaroon Hairpin
+  { sn = 10002688, item = 1003544, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Strawberry Cupcake Hairpin
+  { sn = 10002689, item = 1003545, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Melon Cupcake Hairpin
+  { sn = 10002690, item = 1003546, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Chocolate Cupcake Hairpin
+  { sn = 10002691, item = 1003547, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Parfait Cupcake Hairpin
+  { sn = 10002773, item = 1003595, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Curly Rabbit Poof
+  { sn = 10002788, item = 1003586, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Mint Star Marine Cap
+  { sn = 10002789, item = 1003587, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Pink Ribbon Marine Cap
+  { sn = 10002790, item = 1003588, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Pink Teddy Hat
+  { sn = 10002791, item = 1003461, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Lania's Flower Crown
+  { sn = 10002792, item = 1003596, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Metal Pink Baseball Cap
+  { sn = 10002793, item = 1003597, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Metal Crown Nuera
+  { sn = 10002968, item = 1003636, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Aqua Shell
+  { sn = 10002969, item = 1003639, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Cheering Pink
+  { sn = 10002970, item = 1003640, price = 2700, priority = 80, bonus = 1, class = 4, pb_cash = 0 },  # Cheering Blue
+  { sn = 10002971, item = 1003641, price = 7400, priority = 80, bonus = 1, class = 4, pb_cash = 0 },  # Cheering Green
+  { sn = 10002972, item = 1003642, price = 4700, priority = 80, bonus = 1, class = 4, pb_cash = 0 },  # Cheering Gold
+  { sn = 10003017, item = 1001083, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Angelic Ribbon
+  { sn = 10003018, item = 1001084, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Angelic Navy Cap
+  { sn = 10003198, item = 1003779, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # White Rabbit Hat
+  { sn = 10003239, item = 1003792, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Inkwell Hat
+  { sn = 10003263, item = 1003807, price = 3700, priority = 10, pb_point = 30, pb_gift = 30, class = 4 },  # Heart Sunglasses
+  { sn = 10003267, item = 1003808, price = 3200, priority = 10, pb_point = 30, pb_gift = 30, class = 4 },  # Mystic Black Silk Hat
+  { sn = 10003268, item = 1003809, price = 6800, priority = 10, pb_point = 30, pb_gift = 30, class = 4 },  # Mystic Black Silk Ribbon
+  { sn = 10003324, item = 1000062, price = 2700, priority = 100, pb_point = 30, pb_gift = 30, class = 4 },  # Cool Carrot Hat
+  { sn = 10003328, item = 1001089, price = 3200, priority = 100, pb_point = 30, pb_gift = 30, class = 4 },  # Warm Carrot Hat
+  { sn = 10003360, item = 1002312, price = 4300, priority = 102, pb_point = 30, pb_gift = 30, class = 3 },  # Evil Watermelon Hat
+  { sn = 10003362, item = 1002824, price = 3200, priority = 102, pb_point = 30, pb_gift = 30, class = 3 },  # Noob Hat
+  { sn = 10003363, item = 1003083, price = 7400, priority = 102, pb_point = 30, pb_gift = 30, class = 3 },  # Sprout Hat
+  { sn = 10003364, item = 1003859, price = 6800, priority = 102, pb_point = 30, pb_gift = 30, class = 3 },  # Iris Psyche
+  { sn = 10003366, item = 1003855, price = 6800, priority = 105, pb_point = 30, pb_gift = 30 },  # Leaf Hat
+  { sn = 10003372, item = 1003836, price = 4300, priority = 105, pb_point = 30, pb_gift = 30 },  # Wild Spike Wig
+  { sn = 10003373, item = 1003837, price = 3200, priority = 105, pb_point = 30, pb_gift = 30 },  # Colorstream Wig
+  { sn = 10003374, item = 1003838, price = 3200, priority = 105, pb_point = 30, pb_gift = 30 },  # Wacky Olympus Wig
+  { sn = 10003375, item = 1003839, price = 3200, priority = 105, pb_point = 30, pb_gift = 30 },  # Goin' Nuclear Wig
+  { sn = 10003376, item = 1003844, price = 3200, priority = 105, pb_point = 30, pb_gift = 30 },  # Nao Hat
+  { sn = 10003377, item = 1003845, price = 3200, priority = 105, pb_point = 30, pb_gift = 30 },  # Lorna and Pan Hat
+  { sn = 10003378, item = 1003846, price = 3200, priority = 105, pb_point = 30, pb_gift = 30 },  # Danjin Hat
+  { sn = 10003379, item = 1003847, price = 4300, priority = 105, pb_point = 30, pb_gift = 30 },  # Slayer Wig
+  { sn = 10003380, item = 1003860, price = 4300, priority = 105, pb_point = 30, pb_gift = 30 },  # Seria Wig
+  { sn = 10003405, item = 1003848, price = 5600, priority = 2, pb_point = 30, pb_gift = 30 },  # Crisp Egg Nigiri
+  { sn = 10003406, item = 1003849, price = 3700, priority = 2, pb_point = 30, pb_gift = 30 },  # Fresh Salmon Nigiri
+  { sn = 10003407, item = 1003850, price = 5000, priority = 2, pb_point = 30, pb_gift = 30 },  # Chewy Octopus Nigiri
+  { sn = 10003408, item = 1003851, price = 6800, priority = 2, pb_point = 30, pb_gift = 30 },  # Tangy Fish Egg Nigiri
+  { sn = 10003409, item = 1003852, price = 4300, priority = 2, pb_point = 30, pb_gift = 30 },  # Cute Shrimp Nigiri
+  { sn = 10003414, item = 1003853, price = 3200, priority = 2, pb_point = 30, pb_gift = 30 },  # Blavy Angel Wing
+  { sn = 10003417, item = 1003831, price = 4700, priority = 2, pb_point = 30, pb_gift = 30 },  # Ramling Hair Pin
+  { sn = 10100000, item = 1002018, price = 500, period = 365, priority = 100, req_level = 5, class = 3, pb_cash = 0, refundable = false },  # Green Camping Hat
+  { sn = 10100004, item = 1002197, price = 400, period = 365, priority = 100, req_level = 5, class = 3, pb_cash = 0, refundable = false },  # Red Baseball Helmet
+  { sn = 10100005, item = 1002199, price = 400, period = 365, priority = 100, req_level = 5, class = 3, pb_cash = 0, refundable = false },  # Black Baseball Helmet
+  { sn = 10100006, item = 1002196, price = 400, period = 365, priority = 100, req_level = 5, class = 3, pb_cash = 0, refundable = false },  # Blue Baseball Helmet
+  { sn = 10100007, item = 1002198, price = 400, period = 365, priority = 100, req_level = 5, class = 3, pb_cash = 0, refundable = false },  # Indigo Baseball Helmet
+  { sn = 10100033, item = 1002206, price = 400, period = 365, priority = 39, req_level = 5, class = 3, pb_cash = 0, refundable = false },  # Green Rain Cap
+  { sn = 10100051, item = 1002200, price = 600, period = 365, priority = 10, class = 3, pb_cash = 0, refundable = false },  # Green Visor
+  { sn = 10100128, item = 1002204, price = 400, period = 365, priority = 100, req_level = 5, class = 3, pb_cash = 0, refundable = false },  # Red Rain Cap
+  { sn = 20000001, item = 1001000, price = 3200, priority = 9, req_level = 10, pb_point = 30, pb_gift = 30 },  # Orange Beanie
+  { sn = 20000002, item = 1002015, price = 6300, priority = 9, req_level = 10, pb_point = 30, pb_gift = 30 },  # Red Swimming Goggle
+  { sn = 20000003, item = 1002031, price = 7400, priority = 24, req_level = 10, pb_point = 30, pb_gift = 30 },  # Cat Hat
+  { sn = 20000005, item = 1002000, price = 3700, priority = 33, req_level = 5, pb_point = 30, pb_gift = 30 },  # Brown Flight Headgear
+  { sn = 20000006, item = 1002070, price = 3200, priority = 9, req_level = 10, pb_point = 30, pb_gift = 30 },  # Green Swimming Goggle
+  { sn = 20000009, item = 1002071, price = 4300, priority = 9, req_level = 10, pb_point = 30, pb_gift = 30 },  # Blue Swimming Goggle
+  { sn = 20000010, item = 1002018, price = 6300, req_level = 5, pb_point = 30, pb_gift = 30 },  # Green Camping Hat
+  { sn = 20000016, item = 1002077, price = 5600, priority = 17, req_level = 5, pb_point = 30, pb_gift = 30 },  # Blue Flight Headgear
+  { sn = 20000018, item = 1002076, price = 4700, priority = 9, req_level = 5, pb_point = 30, pb_gift = 30 },  # Red Flight Headgear
+  { sn = 20000023, item = 1000001, price = 5600, priority = 9, pb_point = 30, pb_gift = 30 },  # Fine Black Hanbok Hat
+  { sn = 20000028, item = 1002206, price = 7400, req_level = 5, pb_point = 30, pb_gift = 30 },  # Green Rain Cap
+  { sn = 20000029, item = 1002204, price = 6300, priority = 9, req_level = 5, pb_point = 30, pb_gift = 30 },  # Red Rain Cap
+  { sn = 20000030, item = 1002197, price = 4700, req_level = 5, pb_point = 30, pb_gift = 30 },  # Red Baseball Helmet
+  { sn = 20000031, item = 1002199, price = 4700, req_level = 5, pb_point = 30, pb_gift = 30 },  # Black Baseball Helmet
+  { sn = 20000035, item = 1002196, price = 6300, req_level = 5, pb_point = 30, pb_gift = 30 },  # Blue Baseball Helmet
+  { sn = 20000036, item = 1002198, price = 7400, req_level = 5, pb_point = 30, pb_gift = 30 },  # Indigo Baseball Helmet
+  { sn = 20000037, item = 1002200, price = 2700, pb_point = 30, pb_gift = 30 },  # Green Visor
+  { sn = 20000038, item = 1002201, price = 4700, priority = 9, pb_point = 30, pb_gift = 30 },  # Sky Blue Visor
+  { sn = 20000042, item = 1002221, price = 5000, priority = 9, pb_point = 30, pb_gift = 30 },  # Purple Slanted Visor
+  { sn = 20000044, item = 1002223, price = 7400, priority = 9, pb_point = 30, pb_gift = 30 },  # Blue Upside-Down Visor
+  { sn = 20000059, item = 1002260, price = 7400, priority = 18, pb_point = 30, pb_gift = 30 },  # Yellow Trucker Hat
+  { sn = 20000060, item = 1002261, price = 5600, priority = 42, pb_point = 30, pb_gift = 30 },  # Blue Trucker Hat
+  { sn = 20000065, item = 1002290, price = 6300, priority = 9, pb_point = 30, pb_gift = 30 },  # Camouflaged Helmet
+  { sn = 20000077, item = 1002307, price = 2700, period = 90, pb_cash = 0, refundable = false },  # Blue B-Ball Headband
+  { sn = 20000078, item = 1002308, price = 2700, period = 90, pb_cash = 0, refundable = false },  # Orange B-Ball Headband
+  { sn = 20000083, item = 1000007, price = 4300, priority = 9, pb_point = 30, pb_gift = 30 },  # Hat of Death
+  { sn = 20000242, item = 1002524, price = 3500, period = 15, priority = 90, pb_cash = 0, refundable = false },  # Coke Hat
+  { sn = 20000305, item = 1000029, price = 150, period = 10, priority = 7, pb_cash = 0, refundable = false },  # Wedding veil
+  { sn = 20000373, item = 1002755, price = 3000, period = 30, pb_cash = 0, refundable = false },  # Hero's Beret
+  { sn = 20000374, item = 1002756, price = 3000, period = 30, pb_cash = 0, refundable = false },  # Hero's Casket
+  { sn = 20000377, item = 1000035, price = 100, period = 3, priority = 10, class = 0, pb_cash = 0, refundable = false },  # White Floral Hat
+  { sn = 20000462, item = 1003249, price = 2700, priority = 5, pb_point = 30, pb_gift = 30 },  # Topaz Musical Note
+  { sn = 20000463, item = 1003250, price = 7400, priority = 5, pb_point = 30, pb_gift = 30 },  # Ruby Musical Note
+  { sn = 20000464, item = 1003251, price = 4700, priority = 5, pb_point = 30, pb_gift = 30 },  # Citrine Musical Note
+  { sn = 20000465, item = 1003252, price = 6300, priority = 5, pb_point = 30, pb_gift = 30 },  # Amethyst Musical Note
+  { sn = 20000466, item = 1003253, price = 4300, priority = 5, pb_point = 30, pb_gift = 30 },  # Amber Musical Note
+  { sn = 20000467, item = 1003254, price = 2700, priority = 5, pb_point = 30, pb_gift = 30 },  # Sapphire Musical Note
+  { sn = 20000468, item = 1003255, price = 2700, priority = 5, pb_point = 30, pb_gift = 30 },  # Quartz Musical Note
+  { sn = 20000469, item = 1003256, price = 6800, priority = 5, pb_point = 30, pb_gift = 30 },  # Emerald Musical Note
+  { sn = 20000485, item = 1003352, price = 3200, priority = 99, pb_point = 30, pb_gift = 30 },  # Tic Toc Red Sun Cap
+  { sn = 20000486, item = 1003353, price = 7400, priority = 99, pb_point = 30, pb_gift = 30 },  # Dear Orange Sun Cap
+  { sn = 20000487, item = 1003354, price = 5000, priority = 99, pb_point = 30, pb_gift = 30 },  # Fresh Lemon Sun Cap
+  { sn = 20000488, item = 1003355, price = 6800, priority = 99, pb_point = 30, pb_gift = 30 },  # Lime Green Sun Cap
+  { sn = 20000489, item = 1003356, price = 5600, priority = 99, pb_point = 30, pb_gift = 30 },  # Crystal Blue Sun Cap
+  { sn = 20000490, item = 1003357, price = 5600, priority = 99, pb_point = 30, pb_gift = 30 },  # Night Navy Sun Cap
+  { sn = 20000491, item = 1003358, price = 4300, priority = 99, pb_point = 30, pb_gift = 30 },  # Sweet Purple Sun Cap
+  { sn = 20000588, item = 1000058, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Evergreen Magistrate Hat
+  { sn = 20000590, item = 1001085, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pinky Butterfly Hair Pin
+  { sn = 20000594, item = 1003714, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Halloween Leopard Ears
+  { sn = 20000596, item = 1000060, price = 7400, priority = 50, pb_point = 30, pb_gift = 30, class = 0 },  # Dark Force Horns
+  { sn = 20000598, item = 1001087, price = 4300, priority = 50, pb_point = 30, pb_gift = 30, class = 0 },  # Dark Force Horns
+  { sn = 20000600, item = 1003763, price = 2700, priority = 90, pb_point = 30, pb_gift = 30, class = 0 },  # Black Wing Master's Hat
+  { sn = 20000601, item = 1003776, price = 7400, priority = 50, pb_point = 30, pb_gift = 30, class = 0 },  # Harp Seal Mask
+  { sn = 20000602, item = 1003777, price = 4700, priority = 50, pb_point = 30, pb_gift = 30, class = 0 },  # Goth Cat Hood
+  { sn = 20000603, item = 1003778, price = 5000, priority = 50, pb_point = 30, pb_gift = 30, class = 0 },  # Fluffy Cat Hood
 ]
 
 # ------------------------------------------------------------
-# Equipment > Face (47)
+# Equipment > Face (56)
 # ------------------------------------------------------------
 [[sub]]
 name = "Face"
@@ -475,10 +787,19 @@ commodity = [
   { sn = 10001519, item = 1012097, price = 4700, priority = 80, class = 0 },  # Purple Noisemaker
   { sn = 10001558, item = 1012105, price = 7400, priority = 80, class = 0 },  # Super Sucker
   { sn = 10001670, item = 1012137, price = 4300, priority = 80, class = 0 },  # Star Face Painting
+  { sn = 10001929, item = 1012192, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Shadow Mask
+  { sn = 10002247, item = 1012289, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Transparent Face Accessory
+  { sn = 10003398, item = 1012374, price = 4300, priority = 2, pb_point = 30, pb_gift = 30 },  # Heartbreaker Lips
+  { sn = 20100000, item = 1010000, price = 4300, priority = 9, req_level = 5, pb_point = 30, pb_gift = 30 },  # Long Brown Beard
+  { sn = 20100001, item = 1012000, price = 4700, priority = 20, req_level = 5, pb_point = 30, pb_gift = 30 },  # Battle Scar
+  { sn = 20100002, item = 1012001, price = 5600, priority = 12, req_level = 5, pb_point = 30, pb_gift = 30 },  # Bindi
+  { sn = 20100004, item = 1012002, price = 3200, priority = 16, req_level = 10, pb_point = 30, pb_gift = 30 },  # Leather Mask
+  { sn = 20100010, item = 1010003, price = 2700, priority = 9, req_level = 5, pb_point = 30, pb_gift = 30 },  # 5 O'Clock Shadow
+  { sn = 20100011, item = 1012008, price = 6300, req_level = 5, pb_point = 30, pb_gift = 30 },  # Censor
 ]
 
 # ------------------------------------------------------------
-# Equipment > Eye (53)
+# Equipment > Eye (63)
 # ------------------------------------------------------------
 [[sub]]
 name = "Eye"
@@ -536,6 +857,16 @@ commodity = [
   { sn = 10001572, item = 1022071, price = 3200, priority = 80, class = 0 },  # Red Shutter Shades
   { sn = 10001573, item = 1022072, price = 3700, priority = 80, class = 0 },  # Yellow Shutter Shades
   { sn = 10001613, item = 1022074, price = 4300, priority = 80, class = 0 },  # Gaga Glasses
+  { sn = 10001681, item = 1022075, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Twinkling Eyes
+  { sn = 10001701, item = 1022079, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Clear Glasses
+  { sn = 10001757, item = 1022083, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Hitman Sunglasses
+  { sn = 10001861, item = 1022102, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # LED Sunglasses
+  { sn = 10002000, item = 1022108, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Yellow Two-Toned Shades
+  { sn = 10002001, item = 1022109, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pink Two-Toned Shades
+  { sn = 10002002, item = 1022110, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Big White Sunglasses
+  { sn = 10003397, item = 1022174, price = 6800, priority = 2, pb_point = 30, pb_gift = 30 },  # 3D Glasses
+  { sn = 10100010, item = 1022011, price = 400, period = 365, priority = 10, class = 3, pb_cash = 0, refundable = false },  # Red Eye Guard
+  { sn = 10100011, item = 1022012, price = 400, period = 365, priority = 10, class = 3, pb_cash = 0, refundable = false },  # Blue Eye Guard
 ]
 
 # ------------------------------------------------------------
@@ -547,7 +878,7 @@ commodity = [
 ]
 
 # ------------------------------------------------------------
-# Equipment > Earrings (8)
+# Equipment > Earrings (10)
 # ------------------------------------------------------------
 [[sub]]
 name = "Earrings"
@@ -560,10 +891,12 @@ commodity = [
   { sn = 10001404, item = 1032052, price = 5000, priority = 80, class = 0 },  # Slime Earrings
   { sn = 10001433, item = 1032053, price = 2700, priority = 80, class = 0 },  # Clover Earrings
   { sn = 10001434, item = 1032054, price = 4300, priority = 80, class = 0 },  # Rainbow Earrings
+  { sn = 10001835, item = 1032063, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Wireless Headset
+  { sn = 20100042, item = 1032034, price = 1000, period = 15, priority = 90, pb_cash = 0, refundable = false },  # Coke Earrings
 ]
 
 # ------------------------------------------------------------
-# Equipment > Overall (135)
+# Equipment > Overall (239)
 # ------------------------------------------------------------
 [[sub]]
 name = "Overall"
@@ -703,10 +1036,114 @@ commodity = [
   { sn = 10001653, item = 1051173, price = 3200, priority = 80, class = 0 },  # Purple Dorothy Dress
   { sn = 10001654, item = 1052175, price = 5600, priority = 80, class = 0 },  # Coastal Winter Wear
   { sn = 10001655, item = 1052176, price = 3200, priority = 80, class = 0 },  # Fashionable Checkerwear
+  { sn = 10001671, item = 1052178, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Snowflake Knit
+  { sn = 10001672, item = 1052180, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Denim Overalls
+  { sn = 10001682, item = 1052182, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Galactic Hero Suit
+  { sn = 10001698, item = 1050148, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Shin-Hwa High Uniform
+  { sn = 10001699, item = 1051176, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Shin-Hwa High Uniform
+  { sn = 10001700, item = 1052183, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Stealth Suit
+  { sn = 10001712, item = 1051179, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pretty Girl
+  { sn = 10001724, item = 1050152, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Sailor Outfit
+  { sn = 10001725, item = 1051180, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Sailor Outfit
+  { sn = 10001758, item = 1051183, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Night Fever Ensemble
+  { sn = 10001759, item = 1052179, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Cow Costume
+  { sn = 10001760, item = 1052200, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Lolli Pink Suit
+  { sn = 10001769, item = 1051188, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Blue Daisy Dress
+  { sn = 10001770, item = 1052203, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # One Summer Night 
+  { sn = 10001781, item = 1050154, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Seraphim Suit
+  { sn = 10001782, item = 1051189, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Yellow Anticipation
+  { sn = 10001783, item = 1051190, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Seraphim Suit
+  { sn = 10001784, item = 1051192, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Blue Marine Girl
+  { sn = 10001785, item = 1052209, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Royal Navy Uniform
+  { sn = 10001803, item = 1050156, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Blue Towel
+  { sn = 10001804, item = 1051193, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Orange Towel
+  { sn = 10001820, item = 1052224, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Strawberry Baby
+  { sn = 10001838, item = 1052137, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Tomato Suit
+  { sn = 10001839, item = 1052228, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Layered Long Skull Tee
+  { sn = 10001862, item = 1050161, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Bunny Boy
+  { sn = 10001863, item = 1051200, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Bunny Girl
+  { sn = 10001864, item = 1052231, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Little Prince
+  { sn = 10001865, item = 1052234, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Stylish Layered Plaid
+  { sn = 10001874, item = 1052236, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Petite School Shawl
+  { sn = 10001930, item = 1052248, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Dual Blade Suit
+  { sn = 10001949, item = 1052255, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Hawkeye Captain Suit
+  { sn = 10001961, item = 1052253, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Green Overall Shorts
+  { sn = 10001963, item = 1052275, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Royal Rainbow Zip-Up Jacket
+  { sn = 10001989, item = 1052282, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Oz Magic Robe
+  { sn = 10002004, item = 1052284, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Henesys Academy Uniform (with pants)
+  { sn = 10002019, item = 1052289, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Wild Hunter Suit
+  { sn = 10002020, item = 1052290, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Battle Mage Suit
+  { sn = 10002032, item = 1052291, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Hooded Track Suit
+  { sn = 10002048, item = 1050177, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Maple Boy School Uniform
+  { sn = 10002049, item = 1051218, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Maple Girl School Uniform
+  { sn = 10002053, item = 1051219, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Rainbow Mini Dress
+  { sn = 10002063, item = 1052309, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Trench Coat
+  { sn = 10002071, item = 1051220, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Elizabeth Dress
+  { sn = 10002075, item = 1050178, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Napoleon Uniform
+  { sn = 10002094, item = 1052332, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Christmas Casual Outfit
+  { sn = 10002100, item = 1050187, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Blue Snow Flower Wear
+  { sn = 10002101, item = 1051228, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pink Snow Flower Wear
+  { sn = 10002113, item = 1050188, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Flower Heir Hanbok
+  { sn = 10002114, item = 1051229, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Flower Heiress Hanbok
+  { sn = 10002136, item = 1052354, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Rising Star Baggy Digs
+  { sn = 10002167, item = 1052356, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Military Pop Star
+  { sn = 10002182, item = 1050190, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Military Pop Star
+  { sn = 10002183, item = 1051232, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pink Shock Pop Star
+  { sn = 10002217, item = 1051233, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Taxi Costume
+  { sn = 10002243, item = 1051235, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Orange Checked Squares
+  { sn = 10002258, item = 1051252, price = 6300, priority = 80, pb_point = 30, pb_gift = 30 },  # Pink Angel Uniform
+  { sn = 10002259, item = 1051253, price = 6300, priority = 80, pb_point = 30, pb_gift = 30 },  # Little Red Riding Dress
+  { sn = 10002289, item = 1050208, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Schoolboy Formals
+  { sn = 10002290, item = 1051254, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Schoolgirl Formals
+  { sn = 10002291, item = 1052193, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Honeybee Costume
+  { sn = 10002316, item = 1050168, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Evan Elegant Suit
+  { sn = 10002317, item = 1051209, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Evan Great Suit
+  { sn = 10002328, item = 1051255, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Golden Moonlight Dress
+  { sn = 10002329, item = 1050209, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Moonlight Serenade Get-Up
+  { sn = 10002337, item = 1051256, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Light Chiffon Dress
+  { sn = 10002338, item = 1050210, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Light Cotton Candy Overalls
+  { sn = 10002359, item = 1052201, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Shiny Sailor Uniform
+  { sn = 10002360, item = 1050215, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Maple Doctor's Scrubs (M)
+  { sn = 10002361, item = 1051262, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Maple Doctor's Scrubs (F)
+  { sn = 10002362, item = 1051261, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Marchen Fantasy
+  { sn = 10002376, item = 1051264, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Silver Angora Fur Dress
+  { sn = 10002377, item = 1051265, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Gold Angora Fur Dress
+  { sn = 10002379, item = 1052416, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Orchid's Black Wing Uniform
+  { sn = 10002393, item = 1052417, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Honeybee Suit
+  { sn = 10002396, item = 1052412, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Toy Prince
+  { sn = 10002421, item = 1051175, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Strawberry Milk Dress
+  { sn = 10002465, item = 1052348, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Commander Captain
+  { sn = 10002474, item = 1050226, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Imperial Garnet Suit
+  { sn = 10002475, item = 1051276, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Imperial Garnet Suit
+  { sn = 10002476, item = 1051277, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Cygnus Dress
+  { sn = 10002517, item = 1050228, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Elven Spirit Coat
+  { sn = 10002518, item = 1051279, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Elven Spirit Coat
+  { sn = 10002526, item = 1050227, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Mint Snow Outfit
+  { sn = 10002527, item = 1051278, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Cherry Snow Outfit
+  { sn = 10002544, item = 1050229, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Gentle Hanbok
+  { sn = 10002545, item = 1051280, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Gentle Hanbok
+  { sn = 10002549, item = 1052438, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Ganache Chocolate Suit
+  { sn = 10002594, item = 1050232, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Chamomile Tea Time
+  { sn = 10002595, item = 1051282, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Rosemary Tea
+  { sn = 10002666, item = 1050234, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Magic Star Suit
+  { sn = 10002667, item = 1051284, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Magic Star Dress
+  { sn = 10002973, item = 1052536, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Marine Stripe
+  { sn = 10002974, item = 1050242, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Opening Star
+  { sn = 10002975, item = 1051292, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Opening Angel
+  { sn = 10003269, item = 1050283, price = 6300, priority = 10, pb_point = 30, pb_gift = 30, class = 4 },  # Magic Star Suit
+  { sn = 10003270, item = 1051347, price = 6800, priority = 10, pb_point = 30, pb_gift = 30, class = 4 },  # Magic Star Dress
+  { sn = 10003367, item = 1052245, price = 5000, priority = 105, pb_point = 30, pb_gift = 30 },  # Green Leaf Overall
+  { sn = 10003418, item = 1052605, price = 6300, priority = 2, pb_point = 30, pb_gift = 30 },  # Ramling PJs
+  { sn = 10100013, item = 1050065, price = 600, period = 365, priority = 40, class = 3, pb_cash = 0, refundable = false },  # Blue Celebration Hanbok
+  { sn = 10100014, item = 1050066, price = 600, period = 365, priority = 33, class = 3, pb_cash = 0, refundable = false },  # Green Celebration Hanbok
+  { sn = 10100015, item = 1051076, price = 600, period = 365, priority = 10, class = 3, pb_cash = 0, refundable = false },  # Ghost Suit
+  { sn = 10100038, item = 1050042, price = 500, period = 365, priority = 41, class = 3, pb_cash = 0, refundable = false },  # Fine Brown Hanbok
+  { sn = 10100084, item = 1051050, price = 600, period = 365, priority = 42, class = 3, pb_cash = 0, refundable = false },  # Blue Celeberation Hanbok
+  { sn = 10100085, item = 1052017, price = 500, period = 365, priority = 43, class = 3, pb_cash = 0, refundable = false },  # Orange Life-Jacket
 ]
 
 # ------------------------------------------------------------
-# Equipment > Top (166)
+# Equipment > Top (222)
 # ------------------------------------------------------------
 [[sub]]
 name = "Top"
@@ -877,10 +1314,66 @@ commodity = [
   { sn = 10001633, item = 1042153, price = 3700, priority = 80, class = 0 },  # Red Plaid Duffle Coat
   { sn = 10001651, item = 1042154, price = 4300, priority = 80, class = 0 },  # Bohemian Hooded Jacket
   { sn = 10001652, item = 1042155, price = 2700, priority = 80, class = 0 },  # Sky Rider Jacket
+  { sn = 10001535, item = 1042133, price = 1000, period = 10, priority = 80, class = 0, pb_cash = 0, refundable = false },  # Striped Hoodie Shirt
+  { sn = 10001702, item = 1042156, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Galaxy T-Shirt
+  { sn = 10001705, item = 1042157, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Lovely Pink Heart T-Shirt
+  { sn = 10001706, item = 1042158, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Baseball Classic
+  { sn = 10001710, item = 1042160, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Navy Hoodie
+  { sn = 10001711, item = 1042161, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Yellow Spring Jacket
+  { sn = 10001721, item = 1042163, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pink Heart T-Shirt & Muffler
+  { sn = 10001722, item = 1042164, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Green Tie & Shirt
+  { sn = 10001723, item = 1042165, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pink Bowtie & White Vest
+  { sn = 10001767, item = 1042168, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Lightning T-Shirt
+  { sn = 10001768, item = 1042169, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Rainbow Tie-Dye Shirt
+  { sn = 10001779, item = 1042170, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Cool Summer Shirt
+  { sn = 10001780, item = 1042172, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Preppy Blue Shirt
+  { sn = 10001801, item = 1042173, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Green Polo
+  { sn = 10001802, item = 1042174, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Camping Shirt
+  { sn = 10001818, item = 1042177, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Vintage Hoodie Jacket
+  { sn = 10001819, item = 1042178, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Puppy Tee
+  { sn = 10001836, item = 1042181, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Napoleon Jacket
+  { sn = 10001837, item = 1042182, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Denim Hoodie
+  { sn = 10001873, item = 1042183, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pink Argyle Plaid
+  { sn = 10001884, item = 1042184, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Tiger-Print Scarf & Top
+  { sn = 10001885, item = 1042185, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # JM's Street Gear
+  { sn = 10001935, item = 1042188, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Puffy Raglan Tee
+  { sn = 10002005, item = 1042193, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Padded Vest
+  { sn = 10002006, item = 1042194, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # White Collared Shirt
+  { sn = 10002013, item = 1042198, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Rainbow Tee
+  { sn = 10002033, item = 1042199, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pink Smiley Tee
+  { sn = 10002034, item = 1042200, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Blue Smiley Tee
+  { sn = 10002047, item = 1042202, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Penguin Tee
+  { sn = 10002057, item = 1042203, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Orange Scarf Tee
+  { sn = 10002069, item = 1042204, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Hamburger Tee
+  { sn = 10002078, item = 1042206, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Black Rider Jacket
+  { sn = 10002079, item = 1042207, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Star Trainer Jacket
+  { sn = 10002091, item = 1042209, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Mustang Vest Green Tee
+  { sn = 10002092, item = 1042210, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Mustang Vest Pink Tee
+  { sn = 10002109, item = 1042212, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Blue Spring Jacket
+  { sn = 10002110, item = 1042213, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pink Spring Jacket
+  { sn = 10002129, item = 1042214, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Spring Sweater Set
+  { sn = 10002142, item = 1042215, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Jester Sweater
+  { sn = 10002163, item = 1042216, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Red Viva Baseball
+  { sn = 10002164, item = 1042217, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Black Viva Baseball
+  { sn = 10002165, item = 1042218, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Raspberry Candy T-Shirt
+  { sn = 10002166, item = 1042219, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Blue Stars T-Shirt
+  { sn = 10002216, item = 1042222, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Lemon Freshness
+  { sn = 10002324, item = 1042230, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Cutie Raincoat
+  { sn = 10002623, item = 1042236, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Green Apple Sweater
+  { sn = 10002624, item = 1042237, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Gold Tailor Vest
+  { sn = 10002625, item = 1042238, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Pink Bunny Sweater
+  { sn = 10002794, item = 1042240, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Colorful T-Shirt
+  { sn = 10002795, item = 1042241, price = 7400, priority = 80, bonus = 1, class = 4, pb_cash = 0 },  # Flying Violet
+  { sn = 10002828, item = 1042242, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Summer Picnic
+  { sn = 10003266, item = 1042260, price = 4700, priority = 10, pb_point = 30, pb_gift = 30, class = 4 },  # Loose Fit Sweater
+  { sn = 10003325, item = 1040192, price = 6300, priority = 100, pb_point = 30, pb_gift = 30, class = 4 },  # Green Bunny T-Shirt
+  { sn = 10003329, item = 1041194, price = 4700, priority = 100, pb_point = 30, pb_gift = 30, class = 4 },  # Pink Bunny T-Shirt
+  { sn = 10003410, item = 1042262, price = 6300, priority = 2, pb_point = 30, pb_gift = 30 },  # Colorful T-Shirt
+  { sn = 10100021, item = 1040005, price = 400, period = 365, priority = 90, req_level = 10, class = 3, pb_cash = 0, refundable = false },  # Orange Baseball Jacket
 ]
 
 # ------------------------------------------------------------
-# Equipment > Bottom (121)
+# Equipment > Bottom (163)
 # ------------------------------------------------------------
 [[sub]]
 name = "Bottom"
@@ -1006,10 +1499,52 @@ commodity = [
   { sn = 10001638, item = 1062104, price = 6800, priority = 80, class = 0 },  # Dark Purple Jeans
   { sn = 10001656, item = 1062105, price = 5600, priority = 80, class = 0 },  # Plaid Roll-Up Jeans
   { sn = 10001657, item = 1062106, price = 4300, priority = 80, class = 0 },  # Bunny Frill Pants
+  { sn = 10001675, item = 1062108, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Vintage Jeans
+  { sn = 10001683, item = 1062094, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Ruby-Buckled Shorts
+  { sn = 10001703, item = 1062109, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Neon Skinny Jeans
+  { sn = 10001713, item = 1062110, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Baby Pink Pants
+  { sn = 10001714, item = 1062111, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Blue Ribbon Shorts
+  { sn = 10001726, item = 1062113, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Crayon Shorts
+  { sn = 10001727, item = 1062114, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pink Heart Shorts
+  { sn = 10001761, item = 1062107, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Shooting Star Jeans
+  { sn = 10001777, item = 1062116, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Star Beach Shorts
+  { sn = 10001805, item = 1062118, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Stone Washed Jeans
+  { sn = 10001806, item = 1062119, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Technicolour Funky Pants
+  { sn = 10001886, item = 1062121, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Tiger-Print Leggings
+  { sn = 10001887, item = 1062122, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Plaid-Cuffed Jeans
+  { sn = 10001888, item = 1062123, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # High-Rider
+  { sn = 10001936, item = 1062124, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Saruel Pants
+  { sn = 10002007, item = 1062126, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pink Sprite Pants
+  { sn = 10002051, item = 1062131, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # White Jeans
+  { sn = 10002054, item = 1062129, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Red Spotted Shorts
+  { sn = 10002055, item = 1062130, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Blue Spotted Shorts
+  { sn = 10002080, item = 1062133, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Star Trainer Pants
+  { sn = 10002083, item = 1062134, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Super Pop Shorts
+  { sn = 10002090, item = 1062135, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Shiny Gold Pants
+  { sn = 10002108, item = 1062136, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Layered Denim Pants
+  { sn = 10002168, item = 1062137, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Plum Sherbet Pants
+  { sn = 10002169, item = 1062138, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Mint Sherbet Pants
+  { sn = 10002218, item = 1062139, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Deep Blue Sea Knee Socks
+  { sn = 10002244, item = 1061170, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Bright Frilly Shorts
+  { sn = 10002245, item = 1062145, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Funky Xylophone Leggings
+  { sn = 10002325, item = 1062147, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Sky Rainbow Shorts [temp]
+  { sn = 10002626, item = 1062152, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Neon Pink Pants
+  { sn = 10002627, item = 1062153, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Vacation Denim Pants
+  { sn = 10002765, item = 1062155, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Oceanic Sandblasted Jeans
+  { sn = 10002807, item = 1062043, price = 4700, priority = 80, bonus = 1, class = 4, pb_cash = 0 },  # Black Leather Pants
+  { sn = 10002809, item = 1062156, price = 4700, priority = 80, bonus = 1, class = 4, pb_cash = 0 },  # Mosaic Purple
+  { sn = 10002829, item = 1062157, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Chocolate Strawberry Pants
+  { sn = 10003265, item = 1062171, price = 4300, priority = 10, pb_point = 30, pb_gift = 30, class = 4 },  # Stocking Shorts
+  { sn = 10003326, item = 1060180, price = 6800, priority = 100, pb_point = 30, pb_gift = 30, class = 4 },  # Puffy Puff Pants
+  { sn = 10003330, item = 1061203, price = 5000, priority = 100, pb_point = 30, pb_gift = 30, class = 4 },  # Puffy Puff Dress
+  { sn = 10100042, item = 1062017, price = 400, period = 365, priority = 29, req_level = 10, class = 3, pb_cash = 0, refundable = false },  # Green Snowboard Pants
+  { sn = 10100052, item = 1062019, price = 500, period = 365, priority = 30, req_level = 10, class = 3, pb_cash = 0, refundable = false },  # Pink Snowboard Pants
+  { sn = 10100053, item = 1060034, price = 400, period = 365, priority = 36, req_level = 5, class = 3, pb_cash = 0, refundable = false },  # Blue Rider Pants
+  { sn = 10100091, item = 1061110, price = 200, period = 365, priority = 10, class = 3, pb_cash = 0, refundable = false },  # Pink Training Shorts
 ]
 
 # ------------------------------------------------------------
-# Equipment > Shoes (87)
+# Equipment > Shoes (120)
 # ------------------------------------------------------------
 [[sub]]
 name = "Shoes"
@@ -1101,10 +1636,43 @@ commodity = [
   { sn = 10001623, item = 1072370, price = 2700, priority = 80, class = 0 },  # Gaga Shoes
   { sn = 10001639, item = 1072371, price = 3200, priority = 80, class = 0 },  # Custom Blue High Tops
   { sn = 10001658, item = 1072373, price = 4700, priority = 80, class = 0 },  # Purple Rainbow Sneaks
+  { sn = 10001715, item = 1072379, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Yellow Rainbow Sneaks
+  { sn = 10001762, item = 1072384, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Bling Bling Shoes
+  { sn = 10001776, item = 1072394, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pink Polka-Dotted Boots
+  { sn = 10001786, item = 1072395, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Mix-n-Match Sneakers
+  { sn = 10001807, item = 1072407, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Kawaii Kitty Shoes
+  { sn = 10001931, item = 1072441, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Dual Blade Boots
+  { sn = 10001950, item = 1072444, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Hawkeye Ocean Boots
+  { sn = 10001964, item = 1072448, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Rainbow Boots
+  { sn = 10001991, item = 1072454, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Oz Magic Boots
+  { sn = 10002009, item = 1072457, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Blue Slip-Ons
+  { sn = 10002016, item = 1072461, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Battle Mage Boots
+  { sn = 10002017, item = 1072462, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Wild Hunter Boots
+  { sn = 10002065, item = 1072478, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Brown Ankle Boots
+  { sn = 10002076, item = 1070019, price = 4700, priority = 80, bonus = 1, class = 0, pb_cash = 0 },  # Napoleon Boots
+  { sn = 10002086, item = 1072483, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # White Boots
+  { sn = 10002133, item = 1072514, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pink Winged Shoes
+  { sn = 10002184, item = 1070020, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Twinkling Boy Glow Shoes
+  { sn = 10002185, item = 1071030, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Twinkling Girl Glow Shoes
+  { sn = 10002260, item = 1071031, price = 5600, priority = 80, pb_point = 30, pb_gift = 30 },  # Pink Angel Wing Shoes
+  { sn = 10002261, item = 1071032, price = 7400, priority = 80, pb_point = 30, pb_gift = 30 },  # Red Ribbon Shoes
+  { sn = 10002292, item = 1072426, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Shiny Anklet
+  { sn = 10002318, item = 1072443, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Evan Golden Boots
+  { sn = 10002333, item = 1072515, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Furry Lion Slippers
+  { sn = 10002380, item = 1072622, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Orchid's Black Wing Shoes
+  { sn = 10002477, item = 1070024, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Garnet-Studded Boots
+  { sn = 10002478, item = 1071036, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Garnet-Studded Boots
+  { sn = 10002479, item = 1071037, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Cygnus Sandals
+  { sn = 10002519, item = 1072646, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Elven Spirit Boots
+  { sn = 10003368, item = 1072438, price = 7400, priority = 105, pb_point = 30, pb_gift = 30 },  # Green Leaf Shoes
+  { sn = 10003384, item = 1072111, price = 6300, priority = 105, pb_point = 30, pb_gift = 30, class = 3 },  # Black Leather Boots
+  { sn = 10003416, item = 1072817, price = 3700, priority = 2, pb_point = 30, pb_gift = 30 },  # Blavy Angel Shoes
+  { sn = 10003420, item = 1072808, price = 5000, priority = 2, pb_point = 30, pb_gift = 30 },  # Ramling Slippers
+  { sn = 10100092, item = 1072096, price = 300, period = 365, priority = 100, req_level = 5, class = 3, pb_cash = 0, refundable = false },  # Red Rain Boots
 ]
 
 # ------------------------------------------------------------
-# Equipment > Glove (22)
+# Equipment > Glove (31)
 # ------------------------------------------------------------
 [[sub]]
 name = "Glove"
@@ -1131,10 +1699,19 @@ commodity = [
   { sn = 10001526, item = 1082233, price = 7400, priority = 80, class = 0 },  # Moomoo Gloves
   { sn = 10001581, item = 1082247, price = 3700, priority = 80, class = 0 },  # Cutie Birk Gloves
   { sn = 10001624, item = 1082249, price = 3200, priority = 80, class = 0 },  # Neon Amulet
+  { sn = 10001866, item = 1082263, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Bunny Gloves
+  { sn = 10001932, item = 1082268, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Dual Blade Gloves
+  { sn = 10001951, item = 1082273, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Hawkeye Ocean Gloves
+  { sn = 10002021, item = 1082282, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Battle Mage Gloves
+  { sn = 10002072, item = 1081007, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Elizabeth Gloves
+  { sn = 10002132, item = 1082312, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Rainbow Bracelet
+  { sn = 10002319, item = 1082272, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Evan Golden Gloves
+  { sn = 10003415, item = 1082524, price = 2700, priority = 2, pb_point = 30, pb_gift = 30 },  # Blavy Angel Bangle
+  { sn = 10003419, item = 1082520, price = 6800, priority = 2, pb_point = 30, pb_gift = 30 },  # Ramling Fur Glove
 ]
 
 # ------------------------------------------------------------
-# Equipment > Ring (9)
+# Equipment > Ring (58)
 # ------------------------------------------------------------
 [[sub]]
 name = "Ring"
@@ -1148,10 +1725,59 @@ commodity = [
   { sn = 10000256, item = 1112205, price = 7400, priority = 8 },  # Blue-Flowered Quote Ring
   { sn = 10000257, item = 1112208, price = 3700, priority = 8 },  # Skull Quote Ring
   { sn = 10000258, item = 1112209, price = 3700, priority = 8 },  # Blue-Hearted Quote Ring
+  { sn = 10000314, item = 1112109, price = 2000, period = 90, priority = 8, pb_cash = 0, refundable = false },  # Scoreboard Label Ring
+  { sn = 10000315, item = 1112219, price = 2000, period = 90, priority = 8, pb_cash = 0, refundable = false },  # Scoreboard Quote Ring
+  { sn = 10000379, item = 1112104, price = 2000, period = 90, priority = 8, pb_cash = 0, refundable = false },  # Bubbly Label Ring
+  { sn = 10000380, item = 1112218, price = 2000, period = 90, priority = 8, pb_cash = 0, refundable = false },  # Teddy Bear Quote Ring
+  { sn = 10000604, item = 1112223, price = 2000, period = 90, priority = 9, class = 0, pb_cash = 0, refundable = false },  # Beach Quote Ring
+  { sn = 10000605, item = 1112112, price = 2000, period = 90, priority = 8, class = 0, pb_cash = 0, refundable = false },  # Beach Label Ring
+  { sn = 10000718, item = 1112113, price = 2000, period = 90, priority = 9, class = 0, pb_cash = 0, refundable = false },  # Chocolate Label Ring
+  { sn = 10000719, item = 1112224, price = 2000, period = 90, priority = 9, class = 0, pb_cash = 0, refundable = false },  # Chocolate Quote Ring
+  { sn = 10000720, item = 1112225, price = 2000, period = 90, priority = 9, class = 0, pb_cash = 0, refundable = false },  # Pink Candy Quote Ring
+  { sn = 10000721, item = 1112114, price = 2000, period = 90, priority = 9, class = 0, pb_cash = 0, refundable = false },  # Pink Candy Label Ring
+  { sn = 10000799, item = 1112116, price = 2000, period = 90, priority = 92, class = 0, pb_cash = 0, refundable = false },  # White Cloud Label Ring
+  { sn = 10000800, item = 1112117, price = 2000, period = 90, priority = 9, class = 0, pb_cash = 0, refundable = false },  # Rainbow Label Ring
+  { sn = 10000801, item = 1112226, price = 2000, period = 90, priority = 92, class = 0, pb_cash = 0, refundable = false },  # White Cloud Quote Ring
+  { sn = 10000802, item = 1112227, price = 2000, period = 90, priority = 9, class = 0, pb_cash = 0, refundable = false },  # Rainbow Quote Ring
+  { sn = 10000803, item = 1112222, price = 2000, period = 90, priority = 9, class = 0, pb_cash = 0, refundable = false },  # Starflower Ring
+  { sn = 10000867, item = 1112800, price = 3500, period = 90, priority = 91, class = 3, pb_cash = 0, refundable = false },  # Friendship Ring: Clover
+  { sn = 10000868, item = 1112801, price = 3500, period = 90, priority = 41, class = 0, pb_cash = 0, refundable = false },  # Friendship Ring: Flower Petal
+  { sn = 10000869, item = 1112802, price = 3500, period = 90, priority = 91, class = 3, pb_cash = 0, refundable = false },  # Friendship Ring: Star
+  { sn = 10000901, item = 1112002, price = 3500, period = 90, priority = 80, class = 0, pb_cash = 0, refundable = false },  # Cloud Ring
+  { sn = 10001134, item = 1112003, price = 3500, period = 90, priority = 80, class = 3, pb_cash = 0, refundable = false },  # Cupid Ring
+  { sn = 10001502, item = 1112121, price = 2000, period = 90, priority = 80, class = 0, pb_cash = 0, refundable = false },  # Gingerman Label Ring
+  { sn = 10001503, item = 1112122, price = 2000, period = 90, priority = 80, class = 0, pb_cash = 0, refundable = false },  # Deluxe Rainbow Label Ring
+  { sn = 10001504, item = 1112123, price = 2000, period = 90, priority = 80, class = 0, pb_cash = 0, refundable = false },  # Red Pencil Label Ring
+  { sn = 10001505, item = 1112124, price = 2000, period = 90, priority = 80, class = 0, pb_cash = 0, refundable = false },  # Blue Pencil Label Ring
+  { sn = 10001506, item = 1112125, price = 2000, period = 90, priority = 80, pb_cash = 0, refundable = false },  # Green Pencil Label Ring
+  { sn = 10001507, item = 1112231, price = 2000, period = 90, priority = 80, class = 0, pb_cash = 0, refundable = false },  # Gingerman Quote Ring
+  { sn = 10001508, item = 1112232, price = 2000, period = 90, priority = 80, class = 0, pb_cash = 0, refundable = false },  # Deluxe Rainbow Quote Ring
+  { sn = 10001509, item = 1112233, price = 2000, period = 90, priority = 80, class = 0, pb_cash = 0, refundable = false },  # Red Notebook Quote Ring
+  { sn = 10001510, item = 1112234, price = 2000, period = 90, priority = 80, class = 0, pb_cash = 0, refundable = false },  # Blue Notebook Quote Ring
+  { sn = 10001511, item = 1112235, price = 2000, period = 90, priority = 80, class = 0, pb_cash = 0, refundable = false },  # Green Notebook Quote Ring
+  { sn = 10001542, item = 1112900, price = 2500, period = 90, priority = 80, class = 0, pb_cash = 0, refundable = false },  # Lalala Ring
+  { sn = 10001543, item = 1112901, price = 2500, period = 90, priority = 80, class = 2, pb_cash = 0, refundable = false },  # Starry Spotlight Ring
+  { sn = 10001550, item = 1112903, price = 2500, period = 90, priority = 80, class = 3, pb_cash = 0, refundable = false },  # Amorian Aura Ring
+  { sn = 10001584, item = 1112904, price = 2500, period = 90, priority = 80, class = 0, pb_cash = 0, refundable = false },  # Rainbow Star Ring
+  { sn = 10001604, item = 1112905, price = 2500, period = 90, priority = 80, class = 0, pb_cash = 0, refundable = false },  # Bright Hot Pink Heart
+  { sn = 10001605, item = 1112906, price = 2500, period = 90, priority = 80, class = 0, pb_cash = 0, refundable = false },  # Baby Pink Heart
+  { sn = 10001646, item = 1112908, price = 3900, period = 30, priority = 80, class = 0, pb_cash = 0, refundable = false },  # Aura Ring
+  { sn = 10001647, item = 1112908, price = 8900, period = 90, priority = 80, class = 0, pb_cash = 0, refundable = false },  # Aura Ring
+  { sn = 10001660, item = 1112908, price = 150, period = 1, priority = 80, class = 0, pb_cash = 0, refundable = false },  # Aura Ring
+  { sn = 10001668, item = 1112908, price = 980, period = 7, priority = 80, class = 2, pb_cash = 0, refundable = false },  # Aura Ring
+  { sn = 10001696, item = 1112236, price = 2000, period = 90, priority = 80, class = 0, pb_cash = 0, refundable = false },  # Brown Teddy Quote Ring
+  { sn = 10001697, item = 1112126, price = 2000, period = 90, priority = 80, class = 0, pb_cash = 0, refundable = false },  # Brown Teddy Label Ring
+  { sn = 10002170, item = 1112817, price = 3000, period = 30, priority = 80, class = 4, pb_cash = 0, refundable = false },  # Psyche Special Friendship Ring
+  { sn = 10002186, item = 1112925, price = 2500, period = 90, priority = 80, class = 0, pb_cash = 0, refundable = false },  # Blue Shooting Star Ring
+  { sn = 10002187, item = 1112926, price = 2500, period = 90, priority = 80, class = 0, pb_cash = 0, refundable = false },  # Pink Shooting Star Ring
+  { sn = 10002219, item = 1112924, price = 2500, period = 90, priority = 80, class = 0, pb_cash = 0, refundable = false },  # Lemon Shooting Star Ring
+  { sn = 10003395, item = 1112238, price = 3000, period = 30, priority = 2, pb_cash = 0, refundable = false },  # Ink-and-Wash Thought Bubble Ring
+  { sn = 10003396, item = 1112135, price = 3000, period = 30, priority = 2, pb_cash = 0, refundable = false },  # Ink-and-Wash Painting Name Tag Ring
+  { sn = 10100145, item = 1112200, price = 500, period = 90, priority = 51, req_level = 5, class = 3, pb_cash = 0, refundable = false },  # Pink Quote Ring
 ]
 
 # ------------------------------------------------------------
-# Equipment > Cape (63)
+# Equipment > Cape (131)
 # ------------------------------------------------------------
 [[sub]]
 name = "Cape"
@@ -1219,4 +1845,72 @@ commodity = [
   { sn = 10001626, item = 1102185, price = 6800, priority = 80, class = 0 },  # Rainbow Scarf
   { sn = 10001640, item = 1102186, price = 6300, priority = 80, class = 0 },  # Kitty Parachute
   { sn = 10001659, item = 1102196, price = 3700, priority = 80, class = 0 },  # Snowflake Scarf
+  { sn = 10001684, item = 1102202, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Galactic Flame Cape
+  { sn = 10001685, item = 1102203, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Super Rocket Booster
+  { sn = 10001763, item = 1102157, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Puppet Strings
+  { sn = 10001787, item = 1102222, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Seraphim Cape
+  { sn = 10001808, item = 1102223, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Star Tail
+  { sn = 10001809, item = 1102224, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Lamby Cape
+  { sn = 10001840, item = 1102215, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Balloon Bouquet
+  { sn = 10001867, item = 1102232, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Celestial Star
+  { sn = 10001933, item = 1102239, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Dual Blade Cape
+  { sn = 10001952, item = 1102242, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Hawkeye Ocean Cape
+  { sn = 10001965, item = 1102245, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Sun Cape
+  { sn = 10001992, item = 1102249, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Oz Magic Cape
+  { sn = 10002008, item = 1102251, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # World Cup Towel
+  { sn = 10002018, item = 1102254, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Wild Hunter Cape
+  { sn = 10002022, item = 1102255, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Battle Mage Cape
+  { sn = 10002046, item = 1102258, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Teddy Bear Balloon
+  { sn = 10002058, item = 1102261, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Equalizer Scarf
+  { sn = 10002062, item = 1102267, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Friendly Nine-Tailed Fox Tails
+  { sn = 10002077, item = 1100001, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Napoleon Cape
+  { sn = 10002082, item = 1102270, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Moon and Sun Cape
+  { sn = 10002089, item = 1102271, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Lovely Chocolate Balloons
+  { sn = 10002105, item = 1102288, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Piggyback Snowman
+  { sn = 10002115, item = 1102290, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Silken Flower Cape
+  { sn = 10002138, item = 1102292, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Twinkling Rainbow
+  { sn = 10002248, item = 1102310, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Fairytale Mantle
+  { sn = 10002262, item = 1102273, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Lucifer Half Wing
+  { sn = 10002263, item = 1102307, price = 2700, priority = 80, pb_point = 30, pb_gift = 30 },  # New Sachiel Wings
+  { sn = 10002264, item = 1102308, price = 4300, priority = 80, pb_point = 30, pb_gift = 30 },  # New Veamoth Wings
+  { sn = 10002265, item = 1102309, price = 6300, priority = 80, pb_point = 30, pb_gift = 30 },  # New Janus Wings
+  { sn = 10002293, item = 1102319, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Legends Balloon
+  { sn = 10002330, item = 1102326, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Angelic Feathers
+  { sn = 10002334, item = 1102285, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Pink Teru Cape
+  { sn = 10002335, item = 1102286, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Blue Teru Cape
+  { sn = 10002336, item = 1102287, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Yellow Teru Cape
+  { sn = 10002341, item = 1102325, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Harmony Wings
+  { sn = 10002382, item = 1102197, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Yellow Canary
+  { sn = 10002394, item = 1102338, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Honeybee Wings 
+  { sn = 10002451, item = 1102350, price = 2700, priority = 80, class = 7, pb_cash = 0, refundable = false },  # Pink Teru Cape
+  { sn = 10002480, item = 1102355, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Jewel Blizzard
+  { sn = 10002481, item = 1102356, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Angelic Emerald
+  { sn = 10002482, item = 1102357, price = 4700, priority = 80, class = 7, pb_cash = 0 },  # Pretty Pink Bean Balloon
+  { sn = 10002483, item = 1102358, price = 7400, priority = 80, class = 7, pb_cash = 0 },  # Round-We-Go Mirror Ball
+  { sn = 10002484, item = 1102359, price = 3200, priority = 80, class = 7, pb_cash = 0 },  # Floaty Snowman Balloon
+  { sn = 10002485, item = 1102187, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Golden Fox Tail
+  { sn = 10002486, item = 1102188, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Silver Fox Tail
+  { sn = 10002520, item = 1102367, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Elven Spirit Cape
+  { sn = 10002521, item = 1102368, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Floating Silken Flower Cape
+  { sn = 10002553, item = 1102376, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Psyche Flora
+  { sn = 10002554, item = 1102377, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Psyche Mystic
+  { sn = 10002555, item = 1102378, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Psyche Melody
+  { sn = 10002602, item = 1102385, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Lux Cherubim
+  { sn = 10002603, item = 1102386, price = 5000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Nox Cherubim
+  { sn = 10002628, item = 1102389, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Aurora Pharady
+  { sn = 10002629, item = 1102390, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Aurora Angel
+  { sn = 10002669, item = 1102420, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Magic Star Cape
+  { sn = 10002752, item = 1102380, price = 7400, priority = 80, pb_point = 30, pb_gift = 30, class = 8 },  # Frog Cronies
+  { sn = 10002801, item = 1102453, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Dryad
+  { sn = 10002802, item = 1102450, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Heavenly Aura
+  { sn = 10002803, item = 1102451, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Void Aura
+  { sn = 10002804, item = 1102452, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Fairy Aura
+  { sn = 10002900, item = 1102487, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Luminous Cherubim
+  { sn = 10002977, item = 1102491, price = 4300, priority = 80, bonus = 1, class = 4, pb_cash = 0 },  # Sunny Day
+  { sn = 10003164, item = 1102511, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Angel Cherub
+  { sn = 10003205, item = 1102532, price = 4700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Light Wing Cherubim
+  { sn = 10003271, item = 1102537, price = 7400, priority = 10, pb_point = 30, pb_gift = 30, class = 4 },  # Magic Star Cape
+  { sn = 10003365, item = 1102349, price = 5600, priority = 102, pb_point = 30, pb_gift = 30, class = 3 },  # Fairy Wing Cape
+  { sn = 10003399, item = 1102546, price = 6300, priority = 2, pb_point = 30, pb_gift = 30 },  # Blue Bird Dream Wings
+  { sn = 10003400, item = 1102550, price = 3700, priority = 2, pb_point = 30, pb_gift = 30 },  # Lime Green Wings
 ]

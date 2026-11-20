@@ -20,31 +20,144 @@ refundable = true
 on_sale = true
 
 # ------------------------------------------------------------
-# Appearance > Hair (0)
+# Appearance > Hair (65)
 # ------------------------------------------------------------
 [[sub]]
 name = "Hair"
 commodity = [
+  { sn = 10000008, item = 5150003, price = 3500, pb_point = 30, pb_gift = 30, class = 2 },  # Kerning City Hair Style Coupon (VIP)
+  { sn = 10000236, item = 5150002, price = 1000, priority = 8, pb_point = 30, pb_gift = 30 },  # Kerning City Hair Style Coupon (REG)
+  { sn = 10000238, item = 5151002, price = 600, priority = 8, pb_point = 30, pb_gift = 30 },  # Kerning City Hair Color Coupon (REG)
+  { sn = 10000239, item = 5151003, price = 1300, priority = 8, pb_point = 30, pb_gift = 30 },  # Kerning City Hair Color Coupon (VIP)
+  { sn = 10000240, item = 5150000, price = 1000, priority = 8, pb_point = 30, pb_gift = 30 },  # Henesys Hair Style Coupon (REG)
+  { sn = 10000241, item = 5150001, price = 2400, priority = 8, pb_point = 30, pb_gift = 30, class = 2 },  # Henesys Hair Style Coupon (VIP)
+  { sn = 10000242, item = 5151000, price = 600, priority = 8, pb_point = 30, pb_gift = 30 },  # Henesys Hair Color Coupon (REG)
+  { sn = 10000243, item = 5151001, price = 1300, priority = 8, pb_point = 30, pb_gift = 30 },  # Henesys Hair Color Coupon (VIP)
+  { sn = 10000244, item = 5150004, price = 1000, priority = 8, pb_point = 30, pb_gift = 30 },  # Orbis Hair Style Coupon (REG)
+  { sn = 10000245, item = 5150005, price = 2400, priority = 8, pb_point = 30, pb_gift = 30, class = 2 },  # Orbis Hair Style Coupon (VIP)
+  { sn = 10000246, item = 5151004, price = 600, priority = 8, pb_point = 30, pb_gift = 30 },  # Orbis Hair Color Coupon (REG)
+  { sn = 10000247, item = 5151005, price = 1300, priority = 8, pb_point = 30, pb_gift = 30 },  # Orbis Hair Color Coupon (VIP)
+  { sn = 10000411, item = 5150006, price = 1500, priority = 8, pb_point = 30, pb_gift = 30 },  # Ludibrium Hair Style Coupon (REG)
+  { sn = 10000412, item = 5150007, price = 3500, priority = 9, pb_point = 30, pb_gift = 30 },  # Ludibrium Hair Style Coupon (VIP)
+  { sn = 10000413, item = 5151006, price = 800, priority = 8, pb_point = 30, pb_gift = 30 },  # Ludibrium Hair Color Coupon (REG)
+  { sn = 10000414, item = 5151007, price = 2000, priority = 8, pb_point = 30, pb_gift = 30 },  # Ludibrium Hair Color Coupon (VIP)
+  { sn = 10000931, item = 5150021, price = 1500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Night Market Hair Style Coupon (REG)
+  { sn = 10000932, item = 5150022, price = 3500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Night Market Hair Style Coupon (VIP)
+  { sn = 10000933, item = 5151014, price = 800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Night Market Hair Color Coupon (REG)
+  { sn = 10000934, item = 5151015, price = 2000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Night Market Hair Color Coupon (VIP)
+  { sn = 10001114, item = 5150024, price = 1500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Mu Lung Hair Style Coupon (REG)
+  { sn = 10001115, item = 5150025, price = 3500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Mu Lung Hair Style Coupon (VIP)
+  { sn = 10001116, item = 5151019, price = 800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Mu Lung Hair Color Coupon (REG)
+  { sn = 10001117, item = 5151020, price = 2000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Mu Lung Hair Color Coupon (VIP)
+  { sn = 10001180, item = 5150026, price = 1500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Ariant Hair Style Coupon (REG)
+  { sn = 10001181, item = 5150027, price = 3500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Ariant Hair Style Coupon (VIP)
+  { sn = 10001182, item = 5151021, price = 800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Ariant Hair Color Coupon (REG)
+  { sn = 10001183, item = 5151022, price = 2000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Ariant Hair Color Coupon (VIP)
+  { sn = 10001548, item = 5150038, price = 2400, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Matinee Idol Hair Coupon
+  { sn = 10001728, item = 5150040, price = 3500, priority = 80, pb_point = 30, pb_gift = 30, class = 2 },  # Royal Hair Coupon
+  { sn = 10001790, item = 5150044, price = 4000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Summer Royal Hair Coupon
+  { sn = 10001937, item = 5150047, price = 3800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Dual Blade Hair Coupon
+  { sn = 10002012, item = 5150050, price = 4000, period = 90, priority = 80, class = 4, pb_cash = 0, refundable = false },  # Winter Royal Hair Coupon
+  { sn = 10002025, item = 5150052, price = 1500, priority = 80, pb_point = 30, pb_gift = 30 },  # Hair Style Coupon (REG)
+  { sn = 10002026, item = 5150053, price = 3500, priority = 80, pb_point = 30, pb_gift = 30, class = 2 },  # Hair Style Coupon (VIP)
+  { sn = 10002027, item = 5151035, price = 800, priority = 80, pb_point = 30, pb_gift = 30 },  # Hair Color Coupon (REG)
+  { sn = 10002028, item = 5151036, price = 2000, priority = 80, pb_point = 30, pb_gift = 30, class = 2 },  # Hair Color Coupon (VIP)
+  { sn = 10002196, item = 5150057, price = 4500, period = 60, priority = 80, class = 4, pb_cash = 0, refundable = false },  # Royal Maple Hair Coupon
+  { sn = 10002251, item = 5150058, price = 4500, period = 60, priority = 80, class = 4, pb_cash = 0, refundable = false },  # Legends Royal Hair Coupon
+  { sn = 10002326, item = 5155000, price = 3900, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Royal Elf Ears
+  { sn = 10002366, item = 5150061, price = 4500, period = 60, priority = 80, class = 4, pb_cash = 0, refundable = false },  # All Stars Hair coupon
+  { sn = 10002433, item = 5150062, price = 4500, period = 60, priority = 80, class = 4, pb_cash = 0, refundable = false },  # New Winter Royal Hair Coupon
+  { sn = 10002523, item = 5150063, price = 4500, period = 60, priority = 80, class = 4, pb_cash = 0, refundable = false },  # Spring Royal Hair Coupon
+  { sn = 10002567, item = 5150065, price = 4500, period = 60, priority = 80, class = 4, pb_cash = 0, refundable = false },  # Styling Royal Hair Coupon
+  { sn = 10002640, item = 5150066, price = 4500, period = 60, priority = 80, class = 4, pb_cash = 0, refundable = false },  # 2012 Royal Hair Coupon
+  { sn = 10002697, item = 5150068, price = 4500, period = 60, priority = 80, class = 4, pb_cash = 0, refundable = false },  # 8th Anniversary Royal Hair Coupon
+  { sn = 10002776, item = 5150069, price = 4500, period = 60, priority = 80, class = 4, pb_cash = 0, refundable = false },  # Premium Royal Hair Coupon
+  { sn = 10002832, item = 5150072, price = 4500, period = 60, priority = 80, class = 4, pb_cash = 0, refundable = false },  # Royal Vacation Hair Coupon
+  { sn = 10002928, item = 5150074, price = 7900, period = 60, priority = 80, class = 4, pb_cash = 0, refundable = false },  # New Summer Royal Hair Coupon
+  { sn = 10002991, item = 5150075, price = 4500, period = 60, priority = 80, class = 4, pb_cash = 0, refundable = false },  # Cool Summer Royal Hair Coupon
+  { sn = 10003012, item = 5150076, price = 7900, period = 60, priority = 80, class = 4, pb_cash = 0, refundable = false },  # Angelic Royal Hair Coupon
+  { sn = 10003019, item = 5150078, price = 7900, period = 60, priority = 80, class = 4, pb_cash = 0, refundable = false },  # Ideal Royal Hair Coupon
+  { sn = 10003028, item = 5151036, price = 1400, period = 7, priority = 80, class = 8, pb_cash = 0, refundable = false },  # Hair Color Coupon (VIP)
+  { sn = 10003063, item = 5150078, price = 6500, period = 1, priority = 80, class = 13, pb_cash = 0, refundable = false },  # Ideal Royal Hair Coupon
+  { sn = 10003108, item = 5150079, price = 7900, period = 60, priority = 80, class = 4, pb_cash = 0, refundable = false },  # Superstars Royal Hair Coupon
+  { sn = 10003146, item = 5151035, price = 400, period = 7, priority = 80, class = 11, pb_cash = 0, refundable = false },  # Hair Color Coupon (REG)
+  { sn = 10003149, item = 5150079, price = 5900, period = 7, priority = 80, class = 11, pb_cash = 0, refundable = false },  # Superstars Royal Hair Coupon
+  { sn = 10003163, item = 5150082, price = 7900, period = 60, priority = 80, class = 4, pb_cash = 0, refundable = false },  # Dewdrop Royal Hair Coupon
+  { sn = 10003184, item = 5150083, price = 7900, period = 60, priority = 80, class = 4, pb_cash = 0, refundable = false },  # White-Hot Royal Hair Coupon
+  { sn = 10003224, item = 5150088, price = 7900, period = 60, priority = 80, class = 4, pb_cash = 0, refundable = false },  # All-Star Royal Hair Coupon
+  { sn = 10003248, item = 5150090, price = 7900, period = 60, priority = 100, class = 4, pb_cash = 0, refundable = false },  # Grand Prix Royal Hair Coupon
+  { sn = 10003274, item = 5150091, price = 7900, period = 60, priority = 104, class = 4, pb_cash = 0, refundable = false },  # Romantic Royal Hair Coupon
+  { sn = 10003356, item = 5150093, price = 7900, period = 60, priority = 103, class = 4, pb_cash = 0, refundable = false },  # April Royal Hair Coupon
+  { sn = 10003359, item = 5150094, price = 3500, period = 7, priority = 103, class = 0, pb_cash = 0, refundable = false },  # Trendy Royal Hair Coupon
+  { sn = 50000018, item = 5154000, price = 2000, pb_point = 30, pb_gift = 30 },  # Orbis Dirty Hair Coupon
 ]
 
 # ------------------------------------------------------------
-# Appearance > Face (0)
+# Appearance > Face (40)
 # ------------------------------------------------------------
 [[sub]]
 name = "Face"
 commodity = [
+  { sn = 10000009, item = 5152001, price = 2500, pb_point = 30, pb_gift = 30, class = 2 },  # Henesys Face Coupon (VIP)
+  { sn = 10000368, item = 5152005, price = 2500, priority = 8, pb_point = 30, pb_gift = 30 },  # Orbis Face Coupon (VIP)
+  { sn = 10000415, item = 5152006, price = 1000, priority = 8, pb_point = 30, pb_gift = 30 },  # Ludibrium Face Coupon (REG)
+  { sn = 10000416, item = 5152007, price = 2500, priority = 8, pb_point = 30, pb_gift = 30 },  # Ludibrium Face Coupon (VIP)
+  { sn = 10000935, item = 5152023, price = 1000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Night Market Face Coupon (REG)
+  { sn = 10000936, item = 5152024, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Night Market Face Coupon (VIP)
+  { sn = 10000983, item = 5152100, price = 1000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Black Eye Color
+  { sn = 10000984, item = 5152101, price = 1000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Blue Eye Color
+  { sn = 10000985, item = 5152102, price = 1000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Red Eye Color
+  { sn = 10000986, item = 5152103, price = 1000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Green Eye Color
+  { sn = 10000987, item = 5152104, price = 1000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Hazel Eye Color
+  { sn = 10000988, item = 5152105, price = 1000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Sapphire Eye Color
+  { sn = 10000989, item = 5152106, price = 1000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Violet Eye Color
+  { sn = 10000990, item = 5152107, price = 1000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Amethyst Eye Color
+  { sn = 10001118, item = 5152027, price = 1000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Mu Lung Plastic Surgery Coupon (REG)
+  { sn = 10001119, item = 5152028, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Mu Lung Plastic Surgery Coupon (VIP)
+  { sn = 10001184, item = 5152029, price = 1000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Ariant Face Coupon (REG)
+  { sn = 10001185, item = 5152030, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Ariant Face Coupon (VIP)
+  { sn = 10002029, item = 5152056, price = 1000, priority = 80, pb_point = 30, pb_gift = 30 },  # Face Coupon (REG)
+  { sn = 10002030, item = 5152057, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 2 },  # Face Coupon (VIP)
+  { sn = 10002059, item = 5152058, price = 3000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # All Stars Face Coupon
+  { sn = 10002252, item = 5152064, price = 3500, period = 60, priority = 80, class = 4, pb_cash = 0, refundable = false },  # Legends Royal Plastic Surgery Coupon
+  { sn = 10002367, item = 5152065, price = 3500, period = 60, priority = 80, class = 4, pb_cash = 0, refundable = false },  # F/W Royal Face Coupon
+  { sn = 10002372, item = 5152058, price = 3000, period = 60, priority = 80, class = 4, pb_cash = 0, refundable = false },  # All Stars Face Coupon
+  { sn = 10002434, item = 5152066, price = 3500, period = 60, priority = 80, class = 4, pb_cash = 0, refundable = false },  # Winter Royal Face Coupon
+  { sn = 10002566, item = 5152068, price = 3500, period = 60, priority = 80, class = 4, pb_cash = 0, refundable = false },  # Styling Royal Face Coupon
+  { sn = 10002641, item = 5152069, price = 3500, period = 60, priority = 80, class = 4, pb_cash = 0, refundable = false },  # 2012 Royal Face Coupon
+  { sn = 10002698, item = 5152072, price = 3500, period = 60, priority = 80, class = 4, pb_cash = 0, refundable = false },  # 8th Anniversary Royal Face Coupon
+  { sn = 10002883, item = 5152074, price = 3500, period = 60, priority = 80, class = 4, pb_cash = 0, refundable = false },  # Vacation Royal Face Coupon
+  { sn = 10003013, item = 5152076, price = 3500, period = 60, priority = 80, class = 4, pb_cash = 0, refundable = false },  # Angelic Royal Face Coupon
+  { sn = 10003046, item = 5152078, price = 3500, period = 60, priority = 80, class = 4, pb_cash = 0, refundable = false },  # Extra Glam Royal Face Coupon
+  { sn = 10003127, item = 5152079, price = 3500, period = 60, priority = 80, class = 4, pb_cash = 0, refundable = false },  # Superstars Royal Face Coupon
+  { sn = 10003150, item = 5152079, price = 2500, period = 7, priority = 80, class = 11, pb_cash = 0, refundable = false },  # Superstars Royal Face Coupon
+  { sn = 10003166, item = 5152082, price = 3500, period = 60, priority = 80, class = 4, pb_cash = 0, refundable = false },  # Dewdrop Royal Face Coupon
+  { sn = 10003225, item = 5152085, price = 3500, period = 60, priority = 80, class = 4, pb_cash = 0, refundable = false },  # All-Star Face Coupon
+  { sn = 10003249, item = 5152086, price = 3500, period = 60, priority = 100, class = 4, pb_cash = 0, refundable = false },  # Grand Prix Royal Face Coupon
+  { sn = 10003275, item = 5152087, price = 3500, period = 60, priority = 104, class = 4, pb_cash = 0, refundable = false },  # Romantic Royal Face Coupon
+  { sn = 10003357, item = 5152089, price = 3500, period = 60, priority = 103, class = 4, pb_cash = 0, refundable = false },  # April Royal Face Coupon
+  { sn = 50000004, item = 5152000, price = 1000, priority = 3, pb_point = 30, pb_gift = 30 },  # Henesys Face Coupon (REG)
+  { sn = 50000016, item = 5152004, price = 1000, priority = 5, pb_point = 30, pb_gift = 30 },  # Orbis Face Coupon (REG)
 ]
 
 # ------------------------------------------------------------
-# Appearance > Skin (0)
+# Appearance > Skin (8)
 # ------------------------------------------------------------
 [[sub]]
 name = "Skin"
 commodity = [
+  { sn = 10000130, item = 5153000, price = 3000, priority = 8, pb_point = 30, pb_gift = 30 },  # Henesys Skin Coupon
+  { sn = 10000367, item = 5153001, price = 3000, priority = 8, pb_point = 30, pb_gift = 30 },  # Orbis Skin Coupon
+  { sn = 10000417, item = 5153002, price = 3000, priority = 8, pb_point = 30, pb_gift = 30 },  # Ludibrium Skin Coupon
+  { sn = 10000937, item = 5153005, price = 3000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Night Market Skin Coupon
+  { sn = 10001120, item = 5153006, price = 3000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Mu Lung Skin Care Coupon
+  { sn = 10001186, item = 5153007, price = 3000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Ariant Skin Care Coupon
+  { sn = 10002031, item = 5153015, price = 3000, priority = 80, pb_point = 30, pb_gift = 30, class = 2 },  # Skin Coupon
+  { sn = 10003029, item = 5153015, price = 2100, period = 7, priority = 80, class = 8, pb_cash = 0, refundable = false },  # Skin Coupon
 ]
 
 # ------------------------------------------------------------
-# Appearance > Facial Expressions (10)
+# Appearance > Facial Expressions (25)
 # ------------------------------------------------------------
 [[sub]]
 name = "Facial Expressions"
@@ -59,10 +172,25 @@ commodity = [
   { sn = 10001034, item = 5160011, price = 3700, priority = 80, class = 0 },  # Constant Sigh
   { sn = 10001035, item = 5160012, price = 5600, priority = 80, class = 0 },  # Drool
   { sn = 10001122, item = 5160014, price = 3200, priority = 80, class = 0 },  # Bleh
+  { sn = 50300010, item = 5160005, price = 1800, period = 90, priority = 10, class = 3, pb_cash = 0, refundable = false },  # Ouch
+  { sn = 50300011, item = 5160005, price = 150, period = 5, priority = 9, class = 3, pb_cash = 0, refundable = false },  # Ouch
+  { sn = 50300012, item = 5160006, price = 1800, period = 90, priority = 10, class = 3, pb_cash = 0, refundable = false },  # Sparkling Eyes
+  { sn = 50300013, item = 5160006, price = 150, period = 5, priority = 9, class = 3, pb_cash = 0, refundable = false },  # Sparkling Eyes
+  { sn = 50300015, item = 5160007, price = 1800, period = 90, priority = 10, class = 3, pb_cash = 0, refundable = false },  # Flaming
+  { sn = 50300016, item = 5160007, price = 150, period = 5, priority = 9, class = 3, pb_cash = 0, refundable = false },  # Flaming
+  { sn = 50300017, item = 5160008, price = 1800, period = 90, priority = 10, class = 3, pb_cash = 0, refundable = false },  # Ray
+  { sn = 50300018, item = 5160008, price = 150, period = 5, priority = 9, class = 3, pb_cash = 0, refundable = false },  # Ray
+  { sn = 50300021, item = 5160010, price = 1800, period = 90, priority = 10, class = 3, pb_cash = 0, refundable = false },  # Whoa Whoa
+  { sn = 50300022, item = 5160010, price = 150, period = 5, priority = 9, class = 3, pb_cash = 0, refundable = false },  # Whoa Whoa
+  { sn = 50300035, item = 5160005, price = 7400, priority = 5, pb_point = 30, pb_gift = 30 },  # Ouch
+  { sn = 50300036, item = 5160006, price = 6300, priority = 5, pb_point = 30, pb_gift = 30 },  # Sparkling Eyes
+  { sn = 50300037, item = 5160007, price = 4300, priority = 5, pb_point = 30, pb_gift = 30 },  # Flaming
+  { sn = 50300038, item = 5160008, price = 2700, priority = 5, pb_point = 30, pb_gift = 30 },  # Ray
+  { sn = 50300040, item = 5160010, price = 2700, priority = 5, pb_point = 30, pb_gift = 30 },  # Whoa Whoa
 ]
 
 # ------------------------------------------------------------
-# Appearance > Effect (37)
+# Appearance > Effect (47)
 # ------------------------------------------------------------
 [[sub]]
 name = "Effect"
@@ -104,4 +232,14 @@ commodity = [
   { sn = 10001450, item = 5010053, price = 6300, priority = 80, class = 0 },  # Mistletoe
   { sn = 10001451, item = 5010054, price = 4700, priority = 80, class = 0 },  # Jingling Santa
   { sn = 10001499, item = 5010057, price = 6800, priority = 80, class = 0 },  # Flower Fairy
+  { sn = 10001771, item = 5010068, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Return of Angel Wing
+  { sn = 10001789, item = 5010069, price = 6800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Seraphim's Dark Wings
+  { sn = 10001811, item = 5010070, price = 6300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Sprite Wings
+  { sn = 10001934, item = 5010078, price = 4300, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Owl Effect
+  { sn = 10001955, item = 5010079, price = 5000, priority = 80, bonus = 1, class = 0, pb_cash = 0 },  # Cygnus Effect
+  { sn = 10001967, item = 5010080, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Spring Rain
+  { sn = 10002127, item = 5010081, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Peacock Effect
+  { sn = 10002130, item = 5010083, price = 5600, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Winter Wonderland
+  { sn = 10002131, item = 5010082, price = 3700, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Shining Star
+  { sn = 10003165, item = 5010101, price = 3200, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Rainbow Wings
 ]
