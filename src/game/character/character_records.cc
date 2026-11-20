@@ -56,6 +56,7 @@ void RenumberRecords(CharacterRecords& records) {
   Renumber(records.farm_monsters);
   Renumber(records.voyage_licenses);
   Renumber(records.voyage_records);
+  Renumber(records.voyage_settlement_items);
 }
 
 uint32_t EncodeQuestDate(const int64_t unix_millis) {
@@ -728,9 +729,12 @@ void LikePoint::Decode(net::InPacket& packet) {
 
 void VoyageVessel::Encode(net::OutPacket& packet) const {
   packet.Encode1(has_vessel);
-  if (has_vessel == 0) {
-    return;
+  if (has_vessel != 0) {
+    EncodeBody(packet);
   }
+}
+
+void VoyageVessel::EncodeBody(net::OutPacket& packet) const {
   packet.Encode1(rank);
   packet.Encode4(level);
   packet.Encode4(exp);

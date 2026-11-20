@@ -1588,6 +1588,11 @@ MobDamageOutcome Field::DamageMob(const ObjectId mob_id,
   }
   const uint8_t percent_before = mob->hp_percent();
   const mob::DamageResult damage = mob->Damage(request.attacker, amount);
+  if (instance_ != nullptr && instance_->owner() != nullptr &&
+      damage.dealt > 0) {
+    instance_->owner()->OnMobDamaged(*instance_, request.attacker,
+                                     damage.dealt);
+  }
   if (ShowsMobHpIndicatorToField(mob->mob_template())) {
     if (mob->hp_percent() != percent_before) {
       user_pool_.Broadcast(net::packets::mob_pool::MobHpIndicator(*mob),

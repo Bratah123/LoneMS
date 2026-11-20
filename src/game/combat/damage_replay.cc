@@ -451,6 +451,95 @@ std::string FormatLines(const AttackRequest& request,
   return text;
 }
 
+// TryDoingMeleeAttack 0x14E583A gives every line of the target one value
+std::array<int32_t, kMaxAttackHits> VoyageSentLines(
+    const size_t hits, const int32_t value, const AttackPostStep& step) {
+  std::array<int32_t, kMaxAttackHits> lines{};
+  std::fill_n(lines.begin(), hits, value);
+  ApplyAttackPostStep(step, lines);
+  return lines;
+}
+
+std::array<int32_t, kMaxAttackHits> VoyageLineBounds(
+    const AttackReplayInput& input, const VoyageSkillDamageInput& voyage,
+    const ReplayTarget& target) {
+  const size_t hits =
+      std::min<size_t>(input.request->hit_count, kMaxAttackHits);
+  const AttackPostStep step = MakeAttackPostStep(input, target);
+  std::array<int32_t, kMaxAttackHits> bounds{};
+  for (const int32_t value :
+       GetVoyageSkillDamage(voyage, target.mob.boss).value_list()) {
+    const std::array<int32_t, kMaxAttackHits> lines =
+        VoyageSentLines(hits, value, step);
+    for (size_t line = 0; line < hits; ++line) {
+      bounds[line] = std::max(bounds[line], lines[line]);
+    }
+  }
+  return bounds;
+}
+
+// The voyage lines take no CalcDamage block, so the stream stays where it is
+AttackReplay ReplayVoyageSkill(const AttackReplayInput& input,
+                               const VoyageSkillDamageInput& voyage,
+                               const std::span<const ReplayTarget> targets) {
+  AttackReplay replay;
+  const AttackRequest& request = *input.request;
+  const size_t hits = std::min<size_t>(request.hit_count, kMaxAttackHits);
+  if (hits == 0) {
+    return replay;
+  }
+  size_t matched = 0;
+  for (const ReplayTarget& target : targets) {
+    if (target.index >= request.target_count) {
+      continue;
+    }
+    const AttackTarget& sent = request.targets[target.index];
+    const auto sent_lines = std::span(sent.damage).first(hits);
+    const AttackPostStep step = MakeAttackPostStep(input, target);
+    const VoyageSkillDamage damage =
+        GetVoyageSkillDamage(voyage, target.mob.boss);
+    const bool found =
+        std::ranges::any_of(damage.value_list(), [&](const int32_t value) {
+          const std::array<int32_t, kMaxAttackHits> lines =
+              VoyageSentLines(hits, value, step);
+          return std::ranges::equal(sent_lines, std::span(lines).first(hits));
+        });
+    if (found) {
+      replay.matched[target.index] = true;
+      ++matched;
+      continue;
+    }
+    const std::array<int32_t, kMaxAttackHits> bounds =
+        VoyageLineBounds(input, voyage, target);
+    const auto differs =
+        std::ranges::mismatch(sent_lines, std::span(bounds).first(hits));
+    const auto line = static_cast<uint8_t>(
+        differs.in1 == sent_lines.end() ? 0 : differs.in1 - sent_lines.begin());
+    ++replay.mismatched_targets;
+    if (!replay.first_mismatch) {
+      replay.first_mismatch = DamageMismatch{.mob_id = sent.mob_id,
+                                             .template_id = sent.template_id,
+                                             .line = line,
+                                             .client = sent_lines[line],
+                                             .server = bounds[line]};
+    }
+    util::LogWarn(
+        "[Damage] {} ({}) voyage skill {} mob {} ({}) line {}: client {}, "
+        "highest {} (vessel PAD {}, power {}, field type {}, level {}, boss "
+        "{})",
+        input.character_name, input.character_id, request.skill_id,
+        sent.template_id, sent.mob_id, line, sent_lines[line], bounds[line],
+        voyage.vessel_pad, voyage.power_up, voyage.field_type,
+        voyage.character_level, target.mob.boss);
+  }
+  if (replay.mismatched_targets != 0) {
+    replay.verdict = ReplayVerdict::kMismatched;
+  } else if (matched != 0) {
+    replay.verdict = ReplayVerdict::kMatched;
+  }
+  return replay;
+}
+
 }  // namespace
 
 bool TakeReplayLog(ReplayLogLimit& limit,
@@ -1377,6 +1466,11 @@ AttackPostStep MakeAttackPostStep(const AttackReplayInput& input,
 void GetFallbackLineBounds(const AttackReplayInput& input,
                            const ReplayTarget& target, const int64_t max_damage,
                            const std::span<int64_t, kMaxAttackHits> bounds) {
+  if (input.voyage) {
+    std::ranges::copy(VoyageLineBounds(input, *input.voyage, target),
+                      bounds.begin());
+    return;
+  }
   // A fixed damageModification rule gives every line its value
   const int64_t bound = target.mob.job_fixed_damage
                             ? target.mob.job_fixed_damage_value
@@ -1618,6 +1712,9 @@ AttackReplay DamageReplay::Replay(
     const AttackDraws& draws, const AttackReplayInput& input,
     std::span<const ReplayTarget> targets,
     const std::chrono::steady_clock::time_point now) {
+  if (input.voyage) {
+    return ReplayVoyageSkill(input, *input.voyage, targets);
+  }
   AttackReplay replay;
   std::array<Check, kMaxAttackTargets> check_storage{};
   size_t check_count = 0;

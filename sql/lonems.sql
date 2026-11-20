@@ -15,7 +15,7 @@ CREATE TABLE schema_version (
   CONSTRAINT schema_version_single_row CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO schema_version (id, version) VALUES (1, 39);
+INSERT INTO schema_version (id, version) VALUES (1, 40);
 
 CREATE TABLE accounts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -502,6 +502,14 @@ CREATE TABLE character_data_ex (
   anti_macro_pass_count INT UNSIGNED NOT NULL DEFAULT 0,
   anti_macro_fail_count INT UNSIGNED NOT NULL DEFAULT 0,
   anti_macro_last_at BIGINT NOT NULL DEFAULT 0,
+  voyage_trade_day INT UNSIGNED NOT NULL DEFAULT 0,
+  voyage_union_starts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  voyage_settlement_state TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  voyage_settlement_destination TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  voyage_paid_principal INT UNSIGNED NOT NULL DEFAULT 0,
+  voyage_denaro_due INT UNSIGNED NOT NULL DEFAULT 0,
+  voyage_meso_due BIGINT NOT NULL DEFAULT 0,
+  voyage_character_exp_due BIGINT NOT NULL DEFAULT 0,
   PRIMARY KEY (character_id),
   CONSTRAINT character_data_ex_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
@@ -896,6 +904,15 @@ CREATE TABLE voyage_records (
   recorded_at BIGINT NOT NULL DEFAULT 0,
   PRIMARY KEY (character_id, seq),
   CONSTRAINT voyage_records_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE voyage_settlement_items (
+  character_id INT UNSIGNED NOT NULL,
+  seq SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  item_id INT UNSIGNED NOT NULL DEFAULT 0,
+  quantity INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, seq),
+  CONSTRAINT voyage_settlement_items_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE level_up_present_coins (

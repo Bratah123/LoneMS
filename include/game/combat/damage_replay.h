@@ -185,6 +185,8 @@ struct AttackReplayInput {
   // The other states the client may have computed the attack in, in order
   std::array<ReplayVariant, constants::kMaxReplayVariants> variants{};
   size_t variant_count = 0;
+  // Set for a voyage skill, whose lines replace the CalcDamage call
+  std::optional<VoyageSkillDamageInput> voyage = std::nullopt;
 
   [[nodiscard]] std::span<const ReplayVariant> variant_list() const {
     return std::span(variants).first(variant_count);

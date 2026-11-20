@@ -618,6 +618,33 @@ void GetCriticalSkillLevel(const CalcDamageSkillSource& skills, int32_t job,
 [[nodiscard]] int32_t GetCalcDamageAttackType(AttackType type);
 // CUserLocal::GetVoyageSkillDamage 0x1494140: attacks with no CalcDamage call
 [[nodiscard]] bool IsCalcDamageFreeSkill(int32_t skill_id);
+
+struct VoyageSkillDamageInput {
+  int32_t skill_id = 0;
+  int32_t field_type = 0;
+  int32_t vessel_pad = 0;
+  // CVoyageField +6456, a percentage of the vessel PAD
+  int32_t power_up = 0;
+  // SKILLLEVELDATA +360 at the vessel level in type 56, else at level 10
+  int32_t skill_damage = 0;
+  uint8_t character_level = 0;
+};
+
+// Fire Cannon's five CRand32::Random % 5 rolls off the global rand
+inline constexpr size_t kMaxVoyageSkillDamages = 5;
+
+struct VoyageSkillDamage {
+  std::array<int32_t, kMaxVoyageSkillDamages> values{};
+  size_t count = 0;
+
+  [[nodiscard]] std::span<const int32_t> value_list() const {
+    return std::span(values).first(count);
+  }
+};
+
+// CUserLocal::GetVoyageSkillDamage 0x1494140
+[[nodiscard]] VoyageSkillDamage GetVoyageSkillDamage(
+    const VoyageSkillDamageInput& input, bool boss);
 // True when the sender calls MDamageForPvM instead of PDamageForPvM
 [[nodiscard]] bool IsMDamageAttack(AttackType type, int32_t job,
                                    int32_t skill_id);

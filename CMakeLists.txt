@@ -746,6 +746,18 @@ add_library(lonems_core OBJECT
     src/net/packets/wvs_context/dojang_packet.cc
     src/world/dojang/dojang_ranking.cc
     src/game/mini_room/trading_room.cc
+    src/wz/commerce_info.cc
+    src/game/commerce/commerce.cc
+    src/game/commerce/option_transfer.cc
+    src/game/field/voyage/voyage.cc
+    src/game/field/voyage/voyage_data.cc
+    src/net/handlers/wvs_context/commerce_handler.cc
+    src/net/handlers/wvs_context/commerce_transfer_handler.cc
+    src/net/handlers/field/voyage_handler.cc
+    src/net/packets/wvs_context/commerce_packet.cc
+    src/net/packets/field/voyage_packet.cc
+    src/script/binding/commerce_binding.cc
+    src/game/skill/voyage/voyage_skill.cc
 )
 target_include_directories(lonems_core PUBLIC include)
 target_link_libraries(lonems_core PUBLIC asio mariadb argon2 Luau.VM Luau.Compiler)

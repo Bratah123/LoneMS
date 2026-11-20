@@ -90,12 +90,15 @@ struct EnterDojangAction {
 
 struct LeaveDojangAction {};
 struct DojangNextFloorAction {};
+struct StartMerchantUnionVoyageAction {};
+struct RetreatVoyageAction {};
 
 using EndAction =
     std::variant<WarpAction, OpenShopAction, OpenTrunkAction,
                  OpenStoreBankAction, OpenGachaponAction, NpcTalkAction,
                  EventStartAction, EnterDojangAction, LeaveDojangAction,
-                 DojangNextFloorAction>;
+                 DojangNextFloorAction, StartMerchantUnionVoyageAction,
+                 RetreatVoyageAction>;
 
 using ConversationSink = std::move_only_function<void(const net::OutPacket&)>;
 struct ConversationEnd {

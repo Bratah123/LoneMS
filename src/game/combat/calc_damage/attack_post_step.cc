@@ -7,10 +7,12 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <utility>
 
 #include "game/combat/calc_damage/calc_damage.h"
 #include "game/combat/calc_damage/calc_damage_pvm.h"
 #include "game/combat/combat.h"
+#include "game/constants/commerce_constants.h"
 #include "game/job/job.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/temporary_stat.h"
@@ -80,13 +82,6 @@ constexpr int32_t kDoubledCopies = 2;
 // TryDoingMeleeAttack 0x14E2904: an Aran polearm basic attack's targets
 constexpr int32_t kAranBasicAttackLevelStep = 20;
 constexpr int32_t kAranBasicAttackTargets = 2;
-// CField::FieldFactory case 56 builds CVoyageField, where 0x14E1B3B adds
-constexpr int32_t kVoyageFieldType = 56;
-// CVoyageField +6460, OnInitVoyageData 0x84BBBB's second u32, never sent
-constexpr int32_t kUnsentVoyageMobCountBonus = 0;
-// 0x14E1BC6: in field type 57 Fire Cannon counts targets at level 10
-constexpr int32_t kFireCannonFixedLevelFieldType = 57;
-constexpr int32_t kFireCannonFixedLevel = 10;
 
 // is_weapon_charge_skill 0xC696C0
 constexpr std::array kWeaponChargeSkills = {
@@ -553,7 +548,7 @@ int32_t GetMaxTargets(const AttackCountInput& input) {
     // TryDoingMeleeAttack 0x14E2904: only an Aran polearm basic attack
     if (input.type != AttackType::kShoot && input.type != AttackType::kMagic &&
         job::IsAranJob(input.job) &&
-        input.weapon_type == static_cast<int32_t>(item::WeaponType::kPolearm)) {
+        input.weapon_type == std::to_underlying(item::WeaponType::kPolearm)) {
       return std::min(
           input.level / kAranBasicAttackLevelStep + kAranBasicAttackTargets,
           kMaxLines);
@@ -582,14 +577,15 @@ int32_t GetMaxTargets(const AttackCountInput& input) {
       break;
   }
   if (IsSkill(input.skill_id, SkillId::kCommon2FireCannon)) {
-    if (input.field_type == kFireCannonFixedLevelFieldType) {
-      return GetSkillTargets(*input.entry, kFireCannonFixedLevel,
+    // 0x14E1BC6: in field type 57 Fire Cannon counts targets at level 10
+    if (input.field_type == constants::kMerchantUnionFieldType) {
+      return GetSkillTargets(*input.entry, constants::kMerchantUnionSkillLevel,
                              input.target_plus);
     }
     const int32_t targets =
         GetSkillTargets(*input.entry, input.skill_level, input.target_plus);
-    return input.field_type == kVoyageFieldType
-               ? std::min(targets + kUnsentVoyageMobCountBonus, kMaxLines)
+    return input.field_type == constants::kVoyageFieldType
+               ? std::min(targets + input.voyage_target_up, kMaxLines)
                : targets;
   }
   // TryDoingMeleeAttack 0x14E0E82: the skills with a rect use get_max_mob_count

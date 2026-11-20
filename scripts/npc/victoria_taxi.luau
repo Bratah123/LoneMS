@@ -9,6 +9,7 @@ local kTowns = {
 	102000000, -- Perion
 	120000100, -- Nautilus
 	105000000, -- Sleepywood
+	865000000, -- San Commerci
 }
 
 local function isOnVictoria(fieldId: number): boolean

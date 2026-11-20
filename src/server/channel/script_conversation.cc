@@ -19,11 +19,13 @@
 
 #include "game/boss/boss_entry.h"
 #include "game/character/timed_record.h"
+#include "game/commerce/commerce.h"
 #include "game/field/dojang/dojang.h"
 #include "game/field/field.h"
 #include "game/field/field_instance.h"
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
+#include "game/field/voyage/voyage.h"
 #include "net/client_socket.h"
 #include "net/packet.h"
 #include "net/packets/field/field_packet.h"
@@ -223,6 +225,12 @@ std::string DescribeEndAction(const script::EndAction& action) {
   if (std::holds_alternative<script::DojangNextFloorAction>(action)) {
     return "dojangNextFloor";
   }
+  if (std::holds_alternative<script::StartMerchantUnionVoyageAction>(action)) {
+    return "startMerchantUnionVoyage";
+  }
+  if (std::holds_alternative<script::RetreatVoyageAction>(action)) {
+    return "retreatVoyage";
+  }
   return "unknown";
 }
 
@@ -300,10 +308,23 @@ void RunEndAction(ChannelServer& server, user::User& user,
     }
   } else if (std::holds_alternative<script::LeaveDojangAction>(action)) {
     game::field::LeaveDojang(user);
-  } else if (std::holds_alternative<script::DojangNextFloorAction>(action) &&
-             !game::field::DojangNextFloor(user)) {
-    user.socket().SendPacket(net::packets::field::TransferFieldReqIgnored(
-        net::packets::field::TransferFieldReqIgnoredCode::kPortalClosed));
+  } else if (std::holds_alternative<script::DojangNextFloorAction>(action)) {
+    if (!game::field::DojangNextFloor(user)) {
+      user.socket().SendPacket(net::packets::field::TransferFieldReqIgnored(
+          net::packets::field::TransferFieldReqIgnoredCode::kPortalClosed));
+    }
+  } else if (std::holds_alternative<script::StartMerchantUnionVoyageAction>(
+                 action)) {
+    if (const auto refusal = game::field::StartMerchantUnionVoyage(
+            server.field_manager(), user)) {
+      user.socket().SendPacket(net::packets::user::UserChatMsg(
+          net::packets::user::ChatLogType::kSystem,
+          game::commerce::CommerceRefusalMessage(*refusal)));
+    }
+  } else if (std::holds_alternative<script::RetreatVoyageAction>(action) &&
+             !game::field::RetreatVoyage(user)) {
+    util::LogInfo("[Commerce] {} retreat refused: not aboard a voyage",
+                  ConversationOwner(user));
   }
 }
 

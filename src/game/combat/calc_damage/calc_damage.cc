@@ -12,6 +12,7 @@
 
 #include "game/combat/calc_damage/calc_damage_summon.h"
 #include "game/combat/calc_damage/damage_branch.h"
+#include "game/constants/commerce_constants.h"
 #include "game/item/body_part.h"
 #include "game/mob/mob.h"
 #include "game/skill/skill.h"
@@ -1167,9 +1168,19 @@ constexpr int32_t kAttackTypeShoot = 1;
 // TryDoingBodyAttack 0x151C35D pushes nAttackType 3 to PDamageForPvM
 constexpr int32_t kAttackTypeBody = 3;
 
-// CUserLocal::GetVoyageSkillDamage 0x1494140: these never call P/MDamageForPvM
+// TryDoingMeleeAttack 0x14E577C: these never call P/MDamageForPvM
 constexpr auto kCalcDamageFreeSkills =
-    std::to_array<int32_t>({80011001, 80011003});
+    std::to_array<skill::SkillId>({skill::SkillId::kCommon2FireCannon,
+                                   skill::SkillId::kCommon2MagicArrowShower});
+// GetVoyageSkillDamage 0x14942F3: dbl_1AFB050 turns the power into a rate
+constexpr double kVoyagePowerRate = 0.01;
+// GetVoyageSkillDamage 0x149434A: 500 * (rand % 5 + 1)
+constexpr int32_t kFireCannonRollStep = 500;
+// GetVoyageSkillDamage 0x1494379: dbl_1BE9FD0 per level above 140
+constexpr int32_t kFireCannonBaseLevel = 140;
+constexpr double kFireCannonLevelRate = -0.1;
+// GetVoyageSkillDamage 0x1494379 adds 1 after the level term
+constexpr int32_t kFireCannonDamageBonus = 1;
 
 // get_element_attribute 0xAF8890, the CMobTemplate::RegisterMob elemAttr parse
 int32_t MobElementIndex(const char letter) {
@@ -1226,8 +1237,41 @@ int32_t GetCalcDamageAttackType(const AttackType type) {
 }
 
 bool IsCalcDamageFreeSkill(const int32_t skill_id) {
-  return std::ranges::find(kCalcDamageFreeSkills, skill_id) !=
-         kCalcDamageFreeSkills.end();
+  return std::ranges::contains(kCalcDamageFreeSkills,
+                               static_cast<skill::SkillId>(skill_id));
+}
+
+VoyageSkillDamage GetVoyageSkillDamage(const VoyageSkillDamageInput& input,
+                                       const bool boss) {
+  int32_t pad = input.vessel_pad;
+  // The rate is stored as a float before the multiply
+  if (input.field_type == constants::kVoyageFieldType && input.power_up > 0) {
+    const auto rate = static_cast<float>(static_cast<double>(input.power_up) *
+                                         kVoyagePowerRate);
+    pad += static_cast<int32_t>(static_cast<double>(input.vessel_pad) *
+                                static_cast<double>(rate));
+  }
+  VoyageSkillDamage damage;
+  const auto voyage_skill = static_cast<skill::SkillId>(input.skill_id);
+  if (!boss && voyage_skill == skill::SkillId::kCommon2FireCannon) {
+    const double level_rate =
+        static_cast<double>(int32_t{input.character_level} -
+                            kFireCannonBaseLevel) *
+        kFireCannonLevelRate;
+    for (size_t roll = 0; roll < kMaxVoyageSkillDamages; ++roll) {
+      const auto spread = static_cast<double>(kFireCannonRollStep *
+                                              static_cast<int32_t>(roll + 1));
+      damage.values[damage.count++] =
+          pad - static_cast<int32_t>(spread * level_rate) +
+          kFireCannonDamageBonus;
+    }
+    return damage;
+  }
+  damage.values[damage.count++] =
+      !boss && voyage_skill == skill::SkillId::kCommon2MagicArrowShower
+          ? input.skill_damage + pad
+          : pad;
+  return damage;
 }
 
 bool IsMDamageAttack(const AttackType type, const int32_t job,

@@ -69,6 +69,7 @@
 #include "game/field/field_data.h"
 #include "game/field/field_instance.h"
 #include "game/field/pool/summoned_pool.h"
+#include "game/field/voyage/voyage.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/body_part.h"
@@ -103,6 +104,7 @@
 #include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
 #include "game/skill/skill_level.h"
+#include "game/skill/voyage/voyage_skill.h"
 #include "game/skill/zero/zero.h"
 #include "game/stat/stat_bonus.h"
 #include "game/summoned/summoned.h"
@@ -6655,6 +6657,10 @@ std::optional<game::item::ItemSlot> User::TakeItemToDrop(
       request.tab >= InventoryType::kCash) {
     return refuse("invalid");
   }
+  if (game::inventory::MovesCommerceSlot(request) &&
+      game::field::IsInVoyage(*this)) {
+    return refuse("a vessel slot at sea");
+  }
   const game::inventory::InventoryItem* slot =
       character_data_->inventory(request.tab).Find(request.from);
   if (slot == nullptr) {
@@ -6781,6 +6787,13 @@ void User::OnChangeSlotPositionRequest(
   last_change_slot_position_ = now;
   if (game::inventory::MovesUnchangeableEquip(*character_data_, request)) {
     util::LogDebug("[Item] {} CP 155 {} -> {} moves an unchangeable equip",
+                   character_id_, request.from, request.to);
+    ApplyInventoryChange({}, true);
+    return;
+  }
+  if (game::inventory::MovesCommerceSlot(request) &&
+      game::field::IsInVoyage(*this)) {
+    util::LogDebug("[Item] {} CP 155 {} -> {} moves a vessel slot at sea",
                    character_id_, request.from, request.to);
     ApplyInventoryChange({}, true);
     return;
@@ -7600,10 +7613,13 @@ game::combat::AttackCount User::GetAttackCount(
     const int32_t skill_level,
     const game::combat::CalcDamageSkillSource& skills,
     const game::stat::TemporaryStats& temporary) const {
-  return game::combat::GetAttackCount(game::combat::MakeAttackCountInput(
+  game::combat::AttackCountInput input = game::combat::MakeAttackCountInput(
       *character_data_, basic_stat_, passive_skill_data_, temporary, skills,
       request, skill, skill_level,
-      field_ == nullptr ? 0 : field_->field_template().field_type()));
+      field_ == nullptr ? 0 : field_->field_template().field_type());
+  input.voyage_target_up =
+      game::skill::GetVoyageTargetUp(*this, request.skill_id);
+  return game::combat::GetAttackCount(input);
 }
 
 std::optional<game::combat::RepeatSkill> User::FindRepeatAttack(
@@ -12825,7 +12841,8 @@ void User::ShopBuy(const game::shop::ShopBuyRequest& request) {
     RefuseShopRequest("buy", plan.error());
     return;
   }
-  ApplyInventoryChange(plan->change, false);
+  ApplyInventoryChange(plan->change, false,
+                       plan->placed_item ? &*plan->placed_item : nullptr);
   if (plan->money != 0 && !IncMoney(plan->money, false)) {
     util::LogError("[Shop] {} money change {} failed after the buy",
                    character_id_, plan->money);

@@ -80,6 +80,8 @@ struct AttackCountInput {
   int32_t job = 0;
   int32_t level = 0;
   int32_t field_type = 0;
+  // CVoyageField +6460, OnInitVoyageData 0x84BBBB's second u32
+  int32_t voyage_target_up = 0;
   // get_weapon_type of aEquipped[11]
   int32_t weapon_type = 0;
   // CUserLocal +0x7DC, the Character.wz attack of the avatar's weapon

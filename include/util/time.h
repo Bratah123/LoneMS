@@ -133,6 +133,39 @@ struct LocalWeekHour {
       .count();
 }
 
+// US Pacific civil date as YYYYMMDD, with the 2007 US daylight saving rule
+[[nodiscard]] inline uint32_t PacificCivilDate(const int64_t unix_millis) {
+  using std::chrono::days;
+  using std::chrono::hours;
+  using std::chrono::milliseconds;
+  using std::chrono::sys_days;
+  constexpr hours kStandardOffset{8};
+  constexpr hours kChangeHour{2};
+  constexpr hours kOneHour{1};
+  constexpr unsigned kMarch = 3;
+  constexpr unsigned kNovember = 11;
+  constexpr unsigned kSecondSunday = 2;
+  constexpr unsigned kFirstSunday = 1;
+  constexpr int kYearScale = 10000;
+  constexpr int kMonthScale = 100;
+  const std::chrono::sys_time<milliseconds> utc{milliseconds{unix_millis}};
+  const auto standard = utc - kStandardOffset;
+  const std::chrono::year year =
+      std::chrono::year_month_day{std::chrono::floor<days>(standard)}.year();
+  const sys_days dst_start{year / std::chrono::month{kMarch} /
+                           std::chrono::Sunday[kSecondSunday]};
+  const sys_days dst_end{year / std::chrono::month{kNovember} /
+                         std::chrono::Sunday[kFirstSunday]};
+  const bool daylight = standard >= dst_start + kChangeHour &&
+                        standard < dst_end + kChangeHour - kOneHour;
+  const auto local = daylight ? standard + kOneHour : standard;
+  const std::chrono::year_month_day date{std::chrono::floor<days>(local)};
+  return static_cast<uint32_t>(
+      static_cast<int>(date.year()) * kYearScale +
+      static_cast<int>(static_cast<unsigned>(date.month())) * kMonthScale +
+      static_cast<int>(static_cast<unsigned>(date.day())));
+}
+
 }  // namespace lonems::util
 
 #endif  // LONEMS_UTIL_TIME_H_

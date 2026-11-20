@@ -34,6 +34,7 @@
 #include "game/inventory/inventory_change.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
+#include "game/item/potential.h"
 #include "game/quest/quest_demand.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -364,11 +365,27 @@ void LoadLevelAndTime(FileLoader& loader, const toml::table& row,
     loader.Error(*row.get("item_period"), "item_period",
                  "item periods are not supported: the unit is not traced");
   }
-  if (loader.Int<int32_t>(row, "potential_grade", 0, kInt32Max).value_or(0) !=
-      0) {
+}
+
+void LoadPotentialGrade(FileLoader& loader, const toml::table& row,
+                        const wz::ItemTemplate& source, ShopItem& item) {
+  item.potential_grade =
+      loader
+          .Int<int32_t>(row, "potential_grade", 0,
+                        std::to_underlying(item::PotentialGrade::kLegendary))
+          .value_or(0);
+  if (item.potential_grade == 0) {
+    return;
+  }
+  if (item::GetItemSlotType(item.item_id) != item::ItemSlotType::kEquip ||
+      source.cash() != 0 || source.no_potential() != 0 ||
+      item::IsNoPotentialBodyPart(item.item_id)) {
     loader.Error(*row.get("potential_grade"), "potential_grade",
-                 "potential grades are not supported yet: the bought item "
-                 "would not carry it");
+                 "only an equip that can hold a potential has a grade");
+  }
+  if (item.quantity != kSingleQuantity) {
+    loader.Error(*row.get("potential_grade"), "potential_grade",
+                 "a row with a potential grade sells one equip");
   }
 }
 
@@ -449,6 +466,7 @@ std::optional<ShopItem> LoadItem(FileLoader& loader, const toml::node& node,
       loader.Int<int32_t>(*row, "buy_limit", 0, kUint16Max).value_or(0);
   LoadBuyLimitReset(loader, *row, item);
   LoadStack(loader, *row, *source, item);
+  LoadPotentialGrade(loader, *row, *source, item);
   if (const toml::node* tier = row->get("coin_tier")) {
     if (!coin_shop) {
       loader.Error(*tier, "coin_tier", "only a coin shop has coin tiers");
@@ -1194,6 +1212,22 @@ std::expected<ShopBuyPlan, ShopRefusal> PlanShopBuy(
     }
   }
   plan.bought = int32_t{item.quantity} * request.count;
+  if (item.potential_grade != 0) {
+    const wz::ItemTemplate* source = wz::ItemInfo::Get().GetItem(item.item_id);
+    if (source == nullptr || plan.bought != 1) {
+      return Refuse(ShopResultCode::kSellIncorrectRequest,
+                    "the graded equip cannot be made");
+    }
+    item::ItemSlot made = item::MakeItem(*source, item.item_id, 1, 0, 0);
+    auto* equip = std::get_if<item::ItemSlotEquip>(&made);
+    if (equip == nullptr) {
+      return Refuse(ShopResultCode::kSellIncorrectRequest,
+                    "the graded item is not an equip");
+    }
+    item::SetHiddenPotential(
+        *equip, static_cast<item::PotentialGrade>(item.potential_grade), false);
+    plan.placed_item = std::move(made);
+  }
   builder.Add(item.item_id, plan.bought, 0);
   auto change = builder.Finish(sns_available);
   if (!change) {

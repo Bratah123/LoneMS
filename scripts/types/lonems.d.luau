@@ -233,6 +233,7 @@ declare class User
     hair: number
     hp: number
     id: number
+    inVoyage: boolean
     innerAbilityLines: number
     instanceId: number
     int: number
@@ -253,6 +254,7 @@ declare class User
     sp: number
     str: number
     subJob: number
+    voyageReceipt: { destination: number, denaros: number, mesos: number, exp: number, items: number }?
     x: number
     y: number
     function activateMonsterBookSet(self, setId: number): boolean
@@ -277,6 +279,7 @@ declare class User
     function checkAllianceCreate(self): string
     function checkGuildCapacity(self): string
     function checkPartyQuest(self, event: string): string
+    function claimVoyage(self): string?
     function coreCount(self, itemId: number): number
     function createAlliance(self, name: string): string
     function createInstance(self, name: string, fieldId: number?, withParty: boolean?): never
@@ -289,6 +292,7 @@ declare class User
     function dojangNextFloor(self): boolean
     function dojangUp(self): boolean
     function enterDojang(self, mode: string): string?
+    function enterMerchantUnionDock(self): string?
     function evolvePet(self, sn: string): boolean
     function exchange(self, items: { [number]: number }, meso: number?): boolean
     function expToLevel(self, level: number): number
@@ -331,6 +335,7 @@ declare class User
     function isZeroBeta(self): boolean
     function itemCount(self, itemId: number): number
     function leaveDojang(self): ()
+    function merchantUnionStartsLeft(self): number
     function message(self, text: string, kind: ("system" | "notice" | "gameDesc")?): ()
     function mirrorDungeonStage(self, offset: number): number
     function monologue(self, text: string, last: boolean?): ()
@@ -338,11 +343,13 @@ declare class User
     function moveParticle(self, type: string, startX: number, startY: number, endX: number, endY: number, moveMs: number, total: number, sprayMin: number, sprayMax: number): ()
     function nextZeroWeaponLevel(self): number
     function oneTimeAction(self, action: number, repeatMs: number?): boolean
+    function openCommerce(self): string?
     function openGuildCreate(self): ()
     function openGuildMark(self): ()
     function openMirrorDungeonList(self): ()
     function openNpc(self, templateId: number): never
     function openUI(self, uiType: number): boolean
+    function openVessel(self): string?
     function outOfLivesIn(self, fieldId: number): boolean
     function partyMembers(self, sameField: boolean?): { number }
     function partyQuestCount(self, event: string): number
@@ -360,6 +367,7 @@ declare class User
     function resetAp(self, stat: string): boolean
     function resetForcedStat(self): ()
     function resetFuncKey(self, skill: number): ()
+    function retreatVoyage(self): boolean
     function revivePet(self, sn: string, lifeItemId: number): boolean
     function rollNebuliteBox(self): number
     function screenEffect(self, path: string): ()
@@ -391,6 +399,7 @@ declare class User
     function skillLevel(self, skillId: number): number
     function spawnMirrorDungeonBoss(self): boolean
     function speaker(self, templateId: number): Npc
+    function startMerchantUnionVoyage(self): string?
     function teachSkill(self, skill: number, level: number, masterLevel: number?): boolean
     function tremble(self, heavy: boolean, delayMs: number, force: number): ()
     function tutorHint(self, index: number, durationMs: number): ()

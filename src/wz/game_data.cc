@@ -280,6 +280,18 @@ MirrorDungeonInfo LoadMirrorDungeonInfo(const WzPackage& etc_wz,
   return info;
 }
 
+CommerceInfo LoadCommerceInfo(const WzPackage& etc_wz,
+                              const WzPackage& item_wz) {
+  CommerceInfo info = CommerceInfo::Load(etc_wz, item_wz);
+  util::LogInfo(
+      "[Wz] CommerceInfo: {} destinations, {} vessels, {} goods, {} ship "
+      "gear, {} transfer targets, {} action bars.",
+      info.locals().size(), info.vessels().size(), info.goods().size(),
+      info.ship_gear().size(), info.transfer().targets.size(),
+      info.action_bars().size());
+  return info;
+}
+
 TimeGateInfo LoadTimeGateInfo(const WzPackage& etc_wz) {
   TimeGateInfo info = TimeGateInfo::Load(etc_wz);
   util::LogInfo("[Wz] TimeGateInfo: {} villages.", info.villages().size());
@@ -462,7 +474,9 @@ GameData::GameData(const WzConfig& config)
       elite_mob_info_(LoadEliteMobInfo(packages_)),
       level_up_incentive_info_(
           LoadLevelUpIncentiveInfo(RequirePackage(packages_, "Etc.wz"))),
-      effect_art_info_(LoadEffectArtInfo(packages_)) {
+      effect_art_info_(LoadEffectArtInfo(packages_)),
+      commerce_info_(LoadCommerceInfo(RequirePackage(packages_, "Etc.wz"),
+                                      RequirePackage(packages_, "Item.wz"))) {
   g_game_data = this;
 }
 

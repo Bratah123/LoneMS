@@ -158,6 +158,8 @@ class FieldInstanceOwner {
   virtual void OnMemberLeaving(FieldInstance&, user::User&) {}
   virtual void OnMobDie(FieldInstance& instance,
                         const InstanceMobDied& mob) = 0;
+  // Every hit a mob of the instance took, after damage adjustments
+  virtual void OnMobDamaged(FieldInstance&, uint32_t, int64_t) {}
   virtual void OnTimer(FieldInstance& instance, std::string_view name) = 0;
   // Once per started encounter: its End, or kFailed when the instance closes
   virtual void OnEncounterEnd(FieldInstance& instance, EncounterResult result);

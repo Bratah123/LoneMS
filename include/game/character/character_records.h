@@ -486,6 +486,14 @@ struct VoyageRecord {
   void Decode(net::InPacket& packet);
 };
 
+struct VoyageSettlementItem {
+  uint16_t seq = 0;
+  uint32_t item_id = 0;
+  uint32_t quantity = 0;
+
+  LONEMS_COLUMNS(seq, item_id, quantity)
+};
+
 // CharacterData +3836 (GMS only): level-up present step -> coin (LP728)
 struct LevelUpPresentCoin {
   uint16_t key = 0;
@@ -703,7 +711,31 @@ struct VoyageVessel {
 
   LONEMS_COLUMNS(has_vessel, rank, level, exp, energy, unknown_time)
   void Encode(net::OutPacket& packet) const;
+  // The LP 347 vessel body, which has no presence byte
+  void EncodeBody(net::OutPacket& packet) const;
   void Decode(net::InPacket& packet);
+};
+
+enum class VoyageSettlementState : uint8_t {
+  kNone = 0,
+  // Departed: paid_principal is refunded if the voyage never completes
+  kUnderway = 1,
+  kPayable = 2,
+};
+
+struct VoyageSettlement {
+  uint8_t state = 0;
+  uint8_t destination = 0;
+  uint32_t paid_principal = 0;
+  uint32_t denaro_due = 0;
+  int64_t meso_due = 0;
+  int64_t character_exp_due = 0;
+
+  [[nodiscard]] VoyageSettlementState settlement_state() const {
+    return static_cast<VoyageSettlementState>(state);
+  }
+  LONEMS_COLUMNS(state, destination, paid_principal, denaro_due, meso_due,
+                 character_exp_due)
 };
 
 // CharacterData +555 (GMS only): Core Aura (0x6B49A0, CUICoreAura) + a u8
@@ -802,6 +834,10 @@ struct CharacterDataEx {
   uint32_t anti_macro_fail_count = 0;
   // Unix ms of the last test's end, 0 for never
   int64_t anti_macro_last_at = 0;
+  // YYYYMMDD of the Commerci trade day the daily counters belong to
+  uint32_t voyage_trade_day = 0;
+  uint8_t voyage_union_starts = 0;
+  VoyageSettlement voyage_settlement;
 
   auto Columns() {
     return std::tuple_cat(
@@ -822,7 +858,8 @@ struct CharacterDataEx {
         std::tie(soul_mp, beauty_album_hair_slot_extend,
                  beauty_album_face_slot_extend, rune_use_date,
                  anti_macro_pass_count, anti_macro_fail_count,
-                 anti_macro_last_at));
+                 anti_macro_last_at, voyage_trade_day, voyage_union_starts),
+        voyage_settlement.Columns());
   }
   [[nodiscard]] auto Columns() const {
     return std::tuple_cat(
@@ -843,7 +880,8 @@ struct CharacterDataEx {
         std::tie(soul_mp, beauty_album_hair_slot_extend,
                  beauty_album_face_slot_extend, rune_use_date,
                  anti_macro_pass_count, anti_macro_fail_count,
-                 anti_macro_last_at));
+                 anti_macro_last_at, voyage_trade_day, voyage_union_starts),
+        voyage_settlement.Columns());
   }
 };
 

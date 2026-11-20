@@ -23,6 +23,7 @@
 #include "game/field/encounter/encounter.h"
 #include "game/field/field_data.h"
 #include "game/field/party_quest/party_quest.h"
+#include "game/field/voyage/voyage_data.h"
 #include "game/gachapon/gachapon.h"
 #include "game/item/exp_coupon.h"
 #include "game/item/item_use.h"
@@ -144,6 +145,19 @@ int Run() {
   }
   util::LogInfo("Changeable mob rows: {} from {}.", changeable_mobs.row_count,
                 changeable_mob_path.generic_string());
+
+  const std::filesystem::path voyage_path =
+      lonems::game::field::VoyageDataPathFromEnvironment();
+  const lonems::game::field::VoyageLoadResult voyages =
+      lonems::game::field::VoyageData::Load(voyage_path);
+  for (const std::string& error : voyages.errors) {
+    util::LogError("[Voyage] {}", error);
+  }
+  if (!voyages.errors.empty()) {
+    throw std::runtime_error("voyage routes failed to load");
+  }
+  util::LogInfo("Voyage routes: {} from {}.", voyages.route_count,
+                voyage_path.generic_string());
 
   script::ScriptLibrary script_library(
       script::ScriptLibrary::RootFromEnvironment());

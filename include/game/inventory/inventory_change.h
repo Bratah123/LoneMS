@@ -170,6 +170,12 @@ struct ChangeSlotPositionRequest {
 [[nodiscard]] bool MovesUnchangeableEquip(
     const character::CharacterData& character,
     const ChangeSlotPositionRequest& request);
+// is_commerce_goods_item 0x6A06D0
+[[nodiscard]] bool IsCommerceGoodsItem(int32_t item_id);
+// is_ship_gear_item 0x6A06A0
+[[nodiscard]] bool IsShipGearItem(int32_t item_id);
+// An Install move from or to a VesselUI hold or gear slot
+[[nodiscard]] bool MovesCommerceSlot(const ChangeSlotPositionRequest& request);
 
 // Takes count from item_id's unexpired stack. A rechargeable one stays at 0
 [[nodiscard]] std::expected<InventoryChange, InventoryError> PlanUse(

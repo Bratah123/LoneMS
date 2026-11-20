@@ -14,6 +14,7 @@
 
 #include "game/character/character_records.h"
 #include "game/inventory/inventory_change.h"
+#include "game/item/item_slot.h"
 
 namespace lonems::game::shop {
 
@@ -349,6 +350,7 @@ struct ShopBuyPlan {
   const ShopItem* item = nullptr;
   int64_t money = 0;
   int32_t bought = 0;
+  std::optional<item::ItemSlot> placed_item;
   // The buy limit count after the buy, when the item has a limit
   std::optional<uint16_t> limit_count;
   // A point price: QuestEx(point_quest_id, "point") becomes points_left

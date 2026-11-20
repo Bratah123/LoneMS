@@ -95,6 +95,8 @@
     "seq, destination, voyage_count, unknown_value2", "?, ?, ?, ?")            \
   T(VoyageRecord, voyage_records, "voyage_records",                            \
     "seq, item_id, count, recorded_at", "?, ?, ?, ?")                          \
+  T(VoyageSettlementItem, voyage_settlement_items, "voyage_settlement_items",  \
+    "seq, item_id, quantity", "?, ?, ?")                                       \
   T(LevelUpPresentCoin, level_up_present_coins, "level_up_present_coins",      \
     "record_key, value", "?, ?")                                               \
   T(LevelUpPresentGift, level_up_present_gifts, "level_up_present_gifts",      \

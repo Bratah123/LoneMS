@@ -22,6 +22,7 @@
 #include "command/command.h"
 #include "db/database.h"
 #include "db/pending_money_repository.h"
+#include "game/commerce/commerce.h"
 #include "game/constants/dojang_constants.h"
 #include "game/constants/guild_constants.h"
 #include "game/evolving/evolving_system.h"
@@ -509,6 +510,8 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
   sessions_.Move(entered.account_id(), entered.session(),
                  AccountLocation::kChannel);
   entered.RefreshCodexEquip(false);
+  game::commerce::RecoverStaleSettlement(entered);
+  game::commerce::ApplyTradeDayReset(entered, util::NowUnixMillis());
 
   const game::field::FieldClock::time_point now =
       game::field::FieldClock::now();

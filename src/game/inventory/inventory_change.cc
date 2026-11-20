@@ -14,6 +14,7 @@
 
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
+#include "game/constants/commerce_constants.h"
 #include "game/constants/monster_book_constants.h"
 #include "game/evolving/evolving_system.h"
 #include "game/inventory/inventory.h"
@@ -23,6 +24,15 @@
 #include "wz/item_info.h"
 
 namespace lonems::game::inventory {
+
+namespace {
+
+struct InventorySearchRange {
+  int16_t first = 0;
+  int16_t last = 0;
+};
+
+}  // namespace
 
 bool InventoryChange::Push(const InventoryOperation& operation) {
   if (count_ == operations_.size()) {
@@ -187,33 +197,45 @@ std::optional<InventoryError> PlanBuilder::PlanRemove(const Request& request) {
   }
   const InventoryType tab = *found_tab;
   const uint8_t slot_count = character_.inventory(tab).slot_count();
-  if (std::cmp_greater(request.position, slot_count)) {
+  const bool goods = IsCommerceGoodsItem(request.item_id);
+  const int16_t last_position =
+      goods ? constants::kCargoHoldSlotLast : int16_t{slot_count};
+  if (request.position > last_position) {
     return InventoryError::kInvalidPosition;
   }
-  const int16_t first = request.position != 0 ? request.position : int16_t{1};
-  const int16_t last =
-      request.position != 0 ? request.position : int16_t{slot_count};
+  std::array<InventorySearchRange, 2> ranges{
+      {{.first = 1, .last = slot_count}}};
+  size_t range_count = 1;
+  if (request.position != 0) {
+    ranges[0] = {.first = request.position, .last = request.position};
+  } else if (goods) {
+    ranges[range_count++] = {.first = constants::kCargoHoldSlotFirst,
+                             .last = constants::kCargoHoldSlotLast};
+  }
   int32_t remaining = request.count;
-  for (int16_t position = first; position <= last && remaining > 0;
-       ++position) {
-    SlotState state = Current(tab, position);
-    if (!state.occupied || state.item_id != request.item_id) {
-      continue;
-    }
-    const int32_t take = std::min(state.number, remaining);
-    remaining -= take;
-    state.number -= take;
-    InventoryOperation operation{.type = InventoryOperationType::kRemove,
-                                 .tab = tab,
-                                 .position = position};
-    if (state.number > 0) {
-      operation.type = InventoryOperationType::kUpdateQuantity;
-      operation.value = state.number;
-    } else {
-      state = SlotState{.tab = tab, .position = position};
-    }
-    if (!Store(state) || !change_.Push(operation)) {
-      return InventoryError::kTooManyOperations;
+  for (const InventorySearchRange& range :
+       std::span(ranges).first(range_count)) {
+    for (int16_t position = range.first;
+         position <= range.last && remaining > 0; ++position) {
+      SlotState state = Current(tab, position);
+      if (!state.occupied || state.item_id != request.item_id) {
+        continue;
+      }
+      const int32_t take = std::min(state.number, remaining);
+      remaining -= take;
+      state.number -= take;
+      InventoryOperation operation{.type = InventoryOperationType::kRemove,
+                                   .tab = tab,
+                                   .position = position};
+      if (state.number > 0) {
+        operation.type = InventoryOperationType::kUpdateQuantity;
+        operation.value = state.number;
+      } else {
+        state = SlotState{.tab = tab, .position = position};
+      }
+      if (!Store(state) || !change_.Push(operation)) {
+        return InventoryError::kTooManyOperations;
+      }
     }
   }
   return remaining > 0 ? std::optional(InventoryError::kNotEnoughItems)
@@ -262,15 +284,18 @@ std::optional<InventoryError> PlanBuilder::PlanAdd(const Request& request) {
     return InventoryError::kUnknownItem;
   }
   const InventoryType tab = *found_tab;
-  const uint8_t slot_count = character_.inventory(tab).slot_count();
+  const bool goods = IsCommerceGoodsItem(request.item_id);
+  const int16_t first_position = goods ? constants::kCargoHoldSlotFirst : 1;
+  const int16_t last_position =
+      goods ? constants::kCargoHoldSlotLast
+            : int16_t{character_.inventory(tab).slot_count()};
   const int32_t slot_max = item::GetSlotMax(*source);
   const bool stacks =
       item::GetItemSlotType(request.item_id) == item::ItemSlotType::kBundle &&
       !item::IsRechargeableItem(request.item_id);
   int32_t remaining = request.count;
-  for (int16_t position = 1;
-       stacks && std::cmp_less_equal(position, slot_count) && remaining > 0;
-       ++position) {
+  for (int16_t position = first_position;
+       stacks && position <= last_position && remaining > 0; ++position) {
     SlotState state = Current(tab, position);
     if (!state.occupied || !state.plain_bundle ||
         state.item_id != request.item_id ||
@@ -288,8 +313,8 @@ std::optional<InventoryError> PlanBuilder::PlanAdd(const Request& request) {
       return InventoryError::kTooManyOperations;
     }
   }
-  for (int16_t position = 1;
-       std::cmp_less_equal(position, slot_count) && remaining > 0; ++position) {
+  for (int16_t position = first_position;
+       position <= last_position && remaining > 0; ++position) {
     if (Current(tab, position).occupied) {
       continue;
     }
@@ -321,6 +346,11 @@ using item::BodyPart;
 using item::EquipCategory;
 
 constexpr int16_t kFirstNonBpPart = 1000;
+// is_commerce_goods_item 0x6A06D0 and is_ship_gear_item 0x6A06A0
+constexpr int32_t kCommerceGoodsIdDivisor = 10000;
+constexpr int32_t kCommerceGoodsIdPrefix = 310;
+constexpr int32_t kShipGearIdDivisor = 1000;
+constexpr int32_t kShipGearIdPrefix = 3102;
 
 struct EquipTarget {
   int16_t part = 0;
@@ -568,9 +598,6 @@ std::expected<InventoryChange, InventoryError> PlanSlotMove(
     const character::CharacterData& character,
     const ChangeSlotPositionRequest& request, const InventoryItem& slot) {
   const Inventory& inventory = character.inventory(request.tab);
-  if (std::cmp_greater(request.to, inventory.slot_count())) {
-    return Fail(InventoryError::kInvalidPosition);
-  }
   InventoryChange change;
   const InventoryItem* target = inventory.Find(request.to);
   const auto* source = std::get_if<item::ItemSlotBundle>(&slot.item);
@@ -615,6 +642,85 @@ std::expected<InventoryChange, InventoryError> PlanSlotMove(
   return change;
 }
 
+enum class InstallSlotKind : uint8_t { kNormal, kHold, kGear, kInvalid };
+
+InstallSlotKind GetInstallSlotKind(const Inventory& install,
+                                   const int16_t position) {
+  if (position >= constants::kCargoHoldSlotFirst &&
+      position <= constants::kCargoHoldSlotLast) {
+    return InstallSlotKind::kHold;
+  }
+  if (position >= constants::kVesselGearSlotFirst &&
+      position <= constants::kVesselGearSlotLast) {
+    return InstallSlotKind::kGear;
+  }
+  return position >= 1 && std::cmp_less_equal(position, install.slot_count())
+             ? InstallSlotKind::kNormal
+             : InstallSlotKind::kInvalid;
+}
+
+int32_t ItemIdAt(const InventoryItem* slot) {
+  return slot != nullptr ? item::Base(slot->item).item_id : 0;
+}
+
+// CCtrlItemSlotBase::PutVesselItem 0x6A3900, CDraggableItem::OnDoubleClicked
+std::expected<InventoryChange, InventoryError> PlanCommerceSlotMove(
+    const character::CharacterData& character,
+    const ChangeSlotPositionRequest& request) {
+  const Inventory& install = character.inventory(InventoryType::kInstall);
+  const InstallSlotKind from = GetInstallSlotKind(install, request.from);
+  const InstallSlotKind to = GetInstallSlotKind(install, request.to);
+  if (from == InstallSlotKind::kInvalid || to == InstallSlotKind::kInvalid) {
+    return Fail(InventoryError::kInvalidPosition);
+  }
+  const InventoryItem* slot = install.Find(request.from);
+  if (slot == nullptr) {
+    return Fail(InventoryError::kItemMismatch);
+  }
+  // A move swaps, so the target's item lands where the moved one was
+  const int32_t moved_id = ItemIdAt(slot);
+  const int32_t displaced_id = ItemIdAt(install.Find(request.to));
+  if (from == InstallSlotKind::kHold || to == InstallSlotKind::kHold) {
+    const bool goods = IsCommerceGoodsItem(moved_id) &&
+                       (displaced_id == 0 || IsCommerceGoodsItem(displaced_id));
+    if (from != to || !goods) {
+      return Fail(InventoryError::kNotSupported);
+    }
+    return PlanSlotMove(character, request, *slot);
+  }
+  if (character.ex().voyage_vessel.has_vessel == 0) {
+    return Fail(InventoryError::kNotSupported);
+  }
+  if ((to == InstallSlotKind::kGear && !IsShipGearItem(moved_id)) ||
+      (from == InstallSlotKind::kGear && displaced_id != 0 &&
+       !IsShipGearItem(displaced_id))) {
+    return Fail(InventoryError::kNotSupported);
+  }
+  // CharacterData::HasCommerceSlotItem 0x6C01D0 keeps one of each gear id
+  std::array<int32_t, constants::kVesselGearSlotLast -
+                          constants::kVesselGearSlotFirst + 1>
+      gear{};
+  for (size_t index = 0; index < gear.size(); ++index) {
+    const auto position =
+        static_cast<int16_t>(constants::kVesselGearSlotFirst + index);
+    if (position == request.to) {
+      gear[index] = moved_id;
+    } else if (position == request.from) {
+      gear[index] = displaced_id;
+    } else {
+      gear[index] = ItemIdAt(install.Find(position));
+    }
+  }
+  for (size_t index = 0; index < gear.size(); ++index) {
+    if (gear[index] != 0 &&
+        std::ranges::contains(std::span(gear).subspan(index + 1),
+                              gear[index])) {
+      return Fail(InventoryError::kNotSupported);
+    }
+  }
+  return PlanSlotMove(character, request, *slot);
+}
+
 }  // namespace
 
 std::expected<InventoryChange, InventoryError> PlanMove(
@@ -638,9 +744,14 @@ std::expected<InventoryChange, InventoryError> PlanMove(
     return Fail(InventoryError::kNotSupported);
   }
   const Inventory& inventory = character.inventory(request.tab);
-  if (std::cmp_greater(request.from, inventory.slot_count()) ||
-      inventory.held(request.from) != 0 ||
+  if (inventory.held(request.from) != 0 ||
       (request.to > 0 && inventory.held(request.to) != 0)) {
+    return Fail(InventoryError::kInvalidPosition);
+  }
+  if (MovesCommerceSlot(request)) {
+    return PlanCommerceSlotMove(character, request);
+  }
+  if (std::cmp_greater(request.from, inventory.slot_count())) {
     return Fail(InventoryError::kInvalidPosition);
   }
   const InventoryItem* slot = inventory.Find(request.from);
@@ -655,6 +766,9 @@ std::expected<InventoryChange, InventoryError> PlanMove(
   }
   if (request.from < 0) {
     return PlanUnequip(character, stats, request, now);
+  }
+  if (std::cmp_greater(request.to, inventory.slot_count())) {
+    return Fail(InventoryError::kInvalidPosition);
   }
   return PlanSlotMove(character, request, *slot);
 }
@@ -682,6 +796,24 @@ LeftOutEquips FindReplacedEquips(const character::CharacterData& character,
     replaced[0] = request.from;
   }
   return replaced;
+}
+
+bool IsCommerceGoodsItem(const int32_t item_id) {
+  return item_id / kCommerceGoodsIdDivisor == kCommerceGoodsIdPrefix &&
+         !IsShipGearItem(item_id);
+}
+
+bool IsShipGearItem(const int32_t item_id) {
+  return item_id / kShipGearIdDivisor == kShipGearIdPrefix;
+}
+
+bool MovesCommerceSlot(const ChangeSlotPositionRequest& request) {
+  const auto commerce = [](const int16_t position) {
+    return position >= constants::kCargoHoldSlotFirst &&
+           position <= constants::kVesselGearSlotLast;
+  };
+  return request.tab == InventoryType::kInstall &&
+         (commerce(request.from) || commerce(request.to));
 }
 
 bool MovesUnchangeableEquip(const character::CharacterData& character,

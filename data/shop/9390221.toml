@@ -1,0 +1,37 @@
+# Javert, Trading Post (field 865000001), paid in Denaros (4310100)
+npc = [9390221]
+
+[[tab]]
+name = "equip_2"
+items = [
+  # Sweetwater Tattoo
+  { item = 1012438, token_item = 4310100, token_price = 250, potential_grade = 2 },
+  # Sweetwater Glasses
+  { item = 1022211, token_item = 4310100, token_price = 250, potential_grade = 2 },
+  # Sweetwater Earrings
+  { item = 1032224, token_item = 4310100, token_price = 350, potential_grade = 2 },
+  # Sweetwater Pendant
+  { item = 1122269, token_item = 4310100, token_price = 400, potential_grade = 2 },
+]
+
+[[tab]]
+name = "setup"
+items = [
+  # Furious Black Powder, five per purchase
+  { item = 3102001, token_item = 4310100, token_price = 30, quantity = 5 },
+  # Enchanted Oil, five per purchase
+  { item = 3102002, token_item = 4310100, token_price = 30, quantity = 5 },
+  # Flash Fuel, five per purchase
+  { item = 3102003, token_item = 4310100, token_price = 30, quantity = 5 },
+]
+
+[[tab]]
+name = "use"
+items = [
+  # Scroll for Sweetwater Armor
+  { item = 2616206, token_item = 4310100, token_price = 60 },
+  # Scroll for Sweetwater One-Handed Weapon
+  { item = 2613007, token_item = 4310100, token_price = 75 },
+  # Scroll for Sweetwater Two-Handed Weapon
+  { item = 2612015, token_item = 4310100, token_price = 75 },
+]
