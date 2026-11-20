@@ -7396,6 +7396,7 @@ void User::ApplyQuestAct(const wz::QuestTemplate& quest,
       character_data_->SetQuestComplete(*target, now);
       socket_->SendPacket(
           net::packets::quest::QuestRecordMessageComplete(*target, now));
+      RefreshOriginalLinkedSkill(*target);
     }
     MarkDirty();
   }
@@ -7404,10 +7405,7 @@ void User::ApplyQuestAct(const wz::QuestTemplate& quest,
         plan.has_info && plan.info_quest == quest_id
             ? std::string(plan.info)
             : game::quest::InitialMobRecord(quest.complete_demand());
-    character_data_->RemoveQuestComplete(quest_id);
-    character_data_->SetQuest(quest_id, value);
-    socket_->SendPacket(net::packets::quest::QuestRecordMessagePerform(
-        quest_id, character_data_->GetQuest(quest_id)));
+    SetQuestRecord(quest_id, value);
     if (quest.time_limit() > 0) {
       StartQuestTimer(quest, now);
     }
@@ -7559,11 +7557,14 @@ bool User::ResignQuest(const wz::QuestTemplate& quest) {
 
 void User::SetQuestRecord(const uint16_t quest_id,
                           const std::string_view value) {
-  character_data_->RemoveQuestComplete(quest_id);
+  const bool was_completed = character_data_->RemoveQuestComplete(quest_id);
   character_data_->SetQuest(quest_id, value);
   MarkDirty();
   socket_->SendPacket(net::packets::quest::QuestRecordMessagePerform(
       quest_id, character_data_->GetQuest(quest_id)));
+  if (was_completed) {
+    RefreshOriginalLinkedSkill(quest_id);
+  }
 }
 
 void User::CompleteQuestWithoutAct(const uint16_t quest_id) {

@@ -317,10 +317,12 @@ constexpr auto kLinkedSkillPairs = std::to_array<LinkedSkillPair>({
 });
 
 const LinkedSkillPair* FindOriginalLinkedSkill(const int32_t skill_id) {
-  const auto* pair =
-      std::ranges::find(kLinkedSkillPairs, static_cast<SkillId>(skill_id),
-                        &LinkedSkillPair::original);
-  return pair == kLinkedSkillPairs.end() ? nullptr : pair;
+  for (const LinkedSkillPair& pair : kLinkedSkillPairs) {
+    if (SkillIdValue(pair.original) == skill_id) {
+      return &pair;
+    }
+  }
+  return nullptr;
 }
 
 // Zero's original counts the level of this record, less one
