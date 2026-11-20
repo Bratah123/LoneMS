@@ -47,6 +47,8 @@ class StringInfo {
   [[nodiscard]] const StringTable& jobs() const { return jobs_; }
 
   [[nodiscard]] std::string_view GetItemName(int32_t item_id) const;
+  // Cash.img msg, the template CField::BlowWeather 0x7AE9F0 reads as 12979
+  [[nodiscard]] std::string_view GetItemMessage(int32_t item_id) const;
   [[nodiscard]] std::string_view GetMobName(int32_t template_id) const;
   [[nodiscard]] std::string_view GetNpcName(int32_t template_id) const;
   [[nodiscard]] std::string_view GetMapName(int32_t field_id) const;
@@ -54,6 +56,7 @@ class StringInfo {
 
  private:
   StringTable items_;
+  StringTable item_messages_;
   StringTable mobs_;
   StringTable npcs_;
   StringTable maps_;

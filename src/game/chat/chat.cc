@@ -95,4 +95,11 @@ bool IsValidSpeakerText(const std::string_view text, const size_t max_length) {
   return !blank;
 }
 
+std::string_view TrimLineBreaks(std::string_view line) {
+  while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) {
+    line.remove_suffix(1);
+  }
+  return line;
+}
+
 }  // namespace lonems::game::chat

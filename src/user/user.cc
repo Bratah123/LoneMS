@@ -37,6 +37,7 @@
 #include "game/combat/calc_damage/attack_post_step.h"
 #include "game/combat/calc_damage/calc_damage.h"
 #include "game/combat/calc_damage/calc_damage_summon.h"
+#include "game/chat/chat.h"
 #include "game/combat/combat.h"
 #include "game/companion/companion.h"
 #include "game/constants/anti_macro_constants.h"
@@ -64,7 +65,9 @@
 #include "game/constants/soul_weapon_constants.h"
 #include "game/constants/summoned_constants.h"
 #include "game/constants/timed_record_constants.h"
+#include "game/constants/weather_constants.h"
 #include "game/evolving/evolving_system.h"
+#include "game/field/encounter/encounter_util.h"
 #include "game/field/field.h"
 #include "game/field/field_config.h"
 #include "game/field/field_data.h"
@@ -6220,6 +6223,50 @@ void User::OnADBoardItemUse(const int16_t position, const int32_t item_id,
   last_ad_board_open_ = now;
   remote_state_.ad_board = message;
   field_->user_pool().Broadcast(net::packets::user_pool::UserADBoard(*this));
+}
+
+void User::OnWeatherItemUse(const int16_t position, const int32_t item_id,
+                            const std::string_view message,
+                            const std::chrono::steady_clock::time_point now) {
+  namespace constants = game::constants;
+  const int64_t now_unix_millis = util::NowUnixMillis();
+  const auto change = game::inventory::PlanRemoveAt(
+      *character_data_, InventoryType::kCash, position, item_id, 1,
+      now_unix_millis);
+  const std::string_view refusal = [&] -> std::string_view {
+    if (field_ == nullptr || dead()) {
+      return "dead or in no field";
+    }
+    if (!game::field::IsBlowWeatherItem(item_id) || !change) {
+      return "not held at that position";
+    }
+    const wz::FieldTemplate& here = field_->field_template();
+    if ((here.field_limit() & constants::kFieldOptCashWeatherConsumeLimit) !=
+            0 ||
+        here.field_type() == constants::kNoCashWeatherFieldType) {
+      return "field limit";
+    }
+    if (!field_->CanStartCashWeather()) {
+      return "another weather is blowing";
+    }
+    if (account().IsChatBlocked(now_unix_millis)) {
+      return "chat blocked";
+    }
+    if (!game::chat::IsValidSpeakerText(
+            message, game::chat::kWeatherMessageMaxLength)) {
+      return "bad message";
+    }
+    return {};
+  }();
+  if (!refusal.empty()) {
+    util::LogDebug("[Item] {} weather {} at {} refused: {}", character_id_,
+                   item_id, position, refusal);
+    return;
+  }
+  ApplyInventoryChange(*change, true);
+  field_->StartCashWeather(item_id,
+                           character_data_->character_stat().character_name,
+                           message, now);
 }
 
 void User::OnADBoardClose() {

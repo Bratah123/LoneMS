@@ -78,6 +78,14 @@ StringInfo StringInfo::Load(const WzPackage& string_wz) {
        {"Consume.img", "Ins.img", "Cash.img", "Pet.img"}) {
     AddEntries(info.items_.entries_, root[image], "name", "desc");
   }
+  for (const WzProperty entry : root["Cash.img"]) {
+    const std::optional<int32_t> id = util::ParseInt32(entry.name());
+    const WzProperty message = entry["msg"];
+    if (id && message.valid() && message.type() == WzNodeType::kString) {
+      info.item_messages_.entries_.push_back(
+          {.id = *id, .text = message.GetString(), .detail = {}});
+    }
+  }
   AddEntries(info.items_.entries_, root["Etc.img"]["Etc"], "name", "desc");
   for (const WzProperty category : root["Eqp.img"]["Eqp"]) {
     AddEntries(info.items_.entries_, category, "name", "desc");
@@ -91,8 +99,9 @@ StringInfo StringInfo::Load(const WzPackage& string_wz) {
              NameLength::kLong);
   AddEntries(info.jobs_.entries_, root["Skill.img"], "bookName", "",
              NameLength::kShort);
-  for (StringTable* table : {&info.items_, &info.mobs_, &info.npcs_,
-                             &info.maps_, &info.skills_, &info.jobs_}) {
+  for (StringTable* table :
+       {&info.items_, &info.item_messages_, &info.mobs_, &info.npcs_,
+        &info.maps_, &info.skills_, &info.jobs_}) {
     Sort(table->entries_);
   }
   return info;
@@ -100,6 +109,10 @@ StringInfo StringInfo::Load(const WzPackage& string_wz) {
 
 std::string_view StringInfo::GetItemName(const int32_t item_id) const {
   return TextOf(items_, item_id);
+}
+
+std::string_view StringInfo::GetItemMessage(const int32_t item_id) const {
+  return TextOf(item_messages_, item_id);
 }
 
 std::string_view StringInfo::GetMobName(const int32_t template_id) const {

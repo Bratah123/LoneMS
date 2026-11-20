@@ -52,6 +52,8 @@ inline constexpr size_t kAvatarMegaphoneMaxLength = 97;
 inline constexpr std::chrono::seconds kAvatarMegaphoneShowTime{10};
 // OnAvatarMegaphoneRes 117: StringPool 4768, a line past 15 seconds
 inline constexpr std::chrono::seconds kAvatarMegaphoneMaxWait{15};
+// 0x16B4700 case 16 SetUtilDlgEx_INPUT_STR: the weather message limit
+inline constexpr size_t kWeatherMessageMaxLength = 35;
 
 // CChatHelper: the client's flood rules for one user, applied again here
 class ChatHelper {
@@ -79,6 +81,9 @@ class ChatHelper {
 // A megaphone line: at most max_length, no control characters, not blank
 [[nodiscard]] bool IsValidSpeakerText(std::string_view text,
                                       size_t max_length = kSpeakerMaxLength);
+
+// CUIAvatarMegaphone::GetText 0xE77BA0 keeps the edit's line break per line
+[[nodiscard]] std::string_view TrimLineBreaks(std::string_view line);
 
 }  // namespace lonems::game::chat
 

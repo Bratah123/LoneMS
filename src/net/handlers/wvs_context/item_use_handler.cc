@@ -19,6 +19,7 @@
 #include "game/constants/item_constants.h"
 #include "game/constants/map_transfer_constants.h"
 #include "game/constants/nebulite_constants.h"
+#include "game/field/encounter/encounter_util.h"
 #include "game/field/field.h"
 #include "game/field/field_manager.h"
 #include "game/inventory/inventory.h"
@@ -179,15 +180,19 @@ void UseAvatarMegaphone(ChannelServer& server, user::User& client,
   std::array<std::string_view, chat::kAvatarMegaphoneLines> lines;
   std::string text;
   for (std::string_view& line : lines) {
-    line = packet.DecodeStr();
+    line = chat::TrimLineBreaks(packet.DecodeStr());
     text.append(line);
   }
   const bool whisper_icon = packet.Decode1() != 0;
-  if (packet.failed() ||
-      !chat::IsValidSpeakerText(text, chat::kAvatarMegaphoneMaxLength) ||
-      !client.HasSpeakerItem(position, item_id)) {
-    util::LogDebug("[Megaphone] {} avatar megaphone {} refused",
-                   client.character_id(), item_id);
+  const std::string_view refused =
+      packet.failed() ? "truncated"
+      : !chat::IsValidSpeakerText(text, chat::kAvatarMegaphoneMaxLength)
+          ? "bad text"
+      : !client.HasSpeakerItem(position, item_id) ? "no item at the position"
+                                                  : "";
+  if (!refused.empty()) {
+    util::LogDebug("[Megaphone] {} avatar megaphone {} refused: {}",
+                   client.character_id(), item_id, refused);
     client.ApplyInventoryChange({}, true);
     return;
   }
@@ -458,6 +463,18 @@ LONEMS_PACKET_HANDLER(ChannelServer,
       return;
     }
     client.OnADBoardItemUse(position, item_id, message,
+                            std::chrono::steady_clock::now());
+    return;
+  }
+  // SendConsumeCashItemUseRequest 0x16B4700 case 16 adds the message
+  if (game::field::IsBlowWeatherItem(item_id)) {
+    const std::string_view message = packet.DecodeStr();
+    if (packet.failed()) {
+      util::LogDebug("[Item] {} CP 172 weather truncated",
+                     client.character_id());
+      return;
+    }
+    client.OnWeatherItemUse(position, item_id, message,
                             std::chrono::steady_clock::now());
     return;
   }

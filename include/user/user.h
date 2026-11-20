@@ -1548,6 +1548,10 @@ class User : public std::enable_shared_from_this<User> {
   void OnADBoardItemUse(int16_t position, int32_t item_id,
                         std::string_view message,
                         std::chrono::steady_clock::time_point now);
+  // CP 172 type 16. Refusals leave the item, the exclusive lock is answered
+  void OnWeatherItemUse(int16_t position, int32_t item_id,
+                        std::string_view message,
+                        std::chrono::steady_clock::time_point now);
   // CP 114, sent by CUserLocal::HandleLButtonClk 0x1509826 on the board
   void OnADBoardClose();
   // CUserLocal::Init 0x152E232 redraws CWvsContext's board on a channel change

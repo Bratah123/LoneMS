@@ -14,6 +14,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <variant>
@@ -36,6 +37,7 @@
 #include "game/constants/reward_constants.h"
 #include "game/constants/skill_constants.h"
 #include "game/constants/soul_weapon_constants.h"
+#include "game/constants/weather_constants.h"
 #include "game/evolving/evolving_system.h"
 #include "game/familiar/familiar.h"
 #include "game/field/dojang/dojang.h"
@@ -51,6 +53,7 @@
 #include "game/inventory/inventory_change.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
+#include "game/item/item_use.h"
 #include "game/job/job.h"
 #include "game/job/job_event.h"
 #include "game/job/job_remote_view.h"
@@ -99,12 +102,33 @@
 #include "wz/item_info.h"
 #include "wz/mob_info.h"
 #include "wz/skill_info.h"
+#include "wz/string_info.h"
 
 namespace lonems::game::field {
 
 namespace {
 
 constexpr std::chrono::seconds kHazardRefusalLogInterval{1};
+
+// Cash.img msg "%s's snow : %s" takes the speaker, then the message
+std::string FormatCashWeatherText(const std::string_view message_template,
+                                  const std::string_view speaker,
+                                  const std::string_view message) {
+  constexpr std::string_view kPlaceholder = "%s";
+  const size_t first = message_template.find(kPlaceholder);
+  if (first == std::string_view::npos) {
+    return std::string(message_template.empty() ? message : message_template);
+  }
+  const std::string_view before = message_template.substr(0, first);
+  const std::string_view rest =
+      message_template.substr(first + kPlaceholder.size());
+  const size_t second = rest.find(kPlaceholder);
+  if (second == std::string_view::npos) {
+    return std::format("{}{}{}", before, message, rest);
+  }
+  return std::format("{}{}{}{}{}", before, speaker, rest.substr(0, second),
+                     message, rest.substr(second + kPlaceholder.size()));
+}
 
 // Map.wz portal type 0 is a start point (sp), where CField puts a new user
 constexpr int32_t kStartPointPortalType = 0;
@@ -674,6 +698,10 @@ void Field::AddUser(user::User& user, TransferTarget target,
     user.socket().SendPacket(net::packets::field::Clock(static_cast<int32_t>(
         std::chrono::ceil<std::chrono::seconds>(*clock_end - now).count())));
   }
+  if (cash_weather_) {
+    user.socket().SendPacket(net::packets::field::BlowWeather(
+        cash_weather_->item_id, cash_weather_->text));
+  }
   if (!object_states_.empty()) {
     std::array<net::packets::field::ChangingObjectState, kMaxFieldObjectStates>
         states{};
@@ -710,6 +738,7 @@ void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
   debuff_obj_pool_.RemoveUser(user.character_id());
   if (user_pool_.empty()) {
     empty_since_ = now;
+    cash_weather_.reset();
     obtacle_atom_pool_.Clear();
     debuff_obj_pool_.Clear();
     FlushMobScreenDamages(now);
@@ -903,6 +932,10 @@ void Field::Update(const FieldClock::time_point now) {
     }
     UpdateElite(now);
     drop_pool_.Update(now, user_pool_);
+    if (cash_weather_ && now >= cash_weather_->end) {
+      cash_weather_.reset();
+      BlowWeather(0, {});
+    }
     UpdateTimedReactors(now);
     RunFindItemChecks(now);
     field_attack_obj_pool_.Update(now, user_pool_);
@@ -3823,6 +3856,42 @@ size_t Field::SetQuestRecordOfUsers(const uint32_t character_id,
 void Field::BlowWeather(const int32_t item_id,
                         const std::string_view text) const {
   user_pool_.Broadcast(net::packets::field::BlowWeather(item_id, text));
+}
+
+bool Field::CanStartCashWeather() const {
+  return !cash_weather_ && running_encounter() == nullptr;
+}
+
+void Field::StartCashWeather(const int32_t item_id,
+                             const std::string_view speaker,
+                             const std::string_view message,
+                             const FieldClock::time_point now) {
+  cash_weather_ = CashWeather{
+      .item_id = item_id,
+      .text = FormatCashWeatherText(
+          wz::StringInfo::Get().GetItemMessage(item_id), speaker, message),
+      .end = now + constants::kCashWeatherDuration};
+  BlowWeather(item_id, cash_weather_->text);
+  const wz::ItemTemplate* weather = wz::ItemInfo::Get().GetItem(item_id);
+  const int32_t state_item_id =
+      weather != nullptr ? weather->state_change_item() : 0;
+  const wz::ItemTemplate* state_item =
+      state_item_id != 0 ? wz::ItemInfo::Get().GetItem(state_item_id) : nullptr;
+  if (state_item == nullptr) {
+    return;
+  }
+  const item::StatChangeEffect effect = item::GetStatChangeEffect(*state_item);
+  if (effect.RefusedWhole() || effect.buff.empty() ||
+      effect.buff.duration_ms <= 0 || !effect.buff.AllowsField(field_id())) {
+    util::LogWarn("[Field {}] weather {} buff {} is not applied", field_id(),
+                  item_id, state_item_id);
+    return;
+  }
+  for (user::User* user : user_pool_.users()) {
+    if (!user->dead()) {
+      user->ApplyItemBuff(effect.buff, state_item_id, now);
+    }
+  }
 }
 
 void Field::OnUserDied(user::User& user) {

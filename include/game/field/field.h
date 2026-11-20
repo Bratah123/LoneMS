@@ -460,6 +460,11 @@ class Field {
   size_t SetQuestRecordOfUsers(uint32_t character_id, uint16_t quest,
                                std::string_view value);
   void BlowWeather(int32_t item_id, std::string_view text) const;
+  // CP 172 weather: LP 384 until it ends, and its stateChangeItem buff
+  void StartCashWeather(int32_t item_id, std::string_view speaker,
+                        std::string_view message, FieldClock::time_point now);
+  // False while a weather blows or a boss encounter owns the field's weather
+  [[nodiscard]] bool CanStartCashWeather() const;
   void QueueDeathReturn(const user::User& user);
   // A Respawn Token revive: this field and copy, the nearest start point
   [[nodiscard]] TransferTarget UpgradeTombReviveTarget(
@@ -890,6 +895,12 @@ class Field {
     int32_t state = 0;
   };
   std::vector<ObjectState> object_states_;
+  struct CashWeather {
+    int32_t item_id = 0;
+    std::string text;
+    FieldClock::time_point end;
+  };
+  std::optional<CashWeather> cash_weather_;
   std::array<VampDeathBinding, constants::kMaxVampDeathBindings>
       vamp_death_bindings_{};
   size_t vamp_death_binding_count_ = 0;
