@@ -29,12 +29,9 @@
 #include "game/stat/temporary_stat.h"
 #include "util/numeric.h"
 #include "util/rng.h"
-#include "wz/familiar_info.h"
-#include "wz/game_data.h"
 #include "wz/item_info.h"
 #include "wz/mob_info.h"
 #include "wz/quest_info.h"
-#include "wz/wz_package.h"
 
 namespace lonems::game::reward {
 
@@ -364,57 +361,6 @@ const toml::array* TableArray(FileLoader& loader, const toml::table& file,
     return nullptr;
   }
   return array;
-}
-
-// String.wz MonsterBook.img/<mob>/reward lists the items the book shows
-void CompareWithMonsterBook(const RewardInfo& info,
-                            std::vector<std::string>& warnings) {
-  const wz::WzPackage* strings = wz::GameData::Get().package("String.wz");
-  if (strings == nullptr) {
-    return;
-  }
-  const wz::WzProperty book = strings->root()["MonsterBook.img"];
-  // A quest item drops by its quest's rules, never by the book's list
-  const auto quest_item = [](const int32_t item_id) {
-    const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);
-    return item != nullptr && item->quest() != 0;
-  };
-  for (const MobReward& mob : info.mobs()) {
-    const wz::WzProperty rewards = book[std::to_string(mob.mob_id)]["reward"];
-    if (!rewards.valid()) {
-      continue;
-    }
-    std::vector<int32_t> missing;
-    for (const wz::WzProperty reward : rewards) {
-      const int32_t item_id = reward.GetInt();
-      if (wz::ItemInfo::Get().GetItem(item_id) == nullptr ||
-          quest_item(item_id)) {
-        continue;
-      }
-      if (!std::ranges::contains(info.entries(mob), item_id,
-                                 &RewardEntry::item_id)) {
-        missing.push_back(item_id);
-      }
-    }
-    std::vector<int32_t> extra;
-    for (const RewardEntry& entry : info.entries(mob)) {
-      bool listed = false;
-      for (const wz::WzProperty reward : rewards) {
-        listed = listed || reward.GetInt() == entry.item_id;
-      }
-      // MonsterBook.img lists no familiar card and almost no monster card
-      if (!listed && !item::IsMonsterCard(entry.item_id) &&
-          !quest_item(entry.item_id) &&
-          wz::FamiliarInfo::Get().GetFamiliarByCard(entry.item_id) == nullptr) {
-        extra.push_back(entry.item_id);
-      }
-    }
-    if (!missing.empty() || !extra.empty()) {
-      warnings.push_back(std::format(
-          "mob {} differs from MonsterBook.img: book only {}, table only {}",
-          mob.mob_id, missing, extra));
-    }
-  }
 }
 
 }  // namespace
@@ -912,10 +858,8 @@ RewardLoadResult LoadRewardInfo(const std::filesystem::path& root) {
   if (!result.errors.empty()) {
     return result;
   }
-  auto info = std::make_shared<const RewardInfo>(
+  result.info = std::make_shared<const RewardInfo>(
       std::move(mobs), std::move(entries), std::move(globals));
-  CompareWithMonsterBook(*info, result.warnings);
-  result.info = std::move(info);
   return result;
 }
 

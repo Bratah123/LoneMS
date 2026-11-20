@@ -218,9 +218,6 @@ int Run() {
   if (!rewards.errors.empty()) {
     throw std::runtime_error("reward files failed to load");
   }
-  for (const std::string& warning : rewards.warnings) {
-    util::LogWarn("[Reward] {}", warning);
-  }
   util::LogInfo("Rewards: {} mobs, {} entries and {} global drops from {}.",
                 rewards.info->mobs().size(), rewards.info->entry_count(),
                 rewards.info->globals().size(),

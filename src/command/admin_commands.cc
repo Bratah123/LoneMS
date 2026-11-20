@@ -200,9 +200,6 @@ void ReloadRewardsCommand(const CommandContext& context) {
         for (const game::reward::RewardLoadError& error : result.errors) {
           util::LogError("[Reward] {}", error.ToString());
         }
-        for (const std::string& warning : result.warnings) {
-          util::LogWarn("[Reward] {}", warning);
-        }
         const std::shared_ptr<user::User> user = weak.lock();
         if (user == nullptr || user->state() == user::UserState::kDetached) {
           return;
@@ -219,8 +216,8 @@ void ReloadRewardsCommand(const CommandContext& context) {
           }
           return;
         }
-        reply(std::format("Reloaded rewards of {} mobs ({} warnings).",
-                          result.info->mobs().size(), result.warnings.size()));
+        reply(std::format("Reloaded rewards of {} mobs.",
+                          result.info->mobs().size()));
       });
 }
 

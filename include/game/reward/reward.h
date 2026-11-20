@@ -263,7 +263,6 @@ struct RewardLoadError {
 struct RewardLoadResult {
   std::shared_ptr<const RewardInfo> info = std::make_shared<const RewardInfo>();
   std::vector<RewardLoadError> errors;
-  std::vector<std::string> warnings;
 };
 
 // data/reward under LONEMS_DATA_DIR, or LONEMS_REWARD_DIR
