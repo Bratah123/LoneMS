@@ -1,5 +1,6 @@
 #include "net/packets/wvs_context/skill_packet.h"
 
+#include <array>
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -8,6 +9,7 @@
 #include "game/character/character_data.h"
 #include "game/item/item.h"
 #include "game/skill/heroes/phantom/steal.h"
+#include "game/skill/skill_id.h"
 #include "game/skill/skill_level.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/secondary_stat.h"
@@ -28,12 +30,18 @@ constexpr uint8_t kUnknownSkillSecondaryStatChangedPoint = 0;
 constexpr int64_t kPermanentSkillFileTime = 150842304000000000;
 // 0x16F0B50 u16 after DecodeForLocal, the delay the stats apply after
 constexpr uint16_t kTemporaryStatSetDelay = 0;
-// 0x16F0B50 first byte after the u16, not traced
-constexpr uint8_t kUnknownTemporaryStatSetByte175 = 0;
-// 0x16F0B50 byte read next: nonzero takes the CTemporaryStatView path
-constexpr uint8_t kUnknownTemporaryStatSetViewByte176 = 0;
-// 0x16F0B50 byte read next: shows the 1101013 view even when hidden
-constexpr uint8_t kUnknownTemporaryStatSetByte177 = 0;
+// CUIToolTip::SetToolTip_Skill 0x1390689 reads the Vol D'Ame nSubID
+enum class VolDAmeSubId : uint8_t {
+  kNone = 0,
+  kReflect = 1,
+  kInvincibility = 2,
+  kAbsorb = 3,
+  kAttack = 4,
+};
+// CWvsContext::OnTemporaryStatSet 0x16F0F7D takes the full view update at zero
+constexpr uint8_t kFullTemporaryStatViewUpdate = 0;
+// CWvsContext::OnTemporaryStatSet 0x16F1581 skips the extra Combo Attack set
+constexpr uint8_t kNoExtraComboAttackSet = 0;
 // Each steal answer's first byte: SetExclRequestSent(0) when set
 constexpr bool kStealExclReset = true;
 // A steal result no request asked for leaves the exclusive flag alone
@@ -42,6 +50,30 @@ constexpr bool kStealUnrequestedExclReset = false;
 constexpr uint8_t kFunckeySetMode = 1;
 // 0x16DBDC0: 0 runs FunckeyResetByScriptOnSkill 0x16CD240
 constexpr uint8_t kFunckeyResetMode = 0;
+
+[[nodiscard]] VolDAmeSubId GetVolDAmeSubId(
+    const game::stat::TemporaryStats& stats,
+    const game::stat::CharacterTemporaryStatFlag& flag) {
+  using Cts = game::stat::CharacterTemporaryStat;
+  static constexpr auto kStolenBuffs =
+      std::to_array<std::pair<Cts, VolDAmeSubId>>({
+          {Cts::kPowerGuard, VolDAmeSubId::kReflect},
+          {Cts::kNotDamaged, VolDAmeSubId::kInvincibility},
+          {Cts::kDamAbsorbShield, VolDAmeSubId::kAbsorb},
+          {Cts::kEPAD, VolDAmeSubId::kAttack},
+      });
+  for (const auto& [stat, sub_id] : kStolenBuffs) {
+    if (flag.Test(stat) &&
+        stats.GetReason(stat) ==
+            game::skill::SkillIdValue(game::skill::SkillId::kPhantom4VolDAme)) {
+      // Every view entry in the packet receives the same sub ID
+      game::stat::CharacterTemporaryStatFlag stolen_buff;
+      stolen_buff.Set(stat);
+      return flag == stolen_buff ? sub_id : VolDAmeSubId::kNone;
+    }
+  }
+  return VolDAmeSubId::kNone;
+}
 
 }  // namespace
 
@@ -163,9 +195,9 @@ OutPacket TemporaryStatSet(const game::stat::SecondaryStat& secondary_stat,
   OutPacket packet(opcode::Server::kTemporaryStatSet);
   secondary_stat.EncodeForLocal(packet, stats, flag, now);
   packet.Encode2(kTemporaryStatSetDelay);
-  packet.Encode1(kUnknownTemporaryStatSetByte175);
-  packet.Encode1(kUnknownTemporaryStatSetViewByte176);
-  packet.Encode1(kUnknownTemporaryStatSetByte177);
+  packet.Encode1(std::to_underlying(GetVolDAmeSubId(stats, flag)));
+  packet.Encode1(kFullTemporaryStatViewUpdate);
+  packet.Encode1(kNoExtraComboAttackSet);
   if (game::stat::HasMovingAffectingStat(flag)) {
     packet.Encode1(kUnknownSkillSecondaryStatChangedPoint);
   }
