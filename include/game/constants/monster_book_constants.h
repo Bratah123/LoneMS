@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cstdint>
 #include <string_view>
+#include <utility>
 
 #include "game/item/body_part.h"
 
@@ -15,12 +16,15 @@ inline constexpr int32_t kMonsterCardIdBase = 2380000;
 inline constexpr int32_t kMonsterCardIdRange = 10000;
 // SetCount 0x14A7990 stores only 0 or 1, so a card is held once
 inline constexpr uint8_t kMonsterCardMaxCount = 1;
+// CUser::OnEffect 0x14659E0 case 18 asks for MonsterBook/cardGet, WZ has 0
+inline constexpr std::string_view kMonsterCardGetEffectPath =
+    "Effect/BasicEff.img/0/cardGet";
 
 // Character/MonsterBook/01172000.img, the equip the Codex stats live on
 inline constexpr int32_t kCodexItemId = 1172000;
 // LP 137 0x16ACB17: GetItem(1, position) of equipped body part 55
 inline constexpr int16_t kCodexPosition =
-    -static_cast<int16_t>(item::BodyPart::kMonsterBook);
+    -static_cast<int16_t>(std::to_underlying(item::BodyPart::kMonsterBook));
 
 // CWvsContext::IsMonsterBookTutorialDone 0x16E7310 mode 0: tutorial UI 505
 inline constexpr uint16_t kMonsterCardTutorialQuestId = 50195;

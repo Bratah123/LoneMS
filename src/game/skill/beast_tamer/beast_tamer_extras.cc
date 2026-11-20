@@ -216,8 +216,8 @@ void RefreshGrowthSpurtStats(user::User& user) {
   if (const uint64_t clamped = user.ClampHpMpToMax(); clamped != 0) {
     user.SendStatChanged(clamped);
   }
-  user.socket().SendPacket(
-      net::packets::wvs_context::ChangeSkillRecordResult({}, false, false));
+  user.socket().SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
+      user.character_data(), {}, false, false));
 }
 
 // False below level 60. QR 59340 is seeded once, never reset

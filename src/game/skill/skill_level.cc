@@ -253,47 +253,76 @@ constexpr int32_t kLinkedSkillLevelupMax = 2;
 struct LinkedSkillPair {
   SkillId original;
   SkillId copy;
+  uint16_t teaching_quest = 0;
 };
 constexpr auto kLinkedSkillPairs = std::to_array<LinkedSkillPair>({
     {.original = SkillId::kNovicePirateBlessing,
-     .copy = SkillId::kCommonPirateBlessing},
+     .copy = SkillId::kCommonPirateBlessing,
+     .teaching_quest = 6600},
     {.original = SkillId::kDSlayerJrFuryUnleashed,
-     .copy = SkillId::kCommonFuryUnleashed},
+     .copy = SkillId::kCommonFuryUnleashed,
+     .teaching_quest = 6602},
     {.original = SkillId::kPhantomJrPhantomInstinct,
      .copy = SkillId::kCommonPhantomInstinct},
-    {.original = SkillId::kHayatoJrKeenEdge, .copy = SkillId::kCommonKeenEdge},
+    {.original = SkillId::kHayatoJrKeenEdge,
+     .copy = SkillId::kCommonKeenEdge,
+     .teaching_quest = 57000},
     {.original = SkillId::kKannaJrElementalismLinkSkill,
-     .copy = SkillId::kCommonElementalismRN},
+     .copy = SkillId::kCommonElementalismRN,
+     .teaching_quest = 57001},
     {.original = SkillId::kLuminousJrLightWash,
-     .copy = SkillId::kCommonLightWash},
-    {.original = SkillId::kKaiserJrIronWill, .copy = SkillId::kCommonIronWill},
+     .copy = SkillId::kCommonLightWash,
+     .teaching_quest = 6608},
+    {.original = SkillId::kKaiserJrIronWill,
+     .copy = SkillId::kCommonIronWill,
+     .teaching_quest = 6609},
     {.original = SkillId::kResHybridJrHybridLogic,
-     .copy = SkillId::kCommonHybridLogic},
-    {.original = SkillId::kDSlayerJrWildRage, .copy = SkillId::kCommonWildRage},
+     .copy = SkillId::kCommonHybridLogic,
+     .teaching_quest = 6611},
+    {.original = SkillId::kDSlayerJrWildRage,
+     .copy = SkillId::kCommonWildRage,
+     .teaching_quest = 6612},
     {.original = SkillId::kNoblesseCygnusBlessingWarrior,
-     .copy = SkillId::kCommonCygnusBlessingWarrior},
+     .copy = SkillId::kCommonCygnusBlessingWarrior,
+     .teaching_quest = 6613},
     {.original = SkillId::kNoblesseCygnusBlessingMagician,
-     .copy = SkillId::kCommonCygnusBlessingMagician},
+     .copy = SkillId::kCommonCygnusBlessingMagician,
+     .teaching_quest = 6613},
     {.original = SkillId::kNoblesseCygnusBlessingBowman,
-     .copy = SkillId::kCommonCygnusBlessingBowman},
+     .copy = SkillId::kCommonCygnusBlessingBowman,
+     .teaching_quest = 6613},
     {.original = SkillId::kNoblesseCygnusBlessingThief,
-     .copy = SkillId::kCommonCygnusBlessingThief},
+     .copy = SkillId::kCommonCygnusBlessingThief,
+     .teaching_quest = 6613},
     {.original = SkillId::kNoblesseCygnusBlessingPirate,
-     .copy = SkillId::kCommonCygnusBlessingPirate},
+     .copy = SkillId::kCommonCygnusBlessingPirate,
+     .teaching_quest = 6613},
     {.original = SkillId::kZeroJrRhinneBlessing,
      .copy = SkillId::kCommonRhinneBlessing},
     {.original = SkillId::kHiddenJrCloseCall,
-     .copy = SkillId::kCommonCloseCall},
+     .copy = SkillId::kCommonCloseCall,
+     .teaching_quest = 6614},
     {.original = SkillId::kMercedesJrElvenBlessing,
-     .copy = SkillId::kCommonElvenBlessing},
+     .copy = SkillId::kCommonElvenBlessing,
+     .teaching_quest = 6601},
     {.original = SkillId::kMichael0KnightWatch,
-     .copy = SkillId::kCommonKnightWatch},
+     .copy = SkillId::kCommonKnightWatch,
+     .teaching_quest = 6607},
     {.original = SkillId::kNoviceCoreAura, .copy = SkillId::kCommonCoreAura},
     {.original = SkillId::kABursterJrTermsAndConditions,
-     .copy = SkillId::kCommonTermsAndConditions},
+     .copy = SkillId::kCommonTermsAndConditions,
+     .teaching_quest = 6610},
     {.original = SkillId::kBeastTamerJrFocusSpirit,
      .copy = SkillId::kCommon2FocusSpirit},
 });
+
+const LinkedSkillPair* FindOriginalLinkedSkill(const int32_t skill_id) {
+  const auto* pair =
+      std::ranges::find(kLinkedSkillPairs, static_cast<SkillId>(skill_id),
+                        &LinkedSkillPair::original);
+  return pair == kLinkedSkillPairs.end() ? nullptr : pair;
+}
+
 // Zero's original counts the level of this record, less one
 constexpr SkillId kZeroLinkOriginal = SkillId::kZeroJrRhinneBlessing;
 constexpr SkillId kZeroLinkLevelSkill = SkillId::kUnknownZeroJrSkill280;
@@ -1199,12 +1228,31 @@ int32_t GetOriginalOfLinkedSkill(const int32_t skill_id) {
 }
 
 int32_t GetDuplicateOfOriginalSkill(const int32_t skill_id) {
-  for (const LinkedSkillPair& pair : kLinkedSkillPairs) {
-    if (SkillIdValue(pair.original) == skill_id) {
-      return SkillIdValue(pair.copy);
-    }
+  const LinkedSkillPair* pair = FindOriginalLinkedSkill(skill_id);
+  return pair != nullptr ? SkillIdValue(pair->copy) : 0;
+}
+
+uint16_t GetLinkSkillTeachingQuest(const int32_t original) {
+  const LinkedSkillPair* pair = FindOriginalLinkedSkill(original);
+  return pair != nullptr ? pair->teaching_quest : 0;
+}
+
+int32_t GetSkillRecordValue(const CharacterData& character,
+                            const SkillRecord& record) {
+  const LinkedSkillPair* pair = FindOriginalLinkedSkill(record.skill_id);
+  if (record.level <= 0 || pair == nullptr) {
+    return record.level;
   }
-  return 0;
+  if (character.character_stat().level < kLinkSkillTeachingLevel) {
+    return 0;
+  }
+  const uint16_t quest = pair->teaching_quest;
+  if (quest != 0 &&
+      !std::ranges::binary_search(character.quest_complete(), quest, {},
+                                  &character::QuestComplete::quest_id)) {
+    return 0;
+  }
+  return record.level;
 }
 
 int32_t GetLinkedRaceEffectSkillForJob(const int32_t job,

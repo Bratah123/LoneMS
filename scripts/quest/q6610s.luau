@@ -1,8 +1,6 @@
 --!strict
--- Teaching Terms and Conditions Link (6610), start script, Maple Mailbox (9010023): it starts and ends at once, then the notice
+-- Terms and Conditions teaching quest (6610), Maple Mailbox
 local angelicBuster = require("lib/angelic_buster")
+local linkSkill = require("lib/link_skill")
 
-if not angelicBuster.completeTalk(quest) then
-	return
-end
-npc:sayOk(`#b#q{angelicBuster.skill.termsAndConditionsLink}##k is the Angelic Buster's Link Skill: #e"Use your mastery of contract law to make Eskalade boost Attack Power for a short time."#n You learned it with your path, so there is nothing more to do.`)
+linkSkill.teach(npc, quest, `#q{angelicBuster.skill.termsAndConditions}#`)

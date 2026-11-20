@@ -138,6 +138,11 @@ struct RequestSkillLevel {
     const character::CharacterData& character);
 // CUILinkSkill::SetVisibleLinkSkill 0x1219410 needs its start demand to link
 inline constexpr uint16_t kChangeLinkTargetQuestId = 7783;
+inline constexpr uint8_t kLinkSkillTeachingLevel = 70;
+[[nodiscard]] uint16_t GetLinkSkillTeachingQuest(int32_t original);
+[[nodiscard]] int32_t GetSkillRecordValue(
+    const character::CharacterData& character,
+    const character::SkillRecord& record);
 
 // CWvsContext::SendSetSonOfLinkedSkillRequest 0x16E9AD0 (CP 227)
 struct SetSonOfLinkedSkillRequest {

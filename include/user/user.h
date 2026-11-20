@@ -2276,7 +2276,7 @@ class User : public std::enable_shared_from_this<User> {
   void SendItemEffect(std::span<const game::quest::QuestActItemDelta> items);
   // The request rule over GetSkillLevel, logging a mismatch now and then
   void ReportExpGained(int64_t exp);
-  void GrantOriginalLinkedSkill();
+  void RefreshOriginalLinkedSkill(uint16_t changed_quest = 0);
   void GrantNebuliteFusionSkill();
   [[nodiscard]] game::skill::RequestSkillLevel ResolveRequestSkillLevel(
       int32_t skill_id, int32_t sent,

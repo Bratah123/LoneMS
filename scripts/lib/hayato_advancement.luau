@@ -1,4 +1,5 @@
 --!strict
+local linkSkill = require("lib/link_skill")
 -- The Hayato 3rd and 4th job, the gear quests, the 125-161 story 57144-57161 and the optional quests
 local kannaJob = require("lib/kanna_advancement")
 local sengoku = require("lib/sengoku")
@@ -571,12 +572,8 @@ function hayatoAdvancement.offerStopRanmaru(npc: Npc, _user: User, q: Quest)
 	}, "It's time someone taught #b#p9130090##k a lesson. Will you go?", "The way to his altar is through #m211041700#. Be careful.", "Think it over. I will wait here.")
 end
 
--- q57000s: Hayato's Link Skill, learned with the class, so the quest only shows the notice
 function hayatoAdvancement.learningGale(npc: Npc, _user: User, q: Quest)
-	if not startAndComplete(npc, q) then
-		return
-	end
-	npc:sayOk(`#b#q{hayatoAdvancement.skill.keenEdge}##k is Hayato's Link Skill. You learned it with your path, so there is nothing more to do.`)
+	linkSkill.teach(npc, q, `#q{hayatoAdvancement.skill.keenEdge}#`)
 end
 
 -- Where a Hayato on the 125-150 story enters Honnou-ji: the eastern wall (57153 / 57154) or the Southern Gates (57157-57160). Nil when neither

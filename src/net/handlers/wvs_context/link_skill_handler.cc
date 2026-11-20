@@ -193,11 +193,16 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   };
   const game::character::CharacterData& character = client.character_data();
   const game::character::CharacterStat& stat = character.character_stat();
+  const auto* original = character.GetSkillRecord(request.original_skill_id);
   if (request.original_skill_id <= 0 ||
       request.original_skill_id !=
           game::skill::GetLinkedRaceEffectSkillForJob(stat.job, stat.sub_job) ||
-      character.GetSkillRecord(request.original_skill_id) == nullptr) {
+      original == nullptr) {
     refuse("not this job's original");
+    return;
+  }
+  if (game::skill::GetSkillRecordValue(character, *original) <= 0) {
+    refuse("link skill sharing is locked");
     return;
   }
   if (request.target_character_id == client.character_id()) {

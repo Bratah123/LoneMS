@@ -17,6 +17,7 @@ namespace lonems::net::packets::wvs_context {
 
 // CWvsContext::OnChangeSkillRecordResult 0x16FF570
 [[nodiscard]] OutPacket ChangeSkillRecordResult(
+    const game::character::CharacterData& character,
     std::span<const game::character::SkillRecord> skills,
     bool excl_request_sent, bool show_chat_log);
 

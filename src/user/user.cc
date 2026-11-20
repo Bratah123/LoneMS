@@ -321,6 +321,15 @@ User::User(std::shared_ptr<net::ClientSocket> socket, const uint64_t session,
     }
   }
   LoadSkillCooltimes(now);
+  const auto& stat = character_data_->character_stat();
+  const int32_t original =
+      game::skill::GetLinkedRaceEffectSkillForJob(stat.job, stat.sub_job);
+  const uint16_t teaching_quest =
+      game::skill::GetLinkSkillTeachingQuest(original);
+  if (teaching_quest != 0 && character_data_->RemoveQuest(teaching_quest)) {
+    MarkDirty();
+  }
+  RefreshOriginalLinkedSkill();
   GrantNebuliteFusionSkill();
   DropUnusedBeastTamerLayouts();
   // CFuncKeyMappedMan::OnInit 0x8BB230 ends in ApplyBeastTamerLayout 0x8BB1B0
@@ -745,6 +754,10 @@ uint64_t User::OnLevelUp() {
 // CWvsContext::OnStatChanged 0x170E844 reruns UpdatePassiveSkillData
 void User::RecalcStatsForLevelChange(const uint8_t old_level) {
   const CharacterStat& stat = character_data_->character_stat();
+  if ((old_level < game::skill::kLinkSkillTeachingLevel) !=
+      (stat.level < game::skill::kLinkSkillTeachingLevel)) {
+    RefreshOriginalLinkedSkill();
+  }
   const bool tier_changed =
       game::skill::GetLinkedSkillLevelup(stat.job, stat.sub_job, old_level) !=
       game::skill::GetLinkedSkillLevelup(stat.job, stat.sub_job, stat.level);
@@ -1513,7 +1526,7 @@ bool User::SetJob(const int16_t job) {
   MarkDirty();
   SendStatChanged(flags);
   GrantJobMasterLevels(job);
-  GrantOriginalLinkedSkill();
+  RefreshOriginalLinkedSkill();
   if (world_notifier_ != nullptr) {
     world_notifier_->OnLevelOrJobChanged(*this);
   }
@@ -1549,21 +1562,29 @@ void User::GrantNebuliteFusionSkill() {
   MarkDirty();
 }
 
-// The client never creates a link skill original, so the server grants it
-void User::GrantOriginalLinkedSkill() {
+void User::RefreshOriginalLinkedSkill(const uint16_t changed_quest) {
+  const auto& stat = character_data_->character_stat();
   const int32_t original =
-      game::skill::GetMissingOriginalLinkedSkill(*character_data_);
-  if (original == 0) {
+      game::skill::GetLinkedRaceEffectSkillForJob(stat.job, stat.sub_job);
+  if (original <= 0 ||
+      (changed_quest != 0 &&
+       game::skill::GetLinkSkillTeachingQuest(original) != changed_quest)) {
     return;
   }
-  const game::character::SkillRecord record{
-      .skill_id = original,
-      .level = game::constants::kLinkedOriginalSkillLevel};
-  character_data_->SetSkillRecord(record);
-  MarkDirty();
-  RecalcStats();
-  socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
-      std::span(&record, 1), false, false));
+  if (character_data_->GetSkillRecord(original) == nullptr) {
+    character_data_->SetSkillRecord(
+        {.skill_id = original,
+         .level = game::constants::kLinkedOriginalSkillLevel});
+    MarkDirty();
+    if (character_data_sent_) {
+      RecalcStats();
+    }
+  }
+  if (character_data_sent_) {
+    socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
+        *character_data_,
+        std::span(character_data_->GetSkillRecord(original), 1), false, false));
+  }
 }
 
 // The client grants no SP or AP on a job change, so the server gives them
@@ -1622,7 +1643,7 @@ void User::GrantJobMasterLevels(const int16_t job) {
   MarkDirty();
   RecalcStats();
   socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
-      records, false, false));
+      *character_data_, records, false, false));
 }
 
 bool User::SetSkin(const uint8_t skin) {
@@ -2083,15 +2104,15 @@ void User::OnSkillUpRequest(const int32_t skill_id, const int32_t count) {
   if (!plan) {
     util::LogWarn("[User] {} skill up {} x{} refused: {}", character_id_,
                   skill_id, count, game::skill::SkillUpErrorName(plan.error()));
-    socket_->SendPacket(
-        net::packets::wvs_context::ChangeSkillRecordResult({}, true, false));
+    socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
+        *character_data_, {}, true, false));
     return;
   }
   CharacterStat& stat = character_data_->mutable_character_stat();
   if (!plan->novice &&
       !game::character::IncSp(stat, plan->sp_book, -plan->sp_cost)) {
-    socket_->SendPacket(
-        net::packets::wvs_context::ChangeSkillRecordResult({}, true, false));
+    socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
+        *character_data_, {}, true, false));
     return;
   }
   character_data_->SetSkillRecord(plan->record);
@@ -2101,7 +2122,7 @@ void User::OnSkillUpRequest(const int32_t skill_id, const int32_t count) {
     SendStatChanged(cs::kSp);
   }
   socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
-      std::span(&plan->record, 1), true, false));
+      *character_data_, std::span(&plan->record, 1), true, false));
 }
 
 void User::OnSkillLearnItemUseRequest(const int16_t position,
@@ -2236,7 +2257,7 @@ void User::OnSkillResetItemUseRequest(const int16_t position,
   RecalcStats();
   SendStatChanged(cs::kSp);
   socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
-      plan->records, false, false));
+      *character_data_, plan->records, false, false));
   util::LogInfo("[User] {} reset {} skills with item {}, {} SP back",
                 character_id_, plan->records.size(), item_id, plan->refunded);
   socket_->SendPacket(
@@ -2326,8 +2347,8 @@ void User::OnSkillChangeItemUseRequest(const int16_t position,
   const auto refuse = [&](const std::string_view reason) {
     util::LogWarn("[User] {} SP move item {} ({} to {}) refused: {}",
                   character_id_, item_id, from_skill, to_skill, reason);
-    socket_->SendPacket(
-        net::packets::wvs_context::ChangeSkillRecordResult({}, true, false));
+    socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
+        *character_data_, {}, true, false));
   };
   if (field_ == nullptr || dead()) {
     refuse("not alive in a field");
@@ -2354,7 +2375,7 @@ void User::OnSkillChangeItemUseRequest(const int16_t position,
   MarkDirty();
   RecalcStats();
   socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
-      plan->records, true, false));
+      *character_data_, plan->records, true, false));
 }
 
 // CUIHyperSkill::OnSkillLevelUpButton 0xFF2FE0 refuses in a PvP field
@@ -2372,15 +2393,15 @@ void User::OnHyperSkillUpRequest(const int32_t skill_id) {
   if (!plan) {
     util::LogWarn("[User] {} hyper skill up {} refused: {}", character_id_,
                   skill_id, game::skill::SkillUpErrorName(plan.error()));
-    socket_->SendPacket(
-        net::packets::wvs_context::ChangeSkillRecordResult({}, true, false));
+    socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
+        *character_data_, {}, true, false));
     return;
   }
   character_data_->SetSkillRecord(plan->record);
   MarkDirty();
   RecalcStats();
   socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
-      std::span(&plan->record, 1), true, false));
+      *character_data_, std::span(&plan->record, 1), true, false));
 }
 
 bool User::TeachSkill(const int32_t skill_id, const int32_t level,
@@ -2403,7 +2424,7 @@ bool User::TeachSkill(const int32_t skill_id, const int32_t level,
   MarkDirty();
   RecalcStats();
   socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
-      std::span(&record, 1), false, false));
+      *character_data_, std::span(&record, 1), false, false));
   return true;
 }
 
@@ -2419,7 +2440,7 @@ bool User::RemoveSkill(const int32_t skill_id) {
                                              .master_level = 0,
                                              .date_expire = 0};
   socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
-      std::span(&removed, 1), false, false));
+      *character_data_, std::span(&removed, 1), false, false));
   return true;
 }
 
@@ -2518,8 +2539,8 @@ size_t User::MaxSkills() {
   }
   MarkDirty();
   RecalcStats();
-  socket_->SendPacket(
-      net::packets::wvs_context::ChangeSkillRecordResult(maxed, false, false));
+  socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
+      *character_data_, maxed, false, false));
   return maxed.size();
 }
 
@@ -4812,7 +4833,7 @@ void User::SyncSetItemSkills() {
   MarkDirty();
   if (field_ != nullptr && socket_ != nullptr) {
     socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
-        applied, false, kShowSetItemSkillChatLog));
+        *character_data_, applied, false, kShowSetItemSkillChatLog));
   }
   // OnChangeSkillRecordResult 0x16FF570 rebuilds the passives once more
   const util::ScopedFlag syncing(syncing_set_item_skills_);
@@ -4886,7 +4907,7 @@ void User::SyncDecentSkills() {
   if (field_ != nullptr && socket_ != nullptr &&
       field_->user_pool().Find(character_id_) == this) {
     socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
-        applied, false, kShowSetItemSkillChatLog));
+        *character_data_, applied, false, kShowSetItemSkillChatLog));
   }
   const util::ScopedFlag syncing(syncing_decent_skills_);
   RecalcStats(game::stat::StatLayer::kPassiveSkill);
@@ -6017,6 +6038,22 @@ bool User::PickUpMonsterCard(const int32_t item_id,
   socket_->SendPacket(net::packets::wvs_context::MonsterBookSetCard(
       item_id, game::constants::kMonsterCardMaxCount));
   ApplyInventoryChange({}, excl_request_sent);
+  // Type 18 gives the mCardGet sound, type 28 the book its path cannot find
+  socket_->SendPacket(net::packets::user::UserEffectLocal(
+      net::packets::user::UserEffectType::kMonsterBookCardGet));
+  socket_->SendPacket(net::packets::user::UserEffectLocalAvatarOriented(
+      game::constants::kMonsterCardGetEffectPath));
+  if (field_ != nullptr) {
+    field_->user_pool().Broadcast(
+        net::packets::user::UserEffectRemote(
+            character_id_,
+            net::packets::user::UserEffectType::kMonsterBookCardGet),
+        this);
+    field_->user_pool().Broadcast(
+        net::packets::user::UserEffectRemoteAvatarOriented(
+            character_id_, game::constants::kMonsterCardGetEffectPath),
+        this);
+  }
 
   int64_t exp = 0;
   bool completed = false;
@@ -7316,7 +7353,7 @@ void User::ApplyQuestAct(const wz::QuestTemplate& quest,
     MarkDirty();
     RecalcStats();
     socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
-        plan.skill_records(), false, kShowSkillChatLog));
+        *character_data_, plan.skill_records(), false, kShowSkillChatLog));
     if (const uint64_t clamped = ClampHpMpToMax(); clamped != 0) {
       SendStatChanged(clamped);
     }
@@ -7392,6 +7429,9 @@ void User::ApplyQuestAct(const wz::QuestTemplate& quest,
   socket_->SendPacket(net::packets::quest::UserQuestResultActSuccess(
       quest_id, request.npc_template_id, plan.next_quest,
       start ? quest.start_navi() != 0 : kNoNavigationAfterComplete));
+  if (!start) {
+    RefreshOriginalLinkedSkill(quest_id);
+  }
 }
 
 // CQuest::StartQuest 0xBEE7C0 mode 1. Auto start refusals get no notice
@@ -7532,6 +7572,7 @@ void User::CompleteQuestWithoutAct(const uint16_t quest_id) {
   MarkDirty();
   socket_->SendPacket(
       net::packets::quest::QuestRecordMessageComplete(quest_id, now));
+  RefreshOriginalLinkedSkill(quest_id);
 }
 
 void User::ResetQuestWithoutAct(const uint16_t quest_id) {
@@ -7542,6 +7583,7 @@ void User::ResetQuestWithoutAct(const uint16_t quest_id) {
     MarkDirty();
     socket_->SendPacket(
         net::packets::quest::QuestRecordMessageNone(quest_id, completed));
+    RefreshOriginalLinkedSkill(quest_id);
   }
 }
 
@@ -16050,7 +16092,7 @@ void User::SyncSoulSkill() {
   if (field_ != nullptr && socket_ != nullptr &&
       field_->user_pool().Find(character_id_) == this) {
     socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
-        applied, false, kShowSetItemSkillChatLog));
+        *character_data_, applied, false, kShowSetItemSkillChatLog));
   }
   const util::ScopedFlag syncing(syncing_soul_skill_);
   RecalcStats(game::stat::StatLayer::kPassiveSkill);

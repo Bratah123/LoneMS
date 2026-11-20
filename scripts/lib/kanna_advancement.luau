@@ -1,4 +1,5 @@
 --!strict
+local linkSkill = require("lib/link_skill")
 -- The Kanna line from the 3rd job: the advancements, the 125-150 story 57440-57457 and the optional quests
 local templeOfTime = require("lib/temple_of_time")
 
@@ -793,12 +794,8 @@ function kannaJob.mouri(npc: Npc, user: User): boolean
 	})
 end
 
--- q57001s: Kanna's Link Skill, learned with the class, so the quest only shows the notice
-function kannaJob.teachingElementalism(npc: Npc, user: User, quest: Quest)
-	if not startAndComplete(npc, quest) then
-		return
-	end
-	npc:sayOk(`#b#q{kannaJob.skill.elementalism}##k is Kanna's Link Skill: #e"Deepens your connection to the elements to provide a permanent damage increase."#n You learned it with your path, so there is nothing more to do.`)
+function kannaJob.teachingElementalism(npc: Npc, _user: User, quest: Quest)
+	linkSkill.teach(npc, quest, `#q{kannaJob.skill.elementalism}#`)
 end
 
 -- Tsuchimikado Haruaki (9130010) steps of this line, for his npc script: 57449 and 57457. False when none applies

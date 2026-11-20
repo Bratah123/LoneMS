@@ -25,7 +25,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUpRequest) {
     util::LogWarn("[{}] {} sent a malformed skill up request", server.name(),
                   client.character_id());
     client.socket().SendPacket(
-        net::packets::wvs_context::ChangeSkillRecordResult({}, true, false));
+        net::packets::wvs_context::ChangeSkillRecordResult(
+            client.character_data(), {}, true, false));
     return;
   }
   client.OnSkillUpRequest(skill_id, count == kSkillUpOnePointCount ? 1 : count);
@@ -39,7 +40,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserHyperSkillUpRequest) {
     util::LogWarn("[{}] {} sent a malformed hyper skill up request",
                   server.name(), client.character_id());
     client.socket().SendPacket(
-        net::packets::wvs_context::ChangeSkillRecordResult({}, true, false));
+        net::packets::wvs_context::ChangeSkillRecordResult(
+            client.character_data(), {}, true, false));
     return;
   }
   client.OnHyperSkillUpRequest(skill_id);
@@ -76,8 +78,8 @@ LONEMS_PACKET_HANDLER(ChannelServer,
     util::LogInfo("[{}] {} hyper skill reset (all {}, type {}) refused",
                   server.name(), client.character_id(), all, type);
   }
-  client.socket().SendPacket(
-      net::packets::wvs_context::ChangeSkillRecordResult({}, true, false));
+  client.socket().SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
+      client.character_data(), {}, true, false));
 }
 
 // Empty, from CheckDragonFury 0x16D5BB0, CheckReincarnation 0x16D56E0,

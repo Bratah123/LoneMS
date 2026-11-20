@@ -416,9 +416,10 @@ void CharacterData::EncodeSkillRecords(net::OutPacket& packet) const {
   packet.Encode1(kFullRecords);
   packet.Encode2(static_cast<uint16_t>(skill_records_.size() +
                                        account_skills_.records.size()));
-  const auto encode = [&packet](const SkillRecord& skill) {
+  const auto encode = [this, &packet](const SkillRecord& skill) {
     packet.Encode4(static_cast<uint32_t>(skill.skill_id));
-    packet.Encode4(static_cast<uint32_t>(skill.level));
+    packet.Encode4(
+        static_cast<uint32_t>(game::skill::GetSkillRecordValue(*this, skill)));
     EncodeTime(packet, skill.date_expire, kPermanentFileTime);
     if (job::IsSkillNeedMasterLevel(skill.skill_id)) {
       packet.Encode4(static_cast<uint32_t>(skill.master_level));

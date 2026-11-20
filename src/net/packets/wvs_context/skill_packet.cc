@@ -52,6 +52,7 @@ OutPacket WildHunterInfo(const game::character::WildHunterInfo& info) {
 }
 
 OutPacket ChangeSkillRecordResult(
+    const game::character::CharacterData& character,
     const std::span<const game::character::SkillRecord> skills,
     const bool excl_request_sent, const bool show_chat_log) {
   OutPacket packet(opcode::Server::kChangeSkillRecordResult);
@@ -61,7 +62,8 @@ OutPacket ChangeSkillRecordResult(
   packet.Encode2(static_cast<uint16_t>(skills.size()));
   for (const game::character::SkillRecord& skill : skills) {
     packet.Encode4(static_cast<uint32_t>(skill.skill_id));
-    packet.Encode4(static_cast<uint32_t>(skill.level));
+    packet.Encode4(static_cast<uint32_t>(
+        game::skill::GetSkillRecordValue(character, skill)));
     packet.Encode4(static_cast<uint32_t>(skill.master_level));
     packet.Encode8(static_cast<uint64_t>(
         skill.date_expire == 0
