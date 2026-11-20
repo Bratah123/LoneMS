@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "net/packet.h"
@@ -27,8 +28,8 @@ enum class RewardBoxType : uint32_t {
 };
 
 [[nodiscard]] constexpr bool IsRewardBoxType(const uint32_t value) {
-  return value >= static_cast<uint32_t>(RewardBoxType::kGameItem) &&
-         value <= static_cast<uint32_t>(RewardBoxType::kExp);
+  return value >= std::to_underlying(RewardBoxType::kGameItem) &&
+         value <= std::to_underlying(RewardBoxType::kExp);
 }
 
 // CWvsContext::OnRewardResult 0x16EE3B0 modes, named from StringPool 9673-9686
@@ -81,8 +82,8 @@ enum class RewardFailReason : uint8_t {
 inline constexpr uint8_t kRewardBoxDates = 0x1;
 // Six u32 and three strings at +36 to +212. No client caller passes it
 inline constexpr uint8_t kRewardBoxUnknownBlock36 = 0x2;
-// One string at +515. No client caller passes it
-inline constexpr uint8_t kRewardBoxUnknownText515 = 0x4;
+// RewardBoxItem_Decode 0x6CCA20 -> fixed description at +515
+inline constexpr uint8_t kRewardBoxDescriptionBuffer = 0x4;
 // The text at +1116 the entry draw shows
 inline constexpr uint8_t kRewardBoxDescription = 0x8;
 // CUIRewardBox_DrawEntry 0x11B8050 draws the text before it as a title
@@ -130,8 +131,8 @@ struct RewardBoxItem {
   std::string unknown_text_312;
   std::string unknown_text_413;
   std::string unknown_text_464;
-  // Never on the wire since no caller sets kRewardBoxUnknownText515
-  std::string unknown_text_515;
+  // RewardBoxItem_Encode 0x6CC680 formats the display string from this buffer
+  std::string description_buffer;
   // "title/body": the draw splits it at the first kRewardBoxTitleSeparator
   std::string description;
 

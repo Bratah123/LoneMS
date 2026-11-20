@@ -101,7 +101,7 @@ void RewardBoxItem::Encode(net::OutPacket& packet,
     packet.EncodeStr(unknown_36.text_161);
     packet.EncodeStr(unknown_36.text_212);
   }
-  packet.Encode4(static_cast<uint32_t>(type));
+  packet.Encode4(std::to_underlying(type));
   packet.Encode4(static_cast<uint32_t>(item_id));
   packet.Encode4(static_cast<uint32_t>(count));
   packet.Encode4(unknown_276);
@@ -115,8 +115,8 @@ void RewardBoxItem::Encode(net::OutPacket& packet,
   packet.EncodeStr(unknown_text_312);
   packet.EncodeStr(unknown_text_413);
   packet.EncodeStr(unknown_text_464);
-  if ((options & kRewardBoxUnknownText515) != 0) {
-    packet.EncodeStr(unknown_text_515);
+  if ((options & kRewardBoxDescriptionBuffer) != 0) {
+    packet.EncodeStr(description_buffer);
   }
   if ((options & kRewardBoxDescription) != 0) {
     packet.EncodeStr(description);
@@ -153,8 +153,8 @@ void RewardBoxItem::Decode(net::InPacket& packet, const uint8_t options) {
   unknown_text_312 = packet.DecodeStr();
   unknown_text_413 = packet.DecodeStr();
   unknown_text_464 = packet.DecodeStr();
-  if ((options & kRewardBoxUnknownText515) != 0) {
-    unknown_text_515 = packet.DecodeStr();
+  if ((options & kRewardBoxDescriptionBuffer) != 0) {
+    description_buffer = packet.DecodeStr();
   }
   if ((options & kRewardBoxDescription) != 0) {
     description = packet.DecodeStr();
