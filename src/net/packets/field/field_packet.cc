@@ -564,4 +564,13 @@ OutPacket CreateMobForceAtomToPoint(const uint32_t character_id,
   return packet;
 }
 
+OutPacket BlowWeather(const int32_t item_id, const std::string_view text) {
+  OutPacket packet(opcode::Server::kBlowWeather);
+  packet.Encode4(static_cast<uint32_t>(item_id));
+  if (item_id != 0) {
+    packet.EncodeStr(text);
+  }
+  return packet;
+}
+
 }  // namespace lonems::net::packets::field

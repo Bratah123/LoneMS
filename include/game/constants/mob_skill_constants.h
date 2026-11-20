@@ -106,6 +106,7 @@ inline constexpr int32_t kMaxVampDeathGaugeMillis =
     std::numeric_limits<int16_t>::max();
 inline constexpr size_t kMaxExchangeSleepersPerTick = 16;
 inline constexpr size_t kMaxBuffStageMobsPerDeath = 32;
+inline constexpr int32_t kOnekillScreenDamageX = 999999;
 
 }  // namespace lonems::game::constants
 

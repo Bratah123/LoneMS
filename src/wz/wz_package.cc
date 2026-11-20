@@ -41,6 +41,7 @@ constexpr uint32_t kFormatVersion = 3;
 constexpr uint32_t kNoNode = 0xFFFFFFFF;
 constexpr uint32_t kChildCountMask = 0x00FFFFFF;
 constexpr uint32_t kTypeShift = 24;
+constexpr int32_t kWzPropertyMaxUolHops = 8;
 
 struct CacheHeader {
   uint64_t magic;
@@ -764,6 +765,16 @@ WzProperty WzProperty::Resolve(std::string_view path) const {
     }
   }
   return current;
+}
+
+WzProperty WzProperty::ResolveUol() const {
+  WzProperty node = *this;
+  for (int32_t hop = 0; hop < kWzPropertyMaxUolHops && node.valid() &&
+                        node.type() == WzNodeType::kUol;
+       ++hop) {
+    node = node.parent().Resolve(node.GetString());
+  }
+  return node;
 }
 
 int64_t WzProperty::GetLong(const int64_t fallback) const {

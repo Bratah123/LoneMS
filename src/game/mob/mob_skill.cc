@@ -99,7 +99,7 @@ constexpr std::array kUserDiseaseSkills{
     MobSkillId::kSlowAttack,     MobSkillId::kPainMark,
     MobSkillId::kVampDeath,      MobSkillId::kMagnet,
     MobSkillId::kFireBomb,       MobSkillId::kCapDebuffRed,
-    MobSkillId::kCapDebuffBlue,
+    MobSkillId::kCapDebuffBlue,  MobSkillId::kVenomSnake,
 };
 
 constexpr std::array kCounterSkills{
@@ -131,6 +131,8 @@ enum class DiseaseValue : uint8_t {
   kDeathMark,
   // 1 more per recast up to the level's count, the stacking inferred
   kPainMark,
+  kLapidification,
+  kVenomSnake,
 };
 
 struct DiseaseStat {
@@ -198,6 +200,12 @@ constexpr std::array kDiseaseStats{
     DiseaseStat{.skill = MobSkillId::kUndead,
                 .stat = Cts::kUndead,
                 .value = DiseaseValue::kX},
+    DiseaseStat{.skill = MobSkillId::kLapidification,
+                .stat = Cts::kLapidification,
+                .value = DiseaseValue::kLapidification},
+    DiseaseStat{.skill = MobSkillId::kVenomSnake,
+                .stat = Cts::kVenomSnake,
+                .value = DiseaseValue::kVenomSnake},
 };
 
 constexpr std::array kCasterBoundDiseaseSkills{
@@ -242,7 +250,10 @@ struct MissingMobSkillLevel {
     case DiseaseValue::kOne:
     case DiseaseValue::kDeathMark:
     case DiseaseValue::kPainMark:
+    case DiseaseValue::kLapidification:
       return 1;
+    case DiseaseValue::kVenomSnake:
+      return data.y > 0 ? std::optional<int32_t>(1) : std::nullopt;
     case DiseaseValue::kX:
       return data.x > 0 ? std::optional<int32_t>(data.x) : std::nullopt;
     case DiseaseValue::kPoison:
@@ -294,9 +305,17 @@ struct MissingMobSkillLevel {
          data.x > 0;
 }
 
+[[nodiscard]] bool IsScreenDamageLevelUsable(
+    const wz::MobSkillLevelData& data) {
+  return data.lt.x < data.rb.x && data.lt.y < data.rb.y &&
+         (data.x > 0 || data.fix_dam_r > 0);
+}
+
 [[nodiscard]] bool NeedsUserTarget(const MobSkillFamily family) {
   return family == MobSkillFamily::kUserDisease ||
-         family == MobSkillFamily::kDispel || family == MobSkillFamily::kBanMap;
+         family == MobSkillFamily::kDispel ||
+         family == MobSkillFamily::kBanMap ||
+         family == MobSkillFamily::kScreenDamage;
 }
 
 [[nodiscard]] std::chrono::milliseconds Seconds(const int32_t seconds) {
@@ -427,10 +446,13 @@ struct Candidate {
     return false;
   }
   const MobSkillFamily family = GetMobSkillFamily(entry.skill);
+  const bool once_spent = data.summon_once != 0 && state.used_once(index);
   if (family == MobSkillFamily::kSummon &&
-      ((data.summon_once != 0 && state.summoned_once(index)) ||
-       std::cmp_greater_equal(context.CountSummoned(),
-                              GetMobSummonLimit(data)))) {
+      (once_spent || std::cmp_greater_equal(context.CountSummoned(),
+                                            GetMobSummonLimit(data)))) {
+    return false;
+  }
+  if (family == MobSkillFamily::kScreenDamage && once_spent) {
     return false;
   }
   if (family == MobSkillFamily::kMobConsume &&
@@ -485,6 +507,9 @@ MobSkillFamily GetMobSkillFamily(const int32_t skill) {
   if (skill == MobSkillIdValue(MobSkillId::kMobConsume)) {
     return MobSkillFamily::kMobConsume;
   }
+  if (skill == MobSkillIdValue(MobSkillId::kDamage)) {
+    return MobSkillFamily::kScreenDamage;
+  }
   return MobSkillFamily::kUnsupported;
 }
 
@@ -512,6 +537,8 @@ std::string_view MobSkillFamilyName(const MobSkillFamily family) {
       return "area poison";
     case MobSkillFamily::kMobConsume:
       return "mob consume";
+    case MobSkillFamily::kScreenDamage:
+      return "screen damage";
     case MobSkillFamily::kUnsupported:
       break;
   }
@@ -566,6 +593,9 @@ bool IsMobSkillLevelUsable(const int32_t skill,
   }
   if (family == MobSkillFamily::kMobConsume) {
     return !data.summons.empty() && data.x > 0;
+  }
+  if (family == MobSkillFamily::kScreenDamage) {
+    return IsScreenDamageLevelUsable(data);
   }
   return skill != MobSkillIdValue(MobSkillId::kInvincible) ||
          data.target_mob_type == 0 ||
@@ -643,6 +673,10 @@ std::optional<stat::TemporaryStatEntry> MakeDiseaseStat(
   }
   std::optional<int32_t> value = DiseaseBaseValue(*disease, data);
   if (!value.has_value()) {
+    return std::nullopt;
+  }
+  if (disease->value == DiseaseValue::kLapidification &&
+      current.Get(disease->stat) != nullptr) {
     return std::nullopt;
   }
   const bool stacks = disease->value == DiseaseValue::kDeathMark ||
@@ -891,7 +925,7 @@ void MobSkillState::OnCast(const MobSkillSlot& slot,
     ++uses_[index];
   }
   if (data.summon_once != 0) {
-    summoned_once_.set(index);
+    used_once_.set(index);
   }
   pending_.reset();
 }
@@ -1097,6 +1131,7 @@ MobSkillPlan PlanMobSkill(const Mob& caster, const MobSkillCast& cast,
     case MobSkillFamily::kTeleport:
     case MobSkillFamily::kAreaPoison:
     case MobSkillFamily::kMobConsume:
+    case MobSkillFamily::kScreenDamage:
     case MobSkillFamily::kUnsupported:
       return plan;
   }
@@ -1239,8 +1274,8 @@ void LogMobSkillCoverage(const wz::MobInfo& mobs) {
   util::LogInfo(
       "[MobSkill] Not commanded: mob stat {}, mob stat area {}, heal {}, "
       "counter {}, user disease {}, dispel {}, ban map {}, summon {}, "
-      "teleport {}, area poison {}, mob consume {}, unsupported {}, missing "
-      "level {}, past the cap {}",
+      "teleport {}, area poison {}, mob consume {}, screen damage {}, "
+      "unsupported {}, missing level {}, past the cap {}",
       lost[static_cast<size_t>(MobSkillFamily::kMobStat)],
       lost[static_cast<size_t>(MobSkillFamily::kMobStatArea)],
       lost[static_cast<size_t>(MobSkillFamily::kHeal)],
@@ -1252,6 +1287,7 @@ void LogMobSkillCoverage(const wz::MobInfo& mobs) {
       lost[static_cast<size_t>(MobSkillFamily::kTeleport)],
       lost[static_cast<size_t>(MobSkillFamily::kAreaPoison)],
       lost[static_cast<size_t>(MobSkillFamily::kMobConsume)],
+      lost[static_cast<size_t>(MobSkillFamily::kScreenDamage)],
       lost[static_cast<size_t>(MobSkillFamily::kUnsupported)], missing_level,
       over_cap);
   for (const MissingMobSkillLevel& pair :

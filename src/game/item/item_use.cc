@@ -262,6 +262,9 @@ StatChangeEffect ReadStatChangeEffect(const wz::ItemTemplate& item,
       case ItemSpecInt::kSeal:
         effect.cures |= value != 0 ? CureBit(StatChangeCure::kSeal) : 0;
         break;
+      case ItemSpecInt::kDeathmark:
+        effect.cures |= value != 0 ? CureBit(StatChangeCure::kDeathMark) : 0;
+        break;
       case ItemSpecInt::kTime:
         effect.buff.duration_ms = std::max(value, 0);
         break;

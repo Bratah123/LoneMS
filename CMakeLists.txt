@@ -516,6 +516,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/user/area_dot_handler.cc
     src/net/handlers/user/add_attack_handler.cc
     src/net/handlers/user/anti_macro_handler.cc
+    src/net/handlers/user/lapidification_handler.cc
     src/net/handlers/user/steal_skill_handler.cc
     src/net/handlers/user/attack_handler.cc
     src/net/handlers/user/combo_handler.cc

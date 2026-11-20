@@ -84,6 +84,7 @@ struct EncounterSpawnMob {
   int32_t x = 0;
   int32_t y = 0;
   mob::MobAppearType appear = mob::MobAppearType::kRegen;
+  int64_t max_hp = 0;
 };
 
 struct EncounterRemoveMobs {
@@ -288,8 +289,47 @@ struct EncounterCancelUserDisease {
   int32_t skill = 0;
 };
 
+struct EncounterSetReactorState {
+  int32_t field_id = 0;
+  std::string_view name;
+  int32_t state = 0;
+};
+
+struct EncounterSetQuestRecord {
+  int32_t field_id = 0;
+  uint32_t character_id = 0;
+  uint16_t quest = 0;
+  std::string_view value;
+};
+
+struct EncounterBlowWeather {
+  int32_t field_id = 0;
+  int32_t item_id = 0;
+  std::string_view text;
+};
+
 struct EncounterEnd {
   EncounterResult result = EncounterResult::kCleared;
+};
+
+enum class EncounterBanDecision : uint8_t {
+  kDefault,
+  kRoute,
+  kRefuse,
+};
+
+struct EncounterBanRoute {
+  EncounterBanDecision decision = EncounterBanDecision::kDefault;
+  int32_t field_id = 0;
+  uint8_t portal = 0;
+};
+
+struct EncounterBanRequest {
+  int32_t field_id = 0;
+  uint32_t character_id = 0;
+  int32_t skill = 0;
+  int32_t level = 0;
+  bool lapidified = false;
 };
 
 struct EncounterReactorEvent {
@@ -326,7 +366,9 @@ using EncounterActionBody =
                  EncounterDebuffObjOn, EncounterDebuffObjOff,
                  EncounterSetMobZone, EncounterApplyUserDisease,
                  EncounterSetMobController, EncounterNpcEnable,
-                 EncounterDropItem, EncounterCancelUserDisease>;
+                 EncounterDropItem, EncounterCancelUserDisease,
+                 EncounterSetReactorState, EncounterSetQuestRecord,
+                 EncounterBlowWeather>;
 
 struct EncounterLeftover {
   int32_t field_id = 0;
@@ -384,6 +426,8 @@ class EncounterContext {
 
   bool SpawnMob(int32_t field_id, int32_t template_id, int32_t x, int32_t y,
                 mob::MobAppearType appear);
+  bool SpawnMob(int32_t field_id, int32_t template_id, int32_t x, int32_t y,
+                mob::MobAppearType appear, int64_t max_hp);
   bool RemoveMob(int32_t field_id, ObjectId mob_id, mob::MobLeaveType leave);
   bool RemoveMobs(int32_t field_id, int32_t template_id,
                   mob::MobLeaveType leave);
@@ -437,6 +481,14 @@ class EncounterContext {
                 int16_t y, uint32_t owner);
   bool CancelUserDisease(int32_t field_id, uint32_t character_id,
                          int32_t skill);
+  bool SetReactorState(int32_t field_id, std::string_view name, int32_t state);
+  bool SetQuestRecord(int32_t field_id, uint32_t character_id, uint16_t quest,
+                      std::string_view value);
+  bool BlowWeather(int32_t field_id, int32_t item_id, std::string_view text);
+  [[nodiscard]] std::optional<int64_t> GetUserMaxHp(
+      int32_t field_id, uint32_t character_id) const;
+  [[nodiscard]] bool IsPartyLeaderIn(int32_t field_id,
+                                     uint32_t character_id) const;
   bool End(EncounterResult result);
 
  private:
@@ -492,6 +544,12 @@ class Encounter {
                         int32_t field_id, int32_t signal, int64_t value);
   virtual void OnReactorChanged(EncounterContext& context,
                                 const EncounterReactorEvent& event);
+  virtual EncounterBanRoute RouteMobBan(EncounterContext& context,
+                                        const mob::Mob& caster,
+                                        const EncounterBanRequest& request);
+  virtual void OnMobSkillUsed(EncounterContext& context,
+                              const mob::Mob& caster, int32_t field_id,
+                              int32_t skill, int32_t level);
   virtual void OnDebuffObjCollision(EncounterContext& context,
                                     uint32_t character_id, int32_t field_id,
                                     uint32_t key, uint32_t data_type);

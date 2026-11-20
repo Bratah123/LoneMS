@@ -124,6 +124,21 @@ OutPacket MobSkillAfterAction(const uint32_t object_id) {
   return packet;
 }
 
+OutPacket MobOnekillDamage(const uint32_t object_id) {
+  OutPacket packet(opcode::Server::kMobOnekillDamage);
+  packet.Encode4(object_id);
+  return packet;
+}
+
+OutPacket MobLtrbDamageSkill(const uint32_t object_id, const int32_t skill,
+                             const int32_t level) {
+  OutPacket packet(opcode::Server::kMobLtrbDamageSkill);
+  packet.Encode4(object_id);
+  packet.Encode4(static_cast<uint32_t>(skill));
+  packet.Encode4(static_cast<uint32_t>(level));
+  return packet;
+}
+
 OutPacket MobSuspendReset(const uint32_t object_id) {
   OutPacket packet(opcode::Server::kMobSuspendReset);
   packet.Encode4(object_id);

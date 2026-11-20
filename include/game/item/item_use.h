@@ -31,6 +31,7 @@ enum class StatChangeCure : uint8_t {
   kWeakness = 1U << 2U,
   kCurse = 1U << 3U,
   kSeal = 1U << 4U,
+  kDeathMark = 1U << 5U,
 };
 
 struct ItemCureStat {
@@ -49,6 +50,8 @@ inline constexpr std::array kItemCureStats = {
                  .stat = stat::CharacterTemporaryStat::kCurse},
     ItemCureStat{.cure = StatChangeCure::kSeal,
                  .stat = stat::CharacterTemporaryStat::kSeal},
+    ItemCureStat{.cure = StatChangeCure::kDeathMark,
+                 .stat = stat::CharacterTemporaryStat::kDeathMark},
 };
 
 // Temporary stats one item sets, above the largest timed item in Item.wz

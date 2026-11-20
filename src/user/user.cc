@@ -41,6 +41,7 @@
 #include "game/companion/companion.h"
 #include "game/constants/anti_macro_constants.h"
 #include "game/constants/beauty_album_constants.h"
+#include "game/constants/boss_constants.h"
 #include "game/constants/combat_constants.h"
 #include "game/constants/companion_constants.h"
 #include "game/constants/damage_skin_constants.h"
@@ -387,6 +388,8 @@ void User::OnEnterField(game::field::Field& field, const uint32_t field_id,
 void User::OnLeaveField() {
   ClearGrenades();
   field_ = nullptr;
+  pending_onekill_.reset();
+  lapidification_.reset();
   // UserLeaveField removes the remote user and its trail with it
   remote_state_.flashfire.reset();
   // The ids belong to this field's mobs, and the client keeps its set
@@ -3964,6 +3967,104 @@ void User::OnEnterOpenGateRequest(const uint32_t owner_id,
   answer();
 }
 
+namespace {
+
+void ArmLapidificationFromStat(User& user,
+                               const game::stat::TemporaryStatEntry& entry,
+                               const MobSkillVictimClock::time_point now) {
+  const std::optional<LapidificationState>& held = user.lapidification();
+  user.set_lapidification(LapidificationState{
+      .level = game::mob::MobSkillReasonLevel(entry.reason),
+      .phase = entry.value,
+      .started = held.has_value() ? held->started : now,
+      .expire = entry.expire});
+}
+
+void ArmVenomSnakeFromStat(User& user,
+                           const game::stat::TemporaryStatEntry& entry,
+                           const MobSkillVictimClock::time_point now) {
+  const int32_t level = game::mob::MobSkillReasonLevel(entry.reason);
+  const wz::MobSkillLevelData* data =
+      wz::SkillInfo::Get().GetMobSkillLevelData(
+          game::mob::MobSkillIdValue(game::mob::MobSkillId::kVenomSnake),
+          level);
+  if (data == nullptr || data->y <= 0) {
+    user.set_venom_snake(std::nullopt);
+    return;
+  }
+  const std::optional<VenomSnakeState>& held = user.venom_snake();
+  user.set_venom_snake(VenomSnakeState{
+      .level = level,
+      .next_tick = held.has_value() ? held->next_tick
+                                    : now + std::chrono::seconds(data->y),
+      .expire = entry.expire});
+}
+
+void NoteMobSkillVictimStatSet(
+    User& user, const game::stat::CharacterTemporaryStatFlag& flag,
+    const MobSkillVictimClock::time_point now) {
+  using game::mob::MobSkillId;
+  using game::stat::CharacterTemporaryStat;
+  const game::stat::TemporaryStats& temporary = user.temporary_stats();
+  if (flag.Test(CharacterTemporaryStat::kLapidification)) {
+    const game::stat::TemporaryStatEntry* entry =
+        temporary.Get(CharacterTemporaryStat::kLapidification);
+    if (entry != nullptr &&
+        game::mob::IsMobSkillReason(entry->reason,
+                                    MobSkillId::kLapidification)) {
+      ArmLapidificationFromStat(user, *entry, now);
+    }
+  }
+  if (flag.Test(CharacterTemporaryStat::kVenomSnake)) {
+    const game::stat::TemporaryStatEntry* entry =
+        temporary.Get(CharacterTemporaryStat::kVenomSnake);
+    if (entry != nullptr &&
+        game::mob::IsMobSkillReason(entry->reason, MobSkillId::kVenomSnake)) {
+      ArmVenomSnakeFromStat(user, *entry, now);
+    }
+  }
+}
+
+void ForgetEndedMobSkillVictimStates(User& user) {
+  using game::stat::CharacterTemporaryStat;
+  const game::stat::TemporaryStats& temporary = user.temporary_stats();
+  if (user.lapidification().has_value() &&
+      temporary.Get(CharacterTemporaryStat::kLapidification) == nullptr) {
+    user.set_lapidification(std::nullopt);
+  }
+  if (user.venom_snake().has_value() &&
+      temporary.Get(CharacterTemporaryStat::kVenomSnake) == nullptr) {
+    user.set_venom_snake(std::nullopt);
+  }
+}
+
+constexpr int64_t kLapidificationGaugeFull = 100;
+constexpr int64_t kLapidificationGaugeRisePerSecond = 5;
+
+bool LapidificationGaugeFillsByExpiry(const int32_t level) {
+  const wz::MobSkillLevelData* data =
+      wz::SkillInfo::Get().GetMobSkillLevelData(
+          game::mob::MobSkillIdValue(game::mob::MobSkillId::kLapidification),
+          level);
+  return data != nullptr &&
+         int64_t{data->y} + (kLapidificationGaugeRisePerSecond * data->time) >=
+             kLapidificationGaugeFull;
+}
+
+void KillOnLapidificationExpiry(User& user, const LapidificationState& ended,
+                                const MobSkillVictimClock::time_point now) {
+  game::field::Field* field = user.field();
+  if (field == nullptr || user.dead() ||
+      !LapidificationGaugeFillsByExpiry(ended.level)) {
+    return;
+  }
+  util::LogInfo("[Field {}] {} stayed petrified to the end, killed",
+                field->field_id(), user.character_id());
+  field->ForceUserDeath(user, game::constants::kSetDeadPlainEffect, now);
+}
+
+}
+
 void User::SetTemporaryStat(
     const std::span<const game::stat::TemporaryStatEntry> stats) {
   // The client reads no nBuffTimeR, so the server lengthens its own casts
@@ -4002,6 +4103,7 @@ void User::SendTemporaryStatSet(
             character_id_, secondary_stat_, temporary_stats_),
         this);
   }
+  NoteMobSkillVictimStatSet(*this, flag, game::stat::TemporaryStatClock::now());
   if (validate) {
     ValidateStat();
   }
@@ -4031,6 +4133,7 @@ void User::ValidateStat() {
 
 void User::SendTemporaryStatReset(
     const game::stat::CharacterTemporaryStatFlag& flag) {
+  ForgetEndedMobSkillVictimStates(*this);
   socket_->SendPacket(net::packets::wvs_context::TemporaryStatReset(
       temporary_stats_, flag, game::stat::TemporaryStatClock::now()));
   ExpectCalcDamageStatSet(flag);
@@ -4221,12 +4324,17 @@ void User::UpdateTemporaryStats(
       *this, game::skill::SkillEvent::kTemporaryStatExpiring, expiring);
   const game::skill::TemporaryStatEndWatch ended(skill_events_,
                                                  temporary_stats_);
+  const std::optional<LapidificationState> lapidified = lapidification_;
   const game::stat::CharacterTemporaryStatFlag flag =
       temporary_stats_.ResetExpired(now);
   if (!flag.IsEmpty()) {
     SendTemporaryStatReset(flag);
   }
   ended.Fire(*this, game::skill::TemporaryStatEndReason::kExpired);
+  if (lapidified.has_value() &&
+      flag.Test(game::stat::CharacterTemporaryStat::kLapidification)) {
+    KillOnLapidificationExpiry(*this, *lapidified, now);
+  }
 }
 
 void User::CheckTemporaryStatDuration() {
@@ -4239,12 +4347,17 @@ void User::CheckTemporaryStatDuration() {
       *this, game::skill::SkillEvent::kTemporaryStatExpiring, expiring);
   const game::skill::TemporaryStatEndWatch ended(skill_events_,
                                                  temporary_stats_);
+  const std::optional<LapidificationState> lapidified = lapidification_;
   const game::stat::CharacterTemporaryStatFlag flag =
       temporary_stats_.ResetCheckedByTime(now);
   if (!flag.IsEmpty()) {
     SendTemporaryStatReset(flag);
   }
   ended.Fire(*this, game::skill::TemporaryStatEndReason::kExpired);
+  if (lapidified.has_value() &&
+      flag.Test(game::stat::CharacterTemporaryStat::kLapidification)) {
+    KillOnLapidificationExpiry(*this, *lapidified, now);
+  }
 }
 
 const game::summoned::Summoned* User::CreateSummoned(
@@ -9588,6 +9701,8 @@ void User::Die(const DeathHpSend hp_send) {
   }
   keydown_hold_.reset();
   death_protection_ = {};
+  pending_onekill_.reset();
+  lapidification_.reset();
   const CharacterStat& stat = character_data_->character_stat();
   const bool keeps_exp =
       field_ != nullptr &&
@@ -9612,8 +9727,10 @@ void User::Die(const DeathHpSend hp_send) {
     field_->affected_area_pool().RemoveOwned(character_id_,
                                              field_->user_pool());
   }
+  const int64_t death_field_id =
+      field_ != nullptr ? int64_t{field_->field_id()} : int64_t{stat.pos_map};
   util::LogInfo("[User] {} died in field {} and lost {} EXP", character_id_,
-                stat.pos_map, exp_loss);
+                death_field_id, exp_loss);
   PlayAndroidAction(game::constants::AndroidActionSet::kDead);
   OnDied();
   if (hp_send == DeathHpSend::kAfterDeathCounted) {
@@ -9664,6 +9781,7 @@ void User::Revive() {
           : game::stat::ClearSecondaryStatMode::kRevive;
   std::ignore = temporary_stats_.ClearSecondaryStat(
       mode, field_ != nullptr ? field_->field_template().field_type() : 0);
+  ForgetEndedMobSkillVictimStates(*this);
   // The client cleared them itself, so no LP 46 takes this change log
   std::ignore = temporary_stats_.TakeChanges();
   RecalcStats(game::stat::StatLayer::kBasic);

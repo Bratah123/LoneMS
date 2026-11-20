@@ -644,8 +644,8 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
             return;
           }
           if constexpr (std::is_same_v<T, EncounterSpawnMob>) {
-            if (!field->SpawnMob(body.template_id, body.x, body.y,
-                                 body.appear)) {
+            if (!field->SpawnMobWithMaxHp(body.template_id, body.x, body.y,
+                                          body.appear, body.max_hp)) {
               refuse(std::format("SpawnMob {}", body.template_id),
                      body.field_id);
             }
@@ -761,6 +761,21 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
           } else if constexpr (std::is_same_v<T, EncounterCancelUserDisease>) {
             static_cast<void>(
                 field->CancelUserDisease(body.character_id, body.skill, now));
+          } else if constexpr (std::is_same_v<T, EncounterSetReactorState>) {
+            if (!field->SetReactorStateByName(body.name, body.state)) {
+              refuse(std::format("SetReactorState {} {}", body.name,
+                                 body.state),
+                     body.field_id);
+            }
+          } else if constexpr (std::is_same_v<T, EncounterSetQuestRecord>) {
+            if (field->SetQuestRecordOfUsers(body.character_id, body.quest,
+                                             body.value) == 0) {
+              refuse(std::format("SetQuestRecord {} of {}", body.quest,
+                                 body.character_id),
+                     body.field_id);
+            }
+          } else if constexpr (std::is_same_v<T, EncounterBlowWeather>) {
+            field->BlowWeather(body.item_id, body.text);
           } else {
             static_assert(std::is_same_v<T, EncounterMobAction>);
             field->RunMobAction(mob::MobAction{.source = body.mob_id,
@@ -902,11 +917,24 @@ bool FieldInstance::QueuePartyQuestRequest(InstancePartyQuestRequest request) {
 }
 
 void FieldInstance::OnMemberLeaving(user::User& user) {
+  CancelLeavingUserDiseases(user);
   if (owner_ != nullptr) {
     owner_->OnMemberLeaving(*this, user);
   }
   if (party_quest_ != nullptr) {
     party_quest_->OnMemberLeaving(*this, user);
+  }
+}
+
+void FieldInstance::CancelLeavingUserDiseases(const user::User& user) const {
+  Field* field = user.field();
+  if (field == nullptr || field->instance() != this) {
+    return;
+  }
+  const FieldClock::time_point now = FieldClock::now();
+  for (const int32_t skill : config_.clear_diseases) {
+    static_cast<void>(
+        field->CancelUserDisease(user.character_id(), skill, now));
   }
 }
 

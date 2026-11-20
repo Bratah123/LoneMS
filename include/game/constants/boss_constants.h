@@ -2,6 +2,7 @@
 #define LONEMS_GAME_CONSTANTS_BOSS_CONSTANTS_H_
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
@@ -64,9 +65,23 @@ inline constexpr std::string_view kVonLeonClearText =
     "You have defeated Von Leon the Lion King. Exit through the main entrance "
     "in the Audience Room.";
 
+inline constexpr int32_t kArkariumSummonSignal = 1;
+inline constexpr int32_t kArkariumPrisonEnterSignal = 2;
+inline constexpr int32_t kArkariumPrisonExitSignal = 3;
+inline constexpr uint16_t kArkariumRhinneQuestRecord = 31191;
+inline constexpr std::array<std::string_view, 4> kArkariumMarbleNames{
+    "marble1", "marble2", "marble3", "marble4"};
+inline constexpr std::string_view kArkariumSealReactorName = "break1";
+inline constexpr int32_t kArkariumBrokenReactorState = 1;
+inline constexpr size_t kMaxArkariumPrisonCopies = 10;
+
+inline constexpr std::chrono::seconds kOnekillAnswerWindow{3};
+inline constexpr uint8_t kSetDeadPlainEffect = 0;
+inline constexpr size_t kMaxClearDiseases = 8;
+
 inline constexpr size_t kMaxFsmSkillSlots = 8;
 inline constexpr size_t kDamageLedgerEntries = 256;
-inline constexpr size_t kMaxDeathReturns = 8;
+inline constexpr size_t kMaxDeathReturns = 16;
 inline constexpr size_t kMaxEncounterReactorViews = 64;
 
 }  // namespace lonems::game::constants

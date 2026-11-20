@@ -65,6 +65,7 @@ namespace lonems::wz {
   F(party_stand_alone, "partyStandAlone")          \
   F(revive_cur_field, "reviveCurField")            \
   F(death_count, "deathCount")                     \
+  F(max_death_count, "maxDeathCount")              \
   F(barrier, "barrier")                            \
   F(need_skill_for_fly, "needSkillForFly")         \
   F(force_speed, "forceSpeed")                     \

@@ -600,6 +600,9 @@ struct MobSkillLevelData {
 #undef LONEMS_MOB_SKILL_DECLARE
   WzVector lt;
   WzVector rb;
+  WzVector bomb_lt;
+  WzVector bomb_rb;
+  int32_t screen_duration_ms = 0;
   std::span<const int32_t> summons;
   // addDam/<n>: 800 level 1 is the percent DamageForMvP adds at CTS 385 n
   std::span<const int32_t> add_dam;

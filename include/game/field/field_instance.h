@@ -212,6 +212,7 @@ struct FieldInstanceConfig {
   std::vector<std::pair<std::string, int64_t>> encounter_params;
   std::optional<InstanceEntryItem> entry_item;
   std::vector<InstanceDeathReturn> death_returns;
+  std::vector<int32_t> clear_diseases;
 };
 
 // A warp a hook asked for, run by the manager after the hook returns
@@ -383,6 +384,7 @@ class FieldInstance {
   void CheckLivesGone();
   void CountLivesDeath(InstanceLives& lives, uint32_t character_id,
                        int32_t field_id);
+  void CancelLeavingUserDiseases(const user::User& user) const;
   void RunWarps(FieldClock::time_point now);
   void WarpUser(user::User& user, TransferTarget target,
                 FieldClock::time_point now);

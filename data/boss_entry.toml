@@ -52,3 +52,10 @@ name = "Von Leon"
 boss_party = 8
 limit = 1
 period = "day"
+
+[boss.arkarium]
+name = "Arkarium"
+boss_party = 9
+difficulties = [0, 1]
+limit = 1
+period = "day"

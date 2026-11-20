@@ -142,6 +142,10 @@ struct MobMoveInfo {
     uint32_t object_id, const game::mob::MobTeleportRequest& request);
 [[nodiscard]] OutPacket MobSkillAfterAction(uint32_t object_id);
 
+[[nodiscard]] OutPacket MobOnekillDamage(uint32_t object_id);
+[[nodiscard]] OutPacket MobLtrbDamageSkill(uint32_t object_id, int32_t skill,
+                                           int32_t level);
+
 }  // namespace lonems::net::packets::mob_pool
 
 #endif  // LONEMS_NET_PACKETS_FIELD_MOB_POOL_PACKET_H_

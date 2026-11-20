@@ -1,8 +1,10 @@
 #include "net/packets/user/user_packet.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -848,6 +850,30 @@ OutPacket MoveParticleEff(const MoveParticle& particle) {
   packet.Encode2(particle.total_count);
   packet.Encode2(particle.spray_min);
   packet.Encode2(particle.spray_max);
+  return packet;
+}
+
+OutPacket UserExplode(const uint32_t character_id, const int32_t reason,
+                      const int16_t x, const int16_t y,
+                      const std::span<const ExplodeVictim> victims) {
+  const size_t count =
+      std::min<size_t>(victims.size(), std::numeric_limits<uint8_t>::max());
+  OutPacket packet(opcode::Server::kUserExplode);
+  packet.Encode4(character_id);
+  packet.Encode4(static_cast<uint32_t>(reason));
+  packet.Encode2(static_cast<uint16_t>(x));
+  packet.Encode2(static_cast<uint16_t>(y));
+  packet.Encode1(static_cast<uint8_t>(count));
+  for (const ExplodeVictim& victim : victims.first(count)) {
+    packet.Encode4(victim.character_id);
+    packet.Encode4(static_cast<uint32_t>(victim.damage));
+  }
+  return packet;
+}
+
+OutPacket SetDead(const uint8_t effect) {
+  OutPacket packet(opcode::Server::kSetDead);
+  packet.Encode1(effect);
   return packet;
 }
 

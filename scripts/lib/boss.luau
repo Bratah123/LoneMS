@@ -71,6 +71,7 @@ export type Spec = {
 	lives: Lives?,
 	encounter: { [string]: number }?,
 	removeItems: { number }?,
+	clearDiseases: { number }?,
 	onEnter: ((Instance, User, Mode, number) -> ())?,
 	onClear: ((Instance, Mode) -> ())?,
 	onLivesGone: ((Instance, Mode) -> ())?,
@@ -86,6 +87,7 @@ export type Event = {
 	entryItem: EntryItem?,
 	returnField: number?,
 	deathReturns: { [number]: number }?,
+	clearDiseases: { number }?,
 	onEnter: ((Instance, User, number) -> ())?,
 	onEncounterEnd: (Instance, string) -> (),
 	onLivesGone: (Instance) -> (),
@@ -429,6 +431,7 @@ local function event(self: Boss, mode: Mode): Event
 		entryItem = entryItemOf(spec, mode),
 		returnField = mode.returnField or spec.returnField,
 		deathReturns = mode.deathReturns,
+		clearDiseases = spec.clearDiseases,
 		onEnter = enterHook(spec, mode),
 		onEncounterEnd = function(instance: Instance, result: string)
 			if result ~= "cleared" then

@@ -112,6 +112,10 @@ enum class MobSkillId : int32_t {
   return skill | (level << 16);
 }
 
+[[nodiscard]] constexpr int32_t MobSkillReasonLevel(const int32_t reason) {
+  return reason >> 16;
+}
+
 // How the server applies a mob skill. Unbuilt families are never commanded
 enum class MobSkillFamily : uint8_t {
   kMobStat,
@@ -125,6 +129,7 @@ enum class MobSkillFamily : uint8_t {
   kTeleport,
   kAreaPoison,
   kMobConsume,
+  kScreenDamage,
   kUnsupported,
 };
 
@@ -309,8 +314,8 @@ class MobSkillState {
   [[nodiscard]] MobStatClock::time_point forbid_until() const {
     return forbid_until_;
   }
-  [[nodiscard]] bool summoned_once(const size_t slot) const {
-    return summoned_once_.test(slot);
+  [[nodiscard]] bool used_once(const size_t slot) const {
+    return used_once_.test(slot);
   }
   [[nodiscard]] bool threshold_passed(const size_t index) const {
     return thresholds_passed_.test(index);
@@ -330,7 +335,7 @@ class MobSkillState {
   std::optional<MobSkillCommand> pending_;
   MobStatClock::time_point after_delay_until_;
   MobStatClock::time_point forbid_until_;
-  MobSkillSlotMask summoned_once_;
+  MobSkillSlotMask used_once_;
   std::bitset<constants::kMaxMobHpThresholds> thresholds_passed_;
 };
 
