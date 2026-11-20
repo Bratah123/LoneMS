@@ -27,7 +27,7 @@ refundable = true
 on_sale = true
 
 # ------------------------------------------------------------
-# Equipment > Weapon (202)
+# Equipment > Weapon (204)
 # ------------------------------------------------------------
 [[sub]]
 name = "Weapon"
@@ -110,6 +110,8 @@ commodity = [
   { sn = 10001027, item = 1702058, price = 4300, priority = 80, class = 0 },  # Big Hand
   { sn = 10001028, item = 1702059, price = 4300, priority = 80, class = 0 },  # Cactus
   { sn = 10001055, item = 1702099, price = 4700, priority = 80, class = 0 },  # Transparent Claw
+  { sn = 10009028, item = 1702585, price = 4700, priority = 80, class = 0 },  # Universal Transparent Weapon
+  { sn = 10009029, item = 1702220, price = 3700, priority = 80, class = 0 },  # Transparent Wand
   { sn = 10001061, item = 1702096, price = 3200, priority = 80, class = 0 },  # Pizza Pan
   { sn = 10001095, item = 1702100, price = 7400, priority = 80, class = 2 },  # Christmas Bell
   { sn = 10001111, item = 1702103, price = 6300, priority = 80, class = 0 },  # Pink Ribbon Umbrella
@@ -799,12 +801,13 @@ commodity = [
 ]
 
 # ------------------------------------------------------------
-# Equipment > Eye (63)
+# Equipment > Eye (64)
 # ------------------------------------------------------------
 [[sub]]
 name = "Eye"
 commodity = [
   { sn = 10000032, item = 1022004, price = 3700 },  # Black Sunglasses
+  { sn = 10009030, item = 1022048, price = 6300, priority = 8 },  # Transparent Eye Accessory
   { sn = 10000070, item = 1022008, price = 4700, priority = 2 },  # Orange Hard-Rimmed Glasses
   { sn = 10000071, item = 1022006, price = 7400, priority = 2 },  # Blue Hard-Rimmed Glasses
   { sn = 10000124, item = 1022007, price = 4300, priority = 3 },  # Green Hard-Rimmed Glasses
