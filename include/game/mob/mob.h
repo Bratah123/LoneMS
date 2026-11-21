@@ -283,11 +283,10 @@ struct MobSpawn {
   bool flip = false;
 };
 
-// kAnchored attacks from its spawn point, kServer ignores its controller
+// kAnchored attacks from its spawn point
 enum class MobMoveControl : uint8_t {
   kController,
   kAnchored,
-  kServer,
 };
 
 inline constexpr int32_t kMaxBlockedMobAttacks = 32;
@@ -295,6 +294,7 @@ inline constexpr int32_t kMaxBlockedMobAttacks = 32;
 struct MobSpawnTraits {
   uint32_t blocked_attacks = 0;
   MobMoveControl move_control = MobMoveControl::kController;
+  bool wander_left = false;
 
   friend bool operator==(const MobSpawnTraits&,
                          const MobSpawnTraits&) = default;
@@ -513,6 +513,7 @@ class Mob {
   void ApplySpawnTraits(const MobSpawnTraits& traits) {
     blocked_attacks_ = traits.blocked_attacks;
     move_control_ = traits.move_control;
+    wander_left_ = traits.wander_left;
   }
 
   // The registered AI, or null for the WZ default
@@ -628,7 +629,8 @@ class Mob {
   int32_t phase_ = 0;
   int32_t current_zone_data_type_ = 0;
   int32_t ref_image_mob_id_ = 0;
-  int32_t wander_left_ = 0;
+  // CMob::Init 0xAE3090 -> CMob+0xD04, set walks a forward mob left
+  bool wander_left_ = false;
   int32_t after_attack_ = kNoAfterAttack;
   int32_t after_attack_action_ = 0;
   uint8_t after_attack_left_ = 0;

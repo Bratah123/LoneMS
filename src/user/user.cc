@@ -6529,6 +6529,7 @@ namespace {
 
 // CWvsContext::SendStatChangeItemUseRequest 0x16ADC50: CanSendExclRequest(200)
 constexpr auto kStatChangeItemUseInterval = std::chrono::milliseconds(200);
+constexpr auto kFieldConsumeItemCoolTimeSlack = std::chrono::milliseconds(500);
 // CWvsContext::SendChangeSlotPositionRequest 0x16A3360: CanSendExclRequest(500)
 constexpr auto kChangeSlotPositionInterval = std::chrono::milliseconds(500);
 // SendGatherItemRequest 0x1678430 and SendSortItemRequest 0x1678500: 500 ms
@@ -6621,7 +6622,8 @@ void User::OnStatChangeItemUseRequest(
     }
     const int32_t cool_time = field_template.consume_item_cool_time();
     if (cool_time > 0 &&
-        now - last_consume_item_use_ < std::chrono::seconds(cool_time)) {
+        now - last_consume_item_use_ <
+            std::chrono::seconds(cool_time) - kFieldConsumeItemCoolTimeSlack) {
       refuse("field cool time");
       return;
     }

@@ -20,6 +20,7 @@ return {
 	reviveOnWarp = true,
 	fieldScripts = false,
 	strictPortals = true,
+	exitPortalsReturn = true,
 	lives = {
 		fields = combatRooms,
 		pool = "perMember",

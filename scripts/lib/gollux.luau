@@ -1,7 +1,11 @@
 --!strict
 
+local mirror = require("lib/dimensional_mirror")
+
 local gollux = {}
 local memories = 863010000
+-- The Dimensional Mirror hub of Memories of the Heart Tree
+local mirrorHub = "tynerum"
 local guardian = 9390126
 
 local function sameRoster(before: {number}, after: {number}): boolean
@@ -20,6 +24,22 @@ function gollux.enter(user: User)
 	local npc = user:speaker(guardian)
 	if user.fieldId ~= memories or user.instanceId ~= 0 then
 		return
+	end
+	if mirror.cameThrough(user, mirrorHub) then
+		local choice = npc:askMenu("The Heart Tree remembers the mirror that brought you here.", {
+			"Enter Gollux.",
+			"Return through the Dimensional Mirror.",
+		})
+		if user.fieldId ~= memories or user.instanceId ~= 0 then
+			return
+		end
+		if choice == 1 then
+			mirror.leave(user, mirrorHub)
+			return
+		end
+		if choice ~= 0 then
+			return
+		end
 	end
 	local roster = user:partyMembers()
 	local withParty = user.partyLeader or #roster > 1

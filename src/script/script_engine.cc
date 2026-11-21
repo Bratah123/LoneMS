@@ -505,9 +505,8 @@ std::optional<std::string> ReadEventLivesCount(
   if (lua_type(thread, -1) == LUA_TSTRING) {
     size_t length = 0;
     const char* text = lua_tolstring(thread, -1, &length);
-    const bool from_field =
-        text != nullptr &&
-        std::string_view(text, length) == kEventLivesCountFromField;
+    const bool from_field = text != nullptr && std::string_view(text, length) ==
+                                                   kEventLivesCountFromField;
     lua_pop(thread, 1);
     if (!from_field) {
       return std::format("lives.count must be 1 to {} or field",
@@ -732,8 +731,7 @@ std::optional<std::string> ReadEventDeathReturn(
       EventDeathReturnFieldAt(thread, -1, config);
   if (!return_field_id) {
     return std::format(
-        "deathReturns[{}] must be a field id in the event's fields",
-        *field_id);
+        "deathReturns[{}] must be a field id in the event's fields", *field_id);
   }
   if (config.death_returns.size() == game::constants::kMaxDeathReturns) {
     return std::format("deathReturns holds more than {} pairs",
@@ -876,6 +874,9 @@ std::optional<std::string> ReadEventConfig(
   lua_pop(thread, 1);
   lua_getfield(thread, table, "strictPortals");
   config.strict_portals = lua_toboolean(thread, -1) != 0;
+  lua_pop(thread, 1);
+  lua_getfield(thread, table, "exitPortalsReturn");
+  config.exit_portals_return = lua_toboolean(thread, -1) != 0;
   lua_pop(thread, 1);
   if (std::optional<std::string> error =
           ReadEventDeathReturns(thread, table, config)) {

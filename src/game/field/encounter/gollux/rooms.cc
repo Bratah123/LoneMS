@@ -44,6 +44,7 @@ constexpr std::chrono::seconds kGiantBossResyncInterval{1};
 constexpr std::string_view kGiantBossVisited = "1";
 // CField_GiantBoss::OnSetFieldVariables 0x7F42D0 -> abdomen clear latch
 constexpr std::string_view kGiantBossCleared = "2";
+constexpr std::string_view kGiantBossClearScreen = "event/clear";
 
 struct GiantBossPortalEnd {
   int32_t room;
@@ -340,7 +341,6 @@ bool GiantBossRooms::SyncViewer(
   if (viewer == nullptr || now < viewer->next_sync) {
     return false;
   }
-  const bool first = viewer->phase != ViewerPhase::kReady;
   viewer->phase = ViewerPhase::kReady;
   viewer->next_sync = now + kGiantBossResyncInterval;
   std::array<boss_packet::GiantBossFieldVariable, kGiantBossRooms.size()>
@@ -357,8 +357,7 @@ bool GiantBossRooms::SyncViewer(
   }
   user.socket().SendPacket(
       boss_packet::GiantBossSetFieldVariables(std::span(values).first(count)));
-  SendObjects(std::array{&user}, GiantBossRoomIndex(viewer->field_id), nullptr,
-              first && viewer->field_id == kGiantBossRoad);
+  SendObjects(std::array{&user}, GiantBossRoomIndex(viewer->field_id), nullptr);
   return true;
 }
 
@@ -397,13 +396,11 @@ void GiantBossRooms::PublishProgress(const FieldInstance& instance,
 }
 
 void GiantBossRooms::SendObjects(const std::span<const user::User* const> users,
-                                 const size_t index, const Room* previous,
-                                 const bool animate_road) const {
+                                 const size_t index,
+                                 const Room* previous) const {
   const auto& data = GiantBossManifest()[index];
-  std::array<boss_packet::ChangingObjectState, kGiantBossObjectCap> states{};
-  std::array<boss_packet::FootHoldGroup, kGiantBossObjectCap> footholds{};
-  size_t state_count = 0;
-  size_t physical_count = 0;
+  std::array<boss_packet::FootHoldGroup, kGiantBossObjectCap> groups{};
+  size_t group_count = 0;
   for (const auto& object : std::span(data.objects).first(data.object_count)) {
     const bool active =
         object.Visible(rooms_[index].progress == Progress::kCleared,
@@ -413,27 +410,21 @@ void GiantBossRooms::SendObjects(const std::span<const user::User* const> users,
                                  previous->platform_stage)) {
       continue;
     }
-    if (object.animated && (previous != nullptr || animate_road)) {
+    // After its effect the client switches an LP 1319 object and footholds
+    if (object.animated && previous != nullptr) {
       SendRoomPacket(
           users, boss_packet::GiantBossPortalOpen(object.name, active ? 1 : 0));
     } else {
-      states[state_count++] = {.name = object.name, .state = active ? 1 : 0};
-    }
-    if (object.foothold_count != 0) {
-      footholds[physical_count++] = {
+      groups[group_count++] = {
           .name = object.name,
           .active = active,
           .serial_numbers =
               std::span(object.footholds).first(object.foothold_count)};
     }
   }
-  if (state_count != 0) {
-    SendRoomPacket(users, boss_packet::SetChangingObjectStates(
-                              std::span(states).first(state_count)));
-  }
-  if (physical_count != 0) {
-    SendRoomPacket(users, boss_packet::FootHoldInfo(
-                              std::span(footholds).first(physical_count)));
+  if (group_count != 0) {
+    SendRoomPacket(
+        users, boss_packet::FootHoldInfo(std::span(groups).first(group_count)));
   }
 }
 
@@ -443,7 +434,7 @@ void GiantBossRooms::PublishObjects(const FieldInstance& instance,
   Recipients users{};
   const size_t count = ReadyViewers(instance, kGiantBossRooms[index], users);
   if (count != 0) {
-    SendObjects(std::span(users).first(count), index, &previous, false);
+    SendObjects(std::span(users).first(count), index, &previous);
   }
 }
 
@@ -473,6 +464,11 @@ void GiantBossRooms::Clear(const FieldInstance& instance,
     }
     PublishProgress(instance, index);
     PublishObjects(instance, index, previous);
+    Recipients users{};
+    if (const size_t count = ReadyViewers(instance, field_id, users)) {
+      SendRoomPacket(std::span(users).first(count),
+                     boss_packet::FieldEffectScreen(kGiantBossClearScreen));
+    }
   }
 }
 

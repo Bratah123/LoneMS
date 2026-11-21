@@ -37,6 +37,7 @@ local hubs: { [string]: { fields: { number }, fallback: number? } } = {
 	athenaeum = { fields = { 302000000 } },
 	rootAbyss = { fields = { 105200000 } },
 	alienVisitors = { fields = { 861000000 } },
+	tynerum = { fields = { 863010000 } },
 }
 
 type Destination = {
@@ -48,6 +49,8 @@ type Destination = {
 	guide: number?,
 	-- The party quest event whose QR dailyChallenge the hover tooltip reads
 	event: string?,
+	-- Shown in place of the guide or field name
+	name: string?,
 }
 
 -- The buttons whose QuestInfo guide routes through the Dimensional Mirror
@@ -58,25 +61,17 @@ local destinations: { Destination } = {
 	{ button = 3, field = 980030000, hub = "carnival", guide = 1302 },
 	{ button = 4, field = 923020000, hub = "seaOfFog" },
 	{ button = 5, field = 926010000, hub = "pyramid" },
-	-- { button = 11, field = 910002000, hub = "guestHouse" },
-	{ button = 14, field = 910002000, hub = "guestHouse", event = "lord_pirate" },
-	-- { button = 15, field = 910002000, hub = "guestHouse" },
-	-- { button = 16, field = 910002000, hub = "guestHouse" },
-	-- { button = 17, field = 910002000, hub = "guestHouse" },
-	-- { button = 21, field = 910002000, hub = "guestHouse" },
-	-- { button = 22, field = 910002000, hub = "guestHouse" },
-	-- { button = 23, field = 910002000, hub = "guestHouse" },
 	{ button = 25, field = 913050010, hub = "alliance" },
 	{ button = 27, field = 262010000, hub = "azwan", guide = 1342 },
 	{ button = 28, field = 252000000, hub = "goldenTemple", guide = 1338 },
 	{ button = 32, field = 957000000, hub = "evolution", event = "evolving_system" },
 	{ button = 33, field = 940020000, hub = "invasion" },
-	-- { button = 37, field = 910002000, hub = "guestHouse" },
 	{ button = 38, field = 610030010, hub = "crimsonwood" },
 	{ button = 39, field = 302000000, hub = "athenaeum" },
 	{ button = 40, field = 910002000, hub = "guestHouse" },
 	{ button = 42, field = 105200000, hub = "rootAbyss" },
 	{ button = 200, field = 861000000, hub = "alienVisitors" },
+	{ button = 201, field = 863010000, hub = "tynerum", name = "Gollux" },
 }
 
 -- The client ends a name at the next '#', and a list ending in '#' overruns it
@@ -121,6 +116,9 @@ local function isOpen(user: User, destination: Destination): boolean
 end
 
 local function nameOf(user: User, destination: Destination): string
+	if destination.name ~= nil then
+		return destination.name
+	end
 	local info = partyQuestByButton(destination.button)
 	local guide = destination.guide or (if info ~= nil then info.questId else nil)
 	local name = if guide ~= nil then user:quest(guide).name else ""
@@ -197,6 +195,11 @@ local function returnField(user: User, hubKey: string, legacy: number?): number
 		return legacy
 	end
 	return hubFallback(user, hubKey)
+end
+
+-- Whether the mirror brought the user to this hub and the way back is recorded
+function mirror.cameThrough(user: User, hubKey: string): boolean
+	return user:quest(kReturnQuest):getEx(kHubKey) == hubKey
 end
 
 -- A hub's exit: back to where the mirror was used, else the hub's fallback field

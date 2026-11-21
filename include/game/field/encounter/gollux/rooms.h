@@ -71,7 +71,7 @@ class GiantBossRooms {
   [[nodiscard]] size_t ReadyViewers(const FieldInstance& instance,
                                     int32_t field_id, Recipients& out) const;
   void SendObjects(std::span<const user::User* const> users, size_t index,
-                   const Room* previous, bool animate_road) const;
+                   const Room* previous) const;
 
   std::array<Room, constants::kGiantBossRooms.size()> rooms_{};
   std::bitset<constants::kGiantBossRooms.size()> pending_clears_;

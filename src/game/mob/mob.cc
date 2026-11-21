@@ -1012,7 +1012,7 @@ void Mob::EncodeInitData(net::OutPacket& packet,
   packet.Encode4(static_cast<uint32_t>(phase_));
   packet.Encode4(static_cast<uint32_t>(current_zone_data_type_));
   packet.Encode4(static_cast<uint32_t>(ref_image_mob_id_));
-  packet.Encode4(static_cast<uint32_t>(wander_left_));
+  packet.Encode4(wander_left_ ? 1 : 0);
   packet.Encode1(has_life_release_owner_ ? 1 : 0);
   packet.Encode4(static_cast<uint32_t>(after_attack_));
   packet.Encode4(static_cast<uint32_t>(after_attack_action_));

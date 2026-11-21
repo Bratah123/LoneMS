@@ -5727,8 +5727,7 @@ void Field::OnMobMove(const user::User& controller,
     return;
   }
   // CMob::IsPosFixed 0xA97D40: a dummy never moves, casts or attacks
-  if (mob::IsSeperateSoulDummy(*mob) ||
-      mob->move_control() == mob::MobMoveControl::kServer) {
+  if (mob::IsSeperateSoulDummy(*mob)) {
     controller.socket().SendPacket(net::packets::mob_pool::MobCtrlAck(
         *mob,
         net::packets::mob_pool::MobCtrlAckInfo{
@@ -7191,6 +7190,10 @@ std::optional<TransferTarget> Field::OnUserTransferFieldRequest(
         field_id(), user.character_id(), request.portal_name,
         request.position.x, request.position.y, known.x, known.y, refusal);
     return std::nullopt;
+  }
+  if (instance_ != nullptr && instance_->exit_portals_return() &&
+      !instance_->Contains(portal->target_field)) {
+    return instance_->ExitTarget();
   }
   TransferTarget target;
   target.field_id = portal->target_field;

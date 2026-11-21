@@ -27,12 +27,12 @@ namespace {
 using namespace std::chrono_literals;
 constexpr auto kGiantBossUpdate = 250ms;
 constexpr auto kJewelLimit = 90s;
-constexpr auto kCleanupLimit = 60s;
+// Long enough for the CLEAR screen effect to play before the reward room
+constexpr auto kClearScene = 2500ms;
 constexpr auto kLootLimit = 120s;
 constexpr int32_t kGiantBossJaw = 9390600;
 constexpr int32_t kGiantBossEyes = 9390601;
 constexpr int32_t kGiantBossJewel = 9390602;
-constexpr std::array kHeadStones{9390622, 9390623};
 
 struct PartProfile {
   int32_t field_id;
@@ -536,8 +536,10 @@ void GiantBossEncounter::UpdateLimb(EncounterContext& context,
 
 void GiantBossEncounter::BeginCleanup(EncounterContext& context) {
   stage_ = Stage::kClearing;
-  deadline_ = context.now() + kCleanupLimit;
-  context.instance().SetTimeLimit(kCleanupLimit + kLootLimit, context.now());
+  deadline_ = context.now() + kClearScene;
+  context.instance().SetTimeLimit(
+      std::chrono::ceil<std::chrono::seconds>(kClearScene + kLootLimit),
+      context.now());
   for (const auto& field : context.instance().fields()) {
     if (field->field_id() != constants::kGiantBossHead) {
       context.RemoveMobs(field->field_id(), 0, mob::MobLeaveType::kRemove);
@@ -574,12 +576,11 @@ void GiantBossEncounter::OnUpdate(EncounterContext& context) {
     return;
   }
   if (stage_ == Stage::kClearing) {
-    if (context.CountMobs(constants::kGiantBossHead, kHeadStones) == 0 ||
-        context.now() >= deadline_) {
-      if (auto* field =
-              context.instance().FindField(constants::kGiantBossHead)) {
-        hazards_.EndStage(*field, false, context.now());
-      }
+    // Not from the kill itself, which still holds the dying jewel's pointer
+    if (auto* field = context.instance().FindField(constants::kGiantBossHead)) {
+      hazards_.EndStage(*field, false, context.now());
+    }
+    if (context.now() >= deadline_) {
       BeginLoot(context);
     }
   } else if (context.now() >= deadline_) {

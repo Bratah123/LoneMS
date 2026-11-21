@@ -44,12 +44,6 @@ class GiantBossHazards {
                                   FieldClock::time_point now);
 
  private:
-  struct Walker {
-    ObjectId oid = 0;
-    int16_t start_x = 0;
-    int16_t speed_percent = 0;
-    FieldClock::time_point born;
-  };
   struct Catcher {
     uint32_t key = 0;
     size_t effect = 0;
@@ -63,8 +57,8 @@ class GiantBossHazards {
   struct Room {
     ObjectId boss = 0;
     ObjectId core = 0;
-    // A pair spawns every 10 s and the slowest crosses the abdomen in 80 s
-    std::array<Walker, 16> walkers{};
+    // A pair spawns every 10 s and a slow stone outlives several waves
+    std::array<ObjectId, 16> walkers{};
     FieldClock::time_point wave;
     FieldClock::time_point warning;
     // One per catcher profile

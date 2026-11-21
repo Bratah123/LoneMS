@@ -224,6 +224,8 @@ struct FieldInstanceConfig {
   bool field_scripts = true;
   // A member's portal script request off its portal is answered as closed
   bool strict_portals = false;
+  // A plain portal out of the instance leads to the return field instead
+  bool exit_portals_return = false;
   std::optional<InstancePartyAdmission> whole_party_at_entry;
   // Logs only: the event script name, or the command that made it
   std::string name;
@@ -365,6 +367,9 @@ class FieldInstance {
     return config_.field_scripts;
   }
   [[nodiscard]] bool strict_portals() const { return config_.strict_portals; }
+  [[nodiscard]] bool exit_portals_return() const {
+    return config_.exit_portals_return;
+  }
   // Where the running encounter sends a member through a portal of its field
   [[nodiscard]] std::optional<TransferTarget> RouteEncounterPortal(
       const user::User& user, const wz::Portal& portal,

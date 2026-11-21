@@ -16,7 +16,6 @@
 #include "game/field/field_instance.h"
 #include "game/mob/mob_geometry.h"
 #include "net/client_socket.h"
-#include "net/packets/field/mob_pool_packet.h"
 #include "net/packets/user/user_packet.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -53,21 +52,13 @@ constexpr auto kWalkerInterval = 10s;
 constexpr auto kCatcherInterval = 12s;
 constexpr auto kCatcherReportTolerance = 350ms;
 constexpr auto kCatcherReportLife = 1s;
-constexpr auto kWalkerStep = 250ms;
-// CMob::MoveAction2RawAction 0x738520 -> walk with facing in the low bit
-constexpr uint8_t kWalkerMoveRight = 2;
+// CMob::Init 0xAE3090 -> appear types from 0 play Effect/Summon.img/<type>
+constexpr auto kWalkerAppear = static_cast<mob::MobAppearType>(46);
 constexpr int32_t kHeadSpawnX = 650;
 constexpr int32_t kFloorEdgeInset = 64;
-// Physics.img walkSpeed, the pixels a second a mob at 100 percent walks
-constexpr int32_t kWalkBaseSpeed = 125;
-// CMob::SetShoeAttr 0xAB2800 -> walk speed percent, never under 10 or past 140
-constexpr int32_t kMinWalkSpeedPercent = 10;
-constexpr int32_t kMaxWalkSpeedPercent = 140;
 constexpr int32_t kKnockbackDistance = 180;
 // The 250 ms update explodes a bomb before its stat runs out on its own
 constexpr auto kBombStatGrace = 1s;
-constexpr mob::MobSpawnTraits kWalkerTraits{.move_control =
-                                                mob::MobMoveControl::kServer};
 
 enum class CatcherHit { kStone, kHand, kKnockback };
 struct CatcherProfile {
@@ -100,10 +91,8 @@ constexpr std::array kCatcherProfiles{
     CatcherProfile{.key = "DropPunchGiantBoss", .hit = CatcherHit::kHand}};
 
 struct CoreLane {
-  int16_t floor_sn = 0;
   int16_t y = 0;
   std::array<int16_t, 2> start{};
-  std::array<int16_t, 2> speed_percent{};
   mob::MobRect rect;
 };
 struct GiantBossHazardData {
@@ -149,7 +138,6 @@ const GiantBossHazardData& HazardData() {
       }
       CoreLane& lane = data.lanes[i];
       lane.y = floor->y1;
-      lane.floor_sn = floor->sn;
       lane.rect = {.left = placed->x + event->lt.x,
                    .top = placed->y + event->lt.y,
                    .right = placed->x + event->rb.x,
@@ -161,15 +149,11 @@ const GiantBossHazardData& HazardData() {
                                                                kFloorEdgeInset)}
                  : std::array<int16_t, 2>{-kHeadSpawnX, kHeadSpawnX};
       for (int side = 0; side < 2; ++side) {
-        const auto* walker =
-            wz::MobInfo::Get().GetMobTemplate(kFirstWalker[i] + side);
-        if (walker == nullptr || lane.start[side] < floor->x1 ||
-            lane.start[side] > floor->x2) {
+        if (wz::MobInfo::Get().GetMobTemplate(kFirstWalker[i] + side) ==
+                nullptr ||
+            lane.start[side] < floor->x1 || lane.start[side] > floor->x2) {
           return {};
         }
-        lane.speed_percent[side] = static_cast<int16_t>(
-            std::clamp(util::kPercent32 + walker->speed(), kMinWalkSpeedPercent,
-                       kMaxWalkSpeedPercent));
       }
     }
     for (size_t i = 0; i < data.art.size(); ++i) {
@@ -294,7 +278,7 @@ bool GiantBossHazards::IsWalker(const int32_t field_id,
                                 const ObjectId oid) const {
   const size_t index = HazardRoomIndex(field_id);
   return oid != 0 && index < rooms_.size() &&
-         std::ranges::contains(rooms_[index].walkers, oid, &Walker::oid);
+         std::ranges::contains(rooms_[index].walkers, oid);
 }
 
 void GiantBossHazards::CoreContact(Field& field, const ObjectId reactor,
@@ -320,7 +304,7 @@ void GiantBossHazards::CoreContact(Field& field, const ObjectId reactor,
            .rect.Contains(walker->x(), walker->y())) {
     return;
   }
-  *std::ranges::find(room.walkers, mob, &Walker::oid) = {};
+  *std::ranges::find(room.walkers, mob) = 0;
   if (field.RemoveMob(mob, mob::MobLeaveType::kRemove, now)) {
     ForLivingMembers(
         field, [now](user::User& user) { IncrementVeilstone(user, now); });
@@ -332,61 +316,31 @@ void GiantBossHazards::UpdateWalkers(Field& field, Room& room,
   const size_t lane_index =
       field.field_id() == constants::kGiantBossHead ? kHeadLane : kAbdomenLane;
   const CoreLane& lane = HazardData().lanes[lane_index];
-  const int32_t center = (lane.rect.left + lane.rect.right) / 2;
-  for (auto& track : room.walkers) {
-    if (track.oid == 0) {
+  for (ObjectId& walker : room.walkers) {
+    if (walker == 0) {
       continue;
     }
-    auto* walker = field.mob_pool().Find(track.oid);
-    if (walker == nullptr || walker->dead()) {
-      track = {};
+    if (const auto* mob = field.mob_pool().Find(walker);
+        mob == nullptr || mob->dead()) {
+      walker = 0;
       continue;
     }
-    const bool left = track.start_x > center;
-    const auto elapsed =
-        std::chrono::duration_cast<std::chrono::milliseconds>(now - track.born);
-    const auto distance = std::min<int64_t>(
-        std::abs(track.start_x - center),
-        elapsed.count() * kWalkBaseSpeed * track.speed_percent /
-            (util::kMillisPerSecond * util::kPercent32));
-    const int16_t x =
-        static_cast<int16_t>(track.start_x + (left ? -distance : distance));
-    if (x != walker->x()) {
-      MovePathElem step;
-      step.x = x;
-      step.y = lane.y;
-      const int32_t speed =
-          kWalkBaseSpeed * track.speed_percent / util::kPercent32;
-      step.vx = static_cast<int16_t>(left ? -speed : speed);
-      step.fh = static_cast<uint16_t>(lane.floor_sn);
-      step.move_action = kWalkerMoveRight | static_cast<uint8_t>(left);
-      step.elapse = kWalkerStep.count();
-      const auto path = MovePath::GroundStep(walker->x(), walker->y(), step);
-      const net::packets::mob_pool::MobMoveInfo move{};
-      walker->OnMove(x, lane.y, step.move_action, lane.floor_sn);
-      field.user_pool().BroadcastCoalesced(
-          net::packets::mob_pool::MobMove(track.oid, move, path));
-    }
-    CoreContact(field, room.core, track.oid, now);
+    CoreContact(field, room.core, walker, now);
   }
-  if (field.user_pool().empty()) {
-    room.wave = {};
-  } else if (room.wave == FieldClock::time_point{}) {
+  if (!field.user_pool().empty() && now >= room.wave) {
     room.wave = now + kWalkerInterval;
-  } else if (now >= room.wave) {
-    room.wave = now + kWalkerInterval;
+    const int32_t center = (lane.rect.left + lane.rect.right) / 2;
     for (int side = 0; side < 2; ++side) {
-      auto* free = std::ranges::find(room.walkers, 0U, &Walker::oid);
+      auto* free = std::ranges::find(room.walkers, 0U);
       if (free == room.walkers.end()) {
         break;
       }
+      const mob::MobSpawnTraits inward{.wander_left =
+                                           lane.start[side] > center};
       if (const auto oid = field.SpawnMobWithMaxHp(
               kFirstWalker[lane_index] + side, lane.start[side], lane.y,
-              mob::MobAppearType::kRegen, 0, kWalkerTraits)) {
-        *free = {.oid = *oid,
-                 .start_x = lane.start[side],
-                 .speed_percent = lane.speed_percent[side],
-                 .born = now};
+              kWalkerAppear, 0, inward)) {
+        *free = *oid;
       }
     }
   }
@@ -436,18 +390,10 @@ void GiantBossHazards::Warn(Field& field, Room& room, const uint8_t mask,
   }
   const auto* target =
       field.user_pool().Find(next.exposed[(room.sequence - 1) % count]);
-  const auto& profile = kCatcherProfiles[effect];
-  const auto* caster = field.mob_pool().Find(room.boss);
-  if (target == nullptr || caster == nullptr) {
+  if (target == nullptr || field.mob_pool().Find(room.boss) == nullptr) {
     return;
   }
-  int32_t x = target->position().x;
-  if (index == kHeadRoom && profile.limb != 0) {
-    const bool screen_left =
-        profile.limb == constants::kGiantBossRightShoulderBit;
-    const int32_t offset = std::abs(x - caster->x());
-    x = caster->x() + (screen_left ? -offset : offset);
-  }
+  const int32_t x = target->position().x;
   const auto floor =
       GetFootholdUnderneath(field.field_template(), x, target->position().y);
   if (!std::in_range<int16_t>(x) || !floor ||
@@ -565,7 +511,7 @@ void GiantBossHazards::Update(Field& field, const ObjectId boss,
   }
   if (field.user_pool().empty()) {
     room.warning = {};
-  } else {
+  } else if (index != kHeadRoom) {
     Warn(field, room, mask, now);
   }
 }
@@ -782,14 +728,13 @@ void GiantBossHazards::EndStage(Field& field, const bool keep_walkers,
   room.boss = 0;
   room.site = {};
   room.warning = {};
-  room.wave = {};
   room.native_until = {};
   for (auto* user : field.user_pool().users()) {
     Leave(*user);
   }
   if (!keep_walkers) {
-    for (auto& walker : room.walkers) {
-      if (const ObjectId oid = std::exchange(walker.oid, 0U); oid != 0) {
+    for (ObjectId& walker : room.walkers) {
+      if (const ObjectId oid = std::exchange(walker, 0U); oid != 0) {
         field.RemoveMob(oid, mob::MobLeaveType::kRemove, now);
       }
     }
