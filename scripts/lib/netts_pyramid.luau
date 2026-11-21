@@ -23,7 +23,7 @@ nettsPyramid.exchange = {
 
 -- Levels per mode, a server choice after the GMS bands
 nettsPyramid.modes = {
-	normal = { event = "netts_pyramid_normal", field = 926010100, levelMin = 80, levelMax = 89, label = "Normal (Lv. 80-89)" },
+	normal = { event = "netts_pyramid_normal", field = 926010100, levelMin = 80, levelMax = 0, label = "Normal (Lv. 80+)" },
 	hard = { event = "netts_pyramid_hard", field = 926010300, levelMin = 90, levelMax = 0, label = "Hard (Lv. 90+)" },
 }
 
@@ -99,7 +99,9 @@ function nettsPyramid.event(mode: string): { [string]: any }
 			if name == "exit" then
 				instance:warpAll(nettsPyramid.field.exit)
 			elseif name == "fail" then
-				instance:fail("obelisk")
+				-- instance:fail would play the fail screen over the result window
+				logRun(instance, "the Obelisk fell, closing")
+				instance:finish()
 			end
 		end,
 	}

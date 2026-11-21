@@ -215,6 +215,13 @@ bool IsNearPortal(const int32_t x, const int32_t y, const wz::Portal& portal) {
          std::abs(y - portal.y) <= kPortalRangeY;
 }
 
+// CUserLocal::HandleUpKeyDown 0x14DA2A0 tests tm against CField+5976 (link)
+bool PortalLeadsIntoField(const wz::Portal& portal,
+                          const wz::FieldTemplate& field) {
+  const int32_t own_id = field.link() != 0 ? field.link() : field.field_id();
+  return portal.target_field == own_id;
+}
+
 bool IsServerPositionNearPortal(const user::FieldPosition& known,
                                 const wz::Portal& portal) {
   return std::abs(known.x - portal.x) <= kPortalRangeX + kUnsentMoveSlackX &&
@@ -6362,7 +6369,8 @@ bool Field::OnUserPortalTeleport(user::User& user,
     refusal = "stale field key";
   } else if (portal == nullptr) {
     refusal = "no such portal";
-  } else if (portal->target_field != field_id() || target == nullptr) {
+  } else if (!PortalLeadsIntoField(*portal, *field_template_) ||
+             target == nullptr) {
     refusal = "portal does not lead into this field";
   } else if (request.target_position.x != target->x ||
              request.target_position.y != target->y) {
@@ -6402,7 +6410,8 @@ std::optional<TransferTarget> Field::OnUserTransferFieldRequest(
   } else if (portal == nullptr) {
     refusal = "no such portal";
   } else if (portal->target_field == kNoTargetField ||
-             portal->target_field == field_id()) {
+             portal->target_field == field_id() ||
+             PortalLeadsIntoField(*portal, *field_template_)) {
     refusal = "portal does not lead to another field";
   } else if (destination == nullptr) {
     refusal = "target field does not exist";

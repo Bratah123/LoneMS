@@ -61,13 +61,13 @@ inline constexpr std::string_view kDefenseWaveClearText =
 
 // The gameplay numbers below are server choices after the GMS wiki
 inline constexpr int32_t kDefenseObeliskLife = 20;
-// The right edge of the 9239000 lane rects
-inline constexpr int32_t kDefenseLeakX = -587;
-// How far right of the line a CP 674 mob may be by the server's position
-inline constexpr int32_t kDefenseLeakTolerance = 60;
+// The x of the 9239000 lane portals, whose rects the client reports on touch
+inline constexpr int32_t kDefenseLeakX = -634;
 inline constexpr std::chrono::milliseconds kDefenseLeakSweep{500};
 inline constexpr std::chrono::seconds kDefenseFirstBreak{10};
 inline constexpr std::chrono::seconds kDefenseWaveBreak{10};
+// Map.wz Effect.img defense/count: 3-2-1 in 23 frames at the default 100 ms
+inline constexpr std::chrono::milliseconds kDefenseCountdownLength{2300};
 inline constexpr std::chrono::milliseconds kDefenseBuyInterval{200};
 inline constexpr int32_t kDefenseKillPoints = 10;
 inline constexpr int32_t kDefenseYetiPoints = 50;

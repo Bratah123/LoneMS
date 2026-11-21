@@ -17,6 +17,7 @@
 #include <utility>
 
 #include "game/constants/defense_constants.h"
+#include "game/constants/party_quest_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_config.h"
 #include "game/field/field_instance.h"
@@ -171,8 +172,10 @@ void DefenseGame::StartBreak(const FieldClock::duration length,
                              const FieldClock::time_point now) {
   phase_ = DefensePhase::kBreak;
   break_end_ = now + length;
-  field_->user_pool().Broadcast(
-      net::packets::field::FieldEffectScreen(constants::kDefenseCountEffect));
+  countdown_at_.reset();
+  if (length >= constants::kDefenseCountdownLength) {
+    countdown_at_ = break_end_ - constants::kDefenseCountdownLength;
+  }
 }
 
 void DefenseGame::StartWave(const FieldClock::time_point now) {
@@ -189,6 +192,11 @@ void DefenseGame::StartWave(const FieldClock::time_point now) {
 
 void DefenseGame::Update(const FieldClock::time_point now) {
   if (phase_ == DefensePhase::kBreak) {
+    if (countdown_at_ && now >= *countdown_at_) {
+      countdown_at_.reset();
+      field_->user_pool().Broadcast(net::packets::field::FieldEffectScreen(
+          constants::kDefenseCountEffect));
+    }
     if (now >= break_end_) {
       StartWave(now);
     }
@@ -216,7 +224,12 @@ void DefenseGame::Update(const FieldClock::time_point now) {
     End(true, now);
     return;
   }
-  field_->user_pool().Broadcast(net::packets::user::UserChatMsg(
+  const UserPool& users = field_->user_pool();
+  users.Broadcast(net::packets::field::FieldEffectScreen(
+      constants::kPartyQuestClearScreen));
+  users.Broadcast(
+      net::packets::field::FieldEffectSound(constants::kPartyQuestClearSound));
+  users.Broadcast(net::packets::user::UserChatMsg(
       ChatLogType::kSystem, constants::kDefenseWaveClearText));
   StartBreak(constants::kDefenseWaveBreak, now);
 }
@@ -349,8 +362,7 @@ void DefenseGame::OnReactorRectInMob(const user::User& user,
   }
   if (phase_ == DefensePhase::kWave && IsLive(mob_id)) {
     const mob::Mob* mob = field_->mob_pool().Find(mob_id);
-    if (mob != nullptr && mob->x() <= constants::kDefenseLeakX +
-                                          constants::kDefenseLeakTolerance) {
+    if (mob != nullptr && mob->x() <= constants::kDefenseLeakX) {
       Leak(mob_id, now);
     }
   }

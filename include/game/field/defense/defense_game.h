@@ -109,6 +109,7 @@ class DefenseGame {
   int32_t life_ = constants::kDefenseObeliskLife;
   FieldClock::time_point phase_start_;
   FieldClock::time_point break_end_;
+  std::optional<FieldClock::time_point> countdown_at_;
   FieldClock::time_point next_sweep_;
   // The next spawn of the wave's slice
   size_t cursor_ = 0;
