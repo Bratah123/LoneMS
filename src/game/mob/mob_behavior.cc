@@ -188,7 +188,6 @@ void MobBehavior::OnAttackHitUser(const Mob& self, MobBehaviorContext& context,
   WzOnAttackHitUser(self, context, hit);
 }
 
-// The client never reads attack disease (only Map.wz obstacles push it)
 void WzOnAttackHitUser(const Mob& mob, MobBehaviorContext& context,
                        const MobAttackHit& hit) {
   const std::span<const wz::MobAttackInfo> attacks =

@@ -105,9 +105,9 @@ local function itemChoices(items: { number }): { string }
 end
 
 local function costLines(price: Price, input: number?): string
-	local lines = `#b{withCommas(price.leaves)} #t{MAPLE_LEAF}##k\r\n#b{withCommas(price.meso)} mesos#k`
+	local lines = `#i{MAPLE_LEAF}# #b{withCommas(price.leaves)} #t{MAPLE_LEAF}##k\r\n#b{withCommas(price.meso)} mesos#k`
 	if input ~= nil then
-		lines = `#b1 #t{input}##k\r\n` .. lines
+		lines = `#i{input}# #b1 #t{input}##k\r\n` .. lines
 	end
 	return lines
 end
