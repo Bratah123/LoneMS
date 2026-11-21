@@ -275,6 +275,7 @@ declare class User
     function canExchange(self, items: { [number]: number }): boolean
     function canHold(self, itemId: number, count: number?): boolean
     function cashItemIds(self): {number}
+    function cashItemSlots(self): {{itemId: number, tab: number, position: number, sn: string, count: number}}
     function changeAllianceName(self, name: string): string
     function changeBgm(self, path: string, startMs: number?): ()
     function changeGuildName(self, name: string): string
@@ -294,6 +295,7 @@ declare class User
     function dojangEntriesLeft(self, mode: string): number
     function dojangNextFloor(self): boolean
     function dojangUp(self): boolean
+    function dropCashItem(self, itemId: number, position: number, sn: string, count: number): never
     function enterDojang(self, mode: string): string?
     function enterMerchantUnionDock(self): string?
     function evolvePet(self, sn: string): boolean

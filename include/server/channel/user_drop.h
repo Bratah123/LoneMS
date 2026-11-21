@@ -15,6 +15,9 @@ class ChannelServer;
 void DropAfterSave(ChannelServer& server, user::User& user,
                    std::optional<game::item::ItemSlot> item, int32_t meso);
 
+void DropCashItem(ChannelServer& server, user::User& user, int32_t item_id,
+                  int32_t position, int64_t sn, int32_t count);
+
 }  // namespace lonems::server
 
 #endif  // LONEMS_SERVER_CHANNEL_USER_DROP_H_

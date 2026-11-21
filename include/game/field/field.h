@@ -505,7 +505,8 @@ class Field {
   std::optional<ObjectId> DropFromCharacter(std::optional<item::ItemSlot> item,
                                             int32_t meso, uint32_t character_id,
                                             int16_t x, int16_t y,
-                                            FieldClock::time_point now);
+                                            FieldClock::time_point now,
+                                            int64_t inventory_sn = 0);
   // A skill's item at (x, y) that only its owner sees and nobody picks up
   std::optional<ObjectId> SpawnSkillDrop(const user::User& owner,
                                          int32_t item_id, int32_t skill_id,

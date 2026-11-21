@@ -1692,9 +1692,10 @@ class User : public std::enable_shared_from_this<User> {
                               game::inventory::InventoryError>
   PlanPickUp(const game::item::ItemSlot& item) const;
   // Applies a PlanPickUp the field kept, then LP 58 and the unlock
-  void ApplyPickUp(const game::inventory::InventoryChange& change,
-                   const game::item::ItemSlot& item,
-                   bool excl_request_sent = true);
+  void ApplyPickUp(
+      const game::inventory::InventoryChange& change,
+      const game::item::ItemSlot& item, bool excl_request_sent = true,
+      std::span<const game::inventory::InventoryItem> restored = {});
   // False when the mesos do not fit, with nothing changed
   [[nodiscard]] bool PickUpMoney(int32_t amount, bool excl_request_sent = true);
   // Unlocks the client, with the LP 58 refusal line when one is given
@@ -1755,6 +1756,12 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] std::optional<std::string_view> CheckScriptItemUse(
       int16_t position, int32_t item_id,
       std::chrono::steady_clock::time_point now);
+  [[nodiscard]] const game::inventory::InventoryItem* FindBaggedCashItem(
+      game::inventory::InventoryType tab, int32_t position) const;
+  [[nodiscard]] std::expected<game::inventory::InventoryChange,
+                              std::string_view>
+  PlanCashItemDrop(int32_t item_id, int32_t position, int64_t sn,
+                   int32_t count) const;
   // CP 155 with to == 0, always answered. The items taken, or nullopt
   [[nodiscard]] std::optional<game::item::ItemSlot> TakeItemToDrop(
       const game::inventory::ChangeSlotPositionRequest& request,

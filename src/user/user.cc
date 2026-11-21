@@ -5974,10 +5974,11 @@ User::PlanPickUp(const game::item::ItemSlot& item) const {
   return builder.Finish(available_item_sns());
 }
 
-void User::ApplyPickUp(const game::inventory::InventoryChange& change,
-                       const game::item::ItemSlot& item,
-                       const bool excl_request_sent) {
-  ApplyInventoryChange(change, excl_request_sent, &item);
+void User::ApplyPickUp(
+    const game::inventory::InventoryChange& change,
+    const game::item::ItemSlot& item, const bool excl_request_sent,
+    const std::span<const game::inventory::InventoryItem> restored) {
+  ApplyInventoryChange(change, excl_request_sent, &item, restored);
   const int32_t item_id = game::item::Base(item).item_id;
   if (const auto* bundle = std::get_if<game::item::ItemSlotBundle>(&item)) {
     socket_->SendPacket(
@@ -6830,6 +6831,83 @@ void User::SetStopForceAtom(const game::stat::TemporaryStatEntry& entry,
   }
   temporary_stats_.SetStopForceAtom(atom);
   SetTemporaryStat(std::span(&entry, 1));
+}
+
+const game::inventory::InventoryItem* User::FindBaggedCashItem(
+    const InventoryType tab, const int32_t position) const {
+  if (tab < InventoryType::kEquip || tab > InventoryType::kCash) {
+    return nullptr;
+  }
+  const auto& inventory = character_data_->inventory(tab);
+  if (position < 1 || std::cmp_greater(position, inventory.slot_count())) {
+    return nullptr;
+  }
+  const auto* slot = inventory.Find(static_cast<int16_t>(position));
+  if (slot == nullptr || game::item::Base(slot->item).IsCashItem()) {
+    return slot;
+  }
+  const auto* item =
+      wz::ItemInfo::Get().GetItem(game::item::Base(slot->item).item_id);
+  return item != nullptr && item->cash() != 0 ? slot : nullptr;
+}
+
+std::expected<game::inventory::InventoryChange, std::string_view>
+User::PlanCashItemDrop(const int32_t item_id, const int32_t position,
+                       const int64_t sn, const int32_t count) const {
+  // SendChangeSlotPositionRequest 0x16A3360 checks CField+860 before a drop
+  constexpr int32_t kFieldOptDropLimit = 0x400000;
+  const auto tab = game::item::GetInventoryType(item_id);
+  if (!tab || !in_field() || dead() || field_->instance() != nullptr ||
+      (field_->field_template().field_limit() & kFieldOptDropLimit) != 0) {
+    return std::unexpected("You cannot drop a cash item here right now.");
+  }
+  const auto* slot = FindBaggedCashItem(*tab, position);
+  if (slot == nullptr || sn <= 0 || slot->sn != sn ||
+      game::item::Base(slot->item).item_id != item_id) {
+    return std::unexpected("That item is no longer in the selected slot.");
+  }
+  if (game::item::IsProtected(slot->item)) {
+    return std::unexpected("That item is sealed.");
+  }
+  const auto& base = game::item::Base(slot->item);
+  const auto& records = character_data_->records();
+  if (game::item::IsBagItem(item_id) &&
+      std::ranges::any_of(records.item_bags, [&](const auto& bag) {
+        return bag.bag_item_id == item_id &&
+               std::cmp_equal(bag.bag_index, base.bag_index) &&
+               bag.inventory_type == std::to_underlying(*tab);
+      })) {
+    return std::unexpected("An opened inventory bag cannot be transferred.");
+  }
+  const auto linked = [&](const auto& ring) {
+    return base.IsCashItem() && ring.sn == base.cash_item_sn;
+  };
+  if (game::item::IsSocketBlockedRing(item_id) ||
+      std::ranges::any_of(records.couple_records, linked) ||
+      std::ranges::any_of(records.friend_records, linked)) {
+    return std::unexpected("That relationship ring belongs to your character.");
+  }
+  const auto* pet = std::get_if<game::item::ItemSlotPet>(&slot->item);
+  if (pet != nullptr && pet->active_state != 0) {
+    return std::unexpected("Put your pet away before dropping it.");
+  }
+  if (item_id == remote_state_.active_effect_item ||
+      item_id == remote_state_.portable_chair_id ||
+      item_id == game::item::GetActiveNickItem(*character_data_) ||
+      item_id == GetCustomizeEffect(*character_data_).item_id) {
+    return std::unexpected("Stop using that item before dropping it.");
+  }
+  const auto* bundle = std::get_if<game::item::ItemSlotBundle>(&slot->item);
+  if (count != (bundle != nullptr ? bundle->number : 1)) {
+    return std::unexpected("The quantity in that slot has changed.");
+  }
+  const auto change =
+      game::inventory::PlanRemoveAt(*character_data_, *tab, slot->position,
+                                    item_id, count, util::NowUnixMillis());
+  if (!change) {
+    return std::unexpected("That item is no longer available to drop.");
+  }
+  return *change;
 }
 
 std::optional<game::item::ItemSlot> User::TakeItemToDrop(

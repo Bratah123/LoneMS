@@ -1,5 +1,7 @@
 --!strict
 
+local lucia = require("lib/lucia")
+
 local services = {}
 
 local function choose(speaker: Npc, prompt: string, choices: { string }): number
@@ -54,22 +56,6 @@ local function administrator(speaker: Npc, user: User)
 	else
 		unavailable(speaker)
 	end
-end
-
-local function lucia(speaker: Npc)
-	options(speaker, "What would you like to do?\r\n", {
-		"Make level 39- equipments",
-		"Make level 40-59 equipments",
-		"Make level 60-69 equipments",
-		"Make level 70-79 equipments",
-		"Make level 80-99 equipments",
-		"Make level 100+ equipments",
-		"Make Pearl Maple (level 30)",
-		"Make Onyx Maple (level 100)",
-		"Make Maple Saint (level 100)",
-		"Make Legend Maple scrolls",
-		"Trade for Experience",
-	})
 end
 
 local function conor(speaker: Npc)
@@ -186,22 +172,53 @@ local function agentW(speaker: Npc)
 	end
 end
 
+local function dropCashItem(speaker: Npc, user: User)
+	local items = user:cashItemSlots()
+	if #items == 0 then
+		speaker:sayOk("You have no cash items in your inventory to drop.")
+		return
+	end
+
+	local tabs = { "Equip", "Use", "Set-up", "Etc", "Cash" }
+	local pageSize = 15
+	local first = 1
+	while true do
+		local choices = {}
+		local last = math.min(first + pageSize - 1, #items)
+		for index = first, last do
+			local item = items[index]
+			table.insert(choices, `#i{item.itemId}##t{item.itemId}# x{item.count} ({tabs[item.tab]} slot {item.position})`)
+		end
+		if last < #items then
+			table.insert(choices, "Next page")
+		end
+		if first > 1 then
+			table.insert(choices, "Previous page")
+		end
+		local choice = speaker:askMenu("Which cash item would you like to drop?\r\n#b", choices)
+		local index = first + choice
+		if index <= last then
+			local item = items[index]
+			if speaker:askYesNo(`Drop #b#t{item.itemId}# x{item.count}#k from {tabs[item.tab]} slot {item.position}? Anyone here can pick it up.`) then
+				user:dropCashItem(item.itemId, item.position, item.sn, item.count)
+			end
+			return
+		elseif last < #items and index == last + 1 then
+			first = last + 1
+		else
+			first -= pageSize
+		end
+	end
+end
+
 function services.open(speaker: Npc, user: User)
 	local id = speaker.id
 	if id == 9000020 then
-		local choices = {}
-		for _, itemId in user:cashItemIds() do
-			table.insert(choices, `#i{itemId}##t{itemId}#`)
-		end
-		if #choices == 0 then
-			speaker:sayOk("You have no cash items to discard.")
-		else
-			options(speaker, "", choices)
-		end
+		dropCashItem(speaker, user)
 	elseif id == 9010000 then
 		administrator(speaker, user)
 	elseif id == 9010038 then
-		lucia(speaker)
+		lucia.open(speaker, user)
 	elseif id == 9010040 then
 		conor(speaker)
 	elseif id == 9201148 then

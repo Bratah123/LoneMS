@@ -4184,9 +4184,10 @@ size_t Field::DropRewards(const wz::MobTemplate& mob, const int16_t x,
 std::optional<ObjectId> Field::DropFromCharacter(
     std::optional<item::ItemSlot> item, const int32_t meso,
     const uint32_t character_id, const int16_t x, const int16_t y,
-    const FieldClock::time_point now) {
+    const FieldClock::time_point now, const int64_t inventory_sn) {
   Drop drop;
   drop.item = std::move(item);
+  drop.inventory_sn = inventory_sn;
   drop.meso = meso;
   drop.source_id = character_id;
   drop.pet_may_pick_up = false;
@@ -4197,7 +4198,7 @@ std::optional<ObjectId> Field::DropFromCharacter(
   drop.start_y = y;
   drop.created = now;
   drop.expires = now + constants::kDropExpireTime;
-  if (drop.item) {
+  if (drop.item && inventory_sn == 0) {
     const wz::ItemTemplate* source =
         wz::ItemInfo::Get().GetItem(item::Base(*drop.item).item_id);
     if (source != nullptr && item::IsErasedWhenDropped(*drop.item, *source)) {
@@ -4827,6 +4828,29 @@ std::optional<int32_t> Field::CollectDrop(
       return std::nullopt;
     }
     remove();
+    return std::nullopt;
+  }
+  if (drop.inventory_sn != 0) {
+    const int64_t expire = item::Base(*drop.item).date_expire;
+    if (expire != 0 && expire <= util::NowUnixMillis()) {
+      drop_pool_.Remove(id, DropLeaveType::kByTimeOut, 0, user_pool_);
+      if (by_user) {
+        user.RefusePickUp(DropPickUpMessageType::kUnavailable);
+      }
+      return std::nullopt;
+    }
+    const auto plan = inventory::PlanPlaceMany(user.character_data(),
+                                               std::span(&*drop.item, 1));
+    if (!plan) {
+      if (by_user) {
+        user.RefusePickUp(DropPickUpMessageType::kInventoryFull);
+      }
+      return std::nullopt;
+    }
+    const inventory::InventoryItem restored{.sn = drop.inventory_sn,
+                                            .item = *drop.item};
+    remove();
+    user.ApplyPickUp(*plan, restored.item, by_user, std::span(&restored, 1));
     return std::nullopt;
   }
   const int32_t item_id = item::Base(*drop.item).item_id;

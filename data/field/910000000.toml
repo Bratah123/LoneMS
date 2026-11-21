@@ -9,3 +9,9 @@ y = -266
 id = 9010003
 x = 1120
 y = -266
+
+# Lucia, the Maple Leaf exchanger, beside Ria
+[[npc]]
+id = 9010038
+x = 1018
+y = -266

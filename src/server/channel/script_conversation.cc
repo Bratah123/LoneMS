@@ -46,6 +46,7 @@
 #include "server/channel/mini_room/shop/entrusted_shop.h"
 #include "server/channel/npc_shop.h"
 #include "server/channel/trunk.h"
+#include "server/channel/user_drop.h"
 #include "user/direction_state.h"
 #include "user/user.h"
 #include "util/log.h"
@@ -231,6 +232,9 @@ std::string DescribeEndAction(const script::EndAction& action) {
   if (std::holds_alternative<script::RetreatVoyageAction>(action)) {
     return "retreatVoyage";
   }
+  if (const auto* drop = std::get_if<script::DropCashItemAction>(&action)) {
+    return std::format("dropCashItem({}, {})", drop->item_id, drop->position);
+  }
   return "unknown";
 }
 
@@ -306,6 +310,10 @@ void RunEndAction(ChannelServer& server, user::User& user,
       user.socket().SendPacket(net::packets::user::UserChatMsg(
           net::packets::user::ChatLogType::kSystem, *refusal));
     }
+  } else if (const auto* drop =
+                 std::get_if<script::DropCashItemAction>(&action)) {
+    DropCashItem(server, user, drop->item_id, drop->position, drop->sn,
+                 drop->count);
   } else if (std::holds_alternative<script::LeaveDojangAction>(action)) {
     game::field::LeaveDojang(user);
   } else if (std::holds_alternative<script::DojangNextFloorAction>(action)) {

@@ -93,12 +93,19 @@ struct DojangNextFloorAction {};
 struct StartMerchantUnionVoyageAction {};
 struct RetreatVoyageAction {};
 
+struct DropCashItemAction {
+  int32_t item_id;
+  int32_t position;
+  int64_t sn;
+  int32_t count;
+};
+
 using EndAction =
     std::variant<WarpAction, OpenShopAction, OpenTrunkAction,
                  OpenStoreBankAction, OpenGachaponAction, NpcTalkAction,
                  EventStartAction, EnterDojangAction, LeaveDojangAction,
                  DojangNextFloorAction, StartMerchantUnionVoyageAction,
-                 RetreatVoyageAction>;
+                 RetreatVoyageAction, DropCashItemAction>;
 
 using ConversationSink = std::move_only_function<void(const net::OutPacket&)>;
 struct ConversationEnd {

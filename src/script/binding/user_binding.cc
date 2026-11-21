@@ -78,13 +78,16 @@ const CharacterStat& Stat(const User& self, const ScriptArgs& args) {
   return ResolveUser(self, args.state()).character_data().character_stat();
 }
 
-int64_t CheckPetSn(const ScriptArgs& args, const int index) {
+int64_t CheckItemSn(const ScriptArgs& args, const int index) {
   const std::string_view text = args.CheckString(index);
+  if (text.size() > std::numeric_limits<int64_t>::digits10 + 1U) {
+    luaL_argerror(args.state(), index + 1, "invalid item serial number");
+  }
   int64_t sn = 0;
   const auto [end, error] =
       std::from_chars(text.data(), text.data() + text.size(), sn);
   if (error != std::errc{} || end != text.data() + text.size()) {
-    luaL_argerror(args.state(), index + 1, "pet is not an SN");
+    luaL_argerror(args.state(), index + 1, "invalid item serial number");
   }
   return sn;
 }
@@ -784,29 +787,70 @@ LONEMS_SCRIPT_METHOD(User, setDressUpInfo,
   return args.Return(true);
 }
 
-LONEMS_SCRIPT_METHOD(User, cashItemIds, "(self) -> {number}") {
-  lua_State* state = args.state();
-  const auto& data = ResolveUser(self, state).character_data();
+namespace {
+
+template <typename Push>
+int PushCashItems(lua_State* state, const user::User& user, const Push& push) {
   lua_createtable(state, 0, 0);
   int index = 1;
   for (const InventoryType type :
        {InventoryType::kEquip, InventoryType::kConsume, InventoryType::kInstall,
         InventoryType::kEtc, InventoryType::kCash}) {
-    const Inventory& inventory = data.inventory(type);
-    inventory.ForEachItem([&](const InventoryItem& slot) {
-      if (slot.position <= 0 ||
-          std::cmp_greater(slot.position, inventory.slot_count())) {
-        return;
-      }
-      const auto& base = game::item::Base(slot.item);
-      const auto* item = wz::ItemInfo::Get().GetItem(base.item_id);
-      if (base.IsCashItem() || (item != nullptr && item->cash() != 0)) {
-        lua_pushinteger(state, base.item_id);
+    const int32_t end = user.character_data().inventory(type).slot_count();
+    for (int32_t position = 1; position <= end; ++position) {
+      if (const InventoryItem* slot = user.FindBaggedCashItem(type, position)) {
+        push(*slot, type);
         lua_rawseti(state, -2, index++);
       }
-    });
+    }
   }
   return 1;
+}
+
+}  // namespace
+
+LONEMS_SCRIPT_METHOD(User, cashItemIds, "(self) -> {number}") {
+  lua_State* state = args.state();
+  return PushCashItems(state, ResolveUser(self, state),
+                       [state](const InventoryItem& slot, InventoryType) {
+                         lua_pushinteger(state,
+                                         game::item::Base(slot.item).item_id);
+                       });
+}
+
+LONEMS_SCRIPT_METHOD(User, cashItemSlots,
+                     "(self) -> {{itemId: number, tab: number, position: "
+                     "number, sn: string, count: number}}") {
+  lua_State* state = args.state();
+  return PushCashItems(
+      state, ResolveUser(self, state),
+      [state](const InventoryItem& slot, const InventoryType tab) {
+        lua_createtable(state, 0, 5);
+        lua_pushinteger(state, game::item::Base(slot.item).item_id);
+        lua_setfield(state, -2, "itemId");
+        lua_pushinteger(state, std::to_underlying(tab));
+        lua_setfield(state, -2, "tab");
+        lua_pushinteger(state, slot.position);
+        lua_setfield(state, -2, "position");
+        const auto sn = std::to_string(slot.sn);
+        lua_pushlstring(state, sn.data(), sn.size());
+        lua_setfield(state, -2, "sn");
+        const auto* bundle =
+            std::get_if<game::item::ItemSlotBundle>(&slot.item);
+        lua_pushinteger(state, bundle != nullptr ? bundle->number : 1);
+        lua_setfield(state, -2, "count");
+      });
+}
+
+LONEMS_SCRIPT_METHOD(User, dropCashItem,
+                     "(self, itemId: number, position: number, sn: string, "
+                     "count: number) -> never") {
+  static_cast<void>(ResolveUser(self, args.state()));
+  return ScriptEngine::From(args.state())
+      .End(args.state(), DropCashItemAction{.item_id = args.CheckInt(1),
+                                            .position = args.CheckInt(2),
+                                            .sn = CheckItemSn(args, 3),
+                                            .count = args.CheckInt(4)});
 }
 
 LONEMS_SCRIPT_METHOD(User, pets,
@@ -960,12 +1004,12 @@ LONEMS_SCRIPT_METHOD(User, setZeroSubLook,
 LONEMS_SCRIPT_METHOD(User, revivePet,
                      "(self, sn: string, lifeItemId: number) -> boolean") {
   return args.Return(ResolveUser(self, args.state())
-                         .RevivePet(CheckPetSn(args, 1), args.CheckInt(2)));
+                         .RevivePet(CheckItemSn(args, 1), args.CheckInt(2)));
 }
 
 LONEMS_SCRIPT_METHOD(User, evolvePet, "(self, sn: string) -> boolean") {
   return args.Return(
-      ResolveUser(self, args.state()).EvolvePet(CheckPetSn(args, 1)));
+      ResolveUser(self, args.state()).EvolvePet(CheckItemSn(args, 1)));
 }
 
 LONEMS_SCRIPT_METHOD(User, gainPetTameness,

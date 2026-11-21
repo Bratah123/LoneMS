@@ -78,6 +78,7 @@ struct Drop {
   ObjectId id = 0;
   // The item, or nullopt for mesos
   std::optional<item::ItemSlot> item;
+  int64_t inventory_sn = 0;
   int32_t meso = 0;
   int32_t period_minutes = 0;
   uint32_t owner_id = 0;
