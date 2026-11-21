@@ -68,6 +68,7 @@
 #include "world/friends/friend_service.h"
 #include "world/guild/guild_service.h"
 #include "world/party/party_service.h"
+#include "world/tower_rank/tower_rank.h"
 #include "world/world.h"
 #include "wz/game_data.h"
 
@@ -149,18 +150,9 @@ int Run() {
   util::LogInfo("Changeable mob rows: {} from {}.", changeable_mobs.row_count,
                 changeable_mob_path.generic_string());
 
-  const std::filesystem::path voyage_path =
-      lonems::game::field::VoyageDataPathFromEnvironment();
-  const lonems::game::field::VoyageLoadResult voyages =
-      lonems::game::field::VoyageData::Load(voyage_path);
-  for (const std::string& error : voyages.errors) {
-    util::LogError("[Voyage] {}", error);
+  if (lonems::game::field::VoyageData::Get() == nullptr) {
+    throw std::runtime_error("voyage routes failed their WZ checks");
   }
-  if (!voyages.errors.empty()) {
-    throw std::runtime_error("voyage routes failed to load");
-  }
-  util::LogInfo("Voyage routes: {} from {}.", voyages.route_count,
-                voyage_path.generic_string());
 
   script::ScriptLibrary script_library(
       script::ScriptLibrary::RootFromEnvironment());
@@ -284,6 +276,11 @@ int Run() {
     static_cast<void>(guilds.Add(game_pool.Next(), database,
                                  std::to_underlying(world.world_id())));
   }
+  world::tower_rank::TowerRankServices tower_rank;
+  for (const world::World& world : worlds) {
+    tower_rank.Add(game_pool.Next(), database,
+                   std::to_underlying(world.world_id()));
+  }
   world::friends::FriendServices friends;
   for (const world::World& world : worlds) {
     static_cast<void>(friends.Add(game_pool.Next(), database,
@@ -315,6 +312,7 @@ int Run() {
                                    migrations, parties);
   login_server.set_guild_services(guilds);
   login_server.set_dojang_services(dojang);
+  login_server.set_tower_rank_services(tower_rank);
   login_server.set_friend_services(friends);
   login_server.Start();
 
@@ -330,6 +328,8 @@ int Run() {
       channel_servers.back()->set_gachapon_library(gachapon_library);
       channel_servers.back()->set_dojang_service(
           *dojang.Find(std::to_underlying(world.world_id())));
+      channel_servers.back()->set_tower_rank_service(
+          *tower_rank.Find(std::to_underlying(world.world_id())));
       channel_servers.back()->set_reward_library(reward_library);
       channel_servers.back()->set_field_data_library(field_data_library);
       channel_servers.back()->set_cash_shop_library(cash_shop_library);
@@ -386,6 +386,7 @@ int Run() {
   parties.Start();
   guilds.Start();
   dojang.Start();
+  tower_rank.Start();
   friends.Start();
   database.Start();
   password_hasher.Start();
@@ -417,6 +418,7 @@ int Run() {
 
   do {
     dojang.Drain();
+    tower_rank.Drain();
     parties.Drain();
     guilds.Drain();
     friends.Drain();
@@ -425,6 +427,7 @@ int Run() {
     database.WaitUntilIdle();
     game_pool.Fence();
     dojang.Drain();
+    tower_rank.Drain();
     parties.Drain();
     guilds.Drain();
     friends.Drain();

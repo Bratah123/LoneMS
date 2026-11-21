@@ -25,14 +25,16 @@
 #include "game/character/level.h"
 #include "game/character/new_character.h"
 #include "game/character/timed_record.h"
-#include "game/constants/android_constants.h"
-#include "game/constants/boss_entry_constants.h"
+#include "game/constants/boss/boss_entry_constants.h"
+#include "game/constants/companion/android_constants.h"
+#include "game/constants/script/script_constants.h"
 #include "game/evolving/evolving_system.h"
 #include "game/field/dojang/dojang.h"
 #include "game/field/field.h"
 #include "game/field/field_instance.h"
 #include "game/field/field_state.h"
 #include "game/field/mirror_dungeon/mirror_dungeon.h"
+#include "game/field/the_seed/the_seed.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/item_slot.h"
@@ -46,6 +48,8 @@
 #include "game/skill/zero/zero.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
+#include "net/client_socket.h"
+#include "net/packets/user/user_packet.h"
 #include "script/binding/binding.h"
 #include "script/binding/field.h"
 #include "script/binding/item.h"
@@ -466,6 +470,23 @@ LONEMS_SCRIPT_METHOD(User, openUI, "(self, uiType: number) -> boolean") {
       ResolveUser(self, args.state()).OpenUI(static_cast<uint16_t>(ui_type)));
 }
 
+// LP 186 to this user: a FloatNotice portrait and a line
+LONEMS_SCRIPT_METHOD(User, weatherNotice,
+                     "(self, text: string, type: number, ms: number) -> ()") {
+  const std::string_view text = args.CheckString(1);
+  const int32_t type = args.CheckInt(2);
+  const int64_t ms = args.CheckInt64(3);
+  if (text.size() > game::constants::kMaxScriptMessageLength) {
+    luaL_argerror(args.state(), 2, "text is too long");
+  }
+  if (type < 0 || ms < 0) {
+    luaL_argerror(args.state(), 3, "type and ms must not be negative");
+  }
+  game::field::SendTheSeedNotice(ResolveUser(self, args.state()), text, type,
+                                 std::chrono::milliseconds(ms));
+  return ScriptArgs::Return();
+}
+
 LONEMS_SCRIPT_METHOD(User, setJob, "(self, job: number) -> boolean") {
   const int32_t job = args.CheckInt(1);
   if (!std::in_range<int16_t>(job)) {
@@ -749,7 +770,7 @@ game::character::TimedRecordPeriod CheckScriptTimedRecordPeriod(
   luaL_argerror(args.state(), args.stack_index(index), "expected day or week");
 }
 
-}
+}  // namespace
 
 LONEMS_SCRIPT_METHOD(User, timedRecord,
                      "(self, key: string, period: \"day\" | \"week\") -> "
@@ -1180,6 +1201,30 @@ LONEMS_SCRIPT_METHOD(User, warp,
     warp.portal = portal;
   }
   return ScriptEngine::From(args.state()).End(args.state(), std::move(warp));
+}
+
+// LP 579 to a portal of the user's own field, with no SetField
+LONEMS_SCRIPT_METHOD(User, teleport, "(self, portal: string) -> boolean") {
+  user::User& user = ResolveUser(self, args.state());
+  const std::string_view name = args.CheckString(1);
+  const game::field::Field* field = user.field();
+  const wz::Portal* portal = field != nullptr
+                                 ? field->field_template().GetPortalByName(name)
+                                 : nullptr;
+  if (portal == nullptr || user.dead() || !std::in_range<int16_t>(portal->x) ||
+      !std::in_range<int16_t>(portal->y)) {
+    return args.Return(false);
+  }
+  const auto x = static_cast<int16_t>(portal->x);
+  const auto y = static_cast<int16_t>(portal->y);
+  user.OnMove({.x = x,
+               .y = y,
+               .foothold = 0,
+               .move_action = user.position().move_action});
+  user.socket().SendPacket(net::packets::user::UserTeleportByCalling(
+      false, net::packets::user::TeleportCallingType::kNoEcho,
+      user.character_id(), x, y));
+  return args.Return(true);
 }
 
 LONEMS_SCRIPT_PROPERTY(User, guildId, "number") {

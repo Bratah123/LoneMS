@@ -1,11 +1,14 @@
 #ifndef LONEMS_NET_PACKETS_FIELD_MOB_POOL_PACKET_H_
 #define LONEMS_NET_PACKETS_FIELD_MOB_POOL_PACKET_H_
 
+#include <chrono>
 #include <cstdint>
 #include <span>
+#include <string_view>
 #include <utility>
 
 #include "game/field/move_path.h"
+#include "game/mob/escort.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_teleport.h"
 #include "net/packet.h"
@@ -151,6 +154,31 @@ struct MobMoveInfo {
 [[nodiscard]] OutPacket MobOnekillDamage(uint32_t object_id);
 [[nodiscard]] OutPacket MobLtrbDamageSkill(uint32_t object_id, int32_t skill,
                                            int32_t level);
+
+// CMob::OnEscortFullPath 0xAB4A30. An arrived escort sends an empty path
+[[nodiscard]] OutPacket MobRequestResultEscortInfo(
+    const game::mob::Mob& mob, const game::mob::Escort& escort,
+    game::mob::EscortClock::time_point now);
+
+// CMob::OnEscortStopEndPermmision 0xAA9060
+[[nodiscard]] OutPacket MobEscortStopEndPermmision(uint32_t object_id);
+
+// One CMob::OnEscortStopSay 0xAE1D90 line. An empty say draws nothing
+struct MobEscortStopSayInfo {
+  std::chrono::milliseconds time{};
+  int32_t chat_balloon = 0;
+  bool no_balloon = false;
+  std::string_view say;
+  int32_t act = game::mob::kNoEscortSayAct;
+};
+
+// CMob::OnEscortStopSay 0xAE1D90, which every client of the field handles
+[[nodiscard]] OutPacket MobEscortStopSay(uint32_t object_id,
+                                         const MobEscortStopSayInfo& line);
+
+// CMob::OnEscortReturnBefore 0xAC7850: on node dest_index - 1, toward it
+[[nodiscard]] OutPacket MobEscortReturnBefore(uint32_t object_id,
+                                              int32_t dest_index);
 
 }  // namespace lonems::net::packets::mob_pool
 

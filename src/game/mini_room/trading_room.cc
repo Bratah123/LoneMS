@@ -11,8 +11,8 @@
 #include <vector>
 
 #include "game/character/character_data.h"
-#include "game/constants/level_constants.h"
-#include "game/constants/mini_room_constants.h"
+#include "game/constants/character/level_constants.h"
+#include "game/constants/social/mini_room_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/mini_room_pool.h"
 #include "game/inventory/inventory.h"

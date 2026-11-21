@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-#include "game/constants/open_gate_constants.h"
+#include "game/constants/field/open_gate_constants.h"
 #include "game/field/field_state.h"
 #include "game/field/pool/user_pool.h"
 #include "net/packets/field/open_gate_packet.h"

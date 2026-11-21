@@ -20,8 +20,8 @@
 #include <utility>
 #include <vector>
 
+#include "game/constants/item/reward_constants.h"
 #include "game/constants/job/phantom_constants.h"
-#include "game/constants/reward_constants.h"
 #include "game/item/item.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
@@ -177,7 +177,8 @@ class FileLoader {
   std::vector<RewardLoadError>& errors_;
 };
 
-constexpr std::array<std::string_view, 3> kMobKeys = {"id", "meso", "entries"};
+constexpr std::array<std::string_view, 4> kMobKeys = {"id", "meso", "entries",
+                                                      "global"};
 constexpr std::array<std::string_view, 3> kMesoKeys = {"min", "max", "prob"};
 constexpr std::array<std::string_view, 6> kEntryKeys = {
     "item", "min", "max", "prob", "quest", "period"};
@@ -271,9 +272,17 @@ void LoadMob(FileLoader& loader, const toml::table& table,
   MobReward mob{.mob_id = 0,
                 .meso = std::nullopt,
                 .first_entry = static_cast<uint32_t>(entries.size()),
-                .entry_count = 0};
+                .entry_count = 0,
+                .global = true};
   if (const toml::node* meso = table.get("meso")) {
     mob.meso = LoadMeso(loader, *meso);
+  }
+  if (const toml::node* global = table.get("global")) {
+    if (const std::optional<bool> value = global->value_exact<bool>()) {
+      mob.global = *value;
+    } else {
+      loader.Error(*global, "global", "must be true or false");
+    }
   }
   if (const toml::node* node = table.get("entries")) {
     const toml::array* rows = node->as_array();
@@ -451,6 +460,9 @@ void Roll(const RewardInfo& info, const wz::MobTemplate& mob,
       RollEntry({.item_id = reward.items[index], .prob = reward.prob}, rates,
                 mob, active_quests, rng, out);
     }
+  }
+  if (table != nullptr && !table->global) {
+    return;
   }
   for (const GlobalReward& global : info.globals()) {
     if (mob.level() >= global.min_level && mob.level() <= global.max_level) {

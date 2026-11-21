@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "game/character/character_data.h"
+#include "game/mob/mob_skill.h"
 #include "game/skill/skill_level.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/temporary_stat.h"
@@ -150,6 +151,8 @@ std::string_view SkillEventName(const SkillEvent event) {
       return "kMobBurnTick";
     case SkillEvent::kMoved:
       return "kMoved";
+    case SkillEvent::kDiseaseEnded:
+      return "kDiseaseEnded";
     case SkillEvent::kCount:
       break;
   }
@@ -601,7 +604,8 @@ bool FreezeSkillEvents() {
   fix_level_skills.clear();
   for (const int32_t skill_id : skills) {
     const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(skill_id);
-    if (entry != nullptr && entry->fix_level() > 0) {
+    if (entry != nullptr &&
+        (entry->fix_level() > 0 || IsEquipmentSkill(skill_id))) {
       fix_level_skills.push_back(skill_id);
     }
   }
@@ -707,6 +711,10 @@ TemporaryStatEndWatch::TemporaryStatEndWatch(
     const SkillEventSubscriptions& subscriptions,
     const stat::TemporaryStats& temporary)
     : hooks_(subscriptions.Get(SkillEvent::kTemporaryStatEnded)) {
+  if (!subscriptions.Get(SkillEvent::kDiseaseEnded).empty()) {
+    disease_count_ = static_cast<size_t>(
+        std::ranges::count_if(temporary.entries(), mob::IsMobDiseaseEntry));
+  }
   for (const uint16_t hook : hooks_.hooks()) {
     const int32_t skill_id = SkillEventHookSkill(hook);
     for (const stat::TemporaryStatEntry& entry : temporary.entries()) {
@@ -725,6 +733,18 @@ TemporaryStatEndWatch::TemporaryStatEndWatch(
 
 void TemporaryStatEndWatch::Fire(user::User& user,
                                  const TemporaryStatEndReason reason) const {
+  FireReasonsEnded(user, reason);
+  if (disease_count_ > 0 &&
+      std::cmp_less(std::ranges::count_if(user.temporary_stats().entries(),
+                                          mob::IsMobDiseaseEntry),
+                    disease_count_)) {
+    SkillEventData data;
+    RunSkillEvents(user, SkillEvent::kDiseaseEnded, data);
+  }
+}
+
+void TemporaryStatEndWatch::FireReasonsEnded(
+    user::User& user, const TemporaryStatEndReason reason) const {
   if (entry_count_ == 0) {
     return;
   }

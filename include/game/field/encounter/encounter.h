@@ -10,7 +10,7 @@
 #include <string_view>
 #include <variant>
 
-#include "game/constants/mob_skill_constants.h"
+#include "game/constants/mob/mob_skill_constants.h"
 #include "game/field/field_config.h"
 #include "game/field/object_slots.h"
 #include "game/mob/mob.h"

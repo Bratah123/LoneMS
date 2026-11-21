@@ -8,7 +8,7 @@
 #include "game/android/android.h"
 #include "game/android/android_info.h"
 #include "game/companion/companion.h"
-#include "game/constants/android_constants.h"
+#include "game/constants/companion/android_constants.h"
 #include "net/packet.h"
 
 namespace lonems::net::packets::android {

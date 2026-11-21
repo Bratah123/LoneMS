@@ -345,8 +345,14 @@ void RunEndAction(ChannelServer& server, user::User& user,
     StartNpcConversation(server, user, talk->npc_template_id);
   } else if (const auto* event =
                  std::get_if<script::EventStartAction>(&action)) {
+    EventStartOptions options;
+    if (event->stage > 0) {
+      options.stage = event->stage;
+    }
+    options.practice = event->practice;
+    options.entry_item_id = event->entry_item_id;
     std::ignore = StartEvent(server, user, event->name, event->field_id,
-                             event->with_party);
+                             event->with_party, options);
   } else if (const auto* enter =
                  std::get_if<script::EnterDojangAction>(&action)) {
     if (const auto refusal = game::field::EnterDojang(server.field_manager(),
@@ -791,7 +797,8 @@ bool StartEvent(ChannelServer& server, user::User& user,
         .mob_level = admission ? admission->mob_level
                                : user.character_data().character_stat().level,
         .charge_daily = with_party && !options.ignore_daily,
-        .options = {}};
+        .options = {},
+        .practice = options.practice};
     if (const PreparedPartyQuestEntry* prepared = options.prepared) {
       config.party_quest_start.options.assign(prepared->options.begin(),
                                               prepared->options.end());
@@ -832,8 +839,12 @@ bool StartEvent(ChannelServer& server, user::User& user,
       return false;
     }
   }
+  constexpr int32_t kEventTicketCount = 1;
   const std::optional<game::field::InstanceEntryItem> entry_item =
-      config.entry_item;
+      options.entry_item_id != 0
+          ? std::optional(game::field::InstanceEntryItem{
+                .item_id = options.entry_item_id, .count = kEventTicketCount})
+          : config.entry_item;
   if (entry_item && !LeaderHoldsEventEntryItem(user, *entry_item)) {
     util::LogInfo("[Script] event {} refused for {}: no {} x{} to enter", name,
                   ConversationOwner(user), entry_item->item_id,
@@ -1172,6 +1183,29 @@ bool RunItemScript(ChannelServer& server, user::User& user,
       util::LogInfo(
           "[Script] item {} has no script, add scripts/item/{}.luau ({})",
           item_id, item->spec_script(), ConversationOwner(user));
+    }
+    return false;
+  }
+  FinishScriptStep(server, user, *started);
+  return true;
+}
+
+bool RunLotteryItemScript(ChannelServer& server, user::User& user,
+                          const int16_t position, const int32_t item_id) {
+  if (HasOpenConversation(server, user)) {
+    return false;
+  }
+  user.clear_conversation();
+  const std::string name = std::format("lottery_{}", item_id);
+  script::ConversationStart start =
+      MakeScriptStart(server, script::ScriptType::kItem, name, user);
+  start.item = script::Item{.item_id = item_id, .position = position};
+  const auto started = StartTrackedScript(server, std::move(start));
+  if (!started) {
+    if (started.error() == script::StartError::kScriptNotFound) {
+      util::LogInfo(
+          "[Script] box {} has no table, add scripts/item/{}.luau ({})",
+          item_id, name, ConversationOwner(user));
     }
     return false;
   }

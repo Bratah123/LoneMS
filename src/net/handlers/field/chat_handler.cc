@@ -7,8 +7,8 @@
 
 #include "command/command.h"
 #include "game/chat/chat.h"
-#include "game/constants/friend_constants.h"
-#include "game/constants/guild_constants.h"
+#include "game/constants/social/friend_constants.h"
+#include "game/constants/social/guild_constants.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "net/packets/field/field_packet.h"

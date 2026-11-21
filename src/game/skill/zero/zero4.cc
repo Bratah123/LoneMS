@@ -10,7 +10,7 @@
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
 #include "game/combat/grenade.h"
-#include "game/constants/skill_constants.h"
+#include "game/constants/skill/skill_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/affected_area_pool.h"
 #include "game/mob/mob.h"

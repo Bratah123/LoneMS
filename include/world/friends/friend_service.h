@@ -18,7 +18,7 @@
 
 #include "db/database.h"
 #include "db/friend_repository.h"
-#include "game/constants/friend_constants.h"
+#include "game/constants/social/friend_constants.h"
 #include "net/packet.h"
 #include "net/packets/field/field_packet.h"
 #include "world/friends/friend.h"
@@ -102,6 +102,9 @@ class FriendService {
   // Chat socket CNP 20: the speaker's online friends on a channel
   void GetFriendChatRecipients(uint32_t character_id,
                                std::function<void(FriendChatRecipients)> reply);
+  // Empty ids when the list is not loaded. False when the request was dropped
+  [[nodiscard]] bool GetFriendIds(uint32_t character_id,
+                                  std::function<void(FriendIds)> reply);
   // LP 375 for the recipients the chat socket missed
   void SendFriendChat(uint32_t character_id, FriendChatRecipients ids,
                       std::string text);

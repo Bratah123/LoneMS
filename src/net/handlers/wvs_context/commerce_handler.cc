@@ -3,7 +3,7 @@
 #include <string_view>
 
 #include "game/commerce/commerce.h"
-#include "game/constants/commerce_constants.h"
+#include "game/constants/instance/commerce_constants.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "net/packets/wvs_context/commerce_packet.h"

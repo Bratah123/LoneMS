@@ -9,7 +9,7 @@
 
 #include "db/connection.h"
 #include "db/statements.h"
-#include "game/constants/trunk_constants.h"
+#include "game/constants/item/trunk_constants.h"
 
 namespace lonems::db {
 

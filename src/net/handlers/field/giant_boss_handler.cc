@@ -1,4 +1,4 @@
-#include "game/constants/giant_boss_constants.h"
+#include "game/constants/boss/giant_boss_constants.h"
 #include "game/field/encounter/gollux/gollux.h"
 #include "game/field/field.h"
 #include "net/packet.h"

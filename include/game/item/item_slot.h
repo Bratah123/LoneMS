@@ -10,7 +10,7 @@
 #include <variant>
 
 #include "game/android/android_info.h"
-#include "game/constants/pet_constants.h"
+#include "game/constants/companion/pet_constants.h"
 #include "net/packet.h"
 
 namespace lonems::game::item {

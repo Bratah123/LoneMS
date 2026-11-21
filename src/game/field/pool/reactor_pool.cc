@@ -12,6 +12,7 @@
 #include <span>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "game/field/field_config.h"
 #include "game/field/object_slots.h"
@@ -518,15 +519,20 @@ bool ReactorPool::SetState(const ObjectId object_id, const int32_t state,
   return true;
 }
 
-void ReactorPool::Shuffle(util::Rng& rng) {
+void ReactorPool::Shuffle(util::Rng& rng, const std::string_view name) {
   positions_.resize(placements_.size());
+  std::vector<uint32_t> shuffled;
+  shuffled.reserve(placements_.size());
   for (uint32_t index = 0; index < positions_.size(); ++index) {
     positions_[index] = index;
+    if (name.empty() || placements_[index].name == name) {
+      shuffled.push_back(index);
+    }
   }
-  for (size_t index = positions_.size(); index > 1; --index) {
+  for (size_t index = shuffled.size(); index > 1; --index) {
     const auto other =
         static_cast<size_t>(rng.NextInt(0, static_cast<int32_t>(index) - 1));
-    std::swap(positions_[index - 1], positions_[other]);
+    std::swap(positions_[shuffled[index - 1]], positions_[shuffled[other]]);
   }
   for (Reactor& reactor : reactors_.objects()) {
     if (reactor.spawn_index == kScriptedReactor) {

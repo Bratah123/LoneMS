@@ -13,8 +13,8 @@
 
 #include "db/character_repository.h"
 #include "game/character/character_data.h"
-#include "game/constants/level_constants.h"
-#include "game/constants/trunk_constants.h"
+#include "game/constants/character/level_constants.h"
+#include "game/constants/item/trunk_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/item.h"

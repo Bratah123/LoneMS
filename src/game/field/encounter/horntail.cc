@@ -8,7 +8,7 @@
 #include <string_view>
 #include <utility>
 
-#include "game/constants/boss_constants.h"
+#include "game/constants/boss/boss_constants.h"
 #include "game/field/encounter/encounter.h"
 #include "game/field/encounter/encounter_util.h"
 #include "game/field/encounter/hp_sink.h"
@@ -329,9 +329,8 @@ class HorntailEncounter final : public Encounter {
     if (summoner == nullptr || summoner->revives().size() != 1 ||
         wz::MobInfo::Get().GetMobTemplate(summoner->revives().front()) ==
             nullptr) {
-      FailStart(context,
-                std::format("head summoner {} needs one Mob.wz revive",
-                            room.head_summoner));
+      FailStart(context, std::format("head summoner {} needs one Mob.wz revive",
+                                     room.head_summoner));
       return false;
     }
     room.head = summoner->revives().front();
@@ -589,9 +588,9 @@ class HorntailEncounter final : public Encounter {
   HpSink sink_{HpSinkPolicy::kSyncFromParts};
 };
 
-}
+}  // namespace
 
 LONEMS_ENCOUNTER(HorntailEncounter, kNormalHorntailTrialOne,
                  kChaosHorntailTrialOne, kEasyHorntailTrialOne);
 
-}
+}  // namespace lonems::game::field

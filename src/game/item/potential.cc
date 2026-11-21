@@ -9,8 +9,8 @@
 #include <utility>
 
 #include "game/character/new_character.h"
-#include "game/constants/cube_constants.h"
-#include "game/constants/enchant_constants.h"
+#include "game/constants/item/cube_constants.h"
+#include "game/constants/item/enchant_constants.h"
 #include "game/item/body_part.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"

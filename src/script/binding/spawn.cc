@@ -13,11 +13,11 @@
 #include <string_view>
 #include <utility>
 
-#include "game/constants/boss_constants.h"
+#include "game/constants/boss/boss_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_config.h"
-#include "game/field/pool/debuff_obj_pool.h"
 #include "game/field/object_slots.h"
+#include "game/field/pool/debuff_obj_pool.h"
 #include "net/packets/field/field_packet.h"
 #include "script/binding/binding.h"
 #include "util/time.h"

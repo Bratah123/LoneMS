@@ -13,7 +13,7 @@
 #include "game/combat/calc_damage/calc_damage.h"
 #include "game/combat/calc_damage/calc_damage_mob.h"
 #include "game/combat/calc_damage/calc_damage_pvm.h"
-#include "game/constants/skill_constants.h"
+#include "game/constants/skill/skill_constants.h"
 #include "game/item/body_part.h"
 #include "game/job/job.h"
 #include "game/skill/skill.h"

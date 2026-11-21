@@ -11,7 +11,7 @@
 #include <string_view>
 #include <vector>
 
-#include "game/constants/boss_constants.h"
+#include "game/constants/boss/boss_constants.h"
 #include "game/shop/shop.h"
 #include "script/binding/binding.h"
 #include "script/script_type.h"

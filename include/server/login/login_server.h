@@ -21,6 +21,7 @@
 #include "world/friends/friend_service.h"
 #include "world/guild/guild_service.h"
 #include "world/party/party_service.h"
+#include "world/tower_rank/tower_rank.h"
 #include "world/world.h"
 
 namespace lonems::server {
@@ -54,6 +55,13 @@ class LoginServer : public net::PacketHandler {
   [[nodiscard]] world::dojang::DojangRankingService* FindDojangService(
       uint8_t world_id) const {
     return dojang_ == nullptr ? nullptr : dojang_->Find(world_id);
+  }
+  void set_tower_rank_services(world::tower_rank::TowerRankServices& services) {
+    tower_rank_ = &services;
+  }
+  [[nodiscard]] world::tower_rank::TowerRankService* FindTowerRankService(
+      uint8_t world_id) const {
+    return tower_rank_ == nullptr ? nullptr : tower_rank_->Find(world_id);
   }
   // Before Start. Without it a deleted character stays in its guild
   void set_guild_services(world::guild::GuildServices& guilds) {
@@ -91,6 +99,7 @@ class LoginServer : public net::PacketHandler {
   MigrationRegistry& migrations_;
   world::party::PartyServices& parties_;
   world::dojang::DojangRankingServices* dojang_ = nullptr;
+  world::tower_rank::TowerRankServices* tower_rank_ = nullptr;
   world::guild::GuildServices* guilds_ = nullptr;
   world::friends::FriendServices* friends_ = nullptr;
   ClientTable<LoginClient> clients_;

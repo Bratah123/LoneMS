@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <optional>
 
-#include "game/constants/boss_constants.h"
+#include "game/constants/boss/boss_constants.h"
 
 namespace lonems::game::field {
 
@@ -25,7 +25,7 @@ struct DamageLedgerTotal {
   return candidate.character_id < best.character_id;
 }
 
-}
+}  // namespace
 
 void DamageLedger::Add(const uint32_t character_id, const int64_t amount,
                        const DamageLedgerClock::time_point now) {
@@ -55,8 +55,8 @@ std::optional<uint32_t> DamageLedger::Top(
       ++index;
     }
     if (index == total_count) {
-      totals[total_count++] = DamageLedgerTotal{
-          .character_id = hit.character_id, .sum = 0};
+      totals[total_count++] =
+          DamageLedgerTotal{.character_id = hit.character_id, .sum = 0};
     }
     totals[index].sum += hit.amount;
   }
@@ -89,4 +89,4 @@ void DamageLedger::Clear() {
   size_ = 0;
 }
 
-}
+}  // namespace lonems::game::field

@@ -1,0 +1,70 @@
+# Mob drops: the Tower of Oz floors 1F-14F (992001000-992014002). These
+# templates live only in the tower. prob is in millionths (1000000 always
+# drops). Tower mobs drop no meso, so every row sets a zero meso chance. Only
+# the 3F turtles drop a floor item: the eggs the duel floor counts, a stack
+# per kill (no v162 rate exists, the counts are server chosen)
+
+# 1F, 992001000
+[[mob]]
+id = [9309046, 9309047]  # Ancient Blue Slime, Ancient Purple Slime, level 100
+global = false
+meso = { min = 1, max = 1, prob = 0 }
+
+# 3F, 992003000
+[[mob]]
+id = 9309042  # Ancient Blue Turtle, level 104
+global = false
+meso = { min = 1, max = 1, prob = 0 }
+entries = [
+  { item = 4009237, min = 5, max = 10, prob = 1000000 },  # Ancient Blue Turtle Egg
+]
+
+[[mob]]
+id = 9309043  # Ancient Orange Turtle, level 104
+global = false
+meso = { min = 1, max = 1, prob = 0 }
+entries = [
+  { item = 4009238, min = 5, max = 10, prob = 1000000 },  # Ancient Orange Turtle Egg
+]
+
+# 4F, 992004000
+[[mob]]
+id = 9309033  # Wild Kargo, level 108
+global = false
+meso = { min = 1, max = 1, prob = 0 }
+
+# 6F, 992006000
+[[mob]]
+id = [9309001, 9309127]  # Slime level 112, King Slime level 114
+global = false
+meso = { min = 1, max = 1, prob = 0 }
+
+# 7F, 992007000
+[[mob]]
+id = [9309002, 9309125, 9309124]  # Lupin, Lupin level 116, Injured Adventurer level 90
+global = false
+meso = { min = 1, max = 1, prob = 0 }
+
+# 8F, 992008000
+[[mob]]
+id = [9309044, 9309045, 9309126]  # Blue / Brown Volcano Bug level 120, Volcano Eruption
+global = false
+meso = { min = 1, max = 1, prob = 0 }
+
+# 11F, 992011000
+[[mob]]
+id = [9309102, 9309103]  # Flower Golem, Black Flower Golem, level 124
+global = false
+meso = { min = 1, max = 1, prob = 0 }
+
+# 13F, 992013000
+[[mob]]
+id = [9309048, 9309049, 9309104, 9309105]  # Blue / Green Flower Cow, White / Brown Thorny Bear, level 128
+global = false
+meso = { min = 1, max = 1, prob = 0 }
+
+# 14F, 992014001
+[[mob]]
+id = [9309116, 9309117]  # Yellow Mushroom Bat, Red Mushroom Bat, level 11
+global = false
+meso = { min = 1, max = 1, prob = 0 }

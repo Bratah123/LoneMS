@@ -11,7 +11,7 @@
 #include <string_view>
 #include <tuple>
 
-#include "game/constants/skill_constants.h"
+#include "game/constants/skill/skill_constants.h"
 #include "game/field/field.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"

@@ -1,0 +1,52 @@
+# Mob drops: the Tower of Oz floors 36F-50F (992036000-992050000). These
+# templates live only in the tower. Tower mobs drop no meso and no floor of
+# this stretch counts an item, so every row only sets a zero meso chance.
+# Fleta (48F) is listed with 19F, the guardians in the guardian file
+
+# 37F, 992037000
+[[mob]]
+id = [9309016, 9309017, 9309018, 9309019]  # Meerkat, Kiyo, Sand Rat, Scorpion, level 170
+global = false
+meso = { min = 1, max = 1, prob = 0 }
+
+# 38F, 992038000
+[[mob]]
+id = [9309020, 9309021, 9309022]  # Peach Monkey, Grizzly, Panda, level 175
+global = false
+meso = { min = 1, max = 1, prob = 0 }
+
+# 40F, 992040000
+[[mob]]
+id = 9309204  # Scarecrow (the guardian's clone), level 129
+global = false
+meso = { min = 1, max = 1, prob = 0 }
+
+# 42F, 992042000
+[[mob]]
+id = [9309023, 9309024, 9309025, 9309026]  # Beetle, Dual Beetle, Harp, Blood Harp, level 185
+global = false
+meso = { min = 1, max = 1, prob = 0 }
+
+# 43F, 992043000
+[[mob]]
+id = [9309027, 9309028]  # Jr. Newtie, Nest Golem (its revive), level 190
+global = false
+meso = { min = 1, max = 1, prob = 0 }
+
+# 46F, 992046000
+[[mob]]
+id = [9309029, 9309030, 9309031]  # Red Wyvern, Blue Wyvern, Dark Wyvern, level 195
+global = false
+meso = { min = 1, max = 1, prob = 0 }
+
+# 47F, 992047000
+[[mob]]
+id = 9309128  # Door, level 200
+global = false
+meso = { min = 1, max = 1, prob = 0 }
+
+# 50F, 992050000: Dorothy's MobSkill 201 summons
+[[mob]]
+id = [9309206, 9309208, 9309210, 9309211, 9309212]  # Toto, Dorothy's Illusion, Wall of Fire, Tornado, Reflection of Dorothy on a Mirror
+global = false
+meso = { min = 1, max = 1, prob = 0 }

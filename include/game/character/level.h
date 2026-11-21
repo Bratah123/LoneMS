@@ -7,7 +7,7 @@
 #include <span>
 
 #include "game/character/character_stat.h"
-#include "game/constants/level_constants.h"
+#include "game/constants/character/level_constants.h"
 
 namespace lonems::game::character {
 

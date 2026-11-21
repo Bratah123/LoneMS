@@ -9,8 +9,8 @@
 
 #include "game/character/character_stat.h"
 #include "game/character/new_character.h"
-#include "game/constants/enchant_constants.h"
-#include "game/constants/nebulite_constants.h"
+#include "game/constants/item/enchant_constants.h"
+#include "game/constants/item/nebulite_constants.h"
 #include "game/item/body_part.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"

@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-#include "game/constants/script_constants.h"
+#include "game/constants/script/script_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/npc_pool.h"
 #include "game/npc/npc.h"

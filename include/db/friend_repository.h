@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "db/connection.h"
-#include "game/constants/friend_constants.h"
+#include "game/constants/social/friend_constants.h"
 #include "util/fixed_string.h"
 
 namespace lonems::db {

@@ -12,7 +12,7 @@
 #include <utility>
 #include <variant>
 
-#include "game/constants/mini_room_constants.h"
+#include "game/constants/social/mini_room_constants.h"
 #include "game/field/object_slots.h"
 #include "game/mini_room/held_offer.h"
 #include "game/mini_room/mini_games/mini_game.h"

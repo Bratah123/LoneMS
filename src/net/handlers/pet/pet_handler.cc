@@ -6,7 +6,7 @@
 #include <span>
 #include <string_view>
 
-#include "game/constants/pet_constants.h"
+#include "game/constants/companion/pet_constants.h"
 #include "game/field/field.h"
 #include "game/field/move_path.h"
 #include "game/pet/pet.h"

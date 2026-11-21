@@ -1,6 +1,7 @@
 #ifndef LONEMS_GAME_MOB_MOB_BEHAVIOR_H_
 #define LONEMS_GAME_MOB_MOB_BEHAVIOR_H_
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -11,10 +12,11 @@
 #include <string_view>
 #include <variant>
 
-#include "game/constants/mob_skill_constants.h"
+#include "game/constants/mob/mob_skill_constants.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_skill.h"
 #include "game/mob/mob_stat_flag.h"
+#include "net/packets/field/field_packet.h"
 #include "util/rng.h"
 #include "wz/mob_info.h"
 
@@ -229,12 +231,28 @@ struct DestroyAction {
 
 struct ResetSuspendAction {};
 
+// Field::TeleportMobToMapPoint on the source mob, a random point when negative
+struct TeleportToMapPointAction {
+  int32_t point = -1;
+};
+
+// Keeps the action no larger than SetMobStatsAction
+inline constexpr size_t kMaxMobActionObstacleAtoms = 4;
+
+// Field::CreateObstacleAtoms, LP 415 to the field
+struct CreateObstacleAtomsAction {
+  std::array<net::packets::field::ObtacleAtomInfo, kMaxMobActionObstacleAtoms>
+      atoms{};
+  uint8_t count = 0;
+};
+
 using MobActionBody =
     std::variant<CommandSkillAction, SetMobStatsAction, ResetMobStatsAction,
                  HealMobAction, SetZoneAction, SignalMobAction,
                  SignalEncounterAction, ApplyUserDiseaseAction, WarpUsersAction,
                  SpawnMobAction, RemoveMobsAction, DamageMobAction,
-                 DestroyAction, ResetSuspendAction>;
+                 DestroyAction, ResetSuspendAction, TeleportToMapPointAction,
+                 CreateObstacleAtomsAction>;
 
 // One request of a behavior, applied by its own field after the hook returns
 struct MobAction {
@@ -413,6 +431,21 @@ class MobBehaviorContext {
   // Removes this mob. No reward, no revive
   bool Destroy(MobLeaveType leave);
   bool ResetSuspend();
+  // Map.wz mobTeleport/<point> of this field, a random point when negative
+  bool TeleportToMapPoint(const int32_t point) {
+    return Queue(TeleportToMapPointAction{.point = point});
+  }
+  // False when the span is empty or holds more than one action carries
+  bool CreateObstacleAtoms(
+      const std::span<const net::packets::field::ObtacleAtomInfo> atoms) {
+    CreateObstacleAtomsAction action;
+    if (atoms.empty() || atoms.size() > action.atoms.size()) {
+      return false;
+    }
+    std::ranges::copy(atoms, action.atoms.begin());
+    action.count = static_cast<uint8_t>(atoms.size());
+    return Queue(action);
+  }
 
  private:
   bool Queue(const MobActionBody& body);

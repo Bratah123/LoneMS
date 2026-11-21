@@ -72,6 +72,9 @@ inline constexpr int16_t kNoItemPosition = 0;
 // The item's Item.wz spec/script, spoken by spec/npc. False when none started
 bool RunItemScript(ChannelServer& server, user::User& user, int16_t position,
                    int32_t item_id);
+// scripts/item/lottery_<item id>, a CP 263 box's table. False when none started
+bool RunLotteryItemScript(ChannelServer& server, user::User& user,
+                          int16_t position, int32_t item_id);
 
 struct PreparedPartyQuestEntry {
   std::span<const int32_t> options;
@@ -85,6 +88,10 @@ struct EventStartOptions {
   // A party quest starts at this 1-based stage
   std::optional<int32_t> stage;
   const PreparedPartyQuestEntry* prepared = nullptr;
+  // PartyQuestStart::practice for the party quest's rules
+  bool practice = false;
+  // One of it is taken from the requester once inside, 0 for the event's own
+  int32_t entry_item_id = 0;
 };
 
 // A party quest event checks admission unless with_party is false

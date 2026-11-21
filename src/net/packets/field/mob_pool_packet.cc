@@ -2,16 +2,19 @@
 
 #include <algorithm>
 #include <bit>
+#include <chrono>
 #include <cstdint>
 #include <limits>
 #include <utility>
 
 #include "game/field/move_path.h"
+#include "game/mob/escort.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_skill.h"
 #include "game/mob/mob_teleport.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
+#include "wz/field_info.h"
 #include "wz/mob_info.h"
 
 namespace lonems::net::packets::mob_pool {
@@ -315,6 +318,96 @@ OutPacket MobDamageShareInfoToRemote(const uint32_t object_id,
   OutPacket packet(opcode::Server::kMobDamageShareInfoToRemote);
   packet.Encode4(object_id);
   packet.Encode1(count);
+  return packet;
+}
+
+namespace {
+
+// CMob::OnEscortFullPath 0xAB4A30 count 0 empties the path, the mob stands
+constexpr uint32_t kEmptyEscortPath = 0;
+// CMob::OnEscortFullPath 0xAB4A30 -> m_nCurrentDestIndex of an empty path
+constexpr uint32_t kEmptyEscortPathDestIndex = 0;
+// CMob::OnEscortFullPath 0xAB4D21 stop_with_time, never set on an empty path
+constexpr uint8_t kEmptyEscortPathStopped = 0;
+// CMob::OnEscortFullPath 0xAB4D9E stop_no_time. The server times every stop
+constexpr uint8_t kEscortStoppedUntimed = 0;
+
+[[nodiscard]] uint32_t EscortMillis(const std::chrono::milliseconds time) {
+  return static_cast<uint32_t>(std::max<int64_t>(time.count(), 0));
+}
+
+}  // namespace
+
+OutPacket MobRequestResultEscortInfo(
+    const game::mob::Mob& mob, const game::mob::Escort& escort,
+    const game::mob::EscortClock::time_point now) {
+  OutPacket packet(opcode::Server::kMobRequestResultEscortInfo);
+  packet.Encode4(mob.object_id());
+  const game::mob::EscortProgress& progress = escort.progress;
+  const game::mob::EscortRoute& route = escort.route;
+  if (progress.phase() == game::mob::EscortPhase::kArrived ||
+      route.size() == 0) {
+    packet.Encode4(kEmptyEscortPath);
+    packet.Encode4(static_cast<uint32_t>(mob.x()));
+    packet.Encode4(static_cast<uint32_t>(mob.y()));
+    packet.Encode4(kEmptyEscortPathDestIndex);
+    packet.Encode1(kEmptyEscortPathStopped);
+    packet.Encode1(kEscortStoppedUntimed);
+    return packet;
+  }
+  packet.Encode4(static_cast<uint32_t>(route.size()));
+  const int32_t dest = progress.dest_index();
+  const wz::EscortNode& old_dest =
+      route.node(dest > 0 ? static_cast<size_t>(dest - 1) : 0);
+  packet.Encode4(static_cast<uint32_t>(old_dest.x));
+  packet.Encode4(static_cast<uint32_t>(old_dest.y));
+  for (const wz::EscortNode* node : route.nodes()) {
+    packet.Encode4(static_cast<uint32_t>(node->x));
+    packet.Encode4(static_cast<uint32_t>(node->y));
+    packet.Encode4(static_cast<uint32_t>(std::to_underlying(node->attr)));
+    if (node->attr == wz::EscortNodeAttr::kStop) {
+      packet.Encode4(
+          EscortMillis(std::chrono::seconds(node->stop.stop_duration)));
+    }
+  }
+  packet.Encode4(static_cast<uint32_t>(dest));
+  const bool stopped = progress.phase() == game::mob::EscortPhase::kStopped;
+  packet.Encode1(stopped ? 1 : 0);
+  if (stopped) {
+    packet.Encode4(
+        EscortMillis(std::chrono::duration_cast<std::chrono::milliseconds>(
+            progress.stop_end() - now)));
+  }
+  packet.Encode1(kEscortStoppedUntimed);
+  return packet;
+}
+
+OutPacket MobEscortStopEndPermmision(const uint32_t object_id) {
+  OutPacket packet(opcode::Server::kMobEscortStopEndPermmision);
+  packet.Encode4(object_id);
+  return packet;
+}
+
+OutPacket MobEscortStopSay(const uint32_t object_id,
+                           const MobEscortStopSayInfo& line) {
+  OutPacket packet(opcode::Server::kMobEscortStopSay);
+  packet.Encode4(object_id);
+  packet.Encode4(EscortMillis(line.time));
+  packet.Encode4(static_cast<uint32_t>(line.chat_balloon));
+  packet.Encode1(line.no_balloon ? 1 : 0);
+  packet.Encode1(line.say.empty() ? 0 : 1);
+  if (!line.say.empty()) {
+    packet.EncodeStr(line.say);
+    packet.Encode4(static_cast<uint32_t>(line.act));
+  }
+  return packet;
+}
+
+OutPacket MobEscortReturnBefore(const uint32_t object_id,
+                                const int32_t dest_index) {
+  OutPacket packet(opcode::Server::kMobEscortReturnBefore);
+  packet.Encode4(object_id);
+  packet.Encode4(static_cast<uint32_t>(dest_index));
   return packet;
 }
 

@@ -9,7 +9,7 @@
 #include <span>
 #include <string_view>
 
-#include "game/constants/skill_constants.h"
+#include "game/constants/skill/skill_constants.h"
 #include "game/field/field_state.h"
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"

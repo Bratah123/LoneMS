@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "db/character_record_tables.h"
-#include "game/constants/timed_record_constants.h"
+#include "game/constants/character/timed_record_constants.h"
 #include "net/packet.h"
 #include "util/fixed_string.h"
 
@@ -562,6 +562,36 @@ struct BeautyAlbumSlot {
 
   LONEMS_COLUMNS(slot, look, mix_base_hair_color, mix_add_hair_color,
                  mix_hair_base_prob)
+};
+
+inline constexpr size_t kTheSeedPillsLength = 5;
+inline constexpr size_t kTheSeedLogRowLength = 8;
+inline constexpr size_t kTheSeedLogRows = 50;
+inline constexpr size_t kTheSeedLogLength =
+    kTheSeedLogRows * kTheSeedLogRowLength;
+
+// Server-only. A Tower of Oz run checkpoint or an unshown result, 0 or 1 row
+struct TheSeedRecord {
+  uint8_t phase = 0;
+  uint8_t floor = 0;
+  uint8_t floors_cleared_top = 0;
+  uint32_t remain_ms = 0;
+  uint32_t init_ms = 0;
+  uint32_t elapsed_ms = 0;
+  uint32_t top_elapsed_ms = 0;
+  uint32_t points_earned = 0;
+  uint64_t exp_earned = 0;
+  int32_t box_item_id = 0;
+  uint8_t end_reason = 0;
+  uint8_t set_best = 0;
+  // The stone indexes the run started with
+  util::FixedBytes<kTheSeedPillsLength> pills;
+  // Per floor: u16 seconds, u16 kills, u16 deaths, u16 pills, little endian
+  util::FixedBytes<kTheSeedLogLength> log;
+
+  LONEMS_COLUMNS(phase, floor, floors_cleared_top, remain_ms, init_ms,
+                 elapsed_ms, top_elapsed_ms, points_earned, exp_earned,
+                 box_item_id, end_reason, set_best, pills, log)
 };
 
 #define LONEMS_RECORD_MEMBER(Type, member, ...) std::vector<Type> member;

@@ -6,7 +6,7 @@
 #include <optional>
 #include <string_view>
 
-#include "game/constants/nebulite_constants.h"
+#include "game/constants/item/nebulite_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
 #include "game/item/item_upgrade.h"

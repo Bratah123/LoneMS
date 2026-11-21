@@ -3,7 +3,7 @@
 
 #include <cstdint>
 
-#include "game/constants/trunk_constants.h"
+#include "game/constants/item/trunk_constants.h"
 #include "net/packet.h"
 #include "world/trunk/trunk.h"
 

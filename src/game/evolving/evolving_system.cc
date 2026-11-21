@@ -14,7 +14,7 @@
 
 #include "game/character/character_data.h"
 #include "game/character/level.h"
-#include "game/constants/evolving_constants.h"
+#include "game/constants/mob/evolving_constants.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/item.h"
 #include "game/quest/quest_act.h"

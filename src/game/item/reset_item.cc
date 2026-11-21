@@ -10,7 +10,7 @@
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
 #include "game/character/level.h"
-#include "game/constants/level_constants.h"
+#include "game/constants/character/level_constants.h"
 #include "game/job/job.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_id.h"

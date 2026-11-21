@@ -9,7 +9,7 @@
 #include <span>
 #include <vector>
 
-#include "game/constants/script_constants.h"
+#include "game/constants/script/script_constants.h"
 #include "game/field/field_data.h"
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
@@ -139,8 +139,8 @@ const npc::Npc* NpcPool::FindByTemplate(const int32_t template_id) const {
   return found != npcs.end() ? &*found : nullptr;
 }
 
-std::optional<ObjectId> NpcPool::SetEnabledByTemplate(
-    const int32_t template_id, const bool enabled) {
+std::optional<ObjectId> NpcPool::SetEnabledByTemplate(const int32_t template_id,
+                                                      const bool enabled) {
   const std::span<npc::Npc> npcs = npcs_.objects();
   const auto found =
       std::ranges::find(npcs, template_id, &npc::Npc::template_id);

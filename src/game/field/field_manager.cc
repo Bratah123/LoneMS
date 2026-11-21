@@ -18,7 +18,7 @@
 #include <utility>
 
 #include "game/boss/boss_entry.h"
-#include "game/constants/mob_skill_constants.h"
+#include "game/constants/mob/mob_skill_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_config.h"
 #include "game/field/field_data.h"

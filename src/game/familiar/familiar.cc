@@ -10,7 +10,7 @@
 
 #include "game/character/character_records.h"
 #include "game/character/new_character.h"
-#include "game/constants/familiar_constants.h"
+#include "game/constants/companion/familiar_constants.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
 #include "net/packet.h"

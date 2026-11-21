@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "game/character/new_character.h"
-#include "game/constants/guild_constants.h"
+#include "game/constants/social/guild_constants.h"
 #include "game/guild/guild_mark.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/basic_stat.h"

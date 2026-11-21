@@ -1467,7 +1467,7 @@ struct ServerOpcodeName {
   std::string_view name;
 };
 
-constexpr std::array<ServerOpcodeName, 1214> kServerOpcodeNames = {{
+constexpr std::array<ServerOpcodeName, 1223> kServerOpcodeNames = {{
     ServerOpcodeName{.opcode = opcode::Server::kCheckPasswordResult,
                      .name = "kCheckPasswordResult"},
     ServerOpcodeName{.opcode = opcode::Server::kGuestIDLoginResult,
@@ -3635,6 +3635,24 @@ constexpr std::array<ServerOpcodeName, 1214> kServerOpcodeNames = {{
                      .name = "kCashShopItemStockInfo"},
     ServerOpcodeName{.opcode = opcode::Server::kCashShopItemListInfo,
                      .name = "kCashShopItemListInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kAttendanceEventData,
+                     .name = "kAttendanceEventData"},
+    ServerOpcodeName{.opcode = opcode::Server::kAttendanceEventUIData,
+                     .name = "kAttendanceEventUIData"},
+    ServerOpcodeName{.opcode = opcode::Server::kEventUIData,
+                     .name = "kEventUIData"},
+    ServerOpcodeName{.opcode = opcode::Server::kEventUIAck,
+                     .name = "kEventUIAck"},
+    ServerOpcodeName{.opcode = opcode::Server::kGhostPaintsPointUpdate,
+                     .name = "kGhostPaintsPointUpdate"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserTimerInfo,
+                     .name = "kUserTimerInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kSADResultUIOpen,
+                     .name = "kSADResultUIOpen"},
+    ServerOpcodeName{.opcode = opcode::Server::kSADLevelUpEquipDiff,
+                     .name = "kSADLevelUpEquipDiff"},
+    ServerOpcodeName{.opcode = opcode::Server::kGrowthHelper,
+                     .name = "kGrowthHelper"},
     ServerOpcodeName{.opcode = opcode::Server::kEventGroupInvitationInfo,
                      .name = "kEventGroupInvitationInfo"},
     ServerOpcodeName{.opcode = opcode::Server::kEventInvitation,

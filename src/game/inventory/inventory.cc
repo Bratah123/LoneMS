@@ -152,6 +152,17 @@ int32_t GetItemCount(const character::CharacterData& character,
   return count;
 }
 
+bool IsItemWorn(const character::CharacterData& character,
+                const int32_t item_id) {
+  bool worn = false;
+  character.inventory(InventoryType::kEquip)
+      .ForEachItem([&](const InventoryItem& slot) {
+        worn = worn ||
+               (slot.position < 0 && item::Base(slot.item).item_id == item_id);
+      });
+  return worn;
+}
+
 int32_t GetSlotItemCount(const character::CharacterData& character,
                          const int32_t item_id) {
   if (evolving::IsCoreItem(item_id)) {

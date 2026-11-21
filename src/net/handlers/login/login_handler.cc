@@ -1302,6 +1302,8 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kDeleteCharacter) {
            std::to_underlying(selection->world.world_id)),
        dojang = server.FindDojangService(
            std::to_underlying(selection->world.world_id)),
+       tower_rank = server.FindTowerRankService(
+           std::to_underlying(selection->world.world_id)),
        friends = server.FindFriendService(
            std::to_underlying(selection->world.world_id))](
           uint32_t id, const db::Result<DeleteOutcome>& outcome) {
@@ -1317,6 +1319,9 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kDeleteCharacter) {
           }
           if (dojang != nullptr) {
             dojang->OnCharacterDeleted(id);
+          }
+          if (tower_rank != nullptr) {
+            tower_rank->OnCharacterDeleted(id);
           }
           if (friends != nullptr) {
             friends->OnCharacterDeleted(id);
@@ -1349,6 +1354,8 @@ LONEMS_PACKET_HANDLER(LoginServer,
            std::to_underlying(selection->world.world_id)),
        dojang = server.FindDojangService(
            std::to_underlying(selection->world.world_id)),
+       tower_rank = server.FindTowerRankService(
+           std::to_underlying(selection->world.world_id)),
        friends = server.FindFriendService(
            std::to_underlying(selection->world.world_id))](
           uint32_t id, const db::Result<DeleteOutcome>& outcome) {
@@ -1364,6 +1371,9 @@ LONEMS_PACKET_HANDLER(LoginServer,
           }
           if (dojang != nullptr) {
             dojang->OnCharacterDeleted(id);
+          }
+          if (tower_rank != nullptr) {
+            tower_rank->OnCharacterDeleted(id);
           }
           if (friends != nullptr) {
             friends->OnCharacterDeleted(id);

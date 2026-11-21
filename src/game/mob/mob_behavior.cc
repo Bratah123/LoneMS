@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-#include "game/constants/mob_skill_constants.h"
+#include "game/constants/mob/mob_skill_constants.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_skill.h"
 #include "util/log.h"
@@ -202,9 +202,9 @@ void WzOnAttackHitUser(const Mob& mob, MobBehaviorContext& context,
       GetUsableDiseaseLevel(attack.disease, attack.level) == nullptr) {
     return;
   }
-  static_cast<void>(context.ApplyUserDisease(
-      MobUserSelector::Character(hit.character_id), attack.disease,
-      attack.level));
+  static_cast<void>(
+      context.ApplyUserDisease(MobUserSelector::Character(hit.character_id),
+                               attack.disease, attack.level));
 }
 
 std::optional<uint8_t> MobBehavior::RequireSkillSlot(const MobSkillId skill,

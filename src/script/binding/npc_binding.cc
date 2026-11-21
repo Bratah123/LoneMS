@@ -16,7 +16,7 @@
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
 #include "game/character/cosmetic/cosmetic.h"
-#include "game/constants/script_constants.h"
+#include "game/constants/script/script_constants.h"
 #include "game/field/field.h"
 #include "game/gachapon/gachapon.h"
 #include "game/npc/npc.h"

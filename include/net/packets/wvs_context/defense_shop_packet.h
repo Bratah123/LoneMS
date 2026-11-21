@@ -3,7 +3,7 @@
 
 #include <cstdint>
 
-#include "game/constants/defense_constants.h"
+#include "game/constants/instance/defense_constants.h"
 #include "net/packet.h"
 
 namespace lonems::net::packets::wvs_context {

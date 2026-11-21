@@ -17,7 +17,7 @@
 #include "game/character/new_character.h"
 #include "game/combat/calc_damage/calc_damage_pvm.h"
 #include "game/combat/grenade.h"
-#include "game/constants/combat_constants.h"
+#include "game/constants/skill/combat_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
 #include "game/item/equipment_enchant.h"

@@ -226,6 +226,63 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobAfterDeadRequest) {
   server.field_manager().RunPendingWarps(now);
 }
 
+// CMob::SendRequestEscortPath 0xAB7590, each LP 763 that gives this client
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobRequestEscortInfo) {
+  game::field::Field* field = client.field();
+  if (field == nullptr) {
+    return;
+  }
+  const uint32_t mob_id = packet.Decode4();
+  if (packet.failed() || packet.remaining() != 0) {
+    return;
+  }
+  if (!field->OnMobRequestEscortInfo(client, mob_id,
+                                     game::field::FieldClock::now())) {
+    util::LogDebug("[Escort] Field {} {} path request for mob {} unanswered",
+                   field->field_id(), client.character_id(), mob_id);
+  }
+}
+
+// CMob::SendCollisionEscort 0xAB74F0 from CollisionDetectEscortDest 0x1600D00
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobEscortCollision) {
+  game::field::Field* field = client.field();
+  if (field == nullptr) {
+    return;
+  }
+  const uint32_t mob_id = packet.Decode4();
+  const uint32_t dest_index = packet.Decode4();
+  if (packet.failed() || packet.remaining() != 0) {
+    return;
+  }
+  const game::field::FieldClock::time_point now =
+      game::field::FieldClock::now();
+  if (!field->OnMobEscortCollision(client, mob_id, dest_index, now)) {
+    util::LogDebug("[Escort] Field {} {} node {} of mob {} not taken",
+                   field->field_id(), client.character_id(), dest_index,
+                   mob_id);
+  }
+  server.field_manager().RunPendingWarps(now);
+}
+
+// CMob::SendEscortStopEndRequest 0xAB7630, which no static path reaches
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobEscortStopEndRequest) {
+  game::field::Field* field = client.field();
+  if (field == nullptr) {
+    return;
+  }
+  const uint32_t mob_id = packet.Decode4();
+  if (packet.failed() || packet.remaining() != 0) {
+    return;
+  }
+  const game::field::FieldClock::time_point now =
+      game::field::FieldClock::now();
+  if (!field->OnMobEscortStopEndRequest(client, mob_id, now)) {
+    util::LogDebug("[Escort] Field {} {} stop end request for mob {} early",
+                   field->field_id(), client.character_id(), mob_id);
+  }
+  server.field_manager().RunPendingWarps(now);
+}
+
 // The controller reports each area cell before the attack's CP 641
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobAreaAttackDisease) {
   game::field::Field* field = client.field();

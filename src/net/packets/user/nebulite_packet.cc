@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <string_view>
 
-#include "game/constants/nebulite_constants.h"
+#include "game/constants/item/nebulite_constants.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
 

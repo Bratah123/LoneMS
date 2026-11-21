@@ -12,7 +12,7 @@
 #include <string_view>
 #include <utility>
 
-#include "game/constants/boss_constants.h"
+#include "game/constants/boss/boss_constants.h"
 #include "game/field/encounter/damage_ledger.h"
 #include "game/field/encounter/encounter.h"
 #include "game/field/encounter/encounter_util.h"
@@ -63,11 +63,10 @@ constexpr VonLeonParamSpec kVonLeonStatueParam{.key = "statue",
                                                .low = 1,
                                                .high = kVonLeonMaxTemplateId,
                                                .required = true};
-constexpr VonLeonParamSpec kVonLeonStartNpcParam{
-    .key = "startNpc",
-    .fallback = 2161000,
-    .low = 1,
-    .high = kVonLeonMaxTemplateId};
+constexpr VonLeonParamSpec kVonLeonStartNpcParam{.key = "startNpc",
+                                                 .fallback = 2161000,
+                                                 .low = 1,
+                                                 .high = kVonLeonMaxTemplateId};
 constexpr VonLeonParamSpec kVonLeonBossXParam{.key = "bossX",
                                               .fallback = 6,
                                               .low = kVonLeonMinCoordinate,
@@ -87,25 +86,17 @@ constexpr VonLeonParamSpec kVonLeonConsumeTemplateParam{
     .low = 0,
     .high = kVonLeonMaxTemplateId};
 constexpr VonLeonParamSpec kVonLeonConsumeEveryParam{
-    .key = "consumeEvery",
-    .fallback = 0,
-    .low = 0,
-    .high = kVonLeonMaxParamMs};
+    .key = "consumeEvery", .fallback = 0, .low = 0, .high = kVonLeonMaxParamMs};
 constexpr VonLeonParamSpec kVonLeonConsumeDelayParam{
-    .key = "consumeDelay",
-    .fallback = 0,
-    .low = 0,
-    .high = kVonLeonMaxParamMs};
-constexpr VonLeonParamSpec kVonLeonFocusWindowParam{
-    .key = "focusWindow",
-    .fallback = 15'000,
-    .low = 1,
-    .high = kVonLeonMaxParamMs};
-constexpr VonLeonParamSpec kVonLeonFocusEveryParam{
-    .key = "focusEvery",
-    .fallback = 5'000,
-    .low = 1,
-    .high = kVonLeonMaxParamMs};
+    .key = "consumeDelay", .fallback = 0, .low = 0, .high = kVonLeonMaxParamMs};
+constexpr VonLeonParamSpec kVonLeonFocusWindowParam{.key = "focusWindow",
+                                                    .fallback = 15'000,
+                                                    .low = 1,
+                                                    .high = kVonLeonMaxParamMs};
+constexpr VonLeonParamSpec kVonLeonFocusEveryParam{.key = "focusEvery",
+                                                   .fallback = 5'000,
+                                                   .low = 1,
+                                                   .high = kVonLeonMaxParamMs};
 constexpr VonLeonParamSpec kVonLeonTeleportMinDistanceParam{
     .key = "teleportMinDistance",
     .fallback = 400,
@@ -368,8 +359,7 @@ class VonLeonEncounter final : public Encounter {
       return;
     }
     const std::optional<uint32_t> character_id =
-        field_id == room_ ? SignalingUser(context, room_, value)
-                          : std::nullopt;
+        field_id == room_ ? SignalingUser(context, room_, value) : std::nullopt;
     if (!character_id) {
       util::LogDebug(
           "[Instance {}] von_leon: summon from field {} names {}, who is no "
@@ -396,8 +386,7 @@ class VonLeonEncounter final : public Encounter {
     summoned_ = true;
     util::LogInfo(
         "[Instance {}] von_leon: {} woke the statue {} at ({}, {}) in room {}",
-        context.instance_id(), *character_id, statue_, boss_x_, boss_y_,
-        room_);
+        context.instance_id(), *character_id, statue_, boss_x_, boss_y_, room_);
   }
 
   void UpdateFocus(EncounterContext& context, const mob::MobView& boss) {
@@ -441,11 +430,11 @@ class VonLeonEncounter final : public Encounter {
     if (focus_ == 0 || !context.IsLivingUserIn(room_, focus_)) {
       return false;
     }
-    const std::optional<FsmSkillSlot> slot = driver_.Due(
-        FsmSkillGate{.skill = teleport_to_focus_.skill,
-                     .level = teleport_to_focus_.level,
-                     .interval = std::nullopt},
-        boss, now);
+    const std::optional<FsmSkillSlot> slot =
+        driver_.Due(FsmSkillGate{.skill = teleport_to_focus_.skill,
+                                 .level = teleport_to_focus_.level,
+                                 .interval = std::nullopt},
+                    boss, now);
     const std::optional<UserPosition> target =
         slot ? context.GetUserPosition(room_, focus_) : std::nullopt;
     if (!target) {
@@ -470,11 +459,11 @@ class VonLeonEncounter final : public Encounter {
   [[nodiscard]] bool TryTeleportFromEdge(EncounterContext& context,
                                          const mob::MobView& boss,
                                          const FieldClock::time_point now) {
-    const std::optional<FsmSkillSlot> slot = driver_.Due(
-        FsmSkillGate{.skill = teleport_from_edge_.skill,
-                     .level = teleport_from_edge_.level,
-                     .interval = std::nullopt},
-        boss, now);
+    const std::optional<FsmSkillSlot> slot =
+        driver_.Due(FsmSkillGate{.skill = teleport_from_edge_.skill,
+                                 .level = teleport_from_edge_.level,
+                                 .interval = std::nullopt},
+                    boss, now);
     const std::optional<FieldBounds> bounds =
         slot ? context.GetFieldBounds(room_) : std::nullopt;
     if (!bounds) {
@@ -596,8 +585,8 @@ class VonLeonEncounter final : public Encounter {
   }
 
   void DropKeyBox(const uint32_t character_id) {
-    if (VonLeonKeyBox* row = character_id != 0 ? FindKeyBox(character_id)
-                                               : nullptr) {
+    if (VonLeonKeyBox* row =
+            character_id != 0 ? FindKeyBox(character_id) : nullptr) {
       *row = VonLeonKeyBox{};
     }
   }
@@ -636,8 +625,7 @@ class VonLeonEncounter final : public Encounter {
       }
       util::LogInfo(
           "[Instance {}] von_leon: {} returns from field {} to the room {}",
-          context.instance_id(), outside.character_id, outside.field_id,
-          room_);
+          context.instance_id(), outside.character_id, outside.field_id, room_);
     }
   }
 
@@ -716,9 +704,9 @@ class VonLeonEncounter final : public Encounter {
     const wz::FieldInfo& fields = wz::FieldInfo::Get();
     const wz::FieldTemplate* room = fields.GetField(room_);
     if (room == nullptr || !IsInstanceField(context, room_)) {
-      FailStart(context,
-                std::format("the entry field {} is no listed Map.wz field",
-                            room_));
+      FailStart(
+          context,
+          std::format("the entry field {} is no listed Map.wz field", room_));
       return false;
     }
     return PrepareBoss(context) && PreparePrison(context) &&
@@ -756,8 +744,8 @@ class VonLeonEncounter final : public Encounter {
     }
     const wz::FieldTemplate* prison = wz::FieldInfo::Get().GetField(prison_);
     if (prison == nullptr || !HasVonLeonFieldReactor(*prison, prison_box_)) {
-      FailStart(context, std::format("the prison {} places no box {}",
-                                     prison_, prison_box_));
+      FailStart(context, std::format("the prison {} places no box {}", prison_,
+                                     prison_box_));
       return false;
     }
     return true;
@@ -806,18 +794,17 @@ class VonLeonEncounter final : public Encounter {
         driver_.Find(teleport, kVonLeonTeleportToTargetLevel);
     const std::optional<FsmSkillSlot> from_edge =
         driver_.Find(teleport, kVonLeonTeleportFromEdgeLevel);
-    const int32_t consume =
-        mob::MobSkillIdValue(mob::MobSkillId::kMobConsume);
+    const int32_t consume = mob::MobSkillIdValue(mob::MobSkillId::kMobConsume);
     const std::span<const FsmSkillSlot> slots = driver_.slots();
     const auto consume_slot =
         std::ranges::find(slots, consume, &FsmSkillSlot::skill);
     if (!to_focus || !from_edge || consume_slot == slots.end()) {
-      FailStart(context,
-                std::format("Von Leon {} lacks an onlyFsm {}/{}, {}/{} or {} "
-                            "the server can cast",
-                            boss_template_, teleport,
-                            kVonLeonTeleportToTargetLevel, teleport,
-                            kVonLeonTeleportFromEdgeLevel, consume));
+      FailStart(
+          context,
+          std::format("Von Leon {} lacks an onlyFsm {}/{}, {}/{} or {} "
+                      "the server can cast",
+                      boss_template_, teleport, kVonLeonTeleportToTargetLevel,
+                      teleport, kVonLeonTeleportFromEdgeLevel, consume));
       return false;
     }
     teleport_to_focus_ = *to_focus;
@@ -848,10 +835,10 @@ class VonLeonEncounter final : public Encounter {
           continue;
         }
         if (add_count_ == kVonLeonMaxAddTemplates) {
-          FailStart(context, std::format("Von Leon {} summons over {} add "
-                                         "templates",
-                                         boss_template_,
-                                         kVonLeonMaxAddTemplates));
+          FailStart(context,
+                    std::format("Von Leon {} summons over {} add "
+                                "templates",
+                                boss_template_, kVonLeonMaxAddTemplates));
           return false;
         }
         add_templates_[add_count_++] = summon;
@@ -967,7 +954,7 @@ class VonLeonEncounter final : public Encounter {
   std::array<VonLeonOutsideUser, kMaxFieldInstanceMembers> outside_{};
 };
 
-}
+}  // namespace
 
 LONEMS_ENCOUNTER(VonLeonEncounter, kVonLeonNormalFightRoom,
                  kVonLeonEasyFightRoom);

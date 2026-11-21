@@ -16,7 +16,8 @@
 #include <vector>
 
 #include "game/combat/calc_damage/calc_damage_pvm.h"
-#include "game/constants/mob_skill_constants.h"
+#include "game/constants/mob/mob_skill_constants.h"
+#include "game/mob/escort.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_geometry.h"
 #include "game/mob/mob_skill.h"
@@ -204,6 +205,10 @@ void Mob::set_behavior(std::unique_ptr<MobBehavior> behavior) {
 
 std::unique_ptr<MobBehavior> Mob::TakeBehavior() {
   return std::move(behavior_);
+}
+
+void Mob::SetEscort(std::unique_ptr<Escort> escort) {
+  escort_ = std::move(escort);
 }
 
 void Mob::set_summoner(const uint32_t summoner, const bool link_hp) {

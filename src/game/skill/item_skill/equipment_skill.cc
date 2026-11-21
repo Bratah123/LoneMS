@@ -1,14 +1,17 @@
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <initializer_list>
 #include <span>
 #include <tuple>
 #include <utility>
 
+#include "game/character/character_stat.h"
 #include "game/combat/calc_damage/calc_damage.h"
 #include "game/field/field.h"
 #include "game/item/body_part.h"
+#include "game/job/job.h"
 #include "game/mob/mob.h"
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/skill.h"
@@ -97,6 +100,34 @@ int64_t WeaponDefaultAttack(const user::User& user) {
   const wz::ItemTemplate* item =
       weapon == 0 ? nullptr : wz::ItemInfo::Get().GetItem(weapon);
   return item == nullptr ? 0 : std::max(item->inc_pad(), item->inc_mad());
+}
+
+[[nodiscard]] bool IsCrisisAtOrBelow(const int64_t value, const int64_t max,
+                                     const int32_t percent) {
+  return max > 0 && value * util::kPercent <= max * percent;
+}
+
+// The M and HM ring texts leave out the classes that use no MP
+[[nodiscard]] bool HasCrisisMp(const user::User& user) {
+  const int32_t job = user.character_data().character_stat().job;
+  return !job::IsDemonJob(job) && !job::IsZeroJob(job);
+}
+
+// No client code triggers 80000299-80000303, so a server event does here
+void CastTriggeredRing(user::User& user, const wz::SkillEntry& skill,
+                       const int32_t level,
+                       const std::span<const RingStat> stats) {
+  if (user.TakeSkillCooltime(skill, level, std::chrono::steady_clock::now())) {
+    SetRingStats(user, skill, level, stats);
+  }
+}
+
+[[nodiscard]] bool IsCrisisStatChange(const user::User& user,
+                                      const int32_t level,
+                                      const uint64_t flags) {
+  namespace cs = character::cs;
+  return level > 0 && !user.dead() &&
+         (flags & (cs::kHp | cs::kMhp | cs::kMp | cs::kMmp)) != 0;
 }
 
 }  // namespace
@@ -337,6 +368,73 @@ LONEMS_SKILL_EVENT(SkillId::kCommonRiskTakerRing, SkillEvent::kHit) {
   if (event.hit.damage > 0 && !event.hit.prevented) {
     user.ResetTemporaryStat(skill.skill_id());
   }
+}
+
+LONEMS_SKILL_EVENT(SkillId::kCommonCrisisHRing, SkillEvent::kStatChanged) {
+  const wz::SkillLevelData data = skill.GetLevelData(level);
+  if (!IsCrisisStatChange(user, level, event.stat_changed.flags) ||
+      !IsCrisisAtOrBelow(user.character_data().character_stat().hp,
+                         user.basic_stat().mhp, data.x())) {
+    return;
+  }
+  const std::array stats = {
+      RingStat{.stat = CharacterTemporaryStat::kIndiePDDR, .value = data.y()},
+      RingStat{.stat = CharacterTemporaryStat::kIndieMDDR, .value = data.y()},
+      RingStat{.stat = CharacterTemporaryStat::kIndieEVAR, .value = data.y()},
+  };
+  CastTriggeredRing(user, skill, level, stats);
+}
+
+LONEMS_SKILL_EVENT(SkillId::kCommonCrisisMRing, SkillEvent::kStatChanged) {
+  const wz::SkillLevelData data = skill.GetLevelData(level);
+  if (!IsCrisisStatChange(user, level, event.stat_changed.flags) ||
+      !HasCrisisMp(user) ||
+      !IsCrisisAtOrBelow(user.character_data().character_stat().mp,
+                         user.basic_stat().mmp, data.x())) {
+    return;
+  }
+  const std::array stats = {
+      RingStat{.stat = CharacterTemporaryStat::kIndiePDDR, .value = data.y()},
+      RingStat{.stat = CharacterTemporaryStat::kIndieMDDR, .value = data.y()},
+      RingStat{.stat = CharacterTemporaryStat::kIndieEVAR, .value = data.y()},
+  };
+  CastTriggeredRing(user, skill, level, stats);
+}
+
+LONEMS_SKILL_EVENT(SkillId::kCommonCrisisHmRing, SkillEvent::kStatChanged) {
+  const wz::SkillLevelData data = skill.GetLevelData(level);
+  const character::CharacterStat& stat = user.character_data().character_stat();
+  if (!IsCrisisStatChange(user, level, event.stat_changed.flags) ||
+      !HasCrisisMp(user) ||
+      !IsCrisisAtOrBelow(stat.hp, user.basic_stat().mhp, data.x()) ||
+      !IsCrisisAtOrBelow(stat.mp, user.basic_stat().mmp, data.x())) {
+    return;
+  }
+  const std::array stats = {
+      RingStat{.stat = CharacterTemporaryStat::kIndiePADR, .value = data.y()},
+      RingStat{.stat = CharacterTemporaryStat::kIndieMADR, .value = data.y()},
+  };
+  CastTriggeredRing(user, skill, level, stats);
+}
+
+LONEMS_SKILL_EVENT(SkillId::kCommonCleanStanceRing, SkillEvent::kDiseaseEnded) {
+  if (level <= 0 || user.dead()) {
+    return;
+  }
+  const std::array stats = {
+      RingStat{.stat = CharacterTemporaryStat::kIndieStance,
+               .value = skill.GetLevelData(level).x()}};
+  CastTriggeredRing(user, skill, level, stats);
+}
+
+LONEMS_SKILL_EVENT(SkillId::kCommonCleanDefenseRing,
+                   SkillEvent::kDiseaseEnded) {
+  if (level <= 0 || user.dead()) {
+    return;
+  }
+  const std::array stats = {RingStat{.stat = CharacterTemporaryStat::kIndieAsrR,
+                                     .value = skill.GetLevelData(level).x()}};
+  CastTriggeredRing(user, skill, level, stats);
 }
 
 }  // namespace lonems::game::skill

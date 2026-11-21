@@ -8,7 +8,7 @@
 #include <span>
 #include <string_view>
 
-#include "game/constants/mini_room_constants.h"
+#include "game/constants/social/mini_room_constants.h"
 
 namespace lonems::util {
 class Rng;

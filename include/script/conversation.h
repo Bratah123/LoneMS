@@ -82,6 +82,12 @@ struct EventStartAction {
   std::optional<int32_t> field_id;
   // Party members standing in the user's field enter with it
   bool with_party = false;
+  // A party quest starts at this 1-based stage, 0 at its first
+  int32_t stage = 0;
+  // A party quest's rules run it as a practice run
+  bool practice = false;
+  // One of it is taken from the user once inside, 0 for the event's own
+  int32_t entry_item_id = 0;
 };
 
 struct EnterDojangAction {

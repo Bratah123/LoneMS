@@ -10,7 +10,7 @@
 #include <utility>
 #include <variant>
 
-#include "game/constants/party_quest_constants.h"
+#include "game/constants/instance/party_quest_constants.h"
 #include "game/field/field_instance.h"
 #include "game/field/party_quest/party_quest.h"
 #include "script/script_engine.h"
@@ -58,10 +58,51 @@ void EventScriptOwner::OnLeave(game::field::FieldInstance& instance,
 
 void EventScriptOwner::OnMobDie(game::field::FieldInstance& instance,
                                 const game::field::InstanceMobDied& mob) {
-  const std::array<EventValue, 4> args{
-      int64_t{mob.template_id}, int64_t{mob.field_id}, int64_t{mob.killer},
-      int64_t{mob.mob_id}};
+  const std::array<EventValue, 7> args{
+      int64_t{mob.template_id},     int64_t{mob.field_id}, int64_t{mob.killer},
+      int64_t{mob.mob_id},          int64_t{mob.x},        int64_t{mob.y},
+      int64_t{mob.rewarded ? 1 : 0}};
   Call(instance, "onMobDie", nullptr, args);
+}
+
+void EventScriptOwner::OnMobDamaged(game::field::FieldInstance& instance,
+                                    const uint32_t attacker,
+                                    const int64_t damage) {
+  if (game::field::PartyQuestRun* run = instance.party_quest()) {
+    run->OnMobDamaged(instance, attacker, damage);
+  }
+}
+
+void EventScriptOwner::OnEscortNode(game::field::FieldInstance& instance,
+                                    const uint32_t mob_id, const int32_t index,
+                                    const bool arrived) {
+  if (!script_.has_escort_hook) {
+    return;
+  }
+  const std::array<EventValue, 3> args{int64_t{mob_id}, int64_t{index},
+                                       int64_t{arrived ? 1 : 0}};
+  Call(instance, kEventEscortHook, nullptr, args);
+}
+
+void EventScriptOwner::OnItemDrop(game::field::FieldInstance& instance,
+                                  user::User& user,
+                                  const int32_t reactor_template_id,
+                                  const int32_t item_id) {
+  if (!script_.has_item_drop_hook) {
+    return;
+  }
+  const std::array<EventValue, 2> args{int64_t{reactor_template_id},
+                                       int64_t{item_id}};
+  Call(instance, kEventItemDropHook, &user, args);
+}
+
+void EventScriptOwner::OnPickUp(game::field::FieldInstance& instance,
+                                user::User& user, const int32_t item_id) {
+  if (!script_.has_pick_up_hook) {
+    return;
+  }
+  const std::array<EventValue, 1> args{int64_t{item_id}};
+  Call(instance, kEventPickUpHook, &user, args);
 }
 
 void EventScriptOwner::OnTimer(game::field::FieldInstance& instance,
@@ -92,18 +133,23 @@ void EventScriptOwner::OnStageClear(game::field::FieldInstance& instance,
 void EventScriptOwner::OnReactorHit(
     game::field::FieldInstance& instance,
     const game::field::InstanceReactorChanged& reactor) {
-  const std::array<EventValue, 5> args{
-      int64_t{reactor.template_id}, reactor.name, int64_t{reactor.field_id},
-      int64_t{reactor.character_id}, int64_t{reactor.state}};
+  const std::array<EventValue, 7> args{int64_t{reactor.template_id},
+                                       reactor.name,
+                                       int64_t{reactor.field_id},
+                                       int64_t{reactor.character_id},
+                                       int64_t{reactor.state},
+                                       int64_t{reactor.x},
+                                       int64_t{reactor.y}};
   Call(instance, "onReactorHit", nullptr, args);
 }
 
 void EventScriptOwner::OnReactorDestroy(
     game::field::FieldInstance& instance,
     const game::field::InstanceReactorChanged& reactor) {
-  const std::array<EventValue, 4> args{int64_t{reactor.template_id},
-                                       reactor.name, int64_t{reactor.field_id},
-                                       int64_t{reactor.character_id}};
+  const std::array<EventValue, 6> args{
+      int64_t{reactor.template_id}, reactor.name,
+      int64_t{reactor.field_id},    int64_t{reactor.character_id},
+      int64_t{reactor.x},           int64_t{reactor.y}};
   Call(instance, "onReactorDestroy", nullptr, args);
 }
 

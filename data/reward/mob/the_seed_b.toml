@@ -1,0 +1,92 @@
+# Mob drops: the Tower of Oz floors 16F-34F (992016000-992034000). These
+# templates live only in the tower. prob is in millionths (1000000 always
+# drops). Tower mobs drop no meso, so every row sets a zero meso chance. The
+# floor items are the ones each floor's rule counts: the 23F cards, the 26F
+# altar liquid, the 29F powder and the 34F leather
+
+# 16F, 992016000
+[[mob]]
+id = [9309004, 9309005]  # Croco, Ligator, level 132
+global = false
+meso = { min = 1, max = 1, prob = 0 }
+
+# 18F, 992018000: the box mobs
+[[mob]]
+id = [9309006, 9309007]  # Clang, Lorang, level 136
+global = false
+meso = { min = 1, max = 1, prob = 0 }
+
+# 19F, 992019000: the escort
+[[mob]]
+id = 9309123  # Fleta, level 85
+global = false
+meso = { min = 1, max = 1, prob = 0 }
+
+# 21F, 992021000
+[[mob]]
+id = [9309009, 9309010, 9309011, 9309100]  # Grupin, Lioner, Cellion level 144, Eliza level 80
+global = false
+meso = { min = 1, max = 1, prob = 0 }
+
+# 23F, 992023000
+[[mob]]
+id = [9309012, 9309013]  # Hector, White Fang, level 148
+global = false
+meso = { min = 1, max = 1, prob = 0 }
+entries = [
+  { item = 2432448, min = 1, max = 1, prob = 250000 },  # Seal Breaker Card
+]
+
+# 26F, 992026000: one liquid a kill, a second one now and then
+[[mob]]
+id = 9309035  # Orange Ancient Slime, level 152
+global = false
+meso = { min = 1, max = 1, prob = 0 }
+entries = [
+  { item = 4009236, min = 1, max = 1, prob = 1000000 },  # Orange Slime Liquid
+  { item = 4009236, min = 1, max = 1, prob = 200000 },  # Orange Slime Liquid
+]
+
+# 28F, 992028000
+[[mob]]
+id = [9309014, 9309015]  # Bellamoa, Plead, level 156
+global = false
+meso = { min = 1, max = 1, prob = 0 }
+
+# 29F, 992029000
+[[mob]]
+id = 9309034  # Dark Sand Dwarf, level 158
+global = false
+meso = { min = 1, max = 1, prob = 0 }
+entries = [
+  { item = 4009232, min = 1, max = 1, prob = 200000 },  # Red Sand Powder
+]
+
+# 31F, 992031000
+[[mob]]
+id = [9309040, 9309041, 9309129, 9309130]  # Blue / Yellow Insectivore Slime level 160, Fairy, Infuriated Fairy
+global = false
+meso = { min = 1, max = 1, prob = 0 }
+
+# 32F, 992032000
+[[mob]]
+id = 9309037  # Blue Ancient Slime, level 165
+global = false
+meso = { min = 1, max = 1, prob = 0 }
+
+# 34F, 992034000
+[[mob]]
+id = 9309038  # Yellow Curly Cow, level 165
+global = false
+meso = { min = 1, max = 1, prob = 0 }
+entries = [
+  { item = 4009234, min = 1, max = 1, prob = 250000 },  # Yellow Leather
+]
+
+[[mob]]
+id = 9309039  # Purple Curly Cow, level 165
+global = false
+meso = { min = 1, max = 1, prob = 0 }
+entries = [
+  { item = 4009235, min = 1, max = 1, prob = 500000 },  # Purple Leather
+]

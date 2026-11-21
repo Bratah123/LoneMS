@@ -10,7 +10,7 @@
 
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
-#include "game/constants/commerce_constants.h"
+#include "game/constants/instance/commerce_constants.h"
 #include "wz/commerce_info.h"
 
 namespace lonems::user {

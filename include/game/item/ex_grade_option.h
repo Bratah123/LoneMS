@@ -9,7 +9,7 @@
 #include <span>
 #include <string_view>
 
-#include "game/constants/enchant_constants.h"
+#include "game/constants/item/enchant_constants.h"
 #include "game/item/item_slot.h"
 #include "game/item/item_upgrade.h"
 #include "util/rng.h"

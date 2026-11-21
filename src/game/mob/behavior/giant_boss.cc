@@ -1,7 +1,7 @@
 #include <cstdint>
 #include <optional>
 
-#include "game/constants/giant_boss_constants.h"
+#include "game/constants/boss/giant_boss_constants.h"
 #include "game/mob/mob_behavior.h"
 
 namespace lonems::game::mob {

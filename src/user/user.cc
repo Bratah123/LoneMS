@@ -40,32 +40,32 @@
 #include "game/combat/calc_damage/calc_damage_summon.h"
 #include "game/combat/combat.h"
 #include "game/companion/companion.h"
-#include "game/constants/anti_macro_constants.h"
-#include "game/constants/beauty_album_constants.h"
-#include "game/constants/boss_constants.h"
-#include "game/constants/combat_constants.h"
-#include "game/constants/companion_constants.h"
-#include "game/constants/damage_skin_constants.h"
-#include "game/constants/enchant_constants.h"
-#include "game/constants/familiar_constants.h"
-#include "game/constants/field_attack_obj_constants.h"
-#include "game/constants/friend_constants.h"
-#include "game/constants/guild_constants.h"
-#include "game/constants/inner_ability_constants.h"
-#include "game/constants/item_constants.h"
+#include "game/constants/boss/boss_constants.h"
+#include "game/constants/character/anti_macro_constants.h"
+#include "game/constants/character/beauty_album_constants.h"
+#include "game/constants/character/damage_skin_constants.h"
+#include "game/constants/character/inner_ability_constants.h"
+#include "game/constants/character/level_constants.h"
+#include "game/constants/character/timed_record_constants.h"
+#include "game/constants/companion/companion_constants.h"
+#include "game/constants/companion/familiar_constants.h"
+#include "game/constants/field/field_attack_obj_constants.h"
+#include "game/constants/field/map_transfer_constants.h"
+#include "game/constants/field/rune_stone_constants.h"
+#include "game/constants/field/weather_constants.h"
+#include "game/constants/item/enchant_constants.h"
+#include "game/constants/item/item_constants.h"
+#include "game/constants/item/nebulite_constants.h"
+#include "game/constants/item/soul_weapon_constants.h"
 #include "game/constants/job/a_burster_constants.h"
 #include "game/constants/job/evan_constants.h"
 #include "game/constants/job/kanna_constants.h"
-#include "game/constants/level_constants.h"
-#include "game/constants/map_transfer_constants.h"
-#include "game/constants/monster_book_constants.h"
-#include "game/constants/nebulite_constants.h"
-#include "game/constants/rune_stone_constants.h"
-#include "game/constants/skill_constants.h"
-#include "game/constants/soul_weapon_constants.h"
-#include "game/constants/summoned_constants.h"
-#include "game/constants/timed_record_constants.h"
-#include "game/constants/weather_constants.h"
+#include "game/constants/mob/monster_book_constants.h"
+#include "game/constants/skill/combat_constants.h"
+#include "game/constants/skill/skill_constants.h"
+#include "game/constants/skill/summoned_constants.h"
+#include "game/constants/social/friend_constants.h"
+#include "game/constants/social/guild_constants.h"
 #include "game/evolving/evolving_system.h"
 #include "game/field/encounter/encounter_util.h"
 #include "game/field/field.h"
@@ -73,6 +73,7 @@
 #include "game/field/field_data.h"
 #include "game/field/field_instance.h"
 #include "game/field/pool/summoned_pool.h"
+#include "game/field/the_seed/the_seed.h"
 #include "game/field/voyage/voyage.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
@@ -398,6 +399,8 @@ void User::OnEnterField(game::field::Field& field, const uint32_t field_id,
   // A first SetField of the session carries the aura, a later one does not
   RefreshCoreAura(character_data_sent_);
   RecalcStats(game::stat::StatLayer::kPassiveSkill);
+  game::field::OnTheSeedArrival(*this, static_cast<int32_t>(field_id),
+                                std::chrono::steady_clock::now());
 }
 
 void User::OnLeaveField() {
@@ -2586,6 +2589,9 @@ game::skill::RequestSkillLevel User::ResolveRequestSkillLevel(
 
 namespace {
 
+// CUserLocal::SendSkillUseRequest 0x153FCF0: no event vehicle on this bit
+constexpr int32_t kFieldOptVehicleSkillLimit = 0x200;
+
 // Why a CP 229 summon cannot be placed, before any cost is taken
 std::optional<std::string_view> CheckSummonedSkillUse(
     const User& user, const game::field::Field& field,
@@ -2772,6 +2778,11 @@ std::optional<game::field::TransferTarget> User::OnSkillUseRequest(
   if (const std::optional<std::string_view> gated =
           CheckSkillUseGates(*skill, level, request)) {
     return refuse(*gated);
+  }
+  if ((field_->field_template().field_limit() & kFieldOptVehicleSkillLimit) !=
+          0 &&
+      game::field::IsEventVehicleSkill(request.skill_id)) {
+    return refuse("the field forbids event riding");
   }
   const bool summon_skill =
       game::summoned::IsCastSummonedSkill(request.skill_id);
@@ -4042,21 +4053,19 @@ void ArmLapidificationFromStat(User& user,
                                const game::stat::TemporaryStatEntry& entry,
                                const MobSkillVictimClock::time_point now) {
   const std::optional<LapidificationState>& held = user.lapidification();
-  user.set_lapidification(LapidificationState{
-      .level = game::mob::MobSkillReasonLevel(entry.reason),
-      .phase = entry.value,
-      .started = held.has_value() ? held->started : now,
-      .expire = entry.expire});
+  user.set_lapidification(
+      LapidificationState{.level = game::mob::MobSkillReasonLevel(entry.reason),
+                          .phase = entry.value,
+                          .started = held.has_value() ? held->started : now,
+                          .expire = entry.expire});
 }
 
 void ArmVenomSnakeFromStat(User& user,
                            const game::stat::TemporaryStatEntry& entry,
                            const MobSkillVictimClock::time_point now) {
   const int32_t level = game::mob::MobSkillReasonLevel(entry.reason);
-  const wz::MobSkillLevelData* data =
-      wz::SkillInfo::Get().GetMobSkillLevelData(
-          game::mob::MobSkillIdValue(game::mob::MobSkillId::kVenomSnake),
-          level);
+  const wz::MobSkillLevelData* data = wz::SkillInfo::Get().GetMobSkillLevelData(
+      game::mob::MobSkillIdValue(game::mob::MobSkillId::kVenomSnake), level);
   if (data == nullptr || data->y <= 0) {
     user.set_venom_snake(std::nullopt);
     return;
@@ -4078,9 +4087,8 @@ void NoteMobSkillVictimStatSet(
   if (flag.Test(CharacterTemporaryStat::kLapidification)) {
     const game::stat::TemporaryStatEntry* entry =
         temporary.Get(CharacterTemporaryStat::kLapidification);
-    if (entry != nullptr &&
-        game::mob::IsMobSkillReason(entry->reason,
-                                    MobSkillId::kLapidification)) {
+    if (entry != nullptr && game::mob::IsMobSkillReason(
+                                entry->reason, MobSkillId::kLapidification)) {
       ArmLapidificationFromStat(user, *entry, now);
     }
   }
@@ -4097,9 +4105,9 @@ void NoteMobSkillVictimStatSet(
         temporary.Get(CharacterTemporaryStat::kExplosion);
     if (entry != nullptr &&
         game::mob::IsMobSkillReason(entry->reason, MobSkillId::kUserBomb)) {
-      user.set_user_bomb(UserBombState{
-          .level = game::mob::MobSkillReasonLevel(entry->reason),
-          .explode_at = entry->expire});
+      user.set_user_bomb(
+          UserBombState{.level = game::mob::MobSkillReasonLevel(entry->reason),
+                        .explode_at = entry->expire});
     }
   }
 }
@@ -4129,10 +4137,9 @@ constexpr int64_t kLapidificationGaugeFull = 100;
 constexpr int64_t kLapidificationGaugeRisePerSecond = 5;
 
 bool LapidificationGaugeFillsByExpiry(const int32_t level) {
-  const wz::MobSkillLevelData* data =
-      wz::SkillInfo::Get().GetMobSkillLevelData(
-          game::mob::MobSkillIdValue(game::mob::MobSkillId::kLapidification),
-          level);
+  const wz::MobSkillLevelData* data = wz::SkillInfo::Get().GetMobSkillLevelData(
+      game::mob::MobSkillIdValue(game::mob::MobSkillId::kLapidification),
+      level);
   return data != nullptr &&
          int64_t{data->y} + (kLapidificationGaugeRisePerSecond * data->time) >=
              kLapidificationGaugeFull;
@@ -6540,6 +6547,8 @@ constexpr auto kGivePopularityInterval = std::chrono::milliseconds(500);
 constexpr uint32_t kFieldOptStatChangeItemConsumeLimit = 0x400;
 // CWvsContext::SendScriptRunItemRequest 0x16AEBD0: CanSendExclRequest(500)
 constexpr auto kScriptItemUseInterval = std::chrono::milliseconds(500);
+// SendScriptRunItemRequest 0x16AEBD0 tests the scroll limit bits for it only
+constexpr int32_t kAgentSummonScriptItem = 2430011;
 
 }  // namespace
 
@@ -6556,6 +6565,12 @@ std::optional<std::string_view> User::CheckScriptItemUse(
   if (!game::item::IsScriptRunItem(item_id) &&
       !game::item::IsScriptRunCashItem(item_id)) {
     return "not a script run item";
+  }
+  if (item_id == kAgentSummonScriptItem && field_ != nullptr &&
+      (field_->field_template().field_limit() &
+       (game::constants::kFieldOptPortalScrollLimit |
+        game::constants::kFieldOptSpecificPortalScrollLimit)) != 0) {
+    return "the field limits portal scrolls";
   }
   const std::optional<game::inventory::InventoryType> type =
       game::item::GetInventoryType(item_id);
@@ -10033,6 +10048,9 @@ void User::OnDied() {
   if (field_ != nullptr) {
     field_->OnUserDied(*this);
   }
+  if (the_seed_.has_value()) {
+    game::field::OnTheSeedUserDied(*this, std::chrono::steady_clock::now());
+  }
 }
 
 // CWvsContext::OnRevive 0x16CDC10 clears the client's buffs on the SetField
@@ -11795,6 +11813,10 @@ bool User::CancelAntiMacro() {
   }
   EndAntiMacro(game::anti_macro::AntiMacroEnd::kCancel);
   return true;
+}
+
+void User::UpdateTheSeed(const std::chrono::steady_clock::time_point now) {
+  game::field::UpdateTheSeedClock(*this, now);
 }
 
 void User::UpdateAntiMacro(const std::chrono::steady_clock::time_point now) {

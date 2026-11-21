@@ -13,8 +13,8 @@
 #include <vector>
 
 #include "game/combat/combat.h"
-#include "game/constants/combat_constants.h"
-#include "game/constants/field_attack_obj_constants.h"
+#include "game/constants/field/field_attack_obj_constants.h"
+#include "game/constants/skill/combat_constants.h"
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
 #include "game/skill/skill_id.h"

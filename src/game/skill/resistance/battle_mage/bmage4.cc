@@ -12,7 +12,7 @@
 #include "game/combat/calc_damage/calc_damage_pvm.h"
 #include "game/combat/combat.h"
 #include "game/constants/job/battle_mage_constants.h"
-#include "game/constants/skill_constants.h"
+#include "game/constants/skill/skill_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/affected_area_pool.h"
 #include "game/mob/mob.h"

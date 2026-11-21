@@ -5,7 +5,7 @@
 #include <utility>
 
 #include "game/character/character_records.h"
-#include "game/constants/commerce_constants.h"
+#include "game/constants/instance/commerce_constants.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
 #include "net/packets/user/user_packet.h"

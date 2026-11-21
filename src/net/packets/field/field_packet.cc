@@ -3,13 +3,14 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <span>
 #include <string_view>
 #include <utility>
 
 #include "game/combat/combat.h"
-#include "game/constants/mob_skill_constants.h"
+#include "game/constants/mob/mob_skill_constants.h"
 #include "game/field/quick_move/quick_move.h"
 #include "game/mob/elite_mob/elite_stage.h"
 #include "net/opcodes.h"
@@ -85,7 +86,7 @@ OutPacket EncodeDebuffObjList(const opcode::Server opcode,
   return packet;
 }
 
-}
+}  // namespace
 
 OutPacket DebuffObjOn(const std::span<const DebuffObjEntry> entries) {
   return EncodeDebuffObjList(opcode::Server::kDebuffObjOn, entries);
@@ -634,6 +635,46 @@ OutPacket BlowWeather(const int32_t item_id, const std::string_view text) {
   if (item_id != 0) {
     packet.EncodeStr(text);
   }
+  return packet;
+}
+
+OutPacket SetMapTagedObjectVisible(
+    const std::span<const TaggedObjectVisible> objects) {
+  OutPacket packet(opcode::Server::kSetMapTagedObjectVisible);
+  const size_t count =
+      std::min<size_t>(objects.size(), std::numeric_limits<uint8_t>::max());
+  packet.Encode1(static_cast<uint8_t>(count));
+  for (const TaggedObjectVisible& object : objects.first(count)) {
+    packet.EncodeStr(object.tag);
+    packet.Encode1(object.visible ? 1 : 0);
+  }
+  return packet;
+}
+
+OutPacket SetMapTaggedObjectSmoothVisible(
+    const std::span<const TaggedObjectVisible> objects) {
+  OutPacket packet(opcode::Server::kSetMapTaggedObjectSmoothVisible);
+  packet.Encode4(static_cast<uint32_t>(objects.size()));
+  for (const TaggedObjectVisible& object : objects) {
+    packet.EncodeStr(object.tag);
+    packet.Encode1(object.visible ? 1 : 0);
+  }
+  return packet;
+}
+
+OutPacket FootHoldOnOff(const std::span<const FootholdOnOff> footholds) {
+  OutPacket packet(opcode::Server::kFootHoldOnOff);
+  packet.Encode4(static_cast<uint32_t>(footholds.size()));
+  for (const FootholdOnOff& foothold : footholds) {
+    packet.Encode4(static_cast<uint32_t>(foothold.foothold_id));
+    packet.Encode1(foothold.off ? 1 : 0);
+  }
+  return packet;
+}
+
+OutPacket WitchtowerScore(const uint8_t score) {
+  OutPacket packet(opcode::Server::kWitchtowerScore);
+  packet.Encode1(score);
   return packet;
 }
 

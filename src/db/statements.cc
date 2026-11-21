@@ -477,6 +477,30 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
              "WHERE r.world_id = ? AND r.week = ? AND r.final_place = 0"},
      {.id = StatementId::kDeleteOldDojangRankings,
       .sql = "DELETE FROM dojang_rankings WHERE world_id = ? AND week < ?"},
+     {.id = StatementId::kSelectTowerRankings,
+      .sql = "SELECT character_id, account_id, name, floor, time_sec, "
+             "recorded_at FROM tower_rankings WHERE world_id = ? ORDER BY "
+             "floor DESC, time_sec, recorded_at, character_id"},
+     {.id = StatementId::kUpsertTowerRanking,
+      .sql = "INSERT INTO tower_rankings (world_id, character_id, account_id, "
+             "name, floor, time_sec, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?) "
+             "ON DUPLICATE KEY UPDATE account_id = VALUES(account_id), "
+             "name = VALUES(name), floor = VALUES(floor), "
+             "time_sec = VALUES(time_sec), recorded_at = VALUES(recorded_at)"},
+     {.id = StatementId::kDeleteTowerRanking,
+      .sql = "DELETE FROM tower_rankings WHERE world_id = ? AND character_id "
+             "= ?"},
+     {.id = StatementId::kDeleteTowerRankings,
+      .sql = "DELETE FROM tower_rankings WHERE world_id = ?"},
+     {.id = StatementId::kSelectTowerWorldFirsts,
+      .sql = "SELECT kind, character_id, name, recorded_at FROM "
+             "tower_world_firsts WHERE world_id = ? ORDER BY kind"},
+     {.id = StatementId::kInsertTowerWorldFirst,
+      .sql = "INSERT IGNORE INTO tower_world_firsts (world_id, kind, "
+             "character_id, name, recorded_at) VALUES (?, ?, ?, ?, ?)"},
+     {.id = StatementId::kSelectTowerWorldFirst,
+      .sql = "SELECT kind, character_id, name, recorded_at FROM "
+             "tower_world_firsts WHERE world_id = ? AND kind = ?"},
      {.id = StatementId::kSelectPartiesByWorld,
       .sql = "SELECT id, leader_id, appliable, name FROM parties WHERE "
              "world_id = ? ORDER BY id"},

@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <utility>
 
-#include "game/constants/defense_constants.h"
+#include "game/constants/instance/defense_constants.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
 

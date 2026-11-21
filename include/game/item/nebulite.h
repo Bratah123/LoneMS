@@ -5,7 +5,7 @@
 #include <optional>
 
 #include "game/character/character_stat.h"
-#include "game/constants/nebulite_constants.h"
+#include "game/constants/item/nebulite_constants.h"
 #include "game/item/item_slot.h"
 #include "game/item/item_upgrade.h"
 #include "util/rng.h"

@@ -11,7 +11,7 @@
 
 #include "db/connection.h"
 #include "db/guild_repository.h"
-#include "game/constants/guild_constants.h"
+#include "game/constants/social/guild_constants.h"
 #include "net/packet.h"
 #include "net/packets/wvs_context/guild_packet.h"
 #include "util/log.h"

@@ -9,7 +9,7 @@
 #include <variant>
 
 #include "game/character/character_data.h"
-#include "game/constants/boss_constants.h"
+#include "game/constants/boss/boss_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
 

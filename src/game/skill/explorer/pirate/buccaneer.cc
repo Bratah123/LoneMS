@@ -4,7 +4,7 @@
 
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
-#include "game/constants/skill_constants.h"
+#include "game/constants/skill/skill_constants.h"
 #include "game/field/field.h"
 #include "game/mob/mob.h"
 #include "game/skill/explorer/explorer.h"

@@ -23,8 +23,8 @@
 #include "db/database.h"
 #include "db/pending_money_repository.h"
 #include "game/commerce/commerce.h"
-#include "game/constants/dojang_constants.h"
-#include "game/constants/guild_constants.h"
+#include "game/constants/instance/dojang_constants.h"
+#include "game/constants/social/guild_constants.h"
 #include "game/evolving/evolving_system.h"
 #include "game/field/field.h"
 #include "game/field/field_data.h"
@@ -50,6 +50,7 @@
 #include "net/packets/wvs_context/broadcast_packet.h"
 #include "net/packets/wvs_context/dojang_packet.h"
 #include "net/packets/wvs_context/guild_packet.h"
+#include "net/packets/wvs_context/tower_rank_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "script/conversation.h"
 #include "script/script_engine.h"
@@ -1120,6 +1121,119 @@ void ChannelServer::PostDojangWeekResult(const uint32_t character_id,
 }
 
 void ChannelServer::PostDojangNotice(std::string text) {
+  asio::post(game_context_, [this, text = std::move(text)] {
+    BroadcastToChannel(net::packets::wvs_context::BroadcastNotice(text));
+  });
+}
+
+void ChannelServer::set_tower_rank_service(
+    world::tower_rank::TowerRankService& service) {
+  tower_rank_service_ = &service;
+  service.RegisterChannel(channel_.channel_id(), *this);
+}
+
+void ChannelServer::OnTowerRunReported(const user::User& user,
+                                       const int32_t floor,
+                                       const uint32_t seconds) {
+  if (tower_rank_service_ != nullptr) {
+    tower_rank_service_->ReportRun(
+        {.character_id = user.character_id(),
+         .account_id = user.account_id(),
+         .name = user.character_data().character_stat().character_name,
+         .floor = floor,
+         .seconds = seconds,
+         .recorded_at = util::NowUnixMillis()});
+  }
+}
+
+void ChannelServer::OnTowerRankRequested(const user::User& user) {
+  world::tower_rank::TowerRankService* service = tower_rank_service_;
+  if (service == nullptr) {
+    user.socket().SendPacket(net::packets::wvs_context::TopTowerRankResult({}));
+    user.socket().SendPacket(
+        net::packets::wvs_context::FriendTowerRankResult({}));
+    return;
+  }
+  const uint8_t channel_id = channel_.channel_id();
+  const uint32_t character_id = user.character_id();
+  if (friend_service_ != nullptr &&
+      friend_service_->GetFriendIds(
+          character_id, [service, channel_id,
+                         character_id](const world::friends::FriendIds& ids) {
+            service->ShowRanking(channel_id, character_id, ids);
+          })) {
+    return;
+  }
+  service->ShowRanking(channel_id, character_id, {});
+}
+
+void ChannelServer::OnTowerWorldFirst(
+    const user::User& user, const world::tower_rank::TowerWorldFirst kind) {
+  if (tower_rank_service_ != nullptr) {
+    tower_rank_service_->ReportWorldFirst(
+        channel_.channel_id(), kind, user.character_id(),
+        user.character_data().character_stat().character_name);
+  }
+}
+
+void ChannelServer::OnTowerRankReset() {
+  if (tower_rank_service_ != nullptr) {
+    tower_rank_service_->Reset();
+  }
+}
+
+void ChannelServer::PostTowerRanking(const uint32_t character_id,
+                                     net::OutPacket top,
+                                     net::OutPacket friends) {
+  asio::post(game_context_, [this, character_id, top = std::move(top),
+                             friends = std::move(friends)] {
+    if (const user::User* user = FindUser(character_id);
+        user != nullptr && user->state() == user::UserState::kInField) {
+      user->socket().SendPacket(top);
+      user->socket().SendPacket(friends);
+    }
+  });
+}
+
+void ChannelServer::PostTowerWorldFirst(
+    const uint32_t character_id,
+    const world::tower_rank::TowerWorldFirst kind) {
+  asio::post(game_context_, [this, character_id, kind] {
+    const int32_t medal = world::tower_rank::TowerWorldFirstMedal(kind);
+    if (medal == 0) {
+      return;
+    }
+    game::reward_box::RewardBoxGrant grant;
+    grant.title = "Tower of Oz";
+    grant.description = "A world first in the Tower of Oz.";
+    game::reward_box::RewardBoxItem item = game::reward_box::MakeGameItemReward(
+        medal, 1, grant, util::NowUnixMillis());
+    if (user::User* user = FindUser(character_id);
+        user != nullptr && user->state() == user::UserState::kInField) {
+      const user::ItemDelta delta{.item_id = medal, .count = 1};
+      if (!user->ExchangeItems(std::span(&delta, 1), 0, true)) {
+        return;
+      }
+      if (const std::optional<std::string_view> error =
+              user->GiveRewardBox(std::move(item));
+          error) {
+        util::LogError("[TowerRank] Character {} lost medal {}: {}",
+                       character_id, medal, *error);
+      }
+      return;
+    }
+    StoreRewardBox(
+        database_, character_id, item, game_context_.get_executor(),
+        [character_id, medal](const std::optional<std::string_view> error) {
+          if (error) {
+            util::LogError("[TowerRank] Character {} lost medal {}: {}",
+                           character_id, medal, *error);
+          }
+        });
+  });
+}
+
+void ChannelServer::PostTowerRankNotice(std::string text) {
   asio::post(game_context_, [this, text = std::move(text)] {
     BroadcastToChannel(net::packets::wvs_context::BroadcastNotice(text));
   });

@@ -7,7 +7,7 @@
 #include <utility>
 
 #include "game/character/character_records.h"
-#include "game/constants/timed_record_constants.h"
+#include "game/constants/character/timed_record_constants.h"
 
 namespace lonems::game::character {
 
@@ -34,7 +34,7 @@ std::chrono::days TimedRecordWeeklyOffset() {
   return GetTimedRecordReset().weekly_day - constants::kEpochWeekday;
 }
 
-}
+}  // namespace
 
 void SetTimedRecordReset(const TimedRecordReset& reset) {
   MutableTimedRecordReset() = reset;
@@ -108,4 +108,4 @@ int64_t GetTimedRecord(const CharacterRecords& records,
   return found->value;
 }
 
-}
+}  // namespace lonems::game::character

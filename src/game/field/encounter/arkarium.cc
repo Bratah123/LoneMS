@@ -9,7 +9,7 @@
 #include <string_view>
 #include <utility>
 
-#include "game/constants/boss_constants.h"
+#include "game/constants/boss/boss_constants.h"
 #include "game/field/encounter/encounter.h"
 #include "game/field/encounter/encounter_util.h"
 #include "game/field/field_config.h"
@@ -86,10 +86,12 @@ constexpr ArkariumParamSpec MakeArkariumCoordinateParam(
                            .high = kArkariumMaxCoordinate};
 }
 
-constexpr ArkariumParamSpec MakeArkariumWeatherParam(
-    const std::string_view key, const int64_t fallback) {
-  return ArkariumParamSpec{
-      .key = key, .fallback = fallback, .low = 1, .high = kArkariumMaxTemplateId};
+constexpr ArkariumParamSpec MakeArkariumWeatherParam(const std::string_view key,
+                                                     const int64_t fallback) {
+  return ArkariumParamSpec{.key = key,
+                           .fallback = fallback,
+                           .low = 1,
+                           .high = kArkariumMaxTemplateId};
 }
 
 constexpr ArkariumParamSpec kArkariumStandInParam =
@@ -169,7 +171,7 @@ struct ArkariumUserSpot {
 }
 
 [[nodiscard]] bool ArkariumRevivesInto(const wz::MobTemplate& mob,
-                               const int32_t revive_template_id) {
+                                       const int32_t revive_template_id) {
   return std::ranges::contains(mob.revives(), revive_template_id);
 }
 
@@ -227,8 +229,7 @@ class ArkariumEncounter final : public Encounter {
   }
 
   void OnUserDie([[maybe_unused]] EncounterContext& context,
-                 const uint32_t character_id,
-                 const int32_t field_id) override {
+                 const uint32_t character_id, const int32_t field_id) override {
     if (!ready_) {
       return;
     }
@@ -295,8 +296,7 @@ class ArkariumEncounter final : public Encounter {
     }
     const std::optional<size_t> index = PrisonIndex(field_id);
     if (index && mob.template_id() == clone_ &&
-        IsArkariumPlayerDamage(source) &&
-        attacker != prisons_[*index].owner) {
+        IsArkariumPlayerDamage(source) && attacker != prisons_[*index].owner) {
       return 0;
     }
     return amount;
@@ -321,9 +321,10 @@ class ArkariumEncounter final : public Encounter {
     if (const std::optional<size_t> index = PrisonIndex(field_id);
         index && mob.object_id() == prisons_[*index].clone) {
       prisons_[*index].clone = 0;
-      util::LogInfo("[Instance {}] arkarium: {} defeated the clone in prison "
-                    "{}",
-                    context.instance_id(), event.last_hitter, field_id);
+      util::LogInfo(
+          "[Instance {}] arkarium: {} defeated the clone in prison "
+          "{}",
+          context.instance_id(), event.last_hitter, field_id);
       return;
     }
     if (field_id != altar_ || !IsBoss(mob)) {
@@ -333,7 +334,8 @@ class ArkariumEncounter final : public Encounter {
   }
 
   bool AllowRevive([[maybe_unused]] EncounterContext& context,
-                   const mob::Mob& dead, [[maybe_unused]] const int32_t field_id,
+                   const mob::Mob& dead,
+                   [[maybe_unused]] const int32_t field_id,
                    const int32_t revive_template_id) override {
     if (running()) {
       return true;
@@ -347,8 +349,8 @@ class ArkariumEncounter final : public Encounter {
     if (!ready_) {
       return EncounterBanRoute{};
     }
-    constexpr EncounterBanRoute kRefused{
-        .decision = EncounterBanDecision::kRefuse};
+    constexpr EncounterBanRoute kRefused{.decision =
+                                             EncounterBanDecision::kRefuse};
     const uint32_t character_id = request.character_id;
     if (!running() || request.lapidified || PrisonIndex(request.field_id) ||
         !context.IsLivingUserIn(request.field_id, character_id)) {
@@ -468,8 +470,7 @@ class ArkariumEncounter final : public Encounter {
     }
   }
 
-  void ReleasePrisonOf(EncounterContext& context,
-                       const uint32_t character_id) {
+  void ReleasePrisonOf(EncounterContext& context, const uint32_t character_id) {
     if (const std::optional<size_t> index =
             character_id != 0 ? FindPrisonOf(character_id) : std::nullopt) {
       ReleasePrison(context, *index);
@@ -501,9 +502,10 @@ class ArkariumEncounter final : public Encounter {
       return;
     }
     if (!context.RemoveMobs(prison, clone_, mob::MobLeaveType::kRemove)) {
-      util::LogWarn("[Instance {}] arkarium: clone removal in prison {} not "
-                    "queued",
-                    context.instance_id(), prison);
+      util::LogWarn(
+          "[Instance {}] arkarium: clone removal in prison {} not "
+          "queued",
+          context.instance_id(), prison);
     }
   }
 
@@ -514,8 +516,8 @@ class ArkariumEncounter final : public Encounter {
     auto found = std::ranges::find(users_, character_id,
                                    &ArkariumUserSpot::character_id);
     if (found == users_.end()) {
-      found =
-          std::ranges::find(users_, uint32_t{0}, &ArkariumUserSpot::character_id);
+      found = std::ranges::find(users_, uint32_t{0},
+                                &ArkariumUserSpot::character_id);
     }
     if (found != users_.end()) {
       *found =
@@ -601,17 +603,17 @@ class ArkariumEncounter final : public Encounter {
     const int64_t clone_hp = CopyCharacterHp(*clone_template_, *user_max_hp);
     if (!context.SpawnMob(field_id, clone_, clone_x_, clone_floors_[*index],
                           mob::MobAppearType::kRegen, clone_hp)) {
-      util::LogWarn("[Instance {}] arkarium: clone of {} in prison {} not "
-                    "queued",
-                    context.instance_id(), *character_id, field_id);
+      util::LogWarn(
+          "[Instance {}] arkarium: clone of {} in prison {} not "
+          "queued",
+          context.instance_id(), *character_id, field_id);
       return;
     }
     context.BlowWeather(field_id, banish_weather_, kArkariumBanishText);
     util::LogInfo(
         "[Instance {}] arkarium: {} meets a clone with {} HP ({} max HP) in "
         "prison {}",
-        context.instance_id(), *character_id, clone_hp, *user_max_hp,
-        field_id);
+        context.instance_id(), *character_id, clone_hp, *user_max_hp, field_id);
   }
 
   void OnPrisonExitSignal(EncounterContext& context, const int32_t field_id,
@@ -627,15 +629,16 @@ class ArkariumEncounter final : public Encounter {
       return;
     }
     if (context.CountMobs(field_id, clone_) != 0) {
-      context.FieldNotice(field_id,
-                          EncounterTextNotice{.text = kArkariumPrisonLockedText,
-                                              .type = kArkariumPrisonLockedChat});
+      context.FieldNotice(
+          field_id, EncounterTextNotice{.text = kArkariumPrisonLockedText,
+                                        .type = kArkariumPrisonLockedChat});
       return;
     }
     if (!context.WarpUsers(*character_id, altar_, altar_portal_, true, true)) {
-      util::LogWarn("[Instance {}] arkarium: exit of {} from prison {} not "
-                    "queued",
-                    context.instance_id(), *character_id, field_id);
+      util::LogWarn(
+          "[Instance {}] arkarium: exit of {} from prison {} not "
+          "queued",
+          context.instance_id(), *character_id, field_id);
       return;
     }
     util::LogInfo("[Instance {}] arkarium: {} leaves prison {} for the altar",
@@ -645,9 +648,10 @@ class ArkariumEncounter final : public Encounter {
   void ClearAltar(EncounterContext& context, const mob::MobDeathEvent& event) {
     std::array<EncounterLeftover, kArkariumMaxMonkTemplates> leftovers{};
     for (size_t index = 0; index < monk_count_; ++index) {
-      leftovers[index] = EncounterLeftover{.field_id = altar_,
-                                           .template_id = monk_templates_[index],
-                                           .leave = mob::MobLeaveType::kRemove};
+      leftovers[index] =
+          EncounterLeftover{.field_id = altar_,
+                            .template_id = monk_templates_[index],
+                            .leave = mob::MobLeaveType::kRemove};
     }
     Clear(context, std::span(leftovers).first(monk_count_), {});
     for (size_t index = 0; index < prison_count_; ++index) {
@@ -763,9 +767,8 @@ class ArkariumEncounter final : public Encounter {
                                                   const int32_t template_id) {
     const wz::MobTemplate* mob = wz::MobInfo::Get().GetMobTemplate(template_id);
     if (mob == nullptr) {
-      FailStart(context,
-                std::format("the {} {} is no Mob.wz template", role,
-                            template_id));
+      FailStart(context, std::format("the {} {} is no Mob.wz template", role,
+                                     template_id));
     }
     return mob;
   }
@@ -819,8 +822,8 @@ class ArkariumEncounter final : public Encounter {
         continue;
       }
       for (const int32_t summon : level->summons) {
-        if (std::ranges::contains(
-                std::span(monk_templates_).first(monk_count_), summon)) {
+        if (std::ranges::contains(std::span(monk_templates_).first(monk_count_),
+                                  summon)) {
           continue;
         }
         if (monk_count_ == kArkariumMaxMonkTemplates) {
@@ -852,9 +855,8 @@ class ArkariumEncounter final : public Encounter {
   [[nodiscard]] bool PrepareAltar(EncounterContext& context) {
     const wz::FieldTemplate* altar = wz::FieldInfo::Get().GetField(altar_);
     if (altar_ != context.entry_field_id() || altar == nullptr) {
-      FailStart(context,
-                std::format("the altar {} is not the entry field {}", altar_,
-                            context.entry_field_id()));
+      FailStart(context, std::format("the altar {} is not the entry field {}",
+                                     altar_, context.entry_field_id()));
       return false;
     }
     if (altar->return_map() != back_in_time_ ||
@@ -885,9 +887,8 @@ class ArkariumEncounter final : public Encounter {
   [[nodiscard]] bool PrepareReactors(EncounterContext& context) {
     for (const std::string_view name : constants::kArkariumMarbleNames) {
       if (FindFieldReactor(altar_, name) == nullptr) {
-        FailStart(context,
-                  std::format("the altar {} places no reactor {}", altar_,
-                              name));
+        FailStart(context, std::format("the altar {} places no reactor {}",
+                                       altar_, name));
         return false;
       }
     }
@@ -982,8 +983,8 @@ class ArkariumEncounter final : public Encounter {
   std::array<ArkariumUserSpot, kMaxFieldInstanceMembers> users_{};
 };
 
-}
+}  // namespace
 
 LONEMS_ENCOUNTER(ArkariumEncounter, kArkariumNormalAltar, kArkariumEasyAltar);
 
-}
+}  // namespace lonems::game::field

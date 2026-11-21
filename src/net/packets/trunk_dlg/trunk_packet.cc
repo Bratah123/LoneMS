@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <span>
 
-#include "game/constants/trunk_constants.h"
+#include "game/constants/item/trunk_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
 #include "net/opcodes.h"

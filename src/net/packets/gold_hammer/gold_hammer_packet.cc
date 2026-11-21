@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-#include "game/constants/enchant_constants.h"
+#include "game/constants/item/enchant_constants.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
 

@@ -2,7 +2,7 @@
 #include <cstdint>
 #include <optional>
 
-#include "game/constants/enchant_constants.h"
+#include "game/constants/item/enchant_constants.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"

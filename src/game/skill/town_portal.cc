@@ -8,7 +8,7 @@
 #include <string_view>
 #include <utility>
 
-#include "game/constants/skill_constants.h"
+#include "game/constants/skill/skill_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_state.h"
 #include "user/user.h"

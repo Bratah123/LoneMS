@@ -16,7 +16,7 @@
 #include "game/combat/calc_damage/set_damaged.h"
 #include "game/combat/combat.h"
 #include "game/combat/damage_replay.h"
-#include "game/constants/mob_skill_constants.h"
+#include "game/constants/mob/mob_skill_constants.h"
 #include "game/field/field_data.h"
 #include "game/field/field_instance.h"
 #include "game/field/field_state.h"
@@ -34,9 +34,11 @@
 #include "game/field/pool/reactor_pool.h"
 #include "game/field/pool/rune_stone_pool.h"
 #include "game/field/pool/summoned_pool.h"
+#include "game/field/pool/tagged_object_pool.h"
 #include "game/field/pool/town_portal_pool.h"
 #include "game/field/pool/user_pool.h"
 #include "game/mob/elite_mob/elite_mob.h"
+#include "game/mob/escort.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
 #include "game/mob/mob_teleport.h"
@@ -57,6 +59,7 @@
 namespace lonems::game::field {
 
 class DefenseGame;
+class FpsModeState;
 class MobAttackGuard;
 
 // What every field of one channel shares, owned by its FieldManager
@@ -236,6 +239,9 @@ struct VampDeathBinding {
   int64_t heal = 0;
   FieldClock::time_point deadline;
 };
+
+// is_event_vehicle_skill 0xC77BE0: the Skill.wz 8000 / 8001 vehicleID mounts
+[[nodiscard]] bool IsEventVehicleSkill(int32_t skill_id);
 
 // Client CField
 class Field {
@@ -504,6 +510,28 @@ class Field {
                         FieldClock::time_point pin_until,
                         FieldClock::time_point now);
   [[nodiscard]] mob::MobTeleportBounds MobTeleportBoundsOfField() const;
+  // Routes an escort mob over nodeInfo. Its node count, 0 when refused
+  size_t StartEscort(ObjectId mob_id, const mob::EscortStart& start,
+                     FieldClock::time_point now);
+  bool OnMobRequestEscortInfo(const user::User& user, ObjectId mob_id,
+                              FieldClock::time_point now);
+  // A refused node puts the controller's mob back on the server's index
+  bool OnMobEscortCollision(const user::User& user, ObjectId mob_id,
+                            uint32_t dest_index, FieldClock::time_point now);
+  // Refused until the stop's time is over
+  bool OnMobEscortStopEndRequest(const user::User& user, ObjectId mob_id,
+                                 FieldClock::time_point now);
+  // The mob stands on node dest_index - 1 and walks on to dest_index
+  bool ReturnEscort(ObjectId mob_id, int32_t dest_index,
+                    FieldClock::time_point now);
+  // The node walked to counts as reached, its stop skipped. The last arrives
+  bool AdvanceEscort(ObjectId mob_id, FieldClock::time_point now);
+  bool FinishEscort(ObjectId mob_id, FieldClock::time_point now);
+  // Every user of the field sees the line, escort or not
+  bool EscortSay(ObjectId mob_id,
+                 const net::packets::mob_pool::MobEscortStopSayInfo& line);
+  [[nodiscard]] const mob::Escort* FindEscort(ObjectId mob_id) const;
+  [[nodiscard]] std::optional<ObjectId> FirstEscortMob() const;
   void OnUserDied(user::User& user);
   void ForceUserDeath(user::User& user, uint8_t effect,
                       FieldClock::time_point now);
@@ -608,7 +636,7 @@ class Field {
   [[nodiscard]] bool runs_party_quest() const;
   // A script's change of the first Map.wz reactor with the name, no hooks
   bool SetReactorStateByName(std::string_view name, int32_t state);
-  // Map.wz reactorShuffle, before the first user enters the copy
+  // Map.wz reactorShuffle, only the reactorShuffleName placements when set
   void ShuffleReactors(util::Rng& rng);
   // A script's item, free for all, that reactors waiting for it can take
   std::optional<ObjectId> DropItemAt(int32_t item_id, int32_t count, int16_t x,
@@ -731,6 +759,22 @@ class Field {
                           ObjectId mob_id, FieldClock::time_point now);
   void OnDefenseBuy(user::User& user, int32_t item_id,
                     FieldClock::time_point now);
+  // The CField_FPSMode shooting state, null in other field types
+  [[nodiscard]] FpsModeState* fps_mode() const { return fps_mode_.get(); }
+  [[nodiscard]] const TaggedObjectPool& tagged_object_pool() const {
+    return tagged_object_pool_;
+  }
+  // LP 789 type 3 to Map.wz mobTeleport/<point>, a random one when negative
+  bool TeleportMobToMapPoint(ObjectId mob_id, int32_t point);
+  // MobBehavior::OnSignal on each live mob of the template with a behavior
+  size_t SignalMobs(int32_t template_id, int32_t signal, int64_t value,
+                    FieldClock::time_point now);
+  // LP 882 to everyone, and to each later enterer
+  void SetWitchtowerScore(uint8_t score);
+  // CField::IsSkillForbidden 0x790350: the noSkill and novice skill parts
+  [[nodiscard]] bool IsSkillForbidden(int32_t skill_id) const;
+  // CField::IsMoveSkillOnly 0x7826C0: refused unless a move or vehicle skill
+  [[nodiscard]] bool IsMoveSkillOnly(int32_t skill_id) const;
 
  private:
   // The field's own clock, else a shown instance time limit
@@ -879,6 +923,20 @@ class Field {
   void QueueMobTeleport(const mob::Mob& caster, const mob::MobSkillCast& cast,
                         FieldClock::time_point now);
   void UpdatePendingMobTeleports(FieldClock::time_point now);
+  struct FieldEscort {
+    ObjectId mob_id = 0;
+    bool weather_shown = false;
+  };
+  [[nodiscard]] mob::Escort* FindMutableEscort(ObjectId mob_id);
+  [[nodiscard]] FieldEscort* FindFieldEscort(ObjectId mob_id);
+  void UpdateEscorts(FieldClock::time_point now);
+  void RefreshEscortDeadline();
+  void SendEscortPath(const mob::Mob& mob, FieldClock::time_point now) const;
+  void SayEscortStopLine(ObjectId mob_id, FieldClock::time_point now);
+  void EndEscortStop(ObjectId mob_id);
+  void ClearEscortWeather(FieldEscort& escort);
+  // FieldInstanceOwner::OnEscortNode, last: its script may change the pool
+  void NotifyEscortNode(ObjectId mob_id, int32_t index, bool arrived);
   void ApplyMobTeleport(const mob::PendingMobTeleport& pending);
   void ApplyMobConsume(ObjectId caster_id, const mob::MobSkillCast& cast,
                        const wz::MobSkillLevelData& data,
@@ -944,6 +1002,8 @@ class Field {
   void ApplyCounterDamage(user::User& user,
                           const combat::AttackRequest& request,
                           std::span<const combat::CounterMob> mobs, bool clone);
+  // Map.wz decHP every decInterval, unless the user has the protectItem
+  void UpdateFieldDecHp(FieldClock::time_point now);
 
   const wz::FieldTemplate* field_template_;
   const FieldChannel* channel_;
@@ -956,6 +1016,11 @@ class Field {
   DropPool drop_pool_;
   ReactorPool reactor_pool_;
   std::unique_ptr<DefenseGame> defense_;
+  std::unique_ptr<FpsModeState> fps_mode_;
+  TaggedObjectPool tagged_object_pool_;
+  std::optional<FieldClock::time_point> next_field_dec_hp_;
+  std::vector<uint32_t> field_dec_hp_targets_;
+  std::optional<uint8_t> witchtower_score_;
   std::unique_ptr<MobAttackGuard> mob_attack_guard_;
   std::vector<uint64_t> inactive_footholds_;
   size_t inactive_foothold_count_ = 0;
@@ -1017,6 +1082,9 @@ class Field {
   PendingMobHpTag pending_mob_hp_tag_;
   ObjectId newest_hp_tag_mob_ = 0;
   mutable std::vector<std::string> warned_missing_portals_;
+  std::array<FieldEscort, mob::kMaxFieldEscorts> escorts_{};
+  size_t escort_count_ = 0;
+  FieldClock::time_point next_escort_deadline_ = FieldClock::time_point::max();
 };
 
 }  // namespace lonems::game::field

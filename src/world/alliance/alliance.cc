@@ -6,7 +6,7 @@
 #include <string>
 #include <string_view>
 
-#include "game/constants/guild_constants.h"
+#include "game/constants/social/guild_constants.h"
 #include "net/packet.h"
 #include "util/ascii.h"
 #include "world/guild/guild.h"

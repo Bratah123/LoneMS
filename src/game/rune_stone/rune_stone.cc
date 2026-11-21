@@ -9,7 +9,7 @@
 #include <string_view>
 #include <utility>
 
-#include "game/constants/rune_stone_constants.h"
+#include "game/constants/field/rune_stone_constants.h"
 #include "game/field/field_state.h"
 #include "game/field/pool/mob_pool.h"
 #include "game/skill/skill.h"

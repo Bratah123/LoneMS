@@ -767,6 +767,20 @@ add_library(lonems_core OBJECT
     src/net/handlers/field/giant_boss_handler.cc
     src/game/mob/mob_geometry.cc
     src/game/field/mob_attack_guard.cc
+    src/game/field/the_seed/the_seed.cc
+    src/net/packets/ui_context/user_timer_packet.cc
+    src/net/handlers/ui_context/user_timer_handler.cc
+    src/script/binding/the_seed_binding.cc
+    src/net/packets/wvs_context/tower_rank_packet.cc
+    src/net/handlers/wvs_context/tower_rank_handler.cc
+    src/world/tower_rank/tower_rank.cc
+    src/db/tower_rank_repository.cc
+    src/game/mob/escort.cc
+    src/game/field/fps_mode/fps_mode.cc
+    src/game/field/pool/tagged_object_pool.cc
+    src/net/packets/user/fps_mode_packet.cc
+    src/net/handlers/user/fps_mode_handler.cc
+    src/game/item/lottery_item.cc
 )
 target_include_directories(lonems_core PUBLIC include)
 target_link_libraries(lonems_core PUBLIC asio mariadb argon2 Luau.VM Luau.Compiler)

@@ -1,0 +1,63 @@
+# Mob drops: the Tower of Oz guardians (992010000-992050000), one per tenth
+# floor. These templates live only in the tower. prob is in millionths
+# (1000000 always drops). No v162 rate exists for any of them: the server
+# picked rates that grow with the floor, and the guardians drop no meso (bosses)
+
+# 10F, 992010000
+[[mob]]
+id = 9309201  # Giant Spider, level 129
+global = false
+entries = [
+  { item = 2432503, min = 1, max = 1, prob = 1000000 },  # Oz Point Pouch (small)
+  { item = 2432479, min = 1, max = 1, prob = 10000 },  # Dorothy's Damage Skin
+]
+
+# 20F, 992020000
+[[mob]]
+id = 9309205  # Tin Woodman, level 150
+global = false
+entries = [
+  { item = 2432502, min = 1, max = 1, prob = 1000000 },  # Oz Point Pouch
+  { item = 2432503, min = 1, max = 1, prob = 500000 },  # Oz Point Pouch (small)
+  { item = 2028272, min = 1, max = 1, prob = 100000 },  # Alicia's Ring Box (10th Rank)
+  { item = 2432479, min = 1, max = 1, prob = 10000 },  # Dorothy's Damage Skin
+]
+
+# 30F, 992030000
+[[mob]]
+id = 9309200  # Cowardly Lion, level 170
+global = false
+entries = [
+  { item = 2432502, min = 1, max = 1, prob = 1000000 },  # Oz Point Pouch
+  { item = 2432468, min = 1, max = 1, prob = 300000 },  # Broken Box Piece
+  { item = 2432479, min = 1, max = 1, prob = 10000 },  # Dorothy's Damage Skin
+]
+
+# 40F, 992040000
+[[mob]]
+id = 9309203  # Scarecrow, level 190
+global = false
+entries = [
+  { item = 2432464, min = 1, max = 1, prob = 1000000 },  # Oz Point Pouch (large)
+  { item = 2432468, min = 1, max = 1, prob = 500000 },  # Broken Box Piece
+  { item = 1004075, min = 1, max = 1, prob = 30000 },  # Aquarius Crown
+  { item = 2432479, min = 1, max = 1, prob = 10000 },  # Dorothy's Damage Skin
+]
+
+# 50F, 992050000
+[[mob]]
+id = 9309207  # Dorothy, level 210
+global = false
+entries = [
+  { item = 2432464, min = 1, max = 1, prob = 1000000 },  # Oz Point Pouch (large)
+  { item = 2432468, min = 1, max = 1, prob = 1000000 },  # Broken Box Piece
+  { item = 1004075, min = 1, max = 1, prob = 50000 },  # Aquarius Crown
+  { item = 1382234, min = 1, max = 1, prob = 20000 },  # Alicia's Mutated Staff
+  { item = 1382235, min = 1, max = 1, prob = 10000 },  # Alicia's Brilliance
+  { item = 2432479, min = 1, max = 1, prob = 50000 },  # Dorothy's Damage Skin
+]
+
+# Finley, sent after a climber who stays too long on one floor: no drops
+[[mob]]
+id = 9309300  # Finley, level 43
+global = false

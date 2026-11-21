@@ -9,7 +9,7 @@
 #include <span>
 #include <utility>
 
-#include "game/constants/skill_constants.h"
+#include "game/constants/skill/skill_constants.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat_layout.h"
 #include "net/packet.h"

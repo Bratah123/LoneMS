@@ -12,7 +12,7 @@
 #include <string_view>
 #include <utility>
 
-#include "game/constants/boss_constants.h"
+#include "game/constants/boss/boss_constants.h"
 #include "game/field/encounter/encounter.h"
 #include "game/field/encounter/obtacle_atom_rain.h"
 #include "game/field/field_config.h"
@@ -88,8 +88,7 @@ constexpr MagnusParamRange kMagnusStageIntervalRange{.low = 500,
 constexpr MagnusParamRange kMagnusStageCountRange{
     .low = 1, .high = static_cast<int64_t>(kMaxObstacleAtomsPerPacket)};
 constexpr MagnusParamRange kMagnusStoneSpeedRange{.low = 1, .high = 10'000};
-constexpr MagnusParamRange kMagnusStoneSpeedFactorRange{.low = 1,
-                                                        .high = 100};
+constexpr MagnusParamRange kMagnusStoneSpeedFactorRange{.low = 1, .high = 100};
 constexpr MagnusParamRange kMagnusStoneSpreadRange{.low = 0, .high = 60'000};
 constexpr MagnusParamRange kMagnusGasVentsRange{
     .low = 0, .high = static_cast<int64_t>(kMaxDebuffObjs)};
@@ -103,8 +102,8 @@ constexpr MagnusParamRange kMagnusBossXRange{.low = -32'768, .high = 32'767};
 
 [[nodiscard]] std::string MagnusParamError(const std::string_view key,
                                            const MagnusParamRange range) {
-  return std::format("the event's {} param is missing or outside {} to {}",
-                     key, range.low, range.high);
+  return std::format("the event's {} param is missing or outside {} to {}", key,
+                     range.low, range.high);
 }
 
 [[nodiscard]] std::optional<int32_t> MagnusRangedParam(
@@ -145,10 +144,9 @@ class MagnusEncounter final : public Encounter {
         "[Instance {}] magnus: Magnus {} in room {} at ({}, {}), floor {} to "
         "{}, stones from y {}, zones at {}/{}/{} %, {} stone kinds, {} gas "
         "vents of {}",
-        context.instance_id(), boss_template_, room_, boss_x_,
-        rain_.floor().y, rain_.floor().left, rain_.floor().right,
-        rain_.start_y(), zone_at_[0], zone_at_[1], zone_at_[2], kind_count_,
-        gas_vents_, vents_.size());
+        context.instance_id(), boss_template_, room_, boss_x_, rain_.floor().y,
+        rain_.floor().left, rain_.floor().right, rain_.start_y(), zone_at_[0],
+        zone_at_[1], zone_at_[2], kind_count_, gas_vents_, vents_.size());
   }
 
   void OnUpdate(EncounterContext& context) override {
@@ -226,8 +224,8 @@ class MagnusEncounter final : public Encounter {
   }
 
   void OnDebuffObjCollision(EncounterContext& context,
-                            const uint32_t character_id,
-                            const int32_t field_id, const uint32_t key,
+                            const uint32_t character_id, const int32_t field_id,
+                            const uint32_t key,
                             const uint32_t data_type) override {
     if (!ready_ || !running() || field_id != room_) {
       return;
@@ -258,9 +256,10 @@ class MagnusEncounter final : public Encounter {
       return;
     }
     ClearHazards(context);
-    util::LogInfo("[Instance {}] magnus: the run ended at stage {}, stones "
-                  "and gas cleared",
-                  context.instance_id(), stage_);
+    util::LogInfo(
+        "[Instance {}] magnus: the run ended at stage {}, stones "
+        "and gas cleared",
+        context.instance_id(), stage_);
   }
 
  private:
@@ -353,18 +352,16 @@ class MagnusEncounter final : public Encounter {
       const std::optional<int32_t> from = MagnusRangedParam(
           context, kMagnusStoneFromParams[index], kMagnusStoneFromRange);
       if (!type || !damage || !from) {
-        FailStart(context,
-                  std::format("stone {} needs {} {} to {}, {} {} to {} and {} "
-                              "{} to {}",
-                              index + 1, kMagnusStoneTypeParams[index],
-                              kMagnusStoneTypeRange.low,
-                              kMagnusStoneTypeRange.high,
-                              kMagnusStoneDamageParams[index],
-                              kMagnusStoneDamageRange.low,
-                              kMagnusStoneDamageRange.high,
-                              kMagnusStoneFromParams[index],
-                              kMagnusStoneFromRange.low,
-                              kMagnusStoneFromRange.high));
+        FailStart(
+            context,
+            std::format(
+                "stone {} needs {} {} to {}, {} {} to {} and {} "
+                "{} to {}",
+                index + 1, kMagnusStoneTypeParams[index],
+                kMagnusStoneTypeRange.low, kMagnusStoneTypeRange.high,
+                kMagnusStoneDamageParams[index], kMagnusStoneDamageRange.low,
+                kMagnusStoneDamageRange.high, kMagnusStoneFromParams[index],
+                kMagnusStoneFromRange.low, kMagnusStoneFromRange.high));
         return false;
       }
       plan.kinds[plan.kind_count++] =
@@ -410,16 +407,14 @@ class MagnusEncounter final : public Encounter {
         context, kMagnusStoneSpreadParam, kMagnusStoneSpreadRange);
     if (!speed || !factor || !spread) {
       FailStart(context,
-                std::format("the event needs {} {} to {}, {} {} to {} and {} "
-                            "{} to {}",
-                            kMagnusStoneSpeedParam, kMagnusStoneSpeedRange.low,
-                            kMagnusStoneSpeedRange.high,
-                            kMagnusStoneSpeedFactorParam,
-                            kMagnusStoneSpeedFactorRange.low,
-                            kMagnusStoneSpeedFactorRange.high,
-                            kMagnusStoneSpreadParam,
-                            kMagnusStoneSpreadRange.low,
-                            kMagnusStoneSpreadRange.high));
+                std::format(
+                    "the event needs {} {} to {}, {} {} to {} and {} "
+                    "{} to {}",
+                    kMagnusStoneSpeedParam, kMagnusStoneSpeedRange.low,
+                    kMagnusStoneSpeedRange.high, kMagnusStoneSpeedFactorParam,
+                    kMagnusStoneSpeedFactorRange.low,
+                    kMagnusStoneSpeedFactorRange.high, kMagnusStoneSpreadParam,
+                    kMagnusStoneSpreadRange.low, kMagnusStoneSpreadRange.high));
       return false;
     }
     plan.speed = *speed;
@@ -510,9 +505,8 @@ class MagnusEncounter final : public Encounter {
     }
     gas_ms_ = static_cast<int64_t>(*seconds) * 1000;
     for (size_t index = 0; index < kMagnusStageCount; ++index) {
-      const std::optional<int32_t> interval =
-          MagnusRangedParam(context, kMagnusGasIntervalParams[index],
-                            kMagnusGasIntervalRange);
+      const std::optional<int32_t> interval = MagnusRangedParam(
+          context, kMagnusGasIntervalParams[index], kMagnusGasIntervalRange);
       if (!interval) {
         FailStart(context, MagnusParamError(kMagnusGasIntervalParams[index],
                                             kMagnusGasIntervalRange));
@@ -603,9 +597,8 @@ class MagnusEncounter final : public Encounter {
     const size_t wanted = std::min({gas_vents_, total, picked.size()});
     for (size_t index = 0; index < wanted; ++index) {
       if (rng != nullptr) {
-        const auto swap_with = static_cast<size_t>(
-            rng->NextInt(static_cast<int32_t>(index),
-                         static_cast<int32_t>(total) - 1));
+        const auto swap_with = static_cast<size_t>(rng->NextInt(
+            static_cast<int32_t>(index), static_cast<int32_t>(total) - 1));
         std::swap(order[index], order[swap_with]);
       }
       picked[index] = order[index];
@@ -642,8 +635,8 @@ class MagnusEncounter final : public Encounter {
     util::LogDebug(
         "[Instance {}] magnus: gas wave {} at stage {} from {} vents (first "
         "{}, keys {} to {}) for {} ms",
-        context.instance_id(), gas_wave_, stage_, count,
-        vents_[picked[0]].tag, gas_keys_[0], gas_keys_[count - 1], gas_ms_);
+        context.instance_id(), gas_wave_, stage_, count, vents_[picked[0]].tag,
+        gas_keys_[0], gas_keys_[count - 1], gas_ms_);
   }
 
   void GasOff(EncounterContext& context, const FieldClock::time_point now) {
@@ -693,9 +686,9 @@ class MagnusEncounter final : public Encounter {
   uint32_t gas_wave_ = 0;
 };
 
-}
+}  // namespace
 
 LONEMS_ENCOUNTER(MagnusEncounter, kMagnusHardRoom, kMagnusNormalRoom,
                  kMagnusEasyRoom);
 
-}
+}  // namespace lonems::game::field

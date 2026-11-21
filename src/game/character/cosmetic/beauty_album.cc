@@ -7,7 +7,7 @@
 
 #include "game/character/character_records.h"
 #include "game/character/character_stat.h"
-#include "game/constants/beauty_album_constants.h"
+#include "game/constants/character/beauty_album_constants.h"
 
 namespace lonems::game::character {
 

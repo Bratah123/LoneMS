@@ -3,7 +3,7 @@
 
 #include <cstdint>
 
-#include "game/constants/mini_room_constants.h"
+#include "game/constants/social/mini_room_constants.h"
 #include "game/mini_room/mini_room.h"
 #include "net/packet.h"
 

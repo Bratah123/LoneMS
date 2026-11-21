@@ -7,7 +7,7 @@
 #include <string>
 #include <string_view>
 
-#include "game/constants/mini_room_constants.h"
+#include "game/constants/social/mini_room_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/mini_room_pool.h"
 #include "game/inventory/inventory.h"

@@ -12,7 +12,7 @@
 #include <utility>
 #include <variant>
 
-#include "game/constants/elite_mob_constants.h"
+#include "game/constants/mob/elite_mob_constants.h"
 #include "game/mob/elite_mob/elite_stage.h"
 #include "game/mob/mob.h"
 #include "net/packet.h"

@@ -7,7 +7,7 @@
 #include <span>
 
 #include "game/combat/attack_handler.h"
-#include "game/constants/skill_constants.h"
+#include "game/constants/skill/skill_constants.h"
 #include "game/field/field_state.h"
 #include "game/skill/skill_handler.h"
 #include "game/stat/temporary_stat.h"

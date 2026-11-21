@@ -78,6 +78,8 @@ enum class SkillEvent : uint8_t {
   kSummonedAssistAttackDone,
   kMobBurnTick,
   kMoved,
+  // A mob disease the user held ended, by its expiry or a cure
+  kDiseaseEnded,
   kCount,
 };
 
@@ -559,13 +561,17 @@ class TemporaryStatEndWatch {
  public:
   TemporaryStatEndWatch(const SkillEventSubscriptions& subscriptions,
                         const stat::TemporaryStats& temporary);
-  // One kTemporaryStatEnded per reason whose entries the user no longer holds
+  // kTemporaryStatEnded per reason gone, then kDiseaseEnded for a disease gone
   void Fire(user::User& user, TemporaryStatEndReason reason) const;
 
  private:
+  void FireReasonsEnded(user::User& user, TemporaryStatEndReason reason) const;
+
   SkillEventHookCopy hooks_;
   std::array<stat::TemporaryStatEntry, kMaxEndedTemporaryStats> entries_{};
   size_t entry_count_ = 0;
+  // Counted only while a kDiseaseEnded hook is subscribed
+  size_t disease_count_ = 0;
 };
 
 }  // namespace lonems::game::skill

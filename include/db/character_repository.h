@@ -13,7 +13,7 @@
 #include "db/connection.h"
 #include "db/linked_skill_repository.h"
 #include "game/character/character_records.h"
-#include "game/constants/skill_constants.h"
+#include "game/constants/skill/skill_constants.h"
 #include "user/key_mapped/key_mapped_data.h"
 
 namespace lonems::db {

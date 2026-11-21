@@ -109,6 +109,11 @@
   T(BeautyAlbumSlot, beauty_album_slots, "beauty_album_slots",                 \
     "slot, look, mix_base_hair_color, mix_add_hair_color, "                    \
     "mix_hair_base_prob",                                                      \
-    "?, ?, ?, ?, ?")
+    "?, ?, ?, ?, ?")                                                           \
+  T(TheSeedRecord, the_seed_records, "character_the_seed",                     \
+    "phase, floor, floors_cleared_top, remain_ms, init_ms, elapsed_ms, "       \
+    "top_elapsed_ms, points_earned, exp_earned, box_item_id, end_reason, "     \
+    "set_best, pills, log",                                                    \
+    "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?")
 
 #endif  // LONEMS_DB_CHARACTER_RECORD_TABLES_H_

@@ -21,7 +21,7 @@
 #include "db/connection.h"
 #include "db/database.h"
 #include "db/friend_repository.h"
-#include "game/constants/friend_constants.h"
+#include "game/constants/social/friend_constants.h"
 #include "net/packet.h"
 #include "net/packets/field/field_packet.h"
 #include "net/packets/wvs_context/friend_packet.h"
@@ -1274,6 +1274,27 @@ void FriendService::GetFriendChatRecipients(
   SubmitClientRequest([this, character_id, reply = std::move(reply)] {
     const FriendOnline* speaker = OnlineLoaded(character_id);
     reply(speaker == nullptr ? FriendChatRecipients{} : Recipients(*speaker));
+  });
+}
+
+bool FriendService::GetFriendIds(const uint32_t character_id,
+                                 std::function<void(FriendIds)> reply) {
+  return SubmitClientRequest([this, character_id, reply = std::move(reply)] {
+    FriendIds ids;
+    if (const FriendOnline* online = OnlineLoaded(character_id)) {
+      for (const FriendRecord& record : online->list.records()) {
+        if (!record.is_friend()) {
+          continue;
+        }
+        if (record.is_account && ids.account_count < ids.account_ids.size()) {
+          ids.account_ids[ids.account_count++] = record.friend_account_id;
+        } else if (!record.is_account &&
+                   ids.character_count < ids.character_ids.size()) {
+          ids.character_ids[ids.character_count++] = record.friend_id;
+        }
+      }
+    }
+    reply(ids);
   });
 }
 

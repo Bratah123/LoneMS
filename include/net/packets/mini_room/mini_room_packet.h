@@ -5,7 +5,7 @@
 #include <span>
 #include <string_view>
 
-#include "game/constants/mini_room_constants.h"
+#include "game/constants/social/mini_room_constants.h"
 #include "game/item/item_slot.h"
 #include "game/mini_room/mini_room.h"
 #include "net/packet.h"

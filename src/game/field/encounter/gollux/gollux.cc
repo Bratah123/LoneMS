@@ -8,8 +8,8 @@
 #include <span>
 #include <utility>
 
-#include "game/constants/boss_constants.h"
-#include "game/constants/giant_boss_constants.h"
+#include "game/constants/boss/boss_constants.h"
+#include "game/constants/boss/giant_boss_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_data.h"
 #include "game/field/field_instance.h"

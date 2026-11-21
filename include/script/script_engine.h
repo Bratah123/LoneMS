@@ -45,12 +45,19 @@ enum class StartError : uint8_t {
 
 // A loaded scripts/event module: its table of hooks and one state table
 inline constexpr std::string_view kEventLivesGoneHook = "onLivesGone";
+inline constexpr std::string_view kEventItemDropHook = "onItemDrop";
+inline constexpr std::string_view kEventPickUpHook = "onPickUp";
+inline constexpr std::string_view kEventEscortHook = "onEscort";
 
 struct EventScript {
   std::string path;
   int hooks_ref = LUA_NOREF;
   int state_ref = LUA_NOREF;
   bool has_lives_gone_hook = false;
+  // Hooks a field calls often, skipped without a thread when absent
+  bool has_item_drop_hook = false;
+  bool has_pick_up_hook = false;
+  bool has_escort_hook = false;
   game::field::FieldInstanceConfig config;
 };
 

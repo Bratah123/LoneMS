@@ -5,7 +5,7 @@
 #include <span>
 
 #include "game/character/character_records.h"
-#include "game/constants/commerce_constants.h"
+#include "game/constants/instance/commerce_constants.h"
 #include "net/packet.h"
 
 namespace lonems::net::packets::wvs_context {

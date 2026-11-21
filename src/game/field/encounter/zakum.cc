@@ -11,7 +11,7 @@
 #include <string_view>
 #include <utility>
 
-#include "game/constants/boss_constants.h"
+#include "game/constants/boss/boss_constants.h"
 #include "game/field/encounter/encounter.h"
 #include "game/field/encounter/encounter_util.h"
 #include "game/field/object_slots.h"
@@ -122,15 +122,14 @@ class ZakumEncounter final : public Encounter {
     const std::optional<int32_t> first_arm =
         ZakumTemplateParam(context, kZakumFirstArmParam);
     const std::optional<int64_t> arm_count = context.Param(kZakumArmCountParam);
-    if (!first_body || !second_body || !last_body || !first_arm ||
-        !arm_count || *arm_count <= 0 ||
-        std::cmp_greater(*arm_count, mob::kZakumArmCount)) {
-      FailStart(context, std::format("the event lacks valid {}, {}, {}, {} or "
-                                     "{} (1 to {}) params",
-                                     kZakumFirstBodyParam,
-                                     kZakumSecondBodyParam, kZakumLastBodyParam,
-                                     kZakumFirstArmParam, kZakumArmCountParam,
-                                     mob::kZakumArmCount));
+    if (!first_body || !second_body || !last_body || !first_arm || !arm_count ||
+        *arm_count <= 0 || std::cmp_greater(*arm_count, mob::kZakumArmCount)) {
+      FailStart(context,
+                std::format("the event lacks valid {}, {}, {}, {} or "
+                            "{} (1 to {}) params",
+                            kZakumFirstBodyParam, kZakumSecondBodyParam,
+                            kZakumLastBodyParam, kZakumFirstArmParam,
+                            kZakumArmCountParam, mob::kZakumArmCount));
       return false;
     }
     const wz::FieldReactor* altar_reactor =
@@ -180,9 +179,9 @@ class ZakumEncounter final : public Encounter {
   size_t arm_count_ = 0;
 };
 
-}
+}  // namespace
 
 LONEMS_ENCOUNTER(ZakumEncounter, mob::kEasyZakum.altar_field,
                  mob::kNormalZakum.altar_field, mob::kChaosZakum.altar_field);
 
-}
+}  // namespace lonems::game::field

@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "game/character/character_data.h"
-#include "game/constants/dojang_constants.h"
+#include "game/constants/instance/dojang_constants.h"
 #include "game/field/field.h"
 #include "game/inventory/inventory_change.h"
 #include "game/quest/quest_demand.h"

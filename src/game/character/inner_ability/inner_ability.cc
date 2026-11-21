@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "game/character/character_records.h"
-#include "game/constants/inner_ability_constants.h"
+#include "game/constants/character/inner_ability_constants.h"
 #include "util/rng.h"
 #include "wz/skill_info.h"
 

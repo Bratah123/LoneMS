@@ -8,7 +8,7 @@
 #include <optional>
 #include <span>
 
-#include "game/constants/summoned_constants.h"
+#include "game/constants/skill/summoned_constants.h"
 #include "game/field/object_slots.h"
 #include "net/packet.h"
 

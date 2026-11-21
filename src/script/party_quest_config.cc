@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-#include "game/constants/party_quest_constants.h"
+#include "game/constants/instance/party_quest_constants.h"
 #include "game/field/field_instance.h"
 #include "game/field/party_quest/party_quest.h"
 
@@ -148,8 +148,22 @@ std::optional<std::string> ReadStageClear(lua_State* thread, const int stage,
            .count = static_cast<int32_t>(lua_tointeger(thread, -1))});
       lua_pop(thread, 1);
     }
+  } else if (kind == "killTotal") {
+    out.clear = game::field::StageClearKind::kKillTotal;
+    const std::optional<int64_t> count = PartyQuestInt(thread, clear, "count");
+    std::optional<std::vector<int32_t>> mobs = PartyQuestIds(
+        thread, clear, "mobs", game::constants::kMaxPartyQuestStageGoals);
+    if (!count || *count <= 0 || !std::in_range<int32_t>(*count) || !mobs ||
+        mobs->empty()) {
+      return "a killTotal clear needs count and mobs = { template, ... }, at "
+             "most 8";
+    }
+    out.kill_total = static_cast<int32_t>(*count);
+    for (const int32_t mob : *mobs) {
+      out.kill_goals.push_back({.template_id = mob, .count = 0});
+    }
   } else {
-    return "clear.kind must be kill, killCount, reactor or script";
+    return "clear.kind must be kill, killCount, killTotal, reactor or script";
   }
   return std::nullopt;
 }
@@ -162,7 +176,10 @@ std::optional<std::string> ReadStageExit(lua_State* thread, const int exit,
   if (!portal || !to) {
     return "an exit needs portal and to";
   }
-  out.exits.push_back({.portal = *portal, .to = static_cast<int32_t>(*to)});
+  out.exits.push_back(
+      {.portal = *portal,
+       .to = static_cast<int32_t>(*to),
+       .leaves = PartyQuestBool(thread, exit, "leaves", false)});
   return std::nullopt;
 }
 
@@ -284,6 +301,14 @@ std::optional<std::string> ReadStage(lua_State* thread, const int stage,
   out.exp_percent = static_cast<int32_t>(
       PartyQuestInt(thread, stage, "expPercent").value_or(0));
   out.reward = PartyQuestBool(thread, stage, "reward", false);
+  out.practice = PartyQuestBool(thread, stage, "practice", false);
+  if (const std::optional<int64_t> damage =
+          PartyQuestInt(thread, stage, "damage")) {
+    if (*damage <= 0) {
+      return "a stage damage goal must be above 0";
+    }
+    out.damage_goal = *damage;
+  }
   if (std::optional<std::string> error = ReadStageClear(thread, stage, out)) {
     return error;
   }
@@ -377,6 +402,25 @@ std::optional<std::string> ReadPartyQuestTable(
   }
   if (level_max) {
     definition.script_level_max = static_cast<int32_t>(*level_max);
+  }
+  const std::optional<int64_t> member_min =
+      PartyQuestInt(thread, quest, "memberMin");
+  const std::optional<int64_t> member_max =
+      PartyQuestInt(thread, quest, "memberMax");
+  const auto party_size = [](const std::optional<int64_t> value) {
+    return !value ||
+           (*value >= 1 &&
+            std::cmp_less_equal(*value, world::party::kMaxPartyMembers));
+  };
+  if (!party_size(member_min) || !party_size(member_max) ||
+      (member_min && member_max && *member_max < *member_min)) {
+    return "partyQuest.memberMin and memberMax must be 1-6, min <= max";
+  }
+  if (member_min) {
+    definition.script_member_min = static_cast<int32_t>(*member_min);
+  }
+  if (member_max) {
+    definition.script_member_max = static_cast<int32_t>(*member_max);
   }
   definition.required_quest = static_cast<uint16_t>(
       PartyQuestInt(thread, quest, "requiredQuest").value_or(0));

@@ -104,6 +104,8 @@ enum class PartyQuestRequestKind : uint8_t {
   kEject,
   // The bound party's leader is now signal.character_id
   kLeaderChanged,
+  // The current stage again, dropped once the run moved on
+  kResetStage,
 };
 
 // A party quest change asked for outside an event hook, run in the tick
@@ -169,6 +171,10 @@ class FieldInstanceOwner {
                         const InstanceMobDied& mob) = 0;
   // Every hit a mob of the instance took, after damage adjustments
   virtual void OnMobDamaged(FieldInstance&, uint32_t, int64_t) {}
+  virtual void OnEscortNode(FieldInstance&, uint32_t, int32_t, bool) {}
+  // A reactor of the instance took an item the user dropped on it
+  virtual void OnItemDrop(FieldInstance&, user::User&, int32_t, int32_t) {}
+  virtual void OnPickUp(FieldInstance&, user::User&, int32_t) {}
   virtual void OnTimer(FieldInstance& instance, std::string_view name) = 0;
   // Once per started encounter: its End, or kFailed when the instance closes
   virtual void OnEncounterEnd(FieldInstance& instance, EncounterResult result);

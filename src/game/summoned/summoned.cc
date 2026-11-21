@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "game/character/avatar_look.h"
-#include "game/constants/summoned_constants.h"
+#include "game/constants/skill/summoned_constants.h"
 #include "game/job/job.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/basic_stat.h"

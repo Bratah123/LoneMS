@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-#include "game/constants/reward_box_constants.h"
+#include "game/constants/item/reward_box_constants.h"
 #include "net/packet.h"
 #include "util/time.h"
 

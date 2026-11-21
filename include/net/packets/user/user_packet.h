@@ -392,6 +392,17 @@ struct SkillAffectedSelect {
                                                    int32_t item_id,
                                                    std::string_view effect);
 
+// 0x14659E0 case 52: the prize of the last LP 42 into CUISpecialLotteryDlg
+[[nodiscard]] OutPacket UserEffectLocalLotteryUiResult(uint8_t effect_result,
+                                                       int32_t item_id,
+                                                       int32_t count);
+
+// CUserLocal::OnDoLotteryUI 0x148BB30 opens or refills CUISpecialLotteryDlg
+[[nodiscard]] OutPacket UserDoLotteryUI(int16_t position,
+                                        int32_t lottery_item_id,
+                                        bool irrevocable,
+                                        std::span<const int32_t> shown_items);
+
 struct FadeInOut {
   int32_t fade_in_ms = 0;
   int32_t hold_ms = 0;

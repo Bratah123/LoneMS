@@ -16,8 +16,8 @@
 #include <tuple>
 #include <utility>
 
-#include "game/constants/defense_constants.h"
-#include "game/constants/party_quest_constants.h"
+#include "game/constants/instance/defense_constants.h"
+#include "game/constants/instance/party_quest_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_config.h"
 #include "game/field/field_instance.h"

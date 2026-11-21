@@ -5,7 +5,7 @@
 #include <optional>
 #include <string_view>
 
-#include "game/constants/enchant_constants.h"
+#include "game/constants/item/enchant_constants.h"
 #include "game/item/item_slot.h"
 #include "util/rng.h"
 

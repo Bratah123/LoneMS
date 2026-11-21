@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-#include "game/constants/skill_constants.h"
+#include "game/constants/skill/skill_constants.h"
 #include "game/stat/character_temporary_stat.h"
 #include "net/packet.h"
 

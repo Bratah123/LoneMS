@@ -25,34 +25,37 @@
 #include "game/combat/calc_damage/set_damaged.h"
 #include "game/combat/combat.h"
 #include "game/combat/grenade.h"
-#include "game/constants/android_constants.h"
-#include "game/constants/boss_constants.h"
-#include "game/constants/combat_constants.h"
-#include "game/constants/companion_constants.h"
-#include "game/constants/defense_constants.h"
-#include "game/constants/dojang_constants.h"
-#include "game/constants/elite_mob_constants.h"
-#include "game/constants/familiar_constants.h"
+#include "game/constants/boss/boss_constants.h"
+#include "game/constants/companion/android_constants.h"
+#include "game/constants/companion/companion_constants.h"
+#include "game/constants/companion/familiar_constants.h"
+#include "game/constants/field/weather_constants.h"
+#include "game/constants/instance/defense_constants.h"
+#include "game/constants/instance/dojang_constants.h"
+#include "game/constants/item/reward_constants.h"
+#include "game/constants/item/soul_weapon_constants.h"
 #include "game/constants/job/kanna_constants.h"
-#include "game/constants/monster_book_constants.h"
-#include "game/constants/reward_constants.h"
-#include "game/constants/skill_constants.h"
-#include "game/constants/soul_weapon_constants.h"
-#include "game/constants/weather_constants.h"
+#include "game/constants/mob/elite_mob_constants.h"
+#include "game/constants/mob/monster_book_constants.h"
+#include "game/constants/skill/combat_constants.h"
+#include "game/constants/skill/skill_constants.h"
 #include "game/evolving/evolving_system.h"
 #include "game/familiar/familiar.h"
 #include "game/field/defense/defense_game.h"
 #include "game/field/dojang/dojang.h"
 #include "game/field/dojang/dojang_skill.h"
+#include "game/field/encounter/encounter_util.h"
 #include "game/field/field_config.h"
 #include "game/field/field_data.h"
 #include "game/field/field_state.h"
+#include "game/field/fps_mode/fps_mode.h"
 #include "game/field/mirror_dungeon/mirror_dungeon.h"
 #include "game/field/mob_attack_guard.h"
 #include "game/field/move_path.h"
 #include "game/field/pool/drop_pool.h"
 #include "game/field/pool/summoned_pool.h"
 #include "game/field/quick_move/quick_move.h"
+#include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
@@ -61,6 +64,7 @@
 #include "game/job/job_event.h"
 #include "game/job/job_remote_view.h"
 #include "game/mob/channel_stats.h"
+#include "game/mob/escort.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_geometry.h"
@@ -73,6 +77,8 @@
 #include "game/skill/cygnus/night_walker/night_walker.h"
 #include "game/skill/heroes/aran/aran.h"
 #include "game/skill/heroes/evan/evan.h"
+#include "game/skill/heroes/phantom/steal.h"
+#include "game/skill/skill.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
@@ -622,6 +628,10 @@ Field::Field(const wz::FieldTemplate& field_template,
       defense_ = std::make_unique<DefenseGame>(*this, *schedule);
     }
   }
+  if (IsFpsModeField(field_template.field_type())) {
+    fps_mode_ = std::make_unique<FpsModeState>();
+  }
+  tagged_object_pool_.Init(field_template);
 }
 
 Field::~Field() = default;
@@ -968,6 +978,11 @@ void Field::AddUser(user::User& user, TransferTarget target,
   if (defense_ != nullptr) {
     defense_->OnUserEnter(user);
   }
+  tagged_object_pool_.SendEnterField(user);
+  if (witchtower_score_) {
+    user.socket().SendPacket(
+        net::packets::field::WitchtowerScore(*witchtower_score_));
+  }
   if (instance_ != nullptr) {
     instance_->OnUserEntered(user, field_id());
   }
@@ -996,6 +1011,9 @@ void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
     mini_room_pool_.OnUserLeave(user);
   }
   debuff_obj_pool_.RemoveUser(user.character_id());
+  if (fps_mode_ != nullptr) {
+    fps_mode_->OnUserLeave(user);
+  }
   if (user_pool_.empty()) {
     empty_since_ = now;
     if (cash_weather_) {
@@ -1181,6 +1199,9 @@ void Field::Update(const FieldClock::time_point now) {
     }
     WakeStaleExchangeSleepers(now);
     UpdatePendingMobTeleports(now);
+    if (now >= next_escort_deadline_) {
+      UpdateEscorts(now);
+    }
     UpdatePendingMobScreenDamages(now);
     UpdatePendingMobHpTag(now);
     UpdateVampDeathBindings(now);
@@ -1190,6 +1211,13 @@ void Field::Update(const FieldClock::time_point now) {
     UpdatePendingMobAreaAttacks(now);
     UpdateWeather(now);
     mob_zone_drain_.Update(*this, now);
+    UpdateFieldDecHp(now);
+    if (!tagged_object_pool_.empty()) {
+      tagged_object_pool_.Update(*this, now);
+    }
+    if (fps_mode_ != nullptr) {
+      fps_mode_->Update(*this, now);
+    }
     if (!obtacle_atom_pool_.empty()) {
       obtacle_atom_pool_.Sweep(now);
     }
@@ -1255,6 +1283,9 @@ void Field::Update(const FieldClock::time_point now) {
       user->UpdateFamiliar(now);
       user->UpdatePets(now);
       user->UpdateAntiMacro(now);
+      if (user->the_seed().has_value()) {
+        user->UpdateTheSeed(now);
+      }
     }
   }
   user_pool_.FlushBroadcasts();
@@ -3768,8 +3799,15 @@ void Field::RunFindItemChecks(const FieldClock::time_point now) {
     util::LogInfo("[Field {}] Reactor {} took item {} x{} dropped by {}",
                   field_id(), hit->template_id, drop->item_id(), count,
                   pending.dropper_id);
+    const int32_t taken_item_id = drop->item_id();
     drop_pool_.Remove(pending.drop_id, DropLeaveType::kByTimeOut, 0,
                       user_pool_);
+    if (user::User* dropper = user_pool_.Find(pending.dropper_id);
+        dropper != nullptr && instance_ != nullptr &&
+        instance_->owner() != nullptr) {
+      instance_->owner()->OnItemDrop(*instance_, *dropper, hit->template_id,
+                                     taken_item_id);
+    }
     if (ReportReactorChange(*hit, pending.dropper_id) || !hit->destroyed) {
       continue;
     }
@@ -5251,7 +5289,9 @@ void Field::UpdateTimedReactors(const FieldClock::time_point now) {
   }
 }
 
-void Field::ShuffleReactors(util::Rng& rng) { reactor_pool_.Shuffle(rng); }
+void Field::ShuffleReactors(util::Rng& rng) {
+  reactor_pool_.Shuffle(rng, field_template().reactor_shuffle_name());
+}
 
 bool Field::SetObjectState(const std::string_view name, const int32_t state) {
   const auto found =
@@ -5535,6 +5575,9 @@ std::optional<int32_t> Field::CollectDrop(
   if (pickup != nullptr && pickup->spec_run_on_pickup() != 0) {
     remove();
     user.PickUpScriptItem(item_id, by_user);
+    if (instance_ != nullptr && instance_->owner() != nullptr) {
+      instance_->owner()->OnPickUp(*instance_, user, item_id);
+    }
     return item_id;
   }
   if (pickup != nullptr && pickup->spec_consume_on_pickup() != 0 &&
@@ -5593,6 +5636,9 @@ std::optional<int32_t> Field::CollectDrop(
   user.ApplyPickUp(*plan, item, by_user);
   if (share) {
     SharePartyQuestDrop(user, item, std::span(viewers).first(viewer_count));
+  }
+  if (instance_ != nullptr && instance_->owner() != nullptr) {
+    instance_->owner()->OnPickUp(*instance_, user, item_id);
   }
   return std::nullopt;
 }
@@ -6639,6 +6685,24 @@ void Field::ApplyMobAction(const mob::MobAction& action,
     }
     return;
   }
+  if (const auto* teleport =
+          std::get_if<mob::TeleportToMapPointAction>(&action.body)) {
+    if (!TeleportMobToMapPoint(action.source, teleport->point)) {
+      refuse(std::format("TeleportToMapPoint {}", teleport->point),
+             action.source);
+    }
+    return;
+  }
+  if (const auto* obstacle =
+          std::get_if<mob::CreateObstacleAtomsAction>(&action.body)) {
+    const std::span<const net::packets::field::ObtacleAtomInfo> atoms =
+        std::span(obstacle->atoms)
+            .first(std::min<size_t>(obstacle->count, obstacle->atoms.size()));
+    if (atoms.empty() || CreateObstacleAtoms(atoms, now) == 0) {
+      refuse("CreateObstacleAtoms", action.source);
+    }
+    return;
+  }
   const mob::Mob* source = mob_pool_.Find(action.source);
   mob::MobSkillUserIds users{};
   if (const auto* disease =
@@ -6670,7 +6734,28 @@ void Field::ApplyMobAction(const mob::MobAction& action,
     for (const uint32_t character_id : std::span(users).first(count)) {
       QueueUserWarp(character_id, target);
     }
+    return;
   }
+  refuse(std::format("action {} with no handler", action.body.index()),
+         action.source);
+}
+
+size_t Field::SignalMobs(const int32_t template_id, const int32_t signal,
+                         const int64_t value,
+                         const FieldClock::time_point now) {
+  const MobActionScope scope(*this, now);
+  size_t signaled = 0;
+  // OnSignal only queues actions, which the scope applies after this loop
+  for (const mob::Mob& mob : mob_pool_.mobs()) {
+    if (mob.template_id() != template_id || mob.dead() ||
+        mob.behavior() == nullptr) {
+      continue;
+    }
+    mob::MobBehaviorContext context = MakeMobContext(mob, now);
+    mob.behavior()->OnSignal(mob, context, signal, value);
+    ++signaled;
+  }
+  return signaled;
 }
 
 void Field::DispatchMobBehaviorEvents(const FieldClock::time_point now) {
@@ -7267,6 +7352,610 @@ bool Field::SetMobController(const ObjectId mob_id, const uint32_t character_id,
     return false;
   }
   return mob_pool_.ForceController(mob_id, *user, user_pool_, pin_until, now);
+}
+
+namespace {
+
+// A route walks from its first node to a second one at the least
+constexpr size_t kMinEscortRouteNodes = 2;
+// CField::OnBlowWeather 0x7B7510: item 0 reads no text and ends the weather
+constexpr int32_t kEscortWeatherCleared = 0;
+
+}  // namespace
+
+const mob::Escort* Field::FindEscort(const ObjectId mob_id) const {
+  const mob::Mob* mob = mob_pool_.Find(mob_id);
+  return mob == nullptr || mob->dead() ? nullptr : mob->escort();
+}
+
+mob::Escort* Field::FindMutableEscort(const ObjectId mob_id) {
+  mob::Mob* mob = mob_pool_.Find(mob_id);
+  return mob == nullptr || mob->dead() ? nullptr : mob->mutable_escort();
+}
+
+Field::FieldEscort* Field::FindFieldEscort(const ObjectId mob_id) {
+  const std::span<FieldEscort> escorts =
+      std::span(escorts_).first(escort_count_);
+  const auto found = std::ranges::find(escorts, mob_id, &FieldEscort::mob_id);
+  return found != escorts.end() ? &*found : nullptr;
+}
+
+std::optional<ObjectId> Field::FirstEscortMob() const {
+  for (const FieldEscort& escort : std::span(escorts_).first(escort_count_)) {
+    if (FindEscort(escort.mob_id) != nullptr) {
+      return escort.mob_id;
+    }
+  }
+  return std::nullopt;
+}
+
+size_t Field::StartEscort(const ObjectId mob_id, const mob::EscortStart& start,
+                          const FieldClock::time_point now) {
+  mob::Mob* mob = mob_pool_.Find(mob_id);
+  if (mob == nullptr || mob->dead() || !mob::IsEscortMob(mob->mob_template())) {
+    util::LogWarn("[Escort] Field {} mob {} is no live escort mob", field_id(),
+                  mob_id);
+    return 0;
+  }
+  const wz::EscortNodeInfo& info = field_template_->escort_node_info();
+  const int32_t start_key = start.start_key.value_or(info.start);
+  const int32_t finish_key = start.finish_key.value_or(info.end);
+  std::optional<mob::EscortRoute> route =
+      info.empty() ? std::nullopt
+                   : mob::EscortRoute::Build(info, start_key, finish_key,
+                                             start.choice, channel_->rng);
+  if (!route || route->size() < kMinEscortRouteNodes) {
+    util::LogWarn("[Escort] Field {} mob {} has no route from node {} to {}",
+                  field_id(), mob_id, start_key, finish_key);
+    return 0;
+  }
+  FieldEscort* entry = FindFieldEscort(mob_id);
+  if (entry == nullptr && escort_count_ == escorts_.size()) {
+    UpdateEscorts(now);
+  }
+  if (entry == nullptr && escort_count_ == escorts_.size()) {
+    util::LogWarn("[Escort] Field {} walks {} escorts, mob {} refused",
+                  field_id(), escort_count_, mob_id);
+    return 0;
+  }
+  if (entry == nullptr) {
+    entry = &escorts_[escort_count_++];
+    *entry = FieldEscort{.mob_id = mob_id, .weather_shown = false};
+  } else {
+    ClearEscortWeather(*entry);
+  }
+  auto escort = std::make_unique<mob::Escort>();
+  escort->route = *route;
+  escort->progress.Start(escort->route, now);
+  const size_t count = escort->route.size();
+  const size_t stops = escort->route.CountStops();
+  const bool stopped = escort->progress.phase() == mob::EscortPhase::kStopped;
+  mob->SetEscort(std::move(escort));
+  util::LogInfo(
+      "[Escort] Field {} mob {} walks {} nodes from node {} to {}, {} stops",
+      field_id(), mob_id, count, start_key, finish_key, stops);
+  SendEscortPath(*mob, now);
+  if (stopped) {
+    SayEscortStopLine(mob_id, now);
+  }
+  RefreshEscortDeadline();
+  return count;
+}
+
+void Field::SendEscortPath(const mob::Mob& mob,
+                           const FieldClock::time_point now) const {
+  const user::User* controller = user_pool_.Find(mob.controller());
+  if (controller == nullptr || mob.escort() == nullptr) {
+    return;
+  }
+  user_pool_.FlushBroadcasts();
+  controller->socket().SendPacket(
+      net::packets::mob_pool::MobRequestResultEscortInfo(mob, *mob.escort(),
+                                                         now));
+}
+
+bool Field::OnMobRequestEscortInfo(const user::User& user,
+                                   const ObjectId mob_id,
+                                   const FieldClock::time_point now) {
+  const mob::Mob* mob = mob_pool_.Find(mob_id);
+  if (mob == nullptr || mob->dead() ||
+      mob->controller() != user.character_id() || mob->escort() == nullptr ||
+      mob->escort()->progress.phase() == mob::EscortPhase::kArrived) {
+    return false;
+  }
+  SendEscortPath(*mob, now);
+  return true;
+}
+
+bool Field::OnMobEscortCollision(const user::User& user, const ObjectId mob_id,
+                                 const uint32_t dest_index,
+                                 const FieldClock::time_point now) {
+  mob::Mob* mob = mob_pool_.Find(mob_id);
+  if (mob == nullptr || mob->dead() ||
+      mob->controller() != user.character_id() ||
+      mob->mutable_escort() == nullptr) {
+    return false;
+  }
+  mob::Escort& escort = *mob->mutable_escort();
+  const mob::EscortCollisionCheck check =
+      escort.progress.Check(escort.route, dest_index, now);
+  if (check == mob::EscortCollisionCheck::kAlreadyArrived) {
+    return false;
+  }
+  const int32_t saved = escort.progress.dest_index();
+  if (check != mob::EscortCollisionCheck::kAccepted &&
+      check != mob::EscortCollisionCheck::kArrived) {
+    util::LogInfo("[Escort] Field {} mob {} node {} refused ({}), back to {}",
+                  field_id(), mob_id, dest_index, std::to_underlying(check),
+                  saved);
+    if (check == mob::EscortCollisionCheck::kStopped ||
+        dest_index >= escort.route.size()) {
+      SendEscortPath(*mob, now);
+    } else {
+      user_pool_.FlushBroadcasts();
+      user.socket().SendPacket(
+          net::packets::mob_pool::MobEscortReturnBefore(mob_id, saved));
+    }
+    return false;
+  }
+  escort.progress.Reach(escort.route, now);
+  const bool arrived = escort.progress.phase() == mob::EscortPhase::kArrived;
+  const bool stopped = escort.progress.phase() == mob::EscortPhase::kStopped;
+  std::string_view reached_note;
+  if (arrived) {
+    reached_note = ", arrived";
+  } else if (stopped) {
+    reached_note = ", stops";
+  }
+  util::LogInfo("[Escort] Field {} mob {} reached index {} (node {}) of {}{}",
+                field_id(), mob_id, saved,
+                escort.route.node(static_cast<size_t>(saved)).key,
+                escort.route.size(), reached_note);
+  if (stopped) {
+    SayEscortStopLine(mob_id, now);
+  }
+  RefreshEscortDeadline();
+  NotifyEscortNode(mob_id, saved, arrived);
+  return true;
+}
+
+bool Field::OnMobEscortStopEndRequest(const user::User& user,
+                                      const ObjectId mob_id,
+                                      const FieldClock::time_point now) {
+  const mob::Mob* mob = mob_pool_.Find(mob_id);
+  if (mob == nullptr || mob->dead() ||
+      mob->controller() != user.character_id() || mob->escort() == nullptr) {
+    return false;
+  }
+  const mob::EscortProgress& progress = mob->escort()->progress;
+  if (progress.phase() != mob::EscortPhase::kStopped ||
+      now < progress.stop_end()) {
+    return false;
+  }
+  EndEscortStop(mob_id);
+  RefreshEscortDeadline();
+  return true;
+}
+
+bool Field::ReturnEscort(const ObjectId mob_id, const int32_t dest_index,
+                         const FieldClock::time_point now) {
+  mob::Mob* mob = mob_pool_.Find(mob_id);
+  mob::Escort* escort =
+      mob != nullptr && !mob->dead() ? mob->mutable_escort() : nullptr;
+  if (escort == nullptr || dest_index < 0 ||
+      std::cmp_greater_equal(dest_index, escort->route.size())) {
+    return false;
+  }
+  if (FieldEscort* entry = FindFieldEscort(mob_id)) {
+    ClearEscortWeather(*entry);
+  }
+  escort->progress.Return(dest_index, now);
+  if (const user::User* controller = user_pool_.Find(mob->controller())) {
+    SendEscortPath(*mob, now);
+    controller->socket().SendPacket(
+        net::packets::mob_pool::MobEscortReturnBefore(mob_id, dest_index));
+  }
+  util::LogInfo("[Escort] Field {} mob {} returned to index {}", field_id(),
+                mob_id, dest_index);
+  RefreshEscortDeadline();
+  return true;
+}
+
+bool Field::AdvanceEscort(const ObjectId mob_id,
+                          const FieldClock::time_point now) {
+  const mob::Escort* escort = FindEscort(mob_id);
+  if (escort == nullptr ||
+      escort->progress.phase() == mob::EscortPhase::kArrived) {
+    return false;
+  }
+  const int32_t reached = escort->progress.dest_index();
+  if (std::cmp_greater_equal(reached + 1, escort->route.size())) {
+    return FinishEscort(mob_id, now);
+  }
+  if (!ReturnEscort(mob_id, reached + 1, now)) {
+    return false;
+  }
+  NotifyEscortNode(mob_id, reached, false);
+  return true;
+}
+
+bool Field::FinishEscort(const ObjectId mob_id,
+                         const FieldClock::time_point now) {
+  const mob::Escort* walking = FindEscort(mob_id);
+  if (walking == nullptr ||
+      walking->progress.phase() == mob::EscortPhase::kArrived) {
+    return false;
+  }
+  const auto last = static_cast<int32_t>(walking->route.size() - 1);
+  if (!ReturnEscort(mob_id, last, now)) {
+    return false;
+  }
+  mob::Escort* escort = FindMutableEscort(mob_id);
+  escort->progress.Finish(escort->route);
+  util::LogInfo("[Escort] Field {} mob {} finished at index {}", field_id(),
+                mob_id, last);
+  RefreshEscortDeadline();
+  NotifyEscortNode(mob_id, last, true);
+  return true;
+}
+
+bool Field::EscortSay(
+    const ObjectId mob_id,
+    const net::packets::mob_pool::MobEscortStopSayInfo& line) {
+  const mob::Mob* mob = mob_pool_.Find(mob_id);
+  if (mob == nullptr || mob->dead()) {
+    return false;
+  }
+  user_pool_.Broadcast(net::packets::mob_pool::MobEscortStopSay(mob_id, line));
+  return true;
+}
+
+void Field::SayEscortStopLine(const ObjectId mob_id,
+                              const FieldClock::time_point now) {
+  mob::Escort* escort = FindMutableEscort(mob_id);
+  const wz::EscortNode* node =
+      escort != nullptr ? escort->progress.stop_node() : nullptr;
+  if (node == nullptr) {
+    return;
+  }
+  const wz::EscortSayLine* line =
+      escort->progress.TakeSayLine(now, channel_->rng);
+  if (line == nullptr) {
+    return;
+  }
+  const wz::EscortStopInfo& stop = node->stop;
+  const bool weather = stop.is_weather &&
+                       IsBlowWeatherItem(stop.chat_balloon) &&
+                       CanStartCashWeather();
+  net::packets::mob_pool::MobEscortStopSayInfo say;
+  say.time = mob::EscortSayTime(stop);
+  say.chat_balloon =
+      stop.is_weather ? mob::kDefaultEscortChatBalloon : stop.chat_balloon;
+  say.no_balloon = weather;
+  say.say = line->say;
+  say.act = mob::EscortSayActOf(line->act);
+  EscortSay(mob_id, say);
+  if (weather) {
+    BlowWeather(stop.chat_balloon, line->say);
+    if (FieldEscort* entry = FindFieldEscort(mob_id)) {
+      entry->weather_shown = true;
+    }
+  }
+}
+
+void Field::EndEscortStop(const ObjectId mob_id) {
+  mob::Mob* mob = mob_pool_.Find(mob_id);
+  mob::Escort* escort =
+      mob != nullptr && !mob->dead() ? mob->mutable_escort() : nullptr;
+  if (escort == nullptr) {
+    return;
+  }
+  const int32_t index = escort->progress.dest_index();
+  escort->progress.EndStop();
+  if (FieldEscort* entry = FindFieldEscort(mob_id)) {
+    ClearEscortWeather(*entry);
+  }
+  if (const user::User* controller = user_pool_.Find(mob->controller())) {
+    user_pool_.FlushBroadcasts();
+    controller->socket().SendPacket(
+        net::packets::mob_pool::MobEscortStopEndPermmision(mob_id));
+  }
+  util::LogDebug("[Escort] Field {} mob {} walks on to index {}", field_id(),
+                 mob_id, index);
+}
+
+void Field::ClearEscortWeather(FieldEscort& escort) {
+  if (!escort.weather_shown) {
+    return;
+  }
+  escort.weather_shown = false;
+  if (!cash_weather_) {
+    BlowWeather(kEscortWeatherCleared, {});
+  }
+}
+
+void Field::UpdateEscorts(const FieldClock::time_point now) {
+  size_t kept = 0;
+  for (FieldEscort& entry : std::span(escorts_).first(escort_count_)) {
+    if (FindEscort(entry.mob_id) == nullptr) {
+      ClearEscortWeather(entry);
+      continue;
+    }
+    escorts_[kept++] = entry;
+  }
+  escort_count_ = kept;
+  for (size_t index = 0; index < escort_count_; ++index) {
+    const ObjectId mob_id = escorts_[index].mob_id;
+    const mob::Escort* escort = FindEscort(mob_id);
+    if (escort == nullptr ||
+        escort->progress.phase() != mob::EscortPhase::kStopped) {
+      continue;
+    }
+    if (now >= escort->progress.stop_end()) {
+      EndEscortStop(mob_id);
+    } else if (now >= escort->progress.next_say()) {
+      SayEscortStopLine(mob_id, now);
+    }
+  }
+  RefreshEscortDeadline();
+}
+
+void Field::RefreshEscortDeadline() {
+  next_escort_deadline_ = FieldClock::time_point::max();
+  for (const FieldEscort& entry : std::span(escorts_).first(escort_count_)) {
+    const mob::Escort* escort = FindEscort(entry.mob_id);
+    next_escort_deadline_ =
+        std::min(next_escort_deadline_, escort != nullptr
+                                            ? escort->progress.next_deadline()
+                                            : FieldClock::time_point::min());
+  }
+}
+
+void Field::NotifyEscortNode(const ObjectId mob_id, const int32_t index,
+                             const bool arrived) {
+  if (instance_ != nullptr && instance_->owner() != nullptr) {
+    instance_->owner()->OnEscortNode(*instance_, mob_id, index, arrived);
+  }
+}
+
+namespace {
+
+// Map.wz decHP with no decInterval drains this often
+constexpr std::chrono::milliseconds kDefaultFieldDecHpInterval{10000};
+
+// Field::SkillInfo::IsSkill 0x880F80: allowed only in fieldType 14 and 18
+constexpr auto kNoviceEventSkills = std::to_array<int32_t>(
+    {skill::SkillIdValue(skill::SkillId::kNoviceBambooRain),
+     skill::SkillIdValue(skill::SkillId::kNoviceInvincibility),
+     skill::SkillIdValue(skill::SkillId::kNovicePowerExplosion)});
+constexpr auto kNoviceEventSkillFieldTypes = std::to_array<int32_t>({14, 18});
+// Field::SkillInfo::IsSkill 0x880F80: Rage of Pharaoh only in fieldType 23
+constexpr int32_t kRageOfPharaohFieldType = 23;
+
+struct NoSkillLevelBand {
+  int32_t low = 0;
+  int32_t high = 0;
+};
+
+// Field::SkillInfo::IsSkill 0x880F80: noSkill class 1-4 as Evan job levels
+constexpr auto kEvanNoSkillBands =
+    std::to_array<NoSkillLevelBand>({{.low = 1, .high = 2},
+                                     {.low = 3, .high = 6},
+                                     {.low = 7, .high = 8},
+                                     {.low = 9, .high = 10}});
+// Field::SkillInfo::IsSkill 0x880F80: class 1-4 as Dual Blade jobs past 430
+constexpr auto kDualNoSkillBands =
+    std::to_array<NoSkillLevelBand>({{.low = 0, .high = 0},
+                                     {.low = 1, .high = 2},
+                                     {.low = 3, .high = 3},
+                                     {.low = 4, .high = 4}});
+// Field::SkillInfo::IsSkill 0x880F80: class 1-4 as Beast Tamer reqLevel
+constexpr auto kBeastTamerNoSkillBands = std::to_array<NoSkillLevelBand>(
+    {{.low = 10, .high = 29},
+     {.low = 30, .high = 59},
+     {.low = 60, .high = 99},
+     {.low = 100, .high = std::numeric_limits<int32_t>::max()}});
+// Field::SkillInfo::IsSkill 0x880F80: a skill with no entry counts as level 1
+constexpr int32_t kNoSkillEntryReqLevel = 1;
+
+[[nodiscard]] bool InNoSkillBand(const std::span<const NoSkillLevelBand> bands,
+                                 const int32_t no_skill_class,
+                                 const int32_t value) {
+  if (no_skill_class < 1 || std::cmp_greater(no_skill_class, bands.size())) {
+    return false;
+  }
+  const NoSkillLevelBand& band = bands[static_cast<size_t>(no_skill_class - 1)];
+  return value >= band.low && value <= band.high;
+}
+
+[[nodiscard]] bool IsNoSkillClass(const int32_t no_skill_class,
+                                  const int32_t skill_id) {
+  const int32_t root = skill_id / skill::kSkillsPerRoot;
+  if (job::IsEvanJob(root)) {
+    return InNoSkillBand(kEvanNoSkillBands, no_skill_class,
+                         skill::GetStealSkillJobLevel(skill_id));
+  }
+  if (job::IsDualJob(root)) {
+    return InNoSkillBand(kDualNoSkillBands, no_skill_class,
+                         root - job::JobId(job::Job::kDual1));
+  }
+  if (job::IsBeastTamerJob(root)) {
+    const wz::SkillEntry* skill = wz::SkillInfo::Get().GetSkill(skill_id);
+    return InNoSkillBand(kBeastTamerNoSkillBands, no_skill_class,
+                         skill != nullptr ? skill->req_user_level().level
+                                          : kNoSkillEntryReqLevel);
+  }
+  return no_skill_class == skill::GetStealSkillJobLevel(skill_id);
+}
+
+[[nodiscard]] bool IsEveryJobForFieldSkillGate(
+    [[maybe_unused]] const int32_t job) {
+  return true;
+}
+
+// CField::IsMoveSkillOnly 0x7826C0 tests CField+860 for this bit
+constexpr int32_t kFieldOptMoveSkillOnly = 0x10000000;
+// is_moving_skill 0xCD9070, besides a skillType of 40-42 no skill has
+constexpr auto kFieldMovingSkills = std::to_array<int32_t>(
+    {skill::SkillIdValue(skill::SkillId::kCitizenMechanicDash),
+     skill::SkillIdValue(skill::SkillId::kFlameWizard2Flashfire),
+     skill::SkillIdValue(skill::SkillId::kWindBreakerWindWalk),
+     skill::SkillIdValue(skill::SkillId::kHidden2BackStep),
+     skill::SkillIdValue(skill::SkillId::kDSlayer2ChaosLock),
+     skill::SkillIdValue(skill::SkillId::kZeroJrBurstStep),
+     skill::SkillIdValue(skill::SkillId::kBeastTamer3Fly)});
+// is_vehicle_skill 0xC6DE60
+constexpr auto kFieldVehicleSkills = std::to_array<int32_t>(
+    {skill::SkillIdValue(skill::SkillId::kNoviceSuperTransformation),
+     skill::SkillIdValue(skill::SkillId::kNoviceBattleship),
+     skill::SkillIdValue(skill::SkillId::kMercedesJrSylvidia1160),
+     skill::SkillIdValue(skill::SkillId::kMercedesJrSylvidia1161),
+     skill::SkillIdValue(skill::SkillId::kPhantomJrRolls),
+     skill::SkillIdValue(skill::SkillId::kPhantomJrRoyce),
+     skill::SkillIdValue(skill::SkillId::kDSlayerJrDemonWings1109),
+     skill::SkillIdValue(skill::SkillId::kDSlayerJrDemonWings1159),
+     skill::SkillIdValue(skill::SkillId::kWildHunterJaguarRider),
+     skill::SkillIdValue(skill::SkillId::kMechanicHumanoidMech),
+     skill::SkillIdValue(skill::SkillId::kMechanic3TankMech),
+     skill::SkillIdValue(skill::SkillId::kCommonMonsterRiding)});
+// The Skill.wz images that hold the event riding skills
+constexpr auto kEventVehicleSkillRoots = std::to_array<int32_t>({8000, 8001});
+
+}  // namespace
+
+bool IsEventVehicleSkill(const int32_t skill_id) {
+  if (!std::ranges::contains(kEventVehicleSkillRoots,
+                             skill::GetSkillRoot(skill_id))) {
+    return false;
+  }
+  const wz::SkillEntry* skill = wz::SkillInfo::Get().GetSkill(skill_id);
+  return skill != nullptr &&
+         (skill->vehicle_id() != 0 || skill->taming_mob() != 0);
+}
+
+bool Field::IsMoveSkillOnly(const int32_t skill_id) const {
+  return (field_template_->field_limit() & kFieldOptMoveSkillOnly) != 0 &&
+         !std::ranges::contains(kFieldMovingSkills, skill_id) &&
+         !std::ranges::contains(kFieldVehicleSkills, skill_id) &&
+         !IsEventVehicleSkill(skill_id);
+}
+
+bool Field::IsSkillForbidden(const int32_t skill_id) const {
+  const int32_t field_type = field_template_->field_type();
+  const int32_t novice = skill::GetNoviceSkillFromRace(skill_id);
+  if (!std::ranges::contains(kNoviceEventSkillFieldTypes, field_type) &&
+      std::ranges::contains(kNoviceEventSkills, novice)) {
+    return true;
+  }
+  if (field_type != kRageOfPharaohFieldType &&
+      novice == skill::SkillIdValue(skill::SkillId::kNoviceRageOfPharaoh)) {
+    return true;
+  }
+  const wz::NoSkillInfo& no_skill = field_template_->no_skill();
+  return std::ranges::any_of(no_skill.classes,
+                             [&](const int32_t no_skill_class) {
+                               return IsNoSkillClass(no_skill_class, skill_id);
+                             }) ||
+         std::ranges::contains(no_skill.skills, skill_id);
+}
+
+// CField::IsSkillForbidden 0x790350 stops the cast in the client
+LONEMS_JOB_SKILL_GATE(JobScope::Predicate(&IsEveryJobForFieldSkillGate)) {
+  const Field* field = user.field();
+  if (field != nullptr && field->IsSkillForbidden(skill_id)) {
+    return "the field forbids the skill";
+  }
+  if (field != nullptr && field->IsMoveSkillOnly(skill_id)) {
+    return "the field allows move skills only";
+  }
+  return std::nullopt;
+}
+
+bool Field::TeleportMobToMapPoint(const ObjectId mob_id, const int32_t point) {
+  const std::span<const wz::MobTeleportPoint> points =
+      field_template_->mob_teleport_points();
+  mob::Mob* mob = mob_pool_.Find(mob_id);
+  if (mob == nullptr || mob->dead() || points.empty() ||
+      std::cmp_greater_equal(point, points.size())) {
+    return false;
+  }
+  const int32_t last = static_cast<int32_t>(points.size()) - 1;
+  int32_t index = point;
+  if (index < 0) {
+    index = channel_->rng != nullptr ? channel_->rng->NextInt(0, last) : 0;
+  }
+  const wz::MobTeleportPoint& target = points[static_cast<size_t>(index)];
+  if (!std::in_range<int16_t>(target.x) || !std::in_range<int16_t>(target.y)) {
+    return false;
+  }
+  mob::MobTeleportRequest sent;
+  sent.type = mob::kMobTeleportToPoint;
+  sent.x = target.x;
+  sent.y = target.y;
+  user_pool_.Broadcast(net::packets::mob_pool::MobTeleport(mob_id, sent),
+                       nullptr);
+  const std::optional<FootholdPoint> floor =
+      GetFootholdUnderneath(*field_template_, target.x, target.y);
+  mob->OnMove(static_cast<int16_t>(target.x), static_cast<int16_t>(target.y),
+              mob->facing_left() ? kMobTeleportFacingLeftAction
+                                 : kMobTeleportFacingRightAction,
+              floor ? static_cast<int16_t>(floor->foothold) : mob->foothold());
+  util::LogDebug("[Field {}] mob {} to mobTeleport point {} ({}, {})",
+                 field_id(), mob_id, index, target.x, target.y);
+  return true;
+}
+
+void Field::SetWitchtowerScore(const uint8_t score) {
+  witchtower_score_ = score;
+  user_pool_.Broadcast(net::packets::field::WitchtowerScore(score));
+}
+
+void Field::UpdateFieldDecHp(const FieldClock::time_point now) {
+  const int32_t dec_hp = field_template_->dec_hp();
+  if (dec_hp <= 0 || user_pool_.empty()) {
+    next_field_dec_hp_.reset();
+    return;
+  }
+  const int32_t interval_ms = field_template_->dec_interval();
+  const std::chrono::milliseconds interval =
+      interval_ms > 0 ? std::chrono::milliseconds(interval_ms)
+                      : kDefaultFieldDecHpInterval;
+  if (!next_field_dec_hp_) {
+    next_field_dec_hp_ = now + interval;
+    return;
+  }
+  if (now < *next_field_dec_hp_) {
+    return;
+  }
+  next_field_dec_hp_ = now + interval;
+  const int32_t protect_item = field_template_->protect_item();
+  field_dec_hp_targets_.clear();
+  for (const user::User* user : user_pool_.users()) {
+    if (!user->dead() &&
+        (protect_item == 0 ||
+         !inventory::IsItemWorn(user->character_data(), protect_item))) {
+      field_dec_hp_targets_.push_back(user->character_id());
+    }
+  }
+  for (const uint32_t character_id : field_dec_hp_targets_) {
+    user::User* user = user_pool_.Find(character_id);
+    if (user == nullptr || user->dead()) {
+      continue;
+    }
+    const int32_t lost =
+        std::min(dec_hp, user->character_data().character_stat().hp);
+    if (lost <= 0) {
+      continue;
+    }
+    if (field_template_->is_dec_view() != 0) {
+      user->socket().SendPacket(
+          net::packets::user::UserEffectLocalIncDecHpEx(-lost));
+      user_pool_.BroadcastCoalesced(
+          net::packets::user::UserEffectRemoteIncDecHpEx(character_id, -lost),
+          user);
+    }
+    user->IncHp(-lost);
+  }
 }
 
 }  // namespace lonems::game::field

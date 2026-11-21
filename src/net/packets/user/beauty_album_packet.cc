@@ -6,7 +6,7 @@
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
 #include "game/character/cosmetic/beauty_album.h"
-#include "game/constants/beauty_album_constants.h"
+#include "game/constants/character/beauty_album_constants.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
 

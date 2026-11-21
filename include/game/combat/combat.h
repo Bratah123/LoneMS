@@ -11,9 +11,9 @@
 #include <string_view>
 
 #include "game/character/character_data.h"
-#include "game/constants/bonus_attack_constants.h"
-#include "game/constants/combat_constants.h"
-#include "game/constants/skill_constants.h"
+#include "game/constants/skill/bonus_attack_constants.h"
+#include "game/constants/skill/combat_constants.h"
+#include "game/constants/skill/skill_constants.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/secondary_stat.h"
 #include "game/stat/temporary_stat.h"

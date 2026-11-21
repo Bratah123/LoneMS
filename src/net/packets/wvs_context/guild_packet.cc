@@ -6,7 +6,7 @@
 #include <string_view>
 #include <utility>
 
-#include "game/constants/guild_constants.h"
+#include "game/constants/social/guild_constants.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
 #include "net/packets/wvs_context/broadcast_packet.h"

@@ -10,7 +10,7 @@
 #include "game/android/android_info.h"
 #include "game/character/cosmetic/cosmetic.h"
 #include "game/companion/companion.h"
-#include "game/constants/android_constants.h"
+#include "game/constants/companion/android_constants.h"
 #include "util/rng.h"
 
 namespace lonems::game::character {

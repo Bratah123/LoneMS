@@ -7,7 +7,7 @@
 #include <optional>
 #include <string_view>
 
-#include "game/constants/anti_macro_constants.h"
+#include "game/constants/character/anti_macro_constants.h"
 #include "util/rng.h"
 
 namespace lonems::game::anti_macro {

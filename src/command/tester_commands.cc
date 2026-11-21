@@ -1,9 +1,13 @@
+#include <algorithm>
+#include <array>
 #include <asio/post.hpp>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <iterator>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -16,21 +20,29 @@
 #include "game/android/android.h"
 #include "game/android/android_info.h"
 #include "game/boss/boss_entry.h"
+#include "game/character/character_data.h"
 #include "game/character/character_records.h"
 #include "game/character/character_stat.h"
 #include "game/character/core_aura/core_aura.h"
 #include "game/character/timed_record.h"
 #include "game/combat/calc_damage/calc_damage.h"
-#include "game/constants/boss_entry_constants.h"
-#include "game/constants/core_aura_constants.h"
-#include "game/constants/timed_record_constants.h"
+#include "game/constants/boss/boss_entry_constants.h"
+#include "game/constants/character/core_aura_constants.h"
+#include "game/constants/character/timed_record_constants.h"
+#include "game/constants/instance/the_seed_constants.h"
 #include "game/field/dojang/dojang.h"
 #include "game/field/field.h"
+#include "game/field/field_instance.h"
+#include "game/field/field_manager.h"
+#include "game/field/instance_lives.h"
+#include "game/field/party_quest/party_quest.h"
 #include "game/field/pool/rune_stone_pool.h"
 #include "game/field/pool/user_pool.h"
+#include "game/field/the_seed/the_seed.h"
 #include "game/inventory/inventory.h"
 #include "game/item/ex_grade_option.h"
 #include "game/item/item_slot.h"
+#include "game/item/lottery_item.h"
 #include "game/job/job.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
@@ -43,14 +55,19 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/secondary_stat.h"
 #include "net/packets/user/user_packet.h"
+#include "net/packets/wvs_context/tower_rank_packet.h"
+#include "script/script_engine.h"
 #include "server/channel/channel_server.h"
+#include "server/channel/script_conversation.h"
 #include "user/user.h"
 #include "user/world_notifier.h"
 #include "util/ascii.h"
 #include "util/rng.h"
 #include "util/time.h"
 #include "world/friends/friend_service.h"
+#include "world/tower_rank/tower_rank.h"
 #include "world/trunk/trunk.h"
+#include "wz/field_info.h"
 #include "wz/item_info.h"
 #include "wz/mob_info.h"
 #include "wz/monster_book_info.h"
@@ -859,6 +876,517 @@ LONEMS_COMMAND(
   context.Reply(
       "Usage: !dojang mode <normal|hard|ranked> | floor <n> | energy <n> | "
       "clear | week");
+}
+
+// Tower of Oz
+
+namespace {
+
+constexpr std::string_view kOzUsage =
+    "[enter [floor] | practice <floor> | clear | next | floor <n> | fail | "
+    "time <s> | timer "
+    "<state> <remain> <sleep> <init> | end [reason] | result <floor> <s> "
+    "<points> <exp> <box> <best> | slots <n> | slot <n> <stone> | points <n> "
+    "| best <floor> [s] | budget <n> | lives | notice <type> <text> | gate "
+    "<on|off> | escort <next|end|return n> | rank [report <floor> <s> | "
+    "reset] | box <rank 1-10|hidden>]";
+// UIWindow3.img hazystonetimer/hazystone: -1 locked, 0 open, 1-105 a stone
+constexpr int32_t kOzStoneMax = 105;
+
+void ReplyTheSeed(const CommandContext& context) {
+  const user::User& user = context.user();
+  const game::character::CharacterData& data = user.character_data();
+  const std::chrono::steady_clock::time_point now =
+      std::chrono::steady_clock::now();
+  const game::character::TheSeedRecord* record =
+      game::field::FindTheSeedRecord(data);
+  const std::array<int32_t, game::constants::kTheSeedSlotCount> slots =
+      game::field::TheSeedSlots(data);
+  context.Reply(
+      "Run: {}, floor {}, {} s left, {} s in, top {}.",
+      game::field::TheSeedPhaseName(game::field::GetTheSeedPhase(user)),
+      record != nullptr ? record->floor : 0,
+      game::field::TheSeedRemainMs(user, now) / util::kMillisPerSecond,
+      game::field::TheSeedElapsedMs(user, now) / util::kMillisPerSecond,
+      record != nullptr ? record->floors_cleared_top : 0);
+  context.Reply("Earned {} points and {} EXP, box {}. Oz Points {}.",
+                record != nullptr ? record->points_earned : 0,
+                record != nullptr ? record->exp_earned : 0,
+                record != nullptr ? record->box_item_id : 0,
+                game::field::TheSeedPoints(data));
+  context.Reply(
+      "Slots {} {} {} {} {}, best floor {} at {} s, {} floors left today.",
+      slots[0], slots[1], slots[2], slots[3], slots[4],
+      game::field::TheSeedBestFloor(data), game::field::TheSeedBestTime(data),
+      game::field::TheSeedBudgetLeft(data, std::chrono::system_clock::now()));
+}
+
+// Starts the stretch that holds the floor at that floor, or jumps inside it
+void StartTheSeedFloor(const CommandContext& context, const int32_t floor) {
+  user::User& user = context.user();
+  const game::field::Field* field = user.field();
+  if (field == nullptr) {
+    return;
+  }
+  if (game::field::IsTheSeedRestFloor(floor)) {
+    context.Reply("Floor {} is a rest floor, take floor {} instead.", floor,
+                  floor + 1);
+    return;
+  }
+  const std::string_view event =
+      game::field::TheSeedEventOf(game::field::TheSeedStretchOf(floor));
+  const std::shared_ptr<const game::field::PartyQuestDefinition> definition =
+      field->script_engine().FindPartyQuest(event);
+  if (definition == nullptr) {
+    context.Reply("{} is not a loaded party quest.", event);
+    return;
+  }
+  const auto found = std::ranges::find_if(
+      definition->stages, [floor](const game::field::PartyQuestStage& stage) {
+        return game::field::TheSeedFloorOf(stage.field_id) == floor;
+      });
+  const auto stage =
+      static_cast<int32_t>(std::distance(definition->stages.begin(), found));
+  if (found == definition->stages.end()) {
+    context.Reply("Floor {} has no stage in {} yet.", floor, event);
+    return;
+  }
+  game::field::FieldInstance* instance = field->instance();
+  game::field::PartyQuestRun* run =
+      instance != nullptr ? instance->party_quest() : nullptr;
+  if (run != nullptr && run->definition().name == event) {
+    run->JumpToStage(*instance, stage, game::field::FieldClock::now());
+    context.Reply("Jumping to floor {}.", floor);
+    return;
+  }
+  if (run != nullptr) {
+    context.Reply("Leave this run first, with {}oz end.", kCommandPrefix);
+    return;
+  }
+  if (!server::StartEvent(context.server(), user, event, std::nullopt, true,
+                          {.ignore_daily = true, .stage = stage + 1})) {
+    context.Reply("{} did not start, the log says why.", event);
+  }
+}
+
+// A solo practice of any floor but a rest floor, with no ticket
+void StartTheSeedPractice(const CommandContext& context, const int32_t floor) {
+  user::User& user = context.user();
+  if (const std::optional<std::string> refusal =
+          game::field::CheckTheSeedPractice(user, floor, true)) {
+    context.Reply("{}", *refusal);
+    return;
+  }
+  const std::string_view event =
+      game::field::TheSeedEventOf(game::field::TheSeedStretchOf(floor));
+  const std::shared_ptr<const game::field::PartyQuestDefinition> definition =
+      user.field()->script_engine().FindPartyQuest(event);
+  const std::optional<int32_t> stage =
+      definition != nullptr ? game::field::TheSeedStageOf(*definition, floor)
+                            : std::nullopt;
+  if (!stage) {
+    context.Reply("Floor {} has no stage in {} yet.", floor, event);
+    return;
+  }
+  server::EventStartOptions options;
+  options.ignore_daily = true;
+  options.stage = *stage + 1;
+  options.practice = true;
+  if (!server::StartEvent(context.server(), user, event, std::nullopt, false,
+                          options)) {
+    context.Reply("{} did not start, the log says why.", event);
+  }
+}
+
+// The current floor cleared, then out through its exit
+void NextTheSeedFloor(const CommandContext& context,
+                      game::field::FieldInstance& instance,
+                      game::field::PartyQuestRun& run) {
+  user::User& user = context.user();
+  const game::field::FieldClock::time_point now =
+      game::field::FieldClock::now();
+  if (run.stage() < 0) {
+    context.Reply("No floor has started yet.");
+    return;
+  }
+  const game::field::PartyQuestStage& stage =
+      run.definition().stages[static_cast<size_t>(run.stage())];
+  run.ClearStage(instance, now);
+  if (stage.exits.empty()) {
+    static_cast<void>(game::field::EndTheSeedRun(
+        user, game::field::TheSeedEndReason::kCleared, now, true));
+    context.Reply("The last floor is cleared.");
+    return;
+  }
+  const game::field::StageExit& exit = stage.exits.front();
+  if (exit.leaves && run.rules() != nullptr) {
+    run.rules()->OnLeavesExit(instance, user, exit);
+  }
+  game::field::TransferTarget target;
+  target.field_id = exit.to;
+  target.instance = exit.leaves ? game::field::kSharedInstance : instance.id();
+  context.server().field_manager().TransferUser(user, target, now);
+}
+
+void QueueTheSeedRequest(const CommandContext& context,
+                         game::field::FieldInstance& instance,
+                         const game::field::PartyQuestRun& run,
+                         const game::field::PartyQuestRequestKind kind) {
+  game::field::InstancePartyQuestRequest request;
+  request.kind = kind;
+  request.stage = run.stage();
+  request.signal.name = "command";
+  request.signal.character_id = context.user().character_id();
+  if (!instance.QueuePartyQuestRequest(std::move(request))) {
+    context.Reply("The run's request queue is full.");
+  }
+}
+
+template <class T>
+[[nodiscard]] std::optional<T> ParseTheSeedArg(
+    const std::span<const std::string_view> args, const size_t index,
+    const T low, const T high) {
+  if (index >= args.size()) {
+    return std::nullopt;
+  }
+  const std::optional<T> value = ParseNumber<T>(args[index]);
+  if (!value || *value < low || *value > high) {
+    return std::nullopt;
+  }
+  return value;
+}
+
+constexpr auto kOzEscortNodeHigh = static_cast<int32_t>(wz::kMaxEscortNodes);
+constexpr int32_t kOzBoxRankWorst = 10;
+
+void OzEscort(const CommandContext& context,
+              const std::span<const std::string_view> args) {
+  game::field::Field* field = context.user().field();
+  const auto mob = field != nullptr ? field->FirstEscortMob() : std::nullopt;
+  if (!mob) {
+    context.Reply("No escort walks in this field.");
+    return;
+  }
+  const game::field::FieldClock::time_point now =
+      game::field::FieldClock::now();
+  bool moved = false;
+  if (args[1] == "next" && args.size() == 2) {
+    moved = field->AdvanceEscort(*mob, now);
+  } else if (args[1] == "end" && args.size() == 2) {
+    moved = field->FinishEscort(*mob, now);
+  } else if (args[1] == "return" && args.size() == 3) {
+    const std::optional<int32_t> index =
+        ParseTheSeedArg<int32_t>(args, 2, 1, kOzEscortNodeHigh);
+    if (!index) {
+      context.Reply("Choose a node index from 1 to {}.", kOzEscortNodeHigh);
+      return;
+    }
+    moved = field->ReturnEscort(*mob, *index, now);
+  } else {
+    context.Reply("Usage: {}oz escort <next|end|return n>", kCommandPrefix);
+    return;
+  }
+  context.Reply(moved ? "The escort moved." : "The escort cannot move there.");
+}
+
+void OzRank(const CommandContext& context,
+            const std::span<const std::string_view> args) {
+  user::User& user = context.user();
+  if (args.size() == 1) {
+    if (!user.OpenUI(game::constants::kUIOpenTowerRank)) {
+      context.Reply("The rank window did not open.");
+    }
+    return;
+  }
+  if (args[1] == "report" && args.size() == 4) {
+    const auto floor = ParseTheSeedArg<int32_t>(
+        args, 2, world::tower_rank::kTowerRankLowestFloor,
+        world::tower_rank::kTowerRankHighestFloor);
+    const auto seconds = ParseTheSeedArg<uint32_t>(
+        args, 3, 0, std::numeric_limits<uint32_t>::max());
+    if (floor && seconds) {
+      if (world::tower_rank::ReportTowerRun(user, *floor, *seconds)) {
+        context.Reply("Reported floor {} at {} s.", *floor, *seconds);
+      } else {
+        context.Reply("The rank board is not reachable.");
+      }
+      return;
+    }
+  }
+  if (args[1] == "reset" && args.size() == 2) {
+    if (context.grade() < CommandGrade::kAdmin) {
+      context.Reply("Only an admin can empty the board.");
+      return;
+    }
+    context.Reply(world::tower_rank::ResetTowerRank(user)
+                      ? "The world's rank board is emptied."
+                      : "The rank board is not reachable.");
+    return;
+  }
+  context.Reply("Usage: {}oz rank [report <floor> <s> | reset]",
+                kCommandPrefix);
+}
+
+}  // namespace
+
+LONEMS_COMMAND("oz", kTester, kOzUsage,
+               "Shows and steps the Tower of Oz run.") {
+  user::User& user = context.user();
+  const std::span<const std::string_view> args = context.args();
+  const std::chrono::steady_clock::time_point now =
+      std::chrono::steady_clock::now();
+  const std::string_view action = args.empty() ? "" : args[0];
+  const game::field::Field* field = user.field();
+  if (field == nullptr) {
+    return;
+  }
+  game::field::FieldInstance* instance = field->instance();
+  game::field::PartyQuestRun* run =
+      instance != nullptr ? instance->party_quest() : nullptr;
+  if (args.empty()) {
+    ReplyTheSeed(context);
+    return;
+  }
+  if ((action == "enter" && args.size() <= 2) ||
+      (action == "floor" && args.size() == 2)) {
+    const std::optional<int32_t> floor =
+        args.size() == 1 ? std::optional<int32_t>(1)
+                         : ParseTheSeedArg<int32_t>(
+                               args, 1, 1, game::constants::kTheSeedTopFloor);
+    if (floor) {
+      StartTheSeedFloor(context, *floor);
+      return;
+    }
+  }
+  if (action == "practice" && args.size() == 2) {
+    if (const std::optional<int32_t> floor = ParseTheSeedArg<int32_t>(
+            args, 1, 1, game::constants::kTheSeedTopFloor)) {
+      StartTheSeedPractice(context, *floor);
+      return;
+    }
+  }
+  if ((action == "clear" || action == "next" || action == "fail") &&
+      args.size() == 1) {
+    if (run == nullptr) {
+      context.Reply("You are not on a floor of a run.");
+      return;
+    }
+    if (action == "next") {
+      NextTheSeedFloor(context, *instance, *run);
+      return;
+    }
+    const int32_t standing = game::field::TheSeedFloorOf(field->field_id());
+    const bool behind =
+        run->stage() < 0 || game::field::TheSeedFloorOf(
+                                run->definition()
+                                    .stages[static_cast<size_t>(run->stage())]
+                                    .field_id) != standing;
+    if (action == "clear" && standing > 0 && behind) {
+      const std::optional<int32_t> next =
+          game::field::TheSeedStageOf(run->definition(), standing);
+      if (next.has_value() && *next == run->stage() + 1) {
+        instance->QueueWarp(game::field::InstanceWarp{
+            .character_id = 0,
+            .field_id =
+                run->definition().stages[static_cast<size_t>(*next)].field_id,
+            .portal = std::nullopt,
+            .inside = true,
+            .living_only = false});
+        context.Reply("Opening floor {}.", standing);
+        return;
+      }
+      StartTheSeedFloor(context, standing);
+      return;
+    }
+    QueueTheSeedRequest(context, *instance, *run,
+                        action == "clear"
+                            ? game::field::PartyQuestRequestKind::kClearStage
+                            : game::field::PartyQuestRequestKind::kResetStage);
+    return;
+  }
+  if (action == "time" && args.size() == 2) {
+    if (const std::optional<int64_t> seconds = ParseTheSeedArg<int64_t>(
+            args, 1, 0,
+            game::constants::kTheSeedMaxMs / util::kMillisPerSecond)) {
+      game::field::SetTheSeedTime(user, *seconds * util::kMillisPerSecond, now);
+      context.Reply("{} s left.", game::field::TheSeedRemainMs(user, now) /
+                                      util::kMillisPerSecond);
+      return;
+    }
+  }
+  constexpr uint32_t kOzU32High = std::numeric_limits<uint32_t>::max();
+  if (action == "timer" && args.size() == 5) {
+    const auto state = ParseTheSeedArg<uint32_t>(args, 1, 0, kOzU32High);
+    const auto remain = ParseTheSeedArg<uint32_t>(args, 2, 0, kOzU32High);
+    const auto sleep = ParseTheSeedArg<uint32_t>(args, 3, 0, kOzU32High);
+    const auto init = ParseTheSeedArg<uint32_t>(args, 4, 0, kOzU32High);
+    if (state && remain && sleep && init) {
+      game::field::SendTheSeedTimerRaw(user, *state, *remain, *sleep, *init);
+      return;
+    }
+  }
+  if (action == "end" && args.size() <= 2) {
+    const std::optional<game::field::TheSeedEndReason> reason =
+        args.size() == 1
+            ? std::optional(game::field::TheSeedEndReason::kCommand)
+            : game::field::ParseTheSeedEndReason(args[1]);
+    const game::field::TheSeedPhase phase = game::field::GetTheSeedPhase(user);
+    if (reason && (phase == game::field::TheSeedPhase::kNone ||
+                   phase == game::field::TheSeedPhase::kSettling)) {
+      context.Reply("No run is going.");
+      return;
+    }
+    if (reason) {
+      if (field->field_id() == game::constants::kTheSeedLobbyField) {
+        game::field::EndTheSeedRun(user, *reason, now, false);
+        game::field::SettleTheSeedRun(user);
+        return;
+      }
+      if (!game::field::EndTheSeedRun(user, *reason, now, true)) {
+        game::field::TransferTarget target;
+        target.field_id = game::constants::kTheSeedLobbyField;
+        context.server().field_manager().TransferUser(user, target, now);
+      }
+      return;
+    }
+  }
+  if (action == "result" && args.size() == 7) {
+    const auto floor = ParseTheSeedArg<uint32_t>(args, 1, 0, kOzU32High);
+    const auto seconds = ParseTheSeedArg<uint32_t>(args, 2, 0, kOzU32High);
+    const auto points = ParseTheSeedArg<uint32_t>(args, 3, 0, kOzU32High);
+    const auto exp = ParseTheSeedArg<uint32_t>(args, 4, 0, kOzU32High);
+    const auto box = ParseTheSeedArg<int32_t>(
+        args, 5, 0, std::numeric_limits<int32_t>::max());
+    const auto best = ParseTheSeedArg<int32_t>(args, 6, 0, 1);
+    if (floor && seconds && points && exp && box && best) {
+      net::packets::wvs_context::TowerResult result;
+      result.floor = *floor;
+      result.time_sec = *seconds;
+      result.seed_point = *points;
+      result.exp = *exp;
+      result.box_item_id = *box;
+      result.best = *best != 0;
+      user.socket().SendPacket(
+          net::packets::wvs_context::TowerResultUIOpen(result));
+      return;
+    }
+  }
+  constexpr auto kOzSlotCount =
+      static_cast<int32_t>(game::constants::kTheSeedSlotCount);
+  if (action == "slots" && args.size() == 2) {
+    if (const auto open = ParseTheSeedArg<int32_t>(args, 1, 1, kOzSlotCount)) {
+      const std::array<int32_t, game::constants::kTheSeedSlotCount> slots =
+          game::field::TheSeedSlots(user.character_data());
+      for (int32_t slot = 1; slot <= kOzSlotCount; ++slot) {
+        const int32_t value = slots[static_cast<size_t>(slot - 1)];
+        game::field::SetTheSeedSlot(
+            user, slot,
+            slot > *open ? game::constants::kTheSeedSlotLocked
+                         : std::max(value, game::constants::kTheSeedSlotOpen));
+      }
+      game::field::SendTheSeedTimer(user, now);
+      context.Reply("{} slots open.", *open);
+      return;
+    }
+  }
+  if (action == "slot" && args.size() == 3) {
+    const auto slot = ParseTheSeedArg<int32_t>(args, 1, 1, kOzSlotCount);
+    const auto stone = ParseTheSeedArg<int32_t>(
+        args, 2, game::constants::kTheSeedSlotLocked, kOzStoneMax);
+    if (slot && stone) {
+      game::field::SetTheSeedSlot(user, *slot, *stone);
+      game::field::SendTheSeedTimer(user, now);
+      return;
+    }
+  }
+  if (action == "points" && args.size() == 2) {
+    if (const auto points = ParseTheSeedArg<int64_t>(
+            args, 1, 0, game::constants::kTheSeedPointCap)) {
+      context.Reply("{} Oz Points.",
+                    game::field::SetTheSeedPoints(user, *points));
+      return;
+    }
+  }
+  if (action == "best" && (args.size() == 2 || args.size() == 3)) {
+    const auto floor =
+        ParseTheSeedArg<int32_t>(args, 1, 0, game::constants::kTheSeedTopFloor);
+    const auto seconds =
+        args.size() == 2 ? std::optional<int32_t>(0)
+                         : ParseTheSeedArg<int32_t>(
+                               args, 2, 0, std::numeric_limits<int32_t>::max());
+    if (floor && seconds) {
+      game::field::SetTheSeedBest(user, *floor, *seconds);
+      context.Reply("Best floor {} at {} s.", *floor, *seconds);
+      return;
+    }
+  }
+  if (action == "budget" && args.size() == 2) {
+    if (const auto used = ParseTheSeedArg<int32_t>(
+            args, 1, 0, game::constants::kTheSeedDailyFloors)) {
+      const std::chrono::system_clock::time_point wall =
+          std::chrono::system_clock::now();
+      game::field::SetTheSeedBudgetUsed(user, *used, wall);
+      context.Reply("{} floors left today.", game::field::TheSeedBudgetLeft(
+                                                 user.character_data(), wall));
+      return;
+    }
+  }
+  if (action == "lives" && args.size() == 1) {
+    const game::field::InstanceLives* lives =
+        instance != nullptr ? instance->lives() : nullptr;
+    if (lives == nullptr) {
+      context.Reply("This field counts no lives.");
+      return;
+    }
+    lives->SendDisplay(user);
+    context.Reply("{} lives left.", lives->LivesLeft(user.character_id()));
+    return;
+  }
+  if (action == "notice" && args.size() >= 3) {
+    if (const auto type = ParseTheSeedArg<int32_t>(
+            args, 1, game::constants::kFloatNoticeOzAlicia,
+            game::constants::kFloatNoticeOzThird)) {
+      std::string text;
+      for (const std::string_view word : args.subspan(2)) {
+        if (!text.empty()) {
+          text += ' ';
+        }
+        text += word;
+      }
+      game::field::SendTheSeedNotice(user, text, *type,
+                                     game::constants::kFloatNoticeOzDuration);
+      return;
+    }
+  }
+  if (action == "gate" && args.size() == 2 &&
+      (args[1] == "on" || args[1] == "off")) {
+    game::field::ShowTheSeedGate(user, args[1] == "on");
+    return;
+  }
+  if (action == "escort" && args.size() >= 2) {
+    OzEscort(context, args);
+    return;
+  }
+  if (action == "rank") {
+    OzRank(context, args);
+    return;
+  }
+  if (action == "box" && args.size() == 2) {
+    const int32_t box =
+        args[1] == "hidden"
+            ? game::constants::kTheSeedHiddenRingBox
+            : game::item::RingBoxItemOfRank(
+                  ParseTheSeedArg<int32_t>(args, 1, 1, kOzBoxRankWorst)
+                      .value_or(0));
+    if (box != 0) {
+      if (const std::optional<std::string> refusal =
+              game::item::GiveRingBox(user, box)) {
+        context.Reply("{}", *refusal);
+      }
+      return;
+    }
+  }
+  context.Reply("Usage: {}oz {}", kCommandPrefix, kOzUsage);
 }
 
 }  // namespace lonems::command

@@ -19,7 +19,7 @@
 #include "game/character/character_data.h"
 #include "game/character/level.h"
 #include "game/character/timed_record.h"
-#include "game/constants/party_quest_constants.h"
+#include "game/constants/instance/party_quest_constants.h"
 #include "game/evolving/evolving_system.h"
 #include "game/field/field.h"
 #include "game/field/field_instance.h"
@@ -163,14 +163,27 @@ std::optional<std::string> CheckStage(const PartyQuestDefinition& definition,
       return std::format("field {} has no portal '{}'", stage.field_id,
                          exit.portal);
     }
-    if (!std::ranges::contains(definition.fields, exit.to)) {
-      return std::format("exit '{}' leads to {}, not one of the fields",
-                         exit.portal, exit.to);
+    if (exit.leaves ? wz::FieldInfo::Get().GetField(exit.to) == nullptr ||
+                          std::ranges::contains(definition.fields, exit.to)
+                    : !std::ranges::contains(definition.fields, exit.to)) {
+      return std::format(
+          "exit '{}' leads to {}: a leaves exit needs a field outside the "
+          "run, any other one of the run's fields",
+          exit.portal, exit.to);
     }
+  }
+  const bool total = stage.clear == StageClearKind::kKillTotal;
+  if (total && (stage.kill_total <= 0 || stage.kill_goals.empty())) {
+    return std::format("stage field {} clears by killTotal with no goal",
+                       stage.field_id);
+  }
+  if (stage.damage_goal < 0) {
+    return std::format("stage field {} has a negative damage goal",
+                       stage.field_id);
   }
   for (const StageKillGoal& goal : stage.kill_goals) {
     if (wz::MobInfo::Get().GetMobTemplate(goal.template_id) == nullptr ||
-        goal.count <= 0) {
+        (total ? goal.count != 0 : goal.count <= 0)) {
       return std::format("kill goal {} x{} is not a mob and count",
                          goal.template_id, goal.count);
     }
@@ -249,6 +262,13 @@ std::optional<std::string> CompletePartyQuestDefinition(
       return "daily.quest conflicts with the PQuest.img dailyChallenge";
     }
     definition.record_daily_limit = 0;
+  }
+  if (definition.script_member_min) {
+    definition.member_min = *definition.script_member_min;
+  }
+  if (definition.script_member_max) {
+    definition.member_max =
+        std::max(*definition.script_member_max, definition.member_min);
   }
   if (definition.solo) {
     definition.member_min = 1;
@@ -342,6 +362,8 @@ std::string_view PartyQuestRefusalName(const PartyQuestRefusal refusal) {
       return "tooFast";
     case PartyQuestRefusal::kUnavailable:
       return "unavailable";
+    case PartyQuestRefusal::kMemberRule:
+      return "memberRule";
   }
   return "unavailable";
 }
@@ -439,6 +461,8 @@ std::string PartyQuestBlockText(const PartyQuestBlock& block) {
       return "Every room is in use. Try again later.";
     case PartyQuestRefusal::kTooFast:
       return "Please wait a moment and try again.";
+    case PartyQuestRefusal::kMemberRule:
+      return block.name;
     case PartyQuestRefusal::kUnavailable:
       break;
   }
@@ -497,8 +521,16 @@ std::expected<PartyQuestAdmission, PartyQuestBlock> CheckPartyQuestEntry(
   const std::chrono::system_clock::time_point wall_now =
       std::chrono::system_clock::now();
   const int32_t daily_limit = PartyQuestDailyLimit(definition);
+  const std::unique_ptr<PartyQuestRules> rules =
+      options.ignore_daily ? nullptr : CreatePartyQuestRules(definition.name);
   int64_t level_sum = 0;
   for (const user::User* member : admission.users()) {
+    if (rules != nullptr) {
+      if (std::optional<std::string> line = rules->CheckMember(*member)) {
+        return std::unexpected(PartyQuestBlock{
+            .refusal = PartyQuestRefusal::kMemberRule, .name = *line});
+      }
+    }
     const int32_t level = member->character_data().character_stat().level;
     level_sum += level;
     if (level < definition.level_min) {
@@ -841,6 +873,9 @@ void PartyQuestRun::StartStage(FieldInstance& instance, const int32_t stage,
   stage_ = stage;
   goal_kills_.fill(0);
   reactor_goal_count_ = 0;
+  kill_total_ = 0;
+  stage_damage_ = 0;
+  damage_clear_queued_ = false;
   const PartyQuestStage& definition =
       definition_->stages[static_cast<size_t>(stage)];
   if (!run_end_ && definition_->time_limit) {
@@ -930,6 +965,9 @@ void PartyQuestRun::OnMobDied(FieldInstance& instance,
   if (mob.rewarded && mob.killer != 0 && instance.IsMember(mob.killer)) {
     AddKill(mob.killer);
   }
+  if (rules_ != nullptr) {
+    rules_->OnMobDied(instance, mob);
+  }
   const int32_t stage = definition_->StageIndexOf(mob.field_id);
   if (stage < 0 || stage != stage_ || IsCleared(stage) ||
       phase_ != PartyQuestPhase::kRunning) {
@@ -944,7 +982,77 @@ void PartyQuestRun::OnMobDied(FieldInstance& instance,
       }
     }
   }
+  if (definition.clear == StageClearKind::kKillTotal && mob.rewarded &&
+      std::ranges::contains(definition.kill_goals, mob.template_id,
+                            &StageKillGoal::template_id)) {
+    ++kill_total_;
+  }
   CheckKillClear(instance, stage, now);
+}
+
+void PartyQuestRun::OnMobDamaged(FieldInstance& instance,
+                                 const uint32_t attacker,
+                                 const int64_t damage) {
+  if (stage_ < 0 || IsCleared(stage_) || phase_ != PartyQuestPhase::kRunning ||
+      damage <= 0 || damage_clear_queued_) {
+    return;
+  }
+  const PartyQuestStage& definition =
+      definition_->stages[static_cast<size_t>(stage_)];
+  if (definition.damage_goal <= 0) {
+    return;
+  }
+  const user::User* user = instance.FindUser(attacker);
+  if (user == nullptr || user->field() == nullptr ||
+      user->field()->field_id() != definition.field_id) {
+    return;
+  }
+  stage_damage_ = std::min(stage_damage_ + damage, definition.damage_goal);
+  if (stage_damage_ < definition.damage_goal) {
+    return;
+  }
+  util::LogInfo("[Instance {}] {}: stage {} damage goal {} reached",
+                instance.id(), instance.name(), stage_ + 1,
+                definition.damage_goal);
+  InstancePartyQuestRequest request;
+  request.kind = PartyQuestRequestKind::kClearStage;
+  request.stage = stage_;
+  request.signal.character_id = attacker;
+  damage_clear_queued_ = instance.QueuePartyQuestRequest(std::move(request));
+}
+
+void PartyQuestRun::ResetStage(FieldInstance& instance,
+                               const FieldClock::time_point now) {
+  if (stage_ < 0 || phase_ != PartyQuestPhase::kRunning) {
+    return;
+  }
+  const auto index = static_cast<size_t>(stage_);
+  const PartyQuestStage& definition = definition_->stages[index];
+  cleared_[index] = false;
+  for (const StageExit& exit : definition.exits) {
+    static_cast<void>(ClosePortal(definition.field_id, exit.portal));
+  }
+  Field* field = instance.FindField(definition.field_id);
+  if (field != nullptr) {
+    for (const StageKillGoal& goal : definition.kill_goals) {
+      static_cast<void>(
+          field->RemoveMobs(goal.template_id, mob::MobLeaveType::kRemove, now));
+    }
+    field->ResetObjectStates();
+  }
+  util::LogInfo("[Instance {}] {}: stage {} reset", instance.id(),
+                instance.name(), stage_ + 1);
+  StartStage(instance, stage_, now);
+  FieldInstanceOwner* owner = instance.owner();
+  if (owner == nullptr || field == nullptr) {
+    return;
+  }
+  for (user::User* user : instance.users()) {
+    if (user->field() == field) {
+      owner->OnStageEnter(instance, *user, stage_ + 1);
+      return;
+    }
+  }
 }
 
 void PartyQuestRun::CheckKillClear(FieldInstance& instance, const int32_t stage,
@@ -963,6 +1071,8 @@ void PartyQuestRun::CheckKillClear(FieldInstance& instance, const int32_t stage,
     for (size_t index = 0; index < definition.kill_goals.size(); ++index) {
       done = done && goal_kills_[index] >= definition.kill_goals[index].count;
     }
+  } else if (definition.clear == StageClearKind::kKillTotal) {
+    done = kill_total_ >= definition.kill_total;
   }
   if (done) {
     ClearStage(instance, now);
@@ -1015,6 +1125,11 @@ void PartyQuestRun::OnRequest(FieldInstance& instance,
       }
       leader_id_ = request.signal.character_id;
       return;
+    case PartyQuestRequestKind::kResetStage:
+      if (request.stage == stage_) {
+        ResetStage(instance, now);
+      }
+      return;
     case PartyQuestRequestKind::kSignal:
       if (FieldInstanceOwner* owner = instance.owner();
           owner != nullptr && (phase_ == PartyQuestPhase::kRunning ||
@@ -1055,11 +1170,16 @@ void PartyQuestRun::ClearStage(FieldInstance& instance,
       GainPartyExp(instance, stage.exp, stage.exp_percent, stage.field_id);
     }
   }
+  if (rules_ != nullptr) {
+    rules_->OnStageCleared(instance, stage_);
+  }
   if (FieldInstanceOwner* owner = instance.owner(); owner != nullptr) {
     owner->OnStageClear(instance, stage_ + 1);
   }
   const bool last = index + 1 == definition_->stages.size();
-  if ((last || stage.reward) && !stage.time_limit &&
+  const bool walks_out =
+      std::ranges::contains(stage.exits, true, &StageExit::leaves);
+  if ((last || stage.reward) && !stage.time_limit && !walks_out &&
       phase_ == PartyQuestPhase::kRunning) {
     Finish(instance, now);
   }
@@ -1198,12 +1318,23 @@ void PartyQuestRun::JumpToStage(FieldInstance& instance, const int32_t stage,
   }
   stage_ = stage - 1;
   static_cast<void>(now);
-  instance.QueueWarp(InstanceWarp{
-      .character_id = 0,
-      .field_id = definition_->stages[static_cast<size_t>(stage)].field_id,
-      .portal = std::nullopt,
-      .inside = true,
-      .living_only = false});
+  int32_t arrival = definition_->stages[static_cast<size_t>(stage)].field_id;
+  if (stage > 0) {
+    // Arrive as the earlier exit does: 14F's stage field is its clear room
+    for (const StageExit& exit :
+         definition_->stages[static_cast<size_t>(stage - 1)].exits) {
+      if (!exit.leaves && exit.to != 0 &&
+          instance.FindField(exit.to) != nullptr) {
+        arrival = exit.to;
+        break;
+      }
+    }
+  }
+  instance.QueueWarp(InstanceWarp{.character_id = 0,
+                                  .field_id = arrival,
+                                  .portal = std::nullopt,
+                                  .inside = true,
+                                  .living_only = false});
 }
 
 void PartyQuestRun::FlushKillCounts(FieldInstance& instance) {
@@ -1314,7 +1445,10 @@ PartyQuestPortalResult TakePartyQuestPortal(user::User& user,
   }
   TransferTarget target;
   target.field_id = exit->to;
-  target.instance = instance->id();
+  target.instance = exit->leaves ? kSharedInstance : instance->id();
+  if (exit->leaves && run->rules() != nullptr) {
+    run->rules()->OnLeavesExit(*instance, user, *exit);
+  }
   manager.TransferUser(user, target, now);
   return PartyQuestPortalResult::kAnswered;
 }

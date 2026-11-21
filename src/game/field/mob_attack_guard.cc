@@ -10,8 +10,8 @@
 #include <optional>
 #include <utility>
 
-#include "game/constants/combat_constants.h"
-#include "game/constants/mob_skill_constants.h"
+#include "game/constants/mob/mob_skill_constants.h"
+#include "game/constants/skill/combat_constants.h"
 #include "game/field/field.h"
 #include "game/mob/mob.h"
 #include "user/user.h"

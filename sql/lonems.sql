@@ -15,7 +15,7 @@ CREATE TABLE schema_version (
   CONSTRAINT schema_version_single_row CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO schema_version (id, version) VALUES (1, 40);
+INSERT INTO schema_version (id, version) VALUES (1, 41);
 
 CREATE TABLE accounts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -164,6 +164,29 @@ CREATE TABLE dojang_rankings (
   KEY dojang_rankings_board (world_id, week, best_seconds),
   CONSTRAINT dojang_rankings_character FOREIGN KEY (character_id)
     REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE tower_rankings (
+  world_id TINYINT UNSIGNED NOT NULL,
+  character_id INT UNSIGNED NOT NULL,
+  account_id INT UNSIGNED NOT NULL DEFAULT 0,
+  name VARCHAR(13) NOT NULL DEFAULT '',
+  floor TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  time_sec INT UNSIGNED NOT NULL DEFAULT 0,
+  recorded_at BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (world_id, character_id),
+  KEY tower_rankings_board (world_id, floor, time_sec, recorded_at),
+  CONSTRAINT tower_rankings_character FOREIGN KEY (character_id)
+    REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE tower_world_firsts (
+  world_id TINYINT UNSIGNED NOT NULL,
+  kind TINYINT UNSIGNED NOT NULL,
+  character_id INT UNSIGNED NOT NULL DEFAULT 0,
+  name VARCHAR(13) NOT NULL DEFAULT '',
+  recorded_at BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (world_id, kind)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE character_card_decks (
@@ -965,6 +988,26 @@ CREATE TABLE beauty_album_slots (
   mix_hair_base_prob TINYINT UNSIGNED NOT NULL DEFAULT 0,
   PRIMARY KEY (character_id, slot),
   CONSTRAINT beauty_album_slots_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE character_the_seed (
+  character_id INT UNSIGNED NOT NULL,
+  phase TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  floor TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  floors_cleared_top TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  remain_ms INT UNSIGNED NOT NULL DEFAULT 0,
+  init_ms INT UNSIGNED NOT NULL DEFAULT 0,
+  elapsed_ms INT UNSIGNED NOT NULL DEFAULT 0,
+  top_elapsed_ms INT UNSIGNED NOT NULL DEFAULT 0,
+  points_earned INT UNSIGNED NOT NULL DEFAULT 0,
+  exp_earned BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  box_item_id INT NOT NULL DEFAULT 0,
+  end_reason TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  set_best TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  pills VARBINARY(5) NOT NULL DEFAULT '',
+  log VARBINARY(400) NOT NULL DEFAULT '',
+  PRIMARY KEY (character_id),
+  CONSTRAINT character_the_seed_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE func_key_mapped (

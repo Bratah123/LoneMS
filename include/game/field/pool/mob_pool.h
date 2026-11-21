@@ -10,7 +10,7 @@
 #include <span>
 #include <vector>
 
-#include "game/constants/party_quest_constants.h"
+#include "game/constants/instance/party_quest_constants.h"
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
 #include "game/mob/changeable_mob.h"

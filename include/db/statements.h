@@ -10,7 +10,7 @@
 
 namespace lonems::db {
 
-inline constexpr uint32_t kSchemaVersion = 40;
+inline constexpr uint32_t kSchemaVersion = 41;
 
 enum class StatementId : uint16_t {
   kSelectSchemaVersion,
@@ -56,6 +56,13 @@ enum class StatementId : uint16_t {
   kUpsertDojangRanking,
   kFreezeDojangPlaces,
   kDeleteOldDojangRankings,
+  kSelectTowerRankings,
+  kUpsertTowerRanking,
+  kDeleteTowerRanking,
+  kDeleteTowerRankings,
+  kSelectTowerWorldFirsts,
+  kInsertTowerWorldFirst,
+  kSelectTowerWorldFirst,
   kSelectPartiesByWorld,
   kSelectPartyMembersByWorld,
   kUpsertParty,

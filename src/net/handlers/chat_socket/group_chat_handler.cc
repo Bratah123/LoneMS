@@ -3,7 +3,7 @@
 #include <string_view>
 
 #include "game/chat/chat.h"
-#include "game/constants/guild_constants.h"
+#include "game/constants/social/guild_constants.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "net/packets/chat_socket/chat_socket_packet.h"

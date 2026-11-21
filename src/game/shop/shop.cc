@@ -28,8 +28,8 @@
 
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
-#include "game/constants/level_constants.h"
-#include "game/constants/shop_constants.h"
+#include "game/constants/character/level_constants.h"
+#include "game/constants/item/shop_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/item.h"

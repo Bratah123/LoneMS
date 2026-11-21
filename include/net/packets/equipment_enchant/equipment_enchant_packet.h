@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <span>
 
-#include "game/constants/enchant_constants.h"
+#include "game/constants/item/enchant_constants.h"
 #include "game/item/equipment_enchant.h"
 #include "game/item/item_slot.h"
 #include "net/packet.h"

@@ -12,7 +12,7 @@
 #include "game/combat/calc_damage/calc_damage.h"
 #include "game/combat/calc_damage/calc_damage_pvm.h"
 #include "game/combat/combat.h"
-#include "game/constants/commerce_constants.h"
+#include "game/constants/instance/commerce_constants.h"
 #include "game/job/job.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/temporary_stat.h"

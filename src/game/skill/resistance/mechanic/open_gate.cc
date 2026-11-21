@@ -6,7 +6,7 @@
 #include <optional>
 #include <string_view>
 
-#include "game/constants/open_gate_constants.h"
+#include "game/constants/field/open_gate_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_state.h"
 #include "game/field/pool/open_gate_pool.h"

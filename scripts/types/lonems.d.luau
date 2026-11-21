@@ -20,12 +20,18 @@ declare class Field
     returnMap: number
     town: boolean
     function blowWeather(self, itemId: number, text: string): ()
+    function clearGun(self): ()
     function clearObstacleAtoms(self): ()
     function createObstacleAtoms(self, atoms: { { type: number, x: number, y: number, speed: number, speedFactor: number, radius: number, damagePercent: number, delay: number, distance: number, angle: number } }): ()
     function debuffObjOff(self): ()
     function debuffObjOn(self, objects: { { tag: string, effect: string, kind: number, seconds: number } }): ()
     function dropItemAt(self, itemId: number, x: number, y: number, count: number?): boolean
     function dropMesoAt(self, meso: number, x: number, y: number): boolean
+    function escortIndex(self, mobId: number): number
+    function escortMinTime(self): number
+    function escortReturn(self, mobId: number, index: number): boolean
+    function escortSay(self, mobId: number, text: string, ms: number?): boolean
+    function escortState(self, mobId: number): { index: number, count: number, node: number, stopped: boolean, stopLeftMs: number, arrived: boolean, x: number, y: number }?
     function findNpc(self, templateId: number): number
     function mobCount(self, mobId: number?): number
     function npcAction(self, objectId: number, action: string, repeatMs: number?): boolean
@@ -37,15 +43,23 @@ declare class Field
     function reactorByName(self, name: string): Reactor?
     function removeMobs(self, mobId: number): number
     function removeNpc(self, objectId: number): boolean
+    function setGun(self, name: string, cameraInfo: string, ammo: number, mobCount: number, delayMs: number, rect: { left: number, top: number, right: number, bottom: number }, goal: number?): number
     function setMobRespawn(self, on: boolean): ()
     function setReactorState(self, name: string, state: number): boolean
     function setRespawnTemplates(self, templateIds: { number }): boolean
     function setSpawnRect(self, left: number, top: number, right: number, bottom: number, on: boolean): boolean
     function signalEncounter(self, signal: number, value: number?): boolean
+    function signalMob(self, templateId: number, signal: number, value: number?): boolean
     function spawnMobs(self, mobId: number, x: number, y: number, count: number?): { number }
     function spawnNpc(self, templateId: number, x: number, y: number, options: { flip: boolean?, hide: boolean? }?): number
     function spawnReactor(self, templateId: number, x: number, y: number, flip: boolean?): number
     function startEncounter(self): boolean
+    function startEscort(self, mobId: number, route: { start: number?, finish: number?, random: boolean? }?): number
+    function taggedObjectVisible(self, tag: string): boolean
+    function teleportMobToPoint(self, mobId: number, point: number?): boolean
+    function users(self): { { id: number, x: number, y: number, alive: boolean } }
+    function weatherNotice(self, text: string, type: number, ms: number): ()
+    function witchtowerScore(self, score: number): ()
 end
 
 declare class Instance
@@ -86,6 +100,7 @@ declare class Instance
     function openPortal(self, fieldId: number, name: string): ()
     function removeMobs(self, fieldId: number): number
     function resetObjects(self, fieldId: number): ()
+    function resetStage(self): boolean
     function screenEffect(self, fieldId: number, path: string): ()
     function setObjectState(self, fieldId: number, name: string, state: number): boolean
     function setTimeLimit(self, seconds: number): ()
@@ -105,6 +120,7 @@ declare class Item
     name: string
     position: number
     function masterySkills(self, masterLevel: number, requiredLevel: number): {number}
+    function openLottery(self, entries: { { item: number, last: number?, count: number?, weight: number, levels: { number }? } }): boolean
     function useMasteryBook(self, skill: number, masterLevel: number, requiredLevel: number): boolean
 end
 
@@ -216,6 +232,35 @@ declare class Reactor
     function dropItem(self, itemId: number, count: number?): boolean
 end
 
+declare class TheSeed
+    function active(self): boolean
+    function addPoints(self, points: number): number
+    function addTime(self, ms: number): ()
+    function bestFloor(self): number
+    function bestTime(self): number
+    function budgetLeft(self): number
+    function checkEntry(self, fromRest: boolean?): string?
+    function claimBox(self): string?
+    function clearSlot(self, slot: number): boolean
+    function elapsedMs(self): number
+    function equipPill(self, itemId: number): string?
+    function finish(self, reason: string): (boolean, boolean)
+    function floor(self): number
+    function gate(self, open: boolean): ()
+    function heldBox(self): number
+    function initSlots(self): ()
+    function log(self, floor: number): { seconds: number, kills: number, deaths: number, pills: number }
+    function phase(self): string
+    function points(self): number
+    function remainMs(self): number
+    function settle(self): ()
+    function showTimer(self): ()
+    function slots(self): { number }
+    function startPractice(self, floor: number): string?
+    function takePoints(self, points: number): boolean
+    function unlockSlot(self): string?
+end
+
 declare class User
     accountId: number
     allianceGrade: number
@@ -255,6 +300,7 @@ declare class User
     name: string
     partyLeader: boolean
     partyQuest: PartyQuest?
+    seed: TheSeed
     skin: number
     sp: number
     str: number
@@ -410,6 +456,7 @@ declare class User
     function speaker(self, templateId: number): Npc
     function startMerchantUnionVoyage(self): string?
     function teachSkill(self, skill: number, level: number, masterLevel: number?): boolean
+    function teleport(self, portal: string): boolean
     function timedRecord(self, key: string, period: "day" | "week"): number
     function tremble(self, heavy: boolean, delayMs: number, force: number): ()
     function tutorHint(self, index: number, durationMs: number): ()
@@ -420,6 +467,7 @@ declare class User
     function validLooks(self, ids: {number}): {number}
     function warp(self, fieldId: number, portal: (number | string)?): never
     function wearNewEquip(self, itemId: number): boolean
+    function weatherNotice(self, text: string, type: number, ms: number): ()
     function wornItemFor(self, itemId: number): number
     function wp(self): number
     function zeroInfo(self): { beta: boolean, subHp: number, subMp: number, subMaxHp: number, subMaxMp: number }
@@ -435,3 +483,6 @@ declare function fieldLevelLimit(fieldId: number): number?
 declare function fieldName(fieldId: number): string
 declare function log(message: string): ()
 declare function partyQuestByButton(buttonCode: number): { questId: number, levelMin: number, levelMax: number }?
+declare function theSeedFloorExp(floor: number): number
+declare function theSeedFloorPoints(floor: number): number
+declare function theSeedPillMs(itemId: number): number

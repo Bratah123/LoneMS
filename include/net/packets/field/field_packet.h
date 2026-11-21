@@ -352,6 +352,27 @@ struct MobHpTag {
 [[nodiscard]] OutPacket SmartMobNotice(uint32_t type, uint32_t kind,
                                        uint32_t index, std::string_view text);
 
+struct TaggedObjectVisible {
+  std::string_view tag;
+  bool visible = false;
+};
+// CMapLoadable::OnSetMapTagedObjectVisible 0xA519E0: u8 n, n x (str, u8)
+[[nodiscard]] OutPacket SetMapTagedObjectVisible(
+    std::span<const TaggedObjectVisible> objects);
+// CMapLoadable::OnSetMapTaggedObjectSmoothVisible 0xA51A90: a 2 s fade
+[[nodiscard]] OutPacket SetMapTaggedObjectSmoothVisible(
+    std::span<const TaggedObjectVisible> objects);
+
+struct FootholdOnOff {
+  int32_t foothold_id = 0;
+  bool off = false;
+};
+// CField::OnFootHoldOnOff 0x78E840: u32 n, n x (u32 foothold, u8 off)
+[[nodiscard]] OutPacket FootHoldOnOff(std::span<const FootholdOnOff> footholds);
+
+// CField_Witchtower::OnScoreUpdate 0x876D80: the first one makes the board
+[[nodiscard]] OutPacket WitchtowerScore(uint8_t score);
+
 }  // namespace lonems::net::packets::field
 
 #endif  // LONEMS_NET_PACKETS_FIELD_FIELD_PACKET_H_

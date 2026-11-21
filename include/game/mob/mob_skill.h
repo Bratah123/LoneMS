@@ -11,7 +11,7 @@
 #include <span>
 #include <string_view>
 
-#include "game/constants/mob_skill_constants.h"
+#include "game/constants/mob/mob_skill_constants.h"
 #include "game/mob/mob_stat_flag.h"
 #include "game/mob/mob_stat_layout.h"
 #include "game/stat/character_temporary_stat.h"

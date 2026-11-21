@@ -9,7 +9,7 @@
 #include <optional>
 #include <span>
 
-#include "game/constants/giant_boss_constants.h"
+#include "game/constants/boss/giant_boss_constants.h"
 #include "game/field/encounter/encounter.h"
 #include "game/field/field_state.h"
 #include "world/party/party.h"

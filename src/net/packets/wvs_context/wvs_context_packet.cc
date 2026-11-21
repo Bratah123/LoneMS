@@ -9,7 +9,7 @@
 
 #include "game/character/character_records.h"
 #include "game/character/character_stat.h"
-#include "game/constants/map_transfer_constants.h"
+#include "game/constants/field/map_transfer_constants.h"
 #include "game/mob/elite_mob/elite_stage.h"
 #include "game/skill/instance_table.h"
 #include "game/stat/basic_stat.h"
@@ -231,6 +231,17 @@ OutPacket WeatherEffectNotice(const std::string_view text, const int32_t type,
   packet.Encode4(static_cast<uint32_t>(std::clamp<int64_t>(
       duration.count(), 0, std::numeric_limits<int32_t>::max())));
   packet.Encode1(forced ? 1 : 0);
+  return packet;
+}
+
+OutPacket ProgressMessageFont(const ProgressMessageFontStyle& style,
+                              const std::string_view text) {
+  OutPacket packet(opcode::Server::kProgressMessageFont);
+  packet.Encode4(static_cast<uint32_t>(style.font_name_type));
+  packet.Encode4(static_cast<uint32_t>(style.font_size));
+  packet.Encode4(static_cast<uint32_t>(style.font_color_type));
+  packet.Encode4(static_cast<uint32_t>(style.fade_out_delay));
+  packet.EncodeStr(text);
   return packet;
 }
 

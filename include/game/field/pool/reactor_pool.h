@@ -144,8 +144,8 @@ class ReactorPool {
   [[nodiscard]] const Reactor* FindByName(std::string_view name) const;
   // LP 853 to everyone. False for a missing reactor or an unknown state
   bool SetState(ObjectId object_id, int32_t state, const UserPool& users);
-  // Map.wz reactorShuffle: placements trade positions, respawns included
-  void Shuffle(util::Rng& rng);
+  // Map.wz reactorShuffle, only the reactorShuffleName placements when set
+  void Shuffle(util::Rng& rng, std::string_view name);
 
   // Some placed reactor has an item drop event (type 100) in any state
   [[nodiscard]] bool has_find_item_events() const {

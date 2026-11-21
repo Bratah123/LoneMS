@@ -7,7 +7,7 @@
 #include <variant>
 
 #include "game/character/character_data.h"
-#include "game/constants/mini_room_constants.h"
+#include "game/constants/social/mini_room_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
 #include "user/user.h"

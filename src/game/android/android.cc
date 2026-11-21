@@ -13,7 +13,7 @@
 #include "game/character/character_data.h"
 #include "game/character/cosmetic/cosmetic.h"
 #include "game/character/new_character.h"
-#include "game/constants/android_constants.h"
+#include "game/constants/companion/android_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
 #include "game/item/item.h"

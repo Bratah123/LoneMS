@@ -8,7 +8,7 @@
 #include <string_view>
 #include <utility>
 
-#include "game/constants/boss_constants.h"
+#include "game/constants/boss/boss_constants.h"
 #include "game/field/encounter/encounter.h"
 #include "game/field/encounter/encounter_util.h"
 #include "game/field/field_data.h"
@@ -371,10 +371,9 @@ class HillaEncounter final : public Encounter {
     const std::optional<int64_t> count =
         context.Param(kHillaBloodfangCountParam);
     if (!count || *count <= 0 || *count > kMaxHillaBloodfangCount) {
-      FailStart(context,
-                std::format("the event lacks a {} param from 1 to {}",
-                            kHillaBloodfangCountParam,
-                            kMaxHillaBloodfangCount));
+      FailStart(context, std::format("the event lacks a {} param from 1 to {}",
+                                     kHillaBloodfangCountParam,
+                                     kMaxHillaBloodfangCount));
       return false;
     }
     bloodfang_count_ = *count;
@@ -488,8 +487,8 @@ class HillaEncounter final : public Encounter {
   int64_t bloodfang_count_ = 0;
 };
 
-}
+}  // namespace
 
 LONEMS_ENCOUNTER(HillaEncounter, kNormalHillaCorridor, kHardHillaCorridor);
 
-}
+}  // namespace lonems::game::field

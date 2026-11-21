@@ -15,7 +15,7 @@
 #include <vector>
 
 #include "game/character/character_data.h"
-#include "game/constants/party_quest_constants.h"
+#include "game/constants/instance/party_quest_constants.h"
 #include "game/field/field_state.h"
 #include "game/mob/changeable_mob.h"
 #include "world/party/party.h"
@@ -44,6 +44,8 @@ enum class StageClearKind : uint8_t {
   kReactor,
   // instance:clearStage or user.partyQuest:clearStage
   kScript,
+  // Kills of any listed template, summed, reach the stage's kill_total
+  kKillTotal,
 };
 
 // A StageReactorGoal state that counts destroyed reactors
@@ -64,6 +66,8 @@ struct StageReactorGoal {
 struct StageExit {
   std::string portal;
   int32_t to = 0;
+  // To a shared field outside the run, which the run survives
+  bool leaves = false;
 };
 
 // A named Map.wz reactor the clear moves to a state
@@ -77,6 +81,12 @@ struct PartyQuestStage {
   std::optional<std::chrono::seconds> time_limit;
   StageClearKind clear = StageClearKind::kScript;
   std::vector<StageKillGoal> kill_goals;
+  // kKillTotal: the kills of every kill_goals template together
+  int32_t kill_total = 0;
+  // Damage dealt to mobs in the stage field that clears it too, 0 for none
+  int64_t damage_goal = 0;
+  // A floor a practice run may hold
+  bool practice = false;
   StageReactorGoal reactor_goal;
   std::vector<StageExit> exits;
   int32_t exp = 0;
@@ -129,6 +139,9 @@ struct PartyQuestDefinition {
   // partyQuest.levelMin / levelMax, over the PQuest.img band
   std::optional<int32_t> script_level_min;
   std::optional<int32_t> script_level_max;
+  // partyQuest.memberMin / memberMax, over the PQuest.img limits
+  std::optional<int32_t> script_member_min;
+  std::optional<int32_t> script_member_max;
   // The whole run's clock: partyQuest.timeLimit, else PQuest.img timeOut
   std::optional<std::chrono::seconds> time_limit;
   std::vector<PartyQuestStage> stages;
@@ -160,13 +173,15 @@ enum class PartyQuestRefusal : uint8_t {
   kChannelFull,
   kTooFast,
   kUnavailable,
+  // PartyQuestRules::CheckMember refused a member, with its own line
+  kMemberRule,
 };
 // The name scripts/lib/party_quest.luau keys its lines by
 [[nodiscard]] std::string_view PartyQuestRefusalName(PartyQuestRefusal refusal);
 
 struct PartyQuestBlock {
   PartyQuestRefusal refusal = PartyQuestRefusal::kUnavailable;
-  // The member it is about, empty when it is the party as a whole
+  // The member it is about, else empty. kMemberRule: the rules' line
   std::string name;
 };
 // Channel entry in a run's return field or fields takes that run's items
@@ -230,6 +245,8 @@ struct PartyQuestStart {
   int32_t mob_level = 1;
   bool charge_daily = true;
   std::vector<int32_t> options;
+  // A practice run the rules pay nothing for
+  bool practice = false;
 };
 
 enum class PartyQuestPhase : uint8_t {
@@ -278,6 +295,17 @@ class PartyQuestRules {
   virtual void OnUserEntered(const FieldInstance&, user::User&, int32_t) {}
   virtual void OnAdmitted(const FieldInstance&, user::User&) {}
   virtual void OnMemberLeaving(user::User&) {}
+  // A member the entry check admits, else the refusal line
+  [[nodiscard]] virtual std::optional<std::string> CheckMember(
+      const user::User&) const {
+    return std::nullopt;
+  }
+  // A member takes a leaves exit, before it is moved out of the run
+  virtual void OnLeavesExit(FieldInstance&, user::User&, const StageExit&) {}
+  // After the clear effects, before the owner's onStageClear. 0-based
+  virtual void OnStageCleared(FieldInstance&, int32_t) {}
+  // A mob of the run died, before the stage counts it
+  virtual void OnMobDied(FieldInstance&, const InstanceMobDied&) {}
 
   // Once, before the first member enters
   virtual void OnRunStart(PartyQuestRun& run) { static_cast<void>(run); }
@@ -351,6 +379,8 @@ class PartyQuestRun {
                   FieldClock::time_point now);
   void OnMobDied(FieldInstance& instance, const InstanceMobDied& mob,
                  FieldClock::time_point now);
+  // A hit a member dealt in the current stage's field, for its damage goal
+  void OnMobDamaged(FieldInstance& instance, uint32_t attacker, int64_t damage);
   void OnReactorChanged(FieldInstance& instance,
                         const InstanceReactorChanged& reactor,
                         FieldClock::time_point now);
@@ -375,9 +405,13 @@ class PartyQuestRun {
             FieldClock::time_point now);
   // Ends after the grace, with no fail effects
   void Finish(FieldInstance& instance, FieldClock::time_point now);
-  // Starts a stage for !pq start, warping everyone inside to its field
+  // !pq start: everyone inside goes where the earlier stage's exit leads
   void JumpToStage(FieldInstance& instance, int32_t stage,
                    FieldClock::time_point now);
+  // The current stage again: its mobs, reactors, counters and portals reset
+  void ResetStage(FieldInstance& instance, FieldClock::time_point now);
+  [[nodiscard]] int64_t stage_damage() const { return stage_damage_; }
+  [[nodiscard]] int32_t stage_kill_total() const { return kill_total_; }
   // Each member inside, or in one field, with LP 380 type 21
   void GainPartyExp(FieldInstance& instance, int64_t exp, int32_t percent,
                     std::optional<int32_t> field_id);
@@ -419,6 +453,9 @@ class PartyQuestRun {
   // Kills toward the current stage's goals, by goal index
   std::array<int32_t, constants::kMaxPartyQuestStageGoals> goal_kills_{};
   int32_t reactor_goal_count_ = 0;
+  int32_t kill_total_ = 0;
+  int64_t stage_damage_ = 0;
+  bool damage_clear_queued_ = false;
   std::array<ClosedPortal, constants::kMaxPartyQuestClosedPortals> closed_{};
   size_t closed_count_ = 0;
   std::array<KillCountEntry, world::party::kMaxPartyMembers> kill_counts_{};

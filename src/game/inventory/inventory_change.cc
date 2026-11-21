@@ -14,8 +14,8 @@
 
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
-#include "game/constants/commerce_constants.h"
-#include "game/constants/monster_book_constants.h"
+#include "game/constants/instance/commerce_constants.h"
+#include "game/constants/mob/monster_book_constants.h"
 #include "game/evolving/evolving_system.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"

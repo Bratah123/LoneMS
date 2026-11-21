@@ -13,8 +13,8 @@
 #include <utility>
 #include <vector>
 
-#include "game/constants/combat_constants.h"
-#include "game/constants/mob_skill_constants.h"
+#include "game/constants/mob/mob_skill_constants.h"
+#include "game/constants/skill/combat_constants.h"
 #include "game/mob/mob_buff_stage.h"
 #include "game/mob/mob_skill.h"
 #include "game/mob/mob_stat_flag.h"
@@ -25,6 +25,7 @@
 namespace lonems::game::mob {
 
 class MobBehavior;
+struct Escort;
 
 // CMob::Init 0xAE3090 reads the appear type as an i8
 enum class MobAppearType : int8_t {
@@ -570,6 +571,10 @@ class Mob {
   [[nodiscard]] DamageSharingInfo* mutable_damage_sharing_info() {
     return damage_sharing_info_.get();
   }
+  // Null until Field::StartEscort gives an escort template a route
+  [[nodiscard]] const Escort* escort() const { return escort_.get(); }
+  [[nodiscard]] Escort* mutable_escort() { return escort_.get(); }
+  void SetEscort(std::unique_ptr<Escort> escort);
 
   // CMobPool::OnMobEnterField 0xAF63D0 from the sealed flag on
   void EncodeEnterData(net::OutPacket& packet) const;
@@ -673,6 +678,7 @@ class Mob {
   MobStatClock::time_point active_at_ = MobStatClock::time_point::min();
   std::unique_ptr<MobBehavior> behavior_;
   std::unique_ptr<DamageSharingInfo> damage_sharing_info_;
+  std::unique_ptr<Escort> escort_;
   MobBuffStageState buff_stage_;
   std::array<uint32_t, constants::kMaxExchangeSummons> exchange_summons_{};
   size_t exchange_summon_count_ = 0;

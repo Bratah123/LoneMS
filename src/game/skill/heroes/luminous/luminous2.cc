@@ -3,7 +3,7 @@
 #include <tuple>
 
 #include "game/combat/attack_handler.h"
-#include "game/constants/combat_constants.h"
+#include "game/constants/skill/combat_constants.h"
 #include "game/field/field.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"

@@ -20,7 +20,7 @@
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
 #include "game/character/timed_record.h"
-#include "game/constants/boss_entry_constants.h"
+#include "game/constants/boss/boss_entry_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/user_pool.h"
 #include "game/quest/quest_demand.h"
@@ -94,8 +94,7 @@ const toml::node* RequiredBossEntryField(BossEntryLoader& loader,
                                          const std::string_view field) {
   const toml::node* node = table.get(field);
   if (node == nullptr) {
-    loader.Error(table.source(), BossEntryFieldName(key, field),
-                 "is required");
+    loader.Error(table.source(), BossEntryFieldName(key, field), "is required");
   }
   return node;
 }
@@ -240,9 +239,9 @@ std::optional<BossEntryGroup> ParseBossEntryGroup(BossEntryLoader& loader,
   const std::optional<std::string> name =
       ReadBossEntryString(loader, *table, key, "name");
   if (name && (name->empty() || name->size() > kMaxBossEntryNameLength)) {
-    loader.Error(table->source(), BossEntryFieldName(key, "name"),
-                 std::format("must be 1 to {} characters",
-                             kMaxBossEntryNameLength));
+    loader.Error(
+        table->source(), BossEntryFieldName(key, "name"),
+        std::format("must be 1 to {} characters", kMaxBossEntryNameLength));
     valid = false;
   } else if (name) {
     group.name = *name;
@@ -272,10 +271,10 @@ std::optional<BossEntryGroup> ParseBossEntryGroup(BossEntryLoader& loader,
     group.boss_index = static_cast<int32_t>(*boss_index);
     boss = wz::WaitingLinesBossInfo::Get().GetBossInfo(group.boss_index);
     if (boss == nullptr) {
-      loader.Error(table->get("boss_party")->source(),
-                   BossEntryFieldName(key, "boss_party"),
-                   std::format("boss {} is not in BossParty.img",
-                               group.boss_index));
+      loader.Error(
+          table->get("boss_party")->source(),
+          BossEntryFieldName(key, "boss_party"),
+          std::format("boss {} is not in BossParty.img", group.boss_index));
     }
   }
   valid = valid && boss != nullptr;
@@ -360,18 +359,17 @@ std::vector<BossEntryGroup> LoadBossEntryGroups(
     return {};
   }
   if (boss_table->size() > constants::kMaxBossEntryGroups) {
-    loader.Error(boss_table->source(), kBossEntryRootTable,
-                 std::format("{} groups is more than the {} allowed",
-                             boss_table->size(),
-                             constants::kMaxBossEntryGroups));
+    loader.Error(
+        boss_table->source(), kBossEntryRootTable,
+        std::format("{} groups is more than the {} allowed", boss_table->size(),
+                    constants::kMaxBossEntryGroups));
     return {};
   }
   std::vector<ParsedBossEntryGroup> parsed;
   for (auto&& [key, node] : *boss_table) {
     if (std::optional<BossEntryGroup> group =
             ParseBossEntryGroup(loader, key.str(), node)) {
-      parsed.push_back(
-          {.group = std::move(*group), .source = node.source()});
+      parsed.push_back({.group = std::move(*group), .source = node.source()});
     }
   }
   CheckBossEntryClaims(loader, parsed);
@@ -383,7 +381,7 @@ std::vector<BossEntryGroup> LoadBossEntryGroups(
   return groups;
 }
 
-}
+}  // namespace
 
 bool BossEntryGroup::CoversDifficulty(const int32_t difficulty) const {
   return difficulties.empty() ||
@@ -443,8 +441,8 @@ int32_t BossEntriesLeft(const character::CharacterRecords& records,
 void CountBossEntry(user::User& user, const BossEntryGroup& group,
                     const std::chrono::system_clock::time_point now) {
   if (!user.AddTimedRecord(group.record_key, group.period, 1, now)) {
-    util::LogWarn("[BossEntry] {} was not charged for {}",
-                  user.character_id(), group.key);
+    util::LogWarn("[BossEntry] {} was not charged for {}", user.character_id(),
+                  group.key);
   }
 }
 
@@ -551,4 +549,4 @@ std::string BossEntryResetText(
       TimeUntilResetText(group.period, now));
 }
 
-}
+}  // namespace lonems::game::boss

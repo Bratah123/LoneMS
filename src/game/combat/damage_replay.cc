@@ -20,7 +20,7 @@
 #include "game/combat/calc_damage/calc_damage.h"
 #include "game/combat/calc_damage/calc_damage_pvm.h"
 #include "game/combat/combat.h"
-#include "game/constants/combat_constants.h"
+#include "game/constants/skill/combat_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
 #include "game/item/item.h"

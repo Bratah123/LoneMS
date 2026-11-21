@@ -17,7 +17,7 @@
 #include "db/cash_shop_repository.h"
 #include "db/connection.h"
 #include "game/anti_macro/anti_macro.h"
-#include "game/constants/anti_macro_constants.h"
+#include "game/constants/character/anti_macro_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"

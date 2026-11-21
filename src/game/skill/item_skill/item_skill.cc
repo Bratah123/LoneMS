@@ -8,7 +8,7 @@
 #include <span>
 #include <utility>
 
-#include "game/constants/nebulite_constants.h"
+#include "game/constants/item/nebulite_constants.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
 

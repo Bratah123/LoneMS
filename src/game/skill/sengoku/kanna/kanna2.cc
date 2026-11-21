@@ -11,7 +11,7 @@
 
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
-#include "game/constants/summoned_constants.h"
+#include "game/constants/skill/summoned_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/affected_area_pool.h"
 #include "game/mob/mob.h"

@@ -13,7 +13,7 @@
 #include "db/character_repository.h"
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
-#include "game/constants/map_transfer_constants.h"
+#include "game/constants/field/map_transfer_constants.h"
 #include "game/evolving/evolving_system.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"

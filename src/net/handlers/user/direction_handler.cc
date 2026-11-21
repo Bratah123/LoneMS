@@ -5,7 +5,7 @@
 #include <span>
 #include <string_view>
 
-#include "game/constants/script_constants.h"
+#include "game/constants/script/script_constants.h"
 #include "game/field/field.h"
 #include "net/client_socket.h"
 #include "net/packet.h"

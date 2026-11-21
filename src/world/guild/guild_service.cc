@@ -21,7 +21,7 @@
 #include "db/database.h"
 #include "db/guild_repository.h"
 #include "db/pending_money_repository.h"
-#include "game/constants/guild_constants.h"
+#include "game/constants/social/guild_constants.h"
 #include "game/skill/guild/guild_skill.h"
 #include "game/skill/skill_id.h"
 #include "net/packet.h"

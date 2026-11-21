@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <format>
 #include <limits>
 #include <optional>
@@ -394,6 +396,273 @@ SectionRange ParseFieldTaggedObjects(const int32_t field_id, WzProperty image,
   return range;
 }
 
+struct EscortNodeRange {
+  SectionRange range;
+  int32_t start = 0;
+  int32_t end = 0;
+};
+
+bool ParseEscortNode(const int32_t field_id, WzProperty entry,
+                     EscortNode& node) {
+  node.key = entry.GetInt("key", 0);
+  node.x = entry.GetInt("x", 0);
+  node.y = entry.GetInt("y", 0);
+  const int32_t attr = entry.GetInt("attr", 0);
+  if (attr < std::to_underlying(EscortNodeAttr::kWalk) ||
+      attr > std::to_underlying(EscortNodeAttr::kStop)) {
+    util::LogWarn("[Wz] Map.wz field {}: nodeInfo node {} has attr {}",
+                  field_id, node.key, attr);
+    return false;
+  }
+  node.attr = static_cast<EscortNodeAttr>(attr);
+  for (const WzProperty edge : entry["edge"]) {
+    if (node.edge_count == kMaxEscortNodeEdges) {
+      util::LogWarn("[Wz] Map.wz field {}: nodeInfo node {} has over {} edges",
+                    field_id, node.key, kMaxEscortNodeEdges);
+      return false;
+    }
+    node.edge[node.edge_count++] = edge.GetInt();
+  }
+  const WzProperty stop = entry["stopInfo"];
+  if (!stop) {
+    return true;
+  }
+  node.has_stop = true;
+  node.stop.stop_duration = stop.GetInt("stopDuration", 0);
+  node.stop.say_tic = stop.GetInt("sayTic", 0);
+  node.stop.chat_balloon = stop.GetInt("chatBalloon", 0);
+  node.stop.is_weather = stop.GetInt("isWeather", 0) != 0;
+  node.stop.is_repeat = stop.GetInt("isRepeat", 0) != 0;
+  node.stop.is_random = stop.GetInt("isRandom", 0) != 0;
+  for (const WzProperty line : stop["sayInfo"]) {
+    if (line.type() != WzNodeType::kDirectory) {
+      continue;
+    }
+    if (node.stop.say_count == kMaxEscortSayLines) {
+      util::LogWarn("[Wz] Map.wz field {}: nodeInfo node {} has over {} lines",
+                    field_id, node.key, kMaxEscortSayLines);
+      break;
+    }
+    node.stop.say_info[node.stop.say_count++] = {
+        .say = line["say"].GetString(), .act = line["act"].GetString()};
+  }
+  return true;
+}
+
+EscortNodeRange ParseFieldEscortNodes(const int32_t field_id, WzProperty image,
+                                      std::vector<EscortNode>& nodes) {
+  EscortNodeRange parsed{
+      .range = {.offset = nodes.size(), .count = 0, .present = false}};
+  const WzProperty info = image["nodeInfo"];
+  if (!info) {
+    return parsed;
+  }
+  parsed.range.present = true;
+  parsed.start = info.GetInt("start", 0);
+  parsed.end = info.GetInt("end", 0);
+  for (const WzProperty entry : info) {
+    if (entry.type() != WzNodeType::kDirectory || entry.name() == "edgeInfo") {
+      continue;
+    }
+    if (nodes.size() - parsed.range.offset == kMaxEscortNodes) {
+      util::LogWarn("[Wz] Map.wz field {}: nodeInfo has over {} nodes",
+                    field_id, kMaxEscortNodes);
+      break;
+    }
+    EscortNode node;
+    if (ParseEscortNode(field_id, entry, node)) {
+      nodes.push_back(node);
+    }
+  }
+  const std::span<EscortNode> own =
+      std::span(nodes).subspan(parsed.range.offset);
+  std::ranges::sort(own, {}, &EscortNode::key);
+  if (std::ranges::adjacent_find(own, {}, &EscortNode::key) != own.end()) {
+    util::LogWarn("[Wz] Map.wz field {}: nodeInfo repeats a node key",
+                  field_id);
+    nodes.resize(parsed.range.offset);
+  }
+  parsed.range.count = nodes.size() - parsed.range.offset;
+  return parsed;
+}
+
+struct FieldStageSectionRanges {
+  SectionRange regens;
+  SectionRange mob_teleport_points;
+  SectionRange no_skill_classes;
+  SectionRange no_skill_skills;
+};
+
+SectionRange ParseTaggedObjectRegens(const int32_t field_id, WzProperty dir,
+                                     std::vector<TaggedObjectRegen>& regens) {
+  SectionRange range{
+      .offset = regens.size(), .count = 0, .present = static_cast<bool>(dir)};
+  for (const WzProperty entry : dir) {
+    if (regens.size() - range.offset == kMaxTaggedObjectRegens) {
+      util::LogWarn("[Wz] Map.wz field {}: taggedObjRegenInfo has over {} rows",
+                    field_id, kMaxTaggedObjectRegens);
+      break;
+    }
+    const std::string_view tag = entry["sTag"].GetString();
+    if (!tag.empty()) {
+      regens.push_back({.tag = tag,
+                        .remove_time = entry.GetInt("removeTime", 0),
+                        .regen_time = entry.GetInt("regenTime", 0),
+                        .foot_hold_off_y = entry.GetInt("footHoldOffY", 0)});
+    }
+  }
+  range.count = regens.size() - range.offset;
+  return range;
+}
+
+SectionRange ParseMobTeleportPoints(const int32_t field_id, WzProperty dir,
+                                    std::vector<MobTeleportPoint>& points) {
+  SectionRange range{
+      .offset = points.size(), .count = 0, .present = static_cast<bool>(dir)};
+  for (const WzProperty entry : dir) {
+    if (points.size() - range.offset == kMaxMobTeleportPoints) {
+      util::LogWarn("[Wz] Map.wz field {}: mobTeleport has over {} points",
+                    field_id, kMaxMobTeleportPoints);
+      break;
+    }
+    points.push_back({.x = entry.GetInt("x", 0), .y = entry.GetInt("y", 0)});
+  }
+  range.count = points.size() - range.offset;
+  return range;
+}
+
+SectionRange ParseNoSkillValues(const int32_t field_id, WzProperty dir,
+                                std::vector<int32_t>& values) {
+  SectionRange range{
+      .offset = values.size(), .count = 0, .present = static_cast<bool>(dir)};
+  for (const WzProperty entry : dir) {
+    if (values.size() - range.offset == kMaxNoSkillEntries) {
+      util::LogWarn("[Wz] Map.wz field {}: noSkill/{} has over {} entries",
+                    field_id, dir.name(), kMaxNoSkillEntries);
+      break;
+    }
+    values.push_back(entry.GetInt());
+  }
+  range.count = values.size() - range.offset;
+  return range;
+}
+
+FieldStageSectionRanges ParseFieldStageSections(
+    const int32_t field_id, WzProperty image,
+    std::vector<TaggedObjectRegen>& regens,
+    std::vector<MobTeleportPoint>& points, std::vector<int32_t>& no_skill) {
+  const WzProperty no_skill_dir = image["noSkill"];
+  FieldStageSectionRanges ranges{
+      .regens = ParseTaggedObjectRegens(
+          field_id, image["info"]["taggedObjRegenInfo"], regens),
+      .mob_teleport_points =
+          ParseMobTeleportPoints(field_id, image["mobTeleport"], points),
+      .no_skill_classes =
+          ParseNoSkillValues(field_id, no_skill_dir["class"], no_skill),
+      .no_skill_skills =
+          ParseNoSkillValues(field_id, no_skill_dir["skill"], no_skill)};
+  ranges.no_skill_classes.present = static_cast<bool>(no_skill_dir);
+  ranges.no_skill_skills.present = ranges.no_skill_classes.present;
+  return ranges;
+}
+
+// The cloud sprites' footholds sit within this of the object's x
+constexpr int32_t kTaggedObjectFootholdReach = 100;
+
+[[nodiscard]] std::optional<double> FootholdYAt(const StaticFoothold& foothold,
+                                                const int32_t x) {
+  if (foothold.x1 == foothold.x2 || x < std::min(foothold.x1, foothold.x2) ||
+      x > std::max(foothold.x1, foothold.x2)) {
+    return std::nullopt;
+  }
+  return foothold.y1 + (static_cast<double>(foothold.y2 - foothold.y1) *
+                        (x - foothold.x1) / (foothold.x2 - foothold.x1));
+}
+
+[[nodiscard]] double FootholdDistance(const StaticFoothold& foothold,
+                                      const int32_t x, const int32_t y) {
+  if (const std::optional<double> at = FootholdYAt(foothold, x)) {
+    return std::abs(*at - y);
+  }
+  const int32_t dx =
+      std::min(std::abs(x - foothold.x1), std::abs(x - foothold.x2));
+  const int32_t dy =
+      std::min(std::abs(y - foothold.y1), std::abs(y - foothold.y2));
+  return dx + dy;
+}
+
+// The first foothold under (x, y), else the nearest one
+[[nodiscard]] const StaticFoothold* FindTaggedObjectFoothold(
+    const std::span<const StaticFoothold> footholds, const int32_t x,
+    const int32_t y) {
+  const StaticFoothold* under = nullptr;
+  double under_y = 0;
+  const StaticFoothold* nearest = nullptr;
+  double nearest_distance = 0;
+  for (const StaticFoothold& foothold : footholds) {
+    if (const std::optional<double> at = FootholdYAt(foothold, x);
+        at && *at >= y && (under == nullptr || *at < under_y)) {
+      under = &foothold;
+      under_y = *at;
+    }
+    const double distance = FootholdDistance(foothold, x, y);
+    if (nearest == nullptr || distance < nearest_distance) {
+      nearest = &foothold;
+      nearest_distance = distance;
+    }
+  }
+  return under != nullptr ? under : nearest;
+}
+
+void AddTaggedObjectFoothold(TaggedObjectRegen& regen, const int16_t sn) {
+  if (std::ranges::contains(regen.footholds(), sn) ||
+      regen.foothold_count == kMaxTaggedObjectRegenFootholds) {
+    return;
+  }
+  regen.foothold[regen.foothold_count++] = sn;
+}
+
+// From under (x, y + footHoldOffY), the chain while it reaches the object
+void ResolveTaggedObjectRegenFootholds(
+    const int32_t field_id, const FieldTemplate& field,
+    const std::span<TaggedObjectRegen> regens) {
+  for (TaggedObjectRegen& regen : regens) {
+    for (const TaggedObject& object : field.tagged_objects()) {
+      if (object.tag != regen.tag) {
+        continue;
+      }
+      const StaticFoothold* start = FindTaggedObjectFoothold(
+          field.footholds(), object.x, object.y + regen.foot_hold_off_y);
+      if (start == nullptr) {
+        continue;
+      }
+      AddTaggedObjectFoothold(regen, start->sn);
+      const auto reaches = [&](const StaticFoothold& foothold) {
+        return std::max(foothold.x1, foothold.x2) >=
+                   object.x - kTaggedObjectFootholdReach &&
+               std::min(foothold.x1, foothold.x2) <=
+                   object.x + kTaggedObjectFootholdReach;
+      };
+      for (const bool forward : {false, true}) {
+        const StaticFoothold* current = start;
+        for (size_t step = 0; step < kMaxTaggedObjectRegenFootholds; ++step) {
+          const StaticFoothold* link =
+              field.GetFoothold(forward ? current->next : current->prev);
+          if (link == nullptr || link == start || !reaches(*link)) {
+            break;
+          }
+          AddTaggedObjectFoothold(regen, link->sn);
+          current = link;
+        }
+      }
+    }
+    if (regen.foothold_count == 0) {
+      util::LogDebug("[Wz] Map.wz field {}: regen tag {} has no foothold",
+                     field_id, regen.tag);
+    }
+  }
+}
+
 }  // namespace
 
 void FieldInfo::LoadInfo(FieldTemplate& field, WzProperty info) {
@@ -426,6 +695,11 @@ const DirectionNode* FieldTemplate::GetDirectionNode(
              : nullptr;
 }
 
+const EscortNode* EscortNodeInfo::GetNode(const int32_t key) const {
+  const auto found = std::ranges::lower_bound(nodes, key, {}, &EscortNode::key);
+  return found != nodes.end() && found->key == key ? &*found : nullptr;
+}
+
 const Portal* FieldTemplate::GetPortalByName(
     const std::string_view name) const {
   const auto found = std::ranges::find(portals_, name, &Portal::name);
@@ -444,6 +718,8 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
   FieldInfo info;
   std::vector<SectionRanges> own_ranges;
   std::vector<SectionRange> own_tagged_ranges;
+  std::vector<EscortNodeRange> own_escort_ranges;
+  std::vector<FieldStageSectionRanges> own_stage_ranges;
   for (const WzProperty group : map_wz.root()["Map"]) {
     if (!group.name().starts_with("Map")) {
       continue;
@@ -468,6 +744,11 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
       own_ranges.push_back(parser.Parse(image));
       own_tagged_ranges.push_back(
           ParseFieldTaggedObjects(*field_id, image, info.tagged_objects_));
+      own_escort_ranges.push_back(
+          ParseFieldEscortNodes(*field_id, image, info.escort_nodes_));
+      own_stage_ranges.push_back(ParseFieldStageSections(
+          *field_id, image, info.tagged_object_regens_,
+          info.mob_teleport_points_, info.no_skill_values_));
       info.fields_.push_back(field);
     }
   }
@@ -507,6 +788,10 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
   info.seats_.shrink_to_fit();
   info.direction_nodes_.shrink_to_fit();
   info.tagged_objects_.shrink_to_fit();
+  info.escort_nodes_.shrink_to_fit();
+  info.tagged_object_regens_.shrink_to_fit();
+  info.mob_teleport_points_.shrink_to_fit();
+  info.no_skill_values_.shrink_to_fit();
   for (size_t i = 0; i < info.fields_.size(); ++i) {
     FieldTemplate& field = info.fields_[i];
     SectionRanges ranges = sorted_ranges[i];
@@ -542,6 +827,46 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
     field.direction_nodes_ =
         SliceSection(info.direction_nodes_, ranges[kDirectionInfo]);
     field.tagged_objects_ = SliceSection(info.tagged_objects_, tagged_range);
+    EscortNodeRange escort = own_escort_ranges[order[i]];
+    if (!escort.range.present && field.link_ != 0) {
+      const auto target = std::ranges::lower_bound(
+          info.fields_, field.link_, {}, &FieldTemplate::field_id_);
+      escort = own_escort_ranges[order[static_cast<size_t>(
+          target - info.fields_.begin())]];
+    }
+    field.escort_node_info_ = {
+        .start = escort.start,
+        .end = escort.end,
+        .nodes = SliceSection(info.escort_nodes_, escort.range)};
+    FieldStageSectionRanges stage = own_stage_ranges[order[i]];
+    if (stage.regens.present) {
+      ResolveTaggedObjectRegenFootholds(
+          field.field_id_, field,
+          std::span(info.tagged_object_regens_)
+              .subspan(stage.regens.offset, stage.regens.count));
+    }
+    if (field.link_ != 0) {
+      const auto target = std::ranges::lower_bound(
+          info.fields_, field.link_, {}, &FieldTemplate::field_id_);
+      const FieldStageSectionRanges& linked =
+          own_stage_ranges[order[static_cast<size_t>(target -
+                                                     info.fields_.begin())]];
+      for (const auto member : {&FieldStageSectionRanges::regens,
+                                &FieldStageSectionRanges::mob_teleport_points,
+                                &FieldStageSectionRanges::no_skill_classes,
+                                &FieldStageSectionRanges::no_skill_skills}) {
+        if (!(stage.*member).present) {
+          stage.*member = linked.*member;
+        }
+      }
+    }
+    field.tagged_object_regens_ =
+        SliceSection(info.tagged_object_regens_, stage.regens);
+    field.mob_teleport_points_ =
+        SliceSection(info.mob_teleport_points_, stage.mob_teleport_points);
+    field.no_skill_ = {
+        .classes = SliceSection(info.no_skill_values_, stage.no_skill_classes),
+        .skills = SliceSection(info.no_skill_values_, stage.no_skill_skills)};
   }
 
   info.stats_.fields = info.fields_.size();
@@ -554,6 +879,7 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
   info.stats_.seats = info.seats_.size();
   info.stats_.direction_nodes = info.direction_nodes_.size();
   info.stats_.tagged_objects = info.tagged_objects_.size();
+  info.stats_.escort_nodes = info.escort_nodes_.size();
 
   for (const WzProperty world_map : map_wz.root()["WorldMap"]) {
     for (const WzProperty spot : world_map["MapList"]) {

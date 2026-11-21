@@ -21,7 +21,7 @@
 #include <vector>
 
 #include "game/character/timed_record.h"
-#include "game/constants/timed_record_constants.h"
+#include "game/constants/character/timed_record_constants.h"
 #include "game/job/job.h"
 #include "server/server_config.h"
 #include "util/ascii.h"
@@ -368,8 +368,7 @@ class SettingsLoader {
     }
   }
 
-  void Reset(const toml::table& reset,
-             game::character::TimedRecordReset& out) {
+  void Reset(const toml::table& reset, game::character::TimedRecordReset& out) {
     CheckKeys(reset, kResetKeys, "[reset]");
     Int(reset, "daily_hour", 0, game::constants::kMaxTimedRecordResetHour,
         out.daily_hour);

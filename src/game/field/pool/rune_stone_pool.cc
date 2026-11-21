@@ -5,12 +5,13 @@
 #include <optional>
 #include <span>
 
-#include "game/constants/rune_stone_constants.h"
+#include "game/constants/field/rune_stone_constants.h"
 #include "game/field/field_state.h"
 #include "game/field/pool/mob_pool.h"
 #include "game/field/pool/user_pool.h"
 #include "game/rune_stone/rune_stone.h"
 #include "net/packets/field/rune_stone_packet.h"
+#include "net/packets/wvs_context/wvs_context_packet.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/rng.h"
@@ -36,6 +37,12 @@ void RuneStonePool::Place(const rune_stone::RuneStone& stone,
   next_spawn_.reset();
   users.Broadcast(net::packets::rune_stone::RuneStoneAppear(
       rune_stone::kRuneStoneSlot, stone));
+  users.Broadcast(net::packets::wvs_context::ProgressMessageFont(
+      {.font_name_type = rune_stone::kRuneStoneAppearFontNameType,
+       .font_size = rune_stone::kRuneStoneAppearFontSize,
+       .font_color_type = rune_stone::kRuneStoneAppearFontColorType,
+       .fade_out_delay = rune_stone::kRuneStoneMessageFadeOutDelay},
+      rune_stone::kRuneStoneAppearMessage));
 }
 
 bool RuneStonePool::Remove(const uint32_t character_id,

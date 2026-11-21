@@ -17,8 +17,8 @@
 #include "game/character/character_stat.h"
 #include "game/combat/calc_damage/calc_damage.h"
 #include "game/combat/calc_damage/calc_damage_pvm.h"
-#include "game/constants/skill_constants.h"
-#include "game/constants/soul_weapon_constants.h"
+#include "game/constants/item/soul_weapon_constants.h"
+#include "game/constants/skill/skill_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
 #include "game/item/item.h"
@@ -1171,11 +1171,15 @@ int32_t GetPassiveSkillLevelUpBonus(const CharacterData& character,
   return bonus;
 }
 
+bool IsEquipmentSkill(const int32_t skill_id) {
+  return std::ranges::any_of(
+      kEquipmentLevelSkills,
+      [skill_id](const SkillRange r) { return InRange(skill_id, r); });
+}
+
 int32_t GetEquipmentSkillLevel(const CharacterData& character,
                                const int32_t skill_id) {
-  if (!std::ranges::any_of(
-          kEquipmentLevelSkills,
-          [skill_id](const SkillRange r) { return InRange(skill_id, r); })) {
+  if (!IsEquipmentSkill(skill_id)) {
     return 0;
   }
   const SkillLevelValue* value =

@@ -3,7 +3,7 @@
 
 #include <cstdint>
 
-#include "game/constants/enchant_constants.h"
+#include "game/constants/item/enchant_constants.h"
 #include "net/packet.h"
 
 namespace lonems::net::packets::gold_hammer {

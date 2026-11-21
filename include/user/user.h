@@ -34,16 +34,17 @@
 #include "game/combat/grenade.h"
 #include "game/combat/summoned_damage_replay.h"
 #include "game/companion/companion.h"
-#include "game/constants/android_constants.h"
-#include "game/constants/friend_constants.h"
+#include "game/constants/companion/android_constants.h"
+#include "game/constants/item/trunk_constants.h"
 #include "game/constants/job/evan_constants.h"
-#include "game/constants/mini_room_constants.h"
-#include "game/constants/trunk_constants.h"
+#include "game/constants/social/friend_constants.h"
+#include "game/constants/social/mini_room_constants.h"
 #include "game/evolving/evolving_system.h"
 #include "game/familiar/familiar.h"
 #include "game/field/follow_character.h"
 #include "game/field/pool/open_gate_pool.h"
 #include "game/field/pool/town_portal_pool.h"
+#include "game/field/the_seed/the_seed.h"
 #include "game/gachapon/gachapon.h"
 #include "game/inventory/inventory_change.h"
 #include "game/inventory/item_sn_allocator.h"
@@ -51,6 +52,7 @@
 #include "game/item/item_slot.h"
 #include "game/item/item_upgrade.h"
 #include "game/item/item_use.h"
+#include "game/item/lottery_item.h"
 #include "game/item/nebulite.h"
 #include "game/item/soul_weapon.h"
 #include "game/item/zero_weapon.h"
@@ -526,6 +528,24 @@ class User : public std::enable_shared_from_this<User> {
   star_planet_round_info() const {
     return star_planet_round_info_;
   }
+  // Present while a Tower of Oz record is attached to this session
+  [[nodiscard]] const std::optional<game::field::TheSeedRun>& the_seed() const {
+    return the_seed_;
+  }
+  [[nodiscard]] std::optional<game::field::TheSeedRun>& mutable_the_seed() {
+    return the_seed_;
+  }
+  [[nodiscard]] const std::optional<game::item::PendingLottery>&
+  pending_lottery() const {
+    return pending_lottery_;
+  }
+  void set_pending_lottery(std::optional<game::item::PendingLottery> pending) {
+    pending_lottery_ = std::move(pending);
+  }
+  [[nodiscard]] std::optional<game::item::PendingLottery>
+  take_pending_lottery() {
+    return std::exchange(pending_lottery_, std::nullopt);
+  }
 
   [[nodiscard]] game::field::Field* field() const { return field_; }
   [[nodiscard]] const FieldPosition& position() const { return position_; }
@@ -709,6 +729,10 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] std::chrono::steady_clock::time_point& last_party_search(
       const bool members) {
     return members ? last_party_member_search_ : last_party_search_;
+  }
+  [[nodiscard]] std::chrono::steady_clock::time_point&
+  last_tower_rank_request() {
+    return last_tower_rank_request_;
   }
   [[nodiscard]] game::chat::ChatHelper& mutable_chat_helper() {
     return chat_helper_;
@@ -1684,6 +1708,8 @@ class User : public std::enable_shared_from_this<User> {
   bool CancelAntiMacro();
   // Field tick: a test past its deadline fails and the socket closes
   void UpdateAntiMacro(std::chrono::steady_clock::time_point now);
+  // The Tower of Oz clock, compared with zero once a second
+  void UpdateTheSeed(std::chrono::steady_clock::time_point now);
   // Field::AddUser: the client does not keep an admin dialog
   void ResendAdminAntiMacro(std::chrono::steady_clock::time_point now);
   // A lost socket with a test open counts as a fail, before the save
@@ -2620,6 +2646,8 @@ class User : public std::enable_shared_from_this<User> {
   bool riding_field_mounted_ = false;
   std::vector<std::pair<int32_t, std::string>> text_equip_info_;
   std::optional<StarPlanetRoundInfo> star_planet_round_info_;
+  std::optional<game::field::TheSeedRun> the_seed_;
+  std::optional<game::item::PendingLottery> pending_lottery_;
 
   game::field::Field* field_ = nullptr;
   FieldPosition position_;
@@ -2679,6 +2707,7 @@ class User : public std::enable_shared_from_this<User> {
   std::chrono::steady_clock::time_point last_character_info_request_;
   std::chrono::steady_clock::time_point last_party_member_search_;
   std::chrono::steady_clock::time_point last_party_search_;
+  std::chrono::steady_clock::time_point last_tower_rank_request_;
   std::chrono::steady_clock::time_point hp_recovery_ready_;
   std::chrono::steady_clock::time_point mp_recovery_ready_;
   std::chrono::steady_clock::time_point last_emotion_change_;

@@ -1,22 +1,28 @@
 #include <lua.h>
 #include <lualib.h>
 
+#include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <span>
+#include <utility>
 #include <variant>
+#include <vector>
 
 #include "game/character/character_data.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
+#include "game/item/lottery_item.h"
 #include "game/skill/skill.h"
 #include "script/binding/binding.h"
 #include "script/binding/item.h"
 #include "script/binding/user.h"
 #include "user/user.h"
 #include "util/time.h"
+#include "wz/item_info.h"
 #include "wz/string_info.h"
 
 namespace lonems::script {
@@ -47,6 +53,86 @@ const InventoryItem& Resolve(const Item& self, const ScriptArgs& args) {
                self.item_id, static_cast<int>(self.position));
   }
   return *slot;
+}
+
+// A missing key is fallback when there is one, else a script error
+int32_t LotteryEntryInt(lua_State* state, const int table, const char* key,
+                        const int32_t low, const int32_t high,
+                        const std::optional<int32_t> fallback) {
+  lua_getfield(state, table, key);
+  const int type = lua_type(state, -1);
+  const auto value = static_cast<int64_t>(lua_tointeger(state, -1));
+  lua_pop(state, 1);
+  if (type == LUA_TNIL && fallback.has_value()) {
+    return *fallback;
+  }
+  if (type != LUA_TNUMBER || value < low || value > high) {
+    luaL_error(state, "lottery entry %s is missing or out of range", key);
+  }
+  return static_cast<int32_t>(value);
+}
+
+void ReadLotteryLevels(lua_State* state, const int table,
+                       game::item::LotteryEntry& entry) {
+  lua_getfield(state, table, "levels");
+  const int levels = lua_gettop(state);
+  if (lua_isnil(state, levels)) {
+    lua_pop(state, 1);
+    return;
+  }
+  luaL_checktype(state, levels, LUA_TTABLE);
+  const auto count = static_cast<size_t>(lua_objlen(state, levels));
+  if (count == 0 || count > game::item::kMaxLotteryLevels) {
+    luaL_error(state, "lottery levels must list 1 to %d weights",
+               static_cast<int>(game::item::kMaxLotteryLevels));
+  }
+  for (size_t index = 0; index < count; ++index) {
+    lua_rawgeti(state, levels, static_cast<int>(index + 1));
+    const auto weight = static_cast<int64_t>(lua_tointeger(state, -1));
+    if (lua_type(state, -1) != LUA_TNUMBER || weight < 0 ||
+        weight > game::item::kMaxLotteryWeight) {
+      luaL_error(state, "lottery level weights are 0 to %d",
+                 game::item::kMaxLotteryWeight);
+    }
+    lua_pop(state, 1);
+    entry.level_weights.at(index) = static_cast<int32_t>(weight);
+  }
+  entry.level_count = count;
+  lua_pop(state, 1);
+}
+
+game::item::LotteryEntry ReadLotteryEntry(lua_State* state, const int table) {
+  luaL_checktype(state, table, LUA_TTABLE);
+  game::item::LotteryEntry entry;
+  entry.item_id = LotteryEntryInt(
+      state, table, "item", 1,
+      std::numeric_limits<int32_t>::max() - game::item::kMaxLotteryRange,
+      std::nullopt);
+  entry.last_item_id = LotteryEntryInt(
+      state, table, "last", entry.item_id,
+      entry.item_id + game::item::kMaxLotteryRange - 1, entry.item_id);
+  entry.weight = LotteryEntryInt(state, table, "weight", 1,
+                                 game::item::kMaxLotteryWeight, std::nullopt);
+  ReadLotteryLevels(state, table, entry);
+  entry.count = LotteryEntryInt(state, table, "count", 1,
+                                std::numeric_limits<int32_t>::max(), 1);
+  for (int32_t id = entry.item_id; id <= entry.last_item_id; ++id) {
+    const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(id);
+    if (item == nullptr) {
+      luaL_error(state, "lottery item %d is not in Item.wz", id);
+    }
+    if (entry.count > game::item::GetSlotMax(*item)) {
+      luaL_error(state, "lottery count %d is above item %d's slotMax",
+                 entry.count, id);
+    }
+    const wz::GrowthOption* growth = wz::ItemInfo::Get().GetGrowthOption(id);
+    if (entry.level_count > 0 && (growth == nullptr || !growth->fix_level ||
+                                  growth->levels.size() < entry.level_count)) {
+      luaL_error(state, "lottery item %d has no %d fixed levels", id,
+                 static_cast<int>(entry.level_count));
+    }
+  }
+  return entry;
 }
 
 }  // namespace
@@ -100,6 +186,29 @@ LONEMS_SCRIPT_METHOD(Item, useMasteryBook,
   }
   user.ApplyInventoryChange(*cost, false);
   return args.Return(true);
+}
+
+LONEMS_SCRIPT_METHOD(Item, openLottery,
+                     "(self, entries: { { item: number, last: number?, "
+                     "count: number?, weight: number, levels: { number }? } }) "
+                     "-> boolean") {
+  lua_State* state = args.state();
+  const int table = args.stack_index(1);
+  luaL_checktype(state, table, LUA_TTABLE);
+  const auto count = static_cast<size_t>(lua_objlen(state, table));
+  if (count == 0 || count > game::item::kMaxLotteryEntries) {
+    luaL_argerror(state, table, "1 to 32 lottery entries expected");
+  }
+  std::vector<game::item::LotteryEntry> entries;
+  entries.reserve(count);
+  for (size_t index = 0; index < count; ++index) {
+    lua_rawgeti(state, table, static_cast<int>(index + 1));
+    entries.push_back(ReadLotteryEntry(state, lua_gettop(state)));
+    lua_pop(state, 1);
+  }
+  return args.Return(game::item::OpenLotteryWindow(ConversationUser(state),
+                                                   self.position, self.item_id,
+                                                   std::move(entries)));
 }
 
 LONEMS_SCRIPT_PROPERTY(Item, name, "string") {

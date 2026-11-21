@@ -25,8 +25,8 @@
 #include "game/character/cosmetic/cosmetic.h"
 #include "game/character/level.h"
 #include "game/character/new_character.h"
-#include "game/constants/elite_mob_constants.h"
-#include "game/constants/enchant_constants.h"
+#include "game/constants/item/enchant_constants.h"
+#include "game/constants/mob/elite_mob_constants.h"
 #include "game/evolving/evolving_system.h"
 #include "game/field/defense/defense_game.h"
 #include "game/field/field.h"
@@ -1234,8 +1234,9 @@ void SetEndgamePotential(game::item::ItemSlotEquip& equip,
                          const std::optional<EndgameOption> ignore_defense) {
   const EndgameOption second = ignore_defense.value_or(potential.attack);
   const std::array<EndgameOption, game::item::kPotentialOptionCount> lines = {
-      potential.attack,       second,                 potential.stat,
-      potential.bonus_attack, potential.bonus_attack, potential.bonus_stat};
+      potential.attack,       second,
+      potential.stat,         potential.bonus_attack,
+      potential.bonus_attack, potential.bonus_stat};
   for (size_t line = 0; line < lines.size(); ++line) {
     equip.option.options[line] = std::to_underlying(lines[line]);
   }
@@ -1249,8 +1250,8 @@ void SetEndgamePotential(game::item::ItemSlotEquip& equip,
   unstarred.item.ruc = 0;
   unstarred.option.chuc = 0;
   const int32_t type = game::item::GetHyperUpgradeType(0, item);
-  if (game::item::CheckHyperUpgrade(
-          type, {.equip = unstarred, .equip_item = item})) {
+  if (game::item::CheckHyperUpgrade(type,
+                                    {.equip = unstarred, .equip_item = item})) {
     return 0;
   }
   return std::min(game::item::GetHyperUpgradeCapacity(unstarred, item),

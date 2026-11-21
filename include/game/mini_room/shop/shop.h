@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-#include "game/constants/mini_room_constants.h"
+#include "game/constants/social/mini_room_constants.h"
 #include "game/mini_room/held_offer.h"
 
 namespace lonems::game::mini_room {

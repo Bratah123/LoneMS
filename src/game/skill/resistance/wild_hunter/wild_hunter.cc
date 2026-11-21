@@ -14,9 +14,9 @@
 
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
-#include "game/constants/bonus_attack_constants.h"
 #include "game/constants/job/wild_hunter_constants.h"
-#include "game/constants/skill_constants.h"
+#include "game/constants/skill/bonus_attack_constants.h"
+#include "game/constants/skill/skill_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/affected_area_pool.h"
 #include "game/field/pool/mob_pool.h"

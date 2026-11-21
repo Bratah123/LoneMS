@@ -9,8 +9,8 @@
 #include <utility>
 #include <vector>
 
-#include "game/constants/evolving_constants.h"
-#include "game/constants/reward_constants.h"
+#include "game/constants/item/reward_constants.h"
+#include "game/constants/mob/evolving_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_instance.h"
 #include "game/field/party_quest/party_quest.h"

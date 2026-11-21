@@ -10,7 +10,7 @@
 #include <string>
 #include <utility>
 
-#include "game/constants/boss_constants.h"
+#include "game/constants/boss/boss_constants.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
 #include "wz/mob_info.h"
@@ -38,7 +38,7 @@ namespace {
                                                           : 0);
 }
 
-}
+}  // namespace
 
 std::expected<FsmSkillDriver, std::string> FsmSkillDriver::Build(
     const wz::MobTemplate& mob_template) {
@@ -51,9 +51,8 @@ std::expected<FsmSkillDriver, std::string> FsmSkillDriver::Build(
     }
     const wz::MobSkillLevelData* level =
         wz::SkillInfo::Get().GetMobSkillLevelData(entry.skill, entry.level);
-    if (level == nullptr ||
-        mob::GetMobSkillFamily(entry.skill) ==
-            mob::MobSkillFamily::kUnsupported) {
+    if (level == nullptr || mob::GetMobSkillFamily(entry.skill) ==
+                                mob::MobSkillFamily::kUnsupported) {
       continue;
     }
     const std::optional<mob::MobSkillSlot> slot =
@@ -62,9 +61,9 @@ std::expected<FsmSkillDriver, std::string> FsmSkillDriver::Build(
       continue;
     }
     if (driver.count_ == driver.slots_.size()) {
-      return std::unexpected(
-          std::format("mob {} has over {} onlyFsm skills",
-                      mob_template.template_id(), driver.slots_.size()));
+      return std::unexpected(std::format("mob {} has over {} onlyFsm skills",
+                                         mob_template.template_id(),
+                                         driver.slots_.size()));
     }
     driver.slots_[driver.count_++] =
         FsmSkillSlot{.slot = slot->index,
@@ -113,8 +112,7 @@ std::optional<FsmSkillSlot> FsmSkillDriver::Due(
     if (state.last_cast.has_value() && now - *state.last_cast < interval) {
       return std::nullopt;
     }
-    if (slot.hp_below != 0 &&
-        std::cmp_greater(mob.hp_percent, slot.hp_below)) {
+    if (slot.hp_below != 0 && std::cmp_greater(mob.hp_percent, slot.hp_below)) {
       return std::nullopt;
     }
     if (slot.use_limit > 0 && state.uses >= slot.use_limit) {
@@ -140,4 +138,4 @@ void FsmSkillDriver::MarkCast(const uint8_t slot,
   }
 }
 
-}
+}  // namespace lonems::game::field

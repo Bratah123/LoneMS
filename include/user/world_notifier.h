@@ -10,6 +10,10 @@
 #include "game/field/pool/town_portal_pool.h"
 #include "world/party/party.h"
 
+namespace lonems::world::tower_rank {
+enum class TowerWorldFirst : uint8_t;
+}  // namespace lonems::world::tower_rank
+
 namespace lonems::user {
 
 class User;
@@ -39,6 +43,11 @@ class WorldNotifier {
   virtual void OnDojangRankingRequested(const User&) {}
   virtual void OnDojangClear(const User&, uint32_t, int64_t) {}
   virtual void OnDojangWeekReset() {}
+  virtual void OnTowerRunReported(const User&, int32_t, uint32_t) {}
+  virtual void OnTowerRankRequested(const User&) {}
+  virtual void OnTowerWorldFirst(const User&,
+                                 world::tower_rank::TowerWorldFirst) {}
+  virtual void OnTowerRankReset() {}
   // The alliance NPC. A fee is in snapshot, refunded when it is not used
   virtual void OnAllianceCreateRequested(
       const User& user, uint32_t partner_id, std::string name,

@@ -33,6 +33,14 @@ class EventScriptOwner final : public game::field::FieldInstanceOwner {
                int32_t field_id) override;
   void OnMobDie(game::field::FieldInstance& instance,
                 const game::field::InstanceMobDied& mob) override;
+  void OnMobDamaged(game::field::FieldInstance& instance, uint32_t attacker,
+                    int64_t damage) override;
+  void OnEscortNode(game::field::FieldInstance& instance, uint32_t mob_id,
+                    int32_t index, bool arrived) override;
+  void OnItemDrop(game::field::FieldInstance& instance, user::User& user,
+                  int32_t reactor_template_id, int32_t item_id) override;
+  void OnPickUp(game::field::FieldInstance& instance, user::User& user,
+                int32_t item_id) override;
   void OnTimer(game::field::FieldInstance& instance,
                std::string_view name) override;
   void OnEnd(game::field::FieldInstance& instance,

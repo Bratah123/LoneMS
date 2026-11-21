@@ -17,7 +17,7 @@
 #include <variant>
 #include <vector>
 
-#include "game/constants/mob_skill_constants.h"
+#include "game/constants/mob/mob_skill_constants.h"
 #include "game/field/encounter/encounter.h"
 #include "game/field/field.h"
 #include "game/field/field_config.h"
@@ -138,8 +138,8 @@ void ApplyEncounterUserDisease(Field& field,
   const wz::MobSkillLevelData* data =
       mob::GetUsableDiseaseLevel(body.skill, body.level);
   if (body.block_consumables && data != nullptr) {
-    user->BlockConsumablesUntil(
-        now + std::chrono::seconds(std::max(data->time, 0)));
+    user->BlockConsumablesUntil(now +
+                                std::chrono::seconds(std::max(data->time, 0)));
   }
 }
 
@@ -237,8 +237,8 @@ void FieldInstance::CountLivesDeath(InstanceLives& lives,
   }
   util::LogInfo(
       "[Instance {}] {}: character {} died in field {}, {} of {} lives left",
-      id_, config_.name, character_id, field_id,
-      lives.LivesLeft(character_id), lives.config().count);
+      id_, config_.name, character_id, field_id, lives.LivesLeft(character_id),
+      lives.config().count);
   if (lives.config().pool == LivesPool::kShared) {
     for (const uint32_t member : members_) {
       user::User* standing = FindUser(member);
@@ -744,8 +744,7 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
               refuse(std::format("RemoveNpc {}", body.template_id),
                      body.field_id);
             }
-          } else if constexpr (std::is_same_v<T,
-                                              EncounterCreateObtacleAtoms>) {
+          } else if constexpr (std::is_same_v<T, EncounterCreateObtacleAtoms>) {
             const size_t count = std::min(body.count, body.atoms.size());
             if (count == 0 ||
                 field->CreateObstacleAtoms(std::span(body.atoms).first(count),
@@ -791,9 +790,9 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
                 field->CancelUserDisease(body.character_id, body.skill, now));
           } else if constexpr (std::is_same_v<T, EncounterSetReactorState>) {
             if (!field->SetReactorStateByName(body.name, body.state)) {
-              refuse(std::format("SetReactorState {} {}", body.name,
-                                 body.state),
-                     body.field_id);
+              refuse(
+                  std::format("SetReactorState {} {}", body.name, body.state),
+                  body.field_id);
             }
           } else if constexpr (std::is_same_v<T, EncounterSetQuestRecord>) {
             if (field->SetQuestRecordOfUsers(body.character_id, body.quest,

@@ -5,7 +5,7 @@
 #include <memory>
 
 #include "db/connection.h"
-#include "game/constants/mini_room_constants.h"
+#include "game/constants/social/mini_room_constants.h"
 
 namespace lonems::game::mini_room {
 struct EntrustedShopSnapshot;

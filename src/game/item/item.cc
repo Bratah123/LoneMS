@@ -15,7 +15,7 @@
 #include "game/android/android.h"
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
-#include "game/constants/item_constants.h"
+#include "game/constants/item/item_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_growth.h"
 #include "game/item/item_slot.h"

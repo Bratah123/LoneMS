@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-#include "game/constants/mini_room_constants.h"
+#include "game/constants/social/mini_room_constants.h"
 #include "game/field/field.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_upgrade.h"

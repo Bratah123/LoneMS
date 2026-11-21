@@ -11,8 +11,8 @@
 #include <string_view>
 #include <utility>
 
-#include "game/constants/boss_constants.h"
-#include "game/constants/mob_skill_constants.h"
+#include "game/constants/boss/boss_constants.h"
+#include "game/constants/mob/mob_skill_constants.h"
 #include "game/field/encounter/encounter.h"
 #include "game/field/encounter/encounter_util.h"
 #include "game/field/field_config.h"
@@ -408,9 +408,9 @@ class CygnusEncounter final : public Encounter {
       genesis_forced_at_.reset();
       return;
     }
-    const FieldClock::time_point expired =
-        *genesis_forced_at_ + constants::kForcedMobAttackWindow +
-        kCygnusGenesisConfirmSlack;
+    const FieldClock::time_point expired = *genesis_forced_at_ +
+                                           constants::kForcedMobAttackWindow +
+                                           kCygnusGenesisConfirmSlack;
     if (now < expired) {
       WakeAt(expired);
       return;
@@ -502,8 +502,7 @@ class CygnusEncounter final : public Encounter {
     }
   }
 
-  void SpawnGardenWave(EncounterContext& context,
-                       const uint32_t character_id) {
+  void SpawnGardenWave(EncounterContext& context, const uint32_t character_id) {
     const FieldClock::time_point now = context.now();
     if (context.CountMobs(garden_, garden_leftovers_.ids()) != 0 ||
         (garden_wave_queued_at_ && now - *garden_wave_queued_at_ < fsm_tick_)) {
@@ -558,8 +557,7 @@ class CygnusEncounter final : public Encounter {
 
   void ReturnGardenUsers(EncounterContext& context) {
     for (uint32_t& character_id : garden_users_) {
-      if (character_id == 0 ||
-          !context.IsLivingUserIn(garden_, character_id)) {
+      if (character_id == 0 || !context.IsLivingUserIn(garden_, character_id)) {
         continue;
       }
       if (!context.WarpUsers(character_id, room_, room_portal_, true, true)) {
@@ -598,8 +596,7 @@ class CygnusEncounter final : public Encounter {
   }
 
   [[nodiscard]] bool ReadInt32Param(EncounterContext& context,
-                                    const CygnusParamSpec& spec,
-                                    int32_t& out) {
+                                    const CygnusParamSpec& spec, int32_t& out) {
     int64_t read = 0;
     if (!ReadParam(context, spec, read)) {
       return false;
@@ -729,10 +726,9 @@ class CygnusEncounter final : public Encounter {
           return skill.skill == heal && skill.only_fsm != 0;
         });
     const wz::MobSkillLevelData* level =
-        entry != skills.end()
-            ? wz::SkillInfo::Get().GetMobSkillLevelData(entry->skill,
-                                                        entry->level)
-            : nullptr;
+        entry != skills.end() ? wz::SkillInfo::Get().GetMobSkillLevelData(
+                                    entry->skill, entry->level)
+                              : nullptr;
     if (level == nullptr || level->x <= 0 || level->GetInterval() <= 0) {
       FailStart(context,
                 std::format("the boss {} has no onlyFsm {} slot with a heal "
@@ -740,12 +736,12 @@ class CygnusEncounter final : public Encounter {
                             boss_template_, heal));
       return false;
     }
-    heal_ = CygnusHealSlot{.skill = entry->skill,
-                           .level = entry->level,
-                           .hp_below = level->GetHpBelow(),
-                           .amount = level->x,
-                           .interval = std::chrono::seconds(
-                               level->GetInterval())};
+    heal_ =
+        CygnusHealSlot{.skill = entry->skill,
+                       .level = entry->level,
+                       .hp_below = level->GetHpBelow(),
+                       .amount = level->x,
+                       .interval = std::chrono::seconds(level->GetInterval())};
     return true;
   }
 
@@ -816,9 +812,8 @@ class CygnusEncounter final : public Encounter {
 
   [[nodiscard]] bool FailSummons(EncounterContext& context,
                                  const size_t capacity) {
-    FailStart(context,
-              std::format("the summons of boss {} pass {} templates",
-                          boss_template_, capacity));
+    FailStart(context, std::format("the summons of boss {} pass {} templates",
+                                   boss_template_, capacity));
     return false;
   }
 
@@ -826,8 +821,7 @@ class CygnusEncounter final : public Encounter {
     if (!IsBlowWeatherItem(weather_item_)) {
       FailStart(context,
                 std::format("the {} {} is no 512 weather item with a path",
-                            constants::kCygnusWeatherItemParam,
-                            weather_item_));
+                            constants::kCygnusWeatherItemParam, weather_item_));
       return false;
     }
     return true;
@@ -869,8 +863,8 @@ class CygnusEncounter final : public Encounter {
   std::array<uint32_t, kMaxFieldInstanceMembers> garden_users_{};
 };
 
-}
+}  // namespace
 
 LONEMS_ENCOUNTER(CygnusEncounter, kCygnusChamber);
 
-}
+}  // namespace lonems::game::field

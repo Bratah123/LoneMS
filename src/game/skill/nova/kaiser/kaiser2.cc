@@ -7,7 +7,7 @@
 
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
-#include "game/constants/skill_constants.h"
+#include "game/constants/skill/skill_constants.h"
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/nova/kaiser/kaiser.h"
 #include "game/skill/skill.h"

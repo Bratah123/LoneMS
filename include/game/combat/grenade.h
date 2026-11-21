@@ -8,7 +8,7 @@
 #include <optional>
 #include <span>
 
-#include "game/constants/skill_constants.h"
+#include "game/constants/skill/skill_constants.h"
 #include "net/packet.h"
 
 namespace lonems::game::combat {

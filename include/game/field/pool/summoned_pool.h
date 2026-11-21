@@ -8,7 +8,7 @@
 #include <span>
 #include <vector>
 
-#include "game/constants/summoned_constants.h"
+#include "game/constants/skill/summoned_constants.h"
 #include "game/field/move_path.h"
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"

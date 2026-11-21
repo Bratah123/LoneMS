@@ -9,8 +9,8 @@
 #include <utility>
 
 #include "game/character/character_stat.h"
-#include "game/constants/combat_constants.h"
-#include "game/constants/level_constants.h"
+#include "game/constants/character/level_constants.h"
+#include "game/constants/skill/combat_constants.h"
 #include "game/job/job.h"
 
 namespace lonems::game::character {

@@ -139,6 +139,20 @@ struct StatChangedExtra {
                                             std::chrono::milliseconds duration,
                                             bool forced);
 
+// CNoticeQuestProgress::OnProgressMessage_Font 0xB50CC0 arguments
+struct ProgressMessageFontStyle {
+  // get_font_name_type 0x63F730 case, a StringPool font name
+  int32_t font_name_type = 0;
+  int32_t font_size = 0;
+  // get_font_color_type 0x63D5C0 case, an ARGB color
+  int32_t font_color_type = 0;
+  int32_t fade_out_delay = 0;
+};
+
+// LP 187 CWvsContext::OnProgressMessageFont 0x168F2A0
+[[nodiscard]] OutPacket ProgressMessageFont(
+    const ProgressMessageFontStyle& style, std::string_view text);
+
 }  // namespace lonems::net::packets::wvs_context
 
 #endif  // LONEMS_NET_PACKETS_WVS_CONTEXT_WVS_CONTEXT_PACKET_H_

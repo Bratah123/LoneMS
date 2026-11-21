@@ -1,7 +1,7 @@
 #include <cstdint>
 #include <optional>
 
-#include "game/constants/pet_constants.h"
+#include "game/constants/companion/pet_constants.h"
 #include "game/item/item.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"

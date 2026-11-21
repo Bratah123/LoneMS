@@ -4,7 +4,7 @@
 #include <span>
 
 #include "game/combat/combat.h"
-#include "game/constants/skill_constants.h"
+#include "game/constants/skill/skill_constants.h"
 #include "game/skill/skill_id.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"

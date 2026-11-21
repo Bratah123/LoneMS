@@ -2,7 +2,7 @@
 #include <cstdint>
 #include <optional>
 
-#include "game/constants/trunk_constants.h"
+#include "game/constants/item/trunk_constants.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"

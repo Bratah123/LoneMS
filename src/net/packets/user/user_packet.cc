@@ -395,6 +395,33 @@ OutPacket UserEffectRemoteLotteryUse(const uint32_t character_id,
   return packet;
 }
 
+OutPacket UserEffectLocalLotteryUiResult(const uint8_t effect_result,
+                                         const int32_t item_id,
+                                         const int32_t count) {
+  // CUser::OnEffect 0x14659E0 case 52 reads and drops it. v176 sends 1
+  constexpr uint8_t kUnknownLotteryUiResultByte1 = 1;
+  OutPacket packet = UserEffectLocal(UserEffectType::kLotteryUiResult);
+  packet.Encode1(effect_result);
+  packet.Encode1(kUnknownLotteryUiResultByte1);
+  packet.Encode4(static_cast<uint32_t>(item_id));
+  packet.Encode4(static_cast<uint32_t>(count));
+  return packet;
+}
+
+OutPacket UserDoLotteryUI(const int16_t position, const int32_t lottery_item_id,
+                          const bool irrevocable,
+                          const std::span<const int32_t> shown_items) {
+  OutPacket packet(opcode::Server::kUserDoLotteryUI);
+  packet.Encode2(static_cast<uint16_t>(position));
+  packet.Encode4(static_cast<uint32_t>(lottery_item_id));
+  packet.Encode1(irrevocable ? 1 : 0);
+  packet.Encode4(static_cast<uint32_t>(shown_items.size()));
+  for (const int32_t item_id : shown_items) {
+    packet.Encode4(static_cast<uint32_t>(item_id));
+  }
+  return packet;
+}
+
 OutPacket UserEffectLocalFadeInOut(const FadeInOut& fade) {
   OutPacket packet = UserEffectLocal(UserEffectType::kFadeInOut);
   packet.Encode4(static_cast<uint32_t>(fade.fade_in_ms));

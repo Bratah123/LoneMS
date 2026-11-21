@@ -16,7 +16,7 @@
 #include <vector>
 
 #include "game/commerce/commerce.h"
-#include "game/constants/commerce_constants.h"
+#include "game/constants/instance/commerce_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_config.h"
 #include "game/field/field_data.h"

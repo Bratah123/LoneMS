@@ -11,7 +11,7 @@
 
 #include "game/boss/boss_entry.h"
 #include "game/character/character_data.h"
-#include "game/constants/wait_queue_constants.h"
+#include "game/constants/boss/wait_queue_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"

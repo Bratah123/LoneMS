@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "game/character/character_data.h"
-#include "game/constants/guild_constants.h"
+#include "game/constants/social/guild_constants.h"
 #include "game/skill/guild/guild_skill.h"
 #include "game/skill/skill_id.h"
 #include "net/packet.h"

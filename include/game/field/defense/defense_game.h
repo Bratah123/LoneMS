@@ -8,7 +8,7 @@
 #include <optional>
 #include <span>
 
-#include "game/constants/defense_constants.h"
+#include "game/constants/instance/defense_constants.h"
 #include "game/field/object_slots.h"
 #include "wz/monster_defense_info.h"
 

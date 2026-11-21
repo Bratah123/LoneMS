@@ -17,7 +17,7 @@
 #include "db/database.h"
 #include "db/pending_money_repository.h"
 #include "game/character/character_data.h"
-#include "game/constants/level_constants.h"
+#include "game/constants/character/level_constants.h"
 #include "net/packet.h"
 #include "server/migration/account_sessions.h"
 #include "user/character_save.h"

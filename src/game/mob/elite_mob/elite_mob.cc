@@ -12,7 +12,7 @@
 #include <variant>
 #include <vector>
 
-#include "game/constants/elite_mob_constants.h"
+#include "game/constants/mob/elite_mob_constants.h"
 #include "game/mob/elite_mob/elite_stage.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_skill.h"

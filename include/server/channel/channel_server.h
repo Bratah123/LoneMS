@@ -45,6 +45,7 @@
 #include "world/friends/friend_service.h"
 #include "world/guild/guild_service.h"
 #include "world/party/party_service.h"
+#include "world/tower_rank/tower_rank.h"
 #include "world/world.h"
 
 namespace lonems::server {
@@ -73,6 +74,7 @@ class ChannelServer : public net::PacketHandler,
                       public world::guild::GuildMailbox,
                       public world::dojang::DojangRankingMailbox,
                       public world::friends::FriendMailbox,
+                      public world::tower_rank::TowerRankMailbox,
                       public ChatHome,
                       public user::WorldNotifier {
  public:
@@ -120,6 +122,17 @@ class ChannelServer : public net::PacketHandler,
   void PostDojangWeekResult(uint32_t character_id, int32_t week,
                             uint32_t place) override;
   void PostDojangNotice(std::string text) override;
+  void OnTowerRunReported(const user::User& user, int32_t floor,
+                          uint32_t seconds) override;
+  void OnTowerRankRequested(const user::User& user) override;
+  void OnTowerWorldFirst(const user::User& user,
+                         world::tower_rank::TowerWorldFirst kind) override;
+  void OnTowerRankReset() override;
+  void PostTowerRanking(uint32_t character_id, net::OutPacket top,
+                        net::OutPacket friends) override;
+  void PostTowerWorldFirst(uint32_t character_id,
+                           world::tower_rank::TowerWorldFirst kind) override;
+  void PostTowerRankNotice(std::string text) override;
   void OnAllianceCreateRequested(
       const user::User& user, uint32_t partner_id, std::string name,
       std::shared_ptr<user::CharacterSnapshot> snapshot) override;
@@ -175,6 +188,12 @@ class ChannelServer : public net::PacketHandler,
   // Before Start. Without it the channel has no guilds
   void set_guild_service(world::guild::GuildService& service);
   void set_dojang_service(world::dojang::DojangRankingService& service);
+  void set_tower_rank_service(world::tower_rank::TowerRankService& service);
+  // nullptr when the tower board is off for this channel
+  [[nodiscard]] world::tower_rank::TowerRankService* tower_rank_service()
+      const {
+    return tower_rank_service_;
+  }
   [[nodiscard]] world::guild::GuildCharacter MakeGuildCharacter(
       const user::User& user) const;
   // nullptr when friends are off for this channel
@@ -313,6 +332,7 @@ class ChannelServer : public net::PacketHandler,
   ScriptReloader* script_reloader_ = nullptr;
   world::guild::GuildService* guild_service_ = nullptr;
   world::dojang::DojangRankingService* dojang_service_ = nullptr;
+  world::tower_rank::TowerRankService* tower_rank_service_ = nullptr;
   world::friends::FriendService* friend_service_ = nullptr;
   ChatServer* chat_server_ = nullptr;
   std::vector<ChannelServer*> world_channels_;

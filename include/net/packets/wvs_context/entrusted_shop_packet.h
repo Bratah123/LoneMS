@@ -3,7 +3,7 @@
 
 #include <cstdint>
 
-#include "game/constants/mini_room_constants.h"
+#include "game/constants/social/mini_room_constants.h"
 #include "net/packet.h"
 
 namespace lonems::net::packets::wvs_context {

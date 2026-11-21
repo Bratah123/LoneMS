@@ -8,7 +8,7 @@
 #include <random>
 #include <string_view>
 
-#include "game/constants/anti_macro_constants.h"
+#include "game/constants/character/anti_macro_constants.h"
 #include "util/ascii.h"
 #include "util/rng.h"
 

@@ -1,0 +1,48 @@
+# Glinda, Tower of Oz lobby (field 992000000). Oz Points are QuestEx 42003 point
+npc = [2540017]
+
+[[tab]]
+name = "use"
+items = [
+  # Really Not Very Stupid At All Prescription Stupid Pill
+  { item = 2432438, point_quest = 42003, point_price = 30 },
+  # Less Stupid Prescription Stupid Pill
+  { item = 2432439, point_quest = 42003, point_price = 90 },
+  # Kinda Stupid Prescription Stupid Pill
+  { item = 2432440, point_quest = 42003, point_price = 150 },
+  # Pretty Stupid Prescription Stupid Pill
+  { item = 2432441, point_quest = 42003, point_price = 300 },
+  # Pants-On-Head Stupid Prescription Stupid Pill
+  { item = 2432442, point_quest = 42003, point_price = 600 },
+  # Really Not Very Stupid At All Generic Stupid Pill
+  { item = 2432443, point_quest = 42003, point_price = 60 },
+  # Less Stupid Generic Stupid Pill
+  { item = 2432444, point_quest = 42003, point_price = 180 },
+  # Kinda Stupid Generic Stupid Pill
+  { item = 2432445, point_quest = 42003, point_price = 300 },
+  # Pretty Stupid Generic Stupid Pill
+  { item = 2432446, point_quest = 42003, point_price = 600 },
+  # Pants-On-Head Stupid Generic Stupid Pill
+  { item = 2432447, point_quest = 42003, point_price = 1200 },
+  # Reindeer Milk
+  { item = 2020013, point_quest = 42003, point_price = 100 },
+  # Sunrise Dew
+  { item = 2020014, point_quest = 42003, point_price = 160 },
+  # All Cure Potion
+  { item = 2050004, point_quest = 42003, point_price = 160 },
+  # Tower of Oz Practice Ticket
+  { item = 2432589, point_quest = 42003, point_price = 100 },
+  # Basic Damage Skin, best floor 5
+  { item = 2431965, point_quest = 42003, point_price = 50000, quest_ex_id = 42003, quest_ex_key = "tf", quest_ex_value = 5 },
+  # Shovel Snow Manual, best floor 25
+  { item = 2432463, point_quest = 42003, point_price = 210000, quest_ex_id = 42003, quest_ex_key = "tf", quest_ex_value = 25 },
+  # Alicia's Damage Skin, best floor 30
+  { item = 2432465, point_quest = 42003, point_price = 300000, quest_ex_id = 42003, quest_ex_key = "tf", quest_ex_value = 30 },
+]
+
+[[tab]]
+name = "setup"
+items = [
+  # High-Five Comic Chair, best floor 20
+  { item = 3014002, point_quest = 42003, point_price = 150000, quest_ex_id = 42003, quest_ex_key = "tf", quest_ex_value = 20 },
+]

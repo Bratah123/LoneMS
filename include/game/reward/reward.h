@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-#include "game/constants/reward_constants.h"
+#include "game/constants/item/reward_constants.h"
 #include "util/rng.h"
 #include "wz/mob_info.h"
 
@@ -47,6 +47,8 @@ struct MobReward {
   std::optional<MesoReward> meso;
   uint32_t first_entry = 0;
   uint32_t entry_count = 0;
+  // global = false: the [[global]] drops skip this mob
+  bool global = true;
 };
 
 // A drop from every mob whose level is in [min_level, max_level]

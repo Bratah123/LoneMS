@@ -112,6 +112,8 @@ struct RequestSkillLevel {
 [[nodiscard]] int32_t GetPassiveSkillLevelUpBonus(
     const character::CharacterData& character, int32_t skill_id);
 
+// is_equipment_skill 0xC6E2E0: a level from a worn fix-level equip
+[[nodiscard]] bool IsEquipmentSkill(int32_t skill_id);
 // CSkillInfo::GetEuipmentSkillLevel 0xC77670
 [[nodiscard]] int32_t GetEquipmentSkillLevel(
     const character::CharacterData& character, int32_t skill_id);

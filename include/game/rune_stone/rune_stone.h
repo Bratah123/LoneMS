@@ -55,6 +55,18 @@ inline constexpr int32_t kNoRuneVehicle = 0;
 // OnRuneStoneDisappear 0xC39BA0: no CUserLocal id, so no one gets the fade
 inline constexpr uint32_t kNoRuneStoneLiberator = 0;
 
+// v176 RuneStone.img runeStone/%d/appear/msgFont, v162.4 has no msgFont
+inline constexpr std::string_view kRuneStoneAppearMessage =
+    "A rune has appeared! Release and command its powers.";
+// msgFont fontNameType -> get_font_name_type 0x63F730 StringPool 12671
+inline constexpr int32_t kRuneStoneAppearFontNameType = 3;
+// msgFont fontSize -> OnProgressMessage_Font 0xB50CC0 IWzFont size
+inline constexpr int32_t kRuneStoneAppearFontSize = 15;
+// msgFont fontColorType -> get_font_color_type 0x63D5C0 0xFF00FF00
+inline constexpr int32_t kRuneStoneAppearFontColorType = 20;
+// OnRuneStoneUseAck 0x14AF3F0 passes 0 for the client's own rune notices
+inline constexpr int32_t kRuneStoneMessageFadeOutDelay = 0;
+
 // One stone a field shows, CRuneStoneForClient m_eType, m_ptPos, m_bFlip
 struct RuneStone {
   RuneStoneType type = RuneStoneType::kSwiftness;

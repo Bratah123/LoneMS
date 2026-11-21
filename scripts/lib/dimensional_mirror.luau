@@ -13,6 +13,7 @@ local kUnusedSlideDefault = 0
 -- Map.wz returnMap / forcedReturn "none"
 local kNoField = 999999999
 local kFallbackField = 100000000
+local kQuestNotStarted = 0
 
 -- In no Quest.wz table or script, holds the field the mirror was used in and the hub it led to
 local kReturnQuest = 7084
@@ -36,6 +37,7 @@ local hubs: { [string]: { fields: { number }, fallback: number? } } = {
 	crimsonwood = { fields = { 610030010 } },
 	athenaeum = { fields = { 302000000 } },
 	rootAbyss = { fields = { 105200000 } },
+	seed = { fields = { 992000000 } },
 	alienVisitors = { fields = { 861000000 } },
 	tynerum = { fields = { 863010000 } },
 }
@@ -49,6 +51,8 @@ type Destination = {
 	guide: number?,
 	-- The party quest event whose QR dailyChallenge the hover tooltip reads
 	event: string?,
+	-- A quest that must be started or completed before the button shows
+	quest: number?,
 	-- Shown in place of the guide or field name
 	name: string?,
 }
@@ -70,6 +74,7 @@ local destinations: { Destination } = {
 	{ button = 39, field = 302000000, hub = "athenaeum" },
 	{ button = 40, field = 910002000, hub = "guestHouse" },
 	{ button = 42, field = 105200000, hub = "rootAbyss" },
+	{ button = 43, field = 992000000, hub = "seed", quest = 42009 },
 	{ button = 200, field = 861000000, hub = "alienVisitors" },
 	{ button = 201, field = 863010000, hub = "tynerum", name = "Gollux" },
 }
@@ -108,6 +113,9 @@ local function hubFallback(user: User, hubKey: string): number
 end
 
 local function isOpen(user: User, destination: Destination): boolean
+	if destination.quest ~= nil and user:questState(destination.quest) == kQuestNotStarted then
+		return false
+	end
 	local info = partyQuestByButton(destination.button)
 	if info == nil then
 		return true

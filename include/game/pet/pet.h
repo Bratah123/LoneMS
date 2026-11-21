@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <optional>
 
-#include "game/constants/pet_constants.h"
+#include "game/constants/companion/pet_constants.h"
 #include "game/item/item_slot.h"
 #include "wz/pet_info.h"
 

@@ -8,7 +8,7 @@
 #include <string_view>
 #include <utility>
 
-#include "game/constants/boss_constants.h"
+#include "game/constants/boss/boss_constants.h"
 #include "net/packets/field/field_packet.h"
 #include "net/packets/user/user_packet.h"
 #include "user/user.h"
@@ -20,7 +20,7 @@ namespace {
 constexpr std::string_view kRemainLifeTotalKey = "TotalDeathCount";
 constexpr std::string_view kRemainLifeDeathsKey = "DeathCount";
 
-}
+}  // namespace
 
 InstanceLives::InstanceLives(InstanceLivesConfig config)
     : config_(std::move(config)) {}
@@ -50,8 +50,8 @@ InstanceLivesRow* InstanceLives::FindOrAddRow(
     rows_[row_count_] = InstanceLivesRow{.character_id = character_id};
     return &rows_[row_count_++];
   }
-  const auto former = std::ranges::find_if(
-      rows, [members](const InstanceLivesRow& row) {
+  const auto former =
+      std::ranges::find_if(rows, [members](const InstanceLivesRow& row) {
         return !std::ranges::contains(members, row.character_id);
       });
   if (former == rows.end()) {

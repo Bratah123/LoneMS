@@ -3603,6 +3603,24 @@ enum class Server : int32_t {
   kCashShopItemStockInfo = 1136,
   // CCashShop::OnItemListInfo 0x5E36D0
   kCashShopItemListInfo = 1137,
+  // CUIContext::OnPacket 0xE38690 -> CUIContext::OnAttendanceEventData
+  kAttendanceEventData = 1142,
+  // CUIContext::OnPacket 0xE38690 -> CUIContext::OnAttendanceEventUIData
+  kAttendanceEventUIData = 1143,
+  // CUIContext::OnPacket 0xE38690 -> CUIContext::OnEventUIData
+  kEventUIData = 1144,
+  // CUIContext::OnPacket 0xE38690 -> CUIContext::OnEventUIAck
+  kEventUIAck = 1145,
+  // CUIContext::OnPacket 0xE38690 -> CUIContext::OnGhostPaintsPointUpdate
+  kGhostPaintsPointUpdate = 1146,
+  // CUIContext::OnUserTimerInfo 0xE37D80
+  kUserTimerInfo = 1147,
+  // CUIContext::OnPacket 0xE38690 -> CUIContext::OnSADResultUIOpen
+  kSADResultUIOpen = 1149,
+  // CUIContext::OnPacket 0xE38690 -> CUIContext::OnSADLevelUpEquipDiff
+  kSADLevelUpEquipDiff = 1150,
+  // CUIContext::OnPacket case 9 -> 0xE38450
+  kGrowthHelper = 1151,
   // CEventGroupMan::OnInvitationInfo 0x724660
   kEventGroupInvitationInfo = 1154,
   // CEventGroupMan::OnInvitation 0x724780

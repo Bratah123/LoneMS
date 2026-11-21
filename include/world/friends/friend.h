@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "db/friend_repository.h"
-#include "game/constants/friend_constants.h"
+#include "game/constants/social/friend_constants.h"
 #include "net/packet.h"
 
 namespace lonems::world::friends {
@@ -222,6 +222,14 @@ struct FriendChatRecipients {
 
   void Add(uint32_t id);
   [[nodiscard]] bool Has(uint32_t id) const;
+};
+
+// The accepted entries of a list: character entries and account entries
+struct FriendIds {
+  std::array<uint32_t, game::constants::kFriendMaxLimit> character_ids{};
+  size_t character_count = 0;
+  std::array<uint32_t, game::constants::kFriendMaxLimit> account_ids{};
+  size_t account_count = 0;
 };
 
 }  // namespace lonems::world::friends

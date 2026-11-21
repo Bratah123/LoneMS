@@ -4,8 +4,8 @@
 #include <array>
 #include <string_view>
 
-#include "game/constants/giant_boss_constants.h"
-#include "game/constants/reward_constants.h"
+#include "game/constants/boss/giant_boss_constants.h"
+#include "game/constants/item/reward_constants.h"
 #include "game/field/encounter/encounter.h"
 #include "game/field/field.h"
 #include "game/field/field_instance.h"

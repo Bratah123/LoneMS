@@ -2,6 +2,7 @@
 #include <lualib.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <expected>
 #include <optional>
@@ -10,17 +11,22 @@
 #include <utility>
 #include <vector>
 
-#include "game/constants/party_quest_constants.h"
-#include "game/constants/script_constants.h"
+#include "game/constants/instance/party_quest_constants.h"
+#include "game/constants/instance/the_seed_constants.h"
+#include "game/constants/script/script_constants.h"
 #include "game/field/encounter/encounter_util.h"
 #include "game/field/field.h"
 #include "game/field/field_data.h"
 #include "game/field/field_instance.h"
+#include "game/field/fps_mode/fps_mode.h"
 #include "game/field/object_slots.h"
 #include "game/field/pool/npc_pool.h"
+#include "game/mob/escort.h"
 #include "game/mob/mob.h"
 #include "game/npc/npc.h"
+#include "net/packets/field/mob_pool_packet.h"
 #include "net/packets/field/npc_pool_packet.h"
+#include "net/packets/wvs_context/wvs_context_packet.h"
 #include "script/binding/binding.h"
 #include "script/binding/field.h"
 #include "script/binding/reactor.h"
@@ -376,6 +382,26 @@ LONEMS_SCRIPT_METHOD(Field, blowWeather,
   return ScriptArgs::Return();
 }
 
+// LP 186 to everyone in the field: a FloatNotice portrait and a line
+LONEMS_SCRIPT_METHOD(Field, weatherNotice,
+                     "(self, text: string, type: number, ms: number) -> ()") {
+  const std::string_view text = args.CheckString(1);
+  const int32_t type = args.CheckInt(2);
+  const int64_t ms = args.CheckInt64(3);
+  if (text.size() > game::constants::kMaxScriptMessageLength) {
+    luaL_argerror(args.state(), 2, "text is too long");
+  }
+  if (type < 0 || ms < 0) {
+    luaL_argerror(args.state(), 3, "type and ms must not be negative");
+  }
+  ResolveLive(self, args)
+      .user_pool()
+      .Broadcast(net::packets::wvs_context::WeatherEffectNotice(
+          text, type, std::chrono::milliseconds(ms),
+          game::constants::kTheSeedNoticeForceStatusBar));
+  return ScriptArgs::Return();
+}
+
 LONEMS_SCRIPT_PROPERTY(Field, id, "number") {
   return args.Return(self.field_id);
 }
@@ -502,6 +528,260 @@ LONEMS_SCRIPT_METHOD(Field, dropMesoAt,
                                      static_cast<int16_t>(y),
                                      game::field::FieldClock::now())
                          .has_value());
+}
+
+// Walks an escort mob over nodeInfo keys. Its node count, 0 when refused
+LONEMS_SCRIPT_METHOD(Field, startEscort,
+                     "(self, mobId: number, route: { start: number?, finish: "
+                     "number?, random: boolean? }?) -> number") {
+  const int32_t mob_id = args.CheckInt(1);
+  game::mob::EscortStart start;
+  if (args.IsTable(2)) {
+    start.start_key = args.OptTableInt(2, "start");
+    start.finish_key = args.OptTableInt(2, "finish");
+    if (args.OptTableBool(2, "random").value_or(false)) {
+      start.choice = game::mob::EscortRouteChoice::kRandom;
+    }
+  }
+  if (mob_id <= 0) {
+    return args.Return(int64_t{0});
+  }
+  return args.Return(static_cast<int64_t>(
+      ResolveLive(self, args)
+          .StartEscort(static_cast<game::field::ObjectId>(mob_id), start,
+                       game::field::FieldClock::now())));
+}
+
+// The route index the escort walks to, the node count once arrived, else -1
+LONEMS_SCRIPT_METHOD(Field, escortIndex, "(self, mobId: number) -> number") {
+  const int32_t mob_id = args.CheckInt(1);
+  const game::mob::Escort* escort =
+      mob_id > 0 ? ResolveLive(self, args)
+                       .FindEscort(static_cast<game::field::ObjectId>(mob_id))
+                 : nullptr;
+  return args.Return(escort != nullptr ? escort->progress.dest_index() : -1);
+}
+
+// Map.wz info/EscortMinTime in seconds, the earliest arrival a floor accepts
+LONEMS_SCRIPT_METHOD(Field, escortMinTime, "(self) -> number") {
+  return args.Return(Resolve(self, args).escort_min_time());
+}
+
+// The escort stands on node index - 1 and walks to node index
+LONEMS_SCRIPT_METHOD(Field, escortReturn,
+                     "(self, mobId: number, index: number) -> boolean") {
+  const int32_t mob_id = args.CheckInt(1);
+  const int32_t index = args.CheckInt(2);
+  return args.Return(
+      mob_id > 0 &&
+      ResolveLive(self, args)
+          .ReturnEscort(static_cast<game::field::ObjectId>(mob_id), index,
+                        game::field::FieldClock::now()));
+}
+
+LONEMS_SCRIPT_METHOD(
+    Field, escortState,
+    "(self, mobId: number) -> { index: number, count: number, node: number, "
+    "stopped: boolean, stopLeftMs: number, arrived: boolean, x: number, y: "
+    "number }?") {
+  const int32_t mob_id = args.CheckInt(1);
+  const game::field::Field& field = ResolveLive(self, args);
+  const auto object_id = static_cast<game::field::ObjectId>(mob_id);
+  const game::mob::Escort* escort =
+      mob_id > 0 ? field.FindEscort(object_id) : nullptr;
+  const game::mob::Mob* mob =
+      escort != nullptr ? field.mob_pool().Find(object_id) : nullptr;
+  if (mob == nullptr) {
+    lua_pushnil(args.state());
+    return 1;
+  }
+  const game::mob::EscortProgress& progress = escort->progress;
+  const int32_t index = progress.dest_index();
+  const bool arrived = progress.phase() == game::mob::EscortPhase::kArrived;
+  const bool stopped = progress.phase() == game::mob::EscortPhase::kStopped;
+  const int64_t stop_left_ms =
+      stopped ? std::max<int64_t>(
+                    std::chrono::duration_cast<std::chrono::milliseconds>(
+                        progress.stop_end() - game::field::FieldClock::now())
+                        .count(),
+                    0)
+              : 0;
+  const size_t node = std::min(static_cast<size_t>(std::max(index, 0)),
+                               escort->route.size() - 1);
+  lua_State* state = args.state();
+  lua_createtable(state, 0, 8);
+  lua_pushinteger(state, index);
+  lua_setfield(state, -2, "index");
+  lua_pushinteger(state, static_cast<int>(escort->route.size()));
+  lua_setfield(state, -2, "count");
+  lua_pushinteger(state, escort->route.node(node).key);
+  lua_setfield(state, -2, "node");
+  lua_pushboolean(state, stopped ? 1 : 0);
+  lua_setfield(state, -2, "stopped");
+  lua_pushnumber(state, static_cast<double>(stop_left_ms));
+  lua_setfield(state, -2, "stopLeftMs");
+  lua_pushboolean(state, arrived ? 1 : 0);
+  lua_setfield(state, -2, "arrived");
+  lua_pushinteger(state, mob->x());
+  lua_setfield(state, -2, "x");
+  lua_pushinteger(state, mob->y());
+  lua_setfield(state, -2, "y");
+  return 1;
+}
+
+// A line over any live mob, with the say action and a chat log line
+LONEMS_SCRIPT_METHOD(Field, escortSay,
+                     "(self, mobId: number, text: string, ms: number?) -> "
+                     "boolean") {
+  const int32_t mob_id = args.CheckInt(1);
+  const std::string_view text = args.CheckString(2);
+  const int32_t ms = args.OptInt(
+      3, static_cast<int32_t>(game::mob::kEscortSayFallbackTime.count()));
+  if (text.size() > game::constants::kMaxScriptMessageLength) {
+    luaL_argerror(args.state(), 2, "text too long");
+  }
+  if (ms <= 0) {
+    luaL_argerror(args.state(), 3, "not a duration");
+  }
+  net::packets::mob_pool::MobEscortStopSayInfo line;
+  line.time = std::chrono::milliseconds(ms);
+  line.chat_balloon = game::mob::kDefaultEscortChatBalloon;
+  line.say = text;
+  line.act = game::mob::kEscortSayAct;
+  return args.Return(
+      mob_id > 0 &&
+      ResolveLive(self, args)
+          .EscortSay(static_cast<game::field::ObjectId>(mob_id), line));
+}
+
+namespace {
+
+[[nodiscard]] int32_t CheckGunRectSide(const ScriptArgs& args, const int index,
+                                       const char* side) {
+  const std::optional<int32_t> value = args.OptTableInt(index, side);
+  if (!value) {
+    luaL_argerror(args.state(), index + 1,
+                  "rect needs left, top, right and bottom");
+  }
+  return *value;
+}
+
+}  // namespace
+
+// onSignal("fps", id, result, kills) ends a turn. Goal 0: no mob left
+LONEMS_SCRIPT_METHOD(
+    Field, setGun,
+    "(self, name: string, cameraInfo: string, ammo: number, mobCount: number, "
+    "delayMs: number, rect: { left: number, top: number, right: number, "
+    "bottom: number }, goal: number?) -> number") {
+  game::field::Field& field = ResolveLive(self, args);
+  game::field::GunSpec gun;
+  gun.name = args.CheckString(1);
+  gun.camera_move_info = args.CheckString(2);
+  const int32_t ammo = args.CheckInt(3);
+  gun.mob_count = args.CheckInt(4);
+  gun.shoot_delay_ms = args.CheckInt(5);
+  if (!args.IsTable(6)) {
+    luaL_argerror(args.state(), 7, "rect must be a table");
+  }
+  gun.rect = {.left = CheckGunRectSide(args, 6, "left"),
+              .top = CheckGunRectSide(args, 6, "top"),
+              .right = CheckGunRectSide(args, 6, "right"),
+              .bottom = CheckGunRectSide(args, 6, "bottom")};
+  const int32_t goal = args.OptInt(7, 0);
+  if (gun.name.empty() || gun.name.size() > game::field::kMaxGunNameLength ||
+      gun.camera_move_info.size() > game::field::kMaxGunCameraMoveInfoLength) {
+    luaL_argerror(args.state(), 2, "gun name or camera info length");
+  }
+  if (ammo < 0 || gun.mob_count < 1 ||
+      gun.mob_count > game::field::kMaxFpsShotMobs || gun.shoot_delay_ms < 0 ||
+      goal < 0) {
+    luaL_argerror(args.state(), 4, "ammo, mobCount 1-15, delayMs or goal");
+  }
+  if (gun.rect.left > gun.rect.right || gun.rect.top > gun.rect.bottom) {
+    luaL_argerror(args.state(), 7, "the rect is empty");
+  }
+  game::field::FpsModeState* fps = field.fps_mode();
+  if (fps == nullptr) {
+    util::LogWarn("[Script] field {} is no shooting field, setGun ignored",
+                  field.field_id());
+    return args.Return(int64_t{0});
+  }
+  return args.Return(static_cast<int64_t>(fps->SetGun(
+      field, std::move(gun), ammo, goal, game::field::FieldClock::now())));
+}
+
+// LP 676 to every user who still holds the gun, with no outcome
+LONEMS_SCRIPT_METHOD(Field, clearGun, "(self) -> ()") {
+  game::field::Field& field = ResolveLive(self, args);
+  if (game::field::FpsModeState* fps = field.fps_mode()) {
+    fps->ClearGun(field);
+  }
+  return ScriptArgs::Return();
+}
+
+// The fieldType 21 score board, which the first LP 882 creates
+LONEMS_SCRIPT_METHOD(Field, witchtowerScore, "(self, score: number) -> ()") {
+  const int32_t score = args.CheckInt(1);
+  if (!std::in_range<uint8_t>(score)) {
+    luaL_argerror(args.state(), 2, "score must be 0 to 255");
+  }
+  ResolveLive(self, args).SetWitchtowerScore(static_cast<uint8_t>(score));
+  return ScriptArgs::Return();
+}
+
+LONEMS_SCRIPT_METHOD(Field, users,
+                     "(self) -> { { id: number, x: number, y: number, alive: "
+                     "boolean } }") {
+  const std::span<user::User* const> users =
+      ResolveLive(self, args).user_pool().users();
+  lua_State* state = args.state();
+  lua_createtable(state, static_cast<int>(users.size()), 0);
+  int index = 1;
+  for (const user::User* user : users) {
+    lua_createtable(state, 0, 4);
+    lua_pushnumber(state, static_cast<double>(user->character_id()));
+    lua_setfield(state, -2, "id");
+    lua_pushinteger(state, user->position().x);
+    lua_setfield(state, -2, "x");
+    lua_pushinteger(state, user->position().y);
+    lua_setfield(state, -2, "y");
+    lua_pushboolean(state, user->dead() ? 0 : 1);
+    lua_setfield(state, -2, "alive");
+    lua_rawseti(state, -2, index++);
+  }
+  return 1;
+}
+
+// False while a taggedObjRegenInfo tag fades out or is gone
+LONEMS_SCRIPT_METHOD(Field, taggedObjectVisible,
+                     "(self, tag: string) -> boolean") {
+  return args.Return(ResolveLive(self, args)
+                         .tagged_object_pool()
+                         .IsVisible(args.CheckString(1)));
+}
+
+// LP 789 type 3 to Map.wz mobTeleport/<point>, a random point when omitted
+LONEMS_SCRIPT_METHOD(Field, teleportMobToPoint,
+                     "(self, mobId: number, point: number?) -> boolean") {
+  const int32_t mob_id = args.CheckInt(1);
+  const int32_t point = args.OptInt(2, -1);
+  return args.Return(
+      mob_id > 0 && ResolveLive(self, args)
+                        .TeleportMobToMapPoint(
+                            static_cast<game::field::ObjectId>(mob_id), point));
+}
+
+// MobBehavior::OnSignal on every live mob of the template. False for none
+LONEMS_SCRIPT_METHOD(
+    Field, signalMob,
+    "(self, templateId: number, signal: number, value: number?) -> boolean") {
+  const int32_t template_id = args.CheckInt(1);
+  const int32_t signal = args.CheckInt(2);
+  const int64_t value = args.IsNone(3) ? 0 : args.CheckInt64(3);
+  return args.Return(ResolveLive(self, args)
+                         .SignalMobs(template_id, signal, value,
+                                     game::field::FieldClock::now()) > 0);
 }
 
 }  // namespace lonems::script

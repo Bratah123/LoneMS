@@ -7,11 +7,12 @@
 #include <string_view>
 #include <utility>
 
-#include "game/constants/script_constants.h"
+#include "game/constants/script/script_constants.h"
 #include "game/field/defense/defense_game.h"
 #include "game/field/field.h"
 #include "game/field/field_instance.h"
 #include "game/field/field_manager.h"
+#include "game/field/party_quest/party_quest.h"
 #include "game/field/pool/npc_pool.h"
 #include "game/field/pool/user_pool.h"
 #include "game/npc/npc.h"
@@ -172,7 +173,7 @@ uint32_t CheckInstanceCharacterId(const ScriptArgs& args, const int index) {
   return static_cast<uint32_t>(character_id);
 }
 
-}
+}  // namespace
 
 LONEMS_SCRIPT_METHOD(Instance, npcShow,
                      "(self, fieldId: number, templateId: number, view: "
@@ -196,9 +197,10 @@ LONEMS_SCRIPT_METHOD(Instance, npcShow,
 
 LONEMS_SCRIPT_METHOD(Instance, screenEffect,
                      "(self, fieldId: number, path: string) -> ()") {
-  const game::field::Field& field = LiveInstanceField(Resolve(self, args), args);
-  field.user_pool().Broadcast(net::packets::field::FieldEffectScreen(
-      CheckInstanceEffectPath(args, 2)));
+  const game::field::Field& field =
+      LiveInstanceField(Resolve(self, args), args);
+  field.user_pool().Broadcast(
+      net::packets::field::FieldEffectScreen(CheckInstanceEffectPath(args, 2)));
   return ScriptArgs::Return();
 }
 
@@ -342,6 +344,19 @@ LONEMS_SCRIPT_PROPERTY(Instance, encounterCleared, "boolean") {
 LONEMS_SCRIPT_METHOD(Instance, finish, "(self) -> ()") {
   Resolve(self, args).Finish(game::field::FieldInstanceEndReason::kFinished);
   return ScriptArgs::Return();
+}
+
+// The current stage's mobs, reactors, counters and exits again, next tick
+LONEMS_SCRIPT_METHOD(Instance, resetStage, "(self) -> boolean") {
+  game::field::FieldInstance& instance = Resolve(self, args);
+  const game::field::PartyQuestRun* run = instance.party_quest();
+  if (run == nullptr || run->stage() < 0) {
+    return args.Return(false);
+  }
+  game::field::InstancePartyQuestRequest request;
+  request.kind = game::field::PartyQuestRequestKind::kResetStage;
+  request.stage = run->stage();
+  return args.Return(instance.QueuePartyQuestRequest(std::move(request)));
 }
 
 }  // namespace lonems::script

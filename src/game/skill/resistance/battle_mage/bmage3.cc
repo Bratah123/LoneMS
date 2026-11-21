@@ -8,7 +8,7 @@
 
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
-#include "game/constants/bonus_attack_constants.h"
+#include "game/constants/skill/bonus_attack_constants.h"
 #include "game/field/field.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"

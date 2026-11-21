@@ -16,7 +16,7 @@
 #include "game/combat/calc_damage/damage_branch.h"
 #include "game/combat/calc_damage/set_damaged.h"
 #include "game/combat/combat.h"
-#include "game/constants/combat_constants.h"
+#include "game/constants/skill/combat_constants.h"
 #include "game/mob/mob.h"
 #include "game/skill/skill_event.h"
 #include "game/stat/basic_stat.h"

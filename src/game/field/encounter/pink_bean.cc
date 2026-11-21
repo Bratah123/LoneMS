@@ -10,7 +10,7 @@
 #include <string_view>
 #include <utility>
 
-#include "game/constants/boss_constants.h"
+#include "game/constants/boss/boss_constants.h"
 #include "game/field/encounter/boss_stage_plan.h"
 #include "game/field/encounter/encounter.h"
 #include "game/field/encounter/encounter_util.h"
@@ -216,9 +216,9 @@ class PinkBeanEncounter final : public Encounter {
   [[nodiscard]] bool Prepare(EncounterContext& context) {
     room_ = context.entry_field_id();
     if (room_ != kPinkBeanNormalFightRoom && room_ != kPinkBeanChaosFightRoom) {
-      FailStart(context,
-                std::format("the entry field {} is no Pink Bean fight room",
-                            room_));
+      FailStart(
+          context,
+          std::format("the entry field {} is no Pink Bean fight room", room_));
       return false;
     }
     const std::span<const int32_t> rooms = context.field_ids();
@@ -333,8 +333,7 @@ class PinkBeanEncounter final : public Encounter {
       return;
     }
     const std::optional<uint32_t> character_id =
-        field_id == room_ ? SignalingUser(context, room_, value)
-                          : std::nullopt;
+        field_id == room_ ? SignalingUser(context, room_, value) : std::nullopt;
     if (!character_id) {
       util::LogDebug(
           "[Instance {}] pink_bean: summon from field {} names {}, who is no "
@@ -351,8 +350,7 @@ class PinkBeanEncounter final : public Encounter {
     context.RemoveNpc(room_, kirston_);
     fight_phase_ = PinkBeanPhase::kStages;
     util::LogInfo("[Instance {}] pink_bean: {} summoned, spawner {} in {}",
-                  context.instance_id(), *character_id, plan_.spawner(),
-                  room_);
+                  context.instance_id(), *character_id, plan_.spawner(), room_);
   }
 
   void OnBackSignal(EncounterContext& context, const int32_t field_id,
@@ -475,9 +473,9 @@ class PinkBeanEncounter final : public Encounter {
   StagedHpSink sink_;
 };
 
-}
+}  // namespace
 
 LONEMS_ENCOUNTER(PinkBeanEncounter, kPinkBeanNormalFightRoom,
                  kPinkBeanChaosFightRoom);
 
-}
+}  // namespace lonems::game::field

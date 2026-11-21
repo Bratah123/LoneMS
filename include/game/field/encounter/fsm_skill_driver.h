@@ -10,7 +10,7 @@
 #include <span>
 #include <string>
 
-#include "game/constants/boss_constants.h"
+#include "game/constants/boss/boss_constants.h"
 #include "game/mob/mob_behavior.h"
 #include "wz/mob_info.h"
 
@@ -60,6 +60,6 @@ class FsmSkillDriver {
   std::chrono::milliseconds last_forbid_{};
 };
 
-}
+}  // namespace lonems::game::field
 
 #endif

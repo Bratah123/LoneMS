@@ -10,7 +10,7 @@
 #include <tuple>
 #include <utility>
 
-#include "game/constants/friend_constants.h"
+#include "game/constants/social/friend_constants.h"
 #include "net/packet.h"
 #include "util/ascii.h"
 

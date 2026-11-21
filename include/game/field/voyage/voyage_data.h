@@ -4,22 +4,18 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
 #include <memory>
 #include <optional>
 #include <span>
-#include <string>
 #include <vector>
 
+#include "game/constants/instance/voyage_constants.h"
 #include "wz/mob_info.h"
 
 namespace lonems::game::field {
 
-// A mob falls from here to the first foothold below, whose layer draws it
-struct VoyageSpawnPoint {
-  int32_t x = 0;
-  int32_t y = 0;
-};
+using constants::VoyageSpawnArea;
+using constants::VoyageSpawnPoint;
 
 struct VoyageMobGroup {
   int32_t template_id = 0;
@@ -52,23 +48,9 @@ struct VoyageRouteData {
   std::chrono::milliseconds last_sail_gap{};
 };
 
-struct VoyageSpawnArea {
-  int32_t left = 0;
-  int32_t right = 0;
-  int32_t top = 0;
-};
-
-struct VoyageLoadResult {
-  size_t route_count = 0;
-  std::vector<std::string> errors;
-};
-
-// Server-only content of data/commerce/voyages.toml, checked against WZ
 class VoyageData {
  public:
-  // Replaces the loaded data only when the file has no error
-  [[nodiscard]] static VoyageLoadResult Load(const std::filesystem::path& path);
-  // Loads the file on first use. Null when it failed to load
+  // Built from the voyage manifests on first use. Null when a WZ check failed
   [[nodiscard]] static const VoyageData* Get();
 
   [[nodiscard]] const VoyageRouteData* FindSolo(uint8_t destination) const;
@@ -84,14 +66,14 @@ class VoyageData {
   [[nodiscard]] size_t max_live_mobs() const { return max_live_mobs_; }
 
  private:
+  [[nodiscard]] static std::unique_ptr<const VoyageData> Build();
+
   std::vector<VoyageRouteData> solo_;
   std::vector<VoyageRouteData> merchant_union_;
-  VoyageSpawnArea spawn_area_;
-  std::chrono::milliseconds stream_interval_{};
-  size_t max_live_mobs_ = 0;
+  VoyageSpawnArea spawn_area_ = constants::kVoyageDeckSpawnArea;
+  std::chrono::milliseconds stream_interval_ = constants::kVoyageStreamInterval;
+  size_t max_live_mobs_ = constants::kVoyageMaxLiveMobs;
 };
-
-[[nodiscard]] std::filesystem::path VoyageDataPathFromEnvironment();
 
 }  // namespace lonems::game::field
 

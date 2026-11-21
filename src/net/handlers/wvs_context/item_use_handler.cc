@@ -16,9 +16,9 @@
 #include "game/character/cosmetic/beauty_album.h"
 #include "game/character/inner_ability/inner_ability.h"
 #include "game/chat/chat.h"
-#include "game/constants/item_constants.h"
-#include "game/constants/map_transfer_constants.h"
-#include "game/constants/nebulite_constants.h"
+#include "game/constants/field/map_transfer_constants.h"
+#include "game/constants/item/item_constants.h"
+#include "game/constants/item/nebulite_constants.h"
 #include "game/field/encounter/encounter_util.h"
 #include "game/field/field.h"
 #include "game/field/field_manager.h"
@@ -26,6 +26,7 @@
 #include "game/item/item.h"
 #include "game/item/item_upgrade.h"
 #include "game/item/item_use.h"
+#include "game/item/lottery_item.h"
 #include "game/item/reset_item.h"
 #include "game/pet/pet.h"
 #include "net/packet.h"
@@ -701,6 +702,30 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   if (!RunItemScript(server, client, position, item_id)) {
     util::LogDebug("[Item] {} CP 166 item {} ({}) started no script",
                    client.character_id(), item_id, unknown_script_run_arg);
+  }
+}
+
+// CWvsContext::SendLotteryItemUseRequest 0x167A940, exclusive
+LONEMS_PACKET_HANDLER(ChannelServer,
+                      opcode::Client::kUserLotteryItemUseRequest) {
+  game::item::LotteryItemUseRequest request;
+  request.position = static_cast<int16_t>(packet.Decode2());
+  request.item_id = static_cast<int32_t>(packet.Decode4());
+  request.from_dialog = packet.Decode1() != 0;
+  request.start = packet.Decode1() != 0;
+  const uint32_t unknown_lottery_item_use_tail = packet.Decode4();
+  if (packet.failed()) {
+    game::item::RefuseLotteryItemUse(client);
+    return;
+  }
+  util::LogDebug("[Lottery] {} CP 263 item {} at {} ({}, {}, {})",
+                 client.character_id(), request.item_id, request.position,
+                 request.from_dialog, request.start,
+                 unknown_lottery_item_use_tail);
+  if (game::item::OnLotteryItemUseRequest(client, request)) {
+    static_cast<void>(RunLotteryItemScript(server, client, request.position,
+                                           request.item_id));
+    game::item::FinishLotteryWindow(client, request);
   }
 }
 

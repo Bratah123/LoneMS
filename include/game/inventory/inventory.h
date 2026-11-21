@@ -159,6 +159,9 @@ class Inventory {
 [[nodiscard]] int32_t GetSlotItemCount(
     const character::CharacterData& character, int32_t item_id);
 
+[[nodiscard]] bool IsItemWorn(const character::CharacterData& character,
+                              int32_t item_id);
+
 [[nodiscard]] int32_t GetEmptySlotCount(const Inventory& inventory);
 
 // is_two_hand_weapon 0x6457C0

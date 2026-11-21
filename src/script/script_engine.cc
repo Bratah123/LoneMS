@@ -23,8 +23,8 @@
 #include <vector>
 
 #include "game/boss/boss_entry.h"
-#include "game/constants/boss_constants.h"
-#include "game/constants/boss_entry_constants.h"
+#include "game/constants/boss/boss_constants.h"
+#include "game/constants/boss/boss_entry_constants.h"
 #include "game/field/field_instance.h"
 #include "game/field/instance_lives.h"
 #include "net/packet.h"
@@ -974,6 +974,12 @@ std::expected<EventScript, StartError> ScriptEngine::LoadEvent(
     }
     event.has_lives_gone_hook =
         EventHasHook(thread, lua_gettop(thread), kEventLivesGoneHook);
+    event.has_item_drop_hook =
+        EventHasHook(thread, lua_gettop(thread), kEventItemDropHook);
+    event.has_pick_up_hook =
+        EventHasHook(thread, lua_gettop(thread), kEventPickUpHook);
+    event.has_escort_hook =
+        EventHasHook(thread, lua_gettop(thread), kEventEscortHook);
     event.hooks_ref = lua_ref(thread, -1);
     lua_newtable(thread);
     event.state_ref = lua_ref(thread, -1);

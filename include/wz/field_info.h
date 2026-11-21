@@ -36,10 +36,13 @@ namespace lonems::wz {
   F(dec_hp_r, "decHPr")                            \
   F(dec_mp, "decMP")                               \
   F(dec_interval, "decInterval")                   \
+  F(is_fix_dec, "isFixDec")                        \
+  F(is_dec_view, "isDecView")                      \
   F(dec_rate, "decRate")                           \
   F(inc_interval, "incInterval")                   \
   F(inc_mp_r, "incMPr")                            \
   F(protect_item, "protectItem")                   \
+  F(escort_min_time, "EscortMinTime")              \
   F(protect_set_key, "protectSetKey")              \
   F(time_limit, "timeLimit")                       \
   F(time_left, "timeLeft")                         \
@@ -83,15 +86,16 @@ namespace lonems::wz {
   F(recovery, "recovery")            \
   F(fs, "fs")
 
-#define LONEMS_FIELD_INFO_STRINGS(F)         \
-  F(bgm, "bgm")                              \
-  F(map_mark, "mapMark")                     \
-  F(on_user_enter, "onUserEnter")            \
-  F(on_first_user_enter, "onFirstUserEnter") \
-  F(field_script, "fieldScript")             \
-  F(map_name, "mapName")                     \
-  F(street_name, "streetName")               \
-  F(map_desc, "mapDesc")                     \
+#define LONEMS_FIELD_INFO_STRINGS(F)            \
+  F(bgm, "bgm")                                 \
+  F(map_mark, "mapMark")                        \
+  F(on_user_enter, "onUserEnter")               \
+  F(on_first_user_enter, "onFirstUserEnter")    \
+  F(field_script, "fieldScript")                \
+  F(reactor_shuffle_name, "reactorShuffleName") \
+  F(map_name, "mapName")                        \
+  F(street_name, "streetName")                  \
+  F(map_desc, "mapDesc")                        \
   F(effect, "effect")
 
 // Map.wz foothold/<page>/<zmass>/<sn>: page is the layer, zmass the group
@@ -231,6 +235,108 @@ struct TaggedObject {
   int32_t y = 0;
 };
 
+// 992022000 cloud11 spans 16 footholds over its four objects
+inline constexpr size_t kMaxTaggedObjectRegenFootholds = 24;
+inline constexpr size_t kMaxTaggedObjectRegens = 64;
+
+// Map.wz info/taggedObjRegenInfo/<n>, seconds. The client reads none of it
+struct TaggedObjectRegen {
+  std::string_view tag;
+  int32_t remove_time = 0;
+  int32_t regen_time = 0;
+  int32_t foot_hold_off_y = 0;
+  // Resolved at load from the objects that carry the tag
+  std::array<int16_t, kMaxTaggedObjectRegenFootholds> foothold{};
+  uint8_t foothold_count = 0;
+
+  [[nodiscard]] std::span<const int16_t> footholds() const {
+    return std::span(foothold).first(foothold_count);
+  }
+};
+
+inline constexpr size_t kMaxMobTeleportPoints = 16;
+
+// Map.wz mobTeleport/<n>, the points a guardian teleports to
+struct MobTeleportPoint {
+  int32_t x = 0;
+  int32_t y = 0;
+};
+
+// v162 noSkill lists run past 100 ids (620103100 holds 111)
+inline constexpr size_t kMaxNoSkillEntries = 256;
+
+// Map.wz noSkill. CField::IsSkillForbidden 0x790350 reads it
+struct NoSkillInfo {
+  // Job advancements 1-4, by Field::SkillInfo::IsSkill 0x880F80
+  std::span<const int32_t> classes;
+  std::span<const int32_t> skills;
+
+  [[nodiscard]] bool empty() const { return classes.empty() && skills.empty(); }
+};
+
+// The most nodes of one Map.wz nodeInfo (992019000 and 992048000 hold 47)
+inline constexpr size_t kMaxEscortNodes = 64;
+// The most edges of one nodeInfo node (992019000 node 34 has 4)
+inline constexpr size_t kMaxEscortNodeEdges = 8;
+// The most sayInfo lines of one stopInfo (921120300 has 7)
+inline constexpr size_t kMaxEscortSayLines = 8;
+
+// nodeInfo/<n>/attr. CMob::OnEscortFullPath 0xAB4A30 -> EscortDest nAttr
+enum class EscortNodeAttr : int32_t {
+  kWalk = 0,
+  kLadder = 1,
+  kStop = 2,
+};
+
+// nodeInfo/<n>/stopInfo/sayInfo/<i>
+struct EscortSayLine {
+  std::string_view say;
+  std::string_view act;
+};
+
+// nodeInfo/<n>/stopInfo. Durations are seconds
+struct EscortStopInfo {
+  int32_t stop_duration = 0;
+  int32_t say_tic = 0;
+  int32_t chat_balloon = 0;
+  bool is_weather = false;
+  bool is_repeat = false;
+  bool is_random = false;
+  std::array<EscortSayLine, kMaxEscortSayLines> say_info{};
+  uint8_t say_count = 0;
+
+  [[nodiscard]] std::span<const EscortSayLine> says() const {
+    return std::span(say_info).first(say_count);
+  }
+};
+
+// nodeInfo/<n>. The node edge lists repeat edgeInfo in every map
+struct EscortNode {
+  int32_t key = 0;
+  int32_t x = 0;
+  int32_t y = 0;
+  EscortNodeAttr attr = EscortNodeAttr::kWalk;
+  std::array<int32_t, kMaxEscortNodeEdges> edge{};
+  uint8_t edge_count = 0;
+  bool has_stop = false;
+  EscortStopInfo stop;
+
+  [[nodiscard]] std::span<const int32_t> edges() const {
+    return std::span(edge).first(edge_count);
+  }
+};
+
+// Map.wz nodeInfo, the escort graph. The client reads none of it
+struct EscortNodeInfo {
+  int32_t start = 0;
+  int32_t end = 0;
+  // Sorted by key
+  std::span<const EscortNode> nodes;
+
+  [[nodiscard]] bool empty() const { return nodes.empty(); }
+  [[nodiscard]] const EscortNode* GetNode(int32_t key) const;
+};
+
 class FieldTemplate {
  public:
   [[nodiscard]] int32_t field_id() const { return field_id_; }
@@ -265,10 +371,21 @@ class FieldTemplate {
   [[nodiscard]] std::span<const TaggedObject> tagged_objects() const {
     return tagged_objects_;
   }
+  [[nodiscard]] std::span<const TaggedObjectRegen> tagged_object_regens()
+      const {
+    return tagged_object_regens_;
+  }
+  [[nodiscard]] std::span<const MobTeleportPoint> mob_teleport_points() const {
+    return mob_teleport_points_;
+  }
+  [[nodiscard]] const NoSkillInfo& no_skill() const { return no_skill_; }
   [[nodiscard]] std::span<const DirectionNode> direction_nodes() const {
     return direction_nodes_;
   }
   [[nodiscard]] const DirectionNode* GetDirectionNode(int32_t index) const;
+  [[nodiscard]] const EscortNodeInfo& escort_node_info() const {
+    return escort_node_info_;
+  }
 
   [[nodiscard]] const StaticFoothold* GetFoothold(int32_t sn) const;
   [[nodiscard]] const Portal* GetPortalByName(std::string_view name) const;
@@ -305,6 +422,10 @@ class FieldTemplate {
   std::span<const FieldSeat> seats_;
   std::span<const DirectionNode> direction_nodes_;
   std::span<const TaggedObject> tagged_objects_;
+  std::span<const TaggedObjectRegen> tagged_object_regens_;
+  std::span<const MobTeleportPoint> mob_teleport_points_;
+  NoSkillInfo no_skill_;
+  EscortNodeInfo escort_node_info_;
 };
 
 struct FieldInfoStats {
@@ -319,6 +440,7 @@ struct FieldInfoStats {
   size_t seats = 0;
   size_t direction_nodes = 0;
   size_t tagged_objects = 0;
+  size_t escort_nodes = 0;
 };
 
 // Every Map.wz/Map/Map<n>/<id>.img. Strings view the package's mapped cache,
@@ -358,6 +480,10 @@ class FieldInfo {
   std::vector<FieldSeat> seats_;
   std::vector<DirectionNode> direction_nodes_;
   std::vector<TaggedObject> tagged_objects_;
+  std::vector<TaggedObjectRegen> tagged_object_regens_;
+  std::vector<MobTeleportPoint> mob_teleport_points_;
+  std::vector<int32_t> no_skill_values_;
+  std::vector<EscortNode> escort_nodes_;
   FieldInfoStats stats_;
 };
 

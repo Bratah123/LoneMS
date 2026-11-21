@@ -12,8 +12,8 @@
 #include <utility>
 #include <variant>
 
-#include "game/constants/elite_mob_constants.h"
-#include "game/constants/reward_constants.h"
+#include "game/constants/item/reward_constants.h"
+#include "game/constants/mob/elite_mob_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_config.h"
 #include "game/field/field_data.h"

@@ -16,7 +16,7 @@
 #include "db/database.h"
 #include "db/guild_repository.h"
 #include "db/pending_money_repository.h"
-#include "game/constants/guild_constants.h"
+#include "game/constants/social/guild_constants.h"
 #include "net/packet.h"
 #include "net/packets/field/field_packet.h"
 #include "net/packets/user/user_packet.h"
@@ -379,11 +379,10 @@ void AllianceService::PersistGuildAndMembers(const Guild& guild) {
   const db::GuildAllianceRow row{.guild_id = guild.id,
                                  .alliance_id = guild.alliance_id,
                                  .alliance_seq = guild.alliance_seq};
-  guilds_.database_.Run(
-      guilds_.world_id_,
-      [world_id = guilds_.world_id_, row](db::Connection& connection) {
-        return db::SaveGuildAlliance(connection, world_id, row);
-      });
+  guilds_.database_.Run(guilds_.world_id_, [world_id = guilds_.world_id_,
+                                            row](db::Connection& connection) {
+    return db::SaveGuildAlliance(connection, world_id, row);
+  });
   for (const GuildMemberState& member : guild.members) {
     guilds_.PersistMember(guild, member);
   }
@@ -894,9 +893,10 @@ void AllianceService::Create(
         member_rows.push_back(db::GuildMemberAllianceRow{
             .character_id = member.character_id,
             .guild_id = guild.id,
-            .alliance_grade = static_cast<int32_t>(
-                member.grade == GuildGrade::kMaster ? master_grade
-                                                    : AllianceGrade::kMember1)});
+            .alliance_grade =
+                static_cast<int32_t>(member.grade == GuildGrade::kMaster
+                                         ? master_grade
+                                         : AllianceGrade::kMember1)});
       }
     };
     add_members(*creator_guild, AllianceGrade::kMaster);
@@ -955,12 +955,11 @@ void AllianceService::OnCreated(
     return;
   }
   if (*outcome != db::AlliancePaidOutcome::kSaved) {
-    util::LogError(
-        "[Alliance] Alliance {} of {} was not created: {}", alliance->name,
-        character_id,
-        *outcome == db::AlliancePaidOutcome::kStaleCharacter
-            ? "a newer save is stored"
-            : "a guild was disbanded");
+    util::LogError("[Alliance] Alliance {} of {} was not created: {}",
+                   alliance->name, character_id,
+                   *outcome == db::AlliancePaidOutcome::kStaleCharacter
+                       ? "a newer save is stored"
+                       : "a guild was disbanded");
     drop();
     DeliverRefund(
         character_id, request_id, constants::kAllianceCreateMoney,

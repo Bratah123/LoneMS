@@ -3,7 +3,7 @@
 #include <span>
 
 #include "game/combat/attack_handler.h"
-#include "game/constants/skill_constants.h"
+#include "game/constants/skill/skill_constants.h"
 #include "game/skill/cygnus/cygnus.h"
 #include "game/skill/cygnus/striker/striker.h"
 #include "game/skill/explorer/pirate/pirate.h"

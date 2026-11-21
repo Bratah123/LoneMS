@@ -7,7 +7,7 @@
 #include <string_view>
 #include <vector>
 
-#include "game/constants/anti_macro_constants.h"
+#include "game/constants/character/anti_macro_constants.h"
 #include "util/jpeg.h"
 #include "util/rng.h"
 

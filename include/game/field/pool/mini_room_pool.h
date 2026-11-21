@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "db/entrusted_shop_repository.h"
-#include "game/constants/mini_room_constants.h"
+#include "game/constants/social/mini_room_constants.h"
 #include "game/field/object_slots.h"
 #include "game/inventory/inventory.h"
 #include "game/mini_room/mini_room.h"

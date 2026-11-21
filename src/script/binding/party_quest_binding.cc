@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-#include "game/constants/party_quest_constants.h"
+#include "game/constants/instance/party_quest_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_instance.h"
 #include "game/field/party_quest/party_quest.h"

@@ -10,7 +10,7 @@
 
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
-#include "game/constants/monster_book_constants.h"
+#include "game/constants/mob/monster_book_constants.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
 #include "game/reward/reward.h"

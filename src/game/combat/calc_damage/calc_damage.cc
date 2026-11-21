@@ -12,7 +12,7 @@
 
 #include "game/combat/calc_damage/calc_damage_summon.h"
 #include "game/combat/calc_damage/damage_branch.h"
-#include "game/constants/commerce_constants.h"
+#include "game/constants/instance/commerce_constants.h"
 #include "game/item/body_part.h"
 #include "game/mob/mob.h"
 #include "game/skill/skill.h"

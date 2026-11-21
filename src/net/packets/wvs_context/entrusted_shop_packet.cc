@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-#include "game/constants/mini_room_constants.h"
+#include "game/constants/social/mini_room_constants.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
 

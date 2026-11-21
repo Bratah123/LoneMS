@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <optional>
 
-#include "game/constants/boss_constants.h"
+#include "game/constants/boss/boss_constants.h"
 
 namespace lonems::game::field {
 
@@ -35,6 +35,6 @@ class DamageLedger {
   size_t size_ = 0;
 };
 
-}
+}  // namespace lonems::game::field
 
 #endif

@@ -11,7 +11,7 @@
 #include <string_view>
 #include <utility>
 
-#include "game/constants/dojang_constants.h"
+#include "game/constants/instance/dojang_constants.h"
 #include "game/field/dojang/dojang_skill.h"
 #include "game/field/field.h"
 #include "game/field/field_instance.h"

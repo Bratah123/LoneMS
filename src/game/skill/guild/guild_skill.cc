@@ -9,7 +9,7 @@
 #include <string>
 #include <string_view>
 
-#include "game/constants/guild_constants.h"
+#include "game/constants/social/guild_constants.h"
 #include "game/field/field.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_id.h"

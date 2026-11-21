@@ -10,7 +10,7 @@
 
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
-#include "game/constants/core_aura_constants.h"
+#include "game/constants/character/core_aura_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
 #include "game/item/item_slot.h"

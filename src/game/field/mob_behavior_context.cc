@@ -6,7 +6,7 @@
 #include <span>
 #include <string_view>
 
-#include "game/constants/mob_skill_constants.h"
+#include "game/constants/mob/mob_skill_constants.h"
 #include "game/field/field.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
@@ -234,9 +234,7 @@ bool MobBehaviorContext::Destroy(const MobLeaveType leave) {
   return Queue(DestroyAction{.leave = leave});
 }
 
-bool MobBehaviorContext::ResetSuspend() {
-  return Queue(ResetSuspendAction{});
-}
+bool MobBehaviorContext::ResetSuspend() { return Queue(ResetSuspendAction{}); }
 
 bool MobBehaviorContext::Queue(const MobActionBody& body) {
   if (queue_ == nullptr) {
