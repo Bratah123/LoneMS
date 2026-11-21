@@ -92,6 +92,9 @@ bool InstanceLives::AddDeath(const uint32_t character_id,
 }
 
 void InstanceLives::SendDisplay(user::User& user) const {
+  if (config_.display == LivesDisplay::kNone) {
+    return;
+  }
   const uint32_t character_id = user.character_id();
   if (config_.display == LivesDisplay::kRemainLife) {
     const int32_t deaths = Deaths(character_id);

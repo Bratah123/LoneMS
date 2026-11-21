@@ -21,7 +21,7 @@ export type Mode = {
 	[string]: any,
 }
 
-export type LivesDisplay = "remainLife" | "deathCountInfo"
+export type LivesDisplay = "remainLife" | "deathCountInfo" | "none"
 
 export type LivesPool = "perMember" | "shared"
 
@@ -53,13 +53,15 @@ export type Text = {
 	noReqItem: ((number) -> string)?,
 }
 
+export type ExitChooser = (user: User, mode: Mode, cleared: boolean) -> number
+
 export type Spec = {
 	group: string,
 	modes: { Mode },
 	pickMode: "menu" | "entrance" | "entranceMenu",
 	menuOrder: { string }?,
 	text: Text,
-	exit: "forcedReturn" | number,
+	exit: "forcedReturn" | number | ExitChooser,
 	exitPortal: string?,
 	returnField: number?,
 	reqItem: ReqItem?,
@@ -342,6 +344,21 @@ local function takeRemoveItems(spec: Spec, user: User)
 	end
 end
 
+local function exitTarget(self: Boss, user: User): number
+	local exit = self.spec.exit
+	if type(exit) == "number" then
+		return exit
+	end
+	if type(exit) == "function" then
+		local mode = self:modeByField(user.fieldId)
+		if mode ~= nil then
+			return exit(user, mode, user.field.encounterCleared)
+		end
+		log(`{user.name} left {self.spec.group} from field {user.fieldId}, which belongs to no mode`)
+	end
+	return user.field.forcedReturn
+end
+
 local function leave(self: Boss, npc: Npc, user: User)
 	local spec = self.spec
 	if spec.text.notInside ~= nil and self:modeByField(user.fieldId) == nil then
@@ -354,8 +371,7 @@ local function leave(self: Boss, npc: Npc, user: User)
 		end
 		return
 	end
-	local exit = spec.exit
-	local target = if type(exit) == "number" then exit else user.field.forcedReturn
+	local target = exitTarget(self, user)
 	takeRemoveItems(spec, user)
 	if spec.exitPortal ~= nil then
 		user:warp(target, spec.exitPortal)

@@ -1123,6 +1123,12 @@ class User : public std::enable_shared_from_this<User> {
   void set_venom_snake(const std::optional<VenomSnakeState>& state) {
     venom_snake_ = state;
   }
+  [[nodiscard]] const std::optional<UserBombState>& user_bomb() const {
+    return user_bomb_;
+  }
+  void set_user_bomb(const std::optional<UserBombState>& state) {
+    user_bomb_ = state;
+  }
   // CP 110: LP 536 to the field for a rider shot on the Wild Hunter jaguar
   void OnMovingShootAttackPrepare(
       const game::combat::MovingShootAttackPrepareRequest& request,
@@ -1364,6 +1370,14 @@ class User : public std::enable_shared_from_this<User> {
   }
   void set_last_poison_tick(const std::chrono::steady_clock::time_point at) {
     last_poison_tick_ = at;
+  }
+  [[nodiscard]] std::chrono::steady_clock::time_point last_dark_tornado_tick()
+      const {
+    return last_dark_tornado_tick_;
+  }
+  void set_last_dark_tornado_tick(
+      const std::chrono::steady_clock::time_point at) {
+    last_dark_tornado_tick_ = at;
   }
   // A timed CP 160 item: one entry per stat with reason -item_id, one LP 45
   void ApplyItemBuff(const game::item::ItemBuffEffect& effect, int32_t item_id,
@@ -2461,6 +2475,7 @@ class User : public std::enable_shared_from_this<User> {
   std::optional<PendingOnekill> pending_onekill_;
   std::optional<LapidificationState> lapidification_;
   std::optional<VenomSnakeState> venom_snake_;
+  std::optional<UserBombState> user_bomb_;
   game::revive::DeathProtection death_protection_;
   // The last CP 229 tick of the held IsSkillUseTickSkill
   std::chrono::steady_clock::time_point last_skill_tick_;
@@ -2618,6 +2633,7 @@ class User : public std::enable_shared_from_this<User> {
   std::array<game::combat::ReplayLogLimit, game::combat::kCombatNoticeKinds>
       combat_notices_{};
   std::chrono::steady_clock::time_point last_poison_tick_;
+  std::chrono::steady_clock::time_point last_dark_tornado_tick_;
   std::optional<game::familiar::Familiar> familiar_;
   std::optional<game::companion::Companion> companion_;
   std::optional<game::skill_pet::SkillPet> skill_pet_;

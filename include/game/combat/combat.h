@@ -519,7 +519,7 @@ enum class ClientTickSource : uint8_t {
   kPoison = 1,
   kMobAffectedArea = 2,
   kUnknownTick3 = 3,
-  kUnknownTick4 = 4,
+  kDarkTornado = 4,
   kMobSkill211Area = 5,
   kMobAffectedAreaSkill221Or222 = 6,
 };

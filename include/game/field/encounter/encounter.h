@@ -66,9 +66,8 @@ struct EncounterMobRef {
   ObjectId mob_id = 0;
 };
 
-using EncounterClosingNoticeBuilder =
-    net::OutPacket (*)(net::packets::field::ClosingNoticeKind kind,
-                       int32_t minutes);
+using EncounterClosingNoticeBuilder = net::OutPacket (*)(
+    net::packets::field::ClosingNoticeKind kind, int32_t minutes);
 
 struct EncounterClosingNotice {
   EncounterClosingNoticeBuilder build = nullptr;
@@ -317,6 +316,23 @@ struct EncounterBlowWeather {
   int32_t field_id = 0;
   int32_t item_id = 0;
   std::string_view text;
+  int32_t duration_ms = 0;
+};
+
+struct EncounterSmartMobNotice {
+  int32_t field_id = 0;
+  std::string_view text;
+};
+
+struct EncounterForceMobAttack {
+  int32_t field_id = 0;
+  ObjectId mob_id = 0;
+  int32_t attack_index = 0;
+};
+
+struct EncounterForcedMobAction {
+  int32_t field_id = 0;
+  ObjectId mob_id = 0;
 };
 
 struct EncounterEnd {
@@ -396,7 +412,8 @@ using EncounterActionBody = std::variant<
     EncounterDebuffObjOn, EncounterDebuffObjOff, EncounterSetMobZone,
     EncounterApplyUserDisease, EncounterSetMobController, EncounterNpcEnable,
     EncounterDropItem, EncounterCancelUserDisease, EncounterSetReactorState,
-    EncounterSetQuestRecord, EncounterBlowWeather>;
+    EncounterSetQuestRecord, EncounterBlowWeather, EncounterSmartMobNotice,
+    EncounterForceMobAttack, EncounterForcedMobAction>;
 
 struct EncounterLeftover {
   int32_t field_id = 0;
@@ -478,8 +495,8 @@ class EncounterContext {
   bool SetMobHp(int32_t field_id, ObjectId mob_id, int64_t hp,
                 uint32_t attacker, bool reward = true);
   bool FieldEffect(int32_t field_id, const EncounterEffect& effect);
-  bool FieldValue(int32_t field_id, uint32_t character_id,
-                  std::string_view key, const EncounterFieldValueText& value);
+  bool FieldValue(int32_t field_id, uint32_t character_id, std::string_view key,
+                  const EncounterFieldValueText& value);
   bool NpcShow(int32_t field_id, int32_t template_id, bool view,
                bool name_tag = true);
   bool SpawnNpc(int32_t field_id, int32_t template_id, int32_t x, int32_t y,
@@ -501,8 +518,8 @@ class EncounterContext {
                    std::span<const EncounterDebuffObj> entries);
   bool DebuffObjOff(int32_t field_id);
   bool SetMobZone(int32_t field_id, ObjectId mob_id, int32_t zone);
-  bool ApplyUserDisease(int32_t field_id, uint32_t character_id,
-                        int32_t skill, int32_t level, bool ignore_resist,
+  bool ApplyUserDisease(int32_t field_id, uint32_t character_id, int32_t skill,
+                        int32_t level, bool ignore_resist,
                         bool block_consumables);
   bool SetMobController(int32_t field_id, ObjectId mob_id,
                         uint32_t character_id, std::chrono::milliseconds pin);
@@ -515,6 +532,11 @@ class EncounterContext {
   bool SetQuestRecord(int32_t field_id, uint32_t character_id, uint16_t quest,
                       std::string_view value);
   bool BlowWeather(int32_t field_id, int32_t item_id, std::string_view text);
+  bool BlowWeather(int32_t field_id, int32_t item_id, std::string_view text,
+                   int32_t duration_ms);
+  bool MobNotice(int32_t field_id, std::string_view text);
+  bool ForceMobAttack(int32_t field_id, ObjectId mob_id, int32_t attack_index);
+  bool ForcedMobAction(int32_t field_id, ObjectId mob_id);
   [[nodiscard]] std::optional<int64_t> GetUserMaxHp(
       int32_t field_id, uint32_t character_id) const;
   [[nodiscard]] bool IsPartyLeaderIn(int32_t field_id,
@@ -582,9 +604,8 @@ class Encounter {
   virtual EncounterBanRoute RouteMobBan(EncounterContext& context,
                                         const mob::Mob& caster,
                                         const EncounterBanRequest& request);
-  virtual void OnMobSkillUsed(EncounterContext& context,
-                              const mob::Mob& caster, int32_t field_id,
-                              int32_t skill, int32_t level);
+  virtual void OnMobSkillUsed(EncounterContext& context, const mob::Mob& caster,
+                              int32_t field_id, int32_t skill, int32_t level);
   virtual void OnDebuffObjCollision(EncounterContext& context,
                                     uint32_t character_id, int32_t field_id,
                                     uint32_t key, uint32_t data_type);

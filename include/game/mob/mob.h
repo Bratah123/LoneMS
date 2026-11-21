@@ -267,6 +267,15 @@ class DamageSharingInfo {
   MobStatClock::time_point end_;
 };
 
+inline constexpr int32_t kNoMobAttackIndex = -1;
+
+struct MobAttackWindow {
+  int32_t attack_index = kNoMobAttackIndex;
+  MobStatClock::time_point opened_at;
+  MobStatClock::time_point until;
+  int32_t reports = 0;
+};
+
 struct MobSpawn {
   int16_t x = 0;
   int16_t y = 0;
@@ -475,6 +484,20 @@ class Mob {
   void PinController(const MobStatClock::time_point until) {
     controller_pinned_until_ = until;
   }
+  void ArmForcedAttack(int32_t attack_index, MobStatClock::time_point until);
+  [[nodiscard]] bool HasForcedAttack(int32_t attack_index,
+                                     MobStatClock::time_point now) const;
+  bool TakeForcedAttack(int32_t attack_index, MobStatClock::time_point now);
+  [[nodiscard]] uint32_t forced_attacks_taken() const {
+    return forced_attacks_taken_;
+  }
+  void MarkRefusedAttack(int32_t attack_index, MobStatClock::time_point until);
+  [[nodiscard]] bool IsAttackRefused(int32_t attack_index,
+                                     MobStatClock::time_point now) const;
+  void NoteReportedAttack(int32_t attack_index, MobStatClock::time_point now);
+  bool TakeAreaAttackReport(int32_t attack_index, int32_t max_reports,
+                            MobStatClock::duration window,
+                            MobStatClock::time_point now);
   // Move action bit 0, which CMob::Init sets for a mob facing left
   [[nodiscard]] bool facing_left() const { return (move_action_ & 1) != 0; }
   [[nodiscard]] uint8_t move_action() const { return move_action_; }
@@ -628,6 +651,11 @@ class Mob {
   bool client_mp_overflow_ = false;
   MobStatClock::time_point control_applied_at_;
   MobStatClock::time_point controller_pinned_until_;
+  MobAttackWindow forced_attack_;
+  uint32_t forced_attacks_taken_ = 0;
+  MobAttackWindow refused_attack_;
+  MobAttackWindow reported_attack_;
+  MobAttackWindow area_attack_reports_;
   bool dead_ = false;
   uint8_t steal_flags_ = 0;
   std::array<DamageLogEntry, constants::kMaxDamageLogEntries> damage_log_{};

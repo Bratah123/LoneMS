@@ -87,6 +87,14 @@ struct MobMoveRequest {
   const MovePath* path = nullptr;
 };
 
+struct MobAreaAttackReport {
+  ObjectId mob_id = 0;
+  int32_t attack_index = 0;
+  int32_t x = 0;
+  int32_t y = 0;
+  int32_t delay_ms = 0;
+};
+
 // A CP 664 NpcMove request (CNpc::GenerateMovePath 0xB584C0)
 struct NpcMoveRequest {
   ObjectId object_id = 0;
@@ -173,6 +181,34 @@ struct PendingMobScreenDamage {
   int32_t skill = 0;
   int32_t level = 0;
   FieldClock::time_point due;
+};
+
+struct PendingMobAreaAttack {
+  ObjectId mob_id = 0;
+  int32_t skill = 0;
+  int32_t level = 0;
+  FieldPoint at;
+  bool facing_left = false;
+  FieldClock::time_point due;
+};
+
+inline constexpr size_t kMaxFieldWeatherText = 256;
+
+struct FieldWeather {
+  int32_t item_id = 0;
+  std::array<char, kMaxFieldWeatherText> text{};
+  size_t text_size = 0;
+  std::optional<FieldClock::time_point> until;
+
+  [[nodiscard]] std::string_view text_view() const {
+    return {text.data(), text_size};
+  }
+};
+
+struct RefusedMobAttackLog {
+  ObjectId mob_id = 0;
+  int32_t attack_index = mob::kNoMobAttackIndex;
+  FieldClock::time_point quiet_until;
 };
 
 // A killed mob after it left the pool, for the kill counts and rewards
@@ -473,12 +509,21 @@ class Field {
                       FieldClock::time_point now);
   size_t SetQuestRecordOfUsers(uint32_t character_id, uint16_t quest,
                                std::string_view value);
-  void BlowWeather(int32_t item_id, std::string_view text) const;
+  void BlowWeather(int32_t item_id, std::string_view text,
+                   std::chrono::milliseconds duration = {});
   // CP 172 weather: LP 384 until it ends, and its stateChangeItem buff
   void StartCashWeather(int32_t item_id, std::string_view speaker,
                         std::string_view message, FieldClock::time_point now);
   // False while a weather blows or a boss encounter owns the field's weather
   [[nodiscard]] bool CanStartCashWeather() const;
+  bool ForceMobAttack(ObjectId mob_id, int32_t attack_index,
+                      FieldClock::time_point now);
+  bool PlayMobForcedAction(ObjectId mob_id) const;
+  void SendSmartMobNotice(std::string_view text) const;
+  void OnMobAreaAttackDisease(const user::User& user,
+                              const MobAreaAttackReport& report,
+                              FieldClock::time_point now);
+  void ExplodeUserBomb(uint32_t bearer_id, FieldClock::time_point now);
   void QueueDeathReturn(const user::User& user);
   // A Respawn Token revive: this field and copy, the nearest start point
   [[nodiscard]] TransferTarget UpgradeTombReviveTarget(
@@ -795,6 +840,19 @@ class Field {
   void UpdateOnekillDeadlines(FieldClock::time_point now);
   void UpdateVenomSnakes(FieldClock::time_point now);
   void TickVenomSnake(uint32_t carrier_id, FieldClock::time_point now);
+  void UpdateUserBombs(FieldClock::time_point now);
+  void UpdateWeather(FieldClock::time_point now);
+  void UpdatePendingMobAreaAttacks(FieldClock::time_point now);
+  void ForgetMobAreaAttacks(ObjectId mob_id);
+  void CreateReportedMobArea(const PendingMobAreaAttack& pending,
+                             FieldClock::time_point now);
+  void NoteMobAreaAttackRefusal(ObjectId mob_id, std::string_view reason);
+  [[nodiscard]] bool IgnoresRefusedMobAttack(const user::User& user,
+                                             const combat::HitRequest& hit,
+                                             FieldClock::time_point now);
+  [[nodiscard]] bool CheckDarkTornadoTickHit(user::User& user,
+                                             const combat::HitRequest& hit,
+                                             FieldClock::time_point now) const;
   void OnUserHitByObtacleAtom(user::User& user, const combat::HitRequest& hit,
                               FieldClock::time_point now);
   [[nodiscard]] bool TakeHazardRefusalLog(FieldClock::time_point now);
@@ -946,6 +1004,12 @@ class Field {
   std::array<PendingMobScreenDamage, kMaxPendingMobScreenDamages>
       pending_mob_screen_damages_{};
   size_t pending_mob_screen_damage_count_ = 0;
+  std::array<PendingMobAreaAttack, constants::kMaxPendingMobAreaAttacks>
+      pending_mob_area_attacks_{};
+  size_t pending_mob_area_attack_count_ = 0;
+  bool mob_area_attack_refusal_logged_ = false;
+  RefusedMobAttackLog refused_mob_attack_log_;
+  FieldWeather weather_;
   struct PendingMobHpTag {
     ObjectId mob_id = 0;
     FieldClock::time_point at;

@@ -430,6 +430,18 @@ size_t MobPool::CountSummoned(const ObjectId summoner) const {
       }));
 }
 
+size_t MobPool::CountSummoned(const ObjectId summoner,
+                              const std::span<const int32_t> templates) const {
+  if (summoner == 0) {
+    return 0;
+  }
+  return static_cast<size_t>(std::ranges::count_if(
+      mobs_.objects(), [summoner, templates](const mob::Mob& mob) {
+        return mob.summoner() == summoner && !mob.dead() &&
+               std::ranges::contains(templates, mob.template_id());
+      }));
+}
+
 ObjectId MobPool::Insert(mob::Mob mob, const mob::MobAppearType appear,
                          const UserPool& users,
                          std::unique_ptr<mob::MobBehavior> carried) {
@@ -452,7 +464,10 @@ ObjectId MobPool::Insert(mob::Mob mob, const mob::MobAppearType appear,
   if (server::GetServerSettings().mob_maple_points_enabled) {
     mob.set_maple_point_reward(stats.maple_points);
   }
-  mob.StartRemoveTimer(FieldClock::now());
+  const FieldClock::time_point spawned = FieldClock::now();
+  mob.StartRemoveTimer(spawned);
+  mob.mutable_skill_state().StartSpawnCooldowns(mob.mob_template().skills(),
+                                                spawned);
   const ObjectId id = mobs_.Insert(std::move(mob));
   mob::Mob& inserted = *mobs_.Find(id);
   inserted.set_object_id(id);

@@ -59,3 +59,9 @@ boss_party = 9
 difficulties = [0, 1]
 limit = 1
 period = "day"
+
+[boss.cygnus]
+name = "Cygnus"
+boss_party = 12
+limit = 2
+period = "week"

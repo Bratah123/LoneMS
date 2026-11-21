@@ -122,22 +122,4 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kFallingCatcherHackCheck) {
   }
 }
 
-// The controller reports before CP 641. Each struck player reports via CP 111
-LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobAreaAttackDisease) {
-  const uint32_t mob_id = packet.Decode4();
-  const auto slot = static_cast<int32_t>(packet.Decode4());
-  const auto x = static_cast<int32_t>(packet.Decode4());
-  const auto y = static_cast<int32_t>(packet.Decode4());
-  const auto delay_ms = static_cast<int32_t>(packet.Decode4());
-  if (packet.failed() || packet.remaining() != 0) {
-    return;
-  }
-  const game::field::Field* field = client.field();
-  if (field == nullptr ||
-      !field->OnMobAreaAttackDisease(client, mob_id, slot, x, y, delay_ms)) {
-    LogNoEncounter(server, client, net::opcode::Client::kMobAreaAttackDisease,
-                   packet);
-  }
-}
-
 }  // namespace lonems::server

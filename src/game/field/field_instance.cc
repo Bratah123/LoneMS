@@ -306,17 +306,31 @@ void FieldInstance::CheckLivesGone() {
     return;
   }
   size_t members_inside = 0;
+  bool living_member_inside = false;
   for (const user::User* user : users()) {
     const uint32_t character_id = user->character_id();
     if (!IsMember(character_id)) {
       continue;
     }
     if (!lives_->IsOutOfLives(character_id)) {
+      lives_gone_awaits_revive_ = false;
       return;
     }
     ++members_inside;
+    living_member_inside = living_member_inside || !user->dead();
   }
-  if (members_inside == 0) {
+  if (members_inside == 0 && !lives_gone_awaits_revive_) {
+    return;
+  }
+  if (members_inside > 0 && !living_member_inside) {
+    if (!lives_gone_awaits_revive_) {
+      util::LogInfo(
+          "[Instance {}] {}: every member inside is out of lives, closing once "
+          "the dead revive",
+          id_, config_.name);
+    }
+    lives_gone_awaits_revive_ = true;
+    lives_check_pending_ = true;
     return;
   }
   lives_gone_ = true;
@@ -597,6 +611,7 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
             return;
           }
           MarkEncounterEnded();
+          encounter_result_ = body.result;
           util::LogInfo("[Instance {}] {}: encounter {} ended, {}", id_,
                         config_.name, encounter_name,
                         EncounterResultName(body.result));
@@ -788,7 +803,21 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
                      body.field_id);
             }
           } else if constexpr (std::is_same_v<T, EncounterBlowWeather>) {
-            field->BlowWeather(body.item_id, body.text);
+            field->BlowWeather(body.item_id, body.text,
+                               std::chrono::milliseconds(body.duration_ms));
+          } else if constexpr (std::is_same_v<T, EncounterSmartMobNotice>) {
+            field->SendSmartMobNotice(body.text);
+          } else if constexpr (std::is_same_v<T, EncounterForceMobAttack>) {
+            if (!field->ForceMobAttack(body.mob_id, body.attack_index, now)) {
+              refuse(std::format("ForceMobAttack {} index {}", body.mob_id,
+                                 body.attack_index),
+                     body.field_id);
+            }
+          } else if constexpr (std::is_same_v<T, EncounterForcedMobAction>) {
+            if (!field->PlayMobForcedAction(body.mob_id)) {
+              refuse(std::format("ForcedMobAction {}", body.mob_id),
+                     body.field_id);
+            }
           } else {
             static_assert(std::is_same_v<T, EncounterMobAction>);
             field->RunMobAction(mob::MobAction{.source = body.mob_id,
@@ -849,6 +878,7 @@ void FieldInstance::FailRunningEncounter(const FieldInstanceEndReason reason,
     return;
   }
   MarkEncounterEnded();
+  encounter_result_ = EncounterResult::kFailed;
   util::LogInfo(
       "[Instance {}] {}: encounter {} failed, the instance closes ({})", id_,
       config_.name, encounter_->name(), FieldInstanceEndReasonName(reason));
@@ -1217,7 +1247,7 @@ std::optional<TransferTarget> FieldInstance::RouteEncounterPortal(
 
 void FieldInstance::WarpUser(user::User& user, TransferTarget target,
                              const FieldClock::time_point now) {
-  const bool revive = config_.revive_on_warp && user.dead();
+  const bool revive = (config_.revive_on_warp || !open()) && user.dead();
   if (revive) {
     target.revive = true;
     user.Revive();

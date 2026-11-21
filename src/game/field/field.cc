@@ -254,6 +254,102 @@ constexpr size_t kMaxVenomSnakeVictims = 32;
 constexpr size_t kMaxScreenDamageVictims = 32;
 constexpr uint8_t kUserMoveActionFacingLeftBit = 1;
 constexpr std::chrono::seconds kMinVenomSnakeTickInterval{1};
+constexpr size_t kMaxUserBombBearersPerTick = 16;
+constexpr int32_t kFieldCygnusTemplateId = 8850011;
+constexpr int32_t kFieldCygnusAreaReportAttack = 2;
+constexpr std::array kMobAreaReportAttackTypes{3, 4, 8};
+constexpr int32_t kMinMobAreaReportsPerAttack = 1;
+constexpr int32_t kMinMobAttackAreaCount = 1;
+
+[[nodiscard]] std::chrono::milliseconds ReportedMobAttackWindow(
+    const wz::MobAttackInfo& attack) {
+  return std::chrono::milliseconds(std::max(attack.attack_after, 0)) +
+         std::chrono::milliseconds(std::max(attack.rand_delay_attack, 0)) +
+         constants::kAreaAttackSlack;
+}
+
+[[nodiscard]] bool SendsMobAreaAttackReport(const wz::MobTemplate& mob_template,
+                                            const int32_t attack_index,
+                                            const wz::MobAttackInfo& attack) {
+  if (!std::ranges::contains(kMobAreaReportAttackTypes, attack.type)) {
+    return false;
+  }
+  return attack.disease > 0 ||
+         (mob_template.template_id() == kFieldCygnusTemplateId &&
+          attack_index == kFieldCygnusAreaReportAttack);
+}
+
+[[nodiscard]] bool AcceptsReportedMobAttack(mob::Mob& mob,
+                                            const int32_t attack_index,
+                                            const FieldClock::time_point now) {
+  mob.NoteReportedAttack(attack_index, now);
+  const std::span<const wz::MobAttackInfo> attacks =
+      mob.mob_template().attacks();
+  if (attack_index < 0 || !std::cmp_less(attack_index, attacks.size())) {
+    return true;
+  }
+  const wz::MobAttackInfo& attack = attacks[static_cast<size_t>(attack_index)];
+  if (attack.only_fsm == 0 || mob.TakeForcedAttack(attack_index, now)) {
+    return true;
+  }
+  mob.MarkRefusedAttack(attack_index, now + ReportedMobAttackWindow(attack));
+  return false;
+}
+
+struct MobAreaReportExtent {
+  int32_t left = 0;
+  int32_t right = 0;
+  int32_t top = 0;
+  int32_t bottom = 0;
+};
+
+[[nodiscard]] std::optional<MobAreaReportExtent> FindFootholdExtent(
+    const std::span<const wz::StaticFoothold> footholds) {
+  if (footholds.empty()) {
+    return std::nullopt;
+  }
+  MobAreaReportExtent extent{.left = std::numeric_limits<int32_t>::max(),
+                             .right = std::numeric_limits<int32_t>::min(),
+                             .top = std::numeric_limits<int32_t>::max(),
+                             .bottom = std::numeric_limits<int32_t>::min()};
+  for (const wz::StaticFoothold& foothold : footholds) {
+    extent.left =
+        std::min({extent.left, int32_t{foothold.x1}, int32_t{foothold.x2}});
+    extent.right =
+        std::max({extent.right, int32_t{foothold.x1}, int32_t{foothold.x2}});
+    extent.top =
+        std::min({extent.top, int32_t{foothold.y1}, int32_t{foothold.y2}});
+    extent.bottom =
+        std::max({extent.bottom, int32_t{foothold.y1}, int32_t{foothold.y2}});
+  }
+  return extent;
+}
+
+[[nodiscard]] bool MobAreaReportInReach(const mob::Mob& mob,
+                                        const wz::MobAttackInfo& attack,
+                                        const MobAreaReportExtent& extent,
+                                        const MobAreaAttackReport& report) {
+  const int64_t slot_width =
+      int64_t{attack.range.right} - int64_t{attack.range.left};
+  if (slot_width <= 0) {
+    return false;
+  }
+  const int64_t area_count =
+      std::max(attack.range.area_count, kMinMobAttackAreaCount);
+  const int64_t reach =
+      (slot_width * (std::abs(int64_t{attack.range.start}) + area_count)) +
+      constants::kAreaAttackSlackPx;
+  const int64_t x = report.x;
+  const int64_t y = report.y;
+  const int64_t floor_offset = attack.range.bottom;
+  return std::abs(x - int64_t{mob.x()}) <= reach &&
+         x >= int64_t{extent.left} - constants::kAreaAttackSlackPx &&
+         x <= int64_t{extent.right} + constants::kAreaAttackSlackPx &&
+         y >= int64_t{extent.top} + floor_offset -
+                  constants::kAreaAttackSlackPx &&
+         y <= int64_t{extent.bottom} + floor_offset +
+                  constants::kAreaAttackSlackPx;
+}
 
 [[nodiscard]] bool FieldUserIsLapidified(const user::User& user) {
   return user.lapidification().has_value() ||
@@ -851,9 +947,13 @@ void Field::AddUser(user::User& user, TransferTarget target,
     user.socket().SendPacket(net::packets::field::Clock(static_cast<int32_t>(
         std::chrono::ceil<std::chrono::seconds>(*clock_end - now).count())));
   }
-  if (cash_weather_) {
+  if (weather_.item_id != 0 && weather_.until.has_value() &&
+      now >= *weather_.until) {
+    weather_ = FieldWeather{};
+  }
+  if (weather_.item_id != 0) {
     user.socket().SendPacket(net::packets::field::BlowWeather(
-        cash_weather_->item_id, cash_weather_->text));
+        weather_.item_id, weather_.text_view()));
   }
   if (!object_states_.empty()) {
     std::array<net::packets::field::ChangingObjectState, kMaxFieldObjectStates>
@@ -898,7 +998,10 @@ void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
   debuff_obj_pool_.RemoveUser(user.character_id());
   if (user_pool_.empty()) {
     empty_since_ = now;
-    cash_weather_.reset();
+    if (cash_weather_) {
+      cash_weather_.reset();
+      weather_ = FieldWeather{};
+    }
     obtacle_atom_pool_.Clear();
     debuff_obj_pool_.Clear();
     FlushMobScreenDamages(now);
@@ -1083,6 +1186,9 @@ void Field::Update(const FieldClock::time_point now) {
     UpdateVampDeathBindings(now);
     UpdateOnekillDeadlines(now);
     UpdateVenomSnakes(now);
+    UpdateUserBombs(now);
+    UpdatePendingMobAreaAttacks(now);
+    UpdateWeather(now);
     mob_zone_drain_.Update(*this, now);
     if (!obtacle_atom_pool_.empty()) {
       obtacle_atom_pool_.Sweep(now);
@@ -1096,8 +1202,10 @@ void Field::Update(const FieldClock::time_point now) {
     }
     drop_pool_.Update(now, user_pool_);
     if (cash_weather_ && now >= cash_weather_->end) {
+      if (weather_.item_id == cash_weather_->item_id) {
+        BlowWeather(0, {});
+      }
       cash_weather_.reset();
-      BlowWeather(0, {});
     }
     UpdateTimedReactors(now);
     RunFindItemChecks(now);
@@ -2337,6 +2445,7 @@ void Field::RemoveMobFromPool(const ObjectId mob_id,
   affected_area_pool_.RemoveOwnedByMob(mob_id, user_pool_);
   pending_mob_teleports_.Forget(mob_id);
   ForgetMobScreenDamages(mob_id);
+  ForgetMobAreaAttacks(mob_id);
 }
 
 void Field::SleepForExchangeSummons(const ObjectId caster,
@@ -2801,6 +2910,9 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
   if (user.dead()) {
     return;
   }
+  if (IgnoresRefusedMobAttack(user, hit, now)) {
+    return;
+  }
   if (hit.attack_index == combat::kHitByObstacleAtom) {
     OnUserHitByObtacleAtom(user, hit, now);
     return;
@@ -3055,6 +3167,10 @@ bool Field::CheckClientTickHit(user::User& user, const combat::HitRequest& hit,
   if (IsMobAreaTickSource(hit.tick_source)) {
     return CheckMobAreaTickHit(user, hit, now);
   }
+  if (hit.tick_source ==
+      std::to_underlying(combat::ClientTickSource::kDarkTornado)) {
+    return CheckDarkTornadoTickHit(user, hit, now);
+  }
   if (hit.tick_source !=
       std::to_underlying(combat::ClientTickSource::kPoison)) {
     util::LogDebug("[Field {}] {} tick damage {} from source {}", field_id(),
@@ -3127,6 +3243,74 @@ bool Field::CheckMobAreaTickHit(const user::User& user,
                   field_id(), user.character_id(), hit.damage,
                   kMobAreaTickMinInterval.count(), area->id);
     return false;
+  }
+  return true;
+}
+
+bool Field::CheckDarkTornadoTickHit(user::User& user,
+                                    const combat::HitRequest& hit,
+                                    const FieldClock::time_point now) const {
+  const stat::TemporaryStatEntry* tornado =
+      user.temporary_stats().Get(stat::CharacterTemporaryStat::kDarkTornado);
+  if (tornado == nullptr ||
+      !mob::IsMobSkillReason(tornado->reason, mob::MobSkillId::kDarkTornado)) {
+    util::LogWarn(
+        "[Field {}] {} DarkTornado tick of {} refused: no mob DarkTornado",
+        field_id(), user.character_id(), hit.damage);
+    return false;
+  }
+  const int32_t hp = user.character_data().character_stat().hp;
+  const int32_t cap =
+      std::min(std::max(tornado->value, 0), std::max(hp - 1, 0));
+  if (hit.damage > cap) {
+    util::LogWarn(
+        "[Field {}] {} DarkTornado tick of {} refused: above {} (n {}, HP {})",
+        field_id(), user.character_id(), hit.damage, cap, tornado->value, hp);
+    return false;
+  }
+  const FieldClock::time_point last = user.last_dark_tornado_tick();
+  if (now - last < constants::kDarkTornadoTickMinInterval) {
+    util::LogWarn(
+        "[Field {}] {} DarkTornado tick of {} refused: {} ms after the last",
+        field_id(), user.character_id(), hit.damage,
+        std::chrono::duration_cast<std::chrono::milliseconds>(now - last)
+            .count());
+    return false;
+  }
+  user.set_last_dark_tornado_tick(now);
+  return true;
+}
+
+bool Field::IgnoresRefusedMobAttack(const user::User& user,
+                                    const combat::HitRequest& hit,
+                                    const FieldClock::time_point now) {
+  if (!hit.by_mob() || hit.attack_index < 0) {
+    return false;
+  }
+  const mob::Mob* mob = mob_pool_.Find(hit.mob_id);
+  if (mob == nullptr || mob->template_id() != hit.template_id ||
+      !mob->IsAttackRefused(hit.attack_index, now)) {
+    return false;
+  }
+  const RefusedMobAttackLog& logged = refused_mob_attack_log_;
+  if (logged.mob_id != hit.mob_id || logged.attack_index != hit.attack_index ||
+      now >= logged.quiet_until) {
+    const std::span<const wz::MobAttackInfo> attacks =
+        mob->mob_template().attacks();
+    const std::chrono::milliseconds quiet =
+        std::cmp_less(hit.attack_index, attacks.size())
+            ? ReportedMobAttackWindow(
+                  attacks[static_cast<size_t>(hit.attack_index)])
+            : constants::kAreaAttackSlack;
+    refused_mob_attack_log_ =
+        RefusedMobAttackLog{.mob_id = hit.mob_id,
+                            .attack_index = hit.attack_index,
+                            .quiet_until = now + quiet};
+    util::LogWarn(
+        "[Field {}] {} hit by mob {} attack {} for {} ignored: an onlyFsm "
+        "attack the server never forced",
+        field_id(), user.character_id(), hit.mob_id, hit.attack_index,
+        hit.damage);
   }
   return true;
 }
@@ -3472,6 +3656,9 @@ std::optional<TransferTarget> Field::MobBanTarget(
     const wz::MobTemplate& mob_template) const {
   const wz::FieldInfo& fields = wz::FieldInfo::Get();
   for (const wz::MobBanMap& ban : mob_template.ban_maps()) {
+    if (ban.instance_field != 0 && ban.instance_field != field_id()) {
+      continue;
+    }
     const wz::FieldTemplate* destination = fields.GetField(ban.field);
     if (destination == nullptr) {
       continue;
@@ -4079,13 +4266,282 @@ size_t Field::SetQuestRecordOfUsers(const uint32_t character_id,
   return set;
 }
 
-void Field::BlowWeather(const int32_t item_id,
-                        const std::string_view text) const {
+void Field::BlowWeather(const int32_t item_id, const std::string_view text,
+                        const std::chrono::milliseconds duration) {
+  weather_ = FieldWeather{};
   user_pool_.Broadcast(net::packets::field::BlowWeather(item_id, text));
+  if (item_id == 0 || duration <= std::chrono::milliseconds::zero()) {
+    return;
+  }
+  const size_t kept = std::min(text.size(), weather_.text.size());
+  if (kept < text.size()) {
+    util::LogWarn("[Field {}] weather {} text of {} bytes cut to {}",
+                  field_id(), item_id, text.size(), kept);
+  }
+  std::ranges::copy(text.substr(0, kept), weather_.text.begin());
+  weather_.item_id = item_id;
+  weather_.text_size = kept;
+  weather_.until = FieldClock::now() + duration;
+}
+
+void Field::UpdateWeather(const FieldClock::time_point now) {
+  if (weather_.item_id != 0 && weather_.until.has_value() &&
+      now >= *weather_.until) {
+    BlowWeather(0, {});
+  }
+}
+
+bool Field::ForceMobAttack(const ObjectId mob_id, const int32_t attack_index,
+                           const FieldClock::time_point now) {
+  mob::Mob* mob = mob_pool_.Find(mob_id);
+  if (mob == nullptr || mob->dead() || mob->controller() == 0 ||
+      mob::IsMobSkillCastDisabled(*mob) ||
+      mob->skill_state().pending().has_value() || attack_index < 0 ||
+      !std::cmp_less(attack_index, mob->mob_template().attacks().size())) {
+    return false;
+  }
+  const user::User* controller = user_pool_.Find(mob->controller());
+  if (controller == nullptr) {
+    return false;
+  }
+  mob->ArmForcedAttack(attack_index, now + constants::kForcedMobAttackWindow);
+  controller->socket().SendPacket(
+      net::packets::mob_pool::MobNextAttack(mob_id, attack_index));
+  return true;
+}
+
+bool Field::PlayMobForcedAction(const ObjectId mob_id) const {
+  const mob::Mob* mob = mob_pool_.Find(mob_id);
+  if (mob == nullptr || mob->dead()) {
+    return false;
+  }
+  if (mob->template_id() != kFieldCygnusTemplateId) {
+    util::LogWarn(
+        "[Field {}] forced action of mob {} ({}) refused: the client plays it "
+        "only for {}",
+        field_id(), mob_id, mob->template_id(), kFieldCygnusTemplateId);
+    return false;
+  }
+  user_pool_.Broadcast(net::packets::mob_pool::MobForcedAction(mob_id));
+  return true;
+}
+
+void Field::SendSmartMobNotice(const std::string_view text) const {
+  user_pool_.Broadcast(net::packets::field::SmartMobNotice(
+      constants::kSmartMobNoticeDefaultType, constants::kSmartMobNoticeShowNow,
+      0, text));
+}
+
+void Field::OnMobAreaAttackDisease(const user::User& user,
+                                   const MobAreaAttackReport& report,
+                                   const FieldClock::time_point now) {
+  mob::Mob* mob = mob_pool_.Find(report.mob_id);
+  if (mob == nullptr || mob->dead() ||
+      mob->controller() != user.character_id()) {
+    return;
+  }
+  const std::span<const wz::MobAttackInfo> attacks =
+      mob->mob_template().attacks();
+  if (report.attack_index < 0 ||
+      !std::cmp_less(report.attack_index, attacks.size())) {
+    return;
+  }
+  const wz::MobAttackInfo& attack =
+      attacks[static_cast<size_t>(report.attack_index)];
+  if (!SendsMobAreaAttackReport(mob->mob_template(), report.attack_index,
+                                attack)) {
+    return;
+  }
+  const std::chrono::milliseconds window = ReportedMobAttackWindow(attack);
+  const std::optional<MobAreaReportExtent> extent =
+      FindFootholdExtent(field_template_->footholds());
+  if (!extent || !MobAreaReportInReach(*mob, attack, *extent, report) ||
+      report.delay_ms < 0 ||
+      std::chrono::milliseconds(report.delay_ms) > window) {
+    return;
+  }
+  if (mob::GetMobSkillFamily(attack.disease) !=
+      mob::MobSkillFamily::kAreaPoison) {
+    return;
+  }
+  const wz::MobSkillLevelData* data =
+      wz::SkillInfo::Get().GetMobSkillLevelData(attack.disease, attack.level);
+  if (data == nullptr || data->time <= 0) {
+    return;
+  }
+  if (!mob->TakeAreaAttackReport(
+          report.attack_index,
+          std::max(attack.attack_count, kMinMobAreaReportsPerAttack), window,
+          now)) {
+    util::LogDebug(
+        "[Field {}] mob {} attack {} area report at ({}, {}) refused: over "
+        "the attack's count or after another attack",
+        field_id(), report.mob_id, report.attack_index, report.x, report.y);
+    return;
+  }
+  if (pending_mob_area_attack_count_ == pending_mob_area_attacks_.size()) {
+    NoteMobAreaAttackRefusal(report.mob_id, "the pending queue is full");
+    return;
+  }
+  pending_mob_area_attacks_[pending_mob_area_attack_count_++] =
+      PendingMobAreaAttack{
+          .mob_id = report.mob_id,
+          .skill = attack.disease,
+          .level = attack.level,
+          .at = FieldPoint{.x = report.x, .y = report.y},
+          .facing_left =
+              MobAreaFacesLeft(mob->mob_template(), mob->facing_left()),
+          .due = now + std::chrono::milliseconds(report.delay_ms)};
+}
+
+void Field::UpdatePendingMobAreaAttacks(const FieldClock::time_point now) {
+  if (pending_mob_area_attack_count_ == 0) {
+    return;
+  }
+  std::array<PendingMobAreaAttack, constants::kMaxPendingMobAreaAttacks> due{};
+  size_t due_count = 0;
+  size_t kept = 0;
+  for (const PendingMobAreaAttack& pending :
+       std::span(pending_mob_area_attacks_)
+           .first(pending_mob_area_attack_count_)) {
+    if (pending.due <= now) {
+      due[due_count++] = pending;
+    } else {
+      pending_mob_area_attacks_[kept++] = pending;
+    }
+  }
+  pending_mob_area_attack_count_ = kept;
+  for (const PendingMobAreaAttack& pending : std::span(due).first(due_count)) {
+    CreateReportedMobArea(pending, now);
+  }
+}
+
+void Field::ForgetMobAreaAttacks(const ObjectId mob_id) {
+  const auto forgotten =
+      std::ranges::remove_if(std::span(pending_mob_area_attacks_)
+                                 .first(pending_mob_area_attack_count_),
+                             [mob_id](const PendingMobAreaAttack& pending) {
+                               return pending.mob_id == mob_id;
+                             });
+  pending_mob_area_attack_count_ -= forgotten.size();
+}
+
+void Field::CreateReportedMobArea(const PendingMobAreaAttack& pending,
+                                  const FieldClock::time_point now) {
+  const mob::Mob* mob = mob_pool_.Find(pending.mob_id);
+  const wz::MobSkillLevelData* data =
+      wz::SkillInfo::Get().GetMobSkillLevelData(pending.skill, pending.level);
+  if (mob == nullptr || mob->dead() || data == nullptr) {
+    return;
+  }
+  if (affected_area_pool_.mob_area_count() >= kMaxMobAffectedAreas) {
+    NoteMobAreaAttackRefusal(pending.mob_id, "the field's mob areas are full");
+    return;
+  }
+  if (affected_area_pool_.CreateMobSkillArea(
+          pending.mob_id, pending.skill, pending.level, *data, pending.at,
+          pending.facing_left, now, user_pool_) == nullptr) {
+    NoteMobAreaAttackRefusal(pending.mob_id, "the area was refused");
+  }
+}
+
+void Field::NoteMobAreaAttackRefusal(const ObjectId mob_id,
+                                     const std::string_view reason) {
+  if (mob_area_attack_refusal_logged_) {
+    return;
+  }
+  mob_area_attack_refusal_logged_ = true;
+  util::LogWarn(
+      "[Field {}] mob {} reported area dropped: {} (logged once per field)",
+      field_id(), mob_id, reason);
+}
+
+void Field::UpdateUserBombs(const FieldClock::time_point now) {
+  std::array<uint32_t, kMaxUserBombBearersPerTick> bearers{};
+  size_t bearer_count = 0;
+  for (const user::User* user : user_pool_.users()) {
+    if (bearer_count == bearers.size()) {
+      break;
+    }
+    if (const std::optional<user::UserBombState>& bomb = user->user_bomb();
+        bomb.has_value() && now >= bomb->explode_at) {
+      bearers[bearer_count++] = user->character_id();
+    }
+  }
+  for (const uint32_t bearer_id : std::span(bearers).first(bearer_count)) {
+    ExplodeUserBomb(bearer_id, now);
+  }
+}
+
+void Field::ExplodeUserBomb(const uint32_t bearer_id,
+                            const FieldClock::time_point now) {
+  const MobActionScope scope(*this, now);
+  user::User* bearer = user_pool_.Find(bearer_id);
+  if (bearer == nullptr || !bearer->user_bomb().has_value()) {
+    return;
+  }
+  const user::UserBombState bomb = *bearer->user_bomb();
+  bearer->set_user_bomb(std::nullopt);
+  const int32_t skill = mob::MobSkillIdValue(mob::MobSkillId::kUserBomb);
+  const int32_t reason = mob::MobSkillReason(skill, bomb.level);
+  const stat::TemporaryStatEntry* held =
+      bearer->temporary_stats().Get(stat::CharacterTemporaryStat::kExplosion);
+  if (bearer->dead() || held == nullptr || held->reason != reason) {
+    util::LogDebug("[Field {}] {} UserBomb level {} dropped: no longer held",
+                   field_id(), bearer_id, bomb.level);
+    return;
+  }
+  const wz::MobSkillLevelData* data =
+      bomb.level >= kFirstMobSkillLevel
+          ? wz::SkillInfo::Get().GetMobSkillLevelData(skill, bomb.level)
+          : nullptr;
+  if (data == nullptr) {
+    util::LogWarn("[Field {}] {} UserBomb level {} has no data: dropped",
+                  field_id(), bearer_id, bomb.level);
+    bearer->ResetTemporaryStatByStat(stat::CharacterTemporaryStat::kExplosion);
+    return;
+  }
+  const user::FieldPosition at = bearer->position();
+  const mob::MobRect blast =
+      mob::MakeMobRect(mob::MobRect{.left = data->bomb_lt.x,
+                                    .top = data->bomb_lt.y,
+                                    .right = data->bomb_rb.x,
+                                    .bottom = data->bomb_rb.y},
+                       at.x, at.y, FieldUserFacesLeft(*bearer));
+  const int32_t blast_damage = std::max(data->x, 0);
+  std::array<net::packets::user::ExplodeVictim,
+             constants::kMaxUserExplodeTargets>
+      victims{};
+  size_t victim_count = 0;
+  for (const user::User* user : user_pool_.users()) {
+    if (victim_count == victims.size()) {
+      break;
+    }
+    if (user->dead() ||
+        !blast.Contains(user->position().x, user->position().y)) {
+      continue;
+    }
+    victims[victim_count++] = net::packets::user::ExplodeVictim{
+        .character_id = user->character_id(),
+        .damage =
+            std::min(blast_damage, user->character_data().character_stat().hp)};
+  }
+  const std::span<const net::packets::user::ExplodeVictim> hit =
+      std::span(victims).first(victim_count);
+  user_pool_.Broadcast(
+      net::packets::user::UserExplode(bearer_id, reason, at.x, at.y, hit));
+  bearer->ResetTemporaryStatByStat(stat::CharacterTemporaryStat::kExplosion);
+  for (const net::packets::user::ExplodeVictim& victim : hit) {
+    if (user::User* user = user_pool_.Find(victim.character_id);
+        user != nullptr && !user->dead() && victim.damage > 0) {
+      user->IncHp(-victim.damage);
+    }
+  }
 }
 
 bool Field::CanStartCashWeather() const {
-  return !cash_weather_ && running_encounter() == nullptr;
+  return !cash_weather_ && weather_.item_id == 0 &&
+         running_encounter() == nullptr;
 }
 
 void Field::StartCashWeather(const int32_t item_id,
@@ -4097,7 +4553,9 @@ void Field::StartCashWeather(const int32_t item_id,
       .text = FormatCashWeatherText(
           wz::StringInfo::Get().GetItemMessage(item_id), speaker, message),
       .end = now + constants::kCashWeatherDuration};
-  BlowWeather(item_id, cash_weather_->text);
+  BlowWeather(item_id, cash_weather_->text,
+              std::chrono::duration_cast<std::chrono::milliseconds>(
+                  constants::kCashWeatherDuration));
   const wz::ItemTemplate* weather = wz::ItemInfo::Get().GetItem(item_id);
   const int32_t state_item_id =
       weather != nullptr ? weather->state_change_item() : 0;
@@ -5307,8 +5765,17 @@ void Field::OnMobMove(const user::User& controller,
   }
   std::optional<MobSpeakPick> speak;
   if (allowed && attack) {
-    static_cast<void>(mob->StartDamageSharing(*attack, now));
-    speak = PickMobSpeak(mob->mob_template(), request.action >> 1, rng());
+    const bool refusal_logged = mob->IsAttackRefused(*attack, now);
+    // MobAttackGuard already ruled on a guarded mob's onlyFsm attack
+    if (guarded || AcceptsReportedMobAttack(*mob, *attack, now)) {
+      static_cast<void>(mob->StartDamageSharing(*attack, now));
+      speak = PickMobSpeak(mob->mob_template(), request.action >> 1, rng());
+    } else if (!refusal_logged) {
+      util::LogWarn(
+          "[Field {}] mob {} ({}) onlyFsm attack {} by {} refused: not forced",
+          field_id(), request.object_id, mob->template_id(), *attack,
+          controller.character_id());
+    }
   }
   std::optional<mob::MobSkillCast> cast;
   mob::MobSkillEffectMode mode = mob::MobSkillEffectMode::kWz;
@@ -5568,6 +6035,12 @@ mob::MobSkillEffectResult Field::OnMobSkill(const ObjectId mob_id,
   }
   const std::span<const mob::MobTemporaryStatEntry> set =
       std::span(entries).first(plan.stat_count);
+  if (plan.family == mob::MobSkillFamily::kMobStat && plan.stat_target != 0) {
+    if (SetMobTemporaryStat(plan.stat_target, set, now)) {
+      count_mob();
+    }
+    return result;
+  }
   for (const mob::MobSkillPlanTarget& target : plan.mob_list()) {
     if (SetMobTemporaryStat(target.mob_id, set, now)) {
       count_mob();
@@ -5792,7 +6265,10 @@ mob::MobSkillTargets Field::FindMobSkillTargets(
     const mob::Mob& caster, const mob::MobSkillCast& cast,
     const wz::MobSkillLevelData& data) const {
   mob::MobSkillTargets targets;
-  targets.summoned_alive = mob_pool_.CountSummoned(caster.object_id());
+  targets.summoned_alive =
+      mob::CountsOnlyOwnSummons(data)
+          ? mob_pool_.CountSummoned(caster.object_id(), data.summons)
+          : mob_pool_.CountSummoned(caster.object_id());
   targets.mobs[targets.mob_count++] =
       mob::MobSkillTargetMob{.mob_id = caster.object_id(), .caster = true};
   const mob::MobRect rect =
@@ -6062,8 +6538,8 @@ void Field::ApplyMobAction(const mob::MobAction& action,
     return;
   }
   if (const auto* heal = std::get_if<mob::HealMobAction>(&action.body)) {
-    if (heal->amount <= 0 ||
-        HealMob(heal->target, heal->amount, 0, 0, now) < 0) {
+    if (heal->amount <= 0 || HealMob(heal->target, heal->amount, heal->skill,
+                                     heal->level, now) < 0) {
       refuse("HealMob", heal->target);
     }
     return;

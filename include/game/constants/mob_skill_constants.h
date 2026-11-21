@@ -107,6 +107,15 @@ inline constexpr int32_t kMaxVampDeathGaugeMillis =
 inline constexpr size_t kMaxExchangeSleepersPerTick = 16;
 inline constexpr size_t kMaxBuffStageMobsPerDeath = 32;
 inline constexpr int32_t kOnekillScreenDamageX = 999999;
+inline constexpr size_t kMaxUserExplodeTargets = 32;
+inline constexpr std::chrono::milliseconds kDarkTornadoTickMinInterval{900};
+inline constexpr std::chrono::milliseconds kForcedMobAttackWindow{3000};
+inline constexpr int32_t kAreaAttackSlackPx = 50;
+inline constexpr std::chrono::milliseconds kAreaAttackSlack{500};
+inline constexpr size_t kMaxPendingMobAreaAttacks = 64;
+inline constexpr uint32_t kSmartMobNoticeDefaultType = 0;
+inline constexpr uint32_t kSmartMobNoticeShowNow = 0;
+inline constexpr uint32_t kUnknownSmartMobNoticeUnused = 0;
 
 }  // namespace lonems::game::constants
 

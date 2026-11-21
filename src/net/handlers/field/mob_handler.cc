@@ -226,4 +226,34 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobAfterDeadRequest) {
   server.field_manager().RunPendingWarps(now);
 }
 
+// The controller reports each area cell before the attack's CP 641
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobAreaAttackDisease) {
+  game::field::Field* field = client.field();
+  if (field == nullptr) {
+    return;
+  }
+  const uint32_t mob_id = packet.Decode4();
+  const uint32_t attack_index = packet.Decode4();
+  const auto x = static_cast<int32_t>(packet.Decode4());
+  const auto y = static_cast<int32_t>(packet.Decode4());
+  const uint32_t delay_ms = packet.Decode4();
+  if (packet.failed() || packet.remaining() != 0 ||
+      !std::in_range<int32_t>(attack_index) ||
+      !std::in_range<int32_t>(delay_ms)) {
+    return;
+  }
+  const game::field::MobAreaAttackReport report{
+      .mob_id = mob_id,
+      .attack_index = static_cast<int32_t>(attack_index),
+      .x = x,
+      .y = y,
+      .delay_ms = static_cast<int32_t>(delay_ms)};
+  if (std::as_const(*field).OnMobAreaAttackDisease(
+          client, report.mob_id, report.attack_index, report.x, report.y,
+          report.delay_ms)) {
+    return;
+  }
+  field->OnMobAreaAttackDisease(client, report, game::field::FieldClock::now());
+}
+
 }  // namespace lonems::server

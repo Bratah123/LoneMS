@@ -292,6 +292,41 @@ OwnDie1 LoadOwnDie1(const WzProperty mob_root, const int32_t template_id,
           .duration = GetActionDuration(mob_root, die1)};
 }
 
+void OverlayMobAttackNodeInt(int32_t& value, const WzProperty node,
+                             const std::string_view key) {
+  if (const WzProperty found = node[key]; found.valid()) {
+    value = std::max(found.GetInt(0), 0);
+  }
+}
+
+void LoadMobAttackNodeInfo(MobAttackInfo& attack, const WzProperty node) {
+  if (!node.valid()) {
+    return;
+  }
+  OverlayMobAttackNodeInt(attack.only_fsm, node, "onlyFsm");
+  OverlayMobAttackNodeInt(attack.attack_after, node, "attackAfter");
+  OverlayMobAttackNodeInt(attack.effect_after, node, "effectAfter");
+  OverlayMobAttackNodeInt(attack.attack_count, node, "attackCount");
+  OverlayMobAttackNodeInt(attack.rand_delay_attack, node, "randDelayAttack");
+  const WzProperty range = node["range"];
+  if (!range.valid()) {
+    return;
+  }
+  OverlayMobAttackNodeInt(attack.attack_count, range, "attackCount");
+  OverlayMobAttackNodeInt(attack.range.area_count, range, "areaCount");
+  attack.range.start = range.GetInt("start", 0);
+  const WzProperty lt = range["lt"];
+  const WzProperty rb = range["rb"];
+  if (lt.valid() && rb.valid()) {
+    const WzVector top_left = lt.GetVector();
+    const WzVector bottom_right = rb.GetVector();
+    attack.range.left = top_left.x;
+    attack.range.top = top_left.y;
+    attack.range.right = bottom_right.x;
+    attack.range.bottom = bottom_right.y;
+  }
+}
+
 // GetVariantLinkData 0xAFB400 takes the action from the image, else the link
 bool HasMobAction(const WzProperty image, const WzProperty link_image,
                   const std::string_view action) {
@@ -444,8 +479,10 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
         CollectAdded(info.ids_, mob_info["damagedBySelectedSkill"], add_id);
     range.ban_maps = CollectAdded(
         info.ban_maps_, mob_info["ban"]["banMap"], [&](WzProperty e) {
-          info.ban_maps_.push_back({.field = e.GetInt("field", 0),
-                                    .portal = e["portal"].GetString()});
+          info.ban_maps_.push_back(
+              {.field = e.GetInt("field", 0),
+               .portal = e["portal"].GetString(),
+               .instance_field = e.GetInt("instanceField", 0)});
         });
     range.mob_zones = CollectMobZones(info.mob_zones_, mob_info["mobZone"]);
     if (mob.boss_ != 0) {
@@ -548,6 +585,30 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
   info.speaks_.shrink_to_fit();
   for (size_t i = 0; i < info.mobs_.size(); ++i) {
     info.mobs_[i].speaks_ = Slice(info.speaks_, speak_ranges[i]);
+  }
+  const auto find_attack_node_info = [&info](const MobTemplate& mob,
+                                             const size_t index) {
+    const std::string name = std::format("attack{}", index + 1);
+    const MobTemplate* image = &mob;
+    for (int32_t hop = 0; hop <= kMaxLinkHops && image != nullptr; ++hop) {
+      if (const WzProperty node = image->property_[name].ResolveUol()["info"];
+          node.valid()) {
+        return node;
+      }
+      image = info.GetMobTemplate(image->link_);
+    }
+    return WzProperty{};
+  };
+  for (const MobTemplate& mob : info.mobs_) {
+    if (mob.attacks_.empty()) {
+      continue;
+    }
+    const auto first =
+        static_cast<size_t>(mob.attacks_.data() - info.attacks_.data());
+    for (size_t index = 0; index < mob.attacks_.size(); ++index) {
+      LoadMobAttackNodeInfo(info.attacks_[first + index],
+                            find_attack_node_info(mob, index));
+    }
   }
   const auto skill_action_duration = [&info, &mob_wz](
                                          const MobTemplate& mob,

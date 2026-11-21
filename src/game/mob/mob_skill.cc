@@ -44,8 +44,9 @@ constexpr int32_t kMaxWireMobSkillValue = 0xFF;
 constexpr uint32_t kTargetInfoByteMask = 0xFF;
 constexpr uint32_t kTargetInfoLevelShift = 8;
 
-// 146 targetMobType 1 is the caster and 0 is unset. 2 targets its summoner
+constexpr int32_t kTargetMobTypeUnset = 0;
 constexpr int32_t kTargetMobTypeSelf = 1;
+constexpr int32_t kTargetMobTypeSummoner = 2;
 
 struct SkillStat {
   MobSkillId skill;
@@ -115,6 +116,7 @@ constexpr std::array kUserDiseaseSkills{
     MobSkillId::kCapDebuffBlue,
     MobSkillId::kVenomSnake,
     MobSkillId::kDazzle,
+    MobSkillId::kDarkTornado,
 };
 
 constexpr std::array kCounterSkills{
@@ -208,6 +210,12 @@ constexpr std::array kDiseaseStats{
                 .value = DiseaseValue::kOne},
     DiseaseStat{.skill = MobSkillId::kUserMorph,
                 .stat = Cts::kMorph,
+                .value = DiseaseValue::kX},
+    DiseaseStat{.skill = MobSkillId::kUserBomb,
+                .stat = Cts::kExplosion,
+                .value = DiseaseValue::kOne},
+    DiseaseStat{.skill = MobSkillId::kDarkTornado,
+                .stat = Cts::kDarkTornado,
                 .value = DiseaseValue::kX},
     DiseaseStat{.skill = MobSkillId::kDeathMark,
                 .stat = Cts::kDeathMark,
@@ -314,9 +322,8 @@ struct MissingMobSkillLevel {
 
 [[nodiscard]] int32_t GetVampDeathGaugeMillis(
     const wz::MobSkillLevelData& data) {
-  return static_cast<int32_t>(
-      std::clamp<int64_t>(GetVampDeathTimeMillis(data), 0,
-                          constants::kMaxVampDeathGaugeMillis));
+  return static_cast<int32_t>(std::clamp<int64_t>(
+      GetVampDeathTimeMillis(data), 0, constants::kMaxVampDeathGaugeMillis));
 }
 
 [[nodiscard]] bool IsCasterBoundDiseaseLevelUsable(
@@ -358,6 +365,15 @@ struct MissingMobSkillLevel {
   return std::chrono::milliseconds(std::max(millis, 0));
 }
 
+[[nodiscard]] MobStatClock::time_point MobSkillSlotReadyAt(
+    const wz::MobSkillLevelData& data, const MobStatClock::time_point from) {
+  return from + Seconds(data.GetInterval()) - constants::kMobSkillCastSlack;
+}
+
+[[nodiscard]] bool StartsOnCooldownAtSpawn(const int32_t skill) {
+  return skill == MobSkillIdValue(MobSkillId::kBanMap);
+}
+
 [[nodiscard]] MobRect SkillRect(const wz::MobSkillLevelData& data) {
   return MobRect{.left = data.lt.x,
                  .top = data.lt.y,
@@ -378,16 +394,16 @@ struct MissingMobSkillLevel {
                                                     const int32_t caster_x,
                                                     const int32_t except_range,
                                                     util::Rng* rng) {
-  const MobRect left_band{.left = rect.left,
-                          .top = rect.top,
-                          .right = std::min(rect.right,
-                                            caster_x - except_range - 1),
-                          .bottom = rect.bottom};
-  const MobRect right_band{.left = std::max(rect.left,
-                                            caster_x + except_range + 1),
-                           .top = rect.top,
-                           .right = rect.right,
-                           .bottom = rect.bottom};
+  const MobRect left_band{
+      .left = rect.left,
+      .top = rect.top,
+      .right = std::min(rect.right, caster_x - except_range - 1),
+      .bottom = rect.bottom};
+  const MobRect right_band{
+      .left = std::max(rect.left, caster_x + except_range + 1),
+      .top = rect.top,
+      .right = rect.right,
+      .bottom = rect.bottom};
   const bool left_open = left_band.left <= left_band.right;
   const bool right_open = right_band.left <= right_band.right;
   if (!left_open && !right_open) {
@@ -401,6 +417,57 @@ struct MissingMobSkillLevel {
   return rng != nullptr && band.left < band.right
              ? rng->NextInt(band.left, band.right)
              : band.left;
+}
+
+[[nodiscard]] bool TargetsMobSummoner(const int32_t skill,
+                                      const wz::MobSkillLevelData& data) {
+  return skill == MobSkillIdValue(MobSkillId::kInvincible) &&
+         data.target_mob_type == kTargetMobTypeSummoner;
+}
+
+[[nodiscard]] bool HasLiveSummonerInReach(const Mob& mob,
+                                          const MobBehaviorContext& context,
+                                          const wz::MobSkillLevelData& data) {
+  if (mob.summoner() == 0) {
+    return false;
+  }
+  const std::optional<MobView> summoner = context.GetMob(mob.summoner());
+  return summoner.has_value() && summoner->alive &&
+         MakeMobSkillRect(data, mob.x(), mob.y(), mob.facing_left())
+             .Contains(summoner->x, summoner->y);
+}
+
+[[nodiscard]] size_t GetMobSummonCastSize(const wz::MobSkillLevelData& data) {
+  const size_t listed = data.summon_group_count > 0 ? 1 : data.summons.size();
+  return std::min(listed, constants::kMaxMobSkillPlanSummons);
+}
+
+[[nodiscard]] int32_t PickMobSummonGroupMember(
+    const wz::MobSkillLevelData& data, const size_t cast_number) {
+  const size_t group_count =
+      std::min(data.summon_group_count, data.summon_groups.size());
+  if (group_count == 0 || data.summon_groups[0].empty()) {
+    return 0;
+  }
+  const size_t cycle = data.summon_groups[0].size();
+  const std::span<const int32_t> group =
+      data.summon_groups[(cast_number / cycle) % group_count];
+  if (group.empty()) {
+    return 0;
+  }
+  return group[(cast_number % cycle) % group.size()];
+}
+
+[[nodiscard]] size_t GetMobSummonGroupMemberCount(
+    const wz::MobSkillLevelData& data) {
+  const size_t group_count =
+      std::min(data.summon_group_count, data.summon_groups.size());
+  size_t members = 0;
+  for (const std::span<const int32_t> group :
+       std::span(data.summon_groups).first(group_count)) {
+    members += group.size();
+  }
+  return members;
 }
 
 // One usable slot of the WZ picker, ranked by doFirst then priority
@@ -479,9 +546,24 @@ struct Candidate {
   }
   const MobSkillFamily family = GetMobSkillFamily(entry.skill);
   const bool once_spent = data.summon_once != 0 && state.used_once(index);
-  if (family == MobSkillFamily::kSummon &&
-      (once_spent || std::cmp_greater_equal(context.CountSummoned(),
-                                            GetMobSummonLimit(data)))) {
+  if (family == MobSkillFamily::kSummon) {
+    const bool group_pass_done =
+        data.summon_group_count > 0 &&
+        std::cmp_greater_equal(state.uses(index),
+                               GetMobSummonGroupMemberCount(data));
+    const size_t counted = CountsOnlyOwnSummons(data)
+                               ? context.CountSummoned(data.summons)
+                               : context.CountSummoned();
+    const int64_t room =
+        int64_t{GetMobSummonLimit(data)} - static_cast<int64_t>(counted);
+    if (once_spent || group_pass_done || room <= 0 ||
+        (data.summon_once != 0 &&
+         std::cmp_less(room, GetMobSummonCastSize(data)))) {
+      return false;
+    }
+  }
+  if (TargetsMobSummoner(entry.skill, data) &&
+      !HasLiveSummonerInReach(mob, context, data)) {
     return false;
   }
   if (family == MobSkillFamily::kScreenDamage && once_spent) {
@@ -629,7 +711,7 @@ bool IsMobSkillLevelUsable(const int32_t skill,
     return data.property["fieldScript"].GetInt(0) == 0;
   }
   if (family == MobSkillFamily::kSummon) {
-    return !data.summons.empty();
+    return !data.summons.empty() || data.summon_group_count > 0;
   }
   if (family == MobSkillFamily::kTeleport) {
     return IsMobTeleportLevelUsable(data);
@@ -644,8 +726,9 @@ bool IsMobSkillLevelUsable(const int32_t skill,
     return IsScreenDamageLevelUsable(data);
   }
   return skill != MobSkillIdValue(MobSkillId::kInvincible) ||
-         data.target_mob_type == 0 ||
-         data.target_mob_type == kTargetMobTypeSelf;
+         data.target_mob_type == kTargetMobTypeUnset ||
+         data.target_mob_type == kTargetMobTypeSelf ||
+         data.target_mob_type == kTargetMobTypeSummoner;
 }
 
 int32_t GetMobSummonLimit(const wz::MobSkillLevelData& data) {
@@ -654,6 +737,14 @@ int32_t GetMobSummonLimit(const wz::MobSkillLevelData& data) {
 
 int32_t GetMobSummonEffect(const wz::MobSkillLevelData& data) {
   return data.property["summonEffect"].GetInt(kNoSummonEffect);
+}
+
+bool CountsOnlyOwnSummons(const wz::MobSkillLevelData& data) {
+  return data.summon_once != 0;
+}
+
+bool GetMobSkillTargetAggro(const wz::MobSkillLevelData& data) {
+  return data.property["targetAggro"].GetInt(0) != 0;
 }
 
 size_t GetMobConsumeLimit(const wz::MobSkillLevelData& data) {
@@ -847,21 +938,37 @@ bool RollMobSkillProp(const wz::MobSkillLevelData& data, util::Rng* rng) {
 
 size_t SelectMobSkillUsers(const std::span<const MobSkillTargetUser> users,
                            const size_t limit, const bool random,
-                           util::Rng* rng, MobSkillUserIds& out) {
+                           util::Rng* rng, MobSkillUserIds& out,
+                           const uint32_t aggro_first) {
   std::array<MobSkillTargetUser, constants::kMaxMobSkillUserTargets> pool{};
   const size_t count = std::min(users.size(), pool.size());
   std::copy_n(users.begin(), count, pool.begin());
   const size_t picked = std::min({limit, count, out.size()});
-  const std::span<MobSkillTargetUser> candidates = std::span(pool).first(count);
+  if (picked == 0) {
+    return 0;
+  }
+  const std::span<MobSkillTargetUser> filled = std::span(pool).first(count);
+  size_t first_free = 0;
+  if (aggro_first != 0) {
+    const auto aggro = std::ranges::find(filled, aggro_first,
+                                         &MobSkillTargetUser::character_id);
+    if (aggro != filled.end()) {
+      std::iter_swap(filled.begin(), aggro);
+      first_free = 1;
+    }
+  }
+  const std::span<MobSkillTargetUser> candidates = filled.subspan(first_free);
+  const size_t rest = picked - first_free;
   if (random && rng != nullptr) {
-    for (size_t index = 0; index < picked; ++index) {
-      const auto swap_with = static_cast<size_t>(rng->NextInt(
-          static_cast<int32_t>(index), static_cast<int32_t>(count) - 1));
+    for (size_t index = 0; index < rest; ++index) {
+      const auto swap_with = static_cast<size_t>(
+          rng->NextInt(static_cast<int32_t>(index),
+                       static_cast<int32_t>(candidates.size()) - 1));
       std::swap(candidates[index], candidates[swap_with]);
     }
   } else {
     std::ranges::partial_sort(
-        candidates, candidates.begin() + static_cast<std::ptrdiff_t>(picked),
+        candidates, candidates.begin() + static_cast<std::ptrdiff_t>(rest),
         [](const MobSkillTargetUser& left, const MobSkillTargetUser& right) {
           return left.distance != right.distance
                      ? left.distance < right.distance
@@ -869,7 +976,7 @@ size_t SelectMobSkillUsers(const std::span<const MobSkillTargetUser> users,
         });
   }
   for (size_t index = 0; index < picked; ++index) {
-    out[index] = candidates[index].character_id;
+    out[index] = filled[index].character_id;
   }
   return picked;
 }
@@ -979,8 +1086,7 @@ void MobSkillState::OnCast(const MobSkillSlot& slot,
   if (index >= constants::kMaxMobSkillSlots) {
     return;
   }
-  next_use_[index] =
-      now + Seconds(data.GetInterval()) - constants::kMobSkillCastSlack;
+  next_use_[index] = MobSkillSlotReadyAt(data, now);
   forbid_until_ = std::max(forbid_until_, now + Millis(entry.skill_forbid));
   after_delay_until_ =
       std::max(after_delay_until_, now + Millis(entry.after_delay));
@@ -991,6 +1097,23 @@ void MobSkillState::OnCast(const MobSkillSlot& slot,
     used_once_.set(index);
   }
   pending_.reset();
+}
+
+void MobSkillState::StartSpawnCooldowns(
+    const std::span<const wz::MobSkillInfo> skills,
+    const MobStatClock::time_point spawned) {
+  const size_t count = std::min(skills.size(), constants::kMaxMobSkillSlots);
+  for (size_t index = 0; index < count; ++index) {
+    const wz::MobSkillInfo& entry = skills[index];
+    if (!StartsOnCooldownAtSpawn(entry.skill)) {
+      continue;
+    }
+    const wz::MobSkillLevelData* data =
+        wz::SkillInfo::Get().GetMobSkillLevelData(entry.skill, entry.level);
+    if (data != nullptr) {
+      next_use_[index] = MobSkillSlotReadyAt(*data, spawned);
+    }
+  }
 }
 
 std::optional<MobSkillCommand> WzPickNextSkill(
@@ -1119,13 +1242,24 @@ MobSkillPlan PlanMobSkill(const Mob& caster, const MobSkillCast& cast,
                        caster.temporary_flags().Test(MobStatFlag::kMImmune))) {
         return plan;
       }
-      // prop is the chance the status lands on the caster, 146 only has one
       if (data->prop > 0 &&
           (rng == nullptr ||
            rng->NextInt(0, util::kPercent32 - 1) >= data->prop)) {
         return plan;
       }
-      add_target(caster.object_id(), 0);
+      if (!TargetsMobSummoner(cast.slot.skill, *data)) {
+        add_target(caster.object_id(), 0);
+        break;
+      }
+      const std::span<const MobSkillTargetMob> in_reach = targets.mob_list();
+      const auto summoner = std::ranges::find(in_reach, caster.summoner(),
+                                              &MobSkillTargetMob::mob_id);
+      if (caster.summoner() == 0 || summoner == in_reach.end() ||
+          summoner->caster) {
+        return plan;
+      }
+      plan.stat_target = caster.summoner();
+      add_target(caster.summoner(), 0);
       break;
     }
     case MobSkillFamily::kMobStatArea:
@@ -1144,12 +1278,14 @@ MobSkillPlan PlanMobSkill(const Mob& caster, const MobSkillCast& cast,
     case MobSkillFamily::kUserDisease:
     case MobSkillFamily::kDispel:
     case MobSkillFamily::kBanMap: {
-      // count (KMST nTargetUserCount) caps the users, nearest or at random
       const size_t limit = data->count > 0 ? static_cast<size_t>(data->count)
                                            : constants::kMaxMobDiseaseTargets;
+      const uint32_t aggro_first =
+          GetMobSkillTargetAggro(*data) ? caster.controller() : 0;
       MobSkillUserIds selected{};
-      const size_t picked = SelectMobSkillUsers(
-          targets.user_list(), limit, data->random_target != 0, rng, selected);
+      const size_t picked = SelectMobSkillUsers(targets.user_list(), limit,
+                                                data->random_target != 0, rng,
+                                                selected, aggro_first);
       for (size_t index = 0; index < picked; ++index) {
         // A disease rolls prop with the resist where it lands on the user
         if (plan.family == MobSkillFamily::kUserDisease ||
@@ -1166,7 +1302,6 @@ MobSkillPlan PlanMobSkill(const Mob& caster, const MobSkillCast& cast,
       add_target(caster.object_id(), 0);
       break;
     case MobSkillFamily::kSummon: {
-      // limit counts the caster's live summons, a cast only fills the room
       const int64_t room = int64_t{GetMobSummonLimit(*data)} -
                            static_cast<int64_t>(targets.summoned_alive);
       const MobRect rect = MakeMobSkillRect(*data, cast.x, cast.y, cast.left);
@@ -1174,10 +1309,10 @@ MobSkillPlan PlanMobSkill(const Mob& caster, const MobSkillCast& cast,
       plan.summon_effect = GetMobSummonEffect(*data);
       plan.link_hp = data->link_hp != 0;
       plan.exchange_attack = data->exchange_attack != 0;
-      for (const int32_t template_id : data->summons) {
+      const auto add_summon = [&](const int32_t template_id) {
         if (std::cmp_greater_equal(plan.summon_count, room) ||
             plan.summon_count == plan.summons.size()) {
-          break;
+          return false;
         }
         const int32_t x =
             except_range > 0
@@ -1188,6 +1323,24 @@ MobSkillPlan PlanMobSkill(const Mob& caster, const MobSkillCast& cast,
                                .x = x,
                                .y = cast.y,
                                .fallback_x = (2 * cast.x) - x};
+        return true;
+      };
+      if (data->summon_group_count > 0) {
+        const uint16_t uses = cast.slot.index < constants::kMaxMobSkillSlots
+                                  ? caster.skill_state().uses(cast.slot.index)
+                                  : 0;
+        const size_t cast_number = uses > 0 ? size_t{uses} - 1 : 0;
+        if (const int32_t template_id =
+                PickMobSummonGroupMember(*data, cast_number);
+            template_id != 0) {
+          static_cast<void>(add_summon(template_id));
+        }
+        return plan;
+      }
+      for (const int32_t template_id : data->summons) {
+        if (!add_summon(template_id)) {
+          break;
+        }
       }
       return plan;
     }
@@ -1227,8 +1380,8 @@ MobSkillPlan PlanMobSkill(const Mob& caster, const MobSkillCast& cast,
 namespace {
 
 void LogRefusedVampDeathLevels() {
-  const wz::MobSkillEntry* vamp_death = wz::SkillInfo::Get().GetMobSkill(
-      MobSkillIdValue(MobSkillId::kVampDeath));
+  const wz::MobSkillEntry* vamp_death =
+      wz::SkillInfo::Get().GetMobSkill(MobSkillIdValue(MobSkillId::kVampDeath));
   if (vamp_death == nullptr) {
     return;
   }
@@ -1238,13 +1391,12 @@ void LogRefusedVampDeathLevels() {
       util::LogWarn(
           "[MobSkill] VampDeath level {} refused: time {} s is past the {} ms "
           "a remote client's u16 gauge holds",
-          index + 1, levels[index].time,
-          constants::kMaxVampDeathGaugeMillis);
+          index + 1, levels[index].time, constants::kMaxVampDeathGaugeMillis);
     }
   }
 }
 
-}
+}  // namespace
 
 void LogMobSkillCoverage(const wz::MobInfo& mobs) {
   LogRefusedVampDeathLevels();

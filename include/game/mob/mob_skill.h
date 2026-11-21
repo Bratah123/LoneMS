@@ -334,6 +334,8 @@ class MobSkillState {
   // The stamp of an accepted cast: cooldown, forbid, after delay, use count
   void OnCast(const MobSkillSlot& slot, const wz::MobSkillInfo& entry,
               const wz::MobSkillLevelData& data, MobStatClock::time_point now);
+  void StartSpawnCooldowns(std::span<const wz::MobSkillInfo> skills,
+                           MobStatClock::time_point spawned);
 
  private:
   std::array<MobStatClock::time_point, constants::kMaxMobSkillSlots>
@@ -387,10 +389,9 @@ struct MobSkillTargets {
 using MobSkillUserIds =
     std::array<uint32_t, constants::kMaxMobSkillUserTargets>;
 
-// At most limit users, the nearest first, or at random when random is set
 size_t SelectMobSkillUsers(std::span<const MobSkillTargetUser> users,
                            size_t limit, bool random, util::Rng* rng,
-                           MobSkillUserIds& out);
+                           MobSkillUserIds& out, uint32_t aggro_first = 0);
 
 // PCounter / MCounter extra 0 is w, the spread GetCounterDamage 0xD08860 rolls
 inline constexpr size_t kCounterSpreadExtra = 0;
@@ -431,6 +432,8 @@ inline constexpr int32_t kNoSummonEffect = -1;
 [[nodiscard]] int32_t GetMobSummonLimit(const wz::MobSkillLevelData& data);
 // MobSkill.img summonEffect, kNoSummonEffect when the level has none
 [[nodiscard]] int32_t GetMobSummonEffect(const wz::MobSkillLevelData& data);
+[[nodiscard]] bool GetMobSkillTargetAggro(const wz::MobSkillLevelData& data);
+[[nodiscard]] bool CountsOnlyOwnSummons(const wz::MobSkillLevelData& data);
 
 inline constexpr int32_t kUnknownMobConsumeY = 10;
 inline constexpr size_t kMaxMobConsumeTargets = 32;
@@ -453,6 +456,7 @@ struct MobSkillPlan {
   // 201 linkHP: each summon passes its damage to the caster
   bool link_hp = false;
   bool exchange_attack = false;
+  uint32_t stat_target = 0;
 
   [[nodiscard]] std::span<const MobSkillPlanSummon> summon_list() const {
     return std::span(summons).first(summon_count);

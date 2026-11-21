@@ -318,4 +318,17 @@ OutPacket MobDamageShareInfoToRemote(const uint32_t object_id,
   return packet;
 }
 
+OutPacket MobNextAttack(const uint32_t object_id, const int32_t attack_index) {
+  OutPacket packet(opcode::Server::kMobNextAttack);
+  packet.Encode4(object_id);
+  packet.Encode4(static_cast<uint32_t>(attack_index + 1));
+  return packet;
+}
+
+OutPacket MobForcedAction(const uint32_t object_id) {
+  OutPacket packet(opcode::Server::kMobForcedAction);
+  packet.Encode4(object_id);
+  return packet;
+}
+
 }  // namespace lonems::net::packets::mob_pool
