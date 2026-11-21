@@ -1113,7 +1113,6 @@ LONEMS_COMMAND(
 
 namespace {
 
-// ItemOption.img legendary lines: 12% up to reqLevel 150, 13% above
 enum class EndgameOption : uint16_t {
   kStrR = 40041,
   kDexR = 40042,
@@ -1123,6 +1122,8 @@ enum class EndgameOption : uint16_t {
   kPadR = 40051,
   kMadR = 40052,
   kAllStatR = 40086,
+  kIgnoreTargetDef35 = 40291,
+  kIgnoreTargetDef40 = 40292,
   kBonusMaxHpR = 42045,
   kBonusPadR = 42051,
   kBonusMadR = 42053,
@@ -1210,16 +1211,50 @@ constexpr auto kEndgameSlots = std::to_array<EndgameSlot>({
   }
 }
 
+constexpr auto kEndgameIgnoreDefenseOptions = std::to_array<EndgameOption>(
+    {EndgameOption::kIgnoreTargetDef40, EndgameOption::kIgnoreTargetDef35});
+
+[[nodiscard]] std::optional<EndgameOption> FindEndgameIgnoreDefense(
+    const game::item::ItemSlotEquip& equip, const wz::ItemTemplate& item) {
+  const wz::OptionPart part = game::item::GetOptionPart(equip.base.item_id);
+  const int32_t level = game::item::GetPotentialLevel(equip, item);
+  for (const EndgameOption option : kEndgameIgnoreDefenseOptions) {
+    const wz::ItemOptionEntry* entry =
+        wz::ItemOptionInfo::Get().GetItemOption(std::to_underlying(option));
+    if (entry != nullptr && entry->req_level() <= level &&
+        wz::IsOptionTypeForPart(entry->option_type(), part)) {
+      return option;
+    }
+  }
+  return std::nullopt;
+}
+
 void SetEndgamePotential(game::item::ItemSlotEquip& equip,
-                         const EndgamePotential& potential) {
+                         const EndgamePotential& potential,
+                         const std::optional<EndgameOption> ignore_defense) {
+  const EndgameOption second = ignore_defense.value_or(potential.attack);
   const std::array<EndgameOption, game::item::kPotentialOptionCount> lines = {
-      potential.attack,       potential.attack,       potential.stat,
+      potential.attack,       second,                 potential.stat,
       potential.bonus_attack, potential.bonus_attack, potential.bonus_stat};
   for (size_t line = 0; line < lines.size(); ++line) {
     equip.option.options[line] = std::to_underlying(lines[line]);
   }
   RevealPotentialLines(equip, false);
   RevealPotentialLines(equip, true);
+}
+
+[[nodiscard]] uint8_t GetEndgameStarForce(
+    const game::item::ItemSlotEquip& equip, const wz::ItemTemplate& item) {
+  game::item::ItemSlotEquip unstarred = equip;
+  unstarred.item.ruc = 0;
+  unstarred.option.chuc = 0;
+  const int32_t type = game::item::GetHyperUpgradeType(0, item);
+  if (game::item::CheckHyperUpgrade(
+          type, {.equip = unstarred, .equip_item = item})) {
+    return 0;
+  }
+  return std::min(game::item::GetHyperUpgradeCapacity(unstarred, item),
+                  game::constants::kMaxHyperUpgrade);
 }
 
 // One ATT or M.ATT ranks as this many stat points
@@ -1310,7 +1345,9 @@ constexpr auto kEndgameScanSlots = std::to_array<EndgameScanSlot>({
 }  // namespace
 
 LONEMS_COMMAND("endgame", kTester, "",
-               "Gives you end-game gear of your job with legendary lines.") {
+               "Gives you end-game gear of your job at up to 15 stars with "
+               "legendary lines, ignore defense on weapon, secondary and "
+               "emblem.") {
   user::User& user = context.user();
   const game::character::CharacterStat& stat =
       user.character_data().character_stat();
@@ -1426,8 +1463,7 @@ LONEMS_COMMAND("endgame", kTester, "",
       .inventory(game::inventory::InventoryType::kEquip)
       .ForEachItem([&](const game::inventory::InventoryItem& item) {
         const auto* equip = std::get_if<game::item::ItemSlotEquip>(&item.item);
-        if (equip == nullptr ||
-            game::item::IsNoPotentialBodyPart(equip->base.item_id)) {
+        if (equip == nullptr) {
           return;
         }
         const bool new_item =
@@ -1441,12 +1477,49 @@ LONEMS_COMMAND("endgame", kTester, "",
       });
   const EndgamePotential potential = GetEndgamePotential(job);
   size_t rolled = 0;
+  size_t full_stars = 0;
+  size_t ignore_defense_lines = 0;
+  std::string capped;
   for (auto& [position, equip] : given) {
-    SetEndgamePotential(equip, potential);
-    rolled += user.ReplaceEquip(position, equip) ? 1 : 0;
+    const wz::ItemTemplate* item =
+        wz::ItemInfo::Get().GetItem(equip.base.item_id);
+    if (item == nullptr) {
+      continue;
+    }
+    const bool potential_part =
+        !game::item::IsNoPotentialBodyPart(equip.base.item_id);
+    std::optional<EndgameOption> ignore_defense;
+    if (potential_part) {
+      ignore_defense = FindEndgameIgnoreDefense(equip, *item);
+      SetEndgamePotential(equip, potential, ignore_defense);
+    }
+    const uint8_t stars = GetEndgameStarForce(equip, *item);
+    if (stars > 0) {
+      equip.option.chuc = stars;
+      equip.item.item_state |= game::item::kHyperUpgradeItemState;
+    }
+    if (!user.ReplaceEquip(position, equip)) {
+      continue;
+    }
+    if (stars < game::constants::kMaxHyperUpgrade) {
+      capped += std::format("{}{} ({})", capped.empty() ? "" : ", ",
+                            equip.base.item_id, stars);
+    }
+    rolled += potential_part ? 1 : 0;
+    full_stars += stars == game::constants::kMaxHyperUpgrade ? 1 : 0;
+    ignore_defense_lines += ignore_defense ? 1 : 0;
   }
-  context.Reply("Gave {} end-game items for job {}, {} with potential.",
-                granted, job, rolled);
+  context.Reply(
+      "Gave {} end-game items for job {}, {} with potential, {} at {} stars, "
+      "{} with ignore defense.",
+      granted, job, rolled, full_stars, game::constants::kMaxHyperUpgrade,
+      ignore_defense_lines);
+  if (!capped.empty()) {
+    context.ReplyWrapped(
+        ReplyStyle::kNote,
+        std::format("Below {} stars (item cap): {}.",
+                    game::constants::kMaxHyperUpgrade, capped));
+  }
   if (!missing.empty()) {
     context.Reply(ReplyStyle::kNote, "No item for your job: {}.", missing);
   }
