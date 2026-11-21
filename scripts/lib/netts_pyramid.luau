@@ -3,6 +3,7 @@
 local nettsPyramid = {}
 
 nettsPyramid.field = {
+	partyQuestEntrance = 910002000,
 	lobby = 926010000,
 	normal = 926010100,
 	hard = 926010300,
@@ -49,6 +50,24 @@ local function giveEmeralds(instance: Instance, waves: number)
 	end
 end
 
+function nettsPyramid.partyQuest(mode: string): { [string]: any }
+	local settings = nettsPyramid.modes[mode]
+	assert(settings ~= nil, "unknown Nett's Pyramid mode")
+	return {
+		pquest = 1211,
+		entryFields = { nettsPyramid.field.lobby },
+		solo = true,
+		levelMin = settings.levelMin,
+		levelMax = settings.levelMax,
+		daily = { quest = kDailyQuest, limit = kDailyLimit },
+		mobScaling = "party",
+		rejoin = false,
+		showClock = false,
+		leaderLeave = "continue",
+	}
+end
+
+-- The event table without its partyQuest, which each event file sets itself
 function nettsPyramid.event(mode: string): { [string]: any }
 	local settings = nettsPyramid.modes[mode]
 	assert(settings ~= nil, "unknown Nett's Pyramid mode")
@@ -57,18 +76,6 @@ function nettsPyramid.event(mode: string): { [string]: any }
 		fields = { defenseField, nettsPyramid.field.exit },
 		returnField = nettsPyramid.field.lobby,
 		showClock = false,
-		partyQuest = {
-			pquest = 1211,
-			entryFields = { nettsPyramid.field.lobby },
-			solo = true,
-			levelMin = settings.levelMin,
-			levelMax = settings.levelMax,
-			daily = { quest = kDailyQuest, limit = kDailyLimit },
-			mobScaling = "party",
-			rejoin = false,
-			showClock = false,
-			leaderLeave = "continue",
-		},
 		stages = {
 			{ field = defenseField, clear = { kind = "script" } },
 			{ field = nettsPyramid.field.exit, reward = true, timeLimit = kExitRoomSeconds },

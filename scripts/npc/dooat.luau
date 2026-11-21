@@ -1,5 +1,5 @@
 --!strict
--- Duarte (2103013): Nett's Pyramid entry and Emerald exchange in the lobby, give up inside, the way out after
+-- Duarte (2103013): the way to the Pyramid from the Party Quest Entrance, entry and Emerald exchange in the lobby, give up inside, the way out after
 local nettsPyramid = require("lib/netts_pyramid")
 local partyQuest = require("lib/party_quest")
 
@@ -79,9 +79,26 @@ local function lobby()
 	end
 end
 
+local function partyQuestEntrance()
+	local choice = npc:askMenu("The Obelisk of Nett's Pyramid is under attack. Will you come and defend it?", {
+		"Take me to Nett's Pyramid",
+		"Exchange Emeralds",
+		"What is Nett's Pyramid?",
+	})
+	if choice == 0 then
+		user:warp(field.lobby)
+	elseif choice == 1 then
+		exchange()
+	elseif choice == 2 then
+		explain()
+	end
+end
+
 local fieldId = user.fieldId
 if fieldId == field.lobby then
 	lobby()
+elseif fieldId == field.partyQuestEntrance then
+	partyQuestEntrance()
 elseif fieldId == field.exit then
 	if npc:askYesNo("Well fought. Shall I take you back to the Pyramid entrance?") then
 		user:warp(field.lobby)

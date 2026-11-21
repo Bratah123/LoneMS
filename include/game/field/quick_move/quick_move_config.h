@@ -12,7 +12,6 @@ inline constexpr std::array kQuickMoveInfos = {
                   .code = QuickMoveCode::kBoat,
                   .level_min = 1,
                   .message = "Utilize various controls.",
-                  .town_only = true,
                   .script = QuickMoveScript{.name = "eunice_quick_move",
                                             .speaker_id = 9270035}},
     QuickMoveInfo{.qmi_id = 5,

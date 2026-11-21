@@ -665,9 +665,8 @@ void Field::AddUser(user::User& user, TransferTarget target,
     user.socket().SendPacket(
         net::packets::npc_pool::ImitatedNpcData(data->imitated_npcs));
   }
-  user.socket().SendPacket(
-      net::packets::field::SetQuickMoveInfo(QuickMoveInfosFor(
-          *field_template_, key().instance, util::NowUnixMillis())));
+  user.socket().SendPacket(net::packets::field::SetQuickMoveInfo(
+      QuickMoveInfosFor(key().instance, util::NowUnixMillis())));
   SendMirrorDungeonList(user, field_id());
   mob_pool_.SendEnterField(user);
   SendNewestMobHpTag(user, now);
@@ -835,8 +834,8 @@ size_t Field::CreateObstacleAtoms(
       keyed{};
   const size_t requested = std::min(atoms.size(), keyed.size());
   std::ranges::copy(atoms.first(requested), keyed.begin());
-  const size_t created = obtacle_atom_pool_.Create(
-      std::span(keyed).first(requested), now);
+  const size_t created =
+      obtacle_atom_pool_.Create(std::span(keyed).first(requested), now);
   if (created > 0) {
     user_pool_.Broadcast(net::packets::field::ObtacleAtomCreate(
         std::span(keyed).first(created)));
@@ -885,8 +884,8 @@ void Field::OnDebuffObjCollision(user::User& user, const uint32_t key,
     return;
   }
   EncounterContext context(*instance_, now);
-  encounter->OnDebuffObjCollision(context, user.character_id(), field_id(),
-                                  key, data_type);
+  encounter->OnDebuffObjCollision(context, user.character_id(), field_id(), key,
+                                  data_type);
 }
 
 bool Field::TakeHazardRefusalLog(const FieldClock::time_point now) {
@@ -2800,10 +2799,9 @@ void Field::OnUserHitByObtacleAtom(user::User& user,
     }
     return;
   }
-  const auto damage = static_cast<int32_t>(
-      std::min<int64_t>(int64_t{*damage_r} * user.basic_stat().mhp /
-                            util::kPercent,
-                        std::numeric_limits<int32_t>::max()));
+  const auto damage = static_cast<int32_t>(std::min<int64_t>(
+      int64_t{*damage_r} * user.basic_stat().mhp / util::kPercent,
+      std::numeric_limits<int32_t>::max()));
   if (damage != hit.damage && TakeHazardRefusalLog(now)) {
     util::LogWarn(
         "[Field {}] {} obstacle atom {} hit for {}, the server's is {} ({}% of "
@@ -2992,8 +2990,7 @@ bool Field::ApplyMobDisease(user::User& user, const int32_t skill,
   const std::optional<stat::TemporaryStatEntry> entry =
       mob::MakeDiseaseStat(skill, level, *data, user.temporary_stats(), now);
   if (!entry.has_value() ||
-      !MobDiseaseLands(user, skill, level, *data, entry->stat,
-                       ignore_resist)) {
+      !MobDiseaseLands(user, skill, level, *data, entry->stat, ignore_resist)) {
     return false;
   }
   user.SetTemporaryStat(std::span(&*entry, 1));
@@ -3580,8 +3577,7 @@ void Field::OnUserHitByOnekill(user::User& user, const combat::HitRequest& hit,
                                const FieldClock::time_point now) {
   const std::optional<user::PendingOnekill>& pending = user.pending_onekill();
   const int32_t max_hp = user.basic_stat().mhp;
-  if (!pending.has_value() || now > pending->deadline ||
-      hit.damage != max_hp) {
+  if (!pending.has_value() || now > pending->deadline || hit.damage != max_hp) {
     util::LogDebug(
         "[Field {}] {} one-kill hit for {} refused: token {}, max HP {}",
         field_id(), user.character_id(), hit.damage, pending.has_value(),
@@ -3594,8 +3590,7 @@ void Field::OnUserHitByOnekill(user::User& user, const combat::HitRequest& hit,
   KillUserByMobSkill(user);
   if (user.field() == this && user.TakeRemoteRelay(now, false)) {
     user_pool_.BroadcastCoalesced(
-        net::packets::user_remote::UserHit(user.character_id(), hit,
-                                           hit.damage,
+        net::packets::user_remote::UserHit(user.character_id(), hit, hit.damage,
                                            GetRemoteHitStanceSkill(user)),
         &user);
   }
@@ -3646,8 +3641,7 @@ void Field::UpdateVenomSnakes(const FieldClock::time_point now) {
     if (carrier_count == carriers.size()) {
       break;
     }
-    if (const std::optional<user::VenomSnakeState>& venom =
-            user->venom_snake();
+    if (const std::optional<user::VenomSnakeState>& venom = user->venom_snake();
         venom.has_value() && now < venom->expire && now >= venom->next_tick) {
       carriers[carrier_count++] = user->character_id();
     }
@@ -3686,12 +3680,12 @@ void Field::TickVenomSnake(const uint32_t carrier_id,
     return;
   }
   const user::FieldPosition at = carrier->position();
-  const mob::MobRect bomb = mob::MakeMobRect(
-      mob::MobRect{.left = data->bomb_lt.x,
-                   .top = data->bomb_lt.y,
-                   .right = data->bomb_rb.x,
-                   .bottom = data->bomb_rb.y},
-      at.x, at.y, FieldUserFacesLeft(*carrier));
+  const mob::MobRect bomb =
+      mob::MakeMobRect(mob::MobRect{.left = data->bomb_lt.x,
+                                    .top = data->bomb_lt.y,
+                                    .right = data->bomb_rb.x,
+                                    .bottom = data->bomb_rb.y},
+                       at.x, at.y, FieldUserFacesLeft(*carrier));
   const auto loss = static_cast<int32_t>(
       std::clamp<int64_t>(int64_t{carrier->basic_stat().mhp} *
                               std::max(data->x, 0) / util::kPercent,
@@ -3780,7 +3774,8 @@ void Field::UpdatePendingMobScreenDamages(const FieldClock::time_point now) {
     }
   }
   pending_mob_screen_damage_count_ = kept;
-  for (const PendingMobScreenDamage& pending : std::span(due).first(due_count)) {
+  for (const PendingMobScreenDamage& pending :
+       std::span(due).first(due_count)) {
     ApplyMobScreenDamage(pending, now);
   }
 }
@@ -3827,9 +3822,8 @@ void Field::ApplyMobScreenDamage(const PendingMobScreenDamage& pending,
 void Field::FlushMobScreenDamages(const FieldClock::time_point now) {
   std::array<PendingMobScreenDamage, kMaxPendingMobScreenDamages> flushed{};
   const size_t flushed_count = pending_mob_screen_damage_count_;
-  std::ranges::copy(
-      std::span(pending_mob_screen_damages_).first(flushed_count),
-      flushed.begin());
+  std::ranges::copy(std::span(pending_mob_screen_damages_).first(flushed_count),
+                    flushed.begin());
   pending_mob_screen_damage_count_ = 0;
   for (const PendingMobScreenDamage& pending :
        std::span(flushed).first(flushed_count)) {
@@ -3864,8 +3858,7 @@ size_t Field::HitUsersByMobScreenDamage(const mob::Mob& caster,
     }
     const FieldClock::time_point deadline =
         now + constants::kOnekillAnswerWindow;
-    for (const uint32_t character_id :
-         std::span(victims).first(victim_count)) {
+    for (const uint32_t character_id : std::span(victims).first(victim_count)) {
       user::User* user = user_pool_.Find(character_id);
       if (user == nullptr) {
         continue;
@@ -5167,8 +5160,7 @@ void Field::OnMobMove(const user::User& controller,
     mob::MobBehaviorContext context = MakeMobContext(*caster, now);
     caster->behavior()->OnSkillEffect(*caster, context, result);
   }
-  if (!result.applied ||
-      result.family == mob::MobSkillFamily::kScreenDamage) {
+  if (!result.applied || result.family == mob::MobSkillFamily::kScreenDamage) {
     return;
   }
   if (Encounter* encounter = running_encounter()) {
@@ -5271,8 +5263,8 @@ mob::MobSkillEffectResult Field::OnMobSkill(const ObjectId mob_id,
       } else if (plan.family == mob::MobSkillFamily::kDispel) {
         ApplyMobDispel(*target, cast.slot.skill, cast.slot.level);
       } else if (const mob::Mob* still = mob_pool_.Find(mob_id)) {
-        affected = ApplyMobBan(*target, *still, cast.slot.skill,
-                               cast.slot.level, now);
+        affected =
+            ApplyMobBan(*target, *still, cast.slot.skill, cast.slot.level, now);
       }
       if (affected &&
           result.users_affected < std::numeric_limits<uint8_t>::max()) {
@@ -5482,10 +5474,9 @@ void Field::ApplyMobConsume(const ObjectId caster_id,
   }
   int64_t healed = 0;
   if (consumed > 0) {
-    healed = std::max<int64_t>(
-        HealMob(caster_id, int64_t{data.x} * consumed, cast.slot.skill,
-                cast.slot.level, now),
-        0);
+    healed = std::max<int64_t>(HealMob(caster_id, int64_t{data.x} * consumed,
+                                       cast.slot.skill, cast.slot.level, now),
+                               0);
     result.hp_healed += healed;
   }
   util::LogInfo(
@@ -5762,12 +5753,12 @@ void Field::ApplyMobAction(const mob::MobAction& action,
       refuse(std::format("CommandSkill slot {}", command->slot), action.source);
       return;
     }
-    mob->mutable_skill_state().SetPending(mob::MobSkillCommand{
-        .slot = *slot,
-        .issued = now,
-        .forced = true,
-        .target_character = command->target_character,
-        .consume_template = command->consume_template});
+    mob->mutable_skill_state().SetPending(
+        mob::MobSkillCommand{.slot = *slot,
+                             .issued = now,
+                             .forced = true,
+                             .target_character = command->target_character,
+                             .consume_template = command->consume_template});
     return;
   }
   if (const auto* set = std::get_if<mob::SetMobStatsAction>(&action.body)) {
@@ -6489,8 +6480,7 @@ bool Field::CancelUserDisease(
   return cancelled;
 }
 
-bool Field::SetMobController(const ObjectId mob_id,
-                             const uint32_t character_id,
+bool Field::SetMobController(const ObjectId mob_id, const uint32_t character_id,
                              const FieldClock::time_point pin_until,
                              const FieldClock::time_point now) {
   const MobActionScope scope(*this, now);

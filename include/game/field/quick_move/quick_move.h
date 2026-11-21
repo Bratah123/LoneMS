@@ -10,7 +10,6 @@
 
 #include "game/field/field_state.h"
 #include "net/packet.h"
-#include "wz/field_info.h"
 
 namespace lonems::game::field {
 
@@ -56,8 +55,6 @@ struct QuickMoveInfo {
   // Unix millis. 0 leaves that end of the window open
   int64_t start = 0;
   int64_t end = 0;
-  // Listed only in Map.wz info/town fields
-  bool town_only = false;
   std::optional<QuickMoveScript> script = std::nullopt;
 
   void Encode(net::OutPacket& packet) const;
@@ -83,10 +80,9 @@ class QuickMoveList {
   size_t count_ = 0;
 };
 
-// The configured entries open now that this field lists
-[[nodiscard]] QuickMoveList QuickMoveInfosFor(
-    const wz::FieldTemplate& field_template, InstanceId instance,
-    int64_t now_unix_millis);
+// The configured entries open now, none in an instance
+[[nodiscard]] QuickMoveList QuickMoveInfosFor(InstanceId instance,
+                                              int64_t now_unix_millis);
 
 }  // namespace lonems::game::field
 
