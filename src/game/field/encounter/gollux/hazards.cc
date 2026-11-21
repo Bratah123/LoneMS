@@ -54,6 +54,8 @@ constexpr auto kCatcherInterval = 12s;
 constexpr auto kCatcherReportTolerance = 350ms;
 constexpr auto kCatcherReportLife = 1s;
 constexpr auto kWalkerStep = 250ms;
+// CMob::MoveAction2RawAction 0x738520 -> walk with facing in the low bit
+constexpr uint8_t kWalkerMoveRight = 2;
 constexpr int32_t kHeadSpawnX = 650;
 constexpr int32_t kFloorEdgeInset = 64;
 // Physics.img walkSpeed, the pixels a second a mob at 100 percent walks
@@ -357,7 +359,7 @@ void GiantBossHazards::UpdateWalkers(Field& field, Room& room,
           kWalkBaseSpeed * track.speed_percent / util::kPercent32;
       step.vx = static_cast<int16_t>(left ? -speed : speed);
       step.fh = static_cast<uint16_t>(lane.floor_sn);
-      step.move_action = left ? 1 : 0;
+      step.move_action = kWalkerMoveRight | static_cast<uint8_t>(left);
       step.elapse = kWalkerStep.count();
       const auto path = MovePath::GroundStep(walker->x(), walker->y(), step);
       const net::packets::mob_pool::MobMoveInfo move{};

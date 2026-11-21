@@ -28,7 +28,7 @@ class GiantBossShoulder final : public MobBehavior {
     MobSkillPickContext first = pick;
     first.allowed.reset();
     first.allowed.set(*exchange_slot_, pick.allowed.test(*exchange_slot_));
-    if (auto exchange = WzPickNextSkill(self, context, first)) {
+    if (const auto exchange = WzPickNextSkill(self, context, first)) {
       return exchange;
     }
     MobSkillPickContext other = pick;

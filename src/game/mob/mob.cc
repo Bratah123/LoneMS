@@ -36,6 +36,8 @@ constexpr std::array kExtraMoveActionTemplates = {8910000, 8910100, 9990033};
 
 // CMob::Init move action is (action << 1) | facing. Stand is action 2
 constexpr uint8_t kMobStandAction = 2;
+// CMob::RawAction2MoveAction 0xAA9DB0 -> default action for flying mobs
+constexpr uint8_t kMobFlyAction = 6;
 
 // CMob::DotDamageUpdate 0xAD4240 shows these burns apart from the multiplier
 constexpr auto kUnmarkedBurnSkills = std::to_array<skill::SkillId>({
@@ -979,7 +981,15 @@ void Mob::EncodeInitData(net::OutPacket& packet,
                          const MobAppearType appear) const {
   packet.Encode2(static_cast<uint16_t>(x_));
   packet.Encode2(static_cast<uint16_t>(y_));
-  packet.Encode1(move_action_);
+  uint8_t action = move_action_;
+  // CVecCtrl::SetActive resolves facing-only actions before mob init finishes
+  if ((action >> 1) == 0) {
+    const auto idle = template_->move_ability() == wz::MobMoveAbility::kFly
+                          ? kMobFlyAction
+                          : kMobStandAction;
+    action = static_cast<uint8_t>((idle << 1) | action);
+  }
+  packet.Encode1(action);
   if (std::ranges::contains(kExtraMoveActionTemplates, template_id())) {
     packet.Encode1(unknown_extra_move_action_);
   }
