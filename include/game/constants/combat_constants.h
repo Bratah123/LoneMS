@@ -36,6 +36,10 @@ inline constexpr int32_t kChainHopSlack = 100;
 inline constexpr int32_t kHitRangeX = 1000;
 inline constexpr int32_t kHitRangeY = 500;
 
+// The standing avatar around its foot point. The client reads its frame's rect
+inline constexpr int32_t kUserBodyHalfWidth = 22;
+inline constexpr int32_t kUserBodyHeight = 65;
+
 // A CP 421 position this far from the server's is ignored for the server's
 inline constexpr int32_t kMobZonePositionSlackX = 150;
 inline constexpr int32_t kMobZonePositionSlackY = 100;

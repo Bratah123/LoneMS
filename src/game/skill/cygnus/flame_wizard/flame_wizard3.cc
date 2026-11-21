@@ -56,8 +56,7 @@ LONEMS_SKILL_USE_GATE(SkillId::kFlameWizard3CinderMaelstrom) {
       field::MakeSkillRect(skill.GetLevelData(level),
                            {.x = user.position().x, .y = user.position().y},
                            request.summon->position.left);
-  if (rect && !rect->Contains({.x = mob->x(), .y = mob->y()},
-                              kCinderMaelstromMobSlack)) {
+  if (rect && !rect->ContainsMob(*mob, kCinderMaelstromMobSlack)) {
     return std::string_view("the target mob is outside the skill rect");
   }
   return std::nullopt;

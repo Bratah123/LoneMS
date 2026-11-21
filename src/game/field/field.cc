@@ -48,6 +48,7 @@
 #include "game/field/field_data.h"
 #include "game/field/field_state.h"
 #include "game/field/mirror_dungeon/mirror_dungeon.h"
+#include "game/field/mob_attack_guard.h"
 #include "game/field/move_path.h"
 #include "game/field/pool/drop_pool.h"
 #include "game/field/pool/summoned_pool.h"
@@ -62,6 +63,7 @@
 #include "game/mob/channel_stats.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
+#include "game/mob/mob_geometry.h"
 #include "game/mob/mob_skill.h"
 #include "game/mob/seperate_soul.h"
 #include "game/monster_book/monster_book.h"
@@ -531,11 +533,121 @@ Field::~Field() = default;
 void Field::OnReactorRectInMob(const user::User& user,
                                const ObjectId reactor_id, const ObjectId mob_id,
                                const FieldClock::time_point now) {
-  if (defense_ == nullptr) {
+  Encounter* encounter = running_encounter();
+  if (defense_ == nullptr && encounter == nullptr) {
     return;
   }
   const MobActionScope scope(*this, now);
-  defense_->OnReactorRectInMob(user, reactor_id, mob_id, now);
+  if (defense_ != nullptr) {
+    defense_->OnReactorRectInMob(user, reactor_id, mob_id, now);
+  } else if (instance_->IsMember(user.character_id())) {
+    EncounterContext context(*instance_, now);
+    encounter->OnReactorRectInMob(context, {.field_id = field_id(),
+                                            .character_id = user.character_id(),
+                                            .reactor_id = reactor_id,
+                                            .mob_id = mob_id});
+  }
+}
+
+bool Field::OnCatchDebuffCollision(const user::User& user, const uint32_t key,
+                                   const FieldClock::time_point now) {
+  Encounter* encounter = running_encounter();
+  if (encounter == nullptr || user.field() != this ||
+      !instance_->IsMember(user.character_id())) {
+    return false;
+  }
+  const MobActionScope scope(*this, now);
+  EncounterContext context(*instance_, now);
+  encounter->OnCatchDebuffCollision(context, user.character_id(), field_id(),
+                                    key);
+  return true;
+}
+
+bool Field::OnUserDazzleHit(const user::User& user, const int32_t template_id,
+                            const FieldClock::time_point now) {
+  Encounter* encounter = running_encounter();
+  if (encounter == nullptr || user.field() != this ||
+      !instance_->IsMember(user.character_id())) {
+    return false;
+  }
+  const MobActionScope scope(*this, now);
+  EncounterContext context(*instance_, now);
+  encounter->OnUserDazzleHit(context, user.character_id(), field_id(),
+                             template_id);
+  return true;
+}
+
+bool Field::OnMobAreaAttackDisease(const user::User& controller,
+                                   const ObjectId mob_id, const int32_t slot,
+                                   const int32_t x, const int32_t y,
+                                   const int32_t delay_ms) const {
+  const mob::Mob* mob = mob_pool_.Find(mob_id);
+  if (mob == nullptr || mob->geometry() == nullptr) {
+    return false;
+  }
+  if (mob->dead() || mob->controller() != controller.character_id() ||
+      mob->IsAttackBlocked(slot) ||
+      !IsMobAreaWarning(*this, *mob, slot, x, y, delay_ms)) {
+    util::LogDebug(
+        "[Field {}] area warning of mob {} slot {} at ({}, {}) from {} refused",
+        field_id(), mob_id, slot, x, y, controller.character_id());
+  }
+  return true;
+}
+
+bool Field::runs_field_scripts() const {
+  return instance_ == nullptr || instance_->runs_field_scripts();
+}
+
+void Field::SetFootholdsActive(const std::span<const int32_t> serial_numbers,
+                               const bool active) {
+  constexpr size_t kWordBits = std::numeric_limits<uint64_t>::digits;
+  for (const int32_t sn : serial_numbers) {
+    if (sn <= 0 || field_template_->GetFoothold(sn) == nullptr) {
+      continue;
+    }
+    const size_t word = static_cast<size_t>(sn) / kWordBits;
+    const uint64_t bit = uint64_t{1} << (static_cast<size_t>(sn) % kWordBits);
+    if (word >= inactive_footholds_.size()) {
+      if (active) {
+        continue;
+      }
+      inactive_footholds_.resize(word + 1, 0);
+    }
+    const bool inactive = (inactive_footholds_[word] & bit) != 0;
+    if (active && inactive) {
+      inactive_footholds_[word] &= ~bit;
+      --inactive_foothold_count_;
+    } else if (!active && !inactive) {
+      inactive_footholds_[word] |= bit;
+      ++inactive_foothold_count_;
+    }
+  }
+}
+
+bool Field::IsFootholdActive(const int32_t serial_number) const {
+  constexpr size_t kWordBits = std::numeric_limits<uint64_t>::digits;
+  if (serial_number <= 0) {
+    return false;
+  }
+  const size_t word = static_cast<size_t>(serial_number) / kWordBits;
+  return word >= inactive_footholds_.size() ||
+         (inactive_footholds_[word] &
+          (uint64_t{1} << (static_cast<size_t>(serial_number) % kWordBits))) ==
+             0;
+}
+
+MobAttackGuard& Field::MobAttackGuardOf() {
+  if (mob_attack_guard_ == nullptr) {
+    mob_attack_guard_ = std::make_unique<MobAttackGuard>();
+  }
+  return *mob_attack_guard_;
+}
+
+void Field::VoidMobAttack(const ObjectId mob_id, const int32_t slot) {
+  if (mob_attack_guard_ != nullptr) {
+    mob_attack_guard_->VoidHits(mob_id, slot);
+  }
 }
 
 void Field::OnDefenseBuy(user::User& user, const int32_t item_id,
@@ -685,6 +797,9 @@ void Field::AddUser(user::User& user, TransferTarget target,
   debuff_obj_pool_.SendEnterField(user, now);
   town_portal_pool_.SendEnterField(user);
   rune_stone_pool_.SendEnterField(user);
+  if (user.GetRuneStoneWait(now) == std::chrono::milliseconds::zero()) {
+    rune_stone_pool_.SpawnIfMissing(user_pool_, channel_->rng);
+  }
   open_gate_pool_.SendEnterField(user);
   employee_pool_.SendEnterField(user, mini_room_pool_);
   SendEliteStage(user);
@@ -770,6 +885,10 @@ void Field::AddUser(user::User& user, TransferTarget target,
 
 void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
   const MobActionScope scope(*this, now);
+  if (Encounter* encounter = running_encounter()) {
+    EncounterContext context(*instance_, now);
+    encounter->OnUserLeaving(context, user, field_id());
+  }
   {
     const util::ScopeExit erase([&] { user_pool_.Erase(user); });
     StopFollowing(user);
@@ -1160,6 +1279,9 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
   const auto in_reach = [&](const mob::Mob& mob,
                             const combat::AttackTarget& target) {
     if (dot_area != nullptr) {
+      if (mob.geometry() != nullptr) {
+        return dot_area->rect.ContainsMob(mob, constants::kAreaDotRectSlack);
+      }
       // The controller's MobMove trails its mob, so its own view stands near
       const bool seen_near =
           std::abs(target.x - mob.x()) <= constants::kAttackTargetDriftX &&
@@ -1168,16 +1290,19 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
                                       : FieldPoint{.x = mob.x(), .y = mob.y()};
       return dot_area->rect.Contains(at, constants::kAreaDotRectSlack);
     }
-    return std::abs(mob.x() - origin_x) <= reach.x &&
-           std::abs(mob.y() - origin_y) <= reach.y;
+    const auto point =
+        mob::GetMobTargetPoint(mob, {.x = origin_x, .y = origin_y});
+    return std::abs(point.x - origin_x) <= reach.x &&
+           std::abs(point.y - origin_y) <= reach.y;
   };
   const auto in_chain_reach = [&](const mob::Mob& mob) {
     return chain_hop &&
            std::ranges::any_of(
                std::span(chain_points).first(chain_count),
                [&](const FieldPoint& prior) {
-                 return std::abs(mob.x() - prior.x) <= chain_hop->x &&
-                        std::abs(mob.y() - prior.y) <= chain_hop->y;
+                 const auto point = mob::GetMobTargetPoint(mob, prior);
+                 return std::abs(point.x - prior.x) <= chain_hop->x &&
+                        std::abs(point.y - prior.y) <= chain_hop->y;
                });
   };
   // The live targets in reach, relayed and dealt
@@ -1218,7 +1343,10 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
           now);
       continue;
     }
-    chain_points[chain_count++] = FieldPoint{.x = mob->x(), .y = mob->y()};
+    if (chain_hop) {
+      chain_points[chain_count++] =
+          mob::GetMobTargetPoint(*mob, {.x = origin_x, .y = origin_y});
+    }
     combat::FillReplayTarget(replay_targets[accepted.target_count], index, *mob,
                              user.temporary_stats(), input.user.job,
                              user.character_id(), user.fresh_mob_statuses());
@@ -2092,12 +2220,15 @@ std::optional<ObjectId> Field::SpawnMob(const int32_t template_id,
 
 std::optional<ObjectId> Field::SpawnMobWithMaxHp(
     const int32_t template_id, const int32_t x, const int32_t y,
-    const mob::MobAppearType appear, const int64_t max_hp) {
-  if (max_hp <= 0) {
+    const mob::MobAppearType appear, const int64_t max_hp,
+    const mob::MobSpawnTraits& traits) {
+  if (max_hp <= 0 && traits == mob::MobSpawnTraits{}) {
     return SpawnMob(template_id, x, y, appear);
   }
   const MobActionScope scope(*this, FieldClock::now());
-  const wz::MobTemplate* base = mob_pool_.ChannelTemplateOf(template_id);
+  const wz::MobTemplate* base =
+      max_hp > 0 ? mob_pool_.ChannelTemplateOf(template_id)
+                 : wz::MobInfo::Get().GetMobTemplate(template_id);
   if (base == nullptr || !std::in_range<int16_t>(x) ||
       !std::in_range<int16_t>(y)) {
     return std::nullopt;
@@ -2108,17 +2239,21 @@ std::optional<ObjectId> Field::SpawnMobWithMaxHp(
     return std::nullopt;
   }
   const std::shared_ptr<const wz::MobTemplate> owned =
-      mob::MakeOwnedMobTemplate(
-          base->WithCombatStats(base->level(), max_hp, base->exp(),
-                                base->pd_rate(), base->md_rate()),
-          {});
-  mob::Mob mob(*owned,
+      max_hp > 0 ? mob::MakeOwnedMobTemplate(
+                       base->WithCombatStats(base->level(), max_hp, base->exp(),
+                                             base->pd_rate(), base->md_rate()),
+                       {})
+                 : nullptr;
+  mob::Mob mob(owned != nullptr ? *owned : *base,
                mob::MobSpawn{.x = static_cast<int16_t>(x),
                              .y = static_cast<int16_t>(floor->y),
                              .foothold = static_cast<int16_t>(floor->foothold),
                              .flip = false},
                kNoMobGen);
-  mob.SetOwnedTemplate(owned);
+  if (owned != nullptr) {
+    mob.SetOwnedTemplate(owned);
+  }
+  mob.ApplySpawnTraits(traits);
   const ObjectId id =
       mob_pool_.SpawnPrepared(std::move(mob), appear, user_pool_);
   if (id == 0) {
@@ -2188,7 +2323,14 @@ void Field::RemoveMobFromPool(const ObjectId mob_id,
                               const mob::MobLeaveType leave,
                               const FieldClock::time_point now) {
   if (const mob::Mob* mob = mob_pool_.Find(mob_id); mob != nullptr) {
+    if (Encounter* encounter = running_encounter()) {
+      EncounterContext context(*instance_, now);
+      encounter->OnMobRemoved(context, *mob, field_id());
+    }
     ReleaseExchangeSummon(*mob, now);
+  }
+  if (mob_attack_guard_ != nullptr) {
+    mob_attack_guard_->Forget(mob_id);
   }
   mob_pool_.Remove(mob_id, leave, now, user_pool_);
   FreeVampDeathByChalice(mob_id);
@@ -2629,6 +2771,33 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
   const MobActionScope scope(*this, now);
   // The client drew CalcDamage +0x40 for every CP 111 it sent
   const combat::HitReplay replay = user.ReplayMobHit(hit, now);
+  bool guarded_cast = false;
+  if (hit.by_mob()) {
+    const mob::Mob* attacker = mob_pool_.Find(hit.mob_id);
+    if (attacker != nullptr && attacker->IsAttackBlocked(hit.attack_index)) {
+      return;
+    }
+    const bool guarded = attacker != nullptr
+                             ? attacker->geometry() != nullptr
+                             : mob::FindMobGeometry(hit.template_id) != nullptr;
+    if (guarded) {
+      if (attacker == nullptr || attacker->dead() ||
+          attacker->template_id() != hit.template_id) {
+        return;
+      }
+      if (hit.attack_index < 0) {
+        if (attacker->mob_template().body_attack() == 0) {
+          return;
+        }
+      } else if (mob_attack_guard_ == nullptr ||
+                 !mob_attack_guard_->TakeHit(*attacker, hit.attack_index, user,
+                                             *this, now)) {
+        return;
+      } else {
+        guarded_cast = true;
+      }
+    }
+  }
   if (user.dead()) {
     return;
   }
@@ -2695,7 +2864,7 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
       mob_template = &mob->mob_template();
     }
     if (mob_template == nullptr ||
-        (mob != nullptr && !mob->dead() &&
+        (!guarded_cast && mob != nullptr && !mob->dead() &&
          (mob->template_id() != hit.template_id ||
           std::abs(mob->x() - user.position().x) > constants::kHitRangeX ||
           std::abs(mob->y() - user.position().y) > constants::kHitRangeY))) {
@@ -2990,10 +3159,26 @@ combat::MobHitLoss Field::ClientTickLoss(const user::User& user,
 bool Field::ApplyMobDisease(user::User& user, const int32_t skill,
                             const int32_t level,
                             const FieldClock::time_point now,
-                            const bool ignore_resist) {
+                            const bool ignore_resist, const ObjectId caster) {
   const wz::MobSkillLevelData* data = mob::GetUsableDiseaseLevel(skill, level);
   if (data == nullptr) {
     return false;
+  }
+  if (mob::IsEncounterDisease(skill, level)) {
+    Encounter* encounter = running_encounter();
+    const std::optional<stat::CharacterTemporaryStat> stat =
+        mob::GetMobDiseaseStat(skill);
+    if (encounter == nullptr || !stat ||
+        !MobDiseaseLands(user, skill, level, *data, *stat, ignore_resist)) {
+      return false;
+    }
+    EncounterContext context(*instance_, now);
+    return encounter->ApplyUserDisease(context,
+                                       {.field_id = field_id(),
+                                        .character_id = user.character_id(),
+                                        .caster = caster,
+                                        .skill = skill,
+                                        .level = level});
   }
   const std::optional<stat::TemporaryStatEntry> entry =
       mob::MakeDiseaseStat(skill, level, *data, user.temporary_stats(), now);
@@ -3363,7 +3548,7 @@ size_t Field::TakePendingMobScripts(
 
 void Field::QueueMobScripts(const int32_t template_id,
                             const std::span<const uint32_t> killers) {
-  if (channel_->script_engine == nullptr ||
+  if (!runs_field_scripts() || channel_->script_engine == nullptr ||
       channel_->script_engine->snapshot().FindMob(template_id) == nullptr) {
     return;
   }
@@ -4358,7 +4543,7 @@ void Field::RemoveSkillDrop(const ObjectId drop_id) {
 std::optional<ObjectId> Field::DropReactorItem(
     const int32_t item_id, const int32_t count, const int16_t x,
     const int16_t y, const uint32_t reactor_id, const uint32_t owner_id,
-    const FieldClock::time_point now) {
+    const FieldClock::time_point now, const std::optional<int32_t> target_x) {
   if (channel_->rng == nullptr) {
     return std::nullopt;
   }
@@ -4380,7 +4565,8 @@ std::optional<ObjectId> Field::DropReactorItem(
   drop.owner_id = owner_id;
   drop.own_type = owner_id != 0 ? DropOwnType::kUser : DropOwnType::kFreeForAll;
   drop.source_id = kNoDropSource;
-  const DropPoint end = GetDropEndPoint(*field_template_, x, y, x);
+  const DropPoint end =
+      GetDropEndPoint(*field_template_, x, y, target_x.value_or(x));
   drop.x = end.x;
   drop.y = end.y;
   drop.start_x = x;
@@ -4689,6 +4875,21 @@ std::optional<ReactorHitResult> Field::OnReactorClick(
       reactor_pool_.ResyncClick(user, object_id);
     }
     return std::nullopt;
+  }
+  if (Encounter* encounter = running_encounter()) {
+    const Reactor* reactor = reactor_pool_.Find(object_id);
+    EncounterContext context(*instance_, now);
+    if (reactor != nullptr && reactor->reactor_template != nullptr &&
+        !encounter->AllowReactorClick(
+            context, user.character_id(), field_id(),
+            {.object_id = reactor->object_id,
+             .template_id = reactor->reactor_template->template_id(),
+             .x = reactor->x,
+             .y = reactor->y,
+             .state = reactor->state})) {
+      reactor_pool_.ResyncClick(user, object_id);
+      return std::nullopt;
+    }
   }
   std::array<user::ItemDelta, kMaxReactorClickItemPairs> taken{};
   size_t taken_count = 0;
@@ -5028,6 +5229,12 @@ void Field::OnPetMove(user::User& user, const uint32_t pet_index,
 void Field::OnUserMove(user::User& user,
                        const std::span<const uint8_t> raw_path,
                        const MovePath& path) const {
+  if (inactive_foothold_count_ != 0 &&
+      std::ranges::any_of(path.elems(), [this](const MovePathElem& elem) {
+        return elem.fh != 0 && !IsFootholdActive(elem.fh);
+      })) {
+    return;
+  }
   if (const MovePathElem* last = path.LastPositioned(); last != nullptr) {
     user.OnMove(user::FieldPosition{.x = last->x,
                                     .y = last->y,
@@ -5062,7 +5269,8 @@ void Field::OnMobMove(const user::User& controller,
     return;
   }
   // CMob::IsPosFixed 0xA97D40: a dummy never moves, casts or attacks
-  if (mob::IsSeperateSoulDummy(*mob)) {
+  if (mob::IsSeperateSoulDummy(*mob) ||
+      mob->move_control() == mob::MobMoveControl::kServer) {
     controller.socket().SendPacket(net::packets::mob_pool::MobCtrlAck(
         *mob,
         net::packets::mob_pool::MobCtrlAckInfo{
@@ -5073,14 +5281,32 @@ void Field::OnMobMove(const user::User& controller,
             .forced_attack_index = net::packets::mob_pool::kNoForcedAttack}));
     return;
   }
+  const std::optional<int32_t> attack =
+      mob::GetMobAttackIndex(request.action >> 1);
+  const bool anchored = mob->move_control() == mob::MobMoveControl::kAnchored;
+  const bool guarded = mob->geometry() != nullptr;
+  bool allowed = !attack || !mob->IsAttackBlocked(*attack);
+  if (allowed && attack && guarded) {
+    allowed = MobAttackGuardOf().Start(*mob, *attack, request, *this, now);
+    if (Encounter* encounter = running_encounter();
+        allowed && encounter != nullptr) {
+      EncounterContext context(*instance_, now);
+      encounter->OnMobAttack(context, *mob, field_id(), *attack);
+    }
+  }
   if (const MovePathElem* last = request.path->LastPositioned();
-      last != nullptr) {
-    mob->OnMove(last->x, last->y, last->move_action,
-                static_cast<int16_t>(last->fh));
+      allowed && last != nullptr) {
+    if (anchored) {
+      const auto action = static_cast<uint8_t>((mob->move_action() & ~1U) |
+                                               (last->move_action & 1U));
+      mob->OnMove(mob->x(), mob->y(), action, mob->foothold());
+    } else {
+      mob->OnMove(last->x, last->y, last->move_action,
+                  static_cast<int16_t>(last->fh));
+    }
   }
   std::optional<MobSpeakPick> speak;
-  if (const std::optional<int32_t> attack =
-          mob::GetMobAttackIndex(request.action >> 1)) {
+  if (allowed && attack) {
     static_cast<void>(mob->StartDamageSharing(*attack, now));
     speak = PickMobSpeak(mob->mob_template(), request.action >> 1, rng());
   }
@@ -5109,6 +5335,14 @@ void Field::OnMobMove(const user::User& controller,
           accepted->slot, mob->mob_template().skills()[accepted->slot.index],
           *data, now);
       mob->DrainMp(data->mp_con, now);
+      // The bomb's onlyFsm attack follows once its stat ran out on the user
+      if (guarded && accepted->slot.skill ==
+                         mob::MobSkillIdValue(mob::MobSkillId::kUserBomb)) {
+        const auto& entry = mob->mob_template().skills()[accepted->slot.index];
+        MobAttackGuardOf().ArmFsmAttack(
+            *mob, now + std::chrono::seconds(data->time) +
+                      std::chrono::milliseconds(entry.after_delay));
+      }
       cast = *accepted;
       speak = PickMobSpeak(mob->mob_template(), request.action >> 1, rng());
       if (mob->behavior() != nullptr) {
@@ -5159,18 +5393,32 @@ void Field::OnMobMove(const user::User& controller,
   if (live_slot != nullptr) {
     mob->mutable_skill_state().MarkSent(request.ctrl_sn);
   }
-  user_pool_.BroadcastCoalesced(
-      net::packets::mob_pool::MobMove(
-          request.object_id,
-          net::packets::mob_pool::MobMoveInfo{
-              .flags = kMobMoveRelayFlags,
-              .action = request.action,
-              .target_info = request.target_info,
-              .multi_target = request.multi_target,
-              .rand_times = request.rand_times,
-              .unknown_after_path = kMobMoveRelayUnknownAfterPath},
-          *request.path),
-      &controller);
+  if (!allowed) {
+    return;
+  }
+  const auto relay = [&](const MovePath& path) {
+    user_pool_.BroadcastCoalesced(
+        net::packets::mob_pool::MobMove(
+            request.object_id,
+            net::packets::mob_pool::MobMoveInfo{
+                .flags = kMobMoveRelayFlags,
+                .action = request.action,
+                .target_info = request.target_info,
+                .multi_target = request.multi_target,
+                .rand_times = request.rand_times,
+                .unknown_after_path = kMobMoveRelayUnknownAfterPath},
+            path),
+        &controller);
+  };
+  if (anchored) {
+    const MovePathElem step{.x = mob->x(),
+                            .y = mob->y(),
+                            .fh = static_cast<uint16_t>(mob->foothold()),
+                            .move_action = mob->move_action()};
+    relay(MovePath::GroundStep(step.x, step.y, step));
+  } else {
+    relay(*request.path);
+  }
   if (speak.has_value()) {
     user_pool_.BroadcastCoalesced(net::packets::mob_pool::MobSpeaking(
         request.object_id, speak->speak_index, speak->string_index));
@@ -5290,8 +5538,8 @@ mob::MobSkillEffectResult Field::OnMobSkill(const ObjectId mob_id,
                      mob::MobSkillIdValue(mob::MobSkillId::kMagnet)) {
         affected = ApplyMobMagnet(*target, cast, *data, now);
       } else if (plan.family == mob::MobSkillFamily::kUserDisease) {
-        affected =
-            ApplyMobDisease(*target, cast.slot.skill, cast.slot.level, now);
+        affected = ApplyMobDisease(*target, cast.slot.skill, cast.slot.level,
+                                   now, false, mob_id);
       } else if (plan.family == mob::MobSkillFamily::kDispel) {
         ApplyMobDispel(*target, cast.slot.skill, cast.slot.level);
       } else if (const mob::Mob* still = mob_pool_.Find(mob_id)) {
@@ -5929,8 +6177,8 @@ void Field::ApplyMobAction(const mob::MobAction& action,
     const size_t count = SelectUsers(source, disease->users, users);
     for (const uint32_t character_id : std::span(users).first(count)) {
       if (user::User* user = user_pool_.Find(character_id)) {
-        static_cast<void>(
-            ApplyMobDisease(*user, disease->skill, disease->level, now));
+        static_cast<void>(ApplyMobDisease(*user, disease->skill, disease->level,
+                                          now, false, action.source));
       }
     }
     return;
@@ -6223,10 +6471,12 @@ void Field::OnFamiliarSingleTargetAttack(
   if (familiar_template == nullptr || mob == nullptr || mob->dead()) {
     return;
   }
-  if (std::abs(mob->x() - summoned->x) >
+  const auto point =
+      mob::GetMobTargetPoint(*mob, {.x = summoned->x, .y = summoned->y});
+  if (std::abs(point.x - summoned->x) >
           (familiar_template->range / 2) +
               constants::kFamiliarAttackReachSlackX ||
-      std::abs(mob->y() - summoned->y) >
+      std::abs(point.y - summoned->y) >
           familiar::kFamiliarSearchRangeY +
               constants::kFamiliarAttackReachSlackY) {
     util::LogDebug("[Familiar] {} attack on mob {} skipped: out of reach",
@@ -6325,9 +6575,13 @@ void Field::OnFamiliarAttack(user::User& user,
   accepted.target_count = 0;
   for (const familiar::FamiliarAttackTarget& target : targets) {
     const mob::Mob* mob = mob_pool_.Find(target.mob_id);
-    if (mob == nullptr || mob->dead() ||
-        std::abs(mob->x() - summoned->x) > reach_x ||
-        std::abs(mob->y() - summoned->y) > reach_y) {
+    if (mob == nullptr || mob->dead()) {
+      continue;
+    }
+    const auto point =
+        mob::GetMobTargetPoint(*mob, {.x = summoned->x, .y = summoned->y});
+    if (std::abs(point.x - summoned->x) > reach_x ||
+        std::abs(point.y - summoned->y) > reach_y) {
       continue;
     }
     const int64_t max_damage =
@@ -6388,6 +6642,15 @@ bool Field::OnUserPortalTeleport(user::User& user,
       portal == nullptr ? nullptr
                         : field_template_->GetPortalByName(portal->target_name);
   const user::FieldPosition& known = user.position();
+  const auto encounter_closed = [&](const wz::Portal& asked) {
+    Encounter* encounter = running_encounter();
+    if (encounter == nullptr) {
+      return false;
+    }
+    EncounterContext context(*instance_, FieldClock::now());
+    return !encounter->AllowPortalTeleport(context, user.character_id(),
+                                           field_id(), asked);
+  };
   const char* refusal = nullptr;
   if (request.field_key != user.field_key()) {
     refusal = "stale field key";
@@ -6396,6 +6659,8 @@ bool Field::OnUserPortalTeleport(user::User& user,
   } else if (!PortalLeadsIntoField(*portal, *field_template_) ||
              target == nullptr) {
     refusal = "portal does not lead into this field";
+  } else if (encounter_closed(*portal)) {
+    refusal = "the encounter closed the portal";
   } else if (request.target_position.x != target->x ||
              request.target_position.y != target->y) {
     refusal = "target position is not the target portal";

@@ -264,6 +264,17 @@ bool MobPool::SetSpawnRectEnabled(const SpawnRect& rect, const bool enabled) {
 void MobPool::SpawnInitial(const FieldClock::time_point now,
                            const DayTime day_time, const UserPool& users,
                            util::Rng* rng) {
+  if (single_spawn_ != nullptr) {
+    if (!started_) {
+      started_ = true;
+      for (uint32_t index = 0; index < gens_.size(); ++index) {
+        if (single_spawn_(gens_[index].life->id)) {
+          Spawn(gens_[index], index, mob::MobAppearType::kRegen, users);
+        }
+      }
+    }
+    return;
+  }
   if (!started_) {
     started_ = true;
     for (MobGen& gen : gens_) {
@@ -463,6 +474,10 @@ ObjectId MobPool::Insert(mob::Mob mob, const mob::MobAppearType appear,
   inserted.set_suspended(appear == kSuspendingMobAppear);
   users.Broadcast(net::packets::mob_pool::MobEnterField(inserted, appear));
   if (!users.empty()) {
+    if (inserted.blocked_attacks() != 0) {
+      users.Broadcast(net::packets::mob_pool::MobAttackBlock(
+          inserted.object_id(), inserted.blocked_attacks()));
+    }
     SetController(inserted, users.users().front());
   }
   return id;
@@ -589,6 +604,10 @@ void MobPool::SendEnterField(const user::User& user) const {
   for (const mob::Mob& mob : mobs_.objects()) {
     user.socket().SendPacket(
         net::packets::mob_pool::MobEnterField(mob, LateEntryMobAppear(mob)));
+    if (mob.blocked_attacks() != 0) {
+      user.socket().SendPacket(net::packets::mob_pool::MobAttackBlock(
+          mob.object_id(), mob.blocked_attacks()));
+    }
   }
 }
 

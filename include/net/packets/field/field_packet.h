@@ -187,12 +187,38 @@ enum class TransferChannelReqIgnoredCode : uint8_t {
 enum class ClockType : uint8_t {
   // u32 seconds left, CClock at CField+1008 counts down from it
   kCountdown = 2,
+  // CField::OnClock 0x797360 -> GiantBoss gauge
+  kGiantBoss = 7,
 };
 
 // LP 389 with a countdown. A negative value is skipped by the client
 [[nodiscard]] OutPacket Clock(int32_t seconds);
 // CField::OnDestroyClock 0x782540 (LP 396)
 [[nodiscard]] OutPacket DestroyClock();
+
+[[nodiscard]] OutPacket GiantBossClock(int32_t total_ms, int32_t remaining_ms);
+[[nodiscard]] OutPacket DestroyGiantBossClock();
+
+struct GiantBossFieldVariable {
+  std::string_view room;
+  std::string_view progress;
+};
+
+[[nodiscard]] OutPacket GiantBossSetFieldVariables(
+    std::span<const GiantBossFieldVariable> variables);
+[[nodiscard]] OutPacket GiantBossPortalOpen(std::string_view name,
+                                            int32_t state);
+
+struct FootHoldGroup {
+  std::string_view name;
+  bool active = false;
+  std::span<const int32_t> serial_numbers;
+};
+
+[[nodiscard]] OutPacket FootHoldInfo(std::span<const FootHoldGroup> groups);
+[[nodiscard]] OutPacket FieldCreateFallingCatcher(std::string_view effect,
+                                                  uint32_t argument, int32_t x,
+                                                  int32_t y);
 
 // LP 1059 / 1018 u8: which StringPool line the client prints
 enum class ClosingNoticeKind : uint8_t {

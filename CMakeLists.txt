@@ -764,6 +764,9 @@ add_library(lonems_core OBJECT
     src/net/packets/field/defense_packet.cc
     src/net/packets/wvs_context/defense_shop_packet.cc
     src/net/handlers/field/defense_handler.cc
+    src/net/handlers/field/giant_boss_handler.cc
+    src/game/mob/mob_geometry.cc
+    src/game/field/mob_attack_guard.cc
 )
 target_include_directories(lonems_core PUBLIC include)
 target_link_libraries(lonems_core PUBLIC asio mariadb argon2 Luau.VM Luau.Compiler)
@@ -789,7 +792,7 @@ file(GLOB LONEMS_MOB_BEHAVIOR_SOURCES CONFIGURE_DEPENDS src/game/mob/behavior/*.
 if (LONEMS_MOB_BEHAVIOR_SOURCES)
     target_sources(lonems_core PRIVATE ${LONEMS_MOB_BEHAVIOR_SOURCES})
 endif()
-file(GLOB LONEMS_ENCOUNTER_SOURCES CONFIGURE_DEPENDS src/game/field/encounter/*.cc)
+file(GLOB_RECURSE LONEMS_ENCOUNTER_SOURCES CONFIGURE_DEPENDS src/game/field/encounter/*.cc)
 target_sources(lonems_core PRIVATE ${LONEMS_ENCOUNTER_SOURCES})
 file(GLOB LONEMS_PARTY_QUEST_SOURCES CONFIGURE_DEPENDS src/game/field/party_quest/*.cc)
 target_sources(lonems_core PRIVATE ${LONEMS_PARTY_QUEST_SOURCES})

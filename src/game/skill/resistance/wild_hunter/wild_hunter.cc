@@ -441,7 +441,7 @@ void ProvokeMobs(user::User& user, const wz::SkillEntry& skill,
     if (count == cap) {
       break;
     }
-    if (!mob.dead() && rect->Contains({.x = mob.x(), .y = mob.y()})) {
+    if (!mob.dead() && rect->ContainsMob(mob)) {
       provoked[count++] = mob.object_id();
     }
   }

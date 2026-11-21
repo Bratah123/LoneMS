@@ -19,7 +19,12 @@ namespace lonems::user {
 class User;
 }  // namespace lonems::user
 
+namespace lonems::game::mob {
+class Mob;
+}
+
 namespace lonems::game::field {
+class Field;
 
 using AffectedAreaClock = std::chrono::steady_clock;
 
@@ -31,6 +36,8 @@ struct AffectedAreaRect {
   int32_t bottom = 0;
 
   [[nodiscard]] bool Contains(FieldPoint point, int32_t slack = 0) const;
+  // The mob's body when it has a MobGeometry, its point otherwise
+  [[nodiscard]] bool ContainsMob(const mob::Mob& mob, int32_t slack = 0) const;
 };
 
 // The skill's lt / rb around the point, mirrored when it faces right

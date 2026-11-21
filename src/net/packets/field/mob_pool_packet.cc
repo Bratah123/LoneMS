@@ -1,6 +1,7 @@
 #include "net/packets/field/mob_pool_packet.h"
 
 #include <algorithm>
+#include <bit>
 #include <cstdint>
 #include <limits>
 #include <utility>
@@ -264,6 +265,17 @@ OutPacket MobMove(const uint32_t object_id, const MobMoveInfo& move,
   }
   path.Encode(packet, false);
   packet.Encode1(move.unknown_after_path ? 1 : 0);
+  return packet;
+}
+
+OutPacket MobAttackBlock(const uint32_t object_id,
+                         const uint32_t blocked_attacks) {
+  OutPacket packet(opcode::Server::kMobAttackBlock);
+  packet.Encode4(object_id);
+  packet.Encode4(static_cast<uint32_t>(std::popcount(blocked_attacks)));
+  for (uint32_t left = blocked_attacks; left != 0; left &= left - 1) {
+    packet.Encode4(static_cast<uint32_t>(std::countr_zero(left)));
+  }
   return packet;
 }
 

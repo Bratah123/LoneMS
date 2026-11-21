@@ -146,8 +146,7 @@ void TickEmeraldAura(user::User& user, const wz::SkillEntry& skill,
       continue;
     }
     for (const mob::Mob& mob : field->mob_pool().mobs()) {
-      if (mob.dead() ||
-          !rect->Contains(field::FieldPoint{.x = mob.x(), .y = mob.y()})) {
+      if (mob.dead() || !rect->ContainsMob(mob)) {
         continue;
       }
       std::array<mob::MobTemporaryStatEntry, kMaxEmeraldAuraStats> allowed{};

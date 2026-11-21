@@ -79,23 +79,18 @@ std::optional<uint32_t> RuneStonePool::Update(
   if (now < *next_spawn_) {
     return expired;
   }
-  const std::optional<FieldPoint> point =
-      rune_stone::PickRuneStonePoint(*field_template_, *rng);
-  if (!point) {
+  if (!Spawn(users, *rng)) {
     ArmSpawn(now, rng);
-    return expired;
   }
-  const rune_stone::RuneStone stone{
-      .type = static_cast<rune_stone::RuneStoneType>(
-          rng->NextInt(0, rune_stone::kRuneStoneTypeCount - 1)),
-      .x = point->x,
-      .y = point->y,
-      .flip = rng->NextInt(0, 1) != 0};
-  Place(stone, users);
-  util::LogInfo("[Rune] field {} spawned {} at ({}, {})",
-                field_template_->field_id(),
-                rune_stone::RuneStoneTypeName(stone.type), stone.x, stone.y);
   return expired;
+}
+
+void RuneStonePool::SpawnIfMissing(const UserPool& users, util::Rng* rng) {
+  if (!field_.enabled || stone_ || field_template_ == nullptr ||
+      rng == nullptr) {
+    return;
+  }
+  Spawn(users, *rng);
 }
 
 void RuneStonePool::HoldPrompt(const uint32_t character_id,
@@ -131,6 +126,25 @@ void RuneStonePool::ArmSpawn(const RuneStoneClock::time_point now,
           ? rng->NextInt(static_cast<int32_t>(low), static_cast<int32_t>(high))
           : low;
   next_spawn_ = now + std::chrono::seconds(delay);
+}
+
+bool RuneStonePool::Spawn(const UserPool& users, util::Rng& rng) {
+  const std::optional<FieldPoint> point =
+      rune_stone::PickRuneStonePoint(*field_template_, rng);
+  if (!point) {
+    return false;
+  }
+  const rune_stone::RuneStone stone{
+      .type = static_cast<rune_stone::RuneStoneType>(
+          rng.NextInt(0, rune_stone::kRuneStoneTypeCount - 1)),
+      .x = point->x,
+      .y = point->y,
+      .flip = rng.NextInt(0, 1) != 0};
+  Place(stone, users);
+  util::LogInfo("[Rune] field {} spawned {} at ({}, {})",
+                field_template_->field_id(),
+                rune_stone::RuneStoneTypeName(stone.type), stone.x, stone.y);
+  return true;
 }
 
 }  // namespace lonems::game::field

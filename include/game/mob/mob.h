@@ -274,6 +274,25 @@ struct MobSpawn {
   bool flip = false;
 };
 
+// kAnchored attacks from its spawn point, kServer ignores its controller
+enum class MobMoveControl : uint8_t {
+  kController,
+  kAnchored,
+  kServer,
+};
+
+inline constexpr int32_t kMaxBlockedMobAttacks = 32;
+
+struct MobSpawnTraits {
+  uint32_t blocked_attacks = 0;
+  MobMoveControl move_control = MobMoveControl::kController;
+
+  friend bool operator==(const MobSpawnTraits&,
+                         const MobSpawnTraits&) = default;
+};
+
+struct MobGeometry;
+
 class Mob {
  public:
   Mob(const wz::MobTemplate& mob_template, const MobSpawn& spawn,
@@ -458,6 +477,20 @@ class Mob {
   }
   // Move action bit 0, which CMob::Init sets for a mob facing left
   [[nodiscard]] bool facing_left() const { return (move_action_ & 1) != 0; }
+  [[nodiscard]] uint8_t move_action() const { return move_action_; }
+  // Null unless the template's body and attack rects were loaded
+  [[nodiscard]] const MobGeometry* geometry() const { return geometry_; }
+  [[nodiscard]] MobMoveControl move_control() const { return move_control_; }
+  [[nodiscard]] uint32_t blocked_attacks() const { return blocked_attacks_; }
+  [[nodiscard]] bool IsAttackBlocked(const int32_t slot) const {
+    return slot >= 0 && slot < kMaxBlockedMobAttacks &&
+           (blocked_attacks_ & (uint32_t{1} << slot)) != 0;
+  }
+  // Only before the mob enters, so its enter packets carry the traits
+  void ApplySpawnTraits(const MobSpawnTraits& traits) {
+    blocked_attacks_ = traits.blocked_attacks;
+    move_control_ = traits.move_control;
+  }
 
   // The registered AI, or null for the WZ default
   [[nodiscard]] MobBehavior* behavior() const { return behavior_.get(); }
@@ -548,6 +581,9 @@ class Mob {
   uint8_t move_action_;
   int16_t foothold_;
   int16_t home_foothold_;
+  MobMoveControl move_control_ = MobMoveControl::kController;
+  uint32_t blocked_attacks_ = 0;
+  const MobGeometry* geometry_;
   int64_t hp_;
   int32_t mp_;
   int32_t maple_point_reward_ = 0;

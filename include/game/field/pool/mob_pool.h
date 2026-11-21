@@ -191,6 +191,11 @@ class MobPool {
   // Off: no Map.wz life spawns or comes back, the first fill included
   void set_respawn(const bool on) { respawn_ = on; }
   [[nodiscard]] bool respawn() const { return respawn_; }
+  // Each wanted Map.wz life spawns once at the first user and never again
+  void set_single_spawn(bool (*const wanted)(int32_t template_id)) {
+    single_spawn_ = wanted;
+    respawn_ = false;
+  }
   // Only these templates come back. Empty: all. False past the cap
   bool SetRespawnTemplates(std::span<const int32_t> template_ids);
   // False when the disabled set is full
@@ -247,6 +252,7 @@ class MobPool {
   bool started_ = false;
   bool report_all_spawns_ = false;
   bool respawn_ = true;
+  bool (*single_spawn_)(int32_t template_id) = nullptr;
   mob::ChangeableMobScaler* mob_scaler_ = nullptr;
   std::span<const MobImageOverride> ref_image_mobs_;
   std::array<int32_t, constants::kMaxRespawnTemplates> respawn_templates_{};

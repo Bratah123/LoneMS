@@ -93,8 +93,7 @@ enum class StolenMobBuff : uint8_t {
     }
     const mob::Mob* mob = field->mob_pool().Find(mob_id);
     if (mob == nullptr || mob->dead() ||
-        !rect->Contains({.x = mob->x(), .y = mob->y()},
-                        constants::kPartySkillRangeSlackX)) {
+        !rect->ContainsMob(*mob, constants::kPartySkillRangeSlackX)) {
       continue;
     }
     ++count;

@@ -86,7 +86,7 @@ void SetHealMobDebuff(const user::User& user, const wz::SkillEntry& skill,
     }
     const mob::Mob* mob = field->mob_pool().Find(mob_id);
     if (mob == nullptr || mob->dead() ||
-        !rect->Contains({.x = mob->x(), .y = mob->y()}, kSkillTargetMobSlack)) {
+        !rect->ContainsMob(*mob, kSkillTargetMobSlack)) {
       continue;
     }
     if (field->SetMobTemporaryStat(mob_id, std::span(&debuff, 1), now)) {

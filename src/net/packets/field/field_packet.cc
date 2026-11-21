@@ -166,6 +166,69 @@ OutPacket Clock(const int32_t seconds) {
 
 OutPacket DestroyClock() { return OutPacket(opcode::Server::kDestroyClock); }
 
+OutPacket GiantBossClock(const int32_t total_ms, const int32_t remaining_ms) {
+  OutPacket packet(opcode::Server::kClock);
+  packet.Encode1(std::to_underlying(ClockType::kGiantBoss));
+  packet.Encode4(static_cast<uint32_t>(total_ms));
+  packet.Encode4(static_cast<uint32_t>(remaining_ms));
+  return packet;
+}
+
+OutPacket DestroyGiantBossClock() {
+  // CField::OnClock 0x797360 -> GiantBoss gauge close sentinel
+  constexpr int32_t kCloseGauge = -1;
+  // CField::OnClock 0x797360 -> remaining time for the closed gauge
+  constexpr int32_t kClosedRemainingMs = 0;
+  return GiantBossClock(kCloseGauge, kClosedRemainingMs);
+}
+
+OutPacket GiantBossSetFieldVariables(
+    const std::span<const GiantBossFieldVariable> variables) {
+  OutPacket packet(opcode::Server::kGiantBossSetFieldVariables);
+  packet.Encode4(static_cast<uint32_t>(variables.size()));
+  for (const auto& [room, progress] : variables) {
+    packet.EncodeStr(room);
+    packet.EncodeStr(progress);
+  }
+  return packet;
+}
+
+OutPacket GiantBossPortalOpen(const std::string_view name,
+                              const int32_t state) {
+  OutPacket packet(opcode::Server::kGiantBossPortalOpen);
+  packet.EncodeStr(name);
+  packet.Encode4(static_cast<uint32_t>(state));
+  return packet;
+}
+
+OutPacket FootHoldInfo(const std::span<const FootHoldGroup> groups) {
+  OutPacket packet(opcode::Server::kFootHoldInfo);
+  packet.Encode4(static_cast<uint32_t>(groups.size()));
+  for (const FootHoldGroup& group : groups) {
+    packet.EncodeStr(group.name);
+    packet.Encode4(group.active ? 1 : 0);
+    packet.Encode4(static_cast<uint32_t>(group.serial_numbers.size()));
+    for (const int32_t sn : group.serial_numbers) {
+      packet.Encode4(static_cast<uint32_t>(sn));
+    }
+  }
+  return packet;
+}
+
+OutPacket FieldCreateFallingCatcher(const std::string_view effect,
+                                    const uint32_t argument, const int32_t x,
+                                    const int32_t y) {
+  // CField::OnCreateFallingCatcher 0x7ECA60 -> coordinate pair count
+  constexpr uint32_t kOneCatcherPoint = 1;
+  OutPacket packet(opcode::Server::kFieldCreateFallingCatcher);
+  packet.EncodeStr(effect);
+  packet.Encode4(argument);
+  packet.Encode4(kOneCatcherPoint);
+  packet.Encode4(static_cast<uint32_t>(x));
+  packet.Encode4(static_cast<uint32_t>(y));
+  return packet;
+}
+
 OutPacket ZakumTimer(const ClosingNoticeKind kind, const int32_t minutes) {
   OutPacket packet(opcode::Server::kZakumTimer);
   packet.Encode1(static_cast<uint8_t>(kind));

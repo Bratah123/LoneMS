@@ -504,8 +504,7 @@ void BurnPurrZoneMobs(field::Field& field, const field::AffectedArea& area,
   for (size_t index = 0; index < field.mob_pool().size() && burning < cap;
        ++index) {
     const mob::Mob& mob = field.mob_pool().mobs()[index];
-    if (mob.dead() ||
-        !area.rect.Contains(field::FieldPoint{.x = mob.x(), .y = mob.y()})) {
+    if (mob.dead() || !area.rect.ContainsMob(mob)) {
       continue;
     }
     ++burning;
@@ -572,8 +571,7 @@ void ProcBlitzkrieg(field::Field& field, const field::AffectedArea& area,
     if (count == targets.size()) {
       break;
     }
-    if (!mob.dead() &&
-        rect->Contains(field::FieldPoint{.x = mob.x(), .y = mob.y()})) {
+    if (!mob.dead() && rect->ContainsMob(mob)) {
       targets[count++] = mob.object_id();
     }
   }

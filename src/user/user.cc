@@ -93,6 +93,7 @@
 #include "game/job/job.h"
 #include "game/job/job_event.h"
 #include "game/mob/channel_stats.h"
+#include "game/mob/mob_geometry.h"
 #include "game/mob/mob_skill.h"
 #include "game/mob/mob_zone_effects.h"
 #include "game/monster_book/monster_book.h"
@@ -9561,9 +9562,13 @@ bool User::TakeNonTargetForceAtomHit(
   const auto out_of_reach = std::ranges::find_if(
       request.target_list(), [&](const game::combat::AttackTarget& target) {
         const game::mob::Mob* mob = mobs.Find(target.mob_id);
-        return mob != nullptr && !mob->dead() &&
-               (std::abs(mob->x() - position_.x) > *reach ||
-                std::abs(mob->y() - position_.y) > *reach);
+        if (mob == nullptr || mob->dead()) {
+          return false;
+        }
+        const auto point = game::mob::GetMobTargetPoint(
+            *mob, {.x = position_.x, .y = position_.y});
+        return std::abs(point.x - position_.x) > *reach ||
+               std::abs(point.y - position_.y) > *reach;
       });
   if (out_of_reach != request.target_list().end()) {
     util::LogWarn(

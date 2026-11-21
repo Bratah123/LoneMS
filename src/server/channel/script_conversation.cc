@@ -1,5 +1,6 @@
 #include "server/channel/script_conversation.h"
 
+#include <algorithm>
 #include <asio/post.hpp>
 #include <chrono>
 #include <cstddef>
@@ -7,6 +8,7 @@
 #include <deque>
 #include <expected>
 #include <format>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <span>
@@ -223,6 +225,12 @@ std::string DescribeEndAction(const script::EndAction& action) {
   if (std::holds_alternative<script::LeaveDojangAction>(action)) {
     return "leaveDojang";
   }
+  if (std::holds_alternative<script::EncounterPortalAction>(action)) {
+    return "useEncounterPortal";
+  }
+  if (std::holds_alternative<script::LeaveInstanceAction>(action)) {
+    return "leaveInstance";
+  }
   if (std::holds_alternative<script::DojangNextFloorAction>(action)) {
     return "dojangNextFloor";
   }
@@ -277,10 +285,46 @@ void Warp(ChannelServer& server, user::User& user,
                                       game::field::FieldClock::now());
 }
 
+// The instance the user is a member of, when it is still the one asked for
+game::field::FieldInstance* MemberInstance(const user::User& user,
+                                           const uint32_t instance_id) {
+  const game::field::Field* field = user.field();
+  game::field::FieldInstance* instance =
+      field != nullptr ? field->instance() : nullptr;
+  return instance != nullptr && field->key().instance == instance_id &&
+                 instance->IsMember(user.character_id())
+             ? instance
+             : nullptr;
+}
+
 void RunEndAction(ChannelServer& server, user::User& user,
                   const script::EndAction& action) {
   if (const auto* warp = std::get_if<script::WarpAction>(&action)) {
     Warp(server, user, *warp);
+  } else if (const auto* route =
+                 std::get_if<script::EncounterPortalAction>(&action)) {
+    const game::field::FieldClock::time_point now =
+        game::field::FieldClock::now();
+    game::field::FieldInstance* instance =
+        MemberInstance(user, route->instance_id);
+    const std::optional<game::field::TransferTarget> target =
+        instance != nullptr && route->portal != nullptr &&
+                user.field_key() == route->field_key
+            ? instance->RouteEncounterPortal(user, *route->portal, now)
+            : std::nullopt;
+    if (!target || !server.field_manager().TransferUser(user, *target, now)) {
+      user.socket().SendPacket(net::packets::field::TransferFieldReqIgnored(
+          net::packets::field::TransferFieldReqIgnoredCode::kPortalClosed));
+    }
+  } else if (const auto* exit =
+                 std::get_if<script::LeaveInstanceAction>(&action)) {
+    if (game::field::FieldInstance* instance =
+            MemberInstance(user, exit->instance_id)) {
+      instance->ExitUser(user, game::field::FieldClock::now());
+    } else {
+      user.socket().SendPacket(net::packets::field::TransferFieldReqIgnored(
+          net::packets::field::TransferFieldReqIgnoredCode::kPortalClosed));
+    }
   } else if (const auto* shop = std::get_if<script::OpenShopAction>(&action)) {
     std::ignore =
         OpenNpcShop(server, user, shop->npc_template_id, shop->shop_id);
@@ -523,6 +567,68 @@ void TellWholePartyNeeded(user::User& user) {
       net::packets::field::TransferFieldReqIgnoredCode::kPartyNotGathered));
 }
 
+bool PreparePartyAdmission(const game::field::FieldManager& manager,
+                           const user::User& leader,
+                           game::field::InstancePartyAdmission& admission,
+                           const bool with_party,
+                           std::vector<user::User*>& party) {
+  const auto& roster = leader.party_members();
+  const auto* field = leader.field();
+  if (field == nullptr || field->instance() != nullptr ||
+      field->field_id() != admission.field_id ||
+      with_party != (roster.party_id != 0) ||
+      (with_party && (roster.leader_id != leader.character_id() ||
+                      !roster.FindSlot(leader.character_id())))) {
+    return false;
+  }
+  auto& ids = admission.roster;
+  if (with_party) {
+    std::ranges::copy_if(roster.character_ids, std::back_inserter(ids),
+                         [](const uint32_t cid) { return cid != 0; });
+    std::ranges::sort(ids);
+  } else {
+    ids.push_back(leader.character_id());
+  }
+  if (std::ranges::adjacent_find(ids) != ids.end()) {
+    return false;
+  }
+  for (const uint32_t cid : ids) {
+    user::User* member = field->user_pool().Find(cid);
+    const auto* reserved = manager.InstanceOf(cid);
+    if (member == nullptr || member->field() != field || member->dead() ||
+        member->state() != user::UserState::kInField ||
+        member->socket().closing() || member->socket().handler_closed() ||
+        std::ranges::any_of(user::kUserActivities,
+                            [member](const auto activity) {
+                              return member->IsDoing(activity);
+                            }) ||
+        (reserved != nullptr && reserved->has_fixed_roster()) ||
+        member->party_members().party_id != roster.party_id ||
+        (with_party &&
+         (member->party_members().leader_id != roster.leader_id ||
+          member->party_members().character_ids != roster.character_ids))) {
+      return false;
+    }
+    if (member != &leader) {
+      party.push_back(member);
+    }
+  }
+  return true;
+}
+
+void RollbackPartyAdmission(game::field::FieldInstance& instance,
+                            user::User& leader,
+                            const game::field::FieldClock::time_point now) {
+  instance.Finish(game::field::FieldInstanceEndReason::kFinished);
+  for (user::User* member : instance.users()) {
+    instance.ExitUser(*member, now);
+  }
+  while (!instance.members().empty()) {
+    instance.RemoveMember(instance.members().back());
+  }
+  TellWholePartyNeeded(leader);
+}
+
 user::ItemDelta EventEntryItemLoss(
     const game::field::InstanceEntryItem& entry_item) {
   return user::ItemDelta{.item_id = entry_item.item_id,
@@ -640,6 +746,15 @@ bool StartEvent(ChannelServer& server, user::User& user,
   }
   std::vector<user::User*> party;
   game::field::FieldInstanceConfig config = loaded->config;
+  const bool whole_party = config.whole_party_at_entry.has_value();
+  if (whole_party &&
+      (field_id.has_value() ||
+       !PreparePartyAdmission(manager, user, *config.whole_party_at_entry,
+                              with_party, party))) {
+    TellWholePartyNeeded(user);
+    engine.ReleaseEvent(*loaded);
+    return false;
+  }
   if (options.prepared != nullptr && config.party_quest == nullptr) {
     engine.ReleaseEvent(*loaded);
     return false;
@@ -683,12 +798,12 @@ bool StartEvent(ChannelServer& server, user::User& user,
       config.party_quest_start.mob_level = prepared->mob_level;
       config.party_quest_start.leader_id = user.character_id();
     }
-    if (admission) {
+    if (admission && !whole_party) {
       for (user::User* member : admission->users().subspan(1)) {
         party.push_back(member);
       }
     }
-  } else if (with_party) {
+  } else if (with_party && !whole_party) {
     game::boss::ForEachPartyMemberInField(
         user, [&party](user::User& member) { party.push_back(&member); });
   }
@@ -748,6 +863,9 @@ bool StartEvent(ChannelServer& server, user::User& user,
       user.socket().SendPacket(net::packets::user::UserChatMsg(
           net::packets::user::ChatLogType::kSystem,
           game::field::PartyQuestBlockText({.refusal = refusal, .name = {}})));
+    } else if (whole_party) {
+      user.socket().SendPacket(net::packets::field::TransferFieldReqIgnored(
+          net::packets::field::TransferFieldReqIgnoredCode::kCannotGoThere));
     }
     return false;
   }
@@ -764,7 +882,11 @@ bool StartEvent(ChannelServer& server, user::User& user,
         "{}",
         name, instance.id(), ConversationOwner(user),
         field_id.value_or(instance.entry_field_id()));
-    instance.Finish(game::field::FieldInstanceEndReason::kFinished);
+    if (whole_party) {
+      RollbackPartyAdmission(instance, user, now);
+    } else {
+      instance.Finish(game::field::FieldInstanceEndReason::kFinished);
+    }
     return false;
   }
   bool whole_party_entered = true;
@@ -786,9 +908,23 @@ bool StartEvent(ChannelServer& server, user::User& user,
           name, instance.id(), member->character_id());
     }
   }
+  if (whole_party &&
+      (!whole_party_entered || !instance.open() ||
+       !std::ranges::all_of(
+           instance.admission_roster(), [&instance](const uint32_t cid) {
+             const auto* member = instance.FindUser(cid);
+             return member != nullptr && !member->socket().closing();
+           }))) {
+    RollbackPartyAdmission(instance, user, now);
+    return false;
+  }
   if (const PreparedPartyQuestEntry* prepared = options.prepared) {
     if (!whole_party_entered || !instance.open() || !prepared->consume()) {
-      instance.Finish(game::field::FieldInstanceEndReason::kFinished);
+      if (whole_party) {
+        RollbackPartyAdmission(instance, user, now);
+      } else {
+        instance.Finish(game::field::FieldInstanceEndReason::kFinished);
+      }
       return false;
     }
     const auto wall_now = std::chrono::system_clock::now();
@@ -796,6 +932,20 @@ bool StartEvent(ChannelServer& server, user::User& user,
     run->CommitAdmission(instance, user, wall_now);
     for (user::User* member : party) {
       run->CommitAdmission(instance, *member, wall_now);
+    }
+  }
+  if (whole_party) {
+    const auto wall_now = std::chrono::system_clock::now();
+    for (const uint32_t cid : instance.members()) {
+      if (user::User* member = instance.FindUser(cid)) {
+        if (boss_entry != nullptr) {
+          game::boss::CountBossEntry(*member, *boss_entry, wall_now);
+        }
+        if (const auto* run = instance.party_quest();
+            run != nullptr && !prepared_entry) {
+          run->CommitAdmission(instance, *member, wall_now);
+        }
+      }
     }
   }
   if (entry_item) {
@@ -845,7 +995,8 @@ void StartNpcConversation(ChannelServer& server, user::User& user,
 
 void RunFieldEnterScripts(ChannelServer& server, user::User& user) {
   const game::field::Field* field = user.field();
-  if (field == nullptr || HasOpenConversation(server, user)) {
+  if (field == nullptr || HasOpenConversation(server, user) ||
+      !field->runs_field_scripts()) {
     return;
   }
   const wz::FieldTemplate& data = field->field_template();

@@ -45,6 +45,16 @@ Registry& GetRegistry() {
   return registry;
 }
 
+struct DataLoader {
+  EncounterDataLoader load = nullptr;
+  std::string_view name;
+};
+
+std::vector<DataLoader>& GetDataLoaders() {
+  static std::vector<DataLoader> loaders;
+  return loaders;
+}
+
 std::atomic<size_t>& LiveEncounters() {
   static std::atomic<size_t> count = 0;
   return count;
@@ -238,13 +248,15 @@ bool EncounterContext::SpawnMob(const int32_t field_id,
                                 const int32_t template_id, const int32_t x,
                                 const int32_t y,
                                 const mob::MobAppearType appear,
-                                const int64_t max_hp) {
+                                const int64_t max_hp,
+                                const mob::MobSpawnTraits& traits) {
   return Queue(EncounterSpawnMob{.field_id = field_id,
                                  .template_id = template_id,
                                  .x = x,
                                  .y = y,
                                  .appear = appear,
-                                 .max_hp = max_hp});
+                                 .max_hp = max_hp,
+                                 .traits = traits});
 }
 
 bool EncounterContext::RemoveMob(const int32_t field_id, const ObjectId mob_id,
@@ -700,6 +712,68 @@ void Encounter::OnMobSkillUsed([[maybe_unused]] EncounterContext& context,
                                [[maybe_unused]] const int32_t skill,
                                [[maybe_unused]] const int32_t level) {}
 
+void Encounter::OnMemberLeaving([[maybe_unused]] user::User& user) {}
+
+void Encounter::OnUserLeaving([[maybe_unused]] EncounterContext& context,
+                              [[maybe_unused]] user::User& user,
+                              [[maybe_unused]] const int32_t field_id) {}
+
+void Encounter::OnFieldCreated([[maybe_unused]] Field& field) {}
+
+void Encounter::OnMobRemoved([[maybe_unused]] EncounterContext& context,
+                             [[maybe_unused]] const mob::Mob& mob,
+                             [[maybe_unused]] const int32_t field_id) {}
+
+void Encounter::OnMobAttack([[maybe_unused]] EncounterContext& context,
+                            [[maybe_unused]] const mob::Mob& mob,
+                            [[maybe_unused]] const int32_t field_id,
+                            [[maybe_unused]] const int32_t slot) {}
+
+void Encounter::OnReactorRectInMob(
+    [[maybe_unused]] EncounterContext& context,
+    [[maybe_unused]] const EncounterReactorContact& contact) {}
+
+void Encounter::OnCatchDebuffCollision(
+    [[maybe_unused]] EncounterContext& context,
+    [[maybe_unused]] const uint32_t character_id,
+    [[maybe_unused]] const int32_t field_id,
+    [[maybe_unused]] const uint32_t key) {}
+
+void Encounter::OnUserDazzleHit([[maybe_unused]] EncounterContext& context,
+                                [[maybe_unused]] const uint32_t character_id,
+                                [[maybe_unused]] const int32_t field_id,
+                                [[maybe_unused]] const int32_t template_id) {}
+
+bool Encounter::ApplyUserDisease(
+    [[maybe_unused]] EncounterContext& context,
+    [[maybe_unused]] const EncounterDisease& disease) {
+  return false;
+}
+
+bool Encounter::AllowReactorClick(
+    [[maybe_unused]] EncounterContext& context,
+    [[maybe_unused]] const uint32_t character_id,
+    [[maybe_unused]] const int32_t field_id,
+    [[maybe_unused]] const EncounterReactorView& reactor) {
+  return true;
+}
+
+bool Encounter::AllowPortalTeleport(
+    [[maybe_unused]] EncounterContext& context,
+    [[maybe_unused]] const uint32_t character_id,
+    [[maybe_unused]] const int32_t field_id,
+    [[maybe_unused]] const wz::Portal& portal) {
+  return true;
+}
+
+std::optional<EncounterPortalRoute> Encounter::RoutePortal(
+    [[maybe_unused]] EncounterContext& context,
+    [[maybe_unused]] const uint32_t character_id,
+    [[maybe_unused]] const int32_t field_id,
+    [[maybe_unused]] const wz::Portal& portal) {
+  return std::nullopt;
+}
+
 void Encounter::OnEnd([[maybe_unused]] EncounterContext& context,
                       [[maybe_unused]] const FieldInstanceEndReason reason) {}
 
@@ -789,6 +863,22 @@ std::unique_ptr<Encounter> CreateEncounter(const int32_t field_id) {
     encounter->name_ = found->name;
   }
   return encounter;
+}
+
+void RegisterEncounterData(const EncounterDataLoader loader,
+                           const std::string_view name) {
+  GetDataLoaders().push_back(DataLoader{.load = loader, .name = name});
+}
+
+bool LoadEncounterData(const wz::GameData& data) {
+  bool ok = true;
+  for (const DataLoader& loader : GetDataLoaders()) {
+    if (!loader.load(data)) {
+      util::LogError("[Encounter] {} refused its data", loader.name);
+      ok = false;
+    }
+  }
+  return ok;
 }
 
 }  // namespace lonems::game::field

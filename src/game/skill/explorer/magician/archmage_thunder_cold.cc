@@ -87,8 +87,7 @@ void FreezeBreathTargets(const user::User& user, field::Field& field,
     }
     const mob::Mob* mob = field.mob_pool().Find(mob_id);
     if (mob == nullptr || mob->dead() ||
-        !rect->Contains({.x = mob->x(), .y = mob->y()},
-                        kFreezingBreathRectSlack)) {
+        !rect->ContainsMob(*mob, kFreezingBreathRectSlack)) {
       continue;
     }
     const std::chrono::milliseconds time =

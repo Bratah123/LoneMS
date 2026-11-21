@@ -120,8 +120,7 @@ struct TriflingWhimBatch {
     if (count == found.size()) {
       break;
     }
-    if (!mob.dead() &&
-        rect->Contains(field::FieldPoint{.x = mob.x(), .y = mob.y()})) {
+    if (!mob.dead() && rect->ContainsMob(mob)) {
       found[count++] = TriflingWhimTarget{.mob_id = mob.object_id()};
     }
   }

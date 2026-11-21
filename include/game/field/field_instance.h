@@ -206,6 +206,11 @@ struct InstanceDeathReturn {
   int32_t return_field_id = 0;
 };
 
+struct InstancePartyAdmission {
+  int32_t field_id = 0;
+  std::vector<uint32_t> roster;
+};
+
 struct FieldInstanceConfig {
   // Every field the instance holds, the first is where members enter
   std::vector<int32_t> field_ids;
@@ -215,6 +220,11 @@ struct FieldInstanceConfig {
   std::optional<std::chrono::seconds> time_limit;
   bool show_clock = false;
   bool revive_on_warp = false;
+  // Off: no field enter, mob death or reactor script runs in its fields
+  bool field_scripts = true;
+  // A member's portal script request off its portal is answered as closed
+  bool strict_portals = false;
+  std::optional<InstancePartyAdmission> whole_party_at_entry;
   // Logs only: the event script name, or the command that made it
   std::string name;
   const boss::BossEntryGroup* boss_entry = nullptr;
@@ -289,6 +299,15 @@ class FieldInstance {
   [[nodiscard]] size_t user_count() const;
 
   [[nodiscard]] std::span<const uint32_t> members() const { return members_; }
+  [[nodiscard]] bool has_fixed_roster() const {
+    return config_.whole_party_at_entry.has_value();
+  }
+  [[nodiscard]] std::span<const uint32_t> admission_roster() const {
+    if (config_.whole_party_at_entry) {
+      return config_.whole_party_at_entry->roster;
+    }
+    return {};
+  }
   [[nodiscard]] bool IsMember(uint32_t character_id) const;
   // False when the instance is full or not open
   bool AddMember(uint32_t character_id, bool prepared_entry = false);
@@ -341,6 +360,15 @@ class FieldInstance {
   // No deadline, and the shown clocks go
   void ClearTimeLimit();
   void QueueWarp(const InstanceWarp& warp);
+  void ExitUser(user::User& user, FieldClock::time_point now);
+  [[nodiscard]] bool runs_field_scripts() const {
+    return config_.field_scripts;
+  }
+  [[nodiscard]] bool strict_portals() const { return config_.strict_portals; }
+  // Where the running encounter sends a member through a portal of its field
+  [[nodiscard]] std::optional<TransferTarget> RouteEncounterPortal(
+      const user::User& user, const wz::Portal& portal,
+      FieldClock::time_point now);
   // The first call wins, later ones change nothing
   void Finish(FieldInstanceEndReason reason);
 

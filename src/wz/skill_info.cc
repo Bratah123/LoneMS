@@ -560,6 +560,7 @@ void SkillInfo::LoadMobSkill(WzProperty mob_skill_img) {
       const WzProperty bomb_info = level["bombInfo"];
       data.bomb_lt = bomb_info["lt"].GetVector();
       data.bomb_rb = bomb_info["rb"].GetVector();
+      data.bomb_time = bomb_info.GetInt("time", 0);
       data.screen_duration_ms =
           GetMobSkillScreenDurationMs(level["screen"].ResolveUol());
       data.property = level;

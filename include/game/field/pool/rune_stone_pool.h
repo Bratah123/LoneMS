@@ -55,6 +55,7 @@ class RuneStonePool {
   // Spawns a due stone. The holder whose prompt ran out, which it frees
   std::optional<uint32_t> Update(RuneStoneClock::time_point now,
                                  const UserPool& users, util::Rng* rng);
+  void SpawnIfMissing(const UserPool& users, util::Rng* rng);
 
   void HoldPrompt(uint32_t character_id, RuneStoneClock::time_point now);
   // False when the character does not hold the prompt
@@ -62,6 +63,8 @@ class RuneStonePool {
 
  private:
   void ArmSpawn(RuneStoneClock::time_point now, util::Rng* rng);
+  // False when the field has no floor wide enough
+  bool Spawn(const UserPool& users, util::Rng& rng);
 
   const wz::FieldTemplate* field_template_ = nullptr;
   rune_stone::RuneStoneField field_;

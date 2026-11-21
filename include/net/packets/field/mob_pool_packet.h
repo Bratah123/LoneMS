@@ -42,6 +42,9 @@ inline constexpr int32_t kHiddenMobHpTag = 0;
 [[nodiscard]] OutPacket MobHpIndicator(const game::mob::Mob& mob);
 
 [[nodiscard]] OutPacket MobSuspendReset(uint32_t object_id);
+// One attack index per set bit of Mob::blocked_attacks
+[[nodiscard]] OutPacket MobAttackBlock(uint32_t object_id,
+                                       uint32_t blocked_attacks);
 
 [[nodiscard]] OutPacket MobSpeaking(uint32_t object_id, uint32_t speak_index,
                                     uint32_t string_index);

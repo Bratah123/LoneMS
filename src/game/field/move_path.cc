@@ -244,6 +244,17 @@ void EncodeElem(net::OutPacket& packet, const MovePathElem& elem) {
 
 }  // namespace
 
+MovePath MovePath::GroundStep(const int16_t from_x, const int16_t from_y,
+                              const MovePathElem& step) {
+  MovePath path;
+  path.start_x_ = from_x;
+  path.start_y_ = from_y;
+  path.encoded_gather_duration_ = step.elapse;
+  path.elem_count_ = 1;
+  path.elems_.front() = step;
+  return path;
+}
+
 void MovePath::Decode(net::InPacket& packet, const bool with_trailer) {
   const size_t start_offset = packet.offset();
   encoded_gather_duration_ = packet.Decode4();

@@ -89,6 +89,15 @@ struct EnterDojangAction {
 };
 
 struct LeaveDojangAction {};
+// The running encounter of the instance routes the portal the script ran for
+struct EncounterPortalAction {
+  const wz::Portal* portal;
+  uint32_t instance_id;
+  uint8_t field_key;
+};
+struct LeaveInstanceAction {
+  uint32_t instance_id;
+};
 struct DojangNextFloorAction {};
 struct StartMerchantUnionVoyageAction {};
 struct RetreatVoyageAction {};
@@ -105,7 +114,8 @@ using EndAction =
                  OpenStoreBankAction, OpenGachaponAction, NpcTalkAction,
                  EventStartAction, EnterDojangAction, LeaveDojangAction,
                  DojangNextFloorAction, StartMerchantUnionVoyageAction,
-                 RetreatVoyageAction, DropCashItemAction>;
+                 RetreatVoyageAction, DropCashItemAction, EncounterPortalAction,
+                 LeaveInstanceAction>;
 
 using ConversationSink = std::move_only_function<void(const net::OutPacket&)>;
 struct ConversationEnd {
@@ -173,6 +183,7 @@ struct Conversation {
   ConversationClosed on_close;
   bool direction_scene = false;
   bool field_entry = false;
+  const wz::Portal* source_portal = nullptr;
   std::vector<SayPage> pages;
   size_t page = 0;
   // Set while an event hook runs, which shows no dialog and ends nothing

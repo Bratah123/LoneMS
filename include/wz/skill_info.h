@@ -573,6 +573,7 @@ struct SkillInfoStats {
   F(limit, "limit")                     \
   F(summon_count, "summonCount")        \
   F(fix_dam_r, "fixDamR")               \
+  F(fix_dam_r_bt, "fixDamR_BT")         \
   F(ignore_resist, "ignoreResist")      \
   F(boss_heal, "bossHeal")              \
   F(link_hp, "linkHP")                  \
@@ -602,6 +603,7 @@ struct MobSkillLevelData {
   WzVector rb;
   WzVector bomb_lt;
   WzVector bomb_rb;
+  int32_t bomb_time = 0;
   int32_t screen_duration_ms = 0;
   std::span<const int32_t> summons;
   // addDam/<n>: 800 level 1 is the percent DamageForMvP adds at CTS 385 n

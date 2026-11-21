@@ -99,6 +99,9 @@ int Run() {
       net::AesCipher::UsesAesNi() ? "on" : "off");
 
   const wz::GameData game_data(wz::WzConfig::FromEnvironment());
+  if (!lonems::game::field::LoadEncounterData(game_data)) {
+    return 1;
+  }
   lonems::game::mob::InitMobChannelStats();
   lonems::game::mob::InitEliteMobTables();
   lonems::game::item::InitRandomEquipPool();

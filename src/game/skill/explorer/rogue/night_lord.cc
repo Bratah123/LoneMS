@@ -238,7 +238,7 @@ LONEMS_AFFECTED_AREA_TICK(SkillId::kNightLordFrailtyCurse) {
        ++index) {
     const mob::Mob& mob = field.mob_pool().mobs()[index];
     if (mob.dead() || (!bosses && mob.IsBossMob()) ||
-        !area.rect.Contains(field::FieldPoint{.x = mob.x(), .y = mob.y()})) {
+        !area.rect.ContainsMob(mob)) {
       continue;
     }
     inside[count++] = mob.object_id();

@@ -29,6 +29,7 @@
 #include "game/field/pool/user_pool.h"
 #include "game/mob/channel_stats.h"
 #include "game/mob/mob.h"
+#include "game/mob/mob_geometry.h"
 #include "game/skill/skill_id.h"
 #include "game/skill/skill_level.h"
 #include "game/stat/basic_stat.h"
@@ -692,6 +693,12 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
   const Summoned attacker = *summoned;
   const int32_t origin_x = from_owner ? request.user_x : attacker.x();
   const int32_t origin_y = from_owner ? request.user_y : attacker.y();
+  const auto* bounds =
+      attacker.bounds() && !die_attack ? &*attacker.bounds() : nullptr;
+  const FieldPoint center =
+      bounds != nullptr ? FieldPoint{.x = (bounds->left + bounds->right) / 2,
+                                     .y = (bounds->top + bounds->bottom) / 2}
+                        : FieldPoint{.x = origin_x, .y = origin_y};
   const int32_t job = owner.character_data().character_stat().job;
   summoned::SummonedAttackRequest accepted = request;
   accepted.target_count = 0;
@@ -705,13 +712,13 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
                      owner.character_id(), target.mob_id);
       continue;
     }
-    // TryDoingAttack 0xD55C80 aims a bounded summon in its rect, not its reach
+    const auto point = mob::GetMobTargetPoint(*mob, center);
+    // TryDoingAttack 0xD55C80 uses the bounded summon's placement rectangle
     const bool in_reach =
-        attacker.bounds() && !die_attack
-            ? attacker.bounds()->Contains(mob->x(), mob->y(),
-                                          constants::kSummonedPositionSlackY)
-            : IsWithin(mob->x(), mob->y(), origin_x, origin_y, reach.x,
-                       reach.y);
+        bounds != nullptr
+            ? bounds->Contains(point.x, point.y,
+                               constants::kSummonedPositionSlackY)
+            : IsWithin(point.x, point.y, origin_x, origin_y, reach.x, reach.y);
     if (!in_reach) {
       util::LogWarn(
           "[Summoned] {} summon {} attack on mob {} skipped: mob at ({}, {}), "

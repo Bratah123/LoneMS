@@ -11,6 +11,7 @@
 #include "net/client_socket.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
+#include "net/packets/field/field_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "script/binding/portal.h"
 #include "script/conversation.h"
@@ -126,6 +127,22 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserPortalScriptRequest) {
   }
   client.socket().SendPacket(net::packets::wvs_context::SetExclRequestSent());
   const game::field::Field* field = client.field();
+  const wz::Portal* portal =
+      field != nullptr ? field->field_template().GetPortalByName(portal_name)
+                       : nullptr;
+  const game::field::FieldInstance* instance =
+      field != nullptr ? field->instance() : nullptr;
+  if (instance != nullptr && instance->strict_portals() &&
+      instance->IsMember(client.character_id()) &&
+      (field_key != client.field_key() || packet.remaining() != 0 ||
+       portal == nullptr || portal->script.empty() ||
+       HasOpenConversation(server, client) ||
+       !CanRequestPortalScript(*portal, x, y) ||
+       !game::field::Field::IsUserAtPortal(client, *portal))) {
+    client.socket().SendPacket(net::packets::field::TransferFieldReqIgnored(
+        net::packets::field::TransferFieldReqIgnoredCode::kPortalClosed));
+    return;
+  }
   if (field == nullptr || field_key != client.field_key()) {
     return;
   }
@@ -135,8 +152,6 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserPortalScriptRequest) {
       game::field::PartyQuestPortalResult::kAnswered) {
     return;
   }
-  const wz::Portal* portal =
-      field->field_template().GetPortalByName(portal_name);
   if (portal == nullptr || portal->script.empty() ||
       HasOpenConversation(server, client)) {
     return;

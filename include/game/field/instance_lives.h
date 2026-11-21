@@ -50,6 +50,8 @@ class InstanceLives {
   [[nodiscard]] bool IsOutOfLives(uint32_t character_id) const;
   bool AddDeath(uint32_t character_id, std::span<const uint32_t> members);
   void SendDisplay(user::User& user) const;
+  // Only the DeathCountInfo window has a close. RemainLife goes with its field
+  static void CloseDisplay(user::User& user);
 
  private:
   [[nodiscard]] const InstanceLivesRow* FindRow(uint32_t character_id) const;
@@ -62,6 +64,6 @@ class InstanceLives {
   int32_t shared_deaths_ = 0;
 };
 
-}
+}  // namespace lonems::game::field
 
 #endif

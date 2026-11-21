@@ -57,6 +57,7 @@
 namespace lonems::game::field {
 
 class DefenseGame;
+class MobAttackGuard;
 
 // What every field of one channel shares, owned by its FieldManager
 struct FieldChannel {
@@ -397,9 +398,15 @@ class Field {
   [[nodiscard]] std::optional<ObjectId> SpawnMob(
       int32_t template_id, int32_t x, int32_t y,
       mob::MobAppearType appear = mob::MobAppearType::kRegen);
+  // max_hp 0 keeps the template's. The traits go out with its enter packets
   [[nodiscard]] std::optional<ObjectId> SpawnMobWithMaxHp(
       int32_t template_id, int32_t x, int32_t y, mob::MobAppearType appear,
-      int64_t max_hp);
+      int64_t max_hp, const mob::MobSpawnTraits& traits = {});
+  // LP 402 switched these footholds. Moves over an inactive one are refused
+  void SetFootholdsActive(std::span<const int32_t> serial_numbers, bool active);
+  [[nodiscard]] bool IsFootholdActive(int32_t serial_number) const;
+  // The cast's CP 111 hits are refused from now on
+  void VoidMobAttack(ObjectId mob_id, int32_t slot);
   // Live mobs of one template, or of every template when it is 0
   [[nodiscard]] size_t CountMobs(int32_t template_id) const;
   // Removes every live mob with no drop and no EXP. How many left
@@ -477,7 +484,8 @@ class Field {
   [[nodiscard]] TransferTarget UpgradeTombReviveTarget(
       const user::User& user) const;
   bool ApplyMobDisease(user::User& user, int32_t skill, int32_t level,
-                       FieldClock::time_point now, bool ignore_resist = false);
+                       FieldClock::time_point now, bool ignore_resist = false,
+                       ObjectId caster = 0);
   [[nodiscard]] std::span<const VampDeathBinding> vamp_death_bindings() const {
     return std::span(vamp_death_bindings_).first(vamp_death_binding_count_);
   }
@@ -518,12 +526,10 @@ class Field {
                         std::chrono::milliseconds delay);
   // LP 842 kByTimeOut, for a skill drop its owner holds too many of
   void RemoveSkillDrop(ObjectId drop_id);
-  // A reactor's item from (x, y) to the floor, owned by the user who broke it
-  std::optional<ObjectId> DropReactorItem(int32_t item_id, int32_t count,
-                                          int16_t x, int16_t y,
-                                          uint32_t reactor_id,
-                                          uint32_t owner_id,
-                                          FieldClock::time_point now);
+  std::optional<ObjectId> DropReactorItem(
+      int32_t item_id, int32_t count, int16_t x, int16_t y, uint32_t reactor_id,
+      uint32_t owner_id, FieldClock::time_point now,
+      std::optional<int32_t> target_x = std::nullopt);
   // A Pickpocket meso at a live mob, owned by the user
   std::optional<ObjectId> DropMesoFromMob(const user::User& user,
                                           ObjectId mob_id, int32_t meso,
@@ -609,6 +615,18 @@ class Field {
   }
   void OnDebuffObjCollision(user::User& user, uint32_t key, uint32_t data_type,
                             FieldClock::time_point now);
+  // False: the field has no running encounter to take the report
+  bool OnCatchDebuffCollision(const user::User& user, uint32_t key,
+                              FieldClock::time_point now);
+  bool OnUserDazzleHit(const user::User& user, int32_t template_id,
+                       FieldClock::time_point now);
+  // A refused warning is only logged. False: the mob has no MobGeometry
+  [[nodiscard]] bool OnMobAreaAttackDisease(const user::User& controller,
+                                            ObjectId mob_id, int32_t slot,
+                                            int32_t x, int32_t y,
+                                            int32_t delay_ms) const;
+  // False in an instance whose event set fieldScripts off
+  [[nodiscard]] bool runs_field_scripts() const;
   [[nodiscard]] const ObtacleAtomPool& obtacle_atom_pool() const {
     return obtacle_atom_pool_;
   }
@@ -780,6 +798,7 @@ class Field {
   void OnUserHitByObtacleAtom(user::User& user, const combat::HitRequest& hit,
                               FieldClock::time_point now);
   [[nodiscard]] bool TakeHazardRefusalLog(FieldClock::time_point now);
+  [[nodiscard]] MobAttackGuard& MobAttackGuardOf();
   // Mob.wz afterDead summon slots of a mob that is dying
   void ApplyAfterDeadSkills(const mob::Mob& mob);
   // removeAfter or selfDestruction/removeAfter came due
@@ -879,6 +898,9 @@ class Field {
   DropPool drop_pool_;
   ReactorPool reactor_pool_;
   std::unique_ptr<DefenseGame> defense_;
+  std::unique_ptr<MobAttackGuard> mob_attack_guard_;
+  std::vector<uint64_t> inactive_footholds_;
+  size_t inactive_foothold_count_ = 0;
   FieldClock::time_point hazard_refusal_log_after_;
   SummonedPool summoned_pool_;
   FieldAttackObjPool field_attack_obj_pool_;

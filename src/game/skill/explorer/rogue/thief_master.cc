@@ -15,6 +15,7 @@
 #include "game/field/field_state.h"
 #include "game/field/pool/affected_area_pool.h"
 #include "game/mob/mob.h"
+#include "game/mob/mob_geometry.h"
 #include "game/mob/seperate_soul.h"
 #include "game/skill/explorer/archer/archer.h"
 #include "game/skill/explorer/explorer.h"
@@ -71,12 +72,13 @@ constexpr int32_t kMesoExplosionMaxHitCount = 1;
     if (limit == 0) {
       break;
     }
-    if (mob.dead() ||
-        !box.Contains(field::FieldPoint{.x = mob.x(), .y = mob.y()})) {
+    if (mob.dead() || !box.ContainsMob(mob)) {
       continue;
     }
-    const int64_t dx = int64_t{mob.x()} - user.position().x;
-    const int64_t dy = int64_t{mob.y()} - user.position().y;
+    const auto point = mob::GetMobTargetPoint(
+        mob, {.x = user.position().x, .y = user.position().y});
+    const int64_t dx = int64_t{point.x} - user.position().x;
+    const int64_t dy = int64_t{point.y} - user.position().y;
     const int64_t distance = (dx * dx) + (dy * dy);
     size_t index = 0;
     while (index < count && distances[index] <= distance) {

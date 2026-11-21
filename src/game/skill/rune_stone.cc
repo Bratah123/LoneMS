@@ -124,8 +124,7 @@ LONEMS_AFFECTED_AREA_TICK(SkillId::kCommonLiberateTheDestructiveRune1431) {
     if (burned >= max_burns) {
       break;
     }
-    if (mob.dead() ||
-        !area.rect.Contains(field::FieldPoint{.x = mob.x(), .y = mob.y()}) ||
+    if (mob.dead() || !area.rect.ContainsMob(mob) ||
         mob.FindBurn(area.owner_id, area.skill_id, now) != nullptr ||
         !field.affected_area_pool().TakeDotHit(area.id, mob.object_id(),
                                                interval, now)) {

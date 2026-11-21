@@ -348,6 +348,9 @@ FieldInstance::FieldInstance(const InstanceId id, FieldInstanceConfig config,
       channel_(&channel),
       created_(now),
       empty_since_(now) {
+  if (config_.whole_party_at_entry) {
+    members_ = config_.whole_party_at_entry->roster;
+  }
   if (config_.party_quest != nullptr) {
     config_.show_clock = config_.party_quest->show_clock;
     party_quest_ = std::make_unique<PartyQuestRun>(config_.party_quest,
@@ -403,7 +406,8 @@ bool FieldInstance::AddMember(const uint32_t character_id,
   if (IsMember(character_id)) {
     return true;
   }
-  if (members_.size() >= kMaxFieldInstanceMembers ||
+  if (config_.whole_party_at_entry ||
+      members_.size() >= kMaxFieldInstanceMembers ||
       (party_quest_ && party_quest_->definition().prepared_entry &&
        !prepared_entry)) {
     return false;
@@ -473,6 +477,9 @@ Field* FieldInstance::GetField(const int32_t field_id,
                                         *field_template, *channel_, this, now))
                      ->get();
   field->mob_pool().set_report_all_spawns(running_encounter() != nullptr);
+  if (Encounter* encounter = running_encounter()) {
+    encounter->OnFieldCreated(*field);
+  }
   if (party_quest_ != nullptr) {
     field->mob_pool().set_mob_scaler(party_quest_->mob_scaler());
     if (PartyQuestRules* rules = party_quest_->rules()) {
@@ -511,6 +518,7 @@ EncounterStartResult FieldInstance::StartEncounter(
   }
   for (const std::unique_ptr<Field>& field : fields_) {
     field->mob_pool().set_report_all_spawns(true);
+    encounter_->OnFieldCreated(*field);
   }
   util::LogInfo("[Instance {}] {}: encounter {} starts", id_, config_.name,
                 encounter_->name());
@@ -649,7 +657,8 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
           }
           if constexpr (std::is_same_v<T, EncounterSpawnMob>) {
             if (!field->SpawnMobWithMaxHp(body.template_id, body.x, body.y,
-                                          body.appear, body.max_hp)) {
+                                          body.appear, body.max_hp,
+                                          body.traits)) {
               refuse(std::format("SpawnMob {}", body.template_id),
                      body.field_id);
             }
@@ -925,12 +934,21 @@ bool FieldInstance::QueuePartyQuestRequest(InstancePartyQuestRequest request) {
 }
 
 void FieldInstance::OnMemberLeaving(user::User& user) {
+  if (encounter_ != nullptr && !encounter_->ended()) {
+    encounter_->OnMemberLeaving(user);
+  }
   CancelLeavingUserDiseases(user);
   if (owner_ != nullptr) {
     owner_->OnMemberLeaving(*this, user);
   }
   if (party_quest_ != nullptr) {
     party_quest_->OnMemberLeaving(*this, user);
+  }
+  if (config_.whole_party_at_entry) {
+    RemoveMember(user.character_id());
+    if (members_.empty()) {
+      Finish(FieldInstanceEndReason::kEmpty);
+    }
   }
 }
 
@@ -1165,6 +1183,36 @@ void FieldInstance::RunWarps(const FieldClock::time_point now) {
       WarpUser(*user, target, now);
     }
   }
+}
+
+void FieldInstance::ExitUser(user::User& user,
+                             const FieldClock::time_point now) {
+  if (user.field() != nullptr && user.field()->instance() == this) {
+    WarpUser(user, ExitTarget(), now);
+  }
+}
+
+std::optional<TransferTarget> FieldInstance::RouteEncounterPortal(
+    const user::User& user, const wz::Portal& portal,
+    const FieldClock::time_point now) {
+  Encounter* encounter = running_encounter();
+  const Field* field = user.field();
+  if (encounter == nullptr || field == nullptr || field->instance() != this ||
+      !IsMember(user.character_id())) {
+    return std::nullopt;
+  }
+  EncounterContext context(*this, now);
+  const std::optional<EncounterPortalRoute> route = encounter->RoutePortal(
+      context, user.character_id(), field->field_id(), portal);
+  static_cast<void>(DrainEncounterActions(now));
+  if (!route || !Contains(route->field_id)) {
+    return std::nullopt;
+  }
+  TransferTarget target;
+  target.field_id = route->field_id;
+  target.portal = route->portal;
+  target.instance = id_;
+  return target;
 }
 
 void FieldInstance::WarpUser(user::User& user, TransferTarget target,

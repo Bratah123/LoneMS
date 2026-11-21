@@ -340,6 +340,7 @@ declare class User
     function isZeroBeta(self): boolean
     function itemCount(self, itemId: number): number
     function leaveDojang(self): ()
+    function leaveInstance(self): never
     function merchantUnionStartsLeft(self): number
     function message(self, text: string, kind: ("system" | "notice" | "gameDesc")?): ()
     function mirrorDungeonStage(self, offset: number): number
@@ -411,6 +412,7 @@ declare class User
     function tutorSay(self, text: string, width: number, durationMs: number): ()
     function unlockInnerAbility(self): boolean
     function upgradeZeroWeapon(self, keepUpgrades: boolean): boolean
+    function useEncounterPortal(self, portalId: number): never
     function validLooks(self, ids: {number}): {number}
     function warp(self, fieldId: number, portal: (number | string)?): never
     function wearNewEquip(self, itemId: number): boolean

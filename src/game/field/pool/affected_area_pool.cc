@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <numeric>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -13,6 +14,7 @@
 #include "game/field/field_state.h"
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
+#include "game/mob/mob_geometry.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
 #include "net/packets/field/affected_area_packet.h"
@@ -101,6 +103,13 @@ bool AffectedAreaRect::Contains(const FieldPoint point,
                                 const int32_t slack) const {
   return point.x >= left - slack && point.x <= right + slack &&
          point.y >= top - slack && point.y <= bottom + slack;
+}
+
+bool AffectedAreaRect::ContainsMob(const mob::Mob& mob,
+                                   const int32_t slack) const {
+  const FieldPoint center{.x = std::midpoint(left, right),
+                          .y = std::midpoint(top, bottom)};
+  return Contains(mob::GetMobTargetPoint(mob, center), slack);
 }
 
 std::optional<AffectedAreaRect> MakeSkillRect(const wz::SkillLevelData& data,

@@ -20,10 +20,20 @@
 #include "net/packets/user/user_packet.h"
 #include "util/rng.h"
 
+namespace lonems::user {
+class User;
+}
+
+namespace lonems::wz {
+class GameData;
+struct Portal;
+}  // namespace lonems::wz
+
 namespace lonems::game::field {
 
 using FieldClock = std::chrono::steady_clock;
 
+class Field;
 class FieldInstance;
 enum class FieldInstanceEndReason : uint8_t;
 
@@ -85,6 +95,7 @@ struct EncounterSpawnMob {
   int32_t y = 0;
   mob::MobAppearType appear = mob::MobAppearType::kRegen;
   int64_t max_hp = 0;
+  mob::MobSpawnTraits traits{};
 };
 
 struct EncounterRemoveMobs {
@@ -354,21 +365,38 @@ struct EncounterReactorView {
   int32_t state = 0;
 };
 
-using EncounterActionBody =
-    std::variant<EncounterSpawnMob, EncounterRemoveMobs, EncounterDamageMob,
-                 EncounterMobAction, EncounterClock, EncounterDestroyClock,
-                 EncounterFieldNotice, EncounterWarp, EncounterShortenTimeLimit,
-                 EncounterEnd, EncounterSetMobHp, EncounterFieldEffect,
-                 EncounterRefuseTransfer, EncounterFieldValue,
-                 EncounterNpcShow, EncounterReleaseVampDeath,
-                 EncounterSpawnNpc, EncounterRemoveNpc,
-                 EncounterCreateObtacleAtoms, EncounterClearObtacleAtoms,
-                 EncounterDebuffObjOn, EncounterDebuffObjOff,
-                 EncounterSetMobZone, EncounterApplyUserDisease,
-                 EncounterSetMobController, EncounterNpcEnable,
-                 EncounterDropItem, EncounterCancelUserDisease,
-                 EncounterSetReactorState, EncounterSetQuestRecord,
-                 EncounterBlowWeather>;
+struct EncounterReactorContact {
+  int32_t field_id = 0;
+  uint32_t character_id = 0;
+  ObjectId reactor_id = 0;
+  ObjectId mob_id = 0;
+};
+
+struct EncounterDisease {
+  int32_t field_id = 0;
+  uint32_t character_id = 0;
+  ObjectId caster = 0;
+  int32_t skill = 0;
+  int32_t level = 0;
+};
+
+struct EncounterPortalRoute {
+  int32_t field_id = 0;
+  uint8_t portal = 0;
+};
+
+using EncounterActionBody = std::variant<
+    EncounterSpawnMob, EncounterRemoveMobs, EncounterDamageMob,
+    EncounterMobAction, EncounterClock, EncounterDestroyClock,
+    EncounterFieldNotice, EncounterWarp, EncounterShortenTimeLimit,
+    EncounterEnd, EncounterSetMobHp, EncounterFieldEffect,
+    EncounterRefuseTransfer, EncounterFieldValue, EncounterNpcShow,
+    EncounterReleaseVampDeath, EncounterSpawnNpc, EncounterRemoveNpc,
+    EncounterCreateObtacleAtoms, EncounterClearObtacleAtoms,
+    EncounterDebuffObjOn, EncounterDebuffObjOff, EncounterSetMobZone,
+    EncounterApplyUserDisease, EncounterSetMobController, EncounterNpcEnable,
+    EncounterDropItem, EncounterCancelUserDisease, EncounterSetReactorState,
+    EncounterSetQuestRecord, EncounterBlowWeather>;
 
 struct EncounterLeftover {
   int32_t field_id = 0;
@@ -397,6 +425,7 @@ class EncounterContext {
   EncounterContext(FieldInstance& instance, FieldClock::time_point now);
 
   [[nodiscard]] FieldClock::time_point now() const { return now_; }
+  [[nodiscard]] FieldInstance& instance() const { return *instance_; }
   [[nodiscard]] util::Rng* rng() const;
   [[nodiscard]] uint32_t instance_id() const;
   [[nodiscard]] size_t member_count() const;
@@ -427,7 +456,8 @@ class EncounterContext {
   bool SpawnMob(int32_t field_id, int32_t template_id, int32_t x, int32_t y,
                 mob::MobAppearType appear);
   bool SpawnMob(int32_t field_id, int32_t template_id, int32_t x, int32_t y,
-                mob::MobAppearType appear, int64_t max_hp);
+                mob::MobAppearType appear, int64_t max_hp,
+                const mob::MobSpawnTraits& traits = {});
   bool RemoveMob(int32_t field_id, ObjectId mob_id, mob::MobLeaveType leave);
   bool RemoveMobs(int32_t field_id, int32_t template_id,
                   mob::MobLeaveType leave);
@@ -518,6 +548,11 @@ class Encounter {
   void Wake(EncounterContext& context);
 
   virtual void OnStart(EncounterContext& context);
+  // The user leaves the instance for good, still in its field
+  virtual void OnMemberLeaving(user::User& user);
+  // Before OnUserLeave, while the user is still in the field's pool
+  virtual void OnUserLeaving(EncounterContext& context, user::User& user,
+                             int32_t field_id);
   virtual void OnUpdate(EncounterContext& context);
   virtual void OnUserEnter(EncounterContext& context, uint32_t character_id,
                            int32_t field_id);
@@ -553,6 +588,33 @@ class Encounter {
   virtual void OnDebuffObjCollision(EncounterContext& context,
                                     uint32_t character_id, int32_t field_id,
                                     uint32_t key, uint32_t data_type);
+  // Each field the instance builds, and each already built when it starts
+  virtual void OnFieldCreated(Field& field);
+  virtual void OnMobRemoved(EncounterContext& context, const mob::Mob& mob,
+                            int32_t field_id);
+  // Only a mob with a MobGeometry, once the field accepted its attack
+  virtual void OnMobAttack(EncounterContext& context, const mob::Mob& mob,
+                           int32_t field_id, int32_t slot);
+  virtual void OnReactorRectInMob(EncounterContext& context,
+                                  const EncounterReactorContact& contact);
+  virtual void OnCatchDebuffCollision(EncounterContext& context,
+                                      uint32_t character_id, int32_t field_id,
+                                      uint32_t key);
+  virtual void OnUserDazzleHit(EncounterContext& context, uint32_t character_id,
+                               int32_t field_id, int32_t template_id);
+  // A LONEMS_ENCOUNTER_DISEASE level that passed its resist roll. False: none
+  virtual bool ApplyUserDisease(EncounterContext& context,
+                                const EncounterDisease& disease);
+  virtual bool AllowReactorClick(EncounterContext& context,
+                                 uint32_t character_id, int32_t field_id,
+                                 const EncounterReactorView& reactor);
+  virtual bool AllowPortalTeleport(EncounterContext& context,
+                                   uint32_t character_id, int32_t field_id,
+                                   const wz::Portal& portal);
+  // Where a portal script's useEncounterPortal leads. nullopt: it is closed
+  virtual std::optional<EncounterPortalRoute> RoutePortal(
+      EncounterContext& context, uint32_t character_id, int32_t field_id,
+      const wz::Portal& portal);
   virtual void OnEnd(EncounterContext& context, FieldInstanceEndReason reason);
 
  protected:
@@ -585,7 +647,12 @@ void RegisterEncounter(int32_t field_id, EncounterFactory factory,
 [[nodiscard]] bool FreezeEncounters();
 [[nodiscard]] std::unique_ptr<Encounter> CreateEncounter(int32_t field_id);
 
-}
+using EncounterDataLoader = bool (*)(const wz::GameData& data);
+void RegisterEncounterData(EncounterDataLoader loader, std::string_view name);
+// Startup, once WZ is loaded. False when a registered loader refused its data
+[[nodiscard]] bool LoadEncounterData(const wz::GameData& data);
+
+}  // namespace lonems::game::field
 
 #define LONEMS_ENCOUNTER_CONCAT_INNER(a, b) a##b
 #define LONEMS_ENCOUNTER_CONCAT(a, b) LONEMS_ENCOUNTER_CONCAT_INNER(a, b)
@@ -602,5 +669,27 @@ void RegisterEncounter(int32_t field_id, EncounterFactory factory,
 
 #define LONEMS_ENCOUNTER(Type, ...) \
   LONEMS_ENCOUNTER_IMPL(__COUNTER__, Type, __VA_ARGS__)
+
+#define LONEMS_ENCOUNTER_DATA_IMPL(counter, loader)                   \
+  [[maybe_unused]] static const bool LONEMS_ENCOUNTER_CONCAT(         \
+      kLoneMSEncounterDataRegistered, counter) = [] {                 \
+    ::lonems::game::field::RegisterEncounterData(&(loader), #loader); \
+    return true;                                                      \
+  }()
+
+#define LONEMS_ENCOUNTER_DATA(loader) \
+  LONEMS_ENCOUNTER_DATA_IMPL(__COUNTER__, loader)
+
+#define LONEMS_ENCOUNTER_DISEASE_IMPL(counter, skill, ...)         \
+  [[maybe_unused]] static const bool LONEMS_ENCOUNTER_CONCAT(      \
+      kLoneMSEncounterDiseaseRegistered, counter) = [] {           \
+    for (const int32_t level : {__VA_ARGS__}) {                    \
+      ::lonems::game::mob::RegisterEncounterDisease(skill, level); \
+    }                                                              \
+    return true;                                                   \
+  }()
+
+#define LONEMS_ENCOUNTER_DISEASE(skill, ...) \
+  LONEMS_ENCOUNTER_DISEASE_IMPL(__COUNTER__, skill, __VA_ARGS__)
 
 #endif

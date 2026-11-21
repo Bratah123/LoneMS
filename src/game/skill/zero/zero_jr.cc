@@ -395,8 +395,7 @@ void PulseTimeDistortion(field::Field& field, user::User& owner,
                                  constants::kAreaTick);
   for (size_t index = 0; index < field.mob_pool().size(); ++index) {
     const mob::Mob& mob = field.mob_pool().mobs()[index];
-    if (mob.dead() ||
-        !area.rect.Contains(field::FieldPoint{.x = mob.x(), .y = mob.y()})) {
+    if (mob.dead() || !area.rect.ContainsMob(mob)) {
       continue;
     }
     const uint32_t mob_id = mob.object_id();

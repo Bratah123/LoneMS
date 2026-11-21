@@ -216,6 +216,7 @@ std::expected<ConversationHandle, StartError> ScriptEngine::Start(
     conversation.on_close = std::move(start.on_close);
     conversation.direction_scene = start.direction_scene;
     conversation.field_entry = start.type == ScriptType::kField;
+    conversation.source_portal = start.portal ? start.portal->portal : nullptr;
     conversation.user = start.user;
     lua_State* thread = lua_newthread(state);
     conversation.thread = thread;
@@ -849,6 +850,28 @@ std::optional<std::string> ReadEventConfig(
   }
   lua_pop(thread, 1);
   config.return_field = OptionalIntField(thread, table, "returnField");
+  lua_getfield(thread, table, "wholePartyAtEntry");
+  if (!lua_isnil(thread, -1)) {
+    const int32_t entrance = lua_tointeger(thread, -1);
+    if (lua_type(thread, -1) != LUA_TNUMBER ||
+        lua_tonumber(thread, -1) != entrance ||
+        wz::FieldInfo::Get().GetField(entrance) == nullptr) {
+      lua_pop(thread, 1);
+      return "wholePartyAtEntry must name the public entrance field";
+    }
+    config.whole_party_at_entry.emplace().field_id = entrance;
+  }
+  lua_pop(thread, 1);
+  lua_getfield(thread, table, "reviveOnWarp");
+  config.revive_on_warp = lua_toboolean(thread, -1) != 0;
+  lua_pop(thread, 1);
+  lua_getfield(thread, table, "fieldScripts");
+  config.field_scripts =
+      lua_isnil(thread, -1) || lua_toboolean(thread, -1) != 0;
+  lua_pop(thread, 1);
+  lua_getfield(thread, table, "strictPortals");
+  config.strict_portals = lua_toboolean(thread, -1) != 0;
+  lua_pop(thread, 1);
   if (std::optional<std::string> error =
           ReadEventDeathReturns(thread, table, config)) {
     return error;

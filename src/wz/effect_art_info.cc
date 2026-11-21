@@ -76,7 +76,7 @@ EffectArtAnimation ReadEffectArtAnimation(const WzProperty animation) {
   return read;
 }
 
-}
+}  // namespace
 
 EffectArtInfo EffectArtInfo::Load(const WzPackage* effect_wz) {
   EffectArtInfo info;
@@ -97,6 +97,18 @@ EffectArtInfo EffectArtInfo::Load(const WzPackage* effect_wz) {
                                  .ing_frames = ing.frames});
   }
   std::ranges::sort(info.debuff_objs_, {}, &DebuffObjArt::effect);
+  for (const WzProperty effect : root["DebuffEffect.img"]) {
+    const WzProperty range = effect["info"]["range"];
+    const WzVector lt = range["lt"].GetVector();
+    const WzVector rb = range["rb"].GetVector();
+    const auto warning = ReadEffectArtAnimation(effect["areaWarning"]);
+    if (lt.x < rb.x && lt.y < rb.y && warning.frames > 0) {
+      info.falling_catchers_.push_back(
+          {.effect = effect.name(),
+           .range = {.left = lt.x, .top = lt.y, .right = rb.x, .bottom = rb.y},
+           .warning_ms = warning.duration_ms});
+    }
+  }
   for (const WzProperty atom : root["BasicEff.img"]["ObtacleAtom"]) {
     const std::optional<int32_t> type = util::ParseInt32(atom.name());
     if (!type || *type < 0) {
@@ -119,6 +131,13 @@ const EffectArtInfo& EffectArtInfo::Get() {
   return GameData::Get().effect_art_info();
 }
 
+const FallingCatcherArt* EffectArtInfo::GetFallingCatcher(
+    const std::string_view effect) const {
+  const auto it =
+      std::ranges::find(falling_catchers_, effect, &FallingCatcherArt::effect);
+  return it == falling_catchers_.end() ? nullptr : &*it;
+}
+
 const DebuffObjArt* EffectArtInfo::GetDebuffObjArt(
     const std::string_view effect) const {
   const auto found =
@@ -137,4 +156,4 @@ std::optional<EffectArtSize> EffectArtInfo::GetObtacleAtomSize(
   return found->ing_size;
 }
 
-}
+}  // namespace lonems::wz

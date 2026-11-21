@@ -386,8 +386,7 @@ LONEMS_AFFECTED_AREA_TICK(SkillId::kKanna2NimbusCurse) {
   }
   const mob::BurnedInfo info = MakeLineBurn(area.owner_id, burn, line, now);
   for (const mob::Mob& mob : field.mob_pool().mobs()) {
-    if (mob.dead() ||
-        !area.rect.Contains(field::FieldPoint{.x = mob.x(), .y = mob.y()}) ||
+    if (mob.dead() || !area.rect.ContainsMob(mob) ||
         std::ranges::any_of(
             mob.burned_infos(), [&](const mob::BurnedInfo& held) {
               return held.character_id == area.owner_id &&

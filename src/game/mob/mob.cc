@@ -18,6 +18,7 @@
 #include "game/combat/calc_damage/calc_damage_pvm.h"
 #include "game/constants/mob_skill_constants.h"
 #include "game/mob/mob_behavior.h"
+#include "game/mob/mob_geometry.h"
 #include "game/mob/mob_skill.h"
 #include "game/skill/skill_id.h"
 #include "net/packet.h"
@@ -119,6 +120,7 @@ Mob::Mob(const wz::MobTemplate& mob_template, const MobSpawn& spawn,
       move_action_(StandMoveAction(spawn.flip)),
       foothold_(spawn.foothold),
       home_foothold_(spawn.foothold),
+      geometry_(FindMobGeometry(mob_template.template_id())),
       hp_(max_hp()),
       mp_(mob_template.max_mp()) {}
 

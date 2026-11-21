@@ -13,6 +13,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "game/constants/mob_skill_constants.h"
 #include "game/mob/mob.h"
@@ -87,19 +88,33 @@ constexpr std::array kAreaStatSkills{
 
 constexpr std::array kUserDiseaseSkills{
     MobSkillId::kUndead,
-    MobSkillId::kSeal,           MobSkillId::kDarkness,
-    MobSkillId::kWeakness,       MobSkillId::kStun,
-    MobSkillId::kCurse,          MobSkillId::kPoison,
-    MobSkillId::kSlow,           MobSkillId::kAttract,
-    MobSkillId::kReverseInput,   MobSkillId::kStopPortion,
-    MobSkillId::kStopMotion,     MobSkillId::kFear,
-    MobSkillId::kFrozen,         MobSkillId::kDispelItemOption,
-    MobSkillId::kUserBomb,       MobSkillId::kUserMorph,
-    MobSkillId::kLapidification, MobSkillId::kDeathMark,
-    MobSkillId::kSlowAttack,     MobSkillId::kPainMark,
-    MobSkillId::kVampDeath,      MobSkillId::kMagnet,
-    MobSkillId::kFireBomb,       MobSkillId::kCapDebuffRed,
-    MobSkillId::kCapDebuffBlue,  MobSkillId::kVenomSnake,
+    MobSkillId::kSeal,
+    MobSkillId::kDarkness,
+    MobSkillId::kWeakness,
+    MobSkillId::kStun,
+    MobSkillId::kCurse,
+    MobSkillId::kPoison,
+    MobSkillId::kSlow,
+    MobSkillId::kAttract,
+    MobSkillId::kReverseInput,
+    MobSkillId::kStopPortion,
+    MobSkillId::kStopMotion,
+    MobSkillId::kFear,
+    MobSkillId::kFrozen,
+    MobSkillId::kDispelItemOption,
+    MobSkillId::kUserBomb,
+    MobSkillId::kUserMorph,
+    MobSkillId::kLapidification,
+    MobSkillId::kDeathMark,
+    MobSkillId::kSlowAttack,
+    MobSkillId::kPainMark,
+    MobSkillId::kVampDeath,
+    MobSkillId::kMagnet,
+    MobSkillId::kFireBomb,
+    MobSkillId::kCapDebuffRed,
+    MobSkillId::kCapDebuffBlue,
+    MobSkillId::kVenomSnake,
+    MobSkillId::kDazzle,
 };
 
 constexpr std::array kCounterSkills{
@@ -143,6 +158,12 @@ struct DiseaseStat {
 
 // The CTS each disease sets (CUser::OnTemporaryStatChanged 0x1480080)
 constexpr std::array kDiseaseStats{
+    DiseaseStat{.skill = MobSkillId::kUserBomb,
+                .stat = Cts::kExplosion,
+                .value = DiseaseValue::kX},
+    DiseaseStat{.skill = MobSkillId::kDazzle,
+                .stat = Cts::kAttract,
+                .value = DiseaseValue::kOne},
     DiseaseStat{.skill = MobSkillId::kSeal,
                 .stat = Cts::kSeal,
                 .value = DiseaseValue::kXOrOne},
@@ -212,6 +233,17 @@ constexpr std::array kCasterBoundDiseaseSkills{
     MobSkillId::kVampDeath,
     MobSkillId::kMagnet,
 };
+
+// Their stat alone does nothing: an encounter runs the explosion and the pull
+constexpr std::array kEncounterDiseaseSkills{
+    MobSkillId::kUserBomb,
+    MobSkillId::kDazzle,
+};
+
+std::vector<int32_t>& EncounterDiseases() {
+  static std::vector<int32_t> reasons;
+  return reasons;
+}
 
 constexpr int32_t kVampDeathActive = 1;
 constexpr std::string_view kMobSummonExceptRangeKey = "exceptRange";
@@ -558,6 +590,20 @@ std::optional<MobStatFlag> GetMobSkillStat(const int32_t skill) {
 
 bool IsMobSkillLevelUsable(const int32_t skill,
                            const wz::MobSkillLevelData& data) {
+  constexpr int32_t kMaxStatSeconds =
+      std::numeric_limits<int32_t>::max() / util::kMillisPerSecond32;
+  if (skill == MobSkillIdValue(MobSkillId::kDazzle)) {
+    return data.after_effect > 0 && data.after_effect <= kMaxStatSeconds &&
+           data.boss_heal > 0 && data.boss_heal <= util::kPercent32 &&
+           data.z == 1;
+  }
+  if (skill == MobSkillIdValue(MobSkillId::kUserBomb)) {
+    return data.time > 0 && data.time <= kMaxStatSeconds &&
+           data.bomb_time > 0 && data.fix_dam_r_bt > 0 &&
+           data.fix_dam_r_bt <= util::kPercent32 &&
+           data.bomb_lt.x < data.bomb_rb.x && data.bomb_lt.y < data.bomb_rb.y &&
+           data.y > 0;
+  }
   const MobSkillFamily family = GetMobSkillFamily(skill);
   if (!IsBuiltFamily(family)) {
     return false;
@@ -621,6 +667,10 @@ const wz::MobSkillLevelData* GetCommandableLevel(
       entry.level <= 0 || entry.level > kMaxWireMobSkillValue) {
     return nullptr;
   }
+  if (IsAnyOf(entry.skill, kEncounterDiseaseSkills) &&
+      !IsEncounterDisease(entry.skill, entry.level)) {
+    return nullptr;
+  }
   const wz::MobSkillLevelData* data =
       wz::SkillInfo::Get().GetMobSkillLevelData(entry.skill, entry.level);
   if (data == nullptr || !IsMobSkillLevelUsable(entry.skill, *data)) {
@@ -640,6 +690,10 @@ std::optional<stat::CharacterTemporaryStat> GetMobDiseaseStat(
 
 const wz::MobSkillLevelData* GetUsableDiseaseLevel(const int32_t skill,
                                                    const int32_t level) {
+  if (IsAnyOf(skill, kEncounterDiseaseSkills) &&
+      !IsEncounterDisease(skill, level)) {
+    return nullptr;
+  }
   if (GetMobSkillFamily(skill) != MobSkillFamily::kUserDisease ||
       IsCasterBoundDisease(skill)) {
     return nullptr;
@@ -713,6 +767,15 @@ std::optional<stat::TemporaryStatEntry> MakeDiseaseStat(
 
 bool IsCasterBoundDisease(const int32_t skill) {
   return IsAnyOf(skill, kCasterBoundDiseaseSkills);
+}
+
+void RegisterEncounterDisease(const MobSkillId skill, const int32_t level) {
+  EncounterDiseases().push_back(MobSkillReason(MobSkillIdValue(skill), level));
+}
+
+bool IsEncounterDisease(const int32_t skill, const int32_t level) {
+  return std::ranges::contains(EncounterDiseases(),
+                               MobSkillReason(skill, level));
 }
 
 VampDeathStats MakeVampDeathStats(const int32_t level,

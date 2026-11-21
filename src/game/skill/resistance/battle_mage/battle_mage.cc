@@ -228,7 +228,7 @@ void WeakenMobsInAura(const user::User& user, const wz::SkillEntry& skill,
     }
     const mob::MobTemporaryStatEntry* held =
         mob.GetTemporaryStat(mob::MobStatFlag::kBMageDebuff);
-    if (mob.dead() || !rect->Contains({.x = mob.x(), .y = mob.y()}) ||
+    if (mob.dead() || !rect->ContainsMob(mob) ||
         (held != nullptr && held->reason == skill.skill_id() &&
          held->value == debuff.value && held->expire - now > time / 2)) {
       continue;

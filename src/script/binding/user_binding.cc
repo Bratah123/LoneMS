@@ -58,6 +58,7 @@
 #include "world/alliance/alliance.h"
 #include "world/guild/guild.h"
 #include "wz/android_info.h"
+#include "wz/field_info.h"
 #include "wz/item_info.h"
 #include "wz/monster_book_info.h"
 #include "wz/pet_info.h"
@@ -554,6 +555,33 @@ LONEMS_SCRIPT_METHOD(User, outOfLivesIn, "(self, fieldId: number) -> boolean") {
       field != nullptr ? field->instance() : nullptr;
   return args.Return(instance != nullptr &&
                      instance->IsOutOfLivesIn(user.character_id(), field_id));
+}
+
+// Ends the conversation. The instance's encounter picks the destination
+LONEMS_SCRIPT_METHOD(User, useEncounterPortal,
+                     "(self, portalId: number) -> never") {
+  const auto& user = ResolveUser(self, args.state());
+  const auto* portal = RunningConversation(args.state())->source_portal;
+  const int32_t id = args.CheckInt(1);
+  const auto* field = user.field();
+  return ScriptEngine::From(args.state())
+      .End(args.state(),
+           EncounterPortalAction{
+               .portal =
+                   portal != nullptr && portal->sn == id ? portal : nullptr,
+               .instance_id = field != nullptr ? field->key().instance
+                                               : game::field::kSharedInstance,
+               .field_key = user.field_key()});
+}
+
+// Ends the conversation, then the user leaves the instance they are in
+LONEMS_SCRIPT_METHOD(User, leaveInstance, "(self) -> never") {
+  const auto* field = ResolveUser(self, args.state()).field();
+  return ScriptEngine::From(args.state())
+      .End(args.state(),
+           LeaveInstanceAction{
+               .instance_id = field != nullptr ? field->key().instance
+                                               : game::field::kSharedInstance});
 }
 
 // Ends the conversation, then starts scripts/event/<name> in a new instance

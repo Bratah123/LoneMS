@@ -16,11 +16,15 @@ namespace {
 
 void OnReactorResult(ChannelServer& server, user::User& user,
                      const std::optional<game::field::ReactorHitResult>& hit) {
-  const game::field::Field* field = user.field();
-  if (hit && hit->destroyed &&
-      (field == nullptr || !field->runs_party_quest())) {
-    RunReactorScript(server, user, *hit);
+  if (!hit || !hit->destroyed) {
+    return;
   }
+  const game::field::Field* field = user.field();
+  if (field != nullptr &&
+      (field->runs_party_quest() || !field->runs_field_scripts())) {
+    return;
+  }
+  RunReactorScript(server, user, *hit);
 }
 
 }  // namespace
@@ -55,7 +59,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kReactorClick) {
   if (packet.failed()) {
     return;
   }
-  if (HasOpenConversation(server, client)) {
+  if (packet.remaining() != 0 || HasOpenConversation(server, client)) {
     field->ResyncReactorClick(client, object_id);
     return;
   }
@@ -72,7 +76,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kReactorRectInMob) {
   }
   const game::field::ObjectId reactor_id = packet.Decode4();
   const game::field::ObjectId mob_id = packet.Decode4();
-  if (packet.failed()) {
+  if (packet.failed() || packet.remaining() != 0) {
     return;
   }
   field->OnReactorRectInMob(client, reactor_id, mob_id,

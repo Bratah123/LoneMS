@@ -10,6 +10,7 @@
 
 #include "game/constants/boss_constants.h"
 #include "net/packets/field/field_packet.h"
+#include "net/packets/user/user_packet.h"
 #include "user/user.h"
 
 namespace lonems::game::field {
@@ -109,4 +110,12 @@ void InstanceLives::SendDisplay(user::User& user) const {
       .kind = user::DeathCountUiKind::kDeathCountInfo, .value = lives_left});
 }
 
+void InstanceLives::CloseDisplay(user::User& user) {
+  if (user.death_count_ui().kind == user::DeathCountUiKind::kDeathCountInfo) {
+    user.socket().SendPacket(
+        net::packets::user::UserCloseUI(constants::kDeathCountInfoUiType));
+    user.set_death_count_ui({});
+  }
 }
+
+}  // namespace lonems::game::field

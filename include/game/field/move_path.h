@@ -98,6 +98,8 @@ struct MovePathRect {
 // Client CMovePath. Encode and Decode follow CMovePathCommon::Encode 0xB37EB0
 class MovePath {
  public:
+  [[nodiscard]] static MovePath GroundStep(int16_t from_x, int16_t from_y,
+                                           const MovePathElem& step);
   // CMovePath::Decode 0xB38990. The trailer is read only on a passive path
   void Decode(net::InPacket& packet, bool with_trailer);
   // CMovePathCommon::Encode 0xB37EB0, which always writes the trailer
