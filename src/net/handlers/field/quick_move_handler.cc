@@ -26,8 +26,8 @@ void OpenQuickMove(ChannelServer& server, user::User& client,
   if (field == nullptr || packet.failed()) {
     return;
   }
-  const auto list = game::field::QuickMoveInfosFor(field->key().instance,
-                                                   util::NowUnixMillis());
+  const auto list = game::field::QuickMoveInfosFor(
+      field->field_template(), field->key().instance, util::NowUnixMillis());
   const auto* info = by_qmi_id ? list.FindByQmiId(id) : list.FindByTemplate(id);
   if (info == nullptr || info->script.has_value() != by_qmi_id ||
       std::cmp_less(client.character_data().character_stat().level,

@@ -6,6 +6,7 @@
 #include "game/field/quick_move/quick_move_config.h"
 #include "net/packet.h"
 #include "util/time.h"
+#include "wz/field_info.h"
 
 namespace lonems::game::field {
 
@@ -62,14 +63,16 @@ const QuickMoveInfo* QuickMoveList::FindByQmiId(const int32_t qmi_id) const {
   return nullptr;
 }
 
-QuickMoveList QuickMoveInfosFor(const InstanceId instance,
+QuickMoveList QuickMoveInfosFor(const wz::FieldTemplate& field_template,
+                                const InstanceId instance,
                                 const int64_t now_unix_millis) {
   QuickMoveList list;
   if (instance != kSharedInstance) {
     return list;
   }
+  const bool town = field_template.town() != 0;
   for (const QuickMoveInfo& info : kQuickMoveInfos) {
-    if (info.IsOpen(now_unix_millis)) {
+    if ((town || !info.town_only) && info.IsOpen(now_unix_millis)) {
       list.Add(info);
     }
   }

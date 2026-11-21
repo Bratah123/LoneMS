@@ -665,8 +665,9 @@ void Field::AddUser(user::User& user, TransferTarget target,
     user.socket().SendPacket(
         net::packets::npc_pool::ImitatedNpcData(data->imitated_npcs));
   }
-  user.socket().SendPacket(net::packets::field::SetQuickMoveInfo(
-      QuickMoveInfosFor(key().instance, util::NowUnixMillis())));
+  user.socket().SendPacket(
+      net::packets::field::SetQuickMoveInfo(QuickMoveInfosFor(
+          *field_template_, key().instance, util::NowUnixMillis())));
   SendMirrorDungeonList(user, field_id());
   mob_pool_.SendEnterField(user);
   SendNewestMobHpTag(user, now);
