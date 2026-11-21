@@ -323,6 +323,8 @@ struct MobHpTag {
     const game::combat::ForceAtomInfo& atom, int32_t x, int32_t y);
 
 [[nodiscard]] OutPacket BlowWeather(int32_t item_id, std::string_view text);
+[[nodiscard]] OutPacket SmartMobNotice(uint32_t type, uint32_t kind,
+                                       uint32_t index, std::string_view text);
 
 }  // namespace lonems::net::packets::field
 

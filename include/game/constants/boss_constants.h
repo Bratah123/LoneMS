@@ -75,6 +75,32 @@ inline constexpr std::string_view kArkariumSealReactorName = "break1";
 inline constexpr int32_t kArkariumBrokenReactorState = 1;
 inline constexpr size_t kMaxArkariumPrisonCopies = 10;
 
+inline constexpr std::string_view kCygnusStandInParam = "standIn";
+inline constexpr std::string_view kCygnusBossXParam = "bossX";
+inline constexpr std::string_view kCygnusBossYParam = "bossY";
+inline constexpr std::string_view kCygnusGardenParam = "garden";
+inline constexpr std::string_view kCygnusWeatherItemParam = "weatherItem";
+inline constexpr std::string_view kCygnusOpeningMsParam = "openingMs";
+inline constexpr std::string_view kCygnusGenesisAttackParam = "genesisAttack";
+inline constexpr std::string_view kCygnusGenesisDelayParam = "genesisDelay";
+inline constexpr std::string_view kCygnusFsmHealParam = "fsmHeal";
+inline constexpr std::string_view kCygnusFsmTickMsParam = "fsmTickMs";
+inline constexpr std::string_view kCygnusGardenWaveParam = "gardenWave";
+inline constexpr std::string_view kCygnusGardenXParam = "gardenX";
+inline constexpr std::string_view kCygnusGardenYParam = "gardenY";
+inline constexpr std::string_view kCygnusOpeningLine =
+    "It's been a long time since I've had guests. It's been even longer since "
+    "any have left alive.";
+inline constexpr std::string_view kCygnusGenesisWarning =
+    "Cygnus is gathering the power of darkness!";
+inline constexpr std::string_view kCygnusClearText =
+    "You have defeated Cygnus. Please leave through the gate of Cygnus's "
+    "Chamber.";
+inline constexpr int32_t kCygnusGardenSummonLevel = 228;
+inline constexpr size_t kMaxCygnusLeftoverTemplates = 20;
+inline constexpr size_t kMaxCygnusGardenTemplates = 8;
+inline constexpr size_t kMaxCygnusGardenSpawns = 30;
+
 inline constexpr std::chrono::seconds kOnekillAnswerWindow{3};
 inline constexpr uint8_t kSetDeadPlainEffect = 0;
 inline constexpr size_t kMaxClearDiseases = 8;

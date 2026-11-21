@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "game/combat/combat.h"
+#include "game/constants/mob_skill_constants.h"
 #include "game/field/quick_move/quick_move.h"
 #include "game/mob/elite_mob/elite_stage.h"
 #include "net/opcodes.h"
@@ -570,6 +571,17 @@ OutPacket BlowWeather(const int32_t item_id, const std::string_view text) {
   if (item_id != 0) {
     packet.EncodeStr(text);
   }
+  return packet;
+}
+
+OutPacket SmartMobNotice(const uint32_t type, const uint32_t kind,
+                         const uint32_t index, const std::string_view text) {
+  OutPacket packet(opcode::Server::kSmartMobNotice);
+  packet.Encode4(type);
+  packet.Encode4(game::constants::kUnknownSmartMobNoticeUnused);
+  packet.Encode4(kind);
+  packet.Encode4(index);
+  packet.EncodeStr(text);
   return packet;
 }
 

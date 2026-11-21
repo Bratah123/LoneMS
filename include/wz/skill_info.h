@@ -589,6 +589,9 @@ struct SkillInfoStats {
   F(elem_attr, "elemAttr")                \
   F(info, "info")
 
+inline constexpr size_t kMaxMobSummonGroups = 4;
+inline constexpr size_t kMaxMobSummonGroupMembers = 16;
+
 // Skill.wz/MobSkill.img/<id>/level/<n>. `summons` are the numbered int
 // children (mob ids). Rarer boss keys are read from `property`
 struct MobSkillLevelData {
@@ -604,6 +607,8 @@ struct MobSkillLevelData {
   WzVector bomb_rb;
   int32_t screen_duration_ms = 0;
   std::span<const int32_t> summons;
+  std::array<std::span<const int32_t>, kMaxMobSummonGroups> summon_groups{};
+  size_t summon_group_count = 0;
   // addDam/<n>: 800 level 1 is the percent DamageForMvP adds at CTS 385 n
   std::span<const int32_t> add_dam;
   WzProperty property;

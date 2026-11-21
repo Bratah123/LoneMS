@@ -202,6 +202,11 @@ size_t MobBehaviorContext::CountSummoned() const {
   return field_->mob_pool().CountSummoned(mob_id_);
 }
 
+size_t MobBehaviorContext::CountSummoned(
+    const std::span<const int32_t> templates) const {
+  return field_->mob_pool().CountSummoned(mob_id_, templates);
+}
+
 bool MobBehaviorContext::SpawnMob(const int32_t template_id, const int32_t x,
                                   const int32_t y, const MobAppearType appear,
                                   const bool as_summon) {

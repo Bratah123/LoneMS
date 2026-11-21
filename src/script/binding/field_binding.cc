@@ -179,6 +179,12 @@ LONEMS_SCRIPT_PROPERTY(Field, encounterRunning, "boolean") {
                      instance->running_encounter() != nullptr);
 }
 
+LONEMS_SCRIPT_PROPERTY(Field, encounterCleared, "boolean") {
+  const game::field::FieldInstance* instance =
+      ResolveLive(self, args).instance();
+  return args.Return(instance != nullptr && instance->encounter_cleared());
+}
+
 namespace {
 
 namespace npc_packets = net::packets::npc_pool;

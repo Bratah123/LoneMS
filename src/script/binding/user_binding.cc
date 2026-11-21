@@ -24,6 +24,7 @@
 #include "game/character/cosmetic/cosmetic.h"
 #include "game/character/level.h"
 #include "game/character/new_character.h"
+#include "game/character/timed_record.h"
 #include "game/constants/android_constants.h"
 #include "game/constants/boss_entry_constants.h"
 #include "game/evolving/evolving_system.h"
@@ -704,6 +705,52 @@ LONEMS_SCRIPT_FUNCTION(bossEntryBlockedText,
   const game::boss::BossEntryGroup& group = CheckBossEntryGroup(args, 1);
   return args.Return(std::string_view(game::boss::BossEntryBlockedText(
       group, args.CheckString(2), std::chrono::system_clock::now())));
+}
+
+namespace {
+
+game::character::TimedRecordPeriod CheckScriptTimedRecordPeriod(
+    const ScriptArgs& args, const int index) {
+  const std::string_view period = args.CheckString(index);
+  if (period == "day") {
+    return game::character::TimedRecordPeriod::kDay;
+  }
+  if (period == "week") {
+    return game::character::TimedRecordPeriod::kWeek;
+  }
+  luaL_argerror(args.state(), args.stack_index(index), "expected day or week");
+}
+
+}
+
+LONEMS_SCRIPT_METHOD(User, timedRecord,
+                     "(self, key: string, period: \"day\" | \"week\") -> "
+                     "number") {
+  const user::User& user = ResolveUser(self, args.state());
+  const std::string_view key = args.CheckString(1);
+  const game::character::TimedRecordPeriod period =
+      CheckScriptTimedRecordPeriod(args, 2);
+  if (!game::character::IsValidTimedRecordKey(key)) {
+    return args.Return(int64_t{0});
+  }
+  return args.Return(game::character::GetTimedRecord(
+      user.character_data().records(), key, period,
+      std::chrono::system_clock::now()));
+}
+
+LONEMS_SCRIPT_METHOD(User, setTimedRecord,
+                     "(self, key: string, period: \"day\" | \"week\", "
+                     "value: number) -> boolean") {
+  user::User& user = ResolveUser(self, args.state());
+  const std::string_view key = args.CheckString(1);
+  const game::character::TimedRecordPeriod period =
+      CheckScriptTimedRecordPeriod(args, 2);
+  const int64_t value = args.CheckInt64(3);
+  if (!game::character::IsValidTimedRecordKey(key)) {
+    return args.Return(false);
+  }
+  return args.Return(user.SetTimedRecord(key, period, value,
+                                         std::chrono::system_clock::now()));
 }
 
 LONEMS_SCRIPT_METHOD(User, itemCount, "(self, itemId: number) -> number") {

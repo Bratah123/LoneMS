@@ -62,7 +62,8 @@ std::atomic<size_t>& LiveEncounters() {
                       .alive = !mob.dead(),
                       .cast_disabled = mob::IsMobSkillCastDisabled(mob),
                       .facing_left = mob.facing_left(),
-                      .skill_pending = mob.skill_state().pending().has_value()};
+                      .skill_pending = mob.skill_state().pending().has_value(),
+                      .forced_attacks_taken = mob.forced_attacks_taken()};
 }
 
 }  // namespace
@@ -563,6 +564,34 @@ bool EncounterContext::BlowWeather(const int32_t field_id,
                                    const std::string_view text) {
   return Queue(EncounterBlowWeather{
       .field_id = field_id, .item_id = item_id, .text = text});
+}
+
+bool EncounterContext::BlowWeather(const int32_t field_id,
+                                   const int32_t item_id,
+                                   const std::string_view text,
+                                   const int32_t duration_ms) {
+  return Queue(EncounterBlowWeather{.field_id = field_id,
+                                    .item_id = item_id,
+                                    .text = text,
+                                    .duration_ms = duration_ms});
+}
+
+bool EncounterContext::MobNotice(const int32_t field_id,
+                                 const std::string_view text) {
+  return Queue(EncounterSmartMobNotice{.field_id = field_id, .text = text});
+}
+
+bool EncounterContext::ForceMobAttack(const int32_t field_id,
+                                      const ObjectId mob_id,
+                                      const int32_t attack_index) {
+  return Queue(EncounterForceMobAttack{
+      .field_id = field_id, .mob_id = mob_id, .attack_index = attack_index});
+}
+
+bool EncounterContext::ForcedMobAction(const int32_t field_id,
+                                       const ObjectId mob_id) {
+  return Queue(
+      EncounterForcedMobAction{.field_id = field_id, .mob_id = mob_id});
 }
 
 std::optional<int64_t> EncounterContext::GetUserMaxHp(

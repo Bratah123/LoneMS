@@ -350,6 +350,12 @@ class FieldInstance {
   bool SignalEncounter(int32_t field_id, int32_t signal, int64_t value,
                        FieldClock::time_point now);
   [[nodiscard]] Encounter* encounter() const { return encounter_.get(); }
+  [[nodiscard]] std::optional<EncounterResult> encounter_result() const {
+    return encounter_result_;
+  }
+  [[nodiscard]] bool encounter_cleared() const {
+    return encounter_result_ == EncounterResult::kCleared;
+  }
   // The encounter while it runs (started, not ended, instance open)
   [[nodiscard]] Encounter* running_encounter() const;
   // The channel's generator, null when the channel has none
@@ -433,11 +439,13 @@ class FieldInstance {
   std::deque<FieldInstanceEvent> events_;
   std::vector<InstanceWarp> warps_;
   std::unique_ptr<Encounter> encounter_;
+  std::optional<EncounterResult> encounter_result_;
   EncounterActionQueue encounter_actions_;
   bool draining_encounter_ = false;
   std::optional<InstanceLives> lives_;
   bool lives_check_pending_ = false;
   bool lives_gone_ = false;
+  bool lives_gone_awaits_revive_ = false;
 };
 
 }  // namespace lonems::game::field

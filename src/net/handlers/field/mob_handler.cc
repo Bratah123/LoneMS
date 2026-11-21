@@ -226,4 +226,30 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobAfterDeadRequest) {
   server.field_manager().RunPendingWarps(now);
 }
 
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobAreaAttackDisease) {
+  game::field::Field* field = client.field();
+  if (field == nullptr) {
+    return;
+  }
+  const uint32_t mob_id = packet.Decode4();
+  const uint32_t attack_index = packet.Decode4();
+  const auto x = static_cast<int32_t>(packet.Decode4());
+  const auto y = static_cast<int32_t>(packet.Decode4());
+  const uint32_t delay_ms = packet.Decode4();
+  if (packet.failed() || packet.remaining() != 0 ||
+      !std::in_range<int32_t>(attack_index) ||
+      !std::in_range<int32_t>(delay_ms)) {
+    return;
+  }
+  field->OnMobAreaAttackDisease(
+      client,
+      game::field::MobAreaAttackReport{
+          .mob_id = mob_id,
+          .attack_index = static_cast<int32_t>(attack_index),
+          .x = x,
+          .y = y,
+          .delay_ms = static_cast<int32_t>(delay_ms)},
+      game::field::FieldClock::now());
+}
+
 }  // namespace lonems::server

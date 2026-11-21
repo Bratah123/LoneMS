@@ -26,6 +26,11 @@ struct VenomSnakeState {
   MobSkillVictimClock::time_point expire;
 };
 
+struct UserBombState {
+  int32_t level = 0;
+  MobSkillVictimClock::time_point explode_at;
+};
+
 }
 
 #endif

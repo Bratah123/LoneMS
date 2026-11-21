@@ -23,6 +23,7 @@ enum class LivesPool : uint8_t {
 enum class LivesDisplay : uint8_t {
   kRemainLife,
   kDeathCountInfo,
+  kNone,
 };
 
 struct InstanceLivesConfig {

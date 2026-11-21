@@ -226,15 +226,26 @@ struct MobSkillInfo {
   LONEMS_MOB_SKILL_INTS(LONEMS_MOB_DECLARE_INT)
 };
 
-// One Mob.wz info/attack/<n> entry
+struct MobAttackRange {
+  int32_t left = 0;
+  int32_t top = 0;
+  int32_t right = 0;
+  int32_t bottom = 0;
+  int32_t start = 0;
+  int32_t area_count = 0;
+};
+
 struct MobAttackInfo {
   LONEMS_MOB_ATTACK_INTS(LONEMS_MOB_DECLARE_INT)
   std::string_view elem_attr;
+  MobAttackRange range;
+  int32_t rand_delay_attack = 0;
 };
 
 struct MobBanMap {
   int32_t field = 0;
   std::string_view portal;
+  int32_t instance_field = 0;
 };
 
 // Mob.wz info/mobZone/<n>, CMob::IsInMobZone 0xAA7DE0 offsets it by the mob

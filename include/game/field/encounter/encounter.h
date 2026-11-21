@@ -306,6 +306,23 @@ struct EncounterBlowWeather {
   int32_t field_id = 0;
   int32_t item_id = 0;
   std::string_view text;
+  int32_t duration_ms = 0;
+};
+
+struct EncounterSmartMobNotice {
+  int32_t field_id = 0;
+  std::string_view text;
+};
+
+struct EncounterForceMobAttack {
+  int32_t field_id = 0;
+  ObjectId mob_id = 0;
+  int32_t attack_index = 0;
+};
+
+struct EncounterForcedMobAction {
+  int32_t field_id = 0;
+  ObjectId mob_id = 0;
 };
 
 struct EncounterEnd {
@@ -368,7 +385,8 @@ using EncounterActionBody =
                  EncounterSetMobController, EncounterNpcEnable,
                  EncounterDropItem, EncounterCancelUserDisease,
                  EncounterSetReactorState, EncounterSetQuestRecord,
-                 EncounterBlowWeather>;
+                 EncounterBlowWeather, EncounterSmartMobNotice,
+                 EncounterForceMobAttack, EncounterForcedMobAction>;
 
 struct EncounterLeftover {
   int32_t field_id = 0;
@@ -485,6 +503,11 @@ class EncounterContext {
   bool SetQuestRecord(int32_t field_id, uint32_t character_id, uint16_t quest,
                       std::string_view value);
   bool BlowWeather(int32_t field_id, int32_t item_id, std::string_view text);
+  bool BlowWeather(int32_t field_id, int32_t item_id, std::string_view text,
+                   int32_t duration_ms);
+  bool MobNotice(int32_t field_id, std::string_view text);
+  bool ForceMobAttack(int32_t field_id, ObjectId mob_id, int32_t attack_index);
+  bool ForcedMobAction(int32_t field_id, ObjectId mob_id);
   [[nodiscard]] std::optional<int64_t> GetUserMaxHp(
       int32_t field_id, uint32_t character_id) const;
   [[nodiscard]] bool IsPartyLeaderIn(int32_t field_id,

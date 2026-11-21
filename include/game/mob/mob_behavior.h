@@ -97,6 +97,7 @@ struct MobView {
   bool cast_disabled = false;
   bool facing_left = false;
   bool skill_pending = false;
+  uint32_t forced_attacks_taken = 0;
 };
 
 struct CommandSkillAction {
@@ -119,6 +120,8 @@ struct ResetMobStatsAction {
 struct HealMobAction {
   uint32_t target = 0;
   int64_t amount = 0;
+  int32_t skill = 0;
+  int32_t level = 0;
 };
 
 struct SetZoneAction {
@@ -383,6 +386,7 @@ class MobBehaviorContext {
   [[nodiscard]] std::optional<MobView> GetMob(uint32_t object_id) const;
   // This mob's live summons, which its summon limit counts
   [[nodiscard]] size_t CountSummoned() const;
+  [[nodiscard]] size_t CountSummoned(std::span<const int32_t> templates) const;
 
   // A forced pending command on this mob, replacing a live one
   bool CommandSkill(uint8_t slot);

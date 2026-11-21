@@ -404,6 +404,7 @@ void User::OnLeaveField() {
   field_ = nullptr;
   pending_onekill_.reset();
   lapidification_.reset();
+  user_bomb_.reset();
   // UserLeaveField removes the remote user and its trail with it
   remote_state_.flashfire.reset();
   // The ids belong to this field's mobs, and the client keeps its set
@@ -2672,6 +2673,33 @@ PlanSkillItemCost(const User& user,
   return std::optional(*change);
 }
 
+[[nodiscard]] bool HoldsMobSkillDisease(
+    const game::stat::TemporaryStats& temporary,
+    const game::stat::CharacterTemporaryStat stat,
+    const game::mob::MobSkillId skill,
+    const std::chrono::steady_clock::time_point now) {
+  const game::stat::TemporaryStatEntry* entry = temporary.Get(stat);
+  return entry != nullptr &&
+         game::mob::IsMobSkillReason(entry->reason, skill) &&
+         game::mob::IsMobDiseaseActive(temporary, stat, now);
+}
+
+[[nodiscard]] bool IsMobSkillMorphed(
+    const game::stat::TemporaryStats& temporary,
+    const std::chrono::steady_clock::time_point now) {
+  return HoldsMobSkillDisease(temporary,
+                              game::stat::CharacterTemporaryStat::kMorph,
+                              game::mob::MobSkillId::kUserMorph, now);
+}
+
+[[nodiscard]] bool IsInMobDarkTornado(
+    const game::stat::TemporaryStats& temporary,
+    const std::chrono::steady_clock::time_point now) {
+  return HoldsMobSkillDisease(temporary,
+                              game::stat::CharacterTemporaryStat::kDarkTornado,
+                              game::mob::MobSkillId::kDarkTornado, now);
+}
+
 }  // namespace
 
 // CUserLocal::SendSkillUseRequest 0x153FCF0 waits for an exclusive answer
@@ -2716,6 +2744,15 @@ std::optional<game::field::TransferTarget> User::OnSkillUseRequest(
           *character_data_, 0, ExclRequestAnswer()));
       return std::nullopt;
     }
+  }
+  if (IsMobSkillMorphed(temporary_stats_, now) ||
+      IsInMobDarkTornado(temporary_stats_, now)) {
+    util::LogDebug(
+        "[User] {} skill {} refused: morphed or held by a mob DarkTornado",
+        character_id_, request.skill_id);
+    socket_->SendPacket(net::packets::wvs_context::StatChanged(
+        *character_data_, 0, ExclRequestAnswer()));
+    return std::nullopt;
   }
   const game::skill::RequestSkillLevel resolved =
       ResolveRequestSkillLevel(request.skill_id, request.level, now);
@@ -3533,6 +3570,11 @@ void User::OnSkillUseTick(const wz::SkillEntry& skill,
       return;
     }
   }
+  if (IsMobSkillMorphed(temporary_stats_, now) ||
+      IsInMobDarkTornado(temporary_stats_, now)) {
+    end("morphed or held by a mob DarkTornado");
+    return;
+  }
   if (now - last_skill_tick_ < game::constants::kFreezingBreathTickInterval -
                                    game::constants::kFreezingBreathTickSlack) {
     answer(SkillUseResult::kContinue);
@@ -4049,6 +4091,16 @@ void NoteMobSkillVictimStatSet(
       ArmVenomSnakeFromStat(user, *entry, now);
     }
   }
+  if (flag.Test(CharacterTemporaryStat::kExplosion)) {
+    const game::stat::TemporaryStatEntry* entry =
+        temporary.Get(CharacterTemporaryStat::kExplosion);
+    if (entry != nullptr &&
+        game::mob::IsMobSkillReason(entry->reason, MobSkillId::kUserBomb)) {
+      user.set_user_bomb(UserBombState{
+          .level = game::mob::MobSkillReasonLevel(entry->reason),
+          .explode_at = entry->expire});
+    }
+  }
 }
 
 void ForgetEndedMobSkillVictimStates(User& user) {
@@ -4061,6 +4113,14 @@ void ForgetEndedMobSkillVictimStates(User& user) {
   if (user.venom_snake().has_value() &&
       temporary.Get(CharacterTemporaryStat::kVenomSnake) == nullptr) {
     user.set_venom_snake(std::nullopt);
+  }
+  if (const game::stat::TemporaryStatEntry* bomb =
+          temporary.Get(CharacterTemporaryStat::kExplosion);
+      user.user_bomb().has_value() &&
+      (bomb == nullptr ||
+       !game::mob::IsMobSkillReason(bomb->reason,
+                                    game::mob::MobSkillId::kUserBomb))) {
+    user.set_user_bomb(std::nullopt);
   }
 }
 
@@ -4365,6 +4425,10 @@ void User::UpdateTemporaryStats(
 
 void User::CheckTemporaryStatDuration() {
   const auto now = game::stat::TemporaryStatClock::now();
+  if (user_bomb_.has_value() && now >= user_bomb_->explode_at &&
+      field_ != nullptr) {
+    field_->ExplodeUserBomb(character_id_, now);
+  }
   if (!temporary_stats_.HasCheckedByTime(now)) {
     return;
   }
@@ -6531,6 +6595,10 @@ void User::OnStatChangeItemUseRequest(
           temporary_stats_, game::stat::CharacterTemporaryStat::kStopPortion,
           now)) {
     refuse("potions stopped by a mob skill");
+    return;
+  }
+  if (IsInMobDarkTornado(temporary_stats_, now)) {
+    refuse("held by a mob DarkTornado");
     return;
   }
   if (IsVampDeath(now)) {
@@ -8720,6 +8788,11 @@ void User::OnAttack(const game::combat::AttackRequest& request,
                    character_id_);
     return;
   }
+  if (IsMobSkillMorphed(temporary_stats_, now)) {
+    util::LogDebug("[User] {} attack refused: morphed by a mob skill",
+                   character_id_);
+    return;
+  }
   const std::optional<game::field::ObjectId> clone =
       FindCloneSummoned(request.by_summoned_id);
   if (!clone) {
@@ -9922,7 +9995,6 @@ void User::Die(const DeathHpSend hp_send) {
   game::job::RunJobEvent(*this, game::job::JobEvent::kDeath, {});
   game::skill::SkillEventData death;
   game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kDeath, death);
-  ReturnIfRevivedWithoutLives();
 }
 
 void User::ReturnIfRevivedWithoutLives() {
@@ -10152,6 +10224,7 @@ void User::ReviveInPlace(const int32_t skill_id, const int32_t level,
                                                           skill_id, level),
         this);
   }
+  ReturnIfRevivedWithoutLives();
 }
 
 namespace {

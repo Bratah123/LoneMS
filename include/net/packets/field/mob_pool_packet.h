@@ -106,6 +106,9 @@ struct MobCtrlAckInfo {
 [[nodiscard]] OutPacket MobCtrlAck(const game::mob::Mob& mob,
                                    const MobCtrlAckInfo& ack);
 
+[[nodiscard]] OutPacket MobNextAttack(uint32_t object_id, int32_t attack_index);
+[[nodiscard]] OutPacket MobForcedAction(uint32_t object_id);
+
 // The CP 641 fields that CMob::OnMove 0xAE8840 reads back
 struct MobMoveInfo {
   uint8_t flags = 0;

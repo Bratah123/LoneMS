@@ -18,6 +18,7 @@
 #include <utility>
 #include <vector>
 
+#include "util/log.h"
 #include "util/numeric.h"
 #include "wz/game_data.h"
 #include "wz/skill_formula.h"
@@ -299,6 +300,50 @@ int32_t GetMobSkillScreenDurationMs(const WzProperty screen) {
       std::min<int64_t>(duration_ms, std::numeric_limits<int32_t>::max()));
 }
 
+using MobSummonGroupRanges =
+    std::array<std::pair<size_t, size_t>, kMaxMobSummonGroups>;
+
+size_t CollectMobSummonGroups(const WzProperty mob_group,
+                              const int32_t skill_id, const size_t level,
+                              std::vector<int32_t>& summons,
+                              MobSummonGroupRanges& ranges) {
+  size_t count = 0;
+  for (size_t group = 0;; ++group) {
+    const WzProperty members = mob_group[std::to_string(group)];
+    if (!members.valid()) {
+      break;
+    }
+    if (count == ranges.size()) {
+      util::LogWarn(
+          "[WZ] MobSkill {} level {} has more than {} mobGroup groups, the "
+          "rest are ignored",
+          skill_id, level, ranges.size());
+      break;
+    }
+    const size_t start = summons.size();
+    for (size_t member = 0;; ++member) {
+      const WzProperty template_id = members[std::to_string(member)];
+      if (!template_id.valid()) {
+        break;
+      }
+      if (member == kMaxMobSummonGroupMembers) {
+        util::LogWarn(
+            "[WZ] MobSkill {} level {} mobGroup {} has more than {} mobs, "
+            "the rest are ignored",
+            skill_id, level, group, kMaxMobSummonGroupMembers);
+        break;
+      }
+      if (const int32_t id = template_id.GetInt(0); id > 0) {
+        summons.push_back(id);
+      }
+    }
+    if (summons.size() > start) {
+      ranges[count++] = {start, summons.size() - start};
+    }
+  }
+  return count;
+}
+
 }  // namespace
 
 SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
@@ -528,6 +573,7 @@ void SkillInfo::LoadMobSkill(WzProperty mob_skill_img) {
   std::vector<std::pair<size_t, size_t>> level_ranges;
   std::vector<std::pair<size_t, size_t>> summon_ranges;
   std::vector<std::pair<size_t, size_t>> add_dam_ranges;
+  std::vector<MobSummonGroupRanges> summon_group_ranges;
   for (const WzProperty skill : mob_skill_img) {
     const std::optional<int32_t> skill_id = util::ParseInt32(skill.name());
     if (!skill_id) {
@@ -545,7 +591,8 @@ void SkillInfo::LoadMobSkill(WzProperty mob_skill_img) {
       levels[static_cast<size_t>(*number) - 1] = level;
     }
     level_ranges.emplace_back(mob_skill_levels_.size(), levels.size());
-    for (const WzProperty level : levels) {
+    for (size_t level_index = 0; level_index < levels.size(); ++level_index) {
+      const WzProperty level = levels[level_index];
       MobSkillLevelData data;
 #define LONEMS_MOB_SKILL_LOAD(accessor, key) \
   data.accessor = level.GetInt(key, 0);
@@ -572,6 +619,23 @@ void SkillInfo::LoadMobSkill(WzProperty mob_skill_img) {
       }
       summon_ranges.emplace_back(summon_start,
                                  mob_skill_summons_.size() - summon_start);
+      MobSummonGroupRanges groups{};
+      data.summon_group_count =
+          CollectMobSummonGroups(level["mobGroup"], *skill_id, level_index + 1,
+                                 mob_skill_summons_, groups);
+      summon_group_ranges.push_back(groups);
+      if (data.summon_group_count > 1) {
+        util::LogWarn(
+            "[WZ] MobSkill {} level {} has {} mobGroup groups, the cast "
+            "cycles through them in order (not traced in the client)",
+            *skill_id, level_index + 1, data.summon_group_count);
+      }
+      if (data.summon_group_count > 0 && summon_ranges.back().second > 0) {
+        util::LogWarn(
+            "[WZ] MobSkill {} level {} has both a summon list and mobGroup, "
+            "only mobGroup is cast",
+            *skill_id, level_index + 1);
+      }
       const size_t add_dam_start = mob_skill_add_dams_.size();
       for (const WzProperty add_dam : level["addDam"]) {
         mob_skill_add_dams_.push_back(add_dam.GetInt(0));
@@ -592,6 +656,13 @@ void SkillInfo::LoadMobSkill(WzProperty mob_skill_img) {
     mob_skill_levels_[i].add_dam =
         std::span(mob_skill_add_dams_)
             .subspan(add_dam_ranges[i].first, add_dam_ranges[i].second);
+    for (size_t group = 0; group < mob_skill_levels_[i].summon_group_count;
+         ++group) {
+      mob_skill_levels_[i].summon_groups[group] =
+          std::span(mob_skill_summons_)
+              .subspan(summon_group_ranges[i][group].first,
+                       summon_group_ranges[i][group].second);
+    }
   }
   for (size_t i = 0; i < mob_skills_.size(); ++i) {
     mob_skills_[i].levels_ =

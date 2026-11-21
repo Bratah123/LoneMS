@@ -11,6 +11,7 @@ type ShopTabName = "equip" | "use" | "setup" | "etc" | "recipe" | "scroll" | "sp
 
 declare class Field
     channelId: number
+    encounterCleared: boolean
     encounterRunning: boolean
     fieldLimit: number
     forcedReturn: number
@@ -48,6 +49,7 @@ declare class Field
 end
 
 declare class Instance
+    encounterCleared: boolean
     encounterRunning: boolean
     entryField: number
     id: number
@@ -392,6 +394,7 @@ declare class User
     function setLevel(self, level: number): boolean
     function setSkin(self, skin: number): boolean
     function setStandAlone(self, on: boolean): ()
+    function setTimedRecord(self, key: string, period: "day" | "week", value: number): boolean
     function setVanish(self, on: boolean): boolean
     function setZeroSubLook(self, skin: number, hair: number, face: number): boolean
     function showAdditionalEffect(self): boolean
@@ -406,6 +409,7 @@ declare class User
     function speaker(self, templateId: number): Npc
     function startMerchantUnionVoyage(self): string?
     function teachSkill(self, skill: number, level: number, masterLevel: number?): boolean
+    function timedRecord(self, key: string, period: "day" | "week"): number
     function tremble(self, heavy: boolean, delayMs: number, force: number): ()
     function tutorHint(self, index: number, durationMs: number): ()
     function tutorSay(self, text: string, width: number, durationMs: number): ()

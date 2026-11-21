@@ -182,6 +182,8 @@ class MobPool {
   }
   // Live mobs a summon skill of this caster spawned
   [[nodiscard]] size_t CountSummoned(ObjectId summoner) const;
+  [[nodiscard]] size_t CountSummoned(ObjectId summoner,
+                                     std::span<const int32_t> templates) const;
   // While an encounter runs, every spawn reaches the drain, not only AI mobs
   void set_report_all_spawns(const bool report) { report_all_spawns_ = report; }
   // Every changeableMob spawn takes the scaler's stats. Null: WZ stats

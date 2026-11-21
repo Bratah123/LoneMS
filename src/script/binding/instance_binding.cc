@@ -335,6 +335,10 @@ LONEMS_SCRIPT_PROPERTY(Instance, encounterRunning, "boolean") {
   return args.Return(Resolve(self, args).running_encounter() != nullptr);
 }
 
+LONEMS_SCRIPT_PROPERTY(Instance, encounterCleared, "boolean") {
+  return args.Return(Resolve(self, args).encounter_cleared());
+}
+
 LONEMS_SCRIPT_METHOD(Instance, finish, "(self) -> ()") {
   Resolve(self, args).Finish(game::field::FieldInstanceEndReason::kFinished);
   return ScriptArgs::Return();

@@ -62,6 +62,7 @@ constexpr size_t kMaxEventEncounterParamKeyLength = 32;
 constexpr double kMaxEventEncounterParamMagnitude = 9007199254740992.0;
 constexpr std::string_view kEventLivesRemainLife = "remainLife";
 constexpr std::string_view kEventLivesDeathCountInfo = "deathCountInfo";
+constexpr std::string_view kEventLivesNone = "none";
 constexpr std::string_view kEventLivesRespawnRoom = "room";
 constexpr std::string_view kEventLivesPoolShared = "shared";
 constexpr std::string_view kEventLivesPoolPerMember = "perMember";
@@ -446,7 +447,11 @@ std::optional<std::string> ReadEventLivesDisplay(
     lives.display = game::field::LivesDisplay::kDeathCountInfo;
     return std::nullopt;
   }
-  return "lives.display must be remainLife or deathCountInfo";
+  if (display == kEventLivesNone) {
+    lives.display = game::field::LivesDisplay::kNone;
+    return std::nullopt;
+  }
+  return "lives.display must be remainLife, deathCountInfo or none";
 }
 
 std::optional<std::string> ReadEventLivesRespawn(

@@ -1022,4 +1022,76 @@ void Mob::EncodeInitData(net::OutPacket& packet,
   packet.Encode4(static_cast<uint32_t>(unknown_team_1804_));
 }
 
+void Mob::ArmForcedAttack(const int32_t attack_index,
+                          const MobStatClock::time_point until) {
+  forced_attack_ = MobAttackWindow{};
+  forced_attack_.attack_index = attack_index;
+  forced_attack_.until = until;
+}
+
+bool Mob::HasForcedAttack(const int32_t attack_index,
+                          const MobStatClock::time_point now) const {
+  return forced_attack_.attack_index == attack_index &&
+         now < forced_attack_.until;
+}
+
+bool Mob::TakeForcedAttack(const int32_t attack_index,
+                           const MobStatClock::time_point now) {
+  if (!HasForcedAttack(attack_index, now)) {
+    return false;
+  }
+  forced_attack_ = MobAttackWindow{};
+  if (refused_attack_.attack_index == attack_index) {
+    refused_attack_ = MobAttackWindow{};
+  }
+  ++forced_attacks_taken_;
+  return true;
+}
+
+void Mob::MarkRefusedAttack(const int32_t attack_index,
+                            const MobStatClock::time_point until) {
+  refused_attack_ = MobAttackWindow{};
+  refused_attack_.attack_index = attack_index;
+  refused_attack_.until = until;
+}
+
+bool Mob::IsAttackRefused(const int32_t attack_index,
+                          const MobStatClock::time_point now) const {
+  return refused_attack_.attack_index == attack_index &&
+         now < refused_attack_.until;
+}
+
+void Mob::NoteReportedAttack(const int32_t attack_index,
+                             const MobStatClock::time_point now) {
+  reported_attack_ = MobAttackWindow{};
+  reported_attack_.attack_index = attack_index;
+  reported_attack_.opened_at = now;
+}
+
+bool Mob::TakeAreaAttackReport(const int32_t attack_index,
+                               const int32_t max_reports,
+                               const MobStatClock::duration window,
+                               const MobStatClock::time_point now) {
+  const bool window_open = area_attack_reports_.attack_index == attack_index &&
+                           now < area_attack_reports_.until;
+  const bool other_attack_since_opened =
+      window_open && reported_attack_.attack_index != kNoMobAttackIndex &&
+      reported_attack_.attack_index != attack_index &&
+      reported_attack_.opened_at >= area_attack_reports_.opened_at;
+  if (other_attack_since_opened) {
+    return false;
+  }
+  if (!window_open) {
+    area_attack_reports_ = MobAttackWindow{};
+    area_attack_reports_.attack_index = attack_index;
+    area_attack_reports_.opened_at = now;
+    area_attack_reports_.until = now + window;
+  }
+  if (area_attack_reports_.reports >= max_reports) {
+    return false;
+  }
+  ++area_attack_reports_.reports;
+  return true;
+}
+
 }  // namespace lonems::game::mob
