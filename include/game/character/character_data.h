@@ -263,11 +263,11 @@ class CharacterData {
   }
   [[nodiscard]] const inventory::Inventory& inventory(
       inventory::InventoryType type) const {
-    return inventories_[static_cast<size_t>(type)];
+    return inventories_[std::to_underlying(type)];
   }
   [[nodiscard]] inventory::Inventory& mutable_inventory(
       inventory::InventoryType type) {
-    return inventories_[static_cast<size_t>(type)];
+    return inventories_[std::to_underlying(type)];
   }
   [[nodiscard]] std::span<const SkillRecord> skill_records() const {
     return skill_records_;
@@ -312,6 +312,12 @@ class CharacterData {
   }
   void set_liberated_rune_skill_id(const int32_t skill_id) {
     liberated_rune_skill_id_ = skill_id;
+  }
+  [[nodiscard]] int32_t role_playing_character_index() const {
+    return role_playing_character_index_;
+  }
+  void set_role_playing_character_index(const int32_t index) {
+    role_playing_character_index_ = index;
   }
   [[nodiscard]] uint64_t save_seq() const { return save_seq_; }
   [[nodiscard]] uint64_t TakeSaveSeq() { return ++save_seq_; }
@@ -416,6 +422,8 @@ class CharacterData {
   int64_t trade_money_today_ = 0;
   int64_t created_at_ = 0;
   int32_t liberated_rune_skill_id_ = 0;
+  // CWvsContext::OnSetRolePlayingCharacterInfo 0x16E7480 clears the role at -1
+  int32_t role_playing_character_index_ = -1;
   uint64_t save_seq_ = 0;
   std::vector<uint64_t> pending_money_claims_;
 };

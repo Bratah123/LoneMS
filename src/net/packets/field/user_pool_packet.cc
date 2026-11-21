@@ -1,7 +1,10 @@
 #include "net/packets/field/user_pool_packet.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
+#include <format>
+#include <limits>
 #include <optional>
 #include <span>
 #include <string>
@@ -22,6 +25,8 @@
 #include "net/packets/mini_room/mini_room_packet.h"
 #include "net/packets/pet/pet_packet.h"
 #include "user/user.h"
+#include "util/numeric.h"
+#include "wz/item_info.h"
 
 namespace lonems::net::packets::user_pool {
 
@@ -47,6 +52,10 @@ constexpr uint8_t kEffectHitPeriodRemainRevive = 0x20;
 constexpr uint8_t kNoStarPlanetRank = 0;
 // CUserRemote::Init 0x1571810 skill effect id 0 means nothing follows
 constexpr uint32_t kNoActiveSkillEffect = 0;
+// is_mix_vehicle 0xC6AC80 selects the parts list in CUserRemote::Init
+constexpr int32_t kHoneyButterflyVehicle = 1932249;
+// CField::FieldFactory 0x7BBB60 selects the Hieizan user-entry override
+constexpr int32_t kHieizanFieldType = 92;
 
 void EncodeLookEffects(OutPacket& packet,
                        const lonems::user::RemoteUserState& remote,
@@ -214,6 +223,29 @@ void EncodeEffects(OutPacket& packet,
   }
 }
 
+void EncodeMixVehicleParts(OutPacket& packet,
+                           const ::lonems::user::User& user) {
+  const int32_t vehicle = user.temporary_stats().GetValue(
+      game::stat::CharacterTemporaryStat::kRideVehicle);
+  if (vehicle != kHoneyButterflyVehicle) {
+    return;
+  }
+  const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(vehicle);
+  const auto quest_id =
+      static_cast<uint16_t>(item != nullptr ? item->parts_quest_id() : 0);
+  const int32_t count = quest_id != 0 ? std::max(item->parts_count(), 0) : 0;
+  packet.Encode4(static_cast<uint32_t>(count));
+  for (int32_t part = 0; part < count; ++part) {
+    std::array<char, sizeof("part") + std::numeric_limits<int32_t>::digits10>
+        key;
+    const char* const end = std::format_to(key.data(), "part{}", part);
+    const auto value = user.character_data().GetQuestEx(
+        quest_id, std::string_view(key.data(), end));
+    const int32_t selection = util::ParseInt32(value).value_or(0);
+    packet.Encode4(static_cast<uint32_t>(selection));
+  }
+}
+
 void EncodeFlashfire(OutPacket& packet,
                      const lonems::user::RemoteUserState& remote) {
   packet.Encode1(remote.flashfire ? 1 : 0);
@@ -337,6 +369,7 @@ OutPacket UserEnterField(const ::lonems::user::User& user) {
     packet.EncodeStr(customize_effect.effect);
   }
   packet.Encode1(remote.soul_effect ? 1 : 0);
+  EncodeMixVehicleParts(packet, user);
   EncodeFlashfire(packet, remote);
   packet.Encode1(kNoStarPlanetRank);
   packet.Encode4(static_cast<uint32_t>(remote.trend_shop_look.size()));
@@ -359,6 +392,12 @@ OutPacket UserEnterField(const ::lonems::user::User& user) {
   }
   EncodeActiveSkillEffect(packet, remote);
   packet.Encode4(static_cast<uint32_t>(remote.team));
+  const game::field::Field* field = user.field();
+  if (field != nullptr &&
+      field->field_template().field_type() == kHieizanFieldType) {
+    packet.Encode4(
+        static_cast<uint32_t>(character.role_playing_character_index()));
+  }
   return packet;
 }
 
