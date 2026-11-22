@@ -14,6 +14,7 @@
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
+#include "user/combat/user_skills.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
@@ -42,7 +43,7 @@ constexpr auto kJettTutorialSkills = std::to_array<SkillId>({
 
 // TryRegisterTeleport 0x14D0C40 pays here, then blinks and sends its CP 105
 LONEMS_SKILL_HANDLER(SkillId::kJettVortexJump) {
-  std::ignore = user.SetSkillValue(
+  std::ignore = user.skills().SetSkillValue(
       skill.skill_id(), kVortexJumpAttackDeadlineValue,
       util::NowSteadyMillis() + constants::kVortexJumpAttackWindow.count());
   SkillEventData teleported;
@@ -53,12 +54,12 @@ LONEMS_SKILL_HANDLER(SkillId::kJettVortexJump) {
 }
 
 LONEMS_ATTACK_GATE(SkillId::kJettVortexJump) {
-  const int64_t deadline =
-      user.skill_values().Get(request.skill_id, kVortexJumpAttackDeadlineValue);
+  const int64_t deadline = user.skills().skill_values().Get(
+      request.skill_id, kVortexJumpAttackDeadlineValue);
   if (deadline == kNoVortexJumpAttack || util::SteadyMillis(now) > deadline) {
     return combat::AttackGate{};
   }
-  std::ignore = user.SetSkillValue(
+  std::ignore = user.skills().SetSkillValue(
       request.skill_id, kVortexJumpAttackDeadlineValue, kNoVortexJumpAttack);
   return combat::AttackGate{.result = combat::AttackGateResult::kAllowFree,
                             .reason = {}};
@@ -76,7 +77,7 @@ LONEMS_JOB_EVENT(JobScope::Predicate(&IsNotJettBeginnerJob),
                  JobEvent::kJobChanged) {
   size_t removed = 0;
   for (const SkillId id : kJettTutorialSkills) {
-    if (user.RemoveSkill(SkillIdValue(id))) {
+    if (user.skills().RemoveSkill(SkillIdValue(id))) {
       ++removed;
     }
   }

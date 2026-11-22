@@ -30,6 +30,8 @@
 #include "user/direction_mode.h"
 #include "user/key_mapped/func_key_mapped_man.h"
 #include "user/key_mapped/key_mapped_data.h"
+#include "user/script/user_conversation.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "wz/skill_info.h"
 
@@ -176,7 +178,8 @@ int SendEvent(const User& self, const ScriptArgs& args,
               const net::OutPacket& packet) {
   CheckPacketSize(args, packet);
   MarkScene(args.state());
-  return args.Return(SceneUser(self, args).SendInGameDirectionEvent(packet));
+  return args.Return(
+      SceneUser(self, args).conversation().SendInGameDirectionEvent(packet));
 }
 
 void SendToUser(const User& self, const ScriptArgs& args,
@@ -188,7 +191,7 @@ void SendToUser(const User& self, const ScriptArgs& args,
 // A yielding ask is never answered while the in-game direction mode is off
 user::User& AskUser(const User& self, const ScriptArgs& args) {
   user::User& user = SceneUser(self, args);
-  if (!user.in_game_direction_mode()) {
+  if (!user.conversation().in_game_direction_mode()) {
     luaL_error(args.state(), "needs user:setInGameDirectionMode(true) first");
   }
   MarkScene(args.state());
@@ -200,15 +203,15 @@ int AskExclusive(const User& self, const ScriptArgs& args,
                  const int32_t wait_ms) {
   user::User& user = AskUser(self, args);
   const std::chrono::milliseconds wait(wait_ms);
-  user.direction_state().set_exclusive_until(std::chrono::steady_clock::now() +
-                                             wait + kDirectionAnswerSlack);
+  user.conversation().direction_state().set_exclusive_until(
+      std::chrono::steady_clock::now() + wait + kDirectionAnswerSlack);
   return ScriptEngine::From(args.state())
       .AskDirection(args.state(), DirectionAsk{.kind = kind}, packet, wait);
 }
 
 int AskCamera(const User& self, const ScriptArgs& args,
               const net::OutPacket& packet) {
-  AskUser(self, args).direction_state().set_camera_moved(true);
+  AskUser(self, args).conversation().direction_state().set_camera_moved(true);
   return ScriptEngine::From(args.state())
       .AskDirection(args.state(),
                     DirectionAsk{.kind = DirectionAskKind::kCamera}, packet,
@@ -227,6 +230,7 @@ int AskMonologue(const User& self, const ScriptArgs& args,
 
 LONEMS_SCRIPT_PROPERTY(User, morph, "number") {
   return args.Return(ResolveUser(self, args.state())
+                         .buffs()
                          .temporary_stats()
                          .GetValue(game::stat::CharacterTemporaryStat::kMorph));
 }
@@ -241,7 +245,9 @@ LONEMS_SCRIPT_METHOD(User, setDirectionMode,
   if (set) {
     MarkScene(args.state());
   }
-  ResolveUser(self, args.state()).SetDirectionMode(set, delay_ms);
+  ResolveUser(self, args.state())
+      .conversation()
+      .SetDirectionMode(set, delay_ms);
   return ScriptArgs::Return();
 }
 
@@ -261,7 +267,9 @@ LONEMS_SCRIPT_METHOD(User, setInGameDirectionMode,
   if (set) {
     MarkScene(args.state());
   }
-  ResolveUser(self, args.state()).SetInGameDirectionMode(set, frame);
+  ResolveUser(self, args.state())
+      .conversation()
+      .SetInGameDirectionMode(set, frame);
   return ScriptArgs::Return();
 }
 
@@ -270,7 +278,7 @@ LONEMS_SCRIPT_METHOD(User, setStandAlone, "(self, on: boolean) -> ()") {
   if (on) {
     MarkScene(args.state());
   }
-  SceneUser(self, args).SetStandAloneMode(on);
+  SceneUser(self, args).conversation().SetStandAloneMode(on);
   return ScriptArgs::Return();
 }
 
@@ -284,7 +292,8 @@ LONEMS_SCRIPT_METHOD(User, forceFlip, "(self, facing: string) -> boolean") {
   } else if (facing != "none") {
     luaL_error(args.state(), "forceFlip facing must be left, right or none");
   }
-  return args.Return(ResolveUser(self, args.state()).SetForcedFlip(flip));
+  return args.Return(
+      ResolveUser(self, args.state()).conversation().SetForcedFlip(flip));
 }
 
 LONEMS_SCRIPT_METHOD(User, oneTimeAction,
@@ -370,7 +379,10 @@ LONEMS_SCRIPT_METHOD(User, cameraBack, "(self, speed: number) -> number") {
 
 LONEMS_SCRIPT_METHOD(User, cameraOnNpc,
                      "(self, templateId: number) -> boolean") {
-  ResolveUser(self, args.state()).direction_state().set_camera_moved(true);
+  ResolveUser(self, args.state())
+      .conversation()
+      .direction_state()
+      .set_camera_moved(true);
   return SendEvent(self, args,
                    packets::InGameDirectionCameraOnCharacter(args.CheckInt(1)));
 }
@@ -391,14 +403,20 @@ LONEMS_SCRIPT_METHOD(User, cameraZoom,
 LONEMS_SCRIPT_METHOD(User, releaseCamera, "(self) -> boolean") {
   const int sent = SendEvent(
       self, args, packets::InGameDirectionCameraReleaseFromUserPoint());
-  ResolveUser(self, args.state()).direction_state().set_camera_moved(true);
+  ResolveUser(self, args.state())
+      .conversation()
+      .direction_state()
+      .set_camera_moved(true);
   return sent;
 }
 
 LONEMS_SCRIPT_METHOD(User, cameraOnUser, "(self) -> boolean") {
   const int sent =
       SendEvent(self, args, packets::InGameDirectionCameraOnUser());
-  ResolveUser(self, args.state()).direction_state().set_camera_moved(false);
+  ResolveUser(self, args.state())
+      .conversation()
+      .direction_state()
+      .set_camera_moved(false);
   return sent;
 }
 
@@ -556,6 +574,7 @@ LONEMS_SCRIPT_METHOD(
     "(self, scene: string, screenCoord: boolean?) -> boolean") {
   const std::string_view scene = args.CheckString(1);
   return args.Return(ResolveUser(self, args.state())
+                         .conversation()
                          .ShowReservedEffect(scene,
                                              std::chrono::steady_clock::now(),
                                              args.OptBool(2, false)));

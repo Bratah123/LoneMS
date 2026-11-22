@@ -6,6 +6,7 @@
 #include "net/packets/user/gather_packet.h"
 #include "server/channel/channel_server.h"
 #include "server/channel/script_conversation.h"
+#include "user/profession/user_profession.h"
 #include "user/user.h"
 
 namespace lonems::server {
@@ -19,7 +20,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kGatherRequest) {
         reactor_object_id, net::packets::gather::GatherResult::kSilent));
     return;
   }
-  client.OnGatherRequest(reactor_object_id, std::chrono::steady_clock::now());
+  client.profession().OnGatherRequest(reactor_object_id,
+                                      std::chrono::steady_clock::now());
 }
 
 // CUserLocal::SendGatherRequest 0x149BDE0 with bEnd, on an end or a cancel
@@ -28,7 +30,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kGatherEndNotice) {
   if (packet.failed()) {
     return;
   }
-  client.OnGatherEnd(reactor_object_id, std::chrono::steady_clock::now());
+  client.profession().OnGatherEnd(reactor_object_id,
+                                  std::chrono::steady_clock::now());
 }
 
 }  // namespace lonems::server

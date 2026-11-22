@@ -13,6 +13,9 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "wz/skill_info.h"
@@ -38,8 +41,8 @@ LONEMS_SKILL_EVENT(SkillId::kHayato3WillowDodge, SkillEvent::kMobHitMissed) {
       !RollSkillProp(*field, data.prop())) {
     return;
   }
-  const stat::TemporaryStatEntry* held =
-      user.temporary_stats().Get(CharacterTemporaryStat::kNightWalkerBat);
+  const stat::TemporaryStatEntry* held = user.buffs().temporary_stats().Get(
+      CharacterTemporaryStat::kNightWalkerBat);
   const int32_t stacks = held != nullptr && held->reason == skill.skill_id()
                              ? held->value / data.dam_r()
                              : 0;
@@ -47,12 +50,13 @@ LONEMS_SKILL_EVENT(SkillId::kHayato3WillowDodge, SkillEvent::kMobHitMissed) {
       MakeSkillTemporaryStat(CharacterTemporaryStat::kNightWalkerBat,
                              std::min(stacks + 1, data.x()) * data.dam_r(),
                              skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&boost, 1));
+  user.buffs().SetTemporaryStat(std::span(&boost, 1));
 }
 
 LONEMS_SKILL_EVENT(SkillId::kHayato3MercilessBlade,
                    SkillEvent::kAttackResolved) {
-  if (user.GetLearnedSkill(SkillIdValue(SkillId::kHayato4Bloodletter))
+  if (user.skills()
+          .GetLearnedSkill(SkillIdValue(SkillId::kHayato4Bloodletter))
           .learned()) {
     return;
   }
@@ -74,9 +78,9 @@ LONEMS_SKILL_EVENT(SkillId::kHayato3WarriorHeart, SkillEvent::kAttackResolved) {
     return;
   }
   const int64_t heal =
-      int64_t{user.basic_stat().mhp} * data.x() / util::kPercent;
+      int64_t{user.stat().basic_stat().mhp} * data.x() / util::kPercent;
   if (heal > 0) {
-    user.IncHp(util::ClampToInt32(heal));
+    user.stat().IncHp(util::ClampToInt32(heal));
   }
 }
 

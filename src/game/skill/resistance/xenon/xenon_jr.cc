@@ -16,6 +16,8 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/time.h"
 #include "wz/skill_info.h"
@@ -47,12 +49,13 @@ void RollSupplyHitCharge(user::User& user, const wz::SkillEntry& skill,
   }
   const int32_t id = skill.skill_id();
   const int64_t now = util::NowSteadyMillis();
-  const int64_t last = user.skill_values().Get(id, kSupplyHitChargeValue);
+  const int64_t last =
+      user.skills().skill_values().Get(id, kSupplyHitChargeValue);
   if (last > 0 &&
       now - last < constants::kSurplusSupplyHitChargeInterval.count()) {
     return;
   }
-  std::ignore = user.SetSkillValue(id, kSupplyHitChargeValue, now);
+  std::ignore = user.skills().SetSkillValue(id, kSupplyHitChargeValue, now);
   if (RollSkillProp(*field, skill.GetLevelData(level).prop())) {
     ChargeSurplusSupply(user, kSupplyChargeUnit);
   }
@@ -72,11 +75,12 @@ LONEMS_SKILL_EVENT(SkillId::kResHybridJrSupplySurplus, SkillEvent::kFieldTick) {
   }
   const int32_t id = skill.skill_id();
   const int64_t now = util::NowSteadyMillis();
-  const int64_t last = user.skill_values().Get(id, kSupplyFillTickValue);
+  const int64_t last =
+      user.skills().skill_values().Get(id, kSupplyFillTickValue);
   if (last > 0 && now - last < interval) {
     return;
   }
-  std::ignore = user.SetSkillValue(id, kSupplyFillTickValue, now);
+  std::ignore = user.skills().SetSkillValue(id, kSupplyFillTickValue, now);
   if (last > 0) {
     ChargeSurplusSupply(user, kSupplyChargeUnit);
   }
@@ -108,7 +112,7 @@ LONEMS_SKILL_HANDLER(SkillId::kResHybridJrLibertyBoosters) {
   flying.extra[kNewFlyingExtra] = kNoXenonFlyingExtra;
   flying.duration_ms = skill.GetLevelData(level).x() * util::kMillisPerSecond32;
   flying.expire = now + std::chrono::milliseconds(flying.duration_ms);
-  user.SetTemporaryStat(std::span(&flying, 1));
+  user.buffs().SetTemporaryStat(std::span(&flying, 1));
 }
 
 }  // namespace lonems::game::skill

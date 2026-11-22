@@ -28,6 +28,9 @@
 #include "game/summoned/summoned.h"
 #include "game/summoned/summoned_handler.h"
 #include "net/packets/user/user_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/companion/user_summoned.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "util/time.h"
@@ -206,11 +209,11 @@ bool HealNearHealingRobot(user::User& user, Summoned& robot,
                               now)) {
     return false;
   }
-  const int64_t max_hp = user.basic_stat().mhp;
+  const int64_t max_hp = user.stat().basic_stat().mhp;
   const int64_t room = max_hp - user.character_data().character_stat().hp;
   const int64_t amount = max_hp * std::max(data.hp(), 0) / util::kPercent;
   if (const int64_t healed = std::min(amount, room); healed > 0) {
-    user.IncHp(static_cast<int32_t>(healed));
+    user.stat().IncHp(static_cast<int32_t>(healed));
   }
   return true;
 }
@@ -272,7 +275,7 @@ void TickRobotDefenseCut(user::User& user, const wz::SkillEntry& skill) {
 void PlaceEnhancedSupportUnitArea(user::User& user,
                                   const wz::SkillEntry& skill) {
   field::Field* field = user.field();
-  const Summoned* robot = user.FindSummoned(skill.skill_id());
+  const Summoned* robot = user.summoned().FindSummoned(skill.skill_id());
   if (field == nullptr || robot == nullptr || !robot->expires()) {
     return;
   }
@@ -446,11 +449,11 @@ LONEMS_SKILL_EVENT(SkillId::kMechanic4EnhancedSupportUnit,
 }
 
 LONEMS_SKILL_USE_GATE(SkillId::kMechanic4GiantRobotSg88) {
-  if (!user.skill_values().Has(skill.skill_id())) {
+  if (!user.skills().skill_values().Has(skill.skill_id())) {
     return std::nullopt;
   }
-  const int64_t last =
-      user.skill_values().Get(skill.skill_id(), kGiantRobotLastCastValue);
+  const int64_t last = user.skills().skill_values().Get(
+      skill.skill_id(), kGiantRobotLastCastValue);
   if (util::NowSteadyMillis() - last < kGiantRobotCastGate.count()) {
     return std::string_view("an SG-88 within 3 s of the last");
   }
@@ -459,8 +462,8 @@ LONEMS_SKILL_USE_GATE(SkillId::kMechanic4GiantRobotSg88) {
 
 // The SG-88 has no Skill.wz time: its CP 506 removes it, else this term
 LONEMS_SKILL_HANDLER(SkillId::kMechanic4GiantRobotSg88) {
-  std::ignore = user.SetSkillValue(skill.skill_id(), kGiantRobotLastCastValue,
-                                   util::NowSteadyMillis());
+  std::ignore = user.skills().SetSkillValue(
+      skill.skill_id(), kGiantRobotLastCastValue, util::NowSteadyMillis());
   field::Field* field = user.field();
   Summoned* robot = field != nullptr
                         ? field->summoned_pool().FindOwned(user.character_id(),
@@ -506,13 +509,13 @@ LONEMS_SUMMONED_SKILL_HANDLER(SkillId::kMechanic4BotsNTots,
                                       .foothold = summoned.foothold(),
                                       .left = summoned.left()};
   const int32_t toy_level = summoned.skill_level();
-  return user.AddSummoned(*toy, toy_level, at) != nullptr;
+  return user.summoned().AddSummoned(*toy, toy_level, at) != nullptr;
 }
 
 LONEMS_SKILL_EVENT(SkillId::kMechanic4BotsNTots, SkillEvent::kSummonedRemoved) {
-  std::ignore =
-      user.RemoveSummoned(SkillIdValue(SkillId::kUnknownMechanic4Skill1011),
-                          summoned::SummonedLeaveType::kDefault);
+  std::ignore = user.summoned().RemoveSummoned(
+      SkillIdValue(SkillId::kUnknownMechanic4Skill1011),
+      summoned::SummonedLeaveType::kDefault);
 }
 
 // One live bomb area per owner, after its CP 105

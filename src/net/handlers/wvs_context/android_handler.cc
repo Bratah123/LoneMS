@@ -4,6 +4,7 @@
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
+#include "user/companion/user_android.h"
 #include "user/user.h"
 
 namespace lonems::server {
@@ -15,7 +16,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kAndroidEmotion) {
   if (packet.failed() || client.field() == nullptr) {
     return;
   }
-  client.OnAndroidEmotion(emotion, std::chrono::steady_clock::now());
+  client.android().OnAndroidEmotion(emotion, std::chrono::steady_clock::now());
 }
 
 }  // namespace lonems::server

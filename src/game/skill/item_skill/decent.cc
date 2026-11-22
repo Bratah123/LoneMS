@@ -15,6 +15,7 @@
 #include "game/skill/town_portal.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "wz/skill_info.h"
 
@@ -33,7 +34,7 @@ void ApplyDecentSharpEyes(user::User& user, const wz::SkillEntry& skill,
                              (data.x() << combat::kCriticalPackRateShift) |
                                  (data.y() & combat::kCriticalPackMaxMask),
                              skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&eyes, 1));
+  user.buffs().SetTemporaryStat(std::span(&eyes, 1));
 }
 
 void ApplyDecentHyperBody(user::User& user, const wz::SkillEntry& skill,
@@ -47,7 +48,7 @@ void ApplyDecentHyperBody(user::User& user, const wz::SkillEntry& skill,
       MakeSkillTemporaryStat(CharacterTemporaryStat::kMaxMP, data.y(), skill,
                              level, now),
   };
-  user.SetTemporaryStat(entries);
+  user.buffs().SetTemporaryStat(entries);
 }
 
 void ApplyDecentCombatOrders(user::User& user, const wz::SkillEntry& skill,
@@ -55,7 +56,7 @@ void ApplyDecentCombatOrders(user::User& user, const wz::SkillEntry& skill,
   const stat::TemporaryStatEntry orders = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kCombatOrders, skill.GetLevelData(level).x(),
       skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&orders, 1));
+  user.buffs().SetTemporaryStat(std::span(&orders, 1));
 }
 
 // SecondaryStat::GetBlessSkill 0xD04EB0 reads 8005's x, y, u, v, w at level n
@@ -72,7 +73,7 @@ void ApplyDecentAdvancedBlessing(user::User& user, const wz::SkillEntry& skill,
       MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieMMP,
                              data.indie_mmp(), skill, level, now),
   };
-  user.SetTemporaryStat(entries);
+  user.buffs().SetTemporaryStat(entries);
 }
 
 // CUserLocal::DoActiveSkill 0x154B2B0: 8001 opens a door, the rest stat change

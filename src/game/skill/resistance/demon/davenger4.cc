@@ -21,6 +21,8 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_force_atom.h"
+#include "user/combat/user_skills.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/rng.h"
@@ -85,8 +87,8 @@ constexpr size_t kMaxShieldAtoms = 8;
 // DoActiveSkill_ForceAtomCreate 0x1546C9A takes 31220051's rect when learned
 [[nodiscard]] wz::SkillLevelData GetShieldRect(const user::User& user,
                                                const wz::SkillLevelData& data) {
-  const stat::LearnedSkill range =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kDAvenger4NetherShieldRange));
+  const stat::LearnedSkill range = user.skills().GetLearnedSkill(
+      SkillIdValue(SkillId::kDAvenger4NetherShieldRange));
   return range.learned() ? range.data() : data;
 }
 
@@ -120,7 +122,8 @@ constexpr size_t kMaxShieldAtoms = 8;
   if (&from == &to) {
     return true;
   }
-  const stat::LearnedSkill atom = user.GetLearnedSkill(kNetherShieldAtom);
+  const stat::LearnedSkill atom =
+      user.skills().GetLearnedSkill(kNetherShieldAtom);
   if (!atom.learned()) {
     return false;
   }
@@ -168,11 +171,11 @@ LONEMS_SKILL_HANDLER(SkillId::kDAvenger4NetherShield) {
     atom.first_impact = kNetherShieldCastSpeed;
     atom.second_impact = kNetherShieldCastSteer;
   }
-  user.IssueUserForceAtoms(
+  user.force_atom().IssueUserForceAtoms(
       kNetherShieldAtom, combat::ForceAtomType::kNetherShield,
       request.target_mobs.list(), std::span(atoms).first(count),
-      user::User::ForceAtomReward{.skill_id = kNetherShield,
-                                  .value = GetShieldHits(user, data)},
+      user::UserForceAtom::ForceAtomReward{.skill_id = kNetherShield,
+                                           .value = GetShieldHits(user, data)},
       std::chrono::steady_clock::now());
 }
 
@@ -187,7 +190,8 @@ LONEMS_SKILL_EVENT(SkillId::kDAvenger4NetherShield,
     if (field == nullptr) {
       return;
     }
-    user.IssueForceAtomPermit(kNetherShieldAtom, entry.target, now);
+    user.force_atom().IssueForceAtomPermit(kNetherShieldAtom, entry.target,
+                                           now);
     const int32_t hits_left = entry.value - 1;
     const mob::Mob* from = field->mob_pool().Find(entry.target);
     const mob::Mob* to = field->mob_pool().Find(entry.next_target);
@@ -195,11 +199,11 @@ LONEMS_SKILL_EVENT(SkillId::kDAvenger4NetherShield,
         !IsBounceTarget(user, *from, *to)) {
       continue;
     }
-    user.IssueMobForceAtomToMob(
+    user.force_atom().IssueMobForceAtomToMob(
         kNetherShieldAtom, combat::ForceAtomType::kNetherShieldBounce,
         entry.target, entry.next_target, MakeShieldAtom(*field),
-        user::User::ForceAtomReward{.skill_id = kNetherShield,
-                                    .value = hits_left},
+        user::UserForceAtom::ForceAtomReward{.skill_id = kNetherShield,
+                                             .value = hits_left},
         now);
   }
 }

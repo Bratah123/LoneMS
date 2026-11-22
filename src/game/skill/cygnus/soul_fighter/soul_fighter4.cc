@@ -24,6 +24,8 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "net/packets/user/user_packet.h"
+#include "user/combat/user_force_atom.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "wz/skill_info.h"
 
@@ -57,7 +59,7 @@ constexpr std::array kEquinoxReasons = {
 void ApplyLightOfSpirit(user::User& user, const wz::SkillEntry& skill,
                         const int32_t level, const SkillId other,
                         const bool max_damage_over) {
-  user.ResetTemporaryStat(SkillIdValue(other));
+  user.buffs().ResetTemporaryStat(SkillIdValue(other));
   const wz::SkillLevelData data = skill.GetLevelData(level);
   const stat::TemporaryStatClock::time_point now =
       stat::TemporaryStatClock::now();
@@ -72,7 +74,7 @@ void ApplyLightOfSpirit(user::User& user, const wz::SkillEntry& skill,
         MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieMaxDamageOver,
                                data.indie_max_damage_over(), skill, level, now);
   }
-  user.SetTemporaryStat(std::span(entries).first(count));
+  user.buffs().SetTemporaryStat(std::span(entries).first(count));
 }
 
 }  // namespace
@@ -95,7 +97,7 @@ LONEMS_SKILL_HANDLER(SkillId::kSoulFighter4EquinoxCycle) {
                                       kGlimmeringTimeActive, skill, level, now);
   // A recast keeps the half the first cast set, the pose may have flipped since
   if (IsEquinoxActive(user)) {
-    user.SetTemporaryStat(std::span(entries).first(1));
+    user.buffs().SetTemporaryStat(std::span(entries).first(1));
     return;
   }
   const size_t count =
@@ -104,7 +106,7 @@ LONEMS_SKILL_HANDLER(SkillId::kSoulFighter4EquinoxCycle) {
   for (stat::TemporaryStatEntry& entry : std::span(entries).subspan(1)) {
     HoldUntilToggledOff(entry, now);
   }
-  user.SetTemporaryStat(std::span(entries).first(count));
+  user.buffs().SetTemporaryStat(std::span(entries).first(count));
 }
 
 // TryDoingMeleeAttack 0x14E2F34 blocks the next attack until PoseType moves
@@ -126,7 +128,7 @@ LONEMS_SKILL_EVENT(SkillId::kSoulFighter4EquinoxCycle,
                    SkillEvent::kTemporaryStatEnded) {
   const Pose pose = GetHeldPose(user);
   for (const SkillId reason : kEquinoxReasons) {
-    user.ResetTemporaryStat(SkillIdValue(reason));
+    user.buffs().ResetTemporaryStat(SkillIdValue(reason));
   }
   if (pose != Pose::kNone) {
     ApplyStance(user, pose, PoseChange::kSilent);
@@ -204,14 +206,15 @@ LONEMS_SKILL_EVENT(SkillId::kSoulFighter4ImpalingRays,
       SkillIdValue(SkillId::kSoulFighter4ImpalingRaysDummy);
   user.socket().SendPacket(net::packets::user::UserExplosionAttack(
       explosion, x, y, start.mob_id, kUnreadExplosionKey));
-  user.IssueForceAtomPermit(explosion, start.mob_id,
-                            std::chrono::steady_clock::now());
+  user.force_atom().IssueForceAtomPermit(explosion, start.mob_id,
+                                         std::chrono::steady_clock::now());
   start.accepted = true;
 }
 
 // is_explosion_skill 0x140E510: 11121013 fires only from an LP 619
 LONEMS_ATTACK_GATE(SkillId::kSoulFighter4ImpalingRaysDummy) {
-  if (!user.TakeForceAtomPermit(request.skill_id, request.target_list(), now)) {
+  if (!user.force_atom().TakeForceAtomPermit(request.skill_id,
+                                             request.target_list(), now)) {
     return {.result = combat::AttackGateResult::kRefuse,
             .reason = "no LP 619 explosion granted it"};
   }

@@ -42,6 +42,11 @@
 #include "net/client_socket.h"
 #include "net/packets/field/user_pool_packet.h"
 #include "net/packets/user/user_packet.h"
+#include "user/combat/user_force_atom.h"
+#include "user/combat/user_skills.h"
+#include "user/inventory/user_inventory.h"
+#include "user/quest/user_quests.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/rng.h"
@@ -198,7 +203,8 @@ constexpr std::string_view kTutorialMorphDone = "1";
 }
 
 [[nodiscard]] wz::SkillLevelData SmashStackThresholds(const user::User& user) {
-  const stat::LearnedSkill source = user.GetLearnedSkill(kSmashStackSourceId);
+  const stat::LearnedSkill source =
+      user.skills().GetLearnedSkill(kSmashStackSourceId);
   return source.entry != nullptr ? source.entry->GetLevelData(kSmashStackLevel)
                                  : wz::SkillLevelData{};
 }
@@ -228,12 +234,12 @@ constexpr std::string_view kTutorialMorphDone = "1";
 
 [[nodiscard]] int64_t SmashStackValue(const user::User& user,
                                       const size_t index) {
-  return user.skill_values().Get(kSmashStackSourceId, index);
+  return user.skills().skill_values().Get(kSmashStackSourceId, index);
 }
 
 void StoreSmashStackValue(user::User& user, const size_t index,
                           const int64_t value) {
-  std::ignore = user.SetSkillValue(kSmashStackSourceId, index, value);
+  std::ignore = user.skills().SetSkillValue(kSmashStackSourceId, index, value);
 }
 
 // 60000219's kSlotsIndex value, unpacked
@@ -320,8 +326,8 @@ void RaiseDragonLinkPractice(user::User& user) {
   if (done >= constants::kDragonLinkPracticeCommands) {
     return;
   }
-  user.SetQuestEx(constants::kKaiserTutorialQuest, kTutorialCommandKey,
-                  std::to_string(done + 1));
+  user.quests().SetQuestEx(constants::kKaiserTutorialQuest, kTutorialCommandKey,
+                           std::to_string(done + 1));
 }
 
 void MarkFullGauge(user::User& user, const int32_t gauge) {
@@ -332,8 +338,8 @@ void MarkFullGauge(user::User& user, const int32_t gauge) {
           kTutorialMorphDone) {
     return;
   }
-  user.SetQuestEx(constants::kKaiserTutorialQuest, kTutorialMorphKey,
-                  kTutorialMorphDone);
+  user.quests().SetQuestEx(constants::kKaiserTutorialQuest, kTutorialMorphKey,
+                           kTutorialMorphDone);
 }
 
 void AddSmashStack(user::User& user, const int64_t amount) {
@@ -376,7 +382,7 @@ void ResendSlots(user::User& user) {
     if (skill_id == 0) {
       continue;
     }
-    if (!user.GetLearnedSkill(skill_id).learned()) {
+    if (!user.skills().GetLearnedSkill(skill_id).learned()) {
       SetSlotSkill(user, slot, 0);
       continue;
     }
@@ -393,7 +399,7 @@ void RefuseSlot(user::User& user, const std::string_view why) {
 void SetSlot(user::User& user, const DKTransformSkillSlotRequest& request) {
   if (request.skill_id != 0 &&
       (!IsKaiserSmashStackSkill(request.skill_id) ||
-       !user.GetLearnedSkill(request.skill_id).learned())) {
+       !user.skills().GetLearnedSkill(request.skill_id).learned())) {
     RefuseSlot(user, "not a learned Dragon Link skill");
     return;
   }
@@ -436,9 +442,10 @@ void SwapSlots(user::User& user, const DKTransformSkillSlotRequest& request) {
 }
 
 void EndFlyingSwords(user::User& user) {
-  if (user.temporary_stats().Get(CharacterTemporaryStat::kStopForceAtomInfo) !=
-      nullptr) {
-    user.ResetTemporaryStatByStat(CharacterTemporaryStat::kStopForceAtomInfo);
+  if (user.buffs().temporary_stats().Get(
+          CharacterTemporaryStat::kStopForceAtomInfo) != nullptr) {
+    user.buffs().ResetTemporaryStatByStat(
+        CharacterTemporaryStat::kStopForceAtomInfo);
   }
 }
 
@@ -451,7 +458,7 @@ void ColorChangeRefused(user::User& user, const int32_t item_id,
                         const std::string_view why) {
   util::LogDebug("[Kaiser] {} CP 196 item {} refused: {}", user.character_id(),
                  item_id, why);
-  user.ApplyInventoryChange({}, true);
+  user.inventory().ApplyInventoryChange({}, true);
 }
 
 [[nodiscard]] bool HasColor(const user::User& user) {
@@ -465,7 +472,7 @@ void ColorChangeRefused(user::User& user, const int32_t item_id,
     return "not a Kaiser";
   }
   const int32_t morph =
-      user.temporary_stats().GetValue(CharacterTemporaryStat::kMorph);
+      user.buffs().temporary_stats().GetValue(CharacterTemporaryStat::kMorph);
   if (!IsKaiserDragonMorph(morph)) {
     return "not in dragon form";
   }
@@ -500,19 +507,24 @@ void ApplyColor(user::User& user, const int32_t item_id) {
   };
   switch (item_id) {
     case constants::kKaiserMainColorItem:
-      user.SetQuestEx(constants::kKaiserColorQuest, kHueExternKey, roll());
+      user.quests().SetQuestEx(constants::kKaiserColorQuest, kHueExternKey,
+                               roll());
       break;
     case constants::kKaiserSubColorItem:
-      user.SetQuestEx(constants::kKaiserColorQuest, kHueInnerKey, roll());
+      user.quests().SetQuestEx(constants::kKaiserColorQuest, kHueInnerKey,
+                               roll());
       break;
     case constants::kKaiserPremiumBlackItem:
-      user.SetQuestEx(constants::kKaiserColorQuest, kPremiumBlackKey,
-                      kPremiumBlackOn);
+      user.quests().SetQuestEx(constants::kKaiserColorQuest, kPremiumBlackKey,
+                               kPremiumBlackOn);
       break;
     default:
-      user.SetQuestEx(constants::kKaiserColorQuest, kHueExternKey, kNoValue);
-      user.SetQuestEx(constants::kKaiserColorQuest, kHueInnerKey, kNoValue);
-      user.SetQuestEx(constants::kKaiserColorQuest, kPremiumBlackKey, kNoValue);
+      user.quests().SetQuestEx(constants::kKaiserColorQuest, kHueExternKey,
+                               kNoValue);
+      user.quests().SetQuestEx(constants::kKaiserColorQuest, kHueInnerKey,
+                               kNoValue);
+      user.quests().SetQuestEx(constants::kKaiserColorQuest, kPremiumBlackKey,
+                               kNoValue);
       break;
   }
 }
@@ -522,28 +534,28 @@ constexpr int32_t kReshuffleSwitchOn = 1;
 
 void ToggleRealign(user::User& user, const wz::SkillEntry& skill,
                    const int32_t level) {
-  const int32_t mode = user.temporary_stats().GetReason(
+  const int32_t mode = user.buffs().temporary_stats().GetReason(
       CharacterTemporaryStat::kReshuffleSwitch);
   if (mode == skill.skill_id()) {
-    user.ResetTemporaryStat(mode);
+    user.buffs().ResetTemporaryStat(mode);
     return;
   }
   if (mode != 0) {
-    user.ResetTemporaryStat(mode);
+    user.buffs().ResetTemporaryStat(mode);
   }
   stat::TemporaryStatEntry entry = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kReshuffleSwitch, kReshuffleSwitchOn, skill,
       level, stat::TemporaryStatClock::now());
   entry.duration_ms = 0;
   entry.expire = stat::TemporaryStatClock::time_point::max();
-  user.SetTemporaryStat(std::span(&entry, 1));
+  user.buffs().SetTemporaryStat(std::span(&entry, 1));
 }
 
 // A dragon soul given before the server wore it, which the client never can
 void WearBaggedDragonSoul(user::User& user) {
   const std::optional<int32_t> soul =
       inventory::FindBaggedUnchangeableShield(user.character_data());
-  if (soul && !user.WearEquip(*soul)) {
+  if (soul && !user.inventory().WearEquip(*soul)) {
     util::LogWarn("[Kaiser] {} could not wear {}", user.character_id(), *soul);
   }
 }
@@ -582,18 +594,19 @@ bool IsKaiserDragonMorph(const int32_t morph) {
 
 bool IsInKaiserDragonForm(const user::User& user) {
   return IsKaiserDragonMorph(
-      user.temporary_stats().GetValue(CharacterTemporaryStat::kMorph));
+      user.buffs().temporary_stats().GetValue(CharacterTemporaryStat::kMorph));
 }
 
 int32_t GetSmashStack(const user::User& user) {
-  return std::max(
-      user.temporary_stats().GetValue(CharacterTemporaryStat::kSmashStack), 0);
+  return std::max(user.buffs().temporary_stats().GetValue(
+                      CharacterTemporaryStat::kSmashStack),
+                  0);
 }
 
 int32_t GetSmashStackMax(const user::User& user) {
   const int32_t job = JobOf(user);
   if (!job::IsKaiserJob(job) || job == job::JobId(job::Job::kKaiserJr) ||
-      !user.GetLearnedSkill(kSmashStackSourceId).learned()) {
+      !user.skills().GetLearnedSkill(kSmashStackSourceId).learned()) {
     return 0;
   }
   const wz::SkillLevelData data = SmashStackThresholds(user);
@@ -607,13 +620,15 @@ int32_t GetSmashStackMax(const user::User& user) {
 }
 
 void SetSmashStack(user::User& user, const int32_t gauge) {
-  const stat::LearnedSkill source = user.GetLearnedSkill(kSmashStackSourceId);
+  const stat::LearnedSkill source =
+      user.skills().GetLearnedSkill(kSmashStackSourceId);
   const stat::TemporaryStatEntry* held =
-      user.temporary_stats().Get(CharacterTemporaryStat::kSmashStack);
+      user.buffs().temporary_stats().Get(CharacterTemporaryStat::kSmashStack);
   const int32_t value = std::clamp(gauge, 0, GetSmashStackMax(user));
   if (value == 0 || !source.learned()) {
     if (held != nullptr) {
-      user.ResetTemporaryStatByStat(CharacterTemporaryStat::kSmashStack);
+      user.buffs().ResetTemporaryStatByStat(
+          CharacterTemporaryStat::kSmashStack);
     }
     return;
   }
@@ -627,7 +642,7 @@ void SetSmashStack(user::User& user, const int32_t gauge) {
   entry.expire = stat::TemporaryStatClock::time_point::max();
   entry.extra[kSmashStackStageExtra] =
       SmashStackStage(SmashStackThresholds(user), value);
-  user.SetTemporaryStat(std::span(&entry, 1));
+  user.buffs().SetTemporaryStat(std::span(&entry, 1));
 }
 
 std::optional<std::string_view> CheckKaiserFinalForm(const user::User& user) {
@@ -661,7 +676,7 @@ void ApplyKaiserDragonForm(user::User& user, const wz::SkillEntry& skill,
       MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieDamR,
                              data.indie_dam_r(), skill, level, now),
   };
-  user.SetTemporaryStat(entries);
+  user.buffs().SetTemporaryStat(entries);
   SetSmashStack(user, 0);
   StoreSmashStackValue(user, kCreditIndex, 0);
 }
@@ -739,7 +754,7 @@ void OnSetSmashCount(user::User& user) {
 void OnDKTransformSkillSlotRequest(user::User& user,
                                    const DKTransformSkillSlotRequest& request) {
   if (!job::IsKaiserJob(JobOf(user)) ||
-      !user.GetLearnedSkill(kSmashStackSourceId).learned()) {
+      !user.skills().GetLearnedSkill(kSmashStackSourceId).learned()) {
     RefuseSlot(user, "no Transfiguration");
     return;
   }
@@ -761,16 +776,17 @@ void OnDKTransformSkillSlotRequest(user::User& user,
 void OnFlyingSwordStart(user::User& user,
                         const std::span<const uint32_t> mob_ids) {
   field::Field* field = user.field();
-  const stat::TemporaryStatEntry* held =
-      user.temporary_stats().Get(CharacterTemporaryStat::kStopForceAtomInfo);
+  const stat::TemporaryStatEntry* held = user.buffs().temporary_stats().Get(
+      CharacterTemporaryStat::kStopForceAtomInfo);
   if (field == nullptr || held == nullptr || user.dead() ||
       !IsKaiserFlyingSwordSkill(held->reason)) {
     EndFlyingSwords(user);
     return;
   }
   const int32_t skill_id = held->reason;
-  const stat::LearnedSkill blades = user.GetLearnedSkill(skill_id);
-  const stat::StopForceAtom atom = user.temporary_stats().stop_force_atom();
+  const stat::LearnedSkill blades = user.skills().GetLearnedSkill(skill_id);
+  const stat::StopForceAtom atom =
+      user.buffs().temporary_stats().stop_force_atom();
   if (!blades.learned()) {
     EndFlyingSwords(user);
     return;
@@ -804,8 +820,9 @@ void OnFlyingSwordStart(user::User& user,
     info.first_impact = kFlyingSwordFirstImpact;
     info.second_impact = kFlyingSwordSecondImpact;
     info.start_delay = kFlyingSwordStartDelayStep * blade;
-    user.IssueForceAtom(skill_id, combat::ForceAtomType::kFlyingSword,
-                        targets[target_index], info, now);
+    user.force_atom().IssueForceAtom(skill_id,
+                                     combat::ForceAtomType::kFlyingSword,
+                                     targets[target_index], info, now);
   }
   EndFlyingSwords(user);
 }
@@ -853,7 +870,7 @@ void OnKaiserColorChangeItemUse(user::User& user, const int16_t position,
     ColorChangeRefused(user, item_id, "no such item at the position");
     return;
   }
-  user.ApplyInventoryChange(*change, true);
+  user.inventory().ApplyInventoryChange(*change, true);
   ApplyColor(user, item_id);
   BroadcastLook(user,
                 net::packets::user_pool::UserKaiserColorOrMorphChange(user));
@@ -893,8 +910,8 @@ LONEMS_JOB_EVENT(JobScope::Predicate(job::IsKaiserJob), JobEvent::kEnterField) {
         user.character_data().GetSkillRecord(SkillIdValue(id)) != nullptr) {
       continue;
     }
-    std::ignore =
-        user.TeachSkill(SkillIdValue(id), entry->max_level(), std::nullopt);
+    std::ignore = user.skills().TeachSkill(SkillIdValue(id), entry->max_level(),
+                                           std::nullopt);
   }
   WearBaggedDragonSoul(user);
 }

@@ -24,6 +24,10 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/quest/user_quests.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/time.h"
 #include "wz/skill_info.h"
@@ -60,8 +64,8 @@ void GrantHayatoBeginnerSkills(user::User& user) {
         user.character_data().GetSkillRecord(SkillIdValue(id)) != nullptr) {
       continue;
     }
-    std::ignore =
-        user.TeachSkill(SkillIdValue(id), entry->max_level(), std::nullopt);
+    std::ignore = user.skills().TeachSkill(SkillIdValue(id), entry->max_level(),
+                                           std::nullopt);
   }
 }
 
@@ -72,7 +76,7 @@ void SyncPrologueAttack(user::User& user) {
   if (user.character_data().character_stat().job !=
       job::JobId(job::Job::kHayatoJr)) {
     if (learned) {
-      std::ignore = user.RemoveSkill(id);
+      std::ignore = user.skills().RemoveSkill(id);
     }
     return;
   }
@@ -80,7 +84,7 @@ void SyncPrologueAttack(user::User& user) {
   if (learned || entry == nullptr || entry->max_level() <= 0) {
     return;
   }
-  std::ignore = user.TeachSkill(id, entry->max_level(), std::nullopt);
+  std::ignore = user.skills().TeachSkill(id, entry->max_level(), std::nullopt);
 }
 
 // Npc.wz conditions read the marker, which has no Quest.wz entry
@@ -88,7 +92,7 @@ void RepairHayatoMarkerQuest(user::User& user) {
   if (quest::GetQuestState(user.character_data(),
                            constants::kHayatoMarkerQuest) !=
       quest::QuestState::kComplete) {
-    user.CompleteQuestWithoutAct(constants::kHayatoMarkerQuest);
+    user.quests().CompleteQuestWithoutAct(constants::kHayatoMarkerQuest);
   }
 }
 
@@ -100,9 +104,9 @@ void RepairHayatoMarkerQuest(user::User& user) {
 }  // namespace
 
 int32_t GetStanceSkill(const user::User& user) {
-  const int32_t reason = user.temporary_stats().GetReason(
+  const int32_t reason = user.buffs().temporary_stats().GetReason(
       CharacterTemporaryStat::kAngelicBursterSoulSeeker);
-  return user.temporary_stats().IsSet(
+  return user.buffs().temporary_stats().IsSet(
              CharacterTemporaryStat::kAngelicBursterSoulSeeker) &&
                  IsStanceSkill(reason)
              ? reason
@@ -117,7 +121,7 @@ int32_t GetStanceAutoAttackSkill(const user::User& user,
     return stance_skill;
   }
   const int32_t soul = SkillIdValue(SkillId::kHayato3BattoujutsuSoul);
-  return user.GetLearnedSkill(soul).learned() ? soul : 0;
+  return user.skills().GetLearnedSkill(soul).learned() ? soul : 0;
 }
 
 void ApplyBattoujutsuStance(user::User& user, const wz::SkillEntry& skill,
@@ -126,8 +130,8 @@ void ApplyBattoujutsuStance(user::User& user, const wz::SkillEntry& skill,
       stat::TemporaryStatClock::now();
   const wz::SkillLevelData data = skill.GetLevelData(level);
   const int32_t auto_attack = GetStanceAutoAttackSkill(user, skill.skill_id());
-  const stat::LearnedSkill soul =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kHayato3BattoujutsuSoul));
+  const stat::LearnedSkill soul = user.skills().GetLearnedSkill(
+      SkillIdValue(SkillId::kHayato3BattoujutsuSoul));
   const bool soul_crit =
       soul.learned() &&
       skill.skill_id() == SkillIdValue(SkillId::kHayatoBattoujutsuStance);
@@ -155,10 +159,10 @@ void ApplyBattoujutsuStance(user::User& user, const wz::SkillEntry& skill,
   for (stat::TemporaryStatEntry& entry : std::span(entries).first(count)) {
     HoldUntilToggledOff(entry, now);
   }
-  user.SetTemporaryStat(std::span(entries).first(count));
+  user.buffs().SetTemporaryStat(std::span(entries).first(count));
   if (skill.skill_id() == SkillIdValue(SkillId::kHayatoBattoujutsuStance)) {
-    std::ignore = user.SetSkillValue(skill.skill_id(), kStanceDrainValue,
-                                     util::NowSteadyMillis());
+    std::ignore = user.skills().SetSkillValue(
+        skill.skill_id(), kStanceDrainValue, util::NowSteadyMillis());
   }
 }
 
@@ -212,8 +216,8 @@ LONEMS_SKILL_HANDLER(SkillId::kUnknownHayatoJrSkill1186) {
 LONEMS_SKILL_EVENT(SkillId::kHayatoBattoujutsuStance, SkillEvent::kFieldTick) {
   const int32_t stance = skill.skill_id();
   if (GetStanceSkill(user) != stance) {
-    if (user.skill_values().Has(stance)) {
-      user.ClearSkillValues(stance);
+    if (user.skills().skill_values().Has(stance)) {
+      user.skills().ClearSkillValues(stance);
     }
     return;
   }
@@ -221,9 +225,11 @@ LONEMS_SKILL_EVENT(SkillId::kHayatoBattoujutsuStance, SkillEvent::kFieldTick) {
     return;
   }
   const int64_t now_ms = util::NowSteadyMillis();
-  const int64_t last = user.skill_values().Get(stance, kStanceDrainValue);
+  const int64_t last =
+      user.skills().skill_values().Get(stance, kStanceDrainValue);
   if (last == 0) {
-    std::ignore = user.SetSkillValue(stance, kStanceDrainValue, now_ms);
+    std::ignore =
+        user.skills().SetSkillValue(stance, kStanceDrainValue, now_ms);
     return;
   }
   if (now_ms - last < constants::kStanceDrainInterval.count()) {
@@ -231,26 +237,27 @@ LONEMS_SKILL_EVENT(SkillId::kHayatoBattoujutsuStance, SkillEvent::kFieldTick) {
   }
   const int32_t cost = level > 0 ? skill.GetLevelData(level).mp_con() : 0;
   if (level <= 0 || user.character_data().character_stat().mp < cost) {
-    user.ResetTemporaryStat(stance);
-    user.ClearSkillValues(stance);
+    user.buffs().ResetTemporaryStat(stance);
+    user.skills().ClearSkillValues(stance);
     return;
   }
-  std::ignore = user.SetSkillValue(stance, kStanceDrainValue, now_ms);
+  std::ignore = user.skills().SetSkillValue(stance, kStanceDrainValue, now_ms);
   if (cost > 0) {
-    user.IncMp(-cost);
+    user.stat().IncMp(-cost);
   }
 }
 
 // Its text: indieDamR for time after the attack, cancelable by CP 230
 LONEMS_ATTACK_HANDLER(SkillId::kHayatoJrSummerRain) {
-  const stat::LearnedSkill rain = user.GetLearnedSkill(request.skill_id);
+  const stat::LearnedSkill rain =
+      user.skills().GetLearnedSkill(request.skill_id);
   if (!rain.learned() || rain.data().indie_dam_r() <= 0 || user.dead()) {
     return;
   }
   const stat::TemporaryStatEntry damage = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kIndieDamR, rain.data().indie_dam_r(),
       *rain.entry, rain.level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&damage, 1));
+  user.buffs().SetTemporaryStat(std::span(&damage, 1));
 }
 
 }  // namespace lonems::game::skill

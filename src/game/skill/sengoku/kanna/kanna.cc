@@ -22,6 +22,11 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "net/packets/skill_pet/skill_pet_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/companion/user_companion.h"
+#include "user/quest/user_quests.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/time.h"
 #include "wz/skill_info.h"
@@ -49,15 +54,15 @@ void GrantKannaBeginnerSkills(user::User& user) {
         user.character_data().GetSkillRecord(SkillIdValue(id)) != nullptr) {
       continue;
     }
-    std::ignore =
-        user.TeachSkill(SkillIdValue(id), entry->max_level(), std::nullopt);
+    std::ignore = user.skills().TeachSkill(SkillIdValue(id), entry->max_level(),
+                                           std::nullopt);
   }
 }
 
 void RepairMaxMana(user::User& user) {
   if (user.character_data().character_stat().max_mp !=
       constants::kKannaMaxMana) {
-    user.SetBaseMaxMp(constants::kKannaMaxMana);
+    user.stat().SetBaseMaxMp(constants::kKannaMaxMana);
   }
 }
 
@@ -66,12 +71,13 @@ void RepairKannaMarkerQuest(user::User& user) {
   if (quest::GetQuestState(user.character_data(),
                            constants::kKannaMarkerQuest) !=
       quest::QuestState::kComplete) {
-    user.CompleteQuestWithoutAct(constants::kKannaMarkerQuest);
+    user.quests().CompleteQuestWithoutAct(constants::kKannaMarkerQuest);
   }
 }
 
 void RepairInsight(user::User& user) {
-  if (!user.GetLearnedSkill(SkillIdValue(SkillId::kKannaJrElementalBlessing))
+  if (!user.skills()
+           .GetLearnedSkill(SkillIdValue(SkillId::kKannaJrElementalBlessing))
            .learned()) {
     return;
   }
@@ -84,22 +90,25 @@ void RepairInsight(user::User& user) {
   character::NonCombatStatExp delta{};
   delta[character::NonCombatStatIndex(character::cs::kInsightExp)] =
       floor - exp;
-  std::ignore = user.IncNonCombatStatExp(delta, false);
+  std::ignore = user.stat().IncNonCombatStatExp(delta, false);
 }
 
 [[nodiscard]] bool PlaceFox(user::User& user) {
-  if (user.field() == nullptr || user.skill_pet() ||
+  if (user.field() == nullptr || user.companion().skill_pet() ||
       !job::IsKannaJob(JobOf(user)) ||
-      !user.GetLearnedSkill(SkillIdValue(SkillId::kKannaJrHaku)).learned()) {
+      !user.skills()
+           .GetLearnedSkill(SkillIdValue(SkillId::kKannaJrHaku))
+           .learned()) {
     return false;
   }
   const skill_pet::SkillPetState state =
-      user.temporary_stats().IsSet(CharacterTemporaryStat::kChangeFoxMan)
+      user.buffs().temporary_stats().IsSet(
+          CharacterTemporaryStat::kChangeFoxMan)
           ? skill_pet::SkillPetState::kHidden
           : skill_pet::SkillPetState::kShown;
-  user.PlaceSkillPet(constants::kHakuFoxSkillPetKey,
-                     SkillIdValue(SkillId::kKannaJrHaku), state,
-                     constants::kHakuNpcTemplateId);
+  user.companion().PlaceSkillPet(constants::kHakuFoxSkillPetKey,
+                                 SkillIdValue(SkillId::kKannaJrHaku), state,
+                                 constants::kHakuNpcTemplateId);
   return true;
 }
 
@@ -110,7 +119,7 @@ void PlaceHakuFox(user::User& user) {
     return;
   }
   field::Field* field = user.field();
-  const std::optional<skill_pet::SkillPet>& fox = user.skill_pet();
+  const std::optional<skill_pet::SkillPet>& fox = user.companion().skill_pet();
   if (field != nullptr && fox) {
     field->user_pool().Broadcast(net::packets::skill_pet::SkillPetTransferField(
         user.character_id(), *fox));
@@ -122,10 +131,11 @@ void SetHakuFoxShown(user::User& user, const bool shown) {
   const skill_pet::SkillPetState state =
       shown ? skill_pet::SkillPetState::kShown
             : skill_pet::SkillPetState::kHidden;
-  if (field == nullptr || !user.SetSkillPetState(state)) {
+  if (field == nullptr || !user.companion().SetSkillPetState(state)) {
     return;
   }
-  if (const std::optional<skill_pet::SkillPet>& fox = user.skill_pet()) {
+  if (const std::optional<skill_pet::SkillPet>& fox =
+          user.companion().skill_pet()) {
     field->user_pool().Broadcast(net::packets::skill_pet::SkillPetState(
         user.character_id(), fox->key, state));
   }
@@ -154,17 +164,17 @@ LONEMS_SKILL_EVENT(SkillId::kKannaJrManaFont, SkillEvent::kFieldTick) {
   }
   const int64_t now_ms = util::NowSteadyMillis();
   const int64_t ready =
-      user.skill_values().Get(skill.skill_id(), kManaFontReadyValue);
+      user.skills().skill_values().Get(skill.skill_id(), kManaFontReadyValue);
   if (ready != 0 && now_ms < ready) {
     return;
   }
-  std::ignore =
-      user.SetSkillValue(skill.skill_id(), kManaFontReadyValue,
-                         now_ms + constants::kManaFontInterval.count());
+  std::ignore = user.skills().SetSkillValue(
+      skill.skill_id(), kManaFontReadyValue,
+      now_ms + constants::kManaFontInterval.count());
   if (ready == 0) {
     return;
   }
-  user.IncMp(skill.GetLevelData(level).x());
+  user.stat().IncMp(skill.GetLevelData(level).x());
 }
 
 // A Haku learned mid field, by a script's teachSkill
@@ -181,7 +191,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kKannaJrNineTailedFury) {
   const stat::TemporaryStatEntry damage = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kIndieDamR, skill.indie_dam_r(), *entry,
       request.skill_level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&damage, 1));
+  user.buffs().SetTemporaryStat(std::span(&damage, 1));
 }
 
 }  // namespace lonems::game::skill

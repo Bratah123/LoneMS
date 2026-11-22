@@ -24,7 +24,7 @@
 #include "net/packets/stage/stage_packet.h"
 #include "script/script_engine.h"
 #include "script/script_library.h"
-#include "user/user.h"
+#include "user/user_fwd.h"
 #include "util/rng.h"
 
 namespace lonems::game::field {

@@ -22,6 +22,10 @@
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
 #include "game/summoned/summoned_handler.h"
+#include "user/combat/user_skills.h"
+#include "user/companion/user_summoned.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "wz/skill_info.h"
@@ -87,7 +91,7 @@ LONEMS_SKILL_HANDLER(SkillId::kSpearmanHyperBody) {
       MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kMaxMP, max_mp,
                              skill, level, now),
   };
-  if (const stat::LearnedSkill persist = user.GetLearnedSkill(
+  if (const stat::LearnedSkill persist = user.skills().GetLearnedSkill(
           SkillIdValue(SkillId::kDarkKnightHyperBodyPersist));
       persist.learned()) {
     const std::chrono::seconds extra(persist.data().time());
@@ -97,7 +101,7 @@ LONEMS_SKILL_HANDLER(SkillId::kSpearmanHyperBody) {
       entry.expire += extra;
     }
   }
-  user.SetTemporaryStat(stats);
+  user.buffs().SetTemporaryStat(stats);
 }
 
 // OnTemporaryStatSet 0x16F0B50 turns the Evil Eye into a healer
@@ -132,14 +136,14 @@ int32_t GetEvilEyeShockSkill(const int32_t summoned_skill_id,
 bool UpdateBeholder(user::User& user, const int32_t mode_skill_id,
                     const int32_t shock_skill_id) {
   const stat::TemporaryStatEntry* beholder =
-      FindBeholder(user.temporary_stats());
+      FindBeholder(user.buffs().temporary_stats());
   if (beholder == nullptr) {
     return false;
   }
   stat::TemporaryStatEntry next = *beholder;
   next.extra[kBeholderModeExtra] = mode_skill_id;
   next.extra[kBeholderShockExtra] = shock_skill_id;
-  user.SetTemporaryStat(std::span(&next, 1));
+  user.buffs().SetTemporaryStat(std::span(&next, 1));
   return true;
 }
 
@@ -149,15 +153,15 @@ LONEMS_SKILL_HANDLER(SkillId::kSpearmanEvilEye) {
       MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kBeholder, level,
                              skill, level, stat::TemporaryStatClock::now());
   beholder.extra[kBeholderModeExtra] = skill.skill_id();
-  user.SetTemporaryStat(std::span(&beholder, 1));
+  user.buffs().SetTemporaryStat(std::span(&beholder, 1));
 }
 
 // Beholder ends with the last Evil Eye, but not with a recast's old one
 LONEMS_SKILL_EVENT(SkillId::kSpearmanEvilEye, SkillEvent::kSummonedRemoved) {
-  if (user.FindSummoned(skill.skill_id()) != nullptr) {
+  if (user.summoned().FindSummoned(skill.skill_id()) != nullptr) {
     return;
   }
-  user.ResetTemporaryStat(skill.skill_id());
+  user.buffs().ResetTemporaryStat(skill.skill_id());
 }
 
 // CSummoned::TryDoingHeal 0xD5CE60 asks every x seconds in the heal mode
@@ -169,10 +173,10 @@ LONEMS_SUMMONED_SKILL_HANDLER(SkillId::kSpearmanEvilEye,
                             now)) {
     return false;
   }
-  const int64_t room = int64_t{user.basic_stat().mhp} -
+  const int64_t room = int64_t{user.stat().basic_stat().mhp} -
                        user.character_data().character_stat().hp;
   if (const int64_t heal = std::min<int64_t>(data.hp(), room); heal > 0) {
-    user.IncHp(static_cast<int32_t>(heal));
+    user.stat().IncHp(static_cast<int32_t>(heal));
   }
   return true;
 }

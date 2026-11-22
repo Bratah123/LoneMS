@@ -24,6 +24,9 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -112,8 +115,8 @@ LONEMS_AFFECTED_AREA_TICK(SkillId::kHidden3SpiritTrap) {
 
 // UpdateSelfStatChange 0x1496990 arms it every 500 ms until r is set
 LONEMS_SKILL_USE_GATE(SkillId::kHidden3SummonOtherSpirit) {
-  if (user.temporary_stats().GetReason(CharacterTemporaryStat::kReviveOnce) ==
-      skill.skill_id()) {
+  if (user.buffs().temporary_stats().GetReason(
+          CharacterTemporaryStat::kReviveOnce) == skill.skill_id()) {
     return std::string_view("Summon Other Spirit is armed already");
   }
   return std::nullopt;
@@ -130,24 +133,25 @@ LONEMS_SKILL_HANDLER(SkillId::kHidden3SummonOtherSpirit) {
                              kOtherSpiritReviveArmed, skill, level, now);
   HoldUntilToggledOff(revive, now);
   revive.caster_only = true;
-  user.SetTemporaryStat(std::span(&revive, 1));
+  user.buffs().SetTemporaryStat(std::span(&revive, 1));
 }
 
 // OnTemporaryStatChanged 0x1484B24: its NotDamaged casts 25111211
 LONEMS_SKILL_EVENT(SkillId::kHidden3SummonOtherSpirit, SkillEvent::kHit) {
   if (!event.hit.lethal || event.hit.prevented || level <= 0 ||
       HoldsSpiritWard(user) ||
-      user.temporary_stats().GetReason(CharacterTemporaryStat::kReviveOnce) !=
-          skill.skill_id()) {
+      user.buffs().temporary_stats().GetReason(
+          CharacterTemporaryStat::kReviveOnce) != skill.skill_id()) {
     return;
   }
   event.hit.prevented = true;
   const wz::SkillLevelData data = skill.GetLevelData(level);
-  user.ResetTemporaryStat(skill.skill_id());
-  user.IncHp(user.basic_stat().mhp - user.character_data().character_stat().hp);
+  user.buffs().ResetTemporaryStat(skill.skill_id());
+  user.stat().IncHp(user.stat().basic_stat().mhp -
+                    user.character_data().character_stat().hp);
   const std::chrono::steady_clock::time_point steady_now =
       std::chrono::steady_clock::now();
-  user.SetSkillCooltime(skill.skill_id(), data.cooltime(), steady_now);
+  user.skills().SetSkillCooltime(skill.skill_id(), data.cooltime(), steady_now);
   const stat::TemporaryStatClock::time_point now =
       stat::TemporaryStatClock::now();
   stat::TemporaryStatEntry guard =
@@ -155,8 +159,8 @@ LONEMS_SKILL_EVENT(SkillId::kHidden3SummonOtherSpirit, SkillEvent::kHit) {
                              kNotDamagedActive, skill, level, now);
   guard.duration_ms = data.y() * util::kMillisPerSecond32;
   guard.expire = now + std::chrono::milliseconds(guard.duration_ms);
-  user.SetTemporaryStat(std::span(&guard, 1));
-  std::ignore = user.SetSkillValue(
+  user.buffs().SetTemporaryStat(std::span(&guard, 1));
+  std::ignore = user.skills().SetSkillValue(
       skill.skill_id(), kRedemptionDeadlineValue,
       util::SteadyMillis(steady_now +
                          std::chrono::milliseconds(guard.duration_ms) +
@@ -167,15 +171,15 @@ LONEMS_SKILL_EVENT(SkillId::kHidden3SummonOtherSpirit, SkillEvent::kHit) {
 
 // TryDoingMeleeAttack 0x14E6595: the revive's one rush, free within y s
 LONEMS_ATTACK_GATE(SkillId::kHidden3SpiritRedemption) {
-  const int64_t deadline =
-      user.skill_values().Get(kSummonOtherSpirit, kRedemptionDeadlineValue);
+  const int64_t deadline = user.skills().skill_values().Get(
+      kSummonOtherSpirit, kRedemptionDeadlineValue);
   if (deadline == 0 || util::SteadyMillis(now) > deadline) {
-    user.ClearSkillValues(kSummonOtherSpirit);
+    user.skills().ClearSkillValues(kSummonOtherSpirit);
     return combat::AttackGate{
         .result = combat::AttackGateResult::kRefuse,
         .reason = "no Summon Other Spirit revive opened it"};
   }
-  user.ClearSkillValues(kSummonOtherSpirit);
+  user.skills().ClearSkillValues(kSummonOtherSpirit);
   return combat::AttackGate{.result = combat::AttackGateResult::kAllowFree,
                             .reason = {}};
 }

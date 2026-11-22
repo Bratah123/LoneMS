@@ -26,6 +26,8 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_force_atom.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -125,7 +127,7 @@ LONEMS_SKILL_HANDLER(SkillId::kThiefMasterPickpocket) {
       MakeSkillTemporaryStat(CharacterTemporaryStat::kPickPocket,
                              skill.GetLevelData(level).x(), skill, level, now);
   HoldUntilToggledOff(pocket, now);
-  user.SetTemporaryStat(std::span(&pocket, 1));
+  user.buffs().SetTemporaryStat(std::span(&pocket, 1));
 }
 
 // Its text: hit mobs drop mesos on prop, Meso Mastery u and 4220045 add
@@ -136,8 +138,8 @@ LONEMS_SKILL_EVENT(SkillId::kThiefMasterPickpocket,
   if (level <= 0 || field == nullptr || field->rng() == nullptr ||
       attack.result == nullptr ||
       combat::IsServerForceAtomSkill(attack.skill_id) ||
-      user.temporary_stats().GetReason(CharacterTemporaryStat::kPickPocket) !=
-          skill.skill_id()) {
+      user.buffs().temporary_stats().GetReason(
+          CharacterTemporaryStat::kPickPocket) != skill.skill_id()) {
     return;
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
@@ -213,9 +215,10 @@ LONEMS_SKILL_HANDLER(SkillId::kThiefMasterMesoExplosion) {
         .start_y = kUnknownMesoExplosionStartY,
         .create_time = 0,
         .max_hit_count = kMesoExplosionMaxHitCount};
-    user.IssueForceAtom(SkillIdValue(SkillId::kUnknownThiefMasterSkill14),
-                        combat::ForceAtomType::kMesoExplosion,
-                        targets[index % target_count], atom, now);
+    user.force_atom().IssueForceAtom(
+        SkillIdValue(SkillId::kUnknownThiefMasterSkill14),
+        combat::ForceAtomType::kMesoExplosion, targets[index % target_count],
+        atom, now);
   }
 }
 

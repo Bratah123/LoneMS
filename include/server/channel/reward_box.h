@@ -36,7 +36,7 @@ void GiveRewardBox(ChannelServer& server, user::User& user,
 void OnRewardRequest(ChannelServer& server, user::User& user, uint32_t sn,
                      game::reward_box::RewardRequestMode mode);
 
-// User::GiveRewardBox on a channel: CheckRewardBoxItem, then GiveRewardBox
+// UserInventory::GiveRewardBox here: CheckRewardBoxItem, then GiveRewardBox
 class ChannelRewardBoxGiver final : public game::reward_box::RewardBoxGiver {
  public:
   explicit ChannelRewardBoxGiver(ChannelServer& server) : server_(server) {}

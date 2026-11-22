@@ -14,6 +14,7 @@
 #include "game/job/job.h"
 #include "game/profession/gather.h"
 #include "game/profession/profession.h"
+#include "user/profession/user_profession.h"
 #include "user/user.h"
 #include "util/rng.h"
 
@@ -40,7 +41,7 @@ LONEMS_COMMAND("profession", kTester, "<skill id> <level> [proficiency]",
   user::User& user = context.user();
   if (*level == 0) {
     if (const std::optional<game::profession::ProfessionRefusal> refusal =
-            user.ForgetProfession(*skill_id)) {
+            user.profession().ForgetProfession(*skill_id)) {
       context.Reply("{}", game::profession::ProfessionRefusalText(*refusal));
       return;
     }
@@ -52,7 +53,8 @@ LONEMS_COMMAND("profession", kTester, "<skill id> <level> [proficiency]",
   const int32_t mastery = max_proficiency > 0
                               ? std::min(*proficiency, max_proficiency)
                               : *proficiency;
-  user.SetMakingSkill(*skill_id, {.level = *level, .proficiency = mastery});
+  static_cast<void>(user.profession().SetMakingSkill(
+      *skill_id, {.level = *level, .proficiency = mastery}));
   context.Reply("Profession {} set to level {}, mastery {} / {}.", *skill_id,
                 *level, mastery, max_proficiency);
 }
@@ -67,7 +69,7 @@ LONEMS_COMMAND("fatigue", kTester, "<0-200>", "Sets your profession fatigue.") {
                   game::constants::profession::kMaxFatigue);
     return;
   }
-  context.user().SetFatigue(*fatigue);
+  context.user().profession().SetFatigue(*fatigue);
   context.Reply("Fatigue set to {}.", *fatigue);
 }
 
@@ -81,7 +83,8 @@ LONEMS_COMMAND("recipe", kTester, "<recipe id> [uses]",
       args.size() == 2 ? ParseNumber<int32_t>(args[1])
                        : std::optional(std::numeric_limits<int32_t>::max());
   if (!recipe_id || !uses || !game::job::IsMakingSkillRecipe(*recipe_id) ||
-      !context.user().SetRecipeRecord(*recipe_id, *uses, 0, false)) {
+      !context.user().profession().SetRecipeRecord(*recipe_id, *uses, 0,
+                                                   false)) {
     context.Reply("Usage: {}recipe <92xxyyyy> [uses]", kCommandPrefix);
     return;
   }

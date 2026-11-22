@@ -5,6 +5,7 @@
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
+#include "user/inventory/user_item_upgrade.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -21,11 +22,11 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   const auto now = std::chrono::steady_clock::now();
   if (packet.failed()) {
     util::LogDebug("[Item] {} CP 168 truncated", client.character_id());
-    client.OnNebuliteMountRequest(0, 0, 0, 0, now);
+    client.item_upgrade().OnNebuliteMountRequest(0, 0, 0, 0, now);
     return;
   }
-  client.OnNebuliteMountRequest(nebulite_position, nebulite_id, equip_position,
-                                socket, now);
+  client.item_upgrade().OnNebuliteMountRequest(nebulite_position, nebulite_id,
+                                               equip_position, socket, now);
 }
 
 // CUIAlienSocketCreator 0xDC3D70 and CUIEgoEquip 0xE9AF90, exclusive
@@ -40,17 +41,17 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   if (packet.failed()) {
     util::LogDebug("[Item] {} CP 169 truncated ({})", client.character_id(),
                    unknown_socket_create_dialog_value);
-    client.OnSocketCreateRequest(0, 0, 0, now);
+    client.item_upgrade().OnSocketCreateRequest(0, 0, 0, now);
     return;
   }
-  client.OnSocketCreateRequest(creator_position, creator_id, equip_position,
-                               now);
+  client.item_upgrade().OnSocketCreateRequest(creator_position, creator_id,
+                                              equip_position, now);
 }
 
 // CUIAlienSocketCreator_Update 0xDC22D0 after the gauge: u32 echoed result
 LONEMS_PACKET_HANDLER(ChannelServer,
                       opcode::Client::kNebuliteSocketCreateResultAck) {
-  client.OnSocketCreateResultAck();
+  client.item_upgrade().OnSocketCreateResultAck();
 }
 
 // CUINebuliteFusion_SendFusionRequest 0xDC2BF0, not exclusive
@@ -67,7 +68,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kNebuliteFusionRequest) {
     util::LogDebug("[Item] {} CP 171 truncated", client.character_id());
     request = {};
   }
-  client.OnNebuliteFusionRequest(request, std::chrono::steady_clock::now());
+  client.item_upgrade().OnNebuliteFusionRequest(
+      request, std::chrono::steady_clock::now());
 }
 
 }  // namespace lonems::server

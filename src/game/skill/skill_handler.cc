@@ -16,6 +16,8 @@
 #include "game/skill/area_dot_request.h"
 #include "game/skill/skill.h"
 #include "game/stat/basic_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/skill_info.h"
@@ -111,13 +113,14 @@ bool IsFacingLeft(const user::User& user) {
 
 int32_t LearnedValue(const user::User& user, const SkillId skill,
                      int32_t (wz::SkillLevelData::*value)() const) {
-  const stat::LearnedSkill learned = user.GetLearnedSkill(SkillIdValue(skill));
+  const stat::LearnedSkill learned =
+      user.skills().GetLearnedSkill(SkillIdValue(skill));
   return learned.learned() ? (learned.data().*value)() : 0;
 }
 
 int32_t LearnedX(const user::User& user, const SkillId skill_id) {
   const stat::LearnedSkill learned =
-      user.GetLearnedSkill(SkillIdValue(skill_id));
+      user.skills().GetLearnedSkill(SkillIdValue(skill_id));
   return learned.learned() ? learned.data().x() : 0;
 }
 
@@ -151,11 +154,12 @@ void SetSkillStats(user::User& user, const wz::SkillEntry& skill,
     entries[index] = MakeSkillTemporaryStat(
         rows[index].stat, rows[index].Value(data, level), skill, level, now);
   }
-  user.SetTemporaryStat(std::span(entries).first(count));
+  user.buffs().SetTemporaryStat(std::span(entries).first(count));
 }
 
 wz::SkillLevelData GetLearnedData(const user::User& user, const SkillId id) {
-  const stat::LearnedSkill learned = user.GetLearnedSkill(SkillIdValue(id));
+  const stat::LearnedSkill learned =
+      user.skills().GetLearnedSkill(SkillIdValue(id));
   return learned.learned() ? learned.data() : wz::SkillLevelData{};
 }
 

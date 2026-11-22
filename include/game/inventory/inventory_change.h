@@ -160,7 +160,7 @@ struct ChangeSlotPositionRequest {
   int16_t count = 0;
 };
 
-// Move, merge, swap, equip or unequip. User::TakeItemToDrop handles to == 0
+// Move, merge, swap, equip, unequip. to == 0 is UserInventory::TakeItemToDrop
 [[nodiscard]] std::expected<InventoryChange, InventoryError> PlanMove(
     const character::CharacterData& character, const EquipStatTotals& stats,
     const ChangeSlotPositionRequest& request, int64_t now);

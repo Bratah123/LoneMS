@@ -14,6 +14,8 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/secondary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "wz/skill_info.h"
 
@@ -42,10 +44,10 @@ using stat::CharacterTemporaryStat;
 
 // PDamageForPvM's main critical terms, for a target with no exact replay
 [[nodiscard]] int32_t GetFallbackCriticalRate(const user::User& user) {
-  const stat::TemporaryStats& temporary = user.temporary_stats();
+  const stat::TemporaryStats& temporary = user.buffs().temporary_stats();
   const int32_t rate =
-      combat::kBaseCriticalRate + user.passive_skill_data().cr +
-      user.secondary_stat().attack_item_option().critical_prob +
+      combat::kBaseCriticalRate + user.stat().passive_skill_data().cr +
+      user.stat().secondary_stat().attack_item_option().critical_prob +
       temporary.GetValue(CharacterTemporaryStat::kIndieCr) +
       (temporary.GetValue(CharacterTemporaryStat::kSharpEyes) >>
        combat::kCriticalPackRateShift) +

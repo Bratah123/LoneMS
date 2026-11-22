@@ -63,8 +63,7 @@ class SummonedPool {
   // Puts a summon its owner carried from another field back, with LP 747
   void Reregister(summoned::Summoned summoned, const user::User& owner,
                   const UserPool& users);
-  // Reregisters the owner's carried summons that move. The rest, and expired
-  // ones, go to User::OnSummonedRemoved with no packet
+  // The rest and expired ones go to UserSummoned::OnSummonedRemoved silently
   void ReregisterCarried(user::User& owner, const UserPool& users,
                          summoned::SummonedClock::time_point now);
   // LP 748 to the field for each. Returns how many it put in removed

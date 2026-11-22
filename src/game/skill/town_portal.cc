@@ -11,6 +11,7 @@
 #include "game/constants/skill/skill_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_state.h"
+#include "user/combat/user_skills.h"
 #include "user/user.h"
 #include "world/party/party.h"
 #include "wz/field_info.h"
@@ -90,9 +91,9 @@ void CastTownPortal(user::User& user, const wz::SkillEntry& skill,
   if (field == nullptr || !request.point) {
     return;
   }
-  user.OpenTownPortal(skill.skill_id(), field->field_template().return_map(),
-                      *request.point,
-                      std::chrono::seconds(skill.GetLevelData(level).time()));
+  user.skills().OpenTownPortal(
+      skill.skill_id(), field->field_template().return_map(), *request.point,
+      std::chrono::seconds(skill.GetLevelData(level).time()));
 }
 
 }  // namespace lonems::game::skill

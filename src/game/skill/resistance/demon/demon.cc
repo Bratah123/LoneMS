@@ -17,6 +17,9 @@
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/basic_stat.h"
+#include "user/combat/user_force_atom.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "util/rng.h"
@@ -64,7 +67,7 @@ constexpr size_t kMaxFuryOrbsPerMob = 3;
 void RepairBaseMaxFury(user::User& user) {
   if (user.character_data().character_stat().max_mp !=
       constants::kDemonSlayerBaseMaxFury) {
-    user.SetBaseMaxMp(constants::kDemonSlayerBaseMaxFury);
+    user.stat().SetBaseMaxMp(constants::kDemonSlayerBaseMaxFury);
   }
 }
 
@@ -77,7 +80,7 @@ bool IsDemonLashSkill(const int32_t skill_id) {
 
 void IncFury(user::User& user, const int32_t amount) {
   if (amount != 0) {
-    user.IncMp(amount);
+    user.stat().IncMp(amount);
   }
 }
 
@@ -119,18 +122,19 @@ LONEMS_SKILL_EVENT(SkillId::kDSlayerJrFuryUnleashed,
   bool max_fury_orb = false;
   if (lash) {
     const stat::LearnedSkill max_fury =
-        user.GetLearnedSkill(SkillIdValue(SkillId::kDSlayer3MaxFury));
+        user.skills().GetLearnedSkill(SkillIdValue(SkillId::kDSlayer3MaxFury));
     max_fury_orb =
         max_fury.learned() && RollSkillProp(*field, max_fury.data().prop());
   }
   bool curse = false;
-  const stat::LearnedSkill curse_of_fury =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kDSlayerJrCurseOfFury));
+  const stat::LearnedSkill curse_of_fury = user.skills().GetLearnedSkill(
+      SkillIdValue(SkillId::kDSlayerJrCurseOfFury));
   if (curse_of_fury.learned() &&
       RollSkillProp(*field, curse_of_fury.data().prop())) {
     curse = true;
-    user.IncHp(static_cast<int32_t>(int64_t{user.basic_stat().mhp} *
-                                    curse_of_fury.data().x() / util::kPercent));
+    user.stat().IncHp(
+        static_cast<int32_t>(int64_t{user.stat().basic_stat().mhp} *
+                             curse_of_fury.data().x() / util::kPercent));
   }
   const auto now = std::chrono::steady_clock::now();
   const auto first_hit = std::ranges::find_if(
@@ -164,9 +168,10 @@ LONEMS_SKILL_EVENT(SkillId::kDSlayerJrFuryUnleashed,
     const int32_t value =
         (job4 ? constants::kFuryOrbValueJob4 : constants::kFuryOrbValueJob) +
         (target.boss ? boss_bonus : 0);
-    user.IssueOwnerForceAtoms(SkillIdValue(SkillId::kDSlayerJrFuryUnleashed),
-                              combat::ForceAtomType::kDemonFury, target.mob_id,
-                              std::span(atoms).first(orbs), value, now);
+    user.force_atom().IssueOwnerForceAtoms(
+        SkillIdValue(SkillId::kDSlayerJrFuryUnleashed),
+        combat::ForceAtomType::kDemonFury, target.mob_id,
+        std::span(atoms).first(orbs), value, now);
   }
 }
 

@@ -8,6 +8,7 @@
 #include "net/packet_handler.h"
 #include "net/packets/wvs_context/character_potential_packet.h"
 #include "server/channel/channel_server.h"
+#include "user/stat/user_inner_ability.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -18,7 +19,8 @@ LONEMS_PACKET_HANDLER(
     ChannelServer, opcode::Client::kUserRequestCharacterPotentialSkillRandSet) {
   const auto item_id = static_cast<int32_t>(packet.Decode4());
   const auto position = static_cast<int32_t>(packet.Decode4());
-  client.OnCharacterPotentialItemUse(item_id, packet.failed() ? 0 : position);
+  client.inner_ability().OnCharacterPotentialItemUse(
+      item_id, packet.failed() ? 0 : position);
 }
 
 // CWvsContext::SendCharacterPotentialUIUse 0x16E2020: u32 rank, u32 n, n x u32
@@ -39,7 +41,8 @@ LONEMS_PACKET_HANDLER(
   for (uint32_t index = 0; index < count; ++index) {
     locks[index] = static_cast<int32_t>(packet.Decode4());
   }
-  client.OnCharacterPotentialUiUse(rank_lock, std::span(locks).first(count));
+  client.inner_ability().OnCharacterPotentialUiUse(
+      rank_lock, std::span(locks).first(count));
 }
 
 }  // namespace lonems::server

@@ -13,6 +13,9 @@
 #include "net/packet_handler.h"
 #include "net/packets/user/beast_tamer_packet.h"
 #include "server/channel/channel_server.h"
+#include "user/combat/user_combat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
@@ -32,10 +35,11 @@ constexpr int64_t kHawkStateWindow = util::kMillisPerSecond;
 [[nodiscard]] bool TakeHawkStateRequest(user::User& user, const int64_t now) {
   const int32_t fly =
       game::skill::SkillIdValue(game::skill::SkillId::kBeastTamer3Fly);
-  const int64_t start = user.skill_values().Get(fly, kHawkStateWindowValue);
-  int64_t count = user.skill_values().Get(fly, kHawkStateCountValue);
+  const int64_t start =
+      user.skills().skill_values().Get(fly, kHawkStateWindowValue);
+  int64_t count = user.skills().skill_values().Get(fly, kHawkStateCountValue);
   if (start == 0 || now - start >= kHawkStateWindow) {
-    if (!user.SetSkillValue(fly, kHawkStateWindowValue, now)) {
+    if (!user.skills().SetSkillValue(fly, kHawkStateWindowValue, now)) {
       return false;
     }
     count = 0;
@@ -43,7 +47,7 @@ constexpr int64_t kHawkStateWindow = util::kMillisPerSecond;
   if (count >= game::constants::kHawkStateRequestsPerSecond) {
     return false;
   }
-  return user.SetSkillValue(fly, kHawkStateCountValue, count + 1);
+  return user.skills().SetSkillValue(fly, kHawkStateCountValue, count + 1);
 }
 
 }  // namespace
@@ -79,7 +83,7 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   if (field == nullptr || client.dead() ||
       !game::job::IsBeastTamerJob(
           client.character_data().character_stat().job) ||
-      game::skill::GetBeastTamerMode(client.temporary_stats()) !=
+      game::skill::GetBeastTamerMode(client.buffs().temporary_stats()) !=
           game::skill::BeastTamerMode::kHawk ||
       state < std::to_underlying(BeastTamerHawkState::kDefensiveFormation) ||
       state > std::to_underlying(BeastTamerHawkState::kTornadoFlight)) {
@@ -94,7 +98,8 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   const std::chrono::steady_clock::time_point now =
       std::chrono::steady_clock::now();
   if (!TakeHawkStateRequest(client, util::SteadyMillis(now)) ||
-      !client.TakeRemoteRelay(now, hawk == BeastTamerHawkState::kReturn)) {
+      !client.combat().TakeRemoteRelay(now,
+                                       hawk == BeastTamerHawkState::kReturn)) {
     return;
   }
   field->user_pool().BroadcastCoalesced(

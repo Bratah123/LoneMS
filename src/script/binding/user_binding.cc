@@ -57,6 +57,22 @@
 #include "script/binding/user.h"
 #include "script/conversation.h"
 #include "script/script_engine.h"
+#include "user/combat/user_skills.h"
+#include "user/companion/user_android.h"
+#include "user/companion/user_familiars.h"
+#include "user/companion/user_pets.h"
+#include "user/inventory/user_evolving.h"
+#include "user/inventory/user_inventory.h"
+#include "user/inventory/user_item_upgrade.h"
+#include "user/inventory/user_monster_book.h"
+#include "user/look/user_look.h"
+#include "user/quest/user_quests.h"
+#include "user/script/user_conversation.h"
+#include "user/social/user_guild.h"
+#include "user/social/user_party.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_inner_ability.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "util/time.h"
@@ -287,6 +303,7 @@ LONEMS_SCRIPT_METHOD(User, gainMoney,
                      "(self, amount: number, showMessage: boolean?) -> "
                      "boolean") {
   return args.Return(ResolveUser(self, args.state())
+                         .inventory()
                          .IncMoney(args.CheckInt64(1), args.OptBool(2, true)));
 }
 
@@ -294,6 +311,7 @@ LONEMS_SCRIPT_METHOD(User, gainExp,
                      "(self, amount: number, showMessage: boolean?) -> "
                      "boolean") {
   return args.Return(ResolveUser(self, args.state())
+                         .stat()
                          .IncExp(args.CheckInt64(1), args.OptBool(2, true)));
 }
 
@@ -307,6 +325,7 @@ LONEMS_SCRIPT_METHOD(User, gainFame,
                      "(self, amount: number, showMessage: boolean?) -> "
                      "boolean") {
   return args.Return(ResolveUser(self, args.state())
+                         .stat()
                          .IncPop(args.CheckInt(1), args.OptBool(2, true)));
 }
 
@@ -314,6 +333,7 @@ LONEMS_SCRIPT_METHOD(User, gainSp,
                      "(self, amount: number, showMessage: boolean?) -> "
                      "boolean") {
   return args.Return(ResolveUser(self, args.state())
+                         .stat()
                          .IncSp(args.CheckInt(1), args.OptBool(2, true)));
 }
 
@@ -324,17 +344,19 @@ LONEMS_SCRIPT_METHOD(User, teachSkill,
   const std::optional<int32_t> master_level =
       args.IsNone(3) ? std::nullopt : std::optional(args.CheckInt(3));
   return args.Return(ResolveUser(self, args.state())
+                         .skills()
                          .TeachSkill(args.CheckInt(1), level, master_level));
 }
 
 LONEMS_SCRIPT_METHOD(User, removeSkill, "(self, skill: number) -> boolean") {
   return args.Return(
-      ResolveUser(self, args.state()).RemoveSkill(args.CheckInt(1)));
+      ResolveUser(self, args.state()).skills().RemoveSkill(args.CheckInt(1)));
 }
 
 LONEMS_SCRIPT_METHOD(User, unlockInnerAbility, "(self) -> boolean") {
-  return args.Return(
-      ResolveUser(self, args.state()).UnlockCharacterPotentialLine());
+  return args.Return(ResolveUser(self, args.state())
+                         .inner_ability()
+                         .UnlockCharacterPotentialLine());
 }
 
 LONEMS_SCRIPT_PROPERTY(User, innerAbilityLines, "number") {
@@ -346,12 +368,12 @@ LONEMS_SCRIPT_PROPERTY(User, innerAbilityLines, "number") {
 }
 
 LONEMS_SCRIPT_METHOD(User, gainHp, "(self, amount: number) -> ()") {
-  ResolveUser(self, args.state()).IncHp(args.CheckInt(1));
+  ResolveUser(self, args.state()).stat().IncHp(args.CheckInt(1));
   return ScriptArgs::Return();
 }
 
 LONEMS_SCRIPT_METHOD(User, gainMp, "(self, amount: number) -> ()") {
-  ResolveUser(self, args.state()).IncMp(args.CheckInt(1));
+  ResolveUser(self, args.state()).stat().IncMp(args.CheckInt(1));
   return ScriptArgs::Return();
 }
 
@@ -382,45 +404,51 @@ LONEMS_SCRIPT_METHOD(
   effect.stats[0] = game::item::ItemBuffStat{.stat = *stat, .value = value};
   effect.count = 1;
   ResolveUser(self, args.state())
+      .buffs()
       .ApplyItemBuff(effect, item_id, std::chrono::steady_clock::now());
   return args.Return(true);
 }
 
 LONEMS_SCRIPT_METHOD(User, gainMaxHp, "(self, amount: number) -> boolean") {
   return args.Return(
-      ResolveUser(self, args.state()).IncMaxHp(args.CheckInt(1)));
+      ResolveUser(self, args.state()).stat().IncMaxHp(args.CheckInt(1)));
 }
 
 LONEMS_SCRIPT_METHOD(User, gainMaxMp, "(self, amount: number) -> boolean") {
   return args.Return(
-      ResolveUser(self, args.state()).IncMaxMp(args.CheckInt(1)));
+      ResolveUser(self, args.state()).stat().IncMaxMp(args.CheckInt(1)));
 }
 
 LONEMS_SCRIPT_METHOD(User, gainAp, "(self, amount: number) -> boolean") {
-  return args.Return(ResolveUser(self, args.state()).IncAp(args.CheckInt(1)));
+  return args.Return(
+      ResolveUser(self, args.state()).stat().IncAp(args.CheckInt(1)));
 }
 
 LONEMS_SCRIPT_METHOD(User, gainStr, "(self, amount: number) -> boolean") {
   return args.Return(
       ResolveUser(self, args.state())
+          .stat()
           .IncBasicStat(game::character::cs::kStr, args.CheckInt(1)));
 }
 
 LONEMS_SCRIPT_METHOD(User, gainDex, "(self, amount: number) -> boolean") {
   return args.Return(
       ResolveUser(self, args.state())
+          .stat()
           .IncBasicStat(game::character::cs::kDex, args.CheckInt(1)));
 }
 
 LONEMS_SCRIPT_METHOD(User, gainInt, "(self, amount: number) -> boolean") {
   return args.Return(
       ResolveUser(self, args.state())
+          .stat()
           .IncBasicStat(game::character::cs::kInt, args.CheckInt(1)));
 }
 
 LONEMS_SCRIPT_METHOD(User, gainLuk, "(self, amount: number) -> boolean") {
   return args.Return(
       ResolveUser(self, args.state())
+          .stat()
           .IncBasicStat(game::character::cs::kLuk, args.CheckInt(1)));
 }
 
@@ -444,7 +472,8 @@ LONEMS_SCRIPT_METHOD(User, resetAp, "(self, stat: string) -> boolean") {
   const std::string_view name = args.CheckString(1);
   for (const BasicStatName& stat : kBasicStatNames) {
     if (stat.name == name) {
-      return args.Return(ResolveUser(self, args.state()).ResetAp(stat.flag));
+      return args.Return(
+          ResolveUser(self, args.state()).stat().ResetAp(stat.flag));
     }
   }
   luaL_argerror(args.state(), args.stack_index(1),
@@ -456,8 +485,9 @@ LONEMS_SCRIPT_METHOD(User, setLevel, "(self, level: number) -> boolean") {
   if (!std::in_range<uint8_t>(level)) {
     return args.Return(false);
   }
-  return args.Return(
-      ResolveUser(self, args.state()).SetLevel(static_cast<uint8_t>(level)));
+  return args.Return(ResolveUser(self, args.state())
+                         .stat()
+                         .SetLevel(static_cast<uint8_t>(level)));
 }
 
 // CWvsContext::UI_Open 0x16AFBC0 type, 201 for the Equipment Enchant window
@@ -466,8 +496,9 @@ LONEMS_SCRIPT_METHOD(User, openUI, "(self, uiType: number) -> boolean") {
   if (!std::in_range<uint16_t>(ui_type)) {
     return args.Return(false);
   }
-  return args.Return(
-      ResolveUser(self, args.state()).OpenUI(static_cast<uint16_t>(ui_type)));
+  return args.Return(ResolveUser(self, args.state())
+                         .conversation()
+                         .OpenUI(static_cast<uint16_t>(ui_type)));
 }
 
 // LP 186 to this user: a FloatNotice portrait and a line
@@ -493,7 +524,7 @@ LONEMS_SCRIPT_METHOD(User, setJob, "(self, job: number) -> boolean") {
     return args.Return(false);
   }
   return args.Return(
-      ResolveUser(self, args.state()).SetJob(static_cast<int16_t>(job)));
+      ResolveUser(self, args.state()).stat().SetJob(static_cast<int16_t>(job)));
 }
 
 LONEMS_SCRIPT_METHOD(User, setSkin, "(self, skin: number) -> boolean") {
@@ -501,8 +532,9 @@ LONEMS_SCRIPT_METHOD(User, setSkin, "(self, skin: number) -> boolean") {
   if (!std::in_range<uint8_t>(skin)) {
     return args.Return(false);
   }
-  return args.Return(
-      ResolveUser(self, args.state()).SetSkin(static_cast<uint8_t>(skin)));
+  return args.Return(ResolveUser(self, args.state())
+                         .look()
+                         .SetSkin(static_cast<uint8_t>(skin)));
 }
 
 LONEMS_SCRIPT_METHOD(
@@ -510,20 +542,22 @@ LONEMS_SCRIPT_METHOD(
     "(self, skin: number) -> \"changed\" | \"unchanged\" | \"invalid\" | "
     "\"zero\" | \"basiceff\"") {
   return args.Return(user::DamageSkinChangeName(
-      ResolveUser(self, args.state()).SetDamageSkin(args.CheckInt(1))));
+      ResolveUser(self, args.state()).look().SetDamageSkin(args.CheckInt(1))));
 }
 
 LONEMS_SCRIPT_METHOD(User, damageSkin, "(self) -> number") {
   return args.Return(static_cast<int64_t>(
-      ResolveUser(self, args.state()).active_damage_skin()));
+      ResolveUser(self, args.state()).look().active_damage_skin()));
 }
 
 LONEMS_SCRIPT_METHOD(User, setFace, "(self, face: number) -> boolean") {
-  return args.Return(ResolveUser(self, args.state()).SetFace(args.CheckInt(1)));
+  return args.Return(
+      ResolveUser(self, args.state()).look().SetFace(args.CheckInt(1)));
 }
 
 LONEMS_SCRIPT_METHOD(User, setHair, "(self, hair: number) -> boolean") {
-  return args.Return(ResolveUser(self, args.state()).SetHair(args.CheckInt(1)));
+  return args.Return(
+      ResolveUser(self, args.state()).look().SetHair(args.CheckInt(1)));
 }
 
 LONEMS_SCRIPT_METHOD(User, validLooks, "(self, ids: {number}) -> {number}") {
@@ -630,12 +664,12 @@ LONEMS_SCRIPT_METHOD(User, partyMembers,
   lua_State* state = args.state();
   lua_createtable(state, 0, 0);
   int index = 1;
-  if (user.party_members().party_id == 0) {
+  if (user.party().party_members().party_id == 0) {
     lua_pushnumber(state, static_cast<double>(user.character_id()));
     lua_rawseti(state, -2, index);
     return 1;
   }
-  for (const uint32_t member : user.party_members().character_ids) {
+  for (const uint32_t member : user.party().party_members().character_ids) {
     if (member == 0 ||
         (same_field &&
          (field == nullptr || field->user_pool().Find(member) == nullptr))) {
@@ -649,7 +683,7 @@ LONEMS_SCRIPT_METHOD(User, partyMembers,
 
 LONEMS_SCRIPT_PROPERTY(User, partyLeader, "boolean") {
   const user::User& user = ResolveUser(self, args.state());
-  const world::party::PartyMembers& party = user.party_members();
+  const world::party::PartyMembers& party = user.party().party_members();
   return args.Return(party.party_id != 0 &&
                      party.leader_id == user.character_id());
 }
@@ -798,8 +832,8 @@ LONEMS_SCRIPT_METHOD(User, setTimedRecord,
   if (!game::character::IsValidTimedRecordKey(key)) {
     return args.Return(false);
   }
-  return args.Return(user.SetTimedRecord(key, period, value,
-                                         std::chrono::system_clock::now()));
+  return args.Return(user.quests().SetTimedRecord(
+      key, period, value, std::chrono::system_clock::now()));
 }
 
 LONEMS_SCRIPT_METHOD(User, itemCount, "(self, itemId: number) -> number") {
@@ -808,7 +842,8 @@ LONEMS_SCRIPT_METHOD(User, itemCount, "(self, itemId: number) -> number") {
 }
 
 LONEMS_SCRIPT_METHOD(User, rollNebuliteBox, "(self) -> number") {
-  return args.Return(ResolveUser(self, args.state()).RollNebuliteBox());
+  return args.Return(
+      ResolveUser(self, args.state()).item_upgrade().RollNebuliteBox());
 }
 
 LONEMS_SCRIPT_METHOD(User, hasItem,
@@ -838,12 +873,13 @@ LONEMS_SCRIPT_METHOD(User, wornItemFor, "(self, itemId: number) -> number") {
 }
 
 LONEMS_SCRIPT_METHOD(User, wearNewEquip, "(self, itemId: number) -> boolean") {
-  return args.Return(
-      ResolveUser(self, args.state()).WearNewEquip(args.CheckInt(1)));
+  return args.Return(ResolveUser(self, args.state())
+                         .inventory()
+                         .WearNewEquip(args.CheckInt(1)));
 }
 
 LONEMS_SCRIPT_PROPERTY(User, dressChanged, "boolean") {
-  return args.Return(ResolveUser(self, args.state()).dress_changed());
+  return args.Return(ResolveUser(self, args.state()).look().dress_changed());
 }
 
 LONEMS_SCRIPT_METHOD(User, setDressUpInfo,
@@ -879,7 +915,7 @@ LONEMS_SCRIPT_METHOD(User, setDressUpInfo,
     return args.Return(false);
   }
   info.skin = static_cast<uint8_t>(skin);
-  user.SetDressUpInfo(info);
+  user.look().SetDressUpInfo(info);
   return args.Return(true);
 }
 
@@ -894,7 +930,8 @@ int PushCashItems(lua_State* state, const user::User& user, const Push& push) {
         InventoryType::kEtc, InventoryType::kCash}) {
     const int32_t end = user.character_data().inventory(type).slot_count();
     for (int32_t position = 1; position <= end; ++position) {
-      if (const InventoryItem* slot = user.FindBaggedCashItem(type, position)) {
+      if (const InventoryItem* slot =
+              user.inventory().FindBaggedCashItem(type, position)) {
         push(*slot, type);
         lua_rawseti(state, -2, index++);
       }
@@ -1020,9 +1057,10 @@ LONEMS_SCRIPT_METHOD(User, android,
   lua_State* state = args.state();
   const user::User& user = ResolveUser(self, state);
   const std::optional<game::android::ShownAndroid> shown =
-      user.android() ? game::android::FindShownAndroid(user.character_data())
-                     : std::nullopt;
-  if (!shown || shown->item_sn != user.android()->item_sn) {
+      user.android().placed()
+          ? game::android::FindShownAndroid(user.character_data())
+          : std::nullopt;
+  if (!shown || shown->item_sn != user.android().placed()->item_sn) {
     lua_pushnil(state);
     return 1;
   }
@@ -1055,8 +1093,9 @@ LONEMS_SCRIPT_METHOD(User, android,
 }
 
 LONEMS_SCRIPT_METHOD(User, setAndroidLook, "(self, id: number) -> boolean") {
-  return args.Return(
-      ResolveUser(self, args.state()).SetAndroidLook(args.CheckInt(1)));
+  return args.Return(ResolveUser(self, args.state())
+                         .android()
+                         .SetAndroidLook(args.CheckInt(1)));
 }
 
 LONEMS_SCRIPT_METHOD(User, zeroInfo,
@@ -1100,18 +1139,20 @@ LONEMS_SCRIPT_METHOD(User, setZeroSubLook,
 LONEMS_SCRIPT_METHOD(User, revivePet,
                      "(self, sn: string, lifeItemId: number) -> boolean") {
   return args.Return(ResolveUser(self, args.state())
+                         .pets()
                          .RevivePet(CheckItemSn(args, 1), args.CheckInt(2)));
 }
 
 LONEMS_SCRIPT_METHOD(User, evolvePet, "(self, sn: string) -> boolean") {
   return args.Return(
-      ResolveUser(self, args.state()).EvolvePet(CheckItemSn(args, 1)));
+      ResolveUser(self, args.state()).pets().EvolvePet(CheckItemSn(args, 1)));
 }
 
 LONEMS_SCRIPT_METHOD(User, gainPetTameness,
                      "(self, slot: number, amount: number) -> boolean") {
   return args.Return(
       ResolveUser(self, args.state())
+          .pets()
           .GainPetTameness(static_cast<uint32_t>(args.CheckInt(1)),
                            args.CheckInt(2)));
 }
@@ -1119,6 +1160,7 @@ LONEMS_SCRIPT_METHOD(User, gainPetTameness,
 LONEMS_SCRIPT_METHOD(User, hasFamiliar,
                      "(self, familiarId: number) -> boolean") {
   return args.Return(ResolveUser(self, args.state())
+                         .familiars()
                          .FindFamiliarRecord(static_cast<uint32_t>(
                              args.CheckInt(1))) != nullptr);
 }
@@ -1139,8 +1181,9 @@ LONEMS_SCRIPT_METHOD(User, monsterCardCount, "(self) -> number") {
 
 LONEMS_SCRIPT_METHOD(User, activateMonsterBookSet,
                      "(self, setId: number) -> boolean") {
-  return args.Return(
-      ResolveUser(self, args.state()).ActivateMonsterBookSet(args.CheckInt(1)));
+  return args.Return(ResolveUser(self, args.state())
+                         .monster_book()
+                         .ActivateMonsterBookSet(args.CheckInt(1)));
 }
 
 LONEMS_SCRIPT_METHOD(User, freeSlots,
@@ -1229,108 +1272,125 @@ LONEMS_SCRIPT_METHOD(User, teleport, "(self, portal: string) -> boolean") {
 
 LONEMS_SCRIPT_PROPERTY(User, guildId, "number") {
   return args.Return(static_cast<int64_t>(
-      ResolveUser(self, args.state()).guild_membership().guild_id));
+      ResolveUser(self, args.state()).guild().guild_membership().guild_id));
 }
 
 LONEMS_SCRIPT_PROPERTY(User, guildGrade, "number") {
   return args.Return(static_cast<int64_t>(std::to_underlying(
-      ResolveUser(self, args.state()).guild_membership().grade)));
+      ResolveUser(self, args.state()).guild().guild_membership().grade)));
 }
 
 LONEMS_SCRIPT_METHOD(User, openGuildCreate, "(self) -> ()") {
-  ResolveUser(self, args.state()).OpenGuildNameInput();
+  ResolveUser(self, args.state()).guild().OpenGuildNameInput();
   return ScriptArgs::Return();
 }
 
 LONEMS_SCRIPT_METHOD(User, disbandGuild, "(self) -> boolean") {
-  return args.Return(ResolveUser(self, args.state()).DisbandGuild());
+  return args.Return(ResolveUser(self, args.state()).guild().DisbandGuild());
 }
 
 LONEMS_SCRIPT_METHOD(User, openGuildMark, "(self) -> ()") {
-  ResolveUser(self, args.state()).OpenGuildMarkInput();
+  ResolveUser(self, args.state()).guild().OpenGuildMarkInput();
   return ScriptArgs::Return();
 }
 
 LONEMS_SCRIPT_PROPERTY(User, guildMaxMembers, "number") {
-  return args.Return(static_cast<int64_t>(
-      ResolveUser(self, args.state()).guild_membership().max_member_num));
+  return args.Return(static_cast<int64_t>(ResolveUser(self, args.state())
+                                              .guild()
+                                              .guild_membership()
+                                              .max_member_num));
 }
 
 LONEMS_SCRIPT_METHOD(User, checkGuildCapacity, "(self) -> string") {
   return args.Return(world::guild::GuildRefusalName(
-      ResolveUser(self, args.state()).CheckGuildCapacityRaise()));
+      ResolveUser(self, args.state()).guild().CheckGuildCapacityRaise()));
 }
 
 LONEMS_SCRIPT_METHOD(User, increaseGuildCapacity, "(self) -> string") {
   return args.Return(world::guild::GuildRefusalName(
-      ResolveUser(self, args.state()).IncreaseGuildCapacity()));
+      ResolveUser(self, args.state()).guild().IncreaseGuildCapacity()));
 }
 
 LONEMS_SCRIPT_METHOD(User, changeGuildName, "(self, name: string) -> string") {
   return args.Return(world::guild::GuildRefusalName(
-      ResolveUser(self, args.state()).ChangeGuildName(args.CheckString(1))));
+      ResolveUser(self, args.state())
+          .guild()
+          .ChangeGuildName(args.CheckString(1))));
 }
 
 LONEMS_SCRIPT_METHOD(User, showGuildRanking, "(self) -> boolean") {
-  return args.Return(ResolveUser(self, args.state()).ShowGuildRanking());
+  return args.Return(
+      ResolveUser(self, args.state()).guild().ShowGuildRanking());
 }
 
 LONEMS_SCRIPT_PROPERTY(User, allianceId, "number") {
   return args.Return(static_cast<int64_t>(
-      ResolveUser(self, args.state()).guild_membership().alliance_id));
+      ResolveUser(self, args.state()).guild().guild_membership().alliance_id));
 }
 
 LONEMS_SCRIPT_PROPERTY(User, allianceGrade, "number") {
-  return args.Return(static_cast<int64_t>(std::to_underlying(
-      ResolveUser(self, args.state()).guild_membership().alliance_grade)));
+  return args.Return(
+      static_cast<int64_t>(std::to_underlying(ResolveUser(self, args.state())
+                                                  .guild()
+                                                  .guild_membership()
+                                                  .alliance_grade)));
 }
 
 LONEMS_SCRIPT_PROPERTY(User, allianceName, "string") {
-  return args.Return(std::string_view(
-      ResolveUser(self, args.state()).guild_membership().alliance_name));
+  return args.Return(std::string_view(ResolveUser(self, args.state())
+                                          .guild()
+                                          .guild_membership()
+                                          .alliance_name));
 }
 
 LONEMS_SCRIPT_PROPERTY(User, allianceMaxGuilds, "number") {
   return args.Return(static_cast<int64_t>(ResolveUser(self, args.state())
+                                              .guild()
                                               .guild_membership()
                                               .alliance_max_member_num));
 }
 
 LONEMS_SCRIPT_METHOD(User, checkAllianceCreate, "(self) -> string") {
   return args.Return(world::alliance::AllianceRefusalName(
-      ResolveUser(self, args.state()).CheckAllianceCreate(nullptr)));
+      ResolveUser(self, args.state()).guild().CheckAllianceCreate(nullptr)));
 }
 
 LONEMS_SCRIPT_METHOD(User, createAlliance, "(self, name: string) -> string") {
   return args.Return(world::alliance::AllianceRefusalName(
-      ResolveUser(self, args.state()).CreateAlliance(args.CheckString(1))));
+      ResolveUser(self, args.state())
+          .guild()
+          .CreateAlliance(args.CheckString(1))));
 }
 
 LONEMS_SCRIPT_METHOD(User, checkAllianceCapacity, "(self) -> string") {
   return args.Return(world::alliance::AllianceRefusalName(
-      ResolveUser(self, args.state()).CheckAllianceCapacityRaise()));
+      ResolveUser(self, args.state()).guild().CheckAllianceCapacityRaise()));
 }
 
 LONEMS_SCRIPT_METHOD(User, increaseAllianceCapacity, "(self) -> string") {
   return args.Return(world::alliance::AllianceRefusalName(
-      ResolveUser(self, args.state()).IncreaseAllianceCapacity()));
+      ResolveUser(self, args.state()).guild().IncreaseAllianceCapacity()));
 }
 
 LONEMS_SCRIPT_METHOD(User, changeAllianceName,
                      "(self, name: string) -> string") {
   return args.Return(world::alliance::AllianceRefusalName(
-      ResolveUser(self, args.state()).ChangeAllianceName(args.CheckString(1))));
+      ResolveUser(self, args.state())
+          .guild()
+          .ChangeAllianceName(args.CheckString(1))));
 }
 
 LONEMS_SCRIPT_METHOD(User, setAllianceNotice,
                      "(self, notice: string) -> string") {
   return args.Return(world::alliance::AllianceRefusalName(
-      ResolveUser(self, args.state()).SetAllianceNotice(args.CheckString(1))));
+      ResolveUser(self, args.state())
+          .guild()
+          .SetAllianceNotice(args.CheckString(1))));
 }
 
 LONEMS_SCRIPT_METHOD(User, disbandAlliance, "(self) -> string") {
   return args.Return(world::alliance::AllianceRefusalName(
-      ResolveUser(self, args.state()).DisbandAlliance()));
+      ResolveUser(self, args.state()).guild().DisbandAlliance()));
 }
 
 LONEMS_SCRIPT_METHOD(User, openNpc, "(self, templateId: number) -> never") {
@@ -1385,14 +1445,16 @@ LONEMS_SCRIPT_METHOD(User, gainItem,
                              .count = CheckItemCount(args, 2)};
   user::User& user = ResolveUser(self, args.state());
   if (game::evolving::IsCoreItem(item.item_id)) {
-    return args.Return(user.GainCore(item.item_id, item.count));
+    return args.Return(user.evolving().GainCore(item.item_id, item.count));
   }
-  return args.Return(!user.ExchangeItems(std::span(&item, 1), 0, true));
+  return args.Return(
+      !user.inventory().ExchangeItems(std::span(&item, 1), 0, true));
 }
 
 LONEMS_SCRIPT_METHOD(User, gainCore,
                      "(self, itemId: number, count: number?) -> boolean") {
   return args.Return(ResolveUser(self, args.state())
+                         .evolving()
                          .GainCore(args.CheckInt(1), CheckItemCount(args, 2)));
 }
 
@@ -1413,19 +1475,21 @@ LONEMS_SCRIPT_METHOD(
       .title = "Quest reward",
       .description = std::string(wz::StringInfo::Get().GetItemName(item_id))};
   return args.Return(!ResolveUser(self, args.state())
+                          .inventory()
                           .GiveRewardBox(game::reward_box::MakeGameItemReward(
                               item_id, count, grant, now)));
 }
 
 LONEMS_SCRIPT_METHOD(User, coreCount, "(self, itemId: number) -> number") {
   return args.Return(
-      ResolveUser(self, args.state()).CoreCount(args.CheckInt(1)));
+      ResolveUser(self, args.state()).evolving().CoreCount(args.CheckInt(1)));
 }
 
 LONEMS_SCRIPT_METHOD(User, hasCircuitCore,
                      "(self, itemId: number) -> boolean") {
-  return args.Return(
-      ResolveUser(self, args.state()).HasCircuitCore(args.CheckInt(1)));
+  return args.Return(ResolveUser(self, args.state())
+                         .evolving()
+                         .HasCircuitCore(args.CheckInt(1)));
 }
 
 LONEMS_SCRIPT_METHOD(User, gainRandomEquip,
@@ -1449,8 +1513,9 @@ LONEMS_SCRIPT_METHOD(User, gainRandomEquip,
     return args.Return(false);
   }
   const user::ItemDelta item{.item_id = *item_id, .count = 1};
-  return args.Return(
-      !user.ExchangeItems(std::span(&item, 1), 0, true).has_value());
+  return args.Return(!user.inventory()
+                          .ExchangeItems(std::span(&item, 1), 0, true)
+                          .has_value());
 }
 
 LONEMS_SCRIPT_METHOD(User, removeItem,
@@ -1458,6 +1523,7 @@ LONEMS_SCRIPT_METHOD(User, removeItem,
   const user::ItemDelta item{.item_id = args.CheckInt(1),
                              .count = -CheckItemCount(args, 2)};
   return args.Return(!ResolveUser(self, args.state())
+                          .inventory()
                           .ExchangeItems(std::span(&item, 1), 0, true)
                           .has_value());
 }
@@ -1468,9 +1534,9 @@ LONEMS_SCRIPT_METHOD(User, canHold,
                              .count = CheckItemCount(args, 2)};
   const user::User& user = ResolveUser(self, args.state());
   if (game::evolving::IsCoreItem(item.item_id)) {
-    return args.Return(user.CanGainCore(item.item_id, item.count));
+    return args.Return(user.evolving().CanGainCore(item.item_id, item.count));
   }
-  return args.Return(!user.CanExchangeItems(std::span(&item, 1)));
+  return args.Return(!user.inventory().CanExchangeItems(std::span(&item, 1)));
 }
 
 LONEMS_SCRIPT_METHOD(
@@ -1487,6 +1553,7 @@ LONEMS_SCRIPT_METHOD(
   }
   return args.Return(
       ResolveUser(self, args.state())
+          .inventory()
           .IncInventorySlotCount(
               static_cast<game::inventory::InventoryType>(type), count));
 }
@@ -1515,6 +1582,7 @@ LONEMS_SCRIPT_METHOD(User, exchange,
     }
   }
   return args.Return(!ResolveUser(self, args.state())
+                          .inventory()
                           .ExchangeItems(deltas, meso, true)
                           .has_value());
 }
@@ -1524,8 +1592,10 @@ LONEMS_SCRIPT_METHOD(User, canExchange,
   ItemDeltas items{};
   const std::span<const user::ItemDelta> deltas =
       CheckItemDeltas(args, 1, items);
-  return args.Return(
-      !ResolveUser(self, args.state()).CanExchangeItems(deltas).has_value());
+  return args.Return(!ResolveUser(self, args.state())
+                          .inventory()
+                          .CanExchangeItems(deltas)
+                          .has_value());
 }
 
 namespace {
@@ -1577,17 +1647,19 @@ LONEMS_SCRIPT_METHOD(
       .speed = ForcedStatField(args, "speed", kMaxForcedByteStat),
       .jump = ForcedStatField(args, "jump", kMaxForcedByteStat),
       .speed_max = ForcedStatField(args, "speedMax", kMaxForcedByteStat)};
-  ResolveUser(self, args.state()).SetForcedStat(stat);
+  ResolveUser(self, args.state()).stat().SetForcedStat(stat);
   return ScriptArgs::Return();
 }
 
 LONEMS_SCRIPT_METHOD(User, resetForcedStat, "(self) -> ()") {
-  ResolveUser(self, args.state()).ResetForcedStat();
+  ResolveUser(self, args.state()).stat().ResetForcedStat();
   return ScriptArgs::Return();
 }
 
 LONEMS_SCRIPT_METHOD(User, hireTutor, "(self, on: boolean) -> ()") {
-  ResolveUser(self, args.state()).HireTutor(args.OptBool(1, true));
+  ResolveUser(self, args.state())
+      .conversation()
+      .HireTutor(args.OptBool(1, true));
   return ScriptArgs::Return();
 }
 
@@ -1595,7 +1667,7 @@ LONEMS_SCRIPT_METHOD(User, tutorHint,
                      "(self, index: number, durationMs: number) -> ()") {
   const int32_t hint = CheckNonNegative(args, 1, "index below 0");
   const int32_t duration_ms = CheckNonNegative(args, 2, "durationMs below 0");
-  ResolveUser(self, args.state()).TutorHint(hint, duration_ms);
+  ResolveUser(self, args.state()).conversation().TutorHint(hint, duration_ms);
   return ScriptArgs::Return();
 }
 
@@ -1605,7 +1677,9 @@ LONEMS_SCRIPT_METHOD(
   const std::string_view text = args.CheckString(1);
   const int32_t width = CheckNonNegative(args, 2, "width below 0");
   const int32_t duration_ms = CheckNonNegative(args, 3, "durationMs below 0");
-  ResolveUser(self, args.state()).TutorSay(text, width, duration_ms);
+  ResolveUser(self, args.state())
+      .conversation()
+      .TutorSay(text, width, duration_ms);
   return ScriptArgs::Return();
 }
 
@@ -1614,22 +1688,26 @@ LONEMS_SCRIPT_METHOD(User, wp, "(self) -> number") {
 }
 
 LONEMS_SCRIPT_METHOD(User, gainWp, "(self, amount: number) -> boolean") {
-  return args.Return(ResolveUser(self, args.state()).IncWp(args.CheckInt(1)));
+  return args.Return(
+      ResolveUser(self, args.state()).stat().IncWp(args.CheckInt(1)));
 }
 
 LONEMS_SCRIPT_METHOD(User, zeroWeaponTier, "(self) -> number") {
-  return args.Return(ResolveUser(self, args.state()).GetZeroWeaponTier());
+  return args.Return(
+      ResolveUser(self, args.state()).item_upgrade().GetZeroWeaponTier());
 }
 
 LONEMS_SCRIPT_METHOD(User, nextZeroWeaponLevel, "(self) -> number") {
-  const int32_t tier = ResolveUser(self, args.state()).GetZeroWeaponTier();
+  const int32_t tier =
+      ResolveUser(self, args.state()).item_upgrade().GetZeroWeaponTier();
   return args.Return(game::item::GetNextZeroWeaponLevel(tier).value_or(0));
 }
 
 LONEMS_SCRIPT_METHOD(User, upgradeZeroWeapon,
                      "(self, keepUpgrades: boolean) -> boolean") {
-  return args.Return(
-      ResolveUser(self, args.state()).UpgradeZeroWeapon(args.OptBool(1, true)));
+  return args.Return(ResolveUser(self, args.state())
+                         .item_upgrade()
+                         .UpgradeZeroWeapon(args.OptBool(1, true)));
 }
 
 // LP 425 again for the user's town, the Dungeon Entrance NPC 2400023
@@ -1705,7 +1783,8 @@ LONEMS_SCRIPT_METHOD(User, dojangNextFloor, "(self) -> boolean") {
 }
 
 LONEMS_SCRIPT_METHOD(User, showDojangRanking, "(self) -> boolean") {
-  return args.Return(ResolveUser(self, args.state()).ShowDojangRanking());
+  return args.Return(
+      ResolveUser(self, args.state()).guild().ShowDojangRanking());
 }
 
 }  // namespace lonems::script

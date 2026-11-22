@@ -19,6 +19,8 @@
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
+#include "user/combat/user_force_atom.h"
+#include "user/combat/user_skills.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/rng.h"
@@ -101,16 +103,16 @@ constexpr size_t kMaxFoxSpirits = 4;
     const user::User& user, const int32_t cast_id,
     const wz::SkillLevelData& data, const SkillUseRequest& request) {
   const int64_t armed =
-      user.skill_values().Get(kFoxSpiritCast, kFoxSpiritArmedValue);
+      user.skills().skill_values().Get(kFoxSpiritCast, kFoxSpiritArmedValue);
   if (armed == 0 ||
       util::NowSteadyMillis() - armed > kFoxSpiritCastWindow.count()) {
     return std::string_view("no accepted skill attack hit just before it");
   }
   if (cast_id == kFoxSpiritCast &&
-      user.GetLearnedSkill(kFireFoxSpiritCast).learned()) {
+      user.skills().GetLearnedSkill(kFireFoxSpiritCast).learned()) {
     return std::string_view("Fire Fox Spirits replaces it");
   }
-  if (!user.GetLearnedSkill(kFoxSpiritCast).learned()) {
+  if (!user.skills().GetLearnedSkill(kFoxSpiritCast).learned()) {
     return std::string_view("Fox Spirits is not learned");
   }
   const size_t listed = request.target_mobs.count;
@@ -124,11 +126,12 @@ constexpr size_t kMaxFoxSpirits = 4;
 void CastFoxSpirits(user::User& user, const int32_t cast_id,
                     const wz::SkillLevelData& data,
                     const SkillUseRequest& request) {
-  std::ignore = user.SetSkillValue(kFoxSpiritCast, kFoxSpiritArmedValue, 0);
+  std::ignore =
+      user.skills().SetSkillValue(kFoxSpiritCast, kFoxSpiritArmedValue, 0);
   const field::Field* field = user.field();
   const int32_t atom_id = FoxSpiritAtomOf(cast_id);
   const wz::SkillEntry* atom_skill = wz::SkillInfo::Get().GetSkill(atom_id);
-  const stat::LearnedSkill cast = user.GetLearnedSkill(cast_id);
+  const stat::LearnedSkill cast = user.skills().GetLearnedSkill(cast_id);
   if (field == nullptr || atom_skill == nullptr || !cast.learned()) {
     return;
   }
@@ -163,18 +166,18 @@ void CastFoxSpirits(user::User& user, const int32_t cast_id,
     atoms[index] =
         MakeFoxSpiritAtom(atom.y(), kFoxSpiritSpeed, kFoxSpiritSteer);
   }
-  user.IssueForceAtomAttacks(atom_id, combat::ForceAtomType::kFoxSpirit,
-                             std::span(targets).first(count),
-                             std::span(atoms).first(count),
-                             std::chrono::steady_clock::now());
+  user.force_atom().IssueForceAtomAttacks(
+      atom_id, combat::ForceAtomType::kFoxSpirit,
+      std::span(targets).first(count), std::span(atoms).first(count),
+      std::chrono::steady_clock::now());
   int64_t recreations = atom.z();
-  if (const stat::LearnedSkill repeated = user.GetLearnedSkill(
+  if (const stat::LearnedSkill repeated = user.skills().GetLearnedSkill(
           SkillIdValue(SkillId::kHidden4FireFoxSpiritsRepeatedAttackBonus));
       atom_id == kFireFoxSpiritAtom && repeated.learned()) {
     recreations += repeated.data().z();
   }
-  std::ignore = user.SetSkillValue(kFoxSpiritCast, kFoxSpiritRecreationsValue,
-                                   recreations);
+  std::ignore = user.skills().SetSkillValue(
+      kFoxSpiritCast, kFoxSpiritRecreationsValue, recreations);
 }
 
 // A fox's hit sends a type 4 fox from that mob, the cast's z times
@@ -182,10 +185,10 @@ void RecreateFoxSpirit(user::User& user, const int32_t atom_id,
                        const combat::AttackResult& result) {
   field::Field* field = user.field();
   util::Rng* rng = field != nullptr ? field->rng() : nullptr;
-  int64_t left =
-      user.skill_values().Get(kFoxSpiritCast, kFoxSpiritRecreationsValue);
+  int64_t left = user.skills().skill_values().Get(kFoxSpiritCast,
+                                                  kFoxSpiritRecreationsValue);
   const wz::SkillEntry* atom_skill = wz::SkillInfo::Get().GetSkill(atom_id);
-  const stat::LearnedSkill cast = user.GetLearnedSkill(
+  const stat::LearnedSkill cast = user.skills().GetLearnedSkill(
       atom_id == kFireFoxSpiritAtom ? kFireFoxSpiritCast : kFoxSpiritCast);
   if (rng == nullptr || left <= 0 || atom_skill == nullptr || !cast.learned()) {
     return;
@@ -201,7 +204,7 @@ void RecreateFoxSpirit(user::User& user, const int32_t atom_id,
     if (target.killed || target.damage <= 0 || mob == nullptr || mob->dead()) {
       continue;
     }
-    user.IssueMobForceAtomToMob(
+    user.force_atom().IssueMobForceAtomToMob(
         atom_id, combat::ForceAtomType::kFoxSpiritRecreation, target.mob_id,
         target.mob_id,
         MakeFoxSpiritAtom(inc,
@@ -209,13 +212,14 @@ void RecreateFoxSpirit(user::User& user, const int32_t atom_id,
                                        kFoxSpiritRecreationFirstImpactMax),
                           rng->NextInt(kFoxSpiritRecreationSecondImpactMin,
                                        kFoxSpiritRecreationSecondImpactMax)),
-        user::User::ForceAtomReward{.skill_id = kFoxSpiritCast, .value = 0},
+        user::UserForceAtom::ForceAtomReward{.skill_id = kFoxSpiritCast,
+                                             .value = 0},
         now);
-    user.IssueForceAtomPermit(atom_id, target.mob_id, now);
+    user.force_atom().IssueForceAtomPermit(atom_id, target.mob_id, now);
     --left;
   }
-  std::ignore =
-      user.SetSkillValue(kFoxSpiritCast, kFoxSpiritRecreationsValue, left);
+  std::ignore = user.skills().SetSkillValue(kFoxSpiritCast,
+                                            kFoxSpiritRecreationsValue, left);
 }
 
 }  // namespace
@@ -238,8 +242,8 @@ LONEMS_SKILL_EVENT(SkillId::kHidden2FoxSpirits9, SkillEvent::kAttackResolved) {
                            })) {
     return;
   }
-  std::ignore = user.SetSkillValue(kFoxSpiritCast, kFoxSpiritArmedValue,
-                                   util::NowSteadyMillis());
+  std::ignore = user.skills().SetSkillValue(
+      kFoxSpiritCast, kFoxSpiritArmedValue, util::NowSteadyMillis());
 }
 
 LONEMS_SKILL_USE_GATE(SkillId::kHidden2FoxSpirits9) {

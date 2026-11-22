@@ -14,6 +14,7 @@
 #include "script/binding/user.h"
 #include "script/conversation.h"
 #include "script/script_engine.h"
+#include "user/social/user_party.h"
 #include "user/user.h"
 #include "util/time.h"
 #include "world/party/party.h"
@@ -52,7 +53,8 @@ size_t CountPartyInField(const user::User& user) {
     return 0;
   }
   return static_cast<size_t>(std::ranges::count_if(
-      user.party_members().character_ids, [field](const uint32_t member) {
+      user.party().party_members().character_ids,
+      [field](const uint32_t member) {
         return member != 0 && field->user_pool().Find(member) != nullptr;
       }));
 }
@@ -62,7 +64,7 @@ std::optional<CommerceRefusal> CheckMerchantUnionLeader(
   if (!IsInCommerceField(user, game::constants::kMerchantUnionDockField)) {
     return CommerceRefusal::kWrongPlace;
   }
-  const world::party::PartyMembers& party = user.party_members();
+  const world::party::PartyMembers& party = user.party().party_members();
   if (party.party_id == 0 || party.leader_id != user.character_id()) {
     return CommerceRefusal::kNotLeader;
   }

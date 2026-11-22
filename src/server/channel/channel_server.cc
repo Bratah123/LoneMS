@@ -64,7 +64,24 @@
 #include "server/migration/migration.h"
 #include "server/server_config.h"
 #include "server/server_settings.h"
+#include "user/anti_macro/user_anti_macro.h"
 #include "user/character_save.h"
+#include "user/combat/user_skills.h"
+#include "user/companion/user_familiars.h"
+#include "user/companion/user_summoned.h"
+#include "user/inventory/user_inventory.h"
+#include "user/inventory/user_item_use.h"
+#include "user/inventory/user_monster_book.h"
+#include "user/inventory/user_trunk.h"
+#include "user/migration/user_migration.h"
+#include "user/migration/user_save.h"
+#include "user/profession/user_profession.h"
+#include "user/quest/user_quests.h"
+#include "user/social/user_guild.h"
+#include "user/social/user_mini_room.h"
+#include "user/social/user_party.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/ascii.h"
 #include "util/log.h"
@@ -147,16 +164,17 @@ bool IsItemUseRequest(const uint16_t opcode) {
 
 bool CanMigrateFromField(const user::User& user,
                          const game::field::Field* field) {
-  if (user.mini_room_sn() != 0) {
-    const auto* room = field != nullptr
-                           ? field->mini_room_pool().Find(user.mini_room_sn())
-                           : nullptr;
+  if (user.mini_room().mini_room_sn() != 0) {
+    const auto* room =
+        field != nullptr
+            ? field->mini_room_pool().Find(user.mini_room().mini_room_sn())
+            : nullptr;
     if (room == nullptr || !room->IsMiniGame()) {
       return false;
     }
   }
   return field != nullptr && user.state() == user::UserState::kInField &&
-         !user.anti_macro().active() &&
+         !user.anti_macro().test().active() &&
          (field->field_template().field_limit() & kFieldOptMigrateLimit) == 0 &&
          user.character_data().character_stat().hp > 0 &&
          !user.Busy(kMigrateBlockers);
@@ -370,12 +388,12 @@ size_t ChannelServer::AutoSaveNow(
   candidates.clear();
   users_.ForEach([&](user::User& user) {
     if (user.state() != user::UserState::kInField || !user.dirty() ||
-        user.save_in_flight()) {
+        user.save().save_in_flight()) {
       return;
     }
     if (min_age > std::chrono::steady_clock::duration::zero() &&
-        (now < user.last_snapshot_at() ||
-         now - user.last_snapshot_at() < min_age)) {
+        (now < user.save().last_snapshot_at() ||
+         now - user.save().last_snapshot_at() < min_age)) {
       return;
     }
     candidates.push_back(&user);
@@ -392,14 +410,14 @@ size_t ChannelServer::AutoSaveNow(
   std::ranges::partial_sort(
       candidates, candidates.begin() + static_cast<ptrdiff_t>(limit),
       [](const user::User* a, const user::User* b) {
-        return std::tuple(a->last_snapshot_at(), a->character_id()) <
-               std::tuple(b->last_snapshot_at(), b->character_id());
+        return std::tuple(a->save().last_snapshot_at(), a->character_id()) <
+               std::tuple(b->save().last_snapshot_at(), b->character_id());
       });
   size_t saved = 0;
   for (size_t i = 0; i < limit; ++i) {
     user::User& user = *candidates[i];
-    const uint64_t edit_seq = user.BeginSave();
-    user::CharacterSnapshot snapshot = user.SnapshotCharacterData(now);
+    const uint64_t edit_seq = user.save().BeginSave();
+    user::CharacterSnapshot snapshot = user.save().SnapshotCharacterData(now);
     std::vector<db::CashCharge> cash_charges = snapshot.cash_charges;
     user::SaveCharacter(
         database_, game_context_.get_executor(), std::move(snapshot),
@@ -409,7 +427,7 @@ size_t ChannelServer::AutoSaveNow(
           if (locked == nullptr) {
             return;
           }
-          locked->FinishSave(edit_seq, committed);
+          locked->save().FinishSave(edit_seq, committed);
           if (committed) {
             locked->mutable_account().ForgetCashCharges(cash_charges);
           }
@@ -443,7 +461,7 @@ void ChannelServer::OnPacket(net::ClientSocket& socket, net::InPacket& packet) {
       IsItemUseRequest(net::InPacket(packet.unread()).Decode2())) {
     util::LogDebug("[{}] {} item use refused in a trade or shop",
                    tcp_server_.name(), user->character_id());
-    user->ApplyInventoryChange({}, true);
+    user->inventory().ApplyInventoryChange({}, true);
     return;
   }
   net::DispatchPacket(*this, tcp_server_.name(), socket, packet);
@@ -497,12 +515,12 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
       socket, ticket.session, std::move(load->account),
       std::move(load->character), load->key_mapped,
       std::move(load->temporary_stats));
-  user->set_carried_familiar_id(load->summoned_familiar_id);
-  user->RestoreSkillValues(load->skill_values);
-  user->RestoreADBoard(std::move(load->ad_board));
+  user->familiars().set_carried_familiar_id(load->summoned_familiar_id);
+  user->skills().RestoreSkillValues(load->skill_values);
+  user->item_use().RestoreADBoard(std::move(load->ad_board));
   user->set_client_identity(ticket.identity);
-  user->set_item_sn_allocator(item_sn_allocator_.get());
-  user->set_reward_box_giver(&reward_box_giver_);
+  user->inventory().set_item_sn_allocator(item_sn_allocator_.get());
+  user->inventory().set_reward_box_giver(&reward_box_giver_);
   user->set_world_notifier(this);
   user::User& entered = AttachUser(*socket, std::move(user));
   if (carries_unsaved || restored_cores) {
@@ -510,7 +528,7 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
   }
   sessions_.Move(entered.account_id(), entered.session(),
                  AccountLocation::kChannel);
-  entered.RefreshCodexEquip(false);
+  entered.monster_book().RefreshCodexEquip(false);
   game::commerce::RecoverStaleSettlement(entered);
   game::commerce::ApplyTradeDayReset(entered, util::NowUnixMillis());
 
@@ -579,9 +597,9 @@ bool ChannelServer::MigrateUser(user::User& user, MigrationTicket ticket) {
   }
   wait_queue_.OnUserLeave(user.character_id());
   evolving_entry_.OnLeave(user.character_id());
-  const uint32_t familiar_id = user.TakeFamiliarForMigration();
-  user.CloseTownPortal(game::field::TownPortalRemoveType::kInstant);
-  user.CloseDecomposer(
+  const uint32_t familiar_id = user.familiars().TakeFamiliarForMigration();
+  user.skills().CloseTownPortal(game::field::TownPortalRemoveType::kInstant);
+  user.profession().CloseDecomposer(
       net::packets::decomposer::DecomposerLeaveReason::kRemoved);
   if (game::field::Field* field = user.field(); field != nullptr) {
     if (game::field::FieldInstance* instance = field->instance()) {
@@ -589,7 +607,8 @@ bool ChannelServer::MigrateUser(user::User& user, MigrationTicket ticket) {
     }
     field->RemoveUser(user, game::field::FieldClock::now());
   }
-  user.DropCarriedSummoned(game::summoned::SummonedLeaveType::kLeaveField);
+  user.summoned().DropCarriedSummoned(
+      game::summoned::SummonedLeaveType::kLeaveField);
   const bool cash_shop = ticket.target.cash_shop;
   FlushGuildCommitment(user);
   ticket.account_id = user.account_id();
@@ -603,14 +622,16 @@ bool ChannelServer::MigrateUser(user::User& user, MigrationTicket ticket) {
   ticket.resume = nullptr;
   ticket.issuer_connected = true;
   // The cash shop stage init 0x5C71E0 clears CWvsContext's chalkboard
-  std::string ad_board = cash_shop ? std::string{} : user.TakeADBoard();
-  ticket.load = CharacterLoad{.character = user.ReleaseCharacterData(),
-                              .key_mapped = user.key_mapped(),
-                              .account = user.account(),
-                              .temporary_stats = user.TakeTemporaryStats(),
-                              .summoned_familiar_id = familiar_id,
-                              .skill_values = user.TakeMigratedSkillValues(),
-                              .ad_board = std::move(ad_board)};
+  std::string ad_board =
+      cash_shop ? std::string{} : user.item_use().TakeADBoard();
+  ticket.load =
+      CharacterLoad{.character = user.ReleaseCharacterData(),
+                    .key_mapped = user.key_mapped(),
+                    .account = user.account(),
+                    .temporary_stats = user.buffs().TakeTemporaryStats(),
+                    .summoned_familiar_id = familiar_id,
+                    .skill_values = user.skills().TakeMigratedSkillValues(),
+                    .ad_board = std::move(ad_board)};
   user.set_state(user::UserState::kMigrated);
   if (!migrations_.Issue(ticket)) {
     util::LogError("[{}] No migration ticket left for character {}.", name(),
@@ -646,7 +667,7 @@ TransferChannelResult ChannelServer::TransferChannel(
     const std::chrono::steady_clock::time_point now,
     const std::optional<int32_t> field_id,
     const std::optional<game::mini_room::ShopLink> shop_link) {
-  if (!user.TryTransferChannelRequest(now)) {
+  if (!user.migration().TryTransferChannelRequest(now)) {
     return TransferChannelResult::kThrottled;
   }
   const game::field::Field* field = user.field();
@@ -701,7 +722,7 @@ TransferChannelResult ChannelServer::TransferFreeMarket(
   if (channel_id != channel_.channel_id()) {
     return TransferChannel(user, channel_id, now, field_id);
   }
-  if (!user.TryTransferChannelRequest(now)) {
+  if (!user.migration().TryTransferChannelRequest(now)) {
     return TransferChannelResult::kThrottled;
   }
   if (stopped_ || field->field_id() == field_id ||
@@ -717,7 +738,7 @@ TransferChannelResult ChannelServer::TransferFreeMarket(
 
 TransferChannelResult ChannelServer::MigrateToCashShop(
     user::User& user, const std::chrono::steady_clock::time_point now) {
-  if (!user.TryTransferChannelRequest(now)) {
+  if (!user.migration().TryTransferChannelRequest(now)) {
     return TransferChannelResult::kThrottled;
   }
   const game::field::Field* field = user.field();
@@ -759,8 +780,8 @@ void ChannelServer::LeaveGame(user::User& user) {
   wait_queue_.OnUserLeave(user.character_id());
   evolving_entry_.OnLeave(user.character_id());
   try {
-    user.CloseTownPortal(game::field::TownPortalRemoveType::kInstant);
-    user.CloseDecomposer(
+    user.skills().CloseTownPortal(game::field::TownPortalRemoveType::kInstant);
+    user.profession().CloseDecomposer(
         net::packets::decomposer::DecomposerLeaveReason::kRemoved);
     if (game::field::Field* field = user.field(); field != nullptr) {
       if (game::field::FieldInstance* instance = field->instance()) {
@@ -781,7 +802,7 @@ void ChannelServer::LeaveGame(user::User& user) {
   if (user.dirty()) {
     const uint64_t save_seq = user.mutable_character_data().TakeSaveSeq();
     std::optional<world::trunk::TrunkSnapshot> trunk =
-        user.SnapshotDirtyTrunk();
+        user.trunk().SnapshotDirtyTrunk();
     user::SaveCharacter(
         database_,
         user::CharacterSnapshot{
@@ -817,7 +838,7 @@ void ChannelServer::OnClose(net::ClientSocket& socket) {
       migrations_.OnIssuerClosed(user->character_id(), user->session());
     }
     if (!stopped_) {
-      user->EvadeAntiMacro();
+      user->anti_macro().EvadeAntiMacro();
     }
     LeaveGame(*user);
     if (const auto found = users_by_character_.find(user->character_id());
@@ -956,7 +977,7 @@ void ChannelServer::CloseAccount(const uint32_t account_id) {
     if (user.account_id() != account_id) {
       return;
     }
-    user.DropAntiMacro();
+    user.anti_macro().DropAntiMacro();
     util::LogInfo("[{}] Closing account {} (character {}) on request.", name(),
                   account_id, user.character_id());
     user.socket().Close();
@@ -1030,7 +1051,7 @@ void ChannelServer::Deliver(const world::party::PartyDelivery& delivery) {
     return;
   }
   if (delivery.members) {
-    user->set_party_members(*delivery.members);
+    user->party().set_party_members(*delivery.members);
     evolving_entry_.OnPartyChanged(*user);
     game::field::FieldManager::OnPartyChanged(*user);
   }
@@ -1117,10 +1138,11 @@ void ChannelServer::PostDojangWeekResult(const uint32_t character_id,
                                .value_or(0) == 0)) {
       return;
     }
-    user->SetQuestEx(game::constants::kDojangEntryRecord,
-                     game::constants::kDojangRankWeekKey, std::to_string(week));
-    user->SetQuestRecord(game::constants::kDojangPlaceQuest,
-                         std::to_string(place));
+    user->quests().SetQuestEx(game::constants::kDojangEntryRecord,
+                              game::constants::kDojangRankWeekKey,
+                              std::to_string(week));
+    user->quests().SetQuestRecord(game::constants::kDojangPlaceQuest,
+                                  std::to_string(place));
   });
 }
 
@@ -1215,11 +1237,11 @@ void ChannelServer::PostTowerWorldFirst(
     if (user::User* user = FindUser(character_id);
         user != nullptr && user->state() == user::UserState::kInField) {
       const user::ItemDelta delta{.item_id = medal, .count = 1};
-      if (!user->ExchangeItems(std::span(&delta, 1), 0, true)) {
+      if (!user->inventory().ExchangeItems(std::span(&delta, 1), 0, true)) {
         return;
       }
       if (const std::optional<std::string_view> error =
-              user->GiveRewardBox(std::move(item));
+              user->inventory().GiveRewardBox(std::move(item));
           error) {
         util::LogError("[TowerRank] Character {} lost medal {}: {}",
                        character_id, medal, *error);
@@ -1420,7 +1442,7 @@ void ChannelServer::OnTownPortalRemoved(
 }
 
 void ChannelServer::FlushGuildCommitment(user::User& user) const {
-  const int64_t exp = user.TakeGuildCommitment();
+  const int64_t exp = user.guild().TakeGuildCommitment();
   if (guild_service_ != nullptr && exp > 0) {
     guild_service_->OnExpGained(user.character_id(), exp);
   }
@@ -1453,7 +1475,7 @@ void ChannelServer::PayGuildRefund(
           }
           return;
         }
-        if (!owed->ClaimPendingMoney(request_id, money)) {
+        if (!owed->guild().ClaimPendingMoney(request_id, money)) {
           util::LogWarn(
               "[{}] {} mesos of character {} are kept for the next login.",
               name(), money, character_id);
@@ -1495,10 +1517,10 @@ void ChannelServer::Deliver(const world::guild::GuildDelivery& delivery) {
     return;
   }
   if (delivery.membership) {
-    const world::guild::GuildMembership& old = user->guild_membership();
+    const world::guild::GuildMembership& old = user->guild().guild_membership();
     const bool guild_changed = old.guild_id != delivery.membership->guild_id;
-    user->set_guild_membership(*delivery.membership);
-    user->RecalcStats(game::stat::StatLayer::kPassiveSkill);
+    user->guild().set_guild_membership(*delivery.membership);
+    user->stat().RecalcStats(game::stat::StatLayer::kPassiveSkill);
     if (delivery.remote_view_changed && user->field() != nullptr) {
       const game::guild::GuildMark& mark = delivery.membership->mark;
       user->field()->user_pool().Broadcast(
@@ -1511,7 +1533,7 @@ void ChannelServer::Deliver(const world::guild::GuildDelivery& delivery) {
           user);
     }
     if (guild_changed) {
-      std::ignore = user->TakeGuildCommitment();
+      std::ignore = user->guild().TakeGuildCommitment();
     }
   }
   if (delivery.packet) {

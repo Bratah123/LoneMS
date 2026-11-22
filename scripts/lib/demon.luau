@@ -7,7 +7,7 @@ demon.kStarted = 1
 demon.kCompleted = 2
 -- game::field::kSharedInstance, the instance id of a field nobody owns
 demon.kSharedInstance = 0
--- The lowest STR, DEX, INT or LUK User::IncBasicStat allows
+-- The lowest STR, DEX, INT or LUK UserStat::IncBasicStat allows
 demon.kMinBasicStat = 4
 
 demon.job = {

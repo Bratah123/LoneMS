@@ -25,6 +25,10 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "net/packets/user/user_remote_packet.h"
+#include "user/combat/user_combat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/time.h"
 #include "wz/field_info.h"
@@ -63,9 +67,10 @@ constexpr std::chrono::milliseconds kGlideCancelSlack{300};
 
 // CUserRemote::Update 0x1572DD0 keeps demonFly over plain moves. LP 537 ends it
 void OpenGlide(user::User& user, const int32_t skill_id) {
-  static_cast<void>(user.SetSkillValue(skill_id, kGlideStateSlot, kGliding));
   static_cast<void>(
-      user.SetSkillValue(skill_id, kGlideCancelDueSlot, kNoGlideCancel));
+      user.skills().SetSkillValue(skill_id, kGlideStateSlot, kGliding));
+  static_cast<void>(user.skills().SetSkillValue(skill_id, kGlideCancelDueSlot,
+                                                kNoGlideCancel));
 }
 
 struct HawkBuffStat {
@@ -89,7 +94,7 @@ void SetHawkBuff(user::User& user, const wz::SkillEntry& skill,
     }
   }
   if (count != 0) {
-    user.SetTemporaryStat(std::span(entries).first(count));
+    user.buffs().SetTemporaryStat(std::span(entries).first(count));
   }
 }
 
@@ -108,7 +113,8 @@ LONEMS_SKILL_USE_GATE(SkillId::kBeastTamer3Fly) {
     return std::string_view("the field forbids flying");
   }
   // DoActiveSkill_Fly 0x153F3B0 refuses while is_vehicle holds the riding
-  if (user.temporary_stats().IsSet(CharacterTemporaryStat::kRideVehicle)) {
+  if (user.buffs().temporary_stats().IsSet(
+          CharacterTemporaryStat::kRideVehicle)) {
     return std::string_view("riding");
   }
   return std::nullopt;
@@ -124,12 +130,12 @@ LONEMS_SKILL_HANDLER(SkillId::kBeastTamer3Fly) {
   const int32_t formation =
       SkillIdValue(SkillId::kBeastTamer3DefensiveFormation);
   flying.extra[kFlyDefensiveFormationExtra] =
-      user.GetLearnedSkill(formation).level > 0 ? formation
-                                                : kHawkFlyNoFormation;
+      user.skills().GetLearnedSkill(formation).level > 0 ? formation
+                                                         : kHawkFlyNoFormation;
   // Skill.wz 112111000 time is in ms (10000 + 1000x)
   flying.duration_ms = skill.GetLevelData(level).time();
   flying.expire = now + std::chrono::milliseconds(flying.duration_ms);
-  user.SetTemporaryStat(std::span(&flying, 1));
+  user.buffs().SetTemporaryStat(std::span(&flying, 1));
 }
 
 // CUser::OnTemporaryStatChanged 0x1484BD5 stops the friends only remotely
@@ -140,7 +146,7 @@ LONEMS_SKILL_EVENT(SkillId::kBeastTamer3Fly, SkillEvent::kTemporaryStatEnded) {
         return entry.stat == CharacterTemporaryStat::kNewFlying;
       });
   if (flying_ended) {
-    user.SendStatChanged(kHawkFriendsStatChanged);
+    user.stat().SendStatChanged(kHawkFriendsStatChanged);
   }
 }
 
@@ -170,37 +176,39 @@ LONEMS_SKILL_EVENT(SkillId::kBeastTamer3EkaGlider, SkillEvent::kMoved) {
     wings = wings || ends_in_wings;
   }
   if (!wings &&
-      user.skill_values().Get(skill_id, kGlideStateSlot) != kGliding) {
+      user.skills().skill_values().Get(skill_id, kGlideStateSlot) != kGliding) {
     return;
   }
-  const int64_t playback_end =
-      std::max(user.skill_values().Get(skill_id, kGlidePlaybackEndSlot),
-               util::NowSteadyMillis()) +
-      playback_ms;
-  static_cast<void>(
-      user.SetSkillValue(skill_id, kGlidePlaybackEndSlot, playback_end));
+  const int64_t playback_end = std::max(user.skills().skill_values().Get(
+                                            skill_id, kGlidePlaybackEndSlot),
+                                        util::NowSteadyMillis()) +
+                               playback_ms;
+  static_cast<void>(user.skills().SetSkillValue(skill_id, kGlidePlaybackEndSlot,
+                                                playback_end));
   if (ends_in_wings) {
     OpenGlide(user, skill_id);
     return;
   }
-  static_cast<void>(user.SetSkillValue(skill_id, kGlideStateSlot, kLanded));
-  static_cast<void>(user.SetSkillValue(
+  static_cast<void>(
+      user.skills().SetSkillValue(skill_id, kGlideStateSlot, kLanded));
+  static_cast<void>(user.skills().SetSkillValue(
       skill_id, kGlideCancelDueSlot, playback_end + kGlideCancelSlack.count()));
 }
 
 LONEMS_SKILL_EVENT(SkillId::kBeastTamer3EkaGlider, SkillEvent::kFieldTick) {
   const int32_t skill_id = skill.skill_id();
-  const int64_t due = user.skill_values().Get(skill_id, kGlideCancelDueSlot);
+  const int64_t due =
+      user.skills().skill_values().Get(skill_id, kGlideCancelDueSlot);
   if (due == kNoGlideCancel || util::NowSteadyMillis() < due) {
     return;
   }
-  user.ClearSkillValues(skill_id);
+  user.skills().ClearSkillValues(skill_id);
   field::Field* field = user.field();
   if (field == nullptr) {
     return;
   }
   static_cast<void>(
-      user.TakeRemoteRelay(std::chrono::steady_clock::now(), true));
+      user.combat().TakeRemoteRelay(std::chrono::steady_clock::now(), true));
   field->user_pool().BroadcastCoalesced(
       net::packets::user_remote::UserSkillCancel(user.character_id(), skill_id),
       &user);
@@ -208,7 +216,7 @@ LONEMS_SKILL_EVENT(SkillId::kBeastTamer3EkaGlider, SkillEvent::kFieldTick) {
 
 // The new field's copies of the user start without demonFly
 LONEMS_SKILL_EVENT(SkillId::kBeastTamer3EkaGlider, SkillEvent::kEnterField) {
-  user.ClearSkillValues(skill.skill_id());
+  user.skills().ClearSkillValues(skill.skill_id());
 }
 
 LONEMS_SKILL_USE_GATE(SkillId::kBeastTamer3EkaExpress) {
@@ -270,7 +278,8 @@ LONEMS_SKILL_EVENT(SkillId::kBeastTamer3RaptorTalons,
   if (level <= 0 || user.dead() || attack.result == nullptr ||
       attack.request == nullptr ||
       !job::IsBeastTamerJob(user.character_data().character_stat().job) ||
-      GetBeastTamerMode(user.temporary_stats()) != BeastTamerMode::kHawk) {
+      GetBeastTamerMode(user.buffs().temporary_stats()) !=
+          BeastTamerMode::kHawk) {
     return;
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
@@ -287,12 +296,13 @@ LONEMS_SKILL_EVENT(SkillId::kBeastTamer3RaptorTalons,
 // 0x151F990 sends one line set per mob, once IsAllFriendsIdle 0x57DF90 holds
 LONEMS_ATTACK_GATE(SkillId::kBeastTamer3DefensiveFormation) {
   const int32_t id = SkillIdValue(SkillId::kBeastTamer3DefensiveFormation);
-  if (user.GetLearnedSkill(id).level <= 0) {
+  if (user.skills().GetLearnedSkill(id).level <= 0) {
     return {.result = combat::AttackGateResult::kRefuse,
             .reason = "Defensive Formation is not learned"};
   }
-  if (GetBeastTamerMode(user.temporary_stats()) != BeastTamerMode::kHawk ||
-      !IsDefensiveFormationFlying(user.temporary_stats())) {
+  if (GetBeastTamerMode(user.buffs().temporary_stats()) !=
+          BeastTamerMode::kHawk ||
+      !IsDefensiveFormationFlying(user.buffs().temporary_stats())) {
     return {.result = combat::AttackGateResult::kRefuse,
             .reason = "not flying with Defensive Formation"};
   }
@@ -305,14 +315,15 @@ LONEMS_ATTACK_GATE(SkillId::kBeastTamer3DefensiveFormation) {
   }
   const int64_t now_ms = util::SteadyMillis(now);
   const int64_t interval = constants::kMinDefensiveFormationInterval.count();
-  const int64_t due = user.skill_values().Get(id, kDefensiveFormationDueValue);
+  const int64_t due =
+      user.skills().skill_values().Get(id, kDefensiveFormationDueValue);
   // A one interval burst absorbs the jitter between two hawk cycles
   if (now_ms < due - interval) {
     return {.result = combat::AttackGateResult::kRefuse,
             .reason = "Defensive Formation faster than the hawk attacks"};
   }
-  if (!user.SetSkillValue(id, kDefensiveFormationDueValue,
-                          std::max(due, now_ms) + interval)) {
+  if (!user.skills().SetSkillValue(id, kDefensiveFormationDueValue,
+                                   std::max(due, now_ms) + interval)) {
     return {.result = combat::AttackGateResult::kRefuse,
             .reason = "no SkillValues slot to pace Defensive Formation"};
   }

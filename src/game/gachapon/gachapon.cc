@@ -28,6 +28,8 @@
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
 #include "net/packets/gachapon_renewal/gachapon_renewal_packet.h"
+#include "user/inventory/user_inventory.h"
+#include "user/inventory/user_shop.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -294,7 +296,7 @@ std::unexpected<Refusal> RefuseAndClose(const std::string_view reason) {
 std::expected<Win, Refusal> Draw(
     user::User& user, const int32_t ticket_id, const int64_t now,
     const std::chrono::steady_clock::time_point steady_now, util::Rng& rng) {
-  user::OpenGachaponSession* session = user.open_gachapon();
+  user::OpenGachaponSession* session = user.shop().open_gachapon();
   if (session == nullptr) {
     return RefuseAndClose("no window is open");
   }
@@ -311,7 +313,7 @@ std::expected<Win, Refusal> Draw(
     return Refuse(kNoTicketMessage, "no ticket is held");
   }
   const std::optional<std::chrono::steady_clock::time_point> last_draw =
-      user.gachapon_history().last_draw();
+      user.shop().gachapon_history().last_draw();
   if (last_draw && steady_now - *last_draw < kMinGachaponDrawInterval) {
     return RefuseAndClose("drew again too soon");
   }
@@ -350,7 +352,7 @@ std::expected<Win, Refusal> Draw(
         return Refuse(kTryAgainMessage, "the plan failed");
     }
   }
-  if (user.available_item_sns() < change->new_item_count()) {
+  if (user.inventory().available_item_sns() < change->new_item_count()) {
     return Refuse(kTryAgainMessage, "no item serial is ready");
   }
   const auto added = std::ranges::find(change->operations(),
@@ -358,8 +360,8 @@ std::expected<Win, Refusal> Draw(
                                        &inventory::InventoryOperation::type);
   const inventory::InventoryType prize_tab = added->tab;
   const int16_t prize_position = added->position;
-  user.ApplyInventoryChange(*change, false, &*prize);
-  session = user.open_gachapon();
+  user.inventory().ApplyInventoryChange(*change, false, &*prize);
+  session = user.shop().open_gachapon();
   const inventory::InventoryItem* placed =
       user.character_data().inventory(prize_tab).Find(prize_position);
   if (session == nullptr || placed == nullptr ||
@@ -368,7 +370,7 @@ std::expected<Win, Refusal> Draw(
                    user.character_id(), entry.item_id);
     return RefuseAndClose("the prize was not placed");
   }
-  user.gachapon_history().set_last_draw(steady_now);
+  user.shop().gachapon_history().set_last_draw(steady_now);
   return Win{.prize = placed->item, .announce = entry.announce};
 }
 
@@ -555,14 +557,14 @@ std::optional<GachaponAnnouncement> DrawGachapon(
     const Refusal& refusal = drawn.error();
     util::LogDebug("[Gachapon] {} ticket {} refused: {}", user.character_id(),
                    ticket_id, refusal.reason);
-    user.CloseGachapon();
+    user.shop().CloseGachapon();
     user.socket().SendPacket(
         refusal.code == GachaponResultCode::kMessage
             ? packets::GachaponResultMessage(refusal.message)
             : packets::GachaponResultClose());
     return std::nullopt;
   }
-  user.gachapon_history().Push(drawn->prize);
+  user.shop().gachapon_history().Push(drawn->prize);
   user.socket().SendPacket(packets::GachaponResultSuccess(drawn->prize));
   util::LogInfo("[Gachapon] {} ticket {} -> {} x{}", user.character_id(),
                 ticket_id, item::Base(drawn->prize).item_id,
@@ -575,7 +577,7 @@ std::optional<GachaponAnnouncement> DrawGachapon(
 }
 
 void CancelGachapon(user::User& user) {
-  user.CloseGachapon();
+  user.shop().CloseGachapon();
   user.socket().SendPacket(
       net::packets::gachapon_renewal::GachaponResultClose());
 }

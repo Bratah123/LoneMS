@@ -14,6 +14,7 @@
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
 #include "server/channel/script_conversation.h"
+#include "user/companion/user_pets.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -46,8 +47,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kPetAction) {
   if (packet.failed()) {
     return;
   }
-  client.OnPetAction(pet_index, type, action, chat,
-                     std::chrono::steady_clock::now());
+  client.pets().OnPetAction(pet_index, type, action, chat,
+                            std::chrono::steady_clock::now());
 }
 
 // CPet::ParseCommand 0xBC4050 sets CPet+252, which only LP 498 clears
@@ -60,8 +61,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kPetInteractionRequest) {
     util::LogDebug("[Pet] {} CP 487 truncated", client.character_id());
     return;
   }
-  client.OnPetInteractionRequest(pet_index, index, mode,
-                                 std::chrono::steady_clock::now());
+  client.pets().OnPetInteractionRequest(pet_index, index, mode,
+                                        std::chrono::steady_clock::now());
 }
 
 // CPet::SendDropPickUpRequest 0xBC2330, never answered on a refusal
@@ -86,9 +87,9 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   static_cast<void>(packet.Decode4());
   const auto position = static_cast<int16_t>(packet.Decode2());
   const auto item_id = static_cast<int32_t>(packet.Decode4());
-  client.OnPetStatChangeItemUseRequest(packet.failed() ? int16_t{0} : position,
-                                       item_id,
-                                       std::chrono::steady_clock::now());
+  client.pets().OnPetStatChangeItemUseRequest(
+      packet.failed() ? int16_t{0} : position, item_id,
+      std::chrono::steady_clock::now());
 }
 
 // CPet::SendUpdateExceptionListRequest 0xBC24F0
@@ -105,8 +106,8 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   for (size_t index = 0; index < count; ++index) {
     items.at(index) = static_cast<int32_t>(packet.Decode4());
   }
-  client.OnUpdatePetExceptionListRequest(pet_index,
-                                         std::span(items).first(count));
+  client.pets().OnUpdatePetExceptionListRequest(pet_index,
+                                                std::span(items).first(count));
 }
 
 // CPet::SendShopOpen 0xBC2600
@@ -115,7 +116,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kPetOpenShop) {
   if (packet.failed()) {
     return;
   }
-  client.OnPetOpenShop(pet_index, server.shops());
+  client.pets().OnPetOpenShop(pet_index, server.shops());
 }
 
 }  // namespace lonems::server

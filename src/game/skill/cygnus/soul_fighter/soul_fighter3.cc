@@ -20,6 +20,9 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/social/user_party.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "util/rng.h"
@@ -76,7 +79,7 @@ void ApplyTrueSight(const user::User& user, const wz::SkillEntry& skill,
   entries[0].extra[mob::kTrueSightOwnerExtra] =
       static_cast<int32_t>(user.character_id());
   entries[0].extra[mob::kTrueSightPartyExtra] =
-      static_cast<int32_t>(user.party_members().party_id);
+      static_cast<int32_t>(user.party().party_members().party_id);
   entries[0].extra[mob::kTrueSightPartyRateExtra] = kTrueSightPartyRate;
   entries[0].extra[mob::kTrueSightModeExtra] =
       std::to_underlying(TrueSightMode::kOwnerAndParty);
@@ -138,20 +141,20 @@ LONEMS_SKILL_EVENT(SkillId::kSoulFighter3WillOfSteel, SkillEvent::kFieldTick) {
     return;
   }
   const int64_t now_ms = util::NowSteadyMillis();
-  if (now_ms <
-      user.skill_values().Get(skill.skill_id(), kWillOfSteelReadyValue)) {
+  if (now_ms < user.skills().skill_values().Get(skill.skill_id(),
+                                                kWillOfSteelReadyValue)) {
     return;
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
-  std::ignore = user.SetSkillValue(
+  std::ignore = user.skills().SetSkillValue(
       skill.skill_id(), kWillOfSteelReadyValue,
       now_ms + (int64_t{std::max(data.w(), 1)} * util::kMillisPerSecond));
   const character::CharacterStat& stat = user.character_data().character_stat();
   const int32_t hp =
-      std::min(user.basic_stat().mhp * data.y() / util::kPercent32,
-               user.basic_stat().mhp - stat.hp);
+      std::min(user.stat().basic_stat().mhp * data.y() / util::kPercent32,
+               user.stat().basic_stat().mhp - stat.hp);
   if (hp > 0) {
-    user.IncHp(hp);
+    user.stat().IncHp(hp);
   }
 }
 

@@ -17,9 +17,11 @@
 #include "game/combat/combat.h"
 #include "game/combat/damage_replay.h"
 #include "game/constants/mob/mob_skill_constants.h"
+#include "game/familiar/familiar.h"
 #include "game/field/field_data.h"
 #include "game/field/field_instance.h"
 #include "game/field/field_state.h"
+#include "game/field/follow_character.h"
 #include "game/field/move_path.h"
 #include "game/field/pool/affected_area_pool.h"
 #include "game/field/pool/debuff_obj_pool.h"
@@ -45,13 +47,14 @@
 #include "game/mob/mob_teleport.h"
 #include "game/mob/mob_zone_effects.h"
 #include "game/mob/seperate_soul.h"
+#include "game/pet/pet.h"
 #include "game/reward/reward.h"
 #include "net/packets/field/field_packet.h"
 #include "net/packets/field/mob_pool_packet.h"
 #include "net/packets/stage/stage_packet.h"
 #include "net/packets/user/gather_packet.h"
 #include "script/script_engine.h"
-#include "user/user.h"
+#include "user/user_fwd.h"
 #include "util/fixed_vector.h"
 #include "util/rng.h"
 #include "util/scope_exit.h"
@@ -501,7 +504,7 @@ class Field {
   // CP 655: the sender's skill hooks answer a live mob's explosion start
   bool OnMobExplosionStart(user::User& user, ObjectId mob_id,
                            uint32_t character_id, int32_t skill_id);
-  // CP 111: bounds the damage by the mob, then User::OnHit and LP 538
+  // Bounds CP 111's damage by the mob, then UserCombat::OnHit and LP 538
   void OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
                       FieldClock::time_point now);
   // CP 85 target 0 from a dead user: the return field, at a start point

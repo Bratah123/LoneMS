@@ -25,6 +25,8 @@
 #include "game/skill/skill_id.h"
 #include "game/skill/skill_level.h"
 #include "net/packets/user/user_packet.h"
+#include "user/inventory/user_inventory.h"
+#include "user/inventory/user_item_use.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -66,7 +68,7 @@ void RefuseLottery(user::User& user, const LotteryItemUseRequest& request,
   if (!line.empty()) {
     SendLotteryChatLine(user, line);
   }
-  user.ApplyInventoryChange({}, true);
+  user.inventory().ApplyInventoryChange({}, true);
 }
 
 [[nodiscard]] std::optional<InventoryType> LotteryTab(const int32_t item_id) {
@@ -99,7 +101,7 @@ PlanLotteryPrize(const user::User& user, const InventoryType tab,
   inventory::PlanBuilder builder(user.character_data());
   builder.RemoveAt(tab, position, box_id, 1);
   builder.Add(prize_id, count, 0);
-  return builder.Finish(user.available_item_sns());
+  return builder.Finish(user.inventory().available_item_sns());
 }
 
 // The client checks no slot, so every row's prize must fit before the window
@@ -243,9 +245,9 @@ void OpenLotteryPrize(user::User& user, const PendingLottery& pending,
     }
     equip->item.level = static_cast<uint8_t>(
         std::min(prize->level, std::max(GetMaxLevel(*equip), 1)));
-    user.ApplyInventoryChange(*change, true, &*ring);
+    user.inventory().ApplyInventoryChange(*change, true, &*ring);
   } else {
-    user.ApplyInventoryChange(*change, true);
+    user.inventory().ApplyInventoryChange(*change, true);
   }
   user.socket().SendPacket(net::packets::user::UserEffectLocalLotteryUiResult(
       std::to_underlying(GetLotteryUiResultTier(prize->item_id)),
@@ -263,7 +265,8 @@ bool OnLotteryItemUseRequest(user::User& user,
     RefuseLottery(user, request, "the OK press only starts the gauge");
     return false;
   }
-  const std::optional<PendingLottery> pending = user.take_pending_lottery();
+  const std::optional<PendingLottery> pending =
+      user.item_use().take_pending_lottery();
   const std::optional<InventoryType> tab = LotteryTab(request.item_id);
   if (!tab || request.position <= 0 ||
       !HoldsLotteryItem(user, *tab, request.position, request.item_id)) {
@@ -311,15 +314,16 @@ bool OpenLotteryWindow(user::User& user, const int16_t position,
   const size_t count = CollectShownLotteryItems(entries, shown);
   user.socket().SendPacket(net::packets::user::UserDoLotteryUI(
       position, item_id, kLotteryIrrevocable, std::span(shown).first(count)));
-  user.set_pending_lottery(PendingLottery{
+  user.item_use().set_pending_lottery(PendingLottery{
       .position = position, .item_id = item_id, .entries = std::move(entries)});
-  user.ApplyInventoryChange({}, true);
+  user.inventory().ApplyInventoryChange({}, true);
   return true;
 }
 
 void FinishLotteryWindow(user::User& user,
                          const LotteryItemUseRequest& request) {
-  const std::optional<PendingLottery>& pending = user.pending_lottery();
+  const std::optional<PendingLottery>& pending =
+      user.item_use().pending_lottery();
   if (pending && pending->position == request.position &&
       pending->item_id == request.item_id) {
     return;
@@ -329,8 +333,8 @@ void FinishLotteryWindow(user::User& user,
 
 void RefuseLotteryItemUse(user::User& user) {
   util::LogDebug("[Lottery] {} CP 263 truncated", user.character_id());
-  user.set_pending_lottery(std::nullopt);
-  user.ApplyInventoryChange({}, true);
+  user.item_use().set_pending_lottery(std::nullopt);
+  user.inventory().ApplyInventoryChange({}, true);
 }
 
 int32_t RingBoxItemOfRank(const int32_t rank) {
@@ -347,7 +351,7 @@ std::optional<std::string> GiveRingBox(user::User& user,
     return std::format("Item {} does not exist.", item_id);
   }
   const user::ItemDelta box{.item_id = item_id, .count = 1, .date_expire = 0};
-  if (user.ExchangeItems(std::span(&box, 1), 0, true)) {
+  if (user.inventory().ExchangeItems(std::span(&box, 1), 0, true)) {
     return std::string("Make room in your Use inventory first.");
   }
   return std::nullopt;

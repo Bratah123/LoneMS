@@ -24,6 +24,15 @@
 #include "net/packets/familiar/familiar_packet.h"
 #include "net/packets/mini_room/mini_room_packet.h"
 #include "net/packets/pet/pet_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/companion/user_familiars.h"
+#include "user/companion/user_pets.h"
+#include "user/look/user_look.h"
+#include "user/profession/user_profession.h"
+#include "user/social/user_guild.h"
+#include "user/social/user_mini_room.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "wz/item_info.h"
@@ -65,9 +74,10 @@ void EncodeLookEffects(OutPacket& packet,
   packet.Encode4(static_cast<uint32_t>(remote.bling_monkey_item));
   packet.Encode4(static_cast<uint32_t>(
       game::item::GetActiveNickItem(user.character_data())));
-  packet.Encode4(static_cast<uint32_t>(user.active_damage_skin()));
-  packet.Encode4(static_cast<uint32_t>(game::job::GetDefaultWingItem(
-      user.character_data().character_stat().job, user.dress_changed())));
+  packet.Encode4(static_cast<uint32_t>(user.look().active_damage_skin()));
+  packet.Encode4(static_cast<uint32_t>(
+      game::job::GetDefaultWingItem(user.character_data().character_stat().job,
+                                    user.look().dress_changed())));
   const game::skill::KaiserLook kaiser = game::skill::GetKaiserLook(user);
   packet.Encode4(static_cast<uint32_t>(kaiser.wing));
   packet.Encode4(static_cast<uint32_t>(kaiser.tail));
@@ -100,12 +110,12 @@ void EncodePosition(OutPacket& packet, const ::lonems::user::User& user) {
 }
 
 void EncodePets(OutPacket& packet, const ::lonems::user::User& user) {
-  for (const std::optional<game::pet::Pet>& pet : user.pets()) {
+  for (const std::optional<game::pet::Pet>& pet : user.pets().slots()) {
     if (!pet) {
       continue;
     }
     const game::inventory::InventoryItem* slot =
-        user.FindPetItem(pet->cash_item_sn);
+        user.pets().FindPetItem(pet->cash_item_sn);
     const auto* item = slot != nullptr
                            ? std::get_if<game::item::ItemSlotPet>(&slot->item)
                            : nullptr;
@@ -120,9 +130,10 @@ void EncodePets(OutPacket& packet, const ::lonems::user::User& user) {
 
 void EncodeFamiliars(OutPacket& packet, const ::lonems::user::User& user) {
   const std::optional<game::familiar::Familiar>& familiar =
-      user.summoned_familiar();
+      user.familiars().summoned_familiar();
   const game::character::FamiliarRecord* record =
-      familiar ? user.FindFamiliarRecord(familiar->familiar_id) : nullptr;
+      familiar ? user.familiars().FindFamiliarRecord(familiar->familiar_id)
+               : nullptr;
   if (!familiar || record == nullptr) {
     packet.Encode1(kNoFamiliar);
     return;
@@ -135,8 +146,8 @@ void EncodeFamiliars(OutPacket& packet, const ::lonems::user::User& user) {
 void EncodeMiniRoom(OutPacket& packet, const lonems::user::User& user) {
   const game::field::Field* field = user.field();
   const game::mini_room::MiniRoom* room =
-      field != nullptr && user.mini_room_sn() != 0
-          ? field->mini_room_pool().Find(user.mini_room_sn())
+      field != nullptr && user.mini_room().mini_room_sn() != 0
+          ? field->mini_room_pool().Find(user.mini_room().mini_room_sn())
           : nullptr;
   if (room != nullptr && room->user(0) != user.character_id()) {
     room = nullptr;
@@ -225,7 +236,7 @@ void EncodeEffects(OutPacket& packet,
 
 void EncodeMixVehicleParts(OutPacket& packet,
                            const ::lonems::user::User& user) {
-  const int32_t vehicle = user.temporary_stats().GetValue(
+  const int32_t vehicle = user.buffs().temporary_stats().GetValue(
       game::stat::CharacterTemporaryStat::kRideVehicle);
   if (vehicle != kHoneyButterflyVehicle) {
     return;
@@ -296,13 +307,14 @@ OutPacket UserEnterField(const ::lonems::user::User& user) {
   packet.Encode1(stat.level);
   packet.EncodeStr(stat.character_name);
   packet.EncodeStr(kNoParentName);
-  user.guild_membership().mark.Encode(packet);
+  user.guild().guild_membership().mark.Encode(packet);
   packet.Encode1(stat.gender);
   packet.Encode4(static_cast<uint32_t>(stat.pop));
   packet.Encode4(
       static_cast<uint32_t>(character.ex().farm_user_info.farm_level));
   packet.Encode4(static_cast<uint32_t>(remote.name_tag_mark));
-  user.secondary_stat().EncodeForRemote(packet, user.temporary_stats());
+  user.stat().secondary_stat().EncodeForRemote(packet,
+                                               user.buffs().temporary_stats());
   packet.Encode2(static_cast<uint16_t>(stat.job));
   packet.Encode2(static_cast<uint16_t>(stat.sub_job));
   packet.Encode4(static_cast<uint32_t>(remote.total_chuc));
@@ -347,14 +359,15 @@ OutPacket UserEnterField(const ::lonems::user::User& user) {
               std::span<const game::character::FriendRecord>(
                   character.records().friend_records));
   EncodeMarriage(packet, character, user.character_id());
-  EncodeEffects(packet, remote.effects,
-                game::skill::GetPassiveEffectFlags(user.skill_values()));
+  EncodeEffects(
+      packet, remote.effects,
+      game::skill::GetPassiveEffectFlags(user.skills().skill_values()));
   packet.Encode4(static_cast<uint32_t>(remote.evan_dragon_glide_riding));
   if (game::job::IsKaiserJob(stat.job)) {
     EncodeKaiser(packet, user);
   }
-  packet.Encode1(user.meister_effect_on() ? 1 : 0);
-  packet.Encode4(static_cast<uint32_t>(user.GetMeisterSkillId()));
+  packet.Encode1(user.profession().meister_effect_on() ? 1 : 0);
+  packet.Encode4(static_cast<uint32_t>(user.profession().GetMeisterSkillId()));
   character.ex().farm_user_info.Encode(packet);
   for (uint8_t category = 0;
        category < game::character::kEventNameTagCategoryCount; ++category) {
@@ -412,7 +425,7 @@ OutPacket UserReceiveHP(const ::lonems::user::User& user) {
   packet.Encode4(user.character_id());
   packet.Encode4(
       static_cast<uint32_t>(user.character_data().character_stat().hp));
-  packet.Encode4(static_cast<uint32_t>(user.basic_stat().mhp));
+  packet.Encode4(static_cast<uint32_t>(user.stat().basic_stat().mhp));
   return packet;
 }
 
@@ -467,7 +480,7 @@ OutPacket UserSetActivePortableChair(const ::lonems::user::User& user) {
 OutPacket UserSetDamageSkin(const ::lonems::user::User& user) {
   OutPacket packet(opcode::Server::kUserSetDamageSkin);
   packet.Encode4(user.character_id());
-  packet.Encode4(static_cast<uint32_t>(user.active_damage_skin()));
+  packet.Encode4(static_cast<uint32_t>(user.look().active_damage_skin()));
   return packet;
 }
 
@@ -481,8 +494,9 @@ OutPacket UserSetActiveEffectItem(const ::lonems::user::User& user) {
 OutPacket UserSetDefaultWingItem(const ::lonems::user::User& user) {
   OutPacket packet(opcode::Server::kUserSetDefaultWingItem);
   packet.Encode4(user.character_id());
-  packet.Encode4(static_cast<uint32_t>(game::job::GetDefaultWingItem(
-      user.character_data().character_stat().job, user.dress_changed())));
+  packet.Encode4(static_cast<uint32_t>(
+      game::job::GetDefaultWingItem(user.character_data().character_stat().job,
+                                    user.look().dress_changed())));
   return packet;
 }
 

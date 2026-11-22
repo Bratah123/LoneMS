@@ -21,6 +21,8 @@
 #include "game/mob/mob_behavior.h"
 #include "game/mob/seperate_soul.h"
 #include "net/packets/field/field_packet.h"
+#include "user/social/user_party.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/find.h"
 #include "util/log.h"
@@ -617,7 +619,7 @@ std::optional<int64_t> EncounterContext::GetUserMaxHp(
   if (user == nullptr) {
     return std::nullopt;
   }
-  return int64_t{user->basic_stat().mhp};
+  return int64_t{user->stat().basic_stat().mhp};
 }
 
 bool EncounterContext::IsPartyLeaderIn(const int32_t field_id,
@@ -625,8 +627,8 @@ bool EncounterContext::IsPartyLeaderIn(const int32_t field_id,
   const Field* field = instance_->FindEncounterField(field_id);
   const user::User* user =
       field == nullptr ? nullptr : field->user_pool().Find(character_id);
-  return user != nullptr && user->party_members().party_id != 0 &&
-         user->party_members().leader_id == character_id;
+  return user != nullptr && user->party().party_members().party_id != 0 &&
+         user->party().party_members().leader_id == character_id;
 }
 
 bool EncounterContext::End(const EncounterResult result) {

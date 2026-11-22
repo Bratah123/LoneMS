@@ -26,6 +26,9 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "util/time.h"
@@ -57,14 +60,14 @@ constexpr size_t kAntiMagicShellExtraIndex = 0;
 
 void HealPercent(user::User& user, const int32_t percent) {
   const int64_t hp =
-      int64_t{user.basic_stat().mhp} * percent / util::kPercent32;
+      int64_t{user.stat().basic_stat().mhp} * percent / util::kPercent32;
   const int64_t mp =
-      int64_t{user.basic_stat().mmp} * percent / util::kPercent32;
+      int64_t{user.stat().basic_stat().mmp} * percent / util::kPercent32;
   if (hp > 0) {
-    user.IncHp(util::ClampToInt32(hp));
+    user.stat().IncHp(util::ClampToInt32(hp));
   }
   if (mp > 0) {
-    user.IncMp(util::ClampToInt32(mp));
+    user.stat().IncMp(util::ClampToInt32(mp));
   }
 }
 
@@ -92,20 +95,21 @@ void ApplyInfinity(user::User& user, const wz::SkillEntry& skill,
       MakeSkillTemporaryStat(CharacterTemporaryStat::kStance, data.prop(),
                              skill, level, now),
   };
-  user.SetTemporaryStat(entries);
+  user.buffs().SetTemporaryStat(entries);
   const auto next = std::chrono::duration_cast<std::chrono::milliseconds>(
       constants::kInfinityGrowInterval);
-  std::ignore = user.SetSkillValue(skill.skill_id(), kInfinityNextGrowthValue,
-                                   util::SteadyMillis(now) + next.count());
+  std::ignore =
+      user.skills().SetSkillValue(skill.skill_id(), kInfinityNextGrowthValue,
+                                  util::SteadyMillis(now) + next.count());
 }
 
 // OnTemporaryStatSet 0x16F14E0 keeps the icon for an Infinity-only LP 45
 void GrowInfinity(user::User& user, const wz::SkillEntry& skill,
                   const int32_t level) {
   const stat::TemporaryStatEntry* held =
-      user.temporary_stats().Get(CharacterTemporaryStat::kInfinity);
+      user.buffs().temporary_stats().Get(CharacterTemporaryStat::kInfinity);
   if (held == nullptr || held->reason != skill.skill_id() || user.dead()) {
-    user.ClearSkillValues(skill.skill_id());
+    user.skills().ClearSkillValues(skill.skill_id());
     return;
   }
   const int64_t now_ms = util::NowSteadyMillis();
@@ -113,22 +117,22 @@ void GrowInfinity(user::User& user, const wz::SkillEntry& skill,
       std::chrono::duration_cast<std::chrono::milliseconds>(
           constants::kInfinityGrowInterval)
           .count();
-  const int64_t next =
-      user.skill_values().Get(skill.skill_id(), kInfinityNextGrowthValue);
+  const int64_t next = user.skills().skill_values().Get(
+      skill.skill_id(), kInfinityNextGrowthValue);
   if (next == 0) {
-    std::ignore = user.SetSkillValue(skill.skill_id(), kInfinityNextGrowthValue,
-                                     now_ms + interval);
+    std::ignore = user.skills().SetSkillValue(
+        skill.skill_id(), kInfinityNextGrowthValue, now_ms + interval);
     return;
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
   if (now_ms < next || !data.valid()) {
     return;
   }
-  std::ignore = user.SetSkillValue(skill.skill_id(), kInfinityNextGrowthValue,
-                                   now_ms + interval);
+  std::ignore = user.skills().SetSkillValue(
+      skill.skill_id(), kInfinityNextGrowthValue, now_ms + interval);
   stat::TemporaryStatEntry grown = *held;
   grown.value = util::AddWrapped(grown.value, data.damage());
-  user.SetTemporaryStat(std::span(&grown, 1));
+  user.buffs().SetTemporaryStat(std::span(&grown, 1));
   HealPercent(user, data.y());
 }
 
@@ -149,21 +153,25 @@ void StackArcaneAim(user::User& user, const wz::SkillEntry& skill,
   const int64_t chain_ms =
       std::chrono::duration_cast<std::chrono::milliseconds>(kArcaneAimStackTime)
           .count();
-  int64_t hits = user.skill_values().Get(skill_id, kArcaneAimHitsValue);
-  if (now_ms - user.skill_values().Get(skill_id, kArcaneAimLastHitValue) >
+  int64_t hits =
+      user.skills().skill_values().Get(skill_id, kArcaneAimHitsValue);
+  if (now_ms -
+          user.skills().skill_values().Get(skill_id, kArcaneAimLastHitValue) >
       chain_ms) {
     hits = 0;
   }
   hits = std::min<int64_t>(hits + 1, kArcaneAimHitsBeforeStack);
-  std::ignore = user.SetSkillValue(skill_id, kArcaneAimHitsValue, hits);
-  std::ignore = user.SetSkillValue(skill_id, kArcaneAimLastHitValue, now_ms);
+  std::ignore =
+      user.skills().SetSkillValue(skill_id, kArcaneAimHitsValue, hits);
+  std::ignore =
+      user.skills().SetSkillValue(skill_id, kArcaneAimLastHitValue, now_ms);
   const wz::SkillLevelData data = skill.GetLevelData(level);
   if (hits < kArcaneAimHitsBeforeStack || data.x() <= 0 ||
       !RollSkillProp(*field, data.prop())) {
     return;
   }
   const stat::TemporaryStatEntry* held =
-      user.temporary_stats().Get(CharacterTemporaryStat::kArcaneAim);
+      user.buffs().temporary_stats().Get(CharacterTemporaryStat::kArcaneAim);
   const int32_t stacks =
       held != nullptr && held->reason == skill_id ? held->value / data.x() : 0;
   const stat::TemporaryStatClock::time_point now =
@@ -174,7 +182,7 @@ void StackArcaneAim(user::User& user, const wz::SkillEntry& skill,
   aim.duration_ms = util::ClampToInt32(chain_ms);
   aim.expire = now + kArcaneAimStackTime;
   aim.caster_only = true;
-  user.SetTemporaryStat(std::span(&aim, 1));
+  user.buffs().SetTemporaryStat(std::span(&aim, 1));
 }
 
 // The String.wz text: a prop roll per target takes x percent of its max MP
@@ -213,7 +221,7 @@ void EatMobMp(user::User& user, const wz::SkillEntry& skill,
     eaten += amount;
   }
   if (eaten > 0) {
-    user.IncMp(util::ClampToInt32(eaten));
+    user.stat().IncMp(util::ClampToInt32(eaten));
   }
 }
 
@@ -227,13 +235,13 @@ void RaiseAntiMagicShell(user::User& user, const wz::SkillEntry& skill,
   HoldUntilToggledOff(shell, now);
   shell.extra[kAntiMagicShellExtraIndex] = kUnknownAntiMagicShellExtra;
   shell.caster_only = true;
-  user.SetTemporaryStat(std::span(&shell, 1));
+  user.buffs().SetTemporaryStat(std::span(&shell, 1));
 }
 
 // DoActiveSkill_StatChange 0x154733F refuses a recast while n is above 0
 std::optional<std::string_view> GateAntiMagicShell(const user::User& user) {
-  if (user.temporary_stats().GetValue(CharacterTemporaryStat::kAntiMagicShell) >
-      0) {
+  if (user.buffs().temporary_stats().GetValue(
+          CharacterTemporaryStat::kAntiMagicShell) > 0) {
     return "AntiMagicShell n is above 0";
   }
   return std::nullopt;
@@ -241,8 +249,8 @@ std::optional<std::string_view> GateAntiMagicShell(const user::User& user) {
 
 [[nodiscard]] const stat::TemporaryStatEntry* FindOwnShell(
     const user::User& user, const int32_t skill_id) {
-  const stat::TemporaryStatEntry* held =
-      user.temporary_stats().Get(CharacterTemporaryStat::kAntiMagicShell);
+  const stat::TemporaryStatEntry* held = user.buffs().temporary_stats().Get(
+      CharacterTemporaryStat::kAntiMagicShell);
   return held != nullptr && held->reason == skill_id ? held : nullptr;
 }
 
@@ -285,16 +293,16 @@ void ApplyTeleportMastery(user::User& user, const wz::SkillEntry& skill,
                              skill.GetLevelData(level).x(), skill, level, now);
   HoldUntilToggledOff(entry, now);
   entry.caster_only = true;
-  user.SetTemporaryStat(std::span(&entry, 1));
+  user.buffs().SetTemporaryStat(std::span(&entry, 1));
 }
 
 void OpenTeleportWindow(user::User& user, const int32_t teleport_skill_id) {
-  const stat::TemporaryStats& temporary = user.temporary_stats();
+  const stat::TemporaryStats& temporary = user.buffs().temporary_stats();
   if (temporary.GetValue(CharacterTemporaryStat::kTeleportMasteryOn) > 0 &&
       IsTeleportMasterySkill(
           temporary.GetReason(CharacterTemporaryStat::kTeleportMasteryOn))) {
-    std::ignore = user.SetSkillValue(teleport_skill_id, kTeleportAcceptedValue,
-                                     util::NowSteadyMillis());
+    std::ignore = user.skills().SetSkillValue(
+        teleport_skill_id, kTeleportAcceptedValue, util::NowSteadyMillis());
   }
   SkillEventData teleported;
   teleported.teleported = {.skill_id = teleport_skill_id,
@@ -304,11 +312,11 @@ void OpenTeleportWindow(user::User& user, const int32_t teleport_skill_id) {
 }
 
 void ExpireTeleportWindow(user::User& user, const int32_t teleport_skill_id) {
-  const int64_t accepted =
-      user.skill_values().Get(teleport_skill_id, kTeleportAcceptedValue);
+  const int64_t accepted = user.skills().skill_values().Get(
+      teleport_skill_id, kTeleportAcceptedValue);
   if (accepted > 0 && util::NowSteadyMillis() - accepted >
                           constants::kTeleportMasteryWindow.count()) {
-    user.ClearSkillValues(teleport_skill_id);
+    user.skills().ClearSkillValues(teleport_skill_id);
   }
 }
 
@@ -322,14 +330,14 @@ combat::AttackGate GateTeleportMastery(
     return {.result = AttackGateResult::kRefuse,
             .reason = "a Teleport Mastery hit comes only as a CP 108"};
   }
-  const int64_t accepted =
-      user.skill_values().Get(teleport_skill_id, kTeleportAcceptedValue);
+  const int64_t accepted = user.skills().skill_values().Get(
+      teleport_skill_id, kTeleportAcceptedValue);
   if (accepted == 0 || util::SteadyMillis(now) - accepted >
                            constants::kTeleportMasteryWindow.count()) {
     return {.result = AttackGateResult::kRefuse,
             .reason = "no accepted Teleport within its window"};
   }
-  user.ClearSkillValues(teleport_skill_id);
+  user.skills().ClearSkillValues(teleport_skill_id);
   if (std::cmp_greater(request.target_count,
                        util::AddWrapped(data.mob_count(), extra_targets))) {
     return {.result = AttackGateResult::kRefuse,
@@ -538,20 +546,20 @@ LONEMS_SKILL_EVENT(SkillId::kMageFirePoisonElementalAdaptationFirePoison,
   stat::TemporaryStatEntry shell = *held;
   const wz::SkillLevelData data = skill.GetLevelData(level);
   const int64_t mp =
-      int64_t{user.basic_stat().mmp} * data.x() / util::kPercent32;
+      int64_t{user.stat().basic_stat().mmp} * data.x() / util::kPercent32;
   if (mp > 0) {
-    user.IncMp(-util::ClampToInt32(mp));
+    user.stat().IncMp(-util::ClampToInt32(mp));
   }
   const field::Field* field = user.field();
   if (shell.value < data.y() && field != nullptr &&
       RollSkillProp(*field, data.prop())) {
     ++shell.value;
-    user.SetTemporaryStat(std::span(&shell, 1));
+    user.buffs().SetTemporaryStat(std::span(&shell, 1));
     return;
   }
-  user.ResetTemporaryStat(skill.skill_id());
-  user.SetSkillCooltime(skill.skill_id(), data.cooltime(),
-                        std::chrono::steady_clock::now());
+  user.buffs().ResetTemporaryStat(skill.skill_id());
+  user.skills().SetSkillCooltime(skill.skill_id(), data.cooltime(),
+                                 std::chrono::steady_clock::now());
 }
 
 // Its text: a block opens time s that block every disease, and the cooltime
@@ -576,9 +584,9 @@ LONEMS_SKILL_EVENT(SkillId::kMageThunderColdElementalAdaptationIceLightning,
                              kAntiMagicShellTimedPhase, skill, level, now);
   shell.extra[kAntiMagicShellExtraIndex] = kUnknownAntiMagicShellExtra;
   shell.caster_only = true;
-  user.SetTemporaryStat(std::span(&shell, 1));
-  user.SetSkillCooltime(skill.skill_id(), skill.GetLevelData(level).cooltime(),
-                        now);
+  user.buffs().SetTemporaryStat(std::span(&shell, 1));
+  user.skills().SetSkillCooltime(skill.skill_id(),
+                                 skill.GetLevelData(level).cooltime(), now);
 }
 
 // Its text: the barrier resists one critical disease
@@ -589,7 +597,7 @@ LONEMS_SKILL_EVENT(SkillId::kPriestDivineProtection,
     return;
   }
   event.disease_incoming.prevented = true;
-  user.ResetTemporaryStat(skill.skill_id());
+  user.buffs().ResetTemporaryStat(skill.skill_id());
 }
 
 LONEMS_SKILL_HANDLER(SkillId::kArchmageFirePoisonMapleWarrior) {

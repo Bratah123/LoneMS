@@ -23,6 +23,9 @@
 #include "game/stat/temporary_stat.h"
 #include "net/client_socket.h"
 #include "net/packets/user/user_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -65,9 +68,9 @@ constexpr auto kVengeanceOfAngelSkills = std::to_array<SkillId>({
 // Advanced Blessing's text: it stacks with every buff but Bless
 void ResetBless(user::User& target, const wz::SkillEntry&, int32_t) {
   const int32_t bless = SkillIdValue(SkillId::kClericBless);
-  if (target.temporary_stats().GetReason(CharacterTemporaryStat::kBless) ==
-      bless) {
-    target.ResetTemporaryStat(bless);
+  if (target.buffs().temporary_stats().GetReason(
+          CharacterTemporaryStat::kBless) == bless) {
+    target.buffs().ResetTemporaryStat(bless);
   }
 }
 
@@ -97,7 +100,7 @@ LONEMS_SKILL_HANDLER(SkillId::kBishopAdvancedBlessing) {
   const wz::SkillLevelData data = skill.GetLevelData(level);
   const stat::TemporaryStatClock::time_point now =
       stat::TemporaryStatClock::now();
-  const stat::LearnedSkill ferocity = user.GetLearnedSkill(
+  const stat::LearnedSkill ferocity = user.skills().GetLearnedSkill(
       SkillIdValue(SkillId::kBishopAdvancedBlessingFerocity));
   std::array<stat::TemporaryStatEntry, 5> shared{};
   size_t count = 0;
@@ -136,14 +139,14 @@ LONEMS_SKILL_HANDLER(SkillId::kBishopAdvancedBlessing) {
 }
 
 LONEMS_SKILL_HANDLER(SkillId::kBishopResurrection) {
-  user.ReviveParty(skill, level,
-                   request.affected_member_bits.value_or(kNoPartyMemberBits));
+  user.skills().ReviveParty(
+      skill, level, request.affected_member_bits.value_or(kNoPartyMemberBits));
 }
 
 // Under VengeanceOfAngel the recovery is 2321054's hp at level n
 LONEMS_SKILL_HANDLER(SkillId::kBishopAngelRay) {
   int32_t percent = skill.GetLevelData(level).hp();
-  const int32_t vengeance = user.temporary_stats().GetValue(
+  const int32_t vengeance = user.buffs().temporary_stats().GetValue(
       CharacterTemporaryStat::kVengeanceOfAngel);
   const wz::SkillEntry* indignant = wz::SkillInfo::Get().GetSkill(
       SkillIdValue(SkillId::kBishopRighteouslyIndignant));
@@ -169,7 +172,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kBishopHeavenDoor1052) {
 }
 
 LONEMS_SKILL_USE_GATE(SkillId::kBishopHeavenDoor1055) {
-  const int64_t granted = user.skill_values().Get(
+  const int64_t granted = user.skills().skill_values().Get(
       SkillIdValue(SkillId::kBishopHeavenDoor1052), kAttackPermitValue);
   const int64_t elapsed = util::NowSteadyMillis() - granted;
   if (granted <= 0 || elapsed < 0 ||
@@ -184,7 +187,7 @@ LONEMS_SKILL_COOLTIME(SkillId::kBishopHeavenDoor1055) { return 0; }
 
 // Skill.wz gives the protection no time, so it lasts until it is spent
 LONEMS_SKILL_HANDLER(SkillId::kBishopHeavenDoor1055) {
-  user.ClearSkillValues(SkillIdValue(SkillId::kBishopHeavenDoor1052));
+  user.skills().ClearSkillValues(SkillIdValue(SkillId::kBishopHeavenDoor1052));
   const stat::TemporaryStatClock::time_point now =
       stat::TemporaryStatClock::now();
   stat::TemporaryStatEntry door =
@@ -201,16 +204,16 @@ LONEMS_SKILL_HANDLER(SkillId::kBishopHeavenDoor1055) {
 // Its text: protects from one KO. The user keeps kHeavensDoorSavedHp
 LONEMS_SKILL_EVENT(SkillId::kBishopHeavenDoor1055, SkillEvent::kHit) {
   if (!event.hit.lethal ||
-      user.temporary_stats().GetReason(CharacterTemporaryStat::kHeavensDoor) !=
-          skill.skill_id()) {
+      user.buffs().temporary_stats().GetReason(
+          CharacterTemporaryStat::kHeavensDoor) != skill.skill_id()) {
     return;
   }
   event.hit.prevented = true;
   const int32_t hp = user.character_data().character_stat().hp;
   if (hp > kHeavensDoorSavedHp) {
-    user.IncHp(kHeavensDoorSavedHp - hp);
+    user.stat().IncHp(kHeavensDoorSavedHp - hp);
   }
-  user.ResetTemporaryStat(skill.skill_id());
+  user.buffs().ResetTemporaryStat(skill.skill_id());
   util::LogInfo("[Skill] {} Heaven's Door saved a lethal hit of {}",
                 user.character_id(), event.hit.damage);
 }
@@ -238,7 +241,7 @@ LONEMS_SKILL_HANDLER(SkillId::kBishopRighteouslyIndignant) {
   for (stat::TemporaryStatEntry& entry : entries) {
     HoldUntilToggledOff(entry, now);
   }
-  user.SetTemporaryStat(entries);
+  user.buffs().SetTemporaryStat(entries);
 }
 
 // DoActiveSkill 0x154B2B0 refuses the rest with StringPool 12846

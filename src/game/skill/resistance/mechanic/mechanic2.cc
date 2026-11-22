@@ -10,6 +10,7 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "wz/skill_info.h"
 
@@ -30,7 +31,7 @@ LONEMS_SKILL_HANDLER(SkillId::kMechanic2PerfectArmor) {
       MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kGuard,
                              skill.GetLevelData(level).x(), skill, level, now)};
   HoldUntilToggledOff(entries[0], now);
-  user.SetTemporaryStat(entries);
+  user.buffs().SetTemporaryStat(entries);
 }
 
 LONEMS_SKILL_USE_GATE(SkillId::kMechanic2HomingBeacon) {

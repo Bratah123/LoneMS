@@ -10,6 +10,8 @@
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -29,7 +31,7 @@ constexpr uint64_t kStatChangeRequestFlags =
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserAbilityUpRequest) {
   static_cast<void>(packet.Decode4());
   const uint64_t flag = packet.Decode8();
-  client.OnAbilityUpRequest(packet.failed() ? 0 : flag);
+  client.stat().OnAbilityUpRequest(packet.failed() ? 0 : flag);
 }
 
 // CWvsContext::SendAbilityUpRequest 0x16DA3F0: count x (flag, amount)
@@ -41,14 +43,14 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   if (count > ups.size()) {
     util::LogWarn("[{}] {} sent {} AP pairs", server.name(),
                   client.character_id(), count);
-    client.OnAbilityMassUpRequest({});
+    client.stat().OnAbilityMassUpRequest({});
     return;
   }
   for (uint32_t i = 0; i < count; ++i) {
     ups[i].first = packet.Decode8();
     ups[i].second = static_cast<int32_t>(packet.Decode4());
   }
-  client.OnAbilityMassUpRequest(
+  client.stat().OnAbilityMassUpRequest(
       packet.failed()
           ? std::span<const std::pair<uint64_t, int32_t>>{}
           : std::span<const std::pair<uint64_t, int32_t>>(ups.data(), count));
@@ -64,7 +66,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserChangeStatRequest) {
   if (packet.failed() || flags != kStatChangeRequestFlags) {
     return;
   }
-  client.OnStatChangeRequest(hp, mp, option, std::chrono::steady_clock::now());
+  client.stat().OnStatChangeRequest(hp, mp, option,
+                                    std::chrono::steady_clock::now());
 }
 
 // CWvsContext::CheckDotHeal 0x16D9BC0: u32 stat flag, u32 units
@@ -76,7 +79,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserDotHeal) {
                   client.character_id());
     return;
   }
-  client.OnDotHealRequest(flag, units, std::chrono::steady_clock::now());
+  client.buffs().OnDotHealRequest(flag, units,
+                                  std::chrono::steady_clock::now());
 }
 
 // CWvsContext::SendGivePopularityRequest 0x16F6F00: u32 target, u8 raise
@@ -88,8 +92,9 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   if (packet.failed() || field == nullptr) {
     return;
   }
-  client.OnGivePopularityRequest(field->user_pool().Find(target_id), raise,
-                                 std::chrono::steady_clock::now());
+  client.stat().OnGivePopularityRequest(field->user_pool().Find(target_id),
+                                        raise,
+                                        std::chrono::steady_clock::now());
 }
 
 }  // namespace lonems::server

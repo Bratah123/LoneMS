@@ -122,6 +122,12 @@ struct StatChangedExtra {
   std::optional<BattleRecoveryInfo> battle_recovery_info;
 };
 
+[[nodiscard]] inline StatChangedExtra ExclRequestAnswer() {
+  return {.excl_request_sent = true,
+          .secondary_stat_changed_point = std::nullopt,
+          .battle_recovery_info = std::nullopt};
+}
+
 // CWvsContext::OnStatChanged 0x170D6F0, the stats in game::character::cs
 [[nodiscard]] OutPacket StatChanged(
     const game::character::CharacterData& character, uint64_t flags,

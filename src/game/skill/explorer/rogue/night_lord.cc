@@ -26,6 +26,8 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/skill_info.h"
@@ -81,8 +83,8 @@ LONEMS_SKILL_BUFF(SkillId::kNightLordBleedDart,
 // Its text: while it lasts, attacks bleed the target on prop
 LONEMS_SKILL_EVENT(SkillId::kNightLordBleedDart, SkillEvent::kAttackResolved) {
   const SkillEventData::AttackResolved& attack = event.attack_resolved;
-  const stat::TemporaryStatEntry* toxin =
-      user.temporary_stats().Get(CharacterTemporaryStat::kBleedingToxin);
+  const stat::TemporaryStatEntry* toxin = user.buffs().temporary_stats().Get(
+      CharacterTemporaryStat::kBleedingToxin);
   if (level <= 0 || toxin == nullptr || toxin->reason != skill.skill_id() ||
       attack.result == nullptr || attack.request == nullptr) {
     return;
@@ -184,8 +186,8 @@ LONEMS_AFFECTED_AREA_TICK(SkillId::kNightLordFrailtyCurse) {
     return;
   }
   const wz::SkillLevelData data = entry->GetLevelData(area.level);
-  const bool bosses = owner
-                          ->GetLearnedSkill(SkillIdValue(
+  const bool bosses = owner->skills()
+                          .GetLearnedSkill(SkillIdValue(
                               SkillId::kNightLordFrailtyCurseBossRush))
                           .learned();
   const field::FieldClock::time_point expire =

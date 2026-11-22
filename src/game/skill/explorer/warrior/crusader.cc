@@ -19,6 +19,7 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
@@ -38,9 +39,9 @@ constexpr int32_t kBossPanicBlindDivisor = 2;
 // ComboCostInc lasts subTime from the last Panic, one orb more per use
 void RaiseComboCost(user::User& user, const wz::SkillLevelData& data,
                     const int32_t skill_id) {
-  const int32_t raised =
-      user.temporary_stats().GetValue(CharacterTemporaryStat::kComboCostInc) +
-      1;
+  const int32_t raised = user.buffs().temporary_stats().GetValue(
+                             CharacterTemporaryStat::kComboCostInc) +
+                         1;
   const stat::TemporaryStatClock::time_point now =
       stat::TemporaryStatClock::now();
   const int32_t duration_ms = data.sub_time() * util::kMillisPerSecond32;
@@ -53,7 +54,7 @@ void RaiseComboCost(user::User& user, const wz::SkillLevelData& data,
       .start = now,
       .extra = stat::GetResetTemporaryStatExtra(
           CharacterTemporaryStat::kComboCostInc)};
-  user.SetTemporaryStat(std::span(&cost, 1));
+  user.buffs().SetTemporaryStat(std::span(&cost, 1));
 }
 
 // PDamageForMvP 0xD11842 reads the PAD and MAD n of 1111003 as a percent
@@ -114,10 +115,10 @@ LONEMS_SKILL_EVENT(SkillId::kCrusaderSelfRecovery, SkillEvent::kFieldTick) {
 // CheckConsumeForActiveSkill 0x14C146F needs n above y plus ComboCostInc n
 LONEMS_ATTACK_HANDLER(SkillId::kCrusaderPanic) {
   const int32_t cost =
-      skill.y() + std::min(user.temporary_stats().GetValue(
+      skill.y() + std::min(user.buffs().temporary_stats().GetValue(
                                CharacterTemporaryStat::kComboCostInc),
                            kMaxComboCostInc);
-  if (GetComboOrbs(user.temporary_stats()) < cost) {
+  if (GetComboOrbs(user.buffs().temporary_stats()) < cost) {
     util::LogWarn("[Skill] {} used Panic below {} orbs", user.character_id(),
                   cost);
     return;

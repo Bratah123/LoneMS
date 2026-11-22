@@ -16,6 +16,7 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "wz/skill_info.h"
@@ -64,7 +65,7 @@ void ApplyVenom(user::User& user, const wz::SkillEntry& skill,
                 const int32_t level, const SkillId upgrade,
                 const SkillEventData::AttackResolved& attack) {
   if (level <= 0 || !HasDamagedTarget(attack) ||
-      user.GetLearnedSkill(SkillIdValue(upgrade)).learned()) {
+      user.skills().GetLearnedSkill(SkillIdValue(upgrade)).learned()) {
     return;
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);

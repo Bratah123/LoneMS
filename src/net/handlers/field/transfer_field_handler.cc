@@ -13,6 +13,8 @@
 #include "net/packets/field/field_packet.h"
 #include "net/packets/user/user_packet.h"
 #include "server/channel/channel_server.h"
+#include "user/combat/user_combat.h"
+#include "user/script/user_conversation.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -74,12 +76,12 @@ void ReturnAfterDeath(ChannelServer& server, user::User& user,
     RefuseTransferField(user);
     return;
   }
-  const bool here =
-      revive == game::revive::ReviveType::kAccept && user.UseUpgradeTomb();
+  const bool here = revive == game::revive::ReviveType::kAccept &&
+                    user.combat().UseUpgradeTomb();
   const game::field::TransferTarget target =
       here ? field->UpgradeTombReviveTarget(user)
            : field->DeathReturnTarget(user);
-  user.Revive();
+  user.combat().Revive();
   if (!server.field_manager().TransferUser(user, target,
                                            game::field::FieldClock::now()) ||
       user.field() == nullptr) {
@@ -102,7 +104,7 @@ void TransferAfterReservedEffect(ChannelServer& server, user::User& user,
   }
   const auto now = game::field::FieldClock::now();
   if (!portal_name.empty() || field_key != user.field_key() || user.dead() ||
-      !user.TakeReservedTransfer(target_field, now)) {
+      !user.conversation().TakeReservedTransfer(target_field, now)) {
     util::LogInfo(
         "[{}] Transfer of character {} to field {} refused: no scene sends "
         "there (portal '{}', key {}, field key {})",
@@ -111,7 +113,7 @@ void TransferAfterReservedEffect(ChannelServer& server, user::User& user,
     RefuseTransferField(user);
     return;
   }
-  user.ReleaseDirectionModes();
+  user.conversation().ReleaseDirectionModes();
   game::field::TransferTarget target;
   target.field_id = target_field;
   // A scene inside an instance plays its next field in the same copy

@@ -11,6 +11,7 @@
 #include "game/skill/resistance/demon/demon.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
+#include "user/combat/user_skills.h"
 #include "user/user.h"
 #include "util/time.h"
 #include "wz/skill_info.h"
@@ -34,7 +35,7 @@ void OpenLashFollowUp(user::User& user, const int32_t skill_id) {
       entry->add_attack_type() != combat::kAddAttackTypeMeleeNoConsume ||
       entry->add_attack_skill() <= 0 ||
       !IsDemonLashSkill(entry->add_attack_skill())) {
-    user.ClearSkillValues(kDemonLash);
+    user.skills().ClearSkillValues(kDemonLash);
     return;
   }
   combat::OpenFollowUpAttack(user, kDemonLash, entry->add_attack_skill(),
@@ -44,10 +45,11 @@ void OpenLashFollowUp(user::User& user, const int32_t skill_id) {
 [[nodiscard]] AttackGate TakeLashFollowUp(
     user::User& user, const int32_t skill_id,
     const std::chrono::steady_clock::time_point now) {
-  const int64_t allowed = user.skill_values().Get(kDemonLash, kLashNextValue);
+  const int64_t allowed =
+      user.skills().skill_values().Get(kDemonLash, kLashNextValue);
   const int64_t deadline =
-      user.skill_values().Get(kDemonLash, kLashDeadlineValue);
-  user.ClearSkillValues(kDemonLash);
+      user.skills().skill_values().Get(kDemonLash, kLashDeadlineValue);
+  user.skills().ClearSkillValues(kDemonLash);
   if (allowed != skill_id) {
     return AttackGate{.result = AttackGateResult::kRefuse,
                       .reason = "Demon Lash hit not after the one before"};

@@ -18,6 +18,8 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "util/time.h"
@@ -131,21 +133,24 @@ void TickSelfRecovery(user::User& user, const wz::SkillEntry& skill,
     return;
   }
   const int64_t now_ms = util::NowSteadyMillis();
-  if (now_ms <
-      user.skill_values().Get(skill.skill_id(), kSelfRecoveryReadyValue)) {
+  if (now_ms < user.skills().skill_values().Get(skill.skill_id(),
+                                                kSelfRecoveryReadyValue)) {
     return;
   }
-  std::ignore = user.SetSkillValue(skill.skill_id(), kSelfRecoveryReadyValue,
-                                   now_ms + kSelfRecoveryInterval.count());
+  std::ignore =
+      user.skills().SetSkillValue(skill.skill_id(), kSelfRecoveryReadyValue,
+                                  now_ms + kSelfRecoveryInterval.count());
   const wz::SkillLevelData data = skill.GetLevelData(level);
   const character::CharacterStat& stat = user.character_data().character_stat();
-  if (const int32_t hp = std::min(data.hp(), user.basic_stat().mhp - stat.hp);
+  if (const int32_t hp =
+          std::min(data.hp(), user.stat().basic_stat().mhp - stat.hp);
       hp > 0) {
-    user.IncHp(hp);
+    user.stat().IncHp(hp);
   }
-  if (const int32_t mp = std::min(data.mp(), user.basic_stat().mmp - stat.mp);
+  if (const int32_t mp =
+          std::min(data.mp(), user.stat().basic_stat().mmp - stat.mp);
       mp > 0) {
-    user.IncMp(mp);
+    user.stat().IncMp(mp);
   }
 }
 

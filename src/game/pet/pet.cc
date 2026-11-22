@@ -2,13 +2,11 @@
 
 #include <algorithm>
 #include <array>
-#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
 #include <utility>
 
-#include "game/character/character_data.h"
 #include "game/inventory/inventory.h"
 #include "net/packet.h"
 #include "wz/item_info.h"

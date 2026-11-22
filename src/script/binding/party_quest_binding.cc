@@ -34,6 +34,7 @@
 #include "script/conversation.h"
 #include "script/event_script.h"
 #include "script/script_engine.h"
+#include "user/inventory/user_inventory.h"
 #include "user/user.h"
 #include "wz/item_info.h"
 
@@ -304,7 +305,7 @@ LONEMS_SCRIPT_METHOD(Instance, giveItem,
   }
   const std::array<user::ItemDelta, 1> gain{
       user::ItemDelta{.item_id = item_id, .count = count}};
-  if (!user->ExchangeItems(gain, 0, true)) {
+  if (!user->inventory().ExchangeItems(gain, 0, true)) {
     return args.Return(true);
   }
   game::field::Field* field = user->field();
@@ -332,7 +333,8 @@ LONEMS_SCRIPT_METHOD(Instance, takeItem,
   }
   const std::array<user::ItemDelta, 1> loss{
       user::ItemDelta{.item_id = item_id, .count = -taken}};
-  return args.Return(user->ExchangeItems(loss, 0, true) ? 0 : taken);
+  return args.Return(user->inventory().ExchangeItems(loss, 0, true) ? 0
+                                                                    : taken);
 }
 
 LONEMS_SCRIPT_METHOD(Instance, itemCount,

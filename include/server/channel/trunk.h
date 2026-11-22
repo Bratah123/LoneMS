@@ -4,7 +4,8 @@
 #include <cstdint>
 #include <optional>
 
-#include "user/user.h"
+#include "user/inventory/user_trunk.h"
+#include "user/user_fwd.h"
 
 namespace lonems::server {
 

@@ -67,6 +67,19 @@
 #include "server/reward_library.h"
 #include "server/script_reloader.h"
 #include "server/shop_library.h"
+#include "user/combat/user_skills.h"
+#include "user/companion/user_familiars.h"
+#include "user/companion/user_pets.h"
+#include "user/inventory/user_evolving.h"
+#include "user/inventory/user_inventory.h"
+#include "user/inventory/user_item_upgrade.h"
+#include "user/inventory/user_monster_book.h"
+#include "user/inventory/user_shop.h"
+#include "user/look/user_look.h"
+#include "user/quest/user_quests.h"
+#include "user/script/user_conversation.h"
+#include "user/social/user_guild.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/ascii.h"
 #include "util/log.h"
@@ -488,7 +501,7 @@ LONEMS_COMMAND("level", kTester, "<level>", "Sets your level, EXP to 0.") {
   const std::optional<uint8_t> level =
       context.args().size() == 1 ? ParseNumber<uint8_t>(context.args()[0])
                                  : std::nullopt;
-  if (!level || !context.user().SetLevel(*level)) {
+  if (!level || !context.user().stat().SetLevel(*level)) {
     context.Reply("Usage: {}level <1-{}>", kCommandPrefix,
                   game::character::kMaxLevel);
     return;
@@ -525,13 +538,13 @@ LONEMS_COMMAND("soulmp", kTester, "<value>",
     context.Reply("Usage: {}soulmp <value>", kCommandPrefix);
     return;
   }
-  if (!context.user().SetSoulMp(*value)) {
+  if (!context.user().item_upgrade().SetSoulMp(*value)) {
     context.Reply("Wear a Soul Weapon first.");
     return;
   }
   context.Reply("Soul Gauge set to {} / {}.",
                 context.user().character_data().ex().soul_mp,
-                context.user().worn_soul_weapon().soul_max);
+                context.user().item_upgrade().worn_soul_weapon().soul_max);
 }
 
 LONEMS_COMMAND("look", kTester, "<skin | face id | hair id>",
@@ -548,13 +561,13 @@ LONEMS_COMMAND("look", kTester, "<skin | face id | hair id>",
   switch (game::character::LookKindOf(*id)) {
     case game::character::LookKind::kSkin:
       changed = std::in_range<uint8_t>(*id) &&
-                user.SetSkin(static_cast<uint8_t>(*id));
+                user.look().SetSkin(static_cast<uint8_t>(*id));
       break;
     case game::character::LookKind::kFace:
-      changed = user.SetFace(*id);
+      changed = user.look().SetFace(*id);
       break;
     case game::character::LookKind::kHair:
-      changed = user.SetHair(*id);
+      changed = user.look().SetHair(*id);
       break;
   }
   if (!changed) {
@@ -566,7 +579,8 @@ LONEMS_COMMAND("look", kTester, "<skin | face id | hair id>",
 
 LONEMS_COMMAND("enchant", kTester, "",
                "Opens the Equipment Enchant window (level 20 or above).") {
-  if (!context.user().OpenUI(game::constants::kEquipmentEnchantUiType)) {
+  if (!context.user().conversation().OpenUI(
+          game::constants::kEquipmentEnchantUiType)) {
     context.Reply("The Equipment Enchant window needs level {}.",
                   game::constants::kEquipmentEnchantMinLevel);
   }
@@ -673,7 +687,7 @@ LONEMS_COMMAND("potential", kTester, kPotentialUsage,
     game::item::SetHiddenPotential(
         updated, static_cast<game::item::PotentialGrade>(*rank), bonus);
   }
-  if (!context.user().ReplaceEquip(position, updated)) {
+  if (!context.user().inventory().ReplaceEquip(position, updated)) {
     context.Reply("The equip at {} could not be changed.", position);
     return;
   }
@@ -738,7 +752,7 @@ LONEMS_COMMAND("quest", kTester, "<start|complete|forfeit> <quest id>",
                 player.character_data().character_stat().character_name,
                 player.character_id(), args[0], id);
   if (forfeit) {
-    if (player.ResignQuest(*quest)) {
+    if (player.quests().ResignQuest(*quest)) {
       context.Reply("Quest {} forfeited.", id);
     } else {
       context.Reply("Quest {} is not in progress or cannot be forfeited.", id);
@@ -752,8 +766,8 @@ LONEMS_COMMAND("quest", kTester, "<start|complete|forfeit> <quest id>",
       .force = true};
   const int64_t now = util::NowUnixMillis();
   const user::QuestActOutcome outcome =
-      start ? player.StartQuest(*quest, request, now)
-            : player.CompleteQuest(*quest, request, now);
+      start ? player.quests().StartQuest(*quest, request, now)
+            : player.quests().CompleteQuest(*quest, request, now);
   if (outcome.result == user::QuestActResult::kDone) {
     context.Reply("Quest {} {}: done.", id, args[0]);
   } else {
@@ -778,7 +792,8 @@ LONEMS_COMMAND("pet", kTester, "<item id>", "Gives you a pet.") {
   }
   const user::ItemDelta delta{.item_id = *item_id, .count = 1};
   if (const std::optional<game::inventory::InventoryError> error =
-          context.user().ExchangeItems(std::span(&delta, 1), 0, false)) {
+          context.user().inventory().ExchangeItems(std::span(&delta, 1), 0,
+                                                   false)) {
     context.Reply("Could not give pet {}: {}.", *item_id,
                   InventoryErrorReason(*error));
     return;
@@ -814,8 +829,9 @@ LONEMS_COMMAND("petstat", kTester,
     context.Reply("Unknown value {}.", args[1]);
     return;
   }
-  context.Reply(
-      context.user().SetPetStat(*slot, edit) ? "Set." : "No pet in that slot.");
+  context.Reply(context.user().pets().SetPetStat(*slot, edit)
+                    ? "Set."
+                    : "No pet in that slot.");
 }
 
 LONEMS_COMMAND("petskill", kTester, "<slot> <bit>",
@@ -831,7 +847,7 @@ LONEMS_COMMAND("petskill", kTester, "<slot> <bit>",
   }
   user::PetStatEdit edit;
   edit.skill = bit;
-  context.Reply(context.user().SetPetStat(*slot, edit)
+  context.Reply(context.user().pets().SetPetStat(*slot, edit)
                     ? "Toggled."
                     : "No pet in that slot.");
 }
@@ -847,7 +863,7 @@ LONEMS_COMMAND("petexpire", kTester, "<slot>",
   }
   user::PetStatEdit edit;
   edit.date_dead = util::NowUnixMillis();
-  context.Reply(context.user().SetPetStat(*slot, edit)
+  context.Reply(context.user().pets().SetPetStat(*slot, edit)
                     ? "Expired."
                     : "No pet in that slot.");
 }
@@ -870,7 +886,7 @@ LONEMS_COMMAND("item", kTester, "<item id> [count]",
   }
   const user::ItemDelta delta{.item_id = *item_id, .count = *count};
   const std::optional<game::inventory::InventoryError> error =
-      context.user().ExchangeItems(std::span(&delta, 1), 0, false);
+      context.user().inventory().ExchangeItems(std::span(&delta, 1), 0, false);
   if (error) {
     context.Reply("Could not give item {}: {}.", *item_id,
                   InventoryErrorReason(*error));
@@ -967,7 +983,8 @@ LONEMS_COMMAND("allequips", kTester, "",
   for (const int32_t item_id : kBasicClassWeapons) {
     const user::ItemDelta delta{.item_id = item_id, .count = 1};
     const std::optional<game::inventory::InventoryError> error =
-        context.user().ExchangeItems(std::span(&delta, 1), 0, false);
+        context.user().inventory().ExchangeItems(std::span(&delta, 1), 0,
+                                                 false);
     if (error) {
       context.Reply("Stopped at {}: {}.", item_id,
                     InventoryErrorReason(*error));
@@ -1116,7 +1133,7 @@ LONEMS_COMMAND(
     return;
   }
   const std::optional<game::inventory::InventoryError> error =
-      context.user().ExchangeItems(deltas, 0, false);
+      context.user().inventory().ExchangeItems(deltas, 0, false);
   if (error) {
     context.Reply("Could not give the Fafnir set: {}.",
                   InventoryErrorReason(*error));
@@ -1458,7 +1475,7 @@ LONEMS_COMMAND("endgame", kTester, "",
     const std::span<const user::ItemDelta> batch =
         std::span(deltas).subspan(granted).first(std::min(
             game::inventory::kMaxPlanRequests, deltas.size() - granted));
-    error = user.ExchangeItems(batch, 0, false);
+    error = user.inventory().ExchangeItems(batch, 0, false);
     granted += error ? 0 : batch.size();
   }
   if (error) {
@@ -1466,7 +1483,8 @@ LONEMS_COMMAND("endgame", kTester, "",
                   deltas.size() - granted, InventoryErrorReason(*error));
   }
   if (zero) {
-    if (user.SetZeroWeaponTier(game::item::kZeroWeaponTierCount - 1)) {
+    if (user.item_upgrade().SetZeroWeaponTier(game::item::kZeroWeaponTierCount -
+                                              1)) {
       granted += 2;
     } else {
       add_missing("Zero weapons (free -10 and -11)");
@@ -1513,7 +1531,7 @@ LONEMS_COMMAND("endgame", kTester, "",
       equip.option.chuc = stars;
       equip.item.item_state |= game::item::kHyperUpgradeItemState;
     }
-    if (!user.ReplaceEquip(position, equip)) {
+    if (!user.inventory().ReplaceEquip(position, equip)) {
       continue;
     }
     if (stars < game::constants::kMaxHyperUpgrade) {
@@ -1552,7 +1570,7 @@ LONEMS_COMMAND("core", kTester, "<core id> [count]",
     context.Reply("Usage: {}core <core id> [count]", kCommandPrefix);
     return;
   }
-  if (context.user().GainCore(*id, *count)) {
+  if (context.user().evolving().GainCore(*id, *count)) {
     context.Reply("Added {} of core {}.", *count, *id);
   }
 }
@@ -1613,7 +1631,7 @@ LONEMS_COMMAND("card", kTester, "<card item id>",
     context.Reply("Item {} is not a monster card.", *item_id);
     return;
   }
-  if (context.user().PickUpMonsterCard(*item_id)) {
+  if (context.user().monster_book().PickUpMonsterCard(*item_id)) {
     context.Reply("Recorded card {}.", *item_id);
   } else {
     context.Reply("Card {} is already recorded.", *item_id);
@@ -1638,7 +1656,7 @@ LONEMS_COMMAND("cardset", kTester, "<set id>",
   size_t recorded = 0;
   for (const int32_t item_id : set->cards) {
     if (game::monster_book::GetCount(user.character_data(), item_id) == 0 &&
-        user.PickUpMonsterCard(item_id)) {
+        user.monster_book().PickUpMonsterCard(item_id)) {
       ++recorded;
     }
   }
@@ -1652,7 +1670,8 @@ LONEMS_COMMAND("familiar", kTester, "<card item id> | fatigue <id> <value>",
   if (args.size() == 3 && args[0] == "fatigue") {
     const std::optional<uint32_t> id = ParseNumber<uint32_t>(args[1]);
     const std::optional<uint32_t> fatigue = ParseNumber<uint32_t>(args[2]);
-    if (!id || !fatigue || !context.user().SetFamiliarFatigue(*id, *fatigue)) {
+    if (!id || !fatigue ||
+        !context.user().familiars().SetFamiliarFatigue(*id, *fatigue)) {
       context.Reply("No familiar {} is registered.", args[1]);
       return;
     }
@@ -1669,7 +1688,8 @@ LONEMS_COMMAND("familiar", kTester, "<card item id> | fatigue <id> <value>",
   }
   const user::ItemDelta delta{.item_id = *item_id, .count = 1};
   if (const std::optional<game::inventory::InventoryError> error =
-          context.user().ExchangeItems(std::span(&delta, 1), 0, false)) {
+          context.user().inventory().ExchangeItems(std::span(&delta, 1), 0,
+                                                   false)) {
     context.Reply("Could not give card {}: {}.", *item_id,
                   InventoryErrorReason(*error));
     return;
@@ -1709,8 +1729,8 @@ std::shared_ptr<const game::shop::ShopInfo> MakeTabTestShops() {
 void OpenShopCommand(const CommandContext& context,
                      std::shared_ptr<const game::shop::ShopInfo> shops,
                      const game::shop::NpcShop& shop) {
-  if (!context.user().OpenShop(std::move(shops), shop, shop.default_npc(),
-                               std::nullopt)) {
+  if (!context.user().shop().OpenShop(std::move(shops), shop,
+                                      shop.default_npc(), std::nullopt)) {
     context.Reply("Close the shop you have open first.");
     return;
   }
@@ -1731,7 +1751,7 @@ LONEMS_COMMAND("gachapon", kTester, "[tab]",
     context.Reply("Usage: {}gachapon [tab]", kCommandPrefix);
     return;
   }
-  if (!context.user().OpenGachapon(context.server().gachapon(), tab)) {
+  if (!context.user().shop().OpenGachapon(context.server().gachapon(), tab)) {
     context.Reply(tab ? "Close the window you have open first."
                       : "Close the open window, and hold a ticket of tab 0-4.");
     return;
@@ -1836,7 +1856,7 @@ void SendNxChargeReply(server::ChannelServer& server,
   if (result) {
     if (user::User* charged =
             FindChargedUser(server, *user, name, account_id)) {
-      charged->SetCashBalance(*result);
+      charged->inventory().SetCashBalance(*result);
     }
   }
   const std::string text =
@@ -1867,7 +1887,8 @@ LONEMS_COMMAND("nx", kTester, "<credit|prepaid|maple|reward> <amount> [name]",
                   kCommandPrefix);
     return;
   }
-  const std::optional<int64_t> request_id = context.user().TakeSerialNumber();
+  const std::optional<int64_t> request_id =
+      context.user().inventory().TakeSerialNumber();
   if (!request_id) {
     context.Reply("No serial number is ready, try again.");
     return;
@@ -2030,7 +2051,7 @@ LONEMS_COMMAND("rewardbox", kTester, kRewardBoxUsage,
     return;
   }
   if (const std::optional<std::string_view> error =
-          context.user().GiveRewardBox(std::move(*item));
+          context.user().inventory().GiveRewardBox(std::move(*item));
       error) {
     context.Reply("Not added: {}.", *error);
     return;
@@ -2053,7 +2074,8 @@ LONEMS_COMMAND("guild", kTester, "<gp|ggp|igp|battlesp> <amount> | resetbattle",
                   kCommandPrefix);
     return;
   }
-  if (guilds == nullptr || context.user().guild_membership().guild_id == 0) {
+  if (guilds == nullptr ||
+      context.user().guild().guild_membership().guild_id == 0) {
     context.Reply("You are not in a guild.");
     return;
   }
@@ -2279,7 +2301,7 @@ LONEMS_COMMAND("job", kTester, "<job id | class name>",
     return;
   }
   user::User& user = context.user();
-  if (!user.SetJob(*job)) {
+  if (!user.stat().SetJob(*job)) {
     context.Reply("Job {} is your job already or String.wz does not name it.",
                   *job);
     return;
@@ -2322,7 +2344,7 @@ LONEMS_COMMAND("leveluntil", kTester, "<level>",
         user.character_data().character_stat();
     const int64_t missing =
         game::character::GetNextLevelExp(stat.level) - stat.exp;
-    if (missing <= 0 || !user.IncExp(missing, false)) {
+    if (missing <= 0 || !user.stat().IncExp(missing, false)) {
       break;
     }
   }
@@ -2334,7 +2356,7 @@ LONEMS_COMMAND("exp", kTester, "<amount>", "Gains EXP, levelling up.") {
   const std::optional<int64_t> exp =
       context.args().size() == 1 ? ParseNumber<int64_t>(context.args()[0])
                                  : std::nullopt;
-  if (!exp || !context.user().IncExp(*exp, true)) {
+  if (!exp || !context.user().stat().IncExp(*exp, true)) {
     context.Reply("Usage: {}exp <amount>", kCommandPrefix);
     return;
   }
@@ -2352,7 +2374,7 @@ LONEMS_COMMAND("skill", kTester, "<skill id> <level> [master level]",
   const std::optional<int32_t> master =
       args.size() == 3 ? ParseNumber<int32_t>(args[2]) : std::nullopt;
   if (!level || (args.size() == 3 && !master) ||
-      !context.user().TeachSkill(*skill_id, *level, master)) {
+      !context.user().skills().TeachSkill(*skill_id, *level, master)) {
     context.Reply("Usage: {}skill <skill id> <level> [master level]",
                   kCommandPrefix);
     return;
@@ -2362,7 +2384,7 @@ LONEMS_COMMAND("skill", kTester, "<skill id> <level> [master level]",
 
 LONEMS_COMMAND("maxskills", kTester, "",
                "Maxes every skill you own or have in your skill book.") {
-  context.Reply("Maxed {} skills.", context.user().MaxSkills());
+  context.Reply("Maxed {} skills.", context.user().skills().MaxSkills());
 }
 
 namespace {
@@ -2716,10 +2738,10 @@ LONEMS_COMMAND("supply", kAdmin, "<count>",
                                  : std::nullopt;
   const int32_t cap = game::skill::GetSurplusSupplyMax(
       user.character_data().character_stat().job);
-  const bool learned =
-      user.GetLearnedSkill(game::skill::SkillIdValue(
+  const bool learned = user.skills()
+                           .GetLearnedSkill(game::skill::SkillIdValue(
                                game::skill::SkillId::kResHybridJrSupplySurplus))
-          .learned();
+                           .learned();
   if (!count || *count < 0 || *count > cap || cap == 0 || !learned) {
     context.Reply(
         "Usage: {}supply <0-{}>, as a Xenon who learned Supply Surplus",

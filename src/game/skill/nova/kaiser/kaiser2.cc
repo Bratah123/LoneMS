@@ -15,6 +15,7 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "wz/skill_info.h"
 
@@ -45,7 +46,7 @@ void CastFlyingSwords(user::User& user, const wz::SkillEntry& skill,
   atom.count = static_cast<int32_t>(blades);
   atom.weapon_id = combat::WornWeaponItemId(user.character_data());
   std::ignore = atom.SetAngles(std::span(kFlyingSwordAngles).first(blades));
-  user.SetStopForceAtom(entry, atom);
+  user.buffs().SetStopForceAtom(entry, atom);
 }
 
 }  // namespace

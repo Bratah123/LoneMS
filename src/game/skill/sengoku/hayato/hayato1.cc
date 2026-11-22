@@ -15,6 +15,7 @@
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/basic_stat.h"
+#include "user/combat/user_skills.h"
 #include "user/user.h"
 #include "wz/skill_info.h"
 
@@ -43,8 +44,8 @@ LONEMS_SKILL_EVENT(SkillId::kHayatoBattoujutsuStance,
     return;
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::LearnedSkill soul =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kHayato3BattoujutsuSoul));
+  const stat::LearnedSkill soul = user.skills().GetLearnedSkill(
+      SkillIdValue(SkillId::kHayato3BattoujutsuSoul));
   const int32_t prop = soul.learned() ? soul.data().prop() : data.prop();
   if (prop <= 0 || data.time() <= 0) {
     return;

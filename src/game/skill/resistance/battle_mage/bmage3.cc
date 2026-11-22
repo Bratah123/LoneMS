@@ -22,6 +22,9 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_combat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "wz/skill_info.h"
 
@@ -68,7 +71,7 @@ constexpr size_t kDarkLightningOwnerExtra = 0;
 void SetDarknessEmblem(const user::User& user,
                        const combat::AttackResult& result,
                        const int32_t reason) {
-  const stat::LearnedSkill shock = user.GetLearnedSkill(kDarkShock);
+  const stat::LearnedSkill shock = user.skills().GetLearnedSkill(kDarkShock);
   field::Field* field = user.field();
   if (!shock.learned() || field == nullptr) {
     return;
@@ -106,17 +109,18 @@ LONEMS_SKILL_HANDLER(SkillId::kBMage3DarkShock1016) {
   stat::TemporaryStatEntry shock = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kDarkLighting, kDarkShockOn, skill, level, now);
   HoldUntilToggledOff(shock, now);
-  user.SetTemporaryStat(std::span(&shock, 1));
+  user.buffs().SetTemporaryStat(std::span(&shock, 1));
 }
 
 // TryRegisterTeleport 0x14D2402 attacks only while DarkLighting is on
 LONEMS_ATTACK_GATE(SkillId::kBMage3DarkShock1016) {
-  if (user.temporary_stats().GetValue(CharacterTemporaryStat::kDarkLighting) <=
-      0) {
+  if (user.buffs().temporary_stats().GetValue(
+          CharacterTemporaryStat::kDarkLighting) <= 0) {
     return combat::AttackGate{.result = combat::AttackGateResult::kRefuse,
                               .reason = "Dark Shock is off"};
   }
-  const stat::LearnedSkill teleport = user.GetLearnedSkill(kCombatTeleport);
+  const stat::LearnedSkill teleport =
+      user.skills().GetLearnedSkill(kCombatTeleport);
   if (!request.teleport_start || !request.has_user_position ||
       !teleport.learned() ||
       std::abs(request.teleport_start->x - request.user_x) >
@@ -157,15 +161,15 @@ LONEMS_SKILL_EVENT(SkillId::kBMage3DarkShock1016, SkillEvent::kAttackResolved) {
       break;
     }
     if (target.damage <= 0 || FindOwnEmblem(user, *field, target) == nullptr ||
-        user.HasBonusAttackOn(kDarkShockBonus, target.mob_id, now)) {
+        user.combat().HasBonusAttackOn(kDarkShockBonus, target.mob_id, now)) {
       continue;
     }
     mobs[count++] = target.mob_id;
   }
   if (count > 0) {
-    std::ignore =
-        user.RequestBonusAttack(kDarkShockBonus, std::span(mobs).first(count),
-                                bonus->GetLevelData(level).attack_count(), now);
+    std::ignore = user.combat().RequestBonusAttack(
+        kDarkShockBonus, std::span(mobs).first(count),
+        bonus->GetLevelData(level).attack_count(), now);
   }
 }
 

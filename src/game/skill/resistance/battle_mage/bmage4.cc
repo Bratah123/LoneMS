@@ -26,6 +26,8 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/skill_info.h"
@@ -84,7 +86,7 @@ LONEMS_SKILL_HANDLER(SkillId::kBMage4BattleRage) {
   for (stat::TemporaryStatEntry& entry : entries) {
     HoldUntilToggledOff(entry, now);
   }
-  user.SetTemporaryStat(entries);
+  user.buffs().SetTemporaryStat(entries);
 }
 
 // TryDoingMeleeAttack 0x14E4E20 adds AttackCountX n lines to Finishing Blow
@@ -142,8 +144,8 @@ LONEMS_SKILL_HANDLER(SkillId::kBMage4PartyShield) {
              pool.FindOldestOwned(user.character_id(), skill.skill_id())) {
     pool.Remove(*earlier, false, field->user_pool());
   }
-  const stat::LearnedSkill enhance =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kBMage4PartyShieldEnhance));
+  const stat::LearnedSkill enhance = user.skills().GetLearnedSkill(
+      SkillIdValue(SkillId::kBMage4PartyShieldEnhance));
   const field::AffectedAreaClock::time_point now =
       field::AffectedAreaClock::now();
   field::AffectedArea area;

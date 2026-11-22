@@ -25,6 +25,9 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
+#include "user/combat/user_skills.h"
+#include "user/social/user_party.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/time.h"
 #include "wz/skill_info.h"
@@ -75,7 +78,7 @@ void ApplyAlbatross(user::User& user, const wz::SkillEntry& skill,
                     const int32_t level) {
   const bool upgraded =
       skill.skill_id() == SkillIdValue(SkillId::kWindBreaker4AlbatrossMax);
-  user.ResetTemporaryStat(
+  user.buffs().ResetTemporaryStat(
       SkillIdValue(upgraded ? SkillId::kWindBreaker3Albatross
                             : SkillId::kWindBreaker4AlbatrossMax));
   const wz::SkillLevelData data = skill.GetLevelData(level);
@@ -102,7 +105,7 @@ void ApplyAlbatross(user::User& user, const wz::SkillEntry& skill,
       MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieTerR,
                              data.indie_ter_r(), skill, level, now),
   };
-  user.SetTemporaryStat(
+  user.buffs().SetTemporaryStat(
       std::span(entries).first(upgraded ? entries.size() : kAlbatrossStats));
 }
 
@@ -113,15 +116,17 @@ void TickEmeraldAura(user::User& user, const wz::SkillEntry& skill,
   const int32_t skill_id = skill.skill_id();
   if (level <= 0 || field == nullptr || stats.size() > kMaxEmeraldAuraStats ||
       field->summoned_pool().CountOwned(user.character_id(), skill_id) == 0) {
-    if (user.skill_values().Has(skill_id)) {
-      user.ClearSkillValues(skill_id);
+    if (user.skills().skill_values().Has(skill_id)) {
+      user.skills().ClearSkillValues(skill_id);
     }
     return;
   }
   const int64_t now_ms = util::NowSteadyMillis();
-  if (now_ms < user.skill_values().Get(skill_id, kEmeraldAuraReadyValue) ||
-      !user.SetSkillValue(skill_id, kEmeraldAuraReadyValue,
-                          now_ms + constants::kEmeraldAuraInterval.count())) {
+  if (now_ms <
+          user.skills().skill_values().Get(skill_id, kEmeraldAuraReadyValue) ||
+      !user.skills().SetSkillValue(
+          skill_id, kEmeraldAuraReadyValue,
+          now_ms + constants::kEmeraldAuraInterval.count())) {
     return;
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
@@ -178,7 +183,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kWindBreaker3PinpointPierce) {
   mark.extra[mob::kAddDamPartyOwnerExtra] =
       static_cast<int32_t>(user.character_id());
   mark.extra[mob::kAddDamPartyPartyExtra] =
-      static_cast<int32_t>(user.party_members().party_id);
+      static_cast<int32_t>(user.party().party_members().party_id);
   SetHitMobStatus(user, result, std::span(&mark, 1), kSkillPropAlways,
                   kPinpointPierceOnBosses);
 }

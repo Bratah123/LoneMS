@@ -8,6 +8,7 @@
 #include "net/packet_handler.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "server/channel/channel_server.h"
+#include "user/combat/user_skills.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -31,9 +32,9 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kEnterOpenGateRequest) {
             .battle_recovery_info = std::nullopt}));
     return;
   }
-  client.OnEnterOpenGateRequest(owner_id,
-                                game::field::FieldPoint{.x = x, .y = y},
-                                static_cast<game::field::OpenGateSlot>(from));
+  client.skills().OnEnterOpenGateRequest(
+      owner_id, game::field::FieldPoint{.x = x, .y = y},
+      static_cast<game::field::OpenGateSlot>(from));
 }
 
 }  // namespace lonems::server

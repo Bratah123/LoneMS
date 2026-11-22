@@ -25,6 +25,10 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/quest/user_quests.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -48,7 +52,7 @@ constexpr auto kShadeBeginnerSkills = std::to_array<SkillId>({
 // UpdateSelfStatChange 0x1496990 arms it every 500 ms until r is set
 std::optional<std::string_view> CheckCloseCallArmed(const user::User& user,
                                                     const int32_t skill_id) {
-  if (user.temporary_stats().GetReason(
+  if (user.buffs().temporary_stats().GetReason(
           CharacterTemporaryStat::kPreReviveOnce) == skill_id) {
     return std::string_view("Close Call is armed already");
   }
@@ -64,14 +68,14 @@ void ArmCloseCall(user::User& user, const wz::SkillEntry& skill,
                              kCloseCallArmed, skill, level, now);
   HoldUntilToggledOff(armed, now);
   armed.caster_only = true;
-  user.SetTemporaryStat(std::span(&armed, 1));
+  user.buffs().SetTemporaryStat(std::span(&armed, 1));
 }
 
 // IsSacrosanctity 0x1410410 knows a NotDamaged of r 20050286 or 80000169
 void SurviveCloseCall(user::User& user, const wz::SkillEntry& skill,
                       const int32_t level, SkillEventData::Hit& hit) {
   if (!hit.lethal || hit.prevented || level <= 0 || HoldsSpiritWard(user) ||
-      user.temporary_stats().GetReason(
+      user.buffs().temporary_stats().GetReason(
           CharacterTemporaryStat::kPreReviveOnce) != skill.skill_id()) {
     return;
   }
@@ -90,7 +94,7 @@ void SurviveCloseCall(user::User& user, const wz::SkillEntry& skill,
   guard.expire = now + std::chrono::milliseconds(guard.duration_ms);
   guard.caster_only = true;
   if (guard.duration_ms > 0) {
-    user.SetTemporaryStat(std::span(&guard, 1));
+    user.buffs().SetTemporaryStat(std::span(&guard, 1));
   }
   util::LogInfo("[Skill] {} Close Call {} survived a lethal hit of {}",
                 user.character_id(), skill.skill_id(), hit.damage);
@@ -110,7 +114,7 @@ combat::AttackGate TakeShadeChain(
 
 bool HoldsSpiritWard(const user::User& user) {
   const stat::TemporaryStatEntry* ward =
-      user.temporary_stats().Get(CharacterTemporaryStat::kSpiritGuard);
+      user.buffs().temporary_stats().Get(CharacterTemporaryStat::kSpiritGuard);
   return ward != nullptr && ward->value > 0 &&
          ward->reason == SkillIdValue(SkillId::kHidden4SpiritWard);
 }
@@ -122,8 +126,8 @@ LONEMS_SKILL_HANDLER(SkillId::kHiddenJrFoxTrot) {
           quest::QuestState::kPerform &&
       user.character_data().GetQuest(constants::kShadeFoxTrotUsedRecord) !=
           constants::kShadeFoxTrotUsedValue) {
-    user.SetQuestRecord(constants::kShadeFoxTrotUsedRecord,
-                        constants::kShadeFoxTrotUsedValue);
+    user.quests().SetQuestRecord(constants::kShadeFoxTrotUsedRecord,
+                                 constants::kShadeFoxTrotUsedValue);
   }
   SkillEventData teleported;
   teleported.teleported = {.skill_id = skill.skill_id(),
@@ -143,12 +147,12 @@ LONEMS_SKILL_EVENT(SkillId::kHiddenJrSpiritBond1, SkillEvent::kAttackResolved) {
                            })) {
     return;
   }
-  const int64_t max_hp = user.basic_stat().mhp;
+  const int64_t max_hp = user.stat().basic_stat().mhp;
   const int64_t missing = max_hp - user.character_data().character_stat().hp;
   const auto heal = static_cast<int32_t>(std::clamp<int64_t>(
       max_hp * skill.GetLevelData(level).x() / util::kPercent, 0, missing));
   if (heal > 0) {
-    user.IncHp(heal);
+    user.stat().IncHp(heal);
   }
 }
 
@@ -195,8 +199,8 @@ LONEMS_JOB_EVENT(job::JobScope::Predicate(IsShadeJob),
         user.character_data().GetSkillRecord(SkillIdValue(id)) != nullptr) {
       continue;
     }
-    std::ignore =
-        user.TeachSkill(SkillIdValue(id), entry->max_level(), std::nullopt);
+    std::ignore = user.skills().TeachSkill(SkillIdValue(id), entry->max_level(),
+                                           std::nullopt);
   }
 }
 

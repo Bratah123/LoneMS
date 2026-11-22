@@ -37,6 +37,14 @@
 #include "server/channel/channel_server.h"
 #include "server/channel/mini_room/shop/shop_scanner.h"
 #include "server/channel/script_conversation.h"
+#include "user/companion/user_android.h"
+#include "user/companion/user_pets.h"
+#include "user/inventory/user_inventory.h"
+#include "user/inventory/user_item_upgrade.h"
+#include "user/inventory/user_item_use.h"
+#include "user/look/user_look.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_inner_ability.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
@@ -77,7 +85,7 @@ bool UseUpgradeCashItem(user::User& client, net::InPacket& packet,
               std::to_underlying(game::inventory::InventoryType::kEquip)) &&
           equip_position >= std::numeric_limits<int16_t>::min() &&
           equip_position <= std::numeric_limits<int16_t>::max();
-      client.OnViciousHammerUseRequest(
+      client.item_upgrade().OnViciousHammerUseRequest(
           position, item_id,
           valid ? static_cast<int16_t>(equip_position) : int16_t{0}, now);
       return true;
@@ -93,13 +101,13 @@ bool UseUpgradeCashItem(user::User& client, net::InPacket& packet,
   request.equip_position = static_cast<int16_t>(packet.Decode2());
   request.enchant_dlg = packet.Decode1() != 0;
   if (packet.failed()) {
-    client.ApplyInventoryChange({}, true);
+    client.inventory().ApplyInventoryChange({}, true);
     return true;
   }
   if (type == UpgradeCashSlotItemType::kInnocent) {
-    client.OnCashInnocentItemUseRequest(request, now);
+    client.item_upgrade().OnCashInnocentItemUseRequest(request, now);
   } else {
-    client.OnUpgradeAssistItemUseRequest(request, true, now);
+    client.item_upgrade().OnUpgradeAssistItemUseRequest(request, true, now);
   }
   return true;
 }
@@ -112,9 +120,9 @@ bool UseCubeCashItem(user::User& client, net::InPacket& packet,
     return false;
   }
   const auto equip_position = static_cast<int32_t>(packet.Decode4());
-  client.OnCubeItemUseRequest(position, item_id,
-                              packet.failed() ? 0 : equip_position,
-                              std::chrono::steady_clock::now());
+  client.item_upgrade().OnCubeItemUseRequest(
+      position, item_id, packet.failed() ? 0 : equip_position,
+      std::chrono::steady_clock::now());
   return true;
 }
 
@@ -124,8 +132,8 @@ bool UseNebuliteCashItem(user::User& client, net::InPacket& packet,
   const auto now = std::chrono::steady_clock::now();
   if (item_id == game::constants::kAlienCubeItemId) {
     const auto nebulite_position = static_cast<int32_t>(packet.Decode4());
-    client.OnAlienCubeUse(position, packet.failed() ? 0 : nebulite_position,
-                          now);
+    client.item_upgrade().OnAlienCubeUse(
+        position, packet.failed() ? 0 : nebulite_position, now);
     return true;
   }
   if (item_id != game::constants::kNebuliteDiffuserItemId) {
@@ -133,8 +141,8 @@ bool UseNebuliteCashItem(user::User& client, net::InPacket& packet,
   }
   const auto equip_position = static_cast<int32_t>(packet.Decode4());
   const uint32_t socket = packet.Decode4();
-  client.OnNebuliteDiffuserUse(position, packet.failed() ? 0 : equip_position,
-                               socket, now);
+  client.item_upgrade().OnNebuliteDiffuserUse(
+      position, packet.failed() ? 0 : equip_position, socket, now);
   return true;
 }
 
@@ -192,7 +200,7 @@ void UseAvatarMegaphone(ChannelServer& server, user::User& client,
     if (!chat::IsValidSpeakerText(text, chat::kAvatarMegaphoneMaxLength)) {
       return "bad text";
     }
-    if (!client.HasSpeakerItem(position, item_id)) {
+    if (!client.item_use().HasSpeakerItem(position, item_id)) {
       return "no item at the position";
     }
     return {};
@@ -200,7 +208,7 @@ void UseAvatarMegaphone(ChannelServer& server, user::User& client,
   if (!refused.empty()) {
     util::LogDebug("[Megaphone] {} avatar megaphone {} refused: {}",
                    client.character_id(), item_id, refused);
-    client.ApplyInventoryChange({}, true);
+    client.inventory().ApplyInventoryChange({}, true);
     return;
   }
   const game::character::CharacterData& character = client.character_data();
@@ -218,7 +226,7 @@ void UseAvatarMegaphone(ChannelServer& server, user::User& client,
         AvatarMegaphoneRes(AvatarMegaphoneResult::kWaitTooLong));
     return;
   }
-  if (!client.TakeSpeakerItem(position, item_id)) {
+  if (!client.item_use().TakeSpeakerItem(position, item_id)) {
     return;
   }
   server.BroadcastToWorldAt(
@@ -244,7 +252,7 @@ bool UseSpeakerCashItem(ChannelServer& server, user::User& client,
   if (client.account().IsChatBlocked(util::NowUnixMillis())) {
     util::LogDebug("[Megaphone] {} item {} refused: chat blocked",
                    client.character_id(), item_id);
-    client.ApplyInventoryChange({}, true);
+    client.inventory().ApplyInventoryChange({}, true);
     return true;
   }
   if (type == SpeakerCashSlotItemType::kAvatarMegaphone ||
@@ -259,7 +267,7 @@ bool UseSpeakerCashItem(ChannelServer& server, user::User& client,
   const auto refuse = [&](const std::string_view why) {
     util::LogDebug("[Megaphone] {} item {} refused: {}", client.character_id(),
                    item_id, why);
-    client.ApplyInventoryChange({}, true);
+    client.inventory().ApplyInventoryChange({}, true);
     return true;
   };
   if (type == SpeakerCashSlotItemType::kArtSpeakerWorld) {
@@ -279,7 +287,7 @@ bool UseSpeakerCashItem(ChannelServer& server, user::User& client,
         })) {
       return refuse("bad lines");
     }
-    if (client.TakeSpeakerItem(position, item_id)) {
+    if (client.item_use().TakeSpeakerItem(position, item_id)) {
       server.BroadcastToWorld(
           packets::ArtSpeakerWorld(speaker, sent, channel_id, whisper_icon));
     }
@@ -303,7 +311,7 @@ bool UseSpeakerCashItem(ChannelServer& server, user::User& client,
       }
       shown = *found;
     }
-    if (client.TakeSpeakerItem(position, item_id)) {
+    if (client.item_use().TakeSpeakerItem(position, item_id)) {
       server.BroadcastToWorld(packets::ItemSpeaker(
           speaker, text, channel_id, whisper_icon, shown ? &*shown : nullptr));
     }
@@ -313,7 +321,7 @@ bool UseSpeakerCashItem(ChannelServer& server, user::User& client,
     return refuse("level too low");
   }
   if (type == SpeakerCashSlotItemType::kSpeakerChannel) {
-    if (client.TakeSpeakerItem(position, item_id)) {
+    if (client.item_use().TakeSpeakerItem(position, item_id)) {
       server.BroadcastToChannel(packets::SpeakerChannel(speaker, text));
     }
     return true;
@@ -323,7 +331,7 @@ bool UseSpeakerCashItem(ChannelServer& server, user::User& client,
   if (!broadcast) {
     return refuse("no broadcast type");
   }
-  if (client.TakeSpeakerItem(position, item_id)) {
+  if (client.item_use().TakeSpeakerItem(position, item_id)) {
     server.BroadcastToWorld(packets::SpeakerWorld(*broadcast, speaker, text,
                                                   channel_id, whisper_icon));
   }
@@ -335,19 +343,19 @@ void UseAbilityChangeItem(user::User& client, net::InPacket& packet,
                           const int16_t position, const int32_t item_id) {
   const uint64_t to = packet.Decode8();
   const uint64_t from = packet.Decode8();
-  client.OnAbilityChangeItemUseRequest(position, item_id,
-                                       packet.failed() ? 0 : to, from);
+  client.item_use().OnAbilityChangeItemUseRequest(
+      position, item_id, packet.failed() ? 0 : to, from);
 }
 
 // get_cashslot_item_type 0x55A1D0 case 505: types 23, 24, 78 and 110
 bool UseResetCashItem(user::User& client, net::InPacket& packet,
                       const int16_t position, const int32_t item_id) {
   if (game::item::IsSkillResetItem(item_id)) {
-    client.OnSkillResetItemUseRequest(position, item_id);
+    client.item_use().OnSkillResetItemUseRequest(position, item_id);
     return true;
   }
   if (game::item::IsAbilityResetItem(item_id)) {
-    client.OnAbilityResetItemUseRequest(position, item_id);
+    client.item_use().OnAbilityResetItemUseRequest(position, item_id);
     return true;
   }
   if (game::item::IsAbilityChangeItem(item_id)) {
@@ -360,7 +368,7 @@ bool UseResetCashItem(user::User& client, net::InPacket& packet,
   // SendConsumeCashItemUseRequest 0x16B4700 case 24: u32 raised, u32 lowered
   const auto to_skill = static_cast<int32_t>(packet.Decode4());
   const auto from_skill = static_cast<int32_t>(packet.Decode4());
-  client.OnSkillChangeItemUseRequest(
+  client.item_use().OnSkillChangeItemUseRequest(
       position, item_id, packet.failed() ? 0 : to_skill, from_skill);
   return true;
 }
@@ -386,8 +394,8 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   static_cast<void>(packet.Decode4());
   const auto position = static_cast<int16_t>(packet.Decode2());
   const auto item_id = static_cast<int32_t>(packet.Decode4());
-  client.OnSkillResetItemUseRequest(packet.failed() ? int16_t{0} : position,
-                                    item_id);
+  client.item_use().OnSkillResetItemUseRequest(
+      packet.failed() ? int16_t{0} : position, item_id);
 }
 
 // SendAbilityResetItemUseRequest 0x16859B0: time, slot, item id, exclusive
@@ -396,8 +404,8 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   static_cast<void>(packet.Decode4());
   const auto position = static_cast<int16_t>(packet.Decode2());
   const auto item_id = static_cast<int32_t>(packet.Decode4());
-  client.OnAbilityResetItemUseRequest(packet.failed() ? int16_t{0} : position,
-                                      item_id);
+  client.item_use().OnAbilityResetItemUseRequest(
+      packet.failed() ? int16_t{0} : position, item_id);
 }
 
 // SendAbilityChangeItemUseRequest 0x16A4850 for 2502000, exclusive
@@ -422,14 +430,14 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   }
   // CWvsContext::SendMiracleCirculatorUse 0x168A250 sends only the header
   if (game::character::IsMiracleCirculatorItem(item_id)) {
-    client.OnMiracleCirculatorUse(packet.failed() ? int16_t{0} : position,
-                                  item_id);
+    client.inner_ability().OnMiracleCirculatorUse(
+        packet.failed() ? int16_t{0} : position, item_id);
     return;
   }
   // BeautyAlbum_UseSlotCoupon 0x58CED0 sends only the item use header
   if (game::character::BeautyAlbumSlotCouponKind(item_id)) {
-    client.OnBeautyAlbumSlotCouponUse(packet.failed() ? int16_t{0} : position,
-                                      item_id);
+    client.look().OnBeautyAlbumSlotCouponUse(
+        packet.failed() ? int16_t{0} : position, item_id);
     return;
   }
   if (UseUpgradeCashItem(client, packet, position, item_id) ||
@@ -442,21 +450,21 @@ LONEMS_PACKET_HANDLER(ChannelServer,
     return;
   }
   if (game::item::IsRewardBoxCashItem(item_id)) {
-    client.OnRewardBoxCashItemUse(packet.failed() ? int16_t{0} : position,
-                                  item_id);
+    client.item_use().OnRewardBoxCashItemUse(
+        packet.failed() ? int16_t{0} : position, item_id);
     return;
   }
   // SendConsumeCashItemUseRequest 0x16B4700 case 125 sends only the header
   if (game::item::IsDressUpClotheItem(item_id)) {
-    client.OnDressUpClotheItemUse(packet.failed() ? int16_t{0} : position,
-                                  item_id);
+    client.look().OnDressUpClotheItemUse(
+        packet.failed() ? int16_t{0} : position, item_id);
     return;
   }
   if (const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);
       item != nullptr && item->karma() > 0) {
     const auto target_tab = packet.Decode4();
     const auto target_position = packet.Decode4();
-    client.OnKarmaScissorsUse(
+    client.item_use().OnKarmaScissorsUse(
         position, item_id, packet.failed() ? 0 : target_tab, target_position);
     return;
   }
@@ -469,8 +477,8 @@ LONEMS_PACKET_HANDLER(ChannelServer,
                      client.character_id());
       return;
     }
-    client.OnADBoardItemUse(position, item_id, message,
-                            std::chrono::steady_clock::now());
+    client.item_use().OnADBoardItemUse(position, item_id, message,
+                                       std::chrono::steady_clock::now());
     return;
   }
   // SendConsumeCashItemUseRequest 0x16B4700 case 16 adds the message
@@ -479,42 +487,42 @@ LONEMS_PACKET_HANDLER(ChannelServer,
     if (packet.failed()) {
       util::LogDebug("[Item] {} CP 172 weather truncated",
                      client.character_id());
-      client.ApplyInventoryChange({}, true);
+      client.inventory().ApplyInventoryChange({}, true);
       return;
     }
-    client.OnWeatherItemUse(position, item_id, message,
-                            std::chrono::steady_clock::now());
+    client.item_use().OnWeatherItemUse(position, item_id, message,
+                                       std::chrono::steady_clock::now());
     return;
   }
   if (game::pet::IsCashPetFoodItem(item_id)) {
-    client.OnCashPetFoodUse(position, item_id);
+    client.pets().OnCashPetFoodUse(position, item_id);
     return;
   }
   if (game::pet::IsPetNameItem(item_id)) {
     const auto cash_item_sn = static_cast<int64_t>(packet.Decode8());
     const std::string_view name = packet.DecodeStr();
-    client.OnCashPetRename(position, item_id,
-                           packet.failed() ? 0 : cash_item_sn, name);
+    client.pets().OnCashPetRename(position, item_id,
+                                  packet.failed() ? 0 : cash_item_sn, name);
     return;
   }
   if (game::android::IsAndroidNameItem(item_id)) {
     const auto serial = static_cast<int64_t>(packet.Decode8());
     const std::string_view name = packet.DecodeStr();
-    client.OnAndroidRename(position, item_id, packet.failed() ? 0 : serial,
-                           name);
+    client.android().OnAndroidRename(position, item_id,
+                                     packet.failed() ? 0 : serial, name);
     return;
   }
   if (game::pet::IsPetSkillChangeItem(item_id)) {
     const auto cash_item_sn = static_cast<int64_t>(packet.Decode8());
-    client.OnCashPetSkillChange(position, item_id,
-                                packet.failed() ? 0 : cash_item_sn);
+    client.pets().OnCashPetSkillChange(position, item_id,
+                                       packet.failed() ? 0 : cash_item_sn);
     return;
   }
   if (game::pet::IsPetDyeItem(item_id)) {
     const auto cash_item_sn = static_cast<int64_t>(packet.Decode8());
     const auto hue = static_cast<int32_t>(packet.Decode4());
-    client.OnCashPetDye(position, item_id, packet.failed() ? 0 : cash_item_sn,
-                        hue);
+    client.pets().OnCashPetDye(position, item_id,
+                               packet.failed() ? 0 : cash_item_sn, hue);
     return;
   }
   if (item_id != game::constants::kHyperTeleportRockItemId) {
@@ -533,7 +541,7 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   if (packet.failed() || (world_map && by_name)) {
     return;
   }
-  const std::optional<int32_t> field = client.OnHyperTeleportRockUse(
+  const std::optional<int32_t> field = client.item_use().OnHyperTeleportRockUse(
       position, target_field, by_name, std::chrono::steady_clock::now());
   if (field) {
     game::field::TransferTarget target;
@@ -555,7 +563,8 @@ LONEMS_PACKET_HANDLER(ChannelServer,
     client.socket().SendPacket(net::packets::wvs_context::SetExclRequestSent());
     return;
   }
-  client.OnConsumeHairItemUse(position, item_id, dress_up, android, zero_beta);
+  client.android().OnConsumeHairItemUse(position, item_id, dress_up, android,
+                                        zero_beta);
 }
 
 // CWvsContext::SendCharSlotIncItemUseRequest 0x1686AB0, exclusive
@@ -566,8 +575,9 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   const auto position = static_cast<int16_t>(packet.Decode2());
   const auto item_id = static_cast<int32_t>(packet.Decode4());
   const std::optional<std::string_view> refused =
-      packet.failed() ? "truncated"
-                      : client.CheckCharSlotIncItemUse(position, item_id);
+      packet.failed()
+          ? "truncated"
+          : client.item_use().CheckCharSlotIncItemUse(position, item_id);
   if (refused) {
     util::LogDebug("[Item] {} CP 194 item {} at {} refused: {}",
                    client.character_id(), item_id, position, *refused);
@@ -601,7 +611,7 @@ LONEMS_PACKET_HANDLER(ChannelServer,
           }
           user.mutable_account().set_character_slots(after);
           const user::ItemDelta used{.item_id = item_id, .count = -1};
-          if (user.ExchangeItems(std::span(&used, 1), 0, false)) {
+          if (user.inventory().ExchangeItems(std::span(&used, 1), 0, false)) {
             util::LogError("[Item] {} kept coupon {} after the slot raise",
                            user.character_id(), item_id);
           }
@@ -619,8 +629,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserMapTransferRequest) {
   if (packet.failed()) {
     return;
   }
-  client.OnMapTransferRequest(add, client_type, field_id,
-                              std::chrono::steady_clock::now());
+  client.item_use().OnMapTransferRequest(add, client_type, field_id,
+                                         std::chrono::steady_clock::now());
 }
 
 // CWvsContext::SendStatChangeItemUseRequest 0x16ADC50: u16 position, u32 item
@@ -629,8 +639,9 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   static_cast<void>(packet.Decode4());
   const auto position = static_cast<int16_t>(packet.Decode2());
   const auto item_id = static_cast<int32_t>(packet.Decode4());
-  client.OnStatChangeItemUseRequest(packet.failed() ? int16_t{0} : position,
-                                    item_id, std::chrono::steady_clock::now());
+  client.item_use().OnStatChangeItemUseRequest(
+      packet.failed() ? int16_t{0} : position, item_id,
+      std::chrono::steady_clock::now());
 }
 
 // CWvsContext::SendPortalScrollUseRequest 0x16DE630, exclusive
@@ -639,9 +650,9 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   static_cast<void>(packet.Decode4());
   const auto position = static_cast<int16_t>(packet.Decode2());
   const auto item_id = static_cast<int32_t>(packet.Decode4());
-  const std::optional<int32_t> field =
-      client.OnPortalScrollUse(packet.failed() ? int16_t{0} : position, item_id,
-                               std::chrono::steady_clock::now());
+  const std::optional<int32_t> field = client.item_use().OnPortalScrollUse(
+      packet.failed() ? int16_t{0} : position, item_id,
+      std::chrono::steady_clock::now());
   if (field) {
     game::field::TransferTarget target;
     target.field_id = *field;
@@ -662,8 +673,8 @@ LONEMS_PACKET_HANDLER(ChannelServer,
     client.socket().SendPacket(net::packets::wvs_context::SetExclRequestSent());
     return;
   }
-  client.OnBridleItemUse(position, item_id, mob_id,
-                         std::chrono::steady_clock::now());
+  client.item_use().OnBridleItemUse(position, item_id, mob_id,
+                                    std::chrono::steady_clock::now());
 }
 
 // CWvsContext::SendStatChangeItemCancelRequest 0x16A38E0: u32 reason -item id
@@ -676,7 +687,7 @@ LONEMS_PACKET_HANDLER(ChannelServer,
                    reason);
     return;
   }
-  client.CancelItemBuff(-reason);
+  client.buffs().CancelItemBuff(-reason);
 }
 
 // CWvsContext::SendScriptRunItemRequest 0x16AEBD0: u16 position, u32 item, u32
@@ -688,17 +699,18 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   const uint32_t unknown_script_run_arg = packet.Decode4();
   if (packet.failed()) {
     util::LogDebug("[Item] {} CP 166 truncated", client.character_id());
-    client.ApplyInventoryChange({}, true);
+    client.inventory().ApplyInventoryChange({}, true);
     return;
   }
-  if (const std::optional<std::string_view> refused = client.CheckScriptItemUse(
-          position, item_id, std::chrono::steady_clock::now())) {
+  if (const std::optional<std::string_view> refused =
+          client.item_use().CheckScriptItemUse(
+              position, item_id, std::chrono::steady_clock::now())) {
     util::LogDebug("[Item] {} CP 166 item {} at {} refused: {}",
                    client.character_id(), item_id, position, *refused);
-    client.ApplyInventoryChange({}, true);
+    client.inventory().ApplyInventoryChange({}, true);
     return;
   }
-  client.ApplyInventoryChange({}, true);
+  client.inventory().ApplyInventoryChange({}, true);
   if (!RunItemScript(server, client, position, item_id)) {
     util::LogDebug("[Item] {} CP 166 item {} ({}) started no script",
                    client.character_id(), item_id, unknown_script_run_arg);

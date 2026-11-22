@@ -3,6 +3,7 @@
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 
 namespace lonems::server {
@@ -16,7 +17,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kPassiveskillInfoUpdate) {
   if (packet.failed()) {
     return;
   }
-  client.set_passive_skill_info_update(update);
+  client.stat().set_passive_skill_info_update(update);
 }
 
 }  // namespace lonems::server

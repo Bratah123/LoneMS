@@ -5,6 +5,7 @@
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
+#include "user/look/user_look.h"
 #include "user/user.h"
 
 namespace lonems::server {
@@ -15,7 +16,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSitRequest) {
   if (packet.failed()) {
     return;
   }
-  client.OnSitRequest(field_seat_id);
+  client.look().OnSitRequest(field_seat_id);
 }
 
 // CWvsContext::TryRecovery 0x1684AA6 sends no body and reads no reply
@@ -24,7 +25,8 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   if (packet.remaining() != 0) {
     return;
   }
-  client.OnStatChangeByPortableChairRequest(std::chrono::steady_clock::now());
+  client.look().OnStatChangeByPortableChairRequest(
+      std::chrono::steady_clock::now());
 }
 
 // CWvsContext::SendSitOnPortableChairRequest 0x16A4FE0
@@ -42,7 +44,8 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   if (packet.failed()) {
     return;
   }
-  client.OnPortableChairSitRequest(request, std::chrono::steady_clock::now());
+  client.look().OnPortableChairSitRequest(request,
+                                          std::chrono::steady_clock::now());
 }
 
 }  // namespace lonems::server

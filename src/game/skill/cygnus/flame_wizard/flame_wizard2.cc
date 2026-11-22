@@ -27,6 +27,12 @@
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
 #include "net/packets/user/user_packet.h"
+#include "user/combat/user_combat.h"
+#include "user/combat/user_force_atom.h"
+#include "user/combat/user_skills.h"
+#include "user/social/user_party.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "util/time.h"
@@ -72,7 +78,8 @@ void SetSpiritElementCut(const user::User& user, field::Field& field,
   if (spirit == nullptr) {
     return;
   }
-  const stat::LearnedSkill learned = user.GetLearnedSkill(spirit->skill_id());
+  const stat::LearnedSkill learned =
+      user.skills().GetLearnedSkill(spirit->skill_id());
   if (!learned.learned()) {
     return;
   }
@@ -92,7 +99,7 @@ void SetSpiritElementCut(const user::User& user, field::Field& field,
   cut.extra[mob::kTrueSightOwnerExtra] =
       static_cast<int32_t>(user.character_id());
   cut.extra[mob::kTrueSightPartyExtra] =
-      static_cast<int32_t>(user.party_members().party_id);
+      static_cast<int32_t>(user.party().party_members().party_id);
   cut.extra[mob::kTrueSightPartyRateExtra] = data.w();
   cut.extra[mob::kTrueSightModeExtra] = kOwnedElementOwnerAndParty;
   std::ignore = field.SetMobTemporaryStat(mob_id, std::span(&cut, 1), now);
@@ -152,15 +159,15 @@ void Ignite(user::User& user, const wz::SkillEntry& skill, const int32_t level,
   if (!field->SetMobTemporaryStat(target.mob_id, std::span(&ember, 1), now)) {
     return;
   }
-  user.ArmExplosion(SkillIdValue(SkillId::kUnknownFlameWizard2Skill29),
-                    target.mob_id, end - kExplosionStartSlack,
-                    end + kExplosionStartLate, now);
+  user.force_atom().ArmExplosion(
+      SkillIdValue(SkillId::kUnknownFlameWizard2Skill29), target.mob_id,
+      end - kExplosionStartSlack, end + kExplosionStartLate, now);
   SetSpiritElementCut(user, *field, target.mob_id, end, now);
 }
 
 [[nodiscard]] int64_t FlashfireEnd(const user::User& user) {
-  return user.skill_values().Get(SkillIdValue(SkillId::kFlameWizard2Flashfire),
-                                 kFlashfireEndValue);
+  return user.skills().skill_values().Get(
+      SkillIdValue(SkillId::kFlameWizard2Flashfire), kFlashfireEndValue);
 }
 
 }  // namespace
@@ -173,7 +180,7 @@ LONEMS_SKILL_BUFF(SkillId::kFlameWizard2Ignition,
 LONEMS_SKILL_EVENT(SkillId::kFlameWizard2Ignition,
                    SkillEvent::kAttackResolved) {
   const SkillEventData::AttackResolved& resolved = event.attack_resolved;
-  const stat::TemporaryStats& temporary = user.temporary_stats();
+  const stat::TemporaryStats& temporary = user.buffs().temporary_stats();
   field::Field* field = user.field();
   if (level <= 0 || resolved.result == nullptr || resolved.request == nullptr ||
       field == nullptr || !temporary.IsSet(CharacterTemporaryStat::kEmber) ||
@@ -199,7 +206,7 @@ LONEMS_SKILL_EVENT(SkillId::kFlameWizard2Ignition,
   if (level <= 0 || start.accepted || start.skill_id != skill.skill_id()) {
     return;
   }
-  start.accepted = user.IssueExplosionAttack(
+  start.accepted = user.force_atom().IssueExplosionAttack(
       SkillIdValue(SkillId::kUnknownFlameWizard2Skill29), start.mob_id,
       std::chrono::steady_clock::now());
 }
@@ -207,12 +214,13 @@ LONEMS_SKILL_EVENT(SkillId::kFlameWizard2Ignition,
 // DoActiveSkill_Ember 0x1530320 fires it only from an LP 619, at its point
 LONEMS_ATTACK_GATE(SkillId::kUnknownFlameWizard2Skill29) {
   const std::optional<combat::AttackPoint> point =
-      user.TakeExplosionAttack(request.skill_id, request.explosion_key, now);
+      user.force_atom().TakeExplosionAttack(request.skill_id,
+                                            request.explosion_key, now);
   if (!point) {
     return {.result = combat::AttackGateResult::kRefuse,
             .reason = "no LP 619 explosion issued its key"};
   }
-  user.SetAttackOrigin(request.skill_id, *point, 0);
+  user.combat().SetAttackOrigin(request.skill_id, *point, 0);
   return {.result = combat::AttackGateResult::kAllowFree, .reason = {}};
 }
 
@@ -268,16 +276,17 @@ LONEMS_SKILL_HANDLER(SkillId::kFlameWizard2Flashfire) {
           false, net::packets::user::TeleportCallingType::kNoEcho,
           user.character_id(), trail->position->x, trail->position->y));
     }
-    user.ClearFlashfireTrail(true);
-    user.ClearSkillValues(skill.skill_id());
+    user.combat().ClearFlashfireTrail(true);
+    user.skills().ClearSkillValues(skill.skill_id());
     return;
   }
   const auto life = std::min<std::chrono::milliseconds>(
       std::chrono::seconds(skill.GetLevelData(level).time()),
       kFlashfireClientTrailLife);
-  std::ignore = user.SetSkillValue(skill.skill_id(), kFlashfireEndValue,
-                                   util::NowSteadyMillis() + life.count());
-  user.SetFlashfireTrail(
+  std::ignore =
+      user.skills().SetSkillValue(skill.skill_id(), kFlashfireEndValue,
+                                  util::NowSteadyMillis() + life.count());
+  user.combat().SetFlashfireTrail(
       level, static_cast<int16_t>(request.reserve_teleport->reserve.x),
       static_cast<int16_t>(request.reserve_teleport->reserve.y));
 }
@@ -287,8 +296,8 @@ LONEMS_SKILL_EVENT(SkillId::kFlameWizard2Flashfire, SkillEvent::kFieldTick) {
       util::NowSteadyMillis() <= FlashfireEnd(user)) {
     return;
   }
-  user.ClearFlashfireTrail(false);
-  user.ClearSkillValues(skill.skill_id());
+  user.combat().ClearFlashfireTrail(false);
+  user.skills().ClearSkillValues(skill.skill_id());
 }
 
 LONEMS_SKILL_BUFF(SkillId::kFlameWizard2WordOfFire,
@@ -299,10 +308,10 @@ LONEMS_SKILL_BUFF(SkillId::kFlameWizard2WordOfFire,
 
 // x percent of the max MP back at once
 LONEMS_SKILL_HANDLER(SkillId::kFlameWizard2ControlledBurn) {
-  const int64_t mp = int64_t{user.basic_stat().mmp} *
+  const int64_t mp = int64_t{user.stat().basic_stat().mmp} *
                      skill.GetLevelData(level).x() / util::kPercent;
   if (mp > 0) {
-    user.IncMp(static_cast<int32_t>(std::min<int64_t>(mp, INT32_MAX)));
+    user.stat().IncMp(static_cast<int32_t>(std::min<int64_t>(mp, INT32_MAX)));
   }
 }
 

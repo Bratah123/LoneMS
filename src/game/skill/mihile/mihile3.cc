@@ -14,6 +14,7 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "util/time.h"
@@ -57,7 +58,7 @@ LONEMS_SKILL_HANDLER(SkillId::kMichael3EnduringSpirit) {
     entry.duration_ms = duration_ms;
     entry.expire = now + std::chrono::milliseconds(duration_ms);
   }
-  user.SetTemporaryStat(entries);
+  user.buffs().SetTemporaryStat(entries);
 }
 
 LONEMS_SKILL_EVENT(SkillId::kMichael3SelfRecovery, SkillEvent::kFieldTick) {

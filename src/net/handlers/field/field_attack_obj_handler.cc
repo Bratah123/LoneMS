@@ -2,12 +2,14 @@
 #include <cstdint>
 #include <string_view>
 #include <tuple>
+#include <utility>
 
 #include "game/field/field.h"
 #include "game/field/pool/field_attack_obj_pool.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
+#include "user/combat/user_combat.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -63,7 +65,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserB2BodyRequest) {
   }
   if (request.type != game::field::B2BodyType::kBox2DObjThough) {
     util::LogDebug("[{}] {} B2 body type {} ignored", server.name(),
-                   client.character_id(), static_cast<uint16_t>(request.type));
+                   client.character_id(), std::to_underlying(request.type));
     return;
   }
   if (!request.Decode(packet)) {
@@ -71,7 +73,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserB2BodyRequest) {
     return;
   }
   if (game::field::IsShotBodySkill(request.skill_id)) {
-    client.OnShotBodyRequest(request, now);
+    client.combat().OnShotBodyRequest(request, now);
     return;
   }
   std::ignore = field->field_attack_obj_pool().OnB2BodyRequest(

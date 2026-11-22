@@ -10,7 +10,7 @@
 
 namespace lonems::game::skill {
 
-// Regen n is the HP User::HealRegen heals every kRegenHealInterval
+// Regen n is the HP UserBuffs::HealRegen heals every kRegenHealInterval
 LONEMS_SKILL_BUFF(SkillId::kNoviceRecovery,
                   {stat::CharacterTemporaryStat::kRegen, wz::SkillField::kX})
 

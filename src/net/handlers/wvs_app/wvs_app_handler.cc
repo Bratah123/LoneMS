@@ -15,6 +15,7 @@
 #include "server/cash_shop/cash_shop_server.h"
 #include "server/channel/channel_server.h"
 #include "server/login/login_server.h"
+#include "user/user.h"
 #include "util/log.h"
 
 namespace lonems::server {

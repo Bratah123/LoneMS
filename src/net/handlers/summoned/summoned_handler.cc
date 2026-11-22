@@ -13,6 +13,8 @@
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
+#include "user/combat/user_combat.h"
+#include "user/companion/user_summoned.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -69,7 +71,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kSummonedHit) {
     mob_hit.template_id = hit.mob_template_id;
     mob_hit.mob_id = hit.has_mob_id ? hit.mob_id : 0;
     relay_damage =
-        client.ReplaySummonedHit(mob_hit, std::chrono::steady_clock::now())
+        client.combat()
+            .ReplaySummonedHit(mob_hit, std::chrono::steady_clock::now())
             .RelayDamage(hit.damage);
   }
   game::field::Field* field = client.field();
@@ -78,7 +81,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kSummonedHit) {
   }
   if (const std::optional<game::field::SummonedDecoyHit> decoy =
           field->summoned_pool().OnHit(*field, client, hit, relay_damage)) {
-    client.OnSummonedDecoyHit(*decoy);
+    client.summoned().OnSummonedDecoyHit(*decoy);
   }
 }
 
@@ -114,7 +117,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kRemove) {
                    server.name(), client.character_id(), id);
     return;
   }
-  static_cast<void>(client.RemoveSummoned(
+  static_cast<void>(client.summoned().RemoveSummoned(
       summoned->skill_id(), game::summoned::SummonedLeaveType::kDefault));
 }
 
@@ -136,7 +139,7 @@ LONEMS_PACKET_HANDLER(ChannelServer,
                    server.name(), client.character_id(), id);
     return;
   }
-  client.OnSummonedAssistAttackDone(*summoned);
+  client.summoned().OnSummonedAssistAttackDone(*summoned);
 }
 
 // CSummoned::SendAction 0xD48580

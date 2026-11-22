@@ -97,6 +97,8 @@ PlanResign(const wz::QuestTemplate& quest,
 [[nodiscard]] bool IsActSupported(const wz::QuestAct& act);
 [[nodiscard]] std::span<const std::string_view> SupportedActKeys();
 
+[[nodiscard]] uint32_t QuestRandom();
+
 }  // namespace lonems::game::quest
 
 #endif  // LONEMS_GAME_QUEST_QUEST_ACT_H_

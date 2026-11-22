@@ -50,6 +50,10 @@
 #include "server/channel/trunk.h"
 #include "server/channel/user_drop.h"
 #include "user/direction_state.h"
+#include "user/inventory/user_inventory.h"
+#include "user/inventory/user_shop.h"
+#include "user/script/user_conversation.h"
+#include "user/social/user_party.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/field_info.h"
@@ -336,7 +340,7 @@ void RunEndAction(ChannelServer& server, user::User& user,
     OpenStoreBank(server, user, bank->npc_template_id);
   } else if (const auto* gachapon =
                  std::get_if<script::OpenGachaponAction>(&action)) {
-    if (!user.OpenGachapon(server.gachapon(), gachapon->tab)) {
+    if (!user.shop().OpenGachapon(server.gachapon(), gachapon->tab)) {
       user.socket().SendPacket(net::packets::user::UserChatMsg(
           net::packets::user::ChatLogType::kSystem,
           "The Gachapon cannot be opened right now."));
@@ -392,7 +396,7 @@ void StartFieldEnterScript(ChannelServer& server, user::User& user,
   if (name.empty()) {
     return;
   }
-  user.clear_conversation();
+  user.conversation().clear_conversation();
   script::ConversationStart start =
       MakeScriptStart(server, script::ScriptType::kField, name, user);
   start.field = script::Field{.field_id = field.field_id()};
@@ -471,7 +475,7 @@ std::string_view QuestScriptName(const wz::QuestTemplate& quest,
 
 // Starts a node that fired while another script ran, once none is open
 void RunDeferredNode(ChannelServer& server, user::User& user) {
-  user::DirectionState& state = user.direction_state();
+  user::DirectionState& state = user.conversation().direction_state();
   std::optional<user::PendingDirectionNode>& pending = state.pending_node;
   if (!pending || !pending->deferred || HasOpenConversation(server, user)) {
     return;
@@ -485,7 +489,7 @@ void RunDeferredNode(ChannelServer& server, user::User& user) {
   }
   const wz::DirectionNode* node =
       field->field_template().GetDirectionNode(index);
-  if (!user.in_game_direction_mode() || node == nullptr ||
+  if (!user.conversation().in_game_direction_mode() || node == nullptr ||
       deferred.event >= node->events().size()) {
     EndDirectionNode(user, index, deferred.field_key);
     return;
@@ -498,8 +502,8 @@ void OnScriptClosed(ChannelServer& server, const uint32_t character_id,
                     const script::ConversationEnd& end) {
   user::User* user = server.FindUser(character_id);
   // A timeout or an error closes it outside any handler that would clear it
-  if (user != nullptr && user->conversation() == end.handle) {
-    user->clear_conversation();
+  if (user != nullptr && user->conversation().handle() == end.handle) {
+    user->conversation().clear_conversation();
   }
   if (IsUserUnavailable(user)) {
     return;
@@ -507,9 +511,9 @@ void OnScriptClosed(ChannelServer& server, const uint32_t character_id,
   if (end.aborted && end.direction_scene) {
     util::LogInfo("[Direction] a scene script stopped early ({})",
                   ConversationOwner(*user));
-    user->ReleaseDirectionModes();
+    user->conversation().ReleaseDirectionModes();
   }
-  if (!user->direction_state().has_deferred_node()) {
+  if (!user->conversation().direction_state().has_deferred_node()) {
     return;
   }
   asio::post(server.game_context(), [&server, character_id] {
@@ -553,7 +557,7 @@ const user::User* FirstInFlightMember(
 }
 
 bool IsWholePartyInField(const user::User& user) {
-  const world::party::PartyMembers& party = user.party_members();
+  const world::party::PartyMembers& party = user.party().party_members();
   if (party.party_id == 0) {
     return true;
   }
@@ -578,7 +582,7 @@ bool PreparePartyAdmission(const game::field::FieldManager& manager,
                            game::field::InstancePartyAdmission& admission,
                            const bool with_party,
                            std::vector<user::User*>& party) {
-  const auto& roster = leader.party_members();
+  const auto& roster = leader.party().party_members();
   const auto* field = leader.field();
   if (field == nullptr || field->instance() != nullptr ||
       field->field_id() != admission.field_id ||
@@ -609,10 +613,11 @@ bool PreparePartyAdmission(const game::field::FieldManager& manager,
                               return member->IsDoing(activity);
                             }) ||
         (reserved != nullptr && reserved->has_fixed_roster()) ||
-        member->party_members().party_id != roster.party_id ||
+        member->party().party_members().party_id != roster.party_id ||
         (with_party &&
-         (member->party_members().leader_id != roster.leader_id ||
-          member->party_members().character_ids != roster.character_ids))) {
+         (member->party().party_members().leader_id != roster.leader_id ||
+          member->party().party_members().character_ids !=
+              roster.character_ids))) {
       return false;
     }
     if (member != &leader) {
@@ -645,7 +650,7 @@ bool LeaderHoldsEventEntryItem(
     const user::User& leader,
     const game::field::InstanceEntryItem& entry_item) {
   const user::ItemDelta loss = EventEntryItemLoss(entry_item);
-  return !leader.CanExchangeItems(std::span(&loss, 1)).has_value();
+  return !leader.inventory().CanExchangeItems(std::span(&loss, 1)).has_value();
 }
 
 void TellEventEntryItemMissing(
@@ -661,7 +666,9 @@ void TakeEventEntryItem(user::User& leader,
                         const std::string_view event_name,
                         const game::field::InstanceId instance_id) {
   const user::ItemDelta loss = EventEntryItemLoss(entry_item);
-  if (leader.ExchangeItems(std::span(&loss, 1), 0, true).has_value()) {
+  if (leader.inventory()
+          .ExchangeItems(std::span(&loss, 1), 0, true)
+          .has_value()) {
     util::LogError(
         "[Script] event {} (instance {}): {} entered without losing {} x{}",
         event_name, instance_id, ConversationOwner(leader), entry_item.item_id,
@@ -672,8 +679,9 @@ void TakeEventEntryItem(user::User& leader,
 }  // namespace
 
 bool HasOpenConversation(ChannelServer& server, const user::User& user) {
-  return user.conversation() &&
-         server.field_manager().script_engine().IsOpen(*user.conversation());
+  return user.conversation().handle() &&
+         server.field_manager().script_engine().IsOpen(
+             *user.conversation().handle());
 }
 
 script::ConversationStart MakeScriptStart(ChannelServer& server,
@@ -702,9 +710,9 @@ void FinishScriptStep(ChannelServer& server, user::User& user,
   std::string source_script = std::exchange(trampoline.last_script, {});
   script::ScriptEngine& engine = server.field_manager().script_engine();
   if (engine.IsOpen(handle)) {
-    user.set_conversation(handle);
+    user.conversation().set_conversation(handle);
   } else {
-    user.clear_conversation();
+    user.conversation().clear_conversation();
   }
   std::optional<script::EndAction> action = engine.TakeEndAction(handle);
   if (!action) {
@@ -792,8 +800,8 @@ bool StartEvent(ChannelServer& server, user::User& user,
       admission = *checked;
     }
     config.party_quest_start = game::field::PartyQuestStart{
-        .party_id = user.party_members().party_id,
-        .leader_id = user.party_members().leader_id,
+        .party_id = user.party().party_members().party_id,
+        .leader_id = user.party().party_members().leader_id,
         .mob_level = admission ? admission->mob_level
                                : user.character_data().character_stat().level,
         .charge_daily = with_party && !options.ignore_daily,
@@ -1045,7 +1053,7 @@ void RunFieldEnterScripts(ChannelServer& server, user::User& user) {
 
 void EndDirectionNode(user::User& user, const uint8_t node,
                       const uint8_t field_key) {
-  user::DirectionState& state = user.direction_state();
+  user::DirectionState& state = user.conversation().direction_state();
   if (!state.IsPendingNode(node) || user.field() == nullptr ||
       user.field_key() != field_key) {
     return;
@@ -1061,9 +1069,9 @@ void RunDirectionNodeScript(ChannelServer& server, user::User& user,
     return;
   }
   const uint8_t field_key = user.field_key();
-  user.direction_state().pending_node =
+  user.conversation().direction_state().pending_node =
       user::PendingDirectionNode{.node = node, .deferred = std::nullopt};
-  user.clear_conversation();
+  user.conversation().clear_conversation();
   script::ConversationStart start =
       MakeScriptStart(server, script::ScriptType::kField, name, user);
   start.field = script::Field{.field_id = field->field_id()};
@@ -1101,7 +1109,7 @@ void RunReactorScript(ChannelServer& server, user::User& user,
       HasOpenConversation(server, user)) {
     return;
   }
-  user.clear_conversation();
+  user.conversation().clear_conversation();
   script::ConversationStart start = MakeScriptStart(
       server, script::ScriptType::kReactor, reactor->action(), user);
   start.reactor = script::Reactor{.template_id = template_id,
@@ -1132,7 +1140,7 @@ void RunMobScript(ChannelServer& server, user::User& user,
                   template_id, ConversationOwner(user));
     return;
   }
-  user.clear_conversation();
+  user.conversation().clear_conversation();
   script::ConversationStart start = MakeScriptStart(
       server, script::ScriptType::kMob, std::to_string(template_id), user);
   start.field = script::Field{.field_id = field->field_id()};
@@ -1149,7 +1157,7 @@ bool RunNamedNpcScript(ChannelServer& server, user::User& user,
   if (HasOpenConversation(server, user)) {
     return false;
   }
-  user.clear_conversation();
+  user.conversation().clear_conversation();
   script::ConversationStart start =
       MakeScriptStart(server, script::ScriptType::kNpc, name, user);
   start.npc = script::ScriptSpeaker{.template_id = speaker_template_id};
@@ -1172,7 +1180,7 @@ bool RunItemScript(ChannelServer& server, user::User& user,
       HasOpenConversation(server, user)) {
     return false;
   }
-  user.clear_conversation();
+  user.conversation().clear_conversation();
   script::ConversationStart start = MakeScriptStart(
       server, script::ScriptType::kItem, item->spec_script(), user);
   start.npc = script::ScriptSpeaker{.template_id = item->spec_npc()};
@@ -1195,7 +1203,7 @@ bool RunLotteryItemScript(ChannelServer& server, user::User& user,
   if (HasOpenConversation(server, user)) {
     return false;
   }
-  user.clear_conversation();
+  user.conversation().clear_conversation();
   const std::string name = std::format("lottery_{}", item_id);
   script::ConversationStart start =
       MakeScriptStart(server, script::ScriptType::kItem, name, user);
@@ -1223,7 +1231,7 @@ bool RunPetLifeScript(ChannelServer& server, user::User& user,
       HasOpenConversation(server, user)) {
     return false;
   }
-  user.clear_conversation();
+  user.conversation().clear_conversation();
   script::ConversationStart start = MakeScriptStart(
       server, script::ScriptType::kItem, premium->spec_script(), user);
   start.npc = script::ScriptSpeaker{.template_id = premium->spec_npc()};
@@ -1243,7 +1251,7 @@ bool RunNpcSpeechScript(ChannelServer& server, user::User& user,
   if (name.empty() || HasOpenConversation(server, user)) {
     return false;
   }
-  user.clear_conversation();
+  user.conversation().clear_conversation();
   script::ConversationStart start =
       MakeScriptStart(server, script::ScriptType::kQuest, name, user);
   start.npc = script::ScriptSpeaker{.template_id = npc_template_id};
@@ -1277,7 +1285,7 @@ bool StartQuestScript(ChannelServer& server, user::User& user,
   if (HasOpenConversation(server, user)) {
     return true;
   }
-  user.clear_conversation();
+  user.conversation().clear_conversation();
   script::ConversationStart start =
       MakeScriptStart(server, script::ScriptType::kQuest, name, user);
   start.npc = script::ScriptSpeaker{.template_id = npc_template_id};

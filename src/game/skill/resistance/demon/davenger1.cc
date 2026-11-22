@@ -10,6 +10,9 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "wz/skill_info.h"
@@ -30,13 +33,13 @@ LONEMS_SKILL_HANDLER(SkillId::kDAvengerOverloadRelease) {
   const stat::TemporaryStatEntry max_hp = MakeSkillTemporaryStat(
       stat::CharacterTemporaryStat::kIndieMHPR, data.indie_mhp_r(), skill,
       level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&max_hp, 1));
+  user.buffs().SetTemporaryStat(std::span(&max_hp, 1));
   SetOverload(user, 0);
-  user.ClearSkillValues(SkillIdValue(SkillId::kDSlayerJrExceed));
+  user.skills().ClearSkillValues(SkillIdValue(SkillId::kDSlayerJrExceed));
   const int64_t heal =
-      int64_t{user.basic_stat().mhp} * data.x() / util::kPercent;
+      int64_t{user.stat().basic_stat().mhp} * data.x() / util::kPercent;
   if (heal > 0 && !user.dead()) {
-    user.IncHp(static_cast<int32_t>(heal));
+    user.stat().IncHp(static_cast<int32_t>(heal));
   }
 }
 

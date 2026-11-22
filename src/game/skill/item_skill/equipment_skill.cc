@@ -21,6 +21,9 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "wz/item_info.h"
@@ -53,14 +56,14 @@ void SetRingStats(user::User& user, const wz::SkillEntry& skill,
     entries.at(count++) =
         MakeSkillTemporaryStat(ring.stat, ring.value, skill, level, now);
   }
-  user.SetTemporaryStat(std::span(entries).first(count));
+  user.buffs().SetTemporaryStat(std::span(entries).first(count));
 }
 
 combat::MainStats RingMainStats(const user::User& user) {
   const item::WeaponType weapon =
       GetWornWeaponType(user.character_data(), item::BodyPart::kWeapon);
-  const combat::MainStats main =
-      combat::GetMainStatsByWT(std::to_underlying(weapon), user.basic_stat());
+  const combat::MainStats main = combat::GetMainStatsByWT(
+      std::to_underlying(weapon), user.stat().basic_stat());
   if (main.str || main.dex || main.int_ || main.luk) {
     return main;
   }
@@ -78,7 +81,7 @@ combat::MainStats RingMainStats(const user::User& user) {
 
 int64_t RingMainStatValue(const user::User& user) {
   const combat::MainStats main = RingMainStats(user);
-  const stat::BasicStat& stat = user.basic_stat();
+  const stat::BasicStat& stat = user.stat().basic_stat();
   return int64_t{main.str ? stat.str : 0} + (main.dex ? stat.dex : 0) +
          (main.int_ ? stat.int_ : 0) + (main.luk ? stat.luk : 0);
 }
@@ -117,7 +120,8 @@ int64_t WeaponDefaultAttack(const user::User& user) {
 void CastTriggeredRing(user::User& user, const wz::SkillEntry& skill,
                        const int32_t level,
                        const std::span<const SkillStat> rows) {
-  if (user.TakeSkillCooltime(skill, level, std::chrono::steady_clock::now())) {
+  if (user.skills().TakeSkillCooltime(skill, level,
+                                      std::chrono::steady_clock::now())) {
     SetSkillStats(user, skill, level, rows);
   }
 }
@@ -168,11 +172,12 @@ LONEMS_SKILL_BUFF(SkillId::kCommonMaxCriticalRing,
                   {CharacterTemporaryStat::kIndieCrMax, wz::SkillField::kX})
 
 LONEMS_SKILL_HANDLER(SkillId::kCommonCriticalDefenseRing) {
-  SetStatJump(
-      user, skill, level, CharacterTemporaryStat::kIndieIgnoreMobpdpR,
-      combat::GetCriticalProb(user.character_data(), user.secondary_stat(),
-                              user.passive_skill_data(), user.temporary_stats(),
-                              user.additional_item_effect()));
+  SetStatJump(user, skill, level, CharacterTemporaryStat::kIndieIgnoreMobpdpR,
+              combat::GetCriticalProb(user.character_data(),
+                                      user.stat().secondary_stat(),
+                                      user.stat().passive_skill_data(),
+                                      user.buffs().temporary_stats(),
+                                      user.stat().additional_item_effect()));
 }
 
 // PDamageForPvM 0xD30925 and MDamageForPvM 0xD350D9 take this as the rate
@@ -188,7 +193,7 @@ LONEMS_SKILL_HANDLER(SkillId::kCommonStanceShiftRing) {
 }
 
 LONEMS_SKILL_HANDLER(SkillId::kCommonTotallingRing) {
-  const stat::BasicStat& basic = user.basic_stat();
+  const stat::BasicStat& basic = user.stat().basic_stat();
   const int32_t value =
       PercentOf(int64_t{basic.str} + basic.dex + basic.int_ + basic.luk,
                 skill.GetLevelData(level).x());
@@ -209,22 +214,22 @@ LONEMS_SKILL_HANDLER(SkillId::kCommonTotallingRing) {
 
 LONEMS_SKILL_HANDLER(SkillId::kCommonLevelJumpSRing) {
   SetStatJump(user, skill, level, CharacterTemporaryStat::kIndieSTR,
-              user.basic_stat().level);
+              user.stat().basic_stat().level);
 }
 
 LONEMS_SKILL_HANDLER(SkillId::kCommonLevelJumpDRing) {
   SetStatJump(user, skill, level, CharacterTemporaryStat::kIndieDEX,
-              user.basic_stat().level);
+              user.stat().basic_stat().level);
 }
 
 LONEMS_SKILL_HANDLER(SkillId::kCommonLevelJumpIRing) {
   SetStatJump(user, skill, level, CharacterTemporaryStat::kIndieINT,
-              user.basic_stat().level);
+              user.stat().basic_stat().level);
 }
 
 LONEMS_SKILL_HANDLER(SkillId::kCommonLevelJumpLRing) {
   SetStatJump(user, skill, level, CharacterTemporaryStat::kIndieLUK,
-              user.basic_stat().level);
+              user.stat().basic_stat().level);
 }
 
 LONEMS_SKILL_HANDLER(SkillId::kCommonWeaponJumpSRing) {
@@ -270,8 +275,8 @@ LONEMS_SKILL_BUFF(SkillId::kCommonReflectiveRing,
 LONEMS_SKILL_EVENT(SkillId::kCommonReflectiveRing,
                    SkillEvent::kMobHitReflected) {
   const SkillEventData::MobHitReflected& hit = event.mob_hit_reflected;
-  const int32_t rate =
-      user.temporary_stats().GetValue(CharacterTemporaryStat::kReflectDamR);
+  const int32_t rate = user.buffs().temporary_stats().GetValue(
+      CharacterTemporaryStat::kReflectDamR);
   field::Field* field = user.field();
   // A PowerGuard skill's hook takes a reflect that names its skill
   if (level <= 0 || rate <= 0 || field == nullptr || hit.skill_id != 0) {
@@ -312,7 +317,7 @@ LONEMS_SKILL_BUFF(SkillId::kCommonRiskTakerRing,
 
 LONEMS_SKILL_EVENT(SkillId::kCommonRiskTakerRing, SkillEvent::kHit) {
   if (event.hit.damage > 0 && !event.hit.prevented) {
-    user.ResetTemporaryStat(skill.skill_id());
+    user.buffs().ResetTemporaryStat(skill.skill_id());
   }
 }
 
@@ -320,7 +325,7 @@ LONEMS_SKILL_EVENT(SkillId::kCommonCrisisHRing, SkillEvent::kStatChanged) {
   const wz::SkillLevelData data = skill.GetLevelData(level);
   if (!IsCrisisStatChange(user, level, event.stat_changed.flags) ||
       !IsCrisisAtOrBelow(user.character_data().character_stat().hp,
-                         user.basic_stat().mhp, data.x())) {
+                         user.stat().basic_stat().mhp, data.x())) {
     return;
   }
   static constexpr std::array<SkillStat, 3> kRows = {
@@ -335,7 +340,7 @@ LONEMS_SKILL_EVENT(SkillId::kCommonCrisisMRing, SkillEvent::kStatChanged) {
   if (!IsCrisisStatChange(user, level, event.stat_changed.flags) ||
       !HasCrisisMp(user) ||
       !IsCrisisAtOrBelow(user.character_data().character_stat().mp,
-                         user.basic_stat().mmp, data.x())) {
+                         user.stat().basic_stat().mmp, data.x())) {
     return;
   }
   static constexpr std::array<SkillStat, 3> kRows = {
@@ -350,8 +355,8 @@ LONEMS_SKILL_EVENT(SkillId::kCommonCrisisHmRing, SkillEvent::kStatChanged) {
   const character::CharacterStat& stat = user.character_data().character_stat();
   if (!IsCrisisStatChange(user, level, event.stat_changed.flags) ||
       !HasCrisisMp(user) ||
-      !IsCrisisAtOrBelow(stat.hp, user.basic_stat().mhp, data.x()) ||
-      !IsCrisisAtOrBelow(stat.mp, user.basic_stat().mmp, data.x())) {
+      !IsCrisisAtOrBelow(stat.hp, user.stat().basic_stat().mhp, data.x()) ||
+      !IsCrisisAtOrBelow(stat.mp, user.stat().basic_stat().mmp, data.x())) {
     return;
   }
   static constexpr std::array<SkillStat, 2> kRows = {

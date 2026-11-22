@@ -19,6 +19,10 @@
 #include "net/packets/wvs_context/skill_packet.h"
 #include "server/channel/channel_server.h"
 #include "user/character_save.h"
+#include "user/combat/user_skills.h"
+#include "user/migration/user_save.h"
+#include "user/quest/user_quests.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
@@ -99,9 +103,9 @@ void CompleteChangeLinkTarget(user::User& user, const wz::QuestTemplate& quest,
                               const int64_t now) {
   const user::QuestRequest request{
       .npc_template_id = quest.start_demand().npc(), .force = true};
-  if (user.StartQuest(quest, request, now).result !=
+  if (user.quests().StartQuest(quest, request, now).result !=
           user::QuestActResult::kDone ||
-      user.CompleteQuest(quest, request, now).result !=
+      user.quests().CompleteQuest(quest, request, now).result !=
           user::QuestActResult::kDone) {
     user.mutable_character_data().SetQuestComplete(kChangeLinkTargetQuest, now);
     util::LogWarn("[Link] {} quest {} was not completed", user.character_id(),
@@ -179,7 +183,7 @@ LONEMS_PACKET_HANDLER(ChannelServer,
                   client.character_id());
     return;
   }
-  if (client.link_skill_request_pending()) {
+  if (client.skills().link_skill_request_pending()) {
     return;
   }
   const auto refuse = [&](const std::string_view reason) {
@@ -220,7 +224,7 @@ LONEMS_PACKET_HANDLER(ChannelServer,
            .field_id =
                client.field() != nullptr ? client.field()->field_id() : 0,
            .now = now,
-           .temporary_stats = &client.temporary_stats()})) {
+           .temporary_stats = &client.buffs().temporary_stats()})) {
     refuse("the daily link was used");
     return;
   }
@@ -238,8 +242,8 @@ LONEMS_PACKET_HANDLER(ChannelServer,
                              .original_skill_id = request.original_skill_id};
   client.mutable_character_data().SetQuestComplete(kChangeLinkTargetQuest, now);
   user::CharacterSnapshot snapshot =
-      client.SnapshotCharacterData(std::chrono::steady_clock::now());
-  client.set_link_skill_request_pending(true);
+      client.save().SnapshotCharacterData(std::chrono::steady_clock::now());
+  client.skills().set_link_skill_request_pending(true);
   server.database().Run(
       client.character_id(), server.game_context().get_executor(),
       [link, account_id, world_id,
@@ -249,7 +253,7 @@ LONEMS_PACKET_HANDLER(ChannelServer,
       [&server, weak = client.weak_from_this(), link, now,
        prev_completed_at](db::Result<LinkOutcome> outcome) {
         net::RunForClient(server.name(), weak, [&](user::User& user) {
-          user.set_link_skill_request_pending(false);
+          user.skills().set_link_skill_request_pending(false);
           if (user.state() != user::UserState::kInField) {
             return;
           }

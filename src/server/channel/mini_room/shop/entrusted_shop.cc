@@ -26,6 +26,10 @@
 #include "net/packets/wvs_context/entrusted_shop_packet.h"
 #include "server/channel/channel_server.h"
 #include "user/character_save.h"
+#include "user/inventory/user_inventory.h"
+#include "user/migration/user_save.h"
+#include "user/script/user_conversation.h"
+#include "user/social/user_mini_room.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
@@ -147,7 +151,7 @@ void CheckEntrustedShop(ChannelServer& server, user::User& user,
             return;
           }
           if (!*rows) {
-            loaded.set_entrusted_shop_permit(position, item_id);
+            loaded.mini_room().set_entrusted_shop_permit(position, item_id);
             loaded.socket().SendPacket(
                 net::packets::wvs_context::EntrustedShopCheckResult(
                     EntrustedShopCheckResult::kAvailable));
@@ -174,7 +178,7 @@ void OpenStoreBank(ChannelServer& server, user::User& user,
   if (field == nullptr) {
     return;
   }
-  const uint32_t selected_npc = user.selected_npc_object_id();
+  const uint32_t selected_npc = user.conversation().selected_npc_object_id();
   const game::npc::Npc* npc =
       selected_npc == 0 ? field->npc_pool().FindByTemplate(npc_template_id)
                         : field->npc_pool().Find(selected_npc);
@@ -229,7 +233,7 @@ void OpenStoreBank(ChannelServer& server, user::User& user,
           }
           loaded.socket().SendPacket(
               bank_packets::OpenStoreBankDlg(npc_template_id, session.shop));
-          loaded.set_store_bank(std::move(session));
+          loaded.mini_room().set_store_bank(std::move(session));
         });
       });
 }
@@ -237,7 +241,7 @@ void OpenStoreBank(ChannelServer& server, user::User& user,
 namespace {
 
 void GetAllFromStoreBank(ChannelServer& server, user::User& user) {
-  game::mini_room::StoreBankSession* bank = user.store_bank();
+  game::mini_room::StoreBankSession* bank = user.mini_room().store_bank();
   const auto answer = [&user](const StoreBankGetAllResult result) {
     user.socket().SendPacket(bank_packets::StoreBankGetAllResult(result));
   };
@@ -249,7 +253,7 @@ void GetAllFromStoreBank(ChannelServer& server, user::User& user) {
   const int64_t fee = game::mini_room::GetStoreBankFee(
       shop.money, shop.closed_at, util::NowUnixMillis());
   const int64_t money = shop.money - fee;
-  if (money != 0 && !user.CanIncMoney(money)) {
+  if (money != 0 && !user.inventory().CanIncMoney(money)) {
     answer(StoreBankGetAllResult::kOverMoney);
     return;
   }
@@ -270,21 +274,21 @@ void GetAllFromStoreBank(ChannelServer& server, user::User& user) {
                  : StoreBankGetAllResult::kNoSlot);
       return;
     }
-    if (!user.PlaceItems(items, false)) {
+    if (!user.mini_room().PlaceItems(items, false)) {
       answer(StoreBankGetAllResult::kNoSlot);
       return;
     }
   }
   if (money != 0) {
-    std::ignore = user.IncMoney(money, false);
+    std::ignore = user.inventory().IncMoney(money, false);
   }
   bank->get_all_in_flight = true;
   util::LogInfo("[MiniRoom] {} took {} items and {} mesos from Fredrick ({})",
                 user.character_id(), items.size(), money, fee);
-  const uint64_t edit_seq = user.BeginMiniRoomSave();
+  const uint64_t edit_seq = user.mini_room().BeginMiniRoomSave();
   std::vector<user::CharacterSnapshot> snapshots;
   snapshots.push_back(
-      user.SnapshotCharacterData(std::chrono::steady_clock::now()));
+      user.save().SnapshotCharacterData(std::chrono::steady_clock::now()));
   const uint32_t account_id = shop.account_id;
   const uint8_t world_id = shop.world_id;
   user::SaveCharacters(
@@ -304,11 +308,11 @@ void GetAllFromStoreBank(ChannelServer& server, user::User& user) {
           RetryStoreWrite(server, account_id, std::move(removed));
         }
         net::RunForClient(server.name(), weak, [&](user::User& saved) {
-          saved.FinishMiniRoomSave(edit_seq, committed);
+          saved.mini_room().FinishMiniRoomSave(edit_seq, committed);
           if (!committed) {
             return;
           }
-          saved.set_store_bank(std::nullopt);
+          saved.mini_room().set_store_bank(std::nullopt);
           saved.socket().SendPacket(bank_packets::StoreBankGetAllResult(
               StoreBankGetAllResult::kSuccess));
         });
@@ -321,7 +325,8 @@ void OnStoreBankRequest(ChannelServer& server, user::User& user,
                         const game::constants::StoreBankRequest request) {
   switch (request) {
     case game::constants::StoreBankRequest::kCalculateFee: {
-      const game::mini_room::StoreBankSession* bank = user.store_bank();
+      const game::mini_room::StoreBankSession* bank =
+          user.mini_room().store_bank();
       if (bank == nullptr) {
         user.socket().SendPacket(bank_packets::StoreBankUnavailable());
         return;
@@ -337,9 +342,9 @@ void OnStoreBankRequest(ChannelServer& server, user::User& user,
       GetAllFromStoreBank(server, user);
       return;
     case game::constants::StoreBankRequest::kClose:
-      if (user.store_bank() != nullptr &&
-          !user.store_bank()->get_all_in_flight) {
-        user.set_store_bank(std::nullopt);
+      if (user.mini_room().store_bank() != nullptr &&
+          !user.mini_room().store_bank()->get_all_in_flight) {
+        user.mini_room().set_store_bank(std::nullopt);
       }
       return;
   }

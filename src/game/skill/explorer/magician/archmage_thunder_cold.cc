@@ -24,6 +24,9 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/social/user_party.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/time.h"
 #include "wz/skill_info.h"
@@ -53,7 +56,7 @@ void GuardFreezingBreath(user::User& user, const wz::SkillEntry& skill,
                          const int32_t level,
                          const stat::TemporaryStatClock::time_point now) {
   const stat::TemporaryStatEntry* guard =
-      user.temporary_stats().Get(CharacterTemporaryStat::kNotDamaged);
+      user.buffs().temporary_stats().Get(CharacterTemporaryStat::kNotDamaged);
   if (guard != nullptr && (guard->reason != skill.skill_id() ||
                            guard->expire - now > kFreezingBreathGuardRenew)) {
     return;
@@ -64,7 +67,7 @@ void GuardFreezingBreath(user::User& user, const wz::SkillEntry& skill,
   entry.duration_ms = static_cast<int32_t>(kFreezingBreathGuardTime.count());
   entry.expire = now + kFreezingBreathGuardTime;
   entry.caster_only = true;
-  user.SetTemporaryStat(std::span(&entry, 1));
+  user.buffs().SetTemporaryStat(std::span(&entry, 1));
 }
 
 // A listed mob frozen by the breath is renewed once half its freeze is gone
@@ -124,7 +127,7 @@ void FreezeBreathTargets(const user::User& user, field::Field& field,
 [[nodiscard]] const stat::TemporaryStatEntry* FindCasterIceAura(
     const user::User& user) {
   const stat::TemporaryStatEntry* aura =
-      user.temporary_stats().Get(CharacterTemporaryStat::kIceAura);
+      user.buffs().temporary_stats().Get(CharacterTemporaryStat::kIceAura);
   if (aura == nullptr || aura->reason != kAbsoluteZeroAura ||
       aura->extra[kIceAuraModeExtra] == kIceAuraMember) {
     return nullptr;
@@ -144,7 +147,7 @@ void ApplyIceAura(user::User& target, const wz::SkillEntry& skill,
   const auto add = [&](const CharacterTemporaryStat temporary_stat,
                        const int32_t value) {
     const stat::TemporaryStatEntry* held =
-        target.temporary_stats().Get(temporary_stat);
+        target.buffs().temporary_stats().Get(temporary_stat);
     if (value <= 0 || (held != nullptr && held->reason != skill.skill_id())) {
       return;
     }
@@ -163,7 +166,7 @@ void ApplyIceAura(user::User& target, const wz::SkillEntry& skill,
   add(CharacterTemporaryStat::kStance, data.x());
   add(CharacterTemporaryStat::kAsrR, data.v());
   add(CharacterTemporaryStat::kTerR, data.v());
-  target.SetTemporaryStat(std::span(entries).first(count));
+  target.buffs().SetTemporaryStat(std::span(entries).first(count));
 }
 
 // A party member of the caster, alive, inside the caster's level rect
@@ -173,8 +176,8 @@ void ApplyIceAura(user::User& target, const wz::SkillEntry& skill,
   const stat::TemporaryStatEntry* aura = FindCasterIceAura(caster);
   if (aura == nullptr || caster.dead() || member.dead() ||
       caster.field() != member.field() ||
-      !caster.party_members().FindSlot(member.character_id()) ||
-      !member.party_members().FindSlot(caster.character_id())) {
+      !caster.party().party_members().FindSlot(member.character_id()) ||
+      !member.party().party_members().FindSlot(caster.character_id())) {
     return false;
   }
   const user::FieldPosition& from = caster.position();
@@ -188,17 +191,19 @@ void SyncIceAuraMembers(const user::User& caster, const wz::SkillEntry& skill) {
   const stat::TemporaryStatEntry* aura = FindCasterIceAura(caster);
   const field::Field* field = caster.field();
   if (aura == nullptr || field == nullptr ||
-      caster.party_members().party_id == 0) {
+      caster.party().party_members().party_id == 0) {
     return;
   }
   const int32_t level = aura->value;
-  for (const uint32_t member_id : caster.party_members().character_ids) {
+  for (const uint32_t member_id :
+       caster.party().party_members().character_ids) {
     if (member_id == 0 || member_id == caster.character_id()) {
       continue;
     }
     user::User* member = field->user_pool().Find(member_id);
     if (member == nullptr ||
-        member->temporary_stats().IsSet(CharacterTemporaryStat::kIceAura) ||
+        member->buffs().temporary_stats().IsSet(
+            CharacterTemporaryStat::kIceAura) ||
         !IsInIceAura(caster, skill, *member)) {
       continue;
     }
@@ -209,7 +214,7 @@ void SyncIceAuraMembers(const user::User& caster, const wz::SkillEntry& skill) {
 // A member copy ends once its caster is gone, out of the party or the box
 void CheckIceAuraCaster(user::User& member, const wz::SkillEntry& skill) {
   const stat::TemporaryStatEntry* aura =
-      member.temporary_stats().Get(CharacterTemporaryStat::kIceAura);
+      member.buffs().temporary_stats().Get(CharacterTemporaryStat::kIceAura);
   const field::Field* field = member.field();
   if (aura == nullptr || aura->reason != kAbsoluteZeroAura ||
       aura->extra[kIceAuraModeExtra] != kIceAuraMember) {
@@ -220,7 +225,7 @@ void CheckIceAuraCaster(user::User& member, const wz::SkillEntry& skill) {
                        : field->user_pool().Find(static_cast<uint32_t>(
                              aura->extra[kIceAuraCasterIdExtra]));
   if (caster == nullptr || !IsInIceAura(*caster, skill, member)) {
-    member.ResetTemporaryStat(kAbsoluteZeroAura);
+    member.buffs().ResetTemporaryStat(kAbsoluteZeroAura);
   }
 }
 
@@ -276,7 +281,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kArchmageThunderColdFrozenOrb) {
 // TryDoingPreparedSkill 0x1556D93 holds it at most time s
 LONEMS_SKILL_TICK(SkillId::kArchmageThunderColdFreezingBreath) {
   field::Field* field = user.field();
-  const std::optional<combat::KeydownHold>& hold = user.keydown_hold();
+  const std::optional<combat::KeydownHold>& hold = user.skills().keydown_hold();
   const std::chrono::steady_clock::time_point now =
       std::chrono::steady_clock::now();
   const wz::SkillLevelData data = skill.GetLevelData(level);
@@ -294,7 +299,7 @@ LONEMS_SKILL_TICK(SkillId::kArchmageThunderColdFreezingBreath) {
 // DoActiveSkill_Aura 0x1547C50 casts it, CP 230 ends it
 LONEMS_SKILL_HANDLER(SkillId::kArchmageThunderColdAbsoluteZeroAura) {
   ApplyIceAura(user, skill, level, kIceAuraCaster, user.character_id());
-  std::ignore = user.SetSkillValue(
+  std::ignore = user.skills().SetSkillValue(
       skill.skill_id(), kIceAuraSyncReadyValue,
       util::NowSteadyMillis() + kIceAuraSyncInterval.count());
   SyncIceAuraMembers(user, skill);
@@ -302,19 +307,20 @@ LONEMS_SKILL_HANDLER(SkillId::kArchmageThunderColdAbsoluteZeroAura) {
 
 LONEMS_SKILL_EVENT(SkillId::kArchmageThunderColdAbsoluteZeroAura,
                    SkillEvent::kFieldTick) {
-  if (!user.temporary_stats().IsSet(CharacterTemporaryStat::kIceAura)) {
-    if (user.skill_values().Has(skill.skill_id())) {
-      user.ClearSkillValues(skill.skill_id());
+  if (!user.buffs().temporary_stats().IsSet(CharacterTemporaryStat::kIceAura)) {
+    if (user.skills().skill_values().Has(skill.skill_id())) {
+      user.skills().ClearSkillValues(skill.skill_id());
     }
     return;
   }
   const int64_t now_ms = util::NowSteadyMillis();
-  if (now_ms <
-      user.skill_values().Get(skill.skill_id(), kIceAuraSyncReadyValue)) {
+  if (now_ms < user.skills().skill_values().Get(skill.skill_id(),
+                                                kIceAuraSyncReadyValue)) {
     return;
   }
-  std::ignore = user.SetSkillValue(skill.skill_id(), kIceAuraSyncReadyValue,
-                                   now_ms + kIceAuraSyncInterval.count());
+  std::ignore =
+      user.skills().SetSkillValue(skill.skill_id(), kIceAuraSyncReadyValue,
+                                  now_ms + kIceAuraSyncInterval.count());
   SyncIceAura(user, skill);
 }
 
@@ -335,7 +341,7 @@ LONEMS_SKILL_EVENT(SkillId::kArchmageThunderColdAbsoluteZeroAura,
       aura->extra[kIceAuraModeExtra] == kIceAuraMember || field == nullptr) {
     return;
   }
-  for (const uint32_t member_id : user.party_members().character_ids) {
+  for (const uint32_t member_id : user.party().party_members().character_ids) {
     user::User* member = member_id == 0 || member_id == user.character_id()
                              ? nullptr
                              : field->user_pool().Find(member_id);
@@ -343,12 +349,12 @@ LONEMS_SKILL_EVENT(SkillId::kArchmageThunderColdAbsoluteZeroAura,
       continue;
     }
     const stat::TemporaryStatEntry* copy =
-        member->temporary_stats().Get(CharacterTemporaryStat::kIceAura);
+        member->buffs().temporary_stats().Get(CharacterTemporaryStat::kIceAura);
     if (copy != nullptr && copy->reason == kAbsoluteZeroAura &&
         copy->extra[kIceAuraModeExtra] == kIceAuraMember &&
         static_cast<uint32_t>(copy->extra[kIceAuraCasterIdExtra]) ==
             user.character_id()) {
-      member->ResetTemporaryStat(kAbsoluteZeroAura);
+      member->buffs().ResetTemporaryStat(kAbsoluteZeroAura);
     }
   }
 }

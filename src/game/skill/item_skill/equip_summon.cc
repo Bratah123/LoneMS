@@ -9,6 +9,7 @@
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
 #include "game/summoned/summoned_handler.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "wz/skill_info.h"
 
@@ -100,7 +101,7 @@ bool GiveEquipSummonBuff(user::User& user, summoned::Summoned& summoned,
       MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieMAD,
                              data.indie_mad(), skill, level, stat_now),
   };
-  user.SetTemporaryStat(entries);
+  user.buffs().SetTemporaryStat(entries);
   return true;
 }
 

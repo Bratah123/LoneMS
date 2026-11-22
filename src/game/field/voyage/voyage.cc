@@ -32,6 +32,8 @@
 #include "net/packet.h"
 #include "net/packets/field/voyage_packet.h"
 #include "net/packets/wvs_context/commerce_packet.h"
+#include "user/social/user_party.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/rng.h"
@@ -188,7 +190,7 @@ class VoyageRun final : public FieldInstanceOwner {
       }
       user.socket().SendPacket(ActionBarResult(ActionBarResultType::kRemove,
                                                participant->action_bar));
-      user.ResetTemporaryStat(
+      user.buffs().ResetTemporaryStat(
           std::to_underlying(skill::SkillId::kCommon2EmboldeningHornFlute));
     }
     instance.RemoveMember(user.character_id());
@@ -876,7 +878,7 @@ std::optional<commerce::CommerceRefusal> GatherMerchantUnionCrew(
       field->field_id() != constants::kMerchantUnionDockField) {
     return commerce::CommerceRefusal::kWrongPlace;
   }
-  const world::party::PartyMembers& party = leader.party_members();
+  const world::party::PartyMembers& party = leader.party().party_members();
   if (party.party_id == 0) {
     return commerce::CommerceRefusal::kPartySize;
   }
@@ -896,7 +898,7 @@ std::optional<commerce::CommerceRefusal> GatherMerchantUnionCrew(
     user::User* member = field->user_pool().Find(id);
     if (member == nullptr || member->dead() ||
         member->state() != user::UserState::kInField ||
-        member->party_members().party_id != party.party_id) {
+        member->party().party_members().party_id != party.party_id) {
       return commerce::CommerceRefusal::kPartyMember;
     }
     crew[count++] = member;

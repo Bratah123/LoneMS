@@ -34,6 +34,9 @@
 #include "net/packets/field/npc_pool_packet.h"
 #include "net/packets/user/user_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
+#include "user/combat/user_combat.h"
+#include "user/inventory/user_item_use.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/scope_exit.h"
@@ -124,7 +127,7 @@ void ApplyEncounterUserDisease(Field& field,
   if (const std::optional<stat::CharacterTemporaryStat> disease =
           mob::GetMobDiseaseStat(body.skill);
       disease &&
-      mob::IsMobDiseaseActive(user->temporary_stats(), *disease, now)) {
+      mob::IsMobDiseaseActive(user->buffs().temporary_stats(), *disease, now)) {
     util::LogDebug("[Field {}] disease {}/{} on {} skipped: already active",
                    field.field_id(), body.skill, body.level, body.character_id);
     return;
@@ -138,8 +141,8 @@ void ApplyEncounterUserDisease(Field& field,
   const wz::MobSkillLevelData* data =
       mob::GetUsableDiseaseLevel(body.skill, body.level);
   if (body.block_consumables && data != nullptr) {
-    user->BlockConsumablesUntil(now +
-                                std::chrono::seconds(std::max(data->time, 0)));
+    user->item_use().BlockConsumablesUntil(
+        now + std::chrono::seconds(std::max(data->time, 0)));
   }
 }
 
@@ -1211,7 +1214,7 @@ void FieldInstance::WarpUser(user::User& user, TransferTarget target,
   const bool revive = (config_.revive_on_warp || !open()) && user.dead();
   if (revive) {
     target.revive = true;
-    user.Revive();
+    user.combat().Revive();
   }
   if (manager_->TransferUser(user, target, now) && revive &&
       user.field() != nullptr) {

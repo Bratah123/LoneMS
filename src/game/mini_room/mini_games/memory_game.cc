@@ -5,6 +5,7 @@
 #include "game/field/field.h"
 #include "game/field/pool/mini_room_pool.h"
 #include "net/packets/mini_room/mini_room_packet.h"
+#include "user/social/user_mini_room.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/rng.h"
@@ -51,7 +52,7 @@ MemoryPickPhase MemoryGameRoom::PickPhase(
 }
 
 void MiniRoomPool::UpdateMemoryGameAvatar(const user::User& user) const {
-  const MiniRoom* room = Find(user.mini_room_sn());
+  const MiniRoom* room = Find(user.mini_room().mini_room_sn());
   if (room != nullptr && room->type() == MiniRoomType::kMemoryGame) {
     if (const auto slot = room->SlotOf(user.character_id())) {
       SendToRoom(*room, memory_packets::Avatar(*slot, user));
@@ -89,7 +90,7 @@ void MiniRoomPool::PassMemoryTurn(MiniRoom& room, MemoryGameRoom& game,
 void MiniRoomPool::OnMemoryTurnUpCard(user::User& user, const bool first,
                                       const uint8_t position,
                                       const MiniRoomClock::time_point now) {
-  if (!user.TryMiniRoomRequest(now)) {
+  if (!user.mini_room().TryMiniRoomRequest(now)) {
     return;
   }
   uint8_t slot = 0;

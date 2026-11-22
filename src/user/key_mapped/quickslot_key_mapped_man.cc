@@ -1,7 +1,6 @@
 #include "user/key_mapped/quickslot_key_mapped_man.h"
 
 #include <array>
-#include <cstddef>
 #include <cstdint>
 
 #include "net/packet.h"

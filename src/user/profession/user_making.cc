@@ -1,7 +1,6 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
-#include <climits>
 #include <cstdint>
 #include <expected>
 #include <optional>
@@ -32,6 +31,10 @@
 #include "net/packets/user/user_packet.h"
 #include "net/packets/wvs_context/message_packet.h"
 #include "net/packets/wvs_context/skill_packet.h"
+#include "user/inventory/user_inventory.h"
+#include "user/profession/user_profession.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -92,7 +95,7 @@ constexpr int32_t kRecipeOpenDefaultUseCount = INT32_MAX;
 }
 
 [[nodiscard]] bool IsTransformedForMaking(const User& user) {
-  const game::stat::TemporaryStats& stats = user.temporary_stats();
+  const game::stat::TemporaryStats& stats = user.buffs().temporary_stats();
   return stats.GetValue(Cts::kMorph) != 0 ||
          stats.GetValue(Cts::kRideVehicle) != 0;
 }
@@ -188,7 +191,7 @@ constexpr int32_t kRecipeOpenDefaultUseCount = INT32_MAX;
 
 [[nodiscard]] bool HasItemSnsFor(const User& user,
                                  const inventory::InventoryChange& change) {
-  return user.available_item_sns() >= change.new_item_count();
+  return user.inventory().available_item_sns() >= change.new_item_count();
 }
 
 void SetRecipeCoolTime(User& user, const wz::MakingSkillRecipe& recipe,
@@ -229,14 +232,14 @@ void UseRecipeRecord(User& user, const wz::MakingSkillRecipe& recipe) {
   }
   const int32_t uses = record->level - 1;
   const int64_t date_expire = record->date_expire;
-  user.SetRecipeRecord(recipe.recipe_id, uses, date_expire, false);
+  user.profession().SetRecipeRecord(recipe.recipe_id, uses, date_expire, false);
 }
 
 void GainCraftTraitExp(User& user, const wz::MakingSkillRecipe& recipe) {
   game::character::NonCombatStatExp delta{};
   delta[game::character::NonCombatStatIndex(game::character::cs::kCraftExp)] =
       profession::GetCraftTraitExp(recipe);
-  static_cast<void>(user.IncNonCombatStatExp(delta, true));
+  static_cast<void>(user.stat().IncNonCombatStatExp(delta, true));
 }
 
 // Class 0, MAKING_SKILL_RECIPE::IsAbleToBeUsedBy and the craft
@@ -260,7 +263,8 @@ MakingSkillResult MakeRecipe(User& user, const wz::MakingSkillRecipe& recipe,
   if (source == nullptr || target->count <= 0) {
     return RefuseMaking(user, recipe.recipe_id, "no target");
   }
-  const int32_t level = user.GetMakingSkill(recipe.req_skill_id).level;
+  const int32_t level =
+      user.profession().GetMakingSkill(recipe.req_skill_id).level;
   const bool success =
       rng.NextInt(0, util::kPercent32 - 1) <
       profession::GetSuccessProb(user.character_data(), recipe);
@@ -305,7 +309,7 @@ MakingSkillResult MakeRecipe(User& user, const wz::MakingSkillRecipe& recipe,
     plan.Add(target->item_id, target->count,
              period_millis > 0 ? now_unix_millis + period_millis : 0);
   }
-  auto change = plan.Finish(user.available_item_sns());
+  auto change = plan.Finish(user.inventory().available_item_sns());
   if (!change ||
       (crafted && !PushPlacedItem(*change,
                                   user.character_data().inventory(
@@ -314,14 +318,15 @@ MakingSkillResult MakeRecipe(User& user, const wz::MakingSkillRecipe& recipe,
       !HasItemSnsFor(user, *change)) {
     return RefuseMaking(user, recipe.recipe_id, "inventory");
   }
-  user.ApplyInventoryChange(*change, false, crafted ? &*crafted : nullptr);
+  user.inventory().ApplyInventoryChange(*change, false,
+                                        crafted ? &*crafted : nullptr);
   MakingSkillResult result =
       NewMakingSkillResult(user, recipe.recipe_id, MakingResult::kFailProb);
-  result.inc_proficiency = user.IncProfessionProficiency(
+  result.inc_proficiency = user.profession().IncProfessionProficiency(
       recipe.req_skill_id,
       profession::GetIncProficiency(recipe, level, success));
   UseRecipeRecord(user, recipe);
-  user.IncFatigue(recipe.inc_fatigability);
+  user.profession().IncFatigue(recipe.inc_fatigability);
   GainCraftTraitExp(user, recipe);
   SetRecipeCoolTime(user, recipe, now_unix_millis);
   if (!success) {
@@ -365,7 +370,7 @@ MakingSkillResult Decompose(User& user, const wz::MakingSkillRecipe& recipe,
     decomposer_item = decomposer->item_id;
     fee = decomposer->fee;
     if (!HoldsDecomposerItem(*owner, decomposer_item, now_unix_millis)) {
-      owner->CloseDecomposer(
+      owner->profession().CloseDecomposer(
           net::packets::decomposer::DecomposerLeaveReason::kRemoved);
       return RefuseMaking(user, recipe.recipe_id, "extractor item gone",
                           MakingResult::kFailNoDecomposer);
@@ -386,11 +391,11 @@ MakingSkillResult Decompose(User& user, const wz::MakingSkillRecipe& recipe,
     return RefuseMaking(user, recipe.recipe_id, "away from tool");
   }
   if (owner != nullptr) {
-    if (!user.CanIncMoney(-int64_t{fee})) {
+    if (!user.inventory().CanIncMoney(-int64_t{fee})) {
       return RefuseMaking(user, recipe.recipe_id, "mesos",
                           MakingResult::kFailNotEnoughMeso);
     }
-    if (!owner->CanIncMoney(fee)) {
+    if (!owner->inventory().CanIncMoney(fee)) {
       return RefuseMaking(user, recipe.recipe_id, "owner mesos",
                           MakingResult::kFailMesoOverflow);
     }
@@ -403,25 +408,26 @@ MakingSkillResult Decompose(User& user, const wz::MakingSkillRecipe& recipe,
   inventory::PlanBuilder plan(user.character_data());
   plan.RemoveAt(request.tab, request.position, request.item_id, 1);
   plan.Add(yield->item_id, yield->count, 0);
-  const auto change = plan.Finish(user.available_item_sns());
+  const auto change = plan.Finish(user.inventory().available_item_sns());
   if (!change || !HasItemSnsFor(user, *change)) {
     return RefuseMaking(user, recipe.recipe_id, "inventory");
   }
-  user.ApplyInventoryChange(*change, false);
+  user.inventory().ApplyInventoryChange(*change, false);
   MakingSkillResult result =
       NewMakingSkillResult(user, recipe.recipe_id, MakingResult::kSuccessCool);
   if (owner != nullptr) {
-    static_cast<void>(user.IncMoney(-int64_t{fee}, true));
-    static_cast<void>(owner->IncMoney(fee, false));
+    static_cast<void>(user.inventory().IncMoney(-int64_t{fee}, true));
+    static_cast<void>(owner->inventory().IncMoney(fee, false));
     owner->socket().SendPacket(net::packets::message::IncMoneyByDecomposerFee(
         fee, user.character_data().character_stat().character_name));
     field->decomposer_pool().AddIncome(owner_id, fee);
   } else {
-    const int32_t level = user.GetMakingSkill(recipe.req_skill_id).level;
-    result.inc_proficiency = user.IncProfessionProficiency(
+    const int32_t level =
+        user.profession().GetMakingSkill(recipe.req_skill_id).level;
+    result.inc_proficiency = user.profession().IncProfessionProficiency(
         recipe.req_skill_id,
         profession::GetIncProficiency(recipe, level, true));
-    user.IncFatigue(recipe.inc_fatigability);
+    user.profession().IncFatigue(recipe.inc_fatigability);
   }
   result.item_id = yield->item_id;
   result.count = yield->count;
@@ -456,7 +462,8 @@ MakingSkillResult Synthesize(User& user, const wz::MakingSkillRecipe& recipe,
     return RefuseMaking(user, recipe.recipe_id, "away from tool");
   }
   const wz::ItemTemplate* source = wz::ItemInfo::Get().GetItem(request.item_id);
-  const int32_t level = user.GetMakingSkill(recipe.req_skill_id).level;
+  const int32_t level =
+      user.profession().GetMakingSkill(recipe.req_skill_id).level;
   if (source == nullptr) {
     return RefuseMaking(user, recipe.recipe_id, "unknown item");
   }
@@ -476,7 +483,7 @@ MakingSkillResult Synthesize(User& user, const wz::MakingSkillRecipe& recipe,
                 request.item_id, 1);
   plan.RemoveAt(inventory::InventoryType::kEquip, second->position,
                 request.item_id, 1);
-  auto change = plan.Finish(user.available_item_sns());
+  auto change = plan.Finish(user.inventory().available_item_sns());
   if (!change ||
       !PushPlacedItem(
           *change,
@@ -485,12 +492,12 @@ MakingSkillResult Synthesize(User& user, const wz::MakingSkillRecipe& recipe,
       !HasItemSnsFor(user, *change)) {
     return RefuseMaking(user, recipe.recipe_id, "inventory");
   }
-  user.ApplyInventoryChange(*change, false, &*created);
+  user.inventory().ApplyInventoryChange(*change, false, &*created);
   MakingSkillResult result =
       NewMakingSkillResult(user, recipe.recipe_id, MakingResult::kSuccessCool);
-  result.inc_proficiency = user.IncProfessionProficiency(
+  result.inc_proficiency = user.profession().IncProfessionProficiency(
       recipe.req_skill_id, profession::GetIncProficiency(recipe, level, true));
-  user.IncFatigue(recipe.inc_fatigability);
+  user.profession().IncFatigue(recipe.inc_fatigability);
   result.item_id = request.item_id;
   result.count = 1;
   util::LogInfo("[Making] {} fused two {}", user.character_id(),
@@ -501,18 +508,18 @@ MakingSkillResult Synthesize(User& user, const wz::MakingSkillRecipe& recipe,
 }  // namespace
 
 // CMakingProgressDlg::SendRequest 0x1071BE0 waits for LP 470 on every path
-void User::OnMakingSkillRequest(
+void UserProfession::OnMakingSkillRequest(
     const game::profession::MakingSkillRequest& request,
     const std::chrono::steady_clock::time_point now) {
   const std::optional<profession::MakingGauge> gauge =
       profession_state_.making_gauge;
   profession_state_.making_gauge.reset();
   const int64_t now_unix = util::NowUnixMillis();
-  MakingSkillResult result = NewMakingSkillResult(*this, request.recipe_id,
+  MakingSkillResult result = NewMakingSkillResult(user_, request.recipe_id,
                                                   MakingResult::kFailUnknown);
   const wz::MakingSkillRecipe* recipe =
       wz::MakingSkillRecipeInfo::Get().Find(request.recipe_id);
-  util::Rng* rng = field_ != nullptr ? field_->rng() : nullptr;
+  util::Rng* rng = user_.field() != nullptr ? user_.field()->rng() : nullptr;
   const profession::MakingClass making_class =
       profession::GetMakingClass(request.recipe_id);
   const bool by_decomposer =
@@ -526,37 +533,37 @@ void User::OnMakingSkillRequest(
       now - gauge->started_at >=
           std::chrono::milliseconds(profession::GetPeriodForMaxGauge(*recipe)) -
               pc::kGaugeSlack;
-  if (recipe == nullptr || rng == nullptr || dead() || recipe->premium) {
-    result = RefuseMaking(*this, request.recipe_id, "no recipe");
+  if (recipe == nullptr || rng == nullptr || user_.dead() || recipe->premium) {
+    result = RefuseMaking(user_, request.recipe_id, "no recipe");
   } else if (!gauge_matches) {
-    result = RefuseMaking(*this, request.recipe_id, "no full gauge");
+    result = RefuseMaking(user_, request.recipe_id, "no full gauge");
   } else {
     ExpireRecipes(now_unix, true);
     switch (making_class) {
       case profession::MakingClass::kNormal:
-        result = MakeRecipe(*this, *recipe, *rng, now_unix);
+        result = MakeRecipe(user_, *recipe, *rng, now_unix);
         break;
       case profession::MakingClass::kDecomposition:
-        result = Decompose(*this, *recipe, request, *rng, now_unix);
+        result = Decompose(user_, *recipe, request, *rng, now_unix);
         break;
       case profession::MakingClass::kSynthesis:
-        result = Synthesize(*this, *recipe, request, *rng, now_unix);
+        result = Synthesize(user_, *recipe, request, *rng, now_unix);
         break;
     }
   }
   const net::OutPacket packet =
       net::packets::making_skill::UserMakingSkillResult(result);
-  if (field_ != nullptr) {
-    field_->user_pool().Broadcast(packet);
+  if (user_.field() != nullptr) {
+    user_.field()->user_pool().Broadcast(packet);
   } else {
-    socket_->SendPacket(packet);
+    user_.socket().SendPacket(packet);
   }
 }
 
-void User::OnBroadcastEffectToSplit(
+void UserProfession::OnBroadcastEffectToSplit(
     const std::string_view uol, const int32_t period, const int32_t option,
     const std::chrono::steady_clock::time_point now) {
-  if (field_ == nullptr || uol.size() > pc::kMaxRelayUolLength ||
+  if (user_.field() == nullptr || uol.size() > pc::kMaxRelayUolLength ||
       !uol.starts_with(pc::kMakingRelayUolPrefix) || period <= 0 ||
       period > pc::kMaxMakingGaugeTime.count() ||
       (option != kMakingEffectOverHead && option != kMakingEffectExtract)) {
@@ -578,16 +585,16 @@ void User::OnBroadcastEffectToSplit(
     return;
   }
   last = now;
-  field_->user_pool().BroadcastCoalesced(
+  user_.field()->user_pool().BroadcastCoalesced(
       net::packets::user::UserEffectRemoteEffectUol(
-          character_id(), {.uol = uol,
-                           .on_face = kMakingEffectOnFace,
-                           .duration = period,
-                           .option = option}),
-      this);
+          user_.character_id(), {.uol = uol,
+                                 .on_face = kMakingEffectOnFace,
+                                 .duration = period,
+                                 .option = option}),
+      &user_);
 }
 
-void User::OnBroadcastOneTimeActionToSplit(
+void UserProfession::OnBroadcastOneTimeActionToSplit(
     const int32_t action, const int32_t period,
     const std::chrono::steady_clock::time_point now) {
   const std::optional<int32_t> skill_id =
@@ -597,30 +604,32 @@ void User::OnBroadcastOneTimeActionToSplit(
   }
   profession_state_.making_gauge = profession::MakingGauge{
       .skill_id = *skill_id, .extraction = *skill_id == 0, .started_at = now};
-  if (field_ == nullptr ||
+  if (user_.field() == nullptr ||
       now - profession_state_.last_making_action_relay < kMakingRelayInterval) {
     return;
   }
   profession_state_.last_making_action_relay = now;
-  field_->user_pool().BroadcastCoalesced(
-      net::packets::user::UserSetOneTimeAction(character_id(), action, period),
-      this);
+  user_.field()->user_pool().BroadcastCoalesced(
+      net::packets::user::UserSetOneTimeAction(user_.character_id(), action,
+                                               period),
+      &user_);
 }
 
 // CWvsContext::SendRecipeOpenItemRequest 0x16AE900 sets the exclusive flag
-void User::OnRecipeOpenItemUseRequest(
+void UserProfession::OnRecipeOpenItemUseRequest(
     const int16_t position, const int32_t item_id,
     const std::chrono::steady_clock::time_point) {
   const auto refuse = [this, item_id](const std::string_view why) {
-    util::LogInfo("[Making] {} recipe item {} refused: {}", character_id(),
-                  item_id, why);
-    socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
-        *character_data_, {}, true, false));
+    util::LogInfo("[Making] {} recipe item {} refused: {}",
+                  user_.character_id(), item_id, why);
+    user_.socket().SendPacket(
+        net::packets::wvs_context::ChangeSkillRecordResult(
+            user_.character_data(), {}, true, false));
   };
   const int64_t now_unix = util::NowUnixMillis();
   ExpireRecipes(now_unix, true);
   const inventory::InventoryItem* slot =
-      FindMakingSlot(*this, inventory::InventoryType::kConsume, position);
+      FindMakingSlot(user_, inventory::InventoryType::kConsume, position);
   if (!profession::IsRecipeOpenItem(item_id) || slot == nullptr ||
       item::Base(slot->item).item_id != item_id) {
     refuse("not at the slot");
@@ -643,14 +652,14 @@ void User::OnRecipeOpenItemUseRequest(
     return;
   }
   if (const game::character::SkillRecord* record =
-          character_data_->GetSkillRecord(recipe_id);
+          user_.character_data().GetSkillRecord(recipe_id);
       record != nullptr && record->level > 0) {
     refuse("already learned");
     return;
   }
-  const auto change =
-      inventory::PlanUse(*character_data_, inventory::InventoryType::kConsume,
-                         position, item_id, 1, now_unix);
+  const auto change = inventory::PlanUse(user_.character_data(),
+                                         inventory::InventoryType::kConsume,
+                                         position, item_id, 1, now_unix);
   if (!change) {
     refuse("item use");
     return;
@@ -662,35 +671,36 @@ void User::OnRecipeOpenItemUseRequest(
   const int64_t date_expire =
       valid_days > 0 ? now_unix + (int64_t{valid_days} * util::kMillisPerDay)
                      : 0;
-  ApplyInventoryChange(*change, false);
+  user_.inventory().ApplyInventoryChange(*change, false);
   if (!SetRecipeRecord(recipe_id, uses, date_expire, true)) {
     refuse("record");
     return;
   }
-  util::LogInfo("[Making] {} learned recipe {} from {}", character_id(),
+  util::LogInfo("[Making] {} learned recipe {} from {}", user_.character_id(),
                 recipe_id, item_id);
 }
 
-void User::CheckDecomposerItem(const int64_t now_unix_millis) {
-  if (field_ == nullptr) {
+void UserProfession::CheckDecomposerItem(const int64_t now_unix_millis) {
+  if (user_.field() == nullptr) {
     return;
   }
   const game::field::Decomposer* decomposer =
-      field_->decomposer_pool().Find(character_id());
+      user_.field()->decomposer_pool().Find(user_.character_id());
   if (decomposer == nullptr) {
     return;
   }
-  if (!HoldsDecomposerItem(*this, decomposer->item_id, now_unix_millis)) {
+  if (!HoldsDecomposerItem(user_, decomposer->item_id, now_unix_millis)) {
     CloseDecomposer(net::packets::decomposer::DecomposerLeaveReason::kRemoved);
   }
 }
 
 // CWvsContext::SendDecomposerRequest 0x167A310 is not exclusive
-void User::OnDecomposerRequest(
+void UserProfession::OnDecomposerRequest(
     const int32_t item_id, const int32_t fee,
     const std::chrono::steady_clock::time_point now) {
-  if (field_ == nullptr || now - profession_state_.last_decomposer_request <
-                               pc::kDecomposerRequestInterval) {
+  if (user_.field() == nullptr ||
+      now - profession_state_.last_decomposer_request <
+          pc::kDecomposerRequestInterval) {
     return;
   }
   profession_state_.last_decomposer_request = now;
@@ -700,48 +710,51 @@ void User::OnDecomposerRequest(
     return;
   }
   const auto refuse = [this, item_id](const std::string_view why) {
-    util::LogDebug("[Decomposer] {} could not place {}: {}", character_id(),
-                   item_id, why);
+    util::LogDebug("[Decomposer] {} could not place {}: {}",
+                   user_.character_id(), item_id, why);
   };
-  const wz::FieldTemplate& field_template = field_->field_template();
+  const wz::FieldTemplate& field_template = user_.field()->field_template();
   const wz::ItemTemplate* source = wz::ItemInfo::Get().GetItem(item_id);
   if (!profession::IsDecomposerInstallItem(item_id) || source == nullptr ||
       fee < pc::kMinDecomposerFee || fee > pc::kMaxDecomposerFee) {
     refuse("item or fee");
     return;
   }
-  if (field_template.town() == 0 || dead() || position_.foothold == 0) {
+  if (field_template.town() == 0 || user_.dead() ||
+      user_.position().foothold == 0) {
     refuse("not standing in a town");
     return;
   }
-  if (character_data_->character_stat().level < source->req_level()) {
+  if (user_.character_data().character_stat().level < source->req_level()) {
     refuse("level");
     return;
   }
-  if (field_->decomposer_pool().Find(character_id()) != nullptr) {
+  if (user_.field()->decomposer_pool().Find(user_.character_id()) != nullptr) {
     refuse("already placed");
     return;
   }
-  if (!HoldsDecomposerItem(*this, item_id, util::NowUnixMillis())) {
+  if (!HoldsDecomposerItem(user_, item_id, util::NowUnixMillis())) {
     refuse("item not held");
     return;
   }
-  if (field_->decomposer_pool().HasDecomposerNear(position_.x, position_.y) ||
-      game::field::DecomposerPool::HasNpcNear(field_template, position_.x,
-                                              position_.y)) {
+  if (user_.field()->decomposer_pool().HasDecomposerNear(
+          user_.mutable_position().x, user_.mutable_position().y) ||
+      game::field::DecomposerPool::HasNpcNear(field_template,
+                                              user_.mutable_position().x,
+                                              user_.mutable_position().y)) {
     refuse("too close");
     return;
   }
-  field_->decomposer_pool().Place(
-      {.owner_id = character_id(),
-       .owner_name = character_data_->character_stat().character_name,
-       .x = position_.x,
-       .y = position_.y,
-       .foothold = static_cast<int16_t>(position_.foothold),
+  user_.field()->decomposer_pool().Place(
+      {.owner_id = user_.character_id(),
+       .owner_name = user_.character_data().character_stat().character_name,
+       .x = user_.position().x,
+       .y = user_.position().y,
+       .foothold = static_cast<int16_t>(user_.mutable_position().foothold),
        .item_id = item_id,
        .fee = fee,
        .accumulated_income = 0},
-      field_->user_pool());
+      user_.field()->user_pool());
 }
 
 }  // namespace lonems::user

@@ -29,6 +29,10 @@
 #include "net/packets/user/user_packet.h"
 #include "net/packets/wvs_context/tower_rank_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
+#include "user/inventory/user_inventory.h"
+#include "user/quest/user_quests.h"
+#include "user/social/user_party.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "user/world_notifier.h"
 #include "util/log.h"
@@ -405,8 +409,8 @@ std::array<int32_t, 4> TheSeedLogRow(const character::CharacterData& data,
 int64_t SetTheSeedPoints(user::User& user, const int64_t points) {
   const int64_t value =
       std::clamp<int64_t>(points, 0, constants::kTheSeedPointCap);
-  user.SetQuestEx(constants::kTheSeedPointQuest, constants::kTheSeedPointKey,
-                  std::to_string(value));
+  user.quests().SetQuestEx(constants::kTheSeedPointQuest,
+                           constants::kTheSeedPointKey, std::to_string(value));
   return value;
 }
 
@@ -416,20 +420,22 @@ int64_t AddTheSeedPoints(user::User& user, const int64_t delta) {
 
 void SetTheSeedBest(user::User& user, const int32_t floor,
                     const int32_t seconds) {
-  user.SetQuestEx(
+  user.quests().SetQuestEx(
       constants::kTheSeedPointQuest, constants::kTheSeedBestFloorKey,
       std::to_string(std::clamp(floor, 0, constants::kTheSeedTopFloor)));
-  user.SetQuestEx(constants::kTheSeedPointQuest, constants::kTheSeedBestTimeKey,
-                  std::to_string(std::max(seconds, 0)));
+  user.quests().SetQuestEx(constants::kTheSeedPointQuest,
+                           constants::kTheSeedBestTimeKey,
+                           std::to_string(std::max(seconds, 0)));
 }
 
 void SetTheSeedSlot(user::User& user, const int32_t slot, const int32_t value) {
   if (slot < 1 || std::cmp_greater(slot, constants::kTheSeedSlotCount)) {
     return;
   }
-  user.SetQuestEx(constants::kTheSeedSlotQuest,
-                  constants::kTheSeedSlotKeys[static_cast<size_t>(slot - 1)],
-                  std::to_string(value));
+  user.quests().SetQuestEx(
+      constants::kTheSeedSlotQuest,
+      constants::kTheSeedSlotKeys[static_cast<size_t>(slot - 1)],
+      std::to_string(value));
 }
 
 void InitTheSeedSlots(user::User& user) {
@@ -468,7 +474,7 @@ std::optional<std::string> EquipTheSeedPill(user::User& user,
   }
   const std::array<inventory::ItemDelta, 1> take{
       inventory::ItemDelta{.item_id = item_id, .count = -1, .date_expire = 0}};
-  if (user.ExchangeItems(take, 0, false).has_value()) {
+  if (user.inventory().ExchangeItems(take, 0, false).has_value()) {
     return "You do not have that pill.";
   }
   SetTheSeedSlot(user, static_cast<int32_t>(*open + 1), pill->stone);
@@ -512,7 +518,7 @@ std::optional<std::string> UnlockTheSeedSlot(user::User& user) {
 
 void SetTheSeedBudgetUsed(user::User& user, const int32_t used,
                           const std::chrono::system_clock::time_point now) {
-  std::ignore = user.SetTimedRecord(
+  std::ignore = user.quests().SetTimedRecord(
       constants::kTheSeedFloorsRecord, character::TimedRecordPeriod::kDay,
       std::clamp(used, 0, constants::kTheSeedDailyFloors), now);
 }
@@ -525,7 +531,7 @@ void ShowTheSeedGate(user::User& user, const bool open) {
     return;
   }
   if (open) {
-    user.SetQuestRecord(constants::kTheSeedGateQuest, "");
+    user.quests().SetQuestRecord(constants::kTheSeedGateQuest, "");
     return;
   }
   if (!user.character_data_sent()) {
@@ -534,7 +540,7 @@ void ShowTheSeedGate(user::User& user, const bool open) {
     user.MarkDirty();
     return;
   }
-  user.ResetQuestWithoutAct(constants::kTheSeedGateQuest);
+  user.quests().ResetQuestWithoutAct(constants::kTheSeedGateQuest);
 }
 
 std::optional<std::string> CheckTheSeedMember(const user::User& member,
@@ -587,7 +593,7 @@ std::optional<std::string> CheckTheSeedEntry(const user::User& user,
     return from_rest ? "The climb goes on only from a resting floor."
                      : "The climb starts only from the Tower of Oz lobby.";
   }
-  const world::party::PartyMembers& party = user.party_members();
+  const world::party::PartyMembers& party = user.party().party_members();
   if (party.party_id != 0 && party.leader_id != user.character_id()) {
     return "Only the party leader can lead the party up the tower.";
   }
@@ -717,9 +723,9 @@ void EnterTheSeedFloor(user::User& user, const int32_t floor,
     const std::chrono::system_clock::time_point wall =
         std::chrono::system_clock::now();
     if (TheSeedBudgetLeft(user.character_data(), wall) > 0) {
-      std::ignore =
-          user.AddTimedRecord(constants::kTheSeedFloorsRecord,
-                              character::TimedRecordPeriod::kDay, 1, wall);
+      std::ignore = user.quests().AddTimedRecord(
+          constants::kTheSeedFloorsRecord, character::TimedRecordPeriod::kDay,
+          1, wall);
     }
   }
   user.MarkDirty();
@@ -765,7 +771,7 @@ void ClearTheSeedFloor(user::User& user, const int32_t floor,
     record->points_earned = TheSeedToU32(
         static_cast<int64_t>(record->points_earned) + after - before);
   }
-  if (reward.exp > 0 && user.IncExp(reward.exp, true)) {
+  if (reward.exp > 0 && user.stat().IncExp(reward.exp, true)) {
     record->exp_earned += static_cast<uint64_t>(reward.exp);
   }
   const int32_t best = TheSeedBestFloor(user.character_data());
@@ -885,9 +891,9 @@ bool EndTheSeedRun(user::User& user, const TheSeedEndReason reason,
                                     wall) >= constants::kTheSeedBoxesPerDay) {
         record->box_item_id = 0;
       } else {
-        std::ignore =
-            user.AddTimedRecord(constants::kTheSeedBoxesRecord,
-                                character::TimedRecordPeriod::kDay, 1, wall);
+        std::ignore = user.quests().AddTimedRecord(
+            constants::kTheSeedBoxesRecord, character::TimedRecordPeriod::kDay,
+            1, wall);
       }
     }
   }
@@ -928,7 +934,7 @@ void SettleTheSeedRun(user::User& user) {
   if (record->box_item_id != 0) {
     const std::array give{inventory::ItemDelta{
         .item_id = record->box_item_id, .count = 1, .date_expire = 0}};
-    held = user.ExchangeItems(give, 0, true).has_value();
+    held = user.inventory().ExchangeItems(give, 0, true).has_value();
   }
   // The result animation checks the rolling point count against EXP
   if (result.box_item_id != 0 && result.seed_point <= result.exp) {
@@ -1014,7 +1020,7 @@ std::optional<std::string> ClaimTheSeedBox(user::User& user) {
   const int32_t box = record->box_item_id;
   const std::array<inventory::ItemDelta, 1> give{
       inventory::ItemDelta{.item_id = box, .count = 1, .date_expire = 0}};
-  if (user.ExchangeItems(give, 0, true).has_value()) {
+  if (user.inventory().ExchangeItems(give, 0, true).has_value()) {
     return "Make room in your Use inventory first.";
   }
   util::LogInfo("[TheSeed] {} claimed held box {}", user.character_id(), box);

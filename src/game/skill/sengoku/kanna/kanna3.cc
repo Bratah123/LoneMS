@@ -28,6 +28,9 @@
 #include "game/summoned/summoned.h"
 #include "game/summoned/summoned_handler.h"
 #include "net/packets/user/user_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/companion/user_summoned.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -235,8 +238,8 @@ LONEMS_SKILL_USE_GATE(SkillId::kKanna3KishinShoukan) {
 
 // The two ends of the caster's floor, within the range to each side
 LONEMS_SUMMONED_CAST(SkillId::kKanna3KishinShoukan) {
-  std::ignore = user.RemoveSummoned(skill.skill_id(),
-                                    summoned::SummonedLeaveType::kDefault);
+  std::ignore = user.summoned().RemoveSummoned(
+      skill.skill_id(), summoned::SummonedLeaveType::kDefault);
   summoned::SummonedCast cast;
   const wz::StaticFoothold* standing = GetStandingFoothold(user);
   if (standing == nullptr) {
@@ -326,16 +329,17 @@ LONEMS_SKILL_EVENT(SkillId::kKanna3FrozenShikigamiHaunting,
 
 // Each CP 229 cast starts the CP 474 order again at state 0
 LONEMS_SKILL_HANDLER(SkillId::kKanna3DemonFury) {
-  user.ClearSkillValues(skill.skill_id());
+  user.skills().ClearSkillValues(skill.skill_id());
 }
 
 // The client clears its repeat on death and sends no CP 474 for it
 LONEMS_SKILL_EVENT(SkillId::kKanna3DemonFury, SkillEvent::kDeath) {
   field::Field* field = user.field();
-  if (user.skill_values().Get(skill.skill_id(), kDemonFuryStateValue) == 0) {
+  if (user.skills().skill_values().Get(skill.skill_id(),
+                                       kDemonFuryStateValue) == 0) {
     return;
   }
-  user.ClearSkillValues(skill.skill_id());
+  user.skills().ClearSkillValues(skill.skill_id());
   if (field != nullptr && level > 0) {
     field->user_pool().Broadcast(
         net::packets::user::RepeatSkillControl(
@@ -355,7 +359,7 @@ LONEMS_SKILL_EVENT(SkillId::kKanna3DemonFury, SkillEvent::kRepeatSkillState) {
   }
   using combat::RepeatSkillState;
   const int64_t expected =
-      user.skill_values().Get(skill.skill_id(), kDemonFuryStateValue);
+      user.skills().skill_values().Get(skill.skill_id(), kDemonFuryStateValue);
   const auto loop =
       static_cast<int64_t>(std::to_underlying(RepeatSkillState::kLoop));
   const auto end =
@@ -363,17 +367,17 @@ LONEMS_SKILL_EVENT(SkillId::kKanna3DemonFury, SkillEvent::kRepeatSkillState) {
   switch (static_cast<RepeatSkillState>(state.state)) {
     case RepeatSkillState::kStart:
       state.accepted =
-          expected == 0 &&
-          user.SetSkillValue(skill.skill_id(), kDemonFuryStateValue, loop);
+          expected == 0 && user.skills().SetSkillValue(
+                               skill.skill_id(), kDemonFuryStateValue, loop);
       return;
     case RepeatSkillState::kLoop:
       state.accepted =
-          expected == loop &&
-          user.SetSkillValue(skill.skill_id(), kDemonFuryStateValue, end);
+          expected == loop && user.skills().SetSkillValue(
+                                  skill.skill_id(), kDemonFuryStateValue, end);
       return;
     case RepeatSkillState::kEnd:
       state.accepted = expected == loop || expected == end;
-      user.ClearSkillValues(skill.skill_id());
+      user.skills().ClearSkillValues(skill.skill_id());
       return;
   }
 }
@@ -389,12 +393,12 @@ LONEMS_SKILL_EVENT(SkillId::kKanna3LifebloodRitual,
                            })) {
     return;
   }
-  const int64_t heal = int64_t{user.basic_stat().mhp} *
+  const int64_t heal = int64_t{user.stat().basic_stat().mhp} *
                        skill.GetLevelData(level).x() / util::kPercent32;
   if (heal <= 0) {
     return;
   }
-  user.IncHp(util::ClampToInt32(heal));
+  user.stat().IncHp(util::ClampToInt32(heal));
   user.socket().SendPacket(net::packets::user::UserEffectLocalSkillAffected(
       skill.skill_id(), level));
   if (field::Field* field = user.field(); field != nullptr) {

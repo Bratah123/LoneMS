@@ -17,6 +17,9 @@
 #include "game/mob/mob_geometry.h"
 #include "net/client_socket.h"
 #include "net/packets/user/user_packet.h"
+#include "user/combat/user_combat.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "util/log.h"
 #include "util/numeric.h"
 #include "util/time.h"
@@ -236,24 +239,24 @@ void SetGolluxStat(user::User& user, const Cts stat, const int32_t value,
   entry.duration_ms = seconds * util::kMillisPerSecond32;
   entry.expire = seconds > 0 ? now + std::chrono::seconds(seconds) + grace
                              : FieldClock::time_point::max();
-  user.SetTemporaryStat(std::span(&entry, 1));
+  user.buffs().SetTemporaryStat(std::span(&entry, 1));
 }
 
 void IncrementVeilstone(user::User& user, const FieldClock::time_point now) {
   const auto* data = wz::SkillInfo::Get().GetMobSkillLevelData(
       kGolluxStackSkill, kGolluxStackLevel);
   const int32_t next =
-      user.temporary_stats().GetValue(Cts::kMobAddDamStack) + 1;
+      user.buffs().temporary_stats().GetValue(Cts::kMobAddDamStack) + 1;
   if (next >= data->limit) {
-    user.ResetTemporaryStat(kGolluxStackReason);
-    user.IncHp(-user.character_data().character_stat().hp);
+    user.buffs().ResetTemporaryStat(kGolluxStackReason);
+    user.stat().IncHp(-user.character_data().character_stat().hp);
     return;
   }
   SetGolluxStat(user, Cts::kMobAddDamStack, next, kGolluxStackReason, 0, now);
 }
 
 int32_t BossPercentDamage(const user::User& user, const int32_t percent) {
-  return static_cast<int32_t>(int64_t{user.basic_stat().mhp} *
+  return static_cast<int32_t>(int64_t{user.stat().basic_stat().mhp} *
                               std::clamp(percent, 0, util::kPercent32) /
                               util::kPercent32);
 }
@@ -269,7 +272,7 @@ bool ValidateGiantBossHazards() {
 }
 
 bool GiantBossHazards::Marked(const user::User& user) {
-  const auto* mark = user.temporary_stats().Get(Cts::kMobAddDamStack);
+  const auto* mark = user.buffs().temporary_stats().Get(Cts::kMobAddDamStack);
   return mark != nullptr && mark->reason == kGolluxStackReason &&
          mark->value > 0;
 }
@@ -472,9 +475,9 @@ void GiantBossHazards::Catch(user::User& user, const uint32_t argument,
     return;
   }
   constexpr int32_t kStoneDamagePercent = 25;
-  user.OnHit(BossPercentDamage(user, profile.hit == CatcherHit::kStone
-                                         ? kStoneDamagePercent
-                                         : util::kPercent32));
+  user.combat().OnHit(BossPercentDamage(user, profile.hit == CatcherHit::kStone
+                                                  ? kStoneDamagePercent
+                                                  : util::kPercent32));
 }
 
 void GiantBossHazards::Update(Field& field, const ObjectId boss,
@@ -607,7 +610,7 @@ void GiantBossHazards::DazzleHit(user::User& user, const int32_t template_id,
   }
   const auto* encounter = GiantBossEncounter::From(user);
   const auto* caster = field->mob_pool().Find(cast->caster);
-  const auto* stat = user.temporary_stats().Get(Cts::kAttract);
+  const auto* stat = user.buffs().temporary_stats().Get(Cts::kAttract);
   if (encounter == nullptr ||
       encounter->ActiveBoss(field->field_id()) != cast->caster ||
       caster == nullptr || caster->dead() ||
@@ -622,8 +625,8 @@ void GiantBossHazards::DazzleHit(user::User& user, const int32_t template_id,
   const auto* data = mob::GetUsableDiseaseLevel(kDazzleSkill, cast->level);
   const ObjectId id = cast->caster;
   *cast = {};
-  user.ResetTemporaryStat(stat->reason);
-  user.IncHp(-user.character_data().character_stat().hp);
+  user.buffs().ResetTemporaryStat(stat->reason);
+  user.stat().IncHp(-user.character_data().character_stat().hp);
   const auto* still = field->mob_pool().Find(id);
   if (still != nullptr && !still->dead() &&
       encounter->ActiveBoss(field->field_id()) == id) {
@@ -648,7 +651,7 @@ void GiantBossHazards::ExpireBomb(user::User& carrier,
   const auto* encounter = GiantBossEncounter::From(carrier);
   const auto* boss = field->mob_pool().Find(cast.caster);
   const int32_t reason = mob::MobSkillReason(kBombSkill, cast.level);
-  const auto* held = carrier.temporary_stats().Get(Cts::kExplosion);
+  const auto* held = carrier.buffs().temporary_stats().Get(Cts::kExplosion);
   if (encounter == nullptr ||
       encounter->ActiveBoss(field->field_id()) != cast.caster ||
       boss == nullptr || boss->dead() || carrier.dead() || held == nullptr ||
@@ -674,11 +677,11 @@ void GiantBossHazards::ExpireBomb(user::User& carrier,
   const auto targets = std::span(victims).first(count);
   field->user_pool().Broadcast(net::packets::user::UserExplode(
       carrier.character_id(), reason, at.x, at.y, targets));
-  carrier.ResetTemporaryStat(reason);
+  carrier.buffs().ResetTemporaryStat(reason);
   for (const auto& target : targets) {
     if (auto* user = field->user_pool().Find(target.character_id);
         user != nullptr && !user->dead()) {
-      user->OnHit(target.damage);
+      user->combat().OnHit(target.damage);
     }
   }
 }
@@ -708,12 +711,12 @@ void GiantBossHazards::Leave(user::User& user) {
   }
   for (const auto stat :
        {Cts::kExplosion, Cts::kAttract, Cts::kMobAddDamStack}) {
-    if (const auto* held = user.temporary_stats().Get(stat);
+    if (const auto* held = user.buffs().temporary_stats().Get(stat);
         held != nullptr &&
         (held->reason == kGolluxStackReason ||
          mob::IsEncounterDisease(mob::MobSkillReasonSkill(held->reason),
                                  mob::MobSkillReasonLevel(held->reason)))) {
-      user.ResetTemporaryStat(held->reason);
+      user.buffs().ResetTemporaryStat(held->reason);
     }
   }
 }

@@ -20,6 +20,8 @@
 #include "script/binding/binding.h"
 #include "script/binding/item.h"
 #include "script/binding/user.h"
+#include "user/combat/user_skills.h"
+#include "user/inventory/user_inventory.h"
 #include "user/user.h"
 #include "util/time.h"
 #include "wz/item_info.h"
@@ -180,11 +182,11 @@ LONEMS_SCRIPT_METHOD(Item, useMasteryBook,
   const auto cost =
       game::inventory::PlanUse(user.character_data(), *inventory, self.position,
                                self.item_id, 1, util::NowUnixMillis());
-  if (!cost ||
-      !user.TeachSkill(raised->skill_id, raised->level, raised->master_level)) {
+  if (!cost || !user.skills().TeachSkill(raised->skill_id, raised->level,
+                                         raised->master_level)) {
     return args.Return(false);
   }
-  user.ApplyInventoryChange(*cost, false);
+  user.inventory().ApplyInventoryChange(*cost, false);
   return args.Return(true);
 }
 

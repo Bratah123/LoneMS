@@ -17,6 +17,7 @@
 #include "game/stat/temporary_stat.h"
 #include "net/client_socket.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 
 namespace lonems::game::field {
@@ -81,7 +82,7 @@ void CastDojangBuff(user::User& user, const wz::SkillEntry& entry,
                  : CharacterTemporaryStat::kDojangBerserk,
       entry.GetLevelData(level).x(), entry, level,
       stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&buff, 1));
+  user.buffs().SetTemporaryStat(std::span(&buff, 1));
 }
 
 [[maybe_unused]] const bool kDojangArtsRegistered = [] {
@@ -130,14 +131,14 @@ net::OutPacket DojangBambooUsed(const bool used) {
 void ResetDojangSkills(user::User& user) {
   for (const auto stat : {CharacterTemporaryStat::kDojangInvincible,
                           CharacterTemporaryStat::kDojangBerserk}) {
-    const int32_t reason = user.temporary_stats().GetReason(stat);
+    const int32_t reason = user.buffs().temporary_stats().GetReason(stat);
     if (reason <= 0) {
       continue;
     }
     const int32_t art = skill::GetNoviceSkillFromRace(reason);
     if (art == SkillIdValue(SkillId::kNoviceInvincibility) ||
         art == SkillIdValue(SkillId::kNovicePowerExplosion)) {
-      user.ResetTemporaryStat(reason);
+      user.buffs().ResetTemporaryStat(reason);
     }
   }
 }

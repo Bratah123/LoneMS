@@ -24,6 +24,10 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/secondary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/social/user_party.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "util/time.h"
@@ -59,7 +63,7 @@ constexpr int32_t kParashockGuard =
 [[nodiscard]] const stat::TemporaryStatEntry* FindCasterKnightsAura(
     const user::User& user) {
   const stat::TemporaryStatEntry* aura =
-      user.temporary_stats().Get(CharacterTemporaryStat::kKnightsAura);
+      user.buffs().temporary_stats().Get(CharacterTemporaryStat::kKnightsAura);
   if (aura == nullptr || aura->reason != kParashockGuard ||
       aura->extra[stat::kKnightsAuraModeExtra] == kKnightsAuraMember) {
     return nullptr;
@@ -74,8 +78,8 @@ constexpr int32_t kParashockGuard =
   const wz::SkillEntry* skill = wz::SkillInfo::Get().GetSkill(kParashockGuard);
   if (aura == nullptr || skill == nullptr || caster.dead() || member.dead() ||
       caster.field() != member.field() ||
-      !caster.party_members().FindSlot(member.character_id()) ||
-      !member.party_members().FindSlot(caster.character_id())) {
+      !caster.party().party_members().FindSlot(member.character_id()) ||
+      !member.party().party_members().FindSlot(caster.character_id())) {
     return false;
   }
   const user::FieldPosition& from = caster.position();
@@ -91,16 +95,18 @@ void SyncAuraMembers(const user::User& caster) {
   const field::Field* field = caster.field();
   const wz::SkillEntry* skill = wz::SkillInfo::Get().GetSkill(kParashockGuard);
   if (aura == nullptr || field == nullptr || skill == nullptr ||
-      caster.party_members().party_id == 0) {
+      caster.party().party_members().party_id == 0) {
     return;
   }
-  for (const uint32_t member_id : caster.party_members().character_ids) {
+  for (const uint32_t member_id :
+       caster.party().party_members().character_ids) {
     if (member_id == 0 || member_id == caster.character_id()) {
       continue;
     }
     user::User* member = field->user_pool().Find(member_id);
     if (member == nullptr ||
-        member->temporary_stats().IsSet(CharacterTemporaryStat::kKnightsAura) ||
+        member->buffs().temporary_stats().IsSet(
+            CharacterTemporaryStat::kKnightsAura) ||
         !IsInAura(caster, *member)) {
       continue;
     }
@@ -111,14 +117,14 @@ void SyncAuraMembers(const user::User& caster) {
     copy.extra[stat::kKnightsAuraModeExtra] = kKnightsAuraMember;
     copy.extra[kKnightsAuraCasterIdExtra] =
         static_cast<int32_t>(caster.character_id());
-    member->SetTemporaryStat(std::span(&copy, 1));
+    member->buffs().SetTemporaryStat(std::span(&copy, 1));
   }
 }
 
 // A member copy ends once its caster is gone, out of the party or the box
 void CheckAuraCaster(user::User& member) {
-  const stat::TemporaryStatEntry* aura =
-      member.temporary_stats().Get(CharacterTemporaryStat::kKnightsAura);
+  const stat::TemporaryStatEntry* aura = member.buffs().temporary_stats().Get(
+      CharacterTemporaryStat::kKnightsAura);
   const field::Field* field = member.field();
   if (aura == nullptr || aura->reason != kParashockGuard ||
       aura->extra[stat::kKnightsAuraModeExtra] != kKnightsAuraMember) {
@@ -129,7 +135,7 @@ void CheckAuraCaster(user::User& member) {
                        : field->user_pool().Find(static_cast<uint32_t>(
                              aura->extra[kKnightsAuraCasterIdExtra]));
   if (caster == nullptr || !IsInAura(*caster, member)) {
-    member.ResetTemporaryStat(kParashockGuard);
+    member.buffs().ResetTemporaryStat(kParashockGuard);
   }
 }
 
@@ -150,20 +156,20 @@ LONEMS_ATTACK_HANDLER(SkillId::kKnightLightningCharge) {
 // Restoration n counts y per cast in the window, the icon shows n / y
 LONEMS_SKILL_HANDLER(SkillId::kKnightHpRecovery) {
   const wz::SkillLevelData data = skill.GetLevelData(level);
-  const int32_t held =
-      user.temporary_stats().GetValue(CharacterTemporaryStat::kRestoration);
-  const int64_t mhp = user.basic_stat().mhp;
+  const int32_t held = user.buffs().temporary_stats().GetValue(
+      CharacterTemporaryStat::kRestoration);
+  const int64_t mhp = user.stat().basic_stat().mhp;
   const int64_t room = mhp - user.character_data().character_stat().hp;
   const int64_t heal = std::min(
       mhp * std::max(data.x() - held, data.z()) / util::kPercent32, room);
   if (heal > 0) {
-    user.IncHp(static_cast<int32_t>(heal));
+    user.stat().IncHp(static_cast<int32_t>(heal));
   }
   const stat::TemporaryStatEntry restoration =
       MakeSkillTemporaryStat(CharacterTemporaryStat::kRestoration,
                              std::min(held + data.y(), kMaxRestorationValue),
                              skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&restoration, 1));
+  user.buffs().SetTemporaryStat(std::span(&restoration, 1));
 }
 
 // CombatOrders n is the skill levels RecalcStats adds, members copy it
@@ -267,8 +273,9 @@ LONEMS_SKILL_EVENT(SkillId::kKnightDivineShield, SkillEvent::kHit) {
   const field::Field* field = user.field();
   if (level <= 0 || event.hit.lethal || event.hit.damage <= 0 ||
       field == nullptr ||
-      user.temporary_stats().IsSet(CharacterTemporaryStat::kBlessingArmor) ||
-      user.IsSkillCoolingDown(skill.skill_id(), now)) {
+      user.buffs().temporary_stats().IsSet(
+          CharacterTemporaryStat::kBlessingArmor) ||
+      user.skills().IsSkillCoolingDown(skill.skill_id(), now)) {
     return;
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
@@ -283,34 +290,34 @@ LONEMS_SKILL_EVENT(SkillId::kKnightDivineShield, SkillEvent::kHit) {
       MakeSkillTemporaryStat(CharacterTemporaryStat::kBlessingArmorIncPAD,
                              data.epad(), skill, level, stat_now),
   };
-  user.SetTemporaryStat(entries);
-  std::ignore =
-      user.SetSkillValue(skill.skill_id(), kDivineShieldBlowsValue, data.x());
-  user.SetSkillCooltime(skill.skill_id(), data.cooltime(), now);
+  user.buffs().SetTemporaryStat(entries);
+  std::ignore = user.skills().SetSkillValue(skill.skill_id(),
+                                            kDivineShieldBlowsValue, data.x());
+  user.skills().SetSkillCooltime(skill.skill_id(), data.cooltime(), now);
 }
 
 // Each blow the shield turned into a miss counts. One LP 46 at the last
 LONEMS_SKILL_EVENT(SkillId::kKnightDivineShield, SkillEvent::kMobHitMissed) {
-  const stat::TemporaryStatEntry* shield =
-      user.temporary_stats().Get(CharacterTemporaryStat::kBlessingArmor);
+  const stat::TemporaryStatEntry* shield = user.buffs().temporary_stats().Get(
+      CharacterTemporaryStat::kBlessingArmor);
   if (shield == nullptr || shield->reason != skill.skill_id()) {
     return;
   }
-  const int64_t stored =
-      user.skill_values().Get(skill.skill_id(), kDivineShieldBlowsValue);
+  const int64_t stored = user.skills().skill_values().Get(
+      skill.skill_id(), kDivineShieldBlowsValue);
   const int64_t left =
       (stored > 0 ? stored : skill.GetLevelData(std::max(level, 1)).x()) - 1;
   if (left <= 0) {
-    user.ResetTemporaryStat(skill.skill_id());
+    user.buffs().ResetTemporaryStat(skill.skill_id());
     return;
   }
-  std::ignore =
-      user.SetSkillValue(skill.skill_id(), kDivineShieldBlowsValue, left);
+  std::ignore = user.skills().SetSkillValue(skill.skill_id(),
+                                            kDivineShieldBlowsValue, left);
 }
 
 LONEMS_SKILL_EVENT(SkillId::kKnightDivineShield,
                    SkillEvent::kTemporaryStatEnded) {
-  user.ClearSkillValues(skill.skill_id());
+  user.skills().ClearSkillValues(skill.skill_id());
 }
 
 // A toggle: the client sends CP 230 while KnightsAura extra 0 is nonzero
@@ -331,26 +338,29 @@ LONEMS_SKILL_HANDLER(SkillId::kKnightParashockGuard) {
     entry.caster_only = true;
   }
   entries[0].extra[stat::kKnightsAuraModeExtra] = kKnightsAuraCaster;
-  user.SetTemporaryStat(entries);
-  std::ignore =
-      user.SetSkillValue(skill.skill_id(), kAuraSyncReadyValue,
-                         util::NowSteadyMillis() + kAuraSyncInterval.count());
+  user.buffs().SetTemporaryStat(entries);
+  std::ignore = user.skills().SetSkillValue(
+      skill.skill_id(), kAuraSyncReadyValue,
+      util::NowSteadyMillis() + kAuraSyncInterval.count());
   SyncAuraMembers(user);
 }
 
 LONEMS_SKILL_EVENT(SkillId::kKnightParashockGuard, SkillEvent::kFieldTick) {
-  if (!user.temporary_stats().IsSet(CharacterTemporaryStat::kKnightsAura)) {
-    if (user.skill_values().Has(skill.skill_id())) {
-      user.ClearSkillValues(skill.skill_id());
+  if (!user.buffs().temporary_stats().IsSet(
+          CharacterTemporaryStat::kKnightsAura)) {
+    if (user.skills().skill_values().Has(skill.skill_id())) {
+      user.skills().ClearSkillValues(skill.skill_id());
     }
     return;
   }
   const int64_t now_ms = util::NowSteadyMillis();
-  if (now_ms < user.skill_values().Get(skill.skill_id(), kAuraSyncReadyValue)) {
+  if (now_ms <
+      user.skills().skill_values().Get(skill.skill_id(), kAuraSyncReadyValue)) {
     return;
   }
-  std::ignore = user.SetSkillValue(skill.skill_id(), kAuraSyncReadyValue,
-                                   now_ms + kAuraSyncInterval.count());
+  std::ignore =
+      user.skills().SetSkillValue(skill.skill_id(), kAuraSyncReadyValue,
+                                  now_ms + kAuraSyncInterval.count());
   SyncAura(user);
 }
 
@@ -371,7 +381,7 @@ LONEMS_SKILL_EVENT(SkillId::kKnightParashockGuard,
       field == nullptr) {
     return;
   }
-  for (const uint32_t member_id : user.party_members().character_ids) {
+  for (const uint32_t member_id : user.party().party_members().character_ids) {
     user::User* member = member_id == 0 || member_id == user.character_id()
                              ? nullptr
                              : field->user_pool().Find(member_id);
@@ -379,12 +389,13 @@ LONEMS_SKILL_EVENT(SkillId::kKnightParashockGuard,
       continue;
     }
     const stat::TemporaryStatEntry* copy =
-        member->temporary_stats().Get(CharacterTemporaryStat::kKnightsAura);
+        member->buffs().temporary_stats().Get(
+            CharacterTemporaryStat::kKnightsAura);
     if (copy != nullptr && copy->reason == kParashockGuard &&
         copy->extra[stat::kKnightsAuraModeExtra] == kKnightsAuraMember &&
         static_cast<uint32_t>(copy->extra[kKnightsAuraCasterIdExtra]) ==
             user.character_id()) {
-      member->ResetTemporaryStat(kParashockGuard);
+      member->buffs().ResetTemporaryStat(kParashockGuard);
     }
   }
 }

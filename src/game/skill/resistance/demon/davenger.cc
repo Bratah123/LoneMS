@@ -26,6 +26,9 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -96,7 +99,7 @@ struct ExceedChain {
 [[nodiscard]] const stat::TemporaryStatEntry* FindLiveExceed(
     const user::User& user, const stat::TemporaryStatClock::time_point now) {
   const stat::TemporaryStatEntry* exceed =
-      user.temporary_stats().Get(CharacterTemporaryStat::kExceed);
+      user.buffs().temporary_stats().Get(CharacterTemporaryStat::kExceed);
   return exceed != nullptr && exceed->expire > now ? exceed : nullptr;
 }
 
@@ -144,7 +147,7 @@ void SetExceedChain(user::User& user, const int32_t parent, const int32_t stage,
                     const stat::TemporaryStatClock::time_point now) {
   const stat::TemporaryStatEntry entry = stat::MakeTwoStateTemporaryStat(
       CharacterTemporaryStat::kExceed, stage, parent, time, now);
-  user.SetTemporaryStatLocal(std::span(&entry, 1));
+  user.buffs().SetTemporaryStatLocal(std::span(&entry, 1));
 }
 
 // DoActiveSkill 0x1554322. The client also advances after some misses
@@ -168,7 +171,7 @@ void MirrorExceedChain(user::User& user, const combat::AttackRequest& request,
     }
     stat::TemporaryStatEntry moved = *held;
     moved.value = std::max(chain.stage, held_steps[other].next);
-    user.SetTemporaryStatLocal(std::span(&moved, 1));
+    user.buffs().SetTemporaryStatLocal(std::span(&moved, 1));
     return;
   }
   const wz::ExceedStep& used = steps[*stage];
@@ -181,20 +184,20 @@ void MirrorExceedChain(user::User& user, const combat::AttackRequest& request,
 
 void AddOverload(user::User& user, const int32_t parent) {
   const int64_t last =
-      user.skill_values().Get(kExceedSkill, kLastExceedParentValue);
+      user.skills().skill_values().Get(kExceedSkill, kLastExceedParentValue);
   int32_t gain = constants::kOverloadPerExceedHit;
   if (last != 0 && last != parent) {
     gain += constants::kOverloadParentSwitchBonus;
   }
   std::ignore =
-      user.SetSkillValue(kExceedSkill, kLastExceedParentValue, parent);
+      user.skills().SetSkillValue(kExceedSkill, kLastExceedParentValue, parent);
   SetOverload(user, GetOverload(user) + gain);
 }
 
 // The Life Sap heal percent: its x, Advanced Life Sap x, the Overload cut
 [[nodiscard]] int32_t GetLifeSapRate(const user::User& user,
                                      const wz::SkillLevelData& life_sap) {
-  const stat::LearnedSkill exceed = user.GetLearnedSkill(kExceedSkill);
+  const stat::LearnedSkill exceed = user.skills().GetLearnedSkill(kExceedSkill);
   int32_t penalty = 0;
   if (exceed.learned() && exceed.data().z() > 0) {
     penalty = GetOverload(user) / exceed.data().z() * exceed.data().y();
@@ -209,10 +212,10 @@ void AddOverload(user::User& user, const int32_t parent) {
 
 void GrantDAvengerSkills(user::User& user) {
   for (const SkillId id : kDAvengerGrants) {
-    if (user.GetLearnedSkill(SkillIdValue(id)).learned()) {
+    if (user.skills().GetLearnedSkill(SkillIdValue(id)).learned()) {
       continue;
     }
-    if (!user.TeachSkill(SkillIdValue(id), kGrantLevel, kGrantLevel)) {
+    if (!user.skills().TeachSkill(SkillIdValue(id), kGrantLevel, kGrantLevel)) {
       util::LogWarn("[DAvenger] {} grant of skill {} refused",
                     user.character_id(), SkillIdValue(id));
     }
@@ -232,12 +235,12 @@ void SetHpBaseDamage(user::User& user) {
   stat::TemporaryStatEntry entry = stat::MakeTwoStateTemporaryStat(
       CharacterTemporaryStat::kLifeTidal, kHpBaseDamageLifeTidal,
       kHpBaseDamageReason, 0, stat::TemporaryStatClock::now());
-  entry.extra[kHpBaseDamageMaxHpExtra] = user.basic_stat().mhp;
-  user.SetTemporaryStatLocal(std::span(&entry, 1));
+  entry.extra[kHpBaseDamageMaxHpExtra] = user.stat().basic_stat().mhp;
+  user.buffs().SetTemporaryStatLocal(std::span(&entry, 1));
 }
 
 int32_t GetOverloadCap(const user::User& user) {
-  const stat::LearnedSkill exceed = user.GetLearnedSkill(kExceedSkill);
+  const stat::LearnedSkill exceed = user.skills().GetLearnedSkill(kExceedSkill);
   int32_t cap = exceed.learned() ? exceed.data().x()
                                  : constants::kDAvengerOverloadCapDefault;
   if (JobOf(user) == job::JobId(Job::kDAvenger4)) {
@@ -247,8 +250,8 @@ int32_t GetOverloadCap(const user::User& user) {
 }
 
 int32_t GetOverload(const user::User& user) {
-  const stat::TemporaryStatEntry* overload =
-      user.temporary_stats().Get(CharacterTemporaryStat::kOverloadCount);
+  const stat::TemporaryStatEntry* overload = user.buffs().temporary_stats().Get(
+      CharacterTemporaryStat::kOverloadCount);
   return overload != nullptr && overload->reason == kExceedSkill
              ? overload->value
              : 0;
@@ -257,19 +260,19 @@ int32_t GetOverload(const user::User& user) {
 void SetOverload(user::User& user, const int32_t count) {
   const int32_t clamped = std::clamp(count, 0, GetOverloadCap(user));
   if (clamped == GetOverload(user) &&
-      (clamped != 0 ||
-       !user.temporary_stats().IsSet(CharacterTemporaryStat::kOverloadCount))) {
+      (clamped != 0 || !user.buffs().temporary_stats().IsSet(
+                           CharacterTemporaryStat::kOverloadCount))) {
     return;
   }
   if (clamped == 0) {
-    user.ResetTemporaryStat(kExceedSkill);
+    user.buffs().ResetTemporaryStat(kExceedSkill);
     return;
   }
   // TEMPORARY_STAT 0xD70D99 draws the icon number for reason 30010230
   const stat::TemporaryStatEntry entry = stat::MakeTwoStateTemporaryStat(
       CharacterTemporaryStat::kOverloadCount, clamped, kExceedSkill, 0,
       stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&entry, 1));
+  user.buffs().SetTemporaryStat(std::span(&entry, 1));
 }
 
 LONEMS_JOB_EVENT(JobScope::Predicate(job::IsDAvengerJob),
@@ -289,14 +292,14 @@ LONEMS_JOB_EVENT(JobScope::Predicate(IsNotDAvengerJob), JobEvent::kJobChanged) {
     return;
   }
   const stat::TemporaryStatEntry* tidal =
-      user.temporary_stats().Get(CharacterTemporaryStat::kLifeTidal);
+      user.buffs().temporary_stats().Get(CharacterTemporaryStat::kLifeTidal);
   if (tidal != nullptr && tidal->reason == kHpBaseDamageReason &&
       tidal->value == kHpBaseDamageLifeTidal) {
-    user.ResetTemporaryStatByStat(CharacterTemporaryStat::kLifeTidal);
+    user.buffs().ResetTemporaryStatByStat(CharacterTemporaryStat::kLifeTidal);
   }
-  user.ResetTemporaryStatByStat(CharacterTemporaryStat::kExceed);
-  user.ResetTemporaryStat(kExceedSkill);
-  user.ClearSkillValues(kExceedSkill);
+  user.buffs().ResetTemporaryStatByStat(CharacterTemporaryStat::kExceed);
+  user.buffs().ResetTemporaryStat(kExceedSkill);
+  user.skills().ClearSkillValues(kExceedSkill);
 }
 
 // Every Demon Avenger holds Blood Pact by the grant above
@@ -393,12 +396,12 @@ LONEMS_SKILL_EVENT(SkillId::kDAvengerLifeSap, SkillEvent::kAttackResolved) {
   if (!RollSkillProp(*field, data.prop())) {
     return;
   }
-  const int64_t max_hp = user.basic_stat().mhp;
+  const int64_t max_hp = user.stat().basic_stat().mhp;
   const int64_t missing = max_hp - user.character_data().character_stat().hp;
   const auto heal = static_cast<int32_t>(std::clamp<int64_t>(
       max_hp * GetLifeSapRate(user, data) / util::kPercent, 0, missing));
   if (heal > 0) {
-    user.IncHp(heal);
+    user.stat().IncHp(heal);
   }
 }
 

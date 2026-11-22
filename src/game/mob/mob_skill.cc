@@ -1406,7 +1406,7 @@ void LogMobSkillCoverage(const wz::MobInfo& mobs) {
   size_t commandable = 0;
   size_t missing_level = 0;
   size_t over_cap = 0;
-  std::array<size_t, static_cast<size_t>(MobSkillFamily::kUnsupported) + 1>
+  std::array<size_t, std::to_underlying(MobSkillFamily::kUnsupported) + 1>
       lost{};
   size_t attack_diseases = 0;
   size_t attack_diseases_applied = 0;
@@ -1476,7 +1476,7 @@ void LogMobSkillCoverage(const wz::MobInfo& mobs) {
         }
         continue;
       }
-      ++lost[static_cast<size_t>(GetMobSkillFamily(entry.skill))];
+      ++lost[std::to_underlying(GetMobSkillFamily(entry.skill))];
     }
     if (lost_one) {
       ++losing;
@@ -1491,19 +1491,19 @@ void LogMobSkillCoverage(const wz::MobInfo& mobs) {
       "counter {}, user disease {}, dispel {}, ban map {}, summon {}, "
       "teleport {}, area poison {}, mob consume {}, screen damage {}, "
       "unsupported {}, missing level {}, past the cap {}",
-      lost[static_cast<size_t>(MobSkillFamily::kMobStat)],
-      lost[static_cast<size_t>(MobSkillFamily::kMobStatArea)],
-      lost[static_cast<size_t>(MobSkillFamily::kHeal)],
-      lost[static_cast<size_t>(MobSkillFamily::kCounter)],
-      lost[static_cast<size_t>(MobSkillFamily::kUserDisease)],
-      lost[static_cast<size_t>(MobSkillFamily::kDispel)],
-      lost[static_cast<size_t>(MobSkillFamily::kBanMap)],
-      lost[static_cast<size_t>(MobSkillFamily::kSummon)],
-      lost[static_cast<size_t>(MobSkillFamily::kTeleport)],
-      lost[static_cast<size_t>(MobSkillFamily::kAreaPoison)],
-      lost[static_cast<size_t>(MobSkillFamily::kMobConsume)],
-      lost[static_cast<size_t>(MobSkillFamily::kScreenDamage)],
-      lost[static_cast<size_t>(MobSkillFamily::kUnsupported)], missing_level,
+      lost[std::to_underlying(MobSkillFamily::kMobStat)],
+      lost[std::to_underlying(MobSkillFamily::kMobStatArea)],
+      lost[std::to_underlying(MobSkillFamily::kHeal)],
+      lost[std::to_underlying(MobSkillFamily::kCounter)],
+      lost[std::to_underlying(MobSkillFamily::kUserDisease)],
+      lost[std::to_underlying(MobSkillFamily::kDispel)],
+      lost[std::to_underlying(MobSkillFamily::kBanMap)],
+      lost[std::to_underlying(MobSkillFamily::kSummon)],
+      lost[std::to_underlying(MobSkillFamily::kTeleport)],
+      lost[std::to_underlying(MobSkillFamily::kAreaPoison)],
+      lost[std::to_underlying(MobSkillFamily::kMobConsume)],
+      lost[std::to_underlying(MobSkillFamily::kScreenDamage)],
+      lost[std::to_underlying(MobSkillFamily::kUnsupported)], missing_level,
       over_cap);
   for (const MissingMobSkillLevel& pair :
        std::span(missing).first(missing_kinds)) {
@@ -1520,6 +1520,28 @@ void LogMobSkillCoverage(const wz::MobInfo& mobs) {
       "[MobSkill] Mob.wz attack diseases: {} of {} applied, skipped:{}",
       attack_diseases_applied, attack_diseases,
       skipped_text.empty() ? std::string(" none") : skipped_text);
+}
+
+bool HoldsMobSkillDisease(const stat::TemporaryStats& temporary,
+                          const stat::CharacterTemporaryStat stat,
+                          const MobSkillId skill,
+                          const MobStatClock::time_point now) {
+  const stat::TemporaryStatEntry* entry = temporary.Get(stat);
+  return entry != nullptr && IsMobSkillReason(entry->reason, skill) &&
+         IsMobDiseaseActive(temporary, stat, now);
+}
+
+bool IsMobSkillMorphed(const stat::TemporaryStats& temporary,
+                       const MobStatClock::time_point now) {
+  return HoldsMobSkillDisease(temporary, stat::CharacterTemporaryStat::kMorph,
+                              MobSkillId::kUserMorph, now);
+}
+
+bool IsInMobDarkTornado(const stat::TemporaryStats& temporary,
+                        const MobStatClock::time_point now) {
+  return HoldsMobSkillDisease(temporary,
+                              stat::CharacterTemporaryStat::kDarkTornado,
+                              MobSkillId::kDarkTornado, now);
 }
 
 }  // namespace lonems::game::mob

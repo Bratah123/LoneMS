@@ -17,6 +17,8 @@
 #include "server/channel/channel_server.h"
 #include "server/channel/mini_room/shop/entrusted_shop.h"
 #include "user/character_save.h"
+#include "user/migration/user_save.h"
+#include "user/social/user_mini_room.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -46,8 +48,8 @@ void SaveMiniRoom(ChannelServer& server, const game::field::Field& field,
       continue;
     }
     saved.push_back({.user = user->weak_from_this(),
-                     .edit_seq = user->BeginMiniRoomSave()});
-    snapshots.push_back(user->SnapshotCharacterData(now));
+                     .edit_seq = user->mini_room().BeginMiniRoomSave()});
+    snapshots.push_back(user->save().SnapshotCharacterData(now));
   }
   std::shared_ptr<const game::mini_room::EntrustedShopSnapshot> shop;
   if (save->shop) {
@@ -70,7 +72,7 @@ void SaveMiniRoom(ChannelServer& server, const game::field::Field& field,
         }
         for (const SavedUser& entry : saved) {
           net::RunForClient(server.name(), entry.user, [&](user::User& user) {
-            user.FinishMiniRoomSave(entry.edit_seq, committed);
+            user.mini_room().FinishMiniRoomSave(entry.edit_seq, committed);
           });
         }
       });

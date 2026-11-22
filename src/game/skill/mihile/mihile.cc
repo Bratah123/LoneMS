@@ -5,6 +5,7 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "wz/skill_info.h"
 
@@ -20,12 +21,12 @@ void ApplyKnightsWatch(user::User& user, const wz::SkillEntry& skill,
       MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieStance,
                              skill.GetLevelData(level).indie_stance(), skill,
                              level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&stance, 1));
+  user.buffs().SetTemporaryStat(std::span(&stance, 1));
 }
 
 }  // namespace
 
-// Regen n is the HP User::HealRegen heals every kRegenHealInterval
+// Regen n is the HP UserBuffs::HealRegen heals every kRegenHealInterval
 LONEMS_SKILL_BUFF(SkillId::kMichael0Recovery,
                   {CharacterTemporaryStat::kRegen, wz::SkillField::kX})
 

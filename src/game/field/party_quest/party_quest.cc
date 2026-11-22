@@ -29,6 +29,11 @@
 #include "net/packets/field/field_packet.h"
 #include "net/packets/user/user_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
+#include "user/inventory/user_inventory.h"
+#include "user/quest/user_quests.h"
+#include "user/social/user_mini_room.h"
+#include "user/social/user_party.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -128,7 +133,8 @@ bool StripItems(user::User& user, const PartyQuestDefinition& definition) {
   if (count == 0) {
     return true;
   }
-  if (user.ExchangeItems(std::span(stripped).first(count), 0, false)) {
+  if (user.inventory().ExchangeItems(std::span(stripped).first(count), 0,
+                                     false)) {
     util::LogWarn("[PartyQuest] {}: the items of character {} stayed",
                   definition.name, user.character_id());
     return false;
@@ -495,7 +501,7 @@ std::expected<PartyQuestAdmission, PartyQuestBlock> CheckPartyQuestEntry(
         .name =
             who != nullptr ? std::string(CharacterName(*who)) : std::string()});
   };
-  const world::party::PartyMembers& party = requester.party_members();
+  const world::party::PartyMembers& party = requester.party().party_members();
   const Field* field = requester.field();
   if (field == nullptr) {
     return block(PartyQuestRefusal::kNotInEntryField);
@@ -555,7 +561,7 @@ std::expected<PartyQuestAdmission, PartyQuestBlock> CheckPartyQuestEntry(
     if (definition.level_max != 0 && level > definition.level_max) {
       return block(PartyQuestRefusal::kLevelTooHigh, member);
     }
-    if (member->dead() || member->mini_room_sn() != 0 ||
+    if (member->dead() || member->mini_room().mini_room_sn() != 0 ||
         member->Busy(kPartyQuestEntryBlockers)) {
       return block(PartyQuestRefusal::kBusy, member);
     }
@@ -633,8 +639,9 @@ void NormalizePartyQuestDaily(user::User& user, const uint16_t daily_challenge,
       today) {
     return;
   }
-  user.SetQuestRecord(daily_challenge, "0");
-  user.SetQuestEx(daily_challenge, constants::kDailyChallengeDayKey, today);
+  user.quests().SetQuestRecord(daily_challenge, "0");
+  user.quests().SetQuestEx(daily_challenge, constants::kDailyChallengeDayKey,
+                           today);
 }
 
 void NormalizePartyQuestDailyOnLoad(
@@ -658,21 +665,23 @@ void SetPartyQuestDailyCount(user::User& user,
                              const int32_t count,
                              const std::chrono::system_clock::time_point now) {
   if (definition.record_daily_quest != 0) {
-    user.SetQuestEx(definition.record_daily_quest, "count",
-                    std::to_string(count));
-    user.SetQuestEx(definition.record_daily_quest,
-                    constants::kDailyChallengeDayKey, DayIndexText(now));
+    user.quests().SetQuestEx(definition.record_daily_quest, "count",
+                             std::to_string(count));
+    user.quests().SetQuestEx(definition.record_daily_quest,
+                             constants::kDailyChallengeDayKey,
+                             DayIndexText(now));
     return;
   }
   if (definition.daily_challenge == 0) {
-    static_cast<void>(user.SetTimedRecord(DailyRecordKey(definition),
-                                          character::TimedRecordPeriod::kDay,
-                                          count, now));
+    static_cast<void>(user.quests().SetTimedRecord(
+        DailyRecordKey(definition), character::TimedRecordPeriod::kDay, count,
+        now));
     return;
   }
-  user.SetQuestRecord(definition.daily_challenge, std::to_string(count));
-  user.SetQuestEx(definition.daily_challenge, constants::kDailyChallengeDayKey,
-                  DayIndexText(now));
+  user.quests().SetQuestRecord(definition.daily_challenge,
+                               std::to_string(count));
+  user.quests().SetQuestEx(definition.daily_challenge,
+                           constants::kDailyChallengeDayKey, DayIndexText(now));
 }
 
 void ChargePartyQuestDaily(user::User& user,
@@ -794,7 +803,7 @@ void PartyQuestRun::OpenPortal(const int32_t field_id,
 }
 
 bool PartyQuestRun::IsBoundTo(const user::User& user) const {
-  return party_id_ == 0 || user.party_members().party_id == party_id_;
+  return party_id_ == 0 || user.party().party_members().party_id == party_id_;
 }
 
 void PartyQuestRun::OnUserEntered(FieldInstance& instance, user::User& user,
@@ -880,8 +889,9 @@ void PartyQuestRun::RecordClear(user::User& user) {
   *free = user.character_id();
   const int32_t clears = ParseCount(user.character_data().GetQuestEx(
       definition_->clear_record, constants::kPartyQuestClearKey));
-  user.SetQuestEx(definition_->clear_record, constants::kPartyQuestClearKey,
-                  std::to_string(clears + 1));
+  user.quests().SetQuestEx(definition_->clear_record,
+                           constants::kPartyQuestClearKey,
+                           std::to_string(clears + 1));
 }
 
 void PartyQuestRun::StartStage(FieldInstance& instance, const int32_t stage,
@@ -1221,7 +1231,7 @@ void PartyQuestRun::GainExp(user::User& user, const int64_t exp,
   if (gained <= 0) {
     return;
   }
-  static_cast<void>(user.IncExp(gained, true));
+  static_cast<void>(user.stat().IncExp(gained, true));
   user.socket().SendPacket(
       net::packets::field::FieldEffectStageClear(static_cast<int32_t>(
           std::min<int64_t>(gained, std::numeric_limits<int32_t>::max()))));

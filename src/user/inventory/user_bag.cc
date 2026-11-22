@@ -15,6 +15,7 @@
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
 #include "net/packets/user/user_packet.h"
+#include "user/inventory/user_inventory.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/item_info.h"
@@ -35,13 +36,13 @@ bool HasBags(const InventoryType tab) {
 
 }  // namespace
 
-void User::OnBagItemUseRequest(
+void UserInventory::OnBagItemUseRequest(
     const InventoryType tab, const int16_t position, const int32_t item_id,
     const std::chrono::steady_clock::time_point now) {
   const auto refuse = [&](const std::string_view reason) {
-    util::LogDebug("[Item] {} bag {} at {}/{} refused ({})", character_id_,
-                   item_id, static_cast<int>(std::to_underlying(tab)), position,
-                   reason);
+    util::LogDebug("[Item] {} bag {} at {}/{} refused ({})",
+                   user_.character_id(), item_id,
+                   static_cast<int>(std::to_underlying(tab)), position, reason);
     ApplyInventoryChange({}, true);
   };
   if (now - last_bag_request_ < kBagRequestInterval) {
@@ -54,7 +55,7 @@ void User::OnBagItemUseRequest(
     refuse("not a bag");
     return;
   }
-  const inventory::Inventory& items = character_data_->inventory(tab);
+  const inventory::Inventory& items = user_.character_data().inventory(tab);
   const inventory::InventoryItem* slot =
       position >= 1 && std::cmp_less_equal(position, items.slot_count())
           ? items.Find(position)
@@ -72,20 +73,20 @@ void User::OnBagItemUseRequest(
   if (inventory::IsBagOpened(bundle->base)) {
     const auto bag_index = static_cast<uint8_t>(bundle->base.bag_index);
     const game::character::ItemBag* bag =
-        inventory::GetBag(*character_data_, tab, bag_index);
+        inventory::GetBag(user_.character_data(), tab, bag_index);
     if (bag != nullptr && bag->bag_item_id == item_id) {
       ApplyInventoryChange({}, true);
-      socket_->SendPacket(
+      user_.socket().SendPacket(
           net::packets::user::BagItemUseResult(bag_index, item_id, false));
       return;
     }
   }
   const std::optional<uint8_t> bag_index =
-      inventory::GetAvailableBagIndex(*character_data_, item_id);
+      inventory::GetAvailableBagIndex(user_.character_data(), item_id);
   const inventory::InventoryItem* holder =
-      bag_index
-          ? inventory::FindOpenedBagItem(*character_data_, tab, *bag_index)
-          : nullptr;
+      bag_index ? inventory::FindOpenedBagItem(user_.character_data(), tab,
+                                               *bag_index)
+                : nullptr;
   if (!bag_index || (holder != nullptr && holder->position != position)) {
     refuse("no free bag index");
     return;
@@ -103,26 +104,26 @@ void User::OnBagItemUseRequest(
                    .item_id = item_id,
                    .date_expire = opened_bag.base.date_expire,
                    .client_only = true}));
-  character_data_->mutable_inventory(tab).Put(std::move(opened));
-  character_data_->mutable_records().item_bags.push_back(
+  user_.mutable_character_data().mutable_inventory(tab).Put(std::move(opened));
+  user_.mutable_character_data().mutable_records().item_bags.push_back(
       {.inventory_type = std::to_underlying(tab),
        .bag_index = *bag_index,
        .bag_item_id = item_id});
-  util::LogDebug("[Item] {} opened bag {} at index {}", character_id_, item_id,
-                 *bag_index);
+  util::LogDebug("[Item] {} opened bag {} at index {}", user_.character_id(),
+                 item_id, *bag_index);
   ApplyInventoryChange(resend, true);
-  socket_->SendPacket(
+  user_.socket().SendPacket(
       net::packets::user::BagItemUseResult(*bag_index, item_id, true));
 }
 
-void User::OnPopOrPushBagItemRequest(
+void UserInventory::OnPopOrPushBagItemRequest(
     const inventory::PopOrPushBagMode mode, const InventoryType tab,
     const int32_t bag_position, const int16_t position,
     const std::chrono::steady_clock::time_point now) {
   using inventory::PopOrPushBagMode;
   const auto refuse = [&](const std::string_view reason) {
     util::LogDebug("[Item] {} bag mode {} tab {} {} / {} refused ({})",
-                   character_id_, std::to_underlying(mode),
+                   user_.character_id(), std::to_underlying(mode),
                    static_cast<int>(std::to_underlying(tab)), bag_position,
                    position, reason);
     ApplyInventoryChange({}, true);
@@ -136,37 +137,39 @@ void User::OnPopOrPushBagItemRequest(
     refuse("tab");
     return;
   }
-  const inventory::Inventory& items = character_data_->inventory(tab);
+  const inventory::Inventory& items = user_.character_data().inventory(tab);
   std::expected<inventory::InventoryChange, inventory::InventoryError> change =
       std::unexpected(inventory::InventoryError::kInvalidPosition);
   switch (mode) {
     case PopOrPushBagMode::kPushToBagSlot:
       if (const auto to = inventory::FromWireBagPosition(tab, bag_position)) {
-        change = inventory::PlanPushInBag(*character_data_, tab, position, *to);
+        change = inventory::PlanPushInBag(user_.character_data(), tab, position,
+                                          *to);
       }
       break;
     case PopOrPushBagMode::kPushToEmptyBagSlot: {
       const inventory::InventoryItem* slot = items.Find(position);
       const std::optional<int16_t> to =
-          slot != nullptr
-              ? inventory::FindPushInBagPosition(
-                    *character_data_, game::item::Base(slot->item).item_id)
-              : std::nullopt;
+          slot != nullptr ? inventory::FindPushInBagPosition(
+                                user_.character_data(),
+                                game::item::Base(slot->item).item_id)
+                          : std::nullopt;
       if (to) {
-        change = inventory::PlanPushInBag(*character_data_, tab, position, *to);
+        change = inventory::PlanPushInBag(user_.character_data(), tab, position,
+                                          *to);
       }
       break;
     }
     case PopOrPushBagMode::kPopToSlot:
       if (const auto from = inventory::FromWireBagPosition(tab, bag_position)) {
-        change =
-            inventory::PlanPopFromBag(*character_data_, tab, *from, position);
+        change = inventory::PlanPopFromBag(user_.character_data(), tab, *from,
+                                           position);
       }
       break;
     case PopOrPushBagMode::kPopToEmptySlot:
       if (const auto from = inventory::FromWireBagPosition(tab, bag_position)) {
         change =
-            inventory::PlanPopFromBag(*character_data_, tab, *from,
+            inventory::PlanPopFromBag(user_.character_data(), tab, *from,
                                       inventory::FindEmptySlotPosition(items));
       }
       break;
@@ -181,14 +184,15 @@ void User::OnPopOrPushBagItemRequest(
   ApplyInventoryChange(*change, true);
 }
 
-void User::OnBagToBagItemRequest(
+void UserInventory::OnBagToBagItemRequest(
     const InventoryType tab, const int32_t from_bag_position,
     const int32_t to_bag_position,
     const std::chrono::steady_clock::time_point now) {
   const auto refuse = [&](const std::string_view reason) {
     util::LogDebug("[Item] {} bag move tab {} {} -> {} refused ({})",
-                   character_id_, static_cast<int>(std::to_underlying(tab)),
-                   from_bag_position, to_bag_position, reason);
+                   user_.character_id(),
+                   static_cast<int>(std::to_underlying(tab)), from_bag_position,
+                   to_bag_position, reason);
     ApplyInventoryChange({}, true);
   };
   if (now - last_bag_request_ < kBagRequestInterval) {
@@ -205,7 +209,7 @@ void User::OnBagToBagItemRequest(
     return;
   }
   const auto change =
-      inventory::PlanBagToBag(*character_data_, tab, *from, *to);
+      inventory::PlanBagToBag(user_.character_data(), tab, *from, *to);
   if (!change) {
     refuse("plan");
     return;
@@ -213,14 +217,15 @@ void User::OnBagToBagItemRequest(
   ApplyInventoryChange(*change, true);
 }
 
-void User::OnPourInBagToBagRequest(
+void UserInventory::OnPourInBagToBagRequest(
     const InventoryType tab, const int32_t receive_bag_index,
     const int32_t send_bag_index,
     const std::chrono::steady_clock::time_point now) {
   const auto refuse = [&](const std::string_view reason) {
     util::LogDebug("[Item] {} bag pour tab {} {} <- {} refused ({})",
-                   character_id_, static_cast<int>(std::to_underlying(tab)),
-                   receive_bag_index, send_bag_index, reason);
+                   user_.character_id(),
+                   static_cast<int>(std::to_underlying(tab)), receive_bag_index,
+                   send_bag_index, reason);
     ApplyInventoryChange({}, true);
   };
   if (now - last_bag_request_ < kBagRequestInterval) {
@@ -236,7 +241,7 @@ void User::OnPourInBagToBagRequest(
     return;
   }
   const auto change = inventory::PlanPourInBag(
-      *character_data_, tab, static_cast<uint8_t>(receive_bag_index),
+      user_.character_data(), tab, static_cast<uint8_t>(receive_bag_index),
       static_cast<uint8_t>(send_bag_index));
   if (!change) {
     refuse("plan");
@@ -245,16 +250,17 @@ void User::OnPourInBagToBagRequest(
   ApplyInventoryChange(*change, true);
 }
 
-void User::CloseBag(const InventoryType tab, const uint8_t bag_index) {
+void UserInventory::CloseBag(const InventoryType tab, const uint8_t bag_index) {
   const auto removed =
-      std::erase_if(character_data_->mutable_records().item_bags,
+      std::erase_if(user_.mutable_character_data().mutable_records().item_bags,
                     [&](const game::character::ItemBag& bag) {
                       return bag.inventory_type == std::to_underlying(tab) &&
                              bag.bag_index == bag_index;
                     });
   if (removed != 0) {
-    util::LogDebug("[Item] {} closed bag index {} of tab {}", character_id_,
-                   bag_index, static_cast<int>(std::to_underlying(tab)));
+    util::LogDebug("[Item] {} closed bag index {} of tab {}",
+                   user_.character_id(), bag_index,
+                   static_cast<int>(std::to_underlying(tab)));
   }
 }
 

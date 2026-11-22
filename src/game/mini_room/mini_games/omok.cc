@@ -3,6 +3,7 @@
 
 #include "game/field/pool/mini_room_pool.h"
 #include "net/packets/mini_room/mini_room_packet.h"
+#include "user/social/user_mini_room.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -45,7 +46,7 @@ void MiniRoomPool::PassOmokTurn(MiniRoom& room,
 void MiniRoomPool::OnOmokPutStone(user::User& user, const int32_t x,
                                   const int32_t y, const uint8_t stone,
                                   const MiniRoomClock::time_point now) {
-  if (!user.TryMiniRoomRequest(now)) {
+  if (!user.mini_room().TryMiniRoomRequest(now)) {
     return;
   }
   uint8_t slot = 0;

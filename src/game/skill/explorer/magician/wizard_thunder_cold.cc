@@ -24,6 +24,8 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/time.h"
 #include "wz/skill_info.h"
@@ -176,7 +178,7 @@ LONEMS_SKILL_HANDLER(SkillId::kWizardThunderColdChillingStep) {
                              kChillingStepActive, skill, level, now);
   HoldUntilToggledOff(step, now);
   step.caster_only = true;
-  user.SetTemporaryStat(std::span(&step, 1));
+  user.buffs().SetTemporaryStat(std::span(&step, 1));
 }
 
 // The client never makes the tile: prop on each teleport while the toggle runs
@@ -184,39 +186,40 @@ LONEMS_SKILL_EVENT(SkillId::kWizardThunderColdChillingStep,
                    SkillEvent::kTeleported) {
   const field::Field* field = user.field();
   if (level <= 0 || field == nullptr || user.dead() ||
-      user.temporary_stats().GetReason(CharacterTemporaryStat::kChillingStep) !=
-          skill.skill_id() ||
+      user.buffs().temporary_stats().GetReason(
+          CharacterTemporaryStat::kChillingStep) != skill.skill_id() ||
       !RollSkillProp(*field, skill.GetLevelData(level).prop())) {
     return;
   }
-  std::ignore = user.SetSkillValue(skill.skill_id(), kChillingStepFromXValue,
-                                   event.teleported.from_x) &&
-                user.SetSkillValue(skill.skill_id(), kChillingStepFromYValue,
-                                   event.teleported.from_y) &&
-                user.SetSkillValue(
-                    skill.skill_id(), kChillingStepDeadlineValue,
-                    util::NowSteadyMillis() + kChillingStepLandingWait.count());
+  std::ignore =
+      user.skills().SetSkillValue(skill.skill_id(), kChillingStepFromXValue,
+                                  event.teleported.from_x) &&
+      user.skills().SetSkillValue(skill.skill_id(), kChillingStepFromYValue,
+                                  event.teleported.from_y) &&
+      user.skills().SetSkillValue(
+          skill.skill_id(), kChillingStepDeadlineValue,
+          util::NowSteadyMillis() + kChillingStepLandingWait.count());
 }
 
 // The move path after the CP 229 brings the landing, so the tile waits for it
 LONEMS_SKILL_EVENT(SkillId::kWizardThunderColdChillingStep,
                    SkillEvent::kFieldTick) {
-  if (!user.skill_values().Has(skill.skill_id())) {
+  if (!user.skills().skill_values().Has(skill.skill_id())) {
     return;
   }
-  const int64_t deadline =
-      user.skill_values().Get(skill.skill_id(), kChillingStepDeadlineValue);
+  const int64_t deadline = user.skills().skill_values().Get(
+      skill.skill_id(), kChillingStepDeadlineValue);
   const field::FieldPoint from{
-      .x = static_cast<int32_t>(
-          user.skill_values().Get(skill.skill_id(), kChillingStepFromXValue)),
-      .y = static_cast<int32_t>(
-          user.skill_values().Get(skill.skill_id(), kChillingStepFromYValue))};
+      .x = static_cast<int32_t>(user.skills().skill_values().Get(
+          skill.skill_id(), kChillingStepFromXValue)),
+      .y = static_cast<int32_t>(user.skills().skill_values().Get(
+          skill.skill_id(), kChillingStepFromYValue))};
   const bool landed =
       user.position().x != from.x || user.position().y != from.y;
   if (deadline != 0 && !landed && util::NowSteadyMillis() < deadline) {
     return;
   }
-  user.ClearSkillValues(skill.skill_id());
+  user.skills().ClearSkillValues(skill.skill_id());
   if (deadline != 0) {
     CreateChillingStepArea(user, skill, level, from);
   }
@@ -225,8 +228,8 @@ LONEMS_SKILL_EVENT(SkillId::kWizardThunderColdChillingStep,
 // A teleport whose landing never came before a field change makes no tile
 LONEMS_SKILL_EVENT(SkillId::kWizardThunderColdChillingStep,
                    SkillEvent::kEnterField) {
-  if (user.skill_values().Has(skill.skill_id())) {
-    user.ClearSkillValues(skill.skill_id());
+  if (user.skills().skill_values().Has(skill.skill_id())) {
+    user.skills().ClearSkillValues(skill.skill_id());
   }
 }
 

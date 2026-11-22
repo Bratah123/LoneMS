@@ -31,6 +31,10 @@
 #include "game/summoned/summoned.h"
 #include "game/summoned/summoned_handler.h"
 #include "net/packets/field/mob_pool_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/companion/user_summoned.h"
+#include "user/social/user_party.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/time.h"
 #include "wz/skill_info.h"
@@ -91,8 +95,8 @@ constexpr uint32_t kTemporalPodClosedGroup = 9;
 [[nodiscard]] bool IsXenonPartyTarget(const user::User& target,
                                       const uint32_t owner_id) {
   return target.character_id() == owner_id ||
-         (target.party_members().party_id != 0 &&
-          target.party_members().FindSlot(owner_id).has_value());
+         (target.party().party_members().party_id != 0 &&
+          target.party().party_members().FindSlot(owner_id).has_value());
 }
 
 void RemoveTemporalPods(const user::User& owner, field::Field& field) {
@@ -104,7 +108,7 @@ void RemoveTemporalPods(const user::User& owner, field::Field& field) {
 }
 
 [[nodiscard]] bool HoldsHypogramSupport(const user::User& user) {
-  return std::ranges::any_of(user.temporary_stats().entries(),
+  return std::ranges::any_of(user.buffs().temporary_stats().entries(),
                              [](const stat::TemporaryStatEntry& entry) {
                                return entry.reason == kHypogramSupport;
                              });
@@ -123,8 +127,8 @@ void RemoveTemporalPods(const user::User& owner, field::Field& field) {
 summoned::SummonedCast CastHypogramField(user::User& user,
                                          const wz::SkillEntry& skill) {
   for (const SkillId hypogram : kHypogramFieldSkills) {
-    std::ignore = user.RemoveSummoned(SkillIdValue(hypogram),
-                                      summoned::SummonedLeaveType::kDefault);
+    std::ignore = user.summoned().RemoveSummoned(
+        SkillIdValue(hypogram), summoned::SummonedLeaveType::kDefault);
   }
   summoned::SummonedCast cast;
   cast.skill_ids[cast.count++] = skill.skill_id();
@@ -157,7 +161,7 @@ LONEMS_SKILL_HANDLER(SkillId::kResHybrid4AmaranthGenerator) {
   const stat::TemporaryStatEntry generator = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kAmaranthGenerator, kAmaranthGeneratorOn, skill,
       level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&generator, 1));
+  user.buffs().SetTemporaryStat(std::span(&generator, 1));
   SetSurplusSupply(user, GetSurplusSupplyMax(JobOf(user)));
 }
 
@@ -275,7 +279,7 @@ LONEMS_AFFECTED_AREA_TICK(SkillId::kResHybrid4TemporalPod) {
             {.x = target->position().x, .y = target->position().y})) {
       continue;
     }
-    std::ignore = target->ReduceSkillCooltimes(
+    std::ignore = target->skills().ReduceSkillCooltimes(
         constants::kTemporalPodCooltimeReduction,
         constants::kTemporalPodExcludedSkills, now);
   }
@@ -360,8 +364,8 @@ LONEMS_SUMMONED_SKILL_HANDLER(SkillId::kResHybrid4HypogramFieldSupport,
             {.x = member->position().x, .y = member->position().y})) {
       continue;
     }
-    member->SetTemporaryStat(entries);
-    std::ignore = member->SetSkillValue(
+    member->buffs().SetTemporaryStat(entries);
+    std::ignore = member->skills().SetSkillValue(
         kHypogramSupport, kHypogramSupportOwnerValue, user.character_id());
   }
   return true;
@@ -378,29 +382,29 @@ LONEMS_SKILL_EVENT(SkillId::kResHybrid4HypogramFieldSupport,
   if (field == nullptr) {
     return;
   }
-  const auto owner_id = static_cast<uint32_t>(
-      user.skill_values().Get(kHypogramSupport, kHypogramSupportOwnerValue));
+  const auto owner_id = static_cast<uint32_t>(user.skills().skill_values().Get(
+      kHypogramSupport, kHypogramSupportOwnerValue));
   user::User* owner = field->user_pool().Find(owner_id);
   if (owner == nullptr || owner == &user ||
-      owner->FindSummoned(kHypogramSupport) == nullptr) {
+      owner->summoned().FindSummoned(kHypogramSupport) == nullptr) {
     return;
   }
   const int64_t now = util::NowSteadyMillis();
-  const int64_t last =
-      owner->skill_values().Get(kHypogramSupport, kHypogramSupportChargedValue);
+  const int64_t last = owner->skills().skill_values().Get(
+      kHypogramSupport, kHypogramSupportChargedValue);
   if (last > 0 &&
       now - last < constants::kSurplusSupplyHitChargeInterval.count()) {
     return;
   }
-  std::ignore =
-      owner->SetSkillValue(kHypogramSupport, kHypogramSupportChargedValue, now);
+  std::ignore = owner->skills().SetSkillValue(
+      kHypogramSupport, kHypogramSupportChargedValue, now);
   ChargeSurplusSupply(*owner, kHypogramSupportEvadeCharge);
 }
 
 LONEMS_SKILL_EVENT(SkillId::kResHybrid4HypogramFieldSupport,
                    SkillEvent::kTemporaryStatEnded) {
-  if (user.FindSummoned(kHypogramSupport) == nullptr) {
-    user.ClearSkillValues(kHypogramSupport);
+  if (user.summoned().FindSummoned(kHypogramSupport) == nullptr) {
+    user.skills().ClearSkillValues(kHypogramSupport);
   }
 }
 

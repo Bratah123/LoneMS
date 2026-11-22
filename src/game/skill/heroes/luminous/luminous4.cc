@@ -18,6 +18,7 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 
 namespace lonems::game::skill {
@@ -37,15 +38,15 @@ LONEMS_SKILL_HANDLER(SkillId::kLuminous4DarkCrescendo) {
       kDarkCrescendoInitialStacks * skill.GetLevelData(level).dam_r(), skill,
       level, stat::TemporaryStatClock::now());
   crescendo.extra[kDarkCrescendoStackExtra] = kDarkCrescendoInitialStacks;
-  user.SetTemporaryStat(std::span(&crescendo, 1));
+  user.buffs().SetTemporaryStat(std::span(&crescendo, 1));
 }
 
 LONEMS_SKILL_EVENT(SkillId::kLuminous4DarkCrescendo,
                    SkillEvent::kAttackResolved) {
   const combat::AttackResult* result = event.attack_resolved.result;
   const field::Field* field = user.field();
-  const stat::TemporaryStatEntry* held =
-      user.temporary_stats().Get(stat::CharacterTemporaryStat::kStackBuff);
+  const stat::TemporaryStatEntry* held = user.buffs().temporary_stats().Get(
+      stat::CharacterTemporaryStat::kStackBuff);
   const wz::SkillLevelData data = skill.GetLevelData(level);
   if (result == nullptr || field == nullptr || held == nullptr ||
       held->reason != skill.skill_id() ||
@@ -60,7 +61,7 @@ LONEMS_SKILL_EVENT(SkillId::kLuminous4DarkCrescendo,
   stat::TemporaryStatEntry crescendo = *held;
   ++crescendo.extra[kDarkCrescendoStackExtra];
   crescendo.value = crescendo.extra[kDarkCrescendoStackExtra] * data.dam_r();
-  user.SetTemporaryStat(std::span(&crescendo, 1));
+  user.buffs().SetTemporaryStat(std::span(&crescendo, 1));
 }
 
 LONEMS_SKILL_BUFF(SkillId::kLuminous4ArcanePitch,

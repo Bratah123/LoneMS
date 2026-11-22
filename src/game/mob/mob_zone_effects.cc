@@ -9,6 +9,7 @@
 #include "game/field/pool/user_pool.h"
 #include "game/mob/mob.h"
 #include "net/packets/user/user_packet.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/field_info.h"
@@ -41,9 +42,9 @@ wz::MobZoneRate MobZoneRateOfUser(const Mob& mob, const user::User& user) {
 }
 
 int32_t MobZoneDrainOfUser(const field::Field& field, const user::User& user) {
-  const int64_t max_hp = user.basic_stat().mhp;
-  const int64_t dec_hp_r = std::clamp(field.field_template().dec_hp_r(), 0,
-                                      kMaxMobZoneDecHpRate);
+  const int64_t max_hp = user.stat().basic_stat().mhp;
+  const int64_t dec_hp_r =
+      std::clamp(field.field_template().dec_hp_r(), 0, kMaxMobZoneDecHpRate);
   if (max_hp <= 0 || dec_hp_r == 0) {
     return 0;
   }
@@ -59,7 +60,7 @@ int32_t MobZoneDrainOfUser(const field::Field& field, const user::User& user) {
   return static_cast<int32_t>(std::min(largest, max_hp));
 }
 
-}
+}  // namespace
 
 void MobZoneDrain::Update(field::Field& field,
                           const std::chrono::steady_clock::time_point now) {
@@ -110,7 +111,7 @@ void MobZoneDrain::Drain(field::Field& field) {
         net::packets::user::UserEffectRemoteIncDecHpEx(target.character_id,
                                                        -lost),
         user);
-    user->IncHp(-lost);
+    user->stat().IncHp(-lost);
     if (user->dead()) {
       util::LogInfo("[Field {}] {} died to the mob zone drain ({} HP)",
                     field.field_id(), target.character_id, lost);
@@ -126,11 +127,11 @@ int32_t MobZoneRecoveryRate(const field::Field& field, const user::User& user,
       continue;
     }
     const wz::MobZoneRate zone_rate = MobZoneRateOfUser(mob, user);
-    rate = std::min(rate, recovery == MobZoneRecovery::kHeal
-                              ? zone_rate.heal_rate
-                              : zone_rate.consume);
+    rate =
+        std::min(rate, recovery == MobZoneRecovery::kHeal ? zone_rate.heal_rate
+                                                          : zone_rate.consume);
   }
   return std::max(rate, 0);
 }
 
-}
+}  // namespace lonems::game::mob

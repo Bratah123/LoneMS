@@ -7,6 +7,7 @@
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -17,7 +18,7 @@ namespace {
 constexpr uint32_t kLapidificationEscapeAnswer = 0;
 constexpr uint32_t kLapidificationLastPhaseAnswer = 4;
 
-}
+}  // namespace
 
 LONEMS_PACKET_HANDLER(ChannelServer,
                       opcode::Client::kUserUpdateLapidification) {
@@ -28,16 +29,18 @@ LONEMS_PACKET_HANDLER(ChannelServer,
     return;
   }
   const game::stat::TemporaryStatEntry* held =
-      client.temporary_stats().Get(CharacterTemporaryStat::kLapidification);
-  if (client.field() == nullptr || !client.lapidification().has_value() ||
-      held == nullptr ||
+      client.buffs().temporary_stats().Get(
+          CharacterTemporaryStat::kLapidification);
+  if (client.field() == nullptr ||
+      !client.buffs().lapidification().has_value() || held == nullptr ||
       held->expire <= game::stat::TemporaryStatClock::now()) {
     return;
   }
   if (answer == kLapidificationEscapeAnswer) {
     util::LogDebug("[User] {} broke out of Lapidification",
                    client.character_id());
-    client.ResetTemporaryStatByStat(CharacterTemporaryStat::kLapidification);
+    client.buffs().ResetTemporaryStatByStat(
+        CharacterTemporaryStat::kLapidification);
     return;
   }
   if (answer > kLapidificationLastPhaseAnswer) {
@@ -50,7 +53,7 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   }
   game::stat::TemporaryStatEntry phase = *held;
   phase.value = static_cast<int32_t>(answer);
-  client.SetTemporaryStat(std::span(&phase, 1));
+  client.buffs().SetTemporaryStat(std::span(&phase, 1));
 }
 
-}
+}  // namespace lonems::server

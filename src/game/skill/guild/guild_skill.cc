@@ -8,6 +8,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "game/constants/social/guild_constants.h"
 #include "game/field/field.h"
@@ -16,6 +17,10 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "net/packets/wvs_context/guild_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/quest/user_quests.h"
+#include "user/social/user_guild.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "util/time.h"
@@ -93,8 +98,8 @@ bool IsFieldLimited(const field::Field& field, const int32_t option) {
 bool IsReachableMate(const user::User& user, const user::User* target) {
   return target != nullptr && target != &user && target->field() != nullptr &&
          target->field()->instance() == nullptr &&
-         target->guild_membership().guild_id ==
-             user.guild_membership().guild_id;
+         target->guild().guild_membership().guild_id ==
+             user.guild().guild_membership().guild_id;
 }
 
 }  // namespace
@@ -113,15 +118,15 @@ bool IsUsableGuildActiveSkill(const int32_t skill_id) {
 }
 
 bool IsGuildMasterOnlySkill(const int32_t skill_id) {
-  return skill_id == static_cast<int32_t>(SkillId::kGuildGuildMeetUp) ||
-         skill_id == static_cast<int32_t>(SkillId::kGuildGuildMegaphone);
+  return skill_id == std::to_underlying(SkillId::kGuildGuildMeetUp) ||
+         skill_id == std::to_underlying(SkillId::kGuildGuildMegaphone);
 }
 
 std::optional<GuildSkillUseError> CheckGuildActiveSkill(
     const user::User& user, const int32_t skill_id, const user::User* target,
     const std::chrono::steady_clock::time_point now) {
   const wz::SkillEntry* skill = wz::SkillInfo::Get().GetSkill(skill_id);
-  const int32_t level = user.guild_membership().GetSkillLevel(skill_id);
+  const int32_t level = user.guild().guild_membership().GetSkillLevel(skill_id);
   if (!IsUsableGuildActiveSkill(skill_id) || skill == nullptr || level <= 0) {
     return GuildSkillUseError::kCannotUse;
   }
@@ -130,7 +135,7 @@ std::optional<GuildSkillUseError> CheckGuildActiveSkill(
     return GuildSkillUseError::kFieldLimit;
   }
   if (!IsGuildMasterOnlySkill(skill_id) &&
-      user.IsSkillCoolingDown(skill_id, now)) {
+      user.skills().IsSkillCoolingDown(skill_id, now)) {
     return GuildSkillUseError::kCooltime;
   }
   switch (static_cast<SkillId>(skill_id)) {
@@ -178,15 +183,15 @@ bool ApplyGuildActiveSkill(user::User& user, const int32_t skill_id,
   if (IsGuildMasterOnlySkill(skill_id)) {
     return true;
   }
-  if (!user.TakeSkillCooltime(*skill, level, now)) {
+  if (!user.skills().TakeSkillCooltime(*skill, level, now)) {
     return false;
   }
-  if (skill_id == static_cast<int32_t>(SkillId::kGuildMorePartyPlay)) {
+  if (skill_id == std::to_underlying(SkillId::kGuildMorePartyPlay)) {
     const int64_t now_millis = util::NowUnixMillis();
     const int32_t left = std::max(0, GetPartyPlayCount(user, now_millis) -
                                          skill->GetLevelData(level).x());
-    user.SetQuestEx(constants::kGuildMorePartyPlayQuest, kPartyPlayCountKey,
-                    std::to_string(left));
+    user.quests().SetQuestEx(constants::kGuildMorePartyPlayQuest,
+                             kPartyPlayCountKey, std::to_string(left));
     return true;
   }
   const std::optional<CharacterTemporaryStat> stat =
@@ -197,7 +202,7 @@ bool ApplyGuildActiveSkill(user::User& user, const int32_t skill_id,
   const stat::TemporaryStatEntry entry = MakeSkillTemporaryStat(
       *stat, GetBattleSkillValue(*stat, skill->GetLevelData(level)), *skill,
       level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&entry, 1));
+  user.buffs().SetTemporaryStat(std::span(&entry, 1));
   return true;
 }
 

@@ -6,6 +6,7 @@
 #include "net/packet_handler.h"
 #include "net/packets/wvs_context/evolving_packet.h"
 #include "server/channel/channel_server.h"
+#include "user/inventory/user_evolving.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -45,7 +46,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kEvolvingRequest) {
       const auto src = DecodeCoreSlot(packet);
       const auto dst = DecodeCoreSlot(packet);
       if (WholeEvolvingRequest(packet)) {
-        client.MoveCore(src, dst);
+        client.evolving().MoveCore(src, dst);
       } else {
         client.socket().SendPacket(
             wire::ChangeSlotPositionResult(false, src, dst));
@@ -55,7 +56,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kEvolvingRequest) {
     case EvolvingRequestMode::kInvenSort:
       std::ignore = packet.Decode4();
       if (WholeEvolvingRequest(packet)) {
-        client.SortCores();
+        client.evolving().SortCores();
       } else {
         client.socket().SendPacket(
             wire::InvenSortResult(client.character_data().records().cores));
@@ -65,7 +66,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kEvolvingRequest) {
       std::ignore = packet.Decode4();
       const auto src = DecodeCoreSlot(packet);
       const uint32_t count = packet.Decode4();
-      client.ThrowCore(src, WholeEvolvingRequest(packet) ? count : 0);
+      client.evolving().ThrowCore(src,
+                                  WholeEvolvingRequest(packet) ? count : 0);
       return;
     }
     case EvolvingRequestMode::kTryEnter:

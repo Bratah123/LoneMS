@@ -18,6 +18,8 @@
 #include "game/field/pool/affected_area_pool.h"
 #include "game/stat/basic_stat.h"
 #include "net/packet.h"
+#include "user/combat/user_combat.h"
+#include "user/combat/user_skills.h"
 #include "user/user.h"
 #include "util/find.h"
 #include "util/log.h"
@@ -204,7 +206,7 @@ void PlaceAreaDotRects(user::User& user, field::Field& field,
   uint32_t option = 0;
   if (entry.limits.option_skill_id != 0) {
     const stat::LearnedSkill option_skill =
-        user.GetLearnedSkill(entry.limits.option_skill_id);
+        user.skills().GetLearnedSkill(entry.limits.option_skill_id);
     option =
         option_skill.learned() ? static_cast<uint32_t>(option_skill.level) : 0;
   }
@@ -269,7 +271,7 @@ void PlaceHeldAreaDots(user::User& user, const int32_t area_skill_id,
                        const field::AffectedAreaRect& box,
                        const size_t requests,
                        const std::chrono::steady_clock::time_point now) {
-  HeldAreaDotRequests& held = user.held_area_dots();
+  HeldAreaDotRequests& held = user.combat().held_area_dots();
   DropExpiredHeldAreaDots(user, held, now);
   if (std::ranges::none_of(held.requests,
                            [area_skill_id](const HeldAreaDotRequest& request) {
@@ -279,7 +281,8 @@ void PlaceHeldAreaDots(user::User& user, const int32_t area_skill_id,
   }
   const AreaDotRequestEntry* entry = FindAreaDotRequest(area_skill_id);
   field::Field* field = user.field();
-  const stat::LearnedSkill learned = user.GetLearnedSkill(area_skill_id);
+  const stat::LearnedSkill learned =
+      user.skills().GetLearnedSkill(area_skill_id);
   const bool can_place =
       entry != nullptr && field != nullptr && !user.dead() && learned.learned();
   size_t placed_requests = 0;
@@ -354,7 +357,7 @@ void OnUserCreateAreaDotRequest(
     refuse("no skill creates its area with CP 146");
     return;
   }
-  if (!user.GetLearnedSkill(request.skill_id).learned()) {
+  if (!user.skills().GetLearnedSkill(request.skill_id).learned()) {
     refuse("not learned");
     return;
   }
@@ -362,7 +365,7 @@ void OnUserCreateAreaDotRequest(
     refuse("no rect");
     return;
   }
-  HeldAreaDotRequests& held = user.held_area_dots();
+  HeldAreaDotRequests& held = user.combat().held_area_dots();
   DropExpiredHeldAreaDots(user, held, now);
   if (held.requests.size() >= constants::kMaxHeldAreaDotRequests ||
       held.rects.size() + request.rect_count >

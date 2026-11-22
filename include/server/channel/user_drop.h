@@ -5,7 +5,7 @@
 #include <optional>
 
 #include "game/item/item_slot.h"
-#include "user/user.h"
+#include "user/user_fwd.h"
 
 namespace lonems::server {
 

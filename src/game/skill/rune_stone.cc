@@ -17,6 +17,9 @@
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
+#include "user/combat/user_combat.h"
+#include "user/combat/user_skills.h"
+#include "user/field/user_rune_stone.h"
 #include "user/user.h"
 #include "wz/skill_info.h"
 
@@ -54,11 +57,11 @@ combat::AttackGate GateRuneStoneAttack(
     return {.result = combat::AttackGateResult::kRefuse,
             .reason = "screen center out of reach"};
   }
-  if (!user.TakeRuneStoneAttack(request.skill_id, now)) {
+  if (!user.rune_stone().TakeRuneStoneAttack(request.skill_id, now)) {
     return {.result = combat::AttackGateResult::kRefuse,
             .reason = "no rune liberated"};
   }
-  user.SetAttackOrigin(
+  user.combat().SetAttackOrigin(
       request.skill_id,
       combat::AttackPoint{.x = request.point_x, .y = request.point_y}, 0);
   return {.result = combat::AttackGateResult::kAllowFree, .reason = {}};
@@ -92,8 +95,8 @@ LONEMS_ATTACK_HANDLER(SkillId::kCommonLiberateTheDestructiveRune1431) {
     }
   }
   if (damaged > 0) {
-    std::ignore = user.SetSkillValue(request.skill_id, kDestructionLineValue,
-                                     line_sum / damaged);
+    std::ignore = user.skills().SetSkillValue(
+        request.skill_id, kDestructionLineValue, line_sum / damaged);
   }
   BurnHitMobs(user, result, MakeRuneBurn(request.skill_id, skill, lines));
   std::ignore = field->affected_area_pool().CreateSkillArea(
@@ -110,7 +113,7 @@ LONEMS_AFFECTED_AREA_TICK(SkillId::kCommonLiberateTheDestructiveRune1431) {
     return;
   }
   const int64_t line =
-      owner->skill_values().Get(area.skill_id, kDestructionLineValue);
+      owner->skills().skill_values().Get(area.skill_id, kDestructionLineValue);
   const wz::SkillLevelData data = entry->GetLevelData(area.level);
   const SkillBurn burn = MakeRuneBurn(area.skill_id, data, 1);
   if (line <= 0 || burn.dot <= 0 || burn.time_seconds <= 0) {

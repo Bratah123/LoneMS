@@ -9,6 +9,7 @@
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 
 namespace lonems::game::skill {
@@ -55,8 +56,8 @@ LONEMS_ATTACK_HANDLER(SkillId::kMercedes4SpikesRoyale) {
 }
 
 LONEMS_ATTACK_GATE(SkillId::kMercedes4SpikesRoyale) {
-  if (user.temporary_stats().GetValue(stat::CharacterTemporaryStat::kFlying) !=
-      0) {
+  if (user.buffs().temporary_stats().GetValue(
+          stat::CharacterTemporaryStat::kFlying) != 0) {
     return combat::AttackGate{.result = combat::AttackGateResult::kRefuse,
                               .reason = "Spikes Royale while flying"};
   }

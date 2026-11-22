@@ -11,6 +11,7 @@
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
+#include "user/combat/user_skills.h"
 #include "user/user.h"
 #include "util/time.h"
 #include "wz/field_info.h"
@@ -31,8 +32,8 @@ constexpr uint32_t kRocketBoosterFieldLimit = 0x800000;
 
 [[nodiscard]] bool HasRocketBoosterLanding(const user::User& user) {
   return util::NowSteadyMillis() <
-         user.skill_values().Get(kRocketBoosterSkill,
-                                 kRocketBoosterLandingValue);
+         user.skills().skill_values().Get(kRocketBoosterSkill,
+                                          kRocketBoosterLandingValue);
 }
 
 [[nodiscard]] std::optional<std::string_view> CheckRocketBoosterField(
@@ -78,7 +79,7 @@ LONEMS_SKILL_USE_GATE(SkillId::kMechanicRocketBooster) {
 
 // TryDoingRocketBoosterEnd 0x15492C0 sends the landing CP 105 after it
 LONEMS_SKILL_HANDLER(SkillId::kMechanicRocketBooster) {
-  std::ignore = user.SetSkillValue(
+  std::ignore = user.skills().SetSkillValue(
       skill.skill_id(), kRocketBoosterLandingValue,
       util::NowSteadyMillis() + constants::kRocketBoosterLandingWindow.count());
 }
@@ -95,11 +96,11 @@ LONEMS_ATTACK_GATE(SkillId::kMechanicRocketBooster) {
 }
 
 LONEMS_ATTACK_HANDLER(SkillId::kMechanicRocketBooster) {
-  user.ClearSkillValues(kRocketBoosterSkill);
+  user.skills().ClearSkillValues(kRocketBoosterSkill);
 }
 
 LONEMS_SKILL_EVENT(SkillId::kMechanicRocketBooster, SkillEvent::kDeath) {
-  user.ClearSkillValues(skill.skill_id());
+  user.skills().ClearSkillValues(skill.skill_id());
 }
 
 }  // namespace lonems::game::skill

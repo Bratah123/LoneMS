@@ -18,6 +18,7 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "wz/commerce_info.h"
 #include "wz/skill_info.h"
@@ -126,7 +127,7 @@ LONEMS_REPLAY_VARIANTS(SkillId::kCommon2MagicArrowShower) {
   SetVoyageDamageInput(user, SkillId::kCommon2MagicArrowShower, input);
 }
 
-// User::ApplyPartySkill copies both stats to the members in range
+// UserSkills::ApplyPartySkill copies both stats to the members in range
 LONEMS_SKILL_HANDLER(SkillId::kCommon2EmboldeningHornFlute) {
   const std::optional<field::VoyageSkillContext> voyage =
       field::GetVoyageSkillContext(user);
@@ -140,7 +141,7 @@ LONEMS_SKILL_HANDLER(SkillId::kCommon2EmboldeningHornFlute) {
       MakeSkillTemporaryStat(CharacterTemporaryStat::kEMAD, data.emad(), skill,
                              horn_level, now),
   };
-  user.SetTemporaryStat(entries);
+  user.buffs().SetTemporaryStat(entries);
 }
 
 }  // namespace lonems::game::skill

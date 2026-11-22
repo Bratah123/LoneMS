@@ -4,6 +4,7 @@
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
+#include "user/combat/user_skills.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -17,7 +18,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kDemonsFuryStateRequest) {
                   server.name(), client.character_id(), request.skill_id);
     return;
   }
-  client.OnRepeatSkillStateRequest(request, std::chrono::steady_clock::now());
+  client.skills().OnRepeatSkillStateRequest(request,
+                                            std::chrono::steady_clock::now());
 }
 
 }  // namespace lonems::server

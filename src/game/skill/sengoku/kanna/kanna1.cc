@@ -12,6 +12,7 @@
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/basic_stat.h"
+#include "user/combat/user_skills.h"
 #include "user/user.h"
 #include "wz/skill_info.h"
 
@@ -26,7 +27,7 @@ constexpr std::chrono::milliseconds kEtherPulseAttackWindow{1000};
 void StunEtherPulseTargets(const user::User& user,
                            const combat::AttackResult& result) {
   const stat::LearnedSkill pulse =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kKannaEtherPulse));
+      user.skills().GetLearnedSkill(SkillIdValue(SkillId::kKannaEtherPulse));
   if (!pulse.learned() || user.dead()) {
     return;
   }

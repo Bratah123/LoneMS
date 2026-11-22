@@ -13,6 +13,7 @@
 #include "net/packet_handler.h"
 #include "net/packets/field/field_packet.h"
 #include "server/channel/channel_server.h"
+#include "user/inventory/user_item_use.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
@@ -41,7 +42,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserChat) {
 
 // CUserLocal::HandleLButtonClk 0x1509826 after ADBoardMouseUp: header only
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserADBoardClose) {
-  client.OnADBoardClose();
+  client.item_use().OnADBoardClose();
 }
 
 // CUIStatusBar::SendGroupMessage 0x12FAF70. Only friends use the recipient ids

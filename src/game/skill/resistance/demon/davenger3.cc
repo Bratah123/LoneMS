@@ -22,6 +22,9 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "util/time.h"
@@ -49,12 +52,12 @@ void HealMissingHpByMaxHpPercent(user::User& user, const int32_t percent) {
   if (user.dead() || percent <= 0) {
     return;
   }
-  const int64_t max_hp = user.basic_stat().mhp;
+  const int64_t max_hp = user.stat().basic_stat().mhp;
   const int64_t missing = max_hp - user.character_data().character_stat().hp;
   const auto heal = static_cast<int32_t>(
       std::clamp<int64_t>(max_hp * percent / util::kPercent, 0, missing));
   if (heal > 0) {
-    user.IncHp(heal);
+    user.stat().IncHp(heal);
   }
 }
 
@@ -69,7 +72,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kDAvenger3VitalityVeil) {
 
 // TryDoingAddAttackAfterSkill 0x4A7ADA fires 31211011 on its own after it
 LONEMS_ATTACK_HANDLER(SkillId::kDAvenger3ShieldCharge1002) {
-  std::ignore = user.SetSkillValue(
+  std::ignore = user.skills().SetSkillValue(
       kShieldCharge, kBlastDeadlineValue,
       util::NowSteadyMillis() + constants::kShieldChargeBlastWindow.count());
 }
@@ -77,8 +80,8 @@ LONEMS_ATTACK_HANDLER(SkillId::kDAvenger3ShieldCharge1002) {
 // DoActiveAddAttackAfterSkill 0x1557640 type 1 sends it with no cost check
 LONEMS_ATTACK_GATE(SkillId::kDAvenger3ShieldCharge1011) {
   const int64_t deadline =
-      user.skill_values().Get(kShieldCharge, kBlastDeadlineValue);
-  user.ClearSkillValues(kShieldCharge);
+      user.skills().skill_values().Get(kShieldCharge, kBlastDeadlineValue);
+  user.skills().ClearSkillValues(kShieldCharge);
   const int64_t now_millis =
       std::chrono::duration_cast<std::chrono::milliseconds>(
           now.time_since_epoch())
@@ -116,7 +119,7 @@ LONEMS_SKILL_HANDLER(SkillId::kDAvenger3WardEvil) {
               LearnedX(user, SkillId::kDAvenger4WardEvilImmunityEnhance1),
           skill, level, now),
   };
-  user.SetTemporaryStat(entries);
+  user.buffs().SetTemporaryStat(entries);
 }
 
 // The client shows DiabolikRecovery's icon only. Its x% heal comes every w s
@@ -130,9 +133,9 @@ LONEMS_SKILL_HANDLER(SkillId::kDAvenger3DiabolicRecovery) {
       MakeSkillTemporaryStat(CharacterTemporaryStat::kDiabolikRecovery,
                              data.x(), skill, level, now),
   };
-  user.SetTemporaryStat(entries);
+  user.buffs().SetTemporaryStat(entries);
   HealMissingHpByMaxHpPercent(user, data.x());
-  std::ignore = user.SetSkillValue(
+  std::ignore = user.skills().SetSkillValue(
       kDiabolicRecovery, kNextRecoveryValue,
       util::NowSteadyMillis() +
           int64_t{std::max(data.w(), 1)} * util::kMillisPerSecond);
@@ -140,14 +143,14 @@ LONEMS_SKILL_HANDLER(SkillId::kDAvenger3DiabolicRecovery) {
 
 LONEMS_SKILL_EVENT(SkillId::kDAvenger3DiabolicRecovery,
                    SkillEvent::kFieldTick) {
-  const stat::TemporaryStatEntry* recovery =
-      user.temporary_stats().Get(CharacterTemporaryStat::kDiabolikRecovery);
+  const stat::TemporaryStatEntry* recovery = user.buffs().temporary_stats().Get(
+      CharacterTemporaryStat::kDiabolikRecovery);
   const int64_t next =
-      user.skill_values().Get(kDiabolicRecovery, kNextRecoveryValue);
+      user.skills().skill_values().Get(kDiabolicRecovery, kNextRecoveryValue);
   if (recovery == nullptr || recovery->reason != kDiabolicRecovery ||
       recovery->expire <= stat::TemporaryStatClock::now()) {
     if (next != 0) {
-      user.ClearSkillValues(kDiabolicRecovery);
+      user.skills().ClearSkillValues(kDiabolicRecovery);
     }
     return;
   }
@@ -158,7 +161,7 @@ LONEMS_SKILL_EVENT(SkillId::kDAvenger3DiabolicRecovery,
   if (level <= 0) {
     return;
   }
-  std::ignore = user.SetSkillValue(
+  std::ignore = user.skills().SetSkillValue(
       kDiabolicRecovery, kNextRecoveryValue,
       now + int64_t{std::max(skill.GetLevelData(level).w(), 1)} *
                 util::kMillisPerSecond);

@@ -6,6 +6,8 @@
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
+#include "user/inventory/user_inventory.h"
+#include "user/inventory/user_item_upgrade.h"
 #include "user/user.h"
 
 namespace lonems::server {
@@ -29,7 +31,7 @@ void RefuseUnbuiltFamily(user::User& client, net::InPacket& packet,
   if (packet.failed()) {
     request = {};
   }
-  client.RefuseUpgradeItemUse(request, family);
+  client.item_upgrade().RefuseUpgradeItemUse(request, family);
 }
 
 // CP 207 and CP 208: u8 enchant last
@@ -38,7 +40,7 @@ void UseItemOptionUpgradeItem(user::User& client, net::InPacket& packet,
   game::item::UpgradeItemUseRequest request = DecodeUpgradeItemUse(packet);
   request.enchant_dlg = packet.Decode1() != 0;
   if (packet.failed()) {
-    client.RefuseUpgradeItemUse({}, "truncated");
+    client.item_upgrade().RefuseUpgradeItemUse({}, "truncated");
     return;
   }
   const game::inventory::InventoryItem* slot =
@@ -47,8 +49,8 @@ void UseItemOptionUpgradeItem(user::User& client, net::InPacket& packet,
           .Find(request.scroll_position);
   request.scroll_id =
       slot != nullptr ? game::item::Base(slot->item).item_id : 0;
-  client.OnItemOptionUpgradeItemUseRequest(request, additional,
-                                           std::chrono::steady_clock::now());
+  client.item_upgrade().OnItemOptionUpgradeItemUseRequest(
+      request, additional, std::chrono::steady_clock::now());
 }
 
 }  // namespace
@@ -60,7 +62,7 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   request.enchant_extra = packet.Decode2() != 0;
   request.enchant_dlg = packet.Decode1() != 0;
   if (packet.failed()) {
-    client.RefuseUpgradeItemUse({}, "truncated");
+    client.item_upgrade().RefuseUpgradeItemUse({}, "truncated");
     return;
   }
   const game::inventory::InventoryItem* slot =
@@ -69,7 +71,8 @@ LONEMS_PACKET_HANDLER(ChannelServer,
           .Find(request.scroll_position);
   request.scroll_id =
       slot != nullptr ? game::item::Base(slot->item).item_id : 0;
-  client.OnUpgradeItemUseRequest(request, std::chrono::steady_clock::now());
+  client.item_upgrade().OnUpgradeItemUseRequest(
+      request, std::chrono::steady_clock::now());
 }
 
 // CWvsContext::SendUpgradeAssistItemUseRequest 0x1679380, exclusive
@@ -78,7 +81,7 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   game::item::UpgradeItemUseRequest request = DecodeUpgradeItemUse(packet);
   request.enchant_dlg = packet.Decode1() != 0;
   if (packet.failed()) {
-    client.ApplyInventoryChange({}, true);
+    client.inventory().ApplyInventoryChange({}, true);
     return;
   }
   const game::inventory::InventoryItem* slot =
@@ -87,8 +90,8 @@ LONEMS_PACKET_HANDLER(ChannelServer,
           .Find(request.scroll_position);
   request.scroll_id =
       slot != nullptr ? game::item::Base(slot->item).item_id : 0;
-  client.OnUpgradeAssistItemUseRequest(request, false,
-                                       std::chrono::steady_clock::now());
+  client.item_upgrade().OnUpgradeAssistItemUseRequest(
+      request, false, std::chrono::steady_clock::now());
 }
 
 // CWvsContext::SendHyperUpgradeItemUseRequest 0x1678FA0, exclusive
@@ -98,7 +101,7 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   request.enchant_dlg = packet.Decode1() != 0;
   static_cast<void>(packet.Decode1());
   if (packet.failed()) {
-    client.RefuseUpgradeItemUse({}, "truncated");
+    client.item_upgrade().RefuseUpgradeItemUse({}, "truncated");
     return;
   }
   const game::inventory::InventoryItem* slot =
@@ -107,8 +110,8 @@ LONEMS_PACKET_HANDLER(ChannelServer,
           .Find(request.scroll_position);
   request.scroll_id =
       slot != nullptr ? game::item::Base(slot->item).item_id : 0;
-  client.OnHyperUpgradeItemUseRequest(request,
-                                      std::chrono::steady_clock::now());
+  client.item_upgrade().OnHyperUpgradeItemUseRequest(
+      request, std::chrono::steady_clock::now());
 }
 
 // CWvsContext::SendExItemUpgradeItemUseRequest 0x16790B0, exclusive
@@ -117,7 +120,7 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   game::item::UpgradeItemUseRequest request = DecodeUpgradeItemUse(packet);
   request.enchant_dlg = packet.Decode1() != 0;
   if (packet.failed()) {
-    client.RefuseUpgradeItemUse({}, "truncated");
+    client.item_upgrade().RefuseUpgradeItemUse({}, "truncated");
     return;
   }
   const game::inventory::InventoryItem* slot =
@@ -126,8 +129,8 @@ LONEMS_PACKET_HANDLER(ChannelServer,
           .Find(request.scroll_position);
   request.scroll_id =
       slot != nullptr ? game::item::Base(slot->item).item_id : 0;
-  client.OnExItemUpgradeItemUseRequest(request,
-                                       std::chrono::steady_clock::now());
+  client.item_upgrade().OnExItemUpgradeItemUseRequest(
+      request, std::chrono::steady_clock::now());
 }
 
 // CWvsContext::SendEventUpgradeItemUseRequest 0x1678EA0, exclusive

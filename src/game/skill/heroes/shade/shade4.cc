@@ -21,6 +21,9 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "net/packets/user/user_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "wz/skill_info.h"
@@ -34,12 +37,12 @@ using stat::CharacterTemporaryStat;
 // Takes one Spirit Ward charge, the last one ends the ward
 void SpendSpiritWard(user::User& user) {
   const stat::TemporaryStatEntry* ward =
-      user.temporary_stats().Get(CharacterTemporaryStat::kSpiritGuard);
+      user.buffs().temporary_stats().Get(CharacterTemporaryStat::kSpiritGuard);
   if (ward == nullptr) {
     return;
   }
   if (ward->value <= 1) {
-    user.ResetTemporaryStat(ward->reason);
+    user.buffs().ResetTemporaryStat(ward->reason);
     return;
   }
   const stat::TemporaryStatClock::time_point now =
@@ -49,12 +52,12 @@ void SpendSpiritWard(user::User& user) {
   left.duration_ms = static_cast<int32_t>(
       std::chrono::duration_cast<std::chrono::milliseconds>(left.expire - now)
           .count());
-  user.SetTemporaryStat(std::span(&left, 1));
+  user.buffs().SetTemporaryStat(std::span(&left, 1));
 }
 
 [[nodiscard]] bool HoldsIncarnationGuard(const user::User& user,
                                          const int32_t skill_id) {
-  return user.temporary_stats().GetReason(
+  return user.buffs().temporary_stats().GetReason(
              CharacterTemporaryStat::kNotDamaged) == skill_id;
 }
 
@@ -112,14 +115,14 @@ LONEMS_SKILL_EVENT(SkillId::kHidden4DeathMark, SkillEvent::kMobBurnTick) {
       tick.skill_id != skill.skill_id()) {
     return;
   }
-  const int64_t max_hp = user.basic_stat().mhp;
+  const int64_t max_hp = user.stat().basic_stat().mhp;
   const int64_t missing = max_hp - user.character_data().character_stat().hp;
   const auto heal = static_cast<int32_t>(std::clamp<int64_t>(
       tick.dealt * skill.GetLevelData(level).x() / util::kPercent, 0, missing));
   if (heal <= 0) {
     return;
   }
-  user.IncHp(heal);
+  user.stat().IncHp(heal);
   user.socket().SendPacket(net::packets::user::UserEffectLocalSkillAffectedHeal(
       skill.skill_id(), level, heal));
   field->user_pool().BroadcastCoalesced(
@@ -152,7 +155,7 @@ LONEMS_SKILL_EVENT(SkillId::kHidden4SpiritWard, SkillEvent::kDiseaseIncoming) {
 // IsSacrosanctity 0x14104EA: NotDamaged of r 25121030 while the key is held
 LONEMS_SKILL_EVENT(SkillId::kHidden4SpiritIncarnation,
                    SkillEvent::kSkillPrepared) {
-  if (user.temporary_stats().Get(CharacterTemporaryStat::kNotDamaged) !=
+  if (user.buffs().temporary_stats().Get(CharacterTemporaryStat::kNotDamaged) !=
           nullptr &&
       !HoldsIncarnationGuard(user, skill.skill_id())) {
     return;
@@ -161,7 +164,7 @@ LONEMS_SKILL_EVENT(SkillId::kHidden4SpiritIncarnation,
       CharacterTemporaryStat::kNotDamaged, kNotDamagedActive, skill, level,
       stat::TemporaryStatClock::now());
   guard.caster_only = true;
-  user.SetTemporaryStat(std::span(&guard, 1));
+  user.buffs().SetTemporaryStat(std::span(&guard, 1));
 }
 
 // OnKeyDownSkillEnd 0x15048E2 sends its CP 230 at the release
@@ -169,7 +172,7 @@ LONEMS_SKILL_EVENT(SkillId::kHidden4SpiritIncarnation,
                    SkillEvent::kComboRequest) {
   if (event.combo_request.kind == ComboRequestKind::kClear &&
       HoldsIncarnationGuard(user, skill.skill_id())) {
-    user.ResetTemporaryStat(skill.skill_id());
+    user.buffs().ResetTemporaryStat(skill.skill_id());
   }
 }
 
@@ -177,19 +180,19 @@ LONEMS_SKILL_EVENT(SkillId::kHidden4SpiritIncarnation, SkillEvent::kFieldTick) {
   if (!HoldsIncarnationGuard(user, skill.skill_id())) {
     return;
   }
-  const auto& hold = user.keydown_hold();
+  const auto& hold = user.skills().keydown_hold();
   if (!hold || hold->skill_id != skill.skill_id() || hold->released ||
       user.dead() ||
       stat::TemporaryStatClock::now() - hold->last_request >
           constants::kKeydownHoldTimeout) {
-    user.ResetTemporaryStat(skill.skill_id());
+    user.buffs().ResetTemporaryStat(skill.skill_id());
   }
 }
 
 LONEMS_SKILL_EVENT(SkillId::kHidden4SpiritIncarnation,
                    SkillEvent::kEnterField) {
   if (HoldsIncarnationGuard(user, skill.skill_id())) {
-    user.ResetTemporaryStat(skill.skill_id());
+    user.buffs().ResetTemporaryStat(skill.skill_id());
   }
 }
 

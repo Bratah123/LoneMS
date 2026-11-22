@@ -16,6 +16,8 @@
 #include "script/script_resolver.h"
 #include "script/script_type.h"
 #include "server/channel/channel_server.h"
+#include "user/inventory/user_shop.h"
+#include "user/script/user_conversation.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/npc_info.h"
@@ -42,7 +44,8 @@ bool HasNpcScript(ChannelServer& server, const int32_t template_id) {
 bool Open(ChannelServer& server, user::User& user,
           const game::shop::NpcShop& shop, const int32_t npc_template_id,
           const std::optional<uint32_t> npc_object_id) {
-  if (!user.OpenShop(server.shops(), shop, npc_template_id, npc_object_id)) {
+  if (!user.shop().OpenShop(server.shops(), shop, npc_template_id,
+                            npc_object_id)) {
     util::LogDebug("[Shop] {} could not open shop {}: one is already open",
                    user.character_id(), shop.shop_id);
     return false;
@@ -69,9 +72,9 @@ bool OpenNpcShop(ChannelServer& server, user::User& user,
   std::optional<uint32_t> object_id;
   if (const game::field::Field* field = user.field(); field != nullptr) {
     const game::npc::Npc* npc =
-        field->npc_pool().Find(user.selected_npc_object_id());
+        field->npc_pool().Find(user.conversation().selected_npc_object_id());
     if (npc != nullptr && npc->template_id() == npc_template_id) {
-      object_id = user.selected_npc_object_id();
+      object_id = user.conversation().selected_npc_object_id();
     }
   }
   const int32_t header_npc =

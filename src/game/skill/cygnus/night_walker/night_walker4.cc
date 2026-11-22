@@ -23,6 +23,9 @@
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
 #include "game/summoned/summoned_handler.h"
+#include "user/combat/user_skills.h"
+#include "user/companion/user_summoned.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "wz/skill_info.h"
 
@@ -48,8 +51,8 @@ constexpr std::array<SkillId, 3> kShadowIllusionClones = {
 
 void RemoveShadowIllusionClones(user::User& user) {
   for (const SkillId clone : kShadowIllusionClones) {
-    std::ignore = user.RemoveSummoned(SkillIdValue(clone),
-                                      summoned::SummonedLeaveType::kDefault);
+    std::ignore = user.summoned().RemoveSummoned(
+        SkillIdValue(clone), summoned::SummonedLeaveType::kDefault);
   }
 }
 
@@ -70,15 +73,15 @@ LONEMS_SUMMONED_ATTACK_HANDLER(SkillId::kNightWalker4DarkOmen,
   const int32_t per_bat = std::max(skill.x(), 1);
   const int32_t dark_omen = SkillIdValue(SkillId::kNightWalker4DarkOmen);
   int64_t counted =
-      user.skill_values().Get(dark_omen, kDarkOmenHitValue) + hits;
+      user.skills().skill_values().Get(dark_omen, kDarkOmenHitValue) + hits;
   while (counted >= per_bat) {
     counted -= per_bat;
     if (!SummonShadowBat(user)) {
       break;
     }
   }
-  std::ignore = user.SetSkillValue(dark_omen, kDarkOmenHitValue,
-                                   std::min<int64_t>(counted, per_bat - 1));
+  std::ignore = user.skills().SetSkillValue(
+      dark_omen, kDarkOmenHitValue, std::min<int64_t>(counted, per_bat - 1));
 }
 
 // Its text: binds bosses too, a second off the cooltime per y mobs hit
@@ -93,18 +96,20 @@ LONEMS_ATTACK_HANDLER(SkillId::kNightWalker4ShadowStitch) {
   const int32_t cut = hits / std::max(skill.y(), 1);
   const std::chrono::steady_clock::time_point now =
       std::chrono::steady_clock::now();
-  const auto left =
-      static_cast<int32_t>(std::chrono::ceil<std::chrono::seconds>(
-                               user.SkillCooltimeLeft(request.skill_id, now))
-                               .count());
+  const auto left = static_cast<int32_t>(
+      std::chrono::ceil<std::chrono::seconds>(
+          user.skills().SkillCooltimeLeft(request.skill_id, now))
+          .count());
   if (cut > 0 && left > 0) {
-    user.SetSkillCooltime(request.skill_id, std::max(left - cut, 0), now);
+    user.skills().SetSkillCooltime(request.skill_id, std::max(left - cut, 0),
+                                   now);
   }
 }
 
 // TryDoingDominion 0x1497370 reads n as its bat interval in ms
 LONEMS_ATTACK_HANDLER(SkillId::kNightWalker4Dominion) {
-  const stat::LearnedSkill dominion = user.GetLearnedSkill(request.skill_id);
+  const stat::LearnedSkill dominion =
+      user.skills().GetLearnedSkill(request.skill_id);
   if (!dominion.learned()) {
     return;
   }
@@ -127,15 +132,15 @@ LONEMS_ATTACK_HANDLER(SkillId::kNightWalker4Dominion) {
                              skill.indie_dam_r(), entry, dominion.level, now),
       guard,
   };
-  user.SetTemporaryStat(entries);
+  user.buffs().SetTemporaryStat(entries);
 }
 
 // The client sends one cast after CP 506 took 14121055 and 14121056
 LONEMS_SUMMONED_CAST(SkillId::kNightWalker4ShadowIllusion1054) {
   summoned::SummonedCast cast;
-  std::ignore =
-      user.RemoveSummoned(SkillIdValue(SkillId::kNightWalker3DarkServant),
-                          summoned::SummonedLeaveType::kDefault);
+  std::ignore = user.summoned().RemoveSummoned(
+      SkillIdValue(SkillId::kNightWalker3DarkServant),
+      summoned::SummonedLeaveType::kDefault);
   RemoveShadowIllusionClones(user);
   for (const SkillId clone : kShadowIllusionClones) {
     cast.skill_ids[cast.count++] = SkillIdValue(clone);
@@ -155,9 +160,9 @@ LONEMS_SUMMONED_TYPE(SkillId::kNightWalker4ShadowIllusion1056,
 
 LONEMS_SKILL_HANDLER(SkillId::kNightWalker4ShadowIllusion1054) {
   const int32_t servant = SkillIdValue(SkillId::kNightWalker3DarkServant);
-  if (user.temporary_stats().GetReason(
+  if (user.buffs().temporary_stats().GetReason(
           CharacterTemporaryStat::kShadowServant) == servant) {
-    user.ResetTemporaryStat(servant);
+    user.buffs().ResetTemporaryStat(servant);
   }
   static constexpr std::array<SkillStat, 1> kRows = {{
       {CharacterTemporaryStat::kShadowIllusion, kShadowIllusionActive},
@@ -173,10 +178,10 @@ LONEMS_SKILL_EVENT(SkillId::kNightWalker4ShadowIllusion1054,
 
 LONEMS_SKILL_EVENT(SkillId::kNightWalker4ShadowIllusion1054,
                    SkillEvent::kSummonedRemoved) {
-  if (user.FindSummoned(kShadowIllusion) == nullptr &&
-      user.temporary_stats().GetReason(
+  if (user.summoned().FindSummoned(kShadowIllusion) == nullptr &&
+      user.buffs().temporary_stats().GetReason(
           CharacterTemporaryStat::kShadowIllusion) == kShadowIllusion) {
-    user.ResetTemporaryStat(kShadowIllusion);
+    user.buffs().ResetTemporaryStat(kShadowIllusion);
   }
 }
 

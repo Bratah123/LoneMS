@@ -13,6 +13,7 @@
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
 #include "game/summoned/summoned.h"
+#include "user/social/user_party.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/field_info.h"
@@ -131,7 +132,7 @@ LONEMS_SKILL_HANDLER(SkillId::kMechanic2OpenPortalGx9) {
                              .slot = *slot,
                              .x = static_cast<int16_t>(request.point->x),
                              .y = static_cast<int16_t>(request.point->y),
-                             .party_id = user.party_members().party_id,
+                             .party_id = user.party().party_members().party_id,
                              .created = now,
                              .expires = now + summoned::GetSummonedDuration(
                                                   user.character_data(), skill,

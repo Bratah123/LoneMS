@@ -14,6 +14,9 @@
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
 #include "user/character_save.h"
+#include "user/inventory/user_trunk.h"
+#include "user/migration/user_save.h"
+#include "user/script/user_conversation.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/npc_info.h"
@@ -26,7 +29,7 @@ void OpenTrunk(ChannelServer& server, user::User& user,
   if (field == nullptr) {
     return;
   }
-  const uint32_t npc_object_id = user.selected_npc_object_id();
+  const uint32_t npc_object_id = user.conversation().selected_npc_object_id();
   const game::npc::Npc* npc = field->npc_pool().Find(npc_object_id);
   const wz::NpcTemplate* source =
       wz::NpcInfo::Get().GetNpcTemplate(npc_template_id);
@@ -37,10 +40,10 @@ void OpenTrunk(ChannelServer& server, user::User& user,
     return;
   }
   const std::optional<uint64_t> load =
-      user.BeginTrunkLoad({.npc_template_id = npc_template_id,
-                           .npc_object_id = npc_object_id,
-                           .cost_get = source->trunk_get(),
-                           .cost_put = source->trunk_put()});
+      user.trunk().BeginTrunkLoad({.npc_template_id = npc_template_id,
+                                   .npc_object_id = npc_object_id,
+                                   .cost_get = source->trunk_get(),
+                                   .cost_put = source->trunk_put()});
   if (!load) {
     return;
   }
@@ -59,7 +62,7 @@ void OpenTrunk(ChannelServer& server, user::User& user,
             util::LogError("[Trunk] Load of account {} failed: {}",
                            loaded.account_id(), rows.error().message);
           }
-          loaded.FinishTrunkLoad(load, rows ? &*rows : nullptr);
+          loaded.trunk().FinishTrunkLoad(load, rows ? &*rows : nullptr);
         });
       });
 }
@@ -69,14 +72,14 @@ void SaveTrunkMove(ChannelServer& server, user::User& user,
   if (!reply) {
     return;
   }
-  const uint64_t edit_seq = user.BeginTrunkSave();
+  const uint64_t edit_seq = user.trunk().BeginTrunkSave();
   user::SaveCharacter(
       server.database(), server.game_context().get_executor(),
-      user.SnapshotCharacterData(std::chrono::steady_clock::now()),
+      user.save().SnapshotCharacterData(std::chrono::steady_clock::now()),
       [&server, weak = user.weak_from_this(), edit_seq,
        reply = *reply](const bool committed) {
         net::RunForClient(server.name(), weak, [&](user::User& saved) {
-          saved.FinishTrunkSave(reply, edit_seq, committed);
+          saved.trunk().FinishTrunkSave(reply, edit_seq, committed);
         });
       });
 }

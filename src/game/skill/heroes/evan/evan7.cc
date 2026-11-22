@@ -22,6 +22,8 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "net/packets/field/mob_pool_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "wz/skill_info.h"
 
@@ -32,14 +34,14 @@ namespace {
 using stat::CharacterTemporaryStat;
 
 [[nodiscard]] bool HoldsKillerWingsMark(const user::User& user) {
-  return user.temporary_stats().GetReason(
+  return user.buffs().temporary_stats().GetReason(
              CharacterTemporaryStat::kGuidedBullet) ==
          SkillIdValue(SkillId::kEvan7KillerWings);
 }
 
 void ResetKillerWingsMark(user::User& user) {
   if (HoldsKillerWingsMark(user)) {
-    user.ResetTemporaryStat(SkillIdValue(SkillId::kEvan7KillerWings));
+    user.buffs().ResetTemporaryStat(SkillIdValue(SkillId::kEvan7KillerWings));
   }
 }
 
@@ -67,7 +69,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kEvan7KillerWings) {
   if (field == nullptr || target == result.target_list().end()) {
     return;
   }
-  const stat::TemporaryStats& temporary = user.temporary_stats();
+  const stat::TemporaryStats& temporary = user.buffs().temporary_stats();
   if (HoldsKillerWingsMark(user) &&
       std::cmp_equal(temporary.GetExtra(CharacterTemporaryStat::kGuidedBullet,
                                         stat::kGuidedBulletMobExtra),
@@ -77,11 +79,11 @@ LONEMS_ATTACK_HANDLER(SkillId::kEvan7KillerWings) {
   const stat::TemporaryStatEntry mark = stat::MakeGuidedBullet(
       request.skill_id, target->mob_id, user.character_id(),
       stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&mark, 1));
+  user.buffs().SetTemporaryStat(std::span(&mark, 1));
   field->user_pool().Broadcast(
       net::packets::mob_pool::MobAffectedByUserSkill(
           target->mob_id, request.skill_id,
-          user.GetLearnedSkill(request.skill_id).level),
+          user.skills().GetLearnedSkill(request.skill_id).level),
       nullptr);
 }
 
@@ -92,7 +94,7 @@ LONEMS_SKILL_EVENT(SkillId::kEvan7KillerWings, SkillEvent::kFieldTick) {
     return;
   }
   const mob::Mob* mob = field->mob_pool().Find(
-      static_cast<uint32_t>(user.temporary_stats().GetExtra(
+      static_cast<uint32_t>(user.buffs().temporary_stats().GetExtra(
           CharacterTemporaryStat::kGuidedBullet, stat::kGuidedBulletMobExtra)));
   if (mob == nullptr || mob->dead()) {
     ResetKillerWingsMark(user);
@@ -116,7 +118,7 @@ LONEMS_SKILL_HANDLER(SkillId::kEvan7MagicResistance) {
     entries[count++] = MakeSkillTemporaryStat(
         CharacterTemporaryStat::kIndieMDD, data.indie_mdd(), skill, level, now);
   }
-  user.SetTemporaryStat(std::span(entries).first(count));
+  user.buffs().SetTemporaryStat(std::span(entries).first(count));
 }
 
 }  // namespace lonems::game::skill

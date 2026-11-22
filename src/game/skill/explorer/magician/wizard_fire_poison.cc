@@ -30,6 +30,8 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "net/packet.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -107,19 +109,19 @@ field::FieldPoint UnpackSkillValuePoint(const int64_t packed) {
 }
 
 void SetFlameHazeMark(user::User& user, const FlameHazeMark& mark) {
-  std::ignore =
-      user.SetSkillValue(kFlameHazeSkill, kFlameHazeTimeValue, mark.at_millis);
-  std::ignore = user.SetSkillValue(
+  std::ignore = user.skills().SetSkillValue(
+      kFlameHazeSkill, kFlameHazeTimeValue, mark.at_millis);
+  std::ignore = user.skills().SetSkillValue(
       kFlameHazeSkill, kFlameHazePointValue,
       mark.target ? PackSkillValuePoint(static_cast<int16_t>(mark.target->x),
                                         static_cast<int16_t>(mark.target->y))
                   : 0);
-  std::ignore = user.SetSkillValue(kFlameHazeSkill, kFlameHazeHasPointValue,
-                                   mark.target ? 1 : 0);
+  std::ignore = user.skills().SetSkillValue(
+      kFlameHazeSkill, kFlameHazeHasPointValue, mark.target ? 1 : 0);
 }
 
 std::optional<FlameHazeMark> GetFlameHazeMark(const user::User& user) {
-  const SkillValues& values = user.skill_values();
+  const SkillValues& values = user.skills().skill_values();
   const int64_t at_millis = values.Get(kFlameHazeSkill, kFlameHazeTimeValue);
   if (at_millis == 0) {
     return std::nullopt;
@@ -133,7 +135,7 @@ std::optional<FlameHazeMark> GetFlameHazeMark(const user::User& user) {
 }
 
 void ClearFlameHazeMark(user::User& user) {
-  user.ClearSkillValues(kFlameHazeSkill);
+  user.skills().ClearSkillValues(kFlameHazeSkill);
 }
 
 SkillBurn MakeFirePoisonBurn(const user::User& user, const int32_t skill_id,
@@ -156,7 +158,7 @@ SkillBurn MakePoisonMistBurn(const user::User& user, const int32_t level) {
   if (mist == nullptr) {
     return {};
   }
-  const stat::LearnedSkill eruption = user.GetLearnedSkill(
+  const stat::LearnedSkill eruption = user.skills().GetLearnedSkill(
       SkillIdValue(SkillId::kArchmageFirePoisonMystEruption));
   const int32_t dot_bonus =
       LearnedValue(user, SkillId::kArchmageFirePoisonPoisonMistCripple,
@@ -193,7 +195,8 @@ mob::BurnedInfo MakeLineBurn(const uint32_t character_id, const SkillBurn& burn,
 int32_t GetMaxOwnPoisonMists(const user::User& user) {
   const int32_t eruption_id =
       SkillIdValue(SkillId::kArchmageFirePoisonMystEruption);
-  const stat::LearnedSkill eruption = user.GetLearnedSkill(eruption_id);
+  const stat::LearnedSkill eruption =
+      user.skills().GetLearnedSkill(eruption_id);
   if (eruption.learned()) {
     return std::max(eruption.data().y(), 1);
   }
@@ -264,23 +267,23 @@ LONEMS_SKILL_EVENT(SkillId::kWizardFirePoisonElementalDrain,
           : std::min(CountOwnBurnsInRange(*field, user, data.range(), now),
                      std::max(data.y(), 0));
   const int32_t shown =
-      user.temporary_stats().GetReason(CharacterTemporaryStat::kDotBasedBuff) ==
-              skill.skill_id()
-          ? user.temporary_stats().GetValue(
+      user.buffs().temporary_stats().GetReason(
+          CharacterTemporaryStat::kDotBasedBuff) == skill.skill_id()
+          ? user.buffs().temporary_stats().GetValue(
                 CharacterTemporaryStat::kDotBasedBuff)
           : 0;
   if (count == shown) {
     return;
   }
   if (count == 0) {
-    user.ResetTemporaryStat(skill.skill_id());
+    user.buffs().ResetTemporaryStat(skill.skill_id());
     return;
   }
   stat::TemporaryStatEntry drain = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kDotBasedBuff, count, skill, level, now);
   HoldUntilToggledOff(drain, now);
   drain.caster_only = true;
-  user.SetTemporaryStat(std::span(&drain, 1));
+  user.buffs().SetTemporaryStat(std::span(&drain, 1));
 }
 
 LONEMS_ATTACK_HANDLER(SkillId::kWizardFirePoisonPoisonBreath) {

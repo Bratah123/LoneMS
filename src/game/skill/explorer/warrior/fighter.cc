@@ -20,6 +20,8 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -47,8 +49,8 @@ constexpr int32_t kDoubleCharge = 2;
 }
 
 [[nodiscard]] int32_t GetMaxComboOrbs(const user::User& user) {
-  if (const stat::LearnedSkill advanced =
-          user.GetLearnedSkill(SkillIdValue(SkillId::kHeroAdvancedCombo));
+  if (const stat::LearnedSkill advanced = user.skills().GetLearnedSkill(
+          SkillIdValue(SkillId::kHeroAdvancedCombo));
       advanced.learned()) {
     return advanced.data().x();
   }
@@ -57,8 +59,8 @@ constexpr int32_t kDoubleCharge = 2;
 }
 
 [[nodiscard]] int32_t GetComboProp(const user::User& user) {
-  if (const stat::LearnedSkill synergy =
-          user.GetLearnedSkill(SkillIdValue(SkillId::kCrusaderComboSynergy));
+  if (const stat::LearnedSkill synergy = user.skills().GetLearnedSkill(
+          SkillIdValue(SkillId::kCrusaderComboSynergy));
       synergy.learned()) {
     return synergy.data().prop();
   }
@@ -69,7 +71,7 @@ constexpr int32_t kDoubleCharge = 2;
 // Advanced Combo prop plus the Opportunity hyper's
 [[nodiscard]] int32_t GetDoubleChargeProp(const user::User& user) {
   const stat::LearnedSkill advanced =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kHeroAdvancedCombo));
+      user.skills().GetLearnedSkill(SkillIdValue(SkillId::kHeroAdvancedCombo));
   if (!advanced.learned()) {
     return 0;
   }
@@ -80,13 +82,13 @@ constexpr int32_t kDoubleCharge = 2;
 
 void SetComboOrbs(user::User& user, const int32_t orbs) {
   const stat::TemporaryStatEntry* combo =
-      user.temporary_stats().Get(CharacterTemporaryStat::kComboCounter);
+      user.buffs().temporary_stats().Get(CharacterTemporaryStat::kComboCounter);
   if (combo == nullptr || combo->value == orbs + kComboCounterNoOrbs) {
     return;
   }
   stat::TemporaryStatEntry next = *combo;
   next.value = orbs + kComboCounterNoOrbs;
-  user.SetTemporaryStat(std::span(&next, 1));
+  user.buffs().SetTemporaryStat(std::span(&next, 1));
 }
 
 }  // namespace
@@ -97,12 +99,14 @@ int32_t GetComboOrbs(const stat::TemporaryStats& temporary) {
 }
 
 void AddComboOrbs(user::User& user, const int32_t count) {
-  SetComboOrbs(user, std::min(GetComboOrbs(user.temporary_stats()) + count,
-                              GetMaxComboOrbs(user)));
+  SetComboOrbs(user,
+               std::min(GetComboOrbs(user.buffs().temporary_stats()) + count,
+                        GetMaxComboOrbs(user)));
 }
 
 void SpendComboOrbs(user::User& user, const int32_t count) {
-  SetComboOrbs(user, std::max(GetComboOrbs(user.temporary_stats()) - count, 0));
+  SetComboOrbs(
+      user, std::max(GetComboOrbs(user.buffs().temporary_stats()) - count, 0));
 }
 
 // Booster n is the attack speed change, a negative x is faster
@@ -121,7 +125,7 @@ LONEMS_SKILL_HANDLER(SkillId::kFighterRage) {
                              skill, level, now),
   };
   entries[1].caster_only = true;
-  user.SetTemporaryStat(entries);
+  user.buffs().SetTemporaryStat(entries);
 }
 
 // get_mob_damage_by_powerguard 0xCE03F0: y percent of the hit, half the mob HP
@@ -129,8 +133,8 @@ LONEMS_SKILL_EVENT(SkillId::kFighterRage, SkillEvent::kMobHitReflected) {
   const SkillEventData::MobHitReflected& hit = event.mob_hit_reflected;
   field::Field* field = user.field();
   if (level <= 0 || field == nullptr || hit.skill_id != skill.skill_id() ||
-      user.temporary_stats().GetValue(CharacterTemporaryStat::kPowerGuard) <=
-          0) {
+      user.buffs().temporary_stats().GetValue(
+          CharacterTemporaryStat::kPowerGuard) <= 0) {
     return;
   }
   const mob::Mob* mob = field->mob_pool().Find(hit.mob_id);
@@ -160,7 +164,7 @@ LONEMS_SKILL_HANDLER(SkillId::kFighterComboAttack) {
       CharacterTemporaryStat::kComboCounter, kComboCounterNoOrbs, skill, level,
       stat::TemporaryStatClock::now());
   combo.expire = stat::TemporaryStatClock::time_point::max();
-  user.SetTemporaryStat(std::span(&combo, 1));
+  user.buffs().SetTemporaryStat(std::span(&combo, 1));
 }
 
 // prop percent of the attacks that hit add an orb, Advanced Combo two
@@ -169,8 +173,8 @@ LONEMS_SKILL_EVENT(SkillId::kFighterComboAttack, SkillEvent::kAttackResolved) {
   const field::Field* field = user.field();
   if (result == nullptr ||
       !GainsComboOnAttack(event.attack_resolved.skill_id) ||
-      user.temporary_stats().GetValue(CharacterTemporaryStat::kComboCounter) <=
-          0 ||
+      user.buffs().temporary_stats().GetValue(
+          CharacterTemporaryStat::kComboCounter) <= 0 ||
       !std::ranges::any_of(result->target_list(),
                            [](const combat::AttackTargetResult& target) {
                              return target.damage > 0;

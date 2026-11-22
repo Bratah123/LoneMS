@@ -15,6 +15,8 @@
 #include "game/skill/skill_id.h"
 #include "game/skill/zero/zero.h"
 #include "game/skill/zero/zero_book.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
@@ -40,12 +42,12 @@ AttackGate PayWheelWindSeconds(
     user::User& user, const combat::AttackRequest& request,
     const wz::SkillLevelData& skill,
     const std::chrono::steady_clock::time_point now) {
-  const std::optional<combat::KeydownHold>& hold = user.keydown_hold();
+  const std::optional<combat::KeydownHold>& hold = user.skills().keydown_hold();
   if (!hold || hold->skill_id != request.skill_id) {
     return AttackGate{};
   }
   const int64_t started = util::SteadyMillis(hold->started);
-  const SkillValues& values = user.skill_values();
+  const SkillValues& values = user.skills().skill_values();
   int64_t paid = 0;
   if (values.Get(request.skill_id, kWheelWindHoldStartValue) == started) {
     paid = values.Get(request.skill_id, kWheelWindPaidSecondsValue);
@@ -61,13 +63,13 @@ AttackGate PayWheelWindSeconds(
       return AttackGate{.result = AttackGateResult::kRefuse,
                         .reason = "too little Time Force for the hold"};
     }
-    user.IncMp(-static_cast<int32_t>(cost));
+    user.stat().IncMp(-static_cast<int32_t>(cost));
     paid = due;
   }
-  std::ignore =
-      user.SetSkillValue(request.skill_id, kWheelWindHoldStartValue, started);
-  std::ignore =
-      user.SetSkillValue(request.skill_id, kWheelWindPaidSecondsValue, paid);
+  std::ignore = user.skills().SetSkillValue(request.skill_id,
+                                            kWheelWindHoldStartValue, started);
+  std::ignore = user.skills().SetSkillValue(request.skill_id,
+                                            kWheelWindPaidSecondsValue, paid);
   return AttackGate{.result = AttackGateResult::kAllowFree, .reason = {}};
 }
 

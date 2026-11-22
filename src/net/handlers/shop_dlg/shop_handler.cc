@@ -1,9 +1,11 @@
 #include <cstdint>
+#include <utility>
 
 #include "game/shop/shop.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
+#include "user/inventory/user_shop.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -21,7 +23,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserShopRequest) {
       request.count = packet.Decode2();
       request.unit_price = static_cast<int32_t>(packet.Decode4());
       if (!packet.failed()) {
-        client.ShopBuy(request);
+        client.shop().ShopBuy(request);
         return;
       }
       break;
@@ -32,7 +34,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserShopRequest) {
       request.item_id = static_cast<int32_t>(packet.Decode4());
       request.count = packet.Decode2();
       if (!packet.failed()) {
-        client.ShopSell(request);
+        client.shop().ShopSell(request);
         return;
       }
       break;
@@ -40,19 +42,19 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserShopRequest) {
     case game::shop::ShopRequest::kRecharge: {
       const auto position = static_cast<int16_t>(packet.Decode2());
       if (!packet.failed()) {
-        client.ShopRecharge(position);
+        client.shop().ShopRecharge(position);
         return;
       }
       break;
     }
     case game::shop::ShopRequest::kClose:
-      client.CloseShop();
+      client.shop().CloseShop();
       return;
     case game::shop::ShopRequest::kStarCoinRes:
       break;
   }
   util::LogWarn("[Shop] {} sent a bad CP 137 (mode {}, {} bytes)",
-                client.character_id(), static_cast<int>(mode),
+                client.character_id(), std::to_underlying(mode),
                 packet.remaining());
 }
 

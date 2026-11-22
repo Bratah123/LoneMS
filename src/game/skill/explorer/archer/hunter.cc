@@ -21,6 +21,10 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_force_atom.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -87,7 +91,7 @@ struct Quiver {
 [[nodiscard]] wz::SkillLevelData GetQuiverData(const user::User& user,
                                                const wz::SkillEntry& cartridge,
                                                const int32_t level) {
-  const stat::LearnedSkill enchanted = user.GetLearnedSkill(
+  const stat::LearnedSkill enchanted = user.skills().GetLearnedSkill(
       SkillIdValue(SkillId::kBowMasterEnchantedQuiver1016));
   return enchanted.learned() ? enchanted.data() : cartridge.GetLevelData(level);
 }
@@ -128,7 +132,7 @@ void SetQuiver(user::User& user, const wz::SkillEntry& cartridge,
   HoldUntilToggledOff(entry, now);
   entry.extra[kQuiverModeExtra] = std::to_underlying(quiver.mode);
   entry.caster_only = true;
-  user.SetTemporaryStat(std::span(&entry, 1));
+  user.buffs().SetTemporaryStat(std::span(&entry, 1));
 }
 
 // The next mode from the current one that holds arrows, the current last
@@ -146,8 +150,8 @@ void SetQuiver(user::User& user, const wz::SkillEntry& cartridge,
 
 [[nodiscard]] const stat::TemporaryStatEntry* FindQuiver(
     const user::User& user, const int32_t cartridge_id) {
-  const stat::TemporaryStatEntry* held =
-      user.temporary_stats().Get(CharacterTemporaryStat::kQuiverCatridge);
+  const stat::TemporaryStatEntry* held = user.buffs().temporary_stats().Get(
+      CharacterTemporaryStat::kQuiverCatridge);
   return held != nullptr && held->reason == cartridge_id ? held : nullptr;
 }
 
@@ -172,11 +176,12 @@ void FireMagicArrow(user::User& user, const combat::AttackResult& result) {
   if (target == 0) {
     return;
   }
-  const SkillId arrow =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kBowMasterEnchantedQuiver1016))
-              .learned()
-          ? SkillId::kBowMasterEnchantedQuiver17
-          : SkillId::kUnknownHunterSkill10;
+  const SkillId arrow = user.skills()
+                                .GetLearnedSkill(SkillIdValue(
+                                    SkillId::kBowMasterEnchantedQuiver1016))
+                                .learned()
+                            ? SkillId::kBowMasterEnchantedQuiver17
+                            : SkillId::kUnknownHunterSkill10;
   util::Rng& rng = *field->rng();
   const combat::ForceAtomInfo atom{
       .key = 0,
@@ -191,9 +196,9 @@ void FireMagicArrow(user::User& user, const combat::AttackResult& result) {
       .start_y = kUnknownMagicArrowStartY,
       .create_time = 0,
       .max_hit_count = kMagicArrowMaxHitCount};
-  user.IssueForceAtom(SkillIdValue(arrow),
-                      combat::ForceAtomType::kQuiverCartridge, target, atom,
-                      std::chrono::steady_clock::now());
+  user.force_atom().IssueForceAtom(
+      SkillIdValue(arrow), combat::ForceAtomType::kQuiverCartridge, target,
+      atom, std::chrono::steady_clock::now());
 }
 
 void ApplyQuiverArrow(user::User& user, const QuiverMode mode,
@@ -212,7 +217,7 @@ void ApplyQuiverArrow(user::User& user, const QuiverMode mode,
       const int64_t heal =
           SumAttackDamage(result) * data.x() / util::kPercent32;
       if (heal > 0) {
-        user.IncHp(util::ClampToInt32(heal));
+        user.stat().IncHp(util::ClampToInt32(heal));
       }
       return;
     }
@@ -262,7 +267,8 @@ LONEMS_ATTACK_HANDLER(SkillId::kHunterArrowBomb) {
 
 // Each key press moves to the next mode with arrows. Enchanted Quiver locks it
 LONEMS_SKILL_HANDLER(SkillId::kHunterQuiverCartridge) {
-  if (user.temporary_stats().IsSet(CharacterTemporaryStat::kAdvancedQuiver)) {
+  if (user.buffs().temporary_stats().IsSet(
+          CharacterTemporaryStat::kAdvancedQuiver)) {
     util::LogDebug(
         "[Skill] {} Quiver Cartridge kept its mode: Enchanted Quiver",
         user.character_id());
@@ -307,7 +313,8 @@ LONEMS_SKILL_EVENT(SkillId::kHunterQuiverCartridge,
   const wz::SkillLevelData data = GetQuiverData(user, skill, level);
   ApplyQuiverArrow(user, quiver.mode, data, skill.skill_id(), *attack.request,
                    *attack.result);
-  if (user.temporary_stats().IsSet(CharacterTemporaryStat::kAdvancedQuiver) ||
+  if (user.buffs().temporary_stats().IsSet(
+          CharacterTemporaryStat::kAdvancedQuiver) ||
       FindQuiver(user, skill.skill_id()) == nullptr) {
     return;
   }

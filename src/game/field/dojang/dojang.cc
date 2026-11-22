@@ -19,6 +19,9 @@
 #include "net/packets/field/field_packet.h"
 #include "net/packets/user/user_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
+#include "user/inventory/user_inventory.h"
+#include "user/quest/user_quests.h"
+#include "user/social/user_party.h"
 #include "user/user.h"
 #include "user/world_notifier.h"
 #include "util/log.h"
@@ -69,13 +72,13 @@ void CountDojangEntry(user::User& user, const DojangMode mode,
                       const int32_t today) {
   if (EntryValue(user, "date") != today) {
     for (const constants::DojangCourse& course : constants::kDojangCourses) {
-      user.SetQuestEx(constants::kDojangEntryRecord, course.name, "0");
+      user.quests().SetQuestEx(constants::kDojangEntryRecord, course.name, "0");
     }
-    user.SetQuestEx(constants::kDojangEntryRecord, "date",
-                    std::to_string(today));
+    user.quests().SetQuestEx(constants::kDojangEntryRecord, "date",
+                             std::to_string(today));
   }
-  user.SetQuestEx(constants::kDojangEntryRecord, Course(mode).name,
-                  std::to_string(EntriesToday(user, mode, today) + 1));
+  user.quests().SetQuestEx(constants::kDojangEntryRecord, Course(mode).name,
+                           std::to_string(EntriesToday(user, mode, today) + 1));
 }
 
 void GrantDojangBelts(user::User& user, const int32_t cleared) {
@@ -85,8 +88,8 @@ void GrantDojangBelts(user::User& user, const int32_t cleared) {
                      constants::kDojangBeltInterval);
   const int32_t milestone = cleared - cleared % constants::kDojangBeltInterval;
   if (milestone > earned) {
-    user.SetQuestEx(constants::kDojangEntryRecord, "beltEarned",
-                    std::to_string(milestone));
+    user.quests().SetQuestEx(constants::kDojangEntryRecord, "beltEarned",
+                             std::to_string(milestone));
   }
   const int32_t granted = EntryValue(user, "belt");
   for (size_t i = 0; i < constants::kDojangBelts.size(); ++i) {
@@ -97,14 +100,14 @@ void GrantDojangBelts(user::User& user, const int32_t cleared) {
     }
     const user::ItemDelta belt{.item_id = constants::kDojangBelts[i],
                                .count = 1};
-    if (user.ExchangeItems(std::span(&belt, 1), 0, false)) {
+    if (user.inventory().ExchangeItems(std::span(&belt, 1), 0, false)) {
       user.socket().SendPacket(net::packets::wvs_context::ScriptProgressMessage(
           "Make room in your Equip inventory. Your Dojo belt will be kept for "
           "your next run."));
       return;
     }
-    user.SetQuestEx(constants::kDojangEntryRecord, "belt",
-                    std::to_string(stage));
+    user.quests().SetQuestEx(constants::kDojangEntryRecord, "belt",
+                             std::to_string(stage));
   }
 }
 
@@ -120,7 +123,7 @@ std::optional<std::string_view> GatherDojangParty(const user::User& leader,
       (!tester && field->field_id() != constants::kDojangHall)) {
     return "Talk to So Gong in the Mu Lung Dojo Hall to enter.";
   }
-  const auto& party = leader.party_members();
+  const auto& party = leader.party().party_members();
   if (party.party_id != 0 && party.leader_id != leader.character_id()) {
     return "Only the party leader can enter the party.";
   }
@@ -136,7 +139,7 @@ std::optional<std::string_view> GatherDojangParty(const user::User& leader,
       }
       user::User* member = field->user_pool().Find(id);
       if (member == nullptr ||
-          member->party_members().party_id != party.party_id ||
+          member->party().party_members().party_id != party.party_id ||
           size == members.size()) {
         return "Every party member must be together in this hall and channel.";
       }
@@ -179,20 +182,21 @@ struct DojangParticipant {
 void SaveHardResult(user::User& user, const DojangParticipant& member,
                     const bool cleared) {
   const int32_t score = member.time_points + member.bonus_points;
-  user.SetQuestEx(constants::kDojangHardResultRecord, "time",
-                  std::to_string(member.time_points));
-  user.SetQuestEx(constants::kDojangHardResultRecord, "bonus",
-                  std::to_string(member.bonus_points));
-  user.SetQuestEx(constants::kDojangHardResultRecord, "stage",
-                  std::to_string(member.cleared_stage));
-  user.SetQuestRecord(constants::kDojangHardScoreRecord, std::to_string(score));
+  user.quests().SetQuestEx(constants::kDojangHardResultRecord, "time",
+                           std::to_string(member.time_points));
+  user.quests().SetQuestEx(constants::kDojangHardResultRecord, "bonus",
+                           std::to_string(member.bonus_points));
+  user.quests().SetQuestEx(constants::kDojangHardResultRecord, "stage",
+                           std::to_string(member.cleared_stage));
+  user.quests().SetQuestRecord(constants::kDojangHardScoreRecord,
+                               std::to_string(score));
   const auto grade =
       std::ranges::upper_bound(constants::kDojangHardGradeThresholds, score) -
       constants::kDojangHardGradeThresholds.begin() - 1;
   for (size_t i = 0; i < constants::kDojangHardGrades.size(); ++i) {
-    user.SetQuestEx(constants::kDojangHardGradeRecord,
-                    constants::kDojangHardGrades[i],
-                    cleared && std::cmp_equal(i, grade) ? "1" : "");
+    user.quests().SetQuestEx(constants::kDojangHardGradeRecord,
+                             constants::kDojangHardGrades[i],
+                             cleared && std::cmp_equal(i, grade) ? "1" : "");
   }
 }
 
@@ -259,8 +263,8 @@ class DojangRun final : public FieldInstanceOwner {
     if (phase_ == DojangFloorPhase::kEntering) {
       StartFloor(instance, now);
     }
-    user.SetQuestRecord(constants::kDojangElapsedRecord,
-                        std::to_string(RunSeconds(now)));
+    user.quests().SetQuestRecord(constants::kDojangElapsedRecord,
+                                 std::to_string(RunSeconds(now)));
     user.socket().SendPacket(
         net::packets::field::Clock(ClockSecondsLeft(instance, now)));
     user.socket().SendPacket(DojangBambooUsed(bamboo_used_));
@@ -317,7 +321,8 @@ class DojangRun final : public FieldInstanceOwner {
     const int64_t cleared_at = util::NowUnixMillis();
     for (user::User* user : field->user_pool().users()) {
       if (!final) {
-        user->SetQuestRecord(constants::kDojangElapsedRecord, clock_base);
+        user->quests().SetQuestRecord(constants::kDojangElapsedRecord,
+                                      clock_base);
       }
       DojangParticipant* member = Member(user->character_id());
       if (member == nullptr || user->dead() || !instance.IsMember(member->id)) {
@@ -337,7 +342,7 @@ class DojangRun final : public FieldInstanceOwner {
               *user, static_cast<uint32_t>(run_seconds), cleared_at);
         }
       } else if (final) {
-        user->SetQuestRecord(constants::kDojangNormalClearRecord, "1");
+        user->quests().SetQuestRecord(constants::kDojangNormalClearRecord, "1");
       }
     }
     util::LogInfo("[Dojang] instance {} cleared stage {} in {} seconds",

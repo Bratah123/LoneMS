@@ -15,6 +15,8 @@
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
 #include "server/channel/mini_room.h"
+#include "user/inventory/user_inventory.h"
+#include "user/social/user_mini_room.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -57,7 +59,7 @@ DecodeItemChecks(net::InPacket& packet,
 
 void OnCreate(user::User& user, MiniRoomPool& rooms, net::InPacket& packet,
               const std::chrono::steady_clock::time_point now) {
-  if (!user.TryMiniRoomRequest(now)) {
+  if (!user.mini_room().TryMiniRoomRequest(now)) {
     return;
   }
   const auto type = static_cast<MiniRoomType>(packet.Decode1());
@@ -107,7 +109,7 @@ void OnCreate(user::User& user, MiniRoomPool& rooms, net::InPacket& packet,
 
 void OnEnter(user::User& user, MiniRoomPool& rooms, net::InPacket& packet,
              const std::chrono::steady_clock::time_point now) {
-  if (!user.TryMiniRoomRequest(now)) {
+  if (!user.mini_room().TryMiniRoomRequest(now)) {
     return;
   }
   const uint32_t sn = packet.Decode4();
@@ -214,7 +216,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMiniRoom) {
       request.count = static_cast<int16_t>(packet.Decode2());
       request.slot = packet.Decode1();
       if (packet.failed()) {
-        client.ApplyInventoryChange({}, true);
+        client.inventory().ApplyInventoryChange({}, true);
         return;
       }
       rooms.OnTradePutItem(client, request, now);

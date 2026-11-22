@@ -27,6 +27,11 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "net/packets/user/user_packet.h"
+#include "user/combat/user_combat.h"
+#include "user/combat/user_skills.h"
+#include "user/social/user_party.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -125,7 +130,8 @@ constexpr ZeroAura kDivineSpeedAura{
 // The caster's own aura entry, nullptr for none or a member copy
 [[nodiscard]] const stat::TemporaryStatEntry* FindCasterAura(
     const user::User& user, const ZeroAura& aura) {
-  const stat::TemporaryStatEntry* entry = user.temporary_stats().Get(aura.stat);
+  const stat::TemporaryStatEntry* entry =
+      user.buffs().temporary_stats().Get(aura.stat);
   if (entry == nullptr || entry->reason != aura.skill_id ||
       entry->extra[kZeroAuraModeExtra] == kZeroAuraMember) {
     return nullptr;
@@ -162,7 +168,7 @@ void ApplyZeroAura(user::User& target, const ZeroAura& aura,
   for (const AuraStat& indie : aura.indie) {
     add(indie.stat, data.Get(indie.field));
   }
-  target.SetTemporaryStat(std::span(entries).first(count));
+  target.buffs().SetTemporaryStat(std::span(entries).first(count));
 }
 
 // A party member of the caster, alive, inside the caster's level rect
@@ -172,8 +178,8 @@ void ApplyZeroAura(user::User& target, const ZeroAura& aura,
   const stat::TemporaryStatEntry* entry = FindCasterAura(caster, aura);
   if (entry == nullptr || caster.dead() || member.dead() ||
       caster.field() != member.field() ||
-      !caster.party_members().FindSlot(member.character_id()) ||
-      !member.party_members().FindSlot(caster.character_id())) {
+      !caster.party().party_members().FindSlot(member.character_id()) ||
+      !member.party().party_members().FindSlot(caster.character_id())) {
     return false;
   }
   const user::FieldPosition& from = caster.position();
@@ -189,16 +195,18 @@ void SyncZeroAuraMembers(const user::User& caster, const ZeroAura& aura,
   const stat::TemporaryStatEntry* entry = FindCasterAura(caster, aura);
   const field::Field* field = caster.field();
   if (entry == nullptr || field == nullptr ||
-      caster.party_members().party_id == 0) {
+      caster.party().party_members().party_id == 0) {
     return;
   }
   const int32_t level = entry->value;
-  for (const uint32_t member_id : caster.party_members().character_ids) {
+  for (const uint32_t member_id :
+       caster.party().party_members().character_ids) {
     if (member_id == 0 || member_id == caster.character_id()) {
       continue;
     }
     user::User* member = field->user_pool().Find(member_id);
-    if (member == nullptr || member->temporary_stats().IsSet(aura.stat) ||
+    if (member == nullptr ||
+        member->buffs().temporary_stats().IsSet(aura.stat) ||
         !CanReceivePartySkill(aura.skill_id,
                               member->character_data().character_stat().job) ||
         !IsInZeroAura(caster, aura, skill, *member)) {
@@ -213,7 +221,7 @@ void SyncZeroAuraMembers(const user::User& caster, const ZeroAura& aura,
 void CheckZeroAuraCaster(user::User& member, const ZeroAura& aura,
                          const wz::SkillEntry& skill) {
   const stat::TemporaryStatEntry* entry =
-      member.temporary_stats().Get(aura.stat);
+      member.buffs().temporary_stats().Get(aura.stat);
   const field::Field* field = member.field();
   if (entry == nullptr || entry->reason != aura.skill_id ||
       entry->extra[kZeroAuraModeExtra] != kZeroAuraMember) {
@@ -224,7 +232,7 @@ void CheckZeroAuraCaster(user::User& member, const ZeroAura& aura,
                        : field->user_pool().Find(static_cast<uint32_t>(
                              entry->extra[kZeroAuraCasterIdExtra]));
   if (caster == nullptr || !IsInZeroAura(*caster, aura, skill, member)) {
-    member.ResetTemporaryStat(aura.skill_id);
+    member.buffs().ResetTemporaryStat(aura.skill_id);
   }
 }
 
@@ -243,10 +251,10 @@ void CastZeroAura(user::User& user, const ZeroAura& aura,
   const ZeroAura& other =
       aura.skill_id == kDivineForce ? kDivineSpeedAura : kDivineForceAura;
   if (FindCasterAura(user, other) != nullptr) {
-    user.ResetTemporaryStat(other.skill_id);
+    user.buffs().ResetTemporaryStat(other.skill_id);
   }
   ApplyZeroAura(user, aura, skill, level, kZeroAuraCaster, user.character_id());
-  std::ignore = user.SetSkillValue(
+  std::ignore = user.skills().SetSkillValue(
       skill.skill_id(), kZeroAuraSyncReadyValue,
       util::NowSteadyMillis() + kZeroAuraSyncInterval.count());
   SyncZeroAuraMembers(user, aura, skill);
@@ -254,19 +262,20 @@ void CastZeroAura(user::User& user, const ZeroAura& aura,
 
 void TickZeroAura(user::User& user, const ZeroAura& aura,
                   const wz::SkillEntry& skill) {
-  if (!user.temporary_stats().IsSet(aura.stat)) {
-    if (user.skill_values().Has(skill.skill_id())) {
-      user.ClearSkillValues(skill.skill_id());
+  if (!user.buffs().temporary_stats().IsSet(aura.stat)) {
+    if (user.skills().skill_values().Has(skill.skill_id())) {
+      user.skills().ClearSkillValues(skill.skill_id());
     }
     return;
   }
   const int64_t now_ms = util::NowSteadyMillis();
-  if (now_ms <
-      user.skill_values().Get(skill.skill_id(), kZeroAuraSyncReadyValue)) {
+  if (now_ms < user.skills().skill_values().Get(skill.skill_id(),
+                                                kZeroAuraSyncReadyValue)) {
     return;
   }
-  std::ignore = user.SetSkillValue(skill.skill_id(), kZeroAuraSyncReadyValue,
-                                   now_ms + kZeroAuraSyncInterval.count());
+  std::ignore =
+      user.skills().SetSkillValue(skill.skill_id(), kZeroAuraSyncReadyValue,
+                                  now_ms + kZeroAuraSyncInterval.count());
   SyncZeroAura(user, aura, skill);
 }
 
@@ -280,7 +289,7 @@ void EndZeroAuraCopies(const user::User& user, const ZeroAura& aura,
       entry->extra[kZeroAuraModeExtra] == kZeroAuraMember || field == nullptr) {
     return;
   }
-  for (const uint32_t member_id : user.party_members().character_ids) {
+  for (const uint32_t member_id : user.party().party_members().character_ids) {
     user::User* member = member_id == 0 || member_id == user.character_id()
                              ? nullptr
                              : field->user_pool().Find(member_id);
@@ -288,12 +297,12 @@ void EndZeroAuraCopies(const user::User& user, const ZeroAura& aura,
       continue;
     }
     const stat::TemporaryStatEntry* copy =
-        member->temporary_stats().Get(aura.stat);
+        member->buffs().temporary_stats().Get(aura.stat);
     if (copy != nullptr && copy->reason == aura.skill_id &&
         copy->extra[kZeroAuraModeExtra] == kZeroAuraMember &&
         static_cast<uint32_t>(copy->extra[kZeroAuraCasterIdExtra]) ==
             user.character_id()) {
-      member->ResetTemporaryStat(aura.skill_id);
+      member->buffs().ResetTemporaryStat(aura.skill_id);
     }
   }
 }
@@ -334,13 +343,13 @@ void AddDoubletimeStack(user::User& user, const int32_t attack_skill_id) {
     return;
   }
   const stat::TemporaryStatEntry* held =
-      user.temporary_stats().Get(temporary_stat);
+      user.buffs().temporary_stats().Get(temporary_stat);
   if (held != nullptr && held->reason != stack_skill_id) {
     held = nullptr;
   }
   if (held != nullptr &&
-      user.skill_values().Get(kDoubletime, kDoubletimeLastStackValue) ==
-          attack_skill_id) {
+      user.skills().skill_values().Get(
+          kDoubletime, kDoubletimeLastStackValue) == attack_skill_id) {
     return;
   }
   const int32_t stacks =
@@ -348,39 +357,40 @@ void AddDoubletimeStack(user::User& user, const int32_t attack_skill_id) {
   const stat::TemporaryStatEntry entry =
       MakeSkillTemporaryStat(temporary_stat, stacks, *stack_skill, stacks,
                              stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&entry, 1));
+  user.buffs().SetTemporaryStat(std::span(&entry, 1));
   const int64_t last_stack = attack_skill_id;
-  std::ignore =
-      user.SetSkillValue(kDoubletime, kDoubletimeLastStackValue, last_stack);
+  std::ignore = user.skills().SetSkillValue(
+      kDoubletime, kDoubletimeLastStackValue, last_stack);
 }
 
 // Every running Zero attack cooltime loses x ms, at most once per cooltime ms
 void CutZeroAttackCooltimes(user::User& user, const wz::SkillLevelData& data) {
   const int64_t now_ms = util::NowSteadyMillis();
   const int64_t last =
-      user.skill_values().Get(kDoubletime, kDoubletimeLastCutValue);
+      user.skills().skill_values().Get(kDoubletime, kDoubletimeLastCutValue);
   if (data.x() <= 0 || (last != 0 && now_ms - last < data.cooltime())) {
     return;
   }
   std::ignore =
-      user.SetSkillValue(kDoubletime, kDoubletimeLastCutValue, now_ms);
+      user.skills().SetSkillValue(kDoubletime, kDoubletimeLastCutValue, now_ms);
   const std::chrono::steady_clock::time_point now =
       std::chrono::steady_clock::now();
   for (const wz::SkillEntry& entry : ZeroSkillEntries()) {
     const int32_t skill_id = entry.skill_id();
     if (!entry.Has(SkillField::kDamage) ||
-        !user.IsSkillCoolingDown(skill_id, now)) {
+        !user.skills().IsSkillCoolingDown(skill_id, now)) {
       continue;
     }
     const int64_t left = std::chrono::duration_cast<std::chrono::milliseconds>(
-                             user.SkillCooltimeLeft(skill_id, now))
+                             user.skills().SkillCooltimeLeft(skill_id, now))
                              .count();
     const int64_t cut = std::max<int64_t>(left - data.x(), 0);
     const int64_t seconds =
         (cut + util::kMillisPerSecond - 1) / util::kMillisPerSecond;
     if (seconds <
         (left + util::kMillisPerSecond - 1) / util::kMillisPerSecond) {
-      user.SetSkillCooltime(skill_id, static_cast<int32_t>(seconds), now);
+      user.skills().SetSkillCooltime(skill_id, static_cast<int32_t>(seconds),
+                                     now);
     }
   }
 }
@@ -429,16 +439,16 @@ void PulseTimeDistortion(field::Field& field, user::User& owner,
     }
   };
   cure(owner);
-  if (owner.party_members().party_id == 0) {
+  if (owner.party().party_members().party_id == 0) {
     return;
   }
-  for (const uint32_t member_id : owner.party_members().character_ids) {
+  for (const uint32_t member_id : owner.party().party_members().character_ids) {
     if (member_id == 0 || member_id == owner.character_id()) {
       continue;
     }
     if (user::User* member = field.user_pool().Find(member_id);
         member != nullptr &&
-        member->party_members().FindSlot(owner.character_id())) {
+        member->party().party_members().FindSlot(owner.character_id())) {
       cure(*member);
     }
   }
@@ -487,7 +497,7 @@ LONEMS_SKILL_HANDLER(SkillId::kZeroJrBurstJump) {}
 // DoActiveSkill 0x154B2B0 runs it as TryRegisterTeleport, the move follows
 LONEMS_SKILL_HANDLER(SkillId::kZeroJrBurstLeap) {}
 
-// IndieStatR x for time, which User::ApplyPartySkill copies to the members
+// IndieStatR x for time, which UserSkills::ApplyPartySkill gives the members
 LONEMS_SKILL_BUFF(SkillId::kZeroJrRhinneProtection,
                   {CharacterTemporaryStat::kIndieStatR, wz::SkillField::kX})
 
@@ -513,7 +523,7 @@ LONEMS_SKILL_HANDLER(SkillId::kZeroJrTimeHolding) {
   const stat::TemporaryStatEntry guard = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kNotDamaged, kNotDamagedActive, skill, level,
       stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&guard, 1));
+  user.buffs().SetTemporaryStat(std::span(&guard, 1));
   const std::chrono::steady_clock::time_point now =
       std::chrono::steady_clock::now();
   size_t reset = 0;
@@ -522,10 +532,10 @@ LONEMS_SKILL_HANDLER(SkillId::kZeroJrTimeHolding) {
     if (skill_id == kTimeHolding ||
         skill_id == SkillIdValue(SkillId::kZeroJrDualCombat282) ||
         skill_id == SkillIdValue(SkillId::kZeroJrDualCombat1270) ||
-        !user.IsSkillCoolingDown(skill_id, now)) {
+        !user.skills().IsSkillCoolingDown(skill_id, now)) {
       continue;
     }
-    user.SetSkillCooltime(skill_id, 0, now);
+    user.skills().SetSkillCooltime(skill_id, 0, now);
     ++reset;
   }
   util::LogDebug("[Skill] {} Time Holding reset {} Zero cooltimes",
@@ -541,26 +551,26 @@ LONEMS_SKILL_HANDLER(SkillId::kZeroJrRewind) {
                              kReviveOnceActive, skill, level, now);
   HoldUntilToggledOff(entry, now);
   entry.caster_only = true;
-  user.SetTemporaryStat(std::span(&entry, 1));
+  user.buffs().SetTemporaryStat(std::span(&entry, 1));
 }
 
 // Its text: a KO uses the buff up instead and restores x percent of max HP
 LONEMS_SKILL_EVENT(SkillId::kZeroJrRewind, SkillEvent::kHit) {
   if (!event.hit.lethal || event.hit.prevented ||
-      user.temporary_stats().GetReason(CharacterTemporaryStat::kReviveOnce) !=
-          kRewind) {
+      user.buffs().temporary_stats().GetReason(
+          CharacterTemporaryStat::kReviveOnce) != kRewind) {
     return;
   }
   event.hit.prevented = true;
-  user.ResetTemporaryStat(kRewind);
+  user.buffs().ResetTemporaryStat(kRewind);
   const int32_t percent = level > 0 && skill.GetLevelData(level).x() > 0
                               ? skill.GetLevelData(level).x()
                               : user::kReviveFullHpPercent;
   const int64_t target = std::max<int64_t>(
-      int64_t{user.basic_stat().mhp} * percent / util::kPercent32, 1);
+      int64_t{user.stat().basic_stat().mhp} * percent / util::kPercent32, 1);
   const int32_t hp = user.character_data().character_stat().hp;
   if (target > hp) {
-    user.IncHp(static_cast<int32_t>(target - hp));
+    user.stat().IncHp(static_cast<int32_t>(target - hp));
   }
   user.socket().SendPacket(
       net::packets::user::UserEffectLocalSkillSpecial(kRewind));
@@ -595,10 +605,10 @@ LONEMS_SKILL_HANDLER(SkillId::kZeroJrTimeDistortion) {
     return;
   }
   const field::AffectedArea copy = *area;
-  std::ignore =
-      user.SetSkillValue(skill.skill_id(), kTimeDistortionAreaValue, copy.id);
-  std::ignore =
-      user.SetSkillValue(skill.skill_id(), kTimeDistortionPulseValue, 1);
+  std::ignore = user.skills().SetSkillValue(skill.skill_id(),
+                                            kTimeDistortionAreaValue, copy.id);
+  std::ignore = user.skills().SetSkillValue(skill.skill_id(),
+                                            kTimeDistortionPulseValue, 1);
   PulseTimeDistortion(*field, user, copy, skill.GetLevelData(level), now);
 }
 
@@ -613,10 +623,10 @@ LONEMS_AFFECTED_AREA_TICK(SkillId::kZeroJrTimeDistortion) {
     return;
   }
   const bool same_area =
-      owner->skill_values().Get(kTimeDistortion, kTimeDistortionAreaValue) ==
-      area.id;
+      owner->skills().skill_values().Get(kTimeDistortion,
+                                         kTimeDistortionAreaValue) == area.id;
   const int64_t pulses = same_area
-                             ? owner->skill_values().Get(
+                             ? owner->skills().skill_values().Get(
                                    kTimeDistortion, kTimeDistortionPulseValue)
                              : 0;
   const std::chrono::steady_clock::duration due =
@@ -624,10 +634,10 @@ LONEMS_AFFECTED_AREA_TICK(SkillId::kZeroJrTimeDistortion) {
   if (now - area.created < due) {
     return;
   }
-  std::ignore =
-      owner->SetSkillValue(kTimeDistortion, kTimeDistortionAreaValue, area.id);
-  std::ignore = owner->SetSkillValue(kTimeDistortion, kTimeDistortionPulseValue,
-                                     pulses + 1);
+  std::ignore = owner->skills().SetSkillValue(
+      kTimeDistortion, kTimeDistortionAreaValue, area.id);
+  std::ignore = owner->skills().SetSkillValue(
+      kTimeDistortion, kTimeDistortionPulseValue, pulses + 1);
   PulseTimeDistortion(field, *owner, area, data, now);
 }
 

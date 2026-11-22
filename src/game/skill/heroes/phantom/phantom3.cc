@@ -17,6 +17,8 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -40,23 +42,23 @@ LONEMS_SKILL_HANDLER(SkillId::kPhantom3FinalFeint) {
   stat::TemporaryStatEntry revive = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kReviveOnce, level, skill, level, now);
   HoldUntilToggledOff(revive, now);
-  user.SetTemporaryStat(std::span(&revive, 1));
+  user.buffs().SetTemporaryStat(std::span(&revive, 1));
 }
 
 // Its text: a KO revives with x% of max HP, invincible for y s
 LONEMS_SKILL_EVENT(SkillId::kPhantom3FinalFeint, SkillEvent::kHit) {
   if (!event.hit.lethal || event.hit.prevented || level <= 0 ||
-      user.temporary_stats().GetReason(CharacterTemporaryStat::kReviveOnce) !=
-          skill.skill_id()) {
+      user.buffs().temporary_stats().GetReason(
+          CharacterTemporaryStat::kReviveOnce) != skill.skill_id()) {
     return;
   }
   event.hit.prevented = true;
   const wz::SkillLevelData data = skill.GetLevelData(level);
-  user.ResetTemporaryStat(skill.skill_id());
-  const int64_t max_hp = user.basic_stat().mhp;
+  user.buffs().ResetTemporaryStat(skill.skill_id());
+  const int64_t max_hp = user.stat().basic_stat().mhp;
   const auto hp = static_cast<int32_t>(
       std::max<int64_t>(max_hp * data.x() / util::kPercent, 1));
-  user.IncHp(hp - user.character_data().character_stat().hp);
+  user.stat().IncHp(hp - user.character_data().character_stat().hp);
   const stat::TemporaryStatClock::time_point now =
       stat::TemporaryStatClock::now();
   stat::TemporaryStatEntry guard =
@@ -64,7 +66,7 @@ LONEMS_SKILL_EVENT(SkillId::kPhantom3FinalFeint, SkillEvent::kHit) {
                              kNotDamagedActive, skill, level, now);
   guard.duration_ms = data.y() * util::kMillisPerSecond32;
   guard.expire = now + std::chrono::milliseconds(guard.duration_ms);
-  user.SetTemporaryStat(std::span(&guard, 1));
+  user.buffs().SetTemporaryStat(std::span(&guard, 1));
   util::LogInfo("[Skill] {} Final Feint saved a lethal hit of {}",
                 user.character_id(), event.hit.damage);
 }
@@ -92,7 +94,7 @@ LONEMS_SKILL_HANDLER(SkillId::kPhantom3BadLuckWard) {
       MakeSkillTemporaryStat(CharacterTemporaryStat::kAsrR,
                              data.y() + resistance, skill, level, now),
   };
-  user.SetTemporaryStat(entries);
+  user.buffs().SetTemporaryStat(entries);
 }
 
 LONEMS_SKILL_BUFF(SkillId::kPhantom3ClairDeLune,

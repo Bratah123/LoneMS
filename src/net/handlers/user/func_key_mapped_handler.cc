@@ -13,6 +13,7 @@
 #include "user/key_mapped/func_key_mapped_man.h"
 #include "user/key_mapped/macro_sys_man.h"
 #include "user/key_mapped/quickslot_key_mapped_man.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/item_info.h"
@@ -32,7 +33,7 @@ struct FuncKeyChange {
 [[nodiscard]] bool IsValidPetConsumeItem(const int32_t item_id) {
   return item_id == 0 ||
          (item_id / kItemTypeDivisor ==
-              static_cast<int32_t>(game::inventory::InventoryType::kConsume) &&
+              std::to_underlying(game::inventory::InventoryType::kConsume) &&
           wz::ItemInfo::Get().GetItem(item_id) != nullptr);
 }
 
@@ -63,8 +64,9 @@ void OnFuncKeyMappedChanged(user::User& client, net::InPacket& packet) {
   // SaveFuncKeyMap 0x8BAE50 writes into layout[GetBeastTamerAnimalMode]
   const std::optional<size_t> layout =
       game::job::IsBeastTamerJob(client.character_data().character_stat().job)
-          ? std::optional<size_t>(std::to_underlying(
-                game::skill::GetBeastTamerMode(client.temporary_stats())))
+          ? std::optional<size_t>(
+                std::to_underlying(game::skill::GetBeastTamerMode(
+                    client.buffs().temporary_stats())))
           : std::nullopt;
   user::FuncKeyMappedMan& man = client.mutable_key_mapped().func_key_mapped_man;
   for (uint32_t index = 0; index < count; ++index) {
@@ -95,7 +97,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kFuncKeyMappedModified) {
   if (!client.mutable_key_mapped().func_key_mapped_man.SetPetConsumeItemId(
           type, item_id)) {
     util::LogWarn("[Channel] character {} sent func key mode {}",
-                  client.character_id(), static_cast<int32_t>(type));
+                  client.character_id(), std::to_underlying(type));
     return;
   }
   client.MarkDirty();

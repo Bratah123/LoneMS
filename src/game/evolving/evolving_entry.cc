@@ -12,6 +12,8 @@
 #include "net/packets/wvs_context/evolving_packet.h"
 #include "server/channel/channel_server.h"
 #include "server/channel/script_conversation.h"
+#include "user/inventory/user_evolving.h"
+#include "user/social/user_party.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -121,7 +123,7 @@ std::expected<field::PartyQuestAdmission, EntryFailure> CheckEntry(
     return std::unexpected(
         EntryFailure{.code = MessageCode::kEnterFailIsDead, .name = {}});
   }
-  const auto& party = leader.party_members();
+  const auto& party = leader.party().party_members();
   const bool has_other =
       std::ranges::any_of(party.character_ids, [&leader](const uint32_t id) {
         return id != 0 && id != leader.character_id();
@@ -150,7 +152,7 @@ std::expected<field::PartyQuestAdmission, EntryFailure> CheckEntry(
           EntryFailure{.code = MessageCode::kEnterFailMemberEnterField,
                        .name = std::string(MemberName(*member))});
     }
-    if (!SameParty(member->party_members(), party)) {
+    if (!SameParty(member->party().party_members(), party)) {
       return std::unexpected(EntryFailure{
           .code = MessageCode::kEnterFailMemberChange, .name = {}});
     }
@@ -204,7 +206,7 @@ void EvolvingEntry::TryEnter(user::User& user, const uint32_t character_id,
                      true);
     return;
   }
-  const auto& party = user.party_members();
+  const auto& party = user.party().party_members();
   if (std::ranges::any_of(entries_, [&](const Invitation& entry) {
         return entry.Has(character_id) ||
                (party.party_id != 0 && party.party_id == entry.party.party_id);
@@ -314,7 +316,7 @@ void EvolvingEntry::OnFieldChanged(const user::User& user) {
 void EvolvingEntry::OnPartyChanged(const user::User& user) {
   if (std::ranges::any_of(entries_, [&](const Invitation& entry) {
         return entry.Has(user.character_id()) &&
-               !SameParty(user.party_members(), entry.party);
+               !SameParty(user.party().party_members(), entry.party);
       })) {
     OnLeave(user.character_id());
   }
@@ -329,7 +331,7 @@ void EvolvingEntry::Finish(const Invitation& entry) {
   const bool party_mode = std::ranges::any_of(
       entry.party.character_ids,
       [&](const uint32_t id) { return id != 0 && id != entry.leader_id; });
-  if (!SameParty(leader->party_members(), entry.party)) {
+  if (!SameParty(leader->party().party_members(), entry.party)) {
     Close(entry, nullptr);
     SendEntryFailure(*leader,
                      {.code = MessageCode::kEnterFailMemberChange, .name = {}},
@@ -346,7 +348,9 @@ void EvolvingEntry::Finish(const Invitation& entry) {
   const server::PreparedPartyQuestEntry prepared{
       .options = entry.circuit,
       .mob_level = leader->character_data().character_stat().level,
-      .consume = [&] { return leader->ConsumeCircuitCores(entry.circuit); }};
+      .consume = [&] {
+        return leader->evolving().ConsumeCircuitCores(entry.circuit);
+      }};
   if (!server::StartEvent(server_, *leader, kEvolvingSystemEvent, std::nullopt,
                           true,
                           {.stage = std::nullopt, .prepared = &prepared})) {

@@ -15,6 +15,7 @@
 #include "game/skill/skill_handler.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "util/time.h"
@@ -179,12 +180,12 @@ void ApplyEpicAdventure(user::User& user, const wz::SkillEntry& skill,
 
 void CureMobDiseases(user::User& user) {
   while (true) {
-    const auto entries = user.temporary_stats().entries();
+    const auto entries = user.buffs().temporary_stats().entries();
     const auto disease = std::ranges::find_if(entries, mob::IsMobDiseaseEntry);
     if (disease == entries.end()) {
       return;
     }
-    user.ResetTemporaryStat(disease->reason);
+    user.buffs().ResetTemporaryStat(disease->reason);
   }
 }
 
@@ -202,12 +203,12 @@ void FillPowerTransferGauge(user::User& user,
   stat::TemporaryStatEntry next = gauge;
   next.value = util::ClampToInt32(pool);
   next.caster_only = true;
-  user.SetTemporaryStat(std::span(&next, 1));
+  user.buffs().SetTemporaryStat(std::span(&next, 1));
 }
 
 void DrainPowerTransferGauge(user::User& user, const int32_t skill_id,
                              const int32_t absorbed) {
-  const stat::TemporaryStats& temporary = user.temporary_stats();
+  const stat::TemporaryStats& temporary = user.buffs().temporary_stats();
   if (absorbed <= 0 ||
       temporary.GetReason(stat::CharacterTemporaryStat::kPowerTransferGauge) !=
           skill_id) {
@@ -216,12 +217,12 @@ void DrainPowerTransferGauge(user::User& user, const int32_t skill_id,
   const stat::TemporaryStatEntry* gauge =
       temporary.Get(stat::CharacterTemporaryStat::kPowerTransferGauge);
   if (gauge == nullptr || gauge->value <= absorbed) {
-    user.ResetTemporaryStat(skill_id);
+    user.buffs().ResetTemporaryStat(skill_id);
     return;
   }
   stat::TemporaryStatEntry next = *gauge;
   next.value -= absorbed;
-  user.SetTemporaryStat(std::span(&next, 1));
+  user.buffs().SetTemporaryStat(std::span(&next, 1));
 }
 
 }  // namespace lonems::game::skill

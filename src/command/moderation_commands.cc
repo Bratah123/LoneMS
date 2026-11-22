@@ -25,6 +25,7 @@
 #include "net/packets/wvs_context/anti_macro_packet.h"
 #include "server/channel/channel_server.h"
 #include "server/migration/account_sessions.h"
+#include "user/anti_macro/user_anti_macro.h"
 #include "user/user.h"
 #include "util/ascii.h"
 #include "util/log.h"
@@ -229,9 +230,9 @@ void TestWholeField(const CommandContext& context) {
     if (user == &admin || IsAdminCharacter(*user)) {
       continue;
     }
-    if (user->StartAntiMacro(AntiMacroType::kBombRequest, admin.character_id(),
-                             AntiMacroGate::kChecked,
-                             now) == AntiMacroStartResult::kStarted) {
+    if (user->anti_macro().StartAntiMacro(
+            AntiMacroType::kBombRequest, admin.character_id(),
+            AntiMacroGate::kChecked, now) == AntiMacroStartResult::kStarted) {
       ++tested;
     }
   }
@@ -244,7 +245,7 @@ void ShowLieDetectorStatus(const CommandContext& context,
   const std::string& name =
       target.character_data().character_stat().character_name;
   const std::optional<game::anti_macro::AntiMacroQuestion>& question =
-      target.anti_macro().question();
+      target.anti_macro().test().question();
   if (question) {
     const auto left = std::chrono::duration_cast<std::chrono::seconds>(
         question->deadline - std::chrono::steady_clock::now());
@@ -271,9 +272,10 @@ void ShowLieDetectorStatus(const CommandContext& context,
 void RunLieDetector(const CommandContext& context) {
   const std::span<const std::string_view> args = context.args();
   if (args.size() == 1 && args[0] == "me") {
-    const AntiMacroStartResult result = context.user().StartAntiMacro(
-        AntiMacroType::kAutoRequest, 0, AntiMacroGate::kForced,
-        std::chrono::steady_clock::now());
+    const AntiMacroStartResult result =
+        context.user().anti_macro().StartAntiMacro(
+            AntiMacroType::kAutoRequest, 0, AntiMacroGate::kForced,
+            std::chrono::steady_clock::now());
     context.Reply("Lie Detector on yourself: {}.", AntiMacroStartText(result));
     return;
   }
@@ -300,7 +302,7 @@ void RunLieDetector(const CommandContext& context) {
     return;
   }
   if (args.size() == 2 && args[0] == "cancel") {
-    if (target->CancelAntiMacro()) {
+    if (target->anti_macro().CancelAntiMacro()) {
       context.Reply("Ended the test of {}.", name);
     } else {
       context.Reply("{} has no open test.", name);
@@ -311,7 +313,7 @@ void RunLieDetector(const CommandContext& context) {
     context.Reply("Usage: {}liedetector {}", kCommandPrefix, kLieDetectorUsage);
     return;
   }
-  const AntiMacroStartResult result = target->StartAntiMacro(
+  const AntiMacroStartResult result = target->anti_macro().StartAntiMacro(
       AntiMacroType::kAdminRequest, context.user().character_id(),
       AntiMacroGate::kForced, std::chrono::steady_clock::now());
   context.Reply("Lie Detector on {}: {}.", name, AntiMacroStartText(result));

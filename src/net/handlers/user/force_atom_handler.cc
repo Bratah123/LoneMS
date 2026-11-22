@@ -9,6 +9,7 @@
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
+#include "user/combat/user_force_atom.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -61,8 +62,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserForceAtomCollision) {
                   client.character_id(), count, packet.remaining());
     return;
   }
-  client.OnForceAtomCollision(std::span(collisions).first(count),
-                              std::chrono::steady_clock::now());
+  client.force_atom().OnForceAtomCollision(std::span(collisions).first(count),
+                                           std::chrono::steady_clock::now());
 }
 
 }  // namespace lonems::server

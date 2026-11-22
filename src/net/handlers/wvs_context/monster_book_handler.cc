@@ -11,6 +11,7 @@
 #include "net/packets/wvs_context/monster_book_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "server/channel/channel_server.h"
+#include "user/inventory/user_monster_book.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -26,7 +27,8 @@ LONEMS_PACKET_HANDLER(ChannelServer,
                    client.character_id());
     return;
   }
-  client.SelectMonsterBookSet(set_id, std::chrono::steady_clock::now());
+  client.monster_book().SelectMonsterBookSet(set_id,
+                                             std::chrono::steady_clock::now());
 }
 
 // CWvsContext::SendMonsterBookTutorialShown 0x16D85F0
@@ -38,7 +40,7 @@ LONEMS_PACKET_HANDLER(ChannelServer,
                    client.character_id());
     return;
   }
-  client.OnMonsterBookTutorialShown(mode);
+  client.monster_book().OnMonsterBookTutorialShown(mode);
 }
 
 // CWvsContext::SendMonsterBookSetScoreSync 0x16D1BC0 sends the opcode alone
@@ -49,7 +51,7 @@ LONEMS_PACKET_HANDLER(ChannelServer,
                    client.character_id());
     return;
   }
-  client.SyncMonsterBook(std::chrono::steady_clock::now());
+  client.monster_book().SyncMonsterBook(std::chrono::steady_clock::now());
 }
 
 // MonsterBookUI::SendMobInfoRequest 0x1110BC0, exclusive: LP 139 on every path
@@ -61,7 +63,8 @@ LONEMS_PACKET_HANDLER(ChannelServer,
       server.field_manager().rewards();
   std::span<const game::reward::RewardEntry> entries;
   if (!packet.failed() && rewards != nullptr &&
-      client.TakeMonsterBookMobInfoRequest(std::chrono::steady_clock::now())) {
+      client.monster_book().TakeMonsterBookMobInfoRequest(
+          std::chrono::steady_clock::now())) {
     entries = game::monster_book::GetCardRewards(*rewards, item_id);
   }
   client.socket().SendPacket(

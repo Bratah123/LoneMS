@@ -19,6 +19,8 @@
 #include "game/skill/skill_level.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/skill_info.h"
@@ -670,7 +672,7 @@ SkillEvent SkillEventHookEvent(const uint16_t hook) {
 
 void RunSkillEvents(user::User& user, const SkillEvent event,
                     SkillEventData& data) {
-  RunSkillEvents(user, event, data, user.skill_events().Get(event));
+  RunSkillEvents(user, event, data, user.skills().skill_events().Get(event));
 }
 
 void RunSkillEvents(user::User& user, const SkillEvent event,
@@ -697,7 +699,7 @@ void RunSkillEvents(user::User& user, const SkillEvent event,
                                  entry.skill_id != data.subject_skill_id)) {
       continue;
     }
-    const int32_t level = user.GetLearnedSkill(entry.skill_id).level;
+    const int32_t level = user.skills().GetLearnedSkill(entry.skill_id).level;
     entry.hook(user, *entry.skill, level, data);
     if ((event == SkillEvent::kHit && data.hit.prevented) ||
         (event == SkillEvent::kDiseaseIncoming &&
@@ -735,9 +737,10 @@ void TemporaryStatEndWatch::Fire(user::User& user,
                                  const TemporaryStatEndReason reason) const {
   FireReasonsEnded(user, reason);
   if (disease_count_ > 0 &&
-      std::cmp_less(std::ranges::count_if(user.temporary_stats().entries(),
-                                          mob::IsMobDiseaseEntry),
-                    disease_count_)) {
+      std::cmp_less(
+          std::ranges::count_if(user.buffs().temporary_stats().entries(),
+                                mob::IsMobDiseaseEntry),
+          disease_count_)) {
     SkillEventData data;
     RunSkillEvents(user, SkillEvent::kDiseaseEnded, data);
   }
@@ -763,7 +766,7 @@ void TemporaryStatEndWatch::FireReasonsEnded(
     size_t count = 0;
     for (const stat::TemporaryStatEntry& entry : captured.subspan(i)) {
       if (entry.reason == skill_id &&
-          !std::ranges::any_of(user.temporary_stats().entries(),
+          !std::ranges::any_of(user.buffs().temporary_stats().entries(),
                                [&entry](const stat::TemporaryStatEntry& held) {
                                  return held.stat == entry.stat &&
                                         held.reason == entry.reason;

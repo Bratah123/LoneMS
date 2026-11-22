@@ -27,6 +27,7 @@
 #include "script/script_engine.h"
 #include "script/script_message.h"
 #include "script/script_message_type.h"
+#include "user/script/user_conversation.h"
 #include "user/user.h"
 
 namespace lonems::script {
@@ -116,7 +117,8 @@ LONEMS_SCRIPT_METHOD(
   const game::field::Field* field = user.field();
   const game::npc::Npc* npc =
       field == nullptr ? nullptr
-                       : field->npc_pool().Find(user.selected_npc_object_id());
+                       : field->npc_pool().Find(
+                             user.conversation().selected_npc_object_id());
   return args.Return(npc != nullptr &&
                      npc->template_id() == self.speaker.template_id &&
                      std::abs(user.position().x - npc->x()) <= horizontal &&

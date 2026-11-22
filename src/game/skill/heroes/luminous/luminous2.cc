@@ -9,9 +9,12 @@
 #include "game/mob/mob_stat_flag.h"
 #include "game/skill/explorer/archer/archer.h"
 #include "game/skill/explorer/explorer.h"
+#include "game/skill/skill.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 
 namespace lonems::game::skill {
@@ -23,32 +26,32 @@ LONEMS_SKILL_EVENT(SkillId::kLuminous2PressureVoid,
       MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kKeyDownAreaMoving,
                              skill.GetLevelData(level).x(), skill, level, now);
   HoldUntilToggledOff(moving, now);
-  user.SetTemporaryStat(std::span(&moving, 1));
+  user.buffs().SetTemporaryStat(std::span(&moving, 1));
 }
 
 LONEMS_SKILL_EVENT(SkillId::kLuminous2PressureVoid, SkillEvent::kComboRequest) {
   if (event.combo_request.kind == ComboRequestKind::kClear) {
-    user.ResetTemporaryStat(skill.skill_id());
+    user.buffs().ResetTemporaryStat(skill.skill_id());
   }
 }
 
 LONEMS_SKILL_EVENT(SkillId::kLuminous2PressureVoid, SkillEvent::kFieldTick) {
-  const auto* moving = user.temporary_stats().Get(
+  const auto* moving = user.buffs().temporary_stats().Get(
       stat::CharacterTemporaryStat::kKeyDownAreaMoving);
   if (moving == nullptr || moving->reason != skill.skill_id()) {
     return;
   }
-  const auto& hold = user.keydown_hold();
+  const auto& hold = user.skills().keydown_hold();
   if (!hold || hold->skill_id != skill.skill_id() || hold->released ||
       user.dead() ||
       stat::TemporaryStatClock::now() - hold->last_request >
           constants::kKeydownHoldTimeout) {
-    user.ResetTemporaryStat(skill.skill_id());
+    user.buffs().ResetTemporaryStat(skill.skill_id());
   }
 }
 
 LONEMS_SKILL_EVENT(SkillId::kLuminous2PressureVoid, SkillEvent::kEnterField) {
-  user.ResetTemporaryStat(skill.skill_id());
+  user.buffs().ResetTemporaryStat(skill.skill_id());
 }
 
 LONEMS_SKILL_HANDLER(SkillId::kLuminous2MagicBooster) {

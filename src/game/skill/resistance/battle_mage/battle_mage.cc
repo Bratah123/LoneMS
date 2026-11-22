@@ -32,6 +32,11 @@
 #include "game/summoned/summoned.h"
 #include "game/summoned/summoned_handler.h"
 #include "net/packets/summoned/summoned_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/companion/user_summoned.h"
+#include "user/social/user_party.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "util/time.h"
@@ -131,7 +136,7 @@ void SetBMageAura(user::User& target, const wz::SkillEntry& skill,
   add(CharacterTemporaryStat::kIndieAsrR, data.indie_asr_r());
   add(CharacterTemporaryStat::kIndieDamR, data.indie_dam_r());
   add(CharacterTemporaryStat::kIndieBDR, boss_damage);
-  target.SetTemporaryStat(std::span(entries).first(count));
+  target.buffs().SetTemporaryStat(std::span(entries).first(count));
 }
 
 void LendBMageAura(user::User& member, const user::User& caster) {
@@ -166,7 +171,7 @@ void CheckBMageAuraCaster(user::User& member, const wz::SkillEntry& skill) {
       caster == nullptr ? nullptr : FindCasterAura(*caster, kBMageAuraSpec);
   if (aura == nullptr || aura->value != copy->value ||
       !IsInPartyAura(*caster, member, skill.GetLevelData(copy->value))) {
-    member.ResetTemporaryStat(skill.skill_id());
+    member.buffs().ResetTemporaryStat(skill.skill_id());
   }
 }
 
@@ -183,9 +188,10 @@ void SyncBMageAura(user::User& user, const wz::SkillEntry& skill) {
                                     const wz::SkillEntry& skill,
                                     const int32_t level) {
   const combat::ActiveSkillConsume consume = combat::CheckConsumeForActiveSkill(
-      user.character_data(), user.basic_stat(), user.secondary_stat(),
-      user.temporary_stats(), user.passive_skill_data(), skill.skill_id(),
-      level, combat::ConsumeContext{.now = stat::TemporaryStatClock::now()});
+      user.character_data(), user.stat().basic_stat(),
+      user.stat().secondary_stat(), user.buffs().temporary_stats(),
+      user.stat().passive_skill_data(), skill.skill_id(), level,
+      combat::ConsumeContext{.now = stat::TemporaryStatClock::now()});
   const int32_t cost =
       consume.ok() ? consume.mp : skill.GetLevelData(level).mp_con();
   if (consume.result == combat::ConsumeResult::kNoMp ||
@@ -193,7 +199,7 @@ void SyncBMageAura(user::User& user, const wz::SkillEntry& skill) {
     return false;
   }
   if (cost > 0) {
-    user.IncMp(-cost);
+    user.stat().IncMp(-cost);
   }
   return true;
 }
@@ -247,7 +253,8 @@ void DispelByBlueAura(user::User& caster, const int32_t aura_id) {
   if (field == nullptr) {
     return;
   }
-  for (const uint32_t member_id : caster.party_members().character_ids) {
+  for (const uint32_t member_id :
+       caster.party().party_members().character_ids) {
     user::User* member = member_id == 0 || member_id == caster.character_id()
                              ? nullptr
                              : field->user_pool().Find(member_id);
@@ -275,8 +282,8 @@ void DispelByBlueAura(user::User& caster, const int32_t aura_id) {
   if (skill.skill_id() != SkillIdValue(SkillId::kBMage3BlueAura)) {
     return 0;
   }
-  const stat::LearnedSkill dispel =
-      caster.GetLearnedSkill(SkillIdValue(SkillId::kBMage4BlueAuraDispelMagic));
+  const stat::LearnedSkill dispel = caster.skills().GetLearnedSkill(
+      SkillIdValue(SkillId::kBMage4BlueAuraDispelMagic));
   return dispel.learned() && dispel.data().time() > 0
              ? now_ms + MillisOfSeconds(dispel.data().time())
              : 0;
@@ -286,13 +293,14 @@ void RunBMageAuraEffect(user::User& caster, const wz::SkillEntry& skill,
                         const int32_t level, const int64_t now_ms) {
   const int32_t aura_id = skill.skill_id();
   const int64_t deadline =
-      caster.skill_values().Get(aura_id, kBMageAuraEffectValue);
+      caster.skills().skill_values().Get(aura_id, kBMageAuraEffectValue);
   if (deadline == 0) {
     // The slot is lost on a migration, and 32120062 may be learned mid-aura
     if (const int64_t next =
             GetAuraEffectDeadline(caster, skill, level, now_ms);
         next != 0) {
-      std::ignore = caster.SetSkillValue(aura_id, kBMageAuraEffectValue, next);
+      std::ignore =
+          caster.skills().SetSkillValue(aura_id, kBMageAuraEffectValue, next);
     }
     return;
   }
@@ -303,9 +311,9 @@ void RunBMageAuraEffect(user::User& caster, const wz::SkillEntry& skill,
     WeakenMobsInAura(caster, skill, level);
     return;
   }
-  std::ignore =
-      caster.SetSkillValue(aura_id, kBMageAuraEffectValue,
-                           GetAuraEffectDeadline(caster, skill, level, now_ms));
+  std::ignore = caster.skills().SetSkillValue(
+      aura_id, kBMageAuraEffectValue,
+      GetAuraEffectDeadline(caster, skill, level, now_ms));
   DispelByBlueAura(caster, aura_id);
 }
 
@@ -316,34 +324,35 @@ void RecoverByDrainingAura(user::User& user, const wz::SkillEntry& skill,
     return;
   }
   const int64_t now_ms = util::NowSteadyMillis();
-  const int64_t next =
-      user.skill_values().Get(skill.skill_id(), kDrainingRecoveryValue);
+  const int64_t next = user.skills().skill_values().Get(skill.skill_id(),
+                                                        kDrainingRecoveryValue);
   if (now_ms < next) {
     return;
   }
-  std::ignore = user.SetSkillValue(
+  std::ignore = user.skills().SetSkillValue(
       skill.skill_id(), kDrainingRecoveryValue,
       now_ms + constants::kDrainingAuraRecoveryInterval.count());
   const int32_t hp = skill.GetLevelData(level).hp();
   if (next != 0 && hp > 0 &&
-      user.character_data().character_stat().hp < user.basic_stat().mhp) {
-    user.IncHp(hp);
+      user.character_data().character_stat().hp <
+          user.stat().basic_stat().mhp) {
+    user.stat().IncHp(hp);
   }
 }
 
 // A learner of 32101009 keeps its heal slot, any other holder drops them all
 void ClearBMageAuraValues(user::User& user, const int32_t aura_id,
                           const int32_t level) {
-  if (!user.skill_values().Has(aura_id)) {
+  if (!user.skills().skill_values().Has(aura_id)) {
     return;
   }
   if (aura_id != SkillIdValue(SkillId::kBMage2DrainingAura) || level <= 0) {
-    user.ClearSkillValues(aura_id);
+    user.skills().ClearSkillValues(aura_id);
     return;
   }
   for (const size_t slot : {kBMageAuraTickValue, kBMageAuraEffectValue}) {
-    if (user.skill_values().Get(aura_id, slot) != 0) {
-      std::ignore = user.SetSkillValue(aura_id, slot, 0);
+    if (user.skills().skill_values().Get(aura_id, slot) != 0) {
+      std::ignore = user.skills().SetSkillValue(aura_id, slot, 0);
     }
   }
 }
@@ -355,20 +364,20 @@ void OnBMageAuraFieldTick(user::User& user, const wz::SkillEntry& skill,
     RecoverByDrainingAura(user, skill, level);
   }
   const stat::TemporaryStatEntry* aura =
-      user.temporary_stats().Get(CharacterTemporaryStat::kBMageAura);
+      user.buffs().temporary_stats().Get(CharacterTemporaryStat::kBMageAura);
   if (aura == nullptr || aura->reason != aura_id) {
     ClearBMageAuraValues(user, aura_id, level);
     return;
   }
   const int64_t now_ms = util::NowSteadyMillis();
-  if (now_ms < user.skill_values().Get(aura_id, kBMageAuraTickValue)) {
+  if (now_ms < user.skills().skill_values().Get(aura_id, kBMageAuraTickValue)) {
     return;
   }
   const bool member = aura->extra[kBMageAuraModeExtra] == kBMageAuraMember;
   const int32_t aura_level = aura->value;
-  std::ignore =
-      user.SetSkillValue(aura_id, kBMageAuraTickValue,
-                         now_ms + constants::kBMageAuraSyncInterval.count());
+  std::ignore = user.skills().SetSkillValue(
+      aura_id, kBMageAuraTickValue,
+      now_ms + constants::kBMageAuraSyncInterval.count());
   if (member) {
     CheckBMageAuraCaster(user, skill);
     return;
@@ -377,7 +386,7 @@ void OnBMageAuraFieldTick(user::User& user, const wz::SkillEntry& skill,
     return;
   }
   if (!DrainBMageAuraMp(user, skill, aura_level)) {
-    user.ResetTemporaryStat(aura_id);
+    user.buffs().ResetTemporaryStat(aura_id);
     return;
   }
   SyncBMageAuraMembers(user, skill);
@@ -388,7 +397,7 @@ void OnBMageAuraFieldTick(user::User& user, const wz::SkillEntry& skill,
 void OnBMageAuraEnterField(user::User& user, const wz::SkillEntry& skill,
                            int32_t, SkillEventData&) {
   const stat::TemporaryStatEntry* aura =
-      user.temporary_stats().Get(CharacterTemporaryStat::kBMageAura);
+      user.buffs().temporary_stats().Get(CharacterTemporaryStat::kBMageAura);
   if (aura != nullptr && aura->reason == skill.skill_id()) {
     SyncBMageAura(user, skill);
   }
@@ -409,7 +418,7 @@ void OnBMageAuraEnded(user::User& user, const wz::SkillEntry& skill, int32_t,
 
 [[nodiscard]] int32_t GetUpgradedDeathSkill(const user::User& user) {
   for (const SkillId death : kBMageDeathSkills) {
-    if (user.GetLearnedSkill(SkillIdValue(death)).learned()) {
+    if (user.skills().GetLearnedSkill(SkillIdValue(death)).learned()) {
       return SkillIdValue(death);
     }
   }
@@ -420,7 +429,7 @@ void OnBMageAuraEnded(user::User& user, const wz::SkillEntry& skill, int32_t,
     const user::User& user) {
   for (const SkillId death : kBMageDeathSkills) {
     if (const summoned::Summoned* summoned =
-            user.FindSummoned(SkillIdValue(death));
+            user.summoned().FindSummoned(SkillIdValue(death));
         summoned != nullptr) {
       return summoned;
     }
@@ -436,16 +445,16 @@ void SetDeathSouls(user::User& user, const wz::SkillEntry& skill,
   stat::TemporaryStatEntry entry = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kBMageDeath, souls, skill, level, now);
   HoldUntilToggledOff(entry, now);
-  user.SetTemporaryStat(std::span(&entry, 1));
+  user.buffs().SetTemporaryStat(std::span(&entry, 1));
 }
 
 void ClearDeathState(user::User& user, const int32_t death_skill_id) {
-  if (user.temporary_stats().GetReason(CharacterTemporaryStat::kBMageDeath) ==
-      death_skill_id) {
-    user.ResetTemporaryStat(death_skill_id);
+  if (user.buffs().temporary_stats().GetReason(
+          CharacterTemporaryStat::kBMageDeath) == death_skill_id) {
+    user.buffs().ResetTemporaryStat(death_skill_id);
   }
-  if (user.skill_values().Has(kDeathStateSkill)) {
-    user.ClearSkillValues(kDeathStateSkill);
+  if (user.skills().skill_values().Has(kDeathStateSkill)) {
+    user.skills().ClearSkillValues(kDeathStateSkill);
   }
 }
 
@@ -475,7 +484,7 @@ summoned::SummonedCast DeathCast(user::User& user, const wz::SkillEntry& skill,
 
 void DeathCastHandler(user::User& user, const wz::SkillEntry& skill,
                       const int32_t level, const SkillUseRequest&) {
-  if (user.FindSummoned(skill.skill_id()) == nullptr) {
+  if (user.summoned().FindSummoned(skill.skill_id()) == nullptr) {
     return;
   }
   SetDeathSouls(user, skill, level, 0);
@@ -485,11 +494,11 @@ void DeathCastHandler(user::User& user, const wz::SkillEntry& skill,
 [[nodiscard]] int32_t GetDeathSoulThreshold(const user::User& user,
                                             const summoned::Summoned& death,
                                             const wz::SkillEntry& skill) {
-  const stat::TemporaryStats& temporary = user.temporary_stats();
+  const stat::TemporaryStats& temporary = user.buffs().temporary_stats();
   if (temporary.GetReason(CharacterTemporaryStat::kAttackCountX) ==
       SkillIdValue(SkillId::kBMage4BattleMaster)) {
-    const stat::LearnedSkill master =
-        user.GetLearnedSkill(SkillIdValue(SkillId::kBMage4BattleMaster));
+    const stat::LearnedSkill master = user.skills().GetLearnedSkill(
+        SkillIdValue(SkillId::kBMage4BattleMaster));
     if (master.learned() && master.data().x() > 0) {
       return master.data().x();
     }
@@ -503,7 +512,7 @@ void OnDeathOwnerAttack(user::User& user, const wz::SkillEntry&, int32_t,
   const combat::AttackResult* result = event.attack_resolved.result;
   const summoned::Summoned* death = FindDeathSummoned(user);
   const stat::TemporaryStatEntry* held =
-      user.temporary_stats().Get(CharacterTemporaryStat::kBMageDeath);
+      user.buffs().temporary_stats().Get(CharacterTemporaryStat::kBMageDeath);
   const field::Field* field = user.field();
   if (result == nullptr || death == nullptr || held == nullptr ||
       field == nullptr || held->reason != death->skill_id() || user.dead()) {
@@ -519,7 +528,7 @@ void OnDeathOwnerAttack(user::User& user, const wz::SkillEntry&, int32_t,
   const int32_t threshold =
       std::max(GetDeathSoulThreshold(user, *death, *skill), 1);
   const int64_t now_ms = util::NowSteadyMillis();
-  const SkillValues& values = user.skill_values();
+  const SkillValues& values = user.skills().skill_values();
   int32_t souls = held->value;
   const int32_t before = souls;
   if (souls >= threshold && !result->target_list().empty() &&
@@ -527,9 +536,10 @@ void OnDeathOwnerAttack(user::User& user, const wz::SkillEntry&, int32_t,
       now_ms >= values.Get(kDeathStateSkill, kDeathTicketValue)) {
     user.socket().SendPacket(
         net::packets::summoned::SummonedAssistAttackRequest(*death));
-    std::ignore = user.SetSkillValue(kDeathStateSkill, kDeathCooldownValue,
-                                     now_ms + MillisOfSeconds(data.time()));
-    std::ignore = user.SetSkillValue(
+    std::ignore =
+        user.skills().SetSkillValue(kDeathStateSkill, kDeathCooldownValue,
+                                    now_ms + MillisOfSeconds(data.time()));
+    std::ignore = user.skills().SetSkillValue(
         kDeathStateSkill, kDeathTicketValue,
         now_ms + constants::kDeathAssistTicketWindow.count());
     souls = 0;
@@ -551,8 +561,8 @@ void OnDeathOwnerAttack(user::User& user, const wz::SkillEntry&, int32_t,
     boss_hits %= per_soul;
   }
   if (boss_hits != boss_hits_before) {
-    std::ignore =
-        user.SetSkillValue(kDeathStateSkill, kDeathBossHitValue, boss_hits);
+    std::ignore = user.skills().SetSkillValue(kDeathStateSkill,
+                                              kDeathBossHitValue, boss_hits);
   }
   souls = std::min(souls, threshold);
   if (souls != before) {
@@ -566,11 +576,12 @@ std::optional<std::string_view> DeathAttackGate(
     const summoned::SummonedAttackRequest&,
     const summoned::SummonedClock::time_point) {
   const int64_t ticket =
-      user.skill_values().Get(kDeathStateSkill, kDeathTicketValue);
+      user.skills().skill_values().Get(kDeathStateSkill, kDeathTicketValue);
   if (ticket == 0 || util::NowSteadyMillis() > ticket) {
     return std::string_view("no open assist attack request");
   }
-  std::ignore = user.SetSkillValue(kDeathStateSkill, kDeathTicketValue, 0);
+  std::ignore =
+      user.skills().SetSkillValue(kDeathStateSkill, kDeathTicketValue, 0);
   return std::nullopt;
 }
 
@@ -578,12 +589,12 @@ std::optional<std::string_view> DeathAttackGate(
 void OnDeathAssistAttackDone(user::User& user, const wz::SkillEntry&, int32_t,
                              SkillEventData&) {
   const int64_t ticket =
-      user.skill_values().Get(kDeathStateSkill, kDeathTicketValue);
+      user.skills().skill_values().Get(kDeathStateSkill, kDeathTicketValue);
   const int64_t grace =
       util::NowSteadyMillis() + constants::kDeathAssistDoneGrace.count();
   if (ticket > grace) {
     std::ignore =
-        user.SetSkillValue(kDeathStateSkill, kDeathTicketValue, grace);
+        user.skills().SetSkillValue(kDeathStateSkill, kDeathTicketValue, grace);
   }
 }
 
@@ -630,21 +641,21 @@ void CastBMageAura(user::User& user, const wz::SkillEntry& skill,
                    const int32_t level) {
   const int32_t aura_id = skill.skill_id();
   const stat::TemporaryStatEntry* held =
-      user.temporary_stats().Get(CharacterTemporaryStat::kBMageAura);
+      user.buffs().temporary_stats().Get(CharacterTemporaryStat::kBMageAura);
   if (held != nullptr &&
       (held->reason != aura_id ||
        held->extra[kBMageAuraModeExtra] == kBMageAuraMember)) {
-    user.ResetTemporaryStat(held->reason);
+    user.buffs().ResetTemporaryStat(held->reason);
   }
   SetBMageAura(user, skill, level, kBMageAuraCaster, user.character_id(),
                GetAuraBossDamage(user, aura_id));
   const int64_t now_ms = util::NowSteadyMillis();
-  std::ignore =
-      user.SetSkillValue(aura_id, kBMageAuraTickValue,
-                         now_ms + constants::kBMageAuraSyncInterval.count());
-  std::ignore =
-      user.SetSkillValue(aura_id, kBMageAuraEffectValue,
-                         GetAuraEffectDeadline(user, skill, level, now_ms));
+  std::ignore = user.skills().SetSkillValue(
+      aura_id, kBMageAuraTickValue,
+      now_ms + constants::kBMageAuraSyncInterval.count());
+  std::ignore = user.skills().SetSkillValue(
+      aura_id, kBMageAuraEffectValue,
+      GetAuraEffectDeadline(user, skill, level, now_ms));
   SyncBMageAuraMembers(user, skill);
 }
 
@@ -654,7 +665,7 @@ LONEMS_SKILL_EVENT(SkillId::kBMage2DrainingAura, SkillEvent::kAttackResolved) {
   if (result == nullptr || user.dead()) {
     return;
   }
-  const int64_t max_hp = user.basic_stat().mhp;
+  const int64_t max_hp = user.stat().basic_stat().mhp;
   int64_t heal = 0;
   if (level > 0) {
     const int64_t kills = std::ranges::count(
@@ -663,7 +674,7 @@ LONEMS_SKILL_EVENT(SkillId::kBMage2DrainingAura, SkillEvent::kAttackResolved) {
             util::kPercent32;
   }
   const stat::TemporaryStatEntry* aura =
-      user.temporary_stats().Get(CharacterTemporaryStat::kBMageAura);
+      user.buffs().temporary_stats().Get(CharacterTemporaryStat::kBMageAura);
   if (aura != nullptr && aura->reason == skill.skill_id() && aura->value > 0) {
     heal +=
         std::min(SumAttackDamage(*result) *
@@ -671,7 +682,7 @@ LONEMS_SKILL_EVENT(SkillId::kBMage2DrainingAura, SkillEvent::kAttackResolved) {
                  max_hp * constants::kDrainingAuraMaxHealR / util::kPercent32);
   }
   if (heal > 0) {
-    user.IncHp(static_cast<int32_t>(std::min(heal, max_hp)));
+    user.stat().IncHp(static_cast<int32_t>(std::min(heal, max_hp)));
   }
 }
 
@@ -682,9 +693,9 @@ LONEMS_JOB_EVENT(JobScope::Predicate(&MatchesEveryJob), JobEvent::kJobChanged) {
     return;
   }
   for (const SkillId death : kBMageDeathSkills) {
-    if (user.FindSummoned(SkillIdValue(death)) != nullptr) {
-      std::ignore = user.RemoveSummoned(SkillIdValue(death),
-                                        summoned::SummonedLeaveType::kDefault);
+    if (user.summoned().FindSummoned(SkillIdValue(death)) != nullptr) {
+      std::ignore = user.summoned().RemoveSummoned(
+          SkillIdValue(death), summoned::SummonedLeaveType::kDefault);
     }
     ClearDeathState(user, SkillIdValue(death));
   }

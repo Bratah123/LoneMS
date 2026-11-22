@@ -7,6 +7,7 @@
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
+#include "user/social/user_friends.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "world/friends/friend.h"
@@ -31,7 +32,7 @@ FriendInviter MakeInviter(const user::User& client) {
 
 void LogDropped(const uint32_t character_id, const FriendRequest type) {
   util::LogDebug("[Friend] Dropped CP 337 type {} from character {}.",
-                 static_cast<int>(type), character_id);
+                 std::to_underlying(type), character_id);
 }
 
 template <typename Apply>
@@ -65,7 +66,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kFriendRequest) {
   const auto type = static_cast<FriendRequest>(packet.Decode1());
   FriendService* friends = server.friend_service();
   if (packet.failed() || friends == nullptr || client.field() == nullptr ||
-      !client.TryFriendRequest(std::chrono::steady_clock::now())) {
+      !client.friends().TryFriendRequest(std::chrono::steady_clock::now())) {
     return;
   }
   const uint32_t id = client.character_id();
@@ -104,7 +105,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kFriendRequest) {
       });
       return;
     case FriendRequest::kIncMaxCount:
-      if (packet.remaining() == 0 && client.IncFriendMax()) {
+      if (packet.remaining() == 0 && client.friends().IncFriendMax()) {
         friends->OnFriendMaxChanged(id,
                                     client.character_data().ex().friend_max);
       }
@@ -137,7 +138,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kFriendRequest) {
       return;
   }
   util::LogDebug("[Friend] Character {} sent unknown CP 337 type {}.", id,
-                 static_cast<int>(type));
+                 std::to_underlying(type));
 }
 
 // CWvsContext::Update 0x16BCEE0 step: empty, at most one a second
@@ -145,7 +146,7 @@ LONEMS_PACKET_HANDLER(ChannelServer,
                       opcode::Client::kLoadAccountIDOfCharacterFriendRequest) {
   FriendService* friends = server.friend_service();
   if (friends != nullptr && client.field() != nullptr &&
-      client.TryFriendRequest(std::chrono::steady_clock::now())) {
+      client.friends().TryFriendRequest(std::chrono::steady_clock::now())) {
     friends->LoadAccountIds(client.character_id());
   }
 }

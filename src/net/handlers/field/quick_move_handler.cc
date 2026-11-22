@@ -10,6 +10,7 @@
 #include "server/channel/channel_server.h"
 #include "server/channel/npc_shop.h"
 #include "server/channel/script_conversation.h"
+#include "user/script/user_conversation.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
@@ -44,8 +45,8 @@ void OpenQuickMove(ChannelServer& server, user::User& client,
       HasOpenConversation(server, client)) {
     return;
   }
-  client.clear_conversation();
-  client.set_selected_npc_object_id(0);
+  client.conversation().clear_conversation();
+  client.conversation().set_selected_npc_object_id(0);
   if (info->script) {
     std::ignore =
         RunNamedNpcScript(server, client, info->script->name, template_id);

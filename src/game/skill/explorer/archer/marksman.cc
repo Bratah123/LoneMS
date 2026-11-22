@@ -20,6 +20,7 @@
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
 #include "game/summoned/summoned_handler.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "wz/skill_info.h"
@@ -67,7 +68,7 @@ LONEMS_SKILL_HANDLER(SkillId::kCrossbowMasterBullseyeShot) {
       MakeSkillTemporaryStat(CharacterTemporaryStat::kIgnoreMobpdpR,
                              data.ignore_mobpdp_r(), skill, level, now),
   };
-  user.SetTemporaryStat(entries);
+  user.buffs().SetTemporaryStat(entries);
 }
 
 // Its text: non-boss targets are stunned on prop for subTime s

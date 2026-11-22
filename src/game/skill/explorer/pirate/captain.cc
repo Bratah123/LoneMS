@@ -27,6 +27,9 @@
 #include "game/stat/temporary_stat.h"
 #include "net/packets/field/mob_pool_packet.h"
 #include "net/packets/user/user_packet.h"
+#include "user/combat/user_combat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/rng.h"
 #include "util/time.h"
@@ -46,8 +49,10 @@ constexpr int32_t kQuickDrawReady = 1;
 constexpr size_t kQuickDrawSpendTimeValue = 0;
 
 void ResetGuidedBullet(user::User& user) {
-  if (user.temporary_stats().IsSet(CharacterTemporaryStat::kGuidedBullet)) {
-    user.ResetTemporaryStat(SkillIdValue(SkillId::kCaptainParrotargetting));
+  if (user.buffs().temporary_stats().IsSet(
+          CharacterTemporaryStat::kGuidedBullet)) {
+    user.buffs().ResetTemporaryStat(
+        SkillIdValue(SkillId::kCaptainParrotargetting));
   }
 }
 
@@ -81,16 +86,17 @@ LONEMS_SKILL_EVENT(SkillId::kCaptainPirateRevenge, SkillEvent::kHit) {
     return;
   }
   const int64_t now_ms = util::NowSteadyMillis();
-  if (now_ms < user.skill_values().Get(skill.skill_id(), kRevengeReadyValue)) {
+  if (now_ms <
+      user.skills().skill_values().Get(skill.skill_id(), kRevengeReadyValue)) {
     return;
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
   if (!RollSkillProp(*field, data.prop())) {
     return;
   }
-  std::ignore =
-      user.SetSkillValue(skill.skill_id(), kRevengeReadyValue,
-                         now_ms + (int64_t{data.x()} * util::kMillisPerSecond));
+  std::ignore = user.skills().SetSkillValue(
+      skill.skill_id(), kRevengeReadyValue,
+      now_ms + (int64_t{data.x()} * util::kMillisPerSecond));
   static constexpr std::array<SkillStat, 1> kRows = {{
       {CharacterTemporaryStat::kIndieDamR, wz::SkillField::kIndieDamR},
   }};
@@ -108,7 +114,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kCaptainParrotargetting) {
   if (field == nullptr || target == result.target_list().end()) {
     return;
   }
-  const stat::TemporaryStats& temporary = user.temporary_stats();
+  const stat::TemporaryStats& temporary = user.buffs().temporary_stats();
   if (temporary.IsSet(CharacterTemporaryStat::kGuidedBullet) &&
       std::cmp_equal(temporary.GetExtra(CharacterTemporaryStat::kGuidedBullet,
                                         stat::kGuidedBulletMobExtra),
@@ -118,8 +124,9 @@ LONEMS_ATTACK_HANDLER(SkillId::kCaptainParrotargetting) {
   const stat::TemporaryStatEntry mark = stat::MakeGuidedBullet(
       request.skill_id, target->mob_id, user.character_id(),
       stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&mark, 1));
-  const stat::LearnedSkill parrot = user.GetLearnedSkill(request.skill_id);
+  user.buffs().SetTemporaryStat(std::span(&mark, 1));
+  const stat::LearnedSkill parrot =
+      user.skills().GetLearnedSkill(request.skill_id);
   field->user_pool().Broadcast(
       net::packets::mob_pool::MobAffectedByUserSkill(
           target->mob_id, request.skill_id, parrot.level),
@@ -128,7 +135,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kCaptainParrotargetting) {
 
 // CMob::UpdateAffectedSkillList 0xAC2A7C never ends the mark, the server does
 LONEMS_SKILL_EVENT(SkillId::kCaptainParrotargetting, SkillEvent::kFieldTick) {
-  const stat::TemporaryStats& temporary = user.temporary_stats();
+  const stat::TemporaryStats& temporary = user.buffs().temporary_stats();
   const field::Field* field = user.field();
   if (field == nullptr ||
       !temporary.IsSet(CharacterTemporaryStat::kGuidedBullet)) {
@@ -148,8 +155,8 @@ LONEMS_SKILL_EVENT(SkillId::kCaptainParrotargetting, SkillEvent::kEnterField) {
 }
 
 LONEMS_SKILL_USE_GATE(SkillId::kCaptainQuickdraw) {
-  if (user.temporary_stats().GetValue(CharacterTemporaryStat::kQuickDraw) !=
-      kQuickDrawReady) {
+  if (user.buffs().temporary_stats().GetValue(
+          CharacterTemporaryStat::kQuickDraw) != kQuickDrawReady) {
     return std::string_view("Quickdraw is not ready");
   }
   return std::nullopt;
@@ -163,8 +170,8 @@ LONEMS_SKILL_HANDLER(SkillId::kCaptainQuickdraw) {
       CharacterTemporaryStat::kQuickDraw, skill.GetLevelData(level).dam_r(),
       skill, level, now);
   HoldUntilToggledOff(armed, now);
-  user.SetTemporaryStat(std::span(&armed, 1));
-  user.ClearSkillValues(skill.skill_id());
+  user.buffs().SetTemporaryStat(std::span(&armed, 1));
+  user.skills().ClearSkillValues(skill.skill_id());
 }
 
 // Its text: an attack readies it on prop, the next skill attack spends it
@@ -174,8 +181,8 @@ LONEMS_SKILL_EVENT(SkillId::kCaptainQuickdraw, SkillEvent::kAttackResolved) {
   if (level <= 0 || field == nullptr || attack.result == nullptr) {
     return;
   }
-  const int32_t quick_draw =
-      user.temporary_stats().GetValue(CharacterTemporaryStat::kQuickDraw);
+  const int32_t quick_draw = user.buffs().temporary_stats().GetValue(
+      CharacterTemporaryStat::kQuickDraw);
   const bool hit =
       std::ranges::any_of(attack.result->target_list(),
                           [](const combat::AttackTargetResult& target) {
@@ -187,18 +194,18 @@ LONEMS_SKILL_EVENT(SkillId::kCaptainQuickdraw, SkillEvent::kAttackResolved) {
     const bool boosted = attack.result->variant_kind !=
                          combat::ReplayVariantKind::kTemporaryAcknowledged;
     if (attack.skill_id != 0 && hit && boosted) {
-      user.ResetTemporaryStat(skill.skill_id());
-      std::ignore = user.SetSkillValue(skill.skill_id(),
-                                       kQuickDrawSpendTimeValue, now_ms);
+      user.buffs().ResetTemporaryStat(skill.skill_id());
+      std::ignore = user.skills().SetSkillValue(
+          skill.skill_id(), kQuickDrawSpendTimeValue, now_ms);
     }
     return;
   }
-  const int64_t spent =
-      user.skill_values().Get(skill.skill_id(), kQuickDrawSpendTimeValue);
+  const int64_t spent = user.skills().skill_values().Get(
+      skill.skill_id(), kQuickDrawSpendTimeValue);
   if (spent != 0 && now_ms - spent > constants::kQuickDrawSpendGrace.count()) {
-    user.mutable_client_calc_damage_values().ForgetBefore(
+    user.combat().mutable_client_calc_damage_values().ForgetBefore(
         CharacterTemporaryStat::kQuickDraw);
-    user.ClearSkillValues(skill.skill_id());
+    user.skills().ClearSkillValues(skill.skill_id());
   }
   if (quick_draw != 0 || !hit ||
       !RollSkillProp(*field, skill.GetLevelData(level).prop())) {
@@ -209,7 +216,7 @@ LONEMS_SKILL_EVENT(SkillId::kCaptainQuickdraw, SkillEvent::kAttackResolved) {
   stat::TemporaryStatEntry ready = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kQuickDraw, kQuickDrawReady, skill, level, now);
   HoldUntilToggledOff(ready, now);
-  user.SetTemporaryStat(std::span(&ready, 1));
+  user.buffs().SetTemporaryStat(std::span(&ready, 1));
 }
 
 // Its text: damR, ASR x, elemental resistance y, Stance z, EVA eva

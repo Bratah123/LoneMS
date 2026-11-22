@@ -14,6 +14,9 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/summoned/summoned_handler.h"
+#include "user/companion/user_summoned.h"
+#include "user/social/user_party.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/rng.h"
 
@@ -40,7 +43,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kMercedes3UnicornSpike) {
   amplify.extra[mob::kAddDamPartyOwnerExtra] =
       static_cast<int32_t>(user.character_id());
   amplify.extra[mob::kAddDamPartyPartyExtra] =
-      static_cast<int32_t>(user.party_members().party_id);
+      static_cast<int32_t>(user.party().party_members().party_id);
   SetHitMobStatus(user, result, std::span(&amplify, 1), skill.prop(), true);
 }
 
@@ -67,13 +70,13 @@ LONEMS_SKILL_HANDLER(SkillId::kMercedes3WaterShield) {
               LearnedX(user, SkillId::kMercedes4WaterShieldImmunityEnhance2),
           skill, level, now),
   };
-  user.SetTemporaryStat(entries);
+  user.buffs().SetTemporaryStat(entries);
 }
 
 LONEMS_SUMMONED_CAST(SkillId::kMercedes3ElementalKnights1008) {
   for (const SkillId knight : constants::kElementalKnights) {
-    std::ignore = user.RemoveSummoned(SkillIdValue(knight),
-                                      summoned::SummonedLeaveType::kDefault);
+    std::ignore = user.summoned().RemoveSummoned(
+        SkillIdValue(knight), summoned::SummonedLeaveType::kDefault);
   }
   summoned::SummonedCast cast;
   if (user.field() == nullptr || user.field()->rng() == nullptr) {

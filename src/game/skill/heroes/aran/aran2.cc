@@ -16,6 +16,8 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "wz/skill_info.h"
@@ -45,7 +47,7 @@ LONEMS_SKILL_BUFF(SkillId::kAran2ComboDrain,
 LONEMS_SKILL_EVENT(SkillId::kAran2ComboDrain, SkillEvent::kAttackResolved) {
   const SkillEventData::AttackResolved& attack = event.attack_resolved;
   const stat::TemporaryStatEntry* drain =
-      user.temporary_stats().Get(CharacterTemporaryStat::kComboDrain);
+      user.buffs().temporary_stats().Get(CharacterTemporaryStat::kComboDrain);
   if (drain == nullptr || drain->reason != skill.skill_id() || user.dead() ||
       attack.result == nullptr) {
     return;
@@ -55,11 +57,11 @@ LONEMS_SKILL_EVENT(SkillId::kAran2ComboDrain, SkillEvent::kAttackResolved) {
        attack.result->target_list()) {
     dealt += std::max<int64_t>(target.damage, 0);
   }
-  const int64_t cap = int64_t{user.basic_stat().mhp} *
+  const int64_t cap = int64_t{user.stat().basic_stat().mhp} *
                       constants::kComboDrainCapPercent / util::kPercent;
   const int64_t heal = std::min(dealt * drain->value / util::kPercent, cap);
   if (heal > 0) {
-    user.IncHp(static_cast<int32_t>(heal));
+    user.stat().IncHp(static_cast<int32_t>(heal));
   }
 }
 
@@ -71,7 +73,7 @@ LONEMS_SKILL_BUFF(SkillId::kAran2SnowCharge,
 LONEMS_SKILL_EVENT(SkillId::kAran2SnowCharge, SkillEvent::kAttackResolved) {
   const SkillEventData::AttackResolved& attack = event.attack_resolved;
   const stat::TemporaryStatEntry* charge =
-      user.temporary_stats().Get(CharacterTemporaryStat::kWeaponCharge);
+      user.buffs().temporary_stats().Get(CharacterTemporaryStat::kWeaponCharge);
   if (charge == nullptr || charge->reason != skill.skill_id() ||
       attack.result == nullptr) {
     return;

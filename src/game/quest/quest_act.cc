@@ -8,6 +8,7 @@
 #include <expected>
 #include <limits>
 #include <optional>
+#include <random>
 #include <span>
 #include <string_view>
 #include <utility>
@@ -407,6 +408,11 @@ std::expected<inventory::InventoryChange, QuestActError> PlanResign(
     return std::unexpected(FromInventoryError(change.error()));
   }
   return *change;
+}
+
+uint32_t QuestRandom() {
+  thread_local std::mt19937 generator{std::random_device{}()};
+  return static_cast<uint32_t>(generator());
 }
 
 }  // namespace lonems::game::quest

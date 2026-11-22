@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <expected>
 #include <span>
+#include <utility>
 #include <variant>
 
 #include "game/combat/attack_handler.h"
@@ -25,6 +26,9 @@
 #include "game/skill/skill_level.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_combat.h"
+#include "user/inventory/user_inventory.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
@@ -58,7 +62,7 @@ void RechargeShotStar(user::User& user, const combat::AttackRequest& request) {
   const inventory::InventoryItem* weapon =
       character.inventory(inventory::InventoryType::kEquip)
           .Find(static_cast<int16_t>(
-              -static_cast<int16_t>(item::BodyPart::kWeapon)));
+              -std::to_underlying(item::BodyPart::kWeapon)));
   const auto position = static_cast<int16_t>(request.bullet_position);
   const inventory::InventoryItem* slot =
       character.inventory(inventory::InventoryType::kConsume).Find(position);
@@ -77,7 +81,7 @@ void RechargeShotStar(user::User& user, const combat::AttackRequest& request) {
           kExJablinRechargedStars, GetBundleItemMaxPerSlot(character, item_id),
           util::NowUnixMillis());
   if (change) {
-    user.ApplyInventoryChange(*change, false);
+    user.inventory().ApplyInventoryChange(*change, false);
   }
 }
 
@@ -107,12 +111,12 @@ LONEMS_SKILL_HANDLER(SkillId::kHermitShadowStars) {
         user.character_id(), item_id, data.bullet_consume());
     return;
   }
-  user.ApplyInventoryChange(*change, false);
+  user.inventory().ApplyInventoryChange(*change, false);
   const stat::TemporaryStatEntry stars =
       MakeSkillTemporaryStat(CharacterTemporaryStat::kNoBulletConsume,
                              item_id - constants::kShadowStarsItemBase, skill,
                              level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&stars, 1));
+  user.buffs().SetTemporaryStat(std::span(&stars, 1));
 }
 
 // Its text: a free shot, a star back unless Shadow Stars runs, then LP 622
@@ -124,13 +128,13 @@ LONEMS_SKILL_EVENT(SkillId::kHermitExpertThrowingStarHandling,
       !IsHittingClawShot(user, attack)) {
     return;
   }
-  if (attack.ex_jablin &&
-      !user.temporary_stats().IsSet(CharacterTemporaryStat::kNoBulletConsume)) {
+  if (attack.ex_jablin && !user.buffs().temporary_stats().IsSet(
+                              CharacterTemporaryStat::kNoBulletConsume)) {
     RechargeShotStar(user, *attack.request);
   }
-  if (!user.ex_jablin_granted() &&
+  if (!user.combat().ex_jablin_granted() &&
       RollSkillProp(*field, skill.GetLevelData(level).prop())) {
-    user.GrantExJablin();
+    user.combat().GrantExJablin();
   }
 }
 

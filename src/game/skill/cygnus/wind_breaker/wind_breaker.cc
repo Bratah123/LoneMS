@@ -21,6 +21,9 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_force_atom.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/rng.h"
 #include "wz/skill_info.h"
@@ -98,7 +101,7 @@ struct TriflingWhimBatch {
     if (SkillIdValue(row.passive) == tier.skill_id()) {
       return &row;
     }
-    if (user.GetLearnedSkill(SkillIdValue(row.passive)).learned()) {
+    if (user.skills().GetLearnedSkill(SkillIdValue(row.passive)).learned()) {
       return nullptr;
     }
   }
@@ -186,11 +189,11 @@ void IssueTriflingWhimBatch(user::User& user, const SkillId skill,
   if (batch.count == 0) {
     return;
   }
-  user.IssueForceAtomAttacks(SkillIdValue(skill),
-                             combat::ForceAtomType::kTriflingWhim,
-                             std::span(batch.targets).first(batch.count),
-                             std::span(batch.atoms).first(batch.count),
-                             std::chrono::steady_clock::now());
+  user.force_atom().IssueForceAtomAttacks(
+      SkillIdValue(skill), combat::ForceAtomType::kTriflingWhim,
+      std::span(batch.targets).first(batch.count),
+      std::span(batch.atoms).first(batch.count),
+      std::chrono::steady_clock::now());
 }
 
 }  // namespace
@@ -249,7 +252,7 @@ void IssueStormBringerAtoms(user::User& user, const wz::SkillEntry& skill,
                             const int32_t level,
                             const SkillEventData::AttackResolved& attack) {
   const stat::TemporaryStatEntry* buff =
-      user.temporary_stats().Get(CharacterTemporaryStat::kStormBringer);
+      user.buffs().temporary_stats().Get(CharacterTemporaryStat::kStormBringer);
   if (buff == nullptr || buff->reason != skill.skill_id() ||
       !IsWindAtomSource(user, level, attack)) {
     return;
@@ -262,10 +265,10 @@ void IssueStormBringerAtoms(user::User& user, const wz::SkillEntry& skill,
         if (!RollSkillProp(*field, prop)) {
           return;
         }
-        user.IssueForceAtom(skill.skill_id(),
-                            combat::ForceAtomType::kStormBringer, target.mob_id,
-                            MakeStormBringerAtom(*field->rng()),
-                            std::chrono::steady_clock::now());
+        user.force_atom().IssueForceAtom(
+            skill.skill_id(), combat::ForceAtomType::kStormBringer,
+            target.mob_id, MakeStormBringerAtom(*field->rng()),
+            std::chrono::steady_clock::now());
       });
 }
 

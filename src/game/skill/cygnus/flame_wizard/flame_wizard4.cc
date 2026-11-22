@@ -23,6 +23,11 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
+#include "user/combat/user_combat.h"
+#include "user/combat/user_skills.h"
+#include "user/companion/user_summoned.h"
+#include "user/social/user_party.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "wz/skill_info.h"
 
@@ -48,8 +53,8 @@ constexpr int32_t kFiresOfCreation =
 
 [[nodiscard]] std::optional<std::string_view> CheckFlameSpirit(
     const user::User& user) {
-  if (user.IsSkillCoolingDown(kFiresOfCreation,
-                              std::chrono::steady_clock::now())) {
+  if (user.skills().IsSkillCoolingDown(kFiresOfCreation,
+                                       std::chrono::steady_clock::now())) {
     return std::string_view("Fires of Creation is cooling down");
   }
   return std::nullopt;
@@ -58,19 +63,19 @@ constexpr int32_t kFiresOfCreation =
 // The spirit's IgnoreDEF y on the caster while it is out
 void ApplyFlameSpirit(user::User& user, const wz::SkillEntry& skill,
                       const int32_t level) {
-  if (user.FindSummoned(skill.skill_id()) == nullptr) {
+  if (user.summoned().FindSummoned(skill.skill_id()) == nullptr) {
     return;
   }
   if (const wz::SkillEntry* key =
           wz::SkillInfo::Get().GetSkill(kFiresOfCreation)) {
-    std::ignore =
-        user.TakeSkillCooltime(*key, level, std::chrono::steady_clock::now());
+    std::ignore = user.skills().TakeSkillCooltime(
+        *key, level, std::chrono::steady_clock::now());
   }
   for (const SkillId other : kFlameSpiritSkills) {
     if (SkillIdValue(other) != skill.skill_id() &&
-        user.RemoveSummoned(SkillIdValue(other),
-                            summoned::SummonedLeaveType::kDefault)) {
-      user.ResetTemporaryStat(SkillIdValue(other));
+        user.summoned().RemoveSummoned(SkillIdValue(other),
+                                       summoned::SummonedLeaveType::kDefault)) {
+      user.buffs().ResetTemporaryStat(SkillIdValue(other));
     }
   }
   static constexpr std::array<SkillStat, 1> kRows = {{
@@ -80,8 +85,8 @@ void ApplyFlameSpirit(user::User& user, const wz::SkillEntry& skill,
 }
 
 void EndFlameSpirit(user::User& user, const wz::SkillEntry& skill) {
-  if (user.FindSummoned(skill.skill_id()) == nullptr) {
-    user.ResetTemporaryStat(skill.skill_id());
+  if (user.summoned().FindSummoned(skill.skill_id()) == nullptr) {
+    user.buffs().ResetTemporaryStat(skill.skill_id());
   }
 }
 
@@ -91,15 +96,15 @@ void EndFlameSpirit(user::User& user, const wz::SkillEntry& skill) {
   if (&target == &owner) {
     return true;
   }
-  const uint32_t party = owner.party_members().party_id;
-  return party != 0 && target.party_members().party_id == party;
+  const uint32_t party = owner.party().party_members().party_id;
+  return party != 0 && target.party().party_members().party_id == party;
 }
 
 }  // namespace
 
 // CGrenade::Update 0x8DA3C0 chains it off the live 12121001 every 1000 ms
 LONEMS_ATTACK_GATE(SkillId::kFlameWizard4BlazingExtinction11) {
-  const std::optional<combat::Grenade> grenade = user.TakeGrenadeChain(
+  const std::optional<combat::Grenade> grenade = user.combat().TakeGrenadeChain(
       request.skill_id,
       request.has_attack_point ? std::optional<int32_t>(request.point_x)
                                : std::nullopt,
@@ -108,10 +113,10 @@ LONEMS_ATTACK_GATE(SkillId::kFlameWizard4BlazingExtinction11) {
     return {.result = combat::AttackGateResult::kRefuse,
             .reason = "no live Blazing Extinction whose chain is due"};
   }
-  user.SetAttackOrigin(request.skill_id,
-                       {.x = static_cast<int16_t>(grenade->x),
-                        .y = static_cast<int16_t>(grenade->y)},
-                       combat::GetGrenadeReachX(*grenade, now));
+  user.combat().SetAttackOrigin(request.skill_id,
+                                {.x = static_cast<int16_t>(grenade->x),
+                                 .y = static_cast<int16_t>(grenade->y)},
+                                combat::GetGrenadeReachX(*grenade, now));
   return {.result = combat::AttackGateResult::kAllowFree, .reason = {}};
 }
 
@@ -175,13 +180,13 @@ LONEMS_AFFECTED_AREA_TICK(SkillId::kFlameWizard4BurningConduit) {
     const bool inside = area.rect.Contains(
         {.x = target->position().x, .y = target->position().y});
     const bool held =
-        std::ranges::any_of(target->temporary_stats().entries(),
+        std::ranges::any_of(target->buffs().temporary_stats().entries(),
                             [&area](const stat::TemporaryStatEntry& stat) {
                               return stat.reason == area.skill_id;
                             });
     if (!inside) {
       if (held) {
-        target->ResetTemporaryStat(area.skill_id);
+        target->buffs().ResetTemporaryStat(area.skill_id);
       }
       continue;
     }
@@ -201,7 +206,7 @@ LONEMS_AFFECTED_AREA_TICK(SkillId::kFlameWizard4BurningConduit) {
                                                                 now)
               .count());
     }
-    target->SetTemporaryStat(entries);
+    target->buffs().SetTemporaryStat(entries);
   }
 }
 

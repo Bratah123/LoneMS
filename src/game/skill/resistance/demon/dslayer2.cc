@@ -21,6 +21,8 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -51,8 +53,8 @@ LONEMS_SKILL_EVENT(SkillId::kDSlayer2Vengeance, SkillEvent::kMobHitReflected) {
   const SkillEventData::MobHitReflected& hit = event.mob_hit_reflected;
   field::Field* field = user.field();
   if (level <= 0 || field == nullptr || hit.skill_id != skill.skill_id() ||
-      user.temporary_stats().GetValue(CharacterTemporaryStat::kPowerGuard) <=
-          0) {
+      user.buffs().temporary_stats().GetValue(
+          CharacterTemporaryStat::kPowerGuard) <= 0) {
     return;
   }
   const mob::Mob* mob = field->mob_pool().Find(hit.mob_id);
@@ -115,9 +117,9 @@ LONEMS_SKILL_USE_GATE(SkillId::kDSlayer2ChaosLock) {
 
 // The CP 229 paid the force, so the hit after the teleport is free
 LONEMS_SKILL_HANDLER(SkillId::kDSlayer2ChaosLock) {
-  std::ignore = user.SetSkillValue(kChaosLock, kChaosLockMobValue,
-                                   request.target_mobs.list().front());
-  std::ignore = user.SetSkillValue(
+  std::ignore = user.skills().SetSkillValue(kChaosLock, kChaosLockMobValue,
+                                            request.target_mobs.list().front());
+  std::ignore = user.skills().SetSkillValue(
       kChaosLock, kChaosLockDeadlineValue,
       util::NowSteadyMillis() + constants::kChaosLockHitWindow.count());
 }
@@ -125,11 +127,11 @@ LONEMS_SKILL_HANDLER(SkillId::kDSlayer2ChaosLock) {
 // Without a paid teleport the hit pays as any attack
 LONEMS_ATTACK_GATE(SkillId::kDSlayer2ChaosLock) {
   const int64_t deadline =
-      user.skill_values().Get(kChaosLock, kChaosLockDeadlineValue);
+      user.skills().skill_values().Get(kChaosLock, kChaosLockDeadlineValue);
   if (deadline <= 0) {
     return AttackGate{.result = AttackGateResult::kAllow, .reason = {}};
   }
-  user.ClearSkillValues(kChaosLock);
+  user.skills().ClearSkillValues(kChaosLock);
   return AttackGate{.result = util::SteadyMillis(now) <= deadline
                                   ? AttackGateResult::kAllowFree
                                   : AttackGateResult::kAllow,

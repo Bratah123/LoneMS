@@ -7,6 +7,8 @@
 #include "net/packet_handler.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "server/channel/channel_server.h"
+#include "user/companion/user_familiars.h"
+#include "user/inventory/user_inventory.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -19,11 +21,11 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kFamiliarRegisterRequest) {
   const auto item_id = static_cast<int32_t>(packet.Decode4());
   if (packet.failed()) {
     util::LogDebug("[Familiar] {} CP 239 truncated", client.character_id());
-    client.ApplyInventoryChange({}, true);
+    client.inventory().ApplyInventoryChange({}, true);
     return;
   }
-  client.OnFamiliarRegisterRequest(position, item_id,
-                                   std::chrono::steady_clock::now());
+  client.familiars().OnFamiliarRegisterRequest(
+      position, item_id, std::chrono::steady_clock::now());
 }
 
 // CWvsContext::SendFamiliarSummonRequest 0x16AC610, exclusive for both modes
@@ -33,7 +35,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kFamiliarSummonRequest) {
   if (!request.Decode(packet)) {
     return;
   }
-  client.OnFamiliarSummonRequest(request, std::chrono::steady_clock::now());
+  client.familiars().OnFamiliarSummonRequest(request,
+                                             std::chrono::steady_clock::now());
 }
 
 // SendFamiliarRenameRequest 0x168FBA0
@@ -43,8 +46,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kFamiliarRenameRequest) {
   if (packet.failed()) {
     return;
   }
-  client.OnFamiliarRenameRequest(familiar_id, name,
-                                 std::chrono::steady_clock::now());
+  client.familiars().OnFamiliarRenameRequest(familiar_id, name,
+                                             std::chrono::steady_clock::now());
 }
 
 }  // namespace lonems::server

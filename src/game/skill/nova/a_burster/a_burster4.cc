@@ -22,6 +22,9 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/social/user_party.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "wz/skill_info.h"
 
@@ -35,7 +38,8 @@ constexpr int32_t kTrinityChain = SkillIdValue(SkillId::kABurster4Trinity);
 
 // Its text: each Trinity hit adds x to the buff, stacked up to y times
 void StackTrinity(user::User& user, const combat::AttackResult& result) {
-  const stat::LearnedSkill trinity = user.GetLearnedSkill(kTrinityChain);
+  const stat::LearnedSkill trinity =
+      user.skills().GetLearnedSkill(kTrinityChain);
   if (!trinity.learned() ||
       std::ranges::none_of(result.target_list(),
                            [](const combat::AttackTargetResult& target) {
@@ -46,7 +50,7 @@ void StackTrinity(user::User& user, const combat::AttackResult& result) {
   const wz::SkillLevelData data = trinity.data();
   int32_t stacks = 0;
   if (const stat::TemporaryStatEntry* held =
-          user.temporary_stats().Get(CharacterTemporaryStat::kTrinity);
+          user.buffs().temporary_stats().Get(CharacterTemporaryStat::kTrinity);
       held != nullptr && held->reason == kTrinityChain) {
     stacks = held->extra[constants::kTrinityStacksExtra];
   }
@@ -55,7 +59,7 @@ void StackTrinity(user::User& user, const combat::AttackResult& result) {
       CharacterTemporaryStat::kTrinity, data.x() * stacks, *trinity.entry,
       trinity.level, stat::TemporaryStatClock::now());
   entry.extra[constants::kTrinityStacksExtra] = stacks;
-  user.SetTemporaryStat(std::span(&entry, 1));
+  user.buffs().SetTemporaryStat(std::span(&entry, 1));
 }
 
 void OpenTrinityFollowUp(user::User& user, const int32_t skill_id) {
@@ -101,7 +105,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kABurster4FinaleRibbon) {
     return;
   }
   int32_t cap = skill.u();
-  if (const stat::LearnedSkill overwhelm = user.GetLearnedSkill(
+  if (const stat::LearnedSkill overwhelm = user.skills().GetLearnedSkill(
           SkillIdValue(SkillId::kABurster4FinaleRibbonOverwhelm));
       overwhelm.learned()) {
     cap += overwhelm.data().u();
@@ -115,7 +119,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kABurster4FinaleRibbon) {
       static_cast<int32_t>(user.character_id());
   fatality.extra[mob::kFatalityCapExtra] = cap;
   fatality.extra[mob::kFatalityPartyExtra] =
-      static_cast<int32_t>(user.party_members().party_id);
+      static_cast<int32_t>(user.party().party_members().party_id);
   fatality.extra[mob::kFatalityPartyValueExtra] = skill.y();
   SetHitMobStatus(user, result, std::span(&fatality, 1), kSkillPropAlways,
                   true);
@@ -179,9 +183,9 @@ LONEMS_SKILL_EVENT(SkillId::kABurster4SoulSeekerExpert,
     return;
   }
   int32_t prop = data.prop();
-  if (const stat::LearnedSkill exaltation = user.GetLearnedSkill(
+  if (const stat::LearnedSkill exaltation = user.skills().GetLearnedSkill(
           SkillIdValue(SkillId::kABurster4PrettyExaltation));
-      exaltation.learned() && user.temporary_stats().GetValue(
+      exaltation.learned() && user.buffs().temporary_stats().GetValue(
                                   CharacterTemporaryStat::kSoulExalt) != 0) {
     prop += exaltation.data().x();
   }

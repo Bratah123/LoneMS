@@ -24,6 +24,8 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_force_atom.h"
+#include "user/combat/user_skills.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/rng.h"
@@ -90,10 +92,10 @@ void IssueSoulSeekerOrbs(user::User& user, const int32_t orb_skill_id,
     atoms[index].first_impact = constants::kSoulSeekerCastSpeed;
     atoms[index].second_impact = constants::kSoulSeekerCastSteer;
   }
-  user.IssueForceAtomAttacks(orb_skill_id, combat::ForceAtomType::kSoulSeeker,
-                             std::span(targets).first(count),
-                             std::span(atoms).first(count),
-                             std::chrono::steady_clock::now());
+  user.force_atom().IssueForceAtomAttacks(
+      orb_skill_id, combat::ForceAtomType::kSoulSeeker,
+      std::span(targets).first(count), std::span(atoms).first(count),
+      std::chrono::steady_clock::now());
 }
 
 // The client lists min(found, mobCount) mobs and sends nothing for none
@@ -135,7 +137,7 @@ LONEMS_SKILL_HANDLER(SkillId::kABurster3SoulSeeker1100) {
   }
   IssueSoulSeekerOrbs(user, kSoulSeekerOrb, data.bullet_count(),
                       std::span(mobs).first(found));
-  std::ignore = user.SetSkillValue(
+  std::ignore = user.skills().SetSkillValue(
       kSoulSeekerCast, constants::kSoulSeekerRecreationsValue, data.z());
   RollSoulRecharge(user, kSoulSeekerCast);
 }
@@ -143,15 +145,16 @@ LONEMS_SKILL_HANDLER(SkillId::kABurster3SoulSeeker1100) {
 // An orb hit rolls s for a type 4 orb from that mob, z times per cast
 LONEMS_ATTACK_HANDLER(SkillId::kABurster3SoulSeeker1007) {
   field::Field* field = user.field();
-  int64_t left = user.skill_values().Get(
+  int64_t left = user.skills().skill_values().Get(
       kSoulSeekerCast, constants::kSoulSeekerRecreationsValue);
-  const stat::LearnedSkill seeker = user.GetLearnedSkill(kSoulSeekerCast);
+  const stat::LearnedSkill seeker =
+      user.skills().GetLearnedSkill(kSoulSeekerCast);
   util::Rng* rng = field != nullptr ? field->rng() : nullptr;
   if (rng == nullptr || left <= 0 || !seeker.learned()) {
     return;
   }
   int32_t prop = seeker.data().s();
-  if (const stat::LearnedSkill make_up = user.GetLearnedSkill(
+  if (const stat::LearnedSkill make_up = user.skills().GetLearnedSkill(
           SkillIdValue(SkillId::kABurster4SoulSeekerMakeUp));
       make_up.learned()) {
     prop += make_up.data().prop();
@@ -167,15 +170,16 @@ LONEMS_ATTACK_HANDLER(SkillId::kABurster3SoulSeeker1007) {
         !RollSkillProp(*field, prop)) {
       continue;
     }
-    user.IssueMobForceAtomToMob(
+    user.force_atom().IssueMobForceAtomToMob(
         kSoulSeekerOrb, combat::ForceAtomType::kSoulSeekerRecreation,
         target.mob_id, target.mob_id, MakeSoulSeekerOrb(*rng),
-        user::User::ForceAtomReward{.skill_id = kSoulSeekerCast, .value = 0},
+        user::UserForceAtom::ForceAtomReward{.skill_id = kSoulSeekerCast,
+                                             .value = 0},
         now);
-    user.IssueForceAtomPermit(kSoulSeekerOrb, target.mob_id, now);
+    user.force_atom().IssueForceAtomPermit(kSoulSeekerOrb, target.mob_id, now);
     --left;
   }
-  std::ignore = user.SetSkillValue(
+  std::ignore = user.skills().SetSkillValue(
       kSoulSeekerCast, constants::kSoulSeekerRecreationsValue, left);
 }
 

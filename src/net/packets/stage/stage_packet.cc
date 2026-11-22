@@ -10,6 +10,8 @@
 #include "game/field/field_state.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
+#include "user/combat/user_combat.h"
+#include "user/quest/user_quests.h"
 #include "user/user.h"
 #include "util/time.h"
 
@@ -123,7 +125,7 @@ void EncodeNotifier(OutPacket& packet, const FieldNotifier& notifier) {
 }
 
 void EncodeCharacterData(OutPacket& packet, const lonems::user::User& user) {
-  for (const uint32_t seed : user.damage_seeds()) {
+  for (const uint32_t seed : user.combat().damage_seeds()) {
     packet.Encode4(seed);
   }
   user.character_data().Encode(packet, game::character::dbchar::kAll);
@@ -186,7 +188,7 @@ OutPacket SetField(const user::User& user, const uint8_t channel_id,
     field.custom->Encode(packet);
   }
   packet.Encode1(field.pvp ? 1 : 0);
-  packet.Encode1(user.can_notify_announced_quest() ? 1 : 0);
+  packet.Encode1(user.quests().can_notify_announced_quest() ? 1 : 0);
   if (IsBanbanBaseField(target.field_id)) {
     packet.Encode1(static_cast<uint8_t>(field.banban_messages.size()));
     for (const std::string& message : field.banban_messages) {

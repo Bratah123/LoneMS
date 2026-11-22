@@ -17,6 +17,7 @@
 #include "game/skill/skill_id.h"
 #include "game/skill/zero/zero.h"
 #include "game/stat/basic_stat.h"
+#include "user/combat/user_skills.h"
 #include "user/user.h"
 #include "util/time.h"
 
@@ -86,24 +87,25 @@ constexpr auto kTwisterParents = std::to_array<TwisterParent>({
 static_assert(std::cmp_less(kTwisterParents.size(), kTwisterParentBase));
 
 void OpenFollowUp(user::User& user, const int32_t child, const int64_t count) {
-  std::ignore = user.SetSkillValue(kChainSkill, kZeroFollowUpValue,
-                                   (child * kFollowUpCountBase) + count);
-  std::ignore =
-      user.SetSkillValue(kChainSkill, kZeroFollowUpDeadlineValue,
-                         util::NowSteadyMillis() + kFollowUpWindow.count());
+  std::ignore = user.skills().SetSkillValue(
+      kChainSkill, kZeroFollowUpValue, (child * kFollowUpCountBase) + count);
+  std::ignore = user.skills().SetSkillValue(
+      kChainSkill, kZeroFollowUpDeadlineValue,
+      util::NowSteadyMillis() + kFollowUpWindow.count());
 }
 
 [[nodiscard]] bool TakeFollowUp(user::User& user, const int32_t skill_id,
                                 const int64_t now_ms) {
   const int64_t ticket =
-      user.skill_values().Get(kChainSkill, kZeroFollowUpValue);
+      user.skills().skill_values().Get(kChainSkill, kZeroFollowUpValue);
   if (ticket / kFollowUpCountBase != skill_id ||
       ticket % kFollowUpCountBase <= 0 ||
-      now_ms >
-          user.skill_values().Get(kChainSkill, kZeroFollowUpDeadlineValue)) {
+      now_ms > user.skills().skill_values().Get(kChainSkill,
+                                                kZeroFollowUpDeadlineValue)) {
     return false;
   }
-  std::ignore = user.SetSkillValue(kChainSkill, kZeroFollowUpValue, ticket - 1);
+  std::ignore =
+      user.skills().SetSkillValue(kChainSkill, kZeroFollowUpValue, ticket - 1);
   return true;
 }
 
@@ -127,8 +129,8 @@ void OpenTwister(user::User& user, const int32_t parent,
     const int64_t ticket =
         (((deadline * kTwisterCountBase) + count) * kTwisterParentBase) +
         static_cast<int64_t>(index) + 1;
-    std::ignore = user.SetSkillValue(kChainSkill, kZeroTwisterValue,
-                                     count > 0 ? ticket : 0);
+    std::ignore = user.skills().SetSkillValue(kChainSkill, kZeroTwisterValue,
+                                              count > 0 ? ticket : 0);
     return;
   }
 }
@@ -137,7 +139,7 @@ std::optional<combat::AttackReach> TakeTwister(
     user::User& user, const int32_t skill_id,
     const std::chrono::steady_clock::time_point now) {
   const int64_t ticket =
-      user.skill_values().Get(kChainSkill, kZeroTwisterValue);
+      user.skills().skill_values().Get(kChainSkill, kZeroTwisterValue);
   const int64_t slot = ticket % kTwisterParentBase;
   const int64_t count = (ticket / kTwisterParentBase) % kTwisterCountBase;
   const int64_t deadline = ticket / kTwisterParentBase / kTwisterCountBase;
@@ -149,10 +151,11 @@ std::optional<combat::AttackReach> TakeTwister(
   if (!std::ranges::contains(parent.twisters, static_cast<SkillId>(skill_id))) {
     return std::nullopt;
   }
-  std::ignore = user.SetSkillValue(kChainSkill, kZeroTwisterValue,
-                                   count > 1 ? ticket - kTwisterParentBase : 0);
+  std::ignore =
+      user.skills().SetSkillValue(kChainSkill, kZeroTwisterValue,
+                                  count > 1 ? ticket - kTwisterParentBase : 0);
   const stat::LearnedSkill thrower =
-      user.GetLearnedSkill(SkillIdValue(parent.parent));
+      user.skills().GetLearnedSkill(SkillIdValue(parent.parent));
   return thrower.learned() ? combat::GetAttackReach(thrower.data())
                            : combat::AttackReach{};
 }
@@ -171,7 +174,7 @@ std::optional<combat::AttackReach> TakeTwister(
                                 const combat::AttackRequest& request,
                                 const int64_t now_ms) {
   const int64_t last_tag =
-      user.skill_values().Get(kDualCombat, kZeroLastTagValue);
+      user.skills().skill_values().Get(kDualCombat, kZeroLastTagValue);
   return IsZeroUser(user) && last_tag != 0 &&
          !IsZeroMainFormSkill(user, request.skill_id) &&
          now_ms - last_tag <=

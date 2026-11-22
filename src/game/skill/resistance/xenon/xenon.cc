@@ -20,6 +20,9 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_force_atom.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/rng.h"
@@ -78,7 +81,7 @@ constexpr int32_t kPinpointRocketCastSteer = 40;
 }  // namespace
 
 int32_t GetSurplusSupply(const user::User& user) {
-  return user.temporary_stats().GetValue(
+  return user.buffs().temporary_stats().GetValue(
       CharacterTemporaryStat::kSurplusSupply);
 }
 
@@ -101,14 +104,15 @@ int32_t GetSurplusSupplyMax(const int32_t job) {
 
 void SetSurplusSupply(user::User& user, const int32_t value) {
   const stat::LearnedSkill source =
-      user.GetLearnedSkill(kSurplusSupplySourceId);
-  const stat::TemporaryStatEntry* held =
-      user.temporary_stats().Get(CharacterTemporaryStat::kSurplusSupply);
+      user.skills().GetLearnedSkill(kSurplusSupplySourceId);
+  const stat::TemporaryStatEntry* held = user.buffs().temporary_stats().Get(
+      CharacterTemporaryStat::kSurplusSupply);
   const int32_t clamped =
       std::clamp(value, 0, GetSurplusSupplyMax(JobOf(user)));
   if (clamped == 0 || !source.learned()) {
     if (held != nullptr) {
-      user.ResetTemporaryStatByStat(CharacterTemporaryStat::kSurplusSupply);
+      user.buffs().ResetTemporaryStatByStat(
+          CharacterTemporaryStat::kSurplusSupply);
     }
     return;
   }
@@ -120,7 +124,7 @@ void SetSurplusSupply(user::User& user, const int32_t value) {
       source.level, stat::TemporaryStatClock::now());
   entry.duration_ms = 0;
   entry.expire = stat::TemporaryStatClock::time_point::max();
-  user.SetTemporaryStat(std::span(&entry, 1));
+  user.buffs().SetTemporaryStat(std::span(&entry, 1));
 }
 
 void ChargeSurplusSupply(user::User& user, const int32_t amount) {
@@ -197,7 +201,7 @@ LONEMS_SKILL_HANDLER(SkillId::kResHybridPinpointSalvo) {
     atoms[index].first_impact = kPinpointRocketCastSpeed;
     atoms[index].second_impact = kPinpointRocketCastSteer;
   }
-  user.IssueForceAtomAttacks(
+  user.force_atom().IssueForceAtomAttacks(
       skill.skill_id(), combat::ForceAtomType::kXenonRocket,
       std::span(targets).first(rockets), std::span(atoms).first(rockets),
       std::chrono::steady_clock::now());

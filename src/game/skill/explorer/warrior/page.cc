@@ -22,6 +22,8 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "util/time.h"
@@ -39,12 +41,13 @@ constexpr size_t kLastChargeSkillValue = 0;
 
 // 1220010's values replace 1200014's once learned, with r 1220010
 [[nodiscard]] stat::LearnedSkill GetChargeValues(const user::User& user) {
-  if (const stat::LearnedSkill advanced =
-          user.GetLearnedSkill(SkillIdValue(SkillId::kPaladinAdvancedCharge));
+  if (const stat::LearnedSkill advanced = user.skills().GetLearnedSkill(
+          SkillIdValue(SkillId::kPaladinAdvancedCharge));
       advanced.learned()) {
     return advanced;
   }
-  return user.GetLearnedSkill(SkillIdValue(SkillId::kPageElementalCharge));
+  return user.skills().GetLearnedSkill(
+      SkillIdValue(SkillId::kPageElementalCharge));
 }
 
 void SetMobStatus(field::Field& field, const uint32_t mob_id,
@@ -62,8 +65,8 @@ void SetMobStatus(field::Field& field, const uint32_t mob_id,
 void RollInstantKill(user::User& user, field::Field& field,
                      const uint32_t mob_id,
                      const field::FieldClock::time_point now) {
-  const stat::LearnedSkill advanced =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kPaladinAdvancedCharge));
+  const stat::LearnedSkill advanced = user.skills().GetLearnedSkill(
+      SkillIdValue(SkillId::kPaladinAdvancedCharge));
   const mob::Mob* mob = field.mob_pool().Find(mob_id);
   if (!advanced.learned() || mob == nullptr || mob->dead() ||
       mob->mob_template().boss() != 0 || mob->link_hp_target() != 0 ||
@@ -101,12 +104,12 @@ int32_t GetMaxElementalCharges(const user::User& user) {
 }
 
 void ResetElementalCharge(user::User& user) {
-  if (const int32_t reason = user.temporary_stats().GetReason(
+  if (const int32_t reason = user.buffs().temporary_stats().GetReason(
           CharacterTemporaryStat::kElementalCharge);
       reason != 0) {
-    user.ResetTemporaryStat(reason);
+    user.buffs().ResetTemporaryStat(reason);
   }
-  user.ClearSkillValues(SkillIdValue(SkillId::kPageElementalCharge));
+  user.skills().ClearSkillValues(SkillIdValue(SkillId::kPageElementalCharge));
 }
 
 void ApplyChargeStatuses(user::User& user, const combat::AttackRequest& request,
@@ -182,14 +185,14 @@ LONEMS_SKILL_EVENT(SkillId::kPageElementalCharge, SkillEvent::kAttackResolved) {
     return;
   }
   const wz::SkillLevelData data = values.data();
-  const int32_t held = GetElementalCharges(user.temporary_stats());
+  const int32_t held = GetElementalCharges(user.buffs().temporary_stats());
   const bool same =
-      held > 0 && user.skill_values().Get(
+      held > 0 && user.skills().skill_values().Get(
                       skill.skill_id(), kLastChargeSkillValue) == charge_skill;
   const int32_t charges =
       std::clamp(same ? held : held + 1, 1, std::max(data.z(), 1));
-  std::ignore =
-      user.SetSkillValue(skill.skill_id(), kLastChargeSkillValue, charge_skill);
+  std::ignore = user.skills().SetSkillValue(
+      skill.skill_id(), kLastChargeSkillValue, charge_skill);
   stat::TemporaryStatEntry charge = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kElementalCharge, charges * data.x(),
       *values.entry, values.level, stat::TemporaryStatClock::now());
@@ -197,7 +200,7 @@ LONEMS_SKILL_EVENT(SkillId::kPageElementalCharge, SkillEvent::kAttackResolved) {
   charge.extra[stat::kElementalChargePadExtra] = charges * data.y();
   charge.extra[stat::kElementalChargeAsrExtra] = charges * data.u();
   charge.extra[stat::kElementalChargeHitCutExtra] = charges * data.w();
-  user.SetTemporaryStat(std::span(&charge, 1));
+  user.buffs().SetTemporaryStat(std::span(&charge, 1));
 }
 
 // Booster n is the attack speed change, a negative x is faster

@@ -39,6 +39,11 @@
 #include "net/packets/field/mob_pool_packet.h"
 #include "net/packets/summoned/summoned_packet.h"
 #include "server/server_settings.h"
+#include "user/combat/user_combat.h"
+#include "user/companion/user_summoned.h"
+#include "user/social/user_party.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
@@ -93,9 +98,9 @@ Summoned* FindOwnedById(ObjectSlots<Summoned>& pool, const user::User& owner,
 // DoHealNearHealingRobot 0x155BC70 walks the party members' summons
 bool IsSummonedOwnerPartyMember(const user::User& owner,
                                 const user::User& requester) {
-  const world::party::PartyMembers& party = owner.party_members();
+  const world::party::PartyMembers& party = owner.party().party_members();
   return party.party_id != 0 &&
-         party.party_id == requester.party_members().party_id &&
+         party.party_id == requester.party().party_members().party_id &&
          party.FindSlot(requester.character_id()).has_value();
 }
 
@@ -124,7 +129,7 @@ combat::SummonedAttackCount CountSummonedAttack(
         .max_targets = std::max(
             {1, data.mob_count(), info != nullptr ? info->mob_count : 0})};
   }
-  const stat::PassiveSkillData& psd = owner.passive_skill_data();
+  const stat::PassiveSkillData& psd = owner.stat().passive_skill_data();
   int32_t target_plus = psd.target_plus;
   if (const stat::AdditionPsd* addition =
           psd.FindAdditionPsd(summoned.skill_id())) {
@@ -201,25 +206,25 @@ void BoundSummonedStreamLines(const SummonedReplayContext& context,
   user::User& owner = *context.owner;
   const summoned::SummonedAttackRequest& request = *context.request;
   const Summoned& attacker = *context.attacker;
-  combat::SummonedReplayInput input =
-      owner.MakeSummonedReplayInput(attacker, request, *context.skills);
+  combat::SummonedReplayInput input = owner.combat().MakeSummonedReplayInput(
+      attacker, request, *context.skills);
   if (request.skill_id == attacker.skill_id() &&
       std::cmp_not_equal(request.hit_count, context.count.lines) &&
       input.support == combat::CalcDamageSupport::kExact) {
     input.support = combat::CalcDamageSupport::kLineCount;
   }
   const combat::SummonedAttackReplay replay =
-      owner.mutable_summoned_damage_replay().Resolve(
+      owner.combat().mutable_summoned_damage_replay().Resolve(
           draws, input, context.targets, context.now);
   if (const std::optional<combat::DamageMismatch>& mismatch =
           replay.first_mismatch) {
-    owner.NotifyDamageMismatch(
+    owner.combat().NotifyDamageMismatch(
         std::format("summon {} line {}", attacker.skill_id(), mismatch->line),
         mismatch->client, mismatch->server,
         static_cast<uint32_t>(replay.mismatched_targets - 1), context.now);
   }
   if (replay.skipped != combat::CalcDamageSupport::kExact) {
-    owner.NotifyCombatNotice(
+    owner.combat().NotifyCombatNotice(
         combat::CombatNotice::kNotReplayed,
         std::format("summon skill {} not replayed: {}", request.skill_id,
                     combat::CalcDamageSupportName(replay.skipped)),
@@ -251,25 +256,26 @@ void BoundOwnerStreamLines(const SummonedReplayContext& context,
   const combat::AttackCount count{.attack_count = context.count.lines,
                                   .lines = context.count.lines,
                                   .max_targets = context.count.max_targets};
-  combat::AttackReplayInput input =
-      owner.MakeAttackReplayInput(attack, &entry, *context.skills, count);
+  combat::AttackReplayInput input = owner.combat().MakeAttackReplayInput(
+      attack, &entry, *context.skills, count);
   if (manual) {
     combat::SetSummonedManualCallSite(input);
   } else {
     combat::SetJaguarCallSite(input);
   }
-  const combat::AttackReplay replay = owner.mutable_damage_replay().Resolve(
-      draws, input, context.targets, context.now);
+  const combat::AttackReplay replay =
+      owner.combat().mutable_damage_replay().Resolve(
+          draws, input, context.targets, context.now);
   if (const std::optional<combat::DamageMismatch>& mismatch =
           replay.first_mismatch) {
-    owner.NotifyDamageMismatch(
+    owner.combat().NotifyDamageMismatch(
         std::format("summon owner stream skill {} line {}", request.skill_id,
                     mismatch->line),
         mismatch->client, mismatch->server,
         static_cast<uint32_t>(replay.mismatched_targets - 1), context.now);
   }
   if (replay.skipped != combat::CalcDamageSupport::kExact) {
-    owner.NotifyCombatNotice(
+    owner.combat().NotifyCombatNotice(
         combat::CombatNotice::kNotReplayed,
         std::format("summon owner stream skill {} not replayed: {}",
                     request.skill_id,
@@ -382,16 +388,17 @@ std::optional<RemovedSummoned> SummonedPool::RemoveOwnedById(
 void SummonedPool::ReregisterCarried(user::User& owner, const UserPool& users,
                                      const SummonedClock::time_point now) {
   const std::vector<Summoned> carried =
-      std::exchange(owner.carried_summoned(), {});
+      std::exchange(owner.summoned().carried_summoned(), {});
   for (const Summoned& summoned : carried) {
     if (summoned.IsExpired(now)) {
-      owner.OnSummonedRemoved(summoned, SummonedLeaveType::kUpdate);
+      owner.summoned().OnSummonedRemoved(summoned, SummonedLeaveType::kUpdate);
       continue;
     }
     if (summoned.type().move_ability == summoned::MoveAbility::kStop ||
         CountOwned(owner.character_id(), kAllSummonedSkills) >=
             constants::kMaxSummonedPerUser) {
-      owner.OnSummonedRemoved(summoned, SummonedLeaveType::kLeaveField);
+      owner.summoned().OnSummonedRemoved(summoned,
+                                         SummonedLeaveType::kLeaveField);
       continue;
     }
     Reregister(summoned, owner, users);
@@ -496,7 +503,7 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
     util::LogWarn("[Summoned] {} summon {} attack (skill {}) refused: {}",
                   owner.character_id(), request.summoned_id, request.skill_id,
                   reason);
-    owner.NotifyCombatNotice(
+    owner.combat().NotifyCombatNotice(
         combat::CombatNotice::kRefused,
         std::format("summon skill {} refused: {}", request.skill_id, reason),
         now);
@@ -515,13 +522,13 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
     owner_stream = drawn != nullptr &&
                    drawn->owner_id() == owner.character_id() &&
                    combat::DrawsOwnerCalcDamage(drawn->skill_id());
-    owner.mutable_summoned_damage_replay().Draw(
+    owner.combat().mutable_summoned_damage_replay().Draw(
         request,
         drawn == nullptr || combat::DrawsSummonedCalcDamage(
                                 drawn->skill_id(), drawn->type().assist_type),
         draws);
     if (owner_stream) {
-      owner_draws = owner.mutable_damage_replay().DrawTargets(
+      owner_draws = owner.combat().mutable_damage_replay().DrawTargets(
           static_cast<size_t>(request.target_count));
     }
   }
@@ -592,15 +599,15 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
   const combat::CharacterDataSkillSource skills(owner.character_data());
   combat::SummonedAttackCount count =
       CountSummonedAttack(owner, *summoned, request, data, info, action, skills,
-                          owner.temporary_stats());
+                          owner.buffs().temporary_stats());
   if (!FitsSummonedAttackCount(request, count)) {
     // The client sent it before the LP 46 that ended a line raising stat
     const auto since = now - constants::kAttackCountGrace;
     std::optional<combat::SummonedAttackCount> grace;
-    if (owner.temporary_stats().HasEndedSince(since)) {
+    if (owner.buffs().temporary_stats().HasEndedSince(since)) {
       grace = CountSummonedAttack(
           owner, *summoned, request, data, info, action, skills,
-          owner.temporary_stats().WithEndedSince(since));
+          owner.buffs().temporary_stats().WithEndedSince(since));
     }
     if (!grace || !FitsSummonedAttackCount(request, *grace)) {
       refuse(std::format("{} targets x {} lines, at most {} x {}",
@@ -678,9 +685,9 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
   }
   reach.x += constants::kSummonedPositionSlackX;
   reach.y += constants::kSummonedPositionSlackY;
-  const combat::AttackerStat attacker_stat =
-      combat::MakeAttackerStat(owner.character_data(), owner.basic_stat(),
-                               owner.secondary_stat(), owner.temporary_stats());
+  const combat::AttackerStat attacker_stat = combat::MakeAttackerStat(
+      owner.character_data(), owner.stat().basic_stat(),
+      owner.stat().secondary_stat(), owner.buffs().temporary_stats());
   int64_t max_damage =
       summoned::IsWildHunterSummonJaguar(summoned->skill_id())
           ? GetJaguarMaxDamage(attacker_stat, request.skill_id)
@@ -725,7 +732,7 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
           "aimed from ({}, {})",
           owner.character_id(), attacker.id(), target.mob_id, mob->x(),
           mob->y(), origin_x, origin_y);
-      owner.NotifyCombatNotice(
+      owner.combat().NotifyCombatNotice(
           combat::CombatNotice::kSkipped,
           std::format("summon skill {} on mob {} skipped: out of reach",
                       request.skill_id, mob->template_id()),
@@ -733,7 +740,7 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
       continue;
     }
     combat::FillReplayTarget(replay_targets[accepted.target_count], index, *mob,
-                             owner.temporary_stats(), job,
+                             owner.buffs().temporary_stats(), job,
                              owner.character_id());
     accepted.targets[accepted.target_count++] = target;
   }
@@ -769,7 +776,7 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
             "[Summoned] {} summon skill {} line {} above the bound {}, "
             "clamped",
             owner.character_id(), request.skill_id, damage, bounds[line]);
-        owner.NotifyCombatNotice(
+        owner.combat().NotifyCombatNotice(
             combat::CombatNotice::kClamped,
             std::format("summon skill {}: line {} cut to {}", request.skill_id,
                         damage, bounds[line]),
@@ -819,8 +826,8 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
   }
   // 0xD48B60 sends no CP 506 after it: the client waits for LP 748
   if (die_attack && owner.field() == &field) {
-    std::ignore = owner.RemoveSummonedById(attacker.id(),
-                                           SummonedLeaveType::kSelfDestruct);
+    std::ignore = owner.summoned().RemoveSummonedById(
+        attacker.id(), SummonedLeaveType::kSelfDestruct);
   }
 }
 

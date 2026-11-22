@@ -23,6 +23,10 @@
 #include "game/stat/temporary_stat.h"
 #include "net/client_socket.h"
 #include "net/packets/user/user_packet.h"
+#include "user/combat/user_combat.h"
+#include "user/combat/user_force_atom.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "wz/skill_info.h"
@@ -59,7 +63,7 @@ void SetLovelyStingOrigin(user::User& user,
     if (mob != nullptr && !mob->dead() &&
         std::abs(mob->x() - request.point_x) <= reach.x &&
         std::abs(mob->y() - request.point_y) <= reach.y) {
-      user.SetAttackOrigin(
+      user.combat().SetAttackOrigin(
           request.skill_id,
           combat::AttackPoint{.x = request.point_x, .y = request.point_y}, 0);
       return;
@@ -102,8 +106,8 @@ LONEMS_SKILL_EVENT(SkillId::kABurster2LovelySting,
   const int32_t y = mob->y();
   user.socket().SendPacket(net::packets::user::UserExplosionAttack(
       kLovelyStingExplosion, x, y, start.mob_id, kUnreadExplosionKey));
-  user.IssueForceAtomPermit(kLovelyStingExplosion, start.mob_id,
-                            std::chrono::steady_clock::now());
+  user.force_atom().IssueForceAtomPermit(kLovelyStingExplosion, start.mob_id,
+                                         std::chrono::steady_clock::now());
   mob::MobStatFlags flags;
   flags.Set(mob::MobStatFlag::kExplosion);
   std::ignore = field->ResetMobTemporaryStat(start.mob_id, flags,
@@ -113,7 +117,8 @@ LONEMS_SKILL_EVENT(SkillId::kABurster2LovelySting,
 
 // is_explosion_skill 0x140E510: 65101006 fires only from an LP 619
 LONEMS_ATTACK_GATE(SkillId::kUnknownABurster2Skill1006) {
-  if (!user.TakeForceAtomPermit(request.skill_id, request.target_list(), now)) {
+  if (!user.force_atom().TakeForceAtomPermit(request.skill_id,
+                                             request.target_list(), now)) {
     return {.result = combat::AttackGateResult::kRefuse,
             .reason = "no LP 619 explosion granted it"};
   }
@@ -127,15 +132,15 @@ LONEMS_SKILL_HANDLER(SkillId::kABurster2PowerTransfer) {
                              constants::kPowerTransferStartGauge, skill, level,
                              stat::TemporaryStatClock::now());
   gauge.caster_only = true;
-  user.SetTemporaryStat(std::span(&gauge, 1));
+  user.buffs().SetTemporaryStat(std::span(&gauge, 1));
 }
 
 // Its text: the shield takes in y percent of the damage dealt, up to max HP
 LONEMS_SKILL_EVENT(SkillId::kABurster2PowerTransfer,
                    SkillEvent::kAttackResolved) {
   const combat::AttackResult* result = event.attack_resolved.result;
-  const stat::TemporaryStatEntry* gauge =
-      user.temporary_stats().Get(CharacterTemporaryStat::kPowerTransferGauge);
+  const stat::TemporaryStatEntry* gauge = user.buffs().temporary_stats().Get(
+      CharacterTemporaryStat::kPowerTransferGauge);
   if (level <= 0 || result == nullptr || user.dead() || gauge == nullptr ||
       gauge->reason != skill.skill_id()) {
     return;
@@ -144,7 +149,7 @@ LONEMS_SKILL_EVENT(SkillId::kABurster2PowerTransfer,
       std::min(int64_t{gauge->value} + SumAttackDamage(*result) *
                                            skill.GetLevelData(level).y() /
                                            util::kPercent32,
-               int64_t{user.basic_stat().mhp});
+               int64_t{user.stat().basic_stat().mhp});
   if (pool <= gauge->value) {
     return;
   }

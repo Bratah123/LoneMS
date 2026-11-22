@@ -10,6 +10,7 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "wz/skill_info.h"
 
@@ -45,7 +46,7 @@ LONEMS_SKILL_HANDLER(SkillId::kHayato2MilitaryMight) {
           MakeSkillTemporaryStat(temporary_stat, value, skill, level, now);
     }
   }
-  user.SetTemporaryStat(std::span(entries).first(count));
+  user.buffs().SetTemporaryStat(std::span(entries).first(count));
 }
 
 LONEMS_SKILL_HANDLER(SkillId::kHayato2KatanaBooster) {

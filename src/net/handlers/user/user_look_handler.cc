@@ -8,6 +8,7 @@
 #include "net/packets/field/user_pool_packet.h"
 #include "server/channel/channel_server.h"
 #include "user/active_look.h"
+#include "user/look/user_look.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -36,8 +37,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserActivateEffectItem) {
   if (packet.failed()) {
     return;
   }
-  const user::ActiveLookChange change =
-      client.SetActiveEffectItem(item_id, std::chrono::steady_clock::now());
+  const user::ActiveLookChange change = client.look().SetActiveEffectItem(
+      item_id, std::chrono::steady_clock::now());
   if (change == user::ActiveLookChange::kRejected) {
     LogRejected(client, "effect item", item_id);
   } else if (change == user::ActiveLookChange::kChanged) {
@@ -53,7 +54,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserActivateNickItem) {
   if (packet.failed()) {
     return;
   }
-  const user::ActiveLookChange change = client.SetActiveNickItem(
+  const user::ActiveLookChange change = client.look().SetActiveNickItem(
       item_id, position, std::chrono::steady_clock::now());
   if (change == user::ActiveLookChange::kRejected) {
     LogRejected(client, "nick item", item_id);
@@ -70,7 +71,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserActivateDamageSkin) {
     return;
   }
   const user::ActiveLookChange change =
-      client.SetActiveDamageSkin(skin, std::chrono::steady_clock::now());
+      client.look().SetActiveDamageSkin(skin, std::chrono::steady_clock::now());
   if (change == user::ActiveLookChange::kRejected) {
     LogRejected(client, "damage skin", skin);
   } else if (change == user::ActiveLookChange::kChanged) {
@@ -86,7 +87,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSetCustomizeEffect) {
   if (packet.failed()) {
     return;
   }
-  const user::ActiveLookChange change = client.SetCustomizeEffect(
+  const user::ActiveLookChange change = client.look().SetCustomizeEffect(
       item_id, position, std::chrono::steady_clock::now());
   if (change == user::ActiveLookChange::kRejected) {
     LogRejected(client, "customize effect", item_id);
@@ -102,8 +103,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserDefaultWingItem) {
   if (packet.failed()) {
     return;
   }
-  const user::ActiveLookChange change =
-      client.AnnounceDefaultWing(item_id, std::chrono::steady_clock::now());
+  const user::ActiveLookChange change = client.look().AnnounceDefaultWing(
+      item_id, std::chrono::steady_clock::now());
   if (change == user::ActiveLookChange::kRejected) {
     LogRejected(client, "default wing", item_id);
   } else if (change == user::ActiveLookChange::kChanged) {
@@ -119,7 +120,8 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   if (packet.failed()) {
     return;
   }
-  client.OnSetDressChangedRequest(dressed, std::chrono::steady_clock::now());
+  client.look().OnSetDressChangedRequest(dressed,
+                                         std::chrono::steady_clock::now());
 }
 
 }  // namespace lonems::server

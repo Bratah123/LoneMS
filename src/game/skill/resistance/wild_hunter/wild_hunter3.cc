@@ -13,6 +13,7 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "wz/skill_info.h"
 
@@ -57,7 +58,7 @@ LONEMS_SKILL_HANDLER(SkillId::kWildHunter3FelineBerserk) {
         MakeSkillTemporaryStat(CharacterTemporaryStat::kBeastFormMaxHP,
                                max_hp_rate, skill, level, now);
   }
-  user.SetTemporaryStat(std::span(entries).first(count));
+  user.buffs().SetTemporaryStat(std::span(entries).first(count));
 }
 
 // A second cast or CP 230 turns it off
@@ -70,7 +71,7 @@ LONEMS_SKILL_HANDLER(SkillId::kWildHunter3Backstep) {
   stat::TemporaryStatEntry draw_back = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kDrawBack, kDrawBackOn, skill, level, now);
   HoldUntilToggledOff(draw_back, now);
-  user.SetTemporaryStat(std::span(&draw_back, 1));
+  user.buffs().SetTemporaryStat(std::span(&draw_back, 1));
 }
 
 LONEMS_SKILL_USE_GATE(SkillId::kWildHunter3HuntingAssistantUnit) {

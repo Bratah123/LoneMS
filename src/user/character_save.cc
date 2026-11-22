@@ -5,7 +5,6 @@
 
 #include <array>
 #include <asio/any_io_executor.hpp>
-#include <asio/execution.hpp>
 #include <asio/execution_context.hpp>
 #include <chrono>
 #include <cstddef>

@@ -4,6 +4,9 @@
 #include "net/packet_handler.h"
 #include "net/packets/wvs_context/skill_packet.h"
 #include "server/channel/channel_server.h"
+#include "user/combat/user_skills.h"
+#include "user/inventory/user_item_use.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -29,7 +32,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUpRequest) {
             client.character_data(), {}, true, false));
     return;
   }
-  client.OnSkillUpRequest(skill_id, count == kSkillUpOnePointCount ? 1 : count);
+  client.skills().OnSkillUpRequest(skill_id,
+                                   count == kSkillUpOnePointCount ? 1 : count);
 }
 
 // CWvsContext::SendHyperSkillUpRequest 0x16DA6F0: update time, skill id
@@ -44,7 +48,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserHyperSkillUpRequest) {
             client.character_data(), {}, true, false));
     return;
   }
-  client.OnHyperSkillUpRequest(skill_id);
+  client.skills().OnHyperSkillUpRequest(skill_id);
 }
 
 // CWvsContext::SendSkillLearnItemUseRequest 0x16A46B0: time, slot, item id
@@ -62,7 +66,7 @@ LONEMS_PACKET_HANDLER(ChannelServer,
         true));
     return;
   }
-  client.OnSkillLearnItemUseRequest(position, item_id);
+  client.item_use().OnSkillLearnItemUseRequest(position, item_id);
 }
 
 // SendHyperSkillResetRequest 0x16DA7A0 is exclusive. The reset is not built
@@ -91,7 +95,7 @@ LONEMS_PACKET_HANDLER(ChannelServer,
                   server.name(), client.character_id());
     return;
   }
-  client.OnCalcDamageStatSetRequest();
+  client.buffs().OnCalcDamageStatSetRequest();
 }
 
 // CWvsContext::CheckTemporaryStatDuration 0x16D3E70, empty, 200 ms apart
@@ -102,7 +106,7 @@ LONEMS_PACKET_HANDLER(ChannelServer,
                   server.name(), client.character_id());
     return;
   }
-  client.CheckTemporaryStatDuration();
+  client.buffs().CheckTemporaryStatDuration();
 }
 
 }  // namespace lonems::server

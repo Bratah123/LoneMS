@@ -29,6 +29,9 @@
 #include "net/packets/user/user_packet.h"
 #include "net/packets/user/user_remote_packet.h"
 #include "net/packets/wvs_context/defense_shop_packet.h"
+#include "user/quest/user_quests.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -398,7 +401,7 @@ void DefenseGame::OnBuy(user::User& user, const int32_t item_id,
     return;
   }
   if (item_id == constants::kAnubisEye &&
-      user.temporary_stats().IsSet(
+      user.buffs().temporary_stats().IsSet(
           stat::CharacterTemporaryStat::kPyramidBonusDamageBuff)) {
     refuse(constants::DefenseShopFailCode::kAlreadyPossess);
     return;
@@ -442,7 +445,7 @@ void DefenseGame::ApplyEye(user::User& user, const int32_t item_id,
         .stat = stat::CharacterTemporaryStat::kPyramidBonusDamageBuff,
         .value = level.damage()};
     effect.count = 1;
-    user.ApplyItemBuff(effect, item_id, now);
+    user.buffs().ApplyItemBuff(effect, item_id, now);
     return;
   }
   std::array<ObjectId, constants::kMaxDefenseLiveMobs> ids{};
@@ -587,7 +590,7 @@ void DefenseGame::RewardMembers(const DefenseOutcome& outcome) {
     const int64_t exp =
         PyramidBaseExp(level) * ratio / (util::kPercent * kPyramidRatioScale);
     if (exp > 0) {
-      static_cast<void>(user->IncExp(exp, true));
+      static_cast<void>(user->stat().IncExp(exp, true));
     }
     const DefenseScore* score = FindScore(user->character_id());
     user->socket().SendPacket(net::packets::field::DefenseResult(
@@ -597,8 +600,8 @@ void DefenseGame::RewardMembers(const DefenseOutcome& outcome) {
          .kills = score != nullptr ? DefenseWireValue(score->kills) : 0,
          .exp = static_cast<uint32_t>(std::clamp<int64_t>(
              exp, 0, std::numeric_limits<uint32_t>::max()))}));
-    user->SetQuestEx(constants::kDefenseResultQuest, "wave", waves);
-    user->SetQuestEx(constants::kDefenseLifeQuest, "life", life);
+    user->quests().SetQuestEx(constants::kDefenseResultQuest, "wave", waves);
+    user->quests().SetQuestEx(constants::kDefenseLifeQuest, "life", life);
   }
 }
 

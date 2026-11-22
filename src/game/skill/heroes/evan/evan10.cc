@@ -25,6 +25,8 @@
 #include "game/stat/temporary_stat.h"
 #include "net/client_socket.h"
 #include "net/packets/user/user_packet.h"
+#include "user/combat/user_combat.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/rng.h"
 #include "world/party/party.h"
@@ -74,7 +76,7 @@ LONEMS_SKILL_HANDLER(SkillId::kEvan10SoulStone) {
                              skill, level, stat::TemporaryStatClock::now());
   stone.extra[kSoulStoneLevelExtra] = level;
   stone.caster_only = true;
-  user.SetTemporaryStat(std::span(&stone, 1));
+  user.buffs().SetTemporaryStat(std::span(&stone, 1));
   const auto members = static_cast<size_t>(std::max(data.y() - 1, 0));
   if (members == 0) {
     return;
@@ -100,16 +102,16 @@ LONEMS_SKILL_HANDLER(SkillId::kEvan10SoulStone) {
 // Its text: a holder who dies stands up where it lies with x percent HP
 LONEMS_SKILL_EVENT(SkillId::kEvan10SoulStone, SkillEvent::kDeath) {
   const stat::TemporaryStatEntry* stone =
-      user.temporary_stats().Get(CharacterTemporaryStat::kSoulStone);
+      user.buffs().temporary_stats().Get(CharacterTemporaryStat::kSoulStone);
   if (stone == nullptr || stone->reason != skill.skill_id() || !user.dead() ||
       stone->expire <= stat::TemporaryStatClock::now()) {
     return;
   }
   const int32_t stone_level =
       std::clamp(stone->extra[kSoulStoneLevelExtra], 1, skill.max_level());
-  user.ResetTemporaryStat(skill.skill_id());
-  user.ReviveInPlace(skill.skill_id(), stone_level,
-                     skill.GetLevelData(stone_level).x());
+  user.buffs().ResetTemporaryStat(skill.skill_id());
+  user.combat().ReviveInPlace(skill.skill_id(), stone_level,
+                              skill.GetLevelData(stone_level).x());
   user.socket().SendPacket(net::packets::user::UserEffectLocal(
       net::packets::user::UserEffectType::kSoulStoneUse));
 }

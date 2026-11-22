@@ -37,7 +37,7 @@
 #include "server/server_config.h"
 #include "server/shop_library.h"
 #include "user/character_save.h"
-#include "user/user.h"
+#include "user/user_fwd.h"
 #include "user/world_notifier.h"
 #include "world/channel.h"
 #include "world/dojang/dojang_ranking.h"

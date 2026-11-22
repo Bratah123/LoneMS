@@ -24,6 +24,10 @@
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
 #include "game/summoned/summoned_handler.h"
+#include "user/combat/user_skills.h"
+#include "user/companion/user_summoned.h"
+#include "user/inventory/user_inventory.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/rng.h"
@@ -51,7 +55,8 @@ constexpr size_t kWingsJumpTimeValue = 0;
 int32_t GetLiveCrewBits(const user::User& user) {
   int32_t bits = 0;
   for (size_t i = 0; i < kAllAboardCrew.size(); ++i) {
-    if (user.FindSummoned(SkillIdValue(kAllAboardCrew[i])) != nullptr) {
+    if (user.summoned().FindSummoned(SkillIdValue(kAllAboardCrew[i])) !=
+        nullptr) {
       bits |= 1 << i;
     }
   }
@@ -61,20 +66,23 @@ int32_t GetLiveCrewBits(const user::User& user) {
 // PDamageForPvM 0xD30710, GetPAD 0xD0C695 and the others read these bits
 void RebuildSpiritLink(user::User& user) {
   const stat::LearnedSkill ahoy =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kCaptainAhoyMateys));
+      user.skills().GetLearnedSkill(SkillIdValue(SkillId::kCaptainAhoyMateys));
   const int32_t bits = GetLiveCrewBits(user);
   const summoned::SummonedClock::time_point now =
       summoned::SummonedClock::now();
   summoned::SummonedClock::time_point last_expire = now;
   for (const SkillId crew : kAllAboardCrew) {
-    const summoned::Summoned* summoned = user.FindSummoned(SkillIdValue(crew));
+    const summoned::Summoned* summoned =
+        user.summoned().FindSummoned(SkillIdValue(crew));
     if (summoned != nullptr && summoned->expires()) {
       last_expire = std::max(last_expire, summoned->expire());
     }
   }
   if (!ahoy.learned() || bits == 0 || last_expire <= now) {
-    if (user.temporary_stats().IsSet(CharacterTemporaryStat::kSpiritLink)) {
-      user.ResetTemporaryStat(SkillIdValue(SkillId::kCaptainAhoyMateys));
+    if (user.buffs().temporary_stats().IsSet(
+            CharacterTemporaryStat::kSpiritLink)) {
+      user.buffs().ResetTemporaryStat(
+          SkillIdValue(SkillId::kCaptainAhoyMateys));
     }
     return;
   }
@@ -84,7 +92,7 @@ void RebuildSpiritLink(user::User& user) {
       std::chrono::duration_cast<std::chrono::milliseconds>(last_expire - now)
           .count());
   link.expire = last_expire;
-  user.SetTemporaryStat(std::span(&link, 1));
+  user.buffs().SetTemporaryStat(std::span(&link, 1));
 }
 
 LONEMS_SKILL_HANDLER(SkillId::kGunslingerGunBooster) {
@@ -122,25 +130,26 @@ LONEMS_SKILL_HANDLER(SkillId::kGunslingerInfinityBlast) {
         user.character_id(), item_id, data.bullet_consume());
     return;
   }
-  user.ApplyInventoryChange(*change, false);
+  user.inventory().ApplyInventoryChange(*change, false);
   const stat::TemporaryStatEntry blast =
       MakeSkillTemporaryStat(CharacterTemporaryStat::kNoBulletConsume,
                              item_id - constants::kInfinityBlastItemBase, skill,
                              level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&blast, 1));
+  user.buffs().SetTemporaryStat(std::span(&blast, 1));
 }
 
 // DoActiveSkill_BoundJump 0x1548787 sends it once per jump chain
 LONEMS_SKILL_HANDLER(SkillId::kGunslingerWings1011) {
-  std::ignore = user.SetSkillValue(skill.skill_id(), kWingsJumpTimeValue,
-                                   util::NowSteadyMillis());
+  std::ignore = user.skills().SetSkillValue(
+      skill.skill_id(), kWingsJumpTimeValue, util::NowSteadyMillis());
 }
 
 // TryDoingWings 0x14AB180 glides only while the jump's add attack is armed
 LONEMS_SKILL_USE_GATE(SkillId::kGunslingerWings1005) {
   const int32_t jump_id = SkillIdValue(SkillId::kGunslingerWings1011);
   const wz::SkillEntry* jump = wz::SkillInfo::Get().GetSkill(jump_id);
-  const int64_t jumped = user.skill_values().Get(jump_id, kWingsJumpTimeValue);
+  const int64_t jumped =
+      user.skills().skill_values().Get(jump_id, kWingsJumpTimeValue);
   const int64_t permit =
       int64_t{jump != nullptr ? jump->add_attack_permit_time() : 0} +
       constants::kWingsGlideSlack.count();
@@ -156,12 +165,12 @@ LONEMS_SKILL_HANDLER(SkillId::kGunslingerWings1005) {}
 // DoActiveSkill_Summon 0x153E2D2 removed the old crew, its text picks one
 LONEMS_SUMMONED_CAST(SkillId::kGunslingerScurvySummons1012) {
   for (const SkillId crew : kScurvySummonsCrew) {
-    std::ignore = user.RemoveSummoned(SkillIdValue(crew),
-                                      summoned::SummonedLeaveType::kDefault);
+    std::ignore = user.summoned().RemoveSummoned(
+        SkillIdValue(crew), summoned::SummonedLeaveType::kDefault);
   }
   const int32_t cast_id = skill.skill_id();
   const auto last = static_cast<int32_t>(
-      user.skill_values().Get(cast_id, kLastScurvyCrewValue));
+      user.skills().skill_values().Get(cast_id, kLastScurvyCrewValue));
   std::array<int32_t, kScurvySummonsCrew.size()> choices{};
   size_t count = 0;
   for (const SkillId crew : kScurvySummonsCrew) {
@@ -174,8 +183,8 @@ LONEMS_SUMMONED_CAST(SkillId::kGunslingerScurvySummons1012) {
   const size_t index = rng != nullptr ? static_cast<size_t>(rng->NextInt(
                                             0, static_cast<int32_t>(count) - 1))
                                       : 0;
-  std::ignore =
-      user.SetSkillValue(cast_id, kLastScurvyCrewValue, choices[index]);
+  std::ignore = user.skills().SetSkillValue(cast_id, kLastScurvyCrewValue,
+                                            choices[index]);
   summoned::SummonedCast cast;
   cast.skill_ids[cast.count++] = choices[index];
   return cast;

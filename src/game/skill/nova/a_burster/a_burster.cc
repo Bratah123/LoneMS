@@ -28,6 +28,9 @@
 #include "net/client_socket.h"
 #include "net/packets/user/user_packet.h"
 #include "net/packets/wvs_context/skill_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/quest/user_quests.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -65,11 +68,13 @@ constexpr auto kNoRechargeSkills = std::to_array<SkillId>({
 }
 
 [[nodiscard]] int64_t StateValue(const user::User& user, const size_t index) {
-  return user.skill_values().Get(SkillIdValue(kSoulRechargeSkill), index);
+  return user.skills().skill_values().Get(SkillIdValue(kSoulRechargeSkill),
+                                          index);
 }
 
 void SetStateValue(user::User& user, const size_t index, const int64_t value) {
-  if (!user.SetSkillValue(SkillIdValue(kSoulRechargeSkill), index, value)) {
+  if (!user.skills().SetSkillValue(SkillIdValue(kSoulRechargeSkill), index,
+                                   value)) {
     util::LogWarn("[Skill] {} Soul Recharge state not kept: SkillValues full",
                   user.character_id());
   }
@@ -77,13 +82,13 @@ void SetStateValue(user::User& user, const size_t index, const int64_t value) {
 
 [[nodiscard]] stat::LearnedSkill Learned(const user::User& user,
                                          const SkillId skill_id) {
-  return user.GetLearnedSkill(SkillIdValue(skill_id));
+  return user.skills().GetLearnedSkill(SkillIdValue(skill_id));
 }
 
 // The rolled skill's onActive, the capital key on 65101006
 [[nodiscard]] int32_t RechargeRate(const user::User& user,
                                    const int32_t skill_id) {
-  const stat::LearnedSkill learned = user.GetLearnedSkill(skill_id);
+  const stat::LearnedSkill learned = user.skills().GetLearnedSkill(skill_id);
   if (!learned.learned()) {
     return 0;
   }
@@ -141,8 +146,8 @@ void CountRechargeChallenge(user::User& user) {
   if (done >= constants::kRechargeChallengeCount) {
     return;
   }
-  user.SetQuestRecord(constants::kRechargeChallengeRecord,
-                      std::to_string(done + 1));
+  user.quests().SetQuestRecord(constants::kRechargeChallengeRecord,
+                               std::to_string(done + 1));
 }
 
 // Affinity Heart IV's text: on a recharge, its y damage for 5 seconds
@@ -162,7 +167,7 @@ void ApplyAffinityHeartIvDamage(user::User& user) {
   entry.duration_ms = static_cast<int32_t>(
       std::chrono::duration_cast<std::chrono::milliseconds>(term).count());
   entry.expire = now + term;
-  user.SetTemporaryStat(std::span(&entry, 1));
+  user.buffs().SetTemporaryStat(std::span(&entry, 1));
 }
 
 void Recharge(user::User& user) {
@@ -269,7 +274,7 @@ void OnRequestSetOffTrinity(user::User& user) {
     return;
   }
   // SetOffStateForTrinity 0x1682470 keeps it on under SoulExalt
-  if (user.temporary_stats().GetValue(
+  if (user.buffs().temporary_stats().GetValue(
           stat::CharacterTemporaryStat::kSoulExalt) != 0) {
     return;
   }
@@ -321,7 +326,7 @@ LONEMS_SKILL_EVENT(kSoulRechargeSkill, SkillEvent::kAttackResolved) {
                                     static_cast<SkillId>(skill_id))) {
     return;
   }
-  const std::optional<combat::KeydownHold>& hold = user.keydown_hold();
+  const std::optional<combat::KeydownHold>& hold = user.skills().keydown_hold();
   if (hold && hold->skill_id == skill_id && hold->attacks > 1) {
     return;
   }

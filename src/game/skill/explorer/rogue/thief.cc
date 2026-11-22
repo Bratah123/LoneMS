@@ -21,6 +21,8 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "net/packets/field/mob_pool_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/time.h"
 #include "wz/skill_info.h"
@@ -37,17 +39,17 @@ constexpr size_t kCriticalGrowthStepValue = 0;
 // Its text: the rate grows every interval or attack, past the cap it restarts
 void StepCriticalGrowth(user::User& user, const wz::SkillEntry& growth,
                         const int32_t growth_level) {
-  const stat::LearnedSkill prime =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kShadowerPrimeCritical));
+  const stat::LearnedSkill prime = user.skills().GetLearnedSkill(
+      SkillIdValue(SkillId::kShadowerPrimeCritical));
   const wz::SkillEntry* source = prime.learned() ? prime.entry : &growth;
   const int32_t level = prime.learned() ? prime.level : growth_level;
   const int32_t step = source->GetLevelData(level).x();
-  std::ignore = user.SetSkillValue(growth.skill_id(), kCriticalGrowthStepValue,
-                                   util::NowSteadyMillis());
+  std::ignore = user.skills().SetSkillValue(
+      growth.skill_id(), kCriticalGrowthStepValue, util::NowSteadyMillis());
   if (step <= 0) {
     return;
   }
-  int32_t rate = user.temporary_stats().GetValue(
+  int32_t rate = user.buffs().temporary_stats().GetValue(
                      CharacterTemporaryStat::kCriticalGrowing) +
                  step;
   if (rate > constants::kCriticalGrowingMax) {
@@ -58,7 +60,7 @@ void StepCriticalGrowth(user::User& user, const wz::SkillEntry& growth,
   stat::TemporaryStatEntry growing = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kCriticalGrowing, rate, *source, level, now);
   HoldUntilToggledOff(growing, now);
-  user.SetTemporaryStat(std::span(&growing, 1));
+  user.buffs().SetTemporaryStat(std::span(&growing, 1));
 }
 
 }  // namespace
@@ -91,8 +93,8 @@ LONEMS_SKILL_EVENT(SkillId::kThiefCriticalGrowth, SkillEvent::kFieldTick) {
     return;
   }
   const int32_t interval = skill.GetLevelData(level).sub_time();
-  const int64_t last =
-      user.skill_values().Get(skill.skill_id(), kCriticalGrowthStepValue);
+  const int64_t last = user.skills().skill_values().Get(
+      skill.skill_id(), kCriticalGrowthStepValue);
   if (interval <= 0 ||
       util::NowSteadyMillis() - last <
           std::chrono::duration_cast<std::chrono::milliseconds>(

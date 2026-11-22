@@ -23,6 +23,10 @@
 #include "game/job/job.h"
 #include "game/quest/quest_demand.h"
 #include "net/packets/mirror_dungeon/mirror_dungeon_packet.h"
+#include "user/inventory/user_inventory.h"
+#include "user/quest/user_quests.h"
+#include "user/social/user_party.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -58,8 +62,8 @@ int32_t RecordInt(const user::User& user, const wz::MirrorDungeon& dungeon,
 void SetRecordInt(user::User& user, const wz::MirrorDungeon& dungeon,
                   const std::string_view key, const int32_t value) {
   if (dungeon.record_id > 0) {
-    user.SetQuestEx(static_cast<uint16_t>(dungeon.record_id), key,
-                    std::to_string(value));
+    user.quests().SetQuestEx(static_cast<uint16_t>(dungeon.record_id), key,
+                             std::to_string(value));
   }
 }
 
@@ -272,10 +276,10 @@ class MirrorDungeonRun final : public FieldInstanceOwner {
         exp = exp * kMirrorDungeonOverLevelExpPercent / util::kPercent;
       }
       const int32_t wp = job::IsZeroJob(stat.job) ? kMirrorDungeonClearWp : 0;
-      if (exp > 0 && !user->IncExp(exp, false)) {
+      if (exp > 0 && !user->stat().IncExp(exp, false)) {
         exp = 0;
       }
-      const int32_t gained_wp = wp > 0 && user->IncWp(wp) ? wp : 0;
+      const int32_t gained_wp = wp > 0 && user->stat().IncWp(wp) ? wp : 0;
       user->socket().SendPacket(
           packets::MirrorDungeonRecord({.clear_seconds = clear_seconds,
                                         .best_seconds = new_best,
@@ -331,7 +335,7 @@ bool CheckMember(user::User& requester, const user::User& member,
   }
   const user::ItemDelta ticket{.item_id = dungeon.item_id, .count = -1};
   if (dungeon.item_id != 0 &&
-      member.CanExchangeItems(std::span(&ticket, 1)).has_value()) {
+      member.inventory().CanExchangeItems(std::span(&ticket, 1)).has_value()) {
     requester.socket().SendPacket(packets::MirrorDungeonEnterFailNoItem(
         name, wz::StringInfo::Get().GetItemName(dungeon.item_id)));
     return false;
@@ -349,7 +353,7 @@ bool IsMirrorWorldField(const int32_t field_id) {
 void GainMirrorWorldKillWp(user::User& user, const int32_t field_id) {
   if (IsMirrorWorldField(field_id) &&
       job::IsZeroJob(user.character_data().character_stat().job)) {
-    static_cast<void>(user.IncWp(kWpPerMirrorWorldKill));
+    static_cast<void>(user.stat().IncWp(kWpPerMirrorWorldKill));
   }
 }
 
@@ -399,7 +403,7 @@ void EnterMirrorDungeon(FieldManager& manager, user::User& user,
     return;
   }
   std::vector<user::User*> members{&user};
-  const world::party::PartyMembers& party = user.party_members();
+  const world::party::PartyMembers& party = user.party().party_members();
   if (party.party_id != 0) {
     if (party.leader_id != user.character_id()) {
       Refuse(user, key, MirrorDungeonEnterFailCode::kNotPartyLeader,
@@ -451,7 +455,9 @@ void EnterMirrorDungeon(FieldManager& manager, user::User& user,
   for (user::User* member : members) {
     if (dungeon->item_id != 0) {
       const user::ItemDelta ticket{.item_id = dungeon->item_id, .count = -1};
-      if (member->ExchangeItems(std::span(&ticket, 1), 0, false).has_value()) {
+      if (member->inventory()
+              .ExchangeItems(std::span(&ticket, 1), 0, false)
+              .has_value()) {
         util::LogWarn("[MirrorDungeon] instance {}: {} lost the entry item",
                       instance.id(), member->character_id());
         continue;

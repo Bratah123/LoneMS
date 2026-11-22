@@ -32,6 +32,10 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/social/user_party.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -55,14 +59,14 @@ constexpr size_t kHolyMagicShellLockoutValue = 1;
 constexpr size_t kHolyFountainLastUseValue = 0;
 
 [[nodiscard]] bool HasMobDisease(const user::User& user) {
-  return std::ranges::any_of(user.temporary_stats().entries(),
+  return std::ranges::any_of(user.buffs().temporary_stats().entries(),
                              mob::IsMobDiseaseEntry);
 }
 
 [[nodiscard]] bool IsHolyMagicShellFree(const user::User& target) {
-  return target.skill_values().Get(SkillIdValue(SkillId::kPriestHolyMagicShell),
-                                   kHolyMagicShellLockoutValue) <=
-         util::NowSteadyMillis();
+  return target.skills().skill_values().Get(
+             SkillIdValue(SkillId::kPriestHolyMagicShell),
+             kHolyMagicShellLockoutValue) <= util::NowSteadyMillis();
 }
 
 // Its text: z percent HP, then no new shell for y s, from any caster
@@ -70,9 +74,9 @@ void OnHolyMagicShellApplied(user::User& target, const wz::SkillEntry& skill,
                              const int32_t level) {
   const wz::SkillLevelData data = skill.GetLevelData(level);
   HealPercentOfMax(target, data.z());
-  std::ignore =
-      target.SetSkillValue(skill.skill_id(), kHolyMagicShellBlockedValue, 0);
-  std::ignore = target.SetSkillValue(
+  std::ignore = target.skills().SetSkillValue(skill.skill_id(),
+                                              kHolyMagicShellBlockedValue, 0);
+  std::ignore = target.skills().SetSkillValue(
       skill.skill_id(), kHolyMagicShellLockoutValue,
       util::NowSteadyMillis() + (int64_t{data.y()} * util::kMillisPerSecond));
 }
@@ -139,10 +143,10 @@ LONEMS_SKILL_HANDLER(SkillId::kPriestDispel) {
   const std::chrono::steady_clock::time_point now =
       std::chrono::steady_clock::now();
   const int64_t left = std::chrono::ceil<std::chrono::seconds>(
-                           user.SkillCooltimeLeft(protection, now))
+                           user.skills().SkillCooltimeLeft(protection, now))
                            .count();
   if (cured > 0 && left > 0) {
-    user.SetSkillCooltime(
+    user.skills().SetSkillCooltime(
         protection,
         util::ClampToInt32(std::max<int64_t>(
             left - (int64_t{data.time()} * static_cast<int64_t>(cured)), 0)),
@@ -170,8 +174,8 @@ LONEMS_SKILL_HANDLER(SkillId::kPriestHolySymbol) {
   size_t shared_count = 0;
   shared[shared_count++] = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kHolySymbol, data.x(), skill, level, now);
-  const stat::LearnedSkill preparation =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kBishopHolySymbolPreparation));
+  const stat::LearnedSkill preparation = user.skills().GetLearnedSkill(
+      SkillIdValue(SkillId::kBishopHolySymbolPreparation));
   if (preparation.learned()) {
     shared[shared_count++] =
         MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieAsrR,
@@ -180,16 +184,16 @@ LONEMS_SKILL_HANDLER(SkillId::kPriestHolySymbol) {
         MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieTerR,
                                preparation.data().ter_r(), skill, level, now);
   }
-  const stat::LearnedSkill drop =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kBishopHolySymbolItemDrop));
+  const stat::LearnedSkill drop = user.skills().GetLearnedSkill(
+      SkillIdValue(SkillId::kBishopHolySymbolItemDrop));
   if (drop.learned()) {
     shared[shared_count++] = MakeSkillTemporaryStat(
         CharacterTemporaryStat::kDropRate, drop.data().v(), skill, level, now);
   }
   std::array<stat::TemporaryStatEntry, 1> own{};
   size_t own_count = 0;
-  const stat::LearnedSkill experience =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kBishopHolySymbolExperience));
+  const stat::LearnedSkill experience = user.skills().GetLearnedSkill(
+      SkillIdValue(SkillId::kBishopHolySymbolExperience));
   if (experience.learned()) {
     own[own_count++] =
         MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieEXP,
@@ -217,7 +221,7 @@ LONEMS_SKILL_HANDLER(SkillId::kPriestHolyMagicShell) {
   stat::TemporaryStatEntry shell =
       MakeSkillTemporaryStat(CharacterTemporaryStat::kHolyMagicShell, guards,
                              skill, level, stat::TemporaryStatClock::now());
-  if (const stat::LearnedSkill persist = user.GetLearnedSkill(
+  if (const stat::LearnedSkill persist = user.skills().GetLearnedSkill(
           SkillIdValue(SkillId::kBishopHolyMagicShellPersist));
       persist.learned()) {
     const int32_t added = util::ClampToInt32(int64_t{persist.data().time()} *
@@ -234,33 +238,33 @@ LONEMS_SKILL_HANDLER(SkillId::kPriestHolyMagicShell) {
 
 // Each mob hit the shell turned into a miss spends one guard
 LONEMS_SKILL_EVENT(SkillId::kPriestHolyMagicShell, SkillEvent::kMobHitMissed) {
-  const stat::TemporaryStatEntry* shell =
-      user.temporary_stats().Get(CharacterTemporaryStat::kHolyMagicShell);
+  const stat::TemporaryStatEntry* shell = user.buffs().temporary_stats().Get(
+      CharacterTemporaryStat::kHolyMagicShell);
   if (shell == nullptr || shell->reason != skill.skill_id()) {
     return;
   }
-  const int64_t blocked =
-      user.skill_values().Get(skill.skill_id(), kHolyMagicShellBlockedValue) +
-      1;
+  const int64_t blocked = user.skills().skill_values().Get(
+                              skill.skill_id(), kHolyMagicShellBlockedValue) +
+                          1;
   if (blocked >= shell->value) {
-    std::ignore =
-        user.SetSkillValue(skill.skill_id(), kHolyMagicShellBlockedValue, 0);
-    user.ResetTemporaryStat(skill.skill_id());
+    std::ignore = user.skills().SetSkillValue(skill.skill_id(),
+                                              kHolyMagicShellBlockedValue, 0);
+    user.buffs().ResetTemporaryStat(skill.skill_id());
     return;
   }
-  std::ignore = user.SetSkillValue(skill.skill_id(),
-                                   kHolyMagicShellBlockedValue, blocked);
+  std::ignore = user.skills().SetSkillValue(
+      skill.skill_id(), kHolyMagicShellBlockedValue, blocked);
 }
 
 // The values go once the shell is gone and its lockout has passed
 LONEMS_SKILL_EVENT(SkillId::kPriestHolyMagicShell, SkillEvent::kFieldTick) {
-  if (!user.skill_values().Has(skill.skill_id()) ||
-      user.temporary_stats().GetReason(
+  if (!user.skills().skill_values().Has(skill.skill_id()) ||
+      user.buffs().temporary_stats().GetReason(
           CharacterTemporaryStat::kHolyMagicShell) == skill.skill_id() ||
       !IsHolyMagicShellFree(user)) {
     return;
   }
-  user.ClearSkillValues(skill.skill_id());
+  user.skills().ClearSkillValues(skill.skill_id());
 }
 
 LONEMS_SKILL_USE_GATE(SkillId::kPriestHolyFountain) {
@@ -319,15 +323,15 @@ LONEMS_SKILL_HANDLER(SkillId::kPriestHolyFountain) {
 
 // The last use is forgotten once the next one is allowed
 LONEMS_SKILL_EVENT(SkillId::kPriestHolyFountain, SkillEvent::kFieldTick) {
-  if (!user.skill_values().Has(skill.skill_id()) ||
+  if (!user.skills().skill_values().Has(skill.skill_id()) ||
       util::NowSteadyMillis() -
-              user.skill_values().Get(skill.skill_id(),
-                                      kHolyFountainLastUseValue) <
+              user.skills().skill_values().Get(skill.skill_id(),
+                                               kHolyFountainLastUseValue) <
           std::chrono::milliseconds(constants::kHolyFountainUseInterval)
               .count()) {
     return;
   }
-  user.ClearSkillValues(skill.skill_id());
+  user.skills().ClearSkillValues(skill.skill_id());
 }
 
 // The owner or the owner's party, even under Undead, while HP is not full
@@ -355,7 +359,7 @@ void OnUserCreateHolidom(user::User& user, const HolidomRequest& request,
     refuse("no live fountain");
     return;
   }
-  const world::party::PartyMembers& party = user.party_members();
+  const world::party::PartyMembers& party = user.party().party_members();
   if (area->owner_id != user.character_id() &&
       (party.party_id == 0 || !party.FindSlot(area->owner_id))) {
     refuse("neither the owner nor in the owner's party");
@@ -367,7 +371,8 @@ void OnUserCreateHolidom(user::User& user, const HolidomRequest& request,
     refuse("outside the fountain");
     return;
   }
-  if (user.character_data().character_stat().hp >= user.basic_stat().mhp) {
+  if (user.character_data().character_stat().hp >=
+      user.stat().basic_stat().mhp) {
     refuse("HP is full");
     return;
   }
@@ -375,7 +380,7 @@ void OnUserCreateHolidom(user::User& user, const HolidomRequest& request,
                              now.time_since_epoch())
                              .count();
   const int64_t last =
-      user.skill_values().Get(fountain_id, kHolyFountainLastUseValue);
+      user.skills().skill_values().Get(fountain_id, kHolyFountainLastUseValue);
   if (last > 0 && now_ms - last < std::chrono::milliseconds(
                                       constants::kHolyFountainUseInterval)
                                       .count()) {
@@ -393,8 +398,8 @@ void OnUserCreateHolidom(user::User& user, const HolidomRequest& request,
     refuse("no use left");
     return;
   }
-  std::ignore =
-      user.SetSkillValue(fountain_id, kHolyFountainLastUseValue, now_ms);
+  std::ignore = user.skills().SetSkillValue(fountain_id,
+                                            kHolyFountainLastUseValue, now_ms);
   HealPercentOfMax(user, percent);
 }
 

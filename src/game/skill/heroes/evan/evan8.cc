@@ -27,6 +27,10 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_combat.h"
+#include "user/combat/user_skills.h"
+#include "user/social/user_party.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -41,7 +45,7 @@ using stat::CharacterTemporaryStat;
 // CWvsContext::CheckDragonFury 0x16D5BB0 with the MP and max MP just set
 [[nodiscard]] int32_t ComputeDragonFury(const user::User& user,
                                         const wz::SkillLevelData& data) {
-  const int32_t mmp = user.basic_stat().mmp;
+  const int32_t mmp = user.stat().basic_stat().mmp;
   const int32_t mp = user.character_data().character_stat().mp;
   const auto low =
       static_cast<int32_t>(int64_t{data.x()} * mmp / util::kPercent);
@@ -53,8 +57,8 @@ using stat::CharacterTemporaryStat;
 [[nodiscard]] bool IsAuraTarget(const user::User& target,
                                 const uint32_t owner_id) {
   return target.character_id() == owner_id ||
-         (target.party_members().party_id != 0 &&
-          target.party_members().FindSlot(owner_id).has_value());
+         (target.party().party_members().party_id != 0 &&
+          target.party().party_members().FindSlot(owner_id).has_value());
 }
 
 }  // namespace
@@ -71,12 +75,12 @@ LONEMS_SKILL_EVENT(SkillId::kEvan8DragonFury, SkillEvent::kStatChanged) {
   const int32_t value =
       level > 0 ? ComputeDragonFury(user, skill.GetLevelData(level)) : 0;
   if (set_field) {
-    user.ClearSkillValues(skill.skill_id());
-  } else if (GetDragonFury(user.skill_values()) == value) {
+    user.skills().ClearSkillValues(skill.skill_id());
+  } else if (GetDragonFury(user.skills().skill_values()) == value) {
     return;
   }
-  std::ignore =
-      user.SetClientCalcDamageValue(skill.skill_id(), kDragonFuryValue, value);
+  std::ignore = user.combat().SetClientCalcDamageValue(skill.skill_id(),
+                                                       kDragonFuryValue, value);
 }
 
 // 0xD33741 adds AddDamSkill2 n to every attacker's damage, not only r's
@@ -160,14 +164,16 @@ LONEMS_AFFECTED_AREA_TICK(SkillId::kEvan8RecoveryAura) {
             {.x = target->position().x, .y = target->position().y})) {
       continue;
     }
-    const int64_t hp = std::max<int64_t>(
-        int64_t{target->basic_stat().mhp} * data.x() / (util::kPercent * ticks),
-        1);
-    const int64_t mp = std::max<int64_t>(
-        int64_t{target->basic_stat().mmp} * data.x() / (util::kPercent * ticks),
-        1);
-    target->IncHp(util::ClampToInt32(hp));
-    target->IncMp(util::ClampToInt32(mp));
+    const int64_t hp =
+        std::max<int64_t>(int64_t{target->stat().basic_stat().mhp} * data.x() /
+                              (util::kPercent * ticks),
+                          1);
+    const int64_t mp =
+        std::max<int64_t>(int64_t{target->stat().basic_stat().mmp} * data.x() /
+                              (util::kPercent * ticks),
+                          1);
+    target->stat().IncHp(util::ClampToInt32(hp));
+    target->stat().IncMp(util::ClampToInt32(mp));
   }
 }
 

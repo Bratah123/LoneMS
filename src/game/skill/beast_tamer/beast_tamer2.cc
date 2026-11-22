@@ -25,6 +25,10 @@
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
 #include "game/summoned/summoned_handler.h"
+#include "user/combat/user_skills.h"
+#include "user/companion/user_summoned.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "wz/skill_info.h"
@@ -46,13 +50,13 @@ constexpr int32_t kMachoSlamChainKey =
 constexpr int32_t kBroAttackIconIndieDamR = 0;
 
 [[nodiscard]] bool InSnowLeopardMode(const user::User& user) {
-  return GetBeastTamerMode(user.temporary_stats()) ==
+  return GetBeastTamerMode(user.buffs().temporary_stats()) ==
          BeastTamerMode::kSnowLeopard;
 }
 
 [[nodiscard]] bool HoldsBroAttackWindow(const user::User& user,
                                         const int32_t skill_id) {
-  return std::ranges::any_of(user.temporary_stats().entries(),
+  return std::ranges::any_of(user.buffs().temporary_stats().entries(),
                              [skill_id](const stat::TemporaryStatEntry& entry) {
                                return entry.stat ==
                                           CharacterTemporaryStat::kIndieDamR &&
@@ -66,12 +70,13 @@ void ShareThunderDashCooltime(user::User& user) {
       std::chrono::steady_clock::now();
   const int64_t left =
       std::chrono::ceil<std::chrono::seconds>(
-          user.SkillCooltimeLeft(
+          user.skills().SkillCooltimeLeft(
               SkillIdValue(SkillId::kBeastTamer2AdvancedThunderDash), now))
           .count();
   if (left > 0) {
-    user.SetSkillCooltime(SkillIdValue(SkillId::kBeastTamer2ThunderDash),
-                          util::ClampToInt32(left), now);
+    user.skills().SetSkillCooltime(
+        SkillIdValue(SkillId::kBeastTamer2ThunderDash),
+        util::ClampToInt32(left), now);
   }
 }
 
@@ -130,13 +135,13 @@ LONEMS_SKILL_EVENT(SkillId::kBeastTamer2LeopardHide,
   if (damage <= 0 || !RollSkillProp(*field, data.prop())) {
     return;
   }
-  const int64_t max_hp = user.basic_stat().mhp;
+  const int64_t max_hp = user.stat().basic_stat().mhp;
   const int64_t room = max_hp - user.character_data().character_stat().hp;
   const int64_t heal =
       std::min({damage * data.x() / util::kPercent,
                 max_hp * kLeopardHideMaxHealPercent / util::kPercent, room});
   if (heal > 0) {
-    user.IncHp(util::ClampToInt32(heal));
+    user.stat().IncHp(util::ClampToInt32(heal));
   }
 }
 
@@ -207,7 +212,8 @@ LONEMS_SKILL_EVENT(SkillId::kBeastTamer2BroAttack,
       .y = mob->y(),
       .foothold = static_cast<uint16_t>(std::max<int16_t>(mob->foothold(), 0)),
       .left = user.position().move_action % 2 != 0};
-  const summoned::Summoned* leopard = user.AddSummoned(skill, level, at);
+  const summoned::Summoned* leopard =
+      user.summoned().AddSummoned(skill, level, at);
   if (leopard == nullptr || user.field() != field) {
     return;
   }

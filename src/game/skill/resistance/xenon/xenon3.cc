@@ -26,6 +26,11 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_combat.h"
+#include "user/combat/user_force_atom.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/time.h"
 #include "wz/skill_info.h"
@@ -73,21 +78,21 @@ void FireAegisSystem(user::User& user, const wz::SkillEntry& skill,
   const wz::SkillLevelData data = skill.GetLevelData(level);
   const int64_t now_ms = util::NowSteadyMillis();
   const int64_t last_fire =
-      user.skill_values().Get(skill.skill_id(), kAegisLastFireValue);
+      user.skills().skill_values().Get(skill.skill_id(), kAegisLastFireValue);
   if (last_fire != 0 && now_ms - last_fire < int64_t{data.y()}) {
     return;
   }
   if (!RollSkillProp(*field, data.prop())) {
     return;
   }
-  std::ignore =
-      user.SetSkillValue(skill.skill_id(), kAegisLastFireValue, now_ms);
+  std::ignore = user.skills().SetSkillValue(skill.skill_id(),
+                                            kAegisLastFireValue, now_ms);
   const int32_t start_delay =
       static_cast<int32_t>(constants::kAegisStartDelay.count());
   const std::chrono::steady_clock::time_point now =
       std::chrono::steady_clock::now();
   for (int32_t missile = 0; missile < std::max(data.x(), 1); ++missile) {
-    user.IssueForceAtom(
+    user.force_atom().IssueForceAtom(
         skill.skill_id(), combat::ForceAtomType::kXenonAegis, mob_id,
         MakeXenonForceAtom(*field, constants::kAegisAngleMin,
                            constants::kAegisAngleMax, start_delay),
@@ -123,17 +128,17 @@ LONEMS_SKILL_EVENT(SkillId::kResHybrid3AegisSystem, SkillEvent::kMobHitMissed) {
 
 // The client raises DamAbsorbShield itself, so a recast ends the old one
 LONEMS_SKILL_HANDLER(SkillId::kResHybrid3HybridDefenses) {
-  const stat::TemporaryStats& temporary = user.temporary_stats();
+  const stat::TemporaryStats& temporary = user.buffs().temporary_stats();
   if (temporary.GetReason(CharacterTemporaryStat::kDamAbsorbShield) ==
       skill.skill_id()) {
-    user.ResetTemporaryStat(skill.skill_id());
+    user.buffs().ResetTemporaryStat(skill.skill_id());
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
   stat::TemporaryStatEntry stack =
       MakeSkillTemporaryStat(CharacterTemporaryStat::kStackBuff, data.prop(),
                              skill, level, stat::TemporaryStatClock::now());
   stack.extra[kHybridDefensesEvadesExtra] = data.x();
-  user.SetTemporaryStat(std::span(&stack, 1));
+  user.buffs().SetTemporaryStat(std::span(&stack, 1));
 }
 
 // DecXenonStackBuff 0x16D3F50, which the client runs with no packet
@@ -144,7 +149,7 @@ LONEMS_SKILL_EVENT(SkillId::kResHybrid3HybridDefenses,
       missed.evasion_skill_id != skill.skill_id()) {
     return;
   }
-  const stat::TemporaryStats& temporary = user.temporary_stats();
+  const stat::TemporaryStats& temporary = user.buffs().temporary_stats();
   const stat::TemporaryStatEntry* stack =
       temporary.Get(CharacterTemporaryStat::kStackBuff);
   if (stack == nullptr || stack->reason != skill.skill_id()) {
@@ -154,7 +159,7 @@ LONEMS_SKILL_EVENT(SkillId::kResHybrid3HybridDefenses,
   const int32_t evades =
       std::max(stack->extra[kHybridDefensesEvadesExtra] - 1, 0);
   if (evades == 0) {
-    user.ResetTemporaryStat(skill.skill_id());
+    user.buffs().ResetTemporaryStat(skill.skill_id());
     return;
   }
   const stat::TemporaryStatEntry* held_shield =
@@ -169,7 +174,7 @@ LONEMS_SKILL_EVENT(SkillId::kResHybrid3HybridDefenses,
   entries[1].stat = CharacterTemporaryStat::kDamAbsorbShield;
   entries[1].value = std::min(absorb + data.z(), kHybridDefensesMaxAbsorb);
   entries[1].extra = {};
-  user.MirrorTemporaryStat(entries);
+  user.buffs().MirrorTemporaryStat(entries);
 }
 
 // The copies, until the user lost x x 100 % of the max HP of the cast
@@ -180,11 +185,12 @@ LONEMS_SKILL_HANDLER(SkillId::kResHybrid3ManifestProjector) {
   stat::TemporaryStatEntry partner = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kShadowPartner, data.y(), skill, level, now);
   HoldUntilToggledOff(partner, now);
-  std::ignore =
-      user.SetSkillValue(skill.skill_id(), kProjectorDamageTakenValue, 0);
-  std::ignore = user.SetSkillValue(skill.skill_id(), kProjectorBudgetValue,
-                                   int64_t{user.basic_stat().mhp} * data.x());
-  user.SetTemporaryStat(std::span(&partner, 1));
+  std::ignore = user.skills().SetSkillValue(skill.skill_id(),
+                                            kProjectorDamageTakenValue, 0);
+  std::ignore = user.skills().SetSkillValue(
+      skill.skill_id(), kProjectorBudgetValue,
+      int64_t{user.stat().basic_stat().mhp} * data.x());
+  user.buffs().SetTemporaryStat(std::span(&partner, 1));
 }
 
 // The damage budget outlives a channel change with the buff
@@ -193,31 +199,32 @@ LONEMS_MIGRATED_SKILL_VALUES(SkillId::kResHybrid3ManifestProjector);
 LONEMS_SKILL_EVENT(SkillId::kResHybrid3ManifestProjector, SkillEvent::kHit) {
   const SkillEventData::Hit& hit = event.hit;
   if (hit.prevented || hit.damage <= 0 ||
-      user.temporary_stats().GetReason(
+      user.buffs().temporary_stats().GetReason(
           CharacterTemporaryStat::kShadowPartner) != skill.skill_id()) {
     return;
   }
-  const int64_t taken =
-      user.skill_values().Get(skill.skill_id(), kProjectorDamageTakenValue) +
-      hit.damage;
-  if (taken >=
-      user.skill_values().Get(skill.skill_id(), kProjectorBudgetValue)) {
-    user.ResetTemporaryStat(skill.skill_id());
+  const int64_t taken = user.skills().skill_values().Get(
+                            skill.skill_id(), kProjectorDamageTakenValue) +
+                        hit.damage;
+  if (taken >= user.skills().skill_values().Get(skill.skill_id(),
+                                                kProjectorBudgetValue)) {
+    user.buffs().ResetTemporaryStat(skill.skill_id());
     return;
   }
-  std::ignore =
-      user.SetSkillValue(skill.skill_id(), kProjectorDamageTakenValue, taken);
+  std::ignore = user.skills().SetSkillValue(skill.skill_id(),
+                                            kProjectorDamageTakenValue, taken);
 }
 
 LONEMS_SKILL_EVENT(SkillId::kResHybrid3ManifestProjector,
                    SkillEvent::kTemporaryStatEnded) {
-  user.ClearSkillValues(skill.skill_id());
+  user.skills().ClearSkillValues(skill.skill_id());
 }
 
 // Its text: only a Xenon past the first job, with room in the gauge
 LONEMS_SKILL_USE_GATE(SkillId::kResHybrid3EmergencyResupply) {
   const int32_t job = JobOf(user);
-  if (!user.GetLearnedSkill(SkillIdValue(SkillId::kResHybridJrSupplySurplus))
+  if (!user.skills()
+           .GetLearnedSkill(SkillIdValue(SkillId::kResHybridJrSupplySurplus))
            .learned()) {
     return std::string_view("Surplus Supply is not learned");
   }
@@ -302,9 +309,10 @@ LONEMS_SKILL_EVENT(SkillId::kResHybrid3Triangulation,
   }
   const std::chrono::steady_clock::time_point now =
       std::chrono::steady_clock::now();
-  user.ArmExplosion(skill.skill_id(), start.mob_id, now,
-                    now + constants::kExplosionTicketLife, now);
-  if (!user.IssueExplosionAttack(skill.skill_id(), start.mob_id, now)) {
+  user.force_atom().ArmExplosion(skill.skill_id(), start.mob_id, now,
+                                 now + constants::kExplosionTicketLife, now);
+  if (!user.force_atom().IssueExplosionAttack(skill.skill_id(), start.mob_id,
+                                              now)) {
     return;
   }
   mob::MobStatFlags flags;
@@ -317,13 +325,13 @@ LONEMS_SKILL_EVENT(SkillId::kResHybrid3Triangulation,
 // The client's LP 619 attack names no key and no point: the oldest ticket
 LONEMS_ATTACK_GATE(SkillId::kResHybrid3Triangulation) {
   const std::optional<combat::AttackPoint> point =
-      user.TakeExplosionAttackKeyless(request.skill_id, request.target_list(),
-                                      now);
+      user.force_atom().TakeExplosionAttackKeyless(request.skill_id,
+                                                   request.target_list(), now);
   if (!point) {
     return {.result = combat::AttackGateResult::kRefuse,
             .reason = "no LP 619 explosion issued it"};
   }
-  user.SetAttackOrigin(request.skill_id, *point, 0);
+  user.combat().SetAttackOrigin(request.skill_id, *point, 0);
   return {.result = combat::AttackGateResult::kAllowFree, .reason = {}};
 }
 

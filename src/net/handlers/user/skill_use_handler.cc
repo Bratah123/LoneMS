@@ -19,6 +19,8 @@
 #include "net/packet_handler.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "server/channel/channel_server.h"
+#include "user/combat/user_combat.h"
+#include "user/combat/user_skills.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -367,7 +369,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
   const std::chrono::steady_clock::time_point now =
       std::chrono::steady_clock::now();
   const std::optional<game::field::TransferTarget> transfer =
-      client.OnSkillUseRequest(
+      client.skills().OnSkillUseRequest(
           game::skill::SkillUseRequest{
               .skill_id = skill_id,
               .level = level,
@@ -410,7 +412,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserEffectLocal) {
                   server.name(), client.character_id(), request.skill_id);
     return;
   }
-  client.OnSkillEffectRequest(request, std::chrono::steady_clock::now());
+  client.skills().OnSkillEffectRequest(request,
+                                       std::chrono::steady_clock::now());
 }
 
 // CUserLocal::CMicroBuff::SendMicroBuffEndTime 0x1532BF0: u32 skill, u32 end
@@ -422,8 +425,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMicroBuffEndTime) {
                   client.character_id());
     return;
   }
-  client.OnMicroBuffEndTime(skill_id, end_time,
-                            std::chrono::steady_clock::now());
+  client.combat().OnMicroBuffEndTime(skill_id, end_time,
+                                     std::chrono::steady_clock::now());
 }
 
 }  // namespace lonems::server

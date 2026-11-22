@@ -10,6 +10,8 @@
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
 #include "server/channel/script_conversation.h"
+#include "user/inventory/user_item_upgrade.h"
+#include "user/inventory/user_item_use.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -33,7 +35,8 @@ constexpr uint32_t kMaxEgoEquipVisibleIndex = 256;
 // CUIEgoEquip::Update 0xE98D60, empty, not exclusive. LP 1199
 LONEMS_PACKET_HANDLER(ChannelServer,
                       opcode::Client::kEgoEquipGaugeCompleteReturn) {
-  client.OnEgoEquipGaugeComplete(std::chrono::steady_clock::now());
+  client.item_upgrade().OnEgoEquipGaugeComplete(
+      std::chrono::steady_clock::now());
 }
 
 // CUIEgoEquip::OnCreateUpgradeItemCostInfo 0xE97530 after the dialog
@@ -44,7 +47,8 @@ LONEMS_PACKET_HANDLER(ChannelServer,
     util::LogDebug("[Item] {} CP 537 malformed", client.character_id());
     return;
   }
-  client.OnEgoEquipCreateUpgradeItem(index, std::chrono::steady_clock::now());
+  client.item_upgrade().OnEgoEquipCreateUpgradeItem(
+      index, std::chrono::steady_clock::now());
 }
 
 // CUIEgoEquip::SendUpgradeItemCostRequest 0xE94250: u32 index, u8 confirm
@@ -56,7 +60,7 @@ LONEMS_PACKET_HANDLER(ChannelServer,
     util::LogDebug("[Item] {} CP 538 malformed", client.character_id());
     return;
   }
-  client.OnEgoEquipCostRequest(index, confirm != 0);
+  client.item_upgrade().OnEgoEquipCostRequest(index, confirm != 0);
 }
 
 // CUIEgoEquip::OnButtonClicked 0xE988C0 button 2005, empty: the tier talk
@@ -90,9 +94,9 @@ LONEMS_PACKET_HANDLER(ChannelServer,
     util::LogDebug("[Item] {} CP 540 malformed", client.character_id());
     return;
   }
-  client.OnEgoEquipCheckUpgradeItem(static_cast<InventoryType>(tab),
-                                    static_cast<int16_t>(position),
-                                    visible_index);
+  client.item_upgrade().OnEgoEquipCheckUpgradeItem(
+      static_cast<InventoryType>(tab), static_cast<int16_t>(position),
+      visible_index);
 }
 
 // CUIEgoEquip::SendLuckyItemRequest 0xE94180, exclusive: tick, slot, -10
@@ -103,10 +107,10 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserLuckyItemUseRequest) {
   const auto now = std::chrono::steady_clock::now();
   if (packet.failed() || packet.remaining() != 0) {
     util::LogDebug("[Item] {} CP 313 malformed", client.character_id());
-    client.OnLuckyItemUseRequest(0, 0, now);
+    client.item_use().OnLuckyItemUseRequest(0, 0, now);
     return;
   }
-  client.OnLuckyItemUseRequest(position, equip_position, now);
+  client.item_use().OnLuckyItemUseRequest(position, equip_position, now);
 }
 
 }  // namespace lonems::server

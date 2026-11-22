@@ -18,6 +18,7 @@
 #include "game/item/item_upgrade.h"
 #include "game/mini_room/mini_room.h"
 #include "net/packets/mini_room/mini_room_packet.h"
+#include "user/social/user_mini_room.h"
 #include "user/user.h"
 #include "util/ascii.h"
 #include "util/log.h"
@@ -37,14 +38,14 @@ constexpr int32_t kFieldIdPrefixDivisor = 1'000'000;
 }  // namespace
 
 MiniRoom* MiniRoomPool::RoomOf(user::User& user, uint8_t* slot) {
-  if (user.mini_room_sn() == 0) {
+  if (user.mini_room().mini_room_sn() == 0) {
     return nullptr;
   }
-  MiniRoom* room = rooms_.Find(user.mini_room_sn());
+  MiniRoom* room = rooms_.Find(user.mini_room().mini_room_sn());
   const std::optional<uint8_t> found =
       room != nullptr ? room->SlotOf(user.character_id()) : std::nullopt;
   if (!found) {
-    user.set_mini_room_sn(0);
+    user.mini_room().set_mini_room_sn(0);
     return nullptr;
   }
   if (slot != nullptr) {
@@ -138,7 +139,7 @@ void MiniRoomPool::Join(MiniRoom& room, user::User& user, const uint8_t slot,
   if (slot == kOwnerSlot && room.entrusted_shop() != nullptr) {
     UnpublishShop(room);
   }
-  user.set_mini_room_sn(room.sn());
+  user.mini_room().set_mini_room_sn(room.sn());
   const auto users = SlotUsers(room);
   user.socket().SendPacket(
       packets::EnterResult(room, slot, std::span(users).first(room.max_users()),
@@ -187,7 +188,7 @@ void MiniRoomPool::ReleaseHolds(MiniRoom& room, const uint8_t slot) {
     }
     entrusted->preparing.clear();
   }
-  user->ReleaseHeldItems(offers, false);
+  user->mini_room().ReleaseHeldItems(offers, false);
 }
 
 void MiniRoomPool::RemoveFromRoom(MiniRoom& room, const uint8_t slot,
@@ -211,7 +212,7 @@ void MiniRoomPool::RemoveFromRoom(MiniRoom& room, const uint8_t slot,
   }
   room.SetUser(slot, 0);
   if (user != nullptr) {
-    user->set_mini_room_sn(0);
+    user->mini_room().set_mini_room_sn(0);
   }
   if (room.IsMiniGame()) {
     SendToRoom(room, packets::Leave(slot));
@@ -236,7 +237,7 @@ void MiniRoomPool::Destroy(const field::ObjectId sn,
     }
     user->socket().SendPacket(packets::Leave(slot, reason));
     ReleaseHolds(*room, slot);
-    user->set_mini_room_sn(0);
+    user->mini_room().set_mini_room_sn(0);
     room->SetUser(slot, 0);
   }
   std::erase_if(entrusted_expiry_,
@@ -245,7 +246,7 @@ void MiniRoomPool::Destroy(const field::ObjectId sn,
 }
 
 void MiniRoomPool::OnCreateRefused(user::User& user, const MiniRoomType) {
-  if (user.mini_room_sn() != 0) {
+  if (user.mini_room().mini_room_sn() != 0) {
     return;
   }
   RefuseEnter(user, MiniRoomEnterResult::kPermissionDenied,
@@ -255,7 +256,7 @@ void MiniRoomPool::OnCreateRefused(user::User& user, const MiniRoomType) {
 void MiniRoomPool::OnEnter(user::User& user, const field::ObjectId sn,
                            const std::string_view password,
                            const MiniRoomClock::time_point now) {
-  if (user.mini_room_sn() != 0) {
+  if (user.mini_room().mini_room_sn() != 0) {
     util::LogDebug("[MiniRoom] {} entered {} while in a room",
                    user.character_id(), sn);
     return;
@@ -350,7 +351,7 @@ void MiniRoomPool::OnChat(user::User& user, const std::string_view text,
   MiniRoom* room = RoomOf(user, &slot);
   if (room == nullptr || text.empty() ||
       text.size() > constants::kMaxMiniRoomChatLength ||
-      !user.TryMiniRoomRequest(now)) {
+      !user.mini_room().TryMiniRoomRequest(now)) {
     return;
   }
   SendToRoom(*room, packets::UserChat(slot, NameOf(user), text));
@@ -401,7 +402,7 @@ void MiniRoomPool::OnUserLeave(user::User& user) {
   uint8_t slot = 0;
   MiniRoom* room = RoomOf(user, &slot);
   if (room == nullptr) {
-    user.set_mini_room_sn(0);
+    user.mini_room().set_mini_room_sn(0);
     return;
   }
   if (room->trading_room() != nullptr) {
@@ -427,7 +428,7 @@ void MiniRoomPool::OnUserLeave(user::User& user) {
   if (slot == kOwnerSlot) {
     ReleaseHolds(*room, kOwnerSlot);
     room->SetUser(kOwnerSlot, 0);
-    user.set_mini_room_sn(0);
+    user.mini_room().set_mini_room_sn(0);
     if (PersonalShop* shop = room->personal_shop();
         shop != nullptr && shop->open) {
       field_.user_pool().Broadcast(

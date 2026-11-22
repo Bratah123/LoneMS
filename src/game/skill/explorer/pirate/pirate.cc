@@ -22,6 +22,8 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "net/packets/user/user_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -153,7 +155,7 @@ void ApplySpeedInfusion(user::User& user, const wz::SkillEntry& skill,
   const stat::TemporaryStatEntry booster = stat::MakeTwoStateTemporaryStat(
       CharacterTemporaryStat::kPartyBooster, data.x(), skill.skill_id(),
       data.time() * stat::kTwoStateTermUnitMs, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&booster, 1));
+  user.buffs().SetTemporaryStat(std::span(&booster, 1));
 }
 
 void ShowSkillAffectedSelect(
@@ -196,7 +198,7 @@ void CastDice(user::User& user, const wz::SkillEntry& skill,
   const int32_t value =
       two_dice ? (roll.first * kTwoDiceFirstFaceScale) + roll.second
                : roll.first;
-  user.SetDice(
+  user.buffs().SetDice(
       MakeSkillTemporaryStat(CharacterTemporaryStat::kDice, value, skill, level,
                              stat::TemporaryStatClock::now()),
       info);
@@ -246,13 +248,13 @@ void RollDoubleDown(user::User& user, const wz::SkillEntry& skill,
   const int32_t saving_grace = hypers ? LearnedValue(user, hypers->saving_grace,
                                                      &wz::SkillLevelData::prop)
                                       : 0;
-  const bool forced =
-      user.skill_values().Get(skill.skill_id(), kForcedDoubleValue) != 0;
+  const bool forced = user.skills().skill_values().Get(skill.skill_id(),
+                                                       kForcedDoubleValue) != 0;
   const wz::SkillLevelData data = skill.GetLevelData(level);
   DiceRoll roll{.first = RollDoubleDownFace(*field, data, addition, enhance)};
   if (forced) {
-    std::ignore =
-        user.SetSkillValue(skill.skill_id(), kForcedDoubleValue, int64_t{0});
+    std::ignore = user.skills().SetSkillValue(skill.skill_id(),
+                                              kForcedDoubleValue, int64_t{0});
     if (roll.first < kFirstEnhancedDiceFace) {
       roll.first =
           RollDiceFace(*field, data, DiceCount::kTwo, kSkillPropAlways);
@@ -267,10 +269,10 @@ void RollDoubleDown(user::User& user, const wz::SkillEntry& skill,
     }
   }
   if (roll.first != roll.second && RollSkillProp(*field, saving_grace)) {
-    user.SetSkillCooltime(skill.skill_id(), 0,
-                          std::chrono::steady_clock::now());
-    std::ignore =
-        user.SetSkillValue(skill.skill_id(), kForcedDoubleValue, int64_t{1});
+    user.skills().SetSkillCooltime(skill.skill_id(), 0,
+                                   std::chrono::steady_clock::now());
+    std::ignore = user.skills().SetSkillValue(skill.skill_id(),
+                                              kForcedDoubleValue, int64_t{1});
   }
   CastDice(user, skill, level, roll);
 }
@@ -301,7 +303,7 @@ LONEMS_SKILL_HANDLER(SkillId::kPirateDash) {
                                       data.y(), skill.skill_id(), duration_ms,
                                       now),
   };
-  user.SetTemporaryStat(entries);
+  user.buffs().SetTemporaryStat(entries);
 }
 
 // DoActiveSkill_BoundJump 0x1548520 sends it once per jump chain

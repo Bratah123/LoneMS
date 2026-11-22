@@ -27,7 +27,7 @@
 #include "server/migration/account_sessions.h"
 #include "server/migration/migration.h"
 #include "server/server_config.h"
-#include "user/user.h"
+#include "user/user_fwd.h"
 #include "world/friends/friend_service.h"
 #include "world/guild/guild_service.h"
 #include "world/party/party_service.h"

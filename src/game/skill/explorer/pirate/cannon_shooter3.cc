@@ -19,6 +19,9 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "net/packets/user/user_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -54,8 +57,8 @@ constexpr int32_t kMonkeyWaveChargeSkill =
 void SetMonkeyFuryMark(const user::User& user,
                        const combat::AttackResult& result, const int32_t value,
                        const int32_t reason) {
-  const stat::LearnedSkill fury =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kCannonShooter3MonkeyFury));
+  const stat::LearnedSkill fury = user.skills().GetLearnedSkill(
+      SkillIdValue(SkillId::kCannonShooter3MonkeyFury));
   if (!fury.learned() || value <= 0 || fury.data().dot_time() <= 0) {
     return;
   }
@@ -72,11 +75,11 @@ LONEMS_ATTACK_HANDLER(SkillId::kCannonShooter3MonkeyWave1002) {
     StunHitMobs(user, result, request.skill_id, skill.prop(), skill.time());
   }
   // OnTemporaryStatSet 0x16F1C6E: only a new set rearms the client's shot
-  const stat::TemporaryStats& temporary = user.temporary_stats();
+  const stat::TemporaryStats& temporary = user.buffs().temporary_stats();
   if (temporary.IsSet(CharacterTemporaryStat::kKeyDownTimeIgnore) &&
       temporary.GetReason(CharacterTemporaryStat::kKeyDownTimeIgnore) ==
           kMonkeyWaveChargeSkill) {
-    user.ResetTemporaryStat(kMonkeyWaveChargeSkill);
+    user.buffs().ResetTemporaryStat(kMonkeyWaveChargeSkill);
   }
 }
 
@@ -87,21 +90,21 @@ LONEMS_SKILL_EVENT(SkillId::kCannonShooter3MonkeyWave1002,
   const field::Field* field = user.field();
   if (level <= 0 || field == nullptr || attack.result == nullptr ||
       attack.skill_id == kMonkeyWaveSkill ||
-      user.temporary_stats().IsSet(
+      user.buffs().temporary_stats().IsSet(
           CharacterTemporaryStat::kKeyDownTimeIgnore) ||
       !std::ranges::any_of(attack.result->target_list(),
                            &combat::AttackTargetResult::critical)) {
     return;
   }
   const stat::LearnedSkill charge =
-      user.GetLearnedSkill(kMonkeyWaveChargeSkill);
+      user.skills().GetLearnedSkill(kMonkeyWaveChargeSkill);
   if (!charge.learned() || !RollSkillProp(*field, charge.data().prop())) {
     return;
   }
   const stat::TemporaryStatEntry ignore = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kKeyDownTimeIgnore, kKeyDownTimeIgnoreOn,
       *charge.entry, charge.level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&ignore, 1));
+  user.buffs().SetTemporaryStat(std::span(&ignore, 1));
 }
 
 // get_mob_damage_by_powerguard 0xCE03F0 rolls the global CRand32: a cap only
@@ -119,11 +122,13 @@ LONEMS_SKILL_EVENT(SkillId::kCannonShooter3CounterCrush,
   }
   const wz::FieldTemplate& map = field->field_template();
   const combat::MaxDamageArgs args = combat::MakeMaxDamageArgs(
-      user.character_data(), user.passive_skill_data(), user.secondary_stat(),
-      map.field_id(), map.field_type(), kNoDragonFury);
+      user.character_data(), user.stat().passive_skill_data(),
+      user.stat().secondary_stat(), map.field_id(), map.field_type(),
+      kNoDragonFury);
   const combat::DamageRange range = combat::GetMaxDamage(
-      user.character_data(), user.basic_stat(), user.secondary_stat(),
-      user.passive_skill_data(), user.temporary_stats(), args);
+      user.character_data(), user.stat().basic_stat(),
+      user.stat().secondary_stat(), user.stat().passive_skill_data(),
+      user.buffs().temporary_stats(), args);
   const int64_t by_damage =
       int64_t{range.max} * skill.GetLevelData(level).damage() / util::kPercent;
   const int64_t amount =
@@ -152,7 +157,7 @@ LONEMS_SKILL_HANDLER(SkillId::kCannonShooter3BarrelRoulette) {
   const stat::TemporaryStatEntry roulette =
       MakeSkillTemporaryStat(CharacterTemporaryStat::kRoulette, face, skill,
                              level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&roulette, 1));
+  user.buffs().SetTemporaryStat(std::span(&roulette, 1));
   ShowSkillAffectedSelect(user,
                           {.select = face,
                            .suffix = net::packets::user::kSkillAffectedNoSuffix,
@@ -165,7 +170,7 @@ LONEMS_SKILL_HANDLER(SkillId::kCannonShooter3BarrelRoulette) {
 LONEMS_SKILL_EVENT(SkillId::kCannonShooter3BarrelRoulette,
                    SkillEvent::kAttackResolved) {
   const SkillEventData::AttackResolved& attack = event.attack_resolved;
-  const stat::TemporaryStats& temporary = user.temporary_stats();
+  const stat::TemporaryStats& temporary = user.buffs().temporary_stats();
   if (level <= 0 || attack.result == nullptr ||
       !temporary.IsSet(CharacterTemporaryStat::kRoulette) ||
       temporary.GetReason(CharacterTemporaryStat::kRoulette) !=

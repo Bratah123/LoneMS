@@ -21,6 +21,9 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "util/time.h"
@@ -44,7 +47,8 @@ constexpr size_t kFinalCutCostValue = 0;
     const user::User& user, const combat::AttackRequest& request,
     const std::chrono::steady_clock::time_point now) {
   int64_t held = 0;
-  if (const std::optional<combat::KeydownHold>& hold = user.keydown_hold();
+  if (const std::optional<combat::KeydownHold>& hold =
+          user.skills().keydown_hold();
       hold && hold->skill_id == request.skill_id) {
     held = std::chrono::duration_cast<std::chrono::milliseconds>(
                now - hold->started - constants::kKeydownEndAttackWindow)
@@ -57,8 +61,8 @@ constexpr size_t kFinalCutCostValue = 0;
 [[nodiscard]] int64_t GetFinalCutHpCost(const user::User& user,
                                         const wz::SkillLevelData& data,
                                         const int64_t keydown) {
-  return keydown * data.x() / kFinalCutFullGauge * user.basic_stat().mhp /
-         util::kPercent;
+  return keydown * data.x() / kFinalCutFullGauge *
+         user.stat().basic_stat().mhp / util::kPercent;
 }
 
 }  // namespace
@@ -102,7 +106,8 @@ LONEMS_ATTACK_GATE(SkillId::kDual5FinalCut) {
     return combat::AttackGate{.result = combat::AttackGateResult::kRefuse,
                               .reason = "the HP cost reaches the user's HP"};
   }
-  std::ignore = user.SetSkillValue(request.skill_id, kFinalCutCostValue, cost);
+  std::ignore =
+      user.skills().SetSkillValue(request.skill_id, kFinalCutCostValue, cost);
   return {};
 }
 
@@ -114,12 +119,13 @@ LONEMS_ATTACK_HANDLER(SkillId::kDual5FinalCut) {
     return;
   }
   const int64_t cost =
-      user.skill_values().Get(request.skill_id, kFinalCutCostValue);
-  std::ignore = user.SetSkillValue(request.skill_id, kFinalCutCostValue, 0);
+      user.skills().skill_values().Get(request.skill_id, kFinalCutCostValue);
+  std::ignore =
+      user.skills().SetSkillValue(request.skill_id, kFinalCutCostValue, 0);
   if (cost > 0) {
-    user.IncHp(-static_cast<int32_t>(cost));
+    user.stat().IncHp(-static_cast<int32_t>(cost));
   }
-  const int32_t level = user.GetLearnedSkill(request.skill_id).level;
+  const int32_t level = user.skills().GetLearnedSkill(request.skill_id).level;
   const stat::TemporaryStatClock::time_point now =
       stat::TemporaryStatClock::now();
   stat::TemporaryStatEntry invincible =
@@ -134,7 +140,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kDual5FinalCut) {
                              *entry, level, now),
       invincible,
   };
-  user.SetTemporaryStat(entries);
+  user.buffs().SetTemporaryStat(entries);
   const field::FieldClock::time_point field_now = field::FieldClock::now();
   for (const combat::AttackTargetResult& target : result.target_list()) {
     if (user.field() != field) {
@@ -162,28 +168,29 @@ LONEMS_SKILL_HANDLER(SkillId::kDual5AsuraAnger) {
       {CharacterTemporaryStat::kAsura, kSkillStatLevel},
   }};
   SetSkillStats(user, skill, level, kRows);
-  std::ignore = user.SetSkillValue(skill.skill_id(), kAsuraLastHitValue, 0);
+  std::ignore =
+      user.skills().SetSkillValue(skill.skill_id(), kAsuraLastHitValue, 0);
 }
 
 LONEMS_ATTACK_GATE(SkillId::kDual5AsuraAnger) {
   const int64_t now_millis = util::NowSteadyMillis();
   const int64_t last =
-      user.skill_values().Get(request.skill_id, kAsuraLastHitValue);
+      user.skills().skill_values().Get(request.skill_id, kAsuraLastHitValue);
   const int64_t interval =
       int64_t{skill.sub_time()} - constants::kBodyAttackSlack.count();
   if (last != 0 && now_millis - last < interval) {
     return combat::AttackGate{.result = combat::AttackGateResult::kRefuse,
                               .reason = "a body attack within its subTime"};
   }
-  std::ignore =
-      user.SetSkillValue(request.skill_id, kAsuraLastHitValue, now_millis);
+  std::ignore = user.skills().SetSkillValue(request.skill_id,
+                                            kAsuraLastHitValue, now_millis);
   return {};
 }
 
 // DoActiveSkill 0x154B2B0 refuses it with StringPool 6927 without the mirror
 LONEMS_SKILL_USE_GATE(SkillId::kDual5MirroredTarget) {
-  if (user.temporary_stats().GetValue(CharacterTemporaryStat::kShadowPartner) ==
-      0) {
+  if (user.buffs().temporary_stats().GetValue(
+          CharacterTemporaryStat::kShadowPartner) == 0) {
     return std::string_view("no Mirror Image to turn into the decoy");
   }
   return std::nullopt;
@@ -191,14 +198,14 @@ LONEMS_SKILL_USE_GATE(SkillId::kDual5MirroredTarget) {
 
 // Its text: turns the Mirror Image into a decoy
 LONEMS_SKILL_HANDLER(SkillId::kDual5MirroredTarget) {
-  user.ResetTemporaryStat(
-      user.temporary_stats().GetReason(CharacterTemporaryStat::kShadowPartner));
+  user.buffs().ResetTemporaryStat(user.buffs().temporary_stats().GetReason(
+      CharacterTemporaryStat::kShadowPartner));
 }
 
 // Its text: Shadow Meld also triggers when the decoy is hit
 LONEMS_SKILL_EVENT(SkillId::kDual5MirroredTarget, SkillEvent::kSummonedHit) {
   const stat::LearnedSkill meld =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kDual4ShadowMeld));
+      user.skills().GetLearnedSkill(SkillIdValue(SkillId::kDual4ShadowMeld));
   if (meld.learned()) {
     std::ignore = TriggerShadowMeld(user, *meld.entry, meld.level);
   }

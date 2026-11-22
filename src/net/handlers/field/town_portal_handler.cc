@@ -1,6 +1,7 @@
 #include <chrono>
 #include <cstdint>
 #include <optional>
+#include <utility>
 
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
@@ -9,6 +10,7 @@
 #include "net/packet_handler.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "server/channel/channel_server.h"
+#include "user/combat/user_skills.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -19,8 +21,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kEnterTownPortalRequest) {
   const uint32_t owner_id = packet.Decode4();
   const uint8_t mode = packet.Decode1();
   if (packet.failed() || packet.remaining() != 0 ||
-      mode >
-          static_cast<uint8_t>(game::field::TownPortalEnterMode::kTownDoor)) {
+      mode > std::to_underlying(game::field::TownPortalEnterMode::kTownDoor)) {
     util::LogWarn("[{}] {} door request malformed", server.name(),
                   client.character_id());
     client.socket().SendPacket(net::packets::wvs_context::StatChanged(
@@ -34,9 +35,9 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kEnterTownPortalRequest) {
   const user::User* owner =
       owner_id == client.character_id() ? &client : server.FindUser(owner_id);
   const std::optional<game::field::TownPortalRecord> owner_portal =
-      owner != nullptr ? owner->town_portal() : std::nullopt;
+      owner != nullptr ? owner->skills().town_portal() : std::nullopt;
   const std::optional<game::field::TransferTarget> target =
-      client.OnEnterTownPortalRequest(
+      client.skills().OnEnterTownPortalRequest(
           owner_id, static_cast<game::field::TownPortalEnterMode>(mode),
           owner_portal);
   if (target) {

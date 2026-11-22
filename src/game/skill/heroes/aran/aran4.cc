@@ -20,6 +20,8 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "wz/skill_info.h"
 
@@ -55,7 +57,7 @@ void SetComboBarrier(user::User& user, const wz::SkillEntry& skill,
       MakeSkillTemporaryStat(CharacterTemporaryStat::kMDD, data.mdd(), skill,
                              level, now),
   };
-  user.SetTemporaryStat(entries);
+  user.buffs().SetTemporaryStat(entries);
 }
 
 }  // namespace
@@ -83,7 +85,7 @@ LONEMS_SKILL_BUFF(SkillId::kAran4UnlimitedCombo,
 // SetUnlimitedCombo 0x14BB570 leaves hints only ClearCombo hides
 LONEMS_SKILL_EVENT(SkillId::kAran4UnlimitedCombo,
                    SkillEvent::kTemporaryStatEnded) {
-  const stat::LearnedSkill source = user.GetLearnedSkill(
+  const stat::LearnedSkill source = user.skills().GetLearnedSkill(
       GetComboSourceSkill(user.character_data().character_stat().job));
   if (user.field() == nullptr || user.dead() || !source.learned() ||
       GetCombo(user) > 0) {
@@ -97,14 +99,15 @@ LONEMS_ATTACK_HANDLER(SkillId::kAran4ComboTempest) {
   SetHitMobStat(user, result, mob::MobStatFlag::kFreeze, kSkillMobStatusActive,
                 request.skill_id, std::chrono::seconds(skill.time()),
                 kSkillPropAlways, false);
-  const stat::LearnedSkill tempest = user.GetLearnedSkill(request.skill_id);
+  const stat::LearnedSkill tempest =
+      user.skills().GetLearnedSkill(request.skill_id);
   if (!tempest.learned()) {
     return;
   }
-  const int32_t stacks = std::min(
-      user.temporary_stats().GetValue(CharacterTemporaryStat::kComboTempest) +
-          1,
-      skill.x());
+  const int32_t stacks = std::min(user.buffs().temporary_stats().GetValue(
+                                      CharacterTemporaryStat::kComboTempest) +
+                                      1,
+                                  skill.x());
   const stat::TemporaryStatClock::time_point now =
       stat::TemporaryStatClock::now();
   stat::TemporaryStatEntry entry =
@@ -112,7 +115,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kAran4ComboTempest) {
                              *tempest.entry, tempest.level, now);
   entry.duration_ms = skill.y();
   entry.expire = now + std::chrono::milliseconds(skill.y());
-  user.SetTemporaryStat(std::span(&entry, 1));
+  user.buffs().SetTemporaryStat(std::span(&entry, 1));
 }
 
 LONEMS_ATTACK_HANDLER(SkillId::kAran4BeyondBlade) {

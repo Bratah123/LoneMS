@@ -18,6 +18,9 @@
 #include "net/packets/wvs_context/guild_packet.h"
 #include "server/channel/channel_server.h"
 #include "user/character_save.h"
+#include "user/inventory/user_inventory.h"
+#include "user/migration/user_save.h"
+#include "user/social/user_guild.h"
 #include "user/user.h"
 #include "util/ascii.h"
 #include "util/log.h"
@@ -97,11 +100,11 @@ GuildService* GuildOf(ChannelServer& server) { return server.guild_service(); }
 std::shared_ptr<user::CharacterSnapshot> TakeFee(user::User& client,
                                                  const int32_t money) {
   if (client.character_data().character_stat().money < money ||
-      !client.IncMoney(-int64_t{money}, false)) {
+      !client.inventory().IncMoney(-int64_t{money}, false)) {
     return nullptr;
   }
   return std::make_shared<user::CharacterSnapshot>(
-      client.SnapshotCharacterData(std::chrono::steady_clock::now()));
+      client.save().SnapshotCharacterData(std::chrono::steady_clock::now()));
 }
 
 void OnCreateGuildAgree(user::User& client, GuildService& guilds,
@@ -132,7 +135,8 @@ void OnSetMark(user::User& client, GuildService& guilds,
     return;
   }
   std::shared_ptr<user::CharacterSnapshot> snapshot;
-  if (client.guild_membership().grade == world::guild::GuildGrade::kMaster) {
+  if (client.guild().guild_membership().grade ==
+      world::guild::GuildGrade::kMaster) {
     snapshot = TakeFee(client, constants::kGuildMarkMoney);
   }
   if (snapshot == nullptr) {
@@ -224,8 +228,8 @@ void OnSearch(const user::User& client, GuildService& guilds,
     const uint16_t by = packet.Decode2();
     query.exact = packet.Decode1() != 0;
     query.text = packet.DecodeStr();
-    if (by < static_cast<uint16_t>(world::guild::GuildSearchBy::kAll) ||
-        by > static_cast<uint16_t>(world::guild::GuildSearchBy::kMaster) ||
+    if (by < std::to_underlying(world::guild::GuildSearchBy::kAll) ||
+        by > std::to_underlying(world::guild::GuildSearchBy::kMaster) ||
         query.text.empty() ||
         !util::IsPrintableAscii(query.text,
                                 constants::kGuildSearchMaxTextLength)) {
@@ -375,7 +379,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kGuildRequest) {
     }
   }
   util::LogWarn("[Guild] Character {} sent an unhandled CP 327 type {}.",
-                character_id, static_cast<int>(type));
+                character_id, std::to_underlying(type));
 }
 
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kGuildResult) {

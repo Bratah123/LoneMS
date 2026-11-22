@@ -1,3 +1,5 @@
+#include "user/profession/user_profession.h"
+
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -6,7 +8,6 @@
 #include <numeric>
 #include <optional>
 #include <span>
-#include <string>
 #include <vector>
 
 #include "game/character/character_data.h"
@@ -20,7 +21,35 @@
 #include "net/packets/user/user_packet.h"
 #include "net/packets/wvs_context/message_packet.h"
 #include "net/packets/wvs_context/skill_packet.h"
-#include "net/packets/wvs_context/wvs_context_packet.h"
+#include "user/anti_macro/user_anti_macro.h"
+#include "user/combat/user_combat.h"
+#include "user/combat/user_force_atom.h"
+#include "user/combat/user_skills.h"
+#include "user/companion/user_android.h"
+#include "user/companion/user_companion.h"
+#include "user/companion/user_familiars.h"
+#include "user/companion/user_pets.h"
+#include "user/companion/user_summoned.h"
+#include "user/field/user_rune_stone.h"
+#include "user/inventory/user_evolving.h"
+#include "user/inventory/user_inventory.h"
+#include "user/inventory/user_item_upgrade.h"
+#include "user/inventory/user_item_use.h"
+#include "user/inventory/user_monster_book.h"
+#include "user/inventory/user_shop.h"
+#include "user/inventory/user_trunk.h"
+#include "user/look/user_look.h"
+#include "user/migration/user_migration.h"
+#include "user/migration/user_save.h"
+#include "user/quest/user_quests.h"
+#include "user/script/user_conversation.h"
+#include "user/social/user_friends.h"
+#include "user/social/user_guild.h"
+#include "user/social/user_mini_room.h"
+#include "user/social/user_party.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_inner_ability.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -43,13 +72,13 @@ void SendChat(net::ClientSocket& socket, const std::string_view text) {
 
 }  // namespace
 
-profession::MakingSkillRecord User::GetMakingSkill(
+profession::MakingSkillRecord UserProfession::GetMakingSkill(
     const int32_t skill_id) const {
-  return profession::GetMakingSkillRecord(*character_data_, skill_id);
+  return profession::GetMakingSkillRecord(user_.character_data(), skill_id);
 }
 
-bool User::SetMakingSkill(const int32_t skill_id,
-                          const profession::MakingSkillRecord& record) {
+bool UserProfession::SetMakingSkill(
+    const int32_t skill_id, const profession::MakingSkillRecord& record) const {
   if (!game::job::IsMakingSkill(skill_id) ||
       profession::GetMaxMakingSkillLevel(skill_id) == 0) {
     return false;
@@ -58,41 +87,42 @@ bool User::SetMakingSkill(const int32_t skill_id,
                                            .level = record.Pack(),
                                            .master_level = 0,
                                            .date_expire = 0};
-  character_data_->SetSkillRecord(value);
-  MarkDirty();
-  socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
-      *character_data_, std::span(&value, 1), false, false));
+  user_.mutable_character_data().SetSkillRecord(value);
+  user_.MarkDirty();
+  user_.socket().SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
+      user_.character_data(), std::span(&value, 1), false, false));
   return true;
 }
 
-std::optional<profession::ProfessionRefusal> User::LearnProfession(
-    const int32_t skill_id) {
+std::optional<profession::ProfessionRefusal> UserProfession::LearnProfession(
+    const int32_t skill_id) const {
   if (const std::optional<profession::ProfessionRefusal> refusal =
-          profession::CheckLearn(*character_data_, skill_id)) {
+          profession::CheckLearn(user_.character_data(), skill_id)) {
     return refusal;
   }
-  SetMakingSkill(skill_id, {.level = 1, .proficiency = 0});
-  util::LogInfo("[Profession] {} learned {}", character_id(), skill_id);
+  static_cast<void>(SetMakingSkill(skill_id, {.level = 1, .proficiency = 0}));
+  util::LogInfo("[Profession] {} learned {}", user_.character_id(), skill_id);
   return std::nullopt;
 }
 
-std::optional<profession::ProfessionRefusal> User::LevelUpProfession(
-    const int32_t skill_id) {
+std::optional<profession::ProfessionRefusal> UserProfession::LevelUpProfession(
+    const int32_t skill_id) const {
   if (const std::optional<profession::ProfessionRefusal> refusal =
-          profession::CheckLevelUp(*character_data_, skill_id)) {
+          profession::CheckLevelUp(user_.character_data(), skill_id)) {
     return refusal;
   }
   const int32_t level = GetMakingSkill(skill_id).level + 1;
-  SetMakingSkill(skill_id, {.level = level, .proficiency = 0});
-  util::LogInfo("[Profession] {} raised {} to level {}", character_id(),
+  static_cast<void>(
+      SetMakingSkill(skill_id, {.level = level, .proficiency = 0}));
+  util::LogInfo("[Profession] {} raised {} to level {}", user_.character_id(),
                 skill_id, level);
   return std::nullopt;
 }
 
-std::optional<profession::ProfessionRefusal> User::ForgetProfession(
+std::optional<profession::ProfessionRefusal> UserProfession::ForgetProfession(
     const int32_t skill_id) {
   if (const std::optional<profession::ProfessionRefusal> refusal =
-          profession::CheckForget(*character_data_, skill_id)) {
+          profession::CheckForget(user_.character_data(), skill_id)) {
     return refusal;
   }
   const bool meister_lost =
@@ -103,7 +133,7 @@ std::optional<profession::ProfessionRefusal> User::ForgetProfession(
                      .master_level = 0,
                      .date_expire = 0});
   for (const game::character::SkillRecord& record :
-       character_data_->skill_records()) {
+       user_.character_data().skill_records()) {
     if (game::job::IsMakingSkillRecipe(record.skill_id) &&
         profession::RecipeCodeToMakingSkillCode(record.skill_id) == skill_id) {
       removed.push_back({.skill_id = record.skill_id,
@@ -113,26 +143,26 @@ std::optional<profession::ProfessionRefusal> User::ForgetProfession(
     }
   }
   for (const game::character::SkillRecord& record : removed) {
-    character_data_->RemoveSkillRecord(record.skill_id);
+    user_.mutable_character_data().RemoveSkillRecord(record.skill_id);
   }
-  MarkDirty();
-  socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
-      *character_data_, removed, false, false));
+  user_.MarkDirty();
+  user_.socket().SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
+      user_.character_data(), removed, false, false));
   if (meister_lost) {
     profession_state_.meister_effect_on = false;
-    if (field_ != nullptr) {
-      field_->user_pool().Broadcast(
+    if (user_.field() != nullptr) {
+      user_.field()->user_pool().Broadcast(
           net::packets::making_skill::UserMakingMeisterSkillEff(
-              character_id(), false, GetMeisterSkillId()));
+              user_.character_id(), false, GetMeisterSkillId()));
     }
   }
-  util::LogInfo("[Profession] {} forgot {} and {} recipes", character_id(),
-                skill_id, removed.size() - 1);
+  util::LogInfo("[Profession] {} forgot {} and {} recipes",
+                user_.character_id(), skill_id, removed.size() - 1);
   return std::nullopt;
 }
 
-int32_t User::IncProfessionProficiency(const int32_t skill_id,
-                                       const int32_t amount) {
+int32_t UserProfession::IncProfessionProficiency(const int32_t skill_id,
+                                                 const int32_t amount) const {
   profession::MakingSkillRecord record = GetMakingSkill(skill_id);
   if (record.level <= 0 || amount <= 0) {
     return 0;
@@ -151,18 +181,19 @@ int32_t User::IncProfessionProficiency(const int32_t skill_id,
     record = {.level = record.level + 1, .proficiency = 0};
   }
   if (gained > 0 || promotes) {
-    SetMakingSkill(skill_id, record);
+    static_cast<void>(SetMakingSkill(skill_id, record));
   }
   if (promotes) {
-    SendChat(*socket_, record.level == pc::kMeisterLevel
-                           ? std::format("You have become a {} Meister.", name)
-                           : std::format("You have become a {} Master "
-                                         "Craftsman.",
-                                         name));
-    util::LogInfo("[Profession] {} promoted {} to level {}", character_id(),
-                  skill_id, record.level);
+    SendChat(user_.socket(),
+             record.level == pc::kMeisterLevel
+                 ? std::format("You have become a {} Meister.", name)
+                 : std::format("You have become a {} Master "
+                               "Craftsman.",
+                               name));
+    util::LogInfo("[Profession] {} promoted {} to level {}",
+                  user_.character_id(), skill_id, record.level);
   } else if (gained < amount && record.level < pc::kExpertLevel) {
-    SendChat(*socket_,
+    SendChat(user_.socket(),
              std::format("You can't gain any more {} mastery until you level "
                          "your skill.",
                          name));
@@ -170,9 +201,10 @@ int32_t User::IncProfessionProficiency(const int32_t skill_id,
   return gained;
 }
 
-void User::UpdateFatigueRest(const int64_t now_unix_millis, const bool notify) {
+void UserProfession::UpdateFatigueRest(const int64_t now_unix_millis,
+                                       const bool notify) const {
   game::character::CharacterStat& stat =
-      character_data_->mutable_character_stat();
+      user_.mutable_character_data().mutable_character_stat();
   if (stat.fatigue == 0) {
     return;
   }
@@ -183,45 +215,47 @@ void User::UpdateFatigueRest(const int64_t now_unix_millis, const bool notify) {
   }
   stat.last_fatigue_update_time = rest.hour;
   stat.fatigue = rest.fatigue;
-  MarkDirty();
+  user_.MarkDirty();
   if (rest.rested && notify) {
-    SendStatChanged(cs::kFatigue);
-    socket_->SendPacket(net::packets::message::IncFatigueByRest());
+    user_.stat().SendStatChanged(cs::kFatigue);
+    user_.socket().SendPacket(net::packets::message::IncFatigueByRest());
   }
 }
 
-void User::IncFatigue(const int32_t amount) {
+void UserProfession::IncFatigue(const int32_t amount) const {
   if (amount == 0) {
     return;
   }
   const int64_t now = util::NowUnixMillis();
   UpdateFatigueRest(now, true);
   game::character::CharacterStat& stat =
-      character_data_->mutable_character_stat();
+      user_.mutable_character_data().mutable_character_stat();
   stat.fatigue = static_cast<uint8_t>(
       std::clamp(int32_t{stat.fatigue} + amount, 0, pc::kMaxFatigue));
   stat.last_fatigue_update_time = profession::FatigueHour(now);
-  MarkDirty();
-  SendStatChanged(cs::kFatigue);
+  user_.MarkDirty();
+  user_.stat().SendStatChanged(cs::kFatigue);
 }
 
-void User::SetFatigue(const int32_t fatigue) {
+void UserProfession::SetFatigue(const int32_t fatigue) {
   game::character::CharacterStat& stat =
-      character_data_->mutable_character_stat();
+      user_.mutable_character_data().mutable_character_stat();
   stat.fatigue = static_cast<uint8_t>(std::clamp(fatigue, 0, pc::kMaxFatigue));
   stat.last_fatigue_update_time =
       profession::FatigueHour(util::NowUnixMillis());
-  MarkDirty();
-  SendStatChanged(cs::kFatigue);
+  user_.MarkDirty();
+  user_.stat().SendStatChanged(cs::kFatigue);
 }
 
-void User::PrepareProfessionForSetField(const int64_t now_unix_millis) {
+void UserProfession::PrepareProfessionForSetField(
+    const int64_t now_unix_millis) {
   UpdateFatigueRest(now_unix_millis, false);
   ExpireRecipes(now_unix_millis, false);
 }
 
-void User::UpdateProfession(const std::chrono::steady_clock::time_point now,
-                            const int64_t now_unix_millis) {
+void UserProfession::UpdateProfession(
+    const std::chrono::steady_clock::time_point now,
+    const int64_t now_unix_millis) {
   if (now < profession_state_.next_update) {
     return;
   }
@@ -231,9 +265,10 @@ void User::UpdateProfession(const std::chrono::steady_clock::time_point now,
   CheckDecomposerItem(now_unix_millis);
 }
 
-bool User::SetRecipeRecord(const int32_t recipe_id, const int32_t uses,
-                           const int64_t date_expire,
-                           const bool excl_request_sent) {
+bool UserProfession::SetRecipeRecord(const int32_t recipe_id,
+                                     const int32_t uses,
+                                     const int64_t date_expire,
+                                     const bool excl_request_sent) const {
   if (!game::job::IsMakingSkillRecipe(recipe_id) || uses < 0) {
     return false;
   }
@@ -241,17 +276,18 @@ bool User::SetRecipeRecord(const int32_t recipe_id, const int32_t uses,
                                             .level = uses,
                                             .master_level = 0,
                                             .date_expire = date_expire};
-  character_data_->SetSkillRecord(record);
-  MarkDirty();
-  socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
-      *character_data_, std::span(&record, 1), excl_request_sent, false));
+  user_.mutable_character_data().SetSkillRecord(record);
+  user_.MarkDirty();
+  user_.socket().SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
+      user_.character_data(), std::span(&record, 1), excl_request_sent, false));
   return true;
 }
 
-void User::ExpireRecipes(const int64_t now_unix_millis, const bool notify) {
+void UserProfession::ExpireRecipes(const int64_t now_unix_millis,
+                                   const bool notify) {
   std::vector<game::character::SkillRecord> expired;
   for (const game::character::SkillRecord& record :
-       character_data_->skill_records()) {
+       user_.character_data().skill_records()) {
     if (game::job::IsMakingSkillRecipe(record.skill_id) &&
         record.date_expire > 0 && record.date_expire <= now_unix_millis) {
       expired.push_back({.skill_id = record.skill_id,
@@ -264,16 +300,17 @@ void User::ExpireRecipes(const int64_t now_unix_millis, const bool notify) {
     return;
   }
   for (const game::character::SkillRecord& record : expired) {
-    character_data_->RemoveSkillRecord(record.skill_id);
+    user_.mutable_character_data().RemoveSkillRecord(record.skill_id);
   }
-  MarkDirty();
+  user_.MarkDirty();
   if (notify) {
-    socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
-        *character_data_, expired, false, true));
+    user_.socket().SendPacket(
+        net::packets::wvs_context::ChangeSkillRecordResult(
+            user_.character_data(), expired, false, true));
   }
 }
 
-int32_t User::GetMeisterSkillId() const {
+int32_t UserProfession::GetMeisterSkillId() const {
   for (const int32_t skill_id : pc::kCraftingSkills) {
     if (GetMakingSkill(skill_id).level >= pc::kMeisterLevel) {
       return skill_id;
@@ -282,34 +319,37 @@ int32_t User::GetMeisterSkillId() const {
   return 0;
 }
 
-void User::OnMeisterEffectToggle(
+void UserProfession::OnMeisterEffectToggle(
     const bool on, const std::chrono::steady_clock::time_point now) {
   const int32_t meister_skill = GetMeisterSkillId();
   if (now - profession_state_.last_meister_toggle <
           pc::kMeisterToggleInterval ||
-      field_ == nullptr || (on && meister_skill == 0)) {
-    socket_->SendPacket(net::packets::making_skill::UserMakingMeisterSkillEff(
-        character_id(), profession_state_.meister_effect_on, meister_skill));
+      user_.field() == nullptr || (on && meister_skill == 0)) {
+    user_.socket().SendPacket(
+        net::packets::making_skill::UserMakingMeisterSkillEff(
+            user_.character_id(), profession_state_.meister_effect_on,
+            meister_skill));
     return;
   }
   profession_state_.last_meister_toggle = now;
   profession_state_.meister_effect_on = on;
-  field_->user_pool().Broadcast(
-      net::packets::making_skill::UserMakingMeisterSkillEff(character_id(), on,
-                                                            meister_skill));
+  user_.field()->user_pool().Broadcast(
+      net::packets::making_skill::UserMakingMeisterSkillEff(
+          user_.character_id(), on, meister_skill));
 }
 
-void User::CloseDecomposer(
+void UserProfession::CloseDecomposer(
     const net::packets::decomposer::DecomposerLeaveReason reason) {
-  if (field_ != nullptr) {
-    field_->decomposer_pool().Remove(character_id(), reason,
-                                     field_->user_pool());
+  if (user_.field() != nullptr) {
+    user_.field()->decomposer_pool().Remove(user_.character_id(), reason,
+                                            user_.field()->user_pool());
   }
 }
 
-bool User::StartMirrorStudy(const int32_t skill_id, const int32_t tier) {
+bool UserProfession::StartMirrorStudy(const int32_t skill_id,
+                                      const int32_t tier) {
   const profession::MakingSkillRecord record = GetMakingSkill(skill_id);
-  util::Rng* rng = field_ != nullptr ? field_->rng() : nullptr;
+  util::Rng* rng = user_.field() != nullptr ? user_.field()->rng() : nullptr;
   if (tier < 0 ||
       std::cmp_greater_equal(tier, pc::kMirrorStudyMastery.size()) ||
       record.level <= 0 || record.level >= pc::kExpertLevel || rng == nullptr) {
@@ -317,7 +357,8 @@ bool User::StartMirrorStudy(const int32_t skill_id, const int32_t tier) {
   }
   const auto index = static_cast<size_t>(tier);
   const int32_t fatigue = pc::kMirrorStudyFatigue[index];
-  if (character_data_->character_stat().fatigue + fatigue > pc::kMaxFatigue) {
+  if (user_.character_data().character_stat().fatigue + fatigue >
+      pc::kMaxFatigue) {
     return false;
   }
   const int32_t max_proficiency =
@@ -340,20 +381,20 @@ bool User::StartMirrorStudy(const int32_t skill_id, const int32_t tier) {
   const bool fills = record.proficiency + inc_mastery >= max_proficiency;
   const uint16_t quest = profession::MasterOfQuest(skill_id, record.level);
   const bool level_up =
-      fills &&
-      (quest == 0 || game::quest::GetQuestState(*character_data_, quest) ==
-                         game::quest::QuestState::kComplete);
+      fills && (quest == 0 ||
+                game::quest::GetQuestState(user_.character_data(), quest) ==
+                    game::quest::QuestState::kComplete);
   profession_state_.mirror_study =
       profession::MirrorStudy{.skill_id = skill_id,
                               .grade = static_cast<int32_t>(grade),
                               .inc_mastery = inc_mastery,
                               .fatigue = fatigue};
-  socket_->SendPacket(net::packets::making_skill::MirrorStudyUiOpen(
+  user_.socket().SendPacket(net::packets::making_skill::MirrorStudyUiOpen(
       skill_id, static_cast<int32_t>(grade), inc_mastery, level_up));
   return true;
 }
 
-void User::OnMirrorStudyComplete(const int32_t grade) {
+void UserProfession::OnMirrorStudyComplete(const int32_t grade) {
   if (!profession_state_.mirror_study ||
       profession_state_.mirror_study->grade != grade) {
     return;
@@ -368,10 +409,12 @@ void User::OnMirrorStudyComplete(const int32_t grade) {
   }
 }
 
-void User::ClearProfessionSession() {
+void UserProfession::ClearProfessionSession() {
   profession_state_.gather.reset();
   profession_state_.making_gauge.reset();
   profession_state_.mirror_study.reset();
 }
+
+UserProfession::UserProfession(User& user) : user_(user) {}
 
 }  // namespace lonems::user

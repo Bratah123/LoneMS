@@ -17,6 +17,7 @@
 #include "game/skill/skill.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
+#include "user/combat/user_skills.h"
 #include "user/user.h"
 #include "util/time.h"
 #include "wz/skill_info.h"
@@ -33,8 +34,8 @@ constexpr size_t kShockwaveArmedValue = 0;
 constexpr std::chrono::milliseconds kShockwaveCastWindow{1000};
 
 void ArmShockwave(user::User& user) {
-  std::ignore = user.SetSkillValue(kShockwave, kShockwaveArmedValue,
-                                   util::NowSteadyMillis());
+  std::ignore = user.skills().SetSkillValue(kShockwave, kShockwaveArmedValue,
+                                            util::NowSteadyMillis());
 }
 
 }  // namespace
@@ -66,7 +67,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kHidden2GroundPound2ndHit) {
 // The finalAttack of both hits, cast even when the hit missed
 LONEMS_SKILL_USE_GATE(SkillId::kHidden2GroundPoundShockwave) {
   const int64_t armed =
-      user.skill_values().Get(kShockwave, kShockwaveArmedValue);
+      user.skills().skill_values().Get(kShockwave, kShockwaveArmedValue);
   if (armed == 0 ||
       util::NowSteadyMillis() - armed > kShockwaveCastWindow.count()) {
     return std::string_view("no accepted Ground Pound hit just before it");
@@ -76,7 +77,8 @@ LONEMS_SKILL_USE_GATE(SkillId::kHidden2GroundPoundShockwave) {
 
 // x is the Speed n of each listed mob inside the level rect
 LONEMS_SKILL_HANDLER(SkillId::kHidden2GroundPoundShockwave) {
-  std::ignore = user.SetSkillValue(kShockwave, kShockwaveArmedValue, 0);
+  std::ignore =
+      user.skills().SetSkillValue(kShockwave, kShockwaveArmedValue, 0);
   field::Field* field = user.field();
   const wz::SkillLevelData data = skill.GetLevelData(level);
   if (field == nullptr || data.time() <= 0 || data.x() >= 0) {

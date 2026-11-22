@@ -26,6 +26,11 @@
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
 #include "game/summoned/summoned_handler.h"
+#include "user/combat/user_force_atom.h"
+#include "user/combat/user_skills.h"
+#include "user/companion/user_summoned.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -112,8 +117,8 @@ constexpr int32_t kBatBounceMobBodyHeight = 600;
 }
 
 [[nodiscard]] bool IsDominionSet(const user::User& user) {
-  return user.temporary_stats().GetReason(CharacterTemporaryStat::kDominion) ==
-         kDominionSkill;
+  return user.buffs().temporary_stats().GetReason(
+             CharacterTemporaryStat::kDominion) == kDominionSkill;
 }
 
 [[nodiscard]] bool IsMarked(const field::Field& field, const uint32_t mob_id) {
@@ -134,7 +139,8 @@ constexpr int32_t kBatBounceMobBodyHeight = 600;
                                                 const field::Field& field,
                                                 const int32_t first_impact) {
   const bool affinity =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kNightWalker4BatAffinityIii))
+      user.skills()
+          .GetLearnedSkill(SkillIdValue(SkillId::kNightWalker4BatAffinityIii))
           .learned();
   return combat::ForceAtomInfo{
       .key = 0,
@@ -169,9 +175,9 @@ size_t ApplyDarknessMarks(const user::User& user,
                           const bool dominion) {
   field::Field* field = user.field();
   const stat::LearnedSkill elemental =
-      user.GetLearnedSkill(kDarkElementalSkill);
+      user.skills().GetLearnedSkill(kDarkElementalSkill);
   if (field == nullptr || !elemental.learned() ||
-      user.temporary_stats().GetReason(
+      user.buffs().temporary_stats().GetReason(
           CharacterTemporaryStat::kElementDarkness) != kDarkElementalSkill) {
     return 0;
   }
@@ -222,15 +228,15 @@ size_t ApplyDarknessMarks(const user::User& user,
 // Its text: a stack per Mark of Darkness, the duration reset by each
 void AddVitalitySiphon(user::User& user, const size_t marks,
                        const bool dominion) {
-  const stat::LearnedSkill siphon =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kNightWalker4VitalitySiphon));
+  const stat::LearnedSkill siphon = user.skills().GetLearnedSkill(
+      SkillIdValue(SkillId::kNightWalker4VitalitySiphon));
   if (!siphon.learned() || marks == 0) {
     return;
   }
   const wz::SkillLevelData data = siphon.data();
   const int32_t max_stacks = std::max(data.x(), 1);
-  const stat::TemporaryStatEntry* held =
-      user.temporary_stats().Get(CharacterTemporaryStat::kSiphonVitality);
+  const stat::TemporaryStatEntry* held = user.buffs().temporary_stats().Get(
+      CharacterTemporaryStat::kSiphonVitality);
   const int32_t before =
       held != nullptr && held->reason == siphon.entry->skill_id() ? held->value
                                                                   : 0;
@@ -257,18 +263,20 @@ void AddVitalitySiphon(user::User& user, const size_t marks,
                                               stacks * pdd_per_stack,
                                               *siphon.entry, siphon.level, now);
   }
-  user.SetTemporaryStat(std::span(entries).first(count));
+  user.buffs().SetTemporaryStat(std::span(entries).first(count));
 }
 
 // Its text: a bat for every z hits of a Throwing Star skill
 void CountShadowBatHit(user::User& user, const wz::SkillLevelData& bat) {
   const int64_t hits =
-      user.skill_values().Get(kShadowBatSkill, kShadowBatHitValue) + 1;
+      user.skills().skill_values().Get(kShadowBatSkill, kShadowBatHitValue) + 1;
   if (hits < std::max(bat.z(), 1)) {
-    std::ignore = user.SetSkillValue(kShadowBatSkill, kShadowBatHitValue, hits);
+    std::ignore =
+        user.skills().SetSkillValue(kShadowBatSkill, kShadowBatHitValue, hits);
     return;
   }
-  std::ignore = user.SetSkillValue(kShadowBatSkill, kShadowBatHitValue, 0);
+  std::ignore =
+      user.skills().SetSkillValue(kShadowBatSkill, kShadowBatHitValue, 0);
   std::ignore = SummonShadowBat(user);
 }
 
@@ -310,18 +318,18 @@ void TryConvertShadowBat(user::User& user, const combat::AttackResult& live,
   const combat::ForceAtomInfo atom = MakeBatAtom(
       user, *field,
       RollValue(*field, kBatAtomFirstImpactLow, kBatAtomFirstImpactHigh));
-  if (!user.RemoveSummonedById(oldest->id(),
-                               summoned::SummonedLeaveType::kNoAct)) {
+  if (!user.summoned().RemoveSummonedById(
+          oldest->id(), summoned::SummonedLeaveType::kNoAct)) {
     return;
   }
-  user.IssueRectForceAtom(
+  user.force_atom().IssueRectForceAtom(
       kShadowBatAtomSkill, combat::ForceAtomType::kNightWalkerBat, target, atom,
       combat::ForceAtomRect{.left = x - kBatAtomRectHalf,
                             .top = y - kBatAtomRectHalf,
                             .right = x + kBatAtomRectHalf,
                             .bottom = y + kBatAtomRectHalf},
-      user::User::ForceAtomReward{.skill_id = kShadowBatSkill,
-                                  .value = std::max(bat.mob_count(), 1)},
+      user::UserForceAtom::ForceAtomReward{
+          .skill_id = kShadowBatSkill, .value = std::max(bat.mob_count(), 1)},
       std::chrono::steady_clock::now());
 }
 
@@ -333,9 +341,9 @@ void HealFromBatAtom(user::User& user, const combat::AttackResult& result) {
   if (damage <= 0 || rate <= 0 || user.dead()) {
     return;
   }
-  const int64_t cap =
-      int64_t{user.basic_stat().mhp} * kBatHealMaxHpRate / util::kPercent;
-  user.IncHp(static_cast<int32_t>(
+  const int64_t cap = int64_t{user.stat().basic_stat().mhp} *
+                      kBatHealMaxHpRate / util::kPercent;
+  user.stat().IncHp(static_cast<int32_t>(
       std::min(damage * rate / util::kPercent, std::max<int64_t>(cap, 0))));
 }
 
@@ -373,23 +381,24 @@ size_t CountShadowBats(const user::User& user) {
 }
 
 bool SummonShadowBat(user::User& user) {
-  const stat::LearnedSkill bat = user.GetLearnedSkill(kShadowBatSkill);
+  const stat::LearnedSkill bat = user.skills().GetLearnedSkill(kShadowBatSkill);
   if (!bat.learned() || user.dead() ||
       std::cmp_greater_equal(CountShadowBats(user), GetShadowBatCap(user))) {
     return false;
   }
   const user::FieldPosition& at = user.position();
-  return user.AddSummoned(*bat.entry, bat.level,
-                          summoned::SummonedPosition{
-                              .x = at.x,
-                              .y = at.y,
-                              .foothold = at.foothold,
-                              .left = (at.move_action & 1) != 0}) != nullptr;
+  return user.summoned().AddSummoned(
+             *bat.entry, bat.level,
+             summoned::SummonedPosition{.x = at.x,
+                                        .y = at.y,
+                                        .foothold = at.foothold,
+                                        .left = (at.move_action & 1) != 0}) !=
+         nullptr;
 }
 
 int32_t GetVitalitySiphonAsrR(const user::User& user) {
-  const stat::TemporaryStatEntry* siphon =
-      user.temporary_stats().Get(CharacterTemporaryStat::kSiphonVitality);
+  const stat::TemporaryStatEntry* siphon = user.buffs().temporary_stats().Get(
+      CharacterTemporaryStat::kSiphonVitality);
   const int32_t per_stack =
       LearnedX(user, SkillId::kNightWalker4VitalitySiphonPreparation);
   if (siphon == nullptr || siphon->value <= 0 || per_stack <= 0) {
@@ -413,7 +422,7 @@ LONEMS_SKILL_EVENT(SkillId::kNightWalkerDarkElemental,
   if (!IsThrowingStarSkill(attack.skill_id)) {
     return;
   }
-  const stat::LearnedSkill bat = user.GetLearnedSkill(kShadowBatSkill);
+  const stat::LearnedSkill bat = user.skills().GetLearnedSkill(kShadowBatSkill);
   // A killing hit still counts toward the next bat
   if (bat.learned() &&
       std::ranges::any_of(attack.result->target_list(),
@@ -463,7 +472,7 @@ LONEMS_SUMMONED_LOOK(SkillId::kNightWalkerShadowBat) {
   for (const SkillId affinity : {SkillId::kNightWalker4BatAffinityIii,
                                  SkillId::kNightWalker3BatAffinityIi,
                                  SkillId::kNightWalker2BatAffinity}) {
-    if (user.GetLearnedSkill(SkillIdValue(affinity)).learned()) {
+    if (user.skills().GetLearnedSkill(SkillIdValue(affinity)).learned()) {
       return SkillIdValue(affinity);
     }
   }
@@ -480,13 +489,13 @@ LONEMS_SUMMONED_CAST(SkillId::kNightWalkerShadowBat) {
 // TryDoingDominion 0x1497370: every Dominion n ms below the cap
 LONEMS_SKILL_USE_GATE(SkillId::kNightWalkerShadowBat) {
   const stat::TemporaryStatEntry* dominion =
-      user.temporary_stats().Get(CharacterTemporaryStat::kDominion);
+      user.buffs().temporary_stats().Get(CharacterTemporaryStat::kDominion);
   if (dominion == nullptr || dominion->reason != kDominionSkill ||
       dominion->value <= 0) {
     return std::string_view("a passive Shadow Bat outside Dominion");
   }
   const int64_t last =
-      user.skill_values().Get(kShadowBatSkill, kDominionBatValue);
+      user.skills().skill_values().Get(kShadowBatSkill, kDominionBatValue);
   if (last != 0 && util::NowSteadyMillis() - last <
                        dominion->value - kNightWalkerIntervalSlackMs) {
     return std::string_view("a Dominion bat before its interval");
@@ -498,8 +507,8 @@ LONEMS_SKILL_USE_GATE(SkillId::kNightWalkerShadowBat) {
 }
 
 LONEMS_SKILL_HANDLER(SkillId::kNightWalkerShadowBat) {
-  std::ignore = user.SetSkillValue(kShadowBatSkill, kDominionBatValue,
-                                   util::NowSteadyMillis());
+  std::ignore = user.skills().SetSkillValue(kShadowBatSkill, kDominionBatValue,
+                                            util::NowSteadyMillis());
 }
 
 // Each caught bat is one 14000029 hit, then a type 16 bounce if hits remain
@@ -508,14 +517,15 @@ LONEMS_SKILL_EVENT(SkillId::kNightWalkerShadowBat,
   const std::chrono::steady_clock::time_point now =
       std::chrono::steady_clock::now();
   const stat::LearnedSkill atom_skill =
-      user.GetLearnedSkill(kShadowBatAtomSkill);
+      user.skills().GetLearnedSkill(kShadowBatAtomSkill);
   for (const SkillEventData::ForceAtomArrivedEntry& entry :
        event.force_atom_arrived.entries) {
     field::Field* field = user.field();
     if (field == nullptr) {
       return;
     }
-    user.IssueForceAtomPermit(kShadowBatAtomSkill, entry.target, now);
+    user.force_atom().IssueForceAtomPermit(kShadowBatAtomSkill, entry.target,
+                                           now);
     const int32_t hits_left = entry.value - 1;
     if (hits_left <= 0 || !atom_skill.learned() ||
         !IsBounceTarget(*field, entry, atom_skill.data().range())) {
@@ -523,13 +533,13 @@ LONEMS_SKILL_EVENT(SkillId::kNightWalkerShadowBat,
                      user.character_id(), entry.key, entry.target);
       continue;
     }
-    user.IssueMobPointForceAtom(
+    user.force_atom().IssueMobPointForceAtom(
         kShadowBatAtomSkill, combat::ForceAtomType::kNightWalkerFromMob,
         entry.target, entry.next_target,
         MakeBatAtom(user, *field, kBatBounceFirstImpact), entry.point_x,
         entry.point_y,
-        user::User::ForceAtomReward{.skill_id = kShadowBatSkill,
-                                    .value = hits_left},
+        user::UserForceAtom::ForceAtomReward{.skill_id = kShadowBatSkill,
+                                             .value = hits_left},
         now);
   }
 }

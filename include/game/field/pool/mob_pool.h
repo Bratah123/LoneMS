@@ -17,7 +17,7 @@
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/seperate_soul.h"
-#include "user/user.h"
+#include "user/user_fwd.h"
 #include "util/rng.h"
 #include "wz/field_info.h"
 

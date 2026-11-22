@@ -14,6 +14,9 @@
 #include "net/packets/mini_room/mini_room_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "server/channel/channel_server.h"
+#include "user/anti_macro/user_anti_macro.h"
+#include "user/inventory/user_inventory.h"
+#include "user/social/user_mini_room.h"
 #include "util/time.h"
 #include "wz/item_info.h"
 
@@ -53,7 +56,7 @@ bool CanScanMarket(const user::User& user) {
          !user.socket().closing() && field != nullptr &&
          field->instance() == nullptr &&
          game::mini_room::IsShopScannerField(field->field_id()) &&
-         !user.dead() && !user.anti_macro().active() &&
+         !user.dead() && !user.anti_macro().test().active() &&
          !std::ranges::any_of(user::kUserActivities, [&](const auto activity) {
            return user.IsDoing(activity);
          });
@@ -113,7 +116,7 @@ void UseShopScanner(ChannelServer& server, user::User& user,
   static_cast<void>(packet.Decode4());
   const auto target_tab = game::item::GetInventoryType(target);
   if (packet.failed() || packet.remaining() != 0 || !CanScanMarket(user) ||
-      !user.TryMiniRoomRequest(std::chrono::steady_clock::now()) ||
+      !user.mini_room().TryMiniRoomRequest(std::chrono::steady_clock::now()) ||
       (tab == InventoryType::kCash
            ? !IsShopScannerCashItem(item_id)
            : item_id != kOwlOfMinervaUse && item_id != kOwlOfMinervaEvent) ||
@@ -138,7 +141,7 @@ void UseShopScanner(ChannelServer& server, user::User& user,
                            buffer)
           : std::span<const ShopListingRef>{};
   const auto result = ScanResult(target, mode, *target_tab, rows);
-  auto& links = user.shop_scanner().shops;
+  auto& links = user.mini_room().shop_scanner().shops;
   links.clear();
   links.reserve(rows.size());
   for (const auto& row : rows) {
@@ -146,7 +149,7 @@ void UseShopScanner(ChannelServer& server, user::User& user,
   }
   if (!rows.empty()) {
     directory.RecordSearch(target);
-    user.ApplyInventoryChange(*change, true);
+    user.inventory().ApplyInventoryChange(*change, true);
   }
   user.socket().SendPacket(result);
 }
@@ -193,9 +196,10 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kShopLinkRequest) {
   const uint32_t sn = packet.Decode4();
   const uint8_t channel_id = packet.Decode1();
   const auto field_id = static_cast<int32_t>(packet.Decode4());
-  const auto& links = client.shop_scanner().shops;
+  const auto& links = client.mini_room().shop_scanner().shops;
   if (packet.failed() || packet.remaining() != 0 || !CanScanMarket(client) ||
-      !client.TryMiniRoomRequest(std::chrono::steady_clock::now())) {
+      !client.mini_room().TryMiniRoomRequest(
+          std::chrono::steady_clock::now())) {
     SendLinkResult(client, std::to_underlying(MiniRoomEnterResult::kBusy));
     return;
   }
@@ -223,7 +227,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kShopLinkRequest) {
     SendLinkResult(client, std::to_underlying(MiniRoomEnterResult::kBusy));
     return;
   }
-  client.shop_scanner() = {};
+  client.mini_room().shop_scanner() = {};
   EnterLinkedShop(server, client, link);
 }
 

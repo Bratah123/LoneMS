@@ -22,6 +22,10 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "net/packets/field/mob_pool_packet.h"
+#include "user/combat/user_combat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "util/time.h"
@@ -43,14 +47,14 @@ constexpr size_t kExtremeArcheryRateExtra = 0;
 void HealPercent(user::User& user, const int64_t hp_percent,
                  const int64_t mp_percent) {
   const int64_t hp =
-      int64_t{user.basic_stat().mhp} * hp_percent / util::kPercent32;
+      int64_t{user.stat().basic_stat().mhp} * hp_percent / util::kPercent32;
   const int64_t mp =
-      int64_t{user.basic_stat().mmp} * mp_percent / util::kPercent32;
+      int64_t{user.stat().basic_stat().mmp} * mp_percent / util::kPercent32;
   if (hp > 0) {
-    user.IncHp(util::ClampToInt32(hp));
+    user.stat().IncHp(util::ClampToInt32(hp));
   }
   if (mp > 0) {
-    user.IncMp(util::ClampToInt32(mp));
+    user.stat().IncMp(util::ClampToInt32(mp));
   }
 }
 
@@ -90,13 +94,13 @@ void TryMortalBlow(user::User& user, const wz::SkillLevelData& data,
 }
 
 bool ToggleOffBuff(user::User& user, const int32_t skill_id) {
-  if (std::ranges::none_of(user.temporary_stats().entries(),
+  if (std::ranges::none_of(user.buffs().temporary_stats().entries(),
                            [skill_id](const stat::TemporaryStatEntry& entry) {
                              return entry.reason == skill_id;
                            })) {
     return false;
   }
-  user.ResetTemporaryStat(skill_id);
+  user.buffs().ResetTemporaryStat(skill_id);
   return true;
 }
 
@@ -119,7 +123,7 @@ void ApplyRecklessHunt(user::User& user, const wz::SkillEntry& skill,
     entries[1].caster_only = true;
     count = 2;
   }
-  user.SetTemporaryStat(std::span(entries).first(count));
+  user.buffs().SetTemporaryStat(std::span(entries).first(count));
 }
 
 // TryDoingShootAttack 0x14F2A5B spends no arrow only for its own reason
@@ -138,7 +142,7 @@ void ApplySharpEyes(user::User& user, const wz::SkillEntry& skill,
                     const SkillId guardbreak, const SkillId critical_chance) {
   const wz::SkillLevelData data = skill.GetLevelData(level);
   const stat::LearnedSkill time_hyper =
-      user.GetLearnedSkill(SkillIdValue(persist));
+      user.skills().GetLearnedSkill(SkillIdValue(persist));
   const int32_t rate = data.x() + LearnedX(user, critical_chance);
   stat::TemporaryStatEntry eyes =
       MakeSkillTemporaryStat(CharacterTemporaryStat::kSharpEyes,
@@ -153,7 +157,7 @@ void ApplySharpEyes(user::User& user, const wz::SkillEntry& skill,
     eyes.duration_ms = util::AddWrapped(eyes.duration_ms, added);
     eyes.expire += std::chrono::milliseconds(added);
   }
-  user.SetTemporaryStat(std::span(&eyes, 1));
+  user.buffs().SetTemporaryStat(std::span(&eyes, 1));
 }
 
 // GetAddEvasionBySkill 0xD081C0 reads the reason's x for 312 and 322
@@ -172,8 +176,8 @@ void SendDodgeSkillReadyOnEvasion(user::User& user, const int32_t skill_id,
       missed.page_guard != combat::PageGuard::kNone || missed.guard != 0) {
     return;
   }
-  user.SendDodgeSkillReady(skill_id, missed.update_time,
-                           std::chrono::steady_clock::now());
+  user.combat().SendDodgeSkillReady(skill_id, missed.update_time,
+                                    std::chrono::steady_clock::now());
 }
 
 // DoActiveSkill_BoundJump 0x1548520 jumps on its own and sends only the cost

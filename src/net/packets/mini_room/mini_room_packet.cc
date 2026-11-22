@@ -14,6 +14,7 @@
 #include "game/mini_room/mini_room.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
+#include "user/social/user_mini_room.h"
 #include "user/user.h"
 
 namespace lonems::net::packets::mini_room {
@@ -123,7 +124,7 @@ OutPacket EnterResult(
       for (size_t index = 0; index < slot_users.size(); ++index) {
         if (const auto* player = slot_users[index]) {
           packet.Encode1(static_cast<uint8_t>(index));
-          player->MiniGameRecordOf(room.game_id()).Encode(packet);
+          player->mini_room().MiniGameRecordOf(room.game_id()).Encode(packet);
         }
       }
       packet.Encode1(kSlotListEnd);
@@ -147,7 +148,7 @@ OutPacket Enter(const uint8_t slot, const lonems::user::User& user,
   packet.Encode1(slot);
   EncodeAvatar(packet, user, room.type());
   if (room.IsMiniGame()) {
-    user.MiniGameRecordOf(room.game_id()).Encode(packet);
+    user.mini_room().MiniGameRecordOf(room.game_id()).Encode(packet);
   }
   return packet;
 }

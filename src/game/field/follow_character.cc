@@ -4,6 +4,7 @@
 
 #include "game/field/field.h"
 #include "net/packets/user/follow_character_packet.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/numeric.h"
 
@@ -21,12 +22,13 @@ constexpr int32_t kPassengerMount = 1932052;
 std::optional<FollowCharacterFailure> CheckFollowPair(
     const user::User& passenger, const user::User& driver) {
   using Stat = stat::CharacterTemporaryStat;
-  const int32_t mount = driver.temporary_stats().GetValue(Stat::kRideVehicle);
+  const int32_t mount =
+      driver.buffs().temporary_stats().GetValue(Stat::kRideVehicle);
   if (passenger.dead() || driver.dead() ||
-      passenger.temporary_stats().IsSet(Stat::kMorph) ||
-      driver.temporary_stats().IsSet(Stat::kMorph) ||
+      passenger.buffs().temporary_stats().IsSet(Stat::kMorph) ||
+      driver.buffs().temporary_stats().IsSet(Stat::kMorph) ||
       stat::IsVehicle(
-          passenger.temporary_stats().GetValue(Stat::kRideVehicle)) ||
+          passenger.buffs().temporary_stats().GetValue(Stat::kRideVehicle)) ||
       (stat::IsVehicle(mount) && mount != kPassengerMount)) {
     return FollowCharacterFailure::kTargetBusy;
   }
@@ -56,7 +58,7 @@ user::FieldPosition FollowCharacterPosition(const user::User& driver) {
   const int action = position.move_action >> 1;
   const bool climbing = action == kLadderAction || action == kRopeAction;
   if (climbing &&
-      driver.temporary_stats().GetValue(
+      driver.buffs().temporary_stats().GetValue(
           stat::CharacterTemporaryStat::kRideVehicle) != kPassengerMount) {
     constexpr int32_t kClimbDistance = 30;
     position.y = util::ClampToInt16(position.y + kClimbDistance);

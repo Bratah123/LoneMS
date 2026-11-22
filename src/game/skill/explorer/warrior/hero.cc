@@ -18,6 +18,8 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/social/user_party.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/skill_info.h"
@@ -59,7 +61,7 @@ LONEMS_SKILL_HANDLER(SkillId::kHeroEnrage) {
       MakeSkillTemporaryStat(CharacterTemporaryStat::kEnrageCrDamMin, data.y(),
                              skill, level, now),
   };
-  user.SetTemporaryStat(entries);
+  user.buffs().SetTemporaryStat(entries);
 }
 
 // Its text: Weapon ATT, and Elemental and Abnormal Status defense by x
@@ -72,7 +74,7 @@ LONEMS_SKILL_BUFF(SkillId::kHeroCryValhalla,
 
 // AddDamParty's u percent reaches PDamageForPvM 0xD336BE
 LONEMS_ATTACK_HANDLER(SkillId::kHeroPuncture) {
-  if (GetComboOrbs(user.temporary_stats()) < skill.y()) {
+  if (GetComboOrbs(user.buffs().temporary_stats()) < skill.y()) {
     util::LogWarn("[Skill] {} used Puncture below {} orbs", user.character_id(),
                   skill.y());
     return;
@@ -92,7 +94,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kHeroPuncture) {
   party.extra[mob::kAddDamPartyOwnerExtra] =
       static_cast<int32_t>(user.character_id());
   party.extra[mob::kAddDamPartyPartyExtra] =
-      static_cast<int32_t>(user.party_members().party_id);
+      static_cast<int32_t>(user.party().party_members().party_id);
   const std::array stats = {
       mob::MobTemporaryStatEntry{.stat = mob::MobStatFlag::kHitCriDamR,
                                  .value = skill.x(),

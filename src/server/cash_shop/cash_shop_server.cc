@@ -40,6 +40,12 @@
 #include "server/server_config.h"
 #include "server/server_settings.h"
 #include "user/character_save.h"
+#include "user/combat/user_skills.h"
+#include "user/companion/user_familiars.h"
+#include "user/companion/user_pets.h"
+#include "user/inventory/user_inventory.h"
+#include "user/migration/user_save.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/rng.h"
@@ -154,7 +160,7 @@ constexpr size_t kSerialNumbersPerPurchase = 2;
 }
 
 [[nodiscard]] user::CharacterSnapshot TakeSnapshot(user::User& user) {
-  return user.SnapshotCharacterData(std::chrono::steady_clock::now());
+  return user.save().SnapshotCharacterData(std::chrono::steady_clock::now());
 }
 
 [[nodiscard]] cs::WishList MakeWishList(
@@ -323,7 +329,7 @@ size_t CashShopServer::AutoSaveNow(
   std::vector<user::User*> candidates;
   users_.ForEach([&](user::User& user) {
     if (user.state() != user::UserState::kInCashShop || !user.dirty() ||
-        user.save_in_flight()) {
+        user.save().save_in_flight()) {
       return;
     }
     const CashShopSession* session = FindSession(user);
@@ -332,8 +338,8 @@ size_t CashShopServer::AutoSaveNow(
       return;
     }
     if (min_age > std::chrono::steady_clock::duration::zero() &&
-        (now < user.last_snapshot_at() ||
-         now - user.last_snapshot_at() < min_age)) {
+        (now < user.save().last_snapshot_at() ||
+         now - user.save().last_snapshot_at() < min_age)) {
       return;
     }
     candidates.push_back(&user);
@@ -346,18 +352,18 @@ size_t CashShopServer::AutoSaveNow(
   std::ranges::partial_sort(
       candidates, candidates.begin() + static_cast<ptrdiff_t>(limit),
       [](const user::User* a, const user::User* b) {
-        return std::tuple(a->last_snapshot_at(), a->character_id()) <
-               std::tuple(b->last_snapshot_at(), b->character_id());
+        return std::tuple(a->save().last_snapshot_at(), a->character_id()) <
+               std::tuple(b->save().last_snapshot_at(), b->character_id());
       });
   for (size_t i = 0; i < limit; ++i) {
     user::User& user = *candidates[i];
-    const uint64_t edit_seq = user.BeginSave();
+    const uint64_t edit_seq = user.save().BeginSave();
     user::SaveCharacter(
         database_, game_context_.get_executor(),
-        user.SnapshotCharacterData(now),
+        user.save().SnapshotCharacterData(now),
         [weak = user.weak_from_this(), edit_seq](const bool committed) {
           if (const std::shared_ptr<user::User> locked = weak.lock()) {
-            locked->FinishSave(edit_seq, committed);
+            locked->save().FinishSave(edit_seq, committed);
           }
         });
   }
@@ -433,10 +439,10 @@ void CashShopServer::EnterCashShop(
       socket, ticket.session, std::move(load->account),
       std::move(load->character), load->key_mapped,
       std::move(load->temporary_stats), user::UserState::kInCashShop);
-  user->set_carried_familiar_id(load->summoned_familiar_id);
-  user->RestoreSkillValues(load->skill_values);
+  user->familiars().set_carried_familiar_id(load->summoned_familiar_id);
+  user->skills().RestoreSkillValues(load->skill_values);
   user->set_client_identity(ticket.identity);
-  user->set_item_sn_allocator(item_sn_allocator_.get());
+  user->inventory().set_item_sn_allocator(item_sn_allocator_.get());
   user::User& entered = users_.Attach(*socket, std::move(user));
   if (carries_unsaved) {
     entered.MarkDirty();
@@ -814,14 +820,14 @@ bool CashShopServer::SendBack(user::User& user) {
   }
   ticket.source = MigrationSource::kGame;
   ticket.issuer_connected = true;
-  ticket.load =
-      CharacterLoad{.character = user.ReleaseCharacterData(),
-                    .key_mapped = user.key_mapped(),
-                    .account = user.account(),
-                    .temporary_stats = user.TakeTemporaryStats(),
-                    .summoned_familiar_id = user.carried_familiar_id(),
-                    .skill_values = user.TakeMigratedSkillValues(),
-                    .ad_board = {}};
+  ticket.load = CharacterLoad{
+      .character = user.ReleaseCharacterData(),
+      .key_mapped = user.key_mapped(),
+      .account = user.account(),
+      .temporary_stats = user.buffs().TakeTemporaryStats(),
+      .summoned_familiar_id = user.familiars().carried_familiar_id(),
+      .skill_values = user.skills().TakeMigratedSkillValues(),
+      .ad_board = {}};
   user.set_state(user::UserState::kMigrated);
   sessions_by_character_.erase(user.character_id());
   if (!migrations_.Issue(ticket)) {
@@ -1222,7 +1228,7 @@ void CashShopServer::IncSlotCount(user::User& user,
                                                   CashShopSession&) {
         const auto tab =
             static_cast<game::inventory::InventoryType>(inventory_type);
-        user.SetInventorySlotCount(tab, count);
+        user.inventory().SetInventorySlotCount(tab, count);
         user.socket().SendPacket(
             cs::IncSlotCountDone(static_cast<uint8_t>(inventory_type), count));
         util::LogInfo("[{}] Character {} raised tab {} to {} slots.", name(),
@@ -1276,10 +1282,13 @@ void CashShopServer::IncAllSlotCount(user::User& user,
       },
       [this, after](user::User& user, CashShopSession&) {
         using game::inventory::InventoryType;
-        user.SetInventorySlotCount(InventoryType::kEquip, after.equip);
-        user.SetInventorySlotCount(InventoryType::kConsume, after.consume);
-        user.SetInventorySlotCount(InventoryType::kInstall, after.install);
-        user.SetInventorySlotCount(InventoryType::kEtc, after.etc);
+        user.inventory().SetInventorySlotCount(InventoryType::kEquip,
+                                               after.equip);
+        user.inventory().SetInventorySlotCount(InventoryType::kConsume,
+                                               after.consume);
+        user.inventory().SetInventorySlotCount(InventoryType::kInstall,
+                                               after.install);
+        user.inventory().SetInventorySlotCount(InventoryType::kEtc, after.etc);
         user.socket().SendPacket(cs::IncAllSlotCountDone(after));
         util::LogInfo("[{}] Character {} raised every tab.", name(),
                       user.character_id());
@@ -1431,7 +1440,7 @@ void CashShopServer::EnableEquipSlotExt(
         return db::EnableEquipSlotExt(connection, row, character_id, after);
       },
       [this, after, add_days](user::User& user, CashShopSession&) {
-        user.SetEquipExtExpire(after);
+        user.inventory().SetEquipExtExpire(after);
         user.socket().SendPacket(
             cs::EnableEquipSlotExtDone(kPendantExtSlotIndex, add_days));
         util::LogInfo("[{}] Character {} extended its pendant slot.", name(),
@@ -1465,7 +1474,7 @@ void CashShopServer::MoveLtoS(user::User& user,
     refuse(CashItemFailReason::kCannotMove);
     return;
   }
-  if (!user.PlaceCashItem(tab, request.position, found->item)) {
+  if (!user.inventory().PlaceCashItem(tab, request.position, found->item)) {
     refuse(CashItemFailReason::kInventoryFull);
     return;
   }
@@ -1474,7 +1483,7 @@ void CashShopServer::MoveLtoS(user::User& user,
   session->BeginRequest(CashShopRequestKind::kLockerMove);
   const uint32_t account_id = user.account_id();
   const int64_t cash_item_sn = moved.cash_item_sn;
-  const uint64_t edit_seq = user.BeginSave();
+  const uint64_t edit_seq = user.save().BeginSave();
   database_.Run(
       user.character_id(), game_context_.get_executor(),
       [account_id, cash_item_sn,
@@ -1493,7 +1502,7 @@ void CashShopServer::MoveLtoS(user::User& user,
           const game::inventory::InventoryItem* placed =
               in_shop ? user.character_data().inventory(tab).Find(position)
                       : nullptr;
-          user.FinishSave(edit_seq, moved_ok && placed != nullptr);
+          user.save().FinishSave(edit_seq, moved_ok && placed != nullptr);
           CashShopSession* session = FindSession(user);
           if (session == nullptr) {
             return;
@@ -1510,7 +1519,8 @@ void CashShopServer::MoveLtoS(user::User& user,
                              moved.cash_item_sn, user.character_id(),
                              result.error().message);
             }
-            static_cast<void>(user.TakeCashItem(tab, moved.cash_item_sn));
+            static_cast<void>(
+                user.inventory().TakeCashItem(tab, moved.cash_item_sn));
             session->locker.push_back(std::move(moved));
             user.socket().SendPacket(
                 cs::CashItemFailed(cs::CashItemResultType::kMoveLtoSFailed,
@@ -1540,14 +1550,14 @@ void CashShopServer::MoveStoL(user::User& user,
   const auto tab = static_cast<game::inventory::InventoryType>(request.tab);
   // String 3156: a pet out stays out of the locker
   if (const game::inventory::InventoryItem* pet =
-          user.FindPetItem(request.cash_item_sn);
+          user.pets().FindPetItem(request.cash_item_sn);
       pet != nullptr &&
       std::get<game::item::ItemSlotPet>(pet->item).active_state != 0) {
     refuse(CashItemFailReason::kCannotMove);
     return;
   }
   std::optional<game::inventory::InventoryItem> taken =
-      user.TakeCashItem(tab, request.cash_item_sn);
+      user.inventory().TakeCashItem(tab, request.cash_item_sn);
   if (!taken) {
     refuse(CashItemFailReason::kItemChanged);
     return;
@@ -1570,12 +1580,12 @@ void CashShopServer::MoveStoL(user::User& user,
       stored.ToRow(user.character_data().world_id());
   if (!game::cash_shop::IsMovableToLocker(taken->item, now) ||
       TabOf(game::item::Base(taken->item).item_id) != tab || !row) {
-    user.RestoreCashItem(tab, std::move(*taken));
+    user.inventory().RestoreCashItem(tab, std::move(*taken));
     refuse(CashItemFailReason::kCannotMove);
     return;
   }
   session->BeginRequest(CashShopRequestKind::kLockerMove);
-  const uint64_t edit_seq = user.BeginSave();
+  const uint64_t edit_seq = user.save().BeginSave();
   database_.Run(
       user.character_id(), game_context_.get_executor(),
       [locker_row = *row,
@@ -1591,7 +1601,7 @@ void CashShopServer::MoveStoL(user::User& user,
           const bool moved_ok =
               result && (*result == db::CashMoveOutcome::kMoved ||
                          *result == db::CashMoveOutcome::kAlreadyMoved);
-          user.FinishSave(edit_seq, in_shop && moved_ok);
+          user.save().FinishSave(edit_seq, in_shop && moved_ok);
           CashShopSession* session = FindSession(user);
           if (session == nullptr) {
             return;
@@ -1609,7 +1619,7 @@ void CashShopServer::MoveStoL(user::User& user,
                              stored.cash_item_sn, user.character_id(),
                              result.error().message);
             }
-            user.RestoreCashItem(tab, std::move(taken));
+            user.inventory().RestoreCashItem(tab, std::move(taken));
             user.socket().SendPacket(
                 cs::CashItemFailed(cs::CashItemResultType::kMoveStoLFailed,
                                    CashItemFailReason::kCannotMove));

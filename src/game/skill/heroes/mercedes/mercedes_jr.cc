@@ -11,6 +11,8 @@
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "util/time.h"
@@ -23,11 +25,11 @@ LONEMS_SKILL_EVENT(SkillId::kMercedesJrElvenHealing, SkillEvent::kFieldTick) {
     return;
   }
   const int64_t now = util::NowSteadyMillis();
-  const int64_t next = user.skill_values().Get(skill.skill_id(), 0);
+  const int64_t next = user.skills().skill_values().Get(skill.skill_id(), 0);
   if (next > now) {
     return;
   }
-  std::ignore = user.SetSkillValue(
+  std::ignore = user.skills().SetSkillValue(
       skill.skill_id(), 0,
       now + std::chrono::duration_cast<std::chrono::milliseconds>(
                 constants::kElvenHealingInterval)
@@ -36,13 +38,13 @@ LONEMS_SKILL_EVENT(SkillId::kMercedesJrElvenHealing, SkillEvent::kFieldTick) {
     return;
   }
   const int64_t rate = skill.GetLevelData(level).x();
-  if (character.hp < user.basic_stat().mhp) {
-    user.IncHp(
-        util::ClampToInt32(user.basic_stat().mhp * rate / util::kPercent));
+  if (character.hp < user.stat().basic_stat().mhp) {
+    user.stat().IncHp(util::ClampToInt32(user.stat().basic_stat().mhp * rate /
+                                         util::kPercent));
   }
-  if (character.mp < user.basic_stat().mmp) {
-    user.IncMp(
-        util::ClampToInt32(user.basic_stat().mmp * rate / util::kPercent));
+  if (character.mp < user.stat().basic_stat().mmp) {
+    user.stat().IncMp(util::ClampToInt32(user.stat().basic_stat().mmp * rate /
+                                         util::kPercent));
   }
 }
 

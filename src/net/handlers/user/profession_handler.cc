@@ -12,6 +12,8 @@
 #include "net/packet_handler.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "server/channel/channel_server.h"
+#include "user/profession/user_profession.h"
+#include "user/quest/user_quests.h"
 #include "user/user.h"
 #include "wz/field_info.h"
 
@@ -66,12 +68,12 @@ bool TransferToArdentmill(game::field::FieldManager& fields, user::User& user) {
   if (!fields.TransferUser(user, target, tick) || user.field() != destination) {
     return false;
   }
-  user.SetQuestEx(kArdentmillReturnQuest, "field",
-                  std::to_string(return_field));
-  user.SetQuestEx(kArdentmillReturnQuest, "portal",
-                  std::to_string(return_portal));
-  user.SetQuestEx(kArdentmillTransferQuest, kArdentmillCoolTimeKey,
-                  ArdentmillDateTime(now + kArdentmillCooldown));
+  user.quests().SetQuestEx(kArdentmillReturnQuest, "field",
+                           std::to_string(return_field));
+  user.quests().SetQuestEx(kArdentmillReturnQuest, "portal",
+                           std::to_string(return_portal));
+  user.quests().SetQuestEx(kArdentmillTransferQuest, kArdentmillCoolTimeKey,
+                           ArdentmillDateTime(now + kArdentmillCooldown));
   return true;
 }
 
@@ -93,7 +95,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kReqMakingSkillEff) {
   if (packet.failed() || on > 1) {
     return;
   }
-  client.OnMeisterEffectToggle(on != 0, game::field::FieldClock::now());
+  client.profession().OnMeisterEffectToggle(on != 0,
+                                            game::field::FieldClock::now());
 }
 
 // CUIStudyMakingSkill::Update 0x13242E0
@@ -102,7 +105,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMirrorStudyComplete) {
   if (packet.failed()) {
     return;
   }
-  client.OnMirrorStudyComplete(grade);
+  client.profession().OnMirrorStudyComplete(grade);
 }
 
 }  // namespace lonems::server

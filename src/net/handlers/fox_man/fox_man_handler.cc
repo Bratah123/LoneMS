@@ -8,6 +8,7 @@
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
+#include "user/companion/user_companion.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -38,10 +39,10 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   request.skill_level = packet.Decode1();
   if (packet.failed()) {
     util::LogWarn("[Kanna] {} CP 521 malformed", client.character_id());
-    client.OnFoxManActionSetUseRequest(std::nullopt);
+    client.companion().OnFoxManActionSetUseRequest(std::nullopt);
     return;
   }
-  client.OnFoxManActionSetUseRequest(request);
+  client.companion().OnFoxManActionSetUseRequest(request);
 }
 
 }  // namespace lonems::server

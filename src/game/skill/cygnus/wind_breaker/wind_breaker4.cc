@@ -23,6 +23,8 @@
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
 #include "net/packets/user/user_packet.h"
+#include "user/combat/user_force_atom.h"
+#include "user/companion/user_summoned.h"
 #include "user/user.h"
 #include "util/rng.h"
 #include "wz/skill_info.h"
@@ -88,13 +90,14 @@ LONEMS_ATTACK_HANDLER(SkillId::kWindBreaker4SpiralingVortex1002) {
       SkillIdValue(SkillId::kWindBreaker4SpiralingVortex1009);
   user.socket().SendPacket(net::packets::user::UserExplosionAttack(
       splash, center.x, center.y, center.mob_id, kUnreadExplosionKey));
-  user.IssueForceAtomPermit(splash, center.mob_id,
-                            std::chrono::steady_clock::now());
+  user.force_atom().IssueForceAtomPermit(splash, center.mob_id,
+                                         std::chrono::steady_clock::now());
 }
 
 // is_explosion_skill 0x140E510: 13121009 fires only from an LP 619
 LONEMS_ATTACK_GATE(SkillId::kWindBreaker4SpiralingVortex1009) {
-  if (!user.TakeForceAtomPermit(request.skill_id, request.target_list(), now)) {
+  if (!user.force_atom().TakeForceAtomPermit(request.skill_id,
+                                             request.target_list(), now)) {
     return {.result = combat::AttackGateResult::kRefuse,
             .reason = "no LP 619 explosion granted it"};
   }
@@ -112,9 +115,9 @@ LONEMS_ATTACK_HANDLER(SkillId::kWindBreaker4Monsoon) {
 
 // get_upgrade_skill 0xCE0FD0 casts it in Emerald Flower's place once learned
 LONEMS_SKILL_HANDLER(SkillId::kWindBreaker4EmeraldDust) {
-  std::ignore =
-      user.RemoveSummoned(SkillIdValue(SkillId::kWindBreaker3EmeraldFlower),
-                          summoned::SummonedLeaveType::kDefault);
+  std::ignore = user.summoned().RemoveSummoned(
+      SkillIdValue(SkillId::kWindBreaker3EmeraldFlower),
+      summoned::SummonedLeaveType::kDefault);
 }
 
 LONEMS_SKILL_EVENT(SkillId::kWindBreaker4EmeraldDust, SkillEvent::kFieldTick) {

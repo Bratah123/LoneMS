@@ -26,6 +26,8 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "net/packets/user/user_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
@@ -45,7 +47,8 @@ constexpr size_t kFlipTheCoinEnabledValue = 0;
 constexpr SkillId kBodyCountReason = SkillId::kShadowerAssassinate1014;
 
 [[nodiscard]] int32_t GetBodyCount(const user::User& user) {
-  return user.temporary_stats().GetValue(CharacterTemporaryStat::kKillingPoint);
+  return user.buffs().temporary_stats().GetValue(
+      CharacterTemporaryStat::kKillingPoint);
 }
 
 // KillingPoint (227) is one u8 the server alone sets, LP 46 at 0
@@ -54,7 +57,7 @@ void SetBodyCount(user::User& user, const int32_t count) {
     return;
   }
   if (count <= 0) {
-    user.ResetTemporaryStat(SkillIdValue(kBodyCountReason));
+    user.buffs().ResetTemporaryStat(SkillIdValue(kBodyCountReason));
     return;
   }
   const stat::TemporaryStatClock::time_point now =
@@ -69,18 +72,19 @@ void SetBodyCount(user::User& user, const int32_t count) {
       .extra = stat::GetResetTemporaryStatExtra(
           CharacterTemporaryStat::kKillingPoint)};
   HoldUntilToggledOff(body_count, now);
-  user.SetTemporaryStat(std::span(&body_count, 1));
+  user.buffs().SetTemporaryStat(std::span(&body_count, 1));
 }
 
 [[nodiscard]] bool IsFlipTheCoinEnabled(const user::User& user) {
-  return user.skill_values().Get(SkillIdValue(SkillId::kShadowerFlipOfTheCoin),
-                                 kFlipTheCoinEnabledValue) != 0;
+  return user.skills().skill_values().Get(
+             SkillIdValue(SkillId::kShadowerFlipOfTheCoin),
+             kFlipTheCoinEnabledValue) != 0;
 }
 
 void SetFlipTheCoinEnabled(user::User& user, const bool enabled) {
   std::ignore =
-      user.SetSkillValue(SkillIdValue(SkillId::kShadowerFlipOfTheCoin),
-                         kFlipTheCoinEnabledValue, enabled ? 1 : 0);
+      user.skills().SetSkillValue(SkillIdValue(SkillId::kShadowerFlipOfTheCoin),
+                                  kFlipTheCoinEnabledValue, enabled ? 1 : 0);
   user.socket().SendPacket(net::packets::user::SetFlipTheCoinEnabled(enabled));
 }
 
@@ -108,20 +112,20 @@ LONEMS_SKILL_HANDLER(SkillId::kShadowerShadowerInstinct) {
   const stat::TemporaryStatEntry instinct = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kIndiePAD, data.x() + (data.kp() * count), skill,
       level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&instinct, 1));
+  user.buffs().SetTemporaryStat(std::span(&instinct, 1));
   SetBodyCount(user, 0);
 }
 
 LONEMS_ATTACK_HANDLER(SkillId::kShadowerAssassinate1014) {
-  std::ignore = user.SetSkillValue(request.skill_id, kAssassinateTimeValue,
-                                   util::NowSteadyMillis());
+  std::ignore = user.skills().SetSkillValue(
+      request.skill_id, kAssassinateTimeValue, util::NowSteadyMillis());
 }
 
 // 4221014 exceedInfo: the finisher only within its window
 LONEMS_ATTACK_GATE(SkillId::kShadowerAssassinate1016) {
   using combat::AttackGate;
   using combat::AttackGateResult;
-  const int64_t first = user.skill_values().Get(
+  const int64_t first = user.skills().skill_values().Get(
       SkillIdValue(SkillId::kShadowerAssassinate1014), kAssassinateTimeValue);
   if (first == 0 ||
       util::NowSteadyMillis() - first > constants::kAssassinateWindow.count()) {
@@ -133,18 +137,19 @@ LONEMS_ATTACK_GATE(SkillId::kShadowerAssassinate1016) {
 
 // Its text: the finisher uses the Body Count and ends Dark Sight
 LONEMS_ATTACK_HANDLER(SkillId::kShadowerAssassinate1016) {
-  std::ignore =
-      user.SetSkillValue(SkillIdValue(SkillId::kShadowerAssassinate1014),
-                         kAssassinateTimeValue, 0);
+  std::ignore = user.skills().SetSkillValue(
+      SkillIdValue(SkillId::kShadowerAssassinate1014), kAssassinateTimeValue,
+      0);
   if (std::ranges::any_of(result.target_list(),
                           [](const combat::AttackTargetResult& target) {
                             return target.damage > 0;
                           })) {
     SetBodyCount(user, 0);
   }
-  if (user.temporary_stats().IsSet(CharacterTemporaryStat::kDarkSight)) {
-    user.ResetTemporaryStat(
-        user.temporary_stats().GetReason(CharacterTemporaryStat::kDarkSight));
+  if (user.buffs().temporary_stats().IsSet(
+          CharacterTemporaryStat::kDarkSight)) {
+    user.buffs().ResetTemporaryStat(user.buffs().temporary_stats().GetReason(
+        CharacterTemporaryStat::kDarkSight));
   }
 }
 
@@ -229,7 +234,8 @@ LONEMS_SKILL_EVENT(SkillId::kShadowerFlipOfTheCoin,
   const SkillEventData::AttackResolved& attack = event.attack_resolved;
   if (level <= 0 || user.dead() || attack.result == nullptr ||
       IsFlipTheCoinEnabled(user) ||
-      user.temporary_stats().GetValue(CharacterTemporaryStat::kFlipTheCoin) >=
+      user.buffs().temporary_stats().GetValue(
+          CharacterTemporaryStat::kFlipTheCoin) >=
           skill.GetLevelData(level).y() ||
       std::ranges::none_of(attack.result->target_list(),
                            [](const combat::AttackTargetResult& target) {
@@ -258,9 +264,10 @@ LONEMS_SKILL_USE_GATE(SkillId::kShadowerFlipOfTheCoin) {
 // Each cast adds a stack up to y: crit x, indieDamR and the damage cap each
 LONEMS_SKILL_HANDLER(SkillId::kShadowerFlipOfTheCoin) {
   const wz::SkillLevelData data = skill.GetLevelData(level);
-  const int32_t stacks = std::clamp(
-      user.temporary_stats().GetValue(CharacterTemporaryStat::kFlipTheCoin) + 1,
-      1, std::max(data.y(), 1));
+  const int32_t stacks = std::clamp(user.buffs().temporary_stats().GetValue(
+                                        CharacterTemporaryStat::kFlipTheCoin) +
+                                        1,
+                                    1, std::max(data.y(), 1));
   const stat::TemporaryStatClock::time_point now =
       stat::TemporaryStatClock::now();
   const std::array entries = {
@@ -274,7 +281,7 @@ LONEMS_SKILL_HANDLER(SkillId::kShadowerFlipOfTheCoin) {
                              stacks * data.indie_max_damage_over(), skill,
                              level, now),
   };
-  user.SetTemporaryStat(entries);
+  user.buffs().SetTemporaryStat(entries);
   SetFlipTheCoinEnabled(user, false);
 }
 

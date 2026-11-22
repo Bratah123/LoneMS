@@ -14,6 +14,7 @@
 #include "server/channel/channel_server.h"
 #include "server/channel/script_conversation.h"
 #include "user/direction_state.h"
+#include "user/script/user_conversation.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/field_info.h"
@@ -26,7 +27,7 @@ namespace {
 std::string_view RefuseNode(const user::User& user,
                             const wz::FieldTemplate& data,
                             const uint32_t index) {
-  const user::DirectionState& state = user.direction_state();
+  const user::DirectionState& state = user.conversation().direction_state();
   if (!state.in_game_direction) {
     return "the in-game direction mode is off";
   }
@@ -62,7 +63,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kDirectionNodeCollision) {
                   client.character_id());
     return;
   }
-  user::DirectionState& state = client.direction_state();
+  user::DirectionState& state = client.conversation().direction_state();
   if (state.pending_node) {
     util::LogWarn("[Direction] node {} while node {} runs ({})", index,
                   state.pending_node->node, client.character_id());

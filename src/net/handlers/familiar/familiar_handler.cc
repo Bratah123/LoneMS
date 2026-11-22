@@ -8,6 +8,7 @@
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
+#include "user/companion/user_familiars.h"
 #include "user/user.h"
 
 namespace lonems::server {
@@ -57,7 +58,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kFamiliarSkill) {
   if (client.field() == nullptr || !request.Decode(packet)) {
     return;
   }
-  client.OnFamiliarSkillRequest(request, std::chrono::steady_clock::now());
+  client.familiars().OnFamiliarSkillRequest(request,
+                                            std::chrono::steady_clock::now());
 }
 
 }  // namespace lonems::server

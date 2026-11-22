@@ -1,11 +1,13 @@
 #include <chrono>
 #include <cstdint>
 #include <optional>
+#include <utility>
 
 #include "game/constants/item/enchant_constants.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
+#include "user/inventory/user_item_upgrade.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -23,10 +25,11 @@ LONEMS_PACKET_HANDLER(
       const auto position = static_cast<int16_t>(packet.Decode2());
       const uint32_t index = packet.Decode4();
       if (packet.failed()) {
-        client.RefuseEquipmentEnchant("spell trace", "truncated");
+        client.item_upgrade().RefuseEquipmentEnchant("spell trace",
+                                                     "truncated");
         return;
       }
-      client.OnScrollUpgradeRequest(position, index, now);
+      client.item_upgrade().OnScrollUpgradeRequest(position, index, now);
       return;
     }
     case EquipmentEnchantRequest::kHyperUpgrade: {
@@ -39,10 +42,10 @@ LONEMS_PACKET_HANDLER(
       static_cast<void>(packet.Decode4());
       static_cast<void>(packet.Decode4());
       if (packet.failed()) {
-        client.RefuseEquipmentEnchant("star force", "truncated");
+        client.item_upgrade().RefuseEquipmentEnchant("star force", "truncated");
         return;
       }
-      client.OnHyperUpgradeRequest(position, proof, now);
+      client.item_upgrade().OnHyperUpgradeRequest(position, proof, now);
       return;
     }
     case EquipmentEnchantRequest::kTransmission: {
@@ -50,37 +53,40 @@ LONEMS_PACKET_HANDLER(
       const auto item_position = static_cast<int16_t>(packet.Decode2());
       const auto trace_position = static_cast<int16_t>(packet.Decode2());
       if (packet.failed()) {
-        client.RefuseEquipmentEnchant("transmission", "truncated");
+        client.item_upgrade().RefuseEquipmentEnchant("transmission",
+                                                     "truncated");
         return;
       }
-      client.OnTransmissionRequest(item_position, trace_position, now);
+      client.item_upgrade().OnTransmissionRequest(item_position, trace_position,
+                                                  now);
       return;
     }
     case EquipmentEnchantRequest::kScrollUpgradeDisplay: {
       const auto position = static_cast<int32_t>(packet.Decode4());
       if (!packet.failed()) {
-        client.OnScrollUpgradeDisplayRequest(position);
+        client.item_upgrade().OnScrollUpgradeDisplayRequest(position);
       }
       return;
     }
     case EquipmentEnchantRequest::kScrollUpgradeRefresh:
-      client.OnScrollUpgradeRefreshRequest();
+      client.item_upgrade().OnScrollUpgradeRefreshRequest();
       return;
     case EquipmentEnchantRequest::kHyperUpgradeDisplay: {
       const auto position = static_cast<int32_t>(packet.Decode4());
       if (packet.failed()) {
-        client.RefuseEquipmentEnchant("star force display", "truncated");
+        client.item_upgrade().RefuseEquipmentEnchant("star force display",
+                                                     "truncated");
         return;
       }
-      client.OnHyperUpgradeDisplayRequest(position);
+      client.item_upgrade().OnHyperUpgradeDisplayRequest(position);
       return;
     }
     case EquipmentEnchantRequest::kMiniGameDisplay:
-      client.OnMiniGameDisplayRequest();
+      client.item_upgrade().OnMiniGameDisplayRequest();
       return;
   }
   util::LogDebug("[Item] {} CP 214 sub {} is unknown", client.character_id(),
-                 static_cast<int>(request));
+                 std::to_underlying(request));
 }
 
 }  // namespace lonems::server

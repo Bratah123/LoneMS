@@ -5,7 +5,7 @@
 #include <optional>
 
 #include "net/packets/wvs_context/guild_packet.h"
-#include "user/user.h"
+#include "user/user_fwd.h"
 
 namespace lonems::game::skill {
 

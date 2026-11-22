@@ -37,6 +37,11 @@
 #include "net/client_socket.h"
 #include "net/packets/user/user_packet.h"
 #include "net/packets/wvs_context/skill_packet.h"
+#include "user/combat/user_combat.h"
+#include "user/combat/user_skills.h"
+#include "user/companion/user_summoned.h"
+#include "user/quest/user_quests.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -265,12 +270,13 @@ void SetRideVehicle(user::User& user, const int32_t vehicle) {
       CharacterTemporaryStat::kRideVehicle, vehicle,
       SkillIdValue(SkillId::kWildHunterJaguarRider), kRideVehicleNoExpire,
       stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&ride, 1));
+  user.buffs().SetTemporaryStat(std::span(&ride, 1));
 }
 
 [[nodiscard]] const summoned::Summoned* FindJaguar(const user::User& user) {
   const int32_t riding_skill = GetRidingSkill(Info(user));
-  return riding_skill != 0 ? user.FindSummoned(riding_skill) : nullptr;
+  return riding_skill != 0 ? user.summoned().FindSummoned(riding_skill)
+                           : nullptr;
 }
 
 enum class JaguarSummon : uint8_t {
@@ -308,17 +314,18 @@ struct JaguarPhase {
 
 void Dismount(user::User& user) {
   if (GetJaguarPhase(user).riding) {
-    user.ResetTemporaryStat(SkillIdValue(SkillId::kWildHunterJaguarRider));
+    user.buffs().ResetTemporaryStat(
+        SkillIdValue(SkillId::kWildHunterJaguarRider));
   }
-  user.ClearSkillValues(SkillIdValue(SkillId::kWildHunterJaguarRider));
+  user.skills().ClearSkillValues(SkillIdValue(SkillId::kWildHunterJaguarRider));
 }
 
 void RemoveJaguar(user::User& user) {
   for (int32_t skill_id = SkillIdValue(SkillId::kWildHunterSummonJaguar1007);
        skill_id <= SkillIdValue(SkillId::kWildHunterSummonJaguar1015);
        ++skill_id) {
-    std::ignore =
-        user.RemoveSummoned(skill_id, summoned::SummonedLeaveType::kDefault);
+    std::ignore = user.summoned().RemoveSummoned(
+        skill_id, summoned::SummonedLeaveType::kDefault);
   }
 }
 
@@ -340,7 +347,7 @@ void RemoveJaguar(user::User& user) {
 // DoActiveSkill_Summon 0x1553DB6 dismounts after a summon while riding
 void OnJaguarSummoned(user::User& user, const wz::SkillEntry& skill,
                       const int32_t level) {
-  if (user.FindSummoned(skill.skill_id()) == nullptr) {
+  if (user.summoned().FindSummoned(skill.skill_id()) == nullptr) {
     return;
   }
   Dismount(user);
@@ -350,30 +357,30 @@ void OnJaguarSummoned(user::User& user, const wz::SkillEntry& skill,
                                  << constants::kJaguarSummonedCritShift,
                              skill, level, stat::TemporaryStatClock::now());
   summoned.expire = stat::TemporaryStatClock::time_point::max();
-  user.SetTemporaryStat(std::span(&summoned, 1));
+  user.buffs().SetTemporaryStat(std::span(&summoned, 1));
 }
 
 // Off a field (a channel or shop move) CTS 374 stays to summon it back
 void OnJaguarRemoved(user::User& user, const int32_t summoned_skill_id) {
   if (user.field() != nullptr) {
-    user.ResetTemporaryStat(summoned_skill_id);
+    user.buffs().ResetTemporaryStat(summoned_skill_id);
   }
   ClearJaguarTickets(user);
 }
 
 // The jaguar a channel or shop move took away, at the user's spot
 void RestoreJaguar(user::User& user) {
-  const stat::TemporaryStatEntry* summoned =
-      user.temporary_stats().Get(CharacterTemporaryStat::kJaguarSummoned);
+  const stat::TemporaryStatEntry* summoned = user.buffs().temporary_stats().Get(
+      CharacterTemporaryStat::kJaguarSummoned);
   if (summoned == nullptr || user.field() == nullptr) {
     return;
   }
   const int32_t skill_id = summoned->reason;
-  if (user.FindSummoned(skill_id) != nullptr) {
+  if (user.summoned().FindSummoned(skill_id) != nullptr) {
     return;
   }
   const wz::SkillEntry* skill = wz::SkillInfo::Get().GetSkill(skill_id);
-  const stat::LearnedSkill learned = user.GetLearnedSkill(skill_id);
+  const stat::LearnedSkill learned = user.skills().GetLearnedSkill(skill_id);
   const user::FieldPosition& at = user.position();
   SkillUseRequest request;
   request.skill_id = skill_id;
@@ -386,10 +393,11 @@ void RestoreJaguar(user::User& user) {
       .target_mob_id = 0};
   if (skill == nullptr || skill_id != GetRidingSkill(Info(user)) ||
       !learned.learned() ||
-      user.CreateSummoned(*skill, learned.level, request) == nullptr) {
+      user.summoned().CreateSummoned(*skill, learned.level, request) ==
+          nullptr) {
     util::LogInfo("[WildHunter] {} jaguar {} not summoned back",
                   user.character_id(), skill_id);
-    user.ResetTemporaryStat(skill_id);
+    user.buffs().ResetTemporaryStat(skill_id);
     return;
   }
   util::LogDebug("[WildHunter] {} jaguar {} summoned back", user.character_id(),
@@ -410,8 +418,9 @@ void RestoreJaguar(user::User& user) {
 
 void OpenJaguarSkillTicket(user::User& user, const int32_t jaguar_skill) {
   const int32_t ticket = SkillIdValue(kJaguarTicketSkill);
-  std::ignore = user.SetSkillValue(ticket, kTicketSkillValue, jaguar_skill);
-  std::ignore = user.SetSkillValue(
+  std::ignore =
+      user.skills().SetSkillValue(ticket, kTicketSkillValue, jaguar_skill);
+  std::ignore = user.skills().SetSkillValue(
       ticket, kTicketDeadlineValue,
       util::NowSteadyMillis() + constants::kJaguarSkillTicketWindow.count());
   user.socket().SendPacket(net::packets::user::JaguarSkill(jaguar_skill));
@@ -464,7 +473,7 @@ void ProvokeMobs(user::User& user, const wz::SkillEntry& skill,
 [[nodiscard]] std::optional<std::string_view> CheckJaguarAttackTicket(
     user::User& user, const summoned::SummonedAttackRequest& request) {
   const int32_t ticket = SkillIdValue(kJaguarTicketSkill);
-  const SkillValues& values = user.skill_values();
+  const SkillValues& values = user.skills().skill_values();
   if (!values.Has(ticket) ||
       values.Get(ticket, kTicketSkillValue) != request.skill_id) {
     return "no LP 720 for this jaguar skill";
@@ -479,7 +488,7 @@ void ProvokeMobs(user::User& user, const wz::SkillEntry& skill,
   }
   const bool open =
       util::NowSteadyMillis() <= values.Get(ticket, kTicketDeadlineValue);
-  user.ClearSkillValues(ticket);
+  user.skills().ClearSkillValues(ticket);
   if (!open) {
     return "its LP 720 window ended";
   }
@@ -530,8 +539,8 @@ void StackAnotherBite(user::User& user, const summoned::Summoned& jaguar,
   for (const uint32_t mob_id : std::span(bitten).first(bitten_count)) {
     std::ignore = field->ResetMobTemporaryStat(mob_id, bleeding_flag, now);
   }
-  const stat::LearnedSkill bite =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kWildHunterAnotherBite));
+  const stat::LearnedSkill bite = user.skills().GetLearnedSkill(
+      SkillIdValue(SkillId::kWildHunterAnotherBite));
   const wz::SkillEntry* bite_entry = wz::SkillInfo::Get().GetSkill(
       SkillIdValue(SkillId::kWildHunterAnotherBite));
   if (bite_entry == nullptr) {
@@ -540,9 +549,10 @@ void StackAnotherBite(user::User& user, const summoned::Summoned& jaguar,
   const int32_t attack_count =
       bite.learned() ? bite.data().y()
                      : bite_entry->GetLevelData(kJaguarBonusSkillLevel).y();
-  user.RequestBonusAttack(SkillIdValue(SkillId::kWildHunterAnotherBite),
-                          std::span(bitten).first(bitten_count), attack_count,
-                          std::chrono::steady_clock::now());
+  user.combat().RequestBonusAttack(
+      SkillIdValue(SkillId::kWildHunterAnotherBite),
+      std::span(bitten).first(bitten_count), attack_count,
+      std::chrono::steady_clock::now());
 }
 
 void OnJaguarAttack(user::User& user, const summoned::Summoned& summoned,
@@ -663,13 +673,13 @@ bool IsJaguarSkill(const int32_t skill_id) {
 }
 
 bool IsJaguarSummoned(const user::User& user) {
-  return user.temporary_stats().GetValue(
+  return user.buffs().temporary_stats().GetValue(
              CharacterTemporaryStat::kJaguarSummoned) != 0;
 }
 
 bool IsRidingWildHunterJaguar(const user::User& user) {
-  const int32_t vehicle =
-      user.temporary_stats().GetValue(CharacterTemporaryStat::kRideVehicle);
+  const int32_t vehicle = user.buffs().temporary_stats().GetValue(
+      CharacterTemporaryStat::kRideVehicle);
   return vehicle != 0 &&
          std::ranges::contains(std::span(kJaguarVehicles).subspan(1), vehicle);
 }
@@ -684,10 +694,10 @@ void SyncJaguarCount(user::User& user) {
   const int32_t reason = SkillIdValue(SkillId::kWildHunterSummonJaguar38);
   const int32_t count = OwnedJaguarCount(user);
   const stat::TemporaryStatEntry* current =
-      user.temporary_stats().Get(CharacterTemporaryStat::kJaguarCount);
+      user.buffs().temporary_stats().Get(CharacterTemporaryStat::kJaguarCount);
   if (!IsWildHunterJob(JobOf(user)) || count == 0) {
     if (current != nullptr) {
-      user.ResetTemporaryStat(current->reason);
+      user.buffs().ResetTemporaryStat(current->reason);
     }
     return;
   }
@@ -704,7 +714,7 @@ void SyncJaguarCount(user::User& user) {
       CharacterTemporaryStat::kJaguarCount, value, *bonus,
       kJaguarBonusSkillLevel, stat::TemporaryStatClock::now());
   entry.expire = stat::TemporaryStatClock::time_point::max();
-  user.SetTemporaryStat(std::span(&entry, 1));
+  user.buffs().SetTemporaryStat(std::span(&entry, 1));
 }
 
 void SendWildHunterInfo(const user::User& user) {
@@ -753,8 +763,8 @@ bool GiveJaguar(user::User& user, const uint8_t riding_type) {
     return false;
   }
   if (!HasQuestExJaguar(user, riding_type)) {
-    user.SetQuestEx(constants::kOwnedJaguarQuest, kOwnedJaguarKeys[riding_type],
-                    kOwnedJaguarValue);
+    user.quests().SetQuestEx(constants::kOwnedJaguarQuest,
+                             kOwnedJaguarKeys[riding_type], kOwnedJaguarValue);
   }
   if (!IsJaguarRidingType(Info(user).riding_type)) {
     MutableInfo(user).riding_type = riding_type;
@@ -766,8 +776,8 @@ bool GiveJaguar(user::User& user, const uint8_t riding_type) {
 }
 
 void ClearJaguarTickets(user::User& user) {
-  user.ClearSkillValues(SkillIdValue(kJaguarTicketSkill));
-  user.ClearBonusAttack();
+  user.skills().ClearSkillValues(SkillIdValue(kJaguarTicketSkill));
+  user.combat().ClearBonusAttack();
 }
 
 void ShareRampageCooltime(user::User& user, const int32_t used_skill_id) {
@@ -778,9 +788,10 @@ void ShareRampageCooltime(user::User& user, const int32_t used_skill_id) {
           : arrows;
   const auto now = std::chrono::steady_clock::now();
   const auto left = std::chrono::ceil<std::chrono::seconds>(
-      user.SkillCooltimeLeft(used_skill_id, now));
+      user.skills().SkillCooltimeLeft(used_skill_id, now));
   if (left.count() > 0) {
-    user.SetSkillCooltime(twin, static_cast<int32_t>(left.count()), now);
+    user.skills().SetSkillCooltime(twin, static_cast<int32_t>(left.count()),
+                                   now);
   }
 }
 
@@ -857,7 +868,7 @@ LONEMS_JOB_SKILL_GATE(JobScope::Predicate(&IsWildHunterJob)) {
   if (riding_jaguar && !std::ranges::binary_search(kRidingAllowList, id)) {
     return "not on the jaguar riding allow-list";
   }
-  if (!riding_jaguar && user.temporary_stats().GetValue(
+  if (!riding_jaguar && user.buffs().temporary_stats().GetValue(
                             CharacterTemporaryStat::kRideVehicle) != 0) {
     return "a Wild Hunter skill on another vehicle";
   }
@@ -876,20 +887,20 @@ LONEMS_SKILL_USE_GATE(SkillId::kWildHunterJaguarRider) {
 LONEMS_SKILL_HANDLER(SkillId::kWildHunterJaguarRider) {
   SetRideVehicle(user, GetRidingItem(Info(user)));
   if (GetJaguarPhase(user).summoned()) {
-    std::ignore = user.SetSkillValue(
+    std::ignore = user.skills().SetSkillValue(
         skill.skill_id(), kMountDeadlineValue,
         util::NowSteadyMillis() + kMountUnsummonWindow.count());
   }
 }
 
 LONEMS_SKILL_EVENT(SkillId::kWildHunterJaguarRider, SkillEvent::kFieldTick) {
-  const SkillValues& values = user.skill_values();
+  const SkillValues& values = user.skills().skill_values();
   if (!values.Has(skill.skill_id()) ||
       util::NowSteadyMillis() <
           values.Get(skill.skill_id(), kMountDeadlineValue)) {
     return;
   }
-  user.ClearSkillValues(skill.skill_id());
+  user.skills().ClearSkillValues(skill.skill_id());
   if (const JaguarPhase phase = GetJaguarPhase(user);
       phase.summoned() && phase.riding) {
     util::LogWarn("[WildHunter] {} mounted with no CP 506, jaguar removed",

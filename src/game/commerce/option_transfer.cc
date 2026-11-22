@@ -23,6 +23,7 @@
 #include "game/item/potential.h"
 #include "net/client_socket.h"
 #include "net/packets/wvs_context/commerce_packet.h"
+#include "user/inventory/user_inventory.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -319,13 +320,13 @@ void OnCommerciEquipUpgradeRequest(user::User& user,
   if (success) {
     builder.RemoveAt(InventoryType::kEquip, from_position, from_id, 1);
   }
-  auto change = builder.Finish(user.available_item_sns());
+  auto change = builder.Finish(user.inventory().available_item_sns());
   if (!change) {
     refuse(CommerceTransferResult::kOtherError, from_id, to_id, "cannot pay");
     return;
   }
   if (!success) {
-    user.ApplyInventoryChange(*change, false);
+    user.inventory().ApplyInventoryChange(*change, false);
     util::LogInfo("[Commerce] {} transfer {} -> {} failed at {}%",
                   user.character_id(), from_id, to_id, cost->prop);
     SendTransferResult(user, CommerceTransferResult::kFailed, from_id, to_id);
@@ -348,7 +349,7 @@ void OnCommerciEquipUpgradeRequest(user::User& user,
   inventory::InventoryItem placed = *equips.Find(to_position);
   placed.item = std::move(updated);
   equips.Put(std::move(placed));
-  user.ApplyInventoryChange(*change, false);
+  user.inventory().ApplyInventoryChange(*change, false);
   util::LogInfo("[Commerce] {} transferred {} onto {} at {}%",
                 user.character_id(), from_id, to_id, cost->prop);
   SendTransferResult(user, CommerceTransferResult::kSuccess, from_id, to_id);

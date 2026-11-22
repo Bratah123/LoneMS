@@ -8,6 +8,8 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/script/user_conversation.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/skill_info.h"
@@ -24,7 +26,7 @@ void ApplyTermsAndConditions(user::User& user, const wz::SkillEntry& skill,
       MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieDamR,
                              skill.GetLevelData(level).indie_dam_r(), skill,
                              level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&entry, 1));
+  user.buffs().SetTemporaryStat(std::span(&entry, 1));
 }
 
 }  // namespace
@@ -32,7 +34,8 @@ void ApplyTermsAndConditions(user::User& user, const wz::SkillEntry& skill,
 // Skill.wz x 85: UI_Open's byte_16B3C74[85] opens the dress-up equip tab
 LONEMS_SKILL_HANDLER(SkillId::kABursterJrHyperCoordinate) {
   const int32_t ui_type = skill.GetLevelData(level).x();
-  if (ui_type < 0 || !user.OpenUI(static_cast<uint16_t>(ui_type))) {
+  if (ui_type < 0 ||
+      !user.conversation().OpenUI(static_cast<uint16_t>(ui_type))) {
     util::LogDebug("[Skill] {} Hyper Coordinate opened no UI {}",
                    user.character_id(), ui_type);
   }

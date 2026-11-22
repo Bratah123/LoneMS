@@ -13,6 +13,7 @@
 #include "server/cash_shop/cash_shop_server.h"
 #include "server/channel/channel_server.h"
 #include "server/login/login_server.h"
+#include "user/social/user_party.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "world/party/party.h"
@@ -62,7 +63,8 @@ constexpr std::chrono::seconds kPartySearchInterval{1};
 
 bool TakePartySearch(user::User& user, const bool members) {
   const auto now = std::chrono::steady_clock::now();
-  std::chrono::steady_clock::time_point& last = user.last_party_search(members);
+  std::chrono::steady_clock::time_point& last =
+      user.party().last_party_search(members);
   if (now - last < kPartySearchInterval) {
     return false;
   }
@@ -82,7 +84,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kPartyInvitableSet) {
   if (packet.failed()) {
     return;
   }
-  client.set_party_invitable(invitable != 0);
+  client.party().set_party_invitable(invitable != 0);
 }
 
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kPartyRequest) {
@@ -142,7 +144,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kPartyRequest) {
       break;
   }
   util::LogWarn("[{}] Party request {} from character {} is not handled.",
-                server.name(), static_cast<int>(type), character_id);
+                server.name(), std::to_underlying(type), character_id);
 }
 
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kPartyResult) {
@@ -173,7 +175,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kPartyResult) {
       break;
   }
   util::LogWarn("[{}] Party answer {} from character {} is not handled.",
-                server.name(), static_cast<int>(answer), client.character_id());
+                server.name(), std::to_underlying(answer),
+                client.character_id());
 }
 
 // The invite tab lists users in the field who accept invites
@@ -185,7 +188,7 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   }
   std::vector<world::party::PartyCharacter> candidates;
   for (const user::User* other : field->user_pool().users()) {
-    if (other != &client && other->party_invitable()) {
+    if (other != &client && other->party().party_invitable()) {
       candidates.push_back(server.MakePartyCharacter(*other));
     }
   }

@@ -7,6 +7,9 @@
 #include "game/field/pool/mini_room_pool.h"
 #include "game/stat/character_temporary_stat.h"
 #include "net/packets/mini_room/mini_room_packet.h"
+#include "user/inventory/user_trunk.h"
+#include "user/social/user_mini_room.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/ascii.h"
 #include "util/log.h"
@@ -32,19 +35,19 @@ bool MiniRoomPool::HasMiniGameDialogConflict(const user::User& user) {
   constexpr user::UserActivities kDialogBlockers{
       user::UserActivity::kConversation, user::UserActivity::kStoreBank,
       user::UserActivity::kTrunkMove};
-  return user.trunk_loading() || user.Busy(kDialogBlockers);
+  return user.trunk().trunk_loading() || user.Busy(kDialogBlockers);
 }
 
 void MiniRoomPool::OnCreateMiniGame(user::User& user, const MiniRoomType type,
                                     const MiniGameCreateRequest& request,
                                     const MiniRoomClock::time_point now) {
-  if (user.mini_room_sn() != 0) {
+  if (user.mini_room().mini_room_sn() != 0) {
     util::LogDebug("[MiniRoom] {} created mini-game while in a room",
                    user.character_id());
     return;
   }
   using stat::CharacterTemporaryStat;
-  const auto& temporary = user.temporary_stats();
+  const auto& temporary = user.buffs().temporary_stats();
   const auto& remote = user.remote_state();
   if (!CanUseRoom(user) || HasMiniGameDialogConflict(user) ||
       !remote.ad_board.empty() || remote.portable_chair_id != 0 ||
@@ -158,7 +161,7 @@ void MiniRoomPool::LeaveMiniGame(MiniRoom& room, const uint8_t slot,
     if (tell_self) {
       owner->socket().SendPacket(game_packets::Leave(slot, reason));
     }
-    owner->set_mini_room_sn(0);
+    owner->mini_room().set_mini_room_sn(0);
   }
   room.SetUser(slot, 0);
   Destroy(room.sn(), MiniRoomLeaveReason::kHostOut);
@@ -181,8 +184,8 @@ void MiniRoomPool::EndMiniGame(MiniRoom& room, const MiniGameResult result,
     if (!tie) {
       outcome = slot == winner ? MiniGameOutcome::kWin : MiniGameOutcome::kLose;
     }
-    players[slot]->AddMiniGameResult(room.game_id(), outcome);
-    records[slot] = players[slot]->MiniGameRecordOf(room.game_id());
+    players[slot]->mini_room().AddMiniGameResult(room.game_id(), outcome);
+    records[slot] = players[slot]->mini_room().MiniGameRecordOf(room.game_id());
   }
   SendToRoom(room, game_packets::MiniGameResult(result, winner, records),
              leaver);
@@ -230,7 +233,7 @@ void MiniRoomPool::OnMiniGameAction(user::User& user,
                                     const MiniRoomAction action,
                                     const bool accepted,
                                     const MiniRoomClock::time_point now) {
-  const bool within_budget = user.TryMiniRoomRequest(now);
+  const bool within_budget = user.mini_room().TryMiniRoomRequest(now);
   uint8_t slot = 0;
   MiniRoom* room = RoomOf(user, &slot);
   MiniGameRoom* game = room == nullptr ? nullptr : room->mini_game();

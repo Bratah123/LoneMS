@@ -23,6 +23,8 @@
 #include "game/stat/basic_stat.h"
 #include "net/client_socket.h"
 #include "net/packets/wvs_context/skill_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
@@ -104,14 +106,16 @@ constexpr int32_t kSkillSwipe = SkillIdValue(SkillId::kPhantomJrSkillSwipe);
   return field->user_pool().Find(target_id);
 }
 
-void ClearStealTicket(user::User& user) { user.ClearSkillValues(kSkillSwipe); }
+void ClearStealTicket(user::User& user) {
+  user.skills().ClearSkillValues(kSkillSwipe);
+}
 
 [[nodiscard]] bool HoldsStealTicket(const user::User& user,
                                     const uint32_t target_id) {
   const int64_t target =
-      user.skill_values().Get(kSkillSwipe, kStealTicketTargetValue);
+      user.skills().skill_values().Get(kSkillSwipe, kStealTicketTargetValue);
   const int64_t issued =
-      user.skill_values().Get(kSkillSwipe, kStealTicketTimeValue);
+      user.skills().skill_values().Get(kSkillSwipe, kStealTicketTimeValue);
   return target != 0 && target == int64_t{target_id} &&
          util::NowSteadyMillis() - issued <=
              std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -165,7 +169,9 @@ void StealSkill(user::User& user, const int32_t skill_id,
   }
   const int32_t job_level = GetStealSkillJobLevel(skill_id);
   if (job_level < 1 || job_level > constants::kMaxStealJobLevel ||
-      !user.GetLearnedSkill(MemorySkillOfJobLevel(job_level)).learned()) {
+      !user.skills()
+           .GetLearnedSkill(MemorySkillOfJobLevel(job_level))
+           .learned()) {
     RefuseStealMemory(user, skill_id, ChangeStealMemoryType::kFailed,
                       "no Impeccable Memory of the skill's tier");
     return;
@@ -186,9 +192,9 @@ void StealSkill(user::User& user, const int32_t skill_id,
       .skill_id = skill_id,
       .level = std::min(record->level, entry->max_level()),
       .master_level = std::max(record->master_level, 0)};
-  user.SetStealMemory(static_cast<uint8_t>(job_level),
-                      static_cast<uint8_t>(slot), skill_id, set.level,
-                      set.master_level);
+  user.skills().SetStealMemory(static_cast<uint8_t>(job_level),
+                               static_cast<uint8_t>(slot), skill_id, set.level,
+                               set.master_level);
   util::LogInfo("[Skill] {} stole {} level {} from {} into tier {} slot {}",
                 user.character_id(), skill_id, set.level, target_id, job_level,
                 slot);
@@ -204,12 +210,12 @@ void ThrowAwayStealSkill(user::User& user, const int32_t skill_id) {
                       "the skill is in no steal memory");
     return;
   }
-  std::ignore = user.RemoveStealMemory(static_cast<uint8_t>(job_level),
-                                       static_cast<uint8_t>(slot));
+  std::ignore = user.skills().RemoveStealMemory(static_cast<uint8_t>(job_level),
+                                                static_cast<uint8_t>(slot));
   util::LogInfo("[Skill] {} threw away stolen {} from tier {} slot {}",
                 user.character_id(), skill_id, job_level, slot);
   user.socket().SendPacket(packets::ChangeStealMemoryRemove(job_level, slot));
-  user.ResetTemporaryStat(skill_id);
+  user.buffs().ResetTemporaryStat(skill_id);
 }
 
 [[nodiscard]] std::string_view CheckSetStealSkill(
@@ -219,7 +225,7 @@ void ThrowAwayStealSkill(user::User& user, const int32_t skill_id) {
     return "not a Phantom";
   }
   if (!IsPhantomStealSkill(memory_skill_id) ||
-      !user.GetLearnedSkill(memory_skill_id).learned()) {
+      !user.skills().GetLearnedSkill(memory_skill_id).learned()) {
     return "not a learned Impeccable Memory";
   }
   if (stolen_skill_id == 0) {
@@ -350,10 +356,10 @@ void OnRequestStealSkillList(user::User& user, const uint32_t target_id) {
                     "the target has no stealable skill");
     return;
   }
-  std::ignore =
-      user.SetSkillValue(kSkillSwipe, kStealTicketTargetValue, target_id);
-  std::ignore = user.SetSkillValue(kSkillSwipe, kStealTicketTimeValue,
-                                   util::NowSteadyMillis());
+  std::ignore = user.skills().SetSkillValue(kSkillSwipe,
+                                            kStealTicketTargetValue, target_id);
+  std::ignore = user.skills().SetSkillValue(kSkillSwipe, kStealTicketTimeValue,
+                                            util::NowSteadyMillis());
   user.socket().SendPacket(packets::ResultStealSkillList(
       target_id, target_job, std::span(skills).first(count)));
 }
@@ -385,7 +391,7 @@ void OnRequestSetStealSkillSlot(user::User& user, const int32_t memory_skill_id,
         EquippedStolenSkill(user.character_data(), memory_skill_id)));
     return;
   }
-  user.SetStealSkill(memory_skill_id, stolen_skill_id);
+  user.skills().SetStealSkill(memory_skill_id, stolen_skill_id);
   util::LogInfo("[Skill] {} equipped stolen {} on {}", user.character_id(),
                 stolen_skill_id, memory_skill_id);
   user.socket().SendPacket(
@@ -393,18 +399,19 @@ void OnRequestSetStealSkillSlot(user::User& user, const int32_t memory_skill_id,
   if (stolen_skill_id == 0) {
     return;
   }
-  const stat::LearnedSkill memory = user.GetLearnedSkill(memory_skill_id);
+  const stat::LearnedSkill memory =
+      user.skills().GetLearnedSkill(memory_skill_id);
   const int32_t cooltime = memory.data().cooltime();
   if (cooltime > 0) {
-    user.SetSkillCooltime(memory_skill_id, cooltime,
-                          std::chrono::steady_clock::now());
+    user.skills().SetSkillCooltime(memory_skill_id, cooltime,
+                                   std::chrono::steady_clock::now());
   }
 }
 
 // OnChangeStealMemoryResult 0x16DEA40 type 5 clears what the job lost
 LONEMS_JOB_EVENT(JobScope::Predicate(&IsNotPhantomLineJob),
                  JobEvent::kJobChanged) {
-  if (user.ClearStealMemories() == 0) {
+  if (user.skills().ClearStealMemories() == 0) {
     return;
   }
   util::LogInfo("[Skill] {} left the Phantom line, steal memories cleared",

@@ -31,6 +31,8 @@
 #include "game/summoned/summoned_handler.h"
 #include "net/packet.h"
 #include "net/packets/user/user_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -99,7 +101,7 @@ void StoreSoulBombHeader(user::User& user, const SoulBombTicket& ticket) {
       ((static_cast<int64_t>(ticket.count) & kSoulBombCountMask)
        << kSoulBombCountShift);
   std::ignore =
-      user.SetSkillValue(kSoulBombSkill, kSoulBombHeaderValue, header);
+      user.skills().SetSkillValue(kSoulBombSkill, kSoulBombHeaderValue, header);
 }
 
 void StoreSoulBombTicket(user::User& user, const SoulBombTicket& ticket) {
@@ -107,7 +109,7 @@ void StoreSoulBombTicket(user::User& user, const SoulBombTicket& ticket) {
        index += kSoulBombPointsPerValue) {
     const int64_t first = PackPoint(ticket.points[index]);
     const int64_t second = PackPoint(ticket.points[index + 1]);
-    std::ignore = user.SetSkillValue(
+    std::ignore = user.skills().SetSkillValue(
         kSoulBombSkill,
         kSoulBombFirstPointsValue + (index / kSoulBombPointsPerValue),
         first | (second << kSoulBombPointShift));
@@ -149,7 +151,7 @@ bool IsShikigamiHauntingSkill(const int32_t skill_id) {
 }
 
 bool HoldsShikigamiBuff(const user::User& user, const int32_t skill_id) {
-  return user.temporary_stats().GetReason(
+  return user.buffs().temporary_stats().GetReason(
              CharacterTemporaryStat::kNightLordMark) == skill_id;
 }
 
@@ -158,7 +160,7 @@ void CastShikigamiBuff(user::User& user, const wz::SkillEntry& skill,
   const stat::TemporaryStatEntry buff =
       MakeSkillTemporaryStat(CharacterTemporaryStat::kNightLordMark, value,
                              skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&buff, 1));
+  user.buffs().SetTemporaryStat(std::span(&buff, 1));
 }
 
 const combat::AttackResult* GetShikigamiBuffAttack(
@@ -177,7 +179,7 @@ void ReflectFoxfire(user::User& user, const wz::SkillEntry& skill,
                     const SkillEventData::MobHitReflected& hit) {
   field::Field* field = user.field();
   const stat::TemporaryStatEntry* barrier =
-      user.temporary_stats().Get(CharacterTemporaryStat::kFireBarrier);
+      user.buffs().temporary_stats().Get(CharacterTemporaryStat::kFireBarrier);
   if (level <= 0 || field == nullptr || hit.skill_id != skill.skill_id() ||
       barrier == nullptr || barrier->reason != skill.skill_id()) {
     return;
@@ -212,7 +214,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kKanna2ShikigamiCharm) {
 }
 
 LONEMS_SKILL_USE_GATE(SkillId::kUnknownKanna2Skill10) {
-  const int64_t granted = user.skill_values().Get(
+  const int64_t granted = user.skills().skill_values().Get(
       SkillIdValue(SkillId::kKanna2ShikigamiCharm), kAttackPermitValue);
   const int64_t elapsed = util::NowSteadyMillis() - granted;
   if (granted <= 0 || elapsed < 0 || elapsed > kCharmSummonWindow.count()) {
@@ -223,7 +225,7 @@ LONEMS_SKILL_USE_GATE(SkillId::kUnknownKanna2Skill10) {
 
 // The summon itself is made at the CP 229's spot, one per user
 LONEMS_SKILL_HANDLER(SkillId::kUnknownKanna2Skill10) {
-  user.ClearSkillValues(SkillIdValue(SkillId::kKanna2ShikigamiCharm));
+  user.skills().ClearSkillValues(SkillIdValue(SkillId::kKanna2ShikigamiCharm));
 }
 
 LONEMS_SUMMONED_TYPE(SkillId::kUnknownKanna2Skill10,
@@ -325,7 +327,7 @@ LONEMS_SKILL_EVENT(SkillId::kKanna2BurningShikigamiHaunting,
 // The cloud at the user rains the dot on mobs inside, lt2 / rb2 for time s
 LONEMS_ATTACK_HANDLER(SkillId::kKanna2NimbusCurse) {
   field::Field* field = user.field();
-  const int32_t level = user.GetLearnedSkill(request.skill_id).level;
+  const int32_t level = user.skills().GetLearnedSkill(request.skill_id).level;
   if (field == nullptr || user.dead() || level <= 0) {
     return;
   }
@@ -363,8 +365,8 @@ LONEMS_ATTACK_HANDLER(SkillId::kKanna2NimbusCurse) {
     }
   }
   if (damaged > 0) {
-    std::ignore = user.SetSkillValue(request.skill_id, kNimbusCurseLineValue,
-                                     line_sum / damaged);
+    std::ignore = user.skills().SetSkillValue(
+        request.skill_id, kNimbusCurseLineValue, line_sum / damaged);
   }
 }
 
@@ -375,7 +377,7 @@ LONEMS_AFFECTED_AREA_TICK(SkillId::kKanna2NimbusCurse) {
     return;
   }
   const int64_t line =
-      owner->skill_values().Get(area.skill_id, kNimbusCurseLineValue);
+      owner->skills().skill_values().Get(area.skill_id, kNimbusCurseLineValue);
   const wz::SkillLevelData data = skill->GetLevelData(area.level);
   const SkillBurn burn{.skill_id = area.skill_id,
                        .dot = data.dot(),
@@ -415,7 +417,7 @@ LONEMS_SKILL_EVENT(SkillId::kKanna2SoulBomb, SkillEvent::kAttackResolved) {
     return;
   }
   const auto now = std::chrono::steady_clock::now();
-  const SoulBombTicket held = GetSoulBombTicket(user.skill_values());
+  const SoulBombTicket held = GetSoulBombTicket(user.skills().skill_values());
   const bool live = held.expires_millis != 0 &&
                     util::SteadyMillis(now) <= held.expires_millis;
   if (live && held.pending >= kMaxPendingSoulBombs) {
@@ -431,7 +433,7 @@ LONEMS_SKILL_EVENT(SkillId::kKanna2SoulBomb, SkillEvent::kAttackResolved) {
 
 // The CP 107 the LP 734 handler sends, once per ticket and free
 LONEMS_ATTACK_GATE(SkillId::kKanna2SoulBomb) {
-  SoulBombTicket ticket = GetSoulBombTicket(user.skill_values());
+  SoulBombTicket ticket = GetSoulBombTicket(user.skills().skill_values());
   if (ticket.expires_millis == 0 || ticket.pending == 0 ||
       util::SteadyMillis(now) > ticket.expires_millis) {
     return AttackGate{.result = AttackGateResult::kRefuse,

@@ -17,6 +17,10 @@
 #include "net/packet_handler.h"
 #include "net/packets/wvs_context/party_skill_summon_packet.h"
 #include "server/channel/channel_server.h"
+#include "user/combat/user_skills.h"
+#include "user/social/user_party.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
@@ -84,7 +88,7 @@ void SendRegroupFail(const user::User& user,
 // Sends LP 348 type 2 to every member who can answer, returns how many
 size_t InviteRegroupMembers(const ChannelServer& server,
                             const user::User& caster, const int64_t now_ms) {
-  const world::party::PartyMembers& party = caster.party_members();
+  const world::party::PartyMembers& party = caster.party().party_members();
   const int32_t regroup =
       game::skill::SkillIdValue(game::skill::SkillId::kBeastTamer3Regroup);
   const std::string_view name =
@@ -104,13 +108,14 @@ size_t InviteRegroupMembers(const ChannelServer& server,
     if (member == nullptr || !IsRegroupReady(*member) ||
         member->character_data().character_stat().level <
             kRegroupMinMemberLevel ||
-        member->party_members().party_id != party.party_id ||
-        !member->party_members().FindSlot(caster.character_id())) {
+        member->party().party_members().party_id != party.party_id ||
+        !member->party().party_members().FindSlot(caster.character_id())) {
       continue;
     }
-    if (!member->SetSkillValue(regroup, kRegroupInviteRequesterValue,
-                               caster.character_id()) ||
-        !member->SetSkillValue(regroup, kRegroupInviteExpiresValue, expires)) {
+    if (!member->skills().SetSkillValue(regroup, kRegroupInviteRequesterValue,
+                                        caster.character_id()) ||
+        !member->skills().SetSkillValue(regroup, kRegroupInviteExpiresValue,
+                                        expires)) {
       continue;
     }
     member->socket().SendPacket(
@@ -132,7 +137,8 @@ void OnRegroupRequest(const ChannelServer& server, user::User& user,
   }
   const int32_t regroup =
       game::skill::SkillIdValue(game::skill::SkillId::kBeastTamer3Regroup);
-  const game::stat::LearnedSkill learned = user.GetLearnedSkill(regroup);
+  const game::stat::LearnedSkill learned =
+      user.skills().GetLearnedSkill(regroup);
   if (skill_id != regroup || !learned.learned()) {
     util::LogWarn("[BeastTamer] {} CP 625 for skill {} not learned",
                   user.character_id(), skill_id);
@@ -142,13 +148,13 @@ void OnRegroupRequest(const ChannelServer& server, user::User& user,
       std::chrono::steady_clock::now();
   std::optional<std::string_view> refusal =
       game::job::CheckJobSkillGates(user, regroup);
-  if (!refusal && user.party_members().party_id == 0) {
+  if (!refusal && user.party().party_members().party_id == 0) {
     refusal = std::string_view("no party");
   }
   if (!refusal && !IsRegroupReady(user)) {
     refusal = std::string_view("the field forbids it");
   }
-  if (!refusal && user.IsSkillCoolingDown(regroup, now)) {
+  if (!refusal && user.skills().IsSkillCoolingDown(regroup, now)) {
     refusal = std::string_view("cooling down");
   }
   game::combat::ActiveSkillConsume consume;
@@ -156,9 +162,9 @@ void OnRegroupRequest(const ChannelServer& server, user::User& user,
     game::combat::ConsumeContext context;
     context.now = now;
     consume = game::combat::CheckConsumeForActiveSkill(
-        user.character_data(), user.basic_stat(), user.secondary_stat(),
-        user.temporary_stats(), user.passive_skill_data(), regroup,
-        learned.level, context);
+        user.character_data(), user.stat().basic_stat(),
+        user.stat().secondary_stat(), user.buffs().temporary_stats(),
+        user.stat().passive_skill_data(), regroup, learned.level, context);
     if (consume.result != game::combat::ConsumeResult::kOk) {
       refusal = std::string_view("the cost cannot be paid");
     }
@@ -173,8 +179,9 @@ void OnRegroupRequest(const ChannelServer& server, user::User& user,
     SendRegroupFail(user, PartySkillSummonFail::kMembersCannotRespond);
     return;
   }
-  user.IncMp(-consume.mp);
-  std::ignore = user.TakeSkillCooltime(*learned.entry, learned.level, now);
+  user.stat().IncMp(-consume.mp);
+  std::ignore =
+      user.skills().TakeSkillCooltime(*learned.entry, learned.level, now);
 }
 
 // CWvsContext::OnPartySkillSummonResult 0x1713F50: u32 id, str, u8 accepted
@@ -191,16 +198,16 @@ void OnRegroupAnswer(ChannelServer& server, user::User& member,
   const int32_t regroup =
       game::skill::SkillIdValue(game::skill::SkillId::kBeastTamer3Regroup);
   const int64_t invited_by =
-      member.skill_values().Get(regroup, kRegroupInviteRequesterValue);
+      member.skills().skill_values().Get(regroup, kRegroupInviteRequesterValue);
   const int64_t expires =
-      member.skill_values().Get(regroup, kRegroupInviteExpiresValue);
-  if (!member.skill_values().Has(regroup) ||
+      member.skills().skill_values().Get(regroup, kRegroupInviteExpiresValue);
+  if (!member.skills().skill_values().Has(regroup) ||
       invited_by != int64_t{requester_id}) {
     util::LogWarn("[BeastTamer] {} CP 625 answer to no invite from {}",
                   member.character_id(), requester_id);
     return;
   }
-  member.ClearSkillValues(regroup);
+  member.skills().ClearSkillValues(regroup);
   const std::chrono::steady_clock::time_point now =
       std::chrono::steady_clock::now();
   if (!accepted) {
@@ -209,8 +216,9 @@ void OnRegroupAnswer(ChannelServer& server, user::User& member,
   const user::User* requester = server.FindUser(requester_id);
   if (util::SteadyMillis(now) > expires || requester == nullptr ||
       !IsRegroupReady(*requester) || !IsRegroupReady(member) ||
-      requester->party_members().party_id == 0 ||
-      requester->party_members().party_id != member.party_members().party_id) {
+      requester->party().party_members().party_id == 0 ||
+      requester->party().party_members().party_id !=
+          member.party().party_members().party_id) {
     SendRegroupFail(member, PartySkillSummonFail::kRequesterUnavailable);
     return;
   }

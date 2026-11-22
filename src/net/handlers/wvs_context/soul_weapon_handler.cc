@@ -5,6 +5,7 @@
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
+#include "user/inventory/user_item_upgrade.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -37,7 +38,7 @@ LONEMS_PACKET_HANDLER(
     util::LogDebug("[Item] {} CP 211 truncated", client.character_id());
     request = {};
   }
-  client.OnItemSkillSocketUpgradeItemUseRequest(
+  client.item_upgrade().OnItemSkillSocketUpgradeItemUseRequest(
       request, std::chrono::steady_clock::now());
 }
 
@@ -50,7 +51,7 @@ LONEMS_PACKET_HANDLER(
     util::LogDebug("[Item] {} CP 212 truncated", client.character_id());
     request = {};
   }
-  client.OnItemSkillOptionUpgradeItemUseRequest(
+  client.item_upgrade().OnItemSkillOptionUpgradeItemUseRequest(
       request, std::chrono::steady_clock::now());
 }
 
@@ -62,8 +63,8 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   if (packet.failed()) {
     util::LogDebug("[Soul] {} CP 210 truncated", client.character_id());
   }
-  client.OnWeaponTempItemOptionRequest(on && !packet.failed(),
-                                       std::chrono::steady_clock::now());
+  client.item_upgrade().OnWeaponTempItemOptionRequest(
+      on && !packet.failed(), std::chrono::steady_clock::now());
 }
 
 // CWvsContext::SendSoulEffectStateRequest 0x167BA30, exclusive
@@ -71,11 +72,13 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSoulEffectRequest) {
   const bool on = packet.Decode1() != 0;
   if (packet.failed()) {
     util::LogDebug("[Soul] {} CP 477 truncated", client.character_id());
-    client.OnSoulEffectRequest(client.remote_state().soul_effect,
-                               std::chrono::steady_clock::time_point{});
+    client.item_upgrade().OnSoulEffectRequest(
+        client.remote_state().soul_effect,
+        std::chrono::steady_clock::time_point{});
     return;
   }
-  client.OnSoulEffectRequest(on, std::chrono::steady_clock::now());
+  client.item_upgrade().OnSoulEffectRequest(on,
+                                            std::chrono::steady_clock::now());
 }
 
 // CUISoulCollection::PutItem 0x126E490, exclusive
@@ -86,12 +89,12 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   const auto serial = static_cast<int64_t>(packet.Decode8());
   if (packet.failed()) {
     util::LogDebug("[Soul] {} CP 220 truncated", client.character_id());
-    client.OnChangeSoulCollectionRequest(page, 0, 0,
-                                         std::chrono::steady_clock::now());
+    client.item_upgrade().OnChangeSoulCollectionRequest(
+        page, 0, 0, std::chrono::steady_clock::now());
     return;
   }
-  client.OnChangeSoulCollectionRequest(page, position, serial,
-                                       std::chrono::steady_clock::now());
+  client.item_upgrade().OnChangeSoulCollectionRequest(
+      page, position, serial, std::chrono::steady_clock::now());
 }
 
 // CUISoulCollection::OnButtonClicked 0x126D340 button 1003, exclusive
@@ -101,7 +104,7 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   if (packet.failed()) {
     util::LogDebug("[Soul] {} CP 221 truncated", client.character_id());
   }
-  client.OnSelectSoulSkillUpRequest(
+  client.item_upgrade().OnSelectSoulSkillUpRequest(
       packet.failed() ? kTruncatedSoulCollectionPage : page,
       std::chrono::steady_clock::now());
 }

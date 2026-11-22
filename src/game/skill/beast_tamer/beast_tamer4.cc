@@ -33,6 +33,11 @@
 #include "game/stat/secondary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "net/packets/field/mob_pool_packet.h"
+#include "user/combat/user_combat.h"
+#include "user/combat/user_skills.h"
+#include "user/social/user_party.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -142,7 +147,8 @@ constexpr auto kMeowCardStats = std::to_array<MeowCardStat>({
 });
 
 [[nodiscard]] bool IsCatModeCaster(const user::User& user) {
-  return GetBeastTamerMode(user.temporary_stats()) == BeastTamerMode::kCat;
+  return GetBeastTamerMode(user.buffs().temporary_stats()) ==
+         BeastTamerMode::kCat;
 }
 
 // The same user, or both in one field and each in the other's party
@@ -152,13 +158,13 @@ constexpr auto kMeowCardStats = std::to_array<MeowCardStat>({
     return true;
   }
   return caster.field() != nullptr && caster.field() == member.field() &&
-         caster.party_members().FindSlot(member.character_id()) &&
-         member.party_members().FindSlot(caster.character_id());
+         caster.party().party_members().FindSlot(member.character_id()) &&
+         member.party().party_members().FindSlot(caster.character_id());
 }
 
 [[nodiscard]] bool HoldsSkillReason(const user::User& user,
                                     const int32_t reason) {
-  return std::ranges::contains(user.temporary_stats().entries(), reason,
+  return std::ranges::contains(user.buffs().temporary_stats().entries(), reason,
                                &stat::TemporaryStatEntry::reason);
 }
 
@@ -167,7 +173,7 @@ constexpr auto kMeowCardStats = std::to_array<MeowCardStat>({
     const user::User& target, const stat::TemporaryStatEntry& entry) {
   const bool indie = stat::IsIndieTempStat(entry.stat);
   for (const stat::TemporaryStatEntry& held :
-       target.temporary_stats().entries()) {
+       target.buffs().temporary_stats().entries()) {
     if (held.stat == entry.stat && (!indie || held.reason == entry.reason)) {
       return &held;
     }
@@ -199,7 +205,7 @@ using CatPassiveEntries =
   size_t count = 0;
   for (const CatPassive& passive : kCatPassives) {
     const stat::LearnedSkill learned =
-        caster.GetLearnedSkill(SkillIdValue(passive.skill));
+        caster.skills().GetLearnedSkill(SkillIdValue(passive.skill));
     if (!learned.learned()) {
       continue;
     }
@@ -235,7 +241,7 @@ void GiveCatPassives(const user::User& caster, user::User& target,
     }
   }
   if (count != 0) {
-    target.SetTemporaryStat(std::span(changed).first(count));
+    target.buffs().SetTemporaryStat(std::span(changed).first(count));
   }
 }
 
@@ -252,10 +258,11 @@ void SyncCatPassiveMembers(user::User& caster) {
   const std::span<const stat::TemporaryStatEntry> made =
       std::span(entries).first(count);
   GiveCatPassives(caster, caster, made);
-  if (caster.party_members().party_id == 0) {
+  if (caster.party().party_members().party_id == 0) {
     return;
   }
-  for (const uint32_t member_id : caster.party_members().character_ids) {
+  for (const uint32_t member_id :
+       caster.party().party_members().character_ids) {
     if (member_id == 0 || member_id == caster.character_id()) {
       continue;
     }
@@ -267,22 +274,22 @@ void SyncCatPassiveMembers(user::User& caster) {
 }
 
 void ArmCatPassiveSync(user::User& user, const int64_t now_ms) {
-  std::ignore =
-      user.SetSkillValue(kKittyBattleSquad, kCatPassiveSyncValue,
-                         now_ms + constants::kPartyPassiveSyncInterval.count());
+  std::ignore = user.skills().SetSkillValue(
+      kKittyBattleSquad, kCatPassiveSyncValue,
+      now_ms + constants::kPartyPassiveSyncInterval.count());
 }
 
 // A Cat-mode caster syncs once per kPartyPassiveSyncInterval
 void TickCatPassiveCaster(user::User& user) {
   if (!IsCatModeCaster(user)) {
-    if (user.skill_values().Has(kKittyBattleSquad)) {
-      user.ClearSkillValues(kKittyBattleSquad);
+    if (user.skills().skill_values().Has(kKittyBattleSquad)) {
+      user.skills().ClearSkillValues(kKittyBattleSquad);
     }
     return;
   }
   const int64_t now_ms = util::NowSteadyMillis();
-  if (now_ms <
-      user.skill_values().Get(kKittyBattleSquad, kCatPassiveSyncValue)) {
+  if (now_ms < user.skills().skill_values().Get(kKittyBattleSquad,
+                                                kCatPassiveSyncValue)) {
     return;
   }
   ArmCatPassiveSync(user, now_ms);
@@ -300,18 +307,18 @@ void TickCatPassiveCaster(user::User& user) {
     caster = field == nullptr ? nullptr : field->user_pool().Find(caster_id);
   }
   return caster != nullptr && IsCatModeCaster(*caster) &&
-         caster->GetLearnedSkill(copy.reason).learned() &&
+         caster->skills().GetLearnedSkill(copy.reason).learned() &&
          SharesCatPassives(*caster, holder);
 }
 
 void CheckCatPassiveCopies(user::User& holder, const int32_t reason) {
   for (const stat::TemporaryStatEntry& entry :
-       holder.temporary_stats().entries()) {
+       holder.buffs().temporary_stats().entries()) {
     if (entry.reason != reason) {
       continue;
     }
     if (!IsCatPassiveLent(holder, entry)) {
-      holder.ResetTemporaryStat(reason);
+      holder.buffs().ResetTemporaryStat(reason);
     }
     return;
   }
@@ -324,14 +331,14 @@ void EndCatPassives(user::User& caster) {
     for (const CatPassive& passive : kCatPassives) {
       const int32_t reason = SkillIdValue(passive.skill);
       const bool lent = std::ranges::any_of(
-          holder.temporary_stats().entries(),
+          holder.buffs().temporary_stats().entries(),
           [&](const stat::TemporaryStatEntry& entry) {
             return entry.reason == reason &&
                    std::cmp_equal(entry.extra[kCatPassiveCasterExtra],
                                   caster.character_id());
           });
       if (lent) {
-        holder.ResetTemporaryStat(reason);
+        holder.buffs().ResetTemporaryStat(reason);
       }
     }
   };
@@ -339,7 +346,8 @@ void EndCatPassives(user::User& caster) {
   if (field == nullptr) {
     return;
   }
-  for (const uint32_t member_id : caster.party_members().character_ids) {
+  for (const uint32_t member_id :
+       caster.party().party_members().character_ids) {
     user::User* member = member_id == 0 || member_id == caster.character_id()
                              ? nullptr
                              : field->user_pool().Find(member_id);
@@ -347,7 +355,8 @@ void EndCatPassives(user::User& caster) {
       end_lent(*member);
     }
   }
-  for (const uint32_t member_id : caster.party_members().character_ids) {
+  for (const uint32_t member_id :
+       caster.party().party_members().character_ids) {
     user::User* other = member_id == 0 || member_id == caster.character_id()
                             ? nullptr
                             : field->user_pool().Find(member_id);
@@ -361,9 +370,10 @@ void EndCatPassives(user::User& caster) {
 [[nodiscard]] int64_t MeanCatStatWindowLine(const user::User& user) {
   const field::Field* field = user.field();
   const stat::StatWindow window = stat::MakeStatWindow(
-      user.character_data(), user.basic_stat(), user.secondary_stat(),
-      user.passive_skill_data(), user.forced_stat(), user.temporary_stats(),
-      GetDragonFury(user.client_calc_damage_values().applied()),
+      user.character_data(), user.stat().basic_stat(),
+      user.stat().secondary_stat(), user.stat().passive_skill_data(),
+      user.stat().forced_stat(), user.buffs().temporary_stats(),
+      GetDragonFury(user.combat().client_calc_damage_values().applied()),
       field != nullptr ? &field->field_template() : nullptr);
   if (!window.damage_shown) {
     return 0;
@@ -374,8 +384,8 @@ void EndCatPassives(user::User& caster) {
 // Gold Card at 112120019's x when learned, else one of the other three
 [[nodiscard]] SkillId PickMeowCard(const user::User& user,
                                    const field::Field& field) {
-  const stat::LearnedSkill gold =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kBeastTamer4MeowGoldCard));
+  const stat::LearnedSkill gold = user.skills().GetLearnedSkill(
+      SkillIdValue(SkillId::kBeastTamer4MeowGoldCard));
   if (gold.learned() && RollSkillProp(field, gold.data().x())) {
     return SkillId::kBeastTamer4GoldCard;
   }
@@ -392,7 +402,7 @@ void DrawMeowCard(user::User& user, const wz::SkillEntry& cast,
     return;
   }
   const int32_t card_id = SkillIdValue(PickMeowCard(user, *field));
-  const stat::LearnedSkill card = user.GetLearnedSkill(card_id);
+  const stat::LearnedSkill card = user.skills().GetLearnedSkill(card_id);
   const wz::SkillEntry* card_entry =
       card.entry != nullptr ? card.entry
                             : wz::SkillInfo::Get().GetSkill(card_id);
@@ -421,14 +431,14 @@ void DrawMeowCard(user::User& user, const wz::SkillEntry& cast,
     for (const SkillId other : kAllMeowCards) {
       if (SkillIdValue(other) != card_id &&
           HoldsSkillReason(*holder, SkillIdValue(other))) {
-        holder->ResetTemporaryStat(SkillIdValue(other));
+        holder->buffs().ResetTemporaryStat(SkillIdValue(other));
       }
     }
   }
   const std::span<const stat::TemporaryStatEntry> drawn =
       std::span(entries).first(count);
   if (!drawn.empty()) {
-    user.SetTemporaryStat(drawn);
+    user.buffs().SetTemporaryStat(drawn);
   }
   ShareTemporaryStats(user, *card_entry, card_level,
                       std::span(holders).subspan(1, members), drawn);
@@ -442,16 +452,16 @@ void ShareMeowCardCooltime(user::User& user, const int32_t cast_id) {
   const int32_t other = cast_id == meow_card
                             ? SkillIdValue(SkillId::kBeastTamer4MeowGoldCard)
                             : meow_card;
-  if (!user.GetLearnedSkill(other).learned()) {
+  if (!user.skills().GetLearnedSkill(other).learned()) {
     return;
   }
   const std::chrono::steady_clock::time_point now =
       std::chrono::steady_clock::now();
   const int64_t left = std::chrono::ceil<std::chrono::seconds>(
-                           user.SkillCooltimeLeft(cast_id, now))
+                           user.skills().SkillCooltimeLeft(cast_id, now))
                            .count();
   if (left > 0) {
-    user.SetSkillCooltime(other, util::ClampToInt32(left), now);
+    user.skills().SetSkillCooltime(other, util::ClampToInt32(left), now);
   }
 }
 
@@ -460,7 +470,7 @@ void ReplaceOwnCatArea(const user::User& user,
                        const combat::AttackRequest& request) {
   field::Field* field = user.field();
   const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(request.skill_id);
-  const int32_t level = user.GetLearnedSkill(request.skill_id).level;
+  const int32_t level = user.skills().GetLearnedSkill(request.skill_id).level;
   if (field == nullptr || user.dead() || entry == nullptr || level <= 0) {
     return;
   }
@@ -527,16 +537,16 @@ void HealPurrZoneParty(const field::Field& field,
         !area.rect.Contains(field::FieldPoint{.x = target.position().x,
                                               .y = target.position().y}) ||
         target.character_data().character_stat().hp >=
-            target.basic_stat().mhp) {
+            target.stat().basic_stat().mhp) {
       return false;
     }
-    target.IncHp(data.hp());
+    target.stat().IncHp(data.hp());
     return true;
   };
   std::ignore = heal(owner);
   std::array<user::User*, world::party::kMaxPartyMembers> healed{};
   size_t count = 0;
-  for (const uint32_t member_id : owner.party_members().character_ids) {
+  for (const uint32_t member_id : owner.party().party_members().character_ids) {
     if (member_id == 0 || member_id == owner.character_id()) {
       continue;
     }
@@ -698,24 +708,24 @@ LONEMS_SKILL_EVENT(SkillId::kBeastTamer4PurrPowered, SkillEvent::kFieldTick) {
     return;
   }
   const int64_t now_ms = util::NowSteadyMillis();
-  const int64_t next =
-      user.skill_values().Get(kKittyBattleSquad, kPurrPoweredHealValue);
+  const int64_t next = user.skills().skill_values().Get(kKittyBattleSquad,
+                                                        kPurrPoweredHealValue);
   if (next != 0 && now_ms < next) {
     return;
   }
-  std::ignore =
-      user.SetSkillValue(kKittyBattleSquad, kPurrPoweredHealValue,
-                         now_ms + constants::kPurrPoweredInterval.count());
+  std::ignore = user.skills().SetSkillValue(
+      kKittyBattleSquad, kPurrPoweredHealValue,
+      now_ms + constants::kPurrPoweredInterval.count());
   if (next == 0) {
     return;
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
   const character::CharacterStat& stat = user.character_data().character_stat();
-  if (data.hp() > 0 && stat.hp < user.basic_stat().mhp) {
-    user.IncHp(data.hp());
+  if (data.hp() > 0 && stat.hp < user.stat().basic_stat().mhp) {
+    user.stat().IncHp(data.hp());
   }
-  if (data.mp() > 0 && stat.mp < user.basic_stat().mmp) {
-    user.IncMp(data.mp());
+  if (data.mp() > 0 && stat.mp < user.stat().basic_stat().mmp) {
+    user.stat().IncMp(data.mp());
   }
 }
 
@@ -746,10 +756,10 @@ LONEMS_ATTACK_GATE(SkillId::kBeastTamer4MeowHeal) {
 // A permit no CP 107 took frees its SkillValues slot once its window passed
 LONEMS_SKILL_EVENT(SkillId::kBeastTamer4MeowHeal, SkillEvent::kFieldTick) {
   const int64_t granted =
-      user.skill_values().Get(skill.skill_id(), kAttackPermitValue);
+      user.skills().skill_values().Get(skill.skill_id(), kAttackPermitValue);
   if (granted > 0 &&
       util::NowSteadyMillis() - granted > kHealAttackWindow.count()) {
-    user.ClearSkillValues(skill.skill_id());
+    user.skills().ClearSkillValues(skill.skill_id());
   }
 }
 
@@ -769,7 +779,7 @@ LONEMS_SKILL_HANDLER(SkillId::kBeastTamer4MeowCure) {
       std::span(targets).subspan<1, kMembers>());
   size_t cured = 0;
   for (user::User* target : std::span(targets).first(members + 1)) {
-    if (std::ranges::any_of(target->temporary_stats().entries(),
+    if (std::ranges::any_of(target->buffs().temporary_stats().entries(),
                             mob::IsMobDiseaseEntry) &&
         RollSkillProp(*field, data.prop())) {
       CureMobDiseases(*target);
@@ -784,8 +794,8 @@ LONEMS_SKILL_HANDLER(SkillId::kBeastTamer4MeowCure) {
 }
 
 LONEMS_SKILL_HANDLER(SkillId::kBeastTamer4MeowRevive) {
-  user.ReviveParty(skill, level,
-                   request.affected_member_bits.value_or(kNoPartyMemberBits));
+  user.skills().ReviveParty(
+      skill, level, request.affected_member_bits.value_or(kNoPartyMemberBits));
 }
 
 LONEMS_SKILL_HANDLER(SkillId::kBeastTamer4MeowCard) {
@@ -810,7 +820,7 @@ LONEMS_SKILL_HANDLER(SkillId::kBeastTamer4TeamRoar) {
                              kNotDamagedActive, skill, level, now),
   };
   entries[1].caster_only = true;
-  user.SetTemporaryStat(entries);
+  user.buffs().SetTemporaryStat(entries);
 }
 
 // info/mes reduceTargetPDP&&reduceTargetMDP: x is already negative
@@ -862,7 +872,7 @@ LONEMS_AFFECTED_AREA_ATTACK(SkillId::kBeastTamer4CatCradleBlitzkrieg) {
   user::User* caster = field.user_pool().Find(area.owner_id);
   if (caster == nullptr || caster->dead() ||
       (caster != &attacker &&
-       !caster->party_members().FindSlot(attacker.character_id()))) {
+       !caster->party().party_members().FindSlot(attacker.character_id()))) {
     return;
   }
   if (std::ranges::none_of(
@@ -873,9 +883,9 @@ LONEMS_AFFECTED_AREA_ATTACK(SkillId::kBeastTamer4CatCradleBlitzkrieg) {
     return;
   }
   const int64_t now_ms = util::SteadyMillis(now);
-  if (now_ms <
-          caster->skill_values().Get(area.skill_id, kBlitzkriegNextProcValue) ||
-      !caster->SetSkillValue(
+  if (now_ms < caster->skills().skill_values().Get(area.skill_id,
+                                                   kBlitzkriegNextProcValue) ||
+      !caster->skills().SetSkillValue(
           area.skill_id, kBlitzkriegNextProcValue,
           now_ms + constants::kBlitzkriegProcInterval.count())) {
     return;
@@ -887,10 +897,10 @@ LONEMS_AFFECTED_AREA_ATTACK(SkillId::kBeastTamer4CatCradleBlitzkrieg) {
 LONEMS_SKILL_EVENT(SkillId::kBeastTamer4CatCradleBlitzkrieg,
                    SkillEvent::kFieldTick) {
   const field::Field* field = user.field();
-  if (user.skill_values().Has(skill.skill_id()) &&
+  if (user.skills().skill_values().Has(skill.skill_id()) &&
       (field == nullptr || field->affected_area_pool().CountOwned(
                                user.character_id(), skill.skill_id()) == 0)) {
-    user.ClearSkillValues(skill.skill_id());
+    user.skills().ClearSkillValues(skill.skill_id());
   }
 }
 
@@ -920,7 +930,7 @@ LONEMS_ATTACK_GATE(SkillId::kBeastTamer4FriendLauncher4) {
 
 // The chain's last step frees its SkillValues slot
 LONEMS_ATTACK_HANDLER(SkillId::kBeastTamer4FriendLauncher4) {
-  user.ClearSkillValues(kFriendLauncherChainKey);
+  user.skills().ClearSkillValues(kFriendLauncherChainKey);
 }
 
 }  // namespace lonems::game::skill

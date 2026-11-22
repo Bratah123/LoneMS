@@ -25,6 +25,8 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "wz/skill_info.h"
 
@@ -45,7 +47,7 @@ constexpr bool kSoulElementOnBosses = false;
 }
 
 [[nodiscard]] bool HoldsReason(const user::User& user, const int32_t reason) {
-  return std::ranges::any_of(user.temporary_stats().entries(),
+  return std::ranges::any_of(user.buffs().temporary_stats().entries(),
                              [reason](const stat::TemporaryStatEntry& entry) {
                                return entry.reason == reason;
                              });
@@ -56,12 +58,12 @@ size_t MakeFallingMoonStats(
     const user::User& user, const wz::SkillEntry& reason_skill,
     const std::span<stat::TemporaryStatEntry, kMaxStanceStats> entries,
     const stat::TemporaryStatClock::time_point now) {
-  const stat::LearnedSkill moon =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kSoulFighter2FallingMoon));
+  const stat::LearnedSkill moon = user.skills().GetLearnedSkill(
+      SkillIdValue(SkillId::kSoulFighter2FallingMoon));
   if (!moon.learned()) {
     return 0;
   }
-  const stat::LearnedSkill master = user.GetLearnedSkill(
+  const stat::LearnedSkill master = user.skills().GetLearnedSkill(
       SkillIdValue(SkillId::kSoulFighter4MasterOfTheSword));
   const int32_t critical =
       master.learned() ? master.data().indie_cr() : moon.data().indie_cr();
@@ -80,15 +82,16 @@ size_t MakeRisingSunStats(
     const user::User& user, const wz::SkillEntry& reason_skill,
     const std::span<stat::TemporaryStatEntry, kMaxStanceStats> entries,
     const stat::TemporaryStatClock::time_point now) {
-  const stat::LearnedSkill sun =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kSoulFighter3RisingSun));
+  const stat::LearnedSkill sun = user.skills().GetLearnedSkill(
+      SkillIdValue(SkillId::kSoulFighter3RisingSun));
   if (!sun.learned()) {
     return 0;
   }
   const bool mastered =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kSoulFighter4MasterOfTheSword))
+      user.skills()
+          .GetLearnedSkill(SkillIdValue(SkillId::kSoulFighter4MasterOfTheSword))
           .learned();
-  const stat::LearnedSkill master = user.GetLearnedSkill(
+  const stat::LearnedSkill master = user.skills().GetLearnedSkill(
       SkillIdValue(SkillId::kSoulFighter4MasterOfTheSwordRisingSun));
   const wz::SkillLevelData data =
       mastered && master.learned() ? master.data() : sun.data();
@@ -106,7 +109,7 @@ size_t MakeRisingSunStats(
     const user::User& user, const Pose pose, const PoseChange change,
     const stat::TemporaryStatClock::time_point now) {
   const int32_t stance_id = SkillIdValue(GetStanceSkill(pose));
-  const stat::LearnedSkill stance = user.GetLearnedSkill(stance_id);
+  const stat::LearnedSkill stance = user.skills().GetLearnedSkill(stance_id);
   const wz::SkillEntry* entry = stance.entry != nullptr
                                     ? stance.entry
                                     : wz::SkillInfo::Get().GetSkill(stance_id);
@@ -129,7 +132,7 @@ bool IsSoulFighterJob(const int32_t job) {
 }
 
 Pose GetHeldPose(const user::User& user) {
-  const stat::TemporaryStats& stats = user.temporary_stats();
+  const stat::TemporaryStats& stats = user.buffs().temporary_stats();
   if (!stats.IsSet(CharacterTemporaryStat::kPoseType)) {
     return Pose::kNone;
   }
@@ -144,7 +147,8 @@ Pose GetHeldPose(const user::User& user) {
 }
 
 bool IsEquinoxActive(const user::User& user) {
-  return user.temporary_stats().IsSet(CharacterTemporaryStat::kGlimmeringTime);
+  return user.buffs().temporary_stats().IsSet(
+      CharacterTemporaryStat::kGlimmeringTime);
 }
 
 Pose GetOtherPose(const Pose pose) {
@@ -184,7 +188,7 @@ void ApplyStance(user::User& user, const Pose pose, const PoseChange change) {
   }
   const int32_t other = SkillIdValue(GetStanceSkill(GetOtherPose(pose)));
   if (HoldsReason(user, other)) {
-    user.ResetTemporaryStat(other);
+    user.buffs().ResetTemporaryStat(other);
   }
   const stat::TemporaryStatClock::time_point now =
       stat::TemporaryStatClock::now();
@@ -199,7 +203,7 @@ void ApplyStance(user::User& user, const Pose pose, const PoseChange change) {
   for (stat::TemporaryStatEntry& entry : std::span(entries).first(count)) {
     HoldUntilToggledOff(entry, now);
   }
-  user.SetTemporaryStat(std::span(entries).first(count));
+  user.buffs().SetTemporaryStat(std::span(entries).first(count));
 }
 
 void SetPoseOnly(user::User& user, const Pose pose, const PoseChange change) {
@@ -209,7 +213,7 @@ void SetPoseOnly(user::User& user, const Pose pose, const PoseChange change) {
   const stat::TemporaryStatEntry pose_type =
       MakePoseType(user, pose, change, stat::TemporaryStatClock::now());
   if (pose_type.reason != 0) {
-    user.SetTemporaryStat(std::span(&pose_type, 1));
+    user.buffs().SetTemporaryStat(std::span(&pose_type, 1));
   }
 }
 
@@ -230,7 +234,7 @@ LONEMS_JOB_SKILL_GATE(JobScope::Branch(job::Job::kSoulFighter)) {
 LONEMS_SKILL_HANDLER(SkillId::kSoulFighterHandOfLight) {
   const int32_t forge = SkillIdValue(SkillId::kSoulFighter4SoulForge);
   if (HoldsReason(user, forge)) {
-    user.ResetTemporaryStat(forge);
+    user.buffs().ResetTemporaryStat(forge);
   }
   static constexpr std::array<SkillStat, 2> kRows = {{
       {CharacterTemporaryStat::kLightOfSpirit, wz::SkillField::kX},
@@ -249,8 +253,8 @@ LONEMS_SKILL_EVENT(SkillId::kSoulFighterSoulElement,
   if (level <= 0 || attack.result == nullptr || user.dead() ||
       attack.skill_id ==
           SkillIdValue(SkillId::kSoulFighter4ImpalingRaysDummy) ||
-      user.temporary_stats().GetReason(CharacterTemporaryStat::kElementSoul) !=
-          skill.skill_id()) {
+      user.buffs().temporary_stats().GetReason(
+          CharacterTemporaryStat::kElementSoul) != skill.skill_id()) {
     return;
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
@@ -267,14 +271,16 @@ LONEMS_SKILL_EVENT(SkillId::kSoulFighterSoulElement,
 LONEMS_SKILL_EVENT(SkillId::kSoulFighter2FallingMoon,
                    SkillEvent::kTemporaryStatEnded) {
   if (IsEquinoxActive(user) && GetHeldPose(user) == Pose::kNone) {
-    user.ResetTemporaryStat(SkillIdValue(SkillId::kSoulFighter4EquinoxCycle));
+    user.buffs().ResetTemporaryStat(
+        SkillIdValue(SkillId::kSoulFighter4EquinoxCycle));
   }
 }
 
 LONEMS_SKILL_EVENT(SkillId::kSoulFighter3RisingSun,
                    SkillEvent::kTemporaryStatEnded) {
   if (IsEquinoxActive(user) && GetHeldPose(user) == Pose::kNone) {
-    user.ResetTemporaryStat(SkillIdValue(SkillId::kSoulFighter4EquinoxCycle));
+    user.buffs().ResetTemporaryStat(
+        SkillIdValue(SkillId::kSoulFighter4EquinoxCycle));
   }
 }
 

@@ -810,6 +810,40 @@ target_sources(lonems_core PRIVATE
     src/net/handlers/field/gather_handler.cc
     src/script/binding/profession_binding.cc
     src/command/profession_commands.cc
+    src/user/inventory/user_inventory.cc
+    src/user/inventory/user_item_use.cc
+    src/user/inventory/user_item_upgrade.cc
+    src/user/inventory/user_potential.cc
+    src/user/inventory/user_nebulite.cc
+    src/user/inventory/user_soul_weapon.cc
+    src/user/inventory/user_trunk.cc
+    src/user/inventory/user_shop.cc
+    src/user/inventory/user_monster_book.cc
+    src/user/stat/user_stat.cc
+    src/user/stat/user_stat_derived.cc
+    src/user/stat/user_buffs.cc
+    src/user/stat/user_inner_ability.cc
+    src/user/combat/user_combat.cc
+    src/user/combat/user_combat_damaged.cc
+    src/user/combat/user_force_atom.cc
+    src/user/combat/user_skills.cc
+    src/user/combat/user_town_portal.cc
+    src/user/companion/user_pets.cc
+    src/user/companion/user_summoned.cc
+    src/user/companion/user_familiars.cc
+    src/user/companion/user_android.cc
+    src/user/companion/user_companion.cc
+    src/user/social/user_party.cc
+    src/user/social/user_guild.cc
+    src/user/social/user_friends.cc
+    src/user/social/user_mini_room.cc
+    src/user/quest/user_quests.cc
+    src/user/script/user_conversation.cc
+    src/user/look/user_look.cc
+    src/user/migration/user_save.cc
+    src/user/migration/user_migration.cc
+    src/user/anti_macro/user_anti_macro.cc
+    src/user/field/user_rune_stone.cc
 )
 target_compile_definitions(lonems_core PRIVATE
     LONEMS_WZ_DIR="${CMAKE_SOURCE_DIR}/src/wz/xml"

@@ -24,6 +24,8 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
@@ -56,13 +58,14 @@ enum class CounterattackState : int8_t {
 [[nodiscard]] CounterattackState GetCounterState(const user::User& user,
                                                  const int32_t skill_id) {
   return static_cast<CounterattackState>(
-      user.skill_values().Get(skill_id, kCounterStateValue));
+      user.skills().skill_values().Get(skill_id, kCounterStateValue));
 }
 
 [[nodiscard]] bool IsCounterFresh(const user::User& user,
                                   const int32_t skill_id,
                                   const int64_t now_ms) {
-  return now_ms - user.skill_values().Get(skill_id, kCounterTimeValue) <=
+  return now_ms -
+             user.skills().skill_values().Get(skill_id, kCounterTimeValue) <=
          constants::kCounterattackTicketWindow.count();
 }
 
@@ -70,10 +73,11 @@ enum class CounterattackState : int8_t {
 [[nodiscard]] bool StoreCounter(user::User& user, const int32_t skill_id,
                                 const CounterattackState state,
                                 const int64_t now_ms, const uint32_t hitter) {
-  return user.SetSkillValue(skill_id, kCounterStateValue,
-                            std::to_underlying(state)) &&
-         user.SetSkillValue(skill_id, kCounterTimeValue, now_ms) &&
-         user.SetSkillValue(skill_id, kCounterMobValue, int64_t{hitter});
+  return user.skills().SetSkillValue(skill_id, kCounterStateValue,
+                                     std::to_underlying(state)) &&
+         user.skills().SetSkillValue(skill_id, kCounterTimeValue, now_ms) &&
+         user.skills().SetSkillValue(skill_id, kCounterMobValue,
+                                     int64_t{hitter});
 }
 
 [[nodiscard]] bool IsLiveMob(const user::User& user, const uint32_t mob_id) {
@@ -96,8 +100,8 @@ LONEMS_ATTACK_GATE(SkillId::kHayato4Counterattack) {
   const CounterattackState state = GetCounterState(user, id);
   const bool fresh = IsCounterFresh(user, id, now_ms);
   if (state == CounterattackState::kHitCountered && fresh) {
-    const auto mob_id =
-        static_cast<uint32_t>(user.skill_values().Get(id, kCounterMobValue));
+    const auto mob_id = static_cast<uint32_t>(
+        user.skills().skill_values().Get(id, kCounterMobValue));
     const bool targeted = std::ranges::any_of(
         request.target_list(), [mob_id](const combat::AttackTarget& target) {
           return target.mob_id == mob_id;
@@ -105,7 +109,7 @@ LONEMS_ATTACK_GATE(SkillId::kHayato4Counterattack) {
     if (!targeted && IsLiveMob(user, mob_id)) {
       return RefuseCounter("the countered mob is not among its targets");
     }
-    user.ClearSkillValues(id);
+    user.skills().ClearSkillValues(id);
     return AttackGate{.result = AttackGateResult::kAllowFree, .reason = {}};
   }
   if (state == CounterattackState::kAttackSent) {
@@ -139,7 +143,7 @@ LONEMS_SKILL_EVENT(SkillId::kHayato4Counterattack,
   const CounterattackState state = GetCounterState(user, id);
   if (state == CounterattackState::kAttackSent) {
     if (IsCounterFresh(user, id, now_ms)) {
-      user.ClearSkillValues(id);
+      user.skills().ClearSkillValues(id);
       return;
     }
     util::LogWarn("[Hayato] {} Counterattack had no countered hit",
@@ -147,7 +151,7 @@ LONEMS_SKILL_EVENT(SkillId::kHayato4Counterattack,
   }
   // Its CP 105 came first and was refused, so it leaves no ticket
   if (state == CounterattackState::kRefusing) {
-    user.ClearSkillValues(id);
+    user.skills().ClearSkillValues(id);
     return;
   }
   std::ignore = StoreCounter(user, id, CounterattackState::kHitCountered,
@@ -169,7 +173,7 @@ LONEMS_SKILL_EVENT(SkillId::kHayato4Jinsoku, SkillEvent::kMobHitMissed) {
   const stat::TemporaryStatEntry reduce =
       MakeSkillTemporaryStat(CharacterTemporaryStat::kDamageReduce, data.y(),
                              skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&reduce, 1));
+  user.buffs().SetTemporaryStat(std::span(&reduce, 1));
 }
 
 LONEMS_SKILL_EVENT(SkillId::kHayato4Bloodletter, SkillEvent::kAttackResolved) {
@@ -178,14 +182,15 @@ LONEMS_SKILL_EVENT(SkillId::kHayato4Bloodletter, SkillEvent::kAttackResolved) {
 
 // Its text: the Critical Rate rises by prop % for time s after the attack
 LONEMS_ATTACK_HANDLER(SkillId::kHayato4HitokiriStrike) {
-  const stat::LearnedSkill hitokiri = user.GetLearnedSkill(request.skill_id);
+  const stat::LearnedSkill hitokiri =
+      user.skills().GetLearnedSkill(request.skill_id);
   if (!hitokiri.learned() || hitokiri.data().prop() <= 0 || user.dead()) {
     return;
   }
   const stat::TemporaryStatEntry critical = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kIndieCr, hitokiri.data().prop(), *hitokiri.entry,
       hitokiri.level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&critical, 1));
+  user.buffs().SetTemporaryStat(std::span(&critical, 1));
 }
 
 LONEMS_ATTACK_HANDLER(SkillId::kHayato4FalconDive) {

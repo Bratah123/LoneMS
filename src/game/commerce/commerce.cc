@@ -24,6 +24,11 @@
 #include "game/item/item_slot.h"
 #include "game/quest/quest_demand.h"
 #include "net/packets/wvs_context/commerce_packet.h"
+#include "user/inventory/user_inventory.h"
+#include "user/quest/user_quests.h"
+#include "user/script/user_conversation.h"
+#include "user/social/user_party.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/find.h"
 #include "util/log.h"
@@ -138,8 +143,8 @@ void ClearCommerceTutorialStep(user::User& user) {
           .empty()) {
     return;
   }
-  user.SetQuestEx(constants::kCommerceTutorialRecord,
-                  constants::kCommerceTutorialStepKey, "");
+  user.quests().SetQuestEx(constants::kCommerceTutorialRecord,
+                           constants::kCommerceTutorialStepKey, "");
 }
 
 void RefundUnderwaySettlement(user::User& user, const std::string_view why) {
@@ -171,14 +176,14 @@ std::optional<CommerceRefusal> GrantStarterVessel(user::User& user,
   inventory::PlanBuilder plan(user.character_data());
   plan.Add(constants::kDenaroItemId, constants::kStarterDenaros, 0);
   const std::expected<inventory::InventoryChange, inventory::InventoryError>
-      change = plan.Finish(user.available_item_sns());
+      change = plan.Finish(user.inventory().available_item_sns());
   if (!change) {
     util::LogInfo(
         "[Commerce] {} starter vessel refused: the Denaros do not fit",
         user.character_id());
     return PlanRefusal(change.error());
   }
-  user.ApplyInventoryChange(*change, false);
+  user.inventory().ApplyInventoryChange(*change, false);
   character::CharacterDataEx& ex = user.mutable_character_data().mutable_ex();
   ex.voyage_vessel = character::VoyageVessel{
       .has_vessel = kVoyageVesselPresent,
@@ -289,7 +294,7 @@ std::expected<ShipmentPlan, std::string_view> PlanShipment(
     builder.Remove(constants::kDenaroItemId, static_cast<int32_t>(principal));
   }
   std::expected<inventory::InventoryChange, inventory::InventoryError> change =
-      builder.Finish(user.available_item_sns());
+      builder.Finish(user.inventory().available_item_sns());
   if (!change) {
     return std::unexpected(change.error() ==
                                    inventory::InventoryError::kNotEnoughItems
@@ -619,7 +624,7 @@ std::optional<CommerceRefusal> OpenCommerce(user::User& user) {
   ApplyTradeDayReset(user, now);
   user.socket().SendPacket(commerce_packets::CommerciVesselSet(
       user.character_data().ex().voyage_vessel));
-  std::ignore = user.OpenUI(constants::kCommerceUi);
+  std::ignore = user.conversation().OpenUI(constants::kCommerceUi);
   return std::nullopt;
 }
 
@@ -627,7 +632,7 @@ std::optional<CommerceRefusal> OpenVessel(user::User& user) {
   if (user.character_data().ex().voyage_vessel.has_vessel == 0) {
     return CommerceRefusal::kNoVessel;
   }
-  std::ignore = user.OpenUI(constants::kVesselUi);
+  std::ignore = user.conversation().OpenUI(constants::kVesselUi);
   return std::nullopt;
 }
 
@@ -718,13 +723,13 @@ void OnVesselUpgradeRequest(user::User& user) {
     plan.Remove(constants::kDenaroItemId, next->coin);
   }
   const std::expected<inventory::InventoryChange, inventory::InventoryError>
-      change = plan.Finish(user.available_item_sns());
+      change = plan.Finish(user.inventory().available_item_sns());
   if (!change) {
     refuse("not enough Denaros");
     return;
   }
   if (!change->empty()) {
-    user.ApplyInventoryChange(*change, false);
+    user.inventory().ApplyInventoryChange(*change, false);
   }
   character::VoyageVessel& upgraded =
       user.mutable_character_data().mutable_ex().voyage_vessel;
@@ -799,7 +804,7 @@ void OnShipmentRequest(field::FieldManager& manager, user::User& user,
     refuse("busy");
     return;
   }
-  if (user.party_members().party_id != 0) {
+  if (user.party().party_members().party_id != 0) {
     util::LogInfo("[Commerce] {} shipment refused: in a party",
                   user.character_id());
     user.socket().SendPacket(commerce_packets::CommerciShipmentPartyRefused());
@@ -821,7 +826,7 @@ void OnShipmentRequest(field::FieldManager& manager, user::User& user,
     return;
   }
   if (!plan->change.empty()) {
-    user.ApplyInventoryChange(plan->change, false);
+    user.inventory().ApplyInventoryChange(plan->change, false);
   }
   character::CharacterData& character = user.mutable_character_data();
   character::CharacterDataEx& ex = character.mutable_ex();
@@ -887,13 +892,13 @@ void OnLicenseRequest(user::User& user, const uint8_t destination) {
     plan.Remove(constants::kDenaroItemId, local->license_coin);
   }
   const std::expected<inventory::InventoryChange, inventory::InventoryError>
-      change = plan.Finish(user.available_item_sns());
+      change = plan.Finish(user.inventory().available_item_sns());
   if (!change) {
     refuse("not enough Denaros");
     return;
   }
   if (!change->empty()) {
-    user.ApplyInventoryChange(*change, false);
+    user.inventory().ApplyInventoryChange(*change, false);
   }
   std::vector<character::VoyageLicense>& licenses =
       user.mutable_character_data().mutable_records().voyage_licenses;
@@ -958,26 +963,27 @@ std::optional<CommerceRefusal> ClaimVoyage(user::User& user) {
              static_cast<int32_t>(item.quantity), 0);
   }
   const std::expected<inventory::InventoryChange, inventory::InventoryError>
-      change = plan.Finish(user.available_item_sns());
+      change = plan.Finish(user.inventory().available_item_sns());
   if (!change) {
     util::LogInfo("[Commerce] {} claim refused: the proceeds do not fit",
                   user.character_id());
     return PlanRefusal(change.error());
   }
-  if (settlement.meso_due > 0 && !user.CanIncMoney(settlement.meso_due)) {
+  if (settlement.meso_due > 0 &&
+      !user.inventory().CanIncMoney(settlement.meso_due)) {
     util::LogInfo("[Commerce] {} claim refused: the mesos do not fit",
                   user.character_id());
     return CommerceRefusal::kMesoFull;
   }
   const character::VoyageSettlement claimed = settlement;
   if (!change->empty()) {
-    user.ApplyInventoryChange(*change, false);
+    user.inventory().ApplyInventoryChange(*change, false);
   }
   if (claimed.meso_due > 0) {
-    std::ignore = user.IncMoney(claimed.meso_due, true);
+    std::ignore = user.inventory().IncMoney(claimed.meso_due, true);
   }
   if (claimed.character_exp_due > 0) {
-    std::ignore = user.IncExp(claimed.character_exp_due, true);
+    std::ignore = user.stat().IncExp(claimed.character_exp_due, true);
   }
   character::CharacterData& owner = user.mutable_character_data();
   const size_t item_lines = owner.records().voyage_settlement_items.size();

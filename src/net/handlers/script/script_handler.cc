@@ -20,6 +20,8 @@
 #include "server/channel/channel_server.h"
 #include "server/channel/npc_shop.h"
 #include "server/channel/script_conversation.h"
+#include "user/companion/user_companion.h"
+#include "user/script/user_conversation.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/field_info.h"
@@ -82,13 +84,13 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSelectNpc) {
   if (packet.failed() || HasOpenConversation(server, client)) {
     return;
   }
-  client.clear_conversation();
+  client.conversation().clear_conversation();
   const game::npc::Npc* npc = field->npc_pool().Find(object_id);
   if (npc == nullptr) {
     // CDragon::NeedToTalk 0x6EA550: a click on the dragon sends Mir's template
     if (const auto template_id = static_cast<int32_t>(object_id);
-        client.HasCompanionNpc(template_id)) {
-      client.set_selected_npc_object_id(0);
+        client.companion().HasCompanionNpc(template_id)) {
+      client.conversation().set_selected_npc_object_id(0);
       StartNpcConversation(server, client, template_id);
     }
     return;
@@ -98,7 +100,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSelectNpc) {
                    object_id, npc->template_id(), client.character_id());
     return;
   }
-  client.set_selected_npc_object_id(object_id);
+  client.conversation().set_selected_npc_object_id(object_id);
   if (TryOpenShopForNpc(server, client, npc->template_id(), object_id)) {
     return;
   }
@@ -106,10 +108,12 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSelectNpc) {
 }
 
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserScriptMessageAnswer) {
-  if (!client.conversation()) {
+  const std::optional<script::ConversationHandle>& open =
+      client.conversation().handle();
+  if (!open) {
     return;
   }
-  const script::ConversationHandle handle = *client.conversation();
+  const script::ConversationHandle handle = *open;
   server.field_manager().script_engine().Answer(handle, packet);
   FinishScriptStep(server, client, handle);
 }
@@ -165,7 +169,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserPortalScriptRequest) {
         client.character_id());
     return;
   }
-  client.clear_conversation();
+  client.conversation().clear_conversation();
   script::ConversationStart start = MakeScriptStart(
       server, script::ScriptType::kPortal, portal->script, client);
   start.portal =

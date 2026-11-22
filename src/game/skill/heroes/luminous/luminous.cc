@@ -23,6 +23,10 @@
 #include "game/stat/temporary_stat.h"
 #include "net/client_socket.h"
 #include "net/packets/user/user_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/quest/user_quests.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "util/time.h"
@@ -63,8 +67,8 @@ void GrantLuminousSkill(user::User& user, const SkillId id) {
   const auto* record = user.character_data().GetSkillRecord(SkillIdValue(id));
   if (entry != nullptr && entry->max_level() > 0 &&
       (record == nullptr || record->level < entry->max_level())) {
-    std::ignore =
-        user.TeachSkill(SkillIdValue(id), entry->max_level(), std::nullopt);
+    std::ignore = user.skills().TeachSkill(SkillIdValue(id), entry->max_level(),
+                                           std::nullopt);
   }
 }
 
@@ -105,12 +109,12 @@ void RecordLarknessMode(user::User& user, const LarknessMode mode) {
   }
   if (user.character_data().GetQuestEx(constants::kLarknessQuestEx, key) !=
       "1") {
-    user.SetQuestEx(constants::kLarknessQuestEx, key, "1");
+    user.quests().SetQuestEx(constants::kLarknessQuestEx, key, "1");
   }
 }
 
 void StartLarknessMode(user::User& user, const LarknessMode mode) {
-  const auto learned = user.GetLearnedSkill(std::to_underlying(mode));
+  const auto learned = user.skills().GetLearnedSkill(std::to_underlying(mode));
   if (!learned.learned()) {
     return;
   }
@@ -119,24 +123,25 @@ void StartLarknessMode(user::User& user, const LarknessMode mode) {
                                       constants::kLarknessModeValue,
                                       *learned.entry, learned.level, now);
   HoldUntilToggledOff(entry, now);
-  user.ClearSkillValues(kLarknessStateSkill);
-  user.SetTemporaryStat(std::span(&entry, 1));
+  user.skills().ClearSkillValues(kLarknessStateSkill);
+  user.buffs().SetTemporaryStat(std::span(&entry, 1));
   RecordLarknessMode(user, mode);
 }
 
 void MarkLuminousBattle(user::User& user,
                         const stat::TemporaryStatClock::time_point now) {
-  std::ignore = user.SetSkillValue(
+  std::ignore = user.skills().SetSkillValue(
       kBlessOfDarknessSkill, kLuminousLastCombatSlot, util::SteadyMillis(now));
 }
 
 void SetBlessOfDarkness(user::User& user, const int32_t count,
                         const stat::TemporaryStatClock::time_point now) {
   if (count <= 0) {
-    user.ResetTemporaryStatByStat(CharacterTemporaryStat::kBlessOfDarkness);
+    user.buffs().ResetTemporaryStatByStat(
+        CharacterTemporaryStat::kBlessOfDarkness);
     return;
   }
-  const auto learned = user.GetLearnedSkill(kBlessOfDarknessSkill);
+  const auto learned = user.skills().GetLearnedSkill(kBlessOfDarknessSkill);
   if (!learned.learned()) {
     return;
   }
@@ -144,7 +149,7 @@ void SetBlessOfDarkness(user::User& user, const int32_t count,
       MakeSkillTemporaryStat(CharacterTemporaryStat::kBlessOfDarkness, count,
                              *learned.entry, learned.level, now);
   HoldUntilToggledOff(entry, now);
-  user.SetTemporaryStat(std::span(&entry, 1));
+  user.buffs().SetTemporaryStat(std::span(&entry, 1));
 }
 
 void RestoreLarknessHp(user::User& user, const int32_t skill_id,
@@ -157,10 +162,12 @@ void RestoreLarknessHp(user::User& user, const int32_t skill_id,
   if (!restores || user.dead()) {
     return;
   }
-  const auto mode_skill = user.GetLearnedSkill(std::to_underlying(mode));
+  const auto mode_skill =
+      user.skills().GetLearnedSkill(std::to_underlying(mode));
   if (mode_skill.learned()) {
-    user.IncHp(util::ClampToInt32(int64_t{user.basic_stat().mhp} *
-                                  mode_skill.data().x() / util::kPercent32));
+    user.stat().IncHp(util::ClampToInt32(int64_t{user.stat().basic_stat().mhp} *
+                                         mode_skill.data().x() /
+                                         util::kPercent32));
   }
 }
 
@@ -175,7 +182,7 @@ void AddLarknessGauge(user::User& user, const int32_t skill_id,
   const bool dark =
       combat::IsLarknessLightSkill(skill_id) &&
       (mode == LarknessMode::kNone || mode == LarknessMode::kSunfire);
-  const auto attack = user.GetLearnedSkill(skill_id);
+  const auto attack = user.skills().GetLearnedSkill(skill_id);
   if ((!light && !dark) || !attack.learned()) {
     return;
   }
@@ -190,19 +197,19 @@ void AddLarknessGauge(user::User& user, const int32_t skill_id,
   if (amount <= 0) {
     return;
   }
-  stat::LarknessState state = user.temporary_stats().larkness();
+  stat::LarknessState state = user.buffs().temporary_stats().larkness();
   int32_t& gauge = light ? state.light_gauge : state.dark_gauge;
   gauge = static_cast<int32_t>(
       std::min(int64_t{gauge} + amount, int64_t{constants::kMaxLarknessGauge}));
   if (gauge < constants::kMaxLarknessGauge) {
-    user.SetLarknessState(state);
+    user.buffs().SetLarknessState(state);
     return;
   }
   int32_t& stack = light ? state.light_stack : state.dark_stack;
   stack = std::min(stack + 1, constants::kMaxLarknessStack);
   state.light_gauge = 0;
   state.dark_gauge = 0;
-  user.SetLarknessState(state);
+  user.buffs().SetLarknessState(state);
   const LarknessMode next =
       light ? LarknessMode::kSunfire : LarknessMode::kEclipse;
   if (JobOf(user) >= job::JobId(job::Job::kLuminous3) &&
@@ -224,12 +231,12 @@ void EndLarknessIfDue(user::User& user) {
     return;
   }
   const int64_t end =
-      user.skill_values().Get(kLarknessStateSkill, kLarknessEndSlot);
+      user.skills().skill_values().Get(kLarknessStateSkill, kLarknessEndSlot);
   if (end == 0 || util::NowSteadyMillis() < end) {
     return;
   }
-  const auto next = static_cast<LarknessMode>(
-      user.skill_values().Get(kLarknessStateSkill, kLarknessNextModeSlot));
+  const auto next = static_cast<LarknessMode>(user.skills().skill_values().Get(
+      kLarknessStateSkill, kLarknessNextModeSlot));
   StartLarknessMode(user, next);
 }
 
@@ -240,8 +247,8 @@ bool IsLarknessEnableJob(const int32_t current_job) {
 }
 
 LarknessMode GetLarknessMode(const user::User& user) {
-  return static_cast<LarknessMode>(
-      user.temporary_stats().GetReason(CharacterTemporaryStat::kLarkness));
+  return static_cast<LarknessMode>(user.buffs().temporary_stats().GetReason(
+      CharacterTemporaryStat::kLarkness));
 }
 
 bool IsLuminousEquilibrium(const user::User& user) {
@@ -250,12 +257,12 @@ bool IsLuminousEquilibrium(const user::User& user) {
 
 std::optional<std::string_view> CheckLarknessSwitch(const user::User& user,
                                                     const LarknessMode target) {
-  const auto& state = user.temporary_stats().larkness();
+  const auto& state = user.buffs().temporary_stats().larkness();
   const int32_t stacks =
       target == LarknessMode::kSunfire ? state.light_stack : state.dark_stack;
   if (!IsLarknessEnableJob(JobOf(user)) || stacks <= 0 ||
       GetLarknessMode(user) == target || IsLuminousEquilibrium(user) ||
-      user.IsSkillCoolingDown(
+      user.skills().IsSkillCoolingDown(
           SkillIdValue(SkillId::kLuminousJrChangeLightDarkMode),
           stat::TemporaryStatClock::now())) {
     user.socket().SendPacket(net::packets::user::ChangeLarknessStack(state));
@@ -268,7 +275,7 @@ void EnterEquilibrium(user::User& user, const LarknessMode next,
                       const bool equalize) {
   const LarknessMode mode =
       equalize ? LarknessMode::kEqualize : LarknessMode::kEquilibrium;
-  const auto learned = user.GetLearnedSkill(std::to_underlying(mode));
+  const auto learned = user.skills().GetLearnedSkill(std::to_underlying(mode));
   if (!learned.learned() || !IsLarknessEnableJob(JobOf(user))) {
     return;
   }
@@ -284,40 +291,40 @@ void EnterEquilibrium(user::User& user, const LarknessMode next,
   entry.duration_ms =
       util::ClampToInt32(int64_t{seconds} * util::kMillisPerSecond32);
   entry.expire = now + std::chrono::milliseconds(entry.duration_ms);
-  std::ignore = user.SetSkillValue(kLarknessStateSkill, kLarknessNextModeSlot,
-                                   std::to_underlying(next));
-  std::ignore = user.SetSkillValue(kLarknessStateSkill, kLarknessEndSlot,
-                                   util::SteadyMillis(entry.expire));
-  user.SetTemporaryStat(std::span(&entry, 1));
+  std::ignore = user.skills().SetSkillValue(
+      kLarknessStateSkill, kLarknessNextModeSlot, std::to_underlying(next));
+  std::ignore = user.skills().SetSkillValue(
+      kLarknessStateSkill, kLarknessEndSlot, util::SteadyMillis(entry.expire));
+  user.buffs().SetTemporaryStat(std::span(&entry, 1));
   RecordLarknessMode(user, mode);
 }
 
 void SwitchLarknessMode(user::User& user, const LarknessMode target) {
-  stat::LarknessState state = user.temporary_stats().larkness();
+  stat::LarknessState state = user.buffs().temporary_stats().larkness();
   int32_t& stack =
       target == LarknessMode::kSunfire ? state.light_stack : state.dark_stack;
   stack = std::max(stack - 1, 0);
   state.light_gauge = 0;
   state.dark_gauge = 0;
-  user.SetLarknessState(state);
+  user.buffs().SetLarknessState(state);
   if (JobOf(user) >= job::JobId(job::Job::kLuminous3)) {
     EnterEquilibrium(user, target);
   } else {
     StartLarknessMode(user, target);
   }
-  const auto key = user.GetLearnedSkill(
+  const auto key = user.skills().GetLearnedSkill(
       SkillIdValue(SkillId::kLuminousJrChangeLightDarkMode));
   if (key.learned()) {
-    user.SetSkillCooltime(key.entry->skill_id(), key.data().cooltime(),
-                          stat::TemporaryStatClock::now());
+    user.skills().SetSkillCooltime(key.entry->skill_id(), key.data().cooltime(),
+                                   stat::TemporaryStatClock::now());
   }
 }
 
 void CastEqualize(user::User& user) {
   LarknessMode next = GetLarknessMode(user);
   if (IsLuminousEquilibrium(user)) {
-    next = static_cast<LarknessMode>(
-        user.skill_values().Get(kLarknessStateSkill, kLarknessNextModeSlot));
+    next = static_cast<LarknessMode>(user.skills().skill_values().Get(
+        kLarknessStateSkill, kLarknessNextModeSlot));
   }
   if (next != LarknessMode::kSunfire && next != LarknessMode::kEclipse) {
     next = LarknessMode::kSunfire;
@@ -333,12 +340,12 @@ int32_t LuminousAttackCooltime(const user::User& user,
 
 void UpdateLifeTidal(user::User& user) {
   const auto learned =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kLuminous3LunarTide));
+      user.skills().GetLearnedSkill(SkillIdValue(SkillId::kLuminous3LunarTide));
   if (!job::IsLuminousJob(JobOf(user)) || user.dead() || !learned.learned()) {
     return;
   }
   const auto& character = user.character_data().character_stat();
-  const auto& basic = user.basic_stat();
+  const auto& basic = user.stat().basic_stat();
   const int32_t side =
       int64_t{character.mp} * basic.mhp > int64_t{character.hp} * basic.mmp
           ? kLifeTidalDamage
@@ -346,7 +353,7 @@ void UpdateLifeTidal(user::User& user) {
   const int32_t rate =
       side == kLifeTidalDamage ? learned.data().x() : learned.data().prop();
   const auto* held =
-      user.temporary_stats().Get(CharacterTemporaryStat::kLifeTidal);
+      user.buffs().temporary_stats().Get(CharacterTemporaryStat::kLifeTidal);
   if (held != nullptr && held->reason == learned.entry->skill_id() &&
       held->value == side && held->extra[kLifeTidalRateExtra] == rate) {
     return;
@@ -356,21 +363,21 @@ void UpdateLifeTidal(user::User& user) {
                                       *learned.entry, learned.level, now);
   entry.extra[kLifeTidalRateExtra] = rate;
   HoldUntilToggledOff(entry, now);
-  user.SetTemporaryStat(std::span(&entry, 1));
+  user.buffs().SetTemporaryStat(std::span(&entry, 1));
 }
 
 void OnRequestSetBlessOfDarkness(
     user::User& user, const std::chrono::steady_clock::time_point now) {
-  const auto learned = user.GetLearnedSkill(kBlessOfDarknessSkill);
+  const auto learned = user.skills().GetLearnedSkill(kBlessOfDarknessSkill);
   if (!job::IsLuminousJob(JobOf(user)) || user.dead() || !learned.learned()) {
     return;
   }
-  const int32_t count =
-      user.temporary_stats().GetValue(CharacterTemporaryStat::kBlessOfDarkness);
-  const int64_t last_combat =
-      user.skill_values().Get(kBlessOfDarknessSkill, kLuminousLastCombatSlot);
-  const int64_t last_orb =
-      user.skill_values().Get(kBlessOfDarknessSkill, kLastBlessOfDarknessSlot);
+  const int32_t count = user.buffs().temporary_stats().GetValue(
+      CharacterTemporaryStat::kBlessOfDarkness);
+  const int64_t last_combat = user.skills().skill_values().Get(
+      kBlessOfDarknessSkill, kLuminousLastCombatSlot);
+  const int64_t last_orb = user.skills().skill_values().Get(
+      kBlessOfDarknessSkill, kLastBlessOfDarknessSlot);
   const int64_t now_ms = util::SteadyMillis(now);
   const int64_t interval =
       int64_t{learned.data().time()} * util::kMillisPerSecond32 -
@@ -380,8 +387,8 @@ void OnRequestSetBlessOfDarkness(
       now_ms - last_orb < interval) {
     return;
   }
-  std::ignore = user.SetSkillValue(kBlessOfDarknessSkill,
-                                   kLastBlessOfDarknessSlot, now_ms);
+  std::ignore = user.skills().SetSkillValue(kBlessOfDarknessSkill,
+                                            kLastBlessOfDarknessSlot, now_ms);
   SetBlessOfDarkness(user, count + 1, now);
 }
 
@@ -406,9 +413,9 @@ LONEMS_JOB_EVENT(JobScope::Predicate(job::IsLuminousJob),
                  JobEvent::kJobChanged) {
   GrantLuminousSkills(user);
   if (!IsLarknessEnableJob(JobOf(user))) {
-    user.ResetTemporaryStatByStat(CharacterTemporaryStat::kLarkness);
-    user.SetLarknessState({});
-    user.ClearSkillValues(kLarknessStateSkill);
+    user.buffs().ResetTemporaryStatByStat(CharacterTemporaryStat::kLarkness);
+    user.buffs().SetLarknessState({});
+    user.skills().ClearSkillValues(kLarknessStateSkill);
   }
   UpdateLifeTidal(user);
 }
@@ -423,11 +430,11 @@ LONEMS_JOB_EVENT(JobScope::Predicate(IsNotLuminousJob), JobEvent::kJobChanged) {
       CharacterTemporaryStat::kLifeTidal, CharacterTemporaryStat::kStackBuff,
       CharacterTemporaryStat::kAntiMagicShell};
   for (const auto stat : kLuminousStats) {
-    user.ResetTemporaryStatByStat(stat);
+    user.buffs().ResetTemporaryStatByStat(stat);
   }
-  user.SetLarknessState({});
-  user.ClearSkillValues(kLarknessStateSkill);
-  user.ClearSkillValues(kBlessOfDarknessSkill);
+  user.buffs().SetLarknessState({});
+  user.skills().ClearSkillValues(kLarknessStateSkill);
+  user.skills().ClearSkillValues(kBlessOfDarknessSkill);
 }
 
 LONEMS_SKILL_EVENT(SkillId::kLuminousJrSunfire, SkillEvent::kAttackResolved) {
@@ -447,7 +454,7 @@ LONEMS_SKILL_EVENT(SkillId::kLuminousJrSunfire,
 }
 
 LONEMS_SKILL_EVENT(SkillId::kLuminousJrSunfire, SkillEvent::kDeath) {
-  user.ClearSkillValues(kLarknessStateSkill);
+  user.skills().ClearSkillValues(kLarknessStateSkill);
 }
 
 LONEMS_SKILL_EVENT(SkillId::kLuminous2BlackBlessing,
@@ -463,8 +470,8 @@ LONEMS_SKILL_EVENT(SkillId::kLuminous2BlackBlessing, SkillEvent::kHit) {
   }
   const auto now = stat::TemporaryStatClock::now();
   MarkLuminousBattle(user, now);
-  const int32_t count =
-      user.temporary_stats().GetValue(CharacterTemporaryStat::kBlessOfDarkness);
+  const int32_t count = user.buffs().temporary_stats().GetValue(
+      CharacterTemporaryStat::kBlessOfDarkness);
   if (count > 0) {
     SetBlessOfDarkness(user, count - 1, now);
   }

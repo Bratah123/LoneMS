@@ -17,6 +17,9 @@
 #include "script/binding/binding.h"
 #include "script/binding/quest.h"
 #include "script/binding/user.h"
+#include "user/inventory/user_inventory.h"
+#include "user/quest/user_quests.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -105,8 +108,8 @@ bool RunAct(const Quest& self, const ScriptArgs& args, const bool start,
   user::User& player = ConversationUser(args.state());
   const int64_t now = util::NowUnixMillis();
   const user::QuestActOutcome outcome =
-      start ? player.StartQuest(quest, request, now)
-            : player.CompleteQuest(quest, request, now);
+      start ? player.quests().StartQuest(quest, request, now)
+            : player.quests().CompleteQuest(quest, request, now);
   if (outcome.transfer_field > 0) {
     util::LogWarn("[Script] quest {} transferField {} is left to the script",
                   self.quest_id, outcome.transfer_field);
@@ -123,7 +126,7 @@ game::quest::QuestDemandContext DemandContext(const ScriptArgs& args,
       .npc_template_id = RequestNpc(args, quest, start, 1),
       .field_id = player.field() != nullptr ? player.field()->field_id() : 0,
       .now = util::NowUnixMillis(),
-      .temporary_stats = &player.temporary_stats()};
+      .temporary_stats = &player.buffs().temporary_stats()};
 }
 
 }  // namespace
@@ -162,7 +165,7 @@ LONEMS_SCRIPT_METHOD(
            .field_id =
                player.field() == nullptr ? 0 : player.field()->field_id(),
            .now = now,
-           .temporary_stats = &player.temporary_stats()})) {
+           .temporary_stats = &player.buffs().temporary_stats()})) {
     return args.Return(false);
   }
   if (demand.info_number() == game::constants::kDojangPlaceQuest) {
@@ -181,7 +184,7 @@ LONEMS_SCRIPT_METHOD(
         .quest_id = self.quest_id,
         .week = *week,
         .place = static_cast<uint32_t>(*place)};
-    return args.Return(!player.GiveRewardBox(
+    return args.Return(!player.inventory().GiveRewardBox(
         game::reward_box::MakeGameItemReward(item_id, count, grant, now),
         gift));
   }
@@ -191,20 +194,20 @@ LONEMS_SCRIPT_METHOD(
   }
   game::inventory::PlanBuilder builder(character);
   builder.Add(item_id, count, days == 0 ? 0 : now + days * util::kMillisPerDay);
-  auto change = builder.Finish(player.available_item_sns());
+  auto change = builder.Finish(player.inventory().available_item_sns());
   if (!change) {
     return args.Return(false);
   }
   const user::QuestRequest request{.npc_template_id = demand.npc()};
-  if (player.StartQuest(quest, request, now).result !=
+  if (player.quests().StartQuest(quest, request, now).result !=
           user::QuestActResult::kDone ||
-      player.CompleteQuest(quest, request, now).result !=
+      player.quests().CompleteQuest(quest, request, now).result !=
           user::QuestActResult::kDone) {
     return args.Return(false);
   }
-  player.ApplyInventoryChange(*change, false);
-  player.SetQuestEx(game::constants::kDojangHardGradeRecord,
-                    demand.info_ex.front().ex_variable, "");
+  player.inventory().ApplyInventoryChange(*change, false);
+  player.quests().SetQuestEx(game::constants::kDojangHardGradeRecord,
+                             demand.info_ex.front().ex_variable, "");
   return args.Return(true);
 }
 
@@ -222,7 +225,9 @@ LONEMS_SCRIPT_METHOD(Quest, forceStart,
 LONEMS_SCRIPT_METHOD(Quest, forceComplete,
                      "(self, npc: number?, selection: number?) -> boolean") {
   if (wz::QuestInfo::Get().GetQuest(self.quest_id) == nullptr) {
-    ConversationUser(args.state()).CompleteQuestWithoutAct(self.quest_id);
+    ConversationUser(args.state())
+        .quests()
+        .CompleteQuestWithoutAct(self.quest_id);
     return args.Return(true);
   }
   return args.Return(RunAct(self, args, false, true));
@@ -233,12 +238,15 @@ LONEMS_SCRIPT_METHOD(Quest, completeWithoutAct, "(self) -> boolean") {
   if (GetQuestState(Character(args), self.quest_id) == QuestState::kCompleted) {
     return args.Return(false);
   }
-  ConversationUser(args.state()).CompleteQuestWithoutAct(self.quest_id);
+  ConversationUser(args.state())
+      .quests()
+      .CompleteQuestWithoutAct(self.quest_id);
   return args.Return(true);
 }
 
 LONEMS_SCRIPT_METHOD(Quest, forfeit, "(self) -> boolean") {
   return args.Return(ConversationUser(args.state())
+                         .quests()
                          .ResignQuest(CheckQuest(self, args.state())));
 }
 
@@ -262,12 +270,13 @@ LONEMS_SCRIPT_METHOD(Quest, setRecord, "(self, value: string) -> ()") {
   if (value.size() > kMaxQuestRecordLength) {
     luaL_argerror(args.state(), args.stack_index(1), "record too long");
   }
-  ConversationUser(args.state()).SetQuestRecord(self.quest_id, value);
+  ConversationUser(args.state()).quests().SetQuestRecord(self.quest_id, value);
   return ScriptArgs::Return();
 }
 
 LONEMS_SCRIPT_METHOD(Quest, setEx, "(self, key: string, value: string) -> ()") {
   ConversationUser(args.state())
+      .quests()
       .SetQuestEx(self.quest_id, args.CheckString(1), args.CheckString(2));
   return ScriptArgs::Return();
 }

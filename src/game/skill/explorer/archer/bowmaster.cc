@@ -19,6 +19,8 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "wz/skill_info.h"
@@ -65,7 +67,7 @@ LONEMS_SKILL_HANDLER(SkillId::kBowMasterEnchantedQuiver1016) {
       CharacterTemporaryStat::kAdvancedQuiver, kAdvancedQuiverActive, skill,
       level, stat::TemporaryStatClock::now());
   quiver.caster_only = true;
-  user.SetTemporaryStat(std::span(&quiver, 1));
+  user.buffs().SetTemporaryStat(std::span(&quiver, 1));
 }
 
 // Its text: Weapon ATT indiePad, Stance x and boss damage y
@@ -107,7 +109,7 @@ LONEMS_SKILL_EVENT(SkillId::kBowMasterArmorBreak, SkillEvent::kAttackResolved) {
   const combat::AttackResult* result = event.attack_resolved.result;
   const field::Field* field = user.field();
   if (level <= 0 || result == nullptr || field == nullptr || user.dead() ||
-      user.temporary_stats().GetReason(
+      user.buffs().temporary_stats().GetReason(
           CharacterTemporaryStat::kArmorPiercing) == skill.skill_id() ||
       std::ranges::none_of(result->target_list(),
                            [](const combat::AttackTargetResult& target) {
@@ -116,16 +118,18 @@ LONEMS_SKILL_EVENT(SkillId::kBowMasterArmorBreak, SkillEvent::kAttackResolved) {
     return;
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
-  const int64_t misses = std::clamp<int64_t>(
-      user.skill_values().Get(skill.skill_id(), kArmorBreakMissesValue), 0,
-      data.w());
+  const int64_t misses =
+      std::clamp<int64_t>(user.skills().skill_values().Get(
+                              skill.skill_id(), kArmorBreakMissesValue),
+                          0, data.w());
   if (!RollSkillProp(*field,
                      util::ClampToInt32(int64_t{data.prop()} * (misses + 1)))) {
-    std::ignore = user.SetSkillValue(skill.skill_id(), kArmorBreakMissesValue,
-                                     std::min<int64_t>(misses + 1, data.w()));
+    std::ignore =
+        user.skills().SetSkillValue(skill.skill_id(), kArmorBreakMissesValue,
+                                    std::min<int64_t>(misses + 1, data.w()));
     return;
   }
-  user.ClearSkillValues(skill.skill_id());
+  user.skills().ClearSkillValues(skill.skill_id());
   const stat::TemporaryStatClock::time_point now =
       stat::TemporaryStatClock::now();
   stat::TemporaryStatEntry piercing =
@@ -135,7 +139,7 @@ LONEMS_SKILL_EVENT(SkillId::kBowMasterArmorBreak, SkillEvent::kAttackResolved) {
   piercing.expire = now + std::chrono::milliseconds(data.y());
   piercing.extra[kArmorPiercingActiveExtra] = kArmorPiercingActive;
   piercing.caster_only = true;
-  user.SetTemporaryStat(std::span(&piercing, 1));
+  user.buffs().SetTemporaryStat(std::span(&piercing, 1));
 }
 
 }  // namespace lonems::game::skill

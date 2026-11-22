@@ -18,6 +18,7 @@
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/basic_stat.h"
+#include "user/combat/user_skills.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
@@ -99,29 +100,29 @@ std::vector<PaidGrenade>& PaidGrenades() {
 void NoteAddAttackLink(user::User& user, const int32_t chain_skill_id,
                        const wz::SkillEntry* skill,
                        const std::chrono::steady_clock::time_point now) {
-  user.ClearSkillValues(chain_skill_id);
+  user.skills().ClearSkillValues(chain_skill_id);
   if (skill == nullptr || skill->add_attack_type() != 0 ||
-      std::ranges::none_of(skill->add_attack_skills(),
-                           [&user](const int32_t follow_up) {
-                             return user.GetLearnedSkill(follow_up).learned();
-                           })) {
+      std::ranges::none_of(
+          skill->add_attack_skills(), [&user](const int32_t follow_up) {
+            return user.skills().GetLearnedSkill(follow_up).learned();
+          })) {
     return;
   }
-  std::ignore = user.SetSkillValue(chain_skill_id, kFollowUpParentValue,
-                                   skill->skill_id());
-  std::ignore =
-      user.SetSkillValue(chain_skill_id, kFollowUpDeadlineValue,
-                         util::SteadyMillis(now + kAddAttackLinkWindow));
+  std::ignore = user.skills().SetSkillValue(
+      chain_skill_id, kFollowUpParentValue, skill->skill_id());
+  std::ignore = user.skills().SetSkillValue(
+      chain_skill_id, kFollowUpDeadlineValue,
+      util::SteadyMillis(now + kAddAttackLinkWindow));
 }
 
 bool TakeAddAttackLink(user::User& user, const int32_t chain_skill_id,
                        const int32_t skill_id,
                        const std::chrono::steady_clock::time_point now) {
   const auto parent_id = static_cast<int32_t>(
-      user.skill_values().Get(chain_skill_id, kFollowUpParentValue));
+      user.skills().skill_values().Get(chain_skill_id, kFollowUpParentValue));
   const int64_t deadline =
-      user.skill_values().Get(chain_skill_id, kFollowUpDeadlineValue);
-  user.ClearSkillValues(chain_skill_id);
+      user.skills().skill_values().Get(chain_skill_id, kFollowUpDeadlineValue);
+  user.skills().ClearSkillValues(chain_skill_id);
   const wz::SkillEntry* parent = wz::SkillInfo::Get().GetSkill(parent_id);
   return parent != nullptr && util::SteadyMillis(now) <= deadline &&
          IsListedFollowUp(*parent, skill_id);
@@ -142,20 +143,21 @@ void OpenAddAttack(user::User& user, const int32_t chain_skill_id,
 void OpenFollowUpAttack(user::User& user, const int32_t chain_skill_id,
                         const int32_t follow_up_skill_id,
                         const std::chrono::milliseconds window) {
-  std::ignore = user.SetSkillValue(chain_skill_id, kAddAttackSkillValue,
-                                   follow_up_skill_id);
-  std::ignore = user.SetSkillValue(chain_skill_id, kAddAttackDeadlineValue,
-                                   util::NowSteadyMillis() + window.count());
+  std::ignore = user.skills().SetSkillValue(
+      chain_skill_id, kAddAttackSkillValue, follow_up_skill_id);
+  std::ignore =
+      user.skills().SetSkillValue(chain_skill_id, kAddAttackDeadlineValue,
+                                  util::NowSteadyMillis() + window.count());
 }
 
 AttackGate TakeAddAttack(user::User& user, const int32_t chain_skill_id,
                          const int32_t skill_id,
                          const std::chrono::steady_clock::time_point now) {
   const int64_t allowed =
-      user.skill_values().Get(chain_skill_id, kAddAttackSkillValue);
+      user.skills().skill_values().Get(chain_skill_id, kAddAttackSkillValue);
   const int64_t deadline =
-      user.skill_values().Get(chain_skill_id, kAddAttackDeadlineValue);
-  user.ClearSkillValues(chain_skill_id);
+      user.skills().skill_values().Get(chain_skill_id, kAddAttackDeadlineValue);
+  user.skills().ClearSkillValues(chain_skill_id);
   if (allowed != skill_id) {
     return AttackGate{.result = AttackGateResult::kRefuse,
                       .reason = "follow-up hit not after the one before"};
@@ -184,22 +186,23 @@ void OpenAddAttackFollowUps(user::User& user, const int32_t chain_skill_id,
   if (parent == nullptr ||
       parent->add_attack_type() < kAddAttackTypeMeleeNoConsume ||
       parent->add_attack_type() > kAddAttackTypeMagicNoConsume ||
-      std::ranges::none_of(parent->add_attack_skills(),
-                           [&user](const int32_t follow_up) {
-                             return user.GetLearnedSkill(follow_up).learned();
-                           })) {
+      std::ranges::none_of(
+          parent->add_attack_skills(), [&user](const int32_t follow_up) {
+            return user.skills().GetLearnedSkill(follow_up).learned();
+          })) {
     return;
   }
+  std::ignore = user.skills().SetSkillValue(
+      chain_skill_id, kFollowUpParentValue, parent_skill_id);
   std::ignore =
-      user.SetSkillValue(chain_skill_id, kFollowUpParentValue, parent_skill_id);
-  std::ignore = user.SetSkillValue(chain_skill_id, kFollowUpDeadlineValue,
-                                   util::NowSteadyMillis() + window.count());
+      user.skills().SetSkillValue(chain_skill_id, kFollowUpDeadlineValue,
+                                  util::NowSteadyMillis() + window.count());
 }
 
 bool TakeAddAttackFollowUp(user::User& user, const int32_t chain_skill_id,
                            const int32_t skill_id,
                            const std::chrono::steady_clock::time_point now) {
-  const skill::SkillValues& values = user.skill_values();
+  const skill::SkillValues& values = user.skills().skill_values();
   const int64_t parent_skill_id =
       values.Get(chain_skill_id, kFollowUpParentValue);
   if (parent_skill_id == kNoFollowUpParent ||
@@ -212,8 +215,8 @@ bool TakeAddAttackFollowUp(user::User& user, const int32_t chain_skill_id,
   if (parent == nullptr || !IsListedFollowUp(*parent, skill_id)) {
     return false;
   }
-  std::ignore = user.SetSkillValue(chain_skill_id, kFollowUpParentValue,
-                                   kNoFollowUpParent);
+  std::ignore = user.skills().SetSkillValue(
+      chain_skill_id, kFollowUpParentValue, kNoFollowUpParent);
   return true;
 }
 
@@ -244,27 +247,28 @@ void ResetAddAttack(user::User& user, const int32_t skill_id,
     refuse("not a Zero or hidden skill");
     return;
   }
-  const stat::LearnedSkill parent = user.GetLearnedSkill(skill_id);
+  const stat::LearnedSkill parent = user.skills().GetLearnedSkill(skill_id);
   if (!parent.learned() || !HasPressedStep(*parent.entry)) {
     refuse("not a learned skill with a pressed follow-up");
     return;
   }
-  if (std::ranges::none_of(parent.entry->add_attack_skills(),
-                           [&user](const int32_t follow_up) {
-                             return user.GetLearnedSkill(follow_up).learned();
-                           })) {
+  if (std::ranges::none_of(
+          parent.entry->add_attack_skills(), [&user](const int32_t follow_up) {
+            return user.skills().GetLearnedSkill(follow_up).learned();
+          })) {
     refuse("its follow-up is not learned, so no chain opened");
     return;
   }
   const int32_t seconds = parent.data().cooltime();
-  if (seconds <= 0 || !user.IsSkillCoolingDown(skill_id, now)) {
+  if (seconds <= 0 || !user.skills().IsSkillCoolingDown(skill_id, now)) {
     return;
   }
   const auto full = std::chrono::seconds(seconds);
-  if (user.SkillCooltimeLeft(skill_id, now) > full - kRestartedCooltimeSlack) {
+  if (user.skills().SkillCooltimeLeft(skill_id, now) >
+      full - kRestartedCooltimeSlack) {
     return;
   }
-  user.SetSkillCooltime(skill_id, seconds, now);
+  user.skills().SetSkillCooltime(skill_id, seconds, now);
 }
 
 }  // namespace lonems::game::combat

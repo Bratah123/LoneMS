@@ -21,6 +21,12 @@
 #include "net/packet_handler.h"
 #include "net/packets/user/user_remote_packet.h"
 #include "server/channel/channel_server.h"
+#include "user/combat/user_combat.h"
+#include "user/combat/user_force_atom.h"
+#include "user/combat/user_skills.h"
+#include "user/companion/user_companion.h"
+#include "user/companion/user_summoned.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -40,7 +46,7 @@ constexpr std::array kLaserSkills = {
 
 [[nodiscard]] int32_t FindTeleportMasteryAttackSkill(const user::User& user) {
   for (const int32_t skill_id : game::skill::GetTeleportMasteryLookupOrder()) {
-    if (user.GetLearnedSkill(skill_id).learned()) {
+    if (user.skills().GetLearnedSkill(skill_id).learned()) {
       return skill_id;
     }
   }
@@ -53,7 +59,7 @@ game::combat::AttackDecodeResult CheckDragonOrigin(
   if (!request.dragon_origin) {
     return game::combat::AttackDecodeResult::kDecoded;
   }
-  if (!user.companion()) {
+  if (!user.companion().placed()) {
     return game::combat::AttackDecodeResult::kMalformed;
   }
   const user::FieldPosition& owner = user.position();
@@ -77,7 +83,7 @@ void HandleAttack(user::User& user, net::InPacket& packet,
   game::combat::AttackDecodeResult decoded = request.Decode(packet, type);
   // The client drew for every target it listed, whatever the server makes of it
   const game::combat::AttackDraws draws =
-      user.mutable_damage_replay().Draw(request);
+      user.combat().mutable_damage_replay().Draw(request);
   if (decoded == game::combat::AttackDecodeResult::kDecoded) {
     decoded = CheckDragonOrigin(user, request);
   }
@@ -91,7 +97,7 @@ void HandleAttack(user::User& user, net::InPacket& packet,
   if (user.field() == nullptr) {
     return;
   }
-  user.OnAttack(request, draws, std::chrono::steady_clock::now());
+  user.combat().OnAttack(request, draws, std::chrono::steady_clock::now());
 }
 
 }  // namespace
@@ -115,7 +121,8 @@ LONEMS_PACKET_HANDLER(ChannelServer,
                   client.character_id());
     return;
   }
-  client.OnMovingShootAttackPrepare(request, std::chrono::steady_clock::now());
+  client.combat().OnMovingShootAttackPrepare(request,
+                                             std::chrono::steady_clock::now());
 }
 
 // CUserLocal::TryDoingMagicAttack
@@ -130,7 +137,7 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   const game::combat::AttackDecodeResult decoded =
       request.DecodeNonTargetForceAtom(packet);
   const game::combat::AttackDraws draws =
-      client.mutable_damage_replay().Draw(request);
+      client.combat().mutable_damage_replay().Draw(request);
   if (decoded != game::combat::AttackDecodeResult::kDecoded) {
     util::LogWarn(
         "[Channel] {} non-target atom attack (skill {}) not decoded: {}",
@@ -142,7 +149,7 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   if (client.field() == nullptr || request.target_count == 0) {
     return;
   }
-  client.OnAttack(request, draws, std::chrono::steady_clock::now());
+  client.combat().OnAttack(request, draws, std::chrono::steady_clock::now());
 }
 
 // CUserLocal::DoActiveSkill_FlameOrb 0x153A1A0
@@ -153,7 +160,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserFlameOrbRequest) {
                   client.character_id());
     return;
   }
-  client.OnFlameOrbRequest(request, std::chrono::steady_clock::now());
+  client.force_atom().OnFlameOrbRequest(request,
+                                        std::chrono::steady_clock::now());
 }
 
 // CUserLocal::TryDoingBodyAttack 0x151B580, sent by UpdateAboutBodyAttack
@@ -162,7 +170,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserBodyAttack) {
   const game::combat::AttackDecodeResult decoded =
       request.Decode(packet, game::combat::AttackType::kBody);
   const game::combat::AttackDraws draws =
-      client.mutable_damage_replay().Draw(request);
+      client.combat().mutable_damage_replay().Draw(request);
   if (decoded != game::combat::AttackDecodeResult::kDecoded) {
     util::LogWarn("[Channel] {} body attack (skill {}) not decoded: {}",
                   client.character_id(), request.skill_id,
@@ -174,8 +182,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserBodyAttack) {
   }
   if (!game::combat::IsBodyAttackSkill(request.skill_id) ||
       !game::combat::CanBodyAttack(
-          request.skill_id, client.temporary_stats(),
-          client.FindSummoned(request.skill_id) != nullptr)) {
+          request.skill_id, client.buffs().temporary_stats(),
+          client.summoned().FindSummoned(request.skill_id) != nullptr)) {
     util::LogWarn("[Channel] {} body attack with skill {} refused: not on",
                   client.character_id(), request.skill_id);
     return;
@@ -188,7 +196,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserBodyAttack) {
         client.character_id(), request.skill_id);
     return;
   }
-  client.OnAttack(request, draws, std::chrono::steady_clock::now());
+  client.combat().OnAttack(request, draws, std::chrono::steady_clock::now());
 }
 
 // CUserLocal::SetDamaged 0x150A9F0
@@ -214,7 +222,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillPrepareRequest) {
   if (!request.Decode(packet)) {
     return;
   }
-  client.OnSkillPrepareRequest(request, std::chrono::steady_clock::now());
+  client.skills().OnSkillPrepareRequest(request,
+                                        std::chrono::steady_clock::now());
 }
 
 // CUserLocal::SendSkillCancelRequest 0x1536B00
@@ -224,7 +233,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillCancelRequest) {
   if (packet.failed()) {
     return;
   }
-  client.OnSkillCancelRequest(skill_id);
+  client.skills().OnSkillCancelRequest(skill_id);
 }
 
 // CUserLocal::KeyDownAreaMovePathFlush 0x149C980
@@ -243,13 +252,13 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserKeyDownAreaMoving) {
     return;
   }
   const auto now = std::chrono::steady_clock::now();
-  const auto& hold = client.keydown_hold();
+  const auto& hold = client.skills().keydown_hold();
   game::field::Field* field = client.field();
   if (field == nullptr || client.dead() || !hold || hold->released ||
       now - hold->last_request > game::constants::kKeydownHoldTimeout ||
       hold->skill_id != game::skill::SkillIdValue(
                             game::skill::SkillId::kLuminous2PressureVoid) ||
-      !client.TakeKeydownSteering(now, count)) {
+      !client.skills().TakeKeydownSteering(now, count)) {
     return;
   }
   field->user_pool().BroadcastCoalesced(
@@ -268,7 +277,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserLaserInfoForRemote) {
     return;
   }
   const auto now = std::chrono::steady_clock::now();
-  const auto& hold = client.keydown_hold();
+  const auto& hold = client.skills().keydown_hold();
   game::field::Field* field = client.field();
   if (field == nullptr || client.dead() || !hold || hold->released ||
       now - hold->last_request > game::constants::kKeydownHoldTimeout ||
@@ -276,9 +285,9 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserLaserInfoForRemote) {
           kLaserSkills, static_cast<game::skill::SkillId>(hold->skill_id))) {
     return;
   }
-  const auto learned = client.GetLearnedSkill(hold->skill_id);
+  const auto learned = client.skills().GetLearnedSkill(hold->skill_id);
   if (!learned.learned() || !std::cmp_equal(skill_level, learned.level) ||
-      !client.TakeKeydownSteering(now, 1)) {
+      !client.skills().TakeKeydownSteering(now, 1)) {
     return;
   }
   field->user_pool().BroadcastCoalesced(
@@ -315,12 +324,13 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserFinalAttackRequest) {
                   packet.failed() ? "truncated" : "trailing bytes");
     return;
   }
-  client.OnFinalAttackRequest(request, std::chrono::steady_clock::now());
+  client.combat().OnFinalAttackRequest(request,
+                                       std::chrono::steady_clock::now());
 }
 
 // CUser::SendSkillPrepareEnd 0x1418CF0, empty
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillPrepareEnd) {
-  client.OnSkillPrepareEnd();
+  client.skills().OnSkillPrepareEnd();
 }
 
 // CUserLocal::TryDoingAreaDot 0x15420C0
@@ -329,7 +339,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserAreaDotAttack) {
   const game::combat::AttackDecodeResult decoded =
       request.DecodeAreaDot(packet);
   const game::combat::AttackDraws draws =
-      client.mutable_damage_replay().Draw(request);
+      client.combat().mutable_damage_replay().Draw(request);
   if (decoded != game::combat::AttackDecodeResult::kDecoded) {
     util::LogWarn("[Channel] {} area attack (skill {}) not decoded: {}",
                   client.character_id(), request.skill_id,
@@ -339,7 +349,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserAreaDotAttack) {
   if (client.field() == nullptr) {
     return;
   }
-  client.OnAttack(request, draws, std::chrono::steady_clock::now());
+  client.combat().OnAttack(request, draws, std::chrono::steady_clock::now());
 }
 
 // CUserLocal::ThrowGrenade 0x14CC4E0
@@ -350,7 +360,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserThrowGrenade) {
                   client.character_id());
     return;
   }
-  client.OnThrowGrenade(request, std::chrono::steady_clock::now());
+  client.combat().OnThrowGrenade(request, std::chrono::steady_clock::now());
 }
 
 // CGrenade::OnLimitTime 0x8D9B00
@@ -360,7 +370,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserDestroyGrenade) {
     util::LogWarn("[Channel] {} grenade end malformed", client.character_id());
     return;
   }
-  client.OnDestroyGrenade(request);
+  client.combat().OnDestroyGrenade(request);
 }
 
 // CGrenade::Update 0x8DA3C0

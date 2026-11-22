@@ -1,5 +1,6 @@
 #include <cstdint>
 #include <span>
+#include <utility>
 
 #include "game/character/character_data.h"
 #include "game/field/field.h"
@@ -10,6 +11,7 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "wz/field_info.h"
 #include "wz/item_info.h"
@@ -26,7 +28,7 @@ const wz::ItemTemplate* GetEquippedTemplate(
     const character::CharacterData& character, const item::BodyPart part) {
   const item::ItemSlot* slot =
       character.GetItem(inventory::InventoryType::kEquip,
-                        static_cast<int16_t>(-static_cast<int16_t>(part)));
+                        static_cast<int16_t>(-std::to_underlying(part)));
   return slot != nullptr
              ? wz::ItemInfo::Get().GetItem(item::Base(*slot).item_id)
              : nullptr;
@@ -59,7 +61,7 @@ LONEMS_SKILL_HANDLER(SkillId::kCommonMonsterRiding) {
   const stat::TemporaryStatEntry ride = stat::MakeTwoStateTemporaryStat(
       stat::CharacterTemporaryStat::kRideVehicle, taming_mob->item_id(),
       skill.skill_id(), kRideVehicleNoExpire, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&ride, 1));
+  user.buffs().SetTemporaryStat(std::span(&ride, 1));
 }
 
 }  // namespace lonems::game::skill

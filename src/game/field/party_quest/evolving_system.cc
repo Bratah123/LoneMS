@@ -18,6 +18,7 @@
 #include "game/mob/changeable_mob.h"
 #include "game/mob/mob.h"
 #include "game/reward/reward.h"
+#include "user/quest/user_quests.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "wz/core_info.h"
@@ -145,7 +146,7 @@ int32_t AddMedalProgress(user::User& user, const std::string_view key,
       0, goal);
   const int32_t next = std::min(old + amount, goal);
   if (next != old) {
-    user.SetQuestEx(kMedalRecord, key, std::to_string(next));
+    user.quests().SetQuestEx(kMedalRecord, key, std::to_string(next));
   }
   return next;
 }
@@ -213,7 +214,7 @@ class EvolvingSystemRules final : public PartyQuestRules {
 
   void OnAdmitted(const FieldInstance& instance, user::User& user) override {
     for (const uint16_t quest_id : kRunMissions) {
-      user.ResetQuestWithoutAct(quest_id);
+      user.quests().ResetQuestWithoutAct(quest_id);
     }
     SetMissions(user, true);
     const bool leader = user.character_id() == leader_id_;
@@ -227,7 +228,7 @@ class EvolvingSystemRules final : public PartyQuestRules {
     if (used == kMedalCoreUses && invited == kMedalPartyRuns &&
         visited == kMedalPartyRuns &&
         user.character_data().GetQuestEx(kMedalRecord, "clear") != "1") {
-      user.SetQuestEx(kMedalRecord, "clear", "1");
+      user.quests().SetQuestEx(kMedalRecord, "clear", "1");
     }
   }
 
@@ -238,7 +239,8 @@ class EvolvingSystemRules final : public PartyQuestRules {
     for (const wz::QuestDemand* mission : missions_) {
       for (const wz::QuestInfoExDemand& entry : mission->info_ex) {
         const auto record = static_cast<uint16_t>(mission->info_number());
-        user.SetQuestEx(record, entry.ex_variable, active ? entry.value : "0");
+        user.quests().SetQuestEx(record, entry.ex_variable,
+                                 active ? entry.value : "0");
       }
     }
   }

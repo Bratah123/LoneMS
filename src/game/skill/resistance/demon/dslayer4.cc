@@ -23,6 +23,9 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "net/packets/field/mob_pool_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "util/time.h"
@@ -48,12 +51,12 @@ constexpr int32_t kIgnorePCounterOn = 1;
 
 void HealByLeech(user::User& target, const int64_t dealt,
                  const int32_t percent) {
-  const int64_t max_hp = target.basic_stat().mhp;
+  const int64_t max_hp = target.stat().basic_stat().mhp;
   const int64_t heal =
       std::min(dealt * percent / util::kPercent,
                max_hp * constants::kLeechAuraCapPercent / util::kPercent);
   if (heal > 0) {
-    target.IncHp(static_cast<int32_t>(heal));
+    target.stat().IncHp(static_cast<int32_t>(heal));
   }
 }
 
@@ -68,12 +71,12 @@ void HealByLeech(user::User& target, const int64_t dealt,
 
 void IncDevilCry(user::User& user) {
   const stat::LearnedSkill cry =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kDSlayer4DemonCry));
+      user.skills().GetLearnedSkill(SkillIdValue(SkillId::kDSlayer4DemonCry));
   if (!cry.learned()) {
     return;
   }
   const stat::TemporaryStatEntry* held =
-      user.temporary_stats().Get(CharacterTemporaryStat::kDevilCry);
+      user.buffs().temporary_stats().Get(CharacterTemporaryStat::kDevilCry);
   const int32_t stacks =
       held != nullptr && held->reason == cry.entry->skill_id()
           ? std::min(held->value + 1, constants::kDevilCryMaxStacks)
@@ -84,23 +87,23 @@ void IncDevilCry(user::User& user) {
       CharacterTemporaryStat::kDevilCry, stacks, *cry.entry, cry.level, now);
   entry.duration_ms = static_cast<int32_t>(constants::kDevilCryWindow.count());
   entry.expire = now + constants::kDevilCryWindow;
-  user.SetTemporaryStat(std::span(&entry, 1));
+  user.buffs().SetTemporaryStat(std::span(&entry, 1));
 }
 
 }  // namespace
 
 // CAddAttackAfterSkill fires 31121010 itself after the action (isAuto)
 LONEMS_ATTACK_HANDLER(SkillId::kDSlayer4InfernalConcussion) {
-  std::ignore = user.SetSkillValue(
+  std::ignore = user.skills().SetSkillValue(
       kInfernalConcussion, kConcussionDeadlineValue,
       util::NowSteadyMillis() +
           constants::kInfernalConcussionFollowUpWindow.count());
 }
 
 LONEMS_ATTACK_GATE(SkillId::kUnknownDSlayer4Skill1010) {
-  const int64_t deadline =
-      user.skill_values().Get(kInfernalConcussion, kConcussionDeadlineValue);
-  user.ClearSkillValues(kInfernalConcussion);
+  const int64_t deadline = user.skills().skill_values().Get(
+      kInfernalConcussion, kConcussionDeadlineValue);
+  user.skills().ClearSkillValues(kInfernalConcussion);
   if (deadline <= 0 || util::SteadyMillis(now) > deadline) {
     return AttackGate{.result = AttackGateResult::kRefuse,
                       .reason = "no Infernal Concussion just before"};
@@ -123,7 +126,7 @@ LONEMS_SKILL_BUFF(SkillId::kDSlayer4LeechAura,
 LONEMS_SKILL_EVENT(SkillId::kDSlayer4LeechAura, SkillEvent::kAttackResolved) {
   const SkillEventData::AttackResolved& attack = event.attack_resolved;
   const stat::TemporaryStatEntry* drain =
-      user.temporary_stats().Get(CharacterTemporaryStat::kComboDrain);
+      user.buffs().temporary_stats().Get(CharacterTemporaryStat::kComboDrain);
   if (level <= 0 || drain == nullptr || drain->reason != skill.skill_id() ||
       user.dead() || attack.result == nullptr) {
     return;
@@ -138,7 +141,7 @@ LONEMS_SKILL_EVENT(SkillId::kDSlayer4LeechAura, SkillEvent::kAttackResolved) {
   }
   const int32_t percent = drain->value;
   std::array<user::User*, world::party::kMaxPartyMembers> members{};
-  const size_t count = user.FindAffectedMembers(
+  const size_t count = user.skills().FindAffectedMembers(
       skill.GetLevelData(level), kAllPartyMemberBits, false, members);
   HealByLeech(user, dealt, percent);
   for (user::User* member : std::span(members).first(count)) {
@@ -200,8 +203,8 @@ LONEMS_SKILL_HANDLER(SkillId::kDSlayer4DarkMetamorphosis) {
       MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieMHPR,
                              data.indie_mhp_r(), skill, level, now),
   };
-  user.SetTemporaryStat(entries);
-  const stat::LearnedSkill enhance = user.GetLearnedSkill(
+  user.buffs().SetTemporaryStat(entries);
+  const stat::LearnedSkill enhance = user.skills().GetLearnedSkill(
       SkillIdValue(SkillId::kDSlayer4DarkMetamorphosisEnhance));
   if (!enhance.learned()) {
     return;
@@ -213,7 +216,7 @@ LONEMS_SKILL_HANDLER(SkillId::kDSlayer4DarkMetamorphosis) {
   ignore.duration_ms = static_cast<int32_t>(
       std::chrono::duration_cast<std::chrono::milliseconds>(time).count());
   ignore.expire = now + time;
-  user.SetTemporaryStat(std::span(&ignore, 1));
+  user.buffs().SetTemporaryStat(std::span(&ignore, 1));
 }
 
 // Its text: binds bosses too. A boss then resists it for a while (LP 791)
@@ -275,7 +278,7 @@ LONEMS_SKILL_HANDLER(SkillId::kDSlayer4BoundlessRage) {
   static constexpr std::array<SkillStat, 1> kRows = {
       SkillStat{CharacterTemporaryStat::kInfinityForce, kInfinityForceOn}};
   SetSkillStats(user, skill, level, kRows);
-  user.IncMp(-user.character_data().character_stat().mp);
+  user.stat().IncMp(-user.character_data().character_stat().mp);
 }
 
 // Its text: x more Fury absorbed. No client code reads x

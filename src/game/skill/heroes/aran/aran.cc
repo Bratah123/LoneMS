@@ -25,6 +25,8 @@
 #include "game/stat/temporary_stat.h"
 #include "net/client_socket.h"
 #include "net/packets/user/user_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "wz/skill_info.h"
@@ -62,7 +64,9 @@ enum class ComboAnswer : uint8_t {
 }
 
 [[nodiscard]] bool HasComboSource(const user::User& user) {
-  return user.GetLearnedSkill(GetComboSourceSkill(JobOf(user))).learned();
+  return user.skills()
+      .GetLearnedSkill(GetComboSourceSkill(JobOf(user)))
+      .learned();
 }
 
 [[nodiscard]] int64_t NowMillis() {
@@ -72,11 +76,12 @@ enum class ComboAnswer : uint8_t {
 }
 
 [[nodiscard]] int64_t Value(const user::User& user, const size_t index) {
-  return user.skill_values().Get(SkillIdValue(kAranComboSkill), index);
+  return user.skills().skill_values().Get(SkillIdValue(kAranComboSkill), index);
 }
 
 void Store(user::User& user, const size_t index, const int64_t value) {
-  std::ignore = user.SetSkillValue(SkillIdValue(kAranComboSkill), index, value);
+  std::ignore =
+      user.skills().SetSkillValue(SkillIdValue(kAranComboSkill), index, value);
 }
 
 [[nodiscard]] int64_t TickInterval(const int32_t combo) {
@@ -100,7 +105,7 @@ void Store(user::User& user, const size_t index, const int64_t value) {
   int32_t cap = 0;
   for (const SkillId reader : kComboStackReaders) {
     const stat::LearnedSkill learned =
-        user.GetLearnedSkill(SkillIdValue(reader));
+        user.skills().GetLearnedSkill(SkillIdValue(reader));
     if (learned.learned()) {
       cap = std::max(cap, learned.data().x());
     }
@@ -115,7 +120,7 @@ void Store(user::User& user, const size_t index, const int64_t value) {
 
 // CTS 114 n follows the combo only when a reader's stack count would change
 void SyncComboAbilityBuff(user::User& user) {
-  const stat::TemporaryStats& temporary = user.temporary_stats();
+  const stat::TemporaryStats& temporary = user.buffs().temporary_stats();
   const int32_t cap = ComboStackCap(user);
   const int32_t stacks =
       HasComboSource(user) ? ComboStacks(GetCombo(user), cap) : 0;
@@ -123,7 +128,7 @@ void SyncComboAbilityBuff(user::User& user) {
       temporary.Get(CharacterTemporaryStat::kComboAbilityBuff);
   if (stacks == 0) {
     if (current != nullptr) {
-      user.ResetTemporaryStat(current->reason);
+      user.buffs().ResetTemporaryStat(current->reason);
     }
     return;
   }
@@ -132,13 +137,13 @@ void SyncComboAbilityBuff(user::User& user) {
       ComboStacks(current->value, cap) == stacks) {
     return;
   }
-  const stat::LearnedSkill learned = user.GetLearnedSkill(source);
+  const stat::LearnedSkill learned = user.skills().GetLearnedSkill(source);
   stat::TemporaryStatEntry entry = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kComboAbilityBuff,
       std::min(GetCombo(user), constants::kComboAbilityBuffMaxValue),
       *learned.entry, learned.level, stat::TemporaryStatClock::now());
   entry.expire = stat::TemporaryStatClock::time_point::max();
-  user.SetTemporaryStat(std::span(&entry, 1));
+  user.buffs().SetTemporaryStat(std::span(&entry, 1));
 }
 
 void SetCombo(user::User& user, const int32_t combo) {
@@ -164,7 +169,7 @@ void AddCombo(user::User& user, const int32_t amount,
 
 // ClearCombo 0x148EE20 on the server: the combo, its hit credits and CTS 114
 void ClearCombo(user::User& user) {
-  if (user.skill_values().Has(SkillIdValue(kAranComboSkill))) {
+  if (user.skills().skill_values().Has(SkillIdValue(kAranComboSkill))) {
     SetCombo(user, 0);
     Store(user, kComboCreditsValue, 0);
   }
@@ -175,7 +180,8 @@ void ClearCombo(user::User& user) {
 [[nodiscard]] bool AsksForCombo(const user::User& user,
                                 const int32_t skill_id) {
   return combat::GetRequiredComboCount(user.character_data(),
-                                       user.temporary_stats(), skill_id) <= 0;
+                                       user.buffs().temporary_stats(),
+                                       skill_id) <= 0;
 }
 
 [[nodiscard]] int64_t CountDamagingLines(const combat::AttackRequest& request,
@@ -238,8 +244,8 @@ void OnHitRequest(user::User& user, const int32_t skill_id) {
 
 // CUserLocal::Update 0x152A4F0: a boss in the field and combo below x
 void OnBossReverseTick(user::User& user) {
-  const stat::LearnedSkill reverse =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kAran4BossReverseCombo));
+  const stat::LearnedSkill reverse = user.skills().GetLearnedSkill(
+      SkillIdValue(SkillId::kAran4BossReverseCombo));
   const int64_t now = NowMillis();
   if (user.dead() || !HasComboSource(user) || !reverse.learned() ||
       GetCombo(user) >= reverse.data().x() || !TickDue(user, now) ||
@@ -254,8 +260,8 @@ void OnDecay(user::User& user, const wz::SkillEntry& skill,
              const int32_t level) {
   const int32_t combo = GetCombo(user);
   if (combo <= 0 ||
-      user.temporary_stats().GetValue(CharacterTemporaryStat::kComboUnlimited) >
-          0 ||
+      user.buffs().temporary_stats().GetValue(
+          CharacterTemporaryStat::kComboUnlimited) > 0 ||
       !TickDue(user, NowMillis())) {
     return;
   }
@@ -296,8 +302,8 @@ void OnComboCostPaid(user::User& user, const wz::SkillEntry& skill,
                      const SkillEventData& event) {
   const int32_t cost = event.skill_cost_paid.combo;
   if (cost <= 0 || !IsComboSourceFor(user, skill) ||
-      user.temporary_stats().GetValue(CharacterTemporaryStat::kComboUnlimited) >
-          0) {
+      user.buffs().temporary_stats().GetValue(
+          CharacterTemporaryStat::kComboUnlimited) > 0) {
     return;
   }
   SetCombo(user, GetCombo(user) - cost);
@@ -319,7 +325,7 @@ int32_t GetComboSourceSkill(const int32_t job) {
 }
 
 int32_t GetCombo(const user::User& user) {
-  return GetAranCombo(user.skill_values());
+  return GetAranCombo(user.skills().skill_values());
 }
 
 void IncCombo(user::User& user, const int32_t amount) {
@@ -331,13 +337,13 @@ void IncComboByComboRecharge(user::User& user, const int32_t amount) {
 }
 
 int32_t GetAdvancedComboAbilityAsrR(const user::User& user) {
-  const stat::LearnedSkill advanced =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kAran3AdvancedComboAbility));
+  const stat::LearnedSkill advanced = user.skills().GetLearnedSkill(
+      SkillIdValue(SkillId::kAran3AdvancedComboAbility));
   if (!advanced.learned()) {
     return 0;
   }
   const wz::SkillLevelData data = advanced.data();
-  const int32_t combo = user.temporary_stats().GetValue(
+  const int32_t combo = user.buffs().temporary_stats().GetValue(
       CharacterTemporaryStat::kComboAbilityBuff);
   return std::min(data.x(), combo / constants::kComboAbilityComboPerStack) *
          data.w();

@@ -5,6 +5,7 @@
 #include <span>
 #include <string_view>
 #include <tuple>
+#include <utility>
 
 #include "game/character/character_stat.h"
 #include "game/field/field.h"
@@ -22,6 +23,10 @@
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "server/channel/channel_server.h"
 #include "server/channel/script_conversation.h"
+#include "user/companion/user_companion.h"
+#include "user/inventory/user_inventory.h"
+#include "user/quest/user_quests.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
@@ -90,7 +95,7 @@ bool IsDemandNpcHere(const user::User& user, const wz::QuestTemplate& quest,
       complete ? quest.complete_demand() : quest.start_demand();
   if (demand.npc() == 0 || npc_template_id == 0 ||
       (!complete && game::quest::IsAutoStartQuest(quest)) ||
-      user.HasCompanionNpc(npc_template_id) ||
+      user.companion().HasCompanionNpc(npc_template_id) ||
       game::quest::IsJobQuestNpc(user.character_data().character_stat().job,
                                  npc_template_id)) {
     return true;
@@ -107,7 +112,7 @@ bool PassesDemand(const user::User& user, const wz::QuestTemplate& quest,
       .npc_template_id = npc_template_id,
       .field_id = user.field() != nullptr ? user.field()->field_id() : 0,
       .now = now,
-      .temporary_stats = &user.temporary_stats()};
+      .temporary_stats = &user.buffs().temporary_stats()};
   return complete ? game::quest::CheckCompleteDemand(quest, context)
                   : game::quest::CheckStartDemand(quest, context);
 }
@@ -147,8 +152,8 @@ void RunQuestAct(ChannelServer& server, user::User& user,
                                    .selection = selection,
                                    .force = false};
   TransferAfterAct(server, user,
-                   complete ? user.CompleteQuest(quest, request, now)
-                            : user.StartQuest(quest, request, now));
+                   complete ? user.quests().CompleteQuest(quest, request, now)
+                            : user.quests().StartQuest(quest, request, now));
 }
 
 void HandleQuestAct(ChannelServer& server, user::User& user,
@@ -246,10 +251,10 @@ void HandleLostItem(user::User& user, net::InPacket& packet) {
                   user.character_id(), quest_id);
     return;
   }
-  if (const auto error =
-          user.ExchangeItems(std::span(gains).first(gain_count), 0, true)) {
+  if (const auto error = user.inventory().ExchangeItems(
+          std::span(gains).first(gain_count), 0, true)) {
     util::LogInfo("[Quest] {} lost items of quest {} refused: error {}",
-                  user.character_id(), quest_id, static_cast<int32_t>(*error));
+                  user.character_id(), quest_id, std::to_underlying(*error));
     if (*error == game::inventory::InventoryError::kInventoryFull) {
       user.socket().SendPacket(
           net::packets::quest::UserQuestResultActFailedInventory(quest_id,
@@ -318,7 +323,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserCompleteNpcSpeech) {
                         "a conversation is open");
     return;
   }
-  client.CompleteNpcSpeech(*quest, *entry);
+  client.quests().CompleteNpcSpeech(*quest, *entry);
   if (!entry->script.empty()) {
     RunNpcSpeechScript(server, client, quest_id, npc_template_id,
                        entry->script);
@@ -342,7 +347,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserQuestRequest) {
       const uint16_t quest_id = packet.Decode2();
       const wz::QuestTemplate* quest = FindQuest(quest_id);
       if (!packet.failed() && packet.remaining() == 0 && quest != nullptr) {
-        std::ignore = client.ResignQuest(*quest);
+        std::ignore = client.quests().ResignQuest(*quest);
       }
       return;
     }

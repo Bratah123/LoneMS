@@ -5,7 +5,7 @@
 #include <span>
 
 #include "net/packet.h"
-#include "user/user.h"
+#include "user/user_fwd.h"
 
 namespace lonems::net::packets::user_pool {
 

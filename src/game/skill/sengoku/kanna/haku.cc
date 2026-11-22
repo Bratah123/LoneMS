@@ -30,6 +30,10 @@
 #include "net/packets/fox_man/fox_man_packet.h"
 #include "net/packets/skill_pet/skill_pet_packet.h"
 #include "net/packets/user/user_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/companion/user_companion.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -66,14 +70,14 @@ constexpr size_t kFoxfireSpentValue = 1;
 
 // CFoxMan+12596 keeps LP 507's upgraded byte until the next LP 507
 void PlaceFoxMan(user::User& user) {
-  user.PlaceCompanion(0);
-  std::ignore = user.SetSkillValue(SkillIdValue(SkillId::kKanna2HakuReborn),
-                                   kFoxManUpgradedValue,
-                                   int64_t{IsHakuPerfected(user)} + 1);
+  user.companion().PlaceCompanion(0);
+  std::ignore = user.skills().SetSkillValue(
+      SkillIdValue(SkillId::kKanna2HakuReborn), kFoxManUpgradedValue,
+      int64_t{IsHakuPerfected(user)} + 1);
 }
 
 [[nodiscard]] bool IsPlacedFoxManUpgraded(const user::User& user) {
-  const int64_t placed = user.skill_values().Get(
+  const int64_t placed = user.skills().skill_values().Get(
       SkillIdValue(SkillId::kKanna2HakuReborn), kFoxManUpgradedValue);
   return placed == 0 ? IsHakuPerfected(user) : placed > 1;
 }
@@ -92,13 +96,13 @@ void CastHakuReborn(user::User& user, const wz::SkillEntry& skill,
   const stat::TemporaryStatEntry fox_man = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kChangeFoxMan, kChangeFoxManNoDamR, skill, level,
       stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&fox_man, 1));
+  user.buffs().SetTemporaryStat(std::span(&fox_man, 1));
   field::Field* field = user.field();
   if (out || field == nullptr) {
     return;
   }
   PlaceFoxMan(user);
-  const std::optional<companion::Companion>& placed = user.companion();
+  const std::optional<companion::Companion>& placed = user.companion().placed();
   if (!placed) {
     return;
   }
@@ -114,11 +118,12 @@ void EndFoxMan(user::User& user,
   const bool fox_man = std::ranges::contains(
       ended.entries, CharacterTemporaryStat::kChangeFoxMan,
       &stat::TemporaryStatEntry::stat);
-  if (!fox_man || !user.companion() ||
-      user.temporary_stats().IsSet(CharacterTemporaryStat::kChangeFoxMan)) {
+  if (!fox_man || !user.companion().placed() ||
+      user.buffs().temporary_stats().IsSet(
+          CharacterTemporaryStat::kChangeFoxMan)) {
     return;
   }
-  user.RemoveCompanion();
+  user.companion().RemoveCompanion();
   if (field::Field* field = user.field()) {
     field->user_pool().Broadcast(
         net::packets::fox_man::FoxManLeaveField(user.character_id()));
@@ -130,10 +135,10 @@ void EndFoxMan(user::User& user,
     const user::User& user, const wz::FoxManEvent event,
     const wz::SkillEntry& action, const int32_t level,
     const wz::FoxManActionSet& set) {
-  const stat::TemporaryStats& temporary = user.temporary_stats();
+  const stat::TemporaryStats& temporary = user.buffs().temporary_stats();
   const int32_t skill_id = action.skill_id();
   if (set.remain_hp != wz::kNoFoxManHpCondition) {
-    const int32_t mhp = user.basic_stat().mhp;
+    const int32_t mhp = user.stat().basic_stat().mhp;
     const int64_t hp = user.character_data().character_stat().hp;
     if (mhp <= 0 || hp * util::kPercent / mhp > set.remain_hp) {
       return "HP above the action set's condition";
@@ -162,14 +167,14 @@ void ApplyActionSet(user::User& user, const wz::FoxManEvent event,
       stat::TemporaryStatClock::now();
   switch (event) {
     case wz::FoxManEvent::kHeal:
-      user.IncHp(static_cast<int32_t>(int64_t{user.basic_stat().mhp} *
-                                      data.hp() / util::kPercent));
+      user.stat().IncHp(static_cast<int32_t>(
+          int64_t{user.stat().basic_stat().mhp} * data.hp() / util::kPercent));
       return;
     case wz::FoxManEvent::kFireBarrier: {
-      user.ClearSkillValues(action.skill_id());
+      user.skills().ClearSkillValues(action.skill_id());
       const stat::TemporaryStatEntry fires = MakeSkillTemporaryStat(
           CharacterTemporaryStat::kFireBarrier, data.y(), action, level, now);
-      user.SetTemporaryStat(std::span(&fires, 1));
+      user.buffs().SetTemporaryStat(std::span(&fires, 1));
       return;
     }
     case wz::FoxManEvent::kFoxBless: {
@@ -188,7 +193,7 @@ void ApplyActionSet(user::User& user, const wz::FoxManEvent event,
       };
       const size_t count =
           entries.back().value > 0 ? entries.size() : entries.size() - 1;
-      user.SetTemporaryStat(std::span(entries).first(count));
+      user.buffs().SetTemporaryStat(std::span(entries).first(count));
       return;
     }
     case wz::FoxManEvent::kBind: {
@@ -198,7 +203,7 @@ void ApplyActionSet(user::User& user, const wz::FoxManEvent event,
           MakeSkillTemporaryStat(CharacterTemporaryStat::kIgnoreMobpdpR,
                                  data.x(), action, level, now),
       };
-      user.SetTemporaryStat(entries);
+      user.buffs().SetTemporaryStat(entries);
       return;
     }
     case wz::FoxManEvent::kLevelUp:
@@ -209,36 +214,40 @@ void ApplyActionSet(user::User& user, const wz::FoxManEvent event,
 
 void SpendFoxfire(user::User& user, const wz::SkillEntry& skill) {
   const stat::TemporaryStatEntry* held =
-      user.temporary_stats().Get(CharacterTemporaryStat::kFireBarrier);
+      user.buffs().temporary_stats().Get(CharacterTemporaryStat::kFireBarrier);
   if (held == nullptr || held->reason != skill.skill_id() ||
-      user.skill_values().Get(skill.skill_id(), kFoxfireSpentValue) != 0) {
+      user.skills().skill_values().Get(skill.skill_id(), kFoxfireSpentValue) !=
+          0) {
     return;
   }
   const int64_t hits =
-      user.skill_values().Get(skill.skill_id(), kFoxfireHitsValue) + 1;
+      user.skills().skill_values().Get(skill.skill_id(), kFoxfireHitsValue) + 1;
   if (hits < constants::kFoxfireHitsPerFire) {
-    std::ignore = user.SetSkillValue(skill.skill_id(), kFoxfireHitsValue, hits);
+    std::ignore =
+        user.skills().SetSkillValue(skill.skill_id(), kFoxfireHitsValue, hits);
     return;
   }
-  user.ClearSkillValues(skill.skill_id());
+  user.skills().ClearSkillValues(skill.skill_id());
   stat::TemporaryStatEntry left = *held;
   --left.value;
   if (left.value <= 0) {
-    std::ignore = user.SetSkillValue(skill.skill_id(), kFoxfireSpentValue, 1);
+    std::ignore =
+        user.skills().SetSkillValue(skill.skill_id(), kFoxfireSpentValue, 1);
     return;
   }
-  user.SetTemporaryStat(std::span(&left, 1));
+  user.buffs().SetTemporaryStat(std::span(&left, 1));
 }
 
 void EndSpentFoxfire(user::User& user, const wz::SkillEntry& skill) {
-  if (user.skill_values().Get(skill.skill_id(), kFoxfireSpentValue) == 0) {
+  if (user.skills().skill_values().Get(skill.skill_id(), kFoxfireSpentValue) ==
+      0) {
     return;
   }
-  user.ClearSkillValues(skill.skill_id());
+  user.skills().ClearSkillValues(skill.skill_id());
   const stat::TemporaryStatEntry* held =
-      user.temporary_stats().Get(CharacterTemporaryStat::kFireBarrier);
+      user.buffs().temporary_stats().Get(CharacterTemporaryStat::kFireBarrier);
   if (held != nullptr && held->reason == skill.skill_id()) {
-    user.ResetTemporaryStat(skill.skill_id());
+    user.buffs().ResetTemporaryStat(skill.skill_id());
   }
 }
 
@@ -263,18 +272,21 @@ void SyncFoxManFan(user::User& user,
 }  // namespace
 
 bool HasFoxMan(const user::User& user) {
-  return user.companion() &&
-         user.temporary_stats().IsSet(CharacterTemporaryStat::kChangeFoxMan);
+  return user.companion().placed() &&
+         user.buffs().temporary_stats().IsSet(
+             CharacterTemporaryStat::kChangeFoxMan);
 }
 
 bool IsHakuPerfected(const user::User& user) {
-  return user.GetLearnedSkill(SkillIdValue(SkillId::kKanna4HakuPerfected))
+  return user.skills()
+      .GetLearnedSkill(SkillIdValue(SkillId::kKanna4HakuPerfected))
       .learned();
 }
 
 void PlaceHeldFoxMan(user::User& user) {
-  if (!user.companion() &&
-      user.temporary_stats().IsSet(CharacterTemporaryStat::kChangeFoxMan)) {
+  if (!user.companion().placed() &&
+      user.buffs().temporary_stats().IsSet(
+          CharacterTemporaryStat::kChangeFoxMan)) {
     PlaceFoxMan(user);
   }
 }
@@ -322,11 +334,11 @@ LONEMS_SKILL_EVENT(SkillId::kKanna4ShadowboundHaku,
 }
 
 LONEMS_SKILL_EVENT(SkillId::kKanna2HakuReborn, SkillEvent::kDeath) {
-  user.ResetTemporaryStatByStat(CharacterTemporaryStat::kChangeFoxMan);
+  user.buffs().ResetTemporaryStatByStat(CharacterTemporaryStat::kChangeFoxMan);
 }
 
 LONEMS_SKILL_EVENT(SkillId::kKanna4ShadowboundHaku, SkillEvent::kDeath) {
-  user.ResetTemporaryStatByStat(CharacterTemporaryStat::kChangeFoxMan);
+  user.buffs().ResetTemporaryStatByStat(CharacterTemporaryStat::kChangeFoxMan);
 }
 
 // CFoxMan::CheckDemand 0x8B18A0, repeated on the server before the effect
@@ -343,7 +355,7 @@ LONEMS_SKILL_EVENT(SkillId::kKanna2HakuReborn, SkillEvent::kFoxManActionSet) {
     return;
   }
   const int64_t last =
-      user.skill_values().Get(skill.skill_id(), kLastActionSetValue);
+      user.skills().skill_values().Get(skill.skill_id(), kLastActionSetValue);
   if (last != 0 &&
       now_ms - last < constants::kFoxManActionSetInterval.count()) {
     refuse("within the action set interval");
@@ -368,12 +380,12 @@ LONEMS_SKILL_EVENT(SkillId::kKanna2HakuReborn, SkillEvent::kFoxManActionSet) {
     refuse("no skill for the action set");
     return;
   }
-  const int32_t action_level = user.GetLearnedSkill(skill_id).level;
+  const int32_t action_level = user.skills().GetLearnedSkill(skill_id).level;
   if (std::cmp_not_equal(action_level, request.skill_level)) {
     refuse("skill level differs");
     return;
   }
-  if (user.IsSkillCoolingDown(skill_id, now)) {
+  if (user.skills().IsSkillCoolingDown(skill_id, now)) {
     refuse("cooling down");
     return;
   }
@@ -383,9 +395,9 @@ LONEMS_SKILL_EVENT(SkillId::kKanna2HakuReborn, SkillEvent::kFoxManActionSet) {
     refuse(*why);
     return;
   }
-  std::ignore = user.TakeSkillCooltime(*action, action_level, now);
-  std::ignore =
-      user.SetSkillValue(skill.skill_id(), kLastActionSetValue, now_ms);
+  std::ignore = user.skills().TakeSkillCooltime(*action, action_level, now);
+  std::ignore = user.skills().SetSkillValue(skill.skill_id(),
+                                            kLastActionSetValue, now_ms);
   ApplyActionSet(user, action_event, *action, action_level);
   request.accepted = true;
   if (field::Field* field = user.field()) {
@@ -426,11 +438,13 @@ LONEMS_JOB_REMOTE_VIEW(JobScope::Predicate(&job::IsKannaJob)) {
   if (view != job::RemoteView::kEnter) {
     return;
   }
-  if (const std::optional<skill_pet::SkillPet>& fox = owner.skill_pet()) {
+  if (const std::optional<skill_pet::SkillPet>& fox =
+          owner.companion().skill_pet()) {
     out.Add(net::packets::skill_pet::SkillPetTransferField(owner.character_id(),
                                                            *fox));
   }
-  const std::optional<companion::Companion>& fox_man = owner.companion();
+  const std::optional<companion::Companion>& fox_man =
+      owner.companion().placed();
   if (!fox_man || !HasFoxMan(owner)) {
     return;
   }

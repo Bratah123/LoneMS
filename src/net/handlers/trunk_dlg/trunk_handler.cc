@@ -7,6 +7,7 @@
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
 #include "server/channel/trunk.h"
+#include "user/inventory/user_trunk.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "world/trunk/trunk.h"
@@ -27,7 +28,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserTrunkRequest) {
       if (packet.failed() || packet.remaining() != 0) {
         break;
       }
-      reply = client.OnTrunkGet(type, index, now);
+      reply = client.trunk().OnTrunkGet(type, index, now);
       SaveTrunkMove(server, client, reply);
       return;
     }
@@ -39,7 +40,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserTrunkRequest) {
       if (packet.failed() || packet.remaining() != 0) {
         break;
       }
-      reply = client.OnTrunkPut(request, now);
+      reply = client.trunk().OnTrunkPut(request, now);
       SaveTrunkMove(server, client, reply);
       return;
     }
@@ -47,7 +48,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserTrunkRequest) {
       if (packet.remaining() != 0) {
         break;
       }
-      reply = client.OnTrunkSort(now);
+      reply = client.trunk().OnTrunkSort(now);
       SaveTrunkMove(server, client, reply);
       return;
     case TrunkRequest::kMoney: {
@@ -55,12 +56,12 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserTrunkRequest) {
       if (packet.failed() || packet.remaining() != 0) {
         break;
       }
-      reply = client.OnTrunkMoney(amount, now);
+      reply = client.trunk().OnTrunkMoney(amount, now);
       SaveTrunkMove(server, client, reply);
       return;
     }
     case TrunkRequest::kCloseDialog:
-      client.CloseTrunk();
+      client.trunk().CloseTrunk();
       return;
   }
   util::LogDebug("[Trunk] {} sent a bad CP 139 (mode {}, {} bytes)",

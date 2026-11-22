@@ -25,6 +25,8 @@
 #include "game/mini_room/mini_room.h"
 #include "net/packets/mini_room/mini_room_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
+#include "user/inventory/user_inventory.h"
+#include "user/social/user_mini_room.h"
 #include "user/user.h"
 #include "util/ascii.h"
 #include "util/log.h"
@@ -137,7 +139,7 @@ void MiniRoomPool::OnCheckSsn2Enter(user::User& user,
   const MiniRoom* room = rooms_.Find(sn);
   const EntrustedShop* shop =
       room != nullptr ? room->entrusted_shop() : nullptr;
-  if (user.mini_room_sn() != 0) {
+  if (user.mini_room().mini_room_sn() != 0) {
     util::LogDebug("[MiniRoom] {} re-entered {} while in a room",
                    user.character_id(), sn);
     return;
@@ -161,7 +163,7 @@ void MiniRoomPool::OnCreateShop(user::User& user,
                                 const ShopCreateRequest& request,
                                 const MiniRoomClock::time_point now) {
   const bool entrusted = request.type == MiniRoomType::kEntrustedShop;
-  const bool permit = entrusted && user.TakeEntrustedShopPermit(
+  const bool permit = entrusted && user.mini_room().TakeEntrustedShopPermit(
                                        request.position, request.item_id);
   if (!CanUseRoom(user)) {
     RefuseEnter(user, MiniRoomEnterResult::kBusy, "not free to open a shop");
@@ -263,7 +265,7 @@ void MiniRoomPool::RefuseShop(user::User& user, const MiniRoom* room,
     user.socket().SendPacket(packets::ShopRefresh(*room, true));
     return;
   }
-  user.ApplyInventoryChange({}, true);
+  user.inventory().ApplyInventoryChange({}, true);
 }
 
 void MiniRoomPool::SendRefresh(const MiniRoom& room,
@@ -365,17 +367,17 @@ std::optional<MiniRoomSave> MiniRoomPool::OnShopPutItem(
                          .price = request.price};
   if (personal != nullptr ||
       entrusted->state == EntrustedShopState::kPreparing) {
-    user.HoldItem(request.tab, request.position, held.count);
+    user.mini_room().HoldItem(request.tab, request.position, held.count);
     (personal != nullptr ? personal->items : entrusted->preparing)
         .push_back(listing);
     SendRefresh(*room, &user);
     return std::nullopt;
   }
   std::optional<inventory::InventoryItem> taken;
-  user.HoldItem(request.tab, request.position, held.count);
-  taken = user.TakeHeldItem(held, held.count);
+  user.mini_room().HoldItem(request.tab, request.position, held.count);
+  taken = user.mini_room().TakeHeldItem(held, held.count);
   if (!taken) {
-    user.ReleaseHeldItems(std::span(&held, 1), false);
+    user.mini_room().ReleaseHeldItems(std::span(&held, 1), false);
     RefuseShop(user, room, "could not take the item");
     return std::nullopt;
   }
@@ -401,7 +403,7 @@ std::optional<MiniRoomSave> MiniRoomPool::OnShopBuyItem(
     RefuseShop(buyer, room, "no open shop");
     return std::nullopt;
   }
-  if (slot == kOwnerSlot || !buyer.TryMiniRoomRequest(now)) {
+  if (slot == kOwnerSlot || !buyer.mini_room().TryMiniRoomRequest(now)) {
     buyer.socket().SendPacket(packets::ShopBuyResult(ShopBuyResult::kUnable));
     RefuseShop(buyer, room, "the owner cannot buy");
     return std::nullopt;
@@ -458,7 +460,7 @@ std::optional<MiniRoomSave> MiniRoomPool::BuyPersonalShopItem(
                   "buyer inventory");
   }
   std::optional<inventory::InventoryItem> taken =
-      owner->TakeHeldItem(listing.held, take);
+      owner->mini_room().TakeHeldItem(listing.held, take);
   if (!taken) {
     return refuse(ShopBuyResult::kUnable, "take failed");
   }
@@ -466,9 +468,9 @@ std::optional<MiniRoomSave> MiniRoomPool::BuyPersonalShopItem(
   listing.bundles = static_cast<uint16_t>(listing.bundles - bundles);
   PublishShop(room);
   item::ClearStorableAfterTrade(taken->item);
-  std::ignore = buyer.PlaceItems(std::span(&*taken, 1), false);
-  std::ignore = buyer.IncMoney(-cost, false);
-  std::ignore = owner->IncMoney(income, false);
+  std::ignore = buyer.mini_room().PlaceItems(std::span(&*taken, 1), false);
+  std::ignore = buyer.inventory().IncMoney(-cost, false);
+  std::ignore = owner->inventory().IncMoney(income, false);
   buyer.socket().SendPacket(packets::ShopBuyResult(ShopBuyResult::kSuccess));
   owner->socket().SendPacket(
       packets::ShopSoldItem(index, bundles, NameOf(buyer)));
@@ -522,7 +524,7 @@ std::optional<MiniRoomSave> MiniRoomPool::BuyEntrustedShopItem(
   item::ClearStorableAfterTrade(bought.item);
   const bool whole = take >= number;
   if (!whole) {
-    if (buyer.available_item_sns() == 0) {
+    if (buyer.inventory().available_item_sns() == 0) {
       return refuse(ShopBuyResult::kUnable, "no serials");
     }
     std::get<item::ItemSlotBundle>(bought.item).number =
@@ -537,7 +539,7 @@ std::optional<MiniRoomSave> MiniRoomPool::BuyEntrustedShopItem(
                   "buyer inventory");
   }
   if (!whole) {
-    const std::optional<int64_t> sn = buyer.TakeSerialNumber();
+    const std::optional<int64_t> sn = buyer.inventory().TakeSerialNumber();
     if (!sn) {
       return refuse(ShopBuyResult::kUnable, "no serials");
     }
@@ -555,8 +557,8 @@ std::optional<MiniRoomSave> MiniRoomPool::BuyEntrustedShopItem(
                        .quantity = static_cast<uint16_t>(take),
                        .money = income,
                        .buyer = std::string(NameOf(buyer))});
-  std::ignore = buyer.PlaceItems(std::span(&bought, 1), false);
-  std::ignore = buyer.IncMoney(-cost, false);
+  std::ignore = buyer.mini_room().PlaceItems(std::span(&bought, 1), false);
+  std::ignore = buyer.inventory().IncMoney(-cost, false);
   buyer.socket().SendPacket(packets::ShopBuyResult(ShopBuyResult::kSuccess));
   SendRefresh(room, &buyer);
   util::LogInfo("[MiniRoom] {} bought {} x{} from Hired Merchant {} for {}",
@@ -600,7 +602,7 @@ std::optional<MiniRoomSave> MiniRoomPool::OnShopMoveItemToInventory(
     held_list->erase(held_list->begin() + index);
     user.socket().SendPacket(packets::ShopMoveItemToInventory(
         static_cast<uint8_t>(held_list->size()), index));
-    user.ReleaseHeldItems(std::span(&held, 1), true);
+    user.mini_room().ReleaseHeldItems(std::span(&held, 1), true);
     return std::nullopt;
   }
   EntrustedShop& shop = *room->entrusted_shop();
@@ -609,12 +611,13 @@ std::optional<MiniRoomSave> MiniRoomPool::OnShopMoveItemToInventory(
     return std::nullopt;
   }
   if (shop.items[index].bundles != 0 &&
-      !user.PlaceItems(std::span(&shop.items[index].item, 1), true)) {
+      !user.mini_room().PlaceItems(std::span(&shop.items[index].item, 1),
+                                   true)) {
     RefuseShop(user, room, "no room in the inventory");
     return std::nullopt;
   }
   if (shop.items[index].bundles == 0) {
-    user.ApplyInventoryChange({}, true);
+    user.inventory().ApplyInventoryChange({}, true);
   }
   shop.items.erase(shop.items.begin() + index);
   user.socket().SendPacket(packets::ShopMoveItemToInventory(
@@ -676,7 +679,7 @@ void MiniRoomPool::OnShopSetTitle(user::User& user,
 
 void MiniRoomPool::EndManage(MiniRoom& room) {
   if (user::User* owner = UserAt(room, kOwnerSlot)) {
-    owner->set_mini_room_sn(0);
+    owner->mini_room().set_mini_room_sn(0);
   }
   room.SetUser(kOwnerSlot, 0);
   PublishShop(room);
@@ -713,7 +716,7 @@ std::optional<MiniRoomSave> MiniRoomPool::OnEntrustedWithdrawMoney(
   if (shop == nullptr || room->user(kOwnerSlot) != user.character_id()) {
     return std::nullopt;
   }
-  if (shop->money == 0 || !user.IncMoney(shop->money, false)) {
+  if (shop->money == 0 || !user.inventory().IncMoney(shop->money, false)) {
     user.socket().SendPacket(packets::EntrustedWithdrawMoney(shop->money));
     return std::nullopt;
   }
@@ -759,7 +762,7 @@ std::optional<MiniRoomSave> MiniRoomPool::OnEntrustedClose(
   if (shop->state == EntrustedShopState::kPreparing) {
     ReleaseHolds(*room, kOwnerSlot);
     room->SetUser(kOwnerSlot, 0);
-    user.set_mini_room_sn(0);
+    user.mini_room().set_mini_room_sn(0);
     user.socket().SendPacket(
         packets::EntrustedWithdrawAll(WithdrawAllResult::kClosed));
     Destroy(room->sn(), MiniRoomLeaveReason::kUserRequest);
@@ -780,11 +783,11 @@ std::optional<MiniRoomSave> MiniRoomPool::OnEntrustedClose(
       kept.push_back(std::move(item));
       continue;
     }
-    std::ignore = user.PlaceItems(std::span(&item.item, 1), false);
+    std::ignore = user.mini_room().PlaceItems(std::span(&item.item, 1), false);
   }
   shop->items = std::move(kept);
   if (shop->money != 0) {
-    if (user.IncMoney(shop->money, false)) {
+    if (user.inventory().IncMoney(shop->money, false)) {
       shop->money = 0;
     } else {
       result = WithdrawAllResult::kOverMoney;
@@ -794,7 +797,7 @@ std::optional<MiniRoomSave> MiniRoomPool::OnEntrustedClose(
   shop->state = EntrustedShopState::kClosed;
   shop->closed_at = util::NowUnixMillis();
   room->SetUser(kOwnerSlot, 0);
-  user.set_mini_room_sn(0);
+  user.mini_room().set_mini_room_sn(0);
   user.socket().SendPacket(packets::EntrustedWithdrawAll(result));
   MiniRoomSave save;
   save.shard_key = shop->account_id;
@@ -832,13 +835,13 @@ std::optional<MiniRoomSave> MiniRoomPool::OpenEntrustedShop(
                   ? 1
                   : 0;
   }
-  if (owner.available_item_sns() < splits) {
+  if (owner.inventory().available_item_sns() < splits) {
     Destroy(room.sn(), MiniRoomLeaveReason::kOpenTimeOver);
     return std::nullopt;
   }
   for (const ShopItem& listing : shop.preparing) {
     std::optional<inventory::InventoryItem> taken =
-        owner.TakeHeldItem(listing.held, listing.held.count);
+        owner.mini_room().TakeHeldItem(listing.held, listing.held.count);
     if (!taken) {
       continue;
     }
@@ -852,7 +855,7 @@ std::optional<MiniRoomSave> MiniRoomPool::OpenEntrustedShop(
   shop.opened_at = unix_now;
   room.SetUser(kOwnerSlot, 0);
   PublishShop(room);
-  owner.set_mini_room_sn(0);
+  owner.mini_room().set_mini_room_sn(0);
   field_.employee_pool().Spawn({.employer_id = shop.employer_id,
                                 .template_id = shop.template_id,
                                 .x = room.x(),

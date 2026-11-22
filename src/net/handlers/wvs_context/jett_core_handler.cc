@@ -6,6 +6,7 @@
 #include "net/packet_handler.h"
 #include "net/packets/wvs_context/bohab_manager_packet.h"
 #include "server/channel/channel_server.h"
+#include "user/stat/user_inner_ability.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -24,7 +25,7 @@ void OnJettCoreRequest(user::User& client, net::InPacket& packet,
         net::packets::wvs_context::BohabManagerCharacterDataFailed());
     return;
   }
-  client.OnJettCoreRequest(kind, slot);
+  client.inner_ability().OnJettCoreRequest(kind, slot);
 }
 
 }  // namespace

@@ -22,6 +22,10 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/secondary_stat.h"
 #include "net/packets/user/gather_packet.h"
+#include "user/inventory/user_inventory.h"
+#include "user/profession/user_profession.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -39,7 +43,7 @@ constexpr size_t kMaxGatherClaimsExpiredPerTick = 16;
 constexpr int32_t kGatherLowReactorProficiencyDivisor = 2;
 
 bool IsGatherBlockedByForm(const user::User& user) {
-  const stat::TemporaryStats& temporary = user.temporary_stats();
+  const stat::TemporaryStats& temporary = user.buffs().temporary_stats();
   if (temporary.GetValue(stat::CharacterTemporaryStat::kMorph) > 0 ||
       temporary.GetValue(stat::CharacterTemporaryStat::kInflation) > 0) {
     return true;
@@ -81,7 +85,7 @@ void WearGatheringTool(user::User& user,
   }
   item::ItemSlotEquip worn = *equip;
   --worn.item.durability;
-  if (!user.ReplaceEquip(session.tool_position, worn)) {
+  if (!user.inventory().ReplaceEquip(session.tool_position, worn)) {
     util::LogWarn("[Gather] {} tool {} at {} kept its durability",
                   user.character_id(), session.tool_item_id,
                   session.tool_position);
@@ -118,7 +122,8 @@ net::packets::gather::GatherResult Field::StartGather(
     return GatherResult::kTooFar;
   }
   const int32_t skill_level =
-      user.GetMakingSkill(profession::GatherSkillOfReactorType(reactor_type))
+      user.profession()
+          .GetMakingSkill(profession::GatherSkillOfReactorType(reactor_type))
           .level;
   if (skill_level <= 0) {
     return NoGatherSkillResult(reactor_type);
@@ -141,7 +146,7 @@ net::packets::gather::GatherResult Field::StartGather(
   if (!tool) {
     return NoGatherToolResult(reactor_type);
   }
-  const bool mounted = user.temporary_stats().GetValue(
+  const bool mounted = user.buffs().temporary_stats().GetValue(
                            stat::CharacterTemporaryStat::kRideVehicle) != 0;
   const std::chrono::milliseconds swing =
       profession::GetGatherSwingTime(tool->info->inc_speed, mounted);
@@ -149,7 +154,7 @@ net::packets::gather::GatherResult Field::StartGather(
                                  now)) {
     return GatherResult::kUnknownError;
   }
-  user.set_gather(
+  user.profession().set_gather(
       profession::GatherSession{.reactor_object_id = reactor_object_id,
                                 .reactor_template_id = data.template_id(),
                                 .tool_item_id = tool->item_id,
@@ -166,7 +171,8 @@ bool Field::OnGatherHit(const user::User& user,
           reactor->reactor_template->template_id()) == 0) {
     return false;
   }
-  const std::optional<profession::GatherSession>& session = user.gather();
+  const std::optional<profession::GatherSession>& session =
+      user.profession().gather();
   if (!session || session->reactor_object_id != request.object_id ||
       !reactor_pool_.HitGather(request.object_id, user.character_id(),
                                request.delay, now, user_pool_)) {
@@ -178,11 +184,12 @@ bool Field::OnGatherHit(const user::User& user,
 
 void Field::EndGather(user::User& user, const ObjectId reactor_object_id,
                       const FieldClock::time_point now) {
-  const std::optional<profession::GatherSession> session = user.gather();
+  const std::optional<profession::GatherSession> session =
+      user.profession().gather();
   if (!session || session->reactor_object_id != reactor_object_id) {
     return;
   }
-  user.set_gather(std::nullopt);
+  user.profession().set_gather(std::nullopt);
   const Reactor* reactor = reactor_pool_.Find(reactor_object_id);
   if (reactor == nullptr || reactor->gatherer_id != user.character_id()) {
     user_pool_.Broadcast(
@@ -230,7 +237,7 @@ void Field::EndGather(user::User& user, const ObjectId reactor_object_id,
     reward::RewardRollList drops;
     profession::RollGatherDrops(
         *channel_->rewards, session->reactor_template_id,
-        user.temporary_stats().GetValue(
+        user.buffs().temporary_stats().GetValue(
             stat::CharacterTemporaryStat::kGatherDropR),
         wz::MakingSkillRecipeInfo::Get().FindGatheringTool(
             session->tool_item_id),
@@ -249,24 +256,25 @@ void Field::EndGather(user::User& user, const ObjectId reactor_object_id,
   }
 
   if (!not_fatigue) {
-    user.IncFatigue(constants::profession::kGatherFatigue);
+    user.profession().IncFatigue(constants::profession::kGatherFatigue);
   }
   const int32_t skill_id = profession::GatherSkillOfReactorType(reactor_type);
-  const int32_t skill_level = user.GetMakingSkill(skill_id).level;
+  const int32_t skill_level = user.profession().GetMakingSkill(skill_id).level;
   const int32_t proficiency =
       reactor_level >=
               skill_level - constants::profession::kGatherProficiencyLevelGap
           ? constants::profession::kGatherIncProficiency
           : constants::profession::kGatherIncProficiency /
                 kGatherLowReactorProficiencyDivisor;
-  static_cast<void>(user.IncProfessionProficiency(skill_id, proficiency));
+  static_cast<void>(
+      user.profession().IncProfessionProficiency(skill_id, proficiency));
   character::NonCombatStatExp trait{};
   trait[character::NonCombatStatIndex(
       reactor_type == constants::profession::kHerbReactorType
           ? character::cs::kSenseExp
           : character::cs::kInsightExp)] =
       constants::profession::kGatherTraitExp;
-  static_cast<void>(user.IncNonCombatStatExp(trait, true));
+  static_cast<void>(user.stat().IncNonCombatStatExp(trait, true));
   WearGatheringTool(user, *session);
   util::LogInfo("[Gather] {} gathered reactor {} (template {})",
                 user.character_id(), reactor_object_id,
@@ -274,11 +282,13 @@ void Field::EndGather(user::User& user, const ObjectId reactor_object_id,
 }
 
 void Field::ReleaseGather(user::User& user, const FieldClock::time_point now) {
-  if (!user.gather()) {
+  const std::optional<profession::GatherSession>& gather =
+      user.profession().gather();
+  if (!gather) {
     return;
   }
-  const ObjectId reactor_object_id = user.gather()->reactor_object_id;
-  user.set_gather(std::nullopt);
+  const ObjectId reactor_object_id = gather->reactor_object_id;
+  user.profession().set_gather(std::nullopt);
   if (const Reactor* reactor = reactor_pool_.Find(reactor_object_id);
       reactor != nullptr && reactor->gatherer_id == user.character_id()) {
     reactor_pool_.ResetGather(reactor_object_id, now, user_pool_);
@@ -296,7 +306,7 @@ void Field::UpdateGathering(const FieldClock::time_point now) {
     if (user == nullptr) {
       continue;
     }
-    user->set_gather(std::nullopt);
+    user->profession().set_gather(std::nullopt);
     user_pool_.Broadcast(net::packets::gather::GatherActionSetEnd(character_id),
                          user);
   }

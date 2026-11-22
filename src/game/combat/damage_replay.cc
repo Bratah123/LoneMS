@@ -36,6 +36,9 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/secondary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -994,7 +997,7 @@ void RegisterReplayVariants(const int32_t skill_id,
 
 void AddSkillReplayVariants(const user::User& user, AttackReplayInput& input) {
   for (const auto& registration : ReplayVariantsRegistry()) {
-    if (user.GetLearnedSkill(registration.skill_id).learned()) {
+    if (user.skills().GetLearnedSkill(registration.skill_id).learned()) {
       registration.function(user, input);
     }
   }
@@ -1018,11 +1021,11 @@ ReplayVariant MakeAddAttackCountVariant(const AttackReplayInput& input,
   ReplayVariant variant =
       MakeBaseVariant(input, ReplayVariantKind::kTemporaryStepBack, count);
   const EquippedWeapon weapon = GetEquippedWeapon(user.character_data());
-  variant.total_pad = user.secondary_stat().GetPad(
-      user.character_data(), user.temporary_stats(),
+  variant.total_pad = user.stat().secondary_stat().GetPad(
+      user.character_data(), user.buffs().temporary_stats(),
       GetBulletItemId(user.character_data(), *input.request),
       input.user.psd.pad_x, input.user.psd.pad_r, input.user.psd.lv2pad,
-      GetIncPad(user.temporary_stats()), weapon.shield_equipped, count);
+      GetIncPad(user.buffs().temporary_stats()), weapon.shield_equipped, count);
   return variant;
 }
 

@@ -29,6 +29,10 @@
 #include "net/packets/wvs_context/reward_box_packet.h"
 #include "server/channel/channel_server.h"
 #include "user/character_save.h"
+#include "user/inventory/user_inventory.h"
+#include "user/migration/user_save.h"
+#include "user/quest/user_quests.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -85,13 +89,13 @@ bool CanReceive(const user::User& user) {
 
 // A claim saves at once, so a crash never keeps the grant without the delete
 void SaveNow(ChannelServer& server, user::User& user) {
-  const uint64_t edit_seq = user.BeginSave();
+  const uint64_t edit_seq = user.save().BeginSave();
   user::SaveCharacter(
       server.database(), server.game_context().get_executor(),
-      user.SnapshotCharacterData(std::chrono::steady_clock::now()),
+      user.save().SnapshotCharacterData(std::chrono::steady_clock::now()),
       [weak = user.weak_from_this(), edit_seq](const bool committed) {
         if (const std::shared_ptr<user::User> locked = weak.lock()) {
-          locked->FinishSave(edit_seq, committed);
+          locked->save().FinishSave(edit_seq, committed);
         }
       });
 }
@@ -108,7 +112,7 @@ std::optional<RewardFailReason> CheckGrant(const user::User& user,
   switch (item.type) {
     case RewardBoxType::kGameItem: {
       const user::ItemDelta delta{.item_id = item.item_id, .count = item.count};
-      if (user.CanExchangeItems(std::span(&delta, 1))) {
+      if (user.inventory().CanExchangeItems(std::span(&delta, 1))) {
         return RewardFailReason::kInventoryFull;
       }
       return std::nullopt;
@@ -139,12 +143,12 @@ bool Grant(user::User& user, const RewardBoxItem& item) {
   switch (item.type) {
     case RewardBoxType::kGameItem: {
       const user::ItemDelta delta{.item_id = item.item_id, .count = item.count};
-      return !user.ExchangeItems(std::span(&delta, 1), 0, true);
+      return !user.inventory().ExchangeItems(std::span(&delta, 1), 0, true);
     }
     case RewardBoxType::kMeso:
-      return user.IncMoney(item.meso, true);
+      return user.inventory().IncMoney(item.meso, true);
     case RewardBoxType::kExp:
-      return user.IncExp(item.exp, true);
+      return user.stat().IncExp(item.exp, true);
     case RewardBoxType::kMaplePoint:
       return true;
     case RewardBoxType::kCashItem:
@@ -156,7 +160,8 @@ bool Grant(user::User& user, const RewardBoxItem& item) {
 void FinishClaim(ChannelServer& server, user::User& user,
                  const RewardBoxItem& item, const db::RewardBoxRow& row,
                  const db::Result<bool>& claimed) {
-  game::reward_box::RewardBox& reward_box = user.mutable_reward_box();
+  game::reward_box::RewardBox& reward_box =
+      user.inventory().mutable_reward_box();
   if (!claimed) {
     util::LogError("[{}] Reward box {} of character {}: {}", server.name(),
                    item.sn, user.character_id(), claimed.error().message);
@@ -188,7 +193,8 @@ void FinishClaim(ChannelServer& server, user::User& user,
 }
 
 void Claim(ChannelServer& server, user::User& user, const uint32_t sn) {
-  game::reward_box::RewardBox& reward_box = user.mutable_reward_box();
+  game::reward_box::RewardBox& reward_box =
+      user.inventory().mutable_reward_box();
   if (reward_box.pending_claim()) {
     user.socket().SendPacket(packets::RewardRetry());
     return;
@@ -225,7 +231,7 @@ void Claim(ChannelServer& server, user::User& user, const uint32_t sn) {
        row](db::Result<bool> claimed) {
         const std::shared_ptr<user::User> locked = weak.lock();
         if (locked != nullptr) {
-          locked->mutable_reward_box().clear_pending_claim();
+          locked->inventory().mutable_reward_box().clear_pending_claim();
         }
         if (locked == nullptr || !CanReceive(*locked)) {
           // A Maple Point claim's charge is already saved, so it stays claimed
@@ -317,7 +323,7 @@ void RefreshCashBalance(ChannelServer& server, user::User& user) {
                            receiver.account_id(), result.error().message);
             return;
           }
-          receiver.SetCashBalance(*result);
+          receiver.inventory().SetCashBalance(*result);
         });
       });
 }
@@ -354,9 +360,10 @@ void LoadRewardBox(ChannelServer& server, user::User& user) {
                             server.name(), row.sn, row.type);
             }
           }
-          user.mutable_reward_box().Set(std::move(items));
-          if (!user.reward_box().items().empty()) {
-            user.socket().SendPacket(packets::RewardBoxList(user.reward_box()));
+          user.inventory().mutable_reward_box().Set(std::move(items));
+          if (!user.inventory().reward_box().items().empty()) {
+            user.socket().SendPacket(
+                packets::RewardBoxList(user.inventory().reward_box()));
           }
         });
       });
@@ -385,8 +392,9 @@ void GiveRewardBox(ChannelServer& server, user::User& user,
           item.sn = *sn;
           const int64_t now = util::NowUnixMillis();
           if (item.date_start <= now && !item.IsExpired(now) &&
-              user.mutable_reward_box().Add(std::move(item))) {
-            user.socket().SendPacket(packets::RewardBoxList(user.reward_box()));
+              user.inventory().mutable_reward_box().Add(std::move(item))) {
+            user.socket().SendPacket(
+                packets::RewardBoxList(user.inventory().reward_box()));
           }
         });
       });
@@ -398,7 +406,7 @@ void DeliverDojangGift(ChannelServer& server, user::User& user,
                        const RewardBoxItem& item,
                        const game::reward_box::DojangRankingGift gift) {
   const auto row = ToRow(item, user.character_id());
-  user.mutable_reward_box().set_dojang_gift_pending(true);
+  user.inventory().mutable_reward_box().set_dojang_gift_pending(true);
   server.database().Run(
       row.character_id, server.game_context().get_executor(),
       [row, gift](db::Connection& connection) {
@@ -412,7 +420,8 @@ void DeliverDojangGift(ChannelServer& server, user::User& user,
                          stored.error().message);
         }
         net::RunForClient(server.name(), weak, [&](user::User& receiver) {
-          receiver.mutable_reward_box().set_dojang_gift_pending(false);
+          receiver.inventory().mutable_reward_box().set_dojang_gift_pending(
+              false);
           if (!CanReceive(receiver)) {
             return;
           }
@@ -435,9 +444,9 @@ void DeliverDojangGift(ChannelServer& server, user::User& user,
           }
           const user::QuestRequest request{.npc_template_id =
                                                quest->start_demand().npc()};
-          if (receiver.StartQuest(*quest, request, now).result !=
+          if (receiver.quests().StartQuest(*quest, request, now).result !=
                   user::QuestActResult::kDone ||
-              receiver.CompleteQuest(*quest, request, now).result !=
+              receiver.quests().CompleteQuest(*quest, request, now).result !=
                   user::QuestActResult::kDone) {
             return;
           }
@@ -457,7 +466,7 @@ std::optional<std::string_view> ChannelRewardBoxGiver::Give(
     return error;
   }
   if (ranking_gift) {
-    if (user.reward_box().dojang_gift_pending()) {
+    if (user.inventory().reward_box().dojang_gift_pending()) {
       return "a Mu Lung Dojo gift is already being delivered";
     }
     DeliverDojangGift(server_, user, item, *ranking_gift);

@@ -21,6 +21,8 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "net/packets/user/user_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
@@ -67,7 +69,7 @@ LONEMS_SKILL_EVENT(SkillId::kViperPirateRevenge, SkillEvent::kHit) {
     return;
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
-  std::ignore = user.SetSkillValue(
+  std::ignore = user.skills().SetSkillValue(
       skill.skill_id(), constants::kViperRevengeReadyValue,
       util::NowSteadyMillis() + (int64_t{data.x()} * util::kMillisPerSecond));
   if (event.hit.prevented) {
@@ -84,15 +86,17 @@ LONEMS_SKILL_EVENT(SkillId::kViperPirateRevenge, SkillEvent::kHit) {
 LONEMS_SKILL_HANDLER(SkillId::kViperTimeLeap) {
   const std::chrono::steady_clock::time_point now =
       std::chrono::steady_clock::now();
-  const size_t cleared = user.ResetSkillCooltimes(now, skill.skill_id());
+  const size_t cleared =
+      user.skills().ResetSkillCooltimes(now, skill.skill_id());
   size_t members_cleared = 0;
   if (request.affected_member_bits) {
     std::array<user::User*, world::party::kMaxPartyMembers> members{};
-    const size_t count =
-        user.FindAffectedMembers(skill.GetLevelData(level),
-                                 *request.affected_member_bits, false, members);
+    const size_t count = user.skills().FindAffectedMembers(
+        skill.GetLevelData(level), *request.affected_member_bits, false,
+        members);
     for (user::User* member : std::span(members).first(count)) {
-      members_cleared += member->ResetSkillCooltimes(now, skill.skill_id());
+      members_cleared +=
+          member->skills().ResetSkillCooltimes(now, skill.skill_id());
       member->socket().SendPacket(
           net::packets::user::UserEffectLocalSkillAffected(skill.skill_id(),
                                                            level));
@@ -118,7 +122,7 @@ LONEMS_SKILL_HANDLER(SkillId::kViperStimulatingConversation) {
   }};
   SetSkillStats(user, skill, level, kRows);
   const wz::SkillLevelData data = skill.GetLevelData(level);
-  std::ignore = user.SetSkillValue(
+  std::ignore = user.skills().SetSkillValue(
       skill.skill_id(), kStimulateReadyValue,
       util::NowSteadyMillis() +
           (int64_t{std::max(data.sub_time(), 1)} * util::kMillisPerSecond));
@@ -126,19 +130,19 @@ LONEMS_SKILL_HANDLER(SkillId::kViperStimulatingConversation) {
 
 LONEMS_SKILL_EVENT(SkillId::kViperStimulatingConversation,
                    SkillEvent::kFieldTick) {
-  const stat::TemporaryStats& temporary = user.temporary_stats();
+  const stat::TemporaryStats& temporary = user.buffs().temporary_stats();
   if (level <= 0 || user.dead() ||
       temporary.GetReason(CharacterTemporaryStat::kStimulate) !=
           skill.skill_id()) {
     return;
   }
   const int64_t now_ms = util::NowSteadyMillis();
-  if (now_ms <
-      user.skill_values().Get(skill.skill_id(), kStimulateReadyValue)) {
+  if (now_ms < user.skills().skill_values().Get(skill.skill_id(),
+                                                kStimulateReadyValue)) {
     return;
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
-  std::ignore = user.SetSkillValue(
+  std::ignore = user.skills().SetSkillValue(
       skill.skill_id(), kStimulateReadyValue,
       now_ms +
           (int64_t{std::max(data.sub_time(), 1)} * util::kMillisPerSecond));
@@ -147,12 +151,12 @@ LONEMS_SKILL_EVENT(SkillId::kViperStimulatingConversation,
 
 // The client follows each accepted attack with 5121055's CP 229
 LONEMS_ATTACK_HANDLER(SkillId::kViperPowerUnity1052) {
-  std::ignore = user.SetSkillValue(request.skill_id, kPowerUnityAttackValue,
-                                   util::NowSteadyMillis());
+  std::ignore = user.skills().SetSkillValue(
+      request.skill_id, kPowerUnityAttackValue, util::NowSteadyMillis());
 }
 
 LONEMS_SKILL_USE_GATE(SkillId::kViperPowerUnity1055) {
-  const int64_t attacked = user.skill_values().Get(
+  const int64_t attacked = user.skills().skill_values().Get(
       SkillIdValue(SkillId::kViperPowerUnity1052), kPowerUnityAttackValue);
   const int64_t elapsed = util::NowSteadyMillis() - attacked;
   if (attacked <= 0 || elapsed < 0 ||
@@ -167,8 +171,8 @@ LONEMS_SKILL_COOLTIME(SkillId::kViperPowerUnity1055) { return 0; }
 
 // P0 0xD2F32D reads n stacks of 5121055, which its text caps at 4
 LONEMS_SKILL_HANDLER(SkillId::kViperPowerUnity1055) {
-  user.ClearSkillValues(SkillIdValue(SkillId::kViperPowerUnity1052));
-  const stat::TemporaryStats& temporary = user.temporary_stats();
+  user.skills().ClearSkillValues(SkillIdValue(SkillId::kViperPowerUnity1052));
+  const stat::TemporaryStats& temporary = user.buffs().temporary_stats();
   const int32_t held =
       temporary.GetReason(CharacterTemporaryStat::kUnityOfPower) ==
               skill.skill_id()
@@ -178,7 +182,7 @@ LONEMS_SKILL_HANDLER(SkillId::kViperPowerUnity1055) {
       CharacterTemporaryStat::kUnityOfPower,
       std::min(held + 1, constants::kPowerUnityMaxStacks), skill, level,
       stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&stacks, 1));
+  user.buffs().SetTemporaryStat(std::span(&stacks, 1));
 }
 
 }  // namespace lonems::game::skill

@@ -16,6 +16,7 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
 #include "user/user.h"
 #include "wz/skill_info.h"
 
@@ -38,14 +39,15 @@ LONEMS_SKILL_BUFF(SkillId::kAran3Might,
 // The CP 229 paid the HP. LP 608 answers it and clears the exclusive request
 LONEMS_SKILL_HANDLER(SkillId::kAran3ComboRecharge) {
   const bool combo_up =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kAran4ComboRechargeComboUp))
+      user.skills()
+          .GetLearnedSkill(SkillIdValue(SkillId::kAran4ComboRechargeComboUp))
           .learned();
   const int32_t amount = skill.GetLevelData(level).y() *
                          (combo_up ? constants::kComboRechargeComboUpRate : 1);
   IncComboByComboRecharge(user, amount);
 }
 
-// User::ApplyPartySkill copies both indie stats to the members in range
+// UserSkills::ApplyPartySkill copies both indie stats to the members in range
 LONEMS_SKILL_BUFF(SkillId::kAran3MahaBlessing,
                   {CharacterTemporaryStat::kIndiePAD,
                    wz::SkillField::kIndiePad},

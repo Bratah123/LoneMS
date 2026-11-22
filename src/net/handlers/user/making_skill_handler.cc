@@ -10,6 +10,7 @@
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
+#include "user/profession/user_profession.h"
 #include "user/user.h"
 
 namespace lonems::server {
@@ -55,7 +56,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMakingSkillRequest) {
   if (packet.failed()) {
     request = {.recipe_id = request.recipe_id};
   }
-  client.OnMakingSkillRequest(request, game::field::FieldClock::now());
+  client.profession().OnMakingSkillRequest(request,
+                                           game::field::FieldClock::now());
 }
 
 // CUserLocal::BroadcastEffectToSplit 0x14B21E0
@@ -66,8 +68,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kBroadcastEffectToSplit) {
   if (packet.failed()) {
     return;
   }
-  client.OnBroadcastEffectToSplit(uol, period, option,
-                                  game::field::FieldClock::now());
+  client.profession().OnBroadcastEffectToSplit(uol, period, option,
+                                               game::field::FieldClock::now());
 }
 
 // CUserLocal::BroadcastOneTimeActionToSplit 0x149BEB0
@@ -78,8 +80,8 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   if (packet.failed()) {
     return;
   }
-  client.OnBroadcastOneTimeActionToSplit(action, period,
-                                         game::field::FieldClock::now());
+  client.profession().OnBroadcastOneTimeActionToSplit(
+      action, period, game::field::FieldClock::now());
 }
 
 // CWvsContext::SendRecipeOpenItemRequest 0x16AE900, exclusive: LP 49 unlocks
@@ -89,9 +91,9 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   const auto position = static_cast<int16_t>(packet.Decode2());
   const auto item_id = static_cast<int32_t>(packet.Decode4());
   const bool failed = packet.failed();
-  client.OnRecipeOpenItemUseRequest(failed ? int16_t{0} : position,
-                                    failed ? 0 : item_id,
-                                    game::field::FieldClock::now());
+  client.profession().OnRecipeOpenItemUseRequest(
+      failed ? int16_t{0} : position, failed ? 0 : item_id,
+      game::field::FieldClock::now());
 }
 
 // CWvsContext::SendDecomposerRequest 0x167A310
@@ -107,7 +109,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kDecomposerRequest) {
       return;
     }
   }
-  client.OnDecomposerRequest(item_id, fee, game::field::FieldClock::now());
+  client.profession().OnDecomposerRequest(item_id, fee,
+                                          game::field::FieldClock::now());
 }
 
 }  // namespace lonems::server

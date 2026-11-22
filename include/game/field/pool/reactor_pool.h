@@ -16,7 +16,7 @@
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
 #include "game/profession/gather.h"
-#include "user/user.h"
+#include "user/user_fwd.h"
 #include "util/rng.h"
 #include "wz/field_info.h"
 #include "wz/reactor_info.h"

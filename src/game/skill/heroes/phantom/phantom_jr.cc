@@ -27,6 +27,10 @@
 #include "game/stat/temporary_stat.h"
 #include "net/client_socket.h"
 #include "net/packets/user/user_packet.h"
+#include "user/combat/user_force_atom.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -147,7 +151,7 @@ void DrawJudgement(user::User& user, const wz::SkillEntry& skill,
       level, stat::TemporaryStatClock::now());
   judgement.extra[constants::kJudgementValueExtra] =
       GetJudgementValue(card, data);
-  user.SetTemporaryStat(std::span(&judgement, 1));
+  user.buffs().SetTemporaryStat(std::span(&judgement, 1));
   ShowDrawnCard(user, skill.skill_id(), card);
   util::LogDebug("[Skill] {} Judgment Draw {} drew card {}",
                  user.character_id(), skill.skill_id(),
@@ -159,19 +163,21 @@ void DrawJudgement(user::User& user, const wz::SkillEntry& skill,
 bool CanUpGradeJudgementUse(const user::User& user) {
   return user.character_data().character_stat().job ==
              job::JobId(job::Job::kPhantom4) &&
-         user.GetLearnedSkill(kUpgradedDeckSkill).learned();
+         user.skills().GetLearnedSkill(kUpgradedDeckSkill).learned();
 }
 
 int32_t GetDeck(const user::User& user) {
-  return static_cast<int32_t>(user.skill_values().Get(kDeckSkill, kDeckSlot));
+  return static_cast<int32_t>(
+      user.skills().skill_values().Get(kDeckSkill, kDeckSlot));
 }
 
 int32_t GetMaxDeck(const user::User& user) {
   if (CanUpGradeJudgementUse(user)) {
     return constants::kMaxUpgradedDeckCount;
   }
-  return user.GetLearnedSkill(kDeckSkill).learned() ? constants::kMaxDeckCount
-                                                    : 0;
+  return user.skills().GetLearnedSkill(kDeckSkill).learned()
+             ? constants::kMaxDeckCount
+             : 0;
 }
 
 void AddDeck(user::User& user, const int32_t count) {
@@ -180,12 +186,12 @@ void AddDeck(user::User& user, const int32_t count) {
   if (next <= deck) {
     return;
   }
-  std::ignore = user.SetSkillValue(kDeckSkill, kDeckSlot, next);
+  std::ignore = user.skills().SetSkillValue(kDeckSkill, kDeckSlot, next);
   SendDeck(user);
 }
 
 void ClearJudgementStack(user::User& user) {
-  user.ClearSkillValues(kDeckSkill);
+  user.skills().ClearSkillValues(kDeckSkill);
 }
 
 void SendDeck(user::User& user) {
@@ -197,7 +203,7 @@ void SendDeck(user::User& user) {
 int32_t GetCarteSkill(const user::User& user) {
   for (const SkillId carte :
        {SkillId::kPhantom4CarteNoir, SkillId::kPhantom2CarteBlanche}) {
-    if (user.GetLearnedSkill(SkillIdValue(carte)).learned()) {
+    if (user.skills().GetLearnedSkill(SkillIdValue(carte)).learned()) {
       return SkillIdValue(carte);
     }
   }
@@ -225,12 +231,12 @@ void IssueCarte(user::User& user, const int32_t carte_skill,
       .start_y = constants::kCarteStartY,
       .create_time = 0,
       .max_hit_count = constants::kCarteMaxHitCount};
-  user.IssueForceAtom(carte_skill, combat::ForceAtomType::kCarte, mob_id, atom,
-                      now);
+  user.force_atom().IssueForceAtom(carte_skill, combat::ForceAtomType::kCarte,
+                                   mob_id, atom, now);
 }
 
 void DrainByJudgement(user::User& user, const combat::AttackResult& result) {
-  const stat::TemporaryStats& temporary = user.temporary_stats();
+  const stat::TemporaryStats& temporary = user.buffs().temporary_stats();
   int64_t percent = 0;
   if (temporary.GetValue(CharacterTemporaryStat::kJudgement) ==
       std::to_underlying(JudgementCard::kDrain)) {
@@ -249,11 +255,11 @@ void DrainByJudgement(user::User& user, const combat::AttackResult& result) {
   for (const combat::AttackTargetResult& target : result.target_list()) {
     damage += std::max<int64_t>(target.damage, 0);
   }
-  const int64_t cap = int64_t{user.basic_stat().mhp} *
+  const int64_t cap = int64_t{user.stat().basic_stat().mhp} *
                       constants::kJudgementDrainCapPercent / util::kPercent;
   const int64_t heal = std::min(damage * percent / util::kPercent, cap);
   if (heal > 0) {
-    user.IncHp(static_cast<int32_t>(heal));
+    user.stat().IncHp(static_cast<int32_t>(heal));
   }
 }
 
@@ -279,7 +285,7 @@ LONEMS_SKILL_HANDLER(SkillId::kPhantomJrJudgmentDraw1210) {
 // The Drain card's hook, which also takes FinalJudgement's share
 LONEMS_SKILL_EVENT(SkillId::kPhantomJrJudgmentDraw1210,
                    SkillEvent::kAttackResolved) {
-  const stat::TemporaryStats& temporary = user.temporary_stats();
+  const stat::TemporaryStats& temporary = user.buffs().temporary_stats();
   if (event.attack_resolved.result == nullptr ||
       temporary.GetValue(CharacterTemporaryStat::kJudgement) !=
           std::to_underlying(JudgementCard::kDrain) ||
@@ -299,8 +305,8 @@ LONEMS_SKILL_EVENT(kPhantomDeckSkill, SkillEvent::kEnterField) {
 
 // DoActiveSkill_PhantomShroud 0x1541A30 cancels instead of recasting
 LONEMS_SKILL_USE_GATE(SkillId::kPhantomJrShroudWalk) {
-  if (user.temporary_stats().GetReason(CharacterTemporaryStat::kInvisible) ==
-      skill.skill_id()) {
+  if (user.buffs().temporary_stats().GetReason(
+          CharacterTemporaryStat::kInvisible) == skill.skill_id()) {
     return std::string_view("Shroud Walk is already held");
   }
   return std::nullopt;

@@ -13,6 +13,7 @@
 #include "net/packet_handler.h"
 #include "net/packets/field/user_pool_packet.h"
 #include "server/channel/channel_server.h"
+#include "user/inventory/user_inventory.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -104,7 +105,7 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   const uint32_t position = packet.Decode4();
   const auto item_id = static_cast<int32_t>(packet.Decode4());
   if (packet.failed() || position > std::numeric_limits<int16_t>::max()) {
-    client.ApplyInventoryChange({}, true);
+    client.inventory().ApplyInventoryChange({}, true);
     return;
   }
   game::skill::OnKaiserColorChangeItemUse(

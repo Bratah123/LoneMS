@@ -1,11 +1,13 @@
 #include <chrono>
 #include <cstdint>
 #include <limits>
+#include <utility>
 
 #include "game/inventory/inventory.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
+#include "user/inventory/user_item_upgrade.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -30,8 +32,9 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kGoldHammerRequest) {
   const bool valid =
       !packet.failed() && FitsPosition(hammer_position) &&
       FitsPosition(equip_position) &&
-      equip_tab == static_cast<int32_t>(game::inventory::InventoryType::kEquip);
-  client.OnGoldHammerRequest(
+      std::cmp_equal(equip_tab, std::to_underlying(
+                                    game::inventory::InventoryType::kEquip));
+  client.item_upgrade().OnGoldHammerRequest(
       valid ? static_cast<int16_t>(hammer_position) : int16_t{0}, hammer_id,
       valid ? static_cast<int16_t>(equip_position) : int16_t{0},
       std::chrono::steady_clock::now());
@@ -39,12 +42,12 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kGoldHammerRequest) {
 
 // CUIGoldHammer::Update 0xF91810 after the gauge: u32 mode, u32 result
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kGoldHammerComplete) {
-  client.OnGoldHammerComplete();
+  client.item_upgrade().OnGoldHammerComplete();
 }
 
 // CUIViciousHammer::Update 0xF919F0 after the gauge, the same shape as CP 848
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kViciousHammerComplete) {
-  client.OnViciousHammerComplete();
+  client.item_upgrade().OnViciousHammerComplete();
 }
 
 }  // namespace lonems::server

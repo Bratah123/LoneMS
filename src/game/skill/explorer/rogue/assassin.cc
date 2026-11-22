@@ -21,6 +21,8 @@
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
+#include "user/combat/user_force_atom.h"
+#include "user/combat/user_skills.h"
 #include "user/user.h"
 #include "util/rng.h"
 #include "util/time.h"
@@ -149,7 +151,7 @@ void DetonateMark(user::User& user, const field::Field& field,
       .top = marked.y - constants::kMarkStarRectHalf,
       .right = marked.x + constants::kMarkStarRectHalf,
       .bottom = marked.y + constants::kMarkStarRectHalf};
-  user.IssueMobForceAtoms(
+  user.force_atom().IssueMobForceAtoms(
       SkillIdValue(atom_skill), marked.id,
       std::span<const uint32_t>(target_ids).first(target_count),
       std::span(atoms).first(stars), rect, star_item_id, now);
@@ -237,7 +239,8 @@ LONEMS_SKILL_HANDLER(SkillId::kAssassinClawBooster) {
 // 4120018 replaces it once learned
 LONEMS_SKILL_EVENT(SkillId::kAssassinAssassinMark11,
                    SkillEvent::kAttackResolved) {
-  if (user.GetLearnedSkill(SkillIdValue(SkillId::kNightLordNightLordMark18))
+  if (user.skills()
+          .GetLearnedSkill(SkillIdValue(SkillId::kNightLordNightLordMark18))
           .learned()) {
     return;
   }

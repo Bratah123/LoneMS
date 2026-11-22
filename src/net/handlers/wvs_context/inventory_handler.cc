@@ -11,6 +11,7 @@
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
 #include "server/channel/user_drop.h"
+#include "user/inventory/user_inventory.h"
 #include "user/user.h"
 
 namespace lonems::server {
@@ -30,12 +31,12 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   const auto now = std::chrono::steady_clock::now();
   if (request.to == 0 && request.from != 0) {
     if (std::optional<game::item::ItemSlot> item =
-            client.TakeItemToDrop(request, now)) {
+            client.inventory().TakeItemToDrop(request, now)) {
       DropAfterSave(server, client, std::move(item), 0);
     }
     return;
   }
-  client.OnChangeSlotPositionRequest(request, now);
+  client.inventory().OnChangeSlotPositionRequest(request, now);
 }
 
 // CWvsContext::SendGatherItemRequest 0x1678430: update time, tab
@@ -45,8 +46,9 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserGatherItemRequest) {
   if (packet.failed()) {
     tab = game::inventory::InventoryType::kHeld;
   }
-  client.OnArrangeItemRequest(tab, game::inventory::ArrangeOrder::kGather,
-                              std::chrono::steady_clock::now());
+  client.inventory().OnArrangeItemRequest(
+      tab, game::inventory::ArrangeOrder::kGather,
+      std::chrono::steady_clock::now());
 }
 
 // CWvsContext::SendSortItemRequest 0x1678500: update time, tab
@@ -56,8 +58,9 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSortItemRequest) {
   if (packet.failed()) {
     tab = game::inventory::InventoryType::kHeld;
   }
-  client.OnArrangeItemRequest(tab, game::inventory::ArrangeOrder::kSort,
-                              std::chrono::steady_clock::now());
+  client.inventory().OnArrangeItemRequest(tab,
+                                          game::inventory::ArrangeOrder::kSort,
+                                          std::chrono::steady_clock::now());
 }
 
 // CWvsContext::SendBagItemRequest 0x16A3A80: update time, slot, item id, tab
@@ -70,8 +73,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserBagItemUseRequest) {
     position = 0;
     tab = game::inventory::InventoryType::kHeld;
   }
-  client.OnBagItemUseRequest(tab, position, item_id,
-                             std::chrono::steady_clock::now());
+  client.inventory().OnBagItemUseRequest(tab, position, item_id,
+                                         std::chrono::steady_clock::now());
 }
 
 // SendPopOrPushBagItemToInven 0x16785D0: mode, tab, then the mode's positions
@@ -90,8 +93,8 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   if (packet.failed()) {
     tab = game::inventory::InventoryType::kHeld;
   }
-  client.OnPopOrPushBagItemRequest(mode, tab, bag_position, position,
-                                   std::chrono::steady_clock::now());
+  client.inventory().OnPopOrPushBagItemRequest(
+      mode, tab, bag_position, position, std::chrono::steady_clock::now());
 }
 
 // CWvsContext::SendBagToBagItem 0x16786D0: from, to, u32 tab
@@ -103,7 +106,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserBagToBagItem) {
   if (packet.failed()) {
     tab = game::inventory::InventoryType::kHeld;
   }
-  client.OnBagToBagItemRequest(tab, from, to, std::chrono::steady_clock::now());
+  client.inventory().OnBagToBagItemRequest(tab, from, to,
+                                           std::chrono::steady_clock::now());
 }
 
 // CWvsContext::SendPourInBagToBag 0x16787B0: receive bag, send bag, u32 tab
@@ -115,8 +119,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserPourInBagToBag) {
   if (packet.failed()) {
     tab = game::inventory::InventoryType::kHeld;
   }
-  client.OnPourInBagToBagRequest(tab, receive, send,
-                                 std::chrono::steady_clock::now());
+  client.inventory().OnPourInBagToBagRequest(tab, receive, send,
+                                             std::chrono::steady_clock::now());
 }
 
 }  // namespace lonems::server

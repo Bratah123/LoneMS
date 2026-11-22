@@ -20,6 +20,10 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_combat.h"
+#include "user/combat/user_skills.h"
+#include "user/social/user_party.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -46,14 +50,14 @@ constexpr int32_t kChargeBuffActive = 1;
     return nullptr;
   }
   const auto slot = kSlots - 1 - static_cast<size_t>(std::countr_zero(bits));
-  const uint32_t target_id = caster.party_members().character_ids[slot];
+  const uint32_t target_id = caster.party().party_members().character_ids[slot];
   if (target_id == 0 || target_id == caster.character_id()) {
     return nullptr;
   }
   user::User* target = field->user_pool().Find(target_id);
   const user::FieldPosition& from = caster.position();
   if (target == nullptr || !target->dead() ||
-      !target->party_members().FindSlot(caster.character_id()) ||
+      !target->party().party_members().FindSlot(caster.character_id()) ||
       !IsInPartySkillRange(
           data, {.x = from.x, .y = from.y}, (from.move_action & 1) != 0,
           {.x = target->position().x, .y = target->position().y})) {
@@ -72,16 +76,16 @@ LONEMS_ATTACK_HANDLER(SkillId::kPaladinDivineCharge) {
 LONEMS_ATTACK_HANDLER(SkillId::kPaladinBlast) {
   const int32_t full = GetMaxElementalCharges(user);
   const stat::LearnedSkill blast =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kPaladinBlast));
+      user.skills().GetLearnedSkill(SkillIdValue(SkillId::kPaladinBlast));
   if (full <= 0 || !blast.learned() || result.target_count == 0 ||
-      GetElementalCharges(user.temporary_stats()) < full) {
+      GetElementalCharges(user.buffs().temporary_stats()) < full) {
     return;
   }
   ResetElementalCharge(user);
   const stat::TemporaryStatEntry buff = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kChargeBuff, kChargeBuffActive, *blast.entry,
       blast.level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&buff, 1));
+  user.buffs().SetTemporaryStat(std::span(&buff, 1));
 }
 
 LONEMS_SKILL_HANDLER(SkillId::kPaladinMapleWarrior) {
@@ -108,7 +112,7 @@ LONEMS_SKILL_HANDLER(SkillId::kPaladinGuardian) {
   const stat::TemporaryStatEntry guard = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kNotDamaged, kNotDamagedActive, skill, level,
       stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&guard, 1));
+  user.buffs().SetTemporaryStat(std::span(&guard, 1));
   const uint8_t bits =
       request.affected_member_bits.value_or(kNoPartyMemberBits);
   if (bits == kNoPartyMemberBits) {
@@ -120,8 +124,9 @@ LONEMS_SKILL_HANDLER(SkillId::kPaladinGuardian) {
                   user.character_id(), bits);
     return;
   }
-  target->ReviveInPlace(skill.skill_id(), level, user::kReviveFullHpPercent);
-  target->SetTemporaryStat(std::span(&guard, 1));
+  target->combat().ReviveInPlace(skill.skill_id(), level,
+                                 user::kReviveFullHpPercent);
+  target->buffs().SetTemporaryStat(std::span(&guard, 1));
 }
 
 // The client deals 1 to a non-boss, so the server leaves it at 1 HP

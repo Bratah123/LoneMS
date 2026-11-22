@@ -17,6 +17,7 @@
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
 #include "game/summoned/summoned_handler.h"
+#include "user/companion/user_summoned.h"
 #include "user/user.h"
 #include "wz/skill_info.h"
 
@@ -51,7 +52,7 @@ LONEMS_SKILL_HANDLER(SkillId::kCannonShooter4DoubleDown) {
   CastDoubleDown(user, skill, level);
 }
 
-// User::ApplyPartySkill copies the indie stats to the members in range
+// UserSkills::ApplyPartySkill copies the indie stats to the members in range
 LONEMS_SKILL_HANDLER(SkillId::kCannonShooter4MegaMonkeyMagic) {
   ApplyMonkeyMagic(user, skill, level);
 }
@@ -68,8 +69,8 @@ LONEMS_SKILL_BUFF(SkillId::kCannonShooter4Buckshot,
 LONEMS_SUMMONED_CAST(SkillId::kCannonShooter4MonkeyMilitia) {
   summoned::SummonedCast cast;
   for (const SkillId monkey : kMonkeyMilitia) {
-    std::ignore = user.RemoveSummoned(SkillIdValue(monkey),
-                                      summoned::SummonedLeaveType::kDefault);
+    std::ignore = user.summoned().RemoveSummoned(
+        SkillIdValue(monkey), summoned::SummonedLeaveType::kDefault);
     cast.skill_ids[cast.count++] = SkillIdValue(monkey);
   }
   return cast;

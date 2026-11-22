@@ -23,6 +23,10 @@
 #include "game/skill/zero/zero_book.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_combat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -84,7 +88,8 @@ LONEMS_ATTACK_HANDLER(SkillId::kZero4AdvancedEarthBreakShockWave) {
     return;
   }
   const int32_t area_skill = SkillIdValue(SkillId::kZero4AdvancedEarthBreak);
-  const stat::LearnedSkill earth_break = user.GetLearnedSkill(area_skill);
+  const stat::LearnedSkill earth_break =
+      user.skills().GetLearnedSkill(area_skill);
   if (!earth_break.learned()) {
     return;
   }
@@ -120,7 +125,7 @@ void OnUserCreateAuraByGrenade(
   }
   const int32_t area_skill =
       SkillIdValue(SkillId::kZero4SevereStormBreakShockField);
-  const combat::Grenade* twister = user.FindGrenade(request.key);
+  const combat::Grenade* twister = user.combat().FindGrenade(request.key);
   if (request.skill_id != area_skill || twister == nullptr ||
       twister->skill_id !=
           SkillIdValue(SkillId::kZero4AdvancedStormBreakTwister) ||
@@ -140,7 +145,7 @@ void OnUserCreateAuraByGrenade(
         twister->y);
     return;
   }
-  const stat::LearnedSkill shock = user.GetLearnedSkill(area_skill);
+  const stat::LearnedSkill shock = user.skills().GetLearnedSkill(area_skill);
   if (!shock.learned()) {
     return;
   }
@@ -168,7 +173,7 @@ void OnUserCreateAuraByGrenade(
 bool OnUserSetMoveGrenade(user::User& user,
                           const combat::SetMoveGrenadeRequest& request,
                           const std::chrono::steady_clock::time_point now) {
-  const combat::Grenade* twister = user.FindGrenade(request.key);
+  const combat::Grenade* twister = user.combat().FindGrenade(request.key);
   if (twister == nullptr || !combat::IsMovableGrenadeSkill(twister->skill_id) ||
       now >= twister->expires) {
     util::LogWarn("[Skill] {} grenade move {} refused: no live twister",
@@ -176,7 +181,7 @@ bool OnUserSetMoveGrenade(user::User& user,
     return false;
   }
   const stat::LearnedSkill wind_striker =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kZero4WindStriker));
+      user.skills().GetLearnedSkill(SkillIdValue(SkillId::kZero4WindStriker));
   const double walk_speed =
       wind_striker.learned() ? wind_striker.data().t() : 0.0;
   if (walk_speed <= 0 || std::abs(request.walk_speed - walk_speed) >
@@ -186,7 +191,7 @@ bool OnUserSetMoveGrenade(user::User& user,
         user.character_id(), request.key, request.walk_speed, walk_speed);
     return false;
   }
-  return user.SetMoveGrenade(
+  return user.combat().SetMoveGrenade(
       request.key, combat::GetGrenadeSpeedX(twister->skill_id, walk_speed),
       now);
 }
@@ -256,9 +261,9 @@ LONEMS_SKILL_EVENT(SkillId::kZero4DivineLeer, SkillEvent::kAttackResolved) {
                         .max_super_pos = 0,
                         .keep_one_hp = false});
   const int64_t heal =
-      int64_t{user.basic_stat().mhp} * data.x() / util::kPercent;
+      int64_t{user.stat().basic_stat().mhp} * data.x() / util::kPercent;
   if (heal > 0 && user.field() == field && !user.dead()) {
-    user.IncHp(static_cast<int32_t>(heal));
+    user.stat().IncHp(static_cast<int32_t>(heal));
   }
 }
 
@@ -271,12 +276,13 @@ LONEMS_SKILL_EVENT(SkillId::kZero4ImmuneBarrier, SkillEvent::kHit) {
   const stat::TemporaryStatClock::time_point now =
       stat::TemporaryStatClock::now();
   if (const stat::TemporaryStatEntry* barrier =
-          user.temporary_stats().Get(CharacterTemporaryStat::kImmuneBarrier);
+          user.buffs().temporary_stats().Get(
+              CharacterTemporaryStat::kImmuneBarrier);
       barrier != nullptr && barrier->value > 0 && barrier->expire > now) {
     const int32_t absorbed = std::min(barrier->value, hit.damage);
     hit.damage -= absorbed;
     if (barrier->value - absorbed <= 0) {
-      user.ResetTemporaryStat(barrier->reason);
+      user.buffs().ResetTemporaryStat(barrier->reason);
       return;
     }
     stat::TemporaryStatEntry left = *barrier;
@@ -284,7 +290,7 @@ LONEMS_SKILL_EVENT(SkillId::kZero4ImmuneBarrier, SkillEvent::kHit) {
     left.duration_ms = static_cast<int32_t>(
         std::chrono::duration_cast<std::chrono::milliseconds>(left.expire - now)
             .count());
-    user.SetTemporaryStat(std::span(&left, 1));
+    user.buffs().SetTemporaryStat(std::span(&left, 1));
     return;
   }
   field::Field* field = user.field();
@@ -294,7 +300,7 @@ LONEMS_SKILL_EVENT(SkillId::kZero4ImmuneBarrier, SkillEvent::kHit) {
     return;
   }
   const int64_t amount =
-      int64_t{user.basic_stat().mhp} * data.x() / util::kPercent;
+      int64_t{user.stat().basic_stat().mhp} * data.x() / util::kPercent;
   if (amount <= 0) {
     return;
   }
@@ -302,7 +308,7 @@ LONEMS_SKILL_EVENT(SkillId::kZero4ImmuneBarrier, SkillEvent::kHit) {
       MakeSkillTemporaryStat(CharacterTemporaryStat::kImmuneBarrier,
                              static_cast<int32_t>(amount), skill, level, now);
   barrier.extra[kImmuneBarrierMaxExtra] = barrier.value;
-  user.SetTemporaryStat(std::span(&barrier, 1));
+  user.buffs().SetTemporaryStat(std::span(&barrier, 1));
   hit.prevented = true;
 }
 

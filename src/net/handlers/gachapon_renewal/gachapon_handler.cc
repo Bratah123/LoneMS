@@ -11,6 +11,7 @@
 #include "net/packets/user/user_packet.h"
 #include "net/packets/wvs_context/broadcast_packet.h"
 #include "server/channel/channel_server.h"
+#include "user/inventory/user_shop.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/rng.h"
@@ -55,7 +56,8 @@ void OpenRemoteGachapon(const ChannelServer& server, user::User& user) {
                    user.character_id());
     return;
   }
-  std::ignore = user.OpenGachapon(server.gachapon(), GachaponTab::kRemote);
+  std::ignore =
+      user.shop().OpenGachapon(server.gachapon(), GachaponTab::kRemote);
 }
 
 }  // namespace

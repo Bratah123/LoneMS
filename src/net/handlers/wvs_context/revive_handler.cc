@@ -3,6 +3,7 @@
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
+#include "user/combat/user_combat.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -17,7 +18,7 @@ LONEMS_PACKET_HANDLER(ChannelServer,
                   client.character_id());
     return;
   }
-  client.OnProtectBuffOnDieItemRequest();
+  client.combat().OnProtectBuffOnDieItemRequest();
 }
 
 }  // namespace lonems::server

@@ -11,6 +11,7 @@
 #include "server/channel/channel_server.h"
 #include "server/server_config.h"
 #include "server/server_settings.h"
+#include "user/look/user_look.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -73,7 +74,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserEmotion) {
                   client.character_id(), emotion, duration);
     return;
   }
-  if (!client.TryEmotionChange(std::chrono::steady_clock::now())) {
+  if (!client.look().TryEmotionChange(std::chrono::steady_clock::now())) {
     return;
   }
   field->OnUserEmotion(client, emotion, duration, by_item_option);

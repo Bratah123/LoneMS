@@ -22,6 +22,8 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/skill_info.h"
@@ -51,7 +53,7 @@ std::vector<BeastModeChangedHook>& BeastModeChangedHooks() {
 
 void ApplyModeLayout(user::User& user, const BeastTamerMode old_mode,
                      const BeastTamerMode new_mode) {
-  const BeastTamerMode held = GetBeastTamerMode(user.temporary_stats());
+  const BeastTamerMode held = GetBeastTamerMode(user.buffs().temporary_stats());
   user.mutable_key_mapped().func_key_mapped_man.ApplyBeastTamerLayout(
       std::to_underlying(held));
   user.MarkDirty();
@@ -63,8 +65,8 @@ void ApplyModeLayout(user::User& user, const BeastTamerMode old_mode,
 void OnModeSet(user::User& user, const wz::SkillEntry& skill,
                const SkillEventData& event) {
   if (!event.temporary_stat_set.flag.Test(CharacterTemporaryStat::kBeastMode) ||
-      user.temporary_stats().GetReason(CharacterTemporaryStat::kBeastMode) !=
-          skill.skill_id()) {
+      user.buffs().temporary_stats().GetReason(
+          CharacterTemporaryStat::kBeastMode) != skill.skill_id()) {
     return;
   }
   ApplyModeLayout(user, BeastTamerMode::kNone,
@@ -98,7 +100,7 @@ void SyncLevelGrants(user::User& user) {
     if (record != nullptr && record->level >= target) {
       continue;
     }
-    if (!user.TeachSkill(skill_id, target, std::nullopt)) {
+    if (!user.skills().TeachSkill(skill_id, target, std::nullopt)) {
       util::LogWarn("[Skill] character {} could not get {} at level {}",
                     user.character_id(), skill_id, target);
     }
@@ -165,10 +167,10 @@ void RegisterBeastModeChanged(const BeastModeChangedHook hook) {
 }
 
 void SetBeastTamerMode(user::User& user, const BeastTamerMode mode) {
-  const int32_t held =
-      user.temporary_stats().GetReason(CharacterTemporaryStat::kBeastMode);
+  const int32_t held = user.buffs().temporary_stats().GetReason(
+      CharacterTemporaryStat::kBeastMode);
   if (held != 0) {
-    user.ResetTemporaryStat(held);
+    user.buffs().ResetTemporaryStat(held);
   }
   if (mode == BeastTamerMode::kNone) {
     return;
@@ -183,9 +185,9 @@ void SetBeastTamerMode(user::User& user, const BeastTamerMode mode) {
       stat::TemporaryStatClock::now();
   stat::TemporaryStatEntry entry = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kBeastMode, std::to_underlying(mode), *skill,
-      std::max(user.GetLearnedSkill(skill_id).level, 1), now);
+      std::max(user.skills().GetLearnedSkill(skill_id).level, 1), now);
   HoldUntilToggledOff(entry, now);
-  user.SetTemporaryStat(std::span(&entry, 1));
+  user.buffs().SetTemporaryStat(std::span(&entry, 1));
 }
 
 LONEMS_SKILL_HANDLER(SkillId::kBeastTamerJrModeCancel) {
@@ -253,7 +255,7 @@ LONEMS_JOB_SKILL_GATE(JobScope::Predicate(&job::IsBeastTamerJob)) {
   if (skill_id == 0) {
     return std::nullopt;
   }
-  const stat::TemporaryStats& temporary = user.temporary_stats();
+  const stat::TemporaryStats& temporary = user.buffs().temporary_stats();
   const BeastTamerMode mode = GetBeastTamerMode(temporary);
   if (!IsUsableInMode(mode, skill_id)) {
     return "not usable in the animal mode";
@@ -264,8 +266,9 @@ LONEMS_JOB_SKILL_GATE(JobScope::Predicate(&job::IsBeastTamerJob)) {
     return "needs the Hawk's Fly";
   }
   if (skill_id == SkillIdValue(SkillId::kBeastTamer4MeowGoldCard) &&
-      user.IsSkillCoolingDown(SkillIdValue(SkillId::kBeastTamer4MeowCard),
-                              std::chrono::steady_clock::now())) {
+      user.skills().IsSkillCoolingDown(
+          SkillIdValue(SkillId::kBeastTamer4MeowCard),
+          std::chrono::steady_clock::now())) {
     return "Meow Card is cooling down";
   }
   return std::nullopt;

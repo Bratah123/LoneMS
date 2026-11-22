@@ -16,6 +16,8 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned_handler.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "util/time.h"
@@ -87,17 +89,18 @@ LONEMS_SKILL_EVENT(SkillId::kKaiser3SelfRecovery, SkillEvent::kFieldTick) {
   }
   const int32_t id = skill.skill_id();
   const int64_t now = util::NowSteadyMillis();
-  const int64_t last = user.skill_values().Get(id, kSelfRecoveryTickValue);
+  const int64_t last =
+      user.skills().skill_values().Get(id, kSelfRecoveryTickValue);
   if (last > 0 && now - last < interval) {
     return;
   }
-  std::ignore = user.SetSkillValue(id, kSelfRecoveryTickValue, now);
+  std::ignore = user.skills().SetSkillValue(id, kSelfRecoveryTickValue, now);
   if (last == 0) {
     return;
   }
-  const stat::BasicStat& basic = user.basic_stat();
-  user.IncHp(PercentOf(basic.mhp, data.x()));
-  user.IncMp(PercentOf(basic.mmp, data.x()));
+  const stat::BasicStat& basic = user.stat().basic_stat();
+  user.stat().IncHp(PercentOf(basic.mhp, data.x()));
+  user.stat().IncMp(PercentOf(basic.mmp, data.x()));
 }
 
 LONEMS_ATTACK_HANDLER(SkillId::kKaiser3WingBeat1100) {

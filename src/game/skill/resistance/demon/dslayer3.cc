@@ -23,6 +23,8 @@
 #include "game/stat/temporary_stat.h"
 #include "net/client_socket.h"
 #include "net/packets/user/user_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "util/time.h"
@@ -47,9 +49,9 @@ LONEMS_SKILL_EVENT(SkillId::kDSlayer3PossessedAegis,
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
   const int64_t heal =
-      int64_t{user.basic_stat().mhp} * data.y() / util::kPercent;
+      int64_t{user.stat().basic_stat().mhp} * data.y() / util::kPercent;
   if (heal > 0) {
-    user.IncHp(static_cast<int32_t>(heal));
+    user.stat().IncHp(static_cast<int32_t>(heal));
   }
   IncFury(user, data.z());
 }
@@ -61,11 +63,11 @@ LONEMS_SKILL_EVENT(SkillId::kDSlayer3MaxFury, SkillEvent::kFieldTick) {
   }
   const int32_t id = skill.skill_id();
   const int64_t now = util::NowSteadyMillis();
-  const int64_t last = user.skill_values().Get(id, kMaxFuryTickValue);
+  const int64_t last = user.skills().skill_values().Get(id, kMaxFuryTickValue);
   if (last > 0 && now - last < constants::kMaxFuryInterval.count()) {
     return;
   }
-  std::ignore = user.SetSkillValue(id, kMaxFuryTickValue, now);
+  std::ignore = user.skills().SetSkillValue(id, kMaxFuryTickValue, now);
   if (last > 0) {
     IncFury(user, skill.GetLevelData(level).y());
   }
@@ -82,15 +84,15 @@ LONEMS_ATTACK_HANDLER(SkillId::kDSlayer3RavenStorm) {
   if (field == nullptr || user.dead() || !HitAny(result)) {
     return;
   }
-  const int64_t max_hp = user.basic_stat().mhp;
+  const int64_t max_hp = user.stat().basic_stat().mhp;
   const int64_t missing = max_hp - user.character_data().character_stat().hp;
   const auto heal = static_cast<int32_t>(
       std::clamp<int64_t>(max_hp * skill.x() / util::kPercent, 0, missing));
   if (heal <= 0) {
     return;
   }
-  user.IncHp(heal);
-  const int32_t level = user.GetLearnedSkill(request.skill_id).level;
+  user.stat().IncHp(heal);
+  const int32_t level = user.skills().GetLearnedSkill(request.skill_id).level;
   user.socket().SendPacket(net::packets::user::UserEffectLocalSkillAffectedHeal(
       request.skill_id, level, heal));
   field->user_pool().BroadcastCoalesced(

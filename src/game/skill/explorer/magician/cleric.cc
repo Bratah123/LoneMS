@@ -24,6 +24,10 @@
 #include "game/stat/temporary_stat.h"
 #include "net/client_socket.h"
 #include "net/packets/user/user_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/social/user_party.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -41,7 +45,7 @@ using stat::CharacterTemporaryStat;
     const user::User& user, const int32_t reason,
     const CharacterTemporaryStat stat) {
   for (const stat::TemporaryStatEntry& entry :
-       user.temporary_stats().entries()) {
+       user.buffs().temporary_stats().entries()) {
     if (entry.reason == reason && entry.stat == stat) {
       return &entry;
     }
@@ -51,7 +55,7 @@ using stat::CharacterTemporaryStat;
 
 // Advanced Blessing excludes Bless, and GetBlessSkill 0xD04EB0 prefers Bless
 [[nodiscard]] bool HasNoAdvancedBless(const user::User& target) {
-  return !target.temporary_stats().IsSet(
+  return !target.buffs().temporary_stats().IsSet(
       CharacterTemporaryStat::kAdvancedBless);
 }
 
@@ -78,7 +82,7 @@ void SetHealMobDebuff(const user::User& user, const wz::SkillEntry& skill,
   debuff.extra[mob::kAddDamPartyOwnerExtra] =
       static_cast<int32_t>(user.character_id());
   debuff.extra[mob::kAddDamPartyPartyExtra] =
-      static_cast<int32_t>(user.party_members().party_id);
+      static_cast<int32_t>(user.party().party_members().party_id);
   int32_t count = 0;
   for (const uint32_t mob_id : request.target_mobs.list()) {
     if (count >= data.u()) {
@@ -101,7 +105,7 @@ size_t FindPartySkillTargets(const user::User& caster, const int32_t skill_id,
                              const PartySkillRect& rect, const uint8_t bits,
                              const PartySkillTargets out) {
   const field::Field* field = caster.field();
-  const world::party::PartyMembers& party = caster.party_members();
+  const world::party::PartyMembers& party = caster.party().party_members();
   if (field == nullptr || party.party_id == 0 || rect.left >= rect.right ||
       rect.top >= rect.bottom) {
     return 0;
@@ -125,7 +129,7 @@ size_t FindPartySkillTargets(const user::User& caster, const int32_t skill_id,
     }
     user::User* member = field->user_pool().Find(member_id);
     if (member == nullptr || member->dead() ||
-        !member->party_members().FindSlot(caster.character_id()) ||
+        !member->party().party_members().FindSlot(caster.character_id()) ||
         !CanReceivePartySkill(skill_id,
                               member->character_data().character_stat().job)) {
       continue;
@@ -161,7 +165,7 @@ void ShareTemporaryStats(
   }
   for (user::User* target : targets) {
     if (!stats.empty()) {
-      target->SetTemporaryStat(stats);
+      target->buffs().SetTemporaryStat(stats);
     }
     target->socket().SendPacket(
         net::packets::user::UserEffectLocalSkillAffected(skill.skill_id(),
@@ -194,7 +198,7 @@ size_t ApplyPartyBuff(user::User& caster, const wz::SkillEntry& skill,
   }
   const bool caster_takes = accept == nullptr || accept(caster);
   if (caster_takes && own_count != 0) {
-    caster.SetTemporaryStat(std::span(own).first(own_count));
+    caster.buffs().SetTemporaryStat(std::span(own).first(own_count));
     if (applied != nullptr) {
       applied(caster, skill, level);
     }
@@ -236,19 +240,20 @@ size_t ApplyPartyBuff(user::User& caster, const wz::SkillEntry& skill,
 void UpdateBlessedEnsemble(user::User& caster, const size_t members,
                            const int32_t duration_ms) {
   const int32_t ensemble_id = SkillIdValue(SkillId::kClericBlessedEnsemble);
-  const stat::LearnedSkill ensemble = caster.GetLearnedSkill(ensemble_id);
+  const stat::LearnedSkill ensemble =
+      caster.skills().GetLearnedSkill(ensemble_id);
   if (!ensemble.learned()) {
     return;
   }
   if (members == 0 || duration_ms <= 0) {
-    if (caster.temporary_stats().GetReason(
+    if (caster.buffs().temporary_stats().GetReason(
             CharacterTemporaryStat::kBlessEnsenble) == ensemble_id) {
-      caster.ResetTemporaryStat(ensemble_id);
+      caster.buffs().ResetTemporaryStat(ensemble_id);
     }
     return;
   }
-  const stat::LearnedSkill harmony =
-      caster.GetLearnedSkill(SkillIdValue(SkillId::kBishopBlessedHarmony));
+  const stat::LearnedSkill harmony = caster.skills().GetLearnedSkill(
+      SkillIdValue(SkillId::kBishopBlessedHarmony));
   const int64_t per_member =
       harmony.learned() ? harmony.data().x() : ensemble.data().x();
   const stat::TemporaryStatClock::time_point now =
@@ -260,7 +265,7 @@ void UpdateBlessedEnsemble(user::User& caster, const size_t members,
   entry.duration_ms = duration_ms;
   entry.expire = now + std::chrono::milliseconds(duration_ms);
   entry.caster_only = true;
-  caster.SetTemporaryStat(std::span(&entry, 1));
+  caster.buffs().SetTemporaryStat(std::span(&entry, 1));
 }
 
 void UpdateBlessedEnsemble(user::User& caster, const wz::SkillEntry& skill,
@@ -275,21 +280,22 @@ void UpdateBlessedEnsemble(user::User& caster, const wz::SkillEntry& skill,
 
 void GrantAttackPermit(user::User& user, const int32_t skill_id,
                        const std::chrono::steady_clock::time_point now) {
-  std::ignore =
-      user.SetSkillValue(skill_id, kAttackPermitValue, util::SteadyMillis(now));
+  std::ignore = user.skills().SetSkillValue(skill_id, kAttackPermitValue,
+                                            util::SteadyMillis(now));
 }
 
 combat::AttackGate TakeAttackPermit(
     user::User& user, const int32_t skill_id,
     const std::chrono::steady_clock::time_point now,
     const std::chrono::milliseconds window) {
-  const int64_t granted = user.skill_values().Get(skill_id, kAttackPermitValue);
+  const int64_t granted =
+      user.skills().skill_values().Get(skill_id, kAttackPermitValue);
   const int64_t elapsed = util::SteadyMillis(now) - granted;
   if (granted <= 0 || elapsed < 0 || elapsed > window.count()) {
     return {.result = combat::AttackGateResult::kRefuse,
             .reason = "no accepted CP 229 of the skill just before"};
   }
-  user.ClearSkillValues(skill_id);
+  user.skills().ClearSkillValues(skill_id);
   return {.result = combat::AttackGateResult::kAllowFree, .reason = {}};
 }
 
@@ -306,10 +312,10 @@ LONEMS_SKILL_EVENT(SkillId::kClericHeal, SkillEvent::kFieldTick) {
              .window = kHeavensDoorBlessWindow}};
   const int64_t now_ms = util::SteadyMillis(std::chrono::steady_clock::now());
   for (const Permit& permit : kPermits) {
-    const int64_t granted =
-        user.skill_values().Get(SkillIdValue(permit.skill), kAttackPermitValue);
+    const int64_t granted = user.skills().skill_values().Get(
+        SkillIdValue(permit.skill), kAttackPermitValue);
     if (granted > 0 && now_ms - granted > permit.window.count()) {
-      user.ClearSkillValues(SkillIdValue(permit.skill));
+      user.skills().ClearSkillValues(SkillIdValue(permit.skill));
     }
   }
 }
@@ -317,9 +323,9 @@ LONEMS_SKILL_EVENT(SkillId::kClericHeal, SkillEvent::kFieldTick) {
 // CUserLocal::DoActiveSkill_Heal 0x1534EE0: CP 229 heals, then CP 107 hits
 LONEMS_SKILL_HANDLER(SkillId::kClericHeal) {
   const wz::SkillLevelData data = skill.GetLevelData(level);
-  user.ApplyPartyHeal(skill, level,
-                      request.affected_member_bits.value_or(kNoPartyMemberBits),
-                      data.hp());
+  user.skills().ApplyPartyHeal(
+      skill, level, request.affected_member_bits.value_or(kNoPartyMemberBits),
+      data.hp());
   GrantAttackPermit(user, skill.skill_id(), std::chrono::steady_clock::now());
   SetHealMobDebuff(user, skill, data, request);
 }
@@ -358,9 +364,9 @@ LONEMS_SKILL_HANDLER(SkillId::kClericBless) {
 
 void HealPercentOfMax(user::User& user, const int64_t percent) {
   const int64_t amount =
-      int64_t{user.basic_stat().mhp} * percent / util::kPercent;
+      int64_t{user.stat().basic_stat().mhp} * percent / util::kPercent;
   if (amount > 0 && !user.dead()) {
-    user.IncHp(util::ClampToInt32(amount));
+    user.stat().IncHp(util::ClampToInt32(amount));
   }
 }
 

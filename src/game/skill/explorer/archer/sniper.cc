@@ -18,6 +18,7 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned_handler.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "wz/skill_info.h"
@@ -54,9 +55,9 @@ LONEMS_SKILL_EVENT(SkillId::kSniperAggressiveResistance,
     return;
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
-  const int64_t pool =
-      std::min(SumAttackDamage(*result) * data.y() / util::kPercent32,
-               int64_t{user.basic_stat().mhp} * data.z() / util::kPercent32);
+  const int64_t pool = std::min(
+      SumAttackDamage(*result) * data.y() / util::kPercent32,
+      int64_t{user.stat().basic_stat().mhp} * data.z() / util::kPercent32);
   if (pool <= 0) {
     return;
   }

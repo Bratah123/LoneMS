@@ -24,6 +24,10 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "net/packets/user/user_packet.h"
+#include "user/combat/user_combat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -51,15 +55,15 @@ constexpr size_t kChainsOfHellMaxTargets = 1;
 bool TriggerShadowMeld(user::User& user, const wz::SkillEntry& skill,
                        const int32_t level) {
   const int64_t now_millis = util::NowSteadyMillis();
-  const int64_t last =
-      user.skill_values().Get(skill.skill_id(), kShadowMeldTriggerValue);
+  const int64_t last = user.skills().skill_values().Get(
+      skill.skill_id(), kShadowMeldTriggerValue);
   if (level <= 0 || user.dead() ||
       (last != 0 &&
        now_millis - last < constants::kShadowMeldCooldown.count())) {
     return false;
   }
-  std::ignore =
-      user.SetSkillValue(skill.skill_id(), kShadowMeldTriggerValue, now_millis);
+  std::ignore = user.skills().SetSkillValue(
+      skill.skill_id(), kShadowMeldTriggerValue, now_millis);
   static constexpr std::array<SkillStat, 1> kRows = {{
       {CharacterTemporaryStat::kIndiePAD, wz::SkillField::kIndiePad},
   }};
@@ -78,12 +82,13 @@ LONEMS_SKILL_EVENT(SkillId::kDual4AdvancedDarkSight,
   const field::Field* field = user.field();
   if (level <= 0 || field == nullptr || attack.result == nullptr ||
       IsDarkSightKeepExempt(attack.skill_id) ||
-      user.temporary_stats().GetReason(CharacterTemporaryStat::kDarkSight) !=
+      user.buffs().temporary_stats().GetReason(
+          CharacterTemporaryStat::kDarkSight) !=
           SkillIdValue(SkillId::kRogueDarkSight) ||
       RollSkillProp(*field, skill.GetLevelData(level).prop())) {
     return;
   }
-  user.ResetTemporaryStat(SkillIdValue(SkillId::kRogueDarkSight));
+  user.buffs().ResetTemporaryStat(SkillIdValue(SkillId::kRogueDarkSight));
 }
 
 // Its text: x percent of the damage dealt on prop, at most 20% of max HP
@@ -99,11 +104,11 @@ LONEMS_SKILL_EVENT(SkillId::kDual4LifeDrain, SkillEvent::kAttackResolved) {
   if (dealt <= 0 || !RollSkillProp(*field, data.prop())) {
     return;
   }
-  const int64_t cap = int64_t{user.basic_stat().mhp} *
+  const int64_t cap = int64_t{user.stat().basic_stat().mhp} *
                       constants::kLifeDrainMaxHpRate / util::kPercent;
   const int64_t heal = std::min(dealt * data.x() / util::kPercent, cap);
   if (heal > 0) {
-    user.IncHp(static_cast<int32_t>(heal));
+    user.stat().IncHp(static_cast<int32_t>(heal));
   }
 }
 
@@ -149,7 +154,7 @@ LONEMS_SKILL_HANDLER(SkillId::kDual4ChainsOfHell) {
   }
   const std::chrono::steady_clock::time_point now =
       std::chrono::steady_clock::now();
-  user.SetSerialAttack(
+  user.combat().SetSerialAttack(
       combat::SerialAttack{.skill_id = skill.skill_id(),
                            .mob_id = targets.front(),
                            .earliest = now + constants::kSerialAttackMinDelay -
@@ -164,7 +169,7 @@ LONEMS_SKILL_HANDLER(SkillId::kDual4ChainsOfHell) {
       constants::kSerialAttackMinDelay + constants::kChainsOfHellInvincibleTime;
   invincible.duration_ms = static_cast<int32_t>(invincible_time.count());
   invincible.expire = stat_now + invincible_time;
-  user.SetTemporaryStat(std::span(&invincible, 1));
+  user.buffs().SetTemporaryStat(std::span(&invincible, 1));
   if (field::Field* field = user.field(); field != nullptr) {
     field->user_pool().Broadcast(
         net::packets::user::UserEffectRemoteChainsOfHell(
@@ -179,7 +184,8 @@ LONEMS_SKILL_HANDLER(SkillId::kDual4ChainsOfHell) {
 LONEMS_ATTACK_GATE(SkillId::kDual4ChainsOfHell) {
   using combat::AttackGate;
   using combat::AttackGateResult;
-  const std::optional<combat::SerialAttack> serial = user.TakeSerialAttack();
+  const std::optional<combat::SerialAttack> serial =
+      user.combat().TakeSerialAttack();
   if (!serial || serial->skill_id != request.skill_id) {
     return AttackGate{.result = AttackGateResult::kRefuse,
                       .reason = "serial attack with no Chains of Hell cast"};

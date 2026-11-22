@@ -59,6 +59,19 @@
 #include "script/script_engine.h"
 #include "server/channel/channel_server.h"
 #include "server/channel/script_conversation.h"
+#include "user/combat/user_combat.h"
+#include "user/combat/user_skills.h"
+#include "user/companion/user_android.h"
+#include "user/companion/user_familiars.h"
+#include "user/field/user_rune_stone.h"
+#include "user/inventory/user_item_upgrade.h"
+#include "user/inventory/user_trunk.h"
+#include "user/look/user_look.h"
+#include "user/quest/user_quests.h"
+#include "user/script/user_conversation.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_inner_ability.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "user/world_notifier.h"
 #include "util/ascii.h"
@@ -171,7 +184,8 @@ LONEMS_COMMAND(
         "Etc.wz template.");
     return;
   }
-  const std::optional<game::android::Android>& android = user.android();
+  const std::optional<game::android::Android>& android =
+      user.android().placed();
   if (!android) {
     context.Reply("Shown by the rules, but no LP 502 was sent this field.");
     return;
@@ -237,7 +251,7 @@ LONEMS_COMMAND(
         "Usage: !coreaura [roll <grade> [variation] | expire | rank <rank>].");
     return;
   }
-  user.SetCoreAura(changed, true);
+  user.inner_ability().SetCoreAura(changed, true);
   show(changed);
 }
 
@@ -246,7 +260,7 @@ LONEMS_COMMAND("honor", kTester, "<amount>",
   const std::span<const std::string_view> args = context.args();
   const std::optional<int32_t> amount =
       args.size() == 1 ? ParseNumber<int32_t>(args[0]) : std::nullopt;
-  if (!amount || !context.user().IncHonorExp(*amount)) {
+  if (!amount || !context.user().inner_ability().IncHonorExp(*amount)) {
     context.Reply("Usage: !honor <amount>, not 0.");
     return;
   }
@@ -261,7 +275,8 @@ LONEMS_COMMAND("damageskin", kTester, "[skin]",
   const std::span<const std::string_view> args = context.args();
   user::User& user = context.user();
   if (args.empty()) {
-    context.Reply("Damage skin {}, QR 7291 \"{}\".", user.active_damage_skin(),
+    context.Reply("Damage skin {}, QR 7291 \"{}\".",
+                  user.look().active_damage_skin(),
                   user.character_data().GetQuest(user::kDamageSkinQuestId));
     return;
   }
@@ -272,14 +287,14 @@ LONEMS_COMMAND("damageskin", kTester, "[skin]",
     return;
   }
   context.Reply("Damage skin {}: {}.", *skin,
-                user::DamageSkinChangeName(user.SetDamageSkin(*skin)));
+                user::DamageSkinChangeName(user.look().SetDamageSkin(*skin)));
 }
 
 LONEMS_COMMAND("wp", kTester, "<amount>", "Gains (or loses) Zero WP.") {
   const std::span<const std::string_view> args = context.args();
   const std::optional<int32_t> amount =
       args.size() == 1 ? ParseNumber<int32_t>(args[0]) : std::nullopt;
-  if (!amount || !context.user().IncWp(*amount)) {
+  if (!amount || !context.user().stat().IncWp(*amount)) {
     context.Reply("Usage: !wp <amount>, keeping WP at 0 or more.");
     return;
   }
@@ -302,7 +317,7 @@ LONEMS_COMMAND("ability", kTester, "<pos> <skill> <level> <grade> | clear",
   user::User& user = context.user();
   const std::span<const std::string_view> args = context.args();
   if (args.size() == 1 && args[0] == "clear") {
-    user.ClearCharacterPotentialLines();
+    user.inner_ability().ClearCharacterPotentialLines();
     context.Reply("Inner abilities cleared.");
     return;
   }
@@ -315,10 +330,10 @@ LONEMS_COMMAND("ability", kTester, "<pos> <skill> <level> <grade> | clear",
   const std::optional<uint8_t> grade =
       args.size() == 4 ? ParseNumber<uint8_t>(args[3]) : std::nullopt;
   if (!pos || !skill || !level || !grade ||
-      !user.SetCharacterPotentialLine({.pos = *pos,
-                                       .skill_id = *skill,
-                                       .skill_level = *level,
-                                       .grade = *grade})) {
+      !user.inner_ability().SetCharacterPotentialLine({.pos = *pos,
+                                                       .skill_id = *skill,
+                                                       .skill_level = *level,
+                                                       .grade = *grade})) {
     context.Reply(
         "Usage: !ability <pos 1-3, no gap> <70000000-70000062> <level> "
         "<grade 0-3> | clear");
@@ -330,8 +345,8 @@ LONEMS_COMMAND("ability", kTester, "<pos> <skill> <level> <grade> | clear",
 
 LONEMS_COMMAND("resetcooltimes", kTester, "",
                "Ends every skill cooltime you have running.") {
-  const size_t count =
-      context.user().ResetSkillCooltimes(std::chrono::steady_clock::now(), 0);
+  const size_t count = context.user().skills().ResetSkillCooltimes(
+      std::chrono::steady_clock::now(), 0);
   context.Reply("Ended {} skill cooltimes.", count);
 }
 
@@ -339,7 +354,7 @@ LONEMS_COMMAND("familiars", kTester, "",
                "Lists your familiars, with fatigue after the heal.") {
   user::User& user = context.user();
   const std::optional<game::familiar::Familiar>& summoned =
-      user.summoned_familiar();
+      user.familiars().summoned_familiar();
   context.Reply("{} familiars, summoned {}.",
                 user.character_data().records().familiars.size(),
                 summoned ? summoned->familiar_id : 0);
@@ -347,8 +362,9 @@ LONEMS_COMMAND("familiars", kTester, "",
   for (size_t index = 0; index < count; ++index) {
     const uint32_t id =
         user.character_data().records().familiars[index].familiar_id;
-    user.RefreshFamiliarFatigue(id);
-    const game::character::FamiliarRecord* record = user.FindFamiliarRecord(id);
+    user.familiars().RefreshFamiliarFatigue(id);
+    const game::character::FamiliarRecord* record =
+        user.familiars().FindFamiliarRecord(id);
     context.Reply("{} '{}' orbs {} fatigue {} expires {}", id,
                   record->name.view(), record->vitality, record->fatigue,
                   record->date_expire);
@@ -357,15 +373,16 @@ LONEMS_COMMAND("familiars", kTester, "",
 
 LONEMS_COMMAND("trunk", kTester, "", "Shows your open trunk's state.") {
   const user::User& user = context.user();
-  const world::trunk::Trunk* trunk = user.trunk();
+  const world::trunk::Trunk* trunk = user.trunk().contents();
   if (trunk == nullptr) {
     context.Reply("No trunk is loaded. Open one at a storage NPC.");
     return;
   }
-  context.Reply("Trunk: {} items, {} mesos, {} slots, open {}, dirty {}, {}",
-                trunk->item_count(), trunk->money(), trunk->slot_count(),
-                user.trunk_open(), user.trunk_dirty(),
-                user.trunk_move_in_flight() ? "move in flight" : "no move");
+  context.Reply(
+      "Trunk: {} items, {} mesos, {} slots, open {}, dirty {}, {}",
+      trunk->item_count(), trunk->money(), trunk->slot_count(),
+      user.trunk().trunk_open(), user.trunk().trunk_dirty(),
+      user.trunk().trunk_move_in_flight() ? "move in flight" : "no move");
 }
 
 LONEMS_COMMAND("flame", kTester, "<equip position>",
@@ -443,14 +460,15 @@ LONEMS_COMMAND("stats", kTester, "[name]",
   }
   const game::character::CharacterStat& stat =
       target->character_data().character_stat();
-  const game::stat::BasicStat& basic = target->basic_stat();
-  const game::stat::SecondaryStat& secondary = target->secondary_stat();
-  const game::stat::PassiveSkillData& psd = target->passive_skill_data();
+  const game::stat::BasicStat& basic = target->stat().basic_stat();
+  const game::stat::SecondaryStat& secondary = target->stat().secondary_stat();
+  const game::stat::PassiveSkillData& psd = target->stat().passive_skill_data();
   const game::field::Field* field = target->field();
   const game::stat::StatWindow window = game::stat::MakeStatWindow(
-      target->character_data(), basic, secondary, psd, target->forced_stat(),
-      target->temporary_stats(),
-      game::skill::GetDragonFury(target->client_calc_damage_values().applied()),
+      target->character_data(), basic, secondary, psd,
+      target->stat().forced_stat(), target->buffs().temporary_stats(),
+      game::skill::GetDragonFury(
+          target->combat().client_calc_damage_values().applied()),
       field != nullptr ? &field->field_template() : nullptr);
   context.Reply("{} level {} job {} fame {}", stat.character_name, basic.level,
                 basic.job, basic.pop);
@@ -470,10 +488,11 @@ LONEMS_COMMAND("stats", kTester, "[name]",
   } else {
     context.Reply("Damage: none (no weapon type)");
   }
-  context.Reply("Critical rate {}%", game::combat::GetCriticalProb(
-                                         target->character_data(), secondary,
-                                         psd, target->temporary_stats(),
-                                         target->additional_item_effect()));
+  context.Reply(
+      "Critical rate {}%",
+      game::combat::GetCriticalProb(target->character_data(), secondary, psd,
+                                    target->buffs().temporary_stats(),
+                                    target->stat().additional_item_effect()));
   context.Reply(
       "Traits: ambition {} insight {} willpower {} diligence {} "
       "empathy {} charm {}",
@@ -494,7 +513,8 @@ LONEMS_COMMAND("skillevents", kTester, "[name]",
       return;
     }
   }
-  const game::skill::SkillEventSubscriptions& events = target->skill_events();
+  const game::skill::SkillEventSubscriptions& events =
+      target->skills().skill_events();
   context.Reply(ReplyStyle::kTitle, "{}: {} skill event hooks",
                 target->character_data().character_stat().character_name,
                 events.size());
@@ -509,11 +529,11 @@ LONEMS_COMMAND("skillevents", kTester, "[name]",
     }
   }
   std::string values;
-  target->skill_values().ForEachSkill([&](const int32_t skill_id) {
+  target->skills().skill_values().ForEachSkill([&](const int32_t skill_id) {
     values += std::format(" {}={}/{}/{}", skill_id,
-                          target->skill_values().Get(skill_id, 0),
-                          target->skill_values().Get(skill_id, 1),
-                          target->skill_values().Get(skill_id, 2));
+                          target->skills().skill_values().Get(skill_id, 0),
+                          target->skills().skill_values().Get(skill_id, 1),
+                          target->skills().skill_values().Get(skill_id, 2));
   });
   if (!values.empty()) {
     context.Reply(ReplyStyle::kNote, "Values:{}", values);
@@ -611,7 +631,7 @@ LONEMS_COMMAND("zeroweapon", kTester, "<tier 0-7>",
   const std::span<const std::string_view> args = context.args();
   const std::optional<int32_t> tier =
       args.size() == 1 ? ParseNumber<int32_t>(args[0]) : std::nullopt;
-  if (!tier || !context.user().SetZeroWeaponTier(*tier)) {
+  if (!tier || !context.user().item_upgrade().SetZeroWeaponTier(*tier)) {
     context.Reply(
         "Usage: !zeroweapon <tier 0-7>, as a Zero with -10 / -11 free or Zero "
         "weapons.");
@@ -635,7 +655,7 @@ LONEMS_COMMAND("rune", kTester, "[info | spawn [0-3] | clear | reset]",
   const uint32_t holder_id = held == nullptr ? 0 : held->character_id;
   const auto end_prompt = [&] {
     if (user::User* holder = field->user_pool().Find(holder_id)) {
-      holder->OnRuneStonePromptExpired(now);
+      holder->rune_stone().OnRuneStonePromptExpired(now);
     }
   };
   if (args.empty() || (args.size() == 1 && args[0] == "info")) {
@@ -657,12 +677,12 @@ LONEMS_COMMAND("rune", kTester, "[info | spawn [0-3] | clear | reset]",
     }
     context.Reply("Your wait: {} s.",
                   std::chrono::duration_cast<std::chrono::seconds>(
-                      user.GetRuneStoneWait(now))
+                      user.rune_stone().GetRuneStoneWait(now))
                       .count());
     return;
   }
   if (args[0] == "reset" && args.size() == 1) {
-    user.ResetRuneStoneWait();
+    user.rune_stone().ResetRuneStoneWait();
     context.Reply("Rune cooldown cleared.");
     return;
   }
@@ -745,7 +765,7 @@ LONEMS_COMMAND("bossentry", kTester, "[info | reset [group]]",
     return;
   }
   if (args[0] == "reset" && args.size() == 1) {
-    user.ClearTimedRecords(game::constants::kBossEntryRecordPrefix);
+    user.quests().ClearTimedRecords(game::constants::kBossEntryRecordPrefix);
     context.Reply("Every boss entry cleared.");
     return;
   }
@@ -758,7 +778,8 @@ LONEMS_COMMAND("bossentry", kTester, "[info | reset [group]]",
       context.Reply("No such boss entry group. !bossentry info lists them.");
       return;
     }
-    if (!user.SetTimedRecord(group->record_key, group->period, 0, now)) {
+    if (!user.quests().SetTimedRecord(group->record_key, group->period, 0,
+                                      now)) {
       context.Reply("Could not clear {}.", group->name);
       return;
     }
@@ -801,7 +822,7 @@ LONEMS_COMMAND("timedrecord", kTester,
                     game::constants::kMaxTimedRecordKeyLength);
       return;
     }
-    user.ClearTimedRecords(prefix);
+    user.quests().ClearTimedRecords(prefix);
     context.Reply(prefix.empty() ? "Every timed record cleared."
                                  : "Timed records under that prefix cleared.");
     return;
@@ -820,7 +841,7 @@ LONEMS_COMMAND("timedrecord", kTester,
         kMaxTimedRecordCommandValue);
     return;
   }
-  if (!user.SetTimedRecord(args[1], *period, *value, now)) {
+  if (!user.quests().SetTimedRecord(args[1], *period, *value, now)) {
     context.Reply("Could not set {}.", args[1]);
     return;
   }
@@ -1093,7 +1114,7 @@ void OzRank(const CommandContext& context,
             const std::span<const std::string_view> args) {
   user::User& user = context.user();
   if (args.size() == 1) {
-    if (!user.OpenUI(game::constants::kUIOpenTowerRank)) {
+    if (!user.conversation().OpenUI(game::constants::kUIOpenTowerRank)) {
       context.Reply("The rank window did not open.");
     }
     return;

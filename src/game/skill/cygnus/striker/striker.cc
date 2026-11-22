@@ -17,6 +17,8 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "util/time.h"
@@ -29,7 +31,7 @@ namespace {
 using stat::CharacterTemporaryStat;
 
 [[nodiscard]] stat::LearnedSkill GetLightningElemental(const user::User& user) {
-  return user.GetLearnedSkill(
+  return user.skills().GetLearnedSkill(
       SkillIdValue(SkillId::kStrikerLightningElemental));
 }
 
@@ -37,15 +39,15 @@ using stat::CharacterTemporaryStat;
 [[nodiscard]] int32_t GetIgnoreDefPerLightningStack(
     const user::User& user, const stat::LearnedSkill& elemental) {
   const stat::LearnedSkill bolt =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kStriker4PrimalBolt));
+      user.skills().GetLearnedSkill(SkillIdValue(SkillId::kStriker4PrimalBolt));
   return IsPrimalBoltActive(user) && bolt.learned() ? bolt.data().x()
                                                     : elemental.data().x();
 }
 
 [[nodiscard]] const stat::TemporaryStatEntry* FindLightningStack(
     const user::User& user) {
-  const stat::TemporaryStatEntry* held =
-      user.temporary_stats().Get(CharacterTemporaryStat::kIgnoreTargetDEF);
+  const stat::TemporaryStatEntry* held = user.buffs().temporary_stats().Get(
+      CharacterTemporaryStat::kIgnoreTargetDEF);
   return held != nullptr &&
                  held->reason ==
                      SkillIdValue(SkillId::kStrikerLightningElemental)
@@ -58,7 +60,8 @@ template <typename Read>
                                               const Read read) {
   int32_t total = 0;
   for (const SkillId id : kLightningStackSkills) {
-    const stat::LearnedSkill learned = user.GetLearnedSkill(SkillIdValue(id));
+    const stat::LearnedSkill learned =
+        user.skills().GetLearnedSkill(SkillIdValue(id));
     if (learned.learned()) {
       total += read(learned.data());
     }
@@ -69,7 +72,7 @@ template <typename Read>
 }  // namespace
 
 bool IsPrimalBoltActive(const user::User& user) {
-  return user.temporary_stats().GetValue(
+  return user.buffs().temporary_stats().GetValue(
              CharacterTemporaryStat::kStrikerHyperElectric) != 0;
 }
 
@@ -104,7 +107,7 @@ void SetLightningStacks(user::User& user, const int32_t stacks) {
                                          util::kMillisPerSecond32);
   stack.expire = now + std::chrono::milliseconds(stack.duration_ms);
   stack.extra[kLightningStackCountExtra] = stacks;
-  user.SetTemporaryStat(std::span(&stack, 1));
+  user.buffs().SetTemporaryStat(std::span(&stack, 1));
 }
 
 void ResendLightningStacks(user::User& user) {
@@ -117,14 +120,15 @@ void ResendLightningStacks(user::User& user) {
   stack.value = stack.extra[kLightningStackCountExtra] *
                 GetIgnoreDefPerLightningStack(user, elemental);
   if (stack.value != held->value) {
-    user.SetTemporaryStat(std::span(&stack, 1));
+    user.buffs().SetTemporaryStat(std::span(&stack, 1));
   }
 }
 
 int32_t SpendLightningStacks(user::User& user) {
   const int32_t stacks = GetLightningStacks(user);
   if (stacks > 0) {
-    user.ResetTemporaryStatByStat(CharacterTemporaryStat::kIgnoreTargetDEF);
+    user.buffs().ResetTemporaryStatByStat(
+        CharacterTemporaryStat::kIgnoreTargetDEF);
   }
   return stacks;
 }
@@ -167,7 +171,7 @@ void SpendLightningStacksIntoDamage(user::User& user,
       .start = now,
       .extra =
           stat::GetResetTemporaryStatExtra(CharacterTemporaryStat::kIndieDamR)};
-  user.SetTemporaryStat(std::span(&damage, 1));
+  user.buffs().SetTemporaryStat(std::span(&damage, 1));
 }
 
 // UpdateRepeatSkillEffect 0x146123F draws it while r is 15001022 and n is set
@@ -193,7 +197,7 @@ LONEMS_SKILL_EVENT(SkillId::kStrikerLightningElemental,
       user.dead() || attack.result->target_list().empty() ||
       std::ranges::contains(kNoLightningStackSkills,
                             static_cast<SkillId>(attack.skill_id)) ||
-      user.temporary_stats().GetReason(
+      user.buffs().temporary_stats().GetReason(
           CharacterTemporaryStat::kCygnusElementSkill) != skill.skill_id() ||
       !RollSkillProp(*field, GetLightningStackProp(user))) {
     return;

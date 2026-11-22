@@ -12,6 +12,8 @@
 #include "net/packets/user/user_packet.h"
 #include "server/channel/channel_server.h"
 #include "user/character_save.h"
+#include "user/inventory/user_inventory.h"
+#include "user/migration/user_save.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -22,13 +24,13 @@ void DropAfterSave(ChannelServer& server, user::User& user,
                    const int32_t meso) {
   const game::field::Field* field = user.field();
   if (field == nullptr) {
-    user.ReturnFailedDrop(item, meso);
+    user.inventory().ReturnFailedDrop(item, meso);
     return;
   }
   const auto now = std::chrono::steady_clock::now();
   user::SaveCharacter(
       server.database(), server.game_context().get_executor(),
-      user.SnapshotCharacterData(now),
+      user.save().SnapshotCharacterData(now),
       [&server, weak = user.weak_from_this(), key = field->key(),
        position = user.position(), character_id = user.character_id(),
        item = std::move(item), meso](const bool committed) mutable {
@@ -36,7 +38,7 @@ void DropAfterSave(ChannelServer& server, user::User& user,
           bool returned = false;
           net::RunForClient(server.name(), weak, [&](user::User& dropper) {
             if (!dropper.socket().handler_closed()) {
-              dropper.ReturnFailedDrop(item, meso);
+              dropper.inventory().ReturnFailedDrop(item, meso);
               returned = true;
             }
           });
@@ -62,21 +64,23 @@ void DropCashItem(ChannelServer& server, user::User& user,
                   const int64_t sn, const int32_t count) {
   using net::packets::user::ChatLogType;
   using net::packets::user::UserChatMsg;
-  if (user.save_in_flight()) {
+  if (user.save().save_in_flight()) {
     user.socket().SendPacket(
         UserChatMsg(ChatLogType::kSystem,
                     "Please try again when your character finishes saving."));
     return;
   }
-  const auto plan = user.PlanCashItemDrop(item_id, position, sn, count);
+  const auto plan =
+      user.inventory().PlanCashItemDrop(item_id, position, sn, count);
   if (!plan) {
     user.socket().SendPacket(UserChatMsg(ChatLogType::kSystem, plan.error()));
     return;
   }
   // A logout or migration during the save must carry the still-owned item
   user.MarkDirty();
-  const uint64_t edit_seq = user.BeginSave();
-  auto snapshot = user.SnapshotCharacterData(std::chrono::steady_clock::now());
+  const uint64_t edit_seq = user.save().BeginSave();
+  auto snapshot =
+      user.save().SnapshotCharacterData(std::chrono::steady_clock::now());
   const auto& remove = plan->operations().front();
   snapshot.character->mutable_inventory(remove.tab).Remove(remove.position);
   const uint64_t save_seq = snapshot.save_seq;
@@ -92,20 +96,20 @@ void DropCashItem(ChannelServer& server, user::User& user,
             dropper.mutable_account().ForgetCashCharges(charges);
           }
           if (!dropper.in_field() || dropper.socket().handler_closed()) {
-            dropper.FinishSave(edit_seq, false);
+            dropper.save().FinishSave(edit_seq, false);
             return;
           }
-          const auto current =
-              dropper.PlanCashItemDrop(item_id, position, sn, count);
+          const auto current = dropper.inventory().PlanCashItemDrop(
+              item_id, position, sn, count);
           const bool latest = dropper.character_data().save_seq() == save_seq;
           const bool publish = committed && current && latest &&
                                dropper.field_key() == field_key &&
                                dropper.field()->key() == key;
-          dropper.FinishSave(edit_seq, publish);
+          dropper.save().FinishSave(edit_seq, publish);
           if (!publish) {
             if (latest) {
               user::SaveCharacter(server.database(),
-                                  dropper.SnapshotCharacterData(
+                                  dropper.save().SnapshotCharacterData(
                                       std::chrono::steady_clock::now()));
             }
             dropper.socket().SendPacket(
@@ -119,7 +123,7 @@ void DropCashItem(ChannelServer& server, user::User& user,
                           .inventory(op.tab)
                           .Find(op.position)
                           ->item;
-          dropper.ApplyInventoryChange(*current, false);
+          dropper.inventory().ApplyInventoryChange(*current, false);
           dropper.field()->DropFromCharacter(
               std::move(item), 0, dropper.character_id(), dropper.position().x,
               dropper.position().y, std::chrono::steady_clock::now(), sn);

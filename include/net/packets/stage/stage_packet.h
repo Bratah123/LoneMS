@@ -10,7 +10,7 @@
 #include "game/character/character_data.h"
 #include "game/field/field_state.h"
 #include "net/packet.h"
-#include "user/user.h"
+#include "user/user_fwd.h"
 
 namespace lonems::net::packets::stage {
 

@@ -16,6 +16,9 @@
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
 #include "game/summoned/summoned_handler.h"
+#include "user/combat/user_skills.h"
+#include "user/companion/user_summoned.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/rng.h"
@@ -37,8 +40,8 @@ constexpr size_t kBlockedCrewValue = 0;
 // DoActiveSkill_Summon 0x153E1EC removed the old crew, its text picks two
 LONEMS_SUMMONED_CAST(SkillId::kValkyrieAllAboard15) {
   for (const SkillId crew : kAllAboardCrew) {
-    std::ignore = user.RemoveSummoned(SkillIdValue(crew),
-                                      summoned::SummonedLeaveType::kDefault);
+    std::ignore = user.summoned().RemoveSummoned(
+        SkillIdValue(crew), summoned::SummonedLeaveType::kDefault);
   }
   std::array<int32_t, kAllAboardCrew.size()> pool{};
   for (size_t i = 0; i < kAllAboardCrew.size(); ++i) {
@@ -60,8 +63,8 @@ LONEMS_SUMMONED_CAST(SkillId::kValkyrieAllAboard15) {
 
 // Runs after the cast made the crew: a fresh crew may block again
 LONEMS_SKILL_HANDLER(SkillId::kValkyrieAllAboard15) {
-  std::ignore =
-      user.SetSkillValue(skill.skill_id(), kBlockedCrewValue, int64_t{0});
+  std::ignore = user.skills().SetSkillValue(skill.skill_id(), kBlockedCrewValue,
+                                            int64_t{0});
   RebuildSpiritLink(user);
 }
 
@@ -70,14 +73,14 @@ LONEMS_SKILL_EVENT(SkillId::kValkyrieAllAboard15,
                    SkillEvent::kDiseaseIncoming) {
   const int32_t live = GetLiveCrewBits(user);
   const auto blocked = static_cast<int32_t>(
-      user.skill_values().Get(skill.skill_id(), kBlockedCrewValue));
+      user.skills().skill_values().Get(skill.skill_id(), kBlockedCrewValue));
   const int32_t ready = live & ~blocked;
   if (ready == 0) {
     return;
   }
   const int32_t blocker = ready & -ready;
-  std::ignore = user.SetSkillValue(skill.skill_id(), kBlockedCrewValue,
-                                   int64_t{blocked | blocker});
+  std::ignore = user.skills().SetSkillValue(skill.skill_id(), kBlockedCrewValue,
+                                            int64_t{blocked | blocker});
   event.disease_incoming.prevented = true;
   util::LogDebug("[Skill] {} crew bit {} blocked mob skill {} level {}",
                  user.character_id(), blocker,
@@ -87,8 +90,8 @@ LONEMS_SKILL_EVENT(SkillId::kValkyrieAllAboard15,
 
 // 5210016-18 are never learned, so no removal hook of theirs ever runs
 LONEMS_SKILL_EVENT(SkillId::kValkyrieAllAboard15, SkillEvent::kFieldTick) {
-  const int32_t link =
-      user.temporary_stats().GetValue(CharacterTemporaryStat::kSpiritLink);
+  const int32_t link = user.buffs().temporary_stats().GetValue(
+      CharacterTemporaryStat::kSpiritLink);
   if (link != 0 && link != GetLiveCrewBits(user)) {
     RebuildSpiritLink(user);
   }

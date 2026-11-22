@@ -3,6 +3,7 @@
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
+#include "user/combat/user_combat.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -18,7 +19,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserUpgradeTombEffect) {
                   client.character_id());
     return;
   }
-  client.OnUpgradeTombEffectRequest(item_id, x, y);
+  client.combat().OnUpgradeTombEffectRequest(item_id, x, y);
 }
 
 }  // namespace lonems::server

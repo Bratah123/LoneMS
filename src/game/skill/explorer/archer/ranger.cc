@@ -18,6 +18,8 @@
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned_handler.h"
 #include "net/packets/user/user_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -55,15 +57,15 @@ LONEMS_SKILL_EVENT(SkillId::kRangerFocusedFury, SkillEvent::kAttackResolved) {
                            [](const combat::AttackTargetResult& target) {
                              return target.damage > 0;
                            }) ||
-      user.IsSkillCoolingDown(skill.skill_id(),
-                              std::chrono::steady_clock::now())) {
+      user.skills().IsSkillCoolingDown(skill.skill_id(),
+                                       std::chrono::steady_clock::now())) {
     return;
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
   if (data.x() <= 0) {
     return;
   }
-  const stat::TemporaryStatEntry* held = user.temporary_stats().Get(
+  const stat::TemporaryStatEntry* held = user.buffs().temporary_stats().Get(
       CharacterTemporaryStat::kBowMasterConcentration);
   const int32_t stacks =
       held != nullptr && held->reason == skill.skill_id() ? held->value : 0;
@@ -72,7 +74,7 @@ LONEMS_SKILL_EVENT(SkillId::kRangerFocusedFury, SkillEvent::kAttackResolved) {
       CharacterTemporaryStat::kBowMasterConcentration, raised, skill, level,
       stat::TemporaryStatClock::now());
   next.caster_only = true;
-  user.SetTemporaryStat(std::span(&next, 1));
+  user.buffs().SetTemporaryStat(std::span(&next, 1));
   // DecodeForRemote skips the stat, so the field sees each stack as a cast
   if (raised > stacks && user.field() != nullptr) {
     user.field()->user_pool().BroadcastCoalesced(
@@ -85,14 +87,15 @@ LONEMS_SKILL_EVENT(SkillId::kRangerFocusedFury, SkillEvent::kAttackResolved) {
 
 // Its text: resisting a status ends the stacks and starts the cooltime
 LONEMS_SKILL_EVENT(SkillId::kRangerFocusedFury, SkillEvent::kDiseaseResisted) {
-  if (level <= 0 || user.temporary_stats().GetReason(
+  if (level <= 0 || user.buffs().temporary_stats().GetReason(
                         CharacterTemporaryStat::kBowMasterConcentration) !=
                         skill.skill_id()) {
     return;
   }
-  user.ResetTemporaryStat(skill.skill_id());
-  user.SetSkillCooltime(skill.skill_id(), skill.GetLevelData(level).cooltime(),
-                        std::chrono::steady_clock::now());
+  user.buffs().ResetTemporaryStat(skill.skill_id());
+  user.skills().SetSkillCooltime(skill.skill_id(),
+                                 skill.GetLevelData(level).cooltime(),
+                                 std::chrono::steady_clock::now());
   util::LogDebug("[Skill] {} Focused Fury ended by resisting mob skill {}",
                  user.character_id(), event.disease_resisted.mob_skill_id);
 }

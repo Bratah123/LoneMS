@@ -13,6 +13,8 @@
 #include "game/job/job_remote_view.h"
 #include "game/skill/skill_id.h"
 #include "net/packets/dragon/dragon_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/companion/user_companion.h"
 #include "user/user.h"
 #include "wz/field_info.h"
 
@@ -45,7 +47,7 @@ constexpr std::array<DragonGlideStage, 3> kDragonGlideStages = {{
 
 [[nodiscard]] int32_t GetDragonGlideVehicle(const user::User& user) {
   for (const DragonGlideStage& stage : kDragonGlideStages) {
-    if (user.GetLearnedSkill(SkillIdValue(stage.skill)).learned()) {
+    if (user.skills().GetLearnedSkill(SkillIdValue(stage.skill)).learned()) {
       return stage.vehicle_id;
     }
   }
@@ -54,8 +56,8 @@ constexpr std::array<DragonGlideStage, 3> kDragonGlideStages = {{
 
 // Keeps a dragon already out, so a job change keeps its last CP 512 spot
 void PlaceDragon(user::User& user) {
-  if (HasDragon(user) && !user.companion()) {
-    user.PlaceCompanion(constants::kMirNpcTemplateId);
+  if (HasDragon(user) && !user.companion().placed()) {
+    user.companion().PlaceCompanion(constants::kMirNpcTemplateId);
   }
 }
 
@@ -81,7 +83,8 @@ std::optional<std::string_view> CheckDragonGlide(
     const user::User& user, const constants::DragonGlideMode mode,
     const int32_t vehicle_id) {
   const field::Field* field = user.field();
-  if (field == nullptr || !user.companion() || !job::IsEvanJob(JobOf(user))) {
+  if (field == nullptr || !user.companion().placed() ||
+      !job::IsEvanJob(JobOf(user))) {
     return "no dragon out";
   }
   const bool gliding = user.remote_state().evan_dragon_glide_riding != 0;
@@ -122,7 +125,8 @@ LONEMS_JOB_EVENT(JobScope::Predicate(&job::IsEvanJob), JobEvent::kJobChanged) {
 }
 
 LONEMS_JOB_REMOTE_VIEW(JobScope::Predicate(&job::IsEvanJob)) {
-  const std::optional<companion::Companion>& dragon = owner.companion();
+  const std::optional<companion::Companion>& dragon =
+      owner.companion().placed();
   const int32_t job_id = JobOf(owner);
   if (view != job::RemoteView::kEnter || !dragon || GetDragonIdx(job_id) < 0) {
     return;

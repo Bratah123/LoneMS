@@ -29,6 +29,11 @@
 #include "game/summoned/summoned_handler.h"
 #include "net/client_socket.h"
 #include "net/packets/summoned/summoned_packet.h"
+#include "user/combat/user_combat.h"
+#include "user/combat/user_skills.h"
+#include "user/companion/user_summoned.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -82,12 +87,13 @@ constexpr int16_t kViralSlimeSplitSpreadX = 30;
   }
   const wz::FieldTemplate& map = field->field_template();
   const combat::MaxDamageArgs args = combat::MakeMaxDamageArgs(
-      user.character_data(), user.passive_skill_data(), user.secondary_stat(),
-      map.field_id(), map.field_type(),
-      GetDragonFury(user.client_calc_damage_values().applied()));
+      user.character_data(), user.stat().passive_skill_data(),
+      user.stat().secondary_stat(), map.field_id(), map.field_type(),
+      GetDragonFury(user.combat().client_calc_damage_values().applied()));
   const combat::DamageRange range = combat::GetMaxDamage(
-      user.character_data(), user.basic_stat(), user.secondary_stat(),
-      user.passive_skill_data(), user.temporary_stats(), args);
+      user.character_data(), user.stat().basic_stat(),
+      user.stat().secondary_stat(), user.stat().passive_skill_data(),
+      user.buffs().temporary_stats(), args);
   return (int64_t{range.min} + range.max) / 2;
 }
 
@@ -156,7 +162,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kMageFirePoisonPoisonMist) {
   }
   const std::optional<field::AffectedAreaRect> rect =
       field::MakeSkillRect(skill, point, request.left);
-  const int32_t level = user.GetLearnedSkill(request.skill_id).level;
+  const int32_t level = user.skills().GetLearnedSkill(request.skill_id).level;
   if (!rect || level <= 0) {
     util::LogWarn("[Skill] {} Poison Mist level {} made no mist",
                   user.character_id(), level);
@@ -195,7 +201,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kMageFirePoisonPoisonMist) {
       ++damaged;
     }
   }
-  std::ignore = user.SetSkillValue(
+  std::ignore = user.skills().SetSkillValue(
       request.skill_id, kPoisonMistLineDamageValue,
       damaged > 0 ? line_sum / damaged : EstimateMistLineDamage(user, level));
 }
@@ -206,8 +212,8 @@ LONEMS_AFFECTED_AREA_TICK(SkillId::kMageFirePoisonPoisonMist) {
   if (owner == nullptr || owner->dead()) {
     return;
   }
-  const int64_t stored =
-      owner->skill_values().Get(area.skill_id, kPoisonMistLineDamageValue);
+  const int64_t stored = owner->skills().skill_values().Get(
+      area.skill_id, kPoisonMistLineDamageValue);
   const int64_t line =
       stored > 0 ? stored : EstimateMistLineDamage(*owner, area.level);
   const SkillBurn burn = MakePoisonMistBurn(*owner, area.level);
@@ -289,8 +295,8 @@ LONEMS_SUMMONED_ATTACK_HANDLER(SkillId::kMageFirePoisonViralSlime,
   field->user_pool().Broadcast(
       net::packets::summoned::SummonedAttackDone(summoned, true, stuck_mob),
       nullptr);
-  std::ignore =
-      user.StickSummoned(summoned.id(), kViralSlimeStuckType, stuck_mob);
+  std::ignore = user.summoned().StickSummoned(summoned.id(),
+                                              kViralSlimeStuckType, stuck_mob);
   InfectMob(user, *field, skill, stuck_mob);
 }
 
@@ -318,8 +324,8 @@ LONEMS_SKILL_EVENT(SkillId::kMageFirePoisonViralSlime, SkillEvent::kFieldTick) {
   }
   for (const summoned::Summoned& slime :
        std::span(orphans).first(orphan_count)) {
-    if (!user.RemoveSummonedById(slime.id(),
-                                 summoned::SummonedLeaveType::kDefault)) {
+    if (!user.summoned().RemoveSummonedById(
+            slime.id(), summoned::SummonedLeaveType::kDefault)) {
       continue;
     }
     const int32_t cap =
@@ -335,7 +341,7 @@ LONEMS_SKILL_EVENT(SkillId::kMageFirePoisonViralSlime, SkillEvent::kFieldTick) {
       const bool left = split % 2 == 0;
       const int32_t x = slime.x() + (left ? -kViralSlimeSplitSpreadX
                                           : kViralSlimeSplitSpreadX);
-      std::ignore = user.AddSummoned(
+      std::ignore = user.summoned().AddSummoned(
           skill, slime.skill_level(),
           summoned::SummonedPosition{.x = util::ClampToInt16(x),
                                      .y = slime.y(),

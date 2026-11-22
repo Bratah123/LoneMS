@@ -202,6 +202,9 @@ enum class SkillUpError : uint8_t {
 
 [[nodiscard]] std::string_view SkillUpErrorName(SkillUpError error);
 
+// OnChangeSkillRecordResult 0x16FF570 removes a record below level 0
+inline constexpr int32_t kRemovedSkillRecordLevel = -1;
+
 struct SkillUpPlan {
   character::SkillRecord record;
   // True when the beginner skill points pay, not the stored SP

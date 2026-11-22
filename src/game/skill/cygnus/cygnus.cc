@@ -10,6 +10,7 @@
 #include "game/job/job_event.h"
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/skill_id.h"
+#include "user/combat/user_skills.h"
 #include "user/user.h"
 #include "wz/skill_info.h"
 
@@ -36,8 +37,8 @@ void TeachMissingSkill(user::User& user, const SkillId id) {
       user.character_data().GetSkillRecord(SkillIdValue(id)) != nullptr) {
     return;
   }
-  std::ignore =
-      user.TeachSkill(SkillIdValue(id), entry->max_level(), std::nullopt);
+  std::ignore = user.skills().TeachSkill(SkillIdValue(id), entry->max_level(),
+                                         std::nullopt);
 }
 
 }  // namespace

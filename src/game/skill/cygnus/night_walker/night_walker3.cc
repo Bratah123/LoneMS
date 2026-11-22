@@ -26,6 +26,11 @@
 #include "game/summoned/summoned.h"
 #include "game/summoned/summoned_handler.h"
 #include "net/packets/user/user_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/companion/user_summoned.h"
+#include "user/inventory/user_inventory.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -54,7 +59,7 @@ constexpr int32_t kDarkServant =
     SkillIdValue(SkillId::kNightWalker3DarkServant);
 
 [[nodiscard]] bool OwnsShadowIllusionClone(const user::User& user) {
-  return user.FindSummoned(
+  return user.summoned().FindSummoned(
              SkillIdValue(SkillId::kNightWalker4ShadowIllusion1055)) != nullptr;
 }
 
@@ -62,8 +67,8 @@ void HealMaxHpPercent(user::User& user, const int32_t percent) {
   if (percent <= 0 || user.dead()) {
     return;
   }
-  user.IncHp(static_cast<int32_t>(int64_t{user.basic_stat().mhp} * percent /
-                                  util::kPercent));
+  user.stat().IncHp(static_cast<int32_t>(int64_t{user.stat().basic_stat().mhp} *
+                                         percent / util::kPercent));
 }
 
 }  // namespace
@@ -87,16 +92,16 @@ LONEMS_SKILL_BUFF(SkillId::kNightWalker3DarkServant,
 // is_cancelable_buff_skill 0xC79D20: a CP 230 ends the clone too
 LONEMS_SKILL_EVENT(SkillId::kNightWalker3DarkServant,
                    SkillEvent::kTemporaryStatEnded) {
-  std::ignore =
-      user.RemoveSummoned(kDarkServant, summoned::SummonedLeaveType::kDefault);
+  std::ignore = user.summoned().RemoveSummoned(
+      kDarkServant, summoned::SummonedLeaveType::kDefault);
 }
 
 LONEMS_SKILL_EVENT(SkillId::kNightWalker3DarkServant,
                    SkillEvent::kSummonedRemoved) {
-  if (user.FindSummoned(kDarkServant) == nullptr &&
-      user.temporary_stats().GetReason(
+  if (user.summoned().FindSummoned(kDarkServant) == nullptr &&
+      user.buffs().temporary_stats().GetReason(
           CharacterTemporaryStat::kShadowServant) == kDarkServant) {
-    user.ResetTemporaryStat(kDarkServant);
+    user.buffs().ResetTemporaryStat(kDarkServant);
   }
 }
 
@@ -129,18 +134,18 @@ LONEMS_SKILL_HANDLER(SkillId::kNightWalker3SpiritProjection) {
         user.character_id(), item_id, data.bullet_consume());
     return;
   }
-  user.ApplyInventoryChange(*change, false);
+  user.inventory().ApplyInventoryChange(*change, false);
   const stat::TemporaryStatEntry stars =
       MakeSkillTemporaryStat(CharacterTemporaryStat::kNoBulletConsume,
                              item_id - constants::kShadowStarsItemBase, skill,
                              level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&stars, 1));
+  user.buffs().SetTemporaryStat(std::span(&stars, 1));
 }
 
 // UpdateSelfStatChange 0x1496990 arms it every 500 ms until r is set
 LONEMS_SKILL_USE_GATE(SkillId::kNightWalker3DarknessAscending) {
-  if (user.temporary_stats().GetReason(CharacterTemporaryStat::kReviveOnce) ==
-      skill.skill_id()) {
+  if (user.buffs().temporary_stats().GetReason(
+          CharacterTemporaryStat::kReviveOnce) == skill.skill_id()) {
     return std::string_view("Darkness Ascending is armed already");
   }
   return std::nullopt;
@@ -157,22 +162,23 @@ LONEMS_SKILL_HANDLER(SkillId::kNightWalker3DarknessAscending) {
                              kAscensionReviveArmed, skill, level, now);
   HoldUntilToggledOff(revive, now);
   revive.caster_only = true;
-  user.SetTemporaryStat(std::span(&revive, 1));
+  user.buffs().SetTemporaryStat(std::span(&revive, 1));
 }
 
 // Its text: at 0 HP, recover x% per subTime s, w% more per bat used
 LONEMS_SKILL_EVENT(SkillId::kNightWalker3DarknessAscending, SkillEvent::kHit) {
   if (!event.hit.lethal || event.hit.prevented || level <= 0 ||
-      user.temporary_stats().GetReason(CharacterTemporaryStat::kReviveOnce) !=
-          skill.skill_id()) {
+      user.buffs().temporary_stats().GetReason(
+          CharacterTemporaryStat::kReviveOnce) != skill.skill_id()) {
     return;
   }
   event.hit.prevented = true;
   const wz::SkillLevelData data = skill.GetLevelData(level);
-  user.ResetTemporaryStat(skill.skill_id());
-  user.IncHp(kAscensionReviveHp - user.character_data().character_stat().hp);
-  user.SetSkillCooltime(skill.skill_id(), data.cooltime(),
-                        std::chrono::steady_clock::now());
+  user.buffs().ResetTemporaryStat(skill.skill_id());
+  user.stat().IncHp(kAscensionReviveHp -
+                    user.character_data().character_stat().hp);
+  user.skills().SetSkillCooltime(skill.skill_id(), data.cooltime(),
+                                 std::chrono::steady_clock::now());
   const int32_t window_ms = data.sub_time() * util::kMillisPerSecond32;
   const stat::TemporaryStatClock::time_point now =
       stat::TemporaryStatClock::now();
@@ -186,8 +192,8 @@ LONEMS_SKILL_EVENT(SkillId::kNightWalker3DarknessAscending, SkillEvent::kHit) {
   guard.duration_ms = window_ms + kAscensionEndInvincibleMs;
   guard.expire = now + std::chrono::milliseconds(guard.duration_ms);
   const std::array entries = {ascension, guard};
-  user.ClearSkillValues(skill.skill_id());
-  user.SetTemporaryStat(entries);
+  user.skills().ClearSkillValues(skill.skill_id());
+  user.buffs().SetTemporaryStat(entries);
   user.socket().SendPacket(net::packets::user::UserEffectLocalSkillPreLoopEnd(
       skill.skill_id(), window_ms));
   if (field::Field* field = user.field()) {
@@ -211,14 +217,15 @@ LONEMS_SKILL_EVENT(SkillId::kNightWalker3DarknessAscending,
     return;
   }
   HealMaxHpPercent(user, skill.GetLevelData(level).x());
-  user.ClearSkillValues(skill.skill_id());
+  user.skills().ClearSkillValues(skill.skill_id());
 }
 
 // TryDoingRecoveryByAscension 0x1497620 offers the first bat every n ms
 LONEMS_SUMMONED_SKILL_HANDLER(SkillId::kNightWalkerShadowBat,
                               SkillId::kNightWalker3DarknessAscending) {
   const stat::TemporaryStatEntry* ascension =
-      user.temporary_stats().Get(CharacterTemporaryStat::kDarknessAscension);
+      user.buffs().temporary_stats().Get(
+          CharacterTemporaryStat::kDarknessAscension);
   if (ascension == nullptr || ascension->reason != skill.skill_id() ||
       level <= 0) {
     util::LogWarn("[Skill] {} ascension bat {} refused: no recovery runs",
@@ -226,10 +233,10 @@ LONEMS_SUMMONED_SKILL_HANDLER(SkillId::kNightWalkerShadowBat,
     return false;
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
-  const int64_t used =
-      user.skill_values().Get(skill.skill_id(), kAscensionBatsUsedValue);
-  const int64_t last =
-      user.skill_values().Get(skill.skill_id(), kAscensionLastBatValue);
+  const int64_t used = user.skills().skill_values().Get(
+      skill.skill_id(), kAscensionBatsUsedValue);
+  const int64_t last = user.skills().skill_values().Get(skill.skill_id(),
+                                                        kAscensionLastBatValue);
   const int64_t now_ms = util::NowSteadyMillis();
   if (used >= data.y() ||
       (last != 0 &&
@@ -238,14 +245,14 @@ LONEMS_SUMMONED_SKILL_HANDLER(SkillId::kNightWalkerShadowBat,
                   user.character_id(), summoned.id(), used, now_ms - last);
     return false;
   }
-  if (!user.RemoveSummonedById(summoned.id(),
-                               summoned::SummonedLeaveType::kNoAct)) {
+  if (!user.summoned().RemoveSummonedById(
+          summoned.id(), summoned::SummonedLeaveType::kNoAct)) {
     return false;
   }
-  std::ignore =
-      user.SetSkillValue(skill.skill_id(), kAscensionBatsUsedValue, used + 1);
-  std::ignore =
-      user.SetSkillValue(skill.skill_id(), kAscensionLastBatValue, now_ms);
+  std::ignore = user.skills().SetSkillValue(skill.skill_id(),
+                                            kAscensionBatsUsedValue, used + 1);
+  std::ignore = user.skills().SetSkillValue(skill.skill_id(),
+                                            kAscensionLastBatValue, now_ms);
   HealMaxHpPercent(user, data.w());
   return true;
 }

@@ -23,6 +23,9 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/secondary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -54,15 +57,16 @@ constexpr std::string_view kNotFullyCharged = "energy not fully charged";
 // EnergyCharged is NoExpire. LP 551 goes out only when the full state flips
 void SetGauge(user::User& user, const int32_t charge_skill,
               const int32_t energy, const bool full) {
-  const bool was_full = user.temporary_stats().viper_energy_charge() != 0;
+  const bool was_full =
+      user.buffs().temporary_stats().viper_energy_charge() != 0;
   stat::TemporaryStatEntry gauge = stat::MakeTwoStateTemporaryStat(
       CharacterTemporaryStat::kEnergyCharged, energy, charge_skill, 0,
       stat::TemporaryStatClock::now());
   gauge.extra[stat::kEnergyChargedFullExtra] = full ? 1 : 0;
   if (full != was_full) {
-    user.SetTemporaryStat(std::span(&gauge, 1));
+    user.buffs().SetTemporaryStat(std::span(&gauge, 1));
   } else {
-    user.SetTemporaryStatLocal(std::span(&gauge, 1));
+    user.buffs().SetTemporaryStatLocal(std::span(&gauge, 1));
   }
 }
 
@@ -94,9 +98,10 @@ void GainEnergy(user::User& user, const wz::SkillEntry& skill,
       attack.request == nullptr || attack.ex_jablin) {
     return;
   }
-  if (user.skill_values().Get(skill.skill_id(), kEnergyDrainedValue) != 0) {
-    std::ignore =
-        user.SetSkillValue(skill.skill_id(), kEnergyDrainedValue, int64_t{0});
+  if (user.skills().skill_values().Get(skill.skill_id(), kEnergyDrainedValue) !=
+      0) {
+    std::ignore = user.skills().SetSkillValue(skill.skill_id(),
+                                              kEnergyDrainedValue, int64_t{0});
     return;
   }
   const bool hit =
@@ -104,7 +109,7 @@ void GainEnergy(user::User& user, const wz::SkillEntry& skill,
                           [](const combat::AttackTargetResult& target) {
                             return target.damage > 0;
                           });
-  if (!hit || IsEnergyFull(user.temporary_stats())) {
+  if (!hit || IsEnergyFull(user.buffs().temporary_stats())) {
     return;
   }
   int32_t amount = skill.GetLevelData(level).x();
@@ -118,15 +123,15 @@ void GainEnergy(user::User& user, const wz::SkillEntry& skill,
 // The gauge pays forceCon, and at 0 nViperEnergyCharge goes back to 0
 void DrainEnergy(user::User& user, const wz::SkillEntry& skill,
                  const int32_t level, const SkillEventData& event) {
-  const stat::TemporaryStats& temporary = user.temporary_stats();
+  const stat::TemporaryStats& temporary = user.buffs().temporary_stats();
   if (event.skill_cost_paid.force <= 0 ||
       !IsChargeHookFor(user, skill, level) ||
       temporary.viper_energy_charge() == 0) {
     return;
   }
   if (event.skill_cost_paid.attack) {
-    std::ignore =
-        user.SetSkillValue(skill.skill_id(), kEnergyDrainedValue, int64_t{1});
+    std::ignore = user.skills().SetSkillValue(skill.skill_id(),
+                                              kEnergyDrainedValue, int64_t{1});
   }
   const int32_t energy =
       std::max(temporary.GetValue(CharacterTemporaryStat::kEnergyCharged) -
@@ -138,18 +143,18 @@ void DrainEnergy(user::User& user, const wz::SkillEntry& skill,
 
 // Reset 0x446A3A also clears nViperEnergyCharge, so the full state goes too
 void ResetGaugeOffViperJob(user::User& user) {
-  const stat::TemporaryStats& temporary = user.temporary_stats();
+  const stat::TemporaryStats& temporary = user.buffs().temporary_stats();
   if (job::IsViperJob(user.character_data().character_stat().job) ||
       !temporary.IsSet(CharacterTemporaryStat::kEnergyCharged)) {
     return;
   }
-  user.ResetTemporaryStat(
+  user.buffs().ResetTemporaryStat(
       temporary.GetReason(CharacterTemporaryStat::kEnergyCharged));
 }
 
 // The client's own test before a full-charge skill (0x1539F50, 0x153A93D)
 combat::AttackGate GateFullCharge(const user::User& user) {
-  if (IsEnergyFull(user.temporary_stats())) {
+  if (IsEnergyFull(user.buffs().temporary_stats())) {
     return {};
   }
   return {.result = combat::AttackGateResult::kRefuse,
@@ -169,8 +174,8 @@ bool IsEnergyFull(const stat::TemporaryStats& temporary) {
 
 void AddEnergy(user::User& user, const int32_t amount) {
   const int32_t charge_skill = GetViperChargeSkill(user);
-  const stat::LearnedSkill charge = user.GetLearnedSkill(charge_skill);
-  const stat::TemporaryStats& temporary = user.temporary_stats();
+  const stat::LearnedSkill charge = user.skills().GetLearnedSkill(charge_skill);
+  const stat::TemporaryStats& temporary = user.buffs().temporary_stats();
   if (!charge.learned() || amount <= 0 ||
       temporary.viper_energy_charge() != 0) {
     return;
@@ -229,7 +234,7 @@ LONEMS_SKILL_EVENT(SkillId::kViperUltraCharge, SkillEvent::kStatChanged) {
 
 // 0x1540A48 throws Energy Vortex only at full charge
 LONEMS_SKILL_USE_GATE(SkillId::kInfighterEnergyVortex) {
-  if (!IsEnergyFull(user.temporary_stats())) {
+  if (!IsEnergyFull(user.buffs().temporary_stats())) {
     return kNotFullyCharged;
   }
   return std::nullopt;
@@ -274,26 +279,26 @@ LONEMS_SKILL_EVENT(SkillId::kInfighterPerseverance, SkillEvent::kFieldTick) {
     return;
   }
   const int64_t now_ms = util::NowSteadyMillis();
-  if (now_ms <
-      user.skill_values().Get(skill.skill_id(), kPerseveranceReadyValue)) {
+  if (now_ms < user.skills().skill_values().Get(skill.skill_id(),
+                                                kPerseveranceReadyValue)) {
     return;
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
-  std::ignore = user.SetSkillValue(
+  std::ignore = user.skills().SetSkillValue(
       skill.skill_id(), kPerseveranceReadyValue,
       now_ms + (int64_t{std::max(data.w(), 1)} * util::kMillisPerSecond));
   const character::CharacterStat& stat = user.character_data().character_stat();
   const int32_t hp =
-      std::min(user.basic_stat().mhp * data.x() / util::kPercent32,
-               user.basic_stat().mhp - stat.hp);
+      std::min(user.stat().basic_stat().mhp * data.x() / util::kPercent32,
+               user.stat().basic_stat().mhp - stat.hp);
   if (hp > 0) {
-    user.IncHp(hp);
+    user.stat().IncHp(hp);
   }
   const int32_t mp =
-      std::min(user.basic_stat().mmp * data.x() / util::kPercent32,
-               user.basic_stat().mmp - stat.mp);
+      std::min(user.stat().basic_stat().mmp * data.x() / util::kPercent32,
+               user.stat().basic_stat().mmp - stat.mp);
   if (mp > 0) {
-    user.IncMp(mp);
+    user.stat().IncMp(mp);
   }
 }
 

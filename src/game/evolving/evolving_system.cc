@@ -19,6 +19,36 @@
 #include "game/item/item.h"
 #include "game/quest/quest_act.h"
 #include "net/packets/wvs_context/evolving_packet.h"
+#include "user/anti_macro/user_anti_macro.h"
+#include "user/combat/user_combat.h"
+#include "user/combat/user_force_atom.h"
+#include "user/combat/user_skills.h"
+#include "user/companion/user_android.h"
+#include "user/companion/user_companion.h"
+#include "user/companion/user_familiars.h"
+#include "user/companion/user_pets.h"
+#include "user/companion/user_summoned.h"
+#include "user/field/user_rune_stone.h"
+#include "user/inventory/user_evolving.h"
+#include "user/inventory/user_inventory.h"
+#include "user/inventory/user_item_upgrade.h"
+#include "user/inventory/user_item_use.h"
+#include "user/inventory/user_monster_book.h"
+#include "user/inventory/user_shop.h"
+#include "user/inventory/user_trunk.h"
+#include "user/look/user_look.h"
+#include "user/migration/user_migration.h"
+#include "user/migration/user_save.h"
+#include "user/profession/user_profession.h"
+#include "user/quest/user_quests.h"
+#include "user/script/user_conversation.h"
+#include "user/social/user_friends.h"
+#include "user/social/user_guild.h"
+#include "user/social/user_mini_room.h"
+#include "user/social/user_party.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_inner_ability.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -499,61 +529,61 @@ void SendCoreChanges(User& user, const es::CoreInventoryPlan& plan) {
 
 }  // namespace
 
-int32_t User::CoreCount(const int32_t id) const {
-  return es::CoreCount(character_data().records().cores, id);
+int32_t UserEvolving::CoreCount(const int32_t id) const {
+  return es::CoreCount(user_.character_data().records().cores, id);
 }
 
-bool User::HasCircuitCore(const int32_t id) const {
+bool UserEvolving::HasCircuitCore(const int32_t id) const {
   return es::IsCoreItem(id) &&
-         std::ranges::contains(es::GetCircuit(character_data()), id);
+         std::ranges::contains(es::GetCircuit(user_.character_data()), id);
 }
 
-bool User::CanGainCore(const int32_t id, const int32_t count) const {
+bool UserEvolving::CanGainCore(const int32_t id, const int32_t count) const {
   es::CoreInventoryPlan plan{
-      .inventory = es::ReadInventory(character_data().records().cores)};
+      .inventory = es::ReadInventory(user_.character_data().records().cores)};
   return es::PlanCoreGain(plan, wz::CoreInfo::Get().Find(id), count);
 }
 
-bool User::GainCore(const int32_t id, const int32_t count) {
+bool UserEvolving::GainCore(const int32_t id, const int32_t count) {
   const auto* spec = wz::CoreInfo::Get().Find(id);
-  auto& records = mutable_character_data().mutable_records().cores;
+  auto& records = user_.mutable_character_data().mutable_records().cores;
   es::CoreInventoryPlan plan{.inventory = es::ReadInventory(records)};
   if (!es::PlanCoreGain(plan, spec, count)) {
-    socket().SendPacket(core_packet::CoreInvenOperationMessage(
+    user_.socket().SendPacket(core_packet::CoreInvenOperationMessage(
         spec != nullptr && count > 0 ? CoreMessage::kAddCoreFailInvenIsFull
                                      : CoreMessage::kAddCoreFailUnknown));
     return false;
   }
   plan.Apply(records);
-  SendCoreChanges(*this, plan);
-  socket().SendPacket(core_packet::CoreInvenOperationMessage(
+  SendCoreChanges(user_, plan);
+  user_.socket().SendPacket(core_packet::CoreInvenOperationMessage(
       CoreMessage::kAddCoreSuccess, id, count));
   return true;
 }
 
-bool User::RemoveCore(const int32_t id, const int32_t count) {
-  auto& records = mutable_character_data().mutable_records().cores;
+bool UserEvolving::RemoveCore(const int32_t id, const int32_t count) {
+  auto& records = user_.mutable_character_data().mutable_records().cores;
   es::CoreInventoryPlan plan{.inventory = es::ReadInventory(records)};
   if (!es::PlanCoreRemoval(plan, id, count)) {
-    socket().SendPacket(core_packet::CoreInvenOperationMessage(
+    user_.socket().SendPacket(core_packet::CoreInvenOperationMessage(
         CoreMessage::kRemoveCoreFailNotEnoughItem));
     return false;
   }
   plan.Apply(records);
   es::RemoveUnownedCircuitCore(records, id);
-  SendCoreChanges(*this, plan);
-  socket().SendPacket(core_packet::CoreInvenOperationMessage(
+  SendCoreChanges(user_, plan);
+  user_.socket().SendPacket(core_packet::CoreInvenOperationMessage(
       CoreMessage::kRemoveCoreSuccess, id, count));
   return true;
 }
 
-bool User::ConsumeCircuitCores(const es::Circuit& circuit) {
-  auto& records = mutable_character_data().mutable_records().cores;
+bool UserEvolving::ConsumeCircuitCores(const es::Circuit& circuit) {
+  auto& records = user_.mutable_character_data().mutable_records().cores;
   es::CoreInventoryPlan plan{.inventory = es::ReadInventory(records)};
   es::Circuit consumed{};
   size_t used = 0;
-  if (circuit != es::GetCircuit(character_data()) ||
-      !es::CheckCircuitCoreValid(character_data(), circuit)) {
+  if (circuit != es::GetCircuit(user_.character_data()) ||
+      !es::CheckCircuitCoreValid(user_.character_data(), circuit)) {
     return false;
   }
   for (const int32_t id : circuit) {
@@ -570,44 +600,46 @@ bool User::ConsumeCircuitCores(const es::Circuit& circuit) {
     for (const int32_t id : std::span(consumed).first(used)) {
       es::RemoveUnownedCircuitCore(records, id);
     }
-    SendCoreChanges(*this, plan);
+    SendCoreChanges(user_, plan);
     for (const int32_t id : std::span(consumed).first(used)) {
-      socket().SendPacket(core_packet::CoreInvenOperationMessage(
+      user_.socket().SendPacket(core_packet::CoreInvenOperationMessage(
           CoreMessage::kRemoveCoreSuccess, id, 1));
     }
   }
   return true;
 }
 
-void User::MoveCore(const es::CoreSlot src, const es::CoreSlot dst) {
-  const bool moved =
-      in_field() && !dead() && es::Move(mutable_character_data(), src, dst);
+void UserEvolving::MoveCore(const es::CoreSlot src, const es::CoreSlot dst) {
+  const bool moved = user_.in_field() && !user_.dead() &&
+                     es::Move(user_.mutable_character_data(), src, dst);
   if (moved) {
-    MarkDirty();
+    user_.MarkDirty();
   }
-  socket().SendPacket(core_packet::ChangeSlotPositionResult(moved, src, dst));
-  util::LogInfo("[Evolving] {} core move {}:{} to {}:{} {}", character_id(),
-                std::to_underlying(src.type), src.pos,
+  user_.socket().SendPacket(
+      core_packet::ChangeSlotPositionResult(moved, src, dst));
+  util::LogInfo("[Evolving] {} core move {}:{} to {}:{} {}",
+                user_.character_id(), std::to_underlying(src.type), src.pos,
                 std::to_underlying(dst.type), dst.pos,
                 moved ? "applied" : "refused");
 }
 
-void User::SortCores() {
-  auto& records = mutable_character_data().mutable_records().cores;
-  if (in_field() && !dead()) {
+void UserEvolving::SortCores() {
+  auto& records = user_.mutable_character_data().mutable_records().cores;
+  if (user_.in_field() && !user_.dead()) {
     es::Sort(records);
-    MarkDirty();
+    user_.MarkDirty();
   }
-  socket().SendPacket(core_packet::InvenSortResult(records));
-  util::LogInfo("[Evolving] {} core sort {}", character_id(),
-                in_field() && !dead() ? "applied" : "refused");
+  user_.socket().SendPacket(core_packet::InvenSortResult(records));
+  util::LogInfo("[Evolving] {} core sort {}", user_.character_id(),
+                user_.in_field() && !user_.dead() ? "applied" : "refused");
 }
 
-void User::ThrowCore(const es::CoreSlot src, const uint32_t count) {
-  auto& records = mutable_character_data().mutable_records().cores;
+void UserEvolving::ThrowCore(const es::CoreSlot src, const uint32_t count) {
+  auto& records = user_.mutable_character_data().mutable_records().cores;
   uint32_t thrown = 0;
-  if (in_field() && !dead() && src.type == es::SlotType::kInventory &&
-      es::SlotInRange(src) && count > 0) {
+  if (user_.in_field() && !user_.dead() &&
+      src.type == es::SlotType::kInventory && es::SlotInRange(src) &&
+      count > 0) {
     const auto from = es::FindSlot(records, src);
     if (from != records.end() && es::IsCoreItem(from->core_id) &&
         from->left_count > 0 && std::cmp_less_equal(count, from->left_count)) {
@@ -618,12 +650,15 @@ void User::ThrowCore(const es::CoreSlot src, const uint32_t count) {
         records.erase(from);
         es::RemoveUnownedCircuitCore(records, id);
       }
-      MarkDirty();
+      user_.MarkDirty();
     }
   }
-  socket().SendPacket(core_packet::ThrowCoreResult(src, thrown));
-  util::LogInfo("[Evolving] {} core throw slot {} count {} {}", character_id(),
-                src.pos, count, thrown != 0 ? "applied" : "refused");
+  user_.socket().SendPacket(core_packet::ThrowCoreResult(src, thrown));
+  util::LogInfo("[Evolving] {} core throw slot {} count {} {}",
+                user_.character_id(), src.pos, count,
+                thrown != 0 ? "applied" : "refused");
 }
+
+UserEvolving::UserEvolving(User& user) : user_(user) {}
 
 }  // namespace lonems::user

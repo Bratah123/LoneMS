@@ -27,6 +27,7 @@
 #include "net/packet.h"
 #include "net/packets/field/field_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
+#include "user/script/user_conversation.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -391,7 +392,7 @@ const char* Field::CheckFlowingPickUp(const user::User& user, const Drop& drop,
     return "the drop belongs to another character";
   }
   // RunItemScript starts nothing while a conversation is open
-  if (const auto& conversation = user.conversation();
+  if (const auto& conversation = user.conversation().handle();
       conversation && channel_->script_engine != nullptr &&
       channel_->script_engine->IsOpen(*conversation)) {
     return "a script conversation is open";

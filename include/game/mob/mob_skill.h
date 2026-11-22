@@ -192,6 +192,14 @@ using MagnetStats = std::array<stat::TemporaryStatEntry, kMagnetStatCount>;
 [[nodiscard]] bool IsMobDiseaseActive(const stat::TemporaryStats& temporary,
                                       stat::CharacterTemporaryStat stat,
                                       MobStatClock::time_point now);
+[[nodiscard]] bool HoldsMobSkillDisease(const stat::TemporaryStats& temporary,
+                                        stat::CharacterTemporaryStat stat,
+                                        MobSkillId skill,
+                                        MobStatClock::time_point now);
+[[nodiscard]] bool IsMobSkillMorphed(const stat::TemporaryStats& temporary,
+                                     MobStatClock::time_point now);
+[[nodiscard]] bool IsInMobDarkTornado(const stat::TemporaryStats& temporary,
+                                      MobStatClock::time_point now);
 // Whether a level data's prop lands, kDefaultMobSkillProp when it has none
 [[nodiscard]] bool RollMobSkillProp(const wz::MobSkillLevelData& data,
                                     util::Rng* rng);

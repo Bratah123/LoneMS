@@ -6,6 +6,8 @@
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -30,7 +32,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserMove) {
     return;
   }
   field->OnUserMove(client, raw_path, path);
-  client.OnMovePathRelayed(path);
+  client.skills().OnMovePathRelayed(path);
 }
 
 // CStage::OnSetField 0xCF7E87 sends it empty for a Demon Avenger
@@ -40,7 +42,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kRequestSetHpBaseDamage) {
                   packet.remaining());
     return;
   }
-  client.OnRequestSetHpBaseDamage();
+  client.stat().OnRequestSetHpBaseDamage();
 }
 
 }  // namespace lonems::server

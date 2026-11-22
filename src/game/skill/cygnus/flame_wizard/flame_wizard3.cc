@@ -19,6 +19,9 @@
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
 #include "game/summoned/summoned_handler.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -73,16 +76,16 @@ LONEMS_SKILL_BUFF(SkillId::kFlameWizard3PhoenixRun1023,
 // Its text: a KO revives with y% of max HP, untouchable for x s
 LONEMS_SKILL_EVENT(SkillId::kFlameWizard3PhoenixRun1023, SkillEvent::kHit) {
   if (!event.hit.lethal || event.hit.prevented || level <= 0 ||
-      user.temporary_stats().GetReason(CharacterTemporaryStat::kReviveOnce) !=
-          skill.skill_id()) {
+      user.buffs().temporary_stats().GetReason(
+          CharacterTemporaryStat::kReviveOnce) != skill.skill_id()) {
     return;
   }
   event.hit.prevented = true;
   const wz::SkillLevelData data = skill.GetLevelData(level);
-  user.ResetTemporaryStat(skill.skill_id());
+  user.buffs().ResetTemporaryStat(skill.skill_id());
   const auto hp = static_cast<int32_t>(std::max<int64_t>(
-      int64_t{user.basic_stat().mhp} * data.y() / util::kPercent, 1));
-  user.IncHp(hp - user.character_data().character_stat().hp);
+      int64_t{user.stat().basic_stat().mhp} * data.y() / util::kPercent, 1));
+  user.stat().IncHp(hp - user.character_data().character_stat().hp);
   const stat::TemporaryStatClock::time_point now =
       stat::TemporaryStatClock::now();
   stat::TemporaryStatEntry guard =
@@ -90,9 +93,9 @@ LONEMS_SKILL_EVENT(SkillId::kFlameWizard3PhoenixRun1023, SkillEvent::kHit) {
                              kNotDamagedActive, skill, level, now);
   guard.duration_ms = data.x() * util::kMillisPerSecond32;
   guard.expire = now + std::chrono::milliseconds(guard.duration_ms);
-  std::ignore = user.SetSkillValue(skill.skill_id(), kPhoenixRunTeleportValue,
-                                   kPhoenixRunTeleportOpen);
-  user.SetTemporaryStat(std::span(&guard, 1));
+  std::ignore = user.skills().SetSkillValue(
+      skill.skill_id(), kPhoenixRunTeleportValue, kPhoenixRunTeleportOpen);
+  user.buffs().SetTemporaryStat(std::span(&guard, 1));
   util::LogInfo("[Skill] {} Phoenix Run saved a lethal hit of {}",
                 user.character_id(), event.hit.damage);
 }
@@ -100,9 +103,9 @@ LONEMS_SKILL_EVENT(SkillId::kFlameWizard3PhoenixRun1023, SkillEvent::kHit) {
 // OnTemporaryStatChanged_FlameWizard 0x1412FD0 casts it on the revive's LP 45
 LONEMS_SKILL_USE_GATE(SkillId::kFlameWizard3PhoenixRun1029) {
   const int32_t phoenix = SkillIdValue(SkillId::kFlameWizard3PhoenixRun1023);
-  if (user.temporary_stats().GetReason(CharacterTemporaryStat::kNotDamaged) !=
-          phoenix ||
-      user.skill_values().Get(phoenix, kPhoenixRunTeleportValue) !=
+  if (user.buffs().temporary_stats().GetReason(
+          CharacterTemporaryStat::kNotDamaged) != phoenix ||
+      user.skills().skill_values().Get(phoenix, kPhoenixRunTeleportValue) !=
           kPhoenixRunTeleportOpen) {
     return std::string_view("no Phoenix Run revive to jump from");
   }
@@ -110,7 +113,8 @@ LONEMS_SKILL_USE_GATE(SkillId::kFlameWizard3PhoenixRun1029) {
 }
 
 LONEMS_SKILL_HANDLER(SkillId::kFlameWizard3PhoenixRun1029) {
-  user.ClearSkillValues(SkillIdValue(SkillId::kFlameWizard3PhoenixRun1023));
+  user.skills().ClearSkillValues(
+      SkillIdValue(SkillId::kFlameWizard3PhoenixRun1023));
 }
 
 }  // namespace lonems::game::skill

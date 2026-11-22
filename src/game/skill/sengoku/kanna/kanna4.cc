@@ -25,6 +25,9 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "net/packets/user/user_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -56,9 +59,9 @@ constexpr int32_t kBlackheartedCurseActive = 1;
 
 void HealPercentOfMaxHp(user::User& user, const int64_t percent) {
   const int64_t amount =
-      int64_t{user.basic_stat().mhp} * percent / util::kPercent32;
+      int64_t{user.stat().basic_stat().mhp} * percent / util::kPercent32;
   if (amount > 0 && !user.dead()) {
-    user.IncHp(util::ClampToInt32(amount));
+    user.stat().IncHp(util::ClampToInt32(amount));
   }
 }
 
@@ -106,27 +109,27 @@ LONEMS_SKILL_EVENT(SkillId::kKanna4MonkeySpirits, SkillEvent::kAttackResolved) {
       event.attack_resolved.skill_id == skill.skill_id()) {
     return;
   }
-  std::ignore =
-      user.SetSkillValue(skill.skill_id(), kMonkeySpiritsDeadlineValue,
-                         util::SteadyMillis(std::chrono::steady_clock::now() +
-                                            kMonkeySpiritsWindow));
-  std::ignore =
-      user.SetSkillValue(skill.skill_id(), kMonkeySpiritsPassesValue, 0);
+  std::ignore = user.skills().SetSkillValue(
+      skill.skill_id(), kMonkeySpiritsDeadlineValue,
+      util::SteadyMillis(std::chrono::steady_clock::now() +
+                         kMonkeySpiritsWindow));
+  std::ignore = user.skills().SetSkillValue(skill.skill_id(),
+                                            kMonkeySpiritsPassesValue, 0);
 }
 
 // Every pass of the jug is free, at most kMaxMonkeySpiritsPasses per call
 LONEMS_ATTACK_GATE(SkillId::kKanna4MonkeySpirits) {
-  const int64_t deadline =
-      user.skill_values().Get(request.skill_id, kMonkeySpiritsDeadlineValue);
-  const int64_t passes =
-      user.skill_values().Get(request.skill_id, kMonkeySpiritsPassesValue);
+  const int64_t deadline = user.skills().skill_values().Get(
+      request.skill_id, kMonkeySpiritsDeadlineValue);
+  const int64_t passes = user.skills().skill_values().Get(
+      request.skill_id, kMonkeySpiritsPassesValue);
   if (deadline == 0 || util::SteadyMillis(now) > deadline ||
       passes >= kMaxMonkeySpiritsPasses) {
     return AttackGate{.result = AttackGateResult::kRefuse,
                       .reason = "a Monkey Spirits jug with no fan attack"};
   }
-  std::ignore = user.SetSkillValue(request.skill_id, kMonkeySpiritsPassesValue,
-                                   passes + 1);
+  std::ignore = user.skills().SetSkillValue(
+      request.skill_id, kMonkeySpiritsPassesValue, passes + 1);
   return AttackGate{.result = AttackGateResult::kAllowFree, .reason = {}};
 }
 
@@ -146,7 +149,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kKanna4MonkeySpirits) {
     const int64_t bonus =
         int64_t{mob->exp()} * skill.exp_r() / util::kPercent32;
     if (bonus > 0) {
-      std::ignore = user.IncExp(bonus, true);
+      std::ignore = user.stat().IncExp(bonus, true);
     }
   }
 }
@@ -162,7 +165,7 @@ LONEMS_SKILL_HANDLER(SkillId::kKanna4BlackheartedCurse) {
       MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kNautilusFinalAttack,
                              kBlackheartedCurseActive, skill, level, now);
   HoldUntilToggledOff(curse, now);
-  user.SetTemporaryStat(std::span(&curse, 1));
+  user.buffs().SetTemporaryStat(std::span(&curse, 1));
 }
 
 LONEMS_ATTACK_HANDLER(SkillId::kKanna4BindingTempest) {

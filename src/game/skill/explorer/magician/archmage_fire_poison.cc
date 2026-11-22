@@ -24,6 +24,9 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_force_atom.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
@@ -130,8 +133,8 @@ LONEMS_ATTACK_HANDLER(SkillId::kArchmageFirePoisonMystEruption) {
       std::chrono::steady_clock::now();
   const int32_t haze = SkillIdValue(SkillId::kArchmageFirePoisonFlameHaze);
   // Its text: an exploded mist resets Flame Haze's cooltime
-  if (count > 0 && user.IsSkillCoolingDown(haze, now)) {
-    user.SetSkillCooltime(haze, 0, now);
+  if (count > 0 && user.skills().IsSkillCoolingDown(haze, now)) {
+    user.skills().SetSkillCooltime(haze, 0, now);
   }
   util::LogDebug("[Skill] {} Myst Eruption exploded {} of {} listed mists",
                  user.character_id(), count, request.erupted_area_count);
@@ -225,7 +228,7 @@ LONEMS_SKILL_HANDLER(SkillId::kArchmageFirePoisonMegiddoFlame) {
         .start_y = kUnknownMegiddoFlameStartY,
         .create_time = 0,
         .max_hit_count = kMegiddoFlameMaxHitCount};
-    user.IssueForceAtom(
+    user.force_atom().IssueForceAtom(
         SkillIdValue(SkillId::kArchmageFirePoisonMegiddoFlameDummy),
         kMegiddoFlameForceAtomType, mob_id, atom, now);
     ++issued;
@@ -247,7 +250,7 @@ LONEMS_SKILL_HANDLER(SkillId::kArchmageFirePoisonInfernoAura) {
       CharacterTemporaryStat::kFireAura, kInfernoAuraActive, skill, level, now);
   HoldUntilToggledOff(aura, now);
   aura.caster_only = true;
-  user.SetTemporaryStat(std::span(&aura, 1));
+  user.buffs().SetTemporaryStat(std::span(&aura, 1));
 }
 
 }  // namespace lonems::game::skill

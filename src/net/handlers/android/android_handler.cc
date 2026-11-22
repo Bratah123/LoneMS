@@ -7,6 +7,7 @@
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
+#include "user/companion/user_android.h"
 #include "user/user.h"
 
 namespace lonems::server {
@@ -33,7 +34,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kAndroidActionSet) {
   if (packet.failed() || client.field() == nullptr) {
     return;
   }
-  client.OnAndroidActionSet(action, random, std::chrono::steady_clock::now());
+  client.android().OnAndroidActionSet(action, random,
+                                      std::chrono::steady_clock::now());
 }
 
 // UserSelectAndroid::Encode 0x4D6250
@@ -45,7 +47,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSelectAndroid) {
   if (packet.failed() || client.field() == nullptr) {
     return;
   }
-  client.OnSelectAndroid(owner_id, template_id, server.shops());
+  client.android().OnSelectAndroid(owner_id, template_id, server.shops());
 }
 
 }  // namespace lonems::server

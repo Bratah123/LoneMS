@@ -22,6 +22,7 @@
 #include "script/binding/instance.h"
 #include "script/binding/spawn.h"
 #include "script/conversation.h"
+#include "user/quest/user_quests.h"
 #include "user/user.h"
 #include "wz/quest_info.h"
 
@@ -291,7 +292,7 @@ LONEMS_SCRIPT_METHOD(
       wz::QuestInfo::Get().GetQuest(args.CheckInt(2));
   user::User* user = instance.FindUser(static_cast<uint32_t>(character_id));
   return args.Return(quest != nullptr && user != nullptr &&
-                     user->ResignQuest(*quest));
+                     user->quests().ResignQuest(*quest));
 }
 
 // Starts the encounter registered for the entry field, once per instance

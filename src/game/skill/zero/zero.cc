@@ -32,6 +32,10 @@
 #include "net/packets/user/user_packet.h"
 #include "net/packets/user/zero_packet.h"
 #include "net/packets/wvs_context/zero_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/look/user_look.h"
+#include "user/social/user_mini_room.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -74,7 +78,7 @@ bool IsZeroFormSkill(const int32_t skill_id, const int32_t digit) {
 
 int64_t GetValue(const user::User& user, const int32_t skill_id,
                  const size_t index) {
-  return user.skill_values().Get(skill_id, index);
+  return user.skills().skill_values().Get(skill_id, index);
 }
 
 int64_t TagCooltimeMillis(const wz::SkillEntry& dual_combat) {
@@ -97,8 +101,8 @@ void BroadcastToOthers(const user::User& user, const net::OutPacket& packet,
 
 void RefuseTag(user::User& user, const std::string_view why) {
   util::LogInfo("[Zero] {} tag refused: {}", user.character_id(), why);
-  user.SetZeroInfo(user.character_data().zero_info(), kTagResyncFields);
-  user.SendStatChanged(character::cs::kHp);
+  user.stat().SetZeroInfo(user.character_data().zero_info(), kTagResyncFields);
+  user.stat().SendStatChanged(character::cs::kHp);
 }
 
 // CharacterData::TagZeroInfo 0x6CDC20, the client's TF only lowering ours
@@ -112,20 +116,20 @@ void SwapForm(user::User& user, const int32_t mp, const int32_t sub_mp,
   next.is_beta = !current.is_beta;
   next.sub_hp = stat.hp;
   next.sub_mp = std::clamp(sub_mp, 0, stat.mp);
-  next.sub_max_hp = user.basic_stat().mhp;
-  next.sub_max_mp = user.basic_stat().mmp;
+  next.sub_max_hp = user.stat().basic_stat().mhp;
+  next.sub_max_mp = user.stat().basic_stat().mmp;
   const int32_t hp = current.sub_hp;
   const int32_t time_force = std::clamp(mp, 0, current.sub_mp);
-  user.SetZeroInfo(next, send_fields);
-  user.RecalcStats();
-  user.ApplyClientHpMp(hp, time_force);
-  user.SetSkillValue(kDualCombat, kZeroLastTagValue, now);
-  user.SetSkillValue(kDualCombatPassive, kZeroLastAssistSentValue, 0);
+  user.stat().SetZeroInfo(next, send_fields);
+  user.stat().RecalcStats();
+  user.stat().ApplyClientHpMp(hp, time_force);
+  user.skills().SetSkillValue(kDualCombat, kZeroLastTagValue, now);
+  user.skills().SetSkillValue(kDualCombatPassive, kZeroLastAssistSentValue, 0);
   BroadcastToOthers(user,
                     net::packets::user::ZeroTag(user.character_id(),
                                                 character.MakeAvatarLook()),
                     false);
-  if (user.mini_room_sn() != 0 && user.field() != nullptr) {
+  if (user.mini_room().mini_room_sn() != 0 && user.field() != nullptr) {
     user.field()->mini_room_pool().UpdateMemoryGameAvatar(user);
   }
 }
@@ -154,7 +158,7 @@ LONEMS_SKILL_EVENT(SkillId::kZeroJrDualCombat1270,
                   user.character_id());
     return;
   }
-  user.SetSkillValue(kDualCombatPassive, kZeroLastAssistSentValue, 1);
+  user.skills().SetSkillValue(kDualCombatPassive, kZeroLastAssistSentValue, 1);
   BroadcastToOthers(
       user, net::packets::user::ZeroLastAssistState(user.character_id()), true);
 }
@@ -167,7 +171,7 @@ LONEMS_SKILL_EVENT(SkillId::kZeroJrDualCombat1270,
   const auto refuse = [&](const std::string_view why) {
     util::LogInfo("[Zero] {} cash part {} link refused: {}",
                   user.character_id(), request.body_part, why);
-    user.SetZeroInfo(character.zero_info(), zi::kLinkCashPart);
+    user.stat().SetZeroInfo(character.zero_info(), zi::kLinkCashPart);
   };
   const auto& parts = inventory::kZeroPartBodyParts;
   const auto* const found = std::ranges::find(
@@ -188,8 +192,8 @@ LONEMS_SKILL_EVENT(SkillId::kZeroJrDualCombat1270,
   ZeroInfo next = character.zero_info();
   next.zero_link_cash_part = request.link ? next.zero_link_cash_part | bit
                                           : next.zero_link_cash_part & ~bit;
-  user.SetZeroInfo(next, zi::kLinkCashPart);
-  user.BroadcastAvatarModified();
+  user.stat().SetZeroInfo(next, zi::kLinkCashPart);
+  user.look().BroadcastAvatarModified();
 }
 
 // UpdateZeroFPRegen 0x150A6A0: every client tick the server could have seen
@@ -197,29 +201,32 @@ void RegenerateTimeForce(user::User& user, const int64_t now) {
   const int64_t last = GetValue(user, kDualCombat, kZeroTimeForceTickValue);
   const int64_t tick = constants::kZeroTimeForceTick.count();
   if (last == 0) {
-    user.SetSkillValue(kDualCombat, kZeroTimeForceTickValue, now - tick);
+    user.skills().SetSkillValue(kDualCombat, kZeroTimeForceTickValue,
+                                now - tick);
     return;
   }
   const int64_t ticks = (now - last) / tick;
   if (ticks <= 0) {
     return;
   }
-  user.SetSkillValue(kDualCombat, kZeroTimeForceTickValue, last + ticks * tick);
+  user.skills().SetSkillValue(kDualCombat, kZeroTimeForceTickValue,
+                              last + ticks * tick);
   const int64_t regen_r = LearnedX(user, SkillId::kZero3TimeGenerator);
   const int64_t per_tick = constants::kZeroTimeForceBase *
                            (util::kPercent32 + regen_r) / util::kPercent32;
   const int64_t carried =
       GetValue(user, kDualCombat, kZeroTimeForceCarryValue) + ticks * per_tick;
   const int64_t gain = carried / constants::kZeroTimeForceUnit;
-  user.SetSkillValue(kDualCombat, kZeroTimeForceCarryValue,
-                     carried % constants::kZeroTimeForceUnit);
+  user.skills().SetSkillValue(kDualCombat, kZeroTimeForceCarryValue,
+                              carried % constants::kZeroTimeForceUnit);
   if (gain <= 0) {
     return;
   }
   const character::CharacterData& character = user.character_data();
   const character::CharacterStat& stat = character.character_stat();
-  if (stat.mp < user.basic_stat().mmp) {
-    user.ApplyClientHpMp(stat.hp, util::ClampToInt32(int64_t{stat.mp} + gain));
+  if (stat.mp < user.stat().basic_stat().mmp) {
+    user.stat().ApplyClientHpMp(stat.hp,
+                                util::ClampToInt32(int64_t{stat.mp} + gain));
   }
   const ZeroInfo& current = character.zero_info();
   if (current.sub_mp < current.sub_max_mp) {
@@ -227,7 +234,7 @@ void RegenerateTimeForce(user::User& user, const int64_t now) {
     next.sub_mp = static_cast<int32_t>(std::min<int64_t>(
         current.sub_mp + (gain * constants::kZeroSubTimeForceMultiplier),
         current.sub_max_mp));
-    user.SetZeroInfo(next, 0);
+    user.stat().SetZeroInfo(next, 0);
   }
 }
 
@@ -237,13 +244,15 @@ void RegenerateSubHp(user::User& user, const int64_t now) {
       GetValue(user, kDualCombatPassive, kZeroSubHpRegenTickValue);
   const int64_t interval = constants::kZeroSubHpRegenInterval.count();
   if (last == 0) {
-    user.SetSkillValue(kDualCombatPassive, kZeroSubHpRegenTickValue, now);
+    user.skills().SetSkillValue(kDualCombatPassive, kZeroSubHpRegenTickValue,
+                                now);
     return;
   }
   if (now - last < interval) {
     return;
   }
-  user.SetSkillValue(kDualCombatPassive, kZeroSubHpRegenTickValue, now);
+  user.skills().SetSkillValue(kDualCombatPassive, kZeroSubHpRegenTickValue,
+                              now);
   const ZeroInfo& current = user.character_data().zero_info();
   if (current.sub_hp >= current.sub_max_hp) {
     return;
@@ -254,7 +263,7 @@ void RegenerateSubHp(user::User& user, const int64_t now) {
           (int64_t{current.sub_max_hp} * constants::kZeroSubHpRegenPercent /
            util::kPercent32),
       current.sub_max_hp));
-  user.SetZeroInfo(next, 0);
+  user.stat().SetZeroInfo(next, 0);
   user.socket().SendPacket(
       net::packets::wvs_context::ZeroInfoSubHp(next.is_beta, next.sub_hp));
 }
@@ -273,10 +282,11 @@ LONEMS_SKILL_EVENT(SkillId::kZeroJrDualCombat1270, SkillEvent::kFieldTick) {
 // SetField makes a new CUserLocal, whose TF carry and tick start at 0
 LONEMS_SKILL_EVENT(SkillId::kZeroJrDualCombat1270, SkillEvent::kEnterField) {
   const int64_t now = util::NowSteadyMillis();
-  user.SetSkillValue(kDualCombat, kZeroTimeForceTickValue,
-                     now - constants::kZeroTimeForceTick.count());
-  user.SetSkillValue(kDualCombat, kZeroTimeForceCarryValue, 0);
-  user.SetSkillValue(kDualCombatPassive, kZeroSubHpRegenTickValue, now);
+  user.skills().SetSkillValue(kDualCombat, kZeroTimeForceTickValue,
+                              now - constants::kZeroTimeForceTick.count());
+  user.skills().SetSkillValue(kDualCombat, kZeroTimeForceCarryValue, 0);
+  user.skills().SetSkillValue(kDualCombatPassive, kZeroSubHpRegenTickValue,
+                              now);
 }
 
 std::vector<ZeroLockedSkill> BuildZeroLockedSkills() {
@@ -308,10 +318,11 @@ std::vector<ZeroLockedSkill> BuildZeroLockedSkills() {
 void GrantZeroLevelSkills(user::User& user, const int32_t level) {
   for (const ZeroLockedSkill& locked : GetZeroLockedSkills()) {
     if (locked.req_level > level ||
-        user.GetLearnedSkill(locked.skill_id).level >= locked.level) {
+        user.skills().GetLearnedSkill(locked.skill_id).level >= locked.level) {
       continue;
     }
-    if (!user.TeachSkill(locked.skill_id, locked.level, std::nullopt)) {
+    if (!user.skills().TeachSkill(locked.skill_id, locked.level,
+                                  std::nullopt)) {
       continue;
     }
     util::LogInfo("[Zero] {} learned {} at level {}", user.character_id(),
@@ -333,7 +344,7 @@ void RefillZeroSubForm(user::User& user) {
       std::min(next.sub_max_mp + gain.max_mp, constants::kMaxHpMp);
   next.sub_hp = next.sub_max_hp;
   next.sub_mp = next.sub_max_mp;
-  user.SetZeroInfo(next, kLevelUpFields);
+  user.stat().SetZeroInfo(next, kLevelUpFields);
 }
 
 LONEMS_JOB_EVENT(JobScope::Race(job::JobRace::kZero), JobEvent::kLevelUp) {
@@ -386,36 +397,37 @@ void RecoverZeroTimeForce(user::User& user, const int32_t level,
       static_cast<uint8_t>(level), amount));
   const int64_t relays =
       GetValue(user, kDualCombatPassive, kZeroAffectedSplitValue);
-  std::ignore =
-      user.SetSkillValue(kDualCombatPassive, kZeroAffectedSplitValue,
-                         std::min(relays + 1, kMaxAffectedSplitRelays));
+  std::ignore = user.skills().SetSkillValue(
+      kDualCombatPassive, kZeroAffectedSplitValue,
+      std::min(relays + 1, kMaxAffectedSplitRelays));
   const character::CharacterData& character = user.character_data();
   const ZeroInfo& current = character.zero_info();
   if (IsZeroMatchSkill(current.is_beta, kTimeGenerator)) {
     const character::CharacterStat& stat = character.character_stat();
-    user.ApplyClientHpMp(stat.hp,
-                         util::ClampToInt32(int64_t{stat.mp} + amount));
+    user.stat().ApplyClientHpMp(stat.hp,
+                                util::ClampToInt32(int64_t{stat.mp} + amount));
     return;
   }
   ZeroInfo next = current;
   next.sub_mp = static_cast<int32_t>(
       std::min<int64_t>(int64_t{current.sub_mp} + amount, current.sub_max_mp));
-  user.SetZeroInfo(next, 0);
+  user.stat().SetZeroInfo(next, 0);
 }
 
 void RelayZeroAffectedEffect(user::User& user, const int32_t skill_id,
                              const int32_t level) {
   const int64_t relays =
       GetValue(user, kDualCombatPassive, kZeroAffectedSplitValue);
-  const stat::LearnedSkill generator = user.GetLearnedSkill(kTimeGenerator);
+  const stat::LearnedSkill generator =
+      user.skills().GetLearnedSkill(kTimeGenerator);
   if (skill_id != kTimeGenerator || relays <= 0 || !generator.learned() ||
       level != generator.level) {
     util::LogInfo("[Zero] {} CP 390 for skill {} level {} refused: no LP 683",
                   user.character_id(), skill_id, level);
     return;
   }
-  std::ignore = user.SetSkillValue(kDualCombatPassive, kZeroAffectedSplitValue,
-                                   relays - 1);
+  std::ignore = user.skills().SetSkillValue(
+      kDualCombatPassive, kZeroAffectedSplitValue, relays - 1);
   BroadcastToOthers(user,
                     net::packets::user::UserEffectRemoteSkillAffected(
                         user.character_id(), skill_id, level),
@@ -446,7 +458,7 @@ bool SwapZeroForm(user::User& user) {
   const character::CharacterData& character = user.character_data();
   SwapForm(user, character.zero_info().sub_mp, character.character_stat().mp,
            kTagResyncFields);
-  user.SendStatChanged(character::cs::kHp);
+  user.stat().SendStatChanged(character::cs::kHp);
   return true;
 }
 
@@ -462,8 +474,8 @@ bool SetZeroSubLook(user::User& user, const uint8_t skin, const int32_t hair,
   next.sub_skin = skin;
   next.sub_hair = hair;
   next.sub_face = face;
-  user.SetZeroInfo(next, zi::kSubSkin | zi::kSubHair | zi::kSubFace);
-  user.BroadcastAvatarModified();
+  user.stat().SetZeroInfo(next, zi::kSubSkin | zi::kSubHair | zi::kSubFace);
+  user.look().BroadcastAvatarModified();
   return true;
 }
 

@@ -24,6 +24,8 @@
 #include "game/stat/temporary_stat.h"
 #include "net/client_socket.h"
 #include "net/packets/user/user_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "world/party/party.h"
@@ -69,8 +71,8 @@ void CreateInfernoBreathAreas(user::User& user,
                   user.character_id(), request.skill_id);
     return;
   }
-  const auto level =
-      static_cast<uint8_t>(user.GetLearnedSkill(request.skill_id).level);
+  const auto level = static_cast<uint8_t>(
+      user.skills().GetLearnedSkill(request.skill_id).level);
   const field::AffectedAreaClock::time_point now =
       field::AffectedAreaClock::now();
   // MakeAffectedAreaLayer 0x4C16E0 ends the tiles at time plus 61120047's
@@ -135,12 +137,12 @@ LONEMS_SKILL_HANDLER(SkillId::kKaiser4GrandArmor) {
   stat::TemporaryStatEntry own = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kDamageReduce, data.v(), skill, level, now);
   own.caster_only = true;
-  user.SetTemporaryStat(std::span(&own, 1));
+  user.buffs().SetTemporaryStat(std::span(&own, 1));
   if (!request.affected_member_bits || data.w() <= 0) {
     return;
   }
   std::array<user::User*, world::party::kMaxPartyMembers> members{};
-  const size_t count = user.FindAffectedMembers(
+  const size_t count = user.skills().FindAffectedMembers(
       data, *request.affected_member_bits, false, members);
   const stat::TemporaryStatEntry shared = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kDamageReduce, data.w(), skill, level, now);
@@ -151,7 +153,7 @@ LONEMS_SKILL_HANDLER(SkillId::kKaiser4GrandArmor) {
                               member->character_data().character_stat().job)) {
       continue;
     }
-    member->SetTemporaryStat(std::span(&shared, 1));
+    member->buffs().SetTemporaryStat(std::span(&shared, 1));
     member->socket().SendPacket(
         net::packets::user::UserEffectLocalSkillAffected(skill.skill_id(),
                                                          level));
@@ -185,7 +187,7 @@ LONEMS_SKILL_HANDLER(SkillId::kKaiser4KaiserMajesty) {
       MakeSkillTemporaryStat(CharacterTemporaryStat::kIndiePAD,
                              data.indie_pad(), skill, level, stat_now),
   };
-  user.SetTemporaryStat(entries);
+  user.buffs().SetTemporaryStat(entries);
   const std::chrono::steady_clock::time_point now =
       std::chrono::steady_clock::now();
   std::array<KeptCooltime, kMaxKeptCooltimes> kept{};
@@ -196,17 +198,17 @@ LONEMS_SKILL_HANDLER(SkillId::kKaiser4KaiserMajesty) {
     const wz::SkillEntry* entry = skills.GetSkill(record.skill_id);
     if (kept_count == kept.size() || entry == nullptr || entry->hyper() == 0 ||
         record.skill_id == skill.skill_id() ||
-        !user.IsSkillCoolingDown(record.skill_id, now)) {
+        !user.skills().IsSkillCoolingDown(record.skill_id, now)) {
       continue;
     }
     const auto left = std::chrono::ceil<std::chrono::seconds>(
-        user.SkillCooltimeLeft(record.skill_id, now));
+        user.skills().SkillCooltimeLeft(record.skill_id, now));
     kept[kept_count++] = {.skill_id = record.skill_id,
                           .seconds = static_cast<int32_t>(left.count())};
   }
-  std::ignore = user.ResetSkillCooltimes(now, skill.skill_id());
+  std::ignore = user.skills().ResetSkillCooltimes(now, skill.skill_id());
   for (const KeptCooltime& cooltime : std::span(kept).first(kept_count)) {
-    user.SetSkillCooltime(cooltime.skill_id, cooltime.seconds, now);
+    user.skills().SetSkillCooltime(cooltime.skill_id, cooltime.seconds, now);
   }
 }
 

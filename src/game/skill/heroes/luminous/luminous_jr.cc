@@ -6,6 +6,7 @@
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/basic_stat.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 
 namespace lonems::game::skill {
@@ -17,9 +18,9 @@ LONEMS_SKILL_EVENT(SkillId::kLuminousJrFlashBlink, SkillEvent::kFieldTick) {
     return;
   }
   const int32_t missing_mp =
-      user.basic_stat().mmp - user.character_data().character_stat().mp;
+      user.stat().basic_stat().mmp - user.character_data().character_stat().mp;
   if (missing_mp > 0) {
-    user.IncMp(missing_mp);
+    user.stat().IncMp(missing_mp);
   }
 }
 

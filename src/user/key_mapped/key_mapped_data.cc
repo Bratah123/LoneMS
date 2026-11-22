@@ -1,6 +1,5 @@
 #include "user/key_mapped/key_mapped_data.h"
 
-#include <cstddef>
 #include <cstdint>
 #include <span>
 

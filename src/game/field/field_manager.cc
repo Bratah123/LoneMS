@@ -26,10 +26,12 @@
 #include "game/field/field_state.h"
 #include "game/field/pool/npc_pool.h"
 #include "game/field/pool/user_pool.h"
+#include "game/mini_room/shop/shop_scanner.h"
 #include "net/client_socket.h"
 #include "net/packets/field/field_packet.h"
 #include "script/script_engine.h"
 #include "script/script_library.h"
+#include "user/social/user_party.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/field_info.h"
@@ -564,7 +566,7 @@ void FieldManager::OnPartyChanged(const user::User& user) {
     static_cast<void>(instance->QueuePartyQuestRequest(std::move(request)));
     return;
   }
-  const uint32_t leader = user.party_members().leader_id;
+  const uint32_t leader = user.party().party_members().leader_id;
   if (run->party_id() != 0 && leader != 0 && leader != run->leader_id()) {
     request.kind = PartyQuestRequestKind::kLeaderChanged;
     request.signal.character_id = leader;

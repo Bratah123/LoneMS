@@ -30,6 +30,11 @@
 #include "net/packets/user/beast_tamer_packet.h"
 #include "net/packets/user/level_up_present_packet.h"
 #include "net/packets/wvs_context/skill_packet.h"
+#include "user/inventory/user_inventory.h"
+#include "user/look/user_look.h"
+#include "user/quest/user_quests.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -155,16 +160,18 @@ uint16_t GrowthSpurtQuest(const wz::WzProperty node,
 
 GrowthSpurtInfo LoadGrowthSpurtInfo() {
   GrowthSpurtInfo info;
-  constexpr int32_t skill_id = SkillIdValue(SkillId::kBeastTamerJrGrowthSpurt);
-  const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(skill_id);
+  constexpr int32_t kGrowthSpurtSkillId =
+      SkillIdValue(SkillId::kBeastTamerJrGrowthSpurt);
+  const wz::SkillEntry* entry =
+      wz::SkillInfo::Get().GetSkill(kGrowthSpurtSkillId);
   const wz::WzPackage* skill_wz = wz::GameData::Get().package("Skill.wz");
   if (entry == nullptr || skill_wz == nullptr) {
     return info;
   }
   const wz::WzProperty image = skill_wz->root()[std::format(
-      "{}.img", skill_id / kGrowthSpurtSkillImageDivisor)];
+      "{}.img", kGrowthSpurtSkillId / kGrowthSpurtSkillImageDivisor)];
   const wz::WzProperty growth =
-      image["skill"][std::format("{}", skill_id)]["growthInfo"];
+      image["skill"][std::format("{}", kGrowthSpurtSkillId)]["growthInfo"];
   const wz::WzProperty bonus = growth["bonusExpInfo"];
   info.level_quest = entry->growth_level_quest();
   info.exp_quest = GrowthSpurtQuest(growth, "questRecordID_Exp");
@@ -185,7 +192,7 @@ GrowthSpurtInfo LoadGrowthSpurtInfo() {
   }
   if (!info.valid()) {
     util::LogWarn("[BeastTamer] Skill.wz {} has no complete growthInfo",
-                  skill_id);
+                  kGrowthSpurtSkillId);
   }
   return info;
 }
@@ -207,14 +214,14 @@ void WriteGrowthSpurtValue(user::User& user, const uint16_t quest,
   if (error != std::errc()) {
     return;
   }
-  user.SetQuestRecord(quest, std::string_view(text.data(), end));
+  user.quests().SetQuestRecord(quest, std::string_view(text.data(), end));
 }
 
 // LP 49 with no record runs UpdatePassiveSkillData 0x152C360 and ValidateStat
 void RefreshGrowthSpurtStats(user::User& user) {
-  user.RecalcStats();
-  if (const uint64_t clamped = user.ClampHpMpToMax(); clamped != 0) {
-    user.SendStatChanged(clamped);
+  user.stat().RecalcStats();
+  if (const uint64_t clamped = user.stat().ClampHpMpToMax(); clamped != 0) {
+    user.stat().SendStatChanged(clamped);
   }
   user.socket().SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
       user.character_data(), {}, false, false));
@@ -322,7 +329,7 @@ void ClaimLevelUpPresent(user::User& user, const uint16_t step) {
           : 0;
   inventory::PlanBuilder builder(user.character_data());
   builder.Add(gift->item_id, gift->count, expire);
-  const auto change = builder.Finish(user.available_item_sns());
+  const auto change = builder.Finish(user.inventory().available_item_sns());
   if (!change) {
     util::LogInfo("[BeastTamer] {} gift {} x{} inventory error {}",
                   user.character_id(), gift->item_id, gift->count,
@@ -330,7 +337,7 @@ void ClaimLevelUpPresent(user::User& user, const uint16_t step) {
     RefuseLevelUpPresent(user, step, "gift does not fit");
     return;
   }
-  user.ApplyInventoryChange(*change, false);
+  user.inventory().ApplyInventoryChange(*change, false);
   LevelUpPresentCoin& spent =
       UpsertPresentRecord(records.level_up_present_coins, step);
   --spent.value;
@@ -358,12 +365,12 @@ void ToggleBeastTamerEarTail(user::User& user, const int32_t item_id,
                   user.character_id(), item_id);
     return;
   }
-  if (user.temporary_stats().GetValue(stat::CharacterTemporaryStat::kMorph) !=
-      0) {
+  if (user.buffs().temporary_stats().GetValue(
+          stat::CharacterTemporaryStat::kMorph) != 0) {
     return;
   }
   field::Field* field = user.field();
-  if (field == nullptr || !user.StampActiveEffectItemChange(now)) {
+  if (field == nullptr || !user.look().StampActiveEffectItemChange(now)) {
     return;
   }
   const bool ear = item_id == kBeastTamerTransparentEars;
@@ -371,9 +378,9 @@ void ToggleBeastTamerEarTail(user::User& user, const int32_t item_id,
       ear ? character::kBeastTamerEarKey : character::kBeastTamerTailKey;
   const bool visible = !IsEarTailQuestExSet(
       user.character_data().GetQuestEx(character::kBeastTamerLookQuestId, key));
-  user.SetQuestEx(character::kBeastTamerLookQuestId, key,
-                  visible ? character::kBeastTamerPartShown
-                          : character::kBeastTamerPartHidden);
+  user.quests().SetQuestEx(character::kBeastTamerLookQuestId, key,
+                           visible ? character::kBeastTamerPartShown
+                                   : character::kBeastTamerPartHidden);
   field->user_pool().Broadcast(net::packets::user::BeastTamerEarTailVisible(
       user.character_id(),
       ear ? BeastTamerEarTailPart::kEar : BeastTamerEarTailPart::kTail,
@@ -423,7 +430,8 @@ LONEMS_JOB_EVENT(job::JobScope::Predicate(&IsGuardianBlessingsJob),
           kBecomingHeroDone) {
     return;
   }
-  user.SetQuestEx(kBecomingHeroQuestId, kBecomingHeroKey, kBecomingHeroDone);
+  user.quests().SetQuestEx(kBecomingHeroQuestId, kBecomingHeroKey,
+                           kBecomingHeroDone);
 }
 
 LONEMS_BEAST_MODE_CHANGED() {
@@ -439,7 +447,8 @@ LONEMS_BEAST_MODE_CHANGED() {
       kChannelingMedalEarned) {
     return;
   }
-  user.SetQuestEx(kChannelingMedalQuestId, key, kChannelingMedalEarned);
+  user.quests().SetQuestEx(kChannelingMedalQuestId, key,
+                           kChannelingMedalEarned);
 }
 
 }  // namespace lonems::game::skill

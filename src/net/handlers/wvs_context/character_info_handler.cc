@@ -7,6 +7,7 @@
 #include "net/packets/wvs_context/character_info_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "server/channel/channel_server.h"
+#include "user/social/user_guild.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/field_info.h"
@@ -72,8 +73,8 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   }
   client.socket().SendPacket(net::packets::character_info::CharacterInfo(
       target->character_data(), target->account_id(),
-      target->guild_membership().mark.guild_name,
-      target->guild_membership().alliance_name, request));
+      target->guild().guild_membership().mark.guild_name,
+      target->guild().guild_membership().alliance_name, request));
 }
 
 }  // namespace lonems::server

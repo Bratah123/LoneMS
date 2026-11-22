@@ -19,6 +19,9 @@
 #include "game/stat/temporary_stat.h"
 #include "net/packets/user/user_packet.h"
 #include "net/packets/user/user_remote_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/companion/user_summoned.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "wz/skill_info.h"
 
@@ -96,7 +99,7 @@ void PlanFlameOrb(user::User& user, const wz::SkillEntry& skill,
 // The elementals' buff has no client reader: IndieMAD x for the summon
 void ApplyElementFlame(user::User& user, const wz::SkillEntry& skill,
                        const int32_t level) {
-  if (user.FindSummoned(skill.skill_id()) == nullptr) {
+  if (user.summoned().FindSummoned(skill.skill_id()) == nullptr) {
     return;
   }
   static constexpr std::array<SkillStat, 1> kRows = {{
@@ -124,8 +127,8 @@ void ApplyElementFlame(user::User& user, const wz::SkillEntry& skill,
 }
 
 void EndElementFlame(user::User& user, const wz::SkillEntry& skill) {
-  if (user.FindSummoned(skill.skill_id()) == nullptr) {
-    user.ResetTemporaryStat(skill.skill_id());
+  if (user.summoned().FindSummoned(skill.skill_id()) == nullptr) {
+    user.buffs().ResetTemporaryStat(skill.skill_id());
   }
 }
 
@@ -155,7 +158,7 @@ const FlameOrbTier* FindFlameOrbTier(const int32_t skill_id) {
 
 int32_t GetFlameOrbSkill(const user::User& user) {
   for (const FlameOrbTier& tier : std::views::reverse(kFlameOrbTiers)) {
-    if (user.GetLearnedSkill(SkillIdValue(tier.cast)).learned()) {
+    if (user.skills().GetLearnedSkill(SkillIdValue(tier.cast)).learned()) {
       return SkillIdValue(tier.cast);
     }
   }
@@ -164,7 +167,7 @@ int32_t GetFlameOrbSkill(const user::User& user) {
 
 int32_t GetElementFlameSkill(const user::User& user) {
   for (const SkillId skill : std::views::reverse(kElementFlameSkills)) {
-    if (user.GetLearnedSkill(SkillIdValue(skill)).learned()) {
+    if (user.skills().GetLearnedSkill(SkillIdValue(skill)).learned()) {
       return SkillIdValue(skill);
     }
   }
@@ -174,7 +177,7 @@ int32_t GetElementFlameSkill(const user::User& user) {
 const summoned::Summoned* FindFlameSpirit(const user::User& user) {
   for (const SkillId spirit : kFlameSpiritSkills) {
     if (const summoned::Summoned* summoned =
-            user.FindSummoned(SkillIdValue(spirit))) {
+            user.summoned().FindSummoned(SkillIdValue(spirit))) {
       return summoned;
     }
   }
@@ -211,13 +214,13 @@ LONEMS_SKILL_EVENT(SkillId::kFlameWizardFlameElemental,
   }
   const int32_t elemental = GetElementFlameSkill(user);
   const uint32_t create_time = resolved.request->force_atom_create_time;
-  if (elemental == 0 || user.FindSummoned(elemental) != nullptr ||
-      user.skill_values().Get(skill.skill_id(), kElementFlameOrbValue) ==
-          create_time) {
+  if (elemental == 0 || user.summoned().FindSummoned(elemental) != nullptr ||
+      user.skills().skill_values().Get(skill.skill_id(),
+                                       kElementFlameOrbValue) == create_time) {
     return;
   }
-  std::ignore =
-      user.SetSkillValue(skill.skill_id(), kElementFlameOrbValue, create_time);
+  std::ignore = user.skills().SetSkillValue(skill.skill_id(),
+                                            kElementFlameOrbValue, create_time);
   user.socket().SendPacket(net::packets::user::FlameWizardElementFlameSummon());
 }
 

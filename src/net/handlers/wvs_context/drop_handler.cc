@@ -9,6 +9,7 @@
 #include "server/channel/channel_server.h"
 #include "server/channel/script_conversation.h"
 #include "server/channel/user_drop.h"
+#include "user/inventory/user_inventory.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -18,8 +19,8 @@ namespace lonems::server {
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserDropMoneyRequest) {
   static_cast<void>(packet.Decode4());
   const auto amount = static_cast<int32_t>(packet.Decode4());
-  if (client.TakeMoneyToDrop(packet.failed() ? 0 : amount,
-                             std::chrono::steady_clock::now())) {
+  if (client.inventory().TakeMoneyToDrop(packet.failed() ? 0 : amount,
+                                         std::chrono::steady_clock::now())) {
     DropAfterSave(server, client, std::nullopt, amount);
   }
 }
@@ -37,7 +38,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kDropPickUpRequest) {
   if (packet.failed() || field == nullptr) {
     util::LogWarn("[{}] Refused a malformed or fieldless pickup from {}.",
                   server.name(), client.character_id());
-    client.RefusePickUp(std::nullopt);
+    client.inventory().RefusePickUp(std::nullopt);
     return;
   }
   if (const std::optional<int32_t> run = field->OnDropPickUp(

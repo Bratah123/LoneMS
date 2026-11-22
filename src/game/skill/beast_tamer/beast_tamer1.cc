@@ -26,6 +26,9 @@
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
 #include "game/summoned/summoned_handler.h"
+#include "user/combat/user_combat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
@@ -64,7 +67,7 @@ void StunDeepBreathTargets(const user::User& user,
 
 void PlaceBeastAreaDots(user::User& user, const combat::AttackRequest& request,
                         const int32_t area_skill_id) {
-  const stat::LearnedSkill area = user.GetLearnedSkill(area_skill_id);
+  const stat::LearnedSkill area = user.skills().GetLearnedSkill(area_skill_id);
   if (request.area_dot || !area.learned()) {
     return;
   }
@@ -146,7 +149,7 @@ LONEMS_SKILL_HANDLER(SkillId::kBeastTamerBearAssault) {
       MakeSkillTemporaryStat(CharacterTemporaryStat::kEnrageCrDamMin, data.y(),
                              skill, level, now),
   };
-  user.SetTemporaryStat(entries);
+  user.buffs().SetTemporaryStat(entries);
 }
 
 // UpdateBearRebornIcon 0x149EA80 shows it ready in Bear Mode, not cooling down
@@ -154,16 +157,18 @@ LONEMS_SKILL_EVENT(SkillId::kBeastTamerBearReborn, SkillEvent::kDeath) {
   const std::chrono::steady_clock::time_point now =
       std::chrono::steady_clock::now();
   if (level <= 0 || !user.dead() ||
-      GetBeastTamerMode(user.temporary_stats()) != BeastTamerMode::kBear ||
-      user.IsSkillCoolingDown(skill.skill_id(), now)) {
+      GetBeastTamerMode(user.buffs().temporary_stats()) !=
+          BeastTamerMode::kBear ||
+      user.skills().IsSkillCoolingDown(skill.skill_id(), now)) {
     return;
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
-  user.ReviveInPlace(skill.skill_id(), level, user::kReviveFullHpPercent);
+  user.combat().ReviveInPlace(skill.skill_id(), level,
+                              user::kReviveFullHpPercent);
   if (user.dead()) {
     return;
   }
-  user.SetSkillCooltime(skill.skill_id(), data.z(), now);
+  user.skills().SetSkillCooltime(skill.skill_id(), data.z(), now);
   const stat::TemporaryStatClock::time_point stat_now =
       stat::TemporaryStatClock::now();
   stat::TemporaryStatEntry guard =
@@ -173,7 +178,7 @@ LONEMS_SKILL_EVENT(SkillId::kBeastTamerBearReborn, SkillEvent::kDeath) {
   guard.expire = stat_now + std::chrono::milliseconds(guard.duration_ms);
   guard.caster_only = true;
   if (guard.duration_ms > 0) {
-    user.SetTemporaryStat(std::span(&guard, 1));
+    user.buffs().SetTemporaryStat(std::span(&guard, 1));
   }
   util::LogInfo("[Skill] {} Bear Reborn {} revived, cooling down {} s",
                 user.character_id(), level, data.z());

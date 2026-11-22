@@ -24,6 +24,8 @@
 #include "game/field/field.h"
 #include "game/field/pool/user_pool.h"
 #include "game/quest/quest_demand.h"
+#include "user/quest/user_quests.h"
+#include "user/social/user_party.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/waiting_lines_boss_info.h"
@@ -440,7 +442,7 @@ int32_t BossEntriesLeft(const character::CharacterRecords& records,
 
 void CountBossEntry(user::User& user, const BossEntryGroup& group,
                     const std::chrono::system_clock::time_point now) {
-  if (!user.AddTimedRecord(group.record_key, group.period, 1, now)) {
+  if (!user.quests().AddTimedRecord(group.record_key, group.period, 1, now)) {
     util::LogWarn("[BossEntry] {} was not charged for {}", user.character_id(),
                   group.key);
   }
@@ -450,10 +452,10 @@ user::User* VisitPartyMembersInField(const user::User& user,
                                      const PartyMemberVisitor visit,
                                      void* const context) {
   const field::Field* origin = user.field();
-  if (origin == nullptr || user.party_members().party_id == 0) {
+  if (origin == nullptr || user.party().party_members().party_id == 0) {
     return nullptr;
   }
-  for (const uint32_t member : user.party_members().character_ids) {
+  for (const uint32_t member : user.party().party_members().character_ids) {
     if (member == 0 || member == user.character_id()) {
       continue;
     }

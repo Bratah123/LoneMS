@@ -22,6 +22,8 @@
 #include "game/mini_room/mini_room.h"
 #include "net/packets/mini_room/mini_room_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
+#include "user/inventory/user_inventory.h"
+#include "user/social/user_mini_room.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
@@ -54,7 +56,7 @@ using constants::MiniRoomLeaveReason;
 }  // namespace
 
 void MiniRoomPool::OnCreateTrade(user::User& user) {
-  if (user.mini_room_sn() != 0) {
+  if (user.mini_room().mini_room_sn() != 0) {
     util::LogDebug("[MiniRoom] {} created a trade while in a room",
                    user.character_id());
     return;
@@ -89,7 +91,7 @@ void MiniRoomPool::OnInvite(user::User& user, const uint32_t target_id,
         packets::InviteResult(MiniRoomInviteResult::kNoCharacter, {}));
     return;
   }
-  if (!user.TryMiniRoomInvite(now) || !CanUseRoom(*target)) {
+  if (!user.mini_room().TryMiniRoomInvite(now) || !CanUseRoom(*target)) {
     user.socket().SendPacket(packets::InviteResult(
         MiniRoomInviteResult::kCannotInvite, NameOf(*target)));
     return;
@@ -127,7 +129,7 @@ void MiniRoomPool::CancelTrade(MiniRoom& room, const MiniRoomLeaveReason reason,
       continue;
     }
     ReleaseHolds(room, slot);
-    users[slot]->set_mini_room_sn(0);
+    users[slot]->mini_room().set_mini_room_sn(0);
     const auto other = static_cast<uint8_t>(1 - slot);
     if (users[slot] != leaver && users[other] != nullptr) {
       users[slot]->socket().SendPacket(packets::Leave(other, reason));
@@ -145,7 +147,7 @@ void MiniRoomPool::OnTradePutItem(user::User& user,
   const auto refuse = [&](const std::string_view reason) {
     util::LogDebug("[MiniRoom] {} trade put refused: {}", user.character_id(),
                    reason);
-    user.ApplyInventoryChange({}, true);
+    user.inventory().ApplyInventoryChange({}, true);
   };
   if (trade == nullptr || room->user_count() != room->max_users()) {
     refuse("no partner");
@@ -195,7 +197,7 @@ void MiniRoomPool::OnTradePutItem(user::User& user,
                         .sn = slot_item->sn,
                         .item_id = base.item_id,
                         .count = request.count};
-  user.HoldItem(request.tab, request.position, request.count);
+  user.mini_room().HoldItem(request.tab, request.position, request.count);
   side.items[request.slot - 1U] = offer;
   const std::optional<item::ItemSlot> shown =
       OfferedItem(user.character_data(), offer, offer.count);
@@ -219,7 +221,7 @@ void MiniRoomPool::OnTradePutMoney(user::User& user, const int64_t money,
     user.socket().SendPacket(net::packets::wvs_context::SetExclRequestSent());
   };
   if (trade == nullptr || room->user_count() != room->max_users() ||
-      !user.TryMiniRoomRequest(now)) {
+      !user.mini_room().TryMiniRoomRequest(now)) {
     unlock();
     return;
   }
@@ -352,7 +354,8 @@ std::optional<MiniRoomSave> MiniRoomPool::CommitTrade(
     if (receiver.character_stat().money - loss + gain > constants::kMaxMoney) {
       return fail(MiniRoomLeaveReason::kTradeFail, "money cap");
     }
-    if (users[side]->available_item_sns() < incoming[1 - side].size()) {
+    if (users[side]->inventory().available_item_sns() <
+        incoming[1 - side].size()) {
       return fail(MiniRoomLeaveReason::kTradeFail, "no serials");
     }
   }
@@ -362,7 +365,8 @@ std::optional<MiniRoomSave> MiniRoomPool::CommitTrade(
       if (!offer) {
         continue;
       }
-      if (auto taken = users[side]->TakeHeldItem(*offer, offer->count)) {
+      if (auto taken =
+              users[side]->mini_room().TakeHeldItem(*offer, offer->count)) {
         item::ClearStorableAfterTrade(taken->item);
         moved[1 - side].push_back(std::move(*taken));
       }
@@ -371,7 +375,7 @@ std::optional<MiniRoomSave> MiniRoomPool::CommitTrade(
   }
   for (size_t side = 0; side < 2; ++side) {
     user::User& receiver = *users[side];
-    if (!receiver.PlaceItems(moved[side], false)) {
+    if (!receiver.mini_room().PlaceItems(moved[side], false)) {
       util::LogError("[MiniRoom] trade {} could not place items for {}",
                      room.sn(), receiver.character_id());
     }
@@ -394,7 +398,7 @@ std::optional<MiniRoomSave> MiniRoomPool::CommitTrade(
   for (size_t side = 0; side < 2; ++side) {
     const int64_t delta =
         AfterTradeFee(trade.sides[1 - side].money) - trade.sides[side].money;
-    if (delta != 0 && !users[side]->IncMoney(delta, false)) {
+    if (delta != 0 && !users[side]->inventory().IncMoney(delta, false)) {
       util::LogError("[MiniRoom] trade {} could not move {} mesos for {}",
                      room.sn(), delta, users[side]->character_id());
     }
@@ -402,7 +406,7 @@ std::optional<MiniRoomSave> MiniRoomPool::CommitTrade(
   for (uint8_t slot = 0; slot < 2; ++slot) {
     users[slot]->socket().SendPacket(packets::Leave(
         static_cast<uint8_t>(1 - slot), MiniRoomLeaveReason::kTradeDone));
-    users[slot]->set_mini_room_sn(0);
+    users[slot]->mini_room().set_mini_room_sn(0);
   }
   const field::ObjectId sn = room.sn();
   util::LogInfo("[MiniRoom] trade {} done between {} and {}", sn,

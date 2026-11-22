@@ -2,6 +2,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <utility>
 
 #include "game/constants/job/evan_constants.h"
 #include "game/field/field.h"
@@ -10,6 +11,7 @@
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
+#include "user/companion/user_companion.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -37,9 +39,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kDragonGlide) {
     return;
   }
   const uint32_t mode_value = packet.Decode4();
-  const bool start =
-      mode_value == static_cast<uint32_t>(DragonGlideMode::kStart);
-  if (!start && mode_value != static_cast<uint32_t>(DragonGlideMode::kEnd)) {
+  const bool start = mode_value == std::to_underlying(DragonGlideMode::kStart);
+  if (!start && mode_value != std::to_underlying(DragonGlideMode::kEnd)) {
     util::LogDebug("[Dragon] {} glide mode {} dropped", client.character_id(),
                    mode_value);
     return;
@@ -55,7 +56,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kDragonGlide) {
                   client.character_id(), mode_value, vehicle_id, *refused);
     return;
   }
-  client.OnDragonGlide(mode, vehicle_id);
+  client.companion().OnDragonGlide(mode, vehicle_id);
 }
 
 }  // namespace lonems::server

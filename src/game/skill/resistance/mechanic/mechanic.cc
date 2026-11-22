@@ -30,6 +30,11 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/secondary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_force_atom.h"
+#include "user/combat/user_skills.h"
+#include "user/companion/user_summoned.h"
+#include "user/inventory/user_inventory.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -135,9 +140,10 @@ void ApplyHiddenPeace(user::User& user, const wz::SkillEntry& skill,
                       const int32_t level) {
   if (level <= 0 || user.dead() || user.field() == nullptr ||
       !IsMechanicUser(user) ||
-      user.skill_values().Get(kHiddenPeaceSkill, kHiddenPeaceCancelledValue) !=
-          0 ||
-      user.temporary_stats().IsSet(CharacterTemporaryStat::kHiddenPieceOn)) {
+      user.skills().skill_values().Get(kHiddenPeaceSkill,
+                                       kHiddenPeaceCancelledValue) != 0 ||
+      user.buffs().temporary_stats().IsSet(
+          CharacterTemporaryStat::kHiddenPieceOn)) {
     return;
   }
   const std::optional<int32_t> hue = GetMechanicHue(user);
@@ -157,7 +163,7 @@ void ApplyHiddenPeace(user::User& user, const wz::SkillEntry& skill,
                        kHiddenPeaceSkill, skill, level, now),
       MakeMechModeStat(CharacterTemporaryStat::kIndieMMPR, data.indie_mmp_r(),
                        kHiddenPeaceSkill, skill, level, now)};
-  user.SetTemporaryStat(entries);
+  user.buffs().SetTemporaryStat(entries);
 }
 
 [[nodiscard]] bool IsHomingBeaconTarget(const user::User& user,
@@ -174,8 +180,8 @@ void ApplyHiddenPeace(user::User& user, const wz::SkillEntry& skill,
 }
 
 [[nodiscard]] bool IsFullSpreadOn(const user::User& user) {
-  return user.temporary_stats().GetValue(CharacterTemporaryStat::kBombTime) !=
-         0;
+  return user.buffs().temporary_stats().GetValue(
+             CharacterTemporaryStat::kBombTime) != 0;
 }
 
 // DoActiveSkill_ForceAtomCreate 0x15468D0 caps at the count plus 35120017's
@@ -217,7 +223,7 @@ void ApplyHiddenPeace(user::User& user, const wz::SkillEntry& skill,
 
 int32_t GetMechanicMode(const user::User& user) {
   const stat::TemporaryStatEntry* entry =
-      user.temporary_stats().Get(CharacterTemporaryStat::kMechanic);
+      user.buffs().temporary_stats().Get(CharacterTemporaryStat::kMechanic);
   return entry != nullptr && entry->value > 0 ? entry->reason : 0;
 }
 
@@ -226,7 +232,7 @@ bool IsTankMechMode(const user::User& user) {
 }
 
 bool IsRidingMechanic(const user::User& user) {
-  return stat::IsMechanicVehicle(user.temporary_stats());
+  return stat::IsMechanicVehicle(user.buffs().temporary_stats());
 }
 
 bool IsMechanicMetalarmorSkill(const int32_t skill_id) {
@@ -267,7 +273,7 @@ std::optional<std::string_view> CheckMechanicModeCast(const user::User& user) {
       item::WeaponType::kGun) {
     return std::string_view("no gun worn");
   }
-  const stat::TemporaryStats& temporary = user.temporary_stats();
+  const stat::TemporaryStats& temporary = user.buffs().temporary_stats();
   if (temporary.GetValue(CharacterTemporaryStat::kMorph) != 0) {
     return std::string_view("morphed");
   }
@@ -312,7 +318,7 @@ void SetMechanicMode(user::User& user, const wz::SkillEntry& skill,
   entries[count++] = stat::MakeTwoStateTemporaryStat(
       CharacterTemporaryStat::kRideVehicle, stat::kMechanicVehicle, mode,
       kRideVehicleNoExpire, now);
-  user.SetTemporaryStat(std::span(entries).first(count));
+  user.buffs().SetTemporaryStat(std::span(entries).first(count));
 }
 
 void DismountMechanic(user::User& user) {
@@ -369,7 +375,7 @@ void LaunchHomingBeacon(user::User& user, const wz::SkillEntry& skill,
       ++count;
     }
   }
-  user.IssueForceAtomAttacks(
+  user.force_atom().IssueForceAtomAttacks(
       skill.skill_id(),
       advanced ? combat::ForceAtomType::kAdvancedHomingBeacon
                : combat::ForceAtomType::kHomingBeacon,
@@ -381,7 +387,7 @@ void LaunchHomingBeacon(user::User& user, const wz::SkillEntry& skill,
 LONEMS_JOB_SKILL_GATE(JobScope::Branch(job::Job::kMechanic)) {
   const bool riding = IsRidingMechanic(user);
   if (skill_id == SkillIdValue(SkillId::kMechanic4GiantRobotSg88) &&
-      user.FindSummoned(skill_id) != nullptr) {
+      user.summoned().FindSummoned(skill_id) != nullptr) {
     return std::nullopt;
   }
   if (IsMechOnlySkill(skill_id) && !riding) {
@@ -402,8 +408,9 @@ LONEMS_JOB_EVENT(JobScope::Predicate(&IsMechanicDashJob),
                  JobEvent::kJobChanged) {
   const int32_t dash = SkillIdValue(SkillId::kCitizenMechanicDash);
   const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(dash);
-  if (entry != nullptr && !user.GetLearnedSkill(dash).learned()) {
-    std::ignore = user.TeachSkill(dash, entry->max_level(), std::nullopt);
+  if (entry != nullptr && !user.skills().GetLearnedSkill(dash).learned()) {
+    std::ignore =
+        user.skills().TeachSkill(dash, entry->max_level(), std::nullopt);
   }
 }
 
@@ -411,7 +418,7 @@ LONEMS_JOB_EVENT(JobScope::Predicate(&IsMechanicDashJob),
 LONEMS_JOB_EVENT(JobScope::Branch(job::Job::kMechanic), JobEvent::kEnterField) {
   const std::optional<int32_t> magnum =
       inventory::FindBaggedUnchangeableShield(user.character_data());
-  if (magnum && !user.WearEquip(*magnum)) {
+  if (magnum && !user.inventory().WearEquip(*magnum)) {
     util::LogWarn("[Mechanic] {} could not wear {}", user.character_id(),
                   *magnum);
   }
@@ -435,7 +442,7 @@ LONEMS_SKILL_EVENT(SkillId::kCitizenHiddenPeace, SkillEvent::kFieldTick) {
 LONEMS_SKILL_EVENT(SkillId::kCitizenHiddenPeace,
                    SkillEvent::kTemporaryStatEnded) {
   if (event.temporary_stat_ended.reason == TemporaryStatEndReason::kCancelled) {
-    std::ignore = user.SetSkillValue(
+    std::ignore = user.skills().SetSkillValue(
         kHiddenPeaceSkill, kHiddenPeaceCancelledValue, kHiddenPeaceCancelled);
   }
 }

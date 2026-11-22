@@ -19,6 +19,10 @@
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
 #include "game/summoned/summoned_handler.h"
+#include "user/combat/user_skills.h"
+#include "user/companion/user_summoned.h"
+#include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -35,7 +39,7 @@ using stat::CharacterTemporaryStat;
 int32_t CrossSurgeDamageReduce(const user::User& user,
                                const wz::SkillLevelData& data) {
   const int64_t lost =
-      std::max<int64_t>(0, int64_t{user.basic_stat().mhp} -
+      std::max<int64_t>(0, int64_t{user.stat().basic_stat().mhp} -
                                user.character_data().character_stat().hp);
   return static_cast<int32_t>(
       std::min<int64_t>(data.z(), lost * data.y() / util::kPercent));
@@ -52,7 +56,7 @@ constexpr SummonedType kFreeAttackType{.move_ability = MoveAbility::kFlyRandom,
 
 void EndEvilEyeShock(user::User& user) {
   const stat::TemporaryStatEntry* beholder =
-      FindBeholder(user.temporary_stats());
+      FindBeholder(user.buffs().temporary_stats());
   if (beholder == nullptr || beholder->extra[kBeholderShockExtra] == 0) {
     return;
   }
@@ -68,11 +72,11 @@ void StunShockTargets(user::User& user, const combat::AttackResult& result,
 
 // Heals up to the room left below max HP, and never more than cap
 void DrainHp(user::User& user, const int64_t amount, const int64_t cap) {
-  const int64_t room = int64_t{user.basic_stat().mhp} -
+  const int64_t room = int64_t{user.stat().basic_stat().mhp} -
                        user.character_data().character_stat().hp;
   if (const int64_t heal = std::min({amount, cap, room});
       heal > 0 && !user.dead()) {
-    user.IncHp(static_cast<int32_t>(heal));
+    user.stat().IncHp(static_cast<int32_t>(heal));
   }
 }
 
@@ -85,7 +89,7 @@ LONEMS_SKILL_HANDLER(SkillId::kDragonKnightCrossSurge) {
       MakeSkillTemporaryStat(CharacterTemporaryStat::kCrossOverChain, data.x(),
                              skill, level, stat::TemporaryStatClock::now());
   chain.extra[0] = CrossSurgeDamageReduce(user, data);
-  user.SetTemporaryStat(std::span(&chain, 1));
+  user.buffs().SetTemporaryStat(std::span(&chain, 1));
 }
 
 // xCrossOverChain follows the HP the user has lost
@@ -93,8 +97,8 @@ LONEMS_SKILL_EVENT(SkillId::kDragonKnightCrossSurge, SkillEvent::kStatChanged) {
   if ((event.stat_changed.flags & character::cs::kHp) == 0) {
     return;
   }
-  const stat::TemporaryStatEntry* chain =
-      user.temporary_stats().Get(CharacterTemporaryStat::kCrossOverChain);
+  const stat::TemporaryStatEntry* chain = user.buffs().temporary_stats().Get(
+      CharacterTemporaryStat::kCrossOverChain);
   if (chain == nullptr || chain->reason != skill.skill_id()) {
     return;
   }
@@ -106,7 +110,7 @@ LONEMS_SKILL_EVENT(SkillId::kDragonKnightCrossSurge, SkillEvent::kStatChanged) {
   }
   stat::TemporaryStatEntry next = *chain;
   next.extra[0] = reduce;
-  user.SetTemporaryStat(std::span(&next, 1));
+  user.buffs().SetTemporaryStat(std::span(&next, 1));
 }
 
 // prop percent of attacks drain x percent of the damage, at most half max HP
@@ -124,15 +128,17 @@ LONEMS_SKILL_EVENT(SkillId::kDragonKnightLordOfDarkness,
   if (!RollSkillProp(*user.field(), data.prop())) {
     return;
   }
-  DrainHp(user, damage * data.x() / util::kPercent, user.basic_stat().mhp / 2);
+  DrainHp(user, damage * data.x() / util::kPercent,
+          user.stat().basic_stat().mhp / 2);
 }
 
 // sBeholder 1311013 makes CSummoned::ChangeType 0xD63520 a free attacker
 LONEMS_SKILL_HANDLER(SkillId::kDragonKnightEvilEyeOfDomination) {
   const stat::TemporaryStatEntry* beholder =
-      FindBeholder(user.temporary_stats());
+      FindBeholder(user.buffs().temporary_stats());
   constexpr int32_t kevil_eye = SkillIdValue(SkillId::kSpearmanEvilEye);
-  if (beholder == nullptr || user.FindSummoned(kevil_eye) == nullptr) {
+  if (beholder == nullptr ||
+      user.summoned().FindSummoned(kevil_eye) == nullptr) {
     util::LogDebug("[Skill] {} used Evil Eye of Domination with no Evil Eye",
                    user.character_id());
     return;
@@ -140,8 +146,8 @@ LONEMS_SKILL_HANDLER(SkillId::kDragonKnightEvilEyeOfDomination) {
   const bool free_attack =
       beholder->extra[kBeholderModeExtra] != skill.skill_id();
   const int32_t shock = beholder->extra[kBeholderShockExtra];
-  std::ignore = user.SetSummonedType(kevil_eye,
-                                     free_attack ? kFreeAttackType : kHealType);
+  std::ignore = user.summoned().SetSummonedType(
+      kevil_eye, free_attack ? kFreeAttackType : kHealType);
   std::ignore =
       UpdateBeholder(user, free_attack ? skill.skill_id() : kevil_eye, shock);
 }
@@ -150,7 +156,7 @@ LONEMS_SKILL_HANDLER(SkillId::kDragonKnightEvilEyeOfDomination) {
 LONEMS_SKILL_EVENT(SkillId::kDragonKnightEvilEyeOfDomination,
                    SkillEvent::kTemporaryStatSet) {
   const stat::TemporaryStatEntry* beholder =
-      FindBeholder(user.temporary_stats());
+      FindBeholder(user.buffs().temporary_stats());
   if (beholder == nullptr ||
       event.temporary_stat_set.flag.Test(CharacterTemporaryStat::kBeholder) ||
       beholder->extra[kBeholderModeExtra] != skill.skill_id()) {
@@ -163,7 +169,7 @@ LONEMS_SKILL_EVENT(SkillId::kDragonKnightEvilEyeOfDomination,
 // ssBeholder 1311014 makes the next CSummoned::TryDoingHeal 0xD5CE60 attack
 LONEMS_SKILL_HANDLER(SkillId::kDragonKnightEvilEyeShock) {
   const stat::TemporaryStatEntry* beholder =
-      FindBeholder(user.temporary_stats());
+      FindBeholder(user.buffs().temporary_stats());
   if (beholder == nullptr) {
     util::LogDebug("[Skill] {} used Evil Eye Shock with no Evil Eye",
                    user.character_id());
@@ -176,7 +182,7 @@ LONEMS_SKILL_HANDLER(SkillId::kDragonKnightEvilEyeShock) {
 // CSummoned::TryDoingHeal 0xD5CE60 is the heal mode's only attack, sending 0
 LONEMS_SUMMONED_OWN_ATTACK(SkillId::kSpearmanEvilEye) {
   const int32_t shock =
-      GetEvilEyeShockSkill(summoned.skill_id(), user.temporary_stats());
+      GetEvilEyeShockSkill(summoned.skill_id(), user.buffs().temporary_stats());
   return shock != 0 && summoned.type().assist_type == AssistType::kHeal
              ? shock
              : summoned.skill_id();
@@ -193,9 +199,9 @@ LONEMS_SUMMONED_ATTACK_HANDLER(SkillId::kSpearmanEvilEye,
 LONEMS_SUMMONED_ATTACK_HANDLER(SkillId::kSpearmanEvilEye,
                                SkillId::kSpearmanEvilEye) {
   const int32_t shock =
-      GetEvilEyeShockSkill(summoned.skill_id(), user.temporary_stats());
+      GetEvilEyeShockSkill(summoned.skill_id(), user.buffs().temporary_stats());
   EndEvilEyeShock(user);
-  if (const stat::LearnedSkill learned = user.GetLearnedSkill(shock);
+  if (const stat::LearnedSkill learned = user.skills().GetLearnedSkill(shock);
       shock != 0 && learned.learned()) {
     StunShockTargets(user, result, learned.data());
   }
@@ -235,7 +241,7 @@ LONEMS_SUMMONED_SKILL_HANDLER(SkillId::kSpearmanEvilEye,
   if (count == 0) {
     return false;
   }
-  user.SetTemporaryStat(std::span(entries).first(count));
+  user.buffs().SetTemporaryStat(std::span(entries).first(count));
   return true;
 }
 }  // namespace lonems::game::skill

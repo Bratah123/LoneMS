@@ -18,6 +18,7 @@
 #include "net/packet.h"
 #include "net/packets/user/wait_queue_packet.h"
 #include "server/channel/channel_server.h"
+#include "user/social/user_party.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "world/party/party.h"
@@ -167,7 +168,7 @@ WaitQueueCheck WaitQueue::CheckGroup(const user::User& user,
   if (field == nullptr || field->instance() != nullptr) {
     return WaitQueueCheck::kNotHere;
   }
-  const world::party::PartyMembers& party = user.party_members();
+  const world::party::PartyMembers& party = user.party().party_members();
   if (party.party_id == 0) {
     group.users[group.count++] = server_.FindUser(user.character_id());
   } else {
@@ -508,7 +509,7 @@ void WaitQueue::Enter(Line& line) {
     return;
   }
   const auto leader = std::ranges::find_if(users, [](const user::User* user) {
-    const world::party::PartyMembers& party = user->party_members();
+    const world::party::PartyMembers& party = user->party().party_members();
     return party.party_id != 0 && party.leader_id == user->character_id();
   });
   const user::User* party_leader =

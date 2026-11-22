@@ -7,6 +7,7 @@
 #include "net/packet_handler.h"
 #include "net/packets/user/beauty_album_packet.h"
 #include "server/channel/channel_server.h"
+#include "user/look/user_look.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -71,7 +72,8 @@ void OnBeautyAlbumChange(user::User& client, net::InPacket& packet) {
         BeautyAlbumResult::kFailed));
     return;
   }
-  client.OnBeautyAlbumChangeRequest(static_cast<int32_t>(*slot), *form != 0);
+  client.look().OnBeautyAlbumChangeRequest(static_cast<int32_t>(*slot),
+                                           *form != 0);
 }
 
 void OnBeautyAlbumSave(user::User& client, net::InPacket& packet) {
@@ -87,8 +89,8 @@ void OnBeautyAlbumSave(user::User& client, net::InPacket& packet) {
     client.socket().SendPacket(net::packets::user::BeautyAlbumSaveFailed());
     return;
   }
-  client.OnBeautyAlbumSaveRequest(static_cast<int32_t>(*slot),
-                                  static_cast<int32_t>(*kind), *form != 0);
+  client.look().OnBeautyAlbumSaveRequest(
+      static_cast<int32_t>(*slot), static_cast<int32_t>(*kind), *form != 0);
 }
 
 void OnBeautyAlbumDelete(user::User& client, net::InPacket& packet) {
@@ -100,7 +102,7 @@ void OnBeautyAlbumDelete(user::User& client, net::InPacket& packet) {
     client.socket().SendPacket(net::packets::user::BeautyAlbumSaveFailed());
     return;
   }
-  client.OnBeautyAlbumDeleteRequest(static_cast<int32_t>(*slot));
+  client.look().OnBeautyAlbumDeleteRequest(static_cast<int32_t>(*slot));
 }
 
 }  // namespace
@@ -117,7 +119,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kBeautyAlbumRequest) {
       if (packet.remaining() != 0) {
         LogMalformedBeautyAlbumRequest(client, "RefreshRequest");
       }
-      client.OnBeautyAlbumRefreshRequest();
+      client.look().OnBeautyAlbumRefreshRequest();
       return;
     case BeautyAlbumRequestType::kChange:
       OnBeautyAlbumChange(client, packet);

@@ -23,6 +23,8 @@
 #include "net/packet.h"
 #include "net/packets/field/field_attack_obj_packet.h"
 #include "net/packets/user/user_packet.h"
+#include "user/combat/user_skills.h"
+#include "user/companion/user_summoned.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -187,7 +189,8 @@ constexpr auto kShotBodies = std::to_array<ShotBody>({
 [[nodiscard]] std::optional<std::string_view> CheckHeldKeydownBody(
     const user::User& owner, const B2BodyRequest& request,
     const FieldAttackObjClock::time_point now) {
-  const std::optional<combat::KeydownHold>& hold = owner.keydown_hold();
+  const std::optional<combat::KeydownHold>& hold =
+      owner.skills().keydown_hold();
   const HeldKeydownBody* rule = FindHeldKeydownBody(request.skill_id);
   if (rule == nullptr || !hold || hold->skill_id != rule->held_skill_id ||
       (hold->released
@@ -328,7 +331,8 @@ void FieldAttackObjPool::OnArrowPlaterObjRequest(
     refuse("the character is dead");
     return;
   }
-  const std::optional<combat::KeydownHold>& hold = owner.keydown_hold();
+  const std::optional<combat::KeydownHold>& hold =
+      owner.skills().keydown_hold();
   if (!hold || hold->skill_id != kArrowPlatterSkill || hold->released ||
       now - hold->last_request > constants::kKeydownHoldTimeout) {
     refuse("no Arrow Platter keydown");
@@ -538,7 +542,8 @@ bool FieldAttackObjPool::OnB2BodyCreateRequest(
   const uint32_t owner_id = box ? request.owner_id : pending->owner_id;
   const user::User* owner = users.Find(owner_id);
   const summoned::Summoned* summoned =
-      owner != nullptr ? owner->FindSummoned(request.skill_id) : nullptr;
+      owner != nullptr ? owner->summoned().FindSummoned(request.skill_id)
+                       : nullptr;
   if (summoned == nullptr ||
       (pending != nullptr && pending->summoned_id != summoned->id())) {
     return drop("no live summon of the owner");
@@ -616,7 +621,8 @@ bool FieldAttackObjPool::OnB2BodyVelocityRequest(
   }
   const user::User* owner = users.Find(found->owner_id);
   const summoned::Summoned* summoned =
-      owner != nullptr ? owner->FindSummoned(request.skill_id) : nullptr;
+      owner != nullptr ? owner->summoned().FindSummoned(request.skill_id)
+                       : nullptr;
   if (summoned == nullptr || summoned->id() != found->summoned_id) {
     return drop("no live summon of the owner");
   }
@@ -670,7 +676,8 @@ void FieldAttackObjPool::EraseGoneSummonedBodies(const UserPool& users) {
   std::erase_if(summoned_bodies_, [&users](const SummonedBodies& set) {
     const user::User* owner = users.Find(set.owner_id);
     const summoned::Summoned* summoned =
-        owner != nullptr ? owner->FindSummoned(set.skill_id) : nullptr;
+        owner != nullptr ? owner->summoned().FindSummoned(set.skill_id)
+                         : nullptr;
     return summoned == nullptr || summoned->id() != set.summoned_id ||
            users.Find(set.receiver_id) == nullptr;
   });

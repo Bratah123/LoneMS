@@ -27,6 +27,8 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
@@ -143,8 +145,8 @@ void CreateRoseCarteAreas(user::User& user,
   if (field == nullptr || user.dead()) {
     return;
   }
-  const auto level =
-      static_cast<uint8_t>(user.GetLearnedSkill(request.skill_id).level);
+  const auto level = static_cast<uint8_t>(
+      user.skills().GetLearnedSkill(request.skill_id).level);
   const field::AffectedAreaClock::time_point now =
       field::AffectedAreaClock::now();
   const auto cap = static_cast<size_t>(std::max(skill.mob_count(), 1));
@@ -191,7 +193,7 @@ LONEMS_SKILL_EVENT(SkillId::kPhantom4CarteNoir, SkillEvent::kAttackResolved) {
 LONEMS_SKILL_HANDLER(SkillId::kPhantom4Penombre1003) {
   combat::OpenAddAttack(user, kPenombre, skill.skill_id(),
                         constants::kPhantomAddAttackWindow);
-  const stat::TemporaryStats& temporary = user.temporary_stats();
+  const stat::TemporaryStats& temporary = user.buffs().temporary_stats();
   if (temporary.IsSet(CharacterTemporaryStat::kIgnoreMobpdpR) &&
       temporary.GetReason(CharacterTemporaryStat::kIgnoreMobpdpR) !=
           skill.skill_id()) {
@@ -200,7 +202,7 @@ LONEMS_SKILL_HANDLER(SkillId::kPhantom4Penombre1003) {
   const stat::TemporaryStatEntry ignore = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kIgnoreMobpdpR, skill.GetLevelData(level).y(),
       skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&ignore, 1));
+  user.buffs().SetTemporaryStat(std::span(&ignore, 1));
 }
 
 LONEMS_ATTACK_GATE(SkillId::kPhantom4Penombre1010) {
@@ -229,7 +231,7 @@ LONEMS_SKILL_HANDLER(SkillId::kPhantom4VolDAme) {
   }
   const stat::TemporaryStatEntry stolen =
       MakeVolDAmeStat(buff, skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&stolen, 1));
+  user.buffs().SetTemporaryStat(std::span(&stolen, 1));
 }
 
 LONEMS_SKILL_HANDLER(SkillId::kPhantom4MapleWarrior) {
@@ -255,13 +257,13 @@ LONEMS_SKILL_HANDLER(SkillId::kPhantom4FinalJudgmentDraw) {
       skill, level, stat::TemporaryStatClock::now());
   judgement.extra[constants::kFinalJudgementDropExtra] = data.w();
   judgement.extra[constants::kFinalJudgementDrainExtra] = data.z();
-  user.SetTemporaryStat(std::span(&judgement, 1));
+  user.buffs().SetTemporaryStat(std::span(&judgement, 1));
 }
 
 // The Drain card's hook takes this share too while that card is up
 LONEMS_SKILL_EVENT(SkillId::kPhantom4FinalJudgmentDraw,
                    SkillEvent::kAttackResolved) {
-  const stat::TemporaryStats& temporary = user.temporary_stats();
+  const stat::TemporaryStats& temporary = user.buffs().temporary_stats();
   if (event.attack_resolved.result == nullptr ||
       temporary.GetReason(CharacterTemporaryStat::kFinalJudgement) !=
           skill.skill_id() ||

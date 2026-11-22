@@ -15,6 +15,7 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/combat/user_skills.h"
 #include "user/user.h"
 #include "util/time.h"
 #include "wz/skill_info.h"
@@ -67,26 +68,26 @@ LONEMS_ATTACK_HANDLER(SkillId::kJett4StarforceSalvo) {
                            }) ||
       GetWornWeaponType(user.character_data(), item::BodyPart::kWeapon) !=
           item::WeaponType::kGun ||
-      !user.GetLearnedSkill(showdown).learned()) {
+      !user.skills().GetLearnedSkill(showdown).learned()) {
     return;
   }
-  std::ignore = user.SetSkillValue(
+  std::ignore = user.skills().SetSkillValue(
       showdown, kStrikeforceDeadlineValue,
       util::NowSteadyMillis() + constants::kStrikeforceShowdownWindow.count());
 }
 
 // TryDoingDelayedSkill 0x1545AE0 fires it, no cost check, once per armed shot
 LONEMS_ATTACK_GATE(SkillId::kJett4StrikeforceShowdown) {
-  const int64_t deadline =
-      user.skill_values().Get(request.skill_id, kStrikeforceDeadlineValue);
+  const int64_t deadline = user.skills().skill_values().Get(
+      request.skill_id, kStrikeforceDeadlineValue);
   if (deadline == kNoStrikeforceShowdown ||
       util::SteadyMillis(now) > deadline) {
     return combat::AttackGate{
         .result = combat::AttackGateResult::kRefuse,
         .reason = "no hitting Starforce Salvo shot armed it"};
   }
-  std::ignore = user.SetSkillValue(request.skill_id, kStrikeforceDeadlineValue,
-                                   kNoStrikeforceShowdown);
+  std::ignore = user.skills().SetSkillValue(
+      request.skill_id, kStrikeforceDeadlineValue, kNoStrikeforceShowdown);
   return combat::AttackGate{.result = combat::AttackGateResult::kAllowFree,
                             .reason = {}};
 }
