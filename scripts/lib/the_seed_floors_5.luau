@@ -53,14 +53,13 @@ floors.floor = {
 	-- 100 of each of the four Sahel monsters
 	[kQuartet] = {
 		goal = 100,
-		progressStep = 10,
 		mobs = {
 			{ id = 9309016, name = "Meerkats" },
 			{ id = 9309017, name = "Kiyos" },
 			{ id = 9309018, name = "Sand Rats" },
 			{ id = 9309019, name = "Scorpions" },
 		},
-		progressLine = "%s defeated: %d / %d",
+		progressLine = "%s: %d / %d",
 	},
 	-- The explorer (2540006) starts the hunt; only the monster the screen shows holds Dark Energy
 	[kDarkEnergy] = {
@@ -72,7 +71,6 @@ floors.floor = {
 		},
 		perKill = 10,
 		goal = 1000,
-		progressStep = 100,
 		changeSeconds = 10,
 		introLine = "These monsters are leaking Dark Energy. Only one kind holds it at a time, and it keeps changing. Hunt the one I point out!",
 		huntLine = "The %s holds the Dark Energy right now!",
@@ -170,14 +168,13 @@ floors.floor = {
 	-- 30 of each Leafre monster, under falling rocks; a fall at the bottom right goes back to in00
 	[kBeetles] = {
 		goal = 30,
-		progressStep = 10,
 		mobs = {
 			{ id = 9309023, name = "Beetles" },
 			{ id = 9309024, name = "Dual Beetles" },
 			{ id = 9309025, name = "Harps" },
 			{ id = 9309026, name = "Blood Harps" },
 		},
-		progressLine = "%s defeated: %d / %d",
+		progressLine = "%s: %d / %d",
 		start = "in00",
 		trapLine = "You fell! Back to the start of the floor.",
 		warnLine = "Careful! A fall from here sends you back to the start.",
@@ -339,21 +336,27 @@ local function shuffled(list: { any }): { any }
 	return copy
 end
 
--- Per-template kill lines of a killCount floor, every progressStep and at the goal
+-- Every template's count of a killCount floor on one top line
 local function countTemplateKill(instance: Instance, floor: number, templateId: number)
 	local rule = floors.floor[floor]
+	local own = floorState(instance, floor)
+	local count = nil
 	for _, mob in rule.mobs do
 		if mob.id == templateId then
-			local own = floorState(instance, floor)
 			own.kills = own.kills or {}
-			local kills = (own.kills[templateId] or 0) + 1
-			own.kills[templateId] = kills
-			if kills <= rule.goal and (kills % rule.progressStep == 0 or kills == rule.goal) then
-				instance:message(0, string.format(rule.progressLine, mob.name, kills, rule.goal))
-			end
-			return
+			count = (own.kills[templateId] or 0) + 1
+			own.kills[templateId] = count
 		end
 	end
+	if count == nil or count > rule.goal then
+		return
+	end
+	local parts = {}
+	for _, mob in rule.mobs do
+		local shown = math.min(own.kills[mob.id] or 0, rule.goal)
+		table.insert(parts, string.format(rule.progressLine, mob.name, shown, rule.goal))
+	end
+	instance:staticScreenMessage(0, table.concat(parts, theSeed.progressSeparator))
 end
 
 -- 36F --------------------------------------------------------------------------
@@ -505,9 +508,7 @@ local function darkEnergyKill(instance: Instance, templateId: number)
 		return
 	end
 	own.energy += rule.perKill
-	if own.energy % rule.progressStep == 0 or own.energy >= rule.goal then
-		instance:message(0, string.format(rule.progressLine, math.min(own.energy, rule.goal), rule.goal))
-	end
+	instance:staticScreenMessage(0, string.format(rule.progressLine, math.min(own.energy, rule.goal), rule.goal))
 	if own.energy >= rule.goal then
 		notice(instance, kDarkEnergy, rule.doneLine)
 		instance:clearStage()
@@ -890,7 +891,7 @@ local function newtieKill(instance: Instance, templateId: number, killerId: numb
 		return
 	end
 	player.taskKills += 1
-	instance:message(killerId, string.format(rule.taskLine, player.taskKills, player.task))
+	instance:staticScreenMessage(killerId, string.format(rule.taskLine, player.taskKills, player.task))
 	if player.taskKills >= player.task then
 		instance:message(killerId, rule.taskDoneLine)
 	end

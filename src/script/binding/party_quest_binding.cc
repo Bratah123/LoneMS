@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "game/constants/instance/party_quest_constants.h"
+#include "game/constants/script/script_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_instance.h"
 #include "game/field/party_quest/party_quest.h"
@@ -23,6 +24,7 @@
 #include "net/client_socket.h"
 #include "net/packets/field/field_packet.h"
 #include "net/packets/user/user_packet.h"
+#include "net/packets/wvs_context/wvs_context_packet.h"
 #include "script/binding/binding.h"
 #include "script/binding/field.h"
 #include "script/binding/instance.h"
@@ -350,6 +352,28 @@ LONEMS_SCRIPT_METHOD(Instance, message,
   const int64_t character_id = args.CheckInt64(1);
   const net::OutPacket packet = net::packets::user::UserChatMsg(
       net::packets::user::ChatLogType::kSystem, args.CheckString(2));
+  if (character_id == 0) {
+    for (const std::unique_ptr<game::field::Field>& field :
+         hook.instance.fields()) {
+      field->user_pool().Broadcast(packet);
+    }
+  } else if (const user::User* user = FindRunUser(hook, args, 1)) {
+    user->socket().SendPacket(packet);
+  }
+  return ScriptArgs::Return();
+}
+
+// A top line that replaces the last one and fades, to every field for 0
+LONEMS_SCRIPT_METHOD(Instance, staticScreenMessage,
+                     "(self, characterId: number, text: string) -> ()") {
+  const RunHook hook = ResolveRunHook(self, args);
+  const int64_t character_id = args.CheckInt64(1);
+  const std::string_view text = args.CheckString(2);
+  if (text.empty() || text.size() > game::constants::kMaxScriptMessageLength) {
+    luaL_argerror(args.state(), args.stack_index(2), "1 to 1024 bytes");
+  }
+  const net::OutPacket packet =
+      net::packets::wvs_context::ReplacingScreenMessage(text);
   if (character_id == 0) {
     for (const std::unique_ptr<game::field::Field>& field :
          hook.instance.fields()) {

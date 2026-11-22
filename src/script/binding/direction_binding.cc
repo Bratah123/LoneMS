@@ -472,6 +472,15 @@ LONEMS_SCRIPT_METHOD(User, screenEffect, "(self, path: string) -> ()") {
   return ScriptArgs::Return();
 }
 
+LONEMS_SCRIPT_METHOD(User, screenAutoLetterBox,
+                     "(self, path: string, z: number?) -> ()") {
+  SendToUser(self, args,
+             net::packets::field::FieldEffectScreenAutoLetterBox(
+                 CheckPath(args, 1),
+                 args.OptInt(2, net::packets::field::kScreenEffectZOffset)));
+  return ScriptArgs::Return();
+}
+
 LONEMS_SCRIPT_METHOD(User, fieldSound, "(self, path: string) -> ()") {
   SendToUser(self, args,
              net::packets::field::FieldEffectSound(CheckPath(args, 1)));
@@ -583,6 +592,17 @@ LONEMS_SCRIPT_METHOD(User, progressMessage, "(self, text: string) -> ()") {
   }
   SendToUser(self, args,
              net::packets::wvs_context::ScriptProgressMessage(text));
+  return ScriptArgs::Return();
+}
+
+// A top line that replaces the last one and fades out
+LONEMS_SCRIPT_METHOD(User, staticScreenMessage, "(self, text: string) -> ()") {
+  const std::string_view text = args.CheckString(1);
+  if (text.empty() || text.size() > game::constants::kMaxScriptMessageLength) {
+    luaL_argerror(args.state(), args.stack_index(1), "1 to 1024 bytes");
+  }
+  SendToUser(self, args,
+             net::packets::wvs_context::ReplacingScreenMessage(text));
   return ScriptArgs::Return();
 }
 

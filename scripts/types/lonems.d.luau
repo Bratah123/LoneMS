@@ -109,6 +109,7 @@ declare class Instance
     function spawnReactor(self, fieldId: number, templateId: number, x: number, y: number, flip: boolean?): number
     function startDefense(self, fieldId: number): boolean
     function startEncounter(self): boolean
+    function staticScreenMessage(self, characterId: number, text: string): ()
     function takeItem(self, characterId: number, itemId: number, count: number): number
     function warp(self, characterId: number, fieldId: number, portal: number?): ()
     function warpAll(self, fieldId: number, portal: number?): ()
@@ -424,6 +425,7 @@ declare class User
     function retreatVoyage(self): boolean
     function revivePet(self, sn: string, lifeItemId: number): boolean
     function rollNebuliteBox(self): number
+    function screenAutoLetterBox(self, path: string, z: number?): ()
     function screenEffect(self, path: string): ()
     function scrollMonologue(self, text: string, align: number, speed: number, decTic: number, stayModal: boolean?): ()
     function setAllianceNotice(self, notice: string): string
@@ -455,6 +457,7 @@ declare class User
     function spawnMirrorDungeonBoss(self): boolean
     function speaker(self, templateId: number): Npc
     function startMerchantUnionVoyage(self): string?
+    function staticScreenMessage(self, text: string): ()
     function teachSkill(self, skill: number, level: number, masterLevel: number?): boolean
     function teleport(self, portal: string): boolean
     function timedRecord(self, key: string, period: "day" | "week"): number

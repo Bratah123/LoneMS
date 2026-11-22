@@ -271,6 +271,14 @@ OutPacket FieldEffectScreen(const std::string_view path) {
   return packet;
 }
 
+OutPacket FieldEffectScreenAutoLetterBox(const std::string_view path,
+                                         const int32_t z_offset) {
+  OutPacket packet = FieldEffect(FieldEffectType::kScreenAutoLetterBox);
+  packet.EncodeStr(path);
+  packet.Encode4(static_cast<uint32_t>(z_offset));
+  return packet;
+}
+
 OutPacket FieldEffectSound(const std::string_view path) {
   OutPacket packet = FieldEffect(FieldEffectType::kSound);
   packet.EncodeStr(path);

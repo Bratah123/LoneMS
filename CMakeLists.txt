@@ -781,6 +781,7 @@ add_library(lonems_core OBJECT
     src/net/packets/user/fps_mode_packet.cc
     src/net/handlers/user/fps_mode_handler.cc
     src/game/item/lottery_item.cc
+    src/net/handlers/user/profession_handler.cc
 )
 target_include_directories(lonems_core PUBLIC include)
 target_link_libraries(lonems_core PUBLIC asio mariadb argon2 Luau.VM Luau.Compiler)

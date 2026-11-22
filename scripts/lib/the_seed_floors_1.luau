@@ -1,5 +1,6 @@
 --!strict
 -- Tower of Oz floors 1-4 (event the_seed_1): each floor's rule, its scripts and its hooks
+local direction = require("lib/direction")
 local theSeed = require("lib/the_seed")
 
 local floors = {}
@@ -27,8 +28,10 @@ floors.floor = {
 			{ hint = "hint01", first = 12, last = 18 },
 			{ hint = "hint02", first = 19, last = 29 },
 		},
-		views = 3,
-		litSeconds = 5,
+		-- The camera visits each step in order (speed in px per second) and holds on it
+		tour = { cameraSpeed = 300, holdMs = 300, homeSpeed = 600, failsafeSecondsPerStep = 2 },
+		-- Reactor.wz 9260016 state 1: a 300 ms frame, then 1800 ms fading to nothing
+		stepAnimationMs = 2100,
 		lit = 1,
 		dark = 0,
 		checkpoints = {
@@ -36,16 +39,14 @@ floors.floor = {
 			{ portal = "go_hint01", x = 1142 },
 			{ portal = "go_hint02", x = 2038 },
 		},
-		shownLine = "Watch closely! I'll light the path for a moment. (%d / %d)",
-		spentLine = "I will only show you three times. You'll have to remember the way.",
-		litLine = "The path is already lit. Hurry!",
+		shownLine = "Watch closely! I'll light the path for a moment.",
+		litLine = "I'm already showing someone this part of the path. Watch with them!",
 		reachedLine = "You made it across! The barrier is down, step in again to go on.",
 	},
 	-- Hold 1,000 Ancient Turtle Eggs; the duel of Ripley, Secreta and Fleta pays a winning bet twice
 	[kDuel] = {
 		eggs = { 4009237, 4009238 },
 		goal = 1000,
-		progressStep = 100,
 		duelSeconds = 120,
 		markerSeconds = 10,
 		payout = 2,
@@ -67,7 +68,6 @@ floors.floor = {
 		goal = 300,
 		gain = 5,
 		loss = 3,
-		progressStep = 25,
 		splitX = 640,
 		flipSeconds = 30,
 		landing = { left = "inLeft", right = "inRight" },
@@ -126,10 +126,6 @@ local function notice(instance: Instance, floor: number, text: string)
 	end
 end
 
-local function crossedStep(before: number, after: number, step: number): boolean
-	return math.floor(before / step) ~= math.floor(after / step)
-end
-
 -- 2F --------------------------------------------------------------------------
 
 local function setSection(field: Field, section: { [string]: any }, state: number)
@@ -141,11 +137,9 @@ end
 local function startPath(instance: Instance)
 	local rule = floors.floor[kPath]
 	local own = floorState(instance, kPath)
-	own.views = {}
 	own.lit = {}
 	local field = fieldOf(instance, kPath)
 	for index, section in rule.sections do
-		own.views[index] = 0
 		own.lit[index] = false
 		instance:cancelTimer(timerName(kPath, `dark{index}`))
 		if field ~= nil then
@@ -154,27 +148,50 @@ local function startPath(instance: Instance)
 	end
 end
 
-local function showPath(instance: Instance, characterId: number, index: number)
+-- A tour cut short by a disconnect or a warp is ended by this timer
+local function armPath(instance: Instance, index: number)
 	local rule = floors.floor[kPath]
 	local section = rule.sections[index]
-	local own = floorState(instance, kPath)
-	local field = fieldOf(instance, kPath)
-	if section == nil or own.views == nil or field == nil then
+	if section == nil then
 		return
 	end
-	if own.lit[index] then
-		instance:message(characterId, rule.litLine)
-		return
+	local steps = section.last - section.first + 1
+	instance:setTimer(timerName(kPath, `dark{index}`), steps * rule.tour.failsafeSecondsPerStep)
+	instance:message(0, rule.shownLine)
+end
+
+local function waitFor(user: User, ms: number): number
+	if ms > 0 then
+		user:delay(ms)
 	end
-	if own.views[index] >= rule.views then
-		instance:message(characterId, rule.spentLine)
-		return
+	return math.max(ms, 0)
+end
+
+-- Each step plays its fade once: a step is reset as soon as its animation is over
+local function tourSection(user: User, field: Field, section: { [string]: any })
+	local rule = floors.floor[kPath]
+	local tour = rule.tour
+	local litAt: { [number]: number } = {}
+	local elapsed = 0
+	local nextDark = section.first
+	direction.begin(user)
+	for index = section.first, section.last do
+		local name = tostring(index)
+		local step = field:reactorByName(name)
+		if step ~= nil then
+			elapsed += waitFor(user, user:cameraMove(step.x, step.y, tour.cameraSpeed))
+		end
+		field:setReactorState(name, rule.lit)
+		litAt[index] = elapsed
+		elapsed += waitFor(user, tour.holdMs)
+		while nextDark < index and elapsed - litAt[nextDark] >= rule.stepAnimationMs do
+			field:setReactorState(tostring(nextDark), rule.dark)
+			nextDark += 1
+		end
 	end
-	own.views[index] += 1
-	own.lit[index] = true
-	setSection(field, section, rule.lit)
-	instance:setTimer(timerName(kPath, `dark{index}`), rule.litSeconds)
-	instance:message(0, string.format(rule.shownLine, own.views[index], rule.views))
+	elapsed += waitFor(user, user:cameraBack(tour.homeSpeed))
+	waitFor(user, rule.stepAnimationMs - (elapsed - litAt[section.last]))
+	direction.finish(user)
 end
 
 local function darkenPath(instance: Instance, what: string)
@@ -222,10 +239,9 @@ local function checkEggs(instance: Instance)
 	local rule = floors.floor[kDuel]
 	local own = floorState(instance, kDuel)
 	local total = partyEggs(instance)
-	local shown = own.shown or 0
-	if crossedStep(shown, total, rule.progressStep) then
+	if total ~= own.shown then
 		own.shown = total
-		instance:message(0, string.format(rule.progressLine, math.min(total, rule.goal), rule.goal))
+		instance:staticScreenMessage(0, string.format(rule.progressLine, math.min(total, rule.goal), rule.goal))
 	end
 	if total >= rule.goal and not stateOf(instance).cleared[kDuel] then
 		instance:clearStage()
@@ -387,8 +403,8 @@ local function balanceKill(instance: Instance, killerId: number, x: number)
 		instance:message(killerId, string.format(rule.lossLine, before - after))
 	end
 	own.score = after
-	if after > before and (crossedStep(before, after, rule.progressStep) or after >= rule.goal) then
-		instance:message(0, string.format(rule.progressLine, math.min(after, rule.goal), rule.goal))
+	if after ~= before then
+		instance:staticScreenMessage(0, string.format(rule.progressLine, math.min(after, rule.goal), rule.goal))
 	end
 	if after >= rule.goal then
 		instance:cancelTimer(timerName(kBalance, "flip"))
@@ -404,12 +420,29 @@ end
 
 -- hint00-02 ---------------------------------------------------------------------
 
-function floors.showHint(user: User, section: number)
+-- One viewer per section: the camera follows each step lighting up, the party sees the steps
+function floors.showHint(user: User, index: number)
 	local run = user.partyQuest
 	if run == nil or theSeed.floorOf(user.fieldId) ~= kPath then
 		return
 	end
-	run:signal("hint", section)
+	local rule = floors.floor[kPath]
+	local section = rule.sections[index]
+	local floorStates = run.state.floors
+	local own = if floorStates ~= nil then floorStates[kPath] else nil
+	if section == nil or own == nil or own.lit == nil then
+		return
+	end
+	if own.lit[index] then
+		user:message(rule.litLine)
+		return
+	end
+	own.lit[index] = true
+	run:signal("hint", index)
+	local field = user.field
+	tourSection(user, field, section)
+	setSection(field, section, rule.dark)
+	own.lit[index] = false
 end
 
 -- Floor starts, restarts and hooks -----------------------------------------------
@@ -488,13 +521,8 @@ function floors.onMobDie(
 	if rewarded ~= 1 or stateOf(instance).cleared[floor] then
 		return
 	end
-	if floor == kOverload and table.find(floors.floor[kOverload].mobs, templateId) ~= nil then
-		local own = floorState(instance, kOverload)
-		own.kills = (own.kills or 0) + 1
-		if own.kills <= floors.floor[kOverload].kills then
-			theSeed.progress(instance, own.kills, floors.floor[kOverload].kills)
-		end
-	elseif floor == kBalance and templateId == floors.floor[kBalance].mob then
+	-- 1F's kills and damage share one top line, which the stage's damage goal shows
+	if floor == kBalance and templateId == floors.floor[kBalance].mob then
 		balanceKill(instance, killerId, x)
 	end
 end
@@ -524,7 +552,7 @@ end
 
 function floors.onSignal(instance: Instance, name: string, characterId: number, first: any, second: any)
 	if name == "hint" and type(first) == "number" then
-		showPath(instance, characterId, first)
+		armPath(instance, first)
 	elseif name == "bet" and type(first) == "number" and type(second) == "number" then
 		placeBet(instance, characterId, first, second)
 	end

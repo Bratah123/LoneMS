@@ -73,12 +73,11 @@ floors.floor = {
 			{ x = 334, y = -203, place = "upper right" },
 			{ x = 966, y = -444, place = "upper right" },
 		},
-		progressStep = 5,
 		names = { [9309014] = "Bellamoa", [9309015] = "Plead" },
 		waveLine = "Monsters are running around the %s!",
 		busyLine = "There are still monsters running around!",
 		hiddenLine = "The monsters have gone back into hiding.",
-		progressLine = "%s defeated: %d / %d",
+		progressLine = "%s: %d / %d",
 		burrowLine = "The burrow is too narrow to squeeze into.",
 	},
 	-- 6 Red Sand Powder on aquaris29_1 makes a crystal; aquaris29_2 at state n takes n crystals to state 8
@@ -425,9 +424,15 @@ local function burrowKill(instance: Instance, templateId: number)
 	end
 	local count = (kills[templateId] or 0) + 1
 	kills[templateId] = count
-	if count <= rule.goal and (count % rule.progressStep == 0 or count == rule.goal) then
-		instance:message(0, string.format(rule.progressLine, name, count, rule.goal))
+	if count > rule.goal then
+		return
 	end
+	local parts = {}
+	for _, mob in rule.mobs do
+		local shown = math.min(kills[mob] or 0, rule.goal)
+		table.insert(parts, string.format(rule.progressLine, rule.names[mob], shown, rule.goal))
+	end
+	instance:staticScreenMessage(0, table.concat(parts, theSeed.progressSeparator))
 end
 
 -- aquaris28_hid: the burrows hid00-07 are where the waves come from, not ways for climbers
@@ -499,6 +504,7 @@ local function fairyKill(instance: Instance, templateId: number, killerId: numbe
 		own.kills = math.max(0, before - rule.fairyCost)
 		instance:spawnMobs(theSeed.fieldOf(kFairies), rule.infuriated, x, y, 1)
 		instance:message(0, string.format(rule.angryLine, before - own.kills))
+		theSeed.progress(instance, own.kills, rule.kills)
 		return
 	end
 	if table.find(rule.mobs, templateId) == nil then
@@ -766,7 +772,7 @@ local function leatherPicked(instance: Instance, user: User, itemId: number)
 	local held = user:itemCount(itemId)
 	if held <= rule.goal then
 		local line = if itemId == rule.purple then rule.purpleLine else rule.yellowLine
-		user:message(string.format(line, held, rule.goal))
+		user:staticScreenMessage(string.format(line, held, rule.goal))
 	end
 	if itemId == rule.purple and held >= rule.goal then
 		instance:clearStage()

@@ -38,6 +38,13 @@ namespace lonems::net::packets::wvs_context {
 // CWvsContext::OnScriptProgressMessage 0x16879F0: one string, the quest notice
 [[nodiscard]] OutPacket ScriptProgressMessage(std::string_view text);
 
+// CWvsContext::OnStaticScreenMessage 0x1687B40: u8, str, u8. LP 185 removes it
+[[nodiscard]] OutPacket StaticScreenMessage(std::string_view text,
+                                            bool replace_lines,
+                                            bool fade_out_6s);
+// A counter line: one at a time, each update replacing the last, no LP 185
+[[nodiscard]] OutPacket ReplacingScreenMessage(std::string_view text);
+
 // CWvsContext::OnGivePopularityResult 0x16F4A50 refusal modes
 enum class GivePopularityFailType : uint8_t {
   // StringPool 350, the name is wrong

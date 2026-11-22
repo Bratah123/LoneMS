@@ -125,13 +125,20 @@ local scenes: { [number]: Scene } = {
 local kFadeMs = 800
 local kBlackAlpha = 255
 
-local function monologue(user: User, scene: Scene)
+-- Alicia's dialog, since the monologue window blacks out the art
+local function narrate(user: User, scene: Scene)
+	local alicia = user:speaker(intro.npc.alicia)
+	local options = { noEsc = true }
 	user:setDirectionMode(false)
 	for index, text in scene.lines do
 		if scene.voice ~= nil then
 			user:fieldSound(`{voicePath}{scene.voice}/{index - 1}`)
 		end
-		user:monologue(text, index == #scene.lines)
+		if index < #scene.lines then
+			alicia:sayNext(text, options)
+		else
+			alicia:sayOk(text, options)
+		end
 	end
 	user:setDirectionMode(true)
 end
@@ -145,14 +152,11 @@ function intro.playScene(user: User)
 	direction.begin(user, { lock = false, blackFrame = true })
 	user:setDirectionMode(true)
 	user:forcedInput("none")
-	-- A blind off with no layer yet crashes the client: each scene is a new field
-	user:blind(true, kBlackAlpha, 0, 0, 0, 0)
-	user:blind(false, 0, 0, 0, 0, kFadeMs)
 	for _, effect in scene.effects do
-		user:showDirectionEffect(effectPath .. effect, 0, 0, 0)
+		user:screenAutoLetterBox(effectPath .. effect)
 	end
 	user:delay(kFadeMs)
-	monologue(user, scene)
+	narrate(user, scene)
 	user:blind(true, kBlackAlpha, 0, 0, 0, kFadeMs)
 	user:delay(kFadeMs)
 	direction.finish(user)

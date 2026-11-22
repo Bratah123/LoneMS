@@ -82,6 +82,22 @@ OutPacket ScriptProgressMessage(const std::string_view text) {
   return packet;
 }
 
+OutPacket StaticScreenMessage(const std::string_view text,
+                              const bool replace_lines,
+                              const bool fade_out_6s) {
+  OutPacket packet(opcode::Server::kStaticScreenMessage);
+  packet.Encode1(replace_lines ? 1 : 0);
+  packet.EncodeStr(text);
+  packet.Encode1(fade_out_6s ? 1 : 0);
+  return packet;
+}
+
+OutPacket ReplacingScreenMessage(const std::string_view text) {
+  constexpr bool kReplaceLines = true;
+  constexpr bool kFadeOut = true;
+  return StaticScreenMessage(text, kReplaceLines, kFadeOut);
+}
+
 // CWvsContext::OnSetMaplePoint 0x16A99B0 u32 -> CWvsContext+23908
 OutPacket SetMaplePoint(const int32_t maple_point) {
   OutPacket packet(opcode::Server::kSetMaplePoint);

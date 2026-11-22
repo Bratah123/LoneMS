@@ -23,7 +23,6 @@ floors.floor = {
 		slimePoints = 1,
 		kingPoints = 30,
 		goal = 300,
-		progressStep = 10,
 		kingSeconds = 30,
 		kingStaySeconds = 10,
 		kingSpawns = {
@@ -244,10 +243,6 @@ local function notice(instance: Instance, floor: number, text: string)
 	end
 end
 
-local function crossedStep(before: number, after: number, step: number): boolean
-	return math.floor(before / step) ~= math.floor(after / step)
-end
-
 local function countKill(instance: Instance, floor: number, goal: number)
 	local own = floorState(instance, floor)
 	own.kills = (own.kills or 0) + 1
@@ -305,8 +300,8 @@ local function slimeKill(instance: Instance, templateId: number)
 	local before = own.score or 0
 	local after = before + points
 	own.score = after
-	if crossedStep(before, after, rule.progressStep) or after >= rule.goal then
-		instance:message(0, string.format(rule.progressLine, math.min(after, rule.goal), rule.goal))
+	if before < rule.goal then
+		instance:staticScreenMessage(0, string.format(rule.progressLine, math.min(after, rule.goal), rule.goal))
 	end
 	if after >= rule.goal then
 		instance:clearStage()

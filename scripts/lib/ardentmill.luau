@@ -22,6 +22,7 @@ function ardentmill.leave(user: User)
 	local field = tonumber(record:getEx("field"))
 	if field == nil then
 		user:warp(kFallbackField, kFallbackPortal)
+		return
 	end
 	user:warp(field :: number, tonumber(record:getEx("portal")))
 end

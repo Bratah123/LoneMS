@@ -236,15 +236,29 @@ enum class ClosingNoticeKind : uint8_t {
 
 // CField::OnFieldEffect 0x7B82D0 type. v162 lacks KMST 8 and 9
 enum class FieldEffectType : uint8_t {
+  kSummon = 0,
   kTremble = 1,
   kObject = 2,
+  kObjectDisable = 3,
   kScreen = 4,
   kSound = 5,
   kMobHpTag = 6,
   kChangeBgm = 7,
+  kRewordRullet = 8,
   kTopScreen = 9,
+  kScreenDelayed = 10,
+  kTopScreenDelayed = 11,
+  kScreenAutoLetterBox = 12,
+  kFloatingUi = 13,
   kBlind = 14,
+  kGrayScale = 15,
+  kOnOffLayer = 16,
+  kOverlap = 17,
+  kOverlapDetail = 18,
+  kRemoveOverlapDetail = 19,
+  kColorChange = 20,
   kStageClear = 21,
+  kPlayBgm = 22,
 };
 
 // LP 380 type 1 -> Effect_Tremble(force, heavy, delay)
@@ -252,6 +266,11 @@ enum class FieldEffectType : uint8_t {
                                            uint16_t force);
 // LP 380 type 4: a path without .img is under Map/Effect.img
 [[nodiscard]] OutPacket FieldEffectScreen(std::string_view path);
+// CField::ShowScreenEffect 0x79E920 adds this to the screen layer's z
+inline constexpr int32_t kScreenEffectZOffset = 0;
+// Centred on screen and never flipped, 1024x768 art gets side bars
+[[nodiscard]] OutPacket FieldEffectScreenAutoLetterBox(std::string_view path,
+                                                       int32_t z_offset);
 // LP 380 type 5: a path without .img is under Sound/Field.img
 [[nodiscard]] OutPacket FieldEffectSound(std::string_view path);
 // LP 380 type 2 -> SetObjectState(name, -1), replays the obj's current state

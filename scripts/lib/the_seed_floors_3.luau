@@ -261,7 +261,7 @@ local function pickCoconut(instance: Instance)
 	local rule = floors.floor[kCoconuts]
 	local own = floorState(instance, kCoconuts)
 	own.coconuts = (own.coconuts or 0) + 1
-	instance:message(0, string.format(rule.progressLine, math.min(own.coconuts, rule.goal), rule.goal))
+	instance:staticScreenMessage(0, string.format(rule.progressLine, math.min(own.coconuts, rule.goal), rule.goal))
 	if own.coconuts >= rule.goal then
 		instance:clearStage()
 	end

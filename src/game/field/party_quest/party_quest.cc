@@ -29,6 +29,7 @@
 #include "game/item/item.h"
 #include "net/packets/field/field_packet.h"
 #include "net/packets/user/user_packet.h"
+#include "net/packets/wvs_context/wvs_context_packet.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/field_info.h"
@@ -52,6 +53,24 @@ constexpr int64_t kPercentDivisor = 100;
 constexpr user::UserActivities kPartyQuestEntryBlockers{
     user::UserActivity::kTrunkMove, user::UserActivity::kMiniRoomSave,
     user::UserActivity::kRewardBoxClaim, user::UserActivity::kMiniRoom};
+
+// A kKillTotal stage counts toward both goals, so one line shows both
+void ShowStageDamageProgress(const FieldInstance& instance,
+                             const PartyQuestStage& stage,
+                             const int32_t kill_total, const int64_t damage) {
+  Field* field = instance.FindField(stage.field_id);
+  if (field == nullptr) {
+    return;
+  }
+  const std::string text =
+      stage.clear == StageClearKind::kKillTotal
+          ? std::format("Monsters defeated: {} / {}    Damage dealt: {} / {}",
+                        std::min(kill_total, stage.kill_total),
+                        stage.kill_total, damage, stage.damage_goal)
+          : std::format("Damage dealt: {} / {}", damage, stage.damage_goal);
+  field->user_pool().Broadcast(
+      net::packets::wvs_context::ReplacingScreenMessage(text));
+}
 
 std::string_view CharacterName(const user::User& user) {
   return user.character_data().character_stat().character_name;
@@ -986,6 +1005,9 @@ void PartyQuestRun::OnMobDied(FieldInstance& instance,
       std::ranges::contains(definition.kill_goals, mob.template_id,
                             &StageKillGoal::template_id)) {
     ++kill_total_;
+    if (definition.damage_goal > 0) {
+      ShowStageDamageProgress(instance, definition, kill_total_, stage_damage_);
+    }
   }
   CheckKillClear(instance, stage, now);
 }
@@ -1008,6 +1030,7 @@ void PartyQuestRun::OnMobDamaged(FieldInstance& instance,
     return;
   }
   stage_damage_ = std::min(stage_damage_ + damage, definition.damage_goal);
+  ShowStageDamageProgress(instance, definition, kill_total_, stage_damage_);
   if (stage_damage_ < definition.damage_goal) {
     return;
   }

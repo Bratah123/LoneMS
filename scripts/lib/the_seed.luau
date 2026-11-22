@@ -31,7 +31,6 @@ theSeed.notice = {
 -- CUserLocal::OnOpenUI 0x148B910: 208 opens CUITowerRank
 theSeed.kRankUi = 208
 
-theSeed.kProgressStep = 10
 theSeed.kQuestNotStarted = 0
 theSeed.kQuestStarted = 1
 theSeed.kQuestCompleted = 2
@@ -328,11 +327,12 @@ function theSeed.checkpointOf(user: User): string?
 	return chosen
 end
 
--- The progress line of a kill goal, every kProgressStep kills
+-- Joins the counts of a floor with several kill goals into one top line
+theSeed.progressSeparator = "    "
+
+-- The top line of a kill goal, on every kill
 function theSeed.progress(instance: Instance, kills: number, goal: number)
-	if kills % theSeed.kProgressStep == 0 or kills == goal then
-		instance:message(0, `Monsters defeated: {math.min(kills, goal)} / {goal}`)
-	end
+	instance:staticScreenMessage(0, `Monsters defeated: {math.min(kills, goal)} / {goal}`)
 end
 
 -- enterLobby: the result of an ended run, the first slot, the closed gate, a medal the last floor earned
