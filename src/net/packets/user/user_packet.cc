@@ -465,6 +465,14 @@ OutPacket UserChatMsg(const ChatLogType type, const std::string_view text) {
   return packet;
 }
 
+// CUserLocal::OnSetUtilDlg 0x14AE820
+OutPacket UserSetUtilDlg(const std::string_view text, const int32_t npc_id) {
+  OutPacket packet(opcode::Server::kUserSetUtilDlg);
+  packet.EncodeStr(text);
+  packet.Encode4(static_cast<uint32_t>(npc_id));
+  return packet;
+}
+
 OutPacket SkillCooltimeSet(const int32_t skill_id, const int32_t seconds) {
   OutPacket packet(opcode::Server::kSkillCooltimeSet);
   packet.Encode4(kOneSkillCooltime);

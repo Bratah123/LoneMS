@@ -437,6 +437,8 @@ struct FadeInOut {
 // CUserLocal::OnChatMsg 0x14CCC70: one line in the local chat log
 [[nodiscard]] OutPacket UserChatMsg(ChatLogType type, std::string_view text);
 
+[[nodiscard]] OutPacket UserSetUtilDlg(std::string_view text, int32_t npc_id);
+
 // CUserLocal::OnSkillCooltimeSet 0x1499F20 for one skill, 0 seconds clears
 [[nodiscard]] OutPacket SkillCooltimeSet(int32_t skill_id, int32_t seconds);
 

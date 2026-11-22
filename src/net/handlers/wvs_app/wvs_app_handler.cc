@@ -57,7 +57,7 @@ void OnClientDumpLog(const std::string_view server_name,
   }
   const std::span<const uint8_t> payload = dump.last_payload();
   util::LogError(
-      "[{}] Client crash report from {}: {} (error code {}) while handling "
+      "[{}] Client crash report from {}: {} (error code {}), last packet "
       "{} ({}), {} payload bytes: {}",
       server_name, socket.address(), client::ClientDumpLogTypeName(dump.type),
       dump.error_code, ReportedOpcodeName(dump), dump.last_opcode().value_or(0),

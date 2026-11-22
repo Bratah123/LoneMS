@@ -943,8 +943,27 @@ void SettleTheSeedRun(user::User& user) {
         .item_id = record->box_item_id, .count = 1, .date_expire = 0}};
     held = user.ExchangeItems(give, 0, true).has_value();
   }
-  user.socket().SendPacket(
-      net::packets::wvs_context::TowerResultUIOpen(result));
+  // The result animation checks the rolling point count against EXP
+  if (result.box_item_id != 0 && result.seed_point <= result.exp) {
+    user.socket().SendPacket(
+        net::packets::wvs_context::TowerResultUIOpen(result));
+  } else {
+    std::string summary =
+        result.floor == 0
+            ? "You didn't clear a floor this run."
+            : std::format("You cleared floor {}{}.", result.floor,
+                          result.best ? " for a new personal best" : "");
+    summary +=
+        std::format("\r\n{} seconds, {} Oz Points, {} EXP\r\n", result.time_sec,
+                    record->points_earned, record->exp_earned);
+    if (result.box_item_id == 0) {
+      summary += "No Ring Box earned.";
+    } else {
+      summary += std::format("#i{0}# #t{0}#", result.box_item_id);
+    }
+    user.socket().SendPacket(net::packets::user::UserSetUtilDlg(
+        summary, constants::kTheSeedAliciaNpc));
+  }
   util::LogInfo("[TheSeed] {} settled: floor {}, {} s, box {}{}",
                 user.character_id(), result.floor, result.time_sec,
                 result.box_item_id, held ? ", held for Alicia's Soul" : "");
