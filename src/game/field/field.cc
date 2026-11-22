@@ -2227,28 +2227,12 @@ void Field::HandleMobDeath(const ObjectId mob_id,
     return;
   }
 
-  if (maple_points > 0) {
-    for (const mob::DamageLogEntry& entry : attackers) {
-      user::User* owner = user_pool_.Find(entry.character_id);
-      if (owner == nullptr || entry.damage <= 0) {
-        continue;
-      }
-      if (owner->character_data().character_stat().level <=
-          dead.mob_template->level() +
-              constants::kMobMaplePointMaxLevelDifference) {
-        const int32_t rolled = channel_->rng == nullptr
-                                   ? maple_points
-                                   : reward::RollMobMaplePoints(
-                                         maple_points,
-                                         server::GetServerSettings()
-                                             .mob_maple_point_spread_percent,
-                                         *channel_->rng);
-        static_cast<void>(owner->inventory().IncMaplePoint(rolled, true));
-      }
-      break;
-    }
-  }
-  GiveMobExp(*dead.mob_template, attackers, max_hp, last_hitter, exp_bonus_r);
+  std::array<reward::ExpSharer, constants::kMaxExpSharers> sharers{};
+  const std::span<const reward::ExpSharer> kill_sharers =
+      std::span(sharers).first(CollectKillSharers(attackers, sharers));
+  GiveMobMaplePoints(*dead.mob_template, maple_points, kill_sharers);
+  GiveMobExp(*dead.mob_template, kill_sharers, max_hp, last_hitter,
+             exp_bonus_r);
   ApplyDeathBuff(*dead.mob_template, now);
   std::array<uint32_t, constants::kMaxDamageLogEntries> killers{};
   size_t killer_count = 0;
@@ -2269,28 +2253,20 @@ void Field::HandleMobDeath(const ObjectId mob_id,
   }
 }
 
-void Field::GiveMobExp(const wz::MobTemplate& mob_template,
-                       const std::span<const mob::DamageLogEntry> attackers,
-                       const int64_t max_hp, const uint32_t last_hitter,
-                       const int32_t reward_bonus_r) {
-  const int64_t mob_exp =
-      int64_t{mob_template.exp()} * server::GetServerSettings().exp_rate *
-      (util::kPercent32 + reward_bonus_r) / util::kPercent32;
-  if (mob_exp <= 0) {
-    return;
-  }
-  std::array<reward::ExpSharer, constants::kMaxExpSharers> sharers{};
+size_t Field::CollectKillSharers(
+    const std::span<const mob::DamageLogEntry> attackers,
+    const std::span<reward::ExpSharer> out) const {
   size_t count = 0;
   const auto add = [&](const user::User& user, const int64_t damage) {
-    if (count < sharers.size()) {
-      sharers[count++] = {.character_id = user.character_id(),
-                          .party_id = user.party().party_members().party_id,
-                          .level = user.character_data().character_stat().level,
-                          .damage = damage};
+    if (count < out.size()) {
+      out[count++] = {.character_id = user.character_id(),
+                      .party_id = user.party().party_members().party_id,
+                      .level = user.character_data().character_stat().level,
+                      .damage = damage};
     }
   };
   const auto listed = [&](const uint32_t character_id) {
-    return std::ranges::any_of(std::span(sharers).first(count),
+    return std::ranges::any_of(out.first(count),
                                [character_id](const reward::ExpSharer& sharer) {
                                  return sharer.character_id == character_id;
                                });
@@ -2303,8 +2279,8 @@ void Field::GiveMobExp(const wz::MobTemplate& mob_template,
   }
   const size_t attacker_count = count;
   for (size_t index = 0; index < attacker_count; ++index) {
-    const uint32_t party_id = sharers[index].party_id;
-    const user::User* attacker = user_pool_.Find(sharers[index].character_id);
+    const uint32_t party_id = out[index].party_id;
+    const user::User* attacker = user_pool_.Find(out[index].character_id);
     if (party_id == 0 || attacker == nullptr) {
       continue;
     }
@@ -2320,10 +2296,45 @@ void Field::GiveMobExp(const wz::MobTemplate& mob_template,
       }
     }
   }
+  return count;
+}
+
+void Field::GiveMobMaplePoints(
+    const wz::MobTemplate& mob_template, const int32_t average,
+    const std::span<const reward::ExpSharer> sharers) {
+  if (average <= 0) {
+    return;
+  }
+  const server::ServerSettings& settings = server::GetServerSettings();
+  const reward::MobMaplePointRule rule{
+      .spread_percent = settings.mob_maple_point_spread_percent,
+      .party_share_percent = settings.mob_maple_point_party_share_percent,
+      .party_bonus_percent = settings.mob_maple_point_party_bonus_percent,
+      .party_bonus_max_percent =
+          settings.mob_maple_point_party_bonus_max_percent};
+  std::array<reward::MaplePointShare, world::party::kMaxPartyMembers> shares{};
+  const size_t count = reward::DistributeMobMaplePoints(
+      average, mob_template.level(), sharers, rule, channel_->rng, shares);
+  for (const reward::MaplePointShare& share : std::span(shares).first(count)) {
+    if (user::User* user = user_pool_.Find(share.character_id)) {
+      static_cast<void>(user->inventory().IncMaplePoint(share.amount, true));
+    }
+  }
+}
+
+void Field::GiveMobExp(const wz::MobTemplate& mob_template,
+                       const std::span<const reward::ExpSharer> sharers,
+                       const int64_t max_hp, const uint32_t last_hitter,
+                       const int32_t reward_bonus_r) {
+  const int64_t mob_exp =
+      int64_t{mob_template.exp()} * server::GetServerSettings().exp_rate *
+      (util::kPercent32 + reward_bonus_r) / util::kPercent32;
+  if (mob_exp <= 0) {
+    return;
+  }
   std::array<reward::ExpShare, constants::kMaxExpSharers> shares{};
   const size_t share_count = reward::DistributeMobExp(
-      mob_exp, max_hp, mob_template.level(), std::span(sharers).first(count),
-      shares,
+      mob_exp, max_hp, mob_template.level(), sharers, shares,
       reward_modifiers_ == nullptr ? 0 : reward_modifiers_->party_exp_rate);
   character::NonCombatStatExp charisma{};
   charisma[character::NonCombatStatIndex(character::cs::kCharismaExp)] =

@@ -852,10 +852,14 @@ class Field {
   // kSummonedAllyHit for each summon whose range holds the hit user
   void RunSummonedAllyHits(const user::User& user, ObjectId mob_id,
                            int32_t damage);
-  // The attackers and their party members in this field share the mob's EXP
+  // The attackers, then their party members alive in this field
+  size_t CollectKillSharers(std::span<const mob::DamageLogEntry> attackers,
+                            std::span<reward::ExpSharer> out) const;
+  void GiveMobMaplePoints(const wz::MobTemplate& mob_template, int32_t average,
+                          std::span<const reward::ExpSharer> sharers);
   void GiveMobExp(const wz::MobTemplate& mob_template,
-                  std::span<const mob::DamageLogEntry> attackers,
-                  int64_t max_hp, uint32_t last_hitter, int32_t reward_bonus_r);
+                  std::span<const reward::ExpSharer> sharers, int64_t max_hp,
+                  uint32_t last_hitter, int32_t reward_bonus_r);
   // The instance's encounter while it runs, else null
   [[nodiscard]] Encounter* running_encounter() const;
   size_t SpawnSummons(ObjectId caster, const mob::MobSkillPlan& plan,

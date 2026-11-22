@@ -739,50 +739,65 @@ bool IsExpEligible(const ExpSharer& sharer, const int32_t min_level) {
   return sharer.damage > 0 || sharer.level >= min_level;
 }
 
+// None when no member attacked or the party splits by damage alone
+std::optional<int32_t> GetPartyShareMinLevel(
+    const std::span<const ExpSharer> party, const int32_t mob_level) {
+  int32_t lowest_attacker = std::numeric_limits<int32_t>::max();
+  for (const ExpSharer& member : party) {
+    if (member.damage > 0) {
+      lowest_attacker = std::min(lowest_attacker, member.level);
+    }
+  }
+  if (lowest_attacker == std::numeric_limits<int32_t>::max()) {
+    return std::nullopt;
+  }
+  const int32_t min_level =
+      std::min(mob_level, lowest_attacker) - constants::kPartyLeechLevelRange;
+  int32_t low = std::numeric_limits<int32_t>::max();
+  int32_t high = 0;
+  for (const ExpSharer& member : party) {
+    if (IsExpEligible(member, min_level)) {
+      low = std::min(low, member.level);
+      high = std::max(high, member.level);
+    }
+  }
+  if (high - low > constants::kMaxPartyLevelGap) {
+    return std::nullopt;
+  }
+  return min_level;
+}
+
 // The party is sorted by damage, so its first member is the top damager
 void SplitPartyExp(const int64_t mob_exp, const int64_t max_hp,
                    const int32_t mob_level,
                    const std::span<const ExpSharer> party,
                    const std::span<ExpShare> out, size_t& count,
                    const int32_t party_exp_rate) {
-  int64_t party_damage = 0;
-  int32_t lowest_attacker = std::numeric_limits<int32_t>::max();
-  for (const ExpSharer& member : party) {
-    if (member.damage > 0) {
-      party_damage += member.damage;
-      lowest_attacker = std::min(lowest_attacker, member.level);
-    }
-  }
-  if (party_damage <= 0) {
-    return;
-  }
-  const int32_t min_level =
-      std::min(mob_level, lowest_attacker) - constants::kPartyLeechLevelRange;
-  int64_t total_level = 0;
-  size_t eligible = 0;
-  int32_t low = std::numeric_limits<int32_t>::max();
-  int32_t high = 0;
-  for (const ExpSharer& member : party) {
-    if (IsExpEligible(member, min_level)) {
-      total_level += std::max(member.level, 1);
-      ++eligible;
-      low = std::min(low, member.level);
-      high = std::max(high, member.level);
-    }
-  }
-  if (high - low > constants::kMaxPartyLevelGap) {
+  const std::optional<int32_t> min_level =
+      GetPartyShareMinLevel(party, mob_level);
+  if (!min_level) {
     for (const ExpSharer& member : party) {
       AddExpShare(member, GetDamageExpShare(mob_exp, member.damage, max_hp), 0,
                   out, count);
     }
     return;
   }
+  int64_t party_damage = 0;
+  int64_t total_level = 0;
+  size_t eligible = 0;
+  for (const ExpSharer& member : party) {
+    party_damage += std::max<int64_t>(member.damage, 0);
+    if (IsExpEligible(member, *min_level)) {
+      total_level += std::max(member.level, 1);
+      ++eligible;
+    }
+  }
   const int64_t split = GetDamageExpShare(mob_exp, party_damage, max_hp);
   const int64_t bonus_r =
       eligible >= 2 ? GetPartyBonusR(eligible) + party_exp_rate : 0;
   for (size_t index = 0; index < party.size(); ++index) {
     const ExpSharer& member = party[index];
-    if (!IsExpEligible(member, min_level)) {
+    if (!IsExpEligible(member, *min_level)) {
       continue;
     }
     const int64_t top_weight =
@@ -825,6 +840,82 @@ size_t DistributeMobExp(const int64_t mob_exp, const int64_t max_hp,
                   out, count, party_exp_rate);
     begin = end;
   }
+  return count;
+}
+
+namespace {
+
+int32_t ScaleMaplePoints(const int32_t average, const int64_t percent) {
+  const int64_t scaled = std::clamp<int64_t>(
+      int64_t{average} * percent / util::kPercent, 0, kInt32Max);
+  return static_cast<int32_t>(scaled / kMaplePointIncrement *
+                              kMaplePointIncrement);
+}
+
+}  // namespace
+
+size_t DistributeMobMaplePoints(const int32_t average, const int32_t mob_level,
+                                const std::span<const ExpSharer> sharers,
+                                const MobMaplePointRule& rule,
+                                util::Rng* const rng,
+                                const std::span<MaplePointShare> out) {
+  if (average <= 0 || out.empty()) {
+    return 0;
+  }
+  const ExpSharer* earner = nullptr;
+  for (const ExpSharer& sharer : sharers) {
+    if (sharer.damage > 0 &&
+        (earner == nullptr || sharer.damage > earner->damage)) {
+      earner = &sharer;
+    }
+  }
+  const int32_t max_level =
+      mob_level + constants::kMobMaplePointMaxLevelDifference;
+  if (earner == nullptr || earner->level > max_level) {
+    return 0;
+  }
+  const auto roll = [&](const int32_t value) {
+    return rng == nullptr
+               ? value
+               : RollMobMaplePoints(value, rule.spread_percent, *rng);
+  };
+  std::array<ExpSharer, constants::kMaxExpSharers> party{};
+  size_t party_size = 0;
+  if (earner->party_id != 0) {
+    for (const ExpSharer& sharer : sharers) {
+      if (sharer.party_id == earner->party_id && party_size < party.size()) {
+        party[party_size++] = sharer;
+      }
+    }
+  }
+  const std::span<const ExpSharer> members = std::span(party).first(party_size);
+  const std::optional<int32_t> min_level =
+      members.empty() ? std::nullopt
+                      : GetPartyShareMinLevel(members, mob_level);
+  const int32_t member_average =
+      ScaleMaplePoints(average, rule.party_share_percent);
+  size_t count = 1;
+  if (min_level && member_average > 0) {
+    for (const ExpSharer& member : members) {
+      if (count == out.size()) {
+        break;
+      }
+      if (member.character_id == earner->character_id ||
+          member.level > max_level || !IsExpEligible(member, *min_level)) {
+        continue;
+      }
+      const int32_t amount = roll(member_average);
+      if (amount > 0) {
+        out[count++] = {.character_id = member.character_id, .amount = amount};
+      }
+    }
+  }
+  const int64_t bonus_r = std::min(
+      int64_t{rule.party_bonus_percent} * static_cast<int64_t>(count - 1),
+      int64_t{rule.party_bonus_max_percent});
+  out[0] = {
+      .character_id = earner->character_id,
+      .amount = roll(ScaleMaplePoints(average, util::kPercent + bonus_r))};
   return count;
 }
 

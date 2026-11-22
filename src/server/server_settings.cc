@@ -132,8 +132,9 @@ constexpr std::array<std::string_view, 5> kPortKeys = {
 constexpr std::array<std::string_view, 2> kGmBoardKeys = {"index", "url"};
 constexpr std::array<std::string_view, 2> kBuffedChannelKeys = {"enabled",
                                                                 "channels"};
-constexpr std::array<std::string_view, 2> kMobMaplePointKeys = {
-    "enabled", "spread_percent"};
+constexpr std::array<std::string_view, 5> kMobMaplePointKeys = {
+    "enabled", "spread_percent", "party_share_percent", "party_bonus_percent",
+    "party_bonus_max_percent"};
 
 ServerSettings& MutableSettings() {
   static ServerSettings settings;
@@ -339,7 +340,7 @@ class SettingsLoader : public util::TomlReader<ServerSettingsLoadError> {
     }
     const std::optional<std::string_view> name =
         node->value_exact<std::string_view>();
-    const auto found =
+    const auto* const found =
         name ? std::ranges::find_if(kResetWeekdays,
                                     [&name](const ResetWeekday& entry) {
                                       return util::EqualsIgnoreCase(
@@ -498,6 +499,12 @@ ServerSettingsLoadResult LoadServerSettings(const std::filesystem::path& path) {
     loader.Bool(*points, "enabled", settings.mob_maple_points_enabled);
     loader.Int(*points, "spread_percent", 0, util::kPercent,
                settings.mob_maple_point_spread_percent);
+    loader.Int(*points, "party_share_percent", 0, util::kPercent,
+               settings.mob_maple_point_party_share_percent);
+    loader.Int(*points, "party_bonus_percent", 0, util::kPercent,
+               settings.mob_maple_point_party_bonus_percent);
+    loader.Int(*points, "party_bonus_max_percent", 0, util::kPercent,
+               settings.mob_maple_point_party_bonus_max_percent);
   }
   if (const toml::table* anti_macro = loader.Table(root, "anti_macro")) {
     loader.CheckKeys(*anti_macro, kAntiMacroKeys, "[anti_macro]");
@@ -577,7 +584,8 @@ void InitServerSettings() {
       "Settings from {}: worlds {} with {} channels each, public address "
       "{}.{}.{}.{}, login port {}, channel ports from {}, cash shop port {}, "
       "chat port {}, rates EXP x{} meso x{} drop x{}, races {}, GM board {}, "
-      "buffed channels {} [{}], mob Maple Points {} +/-{}%, Lie Detector "
+      "buffed channels {} [{}], mob Maple Points {} +/-{}% (party share {}%, "
+      "top damager +{}% per member up to {}%), Lie Detector "
       "every {} kills, daily reset "
       "{:02}:00 UTC, weekly reset {} {:02}:00 UTC.",
       path.generic_string(), worlds, settings.channels_per_world,
@@ -592,9 +600,12 @@ void InitServerSettings() {
                         settings.gm_board_url),
       settings.buffed_channels_enabled ? "on" : "off", buffed_channels,
       settings.mob_maple_points_enabled ? "on" : "off",
-      settings.mob_maple_point_spread_percent, settings.anti_macro_auto_kills,
-      settings.reset.daily_hour, ResetWeekdayName(settings.reset.weekly_day),
-      settings.reset.weekly_hour);
+      settings.mob_maple_point_spread_percent,
+      settings.mob_maple_point_party_share_percent,
+      settings.mob_maple_point_party_bonus_percent,
+      settings.mob_maple_point_party_bonus_max_percent,
+      settings.anti_macro_auto_kills, settings.reset.daily_hour,
+      ResetWeekdayName(settings.reset.weekly_day), settings.reset.weekly_hour);
 }
 
 const ServerSettings& GetServerSettings() { return MutableSettings(); }

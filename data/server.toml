@@ -18,6 +18,9 @@ channels = [1, 2]
 enabled = false
 # Each kill rolls this % above or below the mob's average, 0 to 100
 spread_percent = 5
+party_share_percent = 25
+party_bonus_percent = 5
+party_bonus_max_percent = 10
 
 # Lie Detector tests on hunting players: one test somewhere between auto_kills
 # and twice that many kills, at most every 15 minutes. 0 turns them off

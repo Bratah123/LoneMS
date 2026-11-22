@@ -211,7 +211,7 @@ struct ExpBonus {
                                          int32_t spread_percent,
                                          util::Rng& rng);
 
-// A user in the field who may share a kill's EXP
+// A user in the field who may share a kill's EXP and Maple Points
 struct ExpSharer {
   uint32_t character_id = 0;
   // 0 when not in a party
@@ -238,6 +238,26 @@ struct ExpShare {
                                       std::span<const ExpSharer> sharers,
                                       std::span<ExpShare> out,
                                       int32_t party_exp_rate = 0);
+
+struct MobMaplePointRule {
+  int32_t spread_percent = 0;
+  // A paid party member's average, in percent of the mob's
+  int32_t party_share_percent = 0;
+  // The top damager's bonus for each paid party member
+  int32_t party_bonus_percent = 0;
+  int32_t party_bonus_max_percent = 0;
+};
+
+struct MaplePointShare {
+  uint32_t character_id = 0;
+  int32_t amount = 0;
+};
+
+// The top damager, then each party member who shares its party EXP
+[[nodiscard]] size_t DistributeMobMaplePoints(
+    int32_t average, int32_t mob_level, std::span<const ExpSharer> sharers,
+    const MobMaplePointRule& rule, util::Rng* rng,
+    std::span<MaplePointShare> out);
 
 // One rolled drop. meso is set for a meso drop, item_id otherwise
 struct RewardRoll {
