@@ -4,16 +4,13 @@
 #include <array>
 #include <charconv>
 #include <chrono>
-#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <limits>
-#include <memory>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -24,7 +21,6 @@
 #include "game/constants/instance/the_seed_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_instance.h"
-#include "game/field/field_state.h"
 #include "game/field/party_quest/party_quest.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/lottery_item.h"
@@ -943,7 +939,7 @@ void SettleTheSeedRun(user::User& user) {
   result.best = record->set_best != 0;
   bool held = false;
   if (record->box_item_id != 0) {
-    const std::array<inventory::ItemDelta, 1> give{inventory::ItemDelta{
+    const std::array give{inventory::ItemDelta{
         .item_id = record->box_item_id, .count = 1, .date_expire = 0}};
     held = user.ExchangeItems(give, 0, true).has_value();
   }
@@ -1069,7 +1065,7 @@ void OnTheSeedUserDied(user::User& user, const SeedSteadyTime now) {
   EndTheSeedRun(user, TheSeedEndReason::kDied, now, false);
 }
 
-void SendTheSeedTimer(user::User& user, const SeedSteadyTime now) {
+void SendTheSeedTimer(const user::User& user, const SeedSteadyTime now) {
   const Field* field = user.field();
   const character::TheSeedRecord* record =
       FindTheSeedRecord(user.character_data());
@@ -1093,14 +1089,14 @@ void SendTheSeedTimer(user::User& user, const SeedSteadyTime now) {
                       constants::kUnknownUserTimerSleep284, record->init_ms);
 }
 
-void SendTheSeedTimerRaw(user::User& user, const uint32_t state,
+void SendTheSeedTimerRaw(const user::User& user, const uint32_t state,
                          const uint32_t remain_ms, const uint32_t sleep_ms,
                          const uint32_t init_ms) {
   user.socket().SendPacket(net::packets::ui_context::UserTimerInfo(
       constants::kUserTimerTypeTheSeed, state, remain_ms, sleep_ms, init_ms));
 }
 
-void SendTheSeedNotice(user::User& user, const std::string_view text,
+void SendTheSeedNotice(const user::User& user, const std::string_view text,
                        const int32_t type,
                        const std::chrono::milliseconds duration) {
   user.socket().SendPacket(net::packets::wvs_context::WeatherEffectNotice(

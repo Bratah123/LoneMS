@@ -74,13 +74,15 @@ local destinations: { Destination } = {
 	{ button = 39, field = 302000000, hub = "athenaeum" },
 	{ button = 40, field = 910002000, hub = "guestHouse" },
 	{ button = 42, field = 105200000, hub = "rootAbyss" },
-	{ button = 43, field = 992000000, hub = "seed", quest = 42009 },
+	{ button = 43, field = 992000000, hub = "seed", name = "Tower of Oz" },
 	{ button = 200, field = 861000000, hub = "alienVisitors" },
 	{ button = 201, field = 863010000, hub = "tynerum", name = "Gollux" },
 }
 
 -- The client ends a name at the next '#', and a list ending in '#' overruns it
 local kUnnamedButton = "Dimensional Gate"
+-- QuestInfo names open with a category tag such as "[Battle Content] "
+local kQuestTagPattern = "^%[[^%]]*%]%s*"
 
 local function hubOf(fieldId: number): string?
 	for key, hub in hubs do
@@ -134,6 +136,8 @@ local function nameOf(user: User, destination: Destination): string
 		name = fieldName(destination.field)
 	end
 	name = string.gsub(name, "#", "")
+	name = string.gsub(name, kQuestTagPattern, "")
+	name = string.gsub(name, "%s+$", "")
 	if name == "" then
 		return kUnnamedButton
 	end

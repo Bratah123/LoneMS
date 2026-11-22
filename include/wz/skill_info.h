@@ -286,7 +286,7 @@ enum class SkillField : uint16_t {
 #undef LONEMS_SKILL_FIELD_ENUM
 
 inline constexpr size_t kSkillFieldCount =
-    static_cast<size_t>(SkillField::kCount);
+    std::to_underlying(SkillField::kCount);
 inline constexpr uint8_t kNoSkillFieldSlot = 0xFF;
 
 class SkillEntry;
@@ -385,6 +385,7 @@ class SkillEntry {
   }
   [[nodiscard]] int32_t hyper() const { return hyper_; }
   [[nodiscard]] int32_t skill_type() const { return skill_type_; }
+  [[nodiscard]] int32_t info_type() const { return info_type_; }
   // elemAttr (SKILLENTRY +36), the aDamagedElemAttr index, 0 physical
   [[nodiscard]] int32_t element() const { return element_; }
   // reqLev (SKILLENTRY +0x98), only hyper skills and two others set it
@@ -468,7 +469,7 @@ class SkillEntry {
   // commandGauge (SKILLENTRY +144): the Morph Gauge of a Dragon Link use
   [[nodiscard]] int32_t command_gauge() const { return command_gauge_; }
   [[nodiscard]] bool Has(SkillField field) const {
-    return slots_[static_cast<size_t>(field)] != kNoSkillFieldSlot;
+    return slots_[std::to_underlying(field)] != kNoSkillFieldSlot;
   }
 
   // Invalid (all fields 0) outside 1..level_count
@@ -489,6 +490,7 @@ class SkillEntry {
   int32_t master_level_ = 0;
   int32_t hyper_ = 0;
   int32_t skill_type_ = 0;
+  int32_t info_type_ = 0;
   int32_t element_ = 0;
   int32_t req_level_ = 0;
   ReqUserLevel req_user_level_;
@@ -534,7 +536,7 @@ inline int32_t SkillLevelData::Get(SkillField field) const {
   if (entry_ == nullptr) {
     return 0;
   }
-  const uint8_t slot = entry_->slots_[static_cast<size_t>(field)];
+  const uint8_t slot = entry_->slots_[std::to_underlying(field)];
   return slot == kNoSkillFieldSlot ? 0 : row_[slot];
 }
 

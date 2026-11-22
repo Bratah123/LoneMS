@@ -371,6 +371,7 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
       entry.psd_ = skill.GetInt("psd", 0);
       entry.hyper_ = skill.GetInt("hyper", 0);
       entry.skill_type_ = skill.GetInt("skillType", 0);
+      entry.info_type_ = skill["info"].GetInt("type", 0);
       entry.element_ = ParseSkillElement(skill["elemAttr"].GetString());
       entry.req_level_ = skill.GetInt("reqLev", 0);
       entry.disable_ = skill.GetInt("disable", 0) != 0;
@@ -494,7 +495,7 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
       }
       entry.stride_ = static_cast<uint8_t>(fields.size());
       for (size_t slot = 0; slot < fields.size(); ++slot) {
-        entry.slots_[static_cast<size_t>(fields[slot].field)] =
+        entry.slots_[std::to_underlying(fields[slot].field)] =
             static_cast<uint8_t>(slot);
       }
       value_offsets.push_back(info.values_.size());

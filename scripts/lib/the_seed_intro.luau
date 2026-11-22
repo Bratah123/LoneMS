@@ -16,6 +16,8 @@ intro.npc = {
 intro.sceneQuest = 42003
 intro.sceneKey = "scene"
 intro.kScenePlayed = "1"
+-- Quest.wz Check.img 42009 start lvmin
+intro.kRequestLevel = 100
 
 local effectPath = "Effect/Direction16.img/effect/"
 local voicePath = "Voice.img/aquaris/Alicia_Soul/"
@@ -143,6 +145,8 @@ function intro.playScene(user: User)
 	direction.begin(user, { lock = false, blackFrame = true })
 	user:setDirectionMode(true)
 	user:forcedInput("none")
+	-- A blind off with no layer yet crashes the client: each scene is a new field
+	user:blind(true, kBlackAlpha, 0, 0, 0, 0)
 	user:blind(false, 0, 0, 0, 0, kFadeMs)
 	for _, effect in scene.effects do
 		user:showDirectionEffect(effectPath .. effect, 0, 0, 0)
@@ -168,9 +172,12 @@ function intro.replay(user: User)
 	user:warp(intro.firstScene)
 end
 
--- enterLobby: 42009 ends on arrival; a first visit plays the scenes, their return opens Alicia for 42010
+-- enterLobby: 42009 starts if skipped and ends on arrival; a first visit plays the scenes, their return opens Alicia for 42010
 function intro.onLobby(user: User)
 	local towerUnderTheSea = user:quest(theSeed.quest.towerUnderTheSea)
+	if towerUnderTheSea.state == theSeed.kQuestNotStarted and user.level >= intro.kRequestLevel then
+		towerUnderTheSea:forceStart(intro.npc.neinheart)
+	end
 	if towerUnderTheSea.state == theSeed.kQuestStarted then
 		towerUnderTheSea:forceComplete(intro.npc.alicia)
 	end

@@ -233,13 +233,13 @@ void OnTheSeedUserDied(user::User& user,
                        std::chrono::steady_clock::time_point now);
 
 // LP 1147 for the current state, nothing outside the tower with no run
-void SendTheSeedTimer(user::User& user,
+void SendTheSeedTimer(const user::User& user,
                       std::chrono::steady_clock::time_point now);
 // LP 1147 with raw values, for !oz timer
-void SendTheSeedTimerRaw(user::User& user, uint32_t state, uint32_t remain_ms,
+void SendTheSeedTimerRaw(const user::User& user, uint32_t state, uint32_t remain_ms,
                          uint32_t sleep_ms, uint32_t init_ms);
 // LP 186 with a tower speaker's portrait
-void SendTheSeedNotice(user::User& user, std::string_view text, int32_t type,
+void SendTheSeedNotice(const user::User& user, std::string_view text, int32_t type,
                        std::chrono::milliseconds duration);
 
 }  // namespace lonems::game::field

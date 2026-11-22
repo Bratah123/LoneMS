@@ -7795,7 +7795,7 @@ constexpr int32_t kNoSkillEntryReqLevel = 1;
 
 // CField::IsMoveSkillOnly 0x7826C0 tests CField+860 for this bit
 constexpr int32_t kFieldOptMoveSkillOnly = 0x10000000;
-// is_moving_skill 0xCD9070, besides a skillType of 40-42 no skill has
+// is_moving_skill 0xCD9070 accepts these IDs regardless of info/type
 constexpr auto kFieldMovingSkills = std::to_array<int32_t>(
     {skill::SkillIdValue(skill::SkillId::kCitizenMechanicDash),
      skill::SkillIdValue(skill::SkillId::kFlameWizard2Flashfire),
@@ -7804,6 +7804,8 @@ constexpr auto kFieldMovingSkills = std::to_array<int32_t>(
      skill::SkillIdValue(skill::SkillId::kDSlayer2ChaosLock),
      skill::SkillIdValue(skill::SkillId::kZeroJrBurstStep),
      skill::SkillIdValue(skill::SkillId::kBeastTamer3Fly)});
+constexpr int32_t kFirstMovingSkillType = 40;
+constexpr int32_t kLastMovingSkillType = 42;
 // is_vehicle_skill 0xC6DE60
 constexpr auto kFieldVehicleSkills = std::to_array<int32_t>(
     {skill::SkillIdValue(skill::SkillId::kNoviceSuperTransformation),
@@ -7834,10 +7836,15 @@ bool IsEventVehicleSkill(const int32_t skill_id) {
 }
 
 bool Field::IsMoveSkillOnly(const int32_t skill_id) const {
-  return (field_template_->field_limit() & kFieldOptMoveSkillOnly) != 0 &&
-         !std::ranges::contains(kFieldMovingSkills, skill_id) &&
-         !std::ranges::contains(kFieldVehicleSkills, skill_id) &&
-         !IsEventVehicleSkill(skill_id);
+  if ((field_template_->field_limit() & kFieldOptMoveSkillOnly) == 0 ||
+      std::ranges::contains(kFieldMovingSkills, skill_id) ||
+      std::ranges::contains(kFieldVehicleSkills, skill_id) ||
+      IsEventVehicleSkill(skill_id)) {
+    return false;
+  }
+  const wz::SkillEntry* skill = wz::SkillInfo::Get().GetSkill(skill_id);
+  return skill == nullptr || skill->info_type() < kFirstMovingSkillType ||
+         skill->info_type() > kLastMovingSkillType;
 }
 
 bool Field::IsSkillForbidden(const int32_t skill_id) const {
