@@ -29,7 +29,11 @@ end
 
 -- Checks the party, then starts the event with it. False after a refusal line
 function partyQuest.start(npc: Npc, user: User, event: string): boolean
-	local result = user:checkPartyQuest(event)
+	local result, line = user:checkPartyQuest(event)
+	if result == "memberRule" and type(line) == "string" then
+		npc:sayOk(line)
+		return false
+	end
 	if result ~= "ok" then
 		npc:sayOk(partyQuest.refusal(result))
 		return false

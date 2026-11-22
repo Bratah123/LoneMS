@@ -1,0 +1,2 @@
+--!strict
+-- Knight Stronghold stage 6 (954050500), first entry: the run's C++ rules spawn the boss

@@ -427,3 +427,23 @@ kind = "boss"
 hp = 300
 exp = 10
 attack = 0
+
+# Monster Park Extreme bosses (951000200-951000270) and its Keynoceros. Zeno
+# 9801012 and Deet and Roi 9801015 have no changeableMob_Type, so they are
+# listed by template. Every 9801xxx template is boss 1 and its trash takes the
+# normal row, so the bosses scale from the normal row too. Server-chosen
+# values: a boss is 400% HP and 300% EXP of the normal row
+[[typed]]
+types = ["monsterParkExtremeBoss"]
+templates = [9801012, 9801015]
+kind = "normal"
+hp = 400
+exp = 300
+attack = 100
+
+[[typed]]
+types = ["monsterParkExtremeBoss2"]
+kind = "normal"
+hp = 100
+exp = 0
+attack = 100

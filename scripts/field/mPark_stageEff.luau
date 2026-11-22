@@ -1,0 +1,2 @@
+--!strict
+-- Monster Park stages, every entry: the run's C++ rules draw the stage banner and the hint

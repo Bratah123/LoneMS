@@ -1,0 +1,2 @@
+--!strict
+-- Monster Park Extreme fields, every entry: the run's C++ rules count the kills and spawn the boss

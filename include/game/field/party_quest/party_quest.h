@@ -97,6 +97,9 @@ struct PartyQuestStage {
   std::vector<StageReveal> reveals;
   // Named Map.wz objs set to state 1 by the clear, LP 395
   std::vector<std::string> gate_objs;
+  // LP 380 paths the clear plays instead of the party quest defaults
+  std::string clear_screen;
+  std::string clear_sound;
 };
 
 enum class PartyQuestLeaderLeave : uint8_t {
@@ -107,6 +110,7 @@ enum class PartyQuestLeaderLeave : uint8_t {
 // Server-only. An event script's partyQuest and stages tables, WZ-checked
 struct PartyQuestDefinition {
   std::string name;
+  // 0: no PQuest.img entry, the script gives every limit
   int32_t pquest = 0;
   std::vector<int32_t> fields;
   int32_t return_field = 0;
@@ -118,6 +122,8 @@ struct PartyQuestDefinition {
   uint16_t record_daily_quest = 0;
   // A timed record limit, only for a PQuest.img entry with no dailyChallenge
   int32_t record_daily_limit = 0;
+  // daily.key: one timed record several events count together, else pq.<name>
+  std::string daily_key;
   // PQuest.img dailyChallenge: the QR the Dimensional Mirror counts
   uint16_t daily_challenge = 0;
   uint16_t required_quest = 0;
@@ -440,6 +446,8 @@ class PartyQuestRun {
                       std::optional<FieldClock::time_point> stage_end,
                       FieldClock::time_point now);
   void RecordClear(user::User& user);
+  // The last stage that is not a reward stage is cleared
+  [[nodiscard]] bool IsPlayCleared() const;
   void EndAfterGrace(FieldInstance& instance, PartyQuestPhase phase,
                      FieldClock::time_point now);
 

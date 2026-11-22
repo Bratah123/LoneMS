@@ -302,6 +302,23 @@ std::optional<std::string> ReadStage(lua_State* thread, const int stage,
       PartyQuestInt(thread, stage, "expPercent").value_or(0));
   out.reward = PartyQuestBool(thread, stage, "reward", false);
   out.practice = PartyQuestBool(thread, stage, "practice", false);
+  for (const auto& [key, path] : {std::pair{"clearScreen", &out.clear_screen},
+                                  std::pair{"clearSound", &out.clear_sound}}) {
+    lua_getfield(thread, stage, key);
+    const bool present = !lua_isnil(thread, -1);
+    size_t length = 0;
+    const char* text = lua_type(thread, -1) == LUA_TSTRING
+                           ? lua_tolstring(thread, -1, &length)
+                           : nullptr;
+    if (text != nullptr) {
+      path->assign(text, length);
+    }
+    lua_pop(thread, 1);
+    if (present && (text == nullptr || length == 0 ||
+                    length > game::constants::kMaxPartyQuestEffectPathLength)) {
+      return std::format("{} must be a Map.wz or Sound.wz path", key);
+    }
+  }
   if (const std::optional<int64_t> damage =
           PartyQuestInt(thread, stage, "damage")) {
     if (*damage <= 0) {
@@ -352,10 +369,10 @@ std::optional<std::string> ReadStages(lua_State* thread, const int table,
 std::optional<std::string> ReadPartyQuestTable(
     lua_State* thread, const int quest, PartyQuestDefinition& definition) {
   const std::optional<int64_t> pquest = PartyQuestInt(thread, quest, "pquest");
-  if (!pquest) {
-    return "partyQuest needs pquest, a PQuest.img id";
+  if (pquest && (*pquest <= 0 || !std::in_range<int32_t>(*pquest))) {
+    return "partyQuest.pquest must be a PQuest.img id";
   }
-  definition.pquest = static_cast<int32_t>(*pquest);
+  definition.pquest = static_cast<int32_t>(pquest.value_or(0));
   std::optional<std::vector<int32_t>> entry_fields = PartyQuestIds(
       thread, quest, "entryFields", game::constants::kMaxPartyQuestEntryFields);
   std::optional<std::vector<int32_t>> items = PartyQuestIds(
@@ -453,6 +470,13 @@ std::optional<std::string> ReadPartyQuestTable(
     }
     definition.record_daily_limit = static_cast<int32_t>(limit);
     definition.record_daily_quest = static_cast<uint16_t>(daily_quest);
+    if (std::optional<std::string> key =
+            PartyQuestString(thread, daily, "key")) {
+      if (key->empty() || daily_quest != 0) {
+        return "daily.key must be a record name, and not with daily.quest";
+      }
+      definition.daily_key = std::move(*key);
+    }
   }
   lua_pop(thread, 1);
   return std::nullopt;

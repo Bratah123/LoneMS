@@ -3,6 +3,7 @@
 
 #include <array>
 
+#include "game/constants/instance/monster_park_constants.h"
 #include "game/field/quick_move/quick_move.h"
 
 namespace lonems::game::field {
@@ -68,6 +69,12 @@ inline constexpr std::array kQuickMoveInfos = {
                   .message = "Use #cMaple Auction# controls.",
                   .script = QuickMoveScript{.name = "quick_move_service",
                                             .speaker_id = 9030300}},
+    QuickMoveInfo{.qmi_id = 13,
+                  .code = QuickMoveCode::kMonsterPark,
+                  .level_min = constants::kMonsterParkTiers.front().level_min,
+                  .message = "Take the #cMonster Park Shuttle#.",
+                  .script = QuickMoveScript{.name = "mParkShuttle",
+                                            .speaker_id = 9071003}},
 };
 
 }  // namespace lonems::game::field

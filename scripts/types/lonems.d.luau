@@ -333,7 +333,7 @@ declare class User
     function checkAllianceCapacity(self): string
     function checkAllianceCreate(self): string
     function checkGuildCapacity(self): string
-    function checkPartyQuest(self, event: string): string
+    function checkPartyQuest(self, event: string): (string, string?)
     function claimVoyage(self): string?
     function coreCount(self, itemId: number): number
     function createAlliance(self, name: string): string
@@ -401,6 +401,16 @@ declare class User
     function mirrorStudy(self, skill: number, tier: number): boolean
     function monologue(self, text: string, last: boolean?): ()
     function monsterCardCount(self): number
+    function monsterParkBuyTicket(self, tier: string): string
+    function monsterParkCourses(self, tier: string?): { { event: string, name: string, levelMin: number, levelMax: number } }
+    function monsterParkEntries(self): (number, number)
+    function monsterParkExchangeExtreme(self): string
+    function monsterParkExchangeTicket(self, tier: string): string
+    function monsterParkExtremeProgress(self): { kills: number, goal: number, summoned: boolean }?
+    function monsterParkExtremes(self): { { event: string, name: string } }
+    function monsterParkSummonBoss(self): string
+    function monsterParkTicketBuysLeft(self): number
+    function monsterParkTier(self, name: string?): { name: string, levelMin: number, levelMax: number, ticket: number, piece: number, price: number }?
     function moveParticle(self, type: string, startX: number, startY: number, endX: number, endY: number, moveMs: number, total: number, sprayMin: number, sprayMax: number): ()
     function nextZeroWeaponLevel(self): number
     function oneTimeAction(self, action: number, repeatMs: number?): boolean
@@ -494,6 +504,8 @@ declare function bossGradeReqItem(group: string, difficulty: number): number
 declare function fieldLevelLimit(fieldId: number): number?
 declare function fieldName(fieldId: number): string
 declare function log(message: string): ()
+declare function monsterParkCourse(slug: string): { field: number, name: string, tier: string, levelMin: number, levelMax: number }?
+declare function monsterParkExtreme(slug: string): { field: number, name: string, bossLastForm: number }?
 declare function partyQuestByButton(buttonCode: number): { questId: number, levelMin: number, levelMax: number }?
 declare function theSeedFloorExp(floor: number): number
 declare function theSeedFloorPoints(floor: number): number

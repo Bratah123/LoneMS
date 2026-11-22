@@ -1,0 +1,1789 @@
+# Mob drops: Monster Park (951000000-954060500). Every 980xxxx and 9801xxx
+# template lives only in the park. prob is in millionths (1000000 always
+# drops). No v162 rate exists for any of them: the server picked the coin,
+# pouch, envelope, box and potion rates. Every template is a boss (boss 1), so
+# the meso rule skips them: each row carries the non-boss rule's meso at its
+# level (level x 3 to level x 6, 60 %), Extreme templates at their level 100.
+# global = false on every row keeps world drops and ticket pieces out
+
+[[mob]]
+id = 9800000  # Stone Golem, level 21
+global = false
+meso = { min = 63, max = 126, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800001  # Dark Stone Golem, level 24
+global = false
+meso = { min = 72, max = 144, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800002  # Mixed Golem, level 27
+global = false
+meso = { min = 81, max = 162, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800003  # Metal Golem, level 30
+global = false
+meso = { min = 90, max = 180, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800004  # Latest Hits Compilation, level 45
+global = false
+meso = { min = 135, max = 270, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800005  # Greatest Oldies, level 46
+global = false
+meso = { min = 138, max = 276, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800006  # Cheap Amplifier, level 49
+global = false
+meso = { min = 147, max = 294, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800007  # Fancy Amplifier, level 50
+global = false
+meso = { min = 150, max = 300, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800008  # Spirit of Rock, level 53
+global = false
+meso = { min = 159, max = 318, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800009  # Crimson Rock, level 55
+global = false
+meso = { min = 165, max = 330, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800010  # Dark Jr. Yeti, level 71
+global = false
+meso = { min = 213, max = 426, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800011  # Dark Pepe, level 72
+global = false
+meso = { min = 216, max = 432, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800012  # Hector, level 74
+global = false
+meso = { min = 222, max = 444, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800013  # White Fang, level 75
+global = false
+meso = { min = 225, max = 450, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800014  # Yeti, level 77
+global = false
+meso = { min = 231, max = 462, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800015  # Dark Yeti, level 78
+global = false
+meso = { min = 234, max = 468, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800016  # Snow Witch, level 80
+global = false
+meso = { min = 240, max = 480, prob = 600000 }
+entries = [
+  { item = 4310020, min = 3, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2028079, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Herb Pouch
+  { item = 2028080, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Mineral Pouch
+  { item = 2430290, min = 1, max = 1, prob = 50000 },  # Old Envelope
+]
+
+[[mob]]
+id = 9800017  # Seacle, level 76
+global = false
+meso = { min = 228, max = 456, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800018  # Cico, level 77
+global = false
+meso = { min = 231, max = 462, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800019  # Krip, level 78
+global = false
+meso = { min = 234, max = 468, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800020  # Mask Fish, level 80
+global = false
+meso = { min = 240, max = 480, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800021  # Clang, level 82
+global = false
+meso = { min = 246, max = 492, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800022  # King Clang, level 83
+global = false
+entries = []
+
+[[mob]]
+id = 9800023  # King Clang, level 83
+global = false
+meso = { min = 249, max = 498, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 2, prob = 1000000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800024  # Seruf, level 85
+global = false
+entries = []
+
+[[mob]]
+id = 9800025  # Seruf, level 85
+global = false
+meso = { min = 255, max = 510, prob = 600000 }
+entries = [
+  { item = 4310020, min = 3, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2028079, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Herb Pouch
+  { item = 2028080, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Mineral Pouch
+  { item = 2430290, min = 1, max = 1, prob = 50000 },  # Old Envelope
+]
+
+[[mob]]
+id = 9800026  # Red Drake, level 62
+global = false
+meso = { min = 186, max = 372, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800027  # Ice Drake, level 64
+global = false
+meso = { min = 192, max = 384, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800028  # Dark Drake, level 66
+global = false
+meso = { min = 198, max = 396, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800029  # Tauromacis, level 68
+global = false
+meso = { min = 204, max = 408, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800030  # Taurospear, level 68
+global = false
+meso = { min = 204, max = 408, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800031  # Jr. Balrog, level 70
+global = false
+meso = { min = 210, max = 420, prob = 600000 }
+entries = [
+  { item = 4310020, min = 3, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2028079, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Herb Pouch
+  { item = 2028080, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Mineral Pouch
+  { item = 2430290, min = 1, max = 1, prob = 50000 },  # Old Envelope
+]
+
+[[mob]]
+id = 9800032  # Hodori, level 81
+global = false
+meso = { min = 243, max = 486, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800033  # Three-Tailed Fox, level 85
+global = false
+meso = { min = 255, max = 510, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800034  # Hogul, level 83
+global = false
+meso = { min = 249, max = 498, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800035  # Blin, level 87
+global = false
+entries = []
+
+[[mob]]
+id = 9800036  # Blin, level 87
+global = false
+meso = { min = 261, max = 522, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800037  # Scholar Ghost, level 90
+global = false
+meso = { min = 270, max = 540, prob = 600000 }
+entries = [
+  { item = 4310020, min = 3, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2028079, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Herb Pouch
+  { item = 2028080, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Mineral Pouch
+  { item = 2430290, min = 1, max = 1, prob = 50000 },  # Old Envelope
+]
+
+[[mob]]
+id = 9800038  # Nine-Tailed Fox, level 89
+global = false
+meso = { min = 267, max = 534, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 2, prob = 1000000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800039  # Plateon, level 86
+global = false
+meso = { min = 258, max = 516, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800040  # Mecateon, level 88
+global = false
+meso = { min = 264, max = 528, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800041  # Machine MT-09, level 90
+global = false
+meso = { min = 270, max = 540, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800042  # Ultra Gray, level 91
+global = false
+meso = { min = 273, max = 546, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800043  # Chief Gray, level 93
+global = false
+meso = { min = 279, max = 558, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800044  # Zeno, level 95
+global = false
+meso = { min = 285, max = 570, prob = 600000 }
+entries = [
+  { item = 4310020, min = 3, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2028079, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Herb Pouch
+  { item = 2028080, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Mineral Pouch
+  { item = 2430290, min = 1, max = 1, prob = 50000 },  # Old Envelope
+]
+
+[[mob]]
+id = 9800045  # Rurumo, level 109
+global = false
+meso = { min = 327, max = 654, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800046  # Roid, level 105
+global = false
+meso = { min = 315, max = 630, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800047  # Neo Huroid, level 107
+global = false
+meso = { min = 321, max = 642, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800048  # Security Camera, level 113
+global = false
+meso = { min = 339, max = 678, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 2, prob = 1000000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800049  # D. Roy, level 111
+global = false
+meso = { min = 333, max = 666, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800050  # Deet and Roi, level 114
+global = false
+meso = { min = 342, max = 684, prob = 600000 }
+entries = [
+  { item = 4310020, min = 3, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2028079, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Herb Pouch
+  { item = 2028080, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Mineral Pouch
+  { item = 2430290, min = 1, max = 1, prob = 50000 },  # Old Envelope
+]
+
+[[mob]]
+id = 9800051  # Mossy Snail, level 115
+global = false
+meso = { min = 345, max = 690, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800052  # Tree Rod, level 117
+global = false
+meso = { min = 351, max = 702, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800053  # Mossy Mushroom, level 119
+global = false
+meso = { min = 357, max = 714, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800054  # Primitive Boar, level 121
+global = false
+meso = { min = 363, max = 726, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800055  # Stone Bug, level 123
+global = false
+meso = { min = 369, max = 738, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800056  # Poison Golem, level 105
+global = false
+entries = []
+
+[[mob]]
+id = 9800057  # Poison Golem, level 105
+global = false
+entries = []
+
+[[mob]]
+id = 9800058  # Poison Golem, level 124
+global = false
+meso = { min = 372, max = 744, prob = 600000 }
+entries = [
+  { item = 4310020, min = 3, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2028079, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Herb Pouch
+  { item = 2028080, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Mineral Pouch
+  { item = 2430290, min = 1, max = 1, prob = 50000 },  # Old Envelope
+]
+
+[[mob]]
+id = 9800059  # Wooden Target Dummy, level 120
+global = false
+meso = { min = 360, max = 720, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800060  # Bamboo Warrior, level 122
+global = false
+meso = { min = 366, max = 732, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 2, prob = 1000000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800061  # Grizzly, level 123
+global = false
+meso = { min = 369, max = 738, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800062  # Panda, level 124
+global = false
+meso = { min = 372, max = 744, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800063  # Tae Roon, level 126
+global = false
+meso = { min = 378, max = 756, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 2, prob = 1000000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800064  # Sage Cat, level 127
+global = false
+meso = { min = 381, max = 762, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800065  # King Sage Cat, level 128
+global = false
+meso = { min = 384, max = 768, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800066  # Giant Centipede, level 129
+global = false
+meso = { min = 387, max = 774, prob = 600000 }
+entries = [
+  { item = 4310020, min = 3, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2028079, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Herb Pouch
+  { item = 2028080, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Mineral Pouch
+  { item = 2430290, min = 1, max = 1, prob = 50000 },  # Old Envelope
+]
+
+[[mob]]
+id = 9800067  # Dark Klock, level 145
+global = false
+meso = { min = 435, max = 870, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800068  # Death Teddy, level 147
+global = false
+meso = { min = 441, max = 882, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800069  # Phantom Watch, level 149
+global = false
+meso = { min = 447, max = 894, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800070  # Grim Phantom Watch, level 151
+global = false
+meso = { min = 453, max = 906, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800071  # Gate Keeper, level 153
+global = false
+meso = { min = 459, max = 918, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800072  # Thanatos, level 154
+global = false
+meso = { min = 462, max = 924, prob = 600000 }
+entries = [
+  { item = 4310020, min = 3, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2028079, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Herb Pouch
+  { item = 2028080, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Mineral Pouch
+  { item = 2430290, min = 1, max = 1, prob = 50000 },  # Old Envelope
+]
+
+[[mob]]
+id = 9800073  # Overlord A, level 160
+global = false
+meso = { min = 480, max = 960, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800074  # Afterlord, level 162
+global = false
+meso = { min = 486, max = 972, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800075  # Bergamot, level 125
+global = false
+entries = []
+
+[[mob]]
+id = 9800076  # Bergamot, level 125
+global = false
+entries = []
+
+[[mob]]
+id = 9800077  # Bergamot, level 164
+global = false
+meso = { min = 492, max = 984, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 2, prob = 1000000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800078  # Maverick Type A, level 164
+global = false
+meso = { min = 492, max = 984, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800079  # Maverick Type S, level 165
+global = false
+meso = { min = 495, max = 990, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800080  # Imperial Guard, level 166
+global = false
+meso = { min = 498, max = 996, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800081  # Royal Guard, level 167
+global = false
+meso = { min = 501, max = 1002, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800082  # Nibelung, level 130
+global = false
+entries = []
+
+[[mob]]
+id = 9800083  # Nibelung, level 130
+global = false
+entries = []
+
+[[mob]]
+id = 9800084  # Nibelung, level 169
+global = false
+meso = { min = 507, max = 1014, prob = 600000 }
+entries = [
+  { item = 4310020, min = 3, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2028079, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Herb Pouch
+  { item = 2028080, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Mineral Pouch
+  { item = 2430290, min = 1, max = 1, prob = 50000 },  # Old Envelope
+]
+
+[[mob]]
+id = 9800085  # Werewolf, level 171
+global = false
+meso = { min = 513, max = 1026, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800086  # Lycanthrope, level 172
+global = false
+meso = { min = 516, max = 1032, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800087  # Coolie Zombie, level 174
+global = false
+meso = { min = 522, max = 1044, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800088  # Minor Zombie, level 176
+global = false
+meso = { min = 528, max = 1056, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800089  # Fire Poison, level 178
+global = false
+meso = { min = 534, max = 1068, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800090  # Riche, level 179
+global = false
+meso = { min = 537, max = 1074, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 2, prob = 1000000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800091  # Ergoth, level 180
+global = false
+meso = { min = 540, max = 1080, prob = 600000 }
+entries = [
+  { item = 4310020, min = 3, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2028079, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Herb Pouch
+  { item = 2028080, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Mineral Pouch
+  { item = 2430290, min = 1, max = 1, prob = 50000 },  # Old Envelope
+]
+
+[[mob]]
+id = 9800092  # Crocky the Gatekeeper, level 176
+global = false
+meso = { min = 528, max = 1056, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800093  # Reindeer, level 178
+global = false
+meso = { min = 534, max = 1068, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800094  # Blood Reindeer, level 179
+global = false
+meso = { min = 537, max = 1074, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800095  # Bearwolf, level 180
+global = false
+meso = { min = 540, max = 1080, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800096  # Grey Vulture, level 181
+global = false
+meso = { min = 543, max = 1086, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800097  # Castle Golem, level 182
+global = false
+meso = { min = 546, max = 1092, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800098  # Prison Guard Boar, level 183
+global = false
+meso = { min = 549, max = 1098, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800099  # Ani, level 185
+global = false
+meso = { min = 555, max = 1110, prob = 600000 }
+entries = [
+  { item = 4310020, min = 3, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2028079, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Herb Pouch
+  { item = 2028080, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Mineral Pouch
+  { item = 2430290, min = 1, max = 1, prob = 50000 },  # Old Envelope
+]
+
+[[mob]]
+id = 9800100  # Red Dragon Turtles, level 181
+global = false
+meso = { min = 543, max = 1086, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800101  # Dark Cornian, level 182
+global = false
+meso = { min = 546, max = 1092, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800102  # Red Wyvern, level 184
+global = false
+meso = { min = 552, max = 1104, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800103  # Blue Wyvern, level 186
+global = false
+meso = { min = 558, max = 1116, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800104  # Dark Wyvern, level 188
+global = false
+meso = { min = 564, max = 1128, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800105  # Leviathan, level 190
+global = false
+meso = { min = 570, max = 1140, prob = 600000 }
+entries = [
+  { item = 4310020, min = 3, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2028079, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Herb Pouch
+  { item = 2028080, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Mineral Pouch
+  { item = 2430290, min = 1, max = 1, prob = 50000 },  # Old Envelope
+]
+
+[[mob]]
+id = 9800106  # Qualm Monk, level 186
+global = false
+meso = { min = 558, max = 1116, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800107  # Qualm Guardian, level 188
+global = false
+meso = { min = 564, max = 1128, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800108  # Dodo, level 192
+global = false
+meso = { min = 576, max = 1152, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 2, prob = 1000000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800109  # Lilynouch, level 192
+global = false
+meso = { min = 576, max = 1152, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 2, prob = 1000000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800110  # Oblivion Monk Trainee, level 189
+global = false
+meso = { min = 567, max = 1134, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800111  # Oblivion Guard, level 191
+global = false
+meso = { min = 573, max = 1146, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800112  # Chief Oblivion Guardian, level 193
+global = false
+meso = { min = 579, max = 1158, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800113  # Lyka, level 195
+global = false
+meso = { min = 585, max = 1170, prob = 600000 }
+entries = [
+  { item = 4310020, min = 3, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2028079, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Herb Pouch
+  { item = 2028080, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Mineral Pouch
+  { item = 2430290, min = 1, max = 1, prob = 50000 },  # Old Envelope
+]
+
+[[mob]]
+id = 9800114  # Knight A, level 191
+global = false
+meso = { min = 573, max = 1146, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800115  # Knight B, level 192
+global = false
+meso = { min = 576, max = 1152, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800116  # Knight C, level 194
+global = false
+meso = { min = 582, max = 1164, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800117  # Knight D, level 196
+global = false
+meso = { min = 588, max = 1176, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800118  # Knight E, level 198
+global = false
+meso = { min = 594, max = 1188, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800119  # Chief Knight of Darkness, level 200
+global = false
+meso = { min = 600, max = 1200, prob = 600000 }
+entries = [
+  { item = 4310020, min = 3, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2028079, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Herb Pouch
+  { item = 2028080, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Mineral Pouch
+  { item = 2430290, min = 1, max = 1, prob = 50000 },  # Old Envelope
+]
+
+[[mob]]
+id = 9800120  # Chief Knight of Darkness, level 200
+global = false
+meso = { min = 600, max = 1200, prob = 600000 }
+entries = [
+  { item = 4310020, min = 3, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2028079, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Herb Pouch
+  { item = 2028080, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Mineral Pouch
+  { item = 2430290, min = 1, max = 1, prob = 50000 },  # Old Envelope
+]
+
+[[mob]]
+id = 9800121  # Ifrit, level 199
+global = false
+meso = { min = 597, max = 1194, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800122  # Chief Knight of Darkness, level 200
+global = false
+meso = { min = 600, max = 1200, prob = 600000 }
+entries = [
+  { item = 4310020, min = 3, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2028079, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Herb Pouch
+  { item = 2028080, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Mineral Pouch
+  { item = 2430290, min = 1, max = 1, prob = 50000 },  # Old Envelope
+]
+
+[[mob]]
+id = 9800123  # Chief Knight of Darkness, level 200
+global = false
+meso = { min = 600, max = 1200, prob = 600000 }
+entries = [
+  { item = 4310020, min = 3, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2028079, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Herb Pouch
+  { item = 2028080, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Mineral Pouch
+  { item = 2430290, min = 1, max = 1, prob = 50000 },  # Old Envelope
+]
+
+[[mob]]
+id = 9800124  # Chief Knight of Darkness, level 200
+global = false
+meso = { min = 600, max = 1200, prob = 600000 }
+entries = [
+  { item = 4310020, min = 3, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2028079, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Herb Pouch
+  { item = 2028080, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Mineral Pouch
+  { item = 2430290, min = 1, max = 1, prob = 50000 },  # Old Envelope
+]
+
+[[mob]]
+id = 9800126  # Keynoceros, level 70
+global = false
+meso = { min = 210, max = 420, prob = 600000 }
+entries = [
+  { item = 4310020, min = 5, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800127  # Keynoceros, level 80
+global = false
+meso = { min = 240, max = 480, prob = 600000 }
+entries = [
+  { item = 4310020, min = 5, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800128  # Keynoceros, level 85
+global = false
+meso = { min = 255, max = 510, prob = 600000 }
+entries = [
+  { item = 4310020, min = 5, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800129  # Keynoceros, level 90
+global = false
+meso = { min = 270, max = 540, prob = 600000 }
+entries = [
+  { item = 4310020, min = 5, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800130  # Keynoceros, level 95
+global = false
+meso = { min = 285, max = 570, prob = 600000 }
+entries = [
+  { item = 4310020, min = 5, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800131  # Keynoceros, level 145
+global = false
+meso = { min = 435, max = 870, prob = 600000 }
+entries = [
+  { item = 4310020, min = 5, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800132  # Keynoceros, level 150
+global = false
+meso = { min = 450, max = 900, prob = 600000 }
+entries = [
+  { item = 4310020, min = 5, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800133  # Keynoceros, level 155
+global = false
+meso = { min = 465, max = 930, prob = 600000 }
+entries = [
+  { item = 4310020, min = 5, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800134  # Keynoceros, level 160
+global = false
+meso = { min = 480, max = 960, prob = 600000 }
+entries = [
+  { item = 4310020, min = 5, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800135  # Keynoceros, level 165
+global = false
+meso = { min = 495, max = 990, prob = 600000 }
+entries = [
+  { item = 4310020, min = 5, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800136  # Keynoceros, level 170
+global = false
+meso = { min = 510, max = 1020, prob = 600000 }
+entries = [
+  { item = 4310020, min = 5, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800137  # Keynoceros, level 175
+global = false
+meso = { min = 525, max = 1050, prob = 600000 }
+entries = [
+  { item = 4310020, min = 5, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800138  # Keynoceros, level 180
+global = false
+meso = { min = 540, max = 1080, prob = 600000 }
+entries = [
+  { item = 4310020, min = 5, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800139  # Keynoceros, level 185
+global = false
+meso = { min = 555, max = 1110, prob = 600000 }
+entries = [
+  { item = 4310020, min = 5, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800140  # Keynoceros, level 190
+global = false
+meso = { min = 570, max = 1140, prob = 600000 }
+entries = [
+  { item = 4310020, min = 5, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800141  # The Spiegular, level 60
+global = false
+entries = [
+  { item = 2430675, min = 1, max = 1, prob = 1000000 },  # Box of Greed
+]
+
+[[mob]]
+id = 9800142  # White Desert Rabbit, level 95
+global = false
+meso = { min = 285, max = 570, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800143  # Brown Desert Rabbit, level 96
+global = false
+meso = { min = 288, max = 576, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800144  # Ear Plug Plead, level 97
+global = false
+meso = { min = 291, max = 582, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800145  # Scarf Plead, level 99
+global = false
+meso = { min = 297, max = 594, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800146  # Deo, level 101
+global = false
+meso = { min = 303, max = 606, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 2, prob = 1000000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800147  # Cactus, level 101
+global = false
+meso = { min = 303, max = 606, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800148  # Royal Cactus, level 103
+global = false
+meso = { min = 309, max = 618, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800149  # Deo, level 104
+global = false
+meso = { min = 312, max = 624, prob = 600000 }
+entries = [
+  { item = 4310020, min = 3, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2028079, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Herb Pouch
+  { item = 2028080, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Mineral Pouch
+  { item = 2430290, min = 1, max = 1, prob = 50000 },  # Old Envelope
+]
+
+[[mob]]
+id = 9800150  # Ginseng Jar, level 125
+global = false
+meso = { min = 375, max = 750, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800151  # Bellflower Root, level 127
+global = false
+meso = { min = 381, max = 762, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800152  # Mr. Alli, level 129
+global = false
+meso = { min = 387, max = 774, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800153  # Calico Mack, the Pirate King, level 131
+global = false
+meso = { min = 393, max = 786, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 2, prob = 1000000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800154  # Kru, level 132
+global = false
+meso = { min = 396, max = 792, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800155  # Captain, level 133
+global = false
+meso = { min = 399, max = 798, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800156  # Lord Pirate, level 134
+global = false
+meso = { min = 402, max = 804, prob = 600000 }
+entries = [
+  { item = 4310020, min = 3, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2028079, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Herb Pouch
+  { item = 2028080, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Mineral Pouch
+  { item = 2430290, min = 1, max = 1, prob = 50000 },  # Old Envelope
+]
+
+[[mob]]
+id = 9800157  # Dinogoth, level 135
+global = false
+meso = { min = 405, max = 810, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800158  # Dinodon, level 137
+global = false
+meso = { min = 411, max = 822, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800159  # Guerrilla Specter, level 139
+global = false
+meso = { min = 417, max = 834, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800160  # Magician Specter, level 144
+global = false
+meso = { min = 432, max = 864, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 2, prob = 1000000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800161  # Specter Engineer, level 141
+global = false
+meso = { min = 423, max = 846, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800162  # Power Specter, level 143
+global = false
+meso = { min = 429, max = 858, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800163  # Reaper Specter, level 144
+global = false
+meso = { min = 432, max = 864, prob = 600000 }
+entries = [
+  { item = 4310020, min = 3, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2028079, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Herb Pouch
+  { item = 2028080, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Mineral Pouch
+  { item = 2430290, min = 1, max = 1, prob = 50000 },  # Old Envelope
+]
+
+[[mob]]
+id = 9800164  # Harp, level 140
+global = false
+meso = { min = 420, max = 840, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800165  # Blood Harp, level 142
+global = false
+meso = { min = 426, max = 852, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800166  # Master Harp, level 144
+global = false
+meso = { min = 432, max = 864, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 2, prob = 1000000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800167  # Blue Kentaurus, level 144
+global = false
+meso = { min = 432, max = 864, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800168  # Red Kentaurus, level 146
+global = false
+meso = { min = 438, max = 876, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800169  # Black Kentaurus, level 148
+global = false
+meso = { min = 444, max = 888, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800170  # Kentaurus King, level 148
+global = false
+meso = { min = 444, max = 888, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 2, prob = 1000000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800171  # Griffey, level 149
+global = false
+meso = { min = 447, max = 894, prob = 600000 }
+entries = [
+  { item = 4310020, min = 3, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2028079, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Herb Pouch
+  { item = 2028080, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Mineral Pouch
+  { item = 2430290, min = 1, max = 1, prob = 50000 },  # Old Envelope
+]
+
+[[mob]]
+id = 9800172  # Wild Monkey, level 150
+global = false
+meso = { min = 450, max = 900, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800173  # Mama Monkey, level 152
+global = false
+meso = { min = 456, max = 912, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800174  # Mean Mama Monkey, level 154
+global = false
+meso = { min = 462, max = 924, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800175  # SnowFro the Fruitnificent, level 155
+global = false
+meso = { min = 465, max = 930, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 2, prob = 1000000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800176  # Stone Goblin, level 156
+global = false
+meso = { min = 468, max = 936, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800177  # Strong Stone Goblin, level 157
+global = false
+meso = { min = 471, max = 942, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800178  # Ganapati, level 158
+global = false
+meso = { min = 474, max = 948, prob = 600000 }
+entries = [
+  { item = 4310020, min = 3, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2028079, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Herb Pouch
+  { item = 2028080, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Mineral Pouch
+  { item = 2430290, min = 1, max = 1, prob = 50000 },  # Old Envelope
+]
+
+[[mob]]
+id = 9800179  # Swollen Stump, level 201
+global = false
+meso = { min = 603, max = 1206, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800180  # Pillaging Wild Boar, level 202
+global = false
+meso = { min = 606, max = 1212, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800181  # Pillaging Fire Boars, level 203
+global = false
+meso = { min = 609, max = 1218, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800182  # Sinister Wooden Mask, level 205
+global = false
+meso = { min = 615, max = 1230, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800183  # Sinister Rocky Mask, level 206
+global = false
+meso = { min = 618, max = 1236, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800184  # Ancient Dark Golem, level 208
+global = false
+meso = { min = 624, max = 1248, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 2, prob = 1000000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800185  # Swollen Axe Stump, level 207
+global = false
+meso = { min = 621, max = 1242, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9800186  # Ghostwood Stumpy, level 209
+global = false
+meso = { min = 627, max = 1254, prob = 600000 }
+entries = [
+  { item = 4310020, min = 3, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2028079, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Herb Pouch
+  { item = 2028080, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Mineral Pouch
+  { item = 2430290, min = 1, max = 1, prob = 50000 },  # Old Envelope
+]
+
+[[mob]]
+id = 9801000  # Yeti, level 100
+global = false
+meso = { min = 300, max = 600, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 50000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9801001  # Dark Yeti, level 100
+global = false
+meso = { min = 300, max = 600, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 50000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9801002  # Snow Witch, level 100
+global = false
+meso = { min = 300, max = 600, prob = 600000 }
+entries = [
+  { item = 4310020, min = 10, max = 10, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2023125, min = 1, max = 1, prob = 250000 },  # Extreme Red Potion
+  { item = 2023126, min = 1, max = 1, prob = 250000 },  # Extreme Green Potion
+  { item = 2023127, min = 1, max = 1, prob = 250000 },  # Extreme Blue Potion
+  { item = 2023128, min = 1, max = 1, prob = 250000 },  # Extreme Gold Potion
+]
+
+[[mob]]
+id = 9801003  # Tauromacis, level 100
+global = false
+meso = { min = 300, max = 600, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 50000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9801004  # Taurospear, level 100
+global = false
+meso = { min = 300, max = 600, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 50000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9801005  # Jr. Balrog, level 100
+global = false
+meso = { min = 300, max = 600, prob = 600000 }
+entries = [
+  { item = 4310020, min = 10, max = 10, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2023125, min = 1, max = 1, prob = 250000 },  # Extreme Red Potion
+  { item = 2023126, min = 1, max = 1, prob = 250000 },  # Extreme Green Potion
+  { item = 2023127, min = 1, max = 1, prob = 250000 },  # Extreme Blue Potion
+  { item = 2023128, min = 1, max = 1, prob = 250000 },  # Extreme Gold Potion
+]
+
+[[mob]]
+id = 9801006  # Three-Tailed Fox, level 100
+global = false
+meso = { min = 300, max = 600, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 50000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9801007  # Blin, level 100
+global = false
+entries = []
+
+[[mob]]
+id = 9801008  # Blin, level 100
+global = false
+meso = { min = 300, max = 600, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 50000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9801009  # Scholar Ghost, level 100
+global = false
+meso = { min = 300, max = 600, prob = 600000 }
+entries = [
+  { item = 4310020, min = 10, max = 10, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2023125, min = 1, max = 1, prob = 250000 },  # Extreme Red Potion
+  { item = 2023126, min = 1, max = 1, prob = 250000 },  # Extreme Green Potion
+  { item = 2023127, min = 1, max = 1, prob = 250000 },  # Extreme Blue Potion
+  { item = 2023128, min = 1, max = 1, prob = 250000 },  # Extreme Gold Potion
+]
+
+[[mob]]
+id = 9801010  # Ultra Gray, level 100
+global = false
+meso = { min = 300, max = 600, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 50000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9801011  # Chief Gray, level 100
+global = false
+meso = { min = 300, max = 600, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 50000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9801012  # Zeno, level 100
+global = false
+meso = { min = 300, max = 600, prob = 600000 }
+entries = [
+  { item = 4310020, min = 10, max = 10, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2023125, min = 1, max = 1, prob = 250000 },  # Extreme Red Potion
+  { item = 2023126, min = 1, max = 1, prob = 250000 },  # Extreme Green Potion
+  { item = 2023127, min = 1, max = 1, prob = 250000 },  # Extreme Blue Potion
+  { item = 2023128, min = 1, max = 1, prob = 250000 },  # Extreme Gold Potion
+]
+
+[[mob]]
+id = 9801013  # Neo Huroid, level 100
+global = false
+meso = { min = 300, max = 600, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 50000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9801014  # D. Roy, level 100
+global = false
+meso = { min = 300, max = 600, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 50000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9801015  # Deet and Roi, level 100
+global = false
+meso = { min = 300, max = 600, prob = 600000 }
+entries = [
+  { item = 4310020, min = 10, max = 10, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2023125, min = 1, max = 1, prob = 250000 },  # Extreme Red Potion
+  { item = 2023126, min = 1, max = 1, prob = 250000 },  # Extreme Green Potion
+  { item = 2023127, min = 1, max = 1, prob = 250000 },  # Extreme Blue Potion
+  { item = 2023128, min = 1, max = 1, prob = 250000 },  # Extreme Gold Potion
+]
+
+[[mob]]
+id = 9801016  # Primitive Boar, level 100
+global = false
+meso = { min = 300, max = 600, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 50000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9801017  # Stone Bug, level 100
+global = false
+meso = { min = 300, max = 600, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 50000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9801018  # Poison Golem, level 100
+global = false
+entries = []
+
+[[mob]]
+id = 9801019  # Poison Golem, level 100
+global = false
+entries = []
+
+[[mob]]
+id = 9801020  # Poison Golem, level 100
+global = false
+meso = { min = 300, max = 600, prob = 600000 }
+entries = [
+  { item = 4310020, min = 10, max = 10, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2023125, min = 1, max = 1, prob = 250000 },  # Extreme Red Potion
+  { item = 2023126, min = 1, max = 1, prob = 250000 },  # Extreme Green Potion
+  { item = 2023127, min = 1, max = 1, prob = 250000 },  # Extreme Blue Potion
+  { item = 2023128, min = 1, max = 1, prob = 250000 },  # Extreme Gold Potion
+]
+
+[[mob]]
+id = 9801021  # Panda, level 100
+global = false
+meso = { min = 300, max = 600, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 50000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9801022  # Sage Cat, level 100
+global = false
+meso = { min = 300, max = 600, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 50000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9801023  # Giant Centipede, level 100
+global = false
+meso = { min = 300, max = 600, prob = 600000 }
+entries = [
+  { item = 4310020, min = 10, max = 10, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2023125, min = 1, max = 1, prob = 250000 },  # Extreme Red Potion
+  { item = 2023126, min = 1, max = 1, prob = 250000 },  # Extreme Green Potion
+  { item = 2023127, min = 1, max = 1, prob = 250000 },  # Extreme Blue Potion
+  { item = 2023128, min = 1, max = 1, prob = 250000 },  # Extreme Gold Potion
+]
+
+[[mob]]
+id = 9801024  # Grim Phantom Watch, level 100
+global = false
+meso = { min = 300, max = 600, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 50000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9801025  # Gate Keeper, level 100
+global = false
+meso = { min = 300, max = 600, prob = 600000 }
+entries = [
+  { item = 4310020, min = 1, max = 1, prob = 50000 },  # Monster Park Commemorative Coin
+]
+
+[[mob]]
+id = 9801026  # Thanatos, level 100
+global = false
+meso = { min = 300, max = 600, prob = 600000 }
+entries = [
+  { item = 4310020, min = 10, max = 10, prob = 1000000 },  # Monster Park Commemorative Coin
+  { item = 2023125, min = 1, max = 1, prob = 250000 },  # Extreme Red Potion
+  { item = 2023126, min = 1, max = 1, prob = 250000 },  # Extreme Green Potion
+  { item = 2023127, min = 1, max = 1, prob = 250000 },  # Extreme Blue Potion
+  { item = 2023128, min = 1, max = 1, prob = 250000 },  # Extreme Gold Potion
+]
+
+[[mob]]
+id = 9801027  # Keynoceros, level 100
+global = false
+meso = { min = 300, max = 600, prob = 600000 }
+entries = [
+  { item = 4310020, min = 5, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
+]

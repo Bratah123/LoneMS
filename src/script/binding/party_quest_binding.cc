@@ -490,8 +490,9 @@ LONEMS_SCRIPT_PROPERTY(User, partyQuest, "PartyQuest?") {
   return args.ReturnObject(PartyQuest{.instance_id = instance->id()});
 }
 
-// "ok" or the PartyQuestRefusal name
-LONEMS_SCRIPT_METHOD(User, checkPartyQuest, "(self, event: string) -> string") {
+// "ok" or the PartyQuestRefusal name, then the rules' line for memberRule
+LONEMS_SCRIPT_METHOD(User, checkPartyQuest,
+                     "(self, event: string) -> (string, string?)") {
   user::User& user = ResolveUser(self, args.state());
   const std::shared_ptr<const game::field::PartyQuestDefinition> definition =
       CheckDefinition(user, args, 1);
@@ -501,9 +502,17 @@ LONEMS_SCRIPT_METHOD(User, checkPartyQuest, "(self, event: string) -> string") {
   }
   const auto checked = game::field::CheckPartyQuestEntry(
       *definition, user, user.field()->manager(), {});
-  return args.Return(
-      checked ? std::string_view("ok")
-              : game::field::PartyQuestRefusalName(checked.error().refusal));
+  if (checked) {
+    return args.Return(std::string_view("ok"));
+  }
+  const game::field::PartyQuestBlock& block = checked.error();
+  static_cast<void>(
+      args.Return(game::field::PartyQuestRefusalName(block.refusal)));
+  if (block.refusal != game::field::PartyQuestRefusal::kMemberRule ||
+      block.name.empty()) {
+    return 1;
+  }
+  return 1 + args.Return(std::string_view(block.name));
 }
 
 LONEMS_SCRIPT_METHOD(User, partyQuestCount, "(self, event: string) -> number") {

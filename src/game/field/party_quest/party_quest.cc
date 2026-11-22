@@ -18,6 +18,8 @@
 #include "game/character/character_data.h"
 #include "game/character/level.h"
 #include "game/character/timed_record.h"
+#include "game/constants/character/timed_record_constants.h"
+#include "game/constants/instance/monster_park_constants.h"
 #include "game/constants/instance/party_quest_constants.h"
 #include "game/evolving/evolving_system.h"
 #include "game/field/field.h"
@@ -86,6 +88,9 @@ int32_t ParseCount(const std::string_view text) {
 }
 
 std::string DailyRecordKey(const PartyQuestDefinition& definition) {
+  if (!definition.daily_key.empty()) {
+    return definition.daily_key;
+  }
   return std::format("{}{}", constants::kPartyQuestDailyRecordPrefix,
                      definition.name);
 }
@@ -221,6 +226,13 @@ std::optional<std::string> CheckStage(const PartyQuestDefinition& definition,
     return std::format("stage field {} reactor goal {} is not a reactor",
                        stage.field_id, stage.reactor_goal.template_id);
   }
+  for (const std::string_view path : {stage.clear_screen, stage.clear_sound}) {
+    if (path.size() > constants::kMaxPartyQuestEffectPathLength) {
+      return std::format("stage field {} has a clear effect path over {} bytes",
+                         stage.field_id,
+                         constants::kMaxPartyQuestEffectPathLength);
+    }
+  }
   for (const StageReveal& reveal : stage.reveals) {
     if (std::ranges::none_of(field->reactors(),
                              [&reveal](const wz::FieldReactor& reactor) {
@@ -259,22 +271,39 @@ bool PartyQuestDefinition::IsStripItem(const int32_t item_id) const {
 
 std::optional<std::string> CompletePartyQuestDefinition(
     PartyQuestDefinition& definition) {
-  const wz::PQInfo* info =
-      wz::PQuestInfo::Get().GetPartyQuestInfo(definition.pquest);
-  if (info == nullptr) {
-    return std::format("pquest {} is not in PQuest.img", definition.pquest);
+  if (definition.pquest == 0) {
+    if (!definition.script_level_min || !definition.script_member_max) {
+      return "a party quest without pquest needs levelMin and memberMax";
+    }
+    definition.member_min = 1;
+    definition.member_max = 1;
+    definition.level_min = *definition.script_level_min;
+    definition.level_max = definition.script_level_max.value_or(0);
+  } else {
+    const wz::PQInfo* info =
+        wz::PQuestInfo::Get().GetPartyQuestInfo(definition.pquest);
+    if (info == nullptr) {
+      return std::format("pquest {} is not in PQuest.img", definition.pquest);
+    }
+    definition.member_min = std::max(info->member_min, 1);
+    definition.member_max =
+        std::clamp(info->member_max, definition.member_min,
+                   static_cast<int32_t>(world::party::kMaxPartyMembers));
+    definition.level_min =
+        definition.script_level_min.value_or(std::max(info->level_min, 1));
+    definition.level_max =
+        definition.script_level_max.value_or(std::max(info->level_max, 0));
+    definition.daily_challenge = info->daily_challenge;
+    if (!definition.time_limit && info->time_out > 0) {
+      definition.time_limit = std::chrono::seconds(info->time_out);
+    }
   }
-  definition.member_min = std::max(info->member_min, 1);
-  definition.member_max =
-      std::clamp(info->member_max, definition.member_min,
-                 static_cast<int32_t>(world::party::kMaxPartyMembers));
-  definition.level_min =
-      definition.script_level_min.value_or(std::max(info->level_min, 1));
-  definition.level_max =
-      definition.script_level_max.value_or(std::max(info->level_max, 0));
-  definition.daily_challenge = info->daily_challenge;
-  if (!definition.time_limit && info->time_out > 0) {
-    definition.time_limit = std::chrono::seconds(info->time_out);
+  if (!definition.daily_key.empty() &&
+      (definition.daily_key.size() > constants::kMaxTimedRecordKeyLength ||
+       !character::IsValidTimedRecordKey(definition.daily_key))) {
+    return std::format(
+        "daily.key must be at most {} bytes of a-z, 0-9, _ and .",
+        constants::kMaxTimedRecordKeyLength);
   }
   if (definition.time_limit && definition.time_limit->count() <= 0) {
     definition.time_limit.reset();
@@ -547,12 +576,6 @@ std::expected<PartyQuestAdmission, PartyQuestBlock> CheckPartyQuestEntry(
       options.ignore_daily ? nullptr : CreatePartyQuestRules(definition.name);
   int64_t level_sum = 0;
   for (const user::User* member : admission.users()) {
-    if (rules != nullptr) {
-      if (std::optional<std::string> line = rules->CheckMember(*member)) {
-        return std::unexpected(PartyQuestBlock{
-            .refusal = PartyQuestRefusal::kMemberRule, .name = *line});
-      }
-    }
     const int32_t level = member->character_data().character_stat().level;
     level_sum += level;
     if (level < definition.level_min) {
@@ -560,6 +583,12 @@ std::expected<PartyQuestAdmission, PartyQuestBlock> CheckPartyQuestEntry(
     }
     if (definition.level_max != 0 && level > definition.level_max) {
       return block(PartyQuestRefusal::kLevelTooHigh, member);
+    }
+    if (rules != nullptr) {
+      if (std::optional<std::string> line = rules->CheckMember(*member)) {
+        return std::unexpected(PartyQuestBlock{
+            .refusal = PartyQuestRefusal::kMemberRule, .name = *line});
+      }
     }
     if (member->dead() || member->mini_room().mini_room_sn() != 0 ||
         member->Busy(kPartyQuestEntryBlockers)) {
@@ -648,16 +677,19 @@ void NormalizePartyQuestDailyOnLoad(
     character::CharacterData& data,
     const std::chrono::system_clock::time_point now) {
   const std::string today = DayIndexText(now);
-  for (const wz::PQInfo& info : wz::PQuestInfo::Get().infos()) {
-    const uint16_t quest = info.daily_challenge;
+  const auto normalize = [&data, &today](const uint16_t quest) {
     if (quest == 0 || data.GetQuest(quest).empty() ||
         data.GetQuestEx(quest, constants::kDailyChallengeDayKey) == today) {
-      continue;
+      return;
     }
     data.SetQuest(quest, "0");
     static_cast<void>(
         data.SetQuestEx(quest, constants::kDailyChallengeDayKey, today));
+  };
+  for (const wz::PQInfo& info : wz::PQuestInfo::Get().infos()) {
+    normalize(info.daily_challenge);
   }
+  normalize(constants::kMonsterParkClearRecord);
 }
 
 void SetPartyQuestDailyCount(user::User& user,
@@ -894,6 +926,15 @@ void PartyQuestRun::RecordClear(user::User& user) {
                            std::to_string(clears + 1));
 }
 
+bool PartyQuestRun::IsPlayCleared() const {
+  for (size_t index = definition_->stages.size(); index > 0; --index) {
+    if (!definition_->stages[index - 1].reward) {
+      return cleared_[index - 1];
+    }
+  }
+  return false;
+}
+
 void PartyQuestRun::StartStage(FieldInstance& instance, const int32_t stage,
                                const FieldClock::time_point now) {
   stage_ = stage;
@@ -910,6 +951,10 @@ void PartyQuestRun::StartStage(FieldInstance& instance, const int32_t stage,
   std::optional<FieldClock::time_point> stage_end;
   if (definition.time_limit) {
     stage_end = now + *definition.time_limit;
+    // A reward stage's own clock replaces whatever the run clock has left
+    if (definition.reward) {
+      run_end_.reset();
+    }
   }
   ShowStageClock(instance, stage_end, now);
   if (definition.reward) {
@@ -1186,9 +1231,11 @@ void PartyQuestRun::ClearStage(FieldInstance& instance,
   if (Field* field = instance.FindField(stage.field_id)) {
     const UserPool& users = field->user_pool();
     users.Broadcast(net::packets::field::FieldEffectScreen(
-        constants::kPartyQuestClearScreen));
+        stage.clear_screen.empty() ? constants::kPartyQuestClearScreen
+                                   : std::string_view(stage.clear_screen)));
     users.Broadcast(net::packets::field::FieldEffectSound(
-        constants::kPartyQuestClearSound));
+        stage.clear_sound.empty() ? constants::kPartyQuestClearSound
+                                  : std::string_view(stage.clear_sound)));
     for (const std::string& obj : stage.gate_objs) {
       static_cast<void>(field->SetObjectState(obj, kGateOpenState));
     }
@@ -1306,7 +1353,11 @@ bool PartyQuestRun::OnDeadline(FieldInstance& instance,
     return false;
   }
   if (run_end_ && now >= *run_end_) {
-    Fail(instance, "runTimeLimit", now);
+    if (IsPlayCleared()) {
+      Finish(instance, now);
+    } else {
+      Fail(instance, "runTimeLimit", now);
+    }
     return true;
   }
   const auto index = static_cast<size_t>(stage_);

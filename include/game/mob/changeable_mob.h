@@ -31,6 +31,8 @@ struct ChangeableMobRow {
 // A [[typed]] row: changeableMob_Type names on a percent of the level's row
 struct ChangeableMobTypedRate {
   std::string type;
+  // Set instead of type for a templates = [...] entry
+  int32_t template_id = 0;
   ChangeableMobKind kind = ChangeableMobKind::kNormal;
   int32_t hp = 100;
   int32_t exp = 100;
@@ -59,12 +61,17 @@ class ChangeableMobTable {
   // The typed rate of a changeableMob_Type, null for an untyped template
   [[nodiscard]] const ChangeableMobTypedRate* FindTyped(
       std::string_view type) const;
+  // The type's rate, else the rate a templates list gives the template id
+  [[nodiscard]] const ChangeableMobTypedRate* FindTyped(
+      const wz::MobTemplate& mob_template) const;
 
  private:
   // Sorted by level
   std::vector<ChangeableMobRow> normal_;
   std::vector<ChangeableMobRow> boss_;
   std::vector<ChangeableMobTypedRate> typed_;
+  // Sorted by template id
+  std::vector<ChangeableMobTypedRate> typed_templates_;
 };
 
 [[nodiscard]] std::filesystem::path ChangeableMobPathFromEnvironment();

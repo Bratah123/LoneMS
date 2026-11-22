@@ -1,0 +1,2 @@
+--!strict
+-- Monster Park stages, first entry: the stage mobs are Map.wz life and the run's C++ rules do the rest

@@ -29,17 +29,20 @@
 #include "game/constants/boss/boss_entry_constants.h"
 #include "game/constants/character/core_aura_constants.h"
 #include "game/constants/character/timed_record_constants.h"
+#include "game/constants/instance/monster_park_constants.h"
 #include "game/constants/instance/the_seed_constants.h"
 #include "game/field/dojang/dojang.h"
 #include "game/field/field.h"
 #include "game/field/field_instance.h"
 #include "game/field/field_manager.h"
 #include "game/field/instance_lives.h"
+#include "game/field/monster_park/monster_park.h"
 #include "game/field/party_quest/party_quest.h"
 #include "game/field/pool/rune_stone_pool.h"
 #include "game/field/pool/user_pool.h"
 #include "game/field/the_seed/the_seed.h"
 #include "game/inventory/inventory.h"
+#include "game/inventory/inventory_change.h"
 #include "game/item/ex_grade_option.h"
 #include "game/item/item_slot.h"
 #include "game/item/lottery_item.h"
@@ -64,6 +67,7 @@
 #include "user/companion/user_android.h"
 #include "user/companion/user_familiars.h"
 #include "user/field/user_rune_stone.h"
+#include "user/inventory/user_inventory.h"
 #include "user/inventory/user_item_upgrade.h"
 #include "user/inventory/user_trunk.h"
 #include "user/look/user_look.h"
@@ -1408,6 +1412,99 @@ LONEMS_COMMAND("oz", kTester, kOzUsage,
     }
   }
   context.Reply("Usage: {}oz {}", kCommandPrefix, kOzUsage);
+}
+
+namespace {
+
+constexpr std::string_view kMonsterParkUsage =
+    "[info | special | vault | entries <n> | tickets]";
+
+void ReplyMonsterPark(const CommandContext& context) {
+  const user::User& user = context.user();
+  const std::chrono::system_clock::time_point now =
+      std::chrono::system_clock::now();
+  context.Reply(
+      "Monster Park: {} / {} entries today, {} ticket buys left.",
+      game::field::MonsterParkEntriesToday(user.character_data(), now),
+      game::constants::kMonsterParkDailyEntries,
+      game::field::MonsterParkTicketBuysLeft(user.character_data(), now));
+  const game::field::MonsterParkRules* rules =
+      game::field::FindMonsterParkRules(user);
+  if (rules == nullptr) {
+    context.Reply("You are not in a Monster Park run.");
+    return;
+  }
+  if (const auto* course = rules->course()) {
+    context.Reply("Course {}: special mob {}, vault {}.", course->name,
+                  rules->special_mob(),
+                  rules->vault_unlocked() ? "unlocked" : "locked");
+    return;
+  }
+  const game::field::MonsterParkExtremeProgress progress =
+      rules->extreme_progress();
+  context.Reply("Extreme {}: {} / {} kills, boss {}.", rules->extreme()->name,
+                progress.kills, progress.goal,
+                progress.summoned ? "summoned" : "not summoned");
+}
+
+}  // namespace
+
+LONEMS_COMMAND("mpark", kTester, kMonsterParkUsage,
+               "Shows and steps a Monster Park run.") {
+  user::User& user = context.user();
+  const std::span<const std::string_view> args = context.args();
+  const std::string_view action = args.empty() ? "" : args[0];
+  if (args.empty() || (action == "info" && args.size() == 1)) {
+    ReplyMonsterPark(context);
+    return;
+  }
+  if (action == "entries" && args.size() == 2) {
+    if (const std::optional<int32_t> count = ParseTheSeedArg<int32_t>(
+            args, 1, 0, game::constants::kMonsterParkDailyEntries)) {
+      game::field::SetMonsterParkEntries(user, *count,
+                                         std::chrono::system_clock::now());
+      context.Reply("Monster Park entries today set to {}.", *count);
+      return;
+    }
+  }
+  if (action == "tickets" && args.size() == 1) {
+    std::array<game::inventory::ItemDelta,
+               game::constants::kMonsterParkTiers.size() + 2>
+        tickets{};
+    for (size_t i = 0; i < game::constants::kMonsterParkTiers.size(); ++i) {
+      tickets[i] = {.item_id = game::constants::kMonsterParkTiers[i].ticket,
+                    .count = 1};
+    }
+    tickets[tickets.size() - 2] = {
+        .item_id = game::constants::kMonsterParkExtremeTicket, .count = 1};
+    tickets.back() = {
+        .item_id = game::constants::kMonsterParkTiers.front().piece,
+        .count = game::constants::kMonsterParkExtremeExchangePieces};
+    context.Reply(user.inventory().ExchangeItems(tickets, 0, true)
+                      ? "Your inventory is full."
+                      : "You got one ticket of each kind and the Extreme "
+                        "exchange pieces.");
+    return;
+  }
+  game::field::MonsterParkRules* rules =
+      game::field::FindMonsterParkRules(user);
+  game::field::Field* field = user.field();
+  if ((action == "special" || action == "vault") && args.size() == 1) {
+    if (rules == nullptr || rules->course() == nullptr || field == nullptr) {
+      context.Reply("Stand in a Monster Park course first.");
+      return;
+    }
+    if (action == "special") {
+      context.Reply(rules->SpawnSpecialMob(*field)
+                        ? "The special mob spawned."
+                        : "No special mob can spawn here (one per run).");
+      return;
+    }
+    rules->UnlockVault(*field->instance());
+    context.Reply("The Hidden Treasure Vault opens after stage 6.");
+    return;
+  }
+  context.Reply("Usage: {}mpark {}", kCommandPrefix, kMonsterParkUsage);
 }
 
 }  // namespace lonems::command

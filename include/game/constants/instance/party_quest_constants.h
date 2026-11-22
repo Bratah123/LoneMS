@@ -44,6 +44,8 @@ inline constexpr size_t kMaxPartyQuestSignalArgs = 4;
 inline constexpr size_t kMaxPartyQuestSignalName = 32;
 inline constexpr size_t kMaxPartyQuestSignalText = 64;
 inline constexpr size_t kMaxPartyQuestNameLength = 32;
+// A stage clearScreen / clearSound Map.wz or Sound.wz path
+inline constexpr size_t kMaxPartyQuestEffectPathLength = 128;
 // CField_KillCount's counter draws three digits
 inline constexpr uint16_t kMaxPartyQuestKillCount = 999;
 // Map.wz spawn rects one field copy may switch off

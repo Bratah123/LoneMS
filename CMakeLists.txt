@@ -775,6 +775,8 @@ add_library(lonems_core OBJECT
     src/net/packets/ui_context/user_timer_packet.cc
     src/net/handlers/ui_context/user_timer_handler.cc
     src/script/binding/the_seed_binding.cc
+    src/game/field/monster_park/monster_park.cc
+    src/script/binding/monster_park_binding.cc
     src/net/packets/wvs_context/tower_rank_packet.cc
     src/net/handlers/wvs_context/tower_rank_handler.cc
     src/world/tower_rank/tower_rank.cc
