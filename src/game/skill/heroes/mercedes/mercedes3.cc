@@ -9,7 +9,6 @@
 #include "game/field/field.h"
 #include "game/mob/mob.h"
 #include "game/skill/explorer/explorer.h"
-#include "game/skill/heroes/mercedes/mercedes.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
@@ -45,13 +44,9 @@ LONEMS_ATTACK_HANDLER(SkillId::kMercedes3UnicornSpike) {
   SetHitMobStatus(user, result, std::span(&amplify, 1), skill.prop(), true);
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kMercedes3IgnisRoar) {
-  const auto entry =
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kIndiePAD,
-                             skill.GetLevelData(level).indie_pad(), skill,
-                             level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&entry, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kMercedes3IgnisRoar,
+                  {stat::CharacterTemporaryStat::kIndiePAD,
+                   wz::SkillField::kIndiePad})
 
 LONEMS_SKILL_HANDLER(SkillId::kMercedes3WaterShield) {
   const auto data = skill.GetLevelData(level);
@@ -59,20 +54,17 @@ LONEMS_SKILL_HANDLER(SkillId::kMercedes3WaterShield) {
   const std::array entries = {
       MakeSkillTemporaryStat(
           stat::CharacterTemporaryStat::kDamAbsorbShield,
-          data.x() +
-              MercedesLearnedX(user, SkillId::kMercedes4WaterShieldReinforce),
+          data.x() + LearnedX(user, SkillId::kMercedes4WaterShieldReinforce),
           skill, level, now),
       MakeSkillTemporaryStat(
           stat::CharacterTemporaryStat::kAsrR,
           data.asr_r() +
-              MercedesLearnedX(user,
-                               SkillId::kMercedes4WaterShieldImmunityEnhance1),
+              LearnedX(user, SkillId::kMercedes4WaterShieldImmunityEnhance1),
           skill, level, now),
       MakeSkillTemporaryStat(
           stat::CharacterTemporaryStat::kTerR,
           data.ter_r() +
-              MercedesLearnedX(user,
-                               SkillId::kMercedes4WaterShieldImmunityEnhance2),
+              LearnedX(user, SkillId::kMercedes4WaterShieldImmunityEnhance2),
           skill, level, now),
   };
   user.SetTemporaryStat(entries);

@@ -97,10 +97,6 @@ LONEMS_SKILL_HANDLER(SkillId::kBishopAdvancedBlessing) {
   const wz::SkillLevelData data = skill.GetLevelData(level);
   const stat::TemporaryStatClock::time_point now =
       stat::TemporaryStatClock::now();
-  const stat::LearnedSkill boss_rush = user.GetLearnedSkill(
-      SkillIdValue(SkillId::kBishopAdvancedBlessingBossRush));
-  const stat::LearnedSkill extra_point = user.GetLearnedSkill(
-      SkillIdValue(SkillId::kBishopAdvancedBlessingExtraPoint));
   const stat::LearnedSkill ferocity = user.GetLearnedSkill(
       SkillIdValue(SkillId::kBishopAdvancedBlessingFerocity));
   std::array<stat::TemporaryStatEntry, 5> shared{};
@@ -108,18 +104,21 @@ LONEMS_SKILL_HANDLER(SkillId::kBishopAdvancedBlessing) {
   shared[count] = MakeSkillTemporaryStat(CharacterTemporaryStat::kAdvancedBless,
                                          level, skill, level, now);
   shared[count++].extra[kAdvancedBlessBossDamageExtra] =
-      boss_rush.learned() ? boss_rush.data().bd_r() : 0;
+      LearnedValue(user, SkillId::kBishopAdvancedBlessingBossRush,
+                   &wz::SkillLevelData::bd_r);
   shared[count++] = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kIndieMHP,
-      util::AddWrapped(data.indie_mhp(), extra_point.learned()
-                                             ? extra_point.data().indie_mhp()
-                                             : 0),
+      util::AddWrapped(
+          data.indie_mhp(),
+          LearnedValue(user, SkillId::kBishopAdvancedBlessingExtraPoint,
+                       &wz::SkillLevelData::indie_mhp)),
       skill, level, now);
   shared[count++] = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kIndieMMP,
-      util::AddWrapped(data.indie_mmp(), extra_point.learned()
-                                             ? extra_point.data().indie_mmp()
-                                             : 0),
+      util::AddWrapped(
+          data.indie_mmp(),
+          LearnedValue(user, SkillId::kBishopAdvancedBlessingExtraPoint,
+                       &wz::SkillLevelData::indie_mmp)),
       skill, level, now);
   if (ferocity.learned()) {
     shared[count++] =

@@ -19,8 +19,6 @@ namespace lonems::game::skill {
 // DecodeForLocal 0x469067 reads 390's extra u32 -> SecondaryStat+0x3690
 inline constexpr size_t kStanceAutoAttackExtra = 0;
 
-// get_powerguard_skill_id 0xCDA220: job 4001 and every 41xx job
-[[nodiscard]] bool IsHayatoJob(int32_t job);
 // CTS 390 is held, by 41001001 or 40011186
 [[nodiscard]] bool HasStance(const user::User& user);
 // The reason CTS 390 is held by, 0 when none

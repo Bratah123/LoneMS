@@ -1418,32 +1418,4 @@ void FriendService::Describe(
       });
 }
 
-FriendService& FriendServices::Add(asio::io_context& context,
-                                   db::Database& database,
-                                   const uint8_t world_id) {
-  services_.push_back(
-      std::make_unique<FriendService>(context, database, world_id));
-  return *services_.back();
-}
-
-FriendService* FriendServices::Find(const uint8_t world_id) const {
-  const auto found = std::ranges::find_if(
-      services_, [world_id](const std::unique_ptr<FriendService>& service) {
-        return service->world_id() == world_id;
-      });
-  return found == services_.end() ? nullptr : found->get();
-}
-
-void FriendServices::Start() {
-  for (const std::unique_ptr<FriendService>& service : services_) {
-    service->Start();
-  }
-}
-
-void FriendServices::Drain() {
-  for (const std::unique_ptr<FriendService>& service : services_) {
-    service->Drain();
-  }
-}
-
 }  // namespace lonems::world::friends

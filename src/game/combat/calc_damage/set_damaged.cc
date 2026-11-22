@@ -53,9 +53,6 @@ constexpr std::array<int16_t, 9> kDefenseOptionParts = {1, 5,  6,  7, 8,
                                                         9, 10, 50, 51};
 // CRand32 values SetDamaged compares as value % 100
 constexpr uint32_t kPercentRoll = 100;
-constexpr int32_t kPercentScale = 100;
-// dbl_1AC7C30, the divisor of the PowerTransferGauge share
-constexpr double kPercentDouble = 100.0;
 // dbl_1B0B070, the float 0.01 Blossom Barrier's x is scaled by (0x14AA350)
 constexpr double kBlossomBarrierRate = 0.009999999776482582;
 // ComboBarrier n and the Achilles x are permille of the damage kept
@@ -160,18 +157,6 @@ constexpr uint8_t kDefenseAttPoison = 'S';
       });
 }
 
-[[nodiscard]] bool IsLuminousJob(const int32_t job) {
-  return IsJobBranch(job, Job::kLuminous) || job == JobId(Job::kLuminousJr);
-}
-
-[[nodiscard]] bool IsResWarriorJob(const int32_t job) {
-  return IsJobBranch(job, Job::kHayato) || job == JobId(Job::kHayatoJr);
-}
-
-[[nodiscard]] bool IsDemonGuardJob(const int32_t job) {
-  return IsJobBranch(job, Job::kDSlayer) || job == JobId(Job::kDSlayerJr);
-}
-
 // The rolls of one map in its iteration order, rate maps apply in turn
 void ApplyDefenseRolls(const DefenseOptionMap& map, const bool rate,
                        const uint32_t fired, int32_t& damage) {
@@ -182,7 +167,7 @@ void ApplyDefenseRolls(const DefenseOptionMap& map, const bool rate,
       continue;
     }
     damage = rate ? SubWrapped(damage, MulWrapped(ordered[i].value, damage) /
-                                           kPercentScale)
+                                           util::kPercent32)
                   : SubWrapped(damage, ordered[i].value);
   }
 }
@@ -211,7 +196,7 @@ void CheckMissByGuardSkill(const SetDamagedUser& user,
       return;
     }
     chance = armor.data().prop();
-  } else if (IsDemonGuardJob(user.job)) {
+  } else if (job::IsDemonJob(user.job)) {
     const LearnedSkill aegis = Skill(user, SkillId::kDSlayer3PossessedAegis);
     if (!aegis.learned()) {
       return;
@@ -311,22 +296,22 @@ void CheckMissByGuardSkill(const SetDamagedUser& user,
   if (Value(temporary, CharacterTemporaryStat::kJudgement) ==
       kJudgementTerState) {
     ter += temporary->GetExtra(CharacterTemporaryStat::kJudgement, 0) /
-           kPercentScale;
+           util::kPercent32;
   }
   if (Value(temporary, CharacterTemporaryStat::kFinalJudgement) ==
       kFinalJudgementTerState) {
     const LearnedSkill draw = Skill(user, SkillId::kPhantom4FinalJudgmentDraw);
     if (draw.learned()) {
-      ter += std::clamp(draw.data().x(), 0, kPercentScale);
+      ter += std::clamp(draw.data().x(), 0, util::kPercent32);
     }
   }
   const int32_t resistance = GetResistance(
       Value(temporary, CharacterTemporaryStat::kMagicResistance), element);
   const int32_t rate =
-      kPercentScale - user.multilateral_resistance - ter - resistance -
+      util::kPercent32 - user.multilateral_resistance - ter - resistance -
       Value(temporary, CharacterTemporaryStat::kTerR) - user.inc_ter_r -
       Value(temporary, CharacterTemporaryStat::kIndieTerR);
-  return MulWrapped(damage, rate) / kPercentScale;
+  return MulWrapped(damage, rate) / util::kPercent32;
 }
 
 // The IMDr and IgnoreMobDamR cut of SetDamaged (0x150B640)
@@ -334,16 +319,16 @@ void CheckMissByGuardSkill(const SetDamagedUser& user,
                                          const int32_t damage,
                                          const SetDamagedUser& user) {
   int32_t rate =
-      std::min(user.psd_imd_r > 0 ? user.psd_imd_r : 0, kPercentScale);
+      std::min(user.psd_imd_r > 0 ? user.psd_imd_r : 0, util::kPercent32);
   const int32_t ignore =
       Value(user.temporary, CharacterTemporaryStat::kIgnoreMobDamR);
   if (ignore > 0) {
-    rate = std::min(rate + ignore, kPercentScale);
+    rate = std::min(rate + ignore, util::kPercent32);
   }
   if (rate <= 0) {
     return damage;
   }
-  const int32_t cut = MulWrapped(before, rate) / kPercentScale;
+  const int32_t cut = MulWrapped(before, rate) / util::kPercent32;
   return damage - cut < 1 ? 1 : damage - cut;
 }
 
@@ -366,7 +351,7 @@ void InsertSorted(SetDamagedResult& result, const int32_t damage,
 }
 
 [[nodiscard]] int32_t PercentOf(const int32_t damage, const int32_t rate) {
-  return MulWrapped(damage, rate) / kPercentScale;
+  return MulWrapped(damage, rate) / util::kPercent32;
 }
 
 [[nodiscard]] int32_t PermilleLeftOf(const int32_t damage, const int32_t rate) {
@@ -378,11 +363,6 @@ void InsertSorted(SetDamagedResult& result, const int32_t damage,
   return std::ranges::any_of(kAdventurerWarriorJobs, [job](const Job warrior) {
     return JobId(warrior) == job;
   });
-}
-
-// 0x5B15E0, named is_kinesis_job in the IDB, tests for Kanna in v162.4
-[[nodiscard]] bool IsKannaJob(const int32_t job) {
-  return IsJobBranch(job, Job::kKanna) || job == JobId(Job::kKannaJr);
 }
 
 // The Achilles skill GetAchillesReduce 0x149A050 reads for the job
@@ -417,7 +397,7 @@ struct AchillesSkill {
     return AchillesSkill{.skill_id =
                              SkillIdValue(SkillId::kMichael4SoulAsylum)};
   }
-  if (IsKannaJob(job)) {
+  if (job::IsKannaJob(job)) {
     return AchillesSkill{
         .skill_id = SkillIdValue(SkillId::kKannaJrElementalBlessing),
         .percent = true};
@@ -616,7 +596,7 @@ int32_t GetAddEvasionBySkill(const SetDamagedUser& user, int32_t& skill_id,
     if (!limited) {
       evasion = value;
     }
-  } else if (IsLuminousJob(job) &&
+  } else if (job::IsLuminousJob(job) &&
              HasIndieEntry(temporary, SkillId::kLuminous3DuskGuard)) {
     skill_id = SkillIdValue(SkillId::kLuminous3DuskGuard);
     const LearnedSkill guard = Skill(user, SkillId::kLuminous3DuskGuard);
@@ -646,7 +626,7 @@ int32_t GetAddEvasionBySkill(const SetDamagedUser& user, int32_t& skill_id,
       evasion = research.data().prop();
       skill_id = SkillIdValue(SkillId::kMechanic4MechAlloyResearch);
     }
-  } else if (IsResWarriorJob(job)) {
+  } else if (job::IsHayatoJob(job)) {
     skill_id = SkillIdValue(SkillId::kHayato3WillowDodge);
     const LearnedSkill dodge = Skill(user, SkillId::kHayato3WillowDodge);
     if (dodge.learned()) {
@@ -667,7 +647,7 @@ int32_t GetAddEvasionBySkill(const SetDamagedUser& user, int32_t& skill_id,
                         job == JobId(Job::kCrossbowMaster) ||
                         job == JobId(Job::kWindBreaker4) ||
                         job == JobId(Job::kJett3) || job == JobId(Job::kJett4);
-  if (IsPhantomJob(job)) {
+  if (job::IsPhantomJob(job)) {
     unsupported = true;
     return evasion;
   }
@@ -718,7 +698,7 @@ int32_t CalcBuffDefenseAttr(const int32_t element, const int32_t damage,
   if (defense_att != matched) {
     return damage;
   }
-  return MulWrapped(damage, defense_att_n) / -kPercentScale + damage;
+  return MulWrapped(damage, defense_att_n) / -util::kPercent32 + damage;
 }
 
 std::optional<int32_t> GetEquipUpgradeDefendDamage(
@@ -957,7 +937,7 @@ namespace {
 [[nodiscard]] bool IsCounterGuardApplied(const SetDamagedUser& user,
                                          const MobHitRandoms& randoms) {
   const bool cannon = job::IsCannonShooterJob(user.job);
-  if (!cannon && !IsResWarriorJob(user.job)) {
+  if (!cannon && !job::IsHayatoJob(user.job)) {
     return false;
   }
   const LearnedSkill counter =
@@ -1020,7 +1000,7 @@ int32_t ClientTickDamReduce(const ClientTickUser& user, const int32_t damage) {
   if (const int32_t barrier =
           Value(temporary, CharacterTemporaryStat::kPartyBarrier);
       barrier > 0) {
-    reduce += PercentOf(damage, kPercentScale - barrier);
+    reduce += PercentOf(damage, util::kPercent32 - barrier);
   }
   if (const int32_t ice = Value(temporary, CharacterTemporaryStat::kIceAura);
       ice > 0) {
@@ -1059,7 +1039,7 @@ MobHitLoss GetMobHitLoss(const SetDamagedUser& user, const SetDamagedMob& mob,
   if (const int32_t barrier =
           Value(temporary, CharacterTemporaryStat::kPartyBarrier);
       barrier > 0) {
-    reduced += PercentOf(base, kPercentScale - barrier);
+    reduced += PercentOf(base, util::kPercent32 - barrier);
   }
   if (const int32_t shield =
           Value(temporary, CharacterTemporaryStat::kMagicShield);
@@ -1113,9 +1093,9 @@ MobHitLoss GetMobHitLoss(const SetDamagedUser& user, const SetDamagedMob& mob,
         reason == SkillIdValue(SkillId::kSniperAggressiveResistance)) {
       if (const LearnedSkill transfer = Skill(user, reason);
           transfer.learned()) {
-        const auto share =
-            static_cast<int32_t>(static_cast<double>(transfer.data().x()) *
-                                 (static_cast<double>(base) / kPercentDouble));
+        const auto share = static_cast<int32_t>(
+            static_cast<double>(transfer.data().x()) *
+            (static_cast<double>(base) / util::kPercentDouble));
         loss.power_transfer = std::max(share, 1);
         reduced += loss.power_transfer;
       }
@@ -1179,7 +1159,7 @@ MobHitLoss GetMobHitLoss(const SetDamagedUser& user, const SetDamagedMob& mob,
       reduced = util::AddWrapped(
           reduced, GetPowerGuardAbsorb(user, mob, base,
                                        SkillIdValue(SkillId::kFighterRage)));
-    } else if (IsPhantomJob(user.job) && mob.mob_template != nullptr) {
+    } else if (job::IsPhantomJob(user.job) && mob.mob_template != nullptr) {
       const int32_t guard = GetPhantomPowerGuardSkill(user);
       if (guard != 0) {
         reduced = util::AddWrapped(reduced,
@@ -1216,7 +1196,7 @@ MobHitLoss GetMobHitLoss(const SetDamagedUser& user, const SetDamagedMob& mob,
       loss.mp = std::min(user.mp, PercentOf(left, guard.data().x()));
     }
   };
-  if (IsLuminousJob(user.job)) {
+  if (job::IsLuminousJob(user.job)) {
     own_guard(SkillId::kLuminousStandardMagicGuard);
   }
   if (IsJobBranch(user.job, Job::kFlameWizard)) {

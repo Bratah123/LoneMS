@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "util/find.h"
 #include "wz/game_data.h"
 #include "wz/wz_package.h"
 
@@ -82,10 +83,7 @@ NpcInfo NpcInfo::Load(const WzPackage& npc_wz) {
 }
 
 const NpcTemplate* NpcInfo::GetNpcTemplate(const int32_t template_id) const {
-  const auto found = std::ranges::lower_bound(npcs_, template_id, {},
-                                              &NpcTemplate::template_id_);
-  return found != npcs_.end() && found->template_id_ == template_id ? &*found
-                                                                    : nullptr;
+  return util::FindSorted(npcs_, template_id, &NpcTemplate::template_id_);
 }
 
 const NpcInfo& NpcInfo::Get() { return GameData::Get().npc_info(); }

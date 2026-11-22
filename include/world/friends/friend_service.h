@@ -22,6 +22,7 @@
 #include "net/packet.h"
 #include "net/packets/field/field_packet.h"
 #include "world/friends/friend.h"
+#include "world/world_service.h"
 
 namespace lonems::world::friends {
 
@@ -236,18 +237,7 @@ class FriendService {
       online_by_name_;
 };
 
-// Every world's friend service, built once in main
-class FriendServices {
- public:
-  FriendService& Add(asio::io_context& context, db::Database& database,
-                     uint8_t world_id);
-  [[nodiscard]] FriendService* Find(uint8_t world_id) const;
-  void Start();
-  void Drain();
-
- private:
-  std::vector<std::unique_ptr<FriendService>> services_;
-};
+using FriendServices = WorldServices<FriendService>;
 
 }  // namespace lonems::world::friends
 

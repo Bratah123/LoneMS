@@ -29,6 +29,7 @@
 #include "game/stat/temporary_stat.h"
 #include "util/numeric.h"
 #include "util/rng.h"
+#include "util/toml_reader.h"
 #include "wz/item_info.h"
 #include "wz/mob_info.h"
 #include "wz/quest_info.h"
@@ -46,10 +47,6 @@ constexpr int32_t kMaplePointIncrement = 2;
 constexpr int64_t kMaxMobLevel = 300;
 
 using Cts = stat::CharacterTemporaryStat;
-
-bool RollProb(const int64_t prob, util::Rng& rng) {
-  return rng.NextInt(0, constants::kRewardProbMax - 1) < prob;
-}
 
 bool ItemUpApplies(const ItemUpBonus& bonus, const int32_t item_id,
                    const wz::MobTemplate& mob) {
@@ -101,7 +98,7 @@ void RollEntry(const RewardEntry& entry, const RewardRates& rates,
   const int64_t prob = std::min<int64_t>(
       constants::kRewardProbMax,
       AddPercent(int64_t{entry.prob} * rates.drop_rate, bonus_r));
-  if (!RollProb(prob, rng)) {
+  if (!rng.Roll(prob, constants::kRewardProbMax)) {
     return;
   }
   out.rolls[out.size++] = RewardRoll{.item_id = entry.item_id,
@@ -115,68 +112,7 @@ std::string Path(const std::filesystem::path& path) {
   return path.generic_string();
 }
 
-class FileLoader {
- public:
-  FileLoader(std::string path, std::vector<RewardLoadError>& errors)
-      : path_(std::move(path)), errors_(errors) {}
-
-  void Error(const toml::source_region& source, const std::string_view key,
-             std::string message) {
-    errors_.push_back({.path = path_,
-                       .line = static_cast<int32_t>(source.begin.line),
-                       .key = std::string(key),
-                       .message = std::move(message)});
-  }
-  void Error(const toml::node& node, const std::string_view key,
-             std::string message) {
-    Error(node.source(), key, std::move(message));
-  }
-
-  [[nodiscard]] const std::string& path() const { return path_; }
-
-  void CheckKeys(const toml::table& table,
-                 const std::span<const std::string_view> allowed,
-                 const std::string_view where) {
-    for (auto&& [key, node] : table) {
-      if (!std::ranges::contains(allowed, key.str())) {
-        std::string valid;
-        for (const std::string_view name : allowed) {
-          valid += valid.empty() ? "" : ", ";
-          valid += name;
-        }
-        Error(node, key.str(),
-              std::format("unknown key in {} (valid: {})", where, valid));
-      }
-    }
-  }
-
-  std::optional<int64_t> Int(const toml::table& table,
-                             const std::string_view key, const int64_t min,
-                             const int64_t max, const bool required) {
-    const toml::node* node = table.get(key);
-    if (node == nullptr) {
-      if (required) {
-        Error(table, key, std::format("{} is required", key));
-      }
-      return std::nullopt;
-    }
-    const std::optional<int64_t> value = node->value_exact<int64_t>();
-    if (!value) {
-      Error(*node, key, "must be an integer");
-      return std::nullopt;
-    }
-    if (*value < min || *value > max) {
-      Error(*node, key,
-            std::format("{} is out of range {}..{}", *value, min, max));
-      return std::nullopt;
-    }
-    return value;
-  }
-
- private:
-  std::string path_;
-  std::vector<RewardLoadError>& errors_;
-};
+using FileLoader = util::TomlReader<RewardLoadError>;
 
 constexpr std::array<std::string_view, 4> kMobKeys = {"id", "meso", "entries",
                                                       "global"};
@@ -191,15 +127,15 @@ constexpr std::array<std::string_view, 2> kReactorKeys = {"id", "entries"};
 std::optional<RewardEntry> LoadEntry(FileLoader& loader,
                                      const toml::table& row) {
   const std::optional<int64_t> item_id =
-      loader.Int(row, "item", 1, kInt32Max, true);
-  const std::optional<int64_t> min = loader.Int(row, "min", 1, kInt32Max, true);
-  const std::optional<int64_t> max = loader.Int(row, "max", 1, kInt32Max, true);
+      loader.RequiredInt(row, "item", 1, kInt32Max);
+  const std::optional<int64_t> min =
+      loader.RequiredInt(row, "min", 1, kInt32Max);
+  const std::optional<int64_t> max =
+      loader.RequiredInt(row, "max", 1, kInt32Max);
   const std::optional<int64_t> prob =
-      loader.Int(row, "prob", 1, constants::kRewardProbMax, true);
-  const std::optional<int64_t> quest =
-      loader.Int(row, "quest", 1, kUint16Max, false);
-  const std::optional<int64_t> period =
-      loader.Int(row, "period", 1, kInt32Max, false);
+      loader.RequiredInt(row, "prob", 1, constants::kRewardProbMax);
+  const std::optional<int64_t> quest = loader.Int(row, "quest", 1, kUint16Max);
+  const std::optional<int64_t> period = loader.Int(row, "period", 1, kInt32Max);
   if (!item_id || !min || !max || !prob) {
     return std::nullopt;
   }
@@ -243,11 +179,11 @@ std::optional<MesoReward> LoadMeso(FileLoader& loader, const toml::node& node) {
   }
   loader.CheckKeys(*table, kMesoKeys, "meso");
   const std::optional<int64_t> min =
-      loader.Int(*table, "min", 1, kInt32Max, true);
+      loader.RequiredInt(*table, "min", 1, kInt32Max);
   const std::optional<int64_t> max =
-      loader.Int(*table, "max", 1, kInt32Max, true);
+      loader.RequiredInt(*table, "max", 1, kInt32Max);
   const std::optional<int64_t> prob =
-      loader.Int(*table, "prob", 0, constants::kRewardProbMax, true);
+      loader.RequiredInt(*table, "prob", 0, constants::kRewardProbMax);
   if (!min || !max || !prob) {
     return std::nullopt;
   }
@@ -302,12 +238,8 @@ void LoadMob(FileLoader& loader, const toml::table& table,
   if (const toml::node* meso = table.get("meso")) {
     mob.meso = LoadMeso(loader, *meso);
   }
-  if (const toml::node* global = table.get("global")) {
-    if (const std::optional<bool> value = global->value_exact<bool>()) {
-      mob.global = *value;
-    } else {
-      loader.Error(*global, "global", "must be true or false");
-    }
+  if (const std::optional<bool> global = loader.Bool(table, "global")) {
+    mob.global = *global;
   }
   LoadEntries(loader, table, entries);
   mob.entry_count = static_cast<uint32_t>(entries.size() - mob.first_entry);
@@ -348,9 +280,9 @@ void LoadGlobal(FileLoader& loader, const toml::table& table,
                 std::vector<GlobalReward>& globals) {
   loader.CheckKeys(table, kGlobalKeys, "[[global]]");
   const std::optional<int64_t> min_level =
-      loader.Int(table, "min_level", 1, kMaxMobLevel, true);
+      loader.RequiredInt(table, "min_level", 1, kMaxMobLevel);
   const std::optional<int64_t> max_level =
-      loader.Int(table, "max_level", 1, kMaxMobLevel, true);
+      loader.RequiredInt(table, "max_level", 1, kMaxMobLevel);
   std::optional<RewardEntry> entry = LoadEntry(loader, table);
   if (!min_level || !max_level || !entry) {
     return;
@@ -449,22 +381,13 @@ void LoadRewardFiles(
     std::vector<Reward>& rewards, std::vector<RewardEntry>& entries,
     void (*const load)(FileLoader&, const toml::table&, std::vector<Reward>&,
                        std::vector<RewardEntry>&, std::vector<int32_t>&)) {
-  std::error_code error;
-  std::vector<std::filesystem::path> files;
-  for (const auto& entry : std::filesystem::directory_iterator(root, error)) {
-    if (entry.is_regular_file() && entry.path().extension() == ".toml") {
-      files.push_back(entry.path());
-    }
-  }
-  std::ranges::sort(files);
   const std::string where = std::format("a {} file", kind);
   std::vector<std::pair<int32_t, std::string>> seen;
-  for (const std::filesystem::path& file : files) {
+  for (const std::filesystem::path& file : util::TomlFilesIn(root)) {
     FileLoader loader(Path(file), errors);
     toml::parse_result parsed = toml::parse_file(Path(file));
     if (!parsed) {
-      loader.Error(parsed.error().source(), "",
-                   std::string(parsed.error().description()));
+      loader.Error(parsed.error().source(), "", parsed.error().description());
       continue;
     }
     loader.CheckKeys(parsed.table(), std::span(&kind, 1), where);
@@ -567,7 +490,8 @@ void Roll(const RewardInfo& info, const wz::MobTemplate& mob,
   const MobReward* table = info.GetMob(mob.template_id());
   const std::optional<MesoReward> meso =
       table != nullptr && table->meso ? table->meso : GetMesoRule(mob);
-  if (meso && meso->prob > 0 && RollProb(meso->prob, rng)) {
+  if (meso && meso->prob > 0 &&
+      rng.Roll(meso->prob, constants::kRewardProbMax)) {
     const int64_t amount =
         AddPercent(int64_t{rng.NextInt(meso->min, meso->max)} * rates.meso_rate,
                    rates.meso_bonus_r);
@@ -912,14 +836,7 @@ std::string RewardLoadError::ToString() const {
 }
 
 std::filesystem::path RewardRootFromEnvironment() {
-  if (const char* reward = std::getenv("LONEMS_REWARD_DIR");
-      reward != nullptr && *reward != '\0') {
-    return reward;
-  }
-  const char* data = std::getenv("LONEMS_DATA_DIR");
-  const std::filesystem::path root =
-      data != nullptr && *data != '\0' ? data : LONEMS_DATA_DIR;
-  return root / "reward";
+  return util::DataPathFromEnvironment("LONEMS_REWARD_DIR", "reward");
 }
 
 RewardLoadResult LoadRewardInfo(const std::filesystem::path& root) {
@@ -945,8 +862,7 @@ RewardLoadResult LoadRewardInfo(const std::filesystem::path& root) {
     FileLoader loader(Path(global_file), result.errors);
     toml::parse_result parsed = toml::parse_file(Path(global_file));
     if (!parsed) {
-      loader.Error(parsed.error().source(), "",
-                   std::string(parsed.error().description()));
+      loader.Error(parsed.error().source(), "", parsed.error().description());
     } else {
       loader.CheckKeys(parsed.table(), kGlobalFileKeys, "global.toml");
       if (const toml::array* tables =

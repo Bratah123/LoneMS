@@ -9,6 +9,7 @@
 #include "game/character/character_stat.h"
 #include "game/combat/combat.h"
 #include "game/field/field.h"
+#include "game/skill/explorer/explorer.h"
 #include "game/skill/explorer/warrior/spearman.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_event.h"
@@ -38,14 +39,6 @@ int32_t CrossSurgeDamageReduce(const user::User& user,
                                user.character_data().character_stat().hp);
   return static_cast<int32_t>(
       std::min<int64_t>(data.z(), lost * data.y() / util::kPercent));
-}
-
-int64_t TotalDamage(const combat::AttackResult& result) {
-  int64_t total = 0;
-  for (const combat::AttackTargetResult& target : result.target_list()) {
-    total += std::max<int64_t>(0, target.damage);
-  }
-  return total;
 }
 
 using summoned::AssistType;
@@ -123,13 +116,12 @@ LONEMS_SKILL_EVENT(SkillId::kDragonKnightLordOfDarkness,
       user.field() == nullptr || user.field()->rng() == nullptr) {
     return;
   }
-  const int64_t damage = TotalDamage(*event.attack_resolved.result);
+  const int64_t damage = SumAttackDamage(*event.attack_resolved.result);
   if (damage <= 0) {
     return;
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
-  if (user.field()->rng()->NextInt(
-          0, static_cast<int32_t>(util::kPercent) - 1) >= data.prop()) {
+  if (!RollSkillProp(*user.field(), data.prop())) {
     return;
   }
   DrainHp(user, damage * data.x() / util::kPercent, user.basic_stat().mhp / 2);

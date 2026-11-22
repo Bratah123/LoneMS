@@ -453,10 +453,6 @@ constexpr int32_t kComboTempestReleaseDivisor = 2;
 // 0x14C13FF: the two rune skills always run at level 1
 constexpr int32_t kRuneSkillLevel = 1;
 
-bool Contains(const std::span<const SkillId> list, const int32_t skill_id) {
-  return std::ranges::binary_search(list, static_cast<SkillId>(skill_id));
-}
-
 // SKILLENTRY::GetLevelData 0xCBE7A0, which reads level 1 past the data
 wz::SkillLevelData LevelData(const wz::SkillEntry* entry, const int32_t level) {
   return stat::LearnedSkill{.level = level, .entry = entry}.data();
@@ -482,10 +478,11 @@ bool IsGagePointSkill(const int32_t skill_id) {
 
 // is_passive_skill_implemented_like_active_skill 0xC72020
 bool IsPassiveSkillImplementedLikeActiveSkill(const int32_t skill_id) {
-  return Contains(kUpgradeSkills, skill_id) ||
-         Contains(kCommandSkills, skill_id) || IsGagePointSkill(skill_id) ||
-         Contains(kDodgeSkills, skill_id) ||
-         Contains(kPassiveLikeActiveSkills, skill_id);
+  return skill::IsSkillInSorted(kUpgradeSkills, skill_id) ||
+         skill::IsSkillInSorted(kCommandSkills, skill_id) ||
+         IsGagePointSkill(skill_id) ||
+         skill::IsSkillInSorted(kDodgeSkills, skill_id) ||
+         skill::IsSkillInSorted(kPassiveLikeActiveSkills, skill_id);
 }
 
 // A passive id is no active skill, past the Luminous mode skills
@@ -498,7 +495,7 @@ bool IsPassiveSkillId(const int32_t skill_id) {
   const int32_t kind = skill_id / kSkillKindDivisor % kSkillKindModulo;
   return std::ranges::contains(kPassiveSkillKinds, kind) &&
          !IsPassiveSkillImplementedLikeActiveSkill(skill_id) &&
-         !Contains(kForceAtomCreateSkills, skill_id);
+         !skill::IsSkillInSorted(kForceAtomCreateSkills, skill_id);
 }
 
 // CItemInfo::GetVehicleDoubleJumpLevel 0x986B80: 0 for a mount not an equip
@@ -567,7 +564,8 @@ int32_t GetAmplificationRate(const character::CharacterData& character,
       level = magic.level;
     }
   }
-  if (entry == nullptr || !Contains(kAmplificationRateSkills, skill_id)) {
+  if (entry == nullptr ||
+      !skill::IsSkillInSorted(kAmplificationRateSkills, skill_id)) {
     return util::kPercent32;
   }
   return LevelData(entry, level).x();
@@ -578,7 +576,7 @@ int32_t GetFlameSpiritRate(const character::CharacterData& character,
                            const int32_t skill_id,
                            const ConsumeContext& context) {
   if (!job::IsFlameWizardJob(character.character_stat().job) ||
-      !Contains(kFlameSpiritMpSkills, skill_id) ||
+      !skill::IsSkillInSorted(kFlameSpiritMpSkills, skill_id) ||
       skill::GetSkillLevel(
           character, SkillIdValue(SkillId::kFlameWizard4FiresOfCreation1004))
               .level <= 0 ||
@@ -701,7 +699,7 @@ int32_t GetMpCost(const character::CharacterData& character,
   }
   if (job::IsAngelicBursterJob(job) ||
       (context.user_clone &&
-       Contains(kUserCloneSummonedAbleSkills, skill_id))) {
+       skill::IsSkillInSorted(kUserCloneSummonedAbleSkills, skill_id))) {
     return 0;
   }
   if (job::IsKannaJob(job)) {
@@ -848,11 +846,12 @@ std::string_view ConsumeResultName(const ConsumeResult result) {
 }
 
 bool IsTeleportSkill(const int32_t skill_id) {
-  return Contains(kTeleportSkills, skill_id);
+  return skill::IsSkillInSorted(kTeleportSkills, skill_id);
 }
 
 bool IsSoulMpSkill(const int32_t skill_id) {
-  return Contains(kSoulMpSkills, skill::GetNoviceSkillFromRace(skill_id));
+  return skill::IsSkillInSorted(kSoulMpSkills,
+                                skill::GetNoviceSkillFromRace(skill_id));
 }
 
 ActiveSkillConsume CheckConsumeForActiveSkill(

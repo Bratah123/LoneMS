@@ -15,12 +15,8 @@ LONEMS_SKILL_HANDLER(SkillId::kMichael2SwordBooster) {
   ApplyWeaponBooster(user, skill, level);
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kMichael2Rage) {
-  const stat::TemporaryStatEntry rage =
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kIndiePAD,
-                             skill.GetLevelData(level).indie_pad(), skill,
-                             level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&rage, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kMichael2Rage,
+                  {stat::CharacterTemporaryStat::kIndiePAD,
+                   wz::SkillField::kIndiePad})
 
 }  // namespace lonems::game::skill

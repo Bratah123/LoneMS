@@ -1,6 +1,7 @@
 --!strict
 -- The Beast Tamer's Ariant and Magatia arc (59190-59237): steps, portals, labs and scenes
 local talk = require("lib/beast_tamer_ossyria_talk")
+local questTalk = require("lib/quest_talk")
 
 local ossyria = {}
 
@@ -106,27 +107,15 @@ type Step = { by: number?, to: number?, start: Handler?, finish: Handler? }
 
 local steps: { [number]: talk.Talk } = talk.steps
 
-local function textOf(line: talk.Line): (string, boolean)
-	if type(line) == "string" then
-		return line, false
-	end
-	return line.me, true
-end
+local refusal: questTalk.Refusal = {
+	ask = function(quest: Quest): string
+		return `Will you take on #b{quest.name}#k?`
+	end,
+	startFailed = kComeBack,
+	completeFailed = kRoom,
+}
 
-local function sayLine(npc: Npc, line: talk.Line, last: boolean)
-	local text, me = textOf(line)
-	if last then
-		npc:sayOk(text, { playerSpeaks = me })
-	else
-		npc:sayNext(text, { playerSpeaks = me })
-	end
-end
-
-function ossyria.say(npc: Npc, lines: { talk.Line })
-	for index, line in lines do
-		sayLine(npc, line, index == #lines)
-	end
-end
+local sideOptions: questTalk.SideOptions = { closeLast = true }
 
 function ossyria.waiting(npc: Npc, questId: number): boolean
 	local entry = steps[questId]
@@ -140,52 +129,12 @@ end
 
 -- The quest window's offer as a talk: pages, accept, start. True once started
 function ossyria.offer(npc: Npc, quest: Quest, side: talk.Side?): boolean
-	if side == nil or #side.pages == 0 then
-		if not npc:askAccept(`Will you take on #b{quest.name}#k?`) then
-			return false
-		end
-	else
-		local pages = side.pages
-		for index = 1, #pages - 1 do
-			sayLine(npc, pages[index], false)
-		end
-		local text, me = textOf(pages[#pages])
-		if not npc:askAccept(text, { playerSpeaks = me }) then
-			local no = side.no
-			if no ~= nil then
-				sayLine(npc, no, true)
-			end
-			return false
-		end
-	end
-	if not quest:start() then
-		npc:sayOk(kComeBack)
-		return false
-	end
-	local yes = if side ~= nil then side.yes else nil
-	if yes ~= nil then
-		ossyria.say(npc, yes)
-	end
-	return true
+	return questTalk.offer(npc, quest, side, refusal)
 end
 
 -- The quest window's end as a talk: pages, the act, closing lines. True once completed
 function ossyria.complete(npc: Npc, quest: Quest, side: talk.Side?): boolean
-	local yes = if side ~= nil then side.yes else nil
-	if side ~= nil then
-		local pages = side.pages
-		for index, page in pages do
-			sayLine(npc, page, yes == nil and index == #pages)
-		end
-	end
-	if not quest:complete() then
-		npc:sayOk(kRoom)
-		return false
-	end
-	if yes ~= nil then
-		ossyria.say(npc, yes)
-	end
-	return true
+	return questTalk.complete(npc, quest, side, refusal, sideOptions)
 end
 
 local function offerQuest(npc: Npc, user: User, quest: Quest)

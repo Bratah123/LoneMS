@@ -9,6 +9,7 @@
 
 #include "game/reward/reward.h"
 #include "server/server_settings.h"
+#include "util/find.h"
 #include "wz/mob_info.h"
 
 namespace lonems::game::mob {
@@ -566,24 +567,19 @@ MobSpawnStats GetMobSpawnStats(const int32_t field_id,
   const MobChannelCache& cache = GetMobChannelCache();
   if (buffed) {
     const uint64_t key = FieldMobKey(field_id, mob_template_id);
-    const auto field = std::ranges::lower_bound(cache.field_mobs, key, {},
-                                                &FieldMobStats::key);
-    if (field != cache.field_mobs.end() && field->key == key) {
+    if (const FieldMobStats* field =
+            util::FindSorted(cache.field_mobs, key, &FieldMobStats::key)) {
       return {.forced_stat = &field->forced_stat,
               .maple_points = field->maple_points};
     }
-    const auto generic = std::ranges::lower_bound(
-        cache.buffed_mobs, mob_template_id, {}, &BuffedMobStats::template_id);
-    if (generic != cache.buffed_mobs.end() &&
-        generic->template_id == mob_template_id) {
+    if (const BuffedMobStats* generic = util::FindSorted(
+            cache.buffed_mobs, mob_template_id, &BuffedMobStats::template_id)) {
       return {.forced_stat = &generic->forced_stat,
               .maple_points = generic->maple_points};
     }
   }
-  const auto normal = std::ranges::lower_bound(
-      cache.normal_mobs, mob_template_id, {}, &NormalMobPoints::template_id);
-  if (normal != cache.normal_mobs.end() &&
-      normal->template_id == mob_template_id) {
+  if (const NormalMobPoints* normal = util::FindSorted(
+          cache.normal_mobs, mob_template_id, &NormalMobPoints::template_id)) {
     return {.forced_stat = nullptr, .maple_points = normal->maple_points};
   }
   return {};

@@ -179,7 +179,7 @@ void SetUpPhysicalCritical(DamageBranchContext& context,
       ClampRate(Temporary(user, CharacterTemporaryStat::kEnrageCrDamMin)));
   context.critical_min = util::AddWrapped(
       enraged_min,
-      util::MulWrapped(enraged_min, user.critical_damage) / kPercentRate);
+      util::MulWrapped(enraged_min, user.critical_damage) / util::kPercent32);
   for (const int32_t source :
        {user.critical_prob,
         Temporary(user, CharacterTemporaryStat::kCriticalBuff),
@@ -231,7 +231,7 @@ void FinishPhysicalSetup(DamageBranchContext& context, PDamageLocals& locals,
   }
   locals.used_random_slots.fill(false);
   const double charisma_ignore =
-      std::min(GetCharismaIgnoreDefense(user.charisma), kPercent);
+      std::min(GetCharismaIgnoreDefense(user.charisma), util::kPercentDouble);
   context.defense =
       ApplyIgnoreMobDef(true, user, context.skill, mob, charisma_ignore,
                         util::TruncateToInt32(context.ignore_defense_a10), 0,
@@ -242,14 +242,14 @@ void FinishPhysicalSetup(DamageBranchContext& context, PDamageLocals& locals,
   if (attack.soul_dungeon && static_cast<uint32_t>(mob_job_category) <=
                                  static_cast<uint32_t>(kMaxSoulType)) {
     locals.soul_rate =
-        GetIncSoulDamage(GetJobCategory(user.job), mob_job_category);
+        GetIncSoulDamage(job::GetJobCategory(user.job), mob_job_category);
     context.soul_damage_r = locals.soul_rate;
   }
   context.critical_max = util::AddWrapped(
       context.critical_max,
       util::MulWrapped(context.critical_max,
                        Temporary(user, CharacterTemporaryStat::kIndieCrMaxR)) /
-          kPercentRate);
+          util::kPercent32);
   RunDamageBranches(branches, DamageBranchStep::kPBeforeLines, context);
 }
 
@@ -376,7 +376,7 @@ constexpr std::array<Job, 3> kIgnoreResistJobs = {Job::kPage, Job::kKnight,
         (mob.unknown_immune_696 ||
          (context.MobStatusValue(MobStatFlag::kPImmune) != 0 &&
           static_cast<int32_t>(line_random %
-                               static_cast<uint32_t>(kPercentRate)) >
+                               static_cast<uint32_t>(util::kPercent32)) >
               Temporary(user, CharacterTemporaryStat::kRespectPImmune))) &&
         Temporary(user, CharacterTemporaryStat::kIgnoreAllImmune) == 0;
     context.SkipRandom();
@@ -398,7 +398,7 @@ constexpr std::array<Job, 3> kIgnoreResistJobs = {Job::kPage, Job::kKnight,
                  GetModifiedLevel(user), mob.level, user.psd.ar,
                  Temporary(user, CharacterTemporaryStat::kACCR));
   if (!attack.invincible &&
-      static_cast<double>(hit) < context.Roll(kPercent, 0.0)) {
+      static_cast<double>(hit) < context.Roll(util::kPercentDouble, 0.0)) {
     return EndPhysicalLine(context, 0);
   }
   RunDamageBranches(branches, DamageBranchStep::kPAfterHit, kPDamageForPvMBegin,
@@ -418,13 +418,13 @@ constexpr std::array<Job, 3> kIgnoreResistJobs = {Job::kPage, Job::kKnight,
       int32_t line = fix_damage;
       if (attack.soul_dungeon) {
         if (Temporary(user, CharacterTemporaryStat::kDarkness) != 0 &&
-            context.Roll(kPercent, 0.0) > kDarknessMissRoll) {
+            context.Roll(util::kPercentDouble, 0.0) > kDarknessMissRoll) {
           return MissByDarkness(context);
         }
         if (locals.soul_rate > 0) {
           line = util::TruncateToInt32(static_cast<double>(fix_damage) *
                                        static_cast<double>(locals.soul_rate) /
-                                       kPercent);
+                                       util::kPercentDouble);
         }
       }
       return EndPhysicalLine(context, StarForceLine(attack, line));
@@ -432,7 +432,7 @@ constexpr std::array<Job, 3> kIgnoreResistJobs = {Job::kPage, Job::kKnight,
   }
 
   if (Temporary(user, CharacterTemporaryStat::kDarkness) != 0 &&
-      context.Roll(kPercent, 0.0) > kDarknessMissRoll) {
+      context.Roll(util::kPercentDouble, 0.0) > kDarknessMissRoll) {
     return MissByDarkness(context);
   }
   RunDamageBranches(branches, DamageBranchStep::kPAfterFixDamage, context);
@@ -499,16 +499,19 @@ constexpr std::array<Job, 3> kIgnoreResistJobs = {Job::kPage, Job::kKnight,
                            GetMasteryConstByWT(weapon_type), context.mastery);
     context.SkipRandom();
   }
-  damage = damage + static_cast<double>(user.psd.pdam_r) * damage / kPercent;
+  damage = damage +
+           static_cast<double>(user.psd.pdam_r) * damage / util::kPercentDouble;
   if (mob.boss && !mob.party_bonus_mob && !mob.tower) {
-    damage = damage + static_cast<double>(user.psd.bpdam_r) * damage / kPercent;
+    damage = damage + static_cast<double>(user.psd.bpdam_r) * damage /
+                          util::kPercentDouble;
   }
   const int32_t level_damage = util::MulWrapped(
       util::MulWrapped(kLevelDamageScale, user.level), user.psd.lv2pdam_x);
-  damage = static_cast<double>(level_damage) / kPercent + damage;
+  damage = static_cast<double>(level_damage) / util::kPercentDouble + damage;
   if (!attack.invincible && user.level < mob.level) {
-    damage = (kPercent - static_cast<double>(mob.level - user.level)) /
-             kPercent * damage;
+    damage =
+        (util::kPercentDouble - static_cast<double>(mob.level - user.level)) /
+        util::kPercentDouble * damage;
   }
 
   const CalcDamageAdditional& additional = locals.extra.additional;
@@ -519,7 +522,8 @@ constexpr std::array<Job, 3> kIgnoreResistJobs = {Job::kPage, Job::kKnight,
                         ? additional.elem_boost[element]
                         : 0;
   }
-  context.element_add = static_cast<double>(element_boost) / kPercent;
+  context.element_add =
+      static_cast<double>(element_boost) / util::kPercentDouble;
   context.element_rate = 1.0;
   RunDamageBranches(branches, DamageBranchStep::kPElement, kPDamageForPvMBegin,
                     kPElementResetAddress, context);
@@ -556,8 +560,9 @@ constexpr std::array<Job, 3> kIgnoreResistJobs = {Job::kPage, Job::kKnight,
     return true;
   }
   if (!context.skip_defense) {
-    const double defense_left = std::max(kPercent - context.defense, 0.0);
-    damage = defense_left / kPercent * damage;
+    const double defense_left =
+        std::max(util::kPercentDouble - context.defense, 0.0);
+    damage = defense_left / util::kPercentDouble * damage;
   }
   return false;
 }
@@ -622,8 +627,8 @@ constexpr int32_t kHardSkinLineDamage = 0;
 // PDamageForPvM 0xD32847: nX on the line, whose truncation the critical reads
 [[nodiscard]] int32_t ApplyPhysicalSkillRate(DamageBranchContext& context) {
   if (context.skill_damage > 0) {
-    context.damage =
-        static_cast<double>(context.skill_damage) / kPercent * context.damage;
+    context.damage = static_cast<double>(context.skill_damage) /
+                     util::kPercentDouble * context.damage;
   }
   const int32_t line_damage = util::TruncateToInt32(context.damage);
   if (context.attack.shadow_partner) {
@@ -639,8 +644,8 @@ void ApplyPhysicalEnrage(DamageBranchContext& context) {
       kEnrageRateScale;
   if (enrage > 0) {
     context.damage =
-        static_cast<double>(util::AddWrapped(enrage, kPercentRate)) / kPercent *
-        context.damage;
+        static_cast<double>(util::AddWrapped(enrage, util::kPercent32)) /
+        util::kPercentDouble * context.damage;
   }
 }
 
@@ -653,7 +658,7 @@ void RollPhysicalCritical(DamageBranchContext& context,
   bool critical = context.next_attack_critical;
   if (!critical && context.critical_rate > 0) {
     critical = static_cast<double>(context.critical_rate) >
-               context.Roll(0.0, kPercent);
+               context.Roll(0.0, util::kPercentDouble);
   }
   if (!critical) {
     return;
@@ -664,7 +669,7 @@ void RollPhysicalCritical(DamageBranchContext& context,
   context.out.critical[static_cast<size_t>(context.line)] = true;
   context.critical = true;
   context.damage = static_cast<double>(util::TruncateToInt32(percent)) /
-                       kPercent * static_cast<double>(line_damage) +
+                       util::kPercentDouble * static_cast<double>(line_damage) +
                    context.damage;
 }
 
@@ -672,7 +677,8 @@ void RollPhysicalCritical(DamageBranchContext& context,
 void ApplyPhysicalGuardUp(DamageBranchContext& context) {
   const int32_t guard_up = context.MobStatusValue(MobStatFlag::kPGuardUp);
   if (guard_up != 0) {
-    context.damage = static_cast<double>(guard_up) * context.damage / kPercent;
+    context.damage =
+        static_cast<double>(guard_up) * context.damage / util::kPercentDouble;
   }
 }
 
@@ -686,14 +692,15 @@ void ApplyPhysicalAdditional(DamageBranchContext& context,
           ? additional.mob_category_damage[category]
           : 0;
   context.damage =
-      static_cast<double>(util::AddWrapped(category_damage, kPercentRate)) /
-      kPercent * context.damage;
+      static_cast<double>(util::AddWrapped(category_damage, util::kPercent32)) /
+      util::kPercentDouble * context.damage;
   if (context.mob.boss && !context.mob.party_bonus_mob &&
-      static_cast<double>(additional.boss_rate) > context.Roll(0.0, kPercent)) {
+      static_cast<double>(additional.boss_rate) >
+          context.Roll(0.0, util::kPercentDouble)) {
     const int32_t boss_damage =
-        util::AddWrapped(additional.boss_damage, kPercentRate);
-    context.damage =
-        static_cast<double>(boss_damage) / kPercent * context.damage;
+        util::AddWrapped(additional.boss_damage, util::kPercent32);
+    context.damage = static_cast<double>(boss_damage) / util::kPercentDouble *
+                     context.damage;
   }
 }
 
@@ -702,8 +709,9 @@ void ApplyPhysicalReincarnation(DamageBranchContext& context,
                                 const PDamageLocals& locals) {
   const CalcDamageUser& user = context.user;
   if (user.reincarnation != 0) {
-    context.damage = (static_cast<double>(user.reincarnation) + kPercent) /
-                     kPercent * context.damage;
+    context.damage =
+        (static_cast<double>(user.reincarnation) + util::kPercentDouble) /
+        util::kPercentDouble * context.damage;
   }
   const MDamageInput& extra = locals.extra;
   context.damage =
@@ -711,7 +719,8 @@ void ApplyPhysicalReincarnation(DamageBranchContext& context,
   const int32_t berserk =
       Temporary(user, CharacterTemporaryStat::kDojangBerserk);
   if (berserk != 0) {
-    context.damage = static_cast<double>(berserk) * context.damage / kPercent;
+    context.damage =
+        static_cast<double>(berserk) * context.damage / util::kPercentDouble;
   }
 }
 
@@ -720,14 +729,14 @@ void ApplyPhysicalAreaAndChain(DamageBranchContext& context) {
   const int32_t area_pad = context.attack.ar01_pad;
   if (area_pad != 0) {
     context.damage =
-        static_cast<double>(util::AddWrapped(area_pad, kPercentRate)) *
-        context.damage / kPercent;
+        static_cast<double>(util::AddWrapped(area_pad, util::kPercent32)) *
+        context.damage / util::kPercentDouble;
   }
   const int32_t chain =
       Temporary(context.user, CharacterTemporaryStat::kCrossOverChain);
   if (chain != 0) {
-    context.damage =
-        context.damage + static_cast<double>(chain) * context.damage / kPercent;
+    context.damage = context.damage + static_cast<double>(chain) *
+                                          context.damage / util::kPercentDouble;
   }
 }
 
@@ -750,18 +759,19 @@ void ApplyPhysicalAreaAndChain(DamageBranchContext& context) {
       }
     }
     context.instant_death_prop = prop;
-    if (static_cast<double>(prop) > context.Roll(0.0, kPercent)) {
+    if (static_cast<double>(prop) > context.Roll(0.0, util::kPercentDouble)) {
       context.damage = max_hp;
     }
   }
   const int32_t minion_death_prop = context.user.psd.minion_death_prop;
   if (mob.minion && !mob.boss && context.line == 0 && minion_death_prop > 0 &&
-      static_cast<double>(minion_death_prop) > context.Roll(0.0, kPercent)) {
+      static_cast<double>(minion_death_prop) >
+          context.Roll(0.0, util::kPercentDouble)) {
     context.EndLine(mob.max_hp);
     return true;
   }
   if (locals.sudden_death_r > 0.0 &&
-      locals.sudden_death_r > context.Roll(0.0, kPercent)) {
+      locals.sudden_death_r > context.Roll(0.0, util::kPercentDouble)) {
     context.EndLine(mob.max_hp);
     return true;
   }
@@ -919,11 +929,11 @@ constexpr uint32_t kPFatalityCapAddress = 0xD3410E;
 [[nodiscard]] bool ApplyPhysicalDamageRate(DamageBranchContext& context,
                                            const DamageBranchSet& branches) {
   context.damage = context.damage + static_cast<double>(context.damage_rate) *
-                                        context.damage / kPercent;
+                                        context.damage / util::kPercentDouble;
   if (context.mob.damage_reduce) {
     context.damage =
         context.damage - static_cast<double>(context.mob.damage_reduce_r) *
-                             context.damage / kPercent;
+                             context.damage / util::kPercentDouble;
   }
   RunDamageBranches(branches, DamageBranchStep::kPAfterDamageRate, context);
   if (context.line_done) {
@@ -964,7 +974,7 @@ void ApplyPhysicalMobZone(DamageBranchContext& context,
       extra.in_mob_zone_state;
   context.damage = static_cast<double>(zone_in ? extra.mob.mob_zone_in_rate
                                                : extra.mob.mob_zone_out_rate) *
-                   context.damage / kPercent;
+                   context.damage / util::kPercentDouble;
 }
 
 // PDamageForPvM 0xD34293: whether the shadow copies this line
@@ -998,8 +1008,8 @@ void ApplyPhysicalMobZone(DamageBranchContext& context,
   if (context.line_done) {
     return false;
   }
-  context.damage = static_cast<double>(context.shadow_partner_rate) / kPercent *
-                   static_cast<double>(source_damage);
+  context.damage = static_cast<double>(context.shadow_partner_rate) /
+                   util::kPercentDouble * static_cast<double>(source_damage);
   context.out.critical[static_cast<size_t>(context.line)] =
       context.out.critical[static_cast<size_t>(source)];
   context.apply_level_rate = false;
@@ -1027,8 +1037,8 @@ void FinishPhysicalLine(DamageBranchContext& context,
     return;
   }
   if (context.attack.soul_dungeon && locals.soul_rate > 0) {
-    context.damage =
-        static_cast<double>(locals.soul_rate) * context.damage / kPercent;
+    context.damage = static_cast<double>(locals.soul_rate) * context.damage /
+                     util::kPercentDouble;
   }
   RunDamageBranches(branches, DamageBranchStep::kPAfterSoul, context);
   if (context.line_done) {
@@ -1049,7 +1059,7 @@ void FinishPhysicalLine(DamageBranchContext& context,
   int32_t value = util::TruncateToInt32(line);
   const int32_t unknown55 = context.MobStatusValue(MobStatFlag::kUnknown55);
   if (unknown55 != 0) {
-    value = util::MulWrapped(unknown55, value) / -kPercentRate;
+    value = util::MulWrapped(unknown55, value) / -util::kPercent32;
   }
   context.out.damage[static_cast<size_t>(context.line)] = value;
   RunDamageBranches(branches, DamageBranchStep::kPLineEnd, context);

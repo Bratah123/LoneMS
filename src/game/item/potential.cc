@@ -92,17 +92,6 @@ struct CubeInfo {
   bool additional = false;
 };
 
-[[nodiscard]] bool RollChance(util::Rng& rng, const int32_t chance) {
-  return chance >= kPotentialChanceScale ||
-         (chance > 0 && rng.NextInt(1, kPotentialChanceScale) <= chance);
-}
-
-[[nodiscard]] bool RollPercent(util::Rng& rng, const int32_t percent) {
-  return percent >= constants::kMaxSuccessPercent ||
-         (percent > 0 &&
-          rng.NextInt(1, constants::kMaxSuccessPercent) <= percent);
-}
-
 [[nodiscard]] int32_t SuccessPercent(const wz::ItemTemplate& item) {
   return item.info_ints().Has(wz::ItemInfoInt::kSuccess)
              ? item.success()
@@ -143,11 +132,7 @@ struct CubeInfo {
 // CItemInfo::IsMiracleCubeExAvailableItem 0x987A40
 [[nodiscard]] bool IsMiracleCubeExAvailableItem(const wz::ItemTemplate& cube,
                                                 const int32_t equip_id) {
-  bool listed = false;
-  for (const wz::WzProperty entry : cube.property()[kMiracleCubeExReqKey]) {
-    listed = listed || entry.GetInt(0) == equip_id;
-  }
-  return listed;
+  return cube.property()[kMiracleCubeExReqKey].ListsInt(equip_id);
 }
 
 [[nodiscard]] bool HasUpgradeSlotsOrIgnore(const wz::ItemTemplate& equip_item) {
@@ -205,7 +190,7 @@ struct CubeInfo {
 }
 
 [[nodiscard]] int32_t RollLineCount(util::Rng& rng) {
-  return RollChance(rng, constants::kThirdLineChance)
+  return rng.RollIfUncertain(constants::kThirdLineChance, kPotentialChanceScale)
              ? static_cast<int32_t>(kMainPotentialOptionCount)
              : static_cast<int32_t>(kMainPotentialOptionCount) - 1;
 }
@@ -216,11 +201,13 @@ struct CubeInfo {
     return true;
   }
   if (line == 1) {
-    return RollChance(rng, mode == PrimeMode::kBoosted
-                               ? constants::kBoostedPrimeLine2Chance
-                               : constants::kPrimeLine2Chance);
+    return rng.RollIfUncertain(mode == PrimeMode::kBoosted
+                                   ? constants::kBoostedPrimeLine2Chance
+                                   : constants::kPrimeLine2Chance,
+                               kPotentialChanceScale);
   }
-  return previous_prime && RollChance(rng, constants::kPrimeLine3Chance);
+  return previous_prime && rng.RollIfUncertain(constants::kPrimeLine3Chance,
+                                               kPotentialChanceScale);
 }
 
 // Writes count lines of the part at the rank, the rest of the part empty
@@ -287,14 +274,17 @@ void SetRank(ItemSlotEquip& equip, const int32_t rank) {
   if (equip.HasAttribute(kLuckyDayAttribute)) {
     rate += constants::kLuckyDayBonusPercent;
   }
-  if (RollPercent(rng, std::min(rate, constants::kMaxSuccessPercent))) {
+  if (rng.RollIfUncertain(std::min(rate, constants::kMaxSuccessPercent),
+                          constants::kMaxSuccessPercent)) {
     SetHiddenPotential(out.equip, grade, additional);
   } else {
     out.result = ItemUpgradeResult::kFail;
     out.consume_scroll = !equip.HasAttribute(kScrollBarrierAttribute);
-    if (scroll.cursed() > 0 && RollPercent(rng, scroll.cursed()) &&
+    if (scroll.cursed() > 0 &&
+        rng.RollIfUncertain(scroll.cursed(), constants::kMaxSuccessPercent) &&
         !equip.HasAttribute(kBarrierAttribute) &&
-        !RollPercent(rng, rates.item_cursed_protect_r)) {
+        !rng.RollIfUncertain(rates.item_cursed_protect_r,
+                             constants::kMaxSuccessPercent)) {
       out.result = ItemUpgradeResult::kDestroyed;
     }
   }
@@ -636,7 +626,8 @@ CubeOutcome RollCube(const int32_t cube_id, const UpgradeTarget& target,
   int32_t new_rank = rank;
   if (rank >= int32_t{std::to_underlying(PotentialGrade::kRare)} &&
       rank < int32_t{std::to_underlying(max_grade)} &&
-      RollChance(rng, tier_up[static_cast<size_t>(rank - 1)])) {
+      rng.RollIfUncertain(tier_up[static_cast<size_t>(rank - 1)],
+                          kPotentialChanceScale)) {
     ++new_rank;
   }
   int32_t count = additional ? GetAdditionalOptionCount(target.equip)
@@ -657,7 +648,8 @@ void RollDropPotential(ItemSlotEquip& equip, const wz::ItemTemplate& equip_item,
                        util::Rng& rng, const bool guaranteed) {
   const UpgradeTarget target{.equip = equip, .equip_item = equip_item};
   if (CheckPotentialEquip(target) || equip.GetGrade() != 0 ||
-      (!guaranteed && !RollChance(rng, constants::kDropPotentialChance))) {
+      (!guaranteed && !rng.RollIfUncertain(constants::kDropPotentialChance,
+                                           kPotentialChanceScale))) {
     return;
   }
   SetHiddenPotential(equip, RollDropGrade(rng), false);
@@ -721,9 +713,11 @@ SlotExtendOutcome UseItemOptionSlotExtend(const wz::ItemTemplate& stamp,
                                           const UpgradeTarget& target,
                                           util::Rng& rng) {
   SlotExtendOutcome out{.equip = target.equip};
-  if (!RollPercent(rng, SuccessPercent(stamp))) {
-    out.destroyed = !target.indestructible && stamp.cursed() > 0 &&
-                    RollPercent(rng, stamp.cursed());
+  if (!rng.RollIfUncertain(SuccessPercent(stamp),
+                           constants::kMaxSuccessPercent)) {
+    out.destroyed =
+        !target.indestructible && stamp.cursed() > 0 &&
+        rng.RollIfUncertain(stamp.cursed(), constants::kMaxSuccessPercent);
     return out;
   }
   const size_t first = additional ? kMainPotentialOptionCount : 0;
@@ -733,7 +727,8 @@ SlotExtendOutcome UseItemOptionSlotExtend(const wz::ItemTemplate& stamp,
     if (out.equip.option.options[first + line] != 0) {
       continue;
     }
-    const bool prime = RollChance(rng, constants::kPrimeLine2Chance);
+    const bool prime = rng.RollIfUncertain(constants::kPrimeLine2Chance,
+                                           kPotentialChanceScale);
     out.equip.option.options[first + line] = static_cast<uint16_t>(
         RollOption(LineBand(rank, prime), additional,
                    GetOptionPart(target.equip.base.item_id),

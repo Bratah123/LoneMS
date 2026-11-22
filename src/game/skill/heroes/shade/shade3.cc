@@ -194,45 +194,42 @@ LONEMS_SKILL_EVENT(SkillId::kHidden3Weaken, SkillEvent::kAttackResolved) {
   const field::FieldClock::time_point now = field::FieldClock::now();
   const field::FieldClock::time_point expire =
       now + std::chrono::seconds(data.time());
-  for (const combat::AttackTargetResult& target :
-       attack.result->target_list()) {
-    const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
-    if (target.killed || target.damage <= 0 || mob == nullptr || mob->dead()) {
-      continue;
-    }
-    const std::array weakened = {
-        mob::MobTemporaryStatEntry{.stat = mob::MobStatFlag::kAddDamSkill2,
-                                   .value = data.x(),
-                                   .reason = skill.skill_id(),
-                                   .expire = expire},
-        mob::MobTemporaryStatEntry{
-            .stat = mob::MobStatFlag::kACC,
-            .value = -static_cast<int32_t>(int64_t{mob->mob_template().acc()} *
+  ForEachLiveHitMob(
+      *field, *attack.result, HitDamage::kDamaged,
+      [&](const combat::AttackTargetResult& target, const mob::Mob& mob) {
+        const std::array weakened = {
+            mob::MobTemporaryStatEntry{.stat = mob::MobStatFlag::kAddDamSkill2,
+                                       .value = data.x(),
+                                       .reason = skill.skill_id(),
+                                       .expire = expire},
+            mob::MobTemporaryStatEntry{.stat = mob::MobStatFlag::kACC,
+                                       .value = -static_cast<int32_t>(
+                                           int64_t{mob.mob_template().acc()} *
                                            data.y() / util::kPercent),
-            .reason = skill.skill_id(),
-            .expire = expire},
-        mob::MobTemporaryStatEntry{
-            .stat = mob::MobStatFlag::kEVA,
-            .value = -static_cast<int32_t>(int64_t{mob->mob_template().eva()} *
+                                       .reason = skill.skill_id(),
+                                       .expire = expire},
+            mob::MobTemporaryStatEntry{.stat = mob::MobStatFlag::kEVA,
+                                       .value = -static_cast<int32_t>(
+                                           int64_t{mob.mob_template().eva()} *
                                            data.z() / util::kPercent),
-            .reason = skill.skill_id(),
-            .expire = expire},
-    };
-    std::array<mob::MobTemporaryStatEntry, weakened.size()> kept{};
-    size_t kept_count = 0;
-    for (const mob::MobTemporaryStatEntry& entry : weakened) {
-      const mob::MobTemporaryStatEntry* held =
-          mob->GetTemporaryStat(entry.stat);
-      if (entry.value != 0 &&
-          (held == nullptr || held->reason == skill.skill_id())) {
-        kept[kept_count++] = entry;
-      }
-    }
-    if (kept_count > 0) {
-      std::ignore = field->SetMobTemporaryStat(
-          target.mob_id, std::span(kept).first(kept_count), now);
-    }
-  }
+                                       .reason = skill.skill_id(),
+                                       .expire = expire},
+        };
+        std::array<mob::MobTemporaryStatEntry, weakened.size()> kept{};
+        size_t kept_count = 0;
+        for (const mob::MobTemporaryStatEntry& entry : weakened) {
+          const mob::MobTemporaryStatEntry* held =
+              mob.GetTemporaryStat(entry.stat);
+          if (entry.value != 0 &&
+              (held == nullptr || held->reason == skill.skill_id())) {
+            kept[kept_count++] = entry;
+          }
+        }
+        if (kept_count > 0) {
+          std::ignore = field->SetMobTemporaryStat(
+              target.mob_id, std::span(kept).first(kept_count), now);
+        }
+      });
 }
 
 }  // namespace lonems::game::skill

@@ -2,6 +2,7 @@
 local linkSkill = require("lib/link_skill")
 -- The Kanna line from the 3rd job: the advancements, the 125-150 story 57440-57457 and the optional quests
 local templeOfTime = require("lib/temple_of_time")
+local questTalk = require("lib/quest_talk")
 
 local kannaJob = {}
 
@@ -170,45 +171,35 @@ function kannaJob.enterLate(user: User, fieldId: number)
 	user:warp(fieldId)
 end
 
-local function sayPages(npc: Npc, pages: { string }, options: Dialog?)
-	for index, page in pages do
-		if index == 1 then
-			npc:sayNext(page, options)
-		else
-			npc:sayNextPrev(page, options)
-		end
-	end
+type Pages = { questTalk.Page }
+
+-- Next on the first page, NextPrev on the rest
+local function sayPages(npc: Npc, pages: Pages, options: Dialog?)
+	questTalk.lead(npc, pages, "prev", options)
 end
 
 -- The quest window's offer as a talk: the pages, the question, then the start or the decline
-local function offer(npc: Npc, quest: Quest, pages: { string }, question: string, accepted: string?, declined: string): boolean
-	sayPages(npc, pages)
-	if not npc:askAccept(question) then
-		npc:sayOk(declined)
-		return false
-	end
-	if not quest:start(npc.id) then
-		npc:sayOk("This is not the time for that yet.")
-		return false
-	end
-	if accepted ~= nil then
-		npc:sayOk(accepted)
-	end
-	return true
+local function ask(pages: Pages, question: string, accepted: string?, declined: string): questTalk.Offer
+	return { lines = pages, question = question, after = if accepted ~= nil then { accepted } else nil, decline = declined }
 end
 
 -- The quest window's end as a talk: the pages, then the act
-local function finish(npc: Npc, quest: Quest, pages: { string }, closing: string?): boolean
-	sayPages(npc, pages)
-	if not quest:complete(npc.id) then
-		npc:sayOk("Make some room in your inventory first.")
-		return false
-	end
-	if closing ~= nil then
-		npc:sayOk(closing)
-	end
-	return true
+local function done(pages: Pages, closing: string?): questTalk.Finish
+	return { lines = pages, closing = if closing ~= nil then { closing } else nil }
 end
+
+local voice: questTalk.Voice = {
+	paging = "prev",
+	atNpc = true,
+	notNow = "This is not the time for that yet.",
+	makeRoom = "Make some room in your inventory first.",
+}
+
+-- The Say pages of the steps the NPCs give and end
+local talk: { [number]: questTalk.Lines } = {}
+local handlers = questTalk.handlers(talk, voice)
+local start = handlers.start
+local finish = handlers.finish
 
 -- A quest that starts and ends in one talk (autoPreComplete, or no end demand)
 local function startAndComplete(npc: Npc, quest: Quest): boolean
@@ -218,37 +209,9 @@ local function startAndComplete(npc: Npc, quest: Quest): boolean
 	return quest.state == kannaJob.kCompleted or quest:complete(npc.id)
 end
 
-export type Step = {
-	quest: number,
-	start: ((npc: Npc, user: User, quest: Quest) -> ())?,
-	finish: ((npc: Npc, user: User, quest: Quest) -> ())?,
-	-- What the NPC says while the quest is started and its end demand is not met
-	waiting: string?,
-}
+export type Step = questTalk.Step
 
--- Runs the first step this NPC can start or end. False when none applies
-local function runSteps(npc: Npc, user: User, steps: { Step }): boolean
-	for _, step in steps do
-		local quest = user:quest(step.quest)
-		local start = step.start
-		if quest.state == kannaJob.kNotStarted and start ~= nil and quest:canStart(npc.id) then
-			start(npc, user, quest)
-			return true
-		end
-		if quest.state == kannaJob.kStarted then
-			local finishStep = step.finish
-			if finishStep ~= nil and quest:canComplete(npc.id) then
-				finishStep(npc, user, quest)
-				return true
-			end
-			if step.waiting ~= nil then
-				npc:sayOk(step.waiting :: string)
-				return true
-			end
-		end
-	end
-	return false
-end
+local runSteps = questTalk.runSteps
 
 -- Room for the medal, the quest completed, then the job and the medal. A medal already held is not given again
 function kannaJob.advance(npc: Npc, user: User, quest: Quest, job: number, medal: number?): boolean
@@ -328,97 +291,79 @@ function kannaJob.resumeAdvancement(npc: Npc, user: User): boolean
 end
 
 -- q57440s: Sakuno's letter sends the user to Tae Sang in Mu Lung
-function kannaJob.offerMovinOnMuLung(npc: Npc, user: User, quest: Quest)
-	offer(npc, quest, {
+talk[kannaJob.quest.movinOnMuLung] = {
+	start = ask({
 		"Kanna, I have received word from Neinheart of Ereve. Soldiers bearing the Oda crest have been seen in #m250000000#.",
 		"If Nobunaga has set his sights on Mu Lung, we cannot ignore it. Please find #b#p2091002##k in Mu Lung and learn what he has seen. - Sakuno",
-	}, "Will you go to Mu Lung for me?", "#p2091002# lives in #m250000001#. Please be careful, Kanna.", "Please reconsider. I have no one else I can send.")
-end
+	}, "Will you go to Mu Lung for me?", "#p2091002# lives in #m250000001#. Please be careful, Kanna.", "Please reconsider. I have no one else I can send."),
+	finish = done({ "I don't recognize your markings. What brings you to Mu Lung?" }),
+}
 
-local function finishMovinOnMuLung(npc: Npc, user: User, quest: Quest)
-	finish(npc, quest, { "I don't recognize your markings. What brings you to Mu Lung?" })
-end
-
-local function offerMuLungsContribution(npc: Npc, user: User, quest: Quest)
-	offer(npc, quest, {
+talk[kannaJob.quest.muLungsContribution] = {
+	start = ask({
 		"A suspicious group of people wearing odd clothing passed through when I was on my way to the Peach Farm. They sort of looked like you actually, frilly and ancient.",
 		"I didn't pay much attention. I was inspecting the trees. The blossoms are particularly vibrant this time of year. Talk to Tae Soo. He's the farmer around here.",
-	}, "Will you look for Tae Soo?", "Exit Mu Lung and head west to get to the Peach Farm. Tae Soo looks after the farm, so he should be easy to find. And be sure to marvel at the trees!", "I see. Well, it looks like you're on your own.")
-end
+	}, "Will you look for Tae Soo?", "Exit Mu Lung and head west to get to the Peach Farm. Tae Soo looks after the farm, so he should be easy to find. And be sure to marvel at the trees!", "I see. Well, it looks like you're on your own."),
+	finish = done({ "What a healthy tree! This year's harvest should be excellent. Oh! hello. You were looking for me?" }),
+}
 
-local function finishMuLungsContribution(npc: Npc, user: User, quest: Quest)
-	finish(npc, quest, { "What a healthy tree! This year's harvest should be excellent. Oh! hello. You were looking for me?" })
-end
-
-local function offerTaeSooAndYou(npc: Npc, user: User, quest: Quest)
-	offer(npc, quest, {
+talk[kannaJob.quest.taeSooAndYou] = {
+	start = ask({
 		"Suspicious people? Yes, I did see them. It was right around the time Tae Sang came to inspect the trees.",
 		"The Peach Monkeys and Reindeer were in a tizzy when that group passed through. I've never seen them so worked up. I fear they're becoming a threat to the farm.",
-	}, "If they don't settle down, this year's harvest will be ruined. They must learn discipline! Can you teach them?", "Give them a good wallop! I want to see some monkey fur on you when you return.", "I guess you're making the right decision. These majestic trees DO deserve to die at the hands of a feral monkey colony, don't they?")
-end
-
-local function finishTaeSooAndYou(npc: Npc, user: User, quest: Quest)
-	finish(npc, quest, {
+	}, "If they don't settle down, this year's harvest will be ruined. They must learn discipline! Can you teach them?", "Give them a good wallop! I want to see some monkey fur on you when you return.", "I guess you're making the right decision. These majestic trees DO deserve to die at the hands of a feral monkey colony, don't they?"),
+	finish = done({
 		"How's the Peach Monkey and Reindeer situation?",
 		"That was brilliant. They're as docile as can be now. This year will bring a magnificent harvest after all.",
-	}, "What motivation do your enemies have for ruining my precious peaches? There must be something for them to gain.")
-end
+	}, "What motivation do your enemies have for ruining my precious peaches? There must be something for them to gain."),
+}
 
-local function offerForestHappenings(npc: Npc, user: User, quest: Quest)
-	offer(npc, quest, {
+talk[kannaJob.quest.forestHappenings] = {
+	start = ask({
 		"Perhaps they were just envious of the peachy aroma wafting through the air. Not everyone can whip up a killer harvest like this, you know.",
-	}, "Why not ask Do Gong in Mu Lung Temple? He keeps an eye on everything in Mu Lung.", "Mu Lung Temple is to the right of Mu Lung. Do Gong is the wisest of the masters. I'd be surprised if he doesn't have something worthwhile to say.", "You're better off asking Do Gong for more info. I'm just a simple peach man.")
-end
+	}, "Why not ask Do Gong in Mu Lung Temple? He keeps an eye on everything in Mu Lung.", "Mu Lung Temple is to the right of Mu Lung. Do Gong is the wisest of the masters. I'd be surprised if he doesn't have something worthwhile to say.", "You're better off asking Do Gong for more info. I'm just a simple peach man."),
+	finish = done({ "No need to speak. I already know what you seek." }),
+}
 
-local function finishForestHappenings(npc: Npc, user: User, quest: Quest)
-	finish(npc, quest, { "No need to speak. I already know what you seek." })
-end
-
-local function offerMuLungMojo(npc: Npc, user: User, quest: Quest)
-	offer(npc, quest, {
+talk[kannaJob.quest.muLungMojo] = {
+	start = ask({
 		"You don't know this, but Maple World's energy flows strongest in Mu Lung. You could say Mu Lung is the piece that holds the whole puzzle together. When evil is afoot in Mu Lung, you can be sure that Maple World's energy is the goal.",
-	}, "The people you speak of are after Mu Lung's energy, no doubt. If they were near the Peach Farm, they will soon be upon the forest, where the energy flows strongest. You must follow them.", "There's a forest deep within the farm; a forest teeming with monsters warped by Mu Lung's energy. The Sage Cats are particularly nasty, but I would like you to hunt them.", "Success rarely follows apathy.")
-end
+	}, "The people you speak of are after Mu Lung's energy, no doubt. If they were near the Peach Farm, they will soon be upon the forest, where the energy flows strongest. You must follow them.", "There's a forest deep within the farm; a forest teeming with monsters warped by Mu Lung's energy. The Sage Cats are particularly nasty, but I would like you to hunt them.", "Success rarely follows apathy."),
+	finish = done({ "Did you find what you were looking for?" }, "So they planned to use Mu Lung's energy to control the monsters. But why?"),
+}
 
-local function finishMuLungMojo(npc: Npc, user: User, quest: Quest)
-	finish(npc, quest, { "Did you find what you were looking for?" }, "So they planned to use Mu Lung's energy to control the monsters. But why?")
-end
-
-local function offerShadowOfChaos(npc: Npc, user: User, quest: Quest)
-	offer(npc, quest, {
+talk[kannaJob.quest.shadowOfChaos] = {
+	start = ask({
 		"They must be headed for the Goblin Forest. It's a real energy sinkhole.",
-	}, "Investigate the Goblin Forest to discover the true intentions of these menaces. I can assure you they're up to no good.", "The goblins have dug in deep within the Virtuous Forest. The lord of the area is powerful, so you would do well to prepare yourself and move with caution.", "Success rarely follows apathy.")
-end
-
-local function finishShadowOfChaos(npc: Npc, user: User, quest: Quest)
-	finish(npc, quest, {
+	}, "Investigate the Goblin Forest to discover the true intentions of these menaces. I can assure you they're up to no good.", "The goblins have dug in deep within the Virtuous Forest. The lord of the area is powerful, so you would do well to prepare yourself and move with caution.", "Success rarely follows apathy."),
+	finish = done({
 		"Absurd! Akechi Mitsuhide was behind all of this, not Nobunaga. That unsightly demon is dangerous enough on his own.",
-	}, "I must report my findings to Momijigaoka. Time to send a letter.")
-end
+	}, "I must report my findings to Momijigaoka. Time to send a letter."),
+}
 
 -- Tae Sang (2091002), Tae Sang's House: 57440 and 57441
 function kannaJob.taeSang(npc: Npc, user: User): boolean
 	return kannaJob.isKanna(user) and runSteps(npc, user, {
-		{ quest = kannaJob.quest.movinOnMuLung, finish = finishMovinOnMuLung },
-		{ quest = kannaJob.quest.muLungsContribution, start = offerMuLungsContribution, waiting = "Head west from Mu Lung to reach the Peach Farm. Tae Soo should be there." },
+		{ quest = kannaJob.quest.movinOnMuLung, finish = finish },
+		{ quest = kannaJob.quest.muLungsContribution, start = start, waiting = "Head west from Mu Lung to reach the Peach Farm. Tae Soo should be there." },
 	})
 end
 
 -- Tae Soo (2091003), Peach Farm 1: 57441-57443
 function kannaJob.taeSoo(npc: Npc, user: User): boolean
 	return kannaJob.isKanna(user) and runSteps(npc, user, {
-		{ quest = kannaJob.quest.muLungsContribution, finish = finishMuLungsContribution },
-		{ quest = kannaJob.quest.taeSooAndYou, start = offerTaeSooAndYou, finish = finishTaeSooAndYou, waiting = "Punish the Peach Monkeys and Reindeer before they ruin the farm." },
-		{ quest = kannaJob.quest.forestHappenings, start = offerForestHappenings, waiting = "Mu Lung Temple is to the right of Mu Lung. Do Gong should be there." },
+		{ quest = kannaJob.quest.muLungsContribution, finish = finish },
+		{ quest = kannaJob.quest.taeSooAndYou, start = start, finish = finish, waiting = "Punish the Peach Monkeys and Reindeer before they ruin the farm." },
+		{ quest = kannaJob.quest.forestHappenings, start = start, waiting = "Mu Lung Temple is to the right of Mu Lung. Do Gong should be there." },
 	})
 end
 
 -- Do Gong (2091001), Mu Lung Temple: 57443-57445
 function kannaJob.doGong(npc: Npc, user: User): boolean
 	return kannaJob.isKanna(user) and runSteps(npc, user, {
-		{ quest = kannaJob.quest.forestHappenings, finish = finishForestHappenings },
-		{ quest = kannaJob.quest.muLungMojo, start = offerMuLungMojo, finish = finishMuLungMojo, waiting = "Two hundred Sage Cats. It will take that many to reveal the full truth, I am sure of it. Find them in the Virtuous Forest near the Peach Farm." },
-		{ quest = kannaJob.quest.shadowOfChaos, start = offerShadowOfChaos, finish = finishShadowOfChaos, waiting = "You should investigate the Goblin Forest and see for yourself. It's in the Virtuous Forest." },
+		{ quest = kannaJob.quest.forestHappenings, finish = finish },
+		{ quest = kannaJob.quest.muLungMojo, start = start, finish = finish, waiting = "Two hundred Sage Cats. It will take that many to reveal the full truth, I am sure of it. Find them in the Virtuous Forest near the Peach Farm." },
+		{ quest = kannaJob.quest.shadowOfChaos, start = start, finish = finish, waiting = "You should investigate the Goblin Forest and see for yourself. It's in the Virtuous Forest." },
 	})
 end
 
@@ -436,32 +381,26 @@ function kannaJob.spawnYokaiSage(user: User, field: Field)
 end
 
 -- q57447s: Sakuno's letter calls the user back to Momijigaoka
-function kannaJob.offerUnexpectedMessage(npc: Npc, user: User, quest: Quest)
-	offer(npc, quest, {
+talk[kannaJob.quest.unexpectedMessage] = {
+	start = ask({
 		"Kanna, please return to Momijigaoka as soon as you can. Something has happened that I cannot put in a letter. - Sakuno",
-	}, "Will you return to Momijigaoka?", "I will be waiting in #m807000000#.", "Please hurry, Kanna. It is urgent.")
-end
-
-local function finishUnexpectedMessage(npc: Npc, user: User, quest: Quest)
-	finish(npc, quest, { "Welcome back. We can talk after you catch your breath." })
-end
+	}, "Will you return to Momijigaoka?", "I will be waiting in #m807000000#.", "Please hurry, Kanna. It is urgent."),
+	finish = done({ "Welcome back. We can talk after you catch your breath." }),
+}
 
 -- q57448s: the letter from Hideyoshi
-function kannaJob.offerUnexpectedMessenger(npc: Npc, user: User, quest: Quest)
-	offer(npc, quest, {
+talk[kannaJob.quest.unexpectedMessenger] = {
+	start = ask({
 		"A messenger arrived from the Oda Army this morning. He carried a letter from #bHashiba Hideyoshi#k, one of Nobunaga's Four Heavenly Kings.",
 		"Hideyoshi asks for a secret meeting outside the eastern walls of Honnou-ji. He says he has something to tell us that Nobunaga must never hear.",
 		"It may be a trap... but if it isn't, we cannot afford to ignore it. The generals are discussing it right now.",
-	}, "Will you help us decide what to do?", nil, "I understand. Please come back when you are ready.")
-end
-
--- q57448e: the generals cannot agree
-function kannaJob.finishUnexpectedMessenger(npc: Npc, user: User, quest: Quest)
-	finish(npc, quest, {
+	}, "Will you help us decide what to do?", nil, "I understand. Please come back when you are ready."),
+	-- q57448e: the generals cannot agree
+	finish = done({
 		"Shingen wants to storm the walls, Kenshin says it is a trap, and Motonari will not say anything at all...",
 		"The generals have argued all day. Perhaps #b#p9130010##k could settle this. They listen to him.",
-	})
-end
+	}),
+}
 
 -- q57449s: Haruaki settles the argument and sends the user to the eastern wall
 function kannaJob.offerFourthKing(npc: Npc, user: User, quest: Quest)
@@ -481,12 +420,12 @@ function kannaJob.offerFourthKing(npc: Npc, user: User, quest: Quest)
 end
 
 -- q57449e: Hideyoshi was waiting
-function kannaJob.finishFourthKing(npc: Npc, user: User, quest: Quest)
-	finish(npc, quest, {
+talk[kannaJob.quest.fourthKing] = {
+	finish = done({
 		"So the princess sent her Onmyouji. Good. I am #bHashiba Hideyoshi#k, and this is #bTokugawa Ieyasu#k.",
 		"We did not come here to fight you. Hear me out before you raise that fan.",
-	})
-end
+	}),
+}
 
 -- The Oda Pursuers of Questionable Allegiance (57450) in the user's copy of the eastern wall
 function kannaJob.spawnPursuers(user: User, spawn: (x: number, y: number) -> ())
@@ -521,9 +460,9 @@ function kannaJob.offerQuestionableAllegiance(npc: Npc, user: User, quest: Quest
 	end
 end
 
-local function finishQuestionableAllegiance(npc: Npc, user: User, quest: Quest)
-	finish(npc, quest, { "Wait!" }, "Nobody else seems to be following us.")
-end
+talk[kannaJob.quest.questionableAllegiance] = {
+	finish = done({ "Wait!" }, "Nobody else seems to be following us."),
+}
 
 -- q57451s: the commanders go back to Momijigaoka
 function kannaJob.offerNoLove(npc: Npc, user: User, quest: Quest)
@@ -543,23 +482,20 @@ function kannaJob.offerNoLove(npc: Npc, user: User, quest: Quest)
 end
 
 -- q57451e: Hideyoshi and Ieyasu join the alliance
-function kannaJob.finishNoLove(npc: Npc, user: User, quest: Quest)
-	finish(npc, quest, {
+talk[kannaJob.quest.noLove] = {
+	finish = done({
 		"Hideyoshi and Ieyasu have pledged themselves to our alliance. With two of the Four Heavenly Kings on our side, Nobunaga has lost half of his strength.",
 		"You did wonderfully, Kanna. The final battle is close now. Rest while you can.",
-	})
-end
+	}),
+}
 
 -- q57452s: Shingen calls the alliance together
-function kannaJob.offerAllianceAssemble(npc: Npc, user: User, quest: Quest)
-	offer(npc, quest, {
+talk[kannaJob.quest.allianceAssemble] = {
+	start = ask({
 		"Kanna, #b#p9130000##k is calling every member of the alliance back to Momijigaoka. I believe the time has come. - Sakuno",
-	}, "Will you return to Momijigaoka and speak with Shingen?", "Shingen is waiting in #m807000000#.", "Please hurry. Everyone is gathering.")
-end
-
-local function finishAllianceAssemble(npc: Npc, user: User, quest: Quest)
-	finish(npc, quest, { "Everyone is finally here. Let's get started." })
-end
+	}, "Will you return to Momijigaoka and speak with Shingen?", "Shingen is waiting in #m807000000#.", "Please hurry. Everyone is gathering."),
+	finish = done({ "Everyone is finally here. Let's get started." }),
+}
 
 -- q57453s: the speech, then the march to the Southern Gates
 function kannaJob.offerSengokuShowdown(npc: Npc, user: User, quest: Quest)
@@ -578,33 +514,27 @@ function kannaJob.offerSengokuShowdown(npc: Npc, user: User, quest: Quest)
 	user:warp(kannaJob.field.southernGates)
 end
 
-local function finishSengokuShowdown(npc: Npc, user: User, quest: Quest)
-	finish(npc, quest, { "Kanna, I have a favor to ask of you." })
-end
+talk[kannaJob.quest.sengokuShowdown] = {
+	finish = done({ "Kanna, I have a favor to ask of you." }),
+}
 
-local function offerDemonsLair1(npc: Npc, user: User, quest: Quest)
-	offer(npc, quest, {
+talk[kannaJob.quest.demonsLair1] = {
+	start = ask({
 		"You've accomplished so much. Without you here in Maple World, I don't know that we'd even stand a chance. That's why I can only trust you with the job at hand.",
-	}, "I want you to charge ahead of our forces and create a diversion. Only you are strong enough to lead our entry. Will you do it?", "Excellent! I might as well spread tidings of victory right now! Best of luck to you. Charge through the Honnou-ji main gates and go wild!", "You're the only one for the job. Your rejection is a blow straight to the hair.")
-end
+	}, "I want you to charge ahead of our forces and create a diversion. Only you are strong enough to lead our entry. Will you do it?", "Excellent! I might as well spread tidings of victory right now! Best of luck to you. Charge through the Honnou-ji main gates and go wild!", "You're the only one for the job. Your rejection is a blow straight to the hair."),
+	finish = done({ "I trust you're having fun?" }, "Splendid performance! And not a hair out of place! How do you do it?"),
+}
 
-local function finishDemonsLair1(npc: Npc, user: User, quest: Quest)
-	finish(npc, quest, { "I trust you're having fun?" }, "Splendid performance! And not a hair out of place! How do you do it?")
-end
+talk[kannaJob.quest.demonsLair2] = {
+	start = ask({}, "Thanks to your ingenious display of combat skills, our forces slipped onto the battlefield with no casualties. Now for the real battle! If we concentrate our efforts, we can ensure a swift victory. Will you lend your hand again?", "Take care of 300 Oda Samurai Captains. I know it sounds like a lot, but I've seen you fight. It should be nothing for you!", "Please, Kanna. We need you now more than ever. You're giving me gray hairs."),
+	finish = done({ "Taking a quick rest? We're all rooting for you, Kanna." }, "See that? The enemies are scattering! Their base is crumbling! I can feel the winds of victory ruffling my mustache. Today is the day I feel like a king!"),
+}
 
-local function offerDemonsLair2(npc: Npc, user: User, quest: Quest)
-	offer(npc, quest, {}, "Thanks to your ingenious display of combat skills, our forces slipped onto the battlefield with no casualties. Now for the real battle! If we concentrate our efforts, we can ensure a swift victory. Will you lend your hand again?", "Take care of 300 Oda Samurai Captains. I know it sounds like a lot, but I've seen you fight. It should be nothing for you!", "Please, Kanna. We need you now more than ever. You're giving me gray hairs.")
-end
-
-local function finishDemonsLair2(npc: Npc, user: User, quest: Quest)
-	finish(npc, quest, { "Taking a quick rest? We're all rooting for you, Kanna." }, "See that? The enemies are scattering! Their base is crumbling! I can feel the winds of victory ruffling my mustache. Today is the day I feel like a king!")
-end
-
-local function offerDemonsLair3(npc: Npc, user: User, quest: Quest)
-	offer(npc, quest, {
+talk[kannaJob.quest.demonsLair3] = {
+	start = ask({
 		"There's only one thing left to do. Defeat Takigawa Kazumasu and reclaim Honnou-ji. The enemy resistance should fall apart without Kazumasu.",
-	}, "Kazumasu is yours, Kanna. Do your worst.", "Kazumasu is hiding in Honnou-ji Temple. He knows the end is coming. Don't let him down!", "We don't have much time. Please think of the ramifications.")
-end
+	}, "Kazumasu is yours, Kanna. Do your worst.", "Kazumasu is hiding in Honnou-ji Temple. He knows the end is coming. Don't let him down!", "We don't have much time. Please think of the ramifications."),
+}
 
 -- q57456e and Takigawa (9130078) in the temple's aftermath: the end of The Demon's Lair 3, then back to the gates
 function kannaJob.finishDemonsLair3(npc: Npc, user: User, quest: Quest)
@@ -717,20 +647,17 @@ function kannaJob.takakage(npc: Npc, user: User): boolean
 end
 
 -- q57462s: Sakuno's last letter
-function kannaJob.offerSpiritualRelease(npc: Npc, user: User, quest: Quest)
-	offer(npc, quest, {
+talk[kannaJob.quest.spiritualRelease] = {
+	start = ask({
 		"Kanna, please come to Momijigaoka. We have news.",
-	}, "Will you come to Momijigaoka?", "I'll be waiting in #m807000000#.", "Please come when you can.")
-end
-
-local function finishSpiritualRelease(npc: Npc, user: User, quest: Quest)
-	finish(npc, quest, {
+	}, "Will you come to Momijigaoka?", "I'll be waiting in #m807000000#.", "Please come when you can."),
+	finish = done({
 		"Welcome, Kanna. I'm so proud to have you as a friend.",
 		"It seems like you've recovered all of your former strength and then some! You're quite the one person army.",
 		"This is for you. It was once my mother's, and it belongs in the hands of a great Onmyouji.",
 		"My mother, Izumono Kata, was a descendant of Abeno Seimei. She was a powerful Onmyouji, and I know she would have wanted you to have this charm.",
-	}, "You've already brought the Matsuyama clan much honor. Your exploits will not go unnoticed.")
-end
+	}, "You've already brought the Matsuyama clan much honor. Your exploits will not go unnoticed."),
+}
 
 -- Sakuno's Gift (57463) has no script: its start act gives the gear, and it ends at once
 local function offerSakunosGift(npc: Npc, user: User, quest: Quest)
@@ -745,31 +672,28 @@ local function offerSakunosGift(npc: Npc, user: User, quest: Quest)
 end
 
 -- q57477s: Tokugawa has found Mori Ranmaru
-function kannaJob.offerSakunoBeckons(npc: Npc, user: User, quest: Quest)
-	offer(npc, quest, {
+talk[kannaJob.quest.sakunoBeckons] = {
+	start = ask({
 		"Hello, Kanna.",
 		"#b#p9130087##k thinks he knows what #b#p9130090##k, the Oda Army's head Onmyouji, is up to. He is waiting at #b#m211041700##k in the El Nath Mountains.",
-	}, "Will you meet him there?", "Go to #b#m211041700##k in the El Nath Mountains and report to #b#p9130087##k to learn the details.", "Please think about it. Ranmaru is dangerous.")
-end
-
-local function finishSakunoBeckons(npc: Npc, user: User, quest: Quest)
-	finish(npc, quest, {
+	}, "Will you meet him there?", "Go to #b#m211041700##k in the El Nath Mountains and report to #b#p9130087##k to learn the details.", "Please think about it. Ranmaru is dangerous."),
+	finish = done({
 		"Kanna, you came. #b#p9130090##k has been hiding here, in the mines below El Nath.",
-	})
-end
+	}),
+}
 
 -- q57478s: Ranmaru's secret altar
-function kannaJob.offerStopRanmaru(npc: Npc, user: User, quest: Quest)
-	offer(npc, quest, {
+talk[kannaJob.quest.stopRanmaru] = {
+	start = ask({
 		"#b#p9130090##k has built a secret altar deep in #m211041700#. I do not know what ritual he is preparing, but it cannot be anything good.",
-	}, "It's time someone taught #b#p9130090##k a lesson. Will you go?", "The way to his altar is through #m211041700#. Be careful.", "Think it over. I will wait here.")
-end
+	}, "It's time someone taught #b#p9130090##k a lesson. Will you go?", "The way to his altar is through #m211041700#. Be careful.", "Think it over. I will wait here."),
+}
 
 -- Tokugawa Ieyasu (9130087), Dead Mine III: 57477 and 57478
 function kannaJob.tokugawa(npc: Npc, user: User): boolean
 	return kannaJob.isKanna(user) and runSteps(npc, user, {
-		{ quest = kannaJob.quest.sakunoBeckons, finish = finishSakunoBeckons },
-		{ quest = kannaJob.quest.stopRanmaru, start = kannaJob.offerStopRanmaru, waiting = "#p9130090#'s altar is sealed for now. I am looking for a way in." },
+		{ quest = kannaJob.quest.sakunoBeckons, finish = finish },
+		{ quest = kannaJob.quest.stopRanmaru, start = start, waiting = "#p9130090#'s altar is sealed for now. I am looking for a way in." },
 	})
 end
 
@@ -868,7 +792,7 @@ function kannaJob.takeda(npc: Npc, user: User): boolean
 		return true
 	end
 	if runSteps(npc, user, {
-		{ quest = kannaJob.quest.allianceAssemble, finish = finishAllianceAssemble },
+		{ quest = kannaJob.quest.allianceAssemble, finish = finish },
 		{ quest = kannaJob.quest.sengokuShowdown, start = kannaJob.offerSengokuShowdown },
 	}) then
 		return true
@@ -879,10 +803,10 @@ end
 -- Takeda Shingen (9130076), Southern Gates: 57453 to 57456
 function kannaJob.takedaAtTheGates(npc: Npc, user: User): boolean
 	return kannaJob.isKanna(user) and runSteps(npc, user, {
-		{ quest = kannaJob.quest.sengokuShowdown, finish = finishSengokuShowdown },
-		{ quest = kannaJob.quest.demonsLair1, start = offerDemonsLair1, finish = finishDemonsLair1, waiting = "Defeat 200 of the Oda Army's low-ranking warriors and secure an entry path for the allies." },
-		{ quest = kannaJob.quest.demonsLair2, start = offerDemonsLair2, finish = finishDemonsLair2, waiting = "Disrupt the enemy chain of command by defeating 300 Oda Samurai Captains." },
-		{ quest = kannaJob.quest.demonsLair3, start = offerDemonsLair3, waiting = "Enemy general Takigawa Kazumasu is in the temple. Defeat him and end this battle!" },
+		{ quest = kannaJob.quest.sengokuShowdown, finish = finish },
+		{ quest = kannaJob.quest.demonsLair1, start = start, finish = finish, waiting = "Defeat 200 of the Oda Army's low-ranking warriors and secure an entry path for the allies." },
+		{ quest = kannaJob.quest.demonsLair2, start = start, finish = finish, waiting = "Disrupt the enemy chain of command by defeating 300 Oda Samurai Captains." },
+		{ quest = kannaJob.quest.demonsLair3, start = start, waiting = "Enemy general Takigawa Kazumasu is in the temple. Defeat him and end this battle!" },
 	})
 end
 
@@ -890,20 +814,20 @@ end
 function kannaJob.sakuno(npc: Npc, user: User): boolean
 	return kannaJob.isKanna(user) and runSteps(npc, user, {
 		{ quest = kannaJob.quest.sakunosGift, start = offerSakunosGift },
-		{ quest = kannaJob.quest.movinOnMuLung, start = kannaJob.offerMovinOnMuLung, waiting = "Go to Mu Lung and locate Tae Sang." },
-		{ quest = kannaJob.quest.unexpectedMessage, start = kannaJob.offerUnexpectedMessage, finish = finishUnexpectedMessage },
-		{ quest = kannaJob.quest.unexpectedMessenger, start = kannaJob.offerUnexpectedMessenger, finish = kannaJob.finishUnexpectedMessenger },
-		{ quest = kannaJob.quest.noLove, finish = kannaJob.finishNoLove },
-		{ quest = kannaJob.quest.allianceAssemble, start = kannaJob.offerAllianceAssemble, waiting = "Shingen has summoned all the alliance members." },
-		{ quest = kannaJob.quest.sakunoBeckons, start = kannaJob.offerSakunoBeckons, waiting = "Go to #b#m211041700##k in the El Nath Mountains and report to #b#p9130087##k to learn the details." },
-		{ quest = kannaJob.quest.spiritualRelease, start = kannaJob.offerSpiritualRelease, finish = finishSpiritualRelease },
+		{ quest = kannaJob.quest.movinOnMuLung, start = start, waiting = "Go to Mu Lung and locate Tae Sang." },
+		{ quest = kannaJob.quest.unexpectedMessage, start = start, finish = finish },
+		{ quest = kannaJob.quest.unexpectedMessenger, start = start, finish = finish },
+		{ quest = kannaJob.quest.noLove, finish = finish },
+		{ quest = kannaJob.quest.allianceAssemble, start = start, waiting = "Shingen has summoned all the alliance members." },
+		{ quest = kannaJob.quest.sakunoBeckons, start = start, waiting = "Go to #b#m211041700##k in the El Nath Mountains and report to #b#p9130087##k to learn the details." },
+		{ quest = kannaJob.quest.spiritualRelease, start = start, finish = finish },
 	})
 end
 
 -- Hashiba Hideyoshi (9130025), the eastern wall: 57449 and 57450
 function kannaJob.hideyoshi(npc: Npc, user: User): boolean
 	return kannaJob.isKanna(user) and runSteps(npc, user, {
-		{ quest = kannaJob.quest.fourthKing, finish = kannaJob.finishFourthKing },
+		{ quest = kannaJob.quest.fourthKing, finish = finish },
 		{ quest = kannaJob.quest.questionableAllegiance, start = kannaJob.offerQuestionableAllegiance, waiting = "There are still enemies everywhere." },
 	})
 end
@@ -911,15 +835,20 @@ end
 -- Honda Tadakatsu (9130027), the eastern wall: 57450 and 57451
 function kannaJob.tadakatsu(npc: Npc, user: User): boolean
 	return kannaJob.isKanna(user) and runSteps(npc, user, {
-		{ quest = kannaJob.quest.questionableAllegiance, finish = finishQuestionableAllegiance, waiting = "There are still enemies everywhere." },
+		{ quest = kannaJob.quest.questionableAllegiance, finish = finish, waiting = "There are still enemies everywhere." },
 		{ quest = kannaJob.quest.noLove, start = kannaJob.offerNoLove, waiting = "Take Lord Hideyoshi and Lord Ieyasu to Princess Sakuno in Momijigaoka." },
 	})
 end
 
+-- The start and end scripts of the steps that only talk
+kannaJob.start = start
+kannaJob.finish = finish
+
 -- The talk helpers and spawn spots the Hayato twins of this line reuse
 kannaJob.sayPages = sayPages
-kannaJob.offer = offer
-kannaJob.finish = finish
+kannaJob.ask = ask
+kannaJob.done = done
+kannaJob.voice = voice
 kannaJob.startAndComplete = startAndComplete
 kannaJob.runSteps = runSteps
 kannaJob.spawnSpot = {

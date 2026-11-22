@@ -17,19 +17,10 @@ LONEMS_SKILL_HANDLER(SkillId::kWindBreaker2BowBooster1023) {
 }
 
 // Its text: Weapon ATT indiePad, Critical Rate x, no arrows spent
-LONEMS_SKILL_HANDLER(SkillId::kWindBreaker2SylvanAid) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kIndiePAD,
-                             data.indie_pad(), skill, level, now),
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kCriticalBuff,
-                             data.x(), skill, level, now),
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kSoulArrow,
-                             constants::kSoulArrowActive, skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(
+    SkillId::kWindBreaker2SylvanAid,
+    {stat::CharacterTemporaryStat::kIndiePAD, wz::SkillField::kIndiePad},
+    {stat::CharacterTemporaryStat::kCriticalBuff, wz::SkillField::kX},
+    {stat::CharacterTemporaryStat::kSoulArrow, constants::kSoulArrowActive})
 
 }  // namespace lonems::game::skill

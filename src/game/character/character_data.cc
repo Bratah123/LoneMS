@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -21,6 +20,8 @@
 #include "game/item/item_slot.h"
 #include "game/job/job.h"
 #include "net/packet.h"
+#include "util/find.h"
+#include "util/numeric.h"
 
 namespace lonems::game::character {
 
@@ -54,12 +55,6 @@ constexpr int32_t kEquipGroupDivisor = 10000;
 constexpr int32_t kEquipPrefixDivisor = 100000;
 // ExtendSP blob: (u8 job level, i32 sp) per SPSet, little endian
 constexpr size_t kSpSetBytes = 5;
-
-int32_t ParseInt(const std::string_view text) {
-  int32_t value = 0;
-  std::from_chars(text.data(), text.data() + text.size(), value);
-  return value;
-}
 
 template <typename T>
 void Store(const std::span<uint8_t> out, const size_t offset, T value) {
@@ -697,10 +692,22 @@ const item::ItemSlot* CharacterData::GetItem(
   return entry != nullptr ? &entry->item : nullptr;
 }
 
+const item::ItemSlot* CharacterData::GetEquippedItem(const item::BodyPart part,
+                                                     const bool cash) const {
+  return GetItem(inventory::InventoryType::kEquip,
+                 inventory::EquippedPosition(part, cash));
+}
+
+int32_t CharacterData::GetNormalEquipItemId(const item::BodyPart part) const {
+  const item::ItemSlot* slot = GetEquippedItem(part, false);
+  return slot != nullptr ? item::Base(*slot).item_id : 0;
+}
+
 // CharacterData::GetQuestEx 0x6CEAF0: "key=value" pairs split by semicolons
 std::string_view CharacterData::GetQuestEx(const uint16_t quest_id,
                                            const std::string_view key) const {
-  const QuestRecordEx* found = FindSorted(quest_records_ex_, quest_id);
+  const QuestRecordEx* found =
+      util::FindSorted(quest_records_ex_, quest_id, &QuestRecordEx::quest_id);
   if (found == nullptr) {
     return {};
   }
@@ -719,7 +726,8 @@ std::string_view CharacterData::GetQuestEx(const uint16_t quest_id,
 }
 
 std::string_view CharacterData::GetQuest(const uint16_t quest_id) const {
-  const QuestRecord* found = FindSorted(quest_records_, quest_id);
+  const QuestRecord* found =
+      util::FindSorted(quest_records_, quest_id, &QuestRecord::quest_id);
   return found != nullptr ? std::string_view(found->value) : std::string_view{};
 }
 
@@ -754,7 +762,8 @@ bool CharacterData::RemoveQuestComplete(const uint16_t quest_id) {
 std::string_view CharacterData::SetQuestEx(const uint16_t quest_id,
                                            const std::string_view key,
                                            const std::string_view value) {
-  const QuestRecordEx* found = FindSorted(quest_records_ex_, quest_id);
+  const QuestRecordEx* found =
+      util::FindSorted(quest_records_ex_, quest_id, &QuestRecordEx::quest_id);
   const std::string_view old =
       found != nullptr ? std::string_view(found->value) : std::string_view{};
   std::string next;
@@ -789,25 +798,23 @@ std::string_view CharacterData::SetQuestEx(const uint16_t quest_id,
   }
   UpsertSorted(quest_records_ex_,
                QuestRecordEx{.quest_id = quest_id, .value = std::move(next)});
-  return FindSorted(quest_records_ex_, quest_id)->value;
+  return util::FindSorted(quest_records_ex_, quest_id, &QuestRecordEx::quest_id)
+      ->value;
 }
 
 std::string_view CharacterData::GetQuestExValue(const uint16_t quest_id) const {
-  const QuestRecordEx* found = FindSorted(quest_records_ex_, quest_id);
+  const QuestRecordEx* found =
+      util::FindSorted(quest_records_ex_, quest_id, &QuestRecordEx::quest_id);
   return found != nullptr ? std::string_view(found->value) : std::string_view{};
 }
 
 const SkillRecord* CharacterData::GetSkillRecord(const int32_t skill_id) const {
-  const auto found = std::ranges::lower_bound(skill_records_, skill_id, {},
-                                              &SkillRecord::skill_id);
-  if (found != skill_records_.end() && found->skill_id == skill_id) {
-    return &*found;
+  if (const SkillRecord* found =
+          util::FindSorted(skill_records_, skill_id, &SkillRecord::skill_id)) {
+    return found;
   }
-  const auto given = std::ranges::lower_bound(account_skills_.records, skill_id,
-                                              {}, &SkillRecord::skill_id);
-  return given != account_skills_.records.end() && given->skill_id == skill_id
-             ? &*given
-             : nullptr;
+  return util::FindSorted(account_skills_.records, skill_id,
+                          &SkillRecord::skill_id);
 }
 
 void CharacterData::SetSkillRecord(const SkillRecord& record) {
@@ -883,7 +890,8 @@ AvatarLook CharacterData::LoadLook(const BodyPartItems& cash,
   look.weapon_sticker_id = cash[kWeaponBodyPart].item_id;
   look.weapon_id = normal[kWeaponBodyPart].item_id;
   look.sub_weapon_id = normal[kSubWeaponBodyPart].item_id;
-  const bool elf_ear = ParseInt(GetQuestEx(kElfEarQuestId, kElfEarKey)) != 0;
+  const bool elf_ear =
+      util::ParseInt32Prefix(GetQuestEx(kElfEarQuestId, kElfEarKey)) != 0;
   look.draw_elf_ear = job::IsMercedesJob(look.job) ? !elf_ear : elf_ear;
   if (job::IsDemonJob(look.job)) {
     look.demon_slayer_def_face_acc = stat.def_face_acc;
@@ -921,13 +929,15 @@ void CharacterData::ApplyBeastTamerLook(AvatarLook& look) const {
     return;
   }
   look.beast_tamer_has_ear =
-      ParseInt(GetQuestEx(kBeastTamerLookQuestId, kBeastTamerEarKey)) != 0;
+      util::ParseInt32Prefix(
+          GetQuestEx(kBeastTamerLookQuestId, kBeastTamerEarKey)) != 0;
   look.beast_tamer_has_tail =
-      ParseInt(GetQuestEx(kBeastTamerLookQuestId, kBeastTamerTailKey)) != 0;
-  look.beast_tamer_ear_id =
-      ParseInt(GetQuestEx(kBeastTamerLookQuestId, kBeastTamerEarIdKey));
-  look.beast_tamer_tail_id =
-      ParseInt(GetQuestEx(kBeastTamerLookQuestId, kBeastTamerTailIdKey));
+      util::ParseInt32Prefix(
+          GetQuestEx(kBeastTamerLookQuestId, kBeastTamerTailKey)) != 0;
+  look.beast_tamer_ear_id = util::ParseInt32Prefix(
+      GetQuestEx(kBeastTamerLookQuestId, kBeastTamerEarIdKey));
+  look.beast_tamer_tail_id = util::ParseInt32Prefix(
+      GetQuestEx(kBeastTamerLookQuestId, kBeastTamerTailIdKey));
 }
 
 // FindActivePetItemSlotPosition 0x5B5300: pet n has nActiveState n + 1
@@ -1004,8 +1014,7 @@ AvatarLook CharacterData::ChangeDress() const {
                static_cast<uint32_t>(dress.mix_add_hair_color),
                static_cast<uint32_t>(dress.mix_hair_base_prob));
   const auto dress_up_part = [this](const item::BodyPart part) {
-    return Equipped(static_cast<int16_t>(-std::to_underlying(part)))
-        .look_item_id;
+    return Equipped(inventory::EquippedPosition(part, false)).look_item_id;
   };
   for (size_t part = 1; part < kBodyPartCount; ++part) {
     if (std::ranges::contains(kKeptBodyParts, part)) {

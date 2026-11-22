@@ -327,10 +327,7 @@ void TryConvertShadowBat(user::User& user, const combat::AttackResult& live,
 
 // Its text: x% of the damage back as HP, at most 10% of max HP
 void HealFromBatAtom(user::User& user, const combat::AttackResult& result) {
-  int64_t damage = 0;
-  for (const combat::AttackTargetResult& target : result.target_list()) {
-    damage += std::max<int64_t>(target.damage, 0);
-  }
+  const int64_t damage = SumAttackDamage(result);
   const int32_t rate =
       SumLearned(user, kShadowBatCapSkills, &wz::SkillLevelData::x);
   if (damage <= 0 || rate <= 0 || user.dead()) {
@@ -439,12 +436,9 @@ LONEMS_SKILL_EVENT(SkillId::kNightWalkerDarkElemental,
 }
 
 // The client tests ElementDarkness n only for nonzero
-LONEMS_SKILL_HANDLER(SkillId::kNightWalkerDarkElemental) {
-  const stat::TemporaryStatEntry element = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kElementDarkness, skill.GetLevelData(level).x(),
-      skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&element, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kNightWalkerDarkElemental,
+                  {CharacterTemporaryStat::kElementDarkness,
+                   wz::SkillField::kX})
 
 LONEMS_SKILL_HANDLER(SkillId::kNightWalkerDarkSight1023) {
   ApplyDarkSight(user, skill, level);

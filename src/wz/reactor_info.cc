@@ -1,7 +1,6 @@
 #include "wz/reactor_info.h"
 
 #include <algorithm>
-#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -9,9 +8,10 @@
 #include <span>
 #include <stdexcept>
 #include <string_view>
-#include <system_error>
 #include <vector>
 
+#include "util/find.h"
+#include "util/numeric.h"
 #include "wz/game_data.h"
 #include "wz/wz_loader.h"
 #include "wz/wz_package.h"
@@ -23,23 +23,13 @@ namespace {
 // Reactor.wz events number their args 0 to 14 at most
 constexpr int32_t kMaxReactorEventArgs = 32;
 
-std::optional<int32_t> ParseNumber(const std::string_view text) {
-  int32_t value = 0;
-  const auto [end, error] =
-      std::from_chars(text.data(), text.data() + text.size(), value);
-  if (error != std::errc{} || end != text.data() + text.size()) {
-    return std::nullopt;
-  }
-  return value;
-}
-
 // 15 events (2519000's key) store a number arg as a string
 std::optional<int32_t> EventArgValue(const WzProperty arg) {
   if (arg.type() == WzNodeType::kInt) {
     return arg.GetInt(0);
   }
   if (arg.type() == WzNodeType::kString) {
-    return ParseNumber(arg.GetString());
+    return util::ParseInt32(arg.GetString());
   }
   return std::nullopt;
 }
@@ -59,12 +49,7 @@ ReactorInfo ReactorInfo::Load(const WzPackage& reactor_wz) {
   std::vector<Range> event_args;
   std::vector<Range> event_skills;
   for (const WzProperty image : reactor_wz.root()) {
-    std::string_view name = image.name();
-    if (!name.ends_with(".img")) {
-      continue;
-    }
-    name.remove_suffix(4);
-    const std::optional<int32_t> template_id = ParseNumber(name);
+    const std::optional<int32_t> template_id = ParseImageId(image.name());
     if (!template_id) {
       continue;
     }
@@ -85,7 +70,7 @@ ReactorInfo ReactorInfo::Load(const WzPackage& reactor_wz) {
 
     const size_t first_state = info.states_.size();
     for (const WzProperty state : image) {
-      const std::optional<int32_t> state_id = ParseNumber(state.name());
+      const std::optional<int32_t> state_id = util::ParseInt32(state.name());
       if (!state_id || state.type() != WzNodeType::kDirectory) {
         continue;
       }
@@ -98,7 +83,7 @@ ReactorInfo ReactorInfo::Load(const WzPackage& reactor_wz) {
         const size_t first_arg = info.ints_.size();
         // By name: nine events list "2" or "1" before "0", absent ones are 0
         for (const WzProperty arg : event) {
-          const std::optional<int32_t> slot = ParseNumber(arg.name());
+          const std::optional<int32_t> slot = util::ParseInt32(arg.name());
           if (!slot || *slot < 0 || *slot >= kMaxReactorEventArgs) {
             continue;
           }
@@ -193,11 +178,8 @@ ReactorInfo ReactorInfo::Load(const WzPackage& reactor_wz) {
 
 const ReactorTemplate* ReactorInfo::GetReactorTemplate(
     const int32_t template_id) const {
-  const auto found = std::ranges::lower_bound(reactors_, template_id, {},
-                                              &ReactorTemplate::template_id_);
-  return found != reactors_.end() && found->template_id_ == template_id
-             ? &*found
-             : nullptr;
+  return util::FindSorted(reactors_, template_id,
+                          &ReactorTemplate::template_id_);
 }
 
 const ReactorInfo& ReactorInfo::Get() { return GameData::Get().reactor_info(); }

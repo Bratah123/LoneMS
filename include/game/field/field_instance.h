@@ -177,28 +177,25 @@ class FieldInstanceOwner {
   virtual void OnPickUp(FieldInstance&, user::User&, int32_t) {}
   virtual void OnTimer(FieldInstance& instance, std::string_view name) = 0;
   // Once per started encounter: its End, or kFailed when the instance closes
-  virtual void OnEncounterEnd(FieldInstance& instance, EncounterResult result);
-  virtual void OnDefenseEnd(FieldInstance& instance,
-                            const InstanceDefenseEnded& defense);
+  virtual void OnEncounterEnd(FieldInstance&, EncounterResult) {}
+  virtual void OnDefenseEnd(FieldInstance&, const InstanceDefenseEnded&) {}
   // Once, while the users are still inside
   virtual void OnEnd(FieldInstance& instance,
                      FieldInstanceEndReason reason) = 0;
 
   // The first member to reach a party quest stage. Stages count from 1
-  virtual void OnStageEnter(FieldInstance& instance, user::User& user,
-                            int32_t stage);
-  virtual void OnStageClear(FieldInstance& instance, int32_t stage);
-  virtual void OnReactorHit(FieldInstance& instance,
-                            const InstanceReactorChanged& reactor);
-  virtual void OnReactorDestroy(FieldInstance& instance,
-                                const InstanceReactorChanged& reactor);
-  virtual void OnSignal(FieldInstance& instance,
-                        const PartyQuestSignal& signal);
-  virtual void OnFail(FieldInstance& instance, std::string_view reason);
+  virtual void OnStageEnter(FieldInstance&, user::User&, int32_t) {}
+  virtual void OnStageClear(FieldInstance&, int32_t) {}
+  virtual void OnReactorHit(FieldInstance&, const InstanceReactorChanged&) {}
+  virtual void OnReactorDestroy(FieldInstance&, const InstanceReactorChanged&) {
+  }
+  virtual void OnSignal(FieldInstance&, const PartyQuestSignal&) {}
+  virtual void OnFail(FieldInstance&, std::string_view) {}
   // A refusal code name for a member taking a stage exit, else nullopt
-  virtual std::optional<std::string> ExitCheck(FieldInstance& instance,
-                                               int32_t stage,
-                                               uint32_t character_id);
+  virtual std::optional<std::string> ExitCheck(FieldInstance&, int32_t,
+                                               uint32_t) {
+    return std::nullopt;
+  }
   virtual void OnLivesGone(FieldInstance& instance);
 };
 

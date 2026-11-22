@@ -27,6 +27,7 @@
 #include "util/ascii.h"
 #include "util/log.h"
 #include "util/numeric.h"
+#include "util/toml_reader.h"
 #include "world/world_id.h"
 
 namespace lonems::server {
@@ -139,38 +140,13 @@ ServerSettings& MutableSettings() {
   return settings;
 }
 
-class SettingsLoader {
+class SettingsLoader : public util::TomlReader<ServerSettingsLoadError> {
  public:
   SettingsLoader(std::string path, ServerSettingsLoadResult& result)
-      : path_(std::move(path)), result_(result) {}
-
-  void Error(const toml::source_region& source, const std::string_view key,
-             std::string message) {
-    result_.errors.push_back({.path = path_,
-                              .line = static_cast<int32_t>(source.begin.line),
-                              .key = std::string(key),
-                              .message = std::move(message)});
-  }
+      : TomlReader(std::move(path), result.errors, result.warnings) {}
 
   void Warn(const toml::source_region& source, const std::string_view message) {
-    result_.warnings.push_back(
-        std::format("{}:{}: {}", path_, source.begin.line, message));
-  }
-
-  void CheckKeys(const toml::table& table,
-                 const std::span<const std::string_view> allowed,
-                 const std::string_view where) {
-    for (auto&& [key, node] : table) {
-      if (!std::ranges::contains(allowed, key.str())) {
-        std::string valid;
-        for (const std::string_view name : allowed) {
-          valid += valid.empty() ? "" : ", ";
-          valid += name;
-        }
-        Error(node.source(), key.str(),
-              std::format("unknown key in {} (valid: {})", where, valid));
-      }
-    }
+    TomlReader::Warn(static_cast<int32_t>(source.begin.line), message);
   }
 
   const toml::table* Table(const toml::table& root,
@@ -189,32 +165,15 @@ class SettingsLoader {
   template <typename T>
   void Int(const toml::table& table, const std::string_view key,
            const int64_t min, const int64_t max, T& out) {
-    const toml::node* node = table.get(key);
-    if (node == nullptr) {
-      return;
+    if (const std::optional<T> value =
+            TomlReader::Int<T>(table, key, min, max)) {
+      out = *value;
     }
-    const std::optional<int64_t> value = node->value_exact<int64_t>();
-    if (!value) {
-      Error(node->source(), key, "must be an integer");
-      return;
-    }
-    if (*value < min || *value > max) {
-      Error(node->source(), key,
-            std::format("{} is out of range {}..{}", *value, min, max));
-      return;
-    }
-    out = static_cast<T>(*value);
   }
 
   void Bool(const toml::table& table, const std::string_view key, bool& out) {
-    const toml::node* node = table.get(key);
-    if (node == nullptr) {
-      return;
-    }
-    if (const std::optional<bool> value = node->value_exact<bool>()) {
+    if (const std::optional<bool> value = TomlReader::Bool(table, key)) {
       out = *value;
-    } else {
-      Error(node->source(), key, "must be true or false");
     }
   }
 
@@ -395,8 +354,6 @@ class SettingsLoader {
     out.weekly_day = found->second;
   }
 
-  [[nodiscard]] const std::string& path() const { return path_; }
-
  private:
   static std::optional<std::array<uint8_t, 4>> ParseIpv4(
       std::string_view text) {
@@ -434,9 +391,6 @@ class SettingsLoader {
            (first == 172 && second >= 16 && second <= 31) ||
            (first == 192 && second == 168);
   }
-
-  std::string path_;
-  ServerSettingsLoadResult& result_;
 };
 
 void CheckPorts(SettingsLoader& loader, const toml::source_region& source,
@@ -513,14 +467,7 @@ std::string ServerSettingsLoadError::ToString() const {
 }
 
 std::filesystem::path ServerSettingsPathFromEnvironment() {
-  if (const char* file = std::getenv("LONEMS_SERVER_CONFIG");
-      file != nullptr && *file != '\0') {
-    return file;
-  }
-  const char* data = std::getenv("LONEMS_DATA_DIR");
-  const std::filesystem::path root =
-      data != nullptr && *data != '\0' ? data : LONEMS_DATA_DIR;
-  return root / "server.toml";
+  return util::DataPathFromEnvironment("LONEMS_SERVER_CONFIG", "server.toml");
 }
 
 ServerSettingsLoadResult LoadServerSettings(const std::filesystem::path& path) {
@@ -535,8 +482,7 @@ ServerSettingsLoadResult LoadServerSettings(const std::filesystem::path& path) {
   toml::parse_result parsed = toml::parse_file(loader.path());
   if (!parsed) {
     const toml::parse_error& parse_error = parsed.error();
-    loader.Error(parse_error.source(), "",
-                 std::string(parse_error.description()));
+    loader.Error(parse_error.source(), "", parse_error.description());
     return result;
   }
   const toml::table& root = parsed.table();

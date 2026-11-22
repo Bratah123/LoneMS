@@ -25,31 +25,15 @@ LONEMS_ATTACK_HANDLER(SkillId::kStriker3Gale) {
 }
 
 // UpdateRepeatSkillEffect 0x14611BC draws it while AsrR r is 15111023
-LONEMS_SKILL_HANDLER(SkillId::kStriker3Seawall) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kAsrR, data.asr_r(),
-                             skill, level, now),
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kTerR, data.ter_r(),
-                             skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kStriker3Seawall,
+                  {stat::CharacterTemporaryStat::kAsrR, wz::SkillField::kAsrR},
+                  {stat::CharacterTemporaryStat::kTerR, wz::SkillField::kTerR})
 
 // Its text: damage taken -y percent, the cut SetDamaged 0x150D1D5 applies
-LONEMS_SKILL_HANDLER(SkillId::kStriker3Ironclad) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kIndieDamR,
-                             data.indie_dam_r(), skill, level, now),
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kDamageReduce,
-                             data.y(), skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kStriker3Ironclad,
+                  {stat::CharacterTemporaryStat::kIndieDamR,
+                   wz::SkillField::kIndieDamR},
+                  {stat::CharacterTemporaryStat::kDamageReduce,
+                   wz::SkillField::kY})
 
 }  // namespace lonems::game::skill

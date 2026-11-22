@@ -17,6 +17,7 @@
 #include <utility>
 #include <vector>
 
+#include "util/find.h"
 #include "util/numeric.h"
 #include "wz/game_data.h"
 #include "wz/item_info.h"
@@ -411,11 +412,8 @@ const ItemSkillSocket* ItemOptionInfo::GetItemSkillSocket(
   if (socket_id < kFirstSkillSocketId || socket_id > kLastSkillSocketId) {
     return nullptr;
   }
-  const auto found = std::ranges::lower_bound(skill_sockets_, socket_id, {},
-                                              &ItemSkillSocket::socket_id);
-  return found != skill_sockets_.end() && found->socket_id == socket_id
-             ? &*found
-             : nullptr;
+  return util::FindSorted(skill_sockets_, socket_id,
+                          &ItemSkillSocket::socket_id);
 }
 
 int32_t ItemOptionInfo::GetItemIncValue(const int32_t option_id,
@@ -437,11 +435,8 @@ const ItemSkillOption* ItemOptionInfo::GetItemSkillOption(
   if (option_id < kFirstSkillOptionId || option_id > kLastSkillOptionId) {
     return nullptr;
   }
-  const auto found = std::ranges::lower_bound(skill_options_, option_id, {},
-                                              &ItemSkillOption::option_id);
-  return found != skill_options_.end() && found->option_id == option_id
-             ? &*found
-             : nullptr;
+  return util::FindSorted(skill_options_, option_id,
+                          &ItemSkillOption::option_id);
 }
 
 void ItemOptionInfo::LoadSocketOptions(const ItemInfo& items) {
@@ -504,10 +499,7 @@ void ItemOptionInfo::LoadSocketOptions(const ItemInfo& items) {
 }
 
 const SocketOption* ItemOptionInfo::GetNebulite(const int32_t item_id) const {
-  const auto found = std::ranges::lower_bound(socket_options_, item_id, {},
-                                              &SocketOption::item_id);
-  return found != socket_options_.end() && found->item_id == item_id ? &*found
-                                                                     : nullptr;
+  return util::FindSorted(socket_options_, item_id, &SocketOption::item_id);
 }
 
 std::span<const int32_t> ItemOptionInfo::GetNebulites(
@@ -574,11 +566,8 @@ const ItemOptionLevelData* ItemOptionInfo::GetItemOptionLevelData(
 
 const EquipFixedOptions* ItemOptionInfo::GetEquipFixedOptions(
     const int32_t item_id) const {
-  const auto found = std::ranges::lower_bound(equip_fixed_options_, item_id, {},
-                                              &EquipFixedOptions::item_id);
-  return found != equip_fixed_options_.end() && found->item_id == item_id
-             ? &*found
-             : nullptr;
+  return util::FindSorted(equip_fixed_options_, item_id,
+                          &EquipFixedOptions::item_id);
 }
 
 const ItemOptionInfo& ItemOptionInfo::Get() {

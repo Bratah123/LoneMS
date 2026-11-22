@@ -140,15 +140,15 @@ SkillBurn MakeFirePoisonBurn(const user::User& user, const int32_t skill_id,
                              const wz::SkillLevelData& data,
                              const int32_t lines, const int32_t dot_bonus,
                              const int32_t time_bonus) {
-  const stat::LearnedSkill burning =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kMageFirePoisonBurningMagic));
-  return SkillBurn{.skill_id = skill_id,
-                   .lines = std::max(lines, 1),
-                   .dot = data.dot() + dot_bonus,
-                   .interval_seconds = std::max(data.dot_interval(), 1),
-                   .time_seconds = data.dot_time() + time_bonus +
-                                   (burning.learned() ? burning.data().x() : 0),
-                   .max_super_pos = 0};
+  return SkillBurn{
+      .skill_id = skill_id,
+      .lines = std::max(lines, 1),
+      .dot = data.dot() + dot_bonus,
+      .interval_seconds = std::max(data.dot_interval(), 1),
+      .time_seconds = data.dot_time() + time_bonus +
+                      LearnedValue(user, SkillId::kMageFirePoisonBurningMagic,
+                                   &wz::SkillLevelData::x),
+      .max_super_pos = 0};
 }
 
 SkillBurn MakePoisonMistBurn(const user::User& user, const int32_t level) {
@@ -158,14 +158,13 @@ SkillBurn MakePoisonMistBurn(const user::User& user, const int32_t level) {
   }
   const stat::LearnedSkill eruption = user.GetLearnedSkill(
       SkillIdValue(SkillId::kArchmageFirePoisonMystEruption));
-  const stat::LearnedSkill cripple = user.GetLearnedSkill(
-      SkillIdValue(SkillId::kArchmageFirePoisonPoisonMistCripple));
-  const stat::LearnedSkill aftermath = user.GetLearnedSkill(
-      SkillIdValue(SkillId::kArchmageFirePoisonPoisonMistAftermath));
-  const int32_t dot_bonus = cripple.learned() ? cripple.data().dot() : 0;
+  const int32_t dot_bonus =
+      LearnedValue(user, SkillId::kArchmageFirePoisonPoisonMistCripple,
+                   &wz::SkillLevelData::dot);
   SkillBurn burn = MakeFirePoisonBurn(
       user, kPoisonMistSkill, mist->GetLevelData(level), 1, dot_bonus,
-      aftermath.learned() ? aftermath.data().dot_time() : 0);
+      LearnedValue(user, SkillId::kArchmageFirePoisonPoisonMistAftermath,
+                   &wz::SkillLevelData::dot_time));
   if (eruption.learned()) {
     burn.dot = eruption.data().x() + dot_bonus;
   }

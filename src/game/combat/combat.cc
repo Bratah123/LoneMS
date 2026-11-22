@@ -101,12 +101,6 @@ constexpr int32_t kUnregisterdSkillDivisor = 10'000'000;
 constexpr int32_t kUnregisterdSkillDigit = 9;
 constexpr int32_t kEventSkillRoot = 9500;
 
-template <size_t N>
-bool ContainsSkill(const std::array<skill::SkillId, N>& ids,
-                   const int32_t skill_id) {
-  return std::ranges::contains(ids, static_cast<skill::SkillId>(skill_id));
-}
-
 // is_unregisterd_skill 0xC6E760, the client's spelling
 bool IsUnregisterdSkill(const int32_t skill_id) {
   return (skill_id <= 0 || skill::GetSkillRoot(skill_id) != kEventSkillRoot) &&
@@ -227,7 +221,7 @@ constexpr size_t kAttackPointBytes = 4;
 
 bool IsUseBulletMeleeAttack(const AttackRequest& request) {
   return request.type == AttackType::kMelee &&
-         ContainsSkill(kUseBulletMeleeAttackSkills, request.skill_id);
+         skill::IsSkillIn(kUseBulletMeleeAttackSkills, request.skill_id);
 }
 
 // Option bit 6 is NoBulletConsume (0x154A87B, 0x15840F3, VM 0x14E998E)
@@ -483,11 +477,7 @@ bool DecodeTarget(net::InPacket& packet, const uint8_t hit_count,
 }  // namespace
 
 int32_t WornWeaponItemId(const character::CharacterData& character) {
-  const inventory::InventoryItem* weapon =
-      character.inventory(inventory::InventoryType::kEquip)
-          .Find(static_cast<int16_t>(-static_cast<int16_t>(
-              std::to_underlying(item::BodyPart::kWeapon))));
-  return weapon == nullptr ? 0 : item::Base(weapon->item).item_id;
+  return character.GetNormalEquipItemId(item::BodyPart::kWeapon);
 }
 
 bool IsScreenCenterAttackSkill(const int32_t skill_id) {
@@ -514,16 +504,16 @@ SkillEffectLayout GetSkillEffectLayout(const int32_t skill_id) {
   if (IsSkill(skill_id, skill::SkillId::kBMage3DarkShock1016)) {
     return SkillEffectLayout::kDarkShock;
   }
-  if (ContainsSkill(kSkillUseExtraFieldSkills, skill_id)) {
+  if (skill::IsSkillIn(kSkillUseExtraFieldSkills, skill_id)) {
     return SkillEffectLayout::kUnsupported;
   }
-  if (ContainsSkill(kSkillUseGuildSkills, skill_id)) {
+  if (skill::IsSkillIn(kSkillUseGuildSkills, skill_id)) {
     return SkillEffectLayout::kSkillUse;
   }
-  if (ContainsSkill(kRopeConnectSkills, skill_id)) {
+  if (skill::IsSkillIn(kRopeConnectSkills, skill_id)) {
     return SkillEffectLayout::kRopeConnect;
   }
-  if (ContainsSkill(kBlinkSkills, skill_id)) {
+  if (skill::IsSkillIn(kBlinkSkills, skill_id)) {
     return SkillEffectLayout::kBlink;
   }
   if (IsSuperNovaSkill(skill_id)) {
@@ -922,7 +912,7 @@ constexpr int kMagicReduceCountShift = 4;
 bool HasKeydownTime(const AttackType type, const int32_t skill_id) {
   switch (type) {
     case AttackType::kMagic:
-      return ContainsSkill(kMagicKeydownSkills, skill_id);
+      return skill::IsSkillIn(kMagicKeydownSkills, skill_id);
     case AttackType::kShoot:
       return skill::IsKeydownSkill(skill_id);
     case AttackType::kMelee:
@@ -944,7 +934,7 @@ size_t ShootTrailingBytes(const AttackRequest& request) {
     bytes += kAttackPointBytes;
   }
   if (request.target_count > 0 &&
-      ContainsSkill(kShootFallingSakuraSkills, request.skill_id)) {
+      skill::IsSkillIn(kShootFallingSakuraSkills, request.skill_id)) {
     bytes += sizeof(uint32_t);
   }
   return bytes;
@@ -998,7 +988,7 @@ bool DecodeShootTail(net::InPacket& packet, AttackRequest& request) {
     request.rect_move_y = static_cast<int16_t>(packet.Decode2());
   }
   if (request.target_count > 0 &&
-      ContainsSkill(kShootFallingSakuraSkills, request.skill_id)) {
+      skill::IsSkillIn(kShootFallingSakuraSkills, request.skill_id)) {
     [[maybe_unused]] const uint32_t unknown_user_local_bb54 = packet.Decode4();
   }
   return !packet.failed() && packet.remaining() == 0;
@@ -1094,7 +1084,8 @@ void DecodeUseBulletMelee(net::InPacket& packet, AttackRequest& request) {
   request.bullet_position = packet.Decode2();
   // VM 0x14E998E and 0x1517489: nNoBulletConsume (option bit 6) or no-consume
   if ((request.option & kOptionNoBulletConsume) != 0 ||
-      ContainsSkill(kNoconsumeUsebulletMeleeAttackSkills, request.skill_id)) {
+      skill::IsSkillIn(kNoconsumeUsebulletMeleeAttackSkills,
+                       request.skill_id)) {
     request.no_consume_bullet_item_id = static_cast<int32_t>(packet.Decode4());
   }
 }
@@ -1148,7 +1139,7 @@ AttackDecodeResult AttackRequest::Decode(net::InPacket& packet,
   weapon_crc = packet.Decode4();
   action_type = packet.Decode1();
   if (type == AttackType::kShoot &&
-      ContainsSkill(kShootLeapPositionSkills, skill_id)) {
+      skill::IsSkillIn(kShootLeapPositionSkills, skill_id)) {
     [[maybe_unused]] const uint32_t leap_ground_y = packet.Decode4();
     [[maybe_unused]] const uint32_t leap_x = packet.Decode4();
     [[maybe_unused]] const uint32_t leap_y = packet.Decode4();
@@ -1212,10 +1203,10 @@ AttackDecodeResult AttackRequest::Decode(net::InPacket& packet,
   // TryDoingMagicAttackByGrenade 0x1511F20 writes the grenade's point there
   const bool magic_non_user_point =
       type == AttackType::kMagic &&
-      ContainsSkill(kMagicNonUserPointSkills, skill_id);
+      skill::IsSkillIn(kMagicNonUserPointSkills, skill_id);
   const bool melee_non_user_point =
       type == AttackType::kMelee &&
-      ContainsSkill(kMeleeNonUserPointSkills, skill_id);
+      skill::IsSkillIn(kMeleeNonUserPointSkills, skill_id);
   if (has_attack_point && !magic_non_user_point && !melee_non_user_point &&
       !IsScreenCenterAttackSkill(skill_id) && !IsSuperNovaSkill(skill_id) &&
       skill_id != kZeroAirRiotShockWave &&
@@ -1732,7 +1723,8 @@ std::expected<std::optional<BulletConsume>, BulletError> PlanBulletConsume(
   // 0x14E5432 still attacks with slot 0 when no stack holds enough stars
   if (use_bullet_melee &&
       (request.bullet_position == 0 ||
-       ContainsSkill(kNoconsumeUsebulletMeleeAttackSkills, request.skill_id))) {
+       skill::IsSkillIn(kNoconsumeUsebulletMeleeAttackSkills,
+                        request.skill_id))) {
     return std::nullopt;
   }
   const inventory::InventoryItem* weapon =

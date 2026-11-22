@@ -216,18 +216,18 @@ void ApplyAssassinMark(user::User& user, const wz::SkillEntry& mark,
   }
   const std::span<const uint32_t> done =
       std::span(detonated).first(detonated_count);
-  for (const combat::AttackTargetResult& target :
-       attack.result->target_list()) {
-    const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
-    if (target.killed || target.damage <= 0 || mob == nullptr || mob->dead() ||
-        std::ranges::contains(done, target.mob_id) ||
-        mob->FindBurn(owner, mark.skill_id(), now) != nullptr ||
-        !RollSkillProp(*field, data.prop())) {
-      continue;
-    }
-    std::ignore = field->SetMobBurned(
-        target.mob_id, MakeMarkBurn(owner, mark.skill_id(), data, now), now);
-  }
+  ForEachLiveHitMob(
+      *field, *attack.result, HitDamage::kDamaged,
+      [&](const combat::AttackTargetResult& target, const mob::Mob& mob) {
+        if (std::ranges::contains(done, target.mob_id) ||
+            mob.FindBurn(owner, mark.skill_id(), now) != nullptr ||
+            !RollSkillProp(*field, data.prop())) {
+          return;
+        }
+        std::ignore = field->SetMobBurned(
+            target.mob_id, MakeMarkBurn(owner, mark.skill_id(), data, now),
+            now);
+      });
 }
 
 LONEMS_SKILL_HANDLER(SkillId::kAssassinClawBooster) {

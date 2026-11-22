@@ -81,12 +81,8 @@ LONEMS_SKILL_USE_GATE(SkillId::kNightWalker3DarkServant) {
   return std::nullopt;
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kNightWalker3DarkServant) {
-  const stat::TemporaryStatEntry servant = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kShadowServant, kCloneBuffActive, skill, level,
-      stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&servant, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kNightWalker3DarkServant,
+                  {CharacterTemporaryStat::kShadowServant, kCloneBuffActive})
 
 // is_cancelable_buff_skill 0xC79D20: a CP 230 ends the clone too
 LONEMS_SKILL_EVENT(SkillId::kNightWalker3DarkServant,

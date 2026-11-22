@@ -25,6 +25,7 @@
 #include "game/job/job_event.h"
 #include "game/mob/mob.h"
 #include "game/skill/skill_event.h"
+#include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/basic_stat.h"
 #include "net/packets/field/user_pool_packet.h"
@@ -204,8 +205,7 @@ void RegenerateTimeForce(user::User& user, const int64_t now) {
     return;
   }
   user.SetSkillValue(kDualCombat, kZeroTimeForceTickValue, last + ticks * tick);
-  const stat::LearnedSkill generator = user.GetLearnedSkill(kTimeGenerator);
-  const int64_t regen_r = generator.learned() ? generator.data().x() : 0;
+  const int64_t regen_r = LearnedX(user, SkillId::kZero3TimeGenerator);
   const int64_t per_tick = constants::kZeroTimeForceBase *
                            (util::kPercent32 + regen_r) / util::kPercent32;
   const int64_t carried =
@@ -474,12 +474,6 @@ std::span<const ZeroLockedSkill> GetZeroLockedSkills() {
 
 bool IsZeroUser(const user::User& user) {
   return job::IsZeroJob(user.character_data().character_stat().job);
-}
-
-bool IsHitTarget(const field::Field& field,
-                 const combat::AttackTargetResult& target) {
-  const mob::Mob* mob = field.mob_pool().Find(target.mob_id);
-  return !target.killed && target.damage > 0 && mob != nullptr && !mob->dead();
 }
 
 }  // namespace lonems::game::skill

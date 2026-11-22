@@ -191,29 +191,20 @@ void AddOverload(user::User& user, const int32_t parent) {
   SetOverload(user, GetOverload(user) + gain);
 }
 
-[[nodiscard]] int32_t ReadLearnedValue(const user::User& user,
-                                       const SkillId skill_id, auto read) {
-  const stat::LearnedSkill learned =
-      user.GetLearnedSkill(SkillIdValue(skill_id));
-  return learned.learned() ? read(learned.data()) : 0;
-}
-
 // The Life Sap heal percent: its x, Advanced Life Sap x, the Overload cut
 [[nodiscard]] int32_t GetLifeSapRate(const user::User& user,
                                      const wz::SkillLevelData& life_sap) {
-  const auto x = [](const wz::SkillLevelData& data) { return data.x(); };
   const stat::LearnedSkill exceed = user.GetLearnedSkill(kExceedSkill);
   int32_t penalty = 0;
   if (exceed.learned() && exceed.data().z() > 0) {
     penalty = GetOverload(user) / exceed.data().z() * exceed.data().y();
   }
-  penalty = std::max(
-      penalty - ReadLearnedValue(user, SkillId::kDAvenger3PainDampener, x), 0);
-  return std::max(
-      life_sap.x() +
-          ReadLearnedValue(user, SkillId::kDAvenger3AdvancedLifeSap, x) -
-          penalty,
-      0);
+  penalty =
+      std::max(penalty - LearnedX(user, SkillId::kDAvenger3PainDampener), 0);
+  return std::max(life_sap.x() +
+                      LearnedX(user, SkillId::kDAvenger3AdvancedLifeSap) -
+                      penalty,
+                  0);
 }
 
 void GrantDAvengerSkills(user::User& user) {
@@ -250,9 +241,7 @@ int32_t GetOverloadCap(const user::User& user) {
   int32_t cap = exceed.learned() ? exceed.data().x()
                                  : constants::kDAvengerOverloadCapDefault;
   if (JobOf(user) == job::JobId(Job::kDAvenger4)) {
-    cap -= ReadLearnedValue(
-        user, SkillId::kDAvenger4ExceedReduceOverload,
-        [](const wz::SkillLevelData& data) { return data.x(); });
+    cap -= LearnedX(user, SkillId::kDAvenger4ExceedReduceOverload);
   }
   return std::max(cap, 0);
 }

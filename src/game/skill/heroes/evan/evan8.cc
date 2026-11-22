@@ -81,12 +81,9 @@ LONEMS_SKILL_EVENT(SkillId::kEvan8DragonFury, SkillEvent::kStatChanged) {
 
 // 0xD33741 adds AddDamSkill2 n to every attacker's damage, not only r's
 LONEMS_ATTACK_HANDLER(SkillId::kEvan8PhantomImprint) {
-  const mob::MobTemporaryStatEntry imprint{
-      .stat = mob::MobStatFlag::kAddDamSkill2,
-      .value = skill.x(),
-      .reason = request.skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(skill.time())};
-  SetHitMobStatus(user, result, std::span(&imprint, 1), kSkillPropAlways, true);
+  SetHitMobStat(user, result, mob::MobStatFlag::kAddDamSkill2, skill.x(),
+                request.skill_id, std::chrono::seconds(skill.time()),
+                kSkillPropAlways, true);
 }
 
 LONEMS_SKILL_USE_GATE(SkillId::kEvan8RecoveryAura) {
@@ -174,12 +171,8 @@ LONEMS_AFFECTED_AREA_TICK(SkillId::kEvan8RecoveryAura) {
   }
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kEvan8OnyxShroud) {
-  const stat::TemporaryStatEntry shroud = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kUnknown163, skill.GetLevelData(level).x(), skill,
-      level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&shroud, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kEvan8OnyxShroud,
+                  {CharacterTemporaryStat::kUnknown163, wz::SkillField::kX})
 
 LONEMS_SKILL_HANDLER(SkillId::kEvan8TeleportMastery) {
   ApplyTeleportMastery(user, skill, level);

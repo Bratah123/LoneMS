@@ -33,10 +33,6 @@ using skill::SkillId;
 using skill::SkillIdValue;
 using stat::CharacterTemporaryStat;
 
-// dbl_1AC7C30, the percent every rate of the formula divides by
-inline constexpr double kPercent = 100.0;
-inline constexpr int32_t kPercentRate = 100;
-
 // get_max_mob_count 0xCC8CB0 never names more targets than this
 inline constexpr int32_t kMaxMobCount = 15;
 // GetFixedDamage 0xD0ACE0 counts a storm arrow skill as this many lines
@@ -54,11 +50,6 @@ inline constexpr double kFixedDamageRollMin = 80.0;
 inline constexpr double kFixedDamageRound = 0.5;
 // get_correction_job_level 0xD03630 caps the job level at this
 inline constexpr int32_t kMaxFixedDamageJobLevel = 4;
-// get_job_category 0x5807A0: job % 1000 / 100, Luminous 2 and Xenon 4
-inline constexpr int32_t kJobCategoryModulo = 1000;
-inline constexpr int32_t kJobsPerBranch = 100;
-inline constexpr int32_t kLuminousJobCategory = 2;
-inline constexpr int32_t kResHybridJobCategory = 4;
 // is_mage_job 0xC693C0: the get_job_category of the magicians
 inline constexpr int32_t kMagicianJobCategory = 2;
 
@@ -195,7 +186,7 @@ static_assert(std::ranges::is_sorted(kStormArrowSkills, {}, SkillIdValue));
 
 // The 0..100 clamp MDamageForPvM gives every critical rate source
 [[nodiscard]] inline int32_t ClampRate(const int32_t value) {
-  return value <= 0 ? 0 : std::min(value, kPercentRate);
+  return value <= 0 ? 0 : std::min(value, util::kPercent32);
 }
 
 [[nodiscard]] inline int32_t AtLeastZero(const int32_t value) {
@@ -256,45 +247,9 @@ static_assert(std::ranges::is_sorted(kStormArrowSkills, {}, SkillIdValue));
   return DamageBranchContext::LevelData(skill.entry, skill.level);
 }
 
-// is_flamewizard_job 0x89BB40
-[[nodiscard]] inline bool IsFlameWizardJob(const int32_t job) {
-  return job == JobId(Job::kFlameWizard) || job == JobId(Job::kFlameWizard2) ||
-         job == JobId(Job::kFlameWizard3) || job == JobId(Job::kFlameWizard4);
-}
-
-[[nodiscard]] inline bool IsKannaJob(const int32_t job) {
-  return job::IsJobBranch(job, Job::kKanna) || job == JobId(Job::kKannaJr);
-}
-
-[[nodiscard]] inline bool IsPhantomJob(const int32_t job) {
-  return job::IsJobBranch(job, Job::kPhantom) || job == JobId(Job::kPhantomJr);
-}
-
-// get_job_level_detail 0x63DD40
-[[nodiscard]] inline int32_t GetJobLevelDetail(const int32_t job) {
-  if (job::IsBeginnerJob(job) || job % 100 == 0 ||
-      job == JobId(Job::kCannonShooter) || job == JobId(Job::kDAvenger) ||
-      job == JobId(Job::kJett)) {
-    return 1;
-  }
-  const int32_t detail = (job % 10) + 2;
-  if (job::IsDualJob(job)) {
-    if (detail < 2) {
-      return 0;
-    }
-    if (detail <= 6) {
-      return detail;
-    }
-  }
-  if (detail >= 2 && (detail <= 4 || (detail <= 10 && job::IsEvanJob(job)))) {
-    return detail;
-  }
-  return 0;
-}
-
 // get_correction_job_level 0xD03630: job level GetFixedDamage rates a root by
 [[nodiscard]] inline int32_t GetFixedDamageJobLevel(const int32_t root) {
-  int32_t detail = GetJobLevelDetail(root);
+  int32_t detail = job::GetJobLevelDetail(root);
   if (job::IsJobLine(root, Job::kDual1)) {
     detail = detail < 6 ? 3 : (root / 10) - 39;
   } else if (job::IsJobBranch(root, Job::kEvan) ||
@@ -314,20 +269,9 @@ static_assert(std::ranges::is_sorted(kStormArrowSkills, {}, SkillIdValue));
   return std::min(detail, kMaxFixedDamageJobLevel);
 }
 
-// get_job_category 0x5807A0
-[[nodiscard]] inline int32_t GetJobCategory(const int32_t job) {
-  if (job::IsJobBranch(job, Job::kLuminous)) {
-    return kLuminousJobCategory;
-  }
-  if (job::IsJobBranch(job, Job::kResHybrid)) {
-    return kResHybridJobCategory;
-  }
-  return job % kJobCategoryModulo / kJobsPerBranch;
-}
-
 // is_mage_job 0xC693C0
 [[nodiscard]] inline bool IsMageJob(const int32_t job) {
-  return GetJobCategory(job) == kMagicianJobCategory;
+  return job::GetJobCategory(job) == kMagicianJobCategory;
 }
 
 // get_max_mob_count 0xCC8CB0 outside PvP
@@ -381,17 +325,18 @@ static_assert(std::ranges::is_sorted(kStormArrowSkills, {}, SkillIdValue));
   const int32_t mob_count_rate = kFixedDamageMobCountRate[index];
   const int32_t indie = util::AddWrapped(
       Temporary(user, CharacterTemporaryStat::kIndieFixedDamageR),
-      kPercentRate);
+      util::kPercent32);
   attack_count = std::max(attack_count, 1);
-  const int32_t roll =
-      util::TruncateToInt32(GetRand(random, kFixedDamageRollMin, kPercent));
+  const int32_t roll = util::TruncateToInt32(
+      GetRand(random, kFixedDamageRollMin, util::kPercentDouble));
   const int32_t share = util::TruncateToInt32(
       (static_cast<double>(mob_count_rate) +
        static_cast<double>(fixed_damage)) /
           static_cast<double>(attack_count) * static_cast<double>(job_rate) /
-          kPercent * static_cast<double>(indie) / kPercent +
+          util::kPercentDouble * static_cast<double>(indie) /
+          util::kPercentDouble +
       kFixedDamageRound);
-  return util::MulWrapped(roll, share) / kPercentRate;
+  return util::MulWrapped(roll, share) / util::kPercent32;
 }
 
 // get_mastery_from_skill 0xCDD8E0: writes x to out whether learned or not
@@ -438,7 +383,7 @@ static_assert(std::ranges::is_sorted(kStormArrowSkills, {}, SkillIdValue));
                                              const int32_t weapon_type,
                                              int32_t* const mad = nullptr) {
   const int32_t job = user.job;
-  if (IsKannaJob(job)) {
+  if (job::IsKannaJob(job)) {
     if (weapon_type != std::to_underlying(item::WeaponType::kFan)) {
       return 0;
     }
@@ -512,7 +457,7 @@ static_assert(std::ranges::is_sorted(kStormArrowSkills, {}, SkillIdValue));
       data = LearnedData(amplification);
     }
   }
-  return data.has_value() ? data->y() : kPercentRate;
+  return data.has_value() ? data->y() : util::kPercent32;
 }
 
 // The inputs of get_damage_adjusted_by_elemAttr 0xD03DE0 besides the damage
@@ -537,7 +482,7 @@ struct SkillElementInput {
   double element_rate = input.element_rate;
   if (IsSkill(entry->skill_id(), SkillId::kRangerFlameSurge) ||
       entry->skill_id() == kSnapfreezeShotSkillId) {
-    element_rate = static_cast<double>(data.x()) / kPercent;
+    element_rate = static_cast<double>(data.x()) / util::kPercentDouble;
   }
   const int32_t cap = util::AddWrapped(
       input.inc_max_damage, DamageBranchContext::DamageOver(entry, data));
@@ -578,7 +523,7 @@ struct SkillElementInput {
 [[nodiscard]] inline int32_t GetKannaFanDamageRate(const CalcDamageUser& user,
                                                    const int32_t weapon_type) {
   if (weapon_type != std::to_underlying(item::WeaponType::kFan) ||
-      !IsKannaJob(user.job)) {
+      !job::IsKannaJob(user.job)) {
     return 0;
   }
   const LearnedSkill kasen = Learned(user, SkillId::kKanna4Kasen);
@@ -602,7 +547,7 @@ struct SkillElementInput {
   const wz::ItemInfoInts& values = weapon->info_ints();
   const int32_t fallback = values.Has(wz::ItemInfoInt::kElemDefault)
                                ? values.Get(wz::ItemInfoInt::kElemDefault)
-                               : kPercentRate;
+                               : util::kPercent32;
   std::optional<wz::ItemInfoInt> key;
   switch (static_cast<SkillElement>(element)) {
     case SkillElement::kIce:
@@ -620,7 +565,7 @@ struct SkillElementInput {
     case SkillElement::kHoly:
       break;
     default:
-      return kPercentRate;
+      return util::kPercent32;
   }
   const int32_t value =
       key.has_value() && values.Has(*key) ? values.Get(*key) : fallback;
@@ -653,9 +598,9 @@ struct SkillElementInput {
       TemporaryReason(user, CharacterTemporaryStat::kCapDebuff) &
       kPierrotReasonMask;
   if (IsMatchPierrotDebuff(template_id, reason)) {
-    return kPierrotMatchRate * damage / kPercent;
+    return kPierrotMatchRate * damage / util::kPercentDouble;
   }
-  return static_cast<double>(debuff) * damage / kPercent;
+  return static_cast<double>(debuff) * damage / util::kPercentDouble;
 }
 
 // FlameWizardSkillInfo::is_flame_orb_attack_skill 0x8AC7F0
@@ -756,7 +701,7 @@ inline constexpr int32_t kFinalAttackSkillType = 3;
 // check_skill_root 0xCD99E0 with the Phantom stolen skill case
 [[nodiscard]] inline bool CheckSkillRootOrStolen(const int32_t job,
                                                  const SkillId id) {
-  return (IsPhantomJob(job) && IsStealableSkill(SkillIdValue(id))) ||
+  return (job::IsPhantomJob(job) && IsStealableSkill(SkillIdValue(id))) ||
          skill::CheckSkillRoot(job, SkillIdValue(id));
 }
 
@@ -820,22 +765,23 @@ inline constexpr int32_t kFinalAttackSkillType = 3;
     damage = static_cast<double>(value) + damage;
   };
   if (psd.acc2dam > 0) {
-    add(util::MulWrapped(psd.acc2dam, user.stat_to_damage_acc) / kPercentRate);
+    add(util::MulWrapped(psd.acc2dam, user.stat_to_damage_acc) /
+        util::kPercent32);
   }
   if (psd.pdd2dam > 0) {
-    add(util::MulWrapped(psd.pdd2dam, user.basic_pdd) / kPercentRate);
+    add(util::MulWrapped(psd.pdd2dam, user.basic_pdd) / util::kPercent32);
   }
   if (psd.mdd2dam > 0) {
-    add(util::MulWrapped(psd.mdd2dam, user.basic_mdd) / kPercentRate);
+    add(util::MulWrapped(psd.mdd2dam, user.basic_mdd) / util::kPercent32);
   }
   if (psd.lv2dam_x > 0) {
     add(util::MulWrapped(psd.lv2dam_x, user.level));
   }
   if (psd.mhp2dam_x > 0) {
-    add(util::MulWrapped(psd.mhp2dam_x, user.max_hp) / kPercentRate);
+    add(util::MulWrapped(psd.mhp2dam_x, user.max_hp) / util::kPercent32);
   }
   if (psd.mmp2dam_x > 0) {
-    add(util::MulWrapped(psd.mmp2dam_x, user.max_mp) / kPercentRate);
+    add(util::MulWrapped(psd.mmp2dam_x, user.max_mp) / util::kPercent32);
   }
   return damage;
 }
@@ -846,7 +792,7 @@ inline constexpr int32_t kFinalAttackSkillType = 3;
   const int32_t stance_link =
       Temporary(user, CharacterTemporaryStat::kMichaelStanceLink);
   if (stance_link != 0) {
-    return static_cast<double>(stance_link) / kPercent * damage;
+    return static_cast<double>(stance_link) / util::kPercentDouble * damage;
   }
   return damage;
 }
@@ -868,14 +814,14 @@ inline void ApplyStatToDamage(DamageBranchContext& context) {
     return damage;
   }
   return static_cast<double>(
-             util::AddWrapped(LearnedData(parrot).x(), kPercentRate)) *
-         damage / kPercent;
+             util::AddWrapped(LearnedData(parrot).x(), util::kPercent32)) *
+         damage / util::kPercentDouble;
 }
 
 // A Kanna's total MAD plus Elemental Blessing's one MAD per y max HP
 [[nodiscard]] inline int32_t AddElementalBlessingMad(const CalcDamageUser& user,
                                                      const int32_t total_mad) {
-  if (!IsKannaJob(user.job)) {
+  if (!job::IsKannaJob(user.job)) {
     return total_mad;
   }
   const LearnedSkill blessing =
@@ -913,8 +859,8 @@ inline void ApplyStatToDamage(DamageBranchContext& context) {
   if (per_stack <= 0) {
     per_stack = LearnedData(elemental_drain).x();
   }
-  return static_cast<double>(util::MulWrapped(drain, per_stack)) / kPercent *
-             damage +
+  return static_cast<double>(util::MulWrapped(drain, per_stack)) /
+             util::kPercentDouble * damage +
          damage;
 }
 

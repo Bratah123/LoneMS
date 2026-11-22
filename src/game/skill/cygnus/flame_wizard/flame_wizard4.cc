@@ -73,11 +73,10 @@ void ApplyFlameSpirit(user::User& user, const wz::SkillEntry& skill,
       user.ResetTemporaryStat(SkillIdValue(other));
     }
   }
-  const stat::TemporaryStatEntry ignore =
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieIgnoreMobpdpR,
-                             skill.GetLevelData(level).y(), skill, level,
-                             stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&ignore, 1));
+  static constexpr std::array<SkillStat, 1> kRows = {{
+      {CharacterTemporaryStat::kIndieIgnoreMobpdpR, wz::SkillField::kY},
+  }};
+  SetSkillStats(user, skill, level, kRows);
 }
 
 void EndFlameSpirit(user::User& user, const wz::SkillEntry& skill) {
@@ -208,11 +207,11 @@ LONEMS_AFFECTED_AREA_TICK(SkillId::kFlameWizard4BurningConduit) {
 
 // OnTemporaryStatChanged_FlameWizard 0x1412FD0: one 12120012 per barrier set
 LONEMS_SKILL_HANDLER(SkillId::kFlameWizard4FlameBarrier1003) {
+  static constexpr std::array<SkillStat, 1> kRows = {{
+      {CharacterTemporaryStat::kDamageReduce, wz::SkillField::kX},
+  }};
+  SetSkillStats(user, skill, level, kRows);
   const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatEntry barrier =
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kDamageReduce, data.x(),
-                             skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&barrier, 1));
   combat::OpenFollowUpAttack(
       user, kFlameBarrier, SkillIdValue(SkillId::kFlameWizard4FlameBarrier12),
       std::chrono::seconds(data.time()) + kFollowUpSlack);

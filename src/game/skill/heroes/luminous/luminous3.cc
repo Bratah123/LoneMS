@@ -61,25 +61,14 @@ LONEMS_SKILL_EVENT(SkillId::kLuminous3ShadowShell,
                         std::chrono::steady_clock::now());
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kLuminous3DuskGuard) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kIndiePDD,
-                             data.indie_pdd(), skill, level, now),
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kIndieMDD,
-                             data.indie_mdd(), skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kLuminous3DuskGuard,
+                  {stat::CharacterTemporaryStat::kIndiePDD,
+                   wz::SkillField::kIndiePdd},
+                  {stat::CharacterTemporaryStat::kIndieMDD,
+                   wz::SkillField::kIndieMdd})
 
-LONEMS_SKILL_HANDLER(SkillId::kLuminous3PhoticMeditation) {
-  const stat::TemporaryStatEntry meditation = MakeSkillTemporaryStat(
-      stat::CharacterTemporaryStat::kEMAD, skill.GetLevelData(level).emad(),
-      skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&meditation, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kLuminous3PhoticMeditation,
+                  {stat::CharacterTemporaryStat::kEMAD, wz::SkillField::kEmad})
 
 // TryDoingMagicAttack 0x15035C6 sends its CP 229 heal after this attack
 LONEMS_ATTACK_HANDLER(SkillId::kLuminous3RayOfRedemption) {

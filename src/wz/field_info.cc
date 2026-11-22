@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "util/ascii.h"
+#include "util/find.h"
 #include "util/log.h"
 #include "util/numeric.h"
 #include "wz/game_data.h"
@@ -682,9 +683,7 @@ void FieldInfo::LoadInfo(FieldTemplate& field, WzProperty info) {
 }
 
 const StaticFoothold* FieldTemplate::GetFoothold(const int32_t sn) const {
-  const auto found =
-      std::ranges::lower_bound(footholds_, sn, {}, &StaticFoothold::sn);
-  return found != footholds_.end() && found->sn == sn ? &*found : nullptr;
+  return util::FindSorted(footholds_, sn, &StaticFoothold::sn);
 }
 
 const DirectionNode* FieldTemplate::GetDirectionNode(
@@ -697,14 +696,12 @@ const DirectionNode* FieldTemplate::GetDirectionNode(
 }
 
 const EscortNode* EscortNodeInfo::GetNode(const int32_t key) const {
-  const auto found = std::ranges::lower_bound(nodes, key, {}, &EscortNode::key);
-  return found != nodes.end() && found->key == key ? &*found : nullptr;
+  return util::FindSorted(nodes, key, &EscortNode::key);
 }
 
 const Portal* FieldTemplate::GetPortalByName(
     const std::string_view name) const {
-  const auto found = std::ranges::find(portals_, name, &Portal::name);
-  return found != portals_.end() ? &*found : nullptr;
+  return util::FindPtr(portals_, name, &Portal::name);
 }
 
 WzProperty FieldTemplate::section_property(
@@ -726,12 +723,7 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
       continue;
     }
     for (const WzProperty image : group) {
-      std::string_view name = image.name();
-      if (!name.ends_with(".img")) {
-        continue;
-      }
-      name.remove_suffix(4);
-      const std::optional<int32_t> field_id = util::ParseInt32(name);
+      const std::optional<int32_t> field_id = ParseImageId(image.name());
       if (!field_id) {
         continue;
       }
@@ -901,10 +893,7 @@ bool FieldInfo::IsWorldMapField(const int32_t field_id) const {
 }
 
 const FieldTemplate* FieldInfo::GetField(const int32_t field_id) const {
-  const auto found = std::ranges::lower_bound(fields_, field_id, {},
-                                              &FieldTemplate::field_id_);
-  return found != fields_.end() && found->field_id_ == field_id ? &*found
-                                                                : nullptr;
+  return util::FindSorted(fields_, field_id, &FieldTemplate::field_id_);
 }
 
 const FieldInfo& FieldInfo::Get() { return GameData::Get().field_info(); }

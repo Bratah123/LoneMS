@@ -11,6 +11,7 @@
 #include "game/field/field.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
+#include "game/skill/explorer/explorer.h"
 #include "game/skill/explorer/warrior/fighter.h"
 #include "game/skill/explorer/warrior/spearman.h"
 #include "game/skill/explorer/warrior/warrior.h"
@@ -20,7 +21,6 @@
 #include "game/stat/temporary_stat.h"
 #include "user/user.h"
 #include "util/log.h"
-#include "util/numeric.h"
 #include "util/time.h"
 #include "wz/skill_info.h"
 
@@ -76,25 +76,22 @@ void DebuffPanicTargets(const user::User& user,
   };
   const std::array weakened = {make(mob::MobStatFlag::kPAD, data.z(), time),
                                make(mob::MobStatFlag::kMAD, data.z(), time)};
-  for (const combat::AttackTargetResult& target : result.target_list()) {
-    const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
-    if (target.killed || mob == nullptr || mob->dead()) {
-      continue;
-    }
-    const std::chrono::milliseconds blind_time =
-        mob->mob_template().boss() != 0
-            ? std::chrono::milliseconds(time) / kBossPanicBlindDivisor
-            : std::chrono::milliseconds(time);
-    const bool blinded =
-        field->rng()->NextInt(0, util::kPercent32 - 1) < data.prop();
-    std::ignore = field->SetMobTemporaryStat(target.mob_id, weakened, now);
-    if (blinded) {
-      const mob::MobTemporaryStatEntry blind =
-          make(mob::MobStatFlag::kBlind, data.x(), blind_time);
-      std::ignore =
-          field->SetMobTemporaryStat(target.mob_id, std::span(&blind, 1), now);
-    }
-  }
+  ForEachLiveHitMob(
+      *field, result, HitDamage::kAny,
+      [&](const combat::AttackTargetResult& target, const mob::Mob& mob) {
+        const std::chrono::milliseconds blind_time =
+            mob.mob_template().boss() != 0
+                ? std::chrono::milliseconds(time) / kBossPanicBlindDivisor
+                : std::chrono::milliseconds(time);
+        const bool blinded = RollSkillProp(*field, data.prop());
+        std::ignore = field->SetMobTemporaryStat(target.mob_id, weakened, now);
+        if (blinded) {
+          const mob::MobTemporaryStatEntry blind =
+              make(mob::MobStatFlag::kBlind, data.x(), blind_time);
+          std::ignore = field->SetMobTemporaryStat(target.mob_id,
+                                                   std::span(&blind, 1), now);
+        }
+      });
 }
 
 }  // namespace
@@ -103,9 +100,8 @@ void DebuffPanicTargets(const user::User& user,
 LONEMS_SKILL_EVENT(SkillId::kCrusaderComboSynergy, SkillEvent::kHit) {
   const field::Field* field = user.field();
   if (level <= 0 || event.hit.lethal || event.hit.damage <= 0 ||
-      field == nullptr || field->rng() == nullptr ||
-      field->rng()->NextInt(0, util::kPercent32 - 1) >=
-          skill.GetLevelData(level).sub_prop()) {
+      field == nullptr ||
+      !RollSkillProp(*field, skill.GetLevelData(level).sub_prop())) {
     return;
   }
   AddComboOrbs(user, 1);

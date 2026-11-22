@@ -74,6 +74,6 @@ class MobTeleportQueue {
   size_t count_ = 0;
 };
 
-}
+}  // namespace lonems::game::mob
 
 #endif

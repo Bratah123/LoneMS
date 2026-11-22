@@ -1,6 +1,7 @@
 #include "db/dojang_ranking_repository.h"
 
 #include <expected>
+#include <optional>
 #include <utility>
 
 namespace lonems::db {
@@ -40,16 +41,12 @@ Result<DojangRankingRows> LoadDojangRankings(Connection& connection,
                                              const uint8_t world_id,
                                              const int32_t calendar_week) {
   DojangRankingRows result;
-  {
-    auto rows = connection.statement(StatementId::kSelectDojangWeekOffset)
-                    .Query(world_id);
-    if (!rows) {
-      return std::unexpected(std::move(rows.error()));
-    }
-    if (auto found = rows->Next(result.week_offset); !found) {
-      return std::unexpected(std::move(found.error()));
-    }
+  auto week_offset = QueryScalar<int32_t>(
+      connection, StatementId::kSelectDojangWeekOffset, world_id);
+  if (!week_offset) {
+    return std::unexpected(std::move(week_offset.error()));
   }
+  result.week_offset = week_offset->value_or(result.week_offset);
   const int32_t week = calendar_week + result.week_offset;
   if (auto status = connection.Transaction(
           [&] { return FinalizeDojangPlaces(connection, world_id, week - 1); });

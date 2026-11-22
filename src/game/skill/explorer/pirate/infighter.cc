@@ -262,18 +262,11 @@ LONEMS_SKILL_HANDLER(SkillId::kInfighterKnuckleBooster) {
 }
 
 // Its text: Weapon ATT +indiePad, Accuracy +indieAcc
-LONEMS_SKILL_HANDLER(SkillId::kInfighterDarkClarity) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndiePAD,
-                             data.indie_pad(), skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieACC,
-                             data.indie_acc(), skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kInfighterDarkClarity,
+                  {CharacterTemporaryStat::kIndiePAD,
+                   wz::SkillField::kIndiePad},
+                  {CharacterTemporaryStat::kIndieACC,
+                   wz::SkillField::kIndieAcc})
 
 // Its text: x% of max HP and MP every w seconds
 LONEMS_SKILL_EVENT(SkillId::kInfighterPerseverance, SkillEvent::kFieldTick) {

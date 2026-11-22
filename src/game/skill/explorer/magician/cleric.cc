@@ -341,12 +341,8 @@ LONEMS_ATTACK_GATE(SkillId::kClericHeal) {
   return TakeAttackPermit(user, request.skill_id, now, kHealAttackWindow);
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kClericInvincible) {
-  const stat::TemporaryStatEntry invincible = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kInvincible, skill.GetLevelData(level).x(), skill,
-      level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&invincible, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kClericInvincible,
+                  {CharacterTemporaryStat::kInvincible, wz::SkillField::kX})
 
 // GetBlessSkill 0xD04EB0 reads the Bless level data at n
 LONEMS_SKILL_HANDLER(SkillId::kClericBless) {

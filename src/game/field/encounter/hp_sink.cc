@@ -10,6 +10,7 @@
 #include "game/field/object_slots.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
+#include "util/find.h"
 #include "util/log.h"
 
 namespace lonems::game::field {
@@ -139,8 +140,7 @@ bool HpSink::Sync(EncounterContext& context, const uint32_t attacker) {
       !view || view->hp == target) {
     return true;
   }
-  const bool rewards =
-      live_stage_ + 1 == stage_count_ && last_stage_rewards_;
+  const bool rewards = live_stage_ + 1 == stage_count_ && last_stage_rewards_;
   if (!context.SetMobHp(field_id_, *stage_mob, target, attacker, rewards)) {
     util::LogWarn("[Instance {}] HP sink: HP sync of {} not queued, retried",
                   context.instance_id(), *stage_mob);
@@ -211,16 +211,12 @@ int64_t HpSink::StageTarget(const int64_t parts_remaining) const {
 
 const HpSinkPart* HpSink::FindPartByTemplate(const int32_t template_id) const {
   const std::span<const HpSinkPart> list = parts();
-  const auto found =
-      std::ranges::find(list, template_id, &HpSinkPart::template_id);
-  return found == list.end() ? nullptr : &*found;
+  return util::FindPtr(list, template_id, &HpSinkPart::template_id);
 }
 
 HpSinkPart* HpSink::FindPartByTemplate(const int32_t template_id) {
   const std::span<HpSinkPart> list = std::span(parts_).first(part_count_);
-  const auto found =
-      std::ranges::find(list, template_id, &HpSinkPart::template_id);
-  return found == list.end() ? nullptr : &*found;
+  return util::FindPtr(list, template_id, &HpSinkPart::template_id);
 }
 
 const HpSinkPart* HpSink::FindPartByMob(const ObjectId mob_id) const {
@@ -228,8 +224,7 @@ const HpSinkPart* HpSink::FindPartByMob(const ObjectId mob_id) const {
     return nullptr;
   }
   const std::span<const HpSinkPart> list = parts();
-  const auto found = std::ranges::find(list, mob_id, &HpSinkPart::mob_id);
-  return found == list.end() ? nullptr : &*found;
+  return util::FindPtr(list, mob_id, &HpSinkPart::mob_id);
 }
 
 HpSinkPart* HpSink::FindPartByMob(const ObjectId mob_id) {
@@ -237,8 +232,7 @@ HpSinkPart* HpSink::FindPartByMob(const ObjectId mob_id) {
     return nullptr;
   }
   const std::span<HpSinkPart> list = std::span(parts_).first(part_count_);
-  const auto found = std::ranges::find(list, mob_id, &HpSinkPart::mob_id);
-  return found == list.end() ? nullptr : &*found;
+  return util::FindPtr(list, mob_id, &HpSinkPart::mob_id);
 }
 
 std::optional<size_t> HpSink::FindStageIndex(const int32_t template_id) const {
@@ -250,4 +244,4 @@ std::optional<size_t> HpSink::FindStageIndex(const int32_t template_id) const {
   return std::nullopt;
 }
 
-}
+}  // namespace lonems::game::field

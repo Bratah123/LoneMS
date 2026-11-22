@@ -910,15 +910,6 @@ bool IsBranchOrBeginner(const int32_t job, const Job branch,
   return job::IsJobBranch(job, branch) || IsJob(job, beginner);
 }
 
-bool IsCannonShooterJob(const int32_t job) {
-  return job::IsJobLine(job, Job::kCannonShooter2) ||
-         IsJob(job, Job::kCannonShooter);
-}
-
-bool IsJettJob(const int32_t job) {
-  return job::IsJobLine(job, Job::kJett2) || IsJob(job, Job::kJett);
-}
-
 // get_novice_skill_point 0xC77820: jobs whose beginner skills cost nothing
 bool HasNoNoviceSkillPoint(const int32_t job) {
   return IsBranchOrBeginner(job, Job::kMercedes, Job::kMercedesJr) ||
@@ -1317,13 +1308,13 @@ bool CheckSkillRoot(const int32_t job, const int32_t skill_id) {
     return true;
   }
   if (root == JobId(Job::kCannonShooter)) {
-    return IsCannonShooterJob(job);
+    return job::IsCannonShooterJob(job);
   }
   if (root == JobId(Job::kZeroJr)) {
     return job::IsZeroJob(job);
   }
   if (root == JobId(Job::kJett)) {
-    return IsJettJob(job);
+    return job::IsJettJob(job);
   }
   if (root == JobId(Job::kHayatoJr)) {
     return IsBranchOrBeginner(job, Job::kHayato, Job::kHayatoJr);
@@ -1331,7 +1322,7 @@ bool CheckSkillRoot(const int32_t job, const int32_t skill_id) {
   if (root == JobId(Job::kKannaJr)) {
     return IsBranchOrBeginner(job, Job::kKanna, Job::kKannaJr);
   }
-  if (IsCannonShooterJob(job) && root == JobId(Job::kPirate)) {
+  if (job::IsCannonShooterJob(job) && root == JobId(Job::kPirate)) {
     return false;
   }
   if (root % 100 != 0) {
@@ -2034,12 +2025,9 @@ bool IsEquippedCorrectWeaponForSkill(const character::CharacterData& character,
 
 item::WeaponType GetWornWeaponType(const character::CharacterData& character,
                                    const item::BodyPart part) {
-  const inventory::InventoryItem* worn =
-      character.inventory(inventory::InventoryType::kEquip)
-          .Find(static_cast<int16_t>(-std::to_underlying(part)));
-  return worn == nullptr
-             ? item::WeaponType::kNone
-             : character::GetWeaponType(item::Base(worn->item).item_id);
+  const item::ItemSlot* worn = character.GetEquippedItem(part, false);
+  return worn == nullptr ? item::WeaponType::kNone
+                         : character::GetWeaponType(item::Base(*worn).item_id);
 }
 
 bool CanReceivePartySkill(const int32_t skill_id, const int32_t member_job) {

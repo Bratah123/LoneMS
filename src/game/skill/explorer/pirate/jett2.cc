@@ -11,17 +11,10 @@
 namespace lonems::game::skill {
 
 // Its strX / dexX are passive (psd 1), the indie stats are the buff
-LONEMS_SKILL_HANDLER(SkillId::kJett2BountyChaser) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kIndieCr,
-                             data.indie_cr(), skill, level, now),
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kIndieDamR,
-                             data.indie_dam_r(), skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kJett2BountyChaser,
+                  {stat::CharacterTemporaryStat::kIndieCr,
+                   wz::SkillField::kIndieCr},
+                  {stat::CharacterTemporaryStat::kIndieDamR,
+                   wz::SkillField::kIndieDamR})
 
 }  // namespace lonems::game::skill

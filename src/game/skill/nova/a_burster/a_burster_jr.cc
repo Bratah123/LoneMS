@@ -44,12 +44,8 @@ LONEMS_SKILL_USE_GATE(SkillId::kABursterJrDressUp) {
 }
 
 // Its text is Echo of Hero's: MaxLevelBuff n is the attack percent
-LONEMS_SKILL_HANDLER(SkillId::kABursterJrExclusiveSpell) {
-  const stat::TemporaryStatEntry entry = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kMaxLevelBuff, skill.GetLevelData(level).x(),
-      skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&entry, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kABursterJrExclusiveSpell,
+                  {CharacterTemporaryStat::kMaxLevelBuff, wz::SkillField::kX})
 
 LONEMS_SKILL_HANDLER(SkillId::kABursterJrTermsAndConditions) {
   ApplyTermsAndConditions(user, skill, level);

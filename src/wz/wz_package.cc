@@ -388,7 +388,7 @@ class Baker {
       throw std::runtime_error(std::format("{} at byte {} of {}", why,
                                            cursor - xml.data(), path.string()));
     };
-    auto skip_past = [&](std::string_view terminator) {
+    const auto skip_past = [&](std::string_view terminator) {
       const std::string_view rest(cursor, end - cursor);
       const size_t found = rest.find(terminator);
       if (found == std::string_view::npos) {
@@ -592,7 +592,7 @@ class WzPackageLoader {
         reinterpret_cast<const WzRawNode*>(base + sizeof(header));
     const char* strings =
         base + sizeof(header) + size_t{header.node_count} * sizeof(WzRawNode);
-    auto valid_string = [&](uint64_t offset) {
+    const auto valid_string = [&](uint64_t offset) {
       if (offset + 4 > header.string_bytes) {
         return false;
       }
@@ -835,6 +835,20 @@ WzProperty::Iterator WzProperty::begin() const {
 
 WzProperty::Iterator WzProperty::end() const {
   return {package_, valid() ? raw().first_child + child_count() : 0};
+}
+
+bool WzProperty::ListsInt(const int32_t value) const {
+  // NOLINTNEXTLINE(readability-use-anyofallof) WzProperty is no std range
+  for (const WzProperty entry : *this) {
+    if (entry.GetInt(0) == value) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool WzProperty::ListsIntOrEmpty(const int32_t value) const {
+  return begin() == end() || ListsInt(value);
 }
 
 }  // namespace lonems::wz

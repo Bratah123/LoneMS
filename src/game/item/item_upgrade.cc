@@ -32,12 +32,6 @@ using constants::ItemUpgradeResult;
 constexpr int32_t kEquipTab = 1;
 constexpr int16_t kMaxEquipStat = std::numeric_limits<int16_t>::max();
 
-[[nodiscard]] bool Roll(util::Rng& rng, const int32_t percent) {
-  return percent >= constants::kMaxSuccessPercent ||
-         (percent > 0 &&
-          rng.NextInt(1, constants::kMaxSuccessPercent) <= percent);
-}
-
 [[nodiscard]] int16_t AddEquipStat(const int16_t value, const int32_t amount) {
   return static_cast<int16_t>(
       std::clamp<int32_t>(value + amount, 0, kMaxEquipStat));
@@ -275,14 +269,7 @@ constexpr std::string_view kAbilityTimeLimitedKey = "abilityTimeLimited";
 
 [[nodiscard]] bool IsListedExItemEquip(const wz::ItemTemplate& flame,
                                        const int32_t equip_id) {
-  bool any = false;
-  for (const wz::WzProperty entry : flame.property()[kExItemReqKey]) {
-    any = true;
-    if (entry.GetInt(0) == equip_id) {
-      return true;
-    }
-  }
-  return !any;
+  return flame.property()[kExItemReqKey].ListsIntOrEmpty(equip_id);
 }
 
 void UseUpgradeSlot(ItemSlotEquipBase& equip) {
@@ -665,14 +652,7 @@ UpgradeRefusal CheckHyperModifyEquipItem(const wz::ItemTemplate& scroll,
 
 bool IsOnlyUpgradeItem(const int32_t scroll_id,
                        const wz::ItemTemplate& equip_item) {
-  bool any = false;
-  for (const wz::WzProperty entry : equip_item.info()[kOnlyUpgradeKey]) {
-    any = true;
-    if (entry.GetInt(0) == scroll_id) {
-      return true;
-    }
-  }
-  return !any;
+  return equip_item.info()[kOnlyUpgradeKey].ListsIntOrEmpty(scroll_id);
 }
 
 bool IsAbilityTimeLimitedItem(const UpgradeTarget& target) {
@@ -845,7 +825,8 @@ UpgradeOutcome UseUpgradeItem(const wz::ItemTemplate& scroll,
                      .consume_scroll = true,
                      .equip = equip};
   ItemSlotEquipBase& item = out.equip.item;
-  if (Roll(rng, std::min(rate, constants::kMaxSuccessPercent))) {
+  if (rng.RollIfUncertain(std::min(rate, constants::kMaxSuccessPercent),
+                          constants::kMaxSuccessPercent)) {
     if (innocence && scroll.reset_ruc() != 0) {
       item.ruc = static_cast<uint8_t>(
           std::max(0, FailedUpgradeSlots(equip, target.equip_item)));
@@ -864,11 +845,14 @@ UpgradeOutcome UseUpgradeItem(const wz::ItemTemplate& scroll,
     out.result = ItemUpgradeResult::kFail;
     out.consume_scroll = !equip.HasAttribute(kScrollBarrierAttribute);
     if (!target.indestructible && scroll.cursed() > 0 &&
-        Roll(rng, scroll.cursed()) && !equip.HasAttribute(kBarrierAttribute) &&
-        !Roll(rng, rates.item_cursed_protect_r)) {
+        rng.RollIfUncertain(scroll.cursed(), constants::kMaxSuccessPercent) &&
+        !equip.HasAttribute(kBarrierAttribute) &&
+        !rng.RollIfUncertain(rates.item_cursed_protect_r,
+                             constants::kMaxSuccessPercent)) {
       out.result = ItemUpgradeResult::kDestroyed;
     } else if (slot_using && !equip.HasAttribute(kRucBarrierAttribute) &&
-               !Roll(rng, rates.item_tuc_protect_r)) {
+               !rng.RollIfUncertain(rates.item_tuc_protect_r,
+                                    constants::kMaxSuccessPercent)) {
       item.ruc = static_cast<uint8_t>(std::max(0, item.ruc - 1));
     }
   }
@@ -890,14 +874,15 @@ UpgradeOutcome UseHyperUpgradeItem(const wz::ItemTemplate& scroll,
   UpgradeOutcome out{.result = ItemUpgradeResult::kSuccess,
                      .consume_scroll = true,
                      .equip = equip};
-  if (Roll(rng, rate)) {
+  if (rng.RollIfUncertain(rate, constants::kMaxSuccessPercent)) {
     const int32_t force = scroll.force_upgrade();
     out.equip.option.chuc =
         static_cast<uint8_t>(force != 0 ? force : out.equip.option.chuc + 1);
     return out;
   }
   out.result = !target.indestructible && scroll.cursed() > 0 &&
-                       Roll(rng, scroll.cursed())
+                       rng.RollIfUncertain(scroll.cursed(),
+                                           constants::kMaxSuccessPercent)
                    ? ItemUpgradeResult::kDestroyed
                    : ItemUpgradeResult::kFail;
   return out;
@@ -909,7 +894,7 @@ bool UseHammer(const wz::ItemTemplate* hammer, ItemSlotEquip& equip,
       hammer != nullptr && hammer->info_ints().Has(wz::ItemInfoInt::kSuccess)
           ? hammer->success()
           : constants::kMaxSuccessPercent;
-  if (!Roll(rng, rate)) {
+  if (!rng.RollIfUncertain(rate, constants::kMaxSuccessPercent)) {
     return false;
   }
   equip.item.ruc = static_cast<uint8_t>(std::min<int32_t>(

@@ -366,33 +366,4 @@ void DojangRankingService::Drain() {
   done.get_future().wait();
 }
 
-void DojangRankingServices::Add(asio::io_context& context,
-                                db::Database& database,
-                                const uint8_t world_id) {
-  services_.push_back(
-      std::make_unique<DojangRankingService>(context, database, world_id));
-}
-
-DojangRankingService* DojangRankingServices::Find(
-    const uint8_t world_id) const {
-  for (const auto& service : services_) {
-    if (service->world_id() == world_id) {
-      return service.get();
-    }
-  }
-  return nullptr;
-}
-
-void DojangRankingServices::Start() {
-  for (const auto& service : services_) {
-    service->Start();
-  }
-}
-
-void DojangRankingServices::Drain() {
-  for (const auto& service : services_) {
-    service->Drain();
-  }
-}
-
 }  // namespace lonems::world::dojang

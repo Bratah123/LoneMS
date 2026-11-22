@@ -205,23 +205,15 @@ LONEMS_SKILL_HANDLER(SkillId::kPriestHolySymbol) {
 
 // Its text: a non-boss target is stunned for time on a prop roll
 LONEMS_ATTACK_HANDLER(SkillId::kPriestShiningRay) {
-  const mob::MobTemporaryStatEntry stun{
-      .stat = mob::MobStatFlag::kStun,
-      .value = kMobStatusActive,
-      .reason = request.skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(skill.time())};
-  SetHitMobStatus(user, result, std::span(&stun, 1), skill.prop(), false);
+  StunHitMobs(user, result, request.skill_id, skill.prop(), skill.time());
 }
 
 // CheckPDamageMiss 0xD11130 misses every hit while n is set, never counting
 LONEMS_SKILL_HANDLER(SkillId::kPriestHolyMagicShell) {
   const wz::SkillLevelData data = skill.GetLevelData(level);
-  int32_t guards = data.x();
-  if (const stat::LearnedSkill extra = user.GetLearnedSkill(
-          SkillIdValue(SkillId::kBishopHolyMagicShellExtraGuard));
-      extra.learned()) {
-    guards += extra.data().x();
-  }
+  const int32_t guards =
+      data.x() + LearnedValue(user, SkillId::kBishopHolyMagicShellExtraGuard,
+                              &wz::SkillLevelData::x);
   stat::TemporaryStatEntry shell =
       MakeSkillTemporaryStat(CharacterTemporaryStat::kHolyMagicShell, guards,
                              skill, level, stat::TemporaryStatClock::now());

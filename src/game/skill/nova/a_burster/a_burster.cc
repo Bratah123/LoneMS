@@ -122,7 +122,8 @@ void SetStateValue(user::User& user, const size_t index, const int64_t value) {
   return std::clamp(chance, 0, util::kPercent32);
 }
 
-[[nodiscard]] bool Roll(const user::User& user, const int32_t chance) {
+[[nodiscard]] bool RollABursterChance(const user::User& user,
+                                      const int32_t chance) {
   const field::Field* field = user.field();
   return field != nullptr && RollSkillProp(*field, chance);
 }
@@ -149,7 +150,7 @@ void ApplyAffinityHeartIvDamage(user::User& user) {
   const stat::LearnedSkill heart =
       Learned(user, SkillId::kABurster4AffinityHeartIv);
   if (!heart.learned() || heart.entry == nullptr ||
-      !Roll(user, constants::kAffinityHeartIvDamageProp)) {
+      !RollABursterChance(user, constants::kAffinityHeartIvDamageProp)) {
     return;
   }
   const stat::TemporaryStatClock::time_point now =
@@ -173,7 +174,7 @@ void Recharge(user::User& user) {
 void FailRecharge(user::User& user, const int32_t skill_id) {
   if (const stat::LearnedSkill heart =
           Learned(user, SkillId::kABurster4AffinityHeartIv);
-      heart.learned() && Roll(user, heart.data().x())) {
+      heart.learned() && RollABursterChance(user, heart.data().x())) {
     Recharge(user);
     return;
   }
@@ -210,7 +211,7 @@ void CountRechargeKills(user::User& user, const combat::AttackResult& result) {
     roll = true;
   }
   SetStateValue(user, kRechargeKillsSlot, count);
-  if (roll && Roll(user, data.y())) {
+  if (roll && RollABursterChance(user, data.y())) {
     Recharge(user);
   }
 }
@@ -236,7 +237,7 @@ void RollSoulRecharge(user::User& user, const int32_t skill_id) {
   if (rate <= 0) {
     return;
   }
-  if (Roll(user, RechargeChance(user, original, rate))) {
+  if (RollABursterChance(user, RechargeChance(user, original, rate))) {
     Recharge(user);
     return;
   }

@@ -25,6 +25,17 @@ class Rng {
     return static_cast<int32_t>(low + static_cast<int64_t>(Next() % span));
   }
 
+  // Always draws, so a chance of 0 or of whole still moves the sequence
+  [[nodiscard]] bool Roll(const int64_t chance, const int32_t whole) {
+    return NextInt(1, whole) <= chance;
+  }
+
+  // Draws only for a chance in (0, whole), the other outcomes are certain
+  [[nodiscard]] bool RollIfUncertain(const int32_t chance,
+                                     const int32_t whole) {
+    return chance >= whole || (chance > 0 && NextInt(1, whole) <= chance);
+  }
+
  private:
   uint64_t state_;
 };

@@ -5,6 +5,7 @@
 #include <optional>
 #include <utility>
 
+#include "util/find.h"
 #include "util/numeric.h"
 #include "wz/game_data.h"
 #include "wz/wz_package.h"
@@ -58,10 +59,7 @@ PQuestInfo PQuestInfo::Load(const WzPackage& quest_wz) {
 const PQuestInfo& PQuestInfo::Get() { return GameData::Get().p_quest_info(); }
 
 const PQInfo* PQuestInfo::GetPartyQuestInfo(const int32_t quest_id) const {
-  const auto found =
-      std::ranges::lower_bound(infos_, quest_id, {}, &PQInfo::quest_id);
-  return found != infos_.end() && found->quest_id == quest_id ? &*found
-                                                              : nullptr;
+  return util::FindSorted(infos_, quest_id, &PQInfo::quest_id);
 }
 
 const PQInfo* PQuestInfo::GetPartyQuestInfoByButton(
@@ -69,9 +67,7 @@ const PQInfo* PQuestInfo::GetPartyQuestInfoByButton(
   if (button_code == kNoPartyQuestButton) {
     return nullptr;
   }
-  const auto found =
-      std::ranges::find(infos_, button_code, &PQInfo::button_code);
-  return found != infos_.end() ? &*found : nullptr;
+  return util::FindPtr(infos_, button_code, &PQInfo::button_code);
 }
 
 }  // namespace lonems::wz

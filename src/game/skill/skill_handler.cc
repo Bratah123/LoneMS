@@ -14,6 +14,7 @@
 #include "game/field/field.h"
 #include "game/field/pool/affected_area_pool.h"
 #include "game/skill/area_dot_request.h"
+#include "game/skill/skill.h"
 #include "game/stat/basic_stat.h"
 #include "user/user.h"
 #include "util/log.h"
@@ -124,6 +125,33 @@ void HoldUntilToggledOff(stat::TemporaryStatEntry& entry,
                          const stat::TemporaryStatClock::time_point now) {
   entry.duration_ms = constants::kToggleTermMs;
   entry.expire = now + std::chrono::milliseconds(constants::kToggleTermMs);
+}
+
+int32_t SkillStat::Value(const wz::SkillLevelData& data,
+                         const int32_t level) const {
+  switch (source) {
+    case Source::kField:
+      return data.Get(field);
+    case Source::kConstant:
+      return constant;
+    case Source::kLevel:
+      return level;
+  }
+  return 0;
+}
+
+void SetSkillStats(user::User& user, const wz::SkillEntry& skill,
+                   const int32_t level, const std::span<const SkillStat> rows) {
+  const wz::SkillLevelData data = skill.GetLevelData(level);
+  const stat::TemporaryStatClock::time_point now =
+      stat::TemporaryStatClock::now();
+  std::array<stat::TemporaryStatEntry, kMaxSkillStats> entries{};
+  const size_t count = std::min(rows.size(), kMaxSkillStats);
+  for (size_t index = 0; index < count; ++index) {
+    entries[index] = MakeSkillTemporaryStat(
+        rows[index].stat, rows[index].Value(data, level), skill, level, now);
+  }
+  user.SetTemporaryStat(std::span(entries).first(count));
 }
 
 wz::SkillLevelData GetLearnedData(const user::User& user, const SkillId id) {

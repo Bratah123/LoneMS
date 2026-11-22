@@ -1,6 +1,5 @@
 #include <array>
 #include <chrono>
-#include <span>
 
 #include "game/combat/attack_handler.h"
 #include "game/constants/skill/skill_constants.h"
@@ -31,13 +30,9 @@ LONEMS_ATTACK_HANDLER(SkillId::kStriker4Typhoon) {
 }
 
 // get_shadow_parter_skillid 0xD0758A copies each line at n percent
-LONEMS_SKILL_HANDLER(SkillId::kStriker4ArcCharger) {
-  const stat::TemporaryStatEntry partner =
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kShadowPartner,
-                             skill.GetLevelData(level).x(), skill, level,
-                             stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&partner, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kStriker4ArcCharger,
+                  {stat::CharacterTemporaryStat::kShadowPartner,
+                   wz::SkillField::kX})
 
 LONEMS_SKILL_HANDLER(SkillId::kStriker4SpeedInfusion) {
   ApplySpeedInfusion(user, skill, level);
@@ -49,17 +44,12 @@ LONEMS_SKILL_HANDLER(SkillId::kStriker4GloryOfTheGuardians) {
 
 // Its text: Gale's cooldown and stack need removed, x ignore DEF per stack
 LONEMS_SKILL_HANDLER(SkillId::kStriker4PrimalBolt) {
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(
-          stat::CharacterTemporaryStat::kStrikerHyperElectric,
-          constants::kPrimalBoltActive, skill, level, now),
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kIndieDamR,
-                             skill.GetLevelData(level).indie_dam_r(), skill,
-                             level, now),
-  };
-  user.SetTemporaryStat(entries);
+  static constexpr std::array<SkillStat, 2> kRows = {{
+      {stat::CharacterTemporaryStat::kStrikerHyperElectric,
+       constants::kPrimalBoltActive},
+      {stat::CharacterTemporaryStat::kIndieDamR, wz::SkillField::kIndieDamR},
+  }};
+  SetSkillStats(user, skill, level, kRows);
   const std::chrono::steady_clock::time_point cast =
       std::chrono::steady_clock::now();
   for (const SkillId spend : kLightningSpendSkills) {

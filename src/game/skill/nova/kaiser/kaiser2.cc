@@ -51,18 +51,10 @@ void CastFlyingSwords(user::User& user, const wz::SkillEntry& skill,
 }  // namespace
 
 // Skill.wz x and indiePad: the Booster steps and the attack it adds
-LONEMS_SKILL_HANDLER(SkillId::kKaiser2BlazeOn) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kBooster, data.x(), skill,
-                             level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndiePAD,
-                             data.indie_pad(), skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kKaiser2BlazeOn,
+                  {CharacterTemporaryStat::kBooster, wz::SkillField::kX},
+                  {CharacterTemporaryStat::kIndiePAD,
+                   wz::SkillField::kIndiePad})
 
 LONEMS_SKILL_HANDLER(SkillId::kKaiser2TempestBlades) {
   CastFlyingSwords(user, skill, level);

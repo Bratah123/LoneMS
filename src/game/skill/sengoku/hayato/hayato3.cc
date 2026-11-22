@@ -4,6 +4,7 @@
 
 #include "game/combat/combat.h"
 #include "game/field/field.h"
+#include "game/job/job.h"
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/sengoku/hayato/hayato.h"
 #include "game/skill/skill.h"
@@ -29,7 +30,7 @@ LONEMS_SKILL_EVENT(SkillId::kHayato3WillowDodge, SkillEvent::kMobHitMissed) {
   const field::Field* field = user.field();
   if (level <= 0 || field == nullptr || user.dead() ||
       event.mob_hit_missed.damage != kEvadedHitDamage ||
-      !IsHayatoJob(user.character_data().character_stat().job)) {
+      !job::IsHayatoJob(user.character_data().character_stat().job)) {
     return;
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
@@ -63,7 +64,7 @@ LONEMS_SKILL_EVENT(SkillId::kHayato3WarriorHeart, SkillEvent::kAttackResolved) {
   const combat::AttackResult* result = event.attack_resolved.result;
   const field::Field* field = user.field();
   if (level <= 0 || result == nullptr || field == nullptr || user.dead() ||
-      !IsHayatoJob(user.character_data().character_stat().job) ||
+      !job::IsHayatoJob(user.character_data().character_stat().job) ||
       std::ranges::none_of(result->target_list(),
                            &combat::AttackTargetResult::critical)) {
     return;

@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "util/find.h"
 #include "util/log.h"
 #include "util/numeric.h"
 #include "wz/field_info.h"
@@ -177,7 +178,7 @@ const MonsterDefenseInfo& MonsterDefenseInfo::Get() {
 
 const MonsterDefense* MonsterDefenseInfo::Find(const int32_t field_id) const {
   const FieldEntry* entry =
-      FindSorted(fields_, field_id, &FieldEntry::field_id);
+      util::FindSorted(fields_, field_id, &FieldEntry::field_id);
   return entry != nullptr ? &schedules_[entry->schedule] : nullptr;
 }
 

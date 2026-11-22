@@ -193,6 +193,8 @@ enum class CashMoveOutcome : uint8_t {
 struct CharacterAccount {
   uint32_t character_id = 0;
   uint32_t account_id = 0;
+
+  LONEMS_COLUMNS(character_id, account_id)
 };
 
 [[nodiscard]] Result<std::optional<CharacterAccount>>

@@ -272,12 +272,8 @@ LONEMS_JOB_SKILL_GATE(JobScope::Predicate(&job::IsBeastTamerJob)) {
 }
 
 // Its text: Stat +x % for the caster and the party
-LONEMS_SKILL_HANDLER(SkillId::kBeastTamerJrMapleGuardian) {
-  const stat::TemporaryStatEntry entry = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kIndieStatR, skill.GetLevelData(level).x(), skill,
-      level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&entry, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kBeastTamerJrMapleGuardian,
+                  {CharacterTemporaryStat::kIndieStatR, wz::SkillField::kX})
 
 LONEMS_SKILL_HANDLER(SkillId::kBeastTamerJrBeastlyResolve) {
   CureMobDiseases(user);

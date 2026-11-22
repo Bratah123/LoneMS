@@ -83,6 +83,11 @@ class WzProperty {
     return (*this)[child_name].GetInt(fallback);
   }
 
+  // A list node such as req: one child's int is the value
+  [[nodiscard]] bool ListsInt(int32_t value) const;
+  // ListsInt, or a list with no children, which allows any value
+  [[nodiscard]] bool ListsIntOrEmpty(int32_t value) const;
+
   class Iterator {
    public:
     Iterator(const WzPackage* package, uint32_t index)

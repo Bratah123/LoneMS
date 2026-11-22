@@ -34,21 +34,14 @@ Status QueryAll(Connection& connection, const StatementId id,
 struct GuildMembership {
   uint32_t guild_id = 0;
   uint8_t grade = 0;
+
+  LONEMS_COLUMNS(guild_id, grade)
 };
 
 Result<std::optional<GuildMembership>> FindMembership(
     Connection& connection, const uint32_t character_id) {
-  auto rows = connection.statement(StatementId::kSelectGuildMembership)
-                  .Query(character_id);
-  if (!rows) {
-    return std::unexpected(std::move(rows.error()));
-  }
-  GuildMembership membership;
-  auto found = rows->Next(membership.guild_id, membership.grade);
-  if (!found) {
-    return std::unexpected(std::move(found.error()));
-  }
-  return *found ? std::optional(membership) : std::nullopt;
+  return QueryOne<GuildMembership>(
+      connection, StatementId::kSelectGuildMembership, character_id);
 }
 
 auto GuildParams(const uint8_t& world_id, const GuildRow& guild) {
@@ -62,17 +55,9 @@ auto AllianceParams(const uint8_t& world_id, const AllianceRow& alliance) {
 Result<std::optional<uint32_t>> FindAllianceMaxMemberNum(
     Connection& connection, const uint8_t world_id,
     const uint32_t alliance_id) {
-  auto rows = connection.statement(StatementId::kSelectAllianceMaxMemberNum)
-                  .Query(world_id, alliance_id);
-  if (!rows) {
-    return std::unexpected(std::move(rows.error()));
-  }
-  uint32_t max_member_num = 0;
-  auto found = rows->Next(max_member_num);
-  if (!found) {
-    return std::unexpected(std::move(found.error()));
-  }
-  return *found ? std::optional(max_member_num) : std::nullopt;
+  return QueryScalar<uint32_t>(connection,
+                               StatementId::kSelectAllianceMaxMemberNum,
+                               world_id, alliance_id);
 }
 
 struct GuildPaidState {
@@ -81,22 +66,14 @@ struct GuildPaidState {
   uint8_t mark_bg_color = 0;
   uint16_t mark = 0;
   uint8_t mark_color = 0;
+
+  LONEMS_COLUMNS(max_member_num, mark_bg, mark_bg_color, mark, mark_color)
 };
 
 Result<std::optional<GuildPaidState>> FindGuildPaidState(
     Connection& connection, const uint8_t world_id, const uint32_t guild_id) {
-  auto rows = connection.statement(StatementId::kSelectGuildPaidState)
-                  .Query(world_id, guild_id);
-  if (!rows) {
-    return std::unexpected(std::move(rows.error()));
-  }
-  GuildPaidState state;
-  auto found = rows->Next(state.max_member_num, state.mark_bg,
-                          state.mark_bg_color, state.mark, state.mark_color);
-  if (!found) {
-    return std::unexpected(std::move(found.error()));
-  }
-  return *found ? std::optional(state) : std::nullopt;
+  return QueryOne<GuildPaidState>(
+      connection, StatementId::kSelectGuildPaidState, world_id, guild_id);
 }
 
 bool IsPaidChangeStored(const GuildPaidState& stored,

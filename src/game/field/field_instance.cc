@@ -168,44 +168,6 @@ std::string_view FieldInstanceEndReasonName(
   return "unknown";
 }
 
-void FieldInstanceOwner::OnEncounterEnd(
-    [[maybe_unused]] FieldInstance& instance,
-    [[maybe_unused]] const EncounterResult result) {}
-
-void FieldInstanceOwner::OnDefenseEnd(
-    [[maybe_unused]] FieldInstance& instance,
-    [[maybe_unused]] const InstanceDefenseEnded& defense) {}
-
-void FieldInstanceOwner::OnStageEnter([[maybe_unused]] FieldInstance& instance,
-                                      [[maybe_unused]] user::User& user,
-                                      [[maybe_unused]] const int32_t stage) {}
-
-void FieldInstanceOwner::OnStageClear([[maybe_unused]] FieldInstance& instance,
-                                      [[maybe_unused]] const int32_t stage) {}
-
-void FieldInstanceOwner::OnReactorHit(
-    [[maybe_unused]] FieldInstance& instance,
-    [[maybe_unused]] const InstanceReactorChanged& reactor) {}
-
-void FieldInstanceOwner::OnReactorDestroy(
-    [[maybe_unused]] FieldInstance& instance,
-    [[maybe_unused]] const InstanceReactorChanged& reactor) {}
-
-void FieldInstanceOwner::OnSignal(
-    [[maybe_unused]] FieldInstance& instance,
-    [[maybe_unused]] const PartyQuestSignal& signal) {}
-
-void FieldInstanceOwner::OnFail(
-    [[maybe_unused]] FieldInstance& instance,
-    [[maybe_unused]] const std::string_view reason) {}
-
-std::optional<std::string> FieldInstanceOwner::ExitCheck(
-    [[maybe_unused]] FieldInstance& instance,
-    [[maybe_unused]] const int32_t stage,
-    [[maybe_unused]] const uint32_t character_id) {
-  return std::nullopt;
-}
-
 void FieldInstanceOwner::OnLivesGone(FieldInstance& instance) {
   instance.Finish(FieldInstanceEndReason::kFinished);
 }

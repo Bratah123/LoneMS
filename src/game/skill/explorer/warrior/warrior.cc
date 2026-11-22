@@ -8,9 +8,11 @@
 #include <tuple>
 
 #include "game/character/character_stat.h"
+#include "game/combat/combat.h"
 #include "game/field/field.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
+#include "game/skill/explorer/explorer.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
@@ -56,7 +58,7 @@ void CrashTargetMobs(const user::User& user, const wz::SkillEntry& skill,
         !IsInPartySkillRange(data, {.x = caster.x, .y = caster.y},
                              (caster.move_action & 1) != 0,
                              {.x = mob->x(), .y = mob->y()}) ||
-        field->rng()->NextInt(0, util::kPercent32 - 1) >= data.prop()) {
+        !RollSkillProp(*field, data.prop())) {
       continue;
     }
     std::ignore =
@@ -83,14 +85,29 @@ mob::MobStatFlags GetMobBuffStats(const mob::Mob& mob) {
   return flags;
 }
 
-// The x% hit reduction near the attacker is passive, CUserLocal::SetDamaged
-LONEMS_SKILL_HANDLER(SkillId::kSwordmanIronBody) {
-  const stat::TemporaryStatEntry pdd =
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kIndiePDD,
-                             skill.GetLevelData(level).indie_pdd(), skill,
-                             level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&pdd, 1));
+mob::BurnedInfo MakeDotBurn(const user::User& user,
+                            const wz::SkillLevelData& data,
+                            const int32_t skill_id,
+                            const combat::AttackTargetResult& target,
+                            const std::chrono::steady_clock::time_point now) {
+  const int32_t interval =
+      std::max(data.dot_interval(), 1) * util::kMillisPerSecond32;
+  const int32_t duration = data.dot_time() * util::kMillisPerSecond32;
+  const int64_t mean = target.damage / std::max(data.attack_count(), 1);
+  return mob::BurnedInfo{.character_id = user.character_id(),
+                         .skill_id = skill_id,
+                         .damage = util::ClampToInt32(std::max<int64_t>(
+                             mean * data.dot() / util::kPercent32, 1)),
+                         .interval = interval,
+                         .end = now + std::chrono::milliseconds(duration),
+                         .dot_animation = interval + duration,
+                         .dot_count = duration / interval};
 }
+
+// The x% hit reduction near the attacker is passive, CUserLocal::SetDamaged
+LONEMS_SKILL_BUFF(SkillId::kSwordmanIronBody,
+                  {stat::CharacterTemporaryStat::kIndiePDD,
+                   wz::SkillField::kIndiePdd})
 
 LONEMS_SKILL_HANDLER(SkillId::kHeroMagicCrash) {
   CrashTargetMobs(user, skill, level, request);

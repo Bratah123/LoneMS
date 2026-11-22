@@ -26,12 +26,8 @@ void ApplyKnightsWatch(user::User& user, const wz::SkillEntry& skill,
 }  // namespace
 
 // Regen n is the HP User::HealRegen heals every kRegenHealInterval
-LONEMS_SKILL_HANDLER(SkillId::kMichael0Recovery) {
-  const stat::TemporaryStatEntry regen = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kRegen, skill.GetLevelData(level).x(), skill,
-      level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&regen, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kMichael0Recovery,
+                  {CharacterTemporaryStat::kRegen, wz::SkillField::kX})
 
 LONEMS_SKILL_HANDLER(SkillId::kMichael0KnightWatch) {
   ApplyKnightsWatch(user, skill, level);
@@ -42,11 +38,7 @@ LONEMS_SKILL_HANDLER(SkillId::kCommonKnightWatch) {
 }
 
 // get_modifed_level 0xD059C0 adds 40 levels for r 50001075, n is the attack %
-LONEMS_SKILL_HANDLER(SkillId::kMichael0EmpressPrayer) {
-  const stat::TemporaryStatEntry entry = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kMaxLevelBuff, skill.GetLevelData(level).x(),
-      skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&entry, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kMichael0EmpressPrayer,
+                  {CharacterTemporaryStat::kMaxLevelBuff, wz::SkillField::kX})
 
 }  // namespace lonems::game::skill

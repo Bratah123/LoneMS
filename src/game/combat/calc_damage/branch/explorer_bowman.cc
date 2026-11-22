@@ -12,23 +12,13 @@
 
 namespace lonems::game::combat {
 
-using job::Job;
-using job::JobId;
 using skill::SkillId;
 using Cts = stat::CharacterTemporaryStat;
 
 namespace {
 
-// dbl_1AC7C30, the percent divisor of every rate the branches apply
-constexpr double kPercent = 100.0;
-
 // dbl_1AC7890, which rounds the distance rates
 constexpr double kRoundHalf = 0.5;
-
-bool IsCrossbowJob(const int32_t job) {
-  return job == JobId(Job::kCrossbowman) || job == JobId(Job::kSniper) ||
-         job == JobId(Job::kCrossbowMaster);
-}
 
 // (int)(value * distance / range + 0.5), the distance rates of the Marksman
 int32_t DistanceRate(const int32_t value, const int32_t distance,
@@ -43,7 +33,7 @@ int32_t DistanceRate(const int32_t value, const int32_t distance,
 
 // Rangefinder: damage past x, critical rate inside it
 LONEMS_DAMAGE_BRANCH_JOB(DamageBranchStep::kPCriticalPassive, 0xD2FEDF,
-                         JobScope::Predicate(&IsCrossbowJob)) {
+                         JobScope::Predicate(&job::IsCrossbowJob)) {
   const int32_t distance = context.attack_distance;
   if (distance < 0) {
     return;
@@ -76,7 +66,7 @@ LONEMS_DAMAGE_BRANCH_JOB(DamageBranchStep::kPCriticalPassive, 0xD2FEDF,
 
 // Vital Hunter: more ignored defense the farther the mob
 LONEMS_DAMAGE_BRANCH_JOB(DamageBranchStep::kPCriticalPassive, 0xD300B4,
-                         JobScope::Predicate(&IsCrossbowJob)) {
+                         JobScope::Predicate(&job::IsCrossbowJob)) {
   const int32_t distance = context.attack_distance;
   if (distance < 0) {
     return;
@@ -125,10 +115,11 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPBeforeDefense, 0xD31FEA) {
   }
   const wz::SkillLevelData data =
       context.SkillData(SkillId::kBowMasterArmorBreak);
-  context.defense = static_cast<double>(data.z()) / kPercent * context.defense;
-  context.damage = context.damage / kPercent *
+  context.defense =
+      static_cast<double>(data.z()) / util::kPercentDouble * context.defense;
+  context.damage = context.damage / util::kPercentDouble *
                        static_cast<double>(context.mob.pdr) *
-                       static_cast<double>(data.x()) / kPercent +
+                       static_cast<double>(data.x()) / util::kPercentDouble +
                    context.damage;
 }
 
@@ -139,7 +130,7 @@ LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPSkillDamageChain, 0xD32490,
   if (split.learned()) {
     context.skill_damage = util::TruncateToInt32(
         static_cast<double>(split.data().x()) *
-        static_cast<double>(context.skill_damage) / kPercent);
+        static_cast<double>(context.skill_damage) / util::kPercentDouble);
   }
 }
 
@@ -148,12 +139,12 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPBeforeInstantDeath, 0xD3307D) {
   if (context.distance_damage_r > 0) {
     context.damage =
         context.damage + static_cast<double>(context.distance_damage_r) *
-                             context.damage / kPercent;
+                             context.damage / util::kPercentDouble;
   }
 }
 
 LONEMS_DAMAGE_BRANCH_JOB(DamageBranchStep::kPBeforeInstantDeath, 0xD3310B,
-                         JobScope::Predicate(&IsCrossbowJob)) {
+                         JobScope::Predicate(&job::IsCrossbowJob)) {
   if (!context.attack.alone) {
     return;
   }
@@ -162,7 +153,7 @@ LONEMS_DAMAGE_BRANCH_JOB(DamageBranchStep::kPBeforeInstantDeath, 0xD3310B,
   if (last_man.learned()) {
     context.damage =
         context.damage + static_cast<double>(last_man.data().dam_r()) *
-                             context.damage / kPercent;
+                             context.damage / util::kPercentDouble;
   }
 }
 

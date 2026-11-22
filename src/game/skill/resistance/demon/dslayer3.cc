@@ -73,12 +73,7 @@ LONEMS_SKILL_EVENT(SkillId::kDSlayer3MaxFury, SkillEvent::kFieldTick) {
 
 // Its text: a chance to stun. Not used on bosses
 LONEMS_ATTACK_HANDLER(SkillId::kDSlayer3VortexOfDoom) {
-  const mob::MobTemporaryStatEntry stun{
-      .stat = mob::MobStatFlag::kStun,
-      .value = kSkillMobStatusActive,
-      .reason = request.skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(skill.time())};
-  SetHitMobStatus(user, result, std::span(&stun, 1), skill.prop(), false);
+  StunHitMobs(user, result, request.skill_id, skill.prop(), skill.time());
 }
 
 // Its text: recovers up to x% of HP. OnEffect 0x1467A25 draws the amount
@@ -105,20 +100,10 @@ LONEMS_ATTACK_HANDLER(SkillId::kDSlayer3RavenStorm) {
 }
 
 // Skill.wz x, y and z: DEF percent, ASR and TER
-LONEMS_SKILL_HANDLER(SkillId::kDSlayer3BlackHeartedStrength) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kDDR, data.x(), skill,
-                             level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kAsrR, data.y(), skill,
-                             level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kTerR, data.z(), skill,
-                             level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kDSlayer3BlackHeartedStrength,
+                  {CharacterTemporaryStat::kDDR, wz::SkillField::kX},
+                  {CharacterTemporaryStat::kAsrR, wz::SkillField::kY},
+                  {CharacterTemporaryStat::kTerR, wz::SkillField::kZ})
 
 // ShowAffectedSkill 0xAD35A2 draws the burn of reason 31111005
 LONEMS_ATTACK_HANDLER(SkillId::kDSlayer3CarrionBreath) {

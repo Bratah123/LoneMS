@@ -1,6 +1,7 @@
 --!strict
 -- The Mihile story 20770-20805, from Ereve to Perion and Henesys
 local mihile = require("lib/mihile")
+local questTalk = require("lib/quest_talk")
 
 local story = {}
 
@@ -90,23 +91,8 @@ local monsterPens = {
 
 local kRoomText = "Make some room in your inventory and talk to me again."
 
-type Dialog = { playerSpeaks: boolean? }
-
-type Side = {
-	pages: { string },
-	yes: { string }?,
-	no: string?,
-	player: boolean?,
-}
-
-type Talk = {
-	start: Side?,
-	finish: Side?,
-	waiting: string?,
-}
-
 -- Quest.wz Say pages of the story, as the quest window would show them
-local talk: { [number]: Talk } = {
+local talk: { [number]: questTalk.Talk } = {
 	[20770] = {
 		start = {
 			pages = {
@@ -778,78 +764,24 @@ local steps: { [number]: { Step } } = {
 	},
 }
 
-local function dialog(side: Side?): Dialog
-	return { playerSpeaks = if side ~= nil then side.player else nil }
-end
+local refusal: questTalk.Refusal = {
+	ask = function(quest: Quest): string
+		return `Will you take on #b#y{quest.id}##k?`
+	end,
+	startFailed = kRoomText,
+	completeFailed = kRoomText,
+}
 
--- A page with #L<n># choices is a menu, any other a Next page
-local function showPage(npc: Npc, text: string, options: Dialog)
-	if string.find(text, "#L", 1, true) ~= nil then
-		npc:askMenuText(text, options)
-	else
-		npc:sayNext(text, options)
-	end
-end
-
-local function closeWith(npc: Npc, side: Side?)
-	local lines = if side ~= nil then side.yes else nil
-	if lines == nil then
-		return
-	end
-	local options = dialog(side)
-	for index, line in lines do
-		if index < #lines then
-			npc:sayNext(line, options)
-		else
-			npc:sayOk(line, options)
-		end
-	end
-end
+local sideOptions: questTalk.SideOptions = { atNpc = true }
 
 local function offer(npc: Npc, quest: Quest): boolean
 	local entry = talk[quest.id]
-	local side = if entry ~= nil then entry.start else nil
-	local options = dialog(side)
-	if side == nil or #side.pages == 0 then
-		if not npc:askAccept(`Will you take on #b#y{quest.id}##k?`) then
-			return false
-		end
-	else
-		local pages = side.pages
-		for index = 1, #pages - 1 do
-			showPage(npc, pages[index], options)
-		end
-		if not npc:askAccept(pages[#pages], options) then
-			local no = side.no
-			if no ~= nil then
-				npc:sayOk(no, options)
-			end
-			return false
-		end
-	end
-	if not quest:start(npc.id) then
-		npc:sayOk(kRoomText)
-		return false
-	end
-	closeWith(npc, side)
-	return true
+	return questTalk.offer(npc, quest, if entry ~= nil then entry.start else nil, refusal, sideOptions)
 end
 
 local function finish(npc: Npc, quest: Quest): boolean
 	local entry = talk[quest.id]
-	local side = if entry ~= nil then entry.finish else nil
-	if side ~= nil then
-		local options = dialog(side)
-		for _, page in side.pages do
-			showPage(npc, page, options)
-		end
-	end
-	if not quest:complete(npc.id) then
-		npc:sayOk(kRoomText)
-		return false
-	end
-	closeWith(npc, side)
-	return true
+	return questTalk.complete(npc, quest, if entry ~= nil then entry.finish else nil, refusal, sideOptions)
 end
 
 -- A declined offer lets the later branches speak, yet the NPC's own talk stays out
@@ -943,7 +875,7 @@ end
 
 -- The Worn Tent (1106008) in a 913070410 copy: 20783 to 20785
 function story.wornTent(npc: Npc, user: User)
-	local thought: Dialog = { playerSpeaks = true }
+	local thought: questTalk.Dialog = { playerSpeaks = true }
 	if not mihile.isMihile(user) or user.instanceId == 0 or user.fieldId ~= story.field.boogieTent then
 		npc:sayOk("(A worn-out tent. Nobody has lived here for years.)", thought)
 		return
@@ -1011,9 +943,9 @@ function story.truthSoCruel(npc: Npc, user: User, quest: Quest): boolean
 	if side ~= nil then
 		local pages = side.pages
 		for index = 1, #pages - 1 do
-			showPage(npc, pages[index], {})
+			questTalk.sidePage(npc, pages[index])
 		end
-		npc:sayOk(pages[#pages])
+		questTalk.close(npc, pages[#pages])
 	end
 	if quest:start(story.npc.assailant) then
 		user:showNpc(story.npc.assailant, false)

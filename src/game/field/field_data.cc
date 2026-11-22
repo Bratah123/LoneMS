@@ -28,6 +28,9 @@
 #include "game/character/character_stat.h"
 #include "game/character/cosmetic/cosmetic.h"
 #include "game/character/new_character.h"
+#include "util/find.h"
+#include "util/numeric.h"
+#include "util/toml_reader.h"
 #include "wz/field_info.h"
 #include "wz/item_info.h"
 #include "wz/npc_info.h"
@@ -63,85 +66,7 @@ std::string Path(const std::filesystem::path& path) {
   return path.generic_string();
 }
 
-class FileLoader {
- public:
-  FileLoader(std::string path, std::vector<FieldDataLoadError>& errors,
-             std::vector<std::string>& warnings)
-      : path_(std::move(path)), errors_(errors), warnings_(warnings) {}
-
-  void Error(const toml::source_region& source, const std::string_view key,
-             std::string message) {
-    errors_.push_back({.path = path_,
-                       .line = static_cast<int32_t>(source.begin.line),
-                       .key = std::string(key),
-                       .message = std::move(message)});
-  }
-  void Error(const toml::node& node, const std::string_view key,
-             std::string message) {
-    Error(node.source(), key, std::move(message));
-  }
-
-  void Warn(const int32_t line, const std::string_view message) {
-    warnings_.push_back(std::format("{}:{}: {}", path_, line, message));
-  }
-
-  [[nodiscard]] size_t error_count() const { return errors_.size(); }
-  [[nodiscard]] const std::string& path() const { return path_; }
-
-  void CheckKeys(const toml::table& table,
-                 const std::span<const std::string_view> allowed,
-                 const std::string_view where) {
-    for (auto&& [key, node] : table) {
-      if (!std::ranges::contains(allowed, key.str())) {
-        std::string valid;
-        for (const std::string_view name : allowed) {
-          valid += valid.empty() ? "" : ", ";
-          valid += name;
-        }
-        Error(node, key.str(),
-              std::format("unknown key in {} (valid: {})", where, valid));
-      }
-    }
-  }
-
-  std::optional<int32_t> Int(const toml::table& table,
-                             const std::string_view key, const int64_t min,
-                             const int64_t max) {
-    const toml::node* node = table.get(key);
-    if (node == nullptr) {
-      return std::nullopt;
-    }
-    const std::optional<int64_t> value = node->value_exact<int64_t>();
-    if (!value) {
-      Error(*node, key, "must be an integer");
-      return std::nullopt;
-    }
-    if (*value < min || *value > max) {
-      Error(*node, key,
-            std::format("{} is out of range {}..{}", *value, min, max));
-      return std::nullopt;
-    }
-    return static_cast<int32_t>(*value);
-  }
-
-  std::optional<bool> Bool(const toml::table& table,
-                           const std::string_view key) {
-    const toml::node* node = table.get(key);
-    if (node == nullptr) {
-      return std::nullopt;
-    }
-    const std::optional<bool> value = node->value_exact<bool>();
-    if (!value) {
-      Error(*node, key, "must be true or false");
-    }
-    return value;
-  }
-
- private:
-  std::string path_;
-  std::vector<FieldDataLoadError>& errors_;
-  std::vector<std::string>& warnings_;
-};
+using FileLoader = util::TomlReader<FieldDataLoadError>;
 
 const toml::array* RequireTableArray(FileLoader& loader,
                                      const toml::table& root,
@@ -176,9 +101,12 @@ std::optional<FieldNpcPlacement> LoadNpc(
   FieldNpcPlacement npc;
   npc.line = static_cast<int32_t>(row.source().begin.line);
   npc.inline_table = row.is_inline();
-  const std::optional<int32_t> id = loader.Int(row, "id", 1, kInt32Max);
-  const std::optional<int32_t> x = loader.Int(row, "x", kInt16Min, kInt16Max);
-  const std::optional<int32_t> y = loader.Int(row, "y", kInt16Min, kInt16Max);
+  const std::optional<int32_t> id =
+      loader.Int<int32_t>(row, "id", 1, kInt32Max);
+  const std::optional<int32_t> x =
+      loader.Int<int32_t>(row, "x", kInt16Min, kInt16Max);
+  const std::optional<int32_t> y =
+      loader.Int<int32_t>(row, "y", kInt16Min, kInt16Max);
   if (!id || !x || !y) {
     std::string_view missing = "y";
     if (!id) {
@@ -194,10 +122,10 @@ std::optional<FieldNpcPlacement> LoadNpc(
   npc.y = *y;
   RequireNpc(loader, *row.get("id"), "id", npc.template_id);
   npc.flip = loader.Bool(row, "flip").value_or(false);
-  npc.rx0 = loader.Int(row, "rx0", kInt16Min, kInt16Max)
+  npc.rx0 = loader.Int<int32_t>(row, "rx0", kInt16Min, kInt16Max)
                 .value_or(std::max<int32_t>(npc.x - kDefaultNpcRange,
                                             static_cast<int32_t>(kInt16Min)));
-  npc.rx1 = loader.Int(row, "rx1", kInt16Min, kInt16Max)
+  npc.rx1 = loader.Int<int32_t>(row, "rx1", kInt16Min, kInt16Max)
                 .value_or(std::min<int32_t>(npc.x + kDefaultNpcRange,
                                             static_cast<int32_t>(kInt16Max)));
   if (npc.rx0 > npc.rx1) {
@@ -227,7 +155,8 @@ void LoadHiddenNpcs(FileLoader& loader, const wz::FieldTemplate& field_template,
   for (const toml::node& entry : *rows) {
     const toml::table& row = *entry.as_table();
     loader.CheckKeys(row, kHideNpcKeys, "a [[hide_npc]]");
-    const std::optional<int32_t> id = loader.Int(row, "id", 1, kInt32Max);
+    const std::optional<int32_t> id =
+        loader.Int<int32_t>(row, "id", 1, kInt32Max);
     if (!id) {
       loader.Error(row.source(), "id", "every [[hide_npc]] needs an id");
       continue;
@@ -312,13 +241,17 @@ std::optional<FieldImitatedNpc> LoadImitatedNpc(FileLoader& loader,
                                                 const toml::table& row) {
   const size_t errors = loader.error_count();
   loader.CheckKeys(row, kImitatedNpcKeys, "an [[imitated_npc]]");
-  const std::optional<int32_t> id = loader.Int(row, "id", 1, kInt32Max);
-  const std::optional<int32_t> gender =
-      loader.Int(row, "gender", static_cast<int64_t>(character::Gender::kMale),
-                 static_cast<int64_t>(character::Gender::kFemale));
-  const std::optional<int32_t> skin = loader.Int(row, "skin", 0, kUint8Max);
-  const std::optional<int32_t> face = loader.Int(row, "face", 1, kInt32Max);
-  const std::optional<int32_t> hair = loader.Int(row, "hair", 1, kInt32Max);
+  const std::optional<int32_t> id =
+      loader.Int<int32_t>(row, "id", 1, kInt32Max);
+  const std::optional<int32_t> gender = loader.Int<int32_t>(
+      row, "gender", std::to_underlying(character::Gender::kMale),
+      std::to_underlying(character::Gender::kFemale));
+  const std::optional<int32_t> skin =
+      loader.Int<int32_t>(row, "skin", 0, kUint8Max);
+  const std::optional<int32_t> face =
+      loader.Int<int32_t>(row, "face", 1, kInt32Max);
+  const std::optional<int32_t> hair =
+      loader.Int<int32_t>(row, "hair", 1, kInt32Max);
   const toml::node* name_node = row.get("name");
   if (!id || !gender || !skin || !face || !hair || name_node == nullptr) {
     loader.Error(row.source(), "id",
@@ -349,7 +282,7 @@ std::optional<FieldImitatedNpc> LoadImitatedNpc(FileLoader& loader,
   look.skin = static_cast<uint8_t>(*skin);
   look.face = *face;
   look.hair_equip[0] = *hair;
-  look.job = loader.Int(row, "job", 0, kInt16Max).value_or(0);
+  look.job = loader.Int<int32_t>(row, "job", 0, kInt16Max).value_or(0);
   RequireLook(loader, row, "skin", character::LookKind::kSkin, *skin);
   RequireLook(loader, row, "face", character::LookKind::kFace, *face);
   RequireLook(loader, row, "hair", character::LookKind::kHair, *hair);
@@ -430,12 +363,9 @@ std::optional<FieldData> LoadFieldFile(FileLoader& loader,
 }
 
 std::optional<int32_t> FieldIdFromFileName(const std::filesystem::path& file) {
-  const std::string stem = file.stem().string();
-  int32_t field_id = 0;
-  const auto [end, parsed] =
-      std::from_chars(stem.data(), stem.data() + stem.size(), field_id);
-  if (parsed != std::errc{} || end != stem.data() + stem.size() ||
-      field_id < 0) {
+  const std::optional<int32_t> field_id =
+      util::ParseInt32(file.stem().string());
+  if (!field_id || *field_id < 0) {
     return std::nullopt;
   }
   return field_id;
@@ -503,10 +433,7 @@ FieldDataInfo::FieldDataInfo(std::vector<FieldData> fields)
 }
 
 const FieldData* FieldDataInfo::GetField(const int32_t field_id) const {
-  const auto found =
-      std::ranges::lower_bound(fields_, field_id, {}, &FieldData::field_id);
-  return found != fields_.end() && found->field_id == field_id ? &*found
-                                                               : nullptr;
+  return util::FindSorted(fields_, field_id, &FieldData::field_id);
 }
 
 size_t FieldDataInfo::npc_count() const {
@@ -515,10 +442,6 @@ size_t FieldDataInfo::npc_count() const {
     count += field.npcs.size();
   }
   return count;
-}
-
-std::string FieldDataLoadError::ToString() const {
-  return std::format("{}:{}: {}: {}", path, line, key, message);
 }
 
 std::optional<FootholdPoint> GetFootholdUnderneath(
@@ -568,14 +491,7 @@ std::vector<wz::FieldLife> PlacedNpcs(const wz::FieldTemplate& field_template,
 }
 
 std::filesystem::path FieldDataRootFromEnvironment() {
-  if (const char* field = std::getenv("LONEMS_FIELD_DIR");
-      field != nullptr && *field != '\0') {
-    return field;
-  }
-  const char* data = std::getenv("LONEMS_DATA_DIR");
-  const std::filesystem::path root =
-      data != nullptr && *data != '\0' ? data : LONEMS_DATA_DIR;
-  return root / "field";
+  return util::DataPathFromEnvironment("LONEMS_FIELD_DIR", "field");
 }
 
 FieldDataLoadResult LoadFieldDataInfo(const std::filesystem::path& root) {
@@ -587,15 +503,8 @@ FieldDataLoadResult LoadFieldDataInfo(const std::filesystem::path& root) {
         Path(root)));
     return result;
   }
-  std::vector<std::filesystem::path> files;
-  for (const auto& entry : std::filesystem::directory_iterator(root, error)) {
-    if (entry.is_regular_file() && entry.path().extension() == ".toml") {
-      files.push_back(entry.path());
-    }
-  }
-  std::ranges::sort(files);
   std::vector<FieldData> fields;
-  for (const std::filesystem::path& file : files) {
+  for (const std::filesystem::path& file : util::TomlFilesIn(root)) {
     FileLoader loader(Path(file), result.errors, result.warnings);
     const std::optional<int32_t> field_id = FieldIdFromFileName(file);
     if (!field_id) {
@@ -613,8 +522,7 @@ FieldDataLoadResult LoadFieldDataInfo(const std::filesystem::path& root) {
     toml::parse_result parsed = toml::parse_file(Path(file));
     if (!parsed) {
       const toml::parse_error& parse_error = parsed.error();
-      loader.Error(parse_error.source(), "",
-                   std::string(parse_error.description()));
+      loader.Error(parse_error.source(), "", parse_error.description());
       continue;
     }
     if (std::optional<FieldData> data =

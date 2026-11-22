@@ -39,6 +39,6 @@ class MobBuffStageState {
 [[nodiscard]] MobBuffStageView ComputeMobBuffStage(
     const wz::MobTemplate& mob_template, int32_t kills, uint8_t hp_percent);
 
-}
+}  // namespace lonems::game::mob
 
 #endif

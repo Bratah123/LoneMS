@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "util/find.h"
 #include "util/log.h"
 #include "util/numeric.h"
 #include "wz/game_data.h"
@@ -232,9 +233,7 @@ bool CommerceTransfer::IsTarget(const int32_t item_id) const {
 
 const CommerceTransferItem* CommerceTransfer::FindItem(
     const int32_t item_id) const {
-  const auto found = std::ranges::lower_bound(items, item_id, {},
-                                              &CommerceTransferItem::item_id);
-  return found != items.end() && found->item_id == item_id ? &*found : nullptr;
+  return util::FindSorted(items, item_id, &CommerceTransferItem::item_id);
 }
 
 bool CommerceActionBar::HasSkill(const int32_t skill_id) const {
@@ -315,25 +314,17 @@ const CommerceVessel* CommerceInfo::FindVessel(const int32_t rank) const {
 }
 
 const CommerceGoods* CommerceInfo::FindGoods(const int32_t item_id) const {
-  const auto found =
-      std::ranges::lower_bound(goods_, item_id, {}, &CommerceGoods::item_id);
-  return found != goods_.end() && found->item_id == item_id ? &*found : nullptr;
+  return util::FindSorted(goods_, item_id, &CommerceGoods::item_id);
 }
 
 const CommerceShipGear* CommerceInfo::FindShipGear(
     const int32_t item_id) const {
-  const auto found = std::ranges::lower_bound(ship_gear_, item_id, {},
-                                              &CommerceShipGear::item_id);
-  return found != ship_gear_.end() && found->item_id == item_id ? &*found
-                                                                : nullptr;
+  return util::FindSorted(ship_gear_, item_id, &CommerceShipGear::item_id);
 }
 
 const CommerceActionBar* CommerceInfo::FindActionBar(
     const int32_t bar_id) const {
-  const auto found = std::ranges::lower_bound(action_bars_, bar_id, {},
-                                              &CommerceActionBar::bar_id);
-  return found != action_bars_.end() && found->bar_id == bar_id ? &*found
-                                                                : nullptr;
+  return util::FindSorted(action_bars_, bar_id, &CommerceActionBar::bar_id);
 }
 
 }  // namespace lonems::wz

@@ -74,18 +74,9 @@ LONEMS_SKILL_HANDLER(SkillId::kDual5EpicAdventure) {
 LONEMS_SKILL_HANDLER(SkillId::kDual5HeroWill) { CureMobDiseases(user); }
 
 // get_stance_skill_id 0xCDFA90 gives 434 this one. Stance n is prop
-LONEMS_SKILL_HANDLER(SkillId::kDual5Thorns) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kStance, data.prop(),
-                             skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kEPAD, data.epad(), skill,
-                             level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kDual5Thorns,
+                  {CharacterTemporaryStat::kStance, wz::SkillField::kProp},
+                  {CharacterTemporaryStat::kEPAD, wz::SkillField::kEpad})
 
 LONEMS_SKILL_EVENT(SkillId::kDual5ToxicVenom, SkillEvent::kAttackResolved) {
   ApplyToxicVenom(user, skill, level, event.attack_resolved);
@@ -159,25 +150,18 @@ LONEMS_ATTACK_HANDLER(SkillId::kDual5FinalCut) {
 }
 
 // UpdateRepeatSkillEffect draws the clone while WindBreakerFinal r is 4341054
-LONEMS_SKILL_HANDLER(SkillId::kDual5BladeClone) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kWindBreakerFinal,
-                             data.x(), skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieDamR,
-                             data.indie_dam_r(), skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kDual5BladeClone,
+                  {CharacterTemporaryStat::kWindBreakerFinal,
+                   wz::SkillField::kX},
+                  {CharacterTemporaryStat::kIndieDamR,
+                   wz::SkillField::kIndieDamR})
 
 // TryDoingAsura 0x1526270 body attacks every subTime while Asura n is set
 LONEMS_SKILL_HANDLER(SkillId::kDual5AsuraAnger) {
-  const stat::TemporaryStatEntry asura =
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kAsura, level, skill,
-                             level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&asura, 1));
+  static constexpr std::array<SkillStat, 1> kRows = {{
+      {CharacterTemporaryStat::kAsura, kSkillStatLevel},
+  }};
+  SetSkillStats(user, skill, level, kRows);
   std::ignore = user.SetSkillValue(skill.skill_id(), kAsuraLastHitValue, 0);
 }
 

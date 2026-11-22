@@ -2,7 +2,6 @@
 #define LONEMS_UTIL_ASCII_H_
 
 #include <algorithm>
-#include <cstddef>
 #include <string_view>
 
 namespace lonems::util {

@@ -45,11 +45,6 @@ void GrantMercedesSkills(user::User& user) {
 
 }  // namespace
 
-int32_t MercedesLearnedX(const user::User& user, const SkillId id) {
-  const auto learned = user.GetLearnedSkill(SkillIdValue(id));
-  return learned.learned() ? learned.data().x() : 0;
-}
-
 LONEMS_JOB_EVENT(job::JobScope::Predicate(&job::IsMercedesJob),
                  job::JobEvent::kJobChanged) {
   GrantMercedesSkills(user);

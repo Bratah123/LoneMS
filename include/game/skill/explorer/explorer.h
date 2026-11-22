@@ -1,6 +1,7 @@
 #ifndef LONEMS_GAME_SKILL_EXPLORER_EXPLORER_H_
 #define LONEMS_GAME_SKILL_EXPLORER_EXPLORER_H_
 
+#include <chrono>
 #include <cstdint>
 #include <span>
 
@@ -38,6 +39,33 @@ void SetHitMobStatus(const user::User& user, const combat::AttackResult& result,
 void SetHitMobStatus(const user::User& user, const combat::AttackResult& result,
                      std::span<const mob::MobTemporaryStatEntry> stats,
                      int32_t prop, bool bosses);
+
+// One stat on each live damaged target, no guard on the duration or prop
+void SetHitMobStat(const user::User& user, const combat::AttackResult& result,
+                   mob::MobStatFlag flag, int32_t value, int32_t reason,
+                   std::chrono::milliseconds duration, int32_t prop,
+                   bool bosses);
+// Stun on each live damaged normal target passing the prop roll
+void StunHitMobs(const user::User& user, const combat::AttackResult& result,
+                 int32_t reason, int32_t prop, int32_t seconds);
+
+enum class HitDamage : uint8_t { kAny, kDamaged };
+
+// Each target not killed whose mob is still alive. Rolls stay in visit
+template <typename Visit>
+void ForEachLiveHitMob(const field::Field& field,
+                       const combat::AttackResult& result,
+                       const HitDamage damage, const Visit& visit) {
+  for (const combat::AttackTargetResult& target : result.target_list()) {
+    const mob::Mob* mob = field.mob_pool().Find(target.mob_id);
+    if (target.killed ||
+        (damage == HitDamage::kDamaged && target.damage <= 0) ||
+        mob == nullptr || mob->dead()) {
+      continue;
+    }
+    visit(target, *mob);
+  }
+}
 
 struct SkillBurn {
   int32_t skill_id = 0;

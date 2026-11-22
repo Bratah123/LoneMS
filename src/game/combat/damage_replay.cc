@@ -89,12 +89,6 @@ constexpr int32_t kDefaultAvatarWeapon = 1392000;
 // An equip's category is its id / 10000
 constexpr int32_t kEquipCategoryDivisor = 10'000;
 
-// is_crossbow_job 0x4A1030
-bool IsCrossbowJob(const int32_t job) {
-  return job >= job::JobId(job::Job::kCrossbowman) &&
-         job <= job::JobId(job::Job::kCrossbowMaster);
-}
-
 // CSkillInfo::IsPropDeathSkill 0xC691A0: hit 1 on a normal mob is its max HP
 constexpr std::array kInstantKillSkills = {
     SkillId::kKaiser4DragonBarrage,
@@ -114,7 +108,7 @@ bool PassesReincarnation(const AttackRequest& request) {
 
 // TryDoingMeleeAttack 0x14E5874: is_admin_job or Job_IsIn61To63 -> bInvincible
 bool IsInvincibleAttacker(const int32_t job) {
-  return GetJobCategory(job) == kAdminJobCategory ||
+  return job::GetJobCategory(job) == kAdminJobCategory ||
          (job >= kInvincibleJobFirst && job <= kInvincibleJobLast);
 }
 
@@ -218,27 +212,17 @@ void ReplayFixDamRHit(const MobHitInput& input, const MobHitAttack& attack,
   }
 }
 
-int32_t EquippedItemId(const character::CharacterData& character,
-                       const item::BodyPart part) {
-  const inventory::InventoryItem* equipped =
-      character.inventory(inventory::InventoryType::kEquip)
-          .Find(static_cast<int16_t>(-std::to_underlying(part)));
-  return equipped == nullptr ? 0 : item::Base(equipped->item).item_id;
-}
-
-int32_t WeaponTypeOf(const int32_t item_id) {
-  return std::to_underlying(character::GetWeaponType(item_id));
-}
-
 // CUser +0x7C0: AvatarLook::LoadFromEquips 0x6BEEE0 gives a beta look Lapis
 int32_t GetFormWeaponItemId(const character::CharacterData& character,
                             const bool zero_sub) {
-  const int32_t weapon = EquippedItemId(character, item::BodyPart::kWeapon);
+  const int32_t weapon =
+      character.GetNormalEquipItemId(item::BodyPart::kWeapon);
   if (!job::IsZeroJob(character.character_stat().job) ||
       character.zero_info().is_beta == zero_sub) {
     return weapon;
   }
-  const int32_t sub_weapon = EquippedItemId(character, item::BodyPart::kShield);
+  const int32_t sub_weapon =
+      character.GetNormalEquipItemId(item::BodyPart::kShield);
   const bool lazuli =
       item::IsZeroWeaponItem(weapon) && !item::IsZeroSubWeaponItem(weapon);
   return lazuli || item::IsZeroSubWeaponItem(sub_weapon) ? sub_weapon : weapon;
@@ -251,9 +235,9 @@ int32_t GetAttackWeaponItemId(const character::CharacterData& character,
 
 // IsEquipedDualDagger reads aEquipped[11] dagger and aEquipped[10] katara
 bool IsEquippedDualDagger(const int32_t weapon_id, const int32_t shield_id) {
-  return WeaponTypeOf(weapon_id) ==
+  return character::WeaponTypeOf(weapon_id) ==
              std::to_underlying(item::WeaponType::kDagger) &&
-         WeaponTypeOf(shield_id) ==
+         character::WeaponTypeOf(shield_id) ==
              std::to_underlying(item::WeaponType::kSubDagger);
 }
 
@@ -566,11 +550,11 @@ CalcDamageSupport GetLiveInputSupport(const stat::BasicStat& basic) {
 EquippedWeapon GetEquippedWeapon(const character::CharacterData& character) {
   EquippedWeapon equipped;
   const int32_t slot_weapon_id =
-      EquippedItemId(character, item::BodyPart::kWeapon);
+      character.GetNormalEquipItemId(item::BodyPart::kWeapon);
   // TryDoingAttack 0xD57CEF: the summon takes the main form's CUser +0x7C0
   equipped.weapon_id = GetFormWeaponItemId(character, false);
-  equipped.shield_id = EquippedItemId(character, item::BodyPart::kShield);
-  equipped.weapon_type = WeaponTypeOf(equipped.weapon_id);
+  equipped.shield_id = character.GetNormalEquipItemId(item::BodyPart::kShield);
+  equipped.weapon_type = character::WeaponTypeOf(equipped.weapon_id);
   equipped.dual_dagger =
       IsEquippedDualDagger(slot_weapon_id, equipped.shield_id);
   equipped.shield_equipped = IsShieldEquipped(equipped.shield_id);
@@ -591,14 +575,14 @@ int32_t GetAttackActionType(const character::CharacterData& character) {
   }
   int32_t action_item = weapon_id;
   const int32_t sub_weapon_id =
-      EquippedItemId(character, item::BodyPart::kShield);
-  const int32_t sub_type = WeaponTypeOf(sub_weapon_id);
+      character.GetNormalEquipItemId(item::BodyPart::kShield);
+  const int32_t sub_type = character::WeaponTypeOf(sub_weapon_id);
   // 0x576FE0 skips the secondary items, every one of them 135xxxx
   if (sub_type != 0 &&
       sub_weapon_id / kEquipCategoryDivisor !=
           std::to_underlying(item::EquipCategory::kSecondary) &&
       (sub_type != std::to_underlying(item::WeaponType::kSubDagger) ||
-       WeaponTypeOf(weapon_id) ==
+       character::WeaponTypeOf(weapon_id) ==
            std::to_underlying(item::WeaponType::kDagger))) {
     action_item = sub_weapon_id;
   }
@@ -621,7 +605,8 @@ AttackCountInput MakeAttackCountInput(
       .job = stat.job,
       .level = stat.level,
       .field_type = field_type,
-      .weapon_type = WeaponTypeOf(GetAttackWeaponItemId(character, request)),
+      .weapon_type =
+          character::WeaponTypeOf(GetAttackWeaponItemId(character, request)),
       .attack_action_type = GetAttackActionType(character),
       .inc_attack_count = basic.attack_count_inc_by_equip,
       .target_plus = psd.target_plus,
@@ -682,7 +667,8 @@ MDamageInput MakeMDamageInput(const character::CharacterData& character,
                               const stat::PassiveSkillData& psd,
                               const int32_t skill_id) {
   MDamageInput magic;
-  magic.weapon_item_id = EquippedItemId(character, item::BodyPart::kWeapon);
+  magic.weapon_item_id =
+      character.GetNormalEquipItemId(item::BodyPart::kWeapon);
   magic.stolen_skill = skill::GetStealSkillBySkill(character, skill_id) != 0;
   magic.target_plus = psd.target_plus;
   if (const stat::AdditionPsd* addition = psd.FindAdditionPsd(skill_id)) {
@@ -770,8 +756,9 @@ CalcDamageAttack MakeCalcDamageAttack(
       site == CalcDamageCallSite::kShootMagic || IsSoulCallSite(site);
   const int32_t job = character.character_stat().job;
   const int32_t weapon_id = GetAttackWeaponItemId(character, request);
-  const int32_t shield_id = EquippedItemId(character, item::BodyPart::kShield);
-  const int32_t weapon_type = WeaponTypeOf(weapon_id);
+  const int32_t shield_id =
+      character.GetNormalEquipItemId(item::BodyPart::kShield);
+  const int32_t weapon_type = character::WeaponTypeOf(weapon_id);
   const int32_t attack_type = GetCalcDamageAttackType(request.type);
   const bool dual_dagger = IsEquippedDualDagger(weapon_id, shield_id);
   CalcDamageAttack attack;
@@ -916,7 +903,7 @@ AttackReplayInput MakeAttackReplayInput(
   FillAttackTotals(
       input.user, character, basic, secondary, temporary,
       GetBulletItemId(character, request),
-      IsShieldEquipped(EquippedItemId(character, item::BodyPart::kShield)),
+      IsShieldEquipped(character.GetNormalEquipItemId(item::BodyPart::kShield)),
       input.attack.dragon_fury);
   input.count = count;
   input.final_attack_source_skill = session.final_attack_source_skill;
@@ -1297,7 +1284,8 @@ std::optional<int32_t> GetAttackDistance(const AttackReplayInput& input,
       !IsBeastTamerHawkCallSite(input.site) &&
       ((melee && request.skill_id ==
                      skill::SkillIdValue(SkillId::kSpearmanPiercingDrive)) ||
-       ((melee || request.type == AttackType::kShoot) && IsCrossbowJob(job)));
+       ((melee || request.type == AttackType::kShoot) &&
+        job::IsCrossbowJob(job)));
   if (!computed) {
     return kNoAttackDistance;
   }

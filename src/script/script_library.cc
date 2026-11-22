@@ -22,6 +22,7 @@
 #include "script/compiled_script.h"
 #include "script/script_compiler.h"
 #include "script/script_type.h"
+#include "util/find.h"
 
 namespace lonems::script {
 
@@ -91,11 +92,9 @@ auto ScriptOrder(const CompiledScript& script) {
 const CompiledScript* FindPrevious(const std::vector<CompiledScript>& scripts,
                                    const ScriptType type,
                                    const std::string_view name) {
-  const auto found =
-      std::ranges::find_if(scripts, [&](const CompiledScript& script) {
-        return script.type == type && script.name == name;
-      });
-  return found == scripts.end() ? nullptr : &*found;
+  return util::FindPtrIf(scripts, [&](const CompiledScript& script) {
+    return script.type == type && script.name == name;
+  });
 }
 
 }  // namespace

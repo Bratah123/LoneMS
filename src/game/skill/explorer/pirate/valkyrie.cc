@@ -106,12 +106,9 @@ LONEMS_SKILL_HANDLER(SkillId::kValkyrieRollOfTheDice) {
 }
 
 // Its text: Weapon ATT +indiePad
-LONEMS_SKILL_HANDLER(SkillId::kValkyrieCrossCutBlast) {
-  const stat::TemporaryStatEntry pad = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kIndiePAD, skill.GetLevelData(level).indie_pad(),
-      skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&pad, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kValkyrieCrossCutBlast,
+                  {CharacterTemporaryStat::kIndiePAD,
+                   wz::SkillField::kIndiePad})
 
 // Its summon node has a move action, but the cannon stays where it was placed
 LONEMS_SUMMONED_TYPE(SkillId::kValkyrieOctoCannon, summoned::MoveAbility::kStop,

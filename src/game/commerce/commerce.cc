@@ -25,6 +25,7 @@
 #include "game/quest/quest_demand.h"
 #include "net/packets/wvs_context/commerce_packet.h"
 #include "user/user.h"
+#include "util/find.h"
 #include "util/log.h"
 #include "util/numeric.h"
 #include "util/time.h"
@@ -52,11 +53,6 @@ int32_t CommerceFieldId(const user::User& user) {
   return user.in_field() ? user.field()->field_id() : 0;
 }
 
-int32_t CommerceSlotCount(const item::ItemSlot& item) {
-  const auto* bundle = std::get_if<item::ItemSlotBundle>(&item);
-  return bundle != nullptr ? bundle->number : 1;
-}
-
 bool IsSoloVoyageDestination(const uint8_t destination) {
   return std::ranges::contains(constants::kSoloVoyageRoutes, destination,
                                &constants::VoyageRoute::destination);
@@ -66,9 +62,8 @@ const character::VoyageLicense* FindVoyageLicense(
     const character::CharacterData& character, const uint8_t destination) {
   const std::vector<character::VoyageLicense>& licenses =
       character.records().voyage_licenses;
-  const auto found = std::ranges::find(licenses, destination,
-                                       &character::VoyageLicense::destination);
-  return found != licenses.end() ? &*found : nullptr;
+  return util::FindPtr(licenses, destination,
+                       &character::VoyageLicense::destination);
 }
 
 const character::VoyageRecord* FindVoyageRecord(
@@ -90,7 +85,7 @@ int32_t CountHoldItem(const character::CharacterData& character,
     const inventory::InventoryItem* slot = install.Find(position);
     if (slot != nullptr && install.held(position) == 0 &&
         item::Base(slot->item).item_id == item_id) {
-      count += CommerceSlotCount(slot->item);
+      count += item::SlotNumber(slot->item);
     }
   }
   return count;
@@ -111,7 +106,7 @@ bool PushHoldRemoval(const character::CharacterData& character,
         item::Base(slot->item).item_id != item_id) {
       continue;
     }
-    const int32_t number = CommerceSlotCount(slot->item);
+    const int32_t number = item::SlotNumber(slot->item);
     const int32_t take = std::min(number, remaining);
     remaining -= take;
     inventory::InventoryOperation operation{

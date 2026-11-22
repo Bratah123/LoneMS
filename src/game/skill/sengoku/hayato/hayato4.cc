@@ -12,6 +12,7 @@
 #include "game/combat/combat.h"
 #include "game/constants/job/hayato_constants.h"
 #include "game/field/field.h"
+#include "game/job/job.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
 #include "game/skill/explorer/explorer.h"
@@ -86,20 +87,6 @@ enum class CounterattackState : int8_t {
   return AttackGate{.result = AttackGateResult::kRefuse, .reason = reason};
 }
 
-void StunHitMobs(const user::User& user, const combat::AttackResult& result,
-                 const int32_t skill_id, const int32_t prop,
-                 const int32_t seconds) {
-  if (prop <= 0 || seconds <= 0) {
-    return;
-  }
-  const mob::MobTemporaryStatEntry stun{
-      .stat = mob::MobStatFlag::kStun,
-      .value = kSkillMobStatusActive,
-      .reason = skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(seconds)};
-  SetHitMobStatus(user, result, std::span(&stun, 1), prop, false);
-}
-
 }  // namespace
 
 // The countered CP 111 and the client's own CP 105 pair up, either first
@@ -172,7 +159,7 @@ LONEMS_SKILL_EVENT(SkillId::kHayato4Jinsoku, SkillEvent::kMobHitMissed) {
   const field::Field* field = user.field();
   if (level <= 0 || field == nullptr || user.dead() ||
       event.mob_hit_missed.damage != kEvadedHitDamage ||
-      !IsHayatoJob(user.character_data().character_stat().job)) {
+      !job::IsHayatoJob(user.character_data().character_stat().job)) {
     return;
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
@@ -202,21 +189,14 @@ LONEMS_ATTACK_HANDLER(SkillId::kHayato4HitokiriStrike) {
 }
 
 LONEMS_ATTACK_HANDLER(SkillId::kHayato4FalconDive) {
-  StunHitMobs(user, result, request.skill_id, skill.sub_prop(), skill.time());
+  if (skill.sub_prop() > 0 && skill.time() > 0) {
+    StunHitMobs(user, result, request.skill_id, skill.sub_prop(), skill.time());
+  }
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kHayato4IronSkin) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kAsrR, data.x(), skill,
-                             level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kTerR, data.y(), skill,
-                             level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kHayato4IronSkin,
+                  {CharacterTemporaryStat::kAsrR, wz::SkillField::kX},
+                  {CharacterTemporaryStat::kTerR, wz::SkillField::kY})
 
 LONEMS_SKILL_HANDLER(SkillId::kHayato4AkatsukiHero) {
   ApplyMapleWarrior(user, skill, level);
@@ -226,20 +206,11 @@ LONEMS_SKILL_HANDLER(SkillId::kHayato4AkatsukiBlossoms) {
   CureMobDiseases(user);
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kHayato4GodOfBlades) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndiePAD,
-                             data.indie_pad(), skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieAsrR, data.x(),
-                             skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieTerR, data.y(),
-                             skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kHayato4GodOfBlades,
+                  {CharacterTemporaryStat::kIndiePAD,
+                   wz::SkillField::kIndiePad},
+                  {CharacterTemporaryStat::kIndieAsrR, wz::SkillField::kX},
+                  {CharacterTemporaryStat::kIndieTerR, wz::SkillField::kY})
 
 // IndieDamR and IndieMaxDamageOver, shared with the party's Sengoku members
 LONEMS_SKILL_HANDLER(SkillId::kHayato4PrincessVow) {

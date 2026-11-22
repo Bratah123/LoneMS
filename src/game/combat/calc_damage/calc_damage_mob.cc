@@ -16,6 +16,7 @@
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
 #include "game/item/item_slot.h"
+#include "game/job/job.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/basic_stat.h"
@@ -83,7 +84,6 @@ constexpr int32_t kAddDamMobSkillLevel = 1;
 constexpr int32_t kMaxDeathMarkLevel = 3;
 constexpr int32_t kMobSkillLevelShift = 16;
 constexpr int32_t kMobSkillIdMask = 0xFFFF;
-constexpr double kPercent = 100.0;
 // CMobTemplate::LoadAttackInfoData 0xAFBA30 reads attacks 0..16 and defaults
 // attackRatio to 100. No v162.4 Mob.wz attack sets it to 0
 constexpr int32_t kMaxMobAttackIndex = 16;
@@ -170,40 +170,6 @@ constexpr std::array<SkillId, 3> kIgnorePCounterMorphs = {
 
 [[nodiscard]] int32_t SqrtFloor(const double value) {
   return TruncateToInt32(std::sqrt(value));
-}
-
-// P/MDamageForMvP call GetMultilateralBuff only for these jobs
-[[nodiscard]] bool IsMultilateralJob(const int32_t job) {
-  return job / 100 == 36 || job == 3002;
-}
-
-// The non-cash equip at a body part, CharacterData +723 for the shield slot
-[[nodiscard]] int32_t NormalEquipItemId(
-    const character::CharacterData& character, const item::BodyPart part) {
-  const inventory::InventoryItem* equipped =
-      character.inventory(inventory::InventoryType::kEquip)
-          .Find(static_cast<int16_t>(-std::to_underlying(part)));
-  return equipped == nullptr ? 0 : item::Base(equipped->item).item_id;
-}
-
-[[nodiscard]] bool IsPageLineJob(const int32_t job) {
-  return job == 120 || job == 121 || job == 122;
-}
-
-[[nodiscard]] bool IsShadowerLineJob(const int32_t job) {
-  return job == 420 || job == 421 || job == 422;
-}
-
-[[nodiscard]] bool IsXenonJob(const int32_t job) {
-  return job / 100 == 36 || job == 3002;
-}
-
-template <size_t N>
-[[nodiscard]] bool HasReason(const std::array<SkillId, N>& reasons,
-                             const int32_t reason) {
-  return std::ranges::any_of(reasons, [reason](const SkillId id) {
-    return SkillIdValue(id) == reason;
-  });
 }
 
 [[nodiscard]] LearnedSkill FindSkill(const CalcDamageSkillSource* skills,
@@ -296,8 +262,10 @@ double AdjustBaseDepense(const double damage, const int32_t defense,
     root += std::min(std::abs(mob_level - level) / kPvpLevelStep,
                      kMaxPvpLevelBonus);
   }
-  const double rate_term = std::max(
-      static_cast<double>(MulWrapped(root, 100 - ignore_r)) / kPercent, 0.0);
+  const double rate_term =
+      std::max(static_cast<double>(MulWrapped(root, 100 - ignore_r)) /
+                   util::kPercentDouble,
+               0.0);
   int32_t rate = damage_r + TruncateToInt32(rate_term);
   if (pvp_mode) {
     rate += kPvpDamageR;
@@ -312,7 +280,8 @@ double AdjustBaseDepense(const double damage, const int32_t defense,
   }
   const double after_flat = damage - static_cast<double>(flat);
   const double reduced =
-      std::min(damage * static_cast<double>(100 - rate) / kPercent, after_flat);
+      std::min(damage * static_cast<double>(100 - rate) / util::kPercentDouble,
+               after_flat);
   const double result = reduced - static_cast<double>(reduce);
   if (!(result > 1.0)) {
     return 1.0;
@@ -453,7 +422,8 @@ bool CheckDamageMiss(const bool magic, const uint32_t random,
   int32_t evar = CalcEvar(eva, mob_acc, GetModifedLevel(user.level, buffs),
                           mob.level, total_er);
   evar = CalcEvaByIgnoreEvasion(evar, ignore_evasion);
-  return !(static_cast<double>(evar) < GetRand(random, kPercent, 0.0));
+  return !(static_cast<double>(evar) <
+           GetRand(random, util::kPercentDouble, 0.0));
 }
 
 // CalcDamage::PDamageForMvP 0xD11550 / MDamageForMvP 0xD11E40
@@ -469,7 +439,7 @@ MobDamage DamageForMvP(const bool magic, const uint32_t random0,
   int32_t er = user.psd_er;
   if ((user.shield ||
        user.shield_slot_item_id / 10 == kThiefShieldSlotItemGroup) &&
-      IsShadowerLineJob(user.job)) {
+      job::IsShadowerJob(user.job)) {
     const LearnedSkill mastery =
         FindSkill(user.skills, SkillId::kThiefShieldMastery);
     if (mastery.learned()) {
@@ -477,7 +447,7 @@ MobDamage DamageForMvP(const bool magic, const uint32_t random0,
     }
   }
   const int32_t multilateral =
-      IsXenonJob(user.job) ? user.multilateral_evasion : 0;
+      job::IsXenonJob(user.job) ? user.multilateral_evasion : 0;
   const int32_t ignore = attack.has_attack_info ? attack.ignore_evasion : 0;
   if (CheckDamageMiss(magic, random0, user, mob, er + multilateral, ignore)) {
     out.missed = true;
@@ -502,13 +472,14 @@ MobDamage LandedDamageForMvP(const bool magic, Rand32& mob_damage_rand,
   }
   const int32_t temp_n = magic ? mob.mad_n : mob.pad_n;
   const int32_t temp_reason = magic ? mob.mad_reason : mob.pad_reason;
-  const bool percent = magic ? HasReason(kPercentMadReasons, temp_reason)
-                             : HasReason(kPercentPadReasons, temp_reason);
+  const bool percent = magic
+                           ? skill::IsSkillIn(kPercentMadReasons, temp_reason)
+                           : skill::IsSkillIn(kPercentPadReasons, temp_reason);
   int32_t attack_value = 0;
   if (temp_n != 0 && percent) {
-    attack_value =
-        TruncateToInt32((static_cast<double>(temp_n) / kPercent + 1.0) *
-                        static_cast<double>(base));
+    attack_value = TruncateToInt32(
+        (static_cast<double>(temp_n) / util::kPercentDouble + 1.0) *
+        static_cast<double>(base));
   } else {
     attack_value = AddWrapped(base, temp_n);
   }
@@ -520,7 +491,7 @@ MobDamage LandedDamageForMvP(const bool magic, Rand32& mob_damage_rand,
   double damage = GetMobBaseDamageRange(attack_value, mob_damage_rand.Random());
   const int32_t defense =
       ClampInt(magic ? user.mdd : user.pdd, 0,
-               IsPageLineJob(user.job) ? kMaxPageDefense : kMaxDefense);
+               job::IsPaladinJob(user.job) ? kMaxPageDefense : kMaxDefense);
   const int32_t to_reduce = magic ? user.psd_pdd2mdx : user.psd_mdd2pdx;
   const int32_t reduce =
       to_reduce > 0
@@ -530,10 +501,12 @@ MobDamage LandedDamageForMvP(const bool magic, Rand32& mob_damage_rand,
       damage, defense, mob.level, GetModifedLevel(user.level, buffs),
       magic ? user.psd_md_r : user.psd_pd_r, reduce, 0, user.battle_pvp,
       user.pvp_mode_type == kPvpModeTypeDefense);
-  damage -= static_cast<double>(buffs.invincible) * damage / kPercent;
-  damage -= static_cast<double>(buffs.howling_defence) * damage / kPercent;
+  damage -=
+      static_cast<double>(buffs.invincible) * damage / util::kPercentDouble;
+  damage -= static_cast<double>(buffs.howling_defence) * damage /
+            util::kPercentDouble;
   if (buffs.riding_vehicle_id == kDamageCutVehicle) {
-    damage -= kDamageCutVehicleRate * damage / kPercent;
+    damage -= kDamageCutVehicleRate * damage / util::kPercentDouble;
   }
   if (buffs.meso_guard != 0 && user.skills != nullptr) {
     out.meso_guard_reduce =
@@ -541,7 +514,7 @@ MobDamage LandedDamageForMvP(const bool magic, Rand32& mob_damage_rand,
   }
   const int32_t up = magic ? mob.magic_up_n : mob.power_up_n;
   if (up != 0) {
-    damage = static_cast<double>(up) * damage / kPercent;
+    damage = static_cast<double>(up) * damage / util::kPercentDouble;
   }
   if (buffs.larkness_reason ==
           SkillIdValue(SkillId::kLuminousJrEquilibrium219) ||
@@ -550,11 +523,12 @@ MobDamage LandedDamageForMvP(const bool magic, Rand32& mob_damage_rand,
     damage = 1.0;
   }
   if (buffs.death_mark != 0) {
-    damage +=
-        static_cast<double>(buffs.death_mark_increase) * damage / kPercent;
+    damage += static_cast<double>(buffs.death_mark_increase) * damage /
+              util::kPercentDouble;
   }
   if (buffs.pain_mark != 0) {
-    damage += static_cast<double>(buffs.pain_mark_increase) * damage / kPercent;
+    damage += static_cast<double>(buffs.pain_mark_increase) * damage /
+              util::kPercentDouble;
   }
   if (buffs.cross_over_chain_x0 != 0) {
     damage -= static_cast<double>(buffs.cross_over_chain_x0);
@@ -563,7 +537,8 @@ MobDamage LandedDamageForMvP(const bool magic, Rand32& mob_damage_rand,
     const LearnedSkill ahoy =
         FindSkill(user.skills, SkillId::kCaptainAhoyMateys);
     if (ahoy.learned()) {
-      damage -= static_cast<double>(ahoy.data().y()) * damage / kPercent;
+      damage -=
+          static_cast<double>(ahoy.data().y()) * damage / util::kPercentDouble;
     }
   }
   const double star_force = GetStarForceDamageRate(user.star_force_class);
@@ -571,7 +546,8 @@ MobDamage LandedDamageForMvP(const bool magic, Rand32& mob_damage_rand,
   if (buffs.add_dam_out_of_range) {
     out.unsupported = true;
   } else if (buffs.add_dam_stack != 0) {
-    damage += static_cast<double>(buffs.add_dam_rate) * damage / kPercent;
+    damage +=
+        static_cast<double>(buffs.add_dam_rate) * damage / util::kPercentDouble;
   }
   double capped = 1.0;
   if (!(damage <= 1.0)) {
@@ -595,7 +571,7 @@ namespace {
                                     const int32_t damage) {
   const int32_t defense =
       ClampInt(magic ? user.mdd : user.fix_dam_r_pdd, 0,
-               IsPageLineJob(user.job) ? kMaxPageDefense : kMaxDefense);
+               job::IsPaladinJob(user.job) ? kMaxPageDefense : kMaxDefense);
   const int32_t to_reduce = magic ? user.psd_pdd2mdx : user.psd_mdd2pdx;
   const int32_t reduce =
       to_reduce > 0
@@ -804,12 +780,12 @@ MobHitUser MakeMobHitUser(
   user.psd_md_r = psd.md_r;
   user.psd_mdd2pdx = psd.mdd2pdx;
   user.psd_pdd2mdx = psd.pdd2mdx;
-  if (IsMultilateralJob(basic.job)) {
+  if (job::IsXenonJob(basic.job)) {
     user.multilateral_evasion =
         stat::GetMultilateralBuff(character, stat::MultilateralBuff::kEvasion);
   }
   user.shield_slot_item_id =
-      NormalEquipItemId(character, item::BodyPart::kShield);
+      character.GetNormalEquipItemId(item::BodyPart::kShield);
   user.pvp_mode_type = stat.pvp_mode_type;
   user.star_force_class = star_force_class;
   user.buffs = MakeMobHitBuffs(temporary);
@@ -825,7 +801,7 @@ std::optional<int32_t> GetCounterDamage(const CounterMob& mob,
     return std::nullopt;
   }
   const int32_t skill = attack.skill_id;
-  const CounterAttackType type = HasReason(kMagicCounterSkills, skill)
+  const CounterAttackType type = skill::IsSkillIn(kMagicCounterSkills, skill)
                                      ? CounterAttackType::kMagic
                                      : attack.type;
   const bool magic = type == CounterAttackType::kMagic;
@@ -834,7 +810,7 @@ std::optional<int32_t> GetCounterDamage(const CounterMob& mob,
   if (attack.ignore.physical && physical) {
     return 0;
   }
-  if (attack.ignore.all || HasReason(kNoCounterSkills, skill) ||
+  if (attack.ignore.all || skill::IsSkillIn(kNoCounterSkills, skill) ||
       (attack.ignore.magic && magic)) {
     return 0;
   }
@@ -872,7 +848,7 @@ bool IsIgnorePCounterSkill(const int32_t skill_id,
       skills.GetSkill(skill_id).learned()) {
     return true;
   }
-  if (HasReason(kIgnorePCounterSkills, skill_id)) {
+  if (skill::IsSkillIn(kIgnorePCounterSkills, skill_id)) {
     return true;
   }
   if (skill_id == SkillIdValue(SkillId::kResHybrid3AegisSystem)) {
@@ -896,7 +872,7 @@ CounterIgnoreFlags GetCounterIgnoreFlags(const CounterAttackType type,
   const int32_t morph = temporary.GetReason(CharacterTemporaryStat::kMorph);
   if (type != CounterAttackType::kMagic) {
     flags.physical =
-        HasReason(kIgnorePCounterMorphs, morph) ||
+        skill::IsSkillIn(kIgnorePCounterMorphs, morph) ||
         temporary.GetValue(CharacterTemporaryStat::kIgnorePCounter) != 0;
   }
   if (type == CounterAttackType::kMelee) {

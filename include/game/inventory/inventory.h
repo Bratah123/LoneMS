@@ -38,6 +38,12 @@ inline constexpr size_t kInventoryTypeCount = 6;
 // Equipped items sit in kEquip at negative positions: -part for aEquipped,
 // -(100 + part) for aEquipped2 (cash), -position for NonBPEquip (1000-5201)
 inline constexpr int16_t kCashEquipOffset = 100;
+
+[[nodiscard]] constexpr int16_t EquippedPosition(const item::BodyPart part,
+                                                 const bool cash) {
+  const auto value = std::to_underlying(part);
+  return static_cast<int16_t>(-(cash ? value + kCashEquipOffset : value));
+}
 // NonBPEquip::Decode 0x6C4810 ranges: Zero beta parts 1500-1513
 inline constexpr int16_t kZeroPartFirst = 1500;
 inline constexpr int16_t kZeroPartCount = 14;

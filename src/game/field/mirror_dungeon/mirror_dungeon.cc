@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <array>
 #include <bitset>
-#include <charconv>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -13,7 +12,6 @@
 #include <span>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -47,19 +45,14 @@ constexpr std::string_view kBestMinutesToken = "#jmin#";
 constexpr std::string_view kBestSecondsToken = "#jsec#";
 constexpr int32_t kSecondsPerMinute = 60;
 
-int32_t ParseQuestExInt(const std::string_view text) {
-  int32_t value = 0;
-  const auto [end, error] =
-      std::from_chars(text.data(), text.data() + text.size(), value);
-  return error == std::errc{} && end == text.data() + text.size() ? value : 0;
-}
-
 int32_t RecordInt(const user::User& user, const wz::MirrorDungeon& dungeon,
                   const std::string_view key) {
   return dungeon.record_id <= 0
              ? 0
-             : ParseQuestExInt(user.character_data().GetQuestEx(
-                   static_cast<uint16_t>(dungeon.record_id), key));
+             : util::ParseInt32(
+                   user.character_data().GetQuestEx(
+                       static_cast<uint16_t>(dungeon.record_id), key))
+                   .value_or(0);
 }
 
 void SetRecordInt(user::User& user, const wz::MirrorDungeon& dungeon,

@@ -3,6 +3,8 @@
 local beastTamer = require("lib/beast_tamer")
 local direction = require("lib/direction")
 local medal = require("lib/beast_tamer_medal")
+local questTalk = require("lib/quest_talk")
+local tutorial = require("lib/beast_tamer_tutorial")
 
 local stump = {}
 
@@ -75,62 +77,30 @@ stump.kingKobold = {
 	leaveSeconds = 30,
 }
 
-type Page = { text: string, player: boolean? }
+local say = tutorial.say
+local me = tutorial.me
+local offer = tutorial.offer
+local finish = tutorial.finish
+local by = tutorial.by
+local mine = tutorial.mine
 
-local function say(text: string): Page
-	return { text = text }
-end
-
-local function me(text: string): Page
-	return { text = text, player = true }
-end
+type Line = questTalk.Line
 
 local function state(user: User, id: number): number
 	return user:questState(id)
 end
 
-local function pages(speaker: Npc, lines: { Page }, last: number)
-	for index = 1, last do
-		speaker:sayNext(lines[index].text, { playerSpeaks = lines[index].player })
-	end
+-- The pages of the steps whose scripts only talk
+local talk: { [number]: questTalk.Sides<{ questTalk.Page }, { questTalk.Page }> } = {}
+
+-- The start script of a step that only talks
+function stump.start(speaker: Npc, _user: User, q: Quest)
+	offer(speaker, q, questTalk.startOf(talk, q.id))
 end
 
-local function offer(speaker: Npc, q: Quest, lines: { Page }): boolean
-	if q.state ~= kNotStarted then
-		return false
-	end
-	pages(speaker, lines, #lines - 1)
-	if not speaker:askAccept(lines[#lines].text) then
-		return false
-	end
-	if not q:start() then
-		speaker:sayOk("You can't take this on right now.")
-		return false
-	end
-	return true
-end
-
-local function finish(speaker: Npc, q: Quest, lines: { Page }): boolean
-	if q.state ~= kStarted then
-		return false
-	end
-	pages(speaker, lines, #lines - 1)
-	speaker:sayOk(lines[#lines].text, { playerSpeaks = lines[#lines].player })
-	if not q:complete() then
-		speaker:sayOk("Make some room in your inventory first, then talk to me again.")
-		return false
-	end
-	return true
-end
-
-type Line = { text: string, speaker: number?, player: boolean? }
-
-local function by(speaker: number, text: string): Line
-	return { speaker = speaker, text = text }
-end
-
-local function mine(text: string): Line
-	return { player = true, text = text }
+-- The end script of a step that only talks
+function stump.finish(speaker: Npc, _user: User, q: Quest)
+	finish(speaker, q, questTalk.finishOf(talk, q.id))
 end
 
 local function cast(user: User, lines: { Line })
@@ -183,45 +153,45 @@ function stump.flashback(user: User)
 end
 
 -- q59044s Discovering the Den, Bluffing Tom
-function stump.discoveringDenStart(speaker: Npc, user: User, q: Quest)
-	offer(speaker, q, {
+talk[quest.discoveringDen] = {
+	start = {
 		say("Psst! I followed the kobolds after they ran off. I found where they're hiding!"),
 		say("There's a den past the Gloomy Forest Path. Go tell #bWoodrock#k. He won't believe me."),
-	})
-end
+	},
+}
 
 -- q59045s Den Expedition 1, Bluffing Tom
-function stump.denExpeditionStart(speaker: Npc, user: User, q: Quest)
-	offer(speaker, q, {
+talk[quest.denExpedition1] = {
+	start = {
 		say("The kobolds stuff everything they steal into little pouches."),
 		say("Get me #b30 #t4034003##k from #m866000130#. That's proof even Woodrock can't argue with!"),
-	})
-end
+	},
+}
 
 -- q59047e Bluffing Tom's Mama, Mama Tom in the Kobold Prison
-function stump.mamaEnd(speaker: Npc, user: User, q: Quest)
-	finish(speaker, q, {
+talk[quest.mama] = {
+	finish = {
 		say("Oh! Who are you? Did my little Tommy send you?"),
 		me("He's been worried sick. Let's get you home, ma'am."),
 		say("Bless you. I'll see you back in town, dear."),
-	})
-end
+	},
+}
 
 -- q59048s Kobold Knowledge, Mama Tom in town
-function stump.koboldKnowledgeStart(speaker: Npc, user: User, q: Quest)
-	offer(speaker, q, {
+talk[quest.koboldKnowledge] = {
+	start = {
 		say("While they held me, I heard the kobolds talking about their leader: #b#o9390915##k."),
 		say("He lives in the deepest part of the cave. Tell #bWoodrock#k, dear."),
-	})
-end
+	},
+}
 
 -- q59049s Finding King Kobold, Woodrock
-function stump.findingKingStart(speaker: Npc, user: User, q: Quest)
-	offer(speaker, q, {
+talk[quest.findingKing] = {
+	start = {
 		say("I owe you and Tom an apology, but that can wait. A King Kobold, you say?"),
 		say("Find him in the depths of the #m866000150# and put an end to this."),
-	})
-end
+	},
+}
 
 -- q59051s Kobold Fragrance, Mama Tom: the musk comes with the start
 function stump.fragranceStart(speaker: Npc, user: User, q: Quest)
@@ -285,22 +255,18 @@ function stump.forRealStart(speaker: Npc, user: User, q: Quest)
 	end
 end
 
--- q59061s The Story of Heroes, Woodrock
-function stump.storyOfHeroesStart(speaker: Npc, user: User, q: Quest)
-	offer(speaker, q, {
+-- q59061s and q59061e The Story of Heroes, Woodrock
+talk[quest.storyOfHeroes] = {
+	start = {
 		say("You remind me of the Heroes in the old stories. Five of them, who stood against the Black Mage."),
 		say("If you want to learn more, Victoria Island is the place. Ships leave from the #bharbor#k."),
 		say("Use the #bportal on the left side of #m866000000##k to get there."),
-	})
-end
-
--- q59061e The Story of Heroes, Woodrock
-function stump.storyOfHeroesEnd(speaker: Npc, user: User, q: Quest)
-	finish(speaker, q, {
+	},
+	finish = {
 		me("There were these really weird people at the harbor, Chief. One of them wants to see me."),
 		say("Strangers in Arboren? Be careful, child. Not everyone who smiles at you is a friend."),
-	})
-end
+	},
+}
 
 -- direction_59061 (866000220): Vicky's arrival writes 59061 map
 function stump.ferry(user: User)

@@ -1,6 +1,7 @@
 --!strict
 -- The Shade's Maple World arc 38031-38058: the hero visits, their NPC talks, the strait, the vaults and the Lupins
 local direction = require("lib/direction")
+local questTalk = require("lib/quest_talk")
 local shade = require("lib/shade")
 
 local maple = {}
@@ -108,21 +109,10 @@ maple.lupin = {
 local kComeBack = "Come back when you're ready."
 local kRoom = "Make some room in your inventory and talk to me again."
 
-export type Line = string | { me: string }
-
-type Side = {
-	pages: { Line },
-	yes: { Line }?,
-	no: Line?,
-}
-
-type Talk = {
-	start: Side?,
-	finish: Side?,
-}
+export type Line = questTalk.Page
 
 -- Quest.wz Say.img of the arc, page for page
-local talks: { [number]: Talk } = {
+local talks: { [number]: questTalk.Talk } = {
 	[38031] = {
 		start = {
 			pages = { { me = "This is Maple World, no doubt. Ahh, finally people that look like me! Still, something is different. I should talk to the townspeople for some information." } },
@@ -328,88 +318,31 @@ local waiting: { [number]: string } = {
 	[38057] = "That girl is the only way to reach Luminous. I can only help you this much.",
 }
 
-local function textOf(line: Line): (string, boolean)
-	if type(line) == "string" then
-		return line, false
-	end
-	return line.me, true
-end
+local refusal: questTalk.Refusal = {
+	ask = function(quest: Quest): string
+		return `Will you take on #b{quest.name}#k?`
+	end,
+	startFailed = kComeBack,
+	completeFailed = kRoom,
+}
 
-local function sayLine(npc: Npc, line: Line, last: boolean)
-	local text, me = textOf(line)
-	if last then
-		npc:sayOk(text, { playerSpeaks = me })
-	else
-		npc:sayNext(text, { playerSpeaks = me })
-	end
-end
-
--- Next on each line, OK on the last
-function maple.talk(npc: Npc, lines: { Line })
-	for index, line in lines do
-		sayLine(npc, line, index == #lines)
-	end
-end
+local sideOptions: questTalk.SideOptions = { closeLast = true }
 
 -- Next on every line: a dialog the script goes on after
 function maple.lead(npc: Npc, lines: { Line })
-	for _, line in lines do
-		sayLine(npc, line, false)
-	end
+	questTalk.lead(npc, lines)
 end
 
 -- The quest window's offer as a talk: pages, accept, start, answer
 function maple.offer(npc: Npc, quest: Quest): boolean
 	local talk = talks[quest.id]
-	local side = if talk ~= nil then talk.start else nil
-	if side == nil or #side.pages == 0 then
-		if not npc:askAccept(`Will you take on #b{quest.name}#k?`) then
-			return false
-		end
-	else
-		local pages = side.pages
-		for index = 1, #pages - 1 do
-			sayLine(npc, pages[index], false)
-		end
-		local text, me = textOf(pages[#pages])
-		if not npc:askAccept(text, { playerSpeaks = me }) then
-			local no = side.no
-			if no ~= nil then
-				sayLine(npc, no, true)
-			end
-			return false
-		end
-	end
-	if not quest:start() then
-		npc:sayOk(kComeBack)
-		return false
-	end
-	local yes = if side ~= nil then side.yes else nil
-	if yes ~= nil then
-		maple.talk(npc, yes)
-	end
-	return true
+	return questTalk.offer(npc, quest, if talk ~= nil then talk.start else nil, refusal)
 end
 
 -- The quest window's end as a talk: the pages, the act, then the closing lines
 function maple.finish(npc: Npc, quest: Quest): boolean
 	local talk = talks[quest.id]
-	local side = if talk ~= nil then talk.finish else nil
-	local yes = if side ~= nil then side.yes else nil
-	if side ~= nil then
-		local pages = side.pages
-		for index, page in pages do
-			sayLine(npc, page, yes == nil and index == #pages)
-		end
-	end
-	if not quest:complete() then
-		npc:sayOk(kRoom)
-		return false
-	end
-	if yes ~= nil then
-		maple.talk(npc, yes)
-	end
-	return true
+	return questTalk.complete(npc, quest, if talk ~= nil then talk.finish else nil, refusal, sideOptions)
 end
 
 local function inList(list: string, token: string): boolean

@@ -12,6 +12,7 @@
 #include <system_error>
 #include <vector>
 
+#include "util/find.h"
 #include "util/log.h"
 #include "util/numeric.h"
 #include "wz/game_data.h"
@@ -176,15 +177,11 @@ const MonsterBookInfo& MonsterBookInfo::Get() {
 }
 
 const MonsterCard* MonsterBookInfo::GetCard(const int32_t item_id) const {
-  const auto found =
-      std::ranges::lower_bound(cards_, item_id, {}, &MonsterCard::item_id);
-  return found != cards_.end() && found->item_id == item_id ? &*found : nullptr;
+  return util::FindSorted(cards_, item_id, &MonsterCard::item_id);
 }
 
 const MonsterBookSet* MonsterBookInfo::GetSet(const int32_t set_id) const {
-  const auto found =
-      std::ranges::lower_bound(sets_, set_id, {}, &MonsterBookSet::set_id);
-  return found != sets_.end() && found->set_id == set_id ? &*found : nullptr;
+  return util::FindSorted(sets_, set_id, &MonsterBookSet::set_id);
 }
 
 const MonsterBookGeneralStats* MonsterBookInfo::GetGeneralStats(

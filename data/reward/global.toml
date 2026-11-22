@@ -6,7 +6,7 @@ item = 4001126  # Maple Leaf
 min_level = 1
 max_level = 300
 min = 1
-max = 1
+max = 3
 prob = 400000
 
 [[global]]
@@ -14,7 +14,7 @@ item = 4001832  # Spell Trace
 min_level = 1
 max_level = 300
 min = 1
-max = 1
+max = 5
 prob = 200000
 
 [[global]]

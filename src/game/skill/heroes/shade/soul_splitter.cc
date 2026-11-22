@@ -7,6 +7,7 @@
 #include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
 #include "game/mob/seperate_soul.h"
+#include "game/skill/explorer/explorer.h"
 #include "game/skill/skill_id.h"
 #include "user/user.h"
 #include "wz/skill_info.h"
@@ -31,19 +32,19 @@ LONEMS_ATTACK_HANDLER(SkillId::kHidden4SoulSplitter) {
       .value = skill.z(),
       .reason = request.skill_id,
       .expire = split.end};
-  for (const combat::AttackTargetResult& target : result.target_list()) {
-    const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
-    if (target.killed || target.damage <= 0 || mob == nullptr || mob->dead() ||
-        mob::IsSeperateSoulDummy(*mob) || mob::IsSeperateSoulOriginal(*mob)) {
-      continue;
-    }
-    if (!mob::CanSeperateSoul(*mob)) {
-      static_cast<void>(field->SetMobTemporaryStat(
-          target.mob_id, std::span(&amplify, 1), now));
-      continue;
-    }
-    static_cast<void>(field->SeperateMobSoul(target.mob_id, split, now));
-  }
+  ForEachLiveHitMob(
+      *field, result, HitDamage::kDamaged,
+      [&](const combat::AttackTargetResult& target, const mob::Mob& mob) {
+        if (mob::IsSeperateSoulDummy(mob) || mob::IsSeperateSoulOriginal(mob)) {
+          return;
+        }
+        if (!mob::CanSeperateSoul(mob)) {
+          static_cast<void>(field->SetMobTemporaryStat(
+              target.mob_id, std::span(&amplify, 1), now));
+          return;
+        }
+        static_cast<void>(field->SeperateMobSoul(target.mob_id, split, now));
+      });
 }
 
 }  // namespace lonems::game::skill

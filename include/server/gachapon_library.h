@@ -1,60 +1,24 @@
 #ifndef LONEMS_SERVER_GACHAPON_LIBRARY_H_
 #define LONEMS_SERVER_GACHAPON_LIBRARY_H_
 
-#include <asio/executor_work_guard.hpp>
-#include <asio/io_context.hpp>
 #include <filesystem>
-#include <functional>
-#include <memory>
-#include <mutex>
-#include <thread>
-#include <vector>
+#include <string_view>
 
 #include "game/gachapon/gachapon.h"
+#include "server/data_library.h"
 
 namespace lonems::server {
 
-class GachaponLibrary {
- public:
-  using Publish =
-      std::function<void(std::shared_ptr<const game::gachapon::GachaponInfo>)>;
-  using ReloadDone =
-      std::move_only_function<void(const game::gachapon::GachaponLoadResult&)>;
+struct GachaponLibraryTraits {
+  using Info = game::gachapon::GachaponInfo;
+  using LoadResult = game::gachapon::GachaponLoadResult;
+  static constexpr std::string_view kThreadLabel = "[Gachapon] reload thread";
 
-  explicit GachaponLibrary(std::filesystem::path root);
-  ~GachaponLibrary();
-  GachaponLibrary(const GachaponLibrary&) = delete;
-  GachaponLibrary& operator=(const GachaponLibrary&) = delete;
-  GachaponLibrary(GachaponLibrary&&) = delete;
-  GachaponLibrary& operator=(GachaponLibrary&&) = delete;
-
-  [[nodiscard]] const std::filesystem::path& root() const { return root_; }
-
-  // Startup, on the caller's thread. Keeps the snapshot only without errors
-  [[nodiscard]] game::gachapon::GachaponLoadResult Load();
-  [[nodiscard]] std::shared_ptr<const game::gachapon::GachaponInfo> current()
-      const;
-
-  // Only before any Reload. Each publish is posted to its context
-  void Subscribe(asio::io_context& context, Publish publish);
-
-  // A failed reload changes nothing
-  void Reload(asio::io_context& reply_context, ReloadDone done);
-
- private:
-  struct Subscriber {
-    asio::io_context* context = nullptr;
-    Publish publish;
-  };
-
-  std::filesystem::path root_;
-  mutable std::mutex mutex_;
-  std::shared_ptr<const game::gachapon::GachaponInfo> current_;
-  std::vector<Subscriber> subscribers_;
-  asio::io_context worker_context_;
-  asio::executor_work_guard<asio::io_context::executor_type> worker_guard_;
-  std::thread worker_;
+  [[nodiscard]] static LoadResult Load(const std::filesystem::path& root);
 };
+
+extern template class DataLibrary<GachaponLibraryTraits>;
+using GachaponLibrary = DataLibrary<GachaponLibraryTraits>;
 
 }  // namespace lonems::server
 

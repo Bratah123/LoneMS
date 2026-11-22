@@ -95,18 +95,11 @@ LONEMS_SKILL_HANDLER(SkillId::kPhantom3BadLuckWard) {
   user.SetTemporaryStat(entries);
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kPhantom3ClairDeLune) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndiePAD,
-                             data.indie_pad(), skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieACC,
-                             data.indie_acc(), skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kPhantom3ClairDeLune,
+                  {CharacterTemporaryStat::kIndiePAD,
+                   wz::SkillField::kIndiePad},
+                  {CharacterTemporaryStat::kIndieACC,
+                   wz::SkillField::kIndieAcc})
 
 LONEMS_ATTACK_HANDLER(SkillId::kPhantom3RapierWit1006) {
   combat::OpenAddAttack(user, kRapierWit, request.skill_id,

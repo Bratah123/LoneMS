@@ -674,12 +674,8 @@ void SlowKaiserTargets(const user::User& user,
   if (value == 0 || seconds <= 0) {
     return;
   }
-  const mob::MobTemporaryStatEntry slow{
-      .stat = mob::MobStatFlag::kSpeed,
-      .value = value,
-      .reason = skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(seconds)};
-  SetHitMobStatus(user, result, std::span(&slow, 1), prop, bosses);
+  SetHitMobStat(user, result, mob::MobStatFlag::kSpeed, value, skill_id,
+                std::chrono::seconds(seconds), prop, bosses);
 }
 
 void StunKaiserTargets(const user::User& user,
@@ -689,12 +685,7 @@ void StunKaiserTargets(const user::User& user,
   if (seconds <= 0) {
     return;
   }
-  const mob::MobTemporaryStatEntry stun{
-      .stat = mob::MobStatFlag::kStun,
-      .value = kSkillMobStatusActive,
-      .reason = skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(seconds)};
-  SetHitMobStatus(user, result, std::span(&stun, 1), prop, false);
+  StunHitMobs(user, result, skill_id, prop, seconds);
 }
 
 KaiserLook GetKaiserLook(const user::User& user) {

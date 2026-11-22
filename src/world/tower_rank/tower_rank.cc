@@ -398,33 +398,6 @@ void TowerRankService::Drain() {
   done.get_future().wait();
 }
 
-void TowerRankServices::Add(asio::io_context& context, db::Database& database,
-                            const uint8_t world_id) {
-  services_.push_back(
-      std::make_unique<TowerRankService>(context, database, world_id));
-}
-
-TowerRankService* TowerRankServices::Find(const uint8_t world_id) const {
-  for (const auto& service : services_) {
-    if (service->world_id() == world_id) {
-      return service.get();
-    }
-  }
-  return nullptr;
-}
-
-void TowerRankServices::Start() {
-  for (const auto& service : services_) {
-    service->Start();
-  }
-}
-
-void TowerRankServices::Drain() {
-  for (const auto& service : services_) {
-    service->Drain();
-  }
-}
-
 bool ReportTowerRun(const user::User& user, const int32_t floor,
                     const uint32_t seconds) {
   if (user.world_notifier() == nullptr) {

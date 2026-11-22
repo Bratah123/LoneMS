@@ -232,24 +232,15 @@ LONEMS_SKILL_HANDLER(SkillId::kSoulFighterHandOfLight) {
   if (HoldsReason(user, forge)) {
     user.ResetTemporaryStat(forge);
   }
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kLightOfSpirit, data.x(),
-                             skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndiePAD,
-                             data.indie_pad(), skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
+  static constexpr std::array<SkillStat, 2> kRows = {{
+      {CharacterTemporaryStat::kLightOfSpirit, wz::SkillField::kX},
+      {CharacterTemporaryStat::kIndiePAD, wz::SkillField::kIndiePad},
+  }};
+  SetSkillStats(user, skill, level, kRows);
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kSoulFighterSoulElement) {
-  const stat::TemporaryStatEntry element = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kElementSoul, kElementSoulActive, skill, level,
-      stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&element, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kSoulFighterSoulElement,
+                  {CharacterTemporaryStat::kElementSoul, kElementSoulActive})
 
 // Its text: prop % immobility for subTime s on each hit while it is held
 LONEMS_SKILL_EVENT(SkillId::kSoulFighterSoulElement,
@@ -266,14 +257,10 @@ LONEMS_SKILL_EVENT(SkillId::kSoulFighterSoulElement,
   if (data.prop() <= 0 || data.sub_time() <= 0) {
     return;
   }
-  const mob::MobTemporaryStatEntry stun{
-      .stat = mob::MobStatFlag::kStun,
-      .value = kSkillMobStatusActive,
-      .reason = skill.skill_id(),
-      .expire =
-          field::FieldClock::now() + std::chrono::seconds(data.sub_time())};
-  SetHitMobStatus(user, *attack.result, std::span(&stun, 1), data.prop(),
-                  kSoulElementOnBosses);
+  SetHitMobStat(user, *attack.result, mob::MobStatFlag::kStun,
+                kSkillMobStatusActive, skill.skill_id(),
+                std::chrono::seconds(data.sub_time()), data.prop(),
+                kSoulElementOnBosses);
 }
 
 // Under Equinox a toggled-off pose ends Equinox and both halves with it

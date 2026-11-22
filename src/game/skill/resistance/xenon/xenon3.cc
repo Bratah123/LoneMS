@@ -249,41 +249,35 @@ LONEMS_SKILL_EVENT(SkillId::kResHybrid3Triangulation,
     return;
   }
   const field::FieldClock::time_point now = field::FieldClock::now();
-  for (const combat::AttackTargetResult& target :
-       resolved.result->target_list()) {
-    if (target.killed || target.damage <= 0) {
-      continue;
-    }
-    const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
-    if (mob == nullptr || mob->dead()) {
-      continue;
-    }
-    const mob::MobTemporaryStatEntry* held =
-        mob->GetTemporaryStat(mob::MobStatFlag::kExplosion);
-    if (held != nullptr &&
-        (held->reason != skill.skill_id() ||
-         std::cmp_not_equal(held->extra[mob::kExplosionOwnerExtra],
-                            user.character_id()))) {
-      continue;
-    }
-    const int32_t airframes = held != nullptr ? held->value : 0;
-    if (airframes >= constants::kTriangulationReadyAirframes) {
-      continue;
-    }
-    if (airframes < constants::kTriangulationRolledAirframes &&
-        !RollSkillProp(*field, data.prop())) {
-      continue;
-    }
-    mob::MobTemporaryStatEntry mark{
-        .stat = mob::MobStatFlag::kExplosion,
-        .value = airframes + kTriangulationAirframeStep,
-        .reason = skill.skill_id(),
-        .expire = now + std::chrono::seconds(data.time())};
-    mark.extra[mob::kExplosionOwnerExtra] =
-        static_cast<int32_t>(user.character_id());
-    std::ignore =
-        field->SetMobTemporaryStat(target.mob_id, std::span(&mark, 1), now);
-  }
+  ForEachLiveHitMob(
+      *field, *resolved.result, HitDamage::kDamaged,
+      [&](const combat::AttackTargetResult& target, const mob::Mob& mob) {
+        const mob::MobTemporaryStatEntry* held =
+            mob.GetTemporaryStat(mob::MobStatFlag::kExplosion);
+        if (held != nullptr &&
+            (held->reason != skill.skill_id() ||
+             std::cmp_not_equal(held->extra[mob::kExplosionOwnerExtra],
+                                user.character_id()))) {
+          return;
+        }
+        const int32_t airframes = held != nullptr ? held->value : 0;
+        if (airframes >= constants::kTriangulationReadyAirframes) {
+          return;
+        }
+        if (airframes < constants::kTriangulationRolledAirframes &&
+            !RollSkillProp(*field, data.prop())) {
+          return;
+        }
+        mob::MobTemporaryStatEntry mark{
+            .stat = mob::MobStatFlag::kExplosion,
+            .value = airframes + kTriangulationAirframeStep,
+            .reason = skill.skill_id(),
+            .expire = now + std::chrono::seconds(data.time())};
+        mark.extra[mob::kExplosionOwnerExtra] =
+            static_cast<int32_t>(user.character_id());
+        std::ignore =
+            field->SetMobTemporaryStat(target.mob_id, std::span(&mark, 1), now);
+      });
 }
 
 // A ready mark of the sender's own: LP 619 at the mob, the mark spent

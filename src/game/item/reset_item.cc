@@ -62,21 +62,6 @@ int32_t ResetCashOffset(const int32_t item_id) {
   return offset >= 0 && offset < kResetCashItemRange ? offset : -1;
 }
 
-int16_t* ResetItemBasicStat(CharacterStat& stat, const uint64_t flag) {
-  switch (flag) {
-    case cs::kStr:
-      return &stat.str;
-    case cs::kDex:
-      return &stat.dex;
-    case cs::kInt:
-      return &stat.int_;
-    case cs::kLuk:
-      return &stat.luk;
-    default:
-      return nullptr;
-  }
-}
-
 // SendSkillResetItemUseRequest 0x1685640: the skills its count adds up
 bool IsSkillResetCounted(const CharacterStat& stat, const SkillRecord& record,
                          const wz::SkillEntry& skill) {
@@ -194,7 +179,7 @@ std::expected<AbilityResetPlan, std::string_view> PlanAbilityReset(
   }
   AbilityResetPlan plan{.stat = stat};
   for (const uint64_t flag : {cs::kStr, cs::kDex, cs::kInt, cs::kLuk}) {
-    int16_t* value = ResetItemBasicStat(plan.stat, flag);
+    int16_t* value = character::BasicStatField(plan.stat, flag);
     if (*value > constants::kMinBasicStat) {
       plan.refunded += *value - constants::kMinBasicStat;
       *value = static_cast<int16_t>(constants::kMinBasicStat);
@@ -229,7 +214,8 @@ std::expected<AbilityChangePlan, std::string_view> PlanAbilityChange(
   AbilityChangePlan plan{.stat = stat, .flags = to | from};
   CharacterStat& next = plan.stat;
   const bool no_mana = character::IsNoManaJob(stat.job);
-  if (int16_t* value = ResetItemBasicStat(next, from); value != nullptr) {
+  if (int16_t* value = character::BasicStatField(next, from);
+      value != nullptr) {
     if (*value <= constants::kMinBasicStat) {
       return std::unexpected("the stat to lower is at its minimum");
     }
@@ -247,7 +233,7 @@ std::expected<AbilityChangePlan, std::string_view> PlanAbilityChange(
       return std::unexpected("Max MP has no floor or would fall under it");
     }
   }
-  if (int16_t* value = ResetItemBasicStat(next, to); value != nullptr) {
+  if (int16_t* value = character::BasicStatField(next, to); value != nullptr) {
     if (*value >= constants::kMaxBasicStat) {
       return std::unexpected("the stat to raise is at its maximum");
     }

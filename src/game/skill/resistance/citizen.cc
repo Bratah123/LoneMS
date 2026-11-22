@@ -11,17 +11,9 @@
 namespace lonems::game::skill {
 
 // DoActiveSkill_StatChange 0x154736D refuses it while nSneak is above 0
-LONEMS_SKILL_HANDLER(SkillId::kCitizenInfiltrate) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kSneak, data.x(),
-                             skill, level, now),
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kSpeed, data.speed(),
-                             skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kCitizenInfiltrate,
+                  {stat::CharacterTemporaryStat::kSneak, wz::SkillField::kX},
+                  {stat::CharacterTemporaryStat::kSpeed,
+                   wz::SkillField::kSpeed})
 
 }  // namespace lonems::game::skill

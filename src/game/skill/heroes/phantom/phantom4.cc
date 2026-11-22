@@ -209,26 +209,14 @@ LONEMS_ATTACK_GATE(SkillId::kPhantom4Penombre1010) {
 
 // Skill.wz [mob] x on each mob it hits, for time s
 LONEMS_ATTACK_HANDLER(SkillId::kPhantom4Penombre1010) {
-  const mob::MobTemporaryStatEntry defense{
-      .stat = mob::MobStatFlag::kPDR,
-      .value = skill.x(),
-      .reason = request.skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(skill.time())};
-  SetHitMobStatus(user, result, std::span(&defense, 1), kSkillPropAlways, true);
+  SetHitMobStat(user, result, mob::MobStatFlag::kPDR, skill.x(),
+                request.skill_id, std::chrono::seconds(skill.time()),
+                kSkillPropAlways, true);
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kPhantom4PriereDAria) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kDamR, data.dam_r(), skill,
-                             level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIgnoreMobpdpR, data.x(),
-                             skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kPhantom4PriereDAria,
+                  {CharacterTemporaryStat::kDamR, wz::SkillField::kDamR},
+                  {CharacterTemporaryStat::kIgnoreMobpdpR, wz::SkillField::kX})
 
 // DoActiveSkill 0x154B2B0 casts it through DoActiveSkill_StatChange flag 4
 LONEMS_SKILL_HANDLER(SkillId::kPhantom4VolDAme) {

@@ -1,5 +1,4 @@
 #include <chrono>
-#include <span>
 
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
@@ -18,12 +17,9 @@ LONEMS_SKILL_HANDLER(SkillId::kCannonShooterMonkeyPush) {}
 
 // Its text: slows on prop for time seconds, bosses too
 LONEMS_ATTACK_HANDLER(SkillId::kCannonShooterBlastBack) {
-  const mob::MobTemporaryStatEntry slow{
-      .stat = mob::MobStatFlag::kSpeed,
-      .value = skill.z(),
-      .reason = request.skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(skill.time())};
-  SetHitMobStatus(user, result, std::span(&slow, 1), skill.prop(), true);
+  SetHitMobStat(user, result, mob::MobStatFlag::kSpeed, skill.z(),
+                request.skill_id, std::chrono::seconds(skill.time()),
+                skill.prop(), true);
 }
 
 }  // namespace lonems::game::skill

@@ -50,16 +50,15 @@ void StunAttackTargets(user::User& user, const combat::AttackResult& result,
                                         .value = kSkillMobStatusActive,
                                         .reason = skill_id,
                                         .expire = now + duration};
-  for (const combat::AttackTargetResult& target : result.target_list()) {
-    const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
-    if (target.killed || mob == nullptr || mob->dead() ||
-        mob->mob_template().boss() != 0 ||
-        field->rng()->NextInt(0, util::kPercent32 - 1) >= prop) {
-      continue;
-    }
-    std::ignore =
-        field->SetMobTemporaryStat(target.mob_id, std::span(&stun, 1), now);
-  }
+  ForEachLiveHitMob(
+      *field, result, HitDamage::kAny,
+      [&](const combat::AttackTargetResult& target, const mob::Mob& mob) {
+        if (mob.mob_template().boss() != 0 || !RollSkillProp(*field, prop)) {
+          return;
+        }
+        std::ignore =
+            field->SetMobTemporaryStat(target.mob_id, std::span(&stun, 1), now);
+      });
 }
 
 // The client pulls the targets in, the server stuns them
@@ -69,30 +68,19 @@ LONEMS_ATTACK_HANDLER(SkillId::kSpearmanSpearSweep) {
 }
 
 // Booster n is the attack speed change, a negative x is faster
-LONEMS_SKILL_HANDLER(SkillId::kSpearmanWeaponBooster) {
-  const stat::TemporaryStatEntry booster = MakeSkillTemporaryStat(
-      stat::CharacterTemporaryStat::kBooster, skill.GetLevelData(level).x(),
-      skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&booster, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kSpearmanWeaponBooster,
+                  {stat::CharacterTemporaryStat::kBooster, wz::SkillField::kX})
 
 // BasicStat::SetFrom 0xD22540 adds MaxHP and MaxMP n as a percent
 LONEMS_SKILL_HANDLER(SkillId::kSpearmanHyperBody) {
   const wz::SkillLevelData data = skill.GetLevelData(level);
   const stat::TemporaryStatClock::time_point now =
       stat::TemporaryStatClock::now();
-  int32_t max_hp = data.x();
-  int32_t max_mp = data.y();
-  if (const stat::LearnedSkill vitality = user.GetLearnedSkill(
-          SkillIdValue(SkillId::kDarkKnightHyperBodyVitality));
-      vitality.learned()) {
-    max_hp += vitality.data().x();
-  }
-  if (const stat::LearnedSkill spirit = user.GetLearnedSkill(
-          SkillIdValue(SkillId::kDarkKnightHyperBodySpirit));
-      spirit.learned()) {
-    max_mp += spirit.data().y();
-  }
+  const int32_t max_hp =
+      data.x() + LearnedX(user, SkillId::kDarkKnightHyperBodyVitality);
+  const int32_t max_mp =
+      data.y() + LearnedValue(user, SkillId::kDarkKnightHyperBodySpirit,
+                              &wz::SkillLevelData::y);
   std::array stats = {
       MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kMaxHP, max_hp,
                              skill, level, now),

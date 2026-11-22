@@ -479,6 +479,10 @@ class SkillEntry {
     }
     return {this, values_ + (static_cast<size_t>(level - 1) * stride_)};
   }
+  // SKILLENTRY::GetLevelData 0xCBE7A0 reads level 1 for a level out of range
+  [[nodiscard]] SkillLevelData GetClientLevelData(const int32_t level) const {
+    return GetLevelData(level >= 1 && level <= level_count_ ? level : 1);
+  }
 
  private:
   friend class SkillLevelData;

@@ -16,6 +16,7 @@
 
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
+#include "util/load_error.h"
 #include "util/rng.h"
 
 namespace lonems::user {
@@ -161,14 +162,7 @@ class GachaponInfo {
   std::vector<GachaponFeatured> featured_;
 };
 
-struct GachaponLoadError {
-  std::string path;
-  int32_t line = 0;
-  std::string key;
-  std::string message;
-
-  [[nodiscard]] std::string ToString() const;
-};
+using GachaponLoadError = util::LoadError;
 
 struct GachaponLoadResult {
   std::shared_ptr<const GachaponInfo> info =
@@ -186,8 +180,6 @@ struct GachaponLoadResult {
 // The pool has at least one entry
 [[nodiscard]] const GachaponEntry& Roll(const GachaponPool& pool,
                                         util::Rng& rng);
-
-[[nodiscard]] uint16_t PrizeQuantity(const item::ItemSlot& item);
 
 class GachaponHistory {
  public:

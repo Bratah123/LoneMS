@@ -167,12 +167,8 @@ LONEMS_SKILL_HANDLER(SkillId::kKnightHpRecovery) {
 }
 
 // CombatOrders n is the skill levels RecalcStats adds, members copy it
-LONEMS_SKILL_HANDLER(SkillId::kKnightCombatOrders) {
-  const stat::TemporaryStatEntry orders = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kCombatOrders, skill.GetLevelData(level).x(),
-      skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&orders, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kKnightCombatOrders,
+                  {CharacterTemporaryStat::kCombatOrders, wz::SkillField::kX})
 
 // PDamageForMvP 0xD1182A reads PAD and MAD n of 1211013 as a percent
 LONEMS_SKILL_HANDLER(SkillId::kKnightThreaten) {
@@ -257,7 +253,7 @@ LONEMS_SKILL_EVENT(SkillId::kKnightShieldMastery, SkillEvent::kMobHitMissed) {
   const field::FieldClock::time_point now = field::FieldClock::now();
   const mob::MobTemporaryStatEntry stun{
       .stat = mob::MobStatFlag::kStun,
-      .value = kMobStatusActive,
+      .value = kSkillMobStatusActive,
       .reason = skill.skill_id(),
       .expire = now + std::chrono::seconds(data.time())};
   std::ignore =

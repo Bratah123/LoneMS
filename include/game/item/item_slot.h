@@ -323,6 +323,11 @@ using ItemSlot = std::variant<ItemSlotEquip, ItemSlotBundle, ItemSlotPet>;
 
 [[nodiscard]] const ItemSlotBase& Base(const ItemSlot& item);
 [[nodiscard]] ItemSlotType Type(const ItemSlot& item);
+// A bundle's number, 1 for an equip or a pet
+[[nodiscard]] inline int32_t SlotNumber(const ItemSlot& item) {
+  const auto* bundle = std::get_if<ItemSlotBundle>(&item);
+  return bundle != nullptr ? bundle->number : 1;
+}
 
 // GW_ItemSlotBase::Decode 0x6C1670: type byte, then the type's RawDecode
 void Encode(net::OutPacket& packet, const ItemSlot& item);

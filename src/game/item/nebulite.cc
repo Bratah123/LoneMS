@@ -135,8 +135,7 @@ constexpr std::array<BodyPart, 8> kAccessoryBodyParts = {
   if (index >= percents.size()) {
     return grade;
   }
-  const bool up =
-      rng.NextInt(1, constants::kMaxSuccessPercent) <= percents[index];
+  const bool up = rng.Roll(percents[index], constants::kMaxSuccessPercent);
   return up ? static_cast<NebuliteGrade>(static_cast<int8_t>(grade) + 1)
             : grade;
 }

@@ -95,31 +95,30 @@ LONEMS_SKILL_EVENT(SkillId::kZero3ArmorSplit, SkillEvent::kAttackResolved) {
     return;
   }
   const field::FieldClock::time_point now = field::FieldClock::now();
-  for (const combat::AttackTargetResult& target :
-       attack.result->target_list()) {
-    if (user.field() != field || !IsHitTarget(*field, target) ||
-        !RollSkillProp(*field, data.prop())) {
-      continue;
-    }
-    const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
-    const mob::MobTemporaryStatEntry* pdr =
-        mob->GetTemporaryStat(mob::MobStatFlag::kPDR);
-    if (pdr != nullptr && pdr->reason != skill.skill_id()) {
-      continue;
-    }
-    const int32_t stacks =
-        pdr == nullptr
-            ? 1
-            : std::clamp(pdr->extra[kPdrStackExtra] + 1, 1, data.x());
-    mob::MobTemporaryStatEntry split{
-        .stat = mob::MobStatFlag::kPDR,
-        .value = -data.y() * stacks,
-        .reason = skill.skill_id(),
-        .expire = now + std::chrono::seconds(data.time())};
-    split.extra[kPdrStackExtra] = stacks;
-    std::ignore =
-        field->SetMobTemporaryStat(target.mob_id, std::span(&split, 1), now);
-  }
+  ForEachLiveHitMob(
+      *field, *attack.result, HitDamage::kDamaged,
+      [&](const combat::AttackTargetResult& target, const mob::Mob& mob) {
+        if (user.field() != field || !RollSkillProp(*field, data.prop())) {
+          return;
+        }
+        const mob::MobTemporaryStatEntry* pdr =
+            mob.GetTemporaryStat(mob::MobStatFlag::kPDR);
+        if (pdr != nullptr && pdr->reason != skill.skill_id()) {
+          return;
+        }
+        const int32_t stacks =
+            pdr == nullptr
+                ? 1
+                : std::clamp(pdr->extra[kPdrStackExtra] + 1, 1, data.x());
+        mob::MobTemporaryStatEntry split{
+            .stat = mob::MobStatFlag::kPDR,
+            .value = -data.y() * stacks,
+            .reason = skill.skill_id(),
+            .expire = now + std::chrono::seconds(data.time())};
+        split.extra[kPdrStackExtra] = stacks;
+        std::ignore = field->SetMobTemporaryStat(target.mob_id,
+                                                 std::span(&split, 1), now);
+      });
 }
 
 // Its text: an Alpha hit recovers z Time Force at y %, once an attack

@@ -27,13 +27,9 @@ using stat::CharacterTemporaryStat;
 
 }  // namespace
 
-LONEMS_SKILL_HANDLER(SkillId::kMichael3RadiantCharge) {
-  const stat::TemporaryStatEntry charge =
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieDamR,
-                             skill.GetLevelData(level).indie_dam_r(), skill,
-                             level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&charge, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kMichael3RadiantCharge,
+                  {CharacterTemporaryStat::kIndieDamR,
+                   wz::SkillField::kIndieDamR})
 
 // No client code reads 51120043-51120045, the handler adds their keys
 LONEMS_SKILL_HANDLER(SkillId::kMichael3EnduringSpirit) {

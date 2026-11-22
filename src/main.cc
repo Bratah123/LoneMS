@@ -83,6 +83,25 @@ namespace util = lonems::util;
 namespace world = lonems::world;
 namespace wz = lonems::wz;
 
+// Logs the errors, throws failure when there are any, then logs the warnings
+template <typename Library>
+auto LoadOrThrow(Library& library, const std::string_view tag,
+                 const char* const failure) {
+  auto result = library.Load();
+  for (const auto& error : result.errors) {
+    util::LogError("{} {}", tag, error.ToString());
+  }
+  if (!result.errors.empty()) {
+    throw std::runtime_error(failure);
+  }
+  if constexpr (requires { result.warnings; }) {
+    for (const std::string& warning : result.warnings) {
+      util::LogWarn("{} {}", tag, warning);
+    }
+  }
+  return result;
+}
+
 int Run() {
   server::InitServerSettings();
   const size_t hardware_threads = std::thread::hardware_concurrency();
@@ -171,34 +190,16 @@ int Run() {
 
   server::ShopLibrary shop_library(
       lonems::game::shop::ShopRootFromEnvironment());
-  const lonems::game::shop::ShopLoadResult shops = shop_library.Load();
-  for (const lonems::game::shop::ShopLoadError& error : shops.errors) {
-    util::LogError("[Shop] {}", error.ToString());
-  }
-  if (!shops.errors.empty()) {
-    throw std::runtime_error("shop files failed to load");
-  }
-  for (const std::string& warning : shops.warnings) {
-    util::LogWarn("[Shop] {}", warning);
-  }
+  const lonems::game::shop::ShopLoadResult shops =
+      LoadOrThrow(shop_library, "[Shop]", "shop files failed to load");
   util::LogInfo("Shops: {} shops from {}.", shops.info->shops().size(),
                 shop_library.root().generic_string());
   lonems::game::shop::LogShopCoverage(*shops.info);
 
   server::GachaponLibrary gachapon_library(
       lonems::game::gachapon::GachaponRootFromEnvironment());
-  const lonems::game::gachapon::GachaponLoadResult gachapon =
-      gachapon_library.Load();
-  for (const lonems::game::gachapon::GachaponLoadError& error :
-       gachapon.errors) {
-    util::LogError("[Gachapon] {}", error.ToString());
-  }
-  if (!gachapon.errors.empty()) {
-    throw std::runtime_error("gachapon files failed to load");
-  }
-  for (const std::string& warning : gachapon.warnings) {
-    util::LogWarn("[Gachapon] {}", warning);
-  }
+  const lonems::game::gachapon::GachaponLoadResult gachapon = LoadOrThrow(
+      gachapon_library, "[Gachapon]", "gachapon files failed to load");
   util::LogInfo("Gachapon: {} pools, {} entries and {} notices from {}.",
                 gachapon.info->pools().size(), gachapon.info->entry_count(),
                 gachapon.info->notices().size(),
@@ -206,13 +207,8 @@ int Run() {
 
   server::RewardLibrary reward_library(
       lonems::game::reward::RewardRootFromEnvironment());
-  const lonems::game::reward::RewardLoadResult rewards = reward_library.Load();
-  for (const lonems::game::reward::RewardLoadError& error : rewards.errors) {
-    util::LogError("[Reward] {}", error.ToString());
-  }
-  if (!rewards.errors.empty()) {
-    throw std::runtime_error("reward files failed to load");
-  }
+  const lonems::game::reward::RewardLoadResult rewards =
+      LoadOrThrow(reward_library, "[Reward]", "reward files failed to load");
   util::LogInfo(
       "Rewards: {} mobs, {} reactors, {} entries and {} global drops from {}.",
       rewards.info->mobs().size(), rewards.info->reactors().size(),
@@ -222,35 +218,15 @@ int Run() {
   server::FieldDataLibrary field_data_library(
       lonems::game::field::FieldDataRootFromEnvironment());
   const lonems::game::field::FieldDataLoadResult field_data =
-      field_data_library.Load();
-  for (const lonems::game::field::FieldDataLoadError& error :
-       field_data.errors) {
-    util::LogError("[Field] {}", error.ToString());
-  }
-  if (!field_data.errors.empty()) {
-    throw std::runtime_error("field files failed to load");
-  }
-  for (const std::string& warning : field_data.warnings) {
-    util::LogWarn("[Field] {}", warning);
-  }
+      LoadOrThrow(field_data_library, "[Field]", "field files failed to load");
   util::LogInfo("Field data: {} fields, {} custom NPCs from {}.",
                 field_data.info->fields().size(), field_data.info->npc_count(),
                 field_data_library.root().generic_string());
 
   server::CashShopLibrary cash_shop_library(
       lonems::game::cash_shop::CashShopRootFromEnvironment());
-  const lonems::game::cash_shop::CashShopLoadResult catalog =
-      cash_shop_library.Load();
-  for (const lonems::game::cash_shop::CashShopLoadError& error :
-       catalog.errors) {
-    util::LogError("[CashShop] {}", error.ToString());
-  }
-  if (!catalog.errors.empty()) {
-    throw std::runtime_error("the cash shop catalog failed to load");
-  }
-  for (const std::string& warning : catalog.warnings) {
-    util::LogWarn("[CashShop] {}", warning);
-  }
+  const lonems::game::cash_shop::CashShopLoadResult catalog = LoadOrThrow(
+      cash_shop_library, "[CashShop]", "the cash shop catalog failed to load");
   util::LogInfo(
       "Cash shop: {} commodities, {} on sale, SetCashShop {} bytes plus "
       "CharacterData, from {}.",

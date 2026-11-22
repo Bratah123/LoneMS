@@ -44,33 +44,17 @@ constexpr size_t kSoulStoneLevelExtra = 0;
 
 }  // namespace
 
-LONEMS_SKILL_HANDLER(SkillId::kEvan10BlessingOfTheOnyx) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kEMAD, data.emad(), skill,
-                             level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kEPDD, data.epdd(), skill,
-                             level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kEMDD, data.emdd(), skill,
-                             level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kEvan10BlessingOfTheOnyx,
+                  {CharacterTemporaryStat::kEMAD, wz::SkillField::kEmad},
+                  {CharacterTemporaryStat::kEPDD, wz::SkillField::kEpdd},
+                  {CharacterTemporaryStat::kEMDD, wz::SkillField::kEmdd})
 
 // Its text: a prop roll stuns a normal target, 22170051 adds its time
 LONEMS_ATTACK_HANDLER(SkillId::kEvan10Blaze) {
-  const stat::LearnedSkill persist =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kEvan9BlazePersist));
   const int32_t seconds =
-      skill.time() + (persist.learned() ? persist.data().time() : 0);
-  const mob::MobTemporaryStatEntry stun{
-      .stat = mob::MobStatFlag::kStun,
-      .value = kSkillMobStatusActive,
-      .reason = request.skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(seconds)};
-  SetHitMobStatus(user, result, std::span(&stun, 1), skill.prop(), false);
+      skill.time() + LearnedValue(user, SkillId::kEvan9BlazePersist,
+                                  &wz::SkillLevelData::time);
+  StunHitMobs(user, result, request.skill_id, skill.prop(), seconds);
 }
 
 LONEMS_SKILL_USE_GATE(SkillId::kEvan10SoulStone) {
@@ -130,12 +114,8 @@ LONEMS_SKILL_EVENT(SkillId::kEvan10SoulStone, SkillEvent::kDeath) {
       net::packets::user::UserEffectType::kSoulStoneUse));
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kEvan10OnyxWill) {
-  const stat::TemporaryStatEntry will =
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kOnixDivineProtection,
-                             skill.GetLevelData(level).x(), skill, level,
-                             stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&will, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kEvan10OnyxWill,
+                  {CharacterTemporaryStat::kOnixDivineProtection,
+                   wz::SkillField::kX})
 
 }  // namespace lonems::game::skill

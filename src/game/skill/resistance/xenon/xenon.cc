@@ -147,12 +147,9 @@ combat::ForceAtomInfo MakeXenonForceAtom(const field::Field& field,
 }
 
 // powerCon is no buff cost field, so the generic buff plan refuses it
-LONEMS_SKILL_HANDLER(SkillId::kResHybridCircuitSurge) {
-  const stat::TemporaryStatEntry surge = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kIndiePAD, skill.GetLevelData(level).indie_pad(),
-      skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&surge, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kResHybridCircuitSurge,
+                  {CharacterTemporaryStat::kIndiePAD,
+                   wz::SkillField::kIndiePad})
 
 // DoActiveSkill_ForceAtomCreate 0x1546DDE sends 1 to mobCount mobs, never 0
 LONEMS_SKILL_USE_GATE(SkillId::kResHybridPinpointSalvo) {

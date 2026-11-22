@@ -14,6 +14,7 @@
 
 #include "game/constants/boss/boss_constants.h"
 #include "game/field/encounter/encounter.h"
+#include "game/field/encounter/encounter_util.h"
 #include "game/field/encounter/obtacle_atom_rain.h"
 #include "game/field/field_config.h"
 #include "game/field/object_slots.h"
@@ -109,11 +110,7 @@ constexpr MagnusParamRange kMagnusBossXRange{.low = -32'768, .high = 32'767};
 [[nodiscard]] std::optional<int32_t> MagnusRangedParam(
     const EncounterContext& context, const std::string_view key,
     const MagnusParamRange range) {
-  const std::optional<int64_t> value = context.Param(key);
-  if (!value || *value < range.low || *value > range.high) {
-    return std::nullopt;
-  }
-  return static_cast<int32_t>(*value);
+  return FindInt32Param(context, key, range.low, range.high);
 }
 
 [[nodiscard]] FieldClock::duration MagnusMilliseconds(const int64_t ms) {

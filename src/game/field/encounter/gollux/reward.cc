@@ -210,7 +210,7 @@ void GiantBossReward::PrepareBatch(util::Rng& rng) {
         kGiantBossPrizes[profile_index_ - offset];
     const int32_t chance = kGiantBossEquipChance[offset];
     for (const int32_t item : {eligible.belt, eligible.pendant}) {
-      if (rng.NextInt(1, constants::kRewardProbMax) <= chance) {
+      if (rng.Roll(chance, constants::kRewardProbMax)) {
         batch_[batch_size_++] = {.item_id = item, .count = 1};
       }
     }

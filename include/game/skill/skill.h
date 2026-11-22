@@ -1,6 +1,7 @@
 #ifndef LONEMS_GAME_SKILL_SKILL_H_
 #define LONEMS_GAME_SKILL_SKILL_H_
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -12,11 +13,23 @@
 #include "game/character/character_data.h"
 #include "game/field/field_state.h"
 #include "game/item/body_part.h"
+#include "game/skill/skill_id.h"
 #include "game/stat/temporary_stat.h"
 #include "util/rng.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
+
+[[nodiscard]] constexpr bool IsSkillIn(const std::span<const SkillId> skills,
+                                       const int32_t skill_id) {
+  return std::ranges::contains(skills, skill_id, SkillIdValue);
+}
+
+[[nodiscard]] constexpr bool IsSkillInSorted(
+    const std::span<const SkillId> sorted_skills, const int32_t skill_id) {
+  return std::ranges::binary_search(sorted_skills,
+                                    static_cast<SkillId>(skill_id));
+}
 
 // is_keydown_skill 0x6E7D20. Their CP 229 use belongs to the attack path
 [[nodiscard]] bool IsKeydownSkill(int32_t skill_id);

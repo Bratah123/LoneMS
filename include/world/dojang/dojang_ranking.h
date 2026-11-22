@@ -17,6 +17,7 @@
 #include "db/database.h"
 #include "db/dojang_ranking_repository.h"
 #include "util/load_gate.h"
+#include "world/world_service.h"
 
 namespace lonems::world::dojang {
 
@@ -90,16 +91,7 @@ class DojangRankingService {
   std::unordered_map<uint32_t, uint32_t> last_places_;
 };
 
-class DojangRankingServices {
- public:
-  void Add(asio::io_context& context, db::Database& database, uint8_t world_id);
-  [[nodiscard]] DojangRankingService* Find(uint8_t world_id) const;
-  void Start();
-  void Drain();
-
- private:
-  std::vector<std::unique_ptr<DojangRankingService>> services_;
-};
+using DojangRankingServices = WorldServices<DojangRankingService>;
 
 }  // namespace lonems::world::dojang
 

@@ -55,26 +55,6 @@ void ApplyCharacter(PartyMemberState& member, const PartyCharacter& character) {
   member.field_id = character.field_id;
 }
 
-// characters.name is ascii_general_ci, so names match case-insensitively
-constexpr size_t kNameKeyCapacity = 32;
-
-struct NameKey {
-  std::array<char, kNameKeyCapacity> text{};
-  size_t size = 0;
-
-  [[nodiscard]] std::string_view view() const { return {text.data(), size}; }
-};
-
-std::optional<NameKey> MakeNameKey(const std::string_view name) {
-  if (name.size() > kNameKeyCapacity) {
-    return std::nullopt;
-  }
-  NameKey key;
-  key.size = name.size();
-  std::ranges::transform(name, key.text.begin(), util::ToLowerAscii);
-  return key;
-}
-
 void SetOffline(PartyMemberState& member) {
   member.channel_id = kOfflineChannelId;
   member.field_id = kNoFieldId;
@@ -84,14 +64,15 @@ void SetOffline(PartyMemberState& member) {
 
 PartyService::PartyService(asio::io_context& context, db::Database& database,
                            const uint8_t world_id)
-    : context_(context), database_(database), world_id_(world_id) {}
+    : context_(context),
+      database_(database),
+      world_id_(world_id),
+      requests_(context, "[Party]", world_id, kMaxQueuedPartyRequests,
+                kMaxPostedPartyRequests) {}
 
 void PartyService::RegisterChannel(const uint8_t channel_id,
                                    PartyMailbox& mailbox) {
-  if (mailboxes_.size() <= channel_id) {
-    mailboxes_.resize(size_t{channel_id} + 1, nullptr);
-  }
-  mailboxes_[channel_id] = &mailbox;
+  mailboxes_.Register(channel_id, mailbox);
 }
 
 void PartyService::Start() {
@@ -106,7 +87,7 @@ void PartyService::Start() {
               "[Party] World {} parties could not be loaded, parties are "
               "disabled: {}",
               world_id_, rows.error().message);
-          load_gate_.Fail();
+          requests_.Fail();
           return;
         }
         OnLoaded(*rows);
@@ -155,43 +136,22 @@ void PartyService::OnLoaded(const db::PartyRows& rows) {
   });
   util::LogInfo("[Party] World {}: {} parties loaded.", world_id_,
                 parties_.size());
-  load_gate_.Open();
+  requests_.Open();
 }
 
 void PartyService::RunOrQueue(std::function<void()> request) {
-  if (load_gate_.RunOrQueue(std::move(request)) ==
-      util::LoadGateResult::kQueueFull) {
-    util::LogWarn("[Party] World {} request dropped before the load.",
-                  world_id_);
-  }
+  requests_.RunOrQueue(std::move(request));
 }
 
 void PartyService::Submit(std::function<void()> request) {
-  asio::post(context_, [this, request = std::move(request)] mutable {
-    RunOrQueue(std::move(request));
-  });
+  requests_.Submit(std::move(request));
 }
 
 void PartyService::SubmitClientRequest(std::function<void()> request) {
-  if (posted_client_requests_.fetch_add(1, std::memory_order_relaxed) >=
-      kMaxPostedPartyRequests) {
-    posted_client_requests_.fetch_sub(1, std::memory_order_relaxed);
-    return;
-  }
-  asio::post(context_, [this, request = std::move(request)] mutable {
-    posted_client_requests_.fetch_sub(1, std::memory_order_relaxed);
-    RunOrQueue(std::move(request));
-  });
+  requests_.SubmitClientRequest(std::move(request));
 }
 
-// A post made on the context's thread is queued behind the first hop
-void PartyService::Drain() {
-  std::promise<void> drained;
-  asio::post(context_, [this, &drained] {
-    asio::post(context_, [&drained] { drained.set_value(); });
-  });
-  drained.get_future().wait();
-}
+void PartyService::Drain() { requests_.Drain(); }
 
 Party* PartyService::FindParty(const uint32_t party_id) {
   const auto found = std::ranges::lower_bound(
@@ -210,51 +170,30 @@ Party* PartyService::PartyOf(const uint32_t character_id) {
 }
 
 const PartyCharacter* PartyService::Online(const uint32_t character_id) const {
-  const auto found = online_.find(character_id);
-  return found == online_.end() ? nullptr : &found->second;
+  return online_.Find(character_id);
 }
 
 const PartyCharacter* PartyService::OnlineByName(
     const std::string_view name) const {
-  const std::optional<NameKey> key = MakeNameKey(name);
-  if (!key) {
-    return nullptr;
-  }
-  const auto found = online_by_name_.find(key->view());
-  return found == online_by_name_.end() ? nullptr : Online(found->second);
+  return online_.FindByName(name);
 }
 
 void PartyService::SetOnline(PartyCharacter character) {
-  const uint32_t character_id = character.character_id;
-  EraseOnline(character_id);
-  if (const std::optional<NameKey> key = MakeNameKey(character.name)) {
-    online_by_name_.insert_or_assign(std::string(key->view()), character_id);
-  }
-  online_.insert_or_assign(character_id, std::move(character));
+  online_.Set(std::move(character));
 }
 
 void PartyService::EraseOnline(const uint32_t character_id) {
-  const auto found = online_.find(character_id);
-  if (found == online_.end()) {
-    return;
-  }
-  if (const std::optional<NameKey> key = MakeNameKey(found->second.name)) {
-    if (const auto named = online_by_name_.find(key->view());
-        named != online_by_name_.end() && named->second == character_id) {
-      online_by_name_.erase(named);
-    }
-  }
-  online_.erase(found);
+  online_.Erase(character_id);
 }
 
 void PartyService::Deliver(PartyDelivery delivery) {
   const PartyCharacter* character = Online(delivery.character_id);
-  if (character == nullptr || character->cash_shop ||
-      character->channel_id >= mailboxes_.size() ||
-      mailboxes_[character->channel_id] == nullptr) {
+  if (character == nullptr || character->cash_shop) {
     return;
   }
-  mailboxes_[character->channel_id]->Post(std::move(delivery));
+  if (PartyMailbox* mailbox = mailboxes_.Find(character->channel_id)) {
+    mailbox->Post(std::move(delivery));
+  }
 }
 
 void PartyService::Send(const uint32_t character_id,
@@ -484,18 +423,18 @@ void PartyService::OnUserMove(const uint32_t character_id,
                               const uint8_t channel_id,
                               const uint32_t field_id) {
   Submit([this, character_id, channel_id, field_id] {
-    const auto online = online_.find(character_id);
-    if (online == online_.end()) {
+    PartyCharacter* const online = online_.Find(character_id);
+    if (online == nullptr) {
       return;
     }
-    online->second.channel_id = channel_id;
-    online->second.field_id = field_id;
-    online->second.cash_shop = false;
+    online->channel_id = channel_id;
+    online->field_id = field_id;
+    online->cash_shop = false;
     Party* party = PartyOf(character_id);
     if (party == nullptr) {
       return;
     }
-    ApplyCharacter(*party->Find(character_id), online->second);
+    ApplyCharacter(*party->Find(character_id), *online);
     Broadcast(*party, packets::UserMigration(*party));
     ExchangeHp(*party, character_id);
   });
@@ -530,21 +469,21 @@ void PartyService::OnUserLeave(const uint32_t character_id) {
 void PartyService::OnUserMigrate(const uint32_t character_id,
                                  const PartyMigration to) {
   Submit([this, character_id, to] {
-    const auto online = online_.find(character_id);
-    if (online == online_.end()) {
+    PartyCharacter* const online = online_.Find(character_id);
+    if (online == nullptr) {
       return;
     }
     DropInvites(character_id);
     if (to != PartyMigration::kCashShop) {
       return;
     }
-    online->second.cash_shop = true;
-    online->second.field_id = kNoFieldId;
+    online->cash_shop = true;
+    online->field_id = kNoFieldId;
     Party* party = PartyOf(character_id);
     if (party == nullptr) {
       return;
     }
-    ApplyCharacter(*party->Find(character_id), online->second);
+    ApplyCharacter(*party->Find(character_id), *online);
     Broadcast(*party, packets::UserMigration(*party));
   });
 }
@@ -568,10 +507,9 @@ void PartyService::OnCharacterDeleted(const uint32_t character_id) {
 void PartyService::OnMemberChanged(const uint32_t character_id,
                                    const int32_t level, const int32_t job) {
   Submit([this, character_id, level, job] {
-    if (const auto online = online_.find(character_id);
-        online != online_.end()) {
-      online->second.level = level;
-      online->second.job = job;
+    if (PartyCharacter* const online = online_.Find(character_id)) {
+      online->level = level;
+      online->job = job;
     }
     Party* party = PartyOf(character_id);
     if (party == nullptr) {
@@ -932,35 +870,6 @@ void PartyService::SearchMembers(const uint32_t character_id,
         }
         Send(character_id, packets::PartyMemberCandidateResult(candidates));
       });
-}
-
-PartyService& PartyServices::Add(asio::io_context& context,
-                                 db::Database& database,
-                                 const uint8_t world_id) {
-  services_.push_back(
-      std::make_unique<PartyService>(context, database, world_id));
-  return *services_.back();
-}
-
-PartyService* PartyServices::Find(const uint8_t world_id) const {
-  for (const std::unique_ptr<PartyService>& service : services_) {
-    if (service->world_id() == world_id) {
-      return service.get();
-    }
-  }
-  return nullptr;
-}
-
-void PartyServices::Start() {
-  for (const std::unique_ptr<PartyService>& service : services_) {
-    service->Start();
-  }
-}
-
-void PartyServices::Drain() {
-  for (const std::unique_ptr<PartyService>& service : services_) {
-    service->Drain();
-  }
 }
 
 }  // namespace lonems::world::party

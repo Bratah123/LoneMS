@@ -30,8 +30,10 @@
 #include "net/packets/gachapon_renewal/gachapon_renewal_packet.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "util/rng.h"
 #include "util/time.h"
+#include "util/toml_reader.h"
 #include "wz/item_info.h"
 
 namespace lonems::game::gachapon {
@@ -51,7 +53,6 @@ constexpr std::string_view kVarianceDrop = "drop";
 constexpr int64_t kMaxItemId = std::numeric_limits<int32_t>::max();
 constexpr int64_t kMaxEntryWeight = 1'000'000;
 constexpr int64_t kMaxPeriodDays = 3650;
-constexpr uint16_t kSingleItemQuantity = 1;
 
 constexpr std::string_view kNotAvailableMessage =
     "This Gachapon is not available.";
@@ -73,79 +74,7 @@ std::string Path(const std::filesystem::path& path) {
   return path.generic_string();
 }
 
-class FileLoader {
- public:
-  FileLoader(std::string path, std::vector<GachaponLoadError>& errors)
-      : path_(std::move(path)), errors_(errors) {}
-
-  void Error(const toml::source_region& source, const std::string_view key,
-             std::string message) {
-    errors_.push_back({.path = path_,
-                       .line = static_cast<int32_t>(source.begin.line),
-                       .key = std::string(key),
-                       .message = std::move(message)});
-  }
-  void Error(const toml::node& node, const std::string_view key,
-             std::string message) {
-    Error(node.source(), key, std::move(message));
-  }
-
-  [[nodiscard]] size_t error_count() const { return errors_.size(); }
-  [[nodiscard]] const std::string& path() const { return path_; }
-
-  void CheckKeys(const toml::table& table,
-                 const std::span<const std::string_view> allowed,
-                 const std::string_view where) {
-    for (auto&& [key, node] : table) {
-      if (!std::ranges::contains(allowed, key.str())) {
-        std::string valid;
-        for (const std::string_view name : allowed) {
-          valid += valid.empty() ? "" : ", ";
-          valid += name;
-        }
-        Error(node, key.str(),
-              std::format("unknown key in {} (valid: {})", where, valid));
-      }
-    }
-  }
-
-  std::optional<int64_t> Int(const toml::table& table,
-                             const std::string_view key, const int64_t min,
-                             const int64_t max) {
-    const toml::node* node = table.get(key);
-    if (node == nullptr) {
-      return std::nullopt;
-    }
-    const std::optional<int64_t> value = node->value_exact<int64_t>();
-    if (!value) {
-      Error(*node, key, "must be an integer");
-      return std::nullopt;
-    }
-    if (*value < min || *value > max) {
-      Error(*node, key,
-            std::format("{} is out of range {}..{}", *value, min, max));
-      return std::nullopt;
-    }
-    return value;
-  }
-
-  std::optional<bool> Bool(const toml::table& table,
-                           const std::string_view key) {
-    const toml::node* node = table.get(key);
-    if (node == nullptr) {
-      return std::nullopt;
-    }
-    const std::optional<bool> value = node->value_exact<bool>();
-    if (!value) {
-      Error(*node, key, "must be true or false");
-    }
-    return value;
-  }
-
- private:
-  std::string path_;
-  std::vector<GachaponLoadError>& errors_;
-};
+using FileLoader = util::TomlReader<GachaponLoadError>;
 
 struct LoadedEntry {
   GachaponEntry entry;
@@ -470,19 +399,8 @@ size_t GachaponInfo::entry_count() const {
   return count;
 }
 
-std::string GachaponLoadError::ToString() const {
-  return std::format("{}:{}: {}: {}", path, line, key, message);
-}
-
 std::filesystem::path GachaponRootFromEnvironment() {
-  if (const char* gachapon = std::getenv("LONEMS_GACHAPON_DIR");
-      gachapon != nullptr && *gachapon != '\0') {
-    return gachapon;
-  }
-  const char* data = std::getenv("LONEMS_DATA_DIR");
-  const std::filesystem::path root =
-      data != nullptr && *data != '\0' ? data : LONEMS_DATA_DIR;
-  return root / "gachapon";
+  return util::DataPathFromEnvironment("LONEMS_GACHAPON_DIR", "gachapon");
 }
 
 GachaponLoadResult LoadGachaponInfo(const std::filesystem::path& root) {
@@ -495,25 +413,16 @@ GachaponLoadResult LoadGachaponInfo(const std::filesystem::path& root) {
                              .message = "the gachapon folder does not exist"});
     return result;
   }
-  std::vector<std::filesystem::path> files;
-  for (const auto& entry : std::filesystem::directory_iterator(root, error)) {
-    if (entry.is_regular_file() && entry.path().extension() == ".toml") {
-      files.push_back(entry.path());
-    }
-  }
-  std::ranges::sort(files);
   std::vector<LoadedPool> loaded;
   std::vector<std::string> notices;
   bool window_seen = false;
-  for (const std::filesystem::path& file : files) {
+  for (const std::filesystem::path& file : util::TomlFilesIn(root)) {
     FileLoader loader(Path(file), result.errors);
     const std::string stem = file.stem().string();
     int32_t file_ticket = 0;
     if (stem != kWindowFile) {
-      const auto [end, parsed] =
-          std::from_chars(stem.data(), stem.data() + stem.size(), file_ticket);
-      if (parsed != std::errc{} || end != stem.data() + stem.size() ||
-          stem != std::to_string(file_ticket)) {
+      file_ticket = util::ParseInt32(stem).value_or(0);
+      if (stem != std::to_string(file_ticket)) {
         result.errors.push_back(
             {.path = loader.path(),
              .line = 0,
@@ -526,8 +435,7 @@ GachaponLoadResult LoadGachaponInfo(const std::filesystem::path& root) {
     toml::parse_result parsed_file = toml::parse_file(Path(file));
     if (!parsed_file) {
       const toml::parse_error& parse_error = parsed_file.error();
-      loader.Error(parse_error.source(), "",
-                   std::string(parse_error.description()));
+      loader.Error(parse_error.source(), "", parse_error.description());
       continue;
     }
     if (stem == kWindowFile) {
@@ -630,11 +538,6 @@ const GachaponEntry& Roll(const GachaponPool& pool, util::Rng& rng) {
       .entries[static_cast<size_t>(found - pool.cumulative_weights.begin())];
 }
 
-uint16_t PrizeQuantity(const item::ItemSlot& item) {
-  const auto* bundle = std::get_if<item::ItemSlotBundle>(&item);
-  return bundle != nullptr ? bundle->number : kSingleItemQuantity;
-}
-
 void GachaponHistory::Push(item::ItemSlot prize) {
   if (prizes_.size() == kMaxGachaponHistory) {
     prizes_.erase(prizes_.begin());
@@ -663,7 +566,7 @@ std::optional<GachaponAnnouncement> DrawGachapon(
   user.socket().SendPacket(packets::GachaponResultSuccess(drawn->prize));
   util::LogInfo("[Gachapon] {} ticket {} -> {} x{}", user.character_id(),
                 ticket_id, item::Base(drawn->prize).item_id,
-                PrizeQuantity(drawn->prize));
+                item::SlotNumber(drawn->prize));
   if (!drawn->announce) {
     return std::nullopt;
   }

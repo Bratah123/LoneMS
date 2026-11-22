@@ -92,7 +92,7 @@ struct MDamageLocals {
 void SetUpMagicAttack(DamageBranchContext& context, MDamageLocals& locals) {
   const CalcDamageUser& user = context.user;
   const CalcDamageMob& mob = context.mob;
-  locals.stolen = IsPhantomJob(user.job) && locals.magic.stolen_skill;
+  locals.stolen = job::IsPhantomJob(user.job) && locals.magic.stolen_skill;
   if (!mob.boss && !mob.minion) {
     locals.sudden_death_r =
         static_cast<double>(user.psd.sudden_death_r) * kSuddenDeathShare;
@@ -111,7 +111,7 @@ void SetUpMagicAttack(DamageBranchContext& context, MDamageLocals& locals) {
   if (mastery == 0) {
     mastery = locals.data.mastery();
   }
-  if (IsPhantomJob(user.job)) {
+  if (job::IsPhantomJob(user.job)) {
     mastery = user.skills != nullptr
                   ? GetWeaponMasteryForWT(*user.skills, user.job,
                                           context.attack.weapon_type, 0,
@@ -158,7 +158,8 @@ void SetUpMagicCritical(DamageBranchContext& context, MDamageLocals& locals) {
       evan_damage);
   const int32_t min_add = util::AddWrapped(additional.critical_min, damage_add);
   locals.critical_damage_add = util::AddWrapped(
-      util::MulWrapped(user.critical_damage, min_add) / kPercentRate, min_add);
+      util::MulWrapped(user.critical_damage, min_add) / util::kPercent32,
+      min_add);
   int32_t rate =
       util::AddWrapped(ClampRate(additional.critical_rate), indie_rate);
   for (const int32_t source :
@@ -240,7 +241,7 @@ void ApplyIceBlock(DamageBranchContext& context, MDamageLocals& locals) {
   const LearnedSkill shatter = Learned(user, SkillId::kMageThunderColdShatter);
   if (shatter.level > 0 && shatter.entry != nullptr) {
     const wz::SkillLevelData data = LearnedData(shatter);
-    const double roll = GetRand(context.randoms[0], 0.0, kPercent);
+    const double roll = GetRand(context.randoms[0], 0.0, util::kPercentDouble);
     context.idx = 1;
     if (static_cast<double>(data.sub_prop()) > roll) {
       locals.magic_ignore_defense = std::min(
@@ -278,7 +279,7 @@ void FinishMagicSetup(DamageBranchContext& context, MDamageLocals& locals) {
                               SkillId::kKanna4BlackheartedCurse});
   locals.critical_roll_idx = 0;
   const double charisma_ignore =
-      std::min(GetCharismaIgnoreDefense(user.charisma), kPercent);
+      std::min(GetCharismaIgnoreDefense(user.charisma), util::kPercentDouble);
   context.defense =
       ApplyIgnoreMobDef(false, user, context.skill, mob, charisma_ignore, 0,
                         locals.magic_ignore_defense, 0);
@@ -287,13 +288,13 @@ void FinishMagicSetup(DamageBranchContext& context, MDamageLocals& locals) {
   if (context.attack.soul_dungeon && static_cast<uint32_t>(mob_job_category) <=
                                          static_cast<uint32_t>(kMaxSoulType)) {
     context.soul_damage_r =
-        GetIncSoulDamage(GetJobCategory(user.job), mob_job_category);
+        GetIncSoulDamage(job::GetJobCategory(user.job), mob_job_category);
   }
   context.critical_max = util::AddWrapped(
       context.critical_max,
       util::MulWrapped(context.critical_max,
                        Temporary(user, CharacterTemporaryStat::kIndieCrMaxR)) /
-          kPercentRate);
+          util::kPercent32);
 }
 
 constexpr int32_t kRandomCount = static_cast<int32_t>(kCalcDamageRandomCount);
@@ -313,7 +314,7 @@ constexpr int32_t kRandomCount = static_cast<int32_t>(kCalcDamageRandomCount);
     const bool immune =
         context.MobStatusValue(MobStatFlag::kMImmune) != 0 &&
         static_cast<int32_t>(context.RandomAt(context.idx) %
-                             static_cast<uint32_t>(kPercentRate)) >
+                             static_cast<uint32_t>(util::kPercent32)) >
             Temporary(user, CharacterTemporaryStat::kRespectMImmune) &&
         Temporary(user, CharacterTemporaryStat::kIgnoreAllImmune) == 0;
     context.SkipRandom();
@@ -337,7 +338,7 @@ constexpr int32_t kRandomCount = static_cast<int32_t>(kCalcDamageRandomCount);
       GetHitRate(context.total_acc, std::clamp(mob.eva, 0, kMaxMobEva),
                  GetModifiedLevel(user), mob.level, user.psd.ar,
                  Temporary(user, CharacterTemporaryStat::kACCR));
-  if (static_cast<double>(hit) < context.Roll(kPercent, 0.0)) {
+  if (static_cast<double>(hit) < context.Roll(util::kPercentDouble, 0.0)) {
     return true;
   }
   if (context.UsedSkillIs(SkillId::kLuminous4Ender) && !mob.boss &&
@@ -361,7 +362,7 @@ constexpr int32_t kRandomCount = static_cast<int32_t>(kCalcDamageRandomCount);
         attack.soul_dungeon && context.soul_damage_r > 0
             ? util::TruncateToInt32(static_cast<double>(fix_damage) *
                                     static_cast<double>(context.soul_damage_r) /
-                                    kPercent)
+                                    util::kPercentDouble)
             : fix_damage;
     context.EndLine(StarForceLine(attack, line));
     return true;
@@ -399,19 +400,21 @@ void CalcMagicBaseDamage(DamageBranchContext& context,
                          GetMasteryConstByWT(weapon_type), context.mastery);
   context.SkipRandom();
   const int32_t damage_r = locals.stolen ? user.psd.pdam_r : user.psd.mdam_r;
-  damage = damage + static_cast<double>(damage_r) * damage / kPercent;
+  damage =
+      damage + static_cast<double>(damage_r) * damage / util::kPercentDouble;
   const int32_t level_damage = util::MulWrapped(
       util::MulWrapped(kLevelDamageScale,
                        locals.stolen ? user.psd.lv2pdam_x : user.psd.lv2mdam_x),
       user.level);
-  damage = static_cast<double>(level_damage) / kPercent + damage;
+  damage = static_cast<double>(level_damage) / util::kPercentDouble + damage;
   const int32_t inflation = Temporary(user, CharacterTemporaryStat::kInflation);
   if (IsInflationSkill(skill_id) && inflation > kInflationThreshold) {
     damage = static_cast<double>(inflation - kInflationThreshold) /
                  kInflationDivisor * kInflationScale * damage +
              damage;
   }
-  damage = damage * static_cast<double>(locals.amplification) / kPercent;
+  damage =
+      damage * static_cast<double>(locals.amplification) / util::kPercentDouble;
   const CalcDamageAdditional& additional = locals.magic.additional;
   const auto element = static_cast<size_t>(locals.entry.element());
   const int32_t element_boost = element < additional.elem_boost.size()
@@ -420,8 +423,9 @@ void CalcMagicBaseDamage(DamageBranchContext& context,
   context.element_rate =
       1.0 - static_cast<double>(
                 Temporary(user, CharacterTemporaryStat::kElementalReset)) /
-                kPercent;
-  context.element_add = static_cast<double>(element_boost) / kPercent;
+                util::kPercentDouble;
+  context.element_add =
+      static_cast<double>(element_boost) / util::kPercentDouble;
   context.element_scale =
       mob.owned_element.value != 0
           ? ScaleOwnedElementModifier(user.character_id, user.party_id,
@@ -434,11 +438,12 @@ void CalcMagicBaseDamage(DamageBranchContext& context,
                               .inc_max_damage = context.cap_base,
                               .element_scale = context.element_scale,
                               .element_reset = context.element_reset});
-  const double defense_left = std::max(kPercent - context.defense, 0.0);
-  damage = damage * (defense_left / kPercent);
+  const double defense_left =
+      std::max(util::kPercentDouble - context.defense, 0.0);
+  damage = damage * (defense_left / util::kPercentDouble);
   const int32_t guard_up = context.MobStatusValue(MobStatFlag::kMGuardUp);
   if (guard_up != 0) {
-    damage = damage * static_cast<double>(guard_up) / kPercent;
+    damage = damage * static_cast<double>(guard_up) / util::kPercentDouble;
   }
   context.damage = damage;
 }
@@ -473,7 +478,7 @@ void RollMagicCritical(DamageBranchContext& context, MDamageLocals& locals) {
   bool critical = context.next_attack_critical;
   if (!critical && context.critical_rate > 0) {
     critical = static_cast<double>(context.critical_rate) >
-               context.Roll(0.0, kPercent);
+               context.Roll(0.0, util::kPercentDouble);
   }
   if (!critical) {
     return;
@@ -488,7 +493,7 @@ void RollMagicCritical(DamageBranchContext& context, MDamageLocals& locals) {
   context.critical = true;
   context.out.critical[static_cast<size_t>(context.line)] = true;
   context.damage = static_cast<double>(util::TruncateToInt32(percent)) /
-                       kPercent * context.damage +
+                       util::kPercentDouble * context.damage +
                    context.damage;
 }
 
@@ -512,13 +517,14 @@ void ApplyMagicMobBonus(DamageBranchContext& context,
     }
     if (element_magic.entry != nullptr && element_magic.level > 0) {
       damage = damage + static_cast<double>(LearnedData(element_magic).z()) *
-                            damage / kPercent;
+                            damage / util::kPercentDouble;
     }
   }
   if (magic_mob.ember &&
       context.UsedSkillIs(SkillId::kFlameWizard4ToweringInferno) &&
-      IsFlameWizardJob(user.job)) {
-    damage = damage + static_cast<double>(locals.data.x()) * damage / kPercent;
+      job::IsFlameWizardJob(user.job)) {
+    damage = damage + static_cast<double>(locals.data.x()) * damage /
+                          util::kPercentDouble;
   }
   const int32_t novice_root = util::MulWrapped(
       skill::kSkillsPerRoot, skill::GetNoviceSkillRoot(user.job));
@@ -527,8 +533,8 @@ void ApplyMagicMobBonus(DamageBranchContext& context,
     const LearnedSkill learned = LearnedId(user, novice_root + weakness);
     if (learned.level > 0 && learned.entry != nullptr &&
         context.mob.mob_id == learned.entry->mob_code()) {
-      damage = static_cast<double>(LearnedData(learned).damage()) / kPercent *
-               damage;
+      damage = static_cast<double>(LearnedData(learned).damage()) /
+               util::kPercentDouble * damage;
     }
   }
   const auto category = static_cast<size_t>(magic_mob.category);
@@ -537,13 +543,14 @@ void ApplyMagicMobBonus(DamageBranchContext& context,
           ? additional.mob_category_damage[category]
           : 0;
   damage =
-      static_cast<double>(util::AddWrapped(category_damage, kPercentRate)) /
-      kPercent * damage;
+      static_cast<double>(util::AddWrapped(category_damage, util::kPercent32)) /
+      util::kPercentDouble * damage;
   if (context.mob.boss && !context.mob.party_bonus_mob &&
-      static_cast<double>(additional.boss_rate) > context.Roll(0.0, kPercent)) {
+      static_cast<double>(additional.boss_rate) >
+          context.Roll(0.0, util::kPercentDouble)) {
     damage = static_cast<double>(
-                 util::AddWrapped(additional.boss_damage, kPercentRate)) /
-             kPercent * damage;
+                 util::AddWrapped(additional.boss_damage, util::kPercent32)) /
+             util::kPercentDouble * damage;
   }
   const int32_t key_down = context.attack.key_down;
   if (key_down != 0) {
@@ -553,7 +560,7 @@ void ApplyMagicMobBonus(DamageBranchContext& context,
       const int32_t rate =
           util::MulWrapped(kKeyDownScale, key_down) / max_gauge_time +
           kKeyDownBase;
-      damage = static_cast<double>(rate) / kPercent * damage;
+      damage = static_cast<double>(rate) / util::kPercentDouble * damage;
     }
   }
   context.damage = damage;
@@ -569,7 +576,7 @@ void ApplyMagicLateBonus(DamageBranchContext& context,
   if (magic.weapon_item_id > 0) {
     damage = static_cast<double>(GetWeaponElementBoost(
                  magic.weapon_item_id, locals.entry.element())) /
-             kPercent * damage;
+             util::kPercentDouble * damage;
   }
   if (Temporary(user, CharacterTemporaryStat::kDojangBerserk) != 0) {
     damage = damage + damage;
@@ -577,22 +584,22 @@ void ApplyMagicLateBonus(DamageBranchContext& context,
   const int32_t weakness = context.MobStatusValue(MobStatFlag::kWeakness);
   if (weakness != 0) {
     damage = damage *
-             static_cast<double>(util::AddWrapped(weakness, kPercentRate)) /
-             kPercent;
+             static_cast<double>(util::AddWrapped(weakness, util::kPercent32)) /
+             util::kPercentDouble;
   }
   const int32_t area_mad = context.attack.ar01_pad;
   if (area_mad != 0) {
     damage = damage *
-             static_cast<double>(util::AddWrapped(area_mad, kPercentRate)) /
-             kPercent;
+             static_cast<double>(util::AddWrapped(area_mad, util::kPercent32)) /
+             util::kPercentDouble;
   }
   const int32_t mob_count = context.attack.mob_count;
   if (context.UsedSkillIs(SkillId::kArchmageFirePoisonParalyze) &&
       mob_count > 1) {
-    damage =
-        static_cast<double>(util::SubWrapped(
-            kPercentRate, util::MulWrapped(locals.data.x(), mob_count - 1))) *
-        damage / kPercent;
+    damage = static_cast<double>(util::SubWrapped(
+                 util::kPercent32,
+                 util::MulWrapped(locals.data.x(), mob_count - 1))) *
+             damage / util::kPercentDouble;
   }
   const int32_t burned = context.mob.total_dot_count;
   if (context.UsedSkillIs(SkillId::kArchmageFirePoisonMystEruption) &&
@@ -600,21 +607,21 @@ void ApplyMagicLateBonus(DamageBranchContext& context,
     damage = damage +
              static_cast<double>(locals.data.z()) * damage *
                  static_cast<double>(std::min(burned, kMaxMystEruptionBurns)) /
-                 kPercent;
+                 util::kPercentDouble;
   }
   const int32_t dot = Temporary(user, CharacterTemporaryStat::kBlessEnsenble);
   if (dot > 0) {
-    damage = static_cast<double>(util::AddWrapped(dot, kPercentRate)) * damage /
-             kPercent;
+    damage = static_cast<double>(util::AddWrapped(dot, util::kPercent32)) *
+             damage / util::kPercentDouble;
   }
   if (user.job == JobId(Job::kFlameWizard4) &&
       context.UsedSkillIs(SkillId::kUnknownFlameWizard2Skill29)) {
     const LearnedSkill ignition =
         Learned(user, SkillId::kFlameWizard4IgnitionMassExplosion);
     if (ignition.entry != nullptr && ignition.level > 0) {
-      damage = static_cast<double>(
-                   util::AddWrapped(LearnedData(ignition).x(), kPercentRate)) *
-               damage / kPercent;
+      damage = static_cast<double>(util::AddWrapped(LearnedData(ignition).x(),
+                                                    util::kPercent32)) *
+               damage / util::kPercentDouble;
     }
   }
   context.damage = damage;
@@ -639,18 +646,19 @@ void ApplyMagicLateBonus(DamageBranchContext& context,
       }
     }
     context.instant_death_prop = prop;
-    if (static_cast<double>(prop) > context.Roll(0.0, kPercent)) {
+    if (static_cast<double>(prop) > context.Roll(0.0, util::kPercentDouble)) {
       context.damage = max_hp;
     }
   }
   const int32_t minion_death_prop = context.user.psd.minion_death_prop;
   if (mob.minion && !mob.boss && context.line == 0 && minion_death_prop > 0 &&
-      static_cast<double>(minion_death_prop) > context.Roll(0.0, kPercent)) {
+      static_cast<double>(minion_death_prop) >
+          context.Roll(0.0, util::kPercentDouble)) {
     context.EndLine(mob.max_hp);
     return true;
   }
   if (locals.sudden_death_r > 0.0 &&
-      locals.sudden_death_r > context.Roll(0.0, kPercent)) {
+      locals.sudden_death_r > context.Roll(0.0, util::kPercentDouble)) {
     context.EndLine(mob.max_hp);
     return true;
   }
@@ -731,7 +739,7 @@ void ApplyMagicLateBonus(DamageBranchContext& context,
   const int32_t infinity = Temporary(user, CharacterTemporaryStat::kInfinity);
   if (infinity > 0) {
     context.damage = context.damage + static_cast<double>(infinity - 1) *
-                                          context.damage / kPercent;
+                                          context.damage / util::kPercentDouble;
   }
   const int32_t arcane_aim =
       Temporary(user, CharacterTemporaryStat::kArcaneAim);
@@ -831,9 +839,10 @@ void ApplyMagicLarkness(DamageBranchContext& context,
       (IsAnySkill(reason, {SkillId::kLuminousJrEquilibrium220,
                            SkillId::kLuminousJrEquilibrium219}) ||
        (flags & kLarknessFlagMix) != 0)) {
-    rate = kPercentRate;
+    rate = util::kPercent32;
   }
-  context.damage = static_cast<double>(rate) * context.damage / kPercent;
+  context.damage =
+      static_cast<double>(rate) * context.damage / util::kPercentDouble;
 }
 
 // MDamageForPvM v327, the damage cap of the line
@@ -873,11 +882,12 @@ void FinishMagicLine(DamageBranchContext& context,
         magic.in_mob_zone_state;
     damage = static_cast<double>(zone_in ? magic.mob.mob_zone_in_rate
                                          : magic.mob.mob_zone_out_rate) *
-             damage / kPercent;
+             damage / util::kPercentDouble;
   }
   damage = SetPierrotMobDamage(user, mob.template_id, damage);
   if (context.attack.soul_dungeon && context.soul_damage_r > 0) {
-    damage = damage * static_cast<double>(context.soul_damage_r) / kPercent;
+    damage = damage * static_cast<double>(context.soul_damage_r) /
+             util::kPercentDouble;
   }
   damage =
       GetLevelDifferenceRate(util::SubWrapped(user.level, mob.level)) * damage;
@@ -904,7 +914,7 @@ void FinishMagicLine(DamageBranchContext& context,
   }
   const int32_t unknown55 = context.MobStatusValue(MobStatFlag::kUnknown55);
   if (unknown55 != 0) {
-    value = util::MulWrapped(unknown55, value) / -kPercentRate;
+    value = util::MulWrapped(unknown55, value) / -util::kPercent32;
   }
   context.out.damage[static_cast<size_t>(context.line)] = value;
 }
@@ -923,8 +933,8 @@ void RunMagicLine(DamageBranchContext& context, MDamageLocals& locals,
     return;
   }
   if (context.skill_damage > 0) {
-    context.damage =
-        static_cast<double>(context.skill_damage) / kPercent * context.damage;
+    context.damage = static_cast<double>(context.skill_damage) /
+                     util::kPercentDouble * context.damage;
   }
   RollMagicCritical(context, locals);
   RunDamageBranches(branches, DamageBranchStep::kMAfterCritical, context);
@@ -947,11 +957,11 @@ void RunMagicLine(DamageBranchContext& context, MDamageLocals& locals,
     return;
   }
   context.damage = context.damage + static_cast<double>(context.damage_rate) *
-                                        context.damage / kPercent;
+                                        context.damage / util::kPercentDouble;
   if (context.mob.damage_reduce) {
     context.damage =
         context.damage - static_cast<double>(context.mob.damage_reduce_r) *
-                             context.damage / kPercent;
+                             context.damage / util::kPercentDouble;
   }
   RunDamageBranches(branches, DamageBranchStep::kMAfterDamageRate, context);
   if (context.line_done) {

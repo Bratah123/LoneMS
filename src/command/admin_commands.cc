@@ -108,6 +108,73 @@ constexpr int32_t kMaxDropTestKills = 100;
 // The most mobs one !mob spawns
 constexpr int32_t kMaxMobCommandSpawns = 50;
 
+// The most load errors a reload command lists in chat
+constexpr size_t kReloadErrorReplyLines = 5;
+
+// The user who ran a reload, when still in the game
+std::shared_ptr<user::User> ReloadingUser(
+    const std::weak_ptr<user::User>& weak) {
+  std::shared_ptr<user::User> user = weak.lock();
+  if (user == nullptr || user->state() == user::UserState::kDetached) {
+    return nullptr;
+  }
+  return user;
+}
+
+void ReplyTo(user::User& user, const std::string& text) {
+  user.socket().SendPacket(net::packets::user::UserChatMsg(
+      net::packets::user::ChatLogType::kSystem, text));
+}
+
+struct ReloadTexts {
+  std::string_view log_tag;
+  std::string_view library;
+  std::string_view source;
+  std::string_view failed;
+  bool log_warnings = false;
+};
+
+// Reloads a data library, then replies with its first errors or the summary
+template <typename Library, typename Summary>
+void ReloadLibrary(const CommandContext& context, Library* const library,
+                   const ReloadTexts& texts, Summary summary) {
+  if (library == nullptr) {
+    context.Reply("This channel has no {} library.", texts.library);
+    return;
+  }
+  context.Reply("Reloading {} from {}.", texts.source,
+                library->root().generic_string());
+  library->Reload(
+      context.server().game_context(),
+      [weak = context.user().weak_from_this(), texts,
+       summary = std::move(summary)](const Library::LoadResult& result) {
+        for (const auto& error : result.errors) {
+          util::LogError("{} {}", texts.log_tag, error.ToString());
+        }
+        if constexpr (requires { result.warnings; }) {
+          if (texts.log_warnings) {
+            for (const std::string& warning : result.warnings) {
+              util::LogWarn("{} {}", texts.log_tag, warning);
+            }
+          }
+        }
+        const std::shared_ptr<user::User> user = ReloadingUser(weak);
+        if (user == nullptr) {
+          return;
+        }
+        if (!result.errors.empty()) {
+          ReplyTo(*user, std::format("{} not reloaded: {} errors.",
+                                     texts.failed, result.errors.size()));
+          for (size_t i = 0;
+               i < result.errors.size() && i < kReloadErrorReplyLines; ++i) {
+            ReplyTo(*user, result.errors[i].ToString());
+          }
+          return;
+        }
+        ReplyTo(*user, summary(result));
+      });
+}
+
 void ReloadScriptsCommand(const CommandContext& context) {
   server::ScriptReloader* reloader = context.server().script_reloader();
   if (reloader == nullptr) {
@@ -123,102 +190,51 @@ void ReloadScriptsCommand(const CommandContext& context) {
         for (const script::ScriptLoadError& error : result.errors) {
           util::LogError("[Script] {}: {}", error.path, error.message);
         }
-        const std::shared_ptr<user::User> user = weak.lock();
-        if (user == nullptr || user->state() == user::UserState::kDetached) {
+        const std::shared_ptr<user::User> user = ReloadingUser(weak);
+        if (user == nullptr) {
           return;
         }
-        const auto reply = [&](const std::string& text) {
-          user->socket().SendPacket(net::packets::user::UserChatMsg(
-              net::packets::user::ChatLogType::kSystem, text));
-        };
         if (!result.errors.empty()) {
-          reply(std::format("Scripts not reloaded: {} errors.",
-                            result.errors.size()));
-          for (size_t i = 0; i < result.errors.size() && i < 5; ++i) {
-            reply(std::format("{}: {}", result.errors[i].path,
-                              result.errors[i].message));
+          ReplyTo(*user, std::format("Scripts not reloaded: {} errors.",
+                                     result.errors.size()));
+          for (size_t i = 0;
+               i < result.errors.size() && i < kReloadErrorReplyLines; ++i) {
+            ReplyTo(*user, std::format("{}: {}", result.errors[i].path,
+                                       result.errors[i].message));
           }
           return;
         }
-        reply(std::format("Reloaded {} scripts and {} modules, {} recompiled.",
-                          result.snapshot->scripts.size(),
-                          result.snapshot->modules.size(), result.compiled));
+        ReplyTo(*user, std::format(
+                           "Reloaded {} scripts and {} modules, {} recompiled.",
+                           result.snapshot->scripts.size(),
+                           result.snapshot->modules.size(), result.compiled));
       });
 }
 
 void ReloadGachaponCommand(const CommandContext& context) {
-  server::GachaponLibrary* library = context.server().gachapon_library();
-  if (library == nullptr) {
-    context.Reply("This channel has no gachapon library.");
-    return;
-  }
-  context.Reply("Reloading the gachapon from {}.",
-                library->root().generic_string());
-  library->Reload(
-      context.server().game_context(),
-      [weak = context.user().weak_from_this()](
-          const game::gachapon::GachaponLoadResult& result) {
-        for (const game::gachapon::GachaponLoadError& error : result.errors) {
-          util::LogError("[Gachapon] {}", error.ToString());
-        }
-        for (const std::string& warning : result.warnings) {
-          util::LogWarn("[Gachapon] {}", warning);
-        }
-        const std::shared_ptr<user::User> user = weak.lock();
-        if (user == nullptr || user->state() == user::UserState::kDetached) {
-          return;
-        }
-        const auto reply = [&](const std::string& text) {
-          user->socket().SendPacket(net::packets::user::UserChatMsg(
-              net::packets::user::ChatLogType::kSystem, text));
-        };
-        if (!result.errors.empty()) {
-          reply(std::format("Gachapon not reloaded: {} errors.",
-                            result.errors.size()));
-          for (size_t i = 0; i < result.errors.size() && i < 5; ++i) {
-            reply(result.errors[i].ToString());
-          }
-          return;
-        }
-        reply(std::format("Reloaded {} gachapon pools ({} entries).",
-                          result.info->pools().size(),
-                          result.info->entry_count()));
-      });
+  ReloadLibrary(context, context.server().gachapon_library(),
+                {.log_tag = "[Gachapon]",
+                 .library = "gachapon",
+                 .source = "the gachapon",
+                 .failed = "Gachapon",
+                 .log_warnings = true},
+                [](const game::gachapon::GachaponLoadResult& result) {
+                  return std::format("Reloaded {} gachapon pools ({} entries).",
+                                     result.info->pools().size(),
+                                     result.info->entry_count());
+                });
 }
 
 void ReloadRewardsCommand(const CommandContext& context) {
-  server::RewardLibrary* library = context.server().reward_library();
-  if (library == nullptr) {
-    context.Reply("This channel has no reward library.");
-    return;
-  }
-  context.Reply("Reloading rewards from {}.", library->root().generic_string());
-  library->Reload(
-      context.server().game_context(),
-      [weak = context.user().weak_from_this()](
-          const game::reward::RewardLoadResult& result) {
-        for (const game::reward::RewardLoadError& error : result.errors) {
-          util::LogError("[Reward] {}", error.ToString());
-        }
-        const std::shared_ptr<user::User> user = weak.lock();
-        if (user == nullptr || user->state() == user::UserState::kDetached) {
-          return;
-        }
-        const auto reply = [&](const std::string& text) {
-          user->socket().SendPacket(net::packets::user::UserChatMsg(
-              net::packets::user::ChatLogType::kSystem, text));
-        };
-        if (!result.errors.empty()) {
-          reply(std::format("Rewards not reloaded: {} errors.",
-                            result.errors.size()));
-          for (size_t i = 0; i < result.errors.size() && i < 5; ++i) {
-            reply(result.errors[i].ToString());
-          }
-          return;
-        }
-        reply(std::format("Reloaded rewards of {} mobs.",
-                          result.info->mobs().size()));
-      });
+  ReloadLibrary(context, context.server().reward_library(),
+                {.log_tag = "[Reward]",
+                 .library = "reward",
+                 .source = "rewards",
+                 .failed = "Rewards"},
+                [](const game::reward::RewardLoadResult& result) {
+                  return std::format("Reloaded rewards of {} mobs.",
+                                     result.info->mobs().size());
+                });
 }
 
 // Replies to the user who ran a field data command, when still online
@@ -233,30 +249,28 @@ server::FieldDataLibrary::ReloadDone FieldDataReply(
     for (const std::string& warning : result.load.warnings) {
       util::LogWarn("[Field] {}", warning);
     }
-    const std::shared_ptr<user::User> user = weak.lock();
-    if (user == nullptr || user->state() == user::UserState::kDetached) {
+    const std::shared_ptr<user::User> user = ReloadingUser(weak);
+    if (user == nullptr) {
       return;
     }
-    const auto reply = [&](const std::string& text) {
-      user->socket().SendPacket(net::packets::user::UserChatMsg(
-          net::packets::user::ChatLogType::kSystem, text));
-    };
     if (!result.edit_error.empty()) {
-      reply(std::format("Field data not changed: {}.", result.edit_error));
+      ReplyTo(*user,
+              std::format("Field data not changed: {}.", result.edit_error));
       return;
     }
     if (!result.load.errors.empty()) {
-      reply(std::format("Field data not reloaded: {} errors.",
-                        result.load.errors.size()));
-      for (size_t i = 0; i < result.load.errors.size() && i < 5; ++i) {
-        reply(result.load.errors[i].ToString());
+      ReplyTo(*user, std::format("Field data not reloaded: {} errors.",
+                                 result.load.errors.size()));
+      for (size_t i = 0;
+           i < result.load.errors.size() && i < kReloadErrorReplyLines; ++i) {
+        ReplyTo(*user, result.load.errors[i].ToString());
       }
       return;
     }
-    reply(std::format("{} ({} fields, {} custom NPCs, {} warnings).", done_text,
-                      result.load.info->fields().size(),
-                      result.load.info->npc_count(),
-                      result.load.warnings.size()));
+    ReplyTo(*user, std::format("{} ({} fields, {} custom NPCs, {} warnings).",
+                               done_text, result.load.info->fields().size(),
+                               result.load.info->npc_count(),
+                               result.load.warnings.size()));
   };
 }
 
@@ -1762,40 +1776,17 @@ LONEMS_COMMAND("shop", kTester, "<shop id> | tabs [open]",
 namespace {
 
 void ReloadCashShopCommand(const CommandContext& context) {
-  server::CashShopLibrary* library = context.server().cash_shop_library();
-  if (library == nullptr) {
-    context.Reply("This channel has no cash shop library.");
-    return;
-  }
-  context.Reply("Reloading the cash shop from {}.",
-                library->root().generic_string());
-  library->Reload(
-      context.server().game_context(),
-      [weak = context.user().weak_from_this()](
-          const game::cash_shop::CashShopLoadResult& result) {
-        for (const game::cash_shop::CashShopLoadError& error : result.errors) {
-          util::LogError("[CashShop] {}", error.ToString());
-        }
-        const std::shared_ptr<user::User> user = weak.lock();
-        if (user == nullptr || user->state() == user::UserState::kDetached) {
-          return;
-        }
-        const auto reply = [&](const std::string& text) {
-          user->socket().SendPacket(net::packets::user::UserChatMsg(
-              net::packets::user::ChatLogType::kSystem, text));
-        };
-        if (!result.errors.empty()) {
-          reply(std::format("Cash shop not reloaded: {} errors.",
-                            result.errors.size()));
-          for (size_t i = 0; i < result.errors.size() && i < 5; ++i) {
-            reply(result.errors[i].ToString());
-          }
-          return;
-        }
-        reply(std::format(
+  ReloadLibrary(
+      context, context.server().cash_shop_library(),
+      {.log_tag = "[CashShop]",
+       .library = "cash shop",
+       .source = "the cash shop",
+       .failed = "Cash shop"},
+      [](const game::cash_shop::CashShopLoadResult& result) {
+        return std::format(
             "Reloaded {} commodities, {} on sale, SetCashShop {} bytes.",
             result.info->commodities().size(), result.info->on_sale_count(),
-            result.set_cash_shop_bytes));
+            result.set_cash_shop_bytes);
       });
 }
 
@@ -1986,37 +1977,15 @@ LONEMS_COMMAND("reload", kTester,
         kCommandPrefix);
     return;
   }
-  server::ShopLibrary* library = context.server().shop_library();
-  if (library == nullptr) {
-    context.Reply("This channel has no shop library.");
-    return;
-  }
-  context.Reply("Reloading shops from {}.", library->root().generic_string());
-  library->Reload(
-      context.server().game_context(),
-      [weak = context.user().weak_from_this()](
-          const game::shop::ShopLoadResult& result) {
-        const std::shared_ptr<user::User> user = weak.lock();
-        for (const game::shop::ShopLoadError& error : result.errors) {
-          util::LogError("[Shop] {}", error.ToString());
-        }
-        if (user == nullptr || user->state() == user::UserState::kDetached) {
-          return;
-        }
-        const auto reply = [&](const std::string& text) {
-          user->socket().SendPacket(net::packets::user::UserChatMsg(
-              net::packets::user::ChatLogType::kSystem, text));
-        };
-        if (!result.errors.empty()) {
-          reply(std::format("Shops not reloaded: {} errors.",
-                            result.errors.size()));
-          for (size_t i = 0; i < result.errors.size() && i < 5; ++i) {
-            reply(result.errors[i].ToString());
-          }
-          return;
-        }
-        reply(std::format("Reloaded {} shops.", result.info->shops().size()));
-      });
+  ReloadLibrary(context, context.server().shop_library(),
+                {.log_tag = "[Shop]",
+                 .library = "shop",
+                 .source = "shops",
+                 .failed = "Shops"},
+                [](const game::shop::ShopLoadResult& result) {
+                  return std::format("Reloaded {} shops.",
+                                     result.info->shops().size());
+                });
 }
 
 // Reward box

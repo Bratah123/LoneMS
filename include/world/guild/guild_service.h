@@ -22,10 +22,10 @@
 #include "db/pending_money_repository.h"
 #include "net/packet.h"
 #include "user/character_save.h"
-#include "util/load_gate.h"
 #include "world/alliance/alliance_service.h"
 #include "world/guild/guild.h"
 #include "world/guild/guild_bbs.h"
+#include "world/world_service.h"
 
 namespace lonems::world::guild {
 
@@ -132,13 +132,6 @@ class GuildMailbox {
 
 // Server-only. Owns every guild of one world on its own context
 class GuildService {
-  struct NameHash {
-    using is_transparent = void;
-    size_t operator()(std::string_view name) const {
-      return std::hash<std::string_view>{}(name);
-    }
-  };
-
  public:
   GuildService(asio::io_context& context, db::Database& database,
                uint8_t world_id);
@@ -344,19 +337,15 @@ class GuildService {
   asio::io_context& context_;
   db::Database& database_;
   uint8_t world_id_;
-  std::vector<GuildMailbox*> mailboxes_;
+  ChannelMailboxes<GuildMailbox> mailboxes_;
 
-  std::atomic<size_t> posted_client_requests_ = 0;
-  util::LoadGate load_gate_{kMaxQueuedGuildRequests};
+  WorldRequestGate requests_;
   uint32_t next_guild_id_ = 1;
   // Sorted by guild id
   std::vector<std::unique_ptr<Guild>> guilds_;
   std::unordered_map<uint32_t, uint32_t> guild_of_;
   std::unordered_map<uint32_t, uint32_t> requested_guild_of_;
-  std::unordered_map<uint32_t, GuildCharacter> online_;
-  // ASCII-lowercased name to character id, as characters.name compares
-  std::unordered_map<std::string, uint32_t, NameHash, std::equal_to<>>
-      online_by_name_;
+  OnlineDirectory<GuildCharacter> online_;
   std::vector<PendingInvite> invites_;
   std::vector<PendingCreate> creates_;
   std::vector<PendingSummon> summons_;
@@ -371,18 +360,7 @@ class GuildService {
 [[nodiscard]] db::GuildMemberRow MakeGuildMemberRow(
     uint32_t guild_id, const GuildMemberState& member);
 
-// Every world's guild service, built once in main
-class GuildServices {
- public:
-  GuildService& Add(asio::io_context& context, db::Database& database,
-                    uint8_t world_id);
-  [[nodiscard]] GuildService* Find(uint8_t world_id) const;
-  void Start();
-  void Drain();
-
- private:
-  std::vector<std::unique_ptr<GuildService>> services_;
-};
+using GuildServices = WorldServices<GuildService>;
 
 }  // namespace lonems::world::guild
 

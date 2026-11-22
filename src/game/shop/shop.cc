@@ -36,8 +36,10 @@
 #include "game/item/item_slot.h"
 #include "game/item/potential.h"
 #include "game/quest/quest_demand.h"
+#include "util/find.h"
 #include "util/log.h"
 #include "util/numeric.h"
+#include "util/toml_reader.h"
 #include "wz/item_info.h"
 #include "wz/mob_info.h"
 #include "wz/npc_info.h"
@@ -66,133 +68,7 @@ std::string Path(const std::filesystem::path& path) {
   return path.generic_string();
 }
 
-class FileLoader {
- public:
-  FileLoader(std::string path, std::vector<ShopLoadError>& errors,
-             std::vector<std::string>& warnings)
-      : path_(std::move(path)), errors_(errors), warnings_(warnings) {}
-
-  void Error(const toml::source_region& source, const std::string_view key,
-             std::string message) {
-    errors_.push_back({.path = path_,
-                       .line = static_cast<int32_t>(source.begin.line),
-                       .key = std::string(key),
-                       .message = std::move(message)});
-  }
-  void Error(const toml::node& node, const std::string_view key,
-             std::string message) {
-    Error(node.source(), key, std::move(message));
-  }
-
-  void Warn(const int32_t line, const std::string_view message) {
-    warnings_.push_back(std::format("{}:{}: {}", path_, line, message));
-  }
-
-  [[nodiscard]] size_t error_count() const { return errors_.size(); }
-  [[nodiscard]] const std::string& path() const { return path_; }
-
-  // Every key must be one of allowed
-  void CheckKeys(const toml::table& table,
-                 const std::span<const std::string_view> allowed,
-                 const std::string_view where) {
-    for (auto&& [key, node] : table) {
-      if (!std::ranges::contains(allowed, key.str())) {
-        std::string valid;
-        for (const std::string_view name : allowed) {
-          valid += valid.empty() ? "" : ", ";
-          valid += name;
-        }
-        Error(node, key.str(),
-              std::format("unknown key in {} (valid: {})", where, valid));
-      }
-    }
-  }
-
-  template <typename T>
-  std::optional<T> Int(const toml::table& table, const std::string_view key,
-                       const int64_t min, const int64_t max) {
-    const toml::node* node = table.get(key);
-    if (node == nullptr) {
-      return std::nullopt;
-    }
-    const std::optional<int64_t> value = node->value_exact<int64_t>();
-    if (!value) {
-      Error(*node, key, "must be an integer");
-      return std::nullopt;
-    }
-    if (*value < min || *value > max) {
-      Error(*node, key,
-            std::format("{} is out of range {}..{}", *value, min, max));
-      return std::nullopt;
-    }
-    return static_cast<T>(*value);
-  }
-
-  std::optional<double> Double(const toml::table& table,
-                               const std::string_view key) {
-    const toml::node* node = table.get(key);
-    if (node == nullptr) {
-      return std::nullopt;
-    }
-    const std::optional<double> value = node->value<double>();
-    if (!value || !std::isfinite(*value) || *value < 0) {
-      Error(*node, key, "must be a number of 0 or more");
-      return std::nullopt;
-    }
-    return value;
-  }
-
-  std::optional<std::string> String(const toml::table& table,
-                                    const std::string_view key) {
-    const toml::node* node = table.get(key);
-    if (node == nullptr) {
-      return std::nullopt;
-    }
-    const std::optional<std::string> value = node->value_exact<std::string>();
-    if (!value) {
-      Error(*node, key, "must be a string");
-    }
-    return value;
-  }
-
-  std::optional<int64_t> Time(const toml::node& node,
-                              const std::string_view key) {
-    const toml::value<toml::date_time>* time = node.as_date_time();
-    if (time == nullptr) {
-      Error(node, key, "must be a date and time, like 2026-11-01T00:00:00Z");
-      return std::nullopt;
-    }
-    const auto date =
-        std::chrono::year_month_day(std::chrono::year(time->get().date.year),
-                                    std::chrono::month(time->get().date.month),
-                                    std::chrono::day(time->get().date.day));
-    if (!date.ok()) {
-      Error(node, key, "is not a valid date");
-      return std::nullopt;
-    }
-    const int64_t days = std::chrono::sys_days(date).time_since_epoch().count();
-    const toml::time& clock = time->get().time;
-    int64_t millis =
-        (((days * 24 + clock.hour) * 60 + clock.minute) * 60 + clock.second) *
-            1000 +
-        clock.nanosecond / 1'000'000;
-    if (time->get().offset) {
-      millis -= int64_t{time->get().offset->minutes} * 60'000;
-    }
-    return millis;
-  }
-
-  std::optional<int64_t> Time(const toml::table& table,
-                              const std::string_view key) {
-    const toml::node* node = table.get(key);
-    return node != nullptr ? Time(*node, key) : std::nullopt;
-  }
-
- private:
-  std::string path_;
-  std::vector<ShopLoadError>& errors_;
-  std::vector<std::string>& warnings_;
-};
+using FileLoader = util::TomlReader<ShopLoadError>;
 
 constexpr std::array<std::string_view, 6> kShopKeys = {
     "npc", "select_npc_item_id", "coins", "items", "tab", "recharge"};
@@ -895,32 +771,17 @@ ShopInfo::ShopInfo(std::vector<NpcShop> shops,
 }
 
 const NpcShop* ShopInfo::GetShop(const int32_t shop_id) const {
-  const auto found =
-      std::ranges::lower_bound(shops_, shop_id, {}, &NpcShop::shop_id);
-  return found != shops_.end() && found->shop_id == shop_id ? &*found : nullptr;
+  return util::FindSorted(shops_, shop_id, &NpcShop::shop_id);
 }
 
 const NpcShop* ShopInfo::GetShopByNpc(const int32_t npc_template_id) const {
-  const auto found = std::ranges::lower_bound(
-      npc_index_, npc_template_id, {}, &std::pair<int32_t, int32_t>::first);
-  return found != npc_index_.end() && found->first == npc_template_id
-             ? GetShop(found->second)
-             : nullptr;
-}
-
-std::string ShopLoadError::ToString() const {
-  return std::format("{}:{}: {}: {}", path, line, key, message);
+  const auto* const found = util::FindSorted(
+      npc_index_, npc_template_id, &std::pair<int32_t, int32_t>::first);
+  return found != nullptr ? GetShop(found->second) : nullptr;
 }
 
 std::filesystem::path ShopRootFromEnvironment() {
-  if (const char* shop = std::getenv("LONEMS_SHOP_DIR");
-      shop != nullptr && *shop != '\0') {
-    return shop;
-  }
-  const char* data = std::getenv("LONEMS_DATA_DIR");
-  const std::filesystem::path root =
-      data != nullptr && *data != '\0' ? data : LONEMS_DATA_DIR;
-  return root / "shop";
+  return util::DataPathFromEnvironment("LONEMS_SHOP_DIR", "shop");
 }
 
 ShopLoadResult LoadShopInfo(const std::filesystem::path& root) {
@@ -934,23 +795,15 @@ ShopLoadResult LoadShopInfo(const std::filesystem::path& root) {
                              .message = "the shop folder does not exist"});
     return result;
   }
-  std::vector<std::filesystem::path> files;
-  for (const auto& entry : std::filesystem::directory_iterator(root, error)) {
-    if (entry.is_regular_file() && entry.path().extension() == ".toml") {
-      files.push_back(entry.path());
-    }
-  }
-  std::ranges::sort(files);
   std::vector<ShopItem> global_recharge;
-  for (const std::filesystem::path& file : files) {
+  for (const std::filesystem::path& file : util::TomlFilesIn(root)) {
     FileLoader loader(Path(file), result.errors, result.warnings);
     const std::string stem = file.stem().string();
     if (stem == kGlobalRechargeFile) {
       toml::parse_result parsed_file = toml::parse_file(Path(file));
       if (!parsed_file) {
         const toml::parse_error& parse_error = parsed_file.error();
-        loader.Error(parse_error.source(), "",
-                     std::string(parse_error.description()));
+        loader.Error(parse_error.source(), "", parse_error.description());
         continue;
       }
       loader.CheckKeys(parsed_file.table(), kGlobalRechargeKeys,
@@ -958,11 +811,8 @@ ShopLoadResult LoadShopInfo(const std::filesystem::path& root) {
       LoadRechargeRows(loader, parsed_file.table(), global_recharge);
       continue;
     }
-    int32_t shop_id = 0;
-    const auto [end, parsed] =
-        std::from_chars(stem.data(), stem.data() + stem.size(), shop_id);
-    if (parsed != std::errc{} || end != stem.data() + stem.size() ||
-        shop_id <= 0) {
+    const int32_t shop_id = util::ParseInt32(stem).value_or(0);
+    if (shop_id <= 0) {
       result.errors.push_back(
           {.path = loader.path(),
            .line = 0,
@@ -973,8 +823,7 @@ ShopLoadResult LoadShopInfo(const std::filesystem::path& root) {
     toml::parse_result parsed_file = toml::parse_file(Path(file));
     if (!parsed_file) {
       const toml::parse_error& parse_error = parsed_file.error();
-      loader.Error(parse_error.source(), "",
-                   std::string(parse_error.description()));
+      loader.Error(parse_error.source(), "", parse_error.description());
       continue;
     }
     if (std::optional<NpcShop> shop =

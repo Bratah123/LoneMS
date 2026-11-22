@@ -14,8 +14,10 @@
 #include "game/combat/combat.h"
 #include "game/constants/instance/commerce_constants.h"
 #include "game/job/job.h"
+#include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/temporary_stat.h"
+#include "util/find.h"
 #include "util/numeric.h"
 #include "wz/item_info.h"
 #include "wz/mob_info.h"
@@ -274,19 +276,11 @@ constexpr std::array kDoubledShootSkills = {SkillId::kMechanicHumanoidMech,
                                             SkillId::kMechanic3TankMech};
 
 template <size_t N>
-bool HasSkill(const std::array<SkillId, N>& ids, const int32_t skill_id) {
-  return std::ranges::any_of(
-      ids, [skill_id](const SkillId id) { return IsSkill(skill_id, id); });
-}
-
-template <size_t N>
 const HyperSkill* FindHyperSkill(const std::array<HyperSkill, N>& table,
                                  const int32_t skill_id) {
-  const auto found =
-      std::ranges::find_if(table, [skill_id](const HyperSkill& hyper) {
-        return IsSkill(skill_id, hyper.skill);
-      });
-  return found == table.end() ? nullptr : &*found;
+  return util::FindPtrIf(table, [skill_id](const HyperSkill& hyper) {
+    return IsSkill(skill_id, hyper.skill);
+  });
 }
 
 // The learned level data of a skill, level 0 when not learned
@@ -296,7 +290,7 @@ LearnedSkill GetSkill(const CalcDamageSkillSource& skills, const SkillId id) {
 
 // CSkillInfo::IsIncAttackCountByEquipSkill 0xCD7A90: BasicStat incAttackCount
 bool TakesIncAttackCount(const int32_t skill_id) {
-  if (HasSkill(kNoIncAttackCountSkills, skill_id)) {
+  if (skill::IsSkillIn(kNoIncAttackCountSkills, skill_id)) {
     return false;
   }
   if (skill_id == 0) {
@@ -389,7 +383,7 @@ int32_t ApplyBuckShot(const CalcDamageSkillSource& skills,
     return count;
   }
   int32_t times = GetBuckShotX(temporary);
-  if (HasSkill(kMasterOfTheSwordBuckShots, reason)) {
+  if (skill::IsSkillIn(kMasterOfTheSwordBuckShots, reason)) {
     const LearnedSkill master =
         GetSkill(skills, SkillId::kSoulFighter4MasterOfTheSword);
     if (master.learned()) {
@@ -430,7 +424,7 @@ int32_t GetMeleeAttackCount(const AttackCountInput& input) {
   if (IsReflectBombSkill(input.skill_id)) {
     count = 1;
   }
-  if (HasSkill(kWeaponChargeSkills, input.skill_id) ||
+  if (skill::IsSkillIn(kWeaponChargeSkills, input.skill_id) ||
       IsSkill(input.skill_id, SkillId::kPaladinBlast)) {
     const LearnedSkill charge =
         GetSkill(skills, SkillId::kPaladinAdvancedCharge);
@@ -509,14 +503,14 @@ bool HasShadowPartner(const AttackCountInput& input) {
     return false;
   }
   return input.type != AttackType::kShoot ||
-         !HasSkill(kNoShadowPartnerShootSkills, input.skill_id);
+         !skill::IsSkillIn(kNoShadowPartnerShootSkills, input.skill_id);
 }
 
 int32_t GetCopies(const AttackCountInput& input, const bool shadow_partner) {
   switch (input.type) {
     case AttackType::kShoot:
       return (shadow_partner && !IsMirrorExceptedSkill(input.skill_id)) ||
-                     HasSkill(kDoubledShootSkills, input.skill_id)
+                     skill::IsSkillIn(kDoubledShootSkills, input.skill_id)
                  ? kDoubledCopies
                  : 1;
     case AttackType::kMagic:
@@ -593,7 +587,7 @@ int32_t GetMaxTargets(const AttackCountInput& input) {
   if (!has_rect) {
     return std::clamp(data.mob_count(), 1, kMaxLines);
   }
-  if (HasSkill(kTrinitySkills, input.skill_id)) {
+  if (skill::IsSkillIn(kTrinitySkills, input.skill_id)) {
     return 1;
   }
   return GetSkillTargets(*input.entry, input.skill_level, input.target_plus);
@@ -625,17 +619,18 @@ bool AdjustDamageDecRate(const int32_t skill_id, const int32_t x,
                                    SkillId::kWildHunter2Ricochet})) {
     rate = kPierceRateByTarget[target_index];
   } else if (IsSkill(skill_id, SkillId::kSniperExplosiveBolt)) {
-    rate = target == 0 ? static_cast<double>(x) / kPercent : 1.0;
+    rate = target == 0 ? static_cast<double>(x) / util::kPercentDouble : 1.0;
     stop = target == 0 && lines[0] == 0;
   } else if (IsSkill(skill_id, SkillId::kHunterArrowBomb)) {
-    rate = static_cast<double>(x) / kPercent;
+    rate = static_cast<double>(x) / util::kPercentDouble;
     stop = target == 0 && lines[0] == 0;
   } else if (IsAnySkill(skill_id, {SkillId::kArchmageThunderColdChainLightning,
                                    SkillId::kEvan10Blaze,
                                    SkillId::kLuminous4Reflection})) {
     const int32_t left =
-        util::SubWrapped(kPercentRate, util::MulWrapped(target, x));
-    rate = static_cast<double>(std::min(left, kPercentRate)) / kPercent;
+        util::SubWrapped(util::kPercent32, util::MulWrapped(target, x));
+    rate = static_cast<double>(std::min(left, util::kPercent32)) /
+           util::kPercentDouble;
   } else {
     return false;
   }
@@ -648,11 +643,12 @@ bool AdjustDamageDecRate(const int32_t skill_id, const int32_t x,
 bool IsMeleeDamageDecRateByTarget(const int32_t skill_id,
                                   const int32_t skill_type, const int32_t job,
                                   const int32_t final_attack_source_skill) {
-  if (HasSkill(kNoDecRateByTargetSkills, skill_id)) {
+  if (skill::IsSkillIn(kNoDecRateByTargetSkills, skill_id)) {
     return false;
   }
   return skill_type == kDecRateByTargetSkillType &&
-         (HasSkill(kDecRateByTargetSources, final_attack_source_skill) ||
+         (skill::IsSkillIn(kDecRateByTargetSources,
+                           final_attack_source_skill) ||
           job::IsMichaelJob(job) || job::IsDualJob(job));
 }
 
@@ -665,10 +661,11 @@ double GetSharedDamageRate(const int32_t level, const int32_t target_count,
   const double others = static_cast<double>(util::SubWrapped(target_count, 1));
   const double shared =
       ((static_cast<double>(level) / kShareLevelDivisor + kSharePerTarget) *
-           others / kPercent +
+           others / util::kPercentDouble +
        1.0) /
       static_cast<double>(target_count);
-  return (1.0 - shared) * static_cast<double>(cleaving_blows_x) / kPercent +
+  return (1.0 - shared) * static_cast<double>(cleaving_blows_x) /
+             util::kPercentDouble +
          shared;
 }
 
@@ -680,7 +677,7 @@ int32_t GetMobTemplateFixedDamage(const int32_t fixed_damage,
   }
   return util::TruncateToInt32(std::ceil(static_cast<double>(fixed_damage_r) *
                                          static_cast<double>(max_hp) /
-                                         kPercent));
+                                         util::kPercentDouble));
 }
 
 int32_t GetMobFixedDamage(const wz::MobTemplate& mob,
@@ -745,7 +742,7 @@ std::optional<ManaBurn> GetManaBurn(const CalcDamageSkillSource& skills,
     return std::nullopt;
   }
   return ManaBurn{.x = data.x(),
-                  .z = std::clamp(data.z(), 0, kPercentRate),
+                  .z = std::clamp(data.z(), 0, util::kPercent32),
                   .w = std::max(data.w(), 0)};
 }
 
@@ -756,12 +753,13 @@ std::optional<int32_t> GetManaBurnLine(const ManaBurn& burn, const int32_t mp,
     if (mp <= 0) {
       return std::nullopt;
     }
-  } else if (static_cast<double>(burn.z) >=
-             static_cast<double>(mp) / static_cast<double>(max_mp) * kPercent) {
+  } else if (static_cast<double>(burn.z) >= static_cast<double>(mp) /
+                                                static_cast<double>(max_mp) *
+                                                util::kPercentDouble) {
     return std::nullopt;
   }
   return util::TruncateToInt32(
-      static_cast<double>(util::MulWrapped(mp, burn.x)) / kPercent *
+      static_cast<double>(util::MulWrapped(mp, burn.x)) / util::kPercentDouble *
       static_cast<double>(burn.w));
 }
 

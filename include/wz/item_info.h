@@ -9,6 +9,7 @@
 #include <string_view>
 #include <vector>
 
+#include "util/find.h"
 #include "wz/wz_package.h"
 
 namespace lonems::wz {
@@ -613,9 +614,7 @@ class ItemValues {
       : values_(values) {}
 
   [[nodiscard]] const ItemValue<Field, Value>* Find(Field field) const {
-    const auto found = std::ranges::lower_bound(
-        values_, field, {}, &ItemValue<Field, Value>::field);
-    return found != values_.end() && found->field == field ? &*found : nullptr;
+    return util::FindSorted(values_, field, &ItemValue<Field, Value>::field);
   }
   [[nodiscard]] bool Has(Field field) const { return Find(field) != nullptr; }
   [[nodiscard]] Value Get(Field field) const {

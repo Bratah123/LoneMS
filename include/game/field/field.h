@@ -52,6 +52,7 @@
 #include "net/packets/user/gather_packet.h"
 #include "script/script_engine.h"
 #include "user/user.h"
+#include "util/fixed_vector.h"
 #include "util/rng.h"
 #include "util/scope_exit.h"
 #include "wz/field_info.h"
@@ -562,7 +563,7 @@ class Field {
                        FieldClock::time_point now, bool ignore_resist = false,
                        ObjectId caster = 0);
   [[nodiscard]] std::span<const VampDeathBinding> vamp_death_bindings() const {
-    return std::span(vamp_death_bindings_).first(vamp_death_binding_count_);
+    return vamp_death_bindings_.span();
   }
   size_t ReleaseVampDeathBindings(FieldClock::time_point now);
   // CP 127: queues the warp the touched mob's Mob.wz ban gives, false for none
@@ -1059,14 +1060,12 @@ class Field {
   mini_room::MiniRoomPool mini_room_pool_{*this};
   // The actions this field's mob behaviors queued, never another field's
   mob::MobActionQueue mob_actions_;
-  std::array<PendingFieldWarp, constants::kMaxPendingFieldWarps>
-      pending_warps_{};
-  size_t pending_warp_count_ = 0;
-  std::array<PendingReactorScript, kMaxPendingReactorScripts>
-      pending_reactor_scripts_{};
-  size_t pending_reactor_script_count_ = 0;
-  std::array<PendingMobScript, kMaxPendingMobScripts> pending_mob_scripts_{};
-  size_t pending_mob_script_count_ = 0;
+  util::FixedVector<PendingFieldWarp, constants::kMaxPendingFieldWarps>
+      pending_warps_;
+  util::FixedVector<PendingReactorScript, kMaxPendingReactorScripts>
+      pending_reactor_scripts_;
+  util::FixedVector<PendingMobScript, kMaxPendingMobScripts>
+      pending_mob_scripts_;
   FieldClock::time_point empty_since_;
   user::User* mob_status_observer_ = nullptr;
   std::optional<FieldClock::time_point> clock_end_;
@@ -1082,17 +1081,14 @@ class Field {
     FieldClock::time_point end;
   };
   std::optional<CashWeather> cash_weather_;
-  std::array<VampDeathBinding, constants::kMaxVampDeathBindings>
-      vamp_death_bindings_{};
-  size_t vamp_death_binding_count_ = 0;
+  util::FixedVector<VampDeathBinding, constants::kMaxVampDeathBindings>
+      vamp_death_bindings_;
   size_t exchange_sleepers_ = 0;
   mob::MobTeleportQueue pending_mob_teleports_;
-  std::array<PendingMobScreenDamage, kMaxPendingMobScreenDamages>
-      pending_mob_screen_damages_{};
-  size_t pending_mob_screen_damage_count_ = 0;
-  std::array<PendingMobAreaAttack, constants::kMaxPendingMobAreaAttacks>
-      pending_mob_area_attacks_{};
-  size_t pending_mob_area_attack_count_ = 0;
+  util::FixedVector<PendingMobScreenDamage, kMaxPendingMobScreenDamages>
+      pending_mob_screen_damages_;
+  util::FixedVector<PendingMobAreaAttack, constants::kMaxPendingMobAreaAttacks>
+      pending_mob_area_attacks_;
   bool mob_area_attack_refusal_logged_ = false;
   RefusedMobAttackLog refused_mob_attack_log_;
   FieldWeather weather_;
@@ -1103,8 +1099,7 @@ class Field {
   PendingMobHpTag pending_mob_hp_tag_;
   ObjectId newest_hp_tag_mob_ = 0;
   mutable std::vector<std::string> warned_missing_portals_;
-  std::array<FieldEscort, mob::kMaxFieldEscorts> escorts_{};
-  size_t escort_count_ = 0;
+  util::FixedVector<FieldEscort, mob::kMaxFieldEscorts> escorts_;
   FieldClock::time_point next_escort_deadline_ = FieldClock::time_point::max();
 };
 

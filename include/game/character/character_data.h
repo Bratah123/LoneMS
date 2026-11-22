@@ -44,17 +44,7 @@ struct QuestRecordEx {
   std::string value;
 };
 
-// Quest records stay sorted by quest id, like the client's ZMap
-template <class Record>
-[[nodiscard]] const Record* FindSorted(const std::vector<Record>& records,
-                                       const uint16_t quest_id) {
-  const auto found =
-      std::ranges::lower_bound(records, quest_id, {}, &Record::quest_id);
-  return found != records.end() && found->quest_id == quest_id ? &*found
-                                                               : nullptr;
-}
-
-// A record that is already there is replaced, as ZMap::Insert does
+// Keeps quest id order like ZMap, replacing a record that is already there
 template <class Record>
 void UpsertSorted(std::vector<Record>& records, Record record) {
   if (records.empty() || records.back().quest_id < record.quest_id) {
@@ -328,6 +318,10 @@ class CharacterData {
 
   [[nodiscard]] const item::ItemSlot* GetItem(inventory::InventoryType type,
                                               int16_t position) const;
+  [[nodiscard]] const item::ItemSlot* GetEquippedItem(item::BodyPart part,
+                                                      bool cash) const;
+  // The non-cash equip worn at the part, 0 when there is none
+  [[nodiscard]] int32_t GetNormalEquipItemId(item::BodyPart part) const;
   [[nodiscard]] std::string_view GetQuestEx(uint16_t quest_id,
                                             std::string_view key) const;
   [[nodiscard]] std::string_view GetQuest(uint16_t quest_id) const;

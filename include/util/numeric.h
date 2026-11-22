@@ -15,6 +15,7 @@ inline constexpr double kBytesPerMiB = 1024.0 * 1024.0;
 
 inline constexpr int64_t kPercent = 100;
 inline constexpr int32_t kPercent32 = 100;
+// dbl_1AC7C30, the 100.0 the client's damage formulas divide rates by
 inline constexpr double kPercentDouble = 100.0;
 
 // INT32_MIN / INT32_MAX, since windows.h defines min and max as macros
@@ -76,6 +77,13 @@ inline constexpr double kPercentDouble = 100.0;
   if (error != std::errc{} || end != text.data() + text.size()) {
     return std::nullopt;
   }
+  return value;
+}
+
+// Unlike ParseLeadingInt32: no spaces or '+', and 0 on overflow, not a clamp
+[[nodiscard]] inline int32_t ParseInt32Prefix(const std::string_view text) {
+  int32_t value = 0;
+  std::from_chars(text.data(), text.data() + text.size(), value);
   return value;
 }
 

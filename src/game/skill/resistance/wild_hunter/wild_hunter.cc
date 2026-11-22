@@ -501,27 +501,27 @@ void StackAnotherBite(user::User& user, const summoned::Summoned& jaguar,
   const auto term = std::chrono::seconds(std::max(data.time(), 0));
   std::array<uint32_t, constants::kMaxBonusAttackMobs> bitten{};
   size_t bitten_count = 0;
-  for (const combat::AttackTargetResult& target : result.target_list()) {
-    const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
-    if (target.killed || target.damage <= 0 || mob == nullptr || mob->dead() ||
-        !RollSkillProp(*field, prop)) {
-      continue;
-    }
-    const mob::MobTemporaryStatEntry* current =
-        mob->GetTemporaryStat(mob::MobStatFlag::kJaguarBleeding);
-    const int32_t stacks =
-        std::min((current != nullptr ? current->value : 0) + 1, max_stacks);
-    const mob::MobTemporaryStatEntry bleeding{
-        .stat = mob::MobStatFlag::kJaguarBleeding,
-        .value = stacks,
-        .reason = SkillIdValue(kJaguarTicketSkill),
-        .expire = now + term};
-    std::ignore =
-        field->SetMobTemporaryStat(target.mob_id, std::span(&bleeding, 1), now);
-    if (stacks == max_stacks && bitten_count < bitten.size()) {
-      bitten[bitten_count++] = target.mob_id;
-    }
-  }
+  ForEachLiveHitMob(
+      *field, result, HitDamage::kDamaged,
+      [&](const combat::AttackTargetResult& target, const mob::Mob& mob) {
+        if (!RollSkillProp(*field, prop)) {
+          return;
+        }
+        const mob::MobTemporaryStatEntry* current =
+            mob.GetTemporaryStat(mob::MobStatFlag::kJaguarBleeding);
+        const int32_t stacks =
+            std::min((current != nullptr ? current->value : 0) + 1, max_stacks);
+        const mob::MobTemporaryStatEntry bleeding{
+            .stat = mob::MobStatFlag::kJaguarBleeding,
+            .value = stacks,
+            .reason = SkillIdValue(kJaguarTicketSkill),
+            .expire = now + term};
+        std::ignore = field->SetMobTemporaryStat(target.mob_id,
+                                                 std::span(&bleeding, 1), now);
+        if (stacks == max_stacks && bitten_count < bitten.size()) {
+          bitten[bitten_count++] = target.mob_id;
+        }
+      });
   if (bitten_count == 0) {
     return;
   }

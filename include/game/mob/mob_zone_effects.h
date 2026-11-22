@@ -42,6 +42,6 @@ class MobZoneDrain {
                                           const user::User& user,
                                           MobZoneRecovery recovery);
 
-}
+}  // namespace lonems::game::mob
 
 #endif

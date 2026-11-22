@@ -1,5 +1,7 @@
 --!strict
 -- Mir's story 22500-22614, the dragon mount line and the Evan medals
+local questTalk = require("lib/quest_talk")
+
 local story = {}
 
 story.kNotStarted = 0
@@ -133,7 +135,7 @@ story.buckleCount = 2
 -- The Perion Warning Posts (1022110) of 22530, one per field
 story.warningSignFields = { 102020100, 102020200, 102020300, 102020400, 102020500 }
 
-export type Line = string | { me: string }
+export type Line = questTalk.Page
 
 function story.isStarted(user: User, questId: number): boolean
 	return user:questState(questId) == story.kStarted
@@ -145,19 +147,7 @@ end
 
 -- Shows the lines in order, the player speaking the { me = ... } ones
 function story.talk(npc: Npc, lines: { Line })
-	for index, line in lines do
-		if type(line) == "string" then
-			if index == 1 then
-				npc:sayNext(line)
-			else
-				npc:sayNextPrev(line)
-			end
-		elseif index == 1 then
-			npc:sayNext(line.me, { playerSpeaks = true })
-		else
-			npc:sayNextPrev(line.me, { playerSpeaks = true })
-		end
-	end
+	questTalk.lead(npc, lines, "prev")
 end
 
 -- A start script: the lines, the accept question, then the start

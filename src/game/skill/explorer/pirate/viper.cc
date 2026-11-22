@@ -73,10 +73,10 @@ LONEMS_SKILL_EVENT(SkillId::kViperPirateRevenge, SkillEvent::kHit) {
   if (event.hit.prevented) {
     return;
   }
-  const stat::TemporaryStatEntry revenge = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kIndieDamR, data.indie_dam_r(), skill, level,
-      stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&revenge, 1));
+  static constexpr std::array<SkillStat, 1> kRows = {{
+      {CharacterTemporaryStat::kIndieDamR, wz::SkillField::kIndieDamR},
+  }};
+  SetSkillStats(user, skill, level, kRows);
   ShowSkillAffected(user, skill.skill_id(), level);
 }
 
@@ -107,25 +107,17 @@ LONEMS_SKILL_HANDLER(SkillId::kViperSpeedInfusion) {
 }
 
 // Its text: damage +x%
-LONEMS_SKILL_HANDLER(SkillId::kViperCrossbones) {
-  const stat::TemporaryStatEntry damage = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kDamR, skill.GetLevelData(level).x(), skill,
-      level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&damage, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kViperCrossbones,
+                  {CharacterTemporaryStat::kDamR, wz::SkillField::kX})
 
 // Its text: x energy every subTime seconds, damage +indieDamR
 LONEMS_SKILL_HANDLER(SkillId::kViperStimulatingConversation) {
+  static constexpr std::array<SkillStat, 2> kRows = {{
+      {CharacterTemporaryStat::kStimulate, kStimulateActive},
+      {CharacterTemporaryStat::kIndieDamR, wz::SkillField::kIndieDamR},
+  }};
+  SetSkillStats(user, skill, level, kRows);
   const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kStimulate,
-                             kStimulateActive, skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieDamR,
-                             data.indie_dam_r(), skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
   std::ignore = user.SetSkillValue(
       skill.skill_id(), kStimulateReadyValue,
       util::NowSteadyMillis() +

@@ -1,20 +1,17 @@
 #ifndef LONEMS_SERVER_FIELD_DATA_LIBRARY_H_
 #define LONEMS_SERVER_FIELD_DATA_LIBRARY_H_
 
-#include <asio/executor_work_guard.hpp>
 #include <asio/io_context.hpp>
 #include <cstdint>
 #include <expected>
 #include <filesystem>
 #include <functional>
-#include <memory>
-#include <mutex>
 #include <optional>
 #include <string>
-#include <thread>
-#include <vector>
+#include <string_view>
 
 #include "game/field/field_data.h"
+#include "server/data_library.h"
 
 namespace lonems::server {
 
@@ -28,30 +25,34 @@ struct FieldDataReloadResult {
   }
 };
 
+struct FieldDataLibraryTraits {
+  using Info = game::field::FieldDataInfo;
+  using LoadResult = game::field::FieldDataLoadResult;
+  static constexpr std::string_view kThreadLabel = "[Field] field data thread";
+
+  [[nodiscard]] static LoadResult Load(const std::filesystem::path& root);
+};
+
+extern template class DataLibrary<FieldDataLibraryTraits>;
+
 // Loads, edits (!npc) and reloads the field files off the game threads
-class FieldDataLibrary {
+class FieldDataLibrary : private DataLibrary<FieldDataLibraryTraits> {
  public:
-  using Publish =
-      std::function<void(std::shared_ptr<const game::field::FieldDataInfo>)>;
+  using DataLibrary::Publish;
   using ReloadDone =
       std::move_only_function<void(const FieldDataReloadResult&)>;
 
-  explicit FieldDataLibrary(std::filesystem::path root);
+  using DataLibrary::DataLibrary;
   ~FieldDataLibrary();
   FieldDataLibrary(const FieldDataLibrary&) = delete;
   FieldDataLibrary& operator=(const FieldDataLibrary&) = delete;
   FieldDataLibrary(FieldDataLibrary&&) = delete;
   FieldDataLibrary& operator=(FieldDataLibrary&&) = delete;
 
-  [[nodiscard]] const std::filesystem::path& root() const { return root_; }
-
-  // Startup, on the caller's thread. Keeps the snapshot only without errors
-  [[nodiscard]] game::field::FieldDataLoadResult Load();
-  [[nodiscard]] std::shared_ptr<const game::field::FieldDataInfo> current()
-      const;
-
-  // Only before any Reload. Each publish is posted to its context
-  void Subscribe(asio::io_context& context, Publish publish);
+  using DataLibrary::current;
+  using DataLibrary::Load;
+  using DataLibrary::root;
+  using DataLibrary::Subscribe;
 
   // Reads the files on the library thread. A failed reload changes nothing
   void Reload(asio::io_context& reply_context, ReloadDone done);
@@ -63,11 +64,6 @@ class FieldDataLibrary {
                  asio::io_context& reply_context, ReloadDone done);
 
  private:
-  struct Subscriber {
-    asio::io_context* context = nullptr;
-    Publish publish;
-  };
-
   // On the library thread: publishes a loaded result, then replies
   void Finish(FieldDataReloadResult result, asio::io_context& reply_context,
               ReloadDone done);
@@ -76,14 +72,6 @@ class FieldDataLibrary {
       int32_t field_id,
       const std::expected<std::optional<std::string>, std::string>& before,
       asio::io_context& reply_context, ReloadDone done);
-
-  std::filesystem::path root_;
-  mutable std::mutex mutex_;
-  std::shared_ptr<const game::field::FieldDataInfo> current_;
-  std::vector<Subscriber> subscribers_;
-  asio::io_context worker_context_;
-  asio::executor_work_guard<asio::io_context::executor_type> worker_guard_;
-  std::thread worker_;
 };
 
 }  // namespace lonems::server

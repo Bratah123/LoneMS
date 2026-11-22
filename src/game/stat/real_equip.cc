@@ -25,6 +25,7 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "util/numeric.h"
 #include "wz/item_info.h"
 #include "wz/item_option_info.h"
 #include "wz/skill_info.h"
@@ -38,7 +39,6 @@ using character::CharacterStat;
 using item::BodyPart;
 using CTS = CharacterTemporaryStat;
 
-constexpr int32_t kPercent = 100;
 // GW_ItemSlotEquip::IsSocketStateSet 0x6DAC00: bit 0x10 << i, socket i filled
 constexpr int32_t kFilledSocketFlag = 0x10;
 constexpr int64_t kMillisPerDay = 86'400'000;
@@ -113,7 +113,7 @@ struct Quad {
 Quad operator+(Quad a, const Quad& b) { return a += b; }
 
 int32_t Percent(const int32_t value, const int32_t rate) {
-  return value * rate / kPercent;
+  return value * rate / util::kPercent32;
 }
 
 Quad PercentOf(const Quad& value, const Quad& rate) {
@@ -139,14 +139,6 @@ bool IsPetWearPart(const int16_t part) {
          part == std::to_underlying(BodyPart::kPetWear3);
 }
 
-const wz::ItemOptionLevelData* FindItemOptionLevel(const int32_t option,
-                                                   const int32_t level) {
-  if (option == 0) {
-    return nullptr;
-  }
-  return wz::ItemOptionInfo::Get().GetItemOptionLevelData(option, level);
-}
-
 // Line nodes at GetItemPotentialOptionLevel 0x9877E0, the soul on part 11
 EquippedItemOptions FindEquippedItemOptions(const item::ItemSlotEquip& equip,
                                             const wz::ItemTemplate* item,
@@ -164,12 +156,12 @@ EquippedItemOptions FindEquippedItemOptions(const item::ItemSlotEquip& equip,
         item::GetItemPotentialOptionLevel(equip, item);
     for (size_t line = lines.first; line < lines.last; ++line) {
       out.lines[line] =
-          FindItemOptionLevel(equip.GetPotentialOption(line), levels[line]);
+          wz::FindItemOptionLevel(equip.GetPotentialOption(line), levels[line]);
     }
   }
   if (!cash && part == std::to_underlying(BodyPart::kWeapon)) {
-    out.soul = FindItemOptionLevel(equip.option.soul_option,
-                                   item::GetSoulOptionLevel(*item));
+    out.soul = wz::FindItemOptionLevel(equip.option.soul_option,
+                                       item::GetSoulOptionLevel(*item));
   }
   for (size_t socket = 0; socket < out.sockets.size(); ++socket) {
     if ((equip.option.socket_state & (kFilledSocketFlag << socket)) != 0) {
@@ -524,8 +516,8 @@ ItemStats RemovedItemStats(const RealEquipState& state,
   }
   if (!cash && item != nullptr &&
       part == std::to_underlying(BodyPart::kWeapon)) {
-    AddSoul(out, FindItemOptionLevel(equip.option.soul_option,
-                                     item::GetSoulOptionLevel(*item)));
+    AddSoul(out, wz::FindItemOptionLevel(equip.option.soul_option,
+                                         item::GetSoulOptionLevel(*item)));
   }
   return out;
 }
@@ -1532,7 +1524,7 @@ int32_t GetSetItemAllSkillBonus(const EquippedSetItems& sets) {
       sets, [&total](const EquippedSetItem&, const wz::SetItemEffect& effect) {
         for (const wz::SetItemOption& option : effect.options) {
           if (const wz::ItemOptionLevelData* data =
-                  FindItemOptionLevel(option.option, option.level)) {
+                  wz::FindItemOptionLevel(option.option, option.level)) {
             total += data->inc_allskill();
           }
         }

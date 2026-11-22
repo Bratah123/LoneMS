@@ -16,6 +16,16 @@
 
 namespace lonems::game::field {
 
+std::optional<int32_t> FindInt32Param(const EncounterContext& context,
+                                      const std::string_view key,
+                                      const int64_t low, const int64_t high) {
+  const std::optional<int64_t> value = context.Param(key);
+  if (!value || *value < low || *value > high) {
+    return std::nullopt;
+  }
+  return static_cast<int32_t>(*value);
+}
+
 std::optional<uint32_t> SignalingUser(const EncounterContext& context,
                                       const int32_t field_id,
                                       const int64_t value) {
@@ -64,8 +74,7 @@ int64_t CopyCharacterHp(const wz::MobTemplate& mob, const int64_t user_max_hp) {
   const int64_t ratio = std::max(mob.copy_character_hp_ratio(), 0);
   const int64_t cap = std::max<int64_t>(MobFullHp(mob), 1);
   const int64_t base = std::clamp<int64_t>(user_max_hp, 0, cap);
-  const int64_t copied =
-      ratio != 0 && base > cap / ratio ? cap : base * ratio;
+  const int64_t copied = ratio != 0 && base > cap / ratio ? cap : base * ratio;
   return std::clamp<int64_t>(copied, 1, cap);
 }
 
@@ -89,4 +98,4 @@ const wz::FieldReactor* FindFieldReactor(const int32_t field_id,
   return found == field->reactors().end() ? nullptr : &*found;
 }
 
-}
+}  // namespace lonems::game::field

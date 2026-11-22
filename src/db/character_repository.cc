@@ -368,65 +368,36 @@ Status SaveCharacters(Connection& connection,
 }
 
 Result<int64_t> AllocateItemSnBlock(Connection& connection) {
-  auto rows = connection.statement(StatementId::kSelectNextItemSnBlock).Query();
-  if (!rows) {
-    return std::unexpected(std::move(rows.error()));
-  }
-  int64_t first = 0;
-  auto found = rows->Next(first);
-  if (!found) {
-    return std::unexpected(std::move(found.error()));
-  }
-  return first;
+  return QueryScalar<int64_t>(connection, StatementId::kSelectNextItemSnBlock)
+      .transform(
+          [](const std::optional<int64_t> first) { return first.value_or(0); });
 }
 
 Result<std::optional<uint32_t>> FindCharacterIdByName(
     Connection& connection, const std::string_view name) {
-  auto rows =
-      connection.statement(StatementId::kSelectCharacterIdByName).Query(name);
-  if (!rows) {
-    return std::unexpected(std::move(rows.error()));
-  }
-  uint32_t id = 0;
-  auto found = rows->Next(id);
-  if (!found) {
-    return std::unexpected(std::move(found.error()));
-  }
-  if (!*found) {
-    return std::nullopt;
-  }
-  return id;
+  return QueryScalar<uint32_t>(connection,
+                               StatementId::kSelectCharacterIdByName, name);
 }
 
 Result<uint32_t> CountCharacters(Connection& connection,
                                  const uint32_t account_id,
                                  const uint8_t world_id) {
-  auto rows = connection.statement(StatementId::kCountCharactersByAccountWorld)
-                  .Query(account_id, world_id);
-  if (!rows) {
-    return std::unexpected(std::move(rows.error()));
-  }
-  int64_t count = 0;
-  auto found = rows->Next(count);
-  if (!found) {
-    return std::unexpected(std::move(found.error()));
-  }
-  return static_cast<uint32_t>(count);
+  return QueryScalar<int64_t>(connection,
+                              StatementId::kCountCharactersByAccountWorld,
+                              account_id, world_id)
+      .transform([](const std::optional<int64_t> count) {
+        return static_cast<uint32_t>(count.value_or(0));
+      });
 }
 
 Result<uint8_t> SelectAccountMaxCharacterLevel(Connection& connection,
                                                const uint32_t account_id) {
-  auto rows = connection.statement(StatementId::kSelectAccountMaxCharacterLevel)
-                  .Query(account_id);
-  if (!rows) {
-    return std::unexpected(std::move(rows.error()));
-  }
-  int64_t level = 0;
-  auto found = rows->Next(level);
-  if (!found) {
-    return std::unexpected(std::move(found.error()));
-  }
-  return static_cast<uint8_t>(level);
+  return QueryScalar<int64_t>(connection,
+                              StatementId::kSelectAccountMaxCharacterLevel,
+                              account_id)
+      .transform([](const std::optional<int64_t> level) {
+        return static_cast<uint8_t>(level.value_or(0));
+      });
 }
 
 Result<bool> DeleteCharacter(Connection& connection, uint32_t character_id,
@@ -470,13 +441,10 @@ Result<bool> CancelReservedDeleteCharacter(Connection& connection,
 Result<bool> IsCharacterOwnedBy(Connection& connection,
                                 const uint32_t character_id,
                                 const CharacterOwner owner) {
-  auto rows = connection.statement(StatementId::kSelectOwnedCharacterId)
-                  .Query(character_id, owner.account_id, owner.world_id);
-  if (!rows) {
-    return std::unexpected(std::move(rows.error()));
-  }
-  uint32_t id = 0;
-  return rows->Next(id);
+  return QueryScalar<uint32_t>(connection, StatementId::kSelectOwnedCharacterId,
+                               character_id, owner.account_id, owner.world_id)
+      .transform(
+          [](const std::optional<uint32_t> id) { return id.has_value(); });
 }
 
 Result<std::vector<CharacterCardSlot>> LoadCharacterCardDeck(

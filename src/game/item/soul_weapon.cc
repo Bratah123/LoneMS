@@ -52,17 +52,9 @@ constexpr std::string_view kEnchanterReqKey = "req";
   return std::nullopt;
 }
 
-// The enchanter's req weapon list, any weapon when it has none
 [[nodiscard]] bool IsEnchanterReqWeapon(const wz::ItemTemplate& enchanter,
                                         const int32_t equip_id) {
-  bool any = false;
-  for (const wz::WzProperty entry : enchanter.property()[kEnchanterReqKey]) {
-    any = true;
-    if (entry.GetInt(0) == equip_id) {
-      return true;
-    }
-  }
-  return !any;
+  return enchanter.property()[kEnchanterReqKey].ListsIntOrEmpty(equip_id);
 }
 
 }  // namespace

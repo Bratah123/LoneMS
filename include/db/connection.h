@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <expected>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -417,6 +418,46 @@ template <typename Row, typename... Params>
     }
     result.push_back(std::move(row));
   }
+}
+
+// The first row, nullopt when there is none. Its Rows end before the return
+template <HasColumns Row, typename... Params>
+[[nodiscard]] Result<std::optional<Row>> QueryOne(Connection& connection,
+                                                  const StatementId id,
+                                                  const Params&... params) {
+  auto rows = connection.statement(id).Query(params...);
+  if (!rows) {
+    return std::unexpected(std::move(rows.error()));
+  }
+  Row row{};
+  auto found = rows->NextRow(row);
+  if (!found) {
+    return std::unexpected(std::move(found.error()));
+  }
+  if (!*found) {
+    return std::nullopt;
+  }
+  return row;
+}
+
+// The first column of the first row, nullopt when there is no row
+template <typename T, typename... Params>
+[[nodiscard]] Result<std::optional<T>> QueryScalar(Connection& connection,
+                                                   const StatementId id,
+                                                   const Params&... params) {
+  auto rows = connection.statement(id).Query(params...);
+  if (!rows) {
+    return std::unexpected(std::move(rows.error()));
+  }
+  T value{};
+  auto found = rows->Next(value);
+  if (!found) {
+    return std::unexpected(std::move(found.error()));
+  }
+  if (!*found) {
+    return std::nullopt;
+  }
+  return value;
 }
 
 }  // namespace lonems::db

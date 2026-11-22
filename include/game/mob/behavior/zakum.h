@@ -43,6 +43,6 @@ inline constexpr ZakumVariant kChaosZakum{
     .arms = {8800103, 8800104, 8800105, 8800106, 8800107, 8800108, 8800109,
              8800110}};
 
-}
+}  // namespace lonems::game::mob
 
 #endif

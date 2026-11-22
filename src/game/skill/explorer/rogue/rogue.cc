@@ -53,10 +53,10 @@ constexpr int64_t kReflectMaxHpDivisor = 2;
 
 void ApplyShadowPartner(user::User& user, const wz::SkillEntry& skill,
                         const int32_t level) {
-  const stat::TemporaryStatEntry partner = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kShadowPartner, skill.GetLevelData(level).x(),
-      skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&partner, 1));
+  static constexpr std::array<SkillStat, 1> kRows = {{
+      {CharacterTemporaryStat::kShadowPartner, wz::SkillField::kX},
+  }};
+  SetSkillStats(user, skill, level, kRows);
 }
 
 // Its text: not stackable, and the enemy's HP cannot drop below 1
@@ -113,24 +113,19 @@ void ReflectAllyHit(user::User& owner, const wz::SkillLevelData& data,
 
 void ApplyDarkSight(user::User& user, const wz::SkillEntry& skill,
                     const int32_t level) {
-  const stat::TemporaryStatEntry sight = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kDarkSight, skill.GetLevelData(level).x(), skill,
-      level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&sight, 1));
+  static constexpr std::array<SkillStat, 1> kRows = {{
+      {CharacterTemporaryStat::kDarkSight, wz::SkillField::kX},
+  }};
+  SetSkillStats(user, skill, level, kRows);
 }
 
 void ApplyHaste(user::User& user, const wz::SkillEntry& skill,
                 const int32_t level) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kSpeed, data.speed(),
-                             skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kJump, data.jump(), skill,
-                             level, now),
-  };
-  user.SetTemporaryStat(entries);
+  static constexpr std::array<SkillStat, 2> kRows = {{
+      {CharacterTemporaryStat::kSpeed, wz::SkillField::kSpeed},
+      {CharacterTemporaryStat::kJump, wz::SkillField::kJump},
+  }};
+  SetSkillStats(user, skill, level, kRows);
 }
 
 // A recast sends CP 230

@@ -18,6 +18,7 @@
 #include <utility>
 #include <vector>
 
+#include "util/find.h"
 #include "util/log.h"
 #include "util/numeric.h"
 #include "wz/game_data.h"
@@ -682,10 +683,7 @@ const MobSkillLevelData* MobSkillEntry::GetLevelData(
 }
 
 const MobSkillEntry* SkillInfo::GetMobSkill(const int32_t skill_id) const {
-  const auto found = std::ranges::lower_bound(mob_skills_, skill_id, {},
-                                              &MobSkillEntry::skill_id_);
-  return found != mob_skills_.end() && found->skill_id_ == skill_id ? &*found
-                                                                    : nullptr;
+  return util::FindSorted(mob_skills_, skill_id, &MobSkillEntry::skill_id_);
 }
 
 const MobSkillLevelData* SkillInfo::GetMobSkillLevelData(
@@ -695,10 +693,7 @@ const MobSkillLevelData* SkillInfo::GetMobSkillLevelData(
 }
 
 const SkillEntry* SkillInfo::GetSkill(const int32_t skill_id) const {
-  const auto found =
-      std::ranges::lower_bound(entries_, skill_id, {}, &SkillEntry::skill_id_);
-  return found != entries_.end() && found->skill_id_ == skill_id ? &*found
-                                                                 : nullptr;
+  return util::FindSorted(entries_, skill_id, &SkillEntry::skill_id_);
 }
 
 bool SkillInfo::IsFinalAttackSkill(const int32_t skill_id) const {

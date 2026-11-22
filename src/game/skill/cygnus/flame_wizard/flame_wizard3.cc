@@ -67,12 +67,8 @@ LONEMS_SUMMONED_TYPE(SkillId::kFlameWizard3CinderMaelstrom,
                      summoned::MoveAbility::kStop,
                      summoned::AssistType::kAttack);
 
-LONEMS_SKILL_HANDLER(SkillId::kFlameWizard3PhoenixRun1023) {
-  const stat::TemporaryStatEntry revive = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kReviveOnce, kReviveOnceArmed, skill, level,
-      stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&revive, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kFlameWizard3PhoenixRun1023,
+                  {CharacterTemporaryStat::kReviveOnce, kReviveOnceArmed})
 
 // Its text: a KO revives with y% of max HP, untouchable for x s
 LONEMS_SKILL_EVENT(SkillId::kFlameWizard3PhoenixRun1023, SkillEvent::kHit) {

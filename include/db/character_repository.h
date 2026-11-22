@@ -116,48 +116,26 @@ struct Character {
   int64_t created_at = 0;
   uint64_t save_seq = 0;
 
-  auto Columns() {
-    return std::tie(
-        id, account_id, world_id, name, gender, skin, face, hair,
-        mix_base_hair_color, mix_add_hair_color, mix_hair_base_prob, level, job,
-        str, dex, int_, luk, hp, max_hp, mp, max_mp, ap, sp, extend_sp, exp,
-        pop, money, wp, temp_exp, field_id, portal, unknown_258, sub_job,
-        def_face_acc, fatigue, last_fatigue_update_time, charisma_exp,
-        insight_exp, will_exp, craft_exp, sense_exp, charm_exp,
-        day_limit_charisma, day_limit_insight, day_limit_will, day_limit_craft,
-        day_limit_sense, day_limit_charm, day_limit_charm_by_cash_pr,
-        day_limit_charm_by_cash_pr_at, pvp_exp, pvp_grade, pvp_point,
-        pvp_mode_level, pvp_mode_type, event_point, alba_activity_id,
-        alba_start_time, alba_duration, alba_special_reward, equip_slot_count,
-        consume_slot_count, install_slot_count, etc_slot_count, cash_slot_count,
-        zero_is_beta, zero_link_cash_part, zero_sub_hp, zero_sub_mp,
-        zero_sub_skin, zero_sub_hair, zero_sub_face, zero_sub_max_hp,
-        zero_sub_max_mp, zero_mix_base_hair_color, zero_mix_add_hair_color,
-        zero_mix_hair_base_prob, on_family, tot_rank, tot_rank_gap, world_rank,
-        world_rank_gap, reserved_delete_at, trade_money_day, trade_money_today,
-        created_at, save_seq);
-  }
-  [[nodiscard]] auto Columns() const {
-    return std::tie(
-        id, account_id, world_id, name, gender, skin, face, hair,
-        mix_base_hair_color, mix_add_hair_color, mix_hair_base_prob, level, job,
-        str, dex, int_, luk, hp, max_hp, mp, max_mp, ap, sp, extend_sp, exp,
-        pop, money, wp, temp_exp, field_id, portal, unknown_258, sub_job,
-        def_face_acc, fatigue, last_fatigue_update_time, charisma_exp,
-        insight_exp, will_exp, craft_exp, sense_exp, charm_exp,
-        day_limit_charisma, day_limit_insight, day_limit_will, day_limit_craft,
-        day_limit_sense, day_limit_charm, day_limit_charm_by_cash_pr,
-        day_limit_charm_by_cash_pr_at, pvp_exp, pvp_grade, pvp_point,
-        pvp_mode_level, pvp_mode_type, event_point, alba_activity_id,
-        alba_start_time, alba_duration, alba_special_reward, equip_slot_count,
-        consume_slot_count, install_slot_count, etc_slot_count, cash_slot_count,
-        zero_is_beta, zero_link_cash_part, zero_sub_hp, zero_sub_mp,
-        zero_sub_skin, zero_sub_hair, zero_sub_face, zero_sub_max_hp,
-        zero_sub_max_mp, zero_mix_base_hair_color, zero_mix_add_hair_color,
-        zero_mix_hair_base_prob, on_family, tot_rank, tot_rank_gap, world_rank,
-        world_rank_gap, reserved_delete_at, trade_money_day, trade_money_today,
-        created_at, save_seq);
-  }
+  LONEMS_COLUMNS(id, account_id, world_id, name, gender, skin, face, hair,
+                 mix_base_hair_color, mix_add_hair_color, mix_hair_base_prob,
+                 level, job, str, dex, int_, luk, hp, max_hp, mp, max_mp, ap,
+                 sp, extend_sp, exp, pop, money, wp, temp_exp, field_id, portal,
+                 unknown_258, sub_job, def_face_acc, fatigue,
+                 last_fatigue_update_time, charisma_exp, insight_exp, will_exp,
+                 craft_exp, sense_exp, charm_exp, day_limit_charisma,
+                 day_limit_insight, day_limit_will, day_limit_craft,
+                 day_limit_sense, day_limit_charm, day_limit_charm_by_cash_pr,
+                 day_limit_charm_by_cash_pr_at, pvp_exp, pvp_grade, pvp_point,
+                 pvp_mode_level, pvp_mode_type, event_point, alba_activity_id,
+                 alba_start_time, alba_duration, alba_special_reward,
+                 equip_slot_count, consume_slot_count, install_slot_count,
+                 etc_slot_count, cash_slot_count, zero_is_beta,
+                 zero_link_cash_part, zero_sub_hp, zero_sub_mp, zero_sub_skin,
+                 zero_sub_hair, zero_sub_face, zero_sub_max_hp, zero_sub_max_mp,
+                 zero_mix_base_hair_color, zero_mix_add_hair_color,
+                 zero_mix_hair_base_prob, on_family, tot_rank, tot_rank_gap,
+                 world_rank, world_rank_gap, reserved_delete_at,
+                 trade_money_day, trade_money_today, created_at, save_seq)
   [[nodiscard]] auto InsertParams() const {
     return std::tie(
         account_id, world_id, name, gender, skin, face, hair,
@@ -292,40 +270,23 @@ struct Item {
   int16_t android_face = 0;
   FixedString<kItemTitleLength> android_name;
 
-  auto Columns() {
-    return std::tie(
-        sn, character_id, inventory_type, position, item_slot_type, item_id,
-        cash_item_sn, date_expire, bag_index, title, number, attribute,
-        equipped_at, prev_bonus_exp_rate, ruc, cuc, str, dex, int_, luk, max_hp,
-        max_mp, pad, mad, pdd, mdd, acc, eva, craft, speed, jump, level_up_type,
-        level, exp, durability, iuc, pvp_damage, reduce_req, special_attribute,
-        durability_max, inc_req, growth_enchant, ps_enchant, bdr, imdr, dam_r,
-        stat_r, cuttable, ex_grade_option, item_state, grade, chuc, option1,
-        option2, option3, option4, option5, option6, option7, socket_state,
-        socket1, socket2, socket3, soul_option_id, soul_socket_id, soul_option,
-        cash_option_sn, cash_option_expire, cash_option_grade, cash_option1,
-        cash_option2, cash_option3, pet_name, pet_level, tameness, repleteness,
-        date_dead, pet_attribute, pet_skill, remain_life, active_state,
-        auto_buff_skill, pet_hue, giant_rate, pet_exception_list, android_skin,
-        android_hair, android_face, android_name);
-  }
-  [[nodiscard]] auto Columns() const {
-    return std::tie(
-        sn, character_id, inventory_type, position, item_slot_type, item_id,
-        cash_item_sn, date_expire, bag_index, title, number, attribute,
-        equipped_at, prev_bonus_exp_rate, ruc, cuc, str, dex, int_, luk, max_hp,
-        max_mp, pad, mad, pdd, mdd, acc, eva, craft, speed, jump, level_up_type,
-        level, exp, durability, iuc, pvp_damage, reduce_req, special_attribute,
-        durability_max, inc_req, growth_enchant, ps_enchant, bdr, imdr, dam_r,
-        stat_r, cuttable, ex_grade_option, item_state, grade, chuc, option1,
-        option2, option3, option4, option5, option6, option7, socket_state,
-        socket1, socket2, socket3, soul_option_id, soul_socket_id, soul_option,
-        cash_option_sn, cash_option_expire, cash_option_grade, cash_option1,
-        cash_option2, cash_option3, pet_name, pet_level, tameness, repleteness,
-        date_dead, pet_attribute, pet_skill, remain_life, active_state,
-        auto_buff_skill, pet_hue, giant_rate, pet_exception_list, android_skin,
-        android_hair, android_face, android_name);
-  }
+  LONEMS_COLUMNS(sn, character_id, inventory_type, position, item_slot_type,
+                 item_id, cash_item_sn, date_expire, bag_index, title, number,
+                 attribute, equipped_at, prev_bonus_exp_rate, ruc, cuc, str,
+                 dex, int_, luk, max_hp, max_mp, pad, mad, pdd, mdd, acc, eva,
+                 craft, speed, jump, level_up_type, level, exp, durability, iuc,
+                 pvp_damage, reduce_req, special_attribute, durability_max,
+                 inc_req, growth_enchant, ps_enchant, bdr, imdr, dam_r, stat_r,
+                 cuttable, ex_grade_option, item_state, grade, chuc, option1,
+                 option2, option3, option4, option5, option6, option7,
+                 socket_state, socket1, socket2, socket3, soul_option_id,
+                 soul_socket_id, soul_option, cash_option_sn,
+                 cash_option_expire, cash_option_grade, cash_option1,
+                 cash_option2, cash_option3, pet_name, pet_level, tameness,
+                 repleteness, date_dead, pet_attribute, pet_skill, remain_life,
+                 active_state, auto_buff_skill, pet_hue, giant_rate,
+                 pet_exception_list, android_skin, android_hair, android_face,
+                 android_name)
 };
 
 struct SkillRecord {
@@ -335,12 +296,7 @@ struct SkillRecord {
   int32_t master_level = 0;
   int64_t date_expire = 0;
 
-  auto Columns() {
-    return std::tie(character_id, skill_id, level, master_level, date_expire);
-  }
-  [[nodiscard]] auto Columns() const {
-    return std::tie(character_id, skill_id, level, master_level, date_expire);
-  }
+  LONEMS_COLUMNS(character_id, skill_id, level, master_level, date_expire)
 };
 
 struct QuestRecord {
@@ -350,12 +306,7 @@ struct QuestRecord {
   FixedString<kQuestValueLength> value;
   int64_t date_complete = 0;
 
-  auto Columns() {
-    return std::tie(character_id, quest_id, state, value, date_complete);
-  }
-  [[nodiscard]] auto Columns() const {
-    return std::tie(character_id, quest_id, state, value, date_complete);
-  }
+  LONEMS_COLUMNS(character_id, quest_id, state, value, date_complete)
 };
 
 struct QuestRecordEx {
@@ -363,10 +314,7 @@ struct QuestRecordEx {
   uint16_t quest_id = 0;
   FixedString<kQuestValueLength> value;
 
-  auto Columns() { return std::tie(character_id, quest_id, value); }
-  [[nodiscard]] auto Columns() const {
-    return std::tie(character_id, quest_id, value);
-  }
+  LONEMS_COLUMNS(character_id, quest_id, value)
 };
 
 // One slot of an account's deck in a world with the carded character's stats

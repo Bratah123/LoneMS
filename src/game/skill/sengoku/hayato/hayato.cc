@@ -99,11 +99,6 @@ void RepairHayatoMarkerQuest(user::User& user) {
 
 }  // namespace
 
-bool IsHayatoJob(const int32_t job) {
-  return job::IsJobBranch(job, job::Job::kHayato) ||
-         job == job::JobId(job::Job::kHayatoJr);
-}
-
 int32_t GetStanceSkill(const user::User& user) {
   const int32_t reason = user.temporary_stats().GetReason(
       CharacterTemporaryStat::kAngelicBursterSoulSeeker);
@@ -173,7 +168,7 @@ void BleedHitMobs(const user::User& user, const wz::SkillEntry& skill,
                   const SkillEventData::AttackResolved& attack) {
   if (level <= 0 || user.dead() || attack.result == nullptr ||
       attack.request == nullptr ||
-      !IsHayatoJob(user.character_data().character_stat().job)) {
+      !job::IsHayatoJob(user.character_data().character_stat().job)) {
     return;
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
@@ -187,13 +182,15 @@ void BleedHitMobs(const user::User& user, const wz::SkillEntry& skill,
   BurnHitMobsOnProp(user, *attack.result, burn, {}, data.prop(), true);
 }
 
-LONEMS_JOB_EVENT(JobScope::Predicate(&IsHayatoJob), JobEvent::kEnterField) {
+LONEMS_JOB_EVENT(JobScope::Predicate(&job::IsHayatoJob),
+                 JobEvent::kEnterField) {
   GrantHayatoBeginnerSkills(user);
   SyncPrologueAttack(user);
   RepairHayatoMarkerQuest(user);
 }
 
-LONEMS_JOB_EVENT(JobScope::Predicate(&IsHayatoJob), JobEvent::kJobChanged) {
+LONEMS_JOB_EVENT(JobScope::Predicate(&job::IsHayatoJob),
+                 JobEvent::kJobChanged) {
   GrantHayatoBeginnerSkills(user);
   SyncPrologueAttack(user);
 }

@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <format>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <thread>
 
@@ -39,16 +40,10 @@ struct ClientLibrary {
 void InitClientLibrary() { static const ClientLibrary library; }
 
 Result<uint32_t> SelectSchemaVersion(Connection& connection) {
-  auto rows = connection.statement(StatementId::kSelectSchemaVersion).Query();
-  if (!rows) {
-    return std::unexpected(std::move(rows.error()));
-  }
-  uint32_t version = 0;
-  auto found = rows->Next(version);
-  if (!found) {
-    return std::unexpected(std::move(found.error()));
-  }
-  return *found ? version : 0;
+  return QueryScalar<uint32_t>(connection, StatementId::kSelectSchemaVersion)
+      .transform([](const std::optional<uint32_t> version) {
+        return version.value_or(0);
+      });
 }
 
 }  // namespace

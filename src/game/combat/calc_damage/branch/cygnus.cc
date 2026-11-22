@@ -151,7 +151,7 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPAfterCritical, 0xD32AC0) {
   const LearnedSkill vanish = LearnedId(context.user, kVanishSkillId);
   if (vanish.level > 0 && vanish.entry != nullptr) {
     context.damage = static_cast<double>(LearnedData(vanish).damage()) /
-                     kPercent * context.damage;
+                     util::kPercentDouble * context.damage;
   }
 }
 

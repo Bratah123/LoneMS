@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <ranges>
 #include <span>
 #include <string_view>
@@ -24,6 +25,7 @@
 #include "game/skill/skill_level.h"
 #include "game/stat/temporary_stat.h"
 #include "util/ascii.h"
+#include "util/numeric.h"
 #include "util/time.h"
 #include "wz/field_info.h"
 #include "wz/quest_info.h"
@@ -153,18 +155,16 @@ int64_t DateNumber(const int64_t unix_millis) {
 }
 
 bool ParseDateNumber(const std::string_view text, int64_t& out) {
-  int64_t value = 0;
-  const auto [end, error] =
-      std::from_chars(text.data(), text.data() + text.size(), value);
-  if (error != std::errc() || end != text.data() + text.size()) {
+  const std::optional<int64_t> value = util::ParseInt64(text);
+  if (!value) {
     return false;
   }
   if (text.size() == kDateMinuteDigits) {
-    out = value;
+    out = *value;
     return true;
   }
   if (text.size() == kDateHourDigits) {
-    out = value * kDateHourScale;
+    out = *value * kDateHourScale;
     return true;
   }
   return false;
@@ -206,12 +206,6 @@ bool CanRepeat(const wz::QuestDemand& demand,
   return false;
 }
 
-bool ParseInt64(const std::string_view text, int64_t& out) {
-  const auto [end, error] =
-      std::from_chars(text.data(), text.data() + text.size(), out);
-  return error == std::errc() && end == text.data() + text.size();
-}
-
 // 0xBFA120 infoex: compares the infoNumber record (or one QuestEx key)
 bool InfoExPasses(const wz::QuestInfoExDemand& required,
                   const std::string_view record) {
@@ -221,15 +215,15 @@ bool InfoExPasses(const wz::QuestInfoExDemand& required,
   switch (static_cast<InfoExCondition>(required.cond)) {
     case InfoExCondition::kAtLeast:
     case InfoExCondition::kAtMost: {
-      int64_t need = 0;
-      int64_t have = 0;
-      if (!ParseInt64(required.value, need) || !ParseInt64(record, have)) {
+      const std::optional<int64_t> need = util::ParseInt64(required.value);
+      const std::optional<int64_t> have = util::ParseInt64(record);
+      if (!need || !have) {
         return false;
       }
       return static_cast<InfoExCondition>(required.cond) ==
                      InfoExCondition::kAtLeast
-                 ? need <= have
-                 : need >= have;
+                 ? *need <= *have
+                 : *need >= *have;
     }
     case InfoExCondition::kEqual:
       break;
@@ -537,14 +531,12 @@ bool IsTalkedNpcSpeech(const std::string_view talked,
                        const wz::QuestNpcSpeech& entry) {
   const int64_t wanted =
       (static_cast<int64_t>(entry.npc) * kNpcSpeechOrderBase) + entry.order;
-  for (const auto token : std::views::split(talked, kNpcSpeechSeparator)) {
-    const std::string_view text(token.begin(), token.end());
-    int64_t value = 0;
-    if (ParseInt64(text, value) && value == wanted) {
-      return true;
-    }
-  }
-  return false;
+  return std::ranges::any_of(std::views::split(talked, kNpcSpeechSeparator),
+                             [wanted](const auto token) {
+                               const std::string_view text(token.begin(),
+                                                           token.end());
+                               return util::ParseInt64(text) == wanted;
+                             });
 }
 
 bool CanTalkNpcSpeech(const wz::QuestDemand& demand,

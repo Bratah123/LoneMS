@@ -21,9 +21,6 @@ using Cts = stat::CharacterTemporaryStat;
 
 namespace {
 
-// dbl_1AC7C30, the percent divisor of every rate the branches apply
-constexpr double kPercent = 100.0;
-
 // 0xD2FE57 caps the PAD Piercing Drive raises
 constexpr int32_t kMaxPiercingDrivePad = 99999;
 
@@ -138,7 +135,7 @@ LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPElement, 0xD31DCA,
   context.element_rate =
       context.element_rate -
       static_cast<double>(context.TemporaryValue(Cts::kElementalReset)) /
-          kPercent;
+          util::kPercentDouble;
 }
 
 LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPSkillDamageChain, 0xD32367,
@@ -179,7 +176,8 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPBeforeCritical, 0xD32882) {
       context,
       util::AddWrapped(context.TemporaryValue(Cts::kComboCounter), -1));
   if (param > 0) {
-    context.damage = context.damage * (static_cast<double>(param) / kPercent);
+    context.damage =
+        context.damage * (static_cast<double>(param) / util::kPercentDouble);
   }
 }
 
@@ -194,8 +192,8 @@ LONEMS_DAMAGE_BRANCH_JOB(DamageBranchStep::kPAfterCritical, 0xD32C42,
   }
   const LearnedSkill chance = context.Skill(SkillId::kCrusaderChanceAttack);
   if (chance.learned()) {
-    context.damage =
-        static_cast<double>(chance.data().damage()) / kPercent * context.damage;
+    context.damage = static_cast<double>(chance.data().damage()) /
+                     util::kPercentDouble * context.damage;
   }
 }
 
@@ -206,8 +204,8 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPBeforeInstantDeath, 0xD33197) {
   const LearnedSkill blast = context.Skill(SkillId::kPaladinBlast);
   if (blast.learned()) {
     context.damage =
-        context.damage +
-        static_cast<double>(blast.data().dam_r()) * context.damage / kPercent;
+        context.damage + static_cast<double>(blast.data().dam_r()) *
+                             context.damage / util::kPercentDouble;
   }
 }
 
@@ -235,11 +233,11 @@ LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPDamageRate, 0xD334DF,
 
 LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPAfterPierrot, 0xD343DD,
                            SkillId::kDarkKnightGungnirDescent) {
-  const double defense = std::max(kPercent - context.defense, 0.0);
+  const double defense = std::max(util::kPercentDouble - context.defense, 0.0);
   const int32_t bonus =
       util::MulWrapped(context.skill.data.x(), context.user.basic_max_hp / 100);
-  context.damage =
-      defense * static_cast<double>(bonus) / kPercent + context.damage;
+  context.damage = defense * static_cast<double>(bonus) / util::kPercentDouble +
+                   context.damage;
 }
 
 }  // namespace lonems::game::combat

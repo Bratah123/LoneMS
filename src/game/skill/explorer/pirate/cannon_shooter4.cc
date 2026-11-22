@@ -57,20 +57,12 @@ LONEMS_SKILL_HANDLER(SkillId::kCannonShooter4MegaMonkeyMagic) {
 }
 
 // get_stance_skill_id 0xC715B0: Stance n is x, its prop is Counter Crush's
-LONEMS_SKILL_HANDLER(SkillId::kCannonShooter4PirateSpirit) {
-  const stat::TemporaryStatEntry stance = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kStance, skill.GetLevelData(level).x(), skill,
-      level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&stance, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kCannonShooter4PirateSpirit,
+                  {CharacterTemporaryStat::kStance, wz::SkillField::kX})
 
 // ApplyBuckShot reads x and y from the level BuckShot n names
-LONEMS_SKILL_HANDLER(SkillId::kCannonShooter4Buckshot) {
-  const stat::TemporaryStatEntry buckshot =
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kBuckShot, level, skill,
-                             level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&buckshot, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kCannonShooter4Buckshot,
+                  {CharacterTemporaryStat::kBuckShot, kSkillStatLevel})
 
 // One cast makes both monkeys, a recast replaces the pair
 LONEMS_SUMMONED_CAST(SkillId::kCannonShooter4MonkeyMilitia) {
@@ -94,13 +86,8 @@ LONEMS_SUMMONED_TYPE(SkillId::kUnknownCannonShooter4Skill11,
 // Its text: stuns non-boss targets on prop for subTime s, the die attack too
 LONEMS_SUMMONED_ATTACK_HANDLER(SkillId::kCannonShooter4AnchorsAweigh,
                                SkillId::kCannonShooter4AnchorsAweigh) {
-  const mob::MobTemporaryStatEntry stun{
-      .stat = mob::MobStatFlag::kStun,
-      .value = kSkillMobStatusActive,
-      .reason = summoned.skill_id(),
-      .expire =
-          field::FieldClock::now() + std::chrono::seconds(skill.sub_time())};
-  SetHitMobStatus(user, result, std::span(&stun, 1), skill.prop(), false);
+  StunHitMobs(user, result, summoned.skill_id(), skill.prop(),
+              skill.sub_time());
 }
 
 }  // namespace lonems::game::skill

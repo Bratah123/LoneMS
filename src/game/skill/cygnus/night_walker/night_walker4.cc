@@ -83,12 +83,9 @@ LONEMS_SUMMONED_ATTACK_HANDLER(SkillId::kNightWalker4DarkOmen,
 
 // Its text: binds bosses too, a second off the cooltime per y mobs hit
 LONEMS_ATTACK_HANDLER(SkillId::kNightWalker4ShadowStitch) {
-  const mob::MobTemporaryStatEntry bind{
-      .stat = mob::MobStatFlag::kFreeze,
-      .value = kSkillMobStatusActive,
-      .reason = request.skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(skill.time())};
-  SetHitMobStatus(user, result, std::span(&bind, 1), kSkillPropAlways, true);
+  SetHitMobStat(user, result, mob::MobStatFlag::kFreeze, kSkillMobStatusActive,
+                request.skill_id, std::chrono::seconds(skill.time()),
+                kSkillPropAlways, true);
   const auto hits = static_cast<int32_t>(std::ranges::count_if(
       result.target_list(), [](const combat::AttackTargetResult& target) {
         return target.damage > 0;
@@ -162,10 +159,10 @@ LONEMS_SKILL_HANDLER(SkillId::kNightWalker4ShadowIllusion1054) {
           CharacterTemporaryStat::kShadowServant) == servant) {
     user.ResetTemporaryStat(servant);
   }
-  const stat::TemporaryStatEntry illusion = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kShadowIllusion, kShadowIllusionActive, skill,
-      level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&illusion, 1));
+  static constexpr std::array<SkillStat, 1> kRows = {{
+      {CharacterTemporaryStat::kShadowIllusion, kShadowIllusionActive},
+  }};
+  SetSkillStats(user, skill, level, kRows);
 }
 
 // is_cancelable_buff_skill 0xC79D20: a CP 230 ends the clones too

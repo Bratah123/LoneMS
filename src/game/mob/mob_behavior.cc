@@ -15,6 +15,7 @@
 #include "game/constants/mob/mob_skill_constants.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_skill.h"
+#include "util/find.h"
 #include "util/log.h"
 #include "wz/mob_info.h"
 
@@ -110,77 +111,10 @@ void MobBehavior::Wake(const Mob& self, MobBehaviorContext& context) {
   OnUpdate(self, context);
 }
 
-void MobBehavior::OnSpawn([[maybe_unused]] const Mob& self,
-                          [[maybe_unused]] MobBehaviorContext& context) {}
-
-void MobBehavior::OnUpdate([[maybe_unused]] const Mob& self,
-                           [[maybe_unused]] MobBehaviorContext& context) {}
-
-int64_t MobBehavior::AdjustDamage([[maybe_unused]] const Mob& self,
-                                  [[maybe_unused]] MobBehaviorContext& context,
-                                  [[maybe_unused]] const uint32_t attacker,
-                                  const int64_t amount) {
-  return amount;
-}
-
-void MobBehavior::OnDamaged([[maybe_unused]] const Mob& self,
-                            [[maybe_unused]] MobBehaviorContext& context,
-                            [[maybe_unused]] const MobDamagedEvent& event) {}
-
-void MobBehavior::OnHpThreshold([[maybe_unused]] const Mob& self,
-                                [[maybe_unused]] MobBehaviorContext& context,
-                                [[maybe_unused]] const uint8_t threshold) {}
-
 std::optional<MobSkillCommand> MobBehavior::PickNextSkill(
     const Mob& self, MobBehaviorContext& context,
     const MobSkillPickContext& pick) {
   return WzPickNextSkill(self, context, pick);
-}
-
-MobSkillEffectMode MobBehavior::OnSkillCast(
-    [[maybe_unused]] const Mob& self,
-    [[maybe_unused]] MobBehaviorContext& context,
-    [[maybe_unused]] const MobSkillCast& cast) {
-  return MobSkillEffectMode::kWz;
-}
-
-void MobBehavior::OnSkillEffect(
-    [[maybe_unused]] const Mob& self,
-    [[maybe_unused]] MobBehaviorContext& context,
-    [[maybe_unused]] const MobSkillEffectResult& result) {}
-
-void MobBehavior::OnStatusChanged([[maybe_unused]] const Mob& self,
-                                  [[maybe_unused]] MobBehaviorContext& context,
-                                  [[maybe_unused]] const MobStatFlags& set,
-                                  [[maybe_unused]] const MobStatFlags& reset) {}
-
-void MobBehavior::OnControllerChange(
-    [[maybe_unused]] const Mob& self,
-    [[maybe_unused]] MobBehaviorContext& context,
-    [[maybe_unused]] const uint32_t old_controller) {}
-
-void MobBehavior::OnUserEnter([[maybe_unused]] const Mob& self,
-                              [[maybe_unused]] MobBehaviorContext& context,
-                              [[maybe_unused]] const uint32_t character_id) {}
-
-void MobBehavior::OnUserLeave([[maybe_unused]] const Mob& self,
-                              [[maybe_unused]] MobBehaviorContext& context,
-                              [[maybe_unused]] const uint32_t character_id) {}
-
-void MobBehavior::OnSignal([[maybe_unused]] const Mob& self,
-                           [[maybe_unused]] MobBehaviorContext& context,
-                           [[maybe_unused]] const int32_t signal,
-                           [[maybe_unused]] const int64_t value) {}
-
-void MobBehavior::OnDeath([[maybe_unused]] const Mob& self,
-                          [[maybe_unused]] MobBehaviorContext& context,
-                          [[maybe_unused]] const MobDeathEvent& event) {}
-
-MobReviveChoice MobBehavior::ChooseRevive(
-    [[maybe_unused]] const Mob& self,
-    [[maybe_unused]] MobBehaviorContext& context,
-    [[maybe_unused]] const int32_t revive_template_id) {
-  return MobReviveChoice::kSpawn;
 }
 
 void MobBehavior::OnAttackHitUser(const Mob& self, MobBehaviorContext& context,
@@ -309,26 +243,23 @@ bool FreezeMobBehaviors() {
 
 MobBehaviorFactory FindMobBehaviorFactory(const int32_t template_id) {
   const Registry& registry = GetRegistry();
-  if (!registry.sorted) {
-    const auto found = std::ranges::find(registry.entries, template_id,
-                                         &Registration::template_id);
-    return found == registry.entries.end() ? nullptr : found->factory;
-  }
-  const auto found = std::ranges::lower_bound(registry.entries, template_id, {},
-                                              &Registration::template_id);
-  return found == registry.entries.end() || found->template_id != template_id
-             ? nullptr
-             : found->factory;
+  const Registration* found =
+      registry.sorted ? util::FindSorted(registry.entries, template_id,
+                                         &Registration::template_id)
+                      : util::FindPtr(registry.entries, template_id,
+                                      &Registration::template_id);
+  return found == nullptr ? nullptr : found->factory;
 }
 
 std::unique_ptr<MobBehavior> CreateMobBehavior(
     const wz::MobTemplate& mob_template) {
   const Registry& registry = GetRegistry();
-  const auto found =
-      std::ranges::lower_bound(registry.entries, mob_template.template_id(), {},
-                               &Registration::template_id);
-  if (!registry.sorted || found == registry.entries.end() ||
-      found->template_id != mob_template.template_id()) {
+  if (!registry.sorted) {
+    return nullptr;
+  }
+  const Registration* found = util::FindSorted(
+      registry.entries, mob_template.template_id(), &Registration::template_id);
+  if (found == nullptr) {
     return nullptr;
   }
   std::unique_ptr<MobBehavior> behavior = found->factory(mob_template);

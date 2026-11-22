@@ -40,6 +40,6 @@ class StagedHpSink {
   std::optional<size_t> stage_;
 };
 
-}
+}  // namespace lonems::game::field
 
 #endif

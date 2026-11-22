@@ -41,18 +41,11 @@ LONEMS_SKILL_HANDLER(SkillId::kWildHunter4MapleWarrior) {
 
 LONEMS_SKILL_HANDLER(SkillId::kWildHunter4HeroWill) { CureMobDiseases(user); }
 
-LONEMS_SKILL_HANDLER(SkillId::kWildHunter4ExtendedMagazine) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieDamR,
-                             data.indie_dam_r(), skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieAllStat,
-                             data.indie_all_stat(), skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kWildHunter4ExtendedMagazine,
+                  {CharacterTemporaryStat::kIndieDamR,
+                   wz::SkillField::kIndieDamR},
+                  {CharacterTemporaryStat::kIndieAllStat,
+                   wz::SkillField::kIndieAllStat})
 
 // The party copy goes only to the Resistance (CanReceivePartySkill)
 LONEMS_SKILL_HANDLER(SkillId::kWildHunter4ForLiberty) {

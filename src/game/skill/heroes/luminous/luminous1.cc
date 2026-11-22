@@ -18,12 +18,8 @@ LONEMS_SKILL_HANDLER(SkillId::kLuminousLightSpeed) {
   RunSkillEvents(user, SkillEvent::kTeleported, teleported);
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kLuminousManaWell) {
-  const stat::TemporaryStatEntry entry =
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kIndieMMPR,
-                             skill.GetLevelData(level).indie_mmp_r(), skill,
-                             level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&entry, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kLuminousManaWell,
+                  {stat::CharacterTemporaryStat::kIndieMMPR,
+                   wz::SkillField::kIndieMmpR})
 
 }  // namespace lonems::game::skill

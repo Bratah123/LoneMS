@@ -16,6 +16,8 @@
 #include "game/mob/mob.h"
 #include "game/mob/mob_skill.h"
 #include "net/packets/user/user_packet.h"
+#include "util/find.h"
+#include "util/fixed_vector.h"
 #include "util/log.h"
 #include "wz/field_info.h"
 #include "wz/mob_info.h"
@@ -54,15 +56,6 @@ struct HillaCorridor {
   int32_t wave_y = 0;
   bool wave_summoned = false;
 };
-
-[[nodiscard]] std::optional<int32_t> HillaInt32Param(
-    const EncounterContext& context, const std::string_view key) {
-  const std::optional<int64_t> value = context.Param(key);
-  if (!value || !std::in_range<int32_t>(*value)) {
-    return std::nullopt;
-  }
-  return static_cast<int32_t>(*value);
-}
 
 [[nodiscard]] bool IsHillaBossLife(const wz::FieldLife& life) {
   const wz::MobTemplate* mob = wz::MobInfo::Get().GetMobTemplate(life.id);
@@ -105,7 +98,7 @@ class HillaEncounter final : public Encounter {
         "per wave",
         context.instance_id(), corridors_[0].field_id, corridors_[1].field_id,
         boss_room_, boss_abode_, CountHillaAbodes(context), hilla_template_,
-        altar_count_, bloodfang_count_, corridors_[0].bloodfang,
+        altars_.size(), bloodfang_count_, corridors_[0].bloodfang,
         corridors_[1].bloodfang);
   }
 
@@ -132,7 +125,7 @@ class HillaEncounter final : public Encounter {
       }
       return;
     }
-    if (std::ranges::contains(altars(), mob.template_id())) {
+    if (altars_.Contains(mob.template_id())) {
       context.FieldNotice(boss_room_, kHillaAltarNotice);
       util::LogDebug("[Instance {}] hilla: altar {} summoned in field {}",
                      context.instance_id(), mob.template_id(), field_id);
@@ -188,14 +181,8 @@ class HillaEncounter final : public Encounter {
   }
 
  private:
-  [[nodiscard]] std::span<const int32_t> altars() const {
-    return std::span(altars_).first(altar_count_);
-  }
-
   [[nodiscard]] HillaCorridor* FindCorridor(const int32_t field_id) {
-    const auto found =
-        std::ranges::find(corridors_, field_id, &HillaCorridor::field_id);
-    return found != corridors_.end() ? &*found : nullptr;
+    return util::FindPtr(corridors_, field_id, &HillaCorridor::field_id);
   }
 
   void OnNextRoomSignal(EncounterContext& context, const int32_t field_id,
@@ -379,7 +366,7 @@ class HillaEncounter final : public Encounter {
     bloodfang_count_ = *count;
     for (size_t index = 0; index < kHillaCorridorCount; ++index) {
       const std::optional<int32_t> bloodfang =
-          HillaInt32Param(context, kHillaBloodfangParams[index]);
+          FindInt32Param(context, kHillaBloodfangParams[index]);
       if (!bloodfang ||
           wz::MobInfo::Get().GetMobTemplate(*bloodfang) == nullptr) {
         FailStart(context,
@@ -441,7 +428,7 @@ class HillaEncounter final : public Encounter {
       return false;
     }
     for (const wz::MobSkillInfo& skill : hilla->skills()) {
-      if (skill.skill != static_cast<int32_t>(mob::MobSkillId::kSummon)) {
+      if (skill.skill != mob::MobSkillIdValue(mob::MobSkillId::kSummon)) {
         continue;
       }
       const wz::MobSkillLevelData* level =
@@ -462,15 +449,14 @@ class HillaEncounter final : public Encounter {
                               const wz::MobInfo& mobs, const int32_t summon) {
     const wz::MobTemplate* summoned = mobs.GetMobTemplate(summon);
     if (summoned == nullptr || summoned->remove_after() <= 0 ||
-        std::ranges::contains(altars(), summon)) {
+        altars_.Contains(summon)) {
       return true;
     }
-    if (altar_count_ == kMaxHillaAltarTemplates) {
+    if (altars_.TryPush(summon) == nullptr) {
       FailStart(context, std::format("Hilla {} summons over {} altar templates",
                                      hilla_template_, kMaxHillaAltarTemplates));
       return false;
     }
-    altars_[altar_count_++] = summon;
     return true;
   }
 
@@ -481,8 +467,7 @@ class HillaEncounter final : public Encounter {
   uint8_t back_portal_ = 0;
   int32_t hilla_template_ = 0;
   ObjectId hilla_mob_id_ = 0;
-  std::array<int32_t, kMaxHillaAltarTemplates> altars_{};
-  size_t altar_count_ = 0;
+  util::FixedVector<int32_t, kMaxHillaAltarTemplates> altars_;
   std::array<HillaCorridor, kHillaCorridorCount> corridors_{};
   int64_t bloodfang_count_ = 0;
 };

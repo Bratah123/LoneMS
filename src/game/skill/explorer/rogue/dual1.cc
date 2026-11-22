@@ -11,17 +11,9 @@
 namespace lonems::game::skill {
 
 // DoActiveSkill_StatChange flag 1: Haste's stats on the caster alone
-LONEMS_SKILL_HANDLER(SkillId::kDual1SelfHaste) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kSpeed, data.speed(),
-                             skill, level, now),
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kJump, data.jump(),
-                             skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kDual1SelfHaste,
+                  {stat::CharacterTemporaryStat::kSpeed,
+                   wz::SkillField::kSpeed},
+                  {stat::CharacterTemporaryStat::kJump, wz::SkillField::kJump})
 
 }  // namespace lonems::game::skill

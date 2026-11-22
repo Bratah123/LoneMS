@@ -10,17 +10,10 @@
 
 namespace lonems::game::skill {
 
-LONEMS_SKILL_HANDLER(SkillId::kABurster1MelodyCross) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kIndieMHP,
-                             data.indie_mhp(), skill, level, now),
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kIndieBooster,
-                             data.indie_booster(), skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kABurster1MelodyCross,
+                  {stat::CharacterTemporaryStat::kIndieMHP,
+                   wz::SkillField::kIndieMhp},
+                  {stat::CharacterTemporaryStat::kIndieBooster,
+                   wz::SkillField::kIndieBooster})
 
 }  // namespace lonems::game::skill

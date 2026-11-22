@@ -24,6 +24,7 @@
 #include "game/item/item_slot.h"
 #include "game/job/job.h"
 #include "game/skill/beast_tamer/beast_tamer.h"
+#include "game/skill/skill.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_id.h"
 #include "game/skill/skill_level.h"
@@ -333,12 +334,6 @@ int32_t TraitHpMp(const int32_t trait_level) {
   return trait_level / kTraitHpMpLevelStep * kTraitHpMpPerStep;
 }
 
-// 0x5B15E0, named is_kinesis_job in the IDB, tests for Kanna in v162.4
-bool IsKannaJob(const int32_t job) {
-  return job::IsJobBranch(job, job::Job::kKanna) ||
-         job == job::JobId(job::Job::kKannaJr);
-}
-
 // BasicStatRateOption, what ApplyItemOptionR 0xD09F70 adds the rates to
 struct BasicStatRateOption {
   int32_t str_r = 0;
@@ -351,14 +346,6 @@ struct BasicStatRateOption {
 
 // BasicStat::ApplyItemOption 0xD09C60: level * incSTRlv / 10, truncated
 constexpr int32_t kLevelsPerStatPoint = 10;
-
-const wz::ItemOptionLevelData* FindItemOptionLevel(const int32_t option,
-                                                   const int32_t level) {
-  if (option == 0) {
-    return nullptr;
-  }
-  return wz::ItemOptionInfo::Get().GetItemOptionLevelData(option, level);
-}
 
 // BasicStat::ApplyItemOption 0xD09C60 and ApplyItemOptionR 0xD09F70
 void ApplyItemOption(BasicStat& basic, BasicStatRateOption& rate,
@@ -553,7 +540,7 @@ void ApplyAttackItemOption(AttackItemOption& out,
 // CUserLocal::ApplySetItemOption 0x14D6C10, the level indexes aLevelData raw
 void ApplySetItemOption(AttackItemOption& out, const int32_t option,
                         const int32_t level) {
-  const wz::ItemOptionLevelData* data = FindItemOptionLevel(option, level);
+  const wz::ItemOptionLevelData* data = wz::FindItemOptionLevel(option, level);
   if (data == nullptr) {
     return;
   }
@@ -749,10 +736,6 @@ constexpr auto kExcludedFarmSkills = std::to_array<SkillId>({
     SkillId::kMonsterBookSetMoonBunnyTwinPower,
     SkillId::kMonsterBookSetAufhebenPower,
 });
-bool IsAnyOf(const std::span<const SkillId> skills, const int32_t skill_id) {
-  return std::ranges::contains(skills, skill_id, skill::SkillIdValue);
-}
-
 // UpdatePassiveSkillData 0x152C360 needs a shield or a paladin rosario at -10
 bool HasShieldForMastery(const CharacterData& character) {
   const inventory::InventoryItem* slot =
@@ -771,7 +754,7 @@ bool HasShieldForMastery(const CharacterData& character) {
 bool IsStolenPassiveWithoutOwnPsd(const int32_t job,
                                   const wz::SkillEntry& entry) {
   const int32_t skill_id = entry.skill_id();
-  return combat::IsPhantomJob(job) && combat::IsStealableSkill(skill_id) &&
+  return job::IsPhantomJob(job) && combat::IsStealableSkill(skill_id) &&
          !std::ranges::contains(entry.addition_psd(), skill_id,
                                 &wz::AdditionPsdOffset::key);
 }
@@ -821,15 +804,16 @@ std::optional<int32_t> RecordPassiveCount(const int32_t skill_id,
   if (level <= 0) {
     return std::nullopt;
   }
-  if (IsAnyOf(kReshuffleSwitchAttackSkills, skill_id) ||
-      IsAnyOf(kReshuffleSwitchDefenseSkills, skill_id)) {
+  if (skill::IsSkillIn(kReshuffleSwitchAttackSkills, skill_id) ||
+      skill::IsSkillIn(kReshuffleSwitchDefenseSkills, skill_id)) {
     const int32_t mode = temporary.GetReason(CTS::kReshuffleSwitch);
     const bool attack =
         mode == skill::SkillIdValue(SkillId::kKaiserJrRealignAttackerMode);
     const bool defense =
         mode == skill::SkillIdValue(SkillId::kKaiserJrRealignDefenderMode);
-    if ((attack && IsAnyOf(kReshuffleSwitchAttackSkills, skill_id)) ||
-        (defense && IsAnyOf(kReshuffleSwitchDefenseSkills, skill_id))) {
+    if ((attack && skill::IsSkillIn(kReshuffleSwitchAttackSkills, skill_id)) ||
+        (defense &&
+         skill::IsSkillIn(kReshuffleSwitchDefenseSkills, skill_id))) {
       return kSinglePassiveCount;
     }
     return std::nullopt;
@@ -941,7 +925,7 @@ void ApplySkillRecords(PassiveSkillData& psd, const CharacterData& character,
 
 void ApplyGrowthSkills(PassiveSkillData& psd, const CharacterData& character) {
   for (const int32_t skill_id : GrowthInfoSkills()) {
-    if (IsAnyOf(kExcludedGrowthSkills, skill_id)) {
+    if (skill::IsSkillIn(kExcludedGrowthSkills, skill_id)) {
       continue;
     }
     const int32_t digit =
@@ -1085,7 +1069,7 @@ void PassiveSkillData::Update(const CharacterData& character,
        GetFarmApplySkills(character.records().farm_monsters,
                           context.farm_potential_time)
            .view()) {
-    if (!IsAnyOf(kExcludedFarmSkills, skill.skill_id)) {
+    if (!skill::IsSkillIn(kExcludedFarmSkills, skill.skill_id)) {
       ApplySkillAtLevel(*this, skill);
     }
   }
@@ -1366,7 +1350,7 @@ void BasicStat::SetFrom(const CharacterData& character,
   attack_count_inc_by_equip = 0;
 
   const bool no_mana = character::IsNoManaJob(job);
-  const bool kanna = IsKannaJob(job);
+  const bool kanna = job::IsKannaJob(job);
   int32_t mhp_rate = 0;
   int32_t mmp_rate = 0;
   for (const SkillId skill_id : kMhpMmpRateSkills) {
@@ -1519,10 +1503,10 @@ void BasicStat::SetFrom(const CharacterData& character,
       const item::PotentialOptionLevels levels =
           item::GetItemPotentialOptionLevel(equip, item);
       for (size_t line = lines.first; line < lines.last; ++line) {
-        ApplyItemOption(
-            *this, option_rate,
-            FindItemOptionLevel(equip.GetPotentialOption(line), levels[line]),
-            no_mana, kanna);
+        ApplyItemOption(*this, option_rate,
+                        wz::FindItemOptionLevel(equip.GetPotentialOption(line),
+                                                levels[line]),
+                        no_mana, kanna);
       }
     }
   };

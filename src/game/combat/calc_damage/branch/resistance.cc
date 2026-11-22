@@ -73,8 +73,8 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPBeforeInstantDeath, 0xD3309F) {
   const LearnedSkill boost = LearnedId(context.user, kJaguarBoostSkillId);
   if (boost.level > 0 && boost.entry != nullptr) {
     context.damage = static_cast<double>(util::AddWrapped(
-                         LearnedData(boost).damage(), kPercentRate)) *
-                     context.damage / kPercent;
+                         LearnedData(boost).damage(), util::kPercent32)) *
+                     context.damage / util::kPercentDouble;
   }
 }
 

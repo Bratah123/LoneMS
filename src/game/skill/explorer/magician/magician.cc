@@ -68,24 +68,17 @@ void HealPercent(user::User& user, const int32_t percent) {
   }
 }
 
-void ApplySkillStat(user::User& user, const wz::SkillEntry& skill,
-                    const int32_t level, const CharacterTemporaryStat stat,
-                    const int32_t value) {
-  const stat::TemporaryStatEntry entry = MakeSkillTemporaryStat(
-      stat, value, skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&entry, 1));
-}
-
 void ApplyMeditation(user::User& user, const wz::SkillEntry& skill,
                      const int32_t level) {
-  ApplySkillStat(user, skill, level, CharacterTemporaryStat::kIndieMAD,
-                 skill.GetLevelData(level).indie_mad());
+  static constexpr std::array<SkillStat, 1> kRows = {{
+      {CharacterTemporaryStat::kIndieMAD, wz::SkillField::kIndieMad},
+  }};
+  SetSkillStats(user, skill, level, kRows);
 }
 
 [[nodiscard]] int32_t ThunderColdSpreadTargets(const user::User& user) {
-  const stat::LearnedSkill spread = user.GetLearnedSkill(
-      SkillIdValue(SkillId::kArchmageThunderColdTeleportMasterySpread));
-  return spread.learned() ? spread.data().target_plus() : 0;
+  return LearnedValue(user, SkillId::kArchmageThunderColdTeleportMasterySpread,
+                      &wz::SkillLevelData::target_plus);
 }
 
 void ApplyInfinity(user::User& user, const wz::SkillEntry& skill,
@@ -261,20 +254,23 @@ std::optional<std::string_view> GateAntiMagicShell(const user::User& user) {
 
 void ApplyMagicGuard(user::User& user, const wz::SkillEntry& skill,
                      const int32_t level) {
-  ApplySkillStat(user, skill, level, CharacterTemporaryStat::kMagicGuard,
-                 skill.GetLevelData(level).x());
+  static constexpr std::array<SkillStat, 1> kRows = {{
+      {CharacterTemporaryStat::kMagicGuard, wz::SkillField::kX},
+  }};
+  SetSkillStats(user, skill, level, kRows);
 }
 
 void ApplyMagicBooster(user::User& user, const wz::SkillEntry& skill,
                        const int32_t level) {
-  ApplySkillStat(user, skill, level, CharacterTemporaryStat::kBooster,
-                 skill.GetLevelData(level).x());
+  ApplyWeaponBooster(user, skill, level);
 }
 
 void ApplyElementalDecrease(user::User& user, const wz::SkillEntry& skill,
                             const int32_t level) {
-  ApplySkillStat(user, skill, level, CharacterTemporaryStat::kElementalReset,
-                 skill.GetLevelData(level).x());
+  static constexpr std::array<SkillStat, 1> kRows = {{
+      {CharacterTemporaryStat::kElementalReset, wz::SkillField::kX},
+  }};
+  SetSkillStats(user, skill, level, kRows);
 }
 
 void ApplyTeleportMastery(user::User& user, const wz::SkillEntry& skill,
@@ -346,12 +342,7 @@ void StunTeleportMasteryTargets(const user::User& user,
                                 const combat::AttackRequest& request,
                                 const wz::SkillLevelData& data,
                                 const combat::AttackResult& result) {
-  const std::array stun = {mob::MobTemporaryStatEntry{
-      .stat = mob::MobStatFlag::kStun,
-      .value = kSkillMobStatusActive,
-      .reason = request.skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(data.time())}};
-  SetHitMobStatus(user, result, stun, data.sub_prop(), false);
+  StunHitMobs(user, result, request.skill_id, data.sub_prop(), data.time());
 }
 
 LONEMS_SKILL_HANDLER(SkillId::kMagicianMagicGuard) {
@@ -425,16 +416,16 @@ LONEMS_ATTACK_GATE(SkillId::kPriestTeleportMastery) {
 // The String.wz text: the stun roll, then the burn. Burning Magic lengthens it
 LONEMS_ATTACK_HANDLER(SkillId::kMageFirePoisonTeleportMastery) {
   StunTeleportMasteryTargets(user, request, skill, result);
-  const stat::LearnedSkill burning =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kMageFirePoisonBurningMagic));
   BurnHitMobs(
       user, result,
       SkillBurn{.skill_id = request.skill_id,
                 .lines = std::max(skill.attack_count(), 1),
                 .dot = skill.dot(),
                 .interval_seconds = skill.dot_interval(),
-                .time_seconds = skill.dot_time() +
-                                (burning.learned() ? burning.data().x() : 0),
+                .time_seconds =
+                    skill.dot_time() +
+                    LearnedValue(user, SkillId::kMageFirePoisonBurningMagic,
+                                 &wz::SkillLevelData::x),
                 .max_super_pos = 0});
 }
 

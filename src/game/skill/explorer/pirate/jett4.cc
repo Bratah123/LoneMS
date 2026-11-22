@@ -45,20 +45,13 @@ LONEMS_SKILL_HANDLER(SkillId::kJett4BionicMaximizer) {
 }
 
 // get_stance_skill_id 0xC715B0 gives job 572 this id. Its bdR is passive
-LONEMS_SKILL_HANDLER(SkillId::kJett4HighGravity) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kIndieAllStat,
-                             data.indie_all_stat(), skill, level, now),
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kIndieCr,
-                             data.indie_cr(), skill, level, now),
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kStance, data.prop(),
-                             skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kJett4HighGravity,
+                  {stat::CharacterTemporaryStat::kIndieAllStat,
+                   wz::SkillField::kIndieAllStat},
+                  {stat::CharacterTemporaryStat::kIndieCr,
+                   wz::SkillField::kIndieCr},
+                  {stat::CharacterTemporaryStat::kStance,
+                   wz::SkillField::kProp})
 
 // Singularity Shock's final attack, after LP 672, carries Starline Two's stun
 LONEMS_ATTACK_HANDLER(SkillId::kUnknownJett4Skill1055) {

@@ -49,13 +49,8 @@ LONEMS_SKILL_HANDLER(SkillId::kMechanic3RollOfTheDice) {
 }
 
 // Its psd half, ignoreMobpdpR, is a passive the PSD always holds
-LONEMS_SKILL_HANDLER(SkillId::kMechanic3Overclock) {
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {MakeSkillTemporaryStat(
-      stat::CharacterTemporaryStat::kIndieDamR,
-      skill.GetLevelData(level).indie_dam_r(), skill, level, now)};
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kMechanic3Overclock,
+                  {stat::CharacterTemporaryStat::kIndieDamR,
+                   wz::SkillField::kIndieDamR})
 
 }  // namespace lonems::game::skill

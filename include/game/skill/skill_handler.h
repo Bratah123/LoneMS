@@ -54,6 +54,37 @@ inline constexpr int32_t kRideVehicleNoExpire = 0;
 void HoldUntilToggledOff(stat::TemporaryStatEntry& entry,
                          stat::TemporaryStatClock::time_point now);
 
+inline constexpr size_t kMaxSkillStats = 16;
+
+struct SkillStatLevel {};
+inline constexpr SkillStatLevel kSkillStatLevel{};
+
+struct SkillStat {
+  enum class Source : uint8_t { kField, kConstant, kLevel };
+
+  constexpr SkillStat(const stat::CharacterTemporaryStat temporary_stat,
+                      const wz::SkillField level_field)
+      : stat(temporary_stat), source(Source::kField), field(level_field) {}
+  constexpr SkillStat(const stat::CharacterTemporaryStat temporary_stat,
+                      const int32_t value)
+      : stat(temporary_stat), source(Source::kConstant), constant(value) {}
+  constexpr SkillStat(const stat::CharacterTemporaryStat temporary_stat,
+                      SkillStatLevel)
+      : stat(temporary_stat), source(Source::kLevel) {}
+
+  [[nodiscard]] int32_t Value(const wz::SkillLevelData& data,
+                              int32_t level) const;
+
+  stat::CharacterTemporaryStat stat;
+  Source source;
+  wz::SkillField field{};
+  int32_t constant = 0;
+};
+
+// MakeSkillTemporaryStat per row, zero values included, in one LP 45
+void SetSkillStats(user::User& user, const wz::SkillEntry& skill, int32_t level,
+                   std::span<const SkillStat> rows);
+
 // DoActiveSkill_StatChange 0x1547090 collects at most this many mobs
 inline constexpr size_t kMaxSkillTargetMobs = 15;
 
@@ -193,6 +224,16 @@ void OnAffectedAreaAttack(field::Field& field, user::User& attacker,
       [[maybe_unused]] const ::lonems::game::skill::SkillUseRequest& request)
 #define LONEMS_SKILL_HANDLER(skill_id) \
   LONEMS_SKILL_HANDLER_IMPL(skill_id, __COUNTER__)
+
+// A handler that only sets its rows: LONEMS_SKILL_BUFF(id, {stat, source}...)
+#define LONEMS_SKILL_BUFF(skill_id, ...)                                      \
+  LONEMS_SKILL_HANDLER(skill_id) {                                            \
+    static constexpr auto kSkillStatRows =                                    \
+        std::to_array<::lonems::game::skill::SkillStat>({__VA_ARGS__});       \
+    static_assert(kSkillStatRows.size() <=                                    \
+                  ::lonems::game::skill::kMaxSkillStats);                     \
+    ::lonems::game::skill::SetSkillStats(user, skill, level, kSkillStatRows); \
+  }
 
 #define LONEMS_SKILL_COOLTIME_IMPL(skill_id, counter)                          \
   static int32_t LONEMS_SKILL_HANDLER_CONCAT(LoneMSSkillCooltime, counter)(    \

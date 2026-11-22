@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <chrono>
 #include <cstdint>
 #include <format>
@@ -33,6 +32,7 @@
 #include "user/user.h"
 #include "user/world_notifier.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "world/tower_rank/tower_rank.h"
 
 namespace lonems::game::field {
@@ -47,21 +47,8 @@ constexpr size_t kTheSeedLogDeathsOffset = 4;
 constexpr size_t kTheSeedLogPillsOffset = 6;
 constexpr uint32_t kTheSeedLogByteBits = 8;
 constexpr uint32_t kTheSeedLogByteMask = 0xFF;
-constexpr int64_t kTheSeedPercent = 100;
 constexpr int64_t kTheSeedMillisPerSecond =
     std::chrono::milliseconds::period::den;
-
-[[nodiscard]] int64_t TheSeedParseNumber(const std::string_view text,
-                                         const int64_t fallback) {
-  int64_t value = 0;
-  const auto [end, error] =
-      std::from_chars(text.data(), text.data() + text.size(), value);
-  if (text.empty() || error != std::errc{} ||
-      end != text.data() + text.size()) {
-    return fallback;
-  }
-  return value;
-}
 
 [[nodiscard]] character::TheSeedRecord* TheSeedMutableRecord(user::User& user) {
   std::vector<character::TheSeedRecord>& rows =
@@ -342,25 +329,25 @@ int64_t TheSeedElapsedMs(const user::User& user, const SeedSteadyTime now) {
 
 int64_t TheSeedPoints(const character::CharacterData& data) {
   return std::clamp<int64_t>(
-      TheSeedParseNumber(data.GetQuestEx(constants::kTheSeedPointQuest,
-                                         constants::kTheSeedPointKey),
-                         0),
+      util::ParseInt64(data.GetQuestEx(constants::kTheSeedPointQuest,
+                                       constants::kTheSeedPointKey))
+          .value_or(0),
       0, constants::kTheSeedPointCap);
 }
 
 int32_t TheSeedBestFloor(const character::CharacterData& data) {
   return static_cast<int32_t>(std::clamp<int64_t>(
-      TheSeedParseNumber(data.GetQuestEx(constants::kTheSeedPointQuest,
-                                         constants::kTheSeedBestFloorKey),
-                         0),
+      util::ParseInt64(data.GetQuestEx(constants::kTheSeedPointQuest,
+                                       constants::kTheSeedBestFloorKey))
+          .value_or(0),
       0, constants::kTheSeedTopFloor));
 }
 
 int32_t TheSeedBestTime(const character::CharacterData& data) {
   return static_cast<int32_t>(std::clamp<int64_t>(
-      TheSeedParseNumber(data.GetQuestEx(constants::kTheSeedPointQuest,
-                                         constants::kTheSeedBestTimeKey),
-                         0),
+      util::ParseInt64(data.GetQuestEx(constants::kTheSeedPointQuest,
+                                       constants::kTheSeedBestTimeKey))
+          .value_or(0),
       0, std::numeric_limits<int32_t>::max()));
 }
 
@@ -371,9 +358,9 @@ std::array<int32_t, constants::kTheSeedSlotCount> TheSeedSlots(
     const int64_t fallback = index == 0 ? constants::kTheSeedSlotOpen
                                         : constants::kTheSeedSlotLocked;
     slots[index] = static_cast<int32_t>(std::clamp<int64_t>(
-        TheSeedParseNumber(data.GetQuestEx(constants::kTheSeedSlotQuest,
-                                           constants::kTheSeedSlotKeys[index]),
-                           fallback),
+        util::ParseInt64(data.GetQuestEx(constants::kTheSeedSlotQuest,
+                                         constants::kTheSeedSlotKeys[index]))
+            .value_or(fallback),
         std::numeric_limits<int32_t>::min(),
         std::numeric_limits<int32_t>::max()));
   }
@@ -883,7 +870,7 @@ bool EndTheSeedRun(user::User& user, const TheSeedEndReason reason,
       const int64_t before = TheSeedPoints(user.character_data());
       const int64_t after = AddTheSeedPoints(
           user, static_cast<int64_t>(record->points_earned) *
-                    constants::kTheSeedSettlePointsPercent / kTheSeedPercent);
+                    constants::kTheSeedSettlePointsPercent / util::kPercent);
       record->points_earned = TheSeedToU32(
           static_cast<int64_t>(record->points_earned) + after - before);
     }

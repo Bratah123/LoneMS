@@ -20,13 +20,11 @@ namespace {
 constexpr std::string_view kRewardBoxChargeSource = "reward_box";
 
 Result<bool> RewardBoxItemExists(Connection& connection, const uint32_t sn) {
-  auto rows =
-      connection.statement(StatementId::kSelectRewardBoxItemSn).Query(sn);
-  if (!rows) {
-    return std::unexpected(std::move(rows.error()));
-  }
-  uint32_t found_sn = 0;
-  return rows->Next(found_sn);
+  return QueryScalar<uint32_t>(connection, StatementId::kSelectRewardBoxItemSn,
+                               sn)
+      .transform([](const std::optional<uint32_t> found_sn) {
+        return found_sn.has_value();
+      });
 }
 
 Result<uint32_t> InsertRewardBoxRow(Connection& connection,

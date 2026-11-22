@@ -39,9 +39,10 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-// The 1320016 SkillValues slots, what CheckReincarnation 0x16D56E0 writes
-constexpr size_t kReincarnationDamageValue = 0;  // CWvsContext+28756
-constexpr size_t kReincarnationPddRValue = 1;    // CWvsContext+28760
+// CheckReincarnation 0x16D56E0 -> CWvsContext+28756, a SkillValues slot
+constexpr size_t kReincarnationDamageValue = 0;
+// CheckReincarnation 0x16D56E0 -> CWvsContext+28760, a SkillValues slot
+constexpr size_t kReincarnationPddRValue = 1;
 
 // CUser::IsReincarnation 0x1410050 needs Reincarnation n to be exactly this
 constexpr int32_t kReincarnationActive = 1;
@@ -308,12 +309,9 @@ LONEMS_SKILL_HANDLER(SkillId::kDarkKnightEpicAdventure) {
   ApplyEpicAdventure(user, skill, level);
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kDarkKnightDarkThirst) {
-  const stat::TemporaryStatEntry pad = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kIndiePAD, skill.GetLevelData(level).indie_pad(),
-      skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&pad, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kDarkKnightDarkThirst,
+                  {CharacterTemporaryStat::kIndiePAD,
+                   wz::SkillField::kIndiePad})
 
 // While Dark Thirst runs, x percent of the damage dealt comes back as HP
 LONEMS_SKILL_EVENT(SkillId::kDarkKnightDarkThirst,
@@ -322,11 +320,7 @@ LONEMS_SKILL_EVENT(SkillId::kDarkKnightDarkThirst,
       event.attack_resolved.result == nullptr || user.dead()) {
     return;
   }
-  int64_t damage = 0;
-  for (const combat::AttackTargetResult& target :
-       event.attack_resolved.result->target_list()) {
-    damage += std::max<int64_t>(0, target.damage);
-  }
+  const int64_t damage = SumAttackDamage(*event.attack_resolved.result);
   const int32_t thirst_level = level > 0 ? level : 1;
   const int64_t heal =
       damage * skill.GetLevelData(thirst_level).x() / util::kPercent32;
@@ -382,8 +376,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kDarkKnightDarkImpale) {
     }
     const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
     if (target.killed || mob == nullptr || mob->dead() ||
-        mob->mob_template().boss() != 0 ||
-        field->rng()->NextInt(0, util::kPercent32 - 1) >= skill.z()) {
+        mob->mob_template().boss() != 0 || !RollSkillProp(*field, skill.z())) {
       continue;
     }
     std::ignore = field->KillMob(user, target.mob_id, now);

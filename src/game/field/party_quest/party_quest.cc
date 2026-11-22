@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <chrono>
 #include <cstdint>
 #include <expected>
@@ -32,6 +31,7 @@
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "wz/field_info.h"
 #include "wz/item_info.h"
 #include "wz/mob_info.h"
@@ -48,7 +48,6 @@ using constants::kMaxPartyQuestStages;
 constexpr int32_t kKillCountFieldType = 34;
 // A named Map.wz obj a stage clear opens, LP 395
 constexpr int32_t kGateOpenState = 1;
-constexpr int64_t kPercentDivisor = 100;
 
 constexpr user::UserActivities kPartyQuestEntryBlockers{
     user::UserActivity::kTrunkMove, user::UserActivity::kMiniRoomSave,
@@ -77,10 +76,8 @@ std::string_view CharacterName(const user::User& user) {
 }
 
 int32_t ParseCount(const std::string_view text) {
-  int32_t value = 0;
-  const auto [end, error] =
-      std::from_chars(text.data(), text.data() + text.size(), value);
-  return error == std::errc() && value > 0 ? value : 0;
+  const int32_t value = util::ParseInt32Prefix(text);
+  return value > 0 ? value : 0;
 }
 
 std::string DailyRecordKey(const PartyQuestDefinition& definition) {
@@ -228,7 +225,7 @@ std::optional<std::string> CheckStage(const PartyQuestDefinition& definition,
     }
   }
   if (stage.exp < 0 || stage.exp_percent < 0 ||
-      stage.exp_percent > kPercentDivisor) {
+      stage.exp_percent > util::kPercent) {
     return std::format("stage field {} has a negative EXP or percent",
                        stage.field_id);
   }
@@ -1215,7 +1212,7 @@ void PartyQuestRun::GainExp(user::User& user, const int64_t exp,
     const int64_t next = character::GetNextLevelExp(
         user.character_data().character_stat().level);
     if (next > 0) {
-      gained += next * percent / kPercentDivisor;
+      gained += next * percent / util::kPercent;
     }
   }
   if (rules_ != nullptr) {

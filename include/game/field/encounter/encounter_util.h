@@ -2,6 +2,7 @@
 #define LONEMS_GAME_FIELD_ENCOUNTER_ENCOUNTER_UTIL_H_
 
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -12,6 +13,25 @@
 #include "wz/mob_info.h"
 
 namespace lonems::game::field {
+
+[[nodiscard]] constexpr EncounterParamSpec RequiredParam(
+    const std::string_view key, const int64_t low, const int64_t high) {
+  return EncounterParamSpec{
+      .key = key, .low = low, .high = high, .fallback = std::nullopt};
+}
+
+[[nodiscard]] constexpr EncounterParamSpec OptionalParam(
+    const std::string_view key, const int64_t low, const int64_t high,
+    const int64_t fallback) {
+  return EncounterParamSpec{
+      .key = key, .low = low, .high = high, .fallback = fallback};
+}
+
+// Nullopt when the param is missing or outside low to high, with no log
+[[nodiscard]] std::optional<int32_t> FindInt32Param(
+    const EncounterContext& context, std::string_view key,
+    int64_t low = std::numeric_limits<int32_t>::min(),
+    int64_t high = std::numeric_limits<int32_t>::max());
 
 [[nodiscard]] std::optional<uint32_t> SignalingUser(
     const EncounterContext& context, int32_t field_id, int64_t value);
@@ -62,6 +82,6 @@ template <class Variant>
   return nullptr;
 }
 
-}
+}  // namespace lonems::game::field
 
 #endif

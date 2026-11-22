@@ -14,6 +14,7 @@
 #include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
 #include "net/packet.h"
+#include "util/numeric.h"
 #include "wz/familiar_info.h"
 #include "wz/mob_info.h"
 
@@ -40,7 +41,6 @@ constexpr std::array<std::array<double, kDamageGrades>, kDamageBands>
          {9.93, 13.24, 19.86, 33.1}, {10.47, 13.96, 20.94, 34.9}}};
 // CFamiliar::CalcAttackDamage 0x7397F0 dbl_1AC7890: a boss template takes half
 constexpr double kFamiliarBossDamageRate = 0.5;
-constexpr double kPercentWhole = 100.0;
 // CFamiliar::CalcAttackDamage 0x7397F0: v == 0 keeps d below this
 constexpr int64_t kFamiliarMinDamageKept = 10;
 
@@ -216,7 +216,8 @@ int64_t GetFamiliarMaxDamage(const wz::FamiliarTemplate& familiar,
   const mob::MobTemporaryStatEntry* pdr =
       mob.GetTemporaryStat(mob::MobStatFlag::kPDR);
   const double kept =
-      (kPercentWhole - (pdr != nullptr ? pdr->value : 0)) / kPercentWhole;
+      (util::kPercentDouble - (pdr != nullptr ? pdr->value : 0)) /
+      util::kPercentDouble;
   auto damage = static_cast<int64_t>(kept * static_cast<double>(base));
   if (damage == 0 && base < kFamiliarMinDamageKept) {
     damage = base;

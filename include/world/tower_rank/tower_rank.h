@@ -21,6 +21,7 @@
 #include "net/packet.h"
 #include "util/load_gate.h"
 #include "world/friends/friend.h"
+#include "world/world_service.h"
 
 namespace lonems::user {
 class User;
@@ -122,16 +123,7 @@ class TowerRankService {
       firsts_taken_{};
 };
 
-class TowerRankServices {
- public:
-  void Add(asio::io_context& context, db::Database& database, uint8_t world_id);
-  [[nodiscard]] TowerRankService* Find(uint8_t world_id) const;
-  void Start();
-  void Drain();
-
- private:
-  std::vector<std::unique_ptr<TowerRankService>> services_;
-};
+using TowerRankServices = WorldServices<TowerRankService>;
 
 // Each goes through the user's channel. False when the user has none
 bool ReportTowerRun(const user::User& user, int32_t floor, uint32_t seconds);

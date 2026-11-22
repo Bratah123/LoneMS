@@ -488,12 +488,8 @@ LONEMS_SKILL_HANDLER(SkillId::kZeroJrBurstJump) {}
 LONEMS_SKILL_HANDLER(SkillId::kZeroJrBurstLeap) {}
 
 // IndieStatR x for time, which User::ApplyPartySkill copies to the members
-LONEMS_SKILL_HANDLER(SkillId::kZeroJrRhinneProtection) {
-  const stat::TemporaryStatEntry entry = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kIndieStatR, skill.GetLevelData(level).x(), skill,
-      level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&entry, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kZeroJrRhinneProtection,
+                  {CharacterTemporaryStat::kIndieStatR, wz::SkillField::kX})
 
 // Its text: x percent Weapon and Magic ATT for the caster and nearby members
 LONEMS_SKILL_HANDLER(SkillId::kZeroJrFocusedTime) {

@@ -10,10 +10,12 @@
 #include <span>
 #include <string_view>
 
+#include "game/combat/active_skill_consume.h"
 #include "game/combat/calc_damage/calc_damage_summon.h"
 #include "game/combat/calc_damage/damage_branch.h"
 #include "game/constants/instance/commerce_constants.h"
 #include "game/item/body_part.h"
+#include "game/job/job.h"
 #include "game/mob/mob.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_level.h"
@@ -364,15 +366,6 @@ constexpr auto kSoulMpSummonSkills = std::to_array<int32_t>({
     80001494, 80001495, 80001496, 80001497, 80001498, 80001499,
     80001500, 80001501, 80001502, 80011149, 80011178,
 });
-// is_soul_mp_skill 0xC70950, the soul skills the claw mastery gate lets through
-constexpr auto kSoulClawSkills = std::to_array<int32_t>({
-    80001210, 80001211, 80001212, 80001213, 80001214, 80001215, 80001216,
-    80001217, 80001218, 80001219, 80001266, 80001267, 80001268, 80001269,
-    80001270, 80001273, 80001274, 80001280, 80001281, 80001282, 80001321,
-    80001322, 80001323, 80001339, 80001340, 80001341, 80001395, 80001396,
-    80001493, 80001494, 80001495, 80001496, 80001497, 80001498, 80001499,
-    80001500, 80001501, 80001502,
-});
 
 template <size_t kCount>
 [[nodiscard]] bool Contains(const std::array<int32_t, kCount>& sorted,
@@ -381,25 +374,8 @@ template <size_t kCount>
 }
 
 // The client's job predicates the CalcDamage functions call
-[[nodiscard]] bool IsDavengerJob(const int32_t job) {
-  return job == 3101 || job == 3120 || job == 3121 || job == 3122;
-}
-[[nodiscard]] bool IsMichaelJob(const int32_t job) {
-  return job / 100 == 51 || job == 5000;
-}
-[[nodiscard]] bool IsSoulmasterJob(const int32_t job) {
-  return job == 1100 || job == 1110 || job == 1111 || job == 1112;
-}
-// is_dslayer_job 0x5B14C0
-[[nodiscard]] bool IsDSlayerJob(const int32_t job) {
-  return job == 3100 || job == 3110 || job == 3111 || job == 3112 ||
-         job == 3001;
-}
 [[nodiscard]] bool IsHeroJob(const int32_t job) {
   return job == 110 || job == 111 || job == 112;
-}
-[[nodiscard]] bool IsAranJob(const int32_t job) {
-  return job / 100 == 21 || job == 2000;
 }
 [[nodiscard]] bool IsCygnusJob(const int32_t job) { return job / 1000 == 1; }
 [[nodiscard]] bool IsWildHunterJob(const int32_t job) {
@@ -412,77 +388,6 @@ template <size_t kCount>
   return job / 100 == 25 || job == 2005;
 }
 [[nodiscard]] bool IsMechanicJob(const int32_t job) { return job / 100 == 35; }
-[[nodiscard]] bool IsJettJob(const int32_t job) {
-  return job / 10 == 57 || job == 508;
-}
-[[nodiscard]] bool IsPhantomJob(const int32_t job) {
-  return job / 100 == 24 || job == 2003;
-}
-[[nodiscard]] bool IsCannonShooterJob(const int32_t job) {
-  return job / 10 == 53 || job == 501;
-}
-[[nodiscard]] bool IsAngelicBursterJob(const int32_t job) {
-  return job / 100 == 65 || job == 6001;
-}
-[[nodiscard]] bool IsResHybridJob(const int32_t job) {
-  return job / 100 == 36 || job == 3002;
-}
-[[nodiscard]] bool IsResWarriorJob(const int32_t job) {
-  return job / 100 == 41 || job == 4001;
-}
-[[nodiscard]] bool IsLuminousJob(const int32_t job) {
-  return job / 100 == 27 || job == 2004;
-}
-[[nodiscard]] bool IsKannaJob(const int32_t job) {
-  return job / 100 == 42 || job == 4002;
-}
-[[nodiscard]] bool IsKaiserJobForDamage(const int32_t job) {
-  return job / 100 == 61 || job == 6000;
-}
-[[nodiscard]] bool IsZeroJobForDamage(const int32_t job) {
-  return job == 10000 || job == 10100 || job == 10110 || job == 10111 ||
-         job == 10112;
-}
-[[nodiscard]] bool IsMercedesJobForDamage(const int32_t job) {
-  return job / 100 == 23 || job == 2002;
-}
-[[nodiscard]] bool IsDualJobForDamage(const int32_t job) {
-  return job / 10 == 43;
-}
-[[nodiscard]] bool IsBeastTamerJobForDamage(const int32_t job) {
-  return job / 100 == 112 || job == 11000;
-}
-// is_beginner_job, the race novices included
-[[nodiscard]] bool IsBeginnerJobForDamage(const int32_t job) {
-  switch (job) {
-    case 2001:
-    case 2002:
-    case 2003:
-    case 2004:
-    case 2005:
-    case 3001:
-    case 3002:
-    case 4001:
-    case 4002:
-    case 5000:
-    case 6000:
-    case 6001:
-    case 8001:
-      return true;
-    default:
-      return job % 1000 == 0;
-  }
-}
-// get_job_category 0x5807A0
-[[nodiscard]] int32_t GetJobCategory(const int32_t job) {
-  if (job / 100 == 27) {
-    return 2;
-  }
-  if (job / 100 == 36) {
-    return 4;
-  }
-  return job % 1000 / 100;
-}
 
 void AppendImpr(PsdDamageParam& param, const std::span<const int32_t> impr) {
   for (const int32_t value : impr) {
@@ -598,11 +503,11 @@ int32_t CalcDamageByWT(const int32_t weapon_type, const CalcDamageUser& user,
   const int32_t dex = user.dex;
   const int32_t int_ = user.int_;
   const int32_t luk = user.luk;
-  if (IsBeginnerJobForDamage(user.job)) {
+  if (job::IsBeginnerJob(user.job)) {
     return CalcBaseDamage(str, dex, 0, total_pad, job_const + 1.2);
   }
-  if (GetJobCategory(user.job) == 2 && !IsLuminousJob(user.job) &&
-      !IsBeastTamerJobForDamage(user.job) && !IsKannaJob(user.job)) {
+  if (job::GetJobCategory(user.job) == 2 && !job::IsLuminousJob(user.job) &&
+      !job::IsBeastTamerJob(user.job) && !job::IsKannaJob(user.job)) {
     return CalcBaseDamage(int_, luk, 0, total_mad, job_const + 1.0);
   }
   switch (weapon_type) {
@@ -666,10 +571,10 @@ MainStats GetMainStatsByWT(const int32_t weapon_type,
   constexpr int32_t kLuminousJob = 27;
   constexpr int32_t kLuminousJrJob = 2004;
   constexpr int32_t kMagicianCategory = 2;
-  if (IsBeginnerJobForDamage(stat.job)) {
+  if (job::IsBeginnerJob(stat.job)) {
     return {.str = true};
   }
-  if (GetJobCategory(stat.job) == kMagicianCategory &&
+  if (job::GetJobCategory(stat.job) == kMagicianCategory &&
       stat.job / 100 != kLuminousJob && stat.job != kLuminousJrJob) {
     return {.int_ = true};
   }
@@ -827,7 +732,7 @@ namespace {
 [[nodiscard]] int32_t GetPhantomCaneMastery(const CalcDamageSkillSource& skills,
                                             const int32_t job, int32_t* acc,
                                             int32_t* pad) {
-  if (!IsPhantomJob(job)) {
+  if (!job::IsPhantomJob(job)) {
     return 0;
   }
   const int32_t base = GetMasteryFromSkill(skills, 24100004, acc);
@@ -842,7 +747,7 @@ namespace {
                                           const int32_t job,
                                           const int32_t weapon_type,
                                           int32_t* acc, int32_t* pad) {
-  if (IsMichaelJob(job)) {
+  if (job::IsMichaelJob(job)) {
     if (const int32_t michael = GetMasteryFromSkill(skills, 51100001, acc);
         michael != 0) {
       if (job != 5112) {
@@ -853,7 +758,7 @@ namespace {
     }
     return GetSwordMastery(skills, acc);
   }
-  if (IsKaiserJobForDamage(job)) {
+  if (job::IsKaiserJob(job)) {
     if (weapon_type != 40) {
       return 0;
     }
@@ -862,7 +767,7 @@ namespace {
     }
     return GetUpgradedMastery(skills, 61100006, 61120012);
   }
-  if (IsSoulmasterJob(job)) {
+  if (job::IsSoulMasterJob(job)) {
     return GetUpgradedMastery(skills, 11100025, 11120007, acc, pad);
   }
   return GetSwordMastery(skills, acc);
@@ -888,7 +793,7 @@ int32_t GetWeaponMasteryForWT(const CalcDamageSkillSource& skills,
   };
   switch (weapon_type) {
     case 22: {
-      if (!IsAngelicBursterJob(job) || (!inflation && attack_type > 1)) {
+      if (!job::IsAngelicBursterJob(job) || (!inflation && attack_type > 1)) {
         return 0;
       }
       const int32_t soul_shooter = mastery(65100003, acc);
@@ -900,7 +805,7 @@ int32_t GetWeaponMasteryForWT(const CalcDamageSkillSource& skills,
       return common + (expert != 0 ? expert : soul_shooter);
     }
     case 23: {
-      if (!IsDavengerJob(job)) {
+      if (!job::IsDAvengerJob(job)) {
         return 0;
       }
       const int32_t desperado = mastery(31200005, acc);
@@ -911,7 +816,7 @@ int32_t GetWeaponMasteryForWT(const CalcDamageSkillSource& skills,
       return expert != 0 && job == 3122 ? expert : desperado;
     }
     case 24: {
-      if (!IsResHybridJob(job)) {
+      if (!job::IsXenonJob(job)) {
         return 0;
       }
       const int32_t base = mastery(36100006, acc);
@@ -936,7 +841,7 @@ int32_t GetWeaponMasteryForWT(const CalcDamageSkillSource& skills,
         return 0;
       }
       const int32_t base = mastery(1100000, acc);
-      if (IsDSlayerJob(job)) {
+      if (job::IsDSlayerJob(job)) {
         const int32_t slayer = mastery(31100004, acc);
         if (slayer == 0) {
           return 0;
@@ -954,7 +859,7 @@ int32_t GetWeaponMasteryForWT(const CalcDamageSkillSource& skills,
       if (!inflation && attack_type != 0) {
         return 0;
       }
-      if (IsDSlayerJob(job)) {
+      if (job::IsDSlayerJob(job)) {
         if (const int32_t slayer = mastery(31100004, acc); slayer != 0) {
           const int32_t expert = mastery(31120008, acc);
           return expert != 0 && job == 3112 ? expert : slayer;
@@ -968,7 +873,7 @@ int32_t GetWeaponMasteryForWT(const CalcDamageSkillSource& skills,
           (skill_id != 4341052 || attack_type != 3)) {
         return 0;
       }
-      if (dual_dagger && IsDualJobForDamage(job)) {
+      if (dual_dagger && job::IsDualJob(job)) {
         return upgraded(4300000, 4340013, acc, pad);
       }
       return upgraded(4200000, 4220012, acc, pad);
@@ -996,7 +901,7 @@ int32_t GetWeaponMasteryForWT(const CalcDamageSkillSource& skills,
            attack_type != 1)) {
         return 0;
       }
-      if (IsAranJob(job)) {
+      if (job::IsAranJob(job)) {
         return upgraded(21100000, 21120001, acc, pad);
       }
       return upgraded(1300000, 1320018, acc, nullptr);
@@ -1015,9 +920,8 @@ int32_t GetWeaponMasteryForWT(const CalcDamageSkillSource& skills,
     case 47: {
       const bool claw_skill =
           IsAnyOf(skill_id, {4100012, 4111003, 4121017, 4120019}) ||
-          Contains(kSoulMpSummonSkills, skill_id) ||
-          Contains(kSoulClawSkills, skill_id) || skill_id == 0 ||
-          skill_id / 10000 / 100 == 14;
+          Contains(kSoulMpSummonSkills, skill_id) || IsSoulMpSkill(skill_id) ||
+          skill_id == 0 || skill_id / 10000 / 100 == 14;
       if (!inflation && attack_type != 1 && (!claw_skill || attack_type != 0)) {
         return 0;
       }
@@ -1042,14 +946,14 @@ int32_t GetWeaponMasteryForWT(const CalcDamageSkillSource& skills,
         const int32_t vehicle = mastery(35120000, acc);
         return vehicle != 0 ? vehicle : mastery(35100000, acc);
       }
-      if (!inflation && attack_type != 1 && !IsJettJob(job)) {
+      if (!inflation && attack_type != 1 && !job::IsJettJob(job)) {
         return 0;
       }
-      return IsJettJob(job) ? upgraded(5700000, 5720060, acc, nullptr)
-                            : upgraded(5200000, 5220020, acc, nullptr);
+      return job::IsJettJob(job) ? upgraded(5700000, 5720060, acc, nullptr)
+                                 : upgraded(5200000, 5220020, acc, nullptr);
     }
     case 52: {
-      if (!IsMercedesJobForDamage(job) || (!inflation && attack_type > 1)) {
+      if (!job::IsMercedesJob(job) || (!inflation && attack_type > 1)) {
         return 0;
       }
       const int32_t base = mastery(23100005, acc);
@@ -1060,19 +964,19 @@ int32_t GetWeaponMasteryForWT(const CalcDamageSkillSource& skills,
       return upgrade != 0 ? upgrade : base;
     }
     case 53:
-      if (!IsCannonShooterJob(job) || (!inflation && attack_type > 1)) {
+      if (!job::IsCannonShooterJob(job) || (!inflation && attack_type > 1)) {
         return 0;
       }
       return upgraded(5300005, 5320009, acc, nullptr);
     case 54:
-      if (!IsResWarriorJob(job) || (!inflation && attack_type != 0)) {
+      if (!job::IsHayatoJob(job) || (!inflation && attack_type != 0)) {
         return 0;
       }
       return mastery(40010000, acc);
     case 56:
-      return IsZeroJobForDamage(job) ? mastery(101000103, acc) : 0;
+      return job::IsZeroJob(job) ? mastery(101000103, acc) : 0;
     case 57:
-      return IsZeroJobForDamage(job) ? mastery(101000203, acc) : 0;
+      return job::IsZeroJob(job) ? mastery(101000203, acc) : 0;
     default:
       return 0;
   }
@@ -1220,7 +1124,7 @@ int32_t MobElementIndex(const char letter) {
 // is_mad_skill 0xC6F980 without is_normal_mage_skill and CItemInfo's exclusion
 bool IsMadSkill(const int32_t job, const int32_t skill_id) {
   return skill_id != 0 &&
-         (GetJobCategory(job) == 2 || job / 100 == 42 || job == 4002);
+         (job::GetJobCategory(job) == 2 || job / 100 == 42 || job == 4002);
 }
 
 }  // namespace
@@ -1370,7 +1274,6 @@ using stat::CharacterTemporaryStat;
 
 // apply_ignore_mob_def clamps the mob defense at dbl_1ADAFD8
 constexpr double kMaxMobDefense = 500.0;
-constexpr double kPercent = 100.0;
 
 // get_common_ignore_def 0xD2C7E0 and apply_ignore_mob_def push at most these
 constexpr size_t kMaxIgnoreDefenseValues = 64;
@@ -1427,9 +1330,9 @@ double ApplyIgnoreMobDef(const bool physical, const CalcDamageUser& user,
   const int32_t base_rate = physical ? mob.pdr_rate : mob.mdr_rate;
   double defense = 0.0;
   if (base != 0) {
-    defense =
-        std::clamp(((static_cast<double>(base_rate) / kPercent) + 1.0) * base,
-                   0.0, kMaxMobDefense);
+    defense = std::clamp(
+        ((static_cast<double>(base_rate) / util::kPercentDouble) + 1.0) * base,
+        0.0, kMaxMobDefense);
   }
   defense =
       std::clamp(defense + (physical ? mob.add_buff_pdr : mob.add_buff_mdr),
@@ -1437,7 +1340,7 @@ double ApplyIgnoreMobDef(const bool physical, const CalcDamageUser& user,
   const CalcDamageMobStatus* debuff =
       mob.FindStatus(mob::MobStatFlag::kBMageDebuff);
   const int32_t debuff_value = debuff != nullptr ? debuff->value : 0;
-  defense *= 1.0 - (static_cast<double>(debuff_value) / kPercent);
+  defense *= 1.0 - (static_cast<double>(debuff_value) / util::kPercentDouble);
   if (defense <= 0.0) {
     return 0.0;
   }
@@ -1491,8 +1394,9 @@ double ApplyIgnoreMobDef(const bool physical, const CalcDamageUser& user,
   }
 
   for (const int32_t value : list.values()) {
-    const double ignore = std::min(static_cast<double>(value), kPercent);
-    defense -= ignore * defense / kPercent;
+    const double ignore =
+        std::min(static_cast<double>(value), util::kPercentDouble);
+    defense -= ignore * defense / util::kPercentDouble;
     if (defense <= 0.0) {
       return 0.0;
     }
@@ -1500,7 +1404,8 @@ double ApplyIgnoreMobDef(const bool physical, const CalcDamageUser& user,
   if (charisma_ignore <= 0.0) {
     return defense;
   }
-  return defense - (std::min(charisma_ignore, kPercent) * defense / kPercent);
+  return defense - (std::min(charisma_ignore, util::kPercentDouble) * defense /
+                    util::kPercentDouble);
 }
 
 double ScaleOwnedElementModifier(const int32_t character_id,
@@ -1509,11 +1414,13 @@ double ScaleOwnedElementModifier(const int32_t character_id,
   if (element.value == 0) {
     return 0.0;
   }
-  const double value = static_cast<double>(element.value) / kPercent;
+  const double value =
+      static_cast<double>(element.value) / util::kPercentDouble;
   if (element.mode == 0) {
     if (element.owner_character_id != 0 &&
         element.owner_character_id != character_id) {
-      return value * static_cast<double>(element.party_rate) / kPercent;
+      return value * static_cast<double>(element.party_rate) /
+             util::kPercentDouble;
     }
     return value;
   }
@@ -1524,7 +1431,8 @@ double ScaleOwnedElementModifier(const int32_t character_id,
     return value;
   }
   if (party_id != 0 && element.party_id != 0 && party_id == element.party_id) {
-    return value * static_cast<double>(element.party_rate) / kPercent;
+    return value * static_cast<double>(element.party_rate) /
+           util::kPercentDouble;
   }
   return 0.0;
 }
@@ -1550,7 +1458,7 @@ int32_t GetDamageParamForConsumeItemSkill(const int32_t level,
   }};
   // get_job_category 2 is the first row
   constexpr int32_t kFirstCategory = 2;
-  const int32_t category = GetJobCategory(job) - kFirstCategory;
+  const int32_t category = job::GetJobCategory(job) - kFirstCategory;
   const size_t row = category >= 0 && category < 4
                          ? static_cast<size_t>(category)
                          : kParams.size() - 1;

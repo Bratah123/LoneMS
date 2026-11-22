@@ -38,22 +38,15 @@ struct StoredFriend {
   int64_t requested_at = 0;
   FriendGroup group;
   FriendMemo memo;
+
+  LONEMS_COLUMNS(flag, requested_at, group, memo)
 };
 
 Result<std::optional<StoredFriend>> FindFriend(Connection& connection,
                                                const uint32_t character_id,
                                                const uint32_t friend_id) {
-  auto rows = connection.statement(StatementId::kSelectFriendRow)
-                  .Query(character_id, friend_id);
-  if (!rows) {
-    return std::unexpected(std::move(rows.error()));
-  }
-  StoredFriend row;
-  auto found = rows->Next(row.flag, row.requested_at, row.group, row.memo);
-  if (!found) {
-    return std::unexpected(std::move(found.error()));
-  }
-  return *found ? std::optional(row) : std::nullopt;
+  return QueryOne<StoredFriend>(connection, StatementId::kSelectFriendRow,
+                                character_id, friend_id);
 }
 
 struct StoredAccountFriend {
@@ -63,76 +56,51 @@ struct StoredAccountFriend {
   FriendGroup group;
   FriendMemo memo;
   uint8_t converted = 0;
+
+  LONEMS_COLUMNS(friend_id, flag, requested_at, group, memo, converted)
 };
 
 Result<std::optional<StoredAccountFriend>> FindAccountFriend(
     Connection& connection, const uint8_t world_id, const uint32_t account_id,
     const uint32_t friend_account_id) {
-  auto rows = connection.statement(StatementId::kSelectAccountFriendRow)
-                  .Query(account_id, world_id, friend_account_id);
-  if (!rows) {
-    return std::unexpected(std::move(rows.error()));
-  }
-  StoredAccountFriend row;
-  auto found = rows->Next(row.friend_id, row.flag, row.requested_at, row.group,
-                          row.memo, row.converted);
-  if (!found) {
-    return std::unexpected(std::move(found.error()));
-  }
-  return *found ? std::optional(row) : std::nullopt;
+  return QueryOne<StoredAccountFriend>(connection,
+                                       StatementId::kSelectAccountFriendRow,
+                                       account_id, world_id, friend_account_id);
 }
 
 Result<std::optional<FriendTarget>> FindTarget(Connection& connection,
                                                const FriendName& name) {
-  auto rows =
-      connection.statement(StatementId::kSelectFriendTarget).Query(name);
-  if (!rows) {
-    return std::unexpected(std::move(rows.error()));
-  }
-  FriendTarget target;
-  auto found = rows->NextRow(target);
-  if (!found) {
-    return std::unexpected(std::move(found.error()));
-  }
-  return *found ? std::optional(target) : std::nullopt;
+  return QueryOne<FriendTarget>(connection, StatementId::kSelectFriendTarget,
+                                name);
 }
 
 Result<int64_t> CountFriendsBetweenAccounts(Connection& connection,
                                             const uint8_t world_id,
                                             const uint32_t account_id,
                                             const uint32_t friend_account_id) {
-  auto rows = connection.statement(StatementId::kCountFriendsBetweenAccounts)
-                  .Query(account_id, world_id, friend_account_id);
-  if (!rows) {
-    return std::unexpected(std::move(rows.error()));
-  }
-  int64_t count = 0;
-  auto found = rows->Next(count);
-  if (!found) {
-    return std::unexpected(std::move(found.error()));
-  }
-  return count;
+  return QueryScalar<int64_t>(connection,
+                              StatementId::kCountFriendsBetweenAccounts,
+                              account_id, world_id, friend_account_id)
+      .transform(
+          [](const std::optional<int64_t> count) { return count.value_or(0); });
 }
 
 struct AccountEntryCount {
   int64_t entries = 0;
   int64_t requests = 0;
+
+  LONEMS_COLUMNS(entries, requests)
 };
 
 Result<AccountEntryCount> CountAccountEntries(Connection& connection,
                                               const uint8_t world_id,
                                               const uint32_t account_id) {
-  auto rows = connection.statement(StatementId::kCountAccountFriendEntries)
-                  .Query(account_id, world_id);
-  if (!rows) {
-    return std::unexpected(std::move(rows.error()));
-  }
-  AccountEntryCount count;
-  auto found = rows->Next(count.entries, count.requests);
-  if (!found) {
-    return std::unexpected(std::move(found.error()));
-  }
-  return count;
+  return QueryOne<AccountEntryCount>(connection,
+                                     StatementId::kCountAccountFriendEntries,
+                                     account_id, world_id)
+      .transform([](const std::optional<AccountEntryCount> count) {
+        return count.value_or(AccountEntryCount{});
+      });
 }
 
 struct FriendCapacity {
@@ -500,17 +468,9 @@ struct FirstCharacter {
 
 Result<std::optional<FirstCharacter>> FindFirstCharacter(
     Connection& connection, const uint8_t world_id, const uint32_t account_id) {
-  auto rows = connection.statement(StatementId::kSelectFirstCharacterOfAccount)
-                  .Query(account_id, world_id);
-  if (!rows) {
-    return std::unexpected(std::move(rows.error()));
-  }
-  FirstCharacter character;
-  auto found = rows->NextRow(character);
-  if (!found) {
-    return std::unexpected(std::move(found.error()));
-  }
-  return *found ? std::optional(character) : std::nullopt;
+  return QueryOne<FirstCharacter>(connection,
+                                  StatementId::kSelectFirstCharacterOfAccount,
+                                  account_id, world_id);
 }
 
 // An account friend whose shown character no longer exists
@@ -591,15 +551,12 @@ Result<FriendLoad> LoadFriends(Connection& connection,
         !status) {
       return std::unexpected(std::move(status.error()));
     }
-    auto rows = connection.statement(StatementId::kSelectMessengerMode)
-                    .Query(request.character_id);
-    if (!rows) {
-      return std::unexpected(std::move(rows.error()));
+    auto messenger_mode = QueryScalar<uint8_t>(
+        connection, StatementId::kSelectMessengerMode, request.character_id);
+    if (!messenger_mode) {
+      return std::unexpected(std::move(messenger_mode.error()));
     }
-    auto found = rows->Next(load.messenger_mode);
-    if (!found) {
-      return std::unexpected(std::move(found.error()));
-    }
+    load.messenger_mode = messenger_mode->value_or(load.messenger_mode);
     return load;
   });
 }

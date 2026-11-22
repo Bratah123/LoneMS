@@ -1,4 +1,3 @@
-#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdint>
@@ -13,6 +12,7 @@
 #include "game/mob/mob_stat_flag.h"
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/explorer/warrior/fighter.h"
+#include "game/skill/explorer/warrior/warrior.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
@@ -20,8 +20,6 @@
 #include "game/stat/temporary_stat.h"
 #include "user/user.h"
 #include "util/log.h"
-#include "util/numeric.h"
-#include "util/time.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
@@ -32,25 +30,6 @@ using stat::CharacterTemporaryStat;
 
 // Enrage's text costs one orb. CheckConsume 0x14C145C only needs n >= 1
 constexpr int32_t kEnrageOrbCost = 1;
-
-// Puncture's burn, dot percent of the target's mean line every dotInterval s
-[[nodiscard]] mob::BurnedInfo MakePunctureBurn(
-    const user::User& user, const wz::SkillLevelData& data,
-    const int32_t skill_id, const combat::AttackTargetResult& target,
-    const field::FieldClock::time_point now) {
-  const int32_t interval =
-      std::max(data.dot_interval(), 1) * util::kMillisPerSecond32;
-  const int32_t duration = data.dot_time() * util::kMillisPerSecond32;
-  const int64_t mean = target.damage / std::max(data.attack_count(), 1);
-  return mob::BurnedInfo{.character_id = user.character_id(),
-                         .skill_id = skill_id,
-                         .damage = util::ClampToInt32(std::max<int64_t>(
-                             mean * data.dot() / util::kPercent32, 1)),
-                         .interval = interval,
-                         .end = now + std::chrono::milliseconds(duration),
-                         .dot_animation = interval + duration,
-                         .dot_count = duration / interval};
-}
 
 }  // namespace
 
@@ -84,22 +63,12 @@ LONEMS_SKILL_HANDLER(SkillId::kHeroEnrage) {
 }
 
 // Its text: Weapon ATT, and Elemental and Abnormal Status defense by x
-LONEMS_SKILL_HANDLER(SkillId::kHeroCryValhalla) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndiePAD,
-                             data.indie_pad(), skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kAsrR, data.x(), skill,
-                             level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kTerR, data.x(), skill,
-                             level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kStance, data.y(), skill,
-                             level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kHeroCryValhalla,
+                  {CharacterTemporaryStat::kIndiePAD,
+                   wz::SkillField::kIndiePad},
+                  {CharacterTemporaryStat::kAsrR, wz::SkillField::kX},
+                  {CharacterTemporaryStat::kTerR, wz::SkillField::kX},
+                  {CharacterTemporaryStat::kStance, wz::SkillField::kY})
 
 // AddDamParty's u percent reaches PDamageForPvM 0xD336BE
 LONEMS_ATTACK_HANDLER(SkillId::kHeroPuncture) {
@@ -131,17 +100,17 @@ LONEMS_ATTACK_HANDLER(SkillId::kHeroPuncture) {
                                  .expire = end},
       party,
   };
-  for (const combat::AttackTargetResult& target : result.target_list()) {
-    const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
-    if (target.killed || mob == nullptr || mob->dead() ||
-        field->rng()->NextInt(0, util::kPercent32 - 1) >= skill.prop()) {
-      continue;
-    }
-    std::ignore = field->SetMobBurned(
-        target.mob_id,
-        MakePunctureBurn(user, skill, request.skill_id, target, now), now);
-    std::ignore = field->SetMobTemporaryStat(target.mob_id, stats, now);
-  }
+  ForEachLiveHitMob(
+      *field, result, HitDamage::kAny,
+      [&](const combat::AttackTargetResult& target, const mob::Mob&) {
+        if (!RollSkillProp(*field, skill.prop())) {
+          return;
+        }
+        std::ignore = field->SetMobBurned(
+            target.mob_id,
+            MakeDotBurn(user, skill, request.skill_id, target, now), now);
+        std::ignore = field->SetMobTemporaryStat(target.mob_id, stats, now);
+      });
 }
 
 }  // namespace lonems::game::skill

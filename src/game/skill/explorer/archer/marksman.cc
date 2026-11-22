@@ -73,13 +73,8 @@ LONEMS_SKILL_HANDLER(SkillId::kCrossbowMasterBullseyeShot) {
 // Its text: non-boss targets are stunned on prop for subTime s
 LONEMS_SUMMONED_ATTACK_HANDLER(SkillId::kCrossbowMasterArrowIllusion,
                                SkillId::kCrossbowMasterArrowIllusion) {
-  const mob::MobTemporaryStatEntry stun{
-      .stat = mob::MobStatFlag::kStun,
-      .value = kSkillMobStatusActive,
-      .reason = summoned.skill_id(),
-      .expire =
-          field::FieldClock::now() + std::chrono::seconds(skill.sub_time())};
-  SetHitMobStatus(user, result, std::span(&stun, 1), skill.prop(), false);
+  StunHitMobs(user, result, summoned.skill_id(), skill.prop(),
+              skill.sub_time());
 }
 
 // Its text: y percent of each hit the decoy takes goes back to the mob

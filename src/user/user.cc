@@ -4,7 +4,6 @@
 #include <array>
 #include <bit>
 #include <cassert>
-#include <charconv>
 #include <chrono>
 #include <expected>
 #include <format>
@@ -160,6 +159,7 @@
 #include "user/character_save.h"
 #include "user/key_mapped/key_mapped_data.h"
 #include "util/ascii.h"
+#include "util/find.h"
 #include "util/log.h"
 #include "util/numeric.h"
 #include "util/scope_exit.h"
@@ -216,26 +216,12 @@ constexpr uint64_t kValidateStatFlags =
     cs::kLev | cs::kJob | cs::kStr | cs::kDex | cs::kInt | cs::kLuk | cs::kMhp |
     cs::kMmp | cs::kPop | cs::kCharismaExp | cs::kInsightExp | cs::kWillExp |
     cs::kCraftExp | cs::kSenseExp | cs::kCharmExp;
-int16_t* BasicStat(CharacterStat& stat, const uint64_t flag) {
-  switch (flag) {
-    case cs::kStr:
-      return &stat.str;
-    case cs::kDex:
-      return &stat.dex;
-    case cs::kInt:
-      return &stat.int_;
-    case cs::kLuk:
-      return &stat.luk;
-    default:
-      return nullptr;
-  }
-}
 
 // GetIdealStatUp 0xD217D0 gives every AP to STR, and DEX takes what STR cannot
 uint64_t SpendApStrThenDex(CharacterStat& stat) {
   uint64_t flags = 0;
   for (const uint64_t flag : {cs::kStr, cs::kDex}) {
-    int16_t& value = *BasicStat(stat, flag);
+    int16_t& value = *game::character::BasicStatField(stat, flag);
     const int32_t added = std::min<int32_t>(
         stat.ap, std::max<int32_t>(game::constants::kMaxBasicStat - value, 0));
     if (added > 0) {
@@ -254,7 +240,7 @@ uint64_t SpendApOnLowestStat(CharacterStat& stat, const uint64_t stats) {
     int16_t* lowest = nullptr;
     uint64_t lowest_flag = 0;
     for (const uint64_t flag : {cs::kStr, cs::kDex, cs::kInt, cs::kLuk}) {
-      int16_t* const value = BasicStat(stat, flag);
+      int16_t* const value = game::character::BasicStatField(stat, flag);
       if ((stats & flag) != 0 && *value < game::constants::kMaxBasicStat &&
           (lowest == nullptr || *value < *lowest)) {
         lowest = value;
@@ -1466,7 +1452,7 @@ bool User::IncSp(const int32_t delta, const bool show_message) {
 
 bool User::IncBasicStat(const uint64_t flag, const int32_t delta) {
   CharacterStat& stat = character_data_->mutable_character_stat();
-  int16_t* value = BasicStat(stat, flag);
+  int16_t* value = game::character::BasicStatField(stat, flag);
   if (value == nullptr || delta == 0) {
     return false;
   }
@@ -1482,14 +1468,14 @@ bool User::IncBasicStat(const uint64_t flag, const int32_t delta) {
 
 bool User::ResetAp(const uint64_t flag) {
   CharacterStat& stat = character_data_->mutable_character_stat();
-  int16_t* target = BasicStat(stat, flag);
+  int16_t* target = game::character::BasicStatField(stat, flag);
   if (target == nullptr) {
     return false;
   }
   int32_t moved = 0;
   uint64_t flags = 0;
   for (const uint64_t other : {cs::kStr, cs::kDex, cs::kInt, cs::kLuk}) {
-    const int16_t value = *BasicStat(stat, other);
+    const int16_t value = *game::character::BasicStatField(stat, other);
     if (other != flag && value > kMinBasicStat) {
       moved += value - kMinBasicStat;
       flags |= other;
@@ -1500,7 +1486,8 @@ bool User::ResetAp(const uint64_t flag) {
   }
   for (const uint64_t other : {cs::kStr, cs::kDex, cs::kInt, cs::kLuk}) {
     if ((flags & other) != 0) {
-      *BasicStat(stat, other) = static_cast<int16_t>(kMinBasicStat);
+      *game::character::BasicStatField(stat, other) =
+          static_cast<int16_t>(kMinBasicStat);
     }
   }
   *target = static_cast<int16_t>(*target + moved);
@@ -1723,7 +1710,8 @@ void User::OnAbilityMassUpRequest(
     if (amount == 0) {
       continue;
     }
-    if (int16_t* value = BasicStat(next, flag); value != nullptr) {
+    if (int16_t* value = game::character::BasicStatField(next, flag);
+        value != nullptr) {
       const int32_t raised = *value + amount;
       valid = raised <= game::constants::kMaxBasicStat;
       *value = static_cast<int16_t>(
@@ -3467,7 +3455,6 @@ size_t User::FindAffectedMembers(
 void User::ApplyPartyHeal(const wz::SkillEntry& skill, const int32_t level,
                           const uint8_t affected_member_bits,
                           const int32_t percent) {
-  constexpr int64_t kPercentScale = 100;
   const auto heal = [this, percent](User& target) {
     const int64_t zone_rate =
         field_ != nullptr
@@ -3475,7 +3462,7 @@ void User::ApplyPartyHeal(const wz::SkillEntry& skill, const int32_t level,
                                              game::mob::MobZoneRecovery::kHeal)
             : game::mob::kMobZoneFullRecoveryRate;
     const int64_t amount = int64_t{target.basic_stat_.mhp} * percent /
-                           kPercentScale * zone_rate / kPercentScale;
+                           util::kPercent * zone_rate / util::kPercent;
     if (amount > 0) {
       target.IncHp(static_cast<int32_t>(amount), HpRecoveryKind::kHealSkill);
     }
@@ -5057,12 +5044,6 @@ using game::inventory::InventoryType;
 
 constexpr int32_t kItemCategoryDivisor = 10000;
 
-int32_t ParseQuestInt(const std::string_view value) {
-  int32_t parsed = 0;
-  std::from_chars(value.data(), value.data() + value.size(), parsed);
-  return parsed;
-}
-
 bool HoldsItem(const CharacterData& character, const int16_t position,
                const int32_t item_id) {
   const game::item::ItemSlot* slot =
@@ -5100,12 +5081,12 @@ int32_t GetDamageSkin(const CharacterData& character) {
   if (basic_eff_skin > 0) {
     return basic_eff_skin;
   }
-  return ParseQuestInt(character.GetQuest(kDamageSkinQuestId));
+  return util::ParseInt32Prefix(character.GetQuest(kDamageSkinQuestId));
 }
 
 CustomizeEffect GetCustomizeEffect(const CharacterData& character) {
   const int32_t item_id =
-      ParseQuestInt(character.GetQuest(kCustomizeEffectQuestId));
+      util::ParseInt32Prefix(character.GetQuest(kCustomizeEffectQuestId));
   if (item_id != kHalloweenCustomizeEffectItem) {
     return CustomizeEffect{.item_id = item_id, .effect = {}};
   }
@@ -10333,9 +10314,8 @@ const game::character::FamiliarRecord* User::FindFamiliarRecord(
     const uint32_t familiar_id) const {
   const std::vector<game::character::FamiliarRecord>& records =
       character_data_->records().familiars;
-  const auto found = std::ranges::find(
-      records, familiar_id, &game::character::FamiliarRecord::familiar_id);
-  return found != records.end() ? &*found : nullptr;
+  return util::FindPtr(records, familiar_id,
+                       &game::character::FamiliarRecord::familiar_id);
 }
 
 game::familiar::Familiar* User::FindActiveFamiliar(const uint8_t slot,
@@ -12471,12 +12451,8 @@ void User::OnCashPetDye(const int16_t position, const int32_t item_id,
   auto change =
       game::inventory::PlanUse(*character_data_, InventoryType::kCash, position,
                                item_id, 1, util::NowUnixMillis());
-  bool fits = false;
-  if (source != nullptr && item != nullptr) {
-    for (const wz::WzProperty entry : source->property()["reqPet"]) {
-      fits = fits || entry.GetInt(0) == item->base.item_id;
-    }
-  }
+  const bool fits = source != nullptr && item != nullptr &&
+                    source->property()["reqPet"].ListsInt(item->base.item_id);
   if (!fits || !change) {
     socket_->SendPacket(
         net::packets::pet::CashPetDyeingResult(false, cash_item_sn));
@@ -14004,10 +13980,6 @@ using game::item::UpgradeItemUseRequest;
 using game::item::UpgradeTarget;
 namespace enchant_packet = net::packets::equipment_enchant;
 namespace hammer_packet = net::packets::gold_hammer;
-
-[[nodiscard]] bool RollPercent(util::Rng& rng, const int32_t percent) {
-  return rng.NextInt(1, ec::kMaxSuccessPercent) <= percent;
-}
 
 constexpr int16_t kZeroWeaponPosition = game::item::kZeroLapisPosition;
 
@@ -15838,9 +15810,7 @@ constexpr int32_t kSoulSkillRecordLevel = 1;
     game::character::CharacterData& character, const int32_t page) {
   std::vector<game::character::SoulCollection>& pages =
       character.mutable_records().soul_collections;
-  const auto found =
-      std::ranges::find(pages, page, &game::character::SoulCollection::page);
-  return found != pages.end() ? &*found : nullptr;
+  return util::FindPtr(pages, page, &game::character::SoulCollection::page);
 }
 
 [[nodiscard]] int32_t SoulCollectionBits(
@@ -16414,8 +16384,8 @@ void User::OnScrollUpgradeRequest(
     }
     chance += rates.item_upgrade_bonus_r;
   }
-  const bool success =
-      RollPercent(rng, std::min(chance, ec::kMaxSuccessPercent));
+  const bool success = rng.Roll(std::min(chance, ec::kMaxSuccessPercent),
+                                ec::kMaxSuccessPercent);
   if (success) {
     switch (unit.kind) {
       case game::item::SpellTraceKind::kNormal:
@@ -16432,7 +16402,7 @@ void User::OnScrollUpgradeRequest(
     }
   } else if (normal &&
              !updated.HasAttribute(game::item::kRucBarrierAttribute) &&
-             !RollPercent(rng, rates.item_tuc_protect_r)) {
+             !rng.Roll(rates.item_tuc_protect_r, ec::kMaxSuccessPercent)) {
     --updated.item.ruc;
   }
   if (normal) {
@@ -16820,8 +16790,9 @@ void User::OnLuckyItemUseRequest(
     refuse("lucky item cannot be used");
     return;
   }
-  const bool success = RollPercent(
-      *field_->rng(), std::clamp(item->success(), 0, kLuckyItemMaxSuccess));
+  const bool success =
+      field_->rng()->Roll(std::clamp(item->success(), 0, kLuckyItemMaxSuccess),
+                          ec::kMaxSuccessPercent);
   util::LogDebug("[Item] {} lucky item {} for set {}: {}", character_id_,
                  item_id, set_item_id, success ? "set" : "failed");
   ApplyInventoryChange(*used, true);

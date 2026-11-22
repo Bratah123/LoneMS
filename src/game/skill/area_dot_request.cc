@@ -19,6 +19,7 @@
 #include "game/stat/basic_stat.h"
 #include "net/packet.h"
 #include "user/user.h"
+#include "util/find.h"
 #include "util/log.h"
 #include "wz/skill_info.h"
 
@@ -38,10 +39,7 @@ std::vector<AreaDotRequestEntry>& AreaDotRequests() {
 
 const AreaDotRequestEntry* FindAreaDotRequest(const int32_t skill_id) {
   const std::vector<AreaDotRequestEntry>& table = AreaDotRequests();
-  const auto found = std::ranges::lower_bound(table, skill_id, {},
-                                              &AreaDotRequestEntry::skill_id);
-  return found != table.end() && found->skill_id == skill_id ? &*found
-                                                             : nullptr;
+  return util::FindSorted(table, skill_id, &AreaDotRequestEntry::skill_id);
 }
 
 constexpr size_t kAreaDotRectBytes = 4 * sizeof(int32_t);

@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "util/ascii.h"
+#include "util/find.h"
 #include "util/log.h"
 #include "util/numeric.h"
 #include "wz/game_data.h"
@@ -134,19 +135,85 @@ Range CollectBuffStages(std::vector<MobBuffStage>& stages,
 }
 
 constexpr std::array<std::string_view, 80> kMobSpeakActionNames = {
-    "move", "stand", "jump", "fly", "rope", "regen", "bomb", "hit1", "hit2",
-    "hitF", "die1", "die2", "dieF", "attack1", "attack2", "attack3", "attack4",
-    "attack5", "attack6", "attack7", "attack8", "attack9", "attack10",
-    "attack11", "attack12", "attack13", "attack14", "attack15", "attack16",
-    "attackF", "skill1", "skill2", "skill3", "skill4", "skill5", "skill6",
-    "skill7", "skill8", "skill9", "skill10", "skill11", "skill12", "skill13",
-    "skill14", "skill15", "skill16", "skillF", "chase", "miss", "say", "eye",
-    "skillAfter1", "skillAfter2", "skillAfter3", "skillAfter4", "skillAfter5",
-    "skillAfter6", "skillAfter7", "skillAfter8", "skillAfter9", "skillAfter10",
-    "skillAfter11", "skillAfter12", "skillAfter13", "skillAfter14",
-    "skillAfter15", "skillAfter16", "sleep", "wakeup", "patrolSense",
-    "patrolUserdetect", "patrolAttractdetect", "patrolAttractarrive",
-    "transform", "skillUse", "skillFail", "revive", "sealed", "runaway",
+    "move",
+    "stand",
+    "jump",
+    "fly",
+    "rope",
+    "regen",
+    "bomb",
+    "hit1",
+    "hit2",
+    "hitF",
+    "die1",
+    "die2",
+    "dieF",
+    "attack1",
+    "attack2",
+    "attack3",
+    "attack4",
+    "attack5",
+    "attack6",
+    "attack7",
+    "attack8",
+    "attack9",
+    "attack10",
+    "attack11",
+    "attack12",
+    "attack13",
+    "attack14",
+    "attack15",
+    "attack16",
+    "attackF",
+    "skill1",
+    "skill2",
+    "skill3",
+    "skill4",
+    "skill5",
+    "skill6",
+    "skill7",
+    "skill8",
+    "skill9",
+    "skill10",
+    "skill11",
+    "skill12",
+    "skill13",
+    "skill14",
+    "skill15",
+    "skill16",
+    "skillF",
+    "chase",
+    "miss",
+    "say",
+    "eye",
+    "skillAfter1",
+    "skillAfter2",
+    "skillAfter3",
+    "skillAfter4",
+    "skillAfter5",
+    "skillAfter6",
+    "skillAfter7",
+    "skillAfter8",
+    "skillAfter9",
+    "skillAfter10",
+    "skillAfter11",
+    "skillAfter12",
+    "skillAfter13",
+    "skillAfter14",
+    "skillAfter15",
+    "skillAfter16",
+    "sleep",
+    "wakeup",
+    "patrolSense",
+    "patrolUserdetect",
+    "patrolAttractdetect",
+    "patrolAttractarrive",
+    "transform",
+    "skillUse",
+    "skillFail",
+    "revive",
+    "sealed",
+    "runaway",
     "be_absolbed"};
 
 constexpr int32_t kMobSpeakDefaultProb = 100;
@@ -436,12 +503,7 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
   std::vector<DamageModificationRange> rules;
   std::vector<OwnDie1> own_die1;
   for (const WzProperty image : mob_wz.root()) {
-    std::string_view name = image.name();
-    if (!name.ends_with(".img")) {
-      continue;
-    }
-    name.remove_suffix(4);
-    const std::optional<int32_t> template_id = util::ParseInt32(name);
+    const std::optional<int32_t> template_id = ParseImageId(image.name());
     if (!template_id) {
       continue;
     }
@@ -556,9 +618,7 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
     if (id == 0) {
       return nullptr;
     }
-    const auto it =
-        std::ranges::lower_bound(own_die1, id, {}, &OwnDie1::template_id);
-    return it != own_die1.end() && it->template_id == id ? &*it : nullptr;
+    return util::FindSorted(own_die1, id, &OwnDie1::template_id);
   };
   for (MobTemplate& mob : info.mobs_) {
     const OwnDie1* image = find_own_die1(mob.template_id_);
@@ -610,33 +670,31 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
                             find_attack_node_info(mob, index));
     }
   }
-  const auto skill_action_duration = [&info, &mob_wz](
-                                         const MobTemplate& mob,
-                                         const std::string& action_name) {
-    const MobTemplate* image = &mob;
-    for (int32_t hop = 0; hop <= kMaxLinkHops && image != nullptr; ++hop) {
-      const WzProperty action = image->property_[action_name].ResolveUol();
-      if (!action.valid()) {
-        image = info.GetMobTemplate(image->link_);
-        continue;
-      }
-      const int32_t action_link = action.GetInt("link", 0);
-      if (action_link == 0) {
-        return GetActionDuration(mob_wz.root(), action);
-      }
-      image = info.GetMobTemplate(action_link);
-    }
-    return 0;
-  };
+  const auto skill_action_duration =
+      [&info, &mob_wz](const MobTemplate& mob, const std::string& action_name) {
+        const MobTemplate* image = &mob;
+        for (int32_t hop = 0; hop <= kMaxLinkHops && image != nullptr; ++hop) {
+          const WzProperty action = image->property_[action_name].ResolveUol();
+          if (!action.valid()) {
+            image = info.GetMobTemplate(image->link_);
+            continue;
+          }
+          const int32_t action_link = action.GetInt("link", 0);
+          if (action_link == 0) {
+            return GetActionDuration(mob_wz.root(), action);
+          }
+          image = info.GetMobTemplate(action_link);
+        }
+        return 0;
+      };
   std::vector<Range> action_ranges;
   action_ranges.reserve(info.mobs_.size());
   for (const MobTemplate& mob : info.mobs_) {
     int32_t last_action = 0;
     for (const MobSkillInfo& skill : mob.skills_) {
-      last_action = std::max(last_action,
-                             skill.action > 0
-                                 ? skill.action
-                                 : kDefaultMobSkillEntryActionNumber);
+      last_action = std::max(
+          last_action,
+          skill.action > 0 ? skill.action : kDefaultMobSkillEntryActionNumber);
     }
     last_action = std::min(last_action, kMaxMobSkillEntryActionNumber);
     const size_t before = info.skill_action_durations_.size();
@@ -671,10 +729,7 @@ int32_t MobTemplate::skill_action_duration(const int32_t action) const {
 }
 
 const MobTemplate* MobInfo::GetMobTemplate(const int32_t template_id) const {
-  const auto found = std::ranges::lower_bound(mobs_, template_id, {},
-                                              &MobTemplate::template_id_);
-  return found != mobs_.end() && found->template_id_ == template_id ? &*found
-                                                                    : nullptr;
+  return util::FindSorted(mobs_, template_id, &MobTemplate::template_id_);
 }
 
 const MobInfo& MobInfo::Get() { return GameData::Get().mob_info(); }
@@ -700,10 +755,8 @@ const MobZoneInfo& MobZoneInfo::Get() {
 }
 
 const MobZoneInfoEntry* MobZoneInfo::Find(const int32_t template_id) const {
-  const auto found = std::ranges::lower_bound(entries_, template_id, {},
-                                              &MobZoneInfoEntry::template_id);
-  return found != entries_.end() && found->template_id == template_id ? &*found
-                                                                      : nullptr;
+  return util::FindSorted(entries_, template_id,
+                          &MobZoneInfoEntry::template_id);
 }
 
 bool MobZoneInfo::IsHaveMobZoneInfo(const int32_t template_id) const {

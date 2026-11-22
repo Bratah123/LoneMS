@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <tuple>
 
+#include "game/combat/add_attack.h"
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
 #include "game/constants/job/demon_constants.h"
@@ -21,8 +22,6 @@ namespace {
 using combat::AttackGate;
 using combat::AttackGateResult;
 
-// DoActiveAddAttackAfterSkill 0x1557A76: type 1 melees with no cost check
-constexpr int32_t kAddAttackTypeMeleeNoConsume = 1;
 // The SkillValues of 31000004: the lash hit allowed next, and until when
 constexpr size_t kLashNextValue = 0;
 constexpr size_t kLashDeadlineValue = 1;
@@ -32,17 +31,14 @@ constexpr int32_t kDemonLash = SkillIdValue(SkillId::kDSlayerDemonLash);
 void OpenLashFollowUp(user::User& user, const int32_t skill_id) {
   const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(skill_id);
   if (entry == nullptr ||
-      entry->add_attack_type() != kAddAttackTypeMeleeNoConsume ||
+      entry->add_attack_type() != combat::kAddAttackTypeMeleeNoConsume ||
       entry->add_attack_skill() <= 0 ||
       !IsDemonLashSkill(entry->add_attack_skill())) {
     user.ClearSkillValues(kDemonLash);
     return;
   }
-  std::ignore =
-      user.SetSkillValue(kDemonLash, kLashNextValue, entry->add_attack_skill());
-  std::ignore = user.SetSkillValue(
-      kDemonLash, kLashDeadlineValue,
-      util::NowSteadyMillis() + constants::kDemonLashFollowUpWindow.count());
+  combat::OpenFollowUpAttack(user, kDemonLash, entry->add_attack_skill(),
+                             constants::kDemonLashFollowUpWindow);
 }
 
 [[nodiscard]] AttackGate TakeLashFollowUp(

@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "game/field/encounter/encounter_util.h"
+#include "util/fixed_vector.h"
 #include "wz/mob_info.h"
 
 namespace lonems::game::field {
@@ -41,16 +42,9 @@ namespace {
 }
 
 template <size_t kCapacity>
-bool PushUniqueBossStageId(std::array<int32_t, kCapacity>& ids, size_t& count,
+bool PushUniqueBossStageId(util::FixedVector<int32_t, kCapacity>& ids,
                            const int32_t template_id) {
-  if (std::ranges::contains(std::span(ids).first(count), template_id)) {
-    return true;
-  }
-  if (count == ids.size()) {
-    return false;
-  }
-  ids[count++] = template_id;
-  return true;
+  return ids.Contains(template_id) || ids.TryPush(template_id) != nullptr;
 }
 
 [[nodiscard]] std::optional<int32_t> FindBossStageFinalListBoss(
@@ -74,7 +68,7 @@ bool PushUniqueBossStageId(std::array<int32_t, kCapacity>& ids, size_t& count,
   return boss;
 }
 
-}
+}  // namespace
 
 std::expected<BossStagePlan, std::string> BossStagePlan::Build(
     const int32_t spawner, const std::span<const int32_t> bridges) {
@@ -91,26 +85,24 @@ std::expected<BossStagePlan, std::string> BossStagePlan::Build(
 
 std::span<const BossStageLife> BossStagePlan::StageLives(
     const size_t index) const {
-  if (index >= stage_count_) {
+  if (index >= stages_.size()) {
     return {};
   }
-  const BossStage& stage = stages_[index];
-  return std::span(stage.lives).first(stage.life_count);
+  return stages_[index].lives.span();
 }
 
 std::span<const int32_t> BossStagePlan::ListDummies(const size_t list) const {
-  if (list < stage_count_) {
-    const BossStage& stage = stages_[list];
-    return std::span(stage.dummies).first(stage.dummy_count);
+  if (list < stages_.size()) {
+    return stages_[list].dummies.span();
   }
-  if (list == stage_count_) {
-    return std::span(final_dummies_).first(final_dummy_count_);
+  if (list == stages_.size()) {
+    return final_dummies_.span();
   }
   return {};
 }
 
 int32_t BossStagePlan::FinalBoss() const {
-  return final_life_count_ == 0 ? 0 : final_lives_[final_life_count_ - 1];
+  return final_lives_.empty() ? 0 : final_lives_[final_lives_.size() - 1];
 }
 
 bool BossStagePlan::IsDummy(const int32_t template_id) const {
@@ -131,7 +123,7 @@ bool BossStagePlan::IsFinalLife(const int32_t template_id) const {
 
 std::optional<size_t> BossStagePlan::StageOfBar(
     const int32_t template_id) const {
-  for (size_t index = 0; index < stage_count_; ++index) {
+  for (size_t index = 0; index < stages_.size(); ++index) {
     if (template_id != 0 && stages_[index].bar == template_id) {
       return index;
     }
@@ -141,7 +133,7 @@ std::optional<size_t> BossStagePlan::StageOfBar(
 
 std::optional<size_t> BossStagePlan::StageOfBridge(
     const int32_t template_id) const {
-  for (size_t index = 0; index < stage_count_; ++index) {
+  for (size_t index = 0; index < stages_.size(); ++index) {
     const BossStage& stage = stages_[index];
     if (template_id != 0 && stage.advance == BossStageAdvance::kBridge &&
         stage.bridge == template_id) {
@@ -156,19 +148,19 @@ std::optional<size_t> BossStagePlan::ListOpenedBy(
   if (template_id == 0) {
     return std::nullopt;
   }
-  for (size_t index = 0; index < stage_count_; ++index) {
+  for (size_t index = 0; index < stages_.size(); ++index) {
     if (stages_[index].opener == template_id) {
       return index;
     }
   }
   if (final_opener_ == template_id) {
-    return stage_count_;
+    return stages_.size();
   }
   return std::nullopt;
 }
 
 bool BossStagePlan::AddDummy(const int32_t template_id) {
-  return PushUniqueBossStageId(dummies_, dummy_count_, template_id);
+  return PushUniqueBossStageId(dummies_, template_id);
 }
 
 std::optional<std::string> BossStagePlan::ReadSpawner() {
@@ -186,9 +178,7 @@ std::optional<std::string> BossStagePlan::ReadSpawner() {
                          child);
     }
     if (!IsBossStageBoss(*mob)) {
-      if (!PushUniqueBossStageId(spawner_dummies_, spawner_dummy_count_,
-                                 child) ||
-          !AddDummy(child)) {
+      if (!PushUniqueBossStageId(spawner_dummies_, child) || !AddDummy(child)) {
         return std::format("spawner {} passes {} dummies", spawner_,
                            kMaxBossDummies);
       }
@@ -232,20 +222,19 @@ std::optional<std::string> BossStagePlan::ReadStages(
         if (child == *final_boss) {
           continue;
         }
-        if (!PushUniqueBossStageId(final_dummies_, final_dummy_count_,
-                                   child) ||
-            !AddDummy(child)) {
+        if (!PushUniqueBossStageId(final_dummies_, child) || !AddDummy(child)) {
           return std::format("the final list of {} passes {} dummies", opener,
                              kMaxBossDummies);
         }
       }
       return ReadFinalLives(*final_boss);
     }
-    if (stage_count_ == kMaxBossStages) {
+    const size_t index = stages_.size();
+    BossStage* pushed = stages_.TryPush(BossStage{});
+    if (pushed == nullptr) {
       return std::format("the stages pass {}", kMaxBossStages);
     }
-    const size_t index = stage_count_++;
-    BossStage& stage = stages_[index];
+    BossStage& stage = *pushed;
     stage.opener = opener;
     if (std::optional<std::string> error = ReadStageList(opener, stage)) {
       return error;
@@ -279,8 +268,7 @@ std::optional<std::string> BossStagePlan::ReadStageList(const int32_t opener,
       return std::format("{} revives {}, which Mob.wz lacks", opener, child);
     }
     if (!IsBossStageBoss(*mob)) {
-      if (!PushUniqueBossStageId(stage.dummies, stage.dummy_count, child) ||
-          !AddDummy(child)) {
+      if (!PushUniqueBossStageId(stage.dummies, child) || !AddDummy(child)) {
         return std::format("the list of {} passes {} dummies", opener,
                            kMaxBossDummies);
       }
@@ -302,7 +290,7 @@ std::optional<std::string> BossStagePlan::ReadStageList(const int32_t opener,
   if (stage.bar == 0 || stage.bar_max_hp <= 0) {
     return std::format("{} revives no HP bar with max HP", opener);
   }
-  if (stage.life_count == 0) {
+  if (stage.lives.empty()) {
     return std::format("{} revives no statue", opener);
   }
   return std::nullopt;
@@ -313,22 +301,19 @@ std::optional<std::string> BossStagePlan::ReadStatueLives(const int32_t statue,
   int32_t life = statue;
   const wz::MobTemplate* mob = FindBossStageMob(life);
   while (true) {
-    const std::span<const BossStageLife> lives =
-        std::span(stage.lives).first(stage.life_count);
-    if (std::ranges::contains(lives, life, &BossStageLife::template_id)) {
-      return std::format("statue life {} appears twice in the list of {}",
-                         life, stage.opener);
+    if (stage.lives.Contains(life, &BossStageLife::template_id)) {
+      return std::format("statue life {} appears twice in the list of {}", life,
+                         stage.opener);
     }
-    if (stage.life_count == stage.lives.size()) {
-      return std::format("the list of {} passes {} statue lives",
-                         stage.opener, kMaxBossStageLives);
+    if (stage.lives.full()) {
+      return std::format("the list of {} passes {} statue lives", stage.opener,
+                         kMaxBossStageLives);
     }
     const int64_t full_hp = MobFullHp(*mob);
     if (full_hp <= 0) {
       return std::format("statue life {} has no max HP", life);
     }
-    stage.lives[stage.life_count++] =
-        BossStageLife{.template_id = life, .full_hp = full_hp};
+    stage.lives.TryPush(BossStageLife{.template_id = life, .full_hp = full_hp});
     const std::span<const int32_t> revives = mob->revives();
     if (revives.empty()) {
       return std::nullopt;
@@ -358,11 +343,10 @@ std::optional<std::string> BossStagePlan::ReadFinalLives(
   int32_t life = final_boss;
   const wz::MobTemplate* mob = FindBossStageMob(life);
   while (true) {
-    if (final_life_count_ == final_lives_.size()) {
+    if (final_lives_.TryPush(life) == nullptr) {
       return std::format("the final boss {} passes {} lives", final_boss,
                          kMaxBossFinalLives);
     }
-    final_lives_[final_life_count_++] = life;
     const std::span<const int32_t> revives = mob->revives();
     if (revives.empty()) {
       return std::nullopt;
@@ -379,4 +363,4 @@ std::optional<std::string> BossStagePlan::ReadFinalLives(
   }
 }
 
-}
+}  // namespace lonems::game::field

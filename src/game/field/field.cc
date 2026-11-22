@@ -103,6 +103,8 @@
 #include "net/packets/wvs_context/message_packet.h"
 #include "server/server_settings.h"
 #include "user/user.h"
+#include "util/find.h"
+#include "util/fixed_vector.h"
 #include "util/log.h"
 #include "util/numeric.h"
 #include "util/rng.h"
@@ -3475,10 +3477,10 @@ bool Field::ApplyMobVampDeath(user::User& user, const ObjectId caster,
                               const wz::MobSkillLevelData& data,
                               const FieldClock::time_point now) {
   const int32_t skill = mob::MobSkillIdValue(mob::MobSkillId::kVampDeath);
-  if (vamp_death_binding_count_ == vamp_death_bindings_.size()) {
+  if (vamp_death_bindings_.full()) {
     util::LogDebug("[Field {}] VampDeath of mob {} on {} refused: {} bound",
                    field_id(), caster, user.character_id(),
-                   vamp_death_binding_count_);
+                   vamp_death_bindings_.size());
     return false;
   }
   if (FindVampDeathBinding(user.character_id()) != nullptr ||
@@ -3501,29 +3503,24 @@ bool Field::ApplyMobVampDeath(user::User& user, const ObjectId caster,
   binding.level = level;
   binding.heal = std::max(data.y, 0);
   binding.deadline = now + std::chrono::milliseconds(stats[0].duration_ms);
-  vamp_death_bindings_[vamp_death_binding_count_++] = binding;
+  vamp_death_bindings_.TryPush(binding);
   user.SetTemporaryStat(stats);
   return true;
 }
 
 const VampDeathBinding* Field::FindVampDeathBinding(
     const uint32_t character_id) const {
-  const std::span<const VampDeathBinding> bindings = vamp_death_bindings();
-  const auto found = std::ranges::find(bindings, character_id,
-                                       &VampDeathBinding::character_id);
-  return found == bindings.end() ? nullptr : &*found;
+  return util::FindPtr(vamp_death_bindings_, character_id,
+                       &VampDeathBinding::character_id);
 }
 
 bool Field::EraseVampDeathBinding(const uint32_t character_id) {
-  const std::span<VampDeathBinding> bindings =
-      std::span(vamp_death_bindings_).first(vamp_death_binding_count_);
-  const auto found = std::ranges::find(bindings, character_id,
-                                       &VampDeathBinding::character_id);
-  if (found == bindings.end()) {
+  VampDeathBinding* found = util::FindPtr(vamp_death_bindings_, character_id,
+                                          &VampDeathBinding::character_id);
+  if (found == nullptr) {
     return false;
   }
-  *found = bindings.back();
-  --vamp_death_binding_count_;
+  vamp_death_bindings_.EraseUnordered(found);
   return true;
 }
 
@@ -3549,13 +3546,12 @@ void Field::ReleaseVampDeath(const uint32_t character_id,
 }
 
 void Field::FreeVampDeathByChalice(const ObjectId chalice) {
-  if (vamp_death_binding_count_ == 0) {
+  if (vamp_death_bindings_.empty()) {
     return;
   }
-  const std::span<const VampDeathBinding> bindings = vamp_death_bindings();
-  const auto found =
-      std::ranges::find(bindings, chalice, &VampDeathBinding::chalice);
-  if (found == bindings.end()) {
+  const VampDeathBinding* found =
+      util::FindPtr(vamp_death_bindings_, chalice, &VampDeathBinding::chalice);
+  if (found == nullptr) {
     return;
   }
   const VampDeathBinding binding = *found;
@@ -3566,7 +3562,7 @@ void Field::FreeVampDeathByChalice(const ObjectId chalice) {
 size_t Field::ReleaseVampDeathBindings(const FieldClock::time_point now) {
   const MobActionScope scope(*this, now);
   std::array<uint32_t, constants::kMaxVampDeathBindings> bound{};
-  const size_t count = vamp_death_binding_count_;
+  const size_t count = vamp_death_bindings_.size();
   for (size_t index = 0; index < count; ++index) {
     bound[index] = vamp_death_bindings_[index].character_id;
   }
@@ -3577,13 +3573,11 @@ size_t Field::ReleaseVampDeathBindings(const FieldClock::time_point now) {
 }
 
 void Field::UpdateVampDeathBindings(const FieldClock::time_point now) {
-  if (vamp_death_binding_count_ == 0) {
+  if (vamp_death_bindings_.empty()) {
     return;
   }
-  std::array<VampDeathBinding, constants::kMaxVampDeathBindings> snapshot{};
-  const size_t count = vamp_death_binding_count_;
-  std::ranges::copy(vamp_death_bindings(), snapshot.begin());
-  for (const VampDeathBinding& seen : std::span(snapshot).first(count)) {
+  const auto snapshot = vamp_death_bindings_;
+  for (const VampDeathBinding& seen : snapshot) {
     const VampDeathBinding* current = FindVampDeathBinding(seen.character_id);
     if (current == nullptr || current->chalice != seen.chalice) {
       continue;
@@ -3744,38 +3738,27 @@ void Field::QueueUserWarp(const uint32_t character_id,
                                       .inside = true});
     return;
   }
-  if (pending_warp_count_ == pending_warps_.size()) {
+  if (pending_warps_.TryPush(PendingFieldWarp{.character_id = character_id,
+                                              .target = target}) == nullptr) {
     util::LogWarn("[Field {}] warp of {} to {} dropped, {} already queued",
                   field_id(), character_id, target.field_id,
-                  pending_warps_.size());
-    return;
+                  constants::kMaxPendingFieldWarps);
   }
-  pending_warps_[pending_warp_count_++] =
-      PendingFieldWarp{.character_id = character_id, .target = target};
 }
 
 size_t Field::TakePendingWarps(
     const std::span<PendingFieldWarp, constants::kMaxPendingFieldWarps> out) {
-  const size_t count = pending_warp_count_;
-  std::copy_n(pending_warps_.begin(), count, out.begin());
-  pending_warp_count_ = 0;
-  return count;
+  return pending_warps_.Take(out);
 }
 
 size_t Field::TakePendingReactorScripts(
     const std::span<PendingReactorScript, kMaxPendingReactorScripts> out) {
-  const size_t count = pending_reactor_script_count_;
-  std::copy_n(pending_reactor_scripts_.begin(), count, out.begin());
-  pending_reactor_script_count_ = 0;
-  return count;
+  return pending_reactor_scripts_.Take(out);
 }
 
 size_t Field::TakePendingMobScripts(
     const std::span<PendingMobScript, kMaxPendingMobScripts> out) {
-  const size_t count = pending_mob_script_count_;
-  std::copy_n(pending_mob_scripts_.begin(), count, out.begin());
-  pending_mob_script_count_ = 0;
-  return count;
+  return pending_mob_scripts_.Take(out);
 }
 
 void Field::QueueMobScripts(const int32_t template_id,
@@ -3785,13 +3768,12 @@ void Field::QueueMobScripts(const int32_t template_id,
     return;
   }
   for (const uint32_t killer : killers) {
-    if (pending_mob_script_count_ == pending_mob_scripts_.size()) {
+    if (pending_mob_scripts_.TryPush(
+            {.character_id = killer, .template_id = template_id}) == nullptr) {
       util::LogWarn("[Field {}] Mob {} script dropped, the queue is full",
                     field_id(), template_id);
       return;
     }
-    pending_mob_scripts_[pending_mob_script_count_++] = {
-        .character_id = killer, .template_id = template_id};
   }
 }
 
@@ -3825,13 +3807,11 @@ void Field::RunFindItemChecks(const FieldClock::time_point now) {
     if (ReportReactorChange(*hit, pending.dropper_id) || !hit->destroyed) {
       continue;
     }
-    if (pending_reactor_script_count_ == pending_reactor_scripts_.size()) {
+    if (pending_reactor_scripts_.TryPush(
+            {.character_id = pending.dropper_id, .hit = *hit}) == nullptr) {
       util::LogWarn("[Field {}] Reactor {} script dropped, the queue is full",
                     field_id(), hit->template_id);
-      continue;
     }
-    pending_reactor_scripts_[pending_reactor_script_count_++] = {
-        .character_id = pending.dropper_id, .hit = *hit};
   }
 }
 
@@ -4037,19 +4017,18 @@ void Field::KillUserByMobSkill(user::User& user) {
 }
 
 void Field::UpdateOnekillDeadlines(const FieldClock::time_point now) {
-  std::array<uint32_t, kMaxOnekillDeathsPerTick> due{};
-  size_t due_count = 0;
+  util::FixedVector<uint32_t, kMaxOnekillDeathsPerTick> due;
   for (const user::User* user : user_pool_.users()) {
-    if (due_count == due.size()) {
+    if (due.full()) {
       break;
     }
     if (const std::optional<user::PendingOnekill>& pending =
             user->pending_onekill();
         pending.has_value() && now > pending->deadline) {
-      due[due_count++] = user->character_id();
+      due.TryPush(user->character_id());
     }
   }
-  for (const uint32_t character_id : std::span(due).first(due_count)) {
+  for (const uint32_t character_id : due) {
     user::User* user = user_pool_.Find(character_id);
     if (user == nullptr || !user->pending_onekill().has_value()) {
       continue;
@@ -4067,18 +4046,17 @@ void Field::UpdateOnekillDeadlines(const FieldClock::time_point now) {
 }
 
 void Field::UpdateVenomSnakes(const FieldClock::time_point now) {
-  std::array<uint32_t, kMaxVenomSnakeCarriersPerTick> carriers{};
-  size_t carrier_count = 0;
+  util::FixedVector<uint32_t, kMaxVenomSnakeCarriersPerTick> carriers;
   for (const user::User* user : user_pool_.users()) {
-    if (carrier_count == carriers.size()) {
+    if (carriers.full()) {
       break;
     }
     if (const std::optional<user::VenomSnakeState>& venom = user->venom_snake();
         venom.has_value() && now < venom->expire && now >= venom->next_tick) {
-      carriers[carrier_count++] = user->character_id();
+      carriers.TryPush(user->character_id());
     }
   }
-  for (const uint32_t carrier_id : std::span(carriers).first(carrier_count)) {
+  for (const uint32_t carrier_id : carriers) {
     TickVenomSnake(carrier_id, now);
   }
 }
@@ -4174,52 +4152,36 @@ void Field::QueueMobScreenDamage(const mob::Mob& caster,
       data != nullptr && data->screen_duration_ms > 0
           ? data->screen_duration_ms
           : std::max(caster.mob_template().skill_action_duration(action), 0);
-  if (pending_mob_screen_damage_count_ == pending_mob_screen_damages_.size()) {
+  if (pending_mob_screen_damages_.TryPush(PendingMobScreenDamage{
+          .caster_id = caster.object_id(),
+          .skill = cast.slot.skill,
+          .level = cast.slot.level,
+          .due = now + std::chrono::milliseconds(wind_up_ms)}) == nullptr) {
     util::LogWarn(
         "[Field {}] mob {} screen damage {} level {} dropped: {} waves pending",
         field_id(), caster.object_id(), cast.slot.skill, cast.slot.level,
         kMaxPendingMobScreenDamages);
-    return;
   }
-  pending_mob_screen_damages_[pending_mob_screen_damage_count_++] =
-      PendingMobScreenDamage{
-          .caster_id = caster.object_id(),
-          .skill = cast.slot.skill,
-          .level = cast.slot.level,
-          .due = now + std::chrono::milliseconds(wind_up_ms)};
 }
 
 void Field::UpdatePendingMobScreenDamages(const FieldClock::time_point now) {
-  if (pending_mob_screen_damage_count_ == 0) {
+  if (pending_mob_screen_damages_.empty()) {
     return;
   }
-  std::array<PendingMobScreenDamage, kMaxPendingMobScreenDamages> due{};
-  size_t due_count = 0;
-  size_t kept = 0;
-  for (const PendingMobScreenDamage& pending :
-       std::span(pending_mob_screen_damages_)
-           .first(pending_mob_screen_damage_count_)) {
-    if (pending.due <= now) {
-      due[due_count++] = pending;
-    } else {
-      pending_mob_screen_damages_[kept++] = pending;
-    }
-  }
-  pending_mob_screen_damage_count_ = kept;
-  for (const PendingMobScreenDamage& pending :
-       std::span(due).first(due_count)) {
+  const auto due = pending_mob_screen_damages_.TakeIf(
+      [now](const PendingMobScreenDamage& pending) {
+        return pending.due <= now;
+      });
+  for (const PendingMobScreenDamage& pending : due) {
     ApplyMobScreenDamage(pending, now);
   }
 }
 
 void Field::ForgetMobScreenDamages(const ObjectId caster_id) {
-  const auto forgotten = std::ranges::remove_if(
-      std::span(pending_mob_screen_damages_)
-          .first(pending_mob_screen_damage_count_),
+  pending_mob_screen_damages_.EraseIf(
       [caster_id](const PendingMobScreenDamage& pending) {
         return pending.caster_id == caster_id;
       });
-  pending_mob_screen_damage_count_ -= forgotten.size();
 }
 
 void Field::ApplyMobScreenDamage(const PendingMobScreenDamage& pending,
@@ -4252,13 +4214,8 @@ void Field::ApplyMobScreenDamage(const PendingMobScreenDamage& pending,
 }
 
 void Field::FlushMobScreenDamages(const FieldClock::time_point now) {
-  std::array<PendingMobScreenDamage, kMaxPendingMobScreenDamages> flushed{};
-  const size_t flushed_count = pending_mob_screen_damage_count_;
-  std::ranges::copy(std::span(pending_mob_screen_damages_).first(flushed_count),
-                    flushed.begin());
-  pending_mob_screen_damage_count_ = 0;
-  for (const PendingMobScreenDamage& pending :
-       std::span(flushed).first(flushed_count)) {
+  const auto flushed = pending_mob_screen_damages_.Take();
+  for (const PendingMobScreenDamage& pending : flushed) {
     ApplyMobScreenDamage(pending, now);
   }
 }
@@ -4431,51 +4388,37 @@ void Field::OnMobAreaAttackDisease(const user::User& user,
         field_id(), report.mob_id, report.attack_index, report.x, report.y);
     return;
   }
-  if (pending_mob_area_attack_count_ == pending_mob_area_attacks_.size()) {
+  if (pending_mob_area_attacks_.full()) {
     NoteMobAreaAttackRefusal(report.mob_id, "the pending queue is full");
     return;
   }
-  pending_mob_area_attacks_[pending_mob_area_attack_count_++] =
-      PendingMobAreaAttack{
-          .mob_id = report.mob_id,
-          .skill = attack.disease,
-          .level = attack.level,
-          .at = FieldPoint{.x = report.x, .y = report.y},
-          .facing_left =
-              MobAreaFacesLeft(mob->mob_template(), mob->facing_left()),
-          .due = now + std::chrono::milliseconds(report.delay_ms)};
+  pending_mob_area_attacks_.TryPush(PendingMobAreaAttack{
+      .mob_id = report.mob_id,
+      .skill = attack.disease,
+      .level = attack.level,
+      .at = FieldPoint{.x = report.x, .y = report.y},
+      .facing_left = MobAreaFacesLeft(mob->mob_template(), mob->facing_left()),
+      .due = now + std::chrono::milliseconds(report.delay_ms)});
 }
 
 void Field::UpdatePendingMobAreaAttacks(const FieldClock::time_point now) {
-  if (pending_mob_area_attack_count_ == 0) {
+  if (pending_mob_area_attacks_.empty()) {
     return;
   }
-  std::array<PendingMobAreaAttack, constants::kMaxPendingMobAreaAttacks> due{};
-  size_t due_count = 0;
-  size_t kept = 0;
-  for (const PendingMobAreaAttack& pending :
-       std::span(pending_mob_area_attacks_)
-           .first(pending_mob_area_attack_count_)) {
-    if (pending.due <= now) {
-      due[due_count++] = pending;
-    } else {
-      pending_mob_area_attacks_[kept++] = pending;
-    }
-  }
-  pending_mob_area_attack_count_ = kept;
-  for (const PendingMobAreaAttack& pending : std::span(due).first(due_count)) {
+  const auto due = pending_mob_area_attacks_.TakeIf(
+      [now](const PendingMobAreaAttack& pending) {
+        return pending.due <= now;
+      });
+  for (const PendingMobAreaAttack& pending : due) {
     CreateReportedMobArea(pending, now);
   }
 }
 
 void Field::ForgetMobAreaAttacks(const ObjectId mob_id) {
-  const auto forgotten =
-      std::ranges::remove_if(std::span(pending_mob_area_attacks_)
-                                 .first(pending_mob_area_attack_count_),
-                             [mob_id](const PendingMobAreaAttack& pending) {
-                               return pending.mob_id == mob_id;
-                             });
-  pending_mob_area_attack_count_ -= forgotten.size();
+  pending_mob_area_attacks_.EraseIf(
+      [mob_id](const PendingMobAreaAttack& pending) {
+        return pending.mob_id == mob_id;
+      });
 }
 
 void Field::CreateReportedMobArea(const PendingMobAreaAttack& pending,
@@ -7393,14 +7336,11 @@ mob::Escort* Field::FindMutableEscort(const ObjectId mob_id) {
 }
 
 Field::FieldEscort* Field::FindFieldEscort(const ObjectId mob_id) {
-  const std::span<FieldEscort> escorts =
-      std::span(escorts_).first(escort_count_);
-  const auto found = std::ranges::find(escorts, mob_id, &FieldEscort::mob_id);
-  return found != escorts.end() ? &*found : nullptr;
+  return util::FindPtr(escorts_, mob_id, &FieldEscort::mob_id);
 }
 
 std::optional<ObjectId> Field::FirstEscortMob() const {
-  for (const FieldEscort& escort : std::span(escorts_).first(escort_count_)) {
+  for (const FieldEscort& escort : escorts_) {
     if (FindEscort(escort.mob_id) != nullptr) {
       return escort.mob_id;
     }
@@ -7429,17 +7369,17 @@ size_t Field::StartEscort(const ObjectId mob_id, const mob::EscortStart& start,
     return 0;
   }
   FieldEscort* entry = FindFieldEscort(mob_id);
-  if (entry == nullptr && escort_count_ == escorts_.size()) {
+  if (entry == nullptr && escorts_.full()) {
     UpdateEscorts(now);
   }
-  if (entry == nullptr && escort_count_ == escorts_.size()) {
+  if (entry == nullptr && escorts_.full()) {
     util::LogWarn("[Escort] Field {} walks {} escorts, mob {} refused",
-                  field_id(), escort_count_, mob_id);
+                  field_id(), escorts_.size(), mob_id);
     return 0;
   }
   if (entry == nullptr) {
-    entry = &escorts_[escort_count_++];
-    *entry = FieldEscort{.mob_id = mob_id, .weather_shown = false};
+    entry =
+        escorts_.TryPush(FieldEscort{.mob_id = mob_id, .weather_shown = false});
   } else {
     ClearEscortWeather(*entry);
   }
@@ -7694,17 +7634,15 @@ void Field::ClearEscortWeather(FieldEscort& escort) {
 }
 
 void Field::UpdateEscorts(const FieldClock::time_point now) {
-  size_t kept = 0;
-  for (FieldEscort& entry : std::span(escorts_).first(escort_count_)) {
-    if (FindEscort(entry.mob_id) == nullptr) {
-      ClearEscortWeather(entry);
-      continue;
+  escorts_.EraseIf([this](FieldEscort& entry) {
+    if (FindEscort(entry.mob_id) != nullptr) {
+      return false;
     }
-    escorts_[kept++] = entry;
-  }
-  escort_count_ = kept;
-  for (size_t index = 0; index < escort_count_; ++index) {
-    const ObjectId mob_id = escorts_[index].mob_id;
+    ClearEscortWeather(entry);
+    return true;
+  });
+  for (const FieldEscort& entry : escorts_) {
+    const ObjectId mob_id = entry.mob_id;
     const mob::Escort* escort = FindEscort(mob_id);
     if (escort == nullptr ||
         escort->progress.phase() != mob::EscortPhase::kStopped) {
@@ -7721,7 +7659,7 @@ void Field::UpdateEscorts(const FieldClock::time_point now) {
 
 void Field::RefreshEscortDeadline() {
   next_escort_deadline_ = FieldClock::time_point::max();
-  for (const FieldEscort& entry : std::span(escorts_).first(escort_count_)) {
+  for (const FieldEscort& entry : escorts_) {
     const mob::Escort* escort = FindEscort(entry.mob_id);
     next_escort_deadline_ =
         std::min(next_escort_deadline_, escort != nullptr

@@ -54,6 +54,14 @@ class UserPool {
   [[nodiscard]] user::User* Find(uint32_t character_id) const;
   [[nodiscard]] std::span<user::User* const> users() const { return users_; }
   [[nodiscard]] bool empty() const { return users_.empty(); }
+  [[nodiscard]] user::User* FirstOther(const user::User& except) const {
+    for (user::User* user : users_) {
+      if (user != &except) {
+        return user;
+      }
+    }
+    return nullptr;
+  }
 
   void Broadcast(const net::OutPacket& packet,
                  const user::User* except = nullptr) const;

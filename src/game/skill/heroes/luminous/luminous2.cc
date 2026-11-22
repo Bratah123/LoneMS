@@ -66,15 +66,15 @@ LONEMS_ATTACK_HANDLER(SkillId::kLuminous2BlindingPillar) {
       .value = kSkillMobStatusActive,
       .reason = request.skill_id,
       .expire = now + std::chrono::seconds(skill.time())};
-  for (const combat::AttackTargetResult& target : result.target_list()) {
-    const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
-    if (target.killed || mob == nullptr || mob->dead() || mob->IsBossMob() ||
-        !RollSkillProp(*field, skill.prop())) {
-      continue;
-    }
-    std::ignore =
-        field->SetMobTemporaryStat(target.mob_id, std::span(&stun, 1), now);
-  }
+  ForEachLiveHitMob(
+      *field, result, HitDamage::kAny,
+      [&](const combat::AttackTargetResult& target, const mob::Mob& mob) {
+        if (mob.IsBossMob() || !RollSkillProp(*field, skill.prop())) {
+          return;
+        }
+        std::ignore =
+            field->SetMobTemporaryStat(target.mob_id, std::span(&stun, 1), now);
+      });
 }
 
 }  // namespace lonems::game::skill

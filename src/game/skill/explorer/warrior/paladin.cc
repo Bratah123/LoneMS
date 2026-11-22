@@ -94,21 +94,13 @@ LONEMS_SKILL_HANDLER(SkillId::kPaladinEpicAdventure) {
 
 LONEMS_SKILL_HANDLER(SkillId::kPaladinHeroWill) { CureMobDiseases(user); }
 
-LONEMS_SKILL_HANDLER(SkillId::kPaladinElementalForce) {
-  const stat::TemporaryStatEntry force =
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieDamR,
-                             skill.GetLevelData(level).indie_dam_r(), skill,
-                             level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&force, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kPaladinElementalForce,
+                  {CharacterTemporaryStat::kIndieDamR,
+                   wz::SkillField::kIndieDamR})
 
 // SetDamaged 0x150AB24 sends no CP 111 while NotDamaged n is set
-LONEMS_SKILL_HANDLER(SkillId::kPaladinSacrosanctity) {
-  const stat::TemporaryStatEntry sacrosanct = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kNotDamaged, kNotDamagedActive, skill, level,
-      stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&sacrosanct, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kPaladinSacrosanctity,
+                  {CharacterTemporaryStat::kNotDamaged, kNotDamagedActive})
 
 // The nearest dead member stands up, both are invincible for time
 LONEMS_SKILL_HANDLER(SkillId::kPaladinGuardian) {
@@ -169,7 +161,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kPaladinSmiteShield) {
   const field::FieldClock::time_point now = field::FieldClock::now();
   const mob::MobTemporaryStatEntry stun{
       .stat = mob::MobStatFlag::kStun,
-      .value = kMobStatusActive,
+      .value = kSkillMobStatusActive,
       .reason = request.skill_id,
       .expire = now + std::chrono::seconds(skill.time())};
   for (const combat::AttackTargetResult& target : result.target_list()) {

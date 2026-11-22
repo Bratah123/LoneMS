@@ -256,32 +256,24 @@ void IssueStormBringerAtoms(user::User& user, const wz::SkillEntry& skill,
   }
   const field::Field* field = user.field();
   const int32_t prop = skill.GetLevelData(level).prop();
-  for (const combat::AttackTargetResult& target :
-       attack.result->target_list()) {
-    const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
-    if (target.killed || target.damage <= 0 || mob == nullptr || mob->dead() ||
-        !RollSkillProp(*field, prop)) {
-      continue;
-    }
-    user.IssueForceAtom(skill.skill_id(), combat::ForceAtomType::kStormBringer,
-                        target.mob_id, MakeStormBringerAtom(*field->rng()),
-                        std::chrono::steady_clock::now());
-  }
+  ForEachLiveHitMob(
+      *field, *attack.result, HitDamage::kDamaged,
+      [&](const combat::AttackTargetResult& target, const mob::Mob&) {
+        if (!RollSkillProp(*field, prop)) {
+          return;
+        }
+        user.IssueForceAtom(skill.skill_id(),
+                            combat::ForceAtomType::kStormBringer, target.mob_id,
+                            MakeStormBringerAtom(*field->rng()),
+                            std::chrono::steady_clock::now());
+      });
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kWindBreakerStormElemental) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kCygnusElementSkill,
-                             constants::kCygnusElementActive, skill, level,
-                             now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieDamR,
-                             data.indie_dam_r(), skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kWindBreakerStormElemental,
+                  {CharacterTemporaryStat::kCygnusElementSkill,
+                   constants::kCygnusElementActive},
+                  {CharacterTemporaryStat::kIndieDamR,
+                   wz::SkillField::kIndieDamR})
 
 LONEMS_SKILL_EVENT(SkillId::kWindBreaker2TriflingWindI22,
                    SkillEvent::kAttackResolved) {

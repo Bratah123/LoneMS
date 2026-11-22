@@ -13,6 +13,7 @@
 #include "game/combat/calc_damage/damage_branch.h"
 #include "game/job/job.h"
 #include "game/mob/mob_stat_flag.h"
+#include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "util/numeric.h"
@@ -90,11 +91,6 @@ constexpr int32_t kLifeTidalHpMode = 3;
 // PDamageForSvM 0xD2BBEC: Unknown55's n is divided by dbl_1B0AFB0
 constexpr double kUnknown55Divisor = -100.0;
 
-bool IsSkillIn(const int32_t skill_id, const auto& skills) {
-  return std::ranges::any_of(
-      skills, [&](const SkillId id) { return IsSkill(skill_id, id); });
-}
-
 int32_t MobStatusValue(const CalcDamageMob& mob, const MobStatFlag stat) {
   const CalcDamageMobStatus* status = mob.FindStatus(stat);
   return status != nullptr ? status->value : 0;
@@ -128,12 +124,13 @@ std::optional<int32_t> RunSummonedPrefix(const CalcDamageRandoms& randoms,
       GetHitRate(user.total_acc, std::clamp(mob.eva, 0, kMaxMobEva),
                  GetModifiedLevel(user), mob.level, kSummonedHitPsdAr,
                  kSummonedHitTemporaryAr);
-  if (static_cast<double>(hit) < GetRand(randoms[0], kPercent, 0.0) ||
+  if (static_cast<double>(hit) <
+          GetRand(randoms[0], util::kPercentDouble, 0.0) ||
       MobStatusValue(mob, MobStatFlag::kInvincible) != 0) {
     return 0;
   }
-  const auto roll =
-      static_cast<int32_t>(randoms[1] % static_cast<uint32_t>(kPercentRate));
+  const auto roll = static_cast<int32_t>(
+      randoms[1] % static_cast<uint32_t>(util::kPercent32));
   const bool ignore_all =
       Temporary(user, CharacterTemporaryStat::kIgnoreAllImmune) != 0;
   bool immune = false;
@@ -197,7 +194,7 @@ double ApplySummonedMobZone(const CalcDamageUser& user,
       extra.in_mob_zone_state;
   return static_cast<double>(zone_in ? extra.mob.mob_zone_in_rate
                                      : extra.mob.mob_zone_out_rate) *
-         damage / kPercent;
+         damage / util::kPercentDouble;
 }
 
 // get_mechanic_mastery 0xCDE970: Robot Mastery's x while it is learned
@@ -231,13 +228,13 @@ double ApplyBuckShot(const CalcDamageUser& user, const CalcDamageSkill& skill,
       !IsSkill(skill.skill_id, SkillId::kCannonShooter4RollingRainbow)) {
     return damage;
   }
-  double rate = kPercent;
+  double rate = util::kPercentDouble;
   if (const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(
           TemporaryReason(user, CharacterTemporaryStat::kBuckShot))) {
     rate =
         static_cast<double>(DamageBranchContext::LevelData(entry, level).y());
   }
-  return rate / kPercent * damage;
+  return rate / util::kPercentDouble * damage;
 }
 
 }  // namespace
@@ -254,12 +251,12 @@ bool IsMagicSummonedAttack(const int32_t skill_id, const int32_t ai_type,
   if (ai_type != kOwnAttackAiType) {
     return false;
   }
-  return IsSkillIn(skill_id, kMagicSummonedAttackSkills) ||
+  return skill::IsSkillIn(kMagicSummonedAttackSkills, skill_id) ||
          IsSoulMpSummonSkill(skill_id) || IsBMageSummonedDeathSkill(skill_id);
 }
 
 bool IsBMageSummonedDeathSkill(const int32_t skill_id) {
-  return IsSkillIn(skill_id, kBMageSummonedDeathSkills);
+  return skill::IsSkillIn(kBMageSummonedDeathSkills, skill_id);
 }
 
 int32_t GetSummonedMasteryAttackType(const int32_t skill_id,
@@ -380,7 +377,7 @@ std::optional<int32_t> GetSummonedDirectLine(const int32_t skill_id,
 }
 
 bool IsSelfDestructSummonedSkill(const int32_t skill_id) {
-  return IsSkillIn(skill_id, kSelfDestructSummonedSkills);
+  return skill::IsSkillIn(kSelfDestructSummonedSkills, skill_id);
 }
 
 bool IsEarlyDieAttackSummonedSkill(const int32_t skill_id) {
@@ -389,7 +386,7 @@ bool IsEarlyDieAttackSummonedSkill(const int32_t skill_id) {
 }
 
 bool IsFlameElementalSummonedSkill(const int32_t skill_id) {
-  return IsSkillIn(skill_id, kFlameElementalSkills);
+  return skill::IsSkillIn(kFlameElementalSkills, skill_id);
 }
 
 int32_t ApplySummonedMobRules(const wz::MobTemplate& mob,
@@ -429,22 +426,23 @@ int32_t PDamageForSvM(const CalcDamageRandoms& randoms,
     damage = static_cast<double>(
         CalcDamageByWT(weapon_type, user, user.total_pad, 0, skill.skill_id));
   }
-  damage = damage * static_cast<double>(summoned.damage_rate) / kPercent;
+  damage =
+      damage * static_cast<double>(summoned.damage_rate) / util::kPercentDouble;
   damage = AdjustRandomDamage(damage, randoms[2],
                               GetMasteryConstByWT(weapon_type), attack.mastery);
   const int32_t level_damage = util::MulWrapped(
       util::MulWrapped(kLevelDamageScale, user.psd.lv2pdam_x), user.level);
-  damage = static_cast<double>(level_damage) / kPercent + damage +
-           static_cast<double>(user.psd.pdam_r) * damage / kPercent;
+  damage = static_cast<double>(level_damage) / util::kPercentDouble + damage +
+           static_cast<double>(user.psd.pdam_r) * damage / util::kPercentDouble;
   const int32_t rate = GetSummonedDamageRate(user, skill, mob, attack, false);
-  damage = damage + static_cast<double>(rate) * damage / kPercent;
+  damage = damage + static_cast<double>(rate) * damage / util::kPercentDouble;
   damage = ApplySummonedElement(damage, user, skill, mob, 1.0);
   damage = ApplyGuidedBullet(user, extra, mob.mob_id, damage);
   const int32_t robot =
       util::AddWrapped(util::AddWrapped(GetRobotMasteryRate(user),
                                         GetSpiritLinkSummonRate(user)),
-                       kPercentRate);
-  damage = static_cast<double>(robot) * damage / kPercent;
+                       util::kPercent32);
+  damage = static_cast<double>(robot) * damage / util::kPercentDouble;
   if (IsSkill(skill.skill_id, SkillId::kCannonShooter4MonkeyMilitia) ||
       IsSkill(skill.skill_id, SkillId::kUnknownCannonShooter4Skill11)) {
     damage = damage / static_cast<double>(std::max(summoned.lines, 1));
@@ -482,26 +480,28 @@ int32_t MDamageForSvM(const CalcDamageRandoms& randoms,
                       ? static_cast<double>(base_damage)
                       : static_cast<double>(CalcDamageByWT(
                             weapon_type, user, 0, total_mad, skill.skill_id));
-  damage = damage * static_cast<double>(summoned.damage_rate) / kPercent;
-  damage = static_cast<double>(GetAmplification(user)) * damage / kPercent;
+  damage =
+      damage * static_cast<double>(summoned.damage_rate) / util::kPercentDouble;
+  damage = static_cast<double>(GetAmplification(user)) * damage /
+           util::kPercentDouble;
   damage =
       AdjustRandomDamage(damage, randoms[2], GetMasteryConstByWT(weapon_type),
                          GetMagicMastery(user, weapon_type));
   const int32_t level_damage = util::MulWrapped(
       util::MulWrapped(kLevelDamageScale, user.psd.lv2mdam_x), user.level);
-  damage = static_cast<double>(level_damage) / kPercent + damage +
-           static_cast<double>(user.psd.mdam_r) * damage / kPercent;
+  damage = static_cast<double>(level_damage) / util::kPercentDouble + damage +
+           static_cast<double>(user.psd.mdam_r) * damage / util::kPercentDouble;
   const int32_t rate = GetSummonedDamageRate(user, skill, mob, attack, true);
-  damage = damage + static_cast<double>(rate) * damage / kPercent;
+  damage = damage + static_cast<double>(rate) * damage / util::kPercentDouble;
   damage = ApplySummonedElement(
       damage, user, skill, mob,
       1.0 - static_cast<double>(
                 Temporary(user, CharacterTemporaryStat::kElementalReset)) /
-                kPercent);
+                util::kPercentDouble);
   damage = ApplyGuidedBullet(user, extra, mob.mob_id, damage);
   damage = static_cast<double>(
-               util::AddWrapped(GetRobotMasteryRate(user), kPercentRate)) *
-           damage / kPercent;
+               util::AddWrapped(GetRobotMasteryRate(user), util::kPercent32)) *
+           damage / util::kPercentDouble;
   damage = AddStatToDamage(user, damage);
   damage = ApplyElementalDrain(user, damage);
   damage = ApplyStanceLink(user, damage);

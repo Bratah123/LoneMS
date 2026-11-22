@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "game/cash_shop/cash_shop.h"
+#include "util/load_error.h"
 
 namespace lonems::game::cash_shop {
 
@@ -20,14 +21,7 @@ inline constexpr std::string_view kHomeFileName = "home.toml";
 // One file per top tab of the window
 inline constexpr std::string_view kTabsDirName = "tabs";
 
-struct CashShopLoadError {
-  std::string path;
-  int32_t line = 0;
-  std::string key;
-  std::string message;
-
-  [[nodiscard]] std::string ToString() const;
-};
+using CashShopLoadError = util::LoadError;
 
 struct CashShopLoadResult {
   std::shared_ptr<const CashShopInfo> info;

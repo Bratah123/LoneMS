@@ -18,6 +18,7 @@
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
 #include "net/packets/field/field_packet.h"
+#include "util/fixed_vector.h"
 #include "wz/field_info.h"
 #include "wz/mob_info.h"
 
@@ -38,13 +39,12 @@ constexpr std::string_view kZakumArmCountParam = "armCount";
 
 [[nodiscard]] std::optional<int32_t> ZakumTemplateParam(
     const EncounterContext& context, const std::string_view key) {
-  const std::optional<int64_t> value = context.Param(key);
-  if (!value || *value <= 0 || *value > std::numeric_limits<int32_t>::max() ||
-      wz::MobInfo::Get().GetMobTemplate(static_cast<int32_t>(*value)) ==
-          nullptr) {
+  const std::optional<int32_t> value =
+      FindInt32Param(context, key, 1, std::numeric_limits<int32_t>::max());
+  if (!value || wz::MobInfo::Get().GetMobTemplate(*value) == nullptr) {
     return std::nullopt;
   }
-  return static_cast<int32_t>(*value);
+  return value;
 }
 
 [[nodiscard]] const wz::FieldReactor* FindZakumAltarReactor(
@@ -77,7 +77,7 @@ class ZakumEncounter final : public Encounter {
     summoned_ = true;
     context.SpawnMob(kZakumAltar, first_body_, summon_x_, summon_y_,
                      mob::kZakumBodyAppear);
-    for (const int32_t arm : arms()) {
+    for (const int32_t arm : arms_) {
       context.SpawnMob(kZakumAltar, arm, summon_x_, summon_y_,
                        mob::MobAppearType::kRegen);
     }
@@ -90,28 +90,24 @@ class ZakumEncounter final : public Encounter {
     if (!ready_) {
       return;
     }
-    if (std::ranges::contains(arms(), mob.template_id())) {
+    if (arms_.Contains(mob.template_id())) {
       OnArmDie(context, mob, field_id);
       return;
     }
     if (mob.template_id() != last_body_) {
       return;
     }
-    std::array<EncounterLeftover, mob::kZakumArmCount> leftovers{};
-    for (size_t index = 0; index < arm_count_; ++index) {
-      leftovers[index] = EncounterLeftover{.field_id = field_id,
-                                           .template_id = arms_[index],
-                                           .leave = mob::MobLeaveType::kRemove};
+    util::FixedVector<EncounterLeftover, mob::kZakumArmCount> leftovers;
+    for (const int32_t arm : arms_) {
+      leftovers.TryPush(EncounterLeftover{.field_id = field_id,
+                                          .template_id = arm,
+                                          .leave = mob::MobLeaveType::kRemove});
     }
     const std::array clocks{field_id};
-    Clear(context, std::span(leftovers).first(arm_count_), clocks);
+    Clear(context, leftovers.span(), clocks);
   }
 
  private:
-  [[nodiscard]] std::span<const int32_t> arms() const {
-    return std::span(arms_).first(arm_count_);
-  }
-
   [[nodiscard]] bool ReadParams(EncounterContext& context) {
     const std::optional<int32_t> first_body =
         ZakumTemplateParam(context, kZakumFirstBodyParam);
@@ -141,14 +137,13 @@ class ZakumEncounter final : public Encounter {
     }
     summon_x_ = altar_reactor->x;
     summon_y_ = altar_reactor->y;
-    arm_count_ = static_cast<size_t>(*arm_count);
-    for (size_t index = 0; index < arm_count_; ++index) {
-      const int32_t arm = *first_arm + static_cast<int32_t>(index);
+    for (int64_t offset = 0; offset < *arm_count; ++offset) {
+      const int32_t arm = *first_arm + static_cast<int32_t>(offset);
       if (wz::MobInfo::Get().GetMobTemplate(arm) == nullptr) {
         FailStart(context, std::format("Mob.wz lacks arm {}", arm));
         return false;
       }
-      arms_[index] = arm;
+      arms_.TryPush(arm);
     }
     first_body_ = *first_body;
     last_body_ = *last_body;
@@ -159,7 +154,7 @@ class ZakumEncounter final : public Encounter {
   void OnArmDie(EncounterContext& context, const mob::Mob& arm,
                 const int32_t field_id) const {
     const size_t dying_arm_still_counted = arm.dead() ? 0 : 1;
-    if (context.CountMobs(field_id, arms()) > dying_arm_still_counted) {
+    if (context.CountMobs(field_id, arms_.span()) > dying_arm_still_counted) {
       return;
     }
     std::array<ObjectId, kMaxSuspendedZakumBodies> bodies{};
@@ -175,8 +170,7 @@ class ZakumEncounter final : public Encounter {
   int32_t summon_x_ = 0;
   int32_t summon_y_ = 0;
   int32_t last_body_ = 0;
-  std::array<int32_t, mob::kZakumArmCount> arms_{};
-  size_t arm_count_ = 0;
+  util::FixedVector<int32_t, mob::kZakumArmCount> arms_;
 };
 
 }  // namespace

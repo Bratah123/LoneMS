@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <stdexcept>
 
+#include "util/find.h"
 #include "util/log.h"
 #include "util/numeric.h"
 #include "wz/game_data.h"
@@ -104,7 +105,7 @@ CoreInfo CoreInfo::Load(const WzPackage& item_wz) {
 const CoreInfo& CoreInfo::Get() { return GameData::Get().core_info(); }
 
 const CoreSpec* CoreInfo::Find(const int32_t core_id) const {
-  return FindSorted(cores_, core_id, &CoreSpec::core_id);
+  return util::FindSorted(cores_, core_id, &CoreSpec::core_id);
 }
 
 }  // namespace lonems::wz

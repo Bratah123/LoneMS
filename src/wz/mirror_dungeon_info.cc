@@ -1,7 +1,6 @@
 #include "wz/mirror_dungeon_info.h"
 
 #include <algorithm>
-#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -9,12 +8,13 @@
 #include <span>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <tuple>
 #include <utility>
 #include <vector>
 
+#include "util/find.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "wz/game_data.h"
 #include "wz/wz_package.h"
 
@@ -27,16 +27,6 @@ constexpr std::string_view kHiddenMapKeyPrefix = "map";
 constexpr char kQuestStartedSuffix = 's';
 constexpr char kQuestCompletedSuffix = 'e';
 constexpr size_t kMaxMirrorDungeonUnits = 16;
-
-std::optional<int32_t> ParseInt(const std::string_view text) {
-  int32_t value = 0;
-  const auto [end, error] =
-      std::from_chars(text.data(), text.data() + text.size(), value);
-  if (error != std::errc{} || end != text.data() + text.size()) {
-    return std::nullopt;
-  }
-  return value;
-}
 
 // "40901s": the quest id and whether it must be started or completed
 void ReadQuestDemand(const std::string_view text, MirrorDungeon& dungeon) {
@@ -51,7 +41,7 @@ void ReadQuestDemand(const std::string_view text, MirrorDungeon& dungeon) {
     demand = MirrorDungeonQuestDemand::kCompleted;
     digits.remove_suffix(1);
   }
-  const std::optional<int32_t> quest_id = ParseInt(digits);
+  const std::optional<int32_t> quest_id = util::ParseInt32(digits);
   if (!quest_id || *quest_id <= 0 ||
       std::cmp_greater(*quest_id, std::numeric_limits<uint16_t>::max())) {
     util::LogWarn("[Wz] mirrorDungeonEnter {}: quest '{}' is not a quest id",
@@ -70,7 +60,8 @@ int32_t ReadLevelMax(const std::string_view text) {
   }
   const size_t before = text.find_last_not_of("0123456789", last_digit);
   const size_t first = before == std::string_view::npos ? 0 : before + 1;
-  return ParseInt(text.substr(first, last_digit + 1 - first)).value_or(0);
+  return util::ParseInt32(text.substr(first, last_digit + 1 - first))
+      .value_or(0);
 }
 
 struct PendingDungeon {
@@ -83,7 +74,7 @@ void ReadUnits(const WzProperty stages, std::vector<MirrorDungeonUnit>& units,
                PendingDungeon& pending) {
   std::vector<std::pair<int32_t, MirrorDungeonUnit>> numbered;
   for (const WzProperty stage : stages) {
-    const std::optional<int32_t> index = ParseInt(stage.name());
+    const std::optional<int32_t> index = util::ParseInt32(stage.name());
     if (!index) {
       continue;
     }
@@ -116,7 +107,7 @@ MirrorDungeonInfo MirrorDungeonInfo::Load(const WzPackage& etc_wz,
   const WzProperty strings = string_wz.root()["mirrorDungeon.img"];
   std::vector<PendingDungeon> pending;
   for (const WzProperty town : etc_wz.root()["mirrorDungeonEnter.img"]) {
-    const std::optional<int32_t> town_field_id = ParseInt(town.name());
+    const std::optional<int32_t> town_field_id = util::ParseInt32(town.name());
     if (!town_field_id) {
       continue;
     }
@@ -149,8 +140,8 @@ MirrorDungeonInfo MirrorDungeonInfo::Load(const WzPackage& etc_wz,
         ReadUnits(stages, info.units_, next);
       } else if (dungeon.key.starts_with(kHiddenMapKeyPrefix)) {
         dungeon.hidden_field_id =
-            ParseInt(std::string_view(dungeon.key)
-                         .substr(kHiddenMapKeyPrefix.size()))
+            util::ParseInt32(std::string_view(dungeon.key)
+                                 .substr(kHiddenMapKeyPrefix.size()))
                 .value_or(0);
       }
       if (next.unit_count == 0 && dungeon.hidden_field_id == 0) {
@@ -194,8 +185,7 @@ const MirrorDungeonInfo& MirrorDungeonInfo::Get() {
 }
 
 const MirrorDungeon* MirrorDungeonInfo::Find(const std::string_view key) const {
-  const auto found = std::ranges::find(dungeons_, key, &MirrorDungeon::key);
-  return found != dungeons_.end() ? &*found : nullptr;
+  return util::FindPtr(dungeons_, key, &MirrorDungeon::key);
 }
 
 std::span<const MirrorDungeon> MirrorDungeonInfo::TownDungeons(

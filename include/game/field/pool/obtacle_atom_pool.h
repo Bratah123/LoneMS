@@ -51,6 +51,6 @@ class ObtacleAtomPool {
   uint32_t last_key_ = 0;
 };
 
-}
+}  // namespace lonems::game::field
 
 #endif

@@ -116,9 +116,9 @@ int64_t WeaponDefaultAttack(const user::User& user) {
 // No client code triggers 80000299-80000303, so a server event does here
 void CastTriggeredRing(user::User& user, const wz::SkillEntry& skill,
                        const int32_t level,
-                       const std::span<const RingStat> stats) {
+                       const std::span<const SkillStat> rows) {
   if (user.TakeSkillCooltime(skill, level, std::chrono::steady_clock::now())) {
-    SetRingStats(user, skill, level, stats);
+    SetSkillStats(user, skill, level, rows);
   }
 }
 
@@ -133,70 +133,39 @@ void CastTriggeredRing(user::User& user, const wz::SkillEntry& skill,
 }  // namespace
 
 // CVecCtrlUser::WorkUpdateActive 0x16117F1 stops the move of this reason
-LONEMS_SKILL_HANDLER(SkillId::kCommonRingOfRestraint) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const std::array stats = {
-      RingStat{.stat = CharacterTemporaryStat::kIndiePADR,
-               .value = data.indie_pad_r()},
-      RingStat{.stat = CharacterTemporaryStat::kIndieMADR,
-               .value = data.indie_mad_r()},
-      RingStat{.stat = CharacterTemporaryStat::kSelfWeakness,
-               .value = data.x()},
-  };
-  SetRingStats(user, skill, level, stats);
-}
+LONEMS_SKILL_BUFF(SkillId::kCommonRingOfRestraint,
+                  {CharacterTemporaryStat::kIndiePADR,
+                   wz::SkillField::kIndiePadR},
+                  {CharacterTemporaryStat::kIndieMADR,
+                   wz::SkillField::kIndieMadR},
+                  {CharacterTemporaryStat::kSelfWeakness, wz::SkillField::kX})
 
 // PDamageForPvM 0xD31A0A raises a lower base damage to nSetBaseDamageByBuff
-LONEMS_SKILL_HANDLER(SkillId::kCommonUltimatumRing) {
-  const std::array stats = {
-      RingStat{.stat = CharacterTemporaryStat::kSetBaseDamageByBuff,
-               .value = skill.GetLevelData(level).x()}};
-  SetRingStats(user, skill, level, stats);
-}
+LONEMS_SKILL_BUFF(SkillId::kCommonUltimatumRing,
+                  {CharacterTemporaryStat::kSetBaseDamageByBuff,
+                   wz::SkillField::kX})
 
-LONEMS_SKILL_HANDLER(SkillId::kCommonLimitRing) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const std::array stats = {
-      RingStat{.stat = CharacterTemporaryStat::kLimitMP, .value = data.x()},
-      RingStat{.stat = CharacterTemporaryStat::kIndieBDR,
-               .value = data.indie_bdr()},
-  };
-  SetRingStats(user, skill, level, stats);
-}
+LONEMS_SKILL_BUFF(SkillId::kCommonLimitRing,
+                  {CharacterTemporaryStat::kLimitMP, wz::SkillField::kX},
+                  {CharacterTemporaryStat::kIndieBDR,
+                   wz::SkillField::kIndieBdr})
 
-LONEMS_SKILL_HANDLER(SkillId::kCommonHealthCutRing) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const std::array stats = {
-      RingStat{.stat = CharacterTemporaryStat::kMHPCutR, .value = data.x()},
-      RingStat{.stat = CharacterTemporaryStat::kIndieBDR,
-               .value = data.indie_bdr()},
-  };
-  SetRingStats(user, skill, level, stats);
-}
+LONEMS_SKILL_BUFF(SkillId::kCommonHealthCutRing,
+                  {CharacterTemporaryStat::kMHPCutR, wz::SkillField::kX},
+                  {CharacterTemporaryStat::kIndieBDR,
+                   wz::SkillField::kIndieBdr})
 
-LONEMS_SKILL_HANDLER(SkillId::kCommonManaCutRing) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const std::array stats = {
-      RingStat{.stat = CharacterTemporaryStat::kMMPCutR, .value = data.x()},
-      RingStat{.stat = CharacterTemporaryStat::kIndieIgnoreMobpdpR,
-               .value = data.indie_ignore_mobpdp_r()},
-  };
-  SetRingStats(user, skill, level, stats);
-}
+LONEMS_SKILL_BUFF(SkillId::kCommonManaCutRing,
+                  {CharacterTemporaryStat::kMMPCutR, wz::SkillField::kX},
+                  {CharacterTemporaryStat::kIndieIgnoreMobpdpR,
+                   wz::SkillField::kIndieIgnoreMobpdpR})
 
-LONEMS_SKILL_HANDLER(SkillId::kCommonDurabilityRing) {
-  const std::array stats = {
-      RingStat{.stat = CharacterTemporaryStat::kIndieMHPR,
-               .value = skill.GetLevelData(level).indie_mhp_r()}};
-  SetRingStats(user, skill, level, stats);
-}
+LONEMS_SKILL_BUFF(SkillId::kCommonDurabilityRing,
+                  {CharacterTemporaryStat::kIndieMHPR,
+                   wz::SkillField::kIndieMhpR})
 
-LONEMS_SKILL_HANDLER(SkillId::kCommonMaxCriticalRing) {
-  const std::array stats = {
-      RingStat{.stat = CharacterTemporaryStat::kIndieCrMax,
-               .value = skill.GetLevelData(level).x()}};
-  SetRingStats(user, skill, level, stats);
-}
+LONEMS_SKILL_BUFF(SkillId::kCommonMaxCriticalRing,
+                  {CharacterTemporaryStat::kIndieCrMax, wz::SkillField::kX})
 
 LONEMS_SKILL_HANDLER(SkillId::kCommonCriticalDefenseRing) {
   SetStatJump(
@@ -278,43 +247,25 @@ LONEMS_SKILL_HANDLER(SkillId::kCommonWeaponJumpLRing) {
               WeaponDefaultAttack(user));
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kCommonSwiftRing) {
-  const std::array stats = {
-      RingStat{.stat = CharacterTemporaryStat::kIndieBooster,
-               .value = skill.GetLevelData(level).indie_booster()}};
-  SetRingStats(user, skill, level, stats);
-}
+LONEMS_SKILL_BUFF(SkillId::kCommonSwiftRing,
+                  {CharacterTemporaryStat::kIndieBooster,
+                   wz::SkillField::kIndieBooster})
 
-LONEMS_SKILL_HANDLER(SkillId::kCommonOverdriveRing) {
-  const std::array stats = {
-      RingStat{.stat = CharacterTemporaryStat::kIgnoreAllCounter,
-               .value = kOverdriveActive},
-      RingStat{.stat = CharacterTemporaryStat::kIgnoreAllImmune,
-               .value = kOverdriveActive},
-  };
-  SetRingStats(user, skill, level, stats);
-}
+LONEMS_SKILL_BUFF(SkillId::kCommonOverdriveRing,
+                  {CharacterTemporaryStat::kIgnoreAllCounter, kOverdriveActive},
+                  {CharacterTemporaryStat::kIgnoreAllImmune, kOverdriveActive})
 
-LONEMS_SKILL_HANDLER(SkillId::kCommonBerserkerRing) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const std::array stats = {
-      RingStat{.stat = CharacterTemporaryStat::kIndieIgnoreMobpdpR,
-               .value = data.indie_ignore_mobpdp_r()},
-      RingStat{.stat = CharacterTemporaryStat::kIndiePDDR,
-               .value = data.indie_pdd_r()},
-      RingStat{.stat = CharacterTemporaryStat::kIndieMDDR,
-               .value = data.indie_mdd_r()},
-  };
-  SetRingStats(user, skill, level, stats);
-}
+LONEMS_SKILL_BUFF(SkillId::kCommonBerserkerRing,
+                  {CharacterTemporaryStat::kIndieIgnoreMobpdpR,
+                   wz::SkillField::kIndieIgnoreMobpdpR},
+                  {CharacterTemporaryStat::kIndiePDDR,
+                   wz::SkillField::kIndiePddR},
+                  {CharacterTemporaryStat::kIndieMDDR,
+                   wz::SkillField::kIndieMddR})
 
 // SetDamaged 0x150BB5B reflects nReflectDamR percent, at most mob max HP / 2
-LONEMS_SKILL_HANDLER(SkillId::kCommonReflectiveRing) {
-  const std::array stats = {
-      RingStat{.stat = CharacterTemporaryStat::kReflectDamR,
-               .value = skill.GetLevelData(level).x()}};
-  SetRingStats(user, skill, level, stats);
-}
+LONEMS_SKILL_BUFF(SkillId::kCommonReflectiveRing,
+                  {CharacterTemporaryStat::kReflectDamR, wz::SkillField::kX})
 
 LONEMS_SKILL_EVENT(SkillId::kCommonReflectiveRing,
                    SkillEvent::kMobHitReflected) {
@@ -353,16 +304,11 @@ LONEMS_SKILL_HANDLER(SkillId::kCommonCleansingRing) {
   }
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kCommonRiskTakerRing) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const std::array stats = {
-      RingStat{.stat = CharacterTemporaryStat::kIndiePADR,
-               .value = data.indie_pad_r()},
-      RingStat{.stat = CharacterTemporaryStat::kIndieMADR,
-               .value = data.indie_mad_r()},
-  };
-  SetRingStats(user, skill, level, stats);
-}
+LONEMS_SKILL_BUFF(SkillId::kCommonRiskTakerRing,
+                  {CharacterTemporaryStat::kIndiePADR,
+                   wz::SkillField::kIndiePadR},
+                  {CharacterTemporaryStat::kIndieMADR,
+                   wz::SkillField::kIndieMadR})
 
 LONEMS_SKILL_EVENT(SkillId::kCommonRiskTakerRing, SkillEvent::kHit) {
   if (event.hit.damage > 0 && !event.hit.prevented) {
@@ -377,12 +323,11 @@ LONEMS_SKILL_EVENT(SkillId::kCommonCrisisHRing, SkillEvent::kStatChanged) {
                          user.basic_stat().mhp, data.x())) {
     return;
   }
-  const std::array stats = {
-      RingStat{.stat = CharacterTemporaryStat::kIndiePDDR, .value = data.y()},
-      RingStat{.stat = CharacterTemporaryStat::kIndieMDDR, .value = data.y()},
-      RingStat{.stat = CharacterTemporaryStat::kIndieEVAR, .value = data.y()},
-  };
-  CastTriggeredRing(user, skill, level, stats);
+  static constexpr std::array<SkillStat, 3> kRows = {
+      SkillStat{CharacterTemporaryStat::kIndiePDDR, wz::SkillField::kY},
+      SkillStat{CharacterTemporaryStat::kIndieMDDR, wz::SkillField::kY},
+      SkillStat{CharacterTemporaryStat::kIndieEVAR, wz::SkillField::kY}};
+  CastTriggeredRing(user, skill, level, kRows);
 }
 
 LONEMS_SKILL_EVENT(SkillId::kCommonCrisisMRing, SkillEvent::kStatChanged) {
@@ -393,12 +338,11 @@ LONEMS_SKILL_EVENT(SkillId::kCommonCrisisMRing, SkillEvent::kStatChanged) {
                          user.basic_stat().mmp, data.x())) {
     return;
   }
-  const std::array stats = {
-      RingStat{.stat = CharacterTemporaryStat::kIndiePDDR, .value = data.y()},
-      RingStat{.stat = CharacterTemporaryStat::kIndieMDDR, .value = data.y()},
-      RingStat{.stat = CharacterTemporaryStat::kIndieEVAR, .value = data.y()},
-  };
-  CastTriggeredRing(user, skill, level, stats);
+  static constexpr std::array<SkillStat, 3> kRows = {
+      SkillStat{CharacterTemporaryStat::kIndiePDDR, wz::SkillField::kY},
+      SkillStat{CharacterTemporaryStat::kIndieMDDR, wz::SkillField::kY},
+      SkillStat{CharacterTemporaryStat::kIndieEVAR, wz::SkillField::kY}};
+  CastTriggeredRing(user, skill, level, kRows);
 }
 
 LONEMS_SKILL_EVENT(SkillId::kCommonCrisisHmRing, SkillEvent::kStatChanged) {
@@ -410,21 +354,19 @@ LONEMS_SKILL_EVENT(SkillId::kCommonCrisisHmRing, SkillEvent::kStatChanged) {
       !IsCrisisAtOrBelow(stat.mp, user.basic_stat().mmp, data.x())) {
     return;
   }
-  const std::array stats = {
-      RingStat{.stat = CharacterTemporaryStat::kIndiePADR, .value = data.y()},
-      RingStat{.stat = CharacterTemporaryStat::kIndieMADR, .value = data.y()},
-  };
-  CastTriggeredRing(user, skill, level, stats);
+  static constexpr std::array<SkillStat, 2> kRows = {
+      SkillStat{CharacterTemporaryStat::kIndiePADR, wz::SkillField::kY},
+      SkillStat{CharacterTemporaryStat::kIndieMADR, wz::SkillField::kY}};
+  CastTriggeredRing(user, skill, level, kRows);
 }
 
 LONEMS_SKILL_EVENT(SkillId::kCommonCleanStanceRing, SkillEvent::kDiseaseEnded) {
   if (level <= 0 || user.dead()) {
     return;
   }
-  const std::array stats = {
-      RingStat{.stat = CharacterTemporaryStat::kIndieStance,
-               .value = skill.GetLevelData(level).x()}};
-  CastTriggeredRing(user, skill, level, stats);
+  static constexpr std::array<SkillStat, 1> kRows = {
+      SkillStat{CharacterTemporaryStat::kIndieStance, wz::SkillField::kX}};
+  CastTriggeredRing(user, skill, level, kRows);
 }
 
 LONEMS_SKILL_EVENT(SkillId::kCommonCleanDefenseRing,
@@ -432,9 +374,9 @@ LONEMS_SKILL_EVENT(SkillId::kCommonCleanDefenseRing,
   if (level <= 0 || user.dead()) {
     return;
   }
-  const std::array stats = {RingStat{.stat = CharacterTemporaryStat::kIndieAsrR,
-                                     .value = skill.GetLevelData(level).x()}};
-  CastTriggeredRing(user, skill, level, stats);
+  static constexpr std::array<SkillStat, 1> kRows = {
+      SkillStat{CharacterTemporaryStat::kIndieAsrR, wz::SkillField::kX}};
+  CastTriggeredRing(user, skill, level, kRows);
 }
 
 }  // namespace lonems::game::skill

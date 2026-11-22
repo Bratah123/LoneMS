@@ -1,6 +1,7 @@
 --!strict
 -- The Kaiser's Maple World chain 25768-25787: its ids and the NPC talks of each step
 local kaiser = require("lib/kaiser")
+local questTalk = require("lib/quest_talk")
 
 local maple = {}
 
@@ -53,7 +54,7 @@ maple.skill = {
 	ironWill = 60000222,
 }
 
-export type Line = string | { me: string }
+export type Line = questTalk.Page
 
 type Offer = {
 	quest: number,
@@ -78,57 +79,28 @@ type Route = {
 
 local kNotNow = "Let's talk about this later."
 
-function maple.talk(npc: Npc, lines: { Line })
-	for index, line in lines do
-		if type(line) == "string" then
-			if index == 1 then
-				npc:sayNext(line)
-			else
-				npc:sayNextPrev(line)
-			end
-		elseif index == 1 then
-			npc:sayNext(line.me, { playerSpeaks = true })
-		else
-			npc:sayNextPrev(line.me, { playerSpeaks = true })
-		end
-	end
-end
-
-local function sayLast(npc: Npc, line: Line)
-	if type(line) == "string" then
-		npc:sayOk(line)
-	else
-		npc:sayOk(line.me, { playerSpeaks = true })
-	end
-end
+local voice: questTalk.Voice = {
+	paging = "prev",
+	notNow = kNotNow,
+	makeRoom = kNotNow,
+}
 
 local function offer(npc: Npc, quest: Quest, step: Offer)
-	maple.talk(npc, step.lines)
-	if not npc:askAccept(step.question) then
-		npc:sayOk(step.decline)
-		return
-	end
-	if not quest:start() then
-		npc:sayOk(kNotNow)
-		return
-	end
 	local accepted = step.accepted
-	if accepted ~= nil then
-		sayLast(npc, accepted)
-	end
+	questTalk.offerLines(npc, quest, {
+		lines = step.lines,
+		question = step.question,
+		decline = step.decline,
+		after = if accepted ~= nil then { accepted } else nil,
+	}, voice)
 end
 
-local function finish(npc: Npc, quest: Quest, step: Finish)
-	if not quest:canComplete() then
-		npc:sayOk(step.notYet)
-		return
-	end
-	maple.talk(npc, step.lines)
-	if not quest:complete() then
-		npc:sayOk(kNotNow)
-		return
-	end
-	sayLast(npc, step.closing)
+local function finish(npc: Npc, user: User, quest: Quest, step: Finish)
+	questTalk.finishLines(npc, user, quest, {
+		notYet = step.notYet,
+		lines = step.lines,
+		closing = { step.closing },
+	}, voice)
 end
 
 -- A started step of this NPC first, then the first one the user can start
@@ -139,7 +111,7 @@ local function route(npc: Npc, user: User, steps: Route): boolean
 	for _, step in steps.finish do
 		local quest = user:quest(step.quest)
 		if quest.state == kaiser.kStarted then
-			finish(npc, quest, step)
+			finish(npc, user, quest, step)
 			return true
 		end
 	end

@@ -28,33 +28,12 @@ using stat::CharacterTemporaryStat;
 // Skill.wz gives Combo Judgment no prop, so every hit target is frozen
 constexpr int32_t kComboJudgmentFreezeProp = kSkillPropAlways;
 
-void StunHitMobs(const user::User& user, const combat::AttackRequest& request,
-                 const combat::AttackResult& result,
-                 const wz::SkillLevelData& skill) {
-  const mob::MobTemporaryStatEntry stun{
-      .stat = mob::MobStatFlag::kStun,
-      .value = kSkillMobStatusActive,
-      .reason = request.skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(skill.time())};
-  SetHitMobStatus(user, result, std::span(&stun, 1), skill.prop(), false);
-}
-
 }  // namespace
 
-LONEMS_SKILL_HANDLER(SkillId::kAran3Might) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kEPAD, data.epad(), skill,
-                             level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kEPDD, data.epdd(), skill,
-                             level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kEMDD, data.emdd(), skill,
-                             level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kAran3Might,
+                  {CharacterTemporaryStat::kEPAD, wz::SkillField::kEpad},
+                  {CharacterTemporaryStat::kEPDD, wz::SkillField::kEpdd},
+                  {CharacterTemporaryStat::kEMDD, wz::SkillField::kEmdd})
 
 // The CP 229 paid the HP. LP 608 answers it and clears the exclusive request
 LONEMS_SKILL_HANDLER(SkillId::kAran3ComboRecharge) {
@@ -67,26 +46,19 @@ LONEMS_SKILL_HANDLER(SkillId::kAran3ComboRecharge) {
 }
 
 // User::ApplyPartySkill copies both indie stats to the members in range
-LONEMS_SKILL_HANDLER(SkillId::kAran3MahaBlessing) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndiePAD,
-                             data.indie_pad(), skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieMAD,
-                             data.indie_mad(), skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kAran3MahaBlessing,
+                  {CharacterTemporaryStat::kIndiePAD,
+                   wz::SkillField::kIndiePad},
+                  {CharacterTemporaryStat::kIndieMAD,
+                   wz::SkillField::kIndieMad})
 
 // Its text: stuns normal monsters on prop for time
 LONEMS_ATTACK_HANDLER(SkillId::kAran3RollingSpin6) {
-  StunHitMobs(user, request, result, skill);
+  StunHitMobs(user, result, request.skill_id, skill.prop(), skill.time());
 }
 
 LONEMS_ATTACK_HANDLER(SkillId::kAran3RollingSpin1014) {
-  StunHitMobs(user, request, result, skill);
+  StunHitMobs(user, result, request.skill_id, skill.prop(), skill.time());
 }
 
 // Its text: freezes normal monsters and leaves frostbite on every target

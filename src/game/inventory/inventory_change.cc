@@ -377,11 +377,6 @@ bool IsExpired(const item::ItemSlot& item, const int64_t now) {
   return item::Base(item).IsExpired(now);
 }
 
-int16_t Position(const BodyPart part, const bool cash) {
-  const auto value = std::to_underlying(part);
-  return static_cast<int16_t>(-(cash ? value + kCashEquipOffset : value));
-}
-
 EquipCategory CategoryOf(const int32_t item_id) {
   return static_cast<EquipCategory>(item::ItemSubType(item_id));
 }
@@ -464,21 +459,20 @@ std::optional<int16_t> DisplacedOnAndroid(const Inventory& equipped,
                                           const int32_t item_id,
                                           const EquipTarget& target) {
   const auto worn = [&](const BodyPart part) -> const InventoryItem* {
-    return equipped.Find(static_cast<int16_t>(-std::to_underlying(part)));
+    return equipped.Find(EquippedPosition(part, false));
   };
   const EquipCategory category = CategoryOf(item_id);
   if (target.part == std::to_underlying(BodyPart::kAndroidClothes) &&
       category == EquipCategory::kLongcoat &&
       worn(BodyPart::kAndroidPants) != nullptr) {
-    return static_cast<int16_t>(-std::to_underlying(BodyPart::kAndroidPants));
+    return EquippedPosition(BodyPart::kAndroidPants, false);
   }
   if (target.part == std::to_underlying(BodyPart::kAndroidPants) &&
       category == EquipCategory::kPants) {
     const InventoryItem* clothes = worn(BodyPart::kAndroidClothes);
     if (clothes != nullptr && CategoryOf(item::Base(clothes->item).item_id) ==
                                   EquipCategory::kLongcoat) {
-      return static_cast<int16_t>(
-          -std::to_underlying(BodyPart::kAndroidClothes));
+      return EquippedPosition(BodyPart::kAndroidClothes, false);
     }
   }
   return std::nullopt;
@@ -495,7 +489,7 @@ std::optional<int16_t> DisplacedBy(const Inventory& equipped,
     return std::nullopt;
   }
   const auto worn = [&](const BodyPart part) -> std::optional<int16_t> {
-    const int16_t position = Position(part, false);
+    const int16_t position = EquippedPosition(part, false);
     return equipped.Find(position) != nullptr ? std::optional(position)
                                               : std::nullopt;
   };
@@ -505,29 +499,29 @@ std::optional<int16_t> DisplacedBy(const Inventory& equipped,
   }
   if (category == EquipCategory::kPants) {
     const InventoryItem* clothes =
-        equipped.Find(Position(BodyPart::kClothes, false));
+        equipped.Find(EquippedPosition(BodyPart::kClothes, false));
     if (clothes != nullptr && CategoryOf(item::Base(clothes->item).item_id) ==
                                   EquipCategory::kLongcoat) {
-      return Position(BodyPart::kClothes, false);
+      return EquippedPosition(BodyPart::kClothes, false);
     }
     return std::nullopt;
   }
   if (target.part == std::to_underlying(BodyPart::kWeapon) &&
       IsTwoHandWeapon(item_id)) {
     const InventoryItem* shield =
-        equipped.Find(Position(BodyPart::kShield, false));
+        equipped.Find(EquippedPosition(BodyPart::kShield, false));
     if (shield != nullptr && CategoryOf(item::Base(shield->item).item_id) ==
                                  EquipCategory::kShield) {
-      return Position(BodyPart::kShield, false);
+      return EquippedPosition(BodyPart::kShield, false);
     }
     return std::nullopt;
   }
   if (category == EquipCategory::kShield) {
     const InventoryItem* weapon =
-        equipped.Find(Position(BodyPart::kWeapon, false));
+        equipped.Find(EquippedPosition(BodyPart::kWeapon, false));
     if (weapon != nullptr &&
         IsTwoHandWeapon(item::Base(weapon->item).item_id)) {
-      return Position(BodyPart::kWeapon, false);
+      return EquippedPosition(BodyPart::kWeapon, false);
     }
   }
   return std::nullopt;

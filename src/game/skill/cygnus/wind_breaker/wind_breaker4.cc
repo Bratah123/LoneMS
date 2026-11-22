@@ -40,22 +40,13 @@ LONEMS_SKILL_HANDLER(SkillId::kWindBreaker4AlbatrossMax) {
 }
 
 // GetAddEvasionBySkill reads IllusionStep's prop for this reason
-LONEMS_SKILL_HANDLER(SkillId::kWindBreaker4TouchOfTheWind) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kDEXR, data.x(), skill,
-                             level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kACCR, data.y(), skill,
-                             level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIllusionStep, data.prop(),
-                             skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieMHPR,
-                             data.indie_mhp_r(), skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kWindBreaker4TouchOfTheWind,
+                  {CharacterTemporaryStat::kDEXR, wz::SkillField::kX},
+                  {CharacterTemporaryStat::kACCR, wz::SkillField::kY},
+                  {CharacterTemporaryStat::kIllusionStep,
+                   wz::SkillField::kProp},
+                  {CharacterTemporaryStat::kIndieMHPR,
+                   wz::SkillField::kIndieMhpR})
 
 // The class has no Sharp Eyes hypers, and the Bowmaster's are never learned
 LONEMS_SKILL_HANDLER(SkillId::kWindBreaker4SharpEyes) {
@@ -64,12 +55,9 @@ LONEMS_SKILL_HANDLER(SkillId::kWindBreaker4SharpEyes) {
                  SkillId::kBowMasterSharpEyesCriticalChance);
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kWindBreaker4StormBringer) {
-  const stat::TemporaryStatEntry buff = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kStormBringer, constants::kStormBringerActive,
-      skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&buff, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kWindBreaker4StormBringer,
+                  {CharacterTemporaryStat::kStormBringer,
+                   constants::kStormBringerActive})
 
 LONEMS_SKILL_HANDLER(SkillId::kWindBreaker4GloryOfTheGuardians) {
   ApplyGloryOfTheGuardians(user, skill, level);
@@ -84,13 +72,13 @@ LONEMS_ATTACK_HANDLER(SkillId::kWindBreaker4SpiralingVortex1002) {
   std::array<const combat::AttackTargetResult*, combat::kMaxAttackTargets>
       hit{};
   size_t count = 0;
-  for (const combat::AttackTargetResult& target : result.target_list()) {
-    const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
-    if (count < hit.size() && !target.killed && target.damage > 0 &&
-        mob != nullptr && !mob->dead()) {
-      hit[count++] = &target;
-    }
-  }
+  ForEachLiveHitMob(
+      *field, result, HitDamage::kDamaged,
+      [&](const combat::AttackTargetResult& target, const mob::Mob&) {
+        if (count < hit.size()) {
+          hit[count++] = &target;
+        }
+      });
   if (count == 0) {
     return;
   }

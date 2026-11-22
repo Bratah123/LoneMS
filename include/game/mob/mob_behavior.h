@@ -315,39 +315,36 @@ class MobBehavior {
   // Field::Update once the wake is due: clears it, then runs OnUpdate
   void Wake(const Mob& self, MobBehaviorContext& context);
 
-  virtual void OnSpawn(const Mob& self, MobBehaviorContext& context);
-  virtual void OnUpdate(const Mob& self, MobBehaviorContext& context);
+  virtual void OnSpawn(const Mob&, MobBehaviorContext&) {}
+  virtual void OnUpdate(const Mob&, MobBehaviorContext&) {}
   // The amount to deal. 0 gates the damage
-  virtual int64_t AdjustDamage(const Mob& self, MobBehaviorContext& context,
-                               uint32_t attacker, int64_t amount);
-  virtual void OnDamaged(const Mob& self, MobBehaviorContext& context,
-                         const MobDamagedEvent& event);
-  virtual void OnHpThreshold(const Mob& self, MobBehaviorContext& context,
-                             uint8_t threshold);
+  virtual int64_t AdjustDamage(const Mob&, MobBehaviorContext&, uint32_t,
+                               int64_t amount) {
+    return amount;
+  }
+  virtual void OnDamaged(const Mob&, MobBehaviorContext&,
+                         const MobDamagedEvent&) {}
+  virtual void OnHpThreshold(const Mob&, MobBehaviorContext&, uint8_t) {}
   virtual std::optional<MobSkillCommand> PickNextSkill(
       const Mob& self, MobBehaviorContext& context,
       const MobSkillPickContext& pick);
-  virtual MobSkillEffectMode OnSkillCast(const Mob& self,
-                                         MobBehaviorContext& context,
-                                         const MobSkillCast& cast);
-  virtual void OnSkillEffect(const Mob& self, MobBehaviorContext& context,
-                             const MobSkillEffectResult& result);
-  virtual void OnStatusChanged(const Mob& self, MobBehaviorContext& context,
-                               const MobStatFlags& set,
-                               const MobStatFlags& reset);
-  virtual void OnControllerChange(const Mob& self, MobBehaviorContext& context,
-                                  uint32_t old_controller);
-  virtual void OnUserEnter(const Mob& self, MobBehaviorContext& context,
-                           uint32_t character_id);
-  virtual void OnUserLeave(const Mob& self, MobBehaviorContext& context,
-                           uint32_t character_id);
-  virtual void OnSignal(const Mob& self, MobBehaviorContext& context,
-                        int32_t signal, int64_t value);
-  virtual void OnDeath(const Mob& self, MobBehaviorContext& context,
-                       const MobDeathEvent& event);
-  virtual MobReviveChoice ChooseRevive(const Mob& self,
-                                       MobBehaviorContext& context,
-                                       int32_t revive_template_id);
+  virtual MobSkillEffectMode OnSkillCast(const Mob&, MobBehaviorContext&,
+                                         const MobSkillCast&) {
+    return MobSkillEffectMode::kWz;
+  }
+  virtual void OnSkillEffect(const Mob&, MobBehaviorContext&,
+                             const MobSkillEffectResult&) {}
+  virtual void OnStatusChanged(const Mob&, MobBehaviorContext&,
+                               const MobStatFlags&, const MobStatFlags&) {}
+  virtual void OnControllerChange(const Mob&, MobBehaviorContext&, uint32_t) {}
+  virtual void OnUserEnter(const Mob&, MobBehaviorContext&, uint32_t) {}
+  virtual void OnUserLeave(const Mob&, MobBehaviorContext&, uint32_t) {}
+  virtual void OnSignal(const Mob&, MobBehaviorContext&, int32_t, int64_t) {}
+  virtual void OnDeath(const Mob&, MobBehaviorContext&, const MobDeathEvent&) {}
+  virtual MobReviveChoice ChooseRevive(const Mob&, MobBehaviorContext&,
+                                       int32_t) {
+    return MobReviveChoice::kSpawn;
+  }
   virtual void OnAttackHitUser(const Mob& self, MobBehaviorContext& context,
                                const MobAttackHit& hit);
 

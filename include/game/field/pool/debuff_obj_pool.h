@@ -17,7 +17,7 @@ class User;
 namespace lonems::wz {
 class FieldTemplate;
 struct DebuffObjArt;
-}
+}  // namespace lonems::wz
 
 namespace lonems::game::field {
 
@@ -56,7 +56,8 @@ class DebuffObjPool {
  public:
   [[nodiscard]] size_t On(std::span<const DebuffObjRequest> requests,
                           const wz::FieldTemplate& field_template,
-                          const UserPool& users, DebuffObjClock::time_point now);
+                          const UserPool& users,
+                          DebuffObjClock::time_point now);
   void Off(const UserPool& users);
   void Sweep(const UserPool& users, DebuffObjClock::time_point now);
   [[nodiscard]] bool OnCollision(const user::User& user, uint32_t key,
@@ -80,6 +81,6 @@ class DebuffObjPool {
   uint32_t last_key_ = 0;
 };
 
-}
+}  // namespace lonems::game::field
 
 #endif

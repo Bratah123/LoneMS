@@ -5,7 +5,6 @@
 #include "game/combat/attack_handler.h"
 #include "game/mob/mob.h"
 #include "game/skill/explorer/explorer.h"
-#include "game/skill/heroes/mercedes/mercedes.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
@@ -39,8 +38,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kMercedes4LightningEdge) {
 
 LONEMS_ATTACK_HANDLER(SkillId::kMercedes4SpikesRoyale) {
   const auto value =
-      -skill.y() +
-      MercedesLearnedX(user, SkillId::kMercedes4SpikesRoyaleArmorbreak);
+      -skill.y() + LearnedX(user, SkillId::kMercedes4SpikesRoyaleArmorbreak);
   const auto expire =
       field::FieldClock::now() + std::chrono::seconds(skill.time());
   const std::array entries = {
@@ -66,29 +64,14 @@ LONEMS_ATTACK_GATE(SkillId::kMercedes4SpikesRoyale) {
                             .reason = {}};
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kMercedes4AncientWarding) {
-  const auto data = skill.GetLevelData(level);
-  const auto now = stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kDamR, data.dam_r(),
-                             skill, level, now),
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kEMHP, data.emhp(),
-                             skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kMercedes4AncientWarding,
+                  {stat::CharacterTemporaryStat::kDamR, wz::SkillField::kDamR},
+                  {stat::CharacterTemporaryStat::kEMHP, wz::SkillField::kEmhp})
 
-LONEMS_SKILL_HANDLER(SkillId::kMercedes4ElvishBlessing) {
-  const auto data = skill.GetLevelData(level);
-  const auto now = stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kIndiePAD,
-                             data.indie_pad(), skill, level, now),
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kStance, data.x(),
-                             skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kMercedes4ElvishBlessing,
+                  {stat::CharacterTemporaryStat::kIndiePAD,
+                   wz::SkillField::kIndiePad},
+                  {stat::CharacterTemporaryStat::kStance, wz::SkillField::kX})
 
 LONEMS_SKILL_HANDLER(SkillId::kMercedes4MapleWarrior) {
   ApplyMapleWarrior(user, skill, level);

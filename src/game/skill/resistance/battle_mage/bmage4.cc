@@ -36,19 +36,6 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-// Its text: a prop chance to stun for time s. Not used on bosses
-void StunBMageTargets(const user::User& user,
-                      const combat::AttackRequest& request,
-                      const wz::SkillLevelData& data,
-                      const combat::AttackResult& result) {
-  const mob::MobTemporaryStatEntry stun{
-      .stat = mob::MobStatFlag::kStun,
-      .value = kSkillMobStatusActive,
-      .reason = request.skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(data.time())};
-  SetHitMobStatus(user, result, std::span(&stun, 1), data.prop(), false);
-}
-
 }  // namespace
 
 LONEMS_SKILL_HANDLER(SkillId::kBMage4DarkAura) {
@@ -59,12 +46,13 @@ LONEMS_SKILL_HANDLER(SkillId::kBMage4WeakeningAura) {
   CastBMageAura(user, skill, level);
 }
 
+// Its text: a prop chance to stun for time s. Not used on bosses
 LONEMS_ATTACK_HANDLER(SkillId::kBMage4FinishingBlow) {
-  StunBMageTargets(user, request, skill, result);
+  StunHitMobs(user, result, request.skill_id, skill.prop(), skill.time());
 }
 
 LONEMS_ATTACK_HANDLER(SkillId::kBMage4DarkGenesis) {
-  StunBMageTargets(user, request, skill, result);
+  StunHitMobs(user, result, request.skill_id, skill.prop(), skill.time());
 }
 
 LONEMS_SKILL_HANDLER(SkillId::kBMage4MapleWarrior) {
@@ -100,13 +88,9 @@ LONEMS_SKILL_HANDLER(SkillId::kBMage4BattleRage) {
 }
 
 // TryDoingMeleeAttack 0x14E4E20 adds AttackCountX n lines to Finishing Blow
-LONEMS_SKILL_HANDLER(SkillId::kBMage4BattleMaster) {
-  const stat::TemporaryStatEntry lines =
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kAttackCountX,
-                             skill.GetLevelData(level).attack_count(), skill,
-                             level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&lines, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kBMage4BattleMaster,
+                  {CharacterTemporaryStat::kAttackCountX,
+                   wz::SkillField::kAttackCount})
 
 // SetAddSkill 0x4A7470: its addAttack 32120055 follows by itself, free
 LONEMS_ATTACK_HANDLER(SkillId::kBMage4SweepingStaff) {
@@ -158,8 +142,6 @@ LONEMS_SKILL_HANDLER(SkillId::kBMage4PartyShield) {
              pool.FindOldestOwned(user.character_id(), skill.skill_id())) {
     pool.Remove(*earlier, false, field->user_pool());
   }
-  const stat::LearnedSkill persist =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kBMage4PartyShieldPersist));
   const stat::LearnedSkill enhance =
       user.GetLearnedSkill(SkillIdValue(SkillId::kBMage4PartyShieldEnhance));
   const field::AffectedAreaClock::time_point now =
@@ -175,8 +157,10 @@ LONEMS_SKILL_HANDLER(SkillId::kBMage4PartyShield) {
   area.option = enhance.learned() ? static_cast<uint32_t>(enhance.level) : 0;
   area.created = now;
   area.expires =
-      now + std::chrono::seconds(
-                data.time() + (persist.learned() ? persist.data().time() : 0));
+      now +
+      std::chrono::seconds(
+          data.time() + LearnedValue(user, SkillId::kBMage4PartyShieldPersist,
+                                     &wz::SkillLevelData::time));
   std::ignore = pool.Create(area, field->user_pool());
 }
 

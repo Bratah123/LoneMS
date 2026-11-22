@@ -91,10 +91,10 @@ LONEMS_SKILL_EVENT(SkillId::kCaptainPirateRevenge, SkillEvent::kHit) {
   std::ignore =
       user.SetSkillValue(skill.skill_id(), kRevengeReadyValue,
                          now_ms + (int64_t{data.x()} * util::kMillisPerSecond));
-  const stat::TemporaryStatEntry revenge = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kIndieDamR, data.indie_dam_r(), skill, level,
-      stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&revenge, 1));
+  static constexpr std::array<SkillStat, 1> kRows = {{
+      {CharacterTemporaryStat::kIndieDamR, wz::SkillField::kIndieDamR},
+  }};
+  SetSkillStats(user, skill, level, kRows);
   ShowSkillAffected(user, skill.skill_id(), level);
 }
 
@@ -213,24 +213,12 @@ LONEMS_SKILL_EVENT(SkillId::kCaptainQuickdraw, SkillEvent::kAttackResolved) {
 }
 
 // Its text: damR, ASR x, elemental resistance y, Stance z, EVA eva
-LONEMS_SKILL_HANDLER(SkillId::kCaptainJollyRoger) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kDamR, data.dam_r(), skill,
-                             level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kAsrR, data.x(), skill,
-                             level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kTerR, data.y(), skill,
-                             level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kStance, data.z(), skill,
-                             level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kEVA, data.eva(), skill,
-                             level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kCaptainJollyRoger,
+                  {CharacterTemporaryStat::kDamR, wz::SkillField::kDamR},
+                  {CharacterTemporaryStat::kAsrR, wz::SkillField::kX},
+                  {CharacterTemporaryStat::kTerR, wz::SkillField::kY},
+                  {CharacterTemporaryStat::kStance, wz::SkillField::kZ},
+                  {CharacterTemporaryStat::kEVA, wz::SkillField::kEva})
 
 LONEMS_SKILL_HANDLER(SkillId::kCaptainWhalerPotion) {
   SetWhalerPotion(user, skill, level);

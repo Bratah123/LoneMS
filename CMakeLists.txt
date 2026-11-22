@@ -693,6 +693,7 @@ add_library(lonems_core OBJECT
     src/server/migration/account_sessions.cc
     src/server/migration/migration.cc
     src/server/password_hasher.cc
+    src/server/data_library.cc
     src/server/script_reloader.cc
     src/server/shop_library.cc
     src/server/gachapon_library.cc
@@ -710,9 +711,11 @@ add_library(lonems_core OBJECT
     src/util/log.cc
     src/util/mapped_file.cc
     src/util/password_hash.cc
+    src/util/toml_reader.cc
     src/world/channel.cc
     src/world/world.cc
     src/world/world_information.cc
+    src/world/world_service.cc
     src/wz/field_attack_obj_info.cc
     src/wz/inner_ability_info.cc
     src/wz/waiting_lines_boss_info.cc

@@ -99,10 +99,10 @@ void ApplyElementFlame(user::User& user, const wz::SkillEntry& skill,
   if (user.FindSummoned(skill.skill_id()) == nullptr) {
     return;
   }
-  const stat::TemporaryStatEntry mad = MakeSkillTemporaryStat(
-      stat::CharacterTemporaryStat::kIndieMAD, skill.GetLevelData(level).x(),
-      skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&mad, 1));
+  static constexpr std::array<SkillStat, 1> kRows = {{
+      {stat::CharacterTemporaryStat::kIndieMAD, wz::SkillField::kX},
+  }};
+  SetSkillStats(user, skill, level, kRows);
 }
 
 // The atom ids come only as CP 575 hits of an orb CP 617 paid for

@@ -29,16 +29,6 @@ bool TemplateMoves(const int32_t template_id) {
   return npc_template != nullptr && npc_template->move();
 }
 
-user::User* FirstOtherMutable(const UserPool& users,
-                              const user::User& leaving) {
-  for (user::User* user : users.users()) {
-    if (user != &leaving) {
-      return user;
-    }
-  }
-  return nullptr;
-}
-
 // Map.wz gives most NPC lives rx0 = x - 50 and rx1 = x + 50
 constexpr int32_t kScriptNpcRange = 50;
 
@@ -238,7 +228,7 @@ void NpcPool::OnUserLeave(const user::User& user, const UserPool& users) {
     Remove(id, users);
   }
   users.FlushBroadcasts();
-  user::User* next = FirstOtherMutable(users, user);
+  user::User* next = users.FirstOther(user);
   for (npc::Npc& npc : npcs_.objects()) {
     if (npc.controller() != user.character_id()) {
       continue;

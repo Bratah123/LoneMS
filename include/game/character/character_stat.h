@@ -185,6 +185,23 @@ struct CharacterStat {
   void EncodeChangeMixHairStat(net::OutPacket& packet) const;
 };
 
+// The STR, DEX, INT or LUK field a single cs flag names, else null
+[[nodiscard]] constexpr int16_t* BasicStatField(CharacterStat& stat,
+                                                const uint64_t flag) {
+  switch (flag) {
+    case cs::kStr:
+      return &stat.str;
+    case cs::kDex:
+      return &stat.dex;
+    case cs::kInt:
+      return &stat.int_;
+    case cs::kLuk:
+      return &stat.luk;
+    default:
+      return nullptr;
+  }
+}
+
 }  // namespace lonems::game::character
 
 #endif  // LONEMS_GAME_CHARACTER_CHARACTER_STAT_H_

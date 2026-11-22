@@ -63,18 +63,11 @@ LONEMS_SKILL_EVENT(SkillId::kLuminous4DarkCrescendo,
   user.SetTemporaryStat(std::span(&crescendo, 1));
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kLuminous4ArcanePitch) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kIgnoreMobpdpR,
-                             data.x(), skill, level, now),
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kElementalReset,
-                             data.y(), skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kLuminous4ArcanePitch,
+                  {stat::CharacterTemporaryStat::kIgnoreMobpdpR,
+                   wz::SkillField::kX},
+                  {stat::CharacterTemporaryStat::kElementalReset,
+                   wz::SkillField::kY})
 
 LONEMS_SKILL_HANDLER(SkillId::kLuminous4MapleWarrior) {
   ApplyMapleWarrior(user, skill, level);

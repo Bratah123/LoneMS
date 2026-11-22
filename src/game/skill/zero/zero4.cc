@@ -74,12 +74,7 @@ void CreateShockField(user::User& user, const int32_t skill_id,
 
 // Its text: stuns at prop % for time s
 LONEMS_ATTACK_HANDLER(SkillId::kZero4EarthBreak) {
-  const mob::MobTemporaryStatEntry stun{
-      .stat = mob::MobStatFlag::kStun,
-      .value = kSkillMobStatusActive,
-      .reason = request.skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(skill.time())};
-  SetHitMobStatus(user, result, std::span(&stun, 1), skill.prop(), false);
+  StunHitMobs(user, result, request.skill_id, skill.prop(), skill.time());
 }
 
 // OnAffectedAreaCreated 0x4C6990 draws a 101120104 area, CP 109 is 101120106
@@ -214,23 +209,22 @@ LONEMS_SKILL_EVENT(SkillId::kZero4CriticalBind, SkillEvent::kAttackResolved) {
       .value = kSkillMobStatusActive,
       .reason = skill.skill_id(),
       .expire = now + std::chrono::seconds(data.time())};
-  for (const combat::AttackTargetResult& target :
-       attack.result->target_list()) {
-    if (user.field() != field || !IsHitTarget(*field, target)) {
-      continue;
-    }
-    const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
-    if (mob->GetTimeResistEnd(skill.skill_id()) > now ||
-        !RollSkillProp(*field, data.prop()) ||
-        !field->SetMobTemporaryStat(target.mob_id, std::span(&bind, 1), now)) {
-      continue;
-    }
-    if (mob::Mob* bound = field->mob_pool().Find(target.mob_id);
-        bound != nullptr) {
-      bound->SetTimeResist(skill.skill_id(),
-                           now + std::chrono::milliseconds(data.v()));
-    }
-  }
+  ForEachLiveHitMob(
+      *field, *attack.result, HitDamage::kDamaged,
+      [&](const combat::AttackTargetResult& target, const mob::Mob& mob) {
+        if (user.field() != field ||
+            mob.GetTimeResistEnd(skill.skill_id()) > now ||
+            !RollSkillProp(*field, data.prop()) ||
+            !field->SetMobTemporaryStat(target.mob_id, std::span(&bind, 1),
+                                        now)) {
+          return;
+        }
+        if (mob::Mob* bound = field->mob_pool().Find(target.mob_id);
+            bound != nullptr) {
+          bound->SetTimeResist(skill.skill_id(),
+                               now + std::chrono::milliseconds(data.v()));
+        }
+      });
 }
 
 // Its text: an Alpha hit bleeds at prop % and heals x % max HP
@@ -243,12 +237,13 @@ LONEMS_SKILL_EVENT(SkillId::kZero4DivineLeer, SkillEvent::kAttackResolved) {
   field::Field* field = user.field();
   const wz::SkillLevelData data = skill.GetLevelData(level);
   combat::AttackResult bled;
-  for (const combat::AttackTargetResult& target :
-       attack.result->target_list()) {
-    if (IsHitTarget(*field, target) && RollSkillProp(*field, data.prop())) {
-      bled.targets[bled.target_count++] = target;
-    }
-  }
+  ForEachLiveHitMob(
+      *field, *attack.result, HitDamage::kDamaged,
+      [&](const combat::AttackTargetResult& target, const mob::Mob&) {
+        if (RollSkillProp(*field, data.prop())) {
+          bled.targets[bled.target_count++] = target;
+        }
+      });
   if (bled.target_count == 0) {
     return;
   }

@@ -20,6 +20,7 @@
 #include "game/mob/mob_stat_flag.h"
 #include "game/mob/mob_stat_layout.h"
 #include "net/packet.h"
+#include "util/fixed_vector.h"
 #include "wz/mob_info.h"
 
 namespace lonems::game::mob {
@@ -250,9 +251,7 @@ class DamageSharingInfo {
   [[nodiscard]] int32_t attack_index() const { return attack_index_; }
   [[nodiscard]] MobStatClock::time_point end() const { return end_; }
   [[nodiscard]] uint8_t inside_count() const { return inside_count_; }
-  [[nodiscard]] std::span<const Share> shares() const {
-    return std::span(shares_).first(share_count_);
-  }
+  [[nodiscard]] std::span<const Share> shares() const { return shares_.span(); }
   [[nodiscard]] const Share* Find(uint32_t character_id) const;
   // Refused when too soon after the user's last one or every share is inside
   DamageShareReport Report(uint32_t character_id, bool inside,
@@ -263,8 +262,7 @@ class DamageSharingInfo {
  private:
   void RecordNewCount();
 
-  std::array<Share, constants::kMaxDamageSharingUsers> shares_{};
-  size_t share_count_ = 0;
+  util::FixedVector<Share, constants::kMaxDamageSharingUsers> shares_;
   uint8_t inside_count_ = 0;
   int32_t attack_index_ = 0;
   MobStatClock::time_point end_;
@@ -368,7 +366,7 @@ class Mob {
   // The only way HP goes down. Clamps, logs the attacker and kills once
   DamageResult Damage(uint32_t attacker, int64_t amount);
   [[nodiscard]] std::span<const DamageLogEntry> damage_log() const {
-    return std::span(damage_log_).first(damage_log_size_);
+    return damage_log_.span();
   }
   // Damage past the log's capacity, which earns no EXP
   [[nodiscard]] int64_t unlogged_damage() const { return unlogged_damage_; }
@@ -386,7 +384,7 @@ class Mob {
     return temporary_flags_;
   }
   [[nodiscard]] std::span<const MobTemporaryStatEntry> temporary_stats() const {
-    return std::span(temporary_stats_).first(temporary_stat_count_);
+    return temporary_stats_.span();
   }
   [[nodiscard]] const MobTemporaryStatEntry* GetTemporaryStat(
       MobStatFlag stat) const;
@@ -399,7 +397,7 @@ class Mob {
   }
   [[nodiscard]] MobBuffStageState& mutable_buff_stage() { return buff_stage_; }
   [[nodiscard]] std::span<const uint32_t> exchange_summons() const {
-    return std::span(exchange_summons_).first(exchange_summon_count_);
+    return exchange_summons_.span();
   }
   size_t AddExchangeSummons(std::span<const uint32_t> summons);
   bool ForgetExchangeSummon(uint32_t summon);
@@ -415,7 +413,7 @@ class Mob {
   [[nodiscard]] int32_t total_dot_count() const { return total_dot_count_; }
   // MobStat +1144, the burns LP 768 sends for Burned
   [[nodiscard]] std::span<const BurnedInfo> burned_infos() const {
-    return std::span(burned_infos_).first(burned_info_count_);
+    return burned_infos_.span();
   }
   // Adds the burn or replaces its character's burn of that skill, and keeps
   // Burned until the last one ends. Empty flags when the list is full
@@ -636,8 +634,8 @@ class Mob {
   uint8_t calc_damage_stat_index_ = 0;
   uint8_t calc_damage_stat_refreshes_ = 0;
   MobStatFlags temporary_flags_;
-  std::array<MobTemporaryStatEntry, kMaxMobTemporaryStats> temporary_stats_{};
-  size_t temporary_stat_count_ = 0;
+  util::FixedVector<MobTemporaryStatEntry, kMaxMobTemporaryStats>
+      temporary_stats_;
   uint8_t carnival_team_ = kNoCarnivalTeam;
   int32_t effect_item_id_ = 0;
   int32_t phase_ = 0;
@@ -652,16 +650,14 @@ class Mob {
   std::vector<int32_t> elite_skills_;
   EliteType elite_type_ = EliteType::kNone;
   int32_t total_dot_count_ = 0;
-  std::array<BurnedInfo, kMaxBurnedInfos> burned_infos_{};
-  size_t burned_info_count_ = 0;
+  util::FixedVector<BurnedInfo, kMaxBurnedInfos> burned_infos_;
   std::string link_team_;
   int32_t counter_prob_ = constants::kMobCounterProb;
   int32_t aggro_rank_ = constants::kMobAggroRank;
   int32_t unknown_team_1804_ = 0;
   uint32_t controller_ = 0;
   uint16_t ctrl_sn_ = 0;
-  std::array<ClientMp, kMaxMobClientMps> client_mps_{};
-  size_t client_mp_count_ = 0;
+  util::FixedVector<ClientMp, kMaxMobClientMps> client_mps_;
   std::array<TimeResist, kMaxMobTimeResists> time_resists_{};
   // A character went unrecorded, so a missing one may hold an acked MP
   bool client_mp_overflow_ = false;
@@ -674,8 +670,8 @@ class Mob {
   MobAttackWindow area_attack_reports_;
   bool dead_ = false;
   uint8_t steal_flags_ = 0;
-  std::array<DamageLogEntry, constants::kMaxDamageLogEntries> damage_log_{};
-  size_t damage_log_size_ = 0;
+  util::FixedVector<DamageLogEntry, constants::kMaxDamageLogEntries>
+      damage_log_;
   int64_t unlogged_damage_ = 0;
   MobStatClock::time_point last_hit_by_mob_ = MobStatClock::time_point::min();
   MobSkillState skill_state_;
@@ -689,8 +685,7 @@ class Mob {
   std::unique_ptr<DamageSharingInfo> damage_sharing_info_;
   std::unique_ptr<Escort> escort_;
   MobBuffStageState buff_stage_;
-  std::array<uint32_t, constants::kMaxExchangeSummons> exchange_summons_{};
-  size_t exchange_summon_count_ = 0;
+  util::FixedVector<uint32_t, constants::kMaxExchangeSummons> exchange_summons_;
 };
 
 // A copy of stat whose skills are its own followed by extra, up to the slots

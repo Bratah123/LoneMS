@@ -62,16 +62,6 @@ void HealPercentOfMaxHp(user::User& user, const int64_t percent) {
   }
 }
 
-void StunHitMobs(const user::User& user, const combat::AttackResult& result,
-                 const int32_t skill_id, const wz::SkillLevelData& data) {
-  const mob::MobTemporaryStatEntry stun{
-      .stat = mob::MobStatFlag::kStun,
-      .value = kSkillMobStatusActive,
-      .reason = skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(data.time())};
-  SetHitMobStatus(user, result, std::span(&stun, 1), data.prop(), false);
-}
-
 }  // namespace
 
 LONEMS_SKILL_HANDLER(SkillId::kKanna4MightyShikigamiHaunting) {
@@ -83,10 +73,8 @@ LONEMS_ATTACK_HANDLER(SkillId::kKanna4FallingSakura) {
   if (user.dead()) {
     return;
   }
-  const stat::LearnedSkill vitality =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kKanna4FallingSakuraVitality));
-  const int64_t percent =
-      int64_t{skill.x()} + (vitality.learned() ? vitality.data().x() : 0);
+  const int64_t percent = int64_t{skill.x()} +
+                          LearnedX(user, SkillId::kKanna4FallingSakuraVitality);
   HealPercentOfMaxHp(user, percent);
   std::array<user::User*, world::party::kMaxPartyMembers> targets{};
   const size_t count =
@@ -178,11 +166,11 @@ LONEMS_SKILL_HANDLER(SkillId::kKanna4BlackheartedCurse) {
 }
 
 LONEMS_ATTACK_HANDLER(SkillId::kKanna4BindingTempest) {
-  StunHitMobs(user, result, request.skill_id, skill);
+  StunHitMobs(user, result, request.skill_id, skill.prop(), skill.time());
 }
 
 LONEMS_ATTACK_HANDLER(SkillId::kKanna4VeritablePandemonium) {
-  StunHitMobs(user, result, request.skill_id, skill);
+  StunHitMobs(user, result, request.skill_id, skill.prop(), skill.time());
 }
 
 // One barrier per user, time s plus 42120049's time
@@ -198,8 +186,6 @@ LONEMS_SKILL_HANDLER(SkillId::kKanna4BellflowerBarrier) {
   if (!rect) {
     return;
   }
-  const stat::LearnedSkill persist = user.GetLearnedSkill(
-      SkillIdValue(SkillId::kKanna4BellflowerBarrierPersist));
   field::AffectedAreaPool& pool = field->affected_area_pool();
   while (const std::optional<field::ObjectId> oldest =
              pool.FindOldestOwned(user.character_id(), skill.skill_id())) {
@@ -219,7 +205,9 @@ LONEMS_SKILL_HANDLER(SkillId::kKanna4BellflowerBarrier) {
   area.created = now;
   area.expires =
       now + std::chrono::seconds(
-                data.time() + (persist.learned() ? persist.data().time() : 0));
+                data.time() +
+                LearnedValue(user, SkillId::kKanna4BellflowerBarrierPersist,
+                             &wz::SkillLevelData::time));
   std::ignore = pool.Create(area, field->user_pool());
 }
 

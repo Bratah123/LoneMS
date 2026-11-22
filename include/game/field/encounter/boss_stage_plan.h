@@ -1,7 +1,6 @@
 #ifndef LONEMS_GAME_FIELD_ENCOUNTER_BOSS_STAGE_PLAN_H_
 #define LONEMS_GAME_FIELD_ENCOUNTER_BOSS_STAGE_PLAN_H_
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -10,6 +9,7 @@
 #include <string>
 
 #include "game/field/encounter/hp_sink.h"
+#include "util/fixed_vector.h"
 
 namespace lonems::game::field {
 
@@ -32,10 +32,8 @@ struct BossStage {
   int32_t opener = 0;
   int32_t bar = 0;
   int64_t bar_max_hp = 0;
-  std::array<BossStageLife, kMaxBossStageLives> lives{};
-  size_t life_count = 0;
-  std::array<int32_t, kMaxBossDummies> dummies{};
-  size_t dummy_count = 0;
+  util::FixedVector<BossStageLife, kMaxBossStageLives> lives;
+  util::FixedVector<int32_t, kMaxBossDummies> dummies;
   BossStageAdvance advance = BossStageAdvance::kBarRevive;
   int32_t bridge = 0;
 };
@@ -49,12 +47,12 @@ class BossStagePlan {
   [[nodiscard]] int32_t stage_spawner() const { return stage_spawner_; }
   [[nodiscard]] int32_t core() const { return core_; }
   [[nodiscard]] std::span<const int32_t> spawner_dummies() const {
-    return std::span(spawner_dummies_).first(spawner_dummy_count_);
+    return spawner_dummies_.span();
   }
   [[nodiscard]] std::span<const int32_t> dummies() const {
-    return std::span(dummies_).first(dummy_count_);
+    return dummies_.span();
   }
-  [[nodiscard]] size_t stage_count() const { return stage_count_; }
+  [[nodiscard]] size_t stage_count() const { return stages_.size(); }
   [[nodiscard]] const BossStage& stage(size_t index) const {
     return stages_[index];
   }
@@ -62,7 +60,7 @@ class BossStagePlan {
   [[nodiscard]] std::span<const int32_t> ListDummies(size_t list) const;
   [[nodiscard]] int32_t final_opener() const { return final_opener_; }
   [[nodiscard]] std::span<const int32_t> final_lives() const {
-    return std::span(final_lives_).first(final_life_count_);
+    return final_lives_.span();
   }
   [[nodiscard]] int32_t FinalBoss() const;
 
@@ -89,19 +87,14 @@ class BossStagePlan {
   int32_t spawner_ = 0;
   int32_t stage_spawner_ = 0;
   int32_t core_ = 0;
-  std::array<int32_t, kMaxBossDummies> spawner_dummies_{};
-  size_t spawner_dummy_count_ = 0;
-  std::array<int32_t, kMaxBossDummies> dummies_{};
-  size_t dummy_count_ = 0;
-  std::array<BossStage, kMaxBossStages> stages_{};
-  size_t stage_count_ = 0;
+  util::FixedVector<int32_t, kMaxBossDummies> spawner_dummies_;
+  util::FixedVector<int32_t, kMaxBossDummies> dummies_;
+  util::FixedVector<BossStage, kMaxBossStages> stages_;
   int32_t final_opener_ = 0;
-  std::array<int32_t, kMaxBossDummies> final_dummies_{};
-  size_t final_dummy_count_ = 0;
-  std::array<int32_t, kMaxBossFinalLives> final_lives_{};
-  size_t final_life_count_ = 0;
+  util::FixedVector<int32_t, kMaxBossDummies> final_dummies_;
+  util::FixedVector<int32_t, kMaxBossFinalLives> final_lives_;
 };
 
-}
+}  // namespace lonems::game::field
 
 #endif

@@ -13,20 +13,7 @@ namespace lonems::db {
 
 Result<std::optional<Account>> FindAccountByName(Connection& connection,
                                                  const std::string_view name) {
-  auto rows =
-      connection.statement(StatementId::kSelectAccountByName).Query(name);
-  if (!rows) {
-    return std::unexpected(std::move(rows.error()));
-  }
-  Account account;
-  auto found = rows->NextRow(account);
-  if (!found) {
-    return std::unexpected(std::move(found.error()));
-  }
-  if (!*found) {
-    return std::nullopt;
-  }
-  return account;
+  return QueryOne<Account>(connection, StatementId::kSelectAccountByName, name);
 }
 
 Result<uint32_t> CreateAccount(Connection& connection,

@@ -17,9 +17,6 @@ using Cts = stat::CharacterTemporaryStat;
 
 namespace {
 
-// dbl_1AC7C30, the percent divisor of every rate the branches apply
-constexpr double kPercent = 100.0;
-
 // 0xD33837 skips this SpiritLink reason, an id Skill.wz lacks
 constexpr int32_t kUnknownJettSpiritLinkReason = 5720010;
 
@@ -157,7 +154,8 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPKeyDown, 0xD32EDE) {
   }
   const int32_t gauge = util::AddWrapped(
       util::MulWrapped(kGaugeRange, key_down) / max_gauge_time, kGaugeBase);
-  context.damage = static_cast<double>(gauge) / kPercent * context.damage;
+  context.damage =
+      static_cast<double>(gauge) / util::kPercentDouble * context.damage;
 }
 
 LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPDamageRate, 0xD33820) {

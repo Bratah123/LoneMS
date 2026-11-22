@@ -26,43 +26,20 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-void SetSkillTemporaryStat(user::User& user, const CharacterTemporaryStat stat,
-                           const int32_t value, const wz::SkillEntry& skill,
-                           const int32_t level) {
-  const stat::TemporaryStatEntry entry = MakeSkillTemporaryStat(
-      stat, value, skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&entry, 1));
-}
-
-void StunHitMobs(const user::User& user, const combat::AttackRequest& request,
-                 const combat::AttackResult& result, const int32_t prop,
-                 const int32_t seconds) {
-  const mob::MobTemporaryStatEntry stun{
-      .stat = mob::MobStatFlag::kStun,
-      .value = kSkillMobStatusActive,
-      .reason = request.skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(seconds)};
-  SetHitMobStatus(user, result, std::span(&stun, 1), prop, false);
-}
-
 }  // namespace
 
 // UpdateAboutBodyAttack 0x151F01D sends CP 108 while BodyPressure n is set
-LONEMS_SKILL_HANDLER(SkillId::kAran2BodyPressure) {
-  SetSkillTemporaryStat(user, CharacterTemporaryStat::kBodyPressure,
-                        skill.GetLevelData(level).x(), skill, level);
-}
+LONEMS_SKILL_BUFF(SkillId::kAran2BodyPressure,
+                  {CharacterTemporaryStat::kBodyPressure, wz::SkillField::kX})
 
 // Its text: a touched normal monster is stunned on prop for x seconds
 LONEMS_ATTACK_HANDLER(SkillId::kAran2BodyPressure) {
-  StunHitMobs(user, request, result, skill.prop(), skill.x());
+  StunHitMobs(user, result, request.skill_id, skill.prop(), skill.x());
 }
 
 // No client code reads ComboDrain n past its decode: the heal is the server's
-LONEMS_SKILL_HANDLER(SkillId::kAran2ComboDrain) {
-  SetSkillTemporaryStat(user, CharacterTemporaryStat::kComboDrain,
-                        skill.GetLevelData(level).x(), skill, level);
-}
+LONEMS_SKILL_BUFF(SkillId::kAran2ComboDrain,
+                  {CharacterTemporaryStat::kComboDrain, wz::SkillField::kX})
 
 // Its text: n percent of the damage dealt, at most 20% of max HP per attack
 LONEMS_SKILL_EVENT(SkillId::kAran2ComboDrain, SkillEvent::kAttackResolved) {
@@ -87,10 +64,8 @@ LONEMS_SKILL_EVENT(SkillId::kAran2ComboDrain, SkillEvent::kAttackResolved) {
 }
 
 // CalcDamage_ApplyWeaponChargeElemAttr 0xD03F00 only tests n against 0
-LONEMS_SKILL_HANDLER(SkillId::kAran2SnowCharge) {
-  SetSkillTemporaryStat(user, CharacterTemporaryStat::kWeaponCharge, level,
-                        skill, level);
-}
+LONEMS_SKILL_BUFF(SkillId::kAran2SnowCharge,
+                  {CharacterTemporaryStat::kWeaponCharge, kSkillStatLevel})
 
 // Its text: every hit slows the target. ShowAffectedSkill 0xAD3688 draws r
 LONEMS_SKILL_EVENT(SkillId::kAran2SnowCharge, SkillEvent::kAttackResolved) {
@@ -103,22 +78,18 @@ LONEMS_SKILL_EVENT(SkillId::kAran2SnowCharge, SkillEvent::kAttackResolved) {
   }
   const wz::SkillLevelData data =
       skill.GetLevelData(std::clamp(charge->value, 1, skill.max_level()));
-  const mob::MobTemporaryStatEntry slow{
-      .stat = mob::MobStatFlag::kSpeed,
-      .value = data.x(),
-      .reason = skill.skill_id(),
-      .expire = field::FieldClock::now() + std::chrono::seconds(data.y())};
-  SetHitMobStatus(user, *attack.result, std::span(&slow, 1), kSkillPropAlways,
-                  true);
+  SetHitMobStat(user, *attack.result, mob::MobStatFlag::kSpeed, data.x(),
+                skill.skill_id(), std::chrono::seconds(data.y()),
+                kSkillPropAlways, true);
 }
 
 // Its text: stuns normal monsters on prop for time. Not used on bosses
 LONEMS_ATTACK_HANDLER(SkillId::kAran2FinalCharge2) {
-  StunHitMobs(user, request, result, skill.prop(), skill.time());
+  StunHitMobs(user, result, request.skill_id, skill.prop(), skill.time());
 }
 
 LONEMS_ATTACK_HANDLER(SkillId::kAran2FinalCharge1011) {
-  StunHitMobs(user, request, result, skill.prop(), skill.time());
+  StunHitMobs(user, result, request.skill_id, skill.prop(), skill.time());
 }
 
 }  // namespace lonems::game::skill

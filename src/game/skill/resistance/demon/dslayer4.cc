@@ -46,14 +46,6 @@ constexpr int32_t kInfinityForceOn = 1;
 // UpdateMetamorphosisEffectChange 0x1459492 tests IgnorePCounter n with r
 constexpr int32_t kIgnorePCounterOn = 1;
 
-void SetSkillStat(user::User& user, const CharacterTemporaryStat stat,
-                  const int32_t value, const wz::SkillEntry& skill,
-                  const int32_t level) {
-  const stat::TemporaryStatEntry entry = MakeSkillTemporaryStat(
-      stat, value, skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&entry, 1));
-}
-
 void HealByLeech(user::User& target, const int64_t dealt,
                  const int32_t percent) {
   const int64_t max_hp = target.basic_stat().mhp;
@@ -118,19 +110,14 @@ LONEMS_ATTACK_GATE(SkillId::kUnknownDSlayer4Skill1010) {
 
 // info2 mes slow with mesToBoss: every target, bosses too
 LONEMS_ATTACK_HANDLER(SkillId::kDSlayer4DemonImpact) {
-  const mob::MobTemporaryStatEntry slow{
-      .stat = mob::MobStatFlag::kSpeed,
-      .value = skill.x(),
-      .reason = request.skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(skill.time())};
-  SetHitMobStatus(user, result, std::span(&slow, 1), skill.prop(), true);
+  SetHitMobStat(user, result, mob::MobStatFlag::kSpeed, skill.x(),
+                request.skill_id, std::chrono::seconds(skill.time()),
+                skill.prop(), true);
 }
 
 // No client code reads ComboDrain n past its decode: the heal is the server's
-LONEMS_SKILL_HANDLER(SkillId::kDSlayer4LeechAura) {
-  SetSkillStat(user, CharacterTemporaryStat::kComboDrain,
-               skill.GetLevelData(level).x(), skill, level);
-}
+LONEMS_SKILL_BUFF(SkillId::kDSlayer4LeechAura,
+                  {CharacterTemporaryStat::kComboDrain, wz::SkillField::kX})
 
 // Its text: x% of the damage to the party in range, at most 50% of max HP
 LONEMS_SKILL_EVENT(SkillId::kDSlayer4LeechAura, SkillEvent::kAttackResolved) {
@@ -182,19 +169,17 @@ LONEMS_ATTACK_HANDLER(SkillId::kDSlayer4DemonCry) {
       make(mob::MobStatFlag::kPDR, -skill.x()),
       make(mob::MobStatFlag::kMDR, -skill.x()),
   };
-  for (const combat::AttackTargetResult& target : result.target_list()) {
-    const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
-    if (target.killed || target.damage <= 0 || mob == nullptr || mob->dead()) {
-      continue;
-    }
-    const auto lost = static_cast<int32_t>(int64_t{mob->mob_template().acc()} *
-                                           skill.x() / util::kPercent);
-    const mob::MobTemporaryStatEntry accuracy =
-        make(mob::MobStatFlag::kACC, -lost);
-    std::ignore = field->SetMobTemporaryStat(target.mob_id, weakened, now);
-    std::ignore =
-        field->SetMobTemporaryStat(target.mob_id, std::span(&accuracy, 1), now);
-  }
+  ForEachLiveHitMob(
+      *field, result, HitDamage::kDamaged,
+      [&](const combat::AttackTargetResult& target, const mob::Mob& mob) {
+        const auto lost = static_cast<int32_t>(
+            int64_t{mob.mob_template().acc()} * skill.x() / util::kPercent);
+        const mob::MobTemporaryStatEntry accuracy =
+            make(mob::MobStatFlag::kACC, -lost);
+        std::ignore = field->SetMobTemporaryStat(target.mob_id, weakened, now);
+        std::ignore = field->SetMobTemporaryStat(target.mob_id,
+                                                 std::span(&accuracy, 1), now);
+      });
   IncDevilCry(user);
 }
 
@@ -244,38 +229,37 @@ LONEMS_ATTACK_HANDLER(SkillId::kDSlayer4BindingDarkness) {
       .reason = request.skill_id,
       .expire = now + std::chrono::seconds(skill.time())};
   combat::AttackResult bound;
-  for (const combat::AttackTargetResult& target : result.target_list()) {
-    mob::Mob* mob = field->mob_pool().Find(target.mob_id);
-    if (target.killed || target.damage <= 0 || mob == nullptr || mob->dead()) {
-      continue;
-    }
-    const bool boss = mob->IsBossMob();
-    if (boss) {
-      const field::FieldClock::time_point end =
-          mob->GetTimeResistEnd(request.skill_id);
-      if (end > now) {
-        field->user_pool().Broadcast(net::packets::mob_pool::MobTimeResist(
-            target.mob_id, request.skill_id, ResistSeconds(end - now),
-            user.character_id()));
-        continue;
-      }
-    }
-    if (!field->SetMobTemporaryStat(target.mob_id, std::span(&bind, 1), now)) {
-      continue;
-    }
-    if (mob::Mob* bound_mob = field->mob_pool().Find(target.mob_id);
-        boss && bound_mob != nullptr) {
-      bound_mob->SetTimeResist(request.skill_id,
-                               now + constants::kBindingDarknessBossResist);
-      field->user_pool().Broadcast(net::packets::mob_pool::MobTimeResist(
-          target.mob_id, request.skill_id,
-          ResistSeconds(constants::kBindingDarknessBossResist),
-          user.character_id()));
-    }
-    if (RollSkillProp(*field, skill.prop())) {
-      bound.targets[bound.target_count++] = target;
-    }
-  }
+  ForEachLiveHitMob(
+      *field, result, HitDamage::kDamaged,
+      [&](const combat::AttackTargetResult& target, const mob::Mob& mob) {
+        const bool boss = mob.IsBossMob();
+        if (boss) {
+          const field::FieldClock::time_point end =
+              mob.GetTimeResistEnd(request.skill_id);
+          if (end > now) {
+            field->user_pool().Broadcast(net::packets::mob_pool::MobTimeResist(
+                target.mob_id, request.skill_id, ResistSeconds(end - now),
+                user.character_id()));
+            return;
+          }
+        }
+        if (!field->SetMobTemporaryStat(target.mob_id, std::span(&bind, 1),
+                                        now)) {
+          return;
+        }
+        if (mob::Mob* bound_mob = field->mob_pool().Find(target.mob_id);
+            boss && bound_mob != nullptr) {
+          bound_mob->SetTimeResist(request.skill_id,
+                                   now + constants::kBindingDarknessBossResist);
+          field->user_pool().Broadcast(net::packets::mob_pool::MobTimeResist(
+              target.mob_id, request.skill_id,
+              ResistSeconds(constants::kBindingDarknessBossResist),
+              user.character_id()));
+        }
+        if (RollSkillProp(*field, skill.prop())) {
+          bound.targets[bound.target_count++] = target;
+        }
+      });
   BurnHitMobs(user, bound,
               SkillBurn{.skill_id = request.skill_id,
                         .lines = request.hit_count,
@@ -288,8 +272,9 @@ LONEMS_ATTACK_HANDLER(SkillId::kDSlayer4BindingDarkness) {
 
 // Its text: consumes all remaining Fury, then every Fury skill is free
 LONEMS_SKILL_HANDLER(SkillId::kDSlayer4BoundlessRage) {
-  SetSkillStat(user, CharacterTemporaryStat::kInfinityForce, kInfinityForceOn,
-               skill, level);
+  static constexpr std::array<SkillStat, 1> kRows = {
+      SkillStat{CharacterTemporaryStat::kInfinityForce, kInfinityForceOn}};
+  SetSkillStats(user, skill, level, kRows);
   user.IncMp(-user.character_data().character_stat().mp);
 }
 
@@ -306,9 +291,7 @@ LONEMS_SKILL_HANDLER(SkillId::kDSlayer4ForLiberty) {
 }
 
 // get_shadow_parter_skillid 0xD0757A copies each line at n percent
-LONEMS_SKILL_HANDLER(SkillId::kDSlayer4BlueBlood) {
-  SetSkillStat(user, CharacterTemporaryStat::kShadowPartner,
-               skill.GetLevelData(level).x(), skill, level);
-}
+LONEMS_SKILL_BUFF(SkillId::kDSlayer4BlueBlood,
+                  {CharacterTemporaryStat::kShadowPartner, wz::SkillField::kX})
 
 }  // namespace lonems::game::skill

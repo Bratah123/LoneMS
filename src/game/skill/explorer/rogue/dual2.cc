@@ -11,13 +11,9 @@
 
 namespace lonems::game::skill {
 
-LONEMS_SKILL_HANDLER(SkillId::kDual2ChannelKarma) {
-  const stat::TemporaryStatEntry karma =
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kIndiePAD,
-                             skill.GetLevelData(level).indie_pad(), skill,
-                             level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&karma, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kDual2ChannelKarma,
+                  {stat::CharacterTemporaryStat::kIndiePAD,
+                   wz::SkillField::kIndiePad})
 
 // DoActiveSkill_WeaponBooster 0x1546EE0 sends it only with dagger and katara
 LONEMS_SKILL_HANDLER(SkillId::kDual2KataraBooster) {

@@ -132,11 +132,6 @@ void AddDiceFace(stat::DiceInfo& info, const wz::SkillLevelData& data,
   }
 }
 
-[[nodiscard]] int32_t LearnedProp(const user::User& user, const SkillId id) {
-  const stat::LearnedSkill learned = user.GetLearnedSkill(SkillIdValue(id));
-  return learned.learned() ? learned.data().prop() : 0;
-}
-
 [[nodiscard]] int32_t RollOtherFace(const field::Field& field,
                                     const int32_t face) {
   util::Rng* rng = field.rng();
@@ -242,10 +237,15 @@ void RollDoubleDown(user::User& user, const wz::SkillEntry& skill,
   if (field == nullptr) {
     return;
   }
-  const int32_t addition = hypers ? LearnedProp(user, hypers->addition) : 0;
-  const int32_t enhance = hypers ? LearnedProp(user, hypers->enhance) : 0;
-  const int32_t saving_grace =
-      hypers ? LearnedProp(user, hypers->saving_grace) : 0;
+  const int32_t addition =
+      hypers ? LearnedValue(user, hypers->addition, &wz::SkillLevelData::prop)
+             : 0;
+  const int32_t enhance =
+      hypers ? LearnedValue(user, hypers->enhance, &wz::SkillLevelData::prop)
+             : 0;
+  const int32_t saving_grace = hypers ? LearnedValue(user, hypers->saving_grace,
+                                                     &wz::SkillLevelData::prop)
+                                      : 0;
   const bool forced =
       user.skill_values().Get(skill.skill_id(), kForcedDoubleValue) != 0;
   const wz::SkillLevelData data = skill.GetLevelData(level);
@@ -309,20 +309,13 @@ LONEMS_SKILL_HANDLER(SkillId::kPirateOctopush) {}
 
 void SetWhalerPotion(user::User& user, const wz::SkillEntry& skill,
                      const int32_t level) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieMHPR, data.x(),
-                             skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kAsrR, data.y(), skill,
-                             level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kTerR, data.v(), skill,
-                             level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kDamageReduce, data.w(),
-                             skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
+  static constexpr std::array<SkillStat, 4> kRows = {{
+      {CharacterTemporaryStat::kIndieMHPR, wz::SkillField::kX},
+      {CharacterTemporaryStat::kAsrR, wz::SkillField::kY},
+      {CharacterTemporaryStat::kTerR, wz::SkillField::kV},
+      {CharacterTemporaryStat::kDamageReduce, wz::SkillField::kW},
+  }};
+  SetSkillStats(user, skill, level, kRows);
 }
 
 void StunHitMobsOnHcProp(const user::User& user,
@@ -332,13 +325,7 @@ void StunHitMobsOnHcProp(const user::User& user,
   if (data.hc_time() <= 0 || data.hc_prop() <= 0) {
     return;
   }
-  const mob::MobTemporaryStatEntry stun{
-      .stat = mob::MobStatFlag::kStun,
-      .value = kSkillMobStatusActive,
-      .reason = skill_id,
-      .expire =
-          field::FieldClock::now() + std::chrono::seconds(data.hc_time())};
-  SetHitMobStatus(user, result, std::span(&stun, 1), data.hc_prop(), false);
+  StunHitMobs(user, result, skill_id, data.hc_prop(), data.hc_time());
 }
 
 void ShowSkillAffected(user::User& user, const int32_t skill_id,

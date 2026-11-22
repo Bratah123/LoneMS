@@ -197,10 +197,10 @@ LONEMS_SKILL_EVENT(SkillId::kWindBreaker3SecondWind,
     return;
   }
   SendDodgeSkillReadyOnEvasion(user, skill.skill_id(), missed);
-  const stat::TemporaryStatEntry attack = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kIndiePAD, skill.GetLevelData(level).indie_pad(),
-      skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&attack, 1));
+  static constexpr std::array<SkillStat, 1> kRows = {{
+      {CharacterTemporaryStat::kIndiePAD, wz::SkillField::kIndiePad},
+  }};
+  SetSkillStats(user, skill, level, kRows);
 }
 
 }  // namespace lonems::game::skill

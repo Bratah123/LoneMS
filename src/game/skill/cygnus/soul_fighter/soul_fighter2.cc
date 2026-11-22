@@ -1,5 +1,3 @@
-#include <span>
-
 #include "game/skill/cygnus/soul_fighter/soul_fighter.h"
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/skill.h"
@@ -21,13 +19,9 @@ LONEMS_SKILL_HANDLER(SkillId::kSoulFighter2FallingMoon) {
   ApplyStance(user, Pose::kFallingMoon, PoseChange::kWithAction);
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kSoulFighter2DivineHand) {
-  const stat::TemporaryStatEntry pad =
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kIndiePAD,
-                             skill.GetLevelData(level).indie_pad(), skill,
-                             level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&pad, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kSoulFighter2DivineHand,
+                  {stat::CharacterTemporaryStat::kIndiePAD,
+                   wz::SkillField::kIndiePad})
 
 // DoActiveSkill_WeaponBooster(30, 40), Booster n the skill's x
 LONEMS_SKILL_HANDLER(SkillId::kSoulFighter2SoulSpeed) {

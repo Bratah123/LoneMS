@@ -31,12 +31,8 @@ void StunEtherPulseTargets(const user::User& user,
     return;
   }
   const wz::SkillLevelData data = pulse.data();
-  const mob::MobTemporaryStatEntry stun{
-      .stat = mob::MobStatFlag::kStun,
-      .value = kSkillMobStatusActive,
-      .reason = SkillIdValue(SkillId::kKannaEtherPulse),
-      .expire = field::FieldClock::now() + std::chrono::seconds(data.time())};
-  SetHitMobStatus(user, result, std::span(&stun, 1), data.prop(), false);
+  StunHitMobs(user, result, SkillIdValue(SkillId::kKannaEtherPulse),
+              data.prop(), data.time());
 }
 
 }  // namespace

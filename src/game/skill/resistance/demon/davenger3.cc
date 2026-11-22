@@ -45,7 +45,7 @@ constexpr int32_t kDiabolicRecovery =
     SkillIdValue(SkillId::kDAvenger3DiabolicRecovery);
 
 // Heals percent of max HP, never past it. Nothing for a dead user
-void HealMaxHpPercent(user::User& user, const int32_t percent) {
+void HealMissingHpByMaxHpPercent(user::User& user, const int32_t percent) {
   if (user.dead() || percent <= 0) {
     return;
   }
@@ -63,7 +63,7 @@ void HealMaxHpPercent(user::User& user, const int32_t percent) {
 // Its text: hit enemies while held to absorb y% HP. The release heals nothing
 LONEMS_ATTACK_HANDLER(SkillId::kDAvenger3VitalityVeil) {
   if (request.keydown == 0 && HitAny(result)) {
-    HealMaxHpPercent(user, skill.y());
+    HealMissingHpByMaxHpPercent(user, skill.y());
   }
 }
 
@@ -92,12 +92,7 @@ LONEMS_ATTACK_GATE(SkillId::kDAvenger3ShieldCharge1011) {
 
 // Its text: a chance to stun. Not used on bosses
 LONEMS_ATTACK_HANDLER(SkillId::kDAvenger3ShieldCharge1011) {
-  const mob::MobTemporaryStatEntry stun{
-      .stat = mob::MobStatFlag::kStun,
-      .value = kSkillMobStatusActive,
-      .reason = request.skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(skill.time())};
-  SetHitMobStatus(user, result, std::span(&stun, 1), skill.prop(), false);
+  StunHitMobs(user, result, request.skill_id, skill.prop(), skill.time());
 }
 
 // Its x, y and z plus the three hypers, which no client code reads
@@ -136,7 +131,7 @@ LONEMS_SKILL_HANDLER(SkillId::kDAvenger3DiabolicRecovery) {
                              data.x(), skill, level, now),
   };
   user.SetTemporaryStat(entries);
-  HealMaxHpPercent(user, data.x());
+  HealMissingHpByMaxHpPercent(user, data.x());
   std::ignore = user.SetSkillValue(
       kDiabolicRecovery, kNextRecoveryValue,
       util::NowSteadyMillis() +
@@ -167,7 +162,7 @@ LONEMS_SKILL_EVENT(SkillId::kDAvenger3DiabolicRecovery,
       kDiabolicRecovery, kNextRecoveryValue,
       now + int64_t{std::max(skill.GetLevelData(level).w(), 1)} *
                 util::kMillisPerSecond);
-  HealMaxHpPercent(user, recovery->value);
+  HealMissingHpByMaxHpPercent(user, recovery->value);
 }
 
 }  // namespace lonems::game::skill

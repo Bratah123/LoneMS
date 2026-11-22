@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -20,6 +19,7 @@
 #include "game/item/item_growth.h"
 #include "game/item/item_slot.h"
 #include "game/item/potential.h"
+#include "util/numeric.h"
 #include "util/rng.h"
 #include "util/time.h"
 #include "wz/android_info.h"
@@ -652,10 +652,7 @@ bool IsNickItem(const int32_t item_id) {
 }
 
 int32_t GetActiveNickItem(const character::CharacterData& character) {
-  const std::string_view value = character.GetQuest(kActiveNickItemQuestId);
-  int32_t parsed = 0;
-  std::from_chars(value.data(), value.data() + value.size(), parsed);
-  return parsed;
+  return util::ParseInt32Prefix(character.GetQuest(kActiveNickItemQuestId));
 }
 
 int32_t GetSoulOptionLevel(const wz::ItemTemplate& weapon) {

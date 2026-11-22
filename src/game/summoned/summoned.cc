@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <chrono>
 #include <cstdint>
 #include <optional>
@@ -18,6 +17,7 @@
 #include "game/stat/basic_stat.h"
 #include "game/summoned/summoned_handler.h"
 #include "net/packet.h"
+#include "util/find.h"
 #include "util/numeric.h"
 #include "wz/game_data.h"
 #include "wz/skill_info.h"
@@ -157,15 +157,12 @@ std::optional<uint8_t> SkillActionOf(const std::string_view name) {
   if (!name.starts_with(kSkillPrefix)) {
     return std::nullopt;
   }
-  const std::string_view digits = name.substr(kSkillPrefix.size());
-  int32_t index = 0;
-  const auto [end, error] =
-      std::from_chars(digits.data(), digits.data() + digits.size(), index);
-  if (error != std::errc{} || end != digits.data() + digits.size() ||
-      index < 1 || index > kSkillActionCount) {
+  const std::optional<int32_t> index =
+      util::ParseInt32(name.substr(kSkillPrefix.size()));
+  if (!index || *index < 1 || *index > kSkillActionCount) {
     return std::nullopt;
   }
-  return static_cast<uint8_t>(kFirstSkillAction + index - 1);
+  return static_cast<uint8_t>(kFirstSkillAction + *index - 1);
 }
 
 void AddActionInfos(const int32_t skill_id, const wz::WzProperty summon,
@@ -179,16 +176,6 @@ void AddActionInfos(const int32_t skill_id, const wz::WzProperty summon,
                                             .attack = ReadAttackInfo(info)});
     }
   }
-}
-
-std::optional<int32_t> ParseSkillId(const std::string_view text) {
-  int32_t value = 0;
-  const auto [end, error] =
-      std::from_chars(text.data(), text.data() + text.size(), value);
-  if (error != std::errc{} || end != text.data() + text.size()) {
-    return std::nullopt;
-  }
-  return value;
 }
 
 // The move and assist a summon node's actions point to
@@ -219,7 +206,7 @@ SummonedSkillTables BuildSummonedSkills() {
       if (!summon.valid()) {
         continue;
       }
-      if (const std::optional<int32_t> id = ParseSkillId(skill.name())) {
+      if (const std::optional<int32_t> id = util::ParseInt32(skill.name())) {
         tables.skills.push_back(
             SummonedSkillEntry{.skill_id = *id,
                                .type = TypeFromSummonNode(summon),
@@ -250,10 +237,7 @@ const SummonedSkillTables& SummonedTables() {
 
 const SummonedSkillEntry* FindSummonedSkill(const int32_t skill_id) {
   const std::vector<SummonedSkillEntry>& skills = SummonedTables().skills;
-  const auto found = std::ranges::lower_bound(skills, skill_id, {},
-                                              &SummonedSkillEntry::skill_id);
-  return found != skills.end() && found->skill_id == skill_id ? &*found
-                                                              : nullptr;
+  return util::FindSorted(skills, skill_id, &SummonedSkillEntry::skill_id);
 }
 
 bool ReadToEnd(const net::InPacket& packet) {

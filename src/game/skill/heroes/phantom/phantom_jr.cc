@@ -307,26 +307,13 @@ LONEMS_SKILL_USE_GATE(SkillId::kPhantomJrShroudWalk) {
 }
 
 // CUser::IsShroud 0x1489210 reads n. Its second press is a CP 230
-LONEMS_SKILL_HANDLER(SkillId::kPhantomJrShroudWalk) {
-  const stat::TemporaryStatEntry shroud = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kInvisible, skill.GetLevelData(level).x(), skill,
-      level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&shroud, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kPhantomJrShroudWalk,
+                  {CharacterTemporaryStat::kInvisible, wz::SkillField::kX})
 
 // CheckLocalUserInDetectedScope 0xBAEBE0 tests Sneak. A guard sends CP 230
-LONEMS_SKILL_HANDLER(SkillId::kPhantomJrGhostwalk) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kSneak, data.x(), skill,
-                             level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kSpeed, data.speed(),
-                             skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kPhantomJrGhostwalk,
+                  {CharacterTemporaryStat::kSneak, wz::SkillField::kX},
+                  {CharacterTemporaryStat::kSpeed, wz::SkillField::kSpeed})
 
 // DoActiveSkill_PatrolAttract 0x1537430 tosses the coin with no CP 229
 LONEMS_SKILL_HANDLER(SkillId::kPhantomJrChumpChange) {}

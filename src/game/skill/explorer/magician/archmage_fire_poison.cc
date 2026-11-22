@@ -172,8 +172,6 @@ LONEMS_ATTACK_HANDLER(SkillId::kArchmageFirePoisonFlameHaze) {
 }
 
 LONEMS_ATTACK_HANDLER(SkillId::kArchmageFirePoisonParalyze) {
-  const stat::LearnedSkill cripple = user.GetLearnedSkill(
-      SkillIdValue(SkillId::kArchmageFirePoisonParalyzeCripple));
   const mob::MobTemporaryStatEntry stun{
       .stat = mob::MobStatFlag::kStun,
       .value = kSkillMobStatusActive,
@@ -181,8 +179,11 @@ LONEMS_ATTACK_HANDLER(SkillId::kArchmageFirePoisonParalyze) {
       .expire = field::FieldClock::now() + std::chrono::seconds(skill.time())};
   BurnHitMobsOnProp(
       user, result,
-      MakeFirePoisonBurn(user, request.skill_id, skill, request.hit_count,
-                         cripple.learned() ? cripple.data().dot() : 0, 0),
+      MakeFirePoisonBurn(
+          user, request.skill_id, skill, request.hit_count,
+          LearnedValue(user, SkillId::kArchmageFirePoisonParalyzeCripple,
+                       &wz::SkillLevelData::dot),
+          0),
       std::span(&stun, 1), skill.prop(), false);
 }
 

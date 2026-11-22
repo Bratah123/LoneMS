@@ -4,9 +4,10 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <span>
 #include <vector>
+
+#include "util/find.h"
 
 namespace lonems::wz {
 
@@ -24,14 +25,6 @@ template <typename T>
 [[nodiscard]] std::span<const T> Slice(const std::vector<T>& values,
                                        const Range& range) {
   return std::span(values).subspan(range.offset, range.count);
-}
-
-template <typename T, typename Key>
-[[nodiscard]] const T* FindSorted(const std::vector<T>& values,
-                                  const int32_t id, Key key) {
-  const auto found = std::ranges::lower_bound(values, id, {}, key);
-  return found != values.end() && std::invoke(key, *found) == id ? &*found
-                                                                 : nullptr;
 }
 
 }  // namespace lonems::wz

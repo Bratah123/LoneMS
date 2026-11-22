@@ -166,12 +166,8 @@ void Ignite(user::User& user, const wz::SkillEntry& skill, const int32_t level,
 }  // namespace
 
 // The v162 CTS 394 is a PAD stat, so the buff's icon goes on Ember 363
-LONEMS_SKILL_HANDLER(SkillId::kFlameWizard2Ignition) {
-  const stat::TemporaryStatEntry ignition =
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kEmber, kIgnitionActive,
-                             skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&ignition, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kFlameWizard2Ignition,
+                  {CharacterTemporaryStat::kEmber, kIgnitionActive})
 
 // Every hit of the caster's own attacks rolls prop per target
 LONEMS_SKILL_EVENT(SkillId::kFlameWizard2Ignition,
@@ -295,18 +291,11 @@ LONEMS_SKILL_EVENT(SkillId::kFlameWizard2Flashfire, SkillEvent::kFieldTick) {
   user.ClearSkillValues(skill.skill_id());
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kFlameWizard2WordOfFire) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieMAD,
-                             data.indie_mad(), skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieBooster,
-                             data.indie_booster(), skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kFlameWizard2WordOfFire,
+                  {CharacterTemporaryStat::kIndieMAD,
+                   wz::SkillField::kIndieMad},
+                  {CharacterTemporaryStat::kIndieBooster,
+                   wz::SkillField::kIndieBooster})
 
 // x percent of the max MP back at once
 LONEMS_SKILL_HANDLER(SkillId::kFlameWizard2ControlledBurn) {

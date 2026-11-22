@@ -77,6 +77,6 @@ class ObtacleAtomRain {
   FieldClock::time_point next_wave_ = FieldClock::time_point::max();
 };
 
-}
+}  // namespace lonems::game::field
 
 #endif

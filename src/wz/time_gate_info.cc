@@ -7,6 +7,7 @@
 #include <string_view>
 #include <utility>
 
+#include "util/find.h"
 #include "wz/game_data.h"
 #include "wz/wz_package.h"
 
@@ -49,9 +50,7 @@ const TimeGateInfo& TimeGateInfo::Get() {
 }
 
 const TimeGateVillage* TimeGateInfo::GetInfo(const std::string_view key) const {
-  const auto found =
-      std::ranges::lower_bound(villages_, key, {}, &TimeGateVillage::key);
-  return found != villages_.end() && found->key == key ? &*found : nullptr;
+  return util::FindSorted(villages_, key, &TimeGateVillage::key);
 }
 
 }  // namespace lonems::wz

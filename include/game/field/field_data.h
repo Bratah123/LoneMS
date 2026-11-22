@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "game/character/avatar_look.h"
+#include "util/load_error.h"
 #include "wz/field_info.h"
 
 namespace lonems::game::field {
@@ -66,14 +67,7 @@ class FieldDataInfo {
   std::vector<FieldData> fields_;
 };
 
-struct FieldDataLoadError {
-  std::string path;
-  int32_t line = 0;
-  std::string key;
-  std::string message;
-
-  [[nodiscard]] std::string ToString() const;
-};
+using FieldDataLoadError = util::LoadError;
 
 struct FieldDataLoadResult {
   std::shared_ptr<const FieldDataInfo> info =

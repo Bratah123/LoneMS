@@ -15,14 +15,15 @@
 #include <utility>
 #include <vector>
 
-#include "game/combat/calc_damage/calc_damage_pvm.h"
 #include "game/constants/mob/mob_skill_constants.h"
+#include "game/job/job.h"
 #include "game/mob/escort.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_geometry.h"
 #include "game/mob/mob_skill.h"
 #include "game/skill/skill_id.h"
 #include "net/packet.h"
+#include "util/find.h"
 #include "util/log.h"
 #include "util/numeric.h"
 #include "wz/mob_info.h"
@@ -161,10 +162,8 @@ void Mob::SetController(const uint32_t character_id) {
 }
 
 std::optional<int32_t> Mob::GetClientMp(const uint32_t character_id) const {
-  const auto kept = std::span(client_mps_).first(client_mp_count_);
-  if (const auto found =
-          std::ranges::find(kept, character_id, &ClientMp::character_id);
-      found != kept.end()) {
+  if (const ClientMp* found =
+          util::FindPtr(client_mps_, character_id, &ClientMp::character_id)) {
     return found->mp;
   }
   // CMob::Init 0xAE4762 starts every viewer's copy at 0
@@ -175,27 +174,21 @@ std::optional<int32_t> Mob::GetClientMp(const uint32_t character_id) const {
 }
 
 void Mob::SetClientMp(const uint32_t character_id, const int32_t mp) {
-  const auto kept = std::span(client_mps_).first(client_mp_count_);
-  if (const auto found =
-          std::ranges::find(kept, character_id, &ClientMp::character_id);
-      found != kept.end()) {
+  if (ClientMp* found =
+          util::FindPtr(client_mps_, character_id, &ClientMp::character_id)) {
     found->mp = mp;
     return;
   }
-  if (client_mp_count_ == client_mps_.size()) {
+  if (client_mps_.TryPush(ClientMp{.character_id = character_id, .mp = mp}) ==
+      nullptr) {
     client_mp_overflow_ = true;
-    return;
   }
-  client_mps_[client_mp_count_++] =
-      ClientMp{.character_id = character_id, .mp = mp};
 }
 
 void Mob::ForgetClientMp(const uint32_t character_id) {
-  const auto kept = std::span(client_mps_).first(client_mp_count_);
-  if (const auto found =
-          std::ranges::find(kept, character_id, &ClientMp::character_id);
-      found != kept.end()) {
-    *found = client_mps_[--client_mp_count_];
+  if (ClientMp* found =
+          util::FindPtr(client_mps_, character_id, &ClientMp::character_id)) {
+    client_mps_.EraseUnordered(found);
   }
 }
 
@@ -299,18 +292,15 @@ bool Mob::RegenMp(const MobStatClock::time_point now) {
 
 MobStatFlags Mob::ResetTemporaryStat(const MobStatFlags& flags) {
   MobStatFlags reset;
-  size_t kept = 0;
-  for (size_t index = 0; index < temporary_stat_count_; ++index) {
-    const MobTemporaryStatEntry& entry = temporary_stats_[index];
-    if (flags.Test(entry.stat)) {
-      temporary_flags_.Reset(entry.stat);
-      reset.Set(entry.stat);
-      ClearTrailerData(entry.stat);
-    } else {
-      temporary_stats_[kept++] = entry;
+  temporary_stats_.EraseIf([&](const MobTemporaryStatEntry& entry) {
+    if (!flags.Test(entry.stat)) {
+      return false;
     }
-  }
-  temporary_stat_count_ = kept;
+    temporary_flags_.Reset(entry.stat);
+    reset.Set(entry.stat);
+    ClearTrailerData(entry.stat);
+    return true;
+  });
   if (!reset.IsEmpty()) {
     ++calc_damage_stat_index_;
     calc_damage_stat_refreshes_ = 0;
@@ -352,16 +342,11 @@ DamageResult Mob::Damage(const uint32_t attacker, const int64_t amount) {
   }
   const int64_t dealt = std::min(amount, hp_);
   hp_ -= dealt;
-  const std::span<DamageLogEntry> log =
-      std::span(damage_log_).first(damage_log_size_);
-  const auto entry =
-      std::ranges::find(log, attacker, &DamageLogEntry::character_id);
-  if (entry != log.end()) {
+  if (DamageLogEntry* entry =
+          util::FindPtr(damage_log_, attacker, &DamageLogEntry::character_id)) {
     entry->damage += dealt;
-  } else if (damage_log_size_ < damage_log_.size()) {
-    damage_log_[damage_log_size_++] =
-        DamageLogEntry{.character_id = attacker, .damage = dealt};
-  } else {
+  } else if (damage_log_.TryPush(DamageLogEntry{.character_id = attacker,
+                                                .damage = dealt}) == nullptr) {
     unlogged_damage_ += dealt;
   }
   const bool killed = hp_ == 0;
@@ -389,25 +374,19 @@ void DamageSharingInfo::Init(const int32_t attack_index,
                              const MobStatClock::time_point end) {
   attack_index_ = attack_index;
   end_ = end;
-  share_count_ = 0;
+  shares_.clear();
   inside_count_ = 0;
 }
 
 const DamageSharingInfo::Share* DamageSharingInfo::Find(
     const uint32_t character_id) const {
-  const std::span<const Share> list = shares();
-  const auto found =
-      std::ranges::find(list, character_id, &Share::character_id);
-  return found == list.end() ? nullptr : &*found;
+  return util::FindPtr(shares_, character_id, &Share::character_id);
 }
 
 DamageShareReport DamageSharingInfo::Report(
     const uint32_t character_id, const bool inside,
     const MobStatClock::time_point now) {
-  const std::span<Share> list = std::span(shares_).first(share_count_);
-  const auto found =
-      std::ranges::find(list, character_id, &Share::character_id);
-  Share* share = found == list.end() ? nullptr : &*found;
+  Share* share = util::FindPtr(shares_, character_id, &Share::character_id);
   DamageShareReport report{.accepted = false,
                            .inside = share != nullptr && share->inside,
                            .count = inside_count_,
@@ -417,13 +396,11 @@ DamageShareReport DamageSharingInfo::Report(
     return report;
   }
   if (share == nullptr && inside) {
-    if (share_count_ < shares_.size()) {
-      share = &shares_[share_count_++];
-    } else if (const auto outside =
-                   std::ranges::find(list, false, &Share::inside);
-               outside != list.end()) {
-      share = &*outside;
-    } else {
+    share = shares_.TryPush(Share{});
+    if (share == nullptr) {
+      share = util::FindPtr(shares_, false, &Share::inside);
+    }
+    if (share == nullptr) {
       return report;
     }
     *share = Share{};
@@ -450,15 +427,12 @@ DamageShareReport DamageSharingInfo::Report(
 }
 
 bool DamageSharingInfo::Remove(const uint32_t character_id) {
-  const std::span<Share> list = std::span(shares_).first(share_count_);
-  const auto found =
-      std::ranges::find(list, character_id, &Share::character_id);
-  if (found == list.end()) {
+  Share* found = util::FindPtr(shares_, character_id, &Share::character_id);
+  if (found == nullptr) {
     return false;
   }
   const bool was_inside = found->inside;
-  *found = list.back();
-  --share_count_;
+  shares_.EraseUnordered(found);
   if (!was_inside) {
     return false;
   }
@@ -468,7 +442,7 @@ bool DamageSharingInfo::Remove(const uint32_t character_id) {
 }
 
 void DamageSharingInfo::RecordNewCount() {
-  for (Share& share : std::span(shares_).first(share_count_)) {
+  for (Share& share : shares_) {
     if (share.inside) {
       share.previous_count = share.count;
       share.count = inside_count_;
@@ -593,7 +567,7 @@ void Mob::EncodeTemporary(net::OutPacket& packet, const MobStatFlags& flags,
         break;
       case layout::TrailerKind::kBurned:
         // DecodeTemporary 0xD2A14A stores the count as MobStat +692
-        packet.Encode1(static_cast<uint8_t>(burned_info_count_));
+        packet.Encode1(static_cast<uint8_t>(burned_infos_.size()));
         for (const BurnedInfo& burn : burned_infos()) {
           EncodeBurnedInfo(packet, burn, now);
         }
@@ -618,10 +592,7 @@ bool HasMovementAffectingMobStat(const MobStatFlags& flags) {
 
 const MobTemporaryStatEntry* Mob::GetTemporaryStat(
     const MobStatFlag stat) const {
-  const std::span<const MobTemporaryStatEntry> stats = temporary_stats();
-  const auto found =
-      std::ranges::find(stats, stat, &MobTemporaryStatEntry::stat);
-  return found == stats.end() ? nullptr : &*found;
+  return util::FindPtr(temporary_stats_, stat, &MobTemporaryStatEntry::stat);
 }
 
 MobStatFlags Mob::SetTemporaryStat(
@@ -634,23 +605,18 @@ MobStatFlags Mob::SetTemporaryStat(
                     static_cast<int>(std::to_underlying(entry.stat)));
       continue;
     }
-    size_t index = 0;
-    while (index < temporary_stat_count_ &&
-           temporary_stats_[index].stat != entry.stat) {
-      ++index;
-    }
-    if (index == temporary_stat_count_) {
-      if (temporary_stat_count_ == temporary_stats_.size()) {
-        continue;
+    if (MobTemporaryStatEntry* held = util::FindPtr(
+            temporary_stats_, entry.stat, &MobTemporaryStatEntry::stat)) {
+      if (held->value != entry.value || held->reason != entry.reason ||
+          held->extra != entry.extra) {
+        refresh_only = false;
       }
-      ++temporary_stat_count_;
+      *held = entry;
+    } else if (temporary_stats_.TryPush(entry) != nullptr) {
       refresh_only = false;
-    } else if (const MobTemporaryStatEntry& held = temporary_stats_[index];
-               held.value != entry.value || held.reason != entry.reason ||
-               held.extra != entry.extra) {
-      refresh_only = false;
+    } else {
+      continue;
     }
-    temporary_stats_[index] = entry;
     temporary_flags_.Set(entry.stat);
     changed.Set(entry.stat);
   }
@@ -668,18 +634,15 @@ MobStatFlags Mob::SetTemporaryStat(
 MobStatFlags Mob::ResetExpiredTemporaryStats(
     const MobStatClock::time_point now) {
   MobStatFlags reset;
-  size_t kept = 0;
-  for (size_t index = 0; index < temporary_stat_count_; ++index) {
-    const MobTemporaryStatEntry& entry = temporary_stats_[index];
-    if (entry.expire <= now) {
-      temporary_flags_.Reset(entry.stat);
-      reset.Set(entry.stat);
-      ClearTrailerData(entry.stat);
-    } else {
-      temporary_stats_[kept++] = entry;
+  temporary_stats_.EraseIf([&](const MobTemporaryStatEntry& entry) {
+    if (entry.expire > now) {
+      return false;
     }
-  }
-  temporary_stat_count_ = kept;
+    temporary_flags_.Reset(entry.stat);
+    reset.Set(entry.stat);
+    ClearTrailerData(entry.stat);
+    return true;
+  });
   if (!reset.IsEmpty()) {
     ++calc_damage_stat_index_;
     calc_damage_stat_refreshes_ = 0;
@@ -702,35 +665,30 @@ MobStatFlags Mob::ClearAddBuffStat() {
 size_t Mob::AddExchangeSummons(const std::span<const uint32_t> summons) {
   size_t added = 0;
   for (const uint32_t summon : summons) {
-    if (exchange_summon_count_ == exchange_summons_.size()) {
+    if (exchange_summons_.TryPush(summon) == nullptr) {
       break;
     }
-    exchange_summons_[exchange_summon_count_++] = summon;
     ++added;
   }
   return added;
 }
 
 bool Mob::ForgetExchangeSummon(const uint32_t summon) {
-  const std::span<uint32_t> held =
-      std::span(exchange_summons_).first(exchange_summon_count_);
-  const auto found = std::ranges::find(held, summon);
-  if (found == held.end()) {
+  uint32_t* found = util::FindPtr(exchange_summons_, summon);
+  if (found == nullptr) {
     return false;
   }
-  *found = held.back();
-  --exchange_summon_count_;
+  exchange_summons_.EraseUnordered(found);
   return true;
 }
 
 MobStatFlags Mob::SetBurned(const BurnedInfo& burn) {
-  const std::span<BurnedInfo> held =
-      std::span(burned_infos_).first(burned_info_count_);
-  const auto same = std::ranges::find_if(held, [&burn](const BurnedInfo& info) {
-    return info.character_id == burn.character_id &&
-           info.skill_id == burn.skill_id;
-  });
-  if (same != held.end()) {
+  BurnedInfo* same =
+      util::FindPtrIf(burned_infos_, [&burn](const BurnedInfo& info) {
+        return info.character_id == burn.character_id &&
+               info.skill_id == burn.skill_id;
+      });
+  if (same != nullptr) {
     BurnedInfo next = burn;
     // A refresh keeps the running cadence, or reapplying faster starves ticks
     if (same->next_tick <= same->end) {
@@ -740,12 +698,10 @@ MobStatFlags Mob::SetBurned(const BurnedInfo& burn) {
       }
     }
     *same = next;
-  } else if (burned_info_count_ < burned_infos_.size()) {
-    burned_infos_[burned_info_count_++] = burn;
-  } else {
+  } else if (burned_infos_.TryPush(burn) == nullptr) {
     return {};
   }
-  total_dot_count_ = static_cast<int32_t>(burned_info_count_);
+  total_dot_count_ = static_cast<int32_t>(burned_infos_.size());
   MobTemporaryStatEntry entry{.stat = MobStatFlag::kBurned,
                               .value = 0,
                               .reason = 0,
@@ -759,7 +715,7 @@ MobStatFlags Mob::SetBurned(const BurnedInfo& burn) {
 
 std::optional<BurnTick> Mob::TakeDueBurnTick(
     const MobStatClock::time_point now) {
-  for (BurnedInfo& burn : std::span(burned_infos_).first(burned_info_count_)) {
+  for (BurnedInfo& burn : burned_infos_) {
     if (burn.interval <= 0 || burn.damage <= 0 || burn.next_tick > now ||
         burn.next_tick > burn.end) {
       continue;
@@ -792,32 +748,28 @@ int64_t Mob::GetBurnDarknessMultiplier(const int32_t skill_id) const {
 const BurnedInfo* Mob::FindBurn(const uint32_t character_id,
                                 const int32_t skill_id,
                                 const MobStatClock::time_point now) const {
-  const std::span<const BurnedInfo> held = burned_infos();
-  const auto found = std::ranges::find_if(held, [&](const BurnedInfo& burn) {
+  return util::FindPtrIf(burned_infos_, [&](const BurnedInfo& burn) {
     return burn.character_id == character_id && burn.skill_id == skill_id &&
            burn.end > now;
   });
-  return found == held.end() ? nullptr : &*found;
 }
 
 MobStatFlags Mob::RemoveBurn(const uint32_t character_id,
                              const int32_t skill_id) {
-  const std::span<BurnedInfo> held =
-      std::span(burned_infos_).first(burned_info_count_);
-  const auto found = std::ranges::find_if(held, [&](const BurnedInfo& burn) {
-    return burn.character_id == character_id && burn.skill_id == skill_id;
-  });
-  if (found == held.end()) {
+  BurnedInfo* found =
+      util::FindPtrIf(burned_infos_, [&](const BurnedInfo& burn) {
+        return burn.character_id == character_id && burn.skill_id == skill_id;
+      });
+  if (found == nullptr) {
     return {};
   }
-  std::ranges::rotate(found, found + 1, held.end());
-  --burned_info_count_;
-  if (burned_info_count_ == 0) {
+  burned_infos_.Erase(found);
+  if (burned_infos_.empty()) {
     MobStatFlags burned;
     burned.Set(MobStatFlag::kBurned);
     return ResetTemporaryStat(burned);
   }
-  total_dot_count_ = static_cast<int32_t>(burned_info_count_);
+  total_dot_count_ = static_cast<int32_t>(burned_infos_.size());
   MobTemporaryStatEntry entry{.stat = MobStatFlag::kBurned,
                               .value = 0,
                               .reason = 0,
@@ -882,7 +834,7 @@ void Mob::SetTimeResist(const int32_t skill_id,
 
 void Mob::ClearTrailerData(const MobStatFlag stat) {
   if (stat == MobStatFlag::kBurned) {
-    burned_info_count_ = 0;
+    burned_infos_.clear();
     total_dot_count_ = 0;
   } else if (stat == MobStatFlag::kLinkTeam) {
     link_team_.clear();
@@ -943,7 +895,7 @@ const wz::MobDamageModification* FindDamageModification(
 
 const wz::MobDamageModification* FindDamageModification(
     const std::span<const wz::MobDamageModification> rules, const int32_t job) {
-  const int32_t category = combat::GetJobCategory(job);
+  const int32_t category = job::GetJobCategory(job);
   for (const wz::MobDamageModification& rule : rules) {
     if (rule.job_categories.empty() ||
         std::ranges::contains(rule.job_categories, category)) {

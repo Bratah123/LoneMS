@@ -1,6 +1,7 @@
 --!strict
 -- Pantheon story of Kaiser, Angelic Buster and the Shade: steps, battles
 local kaiser = require("lib/kaiser")
+local questTalk = require("lib/quest_talk")
 local shade = require("lib/shade")
 
 local pantheon = {}
@@ -678,16 +679,9 @@ function pantheon.finish(npc: Npc, quest: Quest, scene: boolean?): boolean
 	return true
 end
 
-export type Handler = (npc: Npc, user: User, quest: Quest) -> ()
+export type Handler = questTalk.Handler
 
-export type Step = {
-	quest: number,
-	start: Handler?,
-	finish: Handler?,
-	-- While started and its end demand is not met, before the waiting line
-	started: Handler?,
-	waiting: string?,
-}
+export type Step = questTalk.Step
 
 function pantheon.offerQuest(npc: Npc, user: User, quest: Quest)
 	pantheon.offer(npc, quest)
@@ -708,36 +702,7 @@ function pantheon.offerAndFinish(npc: Npc, user: User, quest: Quest)
 	end
 end
 
--- Runs the first step this NPC can start or end. False when none applies
-function pantheon.runSteps(npc: Npc, user: User, steps: { Step }): boolean
-	for _, step in steps do
-		local quest = user:quest(step.quest)
-		local state = quest.state
-		local start = step.start
-		if state == pantheon.kNotStarted and start ~= nil and quest:canStart(npc.id) then
-			start(npc, user, quest)
-			return true
-		end
-		if state == pantheon.kStarted then
-			local finishStep = step.finish
-			if finishStep ~= nil and quest:canComplete(npc.id) then
-				finishStep(npc, user, quest)
-				return true
-			end
-			local started = step.started
-			if started ~= nil then
-				started(npc, user, quest)
-				return true
-			end
-			local waiting = step.waiting
-			if waiting ~= nil then
-				npc:sayOk(waiting)
-				return true
-			end
-		end
-	end
-	return false
-end
+pantheon.runSteps = questTalk.runSteps
 
 -- A step's battle is won: its record is set, or its item is held
 function pantheon.isDone(user: User, questId: number): boolean

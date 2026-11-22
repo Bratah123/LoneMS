@@ -2,4 +2,4 @@
 -- Becoming a Hero... (59006), end script, Arby (9390463)
 local quests = require("lib/beast_tamer_tutorial_quest")
 
-quests.becomingHeroEnd(npc, user, quest)
+quests.finish(npc, user, quest)

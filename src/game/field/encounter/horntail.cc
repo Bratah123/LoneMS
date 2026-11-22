@@ -16,6 +16,7 @@
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
 #include "net/packets/field/field_packet.h"
+#include "util/fixed_vector.h"
 #include "util/log.h"
 #include "wz/field_info.h"
 #include "wz/mob_info.h"
@@ -45,15 +46,6 @@ constexpr EncounterNotice kHorntailCaveClosureNotice{EncounterClosingNotice{
 constexpr int32_t kNormalHorntailTrialOne = 240060000;
 constexpr int32_t kChaosHorntailTrialOne = 240060001;
 constexpr int32_t kEasyHorntailTrialOne = 240060002;
-
-[[nodiscard]] std::optional<int32_t> HorntailInt32Param(
-    const EncounterContext& context, const std::string_view key) {
-  const std::optional<int64_t> value = context.Param(key);
-  if (!value || !std::in_range<int32_t>(*value)) {
-    return std::nullopt;
-  }
-  return static_cast<int32_t>(*value);
-}
 
 [[nodiscard]] int32_t NextHorntailStage(const wz::MobTemplate& stage) {
   for (const int32_t revive : stage.revives()) {
@@ -292,7 +284,7 @@ class HorntailEncounter final : public Encounter {
   [[nodiscard]] bool ReadParams(EncounterContext& context) {
     for (size_t index = 0; index < kHorntailTrialRoomCount; ++index) {
       const std::optional<int32_t> summoner =
-          HorntailInt32Param(context, kHorntailHeadSummonerParams[index]);
+          FindInt32Param(context, kHorntailHeadSummonerParams[index]);
       if (!summoner || *summoner <= 0) {
         FailStart(context, std::format("the event lacks a valid {} param",
                                        kHorntailHeadSummonerParams[index]));
@@ -301,11 +293,11 @@ class HorntailEncounter final : public Encounter {
       trials_[index].head_summoner = *summoner;
     }
     const std::optional<int32_t> main_summoner =
-        HorntailInt32Param(context, kHorntailMainSummonerParam);
+        FindInt32Param(context, kHorntailMainSummonerParam);
     const std::optional<int32_t> summon_x =
-        HorntailInt32Param(context, kHorntailSummonXParam);
+        FindInt32Param(context, kHorntailSummonXParam);
     const std::optional<int32_t> summon_y =
-        HorntailInt32Param(context, kHorntailSummonYParam);
+        FindInt32Param(context, kHorntailSummonYParam);
     if (!main_summoner || *main_summoner <= 0 || !summon_x || !summon_y) {
       FailStart(context,
                 std::format("the event lacks valid {}, {} or {} params",
@@ -534,22 +526,19 @@ class HorntailEncounter final : public Encounter {
   }
 
   void FinishCleared(EncounterContext& context) {
-    std::array<EncounterLeftover, 2 * kHorntailMaxParts> leftovers{};
-    size_t leftover_count = 0;
+    util::FixedVector<EncounterLeftover, 2 * kHorntailMaxParts> leftovers;
     for (const HpSinkPart& part : sink_.parts()) {
-      leftovers[leftover_count++] =
-          EncounterLeftover{.field_id = cave_,
-                            .template_id = part.shell,
-                            .leave = mob::MobLeaveType::kDie};
+      leftovers.TryPush(EncounterLeftover{.field_id = cave_,
+                                          .template_id = part.shell,
+                                          .leave = mob::MobLeaveType::kDie});
       if (part.alive) {
-        leftovers[leftover_count++] =
-            EncounterLeftover{.field_id = cave_,
-                              .template_id = part.template_id,
-                              .leave = mob::MobLeaveType::kDie};
+        leftovers.TryPush(EncounterLeftover{.field_id = cave_,
+                                            .template_id = part.template_id,
+                                            .leave = mob::MobLeaveType::kDie});
       }
     }
     const std::array clocks{trials_[0].field_id, trials_[1].field_id, cave_};
-    Clear(context, std::span(leftovers).first(leftover_count), clocks);
+    Clear(context, leftovers.span(), clocks);
   }
 
   void SyncStage(EncounterContext& context, const uint32_t attacker) {

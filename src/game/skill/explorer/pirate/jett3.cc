@@ -13,20 +13,11 @@
 namespace lonems::game::skill {
 
 // GetAddEvasionBySkill 0xD081C0 reads IllusionStep's prop for this reason
-LONEMS_SKILL_HANDLER(SkillId::kJett3SlipstreamSuit) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kDEXR, data.x(),
-                             skill, level, now),
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kACCR, data.y(),
-                             skill, level, now),
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kIllusionStep,
-                             data.prop(), skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kJett3SlipstreamSuit,
+                  {stat::CharacterTemporaryStat::kDEXR, wz::SkillField::kX},
+                  {stat::CharacterTemporaryStat::kACCR, wz::SkillField::kY},
+                  {stat::CharacterTemporaryStat::kIllusionStep,
+                   wz::SkillField::kProp})
 
 // A turret: its summon node has a move action, but it never walks
 LONEMS_SUMMONED_TYPE(SkillId::kJett3TurretDeployment,

@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "game/summoned/summoned.h"
+#include "util/find.h"
 #include "util/log.h"
 #include "wz/skill_info.h"
 
@@ -112,10 +113,8 @@ template <typename Value>
 const SummonedTableEntry<Value>* FindInTable(const SummonedTable<Value>& table,
                                              const int32_t summoned_skill_id,
                                              const int32_t skill_id) {
-  const auto key = std::pair(summoned_skill_id, skill_id);
-  const auto found =
-      std::ranges::lower_bound(table, key, {}, &SummonedTableEntry<Value>::key);
-  return found != table.end() && found->key() == key ? &*found : nullptr;
+  return util::FindSorted(table, std::pair(summoned_skill_id, skill_id),
+                          &SummonedTableEntry<Value>::key);
 }
 
 template <typename Function>

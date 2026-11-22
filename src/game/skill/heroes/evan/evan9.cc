@@ -34,12 +34,7 @@ LONEMS_SKILL_HANDLER(SkillId::kEvan9HeroWill) { CureMobDiseases(user); }
 
 // Its text: a prop roll stuns a normal target for time s
 LONEMS_ATTACK_HANDLER(SkillId::kEvan9Illusion) {
-  const mob::MobTemporaryStatEntry stun{
-      .stat = mob::MobStatFlag::kStun,
-      .value = kSkillMobStatusActive,
-      .reason = request.skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(skill.time())};
-  SetHitMobStatus(user, result, std::span(&stun, 1), skill.prop(), false);
+  StunHitMobs(user, result, request.skill_id, skill.prop(), skill.time());
 }
 
 LONEMS_ATTACK_HANDLER(SkillId::kEvan9FlameWheel) {
@@ -71,16 +66,12 @@ int32_t GetOnyxDragonAsrR(const user::User& user) {
           nullptr) {
     return 0;
   }
-  const stat::LearnedSkill dragon = user.GetLearnedSkill(kOnyxDragon);
-  return dragon.learned() ? dragon.data().asr_r() : 0;
+  return LearnedValue(user, SkillId::kEvan9SummonOnyxDragon,
+                      &wz::SkillLevelData::asr_r);
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kEvan9FrenziedSoul) {
-  const stat::TemporaryStatEntry soul =
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kIndieDamR,
-                             skill.GetLevelData(level).indie_dam_r(), skill,
-                             level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&soul, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kEvan9FrenziedSoul,
+                  {stat::CharacterTemporaryStat::kIndieDamR,
+                   wz::SkillField::kIndieDamR})
 
 }  // namespace lonems::game::skill

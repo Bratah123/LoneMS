@@ -108,13 +108,9 @@ LONEMS_ATTACK_HANDLER(SkillId::kBeastTamerTableFlip) {
   if (skill.time() <= 0) {
     return;
   }
-  const mob::MobTemporaryStatEntry lifting{
-      .stat = mob::MobStatFlag::kLifting,
-      .value = kSkillMobStatusActive,
-      .reason = request.skill_id,
-      .expire =
-          field::FieldClock::now() + std::chrono::milliseconds(skill.time())};
-  SetHitMobStatus(user, result, std::span(&lifting, 1), kSkillPropAlways, true);
+  SetHitMobStat(user, result, mob::MobStatFlag::kLifting, kSkillMobStatusActive,
+                request.skill_id, std::chrono::milliseconds(skill.time()),
+                kSkillPropAlways, true);
 }
 
 // DoActiveAddAttackAfterSkill 0x1557640 sends 112000019 with no cost check

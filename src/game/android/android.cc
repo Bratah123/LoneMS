@@ -34,11 +34,8 @@ using constants::kAndroidSkinBase;
 
 const item::ItemSlotEquip* FindNormalEquip(
     const character::CharacterData& character, const item::BodyPart part) {
-  const inventory::InventoryItem* slot =
-      character.inventory(inventory::InventoryType::kEquip)
-          .Find(static_cast<int16_t>(-std::to_underlying(part)));
-  return slot != nullptr ? std::get_if<item::ItemSlotEquip>(&slot->item)
-                         : nullptr;
+  return std::get_if<item::ItemSlotEquip>(
+      character.GetEquippedItem(part, false));
 }
 
 wz::EquipItem EquipItemOf(const wz::ItemTemplate& item) {

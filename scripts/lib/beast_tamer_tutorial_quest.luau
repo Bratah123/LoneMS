@@ -1,6 +1,7 @@
 --!strict
 -- The quest and NPC scripts of the Beast Tamer tutorial, 59000-59019
 local beastTamer = require("lib/beast_tamer")
+local questTalk = require("lib/quest_talk")
 local tutorial = require("lib/beast_tamer_tutorial")
 
 local quests = {}
@@ -10,6 +11,20 @@ local offer = tutorial.offer
 local finish = tutorial.finish
 local say = tutorial.say
 local me = tutorial.me
+local ids = tutorial.quest
+
+-- The pages of the steps whose scripts only talk
+local talk: { [number]: questTalk.Sides<{ questTalk.Page }, { questTalk.Page }> } = {}
+
+-- The start script of a step that only talks
+function quests.start(speaker: Npc, _user: User, quest: Quest)
+	offer(speaker, quest, questTalk.startOf(talk, quest.id))
+end
+
+-- The end script of a step that only talks
+function quests.finish(speaker: Npc, _user: User, quest: Quest)
+	finish(speaker, quest, questTalk.finishOf(talk, quest.id))
+end
 
 local catBell = 4034005
 
@@ -20,44 +35,38 @@ local kLevelUpAp = 5
 local wolfFightLevel = 2
 
 -- 59000 The Town Prankster, Granny Rosanna
-function quests.pranksterStart(speaker: Npc, user: User, q: Quest)
-	offer(speaker, q, {
+talk[ids.prankster] = {
+	start = {
 		say("Ms. Hilga is fuming! What did you do to her laundry this time?"),
 		me("Nothing! ...Just a few frogs. Little ones."),
 		say("Heroes admit when they're wrong. Go apologize to #bMs. Hilga#k, right now."),
-	})
-end
-
-function quests.pranksterEnd(speaker: Npc, user: User, q: Quest)
-	finish(speaker, q, {
+	},
+	finish = {
 		me("I'm sorry about the frogs, Ms. Hilga."),
 		say("Hmph. Well, at least you said it. Apology accepted."),
-	})
-end
+	},
+}
 
 -- 59001 Crybaby, Ms. Hilga to Bran
-function quests.crybabyStart(speaker: Npc, user: User, q: Quest)
-	offer(speaker, q, {
+talk[ids.crybaby] = {
+	start = {
 		say("You know who's still crying? #bBran#k. Your little prank scared him half to death."),
 		say("Go and say sorry to him too. Heroes do that, don't they?"),
-	})
-end
-
-function quests.crybabyEnd(speaker: Npc, user: User, q: Quest)
-	finish(speaker, q, {
+	},
+	finish = {
 		me("Sorry, Bran. I didn't mean to make you cry."),
 		say("*sniff* ...Fine. But you're still not a hero."),
-	})
-end
+	},
+}
 
 -- 59002 Brave Like a Hero, Bran
-function quests.braveStart(speaker: Npc, user: User, q: Quest)
-	offer(speaker, q, {
+talk[ids.brave] = {
+	start = {
 		me("What do I have to do to prove I'm hero material?"),
 		say("Even the grown-ups stay out of #bWolf Forest#k, east of town. A real hero would go there."),
 		say("Bet you're too scared!"),
-	})
-end
+	},
+}
 
 function quests.braveEnd(speaker: Npc, user: User, q: Quest)
 	finish(speaker:speaker(tutorial.npc.bran), q, {
@@ -147,19 +156,19 @@ function quests.becomingHeroStart(speaker: Npc, user: User, q: Quest)
 	end
 end
 
-function quests.becomingHeroEnd(speaker: Npc, user: User, q: Quest)
-	finish(speaker, q, {
+talk[ids.becomingHero] = {
+	finish = {
 		say("Look at those stats. HYAH! Hero-ville, here you come!"),
-	})
-end
+	},
+}
 
 -- 59007 Critter Champs, Arby 9390463
-function quests.critterChampsStart(speaker: Npc, user: User, q: Quest)
-	offer(speaker, q, {
+talk[ids.critterChamps] = {
+	start = {
 		say("Okay, secret time. I'm a member of the #bCritter Champs#k."),
 		say("There's four of us: me, Lai, Fort and Eka. And we could use a hero. Want in?"),
-	})
-end
+	},
+}
 
 -- 59008 A Hero's Return to Town, Arby 9390463
 function quests.heroReturnStart(speaker: Npc, user: User, q: Quest)
@@ -191,12 +200,12 @@ function quests.snowLeopardEnd(speaker: Npc, user: User, q: Quest)
 end
 
 -- 59011 Restoring HP, Lai
-function quests.restoringHpStart(speaker: Npc, user: User, q: Quest)
-	offer(speaker, q, {
+talk[ids.restoringHp] = {
+	start = {
 		say("You are hurt. I cannot heal like Arby, but these will help."),
 		say("Press #bI#k for your inventory and double-click a #bred potion#k."),
-	})
-end
+	},
+}
 
 -- 59013's Rotting Kobolds come in the invasion scene, so it follows at once
 function quests.restoringHpEnd(speaker: Npc, user: User, q: Quest)
@@ -257,13 +266,13 @@ function quests.liveToFightEnd(speaker: Npc, user: User, q: Quest)
 end
 
 -- 59017 From Grandmother's House We Go, Granny Rosanna
-function quests.grandmotherEnd(speaker: Npc, user: User, q: Quest)
-	finish(speaker, q, {
+talk[ids.grandmother] = {
+	finish = {
 		say("So you're really leaving to become a hero, are you?"),
 		me("I'll be back, Granny. With a cape, probably."),
 		say("Eat properly, wash behind your ears, and come home safe. That's all I ask."),
-	})
-end
+	},
+}
 
 -- 59018 The Heroes Set Out!, Arby 9390300
 function quests.setOutStart(speaker: Npc, user: User, q: Quest)

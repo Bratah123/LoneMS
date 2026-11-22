@@ -24,7 +24,7 @@ constexpr uint8_t kFirstOwnedTabIndex = 0;
 // CUIGachaponRenewal_OnPacket 0xF89190 result 0 and each history entry
 void EncodePrize(OutPacket& packet, const game::item::ItemSlot& prize) {
   packet.Encode4(static_cast<uint32_t>(game::item::Base(prize).item_id));
-  packet.Encode2(game::gachapon::PrizeQuantity(prize));
+  packet.Encode2(static_cast<uint16_t>(game::item::SlotNumber(prize)));
   game::item::Encode(packet, prize);
 }
 

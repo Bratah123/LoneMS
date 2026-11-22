@@ -119,12 +119,8 @@ LONEMS_ATTACK_HANDLER(SkillId::kRangerFlameSurge) {
 
 LONEMS_SUMMONED_ATTACK_HANDLER(SkillId::kRangerPhoenix,
                                SkillId::kRangerPhoenix) {
-  const mob::MobTemporaryStatEntry stun{
-      .stat = mob::MobStatFlag::kStun,
-      .value = kSkillMobStatusActive,
-      .reason = summoned.skill_id(),
-      .expire = field::FieldClock::now() + kPhoenixStunTime};
-  SetHitMobStatus(user, result, std::span(&stun, 1), skill.prop(), false);
+  SetHitMobStat(user, result, mob::MobStatFlag::kStun, kSkillMobStatusActive,
+                summoned.skill_id(), kPhoenixStunTime, skill.prop(), false);
 }
 
 }  // namespace lonems::game::skill

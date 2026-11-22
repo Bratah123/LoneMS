@@ -24,12 +24,7 @@ LONEMS_SKILL_HANDLER(SkillId::kBMage2StaffBoost) {
 
 // Its text: stuns every enemy it pulls for time s. Not used on bosses
 LONEMS_ATTACK_HANDLER(SkillId::kBMage2DarkChain) {
-  const mob::MobTemporaryStatEntry stun{
-      .stat = mob::MobStatFlag::kStun,
-      .value = kSkillMobStatusActive,
-      .reason = request.skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(skill.time())};
-  SetHitMobStatus(user, result, std::span(&stun, 1), kSkillPropAlways, false);
+  StunHitMobs(user, result, request.skill_id, kSkillPropAlways, skill.time());
   SetDarknessEmblem(user, result, request.skill_id);
 }
 

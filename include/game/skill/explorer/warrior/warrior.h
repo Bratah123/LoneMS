@@ -10,7 +10,12 @@
 
 namespace lonems::game::mob {
 class Mob;
+struct BurnedInfo;
 }  // namespace lonems::game::mob
+
+namespace lonems::game::combat {
+struct AttackTargetResult;
+}  // namespace lonems::game::combat
 
 namespace lonems::user {
 class User;
@@ -27,6 +32,12 @@ inline constexpr size_t kSelfRecoveryReadyValue = 0;
 
 // The buffs Magic Crash and Smite Shield end on a mob
 [[nodiscard]] mob::MobStatFlags GetMobBuffStats(const mob::Mob& mob);
+
+// dot percent of the target's mean line every dotInterval seconds
+[[nodiscard]] mob::BurnedInfo MakeDotBurn(
+    const user::User& user, const wz::SkillLevelData& data, int32_t skill_id,
+    const combat::AttackTargetResult& target,
+    std::chrono::steady_clock::time_point now);
 
 void TickSelfRecovery(user::User& user, const wz::SkillEntry& skill,
                       int32_t level);

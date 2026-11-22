@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -21,6 +22,7 @@
 #include "game/mob/seperate_soul.h"
 #include "net/packets/field/field_packet.h"
 #include "user/user.h"
+#include "util/find.h"
 #include "util/log.h"
 #include "util/rng.h"
 #include "wz/field_info.h"
@@ -453,10 +455,10 @@ bool EncounterContext::DebuffObjOff(const int32_t field_id) {
   return Queue(EncounterDebuffObjOff{.field_id = field_id});
 }
 
-bool EncounterContext::SetMobZone(const int32_t field_id,
-                                  const ObjectId mob_id, const int32_t zone) {
-  return Queue(
-      EncounterSetMobZone{.field_id = field_id, .mob_id = mob_id, .zone = zone});
+bool EncounterContext::SetMobZone(const int32_t field_id, const ObjectId mob_id,
+                                  const int32_t zone) {
+  return Queue(EncounterSetMobZone{
+      .field_id = field_id, .mob_id = mob_id, .zone = zone});
 }
 
 bool EncounterContext::ApplyUserDisease(const int32_t field_id,
@@ -465,12 +467,13 @@ bool EncounterContext::ApplyUserDisease(const int32_t field_id,
                                         const int32_t level,
                                         const bool ignore_resist,
                                         const bool block_consumables) {
-  return Queue(EncounterApplyUserDisease{.field_id = field_id,
-                                         .character_id = character_id,
-                                         .skill = skill,
-                                         .level = level,
-                                         .ignore_resist = ignore_resist,
-                                         .block_consumables = block_consumables});
+  return Queue(
+      EncounterApplyUserDisease{.field_id = field_id,
+                                .character_id = character_id,
+                                .skill = skill,
+                                .level = level,
+                                .ignore_resist = ignore_resist,
+                                .block_consumables = block_consumables});
 }
 
 size_t EncounterContext::FindReactors(
@@ -660,152 +663,6 @@ void Encounter::Wake(EncounterContext& context) {
   OnUpdate(context);
 }
 
-void Encounter::OnStart([[maybe_unused]] EncounterContext& context) {}
-
-void Encounter::OnUpdate([[maybe_unused]] EncounterContext& context) {}
-
-void Encounter::OnUserEnter([[maybe_unused]] EncounterContext& context,
-                            [[maybe_unused]] const uint32_t character_id,
-                            [[maybe_unused]] const int32_t field_id) {}
-
-void Encounter::OnUserLeave([[maybe_unused]] EncounterContext& context,
-                            [[maybe_unused]] const uint32_t character_id,
-                            [[maybe_unused]] const int32_t field_id) {}
-
-void Encounter::OnMobSpawn([[maybe_unused]] EncounterContext& context,
-                           [[maybe_unused]] const mob::Mob& mob,
-                           [[maybe_unused]] const int32_t field_id) {}
-
-int64_t Encounter::AdjustMobDamage(
-    [[maybe_unused]] EncounterContext& context,
-    [[maybe_unused]] const mob::Mob& mob,
-    [[maybe_unused]] const int32_t field_id,
-    [[maybe_unused]] const uint32_t attacker, const int64_t amount,
-    [[maybe_unused]] const mob::MobDamageSource source) {
-  return amount;
-}
-
-void Encounter::OnMobDamaged(
-    [[maybe_unused]] EncounterContext& context,
-    [[maybe_unused]] const mob::Mob& mob,
-    [[maybe_unused]] const int32_t field_id,
-    [[maybe_unused]] const mob::MobDamagedEvent& event) {}
-
-void Encounter::OnMobHealed([[maybe_unused]] EncounterContext& context,
-                            [[maybe_unused]] const mob::Mob& mob,
-                            [[maybe_unused]] const int32_t field_id,
-                            [[maybe_unused]] const int64_t healed) {}
-
-void Encounter::OnMobDie([[maybe_unused]] EncounterContext& context,
-                         [[maybe_unused]] const mob::Mob& mob,
-                         [[maybe_unused]] const int32_t field_id,
-                         [[maybe_unused]] const mob::MobDeathEvent& event) {}
-
-void Encounter::OnUserDie([[maybe_unused]] EncounterContext& context,
-                          [[maybe_unused]] const uint32_t character_id,
-                          [[maybe_unused]] const int32_t field_id) {}
-
-bool Encounter::AllowRevive([[maybe_unused]] EncounterContext& context,
-                            [[maybe_unused]] const mob::Mob& dead,
-                            [[maybe_unused]] const int32_t field_id,
-                            [[maybe_unused]] const int32_t revive_template_id) {
-  return running();
-}
-
-void Encounter::OnSignal([[maybe_unused]] EncounterContext& context,
-                         [[maybe_unused]] const ObjectId mob_id,
-                         [[maybe_unused]] const int32_t field_id,
-                         [[maybe_unused]] const int32_t signal,
-                         [[maybe_unused]] const int64_t value) {}
-
-void Encounter::OnReactorChanged(
-    [[maybe_unused]] EncounterContext& context,
-    [[maybe_unused]] const EncounterReactorEvent& event) {}
-
-void Encounter::OnDebuffObjCollision(
-    [[maybe_unused]] EncounterContext& context,
-    [[maybe_unused]] const uint32_t character_id,
-    [[maybe_unused]] const int32_t field_id, [[maybe_unused]] const uint32_t key,
-    [[maybe_unused]] const uint32_t data_type) {}
-
-EncounterBanRoute Encounter::RouteMobBan(
-    [[maybe_unused]] EncounterContext& context,
-    [[maybe_unused]] const mob::Mob& caster,
-    [[maybe_unused]] const EncounterBanRequest& request) {
-  return EncounterBanRoute{};
-}
-
-void Encounter::OnMobSkillUsed([[maybe_unused]] EncounterContext& context,
-                               [[maybe_unused]] const mob::Mob& caster,
-                               [[maybe_unused]] const int32_t field_id,
-                               [[maybe_unused]] const int32_t skill,
-                               [[maybe_unused]] const int32_t level) {}
-
-void Encounter::OnMemberLeaving([[maybe_unused]] user::User& user) {}
-
-void Encounter::OnUserLeaving([[maybe_unused]] EncounterContext& context,
-                              [[maybe_unused]] user::User& user,
-                              [[maybe_unused]] const int32_t field_id) {}
-
-void Encounter::OnFieldCreated([[maybe_unused]] Field& field) {}
-
-void Encounter::OnMobRemoved([[maybe_unused]] EncounterContext& context,
-                             [[maybe_unused]] const mob::Mob& mob,
-                             [[maybe_unused]] const int32_t field_id) {}
-
-void Encounter::OnMobAttack([[maybe_unused]] EncounterContext& context,
-                            [[maybe_unused]] const mob::Mob& mob,
-                            [[maybe_unused]] const int32_t field_id,
-                            [[maybe_unused]] const int32_t slot) {}
-
-void Encounter::OnReactorRectInMob(
-    [[maybe_unused]] EncounterContext& context,
-    [[maybe_unused]] const EncounterReactorContact& contact) {}
-
-void Encounter::OnCatchDebuffCollision(
-    [[maybe_unused]] EncounterContext& context,
-    [[maybe_unused]] const uint32_t character_id,
-    [[maybe_unused]] const int32_t field_id,
-    [[maybe_unused]] const uint32_t key) {}
-
-void Encounter::OnUserDazzleHit([[maybe_unused]] EncounterContext& context,
-                                [[maybe_unused]] const uint32_t character_id,
-                                [[maybe_unused]] const int32_t field_id,
-                                [[maybe_unused]] const int32_t template_id) {}
-
-bool Encounter::ApplyUserDisease(
-    [[maybe_unused]] EncounterContext& context,
-    [[maybe_unused]] const EncounterDisease& disease) {
-  return false;
-}
-
-bool Encounter::AllowReactorClick(
-    [[maybe_unused]] EncounterContext& context,
-    [[maybe_unused]] const uint32_t character_id,
-    [[maybe_unused]] const int32_t field_id,
-    [[maybe_unused]] const EncounterReactorView& reactor) {
-  return true;
-}
-
-bool Encounter::AllowPortalTeleport(
-    [[maybe_unused]] EncounterContext& context,
-    [[maybe_unused]] const uint32_t character_id,
-    [[maybe_unused]] const int32_t field_id,
-    [[maybe_unused]] const wz::Portal& portal) {
-  return true;
-}
-
-std::optional<EncounterPortalRoute> Encounter::RoutePortal(
-    [[maybe_unused]] EncounterContext& context,
-    [[maybe_unused]] const uint32_t character_id,
-    [[maybe_unused]] const int32_t field_id,
-    [[maybe_unused]] const wz::Portal& portal) {
-  return std::nullopt;
-}
-
-void Encounter::OnEnd([[maybe_unused]] EncounterContext& context,
-                      [[maybe_unused]] const FieldInstanceEndReason reason) {}
-
 void Encounter::WakeAt(const FieldClock::time_point when) {
   wake_at_ = std::min(wake_at_, when);
 }
@@ -817,6 +674,24 @@ void Encounter::FailStart(EncounterContext& context,
   util::LogError("[Instance {}] {}: cannot start, {}", context.instance_id(),
                  name_, why);
   context.End(EncounterResult::kFailed);
+}
+
+bool Encounter::ReadParam(EncounterContext& context,
+                          const EncounterParamSpec& spec, int64_t& out) {
+  const std::optional<int64_t> value = context.Param(spec.key);
+  if (!value && !spec.fallback) {
+    FailStart(context, std::format("the event lacks the {} param", spec.key));
+    return false;
+  }
+  const int64_t read = value ? *value : *spec.fallback;
+  if (read < spec.low || read > spec.high) {
+    FailStart(context,
+              std::format("the event's {} param is {}, it must be {} to {}",
+                          spec.key, read, spec.low, spec.high));
+    return false;
+  }
+  out = read;
+  return true;
 }
 
 void Encounter::Clear(EncounterContext& context,
@@ -881,10 +756,12 @@ bool FreezeEncounters() {
 
 std::unique_ptr<Encounter> CreateEncounter(const int32_t field_id) {
   const Registry& registry = GetRegistry();
-  const auto found = std::ranges::lower_bound(registry.entries, field_id, {},
-                                              &Registration::field_id);
-  if (!registry.sorted || found == registry.entries.end() ||
-      found->field_id != field_id) {
+  if (!registry.sorted) {
+    return nullptr;
+  }
+  const Registration* found =
+      util::FindSorted(registry.entries, field_id, &Registration::field_id);
+  if (found == nullptr) {
     return nullptr;
   }
   std::unique_ptr<Encounter> encounter = found->factory();

@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "util/find.h"
 #include "util/numeric.h"
 #include "wz/game_data.h"
 #include "wz/wz_loader.h"
@@ -187,17 +188,13 @@ const WaitingLinesBossGradeInfo* WaitingLinesBossInfo::GetBossCon(
 const WaitingLinesBossGradeInfo*
 WaitingLinesBossInfo::GetBossGradeInfoByWaitingQueueID(
     const uint32_t waiting_queue_id) const {
-  const auto found = std::ranges::find(
-      grades_, waiting_queue_id, &WaitingLinesBossGradeInfo::waiting_queue_id);
-  return found != grades_.end() ? &*found : nullptr;
+  return util::FindPtr(grades_, waiting_queue_id,
+                       &WaitingLinesBossGradeInfo::waiting_queue_id);
 }
 
 const WaitingLinesBoss* WaitingLinesBossInfo::GetBossInfo(
     const int32_t boss_index) const {
-  const auto found = std::ranges::lower_bound(bosses_, boss_index, {},
-                                              &WaitingLinesBoss::boss_index);
-  return found != bosses_.end() && found->boss_index == boss_index ? &*found
-                                                                   : nullptr;
+  return util::FindSorted(bosses_, boss_index, &WaitingLinesBoss::boss_index);
 }
 
 }  // namespace lonems::wz

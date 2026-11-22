@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <span>
 #include <tuple>
 #include <utility>
@@ -111,17 +112,11 @@ Result<bool> IsTrunkSaved(Connection& connection, const TrunkRows& rows) {
 Result<uint8_t> LoadTrunkSlotCount(Connection& connection,
                                    const uint32_t account_id,
                                    const uint8_t world_id) {
-  auto rows = connection.statement(StatementId::kSelectTrunkSlotCount)
-                  .Query(account_id, world_id);
-  if (!rows) {
-    return std::unexpected(std::move(rows.error()));
-  }
-  uint8_t slot_count = game::constants::kTrunkDefaultSlotCount;
-  auto found = rows->Next(slot_count);
-  if (!found) {
-    return std::unexpected(std::move(found.error()));
-  }
-  return slot_count;
+  return QueryScalar<uint8_t>(connection, StatementId::kSelectTrunkSlotCount,
+                              account_id, world_id)
+      .transform([](const std::optional<uint8_t> slot_count) {
+        return slot_count.value_or(game::constants::kTrunkDefaultSlotCount);
+      });
 }
 
 }  // namespace lonems::db

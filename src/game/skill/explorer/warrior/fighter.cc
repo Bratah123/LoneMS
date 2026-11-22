@@ -52,9 +52,8 @@ constexpr int32_t kDoubleCharge = 2;
       advanced.learned()) {
     return advanced.data().x();
   }
-  const stat::LearnedSkill combo =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kFighterComboAttack));
-  return combo.learned() ? combo.data().x() : 0;
+  return LearnedValue(user, SkillId::kFighterComboAttack,
+                      &wz::SkillLevelData::x);
 }
 
 [[nodiscard]] int32_t GetComboProp(const user::User& user) {
@@ -63,9 +62,8 @@ constexpr int32_t kDoubleCharge = 2;
       synergy.learned()) {
     return synergy.data().prop();
   }
-  const stat::LearnedSkill combo =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kFighterComboAttack));
-  return combo.learned() ? combo.data().prop() : 0;
+  return LearnedValue(user, SkillId::kFighterComboAttack,
+                      &wz::SkillLevelData::prop);
 }
 
 // Advanced Combo prop plus the Opportunity hyper's
@@ -75,10 +73,9 @@ constexpr int32_t kDoubleCharge = 2;
   if (!advanced.learned()) {
     return 0;
   }
-  const stat::LearnedSkill opportunity = user.GetLearnedSkill(
-      SkillIdValue(SkillId::kHeroAdvancedComboAttackOpportunity));
   return advanced.data().prop() +
-         (opportunity.learned() ? opportunity.data().prop() : 0);
+         LearnedValue(user, SkillId::kHeroAdvancedComboAttackOpportunity,
+                      &wz::SkillLevelData::prop);
 }
 
 void SetComboOrbs(user::User& user, const int32_t orbs) {
@@ -90,12 +87,6 @@ void SetComboOrbs(user::User& user, const int32_t orbs) {
   stat::TemporaryStatEntry next = *combo;
   next.value = orbs + kComboCounterNoOrbs;
   user.SetTemporaryStat(std::span(&next, 1));
-}
-
-[[nodiscard]] bool Roll(const user::User& user, const int32_t prop) {
-  const field::Field* field = user.field();
-  return field != nullptr && field->rng() != nullptr &&
-         field->rng()->NextInt(0, util::kPercent32 - 1) < prop;
 }
 
 }  // namespace
@@ -115,12 +106,8 @@ void SpendComboOrbs(user::User& user, const int32_t count) {
 }
 
 // Booster n is the attack speed change, a negative x is faster
-LONEMS_SKILL_HANDLER(SkillId::kFighterWeaponBooster) {
-  const stat::TemporaryStatEntry booster = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kBooster, skill.GetLevelData(level).x(), skill,
-      level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&booster, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kFighterWeaponBooster,
+                  {CharacterTemporaryStat::kBooster, wz::SkillField::kX})
 
 // get_damage_reduce_by_powerguard 0xCE0A50: absorbs n percent, jobs 110 to 112
 LONEMS_SKILL_HANDLER(SkillId::kFighterRage) {
@@ -179,6 +166,7 @@ LONEMS_SKILL_HANDLER(SkillId::kFighterComboAttack) {
 // prop percent of the attacks that hit add an orb, Advanced Combo two
 LONEMS_SKILL_EVENT(SkillId::kFighterComboAttack, SkillEvent::kAttackResolved) {
   const combat::AttackResult* result = event.attack_resolved.result;
+  const field::Field* field = user.field();
   if (result == nullptr ||
       !GainsComboOnAttack(event.attack_resolved.skill_id) ||
       user.temporary_stats().GetValue(CharacterTemporaryStat::kComboCounter) <=
@@ -187,10 +175,12 @@ LONEMS_SKILL_EVENT(SkillId::kFighterComboAttack, SkillEvent::kAttackResolved) {
                            [](const combat::AttackTargetResult& target) {
                              return target.damage > 0;
                            }) ||
-      !Roll(user, GetComboProp(user))) {
+      field == nullptr || !RollSkillProp(*field, GetComboProp(user))) {
     return;
   }
-  AddComboOrbs(user, Roll(user, GetDoubleChargeProp(user)) ? kDoubleCharge : 1);
+  AddComboOrbs(user, RollSkillProp(*field, GetDoubleChargeProp(user))
+                         ? kDoubleCharge
+                         : 1);
 }
 
 // The client pulls targets in. A stun, or that roll on a boss, adds orbs
@@ -206,18 +196,18 @@ LONEMS_ATTACK_HANDLER(SkillId::kFighterComboFury) {
       .reason = request.skill_id,
       .expire = now + std::chrono::seconds(skill.time())};
   int32_t orbs = 0;
-  for (const combat::AttackTargetResult& target : result.target_list()) {
-    const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
-    if (target.killed || mob == nullptr || mob->dead() ||
-        field->rng()->NextInt(0, util::kPercent32 - 1) >= skill.prop()) {
-      continue;
-    }
-    ++orbs;
-    if (mob->mob_template().boss() == 0) {
-      std::ignore =
-          field->SetMobTemporaryStat(target.mob_id, std::span(&stun, 1), now);
-    }
-  }
+  ForEachLiveHitMob(
+      *field, result, HitDamage::kAny,
+      [&](const combat::AttackTargetResult& target, const mob::Mob& mob) {
+        if (!RollSkillProp(*field, skill.prop())) {
+          return;
+        }
+        ++orbs;
+        if (mob.mob_template().boss() == 0) {
+          std::ignore = field->SetMobTemporaryStat(target.mob_id,
+                                                   std::span(&stun, 1), now);
+        }
+      });
   if (orbs > 0) {
     AddComboOrbs(user, orbs);
   }

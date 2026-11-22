@@ -9,6 +9,7 @@
 #include <tuple>
 #include <utility>
 
+#include "util/find.h"
 #include "util/numeric.h"
 #include "wz/game_data.h"
 #include "wz/wz_package.h"
@@ -60,19 +61,14 @@ const FieldAttackObjInfo& FieldAttackObjInfo::Get() {
 
 const FieldAttackObjTemplate* FieldAttackObjInfo::GetTemplate(
     const int32_t template_id) const {
-  const auto found = std::ranges::lower_bound(
-      templates_, template_id, {}, &FieldAttackObjTemplate::template_id);
-  return found != templates_.end() && found->template_id == template_id
-             ? &*found
-             : nullptr;
+  return util::FindSorted(templates_, template_id,
+                          &FieldAttackObjTemplate::template_id);
 }
 
 const FieldAttackObjAttackInfo* FieldAttackObjInfo::FindAttackInfo(
     const int32_t skill_id) const {
-  const auto found = std::ranges::lower_bound(
-      attack_infos_, skill_id, {}, &FieldAttackObjAttackInfo::skill_id);
-  return found != attack_infos_.end() && found->skill_id == skill_id ? &*found
-                                                                     : nullptr;
+  return util::FindSorted(attack_infos_, skill_id,
+                          &FieldAttackObjAttackInfo::skill_id);
 }
 
 }  // namespace lonems::wz

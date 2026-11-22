@@ -12,6 +12,7 @@
 #include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
 #include "game/skill/cygnus/soul_fighter/soul_fighter.h"
+#include "game/skill/explorer/explorer.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
@@ -102,7 +103,7 @@ void ApplyTrueSight(const user::User& user, const wz::SkillEntry& skill,
       continue;
     }
     ++used;
-    if (field->rng()->NextInt(0, util::kPercent32 - 1) >= data.prop()) {
+    if (!RollSkillProp(*field, data.prop())) {
       continue;
     }
     std::ignore = field->SetMobTemporaryStat(mob_id, entries, now);
@@ -125,20 +126,11 @@ LONEMS_SKILL_HANDLER(SkillId::kSoulFighter3TrueSight) {
   ApplyTrueSight(user, skill, level, request);
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kSoulFighter3SoulOfTheGuardian) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kIndieMHP,
-                             data.indie_mhp(), skill, level, now),
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kIndiePDD,
-                             data.indie_pdd(), skill, level, now),
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kIndieMDD,
-                             data.indie_mdd(), skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(
+    SkillId::kSoulFighter3SoulOfTheGuardian,
+    {stat::CharacterTemporaryStat::kIndieMHP, wz::SkillField::kIndieMhp},
+    {stat::CharacterTemporaryStat::kIndiePDD, wz::SkillField::kIndiePdd},
+    {stat::CharacterTemporaryStat::kIndieMDD, wz::SkillField::kIndieMdd})
 
 // Its text: y % of max HP every w s. No client code heals it
 LONEMS_SKILL_EVENT(SkillId::kSoulFighter3WillOfSteel, SkillEvent::kFieldTick) {

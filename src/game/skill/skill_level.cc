@@ -34,6 +34,7 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/real_equip.h"
 #include "game/stat/temporary_stat.h"
+#include "util/find.h"
 #include "wz/item_info.h"
 #include "wz/item_option_info.h"
 #include "wz/skill_info.h"
@@ -457,10 +458,7 @@ struct SkillLevelStep {
 
 [[nodiscard]] const SkillLevelValue* FindValue(
     const std::span<const SkillLevelValue> values, const int32_t skill_id) {
-  const auto found = std::ranges::lower_bound(values, skill_id, {},
-                                              &SkillLevelValue::skill_id);
-  return found != values.end() && found->skill_id == skill_id ? &*found
-                                                              : nullptr;
+  return util::FindSorted(values, skill_id, &SkillLevelValue::skill_id);
 }
 
 void AddValue(std::vector<SkillLevelValue>& values, const int32_t skill_id,
@@ -531,12 +529,6 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
   }
 }
 
-// is_davenger_job 0x471810
-[[nodiscard]] bool IsDAvengerJob(const int32_t job) {
-  return IsAnyJob(job, std::to_array<Job>({Job::kDAvenger, Job::kDAvenger2,
-                                           Job::kDAvenger3, Job::kDAvenger4}));
-}
-
 [[nodiscard]] bool IsCommonSkill(const int32_t skill_id) {
   const int32_t root = GetSkillRoot(skill_id);
   return root == kCommonSkillRoot || root == kCommon2SkillRoot;
@@ -566,9 +558,9 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
 // The family gate of GetSkillLevel: a skill of these roots needs the family
 [[nodiscard]] bool PassesFamilyGate(const int32_t job, const int32_t root) {
   if (job::IsDSlayerJob(root) && !job::IsDSlayerJob(job)) {
-    return root == JobId(Job::kDSlayerJr) && IsDAvengerJob(job);
+    return root == JobId(Job::kDSlayerJr) && job::IsDAvengerJob(job);
   }
-  if (IsDAvengerJob(root) && !IsDAvengerJob(job)) {
+  if (job::IsDAvengerJob(root) && !job::IsDAvengerJob(job)) {
     return false;
   }
   if (job::IsMercedesJob(root) && !job::IsMercedesJob(job)) {
@@ -577,7 +569,7 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
   if (job::IsCannonShooterJob(root) && !job::IsCannonShooterJob(job)) {
     return false;
   }
-  return !combat::IsPhantomJob(root) || combat::IsPhantomJob(job);
+  return !job::IsPhantomJob(root) || job::IsPhantomJob(job);
 }
 
 [[nodiscard]] int32_t GetPvpRaceEffectSkillId(const int32_t job) {
@@ -585,7 +577,7 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
 }
 
 [[nodiscard]] int32_t GetPvpJobEffectSkillId(const int32_t job) {
-  const int32_t category = combat::GetJobCategory(job);
+  const int32_t category = job::GetJobCategory(job);
   const int32_t race = job / kJobsPerRace;
   if (category < 1 ||
       std::cmp_greater(category, kPvpJobEffectSkillsByCategory.size()) ||
@@ -602,7 +594,7 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
 
 // CheckSkillRoot plus the stolen and making skill cases of 0xCD99E0
 [[nodiscard]] bool IsSkillOfJobRoot(const int32_t job, const int32_t skill_id) {
-  if (combat::IsPhantomJob(job) && combat::IsStealableSkill(skill_id)) {
+  if (job::IsPhantomJob(job) && combat::IsStealableSkill(skill_id)) {
     return true;
   }
   return job::IsMakingSkill(skill_id) || CheckSkillRoot(job, skill_id);
@@ -837,7 +829,7 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
     const wz::SkillEntry** entry_out) {
   const character::CharacterStat& stat = character.character_stat();
   const int32_t job = stat.job;
-  if (skill_id > 0 && combat::IsPhantomJob(job) &&
+  if (skill_id > 0 && job::IsPhantomJob(job) &&
       IsUseableStealedSkill(skill_id)) {
     return GetSkillLevelBySteal(character, skill_id, entry_out);
   }
@@ -1270,8 +1262,9 @@ int32_t GetLinkedRaceEffectSkillForJob(const int32_t job,
            IsAnyJob(job, std::to_array<Job>({Job::kDSlayer, Job::kDSlayer2,
                                              Job::kDSlayer3, Job::kDSlayer4})),
        .original = SkillId::kDSlayerJrFuryUnleashed},
-      {.matches = IsDAvengerJob(job), .original = SkillId::kDSlayerJrWildRage},
-      {.matches = combat::IsPhantomJob(job),
+      {.matches = job::IsDAvengerJob(job),
+       .original = SkillId::kDSlayerJrWildRage},
+      {.matches = job::IsPhantomJob(job),
        .original = SkillId::kPhantomJrPhantomInstinct},
       {.matches = job::IsMichaelJob(job),
        .original = SkillId::kMichael0KnightWatch},
@@ -1285,7 +1278,7 @@ int32_t GetLinkedRaceEffectSkillForJob(const int32_t job,
        .original = SkillId::kResHybridJrHybridLogic},
       {.matches = IsAnyJob(job, kPoseJobs),
        .original = SkillId::kNoblesseCygnusBlessingWarrior},
-      {.matches = combat::IsFlameWizardJob(job),
+      {.matches = job::IsFlameWizardJob(job),
        .original = SkillId::kNoblesseCygnusBlessingMagician},
       {.matches = IsAnyJob(
            job, std::to_array<Job>({Job::kWindBreaker, Job::kWindBreaker2,
@@ -1307,7 +1300,7 @@ int32_t GetLinkedRaceEffectSkillForJob(const int32_t job,
        .original = SkillId::kBeastTamerJrFocusSpirit},
       {.matches = job::IsJobLine(job, Job::kJett2) || job == JobId(Job::kJett),
        .original = SkillId::kNoviceCoreAura},
-      {.matches = combat::IsKannaJob(job),
+      {.matches = job::IsKannaJob(job),
        .original = SkillId::kKannaJrElementalismLinkSkill},
       {.matches = IsBranchOrJunior(job, Job::kHayato, Job::kHayatoJr),
        .original = SkillId::kHayatoJrKeenEdge},

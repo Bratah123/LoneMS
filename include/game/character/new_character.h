@@ -9,6 +9,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
@@ -81,6 +82,9 @@ struct NewCharacterPlan {
 [[nodiscard]] std::optional<job::Job> GetBeginnerJobFromRace(int32_t race);
 // get_weapon_type 0x581EA0, kNone when the item is not a weapon
 [[nodiscard]] item::WeaponType GetWeaponType(int32_t item_id);
+[[nodiscard]] inline int32_t WeaponTypeOf(const int32_t item_id) {
+  return std::to_underlying(GetWeaponType(item_id));
+}
 // get_gender_from_id 0x581F00
 [[nodiscard]] Gender GetGenderFromId(int32_t item_id);
 // get_bodypart_from_item 0x582570: the first body part, kNone if none or the

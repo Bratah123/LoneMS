@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "util/find.h"
 #include "util/numeric.h"
 #include "wz/game_data.h"
 #include "wz/wz_loader.h"
@@ -355,10 +356,7 @@ bool QuestInfo::IsCompleteDemandItem(const int32_t item_id) const {
 }
 
 const QuestTemplate* QuestInfo::GetQuest(const int32_t quest_id) const {
-  const auto found = std::ranges::lower_bound(quests_, quest_id, {},
-                                              &QuestTemplate::quest_id_);
-  return found != quests_.end() && found->quest_id_ == quest_id ? &*found
-                                                                : nullptr;
+  return util::FindSorted(quests_, quest_id, &QuestTemplate::quest_id_);
 }
 
 const QuestInfo& QuestInfo::Get() { return GameData::Get().quest_info(); }

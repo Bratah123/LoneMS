@@ -1,14 +1,12 @@
 --!strict
 -- The Beast Tamer's Ariant and Magatia dialog (59190-59237) and its scene lines
+local questTalk = require("lib/quest_talk")
+
 local talk = {}
 
-export type Line = string | { me: string }
+export type Line = questTalk.Page
 
-export type Side = {
-	pages: { Line },
-	yes: { Line }?,
-	no: Line?,
-}
+export type Side = questTalk.Side
 
 export type Talk = {
 	start: Side?,

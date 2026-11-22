@@ -37,31 +37,26 @@ LONEMS_ATTACK_HANDLER(SkillId::kDual3Flashbang) {
   }
   const field::FieldClock::time_point now = field::FieldClock::now();
   const std::chrono::milliseconds time = std::chrono::seconds(skill.time());
-  for (const combat::AttackTargetResult& target : result.target_list()) {
-    const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
-    if (target.killed || target.damage <= 0 || mob == nullptr || mob->dead() ||
-        !RollSkillProp(*field, skill.prop())) {
-      continue;
-    }
-    const mob::MobTemporaryStatEntry blind{
-        .stat = mob::MobStatFlag::kBlind,
-        .value = skill.x(),
-        .reason = request.skill_id,
-        .expire =
-            now + (mob->IsBossMob() ? time / kBossVenomBlindDivisor : time)};
-    std::ignore =
-        field->SetMobTemporaryStat(target.mob_id, std::span(&blind, 1), now);
-  }
+  ForEachLiveHitMob(
+      *field, result, HitDamage::kDamaged,
+      [&](const combat::AttackTargetResult& target, const mob::Mob& mob) {
+        if (!RollSkillProp(*field, skill.prop())) {
+          return;
+        }
+        const mob::MobTemporaryStatEntry blind{
+            .stat = mob::MobStatFlag::kBlind,
+            .value = skill.x(),
+            .reason = request.skill_id,
+            .expire =
+                now + (mob.IsBossMob() ? time / kBossVenomBlindDivisor : time)};
+        std::ignore = field->SetMobTemporaryStat(target.mob_id,
+                                                 std::span(&blind, 1), now);
+      });
 }
 
 // Its text: stuns on prop for time, mes stun. Not bosses
 LONEMS_ATTACK_HANDLER(SkillId::kDual3FlyingAssaulter) {
-  const mob::MobTemporaryStatEntry stun{
-      .stat = mob::MobStatFlag::kStun,
-      .value = kSkillMobStatusActive,
-      .reason = request.skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(skill.time())};
-  SetHitMobStatus(user, result, std::span(&stun, 1), skill.prop(), false);
+  StunHitMobs(user, result, request.skill_id, skill.prop(), skill.time());
 }
 
 }  // namespace lonems::game::skill

@@ -171,13 +171,9 @@ void SpendLightningStacksIntoDamage(user::User& user,
 }
 
 // UpdateRepeatSkillEffect 0x146123F draws it while r is 15001022 and n is set
-LONEMS_SKILL_HANDLER(SkillId::kStrikerLightningElemental) {
-  const stat::TemporaryStatEntry element =
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kCygnusElementSkill,
-                             constants::kCygnusElementActive, skill, level,
-                             stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&element, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kStrikerLightningElemental,
+                  {CharacterTemporaryStat::kCygnusElementSkill,
+                   constants::kCygnusElementActive})
 
 // TryRegisterTeleport 0x14D0C40 moves the user, then sends the CP 143 blink
 LONEMS_SKILL_HANDLER(SkillId::kStrikerFlash) {

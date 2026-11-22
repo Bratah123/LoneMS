@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <span>
@@ -82,20 +83,17 @@ LONEMS_SKILL_HANDLER(SkillId::kSniperRecklessHuntCrossbow) {
 // DoActiveSkill 0x154EC34 lets it through Seal and Stun like Hero's Will
 LONEMS_SKILL_HANDLER(SkillId::kSniperPainKiller) {
   CureMobDiseases(user);
-  const stat::TemporaryStatEntry immune =
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kAsrR, kPainKillerAsrR,
-                             skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&immune, 1));
+  static constexpr std::array<SkillStat, 1> kRows = {{
+      {CharacterTemporaryStat::kAsrR, kPainKillerAsrR},
+  }};
+  SetSkillStats(user, skill, level, kRows);
 }
 
 LONEMS_SUMMONED_ATTACK_HANDLER(SkillId::kSniperFreezer,
                                SkillId::kSniperFreezer) {
-  const mob::MobTemporaryStatEntry freeze{
-      .stat = mob::MobStatFlag::kFreeze,
-      .value = kSkillMobStatusActive,
-      .reason = summoned.skill_id(),
-      .expire = field::FieldClock::now() + std::chrono::seconds(skill.x())};
-  SetHitMobStatus(user, result, std::span(&freeze, 1), kSkillPropAlways, false);
+  SetHitMobStat(user, result, mob::MobStatFlag::kFreeze, kSkillMobStatusActive,
+                summoned.skill_id(), std::chrono::seconds(skill.x()),
+                kSkillPropAlways, false);
 }
 
 }  // namespace lonems::game::skill

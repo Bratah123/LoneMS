@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "util/find.h"
 #include "util/numeric.h"
 #include "wz/game_data.h"
 #include "wz/wz_package.h"
@@ -66,9 +67,7 @@ std::string_view TextOf(const StringTable& table, const int32_t id) {
 }  // namespace
 
 const StringEntry* StringTable::Find(const int32_t id) const {
-  const auto found =
-      std::ranges::lower_bound(entries_, id, {}, &StringEntry::id);
-  return found != entries_.end() && found->id == id ? &*found : nullptr;
+  return util::FindSorted(entries_, id, &StringEntry::id);
 }
 
 StringInfo StringInfo::Load(const WzPackage& string_wz) {

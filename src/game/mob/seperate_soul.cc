@@ -7,6 +7,7 @@
 
 #include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
+#include "util/find.h"
 #include "wz/mob_info.h"
 
 namespace lonems::game::mob {
@@ -19,8 +20,7 @@ size_t SeperateSoulLinks::dummy_count() const {
 const SeperateSoulLink* SeperateSoulLinks::FindByBody(
     const uint32_t body) const {
   const std::span<const SeperateSoulLink> held = links();
-  const auto found = std::ranges::find(held, body, &SeperateSoulLink::body);
-  return found == held.end() ? nullptr : &*found;
+  return util::FindPtr(held, body, &SeperateSoulLink::body);
 }
 
 bool SeperateSoulLinks::Add(const SeperateSoulLink& link) {

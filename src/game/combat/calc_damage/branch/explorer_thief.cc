@@ -18,9 +18,6 @@ using Cts = stat::CharacterTemporaryStat;
 
 namespace {
 
-// dbl_1AC7C30, the percent divisor of every rate the branches apply
-constexpr double kPercent = 100.0;
-
 // 0xD338CA adds Assassinate's kp from this many Killing Points on
 constexpr int32_t kAssassinateKillingPoints = 3;
 
@@ -44,7 +41,8 @@ LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPBaseDamage, 0xD31943,
   constexpr double kLuckyPadRate = 5.5;
   const double luk = static_cast<double>(context.user.luk);
   context.damage = context.Roll(kLuckyMinRate * luk, luk) * kLuckyPadRate *
-                   static_cast<double>(context.total_pad) / kPercent;
+                   static_cast<double>(context.total_pad) /
+                   util::kPercentDouble;
   context.skip_mastery_roll = true;
 }
 
@@ -91,14 +89,15 @@ LONEMS_DAMAGE_BRANCH_JOB(DamageBranchStep::kPAfterCritical, 0xD32B2B,
   if (dark_sight.learned()) {
     context.damage =
         static_cast<double>(util::AddWrapped(dark_sight.data().y(), 100)) /
-        kPercent * context.damage;
+        util::kPercentDouble * context.damage;
   }
 }
 
 LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPAfterReincarnation, 0xD32FC1) {
   const int32_t final_cut = context.TemporaryValue(Cts::kFinalCut);
   if (final_cut != 0 && !context.UsedSkillIs(SkillId::kDual5FinalCut)) {
-    context.damage = static_cast<double>(final_cut) * context.damage / kPercent;
+    context.damage =
+        static_cast<double>(final_cut) * context.damage / util::kPercentDouble;
   }
 }
 

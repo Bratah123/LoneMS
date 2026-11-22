@@ -125,16 +125,11 @@ void ApplyRecklessHunt(user::User& user, const wz::SkillEntry& skill,
 // TryDoingShootAttack 0x14F2A5B spends no arrow only for its own reason
 void ApplySoulArrow(user::User& user, const wz::SkillEntry& skill,
                     const int32_t level) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kSoulArrow, data.x(),
-                             skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kEPAD, data.epad(), skill,
-                             level, now),
-  };
-  user.SetTemporaryStat(entries);
+  static constexpr std::array<SkillStat, 2> kRows = {{
+      {CharacterTemporaryStat::kSoulArrow, wz::SkillField::kX},
+      {CharacterTemporaryStat::kEPAD, wz::SkillField::kEpad},
+  }};
+  SetSkillStats(user, skill, level, kRows);
 }
 
 // The client adds none of the three hypers itself, so the cast carries them
@@ -144,19 +139,14 @@ void ApplySharpEyes(user::User& user, const wz::SkillEntry& skill,
   const wz::SkillLevelData data = skill.GetLevelData(level);
   const stat::LearnedSkill time_hyper =
       user.GetLearnedSkill(SkillIdValue(persist));
-  const stat::LearnedSkill defense_hyper =
-      user.GetLearnedSkill(SkillIdValue(guardbreak));
-  const stat::LearnedSkill rate_hyper =
-      user.GetLearnedSkill(SkillIdValue(critical_chance));
-  const int32_t rate =
-      data.x() + (rate_hyper.learned() ? rate_hyper.data().x() : 0);
+  const int32_t rate = data.x() + LearnedX(user, critical_chance);
   stat::TemporaryStatEntry eyes =
       MakeSkillTemporaryStat(CharacterTemporaryStat::kSharpEyes,
                              (rate << combat::kCriticalPackRateShift) |
                                  (data.y() & combat::kCriticalPackMaxMask),
                              skill, level, stat::TemporaryStatClock::now());
   eyes.extra[kSharpEyesIgnoreDefenseExtra] =
-      defense_hyper.learned() ? defense_hyper.data().ignore_mobpdp_r() : 0;
+      LearnedValue(user, guardbreak, &wz::SkillLevelData::ignore_mobpdp_r);
   if (time_hyper.learned()) {
     const int32_t added = util::ClampToInt32(int64_t{time_hyper.data().time()} *
                                              util::kMillisPerSecond32);
@@ -169,16 +159,11 @@ void ApplySharpEyes(user::User& user, const wz::SkillEntry& skill,
 // GetAddEvasionBySkill 0xD081C0 reads the reason's x for 312 and 322
 void ApplyIllusionStep(user::User& user, const wz::SkillEntry& skill,
                        const int32_t level) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIllusionStep, data.x(),
-                             skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kDEX, data.dex(), skill,
-                             level, now),
-  };
-  user.SetTemporaryStat(entries);
+  static constexpr std::array<SkillStat, 2> kRows = {{
+      {CharacterTemporaryStat::kIllusionStep, wz::SkillField::kX},
+      {CharacterTemporaryStat::kDEX, wz::SkillField::kDex},
+  }};
+  SetSkillStats(user, skill, level, kRows);
 }
 
 void SendDodgeSkillReadyOnEvasion(user::User& user, const int32_t skill_id,

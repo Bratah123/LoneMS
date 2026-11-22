@@ -8,6 +8,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <type_traits>
 #include <variant>
 
 #include "game/constants/mob/mob_skill_constants.h"
@@ -550,6 +551,14 @@ class EncounterContext {
   FieldClock::time_point now_;
 };
 
+// An event param an encounter reads. Without a fallback it is required
+struct EncounterParamSpec {
+  std::string_view key;
+  int64_t low = 0;
+  int64_t high = 0;
+  std::optional<int64_t> fallback;
+};
+
 class Encounter {
  public:
   Encounter();
@@ -569,79 +578,95 @@ class Encounter {
   [[nodiscard]] static size_t LiveCount();
   void Wake(EncounterContext& context);
 
-  virtual void OnStart(EncounterContext& context);
+  virtual void OnStart(EncounterContext&) {}
   // The user leaves the instance for good, still in its field
-  virtual void OnMemberLeaving(user::User& user);
+  virtual void OnMemberLeaving(user::User&) {}
   // Before OnUserLeave, while the user is still in the field's pool
-  virtual void OnUserLeaving(EncounterContext& context, user::User& user,
-                             int32_t field_id);
-  virtual void OnUpdate(EncounterContext& context);
-  virtual void OnUserEnter(EncounterContext& context, uint32_t character_id,
-                           int32_t field_id);
-  virtual void OnUserLeave(EncounterContext& context, uint32_t character_id,
-                           int32_t field_id);
-  virtual void OnUserDie(EncounterContext& context, uint32_t character_id,
-                         int32_t field_id);
-  virtual void OnMobSpawn(EncounterContext& context, const mob::Mob& mob,
-                          int32_t field_id);
-  virtual int64_t AdjustMobDamage(EncounterContext& context,
-                                  const mob::Mob& mob, int32_t field_id,
-                                  uint32_t attacker, int64_t amount,
-                                  mob::MobDamageSource source);
-  virtual void OnMobDamaged(EncounterContext& context, const mob::Mob& mob,
-                            int32_t field_id,
-                            const mob::MobDamagedEvent& event);
-  virtual void OnMobHealed(EncounterContext& context, const mob::Mob& mob,
-                           int32_t field_id, int64_t healed);
-  virtual void OnMobDie(EncounterContext& context, const mob::Mob& mob,
-                        int32_t field_id, const mob::MobDeathEvent& event);
-  virtual bool AllowRevive(EncounterContext& context, const mob::Mob& dead,
-                           int32_t field_id, int32_t revive_template_id);
-  virtual void OnSignal(EncounterContext& context, ObjectId mob_id,
-                        int32_t field_id, int32_t signal, int64_t value);
-  virtual void OnReactorChanged(EncounterContext& context,
-                                const EncounterReactorEvent& event);
-  virtual EncounterBanRoute RouteMobBan(EncounterContext& context,
-                                        const mob::Mob& caster,
-                                        const EncounterBanRequest& request);
-  virtual void OnMobSkillUsed(EncounterContext& context, const mob::Mob& caster,
-                              int32_t field_id, int32_t skill, int32_t level);
-  virtual void OnDebuffObjCollision(EncounterContext& context,
-                                    uint32_t character_id, int32_t field_id,
-                                    uint32_t key, uint32_t data_type);
+  virtual void OnUserLeaving(EncounterContext&, user::User&, int32_t) {}
+  virtual void OnUpdate(EncounterContext&) {}
+  virtual void OnUserEnter(EncounterContext&, uint32_t, int32_t) {}
+  virtual void OnUserLeave(EncounterContext&, uint32_t, int32_t) {}
+  virtual void OnUserDie(EncounterContext&, uint32_t, int32_t) {}
+  virtual void OnMobSpawn(EncounterContext&, const mob::Mob&, int32_t) {}
+  virtual int64_t AdjustMobDamage(EncounterContext&, const mob::Mob&, int32_t,
+                                  uint32_t, int64_t amount,
+                                  mob::MobDamageSource) {
+    return amount;
+  }
+  virtual void OnMobDamaged(EncounterContext&, const mob::Mob&, int32_t,
+                            const mob::MobDamagedEvent&) {}
+  virtual void OnMobHealed(EncounterContext&, const mob::Mob&, int32_t,
+                           int64_t) {}
+  virtual void OnMobDie(EncounterContext&, const mob::Mob&, int32_t,
+                        const mob::MobDeathEvent&) {}
+  virtual bool AllowRevive(EncounterContext&, const mob::Mob&, int32_t,
+                           int32_t) {
+    return running();
+  }
+  virtual void OnSignal(EncounterContext&, ObjectId, int32_t, int32_t,
+                        int64_t) {}
+  virtual void OnReactorChanged(EncounterContext&,
+                                const EncounterReactorEvent&) {}
+  virtual EncounterBanRoute RouteMobBan(EncounterContext&, const mob::Mob&,
+                                        const EncounterBanRequest&) {
+    return EncounterBanRoute{};
+  }
+  virtual void OnMobSkillUsed(EncounterContext&, const mob::Mob&, int32_t,
+                              int32_t, int32_t) {}
+  virtual void OnDebuffObjCollision(EncounterContext&, uint32_t, int32_t,
+                                    uint32_t, uint32_t) {}
   // Each field the instance builds, and each already built when it starts
-  virtual void OnFieldCreated(Field& field);
-  virtual void OnMobRemoved(EncounterContext& context, const mob::Mob& mob,
-                            int32_t field_id);
+  virtual void OnFieldCreated(Field&) {}
+  virtual void OnMobRemoved(EncounterContext&, const mob::Mob&, int32_t) {}
   // Only a mob with a MobGeometry, once the field accepted its attack
-  virtual void OnMobAttack(EncounterContext& context, const mob::Mob& mob,
-                           int32_t field_id, int32_t slot);
-  virtual void OnReactorRectInMob(EncounterContext& context,
-                                  const EncounterReactorContact& contact);
-  virtual void OnCatchDebuffCollision(EncounterContext& context,
-                                      uint32_t character_id, int32_t field_id,
-                                      uint32_t key);
-  virtual void OnUserDazzleHit(EncounterContext& context, uint32_t character_id,
-                               int32_t field_id, int32_t template_id);
+  virtual void OnMobAttack(EncounterContext&, const mob::Mob&, int32_t,
+                           int32_t) {}
+  virtual void OnReactorRectInMob(EncounterContext&,
+                                  const EncounterReactorContact&) {}
+  virtual void OnCatchDebuffCollision(EncounterContext&, uint32_t, int32_t,
+                                      uint32_t) {}
+  virtual void OnUserDazzleHit(EncounterContext&, uint32_t, int32_t, int32_t) {}
   // A LONEMS_ENCOUNTER_DISEASE level that passed its resist roll. False: none
-  virtual bool ApplyUserDisease(EncounterContext& context,
-                                const EncounterDisease& disease);
-  virtual bool AllowReactorClick(EncounterContext& context,
-                                 uint32_t character_id, int32_t field_id,
-                                 const EncounterReactorView& reactor);
-  virtual bool AllowPortalTeleport(EncounterContext& context,
-                                   uint32_t character_id, int32_t field_id,
-                                   const wz::Portal& portal);
+  virtual bool ApplyUserDisease(EncounterContext&, const EncounterDisease&) {
+    return false;
+  }
+  virtual bool AllowReactorClick(EncounterContext&, uint32_t, int32_t,
+                                 const EncounterReactorView&) {
+    return true;
+  }
+  virtual bool AllowPortalTeleport(EncounterContext&, uint32_t, int32_t,
+                                   const wz::Portal&) {
+    return true;
+  }
   // Where a portal script's useEncounterPortal leads. nullopt: it is closed
-  virtual std::optional<EncounterPortalRoute> RoutePortal(
-      EncounterContext& context, uint32_t character_id, int32_t field_id,
-      const wz::Portal& portal);
-  virtual void OnEnd(EncounterContext& context, FieldInstanceEndReason reason);
+  virtual std::optional<EncounterPortalRoute> RoutePortal(EncounterContext&,
+                                                          uint32_t, int32_t,
+                                                          const wz::Portal&) {
+    return std::nullopt;
+  }
+  virtual void OnEnd(EncounterContext&, FieldInstanceEndReason) {}
 
  protected:
   void WakeAt(FieldClock::time_point when);
   void ClearWake();
   void FailStart(EncounterContext& context, std::string_view why);
+  // FailStart for a missing required param or one outside its range
+  [[nodiscard]] bool ReadParam(EncounterContext& context,
+                               const EncounterParamSpec& spec, int64_t& out);
+  template <class T>
+  [[nodiscard]] bool ReadParam(EncounterContext& context,
+                               const EncounterParamSpec& spec, T& out) {
+    int64_t read = 0;
+    if (!ReadParam(context, spec, read)) {
+      return false;
+    }
+    if constexpr (std::is_same_v<T, std::chrono::milliseconds>) {
+      out = std::chrono::milliseconds(read);
+    } else {
+      out = static_cast<T>(read);
+    }
+    return true;
+  }
   void Clear(EncounterContext& context,
              std::span<const EncounterLeftover> leftovers,
              std::span<const int32_t> clock_fields) const;

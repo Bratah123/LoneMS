@@ -2,6 +2,7 @@
 -- The Shade in Fox Point: 38004-38030, 38060-38063, scenes and NPC talks
 local shade = require("lib/shade")
 local direction = require("lib/direction")
+local questTalk = require("lib/quest_talk")
 local tutorial = require("lib/shade_tutorial")
 
 local story = {}
@@ -68,8 +69,6 @@ local kChiefTimerSeconds = 1
 local kRoomText = "Make some room in your inventory and talk to me again."
 local kRoomRetryText = "Make some room in your inventory, then try again."
 
-type Dialog = { noEsc: boolean?, playerSpeaks: boolean? }
-
 local function questState(user: User, questId: number): number
 	return user:questState(questId)
 end
@@ -123,15 +122,16 @@ local function enterSolo(user: User, event: string, fieldId: number)
 	end
 end
 
+-- Narrower than quest_talk's Page, so the analyzer can type the line literals below
 export type Page = string | { text: string, speaker: number?, player: boolean? }
 
-export type Side = {
+type Side = {
 	pages: { Page },
 	yes: { Page }?,
 	no: Page?,
 }
 
-export type Talk = {
+type Talk = {
 	start: Side?,
 	finish: Side?,
 	-- What the NPC says while the quest it gave or ends is still under way
@@ -570,93 +570,26 @@ local talk: { [number]: Talk } = {
 	},
 }
 
-local function show(npc: Npc, page: Page, ask: "next" | "ok" | "accept"): boolean
-	local speaker = npc
-	local text: string
-	local options: Dialog = {}
-	if type(page) == "string" then
-		text = page
-	else
-		text = page.text
-		options.playerSpeaks = page.player
-		local id = page.speaker
-		if id ~= nil then
-			speaker = npc:speaker(id)
-		end
-	end
-	if ask == "accept" then
-		return speaker:askAccept(text, options)
-	end
-	if ask == "ok" then
-		speaker:sayOk(text, options)
-	else
-		speaker:sayNext(text, options)
-	end
-	return true
-end
-
-local function showPages(npc: Npc, pages: { Page })
-	for _, page in pages do
-		show(npc, page, "next")
-	end
-end
-
--- The lines after the act: Next on each, OK on the last
-local function closeWith(npc: Npc, lines: { Page }?)
-	if lines == nil then
-		return
-	end
-	for index, line in lines do
-		show(npc, line, if index < #lines then "next" else "ok")
-	end
-end
+local refusal: questTalk.Refusal = {
+	ask = function(quest: Quest): string
+		return `Will you take on #b#y{quest.id}##k?`
+	end,
+	startFailed = kRoomText,
+	completeFailed = kRoomText,
+}
 
 -- The quest window's offer as a talk: pages, accept, start, answer
 function story.offer(npc: Npc, user: User, quest: Quest): boolean
 	local entry = talk[quest.id]
-	local side = if entry ~= nil then entry.start else nil
-	if side == nil or #side.pages == 0 then
-		if not npc:askAccept(`Will you take on #b#y{quest.id}##k?`) then
-			return false
-		end
-	else
-		local pages = side.pages
-		for index = 1, #pages - 1 do
-			show(npc, pages[index], "next")
-		end
-		if not show(npc, pages[#pages], "accept") then
-			local no = side.no
-			if no ~= nil then
-				show(npc, no, "ok")
-			end
-			return false
-		end
-	end
-	if not quest:start() then
-		npc:sayOk(kRoomText)
-		return false
-	end
-	if side ~= nil then
-		closeWith(npc, side.yes)
-	end
-	return true
+	local side: any = if entry ~= nil then entry.start else nil
+	return questTalk.offer(npc, quest, side, refusal)
 end
 
 -- The quest window's end as a talk: the pages, the act, then the closing lines
 function story.finish(npc: Npc, user: User, quest: Quest): boolean
 	local entry = talk[quest.id]
-	local side = if entry ~= nil then entry.finish else nil
-	if side ~= nil then
-		showPages(npc, side.pages)
-	end
-	if not quest:complete() then
-		npc:sayOk(kRoomText)
-		return false
-	end
-	if side ~= nil then
-		closeWith(npc, side.yes)
-	end
-	return true
+	local side: any = if entry ~= nil then entry.finish else nil
+	return questTalk.complete(npc, quest, side, refusal)
 end
 
 export type Handler = (npc: Npc, user: User, quest: Quest) -> ()

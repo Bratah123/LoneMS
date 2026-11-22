@@ -2,6 +2,7 @@
 -- The Beast Tamer tutorial in Arboren: 866100000-866138000, quests 59000-59020
 local beastTamer = require("lib/beast_tamer")
 local direction = require("lib/direction")
+local questTalk = require("lib/quest_talk")
 local skip = require("lib/beast_tamer_tutorial_skip")
 
 local tutorial = {}
@@ -164,15 +165,10 @@ local bramblevines = { xs = { 480, 640 }, y = 0 }
 -- On the ground beside the x 880 rope up to the far branches
 local bramblevineWall = { x = 800, y = 0 }
 
-type Page = { text: string, player: boolean? }
+type Page = questTalk.Page
 
-function tutorial.say(text: string): Page
-	return { text = text }
-end
-
-function tutorial.me(text: string): Page
-	return { text = text, player = true }
-end
+tutorial.say = questTalk.say
+tutorial.me = questTalk.me
 
 local function state(user: User, id: number): number
 	return user:questState(id)
@@ -188,41 +184,22 @@ function tutorial.kills(user: User, questId: number, index: number): number
 	return tonumber(string.sub(record, first, first + kMobCountDigits - 1)) or 0
 end
 
--- Next on each page but the last, which the caller asks or closes
-local function pages(speaker: Npc, lines: { Page }, last: number)
-	for index = 1, last do
-		speaker:sayNext(lines[index].text, { playerSpeaks = lines[index].player })
-	end
-end
+-- The Arboren and Stump Town quest NPCs: the last start page asks, the last end page closes
+tutorial.refusal = {
+	startFailed = "You can't take this on right now.",
+	completeFailed = "Make some room in your inventory first, then talk to me again.",
+} :: questTalk.Refusal
+
+local closeLast: questTalk.SideOptions = { closeLast = true }
 
 -- The dialog, then the quest's start act. False when declined or refused
 function tutorial.offer(speaker: Npc, q: Quest, lines: { Page }): boolean
-	if q.state ~= beastTamer.kNotStarted then
-		return false
-	end
-	pages(speaker, lines, #lines - 1)
-	if not speaker:askAccept(lines[#lines].text) then
-		return false
-	end
-	if not q:start() then
-		speaker:sayOk("You can't take this on right now.")
-		return false
-	end
-	return true
+	return q.state == beastTamer.kNotStarted and questTalk.offer(speaker, q, { pages = lines }, tutorial.refusal)
 end
 
 -- The dialog, then the quest's complete act. False when the act refused
 function tutorial.finish(speaker: Npc, q: Quest, lines: { Page }): boolean
-	if q.state ~= kStarted then
-		return false
-	end
-	pages(speaker, lines, #lines - 1)
-	speaker:sayOk(lines[#lines].text, { playerSpeaks = lines[#lines].player })
-	if not q:complete() then
-		speaker:sayOk("Make some room in your inventory first, then talk to me again.")
-		return false
-	end
-	return true
+	return q.state == kStarted and questTalk.complete(speaker, q, { pages = lines }, tutorial.refusal, closeLast)
 end
 
 -- Quest mobs spawn only in a private copy, never in the shared field
@@ -437,7 +414,7 @@ function tutorial.narrate(user: User, lines: { string })
 	user:delay(500)
 end
 
-export type Line = { text: string, speaker: number?, player: boolean? }
+export type Line = questTalk.Line
 
 function tutorial.cast(user: User, lines: { Line })
 	direction.begin(user, { lock = false })
@@ -445,13 +422,8 @@ function tutorial.cast(user: User, lines: { Line })
 	direction.talk(user, lines)
 end
 
-function tutorial.by(speaker: number, text: string): Line
-	return { speaker = speaker, text = text }
-end
-
-function tutorial.mine(text: string): Line
-	return { player = true, text = text }
-end
+tutorial.by = questTalk.by
+tutorial.mine = questTalk.me
 
 tutorial.enter = enter
 tutorial.npc = npc

@@ -142,32 +142,15 @@ void RemoveHypogramBodies(const user::User& user, const SkillEventData& event) {
 }  // namespace
 
 // Its text: total damage and boss damage. powerCon is the gauge's payment
-LONEMS_SKILL_HANDLER(SkillId::kResHybrid4OOPArtsCode) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieDamR,
-                             data.indie_dam_r(), skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kBdR, data.x(), skill,
-                             level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kResHybrid4OOPArtsCode,
+                  {CharacterTemporaryStat::kIndieDamR,
+                   wz::SkillField::kIndieDamR},
+                  {CharacterTemporaryStat::kBdR, wz::SkillField::kX})
 
 // is_stance_skill 0xC6E8AD: the stance x, and y of the mob defense ignored
-LONEMS_SKILL_HANDLER(SkillId::kResHybrid4OffensiveMatrix) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kStance, data.x(), skill,
-                             level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIgnoreMobpdpR, data.y(),
-                             skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kResHybrid4OffensiveMatrix,
+                  {CharacterTemporaryStat::kStance, wz::SkillField::kX},
+                  {CharacterTemporaryStat::kIgnoreMobpdpR, wz::SkillField::kY})
 
 // Its text: the gauge charged to the cap, then no power spent for time s
 LONEMS_SKILL_HANDLER(SkillId::kResHybrid4AmaranthGenerator) {
@@ -186,12 +169,9 @@ LONEMS_SKILL_HANDLER(SkillId::kResHybrid4HeroWill) { CureMobDiseases(user); }
 
 // Its text: lowers the defense of every enemy it hits, bosses excepted
 LONEMS_ATTACK_HANDLER(SkillId::kResHybrid4OrbitalCataclysm) {
-  const mob::MobTemporaryStatEntry pdr{
-      .stat = mob::MobStatFlag::kPDR,
-      .value = -skill.x(),
-      .reason = request.skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(skill.time())};
-  SetHitMobStatus(user, result, std::span(&pdr, 1), skill.prop(), false);
+  SetHitMobStat(user, result, mob::MobStatFlag::kPDR, -skill.x(),
+                request.skill_id, std::chrono::seconds(skill.time()),
+                skill.prop(), false);
 }
 
 // CMob::ShowAffectedSkill 0xAD3561 draws its bind on bosses too
@@ -208,39 +188,38 @@ LONEMS_ATTACK_HANDLER(SkillId::kResHybrid4EntanglingLash) {
       .expire = now + std::chrono::seconds(skill.time())};
   // x 30 has no client reader, taken as the boss resist seconds
   const std::chrono::seconds resist(skill.x());
-  for (const combat::AttackTargetResult& target : result.target_list()) {
-    const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
-    if (target.killed || target.damage <= 0 || mob == nullptr || mob->dead()) {
-      continue;
-    }
-    const bool boss = mob->IsBossMob();
-    if (boss) {
-      const field::FieldClock::time_point end =
-          std::max(mob->GetTimeResistEnd(kLashSharedResistSkill),
-                   mob->GetTimeResistEnd(kEntanglingLash));
-      if (end > now) {
-        field->user_pool().Broadcast(net::packets::mob_pool::MobTimeResist(
-            target.mob_id, request.skill_id, LashResistSeconds(end - now),
-            user.character_id()));
-        continue;
-      }
-    }
-    if (!RollSkillProp(*field, skill.prop())) {
-      continue;
-    }
-    std::ignore =
-        field->ResetMobTemporaryStat(target.mob_id, GetMobBuffStats(*mob), now);
-    if (!field->SetMobTemporaryStat(target.mob_id, std::span(&bind, 1), now)) {
-      continue;
-    }
-    if (mob::Mob* bound = field->mob_pool().Find(target.mob_id);
-        boss && bound != nullptr && resist.count() > 0) {
-      bound->SetTimeResist(kEntanglingLash, now + resist);
-      field->user_pool().Broadcast(net::packets::mob_pool::MobTimeResist(
-          target.mob_id, request.skill_id, LashResistSeconds(resist),
-          user.character_id()));
-    }
-  }
+  ForEachLiveHitMob(
+      *field, result, HitDamage::kDamaged,
+      [&](const combat::AttackTargetResult& target, const mob::Mob& mob) {
+        const bool boss = mob.IsBossMob();
+        if (boss) {
+          const field::FieldClock::time_point end =
+              std::max(mob.GetTimeResistEnd(kLashSharedResistSkill),
+                       mob.GetTimeResistEnd(kEntanglingLash));
+          if (end > now) {
+            field->user_pool().Broadcast(net::packets::mob_pool::MobTimeResist(
+                target.mob_id, request.skill_id, LashResistSeconds(end - now),
+                user.character_id()));
+            return;
+          }
+        }
+        if (!RollSkillProp(*field, skill.prop())) {
+          return;
+        }
+        std::ignore = field->ResetMobTemporaryStat(target.mob_id,
+                                                   GetMobBuffStats(mob), now);
+        if (!field->SetMobTemporaryStat(target.mob_id, std::span(&bind, 1),
+                                        now)) {
+          return;
+        }
+        if (mob::Mob* bound = field->mob_pool().Find(target.mob_id);
+            boss && bound != nullptr && resist.count() > 0) {
+          bound->SetTimeResist(kEntanglingLash, now + resist);
+          field->user_pool().Broadcast(net::packets::mob_pool::MobTimeResist(
+              target.mob_id, request.skill_id, LashResistSeconds(resist),
+              user.character_id()));
+        }
+      });
 }
 
 // DoActiveSkill_TimeCapsule 0x153DB50 refuses a seated user and closed fields

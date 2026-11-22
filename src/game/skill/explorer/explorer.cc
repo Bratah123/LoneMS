@@ -12,6 +12,7 @@
 #include "game/mob/mob.h"
 #include "game/mob/mob_skill.h"
 #include "game/skill/skill.h"
+#include "game/skill/skill_handler.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "user/user.h"
@@ -42,6 +43,26 @@ void SetHitMobStatus(const user::User& user, const combat::AttackResult& result,
     }
     std::ignore = field->SetMobTemporaryStat(target.mob_id, stats, now);
   }
+}
+
+void SetHitMobStat(const user::User& user, const combat::AttackResult& result,
+                   const mob::MobStatFlag flag, const int32_t value,
+                   const int32_t reason,
+                   const std::chrono::milliseconds duration, const int32_t prop,
+                   const bool bosses) {
+  const mob::MobTemporaryStatEntry status{
+      .stat = flag,
+      .value = value,
+      .reason = reason,
+      .expire = field::FieldClock::now() + duration};
+  SetHitMobStatus(user, result, std::span(&status, 1), prop, bosses);
+}
+
+void StunHitMobs(const user::User& user, const combat::AttackResult& result,
+                 const int32_t reason, const int32_t prop,
+                 const int32_t seconds) {
+  SetHitMobStat(user, result, mob::MobStatFlag::kStun, kSkillMobStatusActive,
+                reason, std::chrono::seconds(seconds), prop, false);
 }
 
 void SetHitMobStatus(const user::User& user, const combat::AttackResult& result,
@@ -132,32 +153,28 @@ void BurnHitMobsOnProp(const user::User& user,
 
 void ApplyWeaponBooster(user::User& user, const wz::SkillEntry& skill,
                         const int32_t level) {
-  const stat::TemporaryStatEntry booster = MakeSkillTemporaryStat(
-      stat::CharacterTemporaryStat::kBooster, skill.GetLevelData(level).x(),
-      skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&booster, 1));
+  static constexpr std::array<SkillStat, 1> kRows = {{
+      {stat::CharacterTemporaryStat::kBooster, wz::SkillField::kX},
+  }};
+  SetSkillStats(user, skill, level, kRows);
 }
 
 void ApplyMapleWarrior(user::User& user, const wz::SkillEntry& skill,
                        const int32_t level) {
-  const stat::TemporaryStatEntry warrior = MakeSkillTemporaryStat(
-      stat::CharacterTemporaryStat::kBasicStatUp, skill.GetLevelData(level).x(),
-      skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&warrior, 1));
+  static constexpr std::array<SkillStat, 1> kRows = {{
+      {stat::CharacterTemporaryStat::kBasicStatUp, wz::SkillField::kX},
+  }};
+  SetSkillStats(user, skill, level, kRows);
 }
 
 void ApplyEpicAdventure(user::User& user, const wz::SkillEntry& skill,
                         const int32_t level) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kIndieDamR,
-                             data.indie_dam_r(), skill, level, now),
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kIndieMaxDamageOver,
-                             data.indie_max_damage_over(), skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
+  static constexpr std::array<SkillStat, 2> kRows = {{
+      {stat::CharacterTemporaryStat::kIndieDamR, wz::SkillField::kIndieDamR},
+      {stat::CharacterTemporaryStat::kIndieMaxDamageOver,
+       wz::SkillField::kIndieMaxDamageOver},
+  }};
+  SetSkillStats(user, skill, level, kRows);
 }
 
 void CureMobDiseases(user::User& user) {

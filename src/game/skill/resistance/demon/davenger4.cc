@@ -106,9 +106,9 @@ constexpr size_t kMaxShieldAtoms = 8;
 // Its z hits per shield, plus 31220050's z, which no client code reads
 [[nodiscard]] int32_t GetShieldHits(const user::User& user,
                                     const wz::SkillLevelData& data) {
-  const stat::LearnedSkill spread =
-      user.GetLearnedSkill(SkillIdValue(SkillId::kDAvenger4NetherShieldSpread));
-  return std::max(data.z(), 1) + (spread.learned() ? spread.data().z() : 0);
+  return std::max(data.z(), 1) +
+         LearnedValue(user, SkillId::kDAvenger4NetherShieldSpread,
+                      &wz::SkillLevelData::z);
 }
 
 // The next target CForceAtomMan::Update 0x8AFAB9 found within 31221014 range
@@ -223,26 +223,16 @@ LONEMS_ATTACK_HANDLER(SkillId::kDAvenger4NetherSlice) {
 
 // Its text: binds on prop for time s. Not used on bosses
 LONEMS_ATTACK_HANDLER(SkillId::kDAvenger4BloodPrison) {
-  const mob::MobTemporaryStatEntry bind{
-      .stat = mob::MobStatFlag::kFreeze,
-      .value = kSkillMobStatusActive,
-      .reason = request.skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(skill.time())};
-  SetHitMobStatus(user, result, std::span(&bind, 1), skill.prop(), false);
+  SetHitMobStat(user, result, mob::MobStatFlag::kFreeze, kSkillMobStatusActive,
+                request.skill_id, std::chrono::seconds(skill.time()),
+                skill.prop(), false);
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kDAvenger4OverwhelmingPower) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieDamR,
-                             data.indie_dam_r(), skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieBooster,
-                             data.indie_booster(), skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kDAvenger4OverwhelmingPower,
+                  {CharacterTemporaryStat::kIndieDamR,
+                   wz::SkillField::kIndieDamR},
+                  {CharacterTemporaryStat::kIndieBooster,
+                   wz::SkillField::kIndieBooster})
 
 LONEMS_SKILL_HANDLER(SkillId::kDAvenger4MapleWarrior) {
   ApplyMapleWarrior(user, skill, level);
@@ -254,12 +244,8 @@ LONEMS_SKILL_HANDLER(SkillId::kDAvenger4ForLiberty) {
 }
 
 // CheckConsume reads its reason 31221054 to make every cost free
-LONEMS_SKILL_HANDLER(SkillId::kDAvenger4ForbiddenContract) {
-  const stat::TemporaryStatEntry damage =
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieDamR,
-                             skill.GetLevelData(level).indie_dam_r(), skill,
-                             level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&damage, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kDAvenger4ForbiddenContract,
+                  {CharacterTemporaryStat::kIndieDamR,
+                   wz::SkillField::kIndieDamR})
 
 }  // namespace lonems::game::skill

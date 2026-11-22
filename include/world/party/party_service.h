@@ -18,8 +18,8 @@
 #include "db/database.h"
 #include "db/party_repository.h"
 #include "net/packet.h"
-#include "util/load_gate.h"
 #include "world/party/party.h"
+#include "world/world_service.h"
 
 namespace lonems::world::party {
 
@@ -88,13 +88,6 @@ class PartyMailbox {
 
 // Server-only. Owns every party of one world on its own context
 class PartyService {
-  struct NameHash {
-    using is_transparent = void;
-    size_t operator()(std::string_view name) const {
-      return std::hash<std::string_view>{}(name);
-    }
-  };
-
  public:
   PartyService(asio::io_context& context, db::Database& database,
                uint8_t world_id);
@@ -182,32 +175,17 @@ class PartyService {
   asio::io_context& context_;
   db::Database& database_;
   uint8_t world_id_;
-  std::vector<PartyMailbox*> mailboxes_;
+  ChannelMailboxes<PartyMailbox> mailboxes_;
 
-  std::atomic<size_t> posted_client_requests_ = 0;
-  util::LoadGate load_gate_{kMaxQueuedPartyRequests};
+  WorldRequestGate requests_;
   uint32_t next_party_id_ = 1;
   std::vector<std::unique_ptr<Party>> parties_;
   std::unordered_map<uint32_t, uint32_t> party_of_;
-  std::unordered_map<uint32_t, PartyCharacter> online_;
-  // ASCII-lowercased name to character id, as characters.name compares
-  std::unordered_map<std::string, uint32_t, NameHash, std::equal_to<>>
-      online_by_name_;
+  OnlineDirectory<PartyCharacter> online_;
   std::vector<PendingInvite> invites_;
 };
 
-// Every world's party service, built once in main
-class PartyServices {
- public:
-  PartyService& Add(asio::io_context& context, db::Database& database,
-                    uint8_t world_id);
-  [[nodiscard]] PartyService* Find(uint8_t world_id) const;
-  void Start();
-  void Drain();
-
- private:
-  std::vector<std::unique_ptr<PartyService>> services_;
-};
+using PartyServices = WorldServices<PartyService>;
 
 }  // namespace lonems::world::party
 

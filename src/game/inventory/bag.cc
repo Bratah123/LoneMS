@@ -15,6 +15,7 @@
 #include "game/inventory/inventory_change.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
+#include "util/find.h"
 #include "util/log.h"
 #include "wz/item_info.h"
 
@@ -174,12 +175,10 @@ const character::ItemBag* GetBag(const character::CharacterData& character,
                                  const InventoryType tab,
                                  const uint8_t bag_index) {
   const auto& bags = character.records().item_bags;
-  const auto found =
-      std::ranges::find_if(bags, [&](const character::ItemBag& bag) {
-        return bag.inventory_type == std::to_underlying(tab) &&
-               bag.bag_index == bag_index;
-      });
-  return found != bags.end() ? &*found : nullptr;
+  return util::FindPtrIf(bags, [&](const character::ItemBag& bag) {
+    return bag.inventory_type == std::to_underlying(tab) &&
+           bag.bag_index == bag_index;
+  });
 }
 
 const InventoryItem* FindOpenedBagItem(

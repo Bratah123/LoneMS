@@ -96,7 +96,7 @@ class MakingSkillRecipeInfo {
 
   // CMakingSkillRecipe::GetRecipeInfo
   [[nodiscard]] const MakingSkillRecipe* Find(int32_t recipe_id) const {
-    return FindSorted(recipes_, recipe_id, &MakingSkillRecipe::recipe_id);
+    return util::FindSorted(recipes_, recipe_id, &MakingSkillRecipe::recipe_id);
   }
   [[nodiscard]] std::span<const MakingSkillRecipe> recipes() const {
     return recipes_;
@@ -122,7 +122,8 @@ class MakingSkillRecipeInfo {
 
   [[nodiscard]] const GatheringToolItem* FindGatheringTool(
       int32_t item_id) const {
-    return FindSorted(gathering_tools_, item_id, &GatheringToolItem::item_id);
+    return util::FindSorted(gathering_tools_, item_id,
+                            &GatheringToolItem::item_id);
   }
 
  private:

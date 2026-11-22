@@ -25,16 +25,11 @@ LONEMS_SKILL_HANDLER(SkillId::kMercedes2DualBowgunsBoost) {
   ApplyWeaponBooster(user, skill, level);
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kMercedes2SpiritSurge) {
-  const auto now = stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kSpiritLink,
-                             kSpiritSurgeLinkValue, skill, level, now),
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kCriticalBuff,
-                             skill.GetLevelData(level).x(), skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kMercedes2SpiritSurge,
+                  {stat::CharacterTemporaryStat::kSpiritLink,
+                   kSpiritSurgeLinkValue},
+                  {stat::CharacterTemporaryStat::kCriticalBuff,
+                   wz::SkillField::kX})
 
 LONEMS_ATTACK_HANDLER(SkillId::kUnknownMercedes2Skill1007) {
   const auto rush =

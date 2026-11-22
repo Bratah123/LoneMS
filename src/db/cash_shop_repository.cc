@@ -36,27 +36,23 @@ struct AccountCash {
   CashBalance balance;
   uint8_t character_slots = 0;
   int32_t buy_char_count = 0;
+
+  LONEMS_COLUMNS(balance.nx_credit, balance.maple_point, balance.reward_point,
+                 balance.nx_prepaid, character_slots, buy_char_count)
 };
 
 Result<AccountCash> SelectAccountCash(Connection& connection,
                                       const uint32_t account_id) {
-  auto rows = connection.statement(StatementId::kSelectCashShopAccount)
-                  .Query(account_id);
-  if (!rows) {
-    return std::unexpected(std::move(rows.error()));
+  auto cash = QueryOne<AccountCash>(
+      connection, StatementId::kSelectCashShopAccount, account_id);
+  if (!cash) {
+    return std::unexpected(std::move(cash.error()));
   }
-  AccountCash cash;
-  auto found = rows->Next(cash.balance.nx_credit, cash.balance.maple_point,
-                          cash.balance.reward_point, cash.balance.nx_prepaid,
-                          cash.character_slots, cash.buy_char_count);
-  if (!found) {
-    return std::unexpected(std::move(found.error()));
-  }
-  if (!*found) {
+  if (!*cash) {
     return std::unexpected(
         DbError{.code = kErrorCashRollback, .message = "no such account"});
   }
-  return cash;
+  return **cash;
 }
 
 struct PendingCharge {
@@ -124,33 +120,20 @@ Status ApplyPendingCharges(Connection& connection, const uint32_t account_id,
 
 Result<int64_t> CountLocker(Connection& connection, const uint32_t account_id,
                             const uint8_t world_id) {
-  auto rows = connection.statement(StatementId::kCountCashLockerItems)
-                  .Query(account_id, world_id);
-  if (!rows) {
-    return std::unexpected(std::move(rows.error()));
-  }
-  int64_t count = 0;
-  auto found = rows->Next(count);
-  if (!found) {
-    return std::unexpected(std::move(found.error()));
-  }
-  return count;
+  return QueryScalar<int64_t>(connection, StatementId::kCountCashLockerItems,
+                              account_id, world_id)
+      .transform(
+          [](const std::optional<int64_t> count) { return count.value_or(0); });
 }
 
 Result<bool> CharacterHasCashItem(Connection& connection,
                                   const uint32_t character_id,
                                   const int64_t cash_item_sn) {
-  auto rows = connection.statement(StatementId::kCountCharacterCashItems)
-                  .Query(character_id, cash_item_sn);
-  if (!rows) {
-    return std::unexpected(std::move(rows.error()));
-  }
-  int64_t count = 0;
-  auto found = rows->Next(count);
-  if (!found) {
-    return std::unexpected(std::move(found.error()));
-  }
-  return count > 0;
+  return QueryScalar<int64_t>(connection, StatementId::kCountCharacterCashItems,
+                              character_id, cash_item_sn)
+      .transform([](const std::optional<int64_t> count) {
+        return count.value_or(0) > 0;
+      });
 }
 
 StatementId DebitStatement(const CashCurrency currency) {
@@ -647,20 +630,8 @@ Result<CashMoveOutcome> MoveCharacterToLocker(Connection& connection,
 
 Result<std::optional<CharacterAccount>> FindCharacterAccountByName(
     Connection& connection, const std::string_view name) {
-  auto rows = connection.statement(StatementId::kSelectCharacterAccountByName)
-                  .Query(name);
-  if (!rows) {
-    return std::unexpected(std::move(rows.error()));
-  }
-  CharacterAccount found_account;
-  auto found = rows->Next(found_account.character_id, found_account.account_id);
-  if (!found) {
-    return std::unexpected(std::move(found.error()));
-  }
-  if (!*found) {
-    return std::nullopt;
-  }
-  return found_account;
+  return QueryOne<CharacterAccount>(
+      connection, StatementId::kSelectCharacterAccountByName, name);
 }
 
 }  // namespace lonems::db

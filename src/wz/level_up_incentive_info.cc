@@ -1,13 +1,13 @@
 #include "wz/level_up_incentive_info.h"
 
 #include <algorithm>
-#include <charconv>
 #include <cstdint>
 #include <optional>
 #include <span>
 #include <string_view>
-#include <system_error>
 
+#include "util/find.h"
+#include "util/numeric.h"
 #include "wz/game_data.h"
 #include "wz/wz_loader.h"
 #include "wz/wz_package.h"
@@ -20,10 +20,8 @@ namespace {
 constexpr int32_t kLevelUpIncentiveDefaultCount = 1;
 
 std::optional<int32_t> ParseIncentiveIndex(const std::string_view text) {
-  int32_t value = 0;
-  const auto [end, error] =
-      std::from_chars(text.data(), text.data() + text.size(), value);
-  if (error != std::errc{} || end != text.data() + text.size() || value < 0) {
+  const std::optional<int32_t> value = util::ParseInt32(text);
+  if (!value || *value < 0) {
     return std::nullopt;
   }
   return value;
@@ -85,16 +83,14 @@ const LevelUpIncentiveInfo& LevelUpIncentiveInfo::Get() {
 
 const LevelUpIncentiveStep* LevelUpIncentiveInfo::GetStep(
     const int32_t step) const {
-  return FindSorted(steps_, step, &LevelUpIncentiveStep::step);
+  return util::FindSorted(steps_, step, &LevelUpIncentiveStep::step);
 }
 
 const LevelUpIncentiveStep* LevelUpIncentiveInfo::GetStepOfLevel(
     const int32_t level) const {
-  const auto found =
-      std::ranges::find_if(steps_, [&](const LevelUpIncentiveStep& step) {
-        return level >= step.min_level && level <= step.max_level;
-      });
-  return found != steps_.end() ? &*found : nullptr;
+  return util::FindPtrIf(steps_, [&](const LevelUpIncentiveStep& step) {
+    return level >= step.min_level && level <= step.max_level;
+  });
 }
 
 std::span<const LevelUpIncentiveGift> LevelUpIncentiveInfo::GetGifts(

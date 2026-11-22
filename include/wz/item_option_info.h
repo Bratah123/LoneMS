@@ -347,6 +347,15 @@ class ItemOptionInfo {
   ItemOptionInfoStats stats_;
 };
 
+// An option id of 0 is an empty line, which has no level data
+[[nodiscard]] inline const ItemOptionLevelData* FindItemOptionLevel(
+    const int32_t option, const int32_t level) {
+  if (option == 0) {
+    return nullptr;
+  }
+  return ItemOptionInfo::Get().GetItemOptionLevelData(option, level);
+}
+
 }  // namespace lonems::wz
 
 #endif  // LONEMS_WZ_ITEM_OPTION_INFO_H_

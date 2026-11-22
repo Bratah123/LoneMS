@@ -6,6 +6,7 @@
 
 #include "game/combat/combat.h"
 #include "game/field/field.h"
+#include "game/job/job.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
 #include "game/skill/explorer/explorer.h"
@@ -38,7 +39,7 @@ LONEMS_SKILL_EVENT(SkillId::kHayatoBattoujutsuStance,
   if (level <= 0 || attack.result == nullptr || user.dead() ||
       attack.skill_id == SkillIdValue(SkillId::kHayato4Counterattack) ||
       GetStanceSkill(user) != skill.skill_id() ||
-      !IsHayatoJob(user.character_data().character_stat().job)) {
+      !job::IsHayatoJob(user.character_data().character_stat().job)) {
     return;
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
@@ -48,12 +49,7 @@ LONEMS_SKILL_EVENT(SkillId::kHayatoBattoujutsuStance,
   if (prop <= 0 || data.time() <= 0) {
     return;
   }
-  const mob::MobTemporaryStatEntry stun{
-      .stat = mob::MobStatFlag::kStun,
-      .value = kSkillMobStatusActive,
-      .reason = skill.skill_id(),
-      .expire = field::FieldClock::now() + std::chrono::seconds(data.time())};
-  SetHitMobStatus(user, *attack.result, std::span(&stun, 1), prop, false);
+  StunHitMobs(user, *attack.result, skill.skill_id(), prop, data.time());
 }
 
 }  // namespace lonems::game::skill

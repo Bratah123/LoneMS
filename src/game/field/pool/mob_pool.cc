@@ -55,15 +55,6 @@ mob::MobSpawn SpawnOf(const wz::FieldLife& life) {
                        .flip = life.flip};
 }
 
-const user::User* FirstOther(const UserPool& users, const user::User& leaving) {
-  for (const user::User* user : users.users()) {
-    if (user != &leaving) {
-      return user;
-    }
-  }
-  return nullptr;
-}
-
 int32_t ServerControlPriority(const mob::Mob& mob, const user::User& user) {
   return mob::GetMobControlPriority(mob, user.position().x, user.position().y,
                                     user.dead());
@@ -633,7 +624,7 @@ void MobPool::OnUserEnter(const user::User& user) {
 
 void MobPool::OnUserLeave(const user::User& user, const UserPool& users) {
   users.FlushBroadcasts();
-  const user::User* next = FirstOther(users, user);
+  const user::User* next = users.FirstOther(user);
   for (mob::Mob& mob : mobs_.objects()) {
     mob.ForgetClientMp(user.character_id());
     if (mob.controller() == user.character_id()) {

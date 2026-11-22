@@ -319,13 +319,9 @@ LONEMS_SKILL_EVENT(SkillId::kKanna3FrozenShikigamiHaunting,
     return;
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
-  const mob::MobTemporaryStatEntry freeze{
-      .stat = mob::MobStatFlag::kFreeze,
-      .value = kSkillMobStatusActive,
-      .reason = skill.skill_id(),
-      .expire =
-          field::FieldClock::now() + std::chrono::seconds(data.sub_time())};
-  SetHitMobStatus(user, *result, std::span(&freeze, 1), data.prop(), false);
+  SetHitMobStat(user, *result, mob::MobStatFlag::kFreeze, kSkillMobStatusActive,
+                skill.skill_id(), std::chrono::seconds(data.sub_time()),
+                data.prop(), false);
 }
 
 // Each CP 229 cast starts the CP 474 order again at state 0

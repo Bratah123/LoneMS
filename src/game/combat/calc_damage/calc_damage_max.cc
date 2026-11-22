@@ -9,6 +9,7 @@
 #include "game/character/new_character.h"
 #include "game/combat/calc_damage/calc_damage.h"
 #include "game/combat/calc_damage/calc_damage_pvm.h"
+#include "game/combat/combat.h"
 #include "game/constants/job/aran_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
@@ -33,11 +34,6 @@ using item::WeaponType;
 
 // CAvatar::NotifyAvatarModified 0x577244: the weapon id with none worn
 constexpr int32_t kBareHandItemId = 1'392'000;
-// is_correct_bullet_item 0xD026F0: this claw fires arrows like a bow
-constexpr int32_t kMagicalMittenItemId = 1'472'063;
-// is_correct_bullet_item 0xD026F0: arrows and crossbow bolts by id / 1000
-constexpr int32_t kArrowGroup = 2060;
-constexpr int32_t kCrossbowBoltGroup = 2061;
 // is_pellet_fire_item 0xD02690 / is_pellet_ice_item 0xD026C0
 constexpr int32_t kFirePelletGroup = 2331;
 constexpr int32_t kIcePelletGroup = 2332;
@@ -77,58 +73,14 @@ constexpr int32_t kShootAttackType = 1;
 constexpr int32_t kMeleeAttackType = 0;
 constexpr int32_t kNoSkill = 0;
 
-int32_t WeaponTypeOf(const int32_t item_id) {
-  return std::to_underlying(character::GetWeaponType(item_id));
-}
-
-// SKILLENTRY::GetLevelData 0xCBE7A0 reads level 1 for a level out of range
-wz::SkillLevelData LevelDataAt(const wz::SkillEntry& entry,
-                               const int32_t level) {
-  const bool in_range = level >= 1 && level <= entry.level_count();
-  return entry.GetLevelData(in_range ? level : 1);
-}
-
 int32_t ItemId(const inventory::InventoryItem& found) {
   return item::Base(found.item).item_id;
-}
-
-bool IsJettJob(const int32_t job) {
-  return job::IsJobLine(job, job::Job::kJett2) ||
-         job == job::JobId(job::Job::kJett);
-}
-
-bool IsLuminousJob(const int32_t job) {
-  return job::IsJobBranch(job, job::Job::kLuminous) ||
-         job == job::JobId(job::Job::kLuminousJr);
-}
-
-bool IsHayatoJob(const int32_t job) {
-  return job::IsJobBranch(job, job::Job::kHayato) ||
-         job == job::JobId(job::Job::kHayatoJr);
 }
 
 bool IsBishopLineJob(const int32_t job) {
   return job == job::JobId(job::Job::kCleric) ||
          job == job::JobId(job::Job::kPriest) ||
          job == job::JobId(job::Job::kBishop);
-}
-
-// is_correct_bullet_item 0xD026F0
-bool IsCorrectBulletItem(const int32_t weapon_item_id, const int32_t item_id) {
-  const WeaponType weapon = character::GetWeaponType(weapon_item_id);
-  if (weapon == WeaponType::kBow || weapon_item_id == kMagicalMittenItemId) {
-    return item_id / item::kItemGroupDivisor == kArrowGroup;
-  }
-  switch (weapon) {
-    case WeaponType::kCrossbow:
-      return item_id / item::kItemGroupDivisor == kCrossbowBoltGroup;
-    case WeaponType::kThrowingGlove:
-      return item::IsJavelinItem(item_id);
-    case WeaponType::kGun:
-      return item::IsPelletItem(item_id);
-    default:
-      return false;
-  }
 }
 
 // CItemInfo::CheckUseRequirement 0x99A8E0 for a bullet. No bullet sets the
@@ -158,7 +110,7 @@ int32_t FindBullet(const character::CharacterData& character,
   if (!std::ranges::contains(kBulletWeaponTypes,
                              character::GetWeaponType(args.weapon_item_id)) ||
       job::IsJobBranch(basic.job, job::Job::kMechanic) ||
-      temporary.GetValue(Cts::kSoulArrow) != 0 || IsJettJob(basic.job)) {
+      temporary.GetValue(Cts::kSoulArrow) != 0 || job::IsJettJob(basic.job)) {
     return 0;
   }
   const inventory::Inventory& consume =
@@ -222,13 +174,13 @@ int32_t GetWindowDamageRate(const character::CharacterData& character,
   if (temporary.GetValue(Cts::kSpiritLink) > 0) {
     const auto [level, entry] =
         skills.GetSkill(temporary.GetReason(Cts::kSpiritLink));
-    rate = entry != nullptr ? LevelDataAt(*entry, level).damage() : 0;
+    rate = entry != nullptr ? entry->GetClientLevelData(level).damage() : 0;
   }
   if (const int32_t dam_r = temporary.GetValue(Cts::kDamR); dam_r > 0) {
     rate = util::AddWrapped(rate, dam_r);
   }
   if (const int32_t stack = temporary.GetValue(Cts::kStackBuff);
-      stack > 0 && IsLuminousJob(basic.job)) {
+      stack > 0 && job::IsLuminousJob(basic.job)) {
     rate = util::AddWrapped(rate, stack);
   }
   if (temporary.GetValue(Cts::kLifeTidal) == kLifeTidalDamage) {
@@ -254,14 +206,15 @@ int32_t GetWindowDamageRate(const character::CharacterData& character,
       const LearnedSkill fervent = skills.GetSkill(
           skill::SkillIdValue(skill::SkillId::kArchmageFirePoisonFerventDrain));
       int32_t x = fervent.learned()
-                      ? LevelDataAt(*fervent.entry, fervent.level).x()
+                      ? fervent.entry->GetClientLevelData(fervent.level).x()
                       : 0;
       if (x <= 0) {
-        x = LevelDataAt(*elemental.entry, elemental.level).x();
+        x = elemental.entry->GetClientLevelData(elemental.level).x();
       }
       const auto sum = static_cast<double>(rate);
       rate = util::TruncateToInt32(
-          (static_cast<double>(util::MulWrapped(x, drain)) / kPercent * sum) +
+          (static_cast<double>(util::MulWrapped(x, drain)) /
+           util::kPercentDouble * sum) +
           sum);
     }
   }
@@ -270,8 +223,8 @@ int32_t GetWindowDamageRate(const character::CharacterData& character,
     const LearnedSkill blast =
         skills.GetSkill(skill::SkillIdValue(skill::SkillId::kPaladinBlast));
     if (blast.learned()) {
-      rate = util::AddWrapped(rate,
-                              LevelDataAt(*blast.entry, blast.level).dam_r());
+      rate = util::AddWrapped(
+          rate, blast.entry->GetClientLevelData(blast.level).dam_r());
     }
   }
   if (const int32_t concentration = temporary.GetValue(Cts::kTimeFastBBuff);
@@ -279,7 +232,8 @@ int32_t GetWindowDamageRate(const character::CharacterData& character,
     const wz::SkillEntry* combat = wz::SkillInfo::Get().GetSkill(
         skill::SkillIdValue(skill::SkillId::kZeroJrDoubletimeCombat));
     if (combat != nullptr) {
-      rate = util::AddWrapped(rate, LevelDataAt(*combat, concentration).x());
+      rate =
+          util::AddWrapped(rate, combat->GetClientLevelData(concentration).x());
     }
   }
   if (IsBishopLineJob(basic.job) &&
@@ -288,7 +242,7 @@ int32_t GetWindowDamageRate(const character::CharacterData& character,
         skill::SkillIdValue(skill::SkillId::kBishopRighteouslyIndignant));
     if (indignant.learned()) {
       rate = util::AddWrapped(
-          rate, LevelDataAt(*indignant.entry, indignant.level).z());
+          rate, indignant.entry->GetClientLevelData(indignant.level).z());
     }
   }
   return util::AddWrapped(temporary.GetValue(Cts::kIndieDamR), rate);
@@ -299,7 +253,7 @@ int32_t GetKasenDamageRate(const character::CharacterData& character,
                            const CalcDamageSkillSource& skills,
                            const int32_t weapon_type) {
   if (weapon_type != std::to_underlying(WeaponType::kFan) ||
-      !IsKannaJob(character.character_stat().job)) {
+      !job::IsKannaJob(character.character_stat().job)) {
     return 0;
   }
   const LearnedSkill kasen =
@@ -307,7 +261,7 @@ int32_t GetKasenDamageRate(const character::CharacterData& character,
   if (kasen.level == 0 || kasen.entry == nullptr) {
     return 0;
   }
-  return LevelDataAt(*kasen.entry, kasen.level).dam_r();
+  return kasen.entry->GetClientLevelData(kasen.level).dam_r();
 }
 
 // CalcDamage_ApplyShimadaHeart 0xD2ADA0: raises the max by PDD / x percent
@@ -318,7 +272,7 @@ double ApplyShimadaHeart(const double max,
                          const stat::PassiveSkillData& psd,
                          const stat::TemporaryStats& temporary,
                          const CalcDamageSkillSource& skills) {
-  if (!IsHayatoJob(basic.job)) {
+  if (!job::IsHayatoJob(basic.job)) {
     return max;
   }
   const int32_t heart_id =
@@ -336,8 +290,9 @@ double ApplyShimadaHeart(const double max,
   const int32_t pdd = secondary.GetPdd(
       stat::CalcBasePdd(basic), character, temporary, param.pdd_r, param.pdd_x,
       kNoShield, kNoReincarnation, kNoMddToPdd);
-  const int32_t x = LevelDataAt(*heart.entry, heart.level).x();
-  return (static_cast<double>(pdd) / static_cast<double>(x) * max / kPercent) +
+  const int32_t x = heart.entry->GetClientLevelData(heart.level).x();
+  return (static_cast<double>(pdd) / static_cast<double>(x) * max /
+          util::kPercentDouble) +
          max;
 }
 
@@ -394,7 +349,8 @@ int32_t GetCriticalProb(const character::CharacterData& character,
   constexpr int32_t kIceKnightCriticalRate = 5;
   const CharacterDataSkillSource skills(character);
   const int32_t job = character.character_stat().job;
-  const int32_t weapon_type = WeaponTypeOf(WornWeaponItemId(character));
+  const int32_t weapon_type =
+      character::WeaponTypeOf(WornWeaponItemId(character));
   const bool ranged =
       weapon_type >= kFirstRangedWeapon && weapon_type <= kLastRangedWeapon;
   int32_t skill_rate = 0;
@@ -467,7 +423,7 @@ int32_t GetCriticalProb(const character::CharacterData& character,
     if (const wz::SkillEntry* doubletime = wz::SkillInfo::Get().GetSkill(
             skill::SkillIdValue(SkillId::kZeroJrDoubletimeRecon));
         doubletime != nullptr) {
-      rate += LevelDataAt(*doubletime, level).x();
+      rate += doubletime->GetClientLevelData(level).x();
     }
   }
   for (const stat::TemporaryStatEntry& entry : temporary.entries()) {
@@ -492,7 +448,7 @@ DamageRange GetMaxDamage(const character::CharacterData& character,
                          const stat::TemporaryStats& temporary,
                          const MaxDamageArgs& args) {
   const CharacterDataSkillSource skills(character);
-  const int32_t weapon_type = WeaponTypeOf(args.weapon_item_id);
+  const int32_t weapon_type = character::WeaponTypeOf(args.weapon_item_id);
   PsdDamageParam param;
   param.SetFromPsd(psd);
   param.SetFromWpsd(psd, weapon_type);
@@ -509,11 +465,11 @@ DamageRange GetMaxDamage(const character::CharacterData& character,
   if (temporary.GetValue(Cts::kIceKnight) != 0) {
     mastery = kIceKnightMastery;
   }
-  if (IsKannaJob(basic.job)) {
+  if (job::IsKannaJob(basic.job)) {
     const LearnedSkill blessing = skills.GetSkill(
         skill::SkillIdValue(skill::SkillId::kKannaJrElementalBlessing));
     if (blessing.learned()) {
-      const int32_t y = LevelDataAt(*blessing.entry, blessing.level).y();
+      const int32_t y = blessing.entry->GetClientLevelData(blessing.level).y();
       if (y != 0) {
         mad = util::AddWrapped(mad, basic.mhp / y);
       }
@@ -535,8 +491,8 @@ DamageRange GetMaxDamage(const character::CharacterData& character,
               : CalcDamageByWT(weapon_type, user, pad, mad, kNoSkill);
   }
   max = std::max(max, temporary.GetValue(Cts::kSetBaseDamageByBuff));
-  const double mastery_rate =
-      std::min(static_cast<double>(mastery) / kPercent, kMaxMasteryRate);
+  const double mastery_rate = std::min(
+      static_cast<double>(mastery) / util::kPercentDouble, kMaxMasteryRate);
   int32_t min =
       util::TruncateToInt32(((GetMasteryConstByWT(weapon_type) + mastery_rate) *
                              static_cast<double>(max)) +
@@ -555,15 +511,17 @@ DamageRange GetMaxDamage(const character::CharacterData& character,
       util::AddWrapped(util::AddWrapped(args.item_damage_r, psd_damage_r),
                        GetKasenDamageRate(character, skills, weapon_type)),
       rate);
-  min = util::AddWrapped(min, util::MulWrapped(total_rate, min) / kPercentRate);
-  max = util::AddWrapped(max, util::MulWrapped(total_rate, max) / kPercentRate);
+  min = util::AddWrapped(min,
+                         util::MulWrapped(total_rate, min) / util::kPercent32);
+  max = util::AddWrapped(max,
+                         util::MulWrapped(total_rate, max) / util::kPercent32);
   const int32_t level_damage_x =
-      GetJobCategory(basic.job) == kMagicianJobCategory ? param.lv2mdam_x
-                                                        : param.lv2pdam_x;
+      job::GetJobCategory(basic.job) == kMagicianJobCategory ? param.lv2mdam_x
+                                                             : param.lv2pdam_x;
   const int32_t level_bonus = util::TruncateToInt32(
       static_cast<double>(util::MulWrapped(
           util::MulWrapped(basic.level, level_damage_x), kLevelDamageRate)) /
-      kPercent);
+      util::kPercentDouble);
   min = std::clamp(util::AddWrapped(min, level_bonus), kMinDamageRange,
                    kMaxDamageRange);
   max = std::clamp(util::AddWrapped(max, level_bonus), kMinDamageRange,

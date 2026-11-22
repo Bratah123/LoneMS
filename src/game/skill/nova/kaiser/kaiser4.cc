@@ -42,20 +42,14 @@ struct KeptCooltime {
 };
 constexpr size_t kMaxKeptCooltimes = 16;
 
-[[nodiscard]] int32_t LearnedTime(const user::User& user,
-                                  const SkillId skill_id) {
-  const stat::LearnedSkill learned =
-      user.GetLearnedSkill(SkillIdValue(skill_id));
-  return learned.learned() ? learned.data().time() : 0;
-}
-
 void SlowGigasWaveTargets(const user::User& user,
                           const combat::AttackResult& result,
                           const int32_t skill_id,
                           const wz::SkillLevelData& skill) {
   SlowKaiserTargets(
       user, result, skill_id, skill.x(),
-      skill.time() + LearnedTime(user, SkillId::kKaiser4GigasWaveBurden),
+      skill.time() + LearnedValue(user, SkillId::kKaiser4GigasWaveBurden,
+                                  &wz::SkillLevelData::time),
       skill.prop(), true);
 }
 
@@ -83,7 +77,8 @@ void CreateInfernoBreathAreas(user::User& user,
   const field::AffectedAreaClock::time_point expires =
       now +
       std::chrono::seconds(
-          skill.time() + LearnedTime(user, SkillId::kKaiser4InfernoBreathBurn));
+          skill.time() + LearnedValue(user, SkillId::kKaiser4InfernoBreathBurn,
+                                      &wz::SkillLevelData::time));
   for (const combat::AttackTargetResult& hit : result.target_list()) {
     const std::span<const combat::AttackTarget> targets = request.target_list();
     const auto target =

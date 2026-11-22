@@ -29,6 +29,7 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "net/packet.h"
+#include "util/find.h"
 #include "util/numeric.h"
 #include "wz/field_info.h"
 #include "wz/game_data.h"
@@ -49,11 +50,8 @@ constexpr int32_t kMaxIncMaxDamage = 520'000;
 constexpr int32_t kMaxPadMad = 99'999;
 constexpr int32_t kMaxAccEva = 9'999;
 constexpr int32_t kMaxDefenseDefault = 9'999;
-constexpr int32_t kMaxDefensePageLine = 20'000;
-
 // SecondaryStat::SetFrom 0xD1F470: jobs 120 to 122 get the higher defense cap
-constexpr int32_t kPageLineFirst = 120;
-constexpr int32_t kPageLineLast = 122;
+constexpr int32_t kMaxDefensePageLine = 20'000;
 
 // 0xD1F470 pirate with no weapon: 31 past level 30, else level * 0.7 + 10
 constexpr int32_t kPirateBarehandMaxLevel = 30;
@@ -103,17 +101,6 @@ bool IsPirateJob(const int32_t job) {
   return job % kRaceDivisor / kBranchDivisor == kPirateCategory;
 }
 
-bool IsPageLineJob(const int32_t job) {
-  return job >= kPageLineFirst && job <= kPageLineLast;
-}
-
-// Job_IsJett 0x5B15B0
-bool IsJettJob(const int32_t job) {
-  constexpr int32_t kJettLine = 57;
-  constexpr int32_t kJettBeginner = 508;
-  return job / kLineDivisor == kJettLine || job == kJettBeginner;
-}
-
 // get_increase_speed 0xCDF930
 int32_t GetSkillSpeed(const character::CharacterData& character,
                       const int32_t job) {
@@ -121,7 +108,7 @@ int32_t GetSkillSpeed(const character::CharacterData& character,
   if (job / kBranchDivisor == kBowmanBranch) {
     return LearnedLevelData(character, kBowmanSpeedSkill).speed();
   }
-  if (IsJettJob(job)) {
+  if (job::IsJettJob(job)) {
     return LearnedLevelData(character, kJettSpeedSkill).speed();
   }
   return 0;
@@ -141,7 +128,7 @@ int32_t GetMasteryAttackType(const int32_t job) {
                       job % kRaceDivisor / kBranchDivisor == kBowmanCategory;
   return bowman || job / kLineDivisor == kAssassinLine ||
                  job / kBranchDivisor == kNightWalkerBranch ||
-                 job / kLineDivisor == kGunslingerLine || IsJettJob(job)
+                 job / kLineDivisor == kGunslingerLine || job::IsJettJob(job)
              ? 1
              : 0;
 }
@@ -670,7 +657,7 @@ void SecondaryStat::SetFrom(const character::CharacterData& character,
   pad_ = std::clamp(pad_, 0, kMaxPadMad);
   mad_ = std::clamp(mad_, 0, kMaxPadMad);
   const int32_t max_defense =
-      IsPageLineJob(job) ? kMaxDefensePageLine : kMaxDefenseDefault;
+      job::IsPaladinJob(job) ? kMaxDefensePageLine : kMaxDefenseDefault;
   pdd_ = std::clamp(pdd_, 0, max_defense);
   mdd_ = std::clamp(mdd_, 0, max_defense);
   acc_ = std::clamp(acc_, 0, kMaxAccEva);
@@ -702,9 +689,6 @@ constexpr int32_t kComboStep = 10;
 // GetPAD 0xD0C610: a Legend (job 2000) takes this combo skill instead
 constexpr SkillId kLegendComboSkill = SkillId::kLegendTutorialSkill17;
 
-// GetPAD 0xD0C610: jobs 420 to 422 and 120 to 122 have a shield mastery
-constexpr int32_t kShadowerLineFirst = 420;
-constexpr int32_t kShadowerLineLast = 422;
 // GetPAD 0xD0C610: the secondary of these id / 10 groups counts as a shield
 constexpr int32_t kShadowerSecondaryGroup = 135228;
 constexpr int32_t kPageSecondaryGroup = 135221;
@@ -750,13 +734,6 @@ constexpr auto kJettBullets = std::to_array<JettBullet>({
 // GetDecreasedSpeed 0xD07E70 divides a slow by -100.0 (dbl_1B0AFB0)
 constexpr double kSlowDivisor = -100.0;
 
-// SKILLENTRY::GetLevelData 0xCBE7A0 reads level 1 for a level out of range
-wz::SkillLevelData ClientLevelData(const wz::SkillEntry& entry,
-                                   const int32_t level) {
-  const bool in_range = level >= 1 && level <= entry.level_count();
-  return entry.GetLevelData(in_range ? level : 1);
-}
-
 LearnedSkill FindLearnedSkill(const character::CharacterData& character,
                               const SkillId skill_id) {
   return GetLearnedSkill(character, skill::SkillIdValue(skill_id));
@@ -801,14 +778,14 @@ int32_t GetIncTemporaryStat(const character::CharacterData& character,
   }
   if (charge.level > 0 && energy_charge != 0) {
     const int32_t inc =
-        (ClientLevelData(*charge.entry, charge.level).*charge_field)();
+        (charge.entry->GetClientLevelData(charge.level).*charge_field)();
     return value >= inc ? 2 * value : value + inc;
   }
   if (charge.level <= 0) {
     return value;
   }
   const int32_t inc = std::max(
-      value, (ClientLevelData(*charge.entry, charge.level).*charge_field)());
+      value, (charge.entry->GetClientLevelData(charge.level).*charge_field)());
   return inc != 0 ? inc / 2 + value : value;
 }
 
@@ -845,7 +822,7 @@ int32_t GetBlessInc(const TemporaryStats& temporary, const LevelField field) {
   if (bless.entry == nullptr) {
     return 0;
   }
-  return (ClientLevelData(*bless.entry, bless.level).*field)();
+  return (bless.entry->GetClientLevelData(bless.level).*field)();
 }
 
 SkillId GetComboAbilitySkill(const int32_t job) {
@@ -862,43 +839,21 @@ int32_t GetComboStepBonus(const character::CharacterData& character,
     return 0;
   }
   const wz::SkillLevelData data =
-      ClientLevelData(*learned.entry, learned.level);
+      learned.entry->GetClientLevelData(learned.level);
   return std::min(data.x(), combo / kComboStep) * (data.*per_step)();
-}
-
-bool IsShadowerLineJob(const int32_t job) {
-  return job >= kShadowerLineFirst && job <= kShadowerLineLast;
-}
-
-int16_t EquippedPosition(const item::BodyPart part, const bool cash) {
-  const auto value = std::to_underlying(part);
-  return static_cast<int16_t>(
-      -(cash ? value + inventory::kCashEquipOffset : value));
-}
-
-const item::ItemSlot* GetEquippedItem(const character::CharacterData& character,
-                                      const item::BodyPart part,
-                                      const bool cash) {
-  return character.GetItem(inventory::InventoryType::kEquip,
-                           EquippedPosition(part, cash));
-}
-
-int32_t GetNormalItemId(const character::CharacterData& character,
-                        const item::BodyPart part) {
-  const item::ItemSlot* slot = GetEquippedItem(character, part, false);
-  return slot != nullptr ? item::Base(*slot).item_id : 0;
 }
 
 // GetPAD 0xD0C610: CharacterData +723 (the normal shield slot) as a shield
 bool IsShieldMasterySecondary(const character::CharacterData& character) {
-  const int32_t item_id = GetNormalItemId(character, item::BodyPart::kShield);
+  const int32_t item_id =
+      character.GetNormalEquipItemId(item::BodyPart::kShield);
   if (item_id == 0) {
     return false;
   }
   const int32_t job = Job(character);
   const int32_t group = item_id / kItemGroupDivisor;
-  return (IsShadowerLineJob(job) && group == kShadowerSecondaryGroup) ||
-         (IsPageLineJob(job) && group == kPageSecondaryGroup);
+  return (job::IsShadowerJob(job) && group == kShadowerSecondaryGroup) ||
+         (job::IsPaladinJob(job) && group == kPageSecondaryGroup);
 }
 
 // get_shield_mastery 0xCDE500: Shield Mastery x adds to the GetPDD, GetMDD rate
@@ -915,7 +870,7 @@ int32_t GetShieldMasteryDefenseRate(const character::CharacterData& character) {
   if (learned.entry == nullptr || learned.level == 0) {
     return 0;
   }
-  return ClientLevelData(*learned.entry, learned.level).x();
+  return learned.entry->GetClientLevelData(learned.level).x();
 }
 
 // The skill a CTS reason names, read at level n (DisOrder, Thread, TrueSight)
@@ -962,14 +917,14 @@ int32_t ApplyDebuffSkills(const character::CharacterData& character,
     if (const wz::SkillEntry* entry = GetReasonSkill(temporary, Cts::kDisOrder);
         entry != nullptr) {
       const wz::SkillLevelData data =
-          ClientLevelData(*entry, temporary.GetValue(Cts::kDisOrder));
+          entry->GetClientLevelData(temporary.GetValue(Cts::kDisOrder));
       value = ScaleUp(value, defense ? data.y() : data.x());
     }
   }
   if (const int32_t level = temporary.GetValue(Cts::kThread); level != 0) {
     if (const wz::SkillEntry* entry = GetReasonSkill(temporary, Cts::kThread);
         entry != nullptr) {
-      const wz::SkillLevelData data = ClientLevelData(*entry, level);
+      const wz::SkillLevelData data = entry->GetClientLevelData(level);
       const int32_t reason = temporary.GetReason(Cts::kThread);
       value = ScaleUp(value, defense ? GetThreadDefensePercent(reason, data)
                                      : GetThreadAttackPercent(reason, data));
@@ -980,7 +935,7 @@ int32_t ApplyDebuffSkills(const character::CharacterData& character,
       if (const wz::SkillEntry* entry =
               GetReasonSkill(temporary, Cts::kTrueSight);
           entry != nullptr) {
-        value = ScaleUp(value, ClientLevelData(*entry, level).x());
+        value = ScaleUp(value, entry->GetClientLevelData(level).x());
       }
     }
   }
@@ -990,7 +945,8 @@ int32_t ApplyDebuffSkills(const character::CharacterData& character,
         character, skill::GetNoviceSkillRoot(job) * skill::kSkillsPerRoot +
                        kPvpRaceEffectSkill);
     if (race.entry != nullptr && race.level != 0) {
-      const wz::SkillLevelData data = ClientLevelData(*race.entry, race.level);
+      const wz::SkillLevelData data =
+          race.entry->GetClientLevelData(race.level);
       value = ScaleUp(value, defense ? data.y() : data.x());
     }
   }
@@ -1003,9 +959,9 @@ int32_t ClampAttack(const int32_t value) {
 
 int32_t ClampDefense(const character::CharacterData& character,
                      const int32_t value) {
-  return std::clamp(
-      value, 0,
-      IsPageLineJob(Job(character)) ? kMaxDefensePageLine : kMaxDefenseDefault);
+  return std::clamp(value, 0,
+                    job::IsPaladinJob(Job(character)) ? kMaxDefensePageLine
+                                                      : kMaxDefenseDefault);
 }
 
 int32_t GetBulletPad(const int32_t item_id) {
@@ -1035,7 +991,8 @@ int32_t SecondaryStat::GetPad(
     const int32_t reason = temporary.GetReason(Cts::kSpiritLink);
     const LearnedSkill link = GetLearnedSkill(character, reason);
     if (link.level > 0 && link.entry != nullptr) {
-      const wz::SkillLevelData data = ClientLevelData(*link.entry, link.level);
+      const wz::SkillLevelData data =
+          link.entry->GetClientLevelData(link.level);
       spirit_link = reason == skill::SkillIdValue(kSpiritLinkWSkill)
                         ? data.w()
                         : data.pad();
@@ -1054,17 +1011,18 @@ int32_t SecondaryStat::GetPad(
     value += GetBulletPad(bullet_item_id);
   }
   const int32_t job = Job(character);
-  if (IsJettJob(job)) {
+  if (job::IsJettJob(job)) {
     value += GetBulletPad(GetJettBulletItem(job));
   }
   if (shield || IsShieldMasterySecondary(character)) {
-    const bool shadower = IsShadowerLineJob(job);
-    if (shadower || IsPageLineJob(job)) {
+    // GetPAD 0xD0C610: jobs 420 to 422 and 120 to 122 have a shield mastery
+    const bool shadower = job::IsShadowerJob(job);
+    if (shadower || job::IsPaladinJob(job)) {
       const LearnedSkill mastery =
           FindLearnedSkill(character, shadower ? SkillId::kThiefShieldMastery
                                                : SkillId::kKnightShieldMastery);
       if (mastery.entry != nullptr && mastery.level > 0) {
-        value += ClientLevelData(*mastery.entry, mastery.level).y();
+        value += mastery.entry->GetClientLevelData(mastery.level).y();
       }
     }
   }
@@ -1074,7 +1032,7 @@ int32_t SecondaryStat::GetPad(
     const LearnedSkill hunt =
         FindLearnedSkill(character, SkillId::kRangerRecklessHuntBow);
     if (hunt.entry != nullptr && hunt.level > 0) {
-      value += ClientLevelData(*hunt.entry, hunt.level).pad_x();
+      value += hunt.entry->GetClientLevelData(hunt.level).pad_x();
     }
   }
   if (const int32_t combo = temporary.GetValue(Cts::kComboAbilityBuff);
@@ -1130,7 +1088,7 @@ int32_t SecondaryStat::GetMad(const character::CharacterData& character,
     const LearnedSkill darkness =
         FindLearnedSkill(character, SkillId::kLuminous2BlackBlessing);
     if (darkness.level > 0 && darkness.entry != nullptr) {
-      const int32_t y = ClientLevelData(*darkness.entry, darkness.level).y();
+      const int32_t y = darkness.entry->GetClientLevelData(darkness.level).y();
       if (stacks == kBlessOfDarknessOneStack) {
         value += kBlessOfDarknessOnePercent * y / util::kPercent32;
       } else if (stacks == kBlessOfDarknessTwoStacks) {
@@ -1190,7 +1148,7 @@ int32_t SecondaryStat::GetPdd(const int32_t base_pdd,
         reason != kUnknownJettSkill5720010) {
       const LearnedSkill link = GetLearnedSkill(character, reason);
       if (link.entry != nullptr) {
-        spirit_link = ClientLevelData(*link.entry, link.level).y();
+        spirit_link = link.entry->GetClientLevelData(link.level).y();
       }
     }
   }
@@ -1269,7 +1227,7 @@ int32_t SecondaryStat::GetMdd(const int32_t base_mdd,
         reason != kUnknownJettSkill5720010) {
       const LearnedSkill link = GetLearnedSkill(character, reason);
       if (link.entry != nullptr) {
-        spirit_link = ClientLevelData(*link.entry, link.level).z();
+        spirit_link = link.entry->GetClientLevelData(link.level).z();
       }
     }
   }
@@ -1399,7 +1357,7 @@ int32_t SecondaryStat::GetSpeed(const character::CharacterData& character,
     const LearnedSkill link =
         GetLearnedSkill(character, temporary.GetReason(Cts::kSpiritLink));
     if (link.entry != nullptr) {
-      spirit_link = ClientLevelData(*link.entry, link.level).u();
+      spirit_link = link.entry->GetClientLevelData(link.level).u();
     }
   }
   // 0xD0F4F9: Dash_Speed n when it is above a non-negative speed buff
@@ -1633,17 +1591,10 @@ constexpr SkillId kZeroDegreeSkillLast = SkillId::kUnknownCommonSkill1392;
 constexpr int32_t kFastestAttackSpeed = 2;
 constexpr int32_t kPlainAttackDegrees = 2;
 
-bool ContainsSkill(const std::span<const SkillId> skills,
-                   const int32_t skill_id) {
-  return std::ranges::any_of(skills, [skill_id](const SkillId skill) {
-    return skill::SkillIdValue(skill) == skill_id;
-  });
-}
-
 const item::ItemSlotEquip* GetEquip(const character::CharacterData& character,
                                     const item::BodyPart part,
                                     const bool cash) {
-  const item::ItemSlot* slot = GetEquippedItem(character, part, cash);
+  const item::ItemSlot* slot = character.GetEquippedItem(part, cash);
   return slot != nullptr ? std::get_if<item::ItemSlotEquip>(slot) : nullptr;
 }
 
@@ -1716,11 +1667,8 @@ std::vector<TamingMobTemplate> LoadTamingMobTemplates() {
 const TamingMobTemplate* GetTamingMobTemplate(const int32_t taming_mob_id) {
   static const std::vector<TamingMobTemplate> templates =
       LoadTamingMobTemplates();
-  const auto found = std::ranges::lower_bound(
-      templates, taming_mob_id, {}, &TamingMobTemplate::taming_mob_id);
-  return found != templates.end() && found->taming_mob_id == taming_mob_id
-             ? &*found
-             : nullptr;
+  return util::FindSorted(templates, taming_mob_id,
+                          &TamingMobTemplate::taming_mob_id);
 }
 
 // IsWildhunterJaguarVehicle 0x6EE7B0 (dword_1ADAF64)
@@ -1842,7 +1790,7 @@ std::optional<RidingPhysics> CalcRidingPhysics(
   int32_t jump = 0;
   for (const item::BodyPart part :
        {item::BodyPart::kSaddle, item::BodyPart::kMobEquip}) {
-    const item::ItemSlot* slot = GetEquippedItem(character, part, false);
+    const item::ItemSlot* slot = character.GetEquippedItem(part, false);
     const wz::ItemTemplate* equip =
         slot != nullptr ? wz::ItemInfo::Get().GetItem(item::Base(*slot).item_id)
                         : nullptr;
@@ -1908,7 +1856,7 @@ bool IsShieldEquipped(const character::CharacterData& character) {
 
 int32_t GetWeaponAttackSpeed(const character::CharacterData& character) {
   const item::ItemSlot* weapon =
-      GetEquippedItem(character, item::BodyPart::kWeapon, false);
+      character.GetEquippedItem(item::BodyPart::kWeapon, false);
   if (weapon == nullptr) {
     return kNoWeaponAttackSpeed;
   }
@@ -1931,17 +1879,17 @@ int32_t GetAttackSpeedDegree(const character::CharacterData& character,
     return kFixedAttackSpeedDegree;
   }
   int32_t weapon = weapon_attack_speed;
-  if (ContainsSkill(kNoBoosterSkills, skill_id)) {
+  if (skill::IsSkillIn(kNoBoosterSkills, skill_id)) {
     booster = 0;
     party_booster = 0;
     frozen = 0;
-  } else if (ContainsSkill(kLeopardReflexesSkills, skill_id)) {
+  } else if (skill::IsSkillIn(kLeopardReflexesSkills, skill_id)) {
     party_booster = 0;
     frozen = 0;
     const LearnedSkill reflexes =
         FindLearnedSkill(character, SkillId::kBeastTamer2LeopardReflexes);
     booster = reflexes.level > 0 && reflexes.entry != nullptr
-                  ? ClientLevelData(*reflexes.entry, reflexes.level).speed()
+                  ? reflexes.entry->GetClientLevelData(reflexes.level).speed()
                   : 0;
   }
   if (skill_id == skill::SkillIdValue(kFastStabSkill)) {

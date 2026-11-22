@@ -24,6 +24,8 @@
 #include "game/cash_shop/cash_shop.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
+#include "util/find.h"
+#include "util/toml_reader.h"
 #include "wz/game_data.h"
 #include "wz/item_info.h"
 #include "wz/wz_package.h"
@@ -70,108 +72,7 @@ struct CategorySnPair {
   int32_t sub = 0;
 };
 
-class FileLoader {
- public:
-  FileLoader(std::string path, std::vector<CashShopLoadError>& errors)
-      : path_(std::move(path)), errors_(errors) {}
-
-  void Error(const toml::node& node, const std::string_view key,
-             std::string message) {
-    Error(static_cast<int32_t>(node.source().begin.line), key,
-          std::move(message));
-  }
-  void Error(const int32_t line, const std::string_view key,
-             std::string message) {
-    errors_.push_back({.path = path_,
-                       .line = line,
-                       .key = std::string(key),
-                       .message = std::move(message)});
-  }
-
-  [[nodiscard]] const std::string& path() const { return path_; }
-
-  void CheckKeys(const toml::table& table) {
-    for (auto&& [key, node] : table) {
-      if (!std::ranges::contains(kCommodityKeys, key.str())) {
-        std::string valid;
-        for (const std::string_view name : kCommodityKeys) {
-          valid += valid.empty() ? "" : ", ";
-          valid += name;
-        }
-        Error(node, key.str(),
-              std::format("unknown key in a commodity (valid: {})", valid));
-      }
-    }
-  }
-
-  template <typename T>
-  std::optional<T> Int(const CommodityRow& table, const std::string_view key,
-                       const int64_t min, const int64_t max) {
-    const toml::node* node = table.get(key);
-    if (node == nullptr) {
-      return std::nullopt;
-    }
-    const std::optional<int64_t> value = node->value_exact<int64_t>();
-    if (!value) {
-      Error(*node, key, "must be an integer");
-      return std::nullopt;
-    }
-    if (*value < min || *value > max) {
-      Error(*node, key,
-            std::format("{} is out of range {}..{}", *value, min, max));
-      return std::nullopt;
-    }
-    return static_cast<T>(*value);
-  }
-
-  std::optional<bool> Bool(const CommodityRow& table,
-                           const std::string_view key) {
-    const toml::node* node = table.get(key);
-    if (node == nullptr) {
-      return std::nullopt;
-    }
-    const std::optional<bool> value = node->value_exact<bool>();
-    if (!value) {
-      Error(*node, key, "must be true or false");
-    }
-    return value;
-  }
-
-  std::optional<int64_t> Time(const CommodityRow& table,
-                              const std::string_view key) {
-    const toml::node* node = table.get(key);
-    if (node == nullptr) {
-      return std::nullopt;
-    }
-    const toml::value<toml::date_time>* time = node->as_date_time();
-    if (time == nullptr) {
-      Error(*node, key, "must be a date and time, like 2026-11-01T00:00:00Z");
-      return std::nullopt;
-    }
-    const auto date =
-        std::chrono::year_month_day(std::chrono::year(time->get().date.year),
-                                    std::chrono::month(time->get().date.month),
-                                    std::chrono::day(time->get().date.day));
-    if (!date.ok()) {
-      Error(*node, key, "is not a valid date");
-      return std::nullopt;
-    }
-    const int64_t days = std::chrono::sys_days(date).time_since_epoch().count();
-    const toml::time& clock = time->get().time;
-    int64_t millis =
-        (((days * 24 + clock.hour) * 60 + clock.minute) * 60 + clock.second) *
-            1000 +
-        clock.nanosecond / 1'000'000;
-    if (time->get().offset) {
-      millis -= int64_t{time->get().offset->minutes} * 60'000;
-    }
-    return millis;
-  }
-
- private:
-  std::string path_;
-  std::vector<CashShopLoadError>& errors_;
-};
+using FileLoader = util::TomlReader<CashShopLoadError>;
 
 std::vector<CategorySnPair> LoadCategoryPairs() {
   std::vector<CategorySnPair> pairs;
@@ -199,13 +100,9 @@ void LoadHomeLists(FileLoader& loader, const toml::table& home,
   for (auto&& [key, node] : home) {
     const auto* const found = std::ranges::find(kHomeListKeys, key.str());
     if (found == kHomeListKeys.end()) {
-      std::string valid;
-      for (const std::string_view name : kHomeListKeys) {
-        valid += valid.empty() ? "" : ", ";
-        valid += name;
-      }
       loader.Error(node, key.str(),
-                   std::format("unknown key in [home] (valid: {})", valid));
+                   std::format("unknown key in [home] (valid: {})",
+                               util::JoinKeys(kHomeListKeys)));
       continue;
     }
     const toml::array* list = node.as_array();
@@ -223,9 +120,9 @@ void LoadHomeLists(FileLoader& loader, const toml::table& home,
         std::distance(kHomeListKeys.begin(), found))];
     for (const toml::node& entry : *list) {
       const int64_t sn = entry.value_exact<int64_t>().value_or(0);
-      const auto commodity =
-          std::ranges::lower_bound(commodities, sn, {}, &Commodity::sn);
-      if (commodity == commodities.end() || commodity->sn != sn) {
+      const Commodity* const commodity =
+          util::FindSorted(commodities, sn, &Commodity::sn);
+      if (commodity == nullptr) {
         loader.Error(entry, key.str(), "is not the SN of a commodity");
         continue;
       }
@@ -273,7 +170,7 @@ std::optional<Commodity> LoadCommodity(
   constexpr int64_t kMaxU8 = std::numeric_limits<uint8_t>::max();
   constexpr int64_t kMaxI32 = std::numeric_limits<int32_t>::max();
   const auto line = static_cast<int32_t>(row.table.source().begin.line);
-  loader.CheckKeys(row.table);
+  loader.CheckKeys(row.table, kCommodityKeys, "a commodity");
   Commodity commodity;
   const std::optional<int32_t> sn = loader.Int<int32_t>(row, "sn", 1, kMaxI32);
   const std::optional<int32_t> item =
@@ -402,7 +299,7 @@ std::optional<toml::table> ParseFile(FileLoader& loader) {
   if (!parsed) {
     const toml::parse_error& parse_error = parsed.error();
     loader.Error(static_cast<int32_t>(parse_error.source().begin.line), "",
-                 std::string(parse_error.description()));
+                 parse_error.description());
     return std::nullopt;
   }
   return std::move(parsed).table();
@@ -499,7 +396,7 @@ void LoadTabFile(FileLoader& loader, const toml::table& table,
   tab.name = *name;
   const toml::table* defaults = table["defaults"].as_table();
   if (defaults != nullptr) {
-    loader.CheckKeys(*defaults);
+    loader.CheckKeys(*defaults, kCommodityKeys, "a commodity");
   }
   const toml::array* subs = table["sub"].as_array();
   if (subs == nullptr || subs->size() > kMaxCashShopTabSubs) {
@@ -539,19 +436,8 @@ std::vector<std::filesystem::path> TabFiles(
 
 }  // namespace
 
-std::string CashShopLoadError::ToString() const {
-  return std::format("{}:{}: {}: {}", path, line, key, message);
-}
-
 std::filesystem::path CashShopRootFromEnvironment() {
-  if (const char* root = std::getenv("LONEMS_CASH_SHOP_DIR");
-      root != nullptr && *root != '\0') {
-    return root;
-  }
-  const char* data = std::getenv("LONEMS_DATA_DIR");
-  const std::filesystem::path root =
-      data != nullptr && *data != '\0' ? data : LONEMS_DATA_DIR;
-  return root / "cash_shop";
+  return util::DataPathFromEnvironment("LONEMS_CASH_SHOP_DIR", "cash_shop");
 }
 
 CashShopLoadResult LoadCashShopInfo(const std::filesystem::path& root) {

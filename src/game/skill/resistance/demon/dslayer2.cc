@@ -43,12 +43,8 @@ constexpr int32_t kChaosLock = SkillIdValue(SkillId::kDSlayer2ChaosLock);
 }  // namespace
 
 // is_powerguard_applied 0xCDFF80 and SetDamaged 0x150BA9A test n above 0
-LONEMS_SKILL_HANDLER(SkillId::kDSlayer2Vengeance) {
-  const stat::TemporaryStatEntry guard = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kPowerGuard, skill.GetLevelData(level).x(), skill,
-      level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&guard, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kDSlayer2Vengeance,
+                  {CharacterTemporaryStat::kPowerGuard, wz::SkillField::kX})
 
 // get_mob_damage_by_powerguard 0xCE0606 skips the half HP cap the text has
 LONEMS_SKILL_EVENT(SkillId::kDSlayer2Vengeance, SkillEvent::kMobHitReflected) {
@@ -142,12 +138,7 @@ LONEMS_ATTACK_GATE(SkillId::kDSlayer2ChaosLock) {
 
 // Its text: a chance to stun. Not used on bosses
 LONEMS_ATTACK_HANDLER(SkillId::kDSlayer2ChaosLock) {
-  const mob::MobTemporaryStatEntry stun{
-      .stat = mob::MobStatFlag::kStun,
-      .value = kSkillMobStatusActive,
-      .reason = request.skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(skill.time())};
-  SetHitMobStatus(user, result, std::span(&stun, 1), skill.prop(), false);
+  StunHitMobs(user, result, request.skill_id, skill.prop(), skill.time());
 }
 
 }  // namespace lonems::game::skill

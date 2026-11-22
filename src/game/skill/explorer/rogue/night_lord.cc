@@ -40,11 +40,6 @@ using stat::CharacterTemporaryStat;
 constexpr int32_t kBleedingToxinActive = 1;
 // Showdown's text: half the bonus on a boss
 constexpr int32_t kShowdownBossDivisor = 2;
-[[nodiscard]] int32_t HyperValue(const user::User& user, const SkillId hyper,
-                                 int32_t (wz::SkillLevelData::*value)() const) {
-  const stat::LearnedSkill learned = user.GetLearnedSkill(SkillIdValue(hyper));
-  return learned.learned() ? (learned.data().*value)() : 0;
-}
 
 [[nodiscard]] SkillBurn MakeTargetBurn(const wz::SkillLevelData& data,
                                        const int32_t skill_id,
@@ -73,25 +68,15 @@ LONEMS_SKILL_EVENT(SkillId::kNightLordToxicVenom, SkillEvent::kAttackResolved) {
   ApplyToxicVenom(user, skill, level, event.attack_resolved);
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kNightLordDarkHarmony) {
-  const stat::TemporaryStatEntry harmony = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kIndiePAD, skill.GetLevelData(level).indie_pad(),
-      skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&harmony, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kNightLordDarkHarmony,
+                  {CharacterTemporaryStat::kIndiePAD,
+                   wz::SkillField::kIndiePad})
 
-LONEMS_SKILL_HANDLER(SkillId::kNightLordBleedDart) {
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kBleedingToxin,
-                             kBleedingToxinActive, skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndiePAD,
-                             skill.GetLevelData(level).indie_pad(), skill,
-                             level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kNightLordBleedDart,
+                  {CharacterTemporaryStat::kBleedingToxin,
+                   kBleedingToxinActive},
+                  {CharacterTemporaryStat::kIndiePAD,
+                   wz::SkillField::kIndiePad})
 
 // Its text: while it lasts, attacks bleed the target on prop
 LONEMS_SKILL_EVENT(SkillId::kNightLordBleedDart, SkillEvent::kAttackResolved) {
@@ -121,22 +106,20 @@ LONEMS_ATTACK_HANDLER(SkillId::kNightLordShowdown) {
     return;
   }
   const int32_t bonus =
-      skill.x() + HyperValue(user, SkillId::kNightLordShowdownEnhance,
-                             &wz::SkillLevelData::x);
+      skill.x() + LearnedValue(user, SkillId::kNightLordShowdownEnhance,
+                               &wz::SkillLevelData::x);
   const field::FieldClock::time_point now = field::FieldClock::now();
-  for (const combat::AttackTargetResult& target : result.target_list()) {
-    const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
-    if (target.killed || mob == nullptr || mob->dead()) {
-      continue;
-    }
-    const mob::MobTemporaryStatEntry showdown{
-        .stat = mob::MobStatFlag::kShowdown,
-        .value = mob->IsBossMob() ? bonus / kShowdownBossDivisor : bonus,
-        .reason = request.skill_id,
-        .expire = now + std::chrono::seconds(skill.time())};
-    std::ignore =
-        field->SetMobTemporaryStat(target.mob_id, std::span(&showdown, 1), now);
-  }
+  ForEachLiveHitMob(
+      *field, result, HitDamage::kAny,
+      [&](const combat::AttackTargetResult& target, const mob::Mob& mob) {
+        const mob::MobTemporaryStatEntry showdown{
+            .stat = mob::MobStatFlag::kShowdown,
+            .value = mob.IsBossMob() ? bonus / kShowdownBossDivisor : bonus,
+            .reason = request.skill_id,
+            .expire = now + std::chrono::seconds(skill.time())};
+        std::ignore = field->SetMobTemporaryStat(target.mob_id,
+                                                 std::span(&showdown, 1), now);
+      });
 }
 
 LONEMS_SKILL_USE_GATE(SkillId::kNightLordFrailtyCurse) {
@@ -210,23 +193,23 @@ LONEMS_AFFECTED_AREA_TICK(SkillId::kNightLordFrailtyCurse) {
   const std::array stats = {
       mob::MobTemporaryStatEntry{
           .stat = mob::MobStatFlag::kPAD,
-          .value = data.x() + HyperValue(*owner,
-                                         SkillId::kNightLordFrailtyCurseEnhance,
-                                         &wz::SkillLevelData::x),
+          .value = data.x() +
+                   LearnedValue(*owner, SkillId::kNightLordFrailtyCurseEnhance,
+                                &wz::SkillLevelData::x),
           .reason = area.skill_id,
           .expire = expire},
       mob::MobTemporaryStatEntry{
           .stat = mob::MobStatFlag::kPDR,
-          .value = data.z() + HyperValue(*owner,
-                                         SkillId::kNightLordFrailtyCurseEnhance,
-                                         &wz::SkillLevelData::z),
+          .value = data.z() +
+                   LearnedValue(*owner, SkillId::kNightLordFrailtyCurseEnhance,
+                                &wz::SkillLevelData::z),
           .reason = area.skill_id,
           .expire = expire},
       mob::MobTemporaryStatEntry{
           .stat = mob::MobStatFlag::kSpeed,
-          .value =
-              data.y() + HyperValue(*owner, SkillId::kNightLordFrailtyCurseSlow,
-                                    &wz::SkillLevelData::y),
+          .value = data.y() + LearnedValue(*owner,
+                                           SkillId::kNightLordFrailtyCurseSlow,
+                                           &wz::SkillLevelData::y),
           .reason = area.skill_id,
           .expire = expire},
   };

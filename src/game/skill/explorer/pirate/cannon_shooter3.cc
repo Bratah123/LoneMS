@@ -50,42 +50,27 @@ constexpr int32_t kMonkeyWaveSkill =
 constexpr int32_t kMonkeyWaveChargeSkill =
     SkillIdValue(SkillId::kCannonShooter3MonkeyWave8);
 
-void SetMobStatus(const user::User& user, const combat::AttackResult& result,
-                  const mob::MobStatFlag flag, const int32_t value,
-                  const int32_t reason, const std::chrono::seconds duration,
-                  const int32_t prop, const bool bosses) {
-  if (duration.count() <= 0) {
-    return;
-  }
-  const mob::MobTemporaryStatEntry status{
-      .stat = flag,
-      .value = value,
-      .reason = reason,
-      .expire = field::FieldClock::now() + duration};
-  SetHitMobStatus(user, result, std::span(&status, 1), prop, bosses);
-}
-
 // 0xD33741 adds AddDamSkill2 n to every attacker's damage, not only r's
 void SetMonkeyFuryMark(const user::User& user,
                        const combat::AttackResult& result, const int32_t value,
                        const int32_t reason) {
   const stat::LearnedSkill fury =
       user.GetLearnedSkill(SkillIdValue(SkillId::kCannonShooter3MonkeyFury));
-  if (!fury.learned() || value <= 0) {
+  if (!fury.learned() || value <= 0 || fury.data().dot_time() <= 0) {
     return;
   }
-  SetMobStatus(user, result, mob::MobStatFlag::kAddDamSkill2, value, reason,
-               std::chrono::seconds(fury.data().dot_time()), kSkillPropAlways,
-               true);
+  SetHitMobStat(user, result, mob::MobStatFlag::kAddDamSkill2, value, reason,
+                std::chrono::seconds(fury.data().dot_time()), kSkillPropAlways,
+                true);
 }
 
 }  // namespace
 
 // Its text: stuns on prop for time seconds, never a boss
 LONEMS_ATTACK_HANDLER(SkillId::kCannonShooter3MonkeyWave1002) {
-  SetMobStatus(user, result, mob::MobStatFlag::kStun, kSkillMobStatusActive,
-               request.skill_id, std::chrono::seconds(skill.time()),
-               skill.prop(), false);
+  if (skill.time() > 0) {
+    StunHitMobs(user, result, request.skill_id, skill.prop(), skill.time());
+  }
   // OnTemporaryStatSet 0x16F1C6E: only a new set rearms the client's shot
   const stat::TemporaryStats& temporary = user.temporary_stats();
   if (temporary.IsSet(CharacterTemporaryStat::kKeyDownTimeIgnore) &&
@@ -189,24 +174,27 @@ LONEMS_SKILL_EVENT(SkillId::kCannonShooter3BarrelRoulette,
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
   const std::chrono::seconds duration(data.v());
+  if (duration.count() <= 0) {
+    return;
+  }
   const int32_t reason = skill.skill_id();
   switch (static_cast<RouletteFace>(
       temporary.GetValue(CharacterTemporaryStat::kRoulette))) {
     case RouletteFace::kDarkness:
-      SetMobStatus(user, *attack.result, mob::MobStatFlag::kBlind, data.x(),
-                   reason, duration, data.w(), true);
+      SetHitMobStat(user, *attack.result, mob::MobStatFlag::kBlind, data.x(),
+                    reason, duration, data.w(), true);
       break;
     case RouletteFace::kStun:
-      SetMobStatus(user, *attack.result, mob::MobStatFlag::kStun,
-                   kSkillMobStatusActive, reason, duration, data.w(), false);
+      SetHitMobStat(user, *attack.result, mob::MobStatFlag::kStun,
+                    kSkillMobStatusActive, reason, duration, data.w(), false);
       break;
     case RouletteFace::kFreeze:
-      SetMobStatus(user, *attack.result, mob::MobStatFlag::kFreeze,
-                   kSkillMobStatusActive, reason, duration, data.w(), false);
+      SetHitMobStat(user, *attack.result, mob::MobStatFlag::kFreeze,
+                    kSkillMobStatusActive, reason, duration, data.w(), false);
       break;
     case RouletteFace::kSlow:
-      SetMobStatus(user, *attack.result, mob::MobStatFlag::kSpeed, data.u(),
-                   reason, duration, data.w(), true);
+      SetHitMobStat(user, *attack.result, mob::MobStatFlag::kSpeed, data.u(),
+                    reason, duration, data.w(), true);
       break;
   }
 }

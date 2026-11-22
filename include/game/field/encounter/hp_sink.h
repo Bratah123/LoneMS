@@ -102,6 +102,6 @@ class HpSink {
   bool last_stage_rewards_ = true;
 };
 
-}
+}  // namespace lonems::game::field
 
 #endif

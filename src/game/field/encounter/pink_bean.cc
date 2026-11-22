@@ -47,15 +47,6 @@ enum class PinkBeanPhase : uint8_t {
   kFinalBoss,
 };
 
-[[nodiscard]] std::optional<int32_t> PinkBeanInt32Param(
-    const EncounterContext& context, const std::string_view key) {
-  const std::optional<int64_t> value = context.Param(key);
-  if (!value || !std::in_range<int32_t>(*value)) {
-    return std::nullopt;
-  }
-  return static_cast<int32_t>(*value);
-}
-
 [[nodiscard]] bool IsPinkBeanPlayerDamage(const mob::MobDamageSource source) {
   switch (source) {
     case mob::MobDamageSource::kAttack:
@@ -236,13 +227,13 @@ class PinkBeanEncounter final : public Encounter {
 
   [[nodiscard]] bool ReadParams(EncounterContext& context) {
     const std::optional<int32_t> spawner =
-        PinkBeanInt32Param(context, kPinkBeanSpawnerParam);
+        FindInt32Param(context, kPinkBeanSpawnerParam);
     const std::optional<int32_t> kirston =
-        PinkBeanInt32Param(context, kPinkBeanKirstonParam);
+        FindInt32Param(context, kPinkBeanKirstonParam);
     const std::optional<int32_t> kirston_x =
-        PinkBeanInt32Param(context, kPinkBeanKirstonXParam);
+        FindInt32Param(context, kPinkBeanKirstonXParam);
     const std::optional<int32_t> kirston_y =
-        PinkBeanInt32Param(context, kPinkBeanKirstonYParam);
+        FindInt32Param(context, kPinkBeanKirstonYParam);
     if (!spawner || *spawner <= 0 || !kirston || *kirston <= 0 || !kirston_x ||
         !kirston_y) {
       FailStart(context,
@@ -259,7 +250,7 @@ class PinkBeanEncounter final : public Encounter {
       return true;
     }
     for (const std::string_view key : kPinkBeanBridgeParams) {
-      const std::optional<int32_t> bridge = PinkBeanInt32Param(context, key);
+      const std::optional<int32_t> bridge = FindInt32Param(context, key);
       if (!bridge) {
         break;
       }

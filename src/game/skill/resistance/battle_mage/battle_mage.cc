@@ -97,9 +97,8 @@ constexpr int32_t kDeathStateSkill = SkillIdValue(SkillId::kBMageCondemnation);
   if (aura_id != SkillIdValue(SkillId::kBMage4DarkAura)) {
     return 0;
   }
-  const stat::LearnedSkill rush =
-      caster.GetLearnedSkill(SkillIdValue(SkillId::kBMage4DarkAuraBossRush));
-  return rush.learned() ? rush.data().indie_bdr() : 0;
+  return LearnedValue(caster, SkillId::kBMage4DarkAuraBossRush,
+                      &wz::SkillLevelData::indie_bdr);
 }
 
 void SetBMageAura(user::User& target, const wz::SkillEntry& skill,

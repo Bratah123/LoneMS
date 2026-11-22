@@ -69,20 +69,11 @@ LONEMS_SKILL_HANDLER(SkillId::kBowMasterEnchantedQuiver1016) {
 }
 
 // Its text: Weapon ATT indiePad, Stance x and boss damage y
-LONEMS_SKILL_HANDLER(SkillId::kBowMasterConcentration) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndiePAD,
-                             data.indie_pad(), skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kStance, data.x(), skill,
-                             level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieBDR, data.y(), skill,
-                             level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kBowMasterConcentration,
+                  {CharacterTemporaryStat::kIndiePAD,
+                   wz::SkillField::kIndiePad},
+                  {CharacterTemporaryStat::kStance, wz::SkillField::kX},
+                  {CharacterTemporaryStat::kIndieBDR, wz::SkillField::kY})
 
 // The server keeps no mob HP recovery, so DebuffHealing is only shown
 LONEMS_ATTACK_HANDLER(SkillId::kBowMasterBindingShot) {

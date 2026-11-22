@@ -166,12 +166,8 @@ LONEMS_SKILL_EVENT(SkillId::kBeastTamer2DeadlyFangs,
 }
 
 // DoActiveSkill 0x1553A40 casts it through DoActiveSkill_StatChange
-LONEMS_SKILL_HANDLER(SkillId::kBeastTamer2BroAttack) {
-  const stat::TemporaryStatEntry window = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kIndieDamR, kBroAttackIconIndieDamR, skill, level,
-      stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&window, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kBeastTamer2BroAttack,
+                  {CharacterTemporaryStat::kIndieDamR, kBroAttackIconIndieDamR})
 
 // The baby leopards walk about the mob they appear at
 LONEMS_SUMMONED_TYPE(SkillId::kBeastTamer2BroAttack,

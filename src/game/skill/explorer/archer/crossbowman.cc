@@ -41,23 +41,23 @@ LONEMS_ATTACK_HANDLER(SkillId::kCrossbowmanNetToss) {
   }
   const field::FieldClock::time_point now = field::FieldClock::now();
   const int32_t time_ms = skill.time() * util::kMillisPerSecond32;
-  for (const combat::AttackTargetResult& target : result.target_list()) {
-    const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
-    if (target.killed || target.damage <= 0 || mob == nullptr || mob->dead() ||
-        !RollSkillProp(*field, skill.prop())) {
-      continue;
-    }
-    const bool boss = mob->IsBossMob();
-    const mob::MobTemporaryStatEntry slow{
-        .stat = mob::MobStatFlag::kSpeed,
-        .value = boss ? skill.y() : skill.x(),
-        .reason = request.skill_id,
-        .expire =
-            now + std::chrono::milliseconds(
-                      boss ? time_ms / kNetTossBossTimeDivisor : time_ms)};
-    std::ignore =
-        field->SetMobTemporaryStat(target.mob_id, std::span(&slow, 1), now);
-  }
+  ForEachLiveHitMob(
+      *field, result, HitDamage::kDamaged,
+      [&](const combat::AttackTargetResult& target, const mob::Mob& mob) {
+        if (!RollSkillProp(*field, skill.prop())) {
+          return;
+        }
+        const bool boss = mob.IsBossMob();
+        const mob::MobTemporaryStatEntry slow{
+            .stat = mob::MobStatFlag::kSpeed,
+            .value = boss ? skill.y() : skill.x(),
+            .reason = request.skill_id,
+            .expire =
+                now + std::chrono::milliseconds(
+                          boss ? time_ms / kNetTossBossTimeDivisor : time_ms)};
+        std::ignore =
+            field->SetMobTemporaryStat(target.mob_id, std::span(&slow, 1), now);
+      });
 }
 
 }  // namespace lonems::game::skill

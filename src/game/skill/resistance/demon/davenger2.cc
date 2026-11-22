@@ -17,12 +17,8 @@ LONEMS_SKILL_HANDLER(SkillId::kDAvenger2BattlePact) {
 }
 
 // Its text: Weapon ATT +indiePad
-LONEMS_SKILL_HANDLER(SkillId::kDAvenger2AbyssalConnection) {
-  const stat::TemporaryStatEntry attack =
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kIndiePAD,
-                             skill.GetLevelData(level).indie_pad(), skill,
-                             level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&attack, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kDAvenger2AbyssalConnection,
+                  {stat::CharacterTemporaryStat::kIndiePAD,
+                   wz::SkillField::kIndiePad})
 
 }  // namespace lonems::game::skill

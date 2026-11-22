@@ -10,6 +10,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <utility>
 
 #include "game/constants/mob/mob_skill_constants.h"
 #include "game/mob/mob_stat_flag.h"
@@ -103,7 +104,7 @@ enum class MobSkillId : int32_t {
 };
 
 [[nodiscard]] constexpr int32_t MobSkillIdValue(const MobSkillId skill) {
-  return static_cast<int32_t>(skill);
+  return std::to_underlying(skill);
 }
 
 // CMob::ShowAffectedSkill 0xAD1AC0 reads a mob skill reason as skill, level

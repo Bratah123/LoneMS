@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "game/character/level.h"
+#include "util/find.h"
 #include "wz/item_info.h"
 
 namespace lonems::game::item {
@@ -31,12 +32,8 @@ const wz::GrowthLevelInfo* FindLevel(const wz::GrowthOption& option,
 
 const wz::GrowthAbility* FindAbility(const wz::GrowthLevelInfo& level,
                                      const int32_t level_up_type) {
-  const auto found = std::ranges::lower_bound(
-      level.abilities, level_up_type, {}, &wz::GrowthAbility::level_up_type);
-  if (found == level.abilities.end() || found->level_up_type != level_up_type) {
-    return nullptr;
-  }
-  return &*found;
+  return util::FindSorted(level.abilities, level_up_type,
+                          &wz::GrowthAbility::level_up_type);
 }
 
 int16_t AddStat(const int16_t value, const int32_t amount) {

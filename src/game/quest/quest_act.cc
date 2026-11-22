@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -11,7 +10,6 @@
 #include <optional>
 #include <span>
 #include <string_view>
-#include <system_error>
 #include <utility>
 
 #include "game/character/character_data.h"
@@ -22,6 +20,7 @@
 #include "game/item/item_use.h"
 #include "game/job/job.h"
 #include "server/server_settings.h"
+#include "util/numeric.h"
 #include "util/time.h"
 #include "wz/item_info.h"
 #include "wz/quest_info.h"
@@ -80,13 +79,11 @@ std::optional<int64_t> ParseDateExpire(const std::string_view text) {
   constexpr size_t kHourDigits = 10;
   constexpr size_t kMinuteDigits = 12;
   constexpr int64_t kFieldScale = 100;
-  int64_t value = 0;
-  const auto [end, error] =
-      std::from_chars(text.data(), text.data() + text.size(), value);
-  if (error != std::errc() || end != text.data() + text.size() ||
-      (text.size() != kHourDigits && text.size() != kMinuteDigits)) {
+  const std::optional<int64_t> parsed = util::ParseInt64(text);
+  if (!parsed || (text.size() != kHourDigits && text.size() != kMinuteDigits)) {
     return std::nullopt;
   }
+  int64_t value = *parsed;
   int64_t minute = 0;
   if (text.size() == kMinuteDigits) {
     minute = value % kFieldScale;

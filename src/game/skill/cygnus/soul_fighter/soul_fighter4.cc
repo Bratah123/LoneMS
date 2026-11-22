@@ -134,20 +134,11 @@ LONEMS_SKILL_EVENT(SkillId::kSoulFighter4EquinoxCycle,
 }
 
 // get_stance_skill_id 0xC715B0 names 11121006 as job 1112's Stance skill
-LONEMS_SKILL_HANDLER(SkillId::kSoulFighter4SoulPledge) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieAllStat,
-                             data.indie_all_stat(), skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieCr, data.indie_cr(),
-                             skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kStance, data.prop(),
-                             skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kSoulFighter4SoulPledge,
+                  {CharacterTemporaryStat::kIndieAllStat,
+                   wz::SkillField::kIndieAllStat},
+                  {CharacterTemporaryStat::kIndieCr, wz::SkillField::kIndieCr},
+                  {CharacterTemporaryStat::kStance, wz::SkillField::kProp})
 
 LONEMS_SKILL_HANDLER(SkillId::kSoulFighter4SoulForge) {
   ApplyLightOfSpirit(user, skill, level, SkillId::kSoulFighterHandOfLight,

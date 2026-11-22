@@ -62,8 +62,8 @@ constexpr int32_t kSkillSwipe = SkillIdValue(SkillId::kPhantomJrSkillSwipe);
 // The target test OnRequestTargetStealSkillList 0x15330B0 runs first
 [[nodiscard]] bool IsStealableTargetJob(const int32_t job) {
   return job / 1000 == 0 && !job::IsBeginnerJob(job) &&
-         combat::GetJobCategory(job) != kNotStealableJobCategory &&
-         job != job::JobId(Job::kJett) && !job::IsJobLine(job, Job::kJett2);
+         job::GetJobCategory(job) != kNotStealableJobCategory &&
+         !job::IsJettJob(job);
 }
 
 [[nodiscard]] int32_t MemorySkillOfJobLevel(const int32_t job_level) {
@@ -154,11 +154,11 @@ void StealSkill(user::User& user, const int32_t skill_id,
       target->character_data().GetSkillRecord(skill_id);
   const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(skill_id);
   const int32_t target_job = JobOf(*target);
-  const int32_t skill_tier = combat::GetJobLevelDetail(skill_id / 10000);
+  const int32_t skill_tier = job::GetJobLevelDetail(skill_id / 10000);
   if (!IsStealableTargetJob(target_job) || record == nullptr ||
       record->level <= 0 || entry == nullptr ||
       !combat::IsStealableSkill(skill_id) || skill_tier <= 0 ||
-      skill_tier > combat::GetJobLevelDetail(target_job)) {
+      skill_tier > job::GetJobLevelDetail(target_job)) {
     RefuseStealMemory(user, skill_id, ChangeStealMemoryType::kFailed,
                       "the target holds no such stealable skill");
     return;

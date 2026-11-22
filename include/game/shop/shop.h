@@ -15,6 +15,7 @@
 #include "game/character/character_records.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/item_slot.h"
+#include "util/load_error.h"
 
 namespace lonems::game::shop {
 
@@ -277,14 +278,7 @@ class ShopInfo {
   std::vector<std::pair<int32_t, int32_t>> npc_index_;
 };
 
-struct ShopLoadError {
-  std::string path;
-  int32_t line = 0;
-  std::string key;
-  std::string message;
-
-  [[nodiscard]] std::string ToString() const;
-};
+using ShopLoadError = util::LoadError;
 
 struct ShopLoadResult {
   std::shared_ptr<const ShopInfo> info = std::make_shared<const ShopInfo>();

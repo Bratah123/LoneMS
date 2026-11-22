@@ -67,20 +67,13 @@ LONEMS_SKILL_HANDLER(SkillId::kThiefDaggerBooster) {
   ApplyWeaponBooster(user, skill, level);
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kThiefChannelKarma) {
-  const stat::TemporaryStatEntry karma = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kIndiePAD, skill.GetLevelData(level).indie_pad(),
-      skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&karma, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kThiefChannelKarma,
+                  {CharacterTemporaryStat::kIndiePAD,
+                   wz::SkillField::kIndiePad})
 
 // GetMesoGuardReduce 0xD06580 tests MesoGuard n only for nonzero
-LONEMS_SKILL_HANDLER(SkillId::kThiefMesoguard) {
-  const stat::TemporaryStatEntry guard = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kMesoGuard, skill.GetLevelData(level).x(), skill,
-      level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&guard, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kThiefMesoguard,
+                  {CharacterTemporaryStat::kMesoGuard, wz::SkillField::kX})
 
 // 4200013 is fixLevel, so every 42x job holds it. Prime Critical steps faster
 LONEMS_SKILL_EVENT(SkillId::kThiefCriticalGrowth, SkillEvent::kAttackResolved) {

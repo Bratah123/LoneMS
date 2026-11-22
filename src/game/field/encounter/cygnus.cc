@@ -21,6 +21,8 @@
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
+#include "util/find.h"
+#include "util/fixed_vector.h"
 #include "util/log.h"
 #include "wz/field_info.h"
 #include "wz/mob_info.h"
@@ -53,89 +55,66 @@ static_assert(constants::kMaxCygnusLeftoverTemplates +
                   kMaxFieldInstanceMembers <=
               constants::kMaxQueuedEncounterActions);
 
-struct CygnusParamSpec {
-  std::string_view key;
-  int64_t low = 0;
-  int64_t high = 0;
-};
-
-constexpr CygnusParamSpec MakeCygnusIdParam(const std::string_view key) {
-  return CygnusParamSpec{.key = key, .low = 1, .high = kCygnusMaxTemplateId};
+constexpr EncounterParamSpec MakeCygnusIdParam(const std::string_view key) {
+  return RequiredParam(key, 1, kCygnusMaxTemplateId);
 }
 
-constexpr CygnusParamSpec MakeCygnusCoordinateParam(
+constexpr EncounterParamSpec MakeCygnusCoordinateParam(
     const std::string_view key) {
-  return CygnusParamSpec{
-      .key = key, .low = kCygnusMinCoordinate, .high = kCygnusMaxCoordinate};
+  return RequiredParam(key, kCygnusMinCoordinate, kCygnusMaxCoordinate);
 }
 
-constexpr CygnusParamSpec MakeCygnusDurationParam(const std::string_view key,
-                                                  const int64_t low) {
-  return CygnusParamSpec{.key = key, .low = low, .high = kCygnusMaxParamMs};
+constexpr EncounterParamSpec MakeCygnusDurationParam(const std::string_view key,
+                                                     const int64_t low) {
+  return RequiredParam(key, low, kCygnusMaxParamMs);
 }
 
-constexpr CygnusParamSpec kCygnusStandInSpec =
+constexpr EncounterParamSpec kCygnusStandInSpec =
     MakeCygnusIdParam(constants::kCygnusStandInParam);
-constexpr CygnusParamSpec kCygnusBossXSpec =
+constexpr EncounterParamSpec kCygnusBossXSpec =
     MakeCygnusCoordinateParam(constants::kCygnusBossXParam);
-constexpr CygnusParamSpec kCygnusBossYSpec =
+constexpr EncounterParamSpec kCygnusBossYSpec =
     MakeCygnusCoordinateParam(constants::kCygnusBossYParam);
-constexpr CygnusParamSpec kCygnusGardenSpec =
+constexpr EncounterParamSpec kCygnusGardenSpec =
     MakeCygnusIdParam(constants::kCygnusGardenParam);
-constexpr CygnusParamSpec kCygnusWeatherItemSpec =
+constexpr EncounterParamSpec kCygnusWeatherItemSpec =
     MakeCygnusIdParam(constants::kCygnusWeatherItemParam);
-constexpr CygnusParamSpec kCygnusOpeningMsSpec =
+constexpr EncounterParamSpec kCygnusOpeningMsSpec =
     MakeCygnusDurationParam(constants::kCygnusOpeningMsParam, 1);
-constexpr CygnusParamSpec kCygnusGenesisAttackSpec{
-    .key = constants::kCygnusGenesisAttackParam,
-    .low = 0,
-    .high = kCygnusMaxAttackIndex};
-constexpr CygnusParamSpec kCygnusGenesisDelaySpec =
+constexpr EncounterParamSpec kCygnusGenesisAttackSpec = RequiredParam(
+    constants::kCygnusGenesisAttackParam, 0, kCygnusMaxAttackIndex);
+constexpr EncounterParamSpec kCygnusGenesisDelaySpec =
     MakeCygnusDurationParam(constants::kCygnusGenesisDelayParam, 0);
-constexpr CygnusParamSpec kCygnusFsmHealSpec{
-    .key = constants::kCygnusFsmHealParam,
-    .low = kCygnusFsmHealOff,
-    .high = kCygnusFsmHealOn};
-constexpr CygnusParamSpec kCygnusFsmTickMsSpec{
-    .key = constants::kCygnusFsmTickMsParam,
-    .low = kCygnusMinFsmTickMs,
-    .high = kCygnusMaxFsmTickMs};
-constexpr CygnusParamSpec kCygnusGardenWaveSpec{
-    .key = constants::kCygnusGardenWaveParam,
-    .low = 1,
-    .high = static_cast<int64_t>(constants::kMaxCygnusGardenSpawns)};
-constexpr CygnusParamSpec kCygnusGardenXSpec =
+constexpr EncounterParamSpec kCygnusFsmHealSpec = RequiredParam(
+    constants::kCygnusFsmHealParam, kCygnusFsmHealOff, kCygnusFsmHealOn);
+constexpr EncounterParamSpec kCygnusFsmTickMsSpec = RequiredParam(
+    constants::kCygnusFsmTickMsParam, kCygnusMinFsmTickMs, kCygnusMaxFsmTickMs);
+constexpr EncounterParamSpec kCygnusGardenWaveSpec =
+    RequiredParam(constants::kCygnusGardenWaveParam, 1,
+                  static_cast<int64_t>(constants::kMaxCygnusGardenSpawns));
+constexpr EncounterParamSpec kCygnusGardenXSpec =
     MakeCygnusCoordinateParam(constants::kCygnusGardenXParam);
-constexpr CygnusParamSpec kCygnusGardenYSpec =
+constexpr EncounterParamSpec kCygnusGardenYSpec =
     MakeCygnusCoordinateParam(constants::kCygnusGardenYParam);
 
 template <size_t Capacity>
 class CygnusTemplateList {
  public:
   [[nodiscard]] bool Add(const int32_t template_id) {
-    if (template_id <= 0 || Contains(template_id)) {
-      return true;
-    }
-    if (count_ == Capacity) {
-      return false;
-    }
-    ids_[count_++] = template_id;
-    return true;
+    return template_id <= 0 || ids_.Contains(template_id) ||
+           ids_.TryPush(template_id) != nullptr;
   }
 
   [[nodiscard]] bool Contains(const int32_t template_id) const {
-    return std::ranges::contains(ids(), template_id);
+    return ids_.Contains(template_id);
   }
 
-  [[nodiscard]] std::span<const int32_t> ids() const {
-    return std::span(ids_).first(count_);
-  }
+  [[nodiscard]] std::span<const int32_t> ids() const { return ids_.span(); }
 
-  [[nodiscard]] size_t size() const { return count_; }
+  [[nodiscard]] size_t size() const { return ids_.size(); }
 
  private:
-  std::array<int32_t, Capacity> ids_{};
-  size_t count_ = 0;
+  util::FixedVector<int32_t, Capacity> ids_;
 };
 
 using CygnusLeftoverList =
@@ -496,8 +475,8 @@ class CygnusEncounter final : public Encounter {
     if (std::ranges::contains(garden_users_, character_id)) {
       return;
     }
-    const auto free = std::ranges::find(garden_users_, uint32_t{0});
-    if (free != garden_users_.end()) {
+    if (uint32_t* const free = util::FindPtr(garden_users_, uint32_t{0});
+        free != nullptr) {
       *free = character_id;
     }
   }
@@ -528,24 +507,23 @@ class CygnusEncounter final : public Encounter {
 
   void ClearChamber(EncounterContext& context,
                     const mob::MobDeathEvent& event) {
-    std::array<EncounterLeftover, constants::kMaxCygnusLeftoverTemplates +
-                                      constants::kMaxCygnusGardenTemplates>
-        leftovers{};
-    size_t count = 0;
+    util::FixedVector<EncounterLeftover,
+                      constants::kMaxCygnusLeftoverTemplates +
+                          constants::kMaxCygnusGardenTemplates>
+        leftovers;
     for (const int32_t template_id : leftovers_.ids()) {
-      leftovers[count++] = EncounterLeftover{.field_id = room_,
-                                             .template_id = template_id,
-                                             .leave = mob::MobLeaveType::kDie};
+      leftovers.TryPush(EncounterLeftover{.field_id = room_,
+                                          .template_id = template_id,
+                                          .leave = mob::MobLeaveType::kDie});
     }
     if (garden_entered_) {
       for (const int32_t template_id : garden_leftovers_.ids()) {
-        leftovers[count++] =
-            EncounterLeftover{.field_id = garden_,
-                              .template_id = template_id,
-                              .leave = mob::MobLeaveType::kDie};
+        leftovers.TryPush(EncounterLeftover{.field_id = garden_,
+                                            .template_id = template_id,
+                                            .leave = mob::MobLeaveType::kDie});
       }
     }
-    Clear(context, std::span(leftovers).first(count), {});
+    Clear(context, leftovers.span(), {});
     context.BlowWeather(room_, kCygnusNoWeatherItem, {});
     context.FieldNotice(
         room_, EncounterTextNotice{.text = constants::kCygnusClearText});
@@ -578,59 +556,21 @@ class CygnusEncounter final : public Encounter {
            PrepareWeather(context);
   }
 
-  [[nodiscard]] bool ReadParam(EncounterContext& context,
-                               const CygnusParamSpec& spec, int64_t& out) {
-    const std::optional<int64_t> value = context.Param(spec.key);
-    if (!value) {
-      FailStart(context, std::format("the event lacks the {} param", spec.key));
-      return false;
-    }
-    if (*value < spec.low || *value > spec.high) {
-      FailStart(context,
-                std::format("the event's {} param is {}, it must be {} to {}",
-                            spec.key, *value, spec.low, spec.high));
-      return false;
-    }
-    out = *value;
-    return true;
-  }
-
-  [[nodiscard]] bool ReadInt32Param(EncounterContext& context,
-                                    const CygnusParamSpec& spec, int32_t& out) {
-    int64_t read = 0;
-    if (!ReadParam(context, spec, read)) {
-      return false;
-    }
-    out = static_cast<int32_t>(read);
-    return true;
-  }
-
-  [[nodiscard]] bool ReadMsParam(EncounterContext& context,
-                                 const CygnusParamSpec& spec,
-                                 std::chrono::milliseconds& out) {
-    int64_t read = 0;
-    if (!ReadParam(context, spec, read)) {
-      return false;
-    }
-    out = std::chrono::milliseconds(read);
-    return true;
-  }
-
   [[nodiscard]] bool ReadParams(EncounterContext& context) {
     int64_t fsm_heal = 0;
-    if (!ReadInt32Param(context, kCygnusStandInSpec, stand_in_) ||
-        !ReadInt32Param(context, kCygnusBossXSpec, boss_x_) ||
-        !ReadInt32Param(context, kCygnusBossYSpec, boss_y_) ||
-        !ReadInt32Param(context, kCygnusGardenSpec, garden_) ||
-        !ReadInt32Param(context, kCygnusWeatherItemSpec, weather_item_) ||
-        !ReadMsParam(context, kCygnusOpeningMsSpec, opening_) ||
-        !ReadInt32Param(context, kCygnusGenesisAttackSpec, genesis_attack_) ||
-        !ReadMsParam(context, kCygnusGenesisDelaySpec, genesis_delay_) ||
+    if (!ReadParam(context, kCygnusStandInSpec, stand_in_) ||
+        !ReadParam(context, kCygnusBossXSpec, boss_x_) ||
+        !ReadParam(context, kCygnusBossYSpec, boss_y_) ||
+        !ReadParam(context, kCygnusGardenSpec, garden_) ||
+        !ReadParam(context, kCygnusWeatherItemSpec, weather_item_) ||
+        !ReadParam(context, kCygnusOpeningMsSpec, opening_) ||
+        !ReadParam(context, kCygnusGenesisAttackSpec, genesis_attack_) ||
+        !ReadParam(context, kCygnusGenesisDelaySpec, genesis_delay_) ||
         !ReadParam(context, kCygnusFsmHealSpec, fsm_heal) ||
-        !ReadMsParam(context, kCygnusFsmTickMsSpec, fsm_tick_) ||
-        !ReadInt32Param(context, kCygnusGardenWaveSpec, garden_wave_) ||
-        !ReadInt32Param(context, kCygnusGardenXSpec, garden_x_) ||
-        !ReadInt32Param(context, kCygnusGardenYSpec, garden_y_)) {
+        !ReadParam(context, kCygnusFsmTickMsSpec, fsm_tick_) ||
+        !ReadParam(context, kCygnusGardenWaveSpec, garden_wave_) ||
+        !ReadParam(context, kCygnusGardenXSpec, garden_x_) ||
+        !ReadParam(context, kCygnusGardenYSpec, garden_y_)) {
       return false;
     }
     fsm_heal_ = fsm_heal == kCygnusFsmHealOn;

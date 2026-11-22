@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -19,17 +20,10 @@ Status InsertPendingMoney(Connection& connection, const PendingMoneyRow& row) {
 Result<bool> HasPendingMoney(Connection& connection,
                              const uint32_t character_id,
                              const uint64_t request_id) {
-  auto rows = connection.statement(StatementId::kSelectPendingMoney)
-                  .Query(character_id, request_id);
-  if (!rows) {
-    return std::unexpected(std::move(rows.error()));
-  }
-  int64_t money = 0;
-  auto found = rows->Next(money);
-  if (!found) {
-    return std::unexpected(std::move(found.error()));
-  }
-  return *found;
+  return QueryScalar<int64_t>(connection, StatementId::kSelectPendingMoney,
+                              character_id, request_id)
+      .transform(
+          [](const std::optional<int64_t> money) { return money.has_value(); });
 }
 
 Status ApplyPendingMoney(Connection& connection, const uint32_t character_id,

@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "util/ascii.h"
+#include "util/find.h"
 #include "util/log.h"
 #include "util/numeric.h"
 #include "wz/game_data.h"
@@ -34,11 +35,7 @@ int32_t GetLeadingInt(const WzProperty value) {
   if (value.type() != WzNodeType::kString) {
     return value.GetInt(0);
   }
-  const std::string_view text = value.GetString();
-  int32_t parsed = 0;
-  const auto [end, error] =
-      std::from_chars(text.data(), text.data() + text.size(), parsed);
-  return error == std::errc{} ? parsed : 0;
+  return util::ParseInt32Prefix(value.GetString());
 }
 
 // The client reads bundled items from Item/<folder>/<id / 10000>.img/<id>,
@@ -488,10 +485,7 @@ ElemBoostAddition ParseElemBoost(const std::string_view elem_vol) {
     return boost;
   }
   boost.element = static_cast<int32_t>(element);
-  const std::string_view digits = elem_vol.substr(1);
-  int32_t value = 0;
-  std::from_chars(digits.data(), digits.data() + digits.size(), value);
-  boost.value = value;
+  boost.value = util::ParseInt32Prefix(elem_vol.substr(1));
   return boost;
 }
 
@@ -903,24 +897,15 @@ void ItemInfo::LoadGrowthOptions() {
 }
 
 const GrowthOption* ItemInfo::GetGrowthOption(const int32_t item_id) const {
-  const auto found = std::ranges::lower_bound(growth_options_, item_id, {},
-                                              &GrowthOption::item_id);
-  return found != growth_options_.end() && found->item_id == item_id ? &*found
-                                                                     : nullptr;
+  return util::FindSorted(growth_options_, item_id, &GrowthOption::item_id);
 }
 
 const EquipAddition* ItemInfo::GetEquipAddition(const int32_t item_id) const {
-  const auto found = std::ranges::lower_bound(equip_additions_, item_id, {},
-                                              &EquipAddition::item_id);
-  return found != equip_additions_.end() && found->item_id == item_id ? &*found
-                                                                      : nullptr;
+  return util::FindSorted(equip_additions_, item_id, &EquipAddition::item_id);
 }
 
 const VariableStat* ItemInfo::GetVariableStat(const int32_t item_id) const {
-  const auto found = std::ranges::lower_bound(variable_stats_, item_id, {},
-                                              &VariableStat::item_id);
-  return found != variable_stats_.end() && found->item_id == item_id ? &*found
-                                                                     : nullptr;
+  return util::FindSorted(variable_stats_, item_id, &VariableStat::item_id);
 }
 
 bool ItemInfo::IsItemSuitedForPet(const int32_t equip_item_id,
@@ -1238,18 +1223,11 @@ void ItemInfo::LoadSetItemInfo(WzProperty set_item_info_img) {
 }
 
 const SetItemInfo* ItemInfo::GetSetItemInfo(const int32_t set_item_id) const {
-  const auto found = std::ranges::lower_bound(set_items_, set_item_id, {},
-                                              &SetItemInfo::set_item_id);
-  return found != set_items_.end() && found->set_item_id == set_item_id
-             ? &*found
-             : nullptr;
+  return util::FindSorted(set_items_, set_item_id, &SetItemInfo::set_item_id);
 }
 
 const ItemTemplate* ItemInfo::GetItem(const int32_t item_id) const {
-  const auto found =
-      std::ranges::lower_bound(items_, item_id, {}, &ItemTemplate::item_id_);
-  return found != items_.end() && found->item_id_ == item_id ? &*found
-                                                             : nullptr;
+  return util::FindSorted(items_, item_id, &ItemTemplate::item_id_);
 }
 
 const ItemInfo& ItemInfo::Get() { return GameData::Get().item_info(); }

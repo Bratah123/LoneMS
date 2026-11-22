@@ -2,6 +2,7 @@
 -- The Beast Tamer's Ereve, Sleepywood and El Nath arc 59100-59142
 local direction = require("lib/direction")
 local dialog = require("lib/beast_tamer_victoria_talk")
+local questTalk = require("lib/quest_talk")
 
 local victoria = {}
 
@@ -80,66 +81,29 @@ local kWalkDone = "1"
 local kComeBack = "Come back when you're ready."
 local kRoom = "Make some room in your inventory and talk to me again."
 
-type Line = dialog.Line
 type Talk = dialog.Talk
 
 export type Handler = (npc: Npc, user: User, quest: Quest) -> ()
 
-local function unpackLine(line: Line): (string, number?, boolean)
-	if type(line) == "string" then
-		return line, nil, false
-	end
-	return line.text, line.speaker, line.player == true
-end
+local refusal: questTalk.Refusal = {
+	ask = function(quest: Quest): string
+		return `Will you take on #b{quest.name}#k?`
+	end,
+	declined = kComeBack,
+	startFailed = kRoom,
+	completeFailed = kRoom,
+}
 
--- Next on each line; OK on the last one when closeLast
-function victoria.say(npc: Npc, pages: { Line }, closeLast: boolean)
-	for index, line in pages do
-		local text, speaker, player = unpackLine(line)
-		local who = if speaker ~= nil then npc:speaker(speaker) else npc
-		if closeLast and index == #pages then
-			who:sayOk(text, { playerSpeaks = player })
-		else
-			who:sayNext(text, { playerSpeaks = player })
-		end
-	end
-end
+local sideOptions: questTalk.SideOptions = { closeLast = true }
 
 -- The quest window's offer as a talk: pages, accept, start, answer
 function victoria.offer(npc: Npc, quest: Quest, talk: Talk?): boolean
-	local side = if talk ~= nil then talk.start else nil
-	if side ~= nil then
-		victoria.say(npc, side.pages, false)
-	end
-	local accept = if side ~= nil then side.accept else `Will you take on #b{quest.name}#k?`
-	if not npc:askAccept(accept) then
-		npc:sayOk(if side ~= nil and side.no ~= nil then side.no else kComeBack)
-		return false
-	end
-	if not quest:start() then
-		npc:sayOk(kRoom)
-		return false
-	end
-	if side ~= nil and side.yes ~= nil then
-		victoria.say(npc, side.yes, true)
-	end
-	return true
+	return questTalk.offer(npc, quest, if talk ~= nil then talk.start else nil, refusal)
 end
 
 -- The quest window's end as a talk: pages, the act, the closing lines
 function victoria.complete(npc: Npc, quest: Quest, talk: Talk?): boolean
-	local side = if talk ~= nil then talk.finish else nil
-	if side ~= nil then
-		victoria.say(npc, side.pages, side.after == nil)
-	end
-	if not quest:complete() then
-		npc:sayOk(kRoom)
-		return false
-	end
-	if side ~= nil and side.after ~= nil then
-		victoria.say(npc, side.after, true)
-	end
-	return true
+	return questTalk.complete(npc, quest, if talk ~= nil then talk.finish else nil, refusal, sideOptions)
 end
 
 -- Gives a story item the player lacks; false when it does not fit

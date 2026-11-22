@@ -28,13 +28,7 @@ LONEMS_SKILL_HANDLER(SkillId::kMechanic4ForLiberty) {
 }
 
 // DoActiveSkill_ForceAtomCreate 0x15468D0 reads BombTime for 35121055's rect
-LONEMS_SKILL_HANDLER(SkillId::kMechanic4FullSpread) {
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kBombTime,
-                             skill.GetLevelData(level).x(), skill, level, now)};
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kMechanic4FullSpread,
+                  {stat::CharacterTemporaryStat::kBombTime, wz::SkillField::kX})
 
 }  // namespace lonems::game::skill

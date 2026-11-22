@@ -13,6 +13,7 @@
 #include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
 #include "game/skill/explorer/archer/archer.h"
+#include "game/skill/explorer/explorer.h"
 #include "game/skill/resistance/battle_mage/battle_mage.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_event.h"
@@ -80,21 +81,18 @@ void SetDarknessEmblem(const user::User& user,
       .expire = now + std::chrono::seconds(shock.data().time())};
   emblem.extra[kDarkLightningOwnerExtra] =
       static_cast<int32_t>(user.character_id());
-  for (const combat::AttackTargetResult& target : result.target_list()) {
-    const mob::Mob* mob = target.killed || target.damage <= 0
-                              ? nullptr
-                              : field->mob_pool().Find(target.mob_id);
-    if (mob == nullptr || mob->dead()) {
-      continue;
-    }
-    const mob::MobTemporaryStatEntry* held =
-        mob->GetTemporaryStat(mob::MobStatFlag::kDarkLightning);
-    if (reason != kDarkShock && held != nullptr && held->reason == kDarkShock) {
-      continue;
-    }
-    std::ignore =
-        field->SetMobTemporaryStat(target.mob_id, std::span(&emblem, 1), now);
-  }
+  ForEachLiveHitMob(
+      *field, result, HitDamage::kDamaged,
+      [&](const combat::AttackTargetResult& target, const mob::Mob& mob) {
+        const mob::MobTemporaryStatEntry* held =
+            mob.GetTemporaryStat(mob::MobStatFlag::kDarkLightning);
+        if (reason != kDarkShock && held != nullptr &&
+            held->reason == kDarkShock) {
+          return;
+        }
+        std::ignore = field->SetMobTemporaryStat(target.mob_id,
+                                                 std::span(&emblem, 1), now);
+      });
 }
 
 LONEMS_SKILL_HANDLER(SkillId::kBMage3BlueAura) {

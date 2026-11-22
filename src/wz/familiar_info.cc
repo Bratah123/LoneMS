@@ -1,7 +1,6 @@
 #include "wz/familiar_info.h"
 
 #include <algorithm>
-#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -10,9 +9,10 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <vector>
 
+#include "util/find.h"
+#include "util/numeric.h"
 #include "wz/game_data.h"
 #include "wz/item_info.h"
 #include "wz/mob_info.h"
@@ -30,13 +30,7 @@ std::optional<int32_t> ParseId(std::string_view text) {
   if (text.ends_with(".img")) {
     text.remove_suffix(4);
   }
-  int32_t value = 0;
-  const auto [end, error] =
-      std::from_chars(text.data(), text.data() + text.size(), value);
-  if (error != std::errc{} || end != text.data() + text.size()) {
-    return std::nullopt;
-  }
-  return value;
+  return util::ParseInt32(text);
 }
 
 std::vector<FamiliarSkill> LoadSkills(const WzPackage& skill_wz) {
@@ -150,7 +144,8 @@ const FamiliarInfo& FamiliarInfo::Get() {
 
 const FamiliarTemplate* FamiliarInfo::GetFamiliar(
     const int32_t familiar_id) const {
-  return FindSorted(familiars_, familiar_id, &FamiliarTemplate::familiar_id);
+  return util::FindSorted(familiars_, familiar_id,
+                          &FamiliarTemplate::familiar_id);
 }
 
 const FamiliarTemplate* FamiliarInfo::GetFamiliarByCard(
@@ -165,11 +160,11 @@ const FamiliarTemplate* FamiliarInfo::GetFamiliarByCard(
 }
 
 const FamiliarSkill* FamiliarInfo::GetSkill(const int32_t skill_id) const {
-  return FindSorted(skills_, skill_id, &FamiliarSkill::skill_id);
+  return util::FindSorted(skills_, skill_id, &FamiliarSkill::skill_id);
 }
 
 const FamiliarPassive* FamiliarInfo::GetPassive(const int32_t item_id) const {
-  return FindSorted(passives_, item_id, &FamiliarPassive::item_id);
+  return util::FindSorted(passives_, item_id, &FamiliarPassive::item_id);
 }
 
 bool FamiliarInfo::IsBlockedField(const int32_t field_id) const {

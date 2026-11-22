@@ -67,26 +67,13 @@ LONEMS_SKILL_HANDLER(SkillId::kKaiser3FinalForm) {
 }
 
 // Skill.wz asrR and terR for time
-LONEMS_SKILL_HANDLER(SkillId::kKaiser3Cursebite1003) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kAsrR, data.asr_r(), skill,
-                             level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kTerR, data.ter_r(), skill,
-                             level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kKaiser3Cursebite1003,
+                  {CharacterTemporaryStat::kAsrR, wz::SkillField::kAsrR},
+                  {CharacterTemporaryStat::kTerR, wz::SkillField::kTerR})
 
-LONEMS_SKILL_HANDLER(SkillId::kKaiser3Catalyze) {
-  const stat::TemporaryStatEntry damage =
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieDamR,
-                             skill.GetLevelData(level).indie_dam_r(), skill,
-                             level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&damage, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kKaiser3Catalyze,
+                  {CharacterTemporaryStat::kIndieDamR,
+                   wz::SkillField::kIndieDamR})
 
 // Its text: every w seconds x percent of HP and MP, even in combat
 LONEMS_SKILL_EVENT(SkillId::kKaiser3SelfRecovery, SkillEvent::kFieldTick) {

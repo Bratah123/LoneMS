@@ -11,11 +11,7 @@
 namespace lonems::game::skill {
 
 // Regen n is the HP User::HealRegen heals every kRegenHealInterval
-LONEMS_SKILL_HANDLER(SkillId::kNoviceRecovery) {
-  const stat::TemporaryStatEntry regen = MakeSkillTemporaryStat(
-      stat::CharacterTemporaryStat::kRegen, skill.GetLevelData(level).x(),
-      skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&regen, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kNoviceRecovery,
+                  {stat::CharacterTemporaryStat::kRegen, wz::SkillField::kX})
 
 }  // namespace lonems::game::skill

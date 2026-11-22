@@ -126,15 +126,6 @@ void Inventory::Unlink(const int16_t position) {
   }
 }
 
-namespace {
-
-int32_t Number(const item::ItemSlot& item) {
-  const auto* bundle = std::get_if<item::ItemSlotBundle>(&item);
-  return bundle != nullptr ? bundle->number : 1;
-}
-
-}  // namespace
-
 int32_t GetItemCount(const character::CharacterData& character,
                      const int32_t item_id) {
   if (evolving::IsCoreItem(item_id)) {
@@ -147,7 +138,7 @@ int32_t GetItemCount(const character::CharacterData& character,
   int32_t count = 0;
   character.inventory(*tab).ForEachItem([&](const InventoryItem& slot) {
     if (item::Base(slot.item).item_id == item_id) {
-      count += Number(slot.item);
+      count += item::SlotNumber(slot.item);
     }
   });
   return count;
@@ -178,7 +169,7 @@ int32_t GetSlotItemCount(const character::CharacterData& character,
   const auto add = [&](const int16_t position) {
     const InventoryItem* slot = inventory.Find(position);
     if (slot != nullptr && item::Base(slot->item).item_id == item_id) {
-      count += Number(slot->item);
+      count += item::SlotNumber(slot->item);
     }
   };
   for (int16_t position = 1;
@@ -213,11 +204,6 @@ constexpr int32_t kWeaponlessGroupA = 16;
 constexpr int32_t kWeaponlessGroupB = 17;
 constexpr int32_t kItemGroupDivisor100k = 100'000;
 
-// get_job_category 0x5807A0: job % 1000 / 100, with Evan 27xx and Xenon 36xx
-constexpr int32_t kEvanBranch = 27;
-constexpr int32_t kXenonBranch = 36;
-constexpr int32_t kEvanCategory = 2;
-constexpr int32_t kXenonCategory = 4;
 // IsAbleToEquipStat 0x98B1F0: GM (9) and Super GM (8) categories skip checks
 constexpr int32_t kGmCategory = 9;
 constexpr int32_t kSuperGmCategory = 8;
@@ -245,7 +231,6 @@ constexpr int32_t kXenonSecondaryGroup = 13530;
 
 using job::IsDualJobBorn;
 using job::IsJobBranch;
-using job::IsJobLine;
 using job::IsJobRace;
 using job::Job;
 using job::JobId;
@@ -258,48 +243,6 @@ bool Is(const int16_t part, const BodyPart body_part) {
   return static_cast<BodyPart>(part) == body_part;
 }
 
-int32_t GetJobCategory(const int32_t job) {
-  if (job / 100 == kXenonBranch) {
-    return kXenonCategory;
-  }
-  return job / 100 == kEvanBranch ? kEvanCategory : job % 1000 / 100;
-}
-
-bool IsJob(const int32_t job, const Job value) { return job == JobId(value); }
-
-// is_res_hybrid_job 0x63DAC0
-bool IsResHybridJob(const int32_t job) {
-  return IsJobBranch(job, Job::kResHybrid) || IsJob(job, Job::kResHybridJr);
-}
-
-// is_davenger_job 0x471810
-bool IsDavengerJob(const int32_t job) {
-  return IsJob(job, Job::kDAvenger) || IsJob(job, Job::kDAvenger2) ||
-         IsJob(job, Job::kDAvenger3) || IsJob(job, Job::kDAvenger4);
-}
-
-// is_dslayer_job 0x5B14C0
-bool IsDSlayerJob(const int32_t job) {
-  return IsJob(job, Job::kDSlayer) || IsJob(job, Job::kDSlayer2) ||
-         IsJob(job, Job::kDSlayer3) || IsJob(job, Job::kDSlayer4) ||
-         IsJob(job, Job::kDSlayerJr);
-}
-
-// The is_<job>_job predicates of the form job / 100 == branch || job == jr
-bool IsBranchOrJr(const int32_t job, const Job branch, const Job jr) {
-  return IsJobBranch(job, branch) || IsJob(job, jr);
-}
-
-// is_kanna_job 0x5B15E0
-bool IsKannaJob(const int32_t job) {
-  return IsBranchOrJr(job, Job::kKanna, Job::kKannaJr);
-}
-
-// Job_IsJett 0x5B15B0
-bool IsJettJob(const int32_t job) {
-  return IsJobLine(job, Job::kJett2) || IsJob(job, Job::kJett);
-}
-
 // is_<third job>_job 0x63D910 ...: the three advancements of one line
 bool IsLineJob(const int32_t job, const Job first) {
   return job >= JobId(first) && job <= JobId(first) + 2;
@@ -307,9 +250,9 @@ bool IsLineJob(const int32_t job, const Job first) {
 
 // get_job_mask 0x709AF0
 int32_t GetJobMask(const int32_t job) {
-  const int32_t category = GetJobCategory(job);
+  const int32_t category = job::GetJobCategory(job);
   int32_t mask = category != 0 ? 1 << (category - 1) : 0;
-  if (IsResHybridJob(job)) {
+  if (job::IsXenonJob(job)) {
     mask += kXenonExtraMask;
   }
   return mask;
@@ -348,7 +291,7 @@ namespace {
 bool IsAbleToEquipStat(const wz::EquipItem& item,
                        const item::ItemSlotEquip& equip,
                        const EquipCheck& check) {
-  const int32_t category = GetJobCategory(check.job);
+  const int32_t category = job::GetJobCategory(check.job);
   if (category == kGmCategory || category == kSuperGmCategory) {
     return true;
   }
@@ -361,7 +304,7 @@ bool IsAbleToEquipStat(const wz::EquipItem& item,
          check.luk >= item.req_luk &&
          (item.req_pop == 0 || check.pop >= item.req_pop) &&
          (req_job2 == check.job / 100 || req_job2 == 0 ||
-          (req_job2 == kKannaReqJob2 && IsKannaJob(check.job))) &&
+          (req_job2 == kKannaReqJob2 && job::IsKannaJob(check.job))) &&
          IsJobAllowed(check.job, item);
 }
 
@@ -414,22 +357,16 @@ constexpr std::array<JobSecondary, 18> kJobSecondaries = {{
      .fits =
          [](const int32_t job) { return IsLineJob(job, Job::kGunslinger); }},
     {.group = 135292,
-     .fits =
-         [](const int32_t job) {
-           return IsJobLine(job, Job::kCannonShooter2) ||
-                  IsJob(job, Job::kCannonShooter);
-         }},
+     .fits = [](const int32_t job) { return job::IsCannonShooterJob(job); }},
     {.group = 135293,
      .fits =
          [](const int32_t job) {
-           return IsBranchOrJr(job, Job::kAran, Job::kLegend) ||
-                  job::IsBeginnerJob(job);
+           return job::IsAranJob(job) || job::IsBeginnerJob(job);
          }},
     {.group = 135294,
      .fits =
          [](const int32_t job) {
-           return IsBranchOrJr(job, Job::kEvan, Job::kEvanJr) ||
-                  job::IsBeginnerJob(job);
+           return job::IsEvanJob(job) || job::IsBeginnerJob(job);
          }},
     {.group = 135295,
      .fits = [](const int32_t job) { return IsJobBranch(job, Job::kBMage); }},
@@ -453,33 +390,30 @@ bool IsAbleToEquipSubWeapon(const int32_t item_id, const int32_t weapon_id,
   const bool gm = job == kGmJob;
   if (IsSecondaryInRange(item_id, 0, 2100)) {
     return (!two_hand || weapon_type == WeaponType::kDualBow) &&
-           (IsBranchOrJr(job, Job::kMercedes, Job::kMercedesJr) || gm);
+           (job::IsMercedesJob(job) || gm);
   }
   if (IsSecondaryInRange(item_id, 2100, 2200)) {
-    return !two_hand &&
-           (IsBranchOrJr(job, Job::kPhantom, Job::kPhantomJr) || gm);
+    return !two_hand && (job::IsPhantomJob(job) || gm);
   }
   if (item_id / 10000 == kShieldCategory) {
     return (item_id / 1000 == kMihileShieldGroup || cash ||
-            !IsBranchOrJr(job, Job::kMichael1, Job::kMichael0)) &&
+            !job::IsMichaelJob(job)) &&
            (item_id / 1000 == kDemonShieldGroup || cash ||
-            !IsBranchOrJr(job, Job::kDSlayer, Job::kDSlayerJr)) &&
-           !IsDualJobBorn(job, sub_job) && (cash || !IsResHybridJob(job));
+            !job::IsDemonJob(job)) &&
+           !IsDualJobBorn(job, sub_job) && (cash || !job::IsXenonJob(job));
   }
   if (IsSecondaryInRange(item_id, 2400, 2500)) {
-    return !two_hand &&
-           (IsBranchOrJr(job, Job::kLuminous, Job::kLuminousJr) || gm);
+    return !two_hand && (job::IsLuminousJob(job) || gm);
   }
   if (item_id / 100 == kXenonSecondaryGroup) {
-    return !two_hand && (IsResHybridJob(job) || gm);
+    return !two_hand && (job::IsXenonJob(job) || gm);
   }
   if (IsSecondaryInRange(item_id, 2500, 2600)) {
     return (!two_hand || weapon_type == WeaponType::kThSword) &&
-           (IsBranchOrJr(job, Job::kKaiser1, Job::kKaiserJr) || gm);
+           (job::IsKaiserJob(job) || gm);
   }
   if (IsSecondaryInRange(item_id, 2600, 2700)) {
-    return !two_hand &&
-           (IsBranchOrJr(job, Job::kABurster1, Job::kABursterJr) || gm);
+    return !two_hand && (job::IsAngelicBursterJob(job) || gm);
   }
   if (IsSecondaryInRange(item_id, 2700, 2800)) {
     return IsJobBranch(job, Job::kMechanic) || gm;
@@ -496,54 +430,53 @@ bool IsAbleToEquipSubWeapon(const int32_t item_id, const int32_t weapon_id,
     return job::IsBeastTamerJob(job) || gm;
   }
   if (IsSecondaryInRange(item_id, 2300, 2400)) {
-    return IsJettJob(job) || gm;
+    return job::IsJettJob(job) || gm;
   }
   if (IsSecondaryInRange(item_id, 2800, 2810)) {
     return (!two_hand || weapon_type == WeaponType::kKatana) &&
-           (IsBranchOrJr(job, Job::kHayato, Job::kHayatoJr) || gm);
+           (job::IsHayatoJob(job) || gm);
   }
   if (IsSecondaryInRange(item_id, 2820, 2830)) {
-    return IsJettJob(job) || gm;
+    return job::IsJettJob(job) || gm;
   }
   return true;
 }
 
 // CItemInfo::IsAbleToEquipSpecialJob 0x922940
 bool IsAbleToEquipSpecialJob(const int32_t job, const int32_t item_id) {
-  if (GetJobCategory(job) == kGmCategory) {
+  if (job::GetJobCategory(job) == kGmCategory) {
     return true;
   }
   using enum WeaponType;
   const WeaponType type = character::GetWeaponType(item_id);
   const bool armed = type != kNone;
-  if (IsBranchOrJr(job, Job::kDSlayer, Job::kDSlayerJr) && armed &&
-      (!IsDavengerJob(job) || type != kOhDevilSword) &&
-      (!IsDSlayerJob(job) || (type != kOhAxe && type != kOhMace))) {
+  if (job::IsDemonJob(job) && armed &&
+      (!job::IsDAvengerJob(job) || type != kOhDevilSword) &&
+      (!job::IsDSlayerJob(job) || (type != kOhAxe && type != kOhMace))) {
     return false;
   }
-  if (type == kOhDevilSword && !IsDavengerJob(job)) {
+  if (type == kOhDevilSword && !job::IsDAvengerJob(job)) {
     return false;
   }
-  if (IsBranchOrJr(job, Job::kMichael1, Job::kMichael0) && armed &&
-      type != kOhSword && type != kOhAxe && type != kOhMace &&
-      type != kDagger) {
+  if (job::IsMichaelJob(job) && armed && type != kOhSword && type != kOhAxe &&
+      type != kOhMace && type != kDagger) {
     return false;
   }
-  if (type == kRod && !IsBranchOrJr(job, Job::kLuminous, Job::kLuminousJr)) {
+  if (type == kRod && !job::IsLuminousJob(job)) {
     return false;
   }
-  if (IsBranchOrJr(job, Job::kKaiser1, Job::kKaiserJr) && armed &&
-      type != kThSword && !IsSecondaryInRange(item_id, 2500, 2600)) {
+  if (job::IsKaiserJob(job) && armed && type != kThSword &&
+      !IsSecondaryInRange(item_id, 2500, 2600)) {
     return false;
   }
-  const bool angelic = IsBranchOrJr(job, Job::kABurster1, Job::kABursterJr);
+  const bool angelic = job::IsAngelicBursterJob(job);
   if ((type == kSoulShooter && !angelic) ||
       (angelic && armed && type != kSoulShooter &&
        !IsSecondaryInRange(item_id, 2600, 2700))) {
     return false;
   }
-  if ((type == kChainSword && !IsResHybridJob(job)) ||
-      (IsResHybridJob(job) && armed && type != kChainSword &&
+  if ((type == kChainSword && !job::IsXenonJob(job)) ||
+      (job::IsXenonJob(job) && armed && type != kChainSword &&
        type != kMagicArrowAndCarte)) {
     return false;
   }
@@ -552,7 +485,7 @@ bool IsAbleToEquipSpecialJob(const int32_t job, const int32_t item_id) {
       !job::IsZeroJob(job)) {
     return false;
   }
-  if (IsJettJob(job) && armed && type != kGun &&
+  if (job::IsJettJob(job) && armed && type != kGun &&
       !IsSecondaryInRange(item_id, 2820, 2830)) {
     return false;
   }
@@ -810,8 +743,8 @@ bool IsAbleToEquip(const wz::EquipItem& item, const item::ItemSlotEquip& equip,
   if (item.req_spec_job != 0 && check.job / 100 != item.req_spec_job) {
     return false;
   }
-  const int32_t job_category = GetJobCategory(check.job);
-  if (IsResHybridJob(check.job) || IsDavengerJob(check.job)) {
+  const int32_t job_category = job::GetJobCategory(check.job);
+  if (job::IsXenonJob(check.job) || job::IsDAvengerJob(check.job)) {
     if (job_category == kGmCategory || job_category == kSuperGmCategory) {
       return true;
     }
@@ -830,13 +763,13 @@ bool IsAbleToEquip(const wz::EquipItem& item, const item::ItemSlotEquip& equip,
       !item.cash) {
     return false;
   }
-  return !IsKannaJob(check.job) || item.req_job2 != kKannaReqJob2 ||
+  return !job::IsKannaJob(check.job) || item.req_job2 != kKannaReqJob2 ||
          check.position == kKannaEquipPosition;
 }
 
 bool ChecksEquipStats(const int32_t job) {
-  const int32_t category = GetJobCategory(job);
-  return !IsResHybridJob(job) && !IsDavengerJob(job) &&
+  const int32_t category = job::GetJobCategory(job);
+  return !job::IsXenonJob(job) && !job::IsDAvengerJob(job) &&
          category != kGmCategory && category != kSuperGmCategory;
 }
 

@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <utility>
 
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
@@ -70,15 +71,15 @@ struct Quiver {
   QuiverMode mode = QuiverMode::kBlood;
 
   [[nodiscard]] int32_t& at(const QuiverMode of) {
-    return arrows[static_cast<size_t>(of) - 1];
+    return arrows[static_cast<size_t>(std::to_underlying(of)) - 1];
   }
   [[nodiscard]] int32_t at(const QuiverMode of) const {
-    return arrows[static_cast<size_t>(of) - 1];
+    return arrows[static_cast<size_t>(std::to_underlying(of)) - 1];
   }
 };
 
 [[nodiscard]] QuiverMode NextQuiverMode(const QuiverMode mode) {
-  return static_cast<QuiverMode>(static_cast<int32_t>(mode) % kQuiverModeCount +
+  return static_cast<QuiverMode>((std::to_underlying(mode) % kQuiverModeCount) +
                                  1);
 }
 
@@ -125,7 +126,7 @@ void SetQuiver(user::User& user, const wz::SkillEntry& cartridge,
       MakeSkillTemporaryStat(CharacterTemporaryStat::kQuiverCatridge,
                              PackQuiver(quiver), cartridge, level, now);
   HoldUntilToggledOff(entry, now);
-  entry.extra[kQuiverModeExtra] = static_cast<int32_t>(quiver.mode);
+  entry.extra[kQuiverModeExtra] = std::to_underlying(quiver.mode);
   entry.caster_only = true;
   user.SetTemporaryStat(std::span(&entry, 1));
 }
@@ -208,11 +209,8 @@ void ApplyQuiverArrow(user::User& user, const QuiverMode mode,
       if (!RollSkillProp(*field, data.w())) {
         return;
       }
-      int64_t damage = 0;
-      for (const combat::AttackTargetResult& target : result.target_list()) {
-        damage += std::max<int64_t>(0, target.damage);
-      }
-      const int64_t heal = damage * data.x() / util::kPercent32;
+      const int64_t heal =
+          SumAttackDamage(result) * data.x() / util::kPercent32;
       if (heal > 0) {
         user.IncHp(util::ClampToInt32(heal));
       }
@@ -259,12 +257,7 @@ LONEMS_SKILL_HANDLER(SkillId::kHunterSoulArrowBow) {
 }
 
 LONEMS_ATTACK_HANDLER(SkillId::kHunterArrowBomb) {
-  const mob::MobTemporaryStatEntry stun{
-      .stat = mob::MobStatFlag::kStun,
-      .value = kSkillMobStatusActive,
-      .reason = request.skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(skill.time())};
-  SetHitMobStatus(user, result, std::span(&stun, 1), skill.prop(), false);
+  StunHitMobs(user, result, request.skill_id, skill.prop(), skill.time());
 }
 
 // Each key press moves to the next mode with arrows. Enchanted Quiver locks it

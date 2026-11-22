@@ -23,6 +23,8 @@
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
+#include "util/find.h"
+#include "util/fixed_vector.h"
 #include "util/log.h"
 #include "util/rng.h"
 #include "wz/field_info.h"
@@ -50,67 +52,32 @@ constexpr int64_t kVonLeonMaxTemplateId = std::numeric_limits<int32_t>::max();
 constexpr int64_t kVonLeonMinCoordinate = std::numeric_limits<int16_t>::min();
 constexpr int64_t kVonLeonMaxCoordinate = std::numeric_limits<int16_t>::max();
 
-struct VonLeonParamSpec {
-  std::string_view key;
-  int64_t fallback = 0;
-  int64_t low = 0;
-  int64_t high = 0;
-  bool required = false;
-};
-
-constexpr VonLeonParamSpec kVonLeonStatueParam{.key = "statue",
-                                               .fallback = 0,
-                                               .low = 1,
-                                               .high = kVonLeonMaxTemplateId,
-                                               .required = true};
-constexpr VonLeonParamSpec kVonLeonStartNpcParam{.key = "startNpc",
-                                                 .fallback = 2161000,
-                                                 .low = 1,
-                                                 .high = kVonLeonMaxTemplateId};
-constexpr VonLeonParamSpec kVonLeonBossXParam{.key = "bossX",
-                                              .fallback = 6,
-                                              .low = kVonLeonMinCoordinate,
-                                              .high = kVonLeonMaxCoordinate};
-constexpr VonLeonParamSpec kVonLeonBossYParam{.key = "bossY",
-                                              .fallback = -183,
-                                              .low = kVonLeonMinCoordinate,
-                                              .high = kVonLeonMaxCoordinate};
-constexpr VonLeonParamSpec kVonLeonPrisonBoxParam{
-    .key = "prisonBox",
-    .fallback = 2112018,
-    .low = 1,
-    .high = kVonLeonMaxTemplateId};
-constexpr VonLeonParamSpec kVonLeonConsumeTemplateParam{
-    .key = "consumeTemplate",
-    .fallback = 0,
-    .low = 0,
-    .high = kVonLeonMaxTemplateId};
-constexpr VonLeonParamSpec kVonLeonConsumeEveryParam{
-    .key = "consumeEvery", .fallback = 0, .low = 0, .high = kVonLeonMaxParamMs};
-constexpr VonLeonParamSpec kVonLeonConsumeDelayParam{
-    .key = "consumeDelay", .fallback = 0, .low = 0, .high = kVonLeonMaxParamMs};
-constexpr VonLeonParamSpec kVonLeonFocusWindowParam{.key = "focusWindow",
-                                                    .fallback = 15'000,
-                                                    .low = 1,
-                                                    .high = kVonLeonMaxParamMs};
-constexpr VonLeonParamSpec kVonLeonFocusEveryParam{.key = "focusEvery",
-                                                   .fallback = 5'000,
-                                                   .low = 1,
-                                                   .high = kVonLeonMaxParamMs};
-constexpr VonLeonParamSpec kVonLeonTeleportMinDistanceParam{
-    .key = "teleportMinDistance",
-    .fallback = 400,
-    .low = 0,
-    .high = kVonLeonMaxDistance};
-constexpr VonLeonParamSpec kVonLeonEdgeDistanceParam{
-    .key = "edgeDistance",
-    .fallback = 300,
-    .low = 0,
-    .high = kVonLeonMaxDistance};
-constexpr VonLeonParamSpec kVonLeonFsmTickParam{.key = "fsmTickMs",
-                                                .fallback = 1'000,
-                                                .low = kVonLeonMinFsmTickMs,
-                                                .high = kVonLeonMaxFsmTickMs};
+constexpr EncounterParamSpec kVonLeonStatueParam =
+    RequiredParam("statue", 1, kVonLeonMaxTemplateId);
+constexpr EncounterParamSpec kVonLeonStartNpcParam =
+    OptionalParam("startNpc", 1, kVonLeonMaxTemplateId, 2161000);
+constexpr EncounterParamSpec kVonLeonBossXParam =
+    OptionalParam("bossX", kVonLeonMinCoordinate, kVonLeonMaxCoordinate, 6);
+constexpr EncounterParamSpec kVonLeonBossYParam =
+    OptionalParam("bossY", kVonLeonMinCoordinate, kVonLeonMaxCoordinate, -183);
+constexpr EncounterParamSpec kVonLeonPrisonBoxParam =
+    OptionalParam("prisonBox", 1, kVonLeonMaxTemplateId, 2112018);
+constexpr EncounterParamSpec kVonLeonConsumeTemplateParam =
+    OptionalParam("consumeTemplate", 0, kVonLeonMaxTemplateId, 0);
+constexpr EncounterParamSpec kVonLeonConsumeEveryParam =
+    OptionalParam("consumeEvery", 0, kVonLeonMaxParamMs, 0);
+constexpr EncounterParamSpec kVonLeonConsumeDelayParam =
+    OptionalParam("consumeDelay", 0, kVonLeonMaxParamMs, 0);
+constexpr EncounterParamSpec kVonLeonFocusWindowParam =
+    OptionalParam("focusWindow", 1, kVonLeonMaxParamMs, 15'000);
+constexpr EncounterParamSpec kVonLeonFocusEveryParam =
+    OptionalParam("focusEvery", 1, kVonLeonMaxParamMs, 5'000);
+constexpr EncounterParamSpec kVonLeonTeleportMinDistanceParam =
+    OptionalParam("teleportMinDistance", 0, kVonLeonMaxDistance, 400);
+constexpr EncounterParamSpec kVonLeonEdgeDistanceParam =
+    OptionalParam("edgeDistance", 0, kVonLeonMaxDistance, 300);
+constexpr EncounterParamSpec kVonLeonFsmTickParam = OptionalParam(
+    "fsmTickMs", kVonLeonMinFsmTickMs, kVonLeonMaxFsmTickMs, 1'000);
 
 struct VonLeonKeyBox {
   uint32_t character_id = 0;
@@ -170,8 +137,9 @@ class VonLeonEncounter final : public Encounter {
         "statue {} wakes Von Leon {} at ({}, {}), {} FSM slots, {} add "
         "templates, golem {} eaten every {} ms, start NPC {} waits",
         context.instance_id(), room_, prison_, prison_box_, roof_, statue_,
-        boss_template_, boss_x_, boss_y_, driver_.slots().size(), add_count_,
-        consume_templates_[0], consume_every_.count(), start_npc_);
+        boss_template_, boss_x_, boss_y_, driver_.slots().size(),
+        add_templates_.size(), consume_templates_[0], consume_every_.count(),
+        start_npc_);
   }
 
   void OnSignal(EncounterContext& context,
@@ -194,7 +162,7 @@ class VonLeonEncounter final : public Encounter {
       return;
     }
     const FieldClock::time_point now = context.now();
-    if (std::ranges::contains(consume_templates(), mob.template_id())) {
+    if (consume_templates_.Contains(mob.template_id())) {
       newest_golem_at_ = now;
       return;
     }
@@ -228,13 +196,13 @@ class VonLeonEncounter final : public Encounter {
     }
     util::LogInfo("[Instance {}] von_leon: Von Leon {} fell to {}, cleared",
                   context.instance_id(), boss_template_, event.last_hitter);
-    std::array<EncounterLeftover, kVonLeonMaxAddTemplates> leftovers{};
-    for (size_t index = 0; index < add_count_; ++index) {
-      leftovers[index] = EncounterLeftover{.field_id = room_,
-                                           .template_id = add_templates_[index],
-                                           .leave = mob::MobLeaveType::kDie};
+    util::FixedVector<EncounterLeftover, kVonLeonMaxAddTemplates> leftovers;
+    for (const int32_t add : add_templates_) {
+      leftovers.TryPush(EncounterLeftover{.field_id = room_,
+                                          .template_id = add,
+                                          .leave = mob::MobLeaveType::kDie});
     }
-    Clear(context, std::span(leftovers).first(add_count_), {});
+    Clear(context, leftovers.span(), {});
     context.FieldNotice(
         room_, EncounterTextNotice{.text = constants::kVonLeonClearText});
     ReturnOutsideUsers(context);
@@ -337,14 +305,6 @@ class VonLeonEncounter final : public Encounter {
   }
 
  private:
-  [[nodiscard]] std::span<const int32_t> consume_templates() const {
-    return std::span(consume_templates_).first(consume_count_);
-  }
-
-  [[nodiscard]] std::span<const int32_t> add_templates() const {
-    return std::span(add_templates_).first(add_count_);
-  }
-
   [[nodiscard]] bool IsBoss(const mob::Mob& mob) const {
     return boss_mob_id_ != 0 ? mob.object_id() == boss_mob_id_
                              : mob.template_id() == boss_template_;
@@ -514,7 +474,7 @@ class VonLeonEncounter final : public Encounter {
     const mob::MobRect rect = mob::MakeMobSkillRect(*consume_level_, boss.x,
                                                     boss.y, boss.facing_left);
     size_t in_range = 0;
-    for (const int32_t golem : consume_templates()) {
+    for (const int32_t golem : consume_templates_) {
       std::array<ObjectId, kVonLeonMaxGolemScan> found{};
       const size_t count = context.FindMobs(room_, golem, found);
       for (const ObjectId mob_id : std::span(found).first(count)) {
@@ -579,9 +539,8 @@ class VonLeonEncounter final : public Encounter {
   }
 
   [[nodiscard]] VonLeonKeyBox* FindKeyBox(const uint32_t character_id) {
-    const auto found = std::ranges::find(key_boxes_, character_id,
-                                         &VonLeonKeyBox::character_id);
-    return found != key_boxes_.end() ? &*found : nullptr;
+    return util::FindPtr(key_boxes_, character_id,
+                         &VonLeonKeyBox::character_id);
   }
 
   void DropKeyBox(const uint32_t character_id) {
@@ -599,13 +558,13 @@ class VonLeonEncounter final : public Encounter {
   }
 
   void TrackOutsideUser(const uint32_t character_id, const int32_t field_id) {
-    auto found = std::ranges::find(outside_, character_id,
-                                   &VonLeonOutsideUser::character_id);
-    if (found == outside_.end()) {
-      found = std::ranges::find(outside_, uint32_t{0},
-                                &VonLeonOutsideUser::character_id);
+    VonLeonOutsideUser* found = util::FindPtr(
+        outside_, character_id, &VonLeonOutsideUser::character_id);
+    if (found == nullptr) {
+      found = util::FindPtr(outside_, uint32_t{0},
+                            &VonLeonOutsideUser::character_id);
     }
-    if (found != outside_.end()) {
+    if (found != nullptr) {
       *found = VonLeonOutsideUser{.character_id = character_id,
                                   .field_id = field_id};
     }
@@ -633,24 +592,6 @@ class VonLeonEncounter final : public Encounter {
     return ReadParams(context) && PrepareRooms(context) &&
            PrepareFsm(context) && PrepareAdds(context) &&
            PrepareConsume(context);
-  }
-
-  [[nodiscard]] bool ReadParam(EncounterContext& context,
-                               const VonLeonParamSpec& spec, int64_t& out) {
-    const std::optional<int64_t> value = context.Param(spec.key);
-    if (!value && spec.required) {
-      FailStart(context, std::format("the event lacks the {} param", spec.key));
-      return false;
-    }
-    const int64_t read = value.value_or(spec.fallback);
-    if (read < spec.low || read > spec.high) {
-      FailStart(context,
-                std::format("the event's {} param is {}, it must be {} to {}",
-                            spec.key, read, spec.low, spec.high));
-      return false;
-    }
-    out = read;
-    return true;
   }
 
   [[nodiscard]] bool ReadParams(EncounterContext& context) {
@@ -831,17 +772,16 @@ class VonLeonEncounter final : public Encounter {
         continue;
       }
       for (const int32_t summon : level->summons) {
-        if (std::ranges::contains(add_templates(), summon)) {
+        if (add_templates_.Contains(summon)) {
           continue;
         }
-        if (add_count_ == kVonLeonMaxAddTemplates) {
+        if (add_templates_.TryPush(summon) == nullptr) {
           FailStart(context,
                     std::format("Von Leon {} summons over {} add "
                                 "templates",
                                 boss_template_, kVonLeonMaxAddTemplates));
           return false;
         }
-        add_templates_[add_count_++] = summon;
       }
     }
     return true;
@@ -857,22 +797,21 @@ class VonLeonEncounter final : public Encounter {
                               consume_template_param_));
         return false;
       }
-      consume_templates_[consume_count_++] = consume_template_param_;
+      consume_templates_.TryPush(consume_template_param_);
     } else {
       for (const int32_t listed : consume_level_->summons) {
-        if (std::ranges::contains(consume_templates(), listed)) {
+        if (consume_templates_.Contains(listed)) {
           continue;
         }
-        if (consume_count_ == kVonLeonMaxConsumeTemplates) {
+        if (consume_templates_.TryPush(listed) == nullptr) {
           FailStart(context, std::format("MobSkill {}/{} lists over {} mobs",
                                          consume_.skill, consume_.level,
                                          kVonLeonMaxConsumeTemplates));
           return false;
         }
-        consume_templates_[consume_count_++] = listed;
       }
     }
-    if (consume_count_ == 0) {
+    if (consume_templates_.empty()) {
       FailStart(context, std::format("MobSkill {}/{} lists no mob to consume",
                                      consume_.skill, consume_.level));
       return false;
@@ -906,7 +845,7 @@ class VonLeonEncounter final : public Encounter {
       }
       const bool brings_golem =
           std::ranges::any_of(level->summons, [this](const int32_t summon) {
-            return std::ranges::contains(consume_templates(), summon);
+            return consume_templates_.Contains(summon);
           });
       if (brings_golem) {
         return std::chrono::seconds(level->GetInterval());
@@ -941,10 +880,8 @@ class VonLeonEncounter final : public Encounter {
   FsmSkillSlot teleport_from_edge_;
   FsmSkillSlot consume_;
   const wz::MobSkillLevelData* consume_level_ = nullptr;
-  std::array<int32_t, kVonLeonMaxAddTemplates> add_templates_{};
-  size_t add_count_ = 0;
-  std::array<int32_t, kVonLeonMaxConsumeTemplates> consume_templates_{};
-  size_t consume_count_ = 0;
+  util::FixedVector<int32_t, kVonLeonMaxAddTemplates> add_templates_;
+  util::FixedVector<int32_t, kVonLeonMaxConsumeTemplates> consume_templates_;
   DamageLedger ledger_;
   ObjectId boss_mob_id_ = 0;
   uint32_t focus_ = 0;

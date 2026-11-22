@@ -77,12 +77,8 @@ LONEMS_SKILL_HANDLER(SkillId::kAran4HeroicMemories) {
 }
 
 // ConCombo 0x14BB503 and CheckConsumeForActiveSkill 0x14C215B test n above 0
-LONEMS_SKILL_HANDLER(SkillId::kAran4UnlimitedCombo) {
-  const stat::TemporaryStatEntry unlimited = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kComboUnlimited, skill.GetLevelData(level).x(),
-      skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&unlimited, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kAran4UnlimitedCombo,
+                  {CharacterTemporaryStat::kComboUnlimited, wz::SkillField::kX})
 
 // SetUnlimitedCombo 0x14BB570 leaves hints only ClearCombo hides
 LONEMS_SKILL_EVENT(SkillId::kAran4UnlimitedCombo,
@@ -98,12 +94,9 @@ LONEMS_SKILL_EVENT(SkillId::kAran4UnlimitedCombo,
 
 // Its text: freezes normal monsters, then doubles the cost for y ms, x times
 LONEMS_ATTACK_HANDLER(SkillId::kAran4ComboTempest) {
-  const mob::MobTemporaryStatEntry freeze{
-      .stat = mob::MobStatFlag::kFreeze,
-      .value = kSkillMobStatusActive,
-      .reason = request.skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(skill.time())};
-  SetHitMobStatus(user, result, std::span(&freeze, 1), kSkillPropAlways, false);
+  SetHitMobStat(user, result, mob::MobStatFlag::kFreeze, kSkillMobStatusActive,
+                request.skill_id, std::chrono::seconds(skill.time()),
+                kSkillPropAlways, false);
   const stat::LearnedSkill tempest = user.GetLearnedSkill(request.skill_id);
   if (!tempest.learned()) {
     return;

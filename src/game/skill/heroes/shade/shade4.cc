@@ -89,12 +89,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kHidden4BombPunch4thHit) {
   if (skill.time() <= 0) {
     return;
   }
-  const mob::MobTemporaryStatEntry stun{
-      .stat = mob::MobStatFlag::kStun,
-      .value = kSkillMobStatusActive,
-      .reason = request.skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(skill.time())};
-  SetHitMobStatus(user, result, std::span(&stun, 1), skill.prop(), false);
+  StunHitMobs(user, result, request.skill_id, skill.prop(), skill.time());
 }
 
 // Its text: dot% of the hit every dotInterval s for dotTime s
@@ -134,12 +129,8 @@ LONEMS_SKILL_EVENT(SkillId::kHidden4DeathMark, SkillEvent::kMobBurnTick) {
 }
 
 // UpdateRepeatSkillEffect 0x1461923 shows SpiritGuard n of r 25121209
-LONEMS_SKILL_HANDLER(SkillId::kHidden4SpiritWard) {
-  const stat::TemporaryStatEntry ward = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kSpiritGuard, skill.GetLevelData(level).x(),
-      skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&ward, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kHidden4SpiritWard,
+                  {CharacterTemporaryStat::kSpiritGuard, wz::SkillField::kX})
 
 // SetDamaged 0x150A9F0 reads no SpiritGuard, so the server spends n
 LONEMS_SKILL_EVENT(SkillId::kHidden4SpiritWard, SkillEvent::kHit) {
@@ -202,24 +193,14 @@ LONEMS_SKILL_EVENT(SkillId::kHidden4SpiritIncarnation,
   }
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kHidden4SpiritBondMax) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieDamR,
-                             data.indie_dam_r(), skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndiePAD,
-                             data.indie_pad(), skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieBDR,
-                             data.indie_bdr(), skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieIgnoreMobpdpR,
-                             data.indie_ignore_mobpdp_r(), skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieBooster,
-                             data.indie_booster(), skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(
+    SkillId::kHidden4SpiritBondMax,
+    {CharacterTemporaryStat::kIndieDamR, wz::SkillField::kIndieDamR},
+    {CharacterTemporaryStat::kIndiePAD, wz::SkillField::kIndiePad},
+    {CharacterTemporaryStat::kIndieBDR, wz::SkillField::kIndieBdr},
+    {CharacterTemporaryStat::kIndieIgnoreMobpdpR,
+     wz::SkillField::kIndieIgnoreMobpdpR},
+    {CharacterTemporaryStat::kIndieBooster, wz::SkillField::kIndieBooster})
 
 LONEMS_SKILL_HANDLER(SkillId::kHidden4MapleWarrior) {
   ApplyMapleWarrior(user, skill, level);

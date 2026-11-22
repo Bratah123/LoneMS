@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
@@ -59,10 +60,10 @@ bool TriggerShadowMeld(user::User& user, const wz::SkillEntry& skill,
   }
   std::ignore =
       user.SetSkillValue(skill.skill_id(), kShadowMeldTriggerValue, now_millis);
-  const stat::TemporaryStatEntry meld = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kIndiePAD, skill.GetLevelData(level).indie_pad(),
-      skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&meld, 1));
+  static constexpr std::array<SkillStat, 1> kRows = {{
+      {CharacterTemporaryStat::kIndiePAD, wz::SkillField::kIndiePad},
+  }};
+  SetSkillStats(user, skill, level, kRows);
   return true;
 }
 
@@ -93,11 +94,7 @@ LONEMS_SKILL_EVENT(SkillId::kDual4LifeDrain, SkillEvent::kAttackResolved) {
       attack.result == nullptr) {
     return;
   }
-  int64_t dealt = 0;
-  for (const combat::AttackTargetResult& target :
-       attack.result->target_list()) {
-    dealt += std::max<int64_t>(target.damage, 0);
-  }
+  const int64_t dealt = SumAttackDamage(*attack.result);
   const wz::SkillLevelData data = skill.GetLevelData(level);
   if (dealt <= 0 || !RollSkillProp(*field, data.prop())) {
     return;
@@ -203,12 +200,7 @@ LONEMS_ATTACK_GATE(SkillId::kDual4ChainsOfHell) {
 
 // Its text: stuns the pulled mob on prop for time. Not bosses
 LONEMS_ATTACK_HANDLER(SkillId::kDual4ChainsOfHell) {
-  const mob::MobTemporaryStatEntry stun{
-      .stat = mob::MobStatFlag::kStun,
-      .value = kSkillMobStatusActive,
-      .reason = request.skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(skill.time())};
-  SetHitMobStatus(user, result, std::span(&stun, 1), skill.prop(), false);
+  StunHitMobs(user, result, request.skill_id, skill.prop(), skill.time());
 }
 
 }  // namespace lonems::game::skill

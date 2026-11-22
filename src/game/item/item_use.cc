@@ -18,6 +18,7 @@
 #include "game/character/character_stat.h"
 #include "game/item/item.h"
 #include "game/stat/character_temporary_stat.h"
+#include "util/find.h"
 #include "util/log.h"
 #include "util/numeric.h"
 #include "util/rng.h"
@@ -156,9 +157,7 @@ std::string_view SpecStringName(const wz::ItemSpecString key) {
 }
 
 const ItemBuffKey* FindItemBuffKey(const ItemSpecInt key) {
-  const auto* const found =
-      std::ranges::find(kItemBuffKeys, key, &ItemBuffKey::key);
-  return found != kItemBuffKeys.end() ? &*found : nullptr;
+  return util::FindPtr(kItemBuffKeys, key, &ItemBuffKey::key);
 }
 
 // CalcBuffDefenseAttr 0x14884F0 compares the letter with I, F, L and S

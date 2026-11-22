@@ -13,6 +13,7 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat_layout.h"
 #include "net/packet.h"
+#include "util/find.h"
 #include "util/log.h"
 #include "util/numeric.h"
 
@@ -38,8 +39,6 @@ constexpr uint8_t kRelativeTimePast = 1;
 constexpr uint8_t kPoseTypeReset = 0;
 // OnTemporaryStatReset u8 for 417: 0 runs ResetRidingVehicleIDAndHUE
 constexpr uint8_t kRideVehicleDismount = 0;
-// DurationRate::percent is out of 100
-constexpr int64_t kPercentBase = 100;
 
 consteval std::array<bool, kCharacterTemporaryStatCount> MakeSupported() {
   std::array<bool, kCharacterTemporaryStatCount> supported{};
@@ -561,11 +560,9 @@ CharacterTemporaryStatFlag WatchedTemporaryStatFlag(
 const TemporaryStatBefore* TemporaryStatChanges::Find(
     const CharacterTemporaryStat stat) const {
   const std::span<const TemporaryStatBefore> held = list();
-  const auto found =
-      std::ranges::find_if(held, [stat](const TemporaryStatBefore& before) {
-        return before.entry.stat == stat;
-      });
-  return found == held.end() ? nullptr : &*found;
+  return util::FindPtrIf(held, [stat](const TemporaryStatBefore& before) {
+    return before.entry.stat == stat;
+  });
 }
 
 CharacterTemporaryStatFlag TemporaryStatChanges::flag() const {
@@ -672,10 +669,10 @@ CharacterTemporaryStatFlag TemporaryStats::Set(
     }
     if (rate.percent != 0 && held->reason == rate.reason &&
         held->duration_ms > 0) {
-      held->duration_ms = util::ClampToInt32(
-          std::max<int64_t>(int64_t{held->duration_ms} *
-                                (kPercentBase + rate.percent) / kPercentBase,
-                            1));
+      held->duration_ms = util::ClampToInt32(std::max<int64_t>(
+          int64_t{held->duration_ms} * (util::kPercent + rate.percent) /
+              util::kPercent,
+          1));
       held->expire = held->start + std::chrono::milliseconds(held->duration_ms);
     }
     IncludeExpiry(*held);
@@ -907,9 +904,7 @@ TemporaryStats TemporaryStats::WithEndedSince(
 
 const TemporaryStatEntry* TemporaryStats::Get(
     const CharacterTemporaryStat stat) const {
-  const auto found =
-      std::ranges::find(entries_, stat, &TemporaryStatEntry::stat);
-  return found != entries_.end() ? &*found : nullptr;
+  return util::FindPtr(entries_, stat, &TemporaryStatEntry::stat);
 }
 
 bool TemporaryStats::IsSet(const CharacterTemporaryStat stat) const {

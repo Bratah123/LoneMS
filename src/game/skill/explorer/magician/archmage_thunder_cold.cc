@@ -256,12 +256,7 @@ LONEMS_ATTACK_GATE(SkillId::kArchmageThunderColdChainLightning) {
 
 // Its text: each normal target is stunned for time s on a prop roll
 LONEMS_ATTACK_HANDLER(SkillId::kArchmageThunderColdChainLightning) {
-  const mob::MobTemporaryStatEntry stun{
-      .stat = mob::MobStatFlag::kStun,
-      .value = kSkillMobStatusActive,
-      .reason = request.skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(skill.time())};
-  SetHitMobStatus(user, result, std::span(&stun, 1), skill.prop(), false);
+  StunHitMobs(user, result, request.skill_id, skill.prop(), skill.time());
 }
 
 LONEMS_ATTACK_HANDLER(SkillId::kArchmageThunderColdBlizzard1007) {

@@ -184,11 +184,8 @@ void AddLarknessGauge(user::User& user, const int32_t skill_id,
       (util::kPercent32 + LearnedX(user, SkillId::kLuminous4DarknessMastery)) /
       util::kPercent32;
   if (skill_id == SkillIdValue(SkillId::kLuminous4Apocalypse)) {
-    const auto recharge = user.GetLearnedSkill(
-        SkillIdValue(SkillId::kLuminous4ApocalypseRecharge));
-    if (recharge.learned()) {
-      amount += recharge.data().gauge();
-    }
+    amount += LearnedValue(user, SkillId::kLuminous4ApocalypseRecharge,
+                           &wz::SkillLevelData::gauge);
   }
   if (amount <= 0) {
     return;
@@ -281,11 +278,8 @@ void EnterEquilibrium(user::User& user, const LarknessMode next,
                                       *learned.entry, learned.level, now);
   int32_t seconds = learned.data().time();
   if (!equalize) {
-    const auto mastery =
-        user.GetLearnedSkill(SkillIdValue(SkillId::kLuminous4DarknessMastery));
-    if (mastery.learned()) {
-      seconds += mastery.data().time();
-    }
+    seconds += LearnedValue(user, SkillId::kLuminous4DarknessMastery,
+                            &wz::SkillLevelData::time);
   }
   entry.duration_ms =
       util::ClampToInt32(int64_t{seconds} * util::kMillisPerSecond32);

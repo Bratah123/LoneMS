@@ -14,6 +14,7 @@
 #include "game/mob/mob_stat_flag.h"
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/explorer/warrior/spearman.h"
+#include "game/skill/explorer/warrior/warrior.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
@@ -44,25 +45,6 @@ constexpr size_t kLastChargeSkillValue = 0;
     return advanced;
   }
   return user.GetLearnedSkill(SkillIdValue(SkillId::kPageElementalCharge));
-}
-
-// dot percent of the target's mean line every dotInterval seconds
-[[nodiscard]] mob::BurnedInfo MakeChargeBurn(
-    const user::User& user, const wz::SkillLevelData& data,
-    const int32_t skill_id, const combat::AttackTargetResult& target,
-    const field::FieldClock::time_point now) {
-  const int32_t interval =
-      std::max(data.dot_interval(), 1) * util::kMillisPerSecond32;
-  const int32_t duration = data.dot_time() * util::kMillisPerSecond32;
-  const int64_t mean = target.damage / std::max(data.attack_count(), 1);
-  return mob::BurnedInfo{.character_id = user.character_id(),
-                         .skill_id = skill_id,
-                         .damage = util::ClampToInt32(std::max<int64_t>(
-                             mean * data.dot() / util::kPercent32, 1)),
-                         .interval = interval,
-                         .end = now + std::chrono::milliseconds(duration),
-                         .dot_animation = interval + duration,
-                         .dot_count = duration / interval};
 }
 
 void SetMobStatus(field::Field& field, const uint32_t mob_id,
@@ -152,7 +134,7 @@ void ApplyChargeStatuses(user::User& user, const combat::AttackRequest& request,
         if (rolled) {
           std::ignore = field->SetMobBurned(
               target.mob_id,
-              MakeChargeBurn(user, data, request.skill_id, target, now), now);
+              MakeDotBurn(user, data, request.skill_id, target, now), now);
         }
         break;
       case SkillId::kPageBlizzardCharge:
@@ -164,17 +146,17 @@ void ApplyChargeStatuses(user::User& user, const combat::AttackRequest& request,
       case SkillId::kKnightLightningCharge:
         if (rolled && !boss) {
           SetMobStatus(*field, target.mob_id, mob::MobStatFlag::kStun,
-                       kMobStatusActive, request.skill_id, time, now);
+                       kSkillMobStatusActive, request.skill_id, time, now);
         } else {
           std::ignore = field->SetMobBurned(
               target.mob_id,
-              MakeChargeBurn(user, data, request.skill_id, target, now), now);
+              MakeDotBurn(user, data, request.skill_id, target, now), now);
         }
         break;
       case SkillId::kPaladinDivineCharge:
         if (rolled && !boss) {
           SetMobStatus(*field, target.mob_id, mob::MobStatFlag::kSeal,
-                       kMobStatusActive, request.skill_id, time, now);
+                       kSkillMobStatusActive, request.skill_id, time, now);
         }
         break;
       default:
@@ -219,12 +201,8 @@ LONEMS_SKILL_EVENT(SkillId::kPageElementalCharge, SkillEvent::kAttackResolved) {
 }
 
 // Booster n is the attack speed change, a negative x is faster
-LONEMS_SKILL_HANDLER(SkillId::kPageWeaponBooster) {
-  const stat::TemporaryStatEntry booster = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kBooster, skill.GetLevelData(level).x(), skill,
-      level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&booster, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kPageWeaponBooster,
+                  {CharacterTemporaryStat::kBooster, wz::SkillField::kX})
 
 LONEMS_ATTACK_HANDLER(SkillId::kPageFlameCharge) {
   ApplyChargeStatuses(user, request, skill, result);

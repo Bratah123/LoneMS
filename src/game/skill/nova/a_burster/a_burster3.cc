@@ -184,28 +184,18 @@ LONEMS_ATTACK_HANDLER(SkillId::kABurster3HeavenlyCrash) {
   if (skill.time() <= 0) {
     return;
   }
-  const mob::MobTemporaryStatEntry lifting{
-      .stat = mob::MobStatFlag::kLifting,
-      .value = constants::kHeavenlyCrashLiftingActive,
-      .reason = request.skill_id,
-      .expire =
-          field::FieldClock::now() + std::chrono::milliseconds(skill.time())};
-  SetHitMobStatus(user, result, std::span(&lifting, 1), kSkillPropAlways, true);
+  SetHitMobStat(user, result, mob::MobStatFlag::kLifting,
+                constants::kHeavenlyCrashLiftingActive, request.skill_id,
+                std::chrono::milliseconds(skill.time()), kSkillPropAlways,
+                true);
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kABurster3DragonWhistle) {
-  const stat::TemporaryStatEntry entry = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kIndiePAD, skill.GetLevelData(level).indie_pad(),
-      skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&entry, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kABurster3DragonWhistle,
+                  {CharacterTemporaryStat::kIndiePAD,
+                   wz::SkillField::kIndiePad})
 
 // get_stance_skill_id 0xC715B0 gives 6511 / 6512 this stance skill
-LONEMS_SKILL_HANDLER(SkillId::kABurster3IronBlossom) {
-  const stat::TemporaryStatEntry entry = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kStance, skill.GetLevelData(level).prop(), skill,
-      level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&entry, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kABurster3IronBlossom,
+                  {CharacterTemporaryStat::kStance, wz::SkillField::kProp})
 
 }  // namespace lonems::game::skill

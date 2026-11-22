@@ -24,12 +24,7 @@ using stat::CharacterTemporaryStat;
 
 // Its text: a prop roll stuns a normal target for time s
 LONEMS_ATTACK_HANDLER(SkillId::kEvan5MagicFlare) {
-  const mob::MobTemporaryStatEntry stun{
-      .stat = mob::MobStatFlag::kStun,
-      .value = kSkillMobStatusActive,
-      .reason = request.skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(skill.time())};
-  SetHitMobStatus(user, result, std::span(&stun, 1), skill.prop(), false);
+  StunHitMobs(user, result, request.skill_id, skill.prop(), skill.time());
 }
 
 LONEMS_SKILL_HANDLER(SkillId::kEvan5MagicShield) {

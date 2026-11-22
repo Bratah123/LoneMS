@@ -16,6 +16,7 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/basic_stat.h"
 #include "net/packet.h"
+#include "util/find.h"
 #include "util/time.h"
 
 namespace lonems::world::guild {
@@ -53,11 +54,8 @@ constexpr SkillRange kGuildBattleRange{.first = SkillId::kGuildBossSlayers,
 
 template <typename Vector>
 auto FindById(Vector& members, const uint32_t character_id) {
-  const auto found = std::ranges::lower_bound(members, character_id, {},
-                                              &GuildMemberState::character_id);
-  return found != members.end() && found->character_id == character_id
-             ? &*found
-             : nullptr;
+  return util::FindSorted(members, character_id,
+                          &GuildMemberState::character_id);
 }
 
 void InsertSorted(std::vector<GuildMemberState>& members,
@@ -183,17 +181,11 @@ void Guild::RemoveRequest(const uint32_t character_id) {
 }
 
 GuildSkillEntry* Guild::FindSkill(const int32_t skill_id) {
-  const auto found = std::ranges::lower_bound(skills, skill_id, {},
-                                              &GuildSkillEntry::skill_id);
-  return found != skills.end() && found->skill_id == skill_id ? &*found
-                                                              : nullptr;
+  return util::FindSorted(skills, skill_id, &GuildSkillEntry::skill_id);
 }
 
 const GuildSkillEntry* Guild::FindSkill(const int32_t skill_id) const {
-  const auto found = std::ranges::lower_bound(skills, skill_id, {},
-                                              &GuildSkillEntry::skill_id);
-  return found != skills.end() && found->skill_id == skill_id ? &*found
-                                                              : nullptr;
+  return util::FindSorted(skills, skill_id, &GuildSkillEntry::skill_id);
 }
 
 void Guild::SetSkill(GuildSkillEntry skill) {

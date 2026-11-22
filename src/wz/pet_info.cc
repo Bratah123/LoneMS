@@ -2,17 +2,17 @@
 
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <optional>
 #include <stdexcept>
 #include <string_view>
-#include <system_error>
 #include <utility>
 #include <vector>
 
+#include "util/find.h"
+#include "util/numeric.h"
 #include "wz/game_data.h"
 #include "wz/item_info.h"
 #include "wz/wz_loader.h"
@@ -30,16 +30,6 @@ constexpr std::string_view kPetFolder = "Pet";
 constexpr std::array<std::string_view, 4> kPetNonActionNodes = {
     "info", "interact", "food", "slang"};
 
-std::optional<int32_t> ParseIndex(const std::string_view text) {
-  int32_t value = 0;
-  const auto [end, error] =
-      std::from_chars(text.data(), text.data() + text.size(), value);
-  if (error != std::errc{} || end != text.data() + text.size()) {
-    return std::nullopt;
-  }
-  return value;
-}
-
 uint16_t CountActions(const ItemTemplate& item) {
   uint16_t count = 0;
   for (const WzProperty node : item.property()) {
@@ -53,7 +43,7 @@ uint16_t CountActions(const ItemTemplate& item) {
 std::vector<PetInteraction> ReadInteractions(const ItemTemplate& item) {
   std::vector<PetInteraction> entries;
   for (const WzProperty entry : item.property()["interact"]) {
-    const std::optional<int32_t> index = ParseIndex(entry.name());
+    const std::optional<int32_t> index = util::ParseInt32(entry.name());
     if (!index || *index < 0) {
       continue;
     }
@@ -142,7 +132,7 @@ PetInfo PetInfo::Load(const ItemInfo& items) {
                    .pet_offset = static_cast<uint32_t>(info.food_pets_.size()),
                    .pet_count = 0};
       for (const WzProperty entry : item.spec()) {
-        if (ParseIndex(entry.name())) {
+        if (util::ParseInt32(entry.name())) {
           info.food_pets_.push_back(entry.GetInt(0));
           ++food.pet_count;
         }
@@ -166,11 +156,11 @@ PetInfo PetInfo::Load(const ItemInfo& items) {
 const PetInfo& PetInfo::Get() { return GameData::Get().pet_info(); }
 
 const PetTemplate* PetInfo::GetPet(const int32_t item_id) const {
-  return FindSorted(pets_, item_id, &PetTemplate::item_id);
+  return util::FindSorted(pets_, item_id, &PetTemplate::item_id);
 }
 
 const PetFood* PetInfo::GetFood(const int32_t item_id) const {
-  return FindSorted(foods_, item_id, &PetFood::item_id);
+  return util::FindSorted(foods_, item_id, &PetFood::item_id);
 }
 
 }  // namespace lonems::wz

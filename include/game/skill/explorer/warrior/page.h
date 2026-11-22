@@ -13,9 +13,6 @@ class User;
 
 namespace lonems::game::skill {
 
-// MobStat Stun and Seal n, which CMob only tests for nonzero
-inline constexpr int32_t kMobStatusActive = 1;
-
 // is_weapon_charge_skill 0xC696C0: Flame, Blizzard, Lightning, Divine
 [[nodiscard]] bool IsWeaponChargeSkill(int32_t skill_id);
 // mElementalCharge, 0 without the stat

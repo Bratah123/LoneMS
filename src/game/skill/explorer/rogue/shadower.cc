@@ -150,12 +150,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kShadowerAssassinate1016) {
 
 // Its text: stuns on prop for time, not bosses
 LONEMS_ATTACK_HANDLER(SkillId::kShadowerBoomerangStab) {
-  const mob::MobTemporaryStatEntry stun{
-      .stat = mob::MobStatFlag::kStun,
-      .value = kSkillMobStatusActive,
-      .reason = request.skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(skill.time())};
-  SetHitMobStatus(user, result, std::span(&stun, 1), skill.prop(), false);
+  StunHitMobs(user, result, request.skill_id, skill.prop(), skill.time());
 }
 
 LONEMS_ATTACK_HANDLER(SkillId::kShadowerSuddenRaid) {

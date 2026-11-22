@@ -10,6 +10,7 @@
 #include <string_view>
 #include <system_error>
 
+#include "util/find.h"
 #include "util/numeric.h"
 #include "wz/game_data.h"
 #include "wz/wz_package.h"
@@ -133,17 +134,12 @@ const EffectArtInfo& EffectArtInfo::Get() {
 
 const FallingCatcherArt* EffectArtInfo::GetFallingCatcher(
     const std::string_view effect) const {
-  const auto it =
-      std::ranges::find(falling_catchers_, effect, &FallingCatcherArt::effect);
-  return it == falling_catchers_.end() ? nullptr : &*it;
+  return util::FindPtr(falling_catchers_, effect, &FallingCatcherArt::effect);
 }
 
 const DebuffObjArt* EffectArtInfo::GetDebuffObjArt(
     const std::string_view effect) const {
-  const auto found =
-      std::ranges::lower_bound(debuff_objs_, effect, {}, &DebuffObjArt::effect);
-  return found != debuff_objs_.end() && found->effect == effect ? &*found
-                                                                : nullptr;
+  return util::FindSorted(debuff_objs_, effect, &DebuffObjArt::effect);
 }
 
 std::optional<EffectArtSize> EffectArtInfo::GetObtacleAtomSize(

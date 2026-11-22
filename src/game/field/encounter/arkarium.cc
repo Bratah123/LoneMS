@@ -19,6 +19,7 @@
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
 #include "net/packets/user/user_packet.h"
+#include "util/find.h"
 #include "util/log.h"
 #include "wz/field_info.h"
 #include "wz/mob_info.h"
@@ -61,78 +62,58 @@ constexpr std::array kArkariumClearedDiseases = {
     mob::MobSkillId::kLapidification, mob::MobSkillId::kDeathMark,
     mob::MobSkillId::kVenomSnake};
 
-struct ArkariumParamSpec {
-  std::string_view key;
-  int64_t fallback = 0;
-  int64_t low = 0;
-  int64_t high = 0;
-  bool required = false;
-};
-
-constexpr ArkariumParamSpec MakeArkariumTemplateParam(
+constexpr EncounterParamSpec MakeArkariumTemplateParam(
     const std::string_view key) {
-  return ArkariumParamSpec{.key = key,
-                           .fallback = 0,
-                           .low = 1,
-                           .high = kArkariumMaxTemplateId,
-                           .required = true};
+  return RequiredParam(key, 1, kArkariumMaxTemplateId);
 }
 
-constexpr ArkariumParamSpec MakeArkariumCoordinateParam(
+constexpr EncounterParamSpec MakeArkariumCoordinateParam(
     const std::string_view key, const int64_t fallback) {
-  return ArkariumParamSpec{.key = key,
-                           .fallback = fallback,
-                           .low = kArkariumMinCoordinate,
-                           .high = kArkariumMaxCoordinate};
+  return OptionalParam(key, kArkariumMinCoordinate, kArkariumMaxCoordinate,
+                       fallback);
 }
 
-constexpr ArkariumParamSpec MakeArkariumWeatherParam(const std::string_view key,
-                                                     const int64_t fallback) {
-  return ArkariumParamSpec{.key = key,
-                           .fallback = fallback,
-                           .low = 1,
-                           .high = kArkariumMaxTemplateId};
+constexpr EncounterParamSpec MakeArkariumWeatherParam(
+    const std::string_view key, const int64_t fallback) {
+  return OptionalParam(key, 1, kArkariumMaxTemplateId, fallback);
 }
 
-constexpr ArkariumParamSpec kArkariumStandInParam =
+constexpr EncounterParamSpec kArkariumStandInParam =
     MakeArkariumTemplateParam("standIn");
-constexpr ArkariumParamSpec kArkariumBossParam =
+constexpr EncounterParamSpec kArkariumBossParam =
     MakeArkariumTemplateParam("boss");
-constexpr ArkariumParamSpec kArkariumClearDummyParam =
+constexpr EncounterParamSpec kArkariumClearDummyParam =
     MakeArkariumTemplateParam("clearDummy");
-constexpr ArkariumParamSpec kArkariumCloneParam =
+constexpr EncounterParamSpec kArkariumCloneParam =
     MakeArkariumTemplateParam("clone");
-constexpr ArkariumParamSpec kArkariumSummonNpcParam =
+constexpr EncounterParamSpec kArkariumSummonNpcParam =
     MakeArkariumTemplateParam("summonNpc");
-constexpr ArkariumParamSpec kArkariumRhinneParam =
+constexpr EncounterParamSpec kArkariumRhinneParam =
     MakeArkariumTemplateParam("rhinne");
-constexpr ArkariumParamSpec kArkariumAltarParam =
+constexpr EncounterParamSpec kArkariumAltarParam =
     MakeArkariumTemplateParam("altar");
-constexpr ArkariumParamSpec kArkariumBackInTimeParam =
+constexpr EncounterParamSpec kArkariumBackInTimeParam =
     MakeArkariumTemplateParam("backInTime");
-constexpr ArkariumParamSpec kArkariumPrisonBaseParam =
+constexpr EncounterParamSpec kArkariumPrisonBaseParam =
     MakeArkariumTemplateParam("prisonBase");
-constexpr ArkariumParamSpec kArkariumPrisonCountParam{
-    .key = "prisonCount",
-    .fallback = 0,
-    .low = 1,
-    .high = static_cast<int64_t>(constants::kMaxArkariumPrisonCopies),
-    .required = true};
-constexpr ArkariumParamSpec kArkariumNpcXParam =
+constexpr EncounterParamSpec kArkariumPrisonCountParam =
+    RequiredParam("prisonCount", 1,
+                  static_cast<int64_t>(constants::kMaxArkariumPrisonCopies));
+constexpr EncounterParamSpec kArkariumNpcXParam =
     MakeArkariumCoordinateParam("npcX", 320);
-constexpr ArkariumParamSpec kArkariumNpcYParam =
+constexpr EncounterParamSpec kArkariumNpcYParam =
     MakeArkariumCoordinateParam("npcY", -181);
-constexpr ArkariumParamSpec kArkariumCloneXParam =
+constexpr EncounterParamSpec kArkariumCloneXParam =
     MakeArkariumCoordinateParam("cloneX", 34);
-constexpr ArkariumParamSpec kArkariumCloneYParam =
+constexpr EncounterParamSpec kArkariumCloneYParam =
     MakeArkariumCoordinateParam("cloneY", 95);
-constexpr ArkariumParamSpec kArkariumEntryWeatherParam =
+constexpr EncounterParamSpec kArkariumEntryWeatherParam =
     MakeArkariumWeatherParam("entryWeather", 5120056);
-constexpr ArkariumParamSpec kArkariumBanishWeatherParam =
+constexpr EncounterParamSpec kArkariumBanishWeatherParam =
     MakeArkariumWeatherParam("banishWeather", 5120057);
-constexpr ArkariumParamSpec kArkariumLastWaveWeatherParam =
+constexpr EncounterParamSpec kArkariumLastWaveWeatherParam =
     MakeArkariumWeatherParam("lastWaveWeather", 5120057);
-constexpr ArkariumParamSpec kArkariumClearWeatherParam =
+constexpr EncounterParamSpec kArkariumClearWeatherParam =
     MakeArkariumWeatherParam("clearWeather", 5120026);
 
 struct ArkariumPrisonCopy {
@@ -513,13 +494,13 @@ class ArkariumEncounter final : public Encounter {
     if (character_id == 0) {
       return;
     }
-    auto found = std::ranges::find(users_, character_id,
-                                   &ArkariumUserSpot::character_id);
-    if (found == users_.end()) {
-      found = std::ranges::find(users_, uint32_t{0},
-                                &ArkariumUserSpot::character_id);
+    ArkariumUserSpot* found =
+        util::FindPtr(users_, character_id, &ArkariumUserSpot::character_id);
+    if (found == nullptr) {
+      found =
+          util::FindPtr(users_, uint32_t{0}, &ArkariumUserSpot::character_id);
     }
-    if (found != users_.end()) {
+    if (found != nullptr) {
       *found =
           ArkariumUserSpot{.character_id = character_id, .field_id = field_id};
     }
@@ -705,57 +686,27 @@ class ArkariumEncounter final : public Encounter {
            PreparePrisons(context) && PrepareWeather(context);
   }
 
-  [[nodiscard]] bool ReadParam(EncounterContext& context,
-                               const ArkariumParamSpec& spec, int64_t& out) {
-    const std::optional<int64_t> value = context.Param(spec.key);
-    if (!value && spec.required) {
-      FailStart(context, std::format("the event lacks the {} param", spec.key));
-      return false;
-    }
-    const int64_t read = value.value_or(spec.fallback);
-    if (read < spec.low || read > spec.high) {
-      FailStart(context,
-                std::format("the event's {} param is {}, it must be {} to {}",
-                            spec.key, read, spec.low, spec.high));
-      return false;
-    }
-    out = read;
-    return true;
-  }
-
-  [[nodiscard]] bool ReadInt32Param(EncounterContext& context,
-                                    const ArkariumParamSpec& spec,
-                                    int32_t& out) {
-    int64_t read = 0;
-    if (!ReadParam(context, spec, read)) {
-      return false;
-    }
-    out = static_cast<int32_t>(read);
-    return true;
-  }
-
   [[nodiscard]] bool ReadParams(EncounterContext& context) {
     int64_t prison_count = 0;
-    if (!ReadInt32Param(context, kArkariumStandInParam, stand_in_) ||
-        !ReadInt32Param(context, kArkariumBossParam, boss_template_) ||
-        !ReadInt32Param(context, kArkariumClearDummyParam, clear_dummy_) ||
-        !ReadInt32Param(context, kArkariumCloneParam, clone_) ||
-        !ReadInt32Param(context, kArkariumSummonNpcParam, summon_npc_) ||
-        !ReadInt32Param(context, kArkariumRhinneParam, rhinne_) ||
-        !ReadInt32Param(context, kArkariumAltarParam, altar_) ||
-        !ReadInt32Param(context, kArkariumBackInTimeParam, back_in_time_) ||
-        !ReadInt32Param(context, kArkariumPrisonBaseParam, prison_base_) ||
+    if (!ReadParam(context, kArkariumStandInParam, stand_in_) ||
+        !ReadParam(context, kArkariumBossParam, boss_template_) ||
+        !ReadParam(context, kArkariumClearDummyParam, clear_dummy_) ||
+        !ReadParam(context, kArkariumCloneParam, clone_) ||
+        !ReadParam(context, kArkariumSummonNpcParam, summon_npc_) ||
+        !ReadParam(context, kArkariumRhinneParam, rhinne_) ||
+        !ReadParam(context, kArkariumAltarParam, altar_) ||
+        !ReadParam(context, kArkariumBackInTimeParam, back_in_time_) ||
+        !ReadParam(context, kArkariumPrisonBaseParam, prison_base_) ||
         !ReadParam(context, kArkariumPrisonCountParam, prison_count) ||
-        !ReadInt32Param(context, kArkariumNpcXParam, npc_x_) ||
-        !ReadInt32Param(context, kArkariumNpcYParam, npc_y_) ||
-        !ReadInt32Param(context, kArkariumCloneXParam, clone_x_) ||
-        !ReadInt32Param(context, kArkariumCloneYParam, clone_y_) ||
-        !ReadInt32Param(context, kArkariumEntryWeatherParam, entry_weather_) ||
-        !ReadInt32Param(context, kArkariumBanishWeatherParam,
-                        banish_weather_) ||
-        !ReadInt32Param(context, kArkariumLastWaveWeatherParam,
-                        last_wave_weather_) ||
-        !ReadInt32Param(context, kArkariumClearWeatherParam, clear_weather_)) {
+        !ReadParam(context, kArkariumNpcXParam, npc_x_) ||
+        !ReadParam(context, kArkariumNpcYParam, npc_y_) ||
+        !ReadParam(context, kArkariumCloneXParam, clone_x_) ||
+        !ReadParam(context, kArkariumCloneYParam, clone_y_) ||
+        !ReadParam(context, kArkariumEntryWeatherParam, entry_weather_) ||
+        !ReadParam(context, kArkariumBanishWeatherParam, banish_weather_) ||
+        !ReadParam(context, kArkariumLastWaveWeatherParam,
+                   last_wave_weather_) ||
+        !ReadParam(context, kArkariumClearWeatherParam, clear_weather_)) {
       return false;
     }
     prison_count_ = static_cast<size_t>(prison_count);

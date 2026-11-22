@@ -25,12 +25,8 @@ using stat::CharacterTemporaryStat;
 
 }  // namespace
 
-LONEMS_SKILL_HANDLER(SkillId::kMichael4Stance) {
-  const stat::TemporaryStatEntry stance = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kStance, skill.GetLevelData(level).prop(), skill,
-      level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&stance, 1));
-}
+LONEMS_SKILL_BUFF(SkillId::kMichael4Stance,
+                  {CharacterTemporaryStat::kStance, wz::SkillField::kProp})
 
 LONEMS_SKILL_HANDLER(SkillId::kMichael4MapleWarrior) {
   ApplyMapleWarrior(user, skill, level);
@@ -62,20 +58,11 @@ LONEMS_SKILL_HANDLER(SkillId::kMichael4QueenOfTomorrow) {
 }
 
 // UpdateRepeatSkillEffect 0x1461584 shows the cube for DamAbsorbShield r
-LONEMS_SKILL_HANDLER(SkillId::kMichael4SacredCube) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndiePAD,
-                             data.indie_pad(), skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieMHPR,
-                             data.indie_mhp_r(), skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kDamAbsorbShield, data.x(),
-                             skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(
+    SkillId::kMichael4SacredCube,
+    {CharacterTemporaryStat::kIndiePAD, wz::SkillField::kIndiePad},
+    {CharacterTemporaryStat::kIndieMHPR, wz::SkillField::kIndieMhpR},
+    {CharacterTemporaryStat::kDamAbsorbShield, wz::SkillField::kX})
 
 LONEMS_ATTACK_HANDLER(SkillId::kMichael4FourPointAssault) {
   const int32_t prop =

@@ -69,12 +69,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kABurster4CelestialRoar) {
   if (skill.time() <= 0) {
     return;
   }
-  const mob::MobTemporaryStatEntry stun{
-      .stat = mob::MobStatFlag::kStun,
-      .value = kSkillMobStatusActive,
-      .reason = request.skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(skill.time())};
-  SetHitMobStatus(user, result, std::span(&stun, 1), skill.prop(), false);
+  StunHitMobs(user, result, request.skill_id, skill.prop(), skill.time());
 }
 
 // addAttack type 1: 65121101 -> 65121007 -> 65121008, each its own CP 105
@@ -126,18 +121,9 @@ LONEMS_ATTACK_HANDLER(SkillId::kABurster4FinaleRibbon) {
                   true);
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kABurster4StarGazer) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieCrMax, data.x(),
-                             skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieCrMin, data.y(),
-                             skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kABurster4StarGazer,
+                  {CharacterTemporaryStat::kIndieCrMax, wz::SkillField::kX},
+                  {CharacterTemporaryStat::kIndieCrMin, wz::SkillField::kY})
 
 LONEMS_SKILL_HANDLER(SkillId::kABurster4NovaWarrior) {
   ApplyMapleWarrior(user, skill, level);
@@ -148,38 +134,20 @@ LONEMS_SKILL_HANDLER(SkillId::kABurster4NovaTemperance) {
   CureMobDiseases(user);
 }
 
-LONEMS_SKILL_HANDLER(SkillId::kABurster4FinalContract) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kCriticalBuff, data.x(),
-                             skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kAsrR, data.asr_r(), skill,
-                             level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kTerR, data.ter_r(), skill,
-                             level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieStance,
-                             data.indie_stance(), skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kABurster4FinalContract,
+                  {CharacterTemporaryStat::kCriticalBuff, wz::SkillField::kX},
+                  {CharacterTemporaryStat::kAsrR, wz::SkillField::kAsrR},
+                  {CharacterTemporaryStat::kTerR, wz::SkillField::kTerR},
+                  {CharacterTemporaryStat::kIndieStance,
+                   wz::SkillField::kIndieStance})
 
-LONEMS_SKILL_HANDLER(SkillId::kABurster4PrettyExaltation) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kSoulExalt,
-                             constants::kPrettyExaltationActive, skill, level,
-                             now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieIgnoreMobpdpR,
-                             data.indie_ignore_mobpdp_r(), skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieBDR,
-                             data.indie_bdr(), skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
+LONEMS_SKILL_BUFF(SkillId::kABurster4PrettyExaltation,
+                  {CharacterTemporaryStat::kSoulExalt,
+                   constants::kPrettyExaltationActive},
+                  {CharacterTemporaryStat::kIndieIgnoreMobpdpR,
+                   wz::SkillField::kIndieIgnoreMobpdpR},
+                  {CharacterTemporaryStat::kIndieBDR,
+                   wz::SkillField::kIndieBdr})
 
 // Its text: other attacks summon Soul Seeker, prop plus Pretty Exaltation's x
 LONEMS_SKILL_EVENT(SkillId::kABurster4SoulSeekerExpert,

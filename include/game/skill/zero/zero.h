@@ -11,14 +11,6 @@ namespace lonems::user {
 class User;
 }  // namespace lonems::user
 
-namespace lonems::game::field {
-class Field;
-}  // namespace lonems::game::field
-
-namespace lonems::game::combat {
-struct AttackTargetResult;
-}  // namespace lonems::game::combat
-
 namespace lonems::game::skill {
 
 inline constexpr int32_t kDualCombat =
@@ -48,8 +40,6 @@ inline constexpr size_t kZeroTwisterValue = 2;
 [[nodiscard]] bool IsZeroMatchSkill(bool beta, int32_t skill_id);
 
 [[nodiscard]] bool IsZeroUser(const user::User& user);
-[[nodiscard]] bool IsHitTarget(const field::Field& field,
-                               const combat::AttackTargetResult& target);
 
 // ZeroInfo bIsBeta: Beta is the main form
 [[nodiscard]] bool IsZeroBetaMain(const user::User& user);

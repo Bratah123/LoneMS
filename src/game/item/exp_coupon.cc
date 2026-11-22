@@ -2,18 +2,17 @@
 
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <cmath>
 #include <cstdint>
 #include <optional>
 #include <string_view>
-#include <system_error>
 #include <vector>
 
 #include "game/character/character_data.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
+#include "util/find.h"
 #include "util/log.h"
 #include "util/numeric.h"
 #include "util/time.h"
@@ -36,11 +35,8 @@ constexpr std::array<std::string_view, kDaysPerWeek> kExpCouponDayNames = {
 constexpr size_t kExpCouponDayNameLength = 3;
 
 std::optional<int32_t> ParseExpCouponHour(const std::string_view text) {
-  int32_t value = 0;
-  const auto [end, error] =
-      std::from_chars(text.data(), text.data() + text.size(), value);
-  if (error != std::errc() || end != text.data() + text.size() || value < 0 ||
-      value > kExpCouponHoursPerDay) {
+  const std::optional<int32_t> value = util::ParseInt32(text);
+  if (!value || *value < 0 || *value > kExpCouponHoursPerDay) {
     return std::nullopt;
   }
   return value;
@@ -119,10 +115,7 @@ void InitExpCoupons() {
 
 const ExpCoupon* FindExpCoupon(const int32_t item_id) {
   const std::vector<ExpCoupon>& coupons = ExpCoupons();
-  const auto found =
-      std::ranges::lower_bound(coupons, item_id, {}, &ExpCoupon::item_id);
-  return found != coupons.end() && found->item_id == item_id ? &*found
-                                                             : nullptr;
+  return util::FindSorted(coupons, item_id, &ExpCoupon::item_id);
 }
 
 int32_t ExpCouponCache::BonusRate(const character::CharacterData& character,
