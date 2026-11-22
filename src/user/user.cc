@@ -4774,7 +4774,13 @@ void User::RecalcStats(const game::stat::StatLayer from) {
                                  .additional = &additional_item_effect_,
                                  .options = options});
   equipped_set_items_ = game::stat::CheckEquippedSetItem(character, equipped);
-  real_equip_skill_bonus_ = game::skill::GetRealEquipSkillBonus(equipped);
+  const auto skill_bonus = game::skill::GetRealEquipSkillBonus(equipped);
+  if (!std::ranges::equal(real_equip_skill_bonus_.fix_level_abilities_view(),
+                          skill_bonus.fix_level_abilities_view())) {
+    game::skill::ValidateEquipmentSkill(
+        skill_bonus, character_data_->mutable_skill_level_bonus());
+  }
+  real_equip_skill_bonus_ = skill_bonus;
   real_equip_ps_enchant_skill_ = game::stat::GetPsEnchantApplySkill(equipped);
   worn_soul_weapon_ = game::item::FindWornSoulWeapon(equipped);
   defense_options_ =

@@ -26,7 +26,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kHidden4SoulSplitter) {
       .intake_cut = skill.x(),
       .exp_bonus_r = skill.y(),
       .end = now + std::chrono::seconds(skill.time())};
-  // AddDamSkill branch 0xD33718: this reason adds n to every skill's damage
+  // PDamageForPvM 0xD33718 applies this reason to every physical attack
   const mob::MobTemporaryStatEntry amplify{
       .stat = mob::MobStatFlag::kAddDamSkill,
       .value = skill.z(),

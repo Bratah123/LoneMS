@@ -220,6 +220,9 @@ struct RealEquipSkillBonus {
 [[nodiscard]] RealEquipSkillBonus GetRealEquipSkillBonus(
     const stat::EquippedItems& real_equip);
 
+void ValidateEquipmentSkill(const RealEquipSkillBonus& real_equip,
+                            character::SkillLevelBonus& bonus);
+
 // ValidateSkillBonus 0x14CF8F0 and ValidateEquipmentSkill on the gear and sets
 void BuildSkillLevelBonus(const character::CharacterData& character,
                           const RealEquipSkillBonus& real_equip,

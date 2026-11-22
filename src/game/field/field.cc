@@ -2477,7 +2477,8 @@ size_t Field::SpawnSummons(const ObjectId caster, const mob::MobSkillPlan& plan,
 void Field::RemoveMobFromPool(const ObjectId mob_id,
                               const mob::MobLeaveType leave,
                               const FieldClock::time_point now) {
-  if (const mob::Mob* mob = mob_pool_.Find(mob_id); mob != nullptr) {
+  if (const mob::Mob* mob = mob_pool_.Find(mob_id);
+      mob != nullptr && !mob::IsSeperateSoulDummy(*mob)) {
     if (Encounter* encounter = running_encounter()) {
       EncounterContext context(*instance_, now);
       encounter->OnMobRemoved(context, *mob, field_id());
@@ -6411,7 +6412,7 @@ void Field::SendNewestMobHpTag(const user::User& user,
                                const FieldClock::time_point now) const {
   const auto shown = [now](const mob::Mob& mob) {
     return !mob.dead() && mob.mob_template().hp_tag_color() != 0 &&
-           mob.active_at() <= now;
+           mob.active_at() <= now && !mob::IsSeperateSoulDummy(mob);
   };
   const mob::Mob* newest = mob_pool_.Find(newest_hp_tag_mob_);
   if (newest == nullptr || !shown(*newest)) {

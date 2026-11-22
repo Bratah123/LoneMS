@@ -517,7 +517,7 @@ void MobPool::Remove(const ObjectId object_id,
     }
   }
   users.Broadcast(net::packets::mob_pool::MobLeaveField(object_id, leave_type));
-  if (mob->mob_template().hp_tag_color() != 0) {
+  if (!dummy && mob->mob_template().hp_tag_color() != 0) {
     users.Broadcast(net::packets::field::FieldEffectMobHpTag(
         net::packets::mob_pool::MobHpTagOf(
             *mob, net::packets::mob_pool::kHiddenMobHpTag)));
@@ -536,16 +536,7 @@ ObjectId MobPool::SpawnSeperateSoul(const ObjectId body_id,
       seperate_souls_.FindByBody(body_id) != nullptr) {
     return 0;
   }
-  mob::Mob dummy(body->mob_template(),
-                 mob::MobSpawn{.x = body->x(),
-                               .y = body->y(),
-                               .foothold = body->foothold(),
-                               .flip = !body->facing_left()},
-                 kNoMobGen);
-  dummy.SetOwnedTemplate(body->owned_template());
-  dummy.set_ref_image_mob_id(body->ref_image_mob_id());
-  dummy.SetElite(body->elite_grade(), body->elite_skills(), body->elite_type());
-  dummy.MirrorHp(body->hp());
+  mob::Mob dummy = body->MakeSeperateSoulDummy(kNoMobGen);
   const mob::MobTemporaryStatEntry soul =
       mob::MakeSeperateSoulC(body_id, split);
   if (dummy.SetTemporaryStat(std::span(&soul, 1)).IsEmpty()) {

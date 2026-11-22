@@ -1510,6 +1510,18 @@ RealEquipSkillBonus GetRealEquipSkillBonus(
   return bonus;
 }
 
+// CUserLocal::ValidateEquipmentSkill 0x1497790
+void ValidateEquipmentSkill(const RealEquipSkillBonus& real_equip,
+                            character::SkillLevelBonus& bonus) {
+  bonus.record_ex2.clear();
+  for (const wz::GrowthAbility* ability :
+       real_equip.fix_level_abilities_view()) {
+    for (const wz::GrowthSkill& skill : ability->equipment_skills) {
+      KeepHigherValue(bonus.record_ex2, skill.skill_id, skill.level);
+    }
+  }
+}
+
 void BuildSkillLevelBonus(const CharacterData& character,
                           const RealEquipSkillBonus& real_equip,
                           const stat::EquippedSetItems& sets,
@@ -1566,12 +1578,7 @@ void BuildSkillLevelBonus(const CharacterData& character,
       AddValue(out.record_ex, skill.skill_id, skill.level);
     }
   }
-  for (const wz::GrowthAbility* ability :
-       real_equip.fix_level_abilities_view()) {
-    for (const wz::GrowthSkill& skill : ability->equipment_skills) {
-      KeepHigherValue(out.record_ex2, skill.skill_id, skill.level);
-    }
-  }
+  ValidateEquipmentSkill(real_equip, out);
   out.combat_orders = combat_orders;
   out.skill_level_bonus =
       temporary.GetValue(CharacterTemporaryStat::kIndieAllSkill);

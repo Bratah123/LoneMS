@@ -323,6 +323,7 @@ class Mob {
     return *template_;
   }
   void ApplyForcedStat(const wz::MobTemplate& mob_template);
+  [[nodiscard]] Mob MakeSeperateSoulDummy(uint32_t gen_index) const;
   // A template only this mob and its split dummy use, sent as forced stats
   void SetOwnedTemplate(std::shared_ptr<const wz::MobTemplate> owned);
   // Null while the mob reads a shared WZ or channel template

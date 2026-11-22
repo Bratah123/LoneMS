@@ -95,7 +95,6 @@ class SeperateSoulLinks {
 [[nodiscard]] uint32_t GetSeperateSoulDummy(const Mob& mob);
 // CMob::IsPosFixed 0xA97D40 first test: a template that has no move ability
 [[nodiscard]] bool IsPosFixedTemplate(const wz::MobTemplate& mob_template);
-// Not a boss template nor fixed in place, elites split. Dummies answer true
 [[nodiscard]] bool CanSeperateSoul(const Mob& mob);
 
 // The dummy's SeperateSoulC, linked to the body

@@ -83,8 +83,20 @@ bool IsPosFixedTemplate(const wz::MobTemplate& mob_template) {
 }
 
 bool CanSeperateSoul(const Mob& mob) {
-  return !IsBossTemplate(mob.mob_template()) &&
-         !IsPosFixedTemplate(mob.mob_template());
+  return !IsPosFixedTemplate(mob.mob_template());
+}
+
+Mob Mob::MakeSeperateSoulDummy(const uint32_t gen_index) const {
+  Mob dummy(
+      *template_,
+      MobSpawn{.x = x_, .y = y_, .foothold = foothold_, .flip = !facing_left()},
+      gen_index);
+  dummy.owned_template_ = owned_template_;
+  dummy.has_forced_stat_ = has_forced_stat_;
+  dummy.ref_image_mob_id_ = ref_image_mob_id_;
+  dummy.SetElite(elite_grade(), elite_skills(), elite_type());
+  dummy.MirrorHp(hp());
+  return dummy;
 }
 
 MobTemporaryStatEntry MakeSeperateSoulC(const uint32_t body,
