@@ -15,6 +15,7 @@
 #include "game/character/character_records.h"
 #include "game/constants/field/map_transfer_constants.h"
 #include "game/evolving/evolving_system.h"
+#include "game/inventory/bag.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
 #include "game/job/job.h"
@@ -262,6 +263,7 @@ CharacterData CharacterData::FromRows(const db::CharacterRows& rows,
                rows.quest_records, rows.quest_records_ex, account_last_logout);
   data.ex_ = rows.ex;
   data.records_ = rows.records;
+  inventory::CloseUnrecordedBags(data);
   if (!data.records_.cores.empty()) {
     data.records_.cores.reserve(evolving::kMaxCoreCircuitSlots +
                                 evolving::kMaxCoreInventorySlots);

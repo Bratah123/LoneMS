@@ -33,13 +33,6 @@ namespace {
 constexpr int32_t kFieldOptNoMobCapacityLimit = 0x1000;
 constexpr int64_t kHoursPerDay = 24;
 
-constexpr mob::MobAppearType kSuspendingMobAppear =
-    mob::MobAppearType::kTrembleRegen;
-
-mob::MobAppearType LateEntryMobAppear(const mob::Mob& mob) {
-  return mob.suspended() ? kSuspendingMobAppear : mob::MobAppearType::kNormal;
-}
-
 MobRegen RegenOf(const wz::FieldLife& life) {
   if (life.mob_time > 0) {
     return life.regen_start > 0 && !life.mob_time_on_die ? MobRegen::kScheduled
@@ -486,7 +479,10 @@ ObjectId MobPool::Insert(mob::Mob mob, const mob::MobAppearType appear,
         MobBehaviorEvent{.type = MobBehaviorEventType::kSpawn, .mob_id = id});
   }
   CountAlive(inserted.template_id(), 1);
-  inserted.set_suspended(appear == kSuspendingMobAppear);
+  if (appear == mob::MobAppearType::kTrembleRegen ||
+      appear == mob::MobAppearType::kBlackMob) {
+    inserted.set_enter_appear_type(appear);
+  }
   users.Broadcast(net::packets::mob_pool::MobEnterField(inserted, appear));
   if (!users.empty()) {
     if (inserted.blocked_attacks() != 0) {
@@ -618,7 +614,7 @@ void MobPool::CountAlive(const int32_t template_id, const int32_t delta) {
 void MobPool::SendEnterField(const user::User& user) const {
   for (const mob::Mob& mob : mobs_.objects()) {
     user.socket().SendPacket(
-        net::packets::mob_pool::MobEnterField(mob, LateEntryMobAppear(mob)));
+        net::packets::mob_pool::MobEnterField(mob, mob.enter_appear_type()));
     if (mob.blocked_attacks() != 0) {
       user.socket().SendPacket(net::packets::mob_pool::MobAttackBlock(
           mob.object_id(), mob.blocked_attacks()));

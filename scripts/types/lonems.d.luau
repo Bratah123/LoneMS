@@ -50,6 +50,7 @@ declare class Field
     function setSpawnRect(self, left: number, top: number, right: number, bottom: number, on: boolean): boolean
     function signalEncounter(self, signal: number, value: number?): boolean
     function signalMob(self, templateId: number, signal: number, value: number?): boolean
+    function spawnBlackMob(self, mobId: number, x: number, y: number): number?
     function spawnMobs(self, mobId: number, x: number, y: number, count: number?): { number }
     function spawnNpc(self, templateId: number, x: number, y: number, options: { flip: boolean?, hide: boolean? }?): number
     function spawnReactor(self, templateId: number, x: number, y: number, flip: boolean?): number

@@ -34,6 +34,8 @@ enum class MobAppearType : int8_t {
   kRevived = -3,
   kTrembleRegen = -4,
   kDelay = -5,
+  // CMob::Update 0xAEFB78 checks m_nSummonType before coloring the mob black
+  kBlackMob = 56,
 };
 
 // CMobPool::OnMobLeaveField 0xAF5E10 dead types, s_sMobAction 0x19CAE40
@@ -339,8 +341,15 @@ class Mob {
   [[nodiscard]] uint32_t gen_index() const { return gen_index_; }
   // The u32 CMob::Init reads after appear type -3 (the dead mob's id) or >= 0
   void set_appear_option(int32_t option) { appear_option_ = option; }
-  [[nodiscard]] bool suspended() const { return suspended_; }
-  void set_suspended(const bool suspended) { suspended_ = suspended; }
+  [[nodiscard]] MobAppearType enter_appear_type() const {
+    return enter_appear_type_;
+  }
+  void set_enter_appear_type(const MobAppearType type) {
+    enter_appear_type_ = type;
+  }
+  [[nodiscard]] bool IsBlackMob() const {
+    return enter_appear_type_ == MobAppearType::kBlackMob;
+  }
 
   [[nodiscard]] int16_t x() const { return x_; }
   [[nodiscard]] int16_t y() const { return y_; }
@@ -620,7 +629,7 @@ class Mob {
   bool has_forced_stat_ = false;
   uint8_t unknown_extra_move_action_ = 0;
   int32_t appear_option_ = 0;
-  bool suspended_ = false;
+  MobAppearType enter_appear_type_ = MobAppearType::kNormal;
   bool has_life_release_owner_ = false;
   std::vector<std::pair<int32_t, int32_t>> unknown_timed_values_;
   bool has_shooting_mob_stat_ = false;

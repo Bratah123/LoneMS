@@ -1262,6 +1262,9 @@ std::expected<ShopSellPlan, ShopRefusal> PlanShopSell(
       item::Base(held->item).IsCashItem()) {
     return Refuse(ShopResultCode::kSellIncorrectRequest, "cannot be sold");
   }
+  if (item::IsOpenBagWithItems(held->item, character)) {
+    return Refuse(ShopResultCode::kSellIncorrectRequest, "open bag with items");
+  }
   int32_t count = request.count;
   int32_t number = 1;
   if (const auto* bundle = std::get_if<item::ItemSlotBundle>(&held->item)) {

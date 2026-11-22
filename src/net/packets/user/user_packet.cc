@@ -70,7 +70,7 @@ OutPacket UserEffectRemote(const uint32_t character_id,
                            const UserEffectType type) {
   OutPacket packet(opcode::Server::kUserEffectRemote);
   packet.Encode4(character_id);
-  packet.Encode1(static_cast<uint8_t>(type));
+  packet.Encode1(static_cast<uint8_t>(std::to_underlying(type)));
   return packet;
 }
 
@@ -95,7 +95,7 @@ OutPacket UserSetOneTimeAction(const uint32_t character_id,
 
 OutPacket UserEffectLocal(const UserEffectType type) {
   OutPacket packet(opcode::Server::kUserEffectLocal);
-  packet.Encode1(static_cast<uint8_t>(type));
+  packet.Encode1(static_cast<uint8_t>(std::to_underlying(type)));
   return packet;
 }
 
@@ -138,7 +138,8 @@ OutPacket UserRespawn(const uint32_t character_id,
 
 OutPacket UserEffectLocalQuest(const std::span<const QuestEffectItem> items) {
   OutPacket packet(opcode::Server::kUserEffectLocal);
-  packet.Encode1(static_cast<uint8_t>(UserEffectType::kQuest));
+  packet.Encode1(
+      static_cast<uint8_t>(std::to_underlying(UserEffectType::kQuest)));
   packet.Encode1(static_cast<uint8_t>(items.size()));
   for (const QuestEffectItem& item : items) {
     packet.Encode4(static_cast<uint32_t>(item.item_id));
@@ -150,7 +151,7 @@ OutPacket UserEffectLocalQuest(const std::span<const QuestEffectItem> items) {
 OutPacket UserEffectLocalPet(const game::pet::PetEffect effect,
                              const uint8_t slot) {
   OutPacket packet = UserEffectLocal(UserEffectType::kPet);
-  packet.Encode1(static_cast<uint8_t>(effect));
+  packet.Encode1(static_cast<uint8_t>(std::to_underlying(effect)));
   packet.Encode4(slot);
   return packet;
 }
@@ -159,7 +160,7 @@ OutPacket UserEffectRemotePet(const uint32_t character_id,
                               const game::pet::PetEffect effect,
                               const uint8_t slot) {
   OutPacket packet = UserEffectRemote(character_id, UserEffectType::kPet);
-  packet.Encode1(static_cast<uint8_t>(effect));
+  packet.Encode1(static_cast<uint8_t>(std::to_underlying(effect)));
   packet.Encode4(slot);
   return packet;
 }
@@ -459,7 +460,7 @@ OutPacket VideoByScript(const std::string_view path, const bool mute_sound) {
 
 OutPacket UserChatMsg(const ChatLogType type, const std::string_view text) {
   OutPacket packet(opcode::Server::kUserChatMsg);
-  packet.Encode2(static_cast<uint16_t>(type));
+  packet.Encode2(static_cast<uint16_t>(std::to_underlying(type)));
   packet.EncodeStr(text);
   return packet;
 }
@@ -516,6 +517,18 @@ OutPacket UserFinalAttackRequest(const game::skill::FinalAttackGrant& grant) {
 OutPacket UserOpenUI(const uint16_t ui_type) {
   OutPacket packet(opcode::Server::kUserOpenUI);
   packet.Encode2(ui_type);
+  return packet;
+}
+
+OutPacket BagItemUseResult(const uint8_t bag_index, const int32_t bag_item_id,
+                           const bool new_bag) {
+  // OnBagItemUseResult 0x14B9FD0 ORs it with the new bag byte, both unnamed
+  constexpr uint8_t kUnknownBagItemUseResultByte = 0;
+  OutPacket packet(opcode::Server::kUserBagItemUseResult);
+  packet.Encode4(bag_index);
+  packet.Encode4(static_cast<uint32_t>(bag_item_id));
+  packet.Encode1(new_bag ? 1 : 0);
+  packet.Encode1(kUnknownBagItemUseResultByte);
   return packet;
 }
 
@@ -690,7 +703,7 @@ OutPacket UserHireTutor(const bool hire) {
 
 OutPacket UserTutorHint(const int32_t hint, const int32_t duration_ms) {
   OutPacket packet(opcode::Server::kUserTutorMsg);
-  packet.Encode1(static_cast<uint8_t>(TutorMsgType::kHint));
+  packet.Encode1(static_cast<uint8_t>(std::to_underlying(TutorMsgType::kHint)));
   packet.Encode4(static_cast<uint32_t>(hint));
   packet.Encode4(static_cast<uint32_t>(duration_ms));
   return packet;
@@ -699,7 +712,7 @@ OutPacket UserTutorHint(const int32_t hint, const int32_t duration_ms) {
 OutPacket UserTutorSay(const std::string_view text, const int32_t width,
                        const int32_t duration_ms) {
   OutPacket packet(opcode::Server::kUserTutorMsg);
-  packet.Encode1(static_cast<uint8_t>(TutorMsgType::kText));
+  packet.Encode1(static_cast<uint8_t>(std::to_underlying(TutorMsgType::kText)));
   packet.EncodeStr(text);
   packet.Encode4(static_cast<uint32_t>(width));
   packet.Encode4(static_cast<uint32_t>(duration_ms));
@@ -798,7 +811,7 @@ OutPacket UserB2BodyResult(const uint32_t owner_id, const int32_t field_id,
                            const game::field::B2BodyRequest& body,
                            const int32_t life_ms) {
   OutPacket packet(opcode::Server::kUserB2BodyResult);
-  packet.Encode2(static_cast<uint16_t>(body.type));
+  packet.Encode2(static_cast<uint16_t>(std::to_underlying(body.type)));
   packet.Encode4(owner_id);
   packet.Encode4(static_cast<uint32_t>(field_id));
   packet.Encode2(kOneB2Body);

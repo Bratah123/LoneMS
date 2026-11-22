@@ -489,6 +489,10 @@ enum class TeleportCallingType : uint8_t {
 
 [[nodiscard]] OutPacket UserCloseUI(uint8_t ui_type);
 
+// CUserLocal::OnBagItemUseResult 0x14B9FD0: new_bag makes an empty BagData
+[[nodiscard]] OutPacket BagItemUseResult(uint8_t bag_index, int32_t bag_item_id,
+                                         bool new_bag);
+
 // CUserLocal::OnModComboResponse 0x14C47A0: u32 into CUserLocal+0xD2CC
 [[nodiscard]] OutPacket ModComboResponse(int32_t combo);
 

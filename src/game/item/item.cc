@@ -305,6 +305,21 @@ bool BindWhenEquipped(ItemSlotEquip& equip, const wz::ItemTemplate& item) {
   return true;
 }
 
+bool IsBindedWhenUse(const wz::ItemTemplate& item) {
+  return ItemSubType(item.item_id()) == kBindableBundleSubType ||
+         item.use_trade_block() != 0;
+}
+
+bool BindWhenUsed(ItemSlotBundle& bundle, const wz::ItemTemplate& item) {
+  if (!IsBindedWhenUse(item) ||
+      (bundle.attribute & kBindedBundleAttribute) != 0) {
+    return false;
+  }
+  bundle.attribute =
+      static_cast<int16_t>(bundle.attribute | kBindedBundleAttribute);
+  return true;
+}
+
 character::NonCombatStatExp GetNonCombatStatExpUpWhenEquipped(
     const wz::ItemTemplate& item) {
   return {item.charisma_exp(), item.insight_exp(), item.will_exp(),
@@ -401,7 +416,7 @@ ItemSlot MakeItem(const wz::ItemTemplate& source, const int32_t item_id,
   const ItemSlotBase base{.item_id = item_id,
                           .cash_item_sn = 0,
                           .date_expire = date_expire,
-                          .bag_index = 0};
+                          .bag_index = kNoBagIndex};
   if (GetItemSlotType(item_id) != ItemSlotType::kBundle) {
     util::Rng unused_rng(static_cast<uint64_t>(sn));
     auto made = CreateItem(source, {.item_id = item_id, .count = 1},
@@ -547,7 +562,7 @@ std::expected<ItemSlot, ItemCreateError> CreateItem(
       .item_id = item.item_id(),
       .cash_item_sn = 0,
       .date_expire = grant.period_millis > 0 ? now + grant.period_millis : 0,
-      .bag_index = 0};
+      .bag_index = kNoBagIndex};
   switch (type) {
     case ItemSlotType::kEquip: {
       ItemSlotEquip equip = CreateEquip(item, grant, rng);

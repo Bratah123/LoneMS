@@ -69,6 +69,10 @@ void ClearStorableAfterTrade(ItemSlot& item);
 [[nodiscard]] bool IsBindedWhenEquipped(const wz::ItemTemplate& item);
 // True when equipping just bound the item
 bool BindWhenEquipped(ItemSlotEquip& equip, const wz::ItemTemplate& item);
+// CItemInfo::IsBindedWhenUse 0x957BF0: id / 10000 223 or Item.wz useTradeBlock
+[[nodiscard]] bool IsBindedWhenUse(const wz::ItemTemplate& item);
+// True when using the bag or 223 item just bound it
+bool BindWhenUsed(ItemSlotBundle& bundle, const wz::ItemTemplate& item);
 // CItemInfo::GetNonCombatStatExpUpWhenEquipped 0x9576C0, every trait at once
 [[nodiscard]] character::NonCombatStatExp GetNonCombatStatExpUpWhenEquipped(
     const wz::ItemTemplate& item);

@@ -1,8 +1,10 @@
 #include "net/packets/wvs_context/inventory_packet.h"
 
 #include <cstdint>
+#include <utility>
 
 #include "game/character/character_data.h"
+#include "game/inventory/bag.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/item_slot.h"
@@ -34,9 +36,12 @@ OutPacket InventoryOperation(const game::inventory::InventoryChange& change,
   packet.Encode1(kUnknownInventoryOperationFlag);
   for (const game::inventory::InventoryOperation& operation :
        change.operations()) {
-    packet.Encode1(static_cast<uint8_t>(operation.type));
-    packet.Encode1(static_cast<uint8_t>(operation.tab));
-    packet.Encode2(static_cast<uint16_t>(operation.position));
+    packet.Encode1(static_cast<uint8_t>(std::to_underlying(operation.type)));
+    packet.Encode1(static_cast<uint8_t>(std::to_underlying(operation.tab)));
+    packet.Encode2(static_cast<uint16_t>(
+        game::inventory::IsBagPosition(operation.position)
+            ? game::inventory::ToWireBagPosition(operation.position)
+            : operation.position));
     switch (operation.type) {
       case InventoryOperationType::kAdd:
       case InventoryOperationType::kBagNewItem:
@@ -45,20 +50,25 @@ OutPacket InventoryOperation(const game::inventory::InventoryChange& change,
           game::item::Encode(packet, *item);
         } else {
           util::LogError("[Inventory] LP 42 add at {}/{} has no item",
-                         static_cast<int>(operation.tab), operation.position);
+                         static_cast<int>(std::to_underlying(operation.tab)),
+                         operation.position);
         }
         break;
       case InventoryOperationType::kUpdateQuantity:
       case InventoryOperationType::kUpdateBagQuantity:
       case InventoryOperationType::kMove:
-      case InventoryOperationType::kBagToBag:
         packet.Encode2(static_cast<uint16_t>(operation.value));
+        break;
+      case InventoryOperationType::kBagToBag:
+        packet.Encode2(static_cast<uint16_t>(game::inventory::ToWireBagPosition(
+            static_cast<int16_t>(operation.value))));
         break;
       case InventoryOperationType::kItemExp:
         packet.Encode8(static_cast<uint64_t>(operation.value));
         break;
       case InventoryOperationType::kUpdateBagPos:
-        packet.Encode4(static_cast<uint32_t>(operation.value));
+        packet.Encode4(static_cast<uint32_t>(game::inventory::ToWireBagPosition(
+            static_cast<int16_t>(operation.value))));
         break;
       case InventoryOperationType::kRemove:
       case InventoryOperationType::kBagRemove:
@@ -75,7 +85,7 @@ OutPacket InventoryOperation(const game::inventory::InventoryChange& change,
 OutPacket InventoryGrow(const game::inventory::InventoryType tab,
                         const uint8_t slot_count) {
   OutPacket packet(opcode::Server::kInventoryGrow);
-  packet.Encode1(static_cast<uint8_t>(tab));
+  packet.Encode1(static_cast<uint8_t>(std::to_underlying(tab)));
   packet.Encode1(slot_count);
   return packet;
 }
@@ -83,14 +93,14 @@ OutPacket InventoryGrow(const game::inventory::InventoryType tab,
 OutPacket GatherItemResult(const game::inventory::InventoryType tab) {
   OutPacket packet(opcode::Server::kGatherItemResult);
   packet.Encode1(kUnknownArrangeItemResultByte);
-  packet.Encode1(static_cast<uint8_t>(tab));
+  packet.Encode1(static_cast<uint8_t>(std::to_underlying(tab)));
   return packet;
 }
 
 OutPacket SortItemResult(const game::inventory::InventoryType tab) {
   OutPacket packet(opcode::Server::kSortItemResult);
   packet.Encode1(kUnknownArrangeItemResultByte);
-  packet.Encode1(static_cast<uint8_t>(tab));
+  packet.Encode1(static_cast<uint8_t>(std::to_underlying(tab)));
   return packet;
 }
 
@@ -98,7 +108,7 @@ OutPacket CharSlotIncResultPacket(const CharSlotIncResult result) {
   // OnCharSlotIncResult 0x16D98B0 u8: nonzero hides the result notice
   constexpr uint8_t kShowCharSlotIncNotice = 0;
   OutPacket packet(opcode::Server::kCharSlotIncResult);
-  packet.Encode4(static_cast<uint32_t>(result));
+  packet.Encode4(static_cast<uint32_t>(std::to_underlying(result)));
   packet.Encode1(kShowCharSlotIncNotice);
   return packet;
 }

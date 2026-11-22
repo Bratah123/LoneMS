@@ -234,7 +234,8 @@ OutPacket MobChangeController(const game::mob::Mob& mob,
     return packet;
   }
   mob.EncodeStatData(packet);
-  mob.EncodeInitData(packet, kControllerAppear);
+  mob.EncodeInitData(
+      packet, mob.IsBlackMob() ? mob.enter_appear_type() : kControllerAppear);
   return packet;
 }
 

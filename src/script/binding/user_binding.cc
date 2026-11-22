@@ -460,7 +460,7 @@ LONEMS_SCRIPT_METHOD(User, setLevel, "(self, level: number) -> boolean") {
       ResolveUser(self, args.state()).SetLevel(static_cast<uint8_t>(level)));
 }
 
-// CWvsContext::UI_Open 0x16AFBC0 type, 128 for the Equipment Enchant window
+// CWvsContext::UI_Open 0x16AFBC0 type, 201 for the Equipment Enchant window
 LONEMS_SCRIPT_METHOD(User, openUI, "(self, uiType: number) -> boolean") {
   const int32_t ui_type = args.CheckInt(1);
   if (!std::in_range<uint16_t>(ui_type)) {

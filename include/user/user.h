@@ -46,6 +46,7 @@
 #include "game/field/pool/town_portal_pool.h"
 #include "game/field/the_seed/the_seed.h"
 #include "game/gachapon/gachapon.h"
+#include "game/inventory/bag.h"
 #include "game/inventory/inventory_change.h"
 #include "game/inventory/item_sn_allocator.h"
 #include "game/item/exp_coupon.h"
@@ -1835,6 +1836,24 @@ class User : public std::enable_shared_from_this<User> {
   void OnArrangeItemRequest(game::inventory::InventoryType tab,
                             game::inventory::ArrangeOrder order,
                             std::chrono::steady_clock::time_point now);
+  // Resends the bag item with its new bag index, then opens the bag window
+  void OnBagItemUseRequest(game::inventory::InventoryType tab, int16_t position,
+                           int32_t item_id,
+                           std::chrono::steady_clock::time_point now);
+  // Positions are the wire ones, 0 when the mode sends none
+  void OnPopOrPushBagItemRequest(game::inventory::PopOrPushBagMode mode,
+                                 game::inventory::InventoryType tab,
+                                 int32_t bag_position, int16_t position,
+                                 std::chrono::steady_clock::time_point now);
+  void OnBagToBagItemRequest(game::inventory::InventoryType tab,
+                             int32_t from_bag_position, int32_t to_bag_position,
+                             std::chrono::steady_clock::time_point now);
+  void OnPourInBagToBagRequest(game::inventory::InventoryType tab,
+                               int32_t receive_bag_index,
+                               int32_t send_bag_index,
+                               std::chrono::steady_clock::time_point now);
+  // LP 42 op 10 applied: the BagData record goes with its bag item
+  void CloseBag(game::inventory::InventoryType tab, uint8_t bag_index);
 
   // Locker moves the client applies itself, so no LP 42. Returns the new SN
   [[nodiscard]] std::optional<int64_t> PlaceCashItem(
@@ -2809,6 +2828,7 @@ class User : public std::enable_shared_from_this<User> {
   std::chrono::steady_clock::time_point last_script_item_use_;
   std::chrono::steady_clock::time_point last_change_slot_position_;
   std::chrono::steady_clock::time_point last_arrange_item_;
+  std::chrono::steady_clock::time_point last_bag_request_;
   std::chrono::steady_clock::time_point last_consume_item_use_;
   std::chrono::steady_clock::time_point consumables_blocked_until_;
   std::chrono::steady_clock::time_point last_monster_book_request_;

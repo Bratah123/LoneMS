@@ -167,7 +167,7 @@ class Inventory {
 [[nodiscard]] int32_t GetItemCount(const character::CharacterData& character,
                                    int32_t item_id);
 
-// Copies in the main slots 1 to the slot count, the ones a plan can take
+// Copies in the main slots and the bags, the ones a plan can take
 [[nodiscard]] int32_t GetSlotItemCount(
     const character::CharacterData& character, int32_t item_id);
 

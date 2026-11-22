@@ -12,7 +12,7 @@ namespace lonems::game::constants {
 // Commerce_GetDenaroCount 0x619570 counts this ETC item
 inline constexpr int32_t kDenaroItemId = 4310100;
 
-// CWvsContext::UI_Open 0x16AFBC0 cases 122-124
+// CWvsContext::UI_Open 0x16AFBC0 types 188-190 (cases 122-124)
 inline constexpr uint16_t kCommerceTransferUi = 188;
 inline constexpr uint16_t kCommerceUi = 189;
 inline constexpr uint16_t kVesselUi = 190;

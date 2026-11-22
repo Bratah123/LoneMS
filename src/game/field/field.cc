@@ -1476,6 +1476,9 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
                     mob->template_id(), target.template_id);
       return std::nullopt;
     }
+    if (mob->IsBlackMob()) {
+      continue;
+    }
     if (mob->GetTemporaryStat(mob::MobStatFlag::kPCounter) != nullptr ||
         mob->GetTemporaryStat(mob::MobStatFlag::kMCounter) != nullptr) {
       counters[counter_count++] = combat::MakeCounterMob(*mob, now);
@@ -1933,7 +1936,7 @@ MobDamageOutcome Field::DamageMob(const ObjectId mob_id,
                                   const FieldClock::time_point now) {
   const MobActionScope scope(*this, now);
   mob::Mob* mob = mob_pool_.Find(mob_id);
-  if (mob == nullptr || mob->dead()) {
+  if (mob == nullptr || mob->dead() || mob->IsBlackMob()) {
     return {};
   }
   if (now < mob->active_at() && IsHeldByReviveWait(request.source)) {
@@ -6409,10 +6412,11 @@ int64_t Field::HealMob(const ObjectId mob_id, const int64_t amount,
 
 bool Field::ResetMobSuspend(const ObjectId mob_id) {
   mob::Mob* mob = mob_pool_.Find(mob_id);
-  if (mob == nullptr || mob->dead() || !mob->suspended()) {
+  if (mob == nullptr || mob->dead() ||
+      mob->enter_appear_type() != mob::MobAppearType::kTrembleRegen) {
     return false;
   }
-  mob->set_suspended(false);
+  mob->set_enter_appear_type(mob::MobAppearType::kNormal);
   user_pool_.Broadcast(net::packets::mob_pool::MobSuspendReset(mob_id),
                        nullptr);
   return true;

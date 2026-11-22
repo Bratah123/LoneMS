@@ -34,11 +34,14 @@ inline constexpr size_t kMainPotentialOptionCount = 3;
 // GW_CashItemOption::Decode 0x6B4A40: three u32 anOption
 inline constexpr size_t kCashItemOptionCount = 3;
 
+// GW_ItemSlotBase::GW_ItemSlotBase 0x6BC6D0 -> nBagIndex, a bag not opened
+inline constexpr int32_t kNoBagIndex = -1;
+
 struct ItemSlotBase {
   int32_t item_id = 0;
   int64_t cash_item_sn = 0;
   int64_t date_expire = 0;
-  int32_t bag_index = 0;
+  int32_t bag_index = kNoBagIndex;
 
   [[nodiscard]] bool IsCashItem() const { return cash_item_sn != 0; }
   // A date_expire of 0 never expires

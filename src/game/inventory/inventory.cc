@@ -13,6 +13,7 @@
 #include "game/character/character_stat.h"
 #include "game/character/new_character.h"
 #include "game/evolving/evolving_system.h"
+#include "game/inventory/bag.h"
 #include "game/item/body_part.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
@@ -174,11 +175,19 @@ int32_t GetSlotItemCount(const character::CharacterData& character,
   }
   const Inventory& inventory = character.inventory(*tab);
   int32_t count = 0;
-  for (int16_t position = 1;
-       std::cmp_less_equal(position, inventory.slot_count()); ++position) {
+  const auto add = [&](const int16_t position) {
     const InventoryItem* slot = inventory.Find(position);
     if (slot != nullptr && item::Base(slot->item).item_id == item_id) {
       count += Number(slot->item);
+    }
+  };
+  for (int16_t position = 1;
+       std::cmp_less_equal(position, inventory.slot_count()); ++position) {
+    add(position);
+  }
+  for (uint8_t bag = 0; bag < GetMaxBagIndex(*tab); ++bag) {
+    for (int16_t slot = 0; slot < kBagSlotCount; ++slot) {
+      add(BagItemPosition(bag, slot));
     }
   }
   return count;

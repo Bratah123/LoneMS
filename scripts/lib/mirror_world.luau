@@ -22,7 +22,7 @@ mirrorWorld.npc = {
 	timeGate = 2400026,
 }
 
--- CWvsContext::UI_Open 0x16AFBC0 case 168 creates CUITimeGate
+-- CWvsContext::UI_Open 0x16AFBC0 type 168 (case 106) creates CUITimeGate
 mirrorWorld.timeGateUi = 168
 
 -- Subspace Bridge (320000100) in00 leads back to the temple's out01

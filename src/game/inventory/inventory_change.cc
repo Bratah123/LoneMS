@@ -17,6 +17,7 @@
 #include "game/constants/instance/commerce_constants.h"
 #include "game/constants/mob/monster_book_constants.h"
 #include "game/evolving/evolving_system.h"
+#include "game/inventory/bag.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
 #include "game/item/item.h"
@@ -203,7 +204,7 @@ std::optional<InventoryError> PlanBuilder::PlanRemove(const Request& request) {
   if (request.position > last_position) {
     return InventoryError::kInvalidPosition;
   }
-  std::array<InventorySearchRange, 2> ranges{
+  std::array<InventorySearchRange, 2 + kEtcBagCount> ranges{
       {{.first = 1, .last = slot_count}}};
   size_t range_count = 1;
   if (request.position != 0) {
@@ -211,6 +212,11 @@ std::optional<InventoryError> PlanBuilder::PlanRemove(const Request& request) {
   } else if (goods) {
     ranges[range_count++] = {.first = constants::kCargoHoldSlotFirst,
                              .last = constants::kCargoHoldSlotLast};
+  } else {
+    for (uint8_t bag = 0; bag < GetMaxBagIndex(tab); ++bag) {
+      ranges[range_count++] = {.first = BagItemPosition(bag, 0),
+                               .last = BagItemPosition(bag, kBagSlotCount - 1)};
+    }
   }
   int32_t remaining = request.count;
   for (const InventorySearchRange& range :
@@ -224,11 +230,15 @@ std::optional<InventoryError> PlanBuilder::PlanRemove(const Request& request) {
       const int32_t take = std::min(state.number, remaining);
       remaining -= take;
       state.number -= take;
-      InventoryOperation operation{.type = InventoryOperationType::kRemove,
-                                   .tab = tab,
-                                   .position = position};
+      const bool in_bag = IsBagPosition(position);
+      InventoryOperation operation{
+          .type = in_bag ? InventoryOperationType::kBagRemove
+                         : InventoryOperationType::kRemove,
+          .tab = tab,
+          .position = position};
       if (state.number > 0) {
-        operation.type = InventoryOperationType::kUpdateQuantity;
+        operation.type = in_bag ? InventoryOperationType::kUpdateBagQuantity
+                                : InventoryOperationType::kUpdateQuantity;
         operation.value = state.number;
       } else {
         state = SlotState{.tab = tab, .position = position};

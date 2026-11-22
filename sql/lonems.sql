@@ -15,7 +15,7 @@ CREATE TABLE schema_version (
   CONSTRAINT schema_version_single_row CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO schema_version (id, version) VALUES (1, 41);
+INSERT INTO schema_version (id, version) VALUES (1, 42);
 
 CREATE TABLE accounts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -248,7 +248,7 @@ CREATE TABLE items (
   item_id INT NOT NULL,
   cash_item_sn BIGINT NOT NULL DEFAULT 0,
   date_expire BIGINT NOT NULL DEFAULT 0,
-  bag_index INT NOT NULL DEFAULT 0,
+  bag_index INT NOT NULL DEFAULT -1,
   title VARCHAR(13) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT '',
   number SMALLINT UNSIGNED NOT NULL DEFAULT 1,
   attribute SMALLINT NOT NULL DEFAULT 0,

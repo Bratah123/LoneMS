@@ -14,6 +14,7 @@
 #include "db/linked_skill_repository.h"
 #include "game/character/character_records.h"
 #include "game/constants/skill/skill_constants.h"
+#include "game/item/item_slot.h"
 #include "user/key_mapped/key_mapped_data.h"
 
 namespace lonems::db {
@@ -209,7 +210,7 @@ struct Item {
   int32_t item_id = 0;
   int64_t cash_item_sn = 0;
   int64_t date_expire = 0;
-  int32_t bag_index = 0;
+  int32_t bag_index = game::item::kNoBagIndex;
   FixedString<kItemTitleLength> title;
   uint16_t number = 1;
   int16_t attribute = 0;

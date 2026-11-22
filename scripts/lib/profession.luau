@@ -359,8 +359,8 @@ function profession.masterTalk(npc: Npc, user: User, skillId: number)
 	end
 end
 
--- CWvsContext::UI_Open 0x16AFBC0 case 23 creates CUIMakingSkill
-local kProfessionWindowUi = 23
+-- CWvsContext::UI_Open 0x16AFBC0 type 42 (case 23) creates CUIMakingSkill
+local kProfessionWindowUi = 42
 
 -- A production tool: the Profession window for the user who knows its skill
 function profession.openTool(npc: Npc, user: User, skillId: number)

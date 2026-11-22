@@ -423,7 +423,7 @@ local function cageShadow(instance: Instance, shadow: Shadow)
 	clearCage(field)
 	local own = floorState(instance, kShadows)
 	own.shadow = shadow
-	own.mobId = field:spawnMobs(shadow.mob, rule.cage.x, rule.cage.y)[1]
+	own.mobId = field:spawnBlackMob(shadow.mob, rule.cage.x, rule.cage.y)
 end
 
 local function startShadows(instance: Instance)

@@ -122,7 +122,6 @@ floors.floor = {
 		failLine = "Wrong way! You got sent back to the checkpoint.",
 		reachedLine = "You made it! The barrier is down, step in again to go on.",
 	},
-	-- Fleta (NPC 2540004) starts the defense; 80 kills of 85 before more than 5 reach the Stone of Magic
 	[kStone] = {
 		npc = 2540004,
 		npcAt = { x = -1550, y = 270 },
@@ -157,12 +156,11 @@ floors.floor = {
 		orbStagger = 250,
 		orbSpeedFactor = 1,
 		orbStraightDown = 0,
-		waveLine = "Wave %d / %d is coming! Stop them before they reach the Stone of Magic!",
+		waveLine = "Wave %d / %d is coming from the right! Stop them before they reach the Stone of Magic!",
 		leakLine = "%d monsters reached the Stone of Magic! (%d / %d)",
 		brokenLine = "Too many monsters reached the Stone of Magic. The defense starts over!",
 		idleLine = "What is it? Hurry up and spill it!",
-		busyLine = "Hmph! This is easier than having mushroom soup.",
-		askLine = "What is it? Hurry up and spill it! The monsters are after the Stone of Magic. Defeat them before they reach it. Ready?",
+		defenseLine = "The monsters are coming from the right! Defeat them before they reach the Stone of Magic.",
 	},
 	-- One shooter at a time in 992014001: 15 targets (10 x 9309116, 5 x 9309117) with 20 bullets in 30 s
 	[kShooting] = {
@@ -521,18 +519,6 @@ local function stoneMobsLeft(instance: Instance, mobs: { number }): number
 	return left
 end
 
-local function startStone(instance: Instance)
-	local rule = floors.floor[kStone]
-	local own = floorState(instance, kStone)
-	own.phase = "waiting"
-	own.wave = 0
-	own.leaks = 0
-	own.kills = 0
-	instance:cancelTimer(timerName(kStone, "wave"))
-	instance:removeMobs(theSeed.fieldOf(kStone))
-	showNpc(instance, kStone, rule.npc, rule.npcAt, true)
-end
-
 local function spawnStoneWave(instance: Instance)
 	local rule = floors.floor[kStone]
 	local own = floorState(instance, kStone)
@@ -581,14 +567,16 @@ local function endStoneWave(instance: Instance)
 	end
 end
 
-local function startDefense(instance: Instance)
+local function startStone(instance: Instance)
 	local rule = floors.floor[kStone]
 	local own = floorState(instance, kStone)
-	if own.phase ~= "waiting" then
-		return
-	end
 	own.phase = "defending"
-	showNpc(instance, kStone, rule.npc, rule.npcAt, false)
+	own.wave = 0
+	own.leaks = 0
+	own.kills = 0
+	instance:cancelTimer(timerName(kStone, "wave"))
+	instance:removeMobs(theSeed.fieldOf(kStone))
+	showNpc(instance, kStone, rule.npc, rule.npcAt, true)
 	spawnStoneWave(instance)
 end
 
@@ -631,22 +619,20 @@ local function dropOrbs(instance: Instance)
 	instance:setTimer(timerName(kStone, "orbs"), rule.orbSeconds)
 end
 
--- stage13npc: Fleta starts the defense of the stone
 function floors.fleta(npc: Npc, user: User)
 	local run = user.partyQuest
 	local own = run and run.state.floors and run.state.floors[kStone]
 	local rule = floors.floor[kStone]
-	if run == nil or own == nil or theSeed.floorOf(user.fieldId) ~= kStone then
-		npc:sayOk(rule.idleLine)
+	if run ~= nil
+		and theSeed.floorOf(user.fieldId) == kStone
+		and own ~= nil
+		and own.phase == "defending"
+		and not run.state.cleared[kStone]
+	then
+		npc:sayOk(rule.defenseLine)
 		return
 	end
-	if own.phase ~= "waiting" then
-		npc:sayOk(rule.busyLine)
-		return
-	end
-	if npc:askYesNo(rule.askLine) then
-		run:signal("defend")
-	end
+	npc:sayOk(rule.idleLine)
 end
 
 -- stageEnter_SetObstacle: the orbs start falling on 13F's first entry
@@ -925,8 +911,6 @@ end
 function floors.onSignal(instance: Instance, name: string, characterId: number, first: any, second: any)
 	if name == "protect" then
 		startDefending(instance)
-	elseif name == "defend" then
-		startDefense(instance)
 	elseif name == "orbs" then
 		local own = floorState(instance, kStone)
 		if not own.orbs then

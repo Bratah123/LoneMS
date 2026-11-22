@@ -106,6 +106,19 @@ LONEMS_SCRIPT_METHOD(Field, spawnMobs,
                          5);
 }
 
+LONEMS_SCRIPT_METHOD(Field, spawnBlackMob,
+                     "(self, mobId: number, x: number, y: number) -> number?") {
+  const auto id =
+      ResolveLive(self, args)
+          .SpawnMob(args.CheckInt(1), args.CheckInt(2), args.CheckInt(3),
+                    game::mob::MobAppearType::kBlackMob);
+  if (!id) {
+    lua_pushnil(args.state());
+    return 1;
+  }
+  return args.Return(static_cast<int64_t>(*id));
+}
+
 // The reactor's object id, 0 when the field holds the most script reactors
 LONEMS_SCRIPT_METHOD(Field, spawnReactor,
                      "(self, templateId: number, x: number, y: number, flip: "

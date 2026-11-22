@@ -142,6 +142,7 @@ add_library(lonems_core OBJECT
     src/game/skill_pet/skill_pet.cc
     src/game/familiar/familiar.cc
     src/game/pet/pet.cc
+    src/game/inventory/bag.cc
     src/game/inventory/inventory.cc
     src/game/inventory/inventory_change.cc
     src/game/inventory/item_sn_allocator.cc
@@ -796,6 +797,7 @@ target_sources(lonems_core PRIVATE
     src/game/field/pool/decomposer_pool.cc
     src/game/field/pool/reactor_pool_gather.cc
     src/user/profession/user_profession.cc
+    src/user/inventory/user_bag.cc
     src/user/profession/user_making.cc
     src/user/profession/user_gather.cc
     src/net/packets/user/making_skill_packet.cc

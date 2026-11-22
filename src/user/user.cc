@@ -5077,21 +5077,6 @@ bool InInstallSlots(const CharacterData& character, const int32_t position) {
              character.inventory(InventoryType::kInstall).slot_count());
 }
 
-std::optional<int16_t> NickItemBagPosition(const int32_t position) {
-  if (position < kNickItemBagPositionBase) {
-    return std::nullopt;
-  }
-  const int32_t offset = position - kNickItemBagPositionBase;
-  const int32_t bag = offset / kNickItemBagPositionStride;
-  const int32_t slot = offset % kNickItemBagPositionStride;
-  if (std::cmp_greater_equal(bag, game::inventory::kInstallBagCount) ||
-      slot >= game::inventory::kBagSlotCount) {
-    return std::nullopt;
-  }
-  return game::inventory::BagItemPosition(static_cast<uint8_t>(bag),
-                                          static_cast<int16_t>(slot));
-}
-
 bool Throttled(const std::chrono::steady_clock::time_point last,
                const std::chrono::steady_clock::time_point now) {
   return now - last < kActiveLookChangeInterval;
@@ -5137,7 +5122,8 @@ bool HasNickItemAt(const CharacterData& character, const int32_t item_id,
   if (InInstallSlots(character, position)) {
     return HoldsItem(character, static_cast<int16_t>(position), item_id);
   }
-  const std::optional<int16_t> bag_position = NickItemBagPosition(position);
+  const std::optional<int16_t> bag_position =
+      game::inventory::FromWireBagPosition(InventoryType::kInstall, position);
   return bag_position && HoldsItem(character, *bag_position, item_id);
 }
 
@@ -5415,7 +5401,8 @@ const game::item::ItemSlot* FindChair(const CharacterData& character,
                                       const PortableChairSitRequest& request) {
   if (request.in_bag) {
     const std::optional<int16_t> bag_position =
-        NickItemBagPosition(request.position);
+        game::inventory::FromWireBagPosition(InventoryType::kInstall,
+                                             request.position);
     const game::item::ItemSlot* slot =
         bag_position ? character.GetItem(InventoryType::kInstall, *bag_position)
                      : nullptr;
@@ -5879,6 +5866,7 @@ void User::ApplyInventoryChange(
     return;
   }
   exp_coupon_.Invalidate();
+  game::inventory::InventoryChange closed_bags;
   for (const game::inventory::InventoryOperation& operation :
        change.operations()) {
     if (operation.client_only) {
@@ -5887,7 +5875,8 @@ void User::ApplyInventoryChange(
     game::inventory::Inventory& inventory =
         character_data_->mutable_inventory(operation.tab);
     switch (operation.type) {
-      case InventoryOperationType::kAdd: {
+      case InventoryOperationType::kAdd:
+      case InventoryOperationType::kBagNewItem: {
         if (!restored.empty() &&
             game::item::Base(restored.front().item).item_id ==
                 operation.item_id) {
@@ -5896,6 +5885,7 @@ void User::ApplyInventoryChange(
           if (auto* bundle =
                   std::get_if<game::item::ItemSlotBundle>(&item.item)) {
             bundle->number = static_cast<uint16_t>(operation.value);
+            bundle->base.bag_index = game::item::kNoBagIndex;
           }
           inventory.Put(std::move(item));
           restored = restored.subspan(1);
@@ -5930,7 +5920,8 @@ void User::ApplyInventoryChange(
                                           sn, operation.date_expire)});
         break;
       }
-      case InventoryOperationType::kUpdateQuantity: {
+      case InventoryOperationType::kUpdateQuantity:
+      case InventoryOperationType::kUpdateBagQuantity: {
         const game::inventory::InventoryItem* slot =
             inventory.Find(operation.position);
         if (slot == nullptr) {
@@ -5945,9 +5936,31 @@ void User::ApplyInventoryChange(
         break;
       }
       case InventoryOperationType::kRemove:
+      case InventoryOperationType::kBagRemove: {
+        const game::inventory::InventoryItem* slot =
+            inventory.Find(operation.position);
+        if (slot != nullptr &&
+            game::item::IsOpenBagWithItems(slot->item, *character_data_)) {
+          util::LogError("[Inventory] {} removed bag {} still holds items",
+                         character_id_, game::item::Base(slot->item).item_id);
+        } else if (slot != nullptr &&
+                   game::inventory::IsBagOpened(game::item::Base(slot->item)) &&
+                   !game::inventory::IsBagPosition(operation.position)) {
+          static_cast<void>(
+              closed_bags.Push({.type = InventoryOperationType::kBagRemoveSlot,
+                                .tab = operation.tab,
+                                .position = static_cast<int16_t>(
+                                    game::item::Base(slot->item).bag_index)}));
+        }
         inventory.Remove(operation.position);
         break;
-      case InventoryOperationType::kMove: {
+      }
+      case InventoryOperationType::kBagRemoveSlot:
+        CloseBag(operation.tab, static_cast<uint8_t>(operation.position));
+        break;
+      case InventoryOperationType::kMove:
+      case InventoryOperationType::kUpdateBagPos:
+      case InventoryOperationType::kBagToBag: {
         const auto target = static_cast<int16_t>(operation.value);
         std::optional<game::inventory::InventoryItem> from;
         std::optional<game::inventory::InventoryItem> to;
@@ -5988,6 +6001,9 @@ void User::ApplyInventoryChange(
       });
   socket_->SendPacket(net::packets::wvs_context::InventoryOperation(
       change, *character_data_, excl_request_sent));
+  if (!closed_bags.empty()) {
+    ApplyInventoryChange(closed_bags, false);
+  }
   // After LP 42, so a set skill's LP 49 follows the gear that grants it
   if (equip_changed) {
     RecalcStats(game::stat::StatLayer::kBasic);
@@ -7042,6 +7058,7 @@ std::optional<game::item::ItemSlot> User::TakeItemToDrop(
   game::item::ItemSlot dropped = slot->item;
   if (auto* bundle = std::get_if<game::item::ItemSlotBundle>(&dropped)) {
     bundle->number = static_cast<uint16_t>(request.count);
+    bundle->base.bag_index = game::item::kNoBagIndex;
   }
   const auto change = game::inventory::PlanRemoveAt(
       *character_data_, request.tab, request.from, item_id, request.count,

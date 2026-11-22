@@ -76,8 +76,8 @@ enum class ViciousHammerResult : uint8_t {
   kError = 164,
 };
 
-// CWvsContext::UI_Open 0x16AFBC0 case 128, CUIEquipmentEnchant
-inline constexpr uint16_t kEquipmentEnchantUiType = 128;
+// CWvsContext::UI_Open 0x16AFBC0 type 201 (case 128), CUIEquipmentEnchant
+inline constexpr uint16_t kEquipmentEnchantUiType = 201;
 // The same case refuses a level below 20
 inline constexpr uint8_t kEquipmentEnchantMinLevel = 20;
 

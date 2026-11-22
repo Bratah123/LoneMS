@@ -26,10 +26,6 @@ inline constexpr size_t kHalloweenEffectMinLength = 4;
 inline constexpr int32_t kHalloweenCustomizeEffectItem = 3110000;
 // CWvsContext::SendActiveCustomizeEffect 0x16E3980 needs id / 10000 == 311
 inline constexpr int32_t kCustomizeEffectItemCategory = 311;
-// CUserLocal::CheckHavingNickItem 0x1499790 bag slot is 101 + bag * 100
-inline constexpr int32_t kNickItemBagPositionBase = 101;
-// CUserLocal::CheckHavingNickItem 0x1499790 bag stride in the position
-inline constexpr int32_t kNickItemBagPositionStride = 100;
 // SendActiveNickItemChange 0x16FFFC0, SendActiveDamageSkinCheck 0x16DAE4D
 inline constexpr std::chrono::milliseconds kActiveLookChangeInterval{2000};
 
