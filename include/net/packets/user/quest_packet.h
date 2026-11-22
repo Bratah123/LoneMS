@@ -25,6 +25,7 @@ enum class QuestResultType : uint8_t {
   kActFailedEquipped = 17,
   kActFailedOnlyItem = 18,
   kActFailedTimeOver = 19,
+  kActResetQuestTimer = 20,
 };
 
 // A running timeLimit quest and the ms left on it

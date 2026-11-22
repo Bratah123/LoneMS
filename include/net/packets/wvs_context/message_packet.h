@@ -110,21 +110,37 @@ enum class DropPickUpMessageType : int8_t {
   kMoney = 1,
   // StringPool 6408 "You have gained an item (%s)": u32 item id
   kItem = 2,
+  kNoMsg = 4,
   // StringPool 338: u32 voyage profit, u16 bonus
   kVoyageProfit = 8,
   // Any value the switch lacks: StringPool 344 "You can't get anymore items"
   kInventoryFull = -1,
   // StringPool 3708 "This item is unavailable for pick-up"
   kUnavailable = -2,
+  kItemCrcFail = -3,
   // StringPool 345 "You cannot pick up this item"
   kCannotPickUp = -4,
+  kOwnTeamFlag = -5,
+  kPotionPot = -10,
 };
 
 enum class EvolvingSystemWithNameCode : uint8_t {
   kEntryLimitToday =
       std::to_underlying(evolving::MessageCode::kEnterFailMemberDayLimit),
+  kMemberLevel =
+      std::to_underlying(evolving::MessageCode::kEnterFailMemberLevel),
+  kMemberIsDead =
+      std::to_underlying(evolving::MessageCode::kEnterFailMemberIsDead),
+  kMemberEnterField =
+      std::to_underlying(evolving::MessageCode::kEnterFailMemberEnterField),
   kWorkingOnSomethingElse =
       std::to_underlying(evolving::MessageCode::kEnterFailMemberBusy),
+  kMemberUnknown =
+      std::to_underlying(evolving::MessageCode::kEnterFailMemberUnknown),
+  kMemberRequestCancel =
+      std::to_underlying(evolving::MessageCode::kEnterFailMemberRequestCancel),
+  kMemberTutorialNotComplete = std::to_underlying(
+      evolving::MessageCode::kEnterFailMemberTutorialNotComplete),
 };
 
 [[nodiscard]] OutPacket EvolvingSystemWithName(EvolvingSystemWithNameCode code,

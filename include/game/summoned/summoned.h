@@ -79,6 +79,7 @@ enum class SummonedLeaveType : uint8_t {
   kEnterEventField = 8,
   kUserDead = 9,
   kOnRemove = 10,
+  kLeaveWithAction6 = 16,
   // OnRemoved 0xD61C20 sets action -1: the summon vanishes with no action
   kNoAct = 17,
 };

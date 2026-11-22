@@ -39,6 +39,7 @@ enum class FriendRequest : uint8_t {
 // CWvsContext::OnFriendResult 0x1728380, KMST FriendRes_* minus 3 to 44
 enum class FriendResult : uint8_t {
   kLoadFriendDone = 21,
+  kNotifyChangeFriendInfo = 23,
   kInvite = 24,
   kSetFriendDone = 25,
   kSetFriendFullMe = 26,
@@ -61,8 +62,22 @@ enum class FriendResult : uint8_t {
   kIncMaxCountUnknown = 44,
   // StringPool 455, a repeat too soon. The client name is not known
   kFriendRequestTooSoon = 48,
+  kSetFriendBlockedBehavior = 49,
   // StringPool 12308, GMS only. The client name is not known
   kFriendRequestDeclined = 50,
+  kStarFriendSetFriendFullMe = 57,
+  kStarFriendBlockedListFull = 58,
+  kStarFriendSetFriendAlreadySet = 60,
+  kStarFriendSetFriendAlreadyRequested = 61,
+  kStarFriendUnknownUser = 62,
+  kStarFriendSetFriendUnknown = 63,
+  kStarFriendSetFriendMaster = 64,
+  kStarFriendSetFriendOffline = 65,
+  kStarFriendDeleteFriendUnknown = 68,
+  kStarFriendFollowFailArea = 73,
+  kStarFriendFollowFailBlocked = 74,
+  kStarFriendFollowFailNotFound = 75,
+  kStarFriendFollowFailUnknown = 76,
 };
 
 // CWvsContext+31140 KMST m_nMessengerMode, the values the senders guard

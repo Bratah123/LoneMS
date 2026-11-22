@@ -33,23 +33,47 @@ enum class CashItemRequestType : uint8_t {
   kIncTrunkCount = 7,
   // CCashShop::OnIncCharacterSlotCount 0x5CA580, a 5430xxx commodity
   kIncCharSlotCount = 8,
+  kIncBuyCharCount = 9,
   // CCashShop::OnEnableEquipSlotExt 0x5CAFC0, a 5550xxx commodity
   kEnableEquipSlotExt = 10,
   // CCashShop::OnMoveCashItemLtoS 0x5BCDF0
   kMoveLtoS = 14,
   // CCashShop::OnMoveCashItemStoL 0x5BD250
   kMoveStoL = 15,
+  kRebate = 31,
+  kCouple = 34,
+  kBuyPackage = 35,
+  kBuyNormal = 37,
+  kFriendship = 40,
+  kUnknownRequest52 = 52,
+  kUnknownRequest61 = 61,
+  kBuyByToken = 63,
+  kBuyByMeso = 64,
+  kMasterPiece = 71,
+  kUnknownRequest78 = 78,
+  kBuyNormalByMeso = 81,
+  kUnknownRequest82 = 82,
+  kBuyFarmGift = 83,
+  kLockerTransfer = 91,
 };
 
 // CCashShop::OnCashItemResult 0x5E3170 codes, KMST CashItemRes_ names
 enum class CashItemResultType : uint8_t {
   kLoadLockerDone = 2,
+  kAppendLocker = 3,
+  kLoadLockerFailed = 4,
+  kLoadGiftDone = 5,
+  kLoadGiftFailed = 6,
   kLoadWishDone = 7,
+  kLoadWishFailed = 8,
   kSetWishDone = 11,
   kSetWishFailed = 12,
   kBuyDone = 13,
   kBuyFailed = 14,
+  kUseCouponDone = 15,
+  kGiftCouponDone = 17,
   kUseCouponFailed = 18,
+  kGiftDone = 20,
   // CCashShop::OnCashItemResGiftFailed 0x5E2E70: next gift, window back on
   kGiftFailed = 21,
   // CCashShop::OnCashItemResIncSlotCountDone 0x5DB920: kicks < own or > 96
@@ -65,6 +89,8 @@ enum class CashItemResultType : uint8_t {
   // CCashShop::OnCashItemResIncCharacterSlotCountDone: kicks <= own or > 32
   kIncCharSlotCountDone = 28,
   kIncCharSlotCountFailed = 29,
+  kIncBuyCharCountDone = 30,
+  kIncBuyCharCountFailed = 31,
   // CCashShop::OnCashItemResEnableEquipSlotExtDone 0x5DC620
   kEnableEquipSlotExtDone = 32,
   kEnableEquipSlotExtFailed = 33,
@@ -72,6 +98,43 @@ enum class CashItemResultType : uint8_t {
   kMoveLtoSFailed = 35,
   kMoveStoLDone = 36,
   kMoveStoLFailed = 37,
+  kDestroyDone = 38,
+  kDestroyFailed = 39,
+  kExpireDone = 40,
+  kRebateDone = 69,
+  kRebateFailed = 70,
+  kCoupleDone = 71,
+  kCoupleFailed = 72,
+  kBuyPackageDone = 73,
+  kBuyPackageFailed = 74,
+  kGiftPackageDone = 75,
+  kGiftPackageFailed = 76,
+  kBuyNormalDone = 77,
+  kBuyNormalFailed = 78,
+  kFriendshipDone = 79,
+  kFriendshipFailed = 80,
+  kUnknownResult87 = 87,
+  kUnknownResult98 = 98,
+  kUnknownResult99 = 99,
+  kUnknownResult101 = 101,
+  kUnknownResult102 = 102,
+  kUnknownResult103 = 103,
+  kUnknownResult110 = 110,
+  kUnknownResult111 = 111,
+  kUnknownResult113 = 113,
+  kUnknownResult114 = 114,
+  kLockerTransferDone = 127,
+  kLockerTransferFailed = 128,
+  kUnknownResult133 = 133,
+  kUnknownResult134 = 134,
+  kBuyNormalByMesoDone = 135,
+  kBuyNormalByMesoFailed = 136,
+  kUnknownResult137 = 137,
+  kUnknownResult138 = 138,
+  kUnknownResult139 = 139,
+  kUnknownResult140 = 140,
+  kMaplePointChipDone = 141,
+  kMaplePointChipFailed = 142,
 };
 
 // CP 827 subtypes, from the CCashShop senders
@@ -106,6 +169,8 @@ enum class CashShopInfoType : uint8_t {
   kSpecialSale = 9,
   // CCashShop+21480, sent back by CP 827 kCart on exit
   kCart = 10,
+  kBannerMsg = 12,
+  kUnknownInfo110 = 110,
 };
 
 // LP 1131 (CClientSocket::OnCashShopAction 0x611950) type byte
@@ -116,6 +181,10 @@ enum class CashShopActionResultType : uint8_t {
   kFavoriteAdded = 14,
   kFavoriteRemoved = 16,
   kFavorites = 18,
+  kAvatarItemList = 19,
+  kTryAgain = 20,
+  kUnknownActionResult21 = 21,
+  kUnknownActionResult22 = 22,
 };
 
 // CClientSocket::OnCashShopInfo 0x6114C0 / OnCashShopAction 0x611950 list mode
@@ -140,8 +209,10 @@ enum class CashShopListFailCode : uint8_t {
 enum class FavoriteFailCode : uint8_t {
   // StringPool 12668 "An unknown error occurred."
   kUnknown = 0,
+  kNoItemRegistered = 3,
   // StringPool 10474, at most kMaxCashShopFavorites favorites
   kTooMany = 5,
+  kPackageItem = 7,
 };
 
 // CClientSocket::OnCashShopAction 0x611950 type 14 / 16 code 5 names this cap

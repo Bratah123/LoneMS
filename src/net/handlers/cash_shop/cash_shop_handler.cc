@@ -125,6 +125,8 @@ LONEMS_PACKET_HANDLER(CashShopServer,
       server.MoveStoL(client, request);
       return;
     }
+    default:
+      break;
   }
   util::LogInfo("[{}] CP 821 type {} of character {} is not handled.",
                 server.name(), type, client.character_id());

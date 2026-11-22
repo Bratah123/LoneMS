@@ -49,57 +49,76 @@ floors.floor = {
 		doneLine = "Fleta made it through! The barrier is open.",
 		earlyLine = "Fleta made it! She needs a moment to catch her breath before the way opens.",
 	},
-	-- Dorothy's Illusion (2540010) shows a monster; 5 right names clear, a wrong one costs 5 minutes
+	-- Dorothy's Illusion (2540010) puts a tower monster in the monsterCage; 5 right names clear, a wrong one costs 5 minutes
 	[kShadows] = {
 		npc = 2540010,
 		at = { x = 300, y = 185 },
+		-- The cage floor: footholds 23, 14, 13, 15 at y 185 between the walls x 354 and 636, under the L5 monsterCage glass
+		cage = { x = 495, y = 185 },
 		goal = 5,
 		penaltyMs = 300000,
-		-- CUISpeedQuiz init 0xE6B390: type 1 draws Mob/%07d.img/stand/0 (StringPool 2057)
-		mobQuiz = 1,
-		answerSeconds = 60,
-		greetLine = "Nice to meet you. I'm Dorothy, but not Dorothy. Name the monster I show you. Each wrong name costs you five minutes!",
-		rightLine = "Correct! %d / %d",
-		wrongLine = "Wrong! It was %s. That costs you five minutes.",
+		minLength = 1,
+		maxLength = 30,
+		greetLine = "Nice to meet you. I'm Dorothy, but not Dorothy. Look into the cage: can you tell which monster hides there? Each wrong name costs you five minutes!",
+		askLine = "Which monster is hiding in the cage?",
+		waitLine = "Wait a moment. Something is stirring in the cage...",
+		takenLine = "Someone already named that one. Look into the cage again.",
+		rightLine = "Correct! It was the %s.",
+		wrongLine = "Wrong! It was the %s. That costs you five minutes.",
+		progressLine = "Illusions named: %d / %d",
 		doneLine = "You see clearly. Dorothy waits upstairs. The barrier is open.",
 		clearedLine = "You have passed my test. Dorothy is waiting for you.",
+		-- The tower's own monsters (String.wz Mob.img names); 9309036 Trap is no monster
 		pool = {
-			{ mob = 100100, name = "Snail" },
-			{ mob = 100101, name = "Blue Snail" },
-			{ mob = 130101, name = "Red Snail" },
-			{ mob = 1210102, name = "Orange Mushroom" },
-			{ mob = 210100, name = "Slime" },
-			{ mob = 1210100, name = "Pig" },
-			{ mob = 1210101, name = "Ribbon Pig" },
-			{ mob = 130100, name = "Stump" },
-			{ mob = 1110100, name = "Green Mushroom" },
-			{ mob = 2110200, name = "Horny Mushroom" },
-			{ mob = 2230101, name = "Zombie Mushroom" },
-			{ mob = 2220100, name = "Blue Mushroom" },
-			{ mob = 1120100, name = "Octopus" },
-			{ mob = 2230102, name = "Wild Boar" },
-			{ mob = 3210100, name = "Fire Boar" },
-			{ mob = 3210800, name = "Lupin" },
-			{ mob = 8130100, name = "Jr. Balrog" },
-			{ mob = 2230100, name = "Evil Eye" },
-			{ mob = 3230100, name = "Curse Eye" },
-			{ mob = 4230100, name = "Cold Eye" },
-			{ mob = 5130100, name = "Drake" },
-			{ mob = 6130100, name = "Red Drake" },
-			{ mob = 3110100, name = "Ligator" },
-			{ mob = 5130103, name = "Croco" },
-			{ mob = 4230102, name = "Wraith" },
-			{ mob = 5120000, name = "Luster Pixie" },
-			{ mob = 3230200, name = "Star Pixie" },
-			{ mob = 5130101, name = "Stone Golem" },
-			{ mob = 6130101, name = "Mushmom" },
-			{ mob = 5100000, name = "Jr. Yeti" },
-			{ mob = 2130103, name = "Jr. Necki" },
-			{ mob = 1130100, name = "Axe Stump" },
-			{ mob = 5140000, name = "White Fang" },
-			{ mob = 3000005, name = "Brown Teddy" },
-			{ mob = 8140000, name = "Lycanthrope" },
-			{ mob = 7130100, name = "Tauromacis" },
+			{ mob = 9309000, name = "Orange Mushroom" },
+			{ mob = 9309001, name = "Slime" },
+			{ mob = 9309002, name = "Lupin" },
+			{ mob = 9309003, name = "Fire Boar" },
+			{ mob = 9309004, name = "Croco" },
+			{ mob = 9309005, name = "Ligator" },
+			{ mob = 9309006, name = "Clang" },
+			{ mob = 9309007, name = "Lorang" },
+			{ mob = 9309008, name = "Tortie" },
+			{ mob = 9309009, name = "Grupin" },
+			{ mob = 9309010, name = "Lioner" },
+			{ mob = 9309011, name = "Cellion" },
+			{ mob = 9309012, name = "Hector" },
+			{ mob = 9309013, name = "White Fang" },
+			{ mob = 9309014, name = "Bellamoa" },
+			{ mob = 9309015, name = "Plead" },
+			{ mob = 9309016, name = "Meerkat" },
+			{ mob = 9309017, name = "Kiyo" },
+			{ mob = 9309018, name = "Sand Rat" },
+			{ mob = 9309019, name = "Scorpion" },
+			{ mob = 9309020, name = "Peach Monkey" },
+			{ mob = 9309021, name = "Grizzly" },
+			{ mob = 9309022, name = "Panda" },
+			{ mob = 9309023, name = "Beetle" },
+			{ mob = 9309024, name = "Dual Beetle" },
+			{ mob = 9309025, name = "Harp" },
+			{ mob = 9309026, name = "Blood Harp" },
+			{ mob = 9309027, name = "Jr. Newtie" },
+			{ mob = 9309028, name = "Nest Golem" },
+			{ mob = 9309029, name = "Red Wyvern" },
+			{ mob = 9309030, name = "Blue Wyvern" },
+			{ mob = 9309031, name = "Dark Wyvern" },
+			{ mob = 9309032, name = "Evil Eye" },
+			{ mob = 9309033, name = "Wild Kargo" },
+			{ mob = 9309034, name = "Dark Sand Dwarf" },
+			{ mob = 9309035, name = "Orange Ancient Slime" },
+			{ mob = 9309037, name = "Blue Ancient Slime" },
+			{ mob = 9309038, name = "Yellow Curly Cow" },
+			{ mob = 9309039, name = "Purple Curly Cow" },
+			{ mob = 9309040, name = "Blue Insectivore Slime" },
+			{ mob = 9309041, name = "Yellow Insectivore Slime" },
+			{ mob = 9309042, name = "Ancient Blue Turtle" },
+			{ mob = 9309043, name = "Ancient Orange Turtle" },
+			{ mob = 9309044, name = "Blue Volcano Bug" },
+			{ mob = 9309045, name = "Brown Volcano Bug" },
+			{ mob = 9309046, name = "Ancient Blue Slime" },
+			{ mob = 9309047, name = "Ancient Purple Slime" },
+			{ mob = 9309048, name = "Blue Flower Cow" },
+			{ mob = 9309049, name = "Green Flower Cow" },
 		} :: { Shadow },
 	},
 	-- Dorothy 9309207 at (586, 185); Toto and the mirror summons come from her own MobSkill 201
@@ -374,6 +393,39 @@ end
 
 -- 49F --------------------------------------------------------------------------
 
+local function clearCage(field: Field)
+	for _, shadow in floors.floor[kShadows].pool do
+		field:removeMobs(shadow.mob)
+	end
+end
+
+-- The next monster for the cage, none repeated until the pool runs out
+local function nextShadow(own: { [string]: any }): Shadow
+	local pool = floors.floor[kShadows].pool
+	own.asked = own.asked or {}
+	if #own.asked >= #pool then
+		own.asked = {}
+	end
+	local index = math.random(1, #pool)
+	while table.find(own.asked, index) ~= nil do
+		index = index % #pool + 1
+	end
+	table.insert(own.asked, index)
+	return pool[index]
+end
+
+local function cageShadow(instance: Instance, shadow: Shadow)
+	local rule = floors.floor[kShadows]
+	local field = fieldOf(instance, kShadows)
+	if field == nil then
+		return
+	end
+	clearCage(field)
+	local own = floorState(instance, kShadows)
+	own.shadow = shadow
+	own.mobId = field:spawnMobs(shadow.mob, rule.cage.x, rule.cage.y)[1]
+end
+
 local function startShadows(instance: Instance)
 	local rule = floors.floor[kShadows]
 	local field = fieldOf(instance, kShadows)
@@ -385,6 +437,33 @@ local function startShadows(instance: Instance)
 		field:removeNpc(placed)
 	end
 	field:spawnNpc(rule.npc, rule.at.x, rule.at.y)
+	local own = floorState(instance, kShadows)
+	own.right = 0
+	cageShadow(instance, nextShadow(own))
+end
+
+-- An answer about the monster in the cage; a second answer about the same one is dropped
+local function shadowAnswered(instance: Instance, mob: number, right: boolean)
+	local rule = floors.floor[kShadows]
+	local own = floorState(instance, kShadows)
+	if own.shadow == nil or own.shadow.mob ~= mob then
+		return
+	end
+	own.shadow = nil
+	if right then
+		own.right = (own.right or 0) + 1
+		instance:staticScreenMessage(0, string.format(rule.progressLine, own.right, rule.goal))
+		if own.right >= rule.goal then
+			local field = fieldOf(instance, kShadows)
+			if field ~= nil then
+				clearCage(field)
+			end
+			notice(instance, kShadows, rule.doneLine)
+			instance:clearStage()
+			return
+		end
+	end
+	cageShadow(instance, nextShadow(own))
 end
 
 local function normalized(text: string): string
@@ -394,21 +473,7 @@ local function normalized(text: string): string
 	return string.match(lowered, "^%s*(.-)%s*$") or ""
 end
 
-local function nextShadow(player: { [string]: any }): Shadow
-	local pool = floors.floor[kShadows].pool
-	player.asked = player.asked or {}
-	if #player.asked >= #pool then
-		player.asked = {}
-	end
-	local index = math.random(1, #pool)
-	while table.find(player.asked, index) ~= nil do
-		index = index % #pool + 1
-	end
-	table.insert(player.asked, index)
-	return pool[index]
-end
-
--- dorosiOn49F: the speed quiz shows a monster to name until 5 are right; no skip
+-- dorosiOn49F: one guess at the monster in the cage; the run swaps it for the next
 function floors.shadowQuiz(npc: Npc, user: User)
 	local rule = floors.floor[kShadows]
 	local own, run = runFloor(user, kShadows)
@@ -420,35 +485,33 @@ function floors.shadowQuiz(npc: Npc, user: User)
 		npc:sayOk(rule.clearedLine)
 		return
 	end
-	own.players = own.players or {}
-	local player = own.players[user.id]
-	if player == nil then
-		player = { right = 0 }
-		own.players[user.id] = player
+	own.greeted = own.greeted or {}
+	if not own.greeted[user.id] then
+		own.greeted[user.id] = true
 		npc:sayNext(rule.greetLine)
 	end
-	while player.right < rule.goal do
-		local shadow = player.shadow or nextShadow(player)
-		player.shadow = shadow
-		local answer =
-			npc:askSpeedQuiz(rule.mobQuiz, shadow.mob, player.right, rule.goal - player.right, rule.answerSeconds)
-		if runCleared(run, kShadows) then
-			npc:sayOk(rule.clearedLine)
-			return
-		end
-		player.shadow = nil
-		if normalized(answer) == normalized(shadow.name) then
-			player.right += 1
-			if player.right < rule.goal then
-				npc:sayNext(string.format(rule.rightLine, player.right, rule.goal))
-			end
-		else
-			user.seed:addTime(-rule.penaltyMs)
-			npc:sayNext(string.format(rule.wrongLine, shadow.name))
-		end
+	local shadow: Shadow? = own.shadow
+	if shadow == nil then
+		npc:sayOk(rule.waitLine)
+		return
 	end
-	run:clearStage()
-	npc:sayOk(rule.doneLine)
+	local answer = npc:askText(rule.askLine, "", rule.minLength, rule.maxLength)
+	if runCleared(run, kShadows) then
+		npc:sayOk(rule.clearedLine)
+		return
+	end
+	if own.shadow ~= shadow then
+		npc:sayOk(rule.takenLine)
+		return
+	end
+	local right = normalized(answer) == normalized(shadow.name)
+	run:signal("shadow", shadow.mob, if right then 1 else 0)
+	if right then
+		npc:sayOk(string.format(rule.rightLine, shadow.name))
+		return
+	end
+	user.seed:addTime(-rule.penaltyMs)
+	npc:sayOk(string.format(rule.wrongLine, shadow.name))
 end
 
 -- 50F --------------------------------------------------------------------------
@@ -529,6 +592,8 @@ function floors.onStageClear(instance: Instance, stage: number)
 		field:removeMobs(floors.floor[kSwitches].door)
 	elseif floor == kEscort and field ~= nil then
 		field:removeMobs(floors.floor[kEscort].fleta)
+	elseif floor == kShadows and field ~= nil then
+		clearCage(field)
 	elseif floor == kDorothy then
 		clearDorothyField(instance)
 	end
@@ -563,6 +628,12 @@ function floors.onMobDie(
 			notice(instance, kDorothy, floors.floor[kDorothy].doneLine)
 			instance:clearStage()
 		end
+	elseif floor == kShadows then
+		-- A monster struck down through the cage comes back, so the question stands
+		local own = floorState(instance, kShadows)
+		if own.mobId == mobId and own.shadow ~= nil then
+			cageShadow(instance, own.shadow)
+		end
 	elseif floor == kWyverns and rewarded == 1 then
 		wyvernKill(instance, templateId)
 	end
@@ -590,9 +661,16 @@ function floors.onTimer(instance: Instance, name: string)
 	end
 end
 
-function floors.onSignal(instance: Instance, name: string, characterId: number)
+function floors.onSignal(instance: Instance, name: string, characterId: number, first: any, second: any)
 	if name == "door" and not stateOf(instance).cleared[kSwitches] then
 		spawnDoor(instance)
+	elseif
+		name == "shadow"
+		and type(first) == "number"
+		and type(second) == "number"
+		and not stateOf(instance).cleared[kShadows]
+	then
+		shadowAnswered(instance, first, second == 1)
 	end
 end
 

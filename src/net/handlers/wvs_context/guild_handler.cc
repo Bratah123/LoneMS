@@ -67,6 +67,7 @@ enum class GuildRequestType : uint8_t {
   kUseActiveSkill = 37,
   // CField::SendGuildMasterChange 0x78FCE0: u32 id
   kChangeGuildMaster = 40,
+  kBattleSkillOpen = 44,
   // CGuildSearch::OnButtonClicked 0xFC00B0: u8 by range, then the query
   kSearch = 45,
   // CField::SendCreateGuildAgreeMsg 0x78FB00: u8 agree to CreateGuildAgree
@@ -363,6 +364,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kGuildRequest) {
     case GuildRequestType::kSearch:
       OnSearch(client, *guilds, packet);
       return;
+    case GuildRequestType::kBattleSkillOpen:
+      break;
     case GuildRequestType::kChangeGuildMaster: {
       const uint32_t target_id = packet.Decode4();
       if (!packet.failed()) {

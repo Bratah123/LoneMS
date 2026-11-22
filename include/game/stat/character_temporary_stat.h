@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 
 #include "game/stat/flag.h"
 
@@ -431,9 +432,11 @@ enum class CharacterTemporaryStat : uint16_t {
   kPartyBooster = 418,
   kGuidedBullet = 419,
   kUndead = 420,
+  kCount = 421,
 };
 
-inline constexpr size_t kCharacterTemporaryStatCount = 421;
+inline constexpr size_t kCharacterTemporaryStatCount =
+    std::to_underlying(CharacterTemporaryStat::kCount);
 
 // SecondaryStat::DecodeForRemote 0x439350 reads it as DecodeBuffer(0x40)
 inline constexpr size_t kCharacterTemporaryStatFlagBits = 512;

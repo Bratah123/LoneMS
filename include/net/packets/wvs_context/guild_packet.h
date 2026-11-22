@@ -17,9 +17,12 @@ enum class GuildResultType : uint8_t {
   kCreateGuildAgree = 5,
   kInviteGuild = 7,
   kInputMark = 22,
+  kCreateNewGuildBlock = 46,
+  kCreateNewAllianceBlock = 47,
   kLoadGuildDone = 49,
   kFindGuildDone = 50,
   kCheckGuildNameAlreadyUsed = 52,
+  kCreateGuildAgreeUnknown = 55,
   kCreateNewGuildDone = 56,
   kCreateNewGuildAlreadyJoined = 57,
   kCreateNewGuildNameAlreadyExist = 58,
@@ -41,6 +44,8 @@ enum class GuildResultType : uint8_t {
   kKickGuildDone = 78,
   kKickGuildNotJoined = 79,
   kRemoveGuildDone = 81,
+  kRemoveGuildUnknown = 83,
+  kRemoveRequestGuildDone = 84,
   kInviteGuildBlockedUser = 85,
   kInviteGuildAlreadyInvited = 86,
   kInviteGuildRejected = 87,
@@ -60,7 +65,12 @@ enum class GuildResultType : uint8_t {
   kShowGuildRanking = 106,
   kSetGgpDone = 107,
   kSetIgpDone = 108,
+  kGuildQuestNotEnoughUser = 109,
+  kGuildQuestRegisterDisconnected = 110,
+  kGuildQuestNoticeOrder = 111,
+  kAuthkeyUpdate = 112,
   kSetSkillDone = 113,
+  kSetSkillExtendUnknown = 114,
   kSetSkillLevelSetUnknown = 115,
   kSetSkillResetBattleSkill = 116,
   kUseSkillSuccess = 117,
@@ -68,8 +78,11 @@ enum class GuildResultType : uint8_t {
   kChangeNameDone = 119,
   kChangeNameUnknown = 120,
   kChangeMasterDone = 121,
+  kBlockedBehaviorCreate = 123,
+  kBlockedBehaviorJoin = 124,
   kBattleSkillOpen = 125,
   kRankReflash = 127,
+  kChangeMasterPinkbean = 129,
 };
 
 // OnGuildResult case 118 code, KMST GuildSkillUse_Res_* (GuildSkillErrMessage
@@ -83,14 +96,17 @@ enum class GuildSkillUseError : uint32_t {
   kCooltime = 4,
   // 12176 This skill cannot be used
   kCannotUse = 7,
+  kNotActiveSkill = 8,
   // 12157 The guild is not there
   kNoGuild = 9,
   // 12158 You are not a guild member
   kNotGuildMember = 10,
+  kState = 11,
   // 12178 the mate is not logged in or is on another channel
   kNoTarget = 12,
   // 12177 Cannot be used here
   kFieldLimit = 13,
+  kNoMap = 14,
   // 12175 only the guild master
   kNotMaster = 17,
   // no client case, 4364 unknown reason

@@ -92,7 +92,7 @@ theSeed.floors = {
 	[46] = { objective = "Defeat 200 Wyverns." },
 	[47] = { objective = "Find the switch that opens the way to the Door, then break it." },
 	[48] = { objective = "Escort Fleta, and stay close to her at every stop!" },
-	[49] = { objective = "Answer Dorothy's Illusion. A wrong answer costs five minutes!" },
+	[49] = { objective = "Tell Dorothy's Illusion which monster hides in the cage, five times. A wrong answer costs five minutes!" },
 	[50] = { objective = "Dorothy waits at the top. Defeat her before your lives run out!" },
 } :: { [number]: Floor }
 

@@ -15,13 +15,37 @@
 
 namespace lonems::net::packets::login {
 
+// CLogin::OnCheckPasswordResult 0x9DD2B0 first byte
 enum class CheckPasswordResultCode : uint8_t {
   kSuccess = 0,
   kBlocked = 2,
+  kAbandoned = 3,
   kIncorrectPassword = 4,
   kNotRegistered = 5,
   kSystemError = 6,
   kAlreadyConnected = 7,
+  kNotConnectableWorld = 8,
+  kUnknown = 9,
+  kTimeout = 10,
+  kNotAdult = 11,
+  kAuthFail = 12,
+  kImpossibleIp = 13,
+  kNotAuthorizedNexonId = 14,
+  kNoNexonId = 15,
+  kIncorrectSsn2 = 16,
+  kIncorrectSsn2Alternate = 21,
+  kConfirmEula = 23,
+  kDownloadFullClient = 27,
+  kTransferredToNxEmailId = 40,
+  kUntransferredToNxEmailId = 41,
+  kUnauthorizedUser = 45,
+  kSelectiveShutdowned = 50,
+  kOtpRequired = 52,
+  kGuestServiceClosed = 53,
+  kChangeNewOtp = 63,
+  kBlockedByServiceArea = 64,
+  kProtectAccount = 68,
+  kProtectSsoLogin = 73,
 };
 
 enum class PinCodeResultCode : uint8_t {
@@ -56,17 +80,50 @@ enum class LoginOpt : uint8_t {
   kRegisterPic = 0,
   kEnterPic = 1,
   kNoPic = 2,
+  kNoPicAlternate = 3,
+  kPromptChangePic = 4,
+  kChangePic = 5,
+  kPicNotice908 = 6,
 };
 
 // CLogin::OnWorldInformation 0x9D8650: nonzero shows login error 67
 enum class WorldListResult : uint8_t {
   kSucceeded = 0,
+  kFailed = 1,
 };
 
 // CLogin::OnSelectWorldResult 0x9DF240: 0 reads the list, 6 shows error 15
 enum class SelectWorldResultCode : uint8_t {
   kSuccess = 0,
+  kBlocked = 2,
+  kAbandoned = 3,
+  kIncorrectPassword = 4,
+  kNotRegistered = 5,
   kSystemError = 6,
+  kAlreadyConnected = 7,
+  kNotConnectableWorld = 8,
+  kUnknown = 9,
+  kTimeout = 10,
+  kNotAdult = 11,
+  kAuthFail = 12,
+  kImpossibleIp = 13,
+  kNotAuthorizedNexonId = 14,
+  kNoNexonId = 15,
+  kIncorrectSsn2 = 16,
+  kWebAuthNeeded = 17,
+  kIncorrectSsn2Alternate = 21,
+  kContinueWorldSelection = 23,
+  kOverCountErrOtp = 25,
+  kTransferredToNxEmailId = 40,
+  kUntransferredToNxEmailId = 41,
+  kUnauthorizedUser = 45,
+  kSelectiveShutdowned = 50,
+  kOtpRequired = 52,
+  kGuestServiceClosed = 53,
+  kChangeNewOtp = 63,
+  kBlockedByServiceArea = 64,
+  kProtectAccount = 68,
+  kProtectSsoLogin = 73,
 };
 
 // CLogin::OnCheckDuplicatedIDResult 0x9D41F0: 0 keeps the name, 1 shows
@@ -83,7 +140,12 @@ enum class CheckDuplicatedIdResultCode : uint8_t {
 enum class CreateNewCharacterResultCode : uint8_t {
   kSuccess = 0,
   kSystemError = 1,
+  kTimeout = 10,
+  kTransferPending = 26,
   kInvalidName = 30,
+  kEventNewCharacterExpireFail = 49,
+  kMergeWorldCreateCharacterBanned = 62,
+  kSuccessWithSlotIncrease = 74,
   kNoEmptySlot = 75,
 };
 
@@ -105,18 +167,26 @@ enum class DeleteCharacterResultCode : uint8_t {
   kDeleteCharacterFailedProtectedItem = 44,
   kNonownerRequest = 51,
   kNotActiveAccount = 56,
+  kAntiMacroReq = 69,
   kAntiMacroCreateFailed = 70,
+  kAntiMacroIncorrect = 71,
 };
 
 // CLogin::OnSelectCharacterResult 0x9E0480: 67 shows login error 15
 enum class SelectCharacterResultCode : uint8_t {
   kSuccess = 0,
+  kAuthFail = 12,
+  kContinueCharacterSelection = 23,
+  kAlbaPerform = 39,
+  kDupMachineId = 55,
   kSystemError = 67,
 };
 
 // CLogin::OnCheckSPWResult 0x9D4550: any value shows login error 93
 enum class CheckSpwResultCode : uint8_t {
+  kSuccess = 0,
   kIncorrectSpw = 20,
+  kIncorrectSpw5th = 58,
 };
 
 // CLogin::OnReservedDeleteCharacterCancelResult 0x9CF020: others disconnect

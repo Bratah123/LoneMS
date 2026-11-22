@@ -47,6 +47,12 @@ enum class PartyAnswer : uint8_t {
   kInviteDialogOpen = 36,
   kInviteDeclined = 37,
   kInviteAccepted = 38,
+  kIntrusionShown = 39,
+  kIntrusionBlocked = 40,
+  kIntrusionWindowOpen = 41,
+  kIntrusionDialogOpen = 42,
+  kIntrusionDeclined = 43,
+  kIntrusionAccepted = 44,
   // CUIFadeYesNo::OnButtonClicked 0x735D30 / SendCloseMessage 0x736DE0
   kApplyShown = 67,
   kApplyBlocked = 69,

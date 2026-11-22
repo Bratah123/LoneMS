@@ -42,6 +42,7 @@ enum class PartyRequestType : uint8_t {
   kApplyParty = 8,
   // CField::SendPartySettingMsg 0x79C9E0: u8 appliable, str name
   kPartySetting = 13,
+  kLoadStarPlanetPoint = 14,
 };
 
 // The client's own rule before it sends a create (is_beginner_job)
@@ -137,6 +138,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kPartyRequest) {
       return;
     }
     case PartyRequestType::kInviteIntrusion:
+    case PartyRequestType::kLoadStarPlanetPoint:
       break;
   }
   util::LogWarn("[{}] Party request {} from character {} is not handled.",
@@ -167,6 +169,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kPartyResult) {
     case world::party::PartyAnswer::kApplyAccepted:
       parties.AnswerApply(client.character_id(), answer, key);
       return;
+    default:
+      break;
   }
   util::LogWarn("[{}] Party answer {} from character {} is not handled.",
                 server.name(), static_cast<int>(answer), client.character_id());

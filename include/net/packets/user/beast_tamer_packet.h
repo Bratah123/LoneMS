@@ -22,6 +22,7 @@ enum class BeastTamerEarTailPart : uint8_t {
 
 // CBeastTamerHawk state machine 0x580080 bird states, CP 626 and LP 571 u8
 enum class BeastTamerHawkState : uint8_t {
+  kIdle = 0,
   // OnArriveTarget 0x57F810 case 1: one 112110005 attack on the target mob
   kDefensiveFormation = 1,
   // ReserveSortie 0x57F500: the 112111004 sortie on the target mob

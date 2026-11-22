@@ -90,6 +90,8 @@ enum class MapTransferResultType : uint8_t {
   kCannotGo = 5,
   // StringPool 3671 / 3672, the target user is out of reach
   kTargetNotFound = 6,
+  kTargetDied = 7,
+  kNotAllowed = 8,
   // StringPool 3678 "It's the map you're currently on."
   kCurrentField = 9,
   // StringPool 3675 "This map is not available to enter for the list."

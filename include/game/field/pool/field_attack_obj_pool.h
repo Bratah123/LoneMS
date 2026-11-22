@@ -61,6 +61,7 @@ enum class B2BodyType : uint16_t {
   kCreate = 0,
   kSetVelocity = 3,
   kBox2DObjThough = 4,
+  kDestroyReserve = 5,
 };
 
 // OnB2BodyResult 0x14DB925 u8 -> BX_BODYDATA+16, the fixture shape

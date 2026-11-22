@@ -128,6 +128,7 @@ enum class ChatLogType : uint16_t {
   kUnknown40 = 40,
   // black on a white bar with no caller found, GMS only
   kUnknown41 = 41,
+  kNo = 42,
 };
 
 // CUser::OnEffect 0x14659E0 types (KMST UserEffect_*, IDB enum UserEffect)

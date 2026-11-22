@@ -77,6 +77,7 @@ enum class DialogParam : uint8_t {
   kNone = 0,
   kNoEsc = 0x01,
   kPlayerAsSpeaker = 0x02,
+  kSpeakerTemplateOverride = 4,
   kFlipSpeaker = 0x08,
   kBoxChat = 0x20,
 };

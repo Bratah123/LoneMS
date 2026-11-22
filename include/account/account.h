@@ -39,6 +39,8 @@ enum class BlockReason : uint8_t {
   kSolicitation = 14,
   kBugExploitation = 15,
   kManualTemporaryBlock = 16,
+  kFiveFailedLoginAttempts = 99,
+  kTenFailedLoginAttempts = 199,
 };
 
 // 0x9DD2B0 shows SP 3598 "permanently blocked" for an expiry year from 2079

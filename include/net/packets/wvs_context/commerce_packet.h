@@ -27,6 +27,14 @@ enum class CommerciResultType : uint8_t {
 enum class ActionBarResultType : uint32_t {
   kCreate = 5,
   kRemove = 6,
+  kCreateSelected = 7,
+  kVerifyAck = 8,
+  kVerifyState = 9,
+  kSetCoolTime = 10,
+  kUsableCntModify = 11,
+  kUsableCntReset = 12,
+  kUsableCntResetAll = 13,
+  kUsableCntPickUpFail = 14,
 };
 
 // Null refuses and only clears the exclusive request

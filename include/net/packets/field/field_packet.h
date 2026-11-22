@@ -82,8 +82,10 @@ struct DebuffObjEntry {
 // CField::OnGroupMessage nType, the same value CP 316 sends
 enum class GroupMessageType : uint8_t {
   kFriend = 0,
+  kParty = 1,
   kGuild = 2,
   kAlliance = 3,
+  kExpedition = 6,
 };
 
 // CField::OnGroupMessage 0x7B2080 (LP 375)
@@ -109,9 +111,11 @@ enum class WhisperType : uint8_t {
   kFindResult = 9,
   kWhisperResult = 10,
   kWhisper = 0x12,
+  kMonsterLifeWhisper = 19,
   kBlocked = 0x22,
   kFindLocationResult = 0x48,
   kReservedResult = 0x8A,
+  kBlowWeather = 146,
 };
 
 // CField::OnWhisper 0x7B2BB7 find result
@@ -120,6 +124,9 @@ enum class WhisperFindResult : uint8_t {
   kCashShop = 2,
   kChannel = 3,
   kNotFound = 4,
+  kMonsterLife = 5,
+  kRegionServer = 6,
+  kIndunServer = 7,
 };
 
 // CField::OnWhisper 0x7B2450: the x and y go only with kFindResult
@@ -153,11 +160,19 @@ enum class WhisperFindResult : uint8_t {
 enum class TransferFieldReqIgnoredCode : uint8_t {
   kPortalClosed = 1,
   kCannotGoThere = 2,
+  kGroundForce = 3,
+  kCannotTeleport = 4,
+  kGroundForce5 = 5,
+  kPartyLevelDifference = 6,
   kPartyMembersOnly = 7,
   kPartyLeaderOnly = 8,
   kPartyNotGathered = 9,
+  kExpeditionMembersOnly = 10,
+  kDungeonsFull = 11,
   kEntranceTimeExpired = 12,
+  kFieldsFull = 18,
   kReformParty = 19,
+  kCashShopUnavailable = 20,
 };
 
 // Unlocks exclusive requests and shows the code's message
@@ -185,10 +200,17 @@ enum class TransferChannelReqIgnoredCode : uint8_t {
 
 // CField::OnClock 0x797360 u8 clock type
 enum class ClockType : uint8_t {
+  kEventTimer = 0,
+  kWallClock = 1,
   // u32 seconds left, CClock at CField+1008 counts down from it
   kCountdown = 2,
+  kPvpTimeCounter = 3,
+  kTimerGauge = 4,
+  kArrowCountdown = 5,
+  kTimer3Countdown = 6,
   // CField::OnClock 0x797360 -> GiantBoss gauge
   kGiantBoss = 7,
+  kSmallCountdown = 101,
 };
 
 // LP 389 with a countdown. A negative value is skipped by the client
