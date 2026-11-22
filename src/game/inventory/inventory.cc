@@ -834,16 +834,12 @@ bool ChecksEquipStats(const int32_t job) {
 const item::ItemSlotPet* FindActivePet(
     const character::CharacterData& character, const int32_t index) {
   const Inventory& cash = character.inventory(InventoryType::kCash);
-  for (int16_t position = 1; std::cmp_less_equal(position, cash.slot_count());
-       ++position) {
-    const InventoryItem* slot = cash.Find(position);
-    const auto* pet =
-        slot != nullptr ? std::get_if<item::ItemSlotPet>(&slot->item) : nullptr;
-    if (pet != nullptr && pet->active_state == index + 1) {
-      return pet;
-    }
-  }
-  return nullptr;
+  const InventoryItem* slot = cash.FindIf([index](const InventoryItem& held) {
+    const auto* pet = std::get_if<item::ItemSlotPet>(&held.item);
+    return pet != nullptr && pet->active_state == index + 1;
+  });
+  return slot != nullptr ? std::get_if<item::ItemSlotPet>(&slot->item)
+                         : nullptr;
 }
 
 namespace {

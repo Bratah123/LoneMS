@@ -23,6 +23,7 @@
 #include "game/field/move_path.h"
 #include "game/field/pool/affected_area_pool.h"
 #include "game/field/pool/debuff_obj_pool.h"
+#include "game/field/pool/decomposer_pool.h"
 #include "game/field/pool/drop_pool.h"
 #include "game/field/pool/employee_pool.h"
 #include "game/field/pool/field_attack_obj_pool.h"
@@ -48,6 +49,7 @@
 #include "net/packets/field/field_packet.h"
 #include "net/packets/field/mob_pool_packet.h"
 #include "net/packets/stage/stage_packet.h"
+#include "net/packets/user/gather_packet.h"
 #include "script/script_engine.h"
 #include "user/user.h"
 #include "util/rng.h"
@@ -626,6 +628,19 @@ class Field {
   std::optional<ReactorHitResult> OnReactorHit(const user::User& user,
                                                const ReactorHitRequest& request,
                                                FieldClock::time_point now);
+  // Claims a gather reactor. The caller sends the LP 635 result
+  [[nodiscard]] net::packets::gather::GatherResult StartGather(
+      user::User& user, ObjectId reactor_object_id, FieldClock::time_point now);
+  // CP 672 on a gather reactor. False for any other reactor
+  bool OnGatherHit(const user::User& user, const ReactorHitRequest& request,
+                   FieldClock::time_point now);
+  // The reward when the claim's hits and time add up, else a reset
+  void EndGather(user::User& user, ObjectId reactor_object_id,
+                 FieldClock::time_point now);
+  // Ends the user's claim with LP 557 0 to the field
+  void ReleaseGather(user::User& user, FieldClock::time_point now);
+  // Releases stale gather claims, then spawns a due rare gather reactor
+  void UpdateGathering(FieldClock::time_point now);
   // A refusal resends the unchanged state, the click's held items go on 1
   std::optional<ReactorHitResult> OnReactorClick(user::User& user,
                                                  ObjectId object_id,
@@ -672,6 +687,7 @@ class Field {
   [[nodiscard]] const ReactorPool& reactor_pool() const {
     return reactor_pool_;
   }
+  [[nodiscard]] ReactorPool& reactor_pool() { return reactor_pool_; }
   // A script's reactor, shown to the field, never respawned. 0 when refused
   ObjectId SpawnScriptedReactor(int32_t template_id, int16_t x, int16_t y,
                                 bool flip);
@@ -746,6 +762,10 @@ class Field {
   }
   [[nodiscard]] const mini_room::MiniRoomPool& mini_room_pool() const {
     return mini_room_pool_;
+  }
+  [[nodiscard]] DecomposerPool& decomposer_pool() { return decomposer_pool_; }
+  [[nodiscard]] const DecomposerPool& decomposer_pool() const {
+    return decomposer_pool_;
   }
   [[nodiscard]] EmployeePool& employee_pool() { return employee_pool_; }
   [[nodiscard]] const EmployeePool& employee_pool() const {
@@ -1035,6 +1055,7 @@ class Field {
   RuneStonePool rune_stone_pool_;
   OpenGatePool open_gate_pool_;
   EmployeePool employee_pool_;
+  DecomposerPool decomposer_pool_;
   mini_room::MiniRoomPool mini_room_pool_{*this};
   // The actions this field's mob behaviors queued, never another field's
   mob::MobActionQueue mob_actions_;

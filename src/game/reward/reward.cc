@@ -32,6 +32,7 @@
 #include "wz/item_info.h"
 #include "wz/mob_info.h"
 #include "wz/quest_info.h"
+#include "wz/reactor_info.h"
 
 namespace lonems::game::reward {
 
@@ -184,8 +185,8 @@ constexpr std::array<std::string_view, 6> kEntryKeys = {
     "item", "min", "max", "prob", "quest", "period"};
 constexpr std::array<std::string_view, 8> kGlobalKeys = {
     "item", "min_level", "max_level", "min", "max", "prob", "quest", "period"};
-constexpr std::array<std::string_view, 1> kMobFileKeys = {"mob"};
 constexpr std::array<std::string_view, 1> kGlobalFileKeys = {"global"};
+constexpr std::array<std::string_view, 2> kReactorKeys = {"id", "entries"};
 
 std::optional<RewardEntry> LoadEntry(FileLoader& loader,
                                      const toml::table& row) {
@@ -260,6 +261,30 @@ std::optional<MesoReward> LoadMeso(FileLoader& loader, const toml::node& node) {
                     .prob = static_cast<int32_t>(*prob)};
 }
 
+void LoadEntries(FileLoader& loader, const toml::table& table,
+                 std::vector<RewardEntry>& entries) {
+  const toml::node* node = table.get("entries");
+  if (node == nullptr) {
+    return;
+  }
+  const toml::array* rows = node->as_array();
+  if (rows == nullptr) {
+    loader.Error(*node, "entries", "must be an array of { item, ... }");
+    return;
+  }
+  for (const toml::node& row : *rows) {
+    const toml::table* entry = row.as_table();
+    if (entry == nullptr) {
+      loader.Error(row, "entries", "each entry must be a table");
+      continue;
+    }
+    loader.CheckKeys(*entry, kEntryKeys, "an entry");
+    if (std::optional<RewardEntry> loaded = LoadEntry(loader, *entry)) {
+      entries.push_back(*loaded);
+    }
+  }
+}
+
 void LoadMob(FileLoader& loader, const toml::table& table,
              std::vector<MobReward>& mobs, std::vector<RewardEntry>& entries,
              std::vector<int32_t>& lines) {
@@ -284,24 +309,7 @@ void LoadMob(FileLoader& loader, const toml::table& table,
       loader.Error(*global, "global", "must be true or false");
     }
   }
-  if (const toml::node* node = table.get("entries")) {
-    const toml::array* rows = node->as_array();
-    if (rows == nullptr) {
-      loader.Error(*node, "entries", "must be an array of { item, ... }");
-    } else {
-      for (const toml::node& row : *rows) {
-        const toml::table* entry = row.as_table();
-        if (entry == nullptr) {
-          loader.Error(row, "entries", "each entry must be a table");
-          continue;
-        }
-        loader.CheckKeys(*entry, kEntryKeys, "an entry");
-        if (std::optional<RewardEntry> loaded = LoadEntry(loader, *entry)) {
-          entries.push_back(*loaded);
-        }
-      }
-    }
-  }
+  LoadEntries(loader, table, entries);
   mob.entry_count = static_cast<uint32_t>(entries.size() - mob.first_entry);
   if (mob.entry_count + 1 > constants::kMaxRewardsPerKill) {
     loader.Error(
@@ -358,6 +366,67 @@ void LoadGlobal(FileLoader& loader, const toml::table& table,
                      .max_level = static_cast<int32_t>(*max_level)});
 }
 
+void LoadReactor(FileLoader& loader, const toml::table& table,
+                 std::vector<ReactorReward>& reactors,
+                 std::vector<RewardEntry>& entries,
+                 std::vector<int32_t>& lines) {
+  loader.CheckKeys(table, kReactorKeys, "[[reactor]]");
+  const toml::node* ids = table.get("id");
+  if (ids == nullptr) {
+    loader.Error(table, "id", "a reactor reward needs at least one id");
+    return;
+  }
+  ReactorReward reactor{.reactor_id = 0,
+                        .first_entry = static_cast<uint32_t>(entries.size()),
+                        .entry_count = 0};
+  LoadEntries(loader, table, entries);
+  reactor.entry_count =
+      static_cast<uint32_t>(entries.size() - reactor.first_entry);
+  for (const RewardEntry& entry :
+       std::span(entries).subspan(reactor.first_entry)) {
+    if (entry.quest_id != 0 || entry.period_minutes != 0) {
+      loader.Error(table, "entries",
+                   std::format("item {} has a quest or a period, which a "
+                               "reactor drop cannot carry",
+                               entry.item_id));
+    }
+  }
+  if (reactor.entry_count > constants::kMaxRewardsPerKill) {
+    loader.Error(
+        table, "entries",
+        std::format("reactor reward has {} entries, at most {} can "
+                    "drop",
+                    reactor.entry_count, constants::kMaxRewardsPerKill));
+  }
+  const auto add = [&](const toml::node& node) {
+    const auto id = node.value_exact<int64_t>();
+    if (!id || *id < 1 || *id > kInt32Max) {
+      loader.Error(node, "id", "expected a positive reactor id");
+      return;
+    }
+    reactor.reactor_id = static_cast<int32_t>(*id);
+    if (wz::ReactorInfo::Get().GetReactorTemplate(reactor.reactor_id) ==
+        nullptr) {
+      loader.Error(
+          node, "id",
+          std::format("reactor {} is not in Reactor.wz", reactor.reactor_id));
+      return;
+    }
+    reactors.push_back(reactor);
+    lines.push_back(static_cast<int32_t>(node.source().begin.line));
+  };
+  if (const toml::array* list = ids->as_array()) {
+    if (list->empty()) {
+      loader.Error(*ids, "id", "a reactor reward needs at least one id");
+    }
+    for (const toml::node& node : *list) {
+      add(node);
+    }
+  } else {
+    add(*ids);
+  }
+}
+
 const toml::array* TableArray(FileLoader& loader, const toml::table& file,
                               const std::string_view key) {
   const toml::node* node = file.get(key);
@@ -372,15 +441,72 @@ const toml::array* TableArray(FileLoader& loader, const toml::table& file,
   return array;
 }
 
+// Every .toml of root holds [[kind]] tables. An id listed twice is an error
+template <typename Reward>
+void LoadRewardFiles(
+    const std::filesystem::path& root, const std::string_view kind,
+    int32_t Reward::* const id, std::vector<RewardLoadError>& errors,
+    std::vector<Reward>& rewards, std::vector<RewardEntry>& entries,
+    void (*const load)(FileLoader&, const toml::table&, std::vector<Reward>&,
+                       std::vector<RewardEntry>&, std::vector<int32_t>&)) {
+  std::error_code error;
+  std::vector<std::filesystem::path> files;
+  for (const auto& entry : std::filesystem::directory_iterator(root, error)) {
+    if (entry.is_regular_file() && entry.path().extension() == ".toml") {
+      files.push_back(entry.path());
+    }
+  }
+  std::ranges::sort(files);
+  const std::string where = std::format("a {} file", kind);
+  std::vector<std::pair<int32_t, std::string>> seen;
+  for (const std::filesystem::path& file : files) {
+    FileLoader loader(Path(file), errors);
+    toml::parse_result parsed = toml::parse_file(Path(file));
+    if (!parsed) {
+      loader.Error(parsed.error().source(), "",
+                   std::string(parsed.error().description()));
+      continue;
+    }
+    loader.CheckKeys(parsed.table(), std::span(&kind, 1), where);
+    const toml::array* tables = TableArray(loader, parsed.table(), kind);
+    if (tables == nullptr) {
+      continue;
+    }
+    std::vector<int32_t> lines;
+    const size_t first = rewards.size();
+    for (const toml::node& node : *tables) {
+      load(loader, *node.as_table(), rewards, entries, lines);
+    }
+    for (size_t i = first; i < rewards.size(); ++i) {
+      seen.emplace_back(rewards[i].*id,
+                        std::format("{}:{}", loader.path(), lines[i - first]));
+    }
+  }
+  std::ranges::sort(seen);
+  for (size_t i = 1; i < seen.size(); ++i) {
+    if (seen[i].first == seen[i - 1].first) {
+      errors.push_back(
+          {.path = seen[i].second,
+           .line = 0,
+           .key = "id",
+           .message = std::format("{} {} is already listed at {}", kind,
+                                  seen[i].first, seen[i - 1].second)});
+    }
+  }
+}
+
 }  // namespace
 
 RewardInfo::RewardInfo(std::vector<MobReward> mobs,
                        std::vector<RewardEntry> entries,
-                       std::vector<GlobalReward> globals)
+                       std::vector<GlobalReward> globals,
+                       std::vector<ReactorReward> reactors)
     : mobs_(std::move(mobs)),
+      reactors_(std::move(reactors)),
       entries_(std::move(entries)),
       globals_(std::move(globals)) {
   std::ranges::sort(mobs_, {}, &MobReward::mob_id);
+  std::ranges::sort(reactors_, {}, &ReactorReward::reactor_id);
   for (const MobReward& mob : mobs_) {
     for (const RewardEntry& entry : this->entries(mob)) {
       if (entry.item_id != 0 && entry.prob > 0) {
@@ -413,6 +539,13 @@ const MobReward* RewardInfo::GetMob(const int32_t mob_id) const {
   const auto found =
       std::ranges::lower_bound(mobs_, mob_id, {}, &MobReward::mob_id);
   return found == mobs_.end() || found->mob_id != mob_id ? nullptr : &*found;
+}
+
+const ReactorReward* RewardInfo::GetReactor(const int32_t reactor_id) const {
+  const auto found = std::ranges::lower_bound(reactors_, reactor_id, {},
+                                              &ReactorReward::reactor_id);
+  return found == reactors_.end() || found->reactor_id != reactor_id ? nullptr
+                                                                     : &*found;
 }
 
 std::optional<MesoReward> GetMesoRule(const wz::MobTemplate& mob) {
@@ -801,53 +934,11 @@ RewardLoadResult LoadRewardInfo(const std::filesystem::path& root) {
          .message = "the mob reward folder does not exist"});
     return result;
   }
-  std::vector<std::filesystem::path> files;
-  for (const auto& entry :
-       std::filesystem::directory_iterator(mob_root, error)) {
-    if (entry.is_regular_file() && entry.path().extension() == ".toml") {
-      files.push_back(entry.path());
-    }
-  }
-  std::ranges::sort(files);
-
   std::vector<MobReward> mobs;
   std::vector<RewardEntry> entries;
   std::vector<GlobalReward> globals;
-  std::vector<std::pair<int32_t, std::string>> seen;
-  for (const std::filesystem::path& file : files) {
-    FileLoader loader(Path(file), result.errors);
-    toml::parse_result parsed = toml::parse_file(Path(file));
-    if (!parsed) {
-      loader.Error(parsed.error().source(), "",
-                   std::string(parsed.error().description()));
-      continue;
-    }
-    loader.CheckKeys(parsed.table(), kMobFileKeys, "a mob file");
-    const toml::array* tables = TableArray(loader, parsed.table(), "mob");
-    if (tables == nullptr) {
-      continue;
-    }
-    std::vector<int32_t> lines;
-    const size_t first = mobs.size();
-    for (const toml::node& node : *tables) {
-      LoadMob(loader, *node.as_table(), mobs, entries, lines);
-    }
-    for (size_t i = first; i < mobs.size(); ++i) {
-      seen.emplace_back(mobs[i].mob_id,
-                        std::format("{}:{}", loader.path(), lines[i - first]));
-    }
-  }
-  std::ranges::sort(seen);
-  for (size_t i = 1; i < seen.size(); ++i) {
-    if (seen[i].first == seen[i - 1].first) {
-      result.errors.push_back(
-          {.path = seen[i].second,
-           .line = 0,
-           .key = "id",
-           .message = std::format("mob {} is already listed at {}",
-                                  seen[i].first, seen[i - 1].second)});
-    }
-  }
+  LoadRewardFiles(mob_root, "mob", &MobReward::mob_id, result.errors, mobs,
+                  entries, LoadMob);
 
   const std::filesystem::path global_file = root / "global.toml";
   if (std::filesystem::is_regular_file(global_file, error)) {
@@ -867,11 +958,19 @@ RewardLoadResult LoadRewardInfo(const std::filesystem::path& root) {
     }
   }
 
+  std::vector<ReactorReward> reactors;
+  const std::filesystem::path reactor_root = root / "reactor";
+  if (std::filesystem::is_directory(reactor_root, error)) {
+    LoadRewardFiles(reactor_root, "reactor", &ReactorReward::reactor_id,
+                    result.errors, reactors, entries, LoadReactor);
+  }
+
   if (!result.errors.empty()) {
     return result;
   }
   result.info = std::make_shared<const RewardInfo>(
-      std::move(mobs), std::move(entries), std::move(globals));
+      std::move(mobs), std::move(entries), std::move(globals),
+      std::move(reactors));
   return result;
 }
 

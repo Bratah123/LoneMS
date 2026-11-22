@@ -19,6 +19,9 @@ namespace lonems::net::packets::reactor_pool {
 // CReactorPool::OnReactorLeaveField 0xC1BFB0. Gone 400 ms later, or after a hit
 [[nodiscard]] OutPacket ReactorLeaveField(const game::field::Reactor& reactor);
 
+// CReactorPool::OnReactorResetState 0xC20B50: u32 id only, back to state 0
+[[nodiscard]] OutPacket ReactorResetState(const game::field::Reactor& reactor);
+
 }  // namespace lonems::net::packets::reactor_pool
 
 #endif  // LONEMS_NET_PACKETS_FIELD_REACTOR_POOL_PACKET_H_

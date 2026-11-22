@@ -17,6 +17,7 @@
 #include <utility>
 #include <vector>
 
+#include "util/ascii.h"
 #include "util/log.h"
 #include "util/numeric.h"
 #include "wz/game_data.h"
@@ -362,8 +363,8 @@ std::span<const T> SliceSection(const std::vector<T>& values,
   return std::span(values).subspan(range.offset, range.count);
 }
 
-constexpr auto kTaggedObjectLayerNames = std::to_array<std::string_view>(
-    {"0", "1", "2", "3", "4", "5", "6", "7"});
+constexpr auto kTaggedObjectLayerNames =
+    std::to_array<std::string_view>({"0", "1", "2", "3", "4", "5", "6", "7"});
 
 SectionRange ParseFieldTaggedObjects(const int32_t field_id, WzProperty image,
                                      std::vector<TaggedObject>& tagged) {
@@ -375,7 +376,8 @@ SectionRange ParseFieldTaggedObjects(const int32_t field_id, WzProperty image,
     }
     range.present = true;
     for (const WzProperty object : layer["obj"]) {
-      const std::string_view tag = object["tags"].GetString();
+      // 910001000 has "production_92040000 " with a trailing space
+      const std::string_view tag = util::TrimAscii(object["tags"].GetString());
       if (tag.empty()) {
         continue;
       }
@@ -387,9 +389,8 @@ SectionRange ParseFieldTaggedObjects(const int32_t field_id, WzProperty image,
         range.count = tagged.size() - range.offset;
         return range;
       }
-      tagged.push_back({.tag = tag,
-                        .x = object.GetInt("x", 0),
-                        .y = object.GetInt("y", 0)});
+      tagged.push_back(
+          {.tag = tag, .x = object.GetInt("x", 0), .y = object.GetInt("y", 0)});
     }
   }
   range.count = tagged.size() - range.offset;

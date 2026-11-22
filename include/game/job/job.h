@@ -288,6 +288,8 @@ enum class Race : int32_t {
 // Unlike GetJobLevel, every dual blade advancement counts one step
 [[nodiscard]] int32_t GetJobLevelDetail(int32_t job);
 [[nodiscard]] bool IsSkillNeedMasterLevel(int32_t skill_id);
+// is_making_skill 0x5B1DB0: id / 1000000 == 92 and id % 10000 == 0
+[[nodiscard]] bool IsMakingSkill(int32_t skill_id);
 [[nodiscard]] bool IsMakingSkillRecipe(int32_t skill_id);
 
 }  // namespace lonems::game::job

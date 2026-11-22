@@ -1,0 +1,247 @@
+# Gather drops of the Ardentmill herbs (1000xx) and veins (2000xx)
+# prob is in millionths (1000000 always drops), each entry rolls on its own.
+# GatherDropR raises every chance by its percent, and the tool's incNum adds
+# to every count on incNumProb. The items per tier follow the v176 tables,
+# with the first item of a tier always dropping. The v176 Treasure Chest
+# flowers 4034886-4034892 are not in v162.4 Item.wz, so the chests give the
+# powders and essences of the Gold Flower instead. Every herb can give a Herb
+# Root and every vein an Ore Fragment, which quests 7955 / 7956 ask 10 of
+
+[[reactor]]
+id = 100000  # Silver Herb
+entries = [
+  { item = 4022000, min = 1, max = 1, prob = 1000000 },  # Marjoram Seed
+  { item = 4022001, min = 1, max = 1, prob = 300000 },  # Marjoram Flower
+  { item = 4022023, min = 1, max = 1, prob = 200000 },  # Herb Root
+]
+
+# Saffron's Herb Field 910001001: Clary Sage for quests 3195 and 3196
+[[reactor]]
+id = 100010
+entries = [
+  { item = 4022022, min = 1, max = 1, prob = 1000000 },  # Clary Sage
+]
+
+[[reactor]]
+id = 100001  # Magenta Herb
+entries = [
+  { item = 4022002, min = 1, max = 1, prob = 1000000 },  # Lavender Seed
+  { item = 4022003, min = 1, max = 1, prob = 300000 },  # Lavender Flower
+  { item = 4022023, min = 1, max = 1, prob = 200000 },  # Herb Root
+]
+
+[[reactor]]
+id = 100002  # Blue Herb
+entries = [
+  { item = 4022004, min = 1, max = 1, prob = 1000000 },  # Rosemary Seed
+  { item = 4022005, min = 1, max = 1, prob = 300000 },  # Rosemary Flower
+  { item = 4022023, min = 1, max = 1, prob = 200000 },  # Herb Root
+]
+
+[[reactor]]
+id = 100003  # Brown Herb
+entries = [
+  { item = 4022006, min = 1, max = 1, prob = 1000000 },  # Mandarin Seed
+  { item = 4022007, min = 1, max = 1, prob = 300000 },  # Mandarin Flower
+  { item = 4022023, min = 1, max = 1, prob = 200000 },  # Herb Root
+]
+
+[[reactor]]
+id = 100004  # Emerald Herb
+entries = [
+  { item = 4022008, min = 1, max = 1, prob = 1000000 },  # Lemon Balm Seed
+  { item = 4022009, min = 1, max = 1, prob = 300000 },  # Lemon Balm Flower
+  { item = 4022010, min = 1, max = 1, prob = 150000 },  # Peppermint Flower
+  { item = 4022023, min = 1, max = 1, prob = 200000 },  # Herb Root
+]
+
+[[reactor]]
+id = 100005  # Gold Herb
+entries = [
+  { item = 4022011, min = 1, max = 1, prob = 1000000 },  # Jasmine Seed
+  { item = 4022012, min = 1, max = 1, prob = 300000 },  # Jasmine Flower
+  { item = 4022023, min = 1, max = 1, prob = 200000 },  # Herb Root
+]
+
+[[reactor]]
+id = 100006  # Aquamarine Herb
+entries = [
+  { item = 4022013, min = 1, max = 1, prob = 1000000 },  # Tea Tree Seed
+  { item = 4022014, min = 1, max = 1, prob = 300000 },  # Tea Tree Flower
+  { item = 4022023, min = 1, max = 1, prob = 200000 },  # Herb Root
+]
+
+[[reactor]]
+id = 100007  # Red Herb
+entries = [
+  { item = 4022015, min = 1, max = 1, prob = 1000000 },  # Chamomile Seed
+  { item = 4022016, min = 1, max = 1, prob = 300000 },  # Chamomile Flower
+  { item = 4022023, min = 1, max = 1, prob = 200000 },  # Herb Root
+]
+
+[[reactor]]
+id = 100008  # Black Herb
+entries = [
+  { item = 4022017, min = 1, max = 1, prob = 1000000 },  # Patchouli Seed
+  { item = 4022018, min = 1, max = 1, prob = 300000 },  # Patchouli Flower
+  { item = 4022023, min = 1, max = 1, prob = 200000 },  # Herb Root
+]
+
+[[reactor]]
+id = 100009  # Purple Herb
+entries = [
+  { item = 4022019, min = 1, max = 1, prob = 1000000 },  # Juniper Berry Seed
+  { item = 4022020, min = 1, max = 1, prob = 300000 },  # Juniper Berry Flower
+  { item = 4022021, min = 1, max = 1, prob = 150000 },  # Hyssop Flower
+  { item = 4022023, min = 1, max = 1, prob = 200000 },  # Herb Root
+]
+
+[[reactor]]
+id = [100011, 200011, 100014, 200014]  # Gold Flower, Heartstone, the chests
+entries = [
+  { item = 4007001, min = 1, max = 1, prob = 250000 },  # Magic Powder (White)
+  { item = 4007002, min = 1, max = 1, prob = 250000 },  # Magic Powder (Blue)
+  { item = 4007003, min = 1, max = 1, prob = 250000 },  # Magic Powder (Green)
+  { item = 4007004, min = 1, max = 1, prob = 250000 },  # Magic Powder (Yellow)
+  { item = 4007005, min = 1, max = 1, prob = 250000 },  # Magic Powder (Purple)
+  { item = 4007006, min = 1, max = 1, prob = 250000 },  # Magic Powder (Red)
+  { item = 4007007, min = 1, max = 1, prob = 250000 },  # Magic Powder (Black)
+  { item = 4021022, min = 1, max = 1, prob = 150000 },  # Primal Essence
+  { item = 4023023, min = 1, max = 1, prob = 150000 },  # Dusk Essence
+  { item = 4020009, min = 1, max = 1, prob = 100000 },  # Piece of Time
+]
+
+[[reactor]]
+id = 100012  # Mysterious Herb
+entries = [
+  { item = 4023025, min = 1, max = 1, prob = 1000000 },  # Unrelenting Flame
+  { item = 4023024, min = 1, max = 1, prob = 200000 },  # Brilliant Dusk Essence
+  { item = 4021022, min = 1, max = 1, prob = 300000 },  # Primal Essence
+  { item = 4023023, min = 1, max = 1, prob = 300000 },  # Dusk Essence
+  { item = 4020009, min = 1, max = 1, prob = 100000 },  # Piece of Time
+  { item = 4022023, min = 1, max = 1, prob = 200000 },  # Herb Root
+]
+
+[[reactor]]
+id = 100013  # Mysterious Legendary Herb
+entries = [
+  { item = 4023025, min = 1, max = 1, prob = 1000000 },  # Unrelenting Flame
+  { item = 4023026, min = 1, max = 1, prob = 300000 },  # Forever Unrelenting Flame
+  { item = 4023024, min = 1, max = 1, prob = 300000 },  # Brilliant Dusk Essence
+  { item = 4021022, min = 1, max = 1, prob = 300000 },  # Primal Essence
+  { item = 4023023, min = 1, max = 1, prob = 300000 },  # Dusk Essence
+  { item = 4020009, min = 1, max = 1, prob = 150000 },  # Piece of Time
+  { item = 4022023, min = 1, max = 1, prob = 200000 },  # Herb Root
+]
+
+[[reactor]]
+id = 200000  # Silver Vein
+entries = [
+  { item = 4010004, min = 1, max = 1, prob = 1000000 },  # Silver Ore
+  { item = 4020004, min = 1, max = 1, prob = 300000 },  # Opal Ore
+  { item = 4011010, min = 1, max = 1, prob = 200000 },  # Ore Fragment
+]
+
+# Cole's Mine 910001002: Faded Silver Ore for quests 3197 and 3198
+[[reactor]]
+id = 200010
+entries = [
+  { item = 4010008, min = 1, max = 1, prob = 1000000 },  # Faded Silver Ore
+]
+
+[[reactor]]
+id = 200001  # Magenta Vein
+entries = [
+  { item = 4010005, min = 1, max = 1, prob = 1000000 },  # Orihalcon Ore
+  { item = 4020001, min = 1, max = 1, prob = 300000 },  # Amethyst Ore
+  { item = 4011010, min = 1, max = 1, prob = 200000 },  # Ore Fragment
+]
+
+[[reactor]]
+id = 200002  # Blue Vein
+entries = [
+  { item = 4010001, min = 1, max = 1, prob = 1000000 },  # Steel Ore
+  { item = 4020005, min = 1, max = 1, prob = 300000 },  # Sapphire Ore
+  { item = 4011010, min = 1, max = 1, prob = 200000 },  # Ore Fragment
+]
+
+[[reactor]]
+id = 200003  # Brown Vein
+entries = [
+  { item = 4010003, min = 1, max = 1, prob = 1000000 },  # Adamantium Ore
+  { item = 4010000, min = 1, max = 1, prob = 300000 },  # Bronze Ore
+  { item = 4011010, min = 1, max = 1, prob = 200000 },  # Ore Fragment
+]
+
+[[reactor]]
+id = 200004  # Emerald Vein
+entries = [
+  { item = 4010002, min = 1, max = 1, prob = 1000000 },  # Mithril Ore
+  { item = 4020003, min = 1, max = 1, prob = 300000 },  # Emerald Ore
+  { item = 4004002, min = 1, max = 1, prob = 150000 },  # DEX Crystal Ore
+  { item = 4011010, min = 1, max = 1, prob = 200000 },  # Ore Fragment
+]
+
+[[reactor]]
+id = 200005  # Gold Vein
+entries = [
+  { item = 4010006, min = 1, max = 1, prob = 1000000 },  # Gold Ore
+  { item = 4020006, min = 1, max = 1, prob = 300000 },  # Topaz Ore
+  { item = 4011010, min = 1, max = 1, prob = 200000 },  # Ore Fragment
+]
+
+[[reactor]]
+id = 200006  # Aquamarine Vein
+entries = [
+  { item = 4020002, min = 1, max = 1, prob = 1000000 },  # AquaMarine Ore
+  { item = 4020007, min = 1, max = 1, prob = 300000 },  # Diamond Ore
+  { item = 4011010, min = 1, max = 1, prob = 200000 },  # Ore Fragment
+]
+
+[[reactor]]
+id = 200007  # Red Vein
+entries = [
+  { item = 4020000, min = 1, max = 1, prob = 1000000 },  # Garnet Ore
+  { item = 4004000, min = 1, max = 1, prob = 150000 },  # Power Crystal Ore
+  { item = 4011010, min = 1, max = 1, prob = 200000 },  # Ore Fragment
+]
+
+[[reactor]]
+id = 200008  # Black Vein
+entries = [
+  { item = 4020008, min = 1, max = 1, prob = 1000000 },  # Black Crystal Ore
+  { item = 4004004, min = 1, max = 1, prob = 150000 },  # Dark Crystal Ore
+  { item = 4011010, min = 1, max = 1, prob = 200000 },  # Ore Fragment
+]
+
+[[reactor]]
+id = 200009  # Purple Vein
+entries = [
+  { item = 4010007, min = 1, max = 1, prob = 1000000 },  # Lidium Ore
+  { item = 4004001, min = 1, max = 1, prob = 150000 },  # Wisdom Crystal Ore
+  { item = 4004003, min = 1, max = 1, prob = 150000 },  # LUK Crystal Ore
+  { item = 4011010, min = 1, max = 1, prob = 200000 },  # Ore Fragment
+]
+
+[[reactor]]
+id = 200012  # Mysterious Vein
+entries = [
+  { item = 4021041, min = 1, max = 1, prob = 1000000 },  # Cubic Blade
+  { item = 4023024, min = 1, max = 1, prob = 200000 },  # Brilliant Dusk Essence
+  { item = 4021022, min = 1, max = 1, prob = 300000 },  # Primal Essence
+  { item = 4023023, min = 1, max = 1, prob = 300000 },  # Dusk Essence
+  { item = 4020009, min = 1, max = 1, prob = 100000 },  # Piece of Time
+  { item = 4011010, min = 1, max = 1, prob = 200000 },  # Ore Fragment
+]
+
+[[reactor]]
+id = 200013  # Mysterious Legendary Vein
+entries = [
+  { item = 4021041, min = 1, max = 1, prob = 1000000 },  # Cubic Blade
+  { item = 4021042, min = 1, max = 1, prob = 300000 },  # Cubic Chaos Blade
+  { item = 4023024, min = 1, max = 1, prob = 300000 },  # Brilliant Dusk Essence
+  { item = 4021022, min = 1, max = 1, prob = 300000 },  # Primal Essence
+  { item = 4023023, min = 1, max = 1, prob = 300000 },  # Dusk Essence
+  { item = 4020009, min = 1, max = 1, prob = 150000 },  # Piece of Time
+  { item = 4011010, min = 1, max = 1, prob = 200000 },  # Ore Fragment
+]

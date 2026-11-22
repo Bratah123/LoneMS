@@ -87,4 +87,22 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   }
 }
 
+// CUIMakingSkill::OnButtonClicked 0x1070370, the Meister effect box
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kReqMakingSkillEff) {
+  const uint8_t on = packet.Decode1();
+  if (packet.failed() || on > 1) {
+    return;
+  }
+  client.OnMeisterEffectToggle(on != 0, game::field::FieldClock::now());
+}
+
+// CUIStudyMakingSkill::Update 0x13242E0
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMirrorStudyComplete) {
+  const auto grade = static_cast<int32_t>(packet.Decode4());
+  if (packet.failed()) {
+    return;
+  }
+  client.OnMirrorStudyComplete(grade);
+}
+
 }  // namespace lonems::server

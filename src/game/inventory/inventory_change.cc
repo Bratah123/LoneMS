@@ -364,8 +364,7 @@ struct EquipTarget {
 }
 
 bool IsExpired(const item::ItemSlot& item, const int64_t now) {
-  const int64_t expire = item::Base(item).date_expire;
-  return expire != 0 && expire <= now;
+  return item::Base(item).IsExpired(now);
 }
 
 int16_t Position(const BodyPart part, const bool cash) {

@@ -124,6 +124,18 @@ class Inventory {
     }
   }
 
+  // The first item of the main slots that passes, by ascending position
+  template <typename Predicate>
+  [[nodiscard]] const InventoryItem* FindIf(const Predicate& predicate) const {
+    for (size_t position = 1; position < bag_.size(); ++position) {
+      if (bag_[position] != kEmptySlot &&
+          predicate(items_[bag_[position] - 1])) {
+        return &items_[bag_[position] - 1];
+      }
+    }
+    return nullptr;
+  }
+
  private:
   struct SparseSlot {
     int16_t position = 0;

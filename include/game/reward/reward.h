@@ -51,6 +51,13 @@ struct MobReward {
   bool global = true;
 };
 
+// The drops of a gather reactor, data/reward/reactor
+struct ReactorReward {
+  int32_t reactor_id = 0;
+  uint32_t first_entry = 0;
+  uint32_t entry_count = 0;
+};
+
 // A drop from every mob whose level is in [min_level, max_level]
 struct GlobalReward {
   RewardEntry entry;
@@ -70,7 +77,8 @@ class RewardInfo {
  public:
   RewardInfo() = default;
   RewardInfo(std::vector<MobReward> mobs, std::vector<RewardEntry> entries,
-             std::vector<GlobalReward> globals);
+             std::vector<GlobalReward> globals,
+             std::vector<ReactorReward> reactors = {});
 
   [[nodiscard]] const MobReward* GetMob(int32_t mob_id) const;
   [[nodiscard]] std::span<const RewardEntry> entries(
@@ -78,6 +86,15 @@ class RewardInfo {
     return std::span(entries_).subspan(mob.first_entry, mob.entry_count);
   }
   [[nodiscard]] std::span<const MobReward> mobs() const { return mobs_; }
+  [[nodiscard]] std::span<const ReactorReward> reactors() const {
+    return reactors_;
+  }
+  [[nodiscard]] const ReactorReward* GetReactor(int32_t reactor_id) const;
+  [[nodiscard]] std::span<const RewardEntry> entries(
+      const ReactorReward& reactor) const {
+    return std::span(entries_).subspan(reactor.first_entry,
+                                       reactor.entry_count);
+  }
   [[nodiscard]] std::span<const GlobalReward> globals() const {
     return globals_;
   }
@@ -87,6 +104,7 @@ class RewardInfo {
 
  private:
   std::vector<MobReward> mobs_;
+  std::vector<ReactorReward> reactors_;
   std::vector<RewardEntry> entries_;
   std::vector<GlobalReward> globals_;
   std::vector<ItemDropper> droppers_;
@@ -270,7 +288,7 @@ struct RewardLoadResult {
 // data/reward under LONEMS_DATA_DIR, or LONEMS_REWARD_DIR
 [[nodiscard]] std::filesystem::path RewardRootFromEnvironment();
 
-// Reads <root>/global.toml and <root>/mob/*.toml. Errors leave info empty
+// Reads global.toml, mob/*.toml and reactor/*.toml. Errors leave info empty
 [[nodiscard]] RewardLoadResult LoadRewardInfo(
     const std::filesystem::path& root);
 

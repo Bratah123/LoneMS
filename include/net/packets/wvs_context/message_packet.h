@@ -94,6 +94,11 @@ struct IncExpMessage {
 [[nodiscard]] OutPacket IncPop(int32_t pop);
 // CWvsContext::OnIncMoneyMessage 0x16F4260
 [[nodiscard]] OutPacket IncMoney(int32_t money);
+// OnIncMoneyMessage 0x16F4260 reason 24: StringPool 8235 with the user's name
+[[nodiscard]] OutPacket IncMoneyByDecomposerFee(int32_t money,
+                                                std::string_view user_name);
+// CWvsContext::OnIncFatigueByRestMessage 0x16F3640, StringPool 8388
+[[nodiscard]] OutPacket IncFatigueByRest();
 // CWvsContext::OnGiveBuffMessage 0x16F49C0: the item's desc to the chat log
 [[nodiscard]] OutPacket GiveBuff(int32_t item_id);
 // CWvsContext::OnAndroidMachineHeartAlsetMessage 0x16F3580, StringPool 8387

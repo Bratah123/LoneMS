@@ -446,6 +446,16 @@ bool CanMergeBundle(const ItemSlotBundle& bundle, const int32_t item_id,
 
 namespace {
 
+constexpr std::array<int16_t ItemSlotEquipBase::*, 15> kVariedEquipStats = {
+    &ItemSlotEquipBase::str,    &ItemSlotEquipBase::dex,
+    &ItemSlotEquipBase::int_,   &ItemSlotEquipBase::luk,
+    &ItemSlotEquipBase::max_hp, &ItemSlotEquipBase::max_mp,
+    &ItemSlotEquipBase::pad,    &ItemSlotEquipBase::mad,
+    &ItemSlotEquipBase::pdd,    &ItemSlotEquipBase::mdd,
+    &ItemSlotEquipBase::acc,    &ItemSlotEquipBase::eva,
+    &ItemSlotEquipBase::craft,  &ItemSlotEquipBase::speed,
+    &ItemSlotEquipBase::jump};
+
 int16_t Vary(const int16_t value, util::Rng& rng) {
   if (value <= 0) {
     return value;
@@ -466,6 +476,8 @@ ItemSlotEquip CreateEquip(const wz::ItemTemplate& item, const ItemGrant& grant,
   }
   if (grant.variance == ItemVariance::kNormal) {
     ApplyItemVariance(equip.item, rng);
+  } else if (grant.variance == ItemVariance::kBetter) {
+    ApplyBetterItemVariance(equip.item, rng);
   }
   return equip;
 }
@@ -507,11 +519,15 @@ std::string_view ItemCreateErrorName(const ItemCreateError error) {
 }
 
 void ApplyItemVariance(ItemSlotEquipBase& equip, util::Rng& rng) {
-  for (int16_t* stat :
-       {&equip.str, &equip.dex, &equip.int_, &equip.luk, &equip.max_hp,
-        &equip.max_mp, &equip.pad, &equip.mad, &equip.pdd, &equip.mdd,
-        &equip.acc, &equip.eva, &equip.craft, &equip.speed, &equip.jump}) {
-    *stat = Vary(*stat, rng);
+  for (const auto stat : kVariedEquipStats) {
+    equip.*stat = Vary(equip.*stat, rng);
+  }
+}
+
+void ApplyBetterItemVariance(ItemSlotEquipBase& equip, util::Rng& rng) {
+  for (const auto stat : kVariedEquipStats) {
+    const int16_t first = Vary(equip.*stat, rng);
+    equip.*stat = std::max(first, Vary(equip.*stat, rng));
   }
 }
 

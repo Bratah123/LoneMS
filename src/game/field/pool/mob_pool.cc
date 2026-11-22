@@ -21,6 +21,7 @@
 #include "user/user.h"
 #include "util/numeric.h"
 #include "util/rng.h"
+#include "util/time.h"
 #include "wz/field_info.h"
 #include "wz/mob_info.h"
 
@@ -30,7 +31,6 @@ namespace {
 
 // KMST FIELDOPT_NOMOBCAPACITYLIMIT, a Map.wz fieldLimit bit
 constexpr int32_t kFieldOptNoMobCapacityLimit = 0x1000;
-constexpr int64_t kMillisPerHour = 3'600'000;
 constexpr int64_t kHoursPerDay = 24;
 
 constexpr mob::MobAppearType kSuspendingMobAppear =
@@ -88,7 +88,7 @@ void SetController(mob::Mob& mob, const user::User* controller) {
 
 DayTime DayTimeAt(const int64_t unix_millis) {
   const int64_t hour =
-      ((unix_millis / kMillisPerHour % kHoursPerDay) + kHoursPerDay) %
+      ((unix_millis / util::kMillisPerHour % kHoursPerDay) + kHoursPerDay) %
       kHoursPerDay;
   return hour >= kDayStartHour && hour < kNightStartHour ? DayTime::kDay
                                                          : DayTime::kNight;

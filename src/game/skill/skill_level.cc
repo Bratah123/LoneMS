@@ -401,8 +401,6 @@ constexpr int32_t kCommonSkillRoot = 8000;
 constexpr int32_t kCommon2SkillRoot = 8001;
 constexpr int32_t kUnregisteredSkillTenMillions = 9;
 constexpr int32_t kSkillTenMillionsDivisor = 10'000'000;
-constexpr int32_t kMakingSkillCategory = 92;
-constexpr int32_t kSkillCategoryDivisor = 1'000'000;
 // GetSkillLevel skips the family gates for ids 10000-65000 and 1000-1005
 constexpr int32_t kUngatedIdFirst = 10000;
 constexpr int32_t kUngatedIdLast = 65000;
@@ -553,11 +551,6 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
   return skill_id > 0 && GetSkillRoot(skill_id) == kGuildSkillRoot;
 }
 
-[[nodiscard]] bool IsMakingSkill(const int32_t skill_id) {
-  return skill_id / kSkillCategoryDivisor == kMakingSkillCategory &&
-         skill_id % kSkillsPerRoot == 0;
-}
-
 [[nodiscard]] bool IsFieldAttackObjSkill(const int32_t skill_id) {
   return skill_id > 0 && GetSkillRoot(skill_id) == kFieldAttackObjRoot;
 }
@@ -566,7 +559,7 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
   return !IsCommonSkill(skill_id) && !IsUnregisteredSkill(skill_id) &&
          (skill_id < kUngatedIdFirst || skill_id > kUngatedIdLast) &&
          (skill_id < kUngatedNoviceFirst || skill_id > kUngatedNoviceLast) &&
-         !IsGuildSkill(skill_id) && !IsMakingSkill(skill_id) &&
+         !IsGuildSkill(skill_id) && !job::IsMakingSkill(skill_id) &&
          !IsFieldAttackObjSkill(skill_id);
 }
 
@@ -612,7 +605,7 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
   if (combat::IsPhantomJob(job) && combat::IsStealableSkill(skill_id)) {
     return true;
   }
-  return IsMakingSkill(skill_id) || CheckSkillRoot(job, skill_id);
+  return job::IsMakingSkill(skill_id) || CheckSkillRoot(job, skill_id);
 }
 
 // CChangeSkillIDMan::GetPoseFromSkillID 0xC6D3E0
@@ -958,7 +951,7 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
   const SkillLevelSource source = record != nullptr && record_level >= equipment
                                       ? SkillLevelSource::kRecord
                                       : SkillLevelSource::kEquipment;
-  if (IsMakingSkill(skill_id)) {
+  if (job::IsMakingSkill(skill_id)) {
     const auto making =
         static_cast<int32_t>(static_cast<uint32_t>(level) >> kMakingLevelShift);
     return Level(std::min(making, entry->max_level()), source);
@@ -1219,7 +1212,7 @@ int32_t GetBundleItemMaxPerSlot(const CharacterData& character,
 }
 
 bool IsSkillRecordMeanSkillLevel(const int32_t skill_id) {
-  return !IsMakingSkill(skill_id) && !job::IsMakingSkillRecipe(skill_id) &&
+  return !job::IsMakingSkill(skill_id) && !job::IsMakingSkillRecipe(skill_id) &&
          GetDuplicateOfOriginalSkill(skill_id) == 0 &&
          GetOriginalOfLinkedSkill(skill_id) == 0;
 }

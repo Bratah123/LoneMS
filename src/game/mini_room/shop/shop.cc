@@ -333,8 +333,7 @@ std::optional<MiniRoomSave> MiniRoomPool::OnShopPutItem(
   const int32_t number = bundle != nullptr ? bundle->number : 1;
   const int64_t total = int64_t{request.bundles} * request.per_bundle;
   const int64_t unix_now = util::NowUnixMillis();
-  if (!item::CanTrade(slot->item, character) ||
-      (base.date_expire != 0 && base.date_expire <= unix_now)) {
+  if (!item::CanTrade(slot->item, character) || base.IsExpired(unix_now)) {
     user.socket().SendPacket(packets::ShopTradeRestraintItem());
     RefuseShop(user, room, "not tradable");
     return std::nullopt;

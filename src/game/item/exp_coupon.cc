@@ -137,8 +137,7 @@ int32_t ExpCouponCache::BonusRate(const character::CharacterData& character,
   character.inventory(inventory::InventoryType::kCash)
       .ForEachItem([&](const inventory::InventoryItem& slot) {
         const ItemSlotBase& base = Base(slot.item);
-        if (!IsExpCouponItem(base.item_id) ||
-            (base.date_expire != 0 && base.date_expire <= now)) {
+        if (!IsExpCouponItem(base.item_id) || base.IsExpired(now)) {
           return;
         }
         const ExpCoupon* coupon = FindExpCoupon(base.item_id);

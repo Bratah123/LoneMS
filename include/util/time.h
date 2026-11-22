@@ -15,6 +15,7 @@ namespace lonems::util {
 inline constexpr int64_t kFileTimeAtUnixEpoch = 116444736000000000;
 inline constexpr int64_t kFileTimeTicksPerMilli = 10000;
 inline constexpr int64_t kMillisPerDay = 86'400'000;
+inline constexpr int64_t kMillisPerHour = 3'600'000;
 inline constexpr int64_t kMillisPerMinute = 60'000;
 inline constexpr int64_t kMillisPerSecond = 1000;
 inline constexpr int32_t kMillisPerSecond32 = 1000;

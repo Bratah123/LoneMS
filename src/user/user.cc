@@ -6269,8 +6269,7 @@ void User::OnADBoardItemUse(const int16_t position, const int32_t item_id,
       return "not held at that position";
     }
     const int64_t now_unix_millis = util::NowUnixMillis();
-    const int64_t date_expire = game::item::Base(slot->item).date_expire;
-    if (date_expire != 0 && date_expire <= now_unix_millis) {
+    if (game::item::Base(slot->item).IsExpired(now_unix_millis)) {
       return "expired";
     }
     if (field_->field_template().personal_shop() != 0) {

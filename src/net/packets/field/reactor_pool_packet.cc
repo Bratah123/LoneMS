@@ -51,4 +51,10 @@ OutPacket ReactorLeaveField(const game::field::Reactor& reactor) {
   return packet;
 }
 
+OutPacket ReactorResetState(const game::field::Reactor& reactor) {
+  OutPacket packet(opcode::Server::kReactorResetState);
+  packet.Encode4(reactor.object_id);
+  return packet;
+}
+
 }  // namespace lonems::net::packets::reactor_pool

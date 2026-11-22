@@ -275,6 +275,7 @@ declare class User
     exp: number
     face: number
     fame: number
+    fatigue: number
     field: Field
     fieldId: number
     gender: number
@@ -357,6 +358,7 @@ declare class User
     function forcedInput(self, input: string): boolean
     function forcedLook(self, items: {number}): boolean
     function forcedMove(self, direction: string, distance: number): boolean
+    function forgetProfession(self, skill: number): string?
     function freeSlots(self, inventoryType: number): number
     function gainAp(self, amount: number): boolean
     function gainCore(self, itemId: number, count: number?): boolean
@@ -388,11 +390,14 @@ declare class User
     function isWearing(self, itemId: number): boolean
     function isZeroBeta(self): boolean
     function itemCount(self, itemId: number): number
+    function learnProfession(self, skill: number): string?
     function leaveDojang(self): ()
     function leaveInstance(self): never
+    function levelUpProfession(self, skill: number): string?
     function merchantUnionStartsLeft(self): number
     function message(self, text: string, kind: ("system" | "notice" | "gameDesc")?): ()
     function mirrorDungeonStage(self, offset: number): number
+    function mirrorStudy(self, skill: number, tier: number): boolean
     function monologue(self, text: string, last: boolean?): ()
     function monsterCardCount(self): number
     function moveParticle(self, type: string, startX: number, startY: number, endX: number, endY: number, moveMs: number, total: number, sprayMin: number, sprayMax: number): ()
@@ -412,6 +417,9 @@ declare class User
     function patternInput(self, pattern: string, act: number, count: number, timeMs: number): boolean
     function pets(self): { { sn: string, itemId: number, name: string, level: number, tameness: number, repleteness: number, dead: boolean, active: boolean, canEvolve: boolean } }
     function playVideo(self, path: string, muteSound: boolean?): boolean
+    function professionLevel(self, skill: number): number
+    function professionMaxProficiency(self, skill: number): number
+    function professionProficiency(self, skill: number): number
     function progressMessage(self, text: string): ()
     function quest(self, questId: number): Quest
     function questEx(self, questId: number, key: string): string

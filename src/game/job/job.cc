@@ -167,15 +167,15 @@ constexpr int32_t kDualBladeSubJob = 1;
 
 }  // namespace
 
+bool IsMakingSkill(const int32_t skill_id) {
+  return skill_id / kSkillCategoryDivisor == kMakingSkillCategory &&
+         skill_id % kSkillJobDivisor == 0;
+}
+
 // is_making_skill_recipe
 bool IsMakingSkillRecipe(const int32_t skill_id) {
-  if (skill_id / kSkillCategoryDivisor == kMakingSkillCategory &&
-      skill_id % kSkillJobDivisor == 0) {
-    return false;
-  }
-  const int32_t book = kSkillJobDivisor * (skill_id / kSkillJobDivisor);
-  return book / kSkillCategoryDivisor == kMakingSkillCategory &&
-         book % kSkillJobDivisor == 0;
+  return !IsMakingSkill(skill_id) &&
+         IsMakingSkill(kSkillJobDivisor * (skill_id / kSkillJobDivisor));
 }
 
 // is_extendsp_job 0x63DC20: the predicates it chains, in the same order
@@ -376,10 +376,8 @@ bool IsSkillNeedMasterLevel(const int32_t skill_id) {
   const int32_t job = skill_id / kSkillJobDivisor;
   const auto id = static_cast<SkillId>(skill_id);
   if (std::ranges::contains(kIgnoreMasterLevelSkills, id) ||
-      (skill_id / kSkillCategoryDivisor == kMakingSkillCategory &&
-       skill_id % kSkillJobDivisor == 0) ||
-      IsMakingSkillRecipe(skill_id) || job == kNoMasterLevelJob1 ||
-      job == kNoMasterLevelJob2) {
+      IsMakingSkill(skill_id) || IsMakingSkillRecipe(skill_id) ||
+      job == kNoMasterLevelJob1 || job == kNoMasterLevelJob2) {
     return false;
   }
   if (IsBeginnerJob(job) || (skill_id > 0 && job == kNoMasterLevelJob3) ||

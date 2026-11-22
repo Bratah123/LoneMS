@@ -243,6 +243,24 @@ struct UserChatMessage {
 [[nodiscard]] OutPacket UserEffectRemote(uint32_t character_id,
                                          UserEffectType type);
 
+// What CUser::OnEffect 0x14659E0 case 37 reads after the type
+struct EffectUol {
+  std::string_view uol;
+  // Played over the face layer instead of above the head
+  bool on_face = false;
+  int32_t duration = 0;
+  // 1 raises a remote's layer 25 px, 2 adds a u32 item for play_item_sound
+  int32_t option = 0;
+};
+
+// 0x14659E0 case 37 for others, the relay of a CP 388
+[[nodiscard]] OutPacket UserEffectRemoteEffectUol(uint32_t character_id,
+                                                  const EffectUol& effect);
+
+// LP 469, CUser::OnSetOneTimeAction 0x1412E10, the relay of a CP 389
+[[nodiscard]] OutPacket UserSetOneTimeAction(uint32_t character_id,
+                                             int32_t action, int32_t duration);
+
 // CUserLocal::OnPacket -> CUser::OnEffect 0x14659E0, no character id
 [[nodiscard]] OutPacket UserEffectLocal(UserEffectType type);
 

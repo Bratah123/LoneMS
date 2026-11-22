@@ -1,4 +1,7 @@
 --!strict
+-- Intaglio, Master of Accessory Crafting (9031004) in Ardentmill
+local profession = require("lib/profession")
+
 if not require("lib/luminous_auguries").npcTalk(npc, user) then
-	npc:sayOk("There is much to discover in Maple World. Keep training, and return when you are ready.")
+	profession.masterTalk(npc, user, profession.skill.accessory)
 end

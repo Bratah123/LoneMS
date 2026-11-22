@@ -12,14 +12,18 @@
 #include <vector>
 
 #include "game/field/field_config.h"
+#include "game/field/field_state.h"
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
+#include "game/profession/gather.h"
 #include "user/user.h"
 #include "util/rng.h"
 #include "wz/field_info.h"
 #include "wz/reactor_info.h"
 
 namespace lonems::game::field {
+
+class MobPool;
 
 using FieldClock = std::chrono::steady_clock;
 
@@ -38,6 +42,14 @@ struct Reactor {
   // The last CP 673 that reached a check, for the per user click interval
   uint32_t last_clicker = 0;
   FieldClock::time_point last_click;
+  // The user gathering it, 0 when unclaimed
+  uint32_t gatherer_id = 0;
+  FieldClock::time_point gather_claimed_at;
+  FieldClock::time_point last_gather_hit;
+  // The claimer's swings the pool counted
+  int32_t gather_hits = 0;
+  // One client swing of the claimer's tool and mount
+  std::chrono::milliseconds gather_swing{};
 };
 
 // CP 672 by CReactorPool::FindHitReactor 0xC1D510 / FindSkillReactor 0xC1E0B0
@@ -52,6 +64,12 @@ struct ReactorHitRequest {
 };
 
 inline constexpr size_t kMaxReactorTimers = 64;
+
+// CReactorPool::OnReactorChangeState 0xC1BE70 stores it. -2 keeps a hit wait
+inline constexpr int8_t kReactorResyncEventIndex = -1;
+
+// Null when the template has no such state
+[[nodiscard]] const wz::ReactorState* FindReactorState(const Reactor& reactor);
 
 // What the user's action did to a reactor. The handler runs the script
 struct ReactorHitResult {
@@ -140,6 +158,43 @@ class ReactorPool {
   // LP 853 at the unchanged state ends the wait of a refused click
   void ResyncClick(const user::User& user, ObjectId object_id) const;
 
+  // A gather reactor's claim. False when it is missing or claimed
+  bool ClaimGather(ObjectId object_id, uint32_t character_id,
+                   std::chrono::milliseconds swing, FieldClock::time_point now);
+  // The claimer's swing: the next type 8 event, with LP 853. False refused
+  bool HitGather(ObjectId object_id, uint32_t character_id, uint16_t delay,
+                 FieldClock::time_point now, const UserPool& users);
+  // A cancel: LP 856 back to state 0, the claim released
+  void ResetGather(ObjectId object_id, FieldClock::time_point now,
+                   const UserPool& users);
+  // A completed gather: LP 857, then back after the placement's reactorTime
+  void FinishGather(ObjectId object_id, FieldClock::time_point now,
+                    const UserPool& users);
+  // Resets the claims older than kGatherClaimTimeout, their claimers in out
+  size_t ExpireGatherClaims(FieldClock::time_point now, const UserPool& users,
+                            std::span<uint32_t> out);
+  // Spawns a due rare gather reactor, checking the field on the first call
+  void UpdateRareGather(FieldClock::time_point now,
+                        const wz::FieldTemplate& field_template,
+                        const MobPool& mobs, bool instance,
+                        std::optional<int32_t> rune_stone_x,
+                        const UserPool& users, util::Rng& rng);
+  // The field's rare gather reactor at the point. 0 when one is already here
+  ObjectId SpawnRareGather(int32_t template_id, int16_t x, int16_t y, bool flip,
+                           const UserPool& users);
+  // nullopt until the field's first update checked it
+  [[nodiscard]] const std::optional<profession::RareGatherField>&
+  rare_gather_field() const {
+    return rare_gather_field_;
+  }
+  // The live rare gather reactor, null when there is none
+  [[nodiscard]] const Reactor* rare_gather() const {
+    return reactors_.Find(rare_gather_id_);
+  }
+  [[nodiscard]] std::optional<FieldClock::time_point> next_rare_gather() const {
+    return next_rare_gather_;
+  }
+
   // The first Map.wz placement with the name, else null
   [[nodiscard]] const Reactor* FindByName(std::string_view name) const;
   // LP 853 to everyone. False for a missing reactor or an unknown state
@@ -187,6 +242,11 @@ class ReactorPool {
   // Map.wz reactorTime is in seconds. Zero or less never comes back
   void QueueRespawn(size_t spawn_index, ObjectId spent_id,
                     FieldClock::time_point now);
+  void ArmRareGather(FieldClock::time_point now, util::Rng& rng);
+  // A floor point kRareGatherClearanceX from every reactor and the stone
+  [[nodiscard]] std::optional<FieldPoint> PickRareGatherPoint(
+      const wz::FieldTemplate& field_template,
+      std::optional<int32_t> rune_stone_x, util::Rng& rng) const;
 
   ObjectSlots<Reactor> reactors_;
   std::vector<Respawn> respawns_;
@@ -199,6 +259,9 @@ class ReactorPool {
   std::span<const wz::FieldReactor> placements_;
   // The placement whose position each placement takes. Empty: its own
   std::vector<uint32_t> positions_;
+  std::optional<profession::RareGatherField> rare_gather_field_;
+  ObjectId rare_gather_id_ = 0;
+  std::optional<FieldClock::time_point> next_rare_gather_;
 };
 
 }  // namespace lonems::game::field

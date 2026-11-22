@@ -1,5 +1,8 @@
 --!strict
--- Dello (2400001) in Zero's Temple or a Mirror World town. The Zero story is skipped
+-- Dello (2400001): Zero's professions and class. The story is skipped
 local mirrorWorld = require("lib/mirror_world")
+local profession = require("lib/profession")
 
-mirrorWorld.storySkipped(npc)
+if not profession.delloTalk(npc, user) then
+	mirrorWorld.storySkipped(npc)
+end

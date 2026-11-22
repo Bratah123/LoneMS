@@ -581,6 +581,8 @@ bool ChannelServer::MigrateUser(user::User& user, MigrationTicket ticket) {
   evolving_entry_.OnLeave(user.character_id());
   const uint32_t familiar_id = user.TakeFamiliarForMigration();
   user.CloseTownPortal(game::field::TownPortalRemoveType::kInstant);
+  user.CloseDecomposer(
+      net::packets::decomposer::DecomposerLeaveReason::kRemoved);
   if (game::field::Field* field = user.field(); field != nullptr) {
     if (game::field::FieldInstance* instance = field->instance()) {
       instance->OnMemberLeaving(user);
@@ -758,6 +760,8 @@ void ChannelServer::LeaveGame(user::User& user) {
   evolving_entry_.OnLeave(user.character_id());
   try {
     user.CloseTownPortal(game::field::TownPortalRemoveType::kInstant);
+    user.CloseDecomposer(
+        net::packets::decomposer::DecomposerLeaveReason::kRemoved);
     if (game::field::Field* field = user.field(); field != nullptr) {
       if (game::field::FieldInstance* instance = field->instance()) {
         instance->OnMemberLeaving(user);

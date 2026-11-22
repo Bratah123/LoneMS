@@ -761,6 +761,8 @@ enum class ItemSource : uint8_t {
 enum class ItemVariance : uint8_t {
   kNone,
   kNormal,
+  // Each stat the higher of two kNormal rolls, a craft's better attributes
+  kBetter,
 };
 
 // kDropRoll may give a new equip a hidden potential, as a mob drop does
@@ -800,6 +802,7 @@ enum class ItemCreateError : uint8_t {
 
 // Template stats with each nonzero stat moved by the drop variance
 void ApplyItemVariance(ItemSlotEquipBase& equip, util::Rng& rng);
+void ApplyBetterItemVariance(ItemSlotEquipBase& equip, util::Rng& rng);
 
 // CUserLocal::SetActiveNickItemForFirstLocalUserLoading 0x14ABD90 QR 7290
 inline constexpr uint16_t kActiveNickItemQuestId = 7290;

@@ -23,6 +23,8 @@ constexpr uint64_t kIncExpItemBonus = 0x4000;
 constexpr uint64_t kIncExpItemOptionBonus = 0x10000;
 // CWvsContext::OnIncMoneyMessage 0x16F4260 -1 prints the plain gain or loss
 constexpr int32_t kIncMoneyPlain = -1;
+// CWvsContext::OnIncMoneyMessage 0x16F4260 24 reads the extractor user's name
+constexpr int32_t kIncMoneyDecomposerFee = 24;
 // OnDropPickUpMessage 0x16F23A0 meso u8: nonzero logs StringPool 6201
 constexpr bool kNoMoneyPortionLost = false;
 // OnDropPickUpMessage 0x16F23A0 meso u16: above 0 shows StringPool 339
@@ -89,6 +91,17 @@ OutPacket IncMoney(const int32_t money) {
   packet.Encode4(static_cast<uint32_t>(kIncMoneyPlain));
   return packet;
 }
+
+OutPacket IncMoneyByDecomposerFee(const int32_t money,
+                                  const std::string_view user_name) {
+  OutPacket packet = Message(MessageType::kIncMoney);
+  packet.Encode4(static_cast<uint32_t>(money));
+  packet.Encode4(static_cast<uint32_t>(kIncMoneyDecomposerFee));
+  packet.EncodeStr(user_name);
+  return packet;
+}
+
+OutPacket IncFatigueByRest() { return Message(MessageType::kIncFatigueByRest); }
 
 OutPacket IncNonCombatStatExp(const game::character::NonCombatStatExp& exp) {
   OutPacket packet = Message(MessageType::kIncNonCombatStatExp);

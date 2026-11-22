@@ -116,9 +116,6 @@ enum class InfoExCondition : int32_t {
 };
 // RegisterDemand 0xC0C2E1: only exactly StringPool 7803 allows a higher level
 constexpr std::string_view kSkillLevelOrHigher = "or higher";
-// is_making_skill: the profession skills, 92xx0000
-constexpr int32_t kMakingSkillCategory = 92;
-constexpr int32_t kSkillCategoryDivisor = 1'000'000;
 constexpr char kBuffItemSeparator = ';';
 
 bool OnlyKeys(const wz::WzProperty node,
@@ -264,11 +261,6 @@ bool CheckInfoEx(const wz::QuestDemand& demand,
              : std::ranges::any_of(demand.info_ex, passes);
 }
 
-bool IsMakingSkill(const int32_t skill_id) {
-  return skill_id / kSkillCategoryDivisor == kMakingSkillCategory &&
-         skill_id % skill::kSkillsPerRoot == 0;
-}
-
 // CSkillInfo::IsSkillVisible 0xCD6350 without its fixed id exclusions
 bool IsSkillVisible(const CharacterData& character, const int32_t skill_id) {
   const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(skill_id);
@@ -284,7 +276,7 @@ bool IsSkillVisible(const CharacterData& character, const int32_t skill_id) {
 // CQuestMan::CheckStartDemand 0xBFA120: acquire 0 needs the skill not visible
 bool SkillDemandPasses(const wz::QuestSkillDemand& required,
                        const CharacterData& character) {
-  const bool making = IsMakingSkill(required.id);
+  const bool making = job::IsMakingSkill(required.id);
   if (required.acquire == 0) {
     return making ? skill::GetSkillLevel(character, required.id).level <= 0
                   : !IsSkillVisible(character, required.id);

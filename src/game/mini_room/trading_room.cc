@@ -179,8 +179,7 @@ void MiniRoomPool::OnTradePutItem(user::User& user,
   const auto* bundle = std::get_if<item::ItemSlotBundle>(&slot_item->item);
   const int32_t number = bundle != nullptr ? bundle->number : 1;
   const int64_t unix_now = util::NowUnixMillis();
-  if (!item::CanTrade(slot_item->item, character) ||
-      (base.date_expire != 0 && base.date_expire <= unix_now)) {
+  if (!item::CanTrade(slot_item->item, character) || base.IsExpired(unix_now)) {
     user.socket().SendPacket(packets::TradeRestraintItem());
     refuse("not tradable");
     return;

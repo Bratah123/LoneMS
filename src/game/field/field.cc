@@ -852,6 +852,9 @@ void Field::AddUser(user::User& user, TransferTarget target,
   }
 
   const bool character_data = !user.character_data_sent();
+  if (character_data) {
+    user.PrepareProfessionForSetField(util::NowUnixMillis());
+  }
   const net::OutPacket set_field = net::packets::stage::SetField(
       user, channel_->channel_id, *channel_->notifier, stage_state_, target);
   if (set_field.size() > net::kMaxSendPacketSize) {
@@ -908,6 +911,7 @@ void Field::AddUser(user::User& user, TransferTarget target,
   }
   open_gate_pool_.SendEnterField(user);
   employee_pool_.SendEnterField(user, mini_room_pool_);
+  decomposer_pool_.SendEnterField(user);
   SendEliteStage(user);
   user_pool_.Broadcast(net::packets::user_pool::UserEnterField(user), &user);
   summoned_pool_.SendEnterField(user, user_pool_);
@@ -1055,6 +1059,11 @@ void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
   affected_area_pool_.RemoveOwned(user.character_id(), user_pool_);
   open_gate_pool_.RemoveOwned(user.character_id(), user_pool_);
   rune_stone_pool_.ReleasePrompt(user.character_id());
+  ReleaseGather(user, now);
+  user.ClearProfessionSession();
+  decomposer_pool_.Remove(
+      user.character_id(),
+      net::packets::decomposer::DecomposerLeaveReason::kOwnerLeft, user_pool_);
   job::RemoteViewPackets leave;
   job::BuildRemoteView(user, job::RemoteView::kLeave, leave);
   leave.ForEach(
@@ -1236,6 +1245,7 @@ void Field::Update(const FieldClock::time_point now) {
       cash_weather_.reset();
     }
     UpdateTimedReactors(now);
+    UpdateGathering(now);
     RunFindItemChecks(now);
     field_attack_obj_pool_.Update(now, user_pool_);
     town_portal_pool_.Update(now, user_pool_);
@@ -1286,6 +1296,7 @@ void Field::Update(const FieldClock::time_point now) {
       if (user->the_seed().has_value()) {
         user->UpdateTheSeed(now);
       }
+      user->UpdateProfession(now, unix_now);
     }
   }
   user_pool_.FlushBroadcasts();
@@ -4621,6 +4632,7 @@ void Field::OnUserDied(user::User& user) {
   const MobActionScope scope(*this, now);
   CountMobBuffStageDeath(now);
   ReleaseVampDeath(user.character_id(), now);
+  ReleaseGather(user, now);
   if (instance_ != nullptr) {
     instance_->OnUserDied(user, field_id());
   }
@@ -5235,6 +5247,9 @@ size_t Field::PushMesoDrops(const user::User& user,
 std::optional<ReactorHitResult> Field::OnReactorHit(
     const user::User& user, const ReactorHitRequest& request,
     const FieldClock::time_point now) {
+  if (OnGatherHit(user, request, now)) {
+    return std::nullopt;
+  }
   std::optional<ReactorHitResult> result =
       reactor_pool_.OnHit(user, request, now, user_pool_);
   if (result) {

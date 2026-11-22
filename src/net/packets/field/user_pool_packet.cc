@@ -353,8 +353,8 @@ OutPacket UserEnterField(const ::lonems::user::User& user) {
   if (game::job::IsKaiserJob(stat.job)) {
     EncodeKaiser(packet, user);
   }
-  packet.Encode1(remote.meister_effect_on ? 1 : 0);
-  packet.Encode4(static_cast<uint32_t>(remote.making_meister_skill_id));
+  packet.Encode1(user.meister_effect_on() ? 1 : 0);
+  packet.Encode4(static_cast<uint32_t>(user.GetMeisterSkillId()));
   character.ex().farm_user_info.Encode(packet);
   for (uint8_t category = 0;
        category < game::character::kEventNameTagCategoryCount; ++category) {

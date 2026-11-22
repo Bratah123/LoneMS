@@ -51,10 +51,6 @@ constexpr auto kNoUpgradeTombFields = std::to_array<FieldIdRange>({
     {.first = 689898600, .last = 689898699},
 });
 
-bool IsExpired(const item::ItemSlotBase& base, const int64_t now) {
-  return base.date_expire != 0 && base.date_expire <= now;
-}
-
 template <typename Predicate>
 std::optional<HeldItem> FindCashItem(const character::CharacterData& character,
                                      const int64_t now,
@@ -69,7 +65,7 @@ std::optional<HeldItem> FindCashItem(const character::CharacterData& character,
                              ? std::get_if<item::ItemSlotBundle>(&slot->item)
                              : nullptr;
     if (bundle == nullptr || bundle->number == 0 ||
-        !predicate(bundle->base.item_id) || IsExpired(bundle->base, now) ||
+        !predicate(bundle->base.item_id) || bundle->base.IsExpired(now) ||
         inventory.held(position) != 0) {
       continue;
     }

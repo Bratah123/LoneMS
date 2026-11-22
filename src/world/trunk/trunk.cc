@@ -183,7 +183,7 @@ std::expected<TrunkPutPlan, TrunkRefusal> PlanTrunkPut(
   TrunkPutPlan plan{.change = *change,
                     .item = *slot,
                     .split = split,
-                    .type = static_cast<uint8_t>(*tab)};
+                    .type = std::to_underlying(*tab)};
   if (auto* stored = std::get_if<game::item::ItemSlotBundle>(&plan.item.item)) {
     stored->number = static_cast<uint16_t>(moved);
   }
@@ -212,7 +212,7 @@ std::expected<TrunkGetPlan, TrunkRefusal> PlanTrunkGet(
     return RefuseGet(TrunkResult::kGetHavingOnlyItem, "only item");
   }
   const int64_t date_expire = game::item::Base(item.item).date_expire;
-  const bool expired = date_expire != 0 && date_expire <= now;
+  const bool expired = game::item::Base(item.item).IsExpired(now);
   const int64_t charged = expired ? 0 : cost;
   if (charged > character.character_stat().money) {
     return RefuseGet(TrunkResult::kGetNoMoney, "not enough money");

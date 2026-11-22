@@ -213,10 +213,11 @@ int Run() {
   if (!rewards.errors.empty()) {
     throw std::runtime_error("reward files failed to load");
   }
-  util::LogInfo("Rewards: {} mobs, {} entries and {} global drops from {}.",
-                rewards.info->mobs().size(), rewards.info->entry_count(),
-                rewards.info->globals().size(),
-                reward_library.root().generic_string());
+  util::LogInfo(
+      "Rewards: {} mobs, {} reactors, {} entries and {} global drops from {}.",
+      rewards.info->mobs().size(), rewards.info->reactors().size(),
+      rewards.info->entry_count(), rewards.info->globals().size(),
+      reward_library.root().generic_string());
 
   server::FieldDataLibrary field_data_library(
       lonems::game::field::FieldDataRootFromEnvironment());

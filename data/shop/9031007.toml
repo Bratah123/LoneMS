@@ -62,4 +62,20 @@ items = [
   { item = 4025011, price = 400 },
   # Imp Disease Cure
   { item = 4340000, price = 1000 },
+  # Novice Secret Herb Patch Ticket
+  { item = 4001482, price = 500 },
+  # Intermediate Secret Herb Patch Ticket
+  { item = 4001483, price = 5000 },
+  # Advanced Secret Herb Patch Ticket
+  { item = 4001570, price = 10000 },
+  # Expert Secret Herb Patch Ticket
+  { item = 4001572, price = 25000 },
+  # Novice Secret Mine Ticket
+  { item = 4001480, price = 500 },
+  # Intermediate Secret Mine Ticket
+  { item = 4001481, price = 5000 },
+  # Advanced Secret Mine Ticket
+  { item = 4001569, price = 10000 },
+  # Expert Secret Mine Ticket
+  { item = 4001571, price = 25000 },
 ]

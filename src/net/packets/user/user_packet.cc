@@ -74,6 +74,25 @@ OutPacket UserEffectRemote(const uint32_t character_id,
   return packet;
 }
 
+OutPacket UserEffectRemoteEffectUol(const uint32_t character_id,
+                                    const EffectUol& effect) {
+  OutPacket packet = UserEffectRemote(character_id, UserEffectType::kEffectUol);
+  packet.EncodeStr(effect.uol);
+  packet.Encode1(effect.on_face ? 1 : 0);
+  packet.Encode4(static_cast<uint32_t>(effect.duration));
+  packet.Encode4(static_cast<uint32_t>(effect.option));
+  return packet;
+}
+
+OutPacket UserSetOneTimeAction(const uint32_t character_id,
+                               const int32_t action, const int32_t duration) {
+  OutPacket packet(opcode::Server::kUserSetOneTimeAction);
+  packet.Encode4(character_id);
+  packet.Encode4(static_cast<uint32_t>(action));
+  packet.Encode4(static_cast<uint32_t>(duration));
+  return packet;
+}
+
 OutPacket UserEffectLocal(const UserEffectType type) {
   OutPacket packet(opcode::Server::kUserEffectLocal);
   packet.Encode1(static_cast<uint8_t>(type));

@@ -786,6 +786,26 @@ add_library(lonems_core OBJECT
 target_include_directories(lonems_core PUBLIC include)
 target_link_libraries(lonems_core PUBLIC asio mariadb argon2 Luau.VM Luau.Compiler)
 target_link_libraries(lonems_core PRIVATE tomlplusplus)
+target_sources(lonems_core PRIVATE
+    src/wz/making_skill_recipe_info.cc
+    src/game/profession/profession.cc
+    src/game/profession/making.cc
+    src/game/profession/gather.cc
+    src/game/profession/gather_reward.cc
+    src/game/field/field_gather.cc
+    src/game/field/pool/decomposer_pool.cc
+    src/game/field/pool/reactor_pool_gather.cc
+    src/user/profession/user_profession.cc
+    src/user/profession/user_making.cc
+    src/user/profession/user_gather.cc
+    src/net/packets/user/making_skill_packet.cc
+    src/net/packets/user/gather_packet.cc
+    src/net/packets/field/decomposer_packet.cc
+    src/net/handlers/user/making_skill_handler.cc
+    src/net/handlers/field/gather_handler.cc
+    src/script/binding/profession_binding.cc
+    src/command/profession_commands.cc
+)
 target_compile_definitions(lonems_core PRIVATE
     LONEMS_WZ_DIR="${CMAKE_SOURCE_DIR}/src/wz/xml"
     LONEMS_WZ_CACHE_DIR="${CMAKE_SOURCE_DIR}/bin"

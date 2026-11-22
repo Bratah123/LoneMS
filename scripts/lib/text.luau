@@ -33,4 +33,12 @@ function text.bold(value: string): string
     return `#e{value}#n`
 end
 
+function text.commas(value: number): string
+    local digits = tostring(math.floor(math.abs(value))):reverse():gsub("(%d%d%d)", "%1,"):reverse()
+    if digits:sub(1, 1) == "," then
+        digits = digits:sub(2)
+    end
+    return if value < 0 then `-{digits}` else digits
+end
+
 return text

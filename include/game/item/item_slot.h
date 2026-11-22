@@ -41,6 +41,10 @@ struct ItemSlotBase {
   int32_t bag_index = 0;
 
   [[nodiscard]] bool IsCashItem() const { return cash_item_sn != 0; }
+  // A date_expire of 0 never expires
+  [[nodiscard]] bool IsExpired(const int64_t now_unix_millis) const {
+    return date_expire != 0 && date_expire <= now_unix_millis;
+  }
 
   void RawEncode(net::OutPacket& packet) const;
   void RawDecode(net::InPacket& packet);

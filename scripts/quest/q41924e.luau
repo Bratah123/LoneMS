@@ -1,0 +1,5 @@
+--!strict
+-- Alchemy Midway Check 2 (41924), end script, Dello (2400001)
+local profession = require("lib/profession")
+
+profession.finishMidway(npc, user, quest)

@@ -485,7 +485,10 @@ GameData::GameData(const WzConfig& config)
       effect_art_info_(LoadEffectArtInfo(packages_)),
       commerce_info_(LoadCommerceInfo(RequirePackage(packages_, "Etc.wz"),
                                       RequirePackage(packages_, "Item.wz"))),
-      monster_defense_info_(LoadMonsterDefenseInfo(field_info_)) {
+      monster_defense_info_(LoadMonsterDefenseInfo(field_info_)),
+      making_skill_recipe_info_(MakingSkillRecipeInfo::Load(
+          RequirePackage(packages_, "Skill.wz"),
+          RequirePackage(packages_, "Character.wz"))) {
   g_game_data = this;
 }
 

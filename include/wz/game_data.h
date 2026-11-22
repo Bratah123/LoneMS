@@ -20,6 +20,7 @@
 #include "wz/item_info.h"
 #include "wz/item_option_info.h"
 #include "wz/level_up_incentive_info.h"
+#include "wz/making_skill_recipe_info.h"
 #include "wz/mirror_dungeon_info.h"
 #include "wz/mob_info.h"
 #include "wz/monster_book_info.h"
@@ -131,6 +132,9 @@ class GameData {
   [[nodiscard]] const MonsterDefenseInfo& monster_defense_info() const {
     return monster_defense_info_;
   }
+  [[nodiscard]] const MakingSkillRecipeInfo& making_skill_recipe_info() const {
+    return making_skill_recipe_info_;
+  }
 
  private:
   std::vector<std::unique_ptr<WzPackage>> packages_;
@@ -163,6 +167,7 @@ class GameData {
   EffectArtInfo effect_art_info_;
   CommerceInfo commerce_info_;
   MonsterDefenseInfo monster_defense_info_;
+  MakingSkillRecipeInfo making_skill_recipe_info_;
 };
 
 }  // namespace lonems::wz

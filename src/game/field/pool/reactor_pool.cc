@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "game/constants/profession/profession_constants.h"
 #include "game/field/field_config.h"
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
@@ -41,8 +42,6 @@ constexpr size_t kFindItemCountArg = 1;
 constexpr int32_t kDefaultFindItemCount = 1;
 // Server reading of a click event's odd tail value, which CheckClick drops
 constexpr int32_t kReactorClickConsumesItems = 1;
-// sub_C21260 0xC21260 leaves its wait for LP 853 on any index but -2
-constexpr int8_t kReactorResyncEventIndex = -1;
 // sub_C21260 0xC21260 plays the change, then the state's idle layer
 constexpr int8_t kReactorScriptedChangeIndex = -1;
 // Pixels past clickArea a click passes, for the last move the server saw
@@ -146,7 +145,11 @@ bool WantsDrop(const Reactor& reactor, const wz::ReactorEvent& event,
 }
 
 std::optional<size_t> ReactorTimerEventIndex(const wz::ReactorState& state) {
-  if (state.timeout <= 0) {
+  // Treasure Chest 0100014 would vanish 1.8 s after spawn on its timeout
+  if (state.timeout <= 0 ||
+      std::ranges::any_of(state.events, [](const wz::ReactorEvent& event) {
+        return event.type == game::constants::profession::kGatherEventType;
+      })) {
     return std::nullopt;
   }
   for (size_t index = 0; index < state.events.size(); ++index) {
@@ -197,6 +200,10 @@ std::string_view ReactorClickRefusalName(const ReactorClickRefusal refusal) {
   return "unknown";
 }
 
+const wz::ReactorState* FindReactorState(const Reactor& reactor) {
+  return FindState(reactor);
+}
+
 void ReactorPool::Spawn(const wz::FieldTemplate& field_template) {
   placements_ = field_template.reactors();
   reactors_.Reserve(placements_.size());
@@ -233,7 +240,12 @@ ObjectId ReactorPool::SpawnScripted(const int32_t template_id, const int16_t x,
                                .name = {},
                                .last_hit = {},
                                .last_clicker = 0,
-                               .last_click = {}});
+                               .last_click = {},
+                               .gatherer_id = 0,
+                               .gather_claimed_at = {},
+                               .last_gather_hit = {},
+                               .gather_hits = 0,
+                               .gather_swing = {}});
   Reactor* reactor = reactors_.Find(id);
   reactor->object_id = id;
   if (HasFindItemEvent(*reactor_template)) {
@@ -266,7 +278,12 @@ ObjectId ReactorPool::Insert(const size_t spawn_index,
                                .name = placement.name,
                                .last_hit = {},
                                .last_clicker = 0,
-                               .last_click = {}});
+                               .last_click = {},
+                               .gatherer_id = 0,
+                               .gather_claimed_at = {},
+                               .last_gather_hit = {},
+                               .gather_hits = 0,
+                               .gather_swing = {}});
   Reactor* reactor = reactors_.Find(id);
   reactor->object_id = id;
   ArmTimer(*reactor, now);
@@ -481,8 +498,8 @@ std::optional<ReactorHitResult> ReactorPool::ApplyClick(
   if (state == nullptr || permit.event_index >= state->events.size()) {
     return std::nullopt;
   }
-  return Advance(*reactor, permit.event_index, kReactorNoChangeDelay, now,
-                 now, users);
+  return Advance(*reactor, permit.event_index, kReactorNoChangeDelay, now, now,
+                 users);
 }
 
 void ReactorPool::ResyncClick(const user::User& user,
@@ -610,12 +627,11 @@ ReactorHitResult ReactorPool::Advance(Reactor& reactor,
       .state = reactor.state,
       .name = reactor.name,
       .destroyed = next == nullptr || next->events.empty(),
-      .broken = next != nullptr && !next->events.empty() &&
-                std::ranges::all_of(next->events,
-                                    [](const wz::ReactorEvent& event) {
-                                      return event.type ==
-                                             kReactorTimerEventType;
-                                    })};
+      .broken =
+          next != nullptr && !next->events.empty() &&
+          std::ranges::all_of(next->events, [](const wz::ReactorEvent& event) {
+            return event.type == kReactorTimerEventType;
+          })};
   if (next == nullptr) {
     users.Broadcast(net::packets::reactor_pool::ReactorLeaveField(reactor));
     const size_t spawn_index = reactor.spawn_index;

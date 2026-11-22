@@ -59,6 +59,9 @@
 #include "game/mini_room/mini_room.h"
 #include "game/mini_room/shop/shop_scanner.h"
 #include "game/pet/pet.h"
+#include "game/profession/gather.h"
+#include "game/profession/making.h"
+#include "game/profession/profession.h"
 #include "game/quest/quest_act.h"
 #include "game/revive/revive.h"
 #include "game/reward_box/reward_box.h"
@@ -75,6 +78,7 @@
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
 #include "net/client_socket.h"
+#include "net/packets/field/decomposer_packet.h"
 #include "net/packets/wvs_context/message_packet.h"
 #include "script/conversation.h"
 #include "user/active_look.h"
@@ -82,6 +86,7 @@
 #include "user/direction_state.h"
 #include "user/key_mapped/key_mapped_data.h"
 #include "user/mob_skill_victim_state.h"
+#include "user/profession/profession_state.h"
 #include "user/world_notifier.h"
 #include "util/rng.h"
 #include "world/alliance/alliance.h"
@@ -199,8 +204,6 @@ struct RemoteUserState {
   std::string ad_board;
   RemoteEffects effects;
   int32_t evan_dragon_glide_riding = 0;
-  bool meister_effect_on = false;
-  int32_t making_meister_skill_id = 0;
   // CUser::CUser 0x147D67E sets +46792 to 1, LP 480 changes it
   bool soul_effect = true;
   std::optional<Flashfire> flashfire;
@@ -2160,6 +2163,88 @@ class User : public std::enable_shared_from_this<User> {
   // Both weapons replaced by fresh items of the tier
   [[nodiscard]] bool SetZeroWeaponTier(int32_t tier);
 
+  // The record of a making skill, level 0 when not learned
+  [[nodiscard]] game::profession::MakingSkillRecord GetMakingSkill(
+      int32_t skill_id) const;
+  // LP 49 for the record. False for an id that is no profession
+  bool SetMakingSkill(int32_t skill_id,
+                      const game::profession::MakingSkillRecord& record);
+  // A master's learn, level up and forget. nullopt when it was done
+  std::optional<game::profession::ProfessionRefusal> LearnProfession(
+      int32_t skill_id);
+  std::optional<game::profession::ProfessionRefusal> LevelUpProfession(
+      int32_t skill_id);
+  std::optional<game::profession::ProfessionRefusal> ForgetProfession(
+      int32_t skill_id);
+  // Gains up to the level's cap, promoting a full level 10 or 11 craft
+  int32_t IncProfessionProficiency(int32_t skill_id, int32_t amount);
+  // Applies the rest first, then the amount, capped at 200, with LP 44
+  void IncFatigue(int32_t amount);
+  void SetFatigue(int32_t fatigue);
+  // The hourly rest. notify sends LP 44 and Message 21 when it lowered
+  void UpdateFatigueRest(int64_t now_unix_millis, bool notify);
+  // Rest and recipe expiry before the first SetField, which sends them
+  void PrepareProfessionForSetField(int64_t now_unix_millis);
+  // The field's per minute profession tick: rest and recipe expiry
+  void UpdateProfession(std::chrono::steady_clock::time_point now,
+                        int64_t now_unix_millis);
+  // A recipe record of uses left until date_expire (0 permanent), LP 49
+  bool SetRecipeRecord(int32_t recipe_id, int32_t uses, int64_t date_expire,
+                       bool excl_request_sent);
+  // Deletes expired recipe records, with one LP 49 -1 each when notify
+  void ExpireRecipes(int64_t now_unix_millis, bool notify);
+  // The Meister box: LP 471 to the field, or to the user alone if refused
+  void OnMeisterEffectToggle(bool on,
+                             std::chrono::steady_clock::time_point now);
+  // The first level 12 craft, as CUserLocal::Init 0x152EE68 picks it
+  [[nodiscard]] int32_t GetMeisterSkillId() const;
+  [[nodiscard]] bool meister_effect_on() const {
+    return profession_state_.meister_effect_on;
+  }
+  // Takes the user's extractor down, before the user leaves the field
+  void CloseDecomposer(net::packets::decomposer::DecomposerLeaveReason reason);
+  // Dello's class tier 0-3: LP 684. False when refused
+  bool StartMirrorStudy(int32_t skill_id, int32_t tier);
+  // Applies the study LP 684 announced, once, for its grade only
+  void OnMirrorStudyComplete(int32_t grade);
+  // The gauge and the study end with the field
+  void ClearProfessionSession();
+
+  // Answered by LP 470 on every path
+  void OnMakingSkillRequest(const game::profession::MakingSkillRequest& request,
+                            std::chrono::steady_clock::time_point now);
+  // Relayed to others as user effect 37
+  void OnBroadcastEffectToSplit(std::string_view uol, int32_t period,
+                                int32_t option,
+                                std::chrono::steady_clock::time_point now);
+  // Relayed to others as LP 469. Opens the gauge the next craft needs
+  void OnBroadcastOneTimeActionToSplit(
+      int32_t action, int32_t period,
+      std::chrono::steady_clock::time_point now);
+  // Exclusive: LP 49 with the unlock on every path
+  void OnRecipeOpenItemUseRequest(int16_t position, int32_t item_id,
+                                  std::chrono::steady_clock::time_point now);
+  // Takes the user's extractor down when its item left or expired
+  void CheckDecomposerItem(int64_t now_unix_millis);
+  // Places (item, fee) or takes down (-1) the user's extractor
+  void OnDecomposerRequest(int32_t item_id, int32_t fee,
+                           std::chrono::steady_clock::time_point now);
+
+  // Exclusive: LP 635 on every path
+  void OnGatherRequest(uint32_t reactor_object_id,
+                       std::chrono::steady_clock::time_point now);
+  // Completes or cancels the claimed gather
+  void OnGatherEnd(uint32_t reactor_object_id,
+                   std::chrono::steady_clock::time_point now);
+  [[nodiscard]] const std::optional<game::profession::GatherSession>& gather()
+      const {
+    return profession_state_.gather;
+  }
+  void set_gather(
+      const std::optional<game::profession::GatherSession>& gather) {
+    profession_state_.gather = gather;
+  }
+
   void BlockConsumablesUntil(std::chrono::steady_clock::time_point until) {
     consumables_blocked_until_ = std::max(consumables_blocked_until_, until);
   }
@@ -2778,6 +2863,7 @@ class User : public std::enable_shared_from_this<User> {
   game::reward_box::RewardBoxGiver* reward_box_giver_ = nullptr;
   uint32_t selected_npc_object_id_ = 0;
   DeathCountUi death_count_ui_;
+  ProfessionState profession_state_;
 };
 
 }  // namespace lonems::user
