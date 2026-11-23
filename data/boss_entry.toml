@@ -1,6 +1,8 @@
 # boss_party = <id> is the number they "appear" in the boss party tab "T" button
 # period = "day" or "week" | whether the boss resets on daily or weekly
 # limit = <num> | how many times a player can enter that boss daily or weekly
+# difficulties = [<num>] | which difficulties share this limit (0 easy, 1 normal, 2 hard, 3 chaos), leave out for all
+# requires_clears = { group = "<key>", count = <num> } | must clear that group count times first (it needs count_clears = true)
 
 [boss.zakum]
 name = "Zakum"
