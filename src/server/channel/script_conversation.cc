@@ -530,11 +530,12 @@ constexpr user::UserActivities kPartyEntryInFlightBlockers{
 
 void TellBossEntryBlocked(user::User& leader,
                           const game::boss::BossEntryGroup& group,
-                          const user::User& blocked,
+                          const game::boss::BossEntryBlock& blocked,
                           const std::chrono::system_clock::time_point now) {
   const std::string_view name =
-      blocked.character_data().character_stat().character_name;
-  if (group.period == game::character::TimedRecordPeriod::kDay) {
+      blocked.user->character_data().character_stat().character_name;
+  if (blocked.refusal == game::boss::BossEntryRefusal::kNoEntriesLeft &&
+      group.period == game::character::TimedRecordPeriod::kDay) {
     leader.socket().SendPacket(net::packets::message::EvolvingSystemWithName(
         net::packets::message::EvolvingSystemWithNameCode::kEntryLimitToday,
         name));
@@ -542,7 +543,19 @@ void TellBossEntryBlocked(user::User& leader,
   }
   leader.socket().SendPacket(net::packets::user::UserChatMsg(
       net::packets::user::ChatLogType::kSystem,
-      game::boss::BossEntryBlockedText(group, name, now)));
+      game::boss::BossEntryRefusalText(
+          group, blocked, game::boss::BossEntryTextMarkup::kPlain, now)));
+}
+
+std::string_view BossEntryRefusalName(
+    const game::boss::BossEntryRefusal refusal) {
+  switch (refusal) {
+    case game::boss::BossEntryRefusal::kNotEnoughClears:
+      return "has too few clears";
+    case game::boss::BossEntryRefusal::kNoEntriesLeft:
+      break;
+  }
+  return "has no entries left";
 }
 
 const user::User* FirstInFlightMember(
@@ -825,11 +838,13 @@ bool StartEvent(ChannelServer& server, user::User& user,
   if (boss_entry != nullptr) {
     const std::chrono::system_clock::time_point wall_now =
         std::chrono::system_clock::now();
-    if (const user::User* blocked = game::boss::FirstBossEntryBlocked(
-            user, *boss_entry, with_party, wall_now)) {
-      util::LogInfo("[BossEntry] {} refused {}: {} has no entries left",
-                    leader_name, boss_entry->key,
-                    blocked->character_data().character_stat().character_name);
+    if (const std::optional<game::boss::BossEntryBlock> blocked =
+            game::boss::FirstBossEntryBlocked(user, *boss_entry, with_party,
+                                              wall_now)) {
+      util::LogInfo(
+          "[BossEntry] {} refused {}: {} {}", leader_name, boss_entry->key,
+          blocked->user->character_data().character_stat().character_name,
+          BossEntryRefusalName(blocked->refusal));
       TellBossEntryBlocked(user, *boss_entry, *blocked, wall_now);
       engine.ReleaseEvent(*loaded);
       return false;

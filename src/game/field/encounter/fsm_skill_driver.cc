@@ -56,7 +56,7 @@ std::expected<FsmSkillDriver, std::string> FsmSkillDriver::Build(
       continue;
     }
     const std::optional<mob::MobSkillSlot> slot =
-        mob::MakeMobSkillSlot(mob_template, index);
+        mob::MakeMobSkillSlot(mob_template, index, true);
     if (!slot.has_value()) {
       continue;
     }

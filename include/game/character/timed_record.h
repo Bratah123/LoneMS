@@ -12,6 +12,7 @@ namespace lonems::game::character {
 enum class TimedRecordPeriod : uint8_t {
   kDay = 0,
   kWeek = 1,
+  kLifetime = 2,
 };
 
 struct TimedRecordReset {
@@ -30,6 +31,7 @@ void SetTimedRecordReset(const TimedRecordReset& reset);
     TimedRecordPeriod kind, std::chrono::system_clock::time_point now);
 [[nodiscard]] std::chrono::system_clock::time_point NextTimedRecordReset(
     TimedRecordPeriod kind, std::chrono::system_clock::time_point now);
+[[nodiscard]] bool TimedRecordPeriodResets(TimedRecordPeriod kind);
 
 [[nodiscard]] bool IsLiveTimedRecord(const TimedRecord& record,
                                      std::chrono::system_clock::time_point now);

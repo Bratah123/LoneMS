@@ -264,6 +264,21 @@ bool EncounterContext::SpawnMob(const int32_t field_id,
                                  .traits = traits});
 }
 
+bool EncounterContext::SpawnMob(const int32_t field_id,
+                                const int32_t template_id, const int32_t x,
+                                const int32_t y,
+                                const mob::MobAppearType appear,
+                                const int64_t max_hp,
+                                const int32_t appear_option) {
+  return Queue(EncounterSpawnMob{.field_id = field_id,
+                                 .template_id = template_id,
+                                 .x = x,
+                                 .y = y,
+                                 .appear = appear,
+                                 .max_hp = max_hp,
+                                 .appear_option = appear_option});
+}
+
 bool EncounterContext::RemoveMob(const int32_t field_id, const ObjectId mob_id,
                                  const mob::MobLeaveType leave) {
   if (mob_id == 0) {
@@ -609,6 +624,30 @@ bool EncounterContext::ForcedMobAction(const int32_t field_id,
                                        const ObjectId mob_id) {
   return Queue(
       EncounterForcedMobAction{.field_id = field_id, .mob_id = mob_id});
+}
+
+bool EncounterContext::CreateFallingCatchers(
+    const int32_t field_id, const std::string_view effect,
+    const std::span<const FallingCatcherPoint> points,
+    const FallingCatcherHit hit) {
+  if (effect.empty() || points.empty() ||
+      points.size() > kMaxFallingCatcherPoints) {
+    return false;
+  }
+  EncounterCreateFallingCatchers action;
+  action.field_id = field_id;
+  action.effect = effect;
+  std::ranges::copy(points, action.points.begin());
+  action.count = points.size();
+  action.hit = hit;
+  return Queue(action);
+}
+
+bool EncounterContext::SetMobAttackBlock(const int32_t field_id,
+                                         const ObjectId mob_id,
+                                         const uint32_t attack_mask) {
+  return Queue(EncounterSetMobAttackBlock{
+      .field_id = field_id, .mob_id = mob_id, .attack_mask = attack_mask});
 }
 
 std::optional<int64_t> EncounterContext::GetUserMaxHp(

@@ -38,12 +38,19 @@ using character::TimedRecordPeriod;
 
 constexpr size_t kMaxBossEntryNameLength = 64;
 constexpr std::string_view kBossEntryRootTable = "boss";
-constexpr std::array<std::string_view, 5> kBossEntryGroupFields = {
-    "name", "boss_party", "limit", "period", "difficulties"};
+constexpr std::array<std::string_view, 7> kBossEntryGroupFields = {
+    "name",         "boss_party",   "limit",          "period",
+    "difficulties", "count_clears", "requires_clears"};
+constexpr std::array<std::string_view, 2> kBossClearRequirementFields = {
+    "group", "count"};
 
 BossEntryInfo& MutableBossEntryInfo() {
   static BossEntryInfo info;
   return info;
+}
+
+std::string BossTimesText(const int32_t count) {
+  return count == 1 ? std::string("1 time") : std::format("{} times", count);
 }
 
 bool IsBossEntryKeyChar(const char letter) {
@@ -147,7 +154,7 @@ bool CheckBossEntryFields(BossEntryLoader& loader, const toml::table& table,
     if (!std::ranges::contains(kBossEntryGroupFields, field.str())) {
       loader.Error(node.source(), BossEntryFieldName(key, field.str()),
                    "unknown key (valid: name, boss_party, limit, period, "
-                   "difficulties)");
+                   "difficulties, count_clears, requires_clears)");
       known = false;
     }
   }
@@ -216,6 +223,80 @@ bool ReadBossEntryDifficulties(BossEntryLoader& loader,
   return valid;
 }
 
+std::string BossClearRecordKey(const std::string_view group_key) {
+  return std::string(constants::kBossClearRecordPrefix) +
+         std::string(group_key);
+}
+
+bool ReadBossEntryCountClears(BossEntryLoader& loader, const toml::table& table,
+                              const std::string_view key, bool& out) {
+  const toml::node* node = table.get("count_clears");
+  if (node == nullptr) {
+    return true;
+  }
+  const std::optional<bool> value = node->value_exact<bool>();
+  if (!value) {
+    loader.Error(node->source(), BossEntryFieldName(key, "count_clears"),
+                 "must be true or false");
+    return false;
+  }
+  out = *value;
+  return true;
+}
+
+bool ReadBossClearRequirement(BossEntryLoader& loader, const toml::table& table,
+                              const std::string_view key,
+                              std::optional<BossClearRequirement>& out) {
+  const toml::node* node = table.get("requires_clears");
+  if (node == nullptr) {
+    return true;
+  }
+  const std::string field = BossEntryFieldName(key, "requires_clears");
+  const toml::table* requirement = node->as_table();
+  if (requirement == nullptr) {
+    loader.Error(node->source(), field,
+                 "must be a table { group = \"<group>\", count = <n> }");
+    return false;
+  }
+  bool valid = true;
+  for (auto&& [name, value] : *requirement) {
+    if (!std::ranges::contains(kBossClearRequirementFields, name.str())) {
+      loader.Error(value.source(), field,
+                   std::format("unknown key {} (valid: group, count)",
+                               name.str()));
+      valid = false;
+    }
+  }
+  const toml::node* group_node = requirement->get("group");
+  const std::optional<std::string> group =
+      group_node != nullptr ? group_node->value_exact<std::string>()
+                            : std::nullopt;
+  if (!group || !IsValidBossEntryGroupKey(*group)) {
+    loader.Error(requirement->source(), field,
+                 "group must name a boss entry group");
+    valid = false;
+  }
+  const toml::node* count_node = requirement->get("count");
+  const std::optional<int64_t> count =
+      count_node != nullptr ? count_node->value_exact<int64_t>()
+                            : std::nullopt;
+  if (!count || *count < constants::kMinRequiredBossClears ||
+      *count > constants::kMaxRequiredBossClears) {
+    loader.Error(requirement->source(), field,
+                 std::format("count must be an integer {}..{}",
+                             constants::kMinRequiredBossClears,
+                             constants::kMaxRequiredBossClears));
+    valid = false;
+  }
+  if (!valid) {
+    return false;
+  }
+  out = BossClearRequirement{.group = *group,
+                             .record_key = BossClearRecordKey(*group),
+                             .count = static_cast<int32_t>(*count)};
+  return true;
+}
+
 std::optional<BossEntryGroup> ParseBossEntryGroup(BossEntryLoader& loader,
                                                   const std::string_view key,
                                                   const toml::node& node) {
@@ -238,6 +319,12 @@ std::optional<BossEntryGroup> ParseBossEntryGroup(BossEntryLoader& loader,
   group.key = std::string(key);
   group.record_key =
       std::string(constants::kBossEntryRecordPrefix) + std::string(key);
+  group.clears_record_key = BossClearRecordKey(key);
+  valid = ReadBossEntryCountClears(loader, *table, key, group.count_clears) &&
+          valid;
+  valid = ReadBossClearRequirement(loader, *table, key,
+                                   group.requires_clears) &&
+          valid;
   const std::optional<std::string> name =
       ReadBossEntryString(loader, *table, key, "name");
   if (name && (name->empty() || name->size() > kMaxBossEntryNameLength)) {
@@ -323,6 +410,36 @@ void CheckBossEntryClaims(BossEntryLoader& loader,
   }
 }
 
+void CheckBossClearRequirements(
+    BossEntryLoader& loader,
+    const std::span<const ParsedBossEntryGroup> parsed) {
+  for (const ParsedBossEntryGroup& entry : parsed) {
+    const std::optional<BossClearRequirement>& requirement =
+        entry.group.requires_clears;
+    if (!requirement) {
+      continue;
+    }
+    const std::string field =
+        BossEntryFieldName(entry.group.key, "requires_clears");
+    const auto required = std::ranges::find_if(
+        parsed, [&requirement](const ParsedBossEntryGroup& other) {
+          return other.group.key == requirement->group;
+        });
+    if (required == parsed.end()) {
+      loader.Error(entry.source, field,
+                   std::format("group {} is not in the file",
+                               requirement->group));
+    } else if (required->group.key == entry.group.key) {
+      loader.Error(entry.source, field, "a group cannot require itself");
+    } else if (!required->group.count_clears) {
+      loader.Error(entry.source, field,
+                   std::format("group {} does not set count_clears = true, so "
+                               "its clears are never counted",
+                               requirement->group));
+    }
+  }
+}
+
 std::optional<toml::table> ParseBossEntryFile(
     BossEntryLoader& loader, const std::filesystem::path& path) {
   std::error_code error;
@@ -375,6 +492,7 @@ std::vector<BossEntryGroup> LoadBossEntryGroups(
     }
   }
   CheckBossEntryClaims(loader, parsed);
+  CheckBossClearRequirements(loader, parsed);
   std::vector<BossEntryGroup> groups;
   groups.reserve(parsed.size());
   for (ParsedBossEntryGroup& entry : parsed) {
@@ -440,12 +558,62 @@ int32_t BossEntriesLeft(const character::CharacterRecords& records,
   return group.limit - BossEntriesUsed(records, group, now);
 }
 
+int64_t BossClears(const character::CharacterRecords& records,
+                   const BossEntryGroup& group,
+                   const std::chrono::system_clock::time_point now) {
+  return character::GetTimedRecord(records, group.clears_record_key,
+                                   TimedRecordPeriod::kLifetime, now);
+}
+
+int32_t BossClearsMissing(const character::CharacterRecords& records,
+                          const BossEntryGroup& group,
+                          const std::chrono::system_clock::time_point now) {
+  if (!group.requires_clears) {
+    return 0;
+  }
+  const BossClearRequirement& requirement = *group.requires_clears;
+  const int64_t clears = character::GetTimedRecord(
+      records, requirement.record_key, TimedRecordPeriod::kLifetime, now);
+  return static_cast<int32_t>(
+      std::clamp<int64_t>(int64_t{requirement.count} - clears, 0,
+                          int64_t{requirement.count}));
+}
+
+void CreditBossClear(const field::FieldInstance& instance,
+                     const BossEntryGroup& group) {
+  if (!group.count_clears) {
+    return;
+  }
+  const std::chrono::system_clock::time_point now =
+      std::chrono::system_clock::now();
+  for (const uint32_t member : instance.members()) {
+    user::User* user = instance.FindUser(member);
+    if (user == nullptr) {
+      continue;
+    }
+    const std::optional<int64_t> clears = user->quests().AddTimedRecord(
+        group.clears_record_key, TimedRecordPeriod::kLifetime, 1, now);
+    if (!clears) {
+      util::LogWarn("[BossEntry] {} was not credited a {} clear", member,
+                    group.key);
+      continue;
+    }
+    util::LogInfo("[BossEntry] {} cleared {} ({} clears)", member, group.key,
+                  *clears);
+  }
+}
+
 void CountBossEntry(user::User& user, const BossEntryGroup& group,
                     const std::chrono::system_clock::time_point now) {
   if (!user.quests().AddTimedRecord(group.record_key, group.period, 1, now)) {
     util::LogWarn("[BossEntry] {} was not charged for {}", user.character_id(),
                   group.key);
   }
+}
+
+bool ResetBossEntry(user::User& user, const BossEntryGroup& group,
+                    const std::chrono::system_clock::time_point now) {
+  return user.quests().SetTimedRecord(group.record_key, group.period, 0, now);
 }
 
 user::User* VisitPartyMembersInField(const user::User& user,
@@ -467,20 +635,38 @@ user::User* VisitPartyMembersInField(const user::User& user,
   return nullptr;
 }
 
-const user::User* FirstBossEntryBlocked(
+std::optional<BossEntryBlock> FirstBossEntryBlocked(
     const user::User& user, const BossEntryGroup& group, const bool with_party,
     const std::chrono::system_clock::time_point now) {
-  const auto has_none_left = [&group, now](const user::User& candidate) {
-    return BossEntriesLeft(candidate.character_data().records(), group, now) <=
-           0;
+  const auto block_of = [&group, now](const user::User& candidate)
+      -> std::optional<BossEntryBlock> {
+    const character::CharacterRecords& records =
+        candidate.character_data().records();
+    if (BossEntriesLeft(records, group, now) <= 0) {
+      return BossEntryBlock{.user = &candidate,
+                            .refusal = BossEntryRefusal::kNoEntriesLeft,
+                            .clears_missing = 0};
+    }
+    if (const int32_t missing = BossClearsMissing(records, group, now);
+        missing > 0) {
+      return BossEntryBlock{.user = &candidate,
+                            .refusal = BossEntryRefusal::kNotEnoughClears,
+                            .clears_missing = missing};
+    }
+    return std::nullopt;
   };
-  if (has_none_left(user)) {
-    return &user;
+  if (std::optional<BossEntryBlock> own = block_of(user)) {
+    return own;
   }
   if (!with_party) {
-    return nullptr;
+    return std::nullopt;
   }
-  return FindPartyMemberInField(user, has_none_left);
+  std::optional<BossEntryBlock> found;
+  std::ignore = FindPartyMemberInField(user, [&](const user::User& member) {
+    found = block_of(member);
+    return found.has_value();
+  });
+  return found;
 }
 
 bool MeetsBossGrade(const user::User& user,
@@ -521,14 +707,52 @@ std::string BossEntryBlockedText(
     return std::format("{} has already hit the entry limit for today.", name);
   }
   return std::format("{} has already entered {} {} {}.", name, group.name,
-                     group.limit == 1 ? std::string("1 time")
-                                      : std::format("{} times", group.limit),
+                     BossTimesText(group.limit),
                      BossEntryResetText(group, now));
+}
+
+std::string BossEntryClearsText(const BossEntryGroup& group,
+                                const std::string_view name,
+                                const int32_t clears_missing,
+                                const BossEntryTextMarkup markup) {
+  const BossEntryGroup* required =
+      group.requires_clears
+          ? BossEntryInfo::Get().Find(group.requires_clears->group)
+          : nullptr;
+  const std::string_view required_name =
+      required != nullptr ? std::string_view(required->name)
+                          : std::string_view(group.name);
+  const bool dialog = markup == BossEntryTextMarkup::kDialog;
+  return std::format("Party member {}{}{} must clear {} {} more {} first.",
+                     dialog ? "#b" : "", name, dialog ? "#k" : "",
+                     required_name, clears_missing,
+                     clears_missing == 1 ? "time" : "times");
+}
+
+std::string BossEntryRefusalText(
+    const BossEntryGroup& group, const BossEntryBlock& block,
+    const BossEntryTextMarkup markup,
+    const std::chrono::system_clock::time_point now) {
+  const std::string_view name =
+      block.user != nullptr
+          ? std::string_view(
+                block.user->character_data().character_stat().character_name)
+          : std::string_view();
+  switch (block.refusal) {
+    case BossEntryRefusal::kNotEnoughClears:
+      return BossEntryClearsText(group, name, block.clears_missing, markup);
+    case BossEntryRefusal::kNoEntriesLeft:
+      break;
+  }
+  return BossEntryBlockedText(group, name, now);
 }
 
 std::string TimeUntilResetText(
     const TimedRecordPeriod period,
     const std::chrono::system_clock::time_point now) {
+  if (!character::TimedRecordPeriodResets(period)) {
+    return "never";
+  }
   const std::chrono::minutes wait =
       std::max(std::chrono::ceil<std::chrono::minutes>(
                    character::NextTimedRecordReset(period, now) - now),
@@ -545,10 +769,17 @@ std::string TimeUntilResetText(
 std::string BossEntryResetText(
     const BossEntryGroup& group,
     const std::chrono::system_clock::time_point now) {
-  return std::format(
-      "{} (resets in {})",
-      group.period == TimedRecordPeriod::kWeek ? "this week" : "today",
-      TimeUntilResetText(group.period, now));
+  switch (group.period) {
+    case TimedRecordPeriod::kWeek:
+      return std::format("this week (resets in {})",
+                         TimeUntilResetText(group.period, now));
+    case TimedRecordPeriod::kLifetime:
+      return "in total (never resets)";
+    case TimedRecordPeriod::kDay:
+      break;
+  }
+  return std::format("today (resets in {})",
+                     TimeUntilResetText(group.period, now));
 }
 
 }  // namespace lonems::game::boss

@@ -108,6 +108,12 @@ void RollEntry(const RewardEntry& entry, const RewardRates& rates,
                                      .period_minutes = entry.period_minutes};
 }
 
+size_t RewardUnitSize(const std::span<const RewardEntry> entries,
+                      const size_t index) {
+  const size_t group = entries[index].group_size;
+  return std::clamp<size_t>(group, 1, entries.size() - index);
+}
+
 std::string Path(const std::filesystem::path& path) {
   return path.generic_string();
 }
@@ -117,8 +123,12 @@ using FileLoader = util::TomlReader<RewardLoadError>;
 constexpr std::array<std::string_view, 4> kMobKeys = {"id", "meso", "entries",
                                                       "global"};
 constexpr std::array<std::string_view, 3> kMesoKeys = {"min", "max", "prob"};
-constexpr std::array<std::string_view, 6> kEntryKeys = {
+constexpr std::array<std::string_view, 7> kEntryKeys = {
+    "item", "min", "max", "prob", "quest", "period", "group"};
+constexpr std::array<std::string_view, 6> kReactorEntryKeys = {
     "item", "min", "max", "prob", "quest", "period"};
+constexpr size_t kMaxRewardGroupMembers = 32;
+constexpr size_t kMaxRewardGroupNameLength = 32;
 constexpr std::array<std::string_view, 8> kGlobalKeys = {
     "item", "min_level", "max_level", "min", "max", "prob", "quest", "period"};
 constexpr std::array<std::string_view, 1> kGlobalFileKeys = {"global"};
@@ -197,8 +207,8 @@ std::optional<MesoReward> LoadMeso(FileLoader& loader, const toml::node& node) {
                     .prob = static_cast<int32_t>(*prob)};
 }
 
-void LoadEntries(FileLoader& loader, const toml::table& table,
-                 std::vector<RewardEntry>& entries) {
+void LoadReactorEntries(FileLoader& loader, const toml::table& table,
+                        std::vector<RewardEntry>& entries) {
   const toml::node* node = table.get("entries");
   if (node == nullptr) {
     return;
@@ -214,11 +224,90 @@ void LoadEntries(FileLoader& loader, const toml::table& table,
       loader.Error(row, "entries", "each entry must be a table");
       continue;
     }
-    loader.CheckKeys(*entry, kEntryKeys, "an entry");
+    loader.CheckKeys(*entry, kReactorEntryKeys, "an entry");
     if (std::optional<RewardEntry> loaded = LoadEntry(loader, *entry)) {
       entries.push_back(*loaded);
     }
   }
+}
+
+struct LoadedRewardRow {
+  RewardEntry entry;
+  std::string group;
+  const toml::table* source = nullptr;
+};
+
+std::optional<std::string> LoadRewardGroupName(FileLoader& loader,
+                                               const toml::table& row) {
+  const toml::node* node = row.get("group");
+  if (node == nullptr) {
+    return std::string();
+  }
+  std::optional<std::string> name = node->value_exact<std::string>();
+  if (!name || name->empty() || name->size() > kMaxRewardGroupNameLength) {
+    loader.Error(*node, "group",
+                 std::format("must be a name of 1 to {} characters",
+                             kMaxRewardGroupNameLength));
+    return std::nullopt;
+  }
+  return name;
+}
+
+size_t AppendRewardGroup(FileLoader& loader,
+                         const std::span<const LoadedRewardRow> rows,
+                         const size_t first,
+                         std::vector<RewardEntry>& entries) {
+  const LoadedRewardRow& head = rows[first];
+  size_t members = 0;
+  for (size_t index = first; index < rows.size(); ++index) {
+    if (rows[index].group != head.group) {
+      continue;
+    }
+    ++members;
+    if (rows[index].entry.prob != head.entry.prob) {
+      loader.Error(*rows[index].source, "prob",
+                   std::format("group {} needs one prob for every member, "
+                               "{} differs from {}",
+                               head.group, rows[index].entry.prob,
+                               head.entry.prob));
+    }
+  }
+  if (members > kMaxRewardGroupMembers) {
+    loader.Error(*head.source, "group",
+                 std::format("group {} has {} members, at most {} are allowed",
+                             head.group, members, kMaxRewardGroupMembers));
+    return members;
+  }
+  for (size_t index = first; index < rows.size(); ++index) {
+    if (rows[index].group == head.group) {
+      RewardEntry member = rows[index].entry;
+      member.group_size = static_cast<uint8_t>(members);
+      entries.push_back(member);
+    }
+  }
+  return members;
+}
+
+size_t AppendRewardRows(FileLoader& loader,
+                        const std::span<const LoadedRewardRow> rows,
+                        std::vector<RewardEntry>& entries) {
+  std::vector<std::string_view> placed_groups;
+  size_t drop_slots = 0;
+  for (size_t index = 0; index < rows.size(); ++index) {
+    const LoadedRewardRow& row = rows[index];
+    if (row.group.empty()) {
+      entries.push_back(row.entry);
+      ++drop_slots;
+      continue;
+    }
+    if (std::ranges::contains(placed_groups, std::string_view(row.group))) {
+      continue;
+    }
+    placed_groups.emplace_back(row.group);
+    std::ignore = AppendRewardGroup(loader, rows, index, entries);
+    ++drop_slots;
+  }
+  return drop_slots;
 }
 
 void LoadMob(FileLoader& loader, const toml::table& table,
@@ -241,13 +330,35 @@ void LoadMob(FileLoader& loader, const toml::table& table,
   if (const std::optional<bool> global = loader.Bool(table, "global")) {
     mob.global = *global;
   }
-  LoadEntries(loader, table, entries);
+  std::vector<LoadedRewardRow> loaded_rows;
+  if (const toml::node* node = table.get("entries")) {
+    const toml::array* rows = node->as_array();
+    if (rows == nullptr) {
+      loader.Error(*node, "entries", "must be an array of { item, ... }");
+    } else {
+      for (const toml::node& row : *rows) {
+        const toml::table* entry = row.as_table();
+        if (entry == nullptr) {
+          loader.Error(row, "entries", "each entry must be a table");
+          continue;
+        }
+        loader.CheckKeys(*entry, kEntryKeys, "an entry");
+        std::optional<RewardEntry> loaded = LoadEntry(loader, *entry);
+        std::optional<std::string> group = LoadRewardGroupName(loader, *entry);
+        if (loaded && group) {
+          loaded_rows.push_back({.entry = *loaded,
+                                 .group = std::move(*group),
+                                 .source = entry});
+        }
+      }
+    }
+  }
+  const size_t drop_slots = AppendRewardRows(loader, loaded_rows, entries);
   mob.entry_count = static_cast<uint32_t>(entries.size() - mob.first_entry);
-  if (mob.entry_count + 1 > constants::kMaxRewardsPerKill) {
-    loader.Error(
-        table, "entries",
-        std::format("mob reward has {} entries, at most {} can drop",
-                    mob.entry_count, constants::kMaxRewardsPerKill - 1));
+  if (drop_slots + 1 > constants::kMaxRewardsPerKill) {
+    loader.Error(table, "entries",
+                 std::format("mob reward has {} drops, at most {} can drop",
+                             drop_slots, constants::kMaxRewardsPerKill - 1));
   }
   const auto add = [&](const toml::node& node) {
     const auto id = node.value_exact<int64_t>();
@@ -311,7 +422,7 @@ void LoadReactor(FileLoader& loader, const toml::table& table,
   ReactorReward reactor{.reactor_id = 0,
                         .first_entry = static_cast<uint32_t>(entries.size()),
                         .entry_count = 0};
-  LoadEntries(loader, table, entries);
+  LoadReactorEntries(loader, table, entries);
   reactor.entry_count =
       static_cast<uint32_t>(entries.size() - reactor.first_entry);
   for (const RewardEntry& entry :
@@ -503,8 +614,15 @@ void Roll(const RewardInfo& info, const wz::MobTemplate& mob,
         .period_minutes = 0};
   }
   if (table != nullptr) {
-    for (const RewardEntry& entry : info.entries(*table)) {
-      RollEntry(entry, rates, mob, active_quests, rng, out);
+    const std::span<const RewardEntry> entries = info.entries(*table);
+    for (size_t index = 0; index < entries.size();) {
+      const size_t unit = RewardUnitSize(entries, index);
+      const size_t pick =
+          unit == 1 ? index
+                    : index + static_cast<size_t>(rng.NextInt(
+                                  0, static_cast<int32_t>(unit - 1)));
+      RollEntry(entries[pick], rates, mob, active_quests, rng, out);
+      index += unit;
     }
   }
   if (rates.field != nullptr) {
@@ -538,10 +656,15 @@ std::optional<RewardRoll> RollStealItem(const RewardInfo& info,
     return entry.item_id != 0 && entry.quest_id == 0 && entry.prob > 0 &&
            !item::IsMonsterCard(entry.item_id);
   };
+  const auto steal_weight = [](const RewardEntry& entry) {
+    return entry.group_size > 1
+               ? std::max<int64_t>(1, entry.prob / entry.group_size)
+               : int64_t{entry.prob};
+  };
   int64_t total = 0;
   for (const RewardEntry& entry : info.entries(*table)) {
     if (stealable(entry)) {
-      total += entry.prob;
+      total += steal_weight(entry);
     }
   }
   if (total <= 0) {
@@ -552,14 +675,15 @@ std::optional<RewardRoll> RollStealItem(const RewardInfo& info,
     if (!stealable(entry)) {
       continue;
     }
-    if (pick < entry.prob) {
+    const int64_t weight = steal_weight(entry);
+    if (pick < weight) {
       return RewardRoll{.item_id = entry.item_id,
                         .count = rng.NextInt(entry.min, entry.max),
                         .meso = 0,
                         .quest_id = 0,
                         .period_minutes = entry.period_minutes};
     }
-    pick -= entry.prob;
+    pick -= weight;
   }
   return std::nullopt;
 }

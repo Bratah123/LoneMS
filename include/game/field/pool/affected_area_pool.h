@@ -88,6 +88,7 @@ struct AffectedArea {
   uint32_t option = 0;
   // AFFECTEDAREA+0xB4, GetAffectAreaByPoint 0x4BBB20 matches the user's team
   uint32_t team = 0;
+  uint32_t force = 0;
   uint32_t elem_attr = kNoAffectedAreaElement;
   AffectedAreaClock::time_point created;
   AffectedAreaClock::time_point expires;
@@ -158,6 +159,11 @@ class AffectedAreaPool {
                                          bool facing_left,
                                          AffectedAreaClock::time_point now,
                                          const UserPool& users);
+  const AffectedArea* CreateMobAreaForce(
+      uint32_t mob_id, int32_t skill_id, int32_t level,
+      const wz::MobSkillLevelData& data, FieldPoint mob_position,
+      bool facing_left, const AffectedAreaRect& rect_without_range,
+      uint32_t force, AffectedAreaClock::time_point now, const UserPool& users);
   // LP 848, explode only matters to a Poison Mist
   void Remove(ObjectId id, bool explode, const UserPool& users);
   void RemoveOwned(uint32_t owner_id, const UserPool& users);

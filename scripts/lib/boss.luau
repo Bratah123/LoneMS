@@ -18,6 +18,7 @@ export type Mode = {
 	lives: Lives?,
 	deathReturns: { [number]: number }?,
 	keepItemsIn: number?,
+	fightSeconds: number?,
 	[string]: any,
 }
 
@@ -33,7 +34,7 @@ export type Lives = {
 	respawn: "room"?,
 }
 
-export type ReqItem = "consume" | "hold"
+export type ReqItem = "consume" | "hold" | "eachMember"
 
 export type EntryItem = {
 	item: number,
@@ -51,6 +52,7 @@ export type Text = {
 	stay: string?,
 	notInside: string?,
 	noReqItem: ((number) -> string)?,
+	noReqItemMember: ((string, number) -> string)?,
 }
 
 export type ExitChooser = (user: User, mode: Mode, cleared: boolean) -> number
@@ -109,9 +111,15 @@ export type Boss = {
 local DEFAULT_DECLINED = "Come back when your party is ready."
 local DEFAULT_NO_MODE = "There is nothing to enter from here."
 local REQ_ITEM_CONSUMED = 1
+local REQ_ITEM_TAKEN_STATE = "bossReqItemTaken"
+local MISSING_REQ_ITEM_NOTICE = "You no longer carry the item needed to enter, so you were sent back."
 
 local function defaultNoReqItem(itemId: number): string
 	return `The party leader must carry #b#t{itemId}##k to enter.`
+end
+
+local function defaultNoReqItemMember(name: string, itemId: number): string
+	return `Party member #b{name}#k does not have #i{itemId}# #t{itemId}#.`
 end
 
 local function timesText(count: number): string
@@ -131,11 +139,11 @@ function boss.checkEntry(npc: Npc, user: User, group: string): boolean
 		npc:sayOk("Please enter once your entire party has gathered.")
 		return false
 	end
-	local blocked = user:bossEntryBlocked(group, true)
-	if blocked == nil then
+	local refusal = user:bossEntryRefusal(group, true)
+	if refusal == nil then
 		return true
 	end
-	npc:sayOk(bossEntryBlockedText(group, blocked))
+	npc:sayOk(refusal)
 	return false
 end
 
@@ -276,12 +284,47 @@ local function holdsReqItem(spec: Spec, npc: Npc, user: User, mode: Mode): boole
 		return true
 	end
 	local itemId = bossGradeReqItem(groupOf(spec, mode), mode.difficulty)
-	if itemId == 0 or user:hasItem(itemId) then
+	if itemId == 0 then
+		return true
+	end
+	if spec.reqItem == "eachMember" then
+		local lacking = user:partyMemberLacking(itemId)
+		if lacking == nil then
+			return true
+		end
+		local noReqItemMember = spec.text.noReqItemMember or defaultNoReqItemMember
+		npc:sayOk(noReqItemMember(lacking, itemId))
+		return false
+	end
+	if user:hasItem(itemId) then
 		return true
 	end
 	local noReqItem = spec.text.noReqItem or defaultNoReqItem
 	npc:sayOk(noReqItem(itemId))
 	return false
+end
+
+local function takeMemberReqItem(spec: Spec, mode: Mode, instance: Instance, user: User): boolean
+	if spec.reqItem ~= "eachMember" then
+		return true
+	end
+	local itemId = bossGradeReqItem(groupOf(spec, mode), mode.difficulty)
+	if itemId == 0 then
+		return true
+	end
+	local taken: { [number]: boolean } = instance.state[REQ_ITEM_TAKEN_STATE] or {}
+	instance.state[REQ_ITEM_TAKEN_STATE] = taken
+	if taken[user.id] then
+		return true
+	end
+	if not user:removeItem(itemId, REQ_ITEM_CONSUMED) then
+		log(`{user.name} reached {groupOf(spec, mode)} without {itemId} and is sent out`)
+		user:message(MISSING_REQ_ITEM_NOTICE)
+		instance:warp(user.id, mode.returnField or spec.returnField or user.field.forcedReturn)
+		return false
+	end
+	taken[user.id] = true
+	return true
 end
 
 local function entryItemOf(spec: Spec, mode: Mode): EntryItem?
@@ -414,7 +457,10 @@ local function openDoor(self: Boss, user: User)
 end
 
 local function needsOnEnter(spec: Spec): boolean
-	return spec.startOn == "enter" or spec.removeItems ~= nil or spec.onEnter ~= nil
+	return spec.startOn == "enter"
+		or spec.removeItems ~= nil
+		or spec.onEnter ~= nil
+		or spec.reqItem == "eachMember"
 end
 
 local function enterHook(spec: Spec, mode: Mode): ((Instance, User, number) -> ())?
@@ -422,6 +468,9 @@ local function enterHook(spec: Spec, mode: Mode): ((Instance, User, number) -> (
 		return nil
 	end
 	return function(instance: Instance, user: User, fieldId: number)
+		if not takeMemberReqItem(spec, mode, instance, user) then
+			return
+		end
 		if spec.startOn == "enter" and not instance.encounterRunning then
 			instance:startEncounter()
 		end
@@ -440,7 +489,7 @@ local function event(self: Boss, mode: Mode): Event
 	return {
 		fields = mode.fields,
 		bossEntry = groupOf(spec, mode),
-		timeLimit = spec.fightSeconds,
+		timeLimit = mode.fightSeconds or spec.fightSeconds,
 		showClock = spec.showClock,
 		lives = mode.lives or spec.lives,
 		encounter = mergedEncounter(spec, mode),

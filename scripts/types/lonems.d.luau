@@ -104,6 +104,7 @@ declare class Instance
     function resetStage(self): boolean
     function screenEffect(self, fieldId: number, path: string): ()
     function setObjectState(self, fieldId: number, name: string, state: number): boolean
+    function setQuestExFor(self, quest: number, key: string, value: string): number
     function setTimeLimit(self, seconds: number): ()
     function setTimer(self, name: string, seconds: number): boolean
     function spawnMobs(self, fieldId: number, mobId: number, x: number, y: number, count: number?): { number }
@@ -314,9 +315,11 @@ declare class User
     function activateMonsterBookSet(self, setId: number): boolean
     function android(self): { item: number, template: number, gender: number, skin: number, hair: number, face: number, name: string, skins: {number}, hairs: {number}, faces: {number} }?
     function blind(self, on: boolean, alpha: number, r: number, g: number, b: number, ms: number): ()
+    function bossClears(self, group: string): number
     function bossEntriesLeft(self, group: string): number
     function bossEntryBlocked(self, group: string, withParty: boolean?): string?
     function bossEntryLimit(self, group: string): number
+    function bossEntryRefusal(self, group: string, withParty: boolean?): string?
     function bossGradeBlocked(self, group: string, difficulty: number, withParty: boolean?): string?
     function cameraBack(self, speed: number): number
     function cameraMove(self, x: number, y: number, speed: number): number
@@ -412,6 +415,7 @@ declare class User
     function openUI(self, uiType: number): boolean
     function openVessel(self): string?
     function outOfLivesIn(self, fieldId: number): boolean
+    function partyMemberLacking(self, itemId: number): string?
     function partyMembers(self, sameField: boolean?): { number }
     function partyQuestCount(self, event: string): number
     function partyQuestLimit(self, event: string): number
@@ -429,6 +433,7 @@ declare class User
     function removeItem(self, itemId: number, count: number?): boolean
     function removeSkill(self, skill: number): boolean
     function resetAp(self, stat: string): boolean
+    function resetBossEntry(self, group: string): boolean
     function resetForcedStat(self): ()
     function resetFuncKey(self, skill: number): ()
     function retreatVoyage(self): boolean
@@ -452,7 +457,7 @@ declare class User
     function setLevel(self, level: number): boolean
     function setSkin(self, skin: number): boolean
     function setStandAlone(self, on: boolean): ()
-    function setTimedRecord(self, key: string, period: "day" | "week", value: number): boolean
+    function setTimedRecord(self, key: string, period: "day" | "week" | "lifetime", value: number): boolean
     function setVanish(self, on: boolean): boolean
     function setZeroSubLook(self, skin: number, hair: number, face: number): boolean
     function showAdditionalEffect(self): boolean
@@ -469,7 +474,7 @@ declare class User
     function staticScreenMessage(self, text: string): ()
     function teachSkill(self, skill: number, level: number, masterLevel: number?): boolean
     function teleport(self, portal: string): boolean
-    function timedRecord(self, key: string, period: "day" | "week"): number
+    function timedRecord(self, key: string, period: "day" | "week" | "lifetime"): number
     function tremble(self, heavy: boolean, delayMs: number, force: number): ()
     function tutorHint(self, index: number, durationMs: number): ()
     function tutorSay(self, text: string, width: number, durationMs: number): ()

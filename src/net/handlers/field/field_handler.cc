@@ -74,11 +74,8 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   if (packet.failed() || packet.remaining() != 0) {
     return;
   }
-  game::field::Field* field = client.field();
-  if (field == nullptr || !field->OnCatchDebuffCollision(
-                              client, key, game::field::FieldClock::now())) {
-    LogNoEncounter(server, client,
-                   net::opcode::Client::kUserCatchDebuffCollision, packet);
+  if (game::field::Field* field = client.field()) {
+    field->OnCatchDebuffCollision(client, key, game::field::FieldClock::now());
   }
 }
 

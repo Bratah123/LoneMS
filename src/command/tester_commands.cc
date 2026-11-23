@@ -724,11 +724,19 @@ LONEMS_COMMAND("rune", kTester, "[info | spawn [0-3] | clear | reset]",
 
 namespace {
 
-constexpr int64_t kMaxTimedRecordCommandValue = 1'000'000'000;
+constexpr int64_t kMaxTimedRecordCommandValue = 4'000'000'000;
 
 std::string_view TimedRecordCommandPeriodName(
     const game::character::TimedRecordPeriod period) {
-  return period == game::character::TimedRecordPeriod::kWeek ? "week" : "day";
+  switch (period) {
+    case game::character::TimedRecordPeriod::kWeek:
+      return "week";
+    case game::character::TimedRecordPeriod::kLifetime:
+      return "lifetime";
+    case game::character::TimedRecordPeriod::kDay:
+      break;
+  }
+  return "day";
 }
 
 std::optional<game::character::TimedRecordPeriod> ParseTimedRecordCommandPeriod(
@@ -739,7 +747,20 @@ std::optional<game::character::TimedRecordPeriod> ParseTimedRecordCommandPeriod(
   if (text == "week") {
     return game::character::TimedRecordPeriod::kWeek;
   }
+  if (text == "lifetime") {
+    return game::character::TimedRecordPeriod::kLifetime;
+  }
   return std::nullopt;
+}
+
+std::string TimedRecordCommandResetText(
+    const game::character::TimedRecordPeriod period,
+    const std::chrono::system_clock::time_point now) {
+  if (!game::character::TimedRecordPeriodResets(period)) {
+    return "never resets";
+  }
+  return std::format("resets in {}",
+                     game::boss::TimeUntilResetText(period, now));
 }
 
 }  // namespace
@@ -756,11 +777,22 @@ LONEMS_COMMAND("bossentry", kTester, "[info | reset [group]]",
       return;
     }
     for (const game::boss::BossEntryGroup& group : info.groups()) {
+      const game::character::CharacterRecords& records =
+          user.character_data().records();
       context.Reply("{} ({}) {}/{}, resets in {}.", group.name, group.key,
-                    game::boss::BossEntriesUsed(user.character_data().records(),
-                                                group, now),
+                    game::boss::BossEntriesUsed(records, group, now),
                     group.limit,
                     game::boss::TimeUntilResetText(group.period, now));
+      if (group.count_clears) {
+        context.Reply("  cleared {} times.",
+                      game::boss::BossClears(records, group, now));
+      }
+      if (const int32_t missing =
+              game::boss::BossClearsMissing(records, group, now);
+          missing > 0 && group.requires_clears) {
+        context.Reply("  needs {} more clears of {}.", missing,
+                      group.requires_clears->group);
+      }
     }
     return;
   }
@@ -790,7 +822,8 @@ LONEMS_COMMAND("bossentry", kTester, "[info | reset [group]]",
 }
 
 LONEMS_COMMAND("timedrecord", kTester,
-               "[list | clear [prefix] | set <key> <day|week> <value>]",
+               "[list | clear [prefix] | set <key> <day|week|lifetime> "
+               "<value>]",
                "Lists, clears or sets your timed records.") {
   user::User& user = context.user();
   const std::span<const std::string_view> args = context.args();
@@ -805,9 +838,9 @@ LONEMS_COMMAND("timedrecord", kTester,
       }
       const auto period =
           static_cast<game::character::TimedRecordPeriod>(record.period_kind);
-      context.Reply("{} ({}) = {}, resets in {}.", record.record_key.view(),
+      context.Reply("{} ({}) = {}, {}.", record.record_key.view(),
                     TimedRecordCommandPeriodName(period), record.value,
-                    game::boss::TimeUntilResetText(period, now));
+                    TimedRecordCommandResetText(period, now));
       ++shown;
     }
     if (shown == 0) {
@@ -836,8 +869,9 @@ LONEMS_COMMAND("timedrecord", kTester,
       *value < -kMaxTimedRecordCommandValue ||
       *value > kMaxTimedRecordCommandValue) {
     context.Reply(
-        "Usage: !timedrecord [list | clear [prefix] | set <key> <day|week> "
-        "<value>], a key of a-z, 0-9, _ and ., a value within +-{}.",
+        "Usage: !timedrecord [list | clear [prefix] | set <key> "
+        "<day|week|lifetime> <value>], a key of a-z, 0-9, _ and ., a value "
+        "within +-{}.",
         kMaxTimedRecordCommandValue);
     return;
   }

@@ -37,10 +37,13 @@ struct ObtacleAtomArt {
   EffectArtSize ing_size;
 };
 
-struct FallingCatcherArt {
-  std::string_view effect;
+struct DebuffEffectArt {
+  std::string effect;
   EffectArtRect range;
-  int32_t warning_ms = 0;
+  int32_t area_warning_ms = 0;
+  int32_t start_ms = 0;
+  int32_t loop_ms = 0;
+  int32_t end_ms = 0;
 };
 
 class EffectArtInfo {
@@ -52,17 +55,20 @@ class EffectArtInfo {
       std::string_view effect) const;
   [[nodiscard]] std::optional<EffectArtSize> GetObtacleAtomSize(
       uint32_t type) const;
-  [[nodiscard]] const FallingCatcherArt* GetFallingCatcher(
+  [[nodiscard]] const DebuffEffectArt* GetDebuffEffectArt(
       std::string_view effect) const;
   [[nodiscard]] size_t debuff_obj_count() const { return debuff_objs_.size(); }
   [[nodiscard]] size_t obtacle_atom_count() const {
     return obtacle_atoms_.size();
   }
+  [[nodiscard]] size_t debuff_effect_count() const {
+    return debuff_effects_.size();
+  }
 
  private:
   std::vector<DebuffObjArt> debuff_objs_;
   std::vector<ObtacleAtomArt> obtacle_atoms_;
-  std::vector<FallingCatcherArt> falling_catchers_;
+  std::vector<DebuffEffectArt> debuff_effects_;
 };
 
 }  // namespace lonems::wz

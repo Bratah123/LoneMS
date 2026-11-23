@@ -3,14 +3,17 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <expected>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <iterator>
 #include <limits>
 #include <memory>
+#include <numeric>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -22,6 +25,7 @@
 #include "script/compiled_script.h"
 #include "script/script_compiler.h"
 #include "script/script_type.h"
+#include "util/ascii.h"
 #include "util/find.h"
 
 namespace lonems::script {
@@ -97,6 +101,41 @@ const CompiledScript* FindPrevious(const std::vector<CompiledScript>& scripts,
   });
 }
 
+bool ScriptKeyCaseFoldedLess(const ScriptKey left, const ScriptKey right) {
+  if (left.type != right.type) {
+    return left.type < right.type;
+  }
+  return std::ranges::lexicographical_compare(
+      left.name, right.name, {}, util::ToLowerAscii, util::ToLowerAscii);
+}
+
+bool ScriptKeysEqualIgnoringCase(const ScriptKey left, const ScriptKey right) {
+  return left.type == right.type &&
+         util::EqualsIgnoreCase(left.name, right.name);
+}
+
+std::vector<uint32_t> BuildCaseFoldedIndex(
+    const std::vector<CompiledScript>& scripts,
+    std::vector<ScriptLoadError>& errors) {
+  std::vector<uint32_t> index(scripts.size());
+  std::ranges::iota(index, uint32_t{0});
+  std::ranges::stable_sort(index, [&scripts](const uint32_t left,
+                                             const uint32_t right) {
+    return ScriptKeyCaseFoldedLess(scripts[left].key(), scripts[right].key());
+  });
+  for (size_t position = 1; position < index.size(); ++position) {
+    const CompiledScript& earlier = scripts[index[position - 1]];
+    const CompiledScript& later = scripts[index[position]];
+    if (ScriptKeysEqualIgnoringCase(earlier.key(), later.key())) {
+      errors.push_back(
+          {.path = later.path,
+           .message = std::format("differs from {} only by case",
+                                  earlier.path)});
+    }
+  }
+  return index;
+}
+
 }  // namespace
 
 const CompiledScript* ScriptSnapshot::Find(const ScriptKey key) const {
@@ -106,11 +145,21 @@ const CompiledScript* ScriptSnapshot::Find(const ScriptKey key) const {
         return std::tuple<ScriptType, std::string_view>(script.type,
                                                         script.name);
       });
-  if (found == scripts.end() || found->type != key.type ||
-      found->name != key.name) {
+  if (found != scripts.end() && found->type == key.type &&
+      found->name == key.name) {
+    return &*found;
+  }
+  const auto folded = std::ranges::lower_bound(
+      case_folded_scripts, key,
+      [](const ScriptKey left, const ScriptKey right) {
+        return ScriptKeyCaseFoldedLess(left, right);
+      },
+      [this](const uint32_t index) { return scripts[index].key(); });
+  if (folded == case_folded_scripts.end() ||
+      !ScriptKeysEqualIgnoringCase(scripts[*folded].key(), key)) {
     return nullptr;
   }
-  return &*found;
+  return &scripts[*folded];
 }
 
 const CompiledScript* ScriptSnapshot::FindMob(const int32_t template_id) const {
@@ -200,6 +249,8 @@ ScriptLoadResult ScriptLibrary::Load() {
   std::ranges::sort(next->modules, {}, &CompiledScript::name);
   next->scripts.shrink_to_fit();
   next->modules.shrink_to_fit();
+  next->case_folded_scripts =
+      BuildCaseFoldedIndex(next->scripts, result.errors);
 
   snapshot_ = std::move(next);
   result.snapshot = snapshot_;

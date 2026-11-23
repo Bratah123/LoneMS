@@ -113,6 +113,9 @@ struct MobCtrlAckInfo {
                                    const MobCtrlAckInfo& ack);
 
 [[nodiscard]] OutPacket MobNextAttack(uint32_t object_id, int32_t attack_index);
+[[nodiscard]] OutPacket MobSetAfterAttack(uint32_t object_id,
+                                         int16_t attack_index,
+                                         uint32_t trigger_action, uint8_t left);
 [[nodiscard]] OutPacket MobForcedAction(uint32_t object_id);
 
 // The CP 641 fields that CMob::OnMove 0xAE8840 reads back

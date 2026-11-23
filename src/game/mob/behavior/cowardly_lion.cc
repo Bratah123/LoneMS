@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 
 #include "game/mob/behavior/the_seed_guardians.h"
 #include "game/mob/mob.h"
@@ -24,12 +25,25 @@ constexpr size_t kLionPotionsPerRun = 1;
 constexpr MobStatClock::duration kFearAmplifierCooldown =
     std::chrono::seconds(60);
 
+[[nodiscard]] std::optional<uint8_t> FindLionRunSlot(
+    const wz::MobTemplate& mob_template) {
+  const std::span<const wz::MobSkillInfo> skills = mob_template.skills();
+  const size_t count = std::min(skills.size(), constants::kMaxMobSkillSlots);
+  for (size_t index = 0; index < count; ++index) {
+    if (skills[index].skill == MobSkillIdValue(MobSkillId::kTeleport)) {
+      return static_cast<uint8_t>(index);
+    }
+  }
+  return std::nullopt;
+}
+
 // The courage meter: 0 is the WZ attacks, n is info/buff/<n - 1> fixedDamR
 class CowardlyLionBehavior final : public MobBehavior {
  public:
   explicit CowardlyLionBehavior(const wz::MobTemplate& mob_template)
       : MobBehavior(mob_template),
-        tier_count_(ReadGuardianBuffTiers(mob_template, tiers_)) {
+        tier_count_(ReadGuardianBuffTiers(mob_template, tiers_)),
+        run_slot_(FindLionRunSlot(mob_template)) {
     const wz::MobSkillLevelData* teleport =
         FindOwnSkillLevel(mob_template, MobSkillIdValue(MobSkillId::kTeleport));
     if (teleport != nullptr && teleport->GetInterval() > 0) {
@@ -57,6 +71,17 @@ class CowardlyLionBehavior final : public MobBehavior {
     SetCourage(self, context,
                std::min(courage_ + kLionPotionsPerRun, tier_count_));
     WakeAt(context.now() + *interval);
+  }
+
+  std::optional<MobSkillCommand> PickNextSkill(
+      const Mob& self, MobBehaviorContext& context,
+      const MobSkillPickContext& pick) override {
+    if (!run_slot_.has_value()) {
+      return WzPickNextSkill(self, context, pick);
+    }
+    MobSkillPickContext without_run = pick;
+    without_run.allowed.reset(*run_slot_);
+    return WzPickNextSkill(self, context, without_run);
   }
 
   void OnSignal(const Mob& self, MobBehaviorContext& context,
@@ -98,6 +123,7 @@ class CowardlyLionBehavior final : public MobBehavior {
   GuardianBuffTiers tiers_{};
   size_t tier_count_ = 0;
   size_t courage_ = 0;
+  std::optional<uint8_t> run_slot_;
   std::optional<MobStatClock::duration> run_interval_;
   MobStatClock::time_point next_fear_;
 };

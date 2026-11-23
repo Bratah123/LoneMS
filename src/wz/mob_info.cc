@@ -321,28 +321,53 @@ WzProperty ResolveMobSourceCanvas(const WzProperty mob_root,
       .ResolveUol();
 }
 
-int32_t GetMobFrameDelay(const WzProperty mob_root, const WzProperty frame) {
+constexpr int32_t kUncountedMobFrameDelay = 0;
+
+int32_t GetMobFrameDelay(const WzProperty mob_root, const WzProperty frame,
+                         const int32_t missing_delay) {
   if (const WzProperty delay = frame["delay"]; delay.valid()) {
     return delay.GetInt(0);
   }
   const WzProperty source = frame["source"];
   if (!source.valid()) {
-    return 0;
+    return missing_delay;
   }
   const WzProperty canvas =
       ResolveMobSourceCanvas(mob_root, source.GetString());
-  return canvas.valid() ? canvas.GetInt("delay", 0) : 0;
+  return canvas.valid() ? canvas.GetInt("delay", missing_delay)
+                        : missing_delay;
 }
 
-int32_t GetActionDuration(const WzProperty mob_root, const WzProperty action) {
+int32_t GetActionDuration(const WzProperty mob_root, const WzProperty action,
+                          const int32_t missing_delay) {
   int32_t elapsed = 0;
   for (const WzProperty child : action) {
     const WzProperty frame = child.ResolveUol();
     if (frame.valid() && frame.type() == WzNodeType::kCanvas) {
-      elapsed += GetMobFrameDelay(mob_root, frame);
+      elapsed += GetMobFrameDelay(mob_root, frame, missing_delay);
     }
   }
   return elapsed;
+}
+
+constexpr std::array<std::string_view, 2> kMobAttackRepeatingArts = {
+    "screen", "effect"};
+
+void LoadMobAttackHitTimes(MobAttackInfo& attack, const WzProperty mob_root,
+                           const WzProperty action, const WzProperty node) {
+  if (action.valid()) {
+    attack.action_duration =
+        GetActionDuration(mob_root, action, kDefaultMobFrameDelay);
+    attack.art_repeat_time = std::max(action.GetInt("repeatFrameTime", 0), 0);
+  }
+  if (!node.valid()) {
+    return;
+  }
+  for (const std::string_view art : kMobAttackRepeatingArts) {
+    attack.art_repeat_time =
+        std::max(attack.art_repeat_time,
+                 node[art].ResolveUol().GetInt("repeatFrameTime", 0));
+  }
 }
 
 OwnDie1 LoadOwnDie1(const WzProperty mob_root, const int32_t template_id,
@@ -356,7 +381,8 @@ OwnDie1 LoadOwnDie1(const WzProperty mob_root, const int32_t template_id,
           .action_link = die1.GetInt("link", 0),
           .info_link = info_link,
           .fade_start = GetFadeStart(die1),
-          .duration = GetActionDuration(mob_root, die1)};
+          .duration =
+              GetActionDuration(mob_root, die1, kUncountedMobFrameDelay)};
 }
 
 void OverlayMobAttackNodeInt(int32_t& value, const WzProperty node,
@@ -391,6 +417,75 @@ void LoadMobAttackNodeInfo(MobAttackInfo& attack, const WzProperty node) {
     attack.range.top = top_left.y;
     attack.range.right = bottom_right.x;
     attack.range.bottom = bottom_right.y;
+  }
+}
+
+constexpr int32_t kMaxMobCallSkillValue = 0x7FFF;
+constexpr int32_t kMaxMobCallSkillLevel = 0xFF;
+
+void LoadMobAttackCallSkills(MobAttackInfo& attack, const WzProperty dir,
+                             const int32_t template_id) {
+  if (!dir.valid()) {
+    return;
+  }
+  for (const WzProperty entry : dir) {
+    if (entry.type() != WzNodeType::kDirectory) {
+      continue;
+    }
+    const int32_t skill = entry.GetInt("skill", 0);
+    const int32_t level = entry.GetInt("level", 0);
+    const int32_t delay = entry.GetInt("delay", 0);
+    if (skill <= 0 || skill > kMaxMobCallSkillValue || level <= 0 ||
+        level > kMaxMobCallSkillLevel || delay < 0) {
+      util::LogWarn(
+          "[WZ] Mob {} attack callSkill {} dropped: skill {} level {} delay {}",
+          template_id, entry.name(), skill, level, delay);
+      continue;
+    }
+    if (attack.call_skill_count == attack.call_skills.size()) {
+      util::LogWarn(
+          "[WZ] Mob {} attack callSkill {} dropped: past the {} an attack "
+          "keeps",
+          template_id, entry.name(), attack.call_skills.size());
+      continue;
+    }
+    attack.call_skills[attack.call_skill_count++] =
+        MobAttackCallSkill{.skill = static_cast<int16_t>(skill),
+                           .level = static_cast<uint8_t>(level),
+                           .delay_ms = delay};
+  }
+}
+
+bool ClampMobAfterAttack(int32_t& after_attack, const size_t attack_count) {
+  if (after_attack == kNoMobAfterAttack ||
+      (after_attack >= 0 && std::cmp_less(after_attack, attack_count))) {
+    return true;
+  }
+  after_attack = kNoMobAfterAttack;
+  return false;
+}
+
+void CheckMobAfterAttacks(const int32_t template_id,
+                          const std::span<MobAttackInfo> attacks,
+                          const std::span<MobSkillInfo> skills) {
+  bool clamped = false;
+  for (MobAttackInfo& attack : attacks) {
+    clamped |= !ClampMobAfterAttack(attack.after_attack, attacks.size());
+  }
+  for (MobSkillInfo& skill : skills) {
+    clamped |= !ClampMobAfterAttack(skill.after_attack, attacks.size());
+  }
+  if (clamped) {
+    util::LogWarn(
+        "[WZ] Mob {}: an afterAttack names no attack of its {}, it chains to "
+        "nothing",
+        template_id, attacks.size());
+  }
+  constexpr size_t kAttackBlockMaskBits = std::numeric_limits<uint32_t>::digits;
+  if (attacks.size() > kAttackBlockMaskBits) {
+    util::LogWarn(
+        "[WZ] Mob {} has {} attacks: attacks from {} on are never blocked",
+        template_id, attacks.size(), kAttackBlockMaskBits);
   }
 }
 
@@ -522,6 +617,7 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
 #define LONEMS_MOB_LOAD(accessor, key) skill.accessor = e.GetInt(key, 0);
           LONEMS_MOB_SKILL_INTS(LONEMS_MOB_LOAD)
 #undef LONEMS_MOB_LOAD
+          skill.after_attack = e.GetInt("afterAttack", kNoMobAfterAttack);
           info.skills_.push_back(skill);
         });
     range.attacks =
@@ -530,7 +626,9 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
 #define LONEMS_MOB_LOAD(accessor, key) attack.accessor = e.GetInt(key, 0);
           LONEMS_MOB_ATTACK_INTS(LONEMS_MOB_LOAD)
 #undef LONEMS_MOB_LOAD
+          attack.after_attack = e.GetInt("afterAttack", kNoMobAfterAttack);
           attack.elem_attr = e["elemAttr"].GetString();
+          LoadMobAttackCallSkills(attack, e["callSkill"], *template_id);
           info.attacks_.push_back(attack);
         });
     const auto add_id = [&](WzProperty e) { info.ids_.push_back(e.GetInt(0)); };
@@ -591,9 +689,22 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
          .type = rule.type,
          .value = rule.value});
   }
+  size_t chained_templates = 0;
   for (size_t i = 0; i < info.mobs_.size(); ++i) {
     MobTemplate& mob = info.mobs_[i];
     const MobRanges& range = ranges[i];
+    const std::span<MobAttackInfo> own_attacks =
+        std::span(info.attacks_).subspan(range.attacks.offset,
+                                         range.attacks.count);
+    CheckMobAfterAttacks(
+        mob.template_id_, own_attacks,
+        std::span(info.skills_).subspan(range.skills.offset,
+                                        range.skills.count));
+    if (std::ranges::any_of(own_attacks, [](const MobAttackInfo& attack) {
+          return attack.after_attack != kNoMobAfterAttack;
+        })) {
+      ++chained_templates;
+    }
     mob.skills_ = Slice(info.skills_, range.skills);
     mob.attacks_ = Slice(info.attacks_, range.attacks);
     mob.revives_ = Slice(info.ids_, range.revives);
@@ -606,6 +717,8 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
     mob.damage_modifications_ =
         Slice(info.damage_modifications_, range.damage_modifications);
   }
+  util::LogInfo("[WZ] Mob.wz: {} templates chain attacks by afterAttack",
+                chained_templates);
   std::ranges::sort(info.mobs_, {}, &MobTemplate::template_id_);
   for (size_t i = 0; i + 1 < info.mobs_.size(); ++i) {
     if (info.mobs_[i].template_id_ == info.mobs_[i + 1].template_id_) {
@@ -659,6 +772,23 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
     }
     return WzProperty{};
   };
+  const auto find_mob_action = [&info](const MobTemplate& mob,
+                                       const std::string& action_name) {
+    const MobTemplate* image = &mob;
+    for (int32_t hop = 0; hop <= kMaxLinkHops && image != nullptr; ++hop) {
+      const WzProperty action = image->property_[action_name].ResolveUol();
+      if (!action.valid()) {
+        image = info.GetMobTemplate(image->link_);
+        continue;
+      }
+      const int32_t action_link = action.GetInt("link", 0);
+      if (action_link == 0) {
+        return action;
+      }
+      image = info.GetMobTemplate(action_link);
+    }
+    return WzProperty{};
+  };
   for (const MobTemplate& mob : info.mobs_) {
     if (mob.attacks_.empty()) {
       continue;
@@ -666,27 +796,22 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
     const auto first =
         static_cast<size_t>(mob.attacks_.data() - info.attacks_.data());
     for (size_t index = 0; index < mob.attacks_.size(); ++index) {
-      LoadMobAttackNodeInfo(info.attacks_[first + index],
-                            find_attack_node_info(mob, index));
+      MobAttackInfo& attack = info.attacks_[first + index];
+      const WzProperty node = find_attack_node_info(mob, index);
+      LoadMobAttackNodeInfo(attack, node);
+      LoadMobAttackHitTimes(
+          attack, mob_wz.root(),
+          find_mob_action(mob, std::format("attack{}", index + 1)), node);
     }
   }
-  const auto skill_action_duration =
-      [&info, &mob_wz](const MobTemplate& mob, const std::string& action_name) {
-        const MobTemplate* image = &mob;
-        for (int32_t hop = 0; hop <= kMaxLinkHops && image != nullptr; ++hop) {
-          const WzProperty action = image->property_[action_name].ResolveUol();
-          if (!action.valid()) {
-            image = info.GetMobTemplate(image->link_);
-            continue;
-          }
-          const int32_t action_link = action.GetInt("link", 0);
-          if (action_link == 0) {
-            return GetActionDuration(mob_wz.root(), action);
-          }
-          image = info.GetMobTemplate(action_link);
-        }
-        return 0;
-      };
+  const auto skill_action_duration = [&find_mob_action, &mob_wz](
+                                         const MobTemplate& mob,
+                                         const std::string& action_name) {
+    const WzProperty action = find_mob_action(mob, action_name);
+    return action.valid() ? GetActionDuration(mob_wz.root(), action,
+                                              kUncountedMobFrameDelay)
+                          : 0;
+  };
   std::vector<Range> action_ranges;
   action_ranges.reserve(info.mobs_.size());
   for (const MobTemplate& mob : info.mobs_) {

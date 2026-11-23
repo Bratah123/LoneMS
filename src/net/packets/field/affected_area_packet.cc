@@ -15,8 +15,6 @@ namespace {
 
 // 0x4C6990 u16 -> AFFECTEDAREA+0x14, the start in 100 ms steps, 0 is now
 constexpr uint16_t kAffectedAreaStartNow = 0;
-// 0x4C6990 u32 -> AFFECTEDAREA+0x70
-constexpr uint32_t kUnknownAffectedAreaForce = 0;
 // 0x4C6990 u32 -> CAffectedAreaPool::MakeAffectedAreaLayer 0x4C16E0 arg 3
 constexpr uint32_t kUnknownAffectedAreaSetupArg = 0;
 // 0x4C6990 last u32, read and dropped
@@ -44,7 +42,7 @@ OutPacket AffectedAreaCreated(const game::field::AffectedArea& area) {
   packet.Encode4(area.team);
   packet.Encode2(static_cast<uint16_t>(area.x));
   packet.Encode2(static_cast<uint16_t>(area.y));
-  packet.Encode4(kUnknownAffectedAreaForce);
+  packet.Encode4(area.force);
   packet.Encode4(area.option);
   packet.Encode1(area.option != 0 ? 1 : 0);
   packet.Encode4(kUnknownAffectedAreaSetupArg);

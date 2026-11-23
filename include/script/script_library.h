@@ -17,6 +17,7 @@ struct ScriptSnapshot {
   uint32_t version = 0;
   std::vector<CompiledScript> scripts;
   std::vector<CompiledScript> modules;
+  std::vector<uint32_t> case_folded_scripts;
 
   [[nodiscard]] const CompiledScript* Find(ScriptKey key) const;
   [[nodiscard]] const CompiledScript* FindModule(std::string_view name) const;

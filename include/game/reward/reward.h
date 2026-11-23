@@ -23,16 +23,14 @@ class SecondaryStat;
 
 namespace lonems::game::reward {
 
-// One item a mob may drop. prob is in millionths
 struct RewardEntry {
   int32_t item_id = 0;
   int32_t min = 1;
   int32_t max = 1;
   int32_t prob = 0;
-  // Only killers with this quest in progress roll it and see it, 0 = anyone
   uint16_t quest_id = 0;
-  // Minutes of life from pickup, 0 = no expiry
   int32_t period_minutes = 0;
+  uint8_t group_size = 1;
 };
 
 struct MesoReward {

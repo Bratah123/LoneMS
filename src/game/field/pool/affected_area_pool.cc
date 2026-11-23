@@ -74,6 +74,7 @@ constexpr uint32_t kMobAreaIceElement = 1;
 constexpr uint32_t kMobAreaFireElement = 2;
 constexpr uint32_t kMobAreaLightningElement = 3;
 constexpr uint32_t kMobAreaPoisonElement = 4;
+constexpr uint32_t kMobAreaForceElement = 8;
 
 }  // namespace
 
@@ -94,6 +95,9 @@ uint32_t GetAffectedAreaElement(const std::string_view elem_attr) {
     case 'S':
     case 's':
       return kMobAreaPoisonElement;
+    case 'G':
+    case 'g':
+      return kMobAreaForceElement;
     default:
       return kNoAffectedAreaElement;
   }
@@ -213,6 +217,50 @@ const AffectedArea* AffectedAreaPool::CreateMobSkillArea(
   area.y = static_cast<int16_t>(mob_position.y);
   area.flip = !facing_left;
   area.elem_attr = GetAffectedAreaElement(data.elem_attr);
+  area.created = now;
+  area.expires = now + std::chrono::seconds(data.time);
+  return Create(area, users);
+}
+
+const AffectedArea* AffectedAreaPool::CreateMobAreaForce(
+    const uint32_t mob_id, const int32_t skill_id, const int32_t level,
+    const wz::MobSkillLevelData& data, const FieldPoint mob_position,
+    const bool facing_left, const AffectedAreaRect& rect_without_range,
+    const uint32_t force, const AffectedAreaClock::time_point now,
+    const UserPool& users) {
+  if (mob_area_count_ >= kMaxMobAffectedAreas) {
+    util::LogWarn(
+        "[AffectedArea] mob {} skill {} level {} refused: {} mob areas on the "
+        "field",
+        mob_id, skill_id, level, mob_area_count_);
+    return nullptr;
+  }
+  const bool has_range = data.lt.x != 0 || data.lt.y != 0 || data.rb.x != 0 ||
+                         data.rb.y != 0;
+  const std::optional<AffectedAreaRect> rect =
+      has_range ? MirrorRect({.left = data.lt.x,
+                              .top = data.lt.y,
+                              .right = data.rb.x,
+                              .bottom = data.rb.y},
+                             mob_position, facing_left)
+                : std::optional<AffectedAreaRect>(rect_without_range);
+  if (!rect || rect->left >= rect->right || rect->top >= rect->bottom ||
+      data.time <= 0 || !std::in_range<uint8_t>(level)) {
+    util::LogWarn("[AffectedArea] mob {} skill {} level {} refused: no rect",
+                  mob_id, skill_id, level);
+    return nullptr;
+  }
+  AffectedArea area;
+  area.type = AffectedAreaType::kMob;
+  area.owner_id = mob_id;
+  area.skill_id = skill_id;
+  area.level = static_cast<uint8_t>(level);
+  area.rect = *rect;
+  area.x = static_cast<int16_t>(mob_position.x);
+  area.y = static_cast<int16_t>(mob_position.y);
+  area.flip = !facing_left;
+  area.elem_attr = GetAffectedAreaElement(data.elem_attr);
+  area.force = force;
   area.created = now;
   area.expires = now + std::chrono::seconds(data.time);
   return Create(area, users);
@@ -412,6 +460,9 @@ bool AffectedAreaPool::TakeUse(const ObjectId id, const UserPool& users) {
 
 void AffectedAreaPool::SendEnterField(const user::User& user) const {
   for (const AffectedArea& area : areas_.objects()) {
+    if (area.force != 0) {
+      continue;
+    }
     user.socket().SendPacket(
         net::packets::affected_area::AffectedAreaCreated(area));
   }

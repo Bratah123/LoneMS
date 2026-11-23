@@ -221,7 +221,7 @@ void GiantBossEncounter::OnCatchDebuffCollision(EncounterContext& context,
                                                 int32_t, const uint32_t key) {
   if (auto* user = context.instance().FindUser(character_id);
       user != nullptr && fighting()) {
-    hazards_.Catch(*user, key, context.now());
+    hazards_.Catch(*user, key);
   }
 }
 
