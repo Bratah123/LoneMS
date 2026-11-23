@@ -17,6 +17,7 @@
 #include "game/field/field.h"
 #include "game/item/item_use.h"
 #include "game/mob/mob_skill.h"
+#include "game/skill/party_aura.h"
 #include "game/skill/skill.h"
 #include "net/client_socket.h"
 #include "net/packets/user/temporary_stat_packet.h"
@@ -592,6 +593,7 @@ void UserBuffs::SetStopForceAtom(const game::stat::TemporaryStatEntry& entry,
 }
 
 void UserBuffs::OnLeaveField() {
+  game::skill::ClearPartyAreaBuffs(user_);
   lapidification_.reset();
   user_bomb_.reset();
 }

@@ -80,6 +80,16 @@ OutPacket CheckPasswordResultBlocked(const account::Account& account) {
   return packet;
 }
 
+OutPacket CheckPasswordResultMachineBlocked(const uint8_t block_reason,
+                                            const int64_t block_expire) {
+  OutPacket packet(opcode::Server::kCheckPasswordResult);
+  EncodeResultHeader(packet, CheckPasswordResultCode::kBlocked,
+                     kNoAccountRegStatId, kNoAccountUseDay);
+  packet.Encode1(block_reason);
+  packet.Encode8(static_cast<uint64_t>(util::ToFileTime(block_expire)));
+  return packet;
+}
+
 // Account fields go to CWvsContext::SetAccountInfo 0x9D3480, the tail to CLogin
 OutPacket CheckPasswordResultSuccess(const account::Account& account,
                                      PinStep pin_step, LoginOpt login_opt,

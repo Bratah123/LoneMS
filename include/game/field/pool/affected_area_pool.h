@@ -213,6 +213,7 @@ class AffectedAreaPool {
   size_t next_removed_ar01_area_ = 0;
   size_t attack_hooked_count_ = 0;
   size_t mob_area_count_ = 0;
+  bool party_area_buffs_dirty_ = false;
 };
 
 }  // namespace lonems::game::field

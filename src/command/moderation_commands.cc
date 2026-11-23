@@ -10,8 +10,10 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "account/account.h"
+#include "client/client_identity.h"
 #include "command/command.h"
 #include "db/account_repository.h"
 #include "db/cash_shop_repository.h"
@@ -93,23 +95,133 @@ void SendModerationReply(const std::weak_ptr<user::User>& weak,
       net::packets::user::ChatLogType::kSystem, text));
 }
 
+enum class BlockScope : uint8_t {
+  kAccount,
+  kMachine,
+};
+
 struct BlockWrite {
   std::string name;
   uint32_t own_account_id = 0;
   BlockReason reason = BlockReason::kNone;
   int64_t expire = 0;
+  BlockScope scope = BlockScope::kAccount;
+  int64_t now = 0;
 };
 
 enum class BlockWriteOutcome : uint8_t {
   kWritten,
   kNoCharacter,
   kOwnAccount,
+  kNoMachine,
+  kOwnMachine,
 };
 
 struct BlockWriteResult {
   BlockWriteOutcome outcome = BlockWriteOutcome::kWritten;
   uint32_t account_id = 0;
+  client::MachineId machine_id{};
+  // A machine ban: every account whose last login came from that machine
+  std::vector<uint32_t> machine_accounts;
+  // An account unban: machine blocks still active. A machine unban: removed
+  uint64_t machine_blocks = 0;
 };
+
+BlockWriteResult MakeBlockResult(const BlockWriteOutcome outcome,
+                                 const uint32_t account_id) {
+  BlockWriteResult result;
+  result.outcome = outcome;
+  result.account_id = account_id;
+  return result;
+}
+
+constexpr uint32_t kMaxMachineAccounts = 64;
+
+db::Result<BlockWriteResult> WriteAccountBlock(db::Connection& connection,
+                                               const BlockWrite& write,
+                                               const uint32_t account_id) {
+  if (auto updated = db::UpdateAccountBlock(connection, account_id,
+                                            std::to_underlying(write.reason),
+                                            write.expire);
+      !updated) {
+    return std::unexpected(std::move(updated.error()));
+  }
+  BlockWriteResult result =
+      MakeBlockResult(BlockWriteOutcome::kWritten, account_id);
+  if (write.reason == BlockReason::kNone) {
+    auto left = db::CountActiveMachineBlocksOfAccount(connection, account_id,
+                                                      write.now);
+    if (!left) {
+      return std::unexpected(std::move(left.error()));
+    }
+    result.machine_blocks = *left;
+  }
+  return result;
+}
+
+db::Result<BlockWriteResult> WriteMachineBlock(db::Connection& connection,
+                                               const BlockWrite& write,
+                                               const uint32_t account_id) {
+  auto machine = db::FindAccountLastMachineId(connection, account_id);
+  if (!machine) {
+    return std::unexpected(std::move(machine.error()));
+  }
+  if (!*machine || client::IsBlankMachineId(**machine)) {
+    return MakeBlockResult(BlockWriteOutcome::kNoMachine, account_id);
+  }
+  auto own = db::FindAccountLastMachineId(connection, write.own_account_id);
+  if (!own) {
+    return std::unexpected(std::move(own.error()));
+  }
+  if (*own && **own == **machine) {
+    return MakeBlockResult(BlockWriteOutcome::kOwnMachine, account_id);
+  }
+  auto written = connection.Transaction([&] -> db::Status {
+    if (auto updated = db::UpdateAccountBlock(connection, account_id,
+                                              std::to_underlying(write.reason),
+                                              write.expire);
+        !updated) {
+      return updated;
+    }
+    return db::UpsertMachineBlock(
+        connection, **machine,
+        db::MachineBlock{.block_reason = std::to_underlying(write.reason),
+                         .block_expire = write.expire},
+        account_id, write.now);
+  });
+  if (!written) {
+    return std::unexpected(std::move(written.error()));
+  }
+  auto accounts = db::FindAccountsByLastMachineId(connection, **machine,
+                                                  kMaxMachineAccounts);
+  if (!accounts) {
+    return std::unexpected(std::move(accounts.error()));
+  }
+  BlockWriteResult result =
+      MakeBlockResult(BlockWriteOutcome::kWritten, account_id);
+  result.machine_id = **machine;
+  result.machine_accounts = std::move(*accounts);
+  return result;
+}
+
+db::Result<BlockWriteResult> LiftMachineBlock(db::Connection& connection,
+                                              const uint32_t account_id) {
+  auto lifted = connection.Transaction([&] -> db::Result<uint64_t> {
+    if (auto updated = db::UpdateAccountBlock(
+            connection, account_id, std::to_underlying(BlockReason::kNone), 0);
+        !updated) {
+      return std::unexpected(std::move(updated.error()));
+    }
+    return db::DeleteMachineBlocksOfAccount(connection, account_id);
+  });
+  if (!lifted) {
+    return std::unexpected(std::move(lifted.error()));
+  }
+  BlockWriteResult result =
+      MakeBlockResult(BlockWriteOutcome::kWritten, account_id);
+  result.machine_blocks = *lifted;
+  return result;
+}
 
 db::Result<BlockWriteResult> WriteBlock(db::Connection& connection,
                                         const BlockWrite& write) {
@@ -118,28 +230,106 @@ db::Result<BlockWriteResult> WriteBlock(db::Connection& connection,
     return std::unexpected(std::move(found.error()));
   }
   if (!*found) {
-    return BlockWriteResult{.outcome = BlockWriteOutcome::kNoCharacter};
+    return MakeBlockResult(BlockWriteOutcome::kNoCharacter, 0);
   }
   const uint32_t account_id = (*found)->account_id;
   if (account_id == write.own_account_id) {
-    return BlockWriteResult{.outcome = BlockWriteOutcome::kOwnAccount,
-                            .account_id = account_id};
+    return MakeBlockResult(BlockWriteOutcome::kOwnAccount, account_id);
   }
-  if (auto updated = db::UpdateAccountBlock(connection, account_id,
-                                            std::to_underlying(write.reason),
-                                            write.expire);
-      !updated) {
-    return std::unexpected(std::move(updated.error()));
+  if (write.scope == BlockScope::kAccount) {
+    return WriteAccountBlock(connection, write, account_id);
   }
-  return BlockWriteResult{.outcome = BlockWriteOutcome::kWritten,
-                          .account_id = account_id};
+  return write.reason == BlockReason::kNone
+             ? LiftMachineBlock(connection, account_id)
+             : WriteMachineBlock(connection, write, account_id);
 }
 
-// One statement, answered from done, then every role drops the account
+// False after the reply that says why nothing was written
+bool ReplyBlockRefusal(const std::weak_ptr<user::User>& weak,
+                       const std::string_view name,
+                       const BlockWriteOutcome outcome) {
+  switch (outcome) {
+    case BlockWriteOutcome::kNoCharacter:
+      SendModerationReply(weak, std::format("No character named {}.", name));
+      return false;
+    case BlockWriteOutcome::kOwnAccount:
+      SendModerationReply(weak, "That is your own account.");
+      return false;
+    case BlockWriteOutcome::kNoMachine:
+      SendModerationReply(
+          weak, std::format("{} has no machine id on record, {}ban blocks "
+                            "the account alone.",
+                            name, kCommandPrefix));
+      return false;
+    case BlockWriteOutcome::kOwnMachine:
+      SendModerationReply(weak, "That is your own machine.");
+      return false;
+    case BlockWriteOutcome::kWritten:
+      return true;
+  }
+  return true;
+}
+
+void FinishAccountBlock(server::ChannelServer& server,
+                        const std::weak_ptr<user::User>& weak,
+                        const std::string_view name, const uint32_t admin_id,
+                        const bool ban, const BlockWriteResult& result) {
+  util::LogWarn("[Moderation] {} account {} ({}) by character {}",
+                ban ? "Banned" : "Unbanned", result.account_id, name, admin_id);
+  if (ban) {
+    server.migrations().Revoke(result.account_id);
+    server.sessions().CloseEverywhere(result.account_id);
+  }
+  std::string reply =
+      std::format("{} the account of {}.", ban ? "Banned" : "Unbanned", name);
+  if (result.machine_blocks != 0) {
+    reply += std::format(" Its machine is still blocked, {}unhwban lifts that.",
+                         kCommandPrefix);
+  }
+  SendModerationReply(weak, reply);
+}
+
+void FinishMachineBlock(server::ChannelServer& server,
+                        const std::weak_ptr<user::User>& weak,
+                        const std::string_view name, const uint32_t admin_id,
+                        const bool ban, const BlockWriteResult& result) {
+  if (!ban) {
+    util::LogWarn(
+        "[Moderation] Unbanned account {} ({}) and {} machine blocks by "
+        "character {}",
+        result.account_id, name, result.machine_blocks, admin_id);
+    SendModerationReply(
+        weak, std::format("Unbanned the account of {} and lifted {} machine "
+                          "block(s).",
+                          name, result.machine_blocks));
+    return;
+  }
+  util::LogWarn(
+      "[Moderation] Banned machine {} and account {} ({}) by character {}, "
+      "{} accounts last used it",
+      util::HexDump(result.machine_id), result.account_id, name, admin_id,
+      result.machine_accounts.size());
+  for (const uint32_t account_id : result.machine_accounts) {
+    server.migrations().Revoke(account_id);
+    server.sessions().CloseEverywhere(account_id);
+  }
+  SendModerationReply(
+      weak,
+      std::format("Banned the account of {} and its machine, last used by "
+                  "{}{} account(s).",
+                  name,
+                  result.machine_accounts.size() >= kMaxMachineAccounts
+                      ? "at least "
+                      : "",
+                  result.machine_accounts.size()));
+}
+
+// Answered from done, then every role drops the accounts it closes
 void RunBlockWrite(const CommandContext& context, BlockWrite write) {
   server::ChannelServer& server = context.server();
   const uint32_t admin_id = context.user().character_id();
   const bool ban = write.reason != BlockReason::kNone;
+  const BlockScope scope = write.scope;
   std::string name = write.name;
   auto work = [write = std::move(write)](db::Connection& connection) {
     return WriteBlock(connection, write);
@@ -148,7 +338,7 @@ void RunBlockWrite(const CommandContext& context, BlockWrite write) {
       context.user().account_id(), server.game_context().get_executor(),
       std::move(work),
       [&server, weak = context.user().weak_from_this(), name = std::move(name),
-       admin_id, ban](const db::Result<BlockWriteResult>& result) {
+       admin_id, ban, scope](const db::Result<BlockWriteResult>& result) {
         if (!result) {
           util::LogError("[Moderation] {} of {} by {} failed: {}",
                          ban ? "Ban" : "Unban", name, admin_id,
@@ -157,28 +347,64 @@ void RunBlockWrite(const CommandContext& context, BlockWrite write) {
               weak, std::format("Failed: {}.", result.error().message));
           return;
         }
-        switch (result->outcome) {
-          case BlockWriteOutcome::kNoCharacter:
-            SendModerationReply(weak,
-                                std::format("No character named {}.", name));
-            return;
-          case BlockWriteOutcome::kOwnAccount:
-            SendModerationReply(weak, "That is your own account.");
-            return;
-          case BlockWriteOutcome::kWritten:
-            break;
+        if (!ReplyBlockRefusal(weak, name, result->outcome)) {
+          return;
         }
-        util::LogWarn("[Moderation] {} account {} ({}) by character {}",
-                      ban ? "Banned" : "Unbanned", result->account_id, name,
-                      admin_id);
-        if (ban) {
-          server.migrations().Revoke(result->account_id);
-          server.sessions().CloseEverywhere(result->account_id);
+        if (scope == BlockScope::kMachine) {
+          FinishMachineBlock(server, weak, name, admin_id, ban, *result);
+        } else {
+          FinishAccountBlock(server, weak, name, admin_id, ban, *result);
         }
-        SendModerationReply(weak,
-                            std::format("{} the account of {}.",
-                                        ban ? "Banned" : "Unbanned", name));
       });
+}
+
+void RunBanCommand(const CommandContext& context,
+                   const std::string_view command, const BlockScope scope) {
+  const std::span<const std::string_view> args = context.args();
+  const std::optional<BlockReason> reason =
+      args.size() >= 2 ? ParseBlockReason(args[1]) : std::nullopt;
+  const std::optional<int32_t> days =
+      args.size() == 3 ? ParseNumber<int32_t>(args[2]) : std::nullopt;
+  if (!reason || args.size() > 3 ||
+      (args.size() == 3 && (!days || *days < 1 || *days > kMaxBanDays))) {
+    context.Reply("Usage: {}{} {}", kCommandPrefix, command, kBanUsage);
+    std::string names;
+    for (const BlockReasonName& entry : kBlockReasonNames) {
+      names += names.empty() ? "Reasons: " : ", ";
+      names += entry.name;
+    }
+    context.ReplyWrapped(ReplyStyle::kText, names);
+    return;
+  }
+  const int64_t now = util::NowUnixMillis();
+  const int64_t expire =
+      days ? now + (int64_t{*days} *
+                    std::chrono::duration_cast<std::chrono::milliseconds>(
+                        std::chrono::days{1})
+                        .count())
+           : account::kPermanentBlockExpire;
+  RunBlockWrite(context,
+                BlockWrite{.name = std::string(args[0]),
+                           .own_account_id = context.user().account_id(),
+                           .reason = *reason,
+                           .expire = expire,
+                           .scope = scope,
+                           .now = now});
+}
+
+void RunUnbanCommand(const CommandContext& context,
+                     const std::string_view command, const BlockScope scope) {
+  if (context.args().size() != 1) {
+    context.Reply("Usage: {}{} <character>", kCommandPrefix, command);
+    return;
+  }
+  RunBlockWrite(context,
+                BlockWrite{.name = std::string(context.args()[0]),
+                           .own_account_id = context.user().account_id(),
+                           .reason = BlockReason::kNone,
+                           .expire = 0,
+                           .scope = scope,
+                           .now = util::NowUnixMillis()});
 }
 
 std::string_view AntiMacroStartText(const AntiMacroStartResult result) {
@@ -385,47 +611,22 @@ void WarpToLocation(server::ChannelServer& server, const uint32_t admin_id,
 
 LONEMS_COMMAND("ban", kAdmin, kBanUsage,
                "Blocks a character's account, permanent without days.") {
-  const std::span<const std::string_view> args = context.args();
-  const std::optional<BlockReason> reason =
-      args.size() >= 2 ? ParseBlockReason(args[1]) : std::nullopt;
-  const std::optional<int32_t> days =
-      args.size() == 3 ? ParseNumber<int32_t>(args[2]) : std::nullopt;
-  if (!reason || args.size() > 3 ||
-      (args.size() == 3 && (!days || *days < 1 || *days > kMaxBanDays))) {
-    context.Reply("Usage: {}ban {}", kCommandPrefix, kBanUsage);
-    std::string names;
-    for (const BlockReasonName& entry : kBlockReasonNames) {
-      names += names.empty() ? "Reasons: " : ", ";
-      names += entry.name;
-    }
-    context.ReplyWrapped(ReplyStyle::kText, names);
-    return;
-  }
-  const int64_t expire =
-      days ? util::NowUnixMillis() +
-                 (int64_t{*days} *
-                  std::chrono::duration_cast<std::chrono::milliseconds>(
-                      std::chrono::days{1})
-                      .count())
-           : account::kPermanentBlockExpire;
-  RunBlockWrite(context,
-                BlockWrite{.name = std::string(args[0]),
-                           .own_account_id = context.user().account_id(),
-                           .reason = *reason,
-                           .expire = expire});
+  RunBanCommand(context, "ban", BlockScope::kAccount);
 }
 
 LONEMS_COMMAND("unban", kAdmin, "<character>",
                "Lifts the block on a character's account.") {
-  if (context.args().size() != 1) {
-    context.Reply("Usage: {}unban <character>", kCommandPrefix);
-    return;
-  }
-  RunBlockWrite(context,
-                BlockWrite{.name = std::string(context.args()[0]),
-                           .own_account_id = context.user().account_id(),
-                           .reason = BlockReason::kNone,
-                           .expire = 0});
+  RunUnbanCommand(context, "unban", BlockScope::kAccount);
+}
+
+LONEMS_COMMAND("hwban", kAdmin, kBanUsage,
+               "Blocks a character's account and the machine it last used.") {
+  RunBanCommand(context, "hwban", BlockScope::kMachine);
+}
+
+LONEMS_COMMAND("unhwban", kAdmin, "<character>",
+               "Lifts the blocks on a character's account and its machine.") {
+  RunUnbanCommand(context, "unhwban", BlockScope::kMachine);
 }
 
 LONEMS_COMMAND("kick", kAdmin, "<character>",

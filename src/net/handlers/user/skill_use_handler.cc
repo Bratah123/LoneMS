@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "game/combat/combat.h"
+#include "game/constants/skill/skill_constants.h"
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
 #include "game/job/job.h"
@@ -14,6 +15,7 @@
 #include "game/skill/skill.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
+#include "game/skill/town_portal.h"
 #include "game/summoned/summoned.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
@@ -38,6 +40,7 @@ constexpr size_t kSkillUseTrailerBytes = 3;
 // SendSkillUseRequest 0x153FCF0 also writes the point for these
 constexpr auto kAntiRepeatPointSkills = std::to_array<SkillId>({
     SkillId::kFlameWizard4BurningConduit,
+    SkillId::kHidden3SpiritTrap,
     SkillId::kWildHunter3HuntingAssistantUnit,
     SkillId::kWildHunter4DrillSalvo,
     SkillId::kUnknownCommonSkill1408,
@@ -101,16 +104,21 @@ bool HasNoBulletConsumeItem(const int32_t skill_id) {
 }
 
 // SendSkillUseRequest's fields up to FindParty's bitmap, sent when not 0
-std::optional<uint8_t> DecodeAffectedMemberBits(net::InPacket& packet,
-                                                const int32_t skill_id,
-                                                int32_t& bullet_item_id,
-                                                bool& pose_auto_cast) {
+std::optional<uint8_t> DecodeAffectedMemberBits(
+    net::InPacket& packet, const int32_t skill_id, int32_t& bullet_item_id,
+    bool& pose_auto_cast, std::optional<game::field::FieldPoint>& area_point) {
   if (game::skill::IsSetPoseSkill(skill_id)) {
     pose_auto_cast = DecodePoseAutoCast(packet, skill_id);
   }
   if (HasAntiRepeatPoint(skill_id)) {
-    [[maybe_unused]] const uint16_t anti_repeat_x = packet.Decode2();
-    [[maybe_unused]] const uint16_t anti_repeat_y = packet.Decode2();
+    const auto x = static_cast<int16_t>(packet.Decode2());
+    const auto y = static_cast<int16_t>(packet.Decode2());
+    if (skill_id ==
+            game::skill::SkillIdValue(SkillId::kFlameWizard4BurningConduit) ||
+        skill_id == game::skill::SkillIdValue(SkillId::kHidden3SpiritTrap) ||
+        skill_id == game::skill::SkillIdValue(SkillId::kZeroJrTimeDistortion)) {
+      area_point = game::field::FieldPoint{.x = x, .y = y};
+    }
   }
   if (HasNoBulletConsumeItem(skill_id)) {
     bullet_item_id = static_cast<int32_t>(packet.Decode4());
@@ -329,15 +337,6 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
       RefuseSkillUse(server, client, skill_id, "malformed called mob tail");
       return;
     }
-  } else if (skill_id ==
-             game::skill::SkillIdValue(SkillId::kHidden3SpiritTrap)) {
-    const auto x = static_cast<int16_t>(packet.Decode2());
-    const auto y = static_cast<int16_t>(packet.Decode2());
-    if (packet.failed() || packet.remaining() != kSkillUseTrailerBytes) {
-      RefuseSkillUse(server, client, skill_id, "malformed Spirit Trap point");
-      return;
-    }
-    point = game::field::FieldPoint{.x = x, .y = y};
   } else if (game::skill::HasSkillUsePoint(skill_id)) {
     point = DecodeSkillUsePoint(packet);
     if (!point) {
@@ -364,7 +363,14 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
     }
   } else {
     affected_member_bits = DecodeAffectedMemberBits(
-        packet, skill_id, bullet_item_id, pose_auto_cast);
+        packet, skill_id, bullet_item_id, pose_auto_cast, point);
+    if (point &&
+        (packet.failed() || packet.remaining() != kSkillUseTrailerBytes ||
+         !game::skill::IsCastPointNearUser(client, *point,
+                                           game::constants::kCastPointSlack))) {
+      RefuseSkillUse(server, client, skill_id, "invalid area cast point");
+      return;
+    }
     if (affected_member_bits) {
       SkipInnerTrailer(packet, skill_id);
     }

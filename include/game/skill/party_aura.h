@@ -12,7 +12,18 @@ namespace lonems::user {
 class User;
 }  // namespace lonems::user
 
+namespace lonems::game::field {
+class AffectedAreaPool;
+class UserPool;
+}  // namespace lonems::game::field
+
 namespace lonems::game::skill {
+
+[[nodiscard]] bool IsPartyAreaBuff(int32_t skill_id);
+void SyncPartyAreaBuffs(const field::AffectedAreaPool& pool,
+                        const field::UserPool& users,
+                        stat::TemporaryStatClock::time_point now);
+void ClearPartyAreaBuffs(user::User& user);
 
 // A stat its caster holds and lends to the party members inside its rect
 struct PartyAuraSpec {

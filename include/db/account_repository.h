@@ -5,7 +5,9 @@
 #include <optional>
 #include <string_view>
 #include <tuple>
+#include <vector>
 
+#include "client/client_identity.h"
 #include "db/connection.h"
 
 namespace lonems::db {
@@ -120,10 +122,9 @@ struct Account {
                                              std::string_view password_hash,
                                              int64_t created_at);
 
-[[nodiscard]] Status UpdateAccountLastLogin(Connection& connection,
-                                            uint32_t account_id,
-                                            std::string_view ip,
-                                            int64_t login_at);
+[[nodiscard]] Status UpdateAccountLastLogin(
+    Connection& connection, uint32_t account_id, std::string_view ip,
+    int64_t login_at, const client::MachineId& machine_id);
 
 [[nodiscard]] Status UpdateAccountGender(Connection& connection,
                                          uint32_t account_id, uint8_t gender);
@@ -141,6 +142,37 @@ struct Account {
                                         uint32_t account_id,
                                         uint8_t block_reason,
                                         int64_t block_expire);
+
+struct MachineBlock {
+  uint8_t block_reason = 0;
+  int64_t block_expire = 0;
+
+  LONEMS_COLUMNS(block_reason, block_expire)
+};
+
+// Null until a login of the account has recorded one
+[[nodiscard]] Result<std::optional<client::MachineId>> FindAccountLastMachineId(
+    Connection& connection, uint32_t account_id);
+
+[[nodiscard]] Result<std::vector<uint32_t>> FindAccountsByLastMachineId(
+    Connection& connection, const client::MachineId& machine_id,
+    uint32_t limit);
+
+[[nodiscard]] Result<std::optional<MachineBlock>> FindActiveMachineBlock(
+    Connection& connection, const client::MachineId& machine_id, int64_t now);
+
+[[nodiscard]] Status UpsertMachineBlock(Connection& connection,
+                                        const client::MachineId& machine_id,
+                                        const MachineBlock& block,
+                                        uint32_t account_id,
+                                        int64_t blocked_at);
+
+// Covers blocks written through the account and the one on its last machine
+[[nodiscard]] Result<uint64_t> DeleteMachineBlocksOfAccount(
+    Connection& connection, uint32_t account_id);
+
+[[nodiscard]] Result<uint64_t> CountActiveMachineBlocksOfAccount(
+    Connection& connection, uint32_t account_id, int64_t now);
 
 }  // namespace lonems::db
 

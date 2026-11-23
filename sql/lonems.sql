@@ -15,7 +15,7 @@ CREATE TABLE schema_version (
   CONSTRAINT schema_version_single_row CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO schema_version (id, version) VALUES (1, 42);
+INSERT INTO schema_version (id, version) VALUES (1, 43);
 
 CREATE TABLE accounts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -44,12 +44,24 @@ CREATE TABLE accounts (
   chat_block_reason TINYINT UNSIGNED NOT NULL DEFAULT 0,
   chat_unblock_at BIGINT NOT NULL DEFAULT 0,
   last_login_ip VARCHAR(45) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '',
+  last_machine_id VARBINARY(16) NOT NULL DEFAULT '',
   last_login_at BIGINT NOT NULL DEFAULT 0,
   last_logout_at BIGINT NOT NULL DEFAULT 0,
   created_at BIGINT NOT NULL,
   save_seq BIGINT UNSIGNED NOT NULL DEFAULT 0,
   PRIMARY KEY (id),
-  UNIQUE KEY accounts_name (name)
+  UNIQUE KEY accounts_name (name),
+  KEY accounts_last_machine_id (last_machine_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE machine_blocks (
+  machine_id BINARY(16) NOT NULL,
+  block_reason TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  block_expire BIGINT NOT NULL DEFAULT 0,
+  account_id INT UNSIGNED NOT NULL DEFAULT 0,
+  blocked_at BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (machine_id),
+  KEY machine_blocks_account (account_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE characters (

@@ -15,6 +15,7 @@
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
 #include "game/mob/mob_geometry.h"
+#include "game/skill/party_aura.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
 #include "net/packets/field/affected_area_packet.h"
@@ -235,8 +236,8 @@ const AffectedArea* AffectedAreaPool::CreateMobAreaForce(
         mob_id, skill_id, level, mob_area_count_);
     return nullptr;
   }
-  const bool has_range = data.lt.x != 0 || data.lt.y != 0 || data.rb.x != 0 ||
-                         data.rb.y != 0;
+  const bool has_range =
+      data.lt.x != 0 || data.lt.y != 0 || data.rb.x != 0 || data.rb.y != 0;
   const std::optional<AffectedAreaRect> rect =
       has_range ? MirrorRect({.left = data.lt.x,
                               .top = data.lt.y,
@@ -277,6 +278,7 @@ const AffectedArea* AffectedAreaPool::Create(AffectedArea area,
     ++mob_area_count_;
   }
   area.next_tick = area.created + constants::kAreaTick;
+  party_area_buffs_dirty_ |= skill::IsPartyAreaBuff(area.skill_id);
   if (skill::FindAffectedAreaAttack(area.skill_id) != nullptr) {
     ++attack_hooked_count_;
   }
@@ -315,6 +317,7 @@ void AffectedAreaPool::Remove(const ObjectId id, const bool explode,
   if (area->type == AffectedAreaType::kMob && mob_area_count_ > 0) {
     --mob_area_count_;
   }
+  party_area_buffs_dirty_ |= skill::IsPartyAreaBuff(area->skill_id);
   areas_.Erase(id);
 }
 
@@ -483,8 +486,12 @@ size_t AffectedAreaPool::Update(
     if (area.type == AffectedAreaType::kUserSkill && now >= area.next_tick &&
         count < due.size()) {
       area.next_tick = now + constants::kAreaTick;
+      party_area_buffs_dirty_ |= skill::IsPartyAreaBuff(area.skill_id);
       due[count++] = area.id;
     }
+  }
+  if (std::exchange(party_area_buffs_dirty_, false)) {
+    skill::SyncPartyAreaBuffs(*this, users, now);
   }
   return count;
 }

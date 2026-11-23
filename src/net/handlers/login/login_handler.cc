@@ -599,22 +599,68 @@ void RegisterPasswordLogin(LoginServer& server, LoginClient& client,
       });
 }
 
+struct PasswordLookup {
+  std::optional<db::MachineBlock> machine_block;
+  std::optional<db::Account> account;
+};
+
+db::Result<PasswordLookup> FindPasswordLogin(
+    db::Connection& connection, const std::string_view name,
+    const client::MachineId& machine_id, const int64_t now) {
+  PasswordLookup lookup;
+  auto block = db::FindActiveMachineBlock(connection, machine_id, now);
+  if (!block) {
+    return std::unexpected(std::move(block.error()));
+  }
+  lookup.machine_block = *block;
+  if (lookup.machine_block) {
+    return lookup;
+  }
+  auto account = db::FindAccountByName(connection, name);
+  if (!account) {
+    return std::unexpected(std::move(account.error()));
+  }
+  lookup.account = *account;
+  return lookup;
+}
+
+void RefuseBlockedMachine(LoginClient& client, const db::MachineBlock& block) {
+  client.EndRequest(LoginRequest::kCheckPassword);
+  util::LogWarn("[LoginServer] {} refused, its machine {} is blocked ({}).",
+                client.socket().address(),
+                util::HexDump(client.client_identity().machine_id),
+                block.block_reason);
+  client.socket().SendPacket(login::CheckPasswordResultMachineBlocked(
+      block.block_reason, block.block_expire));
+}
+
 void RunPasswordLogin(LoginServer& server, LoginClient& client,
                       PasswordLogin request) {
   const uint64_t shard_key = request.shard_key;
-  auto find = [name = request.name](db::Connection& connection) {
-    return db::FindAccountByName(connection, name);
+  auto find = [name = request.name,
+               machine_id = client.client_identity().machine_id,
+               now = util::NowUnixMillis()](db::Connection& connection) {
+    return FindPasswordLogin(connection, name, machine_id, now);
   };
   server.database().Run(
       shard_key, server.game_context().get_executor(), std::move(find),
       [&server, weak = client.weak_from_this(), request = std::move(request)](
-          db::Result<std::optional<db::Account>> found) mutable {
+          db::Result<PasswordLookup> lookup) mutable {
         net::RunForClient(kServerName, weak, [&](LoginClient& locked) {
-          if (found && !found->has_value() && kAutoRegister) {
+          if (!lookup) {
+            OnAccountFound(server, locked, std::move(request),
+                           std::unexpected(std::move(lookup.error())));
+            return;
+          }
+          if (lookup->machine_block) {
+            RefuseBlockedMachine(locked, *lookup->machine_block);
+            return;
+          }
+          if (!lookup->account && kAutoRegister) {
             RegisterPasswordLogin(server, locked, std::move(request));
             return;
           }
-          OnAccountFound(server, locked, std::move(request), std::move(found));
+          OnAccountFound(server, locked, std::move(request), lookup->account);
         });
       });
 }
@@ -664,10 +710,13 @@ void OnPasswordChecked(LoginServer& server, LoginClient& client,
   result->account->last_login_at = now;
   account::Account account(*result->account);
   const uint32_t account_id = account.id();
-  server.database().Run(account_id, [account_id, ip = std::move(ip),
-                                     now](db::Connection& connection) {
-    return db::UpdateAccountLastLogin(connection, account_id, ip, now);
-  });
+  server.database().Run(account_id,
+                        [account_id, ip = std::move(ip), now,
+                         machine_id = client.client_identity().machine_id](
+                            db::Connection& connection) {
+                          return db::UpdateAccountLastLogin(
+                              connection, account_id, ip, now, machine_id);
+                        });
   if (kEnablePin) {
     client.state() =
         LoginAuthenticated{.account = std::move(account), .session = *session};

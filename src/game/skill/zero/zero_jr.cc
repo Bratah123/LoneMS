@@ -591,10 +591,9 @@ LONEMS_SKILL_EVENT(SkillId::kZeroJrRewind, SkillEvent::kHit) {
                 user.character_id(), event.hit.damage);
 }
 
-// The area at the caster for time s. Its tick pulses every subTime s
 LONEMS_SKILL_HANDLER(SkillId::kZeroJrTimeDistortion) {
   field::Field* field = user.field();
-  if (field == nullptr || user.dead()) {
+  if (field == nullptr || user.dead() || !request.point) {
     return;
   }
   const std::chrono::steady_clock::time_point now =
@@ -606,7 +605,7 @@ LONEMS_SKILL_HANDLER(SkillId::kZeroJrTimeDistortion) {
   }
   const user::FieldPosition& from = user.position();
   const field::AffectedArea* area = pool.CreateSkillArea(
-      user.character_id(), skill, level, {.x = from.x, .y = from.y},
+      user.character_id(), skill, level, *request.point,
       (from.move_action & 1) != 0, std::nullopt, now, field->user_pool());
   if (area == nullptr) {
     return;

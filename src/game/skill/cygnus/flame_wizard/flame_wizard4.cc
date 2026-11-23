@@ -1,9 +1,7 @@
-#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdint>
 #include <optional>
-#include <span>
 #include <string_view>
 #include <tuple>
 
@@ -26,7 +24,6 @@
 #include "user/combat/user_combat.h"
 #include "user/combat/user_skills.h"
 #include "user/companion/user_summoned.h"
-#include "user/social/user_party.h"
 #include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "wz/skill_info.h"
@@ -90,16 +87,6 @@ void EndFlameSpirit(user::User& user, const wz::SkillEntry& skill) {
   }
 }
 
-// The zone's owner and the owner's party members in this field
-[[nodiscard]] bool IsConduitTarget(const user::User& target,
-                                   const user::User& owner) {
-  if (&target == &owner) {
-    return true;
-  }
-  const uint32_t party = owner.party().party_members().party_id;
-  return party != 0 && target.party().party_members().party_id == party;
-}
-
 }  // namespace
 
 // CGrenade::Update 0x8DA3C0 chains it off the live 12121001 every 1000 ms
@@ -146,10 +133,9 @@ LONEMS_SKILL_EVENT(SkillId::kFlameWizard4FiresOfCreation14,
   EndFlameSpirit(user, skill);
 }
 
-// One zone per caster, at the caster: the anti-repeat point is not kept
 LONEMS_SKILL_HANDLER(SkillId::kFlameWizard4BurningConduit) {
   field::Field* field = user.field();
-  if (field == nullptr) {
+  if (field == nullptr || !request.point) {
     return;
   }
   field::AffectedAreaPool& pool = field->affected_area_pool();
@@ -158,56 +144,8 @@ LONEMS_SKILL_HANDLER(SkillId::kFlameWizard4BurningConduit) {
     pool.Remove(*earlier, false, field->user_pool());
   }
   std::ignore = pool.CreateSkillArea(
-      user.character_id(), skill, level,
-      {.x = user.position().x, .y = user.position().y}, kConduitLeft,
+      user.character_id(), skill, level, *request.point, kConduitLeft,
       std::nullopt, field::AffectedAreaClock::now(), field->user_pool());
-}
-
-// Its text: everyone of the party standing on the zone gets the stats
-LONEMS_AFFECTED_AREA_TICK(SkillId::kFlameWizard4BurningConduit) {
-  const user::User* owner = field.user_pool().Find(area.owner_id);
-  const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(area.skill_id);
-  if (owner == nullptr || entry == nullptr) {
-    field.affected_area_pool().Remove(area.id, false, field.user_pool());
-    return;
-  }
-  const wz::SkillLevelData data = entry->GetLevelData(area.level);
-  for (user::User* target : field.user_pool().users()) {
-    if (target == nullptr || target->dead() ||
-        !IsConduitTarget(*target, *owner)) {
-      continue;
-    }
-    const bool inside = area.rect.Contains(
-        {.x = target->position().x, .y = target->position().y});
-    const bool held =
-        std::ranges::any_of(target->buffs().temporary_stats().entries(),
-                            [&area](const stat::TemporaryStatEntry& stat) {
-                              return stat.reason == area.skill_id;
-                            });
-    if (!inside) {
-      if (held) {
-        target->buffs().ResetTemporaryStat(area.skill_id);
-      }
-      continue;
-    }
-    if (held) {
-      continue;
-    }
-    std::array entries = {
-        MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieDamR,
-                               data.indie_dam_r(), *entry, area.level, now),
-        MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieBooster,
-                               data.indie_booster(), *entry, area.level, now),
-    };
-    for (stat::TemporaryStatEntry& stat : entries) {
-      stat.expire = area.expires;
-      stat.duration_ms = static_cast<int32_t>(
-          std::chrono::duration_cast<std::chrono::milliseconds>(area.expires -
-                                                                now)
-              .count());
-    }
-    target->buffs().SetTemporaryStat(entries);
-  }
 }
 
 // OnTemporaryStatChanged_FlameWizard 0x1412FD0: one 12120012 per barrier set

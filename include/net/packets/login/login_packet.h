@@ -203,6 +203,10 @@ enum class ReservedDeleteCharacterCancelResultCode : uint8_t {
 [[nodiscard]] OutPacket CheckPasswordResultBlocked(
     const account::Account& account);
 
+// The block of a machine, refused before any account is looked up
+[[nodiscard]] OutPacket CheckPasswordResultMachineBlocked(uint8_t block_reason,
+                                                          int64_t block_expire);
+
 [[nodiscard]] OutPacket CheckPasswordResultSuccess(
     const account::Account& account, PinStep pin_step, LoginOpt login_opt,
     const client::ClientKey& client_key);

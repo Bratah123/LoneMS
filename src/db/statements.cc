@@ -34,9 +34,8 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "INSERT INTO accounts (name, password_hash, created_at) VALUES (?, "
           "?, ?)"},
      {.id = StatementId::kUpdateAccountLastLogin,
-      .sql =
-          "UPDATE accounts SET last_login_ip = ?, last_login_at = ? WHERE id "
-          "= ?"},
+      .sql = "UPDATE accounts SET last_login_ip = ?, last_login_at = ?, "
+             "last_machine_id = ? WHERE id = ?"},
      {.id = StatementId::kUpdateAccountGender,
       .sql = "UPDATE accounts SET gender = ? WHERE id = ?"},
      {.id = StatementId::kUpdateAccountPinHash,
@@ -46,6 +45,27 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
      {.id = StatementId::kUpdateAccountBlock,
       .sql = "UPDATE accounts SET block_reason = ?, block_expire = ? WHERE id "
              "= ?"},
+     {.id = StatementId::kSelectAccountLastMachineId,
+      .sql = "SELECT last_machine_id FROM accounts WHERE id = ?"},
+     {.id = StatementId::kSelectAccountsByLastMachineId,
+      .sql = "SELECT id FROM accounts WHERE last_machine_id = ? ORDER BY id "
+             "LIMIT ?"},
+     {.id = StatementId::kSelectActiveMachineBlock,
+      .sql = "SELECT block_reason, block_expire FROM machine_blocks WHERE "
+             "machine_id = ? AND block_expire > ?"},
+     {.id = StatementId::kUpsertMachineBlock,
+      .sql = "INSERT INTO machine_blocks (machine_id, block_reason, "
+             "block_expire, account_id, blocked_at) VALUES (?, ?, ?, ?, ?) ON "
+             "DUPLICATE KEY UPDATE block_reason = VALUES(block_reason), "
+             "block_expire = VALUES(block_expire), account_id = "
+             "VALUES(account_id), blocked_at = VALUES(blocked_at)"},
+     {.id = StatementId::kDeleteMachineBlocksOfAccount,
+      .sql = "DELETE FROM machine_blocks WHERE account_id = ? OR machine_id = "
+             "(SELECT last_machine_id FROM accounts WHERE id = ?)"},
+     {.id = StatementId::kCountActiveMachineBlocksOfAccount,
+      .sql = "SELECT COUNT(*) FROM machine_blocks WHERE (account_id = ? OR "
+             "machine_id = (SELECT last_machine_id FROM accounts WHERE id = "
+             "?)) AND block_expire > ?"},
      {.id = StatementId::kSelectCharactersByAccountWorld,
       .sql =
           "SELECT id, account_id, world_id, name, gender, skin, face, hair, "
