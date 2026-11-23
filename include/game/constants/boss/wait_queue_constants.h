@@ -5,6 +5,8 @@
 #include <chrono>
 #include <cstdint>
 
+#include "game/constants/boss/giant_boss_constants.h"
+
 namespace lonems::game::constants {
 
 inline constexpr std::chrono::seconds kWaitQueueMatchTime{20};
@@ -55,6 +57,8 @@ inline constexpr std::array kWaitQueueDestinations{
     WaitQueueDestination{.waiting_queue_id = 25, .field_id = 270050000},
     WaitQueueDestination{.waiting_queue_id = 26, .field_id = 271040000},
     WaitQueueDestination{.waiting_queue_id = 27, .field_id = 240050400},
+    WaitQueueDestination{.waiting_queue_id = 103,
+                         .field_id = kGiantBossMemories},
 };
 
 }

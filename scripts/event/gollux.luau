@@ -12,6 +12,7 @@ table.insert(rooms, 863010700)
 
 return {
 	fields = rooms,
+	bossEntry = "gollux",
 	wholePartyAtEntry = 863010000,
 	returnField = 863010000,
 	returnPortal = 2,

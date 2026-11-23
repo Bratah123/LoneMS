@@ -1,12 +1,12 @@
 --!strict
 
+local boss = require("lib/boss")
 local mirror = require("lib/dimensional_mirror")
 
 local gollux = {}
 local memories = 863010000
--- The Dimensional Mirror hub of Memories of the Heart Tree
-local mirrorHub = "tynerum"
-local guardian = 9390126
+local heartTreeMirrorHub = "tynerum"
+local golluxHeart = 9390126
 
 local function sameRoster(before: {number}, after: {number}): boolean
 	if #before ~= #after then
@@ -21,11 +21,11 @@ local function sameRoster(before: {number}, after: {number}): boolean
 end
 
 function gollux.enter(user: User)
-	local npc = user:speaker(guardian)
+	local npc = user:speaker(golluxHeart)
 	if user.fieldId ~= memories or user.instanceId ~= 0 then
 		return
 	end
-	if mirror.cameThrough(user, mirrorHub) then
+	if mirror.cameThrough(user, heartTreeMirrorHub) then
 		local choice = npc:askMenu("The Heart Tree remembers the mirror that brought you here.", {
 			"Enter Gollux.",
 			"Return through the Dimensional Mirror.",
@@ -34,7 +34,7 @@ function gollux.enter(user: User)
 			return
 		end
 		if choice == 1 then
-			mirror.leave(user, mirrorHub)
+			mirror.leave(user, heartTreeMirrorHub)
 			return
 		end
 		if choice ~= 0 then
@@ -45,6 +45,9 @@ function gollux.enter(user: User)
 	local withParty = user.partyLeader or #roster > 1
 	if withParty and not user.partyLeader then
 		npc:sayOk("Ask your party leader to speak with me when everyone is here.")
+		return
+	end
+	if not boss.checkEntry(npc, user, "gollux") then
 		return
 	end
 	if not npc:askYesNo("Enter Gollux? Destroying its abdomen or either shoulder weakens the head. You can also pass them by for a harder fight.") then
@@ -65,7 +68,7 @@ function gollux.leave(user: User)
 	if instance == 0 then
 		return
 	end
-	local confirmed = user:speaker(guardian):askYesNo("Leave Gollux and return to Memories of the Heart Tree? You cannot rejoin this fight.")
+	local confirmed = user:speaker(golluxHeart):askYesNo("Leave Gollux and return to Memories of the Heart Tree? You cannot rejoin this fight.")
 	if confirmed and user.instanceId == instance then
 		user:leaveInstance()
 	end

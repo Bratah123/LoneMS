@@ -81,3 +81,9 @@ difficulties = [3]
 limit = 1
 period = "week"
 requires_clears = { group = "vellum_normal", count = 10 }
+
+[boss.gollux]
+name = "Gollux"
+boss_party = 14
+limit = 1
+period = "day"
