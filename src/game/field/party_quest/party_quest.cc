@@ -1495,8 +1495,8 @@ PartyQuestPortalResult TakePartyQuestPortal(user::User& user,
   if (run->IsPortalClosed(field_id, portal_name)) {
     return refuse(TransferFieldReqIgnoredCode::kPortalClosed);
   }
-  const StageExit* exit = run->FindExit(field_id, portal_name);
-  if (exit == nullptr) {
+  const StageExit* stage_exit = run->FindExit(field_id, portal_name);
+  if (stage_exit == nullptr) {
     return PartyQuestPortalResult::kNotRunPortal;
   }
   const wz::Portal* portal =
@@ -1524,11 +1524,14 @@ PartyQuestPortalResult TakePartyQuestPortal(user::User& user,
   if (!instance->open()) {
     return refuse(TransferFieldReqIgnoredCode::kPortalClosed);
   }
+  const StageExit exit = run->rules() != nullptr
+                             ? run->rules()->ResolveExit(*instance, *stage_exit)
+                             : *stage_exit;
   TransferTarget target;
-  target.field_id = exit->to;
-  target.instance = exit->leaves ? kSharedInstance : instance->id();
-  if (exit->leaves && run->rules() != nullptr) {
-    run->rules()->OnLeavesExit(*instance, user, *exit);
+  target.field_id = exit.to;
+  target.instance = exit.leaves ? kSharedInstance : instance->id();
+  if (exit.leaves && run->rules() != nullptr) {
+    run->rules()->OnLeavesExit(*instance, user, exit);
   }
   manager.TransferUser(user, target, now);
   return PartyQuestPortalResult::kAnswered;

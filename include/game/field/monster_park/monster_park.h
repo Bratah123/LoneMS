@@ -101,6 +101,9 @@ class MonsterParkRules : public PartyQuestRules {
                      int32_t field_id) override;
   void OnMobDied(FieldInstance& instance, const InstanceMobDied& mob) override;
   void OnStageCleared(FieldInstance& instance, int32_t stage) override;
+  // A locked vault turns the final portal into the way out to the lobby
+  [[nodiscard]] StageExit ResolveExit(const FieldInstance& instance,
+                                      const StageExit& exit) const override;
 
   [[nodiscard]] const constants::MonsterParkCourseInfo* course() const {
     return course_;

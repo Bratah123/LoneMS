@@ -546,9 +546,21 @@ void MonsterParkRules::OnStageCleared(FieldInstance& instance,
     CountMonsterParkClear(*member, tier, wall_now);
   }
   if (!vault_unlocked_) {
-    util::LogInfo("[MonsterPark] {}: cleared, vault locked", instance.name());
-    run->Finish(instance, now);
+    util::LogInfo(
+        "[MonsterPark] {}: cleared, vault locked, the final portal leads out",
+        instance.name());
   }
+}
+
+StageExit MonsterParkRules::ResolveExit(const FieldInstance&,
+                                        const StageExit& exit) const {
+  if (course_ == nullptr || vault_unlocked_ ||
+      exit.to != constants::kMonsterParkVaultField) {
+    return exit;
+  }
+  return StageExit{.portal = exit.portal,
+                   .to = constants::kMonsterParkLobby,
+                   .leaves = true};
 }
 
 MonsterParkRules* FindMonsterParkRules(const user::User& user) {

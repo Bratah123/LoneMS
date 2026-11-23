@@ -306,6 +306,11 @@ class PartyQuestRules {
       const user::User&) const {
     return std::nullopt;
   }
+  // Asked each time a member takes a stage portal, so it may follow run state
+  [[nodiscard]] virtual StageExit ResolveExit(const FieldInstance&,
+                                              const StageExit& exit) const {
+    return exit;
+  }
   // A member takes a leaves exit, before it is moved out of the run
   virtual void OnLeavesExit(FieldInstance&, user::User&, const StageExit&) {}
   // After the clear effects, before the owner's onStageClear. 0-based
