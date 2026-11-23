@@ -1,0 +1,56 @@
+# Mob drops: the Escape party quest (921160100-921160700). These templates
+# live only in that party quest. prob is in millionths (1000000 always drops).
+# No v162 rate exists for the Prison Key: the server picked 20% so that the
+# three keys the key box does not give come from about fifteen Rhino kills.
+# The potions use the category default (potion 10000). Mobs without a meso
+# entry use the meso rule. Prison Guard Ani's Prison Guard Key is given by the
+# event script to every member inside, not dropped
+
+# Dark Tower 1-6, 921160300-921160350: one at each maze door
+[[mob]]
+id = 9300449  # Blood Reindeer, level 120
+entries = [
+  { item = 2000005, min = 1, max = 1, prob = 10000 },  # Power Elixir
+  { item = 2000004, min = 1, max = 1, prob = 10000 },  # Elixir
+]
+
+# 921160200 and 921160400
+[[mob]]
+id = 9300450  # Grey Vulture, level 125
+entries = [
+  { item = 2000005, min = 1, max = 1, prob = 10000 },  # Power Elixir
+  { item = 2000004, min = 1, max = 1, prob = 10000 },  # Elixir
+]
+
+# 921160200
+[[mob]]
+id = 9300451  # Castle Golem, level 127
+entries = [
+  { item = 2000005, min = 1, max = 1, prob = 10000 },  # Power Elixir
+  { item = 2000004, min = 1, max = 1, prob = 10000 },  # Elixir
+]
+
+# 921160400, 921160600, the mob boxes and Ani's summons
+[[mob]]
+id = 9300452  # Prison Guard Boar, level 70
+entries = [
+  { item = 2000005, min = 1, max = 1, prob = 10000 },  # Power Elixir
+  { item = 2000004, min = 1, max = 1, prob = 10000 },  # Elixir
+]
+
+# 921160600: the Prison Keys the gates take
+[[mob]]
+id = 9300453  # Prison Guard Rhino, level 70
+entries = [
+  { item = 4001528, min = 1, max = 1, prob = 200000 },  # Prison Key
+  { item = 2000005, min = 1, max = 1, prob = 10000 },  # Power Elixir
+  { item = 2000004, min = 1, max = 1, prob = 10000 },  # Elixir
+]
+
+# 921160700
+[[mob]]
+id = 9300454  # Prison Guard Ani, level 125
+entries = [
+  { item = 2000005, min = 1, max = 1, prob = 10000 },  # Power Elixir
+  { item = 2000004, min = 1, max = 1, prob = 10000 },  # Elixir
+]

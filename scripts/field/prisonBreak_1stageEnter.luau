@@ -1,0 +1,2 @@
+--!strict
+-- Map.wz onUserEnter of Hidden Tower (921160100): the event script shows each member the stage's line instead

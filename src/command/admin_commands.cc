@@ -2663,6 +2663,9 @@ LONEMS_COMMAND("pq", kAdmin,
                        : game::field::PartyQuestRequestKind::kFail;
     request.signal.name = "command";
     request.signal.character_id = user.character_id();
+    if (action == "clear") {
+      run->MarkUntimed();
+    }
     context.Reply(instance->QueuePartyQuestRequest(std::move(request))
                       ? "Queued for the next tick."
                       : "The run is closing or busy.");

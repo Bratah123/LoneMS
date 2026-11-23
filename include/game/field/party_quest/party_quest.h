@@ -421,6 +421,8 @@ class PartyQuestRun {
                    FieldClock::time_point now);
   // The current stage again: its mobs, reactors, counters and portals reset
   void ResetStage(FieldInstance& instance, FieldClock::time_point now);
+  // A command skipped play, so the run's clear sets no best time
+  void MarkUntimed() { untimed_ = true; }
   [[nodiscard]] int64_t stage_damage() const { return stage_damage_; }
   [[nodiscard]] int32_t stage_kill_total() const { return kill_total_; }
   // Each member inside, or in one field, with LP 380 type 21
@@ -451,6 +453,9 @@ class PartyQuestRun {
                       std::optional<FieldClock::time_point> stage_end,
                       FieldClock::time_point now);
   void RecordClear(user::User& user);
+  void RecordBestTime(user::User& user) const;
+  // Once, when the play ends cleared: the finish, or a reward stage's start
+  void MarkPlayCleared(FieldClock::time_point now);
   // The last stage that is not a reward stage is cleared
   [[nodiscard]] bool IsPlayCleared() const;
   void EndAfterGrace(FieldInstance& instance, PartyQuestPhase phase,
@@ -478,6 +483,9 @@ class PartyQuestRun {
   std::unique_ptr<PartyQuestRules> rules_;
   // Set when the first stage starts
   std::optional<FieldClock::time_point> run_end_;
+  std::optional<FieldClock::time_point> run_start_;
+  std::optional<FieldClock::duration> play_time_;
+  bool untimed_ = false;
 };
 
 enum class PartyQuestPortalResult : uint8_t {

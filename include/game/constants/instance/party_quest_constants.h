@@ -15,8 +15,14 @@ inline constexpr uint16_t kDailyChallengeShortQuest = 7216;
 inline constexpr int32_t kDailyChallengeShortLimit = 3;
 // QuestEx key of a dailyChallenge quest holding the day its count is for
 inline constexpr std::string_view kDailyChallengeDayKey = "day";
-// QuestEx key of a clearRecord quest holding the clear count
-inline constexpr std::string_view kPartyQuestClearKey = "clear";
+// CTextAnalyzer::AnalyzeText 0x15E43E0 #jcmp# -> QuestEx <quest> cmp
+inline constexpr std::string_view kPartyQuestClearKey = "cmp";
+// CTextAnalyzer::AnalyzeText 0x15E43E0 #jmin# -> QuestEx <quest> min
+inline constexpr std::string_view kPartyQuestBestMinKey = "min";
+// CTextAnalyzer::AnalyzeText 0x15E43E0 #jsec# -> QuestEx <quest> sec
+inline constexpr std::string_view kPartyQuestBestSecKey = "sec";
+// CTextAnalyzer::AnalyzeText 0x15E43E0 prints #jdate# raw from QuestEx date
+inline constexpr std::string_view kPartyQuestBestDateKey = "date";
 // Timed record prefix of a PQ whose PQuest.img has no dailyChallenge
 inline constexpr std::string_view kPartyQuestDailyRecordPrefix = "pq.";
 

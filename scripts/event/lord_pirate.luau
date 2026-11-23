@@ -203,7 +203,7 @@ return {
 		leaderLeave = "continue",
 		mobScaling = "party",
 		items = { 4001117, 4001120, 4001121, 4001122, 4001123, 4001074 },
-		clearRecord = 7044,
+		clearRecord = 1204,
 	},
 	stages = {
 		{

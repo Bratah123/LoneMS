@@ -447,3 +447,11 @@ kind = "normal"
 hp = 100
 exp = 0
 attack = 100
+
+# Escape (921160700): Prison Guard Ani 9300454 is boss 1 with no
+# changeableMob_Type, so it is listed by template. 790% of the level 120 boss
+# row is its Mob.wz 42,500,000 HP
+[[typed]]
+templates = [9300454]
+kind = "boss"
+hp = 790

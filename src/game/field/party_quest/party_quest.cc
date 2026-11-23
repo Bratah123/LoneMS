@@ -924,6 +924,45 @@ void PartyQuestRun::RecordClear(user::User& user) {
   user.quests().SetQuestEx(definition_->clear_record,
                            constants::kPartyQuestClearKey,
                            std::to_string(clears + 1));
+  RecordBestTime(user);
+}
+
+void PartyQuestRun::RecordBestTime(user::User& user) const {
+  if (untimed_ || !play_time_) {
+    return;
+  }
+  const uint16_t quest = definition_->clear_record;
+  const character::CharacterData& data = user.character_data();
+  const auto played = std::chrono::ceil<std::chrono::seconds>(*play_time_);
+  const std::string_view stored_min =
+      data.GetQuestEx(quest, constants::kPartyQuestBestMinKey);
+  if (!stored_min.empty()) {
+    const std::chrono::seconds best =
+        std::chrono::minutes(ParseCount(stored_min)) +
+        std::chrono::seconds(ParseCount(
+            data.GetQuestEx(quest, constants::kPartyQuestBestSecKey)));
+    if (played >= best) {
+      return;
+    }
+  }
+  const auto minutes = std::chrono::floor<std::chrono::minutes>(played);
+  const std::chrono::year_month_day date{
+      std::chrono::floor<std::chrono::days>(std::chrono::system_clock::now())};
+  user.quests().SetQuestEx(quest, constants::kPartyQuestBestMinKey,
+                           std::to_string(minutes.count()));
+  user.quests().SetQuestEx(quest, constants::kPartyQuestBestSecKey,
+                           std::to_string((played - minutes).count()));
+  user.quests().SetQuestEx(
+      quest, constants::kPartyQuestBestDateKey,
+      std::format("{:04}/{:02}/{:02}", static_cast<int>(date.year()),
+                  static_cast<unsigned>(date.month()),
+                  static_cast<unsigned>(date.day())));
+}
+
+void PartyQuestRun::MarkPlayCleared(const FieldClock::time_point now) {
+  if (!play_time_ && run_start_) {
+    play_time_ = now - *run_start_;
+  }
 }
 
 bool PartyQuestRun::IsPlayCleared() const {
@@ -948,6 +987,9 @@ void PartyQuestRun::StartStage(FieldInstance& instance, const int32_t stage,
   if (!run_end_ && definition_->time_limit) {
     run_end_ = now + *definition_->time_limit;
   }
+  if (!run_start_) {
+    run_start_ = now;
+  }
   std::optional<FieldClock::time_point> stage_end;
   if (definition.time_limit) {
     stage_end = now + *definition.time_limit;
@@ -960,6 +1002,7 @@ void PartyQuestRun::StartStage(FieldInstance& instance, const int32_t stage,
   if (definition.reward) {
     cleared_[static_cast<size_t>(stage)] = true;
     phase_ = PartyQuestPhase::kReward;
+    MarkPlayCleared(now);
   }
   util::LogInfo("[Instance {}] {}: stage {} starts in field {}", instance.id(),
                 instance.name(), stage + 1, definition.field_id);
@@ -1325,6 +1368,7 @@ void PartyQuestRun::Finish(FieldInstance& instance,
   }
   util::LogInfo("[Instance {}] {}: finished at stage {}", instance.id(),
                 instance.name(), stage_ + 1);
+  MarkPlayCleared(now);
   for (user::User* user : instance.users()) {
     RecordClear(*user);
   }
@@ -1398,6 +1442,7 @@ void PartyQuestRun::JumpToStage(FieldInstance& instance, const int32_t stage,
     }
   }
   stage_ = stage - 1;
+  untimed_ = untimed_ || stage > 0;
   static_cast<void>(now);
   int32_t arrival = definition_->stages[static_cast<size_t>(stage)].field_id;
   if (stage > 0) {

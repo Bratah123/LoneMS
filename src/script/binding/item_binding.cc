@@ -1,6 +1,7 @@
 #include <lua.h>
 #include <lualib.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -25,6 +26,7 @@
 #include "user/user.h"
 #include "util/time.h"
 #include "wz/item_info.h"
+#include "wz/skill_info.h"
 #include "wz/string_info.h"
 
 namespace lonems::script {
@@ -34,13 +36,18 @@ namespace {
 using game::inventory::InventoryItem;
 using game::inventory::InventoryType;
 
+// A generic book stops at the skill's max level, so a 15 or 25 max is reachable
 std::optional<game::character::SkillRecord> PlanBookSkill(
     const game::character::CharacterData& character, const int32_t skill_id,
     const int32_t master_level, const int32_t required_level) {
-  return game::skill::PlanSkillLearnItem(character,
-                                         {.skill_ids = std::span(&skill_id, 1),
-                                          .master_level = master_level,
-                                          .req_skill_level = required_level});
+  const wz::SkillEntry* skill = wz::SkillInfo::Get().GetSkill(skill_id);
+  if (skill == nullptr) {
+    return std::nullopt;
+  }
+  return game::skill::PlanSkillLearnItem(
+      character, {.skill_ids = std::span(&skill_id, 1),
+                  .master_level = std::min(master_level, skill->max_level()),
+                  .req_skill_level = required_level});
 }
 
 const InventoryItem& Resolve(const Item& self, const ScriptArgs& args) {

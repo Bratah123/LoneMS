@@ -1,0 +1,9 @@
+# Hidden Tower Entrance, the Escape party quest's exit: Jenn exchanges the
+# Prison Guard Keys where they land. v162 Map.wz places nobody here, but the
+# v162 text of 4001534 sends players to Jenn at this map; the spot is v176's
+[[npc]]
+id = 9020005
+x = 125
+y = -305
+rx0 = 75
+rx1 = 175

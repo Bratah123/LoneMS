@@ -1,0 +1,2 @@
+--!strict
+-- Map.wz onFirstUserEnter of the Escape stages: the event script shows each member the stage's line instead
