@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "game/constants/mob/mob_constants.h"
 #include "game/constants/mob/mob_skill_constants.h"
 #include "game/job/job.h"
 #include "game/mob/escort.h"
@@ -155,10 +156,29 @@ void Mob::SetOwnedTemplate(std::shared_ptr<const wz::MobTemplate> owned) {
 }
 
 void Mob::SetController(const uint32_t character_id) {
+  const uint32_t leaving_controller = controller_;
+  const MobAttackChain leaving_chain = attack_chain_;
+  ClearAttackChain();
+  if (character_id != 0 && parked_attack_chain_controller_ == character_id) {
+    attack_chain_ = parked_attack_chain_;
+    ForgetParkedAttackChain(character_id);
+  }
+  if (leaving_controller != 0 && leaving_chain.queued != kNoMobChainStep) {
+    parked_attack_chain_ = leaving_chain;
+    parked_attack_chain_controller_ = leaving_controller;
+  }
   controller_ = character_id;
   controller_pinned_until_ = {};
   ++ctrl_sn_;
   skill_state_.ClearPending();
+}
+
+void Mob::ForgetParkedAttackChain(const uint32_t character_id) {
+  if (parked_attack_chain_controller_ != character_id) {
+    return;
+  }
+  parked_attack_chain_ = MobAttackChain{};
+  parked_attack_chain_controller_ = 0;
 }
 
 std::optional<int32_t> Mob::GetClientMp(const uint32_t character_id) const {
@@ -1035,6 +1055,79 @@ void Mob::NoteReportedAttack(const int32_t attack_index,
   reported_attack_ = MobAttackWindow{};
   reported_attack_.attack_index = attack_index;
   reported_attack_.opened_at = now;
+}
+
+void Mob::QueueAttackChain(const int32_t attack_index,
+                           const MobStatClock::time_point now) {
+  attack_chain_ = MobAttackChain{.queued = attack_index, .queued_at = now};
+}
+
+bool Mob::TakeAttackChainStep(const int32_t attack_index,
+                              const MobStatClock::time_point hits_until) {
+  if (attack_chain_.queued == kNoMobChainStep ||
+      attack_chain_.queued != attack_index) {
+    return false;
+  }
+  OpenAttackStepHits(attack_index, hits_until);
+  ClearAttackChain();
+  return true;
+}
+
+bool Mob::ExpireStaleAttackChain(const MobStatClock::time_point now) {
+  if (attack_chain_.queued == kNoMobChainStep ||
+      now - attack_chain_.queued_at < constants::kMobChainStaleMs) {
+    return false;
+  }
+  ClearAttackChain();
+  return true;
+}
+
+void Mob::OpenAttackStepHits(const int32_t attack_index,
+                             const MobStatClock::time_point until) {
+  if (attack_index < 0 || attack_index >= kMaxBlockedMobAttacks) {
+    return;
+  }
+  MobStatClock::time_point& hits_until =
+      attack_step_hits_until_[static_cast<size_t>(attack_index)];
+  hits_until = std::max(hits_until, until);
+  if (refused_attack_.attack_index == attack_index) {
+    refused_attack_ = MobAttackWindow{};
+  }
+}
+
+bool Mob::IsAttackStepHitOpen(const int32_t attack_index,
+                              const MobStatClock::time_point now) const {
+  return attack_index >= 0 && attack_index < kMaxBlockedMobAttacks &&
+         now < attack_step_hits_until_[static_cast<size_t>(attack_index)];
+}
+
+bool Mob::SetAttackBlock(const uint32_t mask,
+                         const MobStatClock::time_point now) {
+  if (mask == blocked_attacks_) {
+    return false;
+  }
+  blocked_attacks_ = mask;
+  attack_block_set_at_ = now;
+  return true;
+}
+
+bool Mob::TakeCallSkillAttackUse(const int32_t attack_index,
+                                 const MobStatClock::duration cooltime,
+                                 const MobStatClock::time_point now) {
+  const auto found = std::ranges::find(call_skill_attack_uses_, attack_index,
+                                       &MobCallSkillAttackUse::attack_index);
+  if (found != call_skill_attack_uses_.end() && now < found->ready_at) {
+    return false;
+  }
+  MobCallSkillAttackUse& use =
+      found != call_skill_attack_uses_.end()
+          ? *found
+          : *std::ranges::min_element(call_skill_attack_uses_, {},
+                                      &MobCallSkillAttackUse::ready_at);
+  use = MobCallSkillAttackUse{
+      .attack_index = attack_index,
+      .ready_at = now + cooltime - constants::kMobSkillCastSlack};
+  return true;
 }
 
 bool Mob::TakeAreaAttackReport(const int32_t attack_index,

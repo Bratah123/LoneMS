@@ -277,6 +277,20 @@ struct MobAttackWindow {
   int32_t reports = 0;
 };
 
+inline constexpr int32_t kNoMobChainStep = -1;
+
+struct MobAttackChain {
+  int32_t queued = kNoMobChainStep;
+  MobStatClock::time_point queued_at;
+};
+
+inline constexpr size_t kMaxPacedCallSkillAttacks = 8;
+
+struct MobCallSkillAttackUse {
+  int32_t attack_index = kNoMobAttackIndex;
+  MobStatClock::time_point ready_at;
+};
+
 struct MobSpawn {
   int16_t x = 0;
   int16_t y = 0;
@@ -504,6 +518,29 @@ class Mob {
   [[nodiscard]] bool IsAttackRefused(int32_t attack_index,
                                      MobStatClock::time_point now) const;
   void NoteReportedAttack(int32_t attack_index, MobStatClock::time_point now);
+  [[nodiscard]] const MobAttackWindow& reported_attack() const {
+    return reported_attack_;
+  }
+  [[nodiscard]] const MobAttackChain& attack_chain() const {
+    return attack_chain_;
+  }
+  void QueueAttackChain(int32_t attack_index, MobStatClock::time_point now);
+  bool TakeAttackChainStep(int32_t attack_index,
+                           MobStatClock::time_point hits_until);
+  void ClearAttackChain() { attack_chain_ = MobAttackChain{}; }
+  bool ExpireStaleAttackChain(MobStatClock::time_point now);
+  void ForgetParkedAttackChain(uint32_t character_id);
+  void OpenAttackStepHits(int32_t attack_index,
+                          MobStatClock::time_point until);
+  [[nodiscard]] bool IsAttackStepHitOpen(int32_t attack_index,
+                                         MobStatClock::time_point now) const;
+  [[nodiscard]] MobStatClock::time_point attack_block_set_at() const {
+    return attack_block_set_at_;
+  }
+  bool SetAttackBlock(uint32_t mask, MobStatClock::time_point now);
+  bool TakeCallSkillAttackUse(int32_t attack_index,
+                              MobStatClock::duration cooltime,
+                              MobStatClock::time_point now);
   bool TakeAreaAttackReport(int32_t attack_index, int32_t max_reports,
                             MobStatClock::duration window,
                             MobStatClock::time_point now);
@@ -669,6 +706,14 @@ class Mob {
   MobAttackWindow refused_attack_;
   MobAttackWindow reported_attack_;
   MobAttackWindow area_attack_reports_;
+  MobAttackChain attack_chain_;
+  MobAttackChain parked_attack_chain_;
+  uint32_t parked_attack_chain_controller_ = 0;
+  std::array<MobStatClock::time_point, kMaxBlockedMobAttacks>
+      attack_step_hits_until_{};
+  MobStatClock::time_point attack_block_set_at_;
+  std::array<MobCallSkillAttackUse, kMaxPacedCallSkillAttacks>
+      call_skill_attack_uses_{};
   bool dead_ = false;
   uint8_t steal_flags_ = 0;
   util::FixedVector<DamageLogEntry, constants::kMaxDamageLogEntries>

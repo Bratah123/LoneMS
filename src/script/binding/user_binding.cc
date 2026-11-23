@@ -739,14 +739,64 @@ LONEMS_SCRIPT_METHOD(User, bossEntryBlocked,
   lua_State* state = args.state();
   const user::User& user = ResolveUser(self, state);
   const game::boss::BossEntryGroup& group = CheckBossEntryGroup(args, 1);
-  const user::User* blocked = game::boss::FirstBossEntryBlocked(
-      user, group, args.OptBool(2, false), std::chrono::system_clock::now());
-  if (blocked == nullptr) {
+  const std::optional<game::boss::BossEntryBlock> blocked =
+      game::boss::FirstBossEntryBlocked(user, group, args.OptBool(2, false),
+                                        std::chrono::system_clock::now());
+  if (!blocked) {
     lua_pushnil(state);
     return 1;
   }
   return args.Return(std::string_view(
-      blocked->character_data().character_stat().character_name));
+      blocked->user->character_data().character_stat().character_name));
+}
+
+LONEMS_SCRIPT_METHOD(User, bossEntryRefusal,
+                     "(self, group: string, withParty: boolean?) -> string?") {
+  lua_State* state = args.state();
+  const user::User& user = ResolveUser(self, state);
+  const game::boss::BossEntryGroup& group = CheckBossEntryGroup(args, 1);
+  const std::chrono::system_clock::time_point now =
+      std::chrono::system_clock::now();
+  const std::optional<game::boss::BossEntryBlock> blocked =
+      game::boss::FirstBossEntryBlocked(user, group, args.OptBool(2, false),
+                                        now);
+  if (!blocked) {
+    lua_pushnil(state);
+    return 1;
+  }
+  return args.Return(std::string_view(game::boss::BossEntryRefusalText(
+      group, *blocked, game::boss::BossEntryTextMarkup::kDialog, now)));
+}
+
+LONEMS_SCRIPT_METHOD(User, bossClears, "(self, group: string) -> number") {
+  const user::User& user = ResolveUser(self, args.state());
+  return args.Return(game::boss::BossClears(user.character_data().records(),
+                                            CheckBossEntryGroup(args, 1),
+                                            std::chrono::system_clock::now()));
+}
+
+LONEMS_SCRIPT_METHOD(User, resetBossEntry, "(self, group: string) -> boolean") {
+  user::User& user = ResolveUser(self, args.state());
+  return args.Return(game::boss::ResetBossEntry(
+      user, CheckBossEntryGroup(args, 1), std::chrono::system_clock::now()));
+}
+
+LONEMS_SCRIPT_METHOD(User, partyMemberLacking,
+                     "(self, itemId: number) -> string?") {
+  lua_State* state = args.state();
+  const user::User& user = ResolveUser(self, state);
+  const int32_t item_id = args.CheckInt(1);
+  const auto lacks = [item_id](const user::User& member) {
+    return CountItem(member.character_data(), item_id) <= 0;
+  };
+  const user::User* lacking =
+      lacks(user) ? &user : game::boss::FindPartyMemberInField(user, lacks);
+  if (lacking == nullptr) {
+    lua_pushnil(state);
+    return 1;
+  }
+  return args.Return(std::string_view(
+      lacking->character_data().character_stat().character_name));
 }
 
 LONEMS_SCRIPT_METHOD(User, bossGradeBlocked,
@@ -801,14 +851,18 @@ game::character::TimedRecordPeriod CheckScriptTimedRecordPeriod(
   if (period == "week") {
     return game::character::TimedRecordPeriod::kWeek;
   }
-  luaL_argerror(args.state(), args.stack_index(index), "expected day or week");
+  if (period == "lifetime") {
+    return game::character::TimedRecordPeriod::kLifetime;
+  }
+  luaL_argerror(args.state(), args.stack_index(index),
+                "expected day, week or lifetime");
 }
 
 }  // namespace
 
 LONEMS_SCRIPT_METHOD(User, timedRecord,
-                     "(self, key: string, period: \"day\" | \"week\") -> "
-                     "number") {
+                     "(self, key: string, period: \"day\" | \"week\" | "
+                     "\"lifetime\") -> number") {
   const user::User& user = ResolveUser(self, args.state());
   const std::string_view key = args.CheckString(1);
   const game::character::TimedRecordPeriod period =
@@ -822,8 +876,8 @@ LONEMS_SCRIPT_METHOD(User, timedRecord,
 }
 
 LONEMS_SCRIPT_METHOD(User, setTimedRecord,
-                     "(self, key: string, period: \"day\" | \"week\", "
-                     "value: number) -> boolean") {
+                     "(self, key: string, period: \"day\" | \"week\" | "
+                     "\"lifetime\", value: number) -> boolean") {
   user::User& user = ResolveUser(self, args.state());
   const std::string_view key = args.CheckString(1);
   const game::character::TimedRecordPeriod period =

@@ -13,6 +13,8 @@ namespace lonems::game::character {
 
 namespace {
 
+constexpr int32_t kLifetimeTimedRecordPeriodIndex = 0;
+
 TimedRecordReset& MutableTimedRecordReset() {
   static TimedRecordReset reset;
   return reset;
@@ -51,19 +53,26 @@ bool IsValidTimedRecordKey(const std::string_view key) {
 
 bool IsValidTimedRecordPeriod(const uint8_t period_kind) {
   return period_kind == std::to_underlying(TimedRecordPeriod::kDay) ||
-         period_kind == std::to_underlying(TimedRecordPeriod::kWeek);
+         period_kind == std::to_underlying(TimedRecordPeriod::kWeek) ||
+         period_kind == std::to_underlying(TimedRecordPeriod::kLifetime);
 }
 
 int32_t TimedRecordPeriodIndex(
     const TimedRecordPeriod kind,
     const std::chrono::system_clock::time_point now) {
   const TimedRecordReset& reset = GetTimedRecordReset();
-  if (kind == TimedRecordPeriod::kWeek) {
-    const std::chrono::days shifted =
-        TimedRecordDaysSinceEpoch(now, reset.weekly_hour) -
-        TimedRecordWeeklyOffset();
-    return static_cast<int32_t>(
-        std::chrono::floor<std::chrono::weeks>(shifted).count());
+  switch (kind) {
+    case TimedRecordPeriod::kWeek: {
+      const std::chrono::days shifted =
+          TimedRecordDaysSinceEpoch(now, reset.weekly_hour) -
+          TimedRecordWeeklyOffset();
+      return static_cast<int32_t>(
+          std::chrono::floor<std::chrono::weeks>(shifted).count());
+    }
+    case TimedRecordPeriod::kLifetime:
+      return kLifetimeTimedRecordPeriodIndex;
+    case TimedRecordPeriod::kDay:
+      break;
   }
   return static_cast<int32_t>(
       TimedRecordDaysSinceEpoch(now, reset.daily_hour).count());
@@ -74,15 +83,24 @@ std::chrono::system_clock::time_point NextTimedRecordReset(
     const std::chrono::system_clock::time_point now) {
   const TimedRecordReset& reset = GetTimedRecordReset();
   const int64_t next_index = int64_t{TimedRecordPeriodIndex(kind, now)} + 1;
-  if (kind == TimedRecordPeriod::kWeek) {
-    return std::chrono::sys_days(
-               std::chrono::days(next_index *
-                                 constants::kDaysPerTimedRecordWeek) +
-               TimedRecordWeeklyOffset()) +
-           std::chrono::hours(reset.weekly_hour);
+  switch (kind) {
+    case TimedRecordPeriod::kWeek:
+      return std::chrono::sys_days(
+                 std::chrono::days(next_index *
+                                   constants::kDaysPerTimedRecordWeek) +
+                 TimedRecordWeeklyOffset()) +
+             std::chrono::hours(reset.weekly_hour);
+    case TimedRecordPeriod::kLifetime:
+      return std::chrono::system_clock::time_point::max();
+    case TimedRecordPeriod::kDay:
+      break;
   }
   return std::chrono::sys_days(std::chrono::days(next_index)) +
          std::chrono::hours(reset.daily_hour);
+}
+
+bool TimedRecordPeriodResets(const TimedRecordPeriod kind) {
+  return kind != TimedRecordPeriod::kLifetime;
 }
 
 bool IsLiveTimedRecord(const TimedRecord& record,

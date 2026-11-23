@@ -8,6 +8,8 @@
 #include <optional>
 #include <span>
 
+#include "util/rng.h"
+#include "wz/field_info.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::mob {
@@ -24,6 +26,7 @@ inline constexpr uint32_t kMobTeleportToScriptedPoint = 100;
 
 [[nodiscard]] bool IsMobTeleportToUserType(uint32_t type);
 [[nodiscard]] bool IsMobTeleportToPointType(uint32_t type);
+[[nodiscard]] bool IsMobTeleportFieldPointType(uint32_t type);
 [[nodiscard]] bool IsMobTeleportLevelUsable(const wz::MobSkillLevelData& data);
 
 struct MobTeleportBounds {
@@ -50,6 +53,10 @@ struct MobTeleportRequest {
 
 [[nodiscard]] int32_t MobTeleportAwayFromNearerEdge(
     int32_t mob_x, int32_t distance, const MobTeleportBounds& bounds);
+
+[[nodiscard]] std::optional<wz::MobTeleportPoint> PickMobTeleportPoint(
+    std::span<const wz::MobTeleportPoint> points, int32_t mob_x, int32_t mob_y,
+    util::Rng* rng);
 
 inline constexpr size_t kMaxPendingMobTeleports = 16;
 

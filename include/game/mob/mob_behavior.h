@@ -106,6 +106,7 @@ struct CommandSkillAction {
   uint8_t slot = 0;
   uint32_t target_character = 0;
   int32_t consume_template = 0;
+  bool scripted = false;
 };
 
 struct SetMobStatsAction {

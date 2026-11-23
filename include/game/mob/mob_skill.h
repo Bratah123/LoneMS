@@ -135,6 +135,7 @@ enum class MobSkillFamily : uint8_t {
   kAreaPoison,
   kMobConsume,
   kScreenDamage,
+  kAreaForce,
   kUnsupported,
 };
 
@@ -151,9 +152,15 @@ enum class MobSkillFamily : uint8_t {
 // A supported family whose level the server can apply
 [[nodiscard]] bool IsMobSkillLevelUsable(int32_t skill,
                                          const wz::MobSkillLevelData& data);
+[[nodiscard]] bool IsMobCallSkillApplicable(int32_t skill, int32_t level);
+[[nodiscard]] bool IsFieldScriptMobSkillLevel(
+    const wz::MobSkillLevelData& data);
 // The level data of a Mob.wz skill entry the server may command, else null
 [[nodiscard]] const wz::MobSkillLevelData* GetCommandableLevel(
-    const wz::MobSkillInfo& entry);
+    const wz::MobSkillInfo& entry, bool scripted = false);
+[[nodiscard]] bool IsMobAreaForceLevelUsable(const wz::MobSkillLevelData& data);
+[[nodiscard]] uint32_t MakeMobAreaForce(const wz::MobSkillLevelData& data,
+                                        int32_t target_x);
 
 // The CTS a user disease skill sets, nullopt for one the server cannot apply
 [[nodiscard]] std::optional<stat::CharacterTemporaryStat> GetMobDiseaseStat(
@@ -215,7 +222,11 @@ struct MobSkillSlot {
 
 // The slot of Mob.wz entry index, nullopt when it cannot be commanded
 [[nodiscard]] std::optional<MobSkillSlot> MakeMobSkillSlot(
-    const wz::MobTemplate& mob_template, size_t index);
+    const wz::MobTemplate& mob_template, size_t index, bool scripted = false);
+
+inline constexpr uint8_t kMobCallSkillSlotIndex = 0xFF;
+
+[[nodiscard]] MobSkillSlot MakeMobCallSkillSlot(int32_t skill, int32_t level);
 
 // A skill the server told the controller to cast
 struct MobSkillCommand {
@@ -227,6 +238,7 @@ struct MobSkillCommand {
   int32_t consume_template = 0;
   // The ctrl SN of the first LP 766 that carried it, nullopt until then
   std::optional<uint16_t> sent_ctrl_sn = std::nullopt;
+  bool scripted = false;
 
   [[nodiscard]] bool sent() const { return sent_ctrl_sn.has_value(); }
 };
@@ -301,6 +313,8 @@ struct MobSkillPickContext {
   MobSkillSlotMask allowed = MobSkillSlotMask().set();
   // The non-boss command chance roll is skipped
   bool skip_command_chance = false;
+  bool field_has_teleport_points = false;
+  bool scripted = false;
 };
 
 // One mob's skill bookkeeping, which ends with the mob

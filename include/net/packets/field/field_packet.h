@@ -6,6 +6,7 @@
 #include <span>
 #include <string_view>
 
+#include "game/field/pool/falling_catcher_pool.h"
 #include "game/field/quick_move/quick_move.h"
 #include "game/mob/elite_mob/elite_stage.h"
 #include "net/packet.h"
@@ -69,6 +70,10 @@ struct DebuffObjEntry {
     std::span<const DebuffObjEntry> entries);
 
 [[nodiscard]] OutPacket DebuffObjOff();
+
+[[nodiscard]] OutPacket FieldCreateFallingCatcher(
+    std::string_view effect, uint32_t key,
+    std::span<const game::field::FallingCatcherPoint> points);
 
 [[nodiscard]] OutPacket FieldValue(std::string_view key,
                                    std::string_view value);
@@ -238,9 +243,6 @@ struct FootHoldGroup {
 };
 
 [[nodiscard]] OutPacket FootHoldInfo(std::span<const FootHoldGroup> groups);
-[[nodiscard]] OutPacket FieldCreateFallingCatcher(std::string_view effect,
-                                                  uint32_t argument, int32_t x,
-                                                  int32_t y);
 
 // LP 1059 / 1018 u8: which StringPool line the client prints
 enum class ClosingNoticeKind : uint8_t {

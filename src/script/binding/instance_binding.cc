@@ -2,6 +2,7 @@
 #include <lualib.h>
 
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string_view>
@@ -16,6 +17,7 @@
 #include "game/field/pool/npc_pool.h"
 #include "game/field/pool/user_pool.h"
 #include "game/npc/npc.h"
+#include "game/quest/quest_demand.h"
 #include "net/packets/field/field_packet.h"
 #include "net/packets/field/npc_pool_packet.h"
 #include "script/binding/binding.h"
@@ -293,6 +295,57 @@ LONEMS_SCRIPT_METHOD(
   user::User* user = instance.FindUser(static_cast<uint32_t>(character_id));
   return args.Return(quest != nullptr && user != nullptr &&
                      user->quests().ResignQuest(*quest));
+}
+
+namespace {
+
+constexpr size_t kMaxInstanceQuestExKeyLength = 32;
+constexpr size_t kMaxInstanceQuestExValueLength = 64;
+
+bool IsInstanceQuestExText(const std::string_view text) {
+  return text.find_first_of("=;") == std::string_view::npos;
+}
+
+std::string_view CheckInstanceQuestExText(const ScriptArgs& args,
+                                          const int index,
+                                          const size_t max_length,
+                                          const bool allow_empty) {
+  const std::string_view text = args.CheckString(index);
+  if ((!allow_empty && text.empty()) || text.size() > max_length ||
+      !IsInstanceQuestExText(text)) {
+    luaL_argerror(args.state(), args.stack_index(index),
+                  "quest ex text must be short and hold no = or ;");
+  }
+  return text;
+}
+
+}
+
+LONEMS_SCRIPT_METHOD(Instance, setQuestExFor,
+                     "(self, quest: number, key: string, value: string) -> "
+                     "number") {
+  const game::field::FieldInstance& instance = Resolve(self, args);
+  const int32_t quest = args.CheckInt(1);
+  if (quest <= 0 || !std::in_range<uint16_t>(quest)) {
+    luaL_argerror(args.state(), args.stack_index(1), "quest id out of range");
+  }
+  const std::string_view key =
+      CheckInstanceQuestExText(args, 2, kMaxInstanceQuestExKeyLength, false);
+  const std::string_view value =
+      CheckInstanceQuestExText(args, 3, kMaxInstanceQuestExValueLength, true);
+  const auto quest_id = static_cast<uint16_t>(quest);
+  int64_t credited = 0;
+  for (const uint32_t member : instance.members()) {
+    user::User* user = instance.FindUser(member);
+    if (user == nullptr ||
+        game::quest::GetQuestState(user->character_data(), quest_id) !=
+            game::quest::QuestState::kPerform) {
+      continue;
+    }
+    user->quests().SetQuestEx(quest_id, key, value);
+    ++credited;
+  }
+  return args.Return(credited);
 }
 
 // Starts the encounter registered for the entry field, once per instance

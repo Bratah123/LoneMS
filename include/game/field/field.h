@@ -16,6 +16,7 @@
 #include "game/combat/calc_damage/set_damaged.h"
 #include "game/combat/combat.h"
 #include "game/combat/damage_replay.h"
+#include "game/constants/mob/mob_constants.h"
 #include "game/constants/mob/mob_skill_constants.h"
 #include "game/familiar/familiar.h"
 #include "game/field/field_data.h"
@@ -28,6 +29,7 @@
 #include "game/field/pool/decomposer_pool.h"
 #include "game/field/pool/drop_pool.h"
 #include "game/field/pool/employee_pool.h"
+#include "game/field/pool/falling_catcher_pool.h"
 #include "game/field/pool/field_attack_obj_pool.h"
 #include "game/field/pool/mini_room_pool.h"
 #include "game/field/pool/mob_pool.h"
@@ -218,6 +220,18 @@ struct RefusedMobAttackLog {
   ObjectId mob_id = 0;
   int32_t attack_index = mob::kNoMobAttackIndex;
   FieldClock::time_point quiet_until;
+};
+
+struct PendingMobCallSkill {
+  ObjectId mob_id = 0;
+  int16_t skill = 0;
+  uint8_t level = 0;
+  FieldClock::time_point due;
+};
+
+struct FieldUserArrival {
+  uint32_t character_id = 0;
+  FieldClock::time_point at;
 };
 
 // A killed mob after it left the pool, for the kill counts and rewards
@@ -450,6 +464,12 @@ class Field {
   [[nodiscard]] std::optional<ObjectId> SpawnMobWithMaxHp(
       int32_t template_id, int32_t x, int32_t y, mob::MobAppearType appear,
       int64_t max_hp, const mob::MobSpawnTraits& traits = {});
+  [[nodiscard]] std::optional<ObjectId> SpawnMobWithAppearOption(
+      int32_t template_id, int32_t x, int32_t y, mob::MobAppearType appear,
+      int64_t max_hp, int32_t appear_option,
+      const mob::MobSpawnTraits& traits = {});
+  bool SetMobAttackBlock(ObjectId mob_id, uint32_t attack_mask,
+                         FieldClock::time_point now);
   // LP 402 switched these footholds. Moves over an inactive one are refused
   void SetFootholdsActive(std::span<const int32_t> serial_numbers, bool active);
   [[nodiscard]] bool IsFootholdActive(int32_t serial_number) const;
@@ -708,9 +728,18 @@ class Field {
   }
   void OnDebuffObjCollision(user::User& user, uint32_t key, uint32_t data_type,
                             FieldClock::time_point now);
-  // False: the field has no running encounter to take the report
-  bool OnCatchDebuffCollision(const user::User& user, uint32_t key,
+  uint32_t CreateFallingCatchers(std::string_view effect,
+                                 std::span<const FallingCatcherPoint> points,
+                                 FallingCatcherHit hit,
+                                 FieldClock::time_point now);
+  [[nodiscard]] FallingCatcherCatch TakeFallingCatcherHit(
+      const user::User& user, uint32_t key, FieldClock::time_point now);
+  void OnCatchDebuffCollision(user::User& user, uint32_t key,
                               FieldClock::time_point now);
+  void UpdateFallingCatchers(FieldClock::time_point now);
+  [[nodiscard]] const FallingCatcherPool& falling_catcher_pool() const {
+    return falling_catcher_pool_;
+  }
   bool OnUserDazzleHit(const user::User& user, int32_t template_id,
                        FieldClock::time_point now);
   // A refused warning is only logged. False: the mob has no MobGeometry
@@ -928,6 +957,8 @@ class Field {
   void OnUserHitByObtacleAtom(user::User& user, const combat::HitRequest& hit,
                               FieldClock::time_point now);
   [[nodiscard]] bool TakeHazardRefusalLog(FieldClock::time_point now);
+  bool ApplyFallingCatcherHit(user::User& user, uint32_t key,
+                              FieldClock::time_point now);
   [[nodiscard]] MobAttackGuard& MobAttackGuardOf();
   // Mob.wz afterDead summon slots of a mob that is dying
   void ApplyAfterDeadSkills(const mob::Mob& mob);
@@ -974,6 +1005,34 @@ class Field {
                            const mob::MobSkillCast& cast,
                            const wz::MobSkillLevelData& data,
                            FieldClock::time_point now);
+  bool CreateMobAreaForce(const mob::Mob& caster, const mob::MobSkillCast& cast,
+                          const wz::MobSkillLevelData& data,
+                          FieldClock::time_point now);
+  [[nodiscard]] AffectedAreaRect FieldViewRect() const;
+  [[nodiscard]] std::optional<FieldClock::time_point> UserArrivedAt(
+      uint32_t character_id) const;
+  void NoteUserArrival(uint32_t character_id, FieldClock::time_point now);
+  void ForgetUserArrival(uint32_t character_id);
+  [[nodiscard]] bool AcceptsMobAttackStep(const user::User& controller,
+                                          mob::Mob& mob, int32_t attack_index,
+                                          FieldClock::time_point now);
+  static void ChainMobAttack(const user::User& controller, mob::Mob& mob,
+                             int32_t attack_index, FieldClock::time_point now);
+  static void ChainMobSkill(const user::User& controller, mob::Mob& mob,
+                            const wz::MobSkillInfo& entry,
+                            FieldClock::time_point now);
+  static void SendMobAfterAttack(const user::User& controller, mob::Mob& mob,
+                                 int32_t next_attack, uint32_t trigger_action,
+                                 FieldClock::time_point now);
+  void QueueMobCallSkills(mob::Mob& mob, int32_t attack_index,
+                          FieldClock::time_point now);
+  void UpdatePendingMobCallSkills(FieldClock::time_point now);
+  void ApplyMobCallSkill(const PendingMobCallSkill& pending,
+                         FieldClock::time_point now);
+  void ForgetMobCallSkills(ObjectId mob_id);
+  [[nodiscard]] bool TakeMobChainLog(FieldClock::time_point now);
+  [[nodiscard]] static std::string_view RefusedMobHitReason(
+      const mob::Mob& mob, int32_t attack_index, FieldClock::time_point now);
   [[nodiscard]] mob::MobBehaviorContext MakeMobContext(
       const mob::Mob& mob, FieldClock::time_point now);
   // Every mob within the cast's rect, the caster first
@@ -1058,6 +1117,7 @@ class Field {
   AffectedAreaPool affected_area_pool_;
   ObtacleAtomPool obtacle_atom_pool_;
   DebuffObjPool debuff_obj_pool_;
+  FallingCatcherPool falling_catcher_pool_;
   mob::MobZoneDrain mob_zone_drain_;
   TownPortalPool town_portal_pool_;
   RuneStonePool rune_stone_pool_;
@@ -1098,6 +1158,11 @@ class Field {
       pending_mob_area_attacks_;
   bool mob_area_attack_refusal_logged_ = false;
   RefusedMobAttackLog refused_mob_attack_log_;
+  std::array<PendingMobCallSkill, constants::kMaxQueuedCallSkills>
+      pending_mob_call_skills_{};
+  size_t pending_mob_call_skill_count_ = 0;
+  FieldClock::time_point mob_chain_log_after_;
+  std::vector<FieldUserArrival> user_arrivals_;
   FieldWeather weather_;
   struct PendingMobHpTag {
     ObjectId mob_id = 0;

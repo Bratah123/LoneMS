@@ -174,6 +174,8 @@ add_library(lonems_core OBJECT
     src/game/reward_box/reward_box.cc
     src/game/rune_stone/rune_stone.cc
     src/game/field/field.cc
+    src/game/field/field_falling_catcher.cc
+    src/game/field/field_mob_chain.cc
     src/game/field/follow_character.cc
     src/game/field/field_data.cc
     src/game/field/field_elite_mob.cc
@@ -192,6 +194,7 @@ add_library(lonems_core OBJECT
     src/game/field/pool/town_portal_pool.cc
     src/game/field/pool/rune_stone_pool.cc
     src/game/field/pool/employee_pool.cc
+    src/game/field/pool/falling_catcher_pool.cc
     src/game/field/pool/mini_room_pool.cc
     src/game/mini_room/mini_games/mini_game.cc
     src/game/mini_room/mini_room.cc
@@ -467,6 +470,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/field/chat_handler.cc
     src/net/handlers/user/func_key_mapped_handler.cc
     src/net/handlers/user/mob_zone_handler.cc
+    src/net/handlers/user/rootabyss_enter_handler.cc
     src/net/handlers/login/login_handler.cc
     src/net/handlers/login/character_card_handler.cc
     src/net/handlers/client_socket/migrate_in_handler.cc

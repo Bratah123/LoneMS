@@ -38,7 +38,7 @@ class GiantBossHazards {
                FieldClock::time_point now);
   void DazzleHit(user::User& user, int32_t template_id,
                  FieldClock::time_point now);
-  void Catch(user::User& user, uint32_t argument, FieldClock::time_point now);
+  void Catch(user::User& user, uint32_t argument);
   [[nodiscard]] bool NativeAttack(int32_t field_id, const mob::Mob& boss,
                                   int32_t slot, int32_t attack_after,
                                   FieldClock::time_point now);
@@ -75,13 +75,13 @@ class GiantBossHazards {
   };
 
   void UpdateWalkers(Field& field, Room& room, FieldClock::time_point now);
-  void Warn(Field& field, Room& room, uint8_t mask, FieldClock::time_point now);
+  static void Warn(Field& field, Room& room, uint8_t mask,
+                   FieldClock::time_point now);
   void UpdateBombs(Field& field, FieldClock::time_point now);
   void ExpireBomb(user::User& carrier, FieldClock::time_point now);
   std::array<Room, 4> rooms_{};
   std::array<Cast, world::party::kMaxPartyMembers> bombs_{};
   std::array<Cast, world::party::kMaxPartyMembers> pulls_{};
-  uint32_t next_key_ = 0;
 };
 
 }  // namespace lonems::game::field

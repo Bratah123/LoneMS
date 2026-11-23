@@ -17,6 +17,7 @@
 #include <variant>
 #include <vector>
 
+#include "game/boss/boss_entry.h"
 #include "game/constants/mob/mob_skill_constants.h"
 #include "game/field/encounter/encounter.h"
 #include "game/field/field.h"
@@ -580,6 +581,10 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
           util::LogInfo("[Instance {}] {}: encounter {} ended, {}", id_,
                         config_.name, encounter_name,
                         EncounterResultName(body.result));
+          if (body.result == EncounterResult::kCleared &&
+              config_.boss_entry != nullptr) {
+            boss::CreditBossClear(*this, *config_.boss_entry);
+          }
           events_.emplace_back(InstanceEncounterEnded{.result = body.result});
         } else if constexpr (std::is_same_v<T, EncounterWarp>) {
           QueueWarp(InstanceWarp{.character_id = body.character_id,
@@ -636,9 +641,11 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
             return;
           }
           if constexpr (std::is_same_v<T, EncounterSpawnMob>) {
-            if (!field->SpawnMobWithMaxHp(body.template_id, body.x, body.y,
-                                          body.appear, body.max_hp,
-                                          body.traits)) {
+            if (!field->SpawnMobWithAppearOption(body.template_id, body.x,
+                                                 body.y, body.appear,
+                                                 body.max_hp,
+                                                 body.appear_option,
+                                                 body.traits)) {
               refuse(std::format("SpawnMob {}", body.template_id),
                      body.field_id);
             }
@@ -771,6 +778,21 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
                                std::chrono::milliseconds(body.duration_ms));
           } else if constexpr (std::is_same_v<T, EncounterSmartMobNotice>) {
             field->SendSmartMobNotice(body.text);
+          } else if constexpr (std::is_same_v<T,
+                                              EncounterCreateFallingCatchers>) {
+            if (field->CreateFallingCatchers(
+                    body.effect,
+                    std::span<const FallingCatcherPoint>(body.points.data(),
+                                                         body.count),
+                    body.hit, now) == 0) {
+              refuse(std::format("CreateFallingCatchers {}", body.effect),
+                     body.field_id);
+            }
+          } else if constexpr (std::is_same_v<T, EncounterSetMobAttackBlock>) {
+            if (!field->SetMobAttackBlock(body.mob_id, body.attack_mask, now)) {
+              refuse(std::format("SetMobAttackBlock {}", body.mob_id),
+                     body.field_id);
+            }
           } else if constexpr (std::is_same_v<T, EncounterForceMobAttack>) {
             if (!field->ForceMobAttack(body.mob_id, body.attack_index, now)) {
               refuse(std::format("ForceMobAttack {} index {}", body.mob_id,

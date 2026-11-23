@@ -8,6 +8,9 @@
 namespace lonems::game::constants {
 
 inline constexpr std::string_view kBossEntryRecordPrefix = "boss.";
+inline constexpr std::string_view kBossClearRecordPrefix = "clears.";
+inline constexpr int32_t kMinRequiredBossClears = 1;
+inline constexpr int32_t kMaxRequiredBossClears = 1000;
 inline constexpr size_t kMaxBossEntryGroupKeyLength = 32;
 inline constexpr size_t kMaxBossEntryGroups = 64;
 inline constexpr int32_t kMaxBossEntryLimit = 100;

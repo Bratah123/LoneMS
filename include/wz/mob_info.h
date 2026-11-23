@@ -1,15 +1,19 @@
 #ifndef LONEMS_WZ_MOB_INFO_H_
 #define LONEMS_WZ_MOB_INFO_H_
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string_view>
 #include <vector>
 
+#include "game/constants/mob/mob_constants.h"
 #include "wz/wz_package.h"
 
 namespace lonems::wz {
+
+inline constexpr int32_t kNoMobAfterAttack = -1;
 
 #define LONEMS_MOB_INFO_INTS(F)                               \
   F(level, "level")                                           \
@@ -235,11 +239,26 @@ struct MobAttackRange {
   int32_t area_count = 0;
 };
 
+struct MobAttackCallSkill {
+  int16_t skill = 0;
+  uint8_t level = 0;
+  int32_t delay_ms = 0;
+};
+
 struct MobAttackInfo {
   LONEMS_MOB_ATTACK_INTS(LONEMS_MOB_DECLARE_INT)
   std::string_view elem_attr;
   MobAttackRange range;
   int32_t rand_delay_attack = 0;
+  int32_t action_duration = 0;
+  int32_t art_repeat_time = 0;
+  std::array<MobAttackCallSkill, game::constants::kMaxAttackCallSkills>
+      call_skills{};
+  uint8_t call_skill_count = 0;
+
+  [[nodiscard]] std::span<const MobAttackCallSkill> call_skill_list() const {
+    return std::span(call_skills).first(call_skill_count);
+  }
 };
 
 struct MobBanMap {

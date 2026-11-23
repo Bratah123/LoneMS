@@ -20,6 +20,9 @@ local signals: EncounterSignals = {
 		back = 2,
 		summon = 1,
 	},
+	vellum = {
+		summon = 1,
+	},
 	von_leon = {
 		summon = 1,
 	},

@@ -1,6 +1,7 @@
 #include "game/mob/mob_teleport.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -8,6 +9,9 @@
 #include <optional>
 #include <span>
 
+#include "game/constants/mob/mob_constants.h"
+#include "util/rng.h"
+#include "wz/field_info.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::mob {
@@ -20,6 +24,14 @@ namespace {
     return x;
   }
   return std::clamp(x, bounds.left, bounds.right);
+}
+
+[[nodiscard]] int64_t MobTeleportPointDistance(
+    const wz::MobTeleportPoint& point, const int32_t mob_x,
+    const int32_t mob_y) {
+  const int64_t dx = int64_t{point.x} - mob_x;
+  const int64_t dy = int64_t{point.y} - mob_y;
+  return (dx * dx) + (dy * dy);
 }
 
 }
@@ -36,6 +48,10 @@ bool IsMobTeleportToPointType(const uint32_t type) {
          type == kMobTeleportToScriptedPoint;
 }
 
+bool IsMobTeleportFieldPointType(const uint32_t type) {
+  return type == kMobTeleportToPoint || type == kMobTeleportFirstNumberedPoint;
+}
+
 bool IsMobTeleportLevelUsable(const wz::MobSkillLevelData& data) {
   if (data.x <= 0) {
     return false;
@@ -44,7 +60,50 @@ bool IsMobTeleportLevelUsable(const wz::MobSkillLevelData& data) {
   if (type == kMobTeleportAwayFromNearerEdge) {
     return data.y > 0;
   }
-  return IsMobTeleportToUserType(type);
+  return IsMobTeleportToUserType(type) || IsMobTeleportFieldPointType(type);
+}
+
+std::optional<wz::MobTeleportPoint> PickMobTeleportPoint(
+    const std::span<const wz::MobTeleportPoint> points, const int32_t mob_x,
+    const int32_t mob_y, util::Rng* rng) {
+  const std::span<const wz::MobTeleportPoint> usable =
+      points.first(std::min(points.size(), wz::kMaxMobTeleportPoints));
+  if (usable.empty()) {
+    return std::nullopt;
+  }
+  if (usable.size() == 1) {
+    return usable.front();
+  }
+  const auto nearest = std::ranges::min_element(
+      usable, {}, [&](const wz::MobTeleportPoint& point) {
+        return MobTeleportPointDistance(point, mob_x, mob_y);
+      });
+  const auto nearest_index = static_cast<size_t>(nearest - usable.begin());
+  constexpr int64_t kMinStepSquared =
+      int64_t{constants::kMinMobTeleportStep} * constants::kMinMobTeleportStep;
+  std::array<size_t, wz::kMaxMobTeleportPoints> far{};
+  size_t far_count = 0;
+  std::array<size_t, wz::kMaxMobTeleportPoints> other{};
+  size_t other_count = 0;
+  for (size_t index = 0; index < usable.size(); ++index) {
+    if (index == nearest_index) {
+      continue;
+    }
+    other[other_count++] = index;
+    if (MobTeleportPointDistance(usable[index], mob_x, mob_y) >=
+        kMinStepSquared) {
+      far[far_count++] = index;
+    }
+  }
+  const std::span<const size_t> pool =
+      far_count > 0 ? std::span(far).first(far_count)
+                    : std::span(other).first(other_count);
+  const size_t pick =
+      pool.size() == 1 || rng == nullptr
+          ? 0
+          : static_cast<size_t>(
+                rng->NextInt(0, static_cast<int32_t>(pool.size()) - 1));
+  return usable[pool[pick]];
 }
 
 int32_t MobTeleportAwayFromNearerEdge(const int32_t mob_x,

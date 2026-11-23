@@ -14,6 +14,7 @@
 #include "game/constants/mob/mob_skill_constants.h"
 #include "game/field/field_config.h"
 #include "game/field/object_slots.h"
+#include "game/field/pool/falling_catcher_pool.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
 #include "net/packet.h"
@@ -96,6 +97,7 @@ struct EncounterSpawnMob {
   mob::MobAppearType appear = mob::MobAppearType::kRegen;
   int64_t max_hp = 0;
   mob::MobSpawnTraits traits{};
+  int32_t appear_option = 0;
 };
 
 struct EncounterRemoveMobs {
@@ -336,6 +338,20 @@ struct EncounterForcedMobAction {
   ObjectId mob_id = 0;
 };
 
+struct EncounterCreateFallingCatchers {
+  int32_t field_id = 0;
+  std::string_view effect;
+  std::array<FallingCatcherPoint, kMaxFallingCatcherPoints> points{};
+  size_t count = 0;
+  FallingCatcherHit hit;
+};
+
+struct EncounterSetMobAttackBlock {
+  int32_t field_id = 0;
+  ObjectId mob_id = 0;
+  uint32_t attack_mask = 0;
+};
+
 struct EncounterEnd {
   EncounterResult result = EncounterResult::kCleared;
 };
@@ -414,7 +430,8 @@ using EncounterActionBody = std::variant<
     EncounterApplyUserDisease, EncounterSetMobController, EncounterNpcEnable,
     EncounterDropItem, EncounterCancelUserDisease, EncounterSetReactorState,
     EncounterSetQuestRecord, EncounterBlowWeather, EncounterSmartMobNotice,
-    EncounterForceMobAttack, EncounterForcedMobAction>;
+    EncounterForceMobAttack, EncounterForcedMobAction,
+    EncounterCreateFallingCatchers, EncounterSetMobAttackBlock>;
 
 struct EncounterLeftover {
   int32_t field_id = 0;
@@ -476,6 +493,9 @@ class EncounterContext {
   bool SpawnMob(int32_t field_id, int32_t template_id, int32_t x, int32_t y,
                 mob::MobAppearType appear, int64_t max_hp,
                 const mob::MobSpawnTraits& traits = {});
+  bool SpawnMob(int32_t field_id, int32_t template_id, int32_t x, int32_t y,
+                mob::MobAppearType appear, int64_t max_hp,
+                int32_t appear_option);
   bool RemoveMob(int32_t field_id, ObjectId mob_id, mob::MobLeaveType leave);
   bool RemoveMobs(int32_t field_id, int32_t template_id,
                   mob::MobLeaveType leave);
@@ -538,6 +558,11 @@ class EncounterContext {
   bool MobNotice(int32_t field_id, std::string_view text);
   bool ForceMobAttack(int32_t field_id, ObjectId mob_id, int32_t attack_index);
   bool ForcedMobAction(int32_t field_id, ObjectId mob_id);
+  bool CreateFallingCatchers(int32_t field_id, std::string_view effect,
+                             std::span<const FallingCatcherPoint> points,
+                             FallingCatcherHit hit);
+  bool SetMobAttackBlock(int32_t field_id, ObjectId mob_id,
+                         uint32_t attack_mask);
   [[nodiscard]] std::optional<int64_t> GetUserMaxHp(
       int32_t field_id, uint32_t character_id) const;
   [[nodiscard]] bool IsPartyLeaderIn(int32_t field_id,
@@ -643,6 +668,10 @@ class Encounter {
                                                           uint32_t, int32_t,
                                                           const wz::Portal&) {
     return std::nullopt;
+  }
+  virtual bool AllowCallSkill(EncounterContext&, const mob::Mob&, int32_t,
+                              int32_t, int32_t) {
+    return true;
   }
   virtual void OnEnd(EncounterContext&, FieldInstanceEndReason) {}
 

@@ -147,7 +147,7 @@ std::optional<uint8_t> MobBehavior::RequireSkillSlot(const MobSkillId skill,
   for (size_t index = 0; index < skills.size(); ++index) {
     if (skills[index].skill == MobSkillIdValue(skill) &&
         std::cmp_equal(skills[index].level, level) &&
-        MakeMobSkillSlot(*template_, index).has_value()) {
+        MakeMobSkillSlot(*template_, index, true).has_value()) {
       return static_cast<uint8_t>(index);
     }
   }

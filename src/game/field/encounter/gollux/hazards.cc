@@ -14,6 +14,7 @@
 #include "game/field/field.h"
 #include "game/field/field_data.h"
 #include "game/field/field_instance.h"
+#include "game/field/pool/falling_catcher_pool.h"
 #include "game/mob/mob_geometry.h"
 #include "net/client_socket.h"
 #include "net/packets/user/user_packet.h"
@@ -101,7 +102,7 @@ struct CoreLane {
 struct GiantBossHazardData {
   bool valid = false;
   std::array<CoreLane, 2> lanes;
-  std::array<const wz::FallingCatcherArt*, kCatcherProfiles.size()> art{};
+  std::array<const wz::DebuffEffectArt*, kCatcherProfiles.size()> art{};
 };
 
 size_t HazardRoomIndex(const int32_t field) {
@@ -161,7 +162,7 @@ const GiantBossHazardData& HazardData() {
     }
     for (size_t i = 0; i < data.art.size(); ++i) {
       data.art[i] =
-          wz::EffectArtInfo::Get().GetFallingCatcher(kCatcherProfiles[i].key);
+          wz::EffectArtInfo::Get().GetDebuffEffectArt(kCatcherProfiles[i].key);
       if (data.art[i] == nullptr) {
         return {};
       }
@@ -404,23 +405,22 @@ void GiantBossHazards::Warn(Field& field, Room& room, const uint8_t mask,
       !field.IsFootholdActive(floor->foothold)) {
     return;
   }
-  if (++next_key_ == 0) {
-    ++next_key_;
-  }
   const auto* art = HazardData().art[effect];
-  next.key = next_key_;
+  const std::array site_point{FallingCatcherPoint{.x = x, .y = floor->y}};
+  const uint32_t key =
+      field.CreateFallingCatchers(art->effect, site_point, {}, now);
+  if (key == 0) {
+    return;
+  }
+  next.key = key;
   next.x = static_cast<int16_t>(x);
   next.y = static_cast<int16_t>(floor->y);
   next.effect = effect;
-  next.impact = now + std::chrono::milliseconds(art->warning_ms +
-                                                kDebuffObjOneShotTailMs);
+  next.impact = now + std::chrono::milliseconds(art->area_warning_ms);
   room.site = next;
-  field.user_pool().Broadcast(net::packets::field::FieldCreateFallingCatcher(
-      art->effect, next.key, next.x, next.y));
 }
 
-void GiantBossHazards::Catch(user::User& user, const uint32_t argument,
-                             const FieldClock::time_point now) {
+void GiantBossHazards::Catch(user::User& user, const uint32_t argument) {
   Field* field = user.field();
   if (field == nullptr || user.dead() || argument == 0) {
     return;
@@ -437,17 +437,7 @@ void GiantBossHazards::Catch(user::User& user, const uint32_t argument,
   if (encounter == nullptr ||
       encounter->ActiveBoss(field->field_id()) != room.boss ||
       boss == nullptr || boss->dead() || site.key != argument ||
-      exposed == site.exposed.end() ||
-      now + kCatcherReportTolerance < site.impact ||
-      now > site.impact + kCatcherReportLife) {
-    return;
-  }
-  const auto& range = HazardData().art[site.effect]->range;
-  const mob::MobRect area{.left = site.x + range.left,
-                          .top = site.y + range.top,
-                          .right = site.x + range.right,
-                          .bottom = site.y + range.bottom};
-  if (!BodyOverlaps(user.position(), area)) {
+      exposed == site.exposed.end()) {
     return;
   }
   *exposed = 0;
@@ -497,7 +487,11 @@ void GiantBossHazards::Update(Field& field, const ObjectId boss,
   if (room.site.key != 0 && !room.site.swept && now >= room.site.impact) {
     room.site.swept = true;
     const uint32_t key = room.site.key;
-    ForLivingMembers(field, [&](user::User& user) { Catch(user, key, now); });
+    ForLivingMembers(field, [&](user::User& user) {
+      if (field.TakeFallingCatcherHit(user, key, now).accepted()) {
+        Catch(user, key);
+      }
+    });
   }
   if (index == kAbdomenRoom || index == kHeadRoom) {
     if (room.core == 0) {

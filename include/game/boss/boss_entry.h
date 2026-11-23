@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -24,18 +25,47 @@ namespace lonems::wz {
 struct WaitingLinesBossGradeInfo;
 }
 
+namespace lonems::game::field {
+class FieldInstance;
+}
+
 namespace lonems::game::boss {
+
+struct BossClearRequirement {
+  std::string group;
+  std::string record_key;
+  int32_t count = 0;
+};
 
 struct BossEntryGroup {
   std::string key;
   std::string record_key;
+  std::string clears_record_key;
   std::string name;
   int32_t limit = 0;
   character::TimedRecordPeriod period = character::TimedRecordPeriod::kDay;
   int32_t boss_index = 0;
   std::vector<int32_t> difficulties;
+  bool count_clears = false;
+  std::optional<BossClearRequirement> requires_clears;
 
   [[nodiscard]] bool CoversDifficulty(int32_t difficulty) const;
+};
+
+enum class BossEntryRefusal : uint8_t {
+  kNoEntriesLeft,
+  kNotEnoughClears,
+};
+
+struct BossEntryBlock {
+  const user::User* user = nullptr;
+  BossEntryRefusal refusal = BossEntryRefusal::kNoEntriesLeft;
+  int32_t clears_missing = 0;
+};
+
+enum class BossEntryTextMarkup : uint8_t {
+  kDialog,
+  kPlain,
 };
 
 struct BossEntryLoadResult {
@@ -68,8 +98,18 @@ class BossEntryInfo {
 [[nodiscard]] int32_t BossEntriesLeft(
     const character::CharacterRecords& records, const BossEntryGroup& group,
     std::chrono::system_clock::time_point now);
+[[nodiscard]] int64_t BossClears(const character::CharacterRecords& records,
+                                 const BossEntryGroup& group,
+                                 std::chrono::system_clock::time_point now);
+[[nodiscard]] int32_t BossClearsMissing(
+    const character::CharacterRecords& records, const BossEntryGroup& group,
+    std::chrono::system_clock::time_point now);
 void CountBossEntry(user::User& user, const BossEntryGroup& group,
                     std::chrono::system_clock::time_point now);
+bool ResetBossEntry(user::User& user, const BossEntryGroup& group,
+                    std::chrono::system_clock::time_point now);
+void CreditBossClear(const field::FieldInstance& instance,
+                     const BossEntryGroup& group);
 
 using PartyMemberVisitor = bool (*)(void* context, user::User& member);
 
@@ -99,7 +139,7 @@ void ForEachPartyMemberInField(const user::User& user, const Visit& visit) {
   });
 }
 
-[[nodiscard]] const user::User* FirstBossEntryBlocked(
+[[nodiscard]] std::optional<BossEntryBlock> FirstBossEntryBlocked(
     const user::User& user, const BossEntryGroup& group, bool with_party,
     std::chrono::system_clock::time_point now);
 [[nodiscard]] bool MeetsBossGrade(const user::User& user,
@@ -110,6 +150,13 @@ void ForEachPartyMemberInField(const user::User& user, const Visit& visit) {
 [[nodiscard]] std::string BossEntryBlockedText(
     const BossEntryGroup& group, std::string_view name,
     std::chrono::system_clock::time_point now);
+[[nodiscard]] std::string BossEntryClearsText(const BossEntryGroup& group,
+                                              std::string_view name,
+                                              int32_t clears_missing,
+                                              BossEntryTextMarkup markup);
+[[nodiscard]] std::string BossEntryRefusalText(
+    const BossEntryGroup& group, const BossEntryBlock& block,
+    BossEntryTextMarkup markup, std::chrono::system_clock::time_point now);
 
 [[nodiscard]] std::string TimeUntilResetText(
     character::TimedRecordPeriod period,

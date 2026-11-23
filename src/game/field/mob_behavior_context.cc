@@ -145,7 +145,7 @@ std::optional<MobView> MobBehaviorContext::GetMob(
 }
 
 bool MobBehaviorContext::CommandSkill(const uint8_t slot) {
-  return Queue(CommandSkillAction{.slot = slot});
+  return Queue(CommandSkillAction{.slot = slot, .scripted = true});
 }
 
 bool MobBehaviorContext::SetMobStats(

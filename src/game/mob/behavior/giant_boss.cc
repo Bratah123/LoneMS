@@ -23,7 +23,9 @@ class GiantBossShoulder final : public MobBehavior {
       const MobSkillPickContext& pick) override {
     if (!exchange_slot_ || !continuous_slot_ ||
         self.skill_state().used_once(*exchange_slot_)) {
-      return WzPickNextSkill(self, context, pick);
+      MobSkillPickContext with_continuous = pick;
+      with_continuous.scripted = true;
+      return WzPickNextSkill(self, context, with_continuous);
     }
     MobSkillPickContext first = pick;
     first.allowed.reset();

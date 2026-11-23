@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "game/constants/mob/mob_constants.h"
 #include "game/constants/mob/mob_skill_constants.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
@@ -47,6 +48,11 @@ constexpr uint32_t kTargetInfoLevelShift = 8;
 constexpr int32_t kTargetMobTypeUnset = 0;
 constexpr int32_t kTargetMobTypeSelf = 1;
 constexpr int32_t kTargetMobTypeSummoner = 2;
+
+constexpr int32_t kAreaForceAtCasterTargetType = 0;
+constexpr std::string_view kMobSkillFieldScriptKey = "fieldScript";
+
+static_assert(kMobCallSkillSlotIndex >= constants::kMaxMobSkillSlots);
 
 struct SkillStat {
   MobSkillId skill;
@@ -350,6 +356,12 @@ struct MissingMobSkillLevel {
          (data.x > 0 || data.fix_dam_r > 0);
 }
 
+[[nodiscard]] bool NeedsFieldTeleportPoints(const int32_t skill,
+                                            const wz::MobSkillLevelData& data) {
+  return GetMobSkillFamily(skill) == MobSkillFamily::kTeleport && data.x > 0 &&
+         IsMobTeleportFieldPointType(static_cast<uint32_t>(data.x));
+}
+
 [[nodiscard]] bool NeedsUserTarget(const MobSkillFamily family) {
   return family == MobSkillFamily::kUserDisease ||
          family == MobSkillFamily::kDispel ||
@@ -569,6 +581,10 @@ struct Candidate {
   if (family == MobSkillFamily::kScreenDamage && once_spent) {
     return false;
   }
+  if (NeedsFieldTeleportPoints(entry.skill, data) &&
+      !pick.field_has_teleport_points) {
+    return false;
+  }
   if (family == MobSkillFamily::kMobConsume &&
       ((data.limit > 0 &&
         std::cmp_greater_equal(state.uses(index), data.limit)) ||
@@ -624,6 +640,9 @@ MobSkillFamily GetMobSkillFamily(const int32_t skill) {
   if (skill == MobSkillIdValue(MobSkillId::kDamage)) {
     return MobSkillFamily::kScreenDamage;
   }
+  if (skill == MobSkillIdValue(MobSkillId::kAreaForce)) {
+    return MobSkillFamily::kAreaForce;
+  }
   return MobSkillFamily::kUnsupported;
 }
 
@@ -653,6 +672,8 @@ std::string_view MobSkillFamilyName(const MobSkillFamily family) {
       return "mob consume";
     case MobSkillFamily::kScreenDamage:
       return "screen damage";
+    case MobSkillFamily::kAreaForce:
+      return "area force";
     case MobSkillFamily::kUnsupported:
       break;
   }
@@ -725,6 +746,9 @@ bool IsMobSkillLevelUsable(const int32_t skill,
   if (family == MobSkillFamily::kScreenDamage) {
     return IsScreenDamageLevelUsable(data);
   }
+  if (family == MobSkillFamily::kAreaForce) {
+    return IsMobAreaForceLevelUsable(data);
+  }
   return skill != MobSkillIdValue(MobSkillId::kInvincible) ||
          data.target_mob_type == kTargetMobTypeUnset ||
          data.target_mob_type == kTargetMobTypeSelf ||
@@ -752,8 +776,22 @@ size_t GetMobConsumeLimit(const wz::MobSkillLevelData& data) {
   return std::min(static_cast<size_t>(limit), kMaxMobConsumeTargets);
 }
 
-const wz::MobSkillLevelData* GetCommandableLevel(
-    const wz::MobSkillInfo& entry) {
+bool IsMobCallSkillApplicable(const int32_t skill, const int32_t level) {
+  if (skill <= 0 || skill > kMaxWireMobSkillValue || level <= 0 ||
+      level > kMaxWireMobSkillValue) {
+    return false;
+  }
+  const wz::MobSkillLevelData* data =
+      wz::SkillInfo::Get().GetMobSkillLevelData(skill, level);
+  return data != nullptr && IsMobSkillLevelUsable(skill, *data);
+}
+
+bool IsFieldScriptMobSkillLevel(const wz::MobSkillLevelData& data) {
+  return data.property[kMobSkillFieldScriptKey].GetInt(0) != 0;
+}
+
+const wz::MobSkillLevelData* GetCommandableLevel(const wz::MobSkillInfo& entry,
+                                                 const bool scripted) {
   if (entry.skill <= 0 || entry.skill > kMaxWireMobSkillValue ||
       entry.level <= 0 || entry.level > kMaxWireMobSkillValue) {
     return nullptr;
@@ -764,10 +802,28 @@ const wz::MobSkillLevelData* GetCommandableLevel(
   }
   const wz::MobSkillLevelData* data =
       wz::SkillInfo::Get().GetMobSkillLevelData(entry.skill, entry.level);
-  if (data == nullptr || !IsMobSkillLevelUsable(entry.skill, *data)) {
+  if (data == nullptr || !IsMobSkillLevelUsable(entry.skill, *data) ||
+      (!scripted && IsFieldScriptMobSkillLevel(*data))) {
     return nullptr;
   }
   return data;
+}
+
+bool IsMobAreaForceLevelUsable(const wz::MobSkillLevelData& data) {
+  return data.time > 0 && data.force != 0 &&
+         data.target_type == kAreaForceAtCasterTargetType;
+}
+
+uint32_t MakeMobAreaForce(const wz::MobSkillLevelData& data,
+                          const int32_t target_x) {
+  const auto power = static_cast<int16_t>(
+      std::clamp<int32_t>(data.force, std::numeric_limits<int16_t>::min(),
+                          std::numeric_limits<int16_t>::max()));
+  const auto target = static_cast<int16_t>(
+      std::clamp<int32_t>(target_x, std::numeric_limits<int16_t>::min(),
+                          std::numeric_limits<int16_t>::max()));
+  return (uint32_t{static_cast<uint16_t>(power)} << 16U) |
+         uint32_t{static_cast<uint16_t>(target)};
 }
 
 std::optional<stat::CharacterTemporaryStat> GetMobDiseaseStat(
@@ -982,18 +1038,28 @@ size_t SelectMobSkillUsers(const std::span<const MobSkillTargetUser> users,
 }
 
 std::optional<MobSkillSlot> MakeMobSkillSlot(
-    const wz::MobTemplate& mob_template, const size_t index) {
+    const wz::MobTemplate& mob_template, const size_t index,
+    const bool scripted) {
   const std::span<const wz::MobSkillInfo> skills = mob_template.skills();
   if (index >= skills.size() || index >= constants::kMaxMobSkillSlots) {
     return std::nullopt;
   }
   const wz::MobSkillInfo& entry = skills[index];
-  if (GetCommandableLevel(entry) == nullptr) {
+  if (GetCommandableLevel(entry, scripted) == nullptr) {
     return std::nullopt;
   }
   return MobSkillSlot{.index = static_cast<uint8_t>(index),
                       .skill = static_cast<uint8_t>(entry.skill),
                       .level = static_cast<uint8_t>(entry.level)};
+}
+
+MobSkillSlot MakeMobCallSkillSlot(const int32_t skill, const int32_t level) {
+  return MobSkillSlot{
+      .index = kMobCallSkillSlotIndex,
+      .skill =
+          static_cast<uint8_t>(std::clamp(skill, 0, kMaxWireMobSkillValue)),
+      .level =
+          static_cast<uint8_t>(std::clamp(level, 0, kMaxWireMobSkillValue))};
 }
 
 std::string_view MobSkillCastRefusalName(const MobSkillCastRefusal refusal) {
@@ -1140,7 +1206,8 @@ std::optional<MobSkillCommand> WzPickNextSkill(
       continue;
     }
     const wz::MobSkillInfo& entry = skills[index];
-    const wz::MobSkillLevelData* data = GetCommandableLevel(entry);
+    const wz::MobSkillLevelData* data =
+        GetCommandableLevel(entry, pick.scripted);
     if (data == nullptr ||
         !PassesWzGates(mob, context, pick, index, entry, *data)) {
       continue;
@@ -1163,11 +1230,14 @@ std::optional<MobSkillCommand> WzPickNextSkill(
                             : static_cast<size_t>(rng->NextInt(
                                   0, static_cast<int32_t>(best_count) - 1));
   const std::optional<MobSkillSlot> slot =
-      MakeMobSkillSlot(mob.mob_template(), best[chosen].slot);
+      MakeMobSkillSlot(mob.mob_template(), best[chosen].slot, pick.scripted);
   if (!slot.has_value()) {
     return std::nullopt;
   }
-  return MobSkillCommand{.slot = *slot, .issued = pick.now, .forced = false};
+  return MobSkillCommand{.slot = *slot,
+                         .issued = pick.now,
+                         .forced = false,
+                         .scripted = pick.scripted};
 }
 
 bool IsMobSkillCastDisabled(const Mob& mob) {
@@ -1348,6 +1418,7 @@ MobSkillPlan PlanMobSkill(const Mob& caster, const MobSkillCast& cast,
     case MobSkillFamily::kAreaPoison:
     case MobSkillFamily::kMobConsume:
     case MobSkillFamily::kScreenDamage:
+    case MobSkillFamily::kAreaForce:
     case MobSkillFamily::kUnsupported:
       return plan;
   }
@@ -1406,6 +1477,11 @@ void LogMobSkillCoverage(const wz::MobInfo& mobs) {
   size_t commandable = 0;
   size_t missing_level = 0;
   size_t over_cap = 0;
+  size_t scripted_only = 0;
+  size_t call_skills = 0;
+  size_t call_skills_applied = 0;
+  std::array<MissingMobSkillLevel, kMissingLevelCoverageIds> refused_calls{};
+  size_t refused_call_kinds = 0;
   std::array<size_t, std::to_underlying(MobSkillFamily::kUnsupported) + 1>
       lost{};
   size_t attack_diseases = 0;
@@ -1416,6 +1492,29 @@ void LogMobSkillCoverage(const wz::MobInfo& mobs) {
   size_t missing_kinds = 0;
   for (const wz::MobTemplate& mob_template : mobs.mobs()) {
     for (const wz::MobAttackInfo& attack : mob_template.attacks()) {
+      for (const wz::MobAttackCallSkill& call : attack.call_skill_list()) {
+        ++call_skills;
+        if (IsMobCallSkillApplicable(call.skill, call.level)) {
+          ++call_skills_applied;
+          continue;
+        }
+        const std::span<MissingMobSkillLevel> seen =
+            std::span(refused_calls).first(refused_call_kinds);
+        const auto kind =
+            std::ranges::find_if(seen, [&](const MissingMobSkillLevel& pair) {
+              return std::cmp_equal(pair.skill, call.skill) &&
+                     std::cmp_equal(pair.level, call.level);
+            });
+        if (kind != seen.end()) {
+          ++kind->templates;
+        } else if (refused_call_kinds < refused_calls.size()) {
+          refused_calls[refused_call_kinds++] = {
+              .skill = call.skill,
+              .level = call.level,
+              .first_template = mob_template.template_id(),
+              .templates = 1};
+        }
+      }
       if (attack.disease <= 0) {
         continue;
       }
@@ -1455,6 +1554,11 @@ void LogMobSkillCoverage(const wz::MobInfo& mobs) {
         ++commandable;
         continue;
       }
+      if (index < constants::kMaxMobSkillSlots &&
+          MakeMobSkillSlot(mob_template, index, true).has_value()) {
+        ++scripted_only;
+        continue;
+      }
       lost_one = true;
       if (wz::SkillInfo::Get().GetMobSkillLevelData(entry.skill, entry.level) ==
           nullptr) {
@@ -1483,14 +1587,15 @@ void LogMobSkillCoverage(const wz::MobInfo& mobs) {
     }
   }
   util::LogInfo(
-      "[MobSkill] Coverage: {} of {} Mob.wz skill entries can be commanded "
-      "({} templates with skills, {} lose at least one)",
-      commandable, entries, templates, losing);
+      "[MobSkill] Coverage: {} of {} Mob.wz skill entries can be commanded, "
+      "{} only by an encounter ({} templates with skills, {} lose at least "
+      "one)",
+      commandable, entries, scripted_only, templates, losing);
   util::LogInfo(
       "[MobSkill] Not commanded: mob stat {}, mob stat area {}, heal {}, "
       "counter {}, user disease {}, dispel {}, ban map {}, summon {}, "
       "teleport {}, area poison {}, mob consume {}, screen damage {}, "
-      "unsupported {}, missing level {}, past the cap {}",
+      "area force {}, unsupported {}, missing level {}, past the cap {}",
       lost[std::to_underlying(MobSkillFamily::kMobStat)],
       lost[std::to_underlying(MobSkillFamily::kMobStatArea)],
       lost[std::to_underlying(MobSkillFamily::kHeal)],
@@ -1503,6 +1608,7 @@ void LogMobSkillCoverage(const wz::MobInfo& mobs) {
       lost[std::to_underlying(MobSkillFamily::kAreaPoison)],
       lost[std::to_underlying(MobSkillFamily::kMobConsume)],
       lost[std::to_underlying(MobSkillFamily::kScreenDamage)],
+      lost[std::to_underlying(MobSkillFamily::kAreaForce)],
       lost[std::to_underlying(MobSkillFamily::kUnsupported)], missing_level,
       over_cap);
   for (const MissingMobSkillLevel& pair :
@@ -1510,6 +1616,15 @@ void LogMobSkillCoverage(const wz::MobInfo& mobs) {
     util::LogInfo(
         "[MobSkill] MobSkill.img lacks ({}, {}), named by {} templates "
         "(first {})",
+        pair.skill, pair.level, pair.templates, pair.first_template);
+  }
+  util::LogInfo("[MobSkill] Mob.wz attack callSkills: {} of {} applied",
+                call_skills_applied, call_skills);
+  for (const MissingMobSkillLevel& pair :
+       std::span(refused_calls).first(refused_call_kinds)) {
+    util::LogWarn(
+        "[MobSkill] attack callSkill ({}, {}) refused: the server cannot apply "
+        "it ({} templates, first {})",
         pair.skill, pair.level, pair.templates, pair.first_template);
   }
   std::string skipped_text;

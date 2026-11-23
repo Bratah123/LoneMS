@@ -419,6 +419,17 @@ OutPacket MobNextAttack(const uint32_t object_id, const int32_t attack_index) {
   return packet;
 }
 
+OutPacket MobSetAfterAttack(const uint32_t object_id,
+                            const int16_t attack_index,
+                            const uint32_t trigger_action, const uint8_t left) {
+  OutPacket packet(opcode::Server::kMobSetAfterAttack);
+  packet.Encode4(object_id);
+  packet.Encode2(static_cast<uint16_t>(attack_index));
+  packet.Encode4(trigger_action);
+  packet.Encode1(left);
+  return packet;
+}
+
 OutPacket MobForcedAction(const uint32_t object_id) {
   OutPacket packet(opcode::Server::kMobForcedAction);
   packet.Encode4(object_id);

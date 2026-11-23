@@ -494,7 +494,8 @@ class VonLeonEncounter final : public Encounter {
             room_, boss_mob_id_,
             mob::CommandSkillAction{.slot = slot.slot,
                                     .target_character = target,
-                                    .consume_template = consume_template})) {
+                                    .consume_template = consume_template,
+                                    .scripted = true})) {
       util::LogWarn("[Instance {}] von_leon: FSM cast {}/{} not queued",
                     context.instance_id(), slot.skill, slot.level);
       return false;

@@ -60,11 +60,23 @@ int32_t ServerControlPriority(const mob::Mob& mob, const user::User& user) {
                                     user.dead());
 }
 
+bool SendsMobAttackBlock(const mob::Mob& mob) {
+  return mob.blocked_attacks() != 0 && mob.mob_template().use_reaction() != 0;
+}
+
+void SendMobAttackBlockTo(const mob::Mob& mob, const user::User& user) {
+  if (SendsMobAttackBlock(mob)) {
+    user.socket().SendPacket(net::packets::mob_pool::MobAttackBlock(
+        mob.object_id(), mob.blocked_attacks()));
+  }
+}
+
 void SetController(mob::Mob& mob, const user::User* controller) {
   mob.SetController(controller == nullptr ? 0 : controller->character_id());
   if (controller != nullptr) {
     controller->socket().SendPacket(net::packets::mob_pool::MobChangeController(
         mob, mob::MobControllerLevel::kControl));
+    SendMobAttackBlockTo(mob, *controller);
   }
 }
 
@@ -476,11 +488,13 @@ ObjectId MobPool::Insert(mob::Mob mob, const mob::MobAppearType appear,
   }
   users.Broadcast(net::packets::mob_pool::MobEnterField(inserted, appear));
   if (!users.empty()) {
-    if (inserted.blocked_attacks() != 0) {
+    const user::User* controller = users.users().front();
+    if (SendsMobAttackBlock(inserted)) {
       users.Broadcast(net::packets::mob_pool::MobAttackBlock(
-          inserted.object_id(), inserted.blocked_attacks()));
+                          inserted.object_id(), inserted.blocked_attacks()),
+                      controller);
     }
-    SetController(inserted, users.users().front());
+    SetController(inserted, controller);
   }
   return id;
 }
@@ -597,10 +611,7 @@ void MobPool::SendEnterField(const user::User& user) const {
   for (const mob::Mob& mob : mobs_.objects()) {
     user.socket().SendPacket(
         net::packets::mob_pool::MobEnterField(mob, mob.enter_appear_type()));
-    if (mob.blocked_attacks() != 0) {
-      user.socket().SendPacket(net::packets::mob_pool::MobAttackBlock(
-          mob.object_id(), mob.blocked_attacks()));
-    }
+    SendMobAttackBlockTo(mob, user);
   }
 }
 
@@ -622,6 +633,7 @@ void MobPool::OnUserLeave(const user::User& user, const UserPool& users) {
       SetController(mob, next);
       NoteControllerChange(mob, user.character_id());
     }
+    mob.ForgetParkedAttackChain(user.character_id());
   }
 }
 
@@ -665,6 +677,7 @@ MobApplyControlResult MobPool::ApplyControl(const ObjectId object_id,
   mob->set_control_applied_at(now);
   requester.socket().SendPacket(net::packets::mob_pool::MobChangeController(
       *mob, mob::MobControllerLevel::kControlAggro));
+  SendMobAttackBlockTo(*mob, requester);
   NoteControllerChange(*mob, old_controller);
   return MobApplyControlResult::kChanged;
 }
@@ -690,6 +703,7 @@ bool MobPool::ForceController(const ObjectId object_id,
     mob->set_control_applied_at(now);
     controller.socket().SendPacket(net::packets::mob_pool::MobChangeController(
         *mob, mob::MobControllerLevel::kControlAggro));
+    SendMobAttackBlockTo(*mob, controller);
     NoteControllerChange(*mob, old_controller);
   }
   mob->PinController(pin_until);

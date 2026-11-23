@@ -11,6 +11,7 @@
 
 #include "game/combat/combat.h"
 #include "game/constants/mob/mob_skill_constants.h"
+#include "game/field/pool/falling_catcher_pool.h"
 #include "game/field/quick_move/quick_move.h"
 #include "game/mob/elite_mob/elite_stage.h"
 #include "net/opcodes.h"
@@ -101,6 +102,20 @@ OutPacket DebuffObjOff() {
   packet.Encode4(kDebuffObjOffIterations);
   packet.Encode4(kDebuffObjOffIgnoredKey);
   packet.Encode4(kDebuffObjOffIgnoredDataType);
+  return packet;
+}
+
+OutPacket FieldCreateFallingCatcher(
+    const std::string_view effect, const uint32_t key,
+    const std::span<const game::field::FallingCatcherPoint> points) {
+  OutPacket packet(opcode::Server::kFieldCreateFallingCatcher);
+  packet.EncodeStr(effect);
+  packet.Encode4(key);
+  packet.Encode4(static_cast<uint32_t>(points.size()));
+  for (const game::field::FallingCatcherPoint& point : points) {
+    packet.Encode4(static_cast<uint32_t>(point.x));
+    packet.Encode4(static_cast<uint32_t>(point.y));
+  }
   return packet;
 }
 
@@ -214,20 +229,6 @@ OutPacket FootHoldInfo(const std::span<const FootHoldGroup> groups) {
       packet.Encode4(static_cast<uint32_t>(sn));
     }
   }
-  return packet;
-}
-
-OutPacket FieldCreateFallingCatcher(const std::string_view effect,
-                                    const uint32_t argument, const int32_t x,
-                                    const int32_t y) {
-  // CField::OnCreateFallingCatcher 0x7ECA60 -> coordinate pair count
-  constexpr uint32_t kOneCatcherPoint = 1;
-  OutPacket packet(opcode::Server::kFieldCreateFallingCatcher);
-  packet.EncodeStr(effect);
-  packet.Encode4(argument);
-  packet.Encode4(kOneCatcherPoint);
-  packet.Encode4(static_cast<uint32_t>(x));
-  packet.Encode4(static_cast<uint32_t>(y));
   return packet;
 }
 
