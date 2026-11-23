@@ -9,7 +9,7 @@
 
 namespace lonems::game::constants {
 
-inline constexpr std::chrono::seconds kWaitQueueMatchTime{20};
+inline constexpr std::chrono::seconds kWaitQueueMatchTime{5};
 inline constexpr std::chrono::seconds kWaitQueueReadyTime{30};
 inline constexpr std::chrono::seconds kWaitQueueTickInterval{1};
 
