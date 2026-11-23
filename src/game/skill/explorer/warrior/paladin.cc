@@ -1,8 +1,10 @@
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <span>
 #include <tuple>
 
@@ -20,6 +22,7 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "net/packets/field/mob_pool_packet.h"
 #include "user/combat/user_combat.h"
 #include "user/combat/user_skills.h"
 #include "user/social/user_party.h"
@@ -36,6 +39,15 @@ namespace lonems::game::skill {
 namespace {
 
 using stat::CharacterTemporaryStat;
+
+// The resist seconds ShowTimeResist 0xAD46C0 prints, rounded up
+[[nodiscard]] uint16_t SmiteResistSeconds(
+    const field::FieldClock::duration remaining) {
+  const auto seconds =
+      std::chrono::ceil<std::chrono::seconds>(remaining).count();
+  return static_cast<uint16_t>(
+      std::clamp<int64_t>(seconds, 0, std::numeric_limits<uint16_t>::max()));
+}
 
 // Every ChargeBuff reader tests n above 0, then reads the learned Blast
 constexpr int32_t kChargeBuffActive = 1;
@@ -157,18 +169,27 @@ LONEMS_ATTACK_HANDLER(SkillId::kPaladinHeavenHammer) {
   }
 }
 
-// Every buff of each live target ends, then a non-boss is stunned for time
-LONEMS_ATTACK_HANDLER(SkillId::kPaladinSmiteShield) {
+void ApplySmite(const user::User& user, const combat::AttackResult& result,
+                const int32_t skill_id, const wz::SkillLevelData& skill) {
   field::Field* field = user.field();
   if (field == nullptr) {
     return;
   }
-  const field::FieldClock::time_point now = field::FieldClock::now();
-  const mob::MobTemporaryStatEntry stun{
-      .stat = mob::MobStatFlag::kStun,
+  constexpr int32_t kSmiteShield = SkillIdValue(SkillId::kPaladinSmiteShield);
+  const bool shield = skill_id == kSmiteShield;
+  const auto now = field::FieldClock::now();
+  const mob::MobTemporaryStatEntry bind{
+      .stat = shield ? mob::MobStatFlag::kStun : mob::MobStatFlag::kFreeze,
       .value = kSkillMobStatusActive,
-      .reason = request.skill_id,
+      .reason = skill_id,
       .expire = now + std::chrono::seconds(skill.time())};
+  int32_t resist_seconds = skill.x();
+  if (shield) {
+    const auto* lash = wz::SkillInfo::Get().GetSkill(
+        SkillIdValue(SkillId::kResHybrid4EntanglingLash));
+    resist_seconds =
+        lash != nullptr ? lash->GetLevelData(lash->max_level()).x() : 0;
+  }
   for (const combat::AttackTargetResult& target : result.target_list()) {
     if (user.field() != field) {
       return;
@@ -177,14 +198,38 @@ LONEMS_ATTACK_HANDLER(SkillId::kPaladinSmiteShield) {
     if (target.killed || target.damage <= 0 || mob == nullptr || mob->dead()) {
       continue;
     }
-    const bool boss = mob->mob_template().boss() != 0;
-    std::ignore =
-        field->ResetMobTemporaryStat(target.mob_id, GetMobBuffStats(*mob), now);
-    if (!boss) {
-      std::ignore =
-          field->SetMobTemporaryStat(target.mob_id, std::span(&stun, 1), now);
+    const bool boss = mob->IsBossMob();
+    const auto end = mob->GetTimeResistEnd(kSmiteShield);
+    const bool resisted = boss && end > now;
+    if (shield || !resisted) {
+      if (!shield && !RollSkillProp(*field, skill.prop())) {
+        continue;
+      }
+      std::ignore = field->ResetMobTemporaryStat(target.mob_id,
+                                                 GetMobBuffStats(*mob), now);
+    }
+    if (resisted) {
+      field->user_pool().Broadcast(net::packets::mob_pool::MobTimeResist(
+          target.mob_id, skill_id, SmiteResistSeconds(end - now),
+          user.character_id()));
+      continue;
+    }
+    if (!field->SetMobTemporaryStat(target.mob_id, std::span(&bind, 1), now) ||
+        !boss || resist_seconds <= 0) {
+      continue;
+    }
+    if (mob::Mob* bound = field->mob_pool().Find(target.mob_id)) {
+      const std::chrono::seconds resist(resist_seconds);
+      bound->SetTimeResist(kSmiteShield, now + resist);
+      field->user_pool().Broadcast(net::packets::mob_pool::MobTimeResist(
+          target.mob_id, skill_id, SmiteResistSeconds(resist),
+          user.character_id()));
     }
   }
+}
+
+LONEMS_ATTACK_HANDLER(SkillId::kPaladinSmiteShield) {
+  ApplySmite(user, result, request.skill_id, skill);
 }
 
 }  // namespace lonems::game::skill

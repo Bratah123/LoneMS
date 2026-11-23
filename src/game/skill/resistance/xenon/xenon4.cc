@@ -4,7 +4,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
-#include <limits>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -30,7 +29,6 @@
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
 #include "game/summoned/summoned_handler.h"
-#include "net/packets/field/mob_pool_packet.h"
 #include "user/combat/user_skills.h"
 #include "user/companion/user_summoned.h"
 #include "user/social/user_party.h"
@@ -50,11 +48,6 @@ using summoned::MoveAbility;
 constexpr int32_t kTemporalPod = SkillIdValue(SkillId::kResHybrid4TemporalPod);
 constexpr int32_t kHypogramSupport =
     SkillIdValue(SkillId::kResHybrid4HypogramFieldSupport);
-constexpr int32_t kEntanglingLash =
-    SkillIdValue(SkillId::kResHybrid4EntanglingLash);
-// is_smite_skill 0xC6B530 groups Smite Shield with the Lash for the field rule
-constexpr int32_t kLashSharedResistSkill =
-    SkillIdValue(SkillId::kPaladinSmiteShield);
 
 // The three Hypogram Fields, of which an owner keeps one at a time
 constexpr auto kHypogramFieldSkills = std::to_array<SkillId>({
@@ -114,15 +107,6 @@ void RemoveTemporalPods(const user::User& owner, field::Field& field) {
                              });
 }
 
-// The resist seconds ShowTimeResist 0xAD46C0 prints, rounded up
-[[nodiscard]] uint16_t LashResistSeconds(
-    const field::FieldClock::duration remaining) {
-  const auto seconds =
-      std::chrono::ceil<std::chrono::seconds>(remaining).count();
-  return static_cast<uint16_t>(
-      std::clamp<int64_t>(seconds, 0, std::numeric_limits<uint16_t>::max()));
-}
-
 // Removes the owner's live Hypograms before the new one is created
 summoned::SummonedCast CastHypogramField(user::User& user,
                                          const wz::SkillEntry& skill) {
@@ -178,52 +162,8 @@ LONEMS_ATTACK_HANDLER(SkillId::kResHybrid4OrbitalCataclysm) {
                 skill.prop(), false);
 }
 
-// CMob::ShowAffectedSkill 0xAD3561 draws its bind on bosses too
 LONEMS_ATTACK_HANDLER(SkillId::kResHybrid4EntanglingLash) {
-  field::Field* field = user.field();
-  if (field == nullptr) {
-    return;
-  }
-  const field::FieldClock::time_point now = field::FieldClock::now();
-  const mob::MobTemporaryStatEntry bind{
-      .stat = mob::MobStatFlag::kFreeze,
-      .value = kSkillMobStatusActive,
-      .reason = request.skill_id,
-      .expire = now + std::chrono::seconds(skill.time())};
-  // x 30 has no client reader, taken as the boss resist seconds
-  const std::chrono::seconds resist(skill.x());
-  ForEachLiveHitMob(
-      *field, result, HitDamage::kDamaged,
-      [&](const combat::AttackTargetResult& target, const mob::Mob& mob) {
-        const bool boss = mob.IsBossMob();
-        if (boss) {
-          const field::FieldClock::time_point end =
-              std::max(mob.GetTimeResistEnd(kLashSharedResistSkill),
-                       mob.GetTimeResistEnd(kEntanglingLash));
-          if (end > now) {
-            field->user_pool().Broadcast(net::packets::mob_pool::MobTimeResist(
-                target.mob_id, request.skill_id, LashResistSeconds(end - now),
-                user.character_id()));
-            return;
-          }
-        }
-        if (!RollSkillProp(*field, skill.prop())) {
-          return;
-        }
-        std::ignore = field->ResetMobTemporaryStat(target.mob_id,
-                                                   GetMobBuffStats(mob), now);
-        if (!field->SetMobTemporaryStat(target.mob_id, std::span(&bind, 1),
-                                        now)) {
-          return;
-        }
-        if (mob::Mob* bound = field->mob_pool().Find(target.mob_id);
-            boss && bound != nullptr && resist.count() > 0) {
-          bound->SetTimeResist(kEntanglingLash, now + resist);
-          field->user_pool().Broadcast(net::packets::mob_pool::MobTimeResist(
-              target.mob_id, request.skill_id, LashResistSeconds(resist),
-              user.character_id()));
-        }
-      });
+  ApplySmite(user, result, request.skill_id, skill);
 }
 
 // DoActiveSkill_TimeCapsule 0x153DB50 refuses a seated user and closed fields

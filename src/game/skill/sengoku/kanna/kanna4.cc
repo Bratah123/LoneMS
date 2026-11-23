@@ -169,11 +169,15 @@ LONEMS_SKILL_HANDLER(SkillId::kKanna4BlackheartedCurse) {
 }
 
 LONEMS_ATTACK_HANDLER(SkillId::kKanna4BindingTempest) {
-  StunHitMobs(user, result, request.skill_id, skill.prop(), skill.time());
+  SetHitMobStat(user, result, mob::MobStatFlag::kStun, kSkillMobStatusActive,
+                request.skill_id, std::chrono::seconds(skill.time()),
+                skill.prop(), true);
 }
 
 LONEMS_ATTACK_HANDLER(SkillId::kKanna4VeritablePandemonium) {
-  StunHitMobs(user, result, request.skill_id, skill.prop(), skill.time());
+  SetHitMobStat(user, result, mob::MobStatFlag::kStun, kSkillMobStatusActive,
+                request.skill_id, std::chrono::seconds(skill.time()),
+                skill.prop(), true);
 }
 
 // One barrier per user, time s plus 42120049's time

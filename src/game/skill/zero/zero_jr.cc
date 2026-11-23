@@ -7,6 +7,7 @@
 #include <span>
 #include <tuple>
 
+#include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
 #include "game/constants/skill/skill_constants.h"
 #include "game/field/field.h"
@@ -516,6 +517,12 @@ LONEMS_SKILL_HANDLER(SkillId::kZeroJrFocusedTime) {
       user, skill, level,
       request.affected_member_bits.value_or(kAllPartyMemberBits),
       PartyBuff{.shared = entries, .caster_only = {}}, nullptr, nullptr);
+}
+
+LONEMS_ATTACK_HANDLER(SkillId::kZeroJrShadowRain) {
+  SetHitMobStat(user, result, mob::MobStatFlag::kFreeze, kSkillMobStatusActive,
+                request.skill_id, std::chrono::seconds(skill.time()),
+                kSkillPropAlways, true);
 }
 
 // CUser::IsSacrosanctity 0x1410410 takes NotDamaged r 100001274

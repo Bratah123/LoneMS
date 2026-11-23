@@ -567,7 +567,9 @@ void OnJaguarAttack(user::User& user, const summoned::Summoned& summoned,
         .reason = request.skill_id,
         .expire = field::FieldClock::now() +
                   std::chrono::seconds(std::max(data.time(), 0))};
-    SetHitMobStatus(user, result, std::span(&stun, 1), data.sub_prop(), false);
+    SetHitMobStatus(
+        user, result, std::span(&stun, 1), data.sub_prop(),
+        request.skill_id == SkillIdValue(SkillId::kWildHunter4JaguarSoul));
   }
   StackAnotherBite(user, summoned, result, data.prop());
 }

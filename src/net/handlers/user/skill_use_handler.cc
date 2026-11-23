@@ -38,7 +38,6 @@ constexpr size_t kSkillUseTrailerBytes = 3;
 // SendSkillUseRequest 0x153FCF0 also writes the point for these
 constexpr auto kAntiRepeatPointSkills = std::to_array<SkillId>({
     SkillId::kFlameWizard4BurningConduit,
-    SkillId::kHidden3SpiritTrap,
     SkillId::kWildHunter3HuntingAssistantUnit,
     SkillId::kWildHunter4DrillSalvo,
     SkillId::kUnknownCommonSkill1408,
@@ -330,6 +329,15 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
       RefuseSkillUse(server, client, skill_id, "malformed called mob tail");
       return;
     }
+  } else if (skill_id ==
+             game::skill::SkillIdValue(SkillId::kHidden3SpiritTrap)) {
+    const auto x = static_cast<int16_t>(packet.Decode2());
+    const auto y = static_cast<int16_t>(packet.Decode2());
+    if (packet.failed() || packet.remaining() != kSkillUseTrailerBytes) {
+      RefuseSkillUse(server, client, skill_id, "malformed Spirit Trap point");
+      return;
+    }
+    point = game::field::FieldPoint{.x = x, .y = y};
   } else if (game::skill::HasSkillUsePoint(skill_id)) {
     point = DecodeSkillUsePoint(packet);
     if (!point) {

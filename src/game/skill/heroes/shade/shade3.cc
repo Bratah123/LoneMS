@@ -10,7 +10,9 @@
 
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
+#include "game/constants/skill/skill_constants.h"
 #include "game/field/field.h"
+#include "game/field/field_data.h"
 #include "game/field/pool/affected_area_pool.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
@@ -22,6 +24,7 @@
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
+#include "game/skill/town_portal.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "user/combat/user_skills.h"
@@ -50,6 +53,21 @@ constexpr std::chrono::milliseconds kRedemptionSlack{1000};
 // Spirit Trap's rect is symmetric, so the facing never moves it
 constexpr bool kSpiritTrapLeft = false;
 
+[[nodiscard]] std::optional<field::FieldPoint> FindSpiritTrapFloor(
+    const user::User& user, const SkillUseRequest& request) {
+  const field::Field* field = user.field();
+  if (field == nullptr || !request.point ||
+      !IsCastPointNearUser(user, *request.point, constants::kCastPointSlack)) {
+    return std::nullopt;
+  }
+  const auto floor = field::GetFootholdUnderneath(
+      field->field_template(), request.point->x, request.point->y);
+  if (!floor || !field->IsFootholdActive(floor->foothold)) {
+    return std::nullopt;
+  }
+  return field::FieldPoint{.x = request.point->x, .y = floor->y};
+}
+
 }  // namespace
 
 LONEMS_ATTACK_HANDLER(SkillId::kHidden3ShockwavePunch) {
@@ -68,10 +86,17 @@ LONEMS_ATTACK_GATE(SkillId::kHidden3ShockwavePunch3rdHit) {
   return TakeShadeChain(user, request.skill_id, now);
 }
 
-// One trap per caster, at the caster: the anti-repeat point is not kept
+LONEMS_SKILL_USE_GATE(SkillId::kHidden3SpiritTrap) {
+  if (!FindSpiritTrapFloor(user, request)) {
+    return std::string_view("Spirit Trap requires a foothold under the caster");
+  }
+  return std::nullopt;
+}
+
 LONEMS_SKILL_HANDLER(SkillId::kHidden3SpiritTrap) {
   field::Field* field = user.field();
-  if (field == nullptr) {
+  const auto floor = FindSpiritTrapFloor(user, request);
+  if (!floor) {
     return;
   }
   field::AffectedAreaPool& pool = field->affected_area_pool();
@@ -79,13 +104,14 @@ LONEMS_SKILL_HANDLER(SkillId::kHidden3SpiritTrap) {
              pool.FindOldestOwned(user.character_id(), skill.skill_id())) {
     pool.Remove(*earlier, false, field->user_pool());
   }
+  // MakeLayer_Fog_OneTile 0x4BE3B0 anchors the tile at the rect's bottom
+  const field::FieldPoint origin{
+      .x = floor->x, .y = floor->y - skill.GetLevelData(level).rb_y()};
   std::ignore = pool.CreateSkillArea(
-      user.character_id(), skill, level,
-      {.x = user.position().x, .y = user.position().y}, kSpiritTrapLeft,
-      std::nullopt, field::AffectedAreaClock::now(), field->user_pool());
+      user.character_id(), skill, level, origin, kSpiritTrapLeft, std::nullopt,
+      field::AffectedAreaClock::now(), field->user_pool());
 }
 
-// Every unfrozen non-boss mob inside freezes until the trap ends
 LONEMS_AFFECTED_AREA_TICK(SkillId::kHidden3SpiritTrap) {
   if (field.user_pool().Find(area.owner_id) == nullptr) {
     field.affected_area_pool().Remove(area.id, false, field.user_pool());
@@ -101,9 +127,9 @@ LONEMS_AFFECTED_AREA_TICK(SkillId::kHidden3SpiritTrap) {
     if (count == inside.size()) {
       break;
     }
-    if (mob.dead() || mob.IsBossMob() ||
+    if (mob.dead() ||
         mob.GetTemporaryStat(mob::MobStatFlag::kFreeze) != nullptr ||
-        !area.rect.Contains(field::FieldPoint{.x = mob.x(), .y = mob.y()})) {
+        !area.rect.ContainsMob(mob)) {
       continue;
     }
     inside[count++] = mob.object_id();

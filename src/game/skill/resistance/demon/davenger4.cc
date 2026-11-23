@@ -225,11 +225,10 @@ LONEMS_ATTACK_HANDLER(SkillId::kDAvenger4NetherSlice) {
   SetHitMobStatus(user, result, weakened, kSkillPropAlways, true);
 }
 
-// Its text: binds on prop for time s. Not used on bosses
 LONEMS_ATTACK_HANDLER(SkillId::kDAvenger4BloodPrison) {
   SetHitMobStat(user, result, mob::MobStatFlag::kFreeze, kSkillMobStatusActive,
                 request.skill_id, std::chrono::seconds(skill.time()),
-                skill.prop(), false);
+                skill.prop(), true);
 }
 
 LONEMS_SKILL_BUFF(SkillId::kDAvenger4OverwhelmingPower,

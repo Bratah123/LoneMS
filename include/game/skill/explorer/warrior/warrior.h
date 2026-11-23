@@ -14,6 +14,7 @@ struct BurnedInfo;
 }  // namespace lonems::game::mob
 
 namespace lonems::game::combat {
+struct AttackResult;
 struct AttackTargetResult;
 }  // namespace lonems::game::combat
 
@@ -32,6 +33,9 @@ inline constexpr size_t kSelfRecoveryReadyValue = 0;
 
 // The buffs Magic Crash and Smite Shield end on a mob
 [[nodiscard]] mob::MobStatFlags GetMobBuffStats(const mob::Mob& mob);
+
+void ApplySmite(const user::User& user, const combat::AttackResult& result,
+                int32_t skill_id, const wz::SkillLevelData& skill);
 
 // dot percent of the target's mean line every dotInterval seconds
 [[nodiscard]] mob::BurnedInfo MakeDotBurn(
