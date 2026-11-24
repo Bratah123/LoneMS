@@ -40,6 +40,7 @@
 #include "game/quest/quest_demand.h"
 #include "util/find.h"
 #include "util/log.h"
+#include "util/time.h"
 #include "util/numeric.h"
 #include "util/toml_reader.h"
 #include "wz/item_info.h"
@@ -238,10 +239,8 @@ void LoadLevelAndTime(FileLoader& loader, const toml::table& row,
   if (item.sell_end != 0 && item.sell_end <= item.sell_start) {
     loader.Error(row.source(), "sell_end", "is not after sell_start");
   }
-  if (loader.Int<int32_t>(row, "item_period", 0, kInt32Max).value_or(0) != 0) {
-    loader.Error(*row.get("item_period"), "item_period",
-                 "item periods are not supported: the unit is not traced");
-  }
+  item.item_period =
+      loader.Int<int32_t>(row, "item_period", 0, kInt32Max).value_or(0);
 }
 
 void LoadPotentialGrade(FileLoader& loader, const toml::table& row,
@@ -1017,6 +1016,16 @@ const character::BuyLimitData* FindBuyLimit(
   return nullptr;
 }
 
+namespace {
+
+int64_t BoughtItemExpiry(const ShopItem& item, const int64_t now) {
+  return item.item_period > 0
+             ? now + int64_t{item.item_period} * util::kMillisPerMinute
+             : 0;
+}
+
+}
+
 std::expected<ShopBuyPlan, ShopRefusal> PlanShopBuy(
     const character::CharacterData& character, const NpcShop& shop,
     const int32_t npc_template_id, const ShopBuyRequest& request,
@@ -1088,7 +1097,8 @@ std::expected<ShopBuyPlan, ShopRefusal> PlanShopBuy(
       return Refuse(ShopResultCode::kSellIncorrectRequest,
                     "the graded equip cannot be made");
     }
-    item::ItemSlot made = item::MakeItem(*source, item.item_id, 1, 0, 0);
+    item::ItemSlot made = item::MakeItem(*source, item.item_id, 1, 0,
+                                         BoughtItemExpiry(item, now));
     auto* equip = std::get_if<item::ItemSlotEquip>(&made);
     if (equip == nullptr) {
       return Refuse(ShopResultCode::kSellIncorrectRequest,
@@ -1098,7 +1108,7 @@ std::expected<ShopBuyPlan, ShopRefusal> PlanShopBuy(
         *equip, static_cast<item::PotentialGrade>(item.potential_grade), false);
     plan.placed_item = std::move(made);
   }
-  builder.Add(item.item_id, plan.bought, 0);
+  builder.Add(item.item_id, plan.bought, BoughtItemExpiry(item, now));
   auto change = builder.Finish(sns_available);
   if (!change) {
     const std::optional<ShopResultCode> code =

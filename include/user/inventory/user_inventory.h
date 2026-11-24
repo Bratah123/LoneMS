@@ -197,6 +197,10 @@ class UserInventory {
   // A new equip worn in place of its body part's item, which is destroyed
   [[nodiscard]] bool WearNewEquip(int32_t item_id);
   void SendItemEffect(std::span<const game::quest::QuestActItemDelta> items);
+  void ExpireGeneralItems(int64_t now_unix_millis);
+  void ScheduleGeneralItemExpiryCheck() {
+    next_general_item_expiry_check_ = 0;
+  }
 
   [[nodiscard]] game::inventory::ItemSnAllocator*& mutable_item_sn_allocator() {
     return item_sn_allocator_;
@@ -218,6 +222,7 @@ class UserInventory {
   std::chrono::steady_clock::time_point last_arrange_item_;
   std::chrono::steady_clock::time_point last_bag_request_;
   game::inventory::ItemSnAllocator* item_sn_allocator_ = nullptr;
+  int64_t next_general_item_expiry_check_ = 0;
   game::reward_box::RewardBox reward_box_;
   game::reward_box::RewardBoxGiver* reward_box_giver_ = nullptr;
 };

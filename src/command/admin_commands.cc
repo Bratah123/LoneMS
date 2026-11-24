@@ -896,6 +896,43 @@ LONEMS_COMMAND("item", kTester, "<item id> [count]",
   context.Reply("Gave {} x {}.", *count, *item_id);
 }
 
+LONEMS_COMMAND("timeditem", kTester, "<item id> <minutes> [count]",
+               "Gives you an item that expires after the given minutes.") {
+  constexpr int32_t kMaxTimedItemMinutes = 525'600;
+  const std::span<const std::string_view> args = context.args();
+  const bool arity = args.size() == 2 || args.size() == 3;
+  const std::optional<int32_t> item_id =
+      arity ? ParseNumber<int32_t>(args[0]) : std::nullopt;
+  const std::optional<int32_t> minutes =
+      arity ? ParseNumber<int32_t>(args[1]) : std::nullopt;
+  const std::optional<int32_t> count =
+      args.size() == 3 ? ParseNumber<int32_t>(args[2]) : std::optional(1);
+  if (!item_id || !minutes || *minutes <= 0 ||
+      *minutes > kMaxTimedItemMinutes || !count || *count <= 0) {
+    context.Reply("Usage: {}timeditem <item id> <1-{} minutes> [count]",
+                  kCommandPrefix, kMaxTimedItemMinutes);
+    return;
+  }
+  if (wz::ItemInfo::Get().GetItem(*item_id) == nullptr) {
+    context.Reply("Item {} does not exist.", *item_id);
+    return;
+  }
+  const user::ItemDelta delta{
+      .item_id = *item_id,
+      .count = *count,
+      .date_expire = util::NowUnixMillis() +
+                     (int64_t{*minutes} * util::kMillisPerMinute)};
+  const std::optional<game::inventory::InventoryError> error =
+      context.user().inventory().ExchangeItems(std::span(&delta, 1), 0, false);
+  if (error) {
+    context.Reply("Could not give item {}: {}.", *item_id,
+                  InventoryErrorReason(*error));
+    return;
+  }
+  context.Reply("Gave {} x {}, expiring in {} min.", *count, *item_id,
+                *minutes);
+}
+
 namespace {
 
 constexpr size_t kMaxFindResults = 25;

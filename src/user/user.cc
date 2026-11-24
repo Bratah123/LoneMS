@@ -161,6 +161,7 @@ void User::OnEnterField(game::field::Field& field, const uint32_t field_id,
   force_atom_->OnEnterField();
   companion_->OnEnterField();
   android_->OnEnterField();
+  inventory_->ScheduleGeneralItemExpiryCheck();
   // The new CUser has no glide
   remote_state_.evan_dragon_glide_riding = 0;
   // CUser::CUser 0x147D67E turns the soul effect on for every new CUser

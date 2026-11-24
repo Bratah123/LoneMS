@@ -18,6 +18,7 @@
 #include "game/character/character_data.h"
 #include "game/character/cosmetic/cosmetic.h"
 #include "game/character/level.h"
+#include "game/constants/character/story_quest_constants.h"
 #include "game/constants/job/a_burster_constants.h"
 #include "game/constants/job/beast_tamer_constants.h"
 #include "game/constants/job/demon_constants.h"
@@ -556,13 +557,23 @@ void StartAngelicBuster(CharacterData& data) {
   }
 }
 
-// Every story gate counts as passed, as the story is skipped
-void MarkZeroStoryDone(CharacterData& data, const int64_t now_unix_millis) {
-  for (const constants::QuestIdRange range : constants::kZeroStoryQuests) {
+void CompleteStoryQuests(CharacterData& data,
+                         const std::span<const constants::QuestIdRange> ranges,
+                         const int64_t now_unix_millis) {
+  for (const constants::QuestIdRange range : ranges) {
     for (uint32_t quest = range.first; quest <= range.last; ++quest) {
       data.SetQuestComplete(static_cast<uint16_t>(quest), now_unix_millis);
     }
   }
+}
+
+void UnlockBossStories(CharacterData& data, const int64_t now_unix_millis) {
+  CompleteStoryQuests(data, constants::kRootAbyssStoryQuests, now_unix_millis);
+  CompleteStoryQuests(data, constants::kGolluxStoryQuests, now_unix_millis);
+}
+
+void MarkZeroStoryDone(CharacterData& data, const int64_t now_unix_millis) {
+  CompleteStoryQuests(data, constants::kZeroStoryQuests, now_unix_millis);
   for (const std::string_view key : constants::kZeroHiddenMapKeys) {
     static_cast<void>(data.SetQuestEx(constants::kZeroHiddenMapQuestEx, key,
                                       constants::kZeroHiddenMapOpen));
@@ -908,6 +919,7 @@ CharacterData MakeNewCharacter(const NewCharacterPlan& plan,
   row.pvp_mode_level = constants::kPvpModeLevel;
   CharacterData data = CharacterData::FromRows(row, {}, {}, {}, {}, 0);
   data.mutable_ex().friend_max = constants::kDefaultFriendMax;
+  UnlockBossStories(data, now_unix_millis);
   if (job::IsKannaJob(plan.job)) {
     data.SetQuestComplete(constants::kKannaMarkerQuest, now_unix_millis);
   }

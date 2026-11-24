@@ -37,6 +37,7 @@
 #include "game/field/the_seed/the_seed.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
+#include "game/item/item.h"
 #include "game/item/item_slot.h"
 #include "game/item/item_use.h"
 #include "game/item/random_equip.h"
@@ -123,9 +124,11 @@ int32_t CountItem(const CharacterData& character, const int32_t item_id) {
   if (!type) {
     return 0;
   }
+  const int64_t now = util::NowUnixMillis();
   int32_t count = 0;
   character.inventory(*type).ForEachItem([&](const InventoryItem& slot) {
-    if (slot.position <= 0 || game::item::Base(slot.item).item_id != item_id) {
+    if (slot.position <= 0 || game::item::Base(slot.item).item_id != item_id ||
+        game::item::IsExpiredGeneralItem(slot.item, now)) {
       return;
     }
     const auto* bundle = std::get_if<game::item::ItemSlotBundle>(&slot.item);

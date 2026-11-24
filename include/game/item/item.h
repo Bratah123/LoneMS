@@ -105,6 +105,9 @@ void ApplyEquipTemplate(const wz::ItemTemplate& source,
 [[nodiscard]] bool CanMergeBundle(const ItemSlotBundle& bundle, int32_t item_id,
                                   int64_t date_expire);
 
+[[nodiscard]] bool IsExpiredGeneralItem(const ItemSlot& item,
+                                        int64_t now_unix_millis);
+
 // is_portable_chair_item 0x6DA830: item id / 10000 of an install chair
 inline constexpr int32_t kPortableChairCategory = 301;
 // get_cashslot_item_type 0x55A1D0 case 520: id / 1000 5204 is type 115

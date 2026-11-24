@@ -2,6 +2,7 @@
 #define LONEMS_NET_PACKETS_WVS_CONTEXT_MESSAGE_PACKET_H_
 
 #include <cstdint>
+#include <span>
 #include <string_view>
 #include <utility>
 
@@ -103,6 +104,7 @@ struct IncExpMessage {
 [[nodiscard]] OutPacket GiveBuff(int32_t item_id);
 // CWvsContext::OnAndroidMachineHeartAlsetMessage 0x16F3580, StringPool 8387
 [[nodiscard]] OutPacket AndroidMachineHeartAlert();
+[[nodiscard]] OutPacket GeneralItemExpire(std::span<const int32_t> item_ids);
 // CWvsContext::OnIncNonCombatStatEXPMessage 0x16F38B0, the nonzero traits
 [[nodiscard]] OutPacket IncNonCombatStatExp(
     const game::character::NonCombatStatExp& exp);
