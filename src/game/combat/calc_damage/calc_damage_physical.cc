@@ -474,12 +474,12 @@ constexpr std::array<Job, 3> kIgnoreResistJobs = {Job::kPage, Job::kKnight,
   const int32_t spirit_guard =
       Temporary(user, CharacterTemporaryStat::kSetBaseDamageByBuff);
   damage = std::max(damage, static_cast<double>(spirit_guard));
-  if (weapon_type == static_cast<int32_t>(item::WeaponType::kWand) ||
-      weapon_type == static_cast<int32_t>(item::WeaponType::kStaff)) {
+  if (weapon_type == std::to_underlying(item::WeaponType::kWand) ||
+      weapon_type == std::to_underlying(item::WeaponType::kStaff)) {
     damage = damage * kMagicWeaponPhysicalShare;
   }
-  if ((weapon_type == static_cast<int32_t>(item::WeaponType::kBow) ||
-       weapon_type == static_cast<int32_t>(item::WeaponType::kCrossbow)) &&
+  if ((weapon_type == std::to_underlying(item::WeaponType::kBow) ||
+       weapon_type == std::to_underlying(item::WeaponType::kCrossbow)) &&
       !IsShootAction(attack.action) && !IsExceptBowPenaltySkill(skill_id) &&
       !user.mechanic_vehicle && !IsInflationSkill(skill_id)) {
     damage = damage * kBowMeleeShare;

@@ -355,13 +355,6 @@ void RegisterPartyQuestRules(std::string_view event,
 [[nodiscard]] std::unique_ptr<PartyQuestRules> CreatePartyQuestRules(
     std::string_view event);
 
-// QuestEx 7907 point, the Party Points Pub's shop takes
-[[nodiscard]] int32_t PartyQuestPoints(const character::CharacterData& data);
-// Clamped to the client's int range, for !pq points
-void SetPartyQuestPoints(user::User& user, int64_t points);
-// Adds to the balance and shows the gain in the chat log
-void GainPartyQuestPoints(user::User& user, int32_t points);
-
 // Server-only. Its FieldInstance runs it before the owner's hook
 class PartyQuestRun {
  public:

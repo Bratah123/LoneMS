@@ -1,12 +1,8 @@
 #include <chrono>
 #include <cstdint>
-#include <span>
 
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
-#include "game/field/field.h"
-#include "game/mob/mob.h"
-#include "game/mob/mob_stat_flag.h"
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/explorer/magician/cleric.h"
 #include "game/skill/skill_handler.h"
@@ -23,40 +19,56 @@ namespace {
 // Ether Pulse's CP 105 follows its CP 229 by about 480 ms
 constexpr std::chrono::milliseconds kEtherPulseAttackWindow{1000};
 
-// Its text: a prop % stun for time s on what the teleport passes through
-void StunEtherPulseTargets(const user::User& user,
+void StunEtherPulseTargets(user::User& user,
+                           const combat::AttackRequest& request,
+                           const wz::SkillLevelData&,
                            const combat::AttackResult& result) {
-  const stat::LearnedSkill pulse =
-      user.skills().GetLearnedSkill(SkillIdValue(SkillId::kKannaEtherPulse));
+  const int32_t source =
+      request.skill_id == SkillIdValue(SkillId::kUnknownKannaSkill1007)
+          ? SkillIdValue(SkillId::kKannaEtherPulse)
+          : request.skill_id;
+  const stat::LearnedSkill pulse = user.skills().GetLearnedSkill(source);
   if (!pulse.learned() || user.dead()) {
     return;
   }
   const wz::SkillLevelData data = pulse.data();
-  StunHitMobs(user, result, SkillIdValue(SkillId::kKannaEtherPulse),
-              data.prop(), data.time());
+  StunHitMobs(user, result, source, data.prop(), data.time());
 }
 
-}  // namespace
-
-// TryRegisterTeleport 0x14D3C41: the cast pays, the move rides the next CP 100
-LONEMS_SKILL_HANDLER(SkillId::kKannaEtherPulse) {
+// CUserLocal::TryRegisterTeleport 0x14D3C41
+void CastEtherPulse(user::User& user, const wz::SkillEntry& skill, int32_t,
+                    const SkillUseRequest&) {
   GrantAttackPermit(user, skill.skill_id(), std::chrono::steady_clock::now());
 }
 
-// 0x14D43C9 with no direction key: a random foothold and no attack after
-LONEMS_SKILL_HANDLER(SkillId::kUnknownKannaSkill1007) {}
-
-// TryDoingMeleeAttack 0x14E223A hits along the teleport the CP 229 paid for
-LONEMS_ATTACK_GATE(SkillId::kKannaEtherPulse) {
+// CUserLocal::TryDoingMeleeAttack 0x14E223A
+combat::AttackGate CheckEtherPulseAttack(
+    user::User& user, const combat::AttackRequest& request,
+    const wz::SkillLevelData&,
+    const std::chrono::steady_clock::time_point now) {
+  if (request.type != combat::AttackType::kMelee ||
+      request.skill_id == SkillIdValue(SkillId::kCommon2SoulBomb)) {
+    return {.result = combat::AttackGateResult::kRefuse,
+            .reason = "only directional Ether Pulse produces a melee attack"};
+  }
   return TakeAttackPermit(user, request.skill_id, now, kEtherPulseAttackWindow);
 }
 
-LONEMS_ATTACK_HANDLER(SkillId::kKannaEtherPulse) {
-  StunEtherPulseTargets(user, result);
-}
+[[maybe_unused]] const bool kEtherPulseRegistered = [] {
+  for (const SkillId pulse :
+       {SkillId::kKannaEtherPulse, SkillId::kCommon2EtherPulse}) {
+    const int32_t id = SkillIdValue(pulse);
+    RegisterSkillHandler(id, &CastEtherPulse);
+    combat::RegisterAttackGate(id, &CheckEtherPulseAttack);
+    combat::RegisterAttackHandler(id, &StunEtherPulseTargets);
+  }
+  combat::RegisterAttackGate(SkillIdValue(SkillId::kCommon2SoulBomb),
+                             &CheckEtherPulseAttack);
+  combat::RegisterAttackHandler(SkillIdValue(SkillId::kUnknownKannaSkill1007),
+                                &StunEtherPulseTargets);
+  return true;
+}();
 
-LONEMS_ATTACK_HANDLER(SkillId::kUnknownKannaSkill1007) {
-  StunEtherPulseTargets(user, result);
-}
+}  // namespace
 
 }  // namespace lonems::game::skill

@@ -61,6 +61,8 @@ class UserFamiliars {
   // Always answered by LP 42. CP 240 and CP 527 refuse with no reply
   void OnFamiliarRegisterRequest(int16_t position, int32_t item_id,
                                  std::chrono::steady_clock::time_point now);
+  void OpenBoosterPack(int16_t position);
+  void RevealBoosterPack();
   void OnFamiliarSummonRequest(
       const game::familiar::FamiliarSummonRequest& request,
       std::chrono::steady_clock::time_point now);
@@ -95,6 +97,7 @@ class UserFamiliars {
 
  private:
   User& user_;
+  bool booster_pack_open_ = false;
 
   void RestoreCarriedFamiliar(std::chrono::steady_clock::time_point now);
   std::optional<game::familiar::Familiar> familiar_;

@@ -195,6 +195,7 @@ struct Item {
   int64_t equipped_at = 0;
   int32_t prev_bonus_exp_rate = -1;
   uint8_t ruc = 0;
+  uint8_t donor_slots = 0;
   uint8_t cuc = 0;
   int16_t str = 0;
   int16_t dex = 0;
@@ -286,7 +287,7 @@ struct Item {
                  repleteness, date_dead, pet_attribute, pet_skill, remain_life,
                  active_state, auto_buff_skill, pet_hue, giant_rate,
                  pet_exception_list, android_skin, android_hair, android_face,
-                 android_name)
+                 android_name, donor_slots)
 };
 
 struct SkillRecord {
@@ -345,6 +346,11 @@ struct TrunkRows {
   std::vector<Item> items;
 };
 
+struct CharacterRename {
+  FixedString<kCharacterNameLength> name;
+  CashCharge charge;
+};
+
 // SaveCharacter never writes character_card_deck, only CP 61 does
 struct CharacterRows {
   Character character;
@@ -364,6 +370,8 @@ struct CharacterRows {
   std::optional<TrunkRows> trunk;
   // The account's Maple Points earned since its last save
   std::vector<CashCharge> cash_charges;
+  std::vector<AccountService> account_services;
+  std::optional<CharacterRename> rename = std::nullopt;
 };
 
 struct CharacterLookRows {

@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -63,6 +64,10 @@
 #include "wz/field_info.h"
 #include "wz/mob_info.h"
 #include "wz/skill_info.h"
+
+namespace lonems::net::packets::wvs_context {
+class InventoryPickupBatch;
+}
 
 namespace lonems::game::field {
 
@@ -147,6 +152,7 @@ struct MobDamageRequest {
   // The attack's ATTACKINFO tDelay: the attacker's client shows the hit then
   std::chrono::milliseconds hit_delay{};
   bool reward = true;
+  int64_t clone_damage = 0;
 };
 
 // CMob::SetDamagedByMob 0xAE1410 and CMinion::DoAttackHostileMinion 0xA94860
@@ -184,6 +190,8 @@ struct PendingMobScript {
   uint32_t character_id = 0;
   int32_t template_id = 0;
 };
+
+inline constexpr size_t kMaxPendingPetVacuumUsers = 64;
 
 inline constexpr size_t kMaxPendingMobScreenDamages = 8;
 
@@ -413,7 +421,8 @@ class Field {
   std::optional<combat::AttackResult> OnUserAttack(
       user::User& user, const combat::AttackRequest& request,
       const wz::SkillLevelData& skill, const combat::AttackDraws& draws,
-      const combat::AttackReplayInput& input, FieldClock::time_point now);
+      const combat::AttackReplayInput& input, FieldClock::time_point now,
+      bool direct_attack = true);
   // The only way a mob loses HP: its behavior's gate, Mob::Damage, LP 776,
   // then its death or its damage hooks
   MobDamageOutcome DamageMob(ObjectId mob_id, const MobDamageRequest& request,
@@ -535,6 +544,8 @@ class Field {
   bool SetMobController(ObjectId mob_id, uint32_t character_id,
                         FieldClock::time_point pin_until,
                         FieldClock::time_point now);
+  int64_t HealMob(ObjectId mob_id, int64_t amount, int32_t skill, int32_t level,
+                  FieldClock::time_point now);
   [[nodiscard]] mob::MobTeleportBounds MobTeleportBoundsOfField() const;
   // Routes an escort mob over nodeInfo. Its node count, 0 when refused
   size_t StartEscort(ObjectId mob_id, const mob::EscortStart& start,
@@ -599,6 +610,7 @@ class Field {
       std::span<PendingReactorScript, kMaxPendingReactorScripts> out);
   size_t TakePendingMobScripts(
       std::span<PendingMobScript, kMaxPendingMobScripts> out);
+  auto TakePendingPetVacuumUsers() { return pending_pet_vacuum_.Take(); }
 
   // A kill: quest kill counts for the killers, then the mob's rewards
   void OnMobDead(const DeadMob& mob, std::span<const uint32_t> killers,
@@ -691,9 +703,12 @@ class Field {
   std::optional<int32_t> OnPetDropPickUp(
       user::User& user, const pet::PetDropPickUpRequest& request,
       FieldClock::time_point now);
+  void CollectPetVacuum(
+      user::User& user, FieldClock::time_point now,
+      const std::function<void(user::User&, int32_t)>& on_script);
   // CP 485
   void OnPetMove(user::User& user, uint32_t pet_index,
-                 std::span<const uint8_t> raw_path, const MovePath& path) const;
+                 std::span<const uint8_t> raw_path, const MovePath& path);
   // CP 669. Every answer unlocks the client. As OnPetDropPickUp returns
   std::optional<int32_t> OnDropPickUp(user::User& user,
                                       const DropPickUpRequest& request,
@@ -833,8 +848,9 @@ class Field {
   // The field's own clock, else a shown instance time limit
   [[nodiscard]] std::optional<FieldClock::time_point> ClockEnd() const;
   // Takes a checked drop for the user or a pet. A runOnPickup item comes back
-  std::optional<int32_t> CollectDrop(user::User& user, const Drop& drop,
-                                     std::optional<uint8_t> pet_slot);
+  std::optional<int32_t> CollectDrop(
+      user::User& user, const Drop& drop, std::optional<uint8_t> pet_slot,
+      net::packets::wvs_context::InventoryPickupBatch* pickup_batch = nullptr);
   // The mesos TakeMesoDrops may take, nearest the user first. How many
   size_t FindMesoDrops(const user::User& user, const AffectedAreaRect& rect,
                        FieldClock::time_point now,
@@ -1039,8 +1055,6 @@ class Field {
   [[nodiscard]] mob::MobSkillTargets FindMobSkillTargets(
       const mob::Mob& caster, const mob::MobSkillCast& cast,
       const wz::MobSkillLevelData& data) const;
-  int64_t HealMob(ObjectId mob_id, int64_t amount, int32_t skill, int32_t level,
-                  FieldClock::time_point now);
   void StartReviveWait(ObjectId revive_id, const wz::MobTemplate& dead,
                        FieldClock::time_point now);
   void ApplyDeathBuff(const wz::MobTemplate& dead, FieldClock::time_point now);
@@ -1133,6 +1147,7 @@ class Field {
       pending_reactor_scripts_;
   util::FixedVector<PendingMobScript, kMaxPendingMobScripts>
       pending_mob_scripts_;
+  util::FixedVector<uint32_t, kMaxPendingPetVacuumUsers> pending_pet_vacuum_;
   FieldClock::time_point empty_since_;
   user::User* mob_status_observer_ = nullptr;
   std::optional<FieldClock::time_point> clock_end_;

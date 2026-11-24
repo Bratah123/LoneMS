@@ -1,0 +1,2 @@
+--!strict
+-- Ice Ravine Backstreet (921120001), Map.wz onUserEnter shammos_Result (CField_EscortResult uses CP 393/LP 146)

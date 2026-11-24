@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <expected>
 #include <filesystem>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -244,6 +245,7 @@ struct NpcShop {
   int32_t shop_id = 0;
   std::string path;
   std::vector<int32_t> npcs;
+  int32_t speaker = 0;
   uint32_t select_npc_item_id = 0;
   // A coin shop: SetShopDlg flag 1 hides the sell button
   bool coin_shop = false;
@@ -259,6 +261,9 @@ struct NpcShop {
   [[nodiscard]] const ShopItem* FindRecharge(int32_t item_id) const;
   // The template id sent in the shop header, the buy limit key
   [[nodiscard]] int32_t default_npc() const {
+    if (speaker != 0) {
+      return speaker;
+    }
     return npcs.empty() ? shop_id : npcs.front();
   }
 };
@@ -272,10 +277,12 @@ class ShopInfo {
   [[nodiscard]] const NpcShop* GetShop(int32_t shop_id) const;
   [[nodiscard]] const NpcShop* GetShopByNpc(int32_t npc_template_id) const;
   [[nodiscard]] std::span<const NpcShop> shops() const { return shops_; }
+  [[nodiscard]] bool SellsItem(int32_t item_id) const;
 
  private:
   std::vector<NpcShop> shops_;
   std::vector<std::pair<int32_t, int32_t>> npc_index_;
+  std::vector<int32_t> sold_item_ids_;
 };
 
 using ShopLoadError = util::LoadError;
@@ -306,6 +313,11 @@ void LogShopCoverage(const ShopInfo& shops);
 
 // CShopDlg::SendBuyRequest 0xC5FC70 reads QuestEx(point quest, aPoint_0)
 inline constexpr std::string_view kPointQuestExKey = "point";
+// CShopDlg::DrawPoint 0xC5E660 reads the balance with atoi
+inline constexpr int64_t kMaxPointBalance = std::numeric_limits<int32_t>::max();
+
+[[nodiscard]] int32_t GetPointBalance(const character::CharacterData& character,
+                                      uint16_t point_quest);
 
 // GetDiscountPointByGuildSkill 0xC57000: pqPointR only for quest 7907
 [[nodiscard]] int64_t GetBuyUnitPoints(const ShopItem& item,

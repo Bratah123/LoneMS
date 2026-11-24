@@ -1,9 +1,16 @@
 #ifndef LONEMS_NET_PACKETS_WVS_CONTEXT_INVENTORY_PACKET_H_
 #define LONEMS_NET_PACKETS_WVS_CONTEXT_INVENTORY_PACKET_H_
 
+#include <cstdint>
+#include <optional>
+
 #include "game/character/character_data.h"
 #include "game/inventory/inventory_change.h"
 #include "net/packet.h"
+
+namespace lonems::net {
+class ClientSocket;
+}
 
 namespace lonems::net::packets::wvs_context {
 
@@ -11,6 +18,18 @@ namespace lonems::net::packets::wvs_context {
 [[nodiscard]] OutPacket InventoryOperation(
     const game::inventory::InventoryChange& change,
     const game::character::CharacterData& character, bool excl_request_sent);
+
+class InventoryPickupBatch {
+ public:
+  void Append(ClientSocket& socket,
+              const game::inventory::InventoryChange& change,
+              const game::character::CharacterData& character);
+  void Flush(ClientSocket& socket);
+
+ private:
+  std::optional<OutPacket> entries_;
+  uint8_t count_ = 0;
+};
 
 // CWvsContext::OnInventoryGrow 0x16DD6E0 resizes the tab and redraws CUIItem
 [[nodiscard]] OutPacket InventoryGrow(game::inventory::InventoryType tab,

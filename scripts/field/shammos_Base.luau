@@ -1,0 +1,2 @@
+--!strict
+-- Ice Ravine Entrance (921120000), Map.wz onUserEnter shammos_Base

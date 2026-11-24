@@ -50,6 +50,17 @@ class UserSave {
   }
   void FinishSave(uint64_t edit_seq, bool committed);
   [[nodiscard]] bool save_in_flight() const { return saves_in_flight_ != 0; }
+  [[nodiscard]] bool RequestRename(const db::CharacterRename& rename) {
+    if (rename_) {
+      return false;
+    }
+    rename_ = rename;
+    user_.MarkDirty();
+    return true;
+  }
+  [[nodiscard]] const std::optional<db::CharacterRename>& rename() const {
+    return rename_;
+  }
   [[nodiscard]] std::chrono::steady_clock::time_point last_snapshot_at() const {
     return last_snapshot_at_;
   }
@@ -64,6 +75,7 @@ class UserSave {
 
  private:
   User& user_;
+  std::optional<db::CharacterRename> rename_;
   uint32_t saves_in_flight_ = 0;
   std::chrono::steady_clock::time_point last_snapshot_at_;
 };

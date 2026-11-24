@@ -10,6 +10,13 @@
 #include "user/key_mapped/quickslot_key_mapped_man.h"
 #include "util/fixed_string.h"
 
+namespace lonems::game::character {
+class CharacterData;
+}
+namespace lonems::game::skill {
+enum class DecentSkill : uint8_t;
+}
+
 namespace lonems::user {
 
 // Layout 0 is CFuncKeyMappedMan+9, layouts 1 to 5 the Beast Tamer ones
@@ -71,6 +78,10 @@ struct KeyMappedData {
   [[nodiscard]] static KeyMappedData LoadOrDefault(
       const KeyMappedRecords& records);
   [[nodiscard]] KeyMappedRecords ToRecords(bool beast_tamer) const;
+  void ReplaceSkill(int32_t old_id, int32_t new_id);
+  void ReplaceUnavailableDecentSkills(
+      const game::character::CharacterData& character,
+      game::skill::DecentSkill decent, int32_t new_id, int32_t equipped_id);
 
   friend bool operator==(const KeyMappedData&, const KeyMappedData&) = default;
 };

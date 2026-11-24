@@ -14,6 +14,12 @@
 
 namespace lonems::server {
 
+// CWvsContext::SendFamiliarBoosterPackRequest 0x1676B69
+LONEMS_PACKET_HANDLER(ChannelServer,
+                      opcode::Client::kFamiliarBoosterPackRequest) {
+  client.familiars().RevealBoosterPack();
+}
+
 // CWvsContext::SendFamiliarRegisterRequest 0x168F6C0, exclusive
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kFamiliarRegisterRequest) {
   static_cast<void>(packet.Decode4());

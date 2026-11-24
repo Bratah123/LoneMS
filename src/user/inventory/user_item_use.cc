@@ -24,6 +24,7 @@
 #include "game/constants/item/enchant_constants.h"
 #include "game/constants/item/item_constants.h"
 #include "game/constants/skill/skill_constants.h"
+#include "game/donor/clone_item.h"
 #include "game/field/encounter/encounter_util.h"
 #include "game/field/field.h"
 #include "game/inventory/inventory.h"
@@ -633,6 +634,8 @@ constexpr auto kScriptItemUseInterval = std::chrono::milliseconds(500);
 // SendScriptRunItemRequest 0x16AEBD0 tests the scroll limit bits for it only
 constexpr int32_t kAgentSummonScriptItem = 2430011;
 
+constexpr int32_t kMobPotionRange = 800;
+
 }  // namespace
 
 std::optional<std::string_view> UserItemUse::CheckScriptItemUse(
@@ -669,6 +672,72 @@ std::optional<std::string_view> UserItemUse::CheckScriptItemUse(
   return std::nullopt;
 }
 
+std::optional<std::string_view> UserItemUse::CheckStatChangeItem(
+    const int32_t item_id,
+    const std::chrono::steady_clock::time_point now) const {
+  const CharacterStat& stat = user_.character_data().character_stat();
+  if (stat.hp <= 0) {
+    return "dead";
+  }
+  if (!game::item::IsStateChangeItem(item_id)) {
+    return "not a stat change item";
+  }
+  if (game::mob::IsMobDiseaseActive(
+          user_.buffs().mutable_temporary_stats(),
+          game::stat::CharacterTemporaryStat::kStopPortion, now)) {
+    return "potions stopped by a mob skill";
+  }
+  if (IsInMobDarkTornado(user_.buffs().mutable_temporary_stats(), now)) {
+    return "held by a mob DarkTornado";
+  }
+  if (user_.stat().IsVampDeath(now)) {
+    return "trapped by VampDeath";
+  }
+  if (AreConsumablesBlocked(now) &&
+      game::mob::IsMobDiseaseActive(user_.buffs().mutable_temporary_stats(),
+                                    game::stat::CharacterTemporaryStat::kStun,
+                                    now)) {
+    return "consumables blocked by an encounter stun";
+  }
+  if (user_.field() != nullptr) {
+    const wz::FieldTemplate& field_template = user_.field()->field_template();
+    if ((static_cast<uint32_t>(field_template.field_limit()) &
+         kFieldOptStatChangeItemConsumeLimit) != 0) {
+      return "field limit";
+    }
+    const int32_t cool_time = field_template.consume_item_cool_time();
+    if (cool_time > 0 &&
+        now - last_consume_item_use_ <
+            std::chrono::seconds(cool_time) - kFieldConsumeItemCoolTimeSlack) {
+      return "field cool time";
+    }
+  }
+  return std::nullopt;
+}
+
+bool UserItemUse::BuyItemBuff(const int32_t item_id, const int32_t price,
+                              const std::chrono::steady_clock::time_point now) {
+  const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);
+  if (user_.field() == nullptr || item == nullptr || price <= 0 ||
+      CheckStatChangeItem(item_id, now) ||
+      !user_.inventory().CanIncMoney(-int64_t{price}) ||
+      user_.character_data().character_stat().level < item->req_level()) {
+    return false;
+  }
+  const auto effect = game::item::GetStatChangeEffect(*item);
+  if (effect.RefusedWhole() || effect.buff.empty() ||
+      effect.buff.duration_ms <= 0 ||
+      !effect.buff.AllowsField(user_.field()->field_id()) ||
+      !user_.inventory().IncMoney(-int64_t{price}, true)) {
+    return false;
+  }
+  last_consume_item_use_ = now;
+  user_.buffs().ApplyItemBuff(effect.buff, item_id, now);
+  util::LogDebug("[Script] {} bought item buff {} for {} mesos",
+                 user_.character_id(), item_id, price);
+  return true;
+}
+
 void UserItemUse::OnStatChangeItemUseRequest(
     const int16_t position, const int32_t item_id,
     const std::chrono::steady_clock::time_point now) {
@@ -682,54 +751,63 @@ void UserItemUse::OnStatChangeItemUseRequest(
     return;
   }
   last_stat_change_item_use_ = now;
-  const CharacterStat& stat = user_.character_data().character_stat();
-  if (stat.hp <= 0) {
-    refuse("dead");
+  if (const auto reason = CheckStatChangeItem(item_id, now)) {
+    refuse(*reason);
     return;
   }
-  if (!game::item::IsStateChangeItem(item_id)) {
-    refuse("not a stat change item");
+  if (item_id == game::donor::kCloneSoda &&
+      game::donor::IsCloneSodaAt(user_, position)) {
+    game::donor::ToggleCloneSoda(user_, position);
+    user_.inventory().ApplyInventoryChange({}, true);
     return;
-  }
-  if (game::mob::IsMobDiseaseActive(
-          user_.buffs().mutable_temporary_stats(),
-          game::stat::CharacterTemporaryStat::kStopPortion, now)) {
-    refuse("potions stopped by a mob skill");
-    return;
-  }
-  if (IsInMobDarkTornado(user_.buffs().mutable_temporary_stats(), now)) {
-    refuse("held by a mob DarkTornado");
-    return;
-  }
-  if (user_.stat().IsVampDeath(now)) {
-    refuse("trapped by VampDeath");
-    return;
-  }
-  if (AreConsumablesBlocked(now) &&
-      game::mob::IsMobDiseaseActive(user_.buffs().mutable_temporary_stats(),
-                                    game::stat::CharacterTemporaryStat::kStun,
-                                    now)) {
-    refuse("consumables blocked by an encounter stun");
-    return;
-  }
-  if (user_.field() != nullptr) {
-    const wz::FieldTemplate& field_template = user_.field()->field_template();
-    if ((static_cast<uint32_t>(field_template.field_limit()) &
-         kFieldOptStatChangeItemConsumeLimit) != 0) {
-      refuse("field limit");
-      return;
-    }
-    const int32_t cool_time = field_template.consume_item_cool_time();
-    if (cool_time > 0 &&
-        now - last_consume_item_use_ <
-            std::chrono::seconds(cool_time) - kFieldConsumeItemCoolTimeSlack) {
-      refuse("field cool time");
-      return;
-    }
   }
   const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);
   if (item == nullptr) {
     refuse("unknown item");
+    return;
+  }
+  if (item->mob_potion() != 0) {
+    game::field::Field* field = user_.field();
+    const int32_t target_template = item->spec_mob_id();
+    const int32_t heal_amount = item->spec_mob_hp();
+    if (field == nullptr || target_template <= 0 || heal_amount <= 0) {
+      refuse("invalid mob potion");
+      return;
+    }
+    game::field::ObjectId target_mob_id = 0;
+    int64_t best_dist = -1;
+    const FieldPosition& pos = user_.position();
+    for (const game::mob::Mob& mob : field->mob_pool().mobs()) {
+      if (mob.dead() || mob.template_id() != target_template ||
+          mob.hp() >= mob.max_hp()) {
+        continue;
+      }
+      const int64_t dx = int64_t{mob.x()} - pos.x;
+      const int64_t dy = int64_t{mob.y()} - pos.y;
+      if (dx < -kMobPotionRange || dx > kMobPotionRange ||
+          dy < -kMobPotionRange || dy > kMobPotionRange) {
+        continue;
+      }
+      const int64_t dist = (dx * dx) + (dy * dy);
+      if (best_dist < 0 || dist < best_dist) {
+        best_dist = dist;
+        target_mob_id = mob.object_id();
+      }
+    }
+    if (target_mob_id == 0) {
+      refuse("no wounded target mob in range");
+      return;
+    }
+    const auto change = game::inventory::PlanUse(
+        user_.character_data(), InventoryType::kConsume, position, item_id, 1,
+        util::NowUnixMillis());
+    if (!change) {
+      refuse("no such item at the position");
+      return;
+    }
+    last_consume_item_use_ = now;
+    user_.inventory().ApplyInventoryChange(*change, true);
+    static_cast<void>(field->HealMob(target_mob_id, heal_amount, 0, 0, now));
     return;
   }
   const game::item::StatChangeEffect effect =

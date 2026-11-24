@@ -15,6 +15,7 @@
 #include "game/character/character_data.h"
 #include "game/constants/character/level_constants.h"
 #include "game/constants/item/trunk_constants.h"
+#include "game/donor/clone_item.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/item.h"
@@ -156,8 +157,17 @@ std::expected<TrunkPutPlan, TrunkRefusal> PlanTrunkPut(
   if (singly ? count != 1 : count < 1 || count > number) {
     return RefusePut(TrunkResult::kPutIncorrectRequest, "bad count");
   }
-  if (IsTrunkBlocked(slot->item, character)) {
+  if (IsTrunkBlocked(slot->item, character) ||
+      game::donor::IsCloneSoda(*slot)) {
     return RefusePut(TrunkResult::kPutIncorrectRequest, "blocked item");
+  }
+  if (request.item_id == game::item::kGreedPendant) {
+    const auto* equip = std::get_if<game::item::ItemSlotEquip>(&slot->item);
+    if (equip == nullptr ||
+        !equip->HasAttribute(game::item::kAccountShareTagAttribute)) {
+      return RefusePut(TrunkResult::kPutIncorrectRequest,
+                       "Greed Pendant needs Vega's scissors");
+    }
   }
   const wz::ItemTemplate* source = wz::ItemInfo::Get().GetItem(request.item_id);
   const bool sharable_once = source != nullptr && source->sharable_once() != 0;
@@ -189,6 +199,10 @@ std::expected<TrunkPutPlan, TrunkRefusal> PlanTrunkPut(
   }
   if (sharable_once) {
     SetStorable(plan.item.item, true);
+  }
+  if (request.item_id == game::item::kGreedPendant) {
+    std::get<game::item::ItemSlotEquip>(plan.item.item).item.attribute &=
+        ~game::item::kAccountShareTagAttribute;
   }
   return plan;
 }

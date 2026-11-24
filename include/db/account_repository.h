@@ -1,26 +1,44 @@
 #ifndef LONEMS_DB_ACCOUNT_REPOSITORY_H_
 #define LONEMS_DB_ACCOUNT_REPOSITORY_H_
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string_view>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "client/client_identity.h"
 #include "db/connection.h"
+#include "world/world_id.h"
 
 namespace lonems::db {
 
 inline constexpr size_t kAccountNameLength = 32;
 inline constexpr size_t kPasswordHashLength = 128;
 
-// The four balances LP 1106 QueryCashResult shows, one accounts column each
+struct AccountService {
+  uint16_t scope = 0;
+  FixedString<32> key;
+  int64_t expires_at = 0;
+
+  LONEMS_COLUMNS(scope, key, expires_at)
+};
+
+[[nodiscard]] Result<std::vector<AccountService>> LoadAccountServices(
+    Connection& connection, uint32_t account_id);
+
+inline constexpr size_t kPointWorldCount =
+    std::to_underlying(world::WorldId::kRenegades) + 1;
+
 struct CashBalance {
   int32_t nx_credit = 0;
   int32_t maple_point = 0;
   int32_t reward_point = 0;
   int32_t nx_prepaid = 0;
+  int32_t vote_point = 0;
+  std::array<int32_t, kPointWorldCount> donation_points{};
 
   bool operator==(const CashBalance&) const = default;
 };
@@ -32,6 +50,8 @@ enum class CashCurrency : uint8_t {
   kNxPrepaid = 4,
   // No pay type, the value cash_charges uses for reward points
   kRewardPoint = 8,
+  kVotePoint = 16,
+  kDonationPoint = 32,
 };
 
 struct CashCharge {
@@ -41,20 +61,21 @@ struct CashCharge {
   // (source, request_id) is unique, so a retried insert writes nothing
   std::string_view source;
   int64_t request_id = 0;
+  uint8_t world_id = 0;
 };
 
-// cash_charges.source of the Maple Points a character earned in game
 inline constexpr std::string_view kGameChargeSource = "game";
 
 [[nodiscard]] constexpr bool IsCashCurrency(const uint8_t value) {
-  return value == static_cast<uint8_t>(CashCurrency::kNxCredit) ||
-         value == static_cast<uint8_t>(CashCurrency::kMaplePoint) ||
-         value == static_cast<uint8_t>(CashCurrency::kNxPrepaid) ||
-         value == static_cast<uint8_t>(CashCurrency::kRewardPoint);
+  return value == std::to_underlying(CashCurrency::kNxCredit) ||
+         value == std::to_underlying(CashCurrency::kMaplePoint) ||
+         value == std::to_underlying(CashCurrency::kNxPrepaid) ||
+         value == std::to_underlying(CashCurrency::kRewardPoint);
 }
 
-[[nodiscard]] constexpr int32_t& BalanceOf(CashBalance& balance,
-                                           const CashCurrency currency) {
+[[nodiscard]] constexpr auto& BalanceOf(auto& balance,
+                                        const CashCurrency currency,
+                                        const uint8_t world_id = 0) {
   switch (currency) {
     case CashCurrency::kMaplePoint:
       return balance.maple_point;
@@ -62,17 +83,16 @@ inline constexpr std::string_view kGameChargeSource = "game";
       return balance.nx_prepaid;
     case CashCurrency::kRewardPoint:
       return balance.reward_point;
+    case CashCurrency::kVotePoint:
+      return balance.vote_point;
+    case CashCurrency::kDonationPoint:
+      return balance.donation_points[world_id];
     case CashCurrency::kNxCredit:
       break;
   }
   return balance.nx_credit;
 }
 
-[[nodiscard]] constexpr int32_t BalanceOf(const CashBalance& balance,
-                                          const CashCurrency currency) {
-  CashBalance copy = balance;
-  return BalanceOf(copy, currency);
-}
 struct Account {
   uint32_t id = 0;
   FixedString<kAccountNameLength> name;

@@ -27,8 +27,10 @@
 #include "game/quest/quest_act.h"
 #include "game/quest/quest_demand.h"
 #include "game/quest/quest_progress.h"
+#include "game/shop/shop.h"
 #include "net/client_socket.h"
 #include "net/packets/user/quest_packet.h"
+#include "net/packets/user/user_packet.h"
 #include "net/packets/wvs_context/message_packet.h"
 #include "net/packets/wvs_context/skill_packet.h"
 #include "user/anti_macro/user_anti_macro.h"
@@ -83,6 +85,32 @@ void UserQuests::SetQuestEx(const uint16_t quest_id, const std::string_view key,
   user_.MarkDirty();
   user_.socket().SendPacket(
       net::packets::quest::QuestRecordExMessage(quest_id, whole));
+}
+
+void UserQuests::SetPointBalance(const uint16_t point_quest,
+                                 const int64_t points) {
+  SetQuestEx(point_quest, game::shop::kPointQuestExKey,
+             std::to_string(
+                 std::clamp<int64_t>(points, 0, game::shop::kMaxPointBalance)));
+}
+
+void UserQuests::GainPoints(const uint16_t point_quest, const int32_t points,
+                            const std::string_view currency) {
+  if (points <= 0) {
+    return;
+  }
+  const int32_t before =
+      game::shop::GetPointBalance(user_.character_data(), point_quest);
+  SetPointBalance(point_quest, int64_t{before} + points);
+  const int32_t total =
+      game::shop::GetPointBalance(user_.character_data(), point_quest);
+  user_.socket().SendPacket(net::packets::user::UserChatMsg(
+      net::packets::user::ChatLogType::kNotice,
+      std::format("You have gained {} {}. You now have {}.", total - before,
+                  currency, total)));
+  util::LogInfo("[Quest] character {} gained {} {} (QuestEx {}), {} held",
+                user_.character_id(), total - before, currency, point_quest,
+                total);
 }
 
 bool UserQuests::SetTimedRecord(

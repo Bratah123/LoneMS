@@ -305,17 +305,24 @@ std::optional<std::string_view> CheckRewardBoxItem(const RewardBoxItem& item) {
 }
 
 void RefreshCashBalance(ChannelServer& server, user::User& user) {
+  if (user.save().save_in_flight()) {
+    user.inventory().set_cash_refresh_pending(true);
+    return;
+  }
+  user.inventory().set_cash_refresh_pending(false);
   const uint32_t account_id = user.account_id();
   server.database().Run(
-      account_id, server.game_context().get_executor(),
-      [account_id](db::Connection& connection) {
-        return db::ApplyCashCharges(connection, account_id,
-                                    util::NowUnixMillis());
+      user.character_id(), server.game_context().get_executor(),
+      [account_id, sealed = user.account().sealed_cash_charges()](
+          db::Connection& connection) {
+        return db::RefreshAccountCash(connection, account_id, sealed,
+                                      util::NowUnixMillis());
       },
-      [&server, weak = user.weak_from_this()](
-          const db::Result<db::CashBalance>& result) {
+      [&server, weak = user.weak_from_this(),
+       generation = user.account().cash_save_generation()](
+          const db::Result<db::CashBalanceSnapshot>& result) {
         net::RunForClient(server.name(), weak, [&](user::User& receiver) {
-          if (receiver.state() == user::UserState::kDetached) {
+          if (receiver.state() != user::UserState::kInField) {
             return;
           }
           if (!result) {
@@ -323,7 +330,12 @@ void RefreshCashBalance(ChannelServer& server, user::User& user) {
                            receiver.account_id(), result.error().message);
             return;
           }
-          receiver.inventory().SetCashBalance(*result);
+          if (receiver.account().cash_save_generation() != generation) {
+            receiver.inventory().set_cash_refresh_pending(true);
+            return;
+          }
+          receiver.mutable_account().ForgetCashCharges(result->applied);
+          receiver.inventory().SetCashBalance(result->balance);
         });
       });
 }

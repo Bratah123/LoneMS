@@ -7,12 +7,15 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "util/find.h"
 #include "wz/wz_package.h"
 
 namespace lonems::wz {
+
+class StringInfo;
 
 #define LONEMS_ITEM_INFO_INTS(F)                                               \
   F(kAcc, acc, "acc")                                                          \
@@ -1078,6 +1081,8 @@ class ItemInfo {
   ~ItemInfo() = default;
 
   [[nodiscard]] const ItemTemplate* GetItem(int32_t item_id) const;
+  void LoadEquipGenderPairs(const StringInfo& strings);
+  [[nodiscard]] const ItemTemplate* GetOtherGenderEquip(int32_t item_id) const;
   [[nodiscard]] std::span<const ItemTemplate> items() const { return items_; }
   // The EquipItem of an equip (id / 1000000 == 1), nullptr for anything else
   [[nodiscard]] const EquipItem* GetEquipItem(const ItemTemplate& item) const {
@@ -1155,6 +1160,7 @@ class ItemInfo {
   std::vector<EquipAdditionCondition> addition_conditions_;
   std::vector<int32_t> addition_jobs_;
   std::vector<VariableStat> variable_stats_;
+  std::vector<std::pair<int32_t, int32_t>> equip_gender_pairs_;
   std::vector<PetEquipSuit> pet_equip_suits_;
   // Sorted by item id
   std::vector<GrowthOption> growth_options_;

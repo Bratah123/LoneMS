@@ -1,8 +1,12 @@
 #include "user/key_mapped/key_mapped_data.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <span>
+#include <utility>
 
+#include "game/character/character_data.h"
+#include "game/skill/item_skill/item_skill.h"
 #include "user/key_mapped/func_key_mapped_man.h"
 #include "user/key_mapped/macro_sys_man.h"
 #include "user/key_mapped/quickslot_key_mapped_man.h"
@@ -10,6 +14,29 @@
 namespace lonems::user {
 
 namespace {
+
+void UpdateMappedSkills(KeyMappedData& keys, const auto& replace) {
+  const auto update_layout = [&](FuncKeyMap& layout) {
+    for (auto& key : layout) {
+      if (key.type == FuncKeyType::kSkill) {
+        key.id = replace(key.id);
+      }
+    }
+  };
+  update_layout(keys.func_key_mapped_man.func_key_mapped);
+  auto& layouts = keys.func_key_mapped_man.beast_tamer_func_key_mapped;
+  if (layouts.allocated()) {
+    for (size_t i = 0; i < kBeastTamerFuncKeyLayoutCount; ++i) {
+      update_layout(layouts[i]);
+    }
+  }
+  auto& macros = keys.macro_sys_data;
+  for (auto& macro : std::span(macros.macro_skill).first(macros.count)) {
+    for (int32_t& skill_id : macro.skill) {
+      skill_id = replace(skill_id);
+    }
+  }
+}
 
 FuncKeyMap* LayoutFor(FuncKeyMappedMan& man, const uint8_t layout) {
   if (layout == kFuncKeyMappedMainLayout) {
@@ -30,7 +57,7 @@ void AppendLayout(std::vector<FuncKeyMappedRecord>& records,
     }
     records.push_back({.layout = layout,
                        .key_index = static_cast<uint8_t>(key),
-                       .type = static_cast<uint8_t>(map[key].type),
+                       .type = std::to_underlying(map[key].type),
                        .id = map[key].id});
   }
 }
@@ -54,7 +81,8 @@ void AppendPetConsumeItem(std::vector<PetConsumeItemRecord>& records,
                           const int32_t item_id) {
   if (item_id != 0) {
     records.push_back(
-        {.consume_type = static_cast<uint8_t>(type), .item_id = item_id});
+        {.consume_type = static_cast<uint8_t>(std::to_underlying(type)),
+         .item_id = item_id});
   }
 }
 
@@ -150,6 +178,34 @@ KeyMappedRecords KeyMappedData::ToRecords(const bool beast_tamer) const {
                        FuncKeyMappedModifiedType::kPetConsumeAllCureItem,
                        func_key_mapped_man.pet_consume_all_cure_item_id);
   return records;
+}
+
+void KeyMappedData::ReplaceSkill(const int32_t old_id, const int32_t new_id) {
+  if (old_id <= 0 || new_id <= 0 || old_id == new_id) {
+    return;
+  }
+  UpdateMappedSkills(
+      *this, [=](const int32_t id) { return id == old_id ? new_id : id; });
+}
+
+void KeyMappedData::ReplaceUnavailableDecentSkills(
+    const game::character::CharacterData& character,
+    const game::skill::DecentSkill decent, const int32_t new_id,
+    const int32_t equipped_id) {
+  if (new_id <= 0) {
+    return;
+  }
+  const int32_t offset = std::to_underlying(decent);
+  UpdateMappedSkills(*this, [&](const int32_t id) {
+    if (id <= offset || id == equipped_id ||
+        !std::ranges::contains(
+            game::skill::DecentHasteSkills(),
+            static_cast<game::skill::SkillId>(id - offset)) ||
+        character.GetSkillRecord(id) != nullptr) {
+      return id;
+    }
+    return new_id;
+  });
 }
 
 }  // namespace lonems::user

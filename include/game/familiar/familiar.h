@@ -28,6 +28,10 @@ namespace lonems::game::familiar {
 
 using FamiliarClock = std::chrono::steady_clock;
 
+inline constexpr int32_t kBoosterPackItem = 5220084;
+// CUIFamiliarBoosterPack::OnBoosterPackResult 0xE1BA75 -> three card IDs
+using BoosterPackCards = std::array<int32_t, 3>;
+
 // CUser ctor 0x147DAF3 sets +0xBB2C, so the only slot is 0
 inline constexpr uint8_t kFamiliarSlot = 0;
 // CFamiliar::SetVitality 0x738040: total vitality is 300 fatigue per orb

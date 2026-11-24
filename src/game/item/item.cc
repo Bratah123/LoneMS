@@ -15,6 +15,7 @@
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
 #include "game/constants/item/item_constants.h"
+#include "game/donor/clone_item.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_growth.h"
 #include "game/item/item_slot.h"
@@ -175,7 +176,8 @@ bool IsProtected(const ItemSlot& item) {
     return equip->IsProtectedItem();
   }
   if (const auto* bundle = std::get_if<ItemSlotBundle>(&item)) {
-    return (bundle->attribute & kProtectedAttribute) != 0;
+    return (bundle->attribute & kProtectedAttribute) != 0 ||
+           donor::IsCloneSoda(*bundle);
   }
   return false;
 }
@@ -344,7 +346,7 @@ character::NonCombatStatExp TakeNonCombatStatExpUp(
 
 std::optional<std::string_view> CheckKarmaScissors(
     const ItemSlot& item, const wz::ItemTemplate& source,
-    const int32_t karma_type) {
+    const int32_t karma_type, const bool via_vega) {
   const auto* equip = std::get_if<ItemSlotEquip>(&item);
   const auto* bundle = std::get_if<ItemSlotBundle>(&item);
   if (equip == nullptr && bundle == nullptr) {
@@ -361,14 +363,22 @@ std::optional<std::string_view> CheckKarmaScissors(
       !IsCuttableRemained(*equip)) {
     return "no scissors uses left";
   }
-  if (karma_type <= 0 || source.trade_available() != karma_type) {
+  const bool greed = via_vega && source.item_id() == kGreedPendant;
+  bool eligible = source.trade_available() == karma_type;
+  if (via_vega && !eligible) {
+    const auto name = wz::StringInfo::Get().GetItemName(source.item_id());
+    eligible = greed || name.starts_with("Inverse ") ||
+               name.starts_with("Pearl Maple ") ||
+               name.starts_with("Onyx Maple ");
+  }
+  if (karma_type <= 0 || !eligible) {
     return "tradeAvailable does not match the scissors";
   }
   const bool share_tag =
       equip != nullptr
           ? equip->HasAttribute(kAccountShareTagAttribute)
           : (bundle->attribute & kAccountShareTagBundleAttribute) != 0;
-  if (IsStorable(item) || share_tag) {
+  if ((!greed && IsStorable(item)) || share_tag) {
     return "already unlocked";
   }
   if (IsBindedWhenEquipped(source) && !IsBinded(item)) {

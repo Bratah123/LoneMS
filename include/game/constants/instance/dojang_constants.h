@@ -46,6 +46,10 @@ inline constexpr std::chrono::hours kDojangRunTimeLimit{2};
 inline constexpr std::chrono::seconds kDojangBossSpawnDelay{3};
 inline constexpr int32_t kDojangHardTimePointsPerSecond = 50;
 inline constexpr int32_t kDojangHardBonusPointsPerItem = 2000;
+// CShopDlg::DrawPoint 0xC5E660 has art for 14434, which no v162 quest uses
+inline constexpr uint16_t kDojangPointQuest = 14434;
+inline constexpr int32_t kDojangNormalPointsPerStage = 2000;
+inline constexpr int32_t kDojangRankedPointsPerStage = 5000;
 inline constexpr std::array<int32_t, 4> kDojangHardGradeThresholds{
     99600, 166800, 253800, 375000};
 inline constexpr std::array<std::string_view, 4> kDojangHardGrades{"B", "A",

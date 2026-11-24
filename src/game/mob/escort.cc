@@ -19,7 +19,9 @@ namespace lonems::game::mob {
 namespace {
 
 constexpr int32_t kNoEscortNode = -1;
+constexpr std::string_view kEscortAttack1ActName = "attack1";
 constexpr std::string_view kEscortSayActName = "say";
+constexpr std::string_view kEscortEyeActName = "eye";
 
 using EscortNodeIndices = std::array<int32_t, wz::kMaxEscortNodes>;
 
@@ -118,7 +120,16 @@ bool IsEscortMob(const wz::MobTemplate& mob_template) {
 }
 
 int32_t EscortSayActOf(const std::string_view act) {
-  return act == kEscortSayActName ? kEscortSayAct : kNoEscortSayAct;
+  if (act == kEscortAttack1ActName) {
+    return kEscortAttack1Act;
+  }
+  if (act == kEscortSayActName) {
+    return kEscortSayAct;
+  }
+  if (act == kEscortEyeActName) {
+    return kEscortEyeAct;
+  }
+  return kNoEscortSayAct;
 }
 
 std::chrono::milliseconds EscortSayTime(const wz::EscortStopInfo& stop) {

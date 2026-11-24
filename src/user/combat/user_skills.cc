@@ -473,6 +473,9 @@ game::combat::ActiveSkillConsume UserSkills::CheckActiveSkillConsume(
     const std::chrono::steady_clock::time_point now, const bool zero_keydown_mp,
     const bool keydown_power_paid) const {
   game::combat::ConsumeContext context;
+  if (user_.donor().Has(game::donor::Perk::kMpCost)) {
+    context.farm_psd_x = 7;
+  }
   context.zero_keydown_mp = zero_keydown_mp;
   context.keydown_power_paid = keydown_power_paid;
   context.zero_tag_possible = game::skill::IsZeroTagFreeSkill(user_, skill_id);
@@ -603,15 +606,19 @@ std::optional<game::field::TransferTarget> UserSkills::OnSkillUseRequest(
   }
   const game::skill::SkillHandlerFunction handler =
       game::skill::FindSkillHandler(request.skill_id);
-  const bool flash_jump = game::skill::IsFlashJumpSkill(request.skill_id);
+  const auto skill_id = static_cast<game::skill::SkillId>(request.skill_id);
+  const bool movement_only =
+      game::skill::IsFlashJumpSkill(request.skill_id) ||
+      skill_id == game::skill::SkillId::kUnknownKannaSkill1007 ||
+      skill_id == game::skill::SkillId::kCommon2SoulBomb;
   const std::optional<game::skill::BuffPlan> buff =
-      handler == nullptr && !summon_skill && !transfer && !flash_jump
+      handler == nullptr && !summon_skill && !transfer && !movement_only
           ? game::skill::PlanGenericBuff(*skill, level, now)
           : std::nullopt;
   // DoActiveSkill_RepeatSkill 0x1547CB0: a super nova or 42111007, free hits
   const bool repeat_cast = game::combat::IsRepeatCastSkill(request.skill_id);
   if (handler == nullptr && !buff && !summon_skill && !repeat_cast &&
-      !transfer && !flash_jump) {
+      !transfer && !movement_only) {
     return refuse("no generic effect and no skill handler");
   }
   if (IsSkillCoolingDown(request.skill_id, now)) {
@@ -874,13 +881,13 @@ bool UserSkills::TakeSkillCooltime(
         util::kPercent32);
   }
   // Inner ability 70000045: the cooltime is skipped at nocoolProp percent
+  const int32_t no_cool =
+      user_.stat().mutable_passive_skill_data().no_cool_prop +
+      (user_.donor().Has(game::donor::Perk::kNoCool) ? 6 : 0);
   if (util::Rng* rng =
           user_.field() != nullptr ? user_.field()->rng() : nullptr;
-      seconds > 0 &&
-      user_.stat().mutable_passive_skill_data().no_cool_prop > 0 &&
-      rng != nullptr &&
-      rng->NextInt(0, util::kPercent32 - 1) <
-          user_.stat().mutable_passive_skill_data().no_cool_prop) {
+      seconds > 0 && no_cool > 0 && rng != nullptr &&
+      rng->NextInt(0, util::kPercent32 - 1) < no_cool) {
     return true;
   }
   if (seconds > 0) {

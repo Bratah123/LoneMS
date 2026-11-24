@@ -21,6 +21,7 @@
 #include "db/account_repository.h"
 #include "db/cash_shop_repository.h"
 #include "db/database.h"
+#include "db/statements.h"
 #include "game/cash_shop/cash_shop.h"
 #include "game/character/character_data.h"
 #include "game/constants/item/item_constants.h"
@@ -472,12 +473,57 @@ void CashShopServer::EnterCashShop(
   const uint8_t world_id = entered.character_data().world_id();
   std::vector<db::CashCharge> unsaved =
       entered.mutable_account().SealCashCharges();
-  auto work = [account_id, world_id, unsaved](db::Connection& connection) {
-    return db::LoadCashShopAccount(connection, account_id, world_id, unsaved,
+  std::optional<user::CharacterSnapshot> snapshot;
+  if (!unsaved.empty()) {
+    snapshot =
+        entered.save().SnapshotCharacterData(std::chrono::steady_clock::now());
+  }
+  auto work =
+      [account_id, world_id, snapshot = std::move(snapshot)](
+          db::Connection& connection) -> db::Result<db::CashShopAccountRows> {
+    if (snapshot) {
+      const db::CharacterRows rows = user::ToRows(*snapshot);
+      auto saved = connection.Transaction([&] -> db::Status {
+        auto wrote = db::SaveCharacter(connection, rows);
+        if (!wrote) {
+          return std::unexpected(std::move(wrote.error()));
+        }
+        if (!*wrote) {
+          auto stored = db::QueryScalar<uint64_t>(
+              connection, db::StatementId::kSelectCharacterSaveSeq,
+              rows.character.id);
+          if (!stored) {
+            return std::unexpected(std::move(stored.error()));
+          }
+          if (*stored != snapshot->save_seq) {
+            return std::unexpected(db::DbError{
+                .code = 0, .message = "stale cash shop entry snapshot"});
+          }
+          for (const auto& charge : rows.cash_charges) {
+            auto applied = db::QueryScalar<int64_t>(
+                connection, db::StatementId::kSelectCashChargeAppliedAt,
+                charge.source, charge.request_id);
+            if (!applied) {
+              return std::unexpected(std::move(applied.error()));
+            }
+            if (applied->value_or(0) == 0) {
+              return std::unexpected(db::DbError{
+                  .code = 0,
+                  .message = "cash shop entry charge was not applied"});
+            }
+          }
+        }
+        return {};
+      });
+      if (!saved) {
+        return std::unexpected(std::move(saved.error()));
+      }
+    }
+    return db::LoadCashShopAccount(connection, account_id, world_id, {},
                                    util::NowUnixMillis());
   };
   database_.Run(
-      account_id, game_context_.get_executor(), std::move(work),
+      entered.character_id(), game_context_.get_executor(), std::move(work),
       [this, weak = entered.weak_from_this(), unsaved = std::move(unsaved)](
           const db::Result<db::CashShopAccountRows>& result) {
         net::RunForClient(name(), weak, [&](user::User& user) {
@@ -888,7 +934,8 @@ void CashShopServer::LeaveGame(user::User& user) {
             .character = user.ReleaseCharacterData(),
             .key_mapped = user.key_mapped(),
             .save_seq = save_seq,
-            .cash_charges = user.mutable_account().SealCashCharges()},
+            .cash_charges = user.mutable_account().SealCashCharges(),
+            .account_services = user.account().changed_services()},
         std::move(release));
   } else {
     user::AfterCharacterSaves(database_, user.character_id(),

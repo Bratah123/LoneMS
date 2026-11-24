@@ -28,7 +28,6 @@
 #include "game/field/field_state.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item.h"
-#include "game/shop/shop.h"
 #include "net/packets/field/field_packet.h"
 #include "net/packets/user/user_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
@@ -735,33 +734,6 @@ void ChargePartyQuestDaily(user::User& user,
       PartyQuestDailyCount(user.character_data(), definition, now) + 1, now);
 }
 
-int32_t PartyQuestPoints(const character::CharacterData& data) {
-  return ParseCount(data.GetQuestEx(constants::kPartyQuestPointQuest,
-                                    shop::kPointQuestExKey));
-}
-
-void SetPartyQuestPoints(user::User& user, const int64_t points) {
-  user.quests().SetQuestEx(constants::kPartyQuestPointQuest,
-                           shop::kPointQuestExKey,
-                           std::to_string(std::clamp<int64_t>(
-                               points, 0, constants::kMaxPartyQuestPoints)));
-}
-
-void GainPartyQuestPoints(user::User& user, const int32_t points) {
-  if (points <= 0) {
-    return;
-  }
-  const int32_t before = PartyQuestPoints(user.character_data());
-  SetPartyQuestPoints(user, int64_t{before} + points);
-  const int32_t total = PartyQuestPoints(user.character_data());
-  user.socket().SendPacket(net::packets::user::UserChatMsg(
-      net::packets::user::ChatLogType::kNotice,
-      std::format("You have gained {} Party Points. You now have {}.",
-                  total - before, total)));
-  util::LogInfo("[PartyQuest] character {} gained {} Party Points, {} held",
-                user.character_id(), total - before, total);
-}
-
 PartyQuestRun::PartyQuestRun(
     std::shared_ptr<const PartyQuestDefinition> definition,
     const PartyQuestStart& start)
@@ -956,7 +928,8 @@ void PartyQuestRun::RecordClear(user::User& user) {
   *free = user.character_id();
   // Finish also ends a run its script gave up on, which pays nothing
   if (definition_->party_points > 0 && IsPlayCleared()) {
-    GainPartyQuestPoints(user, definition_->party_points);
+    user.quests().GainPoints(constants::kPartyQuestPointQuest,
+                             definition_->party_points, "Party Points");
   }
   if (definition_->clear_record == 0) {
     return;

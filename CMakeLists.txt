@@ -446,6 +446,7 @@ add_library(lonems_core OBJECT
     src/game/skill/party_aura.cc
     src/game/skill/riding.cc
     src/game/skill/rune_stone.cc
+    src/game/skill/admin.cc
     src/game/skill/skill.cc
     src/game/skill/skill_event.cc
     src/game/skill/skill_handler.cc
@@ -850,6 +851,17 @@ target_sources(lonems_core PRIVATE
     src/user/migration/user_migration.cc
     src/user/anti_macro/user_anti_macro.cc
     src/user/field/user_rune_stone.cc
+    src/game/donor/donor.cc
+    src/game/donor/skills.cc
+    src/game/donor/clone_item.cc
+    src/script/binding/agent_w_binding.cc
+    src/script/binding/bo_binding.cc
+    src/script/binding/donor_binding.cc
+    src/script/binding/vega_binding.cc
+    src/server/channel/user_rename.cc
+    src/user/inventory/vega.cc
+    src/net/handlers/wvs_context/item_mixer_handler.cc
+    src/user/inventory/user_item_mixer.cc
 )
 target_compile_definitions(lonems_core PRIVATE
     LONEMS_WZ_DIR="${CMAKE_SOURCE_DIR}/src/wz/xml"

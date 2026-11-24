@@ -28,8 +28,6 @@ constexpr uint8_t kUnknownRemoteAttackFlag = 0;
 // CUserRemote::OnAttack 0x1577640 option bytes. 0 adds no optional block
 constexpr uint8_t kRemoteAttackNoOption = 0;
 constexpr uint8_t kRemoteAttackNoOption2 = 0;
-// CUserRemote::OnAttack 0x1577640 u32 after the options, reader not traced
-constexpr uint32_t kUnknownRemoteAttackValue = 0;
 // CUserRemote::OnAttack 0x1577640 reads a u8 (and a u32 when set) for these
 constexpr std::array<int32_t, 3> kRemoteAttackPassiveSkills = {
     40021185, 42001006, 80011067};
@@ -171,7 +169,7 @@ OutPacket UserAttack(const RemoteAttacker& attacker,
   }
   packet.Encode1(kRemoteAttackNoOption);
   packet.Encode1(kRemoteAttackNoOption2);
-  packet.Encode4(kUnknownRemoteAttackValue);
+  packet.Encode4(request.by_summoned_id);
   packet.Encode2(ActionWord(request.action, request.left));
   if (request.action > kMaxRemoteAttackAction) {
     return packet;

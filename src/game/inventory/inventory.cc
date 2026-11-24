@@ -18,9 +18,32 @@
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
 #include "game/job/job.h"
+#include "util/numeric.h"
 #include "wz/item_info.h"
 
 namespace lonems::game::inventory {
+
+int32_t ActiveBitsCaseSlots(const character::CharacterData& character,
+                            const int64_t now) {
+  if (character.GetQuestEx(kBitsCaseQuest, "e") != "1") {
+    return 0;
+  }
+  const auto index =
+      util::ParseInt32(character.GetQuestEx(kBitsCaseQuest, "c"));
+  if (!index || *index < 0 || *index >= item::kItemSubTypeDivisor) {
+    return 0;
+  }
+  const int32_t id = kBitsCaseItemBase + *index;
+  const InventoryItem* held =
+      character.inventory(InventoryType::kInstall)
+          .FindIf([&](const InventoryItem& entry) {
+            const auto& base = item::Base(entry.item);
+            return base.item_id == id && !base.IsExpired(now);
+          });
+  const auto* info =
+      held != nullptr ? wz::ItemInfo::Get().GetItem(id) : nullptr;
+  return info != nullptr ? info->spec_slot_count() : 0;
+}
 
 const InventoryItem* Inventory::Find(const int16_t position) const {
   const std::optional<size_t> index = IndexOf(position);

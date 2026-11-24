@@ -52,10 +52,11 @@ struct SummonedDecoyHit {
 // Client CSummonedPool
 class SummonedPool {
  public:
+  void SetDonorClone(user::User& owner, bool active);
   // LP 747 to the field, nullptr when the owner has the most summons out.
   // The pointer lives until the next change to the pool
   const summoned::Summoned* Create(
-      const Field& field, const user::User& owner, const wz::SkillEntry& skill,
+      const Field& field, user::User& owner, const wz::SkillEntry& skill,
       uint8_t skill_level, const summoned::SummonedPosition& position,
       summoned::SummonedType type, summoned::SummonedClock::time_point now,
       const std::optional<summoned::SummonedBounds>& bounds = std::nullopt,

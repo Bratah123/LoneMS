@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 #include <type_traits>
+#include <utility>
 #include <variant>
 
 #include "game/item/equipment_enchant.h"
@@ -162,19 +163,21 @@ void ItemSlotBase::RawDecode(net::InPacket& packet) {
 }
 
 void ItemSlotEquipBase::Encode(net::OutPacket& packet) const {
-  EncodeMasked(packet, *this, [](const auto& self, auto&& visit) {
+  EncodeMasked(packet, *this, [](const auto& self, const auto& visit) {
     VisitFirstMask(self, visit);
   });
-  EncodeMasked(packet, *this, [](const auto& self, auto&& visit) {
+  EncodeMasked(packet, *this, [](const auto& self, const auto& visit) {
     VisitSecondMask(self, visit);
   });
 }
 
 void ItemSlotEquipBase::Decode(net::InPacket& packet) {
-  DecodeMasked(packet, *this,
-               [](auto& self, auto&& visit) { VisitFirstMask(self, visit); });
-  DecodeMasked(packet, *this,
-               [](auto& self, auto&& visit) { VisitSecondMask(self, visit); });
+  DecodeMasked(packet, *this, [](auto& self, const auto& visit) {
+    VisitFirstMask(self, visit);
+  });
+  DecodeMasked(packet, *this, [](auto& self, const auto& visit) {
+    VisitSecondMask(self, visit);
+  });
 }
 
 void CashItemOption::Encode(net::OutPacket& packet) const {
@@ -253,6 +256,17 @@ int32_t ItemSlotEquip::LookItemId() const {
                    (kEquipGroupDivisor * (base.item_id / kEquipGroupDivisor));
 }
 
+bool ItemSlotEquip::SetLookItemId(const int32_t look_id) {
+  if (look_id <= 0 ||
+      look_id / kEquipGroupDivisor != base.item_id / kEquipGroupDivisor) {
+    return false;
+  }
+  const int32_t suffix = (look_id - 1) % kEquipGroupDivisor + 1;
+  option.options[kAnvilOption] =
+      look_id == base.item_id ? 0 : static_cast<uint16_t>(suffix);
+  return true;
+}
+
 bool ItemSlotBundle::HasSerialNumber() const {
   return std::ranges::contains(kBundleSerialGroups,
                                base.item_id / kEquipGroupDivisor);
@@ -326,7 +340,7 @@ ItemSlotType Type(const ItemSlot& item) {
 }
 
 void Encode(net::OutPacket& packet, const ItemSlot& item) {
-  packet.Encode1(static_cast<uint8_t>(Type(item)));
+  packet.Encode1(std::to_underlying(Type(item)));
   std::visit([&packet](const auto& slot) { slot.RawEncode(packet); }, item);
 }
 

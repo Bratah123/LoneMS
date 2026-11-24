@@ -67,6 +67,10 @@ enum class Pose : int32_t {
 
 // A skill whose CP 229 carries the bitmap of CUserLocal::FindParty 0x1531470
 [[nodiscard]] bool IsPartyStatChangeSkill(int32_t skill_id);
+[[nodiscard]] constexpr bool IsPartyStatChangeAdminSkill(const int32_t id) {
+  return id == SkillIdValue(SkillId::kSuperGmBless) ||
+         id == SkillIdValue(SkillId::kSuperGmHyperBody);
+}
 
 // FindParty 0x1531470 picks only dead members for these, never the caster
 [[nodiscard]] bool IsPartyReviveSkill(int32_t skill_id);

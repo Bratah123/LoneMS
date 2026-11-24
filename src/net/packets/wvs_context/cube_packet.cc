@@ -3,11 +3,25 @@
 #include <cstdint>
 #include <utility>
 
+#include "game/character/character_data.h"
 #include "game/item/item_slot.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
 
 namespace lonems::net::packets::wvs_context {
+
+OutPacket ReturnEffectConfirm(const game::character::CharacterData& data) {
+  OutPacket packet(opcode::Server::kReturnEffectConfirm);
+  packet.Encode8(static_cast<uint64_t>(data.ReturnEffectEquipSn()));
+  data.EncodeReturnEffectInfo(packet);
+  return packet;
+}
+
+OutPacket ReturnEffectModified(const game::character::CharacterData& data) {
+  OutPacket packet(opcode::Server::kReturnEffectModified);
+  data.EncodeReturnEffectInfo(packet);
+  return packet;
+}
 
 void MemorialCubeInfo::Encode(OutPacket& packet) const {
   packet.Encode1(item != nullptr ? 1 : 0);

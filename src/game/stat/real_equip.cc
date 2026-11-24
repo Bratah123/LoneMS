@@ -59,9 +59,6 @@ constexpr uint16_t kEqpLevMinusQuestLast = 12'320;
 // Each value is YYMMDDHHmm then the two digit reduction
 constexpr size_t kEqpLevMinusValueLength = 12;
 constexpr size_t kEqpLevMinusDigits = 2;
-// CheckBitsCase 0x6CFAE0: QuestEx 7022 e and c, and case item 3090000 + c
-constexpr uint16_t kBitsCaseQuest = 7022;
-constexpr int32_t kBitsCaseItemBase = 3'090'000;
 // SetEquippedSetItem 0x168B570: QR 41907 names a Zero 156 / 157 joker's set
 constexpr uint16_t kZeroJokerSetQuest = 41'907;
 constexpr std::array<int32_t, 2> kZeroJokerCategories = {156, 157};
@@ -1202,7 +1199,7 @@ bool CheckBitsCase(const CharacterData& character) {
   std::string_view e;
   std::string_view c;
   ForEachQuestExPair(
-      character.GetQuestExValue(kBitsCaseQuest),
+      character.GetQuestExValue(inventory::kBitsCaseQuest),
       [&](const std::string_view key, const std::string_view value) {
         if (key == "e") {
           e = value;
@@ -1213,7 +1210,8 @@ bool CheckBitsCase(const CharacterData& character) {
   if (e.empty() || AtoI(e) == 0) {
     return false;
   }
-  return inventory::GetItemCount(character, kBitsCaseItemBase + AtoI(c)) > 0;
+  return inventory::GetItemCount(character,
+                                 inventory::kBitsCaseItemBase + AtoI(c)) > 0;
 }
 
 const EquippedItem* EquippedItems::Find(const int16_t part,

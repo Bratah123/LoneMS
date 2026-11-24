@@ -489,6 +489,7 @@ GameData::GameData(const WzConfig& config)
       making_skill_recipe_info_(MakingSkillRecipeInfo::Load(
           RequirePackage(packages_, "Skill.wz"),
           RequirePackage(packages_, "Character.wz"))) {
+  item_info_.LoadEquipGenderPairs(string_info_);
   g_game_data = this;
 }
 

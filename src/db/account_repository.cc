@@ -15,6 +15,12 @@
 
 namespace lonems::db {
 
+Result<std::vector<AccountService>> LoadAccountServices(
+    Connection& connection, const uint32_t account_id) {
+  return QueryRows<AccountService>(
+      connection, StatementId::kSelectAccountServices, account_id);
+}
+
 Result<std::optional<Account>> FindAccountByName(Connection& connection,
                                                  const std::string_view name) {
   return QueryOne<Account>(connection, StatementId::kSelectAccountByName, name);

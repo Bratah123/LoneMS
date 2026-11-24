@@ -27,8 +27,6 @@ struct UpgradeItemUseRequest {
   int16_t equip_position = 0;
   // CUIEnchantDlg::ShowEffect was used, LP 445 copies it back
   bool enchant_dlg = false;
-  // CP 201 u16 extra, LP 445's last byte
-  bool enchant_extra = false;
 };
 
 // Why a client check refuses the request, nullopt when it passes
@@ -54,6 +52,11 @@ struct UpgradeTarget {
 [[nodiscard]] UpgradeRefusal CheckModifyEquipItem(
     const wz::ItemTemplate& scroll, bool scroll_protected,
     const UpgradeTarget& target);
+
+inline constexpr int32_t kVegaSpell10 = 5610000;
+inline constexpr int32_t kVegaSpell60 = 5610001;
+[[nodiscard]] std::optional<int32_t> GetVegaScrollSuccess(
+    const wz::ItemTemplate& scroll, int32_t spell_id);
 
 // _CheckModifyEquipItem_UpgradeAssist 0x710E10 for a CP 202 or cash assist
 [[nodiscard]] UpgradeRefusal CheckUpgradeAssist(int32_t assist_id,
@@ -85,6 +88,7 @@ struct UpgradeRates {
   int32_t item_upgrade_bonus_r = 0;
   int32_t item_cursed_protect_r = 0;
   int32_t item_tuc_protect_r = 0;
+  std::optional<int32_t> vega_success = std::nullopt;
 };
 
 // One scroll attempt: the result and the equip after it

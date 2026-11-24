@@ -57,6 +57,7 @@
 #include "script/binding/user.h"
 #include "script/conversation.h"
 #include "script/script_engine.h"
+#include "server/server_settings.h"
 #include "user/combat/user_skills.h"
 #include "user/companion/user_android.h"
 #include "user/companion/user_familiars.h"
@@ -281,6 +282,53 @@ LONEMS_SCRIPT_PROPERTY(User, money, "number") {
 
 LONEMS_SCRIPT_PROPERTY(User, maplePoint, "number") {
   return args.Return(ResolveUser(self, args.state()).account().maple_point());
+}
+
+LONEMS_SCRIPT_PROPERTY(User, votePoint, "number") {
+  return args.Return(ResolveUser(self, args.state()).account().vote_point());
+}
+
+LONEMS_SCRIPT_PROPERTY(User, donationPoint, "number") {
+  const user::User& user = ResolveUser(self, args.state());
+  return args.Return(
+      user.account().donation_point(user.character_data().world_id()));
+}
+
+LONEMS_SCRIPT_METHOD(User, donationWorlds,
+                     "(self) -> { { id: number, name: string } }") {
+  lua_State* state = args.state();
+  const user::User& user = ResolveUser(self, state);
+  lua_newtable(state);
+  int count = 0;
+  for (const world::WorldId world : server::GetServerSettings().worlds) {
+    const uint8_t id = std::to_underlying(world);
+    if (id == user.character_data().world_id() ||
+        !user.account().has_character_in_world(id)) {
+      continue;
+    }
+    lua_createtable(state, 0, 2);
+    lua_pushinteger(state, id);
+    lua_setfield(state, -2, "id");
+    const std::string_view name = world::WorldName(world);
+    lua_pushlstring(state, name.data(), name.size());
+    lua_setfield(state, -2, "name");
+    lua_rawseti(state, -2, ++count);
+  }
+  return 1;
+}
+
+LONEMS_SCRIPT_METHOD(User, transferDonationPoints,
+                     "(self, worldId: number, amount: number) -> boolean") {
+  const int32_t world_id = args.CheckInt(1);
+  if (!std::in_range<uint8_t>(world_id) ||
+      !std::ranges::contains(server::GetServerSettings().worlds,
+                             static_cast<world::WorldId>(world_id))) {
+    return args.Return(false);
+  }
+  return args.Return(ResolveUser(self, args.state())
+                         .inventory()
+                         .TransferDonationPoints(static_cast<uint8_t>(world_id),
+                                                 args.CheckInt(2)));
 }
 
 LONEMS_SCRIPT_PROPERTY(User, monsterBookSetName, "string") {
@@ -1040,6 +1088,18 @@ LONEMS_SCRIPT_METHOD(User, dropCashItem,
                                             .count = args.CheckInt(4)});
 }
 
+LONEMS_SCRIPT_METHOD(User, rename,
+                     "(self, name: string, donationCost: number) -> never") {
+  static_cast<void>(ResolveUser(self, args.state()));
+  const auto name = args.CheckString(1);
+  return ScriptEngine::From(args.state())
+      .End(args.state(),
+           RenameAction{.name = game::character::IsValidCharacterName(name)
+                                    ? std::string(name)
+                                    : std::string{},
+                        .donation_cost = args.CheckInt(2)});
+}
+
 LONEMS_SCRIPT_METHOD(User, pets,
                      "(self) -> { { sn: string, itemId: number, name: string, "
                      "level: number, tameness: number, repleteness: number, "
@@ -1505,6 +1565,12 @@ LONEMS_SCRIPT_METHOD(User, gainItem,
       !user.inventory().ExchangeItems(std::span(&item, 1), 0, true));
 }
 
+LONEMS_SCRIPT_METHOD(User, setBitsCase, "(self, itemId: number) -> boolean") {
+  return args.Return(ResolveUser(self, args.state())
+                         .inventory()
+                         .SetBitsCase(args.CheckInt(1)));
+}
+
 LONEMS_SCRIPT_METHOD(User, gainCore,
                      "(self, itemId: number, count: number?) -> boolean") {
   return args.Return(ResolveUser(self, args.state())
@@ -1612,14 +1678,24 @@ LONEMS_SCRIPT_METHOD(
               static_cast<game::inventory::InventoryType>(type), count));
 }
 
-LONEMS_SCRIPT_METHOD(User, exchange,
-                     "(self, items: { [number]: number }, meso: number?, "
-                     "periodDays: number?) -> boolean") {
+LONEMS_SCRIPT_METHOD(
+    User, exchange,
+    "(self, items: { [number]: number }, meso: number?, "
+    "periodDays: number?, points: { maplePoint: number?, votePoint: number?, "
+    "donationPoint: number? }?, periodMinutes: number?) -> boolean") {
   ItemDeltas items{};
   const std::span<const user::ItemDelta> deltas =
       CheckItemDeltas(args, 1, items);
   const int64_t meso = args.IsNone(2) ? 0 : args.CheckInt64(2);
   const int32_t days = args.OptInt(3, 0);
+  if (!args.IsNone(4) && !args.IsTable(4)) {
+    luaL_argerror(args.state(), args.stack_index(4), "expected a points table");
+  }
+  const user::ExchangePoints points{
+      .maple_point = args.OptTableInt(4, "maplePoint").value_or(0),
+      .vote_point = args.OptTableInt(4, "votePoint").value_or(0),
+      .donation_point = args.OptTableInt(4, "donationPoint").value_or(0)};
+  const int32_t minutes = args.OptInt(5, 0);
   const int64_t now = util::NowUnixMillis();
   constexpr int64_t kLastItemExpiry =
       util::FileTimeToUnixMillis(std::numeric_limits<int64_t>::max());
@@ -1627,8 +1703,14 @@ LONEMS_SCRIPT_METHOD(User, exchange,
     luaL_argerror(args.state(), args.stack_index(3),
                   "periodDays is out of range");
   }
-  if (days > 0) {
-    const int64_t date_expire = now + (days * util::kMillisPerDay);
+  const int64_t day_expire = now + days * util::kMillisPerDay;
+  if (minutes < 0 ||
+      minutes > (kLastItemExpiry - day_expire) / util::kMillisPerMinute) {
+    luaL_argerror(args.state(), args.stack_index(5),
+                  "periodMinutes is out of range");
+  }
+  if (days > 0 || minutes > 0) {
+    const int64_t date_expire = day_expire + minutes * util::kMillisPerMinute;
     for (user::ItemDelta& item : std::span(items).first(deltas.size())) {
       if (item.count > 0) {
         item.date_expire = date_expire;
@@ -1637,7 +1719,7 @@ LONEMS_SCRIPT_METHOD(User, exchange,
   }
   return args.Return(!ResolveUser(self, args.state())
                           .inventory()
-                          .ExchangeItems(deltas, meso, true)
+                          .ExchangeItems(deltas, meso, true, points)
                           .has_value());
 }
 
@@ -1839,6 +1921,13 @@ LONEMS_SCRIPT_METHOD(User, dojangNextFloor, "(self) -> boolean") {
 LONEMS_SCRIPT_METHOD(User, showDojangRanking, "(self) -> boolean") {
   return args.Return(
       ResolveUser(self, args.state()).guild().ShowDojangRanking());
+}
+
+LONEMS_SCRIPT_METHOD(User, setSessionValue,
+                     "(self, key: string, value: string) -> boolean") {
+  return args.Return(
+      ResolveUser(self, args.state())
+          .SetSessionValue(args.CheckString(1), args.CheckString(2)));
 }
 
 }  // namespace lonems::script

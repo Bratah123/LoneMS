@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <utility>
 
 #include "game/character/character_stat.h"
 #include "game/character/new_character.h"
@@ -61,17 +62,13 @@ constexpr std::array<BodyPart, 8> kAccessoryBodyParts = {
     BodyPart::kEyeAcc,  BodyPart::kEarAcc};
 
 [[nodiscard]] bool IsDragonOrMechanicPart(const BodyPart part) {
-  const auto value = static_cast<int16_t>(part);
-  return (value >= static_cast<int16_t>(BodyPart::kDragonCap) &&
-          value <= static_cast<int16_t>(BodyPart::kDragonShoes)) ||
-         (value >= static_cast<int16_t>(BodyPart::kMechanicEngine) &&
-          value <= static_cast<int16_t>(BodyPart::kMechanicTransister));
+  return (part >= BodyPart::kDragonCap && part <= BodyPart::kDragonShoes) ||
+         (part >= BodyPart::kMechanicEngine &&
+          part <= BodyPart::kMechanicTransister);
 }
 
 [[nodiscard]] bool IsTotemPart(const BodyPart part) {
-  const auto value = static_cast<int16_t>(part);
-  return value >= static_cast<int16_t>(BodyPart::kTotem) &&
-         value <= static_cast<int16_t>(BodyPart::kTotem3);
+  return part >= BodyPart::kTotem && part <= BodyPart::kTotem3;
 }
 
 // get_bodypart_from_item 0x582E50 with a gender: the first part, 0 if none
@@ -119,7 +116,7 @@ constexpr std::array<BodyPart, 8> kAccessoryBodyParts = {
 // A uniform nebulite of the grade, 0 when the grade loaded none
 [[nodiscard]] int32_t PickNebulite(const NebuliteGrade grade, util::Rng& rng) {
   const std::span<const int32_t> ids =
-      wz::ItemOptionInfo::Get().GetNebulites(static_cast<int32_t>(grade));
+      wz::ItemOptionInfo::Get().GetNebulites(std::to_underlying(grade));
   if (ids.empty()) {
     return 0;
   }
@@ -131,13 +128,12 @@ constexpr std::array<BodyPart, 8> kAccessoryBodyParts = {
 [[nodiscard]] NebuliteGrade RollGradeUp(const NebuliteGrade grade,
                                         const std::span<const int32_t> percents,
                                         util::Rng& rng) {
-  const auto index = static_cast<size_t>(grade);
-  if (index >= percents.size()) {
+  const auto index = std::to_underlying(grade);
+  if (index < 0 || std::cmp_greater_equal(index, percents.size())) {
     return grade;
   }
   const bool up = rng.Roll(percents[index], constants::kMaxSuccessPercent);
-  return up ? static_cast<NebuliteGrade>(static_cast<int8_t>(grade) + 1)
-            : grade;
+  return up ? static_cast<NebuliteGrade>(index + 1) : grade;
 }
 
 }  // namespace
@@ -282,6 +278,15 @@ int32_t RollAlienCube(const int32_t nebulite_id, util::Rng& rng) {
   }
   return PickNebulite(RollGradeUp(grade, nc::kAlienCubeGradeUpPercent, rng),
                       rng);
+}
+
+int32_t RollBoAlienCube(const int32_t nebulite_id, util::Rng& rng) {
+  constexpr std::array<int32_t, 4> kBoGradeUpPercent = {10, 5, 2, 1};
+  const NebuliteGrade grade = GetNebuliteGrade(nebulite_id);
+  if (grade == NebuliteGrade::kNone) {
+    return 0;
+  }
+  return PickNebulite(RollGradeUp(grade, kBoGradeUpPercent, rng), rng);
 }
 
 int32_t RollNebuliteFusion(const int32_t first_id, const int32_t second_id,

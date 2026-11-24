@@ -36,6 +36,8 @@ constexpr uint32_t kNoBurnedRemovals = 0;
 constexpr uint8_t kMobSuspendReleased = 1;
 constexpr uint8_t kMobTeleportRequestFollows = 0;
 constexpr uint8_t kMobTeleportPlaySkillAfter = 1;
+// CMob::OnDamaged 0xAE9030 computes (100 * cur_hp) / max_hp in int32
+constexpr int32_t kMaxClientDamagedByMobHp = 21'000'000;
 
 }  // namespace
 
@@ -206,8 +208,16 @@ OutPacket MobDamaged(const game::mob::Mob& mob, const int32_t amount,
   packet.Encode4(static_cast<uint32_t>(amount));
   if (mob.mob_template().damaged_by_mob() != 0 ||
       game::mob::IsMinionTemplate(mob.template_id())) {
-    packet.Encode4(static_cast<uint32_t>(mob.client_hp()));
-    packet.Encode4(static_cast<uint32_t>(mob.client_max_hp()));
+    int32_t cur_hp = std::max(mob.client_hp(), 0);
+    int32_t max_hp = mob.client_max_hp();
+    if (max_hp > kMaxClientDamagedByMobHp) {
+      const int32_t scaled = static_cast<int32_t>(
+          int64_t{cur_hp} * kMaxClientDamagedByMobHp / max_hp);
+      cur_hp = cur_hp > 0 ? std::clamp(scaled, 1, kMaxClientDamagedByMobHp) : 0;
+      max_hp = kMaxClientDamagedByMobHp;
+    }
+    packet.Encode4(static_cast<uint32_t>(cur_hp));
+    packet.Encode4(static_cast<uint32_t>(max_hp));
   }
   return packet;
 }

@@ -15,7 +15,7 @@ CREATE TABLE schema_version (
   CONSTRAINT schema_version_single_row CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO schema_version (id, version) VALUES (1, 43);
+INSERT INTO schema_version (id, version) VALUES (1, 44);
 
 CREATE TABLE accounts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -39,6 +39,7 @@ CREATE TABLE accounts (
   nx_prepaid INT NOT NULL DEFAULT 0,
   maple_point INT NOT NULL DEFAULT 0,
   reward_point INT NOT NULL DEFAULT 0,
+  vote_point INT NOT NULL DEFAULT 0,
   block_reason TINYINT UNSIGNED NOT NULL DEFAULT 0,
   block_expire BIGINT NOT NULL DEFAULT 0,
   chat_block_reason TINYINT UNSIGNED NOT NULL DEFAULT 0,
@@ -288,6 +289,7 @@ CREATE TABLE items (
   exp BIGINT NOT NULL DEFAULT 0,
   durability INT NOT NULL DEFAULT -1,
   iuc INT NOT NULL DEFAULT 0,
+  donor_slots TINYINT UNSIGNED NOT NULL DEFAULT 0,
   pvp_damage SMALLINT NOT NULL DEFAULT 0,
   reduce_req TINYINT UNSIGNED NOT NULL DEFAULT 0,
   special_attribute SMALLINT NOT NULL DEFAULT 0,
@@ -1240,6 +1242,7 @@ CREATE TABLE cash_charges (
   charge_id BIGINT NOT NULL AUTO_INCREMENT,
   account_id INT UNSIGNED NOT NULL,
   currency TINYINT UNSIGNED NOT NULL,
+  world_id TINYINT UNSIGNED NOT NULL DEFAULT 0,
   amount INT NOT NULL,
   source VARCHAR(32) NOT NULL DEFAULT '',
   request_id BIGINT NOT NULL,
@@ -1248,6 +1251,23 @@ CREATE TABLE cash_charges (
   PRIMARY KEY (charge_id),
   UNIQUE KEY cash_charges_request (source, request_id),
   KEY cash_charges_pending (account_id, applied_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE account_world_points (
+  account_id INT UNSIGNED NOT NULL,
+  world_id TINYINT UNSIGNED NOT NULL,
+  donation_point INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (account_id, world_id),
+  CONSTRAINT account_world_points_owner FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE account_services (
+  account_id INT UNSIGNED NOT NULL,
+  scope SMALLINT UNSIGNED NOT NULL,
+  service VARCHAR(32) NOT NULL,
+  expires_at BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (account_id, scope, service),
+  CONSTRAINT account_services_owner FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE cash_shop_favorites (

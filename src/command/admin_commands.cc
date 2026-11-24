@@ -25,6 +25,7 @@
 #include "game/character/cosmetic/cosmetic.h"
 #include "game/character/level.h"
 #include "game/character/new_character.h"
+#include "game/constants/instance/party_quest_constants.h"
 #include "game/constants/item/enchant_constants.h"
 #include "game/constants/mob/elite_mob_constants.h"
 #include "game/evolving/evolving_system.h"
@@ -1810,7 +1811,17 @@ void ReloadCashShopCommand(const CommandContext& context) {
       });
 }
 
-std::optional<db::CashCurrency> ParseCashCurrency(const std::string_view text) {
+std::optional<db::CashCurrency> ParseCashCurrency(const std::string_view text,
+                                                  const bool points) {
+  if (points) {
+    if (text == "vote") {
+      return db::CashCurrency::kVotePoint;
+    }
+    if (text == "donation") {
+      return db::CashCurrency::kDonationPoint;
+    }
+    return std::nullopt;
+  }
   if (text == "credit") {
     return db::CashCurrency::kNxCredit;
   }
@@ -1831,60 +1842,47 @@ constexpr std::string_view kCommandChargeSource = "command";
 
 struct NxLookupOutcome {
   uint32_t account_id = 0;
+  uint8_t world_id = 0;
   std::optional<db::CashBalance> balance;
 };
-
-// The charged account's character, when it is on this channel
-user::User* FindChargedUser(server::ChannelServer& server, user::User& user,
-                            const std::string_view name,
-                            const uint32_t account_id) {
-  user::User* charged = name.empty() ? &user : server.FindUserByName(name);
-  return charged != nullptr && charged->account_id() == account_id &&
-                 charged->state() != user::UserState::kDetached
-             ? charged
-             : nullptr;
-}
 
 void SendNxChargeReply(server::ChannelServer& server,
                        const std::weak_ptr<user::User>& weak,
                        const std::string_view name, const uint32_t account_id,
+                       const uint8_t world_id,
                        const db::Result<db::CashBalance>& result) {
+  if (result) {
+    server.sessions().RefreshCash(account_id);
+  }
   const std::shared_ptr<user::User> user = weak.lock();
   if (user == nullptr || user->state() == user::UserState::kDetached) {
     return;
-  }
-  if (result) {
-    if (user::User* charged =
-            FindChargedUser(server, *user, name, account_id)) {
-      charged->inventory().SetCashBalance(*result);
-    }
   }
   const std::string text =
       result
           ? std::format(
                 "Cash of {} is now NX Credit {}, Maple Points "
-                "{}, reward points {}, NX Prepaid {}.",
+                "{}, reward points {}, NX Prepaid {}, Vote Points {}, Donation "
+                "Points {}.",
                 name.empty() ? "your account" : name, result->nx_credit,
-                result->maple_point, result->reward_point, result->nx_prepaid)
+                result->maple_point, result->reward_point, result->nx_prepaid,
+                result->vote_point, result->donation_points.at(world_id))
           : std::format("Charge failed: {}.", result.error().message);
   user->socket().SendPacket(net::packets::user::UserChatMsg(
       net::packets::user::ChatLogType::kSystem, text));
 }
 
-}  // namespace
-
-LONEMS_COMMAND("nx", kTester, "<credit|prepaid|maple|reward> <amount> [name]",
-               "Charges cash to your account, or to the account of a "
-               "character. A negative amount takes it away.") {
+void ChargeAccountCommand(const CommandContext& context, const bool points) {
   const std::span<const std::string_view> args = context.args();
   const std::optional<db::CashCurrency> currency =
-      args.size() == 2 || args.size() == 3 ? ParseCashCurrency(args[0])
+      args.size() == 2 || args.size() == 3 ? ParseCashCurrency(args[0], points)
                                            : std::nullopt;
   const std::optional<int32_t> amount =
       currency ? ParseNumber<int32_t>(args[1]) : std::nullopt;
-  if (!currency || !amount || *amount == 0) {
-    context.Reply("Usage: {}nx <credit|prepaid|maple|reward> <amount> [name]",
-                  kCommandPrefix);
+  if (!currency || !amount || *amount == 0 || (points && *amount < 0)) {
+    context.Reply("Usage: {}{}", kCommandPrefix,
+                  points ? "points <vote|donation> <positive amount> [name]"
+                         : "nx <credit|prepaid|maple|reward> <amount> [name]");
     return;
   }
   const std::optional<int64_t> request_id =
@@ -1903,10 +1901,12 @@ LONEMS_COMMAND("nx", kTester, "<credit|prepaid|maple|reward> <amount> [name]",
   const size_t connection_count = database.connection_count();
   database.Run(
       own_account, context.server().game_context().get_executor(),
-      [name, own_account, connection_count, currency = *currency,
-       amount = *amount, request_id = *request_id](
+      [name, own_account,
+       own_world = context.user().character_data().world_id(), connection_count,
+       currency = *currency, amount = *amount, request_id = *request_id](
           db::Connection& connection) -> db::Result<NxLookupOutcome> {
         uint32_t account_id = own_account;
+        uint8_t world_id = own_world;
         if (!name.empty()) {
           auto found = db::FindCharacterAccountByName(connection, name);
           if (!found) {
@@ -1918,8 +1918,10 @@ LONEMS_COMMAND("nx", kTester, "<credit|prepaid|maple|reward> <amount> [name]",
           }
           const db::CharacterAccount& target = **found;
           account_id = target.account_id;
+          world_id = target.world_id;
           if (account_id % connection_count != own_account % connection_count) {
             return NxLookupOutcome{.account_id = account_id,
+                                   .world_id = world_id,
                                    .balance = std::nullopt};
           }
         }
@@ -1928,44 +1930,63 @@ LONEMS_COMMAND("nx", kTester, "<credit|prepaid|maple|reward> <amount> [name]",
                                        .currency = currency,
                                        .amount = amount,
                                        .source = kCommandChargeSource,
-                                       .request_id = request_id},
+                                       .request_id = request_id,
+                                       .world_id = world_id},
                                       util::NowUnixMillis());
         if (!charged) {
           return std::unexpected(std::move(charged.error()));
         }
-        return NxLookupOutcome{.account_id = account_id, .balance = *charged};
+        return NxLookupOutcome{.account_id = account_id,
+                               .world_id = world_id,
+                               .balance = *charged};
       },
       [&server = context.server(), weak = context.user().weak_from_this(), name,
        currency = *currency, amount = *amount,
        request_id = *request_id](db::Result<NxLookupOutcome> outcome) {
         if (!outcome) {
-          SendNxChargeReply(server, weak, name, 0,
+          SendNxChargeReply(server, weak, name, 0, 0,
                             std::unexpected(std::move(outcome.error())));
           return;
         }
         if (outcome->balance) {
           SendNxChargeReply(server, weak, name, outcome->account_id,
-                            *outcome->balance);
+                            outcome->world_id, *outcome->balance);
           return;
         }
         const uint32_t target_account = outcome->account_id;
         server.database().Run(
             target_account, server.game_context().get_executor(),
-            [target_account, currency, amount,
+            [target_account, world_id = outcome->world_id, currency, amount,
              request_id](db::Connection& connection) {
               return db::ChargeCash(connection,
                                     {.account_id = target_account,
                                      .currency = currency,
                                      .amount = amount,
                                      .source = kCommandChargeSource,
-                                     .request_id = request_id},
+                                     .request_id = request_id,
+                                     .world_id = world_id},
                                     util::NowUnixMillis());
             },
-            [&server, weak, name,
+            [&server, weak, name, world_id = outcome->world_id,
              target_account](const db::Result<db::CashBalance>& result) {
-              SendNxChargeReply(server, weak, name, target_account, result);
+              SendNxChargeReply(server, weak, name, target_account, world_id,
+                                result);
             });
       });
+}
+
+}  // namespace
+
+LONEMS_COMMAND("nx", kTester, "<credit|prepaid|maple|reward> <amount> [name]",
+               "Charges cash to your account, or to the account of a "
+               "character. A negative amount takes it away.") {
+  ChargeAccountCommand(context, false);
+}
+
+LONEMS_COMMAND("points", kTester, "<vote|donation> <amount> [name]",
+               "Credits Vote Points to the account or Donation Points to the "
+               "character's world.") {
+  ChargeAccountCommand(context, true);
 }
 
 LONEMS_COMMAND("reload", kTester,
@@ -2657,10 +2678,13 @@ LONEMS_COMMAND("pq", kAdmin,
         context.Reply("Usage: {}pq points [count]", kCommandPrefix);
         return;
       }
-      game::field::SetPartyQuestPoints(user, *count);
+      user.quests().SetPointBalance(game::constants::kPartyQuestPointQuest,
+                                    *count);
     }
-    context.Reply("Party Points: {}.",
-                  game::field::PartyQuestPoints(user.character_data()));
+    context.Reply(
+        "Party Points: {}.",
+        game::shop::GetPointBalance(user.character_data(),
+                                    game::constants::kPartyQuestPointQuest));
     return;
   }
   if (run == nullptr) {

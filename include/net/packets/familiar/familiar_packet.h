@@ -50,6 +50,20 @@ void EncodeFamiliarInit(OutPacket& packet,
 // LP 632: notice 9144
 [[nodiscard]] OutPacket FamiliarInvalidName();
 
+// CUIFamiliarBoosterPack::OnBoosterPackResult 0xE1B936 -> UI state
+enum class BoosterPackResult : uint8_t {
+  kReady = 0x9A,
+  kReveal = 0x9B,
+  kCards = 0x9C,
+  kRefused = 0x9D
+};
+// CUIFamiliarBoosterPack::OnBoosterPackResult 0xE1BB08 -> USE space notice
+enum class BoosterPackRefusal : uint8_t { kInvalid = 0, kInventoryFull = 5 };
+[[nodiscard]] OutPacket FamiliarBoosterPackResult(BoosterPackResult result);
+[[nodiscard]] OutPacket FamiliarBoosterPackCards(
+    const game::familiar::BoosterPackCards& cards);
+[[nodiscard]] OutPacket FamiliarBoosterPackRefused(BoosterPackRefusal reason);
+
 }  // namespace lonems::net::packets::familiar
 
 #endif  // LONEMS_NET_PACKETS_FAMILIAR_FAMILIAR_PACKET_H_

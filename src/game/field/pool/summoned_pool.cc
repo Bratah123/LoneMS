@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <format>
+#include <limits>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -46,6 +47,7 @@
 #include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "util/time.h"
 #include "world/party/party.h"
 #include "wz/mob_info.h"
@@ -74,7 +76,7 @@ uint8_t OwnerLevel(const user::User& owner) {
 
 bool IsOwnedBy(const Summoned& summoned, const uint32_t owner_id,
                const int32_t skill_id) {
-  return summoned.owner_id() == owner_id &&
+  return !summoned.is_donor_clone() && summoned.owner_id() == owner_id &&
          (skill_id == kAllSummonedSkills || summoned.skill_id() == skill_id);
 }
 
@@ -294,8 +296,58 @@ void BoundOwnerStreamLines(const SummonedReplayContext& context,
 
 }  // namespace
 
+void SummonedPool::SetDonorClone(user::User& owner, const bool active) {
+  auto& id = owner.donor().clone_id;
+  const auto* present = id == 0 ? nullptr : summoned_.Find(id);
+  if (present != nullptr && present->is_donor_clone() &&
+      present->owner_id() == owner.character_id()) {
+    if (!active) {
+      owner.field()->user_pool().Broadcast(
+          net::packets::summoned::SummonedLeaveField(
+              *present, SummonedLeaveType::kDefault));
+      summoned_.Erase(id);
+      id = 0;
+    }
+    return;
+  }
+  id = 0;
+  if (!active ||
+      std::ranges::any_of(summoned_.objects(), [&](const Summoned& actor) {
+        return actor.owner_id() == owner.character_id() &&
+               summoned::IsUserCloneSummonedSkill(actor.skill_id());
+      })) {
+    return;
+  }
+  constexpr auto kDarkServant =
+      skill::SkillIdValue(skill::SkillId::kNightWalker3DarkServant);
+  const auto* skill = wz::SkillInfo::Get().GetSkill(kDarkServant);
+  if (skill == nullptr || skill->max_level() < 1 ||
+      std::cmp_greater(skill->max_level(),
+                       std::numeric_limits<uint8_t>::max())) {
+    return;
+  }
+  const auto& pos = owner.position();
+  Summoned image(owner.character_id(), kDarkServant,
+                 static_cast<uint8_t>(skill->max_level()),
+                 {.x = pos.x,
+                  .y = pos.y,
+                  .foothold = pos.foothold,
+                  .left = (pos.move_action & 1) != 0},
+                 {.move_ability = summoned::MoveAbility::kWalkClone,
+                  .assist_type = summoned::AssistType::kNone},
+                 SummonedClock::now(), std::chrono::milliseconds::zero());
+  image.set_donor_clone();
+  id = summoned_.Insert(image);
+  auto* created = summoned_.Find(id);
+  created->set_id(id);
+  owner.field()->user_pool().Broadcast(
+      net::packets::summoned::SummonedEnterField(
+          *created, owner.character_data(),
+          SummonedEnterType::kCreateSummoned));
+}
+
 const Summoned* SummonedPool::Create(
-    const Field& field, const user::User& owner, const wz::SkillEntry& skill,
+    const Field& field, user::User& owner, const wz::SkillEntry& skill,
     const uint8_t skill_level, const summoned::SummonedPosition& position,
     const summoned::SummonedType type, const SummonedClock::time_point now,
     const std::optional<summoned::SummonedBounds>& bounds,
@@ -314,10 +366,13 @@ const Summoned* SummonedPool::Create(
   } else {
     placed.foothold = owner.position().foothold;
   }
+  auto duration =
+      summoned::GetSummonedDuration(owner.character_data(), skill, skill_level);
+  if (owner.donor().Has(donor::Perk::kSummonTime)) {
+    duration += duration * 21 / util::kPercent;
+  }
   Summoned created(owner.character_id(), skill.skill_id(), skill_level, placed,
-                   type, now,
-                   summoned::GetSummonedDuration(owner.character_data(), skill,
-                                                 skill_level));
+                   type, now, duration);
   created.set_attack_damage(GetInitAttackDamage(owner, created));
   if (summoned::IsHpDecoySkill(skill.skill_id())) {
     created.SetMaxHp(skill.GetLevelData(skill_level).x());
@@ -327,6 +382,10 @@ const Summoned* SummonedPool::Create(
   }
   if (show_mob) {
     created.set_show_mob(*show_mob);
+  }
+  if (owner.donor().clone_id != 0 &&
+      summoned::IsUserCloneSummonedSkill(skill.skill_id())) {
+    SetDonorClone(owner, false);
   }
   created.set_look_id(summoned::GetSummonedLook(owner, skill.skill_id()));
   const ObjectId id = summoned_.Insert(created);
@@ -359,6 +418,13 @@ size_t SummonedPool::RemoveOwned(const uint32_t owner_id,
   // Erase moves the last summon into the hole, so walk from the back
   for (size_t index = summoned_.size(); index > 0; --index) {
     const Summoned& summoned = summoned_.objects()[index - 1];
+    if (summoned.is_donor_clone() && skill_id == kAllSummonedSkills &&
+        summoned.owner_id() == owner_id) {
+      users.Broadcast(
+          net::packets::summoned::SummonedLeaveField(summoned, leave));
+      summoned_.Erase(summoned.id());
+      continue;
+    }
     if (!IsOwnedBy(summoned, owner_id, skill_id)) {
       continue;
     }
@@ -376,7 +442,8 @@ std::optional<RemovedSummoned> SummonedPool::RemoveOwnedById(
     const uint32_t owner_id, const ObjectId summoned_id,
     const SummonedLeaveType leave, const UserPool& users) {
   const Summoned* summoned = summoned_.Find(summoned_id);
-  if (summoned == nullptr || summoned->owner_id() != owner_id) {
+  if (summoned == nullptr || summoned->is_donor_clone() ||
+      summoned->owner_id() != owner_id) {
     return std::nullopt;
   }
   const RemovedSummoned removed{.summoned = *summoned, .leave = leave};
@@ -414,7 +481,9 @@ void SummonedPool::TakeOwned(const uint32_t owner_id, const UserPool& users,
     }
     users.Broadcast(net::packets::summoned::SummonedLeaveField(
         summoned, SummonedLeaveType::kLeaveField));
-    out.push_back(summoned);
+    if (!summoned.is_donor_clone()) {
+      out.push_back(summoned);
+    }
     summoned_.Erase(summoned.id());
   }
 }
@@ -519,6 +588,9 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
   bool owner_stream = false;
   {
     const Summoned* drawn = summoned_.Find(request.summoned_id);
+    if (drawn != nullptr && drawn->is_donor_clone()) {
+      return;
+    }
     owner_stream = drawn != nullptr &&
                    drawn->owner_id() == owner.character_id() &&
                    combat::DrawsOwnerCalcDamage(drawn->skill_id());
@@ -790,7 +862,8 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
                                   attacker, OwnerLevel(owner), accepted),
                               &owner);
   combat::AttackResult result;
-  for (const summoned::SummonedAttackTarget& target : accepted.target_list()) {
+  for (size_t kept = 0; kept < accepted.target_count; ++kept) {
+    const auto& target = accepted.targets[kept];
     const mob::Mob* hit = field.mob_pool().Find(target.mob_id);
     const int16_t hit_x = hit == nullptr ? target.mob_x : hit->x();
     const int16_t hit_y = hit == nullptr ? target.mob_y : hit->y();
@@ -835,7 +908,7 @@ std::optional<SummonedDecoyHit> SummonedPool::OnHit(
     const Field& field, const user::User& owner,
     const summoned::SummonedHitRequest& hit, const int32_t relay_damage) {
   Summoned* summoned = FindOwnedById(summoned_, owner, hit.summoned_id, "hit");
-  if (summoned == nullptr) {
+  if (summoned == nullptr || summoned->is_donor_clone()) {
     return std::nullopt;
   }
   const bool names_mob = summoned::IsSummonedHitWithMobId(summoned->skill_id());
@@ -913,6 +986,9 @@ void SummonedPool::OnSkill(const Field& field, user::User& requester,
     return;
   }
   Summoned* summoned = summoned_.Find(request.summoned_id);
+  if (summoned != nullptr && summoned->is_donor_clone()) {
+    return;
+  }
   if (summoned == nullptr) {
     util::LogDebug("[Summoned] {} skill for summon {}, which is gone",
                    requester.character_id(), request.summoned_id);

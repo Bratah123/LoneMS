@@ -1137,7 +1137,8 @@ int32_t GetKeydownFullGaugeSkill(const int32_t skill_id) {
 }
 
 bool IsPartyStatChangeSkill(const int32_t skill_id) {
-  return std::ranges::binary_search(kPartyStatChangeSkills,
+  return IsPartyStatChangeAdminSkill(skill_id) ||
+         std::ranges::binary_search(kPartyStatChangeSkills,
                                     static_cast<SkillId>(skill_id));
 }
 

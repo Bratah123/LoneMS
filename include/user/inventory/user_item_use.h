@@ -18,6 +18,7 @@
 #include <variant>
 #include <vector>
 
+#include "game/item/item_mixer.h"
 #include "game/item/lottery_item.h"
 #include "user/user.h"
 
@@ -27,6 +28,10 @@ class MovePath;
 struct SummonedDecoyHit;
 struct B2BodyRequest;
 }  // namespace lonems::game::field
+
+namespace lonems::game::shop {
+class ShopInfo;
+}  // namespace lonems::game::shop
 
 namespace lonems::wz {
 class QuestTemplate;
@@ -56,6 +61,9 @@ class UserItemUse {
   }
   // Always answers LP 72 so the client unlocks
   void OnSkillLearnItemUseRequest(int16_t position, int32_t item_id);
+  void OnMixerRequest(const game::item::MixerRequest& request,
+                      const game::shop::ShopInfo& shops);
+  void OpenMixerBook(int16_t position, int32_t item_id);
   // CP 180 or CP 172 type 78. Always answers LP 73 so the client unlocks
   void OnSkillResetItemUseRequest(int16_t position, int32_t item_id);
   // CP 181 or CP 172 type 110. Always answers LP 74 so the client unlocks
@@ -109,6 +117,8 @@ class UserItemUse {
                                   std::chrono::steady_clock::time_point now);
   bool ApplyStatChangeItemEffect(int32_t item_id,
                                  std::chrono::steady_clock::time_point now);
+  [[nodiscard]] bool BuyItemBuff(int32_t item_id, int32_t price,
+                                 std::chrono::steady_clock::time_point now);
   // Always answered by LP 42. The field to warp to, or nullopt
   [[nodiscard]] std::optional<int32_t> OnPortalScrollUse(
       int16_t position, int32_t item_id,
@@ -133,7 +143,15 @@ class UserItemUse {
   }
 
  private:
+  [[nodiscard]] std::optional<std::string_view> CheckStatChangeItem(
+      int32_t item_id, std::chrono::steady_clock::time_point now) const;
   User& user_;
+  struct MixerSelection {
+    std::array<int64_t, 3> serials;
+    std::array<game::item::MixerSlot, 3> slots;
+    bool operator==(const MixerSelection&) const = default;
+  };
+  std::optional<MixerSelection> mixer_selection_;
   std::optional<game::item::PendingLottery> pending_lottery_;
   std::chrono::steady_clock::time_point last_ad_board_open_;
   std::chrono::steady_clock::time_point last_stat_change_item_use_;

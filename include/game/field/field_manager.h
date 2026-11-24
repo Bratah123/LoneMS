@@ -114,6 +114,9 @@ class FieldManager {
   void set_on_mob_killed(std::function<void(user::User&, int32_t)> callback) {
     on_mob_killed_ = std::move(callback);
   }
+  void set_on_pet_pickup(std::function<void(user::User&, int32_t)> callback) {
+    on_pet_pickup_ = std::move(callback);
+  }
 
   // The reward tables every field of the channel rolls from
   void set_rewards(std::shared_ptr<const reward::RewardInfo> rewards) {
@@ -176,6 +179,7 @@ class FieldManager {
   std::function<void(user::User&, const ReactorHitResult&)>
       on_reactor_destroyed_;
   std::function<void(user::User&, int32_t)> on_mob_killed_;
+  std::function<void(user::User&, int32_t)> on_pet_pickup_;
 };
 
 }  // namespace lonems::game::field

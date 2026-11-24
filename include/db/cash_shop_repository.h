@@ -78,7 +78,15 @@ struct CashShopLikeCount {
     Connection& connection, uint32_t account_id, uint8_t world_id,
     std::span<const CashCharge> unsaved, int64_t now);
 
-// One transaction: adds every pending charge and marks it applied
+struct CashBalanceSnapshot {
+  CashBalance balance;
+  std::vector<CashCharge> applied;
+};
+
+[[nodiscard]] Result<CashBalanceSnapshot> RefreshAccountCash(
+    Connection& connection, uint32_t account_id,
+    std::span<const CashCharge> sealed, int64_t now);
+
 [[nodiscard]] Result<CashBalance> ApplyCashCharges(Connection& connection,
                                                    uint32_t account_id,
                                                    int64_t now);
@@ -193,8 +201,9 @@ enum class CashMoveOutcome : uint8_t {
 struct CharacterAccount {
   uint32_t character_id = 0;
   uint32_t account_id = 0;
+  uint8_t world_id = 0;
 
-  LONEMS_COLUMNS(character_id, account_id)
+  LONEMS_COLUMNS(character_id, account_id, world_id)
 };
 
 [[nodiscard]] Result<std::optional<CharacterAccount>>

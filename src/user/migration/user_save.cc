@@ -41,11 +41,13 @@ CharacterSnapshot UserSave::SnapshotCharacterData(
   } else {
     cash_charges = user_.mutable_account().SealCashCharges();
   }
-  return CharacterSnapshot{.character = std::move(copy),
-                           .key_mapped = user_.mutable_key_mapped(),
-                           .save_seq = save_seq,
-                           .trunk = user_.trunk().SnapshotDirtyTrunk(),
-                           .cash_charges = std::move(cash_charges)};
+  return CharacterSnapshot{
+      .character = std::move(copy),
+      .key_mapped = user_.mutable_key_mapped(),
+      .save_seq = save_seq,
+      .trunk = user_.trunk().SnapshotDirtyTrunk(),
+      .cash_charges = std::move(cash_charges),
+      .account_services = user_.account().changed_services()};
 }
 
 namespace {}  // namespace

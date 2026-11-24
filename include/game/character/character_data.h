@@ -22,6 +22,8 @@
 
 namespace lonems::game::character {
 
+inline constexpr std::string_view kReturnEffectEquipKey = "return_effect_equip";
+
 struct SkillRecord {
   int32_t skill_id = 0;
   int32_t level = 0;
@@ -240,6 +242,8 @@ class CharacterData {
   [[nodiscard]] db::CharacterRows ToRows(uint64_t save_seq) const;
 
   void Encode(net::OutPacket& packet, uint64_t flags) const;
+  [[nodiscard]] int64_t ReturnEffectEquipSn() const;
+  void EncodeReturnEffectInfo(net::OutPacket& packet) const;
   void Decode(net::InPacket& packet);
 
   [[nodiscard]] uint32_t id() const { return character_stat_.character_id; }
@@ -390,7 +394,6 @@ class CharacterData {
   void DecodeQuestRecords(net::InPacket& packet);
   void EncodeBags(net::OutPacket& packet, inventory::InventoryType type) const;
   void DecodeBags(net::InPacket& packet, inventory::InventoryType type);
-  void EncodeHeldItem(net::OutPacket& packet, int16_t position) const;
   // The held Black or Memory result, shown with its equip's serial
   void EncodeMemorialCubeItem(net::OutPacket& packet) const;
   [[nodiscard]] bool DecodeHeldItem(net::InPacket& packet, int16_t position);

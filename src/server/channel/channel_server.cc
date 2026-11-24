@@ -268,6 +268,13 @@ ChannelServer::ChannelServer(
       [this](user::User& user, const int32_t template_id) {
         RunMobScript(*this, user, template_id);
       });
+  field_manager_.set_on_pet_pickup(
+      [this](user::User& user, const int32_t item_id) {
+        if (!RunItemScript(*this, user, kNoItemPosition, item_id)) {
+          util::LogWarn("[Pet] {} picked up item {} whose script did not start",
+                        user.character_id(), item_id);
+        }
+      });
   field_manager_.script_engine().set_on_ask_expired(
       [this](user::User& user, const script::ConversationHandle handle) {
         FinishScriptStep(*this, user, handle);
@@ -387,6 +394,11 @@ size_t ChannelServer::AutoSaveNow(
   std::vector<user::User*>& candidates = auto_save_candidates_;
   candidates.clear();
   users_.ForEach([&](user::User& user) {
+    if (user.state() == user::UserState::kInField &&
+        user.inventory().cash_refresh_pending() &&
+        !user.save().save_in_flight()) {
+      RefreshCashBalance(*this, user);
+    }
     if (user.state() != user::UserState::kInField || !user.dirty() ||
         user.save().save_in_flight()) {
       return;
@@ -526,8 +538,15 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
   if (carries_unsaved || restored_cores) {
     entered.MarkDirty();
   }
-  sessions_.Move(entered.account_id(), entered.session(),
-                 AccountLocation::kChannel);
+  sessions_.Move(
+      entered.account_id(), entered.session(), AccountLocation::kChannel,
+      [this, weak = entered.weak_from_this()] {
+        asio::post(game_context_, [this, weak] {
+          if (const auto player = weak.lock(); player && player->in_field()) {
+            RefreshCashBalance(*this, *player);
+          }
+        });
+      });
   entered.monster_book().RefreshCodexEquip(false);
   game::commerce::RecoverStaleSettlement(entered);
   game::commerce::ApplyTradeDayReset(entered, util::NowUnixMillis());
@@ -556,6 +575,7 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
   if (entered.state() != user::UserState::kInField) {
     return;
   }
+  RefreshCashBalance(*this, entered);
   game::field::StripPartyQuestItems(
       entered, field_manager_.script_engine().party_quests());
   SendKeyMappedInit(entered);
@@ -810,7 +830,9 @@ void ChannelServer::LeaveGame(user::User& user) {
             .key_mapped = user.key_mapped(),
             .save_seq = save_seq,
             .trunk = std::move(trunk),
-            .cash_charges = user.mutable_account().SealCashCharges()},
+            .cash_charges = user.mutable_account().SealCashCharges(),
+            .account_services = user.account().changed_services(),
+            .rename = user.save().rename()},
         std::move(release));
   } else {
     user::AfterCharacterSaves(database_, user.character_id(),

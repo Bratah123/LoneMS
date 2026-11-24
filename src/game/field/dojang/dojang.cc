@@ -111,6 +111,10 @@ void GrantDojangBelts(user::User& user, const int32_t cleared) {
   }
 }
 
+void GainDojangPoints(user::User& user, const int32_t points) {
+  user.quests().GainPoints(constants::kDojangPointQuest, points, "Dojo Points");
+}
+
 using DojangRoster = std::array<user::User*, world::party::kMaxPartyMembers>;
 
 std::optional<std::string_view> GatherDojangParty(const user::User& leader,
@@ -330,10 +334,13 @@ class DojangRun final : public FieldInstanceOwner {
       }
       member->cleared_stage = Stage();
       if (mode_ == DojangMode::kHard) {
-        member->time_points +=
+        const int32_t time_points =
             (static_cast<int32_t>(Limit().count()) - Seconds(used)) *
             constants::kDojangHardTimePointsPerSecond;
+        member->time_points += time_points;
+        GainDojangPoints(*user, time_points);
       } else if (mode_ == DojangMode::kRanked) {
+        GainDojangPoints(*user, constants::kDojangRankedPointsPerStage);
         if (Stage() % constants::kDojangBeltInterval == 0) {
           GrantDojangBelts(*user, Stage());
         }
@@ -341,8 +348,12 @@ class DojangRun final : public FieldInstanceOwner {
           user->world_notifier()->OnDojangClear(
               *user, static_cast<uint32_t>(run_seconds), cleared_at);
         }
-      } else if (final) {
-        user->quests().SetQuestRecord(constants::kDojangNormalClearRecord, "1");
+      } else {
+        GainDojangPoints(*user, constants::kDojangNormalPointsPerStage);
+        if (final) {
+          user->quests().SetQuestRecord(constants::kDojangNormalClearRecord,
+                                        "1");
+        }
       }
     }
     util::LogInfo("[Dojang] instance {} cleared stage {} in {} seconds",
@@ -734,6 +745,7 @@ void CountDojangBonusItem(user::User& user, const uint32_t source_id) {
       source_id == run->boss_id()) {
     run->Member(user.character_id())->bonus_points +=
         constants::kDojangHardBonusPointsPerItem;
+    GainDojangPoints(user, constants::kDojangHardBonusPointsPerItem);
   }
 }
 

@@ -1,0 +1,8 @@
+speaker = 9270035
+
+[[tab]]
+name = "use"
+items = [
+  { item = 2431789, price = 5000000 },
+  { item = 2431790, price = 15000000 },
+]

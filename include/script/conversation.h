@@ -115,13 +115,18 @@ struct DropCashItemAction {
   int32_t count;
 };
 
+struct RenameAction {
+  std::string name;
+  int32_t donation_cost;
+};
+
 using EndAction =
     std::variant<WarpAction, OpenShopAction, OpenTrunkAction,
                  OpenStoreBankAction, OpenGachaponAction, NpcTalkAction,
                  EventStartAction, EnterDojangAction, LeaveDojangAction,
                  DojangNextFloorAction, StartMerchantUnionVoyageAction,
                  RetreatVoyageAction, DropCashItemAction, EncounterPortalAction,
-                 LeaveInstanceAction>;
+                 LeaveInstanceAction, RenameAction>;
 
 using ConversationSink = std::move_only_function<void(const net::OutPacket&)>;
 struct ConversationEnd {

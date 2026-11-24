@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <asio/any_io_executor.hpp>
+#include <bitset>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -12,10 +13,12 @@
 #include <vector>
 
 #include "account/account.h"
+#include "db/cash_shop_repository.h"
 #include "db/character_repository.h"
 #include "db/connection.h"
 #include "db/database.h"
 #include "db/pending_money_repository.h"
+#include "db/statements.h"
 #include "game/character/character_data.h"
 #include "game/constants/character/level_constants.h"
 #include "net/packet.h"
@@ -23,6 +26,7 @@
 #include "user/character_save.h"
 #include "user/key_mapped/key_mapped_data.h"
 #include "util/log.h"
+#include "util/time.h"
 
 namespace lonems::server {
 
@@ -39,8 +43,11 @@ MigrationTicket TakeAt(std::vector<MigrationTicket>& tickets,
 }
 
 struct LoadedCharacter {
+  std::vector<db::AccountService> services;
   std::unique_ptr<game::character::CharacterData> character;
   user::KeyMappedData key_mapped;
+  db::CashBalance balance;
+  std::bitset<db::kPointWorldCount> character_worlds;
 };
 
 db::Result<std::optional<LoadedCharacter>> LoadForMigration(
@@ -59,11 +66,44 @@ db::Result<std::optional<LoadedCharacter>> LoadForMigration(
     return std::nullopt;
   }
   const db::CharacterRows& loaded = **rows;
+  auto services =
+      db::LoadAccountServices(connection, loaded.character.account_id);
+  if (!services) {
+    return std::unexpected(std::move(services.error()));
+  }
+  auto balance = db::ApplyCashCharges(connection, loaded.character.account_id,
+                                      util::NowUnixMillis());
+  if (!balance) {
+    return std::unexpected(std::move(balance.error()));
+  }
+  std::bitset<db::kPointWorldCount> character_worlds;
+  auto worlds =
+      connection.statement(db::StatementId::kSelectAccountCharacterWorlds)
+          .Query(loaded.character.account_id);
+  if (!worlds) {
+    return std::unexpected(std::move(worlds.error()));
+  }
+  while (true) {
+    uint8_t id = 0;
+    auto found = worlds->Next(id);
+    if (!found) {
+      return std::unexpected(std::move(found.error()));
+    }
+    if (!*found) {
+      break;
+    }
+    if (id < character_worlds.size()) {
+      character_worlds.set(id);
+    }
+  }
   return LoadedCharacter{
+      .services = std::move(*services),
       .character = std::make_unique<game::character::CharacterData>(
           game::character::CharacterData::FromRows(loaded,
                                                    account_last_logout)),
-      .key_mapped = user::KeyMappedData::LoadOrDefault(loaded.key_mapped)};
+      .key_mapped = user::KeyMappedData::LoadOrDefault(loaded.key_mapped),
+      .balance = *balance,
+      .character_worlds = character_worlds};
 }
 
 }  // namespace
@@ -124,10 +164,18 @@ void MigrationRegistry::BeginLoad(const account::Account& account,
           return;
         }
         LoadedCharacter& parts = **loaded;
+        account::Account entered_account = account;
+        entered_account.set_cash_balance(parts.balance);
+        entered_account.LoadServices(std::move(parts.services));
+        auto& pendant_expiry = parts.character->mutable_ex().equip_ext_expire;
+        pendant_expiry = std::max(
+            pendant_expiry, entered_account.ServiceExpiry(
+                                parts.character->world_id(), "pendant_slot"));
+        entered_account.set_character_worlds(parts.character_worlds);
         OnLoaded(character_id, session,
                  CharacterLoad{.character = std::move(parts.character),
                                .key_mapped = parts.key_mapped,
-                               .account = account,
+                               .account = std::move(entered_account),
                                .temporary_stats = {},
                                .ad_board = {}});
       });
@@ -173,7 +221,8 @@ MigrationTake MigrationRegistry::Take(const MigrateInRequest& request,
     return MigrationRejected{.reason = "the ticket expired"};
   }
   if (ticket.target != target ||
-      request.world_id != static_cast<int32_t>(target.world_id)) {
+      std::cmp_not_equal(request.world_id,
+                         std::to_underlying(target.world_id))) {
     return MigrationRejected{.reason = "the ticket is for another server"};
   }
   if (request.identity.client_key != ticket.identity.client_key) {
@@ -279,12 +328,13 @@ void MigrationRegistry::Abandon(MigrationTicket ticket) {
   }
   if (auto* load = std::get_if<CharacterLoad>(&ticket.load);
       load != nullptr && ticket.unsaved_save_seq) {
-    user::SaveCharacter(database_,
-                        user::CharacterSnapshot{
-                            .character = std::move(load->character),
-                            .key_mapped = load->key_mapped,
-                            .save_seq = *ticket.unsaved_save_seq,
-                            .cash_charges = load->account.SealCashCharges()});
+    user::SaveCharacter(
+        database_, user::CharacterSnapshot{
+                       .character = std::move(load->character),
+                       .key_mapped = load->key_mapped,
+                       .save_seq = *ticket.unsaved_save_seq,
+                       .cash_charges = load->account.SealCashCharges(),
+                       .account_services = load->account.changed_services()});
   }
   sessions_.Release(ticket.account_id, ticket.session);
 }

@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "game/constants/item/enchant_constants.h"
+#include "game/item/item_mixer.h"
 #include "game/item/item_slot.h"
 #include "net/packet.h"
 
@@ -17,13 +18,17 @@ struct ItemUpgradeEffect {
   bool enchant_dlg = false;
   int32_t scroll_id = 0;
   int32_t equip_id = 0;
-  // CUIEnchantDlg::SetResult a4, the request's u16 extra
-  bool enchant_extra = false;
+  bool offer_pams_song = false;
 };
 
 // LP 445, to the field with the user included
 [[nodiscard]] OutPacket UserShowItemUpgradeEffect(
     uint32_t character_id, const ItemUpgradeEffect& effect);
+[[nodiscard]] OutPacket PamsSongDialog();
+[[nodiscard]] OutPacket UserShowPamsSongEffect(uint32_t character_id);
+[[nodiscard]] OutPacket UserMixerResult(uint32_t character_id,
+                                        game::item::MixerResult result,
+                                        int32_t item_id);
 
 // LP 449, to the user only (CUser::ShowItemReleaseEffect 0x145E860)
 [[nodiscard]] OutPacket UserShowItemReleaseEffect(uint32_t character_id,

@@ -281,9 +281,11 @@ std::optional<Grenade> GrenadeSlots::TakeExplosion(
     return std::nullopt;
   }
   std::optional<size_t> due;
+  const bool keyless =
+      key == 0 && !IsKeyedGrenadeExplosionSkill(explosion_skill_id);
   for (size_t i = 0; i < count_; ++i) {
     const Grenade& grenade = grenades_[i];
-    if ((key == 0 || grenade.key == key) && now >= grenade.explodes_from &&
+    if ((keyless || grenade.key == key) && now >= grenade.explodes_from &&
         now <= grenade.expires &&
         GetGrenadeExplosionSkill(grenade.skill_id) == explosion_skill_id &&
         (!due || grenade.explodes_from < grenades_[*due].explodes_from)) {

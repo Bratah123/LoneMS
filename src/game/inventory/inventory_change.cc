@@ -16,6 +16,7 @@
 #include "game/character/character_stat.h"
 #include "game/constants/instance/commerce_constants.h"
 #include "game/constants/mob/monster_book_constants.h"
+#include "game/donor/clone_item.h"
 #include "game/evolving/evolving_system.h"
 #include "game/inventory/bag.h"
 #include "game/inventory/inventory.h"
@@ -164,6 +165,9 @@ PlanBuilder::SlotState PlanBuilder::Current(const InventoryType tab,
     return state;
   }
   const item::ItemSlotBase& base = item::Base(slot->item);
+  if (base.item_id == donor::kCloneSoda && donor::IsCloneSoda(*slot)) {
+    return state;
+  }
   state.item_id = base.item_id;
   state.date_expire = base.date_expire;
   state.number = 1;
@@ -381,6 +385,26 @@ EquipCategory CategoryOf(const int32_t item_id) {
   return static_cast<EquipCategory>(item::ItemSubType(item_id));
 }
 
+bool IsBitsPart(const int16_t part) {
+  return part >= std::to_underlying(BodyPart::kBits) &&
+         part <= std::to_underlying(BodyPart::kBitsLast);
+}
+
+bool IsBitsStorage(const InventoryType tab, const int16_t position) {
+  return tab == InventoryType::kEquip && position >= kVirtualEquipFirst &&
+         position < kVirtualEquipEnd;
+}
+
+bool FitsBitsStorage(const Inventory& inventory, const int16_t from,
+                     const int16_t to) {
+  if (!IsBitsStorage(InventoryType::kEquip, to)) {
+    return true;
+  }
+  const InventoryItem* slot = inventory.Find(from);
+  return slot == nullptr ||
+         CategoryOf(item::Base(slot->item).item_id) == EquipCategory::kBits;
+}
+
 std::optional<EquipTarget> ToEquipTarget(const int16_t position) {
   if (position >= 0) {
     return std::nullopt;
@@ -390,7 +414,7 @@ std::optional<EquipTarget> ToEquipTarget(const int16_t position) {
     return EquipTarget{.part = part, .cash = false, .non_bp = true};
   }
   // EquipHelper::WearEquipItem 0x713670 sends a totem as a normal part
-  if (IsTotemPart(part)) {
+  if (IsTotemPart(part) || IsBitsPart(part)) {
     return EquipTarget{.part = part, .cash = false};
   }
   if (part >= kFirstNonBpPart) {
@@ -414,6 +438,22 @@ std::optional<int16_t> FindFreeSlot(const Inventory& inventory,
   return std::nullopt;
 }
 
+bool HasMatchingDonorRing(const character::CharacterData& character,
+                          const int32_t id) {
+  constexpr std::array kDonorRings{1112908, 1112909, 1112910, 1113003, 1112757};
+  if (!std::ranges::contains(kDonorRings, id)) {
+    return false;
+  }
+  constexpr std::array kRingSlots{
+      item::BodyPart::kRing1, item::BodyPart::kRing2, item::BodyPart::kRing3,
+      item::BodyPart::kRing4};
+  return std::ranges::any_of(kRingSlots, [&](const item::BodyPart part) {
+    const auto* ring =
+        character.GetItem(InventoryType::kEquip, EquippedPosition(part, true));
+    return ring != nullptr && item::Base(*ring).item_id == id;
+  });
+}
+
 // Whether equip may sit at target: the right part, cash slots for cash items
 std::optional<InventoryError> CheckEquip(
     const character::CharacterData& character, const EquipStatTotals& stats,
@@ -429,6 +469,18 @@ std::optional<InventoryError> CheckEquip(
   }
   if (IsExpired(slot.item, now)) {
     return InventoryError::kExpired;
+  }
+  if (IsBitsPart(target.part) &&
+      target.part - std::to_underlying(BodyPart::kBits) >=
+          ActiveBitsCaseSlots(character, now)) {
+    return InventoryError::kCannotEquip;
+  }
+  if (target.part == std::to_underlying(item::BodyPart::kPendant2) &&
+      character.ex().equip_ext_expire <= now) {
+    return InventoryError::kCannotEquip;
+  }
+  if (target.cash && HasMatchingDonorRing(character, equip->base.item_id)) {
+    return InventoryError::kCannotEquip;
   }
   // WearEquipItem 0x713670 wears one copy of a CItemInfo::IsOnlyEquipItem item
   if (source->only_equip() != 0 && IsEquiped(character, equip->base.item_id)) {
@@ -570,7 +622,8 @@ std::expected<InventoryChange, InventoryError> PlanUnequip(
     const character::CharacterData& character, const EquipStatTotals& stats,
     const ChangeSlotPositionRequest& request, const int64_t now) {
   const Inventory& equipped = character.inventory(InventoryType::kEquip);
-  if (std::cmp_greater(request.to, equipped.slot_count())) {
+  if (std::cmp_greater(request.to, equipped.slot_count()) &&
+      !IsBitsStorage(request.tab, request.to)) {
     return Fail(InventoryError::kInvalidPosition);
   }
   const InventoryItem* incoming = equipped.Find(request.to);
@@ -754,7 +807,13 @@ std::expected<InventoryChange, InventoryError> PlanMove(
   if (MovesCommerceSlot(request)) {
     return PlanCommerceSlotMove(character, request);
   }
-  if (std::cmp_greater(request.from, inventory.slot_count())) {
+  if (request.tab == InventoryType::kEquip &&
+      (!FitsBitsStorage(inventory, request.from, request.to) ||
+       !FitsBitsStorage(inventory, request.to, request.from))) {
+    return Fail(InventoryError::kCannotEquip);
+  }
+  if (std::cmp_greater(request.from, inventory.slot_count()) &&
+      !IsBitsStorage(request.tab, request.from)) {
     return Fail(InventoryError::kInvalidPosition);
   }
   const InventoryItem* slot = inventory.Find(request.from);
@@ -770,7 +829,8 @@ std::expected<InventoryChange, InventoryError> PlanMove(
   if (request.from < 0) {
     return PlanUnequip(character, stats, request, now);
   }
-  if (std::cmp_greater(request.to, inventory.slot_count())) {
+  if (std::cmp_greater(request.to, inventory.slot_count()) &&
+      !IsBitsStorage(request.tab, request.to)) {
     return Fail(InventoryError::kInvalidPosition);
   }
   return PlanSlotMove(character, request, *slot);
@@ -896,7 +956,8 @@ std::expected<InventoryChange, InventoryError> RemoveItemAcrossStacks(
                              : nullptr;
     if (bundle == nullptr || bundle->base.item_id != item_id ||
         bundle->number == 0 || IsExpired(slot->item, now) ||
-        inventory.held(position) != 0) {
+        inventory.held(position) != 0 ||
+        (item_id == donor::kCloneSoda && donor::IsCloneSoda(*slot))) {
       continue;
     }
     const int32_t take = std::min<int32_t>(bundle->number, remaining);

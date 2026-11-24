@@ -6,20 +6,26 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <map>
 #include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <tuple>
 #include <utility>
 #include <vector>
 
+#include "game/character/new_character.h"
+#include "game/item/item.h"
+#include "game/item/item_mixer.h"
 #include "util/ascii.h"
 #include "util/find.h"
 #include "util/log.h"
 #include "util/numeric.h"
 #include "wz/game_data.h"
+#include "wz/string_info.h"
 #include "wz/wz_loader.h"
 #include "wz/wz_package.h"
 
@@ -1023,7 +1029,9 @@ void ItemInfo::LoadItemRewards() {
   std::vector<std::pair<size_t, size_t>> ranges;
   for (const ItemTemplate& item : items_) {
     const WzProperty reward_dir = item.property()["reward"];
-    if (item.item_id() / 10000 != kRewardBoxBundle || !reward_dir.valid()) {
+    if ((item.item_id() / 10000 != kRewardBoxBundle &&
+         item.item_id() != game::item::kMysteryMasteryBook) ||
+        !reward_dir.valid()) {
       continue;
     }
     const size_t first = item_rewards_.size();
@@ -1039,15 +1047,17 @@ void ItemInfo::LoadItemRewards() {
             item.item_id(), line.name(), reward.item_id);
         continue;
       }
-      if (reward.item_id <= 0 || reward.count <= 0 || reward.prob <= 0 ||
-          reward.period < 0) {
+      if (reward.item_id <= 0 || reward.count <= 0 || reward.prob < 0 ||
+          !line["prob"].valid() || reward.period < 0) {
         util::LogWarn(
             "[WZ] item {} reward {} skipped: item {} count {} prob {}",
             item.item_id(), line.name(), reward.item_id, reward.count,
             reward.prob);
         continue;
       }
-      item_rewards_.push_back(reward);
+      if (reward.prob > 0) {
+        item_rewards_.push_back(reward);
+      }
     }
     if (item_rewards_.size() > first) {
       item_reward_lists_.push_back({.item_id = item.item_id(), .rewards = {}});
@@ -1228,6 +1238,59 @@ const SetItemInfo* ItemInfo::GetSetItemInfo(const int32_t set_item_id) const {
 
 const ItemTemplate* ItemInfo::GetItem(const int32_t item_id) const {
   return util::FindSorted(items_, item_id, &ItemTemplate::item_id_);
+}
+
+void ItemInfo::LoadEquipGenderPairs(const StringInfo& strings) {
+  using game::character::Gender;
+  using StyleKey =
+      std::tuple<std::string_view, int32_t, int32_t, int32_t, int32_t, int32_t,
+                 int32_t, int32_t, int32_t, int32_t>;
+  std::map<StyleKey, std::array<int32_t, 2>> styles;
+  constexpr std::array<std::string_view, 4> kGenderSuffixes = {
+      " (M)", " (F)", " for Men", " for Women"};
+  for (const auto& equip : equip_items_) {
+    const Gender gender = game::character::GetGenderFromId(equip.item_id);
+    if (gender == Gender::kNone) {
+      continue;
+    }
+    auto name = strings.GetItemName(equip.item_id);
+    for (const auto suffix : kGenderSuffixes) {
+      if (name.ends_with(suffix)) {
+        name.remove_suffix(suffix.size());
+        break;
+      }
+    }
+    const auto* item = GetItem(equip.item_id);
+    if (name.empty() || item == nullptr) {
+      continue;
+    }
+    const StyleKey key{name,
+                       game::item::ItemSubType(equip.item_id),
+                       item->cash(),
+                       item->req_level(),
+                       item->req_job(),
+                       item->set_item_id(),
+                       item->trade_block(),
+                       item->equip_trade_block(),
+                       item->trade_available(),
+                       item->only_()};
+    auto& id = styles[key].at(gender == Gender::kMale ? 0 : 1);
+    id = id == 0 ? equip.item_id : -1;
+  }
+  equip_gender_pairs_.clear();
+  for (const auto& [style, ids] : styles) {
+    if (ids.front() > 0 && ids.back() > 0) {
+      equip_gender_pairs_.emplace_back(ids.front(), ids.back());
+      equip_gender_pairs_.emplace_back(ids.back(), ids.front());
+    }
+  }
+  std::ranges::sort(equip_gender_pairs_);
+}
+
+const ItemTemplate* ItemInfo::GetOtherGenderEquip(const int32_t item_id) const {
+  const auto* pair = util::FindSorted(equip_gender_pairs_, item_id,
+                                      &std::pair<int32_t, int32_t>::first);
+  return pair != nullptr ? GetItem(pair->second) : nullptr;
 }
 
 const ItemInfo& ItemInfo::Get() { return GameData::Get().item_info(); }

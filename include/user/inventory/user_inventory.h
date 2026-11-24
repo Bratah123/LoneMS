@@ -29,6 +29,10 @@
 #include "net/packets/wvs_context/message_packet.h"
 #include "user/user.h"
 
+namespace lonems::net::packets::wvs_context {
+class InventoryPickupBatch;
+}
+
 namespace lonems::game::field {
 class Field;
 class MovePath;
@@ -43,6 +47,12 @@ struct QuestNpcSpeech;
 
 namespace lonems::user {
 
+struct ExchangePoints {
+  int32_t maple_point = 0;
+  int32_t vote_point = 0;
+  int32_t donation_point = 0;
+};
+
 class UserInventory {
  public:
   explicit UserInventory(User& user);
@@ -54,6 +64,12 @@ class UserInventory {
 
   // Takes a balance the database just saved and shows its Maple Points
   void SetCashBalance(const db::CashBalance& balance);
+  [[nodiscard]] bool cash_refresh_pending() const {
+    return cash_refresh_pending_;
+  }
+  void set_cash_refresh_pending(const bool pending) {
+    cash_refresh_pending_ = pending;
+  }
   bool IncMaplePoint(int32_t amount, bool show_message);
 
   // False when delta is 0 or the mesos would leave [0, kMaxMoney]
@@ -66,11 +82,13 @@ class UserInventory {
     item_sn_allocator_ = allocator;
   }
   [[nodiscard]] size_t available_item_sns() const;
+  [[nodiscard]] bool SetBitsCase(int32_t item_id);
   // The only inventory writer, one LP 42. Adds take restored items in order
   void ApplyInventoryChange(
       const game::inventory::InventoryChange& change, bool excl_request_sent,
       const game::item::ItemSlot* placed = nullptr,
-      std::span<const game::inventory::InventoryItem> restored = {});
+      std::span<const game::inventory::InventoryItem> restored = {},
+      net::packets::wvs_context::InventoryPickupBatch* pickup_batch = nullptr);
   // Where a picked up item would go, nothing changed yet
   [[nodiscard]] std::expected<game::inventory::InventoryChange,
                               game::inventory::InventoryError>
@@ -79,7 +97,8 @@ class UserInventory {
   void ApplyPickUp(
       const game::inventory::InventoryChange& change,
       const game::item::ItemSlot& item, bool excl_request_sent = true,
-      std::span<const game::inventory::InventoryItem> restored = {});
+      std::span<const game::inventory::InventoryItem> restored = {},
+      net::packets::wvs_context::InventoryPickupBatch* pickup_batch = nullptr);
   // False when the mesos do not fit, with nothing changed
   [[nodiscard]] bool PickUpMoney(int32_t amount, bool excl_request_sent = true);
   // Unlocks the client, with the LP 58 refusal line when one is given
@@ -89,7 +108,10 @@ class UserInventory {
   void PickUpScriptItem(int32_t item_id, bool excl_request_sent);
   // Plans and applies item gains (count > 0) and losses as one change
   [[nodiscard]] std::optional<game::inventory::InventoryError> ExchangeItems(
-      std::span<const ItemDelta> items, int64_t money, bool show_effect);
+      std::span<const ItemDelta> items, int64_t money, bool show_effect,
+      ExchangePoints points = {});
+  [[nodiscard]] bool TransferDonationPoints(uint8_t destination,
+                                            int32_t amount);
   [[nodiscard]] std::optional<game::inventory::InventoryError> CanExchangeItems(
       std::span<const ItemDelta> items) const;
   // For a count the database already has, the client learns it from LP 1107
@@ -182,6 +204,8 @@ class UserInventory {
 
  private:
   User& user_;
+  bool cash_refresh_pending_ = false;
+  [[nodiscard]] bool ApplyPointCharges(std::span<const db::CashCharge> charges);
   // A move's newly worn equips: equipTradeBlock binds and the trait EXP
   void ApplyFirstEquip(const game::inventory::InventoryChange& moved);
   // CP 155's move after its rate limit, answered with LP 42 either way

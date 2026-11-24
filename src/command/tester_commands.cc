@@ -29,6 +29,7 @@
 #include "game/constants/boss/boss_entry_constants.h"
 #include "game/constants/character/core_aura_constants.h"
 #include "game/constants/character/timed_record_constants.h"
+#include "game/constants/instance/dojang_constants.h"
 #include "game/constants/instance/monster_park_constants.h"
 #include "game/constants/instance/the_seed_constants.h"
 #include "game/field/dojang/dojang.h"
@@ -52,6 +53,7 @@
 #include "game/mob/mob_skill.h"
 #include "game/monster_book/monster_book.h"
 #include "game/rune_stone/rune_stone.h"
+#include "game/shop/shop.h"
 #include "game/skill/nova/a_burster/a_burster.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/zero/zero.h"
@@ -889,10 +891,26 @@ LONEMS_COMMAND("timedrecord", kTester,
 
 LONEMS_COMMAND(
     "dojang", kTester,
-    "mode <normal|hard|ranked> | floor <n> | energy <n> | clear | week",
-    "Starts or advances a Dojo run, or resets this world's rankings.") {
+    "mode <normal|hard|ranked> | floor <n> | energy <n> | clear | week | "
+    "points [n]",
+    "Starts or advances a Dojo run, resets this world's rankings or sets Dojo "
+    "Points.") {
   const std::span<const std::string_view> args = context.args();
   user::User& user = context.user();
+  if (!args.empty() && args.front() == "points" && args.size() <= 2) {
+    if (args.size() == 2) {
+      const std::optional<int32_t> count = ParseNumber<int32_t>(args[1]);
+      if (!count || *count < 0) {
+        context.Reply("Usage: !dojang points [n]");
+        return;
+      }
+      user.quests().SetPointBalance(game::constants::kDojangPointQuest, *count);
+    }
+    context.Reply("Dojo Points: {}.", game::shop::GetPointBalance(
+                                          user.character_data(),
+                                          game::constants::kDojangPointQuest));
+    return;
+  }
   if (args.size() == 1 && args.front() == "week") {
     if (user.world_notifier() == nullptr) {
       context.Reply("The ranking service is unavailable.");
@@ -934,7 +952,7 @@ LONEMS_COMMAND(
   }
   context.Reply(
       "Usage: !dojang mode <normal|hard|ranked> | floor <n> | energy <n> | "
-      "clear | week");
+      "clear | week | points [n]");
 }
 
 // Tower of Oz

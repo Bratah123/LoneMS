@@ -2,6 +2,8 @@
 #include <lualib.h>
 
 #include <algorithm>
+#include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -23,6 +25,7 @@
 #include "script/binding/user.h"
 #include "user/combat/user_skills.h"
 #include "user/inventory/user_inventory.h"
+#include "user/inventory/user_item_use.h"
 #include "user/user.h"
 #include "util/time.h"
 #include "wz/item_info.h"
@@ -36,12 +39,29 @@ namespace {
 using game::inventory::InventoryItem;
 using game::inventory::InventoryType;
 
+bool NeedsWarriorMasteryBook(const int32_t skill_id) {
+  static const auto skills = [] {
+    constexpr std::array kWarriorMasteryBooks = {2290096, 2290749, 2290777};
+    std::vector<int32_t> result;
+    for (const int32_t book : kWarriorMasteryBooks) {
+      if (const auto* item = wz::ItemInfo::Get().GetItem(book)) {
+        for (const auto skill : item->info()["skill"]) {
+          result.push_back(skill.GetInt());
+        }
+      }
+    }
+    std::ranges::sort(result);
+    return result;
+  }();
+  return std::ranges::binary_search(skills, skill_id);
+}
+
 // A generic book stops at the skill's max level, so a 15 or 25 max is reachable
 std::optional<game::character::SkillRecord> PlanBookSkill(
     const game::character::CharacterData& character, const int32_t skill_id,
     const int32_t master_level, const int32_t required_level) {
   const wz::SkillEntry* skill = wz::SkillInfo::Get().GetSkill(skill_id);
-  if (skill == nullptr) {
+  if (skill == nullptr || NeedsWarriorMasteryBook(skill_id)) {
     return std::nullopt;
   }
   return game::skill::PlanSkillLearnItem(
@@ -151,6 +171,25 @@ std::optional<InventoryType> ItemInventoryType(const int32_t item_id) {
 }
 
 LONEMS_SCRIPT_PROPERTY(Item, id, "number") { return args.Return(self.item_id); }
+
+LONEMS_SCRIPT_FUNCTION(itemSlotMax, "(itemId: number) -> number") {
+  const auto* item = wz::ItemInfo::Get().GetItem(args.CheckInt(1));
+  return args.Return(item != nullptr ? game::item::GetSlotMax(*item) : 0);
+}
+
+LONEMS_SCRIPT_FUNCTION(itemBuffMinutes, "(itemId: number) -> number") {
+  const auto* item = wz::ItemInfo::Get().GetItem(args.CheckInt(1));
+  return args.Return(
+      item != nullptr ? item->spec_time() / util::kMillisPerMinute : 0);
+}
+
+LONEMS_SCRIPT_METHOD(User, applyItemEffect,
+                     "(self, itemId: number, meso: number) -> boolean") {
+  return args.Return(ResolveUser(self, args.state())
+                         .item_use()
+                         .BuyItemBuff(args.CheckInt(1), args.CheckInt(2),
+                                      std::chrono::steady_clock::now()));
+}
 
 LONEMS_SCRIPT_PROPERTY(Item, position, "number") {
   return args.Return(self.position);

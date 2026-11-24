@@ -21,10 +21,13 @@
 #include "net/packet_handler.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "server/channel/channel_server.h"
+#include "server/server_config.h"
 #include "user/combat/user_combat.h"
 #include "user/combat/user_skills.h"
+#include "user/social/user_party.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "world/party/party.h"
 
 namespace lonems::server {
 
@@ -142,6 +145,41 @@ void SkipInnerTrailer(net::InPacket& packet, const int32_t skill_id) {
     [[maybe_unused]] const uint16_t inner_delay = packet.Decode2();
     [[maybe_unused]] const uint8_t inner_flag = packet.Decode1();
   }
+}
+
+// CUserLocal::DoActiveSkill_StatChangeAdmin 0x1534AE0
+std::optional<uint8_t> DecodeStatChangeAdminTargets(net::InPacket& packet,
+                                                    const user::User& caster) {
+  const uint8_t encoded_count = packet.Decode1();
+  if (packet.remaining() < kSkillUseTrailerBytes) {
+    return std::nullopt;
+  }
+  const size_t id_bytes = packet.remaining() - kSkillUseTrailerBytes;
+  const size_t count = id_bytes / sizeof(uint32_t);
+  if (id_bytes % sizeof(uint32_t) != 0 || count == 0 ||
+      count > kChannelUserCapacity ||
+      static_cast<uint8_t>(count) != encoded_count ||
+      packet.Decode4() != caster.character_id()) {
+    return std::nullopt;
+  }
+  uint8_t bits = 0;
+  const auto& party = caster.party().party_members();
+  for (size_t i = 1; i < count; ++i) {
+    const uint32_t id = packet.Decode4();
+    if (id != 0 && party.party_id != 0) {
+      if (const auto slot = party.FindSlot(id)) {
+        bits |= static_cast<uint8_t>(
+            1U << (world::party::kMaxPartyMembers - 1 - *slot));
+      }
+    }
+  }
+  static_cast<void>(packet.Decode2());
+  // DoActiveSkill_StatChangeAdmin 0x1534E5F sends the final byte
+  constexpr uint8_t kStatChangeAdminTail = 0;
+  if (packet.Decode1() != kStatChangeAdminTail) {
+    return std::nullopt;
+  }
+  return bits;
 }
 
 // CUserLocal::DoActiveSkill_TownPortal 0x153B4B0 and the fountain: x, y, u8 0
@@ -286,7 +324,10 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
     [[maybe_unused]] const uint8_t unknown_zero_byte = packet.Decode1();
   }
   const uint8_t level = packet.Decode1();
-  if (packet.failed() || packet.remaining() > kMaxSkillUseTailBytes) {
+  const bool admin_party_buff =
+      game::skill::IsPartyStatChangeAdminSkill(skill_id);
+  if (packet.failed() ||
+      (!admin_party_buff && packet.remaining() > kMaxSkillUseTailBytes)) {
     RefuseSkillUse(server, client, skill_id, "malformed");
     return;
   }
@@ -300,7 +341,14 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
   bool facing_left = false;
   std::optional<game::skill::CalledMob> called_mob;
   std::optional<game::skill::ReserveTeleport> reserve_teleport;
-  if (skill_id == game::skill::SkillIdValue(SkillId::kFlameWizard2Flashfire)) {
+  if (admin_party_buff) {
+    affected_member_bits = DecodeStatChangeAdminTargets(packet, client);
+    if (!affected_member_bits) {
+      RefuseSkillUse(server, client, skill_id, "malformed area buff targets");
+      return;
+    }
+  } else if (skill_id ==
+             game::skill::SkillIdValue(SkillId::kFlameWizard2Flashfire)) {
     reserve_teleport = DecodeReserveTeleportTail(packet);
     if (!reserve_teleport) {
       RefuseSkillUse(server, client, skill_id, "malformed reserve point tail");

@@ -4,17 +4,21 @@
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
+#include <utility>
 
 #include "db/character_record_tables.h"
 #include "db/key_mapped_tables.h"
 
 namespace lonems::db {
 
-inline constexpr uint32_t kSchemaVersion = 43;
+inline constexpr uint32_t kSchemaVersion = 44;
 
 enum class StatementId : uint16_t {
   kSelectSchemaVersion,
   kSelectAccountByName,
+  kSelectAccountServices,
+  kUpsertAccountService,
+  kRenameDonorCharacter,
   kInsertAccount,
   kUpdateAccountLastLogin,
   kUpdateAccountGender,
@@ -119,11 +123,16 @@ enum class StatementId : uint16_t {
   kSelectLinkedSkillOwner,
   kUpsertLinkedSkill,
   kSelectCashShopAccount,
+  kSelectAccountWorldPoints,
+  kUpsertAccountWorldPoints,
+  kSelectAccountCharacterWorlds,
+  kSelectCharacterSaveSeq,
   kUpdateAccountCashBalance,
   kUpdateAccountNxCreditIf,
   kUpdateAccountMaplePointIf,
   kUpdateAccountNxPrepaidIf,
   kSelectPendingCashCharges,
+  kSelectCashChargeAppliedAt,
   kMarkCashChargeApplied,
   kInsertCashCharge,
   kInsertCashPurchase,
@@ -220,7 +229,7 @@ enum class StatementId : uint16_t {
 };
 
 inline constexpr size_t kStatementCount =
-    static_cast<size_t>(StatementId::kCount);
+    std::to_underlying(StatementId::kCount);
 
 [[nodiscard]] std::string_view StatementSql(StatementId id);
 

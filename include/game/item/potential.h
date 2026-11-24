@@ -25,6 +25,8 @@ enum class PotentialGrade : uint8_t {
 
 // GetMagnifyingGlassesIDFromInsight 0x100F6B0 when Insight gives no glass
 inline constexpr int32_t kNoMagnifyingGlass = -1;
+// SendConsumeCashItemUseRequest 0x16B4700 opens AdvancedPotential
+inline constexpr int32_t kTimsSecretLab = 5534000;
 // CUIItem::ItemRelease 0x1014440: CP 217 glass slot 127 reveals by Insight
 inline constexpr int16_t kInsightReleaseSlot = 127;
 // UnReleaseEquipItem 0x716E30: the Hermes Cube refuses reqLevel above 99

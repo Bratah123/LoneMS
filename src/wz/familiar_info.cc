@@ -102,6 +102,12 @@ FamiliarInfo FamiliarInfo::Load(const WzPackage& character_wz,
   info.by_card_.reserve(info.familiars_.size());
   for (size_t index = 0; index < info.familiars_.size(); ++index) {
     info.by_card_.push_back(static_cast<uint32_t>(index));
+    const auto& familiar = info.familiars_[index];
+    if (items.GetItem(familiar.card_item_id) != nullptr) {
+      auto& pool = familiar.grade == 0 ? info.common_booster_cards_
+                                       : info.other_booster_cards_;
+      pool.push_back(familiar.card_item_id);
+    }
     const int32_t passive_id = info.familiars_[index].passive_item_id;
     const ItemTemplate* item = items.GetItem(passive_id);
     if (item == nullptr || std::ranges::contains(info.passives_, passive_id,

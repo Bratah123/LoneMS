@@ -71,7 +71,7 @@ constexpr int16_t kMaxEquipStat = std::numeric_limits<int16_t>::max();
 }
 
 [[nodiscard]] bool IsOneHandWeapon(const int32_t equip_id) {
-  const auto type = static_cast<int32_t>(character::GetWeaponType(equip_id));
+  const auto type = std::to_underlying(character::GetWeaponType(equip_id));
   return type >= 21 && type <= 39;
 }
 
@@ -491,8 +491,8 @@ bool IsCorrectUpgradeEquip(const int32_t scroll_id, const int32_t equip_id) {
 
 int32_t FailedUpgradeSlots(const ItemSlotEquip& equip,
                            const wz::ItemTemplate& equip_item) {
-  return equip_item.tuc() + equip.GetIucUsed() - equip.item.ruc -
-         equip.item.cuc;
+  return equip_item.tuc() + equip.donor_slots + equip.GetIucUsed() -
+         equip.item.ruc - equip.item.cuc;
 }
 
 UpgradeRefusal CheckAvailableInnocentItem(const UpgradeTarget& target) {
@@ -553,6 +553,28 @@ UpgradeRefusal CheckModifyEquipItem(const wz::ItemTemplate& scroll,
   return CorrectUpgradeItem(scroll, target);
 }
 
+std::optional<int32_t> GetVegaScrollSuccess(const wz::ItemTemplate& scroll,
+                                            const int32_t spell_id) {
+  if (scroll.cash() != 0 || !IsUpgradeItem(scroll.item_id()) ||
+      IsOtherUpgradeFamily(scroll.item_id())) {
+    return std::nullopt;
+  }
+  if (spell_id == 0 && scroll.recover() != 0) {
+    return scroll.info_ints().Has(wz::ItemInfoInt::kSuccess)
+               ? scroll.success()
+               : constants::kMaxSuccessPercent;
+  }
+  if (spell_id == kVegaSpell10 &&
+      (scroll.success() == 10 || scroll.success() == 15)) {
+    return 30;
+  }
+  if (spell_id == kVegaSpell60 &&
+      (scroll.success() == 60 || scroll.success() == 65)) {
+    return 90;
+  }
+  return std::nullopt;
+}
+
 UpgradeRefusal CheckUpgradeAssist(const int32_t assist_id,
                                   const UpgradeTarget& target) {
   const ItemSlotEquip& equip = target.equip;
@@ -576,7 +598,15 @@ UpgradeRefusal CheckUpgradeAssist(const int32_t assist_id,
   }
   const UpgradeCashSlotItemType type = GetUpgradeCashSlotItemType(assist_id);
   if (type == UpgradeCashSlotItemType::kReturnEffect) {
-    return "return scroll is not supported";
+    if (equip.HasAttribute(kRucBarrierAttribute | kReturnEffectAttribute)) {
+      return "safety or return scroll already active";
+    }
+    if (equip.item.ruc == 0 || target.equip_item.tuc() == 0 ||
+        target.equip_item.cash() != 0 || equip.base.IsCashItem() ||
+        IsZeroWeaponItem(equip.base.item_id) || equip.sn <= 0) {
+      return "equipment cannot use a return scroll";
+    }
+    return std::nullopt;
   }
   if (type == UpgradeCashSlotItemType::kLuckyBarrier) {
     if (equip.HasAttribute(kBarrierAttribute) ||
@@ -618,6 +648,9 @@ UpgradeRefusal CheckUpgradeAssist(const int32_t assist_id,
 
 int16_t GetUpgradeAssistAttribute(const int32_t assist_id) {
   const UpgradeCashSlotItemType type = GetUpgradeCashSlotItemType(assist_id);
+  if (type == UpgradeCashSlotItemType::kReturnEffect) {
+    return kReturnEffectAttribute;
+  }
   if (type == UpgradeCashSlotItemType::kLuckyBarrier) {
     return kBarrierAttribute | kLuckyDayAttribute;
   }
@@ -773,8 +806,9 @@ void ApplyUpgradeStats(const UpgradeStats& stats, ItemSlotEquipBase& equip) {
 
 bool HasUsedUpgradeSlots(const ItemSlotEquip& equip,
                          const wz::ItemTemplate& equip_item) {
-  return equip.item.cuc > 0 ||
-         equip.item.ruc < equip_item.tuc() + equip.GetIucUsed();
+  return equip.item.cuc > 0 || equip.item.ruc < equip_item.tuc() +
+                                                    equip.donor_slots +
+                                                    equip.GetIucUsed();
 }
 
 bool RecoverUpgradeSlot(ItemSlotEquip& equip,
@@ -791,6 +825,8 @@ void ResetUpgrade(ItemSlotEquip& equip, const wz::ItemTemplate& equip_item) {
       DecodeExGradeOption(equip.item.ex_grade_option).value_or(ExGradeLines{});
   static_cast<void>(ReplaceExGradeLines(flame, {}, equip_item, equip.item));
   ApplyEquipTemplate(equip_item, equip.item);
+  equip.item.ruc =
+      static_cast<uint8_t>(std::min(255, equip.item.ruc + equip.donor_slots));
   if (!ReplaceExGradeLines({}, flame, equip_item, equip.item)) {
     equip.item.ex_grade_option = 0;
   }
@@ -812,6 +848,7 @@ UpgradeOutcome UseUpgradeItem(const wz::ItemTemplate& scroll,
   int32_t rate = scroll.info_ints().Has(wz::ItemInfoInt::kSuccess)
                      ? scroll.success()
                      : constants::kMaxSuccessPercent;
+  rate = rates.vega_success.value_or(rate);
   if (scroll.perfect_reset() != 0) {
     rate = constants::kMaxSuccessPercent;
   }
@@ -858,6 +895,10 @@ UpgradeOutcome UseUpgradeItem(const wz::ItemTemplate& scroll,
   }
   item.attribute =
       static_cast<int16_t>(item.attribute & ~kUpgradeAssistAttributes);
+  if (slot_using) {
+    item.attribute =
+        static_cast<int16_t>(item.attribute & ~kReturnEffectAttribute);
+  }
   return out;
 }
 

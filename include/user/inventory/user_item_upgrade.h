@@ -43,6 +43,16 @@ struct QuestNpcSpeech;
 
 namespace lonems::user {
 
+struct VegaEnhanceQuote {
+  int64_t meso = 0;
+  int32_t cash = 0;
+  int32_t success = 0;
+  int32_t destroy_on_failure = 0;
+  uint8_t stars = 0;
+  bool downgrade = false;
+  bool fever_available = false;
+};
+
 class UserItemUpgrade {
  public:
   explicit UserItemUpgrade(User& user);
@@ -57,6 +67,17 @@ class UserItemUpgrade {
   // Always answered by LP 42 and LP 445
   void OnUpgradeItemUseRequest(const game::item::UpgradeItemUseRequest& request,
                                std::chrono::steady_clock::time_point now);
+  void OnPamsSongDialogResult(bool accept);
+  void OnAdvancedPotentialUse(int16_t cash_position, int32_t equip_position,
+                              std::chrono::steady_clock::time_point now);
+  [[nodiscard]] std::string_view UseVegaScroll(
+      const game::item::UpgradeItemUseRequest& request, int32_t spell_id);
+  [[nodiscard]] std::optional<VegaEnhanceQuote> QuoteVegaEnhance(
+      const game::item::UpgradeTarget& target, int32_t scroll_id,
+      bool fever) const;
+  [[nodiscard]] std::string_view VegaEnhance(
+      const game::item::UpgradeItemUseRequest& request, bool fever,
+      int32_t quoted_stars, int64_t quoted_meso, int32_t quoted_cash);
   // CP 202 and the CP 172 assists: sets the nAttribute bit, LP 42
   void OnUpgradeAssistItemUseRequest(
       const game::item::UpgradeItemUseRequest& request, bool cash,
@@ -95,6 +116,8 @@ class UserItemUpgrade {
                             std::chrono::steady_clock::time_point now);
   // Not exclusive: applies or drops the pending Black or Memory result
   void OnMemorialCubeOptionRequest(uint16_t choice, uint64_t token);
+  [[nodiscard]] bool ShowReturnEffect();
+  void OnReturnEffectResponse(bool restore);
   // LP 1196 mode 0 or 1, or mode 3 refused
   void OnGoldHammerRequest(int16_t hammer_position, int32_t hammer_id,
                            int16_t equip_position,
@@ -198,7 +221,8 @@ class UserItemUpgrade {
   // One LP 42: the scroll used (when given) and the equip replaced or removed
   void ApplyEquipUpgrade(const game::inventory::InventoryChange& scroll_use,
                          int16_t equip_position,
-                         const game::item::ItemSlotEquip* updated, bool excl);
+                         const game::item::ItemSlotEquip* updated, bool excl,
+                         bool keep_return_effect = false);
   // The equip and its template, or why the position holds none
   [[nodiscard]] std::expected<game::item::UpgradeTarget, std::string_view>
   FindUpgradeTarget(int32_t position) const;
@@ -214,15 +238,27 @@ class UserItemUpgrade {
 
  private:
   User& user_;
+  std::optional<int16_t> return_effect_position_;
+  [[nodiscard]] bool PrepareReturnEffect(const game::item::ItemSlotEquip& equip,
+                                         int32_t scroll_id);
+  void ClearReturnEffect();
   [[nodiscard]] game::item::UpgradeRates GetUpgradeRates() const;
   // LP 445 to the field, the user included. A refusal goes to the user only
   void ShowItemUpgradeEffect(const game::item::UpgradeItemUseRequest& request,
                              int32_t equip_id,
-                             game::constants::ItemUpgradeResult result);
+                             game::constants::ItemUpgradeResult result,
+                             bool offer_pams_song = false);
+  [[nodiscard]] bool PreparePamsSong(int16_t equip_position);
   // CP 201 or a cash Innocence: the scroll in tab, then LP 42 and LP 445
   void UseUpgradeScroll(const game::item::UpgradeItemUseRequest& request,
                         game::inventory::InventoryType tab,
                         std::chrono::steady_clock::time_point now);
+  [[nodiscard]] std::expected<game::constants::ItemUpgradeResult,
+                              std::string_view>
+  TryUseUpgradeScroll(const game::item::UpgradeItemUseRequest& request,
+                      game::inventory::InventoryType tab,
+                      std::chrono::steady_clock::time_point now,
+                      std::optional<int32_t> vega_spell);
   // The Star Force fail streak of the item it was counted on
   [[nodiscard]] int32_t GetHyperUpgradeFailStreak(int64_t item_sn) const;
   // A cube or stamp from tab, CP 172, 209 or 213
@@ -267,6 +303,8 @@ class UserItemUpgrade {
     std::optional<uint32_t> mini_game_seed;
     int64_t fail_streak_sn = 0;
     int32_t fail_streak = 0;
+    int64_t vega_fever_sn = 0;
+    uint8_t vega_fever_stars = 0;
     struct PendingRoll {
       bool success = false;
     };
@@ -277,6 +315,12 @@ class UserItemUpgrade {
     std::optional<PendingRoll> socket_create_roll;
   };
   EquipmentEnchantSession enchant_session_;
+  struct PamsSongTarget {
+    int64_t serial;
+    int16_t position;
+    uint8_t remaining;
+  };
+  std::optional<PamsSongTarget> pams_song_target_;
   game::item::ZeroWeaponSession zero_weapon_session_;
 };
 

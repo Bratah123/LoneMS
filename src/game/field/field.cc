@@ -39,6 +39,7 @@
 #include "game/constants/mob/monster_book_constants.h"
 #include "game/constants/skill/combat_constants.h"
 #include "game/constants/skill/skill_constants.h"
+#include "game/donor/donor.h"
 #include "game/evolving/evolving_system.h"
 #include "game/familiar/familiar.h"
 #include "game/field/defense/defense_game.h"
@@ -100,6 +101,7 @@
 #include "net/packets/user/follow_character_packet.h"
 #include "net/packets/user/user_packet.h"
 #include "net/packets/user/user_remote_packet.h"
+#include "net/packets/wvs_context/inventory_packet.h"
 #include "net/packets/wvs_context/message_packet.h"
 #include "server/server_settings.h"
 #include "user/anti_macro/user_anti_macro.h"
@@ -909,6 +911,7 @@ void Field::AddUser(user::User& user, TransferTarget target,
   if (character_data) {
     // CStage::OnSetField 0xCF6E3C, after the CharacterData cooltimes
     user.buffs().RunSetFieldStatEvents();
+    static_cast<void>(user.item_upgrade().ShowReturnEffect());
   }
 
   for (const user::User* other : user_pool_.users()) {
@@ -967,6 +970,7 @@ void Field::AddUser(user::User& user, TransferTarget target,
   user.quests().SendQuestTimers(util::NowUnixMillis());
   user.anti_macro().ResendAdminAntiMacro(now);
   user.item_upgrade().SyncSoulWeapon();
+  donor::Refresh(user);
   job::RunJobEvent(user, job::JobEvent::kEnterField, {});
   for (const user::User* other : user_pool_.users()) {
     if (other == &user) {
@@ -1321,10 +1325,12 @@ void Field::Update(const FieldClock::time_point now) {
         StopFollowing(*user);
       }
       user->quests().UpdateQuestTimers(unix_now);
+      user->stat().UpdateEquipExt(unix_now);
       user->buffs().UpdateTemporaryStats(now);
       user->skills().UpdateSkillObjects(now);
       user->familiars().UpdateFamiliar(now);
       user->pets().UpdatePets(now);
+      donor::Update(*user, unix_now, now);
       user->anti_macro().UpdateAntiMacro(now);
       if (user->the_seed().has_value()) {
         user->UpdateTheSeed(now);
@@ -1369,7 +1375,8 @@ void Field::OnMobDead(const DeadMob& mob,
 std::optional<combat::AttackResult> Field::OnUserAttack(
     user::User& user, const combat::AttackRequest& request,
     const wz::SkillLevelData& skill, const combat::AttackDraws& draws,
-    const combat::AttackReplayInput& input, const FieldClock::time_point now) {
+    const combat::AttackReplayInput& input, const FieldClock::time_point now,
+    const bool direct_attack) {
   const MobActionScope scope(*this, now);
   const std::span<const combat::AttackTarget> targets = request.target_list();
   for (size_t index = 0; index < targets.size(); ++index) {
@@ -1654,7 +1661,10 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
   result.variant_kind = replay.variant_kind;
   result.variant_tag = replay.variant_tag;
   result.variant_ruled_out = replay.ruled_out;
-  for (const combat::AttackTarget& target : accepted.target_list()) {
+  size_t recovery_hits = 0;
+  const int32_t clone_rate = direct_attack ? donor::CloneDamageRate(user) : 0;
+  for (size_t kept = 0; kept < accepted.target_count; ++kept) {
+    const auto& target = accepted.targets[kept];
     const mob::Mob* hit = mob_pool_.Find(target.mob_id);
     const int16_t hit_x = hit == nullptr ? target.x : hit->x();
     const int16_t hit_y = hit == nullptr ? target.y : hit->y();
@@ -1662,21 +1672,34 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
     const int32_t hit_template_id =
         hit == nullptr ? target.template_id : hit->template_id();
     // A kill erases its mob and may spawn revives, which moves the others
+    const auto lines = std::span(target.damage).first(request.hit_count);
+    const int64_t direct = accepted.TotalDamage(target);
+    int64_t echo = 0;
+    if (clone_rate > 0) {
+      for (const int32_t line : lines) {
+        echo += static_cast<int64_t>(line) * clone_rate / util::kPercent32;
+      }
+    }
     const MobDamageOutcome damage = DamageMob(
         target.mob_id,
         MobDamageRequest{.attacker = user.character_id(),
-                         .amount = accepted.TotalDamage(target),
+                         .amount = direct + echo,
                          .source = mob::MobDamageSource::kAttack,
                          .show_hp_to = &user,
-                         .hit_delay = std::chrono::milliseconds{target.delay}},
+                         .hit_delay = std::chrono::milliseconds{target.delay},
+                         .clone_damage = echo},
         now);
     if (!damage.applied) {
       continue;
     }
+    if (damage.dealt > 0 && !request.area_dot && request.by_summoned_id == 0) {
+      recovery_hits += static_cast<size_t>(std::ranges::count_if(
+          lines, [](const int32_t line) { return line > 0; }));
+    }
     result.targets[result.target_count++] = combat::AttackTargetResult{
         .mob_id = target.mob_id,
         .template_id = hit_template_id,
-        .damage = damage.dealt,
+        .damage = std::min(direct, damage.dealt),
         .killed = damage.killed,
         .critical = std::ranges::any_of(
             std::span(target.critical).first(request.hit_count),
@@ -1697,6 +1720,7 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
       }
     }
   }
+  donor::RecoverOnAttack(user, recovery_hits);
   if (!request.area_dot) {
     ApplyCounterDamage(user, request, std::span(counters).first(counter_count),
                        request.by_summoned_id != 0);
@@ -2031,6 +2055,17 @@ MobDamageOutcome Field::DamageMob(const ObjectId mob_id,
   }
   const uint8_t percent_before = mob->hp_percent();
   const mob::DamageResult damage = mob->Damage(request.attacker, amount);
+  if (request.clone_damage > 0 &&
+      damage.dealt > request.amount - request.clone_damage) {
+    int64_t echo_dealt =
+        std::min(request.clone_damage,
+                 damage.dealt - (request.amount - request.clone_damage));
+    while (echo_dealt > 0) {
+      const auto shown = util::ClampToInt32(echo_dealt);
+      user_pool_.Broadcast(net::packets::mob_pool::MobDamaged(*mob, shown));
+      echo_dealt -= shown;
+    }
+  }
   if (instance_ != nullptr && instance_->owner() != nullptr &&
       damage.dealt > 0) {
     instance_->owner()->OnMobDamaged(*instance_, request.attacker,
@@ -2403,8 +2438,7 @@ std::optional<ObjectId> Field::SpawnMobWithMaxHp(
     const int32_t template_id, const int32_t x, const int32_t y,
     const mob::MobAppearType appear, const int64_t max_hp,
     const mob::MobSpawnTraits& traits) {
-  return SpawnMobWithAppearOption(template_id, x, y, appear, max_hp, 0,
-                                  traits);
+  return SpawnMobWithAppearOption(template_id, x, y, appear, max_hp, 0, traits);
 }
 
 std::optional<ObjectId> Field::SpawnMobWithAppearOption(
@@ -2437,9 +2471,8 @@ std::optional<ObjectId> Field::SpawnMobWithAppearOption(
     const std::shared_ptr<const wz::MobTemplate> owned =
         max_hp > 0 ? mob::MakeOwnedMobTemplate(
                          mob_template->WithCombatStats(
-                             mob_template->level(), max_hp,
-                             mob_template->exp(), mob_template->pd_rate(),
-                             mob_template->md_rate()),
+                             mob_template->level(), max_hp, mob_template->exp(),
+                             mob_template->pd_rate(), mob_template->md_rate()),
                          {})
                    : nullptr;
     mob::Mob mob(owned != nullptr ? *owned : *mob_template, spawn, kNoMobGen);
@@ -3414,15 +3447,15 @@ bool Field::IgnoresRefusedMobAttack(const user::User& user,
                             .attack_index = hit.attack_index,
                             .quiet_until = now + quiet};
     util::LogWarn("[Field {}] {} hit by mob {} attack {} for {} ignored: {}",
-                  field_id(), user.character_id(), hit.mob_id,
-                  hit.attack_index, hit.damage, reason);
+                  field_id(), user.character_id(), hit.mob_id, hit.attack_index,
+                  hit.damage, reason);
   }
   return true;
 }
 
-std::string_view Field::RefusedMobHitReason(
-    const mob::Mob& mob, const int32_t attack_index,
-    const FieldClock::time_point now) {
+std::string_view Field::RefusedMobHitReason(const mob::Mob& mob,
+                                            const int32_t attack_index,
+                                            const FieldClock::time_point now) {
   if (mob.IsAttackRefused(attack_index, now)) {
     return "the server refused the attack at its move";
   }
@@ -3431,8 +3464,7 @@ std::string_view Field::RefusedMobHitReason(
   if (!std::cmp_less(attack_index, attacks.size())) {
     return {};
   }
-  const wz::MobAttackInfo& attack =
-      attacks[static_cast<size_t>(attack_index)];
+  const wz::MobAttackInfo& attack = attacks[static_cast<size_t>(attack_index)];
   const mob::MobAttackWindow& shown = mob.reported_attack();
   const bool shown_before_block =
       shown.attack_index == attack_index &&
@@ -4825,10 +4857,19 @@ size_t Field::DropRewards(const wz::MobTemplate& mob, const int16_t x,
   const uint32_t owner = killers.empty() ? 0 : killers.front();
   // The owner's buffs and items raise the whole kill's drops
   reward::UserRewardBonus bonus;
-  if (const user::User* owner_user = user_pool_.Find(owner)) {
+  const int64_t now_millis = util::NowUnixMillis();
+  if (user::User* owner_user = user_pool_.Find(owner)) {
     bonus = reward::GetUserRewardBonus(owner_user->buffs().temporary_stats(),
                                        owner_user->stat().passive_skill_data(),
                                        owner_user->stat().secondary_stat());
+    bonus.drop_r += donor::ItemDropBonus(*owner_user) +
+                    (owner_user->donor().Has(donor::Perk::kDrop) ? 2 : 0);
+    bonus.meso_r += owner_user->donor().Has(donor::Perk::kMeso) ? 7 : 0;
+    const int32_t coupon =
+        owner_user->stat().mutable_exp_coupon().DropBonusRate(
+            owner_user->character_data(), now_millis);
+    bonus.meso_r += coupon;
+    bonus.drop_r += coupon;
   }
   bonus.drop_r += mob_drop_r;
   reward::RewardRollList rolls;
@@ -4838,7 +4879,6 @@ size_t Field::DropRewards(const wz::MobTemplate& mob, const int16_t x,
   rates.field = reward_modifiers_;
   reward::Roll(*rewards, mob, rates, std::span(quests).first(quest_count), rng,
                rolls);
-  const int64_t now_millis = util::NowUnixMillis();
   const auto count = static_cast<int32_t>(rolls.size);
   constexpr size_t kMaxBatchedViewers = 32;
   std::array<std::optional<net::ClientSocket::SendBatch>, kMaxBatchedViewers>
@@ -5578,17 +5618,262 @@ std::optional<int32_t> Field::OnPetDropPickUp(
   return CollectDrop(user, *drop, pet->slot);
 }
 
+namespace {
+
+class PartyMoneyPickUp {
+ public:
+  enum class Mode { kUser, kPet, kVacuum };
+
+  PartyMoneyPickUp(user::User& picker, const UserPool& users) {
+    recipients_[count_++] = &picker;
+    const auto& party = picker.party().party_members();
+    if (party.party_id == 0) {
+      return;
+    }
+    for (const uint32_t id : party.character_ids) {
+      if (id == 0 || id == picker.character_id() ||
+          count_ == recipients_.size()) {
+        continue;
+      }
+      auto* member = users.Find(id);
+      if (member != nullptr && !member->dead() &&
+          member->party().party_members().party_id == party.party_id) {
+        recipients_[count_++] = member;
+      }
+    }
+  }
+
+  [[nodiscard]] bool Reserve(const int32_t meso) {
+    if (meso <= 0) {
+      return false;
+    }
+    const int32_t share = meso / static_cast<int32_t>(count_);
+    int32_t remainder = meso;
+    std::array<bool, world::party::kMaxPartyMembers> accepts{};
+    for (size_t index = 1; share > 0 && index < count_; ++index) {
+      accepts[index] =
+          recipients_[index]->inventory().CanIncMoney(amounts_[index] + share);
+      if (accepts[index]) {
+        remainder -= share;
+      }
+    }
+    if (!recipients_.front()->inventory().CanIncMoney(amounts_.front() +
+                                                      remainder)) {
+      return false;
+    }
+    amounts_.front() += remainder;
+    for (size_t index = 1; index < count_; ++index) {
+      if (accepts[index]) {
+        amounts_[index] += share;
+      }
+    }
+    return true;
+  }
+
+  void Credit(const Mode mode) const {
+    for (size_t index = 0; index < count_; ++index) {
+      if (amounts_[index] == 0) {
+        continue;
+      }
+      auto& inventory = recipients_[index]->inventory();
+      if (mode == Mode::kVacuum) {
+        std::ignore = inventory.IncMoney(amounts_[index], false);
+      } else {
+        std::ignore =
+            inventory.PickUpMoney(static_cast<int32_t>(amounts_[index]),
+                                  index == 0 && mode == Mode::kUser);
+      }
+    }
+  }
+
+ private:
+  std::array<user::User*, world::party::kMaxPartyMembers> recipients_{};
+  std::array<int64_t, world::party::kMaxPartyMembers> amounts_{};
+  size_t count_ = 0;
+};
+
+using VacuumPets =
+    std::array<const item::ItemSlotPet*, constants::kPetSlotCount>;
+
+VacuumPets GetVacuumPets(user::User& user) {
+  VacuumPets pets{};
+  const int64_t now = util::NowUnixMillis();
+  for (const auto& active : user.pets().slots()) {
+    if (active) {
+      const auto* item = user.pets().FindOutPetItem(active->slot);
+      if (item != nullptr && !item->base.IsExpired(now) &&
+          !pet::IsDead(*item, now) &&
+          (item->attribute & pet::kPetAttributePickUpOff) == 0) {
+        pets[active->slot] = item;
+      }
+    }
+  }
+  return pets;
+}
+
+std::optional<uint8_t> VacuumPetSlot(const VacuumPets& pets, const Drop& drop,
+                                     const uint32_t character_id,
+                                     const FieldClock::time_point now,
+                                     const wz::ItemTemplate* const info) {
+  if (!drop.IsShown(now) || now >= drop.expires || drop.fading_out ||
+      !drop.pet_may_pick_up || !drop.CanPickUp(character_id, now) ||
+      (drop.item && info == nullptr)) {
+    return std::nullopt;
+  }
+  for (size_t slot = 0; slot < pets.size(); ++slot) {
+    const auto* candidate = pets[slot];
+    if (candidate != nullptr &&
+        (drop.own_type != DropOwnType::kUser || drop.owner_id == 0 ||
+         drop.owner_id == character_id ||
+         pet::HasSkill(*candidate, pet::PetSkill::kPickUpAll)) &&
+        (info == nullptr || pet::CanPickUpItem(*candidate, *info)) &&
+        !std::ranges::contains(
+            candidate->exception_list(),
+            info == nullptr ? constants::kPetExceptionMesos : drop.item_id())) {
+      return static_cast<uint8_t>(slot);
+    }
+  }
+  return std::nullopt;
+}
+
+}  // namespace
+
+void Field::CollectPetVacuum(
+    user::User& user, const FieldClock::time_point now,
+    const std::function<void(user::User&, int32_t)>& on_script) {
+  const uint32_t owner = user.character_id();
+  if (drop_pool_.size() == 0 || user.dead() ||
+      now < user.donor().next_pet_vacuum ||
+      !donor::PetVacIsActive(user, util::NowUnixMillis())) {
+    return;
+  }
+  user.donor().next_pet_vacuum = now + std::chrono::milliseconds(500);
+  struct Candidate {
+    ObjectId id;
+    uint8_t pet_slot;
+  };
+  util::FixedVector<Candidate, constants::kMaxDropsPerField> items;
+  util::FixedVector<Candidate, constants::kMaxDropsPerField> scripts;
+  util::FixedVector<Candidate, constants::kMaxDropsPerField> mesos;
+  PartyMoneyPickUp money(user, user_pool_);
+  const auto pets = GetVacuumPets(user);
+  for (const auto& drop : drop_pool_.drops()) {
+    const auto* info =
+        drop.item ? wz::ItemInfo::Get().GetItem(drop.item_id()) : nullptr;
+    const auto slot = VacuumPetSlot(pets, drop, owner, now, info);
+    if (!slot) {
+      continue;
+    }
+    if (drop.is_money()) {
+      if (money.Reserve(drop.meso)) {
+        mesos.TryPush({.id = drop.id, .pet_slot = *slot});
+      }
+    } else {
+      auto& destination =
+          drop.inventory_sn == 0 && info->spec_run_on_pickup() != 0 ? scripts
+                                                                    : items;
+      destination.TryPush({.id = drop.id, .pet_slot = *slot});
+    }
+  }
+  if (mesos.empty() && items.empty() && scripts.empty()) {
+    return;
+  }
+  auto& owner_socket = user.socket();
+  const net::ClientSocket::FlushScope flush;
+  const net::ClientSocket::SendBatch owner_sends(owner_socket);
+  constexpr size_t kVacuumBatchedViewers = 32;
+  std::array<std::optional<net::ClientSocket::SendBatch>, kVacuumBatchedViewers>
+      sends;
+  const auto viewers = user_pool_.users();
+  for (size_t i = 0; i < std::min(viewers.size(), sends.size()); ++i) {
+    if (viewers[i] != &user) {
+      sends[i].emplace(viewers[i]->socket());
+    }
+  }
+  money.Credit(PartyMoneyPickUp::Mode::kVacuum);
+  for (const auto& candidate : mesos) {
+    drop_pool_.Remove(candidate.id, DropLeaveType::kPickedUpByPet, owner,
+                      user_pool_, candidate.pet_slot);
+  }
+  net::packets::wvs_context::InventoryPickupBatch batch;
+  const util::ScopeExit flush_inventory([&] { batch.Flush(owner_socket); });
+  const bool has_hook = instance_ != nullptr && instance_->owner() != nullptr &&
+                        instance_->owner()->HasPickUpHook();
+  for (const auto& candidate : items) {
+    const auto* drop = drop_pool_.Find(candidate.id);
+    if (drop == nullptr) {
+      continue;
+    }
+    std::optional<uint8_t> slot = candidate.pet_slot;
+    if (has_hook) {
+      if (!donor::PetVacIsActive(user, util::NowUnixMillis())) {
+        break;
+      }
+      slot = VacuumPetSlot(GetVacuumPets(user), *drop, owner, FieldClock::now(),
+                           wz::ItemInfo::Get().GetItem(drop->item_id()));
+      if (!slot) {
+        continue;
+      }
+    }
+    std::ignore = CollectDrop(user, *drop, slot, &batch);
+    if (user_pool_.Find(owner) != &user || user.dead()) {
+      return;
+    }
+  }
+  batch.Flush(user.socket());
+  for (const auto& candidate : scripts) {
+    constexpr user::UserActivities kPickupScriptBlockers{
+        user::UserActivity::kMiniRoom, user::UserActivity::kStoreBank,
+        user::UserActivity::kDirectionMode,
+        user::UserActivity::kInGameDirectionMode};
+    if (!on_script || channel_->script_engine == nullptr ||
+        user.Busy(kPickupScriptBlockers) ||
+        !std::holds_alternative<std::monostate>(
+            user.conversation().npc_dialog()) ||
+        !donor::PetVacIsActive(user, util::NowUnixMillis())) {
+      break;
+    }
+    const auto& conversation = user.conversation().handle();
+    if (conversation && channel_->script_engine->IsOpen(*conversation)) {
+      break;
+    }
+    const auto* drop = drop_pool_.Find(candidate.id);
+    if (drop == nullptr) {
+      continue;
+    }
+    const auto* info = wz::ItemInfo::Get().GetItem(drop->item_id());
+    if (info == nullptr || info->spec_script().empty() ||
+        channel_->script_engine->snapshot().Find(
+            {.type = script::ScriptType::kItem, .name = info->spec_script()}) ==
+            nullptr) {
+      continue;
+    }
+    const auto slot = VacuumPetSlot(GetVacuumPets(user), *drop, owner,
+                                    FieldClock::now(), info);
+    if (slot) {
+      if (const auto script_item = CollectDrop(user, *drop, slot, &batch);
+          script_item && user_pool_.Find(owner) == &user) {
+        on_script(user, *script_item);
+      }
+      if (user_pool_.Find(owner) != &user || user.dead()) {
+        break;
+      }
+    }
+  }
+}
+
 std::optional<int32_t> Field::CollectDrop(
-    user::User& user, const Drop& drop, const std::optional<uint8_t> pet_slot) {
+    user::User& user, const Drop& drop, const std::optional<uint8_t> pet_slot,
+    net::packets::wvs_context::InventoryPickupBatch* const pickup_batch) {
   using net::packets::message::DropPickUpMessageType;
   const ObjectId id = drop.id;
   const bool by_user = !pet_slot.has_value();
   const bool from_mob = drop.from_mob;
   const auto remove = [&] {
-    drop_pool_.Remove(id,
-                      by_user ? DropLeaveType::kPickedUpByUser
-                              : DropLeaveType::kPickedUpByPet,
-                      user.character_id(), user_pool_, pet_slot.value_or(0));
+    const auto type = by_user ? DropLeaveType::kPickedUpByUser
+                              : DropLeaveType::kPickedUpByPet;
+    drop_pool_.Remove(id, type, user.character_id(), user_pool_,
+                      pet_slot.value_or(0));
   };
   if (!drop.item.has_value()) {
     if (!PickUpPartyMoney(user, drop.meso, by_user)) {
@@ -5621,10 +5906,22 @@ std::optional<int32_t> Field::CollectDrop(
                                             .item = *drop.item};
     remove();
     user.inventory().ApplyPickUp(*plan, restored.item, by_user,
-                                 std::span(&restored, 1));
+                                 std::span(&restored, 1), pickup_batch);
     return std::nullopt;
   }
   const int32_t item_id = item::Base(*drop.item).item_id;
+  const wz::ItemTemplate* pickup = wz::ItemInfo::Get().GetItem(item_id);
+  if (pickup_batch != nullptr &&
+      (evolving::IsCoreItem(item_id) || item::IsMonsterCard(item_id) ||
+       (pickup != nullptr && (pickup->spec_run_on_pickup() != 0 ||
+                              pickup->spec_consume_on_pickup() != 0)))) {
+    pickup_batch->Flush(user.socket());
+  }
+  const auto notify_script = [&] {
+    if (pickup_batch == nullptr) {
+      user.inventory().PickUpScriptItem(item_id, by_user);
+    }
+  };
   if (evolving::IsCoreItem(item_id)) {
     const auto* bundle = std::get_if<item::ItemSlotBundle>(&*drop.item);
     if (bundle != nullptr &&
@@ -5644,10 +5941,9 @@ std::optional<int32_t> Field::CollectDrop(
     return std::nullopt;
   }
   // spec/runOnPickup: the item runs its script and is never carried
-  const wz::ItemTemplate* pickup = wz::ItemInfo::Get().GetItem(item_id);
   if (pickup != nullptr && pickup->spec_run_on_pickup() != 0) {
     remove();
-    user.inventory().PickUpScriptItem(item_id, by_user);
+    notify_script();
     if (instance_ != nullptr && instance_->owner() != nullptr) {
       instance_->owner()->OnPickUp(*instance_, user, item_id, from_mob);
     }
@@ -5675,7 +5971,7 @@ std::optional<int32_t> Field::CollectDrop(
       }
     }
     CountDojangBonusItem(user, source_id);
-    user.inventory().PickUpScriptItem(item_id, by_user);
+    notify_script();
     return std::nullopt;
   }
   if (pickup != nullptr && pickup->spec_consume_on_pickup() != 0 &&
@@ -5683,7 +5979,7 @@ std::optional<int32_t> Field::CollectDrop(
     remove();
     static_cast<void>(
         user.item_use().ApplyStatChangeItemEffect(item_id, FieldClock::now()));
-    user.inventory().PickUpScriptItem(item_id, by_user);
+    notify_script();
     return std::nullopt;
   }
   item::ItemSlot item = *drop.item;
@@ -5708,11 +6004,14 @@ std::optional<int32_t> Field::CollectDrop(
   const auto viewers = drop.visible_to;
   const size_t viewer_count = drop.visible_count;
   remove();
-  user.inventory().ApplyPickUp(*plan, item, by_user);
+  user.inventory().ApplyPickUp(*plan, item, by_user, {}, pickup_batch);
   if (share) {
     SharePartyQuestDrop(user, item, std::span(viewers).first(viewer_count));
   }
   if (instance_ != nullptr && instance_->owner() != nullptr) {
+    if (pickup_batch != nullptr && instance_->owner()->HasPickUpHook()) {
+      pickup_batch->Flush(user.socket());
+    }
     instance_->owner()->OnPickUp(*instance_, user, item_id, from_mob);
   }
   return std::nullopt;
@@ -5746,42 +6045,18 @@ void Field::SharePartyQuestDrop(const user::User& picker,
 
 bool Field::PickUpPartyMoney(user::User& user, const int32_t meso,
                              const bool by_user) {
-  const world::party::PartyMembers& party = user.party().party_members();
-  std::array<user::User*, world::party::kMaxPartyMembers> sharers{};
-  size_t count = 0;
-  if (party.party_id != 0) {
-    for (const uint32_t member_id : party.character_ids) {
-      if (member_id == 0 || member_id == user.character_id()) {
-        continue;
-      }
-      user::User* member = user_pool_.Find(member_id);
-      if (member != nullptr && !member->dead() &&
-          member->party().party_members().party_id == party.party_id &&
-          count < sharers.size()) {
-        sharers[count++] = member;
-      }
-    }
-  }
-  const int32_t share = meso / static_cast<int32_t>(count + 1);
-  size_t holders = 0;
-  for (size_t index = 0; share > 0 && index < count; ++index) {
-    if (sharers[index]->inventory().CanIncMoney(share)) {
-      sharers[holders++] = sharers[index];
-    }
-  }
-  if (!user.inventory().PickUpMoney(
-          meso - (share * static_cast<int32_t>(holders)), by_user)) {
+  PartyMoneyPickUp money(user, user_pool_);
+  if (!money.Reserve(meso)) {
     return false;
   }
-  for (user::User* member : std::span(sharers).first(holders)) {
-    static_cast<void>(member->inventory().PickUpMoney(share, false));
-  }
+  money.Credit(by_user ? PartyMoneyPickUp::Mode::kUser
+                       : PartyMoneyPickUp::Mode::kPet);
   return true;
 }
 
 void Field::OnPetMove(user::User& user, const uint32_t pet_index,
                       const std::span<const uint8_t> raw_path,
-                      const MovePath& path) const {
+                      const MovePath& path) {
   pet::Pet* pet = user.pets().FindPet(pet_index);
   if (pet == nullptr) {
     return;
@@ -5803,6 +6078,12 @@ void Field::OnPetMove(user::User& user, const uint32_t pet_index,
   user_pool_.BroadcastCoalesced(
       net::packets::pet::PetMove(user.character_id(), pet->slot, raw_path),
       &user);
+  if (!path.elems().empty() && drop_pool_.size() != 0 && !user.dead() &&
+      FieldClock::now() >= user.donor().next_pet_vacuum &&
+      donor::PetVacIsActive(user, util::NowUnixMillis()) &&
+      !pending_pet_vacuum_.Contains(user.character_id())) {
+    pending_pet_vacuum_.TryPush(user.character_id());
+  }
 }
 
 void Field::OnUserMove(user::User& user,
@@ -6258,9 +6539,8 @@ void Field::ApplyMobTeleport(const mob::PendingMobTeleport& pending) {
   }
   mob::MobTeleportRequest sent = *request;
   if (mob::IsMobTeleportFieldPointType(request->type)) {
-    const std::optional<wz::MobTeleportPoint> point =
-        mob::PickMobTeleportPoint(field_template_->mob_teleport_points(),
-                                  mob->x(), mob->y(), rng());
+    const std::optional<wz::MobTeleportPoint> point = mob::PickMobTeleportPoint(
+        field_template_->mob_teleport_points(), mob->x(), mob->y(), rng());
     if (!point) {
       util::LogDebug(
           "[Field {}] teleport {} level {} of mob {} dropped: no mobTeleport "
@@ -6703,9 +6983,8 @@ void Field::ApplyMobAction(const mob::MobAction& action,
                                slot->skill, slot->level)
                          : nullptr;
     const bool lacks_teleport_point =
-        data != nullptr &&
-        mob::GetMobSkillFamily(slot->skill) ==
-            mob::MobSkillFamily::kTeleport &&
+        slot.has_value() && data != nullptr &&
+        mob::GetMobSkillFamily(slot->skill) == mob::MobSkillFamily::kTeleport &&
         data->x > 0 &&
         mob::IsMobTeleportFieldPointType(static_cast<uint32_t>(data->x)) &&
         field_template_->mob_teleport_points().empty();
@@ -8096,11 +8375,18 @@ void Field::UpdateFieldDecHp(const FieldClock::time_point now) {
   }
   next_field_dec_hp_ = now + interval;
   const int32_t protect_item = field_template_->protect_item();
+  const bool protect_is_equip =
+      protect_item != 0 &&
+      item::GetInventoryType(protect_item) == inventory::InventoryType::kEquip;
   field_dec_hp_targets_.clear();
   for (const user::User* user : user_pool_.users()) {
-    if (!user->dead() &&
-        (protect_item == 0 ||
-         !inventory::IsItemWorn(user->character_data(), protect_item))) {
+    const bool protected_by_item =
+        protect_item != 0 &&
+        (protect_is_equip
+             ? inventory::IsItemWorn(user->character_data(), protect_item)
+             : inventory::GetItemCount(user->character_data(), protect_item) >
+                   0);
+    if (!user->dead() && !protected_by_item) {
       field_dec_hp_targets_.push_back(user->character_id());
     }
   }

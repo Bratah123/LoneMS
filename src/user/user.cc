@@ -224,7 +224,74 @@ std::unique_ptr<game::character::CharacterData> User::ReleaseCharacterData() {
   return std::move(character_data_);
 }
 
-namespace {}  // namespace
+namespace {
+
+constexpr auto kSessionValueRequestInterval = std::chrono::milliseconds(250);
+
+}  // namespace
+
+bool User::SetSessionValue(const std::string_view key,
+                           const std::string_view value) {
+  if (key.empty() || key.size() > kMaxSessionValueKeyLength ||
+      value.size() > kMaxSessionValueLength) {
+    return false;
+  }
+  SessionValueEntry* target = nullptr;
+  for (SessionValueEntry& entry : session_values_) {
+    if (entry.key_length == key.size() &&
+        std::string_view(entry.key.data(), entry.key_length) == key) {
+      target = &entry;
+      break;
+    }
+    if (entry.key_length == 0) {
+      if (target == nullptr || target->key_length != 0) {
+        target = &entry;
+      }
+    } else if (target == nullptr ||
+               (target->key_length != 0 && entry.order < target->order)) {
+      target = &entry;
+    }
+  }
+  std::ranges::copy(key, target->key.begin());
+  target->key_length = static_cast<uint8_t>(key.size());
+  std::ranges::copy(value, target->value.begin());
+  target->value_length = static_cast<uint8_t>(value.size());
+  target->order = ++session_value_seq_;
+  return true;
+}
+
+SessionValueText User::TakeSessionValue(const std::string_view key,
+                                        const bool reset) {
+  SessionValueText result;
+  if (key.empty() || key.size() > kMaxSessionValueKeyLength) {
+    return result;
+  }
+  for (SessionValueEntry& entry : session_values_) {
+    if (entry.key_length == key.size() &&
+        std::string_view(entry.key.data(), entry.key_length) == key) {
+      std::ranges::copy(
+          std::string_view(entry.value.data(), entry.value_length),
+          result.data.begin());
+      result.length = entry.value_length;
+      if (reset) {
+        entry.key_length = 0;
+        entry.value_length = 0;
+        entry.order = 0;
+      }
+      return result;
+    }
+  }
+  return result;
+}
+
+bool User::TakeSessionValueRequest(
+    const std::chrono::steady_clock::time_point now) {
+  if (now < next_session_value_request_) {
+    return false;
+  }
+  next_session_value_request_ = now + kSessionValueRequestInterval;
+  return true;
+}
 
 bool User::dead() const { return character_data_->character_stat().hp <= 0; }
 

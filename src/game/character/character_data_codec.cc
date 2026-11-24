@@ -13,6 +13,7 @@
 #include "db/character_repository.h"
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
+#include "game/character/timed_record.h"
 #include "game/constants/field/map_transfer_constants.h"
 #include "game/evolving/evolving_system.h"
 #include "game/inventory/bag.h"
@@ -276,13 +277,25 @@ CharacterData CharacterData::FromRows(const db::CharacterRows& rows,
   return data;
 }
 
-void CharacterData::EncodeHeldItem(net::OutPacket& packet,
-                                   const int16_t position) const {
-  const item::ItemSlot* item =
-      GetItem(inventory::InventoryType::kHeld, position);
-  packet.Encode1(item != nullptr ? 1 : 0);
-  if (item != nullptr) {
-    item::Encode(packet, *item);
+int64_t CharacterData::ReturnEffectEquipSn() const {
+  return GetTimedRecord(records_, kReturnEffectEquipKey,
+                        TimedRecordPeriod::kLifetime,
+                        std::chrono::system_clock::now());
+}
+
+void CharacterData::EncodeReturnEffectInfo(net::OutPacket& packet) const {
+  const auto* held = GetItem(inventory::InventoryType::kHeld,
+                             inventory::kReturnEffectItemPosition);
+  const auto* original =
+      held != nullptr ? std::get_if<item::ItemSlotEquip>(held) : nullptr;
+  packet.Encode1(original != nullptr ? 1 : 0);
+  if (original != nullptr) {
+    auto shown = *original;
+    if (const int64_t target = ReturnEffectEquipSn(); target > 0) {
+      shown.sn = target;
+    }
+    item::Encode(packet, item::ItemSlot(std::move(shown)));
+    packet.Encode4(static_cast<uint32_t>(ex_.return_effect_used_item_id));
   }
 }
 
@@ -744,11 +757,7 @@ void CharacterData::Encode(net::OutPacket& packet, const uint64_t flags) const {
     }
   }
   if (has(dbchar::kReturnEffectInfo)) {
-    EncodeHeldItem(packet, inventory::kReturnEffectItemPosition);
-    if (GetItem(inventory::InventoryType::kHeld,
-                inventory::kReturnEffectItemPosition) != nullptr) {
-      packet.Encode4(static_cast<uint32_t>(ex_.return_effect_used_item_id));
-    }
+    EncodeReturnEffectInfo(packet);
   }
   if (has(dbchar::kDressUpInfo)) {
     ex_.dress_up_info.Encode(packet);

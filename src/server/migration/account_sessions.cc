@@ -30,7 +30,8 @@ std::optional<SessionId> AccountSessions::TryClaim(const uint32_t account_id) {
   const SessionId session = next_session_;
   if (!entries_
            .try_emplace(account_id, Entry{.location = AccountLocation::kLogin,
-                                          .session = session})
+                                          .session = session,
+                                          .refresh_cash = {}})
            .second) {
     return std::nullopt;
   }
@@ -39,14 +40,30 @@ std::optional<SessionId> AccountSessions::TryClaim(const uint32_t account_id) {
 }
 
 bool AccountSessions::Move(const uint32_t account_id, const SessionId session,
-                           const AccountLocation to) {
+                           const AccountLocation to,
+                           std::function<void()> refresh_cash) {
   const std::scoped_lock lock(mutex_);
   const auto found = entries_.find(account_id);
   if (found == entries_.end() || found->second.session != session) {
     return false;
   }
   found->second.location = to;
+  found->second.refresh_cash = std::move(refresh_cash);
   return true;
+}
+
+void AccountSessions::RefreshCash(const uint32_t account_id) const {
+  std::function<void()> refresh;
+  {
+    const std::scoped_lock lock(mutex_);
+    const auto found = entries_.find(account_id);
+    if (found != entries_.end()) {
+      refresh = found->second.refresh_cash;
+    }
+  }
+  if (refresh) {
+    refresh();
+  }
 }
 
 void AccountSessions::Release(const uint32_t account_id,

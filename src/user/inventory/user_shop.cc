@@ -33,14 +33,14 @@ namespace lonems::user {
 
 namespace {
 
-constexpr UserActivities kShopBlockers{
-    UserActivity::kShop, UserActivity::kTrunk, UserActivity::kMiniRoom,
-    UserActivity::kGachapon};
+constexpr UserActivities kShopWindowBlockers{UserActivity::kMiniRoom,
+                                             UserActivity::kStoreBank};
 
-// Every activity that holds the client's one CUniqueModeless window
-constexpr UserActivities kGachaponBlockers{
-    UserActivity::kShop, UserActivity::kTrunk, UserActivity::kMiniRoom,
-    UserActivity::kStoreBank, UserActivity::kGachapon};
+bool CanOpenShopWindow(const User& user) {
+  return user.field() != nullptr && !user.Busy(kShopWindowBlockers) &&
+         std::holds_alternative<std::monostate>(
+             user.conversation().npc_dialog());
+}
 
 }  // namespace
 
@@ -51,7 +51,7 @@ bool UserShop::OpenShop(std::shared_ptr<const game::shop::ShopInfo> snapshot,
                         const int32_t npc_template_id,
                         const std::optional<uint32_t> npc_object_id,
                         const int32_t pet_template_id) {
-  if (user_.Busy(kShopBlockers) || user_.field() == nullptr) {
+  if (!CanOpenShopWindow(user_)) {
     return false;
   }
   ResetExpiredBuyLimits(shop, npc_template_id, util::NowUnixMillis());
@@ -75,9 +75,7 @@ bool UserShop::OpenGachapon(
     std::shared_ptr<const game::gachapon::GachaponInfo> snapshot,
     const std::optional<game::gachapon::GachaponTab> tab) {
   using game::gachapon::GachaponTab;
-  if (user_.Busy(kGachaponBlockers) || user_.field() == nullptr ||
-      !std::holds_alternative<std::monostate>(
-          user_.conversation().mutable_npc_dialog())) {
+  if (!CanOpenShopWindow(user_)) {
     util::LogDebug("[Gachapon] {} cannot open the window now",
                    user_.character_id());
     return false;

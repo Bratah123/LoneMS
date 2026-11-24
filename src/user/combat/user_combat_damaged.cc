@@ -305,6 +305,9 @@ void UserCombat::Die(const DeathHpSend hp_send) {
       keeps_exp
           ? 0
           : std::min(stat.exp, game::character::GetDeathExpLoss(stat.level));
+  if (user_.donor().Has(game::donor::Perk::kDeathExp)) {
+    exp_loss -= exp_loss * 7 / util::kPercent;
+  }
   if (exp_loss > 0 && SpendSafetyCharm(util::NowUnixMillis())) {
     exp_loss = 0;
   }

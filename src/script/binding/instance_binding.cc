@@ -319,7 +319,7 @@ std::string_view CheckInstanceQuestExText(const ScriptArgs& args,
   return text;
 }
 
-}
+}  // namespace
 
 LONEMS_SCRIPT_METHOD(Instance, setQuestExFor,
                      "(self, quest: number, key: string, value: string) -> "
@@ -346,6 +346,24 @@ LONEMS_SCRIPT_METHOD(Instance, setQuestExFor,
     ++credited;
   }
   return args.Return(credited);
+}
+
+LONEMS_SCRIPT_METHOD(Instance, setSessionValue,
+                     "(self, key: string, value: string) -> ()") {
+  const game::field::FieldInstance& instance = Resolve(self, args);
+  const std::string_view key = args.CheckString(1);
+  const std::string_view value = args.CheckString(2);
+  if (key.empty() || key.size() > user::kMaxSessionValueKeyLength ||
+      value.size() > user::kMaxSessionValueLength) {
+    luaL_argerror(args.state(), args.stack_index(1),
+                  "session value key or value out of bounds");
+  }
+  for (const uint32_t member : instance.members()) {
+    if (user::User* user = instance.FindUser(member)) {
+      static_cast<void>(user->SetSessionValue(key, value));
+    }
+  }
+  return ScriptArgs::Return();
 }
 
 // Starts the encounter registered for the entry field, once per instance

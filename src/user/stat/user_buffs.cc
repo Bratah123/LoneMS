@@ -234,11 +234,20 @@ void UserBuffs::SetTemporaryStat(
   // The client reads no nBuffTimeR, so the server lengthens its own casts
   const game::stat::DurationRate rate{
       .reason = user_.skills().mutable_casting_skill_id(),
-      .percent = user_.skills().mutable_casting_skill_id() != 0
-                     ? user_.stat().mutable_passive_skill_data().buff_time_r
-                     : 0};
+      .percent =
+          user_.skills().mutable_casting_skill_id() != 0
+              ? user_.stat().mutable_passive_skill_data().buff_time_r +
+                    (user_.donor().Has(game::donor::Perk::kBuffTime) ? 16 : 0)
+              : 0};
   const game::stat::CharacterTemporaryStatFlag flag =
       temporary_stats_.Set(stats, rate);
+  using game::stat::CharacterTemporaryStat;
+  if (user_.donor().clone_id != 0 && user_.field() != nullptr &&
+      (flag.Test(CharacterTemporaryStat::kShadowPartner) ||
+       flag.Test(CharacterTemporaryStat::kShadowServant) ||
+       flag.Test(CharacterTemporaryStat::kShadowIllusion))) {
+    user_.field()->summoned_pool().SetDonorClone(user_, false);
+  }
   SendTemporaryStatSet(flag, true);
 }
 

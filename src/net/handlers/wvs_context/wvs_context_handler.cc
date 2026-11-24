@@ -80,4 +80,20 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserEmotion) {
   field->OnUserEmotion(client, emotion, duration, by_item_option);
 }
 
+// CWvsContext::SendRequestSessionValue 0x16870B0
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kRequestSessionValue) {
+  const std::string_view key = packet.DecodeStr();
+  const bool reset = packet.Decode1() != 0;
+  if (packet.failed() || packet.remaining() != 0 || key.empty() ||
+      key.size() > user::kMaxSessionValueKeyLength) {
+    return;
+  }
+  if (!client.TakeSessionValueRequest(std::chrono::steady_clock::now())) {
+    return;
+  }
+  const user::SessionValueText value = client.TakeSessionValue(key, reset);
+  client.socket().SendPacket(
+      net::packets::wvs_context::SessionValue(key, value.view()));
+}
+
 }  // namespace lonems::server

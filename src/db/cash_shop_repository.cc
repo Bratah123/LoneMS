@@ -1,5 +1,7 @@
 #include "db/cash_shop_repository.h"
 
+#include <algorithm>
+#include <bitset>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -38,7 +40,8 @@ struct AccountCash {
   int32_t buy_char_count = 0;
 
   LONEMS_COLUMNS(balance.nx_credit, balance.maple_point, balance.reward_point,
-                 balance.nx_prepaid, character_slots, buy_char_count)
+                 balance.nx_prepaid, balance.vote_point, character_slots,
+                 buy_char_count)
 };
 
 Result<AccountCash> SelectAccountCash(Connection& connection,
@@ -52,13 +55,33 @@ Result<AccountCash> SelectAccountCash(Connection& connection,
     return std::unexpected(
         DbError{.code = kErrorCashRollback, .message = "no such account"});
   }
-  return **cash;
+  auto rows = connection.statement(StatementId::kSelectAccountWorldPoints)
+                  .Query(account_id);
+  if (!rows) {
+    return std::unexpected(std::move(rows.error()));
+  }
+  while (true) {
+    uint8_t world_id = 0;
+    int32_t points = 0;
+    auto found = rows->Next(world_id, points);
+    if (!found) {
+      return std::unexpected(std::move(found.error()));
+    }
+    if (!*found) {
+      return **cash;
+    }
+    if (world_id < kPointWorldCount) {
+      (**cash).balance.donation_points[world_id] = points;
+    }
+  }
 }
 
 struct PendingCharge {
   int64_t charge_id = 0;
   uint8_t currency = 0;
   int32_t amount = 0;
+  uint8_t world_id = 0;
+  FixedString<kCashChargeSourceLength> source;
 };
 
 // Inside a transaction: adds the pending charges to balance and marks them
@@ -73,7 +96,8 @@ Status ApplyPendingCharges(Connection& connection, const uint32_t account_id,
     }
     PendingCharge charge;
     while (true) {
-      auto found = rows->Next(charge.charge_id, charge.currency, charge.amount);
+      auto found = rows->Next(charge.charge_id, charge.currency, charge.amount,
+                              charge.world_id, charge.source);
       if (!found) {
         return std::unexpected(std::move(found.error()));
       }
@@ -87,22 +111,40 @@ Status ApplyPendingCharges(Connection& connection, const uint32_t account_id,
     return {};
   }
   bool applied_any = false;
+  std::bitset<kPointWorldCount> changed_worlds;
   for (const PendingCharge& charge : charges) {
-    if (!IsCashCurrency(charge.currency)) {
+    const auto currency = static_cast<CashCurrency>(charge.currency);
+    if (!IsCashCurrency(charge.currency) &&
+        currency != CashCurrency::kVotePoint &&
+        (currency != CashCurrency::kDonationPoint ||
+         charge.world_id >= kPointWorldCount)) {
       util::LogError("[CashShop] Charge {} has unknown currency {}, skipped.",
                      charge.charge_id, charge.currency);
       continue;
     }
-    int32_t& value =
-        BalanceOf(balance, static_cast<CashCurrency>(charge.currency));
-    const int64_t next = int64_t{value} + charge.amount;
+    int32_t& value = BalanceOf(balance, currency, charge.world_id);
+    int64_t next = int64_t{value} + charge.amount;
     if (next < 0 || next > std::numeric_limits<int32_t>::max()) {
-      util::LogError(
-          "[CashShop] Charge {} of {} would take account {} to {}, skipped.",
-          charge.charge_id, charge.amount, account_id, next);
-      continue;
+      if (charge.source.view() != kGameChargeSource) {
+        util::LogError(
+            "[CashShop] Charge {} of {} would take account {} to {}, skipped.",
+            charge.charge_id, charge.amount, account_id, next);
+        continue;
+      }
+      // Play already spent it, and a refusal would fail every later save
+      const int64_t clamped =
+          std::clamp<int64_t>(next, 0, std::numeric_limits<int32_t>::max());
+      util::LogWarn(
+          "[CashShop] Game charge {} of {} would take account {} currency {} "
+          "to {}, applied as {}.",
+          charge.charge_id, charge.amount, account_id, charge.currency, next,
+          clamped);
+      next = clamped;
     }
     value = static_cast<int32_t>(next);
+    if (currency == CashCurrency::kDonationPoint) {
+      changed_worlds.set(charge.world_id);
+    }
     if (auto status = connection.statement(StatementId::kMarkCashChargeApplied)
                           .Execute(now, charge.charge_id);
         !status) {
@@ -113,9 +155,20 @@ Status ApplyPendingCharges(Connection& connection, const uint32_t account_id,
   if (!applied_any) {
     return {};
   }
+  for (uint8_t world_id = 0; world_id < kPointWorldCount; ++world_id) {
+    if (changed_worlds[world_id]) {
+      if (auto status =
+              connection.statement(StatementId::kUpsertAccountWorldPoints)
+                  .Execute(account_id, world_id,
+                           balance.donation_points[world_id]);
+          !status) {
+        return status;
+      }
+    }
+  }
   return connection.statement(StatementId::kUpdateAccountCashBalance)
       .Execute(balance.nx_credit, balance.maple_point, balance.reward_point,
-               balance.nx_prepaid, account_id);
+               balance.nx_prepaid, balance.vote_point, account_id);
 }
 
 Result<int64_t> CountLocker(Connection& connection, const uint32_t account_id,
@@ -144,6 +197,8 @@ StatementId DebitStatement(const CashCurrency currency) {
       return StatementId::kUpdateAccountNxPrepaidIf;
     case CashCurrency::kNxCredit:
     case CashCurrency::kRewardPoint:
+    case CashCurrency::kVotePoint:
+    case CashCurrency::kDonationPoint:
       break;
   }
   return StatementId::kUpdateAccountNxCreditIf;
@@ -178,7 +233,15 @@ Status InsertLockerRow(Connection& connection, const CashLockerRow& row) {
 Result<CashBalance> ApplyCashCharges(Connection& connection,
                                      const uint32_t account_id,
                                      const int64_t now) {
-  return connection.Transaction([&] -> Result<CashBalance> {
+  return RefreshAccountCash(connection, account_id, {}, now)
+      .transform(
+          [](const CashBalanceSnapshot& snapshot) { return snapshot.balance; });
+}
+
+Result<CashBalanceSnapshot> RefreshAccountCash(
+    Connection& connection, const uint32_t account_id,
+    const std::span<const CashCharge> sealed, const int64_t now) {
+  return connection.Transaction([&] -> Result<CashBalanceSnapshot> {
     auto cash = SelectAccountCash(connection, account_id);
     if (!cash) {
       return std::unexpected(std::move(cash.error()));
@@ -188,7 +251,19 @@ Result<CashBalance> ApplyCashCharges(Connection& connection,
         !status) {
       return std::unexpected(std::move(status.error()));
     }
-    return cash->balance;
+    CashBalanceSnapshot snapshot{.balance = cash->balance, .applied = {}};
+    for (const CashCharge& charge : sealed) {
+      auto applied = QueryScalar<int64_t>(
+          connection, StatementId::kSelectCashChargeAppliedAt, charge.source,
+          charge.request_id);
+      if (!applied) {
+        return std::unexpected(std::move(applied.error()));
+      }
+      if (applied->value_or(0) != 0) {
+        snapshot.applied.push_back(charge);
+      }
+    }
+    return snapshot;
   });
 }
 
@@ -344,10 +419,10 @@ Status InsertCashCharge(Connection& connection, const CashCharge& charge,
                         const int64_t now) {
   auto inserted =
       connection.statement(StatementId::kInsertCashCharge)
-          .Execute(charge.account_id, static_cast<uint8_t>(charge.currency),
+          .Execute(charge.account_id, std::to_underlying(charge.currency),
                    charge.amount,
                    charge.source.substr(0, kCashChargeSourceLength),
-                   charge.request_id, now);
+                   charge.request_id, now, charge.world_id);
   if (!inserted && inserted.error().IsDuplicateKey()) {
     return {};
   }
@@ -385,6 +460,17 @@ Result<CashBalance> ChargeCash(Connection& connection, const CashCharge& charge,
         !status) {
       return std::unexpected(std::move(status.error()));
     }
+    auto applied = QueryScalar<int64_t>(
+        connection, StatementId::kSelectCashChargeAppliedAt,
+        charge.source.substr(0, kCashChargeSourceLength), charge.request_id);
+    if (!applied) {
+      return std::unexpected(std::move(applied.error()));
+    }
+    if (applied->value_or(0) == 0) {
+      return std::unexpected(
+          DbError{.code = kErrorCashRollback,
+                  .message = "charge would exceed balance limits"});
+    }
     return cash->balance;
   });
 }
@@ -401,8 +487,8 @@ Result<BuyCashItemOutcome> BuyCashItem(Connection& connection,
                 .Execute(purchase.purchase_sn, purchase.account_id,
                          purchase.character_id, purchase.gift_to_account,
                          purchase.commodity_sn,
-                         static_cast<uint8_t>(purchase.currency),
-                         purchase.price, balance_after, purchase.created_at);
+                         std::to_underlying(purchase.currency), purchase.price,
+                         balance_after, purchase.created_at);
         !inserted) {
       if (inserted.error().IsDuplicateKey()) {
         outcome = BuyCashItemOutcome::kAlreadyCommitted;
@@ -452,8 +538,8 @@ Result<IncCountOutcome> CommitCountPurchase(Connection& connection,
                 .Execute(purchase.purchase_sn, purchase.account_id,
                          purchase.character_id, purchase.gift_to_account,
                          purchase.commodity_sn,
-                         static_cast<uint8_t>(purchase.currency),
-                         purchase.price, balance_after, purchase.created_at);
+                         std::to_underlying(purchase.currency), purchase.price,
+                         balance_after, purchase.created_at);
         !inserted) {
       if (inserted.error().IsDuplicateKey()) {
         outcome = IncCountOutcome::kAlreadyCommitted;

@@ -79,6 +79,39 @@ DamageSeeds MakeDamageSeeds() {
 
 using game::mob::IsMobSkillMorphed;
 
+game::summoned::Summoned* DonorSkillClone(User& user, const int32_t skill_id) {
+  if (user.donor().clone_id == 0 || !game::combat::IsUserCloneSkill(skill_id) ||
+      game::donor::CloneDamageRate(user) <= 0) {
+    return nullptr;
+  }
+  return user.field()->summoned_pool().Find(user.donor().clone_id);
+}
+
+void RecordDonorCloneParent(User& user, const uint32_t actor_id,
+                            const int32_t skill_id, const uint32_t now) {
+  if (auto* actor = DonorSkillClone(user, skill_id);
+      actor != nullptr && actor->id() == actor_id) {
+    actor->RecordCloneSkill({.skill_id = skill_id, .update_time = now});
+  }
+}
+
+bool TakeDonorCloneParent(game::summoned::Summoned& actor,
+                          const int32_t skill_id, const uint32_t now) {
+  const auto* front = actor.FrontCloneSkill(now);
+  if (front == nullptr || front->skill_id != skill_id) {
+    return false;
+  }
+  constexpr uint32_t kCloneArrivalSlackMs = 100;
+  const auto elapsed = game::summoned::CloneSkillElapsed(*front, now);
+  if (!elapsed ||
+      *elapsed + kCloneArrivalSlackMs <
+          game::summoned::GetUserCloneSummonedDelayTime(actor.skill_id())) {
+    return false;
+  }
+  actor.PopCloneSkills(now, true);
+  return true;
+}
+
 }  // namespace
 
 bool UserCombat::SetClientCalcDamageValue(const int32_t skill_id,
@@ -147,8 +180,17 @@ void UserCombat::OnThrowGrenade(
     drop("not learned");
     return;
   }
+  auto* soda = DonorSkillClone(user_, request.skill_id);
+  const bool soda_throw =
+      soda != nullptr && std::cmp_equal(soda->skill_id(), request.summoned_id);
+  const auto tick = static_cast<uint32_t>(util::SteadyMillis(now));
+  if (soda_throw && !TakeDonorCloneParent(*soda, request.skill_id, tick)) {
+    return;
+  }
+  const auto soda_id = soda == nullptr ? 0 : soda->id();
   const std::optional<game::field::ObjectId> clone =
-      FindCloneSummoned(request.summoned_id);
+      soda_throw ? std::optional(soda_id)
+                 : FindCloneSummoned(request.summoned_id);
   if (!clone) {
     drop("no clone summon of its skill");
     return;
@@ -216,6 +258,7 @@ void UserCombat::OnThrowGrenade(
                            : std::chrono::milliseconds{0});
   if (!grenades_.Add(game::combat::Grenade{
           .key = request.key,
+          .donor_clone_id = soda_throw ? soda_id : 0,
           .skill_id = request.skill_id,
           .level = resolved.level,
           .expires = now + life,
@@ -249,6 +292,9 @@ void UserCombat::OnThrowGrenade(
   user_.skills().PaySurplusSupply(consume.power);
   user_.skills().RunSkillCostPaid(request.skill_id, consume.force,
                                   consume.combo, false);
+  if (soda_id != 0 && request.summoned_id == 0) {
+    RecordDonorCloneParent(user_, soda_id, request.skill_id, tick);
+  }
   user_.field()->user_pool().Broadcast(
       net::packets::user_remote::UserThrowGrenade(user_.character_id(), request,
                                                   resolved.level),
@@ -771,7 +817,7 @@ std::optional<game::field::ObjectId> UserCombat::FindCloneSummoned(
   }
   for (const game::summoned::Summoned& listed :
        user_.field()->summoned_pool().summoned()) {
-    if (listed.owner_id() == user_.character_id() &&
+    if (!listed.is_donor_clone() && listed.owner_id() == user_.character_id() &&
         listed.skill_id() == skill_id) {
       return listed.id();
     }
@@ -832,7 +878,7 @@ void UserCombat::FinishCloneAttack(const game::combat::AttackRequest& request,
       .y = request.has_user_position ? request.user_y : user_.position().y};
   for (const game::summoned::Summoned& listed :
        user_.field()->summoned_pool().summoned()) {
-    if (listed.owner_id() != user_.character_id() ||
+    if (listed.is_donor_clone() || listed.owner_id() != user_.character_id() ||
         !game::summoned::IsUserCloneSummonedSkill(listed.skill_id())) {
       continue;
     }
@@ -984,6 +1030,28 @@ void UserCombat::OnAttack(const game::combat::AttackRequest& request,
   if (user_.field() == nullptr || request.field_key != user_.field_key()) {
     return;
   }
+  const bool spark =
+      request.skill_id ==
+          game::skill::SkillIdValue(
+              game::skill::SkillId::kNightWalker3ShadowSpark1022) ||
+      request.skill_id ==
+          game::skill::SkillIdValue(
+              game::skill::SkillId::kNightWalker3ShadowSpark1023);
+  const auto* grenade = spark ? grenades_.Find(request.grenade) : nullptr;
+  auto* soda = DonorSkillClone(user_, request.skill_id);
+  const auto soda_id = soda != nullptr ? soda->id() : 0;
+  const bool soda_repeat =
+      soda != nullptr &&
+      std::cmp_equal(soda->skill_id(), request.by_summoned_id);
+  const auto tick = static_cast<uint32_t>(util::SteadyMillis(now));
+  if (spark && (grenade == nullptr ||
+                grenade->donor_clone_id != (soda_repeat ? soda_id : 0))) {
+    return;
+  }
+  if (soda_repeat && !spark &&
+      !TakeDonorCloneParent(*soda, request.skill_id, tick)) {
+    return;
+  }
   bool field_took = false;
   const auto mob_status_capture = user_.field()->CaptureMobStatuses(user_);
   const util::ScopeExit notice_refusal([this, &request, &field_took, now] {
@@ -1050,7 +1118,8 @@ void UserCombat::OnAttack(const game::combat::AttackRequest& request,
     return;
   }
   const std::optional<game::field::ObjectId> clone =
-      FindCloneSummoned(request.by_summoned_id);
+      soda_repeat ? std::optional(soda_id)
+                  : FindCloneSummoned(request.by_summoned_id);
   if (!clone) {
     util::LogWarn(
         "[User] {} attack with skill {} refused: no clone summon of skill {}",
@@ -1507,12 +1576,20 @@ void UserCombat::OnAttack(const game::combat::AttackRequest& request,
   }
   const game::field::Field* const attack_field = user_.field();
   const std::optional<game::combat::AttackResult> result =
-      user_.field()->OnUserAttack(user_, request, skill, draws, input, now);
+      user_.field()->OnUserAttack(
+          user_, request, skill, draws, input, now,
+          soda_id == 0 && !triggered && !body && !box && !request.area_dot &&
+              !repeat && !field_attack_obj && !grenade_pass && !clone_repeat &&
+              !game::combat::IsForceAtomAttackSkill(request.skill_id));
   if (!result) {
     FinishCloneAttack(request, clone_id);
     return;
   }
   field_took = true;
+  if (soda_id != 0 && !spark && !clone_repeat &&
+      user_.field() == attack_field) {
+    RecordDonorCloneParent(user_, soda_id, request.skill_id, tick);
+  }
   if (bullet_change) {
     user_.inventory().ApplyInventoryChange(*bullet_change, false);
   }

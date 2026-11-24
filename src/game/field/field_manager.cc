@@ -368,6 +368,11 @@ void FieldManager::RunPendingScripts(Field& field) {
       on_mob_killed_(*user, script.template_id);
     }
   }
+  for (const uint32_t id : field.TakePendingPetVacuumUsers()) {
+    if (auto* user = field.user_pool().Find(id)) {
+      field.CollectPetVacuum(*user, FieldClock::now(), on_pet_pickup_);
+    }
+  }
 }
 
 void FieldManager::RunPendingReactorScripts(Field& field) {

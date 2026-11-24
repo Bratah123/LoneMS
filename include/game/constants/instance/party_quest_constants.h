@@ -4,7 +4,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 #include <string_view>
 
 namespace lonems::game::constants {
@@ -26,9 +25,6 @@ inline constexpr std::string_view kPartyQuestBestSecKey = "sec";
 inline constexpr std::string_view kPartyQuestBestDateKey = "date";
 // GetDiscountPointByGuildSkill 0xC57000 discounts only this point quest
 inline constexpr uint16_t kPartyQuestPointQuest = 7907;
-// QuestEx 7907 point is a client atoi, so the balance stops at INT_MAX
-inline constexpr int64_t kMaxPartyQuestPoints =
-    std::numeric_limits<int32_t>::max();
 inline constexpr int32_t kMaxPartyQuestPointGrant = 1'000'000;
 // Timed record prefix of a PQ whose PQuest.img has no dailyChallenge
 inline constexpr std::string_view kPartyQuestDailyRecordPrefix = "pq.";

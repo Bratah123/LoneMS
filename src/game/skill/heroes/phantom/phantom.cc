@@ -13,6 +13,7 @@
 #include "game/combat/calc_damage/calc_damage.h"
 #include "game/combat/calc_damage/calc_damage_pvm.h"
 #include "game/constants/job/phantom_constants.h"
+#include "game/donor/donor.h"
 #include "game/field/field.h"
 #include "game/field/pool/user_pool.h"
 #include "game/job/job.h"
@@ -201,6 +202,19 @@ void StealSkill(user::User& user, const int32_t skill_id,
   user.socket().SendPacket(packets::ChangeStealMemorySet(set));
 }
 
+void SendPurchasedTeleportRecord(user::User& user) {
+  if (!donor::OwnsPurchasedSkill(user, donor::PurchasedSkill::kTeleport)) {
+    return;
+  }
+  const auto& data = user.character_data();
+  const auto* record = data.GetSkillRecord(
+      donor::PurchasedSkillId(donor::PurchasedSkill::kTeleport));
+  if (record != nullptr) {
+    user.socket().SendPacket(packets::ChangeSkillRecordResult(
+        data, std::span(record, 1), false, false));
+  }
+}
+
 void ThrowAwayStealSkill(user::User& user, const int32_t skill_id) {
   const character::CharacterData& character = user.character_data();
   const int32_t job_level = GetStealSkillJobLevel(skill_id);
@@ -215,6 +229,9 @@ void ThrowAwayStealSkill(user::User& user, const int32_t skill_id) {
   util::LogInfo("[Skill] {} threw away stolen {} from tier {} slot {}",
                 user.character_id(), skill_id, job_level, slot);
   user.socket().SendPacket(packets::ChangeStealMemoryRemove(job_level, slot));
+  if (skill_id == donor::PurchasedSkillId(donor::PurchasedSkill::kTeleport)) {
+    SendPurchasedTeleportRecord(user);
+  }
   user.buffs().ResetTemporaryStat(skill_id);
 }
 
@@ -261,6 +278,75 @@ bool IsPhantomLineJob(const int32_t job) {
 bool IsPhantomStealSkill(const int32_t skill_id) {
   return std::ranges::contains(kStealMemorySkills,
                                static_cast<SkillId>(skill_id));
+}
+
+std::expected<bool, std::string_view> PreparePurchasedStealSkill(
+    user::User& user, const int32_t skill_id, const bool apply) {
+  const auto& data = user.character_data();
+  if (!job::IsPhantomJob(data.character_stat().job) ||
+      !combat::IsStealableSkill(skill_id)) {
+    return false;
+  }
+  const int32_t tier = GetStealSkillJobLevel(skill_id);
+  if (tier < 1 || tier > constants::kMaxStealJobLevel) {
+    return std::unexpected("This skill has no usable Impeccable Memory tier.");
+  }
+  const int32_t selected = GetStealSkillBySkill(data, skill_id);
+  const int32_t existing = GetSkillPosStealMemory(data, tier, skill_id);
+  if (existing >= 0 && selected != 0 &&
+      user.skills().GetLearnedSkill(selected).learned()) {
+    return false;
+  }
+  const int32_t slot =
+      existing >= 0 ? existing : GetEmptyPosStealMemory(data, tier);
+  if (slot < 0) {
+    return std::unexpected(
+        "Free a slot in your first row of stolen skills, then speak to me "
+        "again.");
+  }
+  int32_t memory_skill = 0;
+  for (int32_t i = tier; i <= constants::kMaxStealJobLevel; ++i) {
+    const int32_t memory = MemorySkillOfJobLevel(i);
+    if (memory != 0 && user.skills().GetLearnedSkill(memory).learned() &&
+        (EquippedStolenSkill(data, memory) == 0 || memory == selected)) {
+      memory_skill = memory;
+      break;
+    }
+  }
+  if (memory_skill == 0 || (selected != 0 && memory_skill != selected)) {
+    return std::unexpected(
+        "Learn Impeccable Memory and free an active memory slot in Skill "
+        "Management, then speak to me again.");
+  }
+  const auto* record = data.GetSkillRecord(skill_id);
+  if (existing < 0 && record != nullptr && record->level > 1 &&
+      record->date_expire > util::NowUnixMillis()) {
+    return std::unexpected(
+        "Your stronger temporary skill must expire before it can be stored in "
+        "Impeccable Memory.");
+  }
+  if (!apply) {
+    return true;
+  }
+  if (existing < 0) {
+    if (record == nullptr || record->level <= 0) {
+      return std::unexpected(
+          "Learn the skill before preparing it in Impeccable Memory.");
+    }
+    const packets::StealMemorySet set{.job_level = tier,
+                                      .slot = slot,
+                                      .skill_id = skill_id,
+                                      .level = record->level,
+                                      .master_level = record->master_level};
+    user.skills().SetStealMemory(static_cast<uint8_t>(tier),
+                                 static_cast<uint8_t>(slot), skill_id,
+                                 set.level, set.master_level);
+    user.socket().SendPacket(packets::ChangeStealMemorySet(set));
+  }
+  user.skills().SetStealSkill(memory_skill, skill_id);
+  user.socket().SendPacket(
+      packets::ResultSetStealSkill(memory_skill, skill_id));
+  return true;
 }
 
 int32_t GetStealMemorySlotCount(const int32_t job_level) {
@@ -417,6 +503,7 @@ LONEMS_JOB_EVENT(JobScope::Predicate(&IsNotPhantomLineJob),
   util::LogInfo("[Skill] {} left the Phantom line, steal memories cleared",
                 user.character_id());
   user.socket().SendPacket(packets::ChangeStealMemoryClearAll());
+  SendPurchasedTeleportRecord(user);
 }
 
 }  // namespace lonems::game::skill

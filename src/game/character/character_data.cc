@@ -125,6 +125,7 @@ item::ItemSlotEquip EquipFromRow(const db::Item& row) {
   equip.title = std::string(row.title.view());
   equip.equipped_at = row.equipped_at;
   equip.prev_bonus_exp_rate = row.prev_bonus_exp_rate;
+  equip.donor_slots = row.donor_slots;
   item::ItemSlotEquipBase& stats = equip.item;
   stats.ruc = row.ruc;
   stats.cuc = row.cuc;
@@ -240,6 +241,7 @@ void EquipToRow(const item::ItemSlotEquip& equip, db::Item& row) {
   row.title = ToFixed<db::kItemTitleLength>(equip.title);
   row.equipped_at = equip.equipped_at;
   row.prev_bonus_exp_rate = equip.prev_bonus_exp_rate;
+  row.donor_slots = equip.donor_slots;
   const item::ItemSlotEquipBase& stats = equip.item;
   row.ruc = stats.ruc;
   row.cuc = stats.cuc;

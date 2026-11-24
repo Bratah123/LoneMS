@@ -2,6 +2,8 @@
 #define LONEMS_GAME_SKILL_HEROES_PHANTOM_STEAL_H_
 
 #include <cstdint>
+#include <expected>
+#include <string_view>
 
 namespace lonems::user {
 class User;
@@ -34,6 +36,8 @@ enum class ChangeStealMemoryType : uint8_t {
 [[nodiscard]] bool IsPhantomLineJob(int32_t job);
 // is_phantom_steal_skill 0x6A07D0: Impeccable Memory I-IV
 [[nodiscard]] bool IsPhantomStealSkill(int32_t skill_id);
+[[nodiscard]] std::expected<bool, std::string_view> PreparePurchasedStealSkill(
+    user::User& user, int32_t skill_id, bool apply);
 // get_steal_memory_slot_count 0x6ACAF0, 0 outside job levels 1-4
 [[nodiscard]] int32_t GetStealMemorySlotCount(int32_t job_level);
 // get_skill_class_for_steal 0x880CC0: the job level, -1 for none

@@ -59,7 +59,7 @@ void UseItemOptionUpgradeItem(user::User& client, net::InPacket& packet,
 LONEMS_PACKET_HANDLER(ChannelServer,
                       opcode::Client::kUserUpgradeItemUseRequest) {
   game::item::UpgradeItemUseRequest request = DecodeUpgradeItemUse(packet);
-  request.enchant_extra = packet.Decode2() != 0;
+  static_cast<void>(packet.Decode2());
   request.enchant_dlg = packet.Decode1() != 0;
   if (packet.failed()) {
     client.item_upgrade().RefuseUpgradeItemUse({}, "truncated");

@@ -9,6 +9,7 @@
 #include <limits>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <tuple>
 #include <utility>
@@ -20,6 +21,8 @@
 #include "game/character/new_character.h"
 #include "game/constants/character/level_constants.h"
 #include "game/constants/item/item_constants.h"
+#include "game/donor/clone_item.h"
+#include "game/donor/donor.h"
 #include "game/evolving/evolving_system.h"
 #include "game/field/field.h"
 #include "game/field/voyage/voyage.h"
@@ -43,6 +46,7 @@
 #include "user/inventory/user_evolving.h"
 #include "user/inventory/user_item_upgrade.h"
 #include "user/look/user_look.h"
+#include "user/quest/user_quests.h"
 #include "user/stat/user_buffs.h"
 #include "user/stat/user_stat.h"
 #include "user/user.h"
@@ -79,7 +83,8 @@ bool UserInventory::IncMaplePoint(const int32_t amount,
     return false;
   }
   int64_t request_id = 0;
-  if (!user_.mutable_account().has_open_cash_charge()) {
+  if (!user_.account().CanAppendCharge(db::CashCurrency::kMaplePoint, 0,
+                                       applied)) {
     const std::optional<int64_t> sn = TakeSerialNumber();
     if (!sn) {
       return false;
@@ -183,6 +188,14 @@ std::optional<game::inventory::InventoryItem> UserInventory::TakeCashItem(
 void UserInventory::SetInventorySlotCount(
     const game::inventory::InventoryType tab, const uint8_t count) {
   user_.mutable_character_data().mutable_inventory(tab).set_slot_count(count);
+  if (tab == InventoryType::kConsume &&
+      user_.donor().clone_item.migration_pending) {
+    user_.donor().clone_item.next_migration = {};
+  }
+  if (tab == InventoryType::kConsume &&
+      user_.donor().pet_vac_migration_pending) {
+    user_.donor().next_pet_vac_migration = {};
+  }
   user_.MarkDirty();
 }
 
@@ -219,10 +232,64 @@ std::optional<int64_t> UserInventory::TakeSerialNumber() {
   return item_sn_allocator_->Take();
 }
 
+bool UserInventory::SetBitsCase(const int32_t item_id) {
+  using game::inventory::kBitsCaseQuest;
+  using game::item::BodyPart;
+  if (game::item::ItemSubType(item_id) != game::inventory::kBitsCaseSubtype) {
+    return false;
+  }
+  auto& character = user_.mutable_character_data();
+  const auto* info = wz::ItemInfo::Get().GetItem(item_id);
+  const int64_t now = util::NowUnixMillis();
+  const auto* held =
+      character.inventory(InventoryType::kInstall)
+          .FindIf([&](const game::inventory::InventoryItem& entry) {
+            const auto& base = game::item::Base(entry.item);
+            return base.item_id == item_id && !base.IsExpired(now);
+          });
+  if (info == nullptr || held == nullptr) {
+    return false;
+  }
+  const int32_t slots = info->spec_slot_count();
+  const int32_t columns = info->spec_slot_per_line();
+  const int16_t first = std::to_underlying(BodyPart::kBits);
+  const int16_t last = std::to_underlying(BodyPart::kBitsLast);
+  if (slots <= 0 || slots > last - first + 1 || columns <= 0 ||
+      columns > slots) {
+    return false;
+  }
+  for (int32_t part = first + slots; part <= last; ++part) {
+    if (character.inventory(InventoryType::kEquip)
+            .Find(static_cast<int16_t>(-part)) != nullptr) {
+      return false;
+    }
+  }
+  const std::string index =
+      std::to_string(item_id - game::inventory::kBitsCaseItemBase);
+  if (character.GetQuestEx(kBitsCaseQuest, "e") == "1" &&
+      character.GetQuestEx(kBitsCaseQuest, "c") == index &&
+      character.GetQuestEx(kBitsCaseQuest, "s") == std::to_string(slots) &&
+      character.GetQuestEx(kBitsCaseQuest, "l") == std::to_string(columns)) {
+    return true;
+  }
+  std::ignore = character.SetQuestEx(kBitsCaseQuest, "c", index);
+  std::ignore =
+      character.SetQuestEx(kBitsCaseQuest, "s", std::to_string(slots));
+  std::ignore =
+      character.SetQuestEx(kBitsCaseQuest, "l", std::to_string(columns));
+  user_.quests().SetQuestEx(kBitsCaseQuest, "e", "1");
+  user_.stat().RecalcStats(game::stat::StatLayer::kBasic);
+  if (const uint64_t clamped = user_.stat().ClampHpMpToMax(); clamped != 0) {
+    user_.stat().SendStatChanged(clamped);
+  }
+  return true;
+}
+
 void UserInventory::ApplyInventoryChange(
     const game::inventory::InventoryChange& change,
     const bool excl_request_sent, const game::item::ItemSlot* placed,
-    std::span<const game::inventory::InventoryItem> restored) {
+    std::span<const game::inventory::InventoryItem> restored,
+    net::packets::wvs_context::InventoryPickupBatch* const pickup_batch) {
   using game::inventory::InventoryOperationType;
   for (const game::inventory::ItemDelta& core : change.core_changes()) {
     const bool applied =
@@ -240,13 +307,49 @@ void UserInventory::ApplyInventoryChange(
   }
   user_.stat().mutable_exp_coupon().Invalidate();
   game::inventory::InventoryChange closed_bags;
+  bool bits_case_changed = false;
+  bool piece_changed = false;
+  bool clone_changed = false;
+  bool use_changed = false;
   for (const game::inventory::InventoryOperation& operation :
        change.operations()) {
+    use_changed |= operation.tab == InventoryType::kConsume;
+    if (operation.tab == InventoryType::kConsume) {
+      const auto& clone = user_.donor().clone_item;
+      clone_changed |= operation.item_id == game::donor::kCloneSoda ||
+                       (clone.active_position != 0 &&
+                        (clone.active_position == operation.position ||
+                         (operation.type == InventoryOperationType::kMove &&
+                          clone.active_position == operation.value)));
+      if (operation.type == InventoryOperationType::kRemove &&
+          clone.migration_pending) {
+        user_.donor().clone_item.next_migration = {};
+      }
+    }
+    if (operation.tab == InventoryType::kConsume &&
+        operation.type == InventoryOperationType::kRemove &&
+        user_.donor().pet_vac_migration_pending) {
+      user_.donor().next_pet_vac_migration = {};
+    }
+    piece_changed |= operation.item_id == game::donor::kTesterSupportBox;
+    if (operation.item_id == game::donor::kTetrisPiece) {
+      user_.donor().pet_vac_migration_pending = true;
+      user_.donor().next_pet_vac_migration = {};
+    }
     if (operation.client_only) {
       continue;
     }
     game::inventory::Inventory& inventory =
         user_.mutable_character_data().mutable_inventory(operation.tab);
+    if (operation.tab == InventoryType::kInstall) {
+      const auto* existing = inventory.Find(operation.position);
+      bits_case_changed |=
+          game::item::ItemSubType(operation.item_id) ==
+              game::inventory::kBitsCaseSubtype ||
+          (existing != nullptr &&
+           game::item::ItemSubType(game::item::Base(existing->item).item_id) ==
+               game::inventory::kBitsCaseSubtype);
+    }
     switch (operation.type) {
       case InventoryOperationType::kAdd:
       case InventoryOperationType::kBagNewItem: {
@@ -364,6 +467,12 @@ void UserInventory::ApplyInventoryChange(
     }
   }
   if (!change.empty()) {
+    if (clone_changed) {
+      game::donor::UpdateCloneInventory(user_);
+    }
+    if (piece_changed || (use_changed && user_.donor().pet_vac_serial != 0)) {
+      game::donor::UpdatePetVacInventory(user_, piece_changed);
+    }
     user_.MarkDirty();
   }
   const bool equip_changed = std::ranges::any_of(
@@ -374,13 +483,20 @@ void UserInventory::ApplyInventoryChange(
                 (operation.type == InventoryOperationType::kMove &&
                  operation.value < 0));
       });
-  user_.socket().SendPacket(net::packets::wvs_context::InventoryOperation(
-      change, user_.character_data(), excl_request_sent));
+  if (pickup_batch != nullptr) {
+    pickup_batch->Append(user_.socket(), change, user_.character_data());
+    if (!closed_bags.empty() || equip_changed || bits_case_changed) {
+      pickup_batch->Flush(user_.socket());
+    }
+  } else {
+    user_.socket().SendPacket(net::packets::wvs_context::InventoryOperation(
+        change, user_.character_data(), excl_request_sent));
+  }
   if (!closed_bags.empty()) {
     ApplyInventoryChange(closed_bags, false);
   }
   // After LP 42, so a set skill's LP 49 follows the gear that grants it
-  if (equip_changed) {
+  if (equip_changed || bits_case_changed) {
     user_.stat().RecalcStats(game::stat::StatLayer::kBasic);
     if (const uint64_t clamped = user_.stat().ClampHpMpToMax(); clamped != 0) {
       user_.stat().SendStatChanged(clamped);
@@ -440,8 +556,13 @@ UserInventory::PlanPickUp(const game::item::ItemSlot& item) const {
 void UserInventory::ApplyPickUp(
     const game::inventory::InventoryChange& change,
     const game::item::ItemSlot& item, const bool excl_request_sent,
-    const std::span<const game::inventory::InventoryItem> restored) {
-  ApplyInventoryChange(change, excl_request_sent, &item, restored);
+    const std::span<const game::inventory::InventoryItem> restored,
+    net::packets::wvs_context::InventoryPickupBatch* const pickup_batch) {
+  ApplyInventoryChange(change, excl_request_sent, &item, restored,
+                       pickup_batch);
+  if (pickup_batch != nullptr) {
+    return;
+  }
   const int32_t item_id = game::item::Base(item).item_id;
   if (const auto* bundle = std::get_if<game::item::ItemSlotBundle>(&item)) {
     user_.socket().SendPacket(
@@ -880,7 +1001,7 @@ std::optional<game::inventory::InventoryError> UserInventory::CanExchangeItems(
 
 std::optional<game::inventory::InventoryError> UserInventory::ExchangeItems(
     const std::span<const ItemDelta> items, const int64_t money,
-    const bool show_effect) {
+    const bool show_effect, const ExchangePoints points) {
   const CharacterStat& stat = user_.character_data().character_stat();
   if ((money < 0 && money < -stat.money) ||
       (money > 0 && stat.money > game::constants::kMaxMoney - money)) {
@@ -896,9 +1017,33 @@ std::optional<game::inventory::InventoryError> UserInventory::ExchangeItems(
       shown[shown_count++] = {.item_id = item.item_id, .count = item.count};
     }
   }
-  const auto change = builder.Finish(available_item_sns());
+  const std::array charges = {
+      db::CashCharge{.currency = db::CashCurrency::kMaplePoint,
+                     .amount = points.maple_point,
+                     .source = {}},
+      db::CashCharge{.currency = db::CashCurrency::kVotePoint,
+                     .amount = points.vote_point,
+                     .source = {}},
+      db::CashCharge{.currency = db::CashCurrency::kDonationPoint,
+                     .amount = points.donation_point,
+                     .source = {},
+                     .world_id = user_.character_data().world_id()}};
+  const auto required = static_cast<size_t>(
+      std::ranges::count_if(charges, [&](const db::CashCharge& charge) {
+        return charge.amount != 0 &&
+               !user_.account().CanAppendCharge(charge.currency,
+                                                charge.world_id, charge.amount);
+      }));
+  const size_t available = available_item_sns();
+  if (available < required) {
+    return game::inventory::InventoryError::kServerBusy;
+  }
+  const auto change = builder.Finish(available - required);
   if (!change) {
     return change.error();
+  }
+  if (!ApplyPointCharges(charges)) {
+    return game::inventory::InventoryError::kInvalidCount;
   }
   if (!change->empty()) {
     ApplyInventoryChange(*change, false);
@@ -911,6 +1056,65 @@ std::optional<game::inventory::InventoryError> UserInventory::ExchangeItems(
     SendItemEffect(std::span(shown).first(shown_count));
   }
   return std::nullopt;
+}
+
+bool UserInventory::ApplyPointCharges(
+    const std::span<const db::CashCharge> charges) {
+  account::Account& account = user_.mutable_account();
+  size_t required = 0;
+  for (const db::CashCharge& charge : charges) {
+    if (charge.amount == 0) {
+      continue;
+    }
+    const int64_t next =
+        int64_t{db::BalanceOf(account.cash_balance(), charge.currency,
+                              charge.world_id)} +
+        charge.amount;
+    if (next < 0 || next > std::numeric_limits<int32_t>::max()) {
+      return false;
+    }
+    if (!account.CanAppendCharge(charge.currency, charge.world_id,
+                                 charge.amount)) {
+      ++required;
+    }
+  }
+  if (required != 0 && available_item_sns() < required) {
+    return false;
+  }
+  for (const db::CashCharge& charge : charges) {
+    if (charge.amount != 0) {
+      const int64_t id = account.CanAppendCharge(charge.currency,
+                                                 charge.world_id, charge.amount)
+                             ? 0
+                             : item_sn_allocator_->Take();
+      account.AddPoints(charge.currency, charge.world_id, charge.amount, id);
+      user_.MarkDirty();
+      if (charge.currency == db::CashCurrency::kMaplePoint) {
+        user_.socket().SendPacket(
+            net::packets::wvs_context::SetMaplePoint(account.maple_point()));
+      }
+    }
+  }
+  return true;
+}
+
+bool UserInventory::TransferDonationPoints(const uint8_t destination,
+                                           const int32_t amount) {
+  const uint8_t current = user_.character_data().world_id();
+  if (amount <= 0 || destination == current ||
+      !user_.account().has_character_in_world(destination)) {
+    return false;
+  }
+  const std::array charges = {
+      db::CashCharge{.currency = db::CashCurrency::kDonationPoint,
+                     .amount = -amount,
+                     .source = {},
+                     .world_id = current},
+      db::CashCharge{.currency = db::CashCurrency::kDonationPoint,
+                     .amount = amount,
+                     .source = {},
+                     .world_id = destination}};
+  return ApplyPointCharges(charges);
 }
 
 void UserInventory::SendItemEffect(

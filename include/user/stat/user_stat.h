@@ -22,6 +22,7 @@
 #include "game/character/character_stat.h"
 #include "game/combat/calc_damage/set_damaged.h"
 #include "game/item/exp_coupon.h"
+#include "game/skill/item_skill/item_skill.h"
 #include "game/skill/skill_level.h"
 #include "game/stat/secondary_stat.h"
 #include "net/packets/wvs_context/message_packet.h"
@@ -87,9 +88,14 @@ class UserStat {
   [[nodiscard]] const game::stat::EquippedSetItems& equipped_set_items() const {
     return equipped_set_items_;
   }
+  [[nodiscard]] int32_t EquippedDecentLevel(
+      const game::skill::DecentSkill skill) const {
+    return real_equip_skill_bonus_.decent_levels.at(std::to_underlying(skill));
+  }
   // Rebuilds the derived stats from this layer down after an input changed
   void RecalcStats(
       game::stat::StatLayer from = game::stat::StatLayer::kPassiveSkill);
+  void UpdateEquipExt(int64_t now);
   [[nodiscard]] const std::optional<PassiveSkillInfoUpdate>&
   passive_skill_info_update() const {
     return passive_skill_info_update_;
@@ -211,8 +217,7 @@ class UserStat {
   [[nodiscard]] uint64_t GrantJobAdvance(int32_t old_job);
   // Grants and takes back the set skill records the worn sets decide, LP 49
   void SyncSetItemSkills();
-  // Grants and takes back the Decent skill records the worn potentials give
-  void SyncDecentSkills();
+  void SyncDecentAndPurchasedSkills();
   // Grants the worn soul's skill at level 1 and takes back any other, LP 49
   void SyncSoulSkill();
   // The request rule over GetSkillLevel, logging a mismatch now and then
@@ -223,6 +228,7 @@ class UserStat {
   game::stat::SecondaryStat secondary_stat_;
   game::item::ExpCouponCache exp_coupon_;
   game::stat::BasicStat basic_stat_;
+  bool basic_stat_pendant_expired_ = true;
   game::stat::ForcedStat forced_stat_;
   game::stat::PassiveSkillData passive_skill_data_;
   // GetPassiveSkillData 0x1492DD0 bSub: the standby Zero form's, else null

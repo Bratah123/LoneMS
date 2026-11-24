@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <span>
 #include <string_view>
+#include <utility>
 
 #include "game/character/character_records.h"
 #include "game/familiar/familiar.h"
@@ -152,6 +153,27 @@ OutPacket FamiliarRegisterResult(const game::character::FamiliarRecord& record,
 
 OutPacket FamiliarInvalidName() {
   return OutPacket(opcode::Server::kFamiliarInvalidName);
+}
+
+OutPacket FamiliarBoosterPackResult(const BoosterPackResult result) {
+  OutPacket packet(opcode::Server::kFamiliarBoosterPackResult);
+  packet.Encode1(std::to_underlying(result));
+  return packet;
+}
+
+OutPacket FamiliarBoosterPackCards(
+    const game::familiar::BoosterPackCards& cards) {
+  auto packet = FamiliarBoosterPackResult(BoosterPackResult::kCards);
+  for (const int32_t card : cards) {
+    packet.Encode4(static_cast<uint32_t>(card));
+  }
+  return packet;
+}
+
+OutPacket FamiliarBoosterPackRefused(const BoosterPackRefusal reason) {
+  auto packet = FamiliarBoosterPackResult(BoosterPackResult::kRefused);
+  packet.Encode1(std::to_underlying(reason));
+  return packet;
 }
 
 }  // namespace lonems::net::packets::familiar

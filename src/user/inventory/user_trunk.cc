@@ -52,7 +52,8 @@ std::optional<uint64_t> UserTrunk::BeginTrunkLoad(
   if (!std::holds_alternative<std::monostate>(
           user_.conversation().mutable_npc_dialog()) ||
       trunk_save_ != TrunkSaveState::kSaved ||
-      user_.mini_room().mini_room_sn() != 0 || !user_.in_field()) {
+      user_.mini_room().mini_room_sn() != 0 ||
+      user_.mini_room().store_bank_state() || !user_.in_field()) {
     util::LogDebug("[Trunk] {} cannot open a trunk now", user_.character_id());
     return std::nullopt;
   }

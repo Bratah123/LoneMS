@@ -73,6 +73,7 @@ struct SetMoveGrenadeRequest {
 // One grenade in the air (client CGrenade), owned by its thrower
 struct Grenade {
   uint32_t key = 0;
+  uint32_t donor_clone_id = 0;
   int32_t skill_id = 0;
   int32_t level = 0;
   GrenadeClock::time_point expires;
@@ -134,7 +135,7 @@ class GrenadeSlots {
   [[nodiscard]] bool IsSpent(uint32_t key) const;
   // CGrenade::SetMove 0x8D99E0 sets a twister walking, false without the key
   bool SetMove(uint32_t key, int32_t speed_x, GrenadeClock::time_point now);
-  // The due grenade whose Bomb attacks with this skill, removed. Key 0: oldest
+  // The keyed Bomb takes its own grenade. A keyless Bomb takes the oldest due
   [[nodiscard]] std::optional<Grenade> TakeExplosion(
       int32_t explosion_skill_id, uint32_t key, GrenadeClock::time_point now);
   // A due source grenade of the chain, the one thrown nearest near_x first

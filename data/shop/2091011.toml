@@ -1,0 +1,67 @@
+# So Gong's Dojo Point Shop, opened from his menu in the Dojo hall (925020001)
+# Prices are Dojo Points (QuestEx 14434 point), which Dojo stage clears give
+# Stock follows the Ellinia Dojo guide's list; the prices are a server choice
+
+[[tab]]
+name = "equip_2"
+items = [
+  # Fearless Prelude
+  { item = 1092092, point_quest = 14434, point_price = 150000 },
+  # Fearless Kite Shield
+  { item = 1092093, point_quest = 14434, point_price = 150000 },
+  # Fearless Wristguard
+  { item = 1092094, point_quest = 14434, point_price = 150000 },
+  # Fearless Earrings
+  { item = 1032108, point_quest = 14434, point_price = 250000 },
+  # Fearless Pendant
+  { item = 1122148, point_quest = 14434, point_price = 250000 },
+]
+
+[[tab]]
+name = "use"
+items = [
+  # Hair Wax, Ambition +5
+  { item = 2022740, point_quest = 14434, point_price = 5000 },
+  # Carrot Juice, Insight +5
+  { item = 2022741, point_quest = 14434, point_price = 5000 },
+  # Snake Soup, Willpower +5
+  { item = 2022742, point_quest = 14434, point_price = 5000 },
+  # Hand Sanitizer, Diligence +5
+  { item = 2022743, point_quest = 14434, point_price = 5000 },
+  # Cup of Coffee, Empathy +5
+  { item = 2022744, point_quest = 14434, point_price = 5000 },
+  # Cologne, Charm +5
+  { item = 2022745, point_quest = 14434, point_price = 5000 },
+  # Premium Hair Wax, Ambition +30
+  { item = 2022794, point_quest = 14434, point_price = 35000 },
+  # Premium Carrot Juice, Insight +30 (35,000 on Ellinia)
+  { item = 2022795, point_quest = 14434, point_price = 35000 },
+  # Snake Bone Soup, Willpower +30
+  { item = 2022796, point_quest = 14434, point_price = 35000 },
+  # Extra-Strength Hand Sanitizer, Diligence +30
+  { item = 2022797, point_quest = 14434, point_price = 35000 },
+  # Cafe Latte, Empathy +30
+  { item = 2022798, point_quest = 14434, point_price = 35000 },
+  # Premium Cologne, Charm +30
+  { item = 2022799, point_quest = 14434, point_price = 35000 },
+  # Occult Cube
+  { item = 2711000, point_quest = 14434, point_price = 20000 },
+  # Master Craftsman's Cube
+  { item = 2711003, point_quest = 14434, point_price = 120000 },
+  # Meister's Cube
+  { item = 2711004, point_quest = 14434, point_price = 300000 },
+]
+
+[[tab]]
+name = "setup"
+items = [
+  # Tempestuous title (100,000,000 in the Ellinia guide)
+  { item = 3700049, point_quest = 14434, point_price = 20000000 },
+]
+
+[[tab]]
+name = "etc"
+items = [
+  # Spell Trace x100
+  { item = 4001832, point_quest = 14434, point_price = 10000, quantity = 100, max_per_slot = 1 },
+]

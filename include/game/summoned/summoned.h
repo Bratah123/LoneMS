@@ -237,6 +237,8 @@ class Summoned {
   [[nodiscard]] field::ObjectId id() const { return id_; }
   void set_id(const field::ObjectId id) { id_ = id; }
   [[nodiscard]] uint32_t owner_id() const { return owner_id_; }
+  [[nodiscard]] bool is_donor_clone() const { return donor_clone_; }
+  void set_donor_clone() { donor_clone_ = true; }
   [[nodiscard]] int32_t skill_id() const { return skill_id_; }
   [[nodiscard]] uint8_t skill_level() const { return skill_level_; }
   [[nodiscard]] int16_t x() const { return x_; }
@@ -345,6 +347,7 @@ class Summoned {
 
   field::ObjectId id_ = 0;
   uint32_t owner_id_ = 0;
+  bool donor_clone_ = false;
   int32_t skill_id_ = 0;
   uint8_t skill_level_ = 0;
   int16_t x_ = 0;

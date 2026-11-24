@@ -105,6 +105,7 @@ declare class Instance
     function screenEffect(self, fieldId: number, path: string): ()
     function setObjectState(self, fieldId: number, name: string, state: number): boolean
     function setQuestExFor(self, quest: number, key: string, value: string): number
+    function setSessionValue(self, key: string, value: string): ()
     function setTimeLimit(self, seconds: number): ()
     function setTimer(self, name: string, seconds: number): boolean
     function spawnMobs(self, fieldId: number, mobId: number, x: number, y: number, count: number?): { number }
@@ -124,6 +125,7 @@ declare class Item
     position: number
     function masterySkills(self, masterLevel: number, requiredLevel: number): {number}
     function openLottery(self, entries: { { item: number, last: number?, count: number?, weight: number, levels: { number }? } }): boolean
+    function togglePetVac(self): ()
     function useMasteryBook(self, skill: number, masterLevel: number, requiredLevel: number): boolean
 end
 
@@ -274,6 +276,7 @@ declare class User
     ap: number
     dex: number
     dojangMode: string?
+    donationPoint: number
     dressChanged: boolean
     exp: number
     face: number
@@ -310,18 +313,32 @@ declare class User
     sp: number
     str: number
     subJob: number
+    votePoint: number
     voyageReceipt: { destination: number, denaros: number, mesos: number, exp: number, items: number }?
     x: number
     y: number
     function activateMonsterBookSet(self, setId: number): boolean
+    function addDonorSlot(self, position: number, sn: string, cost: number): boolean
     function android(self): { item: number, template: number, gender: number, skin: number, hair: number, face: number, name: string, skins: {number}, hairs: {number}, faces: {number} }?
+    function applyItemEffect(self, itemId: number, meso: number): boolean
+    function bindDonorSkill(self, key: string, funcKey: number): boolean
     function blind(self, on: boolean, alpha: number, r: number, g: number, b: number, ms: number): ()
+    function boCube(self, position: number, sn: string, quotedPrice: number): ({position: number, itemId: number, sn: string, count: number}?, string)
+    function boCubePrice(self, itemId: number): number
+    function boDiffuse(self, position: number, sn: string): boolean
+    function boDiscard(self, position: number, sn: string, count: number): boolean
+    function boFuse(self, first: number, firstSn: string, second: number, secondSn: string): number
+    function boFusionFee(self, itemId: number): (number, number)
+    function boMount(self, equip: number, equipSn: string, nebulite: number, nebuliteSn: string): boolean
+    function boSocketFits(self, position: number, sn: string, nebuliteId: number?): boolean
     function bossClears(self, group: string): number
     function bossEntriesLeft(self, group: string): number
     function bossEntryBlocked(self, group: string, withParty: boolean?): string?
     function bossEntryLimit(self, group: string): number
     function bossEntryRefusal(self, group: string, withParty: boolean?): string?
     function bossGradeBlocked(self, group: string, difficulty: number, withParty: boolean?): string?
+    function buyDonorEquip(self, itemId: number, price: number, stats: number, attack: number, slots: number?, predecessor: number?, position: number?, sn: string?): boolean
+    function buyDonorService(self, key: string, scope: string, cost: number, minutes: number?, currency: string?): boolean
     function cameraBack(self, speed: number): number
     function cameraMove(self, x: number, y: number, speed: number): number
     function cameraOnNpc(self, templateId: number): boolean
@@ -350,11 +367,14 @@ declare class User
     function dojangEntriesLeft(self, mode: string): number
     function dojangNextFloor(self): boolean
     function dojangUp(self): boolean
+    function donationWorlds(self): { { id: number, name: string } }
+    function donorEquipSlots(self, predecessor: number?): {{itemId: number, position: number, sn: string, cost: number}}
+    function donorSkillMemory(self, key: string, prepare: boolean?): string
     function dropCashItem(self, itemId: number, position: number, sn: string, count: number): never
     function enterDojang(self, mode: string): string?
     function enterMerchantUnionDock(self): string?
     function evolvePet(self, sn: string): boolean
-    function exchange(self, items: { [number]: number }, meso: number?, periodDays: number?): boolean
+    function exchange(self, items: { [number]: number }, meso: number?, periodDays: number?, points: { maplePoint: number?, votePoint: number?, donationPoint: number? }?, periodMinutes: number?): boolean
     function expToLevel(self, level: number): number
     function fadeInOut(self, fadeInMs: number, holdMs: number, fadeOutMs: number, alpha: number): ()
     function familiarCount(self): number
@@ -365,6 +385,7 @@ declare class User
     function forcedMove(self, direction: string, distance: number): boolean
     function forgetProfession(self, skill: number): string?
     function freeSlots(self, inventoryType: number): number
+    function funcKeyFree(self, key: number): boolean
     function gainAp(self, amount: number): boolean
     function gainCore(self, itemId: number, count: number?): boolean
     function gainDex(self, amount: number): boolean
@@ -386,6 +407,7 @@ declare class User
     function giveItemBuff(self, itemId: number, stat: string, value: number, seconds: number): boolean
     function giveRewardBox(self, itemId: number, count: number, claimDays: number?): boolean
     function hasCircuitCore(self, itemId: number): boolean
+    function hasDonorService(self, key: string, scope: string): boolean
     function hasFamiliar(self, familiarId: number): boolean
     function hasItem(self, itemId: number, count: number?): boolean
     function hireTutor(self, on: boolean): ()
@@ -440,9 +462,11 @@ declare class User
     function quest(self, questId: number): Quest
     function questEx(self, questId: number, key: string): string
     function questState(self, questId: number): number
+    function refreshDonorBenefits(self): ()
     function releaseCamera(self): boolean
     function removeItem(self, itemId: number, count: number?): boolean
     function removeSkill(self, skill: number): boolean
+    function rename(self, name: string, donationCost: number): never
     function resetAp(self, stat: string): boolean
     function resetBossEntry(self, group: string): boolean
     function resetForcedStat(self): ()
@@ -453,8 +477,10 @@ declare class User
     function screenAutoLetterBox(self, path: string, z: number?): ()
     function screenEffect(self, path: string): ()
     function scrollMonologue(self, text: string, align: number, speed: number, decTic: number, stayModal: boolean?): ()
+    function serviceItems(self, tab: number): {{position: number, itemId: number, sn: string, count: number}}
     function setAllianceNotice(self, notice: string): string
     function setAndroidLook(self, id: number): boolean
+    function setBitsCase(self, itemId: number): boolean
     function setDamageSkin(self, skin: number): "changed" | "unchanged" | "invalid" | "zero" | "basiceff"
     function setDirectionMode(self, set: boolean, delay: number?): ()
     function setDressUpInfo(self, look: { face: number?, hair: number?, clothe: number?, skin: number?, mixBase: number?, mixAdd: number?, mixProb: number? }): boolean
@@ -466,6 +492,7 @@ declare class User
     function setInGameDirectionMode(self, set: boolean?, options: { blackFrame: boolean?, frameArg: number? }?): ()
     function setJob(self, job: number): boolean
     function setLevel(self, level: number): boolean
+    function setSessionValue(self, key: string, value: string): boolean
     function setSkin(self, skin: number): boolean
     function setStandAlone(self, on: boolean): ()
     function setTimedRecord(self, key: string, period: "day" | "week" | "lifetime", value: number): boolean
@@ -486,13 +513,18 @@ declare class User
     function teachSkill(self, skill: number, level: number, masterLevel: number?): boolean
     function teleport(self, portal: string): boolean
     function timedRecord(self, key: string, period: "day" | "week" | "lifetime"): number
+    function transferDonationPoints(self, worldId: number, amount: number): boolean
     function tremble(self, heavy: boolean, delayMs: number, force: number): ()
     function tutorHint(self, index: number, durationMs: number): ()
     function tutorSay(self, text: string, width: number, durationMs: number): ()
     function unlockInnerAbility(self): boolean
     function upgradeZeroWeapon(self, keepUpgrades: boolean): boolean
     function useEncounterPortal(self, portalId: number): never
+    function useVegaService(self, action: string, position: number, sn: string, itemId: number, cash: number, materialPosition: number?, materialSn: string?, materialId: number?, fever: boolean?, stars: number?, meso: number?): string
     function validLooks(self, ids: {number}): {number}
+    function vegaEnhanceQuote(self, position: number, sn: string, scrollId: number, fever: boolean): {stars: number, meso: number, cash: number, success: number, destroy: number, fever: boolean, gains: {number}}?
+    function vegaEquipOption(self, action: string, position: number, sn: string, materialId: number): number
+    function vegaScroll(self, action: string, itemId: number): boolean
     function warp(self, fieldId: number, portal: (number | string)?): never
     function wearNewEquip(self, itemId: number): boolean
     function weatherNotice(self, text: string, type: number, ms: number): ()
@@ -509,6 +541,8 @@ declare function bossGradeMinLevel(group: string, difficulty: number): number
 declare function bossGradeReqItem(group: string, difficulty: number): number
 declare function fieldLevelLimit(fieldId: number): number?
 declare function fieldName(fieldId: number): string
+declare function itemBuffMinutes(itemId: number): number
+declare function itemSlotMax(itemId: number): number
 declare function log(message: string): ()
 declare function monsterParkCourse(slug: string): { field: number, name: string, tier: string, levelMin: number, levelMax: number }?
 declare function monsterParkExtreme(slug: string): { field: number, name: string, bossLastForm: number }?

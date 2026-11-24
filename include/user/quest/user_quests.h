@@ -86,6 +86,11 @@ class UserQuests {
                   std::string_view value);
   // A quest's perform record value, sent as LP 58 type 1 state 1
   void SetQuestRecord(uint16_t quest_id, std::string_view value);
+  // QuestEx point of a point shop record, clamped to what the client reads
+  void SetPointBalance(uint16_t point_quest, int64_t points);
+  // Adds to a point shop balance and shows the gain in the chat log
+  void GainPoints(uint16_t point_quest, int32_t points,
+                  std::string_view currency);
   bool SetTimedRecord(std::string_view key,
                       game::character::TimedRecordPeriod kind, int64_t value,
                       std::chrono::system_clock::time_point now);

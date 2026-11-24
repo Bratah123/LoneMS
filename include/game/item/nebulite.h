@@ -60,6 +60,7 @@ struct FusionFee {
 
 // A nebulite of the grade, or the next one by the chance. 0 when none loaded
 [[nodiscard]] int32_t RollAlienCube(int32_t nebulite_id, util::Rng& rng);
+[[nodiscard]] int32_t RollBoAlienCube(int32_t nebulite_id, util::Rng& rng);
 [[nodiscard]] int32_t RollNebuliteFusion(int32_t first_id, int32_t second_id,
                                          util::Rng& rng);
 // A grade by the box weights, then a uniform id of that grade

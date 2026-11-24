@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 #include "game/job/job.h"
 #include "game/skill/skill_id.h"
@@ -42,6 +43,8 @@ inline constexpr auto kBeastTamerTreeRoots = std::to_array<job::Job>({
 // CTS 409 n, kNone without the stat or with an n outside the four modes
 [[nodiscard]] BeastTamerMode GetBeastTamerMode(
     const stat::TemporaryStats& temporary);
+// SaveFuncKeyMap 0x8BAE50 writes into layout[GetBeastTamerAnimalMode]
+[[nodiscard]] std::optional<size_t> GetFuncKeyLayout(const user::User& user);
 // get_beast_tamer_mode_from_mode_skill 0x1530510: 110001501-504, else kNone
 [[nodiscard]] BeastTamerMode GetBeastTamerModeOfSkill(int32_t skill_id);
 // is_beast_tamer_mode_skill 0x4A12E0: Mode Cancel and the four modes

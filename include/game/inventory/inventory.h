@@ -71,6 +71,16 @@ inline constexpr int16_t kLastEquipedPart = 65;
 // VirtualEquipInventory::Decode 0x6C2EB0: positions 20000-20023 (kEquip)
 inline constexpr int16_t kVirtualEquipFirst = 20000;
 inline constexpr int16_t kVirtualEquipEnd = 20024;
+
+// CharacterData::CheckBitsCase 0x6CFAE0 -> QuestEx e and c
+inline constexpr uint16_t kBitsCaseQuest = 7022;
+// CUIBitsInventory::SetBitsCaseIcon 0x13FAC20 -> case item ID
+inline constexpr int32_t kBitsCaseItemBase = 3090000;
+// CUIBitsInventory::CanPutItemIntoSlot 0x13FC990 -> case item category
+inline constexpr int32_t kBitsCaseSubtype = 309;
+
+[[nodiscard]] int32_t ActiveBitsCaseSlots(
+    const character::CharacterData& character, int64_t now);
 // CharacterData::DecodeUnk1922ItemSlots 0x6C3020 0x1AD9F08: Commerci, VesselUI
 inline constexpr std::array<int16_t, 2> kCommerceItemSlotFirst = {20001, 20049};
 inline constexpr std::array<int16_t, 2> kCommerceItemSlotLast = {20048, 20051};

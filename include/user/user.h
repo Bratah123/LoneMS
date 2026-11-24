@@ -23,6 +23,7 @@
 #include "client/client_identity.h"
 #include "game/character/character_data.h"
 #include "game/chat/chat.h"
+#include "game/donor/donor.h"
 #include "game/field/follow_character.h"
 #include "game/field/the_seed/the_seed.h"
 #include "game/inventory/inventory_change.h"
@@ -101,6 +102,25 @@ struct StarPlanetRoundInfo {
 
 // CWvsContext::SendGetUpFromChairRequest 0x167A600: CP 102 seat when standing
 inline constexpr int16_t kNoFieldSeat = -1;
+
+inline constexpr size_t kMaxSessionValues = 8;
+inline constexpr size_t kMaxSessionValueKeyLength = 32;
+inline constexpr size_t kMaxSessionValueLength = 64;
+
+struct SessionValueText {
+  std::array<char, kMaxSessionValueLength> data{};
+  uint8_t length = 0;
+
+  [[nodiscard]] std::string_view view() const { return {data.data(), length}; }
+};
+
+struct SessionValueEntry {
+  std::array<char, kMaxSessionValueKeyLength> key{};
+  uint8_t key_length = 0;
+  std::array<char, kMaxSessionValueLength> value{};
+  uint8_t value_length = 0;
+  uint64_t order = 0;
+};
 
 // What other clients draw for this user (CUserRemote::Init 0x1571810)
 struct RemoteUserState {
@@ -232,6 +252,8 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] const UserSkills& skills() const { return *skills_; }
   [[nodiscard]] UserPets& pets() { return *pets_; }
   [[nodiscard]] const UserPets& pets() const { return *pets_; }
+  [[nodiscard]] game::donor::Benefits& donor() { return donor_; }
+  [[nodiscard]] const game::donor::Benefits& donor() const { return donor_; }
   [[nodiscard]] UserSummoned& summoned() { return *summoned_; }
   [[nodiscard]] const UserSummoned& summoned() const { return *summoned_; }
   [[nodiscard]] UserFamiliars& familiars() { return *familiars_; }
@@ -317,6 +339,10 @@ class User : public std::enable_shared_from_this<User> {
     next_follow_request_ = now + std::chrono::seconds(1);
     return true;
   }
+  bool SetSessionValue(std::string_view key, std::string_view value);
+  [[nodiscard]] SessionValueText TakeSessionValue(std::string_view key,
+                                                  bool reset);
+  bool TakeSessionValueRequest(std::chrono::steady_clock::time_point now);
   [[nodiscard]] uint32_t driver_id() const {
     return follow_.phase == game::field::FollowPhase::kPassenger
                ? follow_.peer->character_id()
@@ -449,6 +475,9 @@ class User : public std::enable_shared_from_this<User> {
   RemoteUserState remote_state_;
   game::field::FollowCharacterState follow_;
   std::chrono::steady_clock::time_point next_follow_request_;
+  std::array<SessionValueEntry, kMaxSessionValues> session_values_{};
+  uint64_t session_value_seq_ = 0;
+  std::chrono::steady_clock::time_point next_session_value_request_;
   std::vector<std::pair<uint32_t, uint32_t>> client_options_;
   bool dev_ = false;
   std::vector<std::pair<int32_t, std::string>> text_equip_info_;
@@ -481,6 +510,7 @@ class User : public std::enable_shared_from_this<User> {
   std::unique_ptr<UserForceAtom> force_atom_;
   std::unique_ptr<UserSkills> skills_;
   std::unique_ptr<UserPets> pets_;
+  game::donor::Benefits donor_;
   std::unique_ptr<UserSummoned> summoned_;
   std::unique_ptr<UserFamiliars> familiars_;
   std::unique_ptr<UserAndroid> android_;

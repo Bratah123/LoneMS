@@ -12,6 +12,9 @@ namespace lonems::server {
 
 namespace {
 
+// CWvsContext::OnReturnEffectConfirm 0x1694990 sends the modal result
+enum class ReturnEffectChoice : uint8_t { kKeep, kRestore };
+
 // u32 tick, u16 item slot, u16 equip position. Zeros when truncated
 struct ItemOnEquipRequest {
   int16_t item_position = 0;
@@ -74,6 +77,17 @@ LONEMS_PACKET_HANDLER(ChannelServer,
     return;
   }
   client.item_upgrade().OnMemorialCubeOptionRequest(choice, token);
+}
+
+LONEMS_PACKET_HANDLER(ChannelServer,
+                      opcode::Client::kUserReturnEffectResponse) {
+  static_cast<void>(packet.Decode4());
+  const auto choice = static_cast<ReturnEffectChoice>(packet.Decode1());
+  if (!packet.failed() && (choice == ReturnEffectChoice::kKeep ||
+                           choice == ReturnEffectChoice::kRestore)) {
+    client.item_upgrade().OnReturnEffectResponse(choice ==
+                                                 ReturnEffectChoice::kRestore);
+  }
 }
 
 }  // namespace lonems::server

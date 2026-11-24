@@ -1,6 +1,7 @@
 #ifndef LONEMS_ACCOUNT_ACCOUNT_H_
 #define LONEMS_ACCOUNT_ACCOUNT_H_
 
+#include <bitset>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -51,6 +52,18 @@ using db::CashCurrency;
 
 class Account {
  public:
+  static constexpr uint16_t kAllWorlds = 256;
+  [[nodiscard]] int64_t ServiceExpiry(uint16_t scope,
+                                      std::string_view key) const;
+  void SetServiceExpiry(uint16_t scope, std::string_view key, int64_t value);
+  void LoadServices(std::vector<db::AccountService> services) {
+    services_ = std::move(services);
+    changed_services_.clear();
+  }
+  [[nodiscard]] const std::vector<db::AccountService>& changed_services()
+      const {
+    return changed_services_;
+  }
   explicit Account(const db::Account& row);
 
   [[nodiscard]] uint32_t id() const { return id_; }
@@ -72,15 +85,20 @@ class Account {
   [[nodiscard]] uint8_t character_slots() const { return character_slots_; }
   [[nodiscard]] int32_t buy_char_count() const { return buy_char_count_; }
   [[nodiscard]] uint8_t rename_count() const { return rename_count_; }
-  [[nodiscard]] int32_t nx_credit() const { return nx_credit_; }
-  [[nodiscard]] int32_t nx_prepaid() const { return nx_prepaid_; }
-  [[nodiscard]] int32_t maple_point() const { return maple_point_; }
-  [[nodiscard]] int32_t reward_point() const { return reward_point_; }
-  [[nodiscard]] CashBalance cash_balance() const {
-    return CashBalance{.nx_credit = nx_credit_,
-                       .maple_point = maple_point_,
-                       .reward_point = reward_point_,
-                       .nx_prepaid = nx_prepaid_};
+  [[nodiscard]] int32_t nx_credit() const { return balance_.nx_credit; }
+  [[nodiscard]] int32_t nx_prepaid() const { return balance_.nx_prepaid; }
+  [[nodiscard]] int32_t maple_point() const { return balance_.maple_point; }
+  [[nodiscard]] int32_t reward_point() const { return balance_.reward_point; }
+  [[nodiscard]] int32_t vote_point() const { return balance_.vote_point; }
+  [[nodiscard]] int32_t donation_point(const uint8_t world_id) const {
+    return balance_.donation_points.at(world_id);
+  }
+  [[nodiscard]] const CashBalance& cash_balance() const { return balance_; }
+  [[nodiscard]] bool has_character_in_world(const uint8_t world_id) const {
+    return world_id < character_worlds_.size() && character_worlds_[world_id];
+  }
+  void set_character_worlds(std::bitset<db::kPointWorldCount> worlds) {
+    character_worlds_ = worlds;
   }
   [[nodiscard]] uint8_t block_reason() const { return block_reason_; }
   [[nodiscard]] int64_t block_expire() const { return block_expire_; }
@@ -110,8 +128,17 @@ class Account {
   void set_pin_hash(std::string pin_hash) { pin_hash_ = std::move(pin_hash); }
   void set_pic_hash(std::string pic_hash) { pic_hash_ = std::move(pic_hash); }
   void set_character_slots(const uint8_t count) { character_slots_ = count; }
-  // A balance read from the database, plus the Maple Points not saved yet
   void set_cash_balance(const CashBalance& balance);
+  [[nodiscard]] uint64_t cash_save_generation() const {
+    return cash_save_generation_;
+  }
+  [[nodiscard]] const std::vector<db::CashCharge>& sealed_cash_charges() const {
+    return sealed_cash_charges_;
+  }
+  [[nodiscard]] bool CanAppendCharge(CashCurrency currency, uint8_t world_id,
+                                     int32_t amount) const;
+  void AddPoints(CashCurrency currency, uint8_t world_id, int32_t amount,
+                 int64_t request_id);
 
   [[nodiscard]] bool has_open_cash_charge() const {
     return open_cash_charge_.has_value();
@@ -128,6 +155,8 @@ class Account {
   void ForgetCashCharges(std::span<const db::CashCharge> saved);
 
  private:
+  std::vector<db::AccountService> services_;
+  std::vector<db::AccountService> changed_services_;
   uint32_t id_;
   std::string name_;
   std::string password_hash_;
@@ -145,10 +174,8 @@ class Account {
   uint8_t character_slots_;
   int32_t buy_char_count_;
   uint8_t rename_count_;
-  int32_t nx_credit_;
-  int32_t nx_prepaid_;
-  int32_t maple_point_;
-  int32_t reward_point_;
+  CashBalance balance_;
+  std::bitset<db::kPointWorldCount> character_worlds_;
   uint8_t block_reason_;
   int64_t block_expire_;
   uint8_t chat_block_reason_;
@@ -157,6 +184,8 @@ class Account {
   int64_t last_logout_at_;
   int64_t created_at_;
   std::vector<db::CashCharge> sealed_cash_charges_;
+  std::vector<db::CashCharge> open_point_charges_;
+  uint64_t cash_save_generation_ = 0;
   // The charge AddMaplePoint still adds to, sealed by the next save
   std::optional<db::CashCharge> open_cash_charge_;
 };

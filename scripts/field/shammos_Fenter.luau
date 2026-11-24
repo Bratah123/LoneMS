@@ -1,0 +1,2 @@
+--!strict
+-- Ice Ravine 2-3 & Ancient Ice Cave (921120100-921120300), Map.wz onFirstUserEnter shammos_Fenter

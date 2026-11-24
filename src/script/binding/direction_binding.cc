@@ -685,6 +685,17 @@ LONEMS_SCRIPT_METHOD(User, resetFuncKey, "(self, skill: number) -> ()") {
   return ScriptArgs::Return();
 }
 
+LONEMS_SCRIPT_METHOD(User, funcKeyFree, "(self, key: number) -> boolean") {
+  const int32_t key = args.CheckInt(1);
+  if (key < 0 || std::cmp_greater_equal(key, user::kShortcutNo)) {
+    luaL_argerror(args.state(), args.stack_index(1), "key is 0 to 88");
+  }
+  const user::FuncKeyMappedMan& man =
+      ResolveUser(self, args.state()).key_mapped().func_key_mapped_man;
+  return args.Return(man.func_key_mapped[static_cast<size_t>(key)].type ==
+                     user::FuncKeyType::kNone);
+}
+
 // LP 828 to this user only: an Npc.wz hide NPC shown in a shared field
 LONEMS_SCRIPT_METHOD(User, showNpc,
                      "(self, templateId: number, view: boolean, nameTag: "

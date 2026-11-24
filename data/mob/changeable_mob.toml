@@ -495,3 +495,22 @@ hp = 386
 templates = [9300468]
 kind = "boss"
 hp = 309
+
+# Resurrection of the Hoblin King (921120100-921120300): Shammos 9300275 is
+# escortMob (boss 1, Mob.wz 999,999,999 HP, gives no EXP) and Rex 9300281 is
+# partyQuestBoss2. Server-chosen values: 150% normal HP keeps Shammos around
+# 300k at Lv 150 so each 50,000 HP Glacial Water heals ~17%, well below the
+# client's 42M uint32 bar limit
+[[typed]]
+types = ["escortMob"]
+kind = "normal"
+hp = 150
+exp = 0
+attack = 100
+
+[[typed]]
+types = ["partyQuestBoss2"]
+kind = "boss"
+hp = 100
+exp = 100
+attack = 100

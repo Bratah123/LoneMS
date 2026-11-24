@@ -313,7 +313,8 @@ bool IsAmazingHyperUpgradeUsed(const ItemSlotEquip& equip,
 }
 
 UpgradeRefusal CheckHyperUpgrade(const int32_t type,
-                                 const UpgradeTarget& target) {
+                                 const UpgradeTarget& target,
+                                 const std::optional<uint8_t> capacity) {
   const ItemSlotEquip& equip = target.equip;
   if (type < 0 || type > kHyperTypeMax) {
     return "no star force for this item";
@@ -338,14 +339,14 @@ UpgradeRefusal CheckHyperUpgrade(const int32_t type,
       IsAmazingHyperUpgradeUsed(equip, target.equip_item)) {
     return "amazing stars used";
   }
-  const uint8_t capacity = std::min(
-      GetHyperUpgradeCapacity(equip, target.equip_item), ec::kMaxHyperUpgrade);
-  return equip.option.chuc >= capacity ? UpgradeRefusal{"star cap reached"}
-                                       : UpgradeRefusal{};
+  const uint8_t limit =
+      capacity.value_or(GetHyperUpgradeCapacity(equip, target.equip_item));
+  return equip.option.chuc >= limit ? UpgradeRefusal{"star cap reached"}
+                                    : UpgradeRefusal{};
 }
 
 void UpgradeOption::Add(const EnchantStat stat, const int32_t value) {
-  values.at(static_cast<size_t>(stat)) += value;
+  values.at(std::to_underlying(stat)) += value;
 }
 
 void UpgradeOption::Encode(net::OutPacket& packet) const {
@@ -370,7 +371,7 @@ UpgradeOption GetHyperUpgradeStepStats(const ItemSlotEquip& equip,
   const int32_t id = equip.base.item_id;
   if (equip.base.IsCashItem() || equip_item.cash() != 0 ||
       (equip_item.tuc() <= 0 && !IsTucIgnoreItem(id)) || step < 0 ||
-      std::cmp_greater_equal(step, ec::kMaxHyperUpgrade)) {
+      step >= 25) {
     return option;
   }
   const ItemSlotEquipBase& base = equip.item;
@@ -385,6 +386,19 @@ UpgradeOption GetHyperUpgradeStepStats(const ItemSlotEquip& equip,
        {EnchantStat::kDex, base.dex},
        {EnchantStat::kInt, base.int_},
        {EnchantStat::kLuk, base.luk}}};
+  if (std::cmp_greater_equal(step, ec::kMaxHyperUpgrade)) {
+    for (const auto& [stat, value] : main_stats) {
+      if (value > 0) {
+        option.Add(stat, 11);
+      }
+    }
+    if (std::cmp_greater(step, ec::kMaxHyperUpgrade)) {
+      const int32_t attack = step - 7;
+      option.Add(EnchantStat::kPad, attack + base.pad / 50);
+      option.Add(EnchantStat::kMad, attack + base.mad / 50);
+    }
+    return option;
+  }
   if (equip_item.superior_eqp() != 0) {
     for (const auto& [stat, value] : main_stats) {
       if (value > 0) {

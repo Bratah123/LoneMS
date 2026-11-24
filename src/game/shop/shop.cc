@@ -31,6 +31,7 @@
 #include "game/constants/character/level_constants.h"
 #include "game/constants/instance/party_quest_constants.h"
 #include "game/constants/item/shop_constants.h"
+#include "game/donor/clone_item.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/item.h"
@@ -69,8 +70,9 @@ std::string Path(const std::filesystem::path& path) {
 
 using FileLoader = util::TomlReader<ShopLoadError>;
 
-constexpr std::array<std::string_view, 6> kShopKeys = {
-    "npc", "select_npc_item_id", "coins", "items", "tab", "recharge"};
+constexpr std::array<std::string_view, 7> kShopKeys = {
+    "npc", "speaker", "select_npc_item_id", "coins", "items",
+    "tab", "recharge"};
 constexpr std::array<std::string_view, 2> kTabKeys = {"name", "items"};
 constexpr std::array<std::string_view, 2> kCoinKeys = {"item", "name"};
 constexpr std::array<std::string_view, 3> kRechargeKeys = {"item", "unit_price",
@@ -553,6 +555,12 @@ std::optional<NpcShop> LoadShopFile(FileLoader& loader, const int32_t shop_id,
   shop.shop_id = shop_id;
   shop.path = loader.path();
   LoadNpcs(loader, root, shop);
+  if (const auto speaker = loader.Int<int32_t>(root, "speaker", 1, kInt32Max)) {
+    if (wz::NpcInfo::Get().GetNpcTemplate(*speaker) == nullptr) {
+      loader.Error(*root.get("speaker"), "speaker", "must exist in Npc.wz");
+    }
+    shop.speaker = *speaker;
+  }
   shop.select_npc_item_id =
       loader.Int<uint32_t>(root, "select_npc_item_id", 0, kInt32Max)
           .value_or(0);
@@ -629,16 +637,6 @@ int32_t QuestExNumber(const character::CharacterData& character,
                       const ShopItem& item) {
   const std::string_view text = character.GetQuestEx(
       static_cast<uint16_t>(item.quest_ex_id), item.quest_ex_key);
-  int32_t value = 0;
-  std::from_chars(text.data(), text.data() + text.size(), value);
-  return value;
-}
-
-// atoi of QuestEx(point quest, "point"), as SendBuyRequest reads it
-int32_t PointQuestValue(const character::CharacterData& character,
-                        const ShopItem& item) {
-  const std::string_view text = character.GetQuestEx(
-      static_cast<uint16_t>(item.point_quest_id), kPointQuestExKey);
   int32_t value = 0;
   std::from_chars(text.data(), text.data() + text.size(), value);
   return value;
@@ -767,6 +765,19 @@ ShopInfo::ShopInfo(std::vector<NpcShop> shops,
     : shops_(std::move(shops)), npc_index_(std::move(npc_index)) {
   std::ranges::sort(shops_, {}, &NpcShop::shop_id);
   std::ranges::sort(npc_index_);
+  for (const NpcShop& shop : shops_) {
+    for (const ShopItem& item : shop.buy_items()) {
+      sold_item_ids_.push_back(item.item_id);
+    }
+  }
+  std::ranges::sort(sold_item_ids_);
+  const auto [first, last] = std::ranges::unique(sold_item_ids_);
+  sold_item_ids_.erase(first, last);
+  sold_item_ids_.shrink_to_fit();
+}
+
+bool ShopInfo::SellsItem(const int32_t item_id) const {
+  return std::ranges::binary_search(sold_item_ids_, item_id);
 }
 
 const NpcShop* ShopInfo::GetShop(const int32_t shop_id) const {
@@ -942,6 +953,15 @@ int64_t GetBuyUnitPrice(const ShopItem& item, const int32_t guild_discount_r) {
                   GetDiscountPriceByGuildSkill(item.price, guild_discount_r));
 }
 
+int32_t GetPointBalance(const character::CharacterData& character,
+                        const uint16_t point_quest) {
+  const std::string_view text =
+      character.GetQuestEx(point_quest, kPointQuestExKey);
+  int32_t value = 0;
+  std::from_chars(text.data(), text.data() + text.size(), value);
+  return std::max(value, 0);
+}
+
 int64_t GetBuyUnitPoints(const ShopItem& item, const int32_t point_discount_r) {
   if (std::cmp_not_equal(item.point_quest_id,
                          constants::kPartyQuestPointQuest)) {
@@ -1040,7 +1060,8 @@ std::expected<ShopBuyPlan, ShopRefusal> PlanShopBuy(
   if (item.point_price > 0) {
     const int64_t points =
         GetBuyUnitPoints(item, point_discount_r) * request.count;
-    const int64_t held = PointQuestValue(character, item);
+    const int64_t held =
+        GetPointBalance(character, static_cast<uint16_t>(item.point_quest_id));
     if (held < points) {
       return Refuse(ShopResultCode::kBuyNoPoint, "not enough points");
     }
@@ -1107,8 +1128,10 @@ std::expected<ShopSellPlan, ShopRefusal> PlanShopSell(
       item::Base(held->item).item_id != request.item_id) {
     return Refuse(ShopResultCode::kSellIncorrectRequest, "no such item");
   }
-  if (source->cash() != 0 || source->quest() != 0 || source->not_sale() != 0 ||
-      item::Base(held->item).IsCashItem()) {
+  constexpr int32_t kGoldenMapleLeaf = 4033247;
+  if (request.item_id == kGoldenMapleLeaf || source->cash() != 0 ||
+      source->quest() != 0 || source->not_sale() != 0 ||
+      item::Base(held->item).IsCashItem() || donor::IsCloneSoda(*held)) {
     return Refuse(ShopResultCode::kSellIncorrectRequest, "cannot be sold");
   }
   if (item::IsOpenBagWithItems(held->item, character)) {

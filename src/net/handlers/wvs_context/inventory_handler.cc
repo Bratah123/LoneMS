@@ -16,6 +16,15 @@
 
 namespace lonems::server {
 
+// CUIBitsInventory::CanPutItemIntoSlot 0x13FC990
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSetBitsCase) {
+  static_cast<void>(packet.Decode4());
+  const auto item_id = static_cast<int32_t>(packet.Decode4());
+  if (!packet.failed()) {
+    static_cast<void>(client.inventory().SetBitsCase(item_id));
+  }
+}
+
 // CWvsContext::SendChangeSlotPositionRequest 0x16A3360: tab, from, to, count
 LONEMS_PACKET_HANDLER(ChannelServer,
                       opcode::Client::kUserChangeSlotPositionRequest) {

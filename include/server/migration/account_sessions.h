@@ -26,7 +26,9 @@ using AccountCloser = std::function<void(uint32_t account_id)>;
 class AccountSessions {
  public:
   [[nodiscard]] std::optional<SessionId> TryClaim(uint32_t account_id);
-  bool Move(uint32_t account_id, SessionId session, AccountLocation to);
+  bool Move(uint32_t account_id, SessionId session, AccountLocation to,
+            std::function<void()> refresh_cash = {});
+  void RefreshCash(uint32_t account_id) const;
   void Release(uint32_t account_id, SessionId session);
   [[nodiscard]] std::optional<AccountLocation> Find(uint32_t account_id) const;
   [[nodiscard]] size_t size() const;
@@ -39,6 +41,7 @@ class AccountSessions {
   struct Entry {
     AccountLocation location = AccountLocation::kLogin;
     SessionId session = 0;
+    std::function<void()> refresh_cash;
   };
 
   mutable std::mutex mutex_;

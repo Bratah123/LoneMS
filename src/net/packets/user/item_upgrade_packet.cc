@@ -15,6 +15,9 @@ namespace {
 constexpr uint32_t kUnusedItemUpgradeValue = 0;
 constexpr uint8_t kUnusedItemUpgradeFlag = 0;
 
+// CUserLocal::OnMixerResult 0x1488A80 selects the window callback
+enum class MixerResultKind : uint32_t { kSuccess = 100, kFailure = 101 };
+
 }  // namespace
 
 OutPacket UserShowItemUpgradeEffect(const uint32_t character_id,
@@ -27,7 +30,32 @@ OutPacket UserShowItemUpgradeEffect(const uint32_t character_id,
   packet.Encode4(static_cast<uint32_t>(effect.equip_id));
   packet.Encode4(kUnusedItemUpgradeValue);
   packet.Encode1(kUnusedItemUpgradeFlag);
-  packet.Encode1(effect.enchant_extra ? 1 : 0);
+  packet.Encode1(effect.offer_pams_song ? 1 : 0);
+  return packet;
+}
+
+OutPacket PamsSongDialog() {
+  return OutPacket(opcode::Server::kPamsSongDialog);
+}
+
+OutPacket UserShowPamsSongEffect(const uint32_t character_id) {
+  OutPacket packet(opcode::Server::kUserShowPamsSongEffect);
+  packet.Encode4(character_id);
+  return packet;
+}
+
+OutPacket UserMixerResult(const uint32_t character_id,
+                          const game::item::MixerResult result,
+                          const int32_t item_id) {
+  const auto kind = result == game::item::MixerResult::kReady ||
+                            result == game::item::MixerResult::kComplete
+                        ? MixerResultKind::kSuccess
+                        : MixerResultKind::kFailure;
+  OutPacket packet(opcode::Server::kUserMixerResult);
+  packet.Encode4(character_id);
+  packet.Encode4(std::to_underlying(kind));
+  packet.Encode4(std::to_underlying(result));
+  packet.Encode4(static_cast<uint32_t>(item_id));
   return packet;
 }
 

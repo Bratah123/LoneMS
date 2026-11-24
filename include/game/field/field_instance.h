@@ -176,6 +176,7 @@ class FieldInstanceOwner {
   virtual void OnEscortNode(FieldInstance&, uint32_t, int32_t, bool) {}
   // A reactor of the instance took an item the user dropped on it
   virtual void OnItemDrop(FieldInstance&, user::User&, int32_t, int32_t) {}
+  [[nodiscard]] virtual bool HasPickUpHook() const { return false; }
   virtual void OnPickUp(FieldInstance&, user::User&, int32_t, bool) {}
   virtual void OnTimer(FieldInstance& instance, std::string_view name) = 0;
   // Once per started encounter: its End, or kFailed when the instance closes

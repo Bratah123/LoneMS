@@ -24,6 +24,8 @@ struct CharacterSnapshot {
   std::optional<world::trunk::TrunkSnapshot> trunk = std::nullopt;
   // The account's earned Maple Points, written once by request id
   std::vector<db::CashCharge> cash_charges;
+  std::vector<db::AccountService> account_services;
+  std::optional<db::CharacterRename> rename = std::nullopt;
 };
 
 using SaveCharacterDone = std::move_only_function<void(bool committed)>;

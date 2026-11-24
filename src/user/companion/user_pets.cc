@@ -16,6 +16,7 @@
 #include "game/character/character_data.h"
 #include "game/character/new_character.h"
 #include "game/constants/item/item_constants.h"
+#include "game/donor/clone_item.h"
 #include "game/evolving/evolving_system.h"
 #include "game/field/field.h"
 #include "game/field/field_data.h"
@@ -606,7 +607,25 @@ void UserPets::OnPetStatChangeItemUseRequest(
     user_.inventory().ApplyInventoryChange({}, true);
     return;
   }
-  user_.item_use().OnStatChangeItemUseRequest(position, item_id, now);
+  int16_t potion_position = position;
+  if (item_id == game::donor::kCloneSoda &&
+      game::donor::IsCloneSodaAt(user_, position)) {
+    const auto& use = user_.character_data().inventory(
+        game::inventory::InventoryType::kConsume);
+    const int64_t unix_now = util::NowUnixMillis();
+    const auto* potion = use.FindIf([&](const auto& slot) {
+      const auto* bundle = std::get_if<game::item::ItemSlotBundle>(&slot.item);
+      return bundle != nullptr && bundle->base.item_id == item_id &&
+             bundle->number > 0 && !bundle->base.IsExpired(unix_now) &&
+             use.held(slot.position) == 0 && !game::donor::IsCloneSoda(slot);
+    });
+    if (potion == nullptr) {
+      user_.inventory().ApplyInventoryChange({}, true);
+      return;
+    }
+    potion_position = potion->position;
+  }
+  user_.item_use().OnStatChangeItemUseRequest(potion_position, item_id, now);
 }
 
 void UserPets::OnCashPetPickUpOnOffRequest(const bool on) {

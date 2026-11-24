@@ -117,6 +117,13 @@ BeastTamerMode GetBeastTamerMode(const stat::TemporaryStats& temporary) {
   return static_cast<BeastTamerMode>(value);
 }
 
+std::optional<size_t> GetFuncKeyLayout(const user::User& user) {
+  if (!job::IsBeastTamerJob(user.character_data().character_stat().job)) {
+    return std::nullopt;
+  }
+  return std::to_underlying(GetBeastTamerMode(user.buffs().temporary_stats()));
+}
+
 BeastTamerMode GetBeastTamerModeOfSkill(const int32_t skill_id) {
   const int32_t first = SkillIdValue(SkillId::kBeastTamerJrModeCancel);
   if (skill_id <= first ||

@@ -120,8 +120,8 @@ db::GuildMemberRow MakeGuildMemberRow(const uint32_t guild_id,
       .name = {},
       .job = static_cast<int16_t>(member.job),
       .level = static_cast<uint8_t>(member.level),
-      .grade = static_cast<uint8_t>(member.grade),
-      .alliance_grade = static_cast<int32_t>(member.alliance_grade),
+      .grade = std::to_underlying(member.grade),
+      .alliance_grade = std::to_underlying(member.alliance_grade),
       .commitment = member.commitment,
       .day_commitment = member.day_commitment,
       .igp = member.igp,
@@ -738,18 +738,32 @@ void GuildService::OnUserEnter(GuildCharacter character) {
     SetOnline(character);
     Guild* guild = GuildOf(character.character_id);
     if (guild == nullptr) {
+      Guild* requested = GuildRequestedBy(character.character_id);
+      if (requested != nullptr) {
+        GuildMemberState* applicant =
+            requested->FindRequest(character.character_id);
+        if (applicant != nullptr && applicant->name != character.name) {
+          applicant->name = character.name;
+          Broadcast(*requested, packets::LoadGuildDone(requested, false));
+        }
+      }
       Send(character.character_id,
-           packets::LoadGuildDone(
-               nullptr, GuildRequestedBy(character.character_id) != nullptr));
+           packets::LoadGuildDone(nullptr, requested != nullptr));
       return;
     }
     GuildMemberState* member = guild->FindMember(character.character_id);
     const bool was_online = member->online;
+    const bool renamed = member->name != character.name;
     member->online = true;
     member->name = character.name;
     member->job = character.job;
     member->level = character.level;
-    Send(character.character_id, packets::LoadGuildDone(guild, false));
+    if (renamed) {
+      Broadcast(*guild, packets::LoadGuildDone(guild, false));
+      alliances_.OnGuildChanged(*guild);
+    } else {
+      Send(character.character_id, packets::LoadGuildDone(guild, false));
+    }
     SendMembership(*guild, character.character_id, true);
     if (!was_online) {
       alliances_.OnMemberOnline(*guild, character.character_id, true);
@@ -940,7 +954,7 @@ void GuildService::CreateGuild(
       return;
     }
     pending->phase = CreateSaving{};
-    auto guild = std::make_shared<Guild>();
+    const auto guild = std::make_shared<Guild>();
     guild->id = next_guild_id_++;
     guild->name = pending->name;
     for (size_t grade = 0; grade < kGuildGradeCount; ++grade) {
@@ -1715,9 +1729,9 @@ void GuildService::AnswerSkillSummon(const uint32_t character_id,
     using game::skill::SkillId;
     int32_t skill_id = 0;
     if (answer_id == constants::kGuildSummonAnswerISummonThee) {
-      skill_id = static_cast<int32_t>(SkillId::kGuildISummonThee);
+      skill_id = std::to_underlying(SkillId::kGuildISummonThee);
     } else if (answer_id == constants::kGuildSummonAnswerGuildMeetUp) {
-      skill_id = static_cast<int32_t>(SkillId::kGuildGuildMeetUp);
+      skill_id = std::to_underlying(SkillId::kGuildGuildMeetUp);
     }
     const GuildClock::time_point now = GuildClock::now();
     const auto offer =

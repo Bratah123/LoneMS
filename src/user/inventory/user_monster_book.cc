@@ -42,7 +42,9 @@ bool UserMonsterBook::PickUpMonsterCard(const int32_t item_id,
   if (card == nullptr) {
     util::LogWarn("[MonsterBook] {} picked up {}, which is not a card.",
                   user_.character_id(), item_id);
-    user_.inventory().ApplyInventoryChange({}, excl_request_sent);
+    if (excl_request_sent) {
+      user_.inventory().ApplyInventoryChange({}, true);
+    }
     return false;
   }
   if (game::monster_book::GetCount(user_.character_data(), item_id) >=
@@ -61,7 +63,9 @@ bool UserMonsterBook::PickUpMonsterCard(const int32_t item_id,
   user_.MarkDirty();
   user_.socket().SendPacket(net::packets::wvs_context::MonsterBookSetCard(
       item_id, game::constants::kMonsterCardMaxCount));
-  user_.inventory().ApplyInventoryChange({}, excl_request_sent);
+  if (excl_request_sent) {
+    user_.inventory().ApplyInventoryChange({}, true);
+  }
   // Type 18 gives the mCardGet sound, type 28 the book its path cannot find
   user_.socket().SendPacket(net::packets::user::UserEffectLocal(
       net::packets::user::UserEffectType::kMonsterBookCardGet));

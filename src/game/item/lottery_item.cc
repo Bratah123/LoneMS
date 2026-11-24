@@ -22,6 +22,7 @@
 #include "game/inventory/inventory_change.h"
 #include "game/item/item.h"
 #include "game/item/item_growth.h"
+#include "game/item/item_mixer.h"
 #include "game/skill/skill_id.h"
 #include "game/skill/skill_level.h"
 #include "net/packets/user/user_packet.h"
@@ -280,6 +281,10 @@ bool OnLotteryItemUseRequest(user::User& user,
   if (!request.from_dialog) {
     if (request.start) {
       RefuseLottery(user, request, "no client sends this form");
+      return false;
+    }
+    if (IsMixerBook(request.item_id)) {
+      user.item_use().OpenMixerBook(request.position, request.item_id);
       return false;
     }
     if (!HasLotteryWindow(request.item_id)) {

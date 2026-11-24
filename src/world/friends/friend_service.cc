@@ -463,18 +463,24 @@ void FriendService::OnLoaded(const uint32_t character_id,
   }
 }
 
-// The load pointed every row listing this account at this character
 void FriendService::ShowOwnCharacter(const FriendOnline& online) {
   for (const FriendRecord& record : online.list.records()) {
-    if (!record.is_account) {
-      continue;
-    }
     FriendOnline* peer = PeerOf(record);
     if (peer == nullptr) {
       continue;
     }
-    if (FriendRecord* shown = peer->list.Find(true, online.account_id);
-        shown != nullptr && !shown->converted) {
+    FriendRecord* shown = peer->list.Find(
+        record.is_account,
+        record.is_account ? online.account_id : online.character_id);
+    if (shown == nullptr) {
+      continue;
+    }
+    if (shown->friend_id == online.character_id) {
+      if (shown->name.view() != online.name) {
+        shown->name.assign(online.name);
+        SendSingle(*peer, *shown);
+      }
+    } else if (record.is_account && !shown->converted) {
       shown->friend_id = online.character_id;
       shown->name.assign(online.name);
     }
@@ -1236,7 +1242,7 @@ void FriendService::SetMessengerMode(const uint32_t character_id,
     online->messenger_mode = mode;
     database_.Run(world_id_, [character_id, mode](db::Connection& connection) {
       return db::SetMessengerMode(connection, character_id,
-                                  static_cast<uint8_t>(mode));
+                                  std::to_underlying(mode));
     });
     Send(*online, packets::SetMessengerMode(mode));
     const bool shown_online = mode == MessengerMode::kOnline;
@@ -1410,7 +1416,7 @@ void FriendService::Describe(
           for (const FriendRecord& record : online->list.records()) {
             lines.push_back(
                 std::format("{} flag {} channel {} group {}",
-                            record.name.view(), static_cast<int>(record.flag),
+                            record.name.view(), std::to_underlying(record.flag),
                             MakeEntry(record).channel_id, record.group.view()));
           }
         }

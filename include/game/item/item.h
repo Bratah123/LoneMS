@@ -25,6 +25,8 @@ class CharacterData;
 
 namespace lonems::game::item {
 
+inline constexpr int32_t kGreedPendant = 1122219;
+
 // CItemInfo::GetBundleItemInfoData 0x996D5F: slotMax defaults to 100
 inline constexpr int32_t kDefaultBundleSlotMax = 100;
 // GW_ItemSlotBundle nNumber is a u16 on the wire, an i16 in places
@@ -82,7 +84,8 @@ bool BindWhenUsed(ItemSlotBundle& bundle, const wz::ItemTemplate& item);
 
 // CUIKarmaDlg::PutItem 0x1043130, nullopt when the scissors may cut it
 [[nodiscard]] std::optional<std::string_view> CheckKarmaScissors(
-    const ItemSlot& item, const wz::ItemTemplate& source, int32_t karma_type);
+    const ItemSlot& item, const wz::ItemTemplate& source, int32_t karma_type,
+    bool via_vega = false);
 // Sets the Karma bit and takes one scissors use
 void ApplyKarmaScissors(ItemSlot& item);
 

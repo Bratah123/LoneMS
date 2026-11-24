@@ -24,6 +24,7 @@ namespace lonems::game::item {
 namespace {
 
 constexpr int32_t kExpCouponSubType = 521;
+constexpr int32_t kDropCouponSubType = 536;
 constexpr int32_t kExpCouponHoursPerDay = 24;
 constexpr uint32_t kExpCouponAllHours = (1U << kExpCouponHoursPerDay) - 1;
 // The longest a cached rate stands, for inventory paths that do not invalidate
@@ -64,9 +65,7 @@ void AddExpCouponWindow(ExpCoupon& coupon, const std::string_view window) {
 
 std::optional<ExpCoupon> LoadExpCoupon(const wz::ItemTemplate& item) {
   const wz::WzProperty info = item.info();
-  const int32_t rate = info.GetInt("rate", 0);
-  const double ratef = info["ratef"].GetDouble(0);
-  const double multiplier = rate > 0 ? rate : ratef;
+  const double multiplier = info["rate"].GetDouble(info["ratef"].GetDouble(0));
   if (multiplier <= 1.0) {
     return std::nullopt;
   }
@@ -87,7 +86,8 @@ std::optional<ExpCoupon> LoadExpCoupon(const wz::ItemTemplate& item) {
 std::vector<ExpCoupon> LoadExpCoupons() {
   std::vector<ExpCoupon> coupons;
   for (const wz::ItemTemplate& item : wz::ItemInfo::Get().items()) {
-    if (IsExpCouponItem(item.item_id())) {
+    if (IsExpCouponItem(item.item_id()) ||
+        item.item_id() / kItemSubTypeDivisor == kDropCouponSubType) {
       if (std::optional<ExpCoupon> coupon = LoadExpCoupon(item)) {
         coupons.push_back(*coupon);
       }
@@ -110,30 +110,50 @@ bool IsExpCouponItem(const int32_t item_id) {
 }
 
 void InitExpCoupons() {
-  util::LogInfo("[Item] {} EXP coupons loaded", ExpCoupons().size());
+  util::LogInfo("[Item] {} EXP and drop coupons loaded", ExpCoupons().size());
 }
 
 const ExpCoupon* FindExpCoupon(const int32_t item_id) {
+  if (!IsExpCouponItem(item_id)) {
+    return nullptr;
+  }
   const std::vector<ExpCoupon>& coupons = ExpCoupons();
   return util::FindSorted(coupons, item_id, &ExpCoupon::item_id);
 }
 
 int32_t ExpCouponCache::BonusRate(const character::CharacterData& character,
                                   const int64_t now) {
+  Refresh(character, now);
+  return bonus_r_;
+}
+
+int32_t ExpCouponCache::DropBonusRate(const character::CharacterData& character,
+                                      const int64_t now) {
+  Refresh(character, now);
+  return drop_bonus_r_;
+}
+
+void ExpCouponCache::Refresh(const character::CharacterData& character,
+                             const int64_t now) {
   if (now < valid_until_) {
-    return bonus_r_;
+    return;
   }
   const util::LocalWeekHour local = util::ToLocalWeekHour(now);
   int64_t valid_until =
       std::min(local.next_hour, now + kExpCouponRecheckMillis);
-  int32_t best = 0;
+  bonus_r_ = 0;
+  drop_bonus_r_ = 0;
   character.inventory(inventory::InventoryType::kCash)
       .ForEachItem([&](const inventory::InventoryItem& slot) {
         const ItemSlotBase& base = Base(slot.item);
-        if (!IsExpCouponItem(base.item_id) || base.IsExpired(now)) {
+        const bool exp = IsExpCouponItem(base.item_id);
+        if ((!exp &&
+             base.item_id / kItemSubTypeDivisor != kDropCouponSubType) ||
+            base.IsExpired(now)) {
           return;
         }
-        const ExpCoupon* coupon = FindExpCoupon(base.item_id);
+        const ExpCoupon* coupon =
+            util::FindSorted(ExpCoupons(), base.item_id, &ExpCoupon::item_id);
         if (coupon == nullptr) {
           return;
         }
@@ -143,12 +163,11 @@ int32_t ExpCouponCache::BonusRate(const character::CharacterData& character,
         const uint32_t hours =
             coupon->hours[static_cast<size_t>(local.weekday)];
         if ((hours >> local.hour & 1U) != 0) {
+          int32_t& best = exp ? bonus_r_ : drop_bonus_r_;
           best = std::max(best, coupon->bonus_r);
         }
       });
-  bonus_r_ = best;
   valid_until_ = valid_until;
-  return best;
 }
 
 }  // namespace lonems::game::item

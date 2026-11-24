@@ -7,6 +7,7 @@
 #include <optional>
 #include <span>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "db/connection.h"
@@ -25,6 +26,7 @@
 #include "net/packets/store_bank_dlg/store_bank_packet.h"
 #include "net/packets/wvs_context/entrusted_shop_packet.h"
 #include "server/channel/channel_server.h"
+#include "server/channel/script_conversation.h"
 #include "user/character_save.h"
 #include "user/inventory/user_inventory.h"
 #include "user/migration/user_save.h"
@@ -50,8 +52,13 @@ constexpr uint8_t kNoShopChannel = 0;
 constexpr user::UserActivities kEntrustedShopCheckBlockers{
     user::UserActivity::kMiniRoom, user::UserActivity::kMiniRoomSave};
 constexpr user::UserActivities kStoreBankBlockers{
-    user::UserActivity::kStoreBank, user::UserActivity::kMiniRoom,
-    user::UserActivity::kGachapon};
+    user::UserActivity::kStoreBank, user::UserActivity::kMiniRoom};
+
+bool CanOpenStoreBank(const user::User& user) {
+  return !user.Busy(kStoreBankBlockers) &&
+         std::holds_alternative<std::monostate>(
+             user.conversation().npc_dialog());
+}
 
 [[nodiscard]] int64_t EntrustedShopDurationMillis() {
   return std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -183,7 +190,7 @@ void OpenStoreBank(ChannelServer& server, user::User& user,
       selected_npc == 0 ? field->npc_pool().FindByTemplate(npc_template_id)
                         : field->npc_pool().Find(selected_npc);
   if (npc == nullptr || npc->template_id() != npc_template_id ||
-      user.Busy(kStoreBankBlockers)) {
+      !CanOpenStoreBank(user)) {
     util::LogDebug("[MiniRoom] {} cannot open Fredrick {}", user.character_id(),
                    npc_template_id);
     return;
@@ -202,7 +209,8 @@ void OpenStoreBank(ChannelServer& server, user::User& user,
         net::RunForClient(server.name(), weak, [&](user::User& loaded) {
           if (loaded.field() == nullptr || loaded.field_key() != field_key ||
               loaded.field()->npc_pool().Find(npc_object_id) == nullptr ||
-              loaded.Busy(kStoreBankBlockers)) {
+              HasOpenConversation(server, loaded) ||
+              !CanOpenStoreBank(loaded)) {
             return;
           }
           if (!rows) {

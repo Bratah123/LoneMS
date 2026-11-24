@@ -4,8 +4,10 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
+#include <utility>
 
 #include "game/item/item_slot.h"
 #include "game/item/item_upgrade.h"
@@ -37,8 +39,9 @@ namespace lonems::game::item {
     const ItemSlotEquip& equip, const wz::ItemTemplate& equip_item);
 
 // CItemInfo::CheckHyperUpgrade 0x98D1F0
-[[nodiscard]] UpgradeRefusal CheckHyperUpgrade(int32_t type,
-                                               const UpgradeTarget& target);
+[[nodiscard]] UpgradeRefusal CheckHyperUpgrade(
+    int32_t type, const UpgradeTarget& target,
+    std::optional<uint8_t> capacity = std::nullopt);
 
 // EquipmentEnchantWithSingleUI::UpgradeOption::Decode 0x93B3F0 bits, low first
 enum class EnchantStat : uint8_t {
@@ -65,7 +68,7 @@ struct UpgradeOption {
 
   void Add(EnchantStat stat, int32_t value);
   [[nodiscard]] int32_t Get(EnchantStat stat) const {
-    return values[static_cast<size_t>(stat)];
+    return values[std::to_underlying(stat)];
   }
   void Encode(net::OutPacket& packet) const;
 };

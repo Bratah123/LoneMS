@@ -1,5 +1,8 @@
 --!strict
 
+local agentW = require("lib/eunice/agent_w")
+local bo = require("lib/eunice/bo")
+local vega = require("lib/eunice/vega")
 local lucia = require("lib/lucia")
 
 local services = {}
@@ -88,90 +91,6 @@ local function conor(speaker: Npc)
 	end
 end
 
-local function bo(speaker: Npc)
-	options(speaker, "", {
-		"#i5750000##t5750000# #r(7000 Cash)#b",
-		"#i2930000##t2930000# #r(20000 Cash)#b",
-		"#i5750001##t5750001# #r(3000 Cash)#b",
-		"Fuse Nebulite.",
-		"Fuse Nebulite. (multiple)",
-		"Use an Alien Cube.",
-		"Remove Nebulites from inventory",
-		"Use a nebulite.",
-		"Remove nebulite from equipment.",
-	})
-end
-
-local function vega(speaker: Npc)
-	options(speaker, "", {
-		"Use a Platinum Scissors of Karma",
-		"Use a Vega's Spell (10%)",
-		"Use a Vega's Spell (60%)",
-		"Use a Clean Slate",
-		"Change Fusion Anvil of equipment (Costs 1,000,000 Cash)",
-		"Change gender of equipment (Costs 1,000,000 Cash)",
-		"Remove name tag of equipment (only equipments tagged with your own name)",
-		"Equip enhance equipment",
-		"Restore equipment traces for Cash",
-		"Reset an equipment's enhancements",
-		"Purchase a 100% Scroll",
-	})
-end
-
-local function agentW(speaker: Npc)
-	local choice = choose(speaker, "", {
-		"Trade points for items",
-		"Send points to another world",
-		"Give a slot to an existing equipment",
-		"Trade points for chairs",
-		"Royal Hair (1200 points) (one-time purchase, character)",
-		"Royal Hair (3000 points) (one-time purchase, whole account)",
-		"Trade skills for points (one-time purchase, character)",
-		"Trade passive buffs for points (world-wide one-time purchase, account)",
-		"Change name for 1000 points",
-		"Additional Pendant Slot",
-		"Trade Moonlight Coins for points(100)",
-		"Trade points(100) for Moonlight Coins",
-		"Trade Red Luck Sacks for points(1000)",
-		"Trade points(1000) for Red Luck Sacks",
-	})
-	if choice == 1 then
-		options(speaker, "What would you like to trade for?\r\n", {
-			"#i1122219##t1122219#",
-			"Cash Belt",
-			"Cash Pendant",
-			"Cash Shoulder",
-			"#i1112908##t1112908#",
-			"#i1113003##t1113003#",
-			"#i1112757##t1112757#",
-			"Donor Cap",
-			"Pet Item Vac",
-			"#i1672007##t1672007#",
-			"#i1672027##t1672027#",
-			"#i1672040##t1672040#",
-			"#i5062010##t5062010#",
-			"#i5062090##t5062090#",
-			"#i5064300##t5064300#",
-			"#i5064400##t5064400#",
-			"Clone",
-			"#i5220097##t5220097#",
-		})
-	elseif choice == 7 then
-		options(speaker, "", { "Bless", "Teleport", "Hyper Body" })
-	elseif choice == 10 then
-		options(speaker, "", {
-			"30 Days for the character - 400 points",
-			"90 Days for the character - 1000 points",
-			"Permanent for the character - 2000 points",
-			"30 Days for the current world on the account - 1000 points",
-			"90 Days for the current world on the account - 2500 points",
-			"Permanent for the current world on the account - 5000 points",
-		})
-	else
-		unavailable(speaker)
-	end
-end
-
 local function dropCashItem(speaker: Npc, user: User)
 	local items = user:cashItemSlots()
 	if #items == 0 then
@@ -229,11 +148,11 @@ function services.open(speaker: Npc, user: User)
 	elseif id == 9030300 then
 		options(speaker, "", { "Enter the Auction House.", "I need help understanding some things." })
 	elseif id == 9201182 then
-		bo(speaker)
+		bo.open(speaker, user)
 	elseif id == 2041016 then
-		vega(speaker)
+		vega.open(speaker, user)
 	elseif id == 9000032 then
-		agentW(speaker)
+		agentW.open(speaker, user)
 	end
 end
 

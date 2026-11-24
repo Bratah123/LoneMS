@@ -20,6 +20,7 @@
 #include "game/item/item_upgrade.h"
 #include "game/item/potential.h"
 #include "game/item/zero_weapon.h"
+#include "game/stat/real_equip.h"
 #include "game/stat/stat_bonus.h"
 #include "net/client_socket.h"
 #include "net/packets/user/item_upgrade_packet.h"
@@ -31,6 +32,7 @@
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
+#include "wz/field_info.h"
 #include "wz/item_info.h"
 
 namespace lonems::user {
@@ -120,6 +122,37 @@ int64_t UserItemUpgrade::GetItemReleaseFee(const UpgradeTarget& target) const {
       game::item::GetPotentialLevel(target.equip, target.equip_item),
       game::item::GetMagnifyingGlassesIdFromInsight(
           user_.stat().basic_stat().insight));
+}
+
+void UserItemUpgrade::OnAdvancedPotentialUse(
+    const int16_t cash_position, const int32_t equip_position,
+    const std::chrono::steady_clock::time_point now) {
+  const auto& equip_bag =
+      user_.character_data().inventory(InventoryType::kEquip);
+  const auto target = FindUpgradeTarget(equip_position);
+  const auto current_time = util::NowUnixMillis();
+  if (CheckUpgradeRequest(now) || equip_position <= 0 || !target ||
+      std::cmp_greater(equip_position, equip_bag.slot_count()) ||
+      equip_bag.held(static_cast<int16_t>(equip_position)) != 0 ||
+      target->equip.base.IsExpired(current_time) ||
+      user_.field()->field_template().field_type() ==
+          game::stat::kFieldTypePvp ||
+      target->equip.IsProtectedItem() || target->equip.GetGrade() != 0 ||
+      game::item::CheckPotentialEquip(*target)) {
+    user_.inventory().ApplyInventoryChange({}, true);
+    return;
+  }
+  const auto used = game::inventory::PlanUse(
+      user_.character_data(), InventoryType::kCash, cash_position,
+      game::item::kTimsSecretLab, 1, current_time);
+  if (!used) {
+    user_.inventory().ApplyInventoryChange({}, true);
+    return;
+  }
+  auto equip = target->equip;
+  game::item::SetHiddenPotential(equip, game::item::PotentialGrade::kRare,
+                                 false);
+  ApplyEquipUpgrade(*used, static_cast<int16_t>(equip_position), &equip, true);
 }
 
 void UserItemUpgrade::ShowCubeEffect(const int32_t cube_id,

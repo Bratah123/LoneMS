@@ -28,8 +28,12 @@ inline constexpr size_t kMaxEscortRouteSearchSteps = 100'000;
 // The LP 786 time of a line whose stop gives neither sayTic nor stopDuration
 inline constexpr std::chrono::milliseconds kEscortSayFallbackTime{3'000};
 
-// s_sMobAction 0x19CAE40 index 49 "say", the act of every Oz stopInfo line
+// s_sMobAction 0x19CAE40 index 13 "attack1"
+inline constexpr int32_t kEscortAttack1Act = 13;
+// s_sMobAction 0x19CAE40 index 49 "say"
 inline constexpr int32_t kEscortSayAct = 49;
+// s_sMobAction 0x19CAE40 index 50 "eye"
+inline constexpr int32_t kEscortEyeAct = 50;
 // CMob::OnEscortStopSay 0xAE1D90 starts no action for act -1
 inline constexpr int32_t kNoEscortSayAct = -1;
 // CChatBalloon::MakeMobBalloon 0x5FAB40 -> UI/ChatBalloon.img/mob/0

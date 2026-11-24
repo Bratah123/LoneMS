@@ -19,6 +19,7 @@
 #include "game/constants/field/map_transfer_constants.h"
 #include "game/constants/item/item_constants.h"
 #include "game/constants/item/nebulite_constants.h"
+#include "game/familiar/familiar.h"
 #include "game/field/encounter/encounter_util.h"
 #include "game/field/field.h"
 #include "game/field/field_manager.h"
@@ -27,6 +28,7 @@
 #include "game/item/item_upgrade.h"
 #include "game/item/item_use.h"
 #include "game/item/lottery_item.h"
+#include "game/item/potential.h"
 #include "game/item/reset_item.h"
 #include "game/pet/pet.h"
 #include "net/packet.h"
@@ -38,6 +40,7 @@
 #include "server/channel/mini_room/shop/shop_scanner.h"
 #include "server/channel/script_conversation.h"
 #include "user/companion/user_android.h"
+#include "user/companion/user_familiars.h"
 #include "user/companion/user_pets.h"
 #include "user/inventory/user_inventory.h"
 #include "user/inventory/user_item_upgrade.h"
@@ -423,6 +426,19 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   static_cast<void>(packet.Decode4());
   const auto position = static_cast<int16_t>(packet.Decode2());
   const auto item_id = static_cast<int32_t>(packet.Decode4());
+  if (item_id == game::familiar::kBoosterPackItem) {
+    static_cast<void>(packet.Decode2());
+    client.familiars().OpenBoosterPack(packet.failed() ? int16_t{0} : position);
+    return;
+  }
+  if (item_id == game::item::kTimsSecretLab) {
+    const auto equip_position = static_cast<int32_t>(packet.Decode4());
+    client.item_upgrade().OnAdvancedPotentialUse(
+        position,
+        packet.failed() || packet.remaining() != 0 ? 0 : equip_position,
+        std::chrono::steady_clock::now());
+    return;
+  }
   if (IsShopScannerCashItem(item_id)) {
     UseShopScanner(server, client, packet, position, item_id,
                    game::inventory::InventoryType::kCash);

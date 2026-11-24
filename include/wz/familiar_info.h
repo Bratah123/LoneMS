@@ -88,11 +88,16 @@ class FamiliarInfo {
   [[nodiscard]] std::span<const FamiliarSkill> skills() const {
     return skills_;
   }
+  [[nodiscard]] std::span<const int32_t> booster_pack_cards(bool common) const {
+    return common ? common_booster_cards_ : other_booster_cards_;
+  }
 
  private:
   std::vector<FamiliarTemplate> familiars_;
   // Indexes into familiars_, sorted by card item id
   std::vector<uint32_t> by_card_;
+  std::vector<int32_t> common_booster_cards_;
+  std::vector<int32_t> other_booster_cards_;
   std::vector<FamiliarSkill> skills_;
   std::vector<FamiliarPassive> passives_;
   std::vector<int32_t> blocked_fields_;

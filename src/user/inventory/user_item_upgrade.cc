@@ -10,11 +10,13 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <variant>
 
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
+#include "game/character/timed_record.h"
 #include "game/constants/item/enchant_constants.h"
 #include "game/constants/item/soul_weapon_constants.h"
 #include "game/field/field.h"
@@ -36,10 +38,12 @@
 #include "net/packets/user/item_upgrade_packet.h"
 #include "net/packets/user/soul_weapon_packet.h"
 #include "net/packets/user/user_packet.h"
+#include "net/packets/wvs_context/cube_packet.h"
 #include "net/packets/wvs_context/inventory_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "user/inventory/user_inventory.h"
 #include "user/look/user_look.h"
+#include "user/quest/user_quests.h"
 #include "user/stat/user_buffs.h"
 #include "user/stat/user_stat.h"
 #include "user/user.h"
@@ -161,11 +165,30 @@ namespace hammer_packet = net::packets::gold_hammer;
 
 constexpr UserActivities kUpgradeBlockers{UserActivity::kShop,
                                           UserActivity::kTrunk};
+constexpr int32_t kPamsSongItemId = 5640000;
+
+const game::inventory::InventoryItem* FindPamsSong(
+    const game::character::CharacterData& data, const int64_t now) {
+  const auto& inventory = data.inventory(InventoryType::kCash);
+  return inventory.FindIf([&](const game::inventory::InventoryItem& slot) {
+    const auto* song = std::get_if<game::item::ItemSlotBundle>(&slot.item);
+    return slot.position > 0 &&
+           std::cmp_less_equal(slot.position, inventory.slot_count()) &&
+           song != nullptr && song->number > 0 &&
+           song->base.item_id == kPamsSongItemId &&
+           !song->base.IsExpired(now) &&
+           (song->attribute & game::item::kProtectedAttribute) == 0 &&
+           inventory.held(slot.position) == 0;
+  });
+}
 
 }  // namespace
 
 std::optional<std::string_view> UserItemUpgrade::CheckUpgradeRequest(
     const std::chrono::steady_clock::time_point now) {
+  if (user_.character_data().ex().return_effect_used_item_id != 0) {
+    return "finish the Return Scroll choice first";
+  }
   if (now - last_upgrade_request_ < ec::kUpgradeRequestInterval) {
     return "too fast";
   }
@@ -233,7 +256,10 @@ int32_t UserItemUpgrade::GetHyperUpgradeFailStreak(
 void UserItemUpgrade::ApplyEquipUpgrade(
     const game::inventory::InventoryChange& scroll_use,
     const int16_t equip_position, const game::item::ItemSlotEquip* updated,
-    const bool excl) {
+    const bool excl, const bool keep_return_effect) {
+  if (pams_song_target_ && pams_song_target_->position == equip_position) {
+    pams_song_target_.reset();
+  }
   game::inventory::InventoryChange change = scroll_use;
   game::inventory::Inventory& equips =
       user_.mutable_character_data().mutable_inventory(InventoryType::kEquip);
@@ -241,6 +267,11 @@ void UserItemUpgrade::ApplyEquipUpgrade(
   if (found == nullptr) {
     user_.inventory().ApplyInventoryChange(change, excl);
     return;
+  }
+  if (!keep_return_effect &&
+      user_.character_data().ex().return_effect_used_item_id != 0 &&
+      found->sn == user_.character_data().ReturnEffectEquipSn()) {
+    ClearReturnEffect();
   }
   std::optional<game::inventory::InventoryItem> zero_pair_item;
   if (game::item::IsZeroWeaponPosition(equip_position) &&
@@ -319,18 +350,74 @@ void UserItemUpgrade::ApplyEquipUpgrade(
 
 void UserItemUpgrade::ShowItemUpgradeEffect(
     const UpgradeItemUseRequest& request, const int32_t equip_id,
-    const ItemUpgradeResult result) {
+    const ItemUpgradeResult result, const bool offer_pams_song) {
   const net::OutPacket packet = net::packets::user::UserShowItemUpgradeEffect(
       user_.character_id(), {.result = result,
                              .enchant_dlg = request.enchant_dlg,
                              .scroll_id = request.scroll_id,
                              .equip_id = equip_id,
-                             .enchant_extra = request.enchant_extra});
+                             .offer_pams_song = offer_pams_song});
   if (result == ItemUpgradeResult::kRefused || user_.field() == nullptr) {
     user_.socket().SendPacket(packet);
     return;
   }
   user_.field()->user_pool().Broadcast(packet);
+  if (offer_pams_song && !request.enchant_dlg) {
+    user_.socket().SendPacket(net::packets::user::PamsSongDialog());
+  }
+}
+
+bool UserItemUpgrade::PreparePamsSong(const int16_t equip_position) {
+  const auto& data = user_.character_data();
+  const auto& equips = data.inventory(InventoryType::kEquip);
+  const auto* slot = equips.Find(equip_position);
+  const auto* equip = slot == nullptr
+                          ? nullptr
+                          : std::get_if<game::item::ItemSlotEquip>(&slot->item);
+  if (equip == nullptr || equips.held(equip_position) != 0 ||
+      FindPamsSong(data, util::NowUnixMillis()) == nullptr) {
+    return false;
+  }
+  pams_song_target_ = PamsSongTarget{.serial = slot->sn,
+                                     .position = equip_position,
+                                     .remaining = equip->item.ruc};
+  return true;
+}
+
+void UserItemUpgrade::OnPamsSongDialogResult(const bool accept) {
+  const auto pending = std::exchange(pams_song_target_, std::nullopt);
+  if (!pending || !accept || user_.dead() || user_.field() == nullptr ||
+      user_.Busy(kUpgradeBlockers)) {
+    return;
+  }
+  const auto& data = user_.character_data();
+  const auto& equips = data.inventory(InventoryType::kEquip);
+  const auto* slot = equips.Find(pending->position);
+  const auto target = FindUpgradeTarget(pending->position);
+  const int64_t now = util::NowUnixMillis();
+  if (slot == nullptr || slot->sn != pending->serial || !target ||
+      target->equip.IsProtectedItem() || target->equip.IsVestige() ||
+      equips.held(pending->position) != 0 ||
+      target->equip.base.IsExpired(now) ||
+      target->equip.item.ruc != pending->remaining) {
+    return;
+  }
+  auto restored = target->equip;
+  if (!game::item::RecoverUpgradeSlot(restored, target->equip_item)) {
+    return;
+  }
+  const auto* song = FindPamsSong(data, now);
+  if (song == nullptr) {
+    return;
+  }
+  const auto used = game::inventory::PlanUse(
+      data, InventoryType::kCash, song->position, kPamsSongItemId, 1, now);
+  if (!used) {
+    return;
+  }
+  ApplyEquipUpgrade(*used, pending->position, &restored, false);
+  user_.field()->user_pool().Broadcast(
+      net::packets::user::UserShowPamsSongEffect(user_.character_id()));
 }
 
 void UserItemUpgrade::RefuseUpgradeItemUse(const UpgradeItemUseRequest& request,
@@ -347,9 +434,34 @@ void UserItemUpgrade::RefuseUpgradeItemUse(const UpgradeItemUseRequest& request,
 void UserItemUpgrade::UseUpgradeScroll(
     const UpgradeItemUseRequest& request, const InventoryType tab,
     const std::chrono::steady_clock::time_point now) {
+  if (const auto result = TryUseUpgradeScroll(request, tab, now, std::nullopt);
+      !result) {
+    RefuseUpgradeItemUse(request, result.error());
+  }
+}
+
+std::string_view UserItemUpgrade::UseVegaScroll(
+    const UpgradeItemUseRequest& request, const int32_t spell_id) {
+  const auto result =
+      TryUseUpgradeScroll(request, InventoryType::kConsume,
+                          std::chrono::steady_clock::now(), spell_id);
+  if (!result) {
+    return result.error();
+  }
+  if (*result == ItemUpgradeResult::kDestroyed) {
+    return "The scroll destroyed your equipment.";
+  }
+  return *result == ItemUpgradeResult::kSuccess ? "The scroll succeeded."
+                                                : "The scroll failed.";
+}
+
+std::expected<ItemUpgradeResult, std::string_view>
+UserItemUpgrade::TryUseUpgradeScroll(
+    const UpgradeItemUseRequest& request, const InventoryType tab,
+    const std::chrono::steady_clock::time_point now,
+    const std::optional<int32_t> vega_spell) {
   if (const auto refused = CheckUpgradeRequest(now)) {
-    RefuseUpgradeItemUse(request, *refused);
-    return;
+    return std::unexpected(*refused);
   }
   const game::inventory::InventoryItem* slot =
       user_.character_data().inventory(tab).Find(request.scroll_position);
@@ -358,57 +470,200 @@ void UserItemUpgrade::UseUpgradeScroll(
                       : nullptr;
   if (scroll_slot == nullptr ||
       scroll_slot->base.item_id != request.scroll_id) {
-    RefuseUpgradeItemUse(request, "scroll not at the position");
-    return;
+    return std::unexpected("scroll not at the position");
   }
   const wz::ItemTemplate* scroll =
       wz::ItemInfo::Get().GetItem(request.scroll_id);
   if (scroll == nullptr ||
       (tab != InventoryType::kCash && scroll->cash() != 0)) {
-    RefuseUpgradeItemUse(request, "scroll has no template or is cash");
-    return;
+    return std::unexpected("scroll has no template or is cash");
   }
   if (const auto refused = game::item::CheckZeroWeaponUpgrade(
           user_.character_data(), request.equip_position,
           game::item::kZeroLapisPosition)) {
-    RefuseUpgradeItemUse(request, *refused);
-    return;
+    return std::unexpected(*refused);
   }
   const auto target = FindUpgradeTarget(request.equip_position);
   if (!target) {
-    RefuseUpgradeItemUse(request, target.error());
-    return;
+    return std::unexpected(target.error());
+  }
+  if (target->equip.HasAttribute(game::item::kReturnEffectAttribute) &&
+      user_.character_data()
+              .inventory(InventoryType::kEquip)
+              .held(request.equip_position) != 0) {
+    return std::unexpected("equipment is reserved");
   }
   const bool scroll_protected =
       (scroll_slot->attribute & game::item::kProtectedAttribute) != 0;
   if (const auto refused = game::item::CheckModifyEquipItem(
           *scroll, scroll_protected, *target)) {
-    RefuseUpgradeItemUse(request, *refused);
-    return;
+    return std::unexpected(*refused);
+  }
+  const int64_t use_time = util::NowUnixMillis();
+  const auto used = game::inventory::PlanUse(user_.character_data(), tab,
+                                             request.scroll_position,
+                                             request.scroll_id, 1, use_time);
+  if (!used) {
+    return std::unexpected("scroll cannot be used");
+  }
+  game::item::UpgradeRates rates = GetUpgradeRates();
+  game::inventory::InventoryChange spell_use;
+  if (vega_spell) {
+    rates.vega_success = game::item::GetVegaScrollSuccess(*scroll, *vega_spell);
+    if (!rates.vega_success) {
+      return std::unexpected("That scroll cannot be used here.");
+    }
+    if (*vega_spell != 0) {
+      const auto& cash = user_.character_data().inventory(InventoryType::kCash);
+      const auto* spell = cash.FindIf([&](const auto& candidate) {
+        const auto* bundle =
+            std::get_if<game::item::ItemSlotBundle>(&candidate.item);
+        return bundle != nullptr && bundle->base.item_id == *vega_spell &&
+               !bundle->base.IsExpired(use_time) &&
+               cash.held(candidate.position) == 0 &&
+               (bundle->attribute & game::item::kProtectedAttribute) == 0;
+      });
+      if (spell == nullptr) {
+        return std::unexpected(
+            "You need a matching Vega's Spell in your Cash inventory.");
+      }
+      const auto planned =
+          game::inventory::PlanUse(user_.character_data(), InventoryType::kCash,
+                                   spell->position, *vega_spell, 1, use_time);
+      if (!planned) {
+        return std::unexpected("The spell cannot be used.");
+      }
+      spell_use = *planned;
+    }
   }
   const int32_t equip_id = target->equip.base.item_id;
   const game::item::UpgradeOutcome outcome = game::item::UseUpgradeItem(
-      *scroll, *target, GetUpgradeRates(), *user_.field()->rng());
-  game::inventory::InventoryChange scroll_use;
+      *scroll, *target, rates, *user_.field()->rng());
   if (outcome.consume_scroll) {
-    const auto used = game::inventory::PlanUse(
-        user_.character_data(), tab, request.scroll_position, request.scroll_id,
-        1, util::NowUnixMillis());
-    if (!used) {
-      RefuseUpgradeItemUse(request, "scroll cannot be used");
-      return;
+    for (const auto& operation : used->operations()) {
+      if (!spell_use.Push(operation)) {
+        return std::unexpected("The inventory change is too large.");
+      }
     }
-    scroll_use = *used;
   }
   util::LogDebug("[Item] {} scroll {} on {}: result {}", user_.character_id(),
                  request.scroll_id, equip_id,
                  static_cast<int>(std::to_underlying(outcome.result)));
-  ApplyEquipUpgrade(scroll_use, request.equip_position,
+  const bool spent_slot = outcome.equip.item.ruc < target->equip.item.ruc;
+  const bool offer_return =
+      spent_slot && outcome.result != ItemUpgradeResult::kDestroyed &&
+      target->equip.HasAttribute(game::item::kReturnEffectAttribute);
+  if (offer_return && !PrepareReturnEffect(target->equip, request.scroll_id)) {
+    return std::unexpected("cannot save the Return Scroll choice");
+  }
+  const bool lost_slot =
+      !offer_return && spent_slot && outcome.result == ItemUpgradeResult::kFail;
+  ApplyEquipUpgrade(spell_use, request.equip_position,
                     outcome.result == ItemUpgradeResult::kDestroyed
                         ? nullptr
                         : &outcome.equip,
-                    true);
-  ShowItemUpgradeEffect(request, equip_id, outcome.result);
+                    !vega_spell.has_value(), offer_return);
+  ShowItemUpgradeEffect(request, equip_id, outcome.result,
+                        lost_slot && PreparePamsSong(request.equip_position));
+  if (offer_return) {
+    static_cast<void>(ShowReturnEffect());
+  }
+  return outcome.result;
+}
+
+bool UserItemUpgrade::PrepareReturnEffect(
+    const game::item::ItemSlotEquip& equip, const int32_t scroll_id) {
+  auto& data = user_.mutable_character_data();
+  const auto snapshot_sn = user_.inventory().TakeSerialNumber();
+  if (!snapshot_sn || !user_.quests().SetTimedRecord(
+                          game::character::kReturnEffectEquipKey,
+                          game::character::TimedRecordPeriod::kLifetime,
+                          equip.sn, std::chrono::system_clock::now())) {
+    return false;
+  }
+  auto copy = equip;
+  copy.sn = *snapshot_sn;
+  copy.item.attribute = static_cast<int16_t>(
+      copy.item.attribute & ~(game::item::kReturnEffectAttribute |
+                              game::item::kUpgradeAssistAttributes));
+  data.mutable_inventory(InventoryType::kHeld)
+      .Put({.position = game::inventory::kReturnEffectItemPosition,
+            .sn = *snapshot_sn,
+            .item = std::move(copy)});
+  data.mutable_ex().return_effect_used_item_id = scroll_id;
+  user_.MarkDirty();
+  return true;
+}
+
+void UserItemUpgrade::ClearReturnEffect() {
+  auto& data = user_.mutable_character_data();
+  if (return_effect_position_) {
+    data.mutable_inventory(InventoryType::kEquip)
+        .Release(*return_effect_position_);
+    return_effect_position_.reset();
+  }
+  data.mutable_inventory(InventoryType::kHeld)
+      .Remove(game::inventory::kReturnEffectItemPosition);
+  data.mutable_ex().return_effect_used_item_id = 0;
+  user_.quests().ClearTimedRecords(game::character::kReturnEffectEquipKey);
+  user_.MarkDirty();
+  user_.socket().SendPacket(
+      net::packets::wvs_context::ReturnEffectModified(data));
+}
+
+bool UserItemUpgrade::ShowReturnEffect() {
+  auto& data = user_.mutable_character_data();
+  if (data.ex().return_effect_used_item_id == 0) {
+    return false;
+  }
+  auto& equips = data.mutable_inventory(InventoryType::kEquip);
+  const int64_t sn = data.ReturnEffectEquipSn();
+  const auto* slot =
+      equips.FindIf([sn](const auto& candidate) { return candidate.sn == sn; });
+  if (slot == nullptr ||
+      data.GetItem(InventoryType::kHeld,
+                   game::inventory::kReturnEffectItemPosition) == nullptr ||
+      (equips.held(slot->position) != 0 &&
+       return_effect_position_ != slot->position)) {
+    ClearReturnEffect();
+    return false;
+  }
+  return_effect_position_ = slot->position;
+  equips.Hold(slot->position, 1);
+  user_.socket().SendPacket(
+      net::packets::wvs_context::ReturnEffectModified(data));
+  user_.socket().SendPacket(
+      net::packets::wvs_context::ReturnEffectConfirm(data));
+  return true;
+}
+
+void UserItemUpgrade::OnReturnEffectResponse(const bool restore) {
+  if (!return_effect_position_) {
+    return;
+  }
+  const auto position = *return_effect_position_;
+  const auto& data = user_.character_data();
+  const auto* held = data.GetItem(InventoryType::kHeld,
+                                  game::inventory::kReturnEffectItemPosition);
+  const auto* copy =
+      held != nullptr ? std::get_if<game::item::ItemSlotEquip>(held) : nullptr;
+  const auto target = FindUpgradeTarget(position);
+  if (!restore || copy == nullptr || !target ||
+      copy->base.item_id != target->equip.base.item_id ||
+      target->equip.sn != data.ReturnEffectEquipSn()) {
+    ClearReturnEffect();
+    return;
+  }
+  const auto scroll_stats = [](auto& item) {
+    return std::tie(item.str, item.dex, item.int_, item.luk, item.max_hp,
+                    item.max_mp, item.pad, item.mad, item.pdd, item.mdd,
+                    item.acc, item.eva, item.craft, item.speed, item.jump,
+                    item.ruc, item.cuc);
+  };
+  auto restored = target->equip;
+  scroll_stats(restored.item) = scroll_stats(copy->item);
+  ClearReturnEffect();
+  ApplyEquipUpgrade({}, position, &restored, false);
 }
 
 void UserItemUpgrade::OnUpgradeItemUseRequest(
@@ -460,6 +715,12 @@ void UserItemUpgrade::OnUpgradeAssistItemUseRequest(
   if (const auto refused =
           game::item::CheckUpgradeAssist(request.scroll_id, *target)) {
     refuse(*refused);
+    return;
+  }
+  if (user_.character_data()
+          .inventory(InventoryType::kEquip)
+          .held(request.equip_position) != 0) {
+    refuse("equipment is reserved");
     return;
   }
   const auto used = game::inventory::PlanUse(
@@ -986,6 +1247,13 @@ void UserItemUpgrade::OnScrollUpgradeRequest(
     RefuseEquipmentEnchant(kRequest, *refused);
     return;
   }
+  if (target->equip.HasAttribute(game::item::kReturnEffectAttribute) &&
+      user_.character_data()
+              .inventory(InventoryType::kEquip)
+              .held(equip_position) != 0) {
+    RefuseEquipmentEnchant(kRequest, "equipment is reserved");
+    return;
+  }
   std::array<game::item::ScrollUnit, ec::kMaxSpellTraceUnits> units{};
   const size_t count = game::item::GetScrollUpgradeInfos(
       target->equip, target->equip_item, units);
@@ -1040,13 +1308,24 @@ void UserItemUpgrade::OnScrollUpgradeRequest(
   }
   if (normal) {
     updated.item.attribute = static_cast<int16_t>(
-        updated.item.attribute & ~game::item::kUpgradeAssistAttributes);
+        updated.item.attribute & ~(game::item::kUpgradeAssistAttributes |
+                                   game::item::kReturnEffectAttribute));
+  }
+  const bool offer_return =
+      normal && updated.item.ruc < target->equip.item.ruc &&
+      target->equip.HasAttribute(game::item::kReturnEffectAttribute);
+  if (offer_return &&
+      !PrepareReturnEffect(target->equip, ec::kSpellTraceItemId)) {
+    RefuseEquipmentEnchant(kRequest, "cannot save the Return Scroll choice");
+    return;
   }
   const int32_t equip_id = updated.base.item_id;
   util::LogDebug("[Item] {} spell trace tier {} on {}: {}",
                  user_.character_id(), index, equip_id,
                  success ? "success" : "fail");
-  ApplyEquipUpgrade(*spent, equip_position, &updated, false);
+  const bool lost_slot =
+      !offer_return && !success && updated.item.ruc < target->equip.item.ruc;
+  ApplyEquipUpgrade(*spent, equip_position, &updated, false, offer_return);
   const game::item::ItemSlot after = updated;
   user_.socket().SendPacket(enchant_packet::ScrollUpgradeResult(
       ec::kScrollUpgradeFever,
@@ -1056,7 +1335,11 @@ void UserItemUpgrade::OnScrollUpgradeRequest(
   ShowItemUpgradeEffect(
       {.scroll_id = ec::kSpellTraceItemId, .equip_position = equip_position},
       equip_id,
-      success ? ItemUpgradeResult::kSuccess : ItemUpgradeResult::kFail);
+      success ? ItemUpgradeResult::kSuccess : ItemUpgradeResult::kFail,
+      lost_slot && PreparePamsSong(equip_position));
+  if (offer_return) {
+    static_cast<void>(ShowReturnEffect());
+  }
 }
 
 void UserItemUpgrade::OnHyperUpgradeDisplayRequest(
@@ -1159,6 +1442,9 @@ void UserItemUpgrade::OnHyperUpgradeRequest(
                       result == ec::HyperUpgradeResult::kFailDrop;
   enchant_session_.fail_streak = failed ? GetHyperUpgradeFailStreak(sn) + 1 : 0;
   enchant_session_.fail_streak_sn = sn;
+  enchant_session_.vega_fever_sn =
+      result == ec::HyperUpgradeResult::kFailDrop ? sn : 0;
+  enchant_session_.vega_fever_stars = updated.option.chuc;
   util::LogDebug("[Item] {} star force on {} at {} stars: result {}",
                  user_.character_id(), updated.base.item_id,
                  target->equip.option.chuc,

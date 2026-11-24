@@ -309,12 +309,39 @@ Result<bool> SaveCharacter(Connection& connection, const CharacterRows& rows) {
   if (update.affected_rows() == 0) {
     return false;
   }
-  if (!rows.cash_charges.empty()) {
+  if (!rows.cash_charges.empty() || rows.rename) {
     if (auto status = ApplyCashChargesInTransaction(
-            connection, rows.cash_charges.front().account_id, rows.cash_charges,
+            connection, rows.character.account_id, rows.cash_charges,
             util::NowUnixMillis());
         !status) {
       return std::unexpected(std::move(status.error()));
+    }
+  }
+  for (const AccountService& service : rows.account_services) {
+    if (auto status = connection.statement(StatementId::kUpsertAccountService)
+                          .Execute(rows.character.account_id, service.scope,
+                                   service.key, service.expires_at);
+        !status) {
+      return std::unexpected(std::move(status.error()));
+    }
+  }
+  if (rows.rename) {
+    const auto& charge = rows.rename->charge;
+    Statement& rename =
+        connection.statement(StatementId::kRenameDonorCharacter);
+    auto renamed =
+        rename.Execute(rows.rename->name, rows.character.id, charge.account_id,
+                       charge.world_id, -charge.amount);
+    if (!renamed && !renamed.error().IsDuplicateKey()) {
+      return std::unexpected(std::move(renamed.error()));
+    }
+    if (renamed && rename.affected_rows() == 1) {
+      if (auto paid = ApplyCashChargesInTransaction(
+              connection, charge.account_id, std::span(&charge, 1),
+              util::NowUnixMillis());
+          !paid) {
+        return std::unexpected(std::move(paid.error()));
+      }
     }
   }
   // A Get moves a serial out of the trunk, so its row must go first

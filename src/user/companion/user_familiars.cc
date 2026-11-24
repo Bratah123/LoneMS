@@ -32,6 +32,7 @@
 #include "user/user.h"
 #include "util/find.h"
 #include "util/log.h"
+#include "util/rng.h"
 #include "util/time.h"
 #include "wz/familiar_info.h"
 #include "wz/field_info.h"
@@ -102,6 +103,64 @@ int32_t SummonedPassiveItem(const game::familiar::Familiar& familiar) {
 }
 
 }  // namespace
+
+void UserFamiliars::OpenBoosterPack(const int16_t position) {
+  namespace packet = net::packets::familiar;
+  booster_pack_open_ = false;
+  const auto refuse = [&](const packet::BoosterPackRefusal reason) {
+    user_.inventory().ApplyInventoryChange({}, true);
+    user_.socket().SendPacket(packet::FamiliarBoosterPackRefused(reason));
+  };
+  const auto* item =
+      user_.character_data().GetItem(InventoryType::kCash, position);
+  const auto* bundle =
+      item != nullptr ? std::get_if<game::item::ItemSlotBundle>(item) : nullptr;
+  if (position <= 0 || bundle == nullptr ||
+      bundle->base.item_id != game::familiar::kBoosterPackItem ||
+      (bundle->attribute & game::item::kProtectedAttribute) != 0 ||
+      bundle->base.IsExpired(util::NowUnixMillis()) || user_.dead() ||
+      user_.field() == nullptr || user_.field()->rng() == nullptr) {
+    refuse(packet::BoosterPackRefusal::kInvalid);
+    return;
+  }
+  const auto& familiars = wz::FamiliarInfo::Get();
+  auto& rng = *user_.field()->rng();
+  game::familiar::BoosterPackCards cards{};
+  game::inventory::PlanBuilder plan(user_.character_data());
+  plan.RemoveAt(InventoryType::kCash, position,
+                game::familiar::kBoosterPackItem, 1);
+  for (size_t index = 0; index < cards.size(); ++index) {
+    const auto pool = familiars.booster_pack_cards(index + 1 < cards.size());
+    if (pool.empty()) {
+      refuse(packet::BoosterPackRefusal::kInvalid);
+      return;
+    }
+    const auto choice = static_cast<size_t>(
+        rng.NextInt(0, static_cast<int32_t>(pool.size() - 1)));
+    cards[index] = pool[choice];
+    plan.Add(cards[index], 1, 0);
+  }
+  const auto change = plan.Finish(user_.inventory().available_item_sns());
+  if (!change) {
+    refuse(change.error() == game::inventory::InventoryError::kInventoryFull
+               ? packet::BoosterPackRefusal::kInventoryFull
+               : packet::BoosterPackRefusal::kInvalid);
+    return;
+  }
+  user_.inventory().ApplyInventoryChange(*change, true);
+  user_.socket().SendPacket(packet::FamiliarBoosterPackCards(cards));
+  user_.socket().SendPacket(
+      packet::FamiliarBoosterPackResult(packet::BoosterPackResult::kReady));
+  booster_pack_open_ = true;
+}
+
+void UserFamiliars::RevealBoosterPack() {
+  namespace packet = net::packets::familiar;
+  if (std::exchange(booster_pack_open_, false)) {
+    user_.socket().SendPacket(
+        packet::FamiliarBoosterPackResult(packet::BoosterPackResult::kReveal));
+  }
+}
 
 void UserFamiliars::OnFamiliarRegisterRequest(
     const int16_t position, const int32_t item_id,

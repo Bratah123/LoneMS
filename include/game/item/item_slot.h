@@ -198,6 +198,7 @@ inline constexpr int32_t kPsEnchantItemBase = 2048599;
 inline constexpr int32_t kPsEnchantByteWrap = 100;
 
 struct ItemSlotEquip {
+  uint8_t donor_slots = 0;
   ItemSlotBase base;
   int64_t sn = 0;
   std::string title;
@@ -210,6 +211,7 @@ struct ItemSlotEquip {
   android::AndroidInfo android;
 
   [[nodiscard]] int32_t LookItemId() const;
+  [[nodiscard]] bool SetLookItemId(int32_t look_id);
 
   // GW_ItemSlotEquip::IsReleased (vtable +324, 0x6BCCD0)
   [[nodiscard]] bool IsReleased() const {

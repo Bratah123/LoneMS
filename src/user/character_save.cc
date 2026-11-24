@@ -142,6 +142,8 @@ db::CharacterRows ToRows(const CharacterSnapshot& snapshot) {
     rows.trunk = world::trunk::ToRows(*snapshot.trunk);
   }
   rows.cash_charges = snapshot.cash_charges;
+  rows.account_services = snapshot.account_services;
+  rows.rename = snapshot.rename;
   return rows;
 }
 

@@ -7,6 +7,7 @@
 
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
+#include "game/donor/donor.h"
 #include "game/field/field.h"
 #include "game/item/soul_weapon.h"
 #include "game/job/job.h"
@@ -134,6 +135,7 @@ void UserStat::RecalcStats(const game::stat::StatLayer from) {
       game::combat::MakeDefenseOptions(equipped, options.field_type);
   const int32_t old_max_hp = basic_stat_.mhp;
   if (from <= game::stat::StatLayer::kBasic) {
+    basic_stat_pendant_expired_ = equipped.pendant_expired;
     // ValidateStat 0x16A2CF0 hands BasicStat the SecondaryStat of the last pass
     basic_stat_.SetFrom(character, equipped, equipped_set_items_, forced_stat_,
                         user_.buffs().mutable_temporary_stats(),
@@ -148,7 +150,7 @@ void UserStat::RecalcStats(const game::stat::StatLayer from) {
       character, user_.buffs().mutable_temporary_stats(),
       user_.skills().mutable_skill_values());
   SyncSetItemSkills();
-  SyncDecentSkills();
+  SyncDecentAndPurchasedSkills();
   SyncSoulSkill();
   user_.item_upgrade().SyncSoulWeapon();
   if (basic_stat_.mhp != old_max_hp && user_.field() != nullptr &&
@@ -158,6 +160,17 @@ void UserStat::RecalcStats(const game::stat::StatLayer from) {
                               .new_max_hp = basic_stat_.mhp};
     game::skill::RunSkillEvents(user_, game::skill::SkillEvent::kMaxHpChanged,
                                 changed);
+  }
+}
+
+void UserStat::UpdateEquipExt(const int64_t now) {
+  if (basic_stat_pendant_expired_ ==
+      (user_.character_data().ex().equip_ext_expire < now)) {
+    return;
+  }
+  RecalcStats(game::stat::StatLayer::kBasic);
+  if (const uint64_t clamped = ClampHpMpToMax(); clamped != 0) {
+    SendStatChanged(clamped);
   }
 }
 
@@ -261,24 +274,49 @@ void UserStat::SyncSetItemSkills() {
   RecalcStats(game::stat::StatLayer::kPassiveSkill);
 }
 
-void UserStat::SyncDecentSkills() {
+void UserStat::SyncDecentAndPurchasedSkills() {
   if (syncing_decent_skills_ || !user_.has_character_data()) {
     return;
   }
   using game::character::SkillRecord;
+  using game::donor::PurchasedSkill;
   using game::skill::DecentSkill;
   const int32_t job = user_.character_data().character_stat().job;
-  std::array<SkillRecord, game::skill::kDecentSkillCount> desired{};
+  std::array<SkillRecord, game::skill::kDecentSkillCount + 3> desired{};
   size_t desired_count = 0;
   for (size_t index = 0; index < game::skill::kDecentSkillCount; ++index) {
-    const int32_t level = real_equip_skill_bonus_.decent_levels.at(index);
-    const int32_t skill_id =
-        game::skill::GetDecentSkillOfJob(job, static_cast<DecentSkill>(index));
+    const auto decent = static_cast<DecentSkill>(index);
+    const int32_t level = EquippedDecentLevel(decent);
+    const int32_t skill_id = game::skill::GetDecentSkillOfJob(job, decent);
     if (level > 0 && skill_id != 0) {
       desired[desired_count++] = SkillRecord{.skill_id = skill_id,
                                              .level = level,
                                              .master_level = 0,
                                              .date_expire = 0};
+    }
+  }
+  auto& skill_expiry = user_.donor().purchased_skill_expiry;
+  skill_expiry = 0;
+  for (const auto offer : {PurchasedSkill::kBless, PurchasedSkill::kTeleport,
+                           PurchasedSkill::kHyperBody}) {
+    if (!game::donor::OwnsPurchasedSkill(user_, offer)) {
+      continue;
+    }
+    const int32_t skill_id = game::donor::PurchasedSkillId(offer);
+    const auto* record = user_.character_data().GetSkillRecord(skill_id);
+    if (record != nullptr && record->level > 1 && record->date_expire != 0 &&
+        record->date_expire > util::NowUnixMillis()) {
+      if (skill_expiry == 0 || skill_expiry > record->date_expire) {
+        skill_expiry = record->date_expire;
+      }
+    } else if (record == nullptr || record->level <= 0 ||
+               record->date_expire != 0) {
+      desired[desired_count++] = SkillRecord{
+          .skill_id = skill_id,
+          .level = 1,
+          .master_level = record != nullptr && record->date_expire == 0
+                              ? record->master_level
+                              : 0};
     }
   }
   const std::span<const SkillRecord> wanted =
@@ -287,14 +325,27 @@ void UserStat::SyncDecentSkills() {
   size_t change_count = 0;
   const auto add_change = [&](const SkillRecord& change) {
     if (change_count == changes.size()) {
-      util::LogError("[User] {} Decent skill {} change dropped: too many",
+      util::LogError("[User] {} skill {} grant update dropped: too many",
                      user_.character_id(), change.skill_id);
       return;
     }
     changes[change_count++] = change;
   };
+  const auto independent_decent = [&](const SkillRecord& record) {
+    if (record.level <= 1 && record.master_level == 0 &&
+        record.date_expire == 0) {
+      return false;
+    }
+    const auto decent = game::skill::GetDecentSkill(record.skill_id);
+    return (decent == DecentSkill::kHyperBody &&
+            game::donor::OwnsPurchasedSkill(user_,
+                                            PurchasedSkill::kHyperBody)) ||
+           (decent == DecentSkill::kAdvancedBlessing &&
+            game::donor::OwnsPurchasedSkill(user_, PurchasedSkill::kBless));
+  };
   for (const SkillRecord& record : user_.character_data().skill_records()) {
     if (game::skill::GetDecentSkill(record.skill_id) &&
+        !independent_decent(record) &&
         !std::ranges::contains(wanted, record.skill_id,
                                &SkillRecord::skill_id)) {
       add_change(SkillRecord{.skill_id = record.skill_id,
@@ -306,8 +357,14 @@ void UserStat::SyncDecentSkills() {
   for (const SkillRecord& skill : wanted) {
     const SkillRecord* record =
         user_.character_data().GetSkillRecord(skill.skill_id);
+    if (record != nullptr && independent_decent(*record) &&
+        (record->date_expire == 0 ||
+         record->date_expire > util::NowUnixMillis())) {
+      continue;
+    }
     if (record == nullptr || record->level != skill.level ||
-        record->master_level != 0 || record->date_expire != 0) {
+        record->master_level != skill.master_level ||
+        record->date_expire != 0) {
       add_change(skill);
     }
   }
@@ -324,7 +381,7 @@ void UserStat::SyncDecentSkills() {
     }
   }
   user_.MarkDirty();
-  util::LogDebug("[User] {} Decent skills: {} record changes",
+  util::LogDebug("[User] {} equipped and purchased skills: {} record changes",
                  user_.character_id(), change_count);
   if (user_.field() != nullptr && user_.has_socket() &&
       user_.field()->user_pool().Find(user_.character_id()) == &user_) {

@@ -6,7 +6,16 @@
 #include "game/item/item_slot.h"
 #include "net/packet.h"
 
+namespace lonems::game::character {
+class CharacterData;
+}
+
 namespace lonems::net::packets::wvs_context {
+
+[[nodiscard]] OutPacket ReturnEffectConfirm(
+    const game::character::CharacterData& data);
+[[nodiscard]] OutPacket ReturnEffectModified(
+    const game::character::CharacterData& data);
 
 // MemorialCubeInfo::Decode 0x6C3490. No item clears the pending result
 struct MemorialCubeInfo {

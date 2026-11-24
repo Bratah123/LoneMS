@@ -1,0 +1,2 @@
+--!strict
+-- Ice Ravine 1 (921120005), Map.wz onFirstUserEnter shammos_FStart

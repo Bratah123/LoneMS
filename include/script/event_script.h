@@ -39,6 +39,9 @@ class EventScriptOwner final : public game::field::FieldInstanceOwner {
                     int32_t index, bool arrived) override;
   void OnItemDrop(game::field::FieldInstance& instance, user::User& user,
                   int32_t reactor_template_id, int32_t item_id) override;
+  [[nodiscard]] bool HasPickUpHook() const override {
+    return script_.has_pick_up_hook;
+  }
   void OnPickUp(game::field::FieldInstance& instance, user::User& user,
                 int32_t item_id, bool from_mob) override;
   void OnTimer(game::field::FieldInstance& instance,
