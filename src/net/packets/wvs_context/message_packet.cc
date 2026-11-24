@@ -1,8 +1,11 @@
 #include "net/packets/wvs_context/message_packet.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
+#include <span>
 #include <string_view>
 #include <utility>
 
@@ -31,6 +34,7 @@ constexpr bool kNoMoneyPortionLost = false;
 constexpr uint16_t kNoInternetCafeMoneyBonus = 0;
 // OnDropPickUpMessage 0x16F23A0 meso u16: above 0 shows StringPool 340
 constexpr uint16_t kNoSpottingSmallChange = 0;
+constexpr size_t kMaxGeneralItemExpireIds = std::numeric_limits<uint8_t>::max();
 
 OutPacket Message(const MessageType type) {
   OutPacket packet(opcode::Server::kMessage);
@@ -128,6 +132,17 @@ OutPacket GiveBuff(const int32_t item_id) {
 
 OutPacket AndroidMachineHeartAlert() {
   return Message(MessageType::kAndroidMachineHeartAlert);
+}
+
+OutPacket GeneralItemExpire(const std::span<const int32_t> item_ids) {
+  const size_t count =
+      std::min<size_t>(item_ids.size(), kMaxGeneralItemExpireIds);
+  OutPacket packet = Message(MessageType::kGeneralItemExpire);
+  packet.Encode1(static_cast<uint8_t>(count));
+  for (const int32_t item_id : item_ids.first(count)) {
+    packet.Encode4(static_cast<uint32_t>(item_id));
+  }
+  return packet;
 }
 
 OutPacket EvolvingSystemWithName(const EvolvingSystemWithNameCode code,

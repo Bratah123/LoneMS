@@ -23,6 +23,7 @@
 #include "game/item/body_part.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
+#include "util/time.h"
 #include "wz/item_info.h"
 
 namespace lonems::game::inventory {
@@ -201,7 +202,8 @@ std::optional<InventoryError> PlanBuilder::PlanRemove(const Request& request) {
     return InventoryError::kUnknownItem;
   }
   const InventoryType tab = *found_tab;
-  const uint8_t slot_count = character_.inventory(tab).slot_count();
+  const Inventory& inventory = character_.inventory(tab);
+  const uint8_t slot_count = inventory.slot_count();
   const bool goods = IsCommerceGoodsItem(request.item_id);
   const int16_t last_position =
       goods ? constants::kCargoHoldSlotLast : int16_t{slot_count};
@@ -222,6 +224,7 @@ std::optional<InventoryError> PlanBuilder::PlanRemove(const Request& request) {
                                .last = BagItemPosition(bag, kBagSlotCount - 1)};
     }
   }
+  const int64_t now = util::NowUnixMillis();
   int32_t remaining = request.count;
   for (const InventorySearchRange& range :
        std::span(ranges).first(range_count)) {
@@ -229,6 +232,11 @@ std::optional<InventoryError> PlanBuilder::PlanRemove(const Request& request) {
          position <= range.last && remaining > 0; ++position) {
       SlotState state = Current(tab, position);
       if (!state.occupied || state.item_id != request.item_id) {
+        continue;
+      }
+      const InventoryItem* original = inventory.Find(position);
+      if (original != nullptr &&
+          item::IsExpiredGeneralItem(original->item, now)) {
         continue;
       }
       const int32_t take = std::min(state.number, remaining);

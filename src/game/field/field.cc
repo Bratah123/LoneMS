@@ -1392,6 +1392,7 @@ void Field::Update(const FieldClock::time_point now) {
       user->familiars().UpdateFamiliar(now);
       user->pets().UpdatePets(now);
       donor::Update(*user, unix_now, now);
+      user->inventory().ExpireGeneralItems(unix_now);
       user->anti_macro().UpdateAntiMacro(now);
       if (user->the_seed().has_value()) {
         user->UpdateTheSeed(now);

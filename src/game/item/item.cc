@@ -469,6 +469,16 @@ bool CanMergeBundle(const ItemSlotBundle& bundle, const int32_t item_id,
          !IsBagItem(item_id);
 }
 
+bool IsExpiredGeneralItem(const ItemSlot& item, const int64_t now_unix_millis) {
+  const ItemSlotBase& base = Base(item);
+  if (!base.IsExpired(now_unix_millis) || base.IsCashItem() ||
+      std::holds_alternative<ItemSlotPet>(item)) {
+    return false;
+  }
+  const wz::ItemTemplate* source = wz::ItemInfo::Get().GetItem(base.item_id);
+  return source != nullptr && source->cash() == 0;
+}
+
 namespace {
 
 constexpr std::array<int16_t ItemSlotEquipBase::*, 15> kVariedEquipStats = {

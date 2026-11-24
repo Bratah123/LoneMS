@@ -466,6 +466,22 @@ void UserInventory::ApplyInventoryChange(
         break;
     }
   }
+  for (const game::inventory::InventoryOperation& operation :
+       change.operations()) {
+    if (operation.type != InventoryOperationType::kAdd &&
+        operation.type != InventoryOperationType::kBagNewItem) {
+      continue;
+    }
+    const game::inventory::InventoryItem* added =
+        user_.character_data().inventory(operation.tab).Find(
+            operation.position);
+    const int64_t added_expire =
+        added != nullptr ? game::item::Base(added->item).date_expire : 0;
+    if (added_expire != 0) {
+      next_general_item_expiry_check_ =
+          std::min(next_general_item_expiry_check_, added_expire);
+    }
+  }
   if (!change.empty()) {
     if (clone_changed) {
       game::donor::UpdateCloneInventory(user_);
@@ -1136,6 +1152,26 @@ namespace {
 
 using game::inventory::InventoryOperationType;
 
+constexpr int64_t kGeneralItemExpiryRecheckMillis = util::kMillisPerMinute;
+constexpr std::array kGeneralItemExpiryTabs = {
+    InventoryType::kEquip, InventoryType::kConsume, InventoryType::kInstall,
+    InventoryType::kEtc};
+
+bool IsGeneralItemExpiryPosition(const InventoryType tab,
+                                 const game::inventory::Inventory& inventory,
+                                 const int16_t position) {
+  if (position < 0) {
+    return tab == InventoryType::kEquip;
+  }
+  if (position >= 1 && std::cmp_less_equal(position, inventory.slot_count())) {
+    return true;
+  }
+  return game::inventory::IsBagPosition(position) &&
+         game::inventory::BagIndexOf(position) <
+             game::inventory::GetMaxBagIndex(tab) &&
+         game::inventory::BagSlotOf(position) < game::inventory::kBagSlotCount;
+}
+
 }  // namespace
 
 bool UserInventory::ReplaceEquip(const int16_t equip_position,
@@ -1196,6 +1232,78 @@ bool UserInventory::WearNewEquip(const int32_t item_id) {
   util::LogInfo("[Item] {} wears new equip {} at {}", user_.character_id(),
                 item_id, position);
   return true;
+}
+
+void UserInventory::ExpireGeneralItems(const int64_t now_unix_millis) {
+  if (now_unix_millis < next_general_item_expiry_check_) {
+    return;
+  }
+  int64_t next_check = now_unix_millis + kGeneralItemExpiryRecheckMillis;
+  game::inventory::InventoryChange expired;
+  std::array<int32_t, game::inventory::kMaxInventoryOperations> expired_ids{};
+  size_t expired_id_count = 0;
+  bool memorial_cube_equip_expired = false;
+  const game::character::CharacterData& character = user_.character_data();
+  for (const InventoryType tab : kGeneralItemExpiryTabs) {
+    const game::inventory::Inventory& inventory = character.inventory(tab);
+    inventory.ForEachItem([&](const game::inventory::InventoryItem& slot) {
+      const game::item::ItemSlotBase& base = game::item::Base(slot.item);
+      if (base.date_expire == 0 ||
+          !IsGeneralItemExpiryPosition(tab, inventory, slot.position)) {
+        return;
+      }
+      if (!game::item::IsExpiredGeneralItem(slot.item, now_unix_millis)) {
+        if (base.date_expire > now_unix_millis) {
+          next_check = std::min(next_check, base.date_expire);
+        }
+        return;
+      }
+      if (inventory.held(slot.position) != 0 ||
+          game::item::IsOpenBagWithItems(slot.item, character)) {
+        return;
+      }
+      if (!expired.Push({.type = game::inventory::IsBagPosition(slot.position)
+                                     ? InventoryOperationType::kBagRemove
+                                     : InventoryOperationType::kRemove,
+                         .tab = tab,
+                         .position = slot.position,
+                         .item_id = base.item_id})) {
+        next_check = now_unix_millis;
+        return;
+      }
+      memorial_cube_equip_expired |=
+          tab == InventoryType::kEquip &&
+          character.ex().memorial_cube_equip_position == slot.position;
+      if (!std::ranges::contains(std::span(expired_ids).first(expired_id_count),
+                                 base.item_id)) {
+        expired_ids[expired_id_count++] = base.item_id;
+      }
+    });
+  }
+  next_general_item_expiry_check_ = next_check;
+  if (expired.empty()) {
+    return;
+  }
+  if (memorial_cube_equip_expired &&
+      character.GetItem(InventoryType::kHeld,
+                        game::inventory::kMemorialCubeItemPosition) !=
+          nullptr) {
+    user_.item_upgrade().ClearMemorialCube(true);
+  }
+  ApplyInventoryChange(expired, false);
+  user_.socket().SendPacket(net::packets::message::GeneralItemExpire(
+      std::span(expired_ids).first(expired_id_count)));
+  const bool look_changed = std::ranges::any_of(
+      expired.operations(),
+      [](const game::inventory::InventoryOperation& operation) {
+        return operation.tab == InventoryType::kEquip &&
+               game::inventory::IsVisibleEquipPosition(operation.position);
+      });
+  if (look_changed && user_.field() != nullptr) {
+    user_.look().BroadcastAvatarModified();
+  }
+  util::LogInfo("[Item] {} lost {} expired item slots", user_.character_id(),
+                expired.operations().size());
 }
 
 UserInventory::UserInventory(User& user) : user_(user) {}

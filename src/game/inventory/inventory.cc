@@ -19,6 +19,7 @@
 #include "game/item/item_slot.h"
 #include "game/job/job.h"
 #include "util/numeric.h"
+#include "util/time.h"
 #include "wz/item_info.h"
 
 namespace lonems::game::inventory {
@@ -158,9 +159,11 @@ int32_t GetItemCount(const character::CharacterData& character,
   if (!tab) {
     return 0;
   }
+  const int64_t now = util::NowUnixMillis();
   int32_t count = 0;
   character.inventory(*tab).ForEachItem([&](const InventoryItem& slot) {
-    if (item::Base(slot.item).item_id == item_id) {
+    if (item::Base(slot.item).item_id == item_id &&
+        !item::IsExpiredGeneralItem(slot.item, now)) {
       count += item::SlotNumber(slot.item);
     }
   });
@@ -188,10 +191,12 @@ int32_t GetSlotItemCount(const character::CharacterData& character,
     return 0;
   }
   const Inventory& inventory = character.inventory(*tab);
+  const int64_t now = util::NowUnixMillis();
   int32_t count = 0;
   const auto add = [&](const int16_t position) {
     const InventoryItem* slot = inventory.Find(position);
-    if (slot != nullptr && item::Base(slot->item).item_id == item_id) {
+    if (slot != nullptr && item::Base(slot->item).item_id == item_id &&
+        !item::IsExpiredGeneralItem(slot->item, now)) {
       count += item::SlotNumber(slot->item);
     }
   };

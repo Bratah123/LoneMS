@@ -6,6 +6,8 @@
 #include <cstdint>
 #include <string_view>
 
+#include "game/constants/character/story_quest_constants.h"
+
 namespace lonems::game::constants {
 
 // Every Zero starts here at its first level, the story is skipped
@@ -50,11 +52,6 @@ inline constexpr std::array<int32_t, 4> kZeroSkillBookRoots = {10100, 10110,
 inline constexpr std::string_view kZeroLockedSkillKey = "lock";
 inline constexpr std::string_view kZeroBeginnerSkillImage = "10000.img";
 
-// One inclusive range of Quest.wz ids
-struct QuestIdRange {
-  uint16_t first = 0;
-  uint16_t last = 0;
-};
 // Quest.wz area 68 story, weapon and tag quests, completed at creation
 inline constexpr auto kZeroStoryQuests = std::to_array<QuestIdRange>({
     {.first = 40000, .last = 40004}, {.first = 40050, .last = 40063},

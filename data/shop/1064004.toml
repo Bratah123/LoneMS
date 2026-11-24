@@ -1,0 +1,9 @@
+# Havis, Keymaker, Colossal Root (field 105200000)
+npc = [1064004]
+
+[[tab]]
+name = "etc"
+items = [
+  # Gnarled Wooden Key
+  { item = 4033611, price = 100000, item_period = 1440 },
+]
