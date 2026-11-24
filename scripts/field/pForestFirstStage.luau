@@ -1,0 +1,2 @@
+--!strict
+-- Map.wz fieldScript of 930000100: nothing to do in v162

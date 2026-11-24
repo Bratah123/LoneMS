@@ -789,42 +789,6 @@ entries = [
 ]
 
 [[mob]]
-id = 9300172  # Poisoned Lord Tree, level 43
-entries = [
-  { item = 2870413, min = 1, max = 1, prob = 1000 },  # Poisoned Lord Tree Familiar
-]
-
-[[mob]]
-id = 9300173  # Poisoned Stone Bug, level 43
-entries = [
-  { item = 2870414, min = 1, max = 1, prob = 1000 },  # Poisoned Stone Bug Familiar
-]
-
-[[mob]]
-id = 9300175  # Poisoned Spright, level 43
-entries = [
-  { item = 2870415, min = 1, max = 1, prob = 1000 },  # Poisoned Spright Familiar
-]
-
-[[mob]]
-id = 9300176  # Poison Golem, level 43
-entries = [
-  { item = 2870416, min = 1, max = 1, prob = 1000 },  # Poison Golem Familiar
-]
-
-[[mob]]
-id = 9300180  # Poison Golem, level 45
-entries = [
-  { item = 2870417, min = 1, max = 1, prob = 5000 },  # Poison Golem Familiar
-]
-
-[[mob]]
-id = 9300181  # Charged Poison Golem, level 46
-entries = [
-  { item = 2870418, min = 1, max = 1, prob = 5000 },  # Charged Poison Golem Familiar
-]
-
-[[mob]]
 id = 9300270  # Mingu, level 80
 entries = [
   { item = 2870420, min = 1, max = 1, prob = 1000 },  # Mingu Familiar

@@ -94,6 +94,8 @@ struct PartyQuestStage {
   int32_t exp_percent = 0;
   // Its clock's expiry finishes the run
   bool reward = false;
+  // Last stage: the party stays after the clear and leaves by itself
+  bool stay_after_clear = false;
   std::vector<StageReveal> reveals;
   // Named Map.wz objs set to state 1 by the clear, LP 395
   std::vector<std::string> gate_objs;
@@ -416,6 +418,8 @@ class PartyQuestRun {
             FieldClock::time_point now);
   // Ends after the grace, with no fail effects
   void Finish(FieldInstance& instance, FieldClock::time_point now);
+  // Records the clear and keeps the run open until the run clock ends
+  void StayAfterClear(FieldInstance& instance, FieldClock::time_point now);
   // !pq start: everyone inside goes where the earlier stage's exit leads
   void JumpToStage(FieldInstance& instance, int32_t stage,
                    FieldClock::time_point now);

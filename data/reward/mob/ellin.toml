@@ -115,29 +115,3 @@ entries = [
   { item = 2385074, min = 1, max = 1, prob = 10000 },  # Primitive Boar Card
   { item = 2387110, min = 1, max = 1, prob = 10000 },  # Card 2387110
 ]
-
-[[mob]]
-id = 9300182  # Super-Charged Poison Golem, level 48
-entries = [
-  { item = 4001164, min = 1, max = 1, prob = 400000 },  # Golem's Marble
-  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion
-  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
-  { item = 2043001, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Sword for ATT 60%
-  { item = 2043101, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Axe for ATT 60%
-  { item = 2043201, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed BW for ATT 60%
-  { item = 2043301, min = 1, max = 1, prob = 3000 },  # Scroll for Dagger for ATT 60%
-  { item = 2043701, min = 1, max = 1, prob = 3000 },  # Scroll for Wand for Magic Attack 60%
-  { item = 2043801, min = 1, max = 1, prob = 3000 },  # Scroll for Staff for Magic Attack 60%
-  { item = 2044001, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed Sword for ATT 60%
-  { item = 2044101, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed Axe for ATT 60%
-  { item = 2044201, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed BW for ATT 60%
-  { item = 2044301, min = 1, max = 1, prob = 3000 },  # Scroll for Spear for ATT 60%
-  { item = 2044401, min = 1, max = 1, prob = 3000 },  # Scroll for Pole Arm for ATT 60%
-  { item = 2044501, min = 1, max = 1, prob = 3000 },  # Scroll for Bow for ATT 60%
-  { item = 2044601, min = 1, max = 1, prob = 3000 },  # Scroll for Crossbow for ATT 60%
-  { item = 2044701, min = 1, max = 1, prob = 3000 },  # Scroll for Claw for ATT 60%
-  { item = 2049000, min = 1, max = 1, prob = 3000 },  # Clean Slate Scroll 1%
-  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
-  { item = 2870419, min = 1, max = 1, prob = 5000 },  # Super-Charged Poison Golem Familiar
-  { item = 2388039, min = 1, max = 1, prob = 10000 },  # Poison Golme Card
-]

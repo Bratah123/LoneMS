@@ -97,11 +97,13 @@ void EventScriptOwner::OnItemDrop(game::field::FieldInstance& instance,
 }
 
 void EventScriptOwner::OnPickUp(game::field::FieldInstance& instance,
-                                user::User& user, const int32_t item_id) {
+                                user::User& user, const int32_t item_id,
+                                const bool from_mob) {
   if (!script_.has_pick_up_hook) {
     return;
   }
-  const std::array<EventValue, 1> args{int64_t{item_id}};
+  const std::array<EventValue, 2> args{int64_t{item_id},
+                                       int64_t{from_mob ? 1 : 0}};
   Call(instance, kEventPickUpHook, &user, args);
 }
 

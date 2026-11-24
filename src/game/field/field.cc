@@ -5583,6 +5583,7 @@ std::optional<int32_t> Field::CollectDrop(
   using net::packets::message::DropPickUpMessageType;
   const ObjectId id = drop.id;
   const bool by_user = !pet_slot.has_value();
+  const bool from_mob = drop.from_mob;
   const auto remove = [&] {
     drop_pool_.Remove(id,
                       by_user ? DropLeaveType::kPickedUpByUser
@@ -5648,7 +5649,7 @@ std::optional<int32_t> Field::CollectDrop(
     remove();
     user.inventory().PickUpScriptItem(item_id, by_user);
     if (instance_ != nullptr && instance_->owner() != nullptr) {
-      instance_->owner()->OnPickUp(*instance_, user, item_id);
+      instance_->owner()->OnPickUp(*instance_, user, item_id, from_mob);
     }
     return item_id;
   }
@@ -5712,7 +5713,7 @@ std::optional<int32_t> Field::CollectDrop(
     SharePartyQuestDrop(user, item, std::span(viewers).first(viewer_count));
   }
   if (instance_ != nullptr && instance_->owner() != nullptr) {
-    instance_->owner()->OnPickUp(*instance_, user, item_id);
+    instance_->owner()->OnPickUp(*instance_, user, item_id, from_mob);
   }
   return std::nullopt;
 }

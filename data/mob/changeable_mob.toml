@@ -455,3 +455,43 @@ attack = 100
 templates = [9300454]
 kind = "boss"
 hp = 790
+
+# Forest of Poison Haze (930000000-930000800, Lv. 70+): level 70-99 runs take
+# the level 100 row, scaled back three 10-level steps to level 70. The three
+# Poison Golem phases split one boss's HP across three bodies
+[[typed]]
+templates = [9300172, 9300173, 9300175]
+kind = "normal"
+hp = 55
+exp = 64
+attack = 60
+
+[[typed]]
+templates = [9300180, 9300181, 9300182]
+kind = "boss"
+hp = 25
+exp = 25
+attack = 63
+
+# Kenta in Danger (923040300): Kenta 9300460 is the mob the waves hit while
+# the party defends him. Mobs hit him once per 1.5 s at most, so 20% of the
+# normal row lasts about 75 s of non-stop contact: a party that ignores the
+# waves loses him inside the 3 minutes. He gives no EXP
+[[typed]]
+templates = [9300460]
+kind = "normal"
+hp = 20
+exp = 0
+
+# Kenta in Danger (923040400): both Pianus are boss 1 with no
+# changeableMob_Type. 386% and 309% of the level 140 boss row are their
+# Mob.wz 30,000,000 and 24,000,000 HP
+[[typed]]
+templates = [9300461]
+kind = "boss"
+hp = 386
+
+[[typed]]
+templates = [9300468]
+kind = "boss"
+hp = 309

@@ -104,7 +104,7 @@ escape.stageNotice = {
 escape.foundLine = "You've found the door that leads to the Aerial Prison!"
 escape.ambushLine = "The guards heard you!"
 escape.prisonFreeLine = "Every prison door is open. The guards have fled!"
-escape.aniDownLine = "Prison Guard Ani is defeated! The prisoners are free."
+escape.aniDownLine = "Prison Guard Ani is defeated! Talk to the Captured Explorer to leave."
 
 function escape.isEntryField(fieldId: number): boolean
 	return fieldId == escape.field.guestHouse or fieldId == escape.field.guestHouseAdvanced
@@ -124,7 +124,12 @@ end
 
 -- Leaves the run (or any Escape field) for Hidden Tower Entrance after a yes
 function escape.askLeave(speaker: Npc, user: User)
-	if speaker:askYesNo("Do you want to leave? Your party may continue without you.") then
+	local run = user.partyQuest
+	local text = "Do you want to leave? Your party may continue without you."
+	if run ~= nil and run.state.aniDown == true then
+		text = "The prisoners are free thanks to you! Shall we leave the Dark Tower?"
+	end
+	if speaker:askYesNo(text) then
 		user:warp(escape.field.exit)
 	end
 end

@@ -1,0 +1,2 @@
+--!strict
+-- Map.wz onFirstUserEnter of the Forest of Poison Haze stages: the notice is sent per member from onEnter

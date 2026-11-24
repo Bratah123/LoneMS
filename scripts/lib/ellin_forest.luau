@@ -30,9 +30,9 @@ local quests = {
 	{ id = 31229, startNpc = 2131001, endNpc = 2131001, text = "Ephenia has joined forces with the Black Mage. Defeat her beyond #m300030300# and return to me. Victoria Island depends on you." },
 }
 
-function ellin.npcTalk(npc: Npc, user: User): boolean
-	local choices = {}
-	local available = {}
+local function availableQuests(npc: Npc, user: User): ({ typeof(quests[1]) }, { string })
+	local choices: { string } = {}
+	local available: { typeof(quests[1]) } = {}
 	for _, row in quests do
 		local quest = user:quest(row.id)
 		local ending = row.endNpc == npc.id or (row.endNpc == 0 and row.startNpc == npc.id)
@@ -44,6 +44,16 @@ function ellin.npcTalk(npc: Npc, user: User): boolean
 			table.insert(choices, "[Start] " .. quest.name)
 		end
 	end
+	return available, choices
+end
+
+function ellin.hasTalk(npc: Npc, user: User): boolean
+	local available = availableQuests(npc, user)
+	return #available > 0
+end
+
+function ellin.npcTalk(npc: Npc, user: User): boolean
+	local available, choices = availableQuests(npc, user)
 	if #available == 0 then return false end
 	local selected = npc:askMenu("What would you like to discuss about Ellin Forest?", choices)
 	local row = available[selected + 1]

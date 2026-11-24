@@ -40,7 +40,7 @@ class EventScriptOwner final : public game::field::FieldInstanceOwner {
   void OnItemDrop(game::field::FieldInstance& instance, user::User& user,
                   int32_t reactor_template_id, int32_t item_id) override;
   void OnPickUp(game::field::FieldInstance& instance, user::User& user,
-                int32_t item_id) override;
+                int32_t item_id, bool from_mob) override;
   void OnTimer(game::field::FieldInstance& instance,
                std::string_view name) override;
   void OnEnd(game::field::FieldInstance& instance,

@@ -301,6 +301,7 @@ std::optional<std::string> ReadStage(lua_State* thread, const int stage,
   out.exp_percent = static_cast<int32_t>(
       PartyQuestInt(thread, stage, "expPercent").value_or(0));
   out.reward = PartyQuestBool(thread, stage, "reward", false);
+  out.stay_after_clear = PartyQuestBool(thread, stage, "stayAfterClear", false);
   out.practice = PartyQuestBool(thread, stage, "practice", false);
   for (const auto& [key, path] : {std::pair{"clearScreen", &out.clear_screen},
                                   std::pair{"clearSound", &out.clear_sound}}) {

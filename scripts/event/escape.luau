@@ -235,7 +235,7 @@ return {
 			clear = { kind = "reactor", template = 9218000, state = 1, count = 4 },
 			exit = { portal = "next00", to = 921160700 },
 		},
-		{ field = 921160700, clear = { kind = "script" } },
+		{ field = 921160700, clear = { kind = "script" }, stayAfterClear = true },
 	},
 	onStart = function(instance: Instance)
 		local state = stateOf(instance)

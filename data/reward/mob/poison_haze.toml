@@ -1,0 +1,73 @@
+# Mob drops: the Forest of Poison Haze party quest (930000000-930000800). These
+# templates live only in that party quest. prob is in millionths (1000000 always
+# drops). No v162 rate exists for 4001161: 60% from the two respawning bugs
+# supplies the four spine clicks in about a minute. Mobs without a meso entry
+# use the meso rule
+
+# Stage 2, 930000100 "Mouth of the Forest"
+[[mob]]
+id = 9300172  # Poisoned Lord Tree, level 43
+entries = [
+  { item = 2870413, min = 1, max = 1, prob = 1000 },  # Poisoned Lord Tree Familiar
+]
+
+# Stage 3, 930000200 "Deteriorated Forest"
+[[mob]]
+id = 9300173  # Poisoned Stone Bug, level 43
+entries = [
+  { item = 4001161, min = 1, max = 1, prob = 600000 },  # Concentrated Poison
+  { item = 2870414, min = 1, max = 1, prob = 1000 },  # Poisoned Stone Bug Familiar
+]
+
+# Stage 5, 930000400 "Poisoned Forest"
+[[mob]]
+id = 9300175  # Poisoned Spright, level 43
+entries = [
+  { item = 2870415, min = 1, max = 1, prob = 1000 },  # Poisoned Spright Familiar
+]
+
+# Unused PQ template, kept with the rest of the set
+[[mob]]
+id = 9300176  # Poison Golem, level 43
+entries = [
+  { item = 2870416, min = 1, max = 1, prob = 1000 },  # Poison Golem Familiar
+]
+
+# Stage 7, 930000600 "Forest of Poison": three-phase Poison Golem
+[[mob]]
+id = 9300180  # Poison Golem, level 45
+entries = [
+  { item = 2870417, min = 1, max = 1, prob = 5000 },  # Poison Golem Familiar
+]
+
+[[mob]]
+id = 9300181  # Charged Poison Golem, level 46
+entries = [
+  { item = 2870418, min = 1, max = 1, prob = 5000 },  # Charged Poison Golem Familiar
+]
+
+[[mob]]
+id = 9300182  # Super-Charged Poison Golem, level 48
+entries = [
+  { item = 4001164, min = 1, max = 1, prob = 400000 },  # Golem's Marble
+  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+  { item = 2043001, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Sword for ATT 60%
+  { item = 2043101, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Axe for ATT 60%
+  { item = 2043201, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed BW for ATT 60%
+  { item = 2043301, min = 1, max = 1, prob = 3000 },  # Scroll for Dagger for ATT 60%
+  { item = 2043701, min = 1, max = 1, prob = 3000 },  # Scroll for Wand for Magic Attack 60%
+  { item = 2043801, min = 1, max = 1, prob = 3000 },  # Scroll for Staff for Magic Attack 60%
+  { item = 2044001, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed Sword for ATT 60%
+  { item = 2044101, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed Axe for ATT 60%
+  { item = 2044201, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed BW for ATT 60%
+  { item = 2044301, min = 1, max = 1, prob = 3000 },  # Scroll for Spear for ATT 60%
+  { item = 2044401, min = 1, max = 1, prob = 3000 },  # Scroll for Pole Arm for ATT 60%
+  { item = 2044501, min = 1, max = 1, prob = 3000 },  # Scroll for Bow for ATT 60%
+  { item = 2044601, min = 1, max = 1, prob = 3000 },  # Scroll for Crossbow for ATT 60%
+  { item = 2044701, min = 1, max = 1, prob = 3000 },  # Scroll for Claw for ATT 60%
+  { item = 2049000, min = 1, max = 1, prob = 3000 },  # Clean Slate Scroll 1%
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870419, min = 1, max = 1, prob = 5000 },  # Super-Charged Poison Golem Familiar
+  { item = 2388039, min = 1, max = 1, prob = 10000 },  # Poison Golme Card
+]

@@ -1,0 +1,11 @@
+# Forked Road: Dangerous Sea <Exit Map>, the Kenta in Danger party quest's
+# exit: Dolphin exchanges Pianus Scales where they land and takes parties
+# back in. v162 Map.wz places nobody here, but QuestInfo 1214 and the text of
+# 4001535 send players to Dolphin at this map; the spot is on the floor
+# (y 640) between st00 and the sp portals
+[[npc]]
+id = 9020003
+x = -680
+y = 640
+rx0 = -730
+rx1 = -630

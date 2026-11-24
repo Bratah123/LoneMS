@@ -1,0 +1,76 @@
+# Mob drops: the Kenta in Danger party quest (923040100-923040400). These
+# templates live only in that party quest. prob is in millionths (1000000
+# always drops). No v162 rate exists for the Air Bubbles of Dangerous Sea 2:
+# the server picked 50%, about forty Shark kills for the twenty Kenta needs.
+# Each Pianus always drops one Pianus Scale, which the event shares with
+# every party member in the cave on pickup (sharedPickups). The potions use
+# the category default (potion 10000)
+
+# Dangerous Sea 1 (923040100) and the Dangerous Cave 1 waves (923040300)
+[[mob]]
+id = 9300444  # Squid, level 100
+entries = [
+  { item = 2000005, min = 1, max = 1, prob = 10000 },  # Power Elixir
+  { item = 2000004, min = 1, max = 1, prob = 10000 },  # Elixir
+]
+
+[[mob]]
+id = 9300445  # Risell Squid, level 103
+entries = [
+  { item = 2000005, min = 1, max = 1, prob = 10000 },  # Power Elixir
+  { item = 2000004, min = 1, max = 1, prob = 10000 },  # Elixir
+]
+
+# Dangerous Sea 2 (923040200)
+[[mob]]
+id = 9300446  # Shark, level 105
+entries = [
+  { item = 2022040, min = 1, max = 1, prob = 500000 },  # Air Bubble
+  { item = 2000005, min = 1, max = 1, prob = 10000 },  # Power Elixir
+  { item = 2000004, min = 1, max = 1, prob = 10000 },  # Elixir
+]
+
+[[mob]]
+id = 9300447  # Cold Shark, level 107
+entries = [
+  { item = 2022040, min = 1, max = 1, prob = 500000 },  # Air Bubble
+  { item = 2000005, min = 1, max = 1, prob = 10000 },  # Power Elixir
+  { item = 2000004, min = 1, max = 1, prob = 10000 },  # Elixir
+]
+
+# Dangerous Cave 1 (923040300)
+[[mob]]
+id = 9300443  # Bone Fish, level 98
+entries = [
+  { item = 2000005, min = 1, max = 1, prob = 10000 },  # Power Elixir
+  { item = 2000004, min = 1, max = 1, prob = 10000 },  # Elixir
+]
+
+[[mob]]
+id = 9300462  # Shark, level 105
+entries = [
+  { item = 2000005, min = 1, max = 1, prob = 10000 },  # Power Elixir
+  { item = 2000004, min = 1, max = 1, prob = 10000 },  # Elixir
+]
+
+[[mob]]
+id = 9300463  # Cold Shark, level 107
+entries = [
+  { item = 2000005, min = 1, max = 1, prob = 10000 },  # Power Elixir
+  { item = 2000004, min = 1, max = 1, prob = 10000 },  # Elixir
+]
+
+# Dangerous Cave 2 (923040400)
+[[mob]]
+id = 9300461  # Pianus (link 8510000), level 120
+entries = [
+  { item = 4001535, min = 1, max = 1, prob = 1000000 },  # Pianus Scale
+  { item = 2000005, min = 1, max = 1, prob = 10000 },  # Power Elixir
+]
+
+[[mob]]
+id = 9300468  # Pianus (link 8520000), level 110
+entries = [
+  { item = 4001535, min = 1, max = 1, prob = 1000000 },  # Pianus Scale
+  { item = 2000005, min = 1, max = 1, prob = 10000 },  # Power Elixir
+]

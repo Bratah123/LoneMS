@@ -67,6 +67,24 @@ bool InReach(const user::User& user, const Reactor& reactor) {
          std::abs(position.y - reactor.y) <= kReactorReachY;
 }
 
+// Tall sprites place their clickable lt / rb rect offset from the origin
+bool InClickReach(const user::User& user, const Reactor& reactor,
+                  const wz::ReactorEvent& event) {
+  if (event.lt.x == 0 && event.lt.y == 0 && event.rb.x == 0 &&
+      event.rb.y == 0) {
+    return InReach(user, reactor);
+  }
+  const user::FieldPosition& position = user.position();
+  const int32_t left = reactor.x + std::min(event.lt.x, event.rb.x);
+  const int32_t right = reactor.x + std::max(event.lt.x, event.rb.x);
+  const int32_t top = reactor.y + std::min(event.lt.y, event.rb.y);
+  const int32_t bottom = reactor.y + std::max(event.lt.y, event.rb.y);
+  const int32_t closest_x = std::clamp<int32_t>(position.x, left, right);
+  const int32_t closest_y = std::clamp<int32_t>(position.y, top, bottom);
+  return std::abs(position.x - closest_x) <= kReactorReachX &&
+         std::abs(position.y - closest_y) <= kReactorReachY;
+}
+
 // Every (item id, count) pair the click event needs is held
 bool HasClickItems(const user::User& user, const wz::ReactorEvent& event) {
   const std::span<const int32_t> args = event.args;
@@ -459,10 +477,6 @@ std::expected<ReactorClickPermit, ReactorClickRefusal> ReactorPool::CheckClick(
   }
   reactor->last_clicker = user.character_id();
   reactor->last_click = now;
-  if (!InReach(user, *reactor)) {
-    LogRefused(user, object_id, "out of reach");
-    return std::unexpected(ReactorClickRefusal::kOutOfReach);
-  }
   const wz::ReactorState* state = FindState(*reactor);
   if (state == nullptr) {
     return std::unexpected(ReactorClickRefusal::kNoClickEvent);
@@ -471,6 +485,10 @@ std::expected<ReactorClickPermit, ReactorClickRefusal> ReactorPool::CheckClick(
     const wz::ReactorEvent& event = state->events[index];
     if (event.type != kClickEventType) {
       continue;
+    }
+    if (!InClickReach(user, *reactor, event)) {
+      LogRefused(user, object_id, "out of reach");
+      return std::unexpected(ReactorClickRefusal::kOutOfReach);
     }
     if (!InReactorClickArea(user, *reactor, event)) {
       LogRefused(user, object_id, "outside its click area");

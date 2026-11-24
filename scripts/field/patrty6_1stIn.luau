@@ -1,0 +1,2 @@
+--!strict
+-- Map.wz onUserEnter of 930000000 (Map.wz typo kept): nothing to do in v162

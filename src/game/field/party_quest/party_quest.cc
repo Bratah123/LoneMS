@@ -371,6 +371,13 @@ std::optional<std::string> CompletePartyQuestDefinition(
     if (std::optional<std::string> error = CheckStage(definition, stage)) {
       return error;
     }
+    if (stage.stay_after_clear &&
+        (index + 1 != definition.stages.size() || stage.reward)) {
+      return std::format(
+          "stage field {} stays after its clear but is not the last stage "
+          "or is a reward stage",
+          stage.field_id);
+    }
     closed += stage.exits.size();
   }
   if (closed > constants::kMaxPartyQuestClosedPortals) {
@@ -1001,6 +1008,9 @@ void PartyQuestRun::StartStage(FieldInstance& instance, const int32_t stage,
   ShowStageClock(instance, stage_end, now);
   if (definition.reward) {
     cleared_[static_cast<size_t>(stage)] = true;
+    for (const StageExit& exit : definition.exits) {
+      OpenPortal(definition.field_id, exit.portal);
+    }
     phase_ = PartyQuestPhase::kReward;
     MarkPlayCleared(now);
   }
@@ -1299,8 +1309,12 @@ void PartyQuestRun::ClearStage(FieldInstance& instance,
   const bool last = index + 1 == definition_->stages.size();
   const bool walks_out =
       std::ranges::contains(stage.exits, true, &StageExit::leaves);
-  if ((last || stage.reward) && !stage.time_limit && !walks_out &&
-      phase_ == PartyQuestPhase::kRunning) {
+  if (phase_ != PartyQuestPhase::kRunning) {
+    return;
+  }
+  if (last && stage.stay_after_clear) {
+    StayAfterClear(instance, now);
+  } else if ((last || stage.reward) && !stage.time_limit && !walks_out) {
     Finish(instance, now);
   }
 }
@@ -1373,6 +1387,18 @@ void PartyQuestRun::Finish(FieldInstance& instance,
     RecordClear(*user);
   }
   EndAfterGrace(instance, PartyQuestPhase::kFinishing, now);
+}
+
+void PartyQuestRun::StayAfterClear(FieldInstance& instance,
+                                   const FieldClock::time_point now) {
+  util::LogInfo(
+      "[Instance {}] {}: stage {} cleared, the party leaves by itself",
+      instance.id(), instance.name(), stage_ + 1);
+  phase_ = PartyQuestPhase::kReward;
+  MarkPlayCleared(now);
+  for (user::User* user : instance.users()) {
+    RecordClear(*user);
+  }
 }
 
 void PartyQuestRun::EndAfterGrace(FieldInstance& instance,
