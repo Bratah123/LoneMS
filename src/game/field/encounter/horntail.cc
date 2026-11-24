@@ -144,15 +144,15 @@ class HorntailEncounter final : public Encounter {
     WakeAt(context.now());
   }
 
-  void OnSignal(EncounterContext& context,
+  bool OnSignal(EncounterContext& context,
                 [[maybe_unused]] const ObjectId mob_id, const int32_t field_id,
                 const int32_t signal, const int64_t value) override {
     if (!ready_ || !running()) {
-      return;
+      return true;
     }
     if (signal == constants::kHorntailSummonSignal) {
       SummonDragon(context, field_id);
-      return;
+      return true;
     }
     const std::optional<uint32_t> character_id =
         SignalingUser(context, field_id, value);
@@ -161,20 +161,21 @@ class HorntailEncounter final : public Encounter {
           "[Instance {}] horntail: signal {} in field {} names {}, who is no "
           "living user there, ignored",
           context.instance_id(), signal, field_id, value);
-      return;
+      return true;
     }
     switch (signal) {
       case constants::kHorntailSummonHeadSignal:
         SummonHead(context, field_id);
-        return;
+        return true;
       case constants::kHorntailNextRoomSignal:
         LeaveTrialRoom(context, field_id, *character_id);
-        return;
+        return true;
       default:
         util::LogDebug("[Instance {}] horntail: unknown signal {}, ignored",
                        context.instance_id(), signal);
-        return;
+        return true;
     }
+    return true;
   }
 
   void OnMobSpawn(EncounterContext& context, const mob::Mob& mob,

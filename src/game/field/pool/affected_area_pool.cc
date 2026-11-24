@@ -189,7 +189,7 @@ const AffectedArea* AffectedAreaPool::CreateMobSkillArea(
     const uint32_t mob_id, const int32_t skill_id, const int32_t level,
     const wz::MobSkillLevelData& data, const FieldPoint mob_position,
     const bool facing_left, const AffectedAreaClock::time_point now,
-    const UserPool& users) {
+    const UserPool& users, const uint16_t start_delay) {
   if (mob_area_count_ >= kMaxMobAffectedAreas) {
     util::LogWarn(
         "[AffectedArea] mob {} skill {} level {} refused: {} mob areas on the "
@@ -218,8 +218,10 @@ const AffectedArea* AffectedAreaPool::CreateMobSkillArea(
   area.y = static_cast<int16_t>(mob_position.y);
   area.flip = !facing_left;
   area.elem_attr = GetAffectedAreaElement(data.elem_attr);
+  area.start_delay = start_delay;
   area.created = now;
-  area.expires = now + std::chrono::seconds(data.time);
+  area.expires = now + kAffectedAreaDelayStep * start_delay +
+                 std::chrono::seconds(data.time);
   return Create(area, users);
 }
 
@@ -466,8 +468,10 @@ void AffectedAreaPool::SendEnterField(const user::User& user) const {
     if (area.force != 0) {
       continue;
     }
+    AffectedArea started = area;
+    started.start_delay = 0;
     user.socket().SendPacket(
-        net::packets::affected_area::AffectedAreaCreated(area));
+        net::packets::affected_area::AffectedAreaCreated(started));
   }
 }
 

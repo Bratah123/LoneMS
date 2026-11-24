@@ -28,14 +28,12 @@
 #include "util/log.h"
 #include "util/numeric.h"
 #include "wz/mob_info.h"
+#include "wz/skill_info.h"
 #include "wz/wz_package.h"
 
 namespace lonems::game::mob {
 
 namespace {
-
-// CMob::Init 0xAE3090 reads one more u8 after the move action for these
-constexpr std::array kExtraMoveActionTemplates = {8910000, 8910100, 9990033};
 
 // CMob::Init move action is (action << 1) | facing. Stand is action 2
 constexpr uint8_t kMobStandAction = 2;
@@ -615,11 +613,21 @@ const MobTemporaryStatEntry* Mob::GetTemporaryStat(
   return util::FindPtr(temporary_stats_, stat, &MobTemporaryStatEntry::stat);
 }
 
+bool Mob::RefusesTemporaryStat(const MobTemporaryStatEntry& entry) const {
+  return entry.stat == MobStatFlag::kStun && IsBanbanBossMob(template_id()) &&
+         wz::SkillInfo::Get().GetSkill(entry.reason) != nullptr;
+}
+
 MobStatFlags Mob::SetTemporaryStat(
     const std::span<const MobTemporaryStatEntry> entries) {
   MobStatFlags changed;
   bool refresh_only = true;
   for (const MobTemporaryStatEntry& entry : entries) {
+    if (RefusesTemporaryStat(entry)) {
+      util::LogDebug("[Mob] {} ({}) refused player skill {} Stun",
+                     object_id_, template_id(), entry.reason);
+      continue;
+    }
     if (!IsSupportedMobTemporaryStat(entry.stat)) {
       util::LogWarn("[Mob] the server does not write stat {}'s trailer",
                     static_cast<int>(std::to_underlying(entry.stat)));
@@ -908,6 +916,10 @@ bool IsMinionTemplate(const int32_t template_id) {
   return category == kFirstMinionCategory || category == kLastMinionCategory;
 }
 
+bool IsBanbanBossMob(const int32_t template_id) {
+  return std::ranges::contains(constants::kBanbanBossMobTemplates, template_id);
+}
+
 const wz::MobDamageModification* FindDamageModification(
     const wz::MobTemplate& mob_template, const int32_t job) {
   return FindDamageModification(mob_template.damage_modifications(), job);
@@ -967,8 +979,8 @@ void Mob::EncodeInitData(net::OutPacket& packet,
     action = static_cast<uint8_t>((idle << 1) | action);
   }
   packet.Encode1(action);
-  if (std::ranges::contains(kExtraMoveActionTemplates, template_id())) {
-    packet.Encode1(unknown_extra_move_action_);
+  if (IsBanbanBossMob(template_id())) {
+    packet.Encode1(banban_casting_ ? 1 : 0);
   }
   packet.Encode2(static_cast<uint16_t>(foothold_));
   packet.Encode2(static_cast<uint16_t>(home_foothold_));

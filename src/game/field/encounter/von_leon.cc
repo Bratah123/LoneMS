@@ -142,18 +142,19 @@ class VonLeonEncounter final : public Encounter {
         start_npc_);
   }
 
-  void OnSignal(EncounterContext& context,
+  bool OnSignal(EncounterContext& context,
                 [[maybe_unused]] const ObjectId mob_id, const int32_t field_id,
                 const int32_t signal, const int64_t value) override {
     if (!ready_) {
-      return;
+      return true;
     }
     if (signal != constants::kVonLeonSummonSignal) {
       util::LogDebug("[Instance {}] von_leon: unknown signal {}, ignored",
                      context.instance_id(), signal);
-      return;
+      return true;
     }
     OnSummonSignal(context, field_id, value);
+    return true;
   }
 
   void OnMobSpawn(EncounterContext& context, const mob::Mob& mob,

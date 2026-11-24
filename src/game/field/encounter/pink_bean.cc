@@ -93,24 +93,25 @@ class PinkBeanEncounter final : public Encounter {
     }
   }
 
-  void OnSignal(EncounterContext& context,
+  bool OnSignal(EncounterContext& context,
                 [[maybe_unused]] const ObjectId mob_id, const int32_t field_id,
                 const int32_t signal, const int64_t value) override {
     if (!ready_ || !running()) {
-      return;
+      return true;
     }
     switch (signal) {
       case constants::kPinkBeanSummonSignal:
         OnSummonSignal(context, field_id, value);
-        return;
+        return true;
       case constants::kPinkBeanBackSignal:
         OnBackSignal(context, field_id, value);
-        return;
+        return true;
       default:
         util::LogDebug("[Instance {}] pink_bean: unknown signal {}, ignored",
                        context.instance_id(), signal);
-        return;
+        return true;
     }
+    return true;
   }
 
   void OnMobSpawn(EncounterContext& context, const mob::Mob& mob,

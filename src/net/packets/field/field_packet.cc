@@ -183,6 +183,28 @@ OutPacket Clock(const int32_t seconds) {
 
 OutPacket DestroyClock() { return OutPacket(opcode::Server::kDestroyClock); }
 
+OutPacket ClockWithArrow(const bool slow, const int32_t seconds) {
+  OutPacket packet(opcode::Server::kClock);
+  packet.Encode1(std::to_underlying(ClockType::kArrowCountdown));
+  packet.Encode1(slow ? 1 : 0);
+  packet.Encode4(static_cast<uint32_t>(seconds));
+  return packet;
+}
+
+OutPacket TimerGauge(const int32_t total_ms, const int32_t remaining_ms) {
+  OutPacket packet(opcode::Server::kClock);
+  packet.Encode1(std::to_underlying(ClockType::kTimerGauge));
+  packet.Encode4(static_cast<uint32_t>(total_ms));
+  packet.Encode4(static_cast<uint32_t>(remaining_ms));
+  return packet;
+}
+
+OutPacket DestroyTimerGauge() {
+  constexpr int32_t kTimerGaugeCloseTotal = -1;
+  constexpr int32_t kTimerGaugeClosedRemainingMs = 0;
+  return TimerGauge(kTimerGaugeCloseTotal, kTimerGaugeClosedRemainingMs);
+}
+
 OutPacket GiantBossClock(const int32_t total_ms, const int32_t remaining_ms) {
   OutPacket packet(opcode::Server::kClock);
   packet.Encode1(std::to_underlying(ClockType::kGiantBoss));

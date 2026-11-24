@@ -67,6 +67,10 @@ inline constexpr std::string_view kVonLeonClearText =
 
 inline constexpr int32_t kVellumSummonSignal = 1;
 
+inline constexpr int32_t kVonBonSummonSignal = 1;
+inline constexpr int32_t kVonBonEnterRealmSignal = 2;
+inline constexpr int64_t kEncounterSignalDetailUnit = int64_t{1} << 32;
+
 inline constexpr int32_t kArkariumSummonSignal = 1;
 inline constexpr int32_t kArkariumPrisonEnterSignal = 2;
 inline constexpr int32_t kArkariumPrisonExitSignal = 3;

@@ -136,6 +136,12 @@ OutPacket MobOnekillDamage(const uint32_t object_id) {
   return packet;
 }
 
+OutPacket MobBreakDownTimeZoneTimeOut(const uint32_t object_id) {
+  OutPacket packet(opcode::Server::kBreakDownTimeZoneTimeOut);
+  packet.Encode4(object_id);
+  return packet;
+}
+
 OutPacket MobLtrbDamageSkill(const uint32_t object_id, const int32_t skill,
                              const int32_t level) {
   OutPacket packet(opcode::Server::kMobLtrbDamageSkill);

@@ -78,6 +78,7 @@ inline constexpr int32_t kForcedBossMobId = 8610009;
 [[nodiscard]] bool IsBossTemplate(const wz::MobTemplate& mob_template);
 // CMobTemplate::IsMinion 0xA93250
 [[nodiscard]] bool IsMinionTemplate(int32_t template_id);
+[[nodiscard]] bool IsBanbanBossMob(int32_t template_id);
 // DamageModificationList::FindRuleForJob 0x580B70: first rule for the job
 [[nodiscard]] const wz::MobDamageModification* FindDamageModification(
     const wz::MobTemplate& mob_template, int32_t job);
@@ -360,6 +361,8 @@ class Mob {
   void set_enter_appear_type(const MobAppearType type) {
     enter_appear_type_ = type;
   }
+  [[nodiscard]] bool banban_casting() const { return banban_casting_; }
+  void set_banban_casting(const bool casting) { banban_casting_ = casting; }
   [[nodiscard]] bool IsBlackMob() const {
     return enter_appear_type_ == MobAppearType::kBlackMob;
   }
@@ -403,7 +406,8 @@ class Mob {
   }
   [[nodiscard]] const MobTemporaryStatEntry* GetTemporaryStat(
       MobStatFlag stat) const;
-  // Replaces each entry's stat. Unsupported stats and a full list are skipped
+  [[nodiscard]] bool RefusesTemporaryStat(
+      const MobTemporaryStatEntry& entry) const;
   MobStatFlags SetTemporaryStat(std::span<const MobTemporaryStatEntry> entries);
   MobStatFlags ResetExpiredTemporaryStats(MobStatClock::time_point now);
   MobStatFlags ClearAddBuffStat();
@@ -663,7 +667,7 @@ class Mob {
   int32_t maple_point_reward_ = 0;
   bool sealed_instead_of_dead_ = false;
   bool has_forced_stat_ = false;
-  uint8_t unknown_extra_move_action_ = 0;
+  bool banban_casting_ = false;
   int32_t appear_option_ = 0;
   MobAppearType enter_appear_type_ = MobAppearType::kNormal;
   bool has_life_release_owner_ = false;

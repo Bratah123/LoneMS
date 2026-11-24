@@ -411,24 +411,6 @@ std::optional<std::string> CheckRemainLifeFields(
   return std::nullopt;
 }
 
-std::optional<std::string> CheckLivesDeathReturns(
-    const game::field::InstanceLivesConfig& lives) {
-  for (const int32_t field_id : lives.field_ids) {
-    const wz::FieldTemplate* field = wz::FieldInfo::Get().GetField(field_id);
-    if (field == nullptr) {
-      return std::format("lives field {} is not in Map.wz", field_id);
-    }
-    if (field->return_map() != field_id &&
-        std::ranges::contains(lives.field_ids, field->return_map())) {
-      return std::format(
-          "lives field {} returns the dead to lives field {}, where a member "
-          "out of lives may not go",
-          field_id, field->return_map());
-    }
-  }
-  return std::nullopt;
-}
-
 std::optional<std::string> ReadEventLivesDisplay(
     lua_State* thread, const int lives_table,
     game::field::InstanceLivesConfig& lives) {
@@ -598,9 +580,6 @@ std::optional<std::string> ReadEventLives(
   }
   if (!error) {
     error = ReadEventLivesRespawn(thread, lives_table, lives);
-  }
-  if (!error) {
-    error = CheckLivesDeathReturns(lives);
   }
   lua_pop(thread, 1);
   if (error) {
@@ -772,6 +751,37 @@ std::optional<std::string> ReadEventDeathReturns(
   return std::nullopt;
 }
 
+std::optional<std::string> ReadEventDrainFields(
+    lua_State* thread, const int table,
+    game::field::FieldInstanceConfig& config) {
+  lua_getfield(thread, table, "drainFields");
+  const int type = lua_type(thread, -1);
+  if (type == LUA_TNIL) {
+    lua_pop(thread, 1);
+    return std::nullopt;
+  }
+  const int count = type == LUA_TTABLE ? lua_objlen(thread, -1) : 0;
+  if (count <= 0 || std::cmp_greater(count, config.field_ids.size())) {
+    lua_pop(thread, 1);
+    return "drainFields must be a non-empty list of the event's fields";
+  }
+  config.drain_fields.reserve(static_cast<size_t>(count));
+  for (int index = 1; index <= count; ++index) {
+    lua_rawgeti(thread, -1, index);
+    const std::optional<int32_t> field_id =
+        EventDeathReturnFieldAt(thread, -1, config);
+    lua_pop(thread, 1);
+    if (!field_id || std::ranges::contains(config.drain_fields, *field_id)) {
+      lua_pop(thread, 1);
+      config.drain_fields.clear();
+      return "drainFields must list distinct field ids in the event's fields";
+    }
+    config.drain_fields.push_back(*field_id);
+  }
+  lua_pop(thread, 1);
+  return std::nullopt;
+}
+
 std::optional<std::string> ReadEventClearDisease(
     lua_State* thread, game::field::FieldInstanceConfig& config) {
   if (lua_type(thread, -1) != LUA_TNUMBER) {
@@ -880,6 +890,10 @@ std::optional<std::string> ReadEventConfig(
   lua_pop(thread, 1);
   if (std::optional<std::string> error =
           ReadEventDeathReturns(thread, table, config)) {
+    return error;
+  }
+  if (std::optional<std::string> error =
+          ReadEventDrainFields(thread, table, config)) {
     return error;
   }
   if (const std::optional<int32_t> portal =

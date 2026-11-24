@@ -13,6 +13,7 @@
 
 #include "game/constants/mob/mob_skill_constants.h"
 #include "game/field/field_config.h"
+#include "game/field/field_state.h"
 #include "game/field/object_slots.h"
 #include "game/field/pool/falling_catcher_pool.h"
 #include "game/mob/mob.h"
@@ -54,6 +55,12 @@ enum class EncounterPhase : uint8_t {
 inline constexpr ObjectId kScriptEncounterSignalSource = 0;
 
 struct UserPosition {
+  int16_t x = 0;
+  int16_t y = 0;
+};
+
+struct EncounterUserView {
+  uint32_t character_id = 0;
   int16_t x = 0;
   int16_t y = 0;
 };
@@ -143,6 +150,7 @@ struct EncounterWarp {
   uint8_t portal = 0;
   bool inside = true;
   bool living_only = false;
+  int32_t from_field_id = 0;
 };
 
 struct EncounterSetMobHp {
@@ -352,6 +360,59 @@ struct EncounterSetMobAttackBlock {
   uint32_t attack_mask = 0;
 };
 
+struct EncounterOpenTimerGauge {
+  int32_t field_id = 0;
+  int32_t total_ms = 0;
+};
+
+struct EncounterCloseTimerGauge {
+  int32_t field_id = 0;
+};
+
+struct EncounterAdjustTimeLimit {
+  int32_t delta_seconds = 0;
+  int32_t cap_seconds = 0;
+};
+
+inline constexpr size_t kMaxForcedDeathFields = 4;
+
+struct EncounterForceUserDeaths {
+  std::array<int32_t, kMaxForcedDeathFields> field_ids{};
+  size_t count = 0;
+  uint8_t effect = 0;
+};
+
+struct EncounterSetObjectState {
+  int32_t field_id = 0;
+  std::string_view name;
+  int32_t state = 0;
+};
+
+struct EncounterForgetObjectStates {
+  int32_t field_id = 0;
+};
+
+struct EncounterBreakDownTimeZone {
+  int32_t field_id = 0;
+  ObjectId mob_id = 0;
+};
+
+struct EncounterAreaView {
+  ObjectId id = 0;
+  uint32_t owner_id = 0;
+  int32_t skill_id = 0;
+  int32_t level = 0;
+  int32_t left = 0;
+  int32_t top = 0;
+  int32_t right = 0;
+  int32_t bottom = 0;
+  int16_t x = 0;
+  int16_t y = 0;
+  FieldClock::time_point created;
+  FieldClock::time_point starts;
+  FieldClock::time_point expires;
+};
+
 struct EncounterEnd {
   EncounterResult result = EncounterResult::kCleared;
 };
@@ -431,7 +492,10 @@ using EncounterActionBody = std::variant<
     EncounterDropItem, EncounterCancelUserDisease, EncounterSetReactorState,
     EncounterSetQuestRecord, EncounterBlowWeather, EncounterSmartMobNotice,
     EncounterForceMobAttack, EncounterForcedMobAction,
-    EncounterCreateFallingCatchers, EncounterSetMobAttackBlock>;
+    EncounterCreateFallingCatchers, EncounterSetMobAttackBlock,
+    EncounterOpenTimerGauge, EncounterCloseTimerGauge, EncounterAdjustTimeLimit,
+    EncounterForceUserDeaths, EncounterSetObjectState,
+    EncounterForgetObjectStates, EncounterBreakDownTimeZone>;
 
 struct EncounterLeftover {
   int32_t field_id = 0;
@@ -470,6 +534,8 @@ class EncounterContext {
   [[nodiscard]] bool IsLivingUserIn(int32_t field_id,
                                     uint32_t character_id) const;
   [[nodiscard]] size_t CountLivingUsers(int32_t field_id) const;
+  [[nodiscard]] size_t FindLivingUsers(int32_t field_id,
+                                       std::span<EncounterUserView> out) const;
   [[nodiscard]] std::optional<int32_t> seconds_left() const;
   [[nodiscard]] std::optional<int64_t> Param(std::string_view key) const;
   [[nodiscard]] size_t CountMobs(int32_t field_id, int32_t template_id) const;
@@ -512,7 +578,8 @@ class EncounterContext {
                    int32_t minutes);
   bool FieldNotice(int32_t field_id, const EncounterNotice& notice);
   bool WarpUsers(uint32_t character_id, int32_t field_id, uint8_t portal,
-                 bool inside, bool living_only = false);
+                 bool inside, bool living_only = false,
+                 int32_t from_field_id = 0);
   bool SetMobHp(int32_t field_id, ObjectId mob_id, int64_t hp,
                 uint32_t attacker, bool reward = true);
   bool FieldEffect(int32_t field_id, const EncounterEffect& effect);
@@ -563,6 +630,15 @@ class EncounterContext {
                              FallingCatcherHit hit);
   bool SetMobAttackBlock(int32_t field_id, ObjectId mob_id,
                          uint32_t attack_mask);
+  bool OpenTimerGauge(int32_t field_id, int32_t total_ms);
+  bool CloseTimerGauge(int32_t field_id);
+  bool AdjustTimeLimit(int32_t delta_seconds, int32_t cap_seconds);
+  bool ForceUserDeaths(std::span<const int32_t> field_ids, uint8_t effect);
+  bool SetObjectState(int32_t field_id, std::string_view name, int32_t state);
+  bool ForgetObjectStates(int32_t field_id);
+  bool BreakDownTimeZoneTimeOut(int32_t field_id, ObjectId mob_id);
+  [[nodiscard]] size_t FindAffectedAreas(int32_t field_id, int32_t skill_id,
+                                         std::span<EncounterAreaView> out) const;
   [[nodiscard]] std::optional<int64_t> GetUserMaxHp(
       int32_t field_id, uint32_t character_id) const;
   [[nodiscard]] bool IsPartyLeaderIn(int32_t field_id,
@@ -628,8 +704,10 @@ class Encounter {
                            int32_t) {
     return running();
   }
-  virtual void OnSignal(EncounterContext&, ObjectId, int32_t, int32_t,
-                        int64_t) {}
+  virtual bool OnSignal(EncounterContext&, ObjectId, int32_t, int32_t,
+                        int64_t) {
+    return true;
+  }
   virtual void OnReactorChanged(EncounterContext&,
                                 const EncounterReactorEvent&) {}
   virtual EncounterBanRoute RouteMobBan(EncounterContext&, const mob::Mob&,
@@ -672,6 +750,12 @@ class Encounter {
   virtual bool AllowCallSkill(EncounterContext&, const mob::Mob&, int32_t,
                               int32_t, int32_t) {
     return true;
+  }
+  virtual void OnTimerGaugeTimeout(EncounterContext&, uint32_t, int32_t) {}
+  virtual std::optional<FieldPoint> PlaceTimeZone(EncounterContext&,
+                                                  const mob::Mob&, int32_t,
+                                                  int32_t) {
+    return std::nullopt;
   }
   virtual void OnEnd(EncounterContext&, FieldInstanceEndReason) {}
 

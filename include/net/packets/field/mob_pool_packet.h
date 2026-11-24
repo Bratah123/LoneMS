@@ -155,6 +155,7 @@ struct MobMoveInfo {
 [[nodiscard]] OutPacket MobSkillAfterAction(uint32_t object_id);
 
 [[nodiscard]] OutPacket MobOnekillDamage(uint32_t object_id);
+[[nodiscard]] OutPacket MobBreakDownTimeZoneTimeOut(uint32_t object_id);
 [[nodiscard]] OutPacket MobLtrbDamageSkill(uint32_t object_id, int32_t skill,
                                            int32_t level);
 

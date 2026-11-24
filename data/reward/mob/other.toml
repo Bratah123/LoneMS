@@ -2321,6 +2321,30 @@ entries = [
 ]
 
 [[mob]]
+id = 7120111  # Pointy Imp, level 120
+entries = [
+  { item = 4001756, min = 1, max = 1, prob = 600000, quest = 30020 },  # Sharp Tail
+]
+
+[[mob]]
+id = 7120113  # Elite Pointy Imp, level 190
+entries = [
+  { item = 4001756, min = 1, max = 1, prob = 600000, quest = 30020 },  # Sharp Tail
+]
+
+[[mob]]
+id = 7120110  # Blazing Imp, level 110
+entries = [
+  { item = 4001755, min = 1, max = 1, prob = 600000, quest = 30017 },  # Burning Tail
+]
+
+[[mob]]
+id = 7120112  # Elite Blazing Imp, level 180
+entries = [
+  { item = 4001755, min = 1, max = 1, prob = 600000, quest = 30017 },  # Burning Tail
+]
+
+[[mob]]
 id = 8120102  # Afterlord, level 132
 entries = [
   { item = 2385043, min = 1, max = 1, prob = 10000 },  # Afterlord Card 
@@ -2960,6 +2984,82 @@ entries = [
   { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
+  { item = 1003716, min = 1, max = 1, prob = 30000 },  # Von Bon Helmet
+  { item = 3010512, min = 1, max = 1, prob = 10000 },  # Von Bon's Von Chair
+  { item = 2433103, min = 1, max = 1, prob = 1000000 },  # Boss Medal of Honor
+  { item = 2430692, min = 1, max = 1, prob = 50000 },  # Nebulite Box
+  { item = 4310064, min = 1, max = 2, prob = 1000000 },  # Yggdrasil Rune
+  { item = 4310029, min = 1, max = 3, prob = 300000 },  # Crusader Coins
+  { item = 2000004, min = 1, max = 3, prob = 300000 },  # Elixir
+  { item = 2000005, min = 1, max = 2, prob = 100000 },  # Power Elixir
+]
+
+[[mob]]
+id = 8910000  # Chaos Von Bon, level 190
+entries = [
+  { item = 1003720, min = 1, max = 1, prob = 50000 },  # Chaos Von Bon Helmet
+  { item = 1042254, min = 1, max = 1, prob = 50000 },  # Eagle Eye Warrior Armor
+  { item = 1042255, min = 1, max = 1, prob = 50000 },  # Eagle Eye Dunwitch Robe
+  { item = 1042256, min = 1, max = 1, prob = 50000 },  # Eagle Eye Ranger Cowl
+  { item = 1042257, min = 1, max = 1, prob = 50000 },  # Eagle Eye Assassin Shirt
+  { item = 1042258, min = 1, max = 1, prob = 50000 },  # Eagle Eye Wanderer Coat
+  { item = 2433103, min = 1, max = 1, prob = 1000000 },  # Boss Medal of Honor
+  { item = 2430692, min = 1, max = 1, prob = 100000 },  # Nebulite Box
+  { item = 4310065, min = 1, max = 2, prob = 1000000 },  # Chaos Yggdrasil Rune
+  { item = 4310029, min = 2, max = 5, prob = 500000 },  # Crusader Coins
+]
+
+[[mob]]
+id = 8930100  # Vellum, level 130
+entries = [
+  { item = 1003718, min = 1, max = 1, prob = 4000 },  # Vellum's Helm
+  { item = 3010515, min = 1, max = 1, prob = 1000 },  # Vellum Rock Chair
+  { item = 4310064, min = 1, max = 1, prob = 1000000 },  # Yggdrasil Rune
+  { item = 2711000, min = 1, max = 1, prob = 10000 },  # Occult Cube
+  { item = 2430692, min = 1, max = 1, prob = 10000 },  # Nebulite Box
+  { item = 2433103, min = 1, max = 1, prob = 1000000 },  # Boss Medal of Honor
+  { item = 4310029, min = 1, max = 3, prob = 300000 },  # Crusader Coins
+  { item = 2000004, min = 1, max = 15, prob = 300000 },  # Elixir
+]
+
+[[mob]]
+id = 8930000  # Chaos Vellum, level 190
+entries = [
+  { item = 1003722, min = 1, max = 1, prob = 50000 },  # Chaos Vellum's Helm
+  { item = 1212063, min = 1, max = 1, prob = 50000 },  # Fafnir Mana Cradle
+  { item = 1222058, min = 1, max = 1, prob = 50000 },  # Fafnir Angelic Shooter
+  { item = 1232057, min = 1, max = 1, prob = 50000 },  # Fafnir Death Bringer
+  { item = 1242060, min = 1, max = 1, prob = 50000 },  # Fafnir Split Edge
+  { item = 1242061, min = 1, max = 1, prob = 50000 },  # Fafnir Split Edge
+  { item = 1252015, min = 1, max = 1, prob = 50000 },  # Fafnir Scepter
+  { item = 1302275, min = 1, max = 1, prob = 50000 },  # Fafnir Mistilteinn
+  { item = 1312153, min = 1, max = 1, prob = 50000 },  # Fafnir Twin Clever
+  { item = 1322203, min = 1, max = 1, prob = 50000 },  # Fafnir Guardian Hammer
+  { item = 1332225, min = 1, max = 1, prob = 50000 },  # Fafnir Damascus
+  { item = 1342082, min = 1, max = 1, prob = 50000 },  # Fafnir Rapid Edge
+  { item = 1362090, min = 1, max = 1, prob = 50000 },  # Fafnir Claire Ciel
+  { item = 1372177, min = 1, max = 1, prob = 50000 },  # Fafnir Mana Taker
+  { item = 1382208, min = 1, max = 1, prob = 50000 },  # Fafnir Mana Crown
+  { item = 1402196, min = 1, max = 1, prob = 50000 },  # Fafnir Penitent Tears
+  { item = 1412135, min = 1, max = 1, prob = 50000 },  # Fafnir Battle Cleaver
+  { item = 1422140, min = 1, max = 1, prob = 50000 },  # Fafnir Lightning Striker
+  { item = 1432167, min = 1, max = 1, prob = 50000 },  # Fafnir Brionak
+  { item = 1442223, min = 1, max = 1, prob = 50000 },  # Fafnir Moon Glaive
+  { item = 1452205, min = 1, max = 1, prob = 50000 },  # Fafnir Wind Chaser
+  { item = 1462193, min = 1, max = 1, prob = 50000 },  # Fafnir Windwing Shooter
+  { item = 1472214, min = 1, max = 1, prob = 50000 },  # Fafnir Risk Holder
+  { item = 1482168, min = 1, max = 1, prob = 50000 },  # Fafnir Perry Talon
+  { item = 1492179, min = 1, max = 1, prob = 50000 },  # Fafnir Zeliska
+  { item = 1522094, min = 1, max = 1, prob = 50000 },  # Fafnir Dual Windwing
+  { item = 1532098, min = 1, max = 1, prob = 50000 },  # Fafnir Lost Cannon
+  { item = 1542063, min = 1, max = 1, prob = 50000 },  # Fafnir Raven Ring
+  { item = 1552063, min = 1, max = 1, prob = 50000 },  # Fafnir Indigo Flash
+  { item = 4310065, min = 1, max = 1, prob = 1000000 },  # Chaos Yggdrasil Rune
+  { item = 2711000, min = 1, max = 1, prob = 10000 },  # Occult Cube
+  { item = 2430692, min = 1, max = 1, prob = 10000 },  # Nebulite Box
+  { item = 2433103, min = 1, max = 1, prob = 1000000 },  # Boss Medal of Honor
+  { item = 4310029, min = 1, max = 3, prob = 300000 },  # Crusader Coins
+  { item = 2000005, min = 1, max = 40, prob = 300000 },  # Power Elixir
 ]
 
 [[mob]]

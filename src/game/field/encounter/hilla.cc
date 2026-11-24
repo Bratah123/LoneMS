@@ -153,24 +153,25 @@ class HillaEncounter final : public Encounter {
     Clear(context, leftovers, {});
   }
 
-  void OnSignal(EncounterContext& context,
+  bool OnSignal(EncounterContext& context,
                 [[maybe_unused]] const ObjectId mob_id, const int32_t field_id,
                 const int32_t signal, const int64_t value) override {
     if (!ready_ || !running()) {
-      return;
+      return true;
     }
     switch (signal) {
       case constants::kHillaBackSignal:
         OnBackSignal(context, field_id, value);
-        return;
+        return true;
       case constants::kHillaNextRoomSignal:
         OnNextRoomSignal(context, field_id, value);
-        return;
+        return true;
       default:
         util::LogDebug("[Instance {}] hilla: unknown signal {}, ignored",
                        context.instance_id(), signal);
-        return;
+        return true;
     }
+    return true;
   }
 
   void OnEnd(EncounterContext& context,

@@ -501,6 +501,7 @@ class Field {
   void ClearClock();
   // LP 389 with the instance's time left, unless the field runs its own clock
   void ShowInstanceClock(FieldClock::time_point now);
+  void ShowInstanceClockArrow(bool slow, FieldClock::time_point now);
   // LP 396, unless the field shows its own clock
   void HideInstanceClock();
   [[nodiscard]] const FieldManager& manager() const {
@@ -513,6 +514,7 @@ class Field {
   bool SetObjectState(std::string_view name, int32_t state);
   // LP 383: every named obj back to state 0
   void ResetObjectStates();
+  void ForgetObjectStates() { object_states_.clear(); }
   // CP 646: a self destruction mob leaves with type 2, no reward
   bool OnMobSelfDestruct(const user::User& user, ObjectId mob_id,
                          FieldClock::time_point now);
@@ -571,6 +573,13 @@ class Field {
   void OnUserDied(user::User& user);
   void ForceUserDeath(user::User& user, uint8_t effect,
                       FieldClock::time_point now);
+  size_t ForceUserDeaths(uint8_t effect, FieldClock::time_point now);
+  bool OpenTimerGauge(int32_t total_ms, FieldClock::time_point now);
+  void CloseTimerGauge();
+  void OnTimerGaugeTimeout(const user::User& user, FieldClock::time_point now);
+  void BreakDownTimeZoneTimeOut(ObjectId mob_id);
+  bool SetMobBanbanCasting(ObjectId mob_id, bool casting);
+  bool OnReturnTeleportDone(user::User& user, FieldClock::time_point now);
   size_t SetQuestRecordOfUsers(uint32_t character_id, uint16_t quest,
                                std::string_view value);
   void BlowWeather(int32_t item_id, std::string_view text,
@@ -1023,6 +1032,15 @@ class Field {
   bool CreateMobAreaForce(const mob::Mob& caster, const mob::MobSkillCast& cast,
                           const wz::MobSkillLevelData& data,
                           FieldClock::time_point now);
+  bool CreateMobTimeZone(const mob::Mob& caster, const mob::MobSkillCast& cast,
+                         const wz::MobSkillLevelData& data,
+                         FieldClock::time_point now);
+  void ApplyMobReturnTeleports(const mob::MobSkillPlan& plan,
+                               const mob::MobSkillCast& cast,
+                               const wz::MobSkillLevelData& data,
+                               FieldClock::time_point now,
+                               mob::MobSkillEffectResult& result);
+  void SendTimerGaugeTo(user::User& user, FieldClock::time_point now) const;
   [[nodiscard]] AffectedAreaRect FieldViewRect() const;
   [[nodiscard]] std::optional<FieldClock::time_point> UserArrivedAt(
       uint32_t character_id) const;
@@ -1156,6 +1174,12 @@ class Field {
     int32_t state = 0;
   };
   std::vector<ObjectState> object_states_;
+  struct OpenTimerGaugeState {
+    FieldClock::time_point end;
+    int32_t total_ms = 0;
+    std::vector<uint32_t> timed_out;
+  };
+  std::optional<OpenTimerGaugeState> timer_gauge_;
   struct CashWeather {
     int32_t item_id = 0;
     std::string text;

@@ -29,6 +29,7 @@
 #include "game/constants/companion/android_constants.h"
 #include "game/constants/companion/companion_constants.h"
 #include "game/constants/companion/familiar_constants.h"
+#include "game/constants/field/field_drain_constants.h"
 #include "game/constants/field/weather_constants.h"
 #include "game/constants/instance/defense_constants.h"
 #include "game/constants/instance/dojang_constants.h"
@@ -1054,6 +1055,7 @@ void Field::AddUser(user::User& user, TransferTarget target,
     user.socket().SendPacket(net::packets::field::Clock(static_cast<int32_t>(
         std::chrono::ceil<std::chrono::seconds>(*clock_end - now).count())));
   }
+  SendTimerGaugeTo(user, now);
   if (weather_.item_id != 0 && weather_.until.has_value() &&
       now >= *weather_.until) {
     weather_ = FieldWeather{};
@@ -1848,8 +1850,10 @@ bool Field::SetMobTemporaryStat(
   }
   if (mob_status_observer_ != nullptr) {
     for (const auto& entry : entries) {
-      mob_status_observer_->combat().RecordFreshMobStatus(*mob, entry.stat,
-                                                          now);
+      if (!mob->RefusesTemporaryStat(entry)) {
+        mob_status_observer_->combat().RecordFreshMobStatus(*mob, entry.stat,
+                                                            now);
+      }
     }
   }
   const mob::MobStatFlags changed = mob->SetTemporaryStat(entries);
@@ -4772,6 +4776,36 @@ void Field::OnUserDied(user::User& user) {
 }
 
 TransferTarget Field::DeathReturnTarget(const user::User& user) const {
+  const auto death_return_override =
+      [this, &user] -> std::optional<TransferTarget> {
+    const std::optional<int32_t> override_field =
+        instance_->DeathReturnOverride(field_id());
+    if (!override_field || !instance_->Contains(*override_field) ||
+        instance_->IsOutOfLivesIn(user.character_id(), *override_field)) {
+      return std::nullopt;
+    }
+    const wz::FieldTemplate* destination =
+        wz::FieldInfo::Get().GetField(*override_field);
+    if (destination == nullptr) {
+      return std::nullopt;
+    }
+    return TransferTarget{
+        .field_id = *override_field,
+        .instance = instance_->id(),
+        .portal = static_cast<uint8_t>(FirstStartPoint(*destination)),
+        .spawn_position = std::nullopt,
+        .revive = true,
+        .white_fade_in_out = false,
+        .overlap_screen = false};
+  };
+  if (instance_ != nullptr &&
+      (instance_->lives() == nullptr ||
+       instance_->lives()->LivesLeft(user.character_id()) > 0)) {
+    if (std::optional<TransferTarget> override_target =
+            death_return_override()) {
+      return *override_target;
+    }
+  }
   const int32_t return_field = field_template_->return_map();
   const bool current_field =
       field_template_->revive_cur_field() != 0 &&
@@ -4787,24 +4821,14 @@ TransferTarget Field::DeathReturnTarget(const user::User& user) const {
         .overlap_screen = false};
   }
   if (instance_ != nullptr) {
-    if (const std::optional<int32_t> override_field =
-            instance_->DeathReturnOverride(field_id());
-        override_field && instance_->Contains(*override_field)) {
-      if (const wz::FieldTemplate* destination =
-              wz::FieldInfo::Get().GetField(*override_field)) {
-        return TransferTarget{
-            .field_id = *override_field,
-            .instance = instance_->id(),
-            .portal = static_cast<uint8_t>(FirstStartPoint(*destination)),
-            .spawn_position = std::nullopt,
-            .revive = true,
-            .white_fade_in_out = false,
-            .overlap_screen = false};
-      }
+    if (std::optional<TransferTarget> override_target =
+            death_return_override()) {
+      return *override_target;
     }
     const wz::FieldTemplate* abode =
         instance_->boss_entry() != nullptr && return_field != field_id() &&
-                instance_->Contains(return_field)
+                instance_->Contains(return_field) &&
+                !instance_->IsOutOfLivesIn(user.character_id(), return_field)
             ? wz::FieldInfo::Get().GetField(return_field)
             : nullptr;
     if (abode == nullptr) {
@@ -6431,6 +6455,17 @@ mob::MobSkillEffectResult Field::OnMobSkill(const ObjectId mob_id,
     static_cast<void>(CreateMobAreaForce(*caster, cast, *data, now));
     return result;
   }
+  if (plan.family == mob::MobSkillFamily::kAreaTimeZone) {
+    static_cast<void>(CreateMobTimeZone(*caster, cast, *data, now));
+    return result;
+  }
+  if (plan.family == mob::MobSkillFamily::kReturnTeleport) {
+    ApplyMobReturnTeleports(plan, cast, *data, now, result);
+    return result;
+  }
+  if (plan.family == mob::MobSkillFamily::kScriptedOnly) {
+    return result;
+  }
   if (plan.family == mob::MobSkillFamily::kMobConsume) {
     ApplyMobConsume(mob_id, cast, *data, now, result);
     return result;
@@ -7175,6 +7210,52 @@ void Field::ApplyMobAction(const mob::MobAction& action,
           std::get_if<mob::TeleportToMapPointAction>(&action.body)) {
     if (!TeleportMobToMapPoint(action.source, teleport->point)) {
       refuse(std::format("TeleportToMapPoint {}", teleport->point),
+             action.source);
+    }
+    return;
+  }
+  if (const auto* banban =
+          std::get_if<mob::SetBanbanCastingAction>(&action.body)) {
+    if (!SetMobBanbanCasting(action.source, banban->casting)) {
+      refuse("SetBanbanCasting", action.source);
+    }
+    return;
+  }
+  if (const auto* delay =
+          std::get_if<mob::DelaySkillSlotAction>(&action.body)) {
+    mob::Mob* mob = mob_pool_.Find(action.source);
+    if (mob == nullptr || mob->dead() ||
+        delay->slot >= mob->mob_template().skills().size() ||
+        delay->delay.count() < 0) {
+      refuse(std::format("DelaySkillSlot {}", delay->slot), action.source);
+      return;
+    }
+    mob->mutable_skill_state().DelaySlot(delay->slot, now + delay->delay);
+    return;
+  }
+  if (const auto* window =
+          std::get_if<mob::SetSkillHpWindowAction>(&action.body)) {
+    mob::Mob* mob = mob_pool_.Find(action.source);
+    if (mob == nullptr || mob->dead() || !window->window.valid()) {
+      refuse(std::format("SetSkillHpWindow {}/{}", window->skill_id,
+                         window->level),
+             action.source);
+      return;
+    }
+    const std::span<const wz::MobSkillInfo> skills =
+        mob->mob_template().skills();
+    size_t windowed = 0;
+    for (size_t slot = 0;
+         slot < std::min(skills.size(), constants::kMaxMobSkillSlots); ++slot) {
+      if (skills[slot].skill == window->skill_id &&
+          skills[slot].level == window->level) {
+        mob->mutable_skill_state().SetHpWindow(slot, window->window);
+        ++windowed;
+      }
+    }
+    if (windowed == 0) {
+      refuse(std::format("SetSkillHpWindow {}/{} (no such slot)",
+                         window->skill_id, window->level),
              action.source);
     }
     return;
@@ -8404,7 +8485,12 @@ void Field::SetWitchtowerScore(const uint8_t score) {
 
 void Field::UpdateFieldDecHp(const FieldClock::time_point now) {
   const int32_t dec_hp = field_template_->dec_hp();
-  if (dec_hp <= 0 || user_pool_.empty()) {
+  const int32_t dec_hp_rate =
+      instance_ != nullptr && instance_->DrainsPercentHpIn(field_id())
+          ? std::clamp(field_template_->dec_hp_r(), 0,
+                       constants::kMaxFieldDecHpRate)
+          : 0;
+  if ((dec_hp <= 0 && dec_hp_rate <= 0) || user_pool_.empty()) {
     next_field_dec_hp_.reset();
     return;
   }
@@ -8441,8 +8527,14 @@ void Field::UpdateFieldDecHp(const FieldClock::time_point now) {
     if (user == nullptr || user->dead()) {
       continue;
     }
+    const int32_t hp = user->character_data().character_stat().hp;
     const int32_t lost =
-        std::min(dec_hp, user->character_data().character_stat().hp);
+        dec_hp_rate > 0
+            ? static_cast<int32_t>(std::min<int64_t>(
+                  int64_t{user->stat().basic_stat().mhp} * dec_hp_rate /
+                      constants::kFieldDecHpRatePercent,
+                  int64_t{hp} - constants::kFieldPercentDrainMinHpLeft))
+            : std::min(dec_hp, hp);
     if (lost <= 0) {
       continue;
     }

@@ -217,18 +217,19 @@ class VellumEncounter final : public Encounter {
     ScheduleWake();
   }
 
-  void OnSignal(EncounterContext& context,
+  bool OnSignal(EncounterContext& context,
                 [[maybe_unused]] const ObjectId mob_id, const int32_t field_id,
                 const int32_t signal, const int64_t value) override {
     if (!ready_ || !running()) {
-      return;
+      return true;
     }
     if (signal != constants::kVellumSummonSignal) {
       util::LogDebug("[Instance {}] vellum: unknown signal {}, ignored",
                      context.instance_id(), signal);
-      return;
+      return true;
     }
     OnSummonSignal(context, field_id, value);
+    return true;
   }
 
   void OnReactorChanged(EncounterContext& context,

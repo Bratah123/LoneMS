@@ -51,6 +51,8 @@ namespace {
 constexpr size_t kMaxQueuedInstanceEvents = 4096;
 constexpr size_t kMaxQueuedInstanceWarps = 256;
 constexpr size_t kMaxEncounterNpcRemovals = 16;
+constexpr std::chrono::seconds kMinAdjustedTimeLimit{1};
+constexpr bool kTimeAddedShowsSlowArrow = false;
 
 net::OutPacket EncounterEffectPacket(const EncounterEffect& effect) {
   return std::visit(
@@ -516,10 +518,10 @@ bool FieldInstance::SignalEncounter(const int32_t field_id,
     return false;
   }
   EncounterContext context(*this, now);
-  encounter->OnSignal(context, kScriptEncounterSignalSource, field_id, signal,
-                      value);
+  const bool accepted = encounter->OnSignal(
+      context, kScriptEncounterSignalSource, field_id, signal, value);
   static_cast<void>(DrainEncounterActions(now));
-  return true;
+  return accepted;
 }
 
 bool FieldInstance::QueueEncounterAction(const EncounterActionBody& action) {
@@ -591,7 +593,8 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
                                  .field_id = body.field_id,
                                  .portal = body.portal,
                                  .inside = body.inside,
-                                 .living_only = body.living_only});
+                                 .living_only = body.living_only,
+                                 .from_field_id = body.from_field_id});
         } else if constexpr (std::is_same_v<T, EncounterRefuseTransfer>) {
           if (user::User* user = FindUser(body.character_id)) {
             user->socket().SendPacket(
@@ -632,6 +635,17 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
               field->user_pool().Broadcast(EncounterNoticePacket(body));
             } else {
               refuse("a notice with no builder", body.field_id);
+            }
+          }
+        } else if constexpr (std::is_same_v<T, EncounterAdjustTimeLimit>) {
+          AdjustTimeLimit(body.delta_seconds, body.cap_seconds, now);
+        } else if constexpr (std::is_same_v<T, EncounterForceUserDeaths>) {
+          const size_t count = std::min(body.count, body.field_ids.size());
+          for (const int32_t field_id : std::span(body.field_ids).first(count)) {
+            if (Field* field = FindEncounterField(field_id)) {
+              static_cast<void>(field->ForceUserDeaths(body.effect, now));
+            } else if (!Contains(field_id)) {
+              refuse("ForceUserDeaths", field_id);
             }
           }
         } else {
@@ -804,6 +818,23 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
               refuse(std::format("ForcedMobAction {}", body.mob_id),
                      body.field_id);
             }
+          } else if constexpr (std::is_same_v<T, EncounterOpenTimerGauge>) {
+            if (!field->OpenTimerGauge(body.total_ms, now)) {
+              refuse(std::format("OpenTimerGauge {} ms", body.total_ms),
+                     body.field_id);
+            }
+          } else if constexpr (std::is_same_v<T, EncounterCloseTimerGauge>) {
+            field->CloseTimerGauge();
+          } else if constexpr (std::is_same_v<T, EncounterSetObjectState>) {
+            if (!field->SetObjectState(body.name, body.state)) {
+              refuse(std::format("SetObjectState {}", body.name),
+                     body.field_id);
+            }
+          } else if constexpr (std::is_same_v<T,
+                                              EncounterForgetObjectStates>) {
+            field->ForgetObjectStates();
+          } else if constexpr (std::is_same_v<T, EncounterBreakDownTimeZone>) {
+            field->BreakDownTimeZoneTimeOut(body.mob_id);
           } else {
             static_assert(std::is_same_v<T, EncounterMobAction>);
             field->RunMobAction(mob::MobAction{.source = body.mob_id,
@@ -814,6 +845,40 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
         }
       },
       action);
+}
+
+void FieldInstance::AdjustTimeLimit(const int32_t delta_seconds,
+                                    const int32_t cap_seconds,
+                                    const FieldClock::time_point now) {
+  if (delta_seconds == 0 || !deadline_ || *deadline_ <= now) {
+    return;
+  }
+  const FieldClock::time_point lifetime_end =
+      created_ + kFieldInstanceMaxLifetime;
+  const FieldClock::time_point latest =
+      cap_seconds > 0
+          ? std::min(now + std::chrono::seconds(cap_seconds), lifetime_end)
+          : lifetime_end;
+  const FieldClock::time_point earliest =
+      std::min(now + kMinAdjustedTimeLimit, latest);
+  const FieldClock::time_point before = *deadline_;
+  deadline_ = std::clamp(before + std::chrono::seconds(delta_seconds), earliest,
+                         latest);
+  const int64_t shown_before =
+      std::chrono::ceil<std::chrono::seconds>(before - now).count();
+  const int64_t shown =
+      std::chrono::ceil<std::chrono::seconds>(*deadline_ - now).count();
+  util::LogDebug("[Instance {}] {}: time limit {} s -> {} s ({:+} s, cap {})",
+                 id_, config_.name, shown_before, shown, delta_seconds,
+                 cap_seconds);
+  if (!config_.show_clock || shown <= 0 || shown == shown_before) {
+    return;
+  }
+  const bool slow = delta_seconds > 0 ? kTimeAddedShowsSlowArrow
+                                      : !kTimeAddedShowsSlowArrow;
+  for (const std::unique_ptr<Field>& field : fields_) {
+    field->ShowInstanceClockArrow(slow, now);
+  }
 }
 
 void FieldInstance::DeliverEncounterEnds() {
@@ -1193,12 +1258,21 @@ void FieldInstance::RunWarps(const FieldClock::time_point now) {
         warp.inside && Contains(warp.field_id) ? id_ : kSharedInstance;
     target.portal = warp.portal.value_or(0);
     for (user::User* user : targets) {
-      if (warp.living_only && user->dead()) {
+      if (warp.living_only && IsDeadOrDoomed(*user)) {
+        continue;
+      }
+      if (warp.from_field_id != 0 &&
+          (user->field() == nullptr ||
+           user->field()->field_id() != warp.from_field_id)) {
         continue;
       }
       WarpUser(*user, target, now);
     }
   }
+}
+
+bool FieldInstance::IsDeadOrDoomed(const user::User& user) {
+  return user.dead() || user.combat().pending_onekill().has_value();
 }
 
 void FieldInstance::ExitUser(user::User& user,

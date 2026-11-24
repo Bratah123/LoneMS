@@ -35,7 +35,7 @@ struct FieldStageState {
   int32_t mob_stat_adjust_rate = kDefaultMobStatAdjustRate;
   std::optional<FieldCustom> custom;
   bool pvp = false;
-  std::vector<std::string> banban_messages;
+  std::vector<std::string> shown_objects;
   int32_t stack_event_gauge = 0;
 };
 

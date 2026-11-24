@@ -67,12 +67,12 @@ class ZakumEncounter final : public Encounter {
                          net::packets::field::ClosingNoticeKind::kUntilSummon);
   }
 
-  void OnSignal(EncounterContext& context,
+  bool OnSignal(EncounterContext& context,
                 [[maybe_unused]] const ObjectId mob_id,
                 [[maybe_unused]] const int32_t field_id, const int32_t signal,
                 [[maybe_unused]] const int64_t value) override {
     if (!ready_ || signal != constants::kZakumSummonSignal || summoned_) {
-      return;
+      return true;
     }
     summoned_ = true;
     context.SpawnMob(kZakumAltar, first_body_, summon_x_, summon_y_,
@@ -82,6 +82,7 @@ class ZakumEncounter final : public Encounter {
                        mob::MobAppearType::kRegen);
     }
     context.ShowTimeLeft(kZakumAltar, kZakumTimerNotice);
+    return true;
   }
 
   void OnMobDie(EncounterContext& context, const mob::Mob& mob,
