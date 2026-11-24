@@ -340,7 +340,7 @@ std::optional<std::string> ReadEventBossEntry(
       game::boss::BossEntryInfo::Get().Find(std::string_view(text, length));
   lua_pop(thread, 1);
   if (config.boss_entry == nullptr) {
-    return "bossEntry names no group in data/boss_entry.toml";
+    return "bossEntry names no group in data/instances/boss_entry.toml";
   }
   return std::nullopt;
 }

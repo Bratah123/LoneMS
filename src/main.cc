@@ -23,6 +23,7 @@
 #include "game/field/encounter/encounter.h"
 #include "game/field/field_data.h"
 #include "game/field/party_quest/party_quest.h"
+#include "game/field/party_quest/pq_entry.h"
 #include "game/field/voyage/voyage_data.h"
 #include "game/gachapon/gachapon.h"
 #include "game/item/exp_coupon.h"
@@ -155,6 +156,19 @@ int Run() {
   }
   util::LogInfo("Boss entry groups: {} from {}.", boss_entries.group_count,
                 boss_entry_path.generic_string());
+
+  const std::filesystem::path pq_entry_path =
+      lonems::game::field::PqEntryPathFromEnvironment();
+  const lonems::game::field::PqEntryLoadResult pq_entries =
+      lonems::game::field::PqEntryInfo::Load(pq_entry_path);
+  for (const std::string& error : pq_entries.errors) {
+    util::LogError("[PqEntry] {}", error);
+  }
+  if (!pq_entries.errors.empty()) {
+    throw std::runtime_error("pq entry groups failed to load");
+  }
+  util::LogInfo("PQ entry groups: {} from {}.", pq_entries.group_count,
+                pq_entry_path.generic_string());
 
   const std::filesystem::path changeable_mob_path =
       lonems::game::mob::ChangeableMobPathFromEnvironment();

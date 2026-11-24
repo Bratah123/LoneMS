@@ -15,6 +15,7 @@
 #include "game/constants/instance/party_quest_constants.h"
 #include "game/field/field_instance.h"
 #include "game/field/party_quest/party_quest.h"
+#include "game/field/party_quest/pq_entry.h"
 
 namespace lonems::script {
 
@@ -466,6 +467,30 @@ std::optional<std::string> ReadPartyQuestTable(
     definition.scale_mobs = true;
   } else if (scaling) {
     return "mobScaling must be party or nil";
+  }
+  lua_getfield(thread, quest, "pqEntry");
+  const int pq_entry_type = lua_type(thread, -1);
+  if (pq_entry_type != LUA_TNIL) {
+    if (pq_entry_type != LUA_TSTRING) {
+      lua_pop(thread, 1);
+      return "partyQuest.pqEntry must be a group key string";
+    }
+    size_t length = 0;
+    const char* text = lua_tolstring(thread, -1, &length);
+    if (text == nullptr || length == 0 ||
+        length > game::constants::kMaxPqEntryGroupKeyLength) {
+      lua_pop(thread, 1);
+      return "partyQuest.pqEntry is not a valid group key";
+    }
+    definition.pq_entry =
+        game::field::PqEntryInfo::Get().Find(std::string_view(text, length));
+    lua_pop(thread, 1);
+    if (definition.pq_entry == nullptr) {
+      return "partyQuest.pqEntry names no group in "
+             "data/instances/pq_entry.toml";
+    }
+  } else {
+    lua_pop(thread, 1);
   }
   lua_getfield(thread, quest, "daily");
   if (lua_istable(thread, -1) != 0) {

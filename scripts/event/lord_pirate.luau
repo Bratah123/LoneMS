@@ -196,6 +196,7 @@ return {
 	showClock = true,
 	partyQuest = {
 		pquest = 1204,
+		pqEntry = "lord_pirate",
 		entryFields = { 910002000, 910002010 },
 		leaderOnly = true,
 		closeBelowMin = false,

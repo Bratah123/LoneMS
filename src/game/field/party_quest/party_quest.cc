@@ -26,6 +26,7 @@
 #include "game/field/field_instance.h"
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
+#include "game/field/party_quest/pq_entry.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item.h"
 #include "net/packets/field/field_packet.h"
@@ -93,11 +94,6 @@ std::string DailyRecordKey(const PartyQuestDefinition& definition) {
   }
   return std::format("{}{}", constants::kPartyQuestDailyRecordPrefix,
                      definition.name);
-}
-
-std::string DayIndexText(const std::chrono::system_clock::time_point now) {
-  return std::to_string(character::TimedRecordPeriodIndex(
-      character::TimedRecordPeriod::kDay, now));
 }
 
 net::packets::field::TransferFieldReqIgnoredCode TransferFieldCodeOf(
@@ -308,7 +304,16 @@ std::optional<std::string> CompletePartyQuestDefinition(
   if (definition.time_limit && definition.time_limit->count() <= 0) {
     definition.time_limit.reset();
   }
-  if (definition.daily_challenge != 0) {
+  if (definition.pq_entry != nullptr) {
+    if (definition.pq_entry->pquest != 0 &&
+        definition.pquest != definition.pq_entry->pquest) {
+      return "partyQuest.pqEntry's pquest does not match partyQuest.pquest";
+    }
+    if (definition.record_daily_limit != 0 ||
+        definition.record_daily_quest != 0 || !definition.daily_key.empty()) {
+      return "partyQuest.daily cannot be combined with partyQuest.pqEntry";
+    }
+  } else if (definition.daily_challenge != 0) {
     if (definition.record_daily_quest != 0) {
       return "daily.quest conflicts with the PQuest.img dailyChallenge";
     }
@@ -634,6 +639,9 @@ std::expected<PartyQuestAdmission, PartyQuestBlock> CheckPartyQuestEntry(
 }
 
 int32_t PartyQuestDailyLimit(const PartyQuestDefinition& definition) {
+  if (definition.pq_entry != nullptr) {
+    return definition.pq_entry->limit;
+  }
   if (definition.daily_challenge == 0) {
     return definition.record_daily_limit;
   }
@@ -645,10 +653,13 @@ int32_t PartyQuestDailyLimit(const PartyQuestDefinition& definition) {
 int32_t PartyQuestDailyCount(const character::CharacterData& data,
                              const PartyQuestDefinition& definition,
                              const std::chrono::system_clock::time_point now) {
+  if (definition.pq_entry != nullptr) {
+    return PqEntriesUsed(data, *definition.pq_entry, now);
+  }
   if (definition.record_daily_quest != 0) {
     const uint16_t quest = definition.record_daily_quest;
     return data.GetQuestEx(quest, constants::kDailyChallengeDayKey) ==
-                   DayIndexText(now)
+                   PqEntryPeriodKey(character::TimedRecordPeriod::kDay, now)
                ? ParseCount(data.GetQuestEx(quest, "count"))
                : 0;
   }
@@ -661,7 +672,8 @@ int32_t PartyQuestDailyCount(const character::CharacterData& data,
                                   character::TimedRecordPeriod::kDay, now));
   }
   if (data.GetQuestEx(definition.daily_challenge,
-                      constants::kDailyChallengeDayKey) != DayIndexText(now)) {
+                      constants::kDailyChallengeDayKey) !=
+      PqEntryPeriodKey(character::TimedRecordPeriod::kDay, now)) {
     return 0;
   }
   return ParseCount(data.GetQuest(definition.daily_challenge));
@@ -669,29 +681,39 @@ int32_t PartyQuestDailyCount(const character::CharacterData& data,
 
 void NormalizePartyQuestDaily(user::User& user, const uint16_t daily_challenge,
                               const std::chrono::system_clock::time_point now) {
-  const std::string today = DayIndexText(now);
+  const PqEntryGroup* group =
+      PqEntryInfo::Get().FindByDailyChallenge(daily_challenge);
+  const character::TimedRecordPeriod period =
+      group != nullptr ? group->period : character::TimedRecordPeriod::kDay;
+  const std::string current = PqEntryPeriodKey(period, now);
   const character::CharacterData& data = user.character_data();
   if (data.GetQuestEx(daily_challenge, constants::kDailyChallengeDayKey) ==
-      today) {
+      current) {
     return;
   }
   user.quests().SetQuestRecord(daily_challenge, "0");
   user.quests().SetQuestEx(daily_challenge, constants::kDailyChallengeDayKey,
-                           today);
+                           current);
 }
 
 void NormalizePartyQuestDailyOnLoad(
     character::CharacterData& data,
     const std::chrono::system_clock::time_point now) {
-  const std::string today = DayIndexText(now);
-  const auto normalize = [&data, &today](const uint16_t quest) {
-    if (quest == 0 || data.GetQuest(quest).empty() ||
-        data.GetQuestEx(quest, constants::kDailyChallengeDayKey) == today) {
+  const PqEntryInfo& pq_entries = PqEntryInfo::Get();
+  const auto normalize = [&data, &pq_entries, now](const uint16_t quest) {
+    if (quest == 0 || data.GetQuest(quest).empty()) {
+      return;
+    }
+    const PqEntryGroup* group = pq_entries.FindByDailyChallenge(quest);
+    const character::TimedRecordPeriod period =
+        group != nullptr ? group->period : character::TimedRecordPeriod::kDay;
+    const std::string current = PqEntryPeriodKey(period, now);
+    if (data.GetQuestEx(quest, constants::kDailyChallengeDayKey) == current) {
       return;
     }
     data.SetQuest(quest, "0");
     static_cast<void>(
-        data.SetQuestEx(quest, constants::kDailyChallengeDayKey, today));
+        data.SetQuestEx(quest, constants::kDailyChallengeDayKey, current));
   };
   for (const wz::PQInfo& info : wz::PQuestInfo::Get().infos()) {
     normalize(info.daily_challenge);
@@ -703,12 +725,17 @@ void SetPartyQuestDailyCount(user::User& user,
                              const PartyQuestDefinition& definition,
                              const int32_t count,
                              const std::chrono::system_clock::time_point now) {
+  if (definition.pq_entry != nullptr) {
+    SetPqEntryCount(user, *definition.pq_entry, count, now);
+    return;
+  }
+  const std::string today =
+      PqEntryPeriodKey(character::TimedRecordPeriod::kDay, now);
   if (definition.record_daily_quest != 0) {
     user.quests().SetQuestEx(definition.record_daily_quest, "count",
                              std::to_string(count));
     user.quests().SetQuestEx(definition.record_daily_quest,
-                             constants::kDailyChallengeDayKey,
-                             DayIndexText(now));
+                             constants::kDailyChallengeDayKey, today);
     return;
   }
   if (definition.daily_challenge == 0) {
@@ -720,7 +747,7 @@ void SetPartyQuestDailyCount(user::User& user,
   user.quests().SetQuestRecord(definition.daily_challenge,
                                std::to_string(count));
   user.quests().SetQuestEx(definition.daily_challenge,
-                           constants::kDailyChallengeDayKey, DayIndexText(now));
+                           constants::kDailyChallengeDayKey, today);
 }
 
 void ChargePartyQuestDaily(user::User& user,

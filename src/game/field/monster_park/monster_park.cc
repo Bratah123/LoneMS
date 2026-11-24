@@ -16,6 +16,7 @@
 #include "game/field/field.h"
 #include "game/field/field_instance.h"
 #include "game/field/party_quest/party_quest.h"
+#include "game/field/party_quest/pq_entry.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/quest/quest_demand.h"
@@ -156,15 +157,32 @@ int32_t MonsterParkSpecialMobOf(const MonsterParkCourseInfo& course) {
   return chosen;
 }
 
+int32_t MonsterParkDailyLimit() {
+  if (const PqEntryGroup* group =
+          PqEntryInfo::Get().Find(constants::kMonsterParkPqEntryKey)) {
+    return group->limit;
+  }
+  return constants::kMonsterParkDailyEntries;
+}
+
 int32_t MonsterParkEntriesToday(
     const character::CharacterData& data,
     const std::chrono::system_clock::time_point now) {
+  if (const PqEntryGroup* group =
+          PqEntryInfo::Get().Find(constants::kMonsterParkPqEntryKey)) {
+    return PqEntriesUsed(data, *group, now);
+  }
   return static_cast<int32_t>(
       MonsterParkRecord(data, constants::kMonsterParkEntryRecord, now));
 }
 
 void SetMonsterParkEntries(user::User& user, const int32_t count,
                            const std::chrono::system_clock::time_point now) {
+  if (const PqEntryGroup* group =
+          PqEntryInfo::Get().Find(constants::kMonsterParkPqEntryKey)) {
+    SetPqEntryCount(user, *group, count, now);
+    return;
+  }
   static_cast<void>(user.quests().SetTimedRecord(
       constants::kMonsterParkEntryRecord, TimedRecordPeriod::kDay,
       std::max(count, 0), now));

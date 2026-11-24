@@ -49,7 +49,7 @@ local function explain()
 		"Kenta went down into the Dangerous Sea to study the creatures there, and now they are attacking him! I need a party of #b2 to 6 adventurers of level 140 or above#k to bring him back."
 	)
 	npc:sayOk(
-		`Defeat the monsters around him, bring him #b20 Air Bubbles#k before he drowns, protect him for #b3 minutes#k in the cave and defeat both #bPianus#k, all within 20 minutes. Each Pianus leaves a #t{scale}# for everyone, and I trade #t{goggles}# for {kenta.gogglesPrice} of them. A party may enter 5 times a day.`
+		`Defeat the monsters around him, bring him #b20 Air Bubbles#k before he drowns, protect him for #b3 minutes#k in the cave and defeat both #bPianus#k, all within 20 minutes. Each Pianus leaves a #t{scale}# for everyone, and I trade #t{goggles}# for {kenta.gogglesPrice} of them. A party may enter {user:partyQuestLimit(kenta.event)} times a day.`
 	)
 end
 

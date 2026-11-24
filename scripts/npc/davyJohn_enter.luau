@@ -63,7 +63,7 @@ local function explain()
 		"Lord Pirate has taken over a pirate ship and holds Wu Yang of the Bellflowers captive on it. I need a party of #b3 to 6 adventurers of level 100 or above#k to board the ship and free him."
 	)
 	npc:sayOk(
-		"Fight through the deck, bring me the pirates' marks, seal the doors that power the ship and defeat Lord Pirate. If you find his chest keys, open his chests on the way, but he will not like it. A party may enter 5 times a day."
+		`Fight through the deck, bring me the pirates' marks, seal the doors that power the ship and defeat Lord Pirate. If you find his chest keys, open his chests on the way, but he will not like it. A party may enter {user:partyQuestLimit(lordPirate.event)} times a day.`
 	)
 end
 

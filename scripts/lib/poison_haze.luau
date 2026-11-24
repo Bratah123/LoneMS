@@ -75,7 +75,6 @@ poisonHaze.rules = {
 	levelMin = 70,
 	memberMin = 3,
 	memberMax = 6,
-	dailyLimit = 5,
 	stageExpPercent = 2,
 	finalExpPercent = 5,
 	fountainExpPercent = 5,

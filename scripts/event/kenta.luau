@@ -233,6 +233,7 @@ return {
 	showClock = true,
 	partyQuest = {
 		pquest = 1214,
+		pqEntry = "kenta",
 		entryFields = { 910002000, 910002020, 923040000 },
 		leaderOnly = true,
 		closeBelowMin = false,

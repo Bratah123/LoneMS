@@ -1,0 +1,54 @@
+# pquest = <id> | optional PQuest.img id; uses its dailyChallenge quest when present
+# quest = <id> | optional QuestEx record id when the PQ tracks daily counts in QuestEx
+# record_key = "<key>" | optional timed record key when neither dailyChallenge nor quest is used (default: "pq.<key>")
+# limit = <num> | how many times a player can enter that PQ daily or weekly
+# period = "day" or "week" | whether the PQ resets on daily or weekly
+
+[pq.lord_pirate]
+name = "Lord Pirate"
+pquest = 1204
+limit = 5
+period = "day"
+
+[pq.escape]
+name = "Escape"
+pquest = 1215
+limit = 5
+period = "day"
+
+[pq.kenta]
+name = "Kenta in Danger"
+pquest = 1214
+limit = 5
+period = "day"
+
+[pq.shammos]
+name = "Resurrection of the Hoblin King"
+pquest = 1209
+limit = 5
+period = "day"
+
+[pq.poison_haze]
+name = "Forest of Poison Haze"
+limit = 5
+period = "day"
+
+[pq.netts_pyramid]
+name = "Nett's Pyramid"
+pquest = 1211
+quest = 7242
+limit = 10
+period = "day"
+
+[pq.evolving_system]
+name = "Evolution System"
+pquest = 1321
+quest = 1817
+limit = 3
+period = "day"
+
+[pq.monster_park]
+name = "Monster Park"
+record_key = "mpark.entry"
+limit = 10
+period = "day"

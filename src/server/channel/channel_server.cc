@@ -47,6 +47,7 @@
 #include "net/packets/key_mapped/key_mapped_packet.h"
 #include "net/packets/user/user_packet.h"
 #include "net/packets/user/user_remote_packet.h"
+#include "net/packets/wvs_context/black_list_packet.h"
 #include "net/packets/wvs_context/broadcast_packet.h"
 #include "net/packets/wvs_context/dojang_packet.h"
 #include "net/packets/wvs_context/guild_packet.h"
@@ -601,6 +602,8 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
   }
   socket->SendPacket(net::packets::wvs_context::EventNameTag(
       entered.character_data().records()));
+  socket->SendPacket(net::packets::wvs_context::BlackListLoadDone(
+      entered.character_data().records().black_list));
   SendBuffedChannelNotice(entered, field->channel_id());
   LoadRewardBox(*this, entered);
   util::LogInfo("[{}] Character {} entered field {}.", name(),

@@ -614,8 +614,12 @@ const MobTemporaryStatEntry* Mob::GetTemporaryStat(
 }
 
 bool Mob::RefusesTemporaryStat(const MobTemporaryStatEntry& entry) const {
-  return entry.stat == MobStatFlag::kStun && IsBanbanBossMob(template_id()) &&
-         wz::SkillInfo::Get().GetSkill(entry.reason) != nullptr;
+  const bool stun = entry.stat == MobStatFlag::kStun;
+  // A bind stops the afterDead attack whose end is the mob's only death
+  const bool refused = (stun && IsBanbanBossMob(template_id())) ||
+                       ((stun || entry.stat == MobStatFlag::kFreeze) &&
+                        HasAfterDeadAttack(mob_template()));
+  return refused && wz::SkillInfo::Get().GetSkill(entry.reason) != nullptr;
 }
 
 MobStatFlags Mob::SetTemporaryStat(
@@ -624,8 +628,9 @@ MobStatFlags Mob::SetTemporaryStat(
   bool refresh_only = true;
   for (const MobTemporaryStatEntry& entry : entries) {
     if (RefusesTemporaryStat(entry)) {
-      util::LogDebug("[Mob] {} ({}) refused player skill {} Stun",
-                     object_id_, template_id(), entry.reason);
+      util::LogDebug("[Mob] {} ({}) refused player skill {} stat {}",
+                     object_id_, template_id(), entry.reason,
+                     std::to_underlying(entry.stat));
       continue;
     }
     if (!IsSupportedMobTemporaryStat(entry.stat)) {
@@ -920,6 +925,12 @@ bool IsBanbanBossMob(const int32_t template_id) {
   return std::ranges::contains(constants::kBanbanBossMobTemplates, template_id);
 }
 
+bool HasAfterDeadAttack(const wz::MobTemplate& mob_template) {
+  return std::ranges::any_of(
+      mob_template.attacks(),
+      [](const wz::MobAttackInfo& attack) { return attack.after_dead != 0; });
+}
+
 const wz::MobDamageModification* FindDamageModification(
     const wz::MobTemplate& mob_template, const int32_t job) {
   return FindDamageModification(mob_template.damage_modifications(), job);
@@ -1126,8 +1137,8 @@ bool Mob::SetAttackBlock(const uint32_t mask,
 bool Mob::TakeCallSkillAttackUse(const int32_t attack_index,
                                  const MobStatClock::duration cooltime,
                                  const MobStatClock::time_point now) {
-  const auto found = std::ranges::find(call_skill_attack_uses_, attack_index,
-                                       &MobCallSkillAttackUse::attack_index);
+  auto* const found = std::ranges::find(call_skill_attack_uses_, attack_index,
+                                        &MobCallSkillAttackUse::attack_index);
   if (found != call_skill_attack_uses_.end() && now < found->ready_at) {
     return false;
   }

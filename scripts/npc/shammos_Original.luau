@@ -19,5 +19,5 @@ if choice == 0 then
 elseif choice == 1 then
 	shammos.exchange(npc, user)
 elseif choice == 2 then
-	shammos.explain(npc)
+	shammos.explain(npc, user)
 end

@@ -17,7 +17,7 @@ return {
 		wholeParty = true,
 		requiredQuest = 1807,
 		sharedPickups = { 4310060 },
-		daily = { quest = 1817, limit = 3 },
+		pqEntry = "evolving_system",
 		timeLimit = 15 * 60,
 		showClock = false,
 		mobScaling = "party",

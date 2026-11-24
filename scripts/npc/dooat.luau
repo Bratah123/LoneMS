@@ -50,9 +50,7 @@ local function explain()
 		"Nett's Pyramid is overrun. Monsters march on the Obelisk in 20 waves, and every one that reaches it drains its life. Keep it standing until the last wave falls."
 	)
 	npc:sayOk(
-		"Defeat monsters to earn points, then spend them in the shop on the Eyes of the gods. You earn one #t"
-			.. emerald
-			.. "# for each wave you clear. Parties of 1 to 4 may enter 10 times a day."
+		`Defeat monsters to earn points, then spend them in the shop on the Eyes of the gods. You earn one #t{emerald}# for each wave you clear. Parties of 1 to 4 may enter {user:partyQuestLimit(nettsPyramid.modes.normal.event)} times a day.`
 	)
 end
 

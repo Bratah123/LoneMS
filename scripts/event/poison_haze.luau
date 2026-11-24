@@ -177,7 +177,7 @@ return {
 		memberMax = rules.memberMax,
 		entryFields = { field.guestHouse, field.ellinForest },
 		leaderOnly = true,
-		daily = { limit = rules.dailyLimit },
+		pqEntry = "poison_haze",
 		partyPoints = rules.partyPoints,
 		closeBelowMin = false,
 		pullParty = true,

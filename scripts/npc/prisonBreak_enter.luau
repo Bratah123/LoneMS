@@ -52,7 +52,7 @@ local function explain()
 		"The Lion King's guards lock up every explorer they catch in the Aerial Prison, at the top of the Hidden Tower. I need a party of #b3 to 6 adventurers of level 120 or above#k to get them out."
 	)
 	npc:sayOk(
-		`Climb past the traps, defeat the guards, find your way through the Dark Tower maze, open the four prison doors with Prison Keys and defeat Prison Guard Ani, all within 20 minutes. Each of you gets a #t{guardKey}#, and I trade a belt for {escape.beltPrice} of them. A party may enter 5 times a day.`
+		`Climb past the traps, defeat the guards, find your way through the Dark Tower maze, open the four prison doors with Prison Keys and defeat Prison Guard Ani, all within 20 minutes. Each of you gets a #t{guardKey}#, and I trade a belt for {escape.beltPrice} of them. A party may enter {user:partyQuestLimit(escape.event)} times a day.`
 	)
 end
 

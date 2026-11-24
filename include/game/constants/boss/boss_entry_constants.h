@@ -14,7 +14,8 @@ inline constexpr int32_t kMaxRequiredBossClears = 1000;
 inline constexpr size_t kMaxBossEntryGroupKeyLength = 32;
 inline constexpr size_t kMaxBossEntryGroups = 64;
 inline constexpr int32_t kMaxBossEntryLimit = 100;
-inline constexpr std::string_view kBossEntryDataFile = "boss_entry.toml";
+inline constexpr std::string_view kBossEntryDataFile =
+    "instances/boss_entry.toml";
 
 }  // namespace lonems::game::constants
 

@@ -15,7 +15,7 @@ CREATE TABLE schema_version (
   CONSTRAINT schema_version_single_row CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO schema_version (id, version) VALUES (1, 44);
+INSERT INTO schema_version (id, version) VALUES (1, 45);
 
 CREATE TABLE accounts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -991,6 +991,13 @@ CREATE TABLE wish_items (
   commodity_sn INT NOT NULL DEFAULT 0,
   PRIMARY KEY (character_id, slot),
   CONSTRAINT wish_items_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE black_list (
+  character_id INT UNSIGNED NOT NULL,
+  target_ign VARCHAR(13) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT '',
+  PRIMARY KEY (character_id, target_ign),
+  CONSTRAINT black_list_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE beauty_album_slots (

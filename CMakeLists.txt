@@ -513,6 +513,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/wvs_context/drop_handler.cc
     src/net/handlers/wvs_context/alliance_handler.cc
     src/net/handlers/wvs_context/friend_handler.cc
+    src/net/handlers/wvs_context/black_list_handler.cc
     src/net/handlers/wvs_context/guild_handler.cc
     src/net/handlers/wvs_context/party_handler.cc
     src/net/handlers/wvs_context/wait_queue_handler.cc
@@ -605,6 +606,7 @@ add_library(lonems_core OBJECT
     src/net/packets/wvs_context/anti_macro_packet.cc
     src/net/packets/wvs_context/party_skill_summon_packet.cc
     src/net/packets/wvs_context/friend_packet.cc
+    src/net/packets/wvs_context/black_list_packet.cc
     src/net/packets/wvs_context/broadcast_packet.cc
     src/net/packets/wvs_context/guild_packet.cc
     src/net/packets/wvs_context/party_packet.cc
@@ -863,6 +865,7 @@ target_sources(lonems_core PRIVATE
     src/script/binding/donor_binding.cc
     src/script/binding/vega_binding.cc
     src/server/channel/user_rename.cc
+    src/server/channel/black_list.cc
     src/user/inventory/vega.cc
     src/net/handlers/wvs_context/item_mixer_handler.cc
     src/user/inventory/user_item_mixer.cc

@@ -38,7 +38,7 @@ elseif choice == 1 then
 elseif choice == 2 then
 	shammos.exchange(npc, user)
 elseif choice == 3 then
-	shammos.explain(npc)
+	shammos.explain(npc, user)
 elseif choice == 4 then
 	user:warp(shammos.field.guestHouse)
 end

@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "game/constants/social/friend_constants.h"
+#include "net/packets/wvs_context/black_list_packet.h"
 #include "user/user.h"
 
 namespace lonems::game::field {
@@ -49,8 +50,19 @@ class UserFriends {
   // CP 337 10. LP 101 43 raises the cap, LP 101 44 refuses it
   [[nodiscard]] bool IncFriendMax() const;
 
+  // CP 480 add before its name lookup. False when LP 333 already refused it
+  [[nodiscard]] bool BeginBlackListInsert(std::string_view target_ign);
+  // target_ign is the stored spelling. Out of a field it only clears the lock
+  void FinishBlackListInsert(net::packets::wvs_context::BlackListResult result,
+                             std::string_view target_ign);
+  void DeleteBlackList(std::string_view target_ign) const;
+  void RefuseBlackListRequest() const;
+
  private:
+  [[nodiscard]] bool IsBlackListed(std::string_view target_ign) const;
+
   User& user_;
+  bool black_list_insert_pending_ = false;
   int64_t friend_request_budget_ = game::constants::kFriendRequestBurst;
   std::chrono::steady_clock::time_point friend_request_refilled_;
 };

@@ -84,22 +84,6 @@ limit = 1
 period = "week"
 requires_clears = { group = "vellum_normal", count = 10 }
 
-[boss.von_bon_normal]
-name = "Von Bon"
-boss_party = 5
-difficulties = [1]
-limit = 1
-period = "day"
-count_clears = true
-
-[boss.von_bon_chaos]
-name = "Chaos Von Bon"
-boss_party = 5
-difficulties = [3]
-limit = 1
-period = "week"
-requires_clears = { group = "von_bon_normal", count = 10 }
-
 [boss.gollux]
 name = "Gollux"
 boss_party = 14

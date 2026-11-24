@@ -406,6 +406,13 @@ Result<std::optional<uint32_t>> FindCharacterIdByName(
                                StatementId::kSelectCharacterIdByName, name);
 }
 
+Result<std::optional<BlackListTargetRow>> FindBlackListTarget(
+    Connection& connection, const std::string_view name,
+    const uint8_t world_id) {
+  return QueryOne<BlackListTargetRow>(
+      connection, StatementId::kSelectBlackListTarget, name, world_id);
+}
+
 Result<uint32_t> CountCharacters(Connection& connection,
                                  const uint32_t account_id,
                                  const uint8_t world_id) {

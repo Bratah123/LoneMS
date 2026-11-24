@@ -106,6 +106,7 @@
   T(EventNameTag, event_name_tags, "event_name_tags",                          \
     "category, tag_states, active_tag", "?, ?, ?")                             \
   T(WishItem, wish_items, "wish_items", "slot, commodity_sn", "?, ?")          \
+  T(BlackListTarget, black_list, "black_list", "target_ign", "?")              \
   T(BeautyAlbumSlot, beauty_album_slots, "beauty_album_slots",                 \
     "slot, look, mix_base_hair_color, mix_add_hair_color, "                    \
     "mix_hair_base_prob",                                                      \

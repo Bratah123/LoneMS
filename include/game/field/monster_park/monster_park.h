@@ -39,6 +39,7 @@ class FieldInstance;
 [[nodiscard]] int32_t MonsterParkSpecialMobOf(
     const constants::MonsterParkCourseInfo& course);
 
+[[nodiscard]] int32_t MonsterParkDailyLimit();
 [[nodiscard]] int32_t MonsterParkEntriesToday(
     const character::CharacterData& data,
     std::chrono::system_clock::time_point now);

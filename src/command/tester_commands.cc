@@ -31,6 +31,7 @@
 #include "game/constants/character/timed_record_constants.h"
 #include "game/constants/instance/dojang_constants.h"
 #include "game/constants/instance/monster_park_constants.h"
+#include "game/constants/instance/party_quest_constants.h"
 #include "game/constants/instance/the_seed_constants.h"
 #include "game/field/dojang/dojang.h"
 #include "game/field/field.h"
@@ -39,6 +40,7 @@
 #include "game/field/instance_lives.h"
 #include "game/field/monster_park/monster_park.h"
 #include "game/field/party_quest/party_quest.h"
+#include "game/field/party_quest/pq_entry.h"
 #include "game/field/pool/rune_stone_pool.h"
 #include "game/field/pool/user_pool.h"
 #include "game/field/the_seed/the_seed.h"
@@ -606,13 +608,12 @@ LONEMS_COMMAND("mobai", kTester, "[object id]",
   context.Reply("Forbid {}, after delay {}", open_or_in(state.forbid_until()),
                 open_or_in(state.after_delay_until()));
   const game::mob::MobAttackChain& chain = mob->attack_chain();
-  context.Reply(
-      "Chain: {}, banban casting {}",
-      chain.queued == game::mob::kNoMobChainStep
-          ? std::string("none")
-          : std::format("attack {} queued {:.1f} s ago",
-                        chain.queued, -seconds_until(chain.queued_at)),
-      mob->banban_casting());
+  context.Reply("Chain: {}, banban casting {}",
+                chain.queued == game::mob::kNoMobChainStep
+                    ? std::string("none")
+                    : std::format("attack {} queued {:.1f} s ago", chain.queued,
+                                  -seconds_until(chain.queued_at)),
+                mob->banban_casting());
   if (behavior != nullptr) {
     std::string thresholds;
     const std::span<const uint8_t> declared = behavior->hp_thresholds();
@@ -655,16 +656,16 @@ LONEMS_COMMAND("mobai", kTester, "[object id]",
         cooling > 0 ? std::format("cooling {:.1f} s", cooling)
                     : std::string("ready"),
         state.uses(index),
-        hp_below != 0 ? std::format("hp gate {}% (now {}%)", hp_below,
-                                    mob->hp_percent())
-                      : std::string("no hp gate"),
+        hp_below != 0
+            ? std::format("hp gate {}% (now {}%)", hp_below, mob->hp_percent())
+            : std::string("no hp gate"),
         window.unbounded()
             ? std::string()
-            : std::format(", encounter hp window ({}%, {}%] {}",
-                          static_cast<int32_t>(window.above_percent),
-                          static_cast<int32_t>(window.at_most_percent),
-                          window.Holds(mob->hp(), mob->max_hp()) ? "open"
-                                                                 : "shut"),
+            : std::format(
+                  ", encounter hp window ({}%, {}%] {}",
+                  static_cast<int32_t>(window.above_percent),
+                  static_cast<int32_t>(window.at_most_percent),
+                  window.Holds(mob->hp(), mob->max_hp()) ? "open" : "shut"),
         scripted_only ? ", encounter only" : "",
         skills[index].only_fsm != 0 ? ", onlyFsm" : "");
   }
@@ -863,6 +864,46 @@ LONEMS_COMMAND("bossentry", kTester, "[info | reset [group]]",
     return;
   }
   context.Reply("Usage: !bossentry [info | reset [group]]");
+}
+
+LONEMS_COMMAND("pqentry", kTester, "[info | reset [group]]",
+               "Shows your PQ entries, or clears every group or one.") {
+  user::User& user = context.user();
+  const std::span<const std::string_view> args = context.args();
+  const auto now = std::chrono::system_clock::now();
+  const game::field::PqEntryInfo& info = game::field::PqEntryInfo::Get();
+  if (args.empty() || (args.size() == 1 && args[0] == "info")) {
+    if (info.groups().empty()) {
+      context.Reply("No PQ entry groups are loaded.");
+      return;
+    }
+    for (const game::field::PqEntryGroup& group : info.groups()) {
+      context.Reply(
+          "{} ({}) {}/{}, resets in {}.", group.name, group.key,
+          game::field::PqEntriesUsed(user.character_data(), group, now),
+          group.limit, game::boss::TimeUntilResetText(group.period, now));
+    }
+    return;
+  }
+  if (args[0] == "reset" && args.size() == 1) {
+    game::field::ResetAllPqEntries(user, now);
+    context.Reply("Every PQ entry cleared.");
+    return;
+  }
+  if (args[0] == "reset" && args.size() == 2) {
+    const game::field::PqEntryGroup* group =
+        args[1].size() <= game::constants::kMaxPqEntryGroupKeyLength
+            ? info.Find(args[1])
+            : nullptr;
+    if (group == nullptr) {
+      context.Reply("No such PQ entry group. !pqentry info lists them.");
+      return;
+    }
+    game::field::ResetPqEntry(user, *group, now);
+    context.Reply("{} entries cleared.", group->name);
+    return;
+  }
+  context.Reply("Usage: !pqentry [info | reset [group]]");
 }
 
 LONEMS_COMMAND("timedrecord", kTester,
@@ -1516,7 +1557,7 @@ void ReplyMonsterPark(const CommandContext& context) {
   context.Reply(
       "Monster Park: {} / {} entries today, {} ticket buys left.",
       game::field::MonsterParkEntriesToday(user.character_data(), now),
-      game::constants::kMonsterParkDailyEntries,
+      game::field::MonsterParkDailyLimit(),
       game::field::MonsterParkTicketBuysLeft(user.character_data(), now));
   const game::field::MonsterParkRules* rules =
       game::field::FindMonsterParkRules(user);
@@ -1550,7 +1591,7 @@ LONEMS_COMMAND("mpark", kTester, kMonsterParkUsage,
   }
   if (action == "entries" && args.size() == 2) {
     if (const std::optional<int32_t> count = ParseTheSeedArg<int32_t>(
-            args, 1, 0, game::constants::kMonsterParkDailyEntries)) {
+            args, 1, 0, game::field::MonsterParkDailyLimit())) {
       game::field::SetMonsterParkEntries(user, *count,
                                          std::chrono::system_clock::now());
       context.Reply("Monster Park entries today set to {}.", *count);

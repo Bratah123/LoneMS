@@ -65,7 +65,7 @@ local function explain()
 		`A creeping poison haze has corrupted the western forest. I need a party of #b{rules.memberMin} to {rules.memberMax} adventurers of level {rules.levelMin} or above#k to push through and cleanse it.`
 	)
 	npc:sayOk(
-		`Clear the poisoned trees, purify poison to dissolve the spine, find me in the haze maze, capture weakened Sprights with Purification Marbles, recover the Purple Stone of Magic, and defeat the Poison Golem. A party may enter {rules.dailyLimit} times a day.`
+		`Clear the poisoned trees, purify poison to dissolve the spine, find me in the haze maze, capture weakened Sprights with Purification Marbles, recover the Purple Stone of Magic, and defeat the Poison Golem. A party may enter {user:partyQuestLimit(poisonHaze.event)} times a day.`
 	)
 end
 

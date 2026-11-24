@@ -29,8 +29,6 @@ local kVaultStage = kStageCount + 1
 -- Quest.wz 1343: Time Limit 20 min, Party Size 1+
 local kRunSeconds = 1200
 local kPartyMax = 6
-local kDailyKey = "mpark.entry"
-local kDailyLimit = 10
 local kNextPortal = "next00"
 local kFinalPortal = "final00"
 local kClearScreen = "monsterPark/clear"
@@ -210,7 +208,7 @@ function monsterPark.partyQuest(slug: string): { [string]: any }
 		memberMin = 1,
 		memberMax = kPartyMax,
 		timeLimit = kRunSeconds,
-		daily = { key = kDailyKey, limit = kDailyLimit },
+		pqEntry = "monster_park",
 		sharedPickups = { monsterPark.coin },
 		items = {},
 	}

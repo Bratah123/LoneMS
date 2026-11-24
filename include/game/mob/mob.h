@@ -79,6 +79,8 @@ inline constexpr int32_t kForcedBossMobId = 8610009;
 // CMobTemplate::IsMinion 0xA93250
 [[nodiscard]] bool IsMinionTemplate(int32_t template_id);
 [[nodiscard]] bool IsBanbanBossMob(int32_t template_id);
+// Its controller sends CP 659 to end it once an afterDead attack plays
+[[nodiscard]] bool HasAfterDeadAttack(const wz::MobTemplate& mob_template);
 // DamageModificationList::FindRuleForJob 0x580B70: first rule for the job
 [[nodiscard]] const wz::MobDamageModification* FindDamageModification(
     const wz::MobTemplate& mob_template, int32_t job);
@@ -534,8 +536,7 @@ class Mob {
   void ClearAttackChain() { attack_chain_ = MobAttackChain{}; }
   bool ExpireStaleAttackChain(MobStatClock::time_point now);
   void ForgetParkedAttackChain(uint32_t character_id);
-  void OpenAttackStepHits(int32_t attack_index,
-                          MobStatClock::time_point until);
+  void OpenAttackStepHits(int32_t attack_index, MobStatClock::time_point until);
   [[nodiscard]] bool IsAttackStepHitOpen(int32_t attack_index,
                                          MobStatClock::time_point now) const;
   [[nodiscard]] MobStatClock::time_point attack_block_set_at() const {

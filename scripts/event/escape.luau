@@ -189,6 +189,7 @@ return {
 	showClock = true,
 	partyQuest = {
 		pquest = 1215,
+		pqEntry = "escape",
 		entryFields = { 910002000, 910002020 },
 		leaderOnly = true,
 		closeBelowMin = false,

@@ -174,7 +174,7 @@ LONEMS_SCRIPT_METHOD(User, monsterParkEntries, "(self) -> (number, number)") {
   const user::User& user = ResolveUser(self, args.state());
   static_cast<void>(args.Return(game::field::MonsterParkEntriesToday(
       user.character_data(), std::chrono::system_clock::now())));
-  return 1 + args.Return(game::constants::kMonsterParkDailyEntries);
+  return 1 + args.Return(game::field::MonsterParkDailyLimit());
 }
 
 LONEMS_SCRIPT_METHOD(User, monsterParkTicketBuysLeft, "(self) -> number") {

@@ -347,6 +347,9 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
       .sql = "SELECT NEXT VALUE FOR item_sn_sequence"},
      {.id = StatementId::kSelectCharacterIdByName,
       .sql = "SELECT id FROM characters WHERE name = ?"},
+     {.id = StatementId::kSelectBlackListTarget,
+      .sql = "SELECT c.name, a.grade_code FROM characters c JOIN accounts a "
+             "ON a.id = c.account_id WHERE c.name = ? AND c.world_id = ?"},
      {.id = StatementId::kCountCharactersByAccountWorld,
       .sql = "SELECT COUNT(*) FROM characters WHERE account_id = ? AND "
              "world_id = ?"},

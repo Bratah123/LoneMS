@@ -541,6 +541,13 @@ struct EventNameTag {
   void Encode(net::OutPacket& packet) const;
 };
 
+// CharacterBlackList: one sTargetIGN, CWvsContext+31244 (not CharacterData)
+struct BlackListTarget {
+  RecordName target_ign;
+
+  LONEMS_COLUMNS(target_ign)
+};
+
 // CCashShop LoadWish_Done 0x5D87D0 and SetWish_Done 0x5DA040 read 10 u32
 inline constexpr size_t kWishListCount = 10;
 

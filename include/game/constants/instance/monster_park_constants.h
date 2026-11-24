@@ -306,6 +306,7 @@ inline constexpr int32_t kMonsterParkSpecialMobLast = 9800140;
 inline constexpr int32_t kMonsterParkSpecialMobChance = 5;
 
 inline constexpr int32_t kMonsterParkDailyEntries = 10;
+inline constexpr std::string_view kMonsterParkPqEntryKey = "monster_park";
 inline constexpr std::string_view kMonsterParkEntryRecord = "mpark.entry";
 inline constexpr std::string_view kMonsterParkTicketBuyRecord =
     "mpark.ticket_buy";

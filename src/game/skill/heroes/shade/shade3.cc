@@ -129,7 +129,7 @@ LONEMS_AFFECTED_AREA_TICK(SkillId::kHidden3SpiritTrap) {
     }
     if (mob.dead() ||
         mob.GetTemporaryStat(mob::MobStatFlag::kFreeze) != nullptr ||
-        !area.rect.ContainsMob(mob)) {
+        !area.rect.ContainsMob(mob) || mob.RefusesTemporaryStat(freeze)) {
       continue;
     }
     inside[count++] = mob.object_id();

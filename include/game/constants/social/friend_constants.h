@@ -40,6 +40,9 @@ inline constexpr size_t kFriendGroupMaxLength = 16;
 inline constexpr size_t kFriendNickMaxLength = 12;
 inline constexpr size_t kFriendMemoMaxLength = 255;
 
+// CTabBlackList::OnAddRequest 0x13E6450 checks no size, so the server caps it
+inline constexpr size_t kMaxBlackList = 100;
+
 // Capacity of a new character
 inline constexpr uint8_t kDefaultFriendMax = 30;
 // Requests a character may hold unanswered

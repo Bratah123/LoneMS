@@ -2837,10 +2837,7 @@ bool Field::OnMobAfterDead(const user::User& controller, const ObjectId mob_id,
   const mob::Mob* mob = mob_pool_.Find(mob_id);
   if (mob == nullptr || mob->dead() ||
       mob->controller() != controller.character_id() ||
-      std::ranges::none_of(mob->mob_template().attacks(),
-                           [](const wz::MobAttackInfo& attack) {
-                             return attack.after_dead != 0;
-                           })) {
+      !mob::HasAfterDeadAttack(mob->mob_template())) {
     return false;
   }
   HandleMobDeath(mob_id,
@@ -4776,8 +4773,8 @@ void Field::OnUserDied(user::User& user) {
 }
 
 TransferTarget Field::DeathReturnTarget(const user::User& user) const {
-  const auto death_return_override =
-      [this, &user] -> std::optional<TransferTarget> {
+  const auto death_return_override = [this,
+                                      &user] -> std::optional<TransferTarget> {
     const std::optional<int32_t> override_field =
         instance_->DeathReturnOverride(field_id());
     if (!override_field || !instance_->Contains(*override_field) ||

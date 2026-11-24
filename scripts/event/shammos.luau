@@ -159,6 +159,7 @@ return {
 	showClock = true,
 	partyQuest = {
 		pquest = shammos.pquest,
+		pqEntry = "shammos",
 		entryFields = { field.guestHouse, field.guestHouseAdvanced, field.chiefResidence, field.lobby },
 		leaderOnly = true,
 		closeBelowMin = true,

@@ -162,12 +162,12 @@ function shammos.enter(npc: Npc, user: User)
 	user:createInstance(shammos.event, nil, true)
 end
 
-function shammos.explain(npc: Npc)
+function shammos.explain(npc: Npc, user: User)
 	npc:sayNext(
 		"Rex the Hoblin King is sealed deep inside the Ice Ravine. I need a party of #b2 to 6 adventurers of level 150 or above#k to escort me to the seal."
 	)
 	npc:sayOk(
-		`Clear Ice Ravine 1, stay close while escorting me through Ice Ravine 2 and 3, and defeat #bRex#k in the Ancient Ice Cave, all within 20 minutes. Each clear awards #b{shammos.clearMarks} #t{shammos.item.mark}#s#k to trade for Rex's Earrings or Rex's Hyena. A party may enter 5 times a day.`
+		`Clear Ice Ravine 1, stay close while escorting me through Ice Ravine 2 and 3, and defeat #bRex#k in the Ancient Ice Cave, all within 20 minutes. Each clear awards #b{shammos.clearMarks} #t{shammos.item.mark}#s#k to trade for Rex's Earrings or Rex's Hyena. A party may enter {user:partyQuestLimit(shammos.event)} times a day.`
 	)
 end
 

@@ -31,6 +31,7 @@ using FieldClock = std::chrono::steady_clock;
 class Field;
 class FieldInstance;
 class FieldManager;
+struct PqEntryGroup;
 struct InstanceMobDied;
 struct InstanceReactorChanged;
 struct InstancePartyQuestRequest;
@@ -123,6 +124,7 @@ struct PartyQuestDefinition {
   bool whole_party = false;
   bool solo = false;
   bool prepared_entry = false;
+  const PqEntryGroup* pq_entry = nullptr;
   uint16_t record_daily_quest = 0;
   // A timed record limit, only for a PQuest.img entry with no dailyChallenge
   int32_t record_daily_limit = 0;

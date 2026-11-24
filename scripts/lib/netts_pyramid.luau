@@ -30,8 +30,6 @@ nettsPyramid.modes = {
 -- Seconds the result window shows before the party moves on
 local kResultShowSeconds = 10
 local kExitRoomSeconds = 60
-local kDailyQuest = 7242
-local kDailyLimit = 10
 local kDefenseStage = 1
 
 local function logRun(instance: Instance, text: string)
@@ -59,7 +57,7 @@ function nettsPyramid.partyQuest(mode: string): { [string]: any }
 		solo = true,
 		levelMin = settings.levelMin,
 		levelMax = settings.levelMax,
-		daily = { quest = kDailyQuest, limit = kDailyLimit },
+		pqEntry = "netts_pyramid",
 		partyPoints = settings.partyPoints,
 		mobScaling = "party",
 		rejoin = false,

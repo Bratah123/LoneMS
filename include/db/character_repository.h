@@ -402,6 +402,17 @@ struct CharacterLookRows {
 [[nodiscard]] Result<std::optional<uint32_t>> FindCharacterIdByName(
     Connection& connection, std::string_view name);
 
+// The stored spelling of a character name and its account's grade code
+struct BlackListTargetRow {
+  FixedString<kCharacterNameLength> name;
+  uint8_t grade_code = 0;
+
+  LONEMS_COLUMNS(name, grade_code)
+};
+
+[[nodiscard]] Result<std::optional<BlackListTargetRow>> FindBlackListTarget(
+    Connection& connection, std::string_view name, uint8_t world_id);
+
 [[nodiscard]] Result<uint32_t> CountCharacters(Connection& connection,
                                                uint32_t account_id,
                                                uint8_t world_id);
