@@ -100,6 +100,7 @@ enum class MobSkillId : int32_t {
   kAreaTimeZone = 191,
   kSummon = 200,
   kSummon2 = 201,
+  kSpaceTimeCollapse = 203,
   kFixDamRBuff = 216,
 };
 
@@ -136,6 +137,9 @@ enum class MobSkillFamily : uint8_t {
   kMobConsume,
   kScreenDamage,
   kAreaForce,
+  kScriptedOnly,
+  kAreaTimeZone,
+  kReturnTeleport,
   kUnsupported,
 };
 
@@ -189,6 +193,10 @@ using MagnetStats = std::array<stat::TemporaryStatEntry, kMagnetStatCount>;
                                           const wz::MobSkillLevelData& data,
                                           int32_t caster_x,
                                           MobStatClock::time_point now);
+[[nodiscard]] int32_t PackReturnTeleportPoint(int16_t x, int16_t y);
+[[nodiscard]] stat::TemporaryStatEntry MakeReturnTeleportStat(
+    int32_t level, const wz::MobSkillLevelData& data, int16_t x, int16_t y,
+    MobStatClock::time_point now);
 [[nodiscard]] int32_t GetMobSummonExceptRange(
     const wz::MobSkillLevelData& data);
 // A mob skill reason of this skill (CMob::ShowAffectedSkill 0xAD1AC0)
@@ -317,6 +325,22 @@ struct MobSkillPickContext {
   bool scripted = false;
 };
 
+inline constexpr uint8_t kFullMobSkillHpWindow = 100;
+
+struct MobSkillHpWindow {
+  uint8_t above_percent = 0;
+  uint8_t at_most_percent = kFullMobSkillHpWindow;
+
+  [[nodiscard]] bool unbounded() const {
+    return above_percent == 0 && at_most_percent == kFullMobSkillHpWindow;
+  }
+  [[nodiscard]] bool valid() const {
+    return above_percent < at_most_percent &&
+           at_most_percent <= kFullMobSkillHpWindow;
+  }
+  [[nodiscard]] bool Holds(int64_t hp, int64_t max_hp) const;
+};
+
 // One mob's skill bookkeeping, which ends with the mob
 class MobSkillState {
  public:
@@ -347,6 +371,11 @@ class MobSkillState {
   [[nodiscard]] bool used_once(const size_t slot) const {
     return used_once_.test(slot);
   }
+  void DelaySlot(size_t slot, MobStatClock::time_point until);
+  [[nodiscard]] const MobSkillHpWindow& hp_window(const size_t slot) const {
+    return hp_windows_[slot];
+  }
+  void SetHpWindow(size_t slot, MobSkillHpWindow window);
   [[nodiscard]] bool threshold_passed(const size_t index) const {
     return thresholds_passed_.test(index);
   }
@@ -367,6 +396,7 @@ class MobSkillState {
   std::optional<MobSkillCommand> pending_;
   MobStatClock::time_point after_delay_until_;
   MobStatClock::time_point forbid_until_;
+  std::array<MobSkillHpWindow, constants::kMaxMobSkillSlots> hp_windows_{};
   MobSkillSlotMask used_once_;
   std::bitset<constants::kMaxMobHpThresholds> thresholds_passed_;
 };

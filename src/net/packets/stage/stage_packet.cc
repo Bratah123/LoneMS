@@ -190,9 +190,9 @@ OutPacket SetField(const user::User& user, const uint8_t channel_id,
   packet.Encode1(field.pvp ? 1 : 0);
   packet.Encode1(user.quests().can_notify_announced_quest() ? 1 : 0);
   if (IsBanbanBaseField(target.field_id)) {
-    packet.Encode1(static_cast<uint8_t>(field.banban_messages.size()));
-    for (const std::string& message : field.banban_messages) {
-      packet.EncodeStr(message);
+    packet.Encode1(static_cast<uint8_t>(field.shown_objects.size()));
+    for (const std::string& object_name : field.shown_objects) {
+      packet.EncodeStr(object_name);
     }
   }
   if (target.field_id == kStackEventGaugeField) {

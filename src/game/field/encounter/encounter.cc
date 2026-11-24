@@ -161,6 +161,27 @@ size_t EncounterContext::CountLivingUsers(const int32_t field_id) const {
       [](const user::User* user) { return !user->dead(); }));
 }
 
+size_t EncounterContext::FindLivingUsers(
+    const int32_t field_id, const std::span<EncounterUserView> out) const {
+  const Field* field = instance_->FindEncounterField(field_id);
+  if (field == nullptr) {
+    return 0;
+  }
+  size_t found = 0;
+  for (const user::User* user : field->user_pool().users()) {
+    if (found == out.size()) {
+      break;
+    }
+    if (user->dead()) {
+      continue;
+    }
+    out[found++] = EncounterUserView{.character_id = user->character_id(),
+                                     .x = user->position().x,
+                                     .y = user->position().y};
+  }
+  return found;
+}
+
 std::optional<int64_t> EncounterContext::Param(
     const std::string_view key) const {
   return instance_->EncounterParam(key);
@@ -350,12 +371,14 @@ bool EncounterContext::FieldNotice(const int32_t field_id,
 
 bool EncounterContext::WarpUsers(const uint32_t character_id,
                                  const int32_t field_id, const uint8_t portal,
-                                 const bool inside, const bool living_only) {
+                                 const bool inside, const bool living_only,
+                                 const int32_t from_field_id) {
   return Queue(EncounterWarp{.character_id = character_id,
                              .field_id = field_id,
                              .portal = portal,
                              .inside = inside,
-                             .living_only = living_only});
+                             .living_only = living_only,
+                             .from_field_id = from_field_id});
 }
 
 bool EncounterContext::SetMobHp(const int32_t field_id, const ObjectId mob_id,
@@ -648,6 +671,91 @@ bool EncounterContext::SetMobAttackBlock(const int32_t field_id,
                                          const uint32_t attack_mask) {
   return Queue(EncounterSetMobAttackBlock{
       .field_id = field_id, .mob_id = mob_id, .attack_mask = attack_mask});
+}
+
+bool EncounterContext::OpenTimerGauge(const int32_t field_id,
+                                      const int32_t total_ms) {
+  if (total_ms <= 0) {
+    return false;
+  }
+  return Queue(
+      EncounterOpenTimerGauge{.field_id = field_id, .total_ms = total_ms});
+}
+
+bool EncounterContext::CloseTimerGauge(const int32_t field_id) {
+  return Queue(EncounterCloseTimerGauge{.field_id = field_id});
+}
+
+bool EncounterContext::AdjustTimeLimit(const int32_t delta_seconds,
+                                       const int32_t cap_seconds) {
+  if (delta_seconds == 0) {
+    return true;
+  }
+  return Queue(EncounterAdjustTimeLimit{.delta_seconds = delta_seconds,
+                                        .cap_seconds = cap_seconds});
+}
+
+bool EncounterContext::ForceUserDeaths(const std::span<const int32_t> field_ids,
+                                       const uint8_t effect) {
+  if (field_ids.empty() || field_ids.size() > kMaxForcedDeathFields) {
+    return false;
+  }
+  EncounterForceUserDeaths action;
+  std::ranges::copy(field_ids, action.field_ids.begin());
+  action.count = field_ids.size();
+  action.effect = effect;
+  return Queue(action);
+}
+
+bool EncounterContext::SetObjectState(const int32_t field_id,
+                                      const std::string_view name,
+                                      const int32_t state) {
+  return Queue(EncounterSetObjectState{
+      .field_id = field_id, .name = name, .state = state});
+}
+
+bool EncounterContext::ForgetObjectStates(const int32_t field_id) {
+  return Queue(EncounterForgetObjectStates{.field_id = field_id});
+}
+
+bool EncounterContext::BreakDownTimeZoneTimeOut(const int32_t field_id,
+                                                const ObjectId mob_id) {
+  return Queue(
+      EncounterBreakDownTimeZone{.field_id = field_id, .mob_id = mob_id});
+}
+
+size_t EncounterContext::FindAffectedAreas(
+    const int32_t field_id, const int32_t skill_id,
+    const std::span<EncounterAreaView> out) const {
+  const Field* field = instance_->FindEncounterField(field_id);
+  if (field == nullptr) {
+    return 0;
+  }
+  size_t found = 0;
+  for (const AffectedArea& area : field->affected_area_pool().areas()) {
+    if (found == out.size()) {
+      break;
+    }
+    if (area.type != AffectedAreaType::kMob || area.skill_id != skill_id) {
+      continue;
+    }
+    out[found++] = EncounterAreaView{.id = area.id,
+                                     .owner_id = area.owner_id,
+                                     .skill_id = area.skill_id,
+                                     .level = area.level,
+                                     .left = area.rect.left,
+                                     .top = area.rect.top,
+                                     .right = area.rect.right,
+                                     .bottom = area.rect.bottom,
+                                     .x = area.x,
+                                     .y = area.y,
+                                     .created = area.created,
+                                     .starts = area.created +
+                                               kAffectedAreaDelayStep *
+                                                   area.start_delay,
+                                     .expires = area.expires};
+  }
+  return found;
 }
 
 std::optional<int64_t> EncounterContext::GetUserMaxHp(

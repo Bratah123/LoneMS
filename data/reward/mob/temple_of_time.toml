@@ -527,7 +527,7 @@ entries = [
   { item = 1002646, min = 1, max = 1, prob = 4000 },  # Black Polax Hat
   { item = 1051107, min = 1, max = 1, prob = 4000 },  # Red Armis
   { item = 1432030, min = 1, max = 1, prob = 4000 },  # Pinaka
-  { item = 1462017, min = 1, max = 1, prob = 4000 },  # Dark Neschere
+  { item = 1462017, min = 1, max = 1, prob = 4000 },  # Dark Neschere 
   { item = 1472053, min = 1, max = 1, prob = 4000 },  # Red Craven
   { item = 1492012, min = 1, max = 1, prob = 4000 },  # Concerto
   { item = 2049100, min = 1, max = 1, prob = 3000 },  # Chaos Scroll 60%

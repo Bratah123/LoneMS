@@ -79,6 +79,7 @@ struct AffectedArea {
   uint32_t owner_id = 0;
   int32_t skill_id = 0;
   uint8_t level = 0;
+  uint16_t start_delay = 0;
   AffectedAreaRect rect;
   int16_t x = 0;
   int16_t y = 0;
@@ -107,7 +108,8 @@ struct AffectedArea {
           AffectedAreaClock::duration::zero()) const;
 };
 
-// An ar01 area created or removed this recently may not be the client's yet
+inline constexpr std::chrono::milliseconds kAffectedAreaDelayStep{100};
+
 inline constexpr std::chrono::milliseconds kAr01InFlightWindow{1000};
 // How far the server position may trail the client's across an ar01 edge
 inline constexpr int32_t kAr01EdgeSlack = constants::kPartySkillRangeSlackX;
@@ -158,7 +160,8 @@ class AffectedAreaPool {
                                          FieldPoint mob_position,
                                          bool facing_left,
                                          AffectedAreaClock::time_point now,
-                                         const UserPool& users);
+                                         const UserPool& users,
+                                         uint16_t start_delay = 0);
   const AffectedArea* CreateMobAreaForce(
       uint32_t mob_id, int32_t skill_id, int32_t level,
       const wz::MobSkillLevelData& data, FieldPoint mob_position,

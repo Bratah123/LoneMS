@@ -46,7 +46,7 @@ export type Text = {
 	menuCancel: string?,
 	notLeader: string,
 	noMode: string?,
-	confirm: (Mode) -> string,
+	confirm: ((Mode) -> string)?,
 	declined: string?,
 	leave: string,
 	stay: string?,
@@ -71,12 +71,15 @@ export type Spec = {
 	afterClear: "loot" | "keepClock",
 	lootSeconds: number?,
 	showClock: boolean?,
+	strictPortals: boolean?,
 	startOn: "enter" | "script",
 	lives: Lives?,
 	encounter: { [string]: number }?,
 	removeItems: { number }?,
 	clearDiseases: { number }?,
+	drainFields: { number }?,
 	onEnter: ((Instance, User, Mode, number) -> ())?,
+	onMobDie: ((Instance, Mode, number, number) -> ())?,
 	onClear: ((Instance, Mode) -> ())?,
 	onLivesGone: ((Instance, Mode) -> ())?,
 }
@@ -86,13 +89,16 @@ export type Event = {
 	bossEntry: string,
 	timeLimit: number,
 	showClock: boolean?,
+	strictPortals: boolean?,
 	lives: Lives?,
 	encounter: { [string]: number }?,
 	entryItem: EntryItem?,
 	returnField: number?,
 	deathReturns: { [number]: number }?,
 	clearDiseases: { number }?,
+	drainFields: { number }?,
 	onEnter: ((Instance, User, number) -> ())?,
+	onMobDie: ((Instance, number, number) -> ())?,
 	onEncounterEnd: (Instance, string) -> (),
 	onLivesGone: (Instance) -> (),
 }
@@ -102,7 +108,7 @@ export type Boss = {
 	acceptParty: (self: Boss, npc: Npc, user: User) -> (),
 	leave: (self: Boss, npc: Npc, user: User) -> (),
 	event: (self: Boss, mode: Mode) -> Event,
-	signal: (self: Boss, user: User, name: string) -> boolean,
+	signal: (self: Boss, user: User, name: string, detail: number?) -> boolean,
 	modeByField: (self: Boss, fieldId: number) -> Mode?,
 	meetsGrade: (self: Boss, npc: Npc, user: User, mode: Mode) -> boolean,
 	openDoor: (self: Boss, user: User) -> (),
@@ -112,6 +118,8 @@ local DEFAULT_DECLINED = "Come back when your party is ready."
 local DEFAULT_NO_MODE = "There is nothing to enter from here."
 local REQ_ITEM_CONSUMED = 1
 local REQ_ITEM_TAKEN_STATE = "bossReqItemTaken"
+local SIGNAL_DETAIL_UNIT = 4294967296
+local MAX_SIGNAL_DETAIL = 2097151
 local MISSING_REQ_ITEM_NOTICE = "You no longer carry the item needed to enter, so you were sent back."
 
 local function defaultNoReqItem(itemId: number): string
@@ -357,7 +365,8 @@ local function acceptParty(self: Boss, npc: Npc, user: User)
 	if not holdsReqItem(spec, npc, user, mode) then
 		return
 	end
-	if not npc:askYesNo(spec.text.confirm(mode)) then
+	local confirm = spec.text.confirm
+	if confirm ~= nil and not npc:askYesNo(confirm(mode)) then
 		npc:sayOk(spec.text.declined or DEFAULT_DECLINED)
 		return
 	end
@@ -423,7 +432,7 @@ local function leave(self: Boss, npc: Npc, user: User)
 	end
 end
 
-local function signal(self: Boss, user: User, name: string): boolean
+local function signal(self: Boss, user: User, name: string, detail: number?): boolean
 	local group = self.spec.group
 	local ids = signals[group]
 	local id = if ids ~= nil then ids[name] else nil
@@ -431,10 +440,18 @@ local function signal(self: Boss, user: User, name: string): boolean
 		log(`{user.name} sent unknown {group} signal {name} in field {user.fieldId}`)
 		return false
 	end
-	if user.field:signalEncounter(id, user.id) then
+	local value = user.id
+	if detail ~= nil then
+		if detail < 0 or detail > MAX_SIGNAL_DETAIL or detail ~= math.floor(detail) then
+			log(`{user.name} sent {group} signal {name} with detail {detail}, which is no small whole number`)
+			return false
+		end
+		value += detail * SIGNAL_DETAIL_UNIT
+	end
+	if user.field:signalEncounter(id, value) then
 		return true
 	end
-	log(`{user.name} sent {group} signal {name} in field {user.fieldId} with no encounter running`)
+	log(`{user.name} sent {group} signal {name} in field {user.fieldId}, which the encounter refused or no encounter runs for`)
 	return false
 end
 
@@ -484,6 +501,33 @@ local function enterHook(spec: Spec, mode: Mode): ((Instance, User, number) -> (
 	end
 end
 
+local function drainFieldsOf(spec: Spec, mode: Mode): { number }?
+	local drainFields = spec.drainFields
+	if drainFields == nil then
+		return nil
+	end
+	local inMode: { number } = {}
+	for _, fieldId in drainFields do
+		if table.find(mode.fields, fieldId) ~= nil then
+			table.insert(inMode, fieldId)
+		end
+	end
+	if #inMode == 0 then
+		return nil
+	end
+	return inMode
+end
+
+local function mobDieHook(spec: Spec, mode: Mode): ((Instance, number, number) -> ())?
+	local onMobDie = spec.onMobDie
+	if onMobDie == nil then
+		return nil
+	end
+	return function(instance: Instance, templateId: number, fieldId: number)
+		onMobDie(instance, mode, fieldId, templateId)
+	end
+end
+
 local function event(self: Boss, mode: Mode): Event
 	local spec = self.spec
 	return {
@@ -491,13 +535,16 @@ local function event(self: Boss, mode: Mode): Event
 		bossEntry = groupOf(spec, mode),
 		timeLimit = mode.fightSeconds or spec.fightSeconds,
 		showClock = spec.showClock,
+		strictPortals = spec.strictPortals,
 		lives = mode.lives or spec.lives,
 		encounter = mergedEncounter(spec, mode),
 		entryItem = entryItemOf(spec, mode),
 		returnField = mode.returnField or spec.returnField,
 		deathReturns = mode.deathReturns,
 		clearDiseases = spec.clearDiseases,
+		drainFields = drainFieldsOf(spec, mode),
 		onEnter = enterHook(spec, mode),
+		onMobDie = mobDieHook(spec, mode),
 		onEncounterEnd = function(instance: Instance, result: string)
 			if result ~= "cleared" then
 				instance:finish()

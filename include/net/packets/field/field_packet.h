@@ -223,6 +223,10 @@ enum class ClockType : uint8_t {
 // CField::OnDestroyClock 0x782540 (LP 396)
 [[nodiscard]] OutPacket DestroyClock();
 
+[[nodiscard]] OutPacket ClockWithArrow(bool slow, int32_t seconds);
+[[nodiscard]] OutPacket TimerGauge(int32_t total_ms, int32_t remaining_ms);
+[[nodiscard]] OutPacket DestroyTimerGauge();
+
 [[nodiscard]] OutPacket GiantBossClock(int32_t total_ms, int32_t remaining_ms);
 [[nodiscard]] OutPacket DestroyGiantBossClock();
 

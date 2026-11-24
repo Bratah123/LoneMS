@@ -260,6 +260,7 @@ std::vector<int32_t>& EncounterDiseases() {
 }
 
 constexpr int32_t kVampDeathActive = 1;
+constexpr uint32_t kReturnTeleportXShift = 16;
 constexpr std::string_view kMobSummonExceptRangeKey = "exceptRange";
 
 // GetDeathMarkIncrease 0xD06780 reads x at n 1 and y at n 2, nothing past it
@@ -350,6 +351,11 @@ struct MissingMobSkillLevel {
          data.x > 0;
 }
 
+[[nodiscard]] bool IsAreaTimeZoneLevelUsable(
+    const wz::MobSkillLevelData& data) {
+  return data.lt.x < data.rb.x && data.lt.y < data.rb.y && data.time > 0;
+}
+
 [[nodiscard]] bool IsScreenDamageLevelUsable(
     const wz::MobSkillLevelData& data) {
   return data.lt.x < data.rb.x && data.lt.y < data.rb.y &&
@@ -366,7 +372,8 @@ struct MissingMobSkillLevel {
   return family == MobSkillFamily::kUserDisease ||
          family == MobSkillFamily::kDispel ||
          family == MobSkillFamily::kBanMap ||
-         family == MobSkillFamily::kScreenDamage;
+         family == MobSkillFamily::kScreenDamage ||
+         family == MobSkillFamily::kReturnTeleport;
 }
 
 [[nodiscard]] std::chrono::milliseconds Seconds(const int32_t seconds) {
@@ -522,7 +529,6 @@ struct Candidate {
   return false;
 }
 
-// Gates 2 to 9 of a slot whose level the server can apply
 [[nodiscard]] bool PassesWzGates(const Mob& mob, MobBehaviorContext& context,
                                  const MobSkillPickContext& pick,
                                  const size_t index,
@@ -540,6 +546,9 @@ struct Candidate {
   }
   const int32_t hp_below = data.GetHpBelow();
   if (hp_below != 0 && std::cmp_greater(mob.hp_percent(), hp_below)) {
+    return false;
+  }
+  if (!state.hp_window(index).Holds(mob.hp(), mob.max_hp())) {
     return false;
   }
   if (entry.use_limit > 0 &&
@@ -643,6 +652,15 @@ MobSkillFamily GetMobSkillFamily(const int32_t skill) {
   if (skill == MobSkillIdValue(MobSkillId::kAreaForce)) {
     return MobSkillFamily::kAreaForce;
   }
+  if (skill == MobSkillIdValue(MobSkillId::kSpaceTimeCollapse)) {
+    return MobSkillFamily::kScriptedOnly;
+  }
+  if (skill == MobSkillIdValue(MobSkillId::kAreaTimeZone)) {
+    return MobSkillFamily::kAreaTimeZone;
+  }
+  if (skill == MobSkillIdValue(MobSkillId::kReturnTeleport)) {
+    return MobSkillFamily::kReturnTeleport;
+  }
   return MobSkillFamily::kUnsupported;
 }
 
@@ -674,6 +692,12 @@ std::string_view MobSkillFamilyName(const MobSkillFamily family) {
       return "screen damage";
     case MobSkillFamily::kAreaForce:
       return "area force";
+    case MobSkillFamily::kScriptedOnly:
+      return "scripted only";
+    case MobSkillFamily::kAreaTimeZone:
+      return "area time zone";
+    case MobSkillFamily::kReturnTeleport:
+      return "return teleport";
     case MobSkillFamily::kUnsupported:
       break;
   }
@@ -748,6 +772,17 @@ bool IsMobSkillLevelUsable(const int32_t skill,
   }
   if (family == MobSkillFamily::kAreaForce) {
     return IsMobAreaForceLevelUsable(data);
+  }
+  if (family == MobSkillFamily::kScriptedOnly) {
+    return IsFieldScriptMobSkillLevel(data);
+  }
+  if (family == MobSkillFamily::kAreaTimeZone) {
+    return IsAreaTimeZoneLevelUsable(data);
+  }
+  if (family == MobSkillFamily::kReturnTeleport) {
+    return data.lt.x < data.rb.x && data.lt.y < data.rb.y && data.time > 0 &&
+           data.time <= kMaxStatSeconds &&
+           stat::IsSupportedTemporaryStat(Cts::kReturnTeleport);
   }
   return skill != MobSkillIdValue(MobSkillId::kInvincible) ||
          data.target_mob_type == kTargetMobTypeUnset ||
@@ -965,6 +1000,28 @@ MagnetStats MakeMagnetStats(const int32_t level,
   return {make(Cts::kMagnet, caster_x), make(Cts::kMagnetArea, data.x)};
 }
 
+int32_t PackReturnTeleportPoint(const int16_t x, const int16_t y) {
+  return static_cast<int32_t>(
+      (uint32_t{static_cast<uint16_t>(x)} << kReturnTeleportXShift) |
+      uint32_t{static_cast<uint16_t>(y)});
+}
+
+stat::TemporaryStatEntry MakeReturnTeleportStat(
+    const int32_t level, const wz::MobSkillLevelData& data, const int16_t x,
+    const int16_t y, const MobStatClock::time_point now) {
+  const auto duration_ms = static_cast<int32_t>(
+      std::clamp<int64_t>(int64_t{data.time} * util::kMillisPerSecond, 0,
+                          std::numeric_limits<int32_t>::max()));
+  stat::TemporaryStatEntry entry;
+  entry.stat = Cts::kReturnTeleport;
+  entry.value = PackReturnTeleportPoint(x, y);
+  entry.reason =
+      MobSkillReason(MobSkillIdValue(MobSkillId::kReturnTeleport), level);
+  entry.duration_ms = duration_ms;
+  entry.expire = now + std::chrono::milliseconds(duration_ms);
+  return entry;
+}
+
 int32_t GetMobSummonExceptRange(const wz::MobSkillLevelData& data) {
   return std::max(data.property[kMobSummonExceptRangeKey].GetInt(0), 0);
 }
@@ -1165,6 +1222,35 @@ void MobSkillState::OnCast(const MobSkillSlot& slot,
   pending_.reset();
 }
 
+void MobSkillState::DelaySlot(const size_t slot,
+                              const MobStatClock::time_point until) {
+  if (slot >= constants::kMaxMobSkillSlots) {
+    return;
+  }
+  next_use_[slot] = std::max(next_use_[slot], until);
+}
+
+void MobSkillState::SetHpWindow(const size_t slot,
+                                const MobSkillHpWindow window) {
+  if (slot >= constants::kMaxMobSkillSlots || !window.valid()) {
+    return;
+  }
+  hp_windows_[slot] = window;
+}
+
+bool MobSkillHpWindow::Holds(const int64_t hp, const int64_t max_hp) const {
+  if (unbounded()) {
+    return true;
+  }
+  if (hp <= 0 || max_hp <= 0) {
+    return false;
+  }
+  const int64_t whole_percent =
+      std::max<int64_t>(hp * int64_t{kFullMobSkillHpWindow} / max_hp, 1);
+  return std::cmp_greater(whole_percent, above_percent) &&
+         std::cmp_less_equal(whole_percent, at_most_percent);
+}
+
 void MobSkillState::StartSpawnCooldowns(
     const std::span<const wz::MobSkillInfo> skills,
     const MobStatClock::time_point spawned) {
@@ -1347,19 +1433,24 @@ MobSkillPlan PlanMobSkill(const Mob& caster, const MobSkillCast& cast,
       return plan;
     case MobSkillFamily::kUserDisease:
     case MobSkillFamily::kDispel:
-    case MobSkillFamily::kBanMap: {
+    case MobSkillFamily::kBanMap:
+    case MobSkillFamily::kReturnTeleport: {
       const size_t limit = data->count > 0 ? static_cast<size_t>(data->count)
                                            : constants::kMaxMobDiseaseTargets;
       const uint32_t aggro_first =
           GetMobSkillTargetAggro(*data) ? caster.controller() : 0;
+      const bool rolls_where_it_lands =
+          plan.family == MobSkillFamily::kUserDisease ||
+          plan.family == MobSkillFamily::kReturnTeleport;
+      const bool random_target =
+          data->random_target != 0 ||
+          plan.family == MobSkillFamily::kReturnTeleport;
       MobSkillUserIds selected{};
-      const size_t picked = SelectMobSkillUsers(targets.user_list(), limit,
-                                                data->random_target != 0, rng,
-                                                selected, aggro_first);
+      const size_t picked =
+          SelectMobSkillUsers(targets.user_list(), limit, random_target, rng,
+                              selected, aggro_first);
       for (size_t index = 0; index < picked; ++index) {
-        // A disease rolls prop with the resist where it lands on the user
-        if (plan.family == MobSkillFamily::kUserDisease ||
-            RollMobSkillProp(*data, rng)) {
+        if (rolls_where_it_lands || RollMobSkillProp(*data, rng)) {
           plan.users[plan.user_count++] = selected[index];
         }
       }
@@ -1419,6 +1510,8 @@ MobSkillPlan PlanMobSkill(const Mob& caster, const MobSkillCast& cast,
     case MobSkillFamily::kMobConsume:
     case MobSkillFamily::kScreenDamage:
     case MobSkillFamily::kAreaForce:
+    case MobSkillFamily::kScriptedOnly:
+    case MobSkillFamily::kAreaTimeZone:
     case MobSkillFamily::kUnsupported:
       return plan;
   }
@@ -1595,7 +1688,8 @@ void LogMobSkillCoverage(const wz::MobInfo& mobs) {
       "[MobSkill] Not commanded: mob stat {}, mob stat area {}, heal {}, "
       "counter {}, user disease {}, dispel {}, ban map {}, summon {}, "
       "teleport {}, area poison {}, mob consume {}, screen damage {}, "
-      "area force {}, unsupported {}, missing level {}, past the cap {}",
+      "area force {}, scripted only {}, area time zone {}, return teleport "
+      "{}, unsupported {}, missing level {}, past the cap {}",
       lost[std::to_underlying(MobSkillFamily::kMobStat)],
       lost[std::to_underlying(MobSkillFamily::kMobStatArea)],
       lost[std::to_underlying(MobSkillFamily::kHeal)],
@@ -1609,6 +1703,9 @@ void LogMobSkillCoverage(const wz::MobInfo& mobs) {
       lost[std::to_underlying(MobSkillFamily::kMobConsume)],
       lost[std::to_underlying(MobSkillFamily::kScreenDamage)],
       lost[std::to_underlying(MobSkillFamily::kAreaForce)],
+      lost[std::to_underlying(MobSkillFamily::kScriptedOnly)],
+      lost[std::to_underlying(MobSkillFamily::kAreaTimeZone)],
+      lost[std::to_underlying(MobSkillFamily::kReturnTeleport)],
       lost[std::to_underlying(MobSkillFamily::kUnsupported)], missing_level,
       over_cap);
   for (const MissingMobSkillLevel& pair :

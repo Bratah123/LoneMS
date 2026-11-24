@@ -1,6 +1,7 @@
 #ifndef LONEMS_GAME_FIELD_FIELD_INSTANCE_H_
 #define LONEMS_GAME_FIELD_FIELD_INSTANCE_H_
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -244,6 +245,7 @@ struct FieldInstanceConfig {
   std::optional<InstanceEntryItem> entry_item;
   std::vector<InstanceDeathReturn> death_returns;
   std::vector<int32_t> clear_diseases;
+  std::vector<int32_t> drain_fields;
 };
 
 // A warp a hook asked for, run by the manager after the hook returns
@@ -255,6 +257,7 @@ struct InstanceWarp {
   // Into the instance's copy of the field, when the instance holds it
   bool inside = true;
   bool living_only = false;
+  int32_t from_field_id = 0;
 };
 
 // Server-only. A private copy of one or more fields, owned by a FieldManager.
@@ -293,6 +296,9 @@ class FieldInstance {
       std::string_view key) const;
   [[nodiscard]] std::optional<int32_t> DeathReturnOverride(
       int32_t field_id) const;
+  [[nodiscard]] bool DrainsPercentHpIn(int32_t field_id) const {
+    return std::ranges::contains(config_.drain_fields, field_id);
+  }
   [[nodiscard]] FieldInstanceOwner* owner() const { return owner_.get(); }
   [[nodiscard]] FieldManager& manager() const { return *manager_; }
   [[nodiscard]] FieldClock::time_point created() const { return created_; }
@@ -367,6 +373,8 @@ class FieldInstance {
   void SetTimeLimit(std::chrono::seconds limit, FieldClock::time_point now);
   // No deadline, and the shown clocks go
   void ClearTimeLimit();
+  void AdjustTimeLimit(int32_t delta_seconds, int32_t cap_seconds,
+                       FieldClock::time_point now);
   void QueueWarp(const InstanceWarp& warp);
   void ExitUser(user::User& user, FieldClock::time_point now);
   [[nodiscard]] bool runs_field_scripts() const {
@@ -445,6 +453,7 @@ class FieldInstance {
                        int32_t field_id);
   void CancelLeavingUserDiseases(const user::User& user) const;
   void RunWarps(FieldClock::time_point now);
+  [[nodiscard]] static bool IsDeadOrDoomed(const user::User& user);
   void WarpUser(user::User& user, TransferTarget target,
                 FieldClock::time_point now);
   void Close(Ending& ending, FieldClock::time_point now);

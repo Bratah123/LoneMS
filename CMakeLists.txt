@@ -175,6 +175,8 @@ add_library(lonems_core OBJECT
     src/game/rune_stone/rune_stone.cc
     src/game/field/field.cc
     src/game/field/field_falling_catcher.cc
+    src/game/field/field_time_zone.cc
+    src/game/field/field_timer_gauge.cc
     src/game/field/field_mob_chain.cc
     src/game/field/follow_character.cc
     src/game/field/field_data.cc
@@ -468,9 +470,11 @@ add_library(lonems_core OBJECT
     src/net/handlers/field/open_gate_handler.cc
     src/net/handlers/field/town_portal_handler.cc
     src/net/handlers/field/rune_stone_handler.cc
+    src/net/handlers/field/timer_gauge_handler.cc
     src/net/handlers/field/chat_handler.cc
     src/net/handlers/user/func_key_mapped_handler.cc
     src/net/handlers/user/mob_zone_handler.cc
+    src/net/handlers/user/return_teleport_handler.cc
     src/net/handlers/user/rootabyss_enter_handler.cc
     src/net/handlers/login/login_handler.cc
     src/net/handlers/login/character_card_handler.cc

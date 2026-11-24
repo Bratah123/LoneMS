@@ -23,6 +23,10 @@ local signals: EncounterSignals = {
 	vellum = {
 		summon = 1,
 	},
+	von_bon = {
+		enterRealm = 2,
+		summon = 1,
+	},
 	von_leon = {
 		summon = 1,
 	},

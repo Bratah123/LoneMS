@@ -81,7 +81,7 @@ local function makeMode(
 end
 
 vellum.mode = {
-	normal = makeMode("normal", "Normal Vellum", "Normal Mode (Lv. %d+)", 1, NORMAL_GARDEN, NORMAL_CAVE, NORMAL_FIGHT_SECONDS, {
+	normal = makeMode("normal", "Normal Vellum", rootAbyss.keyMenuChoice("Normal Mode"), 1, NORMAL_GARDEN, NORMAL_CAVE, NORMAL_FIGHT_SECONDS, {
 		boss = 8930100,
 		tail = NO_TAIL,
 		tailCap = 0,
@@ -102,7 +102,7 @@ vellum.mode = {
 		deepBreathLevel = NO_DEEP_BREATH,
 		deepBreathHp = 0,
 	}),
-	chaos = makeMode("chaos", "Chaos Vellum", "Chaos Mode (Lv. %d+)", 3, CHAOS_GARDEN, CHAOS_CAVE, CHAOS_FIGHT_SECONDS, {
+	chaos = makeMode("chaos", "Chaos Vellum", rootAbyss.keyMenuChoice("Chaos Mode"), 3, CHAOS_GARDEN, CHAOS_CAVE, CHAOS_FIGHT_SECONDS, {
 		boss = 8930000,
 		tail = 8930001,
 		tailCap = 6,

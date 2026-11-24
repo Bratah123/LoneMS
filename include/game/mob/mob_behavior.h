@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
@@ -247,13 +248,29 @@ struct CreateObstacleAtomsAction {
   uint8_t count = 0;
 };
 
+struct SetBanbanCastingAction {
+  bool casting = false;
+};
+
+struct DelaySkillSlotAction {
+  uint8_t slot = 0;
+  std::chrono::milliseconds delay{};
+};
+
+struct SetSkillHpWindowAction {
+  int32_t skill_id = 0;
+  int32_t level = 0;
+  MobSkillHpWindow window;
+};
+
 using MobActionBody =
     std::variant<CommandSkillAction, SetMobStatsAction, ResetMobStatsAction,
                  HealMobAction, SetZoneAction, SignalMobAction,
                  SignalEncounterAction, ApplyUserDiseaseAction, WarpUsersAction,
                  SpawnMobAction, RemoveMobsAction, DamageMobAction,
                  DestroyAction, ResetSuspendAction, TeleportToMapPointAction,
-                 CreateObstacleAtomsAction>;
+                 CreateObstacleAtomsAction, SetBanbanCastingAction,
+                 DelaySkillSlotAction, SetSkillHpWindowAction>;
 
 // One request of a behavior, applied by its own field after the hook returns
 struct MobAction {

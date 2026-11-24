@@ -90,6 +90,7 @@
 #include "wz/item_info.h"
 #include "wz/mob_info.h"
 #include "wz/monster_book_info.h"
+#include "wz/skill_info.h"
 
 namespace lonems::command {
 
@@ -590,13 +591,28 @@ LONEMS_COMMAND("mobai", kTester, "[object id]",
   if (const std::optional<game::mob::MobSkillCommand>& pending =
           state.pending();
       pending.has_value()) {
-    context.Reply("Pending: slot {} skill {} level {}{}{}", pending->slot.index,
-                  pending->slot.skill, pending->slot.level,
-                  pending->forced ? ", forced" : "",
-                  pending->sent() ? ", sent" : "");
+    context.Reply(
+        "Pending: slot {} skill {} level {}, commanded {:.1f} s ago{}{}",
+        pending->slot.index, pending->slot.skill, pending->slot.level,
+        -seconds_until(pending->issued), pending->forced ? ", forced" : "",
+        pending->sent() ? ", sent" : "");
   } else {
     context.Reply("Pending: none");
   }
+  const auto open_or_in = [&](const game::mob::MobStatClock::time_point at) {
+    const double left = seconds_until(at);
+    return left > 0 ? std::format("in {:.1f} s", left) : std::string("open");
+  };
+  context.Reply("Forbid {}, after delay {}", open_or_in(state.forbid_until()),
+                open_or_in(state.after_delay_until()));
+  const game::mob::MobAttackChain& chain = mob->attack_chain();
+  context.Reply(
+      "Chain: {}, banban casting {}",
+      chain.queued == game::mob::kNoMobChainStep
+          ? std::string("none")
+          : std::format("attack {} queued {:.1f} s ago",
+                        chain.queued, -seconds_until(chain.queued_at)),
+      mob->banban_casting());
   if (behavior != nullptr) {
     std::string thresholds;
     const std::span<const uint8_t> declared = behavior->hp_thresholds();
@@ -615,7 +631,11 @@ LONEMS_COMMAND("mobai", kTester, "[object id]",
   for (size_t index = 0; index < skills.size(); ++index) {
     const std::optional<game::mob::MobSkillSlot> slot =
         game::mob::MakeMobSkillSlot(mob->mob_template(), index);
-    if (!slot.has_value()) {
+    const bool scripted_only =
+        !slot.has_value() &&
+        game::mob::MakeMobSkillSlot(mob->mob_template(), index, true)
+            .has_value();
+    if (!slot.has_value() && !scripted_only) {
       context.Reply(ReplyStyle::kNote,
                     "Slot {}: {} level {}, not commanded ({})", index,
                     skills[index].skill, skills[index].level,
@@ -623,12 +643,30 @@ LONEMS_COMMAND("mobai", kTester, "[object id]",
                         game::mob::GetMobSkillFamily(skills[index].skill)));
       continue;
     }
+    const wz::MobSkillLevelData* data =
+        wz::SkillInfo::Get().GetMobSkillLevelData(skills[index].skill,
+                                                  skills[index].level);
+    const int32_t hp_below = data != nullptr ? data->GetHpBelow() : 0;
     const double cooling = seconds_until(state.next_use(index));
-    context.Reply("Slot {}: {} level {}, {}, used {}", index, slot->skill,
-                  slot->level,
-                  cooling > 0 ? std::format("cooling {:.1f} s", cooling)
-                              : std::string("ready"),
-                  state.uses(index));
+    const game::mob::MobSkillHpWindow& window = state.hp_window(index);
+    context.Reply(
+        "Slot {}: {} level {}, {}, used {}, {}{}{}{}", index,
+        skills[index].skill, skills[index].level,
+        cooling > 0 ? std::format("cooling {:.1f} s", cooling)
+                    : std::string("ready"),
+        state.uses(index),
+        hp_below != 0 ? std::format("hp gate {}% (now {}%)", hp_below,
+                                    mob->hp_percent())
+                      : std::string("no hp gate"),
+        window.unbounded()
+            ? std::string()
+            : std::format(", encounter hp window ({}%, {}%] {}",
+                          static_cast<int32_t>(window.above_percent),
+                          static_cast<int32_t>(window.at_most_percent),
+                          window.Holds(mob->hp(), mob->max_hp()) ? "open"
+                                                                 : "shut"),
+        scripted_only ? ", encounter only" : "",
+        skills[index].only_fsm != 0 ? ", onlyFsm" : "");
   }
 }
 

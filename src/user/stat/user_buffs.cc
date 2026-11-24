@@ -605,6 +605,11 @@ void UserBuffs::OnLeaveField() {
   game::skill::ClearPartyAreaBuffs(user_);
   lapidification_.reset();
   user_bomb_.reset();
+  constexpr game::stat::CharacterTemporaryStat kReturnTeleportStat =
+      game::stat::CharacterTemporaryStat::kReturnTeleport;
+  if (temporary_stats_.Get(kReturnTeleportStat) != nullptr) {
+    ResetTemporaryStatByStat(kReturnTeleportStat);
+  }
 }
 
 UserBuffs::UserBuffs(User& user, game::stat::TemporaryStats temporary_stats)

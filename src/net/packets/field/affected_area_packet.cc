@@ -13,8 +13,6 @@ namespace lonems::net::packets::affected_area {
 
 namespace {
 
-// 0x4C6990 u16 -> AFFECTEDAREA+0x14, the start in 100 ms steps, 0 is now
-constexpr uint16_t kAffectedAreaStartNow = 0;
 // 0x4C6990 u32 -> CAffectedAreaPool::MakeAffectedAreaLayer 0x4C16E0 arg 3
 constexpr uint32_t kUnknownAffectedAreaSetupArg = 0;
 // 0x4C6990 last u32, read and dropped
@@ -33,7 +31,7 @@ OutPacket AffectedAreaCreated(const game::field::AffectedArea& area) {
   packet.Encode4(area.owner_id);
   packet.Encode4(static_cast<uint32_t>(area.skill_id));
   packet.Encode1(area.level);
-  packet.Encode2(kAffectedAreaStartNow);
+  packet.Encode2(area.start_delay);
   packet.Encode4(static_cast<uint32_t>(area.rect.left));
   packet.Encode4(static_cast<uint32_t>(area.rect.top));
   packet.Encode4(static_cast<uint32_t>(area.rect.right));
