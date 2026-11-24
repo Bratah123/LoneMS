@@ -372,6 +372,7 @@ class SkillEntry {
   [[nodiscard]] bool combat_orders() const { return combat_orders_; }
   [[nodiscard]] int32_t master_level() const { return master_level_; }
   [[nodiscard]] bool invisible() const { return invisible_; }
+  [[nodiscard]] bool has_effect() const { return has_effect_; }
   [[nodiscard]] bool passive() const { return psd_ != 0; }
   // psd (KMST nPsdSkill): 2 keeps the listed skills' values global too
   [[nodiscard]] int32_t psd() const { return psd_; }
@@ -521,6 +522,7 @@ class SkillEntry {
   bool mes_to_boss_ = false;
   bool deadly_attack_ = false;
   bool invisible_ = false;
+  bool has_effect_ = false;
   bool combat_orders_ = false;
   bool disable_ = false;
   bool growth_info_ = false;

@@ -2,7 +2,6 @@
 
 local lilin = require("lib/eunice/lilin")
 local cygnus = require("lib/eunice/cygnus")
-local itemBuffs = require("lib/eunice/item_buffs")
 local travel = require("lib/eunice_travel")
 local services = require("lib/quick_move_services")
 
@@ -31,7 +30,7 @@ local function purchases()
 	elseif choice == 3 then
 		cygnus.open(npc:speaker(1101000), user)
 	elseif choice == 4 then
-		itemBuffs.open(npc, user)
+		npc:openShop(927003503)
 	elseif choice == 5 then
 		npc:openShop(927003502)
 	elseif choice == 6 then

@@ -1,0 +1,24 @@
+speaker = 9270035
+
+[[tab]]
+name = "use"
+items = [
+  # Sniper Pill
+  { item = 2002008, price = 600 },
+  # Dexterity Pill
+  { item = 2002009, price = 600 },
+  # Warrior Elixir
+  { item = 2002017, price = 5000 },
+  # Wizard Elixir
+  { item = 2002018, price = 5000 },
+  # Dragon Resistance Potion
+  { item = 2003555, price = 1500000 },
+  # Onyx Apple
+  { item = 2022179, price = 2000000 },
+  # Extreme Green Potion
+  { item = 2023126, price = 500000 },
+  # Extreme Gold Potion
+  { item = 2023128, price = 1000000 },
+  # Heart-shaped Chocolate Box
+  { item = 5121016, price = 2000000 },
+]

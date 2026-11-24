@@ -369,6 +369,7 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
       entry.skill_id_ = *skill_id;
       entry.master_level_ = skill.GetInt("masterLevel", 0);
       entry.invisible_ = skill.GetInt("invisible", 0) != 0;
+      entry.has_effect_ = skill["effect"].valid();
       entry.psd_ = skill.GetInt("psd", 0);
       entry.hyper_ = skill.GetInt("hyper", 0);
       entry.skill_type_ = skill.GetInt("skillType", 0);

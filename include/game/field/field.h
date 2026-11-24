@@ -152,7 +152,6 @@ struct MobDamageRequest {
   // The attack's ATTACKINFO tDelay: the attacker's client shows the hit then
   std::chrono::milliseconds hit_delay{};
   bool reward = true;
-  int64_t clone_damage = 0;
 };
 
 // CMob::SetDamagedByMob 0xAE1410 and CMinion::DoAttackHostileMinion 0xA94860

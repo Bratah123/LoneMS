@@ -226,6 +226,21 @@ OutPacket UserEffectRemotePassiveToggle(const uint32_t character_id,
   return packet;
 }
 
+OutPacket UserEffectSkillUseBySummoned(
+    const std::optional<uint32_t> remote_character_id,
+    const int32_t summoned_skill_id, const int32_t skill_id,
+    const uint8_t character_level, const uint8_t skill_level) {
+  constexpr auto kEffect = UserEffectType::kSkillUseBySummoned;
+  OutPacket packet = remote_character_id
+                         ? UserEffectRemote(*remote_character_id, kEffect)
+                         : UserEffectLocal(kEffect);
+  packet.Encode4(static_cast<uint32_t>(summoned_skill_id));
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  packet.Encode1(character_level);
+  packet.Encode1(skill_level);
+  return packet;
+}
+
 OutPacket UserEffectRemoteSkillUse(const uint32_t character_id,
                                    const int32_t skill_id,
                                    const int32_t character_level,

@@ -579,6 +579,65 @@ bool ShowsMobHpIndicatorToField(const wz::MobTemplate& mob_template) {
 
 constexpr uint32_t kEveryFieldUser = 0;
 
+bool HasCloneSkillEffect(const wz::SkillEntry& entry) {
+  using enum skill::SkillId;
+  // CUser::OnEffect 0x14659E0 redirects these effects away from the summon
+  constexpr std::array kOwnerEffects{kMechanicRocketBoosterLanding,
+                                     kMechanicRocketBooster,
+                                     kWildHunter3FelineBerserk,
+                                     kFlameWizardFirewalk1027,
+                                     kFlameWizardFirewalk1028,
+                                     kKanna2BurningShikigamiHaunting,
+                                     kKanna3FrozenShikigamiHaunting,
+                                     kKanna4MightyShikigamiHaunting,
+                                     kCommon2MightyShikigamiHaunting,
+                                     kZero2ThrowingWeapon,
+                                     kZero2AdvancedThrowingWeapon,
+                                     kGuildRiseMinions,
+                                     kGuildMorePartyPlay,
+                                     kGuildISummonThee,
+                                     kGuildGuildMeetUp,
+                                     kDSlayer4LeechAura};
+  // CUser::OnEffect 0x14659E0 remaps this skill to Tank Mech
+  constexpr int32_t kTankMechSource = 35110003;
+  // CUser::OnEffect 0x14659E0 reads a result byte for this event skill
+  constexpr int32_t kEventSkillWithResult = 80001132;
+  const int32_t id = entry.skill_id();
+  const auto novice =
+      static_cast<skill::SkillId>(skill::GetNoviceSkillFromRace(id));
+  return entry.has_effect() && id != kTankMechSource &&
+         id != kEventSkillWithResult && novice != kUnknownNoviceSkill1113 &&
+         novice != kUnknownNoviceSkill1114 &&
+         !std::ranges::contains(kOwnerEffects,
+                                static_cast<skill::SkillId>(id)) &&
+         combat::GetSkillEffectLayout(id) ==
+             combat::SkillEffectLayout::kSkillUse;
+}
+
+void ShowCloneSkillUse(const Field& field, user::User& owner,
+                       const combat::AttackRequest& attack, const bool relayed,
+                       const FieldClock::time_point now) {
+  const auto* skill = wz::SkillInfo::Get().GetSkill(attack.skill_id);
+  if (skill == nullptr || attack.skill_level == 0 ||
+      !HasCloneSkillEffect(*skill)) {
+    return;
+  }
+  const auto* actor = field.summoned_pool().Find(owner.donor().clone_id);
+  if (actor == nullptr) {
+    return;
+  }
+  const auto packet = [&](const std::optional<uint32_t> remote) {
+    return net::packets::user::UserEffectSkillUseBySummoned(
+        remote, actor->skill_id(), attack.skill_id,
+        owner.character_data().character_stat().level, attack.skill_level);
+  };
+  owner.socket().SendPacket(packet(std::nullopt));
+  if (relayed && field.user_pool().users().size() > 1 &&
+      owner.combat().TakeRemoteRelay(now, false)) {
+    field.user_pool().BroadcastCoalesced(packet(owner.character_id()), &owner);
+  }
+}
+
 bool CancelMobDiseaseOfUser(user::User& user, const mob::MobSkillId skill) {
   std::array<int32_t, kMaxCancelledDiseaseReasons> reasons{};
   size_t reason_count = 0;
@@ -1640,7 +1699,9 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
   skill::RunSkillEvents(user, skill::SkillEvent::kAttackDamaging, damaging);
 
   // As in GMS, remote viewers never see area dot damage: CP 109 has no peer
-  if (!request.area_dot && user.combat().TakeRemoteRelay(now, false)) {
+  const bool relayed =
+      !request.area_dot && user.combat().TakeRemoteRelay(now, false);
+  if (relayed) {
     user_pool_.BroadcastCoalesced(
         net::packets::user_remote::UserAttack(
             net::packets::user_remote::RemoteAttacker{
@@ -1655,6 +1716,10 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
             accepted),
         &user);
   }
+  if (direct_attack && accepted.skill_id != 0 && user.field() == this &&
+      donor::CloneDamageRate(user) > 0) {
+    ShowCloneSkillUse(*this, user, accepted, relayed, now);
+  }
   combat::AttackResult result;
   result.replay_matched = replay.verdict == combat::ReplayVerdict::kMatched;
   result.variant = replay.variant;
@@ -1662,7 +1727,6 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
   result.variant_tag = replay.variant_tag;
   result.variant_ruled_out = replay.ruled_out;
   size_t recovery_hits = 0;
-  const int32_t clone_rate = direct_attack ? donor::CloneDamageRate(user) : 0;
   for (size_t kept = 0; kept < accepted.target_count; ++kept) {
     const auto& target = accepted.targets[kept];
     const mob::Mob* hit = mob_pool_.Find(target.mob_id);
@@ -1674,20 +1738,13 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
     // A kill erases its mob and may spawn revives, which moves the others
     const auto lines = std::span(target.damage).first(request.hit_count);
     const int64_t direct = accepted.TotalDamage(target);
-    int64_t echo = 0;
-    if (clone_rate > 0) {
-      for (const int32_t line : lines) {
-        echo += static_cast<int64_t>(line) * clone_rate / util::kPercent32;
-      }
-    }
     const MobDamageOutcome damage = DamageMob(
         target.mob_id,
         MobDamageRequest{.attacker = user.character_id(),
-                         .amount = direct + echo,
+                         .amount = direct,
                          .source = mob::MobDamageSource::kAttack,
                          .show_hp_to = &user,
-                         .hit_delay = std::chrono::milliseconds{target.delay},
-                         .clone_damage = echo},
+                         .hit_delay = std::chrono::milliseconds{target.delay}},
         now);
     if (!damage.applied) {
       continue;
@@ -2055,17 +2112,6 @@ MobDamageOutcome Field::DamageMob(const ObjectId mob_id,
   }
   const uint8_t percent_before = mob->hp_percent();
   const mob::DamageResult damage = mob->Damage(request.attacker, amount);
-  if (request.clone_damage > 0 &&
-      damage.dealt > request.amount - request.clone_damage) {
-    int64_t echo_dealt =
-        std::min(request.clone_damage,
-                 damage.dealt - (request.amount - request.clone_damage));
-    while (echo_dealt > 0) {
-      const auto shown = util::ClampToInt32(echo_dealt);
-      user_pool_.Broadcast(net::packets::mob_pool::MobDamaged(*mob, shown));
-      echo_dealt -= shown;
-    }
-  }
   if (instance_ != nullptr && instance_->owner() != nullptr &&
       damage.dealt > 0) {
     instance_->owner()->OnMobDamaged(*instance_, request.attacker,

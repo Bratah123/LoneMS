@@ -327,6 +327,10 @@ enum class UserRespawnResult : uint32_t {
     uint32_t character_id, int32_t skill_id, int32_t character_level,
     std::optional<int32_t> skill_level, std::span<const int32_t> tail);
 
+[[nodiscard]] OutPacket UserEffectSkillUseBySummoned(
+    std::optional<uint32_t> remote_character_id, int32_t summoned_skill_id,
+    int32_t skill_id, uint8_t character_level, uint8_t skill_level);
+
 // 0x14659E0 case 1 for 4331006 (0x1466ABA): the SkillUse head, u8, u32 mob
 [[nodiscard]] OutPacket UserEffectRemoteChainsOfHell(
     uint32_t character_id, int32_t skill_id, int32_t character_level,

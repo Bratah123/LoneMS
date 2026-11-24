@@ -3,6 +3,8 @@ speaker = 9270035
 [[tab]]
 name = "use"
 items = [
+  # Mastery Book 20
   { item = 2431789, price = 5000000 },
+  # Mastery Book 30
   { item = 2431790, price = 15000000 },
 ]
