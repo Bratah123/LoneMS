@@ -102,6 +102,8 @@ struct PartyQuestStage {
   // LP 380 paths the clear plays instead of the party quest defaults
   std::string clear_screen;
   std::string clear_sound;
+  // Skips the stage clear banner and sound (for open entrance or exit rooms)
+  bool silent_clear = false;
 };
 
 enum class PartyQuestLeaderLeave : uint8_t {
@@ -139,6 +141,8 @@ struct PartyQuestDefinition {
   std::vector<int32_t> items;
   std::vector<int32_t> shared_pickups;
   uint16_t clear_record = 0;
+  // Pub's Party Points each member gains from a cleared run, 0 for none
+  int32_t party_points = 0;
   int32_t member_min = 1;
   int32_t member_max = 1;
   int32_t level_min = 1;
@@ -351,6 +355,13 @@ void RegisterPartyQuestRules(std::string_view event,
 [[nodiscard]] std::unique_ptr<PartyQuestRules> CreatePartyQuestRules(
     std::string_view event);
 
+// QuestEx 7907 point, the Party Points Pub's shop takes
+[[nodiscard]] int32_t PartyQuestPoints(const character::CharacterData& data);
+// Clamped to the client's int range, for !pq points
+void SetPartyQuestPoints(user::User& user, int64_t points);
+// Adds to the balance and shows the gain in the chat log
+void GainPartyQuestPoints(user::User& user, int32_t points);
+
 // Server-only. Its FieldInstance runs it before the owner's hook
 class PartyQuestRun {
  public:
@@ -416,6 +427,8 @@ class PartyQuestRun {
   void ClearStage(FieldInstance& instance, FieldClock::time_point now);
   void Fail(FieldInstance& instance, std::string_view reason,
             FieldClock::time_point now);
+  // Closes the run immediately and warps every member out, with no clear record
+  void Quit(FieldInstance& instance, uint32_t character_id);
   // Ends after the grace, with no fail effects
   void Finish(FieldInstance& instance, FieldClock::time_point now);
   // Records the clear and keeps the run open until the run clock ends

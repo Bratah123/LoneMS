@@ -29,6 +29,7 @@
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
 #include "game/constants/character/level_constants.h"
+#include "game/constants/instance/party_quest_constants.h"
 #include "game/constants/item/shop_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
@@ -61,8 +62,6 @@ constexpr int64_t kRoundTenths = 10;
 constexpr int64_t kRoundUpTenth = 5;
 // CShopDlg::SendBuyRequest 0xC5FC70 asks a count only for a quantity of 1
 constexpr uint16_t kSingleQuantity = 1;
-// GetDiscountPointByGuildSkill 0xC57000 discounts only this point quest
-constexpr int32_t kGuildPointQuest = 7907;
 
 std::string Path(const std::filesystem::path& path) {
   return path.generic_string();
@@ -944,7 +943,8 @@ int64_t GetBuyUnitPrice(const ShopItem& item, const int32_t guild_discount_r) {
 }
 
 int64_t GetBuyUnitPoints(const ShopItem& item, const int32_t point_discount_r) {
-  if (item.point_quest_id != kGuildPointQuest) {
+  if (std::cmp_not_equal(item.point_quest_id,
+                         constants::kPartyQuestPointQuest)) {
     return item.point_price;
   }
   const int64_t points =

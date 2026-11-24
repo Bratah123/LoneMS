@@ -94,9 +94,13 @@ kenta.safeLine = "Kenta is safe! Talk to him to go deeper into the cave."
 kenta.onePianusLine = "One Pianus is down!"
 kenta.pianusDownLine = "Both Pianus are defeated! Pick up the Pianus Scales, then talk to Kenta to leave."
 
--- Leaves the run (or any Kenta field) for the exit map after a yes
+-- Leaves the run (warping the whole party out) or any Kenta field for the exit map after a yes
 function kenta.askLeave(speaker: Npc, user: User)
-	if speaker:askYesNo("Do you want to leave? Your party may continue without you.") then
+	if user.partyQuest ~= nil then
+		require("lib/party_quest").askQuit(speaker, user)
+		return
+	end
+	if speaker:askYesNo("Do you want to leave?") then
 		user:warp(kenta.field.exit)
 	end
 end

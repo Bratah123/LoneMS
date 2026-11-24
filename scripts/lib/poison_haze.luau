@@ -79,6 +79,7 @@ poisonHaze.rules = {
 	stageExpPercent = 2,
 	finalExpPercent = 5,
 	fountainExpPercent = 5,
+	partyPoints = 10,
 	fastClearSeconds = 15 * 60,
 	fastFragments = 2,
 	baseFragments = 1,

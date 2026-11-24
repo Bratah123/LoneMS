@@ -197,6 +197,7 @@ return {
 		mobScaling = "party",
 		items = { 4001528 },
 		clearRecord = 1215,
+		partyPoints = 20,
 	},
 	stages = {
 		{

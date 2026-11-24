@@ -28,6 +28,7 @@
 #include "game/field/field_state.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item.h"
+#include "game/shop/shop.h"
 #include "net/packets/field/field_packet.h"
 #include "net/packets/user/user_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
@@ -734,6 +735,33 @@ void ChargePartyQuestDaily(user::User& user,
       PartyQuestDailyCount(user.character_data(), definition, now) + 1, now);
 }
 
+int32_t PartyQuestPoints(const character::CharacterData& data) {
+  return ParseCount(data.GetQuestEx(constants::kPartyQuestPointQuest,
+                                    shop::kPointQuestExKey));
+}
+
+void SetPartyQuestPoints(user::User& user, const int64_t points) {
+  user.quests().SetQuestEx(constants::kPartyQuestPointQuest,
+                           shop::kPointQuestExKey,
+                           std::to_string(std::clamp<int64_t>(
+                               points, 0, constants::kMaxPartyQuestPoints)));
+}
+
+void GainPartyQuestPoints(user::User& user, const int32_t points) {
+  if (points <= 0) {
+    return;
+  }
+  const int32_t before = PartyQuestPoints(user.character_data());
+  SetPartyQuestPoints(user, int64_t{before} + points);
+  const int32_t total = PartyQuestPoints(user.character_data());
+  user.socket().SendPacket(net::packets::user::UserChatMsg(
+      net::packets::user::ChatLogType::kNotice,
+      std::format("You have gained {} Party Points. You now have {}.",
+                  total - before, total)));
+  util::LogInfo("[PartyQuest] character {} gained {} Party Points, {} held",
+                user.character_id(), total - before, total);
+}
+
 PartyQuestRun::PartyQuestRun(
     std::shared_ptr<const PartyQuestDefinition> definition,
     const PartyQuestStart& start)
@@ -917,7 +945,7 @@ void PartyQuestRun::PullParty(FieldInstance& instance,
 }
 
 void PartyQuestRun::RecordClear(user::User& user) {
-  if (definition_->clear_record == 0 ||
+  if ((definition_->clear_record == 0 && definition_->party_points == 0) ||
       std::ranges::contains(recorded_, user.character_id())) {
     return;
   }
@@ -926,6 +954,13 @@ void PartyQuestRun::RecordClear(user::User& user) {
     return;
   }
   *free = user.character_id();
+  // Finish also ends a run its script gave up on, which pays nothing
+  if (definition_->party_points > 0 && IsPlayCleared()) {
+    GainPartyQuestPoints(user, definition_->party_points);
+  }
+  if (definition_->clear_record == 0) {
+    return;
+  }
   const int32_t clears = ParseCount(user.character_data().GetQuestEx(
       definition_->clear_record, constants::kPartyQuestClearKey));
   user.quests().SetQuestEx(definition_->clear_record,
@@ -1242,6 +1277,9 @@ void PartyQuestRun::OnRequest(FieldInstance& instance,
     case PartyQuestRequestKind::kFail:
       Fail(instance, request.signal.name, now);
       return;
+    case PartyQuestRequestKind::kQuit:
+      Quit(instance, request.signal.character_id);
+      return;
     case PartyQuestRequestKind::kEject:
       Eject(instance, request.signal.character_id, request.signal.name);
       return;
@@ -1283,12 +1321,14 @@ void PartyQuestRun::ClearStage(FieldInstance& instance,
   }
   if (Field* field = instance.FindField(stage.field_id)) {
     const UserPool& users = field->user_pool();
-    users.Broadcast(net::packets::field::FieldEffectScreen(
-        stage.clear_screen.empty() ? constants::kPartyQuestClearScreen
-                                   : std::string_view(stage.clear_screen)));
-    users.Broadcast(net::packets::field::FieldEffectSound(
-        stage.clear_sound.empty() ? constants::kPartyQuestClearSound
-                                  : std::string_view(stage.clear_sound)));
+    if (!stage.silent_clear) {
+      users.Broadcast(net::packets::field::FieldEffectScreen(
+          stage.clear_screen.empty() ? constants::kPartyQuestClearScreen
+                                     : std::string_view(stage.clear_screen)));
+      users.Broadcast(net::packets::field::FieldEffectSound(
+          stage.clear_sound.empty() ? constants::kPartyQuestClearSound
+                                    : std::string_view(stage.clear_sound)));
+    }
     for (const std::string& obj : stage.gate_objs) {
       static_cast<void>(field->SetObjectState(obj, kGateOpenState));
     }
@@ -1336,9 +1376,6 @@ void PartyQuestRun::GainExp(user::User& user, const int64_t exp,
     return;
   }
   static_cast<void>(user.stat().IncExp(gained, true));
-  user.socket().SendPacket(
-      net::packets::field::FieldEffectStageClear(static_cast<int32_t>(
-          std::min<int64_t>(gained, std::numeric_limits<int32_t>::max()))));
 }
 
 void PartyQuestRun::GainPartyExp(FieldInstance& instance, const int64_t exp,
@@ -1373,6 +1410,16 @@ void PartyQuestRun::Fail(FieldInstance& instance, const std::string_view reason,
   if (FieldInstanceOwner* owner = instance.owner(); owner != nullptr) {
     owner->OnFail(instance, reason);
   }
+}
+
+void PartyQuestRun::Quit(FieldInstance& instance, const uint32_t character_id) {
+  if (!instance.open() || (phase_ != PartyQuestPhase::kRunning &&
+                           phase_ != PartyQuestPhase::kReward)) {
+    return;
+  }
+  util::LogInfo("[Instance {}] {}: character {} quit at stage {}",
+                instance.id(), instance.name(), character_id, stage_ + 1);
+  instance.Finish(FieldInstanceEndReason::kFinished);
 }
 
 void PartyQuestRun::Finish(FieldInstance& instance,

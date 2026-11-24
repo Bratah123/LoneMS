@@ -100,11 +100,19 @@ if fieldId == field.lobby then
 elseif fieldId == field.partyQuestEntrance then
 	partyQuestEntrance()
 elseif fieldId == field.exit then
-	if npc:askYesNo("Well fought. Shall I take you back to the Pyramid entrance?") then
+	if user.partyQuest ~= nil then
+		partyQuest.askQuit(npc, user, "Well fought. Shall we all return to the Pyramid entrance?")
+	elseif npc:askYesNo("Well fought. Shall I take you back to the Pyramid entrance?") then
 		user:warp(field.lobby)
 	end
 elseif fieldId == field.normal or fieldId == field.hard then
-	if npc:askYesNo("Do you want to give up and leave the Pyramid? Your entry for today stays used.") then
+	if user.partyQuest ~= nil then
+		partyQuest.askQuit(
+			npc,
+			user,
+			"Do you want to give up and leave the Pyramid? Everyone in your party will be warped out and your entry for today stays used."
+		)
+	elseif npc:askYesNo("Do you want to give up and leave the Pyramid? Your entry for today stays used.") then
 		user:warp(field.lobby)
 	end
 else

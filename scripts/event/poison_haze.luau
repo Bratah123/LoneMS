@@ -178,6 +178,7 @@ return {
 		entryFields = { field.guestHouse, field.ellinForest },
 		leaderOnly = true,
 		daily = { limit = rules.dailyLimit },
+		partyPoints = rules.partyPoints,
 		closeBelowMin = false,
 		pullParty = true,
 		leaderLeave = "continue",
@@ -192,7 +193,7 @@ return {
 		},
 	},
 	stages = {
-		{ field = field.entrance, clear = { kind = "script" }, exit = { portal = "east00", to = field.trees } },
+		{ field = field.entrance, clear = { kind = "script" }, silentClear = true, exit = { portal = "east00", to = field.trees } },
 		{ field = field.trees, expPercent = rules.stageExpPercent, clear = { kind = "kill" }, exit = { portal = "east00", to = field.puddle } },
 		{
 			field = field.puddle,
@@ -204,7 +205,7 @@ return {
 		{ field = field.capture, expPercent = rules.stageExpPercent, clear = { kind = "script" } },
 		{ field = field.jump, expPercent = rules.stageExpPercent, clear = { kind = "script" } },
 		{ field = field.boss, expPercent = rules.stageExpPercent, clear = { kind = "script" }, exit = { portal = "out00", to = field.reward } },
-		{ field = field.reward, clear = { kind = "script" } },
+		{ field = field.reward, clear = { kind = "script" }, silentClear = true },
 		{ field = field.exit, reward = true, exit = { portal = "east00", to = field.guestHouse, leaves = true } },
 	},
 	onStart = function(instance: Instance)

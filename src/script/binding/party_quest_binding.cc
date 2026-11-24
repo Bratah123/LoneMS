@@ -452,6 +452,13 @@ LONEMS_SCRIPT_METHOD(PartyQuest, fail, "(self, reason: string?) -> boolean") {
                       RunningConversation(args.state())->user->character_id()));
 }
 
+LONEMS_SCRIPT_METHOD(PartyQuest, quit, "(self) -> boolean") {
+  const RunHook hook = ResolveUserRun(self, args);
+  return args.Return(QueueRunRequest(
+      hook.instance, game::field::PartyQuestRequestKind::kQuit, {},
+      RunningConversation(args.state())->user->character_id()));
+}
+
 // Up to 4 numbers or strings follow the name, to the event's onSignal
 LONEMS_SCRIPT_METHOD(PartyQuest, signal,
                      "(self, name: string, ...: number | string) -> boolean") {

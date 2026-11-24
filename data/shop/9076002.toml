@@ -1,23 +1,24 @@
 # Pub, Party Point Merchant, Ellinia (fields 180000000, 910002000)
+# Prices are Party Points (QuestEx 7907 point), which party quest clears give
 npc = [9076002]
 
 [[tab]]
 name = "use"
 items = [
   # Chaos Scroll 60%
-  { item = 2049100, token_item = 4310008, token_price = 20 },
+  { item = 2049100, point_quest = 7907, point_price = 200 },
   # Miraculous Chaos Scroll 60%
-  { item = 2049116, token_item = 4310008, token_price = 60 },
+  { item = 2049116, point_quest = 7907, point_price = 600 },
   # Chaos Scroll of Goodness 50%
-  { item = 2049129, token_item = 4310008, token_price = 140 },
+  { item = 2049129, point_quest = 7907, point_price = 1400 },
   # Incredible Chaos Scroll of Goodness 20%
-  { item = 2049136, token_item = 4310008, token_price = 250 },
+  { item = 2049136, point_quest = 7907, point_price = 2500 },
   # Advanced Equip Enhancement Scroll
-  { item = 2049300, token_item = 4310008, token_price = 50 },
+  { item = 2049300, point_quest = 7907, point_price = 500 },
   # Spell Trace
-  { item = 4001832, token_item = 4310008, token_price = 10, quantity = 30, max_per_slot = 1 },
+  { item = 4001832, point_quest = 7907, point_price = 100, quantity = 30, max_per_slot = 1 },
   # Spirit Stone of the Sixth Sky
-  { item = 4021030, token_item = 4310008, token_price = 30 },
+  { item = 4021030, point_quest = 7907, point_price = 300 },
   # Tinkerer's Chest
-  { item = 4033667, token_item = 4310008, token_price = 50 },
+  { item = 4033667, point_quest = 7907, point_price = 500 },
 ]

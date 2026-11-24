@@ -51,4 +51,40 @@ function partyQuest.dailyLine(user: User, event: string): string
 	return `Entries today: {user:partyQuestCount(event)} / {limit}`
 end
 
+partyQuest.quitChoice = "Quit the party quest"
+partyQuest.quitPrompt = "Do you want to quit the party quest? Everyone in your party will be warped out."
+
+-- Confirms and ends the current party quest run, warping every member out
+function partyQuest.askQuit(npc: Npc, user: User, prompt: string?): boolean
+	if not npc:askYesNo(prompt or partyQuest.quitPrompt) then
+		return false
+	end
+	local run = user.partyQuest
+	if run ~= nil then
+		run:quit()
+		return true
+	end
+	return false
+end
+
+-- Shows a stage hint with a choice to quit the party quest
+function partyQuest.sayWithQuit(npc: Npc, user: User, text: string)
+	local choice = npc:askMenu(text, { "Continue", partyQuest.quitChoice })
+	if choice == 1 then
+		partyQuest.askQuit(npc, user)
+	end
+end
+
+-- Appends "Quit the party quest" to an NPC menu; returns nil when the user picks quit
+function partyQuest.askMenuWithQuit(npc: Npc, user: User, text: string, choices: { string }): number?
+	local options = table.clone(choices)
+	table.insert(options, partyQuest.quitChoice)
+	local choice = npc:askMenu(text, options)
+	if choice == #choices then
+		partyQuest.askQuit(npc, user)
+		return nil
+	end
+	return choice
+end
+
 return partyQuest

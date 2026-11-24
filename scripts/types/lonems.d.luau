@@ -190,6 +190,7 @@ declare class PartyQuest
     state: { [string]: any }
     function clearStage(self): boolean
     function fail(self, reason: string?): boolean
+    function quit(self): boolean
     function signal(self, name: string, ...: number | string): boolean
 end
 

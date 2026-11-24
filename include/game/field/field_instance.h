@@ -100,6 +100,8 @@ struct InstanceReactorChanged {
 enum class PartyQuestRequestKind : uint8_t {
   kClearStage,
   kFail,
+  // A member asked to quit: everyone leaves immediately with no fail effects
+  kQuit,
   kSignal,
   kEject,
   // The bound party's leader is now signal.character_id

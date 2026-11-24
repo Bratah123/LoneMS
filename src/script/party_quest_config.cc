@@ -303,6 +303,7 @@ std::optional<std::string> ReadStage(lua_State* thread, const int stage,
   out.reward = PartyQuestBool(thread, stage, "reward", false);
   out.stay_after_clear = PartyQuestBool(thread, stage, "stayAfterClear", false);
   out.practice = PartyQuestBool(thread, stage, "practice", false);
+  out.silent_clear = PartyQuestBool(thread, stage, "silentClear", false);
   for (const auto& [key, path] : {std::pair{"clearScreen", &out.clear_screen},
                                   std::pair{"clearSound", &out.clear_sound}}) {
     lua_getfield(thread, stage, key);
@@ -444,6 +445,14 @@ std::optional<std::string> ReadPartyQuestTable(
       PartyQuestInt(thread, quest, "requiredQuest").value_or(0));
   definition.clear_record = static_cast<uint16_t>(
       PartyQuestInt(thread, quest, "clearRecord").value_or(0));
+  const int64_t party_points =
+      PartyQuestInt(thread, quest, "partyPoints").value_or(0);
+  if (party_points < 0 ||
+      party_points > game::constants::kMaxPartyQuestPointGrant) {
+    return std::format("partyQuest.partyPoints must be 0-{}",
+                       game::constants::kMaxPartyQuestPointGrant);
+  }
+  definition.party_points = static_cast<int32_t>(party_points);
   const std::optional<std::string> leader_leave =
       PartyQuestString(thread, quest, "leaderLeave");
   if (leader_leave == "fail") {

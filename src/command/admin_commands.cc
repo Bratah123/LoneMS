@@ -2599,7 +2599,8 @@ void ReplyPartyQuest(const CommandContext& context,
 }  // namespace
 
 LONEMS_COMMAND("pq", kAdmin,
-               "[start <event> [stage]|clear|fail|info|daily <event> [count]]",
+               "[start <event> [stage]|clear|fail|info|daily <event> "
+               "[count]|points [count]]",
                "Starts, steps and inspects party quests.") {
   const std::span<const std::string_view> args = context.args();
   user::User& user = context.user();
@@ -2649,11 +2650,24 @@ LONEMS_COMMAND("pq", kAdmin,
                   game::field::PartyQuestDailyLimit(*definition));
     return;
   }
+  if (action == "points" && args.size() <= 2) {
+    if (args.size() == 2) {
+      const std::optional<int32_t> count = ParseNumber<int32_t>(args[1]);
+      if (!count || *count < 0) {
+        context.Reply("Usage: {}pq points [count]", kCommandPrefix);
+        return;
+      }
+      game::field::SetPartyQuestPoints(user, *count);
+    }
+    context.Reply("Party Points: {}.",
+                  game::field::PartyQuestPoints(user.character_data()));
+    return;
+  }
   if (run == nullptr) {
     context.Reply("You are not in a party quest. Usage: {}pq {}",
                   kCommandPrefix,
                   "[start <event> [stage]|clear|fail|info|daily <event> "
-                  "[count]]");
+                  "[count]|points [count]]");
     return;
   }
   if ((action == "clear" || action == "fail") && args.size() == 1) {
@@ -2677,7 +2691,7 @@ LONEMS_COMMAND("pq", kAdmin,
   }
   context.Reply("Usage: {}pq {}", kCommandPrefix,
                 "[start <event> [stage]|clear|fail|info|daily <event> "
-                "[count]]");
+                "[count]|points [count]]");
 }
 
 LONEMS_COMMAND("closeshop", kAdmin, "<employer character id>",

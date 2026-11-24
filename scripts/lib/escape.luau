@@ -122,14 +122,18 @@ function escape.doorOf(name: string): number?
 	return door
 end
 
--- Leaves the run (or any Escape field) for Hidden Tower Entrance after a yes
+-- Leaves the run (warping the whole party out) or any Escape field for Hidden Tower Entrance after a yes
 function escape.askLeave(speaker: Npc, user: User)
 	local run = user.partyQuest
-	local text = "Do you want to leave? Your party may continue without you."
-	if run ~= nil and run.state.aniDown == true then
-		text = "The prisoners are free thanks to you! Shall we leave the Dark Tower?"
+	if run ~= nil then
+		local prompt: string? = nil
+		if run.state.aniDown == true then
+			prompt = "The prisoners are free thanks to you! Shall we all leave the Dark Tower?"
+		end
+		require("lib/party_quest").askQuit(speaker, user, prompt)
+		return
 	end
-	if speaker:askYesNo(text) then
+	if speaker:askYesNo("Do you want to leave the Dark Tower?") then
 		user:warp(escape.field.exit)
 	end
 end
