@@ -10,6 +10,7 @@
 #include "game/constants/mob/mob_constants.h"
 #include "game/field/encounter/encounter.h"
 #include "game/field/field.h"
+#include "game/field/field_pools.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_skill.h"
 #include "net/packets/field/mob_pool_packet.h"
@@ -42,11 +43,11 @@ constexpr std::chrono::seconds kMobChainLogQuiet{5};
   return &attacks[static_cast<size_t>(attack_index)];
 }
 
-}
+}  // namespace
 
 bool Field::SetMobAttackBlock(const ObjectId mob_id, const uint32_t attack_mask,
                               const FieldClock::time_point now) {
-  mob::Mob* mob = mob_pool_.Find(mob_id);
+  mob::Mob* mob = pools_->mob_pool.Find(mob_id);
   if (mob == nullptr || mob->dead()) {
     return false;
   }
@@ -116,10 +117,10 @@ void Field::ChainMobAttack(const user::User& controller, mob::Mob& mob,
   if (attack == nullptr || attack->after_attack == wz::kNoMobAfterAttack) {
     return;
   }
-  SendMobAfterAttack(controller, mob, attack->after_attack,
-                     mob::kFirstMobAttackMoveAction +
-                         static_cast<uint32_t>(attack_index),
-                     now);
+  SendMobAfterAttack(
+      controller, mob, attack->after_attack,
+      mob::kFirstMobAttackMoveAction + static_cast<uint32_t>(attack_index),
+      now);
 }
 
 void Field::ChainMobSkill(const user::User& controller, mob::Mob& mob,
@@ -195,7 +196,7 @@ void Field::UpdatePendingMobCallSkills(const FieldClock::time_point now) {
 
 void Field::ApplyMobCallSkill(const PendingMobCallSkill& pending,
                               const FieldClock::time_point now) {
-  const mob::Mob* mob = mob_pool_.Find(pending.mob_id);
+  const mob::Mob* mob = pools_->mob_pool.Find(pending.mob_id);
   if (mob == nullptr || mob->dead()) {
     return;
   }
@@ -205,7 +206,7 @@ void Field::ApplyMobCallSkill(const PendingMobCallSkill& pending,
                                    pending.level)) {
       return;
     }
-    mob = mob_pool_.Find(pending.mob_id);
+    mob = pools_->mob_pool.Find(pending.mob_id);
     if (mob == nullptr || mob->dead()) {
       return;
     }
@@ -259,4 +260,4 @@ std::optional<FieldClock::time_point> Field::UserArrivedAt(
   return found->at;
 }
 
-}
+}  // namespace lonems::game::field

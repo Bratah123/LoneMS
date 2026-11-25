@@ -13,6 +13,7 @@
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
 #include "game/field/field.h"
+#include "game/field/pool/mob_pool.h"
 #include "game/job/job.h"
 #include "game/mob/mob.h"
 #include "game/skill/explorer/explorer.h"

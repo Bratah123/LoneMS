@@ -13,6 +13,7 @@
 #include "game/field/field.h"
 #include "game/field/field_data.h"
 #include "game/field/field_instance.h"
+#include "game/field/pool/mob_pool.h"
 #include "game/mob/mob_geometry.h"
 #include "game/mob/mob_skill.h"
 #include "net/packets/field/mob_pool_packet.h"

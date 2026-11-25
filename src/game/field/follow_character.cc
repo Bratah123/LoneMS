@@ -3,10 +3,12 @@
 #include <cstdlib>
 
 #include "game/field/field.h"
+#include "game/stat/secondary_stat.h"
 #include "net/packets/user/follow_character_packet.h"
 #include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/numeric.h"
+#include "wz/field_info.h"
 
 namespace lonems::game::field {
 namespace {

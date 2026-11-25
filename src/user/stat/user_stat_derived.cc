@@ -7,6 +7,7 @@
 
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
+#include "game/combat/calc_damage/set_damaged.h"
 #include "game/donor/donor.h"
 #include "game/field/field.h"
 #include "game/item/soul_weapon.h"
@@ -85,9 +86,9 @@ void UserStat::RecalcStats(const game::stat::StatLayer from) {
     // UpdatePassiveSkillData 0x152C360 reads the last ValidateStat's gear
     game::skill::BuildSkillLevelBonus(
         character, real_equip_skill_bonus_, equipped_set_items_,
-        user_.buffs().mutable_temporary_stats(), skill_level_bonus_scratch_);
+        user_.buffs().mutable_temporary_stats(), skill_level_bonus_scratch());
     std::swap(user_.mutable_character_data().mutable_skill_level_bonus(),
-              skill_level_bonus_scratch_);
+              skill_level_bonus_scratch());
     game::stat::PassiveSkillContext context{
         .guild_skills = user_.guild().mutable_guild_membership().skill_view(),
         .farm_potential_time = farm_potential_time_,
@@ -131,7 +132,7 @@ void UserStat::RecalcStats(const game::stat::StatLayer from) {
   real_equip_ps_enchant_skill_ = game::stat::GetPsEnchantApplySkill(equipped);
   user_.item_upgrade().mutable_worn_soul_weapon() =
       game::item::FindWornSoulWeapon(equipped);
-  defense_options_ =
+  mutable_defense_options() =
       game::combat::MakeDefenseOptions(equipped, options.field_type);
   const int32_t old_max_hp = basic_stat_.mhp;
   if (from <= game::stat::StatLayer::kBasic) {

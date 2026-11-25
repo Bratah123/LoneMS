@@ -11,6 +11,7 @@
 #include "game/mob/mob_stat_flag.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/basic_stat.h"
+#include "wz/skill_info.h"
 
 namespace lonems::game::combat {
 
@@ -131,12 +132,6 @@ struct PsdDamageParam {
   void SetFromApsd(const stat::PassiveSkillData& psd, int32_t skill_id);
   // CalcDamage::PSD_DAMAGE_PARAM::SetFromWPSD 0xD2AB70
   void SetFromWpsd(const stat::PassiveSkillData& psd, int32_t weapon_type);
-};
-
-// One CharacterData mMicroBuffEndTime entry
-struct MicroBuffEndTime {
-  int32_t skill_id = 0;
-  int64_t end_time = 0;
 };
 
 // The attacker values the formula reads from CharacterData, BasicStat,

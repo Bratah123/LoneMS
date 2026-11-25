@@ -21,6 +21,7 @@
 #include "net/io_context_pool.h"
 #include "net/packet.h"
 #include "net/packets/cash_shop/cash_shop_packet.h"
+#include "net/tcp_server.h"
 #include "server/cash_shop/cash_shop_library.h"
 #include "server/chat/chat_server.h"
 #include "server/client_table.h"

@@ -9,6 +9,7 @@
 
 #include "game/combat/combat.h"
 #include "game/field/field.h"
+#include "game/field/pool/mob_pool.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_skill.h"
 #include "game/skill/skill.h"
@@ -18,10 +19,17 @@
 #include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/numeric.h"
+#include "util/rng.h"
 #include "util/time.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
+
+const mob::Mob* FindLiveHitMob(const field::Field& field,
+                               const uint32_t mob_id) {
+  const mob::Mob* mob = field.mob_pool().Find(mob_id);
+  return mob != nullptr && !mob->dead() ? mob : nullptr;
+}
 
 bool RollSkillProp(const field::Field& field, const int32_t prop) {
   return field.rng() != nullptr &&

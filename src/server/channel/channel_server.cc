@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <array>
 #include <asio/error_code.hpp>
+#include <asio/io_context.hpp>
 #include <asio/post.hpp>
+#include <asio/steady_timer.hpp>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -14,6 +16,7 @@
 #include <optional>
 #include <string>
 #include <tuple>
+#include <unordered_map>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -26,16 +29,23 @@
 #include "game/constants/instance/dojang_constants.h"
 #include "game/constants/social/guild_constants.h"
 #include "game/constants/star_planet/star_planet_constants.h"
+#include "game/evolving/evolving_entry.h"
 #include "game/evolving/evolving_system.h"
 #include "game/field/field.h"
 #include "game/field/field_data.h"
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
 #include "game/field/free_market/free_market.h"
+#include "game/field/pool/mini_room_pool.h"
 #include "game/field/pool/npc_pool.h"
+#include "game/gachapon/gachapon.h"
+#include "game/inventory/item_sn_allocator.h"
 #include "game/job/job.h"
+#include "game/mob/elite_mob/elite_mob.h"
 #include "game/reward_box/reward_box.h"
+#include "game/shop/shop.h"
 #include "game/skill/guild/guild_skill.h"
+#include "game/star_planet/star_planet_data.h"
 #include "game/stat/basic_stat.h"
 #include "game/summoned/summoned.h"
 #include "net/client_socket.h"
@@ -54,19 +64,30 @@
 #include "net/packets/wvs_context/guild_packet.h"
 #include "net/packets/wvs_context/tower_rank_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
+#include "net/tcp_server.h"
 #include "script/conversation.h"
 #include "script/script_engine.h"
+#include "script/script_library.h"
 #include "server/channel/event_list.h"
 #include "server/channel/mini_room/shop/entrusted_shop.h"
 #include "server/channel/mini_room/shop/shop_scanner.h"
 #include "server/channel/reward_box.h"
 #include "server/channel/script_conversation.h"
 #include "server/channel/star_planet_hub.h"
+#include "server/channel/star_planet_matching.h"
+#include "server/channel/star_planet_world_events.h"
+#include "server/channel/wait_queue.h"
 #include "server/chat/chat_server.h"
+#include "server/client_table.h"
+#include "server/field_data_library.h"
+#include "server/gachapon_library.h"
 #include "server/migration/account_sessions.h"
 #include "server/migration/migration.h"
+#include "server/reward_library.h"
+#include "server/script_reloader.h"
 #include "server/server_config.h"
 #include "server/server_settings.h"
+#include "server/shop_library.h"
 #include "user/anti_macro/user_anti_macro.h"
 #include "user/character_save.h"
 #include "user/combat/user_skills.h"
@@ -86,17 +107,22 @@
 #include "user/stat/user_buffs.h"
 #include "user/stat/user_stat.h"
 #include "user/user.h"
+#include "user/world_notifier.h"
 #include "util/ascii.h"
+#include "util/function_ref.h"
 #include "util/log.h"
 #include "util/numeric.h"
 #include "util/time.h"
 #include "world/channel.h"
+#include "world/dojang/dojang_ranking.h"
 #include "world/friends/friend.h"
 #include "world/friends/friend_service.h"
 #include "world/guild/guild.h"
 #include "world/guild/guild_service.h"
 #include "world/party/party.h"
 #include "world/party/party_service.h"
+#include "world/star_planet/star_planet_service.h"
+#include "world/tower_rank/tower_rank.h"
 #include "world/world.h"
 
 namespace lonems::server {
@@ -245,6 +271,143 @@ void LogMalformed(const ChannelServer& server, const user::User& user,
                 user.character_id(), request);
 }
 
+struct ChannelServer::Impl final : public net::PacketHandler,
+                                   public world::party::PartyMailbox,
+                                   public world::guild::GuildMailbox,
+                                   public world::dojang::DojangRankingMailbox,
+                                   public world::friends::FriendMailbox,
+                                   public world::tower_rank::TowerRankMailbox,
+                                   public world::star_planet::StarPlanetMailbox,
+                                   public ChatHome,
+                                   public user::WorldNotifier {
+  Impl(ChannelServer& owner, net::IoContextPool& network_pool,
+       const world::Channel& channel,
+       std::shared_ptr<const script::ScriptSnapshot> scripts)
+      : owner(owner),
+        field_manager(owner.game_context_, channel.channel_id(),
+                      std::move(scripts)),
+        item_sn_allocator(std::make_shared<game::inventory::ItemSnAllocator>(
+            &owner.database_, owner.game_context_.get_executor())),
+        reward_box_giver(owner),
+        auto_save_timer(owner.game_context_),
+        wait_queue(owner),
+        star_planet_matching(owner),
+        star_planet_world_events(owner),
+        evolving_entry(owner),
+        tcp_server(
+            std::format("ChannelServer {}", channel.name()), network_pool,
+            owner.game_context_, channel.port(), *this,
+            net::SocketOptions{.idle_timeout = kIdleTimeout,
+                               .alive_interval = kAliveInterval,
+                               .log_packets = kLogPackets,
+                               .log_quiet_packets = kLogMovementPackets}) {}
+
+  void OnConnect(net::ClientSocket& socket) override;
+  void OnPacket(net::ClientSocket& socket, net::InPacket& packet) override;
+  void OnClose(net::ClientSocket& socket) override;
+  void Post(world::party::PartyDelivery delivery) override;
+  void Post(world::guild::GuildDelivery delivery) override;
+  void Post(world::friends::FriendDelivery delivery) override;
+  void Post(world::friends::FriendFind find) override;
+  void OnLevelOrJobChanged(const user::User& user) override;
+  void OnExpGained(const user::User& user, int64_t exp) override;
+  void OnGuildDisbandRequested(const user::User& user) override;
+  void OnGuildCapacityRequested(
+      const user::User& user,
+      std::shared_ptr<user::CharacterSnapshot> snapshot) override;
+  void OnGuildNameChangeRequested(const user::User& user,
+                                  std::string name) override;
+  void OnGuildRankingRequested(const user::User& user) override;
+  void OnDojangRankingRequested(const user::User& user) override;
+  void OnDojangClear(const user::User& user, uint32_t seconds,
+                     int64_t cleared_at) override;
+  void OnDojangWeekReset() override;
+  bool OnStarPlanetMatchingRequested(user::User& user,
+                                     int32_t game_id) override;
+  StarPlanetWorldEvents* FindStarPlanetWorldEvents() override {
+    return &star_planet_world_events;
+  }
+  void PostDojangRanking(
+      uint32_t character_id,
+      std::vector<world::dojang::DojangRanker> rows) override;
+  void PostDojangWeekResult(uint32_t character_id, int32_t week,
+                            uint32_t place) override;
+  void PostDojangNotice(std::string text) override;
+  void OnTowerRunReported(const user::User& user, int32_t floor,
+                          uint32_t seconds) override;
+  void OnTowerRankRequested(const user::User& user) override;
+  void OnTowerWorldFirst(const user::User& user,
+                         world::tower_rank::TowerWorldFirst kind) override;
+  void OnTowerRankReset() override;
+  void PostTowerRanking(uint32_t character_id, net::OutPacket top,
+                        net::OutPacket friends) override;
+  void PostTowerWorldFirst(uint32_t character_id,
+                           world::tower_rank::TowerWorldFirst kind) override;
+  void PostTowerRankNotice(std::string text) override;
+  void PostStarPlanetBoard(
+      game::star_planet::StarPlanetBoardPtr board) override {
+    owner.PostStarPlanetBoard(std::move(board));
+  }
+  void OnStarPlanetRecordChanged(const user::User& user) override {
+    owner.OnStarPlanetRecordChanged(user);
+  }
+  void OnStarPlanetPresenceChanged(const user::User& user) override {
+    owner.OnStarPlanetPresenceChanged(user);
+  }
+  void OnAllianceCreateRequested(
+      const user::User& user, uint32_t partner_id, std::string name,
+      std::shared_ptr<user::CharacterSnapshot> snapshot) override;
+  void OnAllianceCapacityRequested(
+      const user::User& user,
+      std::shared_ptr<user::CharacterSnapshot> snapshot) override;
+  void OnAllianceNameChangeRequested(const user::User& user,
+                                     std::string name) override;
+  void OnAllianceNoticeRequested(const user::User& user,
+                                 std::string notice) override;
+  void OnAllianceDestroyRequested(const user::User& user) override;
+  void OnTownPortalChanged(const user::User& user,
+                           const world::party::TownPortal& portal) override;
+  void OnTownPortalRemoved(const user::User& user,
+                           const game::field::FieldKey& field,
+                           game::field::TownPortalRemoveType remove) override;
+  void CheckChatLine(ChatLineCheck check) override;
+  void OnAntiMacroEnded(const user::User& user, uint32_t requester_id,
+                        game::anti_macro::AntiMacroEnd end) override;
+
+  void ScheduleAutoSave(
+      std::chrono::steady_clock::duration delay = kAutoSaveSweepInterval,
+      size_t remaining = 0);
+  size_t AutoSaveNow(std::chrono::steady_clock::time_point now,
+                     std::chrono::steady_clock::duration min_age,
+                     size_t max_count = 0,
+                     std::chrono::milliseconds budget = {});
+  void LeaveGame(user::User& user);
+  void Deliver(const world::party::PartyDelivery& delivery);
+  void Deliver(const world::guild::GuildDelivery& delivery);
+  // The service stored the debt. Pays it once while the same user is here
+  void PayGuildRefund(user::User& user,
+                      const world::guild::GuildDelivery& delivery);
+  // On My Way and the summon answers: the user goes to the mate's spot
+  void MoveToGuildMate(user::User& user, uint32_t mate_id);
+  void FlushGuildCommitment(user::User& user) const;
+  // AccountSessions::CloseEverywhere, on this game context
+  void CloseAccount(uint32_t account_id);
+
+  ChannelServer& owner;
+  game::field::FieldManager field_manager;
+  std::shared_ptr<game::inventory::ItemSnAllocator> item_sn_allocator;
+  ChannelRewardBoxGiver reward_box_giver;
+  asio::steady_timer auto_save_timer;
+  WaitQueue wait_queue;
+  StarPlanetMatching star_planet_matching;
+  StarPlanetWorldEvents star_planet_world_events;
+  game::evolving::EvolvingEntry evolving_entry;
+  ClientTable<user::User> users;
+  std::unordered_map<uint32_t, user::User*> users_by_character;
+  std::vector<user::User*> auto_save_candidates;
+  net::TcpServer tcp_server;
+};
+
 ChannelServer::ChannelServer(
     net::IoContextPool& network_pool, net::IoContextPool& game_pool,
     const world::World& world, const world::Channel& channel,
@@ -259,49 +422,79 @@ ChannelServer::ChannelServer(
       migrations_(migrations),
       database_(database),
       party_service_(party_service),
-      field_manager_(game_context_, channel.channel_id(), std::move(scripts)),
-      item_sn_allocator_(std::make_shared<game::inventory::ItemSnAllocator>(
-          &database, game_context_.get_executor())),
-      auto_save_timer_(game_context_),
-      tcp_server_(
-          std::format("ChannelServer {}", channel.name()), network_pool,
-          game_context_, channel.port(), *this,
-          net::SocketOptions{.idle_timeout = kIdleTimeout,
-                             .alive_interval = kAliveInterval,
-                             .log_packets = kLogPackets,
-                             .log_quiet_packets = kLogMovementPackets}) {
-  party_service_.RegisterChannel(channel.channel_id(), *this);
-  field_manager_.set_shop_directory(world.shop_directory());
-  field_manager_.set_world_channel(channel_);
-  field_manager_.set_on_user_transferred([this](user::User& user) {
-    evolving_entry_.OnFieldChanged(user);
-    star_planet_matching_.OnFieldChanged(user);
-    star_planet_world_events_.OnFieldChanged(user);
+      shops_(std::make_shared<const game::shop::ShopInfo>()),
+      gachapon_(std::make_shared<const game::gachapon::GachaponInfo>()),
+      star_planet_data_(
+          std::make_shared<const game::star_planet::StarPlanetData>(
+              game::star_planet::DefaultStarPlanetData())),
+      impl_(std::make_unique<Impl>(*this, network_pool, channel,
+                                   std::move(scripts))),
+      field_manager_(&impl_->field_manager) {
+  party_service_.RegisterChannel(channel.channel_id(), *impl_);
+  impl_->field_manager.set_shop_directory(world.shop_directory());
+  impl_->field_manager.set_world_channel(channel_);
+  impl_->field_manager.set_on_user_transferred([this](user::User& user) {
+    impl_->evolving_entry.OnFieldChanged(user);
+    impl_->star_planet_matching.OnFieldChanged(user);
+    impl_->star_planet_world_events.OnFieldChanged(user);
     party_service_.OnUserMove(user.character_id(), channel_.channel_id(),
                               MakePartyCharacter(user).field_id);
     RunFieldEnterScripts(*this, user);
   });
-  field_manager_.elite_boss_board().set_broadcast(
+  impl_->field_manager.elite_boss_board().set_broadcast(
       [this](const net::OutPacket& packet) { BroadcastToChannel(packet); });
-  field_manager_.set_on_reactor_destroyed(
+  impl_->field_manager.set_on_reactor_destroyed(
       [this](user::User& user, const game::field::ReactorHitResult& hit) {
         RunReactorScript(*this, user, hit);
       });
-  field_manager_.set_on_mob_killed(
+  impl_->field_manager.set_on_mob_killed(
       [this](user::User& user, const int32_t template_id) {
         RunMobScript(*this, user, template_id);
       });
-  field_manager_.set_on_pet_pickup(
+  impl_->field_manager.set_on_pet_pickup(
       [this](user::User& user, const int32_t item_id) {
         if (!RunItemScript(*this, user, kNoItemPosition, item_id)) {
           util::LogWarn("[Pet] {} picked up item {} whose script did not start",
                         user.character_id(), item_id);
         }
       });
-  field_manager_.script_engine().set_on_ask_expired(
+  impl_->field_manager.script_engine().set_on_ask_expired(
       [this](user::User& user, const script::ConversationHandle handle) {
         FinishScriptStep(*this, user, handle);
       });
+}
+
+ChannelServer::~ChannelServer() = default;
+
+const std::string& ChannelServer::name() const {
+  return impl_->tcp_server.name();
+}
+
+WaitQueue& ChannelServer::wait_queue() { return impl_->wait_queue; }
+
+StarPlanetMatching& ChannelServer::star_planet_matching() {
+  return impl_->star_planet_matching;
+}
+
+StarPlanetWorldEvents& ChannelServer::star_planet_world_events() {
+  return impl_->star_planet_world_events;
+}
+
+const StarPlanetWorldEvents& ChannelServer::star_planet_world_events() const {
+  return impl_->star_planet_world_events;
+}
+
+game::evolving::EvolvingEntry& ChannelServer::evolving_entry() {
+  return impl_->evolving_entry;
+}
+
+void ChannelServer::set_world_channels(std::vector<ChannelServer*> channels) {
+  world_channels_ = std::move(channels);
+}
+
+void ChannelServer::ForEachUser(
+    const util::FunctionRef<void(user::User&)> visit) const {
+  impl_->users.ForEach(visit);
 }
 
 void ChannelServer::Start() {
@@ -311,39 +504,40 @@ void ChannelServer::Start() {
         "ChannelServer");
     command::CommandRegistry::Instance().LogRegistrations();
   }
-  tcp_server_.Start();
+  impl_->tcp_server.Start();
   sessions_.AddCloser([this](const uint32_t account_id) {
-    asio::post(game_context_, [this, account_id] { CloseAccount(account_id); });
+    asio::post(game_context_,
+               [this, account_id] { impl_->CloseAccount(account_id); });
   });
   asio::post(game_context_, [this] {
-    field_manager_.Start();
-    star_planet_world_events_.Start();
-    item_sn_allocator_->Prefetch();
+    impl_->field_manager.Start();
+    impl_->star_planet_world_events.Start();
+    impl_->item_sn_allocator->Prefetch();
     CloseEntrustedShopsAtStart(*this);
-    ScheduleAutoSave(
+    impl_->ScheduleAutoSave(
         AutoSaveInitialDelay(channel_.channel_id(), world_.channels().size()));
   });
 }
 
-void ChannelServer::StopNetwork() { tcp_server_.Stop(); }
+void ChannelServer::StopNetwork() { impl_->tcp_server.Stop(); }
 
 size_t ChannelServer::Shutdown() {
   const auto shutdown_now = [this] -> size_t {
     stopped_ = true;
-    auto_save_timer_.cancel();
-    wait_queue_.Stop();
-    star_planet_matching_.Stop();
-    star_planet_world_events_.Stop();
-    evolving_entry_.Stop();
-    field_manager_.EndMiniGamesForShutdown();
+    impl_->auto_save_timer.cancel();
+    impl_->wait_queue.Stop();
+    impl_->star_planet_matching.Stop();
+    impl_->star_planet_world_events.Stop();
+    impl_->evolving_entry.Stop();
+    impl_->field_manager.EndMiniGamesForShutdown();
     std::vector<std::shared_ptr<net::ClientSocket>> sockets;
-    sockets.reserve(users_.size());
-    users_.ForEach([&sockets](const user::User& user) {
+    sockets.reserve(impl_->users.size());
+    impl_->users.ForEach([&sockets](const user::User& user) {
       sockets.push_back(user.socket().shared_from_this());
     });
     for (const std::shared_ptr<net::ClientSocket>& socket : sockets) {
       try {
-        OnClose(*socket);
+        impl_->OnClose(*socket);
       } catch (const std::exception& error) {
         util::LogError("[{}] Saving {} at shutdown threw: {}", name(),
                        socket->address(), error.what());
@@ -353,7 +547,7 @@ size_t ChannelServer::Shutdown() {
       }
       socket->Close();
     }
-    field_manager_.Stop();
+    impl_->field_manager.Stop();
     return sockets.size();
   };
   if (game_context_.get_executor().running_in_this_thread() ||
@@ -366,20 +560,20 @@ size_t ChannelServer::Shutdown() {
   return done.get_future().get();
 }
 
-void ChannelServer::ScheduleAutoSave(
+void ChannelServer::Impl::ScheduleAutoSave(
     const std::chrono::steady_clock::duration delay, const size_t remaining) {
-  if (stopped_) {
+  if (owner.stopped_) {
     return;
   }
-  auto_save_timer_.expires_after(delay);
-  auto_save_timer_.async_wait([this, remaining](const asio::error_code& error) {
-    if (error || stopped_) {
+  auto_save_timer.expires_after(delay);
+  auto_save_timer.async_wait([this, remaining](const asio::error_code& error) {
+    if (error || owner.stopped_) {
       return;
     }
     const size_t limit = remaining != 0
                              ? remaining
-                             : AutoSaveSweepLimit(users_.size(), users_.size(),
-                                                  database_.queued());
+                             : AutoSaveSweepLimit(users.size(), users.size(),
+                                                  owner.database_.queued());
     const size_t saved =
         AutoSaveNow(std::chrono::steady_clock::now(), kAutoSaveInterval, limit,
                     kAutoSaveWorkBudget);
@@ -392,38 +586,43 @@ void ChannelServer::ScheduleAutoSave(
 }
 
 size_t ChannelServer::RunAutoSave(
+    const std::chrono::steady_clock::time_point now) {
+  return RunAutoSave(now, kAutoSaveInterval);
+}
+
+size_t ChannelServer::RunAutoSave(
     const std::chrono::steady_clock::time_point now,
     const std::chrono::steady_clock::duration min_age) {
   if (game_context_.get_executor().running_in_this_thread() ||
       !game_pool_.started() || game_context_.stopped()) {
-    return AutoSaveNow(now, min_age);
+    return impl_->AutoSaveNow(now, min_age);
   }
   std::promise<size_t> done;
   asio::post(game_context_, [this, now, min_age, &done] {
-    done.set_value(AutoSaveNow(now, min_age));
+    done.set_value(impl_->AutoSaveNow(now, min_age));
   });
   return done.get_future().get();
 }
 
-size_t ChannelServer::AutoSaveNow(
+size_t ChannelServer::Impl::AutoSaveNow(
     const std::chrono::steady_clock::time_point now,
     const std::chrono::steady_clock::duration min_age, const size_t max_count,
     const std::chrono::milliseconds budget) {
-  if (stopped_) {
+  if (owner.stopped_) {
     return 0;
   }
-  const size_t db_queued = database_.queued();
+  const size_t db_queued = owner.database_.queued();
   if (db_queued >= kAutoSaveMaxDbQueue) {
     return 0;
   }
   const auto started = std::chrono::steady_clock::now();
-  std::vector<user::User*>& candidates = auto_save_candidates_;
+  std::vector<user::User*>& candidates = auto_save_candidates;
   candidates.clear();
-  users_.ForEach([&](user::User& user) {
+  users.ForEach([&](user::User& user) {
     if (user.state() == user::UserState::kInField &&
         user.inventory().cash_refresh_pending() &&
         !user.save().save_in_flight()) {
-      RefreshCashBalance(*this, user);
+      RefreshCashBalance(owner, user);
     }
     if (user.state() != user::UserState::kInField || !user.dirty() ||
         user.save().save_in_flight()) {
@@ -436,8 +635,7 @@ size_t ChannelServer::AutoSaveNow(
     }
     candidates.push_back(&user);
   });
-  size_t limit =
-      AutoSaveSweepLimit(users_.size(), candidates.size(), db_queued);
+  size_t limit = AutoSaveSweepLimit(users.size(), candidates.size(), db_queued);
   if (max_count != 0) {
     limit = std::min(limit, max_count);
   }
@@ -458,7 +656,8 @@ size_t ChannelServer::AutoSaveNow(
     user::CharacterSnapshot snapshot = user.save().SnapshotCharacterData(now);
     std::vector<db::CashCharge> cash_charges = snapshot.cash_charges;
     user::SaveCharacter(
-        database_, game_context_.get_executor(), std::move(snapshot),
+        owner.database_, owner.game_context_.get_executor(),
+        std::move(snapshot),
         [weak = user.weak_from_this(), edit_seq,
          cash_charges = std::move(cash_charges)](const bool committed) {
           const std::shared_ptr<user::User> locked = weak.lock();
@@ -486,11 +685,12 @@ MigrationTarget ChannelServer::migration_target() const {
                          .cash_shop = false};
 }
 
-void ChannelServer::OnConnect(net::ClientSocket& socket) {
-  util::LogInfo("[{}] {} connected.", tcp_server_.name(), socket.address());
+void ChannelServer::Impl::OnConnect(net::ClientSocket& socket) {
+  util::LogInfo("[{}] {} connected.", tcp_server.name(), socket.address());
 }
 
-void ChannelServer::OnPacket(net::ClientSocket& socket, net::InPacket& packet) {
+void ChannelServer::Impl::OnPacket(net::ClientSocket& socket,
+                                   net::InPacket& packet) {
   user::User* user = socket.context<user::User>();
   if (user != nullptr && user->state() != user::UserState::kInField) {
     return;
@@ -498,22 +698,23 @@ void ChannelServer::OnPacket(net::ClientSocket& socket, net::InPacket& packet) {
   if (user != nullptr && user->Busy(kItemUseBlockers) &&
       IsItemUseRequest(net::InPacket(packet.unread()).Decode2())) {
     util::LogDebug("[{}] {} item use refused in a trade or shop",
-                   tcp_server_.name(), user->character_id());
+                   tcp_server.name(), user->character_id());
     user->inventory().ApplyInventoryChange({}, true);
     return;
   }
   if (user != nullptr && RefuseStarPlanetFieldRequest(*user, packet.unread())) {
     return;
   }
-  net::DispatchPacket(*this, tcp_server_.name(), socket, packet);
+  net::DispatchPacket(owner, tcp_server.name(), socket, packet);
 }
 
 user::User& ChannelServer::AttachUser(net::ClientSocket& socket,
                                       std::shared_ptr<user::User> user) {
-  const size_t attached_before = users_.size();
-  user::User& attached = users_.Attach(socket, std::move(user));
-  users_by_character_.insert_or_assign(attached.character_id(), &attached);
-  if (users_.size() > attached_before) {
+  const size_t attached_before = impl_->users.size();
+  user::User& attached = impl_->users.Attach(socket, std::move(user));
+  impl_->users_by_character.insert_or_assign(attached.character_id(),
+                                             &attached);
+  if (impl_->users.size() > attached_before) {
     channel_.AddUser();
   }
   return attached;
@@ -536,8 +737,8 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
   }
   if (GetServerSettings().mob_maple_points_enabled &&
       !load->account.has_open_cash_charge()) {
-    item_sn_allocator_->Prefetch();
-    if (item_sn_allocator_->available() == 0) {
+    impl_->item_sn_allocator->Prefetch();
+    if (impl_->item_sn_allocator->available() == 0) {
       util::LogWarn(
           "[{}] Character {} entry refused: cash charge ID unavailable", name(),
           ticket.character_id);
@@ -545,7 +746,7 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
       migrations_.Abandon(std::move(ticket));
       return;
     }
-    load->account.AddMaplePoint(0, item_sn_allocator_->Take());
+    load->account.AddMaplePoint(0, impl_->item_sn_allocator->Take());
   }
   const bool carries_unsaved = ticket.unsaved_save_seq.has_value();
   const bool restored_cores =
@@ -560,9 +761,9 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
   user->skills().RestoreSkillValues(load->skill_values);
   user->item_use().RestoreADBoard(std::move(load->ad_board));
   user->set_client_identity(ticket.identity);
-  user->inventory().set_item_sn_allocator(item_sn_allocator_.get());
-  user->inventory().set_reward_box_giver(&reward_box_giver_);
-  user->set_world_notifier(this);
+  user->inventory().set_item_sn_allocator(impl_->item_sn_allocator.get());
+  user->inventory().set_reward_box_giver(&impl_->reward_box_giver);
+  user->set_world_notifier(impl_.get());
   user::User& entered = AttachUser(*socket, std::move(user));
   if (carries_unsaved || restored_cores) {
     entered.MarkDirty();
@@ -587,7 +788,7 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
   const std::optional<int32_t> hub_fallback =
       StarPlanetEntryFallback(static_cast<int32_t>(stat.pos_map), channel_,
                               ticket.source == MigrationSource::kGame);
-  game::field::Field* field = field_manager_.Resolve(
+  game::field::Field* field = impl_->field_manager.Resolve(
       hub_fallback.value_or(static_cast<int32_t>(stat.pos_map)), now);
   if (field == nullptr) {
     util::LogError("[{}] No field for character {}.", name(),
@@ -610,11 +811,11 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
   }
   RefreshCashBalance(*this, entered);
   game::field::StripPartyQuestItems(
-      entered, field_manager_.script_engine().party_quests());
+      entered, impl_->field_manager.script_engine().party_quests());
   SendKeyMappedInit(entered);
   socket->SendPacket(net::packets::wvs_context::SetMaplePoint(
       entered.account().maple_point()));
-  field_manager_.elite_boss_board().ForEachLive(
+  impl_->field_manager.elite_boss_board().ForEachLive(
       now,
       [&socket](const net::OutPacket& packet) { socket->SendPacket(packet); });
   party_service_.OnUserEnter(MakePartyCharacter(entered));
@@ -641,7 +842,7 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
   LoadRewardBox(*this, entered);
   util::LogInfo("[{}] Character {} entered field {}.", name(),
                 entered.character_id(), field->field_id());
-  star_planet_world_events_.OnFieldChanged(entered);
+  impl_->star_planet_world_events.OnFieldChanged(entered);
   RunFieldEnterScripts(*this, entered);
   if (ticket.shop_link) {
     EnterLinkedShop(*this, entered, *ticket.shop_link);
@@ -652,10 +853,10 @@ bool ChannelServer::MigrateUser(user::User& user, MigrationTicket ticket) {
   if (stopped_ || user.state() != user::UserState::kInField) {
     return false;
   }
-  wait_queue_.OnUserLeave(user.character_id());
-  star_planet_matching_.OnUserLeave(user.character_id());
-  star_planet_world_events_.OnUserLeave(user.character_id());
-  evolving_entry_.OnLeave(user.character_id());
+  impl_->wait_queue.OnUserLeave(user.character_id());
+  impl_->star_planet_matching.OnUserLeave(user.character_id());
+  impl_->star_planet_world_events.OnUserLeave(user.character_id());
+  impl_->evolving_entry.OnLeave(user.character_id());
   const uint32_t familiar_id = user.familiars().TakeFamiliarForMigration();
   user.skills().CloseTownPortal(game::field::TownPortalRemoveType::kInstant);
   user.profession().CloseDecomposer(
@@ -669,7 +870,7 @@ bool ChannelServer::MigrateUser(user::User& user, MigrationTicket ticket) {
   user.summoned().DropCarriedSummoned(
       game::summoned::SummonedLeaveType::kLeaveField);
   const bool cash_shop = ticket.target.cash_shop;
-  FlushGuildCommitment(user);
+  impl_->FlushGuildCommitment(user);
   ticket.account_id = user.account_id();
   ticket.character_id = user.character_id();
   ticket.session = user.session();
@@ -702,9 +903,9 @@ bool ChannelServer::MigrateUser(user::User& user, MigrationTicket ticket) {
   }
   sessions_.Move(user.account_id(), user.session(),
                  AccountLocation::kMigrating);
-  if (const auto found = users_by_character_.find(user.character_id());
-      found != users_by_character_.end() && found->second == &user) {
-    users_by_character_.erase(found);
+  if (const auto found = impl_->users_by_character.find(user.character_id());
+      found != impl_->users_by_character.end() && found->second == &user) {
+    impl_->users_by_character.erase(found);
   }
   party_service_.OnUserMigrate(
       user.character_id(), cash_shop ? world::party::PartyMigration::kCashShop
@@ -736,8 +937,8 @@ TransferChannelResult ChannelServer::TransferChannel(
       target->channel_id() == channel_.channel_id() ||
       !CanMigrateFromField(user, field) ||
       !CanTransferStarPlanet(*field, *target, field_id) ||
-      star_planet_matching_.BlocksMigration(user.character_id()) ||
-      star_planet_world_events_.InWorldEvent(user)) {
+      impl_->star_planet_matching.BlocksMigration(user.character_id()) ||
+      impl_->star_planet_world_events.InWorldEvent(user)) {
     return TransferChannelResult::kRefused;
   }
   game::character::CharacterStat& stat =
@@ -795,7 +996,8 @@ TransferChannelResult ChannelServer::TransferFreeMarket(
   game::field::TransferTarget target;
   target.field_id = field_id;
   target.portal = game::field::kFreeMarketRoomPortal;
-  field_manager_.TransferUser(user, target, game::field::FieldClock::now());
+  impl_->field_manager.TransferUser(user, target,
+                                    game::field::FieldClock::now());
   return TransferChannelResult::kMigrated;
 }
 
@@ -821,7 +1023,8 @@ TransferChannelResult ChannelServer::TransferToHub(
   }
   game::field::TransferTarget entrance;
   entrance.field_id = game::constants::kStarPlanetMainEntrance;
-  field_manager_.TransferUser(user, entrance, game::field::FieldClock::now());
+  impl_->field_manager.TransferUser(user, entrance,
+                                    game::field::FieldClock::now());
   return TransferChannelResult::kMigrated;
 }
 
@@ -836,8 +1039,8 @@ TransferChannelResult ChannelServer::MigrateToCashShop(
   if (stopped_ || !CanMigrateFromField(user, field, star_planet) ||
       (star_planet &&
        IsStarPlanetCashShopRefused(
-           *field, star_planet_world_events_.InWorldEvent(user))) ||
-      star_planet_matching_.BlocksMigration(user.character_id())) {
+           *field, impl_->star_planet_world_events.InWorldEvent(user))) ||
+      impl_->star_planet_matching.BlocksMigration(user.character_id())) {
     return TransferChannelResult::kRefused;
   }
   game::character::CharacterStat& stat =
@@ -867,15 +1070,15 @@ TransferChannelResult ChannelServer::MigrateToCashShop(
   return TransferChannelResult::kMigrated;
 }
 
-void ChannelServer::LeaveGame(user::User& user) {
+void ChannelServer::Impl::LeaveGame(user::User& user) {
   if (user.state() == user::UserState::kMigrated ||
       user.state() == user::UserState::kDetached) {
     return;
   }
-  wait_queue_.OnUserLeave(user.character_id());
-  star_planet_matching_.OnUserLeave(user.character_id());
-  star_planet_world_events_.OnUserLeave(user.character_id());
-  evolving_entry_.OnLeave(user.character_id());
+  wait_queue.OnUserLeave(user.character_id());
+  star_planet_matching.OnUserLeave(user.character_id());
+  star_planet_world_events.OnUserLeave(user.character_id());
+  evolving_entry.OnLeave(user.character_id());
   try {
     user.skills().CloseTownPortal(game::field::TownPortalRemoveType::kInstant);
     user.profession().CloseDecomposer(
@@ -888,11 +1091,11 @@ void ChannelServer::LeaveGame(user::User& user) {
     }
   } catch (const std::exception& error) {
     util::LogError("[{}] Removing character {} from its field threw: {}",
-                   name(), user.character_id(), error.what());
+                   owner.name(), user.character_id(), error.what());
   }
   FlushGuildCommitment(user);
   // A second character must not read a trunk with this one's move still queued
-  auto release = [&sessions = sessions_, account_id = user.account_id(),
+  auto release = [&sessions = owner.sessions_, account_id = user.account_id(),
                   session = user.session()] {
     sessions.Release(account_id, session);
   };
@@ -901,7 +1104,7 @@ void ChannelServer::LeaveGame(user::User& user) {
     std::optional<world::trunk::TrunkSnapshot> trunk =
         user.trunk().SnapshotDirtyTrunk();
     user::SaveCharacter(
-        database_,
+        owner.database_,
         user::CharacterSnapshot{
             .character = user.ReleaseCharacterData(),
             .key_mapped = user.key_mapped(),
@@ -913,42 +1116,43 @@ void ChannelServer::LeaveGame(user::User& user) {
             .rename = user.save().rename()},
         std::move(release));
   } else {
-    user::AfterCharacterSaves(database_, user.character_id(),
+    user::AfterCharacterSaves(owner.database_, user.character_id(),
                               std::move(release));
   }
-  party_service_.OnUserLeave(user.character_id());
-  if (dojang_service_ != nullptr) {
-    dojang_service_->OnUserLeave(channel_.channel_id(), user.character_id());
+  owner.party_service_.OnUserLeave(user.character_id());
+  if (owner.dojang_service_ != nullptr) {
+    owner.dojang_service_->OnUserLeave(owner.channel_.channel_id(),
+                                       user.character_id());
   }
-  OnStarPlanetUserLeave(user);
-  if (guild_service_ != nullptr) {
-    guild_service_->OnUserLeave(user.character_id());
+  owner.OnStarPlanetUserLeave(user);
+  if (owner.guild_service_ != nullptr) {
+    owner.guild_service_->OnUserLeave(user.character_id());
   }
-  if (friend_service_ != nullptr) {
-    friend_service_->OnUserLeave(user.character_id());
+  if (owner.friend_service_ != nullptr) {
+    owner.friend_service_->OnUserLeave(user.character_id());
   }
-  if (chat_server_ != nullptr) {
-    chat_server_->OnUserLeave(user.character_id(), user.session());
+  if (owner.chat_server_ != nullptr) {
+    owner.chat_server_->OnUserLeave(user.character_id(), user.session());
   }
   user.set_state(user::UserState::kDetached);
 }
 
-void ChannelServer::OnClose(net::ClientSocket& socket) {
-  if (const std::shared_ptr<user::User> user = users_.Detach(socket)) {
+void ChannelServer::Impl::OnClose(net::ClientSocket& socket) {
+  if (const std::shared_ptr<user::User> user = users.Detach(socket)) {
     if (user->state() == user::UserState::kMigrated) {
-      migrations_.OnIssuerClosed(user->character_id(), user->session());
+      owner.migrations_.OnIssuerClosed(user->character_id(), user->session());
     }
-    if (!stopped_) {
+    if (!owner.stopped_) {
       user->anti_macro().EvadeAntiMacro();
     }
     LeaveGame(*user);
-    if (const auto found = users_by_character_.find(user->character_id());
-        found != users_by_character_.end() && found->second == user.get()) {
-      users_by_character_.erase(found);
+    if (const auto found = users_by_character.find(user->character_id());
+        found != users_by_character.end() && found->second == user.get()) {
+      users_by_character.erase(found);
     }
-    channel_.RemoveUser();
+    owner.channel_.RemoveUser();
   }
-  util::LogInfo("[{}] {} disconnected.", tcp_server_.name(), socket.address());
+  util::LogInfo("[{}] {} disconnected.", tcp_server.name(), socket.address());
 }
 
 world::party::PartyCharacter ChannelServer::MakePartyCharacter(
@@ -988,22 +1192,22 @@ void ChannelServer::set_gachapon_library(GachaponLibrary& library) {
 
 void ChannelServer::set_reward_library(RewardLibrary& library) {
   reward_library_ = &library;
-  field_manager_.set_rewards(library.current());
+  impl_->field_manager.set_rewards(library.current());
   library.Subscribe(
       game_context_,
       [this](std::shared_ptr<const game::reward::RewardInfo> rewards) {
-        field_manager_.set_rewards(std::move(rewards));
+        impl_->field_manager.set_rewards(std::move(rewards));
       });
 }
 
 void ChannelServer::set_field_data_library(FieldDataLibrary& library) {
   field_data_library_ = &library;
-  std::ignore = field_manager_.set_field_data(library.current());
+  std::ignore = impl_->field_manager.set_field_data(library.current());
   library.Subscribe(
       game_context_,
       [this](std::shared_ptr<const game::field::FieldDataInfo> field_data) {
         const game::field::NpcReloadCount count =
-            field_manager_.set_field_data(std::move(field_data));
+            impl_->field_manager.set_field_data(std::move(field_data));
         util::LogInfo("[{}] Field data reloaded: {} NPCs added, {} removed.",
                       name(), count.added, count.removed);
       });
@@ -1014,17 +1218,17 @@ void ChannelServer::set_script_reloader(ScriptReloader& reloader) {
   reloader.Subscribe(
       game_context_,
       [this](std::shared_ptr<const script::ScriptSnapshot> snapshot) {
-        field_manager_.script_engine().SetSnapshot(std::move(snapshot));
+        impl_->field_manager.script_engine().SetSnapshot(std::move(snapshot));
       });
 }
 
 user::User* ChannelServer::FindUser(const uint32_t character_id) const {
-  const auto found = users_by_character_.find(character_id);
-  return found == users_by_character_.end() ? nullptr : found->second;
+  const auto found = impl_->users_by_character.find(character_id);
+  return found == impl_->users_by_character.end() ? nullptr : found->second;
 }
 
 user::User* ChannelServer::FindUserByName(const std::string_view name) const {
-  for (const auto& [character_id, user] : users_by_character_) {
+  for (const auto& [character_id, user] : impl_->users_by_character) {
     if (util::EqualsIgnoreCase(
             user->character_data().character_stat().character_name, name)) {
       return user;
@@ -1073,22 +1277,22 @@ void ChannelServer::LocateUser(std::string name, LocateUserDone done) {
   }
 }
 
-void ChannelServer::CloseAccount(const uint32_t account_id) {
-  users_.ForEach([this, account_id](user::User& user) {
+void ChannelServer::Impl::CloseAccount(const uint32_t account_id) {
+  users.ForEach([this, account_id](user::User& user) {
     if (user.account_id() != account_id) {
       return;
     }
     user.anti_macro().DropAntiMacro();
-    util::LogInfo("[{}] Closing account {} (character {}) on request.", name(),
-                  account_id, user.character_id());
+    util::LogInfo("[{}] Closing account {} (character {}) on request.",
+                  owner.name(), account_id, user.character_id());
     user.socket().Close();
   });
 }
 
-void ChannelServer::OnAntiMacroEnded(const user::User& user,
-                                     const uint32_t requester_id,
-                                     const game::anti_macro::AntiMacroEnd end) {
-  const user::User* requester = FindUser(requester_id);
+void ChannelServer::Impl::OnAntiMacroEnded(
+    const user::User& user, const uint32_t requester_id,
+    const game::anti_macro::AntiMacroEnd end) {
+  const user::User* requester = owner.FindUser(requester_id);
   if (requester == nullptr || requester->state() != user::UserState::kInField) {
     return;
   }
@@ -1105,7 +1309,7 @@ void ChannelServer::BroadcastToChannel(const net::OutPacket& packet) const {
   }
   const user::User* first = nullptr;
   size_t recipients = 0;
-  users_.ForEach([&](const user::User& user) {
+  impl_->users.ForEach([&](const user::User& user) {
     if (user.state() == user::UserState::kInField) {
       user.socket().SendBroadcastPacket(packet);
       first = first == nullptr ? &user : first;
@@ -1140,21 +1344,21 @@ void ChannelServer::BroadcastToWorldAt(
   });
 }
 
-void ChannelServer::Post(world::party::PartyDelivery delivery) {
-  asio::post(game_context_,
+void ChannelServer::Impl::Post(world::party::PartyDelivery delivery) {
+  asio::post(owner.game_context_,
              [this, delivery = std::move(delivery)] { Deliver(delivery); });
 }
 
 // Members in one field see each other's HP bar (CUserRemote::OnReceiveHP)
-void ChannelServer::Deliver(const world::party::PartyDelivery& delivery) {
-  user::User* user = FindUser(delivery.character_id);
+void ChannelServer::Impl::Deliver(const world::party::PartyDelivery& delivery) {
+  user::User* user = owner.FindUser(delivery.character_id);
   if (user == nullptr || user->state() == user::UserState::kDetached) {
     return;
   }
   if (delivery.members) {
     user->party().set_party_members(*delivery.members);
-    evolving_entry_.OnPartyChanged(*user);
-    star_planet_matching_.OnPartyChanged(*user);
+    evolving_entry.OnPartyChanged(*user);
+    star_planet_matching.OnPartyChanged(*user);
     game::field::FieldManager::OnPartyChanged(*user);
   }
   if (delivery.packet) {
@@ -1165,7 +1369,7 @@ void ChannelServer::Deliver(const world::party::PartyDelivery& delivery) {
   }
   const net::OutPacket own_hp = net::packets::user_pool::UserReceiveHP(*user);
   for (size_t i = 0; i < delivery.hp_peer_count; ++i) {
-    const user::User* peer = FindUser(delivery.hp_peers[i]);
+    const user::User* peer = owner.FindUser(delivery.hp_peers[i]);
     if (peer == nullptr || peer->field() != user->field()) {
       continue;
     }
@@ -1176,42 +1380,42 @@ void ChannelServer::Deliver(const world::party::PartyDelivery& delivery) {
 
 void ChannelServer::set_guild_service(world::guild::GuildService& service) {
   guild_service_ = &service;
-  service.RegisterChannel(channel_.channel_id(), *this);
+  service.RegisterChannel(channel_.channel_id(), *impl_);
 }
 
 void ChannelServer::set_dojang_service(
     world::dojang::DojangRankingService& service) {
   dojang_service_ = &service;
-  service.RegisterChannel(channel_.channel_id(), *this);
+  service.RegisterChannel(channel_.channel_id(), *impl_);
 }
 
-void ChannelServer::OnDojangRankingRequested(const user::User& user) {
-  if (dojang_service_ != nullptr) {
-    dojang_service_->ShowRanking(
-        channel_.channel_id(), user.character_id(),
+void ChannelServer::Impl::OnDojangRankingRequested(const user::User& user) {
+  if (owner.dojang_service_ != nullptr) {
+    owner.dojang_service_->ShowRanking(
+        owner.channel_.channel_id(), user.character_id(),
         user.character_data().character_stat().character_name);
   }
 }
 
-void ChannelServer::OnDojangClear(const user::User& user,
-                                  const uint32_t seconds,
-                                  const int64_t cleared_at) {
-  if (dojang_service_ != nullptr) {
-    dojang_service_->ReportClear(
+void ChannelServer::Impl::OnDojangClear(const user::User& user,
+                                        const uint32_t seconds,
+                                        const int64_t cleared_at) {
+  if (owner.dojang_service_ != nullptr) {
+    owner.dojang_service_->ReportClear(
         user.character_id(),
         user.character_data().character_stat().character_name, seconds,
         cleared_at);
   }
 }
 
-void ChannelServer::OnDojangWeekReset() {
-  if (dojang_service_ != nullptr) {
-    dojang_service_->ForceReset();
+void ChannelServer::Impl::OnDojangWeekReset() {
+  if (owner.dojang_service_ != nullptr) {
+    owner.dojang_service_->ForceReset();
   }
 }
 
-bool ChannelServer::OnStarPlanetMatchingRequested(user::User& user,
-                                                  const int32_t game_id) {
+bool ChannelServer::Impl::OnStarPlanetMatchingRequested(user::User& user,
+                                                        const int32_t game_id) {
   const std::optional<game::constants::StarPlanetMiniGame> game =
       game::constants::ToStarPlanetMiniGame(game_id);
   const game::field::Field* field = user.field();
@@ -1221,14 +1425,14 @@ bool ChannelServer::OnStarPlanetMatchingRequested(user::User& user,
   const int32_t arena = game::constants::IsStarArenaFloor(field->field_id())
                             ? field->field_id()
                             : game::constants::kStarPlanetGateway;
-  return star_planet_matching_.OpenWindow(user, *game, arena);
+  return star_planet_matching.OpenWindow(user, *game, arena);
 }
 
-void ChannelServer::PostDojangRanking(
+void ChannelServer::Impl::PostDojangRanking(
     const uint32_t character_id,
     std::vector<world::dojang::DojangRanker> rows) {
-  asio::post(game_context_, [this, character_id, rows = std::move(rows)] {
-    if (const user::User* user = FindUser(character_id);
+  asio::post(owner.game_context_, [this, character_id, rows = std::move(rows)] {
+    if (const user::User* user = owner.FindUser(character_id);
         user != nullptr && user->state() == user::UserState::kInField) {
       user->socket().SendPacket(
           net::packets::wvs_context::DojangRankingResult(rows));
@@ -1236,11 +1440,11 @@ void ChannelServer::PostDojangRanking(
   });
 }
 
-void ChannelServer::PostDojangWeekResult(const uint32_t character_id,
-                                         const int32_t week,
-                                         const uint32_t place) {
-  asio::post(game_context_, [this, character_id, week, place] {
-    user::User* user = FindUser(character_id);
+void ChannelServer::Impl::PostDojangWeekResult(const uint32_t character_id,
+                                               const int32_t week,
+                                               const uint32_t place) {
+  asio::post(owner.game_context_, [this, character_id, week, place] {
+    user::User* user = owner.FindUser(character_id);
     if (user == nullptr || user->state() != user::UserState::kInField) {
       return;
     }
@@ -1262,23 +1466,29 @@ void ChannelServer::PostDojangWeekResult(const uint32_t character_id,
   });
 }
 
-void ChannelServer::PostDojangNotice(std::string text) {
-  asio::post(game_context_, [this, text = std::move(text)] {
-    BroadcastToChannel(net::packets::wvs_context::BroadcastNotice(text));
+void ChannelServer::Impl::PostDojangNotice(std::string text) {
+  asio::post(owner.game_context_, [this, text = std::move(text)] {
+    owner.BroadcastToChannel(net::packets::wvs_context::BroadcastNotice(text));
   });
 }
 
 void ChannelServer::set_tower_rank_service(
     world::tower_rank::TowerRankService& service) {
   tower_rank_service_ = &service;
-  service.RegisterChannel(channel_.channel_id(), *this);
+  service.RegisterChannel(channel_.channel_id(), *impl_);
 }
 
-void ChannelServer::OnTowerRunReported(const user::User& user,
-                                       const int32_t floor,
-                                       const uint32_t seconds) {
-  if (tower_rank_service_ != nullptr) {
-    tower_rank_service_->ReportRun(
+void ChannelServer::set_star_planet_service(
+    world::star_planet::StarPlanetService& service) {
+  star_planet_service_ = &service;
+  service.RegisterChannel(channel_.channel_id(), *impl_);
+}
+
+void ChannelServer::Impl::OnTowerRunReported(const user::User& user,
+                                             const int32_t floor,
+                                             const uint32_t seconds) {
+  if (owner.tower_rank_service_ != nullptr) {
+    owner.tower_rank_service_->ReportRun(
         {.character_id = user.character_id(),
          .account_id = user.account_id(),
          .name = user.character_data().character_stat().character_name,
@@ -1286,6 +1496,10 @@ void ChannelServer::OnTowerRunReported(const user::User& user,
          .seconds = seconds,
          .recorded_at = util::NowUnixMillis()});
   }
+}
+
+void ChannelServer::Impl::OnTowerRankRequested(const user::User& user) {
+  owner.OnTowerRankRequested(user);
 }
 
 void ChannelServer::OnTowerRankRequested(const user::User& user) {
@@ -1309,27 +1523,27 @@ void ChannelServer::OnTowerRankRequested(const user::User& user) {
   service->ShowRanking(channel_id, character_id, {});
 }
 
-void ChannelServer::OnTowerWorldFirst(
+void ChannelServer::Impl::OnTowerWorldFirst(
     const user::User& user, const world::tower_rank::TowerWorldFirst kind) {
-  if (tower_rank_service_ != nullptr) {
-    tower_rank_service_->ReportWorldFirst(
-        channel_.channel_id(), kind, user.character_id(),
+  if (owner.tower_rank_service_ != nullptr) {
+    owner.tower_rank_service_->ReportWorldFirst(
+        owner.channel_.channel_id(), kind, user.character_id(),
         user.character_data().character_stat().character_name);
   }
 }
 
-void ChannelServer::OnTowerRankReset() {
-  if (tower_rank_service_ != nullptr) {
-    tower_rank_service_->Reset();
+void ChannelServer::Impl::OnTowerRankReset() {
+  if (owner.tower_rank_service_ != nullptr) {
+    owner.tower_rank_service_->Reset();
   }
 }
 
-void ChannelServer::PostTowerRanking(const uint32_t character_id,
-                                     net::OutPacket top,
-                                     net::OutPacket friends) {
-  asio::post(game_context_, [this, character_id, top = std::move(top),
-                             friends = std::move(friends)] {
-    if (const user::User* user = FindUser(character_id);
+void ChannelServer::Impl::PostTowerRanking(const uint32_t character_id,
+                                           net::OutPacket top,
+                                           net::OutPacket friends) {
+  asio::post(owner.game_context_, [this, character_id, top = std::move(top),
+                                   friends = std::move(friends)] {
+    if (const user::User* user = owner.FindUser(character_id);
         user != nullptr && user->state() == user::UserState::kInField) {
       user->socket().SendPacket(top);
       user->socket().SendPacket(friends);
@@ -1337,10 +1551,10 @@ void ChannelServer::PostTowerRanking(const uint32_t character_id,
   });
 }
 
-void ChannelServer::PostTowerWorldFirst(
+void ChannelServer::Impl::PostTowerWorldFirst(
     const uint32_t character_id,
     const world::tower_rank::TowerWorldFirst kind) {
-  asio::post(game_context_, [this, character_id, kind] {
+  asio::post(owner.game_context_, [this, character_id, kind] {
     const int32_t medal = world::tower_rank::TowerWorldFirstMedal(kind);
     if (medal == 0) {
       return;
@@ -1350,7 +1564,7 @@ void ChannelServer::PostTowerWorldFirst(
     grant.description = "A world first in the Tower of Oz.";
     game::reward_box::RewardBoxItem item = game::reward_box::MakeGameItemReward(
         medal, 1, grant, util::NowUnixMillis());
-    if (user::User* user = FindUser(character_id);
+    if (user::User* user = owner.FindUser(character_id);
         user != nullptr && user->state() == user::UserState::kInField) {
       const user::ItemDelta delta{.item_id = medal, .count = 1};
       if (!user->inventory().ExchangeItems(std::span(&delta, 1), 0, true)) {
@@ -1365,7 +1579,7 @@ void ChannelServer::PostTowerWorldFirst(
       return;
     }
     StoreRewardBox(
-        database_, character_id, item, game_context_.get_executor(),
+        owner.database_, character_id, item, owner.game_context_.get_executor(),
         [character_id, medal](const std::optional<std::string_view> error) {
           if (error) {
             util::LogError("[TowerRank] Character {} lost medal {}: {}",
@@ -1375,15 +1589,15 @@ void ChannelServer::PostTowerWorldFirst(
   });
 }
 
-void ChannelServer::PostTowerRankNotice(std::string text) {
-  asio::post(game_context_, [this, text = std::move(text)] {
-    BroadcastToChannel(net::packets::wvs_context::BroadcastNotice(text));
+void ChannelServer::Impl::PostTowerRankNotice(std::string text) {
+  asio::post(owner.game_context_, [this, text = std::move(text)] {
+    owner.BroadcastToChannel(net::packets::wvs_context::BroadcastNotice(text));
   });
 }
 
 void ChannelServer::set_friend_service(world::friends::FriendService& service) {
   friend_service_ = &service;
-  service.RegisterChannel(channel_.channel_id(), *this);
+  service.RegisterChannel(channel_.channel_id(), *impl_);
 }
 
 world::friends::FriendCharacter ChannelServer::MakeFriendCharacter(
@@ -1397,14 +1611,14 @@ world::friends::FriendCharacter ChannelServer::MakeFriendCharacter(
       .star_planet = MakeStarFriendPresence(user)};
 }
 
-void ChannelServer::Post(world::friends::FriendFind find) {
-  asio::post(game_context_, [this, find = std::move(find)] {
-    const user::User* requester = FindUser(find.requester_id);
+void ChannelServer::Impl::Post(world::friends::FriendFind find) {
+  asio::post(owner.game_context_, [this, find = std::move(find)] {
+    const user::User* requester = owner.FindUser(find.requester_id);
     if (requester == nullptr ||
         requester->state() != user::UserState::kInField) {
       return;
     }
-    const user::User* target = FindUser(find.target_id);
+    const user::User* target = owner.FindUser(find.target_id);
     if (target == nullptr || target->state() != user::UserState::kInField ||
         target->field() == nullptr) {
       requester->socket().SendPacket(net::packets::field::WhisperFound(
@@ -1418,9 +1632,9 @@ void ChannelServer::Post(world::friends::FriendFind find) {
   });
 }
 
-void ChannelServer::Post(world::friends::FriendDelivery delivery) {
-  asio::post(game_context_, [this, delivery = std::move(delivery)] {
-    const user::User* user = FindUser(delivery.character_id);
+void ChannelServer::Impl::Post(world::friends::FriendDelivery delivery) {
+  asio::post(owner.game_context_, [this, delivery = std::move(delivery)] {
+    const user::User* user = owner.FindUser(delivery.character_id);
     if (user != nullptr && user->state() == user::UserState::kInField) {
       user->socket().SendPacket(*delivery.packet);
     }
@@ -1434,12 +1648,12 @@ ChatCharacter ChannelServer::MakeChatCharacter(const user::User& user) {
       .session = user.session(),
       .client_key = user.client_identity().client_key,
       .world_id = static_cast<uint8_t>(std::to_underlying(world_.world_id())),
-      .home = this};
+      .home = impl_.get()};
 }
 
-void ChannelServer::CheckChatLine(ChatLineCheck check) {
-  asio::post(game_context_, [this, check = std::move(check)] mutable {
-    user::User* user = FindUser(check.character_id);
+void ChannelServer::Impl::CheckChatLine(ChatLineCheck check) {
+  asio::post(owner.game_context_, [this, check = std::move(check)] mutable {
+    user::User* user = owner.FindUser(check.character_id);
     const bool accepted =
         user != nullptr && user->field() != nullptr &&
         !user->account().IsChatBlocked(util::NowUnixMillis()) &&
@@ -1463,120 +1677,123 @@ world::guild::GuildCharacter ChannelServer::MakeGuildCharacter(
                                       .admin = user.account().IsAdminAccount()};
 }
 
-void ChannelServer::OnLevelOrJobChanged(const user::User& user) {
+void ChannelServer::Impl::OnLevelOrJobChanged(const user::User& user) {
   const game::character::CharacterStat& stat =
       user.character_data().character_stat();
-  party_service_.OnMemberChanged(user.character_id(), stat.level, stat.job);
-  if (guild_service_ != nullptr) {
-    guild_service_->OnMemberChanged(user.character_id(), stat.level, stat.job);
+  owner.party_service_.OnMemberChanged(user.character_id(), stat.level,
+                                       stat.job);
+  if (owner.guild_service_ != nullptr) {
+    owner.guild_service_->OnMemberChanged(user.character_id(), stat.level,
+                                          stat.job);
   }
 }
 
-void ChannelServer::OnExpGained(const user::User& user, const int64_t exp) {
-  if (guild_service_ != nullptr && exp > 0) {
-    guild_service_->OnExpGained(user.character_id(), exp);
+void ChannelServer::Impl::OnExpGained(const user::User& user,
+                                      const int64_t exp) {
+  if (owner.guild_service_ != nullptr && exp > 0) {
+    owner.guild_service_->OnExpGained(user.character_id(), exp);
   }
 }
 
-void ChannelServer::OnGuildDisbandRequested(const user::User& user) {
-  if (guild_service_ != nullptr) {
-    guild_service_->RemoveGuild(user.character_id());
+void ChannelServer::Impl::OnGuildDisbandRequested(const user::User& user) {
+  if (owner.guild_service_ != nullptr) {
+    owner.guild_service_->RemoveGuild(user.character_id());
   }
 }
 
-void ChannelServer::OnGuildCapacityRequested(
+void ChannelServer::Impl::OnGuildCapacityRequested(
     const user::User& user, std::shared_ptr<user::CharacterSnapshot> snapshot) {
-  if (guild_service_ != nullptr) {
-    guild_service_->IncreaseMaxMembers(user.character_id(),
-                                       std::move(snapshot));
+  if (owner.guild_service_ != nullptr) {
+    owner.guild_service_->IncreaseMaxMembers(user.character_id(),
+                                             std::move(snapshot));
   }
 }
 
-void ChannelServer::OnGuildNameChangeRequested(const user::User& user,
-                                               std::string name) {
-  if (guild_service_ != nullptr) {
-    guild_service_->ChangeName(user.character_id(), std::move(name));
+void ChannelServer::Impl::OnGuildNameChangeRequested(const user::User& user,
+                                                     std::string name) {
+  if (owner.guild_service_ != nullptr) {
+    owner.guild_service_->ChangeName(user.character_id(), std::move(name));
   }
 }
 
-void ChannelServer::OnGuildRankingRequested(const user::User& user) {
-  if (guild_service_ != nullptr) {
-    guild_service_->ShowRanking(user.character_id());
+void ChannelServer::Impl::OnGuildRankingRequested(const user::User& user) {
+  if (owner.guild_service_ != nullptr) {
+    owner.guild_service_->ShowRanking(user.character_id());
   }
 }
 
-void ChannelServer::OnAllianceCreateRequested(
+void ChannelServer::Impl::OnAllianceCreateRequested(
     const user::User& user, const uint32_t partner_id, std::string name,
     std::shared_ptr<user::CharacterSnapshot> snapshot) {
-  if (guild_service_ != nullptr) {
-    guild_service_->alliances().Create(user.character_id(), partner_id,
-                                       std::move(name), std::move(snapshot));
+  if (owner.guild_service_ != nullptr) {
+    owner.guild_service_->alliances().Create(
+        user.character_id(), partner_id, std::move(name), std::move(snapshot));
   }
 }
 
-void ChannelServer::OnAllianceCapacityRequested(
+void ChannelServer::Impl::OnAllianceCapacityRequested(
     const user::User& user, std::shared_ptr<user::CharacterSnapshot> snapshot) {
-  if (guild_service_ != nullptr) {
-    guild_service_->alliances().IncreaseCapacity(user.character_id(),
-                                                 std::move(snapshot));
+  if (owner.guild_service_ != nullptr) {
+    owner.guild_service_->alliances().IncreaseCapacity(user.character_id(),
+                                                       std::move(snapshot));
   }
 }
 
-void ChannelServer::OnAllianceNameChangeRequested(const user::User& user,
-                                                  std::string name) {
-  if (guild_service_ != nullptr) {
-    guild_service_->alliances().ChangeName(user.character_id(),
-                                           std::move(name));
+void ChannelServer::Impl::OnAllianceNameChangeRequested(const user::User& user,
+                                                        std::string name) {
+  if (owner.guild_service_ != nullptr) {
+    owner.guild_service_->alliances().ChangeName(user.character_id(),
+                                                 std::move(name));
   }
 }
 
-void ChannelServer::OnAllianceNoticeRequested(const user::User& user,
-                                              std::string notice) {
-  if (guild_service_ != nullptr) {
-    guild_service_->alliances().SetNotice(user.character_id(),
-                                          std::move(notice));
+void ChannelServer::Impl::OnAllianceNoticeRequested(const user::User& user,
+                                                    std::string notice) {
+  if (owner.guild_service_ != nullptr) {
+    owner.guild_service_->alliances().SetNotice(user.character_id(),
+                                                std::move(notice));
   }
 }
 
-void ChannelServer::OnAllianceDestroyRequested(const user::User& user) {
-  if (guild_service_ != nullptr) {
-    guild_service_->alliances().Destroy(user.character_id());
+void ChannelServer::Impl::OnAllianceDestroyRequested(const user::User& user) {
+  if (owner.guild_service_ != nullptr) {
+    owner.guild_service_->alliances().Destroy(user.character_id());
   }
 }
 
-void ChannelServer::OnTownPortalChanged(
+void ChannelServer::Impl::OnTownPortalChanged(
     const user::User& user, const world::party::TownPortal& portal) {
-  party_service_.SetTownPortal(user.character_id(), portal);
+  owner.party_service_.SetTownPortal(user.character_id(), portal);
 }
 
-void ChannelServer::OnTownPortalRemoved(
+void ChannelServer::Impl::OnTownPortalRemoved(
     const user::User& user, const game::field::FieldKey& field,
     const game::field::TownPortalRemoveType remove) {
-  if (game::field::Field* door_field = field_manager_.Find(field)) {
+  if (game::field::Field* door_field = field_manager.Find(field)) {
     door_field->town_portal_pool().Remove(user.character_id(), remove,
                                           door_field->user_pool());
   }
 }
 
-void ChannelServer::FlushGuildCommitment(user::User& user) const {
+void ChannelServer::Impl::FlushGuildCommitment(user::User& user) const {
   const int64_t exp = user.guild().TakeGuildCommitment();
-  if (guild_service_ != nullptr && exp > 0) {
-    guild_service_->OnExpGained(user.character_id(), exp);
+  if (owner.guild_service_ != nullptr && exp > 0) {
+    owner.guild_service_->OnExpGained(user.character_id(), exp);
   }
 }
 
-void ChannelServer::Post(world::guild::GuildDelivery delivery) {
-  asio::post(game_context_,
+void ChannelServer::Impl::Post(world::guild::GuildDelivery delivery) {
+  asio::post(owner.game_context_,
              [this, delivery = std::move(delivery)] { Deliver(delivery); });
 }
 
-void ChannelServer::PayGuildRefund(
+void ChannelServer::Impl::PayGuildRefund(
     user::User& user, const world::guild::GuildDelivery& delivery) {
   const uint32_t character_id = delivery.character_id;
   const uint64_t request_id = delivery.refund_request_id;
   const int64_t money = delivery.money;
-  database_.Run(
-      character_id, game_context_.get_executor(),
+  owner.database_.Run(
+      character_id, owner.game_context_.get_executor(),
       [character_id, request_id](db::Connection& connection) {
         return db::HasPendingMoney(connection, character_id, request_id);
       },
@@ -1587,7 +1804,7 @@ void ChannelServer::PayGuildRefund(
             owed->state() != user::UserState::kInField) {
           if (!pending) {
             util::LogError("[{}] Refund {} of character {} was not checked: {}",
-                           name(), request_id, character_id,
+                           owner.name(), request_id, character_id,
                            pending.error().message);
           }
           return;
@@ -1595,13 +1812,14 @@ void ChannelServer::PayGuildRefund(
         if (!owed->guild().ClaimPendingMoney(request_id, money)) {
           util::LogWarn(
               "[{}] {} mesos of character {} are kept for the next login.",
-              name(), money, character_id);
+              owner.name(), money, character_id);
         }
       });
 }
 
-void ChannelServer::MoveToGuildMate(user::User& user, const uint32_t mate_id) {
-  const user::User* mate = FindUser(mate_id);
+void ChannelServer::Impl::MoveToGuildMate(user::User& user,
+                                          const uint32_t mate_id) {
+  const user::User* mate = owner.FindUser(mate_id);
   game::field::Field* field = mate == nullptr ? nullptr : mate->field();
   if (field == nullptr || field->instance() != nullptr ||
       user.field() == nullptr || user.field()->instance() != nullptr ||
@@ -1610,7 +1828,7 @@ void ChannelServer::MoveToGuildMate(user::User& user, const uint32_t mate_id) {
         net::packets::wvs_context::GuildSkillUseError::kNoTarget));
     return;
   }
-  field_manager_.TransferUser(
+  field_manager.TransferUser(
       user,
       game::field::TransferTarget{
           .field_id = field->field_id(),
@@ -1624,12 +1842,12 @@ void ChannelServer::MoveToGuildMate(user::User& user, const uint32_t mate_id) {
       game::field::FieldClock::now());
 }
 
-void ChannelServer::Deliver(const world::guild::GuildDelivery& delivery) {
-  user::User* user = FindUser(delivery.character_id);
+void ChannelServer::Impl::Deliver(const world::guild::GuildDelivery& delivery) {
+  user::User* user = owner.FindUser(delivery.character_id);
   if (user == nullptr || user->state() != user::UserState::kInField) {
     if (delivery.action == world::guild::GuildDeliveryAction::kRefundMoney) {
       util::LogWarn("[{}] {} mesos of character {} wait for the next login.",
-                    name(), delivery.money, delivery.character_id);
+                    owner.name(), delivery.money, delivery.character_id);
     }
     return;
   }
@@ -1667,8 +1885,8 @@ void ChannelServer::Deliver(const world::guild::GuildDelivery& delivery) {
               *user, delivery.skill_id, delivery.skill_level,
               std::chrono::steady_clock::now())) {
         util::LogWarn(
-            "[{}] Guild skill {} of character {} was paid but not set.", name(),
-            delivery.skill_id, delivery.character_id);
+            "[{}] Guild skill {} of character {} was paid but not set.",
+            owner.name(), delivery.skill_id, delivery.character_id);
       }
       break;
   }

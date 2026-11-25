@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "account/account.h"
+#include "db/account_repository.h"
 #include "db/cash_shop_repository.h"
 #include "db/character_repository.h"
 #include "db/connection.h"

@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "game/character/character_data.h"
 #include "game/job/job.h"
 #include "user/user.h"
 #include "util/log.h"

@@ -7,8 +7,11 @@
 #include <span>
 #include <vector>
 
-#include "net/packet.h"
 #include "util/buffer_pool.h"
+
+namespace lonems::net {
+class OutPacket;
+}  // namespace lonems::net
 
 namespace lonems::user {
 class User;

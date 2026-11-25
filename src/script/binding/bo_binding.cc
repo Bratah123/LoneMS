@@ -10,7 +10,7 @@
 #include <variant>
 
 #include "account/account.h"
-#include "db/account_repository.h"
+#include "db/account_rows.h"
 #include "game/character/character_data.h"
 #include "game/constants/item/nebulite_constants.h"
 #include "game/field/field.h"

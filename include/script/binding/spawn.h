@@ -3,8 +3,11 @@
 
 #include <cstdint>
 
-#include "game/field/field.h"
 #include "script/binding/binding.h"
+
+namespace lonems::game::field {
+class Field;
+}  // namespace lonems::game::field
 
 namespace lonems::script {
 

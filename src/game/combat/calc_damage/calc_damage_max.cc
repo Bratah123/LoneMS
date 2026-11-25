@@ -57,7 +57,7 @@ constexpr auto kNoItemFieldTypes = std::to_array<int32_t>({46, 50, 53, 86});
 // CField::GetPvPModeLevel 0x7B5500 outside PvP: IceKnight only sets mastery
 constexpr int32_t kIceKnightMastery = 100;
 // dbl_1B095F8, the mastery fraction GetMaxDamage caps at
-constexpr double kMaxMasteryRate = 0.95;
+constexpr double kMaxDamageMasteryRate = 0.95;
 // dbl_1AC7890, added to the min before it is truncated
 constexpr double kMinDamageRound = 0.5;
 // GetMaxDamage clamps both ends to this range
@@ -491,8 +491,9 @@ DamageRange GetMaxDamage(const character::CharacterData& character,
               : CalcDamageByWT(weapon_type, user, pad, mad, kNoSkill);
   }
   max = std::max(max, temporary.GetValue(Cts::kSetBaseDamageByBuff));
-  const double mastery_rate = std::min(
-      static_cast<double>(mastery) / util::kPercentDouble, kMaxMasteryRate);
+  const double mastery_rate =
+      std::min(static_cast<double>(mastery) / util::kPercentDouble,
+               kMaxDamageMasteryRate);
   int32_t min =
       util::TruncateToInt32(((GetMasteryConstByWT(weapon_type) + mastery_rate) *
                              static_cast<double>(max)) +

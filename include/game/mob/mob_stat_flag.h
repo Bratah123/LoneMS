@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "game/mob/mob_fwd.h"
 #include "game/stat/flag.h"
 
 namespace lonems::game::mob {
@@ -87,11 +88,6 @@ enum class MobStatFlag : uint8_t {
 };
 
 inline constexpr size_t kMobStatFlagCount = 74;
-
-// MobStat::DecodeTemporary 0xD29020 takes a CFlag<96>
-inline constexpr size_t kMobStatFlagBits = 96;
-
-using MobStatFlags = stat::Flag<MobStatFlag, kMobStatFlagBits>;
 
 static_assert(kMobStatFlagCount <= kMobStatFlagBits);
 

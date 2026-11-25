@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <span>
 
-#include "db/account_repository.h"
+#include "db/account_rows.h"
 #include "game/cash_shop/cash_shop.h"
 #include "game/item/item_slot.h"
 #include "net/opcodes.h"

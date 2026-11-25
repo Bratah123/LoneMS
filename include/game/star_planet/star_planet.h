@@ -13,6 +13,7 @@
 
 #include "game/character/character_records.h"
 #include "game/constants/star_planet/star_planet_constants.h"
+#include "game/star_planet/star_planet_fwd.h"
 #include "net/packet.h"
 
 namespace lonems::game::star_planet {
@@ -76,8 +77,6 @@ struct StarPlanetBoard {
   // Sorts every index and builds by_character, after rows were filled
   void Index();
 };
-
-using StarPlanetBoardPtr = std::shared_ptr<const StarPlanetBoard>;
 
 // get_starplanet_grade_from_starpoint 0xC3E5E0
 [[nodiscard]] int32_t GradeOfStarPoint(int32_t star_point);

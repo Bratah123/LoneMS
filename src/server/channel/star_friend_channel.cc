@@ -4,6 +4,7 @@
 #include <limits>
 #include <utility>
 
+#include "game/character/character_data.h"
 #include "game/character/character_records.h"
 #include "game/constants/star_planet/star_planet_constants.h"
 #include "game/field/field.h"

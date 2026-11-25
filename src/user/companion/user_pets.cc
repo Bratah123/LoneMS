@@ -28,6 +28,7 @@
 #include "game/item/item_use.h"
 #include "game/quest/quest_act.h"
 #include "game/shop/shop.h"
+#include "game/stat/basic_stat.h"
 #include "net/client_socket.h"
 #include "net/packets/pet/pet_packet.h"
 #include "net/packets/user/user_packet.h"

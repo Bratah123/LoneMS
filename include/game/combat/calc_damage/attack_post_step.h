@@ -7,10 +7,16 @@
 #include <span>
 
 #include "game/combat/combat.h"
-#include "game/stat/temporary_stat.h"
 #include "wz/item_info.h"
-#include "wz/mob_info.h"
-#include "wz/skill_info.h"
+
+namespace lonems::game::stat {
+class TemporaryStats;
+}  // namespace lonems::game::stat
+
+namespace lonems::wz {
+class MobTemplate;
+class SkillEntry;
+}  // namespace lonems::wz
 
 namespace lonems::game::combat {
 

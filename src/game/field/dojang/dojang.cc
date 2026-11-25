@@ -16,6 +16,7 @@
 #include "game/field/field.h"
 #include "game/field/field_instance.h"
 #include "game/field/field_manager.h"
+#include "game/field/pool/reactor_pool.h"
 #include "net/packets/field/field_packet.h"
 #include "net/packets/user/user_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"

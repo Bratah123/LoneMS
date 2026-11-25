@@ -1,13 +1,20 @@
 #ifndef LONEMS_GAME_COMBAT_ACTIVE_SKILL_CONSUME_H_
 #define LONEMS_GAME_COMBAT_ACTIVE_SKILL_CONSUME_H_
 
+#include <chrono>
 #include <cstdint>
 #include <string_view>
 
-#include "game/character/character_data.h"
-#include "game/stat/basic_stat.h"
-#include "game/stat/secondary_stat.h"
-#include "game/stat/temporary_stat.h"
+namespace lonems::game::character {
+class CharacterData;
+}  // namespace lonems::game::character
+
+namespace lonems::game::stat {
+class SecondaryStat;
+class TemporaryStats;
+struct BasicStat;
+struct PassiveSkillData;
+}  // namespace lonems::game::stat
 
 namespace lonems::game::combat {
 
@@ -47,7 +54,7 @@ struct ConsumeContext {
   bool zero_keydown_mp = true;
   // A held keydown's attack, whose CP 231 already checked and paid powerCon
   bool keydown_power_paid = false;
-  stat::TemporaryStatClock::time_point now;
+  std::chrono::steady_clock::time_point now;
 };
 
 // The cost to pay once a request is accepted

@@ -11,6 +11,7 @@
 #include "game/constants/field/rune_stone_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/affected_area_pool.h"
+#include "game/field/pool/mob_pool.h"
 #include "game/mob/mob.h"
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/explorer/magician/wizard_fire_poison.h"

@@ -28,6 +28,7 @@
 #include "game/field/voyage/voyage.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
+#include "game/inventory/item_sn_allocator.h"
 #include "game/item/body_part.h"
 #include "game/item/exp_coupon.h"
 #include "game/item/item.h"

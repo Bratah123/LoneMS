@@ -1,5 +1,6 @@
 #include <cstdint>
 
+#include "game/character/character_data.h"
 #include "game/skill/beast_tamer/beast_tamer_extras.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"

@@ -19,6 +19,7 @@
 #include "user/migration/user_save.h"
 #include "user/social/user_party.h"
 #include "user/user.h"
+#include "user/world_notifier.h"
 #include "util/ascii.h"
 
 namespace lonems::user {

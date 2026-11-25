@@ -10,6 +10,7 @@
 #include "game/field/encounter/encounter.h"
 #include "game/field/field.h"
 #include "game/field/field_instance.h"
+#include "game/field/field_pools.h"
 #include "game/field/field_state.h"
 #include "game/field/pool/affected_area_pool.h"
 #include "game/mob/mob.h"
@@ -31,8 +32,8 @@ constexpr std::chrono::milliseconds kReturnTeleportClientLead{1000};
 constexpr std::chrono::milliseconds kReturnTeleportDoneSlack{1000};
 
 [[nodiscard]] uint16_t MobTimeZoneStartDelay(const int32_t level) {
-  if (level < 1 || std::cmp_greater(level,
-                                    constants::kMobTimeZoneStartDelays.size())) {
+  if (level < 1 ||
+      std::cmp_greater(level, constants::kMobTimeZoneStartDelays.size())) {
     return constants::kMobTimeZoneStartDelays.back();
   }
   return constants::kMobTimeZoneStartDelays[static_cast<size_t>(level - 1)];
@@ -42,7 +43,7 @@ constexpr std::chrono::milliseconds kReturnTeleportDoneSlack{1000};
   return std::in_range<int16_t>(point.x) && std::in_range<int16_t>(point.y);
 }
 
-}
+}  // namespace
 
 bool Field::CreateMobTimeZone(const mob::Mob& caster,
                               const mob::MobSkillCast& cast,
@@ -66,7 +67,7 @@ bool Field::CreateMobTimeZone(const mob::Mob& caster,
         zone.y);
     zone = cast_point;
   }
-  const AffectedArea* area = affected_area_pool_.CreateMobSkillArea(
+  const AffectedArea* area = pools_->affected_area_pool.CreateMobSkillArea(
       caster_id, cast.slot.skill, cast.slot.level, data, zone, true, now,
       user_pool_, MobTimeZoneStartDelay(cast.slot.level));
   if (area == nullptr) {
@@ -98,8 +99,7 @@ void Field::ApplyMobReturnTeleports(const mob::MobSkillPlan& plan,
     target->buffs().SetTemporaryStat(std::span(&entry, 1));
     util::LogDebug(
         "[Field {}] {} marked by return teleport {} level {} at ({}, {})",
-        field_id(), character_id, cast.slot.skill, cast.slot.level, at.x,
-        at.y);
+        field_id(), character_id, cast.slot.skill, cast.slot.level, at.x, at.y);
     if (result.users_affected < std::numeric_limits<uint8_t>::max()) {
       ++result.users_affected;
     }
@@ -107,7 +107,7 @@ void Field::ApplyMobReturnTeleports(const mob::MobSkillPlan& plan,
 }
 
 void Field::BreakDownTimeZoneTimeOut(const ObjectId mob_id) {
-  const mob::Mob* mob = mob_pool_.Find(mob_id);
+  const mob::Mob* mob = pools_->mob_pool.Find(mob_id);
   if (mob == nullptr || mob->dead()) {
     return;
   }
@@ -116,7 +116,7 @@ void Field::BreakDownTimeZoneTimeOut(const ObjectId mob_id) {
 }
 
 bool Field::SetMobBanbanCasting(const ObjectId mob_id, const bool casting) {
-  mob::Mob* mob = mob_pool_.Find(mob_id);
+  mob::Mob* mob = pools_->mob_pool.Find(mob_id);
   if (mob == nullptr || mob->dead()) {
     return false;
   }
@@ -147,4 +147,4 @@ bool Field::OnReturnTeleportDone(user::User& user,
   return true;
 }
 
-}
+}  // namespace lonems::game::field

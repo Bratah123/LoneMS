@@ -17,6 +17,7 @@
 #include "game/character/character_stat.h"
 #include "game/character/level.h"
 #include "game/character/non_combat_stat.h"
+#include "game/combat/calc_damage/set_damaged.h"
 #include "game/constants/character/level_constants.h"
 #include "game/constants/social/guild_constants.h"
 #include "game/field/field.h"
@@ -44,6 +45,7 @@
 #include "user/stat/user_buffs.h"
 #include "user/stat/user_inner_ability.h"
 #include "user/user.h"
+#include "user/world_notifier.h"
 #include "util/log.h"
 #include "util/numeric.h"
 #include "util/time.h"
@@ -118,6 +120,14 @@ uint64_t SpendApOnLowestStat(CharacterStat& stat, const uint64_t stats) {
 using net::packets::wvs_context::ExclRequestAnswer;
 
 }  // namespace
+
+struct UserStat::Derived {
+  game::item::ExpCouponCache exp_coupon;
+  // Built against the old bonus, then swapped in, so no rebuild allocates
+  game::character::SkillLevelBonus skill_level_bonus_scratch;
+  // The real equip's ignoreDAM lines SetDamaged rolls on a mob hit
+  game::combat::DefenseOptions defense_options;
+};
 
 uint64_t UserStat::OnLevelUp() {
   CharacterStat& stat = user_.mutable_character_data().mutable_character_stat();
@@ -205,7 +215,7 @@ uint64_t UserStat::ClampHpMpToMax() {
 
 bool UserStat::IncExp(const int64_t delta, const bool show_message) {
   if (!show_message) {
-    return IncExp(delta, std::optional<net::packets::message::IncExpMessage>{});
+    return IncExp(delta, nullptr);
   }
   return IncExp(delta, net::packets::message::IncExpMessage{.is_last_hit = true,
                                                             .inc_exp = 0});
@@ -213,7 +223,7 @@ bool UserStat::IncExp(const int64_t delta, const bool show_message) {
 
 bool UserStat::IncExp(const int64_t delta,
                       const net::packets::message::IncExpMessage& message) {
-  return IncExp(delta, std::optional(message));
+  return IncExp(delta, &message);
 }
 
 bool UserStat::GainMobExp(const int64_t share, const int64_t party_bonus,
@@ -221,8 +231,8 @@ bool UserStat::GainMobExp(const int64_t share, const int64_t party_bonus,
   game::reward::UserRewardBonus reward_bonus =
       game::reward::GetUserRewardBonus(user_.buffs().mutable_temporary_stats(),
                                        passive_skill_data_, secondary_stat_);
-  reward_bonus.item_exp_r =
-      exp_coupon_.BonusRate(user_.character_data(), util::NowUnixMillis());
+  reward_bonus.item_exp_r = derived_->exp_coupon.BonusRate(
+      user_.character_data(), util::NowUnixMillis());
   const game::reward::ExpBonus bonus =
       game::reward::GetExpBonus(share, reward_bonus);
   const int32_t party_bonus_exp = util::ClampToInt32(party_bonus);
@@ -246,9 +256,8 @@ bool UserStat::GainMobExp(const int64_t share, const int64_t party_bonus,
                           .item_option_bonus_exp = bonus.item_option});
 }
 
-bool UserStat::IncExp(
-    const int64_t delta,
-    const std::optional<net::packets::message::IncExpMessage>& message) {
+bool UserStat::IncExp(const int64_t delta,
+                      const net::packets::message::IncExpMessage* message) {
   CharacterStat& stat = user_.mutable_character_data().mutable_character_stat();
   if (delta == 0 || (delta > 0 && stat.level >= game::character::kMaxLevel)) {
     return false;
@@ -283,7 +292,7 @@ bool UserStat::IncExp(
   if (delta > 0) {
     ReportExpGained(delta);
   }
-  if (message && delta > 0) {
+  if (message != nullptr && delta > 0) {
     net::packets::message::IncExpMessage shown = *message;
     shown.inc_exp = util::ClampToInt32(delta - shown.bonus_exp());
     user_.socket().SendPacket(net::packets::message::IncExp(shown));
@@ -1090,7 +1099,23 @@ void UserStat::OnEnterField() {
   farm_potential_time_ = util::NowUnixMillis();
 }
 
+game::combat::DefenseOptions& UserStat::mutable_defense_options() {
+  return derived_->defense_options;
+}
+
+game::item::ExpCouponCache& UserStat::mutable_exp_coupon() {
+  return derived_->exp_coupon;
+}
+
+game::character::SkillLevelBonus& UserStat::skill_level_bonus_scratch() {
+  return derived_->skill_level_bonus_scratch;
+}
+
 UserStat::UserStat(User& user)
-    : user_(user), farm_potential_time_(util::NowUnixMillis()) {}
+    : user_(user),
+      derived_(std::make_unique<Derived>()),
+      farm_potential_time_(util::NowUnixMillis()) {}
+
+UserStat::~UserStat() = default;
 
 }  // namespace lonems::user

@@ -4,6 +4,7 @@
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
 #include "game/field/field.h"
+#include "game/field/pool/mob_pool.h"
 #include "game/mob/mob.h"
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/explorer/magician/wizard_thunder_cold.h"

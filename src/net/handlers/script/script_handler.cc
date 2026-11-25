@@ -6,7 +6,9 @@
 #include <utility>
 
 #include "game/field/field.h"
+#include "game/field/field_manager.h"
 #include "game/field/party_quest/party_quest.h"
+#include "game/field/pool/npc_pool.h"
 #include "game/npc/npc.h"
 #include "net/client_socket.h"
 #include "net/packet.h"

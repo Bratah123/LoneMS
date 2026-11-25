@@ -15,6 +15,7 @@
 #include "game/constants/boss/boss_constants.h"
 #include "game/constants/skill/skill_constants.h"
 #include "game/field/field.h"
+#include "game/field/pool/summoned_pool.h"
 #include "game/item/item_use.h"
 #include "game/mob/mob_skill.h"
 #include "game/skill/party_aura.h"

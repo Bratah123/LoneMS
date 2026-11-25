@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "game/constants/instance/party_quest_constants.h"
+#include "game/field/field_config.h"
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
 #include "game/mob/changeable_mob.h"
@@ -25,8 +26,6 @@ namespace lonems::game::field {
 
 using FieldClock = std::chrono::steady_clock;
 
-// The gen index of a mob that no Map.wz life entry respawns
-inline constexpr uint32_t kNoMobGen = std::numeric_limits<uint32_t>::max();
 // A MobGen whose Map.wz life has no mobAliveReq
 inline constexpr uint32_t kNoAliveRequirement =
     std::numeric_limits<uint32_t>::max();

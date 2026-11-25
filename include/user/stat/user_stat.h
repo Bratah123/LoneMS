@@ -1,44 +1,34 @@
 #ifndef LONEMS_USER_STAT_USER_STAT_H_
 #define LONEMS_USER_STAT_USER_STAT_H_
 
-#include <algorithm>
-#include <array>
-#include <cassert>
 #include <chrono>
-#include <cstddef>
 #include <cstdint>
-#include <expected>
-#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <span>
-#include <string>
-#include <string_view>
 #include <utility>
-#include <variant>
-#include <vector>
 
-#include "game/character/character_data.h"
-#include "game/character/character_stat.h"
-#include "game/combat/calc_damage/set_damaged.h"
-#include "game/item/exp_coupon.h"
 #include "game/skill/item_skill/item_skill.h"
 #include "game/skill/skill_level.h"
 #include "game/stat/secondary_stat.h"
-#include "net/packets/wvs_context/message_packet.h"
 #include "user/user.h"
 
-namespace lonems::game::field {
-class Field;
-class MovePath;
-struct SummonedDecoyHit;
-struct B2BodyRequest;
-}  // namespace lonems::game::field
+namespace lonems::game::character {
+struct SkillLevelBonus;
+struct ZeroInfo;
+}  // namespace lonems::game::character
 
-namespace lonems::wz {
-class QuestTemplate;
-struct QuestNpcSpeech;
-}  // namespace lonems::wz
+namespace lonems::game::combat {
+struct DefenseOptions;
+}  // namespace lonems::game::combat
+
+namespace lonems::game::item {
+class ExpCouponCache;
+}  // namespace lonems::game::item
+
+namespace lonems::net::packets::message {
+struct IncExpMessage;
+}  // namespace lonems::net::packets::message
 
 namespace lonems::user {
 
@@ -66,7 +56,7 @@ class UserStat {
   UserStat& operator=(const UserStat&) = delete;
   UserStat(UserStat&&) = delete;
   UserStat& operator=(UserStat&&) = delete;
-  ~UserStat() = default;
+  ~UserStat();
   [[nodiscard]] const game::stat::SecondaryStat& secondary_stat() const {
     return secondary_stat_;
   }
@@ -168,8 +158,7 @@ class UserStat {
   [[nodiscard]] game::stat::ItemOptionContext MakeItemOptionContext(
       int64_t now) const;
   [[nodiscard]] bool IncExp(
-      int64_t delta,
-      const std::optional<net::packets::message::IncExpMessage>& message);
+      int64_t delta, const net::packets::message::IncExpMessage* message);
   // Rebuilds every stat layer after a buff change and lowers HP / MP above it
   void ValidateStat();
   // IncHp and the HP regen effect to the user and the field
@@ -188,15 +177,11 @@ class UserStat {
   [[nodiscard]] game::stat::BasicStat& mutable_basic_stat() {
     return basic_stat_;
   }
-  [[nodiscard]] game::combat::DefenseOptions& mutable_defense_options() {
-    return defense_options_;
-  }
+  [[nodiscard]] game::combat::DefenseOptions& mutable_defense_options();
   [[nodiscard]] game::stat::EquippedSetItems& mutable_equipped_set_items() {
     return equipped_set_items_;
   }
-  [[nodiscard]] game::item::ExpCouponCache& mutable_exp_coupon() {
-    return exp_coupon_;
-  }
+  [[nodiscard]] game::item::ExpCouponCache& mutable_exp_coupon();
   [[nodiscard]] game::stat::ForcedStat& mutable_forced_stat() {
     return forced_stat_;
   }
@@ -225,24 +210,23 @@ class UserStat {
   [[nodiscard]] bool ChangeHp(int32_t delta);
   [[nodiscard]] int32_t UndeadHpDelta(int32_t heal, HpRecoveryKind kind) const;
   void ShowUndeadHeal(int32_t delta);
+  [[nodiscard]] game::character::SkillLevelBonus& skill_level_bonus_scratch();
   game::stat::SecondaryStat secondary_stat_;
-  game::item::ExpCouponCache exp_coupon_;
+  // What the stats derive from the character, whose types this header names
+  struct Derived;
+  std::unique_ptr<Derived> derived_;
   game::stat::BasicStat basic_stat_;
   bool basic_stat_pendant_expired_ = true;
   game::stat::ForcedStat forced_stat_;
   game::stat::PassiveSkillData passive_skill_data_;
   // GetPassiveSkillData 0x1492DD0 bSub: the standby Zero form's, else null
   std::unique_ptr<game::stat::PassiveSkillData> zero_sub_passive_skill_data_;
-  // Built against the old bonus, then swapped in, so no rebuild allocates
-  game::character::SkillLevelBonus skill_level_bonus_scratch_;
   game::stat::AdditionalItemEffect additional_item_effect_;
   game::stat::EquippedSetItems equipped_set_items_;
   // The last real equip's skill level inputs, read by the next level rebuild
   game::skill::RealEquipSkillBonus real_equip_skill_bonus_;
   // The last real equip weapon's PS enchant skill, read by the next PSD rebuild
   game::stat::ApplySkill real_equip_ps_enchant_skill_;
-  // The real equip's ignoreDAM lines SetDamaged rolls on a mob hit
-  game::combat::DefenseOptions defense_options_;
   // Set while SyncSetItemSkills reruns the stats
   bool syncing_set_item_skills_ = false;
   bool syncing_decent_skills_ = false;

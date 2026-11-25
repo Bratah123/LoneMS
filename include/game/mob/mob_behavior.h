@@ -42,25 +42,6 @@ enum class MobReviveChoice : uint8_t {
   kSuppress,
 };
 
-// Where a mob's damage came from
-enum class MobDamageSource : uint8_t {
-  kAttack,
-  kSummonAttack,
-  kFamiliarAttack,
-  kInstantKill,
-  kBehavior,
-  // An encounter's DamageMob, such as a damage sink
-  kEncounter,
-  // A linkHP summon passed on what it was dealt
-  kLinkHp,
-  // removeAfter, or a CP 659 after-dead attack
-  kExpired,
-  // A tick of a MobStat Burned entry
-  kBurn,
-  // Another mob's body or attack, CP 645 / CP 648
-  kMob,
-};
-
 struct MobDamagedEvent {
   uint32_t attacker = 0;
   int64_t dealt = 0;

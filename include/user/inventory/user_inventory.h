@@ -18,16 +18,19 @@
 #include <variant>
 #include <vector>
 
-#include "db/account_repository.h"
+#include "db/account_rows.h"
 #include "game/inventory/bag.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
-#include "game/inventory/item_sn_allocator.h"
 #include "game/item/item_slot.h"
 #include "game/quest/quest_act.h"
 #include "game/reward_box/reward_box.h"
 #include "net/packets/wvs_context/message_packet.h"
 #include "user/user.h"
+
+namespace lonems::game::inventory {
+class ItemSnAllocator;
+}  // namespace lonems::game::inventory
 
 namespace lonems::net::packets::wvs_context {
 class InventoryPickupBatch;

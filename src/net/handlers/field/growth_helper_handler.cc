@@ -1,6 +1,7 @@
 #include <cstdint>
 
 #include "game/field/field.h"
+#include "game/field/field_manager.h"
 #include "game/field/field_state.h"
 #include "game/field/growth_helper/growth_helper.h"
 #include "net/packet.h"

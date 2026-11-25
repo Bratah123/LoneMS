@@ -16,6 +16,7 @@
 #include "game/constants/mob/mob_skill_constants.h"
 #include "game/constants/skill/combat_constants.h"
 #include "game/mob/mob_buff_stage.h"
+#include "game/mob/mob_fwd.h"
 #include "game/mob/mob_skill.h"
 #include "game/mob/mob_stat_flag.h"
 #include "game/mob/mob_stat_layout.h"
@@ -24,32 +25,6 @@
 #include "wz/mob_info.h"
 
 namespace lonems::game::mob {
-
-class MobBehavior;
-struct Escort;
-
-// CMob::Init 0xAE3090 reads the appear type as an i8
-enum class MobAppearType : int8_t {
-  kNormal = -1,
-  kRegen = -2,
-  kRevived = -3,
-  kTrembleRegen = -4,
-  kDelay = -5,
-  // CMob::Update 0xAEFB78 checks m_nSummonType before coloring the mob black
-  kBlackMob = 56,
-};
-
-// CMobPool::OnMobLeaveField 0xAF5E10 dead types, s_sMobAction 0x19CAE40
-enum class MobLeaveType : uint8_t {
-  kRemove = 0,
-  kDie = 1,
-  kSelfDestruct = 2,
-  kEscape = 3,
-  kNoAnimation = 4,
-  kDieAlternate = 5,
-  kAfterAction = 6,
-  kAbsorbed = 7,
-};
 
 // CMobPool::OnMobChangeController 0xAF66E0 controller level (+2552)
 enum class MobControllerLevel : uint8_t {
@@ -60,16 +35,6 @@ enum class MobControllerLevel : uint8_t {
 
 // CMob::Init 0xAE3090 sends the Carnival team. 0xFF outside a carnival
 inline constexpr uint8_t kNoCarnivalTeam = 0xFF;
-// CMob::Init 0xAE3090 elite grade -1 skips the elite block
-inline constexpr int32_t kNotElite = -1;
-
-// CMob +0xC94, KMST ELITE_TYPE_*. CMob::Init reads it after the elite skills
-enum class EliteType : int32_t {
-  kNone = 0,
-  kReinforce = 1,
-  kSpecial = 2,
-  kEvent = 3,
-};
 
 // CMobTemplate::RegisterMob 0xB0625A sets CMobTemplate +272 for this mob
 inline constexpr int32_t kForcedBossMobId = 8610009;
@@ -271,8 +236,6 @@ class DamageSharingInfo {
   int32_t attack_index_ = 0;
   MobStatClock::time_point end_;
 };
-
-inline constexpr int32_t kNoMobAttackIndex = -1;
 
 struct MobAttackWindow {
   int32_t attack_index = kNoMobAttackIndex;

@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-#include "db/account_repository.h"
+#include "db/account_rows.h"
 
 namespace lonems::account {
 

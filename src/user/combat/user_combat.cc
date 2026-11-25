@@ -22,18 +22,23 @@
 #include "game/combat/attack_handler.h"
 #include "game/combat/calc_damage/attack_post_step.h"
 #include "game/combat/calc_damage/calc_damage.h"
+#include "game/combat/calc_damage/set_damaged.h"
 #include "game/combat/combat.h"
+#include "game/combat/damage_replay.h"
+#include "game/combat/summoned_damage_replay.h"
 #include "game/constants/field/field_attack_obj_constants.h"
 #include "game/constants/skill/combat_constants.h"
 #include "game/constants/skill/skill_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_instance.h"
+#include "game/field/pool/field_attack_obj_pool.h"
 #include "game/field/pool/summoned_pool.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/item_use.h"
 #include "game/job/job.h"
 #include "game/job/job_event.h"
+#include "game/mob/mob.h"
 #include "game/mob/mob_geometry.h"
 #include "game/mob/mob_skill.h"
 #include "game/skill/skill.h"
@@ -113,6 +118,15 @@ bool TakeDonorCloneParent(game::summoned::Summoned& actor,
 }
 
 }  // namespace
+
+struct UserCombat::ReplayState {
+  std::array<game::combat::FreshMobStatus,
+             game::constants::kMaxFreshMobStatuses>
+      fresh_mob_statuses;
+  game::combat::DamageReplay damage_replay;
+  game::combat::MobHitReplay mob_hit_replay;
+  game::combat::SummonedDamageReplay summoned_damage_replay;
+};
 
 bool UserCombat::SetClientCalcDamageValue(const int32_t skill_id,
                                           const size_t index,
@@ -472,6 +486,38 @@ std::optional<game::combat::RepeatSkill> UserCombat::FindRepeatAttack(
   return game::combat::MakeTemporaryStatRepeat(skill_id, *stat, skill, started);
 }
 
+const game::combat::DamageReplay& UserCombat::damage_replay() const {
+  return replay_state_->damage_replay;
+}
+
+game::combat::DamageReplay& UserCombat::mutable_damage_replay() {
+  return replay_state_->damage_replay;
+}
+
+const game::combat::MobHitReplay& UserCombat::mob_hit_replay() const {
+  return replay_state_->mob_hit_replay;
+}
+
+game::combat::MobHitReplay& UserCombat::mutable_mob_hit_replay() {
+  return replay_state_->mob_hit_replay;
+}
+
+const game::combat::SummonedDamageReplay& UserCombat::summoned_damage_replay()
+    const {
+  return replay_state_->summoned_damage_replay;
+}
+
+game::combat::SummonedDamageReplay&
+UserCombat::mutable_summoned_damage_replay() {
+  return replay_state_->summoned_damage_replay;
+}
+
+std::span<const game::combat::FreshMobStatus> UserCombat::fresh_mob_statuses()
+    const {
+  return std::span(replay_state_->fresh_mob_statuses)
+      .first(fresh_mob_status_count_);
+}
+
 void UserCombat::RecordFreshMobStatus(
     const game::mob::Mob& mob, const game::mob::MobStatFlag stat,
     const std::chrono::steady_clock::time_point now) {
@@ -480,10 +526,10 @@ void UserCombat::RecordFreshMobStatus(
         return entry.mob_id == mob.object_id() && entry.stat == stat;
       });
   if (found != fresh_mob_statuses().end() ||
-      fresh_mob_status_count_ == fresh_mob_statuses_.size()) {
+      fresh_mob_status_count_ == replay_state_->fresh_mob_statuses.size()) {
     return;
   }
-  auto& entry = fresh_mob_statuses_[fresh_mob_status_count_++];
+  auto& entry = replay_state_->fresh_mob_statuses[fresh_mob_status_count_++];
   entry = {.mob_id = mob.object_id(),
            .stat = stat,
            .stat_index = mob.calc_damage_stat_index(),
@@ -505,7 +551,8 @@ game::combat::AttackReplayInput UserCombat::MakeAttackReplayInput(
       .character_id = user_.character_id(),
       .party_id = static_cast<int32_t>(user_.party().party_members().party_id),
       .skill_values = &client_calc_damage_values_.applied(),
-      .next_attack_critical = damage_replay_.next_attack_critical(),
+      .next_attack_critical =
+          replay_state_->damage_replay.next_attack_critical(),
       .field_type = user_.field() == nullptr
                         ? 0
                         : user_.field()->field_template().field_type(),
@@ -1092,7 +1139,7 @@ void UserCombat::OnAttack(const game::combat::AttackRequest& request,
   // 0x14FAAF6 arms the next critical even when the server refuses the shot
   const util::ScopeExit arm_next_critical([this, ex_jablin] {
     if (ex_jablin) {
-      damage_replay_.set_next_attack_critical(true);
+      replay_state_->damage_replay.set_next_attack_critical(true);
     }
   });
   if (user_.dead()) {
@@ -2054,9 +2101,9 @@ UserCombat::TakeBonusAttack(const game::combat::AttackRequest& request,
 }
 
 void UserCombat::SeedDamageReplays() {
-  damage_replay_.Seed(damage_seeds_);
-  mob_hit_replay_.Seed(damage_seeds_);
-  summoned_damage_replay_.Seed(damage_seeds_);
+  replay_state_->damage_replay.Seed(damage_seeds_);
+  replay_state_->mob_hit_replay.Seed(damage_seeds_);
+  replay_state_->summoned_damage_replay.Seed(damage_seeds_);
 }
 
 void UserCombat::OnEnterField() {
@@ -2070,7 +2117,7 @@ void UserCombat::OnEnterField() {
   attack_origin_.reset();
   // The new CUserLocal starts with +0xD40C and +0xD408 clear
   ex_jablin_granted_ = false;
-  damage_replay_.set_next_attack_critical(false);
+  replay_state_->damage_replay.set_next_attack_critical(false);
 }
 
 void UserCombat::OnLeaveField() {
@@ -2083,6 +2130,10 @@ void UserCombat::OnLeaveField() {
 }
 
 UserCombat::UserCombat(User& user)
-    : user_(user), damage_seeds_(MakeDamageSeeds()) {}
+    : user_(user),
+      damage_seeds_(MakeDamageSeeds()),
+      replay_state_(std::make_unique<ReplayState>()) {}
+
+UserCombat::~UserCombat() = default;
 
 }  // namespace lonems::user

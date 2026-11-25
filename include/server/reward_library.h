@@ -18,7 +18,6 @@ struct RewardLibraryTraits {
 };
 
 extern template class DataLibrary<RewardLibraryTraits>;
-using RewardLibrary = DataLibrary<RewardLibraryTraits>;
 
 }  // namespace lonems::server
 

@@ -14,6 +14,7 @@
 #include "game/character/character_stat.h"
 #include "game/constants/profession/profession_constants.h"
 #include "game/field/field.h"
+#include "game/field/pool/decomposer_pool.h"
 #include "game/job/job.h"
 #include "game/profession/profession.h"
 #include "game/quest/quest_demand.h"

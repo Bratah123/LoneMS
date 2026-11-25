@@ -22,6 +22,8 @@
 #include <thread>
 #include <utility>
 
+#include "util/log_file.h"
+
 #ifdef _WIN32
 #include <io.h>
 #include <windows.h>

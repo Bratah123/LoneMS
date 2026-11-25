@@ -71,22 +71,6 @@ inline constexpr int8_t kReactorResyncEventIndex = -1;
 // Null when the template has no such state
 [[nodiscard]] const wz::ReactorState* FindReactorState(const Reactor& reactor);
 
-// What the user's action did to a reactor. The handler runs the script
-struct ReactorHitResult {
-  int32_t template_id = 0;
-  ObjectId object_id = 0;
-  int16_t x = 0;
-  int16_t y = 0;
-  int32_t old_state = 0;
-  // The state it reached
-  int32_t state = 0;
-  // The Map.wz placement name, empty for a scripted reactor
-  std::string_view name;
-  // Reached a state with no event: its script runs, it waits for its respawn
-  bool destroyed = false;
-  bool broken = false;
-};
-
 // CheckClick 0xC2113C reads (item id, count) pairs with count in 1-2000
 inline constexpr int32_t kMaxClickItemCount = 2000;
 // Item pairs one click takes at most

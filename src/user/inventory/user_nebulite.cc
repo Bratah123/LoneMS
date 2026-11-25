@@ -22,6 +22,7 @@
 #include "game/item/zero_weapon.h"
 #include "game/job/job.h"
 #include "game/skill/skill_id.h"
+#include "game/stat/real_equip.h"
 #include "net/client_socket.h"
 #include "net/packets/user/nebulite_packet.h"
 #include "user/inventory/user_inventory.h"

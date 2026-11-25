@@ -5,6 +5,7 @@
 #include <string_view>
 
 #include "game/field/field.h"
+#include "game/field/field_pools.h"
 #include "game/field/pool/falling_catcher_pool.h"
 #include "game/mob/mob_skill.h"
 #include "net/packets/field/field_packet.h"
@@ -26,7 +27,7 @@ namespace {
          mob::IsMobDiseaseActive(user.buffs().temporary_stats(), *disease, now);
 }
 
-}
+}  // namespace
 
 uint32_t Field::CreateFallingCatchers(
     const std::string_view effect,
@@ -47,7 +48,8 @@ uint32_t Field::CreateFallingCatchers(
         field_id(), effect, points.size(), kMaxFallingCatcherPoints);
     return 0;
   }
-  const uint32_t key = falling_catcher_pool_.Create(*art, points, hit, now);
+  const uint32_t key =
+      pools_->falling_catcher_pool.Create(*art, points, hit, now);
   if (key == 0) {
     util::LogWarn(
         "[Field {}] falling catcher '{}' refused: the field holds {} live "
@@ -66,9 +68,8 @@ FallingCatcherCatch Field::TakeFallingCatcherHit(
   if (user.dead() || user.field() != this) {
     return {.refusal = FallingCatcherRefusal::kNotLiving, .on_hit = {}};
   }
-  return falling_catcher_pool_.Catch(key, user.character_id(),
-                                     user.position().x, user.position().y,
-                                     now);
+  return pools_->falling_catcher_pool.Catch(
+      key, user.character_id(), user.position().x, user.position().y, now);
 }
 
 bool Field::ApplyFallingCatcherHit(user::User& user, const uint32_t key,
@@ -95,9 +96,9 @@ bool Field::ApplyFallingCatcherHit(user::User& user, const uint32_t key,
 }
 
 void Field::UpdateFallingCatchers(const FieldClock::time_point now) {
-  if (!falling_catcher_pool_.empty()) {
-    falling_catcher_pool_.Sweep(now);
+  if (!pools_->falling_catcher_pool.empty()) {
+    pools_->falling_catcher_pool.Sweep(now);
   }
 }
 
-}
+}  // namespace lonems::game::field

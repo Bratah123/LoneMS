@@ -13,6 +13,7 @@
 #include "game/combat/calc_damage/calc_damage.h"
 #include "game/combat/calc_damage/calc_damage_summon.h"
 #include "game/field/field.h"
+#include "game/field/pool/mob_pool.h"
 #include "game/field/pool/summoned_pool.h"
 #include "game/summoned/summoned.h"
 #include "game/summoned/summoned_handler.h"

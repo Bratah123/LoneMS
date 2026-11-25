@@ -22,6 +22,7 @@
 #include "game/character/timed_record.h"
 #include "game/constants/boss/boss_entry_constants.h"
 #include "game/field/field.h"
+#include "game/field/field_instance.h"
 #include "game/field/pool/user_pool.h"
 #include "game/quest/quest_demand.h"
 #include "user/quest/user_quests.h"

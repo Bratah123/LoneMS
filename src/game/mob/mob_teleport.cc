@@ -34,7 +34,7 @@ namespace {
   return (dx * dx) + (dy * dy);
 }
 
-}
+}  // namespace
 
 bool IsMobTeleportToUserType(const uint32_t type) {
   return type == kMobTeleportToReceivingUser ||
@@ -81,7 +81,7 @@ std::optional<wz::MobTeleportPoint> PickMobTeleportPoint(
   const auto nearest_index = static_cast<size_t>(nearest - usable.begin());
   constexpr int64_t kMinStepSquared =
       int64_t{constants::kMinMobTeleportStep} * constants::kMinMobTeleportStep;
-  std::array<size_t, wz::kMaxMobTeleportPoints> far{};
+  std::array<size_t, wz::kMaxMobTeleportPoints> far_points{};
   size_t far_count = 0;
   std::array<size_t, wz::kMaxMobTeleportPoints> other{};
   size_t other_count = 0;
@@ -92,17 +92,16 @@ std::optional<wz::MobTeleportPoint> PickMobTeleportPoint(
     other[other_count++] = index;
     if (MobTeleportPointDistance(usable[index], mob_x, mob_y) >=
         kMinStepSquared) {
-      far[far_count++] = index;
+      far_points[far_count++] = index;
     }
   }
   const std::span<const size_t> pool =
-      far_count > 0 ? std::span(far).first(far_count)
+      far_count > 0 ? std::span(far_points).first(far_count)
                     : std::span(other).first(other_count);
-  const size_t pick =
-      pool.size() == 1 || rng == nullptr
-          ? 0
-          : static_cast<size_t>(
-                rng->NextInt(0, static_cast<int32_t>(pool.size()) - 1));
+  const size_t pick = pool.size() == 1 || rng == nullptr
+                          ? 0
+                          : static_cast<size_t>(rng->NextInt(
+                                0, static_cast<int32_t>(pool.size()) - 1));
   return usable[pool[pick]];
 }
 
@@ -120,8 +119,8 @@ int32_t MobTeleportAwayFromNearerEdge(const int32_t mob_x,
 }
 
 std::optional<MobTeleportRequest> MobTeleportRequest::FromSkillLevel(
-    const wz::MobSkillLevelData& data, const int32_t mob_x,
-    const int32_t mob_y, const MobTeleportBounds& bounds) {
+    const wz::MobSkillLevelData& data, const int32_t mob_x, const int32_t mob_y,
+    const MobTeleportBounds& bounds) {
   if (!IsMobTeleportLevelUsable(data)) {
     return std::nullopt;
   }
@@ -171,4 +170,4 @@ size_t MobTeleportQueue::TakeDue(
   return taken;
 }
 
-}
+}  // namespace lonems::game::mob

@@ -1,15 +1,20 @@
 #include "game/evolving/evolving_entry.h"
 
 #include <algorithm>
+#include <asio/io_context.hpp>
 #include <chrono>
 #include <expected>
 #include <string>
 #include <string_view>
 #include <utility>
 
+#include "game/character/character_data.h"
+#include "game/field/field.h"
 #include "game/field/field_config.h"
+#include "game/field/field_manager.h"
 #include "game/field/party_quest/party_quest.h"
 #include "net/packets/wvs_context/evolving_packet.h"
+#include "script/script_engine.h"
 #include "server/channel/channel_server.h"
 #include "server/channel/script_conversation.h"
 #include "user/inventory/user_evolving.h"

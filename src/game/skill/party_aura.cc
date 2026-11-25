@@ -8,6 +8,7 @@
 #include <tuple>
 
 #include "game/field/field.h"
+#include "game/field/pool/affected_area_pool.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"

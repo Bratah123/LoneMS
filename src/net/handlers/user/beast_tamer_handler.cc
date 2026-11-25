@@ -3,8 +3,10 @@
 #include <cstdint>
 #include <utility>
 
+#include "game/character/character_data.h"
 #include "game/constants/job/beast_tamer_constants.h"
 #include "game/field/field.h"
+#include "game/field/pool/mob_pool.h"
 #include "game/job/job.h"
 #include "game/skill/beast_tamer/beast_tamer.h"
 #include "game/skill/beast_tamer/beast_tamer_extras.h"

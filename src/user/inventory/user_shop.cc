@@ -15,6 +15,7 @@
 #include "game/character/character_data.h"
 #include "game/combat/attack_handler.h"
 #include "game/field/field.h"
+#include "game/field/pool/npc_pool.h"
 #include "game/inventory/inventory.h"
 #include "game/shop/shop.h"
 #include "net/client_socket.h"

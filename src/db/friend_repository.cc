@@ -415,7 +415,7 @@ Status CancelExpired(Connection& connection, const FriendLoadRequest& request) {
     uint32_t id = 0;
     int64_t requested_at = 0;
 
-    LONEMS_COLUMNS(id, requested_at)
+    auto Columns() { return std::tie(id, requested_at); }
   };
   std::vector<Expired> friends;
   {
@@ -892,7 +892,7 @@ Result<std::vector<FriendRepoint>> RepointAccountFriends(
       uint32_t account_id = 0;
       uint32_t friend_account_id = 0;
 
-      LONEMS_COLUMNS(account_id, friend_account_id)
+      auto Columns() { return std::tie(account_id, friend_account_id); }
     };
     std::vector<Showing> showing;
     {

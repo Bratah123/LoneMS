@@ -4,8 +4,12 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 
 namespace lonems::game::field {
+
+// The gen index of a mob that no Map.wz life entry respawns
+inline constexpr uint32_t kNoMobGen = std::numeric_limits<uint32_t>::max();
 
 // A field's foothold area counts as at least this wide and high for capacity
 inline constexpr int64_t kMinMobCapacityWidth = 800;

@@ -1,10 +1,12 @@
 #include "server/channel/black_list.h"
 
+#include <asio/io_context.hpp>
 #include <optional>
 #include <string_view>
 
 #include "account/account.h"
 #include "db/character_repository.h"
+#include "db/database.h"
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
 #include "net/client_socket.h"

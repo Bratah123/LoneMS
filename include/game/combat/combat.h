@@ -10,16 +10,30 @@
 #include <span>
 #include <string_view>
 
-#include "game/character/character_data.h"
 #include "game/constants/skill/bonus_attack_constants.h"
 #include "game/constants/skill/combat_constants.h"
 #include "game/constants/skill/skill_constants.h"
-#include "game/stat/basic_stat.h"
-#include "game/stat/secondary_stat.h"
-#include "game/stat/temporary_stat.h"
-#include "net/packet.h"
-#include "wz/mob_info.h"
-#include "wz/skill_info.h"
+
+namespace lonems::net {
+class InPacket;
+class OutPacket;
+}  // namespace lonems::net
+
+namespace lonems::wz {
+class MobTemplate;
+class SkillLevelData;
+}  // namespace lonems::wz
+
+namespace lonems::game::character {
+class CharacterData;
+}  // namespace lonems::game::character
+
+namespace lonems::game::stat {
+enum class CharacterTemporaryStat : uint16_t;
+class SecondaryStat;
+class TemporaryStats;
+struct BasicStat;
+}  // namespace lonems::game::stat
 
 namespace lonems::game::combat {
 
@@ -882,6 +896,31 @@ struct AttackReach {
 // Upper bound of what a mob attack (index -1 is the body) does to a user
 [[nodiscard]] int64_t GetMaxMobDamage(const wz::MobTemplate& mob,
                                       int8_t attack_index);
+
+// One CharacterData mMicroBuffEndTime entry
+struct MicroBuffEndTime {
+  int32_t skill_id = 0;
+  int64_t end_time = 0;
+};
+
+// One log line per interval for a user's replay warnings, the rest counted
+struct ReplayLogLimit {
+  std::chrono::steady_clock::time_point last;
+  uint32_t suppressed = 0;
+};
+// False within the interval, else true with the lines skipped since
+bool TakeReplayLog(ReplayLogLimit& limit,
+                   std::chrono::steady_clock::time_point now,
+                   uint32_t& suppressed);
+
+// What the server did to an attack it did not take as sent
+enum class CombatNotice : uint8_t {
+  kRefused,
+  kSkipped,
+  kNotReplayed,
+  kClamped,
+};
+inline constexpr size_t kCombatNoticeKinds = 4;
 
 }  // namespace lonems::game::combat
 

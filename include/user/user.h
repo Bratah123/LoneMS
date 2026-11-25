@@ -7,31 +7,36 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <initializer_list>
 #include <memory>
 #include <optional>
-#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
-#include <variant>
 #include <vector>
 
 #include "account/account.h"
 #include "client/client_environment.h"
 #include "client/client_identity.h"
-#include "game/character/character_data.h"
 #include "game/chat/chat.h"
 #include "game/donor/donor.h"
 #include "game/field/follow_character.h"
 #include "game/field/the_seed/the_seed.h"
-#include "game/inventory/inventory_change.h"
-#include "game/stat/temporary_stat.h"
 #include "net/client_socket.h"
 #include "user/key_mapped/key_mapped_data.h"
 #include "user/user_fwd.h"
-#include "user/world_notifier.h"
+
+namespace lonems::game::character {
+class CharacterData;
+}  // namespace lonems::game::character
+
+namespace lonems::game::inventory {
+struct ItemDelta;
+}  // namespace lonems::game::inventory
+
+namespace lonems::game::stat {
+class TemporaryStats;
+}  // namespace lonems::game::stat
 
 namespace lonems::game::field {
 class Field;
@@ -196,12 +201,15 @@ class UserActivities {
 
 class User : public std::enable_shared_from_this<User> {
  public:
+  User(std::shared_ptr<net::ClientSocket> socket, uint64_t session,
+       account::Account account,
+       std::unique_ptr<game::character::CharacterData> character_data,
+       KeyMappedData key_mapped, UserState state = UserState::kEntering);
   // A migration passes the buffs it carried, so the first stats include them
   User(std::shared_ptr<net::ClientSocket> socket, uint64_t session,
        account::Account account,
        std::unique_ptr<game::character::CharacterData> character_data,
-       KeyMappedData key_mapped,
-       game::stat::TemporaryStats temporary_stats = {},
+       KeyMappedData key_mapped, game::stat::TemporaryStats temporary_stats,
        UserState state = UserState::kEntering);
   User(const User&) = delete;
   User& operator=(const User&) = delete;

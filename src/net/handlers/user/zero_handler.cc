@@ -1,6 +1,7 @@
 #include <cstdint>
 #include <string_view>
 
+#include "game/character/character_data.h"
 #include "game/job/job.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_id.h"

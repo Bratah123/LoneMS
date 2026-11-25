@@ -14,6 +14,7 @@
 #include "game/field/field_state.h"
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
+#include "game/mob/mob.h"
 #include "game/mob/mob_geometry.h"
 #include "game/skill/party_aura.h"
 #include "game/skill/skill_handler.h"

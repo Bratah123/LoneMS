@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-#include "db/character_repository.h"
+#include "db/character_rows.h"
 #include "game/character/avatar_data.h"
 #include "game/character/avatar_look.h"
 #include "game/character/character_card.h"

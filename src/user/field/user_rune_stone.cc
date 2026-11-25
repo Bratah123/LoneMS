@@ -11,6 +11,8 @@
 #include "game/character/character_stat.h"
 #include "game/constants/field/rune_stone_constants.h"
 #include "game/field/field.h"
+#include "game/field/pool/rune_stone_pool.h"
+#include "game/stat/secondary_stat.h"
 #include "net/client_socket.h"
 #include "net/packets/user/user_packet.h"
 #include "net/packets/user/user_remote_packet.h"

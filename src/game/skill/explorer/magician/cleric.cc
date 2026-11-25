@@ -13,6 +13,7 @@
 #include "game/constants/skill/skill_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/affected_area_pool.h"
+#include "game/field/pool/mob_pool.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
 #include "game/skill/skill.h"

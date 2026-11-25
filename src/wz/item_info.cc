@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <initializer_list>
 #include <map>
 #include <optional>
 #include <span>
@@ -135,9 +136,7 @@ std::string_view EquipFolder(const int32_t item_id) {
 template <typename Field>
 class KeyTable {
  public:
-  template <size_t N>
-  explicit KeyTable(
-      const std::array<std::pair<std::string_view, Field>, N>& keys)
+  KeyTable(const std::initializer_list<std::pair<std::string_view, Field>> keys)
       : keys_(keys.begin(), keys.end()) {
     std::ranges::sort(keys_, {}, &std::pair<std::string_view, Field>::first);
   }
@@ -163,36 +162,34 @@ using Keys = KeyTable<Field>;
 
 const Keys<ItemInfoInt>& InfoIntKeys() {
   using Field = ItemInfoInt;
-  static const Keys<Field> keys(
-      std::array{LONEMS_ITEM_INFO_INTS(LONEMS_ITEM_KEY_ENTRY)});
+  static const Keys<Field> keys({LONEMS_ITEM_INFO_INTS(LONEMS_ITEM_KEY_ENTRY)});
   return keys;
 }
 
 const Keys<ItemInfoDouble>& InfoDoubleKeys() {
   using Field = ItemInfoDouble;
   static const Keys<Field> keys(
-      std::array{LONEMS_ITEM_INFO_DOUBLES(LONEMS_ITEM_KEY_ENTRY)});
+      {LONEMS_ITEM_INFO_DOUBLES(LONEMS_ITEM_KEY_ENTRY)});
   return keys;
 }
 
 const Keys<ItemInfoString>& InfoStringKeys() {
   using Field = ItemInfoString;
   static const Keys<Field> keys(
-      std::array{LONEMS_ITEM_INFO_STRINGS(LONEMS_ITEM_KEY_ENTRY)});
+      {LONEMS_ITEM_INFO_STRINGS(LONEMS_ITEM_KEY_ENTRY)});
   return keys;
 }
 
 const Keys<ItemSpecInt>& SpecIntKeys() {
   using Field = ItemSpecInt;
-  static const Keys<Field> keys(
-      std::array{LONEMS_ITEM_SPEC_INTS(LONEMS_ITEM_KEY_ENTRY)});
+  static const Keys<Field> keys({LONEMS_ITEM_SPEC_INTS(LONEMS_ITEM_KEY_ENTRY)});
   return keys;
 }
 
 const Keys<ItemSpecString>& SpecStringKeys() {
   using Field = ItemSpecString;
   static const Keys<Field> keys(
-      std::array{LONEMS_ITEM_SPEC_STRINGS(LONEMS_ITEM_KEY_ENTRY)});
+      {LONEMS_ITEM_SPEC_STRINGS(LONEMS_ITEM_KEY_ENTRY)});
   return keys;
 }
 

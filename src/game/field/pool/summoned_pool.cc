@@ -27,6 +27,7 @@
 #include "game/field/field_data.h"
 #include "game/field/move_path.h"
 #include "game/field/object_slots.h"
+#include "game/field/pool/mob_pool.h"
 #include "game/field/pool/user_pool.h"
 #include "game/mob/channel_stats.h"
 #include "game/mob/mob.h"

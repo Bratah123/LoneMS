@@ -17,6 +17,7 @@
 #include "net/io_context_pool.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
+#include "net/tcp_server.h"
 #include "server/client_table.h"
 #include "server/migration/account_sessions.h"
 #include "world/friends/friend.h"

@@ -18,6 +18,8 @@
 #include "game/field/field.h"
 #include "game/field/field_state.h"
 #include "game/field/pool/affected_area_pool.h"
+#include "game/field/pool/mob_pool.h"
+#include "game/field/pool/summoned_pool.h"
 #include "game/mob/mob.h"
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/explorer/magician/wizard_fire_poison.h"
@@ -38,6 +40,7 @@
 #include "util/log.h"
 #include "util/numeric.h"
 #include "util/time.h"
+#include "wz/field_info.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {

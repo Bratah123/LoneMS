@@ -1,25 +1,17 @@
 #ifndef LONEMS_NET_CLIENT_SOCKET_H_
 #define LONEMS_NET_CLIENT_SOCKET_H_
 
-#include <asio/awaitable.hpp>
-#include <asio/io_context.hpp>
-#include <asio/ip/tcp.hpp>
-#include <asio/steady_timer.hpp>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <exception>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
-#include <vector>
 
-#include "net/crypto.h"
-#include "net/io_context_pool.h"
 #include "net/packet.h"
 #include "util/buffer_pool.h"
 
@@ -105,10 +97,12 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
     bool outermost_ = false;
   };
 
-  ClientSocket(asio::ip::tcp::socket socket, asio::io_context& handler_context,
-               PacketHandler& handler, const SocketOptions& options,
-               std::string server_name = {},
-               std::shared_ptr<const std::atomic<bool>> stopped = nullptr);
+  struct Impl;
+
+  // MakeClientSocket builds the Impl, so this header needs no asio
+  ClientSocket(std::unique_ptr<Impl> impl, PacketHandler& handler,
+               const SocketOptions& options, std::string server_name,
+               std::shared_ptr<const std::atomic<bool>> stopped);
   ~ClientSocket();
 
   ClientSocket(const ClientSocket&) = delete;
@@ -191,15 +185,9 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
   static constexpr size_t kReadChunkSize = 8192;
   static constexpr size_t kRetainedBufferSize = size_t{64} * 1024;
 
-  static asio::awaitable<void> ReadLoop(std::shared_ptr<ClientSocket> self);
-  static asio::awaitable<void> IdleLoop(std::shared_ptr<ClientSocket> self);
-  static asio::awaitable<void> WaitForHandler(
-      std::shared_ptr<ClientSocket> self);
-
   std::optional<size_t> DecodeReceived(std::span<const uint8_t> received);
   void DispatchBatch(util::Buffer batch);
   void OnBatchHandled(size_t bytes);
-  void OnReadLoopFailed(const std::exception_ptr& exception);
   void PostClose();
   void SendHandshake();
   void Enqueue(std::span<const uint8_t> packet);
@@ -225,8 +213,7 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
   static inline thread_local size_t active_send_batches_ = 0;
   static inline thread_local FlushScope* flush_scope_ = nullptr;
 
-  asio::ip::tcp::socket socket_;
-  asio::io_context& handler_context_;
+  std::unique_ptr<Impl> impl_;
   PacketHandler& handler_;
   SocketOptions options_;
   std::string server_name_;
@@ -235,12 +222,6 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
   void* context_ = nullptr;
   std::atomic<SocketState> state_{SocketState::kOpen};
   bool handler_closed_ = false;
-  Iv send_iv_;
-  Iv recv_iv_;
-  std::vector<uint8_t> read_buffer_;
-  asio::steady_timer idle_timer_;
-  std::chrono::steady_clock::time_point last_receive_;
-  asio::steady_timer resume_timer_;
   std::atomic<size_t> queued_receive_bytes_ = 0;
   std::atomic<bool> read_paused_ = false;
 
@@ -254,44 +235,6 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
 
   util::Buffer flushing_;
   util::Buffer write_buffer_;
-};
-
-// Logs SendStats to the log file every interval until context stops
-void StartSendStatsLog(asio::io_context& context,
-                       std::chrono::seconds interval);
-
-class TcpServer {
- public:
-  TcpServer(std::string name, IoContextPool& network_pool,
-            asio::io_context& handler_context, uint16_t port,
-            PacketHandler& handler, SocketOptions options = {});
-
-  ~TcpServer() = default;
-
-  TcpServer(const TcpServer&) = delete;
-  TcpServer& operator=(const TcpServer&) = delete;
-  TcpServer(TcpServer&&) = delete;
-  TcpServer& operator=(TcpServer&&) = delete;
-
-  void Start();
-  // Closes the acceptor and stops dispatching packets. OnClose still runs
-  void Stop();
-
-  [[nodiscard]] const std::string& name() const { return name_; }
-  [[nodiscard]] uint16_t port() const { return port_; }
-
- private:
-  asio::awaitable<void> AcceptLoop();
-
-  std::string name_;
-  IoContextPool& network_pool_;
-  asio::io_context& handler_context_;
-  uint16_t port_;
-  PacketHandler& handler_;
-  SocketOptions options_;
-  std::shared_ptr<std::atomic<bool>> stopped_ =
-      std::make_shared<std::atomic<bool>>(false);
-  asio::ip::tcp::acceptor acceptor_;
 };
 
 void LogUnhandledPacket(std::string_view server_name,

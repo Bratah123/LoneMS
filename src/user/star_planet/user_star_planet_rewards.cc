@@ -36,6 +36,7 @@
 #include "user/star_planet/user_star_planet.h"
 #include "user/stat/user_buffs.h"
 #include "user/user.h"
+#include "user/world_notifier.h"
 #include "util/log.h"
 #include "util/time.h"
 #include "wz/star_planet_info.h"

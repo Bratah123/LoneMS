@@ -1230,11 +1230,20 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kCreateNewCharacter) {
   auto plan = game::character::ValidateNewCharacter(request,
                                                     accepted->account.gender());
   if (!plan) {
+    std::string selections = "[";
+    const auto selected = request.selected();
+    for (size_t i = 0; i < selected.size(); ++i) {
+      if (i > 0) {
+        selections += ", ";
+      }
+      selections += std::to_string(selected[i]);
+    }
+    selections += ']';
     util::LogWarn(
         "[LoginServer] {} sent an invalid new character {} (race {}, sub job "
         "{}, gender {}, skin {}, selections {}): {}.",
         client.socket().address(), request.name, request.race, request.sub_job,
-        request.gender, request.skin, request.selected(),
+        request.gender, request.skin, selections,
         game::character::NewCharacterErrorName(plan.error()));
     client.socket().SendPacket(login::CreateNewCharacterResult(
         login::CreateNewCharacterResultCode::kSystemError));

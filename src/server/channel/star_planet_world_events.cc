@@ -35,6 +35,7 @@
 #include "util/log.h"
 #include "util/numeric.h"
 #include "util/time.h"
+#include "world/channel.h"
 
 namespace lonems::server {
 

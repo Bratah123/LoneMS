@@ -14,6 +14,7 @@
 #include "game/combat/calc_damage/calc_damage.h"
 #include "game/combat/combat.h"
 #include "game/field/field.h"
+#include "game/field/pool/mob_pool.h"
 #include "game/job/job.h"
 #include "game/mob/mob.h"
 #include "game/skill/skill_event.h"

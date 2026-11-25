@@ -16,6 +16,7 @@
 #include "game/constants/social/mini_room_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/mini_room_pool.h"
+#include "game/field/pool/npc_pool.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/item.h"
@@ -35,6 +36,7 @@
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
+#include "world/channel.h"
 
 namespace lonems::server {
 

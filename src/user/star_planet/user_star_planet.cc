@@ -8,8 +8,8 @@
 #include <utility>
 
 #include "account/account.h"
-#include "db/account_repository.h"
-#include "db/star_planet_repository.h"
+#include "db/account_rows.h"
+#include "db/star_planet_rows.h"
 #include "game/field/field.h"
 #include "game/field/field_instance.h"
 #include "net/client_socket.h"

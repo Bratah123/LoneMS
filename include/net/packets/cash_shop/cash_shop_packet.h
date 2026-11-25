@@ -6,8 +6,8 @@
 #include <cstdint>
 #include <span>
 
-#include "db/account_repository.h"
-#include "db/cash_shop_repository.h"
+#include "db/account_rows.h"
+#include "db/cash_shop_rows.h"
 #include "game/cash_shop/cash_shop.h"
 #include "game/character/character_records.h"
 #include "game/item/item_slot.h"

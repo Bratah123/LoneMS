@@ -3,10 +3,13 @@
 #include <algorithm>
 #include <array>
 #include <asio/as_tuple.hpp>
+#include <asio/awaitable.hpp>
 #include <asio/buffer.hpp>
 #include <asio/co_spawn.hpp>
 #include <asio/detached.hpp>
 #include <asio/dispatch.hpp>
+#include <asio/io_context.hpp>
+#include <asio/ip/tcp.hpp>
 #include <asio/post.hpp>
 #include <asio/redirect_error.hpp>
 #include <asio/steady_timer.hpp>
@@ -35,10 +38,12 @@
 
 #include "net/client_version.h"
 #include "net/crypto.h"
+#include "net/io_context_pool.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
 #include "net/packets/chat_socket/chat_socket_packet.h"
 #include "net/packets/client_socket/client_socket_packet.h"
+#include "net/tcp_server.h"
 #include "util/buffer_pool.h"
 #include "util/log.h"
 
@@ -260,30 +265,61 @@ asio::ip::address ListenAddress() {
 
 }  // namespace
 
-ClientSocket::ClientSocket(asio::ip::tcp::socket socket,
-                           asio::io_context& handler_context,
-                           PacketHandler& handler, const SocketOptions& options,
+struct ClientSocket::Impl {
+  Impl(asio::ip::tcp::socket tcp_socket, asio::io_context& context,
+       const Iv initial_send_iv, const Iv initial_recv_iv)
+      : socket(std::move(tcp_socket)),
+        handler_context(context),
+        send_iv(initial_send_iv),
+        recv_iv(initial_recv_iv),
+        idle_timer(socket.get_executor()),
+        last_receive(std::chrono::steady_clock::now()),
+        resume_timer(socket.get_executor()) {}
+
+  static asio::awaitable<void> ReadLoop(std::shared_ptr<ClientSocket> self);
+  static asio::awaitable<void> IdleLoop(std::shared_ptr<ClientSocket> self);
+  static asio::awaitable<void> WaitForHandler(
+      std::shared_ptr<ClientSocket> self);
+  static void OnReadLoopFailed(ClientSocket& self,
+                               const std::exception_ptr& exception);
+
+  asio::ip::tcp::socket socket;
+  asio::io_context& handler_context;
+  Iv send_iv;
+  Iv recv_iv;
+  std::vector<uint8_t> read_buffer;
+  asio::steady_timer idle_timer;
+  std::chrono::steady_clock::time_point last_receive;
+  asio::steady_timer resume_timer;
+};
+
+ClientSocket::ClientSocket(std::unique_ptr<Impl> impl, PacketHandler& handler,
+                           const SocketOptions& options,
                            std::string server_name,
                            std::shared_ptr<const std::atomic<bool>> stopped)
-    : socket_(std::move(socket)),
-      handler_context_(handler_context),
+    : impl_(std::move(impl)),
       handler_(handler),
       options_(options),
       server_name_(std::move(server_name)),
       stopped_(std::move(stopped)),
-      send_iv_(RandomIv()),
-      recv_iv_(RandomIv()),
-      idle_timer_(socket_.get_executor()),
-      last_receive_(std::chrono::steady_clock::now()),
-      resume_timer_(socket_.get_executor()),
       pending_(util::BufferPool::Acquire()),
       flushing_(util::BufferPool::Acquire()),
       write_buffer_(util::BufferPool::Acquire()) {
   live_count_.fetch_add(1, std::memory_order_relaxed);
   asio::error_code error;
-  const asio::ip::tcp::endpoint endpoint = socket_.remote_endpoint(error);
+  const asio::ip::tcp::endpoint endpoint = impl_->socket.remote_endpoint(error);
   address_ = error ? "unknown" : endpoint.address().to_string();
-  socket_.set_option(asio::ip::tcp::no_delay(true), error);
+  impl_->socket.set_option(asio::ip::tcp::no_delay(true), error);
+}
+
+std::shared_ptr<ClientSocket> MakeClientSocket(
+    asio::ip::tcp::socket socket, asio::io_context& handler_context,
+    PacketHandler& handler, const SocketOptions& options,
+    std::string server_name, std::shared_ptr<const std::atomic<bool>> stopped) {
+  return std::make_shared<ClientSocket>(
+      std::make_unique<ClientSocket::Impl>(std::move(socket), handler_context,
+                                           RandomIv(), RandomIv()),
+      handler, options, std::move(server_name), std::move(stopped));
 }
 
 ClientSocket::~ClientSocket() {
@@ -294,21 +330,21 @@ ClientSocket::~ClientSocket() {
 }
 
 void ClientSocket::Start() {
-  asio::dispatch(socket_.get_executor(), [self = shared_from_this()] {
+  asio::dispatch(impl_->socket.get_executor(), [self = shared_from_this()] {
     self->SendHandshake();
-    asio::post(self->handler_context_, [self] {
+    asio::post(self->impl_->handler_context, [self] {
       if (!InvokeHandler(self->server_name_, self->address_, "connect",
                          [&self] { self->handler_.OnConnect(*self); })) {
         self->Close();
       }
     });
-    asio::co_spawn(self->socket_.get_executor(), ReadLoop(self),
+    asio::co_spawn(self->impl_->socket.get_executor(), Impl::ReadLoop(self),
                    [self](const std::exception_ptr& exception) {
                      if (exception) {
-                       self->OnReadLoopFailed(exception);
+                       Impl::OnReadLoopFailed(*self, exception);
                      }
                    });
-    asio::co_spawn(self->socket_.get_executor(), IdleLoop(self),
+    asio::co_spawn(self->impl_->socket.get_executor(), Impl::IdleLoop(self),
                    [self](const std::exception_ptr& exception) {
                      if (exception) {
                        util::LogError(
@@ -320,22 +356,23 @@ void ClientSocket::Start() {
   });
 }
 
-void ClientSocket::OnReadLoopFailed(const std::exception_ptr& exception) {
-  util::LogError("[ClientSocket] Read loop for {} threw: {}", address_,
+void ClientSocket::Impl::OnReadLoopFailed(ClientSocket& self,
+                                          const std::exception_ptr& exception) {
+  util::LogError("[ClientSocket] Read loop for {} threw: {}", self.address_,
                  DescribeException(exception));
-  Abort();
-  PostClose();
+  self.Abort();
+  self.PostClose();
 }
 
 void ClientSocket::PostClose() {
-  asio::post(handler_context_, [self = shared_from_this()] {
+  asio::post(impl_->handler_context, [self = shared_from_this()] {
     self->handler_closed_ = true;
     std::ignore = InvokeHandler(self->server_name_, self->address_, "close",
                                 [&self] { self->handler_.OnClose(*self); });
   });
 }
 
-asio::awaitable<void> ClientSocket::IdleLoop(
+asio::awaitable<void> ClientSocket::Impl::IdleLoop(
     std::shared_ptr<ClientSocket> self) {
   constexpr auto kNoThrow = asio::as_tuple(asio::use_awaitable);
   const bool send_alive = self->options_.alive_interval.count() > 0;
@@ -344,12 +381,12 @@ asio::awaitable<void> ClientSocket::IdleLoop(
                                   : std::max(self->options_.idle_timeout / 4,
                                              std::chrono::milliseconds(100));
   while (!self->socket_closed()) {
-    self->idle_timer_.expires_after(check_interval);
-    co_await self->idle_timer_.async_wait(kNoThrow);
+    self->impl_->idle_timer.expires_after(check_interval);
+    co_await self->impl_->idle_timer.async_wait(kNoThrow);
     if (self->socket_closed()) {
       break;
     }
-    if (std::chrono::steady_clock::now() - self->last_receive_ >
+    if (std::chrono::steady_clock::now() - self->impl_->last_receive >
         self->options_.idle_timeout) {
       util::LogWarn("[ClientSocket] {} timed out after {} ms without a packet.",
                     self->address_, self->options_.idle_timeout.count());
@@ -361,7 +398,7 @@ asio::awaitable<void> ClientSocket::IdleLoop(
 }
 
 ClientSocket::SendBatch::SendBatch(ClientSocket& socket) {
-  if (socket.handler_context_.get_executor().running_in_this_thread() &&
+  if (socket.impl_->handler_context.get_executor().running_in_this_thread() &&
       socket.send_batch_ == nullptr) {
     socket_ = socket.shared_from_this();
     socket.send_batch_ = this;
@@ -417,7 +454,7 @@ void ClientSocket::SendBatch::Flush() {
 
 ClientSocket::SendBatch* ClientSocket::ActiveSendBatch() {
   return active_send_batches_ != 0 &&
-                 handler_context_.get_executor().running_in_this_thread()
+                 impl_->handler_context.get_executor().running_in_this_thread()
              ? send_batch_
              : nullptr;
 }
@@ -516,7 +553,7 @@ void ClientSocket::EnqueueFramedBatch(
           "[ClientSocket] {} is not reading; send queue passed {} bytes, "
           "disconnecting.",
           address_, max_pending);
-      asio::post(socket_.get_executor(),
+      asio::post(impl_->socket.get_executor(),
                  [self = shared_from_this()] { self->CloseNow(); });
       return;
     }
@@ -590,7 +627,7 @@ void ClientSocket::Enqueue(const std::span<const uint8_t> packet) {
           "[ClientSocket] {} is not reading; send queue passed {} bytes, "
           "disconnecting.",
           address_, options_.max_pending_bytes);
-      asio::post(socket_.get_executor(),
+      asio::post(impl_->socket.get_executor(),
                  [self = shared_from_this()] { self->CloseNow(); });
       return;
     }
@@ -664,7 +701,7 @@ void ClientSocket::ScheduleFlush() {
 }
 
 void ClientSocket::PostFlush(std::shared_ptr<ClientSocket> self) {
-  const auto executor = self->socket_.get_executor();
+  const auto executor = self->impl_->socket.get_executor();
   asio::post(executor, [self = std::move(self)] { self->Flush(); });
 }
 
@@ -686,21 +723,21 @@ void ClientSocket::Close() {
   if (FlushScope* scope = flush_scope_) {
     scope->Post();
   }
-  asio::dispatch(socket_.get_executor(),
+  asio::dispatch(impl_->socket.get_executor(),
                  [self = shared_from_this()] { self->CloseNow(); });
 }
 
-asio::awaitable<void> ClientSocket::ReadLoop(
+asio::awaitable<void> ClientSocket::Impl::ReadLoop(
     std::shared_ptr<ClientSocket> self) {
   constexpr auto kNoThrow = asio::as_tuple(asio::use_awaitable);
-  std::vector<uint8_t>& buffer = self->read_buffer_;
+  std::vector<uint8_t>& buffer = self->impl_->read_buffer;
   buffer.resize(kReadChunkSize);
   size_t filled = 0;
   while (!self->socket_closed() && !self->closing()) {
     if (filled == buffer.size()) {
       buffer.resize(buffer.size() * 2);
     }
-    auto [error, read] = co_await self->socket_.async_read_some(
+    auto [error, read] = co_await self->impl_->socket.async_read_some(
         asio::buffer(buffer.data() + filled, buffer.size() - filled), kNoThrow);
     if (error) {
       if (error != asio::error::eof || filled != 0) {
@@ -709,7 +746,7 @@ asio::awaitable<void> ClientSocket::ReadLoop(
       break;
     }
     filled += read;
-    self->last_receive_ = std::chrono::steady_clock::now();
+    self->impl_->last_receive = std::chrono::steady_clock::now();
     const std::optional<size_t> consumed =
         self->DecodeReceived({buffer.data(), filled});
     if (!consumed) {
@@ -730,7 +767,7 @@ asio::awaitable<void> ClientSocket::ReadLoop(
 
 // Stops reading while the game thread is behind, so TCP pushes back on the
 // client instead of queued batches growing without bound
-asio::awaitable<void> ClientSocket::WaitForHandler(
+asio::awaitable<void> ClientSocket::Impl::WaitForHandler(
     std::shared_ptr<ClientSocket> self) {
   constexpr auto kNoThrow = asio::as_tuple(asio::use_awaitable);
   constexpr auto kRecheckInterval = std::chrono::seconds(1);
@@ -742,8 +779,8 @@ asio::awaitable<void> ClientSocket::WaitForHandler(
       self->read_paused_.store(false);
       break;
     }
-    self->resume_timer_.expires_after(kRecheckInterval);
-    co_await self->resume_timer_.async_wait(kNoThrow);
+    self->impl_->resume_timer.expires_after(kRecheckInterval);
+    co_await self->impl_->resume_timer.async_wait(kNoThrow);
   }
 }
 
@@ -751,8 +788,9 @@ void ClientSocket::OnBatchHandled(const size_t bytes) {
   const size_t remaining = queued_receive_bytes_.fetch_sub(bytes) - bytes;
   if (remaining <= options_.max_queued_receive_bytes &&
       read_paused_.exchange(false)) {
-    asio::post(socket_.get_executor(),
-               [self = shared_from_this()] { self->resume_timer_.cancel(); });
+    asio::post(impl_->socket.get_executor(), [self = shared_from_this()] {
+      self->impl_->resume_timer.cancel();
+    });
   }
 }
 
@@ -763,8 +801,9 @@ std::optional<size_t> ClientSocket::DecodeReceived(
   bool valid = true;
   while (received.size() - offset >= kHeaderSize) {
     const uint8_t* header = received.data() + offset;
-    const uint16_t version = static_cast<uint16_t>(
-        (header[0] ^ recv_iv_[2]) | ((header[1] ^ recv_iv_[3]) << 8));
+    const uint16_t version =
+        static_cast<uint16_t>((header[0] ^ impl_->recv_iv[2]) |
+                              ((header[1] ^ impl_->recv_iv[3]) << 8));
     if (version != kVersion) {
       util::LogWarn("[ClientSocket] {} sent an invalid header (version {}).",
                     address_, version);
@@ -792,8 +831,8 @@ std::optional<size_t> ClientSocket::DecodeReceived(
     std::memcpy(batch.data() + start + kLengthPrefixSize, header + kHeaderSize,
                 length);
     AesCipher::Crypt({batch.data() + start + kLengthPrefixSize, length},
-                     recv_iv_);
-    IgCipher::InnoHash(recv_iv_);
+                     impl_->recv_iv);
+    IgCipher::InnoHash(impl_->recv_iv);
     offset += kHeaderSize + length;
   }
   if (!batch.empty()) {
@@ -811,8 +850,8 @@ std::optional<size_t> ClientSocket::DecodeReceived(
 
 void ClientSocket::DispatchBatch(util::Buffer batch) {
   queued_receive_bytes_.fetch_add(batch.size());
-  asio::post(handler_context_, [self = shared_from_this(),
-                                batch = std::move(batch)] mutable {
+  asio::post(impl_->handler_context, [self = shared_from_this(),
+                                      batch = std::move(batch)] mutable {
     const FlushScope flush_scope;
     size_t offset = 0;
     while (offset < batch.size() && !self->dispatch_stopped() &&
@@ -857,8 +896,8 @@ void ClientSocket::SendHandshake() {
   handshake.Encode2(kHandshakeLength);
   handshake.Encode2(kVersion);
   handshake.EncodeStr(kMinorVersion);
-  handshake.EncodeBuffer(recv_iv_);
-  handshake.EncodeBuffer(send_iv_);
+  handshake.EncodeBuffer(impl_->recv_iv);
+  handshake.EncodeBuffer(impl_->send_iv);
   handshake.Encode1(kLocale);
   handshake.Encode1(kLoginHandshakeTrailingByte);
   {
@@ -868,7 +907,7 @@ void ClientSocket::SendHandshake() {
   const std::span<const uint8_t> bytes = handshake.data();
   write_buffer_.assign(bytes.begin(), bytes.end());
   asio::async_write(
-      socket_, asio::buffer(write_buffer_),
+      impl_->socket, asio::buffer(write_buffer_),
       [self = shared_from_this()](asio::error_code error, size_t) {
         self->write_buffer_.clear();
         if (error) {
@@ -902,7 +941,7 @@ void ClientSocket::Flush() {
   g_send_counters.bytes.fetch_add(write_buffer_.size(),
                                   std::memory_order_relaxed);
   asio::async_write(
-      socket_, asio::buffer(write_buffer_),
+      impl_->socket, asio::buffer(write_buffer_),
       [self = shared_from_this()](asio::error_code error, size_t) {
         self->OnWriteDone();
         if (error) {
@@ -978,7 +1017,7 @@ size_t ClientSocket::EncodePending() {
     const size_t length = frame->length;
     const size_t header_size = WireHeaderSize(length);
     const uint16_t sequence = static_cast<uint16_t>(
-        (send_iv_[2] | (send_iv_[3] << 8)) ^ kSendVersion);
+        (impl_->send_iv[2] | (impl_->send_iv[3] << 8)) ^ kSendVersion);
     const size_t start = write_buffer_.size();
     write_buffer_.resize(start + header_size + length);
     uint8_t* out = write_buffer_.data() + start;
@@ -997,8 +1036,8 @@ size_t ClientSocket::EncodePending() {
       out[3] = static_cast<uint8_t>(masked_length >> 8);
     }
     std::memcpy(out + header_size, src + offset, length);
-    AesCipher::Crypt({out + header_size, length}, send_iv_);
-    IgCipher::InnoHash(send_iv_);
+    AesCipher::Crypt({out + header_size, length}, impl_->send_iv);
+    IgCipher::InnoHash(impl_->send_iv);
     offset += length;
     ++packets;
   }
@@ -1055,11 +1094,11 @@ void ClientSocket::CloseNow() {
     send_closed_ = true;
     pending_.clear();
   }
-  idle_timer_.cancel();
-  resume_timer_.cancel();
+  impl_->idle_timer.cancel();
+  impl_->resume_timer.cancel();
   asio::error_code error;
-  socket_.shutdown(asio::ip::tcp::socket::shutdown_both, error);
-  socket_.close(error);
+  impl_->socket.shutdown(asio::ip::tcp::socket::shutdown_both, error);
+  impl_->socket.close(error);
 }
 
 TcpServer::TcpServer(std::string name, IoContextPool& network_pool,
@@ -1105,8 +1144,8 @@ asio::awaitable<void> TcpServer::AcceptLoop() {
       continue;
     }
     try {
-      std::make_shared<ClientSocket>(std::move(socket), handler_context_,
-                                     handler_, options_, name_, stopped_)
+      MakeClientSocket(std::move(socket), handler_context_, handler_, options_,
+                       name_, stopped_)
           ->Start();
     } catch (...) {
       util::LogError("[{}] Setting up a connection threw: {}", name_,

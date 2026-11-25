@@ -6,6 +6,7 @@
 #include <utility>
 #include <vector>
 
+#include "game/character/character_data.h"
 #include "game/job/job_event.h"
 #include "net/packet.h"
 #include "user/user.h"

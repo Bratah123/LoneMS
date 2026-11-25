@@ -27,6 +27,8 @@
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
 #include "game/field/party_quest/pq_entry.h"
+#include "game/field/pool/mini_room_pool.h"
+#include "game/field/pool/mob_pool.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item.h"
 #include "game/reward_box/reward_box.h"

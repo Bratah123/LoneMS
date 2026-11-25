@@ -12,6 +12,7 @@
 #include "game/constants/item/reward_constants.h"
 #include "game/constants/profession/profession_constants.h"
 #include "game/field/field.h"
+#include "game/field/field_pools.h"
 #include "game/field/pool/reactor_pool.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
@@ -98,7 +99,7 @@ net::packets::gather::GatherResult Field::StartGather(
     user::User& user, const ObjectId reactor_object_id,
     const FieldClock::time_point now) {
   using net::packets::gather::GatherResult;
-  const Reactor* reactor = reactor_pool_.Find(reactor_object_id);
+  const Reactor* reactor = pools_->reactor_pool.Find(reactor_object_id);
   const int32_t reactor_type =
       reactor != nullptr ? profession::GetGatherReactorType(
                                reactor->reactor_template->template_id())
@@ -150,8 +151,8 @@ net::packets::gather::GatherResult Field::StartGather(
                            stat::CharacterTemporaryStat::kRideVehicle) != 0;
   const std::chrono::milliseconds swing =
       profession::GetGatherSwingTime(tool->info->inc_speed, mounted);
-  if (!reactor_pool_.ClaimGather(reactor_object_id, user.character_id(), swing,
-                                 now)) {
+  if (!pools_->reactor_pool.ClaimGather(reactor_object_id, user.character_id(),
+                                        swing, now)) {
     return GatherResult::kUnknownError;
   }
   user.profession().set_gather(
@@ -165,7 +166,7 @@ net::packets::gather::GatherResult Field::StartGather(
 bool Field::OnGatherHit(const user::User& user,
                         const ReactorHitRequest& request,
                         const FieldClock::time_point now) {
-  const Reactor* reactor = reactor_pool_.Find(request.object_id);
+  const Reactor* reactor = pools_->reactor_pool.Find(request.object_id);
   if (reactor == nullptr ||
       profession::GetGatherReactorType(
           reactor->reactor_template->template_id()) == 0) {
@@ -174,8 +175,8 @@ bool Field::OnGatherHit(const user::User& user,
   const std::optional<profession::GatherSession>& session =
       user.profession().gather();
   if (!session || session->reactor_object_id != request.object_id ||
-      !reactor_pool_.HitGather(request.object_id, user.character_id(),
-                               request.delay, now, user_pool_)) {
+      !pools_->reactor_pool.HitGather(request.object_id, user.character_id(),
+                                      request.delay, now, user_pool_)) {
     util::LogInfo("[Gather] {} swing at reactor {} not counted",
                   user.character_id(), request.object_id);
   }
@@ -190,7 +191,7 @@ void Field::EndGather(user::User& user, const ObjectId reactor_object_id,
     return;
   }
   user.profession().set_gather(std::nullopt);
-  const Reactor* reactor = reactor_pool_.Find(reactor_object_id);
+  const Reactor* reactor = pools_->reactor_pool.Find(reactor_object_id);
   if (reactor == nullptr || reactor->gatherer_id != user.character_id()) {
     user_pool_.Broadcast(
         net::packets::gather::GatherActionSetEnd(user.character_id()), &user);
@@ -218,7 +219,7 @@ void Field::EndGather(user::User& user, const ObjectId reactor_object_id,
     }
     user_pool_.Broadcast(
         net::packets::gather::GatherActionSetEnd(user.character_id()), &user);
-    reactor_pool_.ResetGather(reactor_object_id, now, user_pool_);
+    pools_->reactor_pool.ResetGather(reactor_object_id, now, user_pool_);
     return;
   }
   const int16_t drop_x = reactor->x;
@@ -231,7 +232,7 @@ void Field::EndGather(user::User& user, const ObjectId reactor_object_id,
       net::packets::gather::UserGatherResult(user.character_id(), true));
   user_pool_.Broadcast(
       net::packets::gather::GatherActionSetEnd(user.character_id()), &user);
-  reactor_pool_.FinishGather(reactor_object_id, now, user_pool_);
+  pools_->reactor_pool.FinishGather(reactor_object_id, now, user_pool_);
 
   if (channel_->rewards != nullptr && channel_->rng != nullptr) {
     reward::RewardRollList drops;
@@ -289,9 +290,9 @@ void Field::ReleaseGather(user::User& user, const FieldClock::time_point now) {
   }
   const ObjectId reactor_object_id = gather->reactor_object_id;
   user.profession().set_gather(std::nullopt);
-  if (const Reactor* reactor = reactor_pool_.Find(reactor_object_id);
+  if (const Reactor* reactor = pools_->reactor_pool.Find(reactor_object_id);
       reactor != nullptr && reactor->gatherer_id == user.character_id()) {
-    reactor_pool_.ResetGather(reactor_object_id, now, user_pool_);
+    pools_->reactor_pool.ResetGather(reactor_object_id, now, user_pool_);
   }
   user_pool_.Broadcast(
       net::packets::gather::GatherActionSetEnd(user.character_id()), &user);
@@ -300,7 +301,7 @@ void Field::ReleaseGather(user::User& user, const FieldClock::time_point now) {
 void Field::UpdateGathering(const FieldClock::time_point now) {
   std::array<uint32_t, kMaxGatherClaimsExpiredPerTick> expired{};
   const size_t count =
-      reactor_pool_.ExpireGatherClaims(now, user_pool_, expired);
+      pools_->reactor_pool.ExpireGatherClaims(now, user_pool_, expired);
   for (const uint32_t character_id : std::span(expired).first(count)) {
     user::User* user = user_pool_.Find(character_id);
     if (user == nullptr) {
@@ -311,9 +312,9 @@ void Field::UpdateGathering(const FieldClock::time_point now) {
                          user);
   }
   if (channel_->rng != nullptr) {
-    const rune_stone::RuneStone* stone = rune_stone_pool_.stone();
-    reactor_pool_.UpdateRareGather(
-        now, *field_template_, mob_pool_, instance_ != nullptr,
+    const rune_stone::RuneStone* stone = pools_->rune_stone_pool.stone();
+    pools_->reactor_pool.UpdateRareGather(
+        now, *field_template_, pools_->mob_pool, instance_ != nullptr,
         stone != nullptr ? std::optional(stone->x) : std::nullopt, user_pool_,
         *channel_->rng);
   }

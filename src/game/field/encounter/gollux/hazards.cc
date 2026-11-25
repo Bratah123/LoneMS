@@ -15,6 +15,8 @@
 #include "game/field/field_data.h"
 #include "game/field/field_instance.h"
 #include "game/field/pool/falling_catcher_pool.h"
+#include "game/field/pool/mob_pool.h"
+#include "game/field/pool/reactor_pool.h"
 #include "game/mob/mob_geometry.h"
 #include "net/client_socket.h"
 #include "net/packets/user/user_packet.h"

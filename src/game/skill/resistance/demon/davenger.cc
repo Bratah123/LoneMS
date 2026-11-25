@@ -11,6 +11,7 @@
 #include <tuple>
 #include <utility>
 
+#include "game/character/character_data.h"
 #include "game/character/level.h"
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"

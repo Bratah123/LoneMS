@@ -9,7 +9,6 @@
 #include <span>
 #include <string_view>
 
-#include "game/character/character_data.h"
 #include "game/combat/calc_damage/attack_post_step.h"
 #include "game/combat/calc_damage/calc_damage.h"
 #include "game/combat/calc_damage/calc_damage_mob.h"
@@ -19,11 +18,25 @@
 #include "game/constants/skill/combat_constants.h"
 #include "game/mob/mob.h"
 #include "game/skill/skill_event.h"
-#include "game/stat/basic_stat.h"
-#include "game/stat/real_equip.h"
-#include "game/stat/secondary_stat.h"
 #include "game/stat/temporary_stat.h"
-#include "wz/skill_info.h"
+
+namespace lonems::game::character {
+class CharacterData;
+}  // namespace lonems::game::character
+
+namespace lonems::game::stat {
+class SecondaryStat;
+struct AdditionalItemEffect;
+struct AttackItemOption;
+struct BasicStat;
+struct EquipUpgradeCounts;
+struct PassiveSkillData;
+}  // namespace lonems::game::stat
+
+namespace lonems::wz {
+class MobTemplate;
+class SkillEntry;
+}  // namespace lonems::wz
 
 namespace lonems::game::combat {
 
@@ -393,25 +406,6 @@ struct AttackReplay {
            matched[index];
   }
 };
-
-// One log line per interval for a user's replay warnings, the rest counted
-struct ReplayLogLimit {
-  std::chrono::steady_clock::time_point last;
-  uint32_t suppressed = 0;
-};
-// False within the interval, else true with the lines skipped since
-bool TakeReplayLog(ReplayLogLimit& limit,
-                   std::chrono::steady_clock::time_point now,
-                   uint32_t& suppressed);
-
-// What the server did to an attack it did not take as sent
-enum class CombatNotice : uint8_t {
-  kRefused,
-  kSkipped,
-  kNotReplayed,
-  kClamped,
-};
-inline constexpr size_t kCombatNoticeKinds = 4;
 
 // Attacks by verdict since the seed
 struct DamageReplayStats {

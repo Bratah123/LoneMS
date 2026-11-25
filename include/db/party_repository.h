@@ -16,7 +16,7 @@ struct PartyRow {
   uint8_t appliable = 0;
   FixedString<64> name;
 
-  auto Columns() { return std::tie(id, leader_id, appliable, name); }
+  LONEMS_COLUMNS(id, leader_id, appliable, name)
 };
 
 // A member with the name, job and level read from characters
@@ -29,9 +29,7 @@ struct PartyMemberRow {
   int16_t sub_job = 0;
   uint8_t level = 0;
 
-  auto Columns() {
-    return std::tie(party_id, slot, character_id, name, job, sub_job, level);
-  }
+  LONEMS_COLUMNS(party_id, slot, character_id, name, job, sub_job, level)
 };
 
 struct PartyRows {

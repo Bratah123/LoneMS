@@ -23,6 +23,7 @@
 #include "net/client_socket.h"
 #include "net/packets/field/star_planet_matching_packet.h"
 #include "server/channel/channel_server.h"
+#include "server/channel/star_planet_world_events.h"
 #include "user/social/user_mini_room.h"
 #include "user/social/user_party.h"
 #include "user/star_planet/user_star_planet.h"

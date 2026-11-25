@@ -11,7 +11,7 @@
 #include <string_view>
 #include <vector>
 
-#include "db/entrusted_shop_repository.h"
+#include "db/entrusted_shop_rows.h"
 #include "game/constants/social/mini_room_constants.h"
 #include "game/field/object_slots.h"
 #include "game/inventory/inventory.h"

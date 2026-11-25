@@ -14,6 +14,7 @@
 #include "game/character/new_character.h"
 #include "game/constants/instance/commerce_constants.h"
 #include "game/field/field.h"
+#include "game/field/pool/npc_pool.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/body_part.h"

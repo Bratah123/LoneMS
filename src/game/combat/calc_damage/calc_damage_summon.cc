@@ -8,6 +8,7 @@
 #include <span>
 
 #include "game/combat/active_skill_consume.h"
+#include "game/combat/calc_damage/attack_post_step.h"
 #include "game/combat/calc_damage/calc_damage.h"
 #include "game/combat/calc_damage/calc_damage_pvm.h"
 #include "game/combat/calc_damage/damage_branch.h"
@@ -71,9 +72,9 @@ constexpr std::array kFlameElementalSkills = {
     SkillId::kFlameWizard4FinalFlameElemental,
 };
 // CSummonedBase::LoadAttackInfo 0xD65CE5: at nAIType 1 only 42100010 is magic
-constexpr int32_t kDieAiType = 1;
+constexpr int32_t kSummonDieAiType = 1;
 // CSummonedBase::LoadAttackInfo 0xD65D32: the list below is for nAIType 0
-constexpr int32_t kOwnAttackAiType = 0;
+constexpr int32_t kSummonOwnAttackAiType = 0;
 // CSummoned::Init 0xD5FE80: the CSummoned +0x114 nAssistType that makes an
 // Evil Eye take Domination's damage
 constexpr int32_t kAttackAssistType = 1;
@@ -87,7 +88,7 @@ constexpr int32_t kFixedDamageShare = 2;
 // GetFixedDamage a7, which the SvM functions pass as 0
 constexpr int32_t kSummonedTargetPlus = 0;
 // The LifeTidal n whose extra sets the base by HP (0xD2B423)
-constexpr int32_t kLifeTidalHpMode = 3;
+constexpr int32_t kSummonLifeTidalHpMode = 3;
 // PDamageForSvM 0xD2BBEC: Unknown55's n is divided by dbl_1B0AFB0
 constexpr double kUnknown55Divisor = -100.0;
 
@@ -245,10 +246,10 @@ bool IsMagicSummonedAttack(const int32_t skill_id, const int32_t ai_type,
   if (IsSoulMpSkill(skill_id)) {
     return IsMageJob(owner_job);
   }
-  if (ai_type == kDieAiType) {
+  if (ai_type == kSummonDieAiType) {
     return IsSkill(skill_id, SkillId::kUnknownKanna2Skill10);
   }
-  if (ai_type != kOwnAttackAiType) {
+  if (ai_type != kSummonOwnAttackAiType) {
     return false;
   }
   return skill::IsSkillIn(kMagicSummonedAttackSkills, skill_id) ||
@@ -419,7 +420,7 @@ int32_t PDamageForSvM(const CalcDamageRandoms& randoms,
     damage = static_cast<double>(base_damage);
   } else if (life_tidal_extra > 0 &&
              Temporary(user, CharacterTemporaryStat::kLifeTidal) ==
-                 kLifeTidalHpMode) {
+                 kSummonLifeTidalHpMode) {
     damage = static_cast<double>(
         CalcDamageByHP(life_tidal_extra, user, user.total_pad));
   } else {

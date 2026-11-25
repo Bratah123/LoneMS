@@ -11,6 +11,7 @@
 #include <tuple>
 #include <utility>
 
+#include "game/character/character_data.h"
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
 #include "game/constants/skill/skill_constants.h"
@@ -19,6 +20,7 @@
 #include "game/field/field_state.h"
 #include "game/field/object_slots.h"
 #include "game/field/pool/affected_area_pool.h"
+#include "game/field/pool/mob_pool.h"
 #include "game/field/pool/summoned_pool.h"
 #include "game/mob/mob.h"
 #include "game/skill/skill_event.h"

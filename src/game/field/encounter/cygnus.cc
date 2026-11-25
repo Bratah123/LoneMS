@@ -659,11 +659,11 @@ class CygnusEncounter final : public Encounter {
     if (!fsm_heal_) {
       return true;
     }
-    const int32_t heal = mob::MobSkillIdValue(mob::MobSkillId::kHealM);
+    constexpr int32_t kHeal = mob::MobSkillIdValue(mob::MobSkillId::kHealM);
     const std::span<const wz::MobSkillInfo> skills = boss_->skills();
     const auto entry =
-        std::ranges::find_if(skills, [heal](const wz::MobSkillInfo& skill) {
-          return skill.skill == heal && skill.only_fsm != 0;
+        std::ranges::find_if(skills, [](const wz::MobSkillInfo& skill) {
+          return skill.skill == kHeal && skill.only_fsm != 0;
         });
     const wz::MobSkillLevelData* level =
         entry != skills.end() ? wz::SkillInfo::Get().GetMobSkillLevelData(
@@ -673,7 +673,7 @@ class CygnusEncounter final : public Encounter {
       FailStart(context,
                 std::format("the boss {} has no onlyFsm {} slot with a heal "
                             "and an interval",
-                            boss_template_, heal));
+                            boss_template_, kHeal));
       return false;
     }
     heal_ =

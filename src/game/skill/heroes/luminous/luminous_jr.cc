@@ -1,3 +1,4 @@
+#include "game/character/character_data.h"
 #include "game/constants/job/luminous_constants.h"
 #include "game/field/field.h"
 #include "game/job/job.h"

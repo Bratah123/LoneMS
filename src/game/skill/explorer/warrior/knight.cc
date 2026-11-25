@@ -11,6 +11,7 @@
 #include "game/combat/combat.h"
 #include "game/constants/skill/combat_constants.h"
 #include "game/field/field.h"
+#include "game/field/pool/mob_pool.h"
 #include "game/job/job.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"

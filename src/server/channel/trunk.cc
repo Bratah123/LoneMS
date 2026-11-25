@@ -10,6 +10,7 @@
 #include "db/database.h"
 #include "db/trunk_repository.h"
 #include "game/field/field.h"
+#include "game/field/pool/npc_pool.h"
 #include "game/npc/npc.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"

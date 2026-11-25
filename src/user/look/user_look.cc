@@ -21,6 +21,7 @@
 #include "game/constants/character/damage_skin_constants.h"
 #include "game/constants/job/a_burster_constants.h"
 #include "game/field/field.h"
+#include "game/field/pool/mini_room_pool.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/item.h"

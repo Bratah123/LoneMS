@@ -14,6 +14,8 @@
 #include <utility>
 #include <vector>
 
+#include "server/data_library_fwd.h"
+
 namespace lonems::server {
 
 // A task's exception is logged as "<label>: <what>" and the thread runs on

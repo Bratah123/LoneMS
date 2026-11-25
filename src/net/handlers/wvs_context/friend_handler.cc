@@ -3,6 +3,7 @@
 #include <string>
 #include <utility>
 
+#include "game/character/character_data.h"
 #include "game/character/character_stat.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"

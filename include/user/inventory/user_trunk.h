@@ -18,7 +18,7 @@
 #include <variant>
 #include <vector>
 
-#include "db/character_repository.h"
+#include "db/character_rows.h"
 #include "game/constants/item/trunk_constants.h"
 #include "user/script/user_conversation.h"
 #include "user/user.h"

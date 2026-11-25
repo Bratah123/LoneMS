@@ -13,6 +13,7 @@
 #include "game/field/field.h"
 #include "game/field/field_instance.h"
 #include "game/field/party_quest/party_quest.h"
+#include "game/field/pool/mob_pool.h"
 #include "game/mob/mob.h"
 #include "net/packets/user/fps_mode_packet.h"
 #include "user/user.h"

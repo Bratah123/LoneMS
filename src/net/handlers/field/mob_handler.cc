@@ -7,6 +7,7 @@
 #include "game/field/field.h"
 #include "game/field/field_manager.h"
 #include "game/field/move_path.h"
+#include "game/field/pool/mob_pool.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"

@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <optional>
 
+#include "game/character/character_data.h"
 #include "game/profession/profession.h"
 #include "script/binding/binding.h"
 #include "script/binding/user.h"

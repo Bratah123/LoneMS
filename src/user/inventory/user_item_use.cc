@@ -27,6 +27,7 @@
 #include "game/donor/clone_item.h"
 #include "game/field/encounter/encounter_util.h"
 #include "game/field/field.h"
+#include "game/field/pool/mob_pool.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/equipment_enchant.h"

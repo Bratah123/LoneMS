@@ -18,6 +18,7 @@
 #include "game/character/character_records.h"
 #include "game/constants/instance/commerce_constants.h"
 #include "game/field/field.h"
+#include "game/field/field_instance.h"
 #include "game/field/voyage/voyage.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"

@@ -12,72 +12,136 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
-#include "game/combat/calc_damage/set_damaged.h"
-#include "game/combat/combat.h"
-#include "game/combat/damage_replay.h"
 #include "game/constants/mob/mob_constants.h"
 #include "game/constants/mob/mob_skill_constants.h"
-#include "game/familiar/familiar.h"
-#include "game/field/field_data.h"
-#include "game/field/field_instance.h"
+#include "game/field/field_config.h"
 #include "game/field/field_state.h"
-#include "game/field/follow_character.h"
-#include "game/field/move_path.h"
-#include "game/field/pool/affected_area_pool.h"
-#include "game/field/pool/debuff_obj_pool.h"
-#include "game/field/pool/decomposer_pool.h"
-#include "game/field/pool/drop_pool.h"
-#include "game/field/pool/employee_pool.h"
-#include "game/field/pool/falling_catcher_pool.h"
-#include "game/field/pool/field_attack_obj_pool.h"
-#include "game/field/pool/mini_room_pool.h"
-#include "game/field/pool/mob_pool.h"
-#include "game/field/pool/npc_pool.h"
-#include "game/field/pool/obtacle_atom_pool.h"
-#include "game/field/pool/open_gate_pool.h"
-#include "game/field/pool/reactor_pool.h"
-#include "game/field/pool/rune_stone_pool.h"
-#include "game/field/pool/summoned_pool.h"
-#include "game/field/pool/tagged_object_pool.h"
-#include "game/field/pool/town_portal_pool.h"
 #include "game/field/pool/user_pool.h"
-#include "game/mob/elite_mob/elite_mob.h"
-#include "game/mob/escort.h"
-#include "game/mob/mob_behavior.h"
-#include "game/mob/mob_skill.h"
-#include "game/mob/mob_teleport.h"
-#include "game/mob/mob_zone_effects.h"
-#include "game/mob/seperate_soul.h"
-#include "game/pet/pet.h"
-#include "game/reward/reward.h"
-#include "net/packets/field/field_packet.h"
-#include "net/packets/field/mob_pool_packet.h"
-#include "net/packets/stage/stage_packet.h"
-#include "net/packets/user/gather_packet.h"
-#include "script/script_engine.h"
+#include "game/item/item_fwd.h"
+#include "game/mob/mob_fwd.h"
 #include "user/user_fwd.h"
 #include "util/fixed_vector.h"
-#include "util/rng.h"
 #include "util/scope_exit.h"
-#include "wz/field_info.h"
-#include "wz/mob_info.h"
-#include "wz/skill_info.h"
+
+namespace lonems::net::packets::field {
+struct ObtacleAtomInfo;
+}  // namespace lonems::net::packets::field
+
+namespace lonems::net::packets::gather {
+enum class GatherResult : int32_t;
+}  // namespace lonems::net::packets::gather
+
+namespace lonems::net::packets::mob_pool {
+struct MobEscortStopSayInfo;
+}  // namespace lonems::net::packets::mob_pool
+
+namespace lonems::net::packets::stage {
+struct FieldNotifier;
+}  // namespace lonems::net::packets::stage
 
 namespace lonems::net::packets::wvs_context {
 class InventoryPickupBatch;
-}
+}  // namespace lonems::net::packets::wvs_context
+
+namespace lonems::script {
+class ScriptEngine;
+}  // namespace lonems::script
+
+namespace lonems::util {
+class Rng;
+}  // namespace lonems::util
 
 namespace lonems::world {
 class Channel;
-}
+}  // namespace lonems::world
+
+namespace lonems::wz {
+class FieldTemplate;
+class MobTemplate;
+class SkillLevelData;
+struct MobSkillInfo;
+struct MobSkillLevelData;
+struct Portal;
+}  // namespace lonems::wz
+
+namespace lonems::game::combat {
+struct AttackDraws;
+struct AttackReplayInput;
+struct AttackRequest;
+struct AttackResult;
+struct CounterMob;
+struct HitRequest;
+struct MobHitLoss;
+}  // namespace lonems::game::combat
+
+namespace lonems::game::familiar {
+struct FamiliarAttackRequest;
+struct FamiliarSingleTargetAttackRequest;
+}  // namespace lonems::game::familiar
+
+namespace lonems::game::mini_room {
+class MiniRoomPool;
+}  // namespace lonems::game::mini_room
+
+namespace lonems::game::pet {
+struct PetDropPickUpRequest;
+}  // namespace lonems::game::pet
+
+namespace lonems::game::reward {
+class RewardInfo;
+struct ExpSharer;
+struct FieldRewardModifiers;
+}  // namespace lonems::game::reward
+
+namespace lonems::game::stat {
+enum class CharacterTemporaryStat : uint16_t;
+}  // namespace lonems::game::stat
 
 namespace lonems::game::field {
 
+using FieldClock = std::chrono::steady_clock;
+
+class AffectedAreaPool;
+class DebuffObjPool;
+class DecomposerPool;
 class DefenseGame;
+class DropPool;
+class EmployeePool;
+class Encounter;
+class FallingCatcherPool;
+class FieldAttackObjPool;
+class FieldDataInfo;
+class FieldInstance;
+class FieldManager;
 class FpsModeState;
 class MobAttackGuard;
+class MobPool;
+class MovePath;
+class NpcPool;
+class ObtacleAtomPool;
+class OpenGatePool;
+class ReactorPool;
+class RuneStonePool;
+class SummonedPool;
+class TaggedObjectPool;
+class TownPortalPool;
+struct AffectedAreaRect;
+struct Ar01AreaPad;
+struct DebuffObjRequest;
+struct Drop;
+struct DropPickUpRequest;
+struct FallingCatcherCatch;
+struct FallingCatcherHit;
+struct FallingCatcherPoint;
+struct FieldData;
+struct InstanceReactorChanged;
+struct NpcReloadCount;
+struct ReactorHitRequest;
+enum class FollowCharacterFailure : int32_t;
+enum class MobApplyControlResult : uint8_t;
 namespace star_planet {
 class ScreenBoard;
 }  // namespace star_planet
@@ -291,13 +355,11 @@ class Field {
   Field(Field&&) = delete;
   Field& operator=(Field&&) = delete;
 
-  [[nodiscard]] int32_t field_id() const { return field_template_->field_id(); }
+  [[nodiscard]] int32_t field_id() const { return field_id_; }
   [[nodiscard]] uint8_t channel_id() const { return channel_->channel_id; }
   [[nodiscard]] FieldInstance* instance() const { return instance_; }
   [[nodiscard]] FieldKey key() const {
-    return {
-        .field_id = field_id(),
-        .instance = instance_ != nullptr ? instance_->id() : kSharedInstance};
+    return {.field_id = field_id_, .instance = instance_id_};
   }
   [[nodiscard]] const wz::FieldTemplate& field_template() const {
     return *field_template_;
@@ -335,21 +397,15 @@ class Field {
 
   [[nodiscard]] bool empty() const { return user_pool_.empty(); }
   // A field with a Hired Merchant stays loaded and runs its time
-  [[nodiscard]] bool has_entrusted_shops() const {
-    return mini_room_pool_.has_entrusted_shops();
-  }
+  [[nodiscard]] bool has_entrusted_shops() const;
   // An empty field with a door still runs its door's time, and stays loaded
-  [[nodiscard]] bool has_town_portals() const {
-    return !town_portal_pool_.empty();
-  }
+  [[nodiscard]] bool has_town_portals() const;
   void UpdateTownPortals(FieldClock::time_point now);
   // A live elite boss or a bonus stage keeps an empty field loaded
   [[nodiscard]] bool has_elite_activity() const;
   // The boss deadline and the bonus stage end, for an empty field
   void UpdateEliteWhileEmpty(FieldClock::time_point now);
-  [[nodiscard]] const mob::FieldEliteState& elite_state() const {
-    return elite_state_;
-  }
+  [[nodiscard]] const mob::FieldEliteState& elite_state() const;
   // !elite: an elite of the template at the floor under (x, y), next tick
   [[nodiscard]] bool QueueElite(int32_t template_id, int32_t x, int32_t y,
                                 std::optional<int32_t> grade,
@@ -357,7 +413,7 @@ class Field {
   // !elite: the boss as the next elite kill of the template would queue it
   [[nodiscard]] bool QueueEliteBoss(int32_t base_template_id, int32_t x,
                                     int32_t y);
-  void SetEliteKills(int32_t kills) { elite_state_.set_kills(kills); }
+  void SetEliteKills(int32_t kills);
   // !elite bonus: stage 3 now, whatever the stage was
   void StartEliteBonusStage(FieldClock::time_point now);
   // Stage 0: the boss and the falling items leave
@@ -480,11 +536,16 @@ class Field {
   // max_hp 0 keeps the template's. The traits go out with its enter packets
   [[nodiscard]] std::optional<ObjectId> SpawnMobWithMaxHp(
       int32_t template_id, int32_t x, int32_t y, mob::MobAppearType appear,
-      int64_t max_hp, const mob::MobSpawnTraits& traits = {});
+      int64_t max_hp);
+  [[nodiscard]] std::optional<ObjectId> SpawnMobWithMaxHp(
+      int32_t template_id, int32_t x, int32_t y, mob::MobAppearType appear,
+      int64_t max_hp, const mob::MobSpawnTraits& traits);
   [[nodiscard]] std::optional<ObjectId> SpawnMobWithAppearOption(
       int32_t template_id, int32_t x, int32_t y, mob::MobAppearType appear,
-      int64_t max_hp, int32_t appear_option,
-      const mob::MobSpawnTraits& traits = {});
+      int64_t max_hp, int32_t appear_option);
+  [[nodiscard]] std::optional<ObjectId> SpawnMobWithAppearOption(
+      int32_t template_id, int32_t x, int32_t y, mob::MobAppearType appear,
+      int64_t max_hp, int32_t appear_option, const mob::MobSpawnTraits& traits);
   bool SetMobAttackBlock(ObjectId mob_id, uint32_t attack_mask,
                          FieldClock::time_point now);
   // LP 402 switched these footholds. Moves over an inactive one are refused
@@ -731,23 +792,21 @@ class Field {
                                       const DropPickUpRequest& request,
                                       FieldClock::time_point now);
 
-  [[nodiscard]] const DropPool& drop_pool() const { return drop_pool_; }
+  [[nodiscard]] const DropPool& drop_pool() const;
   [[nodiscard]] const UserPool& user_pool() const { return user_pool_; }
-  [[nodiscard]] const NpcPool& npc_pool() const { return npc_pool_; }
-  [[nodiscard]] NpcPool& npc_pool() { return npc_pool_; }
+  [[nodiscard]] const NpcPool& npc_pool() const;
+  [[nodiscard]] NpcPool& npc_pool();
   // NPC 1540000's Electronic Display, null in a field without it
   [[nodiscard]] star_planet::ScreenBoard* screen_board() {
     return screen_board_.get();
   }
-  [[nodiscard]] MobPool& mob_pool() { return mob_pool_; }
+  [[nodiscard]] MobPool& mob_pool() { return *mob_pool_; }
   void set_reward_modifiers(const reward::FieldRewardModifiers& modifiers) {
     reward_modifiers_ = &modifiers;
   }
-  [[nodiscard]] const MobPool& mob_pool() const { return mob_pool_; }
-  [[nodiscard]] const ReactorPool& reactor_pool() const {
-    return reactor_pool_;
-  }
-  [[nodiscard]] ReactorPool& reactor_pool() { return reactor_pool_; }
+  [[nodiscard]] const MobPool& mob_pool() const { return *mob_pool_; }
+  [[nodiscard]] const ReactorPool& reactor_pool() const;
+  [[nodiscard]] ReactorPool& reactor_pool();
   // A script's reactor, shown to the field, never respawned. 0 when refused
   ObjectId SpawnScriptedReactor(int32_t template_id, int16_t x, int16_t y,
                                 bool flip);
@@ -759,9 +818,7 @@ class Field {
   size_t DebuffObjOn(std::span<const DebuffObjRequest> requests,
                      FieldClock::time_point now);
   void DebuffObjOff();
-  [[nodiscard]] uint32_t NextDebuffObjKey() {
-    return debuff_obj_pool_.NextKey();
-  }
+  [[nodiscard]] uint32_t NextDebuffObjKey();
   void OnDebuffObjCollision(user::User& user, uint32_t key, uint32_t data_type,
                             FieldClock::time_point now);
   uint32_t CreateFallingCatchers(std::string_view effect,
@@ -773,9 +830,7 @@ class Field {
   void OnCatchDebuffCollision(user::User& user, uint32_t key,
                               FieldClock::time_point now);
   void UpdateFallingCatchers(FieldClock::time_point now);
-  [[nodiscard]] const FallingCatcherPool& falling_catcher_pool() const {
-    return falling_catcher_pool_;
-  }
+  [[nodiscard]] const FallingCatcherPool& falling_catcher_pool() const;
   bool OnUserDazzleHit(const user::User& user, int32_t template_id,
                        FieldClock::time_point now);
   // A refused warning is only logged. False: the mob has no MobGeometry
@@ -785,28 +840,14 @@ class Field {
                                             int32_t delay_ms) const;
   // False in an instance whose event set fieldScripts off
   [[nodiscard]] bool runs_field_scripts() const;
-  [[nodiscard]] const ObtacleAtomPool& obtacle_atom_pool() const {
-    return obtacle_atom_pool_;
-  }
-  [[nodiscard]] const DebuffObjPool& debuff_obj_pool() const {
-    return debuff_obj_pool_;
-  }
-  [[nodiscard]] const SummonedPool& summoned_pool() const {
-    return summoned_pool_;
-  }
-  [[nodiscard]] SummonedPool& summoned_pool() { return summoned_pool_; }
-  [[nodiscard]] const FieldAttackObjPool& field_attack_obj_pool() const {
-    return field_attack_obj_pool_;
-  }
-  [[nodiscard]] FieldAttackObjPool& field_attack_obj_pool() {
-    return field_attack_obj_pool_;
-  }
-  [[nodiscard]] const AffectedAreaPool& affected_area_pool() const {
-    return affected_area_pool_;
-  }
-  [[nodiscard]] AffectedAreaPool& affected_area_pool() {
-    return affected_area_pool_;
-  }
+  [[nodiscard]] const ObtacleAtomPool& obtacle_atom_pool() const;
+  [[nodiscard]] const DebuffObjPool& debuff_obj_pool() const;
+  [[nodiscard]] const SummonedPool& summoned_pool() const;
+  [[nodiscard]] SummonedPool& summoned_pool();
+  [[nodiscard]] const FieldAttackObjPool& field_attack_obj_pool() const;
+  [[nodiscard]] FieldAttackObjPool& field_attack_obj_pool();
+  [[nodiscard]] const AffectedAreaPool& affected_area_pool() const;
+  [[nodiscard]] AffectedAreaPool& affected_area_pool();
   // CUserLocal_GetBlossomBarrierDamageReduce: top x of party 42111004 areas
   [[nodiscard]] int32_t GetDamageReduceAreaX(const user::User& user) const;
   // SetTrueDamaged GetAffectAreaByPoint: top 4221006 y over the user, slack
@@ -814,32 +855,18 @@ class Field {
   // GetAr01AreaPAD 0x4BBD80 at the user's server position, party and team
   [[nodiscard]] Ar01AreaPad GetAr01AreaPad(const user::User& user,
                                            FieldClock::time_point now) const;
-  [[nodiscard]] const OpenGatePool& open_gate_pool() const {
-    return open_gate_pool_;
-  }
-  [[nodiscard]] OpenGatePool& open_gate_pool() { return open_gate_pool_; }
-  [[nodiscard]] const TownPortalPool& town_portal_pool() const {
-    return town_portal_pool_;
-  }
-  [[nodiscard]] TownPortalPool& town_portal_pool() { return town_portal_pool_; }
-  [[nodiscard]] const RuneStonePool& rune_stone_pool() const {
-    return rune_stone_pool_;
-  }
-  [[nodiscard]] RuneStonePool& rune_stone_pool() { return rune_stone_pool_; }
-  [[nodiscard]] mini_room::MiniRoomPool& mini_room_pool() {
-    return mini_room_pool_;
-  }
-  [[nodiscard]] const mini_room::MiniRoomPool& mini_room_pool() const {
-    return mini_room_pool_;
-  }
-  [[nodiscard]] DecomposerPool& decomposer_pool() { return decomposer_pool_; }
-  [[nodiscard]] const DecomposerPool& decomposer_pool() const {
-    return decomposer_pool_;
-  }
-  [[nodiscard]] EmployeePool& employee_pool() { return employee_pool_; }
-  [[nodiscard]] const EmployeePool& employee_pool() const {
-    return employee_pool_;
-  }
+  [[nodiscard]] const OpenGatePool& open_gate_pool() const;
+  [[nodiscard]] OpenGatePool& open_gate_pool();
+  [[nodiscard]] const TownPortalPool& town_portal_pool() const;
+  [[nodiscard]] TownPortalPool& town_portal_pool();
+  [[nodiscard]] const RuneStonePool& rune_stone_pool() const;
+  [[nodiscard]] RuneStonePool& rune_stone_pool();
+  [[nodiscard]] mini_room::MiniRoomPool& mini_room_pool();
+  [[nodiscard]] const mini_room::MiniRoomPool& mini_room_pool() const;
+  [[nodiscard]] DecomposerPool& decomposer_pool();
+  [[nodiscard]] const DecomposerPool& decomposer_pool() const;
+  [[nodiscard]] EmployeePool& employee_pool();
+  [[nodiscard]] const EmployeePool& employee_pool() const;
   // The channel's generator, or null when the channel has none
   [[nodiscard]] util::Rng* rng() const { return channel_->rng; }
   // The fieldType 38 game of an instanced copy, null elsewhere
@@ -850,9 +877,7 @@ class Field {
                     FieldClock::time_point now);
   // The CField_FPSMode shooting state, null in other field types
   [[nodiscard]] FpsModeState* fps_mode() const { return fps_mode_.get(); }
-  [[nodiscard]] const TaggedObjectPool& tagged_object_pool() const {
-    return tagged_object_pool_;
-  }
+  [[nodiscard]] const TaggedObjectPool& tagged_object_pool() const;
   // LP 789 type 3 to Map.wz mobTeleport/<point>, a random one when negative
   bool TeleportMobToMapPoint(ObjectId mob_id, int32_t point);
   // MobBehavior::OnSignal on each live mob of the template with a behavior
@@ -1104,9 +1129,9 @@ class Field {
   void DispatchMobBehaviorEvents(FieldClock::time_point now);
   void DrainMobActions(FieldClock::time_point now);
   // The users of a behavior's selector, relative to its mob when it needs one
-  size_t SelectUsers(const mob::Mob* source,
-                     const mob::MobUserSelector& selector,
-                     mob::MobSkillUserIds& out) const;
+  size_t SelectUsers(
+      const mob::Mob* source, const mob::MobUserSelector& selector,
+      std::array<uint32_t, constants::kMaxMobSkillUserTargets>& out) const;
   // Into the instance's warps, else this field's until the manager runs them
   void QueueUserWarp(uint32_t character_id, const TransferTarget& target);
   // Due user drops against the item drop reactors. A match takes the drop
@@ -1141,19 +1166,20 @@ class Field {
   // Map.wz decHP every decInterval, unless the user has the protectItem
   void UpdateFieldDecHp(FieldClock::time_point now);
 
+  struct Pools;
+
   const wz::FieldTemplate* field_template_;
+  int32_t field_id_;
   const FieldChannel* channel_;
   FieldInstance* instance_;
+  InstanceId instance_id_;
   FieldStageState stage_state_;
   UserPool user_pool_;
-  NpcPool npc_pool_;
-  MobPool mob_pool_;
+  std::unique_ptr<Pools> pools_;
+  MobPool* mob_pool_;
   const reward::FieldRewardModifiers* reward_modifiers_ = nullptr;
-  DropPool drop_pool_;
-  ReactorPool reactor_pool_;
   std::unique_ptr<DefenseGame> defense_;
   std::unique_ptr<FpsModeState> fps_mode_;
-  TaggedObjectPool tagged_object_pool_;
   std::optional<FieldClock::time_point> next_field_dec_hp_;
   std::vector<uint32_t> field_dec_hp_targets_;
   std::optional<uint8_t> witchtower_score_;
@@ -1162,32 +1188,14 @@ class Field {
   std::vector<uint64_t> inactive_footholds_;
   size_t inactive_foothold_count_ = 0;
   FieldClock::time_point hazard_refusal_log_after_;
-  SummonedPool summoned_pool_;
-  FieldAttackObjPool field_attack_obj_pool_;
-  AffectedAreaPool affected_area_pool_;
-  ObtacleAtomPool obtacle_atom_pool_;
-  DebuffObjPool debuff_obj_pool_;
-  FallingCatcherPool falling_catcher_pool_;
-  mob::MobZoneDrain mob_zone_drain_;
-  TownPortalPool town_portal_pool_;
-  RuneStonePool rune_stone_pool_;
-  OpenGatePool open_gate_pool_;
-  EmployeePool employee_pool_;
-  DecomposerPool decomposer_pool_;
-  mini_room::MiniRoomPool mini_room_pool_{*this};
-  // The actions this field's mob behaviors queued, never another field's
-  mob::MobActionQueue mob_actions_;
   util::FixedVector<PendingFieldWarp, constants::kMaxPendingFieldWarps>
       pending_warps_;
-  util::FixedVector<PendingReactorScript, kMaxPendingReactorScripts>
-      pending_reactor_scripts_;
   util::FixedVector<PendingMobScript, kMaxPendingMobScripts>
       pending_mob_scripts_;
   util::FixedVector<uint32_t, kMaxPendingPetVacuumUsers> pending_pet_vacuum_;
   FieldClock::time_point empty_since_;
   user::User* mob_status_observer_ = nullptr;
   std::optional<FieldClock::time_point> clock_end_;
-  mob::FieldEliteState elite_state_;
   struct ObjectState {
     std::string name;
     int32_t state = 0;
@@ -1208,7 +1216,6 @@ class Field {
   util::FixedVector<VampDeathBinding, constants::kMaxVampDeathBindings>
       vamp_death_bindings_;
   size_t exchange_sleepers_ = 0;
-  mob::MobTeleportQueue pending_mob_teleports_;
   util::FixedVector<PendingMobScreenDamage, kMaxPendingMobScreenDamages>
       pending_mob_screen_damages_;
   util::FixedVector<PendingMobAreaAttack, constants::kMaxPendingMobAreaAttacks>
@@ -1228,7 +1235,6 @@ class Field {
   PendingMobHpTag pending_mob_hp_tag_;
   ObjectId newest_hp_tag_mob_ = 0;
   mutable std::vector<std::string> warned_missing_portals_;
-  util::FixedVector<FieldEscort, mob::kMaxFieldEscorts> escorts_;
   FieldClock::time_point next_escort_deadline_ = FieldClock::time_point::max();
 };
 

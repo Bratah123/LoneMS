@@ -148,7 +148,7 @@ void EncodeTransfer(OutPacket& packet, const lonems::user::User& user,
 
 }  // namespace
 
-OutPacket SetField(const user::User& user, const uint8_t channel_id,
+OutPacket SetField(const lonems::user::User& user, const uint8_t channel_id,
                    const FieldNotifier& notifier,
                    const game::field::FieldStageState& field,
                    const game::field::TransferTarget& target) {

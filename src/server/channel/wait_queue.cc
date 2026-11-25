@@ -22,6 +22,7 @@
 #include "user/user.h"
 #include "util/log.h"
 #include "world/party/party.h"
+#include "world/party/party_service.h"
 #include "wz/field_info.h"
 #include "wz/waiting_lines_boss_info.h"
 

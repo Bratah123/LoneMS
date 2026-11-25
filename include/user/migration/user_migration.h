@@ -47,7 +47,6 @@ class UserMigration {
       std::chrono::steady_clock::time_point now);
 
  private:
-  User& user_;
   std::chrono::steady_clock::time_point last_transfer_channel_request_;
 };
 

@@ -4,6 +4,7 @@
 #include <span>
 #include <string_view>
 
+#include "game/character/character_data.h"
 #include "game/combat/combat.h"
 #include "game/field/field.h"
 #include "game/job/job.h"

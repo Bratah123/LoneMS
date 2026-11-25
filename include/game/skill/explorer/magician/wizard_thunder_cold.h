@@ -8,9 +8,12 @@
 
 #include "game/combat/combat.h"
 #include "game/constants/skill/skill_constants.h"
-#include "game/field/field.h"
 #include "game/skill/skill_id.h"
 #include "wz/skill_info.h"
+
+namespace lonems::game::field {
+class Field;
+}  // namespace lonems::game::field
 
 namespace lonems::user {
 class User;
@@ -54,7 +57,7 @@ inline constexpr std::chrono::milliseconds kIceAuraSyncInterval{1000};
 // One more stack: Speed n max(v, s x count), extra 0 the count, none on I1
 bool AddIceStack(field::Field& field, uint32_t mob_id, int32_t skill_id,
                  const wz::SkillLevelData& data,
-                 field::FieldClock::time_point now);
+                 std::chrono::steady_clock::time_point now);
 
 // AddIceStack on every live target the attack damaged
 void AddIceStacks(const user::User& user, int32_t skill_id,

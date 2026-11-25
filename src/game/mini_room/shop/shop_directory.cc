@@ -6,6 +6,7 @@
 #include <ranges>
 #include <utility>
 
+#include "game/character/character_data.h"
 #include "game/field/field.h"
 #include "game/field/pool/mini_room_pool.h"
 #include "game/item/item.h"

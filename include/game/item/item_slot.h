@@ -11,6 +11,7 @@
 
 #include "game/android/android_info.h"
 #include "game/constants/companion/pet_constants.h"
+#include "game/item/item_fwd.h"
 #include "net/packet.h"
 
 namespace lonems::game::item {
@@ -320,8 +321,6 @@ struct ItemSlotPet {
   void RawEncode(net::OutPacket& packet) const;
   void RawDecode(net::InPacket& packet);
 };
-
-using ItemSlot = std::variant<ItemSlotEquip, ItemSlotBundle, ItemSlotPet>;
 
 [[nodiscard]] const ItemSlotBase& Base(const ItemSlot& item);
 [[nodiscard]] ItemSlotType Type(const ItemSlot& item);

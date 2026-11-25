@@ -13,6 +13,7 @@
 
 #include "db/cash_shop_repository.h"
 #include "db/connection.h"
+#include "db/linked_skill_repository.h"
 #include "db/pending_money_repository.h"
 #include "db/star_planet_repository.h"
 #include "db/statements.h"

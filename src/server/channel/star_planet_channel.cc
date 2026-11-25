@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <asio/io_context.hpp>
 #include <asio/post.hpp>
 #include <cstddef>
 #include <memory>
@@ -17,6 +18,7 @@
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
+#include "world/channel.h"
 #include "world/star_planet/star_planet_service.h"
 
 namespace lonems::server {
@@ -30,16 +32,10 @@ void ChannelServer::set_star_planet_library(StarPlanetLibrary& library) {
   library.Subscribe(game_context_,
                     [this](std::shared_ptr<const sp::StarPlanetData> data) {
                       star_planet_data_ = std::move(data);
-                      users_.ForEach([this](user::User& user) {
+                      ForEachUser([this](user::User& user) {
                         user.star_planet().SetData(star_planet_data_);
                       });
                     });
-}
-
-void ChannelServer::set_star_planet_service(
-    world::star_planet::StarPlanetService& service) {
-  star_planet_service_ = &service;
-  service.RegisterChannel(channel_.channel_id(), *this);
 }
 
 void ChannelServer::PostStarPlanetBoard(sp::StarPlanetBoardPtr board) {
@@ -57,7 +53,7 @@ void ChannelServer::ApplyStarPlanetBoard(sp::StarPlanetBoardPtr board) {
   }
   const int64_t now = util::NowUnixMillis();
   std::vector<std::pair<user::User*, int32_t>> settled;
-  users_.ForEach([&](user::User& user) {
+  ForEachUser([&](user::User& user) {
     user::UserStarPlanet& star_planet = user.star_planet();
     const int32_t grade_before = star_planet.grade(now);
     star_planet.SetBoard(star_planet_board_);

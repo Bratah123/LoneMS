@@ -9,8 +9,10 @@
 #include <variant>
 
 #include "game/character/avatar_look.h"
+#include "game/character/character_data.h"
 #include "game/constants/star_planet/star_planet_reward_constants.h"
 #include "game/field/field.h"
+#include "game/field/pool/npc_pool.h"
 #include "game/npc/npc.h"
 #include "game/star_planet/star_planet_rewards.h"
 #include "net/packets/field/screen_board_packet.h"

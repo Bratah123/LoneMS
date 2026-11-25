@@ -5,6 +5,7 @@
 #include <span>
 #include <tuple>
 
+#include "game/character/character_data.h"
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
 #include "game/field/field.h"

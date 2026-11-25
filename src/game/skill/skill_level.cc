@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-#include "db/linked_skill_repository.h"
+#include "db/linked_skill_rows.h"
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
 #include "game/character/character_stat.h"

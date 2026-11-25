@@ -19,6 +19,7 @@
 #include "game/job/job.h"
 #include "game/job/job_event.h"
 #include "game/skill/heroes/phantom/steal.h"
+#include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
 #include "game/skill/skill_level.h"
 #include "game/stat/basic_stat.h"

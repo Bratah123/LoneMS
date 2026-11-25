@@ -19,6 +19,7 @@
 #include "server/server_settings.h"
 #include "user/quest/user_quests.h"
 #include "user/user.h"
+#include "user/world_notifier.h"
 #include "util/log.h"
 #include "util/time.h"
 #include "wz/field_info.h"

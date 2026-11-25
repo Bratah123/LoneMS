@@ -19,6 +19,7 @@
 #include "user/social/user_friends.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "world/channel.h"
 #include "world/friends/friend.h"
 #include "world/friends/friend_service.h"
 #include "world/friends/star_friend.h"

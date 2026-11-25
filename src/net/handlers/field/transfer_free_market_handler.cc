@@ -8,6 +8,7 @@
 #include "server/channel/channel_server.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "world/channel.h"
 
 namespace lonems::server {
 

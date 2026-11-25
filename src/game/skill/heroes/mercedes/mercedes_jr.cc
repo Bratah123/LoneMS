@@ -3,6 +3,7 @@
 #include <span>
 #include <tuple>
 
+#include "game/character/character_data.h"
 #include "game/combat/attack_handler.h"
 #include "game/constants/job/mercedes_constants.h"
 #include "game/job/job.h"

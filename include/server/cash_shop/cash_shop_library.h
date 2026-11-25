@@ -24,7 +24,6 @@ struct CashShopLibraryTraits {
 };
 
 extern template class DataLibrary<CashShopLibraryTraits>;
-using CashShopLibrary = DataLibrary<CashShopLibraryTraits>;
 
 }  // namespace lonems::server
 

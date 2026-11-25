@@ -2,6 +2,8 @@
 #include <cstdint>
 #include <utility>
 
+#include "game/character/character_data.h"
+#include "game/evolving/evolving_entry.h"
 #include "game/evolving/evolving_system.h"
 #include "net/packet_handler.h"
 #include "net/packets/wvs_context/evolving_packet.h"

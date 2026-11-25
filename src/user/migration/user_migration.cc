@@ -22,6 +22,6 @@ bool UserMigration::TryTransferChannelRequest(
   return true;
 }
 
-UserMigration::UserMigration(User& user) : user_(user) {}
+UserMigration::UserMigration(User&) {}
 
 }  // namespace lonems::user

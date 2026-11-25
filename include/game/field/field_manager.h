@@ -15,19 +15,23 @@
 #include <vector>
 
 #include "game/field/field.h"
-#include "game/field/field_data.h"
-#include "game/field/field_instance.h"
 #include "game/field/field_state.h"
-#include "game/field/pool/mob_pool.h"
-#include "game/mob/elite_mob/elite_mob.h"
-#include "game/reward/reward.h"
-#include "net/packets/stage/stage_packet.h"
-#include "script/script_engine.h"
-#include "script/script_library.h"
 #include "user/user_fwd.h"
 #include "util/rng.h"
 
+namespace lonems::game::mini_room {
+class ShopDirectory;
+}  // namespace lonems::game::mini_room
+
+namespace lonems::script {
+struct ScriptSnapshot;
+}  // namespace lonems::script
+
 namespace lonems::game::field {
+
+struct FieldInstanceConfig;
+class FieldInstanceOwner;
+enum class FieldInstanceEndReason : uint8_t;
 
 inline constexpr std::chrono::milliseconds kFieldTickInterval{100};
 inline constexpr std::chrono::milliseconds kFieldBroadcastFlushInterval{50};
@@ -52,6 +56,11 @@ class FieldManager {
  public:
   FieldManager(asio::io_context& game_context, uint8_t channel_id,
                std::shared_ptr<const script::ScriptSnapshot> scripts);
+  ~FieldManager();
+  FieldManager(const FieldManager&) = delete;
+  FieldManager& operator=(const FieldManager&) = delete;
+  FieldManager(FieldManager&&) = delete;
+  FieldManager& operator=(FieldManager&&) = delete;
 
   void Start();
   void Stop();
@@ -140,7 +149,7 @@ class FieldManager {
   }
   // LP 317 notices of this channel's live elite bosses
   [[nodiscard]] mob::EliteBossBoard& elite_boss_board() {
-    return elite_boss_board_;
+    return *elite_boss_board_;
   }
   // Shared fields and every instance's copies
   [[nodiscard]] size_t field_count() const;
@@ -161,11 +170,11 @@ class FieldManager {
   [[nodiscard]] InstanceId NextInstanceId();
 
   asio::steady_timer tick_timer_;
-  net::packets::stage::FieldNotifier notifier_;
+  std::unique_ptr<net::packets::stage::FieldNotifier> notifier_;
   std::unique_ptr<script::ScriptEngine> script_engine_;
   util::Rng rng_;
   BroadcastQueue broadcast_queue_;
-  mob::EliteBossBoard elite_boss_board_;
+  std::unique_ptr<mob::EliteBossBoard> elite_boss_board_;
   FieldChannel channel_;
   // The shared fields, sorted by id. An instance owns its own copies
   std::vector<std::unique_ptr<Field>> fields_;

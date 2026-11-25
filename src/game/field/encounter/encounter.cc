@@ -17,8 +17,12 @@
 
 #include "game/field/field.h"
 #include "game/field/field_instance.h"
+#include "game/field/pool/affected_area_pool.h"
+#include "game/field/pool/mob_pool.h"
+#include "game/field/pool/reactor_pool.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
+#include "game/mob/mob_teleport.h"
 #include "game/mob/seperate_soul.h"
 #include "net/packets/field/field_packet.h"
 #include "user/social/user_party.h"

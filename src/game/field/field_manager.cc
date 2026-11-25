@@ -24,11 +24,15 @@
 #include "game/field/field_data.h"
 #include "game/field/field_instance.h"
 #include "game/field/field_state.h"
+#include "game/field/pool/mini_room_pool.h"
 #include "game/field/pool/npc_pool.h"
 #include "game/field/pool/user_pool.h"
 #include "game/mini_room/shop/shop_scanner.h"
+#include "game/mob/elite_mob/elite_mob.h"
+#include "game/reward/reward.h"
 #include "net/client_socket.h"
 #include "net/packets/field/field_packet.h"
+#include "net/packets/stage/stage_packet.h"
 #include "script/script_engine.h"
 #include "script/script_library.h"
 #include "user/social/user_party.h"
@@ -76,19 +80,23 @@ FieldManager::FieldManager(
     asio::io_context& game_context, const uint8_t channel_id,
     std::shared_ptr<const script::ScriptSnapshot> scripts)
     : tick_timer_(game_context),
+      notifier_(std::make_unique<net::packets::stage::FieldNotifier>()),
       script_engine_(std::make_unique<script::ScriptEngine>(
           std::move(scripts), script::ScriptEngineConfig::Default())),
       rng_(std::random_device{}()),
+      elite_boss_board_(std::make_unique<mob::EliteBossBoard>()),
       channel_{.channel_id = channel_id,
-               .notifier = &notifier_,
+               .notifier = notifier_.get(),
                .script_engine = script_engine_.get(),
                .rewards = nullptr,
                .field_data = nullptr,
                .rng = &rng_,
                .broadcast_queue = &broadcast_queue_,
-               .elite_boss_board = &elite_boss_board_,
+               .elite_boss_board = elite_boss_board_.get(),
                .manager = this,
                .world_channel = nullptr} {}
+
+FieldManager::~FieldManager() = default;
 
 NpcReloadCount FieldManager::set_field_data(
     std::shared_ptr<const FieldDataInfo> field_data) {

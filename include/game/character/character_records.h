@@ -923,6 +923,8 @@ struct CharacterDataEx {
   uint8_t voyage_union_starts = 0;
   VoyageSettlement voyage_settlement;
 
+  // A template, so only a file that calls it builds the tuple type
+  template <int = 0>
   auto Columns() {
     return std::tuple_cat(
         std::tie(friend_max, parent_character, pet_active_skill_cool_time1,
@@ -945,6 +947,7 @@ struct CharacterDataEx {
                  anti_macro_last_at, voyage_trade_day, voyage_union_starts),
         voyage_settlement.Columns());
   }
+  template <int = 0>
   [[nodiscard]] auto Columns() const {
     return std::tuple_cat(
         std::tie(friend_max, parent_character, pet_active_skill_cool_time1,

@@ -9,14 +9,10 @@
 #include <span>
 #include <string_view>
 
-#include "game/character/character_data.h"
 #include "game/combat/calc_damage/calc_damage.h"
 #include "game/combat/calc_damage/calc_damage_summon.h"
 #include "game/combat/damage_replay.h"
 #include "game/constants/skill/combat_constants.h"
-#include "game/stat/basic_stat.h"
-#include "game/stat/secondary_stat.h"
-#include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
 
 namespace lonems::game::combat {

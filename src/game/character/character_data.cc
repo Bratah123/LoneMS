@@ -11,7 +11,7 @@
 #include <utility>
 #include <variant>
 
-#include "db/character_repository.h"
+#include "db/character_rows.h"
 #include "game/character/avatar_data.h"
 #include "game/character/avatar_look.h"
 #include "game/character/cosmetic/cosmetic.h"
@@ -98,7 +98,7 @@ db::FixedBytes<db::kExtendSpLength> PackExtendSp(const ExtendSp& extend_sp) {
     Store(blob.buffer, i * kSpSetBytes, extend_sp.sp_sets[i].job_level);
     Store(blob.buffer, (i * kSpSetBytes) + 1, extend_sp.sp_sets[i].sp);
   }
-  blob.size = static_cast<db::BindLength>(extend_sp.count * kSpSetBytes);
+  blob.size = static_cast<util::FixedLength>(extend_sp.count * kSpSetBytes);
   return blob;
 }
 
@@ -107,7 +107,7 @@ db::FixedString<N> ToFixed(const std::string_view text) {
   db::FixedString<N> fixed;
   const size_t length = std::min(text.size(), N);
   std::ranges::copy(text.substr(0, length), fixed.buffer.begin());
-  fixed.size = static_cast<db::BindLength>(length);
+  fixed.size = static_cast<util::FixedLength>(length);
   return fixed;
 }
 

@@ -215,8 +215,9 @@ class Rows {
 
   template <HasColumns Row>
   [[nodiscard]] Result<bool> NextRow(Row& row) {
-    return std::apply([this](auto&... columns) { return Next(columns...); },
-                      row.Columns());
+    return std::apply(
+        [this](auto&... columns) { return this->Next(columns...); },
+        row.Columns());
   }
 
  private:
@@ -262,7 +263,8 @@ class Statement {
   template <typename Tuple>
   [[nodiscard]] Status ExecuteTuple(const Tuple& params) {
     return std::apply(
-        [this](const auto&... values) { return Execute(values...); }, params);
+        [this](const auto&... values) { return this->Execute(values...); },
+        params);
   }
 
   // Array binding: row n is read at each bound address + n * sizeof(Row)

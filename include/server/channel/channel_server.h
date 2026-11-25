@@ -1,8 +1,6 @@
 #ifndef LONEMS_SERVER_CHANNEL_CHANNEL_SERVER_H_
 #define LONEMS_SERVER_CHANNEL_CHANNEL_SERVER_H_
 
-#include <asio/io_context.hpp>
-#include <asio/steady_timer.hpp>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -11,50 +9,92 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <unordered_map>
-#include <utility>
 #include <vector>
 
-#include "db/database.h"
-#include "game/evolving/evolving_entry.h"
-#include "game/field/field_manager.h"
-#include "game/inventory/item_sn_allocator.h"
-#include "net/client_socket.h"
-#include "net/io_context_pool.h"
-#include "net/packet.h"
-#include "script/script_library.h"
-#include "server/cash_shop/cash_shop_library.h"
-#include "server/channel/reward_box.h"
-#include "server/channel/star_planet_matching.h"
-#include "server/channel/star_planet_world_events.h"
-#include "server/channel/wait_queue.h"
-#include "server/chat/chat_server.h"
-#include "server/client_table.h"
-#include "server/field_data_library.h"
-#include "server/gachapon_library.h"
-#include "server/migration/account_sessions.h"
-#include "server/migration/migration.h"
-#include "server/reward_library.h"
-#include "server/script_reloader.h"
-#include "server/server_config.h"
-#include "server/shop_library.h"
-#include "server/star_planet_library.h"
-#include "user/character_save.h"
+#include "game/mini_room/shop/shop_scanner.h"
+#include "game/star_planet/star_planet_fwd.h"
+#include "net/asio_fwd.h"
+#include "server/data_library_fwd.h"
 #include "user/user_fwd.h"
-#include "user/world_notifier.h"
-#include "world/channel.h"
-#include "world/dojang/dojang_ranking.h"
-#include "world/friends/friend.h"
-#include "world/friends/friend_service.h"
-#include "world/guild/guild_service.h"
-#include "world/party/party_service.h"
-#include "world/star_planet/star_planet_service.h"
-#include "world/tower_rank/tower_rank.h"
-#include "world/world.h"
+#include "util/function_ref.h"
+
+namespace lonems::db {
+class Database;
+}  // namespace lonems::db
+
+namespace lonems::game::evolving {
+class EvolvingEntry;
+}  // namespace lonems::game::evolving
+
+namespace lonems::game::field {
+class FieldManager;
+}  // namespace lonems::game::field
+
+namespace lonems::game::gachapon {
+class GachaponInfo;
+}  // namespace lonems::game::gachapon
+
+namespace lonems::game::shop {
+class ShopInfo;
+}  // namespace lonems::game::shop
+
+namespace lonems::net {
+class ClientSocket;
+class IoContextPool;
+class OutPacket;
+}  // namespace lonems::net
+
+namespace lonems::script {
+struct ScriptSnapshot;
+}  // namespace lonems::script
+
+namespace lonems::world {
+class Channel;
+class World;
+}  // namespace lonems::world
+
+namespace lonems::world::dojang {
+class DojangRankingService;
+}  // namespace lonems::world::dojang
+
+namespace lonems::world::friends {
+struct FriendCharacter;
+class FriendService;
+struct StarFriendPresence;
+}  // namespace lonems::world::friends
+
+namespace lonems::world::guild {
+struct GuildCharacter;
+class GuildService;
+}  // namespace lonems::world::guild
+
+namespace lonems::world::party {
+struct PartyCharacter;
+class PartyService;
+}  // namespace lonems::world::party
+
+namespace lonems::world::star_planet {
+struct StarPlanetMemberReport;
+class StarPlanetService;
+}  // namespace lonems::world::star_planet
+
+namespace lonems::world::tower_rank {
+class TowerRankService;
+}  // namespace lonems::world::tower_rank
 
 namespace lonems::server {
 
+class AccountSessions;
+struct ChatCharacter;
+class ChatServer;
+class MigrationRegistry;
+struct MigrationTarget;
+struct MigrationTicket;
+class ScriptReloader;
 struct ScriptTrampoline;
+class StarPlanetMatching;
+class StarPlanetWorldEvents;
+class WaitQueue;
 
 // Where an in-field character of this world is, read on its own channel
 struct UserLocation {
@@ -73,15 +113,7 @@ enum class TransferChannelResult : uint8_t {
   kThrottled,
 };
 
-class ChannelServer : public net::PacketHandler,
-                      public world::party::PartyMailbox,
-                      public world::guild::GuildMailbox,
-                      public world::dojang::DojangRankingMailbox,
-                      public world::friends::FriendMailbox,
-                      public world::tower_rank::TowerRankMailbox,
-                      public world::star_planet::StarPlanetMailbox,
-                      public ChatHome,
-                      public user::WorldNotifier {
+class ChannelServer {
  public:
   using Client = user::User;
 
@@ -91,90 +123,29 @@ class ChannelServer : public net::PacketHandler,
                 db::Database& database,
                 world::party::PartyService& party_service,
                 std::shared_ptr<const script::ScriptSnapshot> scripts);
+  ~ChannelServer();
+  ChannelServer(const ChannelServer&) = delete;
+  ChannelServer& operator=(const ChannelServer&) = delete;
+  ChannelServer(ChannelServer&&) = delete;
+  ChannelServer& operator=(ChannelServer&&) = delete;
 
   void Start();
   void StopNetwork();
   // Saves and releases every user, stops the tick, returns the user count
   size_t Shutdown();
   // Snapshots oldest dirty in-field users up to AutoSaveSweepLimit
-  size_t RunAutoSave(
-      std::chrono::steady_clock::time_point now,
-      std::chrono::steady_clock::duration min_age = kAutoSaveInterval);
-
-  void OnConnect(net::ClientSocket& socket) override;
-  void OnPacket(net::ClientSocket& socket, net::InPacket& packet) override;
-  void OnClose(net::ClientSocket& socket) override;
-  void Post(world::party::PartyDelivery delivery) override;
-  void Post(world::guild::GuildDelivery delivery) override;
-  void Post(world::friends::FriendDelivery delivery) override;
-  void Post(world::friends::FriendFind find) override;
-  void OnLevelOrJobChanged(const user::User& user) override;
-  void OnExpGained(const user::User& user, int64_t exp) override;
-  void OnGuildDisbandRequested(const user::User& user) override;
-  void OnGuildCapacityRequested(
-      const user::User& user,
-      std::shared_ptr<user::CharacterSnapshot> snapshot) override;
-  void OnGuildNameChangeRequested(const user::User& user,
-                                  std::string name) override;
-  void OnGuildRankingRequested(const user::User& user) override;
-  void OnDojangRankingRequested(const user::User& user) override;
-  void OnDojangClear(const user::User& user, uint32_t seconds,
-                     int64_t cleared_at) override;
-  void OnDojangWeekReset() override;
-  bool OnStarPlanetMatchingRequested(user::User& user,
-                                     int32_t game_id) override;
-  StarPlanetWorldEvents* FindStarPlanetWorldEvents() override {
-    return &star_planet_world_events_;
-  }
-  void PostDojangRanking(
-      uint32_t character_id,
-      std::vector<world::dojang::DojangRanker> rows) override;
-  void PostDojangWeekResult(uint32_t character_id, int32_t week,
-                            uint32_t place) override;
-  void PostDojangNotice(std::string text) override;
-  void OnTowerRunReported(const user::User& user, int32_t floor,
-                          uint32_t seconds) override;
-  void OnTowerRankRequested(const user::User& user) override;
-  void OnTowerWorldFirst(const user::User& user,
-                         world::tower_rank::TowerWorldFirst kind) override;
-  void OnTowerRankReset() override;
-  void PostTowerRanking(uint32_t character_id, net::OutPacket top,
-                        net::OutPacket friends) override;
-  void PostTowerWorldFirst(uint32_t character_id,
-                           world::tower_rank::TowerWorldFirst kind) override;
-  void PostTowerRankNotice(std::string text) override;
-  void PostStarPlanetBoard(
-      game::star_planet::StarPlanetBoardPtr board) override;
-  void OnStarPlanetRecordChanged(const user::User& user) override;
-  void OnStarPlanetPresenceChanged(const user::User& user) override;
-  void OnAllianceCreateRequested(
-      const user::User& user, uint32_t partner_id, std::string name,
-      std::shared_ptr<user::CharacterSnapshot> snapshot) override;
-  void OnAllianceCapacityRequested(
-      const user::User& user,
-      std::shared_ptr<user::CharacterSnapshot> snapshot) override;
-  void OnAllianceNameChangeRequested(const user::User& user,
-                                     std::string name) override;
-  void OnAllianceNoticeRequested(const user::User& user,
-                                 std::string notice) override;
-  void OnAllianceDestroyRequested(const user::User& user) override;
-  void OnTownPortalChanged(const user::User& user,
-                           const world::party::TownPortal& portal) override;
-  void OnTownPortalRemoved(const user::User& user,
-                           const game::field::FieldKey& field,
-                           game::field::TownPortalRemoveType remove) override;
-  void CheckChatLine(ChatLineCheck check) override;
-  void OnAntiMacroEnded(const user::User& user, uint32_t requester_id,
-                        game::anti_macro::AntiMacroEnd end) override;
+  size_t RunAutoSave(std::chrono::steady_clock::time_point now);
+  size_t RunAutoSave(std::chrono::steady_clock::time_point now,
+                     std::chrono::steady_clock::duration min_age);
 
   [[nodiscard]] const world::World& world() const { return world_; }
   [[nodiscard]] const world::Channel& channel() const { return channel_; }
-  [[nodiscard]] const std::string& name() const { return tcp_server_.name(); }
+  [[nodiscard]] const std::string& name() const;
   [[nodiscard]] asio::io_context& game_context() { return game_context_; }
   [[nodiscard]] MigrationRegistry& migrations() { return migrations_; }
   [[nodiscard]] AccountSessions& sessions() { return sessions_; }
   [[nodiscard]] game::field::FieldManager& field_manager() {
-    return field_manager_;
+    return *field_manager_;
   }
   [[nodiscard]] std::shared_ptr<ScriptTrampoline>& script_trampoline() {
     return script_trampoline_;
@@ -183,27 +154,16 @@ class ChannelServer : public net::PacketHandler,
   [[nodiscard]] world::party::PartyService& party_service() {
     return party_service_;
   }
-  [[nodiscard]] WaitQueue& wait_queue() { return wait_queue_; }
-  [[nodiscard]] StarPlanetMatching& star_planet_matching() {
-    return star_planet_matching_;
-  }
-  [[nodiscard]] StarPlanetWorldEvents& star_planet_world_events() {
-    return star_planet_world_events_;
-  }
-  [[nodiscard]] const StarPlanetWorldEvents& star_planet_world_events() const {
-    return star_planet_world_events_;
-  }
-  [[nodiscard]] game::evolving::EvolvingEntry& evolving_entry() {
-    return evolving_entry_;
-  }
+  [[nodiscard]] WaitQueue& wait_queue();
+  [[nodiscard]] StarPlanetMatching& star_planet_matching();
+  [[nodiscard]] StarPlanetWorldEvents& star_planet_world_events();
+  [[nodiscard]] const StarPlanetWorldEvents& star_planet_world_events() const;
+  [[nodiscard]] game::evolving::EvolvingEntry& evolving_entry();
   // What the party service knows about a user of this channel
   [[nodiscard]] world::party::PartyCharacter MakePartyCharacter(
       const user::User& user) const;
   [[nodiscard]] user::User* FindUser(uint32_t character_id) const;
-  template <typename Visit>
-  void ForEachUser(const Visit& visit) const {
-    users_.ForEach(visit);
-  }
+  void ForEachUser(util::FunctionRef<void(user::User&)> visit) const;
   // Walks the channel's users, so only for rate limited requests
   [[nodiscard]] user::User* FindUserByName(std::string_view name) const;
   // Asks every channel of the world. done runs once, on this game context
@@ -216,6 +176,7 @@ class ChannelServer : public net::PacketHandler,
   void set_guild_service(world::guild::GuildService& service);
   void set_dojang_service(world::dojang::DojangRankingService& service);
   void set_tower_rank_service(world::tower_rank::TowerRankService& service);
+  void OnTowerRankRequested(const user::User& user);
   // nullptr when the tower board is off for this channel
   [[nodiscard]] world::tower_rank::TowerRankService* tower_rank_service()
       const {
@@ -237,9 +198,7 @@ class ChannelServer : public net::PacketHandler,
   void set_chat_server(ChatServer& chat) { chat_server_ = &chat; }
   [[nodiscard]] ChatCharacter MakeChatCharacter(const user::User& user);
   // Before Start. Every channel server of this world, this one included
-  void set_world_channels(std::vector<ChannelServer*> channels) {
-    world_channels_ = std::move(channels);
-  }
+  void set_world_channels(std::vector<ChannelServer*> channels);
   // On the game thread: every in-field user of this channel
   void BroadcastToChannel(const net::OutPacket& packet) const;
   // Posts the packet to every channel of the world, this one included
@@ -318,13 +277,13 @@ class ChannelServer : public net::PacketHandler,
 
   // Channel change or cash shop. The caller fills target, key and machine id
   [[nodiscard]] bool MigrateUser(user::User& user, MigrationTicket ticket);
-  // CP 86. kMigrated has sent MigrateCommand. No field keeps the user's field
+  // kMigrated has sent MigrateCommand. No field keeps the user's field
   [[nodiscard]] TransferChannelResult TransferChannel(
       user::User& user, uint8_t channel_id,
       std::chrono::steady_clock::time_point now,
       std::optional<int32_t> field_id = std::nullopt,
       std::optional<game::mini_room::ShopLink> shop_link = std::nullopt);
-  // CP 394. kMigrated has sent SetField or MigrateCommand
+  // kMigrated has sent SetField or MigrateCommand
   [[nodiscard]] TransferChannelResult TransferFreeMarket(
       user::User& user, uint8_t channel_id, int32_t field_id,
       std::chrono::steady_clock::time_point now);
@@ -332,33 +291,20 @@ class ChannelServer : public net::PacketHandler,
   [[nodiscard]] TransferChannelResult TransferToHub(
       user::User& user, uint8_t channel_id,
       std::chrono::steady_clock::time_point now);
-  // CP 90. kMigrated has sent MigrateCommand to the cash shop port
+  // kMigrated has sent MigrateCommand to the cash shop port
   [[nodiscard]] TransferChannelResult MigrateToCashShop(
       user::User& user, std::chrono::steady_clock::time_point now);
 
  private:
-  void ScheduleAutoSave(
-      std::chrono::steady_clock::duration delay = kAutoSaveSweepInterval,
-      size_t remaining = 0);
-  size_t AutoSaveNow(std::chrono::steady_clock::time_point now,
-                     std::chrono::steady_clock::duration min_age,
-                     size_t max_count = 0,
-                     std::chrono::milliseconds budget = {});
-  void LeaveGame(user::User& user);
-  void Deliver(const world::party::PartyDelivery& delivery);
-  void Deliver(const world::guild::GuildDelivery& delivery);
-  // The service stored the debt. Pays it once while the same user is here
-  void PayGuildRefund(user::User& user,
-                      const world::guild::GuildDelivery& delivery);
-  // On My Way and the summon answers: the user goes to the mate's spot
-  void MoveToGuildMate(user::User& user, uint32_t mate_id);
-  void FlushGuildCommitment(user::User& user) const;
-  // AccountSessions::CloseEverywhere, on this game context
-  void CloseAccount(uint32_t account_id);
+  struct Impl;
+
+  void PostStarPlanetBoard(game::star_planet::StarPlanetBoardPtr board);
   // Before the SetField: the board, the data and the missed round ends
   void PrepareStarPlanetEntry(user::User& user) const;
   void OnStarPlanetUserEnter(const user::User& user) const;
   void OnStarPlanetUserLeave(const user::User& user) const;
+  void OnStarPlanetRecordChanged(const user::User& user);
+  void OnStarPlanetPresenceChanged(const user::User& user);
   void ApplyStarPlanetBoard(game::star_planet::StarPlanetBoardPtr board);
   [[nodiscard]] static world::star_planet::StarPlanetMemberReport
   MakeStarPlanetReport(const user::User& user);
@@ -371,28 +317,13 @@ class ChannelServer : public net::PacketHandler,
   MigrationRegistry& migrations_;
   db::Database& database_;
   world::party::PartyService& party_service_;
-  game::field::FieldManager field_manager_;
   std::shared_ptr<ScriptTrampoline> script_trampoline_;
-  std::shared_ptr<game::inventory::ItemSnAllocator> item_sn_allocator_;
-  ChannelRewardBoxGiver reward_box_giver_{*this};
-  asio::steady_timer auto_save_timer_;
-  WaitQueue wait_queue_{*this};
-  StarPlanetMatching star_planet_matching_{*this};
-  StarPlanetWorldEvents star_planet_world_events_{*this};
-  game::evolving::EvolvingEntry evolving_entry_{*this};
-  ClientTable<user::User> users_;
-  std::unordered_map<uint32_t, user::User*> users_by_character_;
-  std::vector<user::User*> auto_save_candidates_;
   bool stopped_ = false;
-  std::shared_ptr<const game::shop::ShopInfo> shops_ =
-      std::make_shared<const game::shop::ShopInfo>();
+  std::shared_ptr<const game::shop::ShopInfo> shops_;
   ShopLibrary* shop_library_ = nullptr;
-  std::shared_ptr<const game::gachapon::GachaponInfo> gachapon_ =
-      std::make_shared<const game::gachapon::GachaponInfo>();
+  std::shared_ptr<const game::gachapon::GachaponInfo> gachapon_;
   GachaponLibrary* gachapon_library_ = nullptr;
-  std::shared_ptr<const game::star_planet::StarPlanetData> star_planet_data_ =
-      std::make_shared<const game::star_planet::StarPlanetData>(
-          game::star_planet::DefaultStarPlanetData());
+  std::shared_ptr<const game::star_planet::StarPlanetData> star_planet_data_;
   StarPlanetLibrary* star_planet_library_ = nullptr;
   game::star_planet::StarPlanetBoardPtr star_planet_board_;
   world::star_planet::StarPlanetService* star_planet_service_ = nullptr;
@@ -406,7 +337,8 @@ class ChannelServer : public net::PacketHandler,
   world::friends::FriendService* friend_service_ = nullptr;
   ChatServer* chat_server_ = nullptr;
   std::vector<ChannelServer*> world_channels_;
-  net::TcpServer tcp_server_;
+  std::unique_ptr<Impl> impl_;
+  game::field::FieldManager* field_manager_ = nullptr;
 };
 
 void LogMalformed(const ChannelServer& server, const user::User& user,

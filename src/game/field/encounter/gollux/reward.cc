@@ -9,6 +9,7 @@
 #include "game/field/encounter/encounter.h"
 #include "game/field/field.h"
 #include "game/field/field_instance.h"
+#include "game/field/pool/drop_pool.h"
 #include "game/field/pool/reactor_pool.h"
 #include "game/item/item.h"
 #include "net/client_socket.h"

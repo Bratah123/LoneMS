@@ -13,6 +13,7 @@
 #include "game/character/avatar_data.h"
 #include "game/character/character_data.h"
 #include "game/field/field.h"
+#include "game/field/pool/mini_room_pool.h"
 #include "game/guild/guild_mark.h"
 #include "game/item/item.h"
 #include "game/job/job.h"
@@ -37,6 +38,7 @@
 #include "user/user.h"
 #include "util/numeric.h"
 #include "util/time.h"
+#include "wz/field_info.h"
 #include "wz/item_info.h"
 
 namespace lonems::net::packets::user_pool {

@@ -18,7 +18,6 @@ struct StarPlanetLibraryTraits {
 };
 
 extern template class DataLibrary<StarPlanetLibraryTraits>;
-using StarPlanetLibrary = DataLibrary<StarPlanetLibraryTraits>;
 
 }  // namespace lonems::server
 

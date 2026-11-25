@@ -6,6 +6,7 @@
 #include <tuple>
 #include <utility>
 
+#include "game/character/character_data.h"
 #include "game/combat/active_skill_consume.h"
 #include "game/constants/job/beast_tamer_constants.h"
 #include "game/field/field.h"

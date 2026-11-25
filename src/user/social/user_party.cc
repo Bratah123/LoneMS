@@ -2,6 +2,7 @@
 
 #include "game/combat/add_attack.h"
 #include "game/field/field.h"
+#include "game/field/pool/open_gate_pool.h"
 #include "game/skill/beast_tamer/beast_tamer.h"
 #include "net/client_socket.h"
 #include "net/packets/field/user_pool_packet.h"

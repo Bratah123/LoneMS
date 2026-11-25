@@ -18,6 +18,7 @@
 #include "game/character/cosmetic/cosmetic.h"
 #include "game/constants/script/script_constants.h"
 #include "game/field/field.h"
+#include "game/field/pool/npc_pool.h"
 #include "game/gachapon/gachapon.h"
 #include "game/npc/npc.h"
 #include "net/packet.h"

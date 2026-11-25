@@ -1,60 +1,79 @@
 #ifndef LONEMS_USER_COMBAT_USER_COMBAT_H_
 #define LONEMS_USER_COMBAT_USER_COMBAT_H_
 
-#include <algorithm>
 #include <array>
-#include <cassert>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
-#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <span>
-#include <string>
 #include <string_view>
 #include <utility>
-#include <variant>
-#include <vector>
 
-#include "game/combat/calc_damage/attack_post_step.h"
-#include "game/combat/calc_damage/calc_damage.h"
-#include "game/combat/calc_damage/set_damaged.h"
 #include "game/combat/combat.h"
-#include "game/combat/damage_replay.h"
 #include "game/combat/grenade.h"
-#include "game/combat/summoned_damage_replay.h"
 #include "game/constants/skill/bonus_attack_constants.h"
 #include "game/constants/skill/combat_constants.h"
 #include "game/constants/skill/skill_constants.h"
 #include "game/field/object_slots.h"
-#include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
 #include "game/revive/revive.h"
 #include "game/skill/area_dot_request.h"
-#include "game/skill/skill.h"
 #include "game/skill/skill_event.h"
-#include "game/stat/temporary_stat.h"
-#include "game/summoned/summoned.h"
 #include "user/mob_skill_victim_state.h"
-#include "user/stat/user_stat.h"
 #include "user/user.h"
-#include "wz/skill_info.h"
+
+namespace lonems::game::combat {
+class CalcDamageSkillSource;
+class DamageReplay;
+class MobHitReplay;
+class SummonedDamageReplay;
+struct AttackCount;
+struct AttackDraws;
+struct AttackReplayInput;
+struct FreshMobStatus;
+struct HitReplay;
+struct MobHitInput;
+struct MobHitLoss;
+struct ReplaySession;
+struct SummonedReplayInput;
+struct TemporaryReplayState;
+}  // namespace lonems::game::combat
 
 namespace lonems::game::field {
 class Field;
-class MovePath;
-struct SummonedDecoyHit;
 struct B2BodyRequest;
 }  // namespace lonems::game::field
 
+namespace lonems::game::mob {
+class Mob;
+}  // namespace lonems::game::mob
+
+namespace lonems::game::skill {
+struct FinalAttackRequest;
+}  // namespace lonems::game::skill
+
+namespace lonems::game::stat {
+class TemporaryStats;
+struct PassiveSkillData;
+struct TemporaryStatChanges;
+}  // namespace lonems::game::stat
+
+namespace lonems::game::summoned {
+class Summoned;
+struct SummonedAttackRequest;
+}  // namespace lonems::game::summoned
+
 namespace lonems::wz {
-class QuestTemplate;
-struct QuestNpcSpeech;
+class SkillEntry;
+class SkillLevelData;
 }  // namespace lonems::wz
 
 namespace lonems::user {
+
+enum class DeathHpSend : uint8_t;
 
 // Where an attack gate says the skill's hit test is centred
 struct AttackOrigin {
@@ -88,7 +107,7 @@ class UserCombat {
   UserCombat& operator=(const UserCombat&) = delete;
   UserCombat(UserCombat&&) = delete;
   UserCombat& operator=(UserCombat&&) = delete;
-  ~UserCombat() = default;
+  ~UserCombat();
   // A paid shot whose ReserveToMakePhysicalShape body has not come yet
   struct ShotBodyPermit {
     int32_t skill_id = 0;
@@ -139,28 +158,16 @@ class UserCombat {
     return damage_seeds_;
   }
   // CalcDamage +0, seeded with damage_seeds() as the client seeds it
-  [[nodiscard]] const game::combat::DamageReplay& damage_replay() const {
-    return damage_replay_;
-  }
-  [[nodiscard]] game::combat::DamageReplay& mutable_damage_replay() {
-    return damage_replay_;
-  }
+  [[nodiscard]] const game::combat::DamageReplay& damage_replay() const;
+  [[nodiscard]] game::combat::DamageReplay& mutable_damage_replay();
   // CalcDamage +0x40 and +0x104, which CP 111 draws
-  [[nodiscard]] const game::combat::MobHitReplay& mob_hit_replay() const {
-    return mob_hit_replay_;
-  }
-  [[nodiscard]] game::combat::MobHitReplay& mutable_mob_hit_replay() {
-    return mob_hit_replay_;
-  }
+  [[nodiscard]] const game::combat::MobHitReplay& mob_hit_replay() const;
+  [[nodiscard]] game::combat::MobHitReplay& mutable_mob_hit_replay();
   // CalcDamage +0xA0, which CP 503 summon attacks draw
   [[nodiscard]] const game::combat::SummonedDamageReplay&
-  summoned_damage_replay() const {
-    return summoned_damage_replay_;
-  }
+  summoned_damage_replay() const;
   [[nodiscard]] game::combat::SummonedDamageReplay&
-  mutable_summoned_damage_replay() {
-    return summoned_damage_replay_;
-  }
+  mutable_summoned_damage_replay();
   // Every P/MDamageForSvM input of one CP 503. skills must outlive it
   [[nodiscard]] game::combat::SummonedReplayInput MakeSummonedReplayInput(
       const game::summoned::Summoned& summoned,
@@ -176,9 +183,7 @@ class UserCombat {
                             std::chrono::steady_clock::time_point now);
   void ClearFreshMobStatuses() { fresh_mob_status_count_ = 0; }
   [[nodiscard]] std::span<const game::combat::FreshMobStatus>
-  fresh_mob_statuses() const {
-    return std::span(fresh_mob_statuses_).first(fresh_mob_status_count_);
-  }
+  fresh_mob_statuses() const;
   // The lines and targets the client's sender gives this attack
   [[nodiscard]] game::combat::AttackCount GetAttackCount(
       const game::combat::AttackRequest& request, const wz::SkillEntry* skill,
@@ -429,9 +434,6 @@ class UserCombat {
   int64_t remote_relay_budget_ = 0;
   std::chrono::steady_clock::time_point remote_relay_refilled_;
   game::skill::HeldAreaDotRequests held_area_dots_;
-  std::array<game::combat::FreshMobStatus,
-             game::constants::kMaxFreshMobStatuses>
-      fresh_mob_statuses_;
   size_t fresh_mob_status_count_ = 0;
   game::skill::ClientCalcDamageValues client_calc_damage_values_;
   GuidedBulletStep guided_bullet_step_;
@@ -444,9 +446,9 @@ class UserCombat {
                  game::constants::kMaxTemporaryReplayVariants + 1>;
   mutable std::unique_ptr<TemporaryReplayStates> temporary_replay_states_;
   DamageSeeds damage_seeds_{};
-  game::combat::DamageReplay damage_replay_;
-  game::combat::MobHitReplay mob_hit_replay_;
-  game::combat::SummonedDamageReplay summoned_damage_replay_;
+  // The replays and fresh mob statuses, whose types this header only names
+  struct ReplayState;
+  std::unique_ptr<ReplayState> replay_state_;
   game::combat::ReplayLogLimit damage_notice_;
   std::array<game::combat::ReplayLogLimit, game::combat::kCombatNoticeKinds>
       combat_notices_{};

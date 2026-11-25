@@ -4,6 +4,8 @@
 #include <utility>
 
 #include "game/field/field.h"
+#include "game/field/field_instance.h"
+#include "game/field/field_manager.h"
 #include "game/field/field_state.h"
 #include "game/field/party_quest/party_quest.h"
 #include "game/revive/revive.h"

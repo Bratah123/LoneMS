@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "game/field/field.h"
+#include "game/field/pool/mini_room_pool.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/item.h"
 #include "game/mini_room/shop/shop_directory.h"
@@ -18,6 +19,8 @@
 #include "user/inventory/user_inventory.h"
 #include "user/social/user_mini_room.h"
 #include "util/time.h"
+#include "world/channel.h"
+#include "world/world.h"
 #include "wz/item_info.h"
 
 namespace lonems::server {

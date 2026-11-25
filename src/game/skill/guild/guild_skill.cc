@@ -24,6 +24,7 @@
 #include "user/user.h"
 #include "util/numeric.h"
 #include "util/time.h"
+#include "wz/field_info.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {

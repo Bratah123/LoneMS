@@ -17,6 +17,7 @@
 #include "game/constants/star_planet/star_planet_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_instance.h"
+#include "game/field/pool/mob_pool.h"
 #include "game/field/star_planet/star_planet_run.h"
 #include "game/mob/mob.h"
 #include "net/client_socket.h"

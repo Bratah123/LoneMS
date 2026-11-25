@@ -10,6 +10,7 @@
 #include "game/character/character_stat.h"
 #include "game/combat/calc_damage/calc_damage.h"
 #include "game/field/field.h"
+#include "game/field/pool/mob_pool.h"
 #include "game/item/body_part.h"
 #include "game/job/job.h"
 #include "game/mob/mob.h"

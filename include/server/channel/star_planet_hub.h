@@ -5,9 +5,12 @@
 #include <optional>
 #include <span>
 
-#include "game/field/field.h"
 #include "user/user_fwd.h"
 #include "world/channel.h"
+
+namespace lonems::game::field {
+class Field;
+}  // namespace lonems::game::field
 
 namespace lonems::server {
 

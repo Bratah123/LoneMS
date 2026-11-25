@@ -10,7 +10,7 @@
 #include <variant>
 #include <vector>
 
-#include "db/character_repository.h"
+#include "db/character_rows.h"
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
 #include "game/character/timed_record.h"

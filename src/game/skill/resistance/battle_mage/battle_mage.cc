@@ -15,6 +15,7 @@
 #include "game/constants/job/battle_mage_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/affected_area_pool.h"
+#include "game/field/pool/mob_pool.h"
 #include "game/job/job.h"
 #include "game/job/job_event.h"
 #include "game/mob/mob.h"

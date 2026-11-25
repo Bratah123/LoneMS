@@ -58,6 +58,14 @@ namespace lonems::user {
 User::User(std::shared_ptr<net::ClientSocket> socket, const uint64_t session,
            account::Account account,
            std::unique_ptr<game::character::CharacterData> character_data,
+           KeyMappedData key_mapped, const UserState state)
+    : User(std::move(socket), session, std::move(account),
+           std::move(character_data), std::move(key_mapped),
+           game::stat::TemporaryStats{}, state) {}
+
+User::User(std::shared_ptr<net::ClientSocket> socket, const uint64_t session,
+           account::Account account,
+           std::unique_ptr<game::character::CharacterData> character_data,
            KeyMappedData key_mapped, game::stat::TemporaryStats temporary_stats,
            const UserState state)
     : socket_(std::move(socket)),

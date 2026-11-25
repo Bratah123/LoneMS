@@ -10,6 +10,7 @@
 
 #include "game/constants/profession/profession_constants.h"
 #include "game/field/field_state.h"
+#include "game/field/pool/mob_pool.h"
 #include "game/field/pool/reactor_pool.h"
 #include "game/field/pool/user_pool.h"
 #include "game/profession/gather.h"

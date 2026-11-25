@@ -9,7 +9,7 @@
 #include <string_view>
 #include <vector>
 
-#include "db/character_repository.h"
+#include "db/character_rows.h"
 #include "game/constants/item/trunk_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"

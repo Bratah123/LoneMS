@@ -21,6 +21,8 @@
 #include "game/field/field.h"
 #include "game/field/field_config.h"
 #include "game/field/field_instance.h"
+#include "game/field/pool/mob_pool.h"
+#include "game/field/pool/reactor_pool.h"
 #include "game/item/item_use.h"
 #include "game/mob/mob.h"
 #include "game/stat/character_temporary_stat.h"

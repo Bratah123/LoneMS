@@ -31,8 +31,8 @@ namespace {
 
 #define LONEMS_SKILL_FIELD_KEY(name, accessor, key) \
   std::pair<std::string_view, SkillField>{key, SkillField::name},
-constexpr std::array kSkillFieldKeys{
-    LONEMS_SKILL_FIELDS(LONEMS_SKILL_FIELD_KEY)};
+constexpr std::array<std::pair<std::string_view, SkillField>, kSkillFieldCount>
+    kSkillFieldKeys{{LONEMS_SKILL_FIELDS(LONEMS_SKILL_FIELD_KEY)}};
 #undef LONEMS_SKILL_FIELD_KEY
 
 static_assert(kSkillFieldKeys.size() == kSkillFieldCount);

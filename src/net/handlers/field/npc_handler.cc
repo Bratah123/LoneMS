@@ -2,6 +2,7 @@
 
 #include "game/field/field.h"
 #include "game/field/move_path.h"
+#include "game/field/pool/npc_pool.h"
 #include "game/npc/npc.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"

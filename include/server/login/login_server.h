@@ -12,6 +12,7 @@
 #include "net/client_socket.h"
 #include "net/io_context_pool.h"
 #include "net/packet.h"
+#include "net/tcp_server.h"
 #include "server/client_table.h"
 #include "server/login/login_client.h"
 #include "server/migration/account_sessions.h"

@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "game/combat/combat.h"
+#include "game/combat/damage_replay.h"
 #include "game/combat/grenade.h"
 #include "game/companion/companion.h"
 #include "game/constants/companion/companion_constants.h"
@@ -17,6 +18,7 @@
 #include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
 #include "game/skill/zero/zero_book.h"
+#include "game/stat/basic_stat.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "net/packets/user/user_remote_packet.h"

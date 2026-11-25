@@ -11,6 +11,7 @@
 #include <string_view>
 
 #include "game/combat/active_skill_consume.h"
+#include "game/combat/calc_damage/calc_damage_pvm.h"
 #include "game/combat/calc_damage/calc_damage_summon.h"
 #include "game/combat/calc_damage/damage_branch.h"
 #include "game/constants/instance/commerce_constants.h"
@@ -1282,19 +1283,6 @@ int32_t TemporaryValue(const CalcDamageUser& user,
                        const CharacterTemporaryStat stat) {
   return user.temporary_stats != nullptr ? user.temporary_stats->GetValue(stat)
                                          : 0;
-}
-
-int32_t TemporaryReason(const CalcDamageUser& user,
-                        const CharacterTemporaryStat stat) {
-  return user.temporary_stats != nullptr ? user.temporary_stats->GetReason(stat)
-                                         : 0;
-}
-
-int32_t TemporaryExtra(const CalcDamageUser& user,
-                       const CharacterTemporaryStat stat, const size_t index) {
-  return user.temporary_stats != nullptr
-             ? user.temporary_stats->GetExtra(stat, index)
-             : 0;
 }
 
 class IgnoreDefenseList {

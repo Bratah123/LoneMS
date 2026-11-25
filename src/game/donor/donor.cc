@@ -12,6 +12,7 @@
 
 #include "game/character/timed_record.h"
 #include "game/field/field.h"
+#include "game/field/pool/summoned_pool.h"
 #include "game/inventory/bag.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/body_part.h"

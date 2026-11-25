@@ -18,7 +18,6 @@ struct ShopLibraryTraits {
 };
 
 extern template class DataLibrary<ShopLibraryTraits>;
-using ShopLibrary = DataLibrary<ShopLibraryTraits>;
 
 }  // namespace lonems::server
 

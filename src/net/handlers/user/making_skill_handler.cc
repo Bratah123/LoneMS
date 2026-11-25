@@ -1,3 +1,4 @@
+#include <chrono>
 #include <cstdint>
 #include <limits>
 #include <string_view>
@@ -57,7 +58,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMakingSkillRequest) {
     request = {.recipe_id = request.recipe_id};
   }
   client.profession().OnMakingSkillRequest(request,
-                                           game::field::FieldClock::now());
+                                           std::chrono::steady_clock::now());
 }
 
 // CUserLocal::BroadcastEffectToSplit 0x14B21E0
@@ -68,8 +69,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kBroadcastEffectToSplit) {
   if (packet.failed()) {
     return;
   }
-  client.profession().OnBroadcastEffectToSplit(uol, period, option,
-                                               game::field::FieldClock::now());
+  client.profession().OnBroadcastEffectToSplit(
+      uol, period, option, std::chrono::steady_clock::now());
 }
 
 // CUserLocal::BroadcastOneTimeActionToSplit 0x149BEB0
@@ -81,7 +82,7 @@ LONEMS_PACKET_HANDLER(ChannelServer,
     return;
   }
   client.profession().OnBroadcastOneTimeActionToSplit(
-      action, period, game::field::FieldClock::now());
+      action, period, std::chrono::steady_clock::now());
 }
 
 // CWvsContext::SendRecipeOpenItemRequest 0x16AE900, exclusive: LP 49 unlocks
@@ -93,7 +94,7 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   const bool failed = packet.failed();
   client.profession().OnRecipeOpenItemUseRequest(
       failed ? int16_t{0} : position, failed ? 0 : item_id,
-      game::field::FieldClock::now());
+      std::chrono::steady_clock::now());
 }
 
 // CWvsContext::SendDecomposerRequest 0x167A310
@@ -110,7 +111,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kDecomposerRequest) {
     }
   }
   client.profession().OnDecomposerRequest(item_id, fee,
-                                          game::field::FieldClock::now());
+                                          std::chrono::steady_clock::now());
 }
 
 }  // namespace lonems::server

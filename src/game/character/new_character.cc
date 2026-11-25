@@ -14,7 +14,7 @@
 #include <string_view>
 #include <utility>
 
-#include "db/character_repository.h"
+#include "db/character_rows.h"
 #include "game/character/character_data.h"
 #include "game/character/cosmetic/cosmetic.h"
 #include "game/character/level.h"

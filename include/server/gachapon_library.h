@@ -18,7 +18,6 @@ struct GachaponLibraryTraits {
 };
 
 extern template class DataLibrary<GachaponLibraryTraits>;
-using GachaponLibrary = DataLibrary<GachaponLibraryTraits>;
 
 }  // namespace lonems::server
 

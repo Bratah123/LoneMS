@@ -29,10 +29,8 @@ struct RewardBoxRow {
   int64_t date_end = 0;
   FixedString<kRewardBoxDescriptionLength> description;
 
-  auto Columns() {
-    return std::tie(sn, character_id, type, item_id, item_count, maple_point,
-                    meso, exp, date_start, date_end, description);
-  }
+  LONEMS_COLUMNS(sn, character_id, type, item_id, item_count, maple_point, meso,
+                 exp, date_start, date_end, description)
 };
 
 // What an earlier try wrote before its COMMIT ack was lost, kept across retries

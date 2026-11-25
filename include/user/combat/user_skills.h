@@ -1,46 +1,47 @@
 #ifndef LONEMS_USER_COMBAT_USER_SKILLS_H_
 #define LONEMS_USER_COMBAT_USER_SKILLS_H_
 
-#include <algorithm>
-#include <array>
-#include <cassert>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
-#include <initializer_list>
-#include <memory>
 #include <optional>
 #include <span>
-#include <string>
 #include <string_view>
-#include <utility>
-#include <variant>
 #include <vector>
 
-#include "game/character/character_records.h"
-#include "game/combat/active_skill_consume.h"
 #include "game/combat/combat.h"
 #include "game/field/field_state.h"
-#include "game/field/pool/open_gate_pool.h"
 #include "game/field/pool/town_portal_pool.h"
 #include "game/skill/skill_event.h"
-#include "game/skill/skill_handler.h"
-#include "game/skill/skill_level.h"
 #include "user/user.h"
 #include "world/party/party.h"
-#include "wz/skill_info.h"
+
+namespace lonems::game::character {
+struct SkillCooltime;
+}  // namespace lonems::game::character
+
+namespace lonems::game::combat {
+struct ActiveSkillConsume;
+}  // namespace lonems::game::combat
 
 namespace lonems::game::field {
 class Field;
 class MovePath;
-struct SummonedDecoyHit;
-struct B2BodyRequest;
+enum class OpenGateSlot : uint8_t;
 }  // namespace lonems::game::field
 
+namespace lonems::game::skill {
+struct RequestSkillLevel;
+struct SkillUseRequest;
+}  // namespace lonems::game::skill
+
+namespace lonems::game::stat {
+struct LearnedSkill;
+}  // namespace lonems::game::stat
+
 namespace lonems::wz {
-class QuestTemplate;
-struct QuestNpcSpeech;
+class SkillEntry;
+class SkillLevelData;
 }  // namespace lonems::wz
 
 namespace lonems::user {

@@ -4,15 +4,20 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
-#include "net/packet.h"
+namespace lonems::net {
+class OutPacket;
+}  // namespace lonems::net
 
 namespace lonems::wz {
 struct Portal;
 }  // namespace lonems::wz
 
 namespace lonems::game::field {
+
+using ObjectId = uint32_t;
 
 // SetField mob stat adjust rate. The client reads it and drops it
 inline constexpr int32_t kDefaultMobStatAdjustRate = 100;
@@ -23,11 +28,23 @@ struct FieldCustom {
   std::string bgm;
   int32_t bg_field_id = 0;
 
-  void Encode(net::OutPacket& packet) const {
-    packet.Encode4(static_cast<uint32_t>(party_bonus_exp_rate));
-    packet.EncodeStr(bgm);
-    packet.Encode4(static_cast<uint32_t>(bg_field_id));
-  }
+  void Encode(net::OutPacket& packet) const;
+};
+
+// What the user's action did to a reactor. The handler runs the script
+struct ReactorHitResult {
+  int32_t template_id = 0;
+  ObjectId object_id = 0;
+  int16_t x = 0;
+  int16_t y = 0;
+  int32_t old_state = 0;
+  // The state it reached
+  int32_t state = 0;
+  // The Map.wz placement name, empty for a scripted reactor
+  std::string_view name;
+  // Reached a state with no event: its script runs, it waits for its respawn
+  bool destroyed = false;
+  bool broken = false;
 };
 
 // What CStage::OnSetField 0xCF6240 reads about the field itself

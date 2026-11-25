@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "db/connection.h"
+#include "util/fixed_string.h"
 
 namespace lonems::db {
 
@@ -17,10 +18,8 @@ struct DojangRankingRow {
   int64_t cleared_at = 0;
   uint32_t final_place = 0;
 
-  auto Columns() {
-    return std::tie(week, character_id, name, best_seconds, cleared_at,
-                    final_place);
-  }
+  LONEMS_COLUMNS(week, character_id, name, best_seconds, cleared_at,
+                 final_place)
 };
 
 struct DojangRankingRows {

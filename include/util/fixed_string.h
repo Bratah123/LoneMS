@@ -64,9 +64,15 @@ template <size_t N>
 
 }  // namespace lonems::util
 
-// Defines Columns() and Columns() const returning std::tie of the members
-#define LONEMS_COLUMNS(...)                        \
-  auto Columns() { return std::tie(__VA_ARGS__); } \
-  [[nodiscard]] auto Columns() const { return std::tie(__VA_ARGS__); }
+// Columns() over the members. Templates, so only callers build the tuple
+#define LONEMS_COLUMNS(...)            \
+  template <int = 0>                   \
+  auto Columns() {                     \
+    return std::tie(__VA_ARGS__);      \
+  }                                    \
+  template <int = 0>                   \
+  [[nodiscard]] auto Columns() const { \
+    return std::tie(__VA_ARGS__);      \
+  }
 
 #endif  // LONEMS_UTIL_FIXED_STRING_H_

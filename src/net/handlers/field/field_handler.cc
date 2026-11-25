@@ -7,6 +7,7 @@
 
 #include "game/field/field.h"
 #include "game/field/field_config.h"
+#include "game/field/field_instance.h"
 #include "net/client_socket.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"

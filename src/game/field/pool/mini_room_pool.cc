@@ -12,8 +12,10 @@
 #include <utility>
 #include <vector>
 
+#include "game/character/character_data.h"
 #include "game/constants/social/mini_room_constants.h"
 #include "game/field/field.h"
+#include "game/field/pool/employee_pool.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_upgrade.h"
 #include "game/mini_room/mini_room.h"

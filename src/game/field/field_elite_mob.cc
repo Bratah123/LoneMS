@@ -17,6 +17,7 @@
 #include "game/field/field.h"
 #include "game/field/field_config.h"
 #include "game/field/field_data.h"
+#include "game/field/field_pools.h"
 #include "game/field/pool/drop_pool.h"
 #include "game/field/pool/mob_pool.h"
 #include "game/item/item.h"
@@ -27,6 +28,7 @@
 #include "net/packet.h"
 #include "net/packets/field/field_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
+#include "script/script_engine.h"
 #include "user/script/user_conversation.h"
 #include "user/user.h"
 #include "util/log.h"
@@ -114,7 +116,7 @@ void Field::InitEliteState() {
                  field_template_->town() == 0 &&
                  field_template_->field_type() == constants::kEliteMobFieldType;
   bool qualifying = false;
-  for (const MobGen& gen : mob_pool_.gens()) {
+  for (const MobGen& gen : pools_->mob_pool.gens()) {
     const wz::MobTemplate* mob =
         gen.life != nullptr ? wz::MobInfo::Get().GetMobTemplate(gen.life->id)
                             : nullptr;
@@ -128,18 +130,18 @@ void Field::InitEliteState() {
     qualifying = qualifying || (mob->level() >= constants::kEliteMobMinLevel &&
                                 mob->exp() > 0);
   }
-  elite_state_.set_enabled(enabled && qualifying);
+  pools_->elite_state.set_enabled(enabled && qualifying);
 }
 
 bool Field::has_elite_activity() const {
-  const mob::EliteStage stage = elite_state_.stage();
+  const mob::EliteStage stage = pools_->elite_state.stage();
   return stage == mob::EliteStage::kSpecialEliteSummon ||
          stage == mob::EliteStage::kBonus;
 }
 
 size_t Field::CountLiveElites() const {
   return static_cast<size_t>(
-      std::ranges::count_if(mob_pool_.mobs(), [](const mob::Mob& mob) {
+      std::ranges::count_if(pools_->mob_pool.mobs(), [](const mob::Mob& mob) {
         return mob.elite_type() == mob::EliteType::kReinforce && !mob.dead() &&
                !mob::IsSeperateSoulDummy(mob);
       }));
@@ -148,7 +150,7 @@ size_t Field::CountLiveElites() const {
 void Field::OnEliteMobDead(const DeadMob& mob,
                            const FieldClock::time_point now) {
   if (const auto* fight =
-          std::get_if<mob::EliteBossFight>(&elite_state_.phase());
+          std::get_if<mob::EliteBossFight>(&pools_->elite_state.phase());
       fight != nullptr && fight->boss_id == mob.object_id) {
     if (channel_->elite_boss_board != nullptr) {
       channel_->elite_boss_board->Remove(field_id(), true);
@@ -164,14 +166,14 @@ void Field::OnEliteMobDead(const DeadMob& mob,
     if (bonus) {
       StartEliteBonusStage(now);
     } else {
-      elite_state_.Reset();
+      pools_->elite_state.Reset();
       BroadcastEliteStage();
     }
     return;
   }
   if (mob.elite_type == mob::EliteType::kReinforce) {
     const mob::EliteKillResult result =
-        elite_state_.OnEliteKilled(mob::PendingEliteBoss{
+        pools_->elite_state.OnEliteKilled(mob::PendingEliteBoss{
             .base_template_id = mob.mob_template->template_id(),
             .spawn = {.x = mob.x, .y = mob.y, .foothold = mob.foothold}});
     switch (result) {
@@ -196,20 +198,21 @@ void Field::OnEliteMobDead(const DeadMob& mob,
   }
   util::Rng* rng = channel_->rng;
   const wz::MobTemplate& dead = *mob.mob_template;
-  if (!elite_state_.enabled() || rng == nullptr ||
+  if (!pools_->elite_state.enabled() || rng == nullptr ||
       mob.elite_type != mob::EliteType::kNone ||
-      mob.gen_index >= mob_pool_.gens().size() || mob::IsBossTemplate(dead) ||
+      mob.gen_index >= pools_->mob_pool.gens().size() ||
+      mob::IsBossTemplate(dead) ||
       dead.level() < constants::kEliteMobMinLevel || dead.exp() <= 0 ||
       rng->NextInt(0, constants::kEliteMobSpawnChanceRange - 1) >=
           constants::kEliteMobSpawnChance ||
-      !elite_state_.CanQueueElite(now, CountLiveElites())) {
+      !pools_->elite_state.CanQueueElite(now, CountLiveElites())) {
     return;
   }
   const std::optional<mob::EliteRoll> roll = mob::RollElite(*rng, std::nullopt);
   if (!roll) {
     return;
   }
-  static_cast<void>(elite_state_.QueueElite(
+  static_cast<void>(pools_->elite_state.QueueElite(
       mob::PendingEliteSpawn{
           .template_id = dead.template_id(),
           .spawn = {.x = mob.x, .y = mob.y, .foothold = mob.foothold},
@@ -219,15 +222,17 @@ void Field::OnEliteMobDead(const DeadMob& mob,
 
 void Field::UpdateElite(const FieldClock::time_point now) {
   SpawnPendingElites();
-  if (const auto* calm = std::get_if<mob::EliteCalm>(&elite_state_.phase())) {
+  if (const auto* calm =
+          std::get_if<mob::EliteCalm>(&pools_->elite_state.phase())) {
     if (calm->pending_boss) {
       SpawnPendingEliteBoss(now);
     }
     return;
   }
   if (const auto* fight =
-          std::get_if<mob::EliteBossFight>(&elite_state_.phase())) {
-    if (mob_pool_.Find(fight->boss_id) == nullptr || now >= fight->deadline) {
+          std::get_if<mob::EliteBossFight>(&pools_->elite_state.phase())) {
+    if (pools_->mob_pool.Find(fight->boss_id) == nullptr ||
+        now >= fight->deadline) {
       util::LogInfo("[Elite] Field {}: the elite boss left.", field_id());
       EndEliteStage(now);
     }
@@ -237,10 +242,11 @@ void Field::UpdateElite(const FieldClock::time_point now) {
 }
 
 void Field::SpawnPendingElites() {
-  for (const mob::PendingEliteSpawn& pending : elite_state_.pending_elites()) {
+  for (const mob::PendingEliteSpawn& pending :
+       pools_->elite_state.pending_elites()) {
     const wz::MobTemplate* base =
-        mob_pool_.ChannelTemplateOf(pending.template_id);
-    if (base == nullptr || mob_pool_.size() >= kMaxSpawnedMobsPerField) {
+        pools_->mob_pool.ChannelTemplateOf(pending.template_id);
+    if (base == nullptr || pools_->mob_pool.size() >= kMaxSpawnedMobsPerField) {
       util::LogInfo("[Elite] Field {}: no room for an elite of mob {}.",
                     field_id(), pending.template_id);
       continue;
@@ -254,19 +260,20 @@ void Field::SpawnPendingElites() {
     elite.SetElite(pending.roll.grade,
                    std::span(ids).first(pending.roll.skill_count),
                    mob::EliteType::kReinforce);
-    const ObjectId id = mob_pool_.SpawnPrepared(
+    const ObjectId id = pools_->mob_pool.SpawnPrepared(
         std::move(elite), mob::MobAppearType::kRegen, user_pool_);
     util::LogInfo(
         "[Elite] Field {}: elite {} of mob {}, grade {}, skills {} {}, HP {}.",
         field_id(), id, pending.template_id, pending.roll.grade, ids[0],
         pending.roll.skill_count > 1 ? ids[1] : 0, mob::TemplateMaxHp(*stat));
   }
-  elite_state_.ClearPendingElites();
+  pools_->elite_state.ClearPendingElites();
 }
 
 void Field::SpawnPendingEliteBoss(const FieldClock::time_point now) {
-  auto& calm = std::get<mob::EliteCalm>(elite_state_.mutable_phase());
-  if (!calm.pending_boss || mob_pool_.size() >= kMaxSpawnedMobsPerField) {
+  auto& calm = std::get<mob::EliteCalm>(pools_->elite_state.mutable_phase());
+  if (!calm.pending_boss ||
+      pools_->mob_pool.size() >= kMaxSpawnedMobsPerField) {
     return;
   }
   const mob::PendingEliteBoss pending = *calm.pending_boss;
@@ -279,7 +286,7 @@ void Field::SpawnPendingEliteBoss(const FieldClock::time_point now) {
   const int32_t boss_id = constants::kEliteBossTemplates[pick];
   const wz::MobTemplate* boss = wz::MobInfo::Get().GetMobTemplate(boss_id);
   const wz::MobTemplate* base =
-      mob_pool_.ChannelTemplateOf(pending.base_template_id);
+      pools_->mob_pool.ChannelTemplateOf(pending.base_template_id);
   if (boss == nullptr || base == nullptr) {
     util::LogWarn("[Elite] Field {}: no boss {} or base mob {}.", field_id(),
                   boss_id, pending.base_template_id);
@@ -291,13 +298,13 @@ void Field::SpawnPendingEliteBoss(const FieldClock::time_point now) {
   mob::Mob mob(*stat, pending.spawn, kNoMobGen);
   mob.SetOwnedTemplate(stat);
   mob.SetElite(constants::kEliteBossGrade, {}, mob::EliteType::kSpecial);
-  const ObjectId id = mob_pool_.SpawnPrepared(
+  const ObjectId id = pools_->mob_pool.SpawnPrepared(
       std::move(mob), mob::MobAppearType::kRegen, user_pool_);
   if (id == 0) {
     return;
   }
   const FieldClock::time_point deadline = now + constants::kEliteBossLifetime;
-  elite_state_.set_phase(
+  pools_->elite_state.set_phase(
       mob::EliteBossFight{.boss_id = id, .deadline = deadline});
   BroadcastEliteStage();
   util::LogInfo("[Elite] Field {}: elite boss {} ({}) spawned, HP {}.",
@@ -311,7 +318,7 @@ void Field::SpawnPendingEliteBoss(const FieldClock::time_point now) {
 
 void Field::UpdateEliteBonusStage(const FieldClock::time_point now) {
   auto* bonus =
-      std::get_if<mob::EliteBonusStage>(&elite_state_.mutable_phase());
+      std::get_if<mob::EliteBonusStage>(&pools_->elite_state.mutable_phase());
   if (bonus == nullptr) {
     return;
   }
@@ -325,8 +332,8 @@ void Field::UpdateEliteBonusStage(const FieldClock::time_point now) {
   }
   bonus->next_wave = now + constants::kSkyDropInterval;
   for (int32_t drop = 0; drop < constants::kSkyDropsPerWave; ++drop) {
-    if (drop_pool_.CountFlowing() >= constants::kMaxBonusStageDrops ||
-        drop_pool_.size() >= constants::kMaxDropsPerField) {
+    if (pools_->drop_pool.CountFlowing() >= constants::kMaxBonusStageDrops ||
+        pools_->drop_pool.size() >= constants::kMaxDropsPerField) {
       return;
     }
     SpawnSkyDrop(now);
@@ -373,7 +380,7 @@ void Field::SpawnSkyDrop(const FieldClock::time_point now) {
   drop.speed = constants::kSkyDropSpeed;
   drop.rand = constants::kSkyDropRand;
   drop.collision_pickup = true;
-  static_cast<void>(drop_pool_.Spawn(std::move(drop), now, user_pool_));
+  static_cast<void>(pools_->drop_pool.Spawn(std::move(drop), now, user_pool_));
 }
 
 const char* Field::CheckFlowingPickUp(const user::User& user, const Drop& drop,
@@ -406,11 +413,11 @@ const char* Field::CheckFlowingPickUp(const user::User& user, const Drop& drop,
 
 void Field::BroadcastEliteStage() const {
   user_pool_.Broadcast(
-      EliteStageOf(elite_state_.stage(), kEliteStateShowPopup));
+      EliteStageOf(pools_->elite_state.stage(), kEliteStateShowPopup));
 }
 
 void Field::SendEliteStage(const user::User& user) const {
-  const mob::EliteStage stage = elite_state_.stage();
+  const mob::EliteStage stage = pools_->elite_state.stage();
   if (stage == mob::EliteStage::kSpecialEliteSummon ||
       stage == mob::EliteStage::kBonus) {
     user.socket().SendPacket(EliteStageOf(stage, kEliteStateSkipPopup));
@@ -429,7 +436,7 @@ bool Field::QueueElite(const int32_t template_id, const int32_t x,
   const std::optional<mob::EliteRoll> roll =
       mob::RollElite(*channel_->rng, grade);
   return roll &&
-         elite_state_.QueueElite(
+         pools_->elite_state.QueueElite(
              mob::PendingEliteSpawn{
                  .template_id = template_id,
                  .spawn = {.x = static_cast<int16_t>(x),
@@ -441,7 +448,8 @@ bool Field::QueueElite(const int32_t template_id, const int32_t x,
 
 bool Field::QueueEliteBoss(const int32_t base_template_id, const int32_t x,
                            const int32_t y) {
-  auto* calm = std::get_if<mob::EliteCalm>(&elite_state_.mutable_phase());
+  auto* calm =
+      std::get_if<mob::EliteCalm>(&pools_->elite_state.mutable_phase());
   const std::optional<FootholdPoint> floor =
       GetFootholdUnderneath(*field_template_, x, y);
   if (calm == nullptr || !floor || !std::in_range<int16_t>(x) ||
@@ -458,10 +466,11 @@ bool Field::QueueEliteBoss(const int32_t base_template_id, const int32_t x,
 
 void Field::StartEliteBonusStage(const FieldClock::time_point now) {
   if (const auto* fight =
-          std::get_if<mob::EliteBossFight>(&elite_state_.phase())) {
+          std::get_if<mob::EliteBossFight>(&pools_->elite_state.phase())) {
     const ObjectId boss = fight->boss_id;
-    if (mob_pool_.Find(boss) != nullptr) {
-      mob_pool_.Remove(boss, mob::MobLeaveType::kRemove, now, user_pool_);
+    if (pools_->mob_pool.Find(boss) != nullptr) {
+      pools_->mob_pool.Remove(boss, mob::MobLeaveType::kRemove, now,
+                              user_pool_);
     }
     if (channel_->elite_boss_board != nullptr) {
       channel_->elite_boss_board->Remove(field_id(), true);
@@ -469,7 +478,7 @@ void Field::StartEliteBonusStage(const FieldClock::time_point now) {
   }
   const FieldClock::time_point start =
       now + constants::kEliteBonusStageStartDelay;
-  elite_state_.set_phase(
+  pools_->elite_state.set_phase(
       mob::EliteBonusStage{.start = start,
                            .end = start + constants::kEliteBonusStageDuration,
                            .next_wave = start});
@@ -478,10 +487,11 @@ void Field::StartEliteBonusStage(const FieldClock::time_point now) {
 
 void Field::EndEliteStage(const FieldClock::time_point now) {
   if (const auto* fight =
-          std::get_if<mob::EliteBossFight>(&elite_state_.phase())) {
+          std::get_if<mob::EliteBossFight>(&pools_->elite_state.phase())) {
     const ObjectId boss = fight->boss_id;
-    if (mob_pool_.Find(boss) != nullptr) {
-      mob_pool_.Remove(boss, mob::MobLeaveType::kRemove, now, user_pool_);
+    if (pools_->mob_pool.Find(boss) != nullptr) {
+      pools_->mob_pool.Remove(boss, mob::MobLeaveType::kRemove, now,
+                              user_pool_);
     }
     if (channel_->elite_boss_board != nullptr) {
       // A boss leaving early takes its icon with it, else it expires there
@@ -489,8 +499,8 @@ void Field::EndEliteStage(const FieldClock::time_point now) {
     }
   }
   const bool shown = has_elite_activity();
-  static_cast<void>(drop_pool_.RemoveFlowing(user_pool_));
-  elite_state_.Reset();
+  static_cast<void>(pools_->drop_pool.RemoveFlowing(user_pool_));
+  pools_->elite_state.Reset();
   if (shown) {
     BroadcastEliteStage();
   }

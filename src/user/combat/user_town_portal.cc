@@ -7,6 +7,7 @@
 
 #include "game/constants/skill/skill_constants.h"
 #include "game/field/field.h"
+#include "game/field/pool/open_gate_pool.h"
 #include "game/skill/beast_tamer/beast_tamer.h"
 #include "game/summoned/summoned_handler.h"
 #include "net/client_socket.h"
@@ -16,6 +17,7 @@
 #include "user/companion/user_familiars.h"
 #include "user/social/user_party.h"
 #include "user/user.h"
+#include "user/world_notifier.h"
 #include "util/log.h"
 #include "wz/field_info.h"
 

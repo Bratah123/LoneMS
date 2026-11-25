@@ -14,10 +14,14 @@
 #include "game/character/character_stat.h"
 #include "game/character/level.h"
 #include "game/combat/calc_damage/calc_damage.h"
+#include "game/combat/calc_damage/set_damaged.h"
 #include "game/combat/combat.h"
+#include "game/combat/damage_replay.h"
 #include "game/constants/skill/combat_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_instance.h"
+#include "game/field/pool/field_attack_obj_pool.h"
+#include "game/field/pool/mob_pool.h"
 #include "game/field/the_seed/the_seed.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
@@ -173,7 +177,7 @@ game::combat::HitReplay UserCombat::ReplayMobHit(
                      game::job::IsZeroJob(stat.job),
       .damage_share_count = share.count};
   input.fix_dam_r_previous_share_count = share.previous_count;
-  game::combat::HitReplay replay = mob_hit_replay_.Resolve(input, now);
+  game::combat::HitReplay replay = mutable_mob_hit_replay().Resolve(input, now);
   if (replay.verdict == game::combat::HitReplayVerdict::kMismatched) {
     NotifyDamageMismatch(std::format("hit by mob {}", hit.template_id),
                          hit.damage, replay.missed ? 0 : replay.expected, 0,
@@ -226,7 +230,8 @@ game::combat::HitReplay UserCombat::ReplaySummonedHit(
       input.mob = game::combat::MakeMobHitMob(*mob);
     }
   }
-  game::combat::HitReplay replay = mob_hit_replay_.ReplaySummonedHit(input);
+  game::combat::HitReplay replay =
+      mutable_mob_hit_replay().ReplaySummonedHit(input);
   if (replay.verdict == game::combat::HitReplayVerdict::kMismatched) {
     NotifyDamageMismatch(std::format("summon hit by mob {}", hit.template_id),
                          hit.damage, replay.expected, 0, now);

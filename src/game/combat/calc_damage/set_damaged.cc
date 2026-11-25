@@ -23,6 +23,7 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/real_equip.h"
+#include "game/stat/secondary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "util/numeric.h"
 #include "wz/item_info.h"

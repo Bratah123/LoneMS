@@ -4,9 +4,11 @@
 #include <cstdint>
 #include <optional>
 
-#include "game/combat/calc_damage/attack_post_step.h"
 #include "game/combat/calc_damage/calc_damage.h"
-#include "wz/mob_info.h"
+
+namespace lonems::wz {
+class MobTemplate;
+}  // namespace lonems::wz
 
 namespace lonems::game::combat {
 

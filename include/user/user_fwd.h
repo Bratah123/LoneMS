@@ -35,6 +35,7 @@ class UserProfession;
 class UserAntiMacro;
 class UserRuneStone;
 class UserStarPlanet;
+class WorldNotifier;
 struct CharacterSnapshot;
 struct FieldPosition;
 struct TrunkReply;

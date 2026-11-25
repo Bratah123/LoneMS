@@ -19,6 +19,7 @@
 #include "game/constants/character/level_constants.h"
 #include "game/constants/job/zero_constants.h"
 #include "game/field/field.h"
+#include "game/field/pool/mini_room_pool.h"
 #include "game/field/pool/user_pool.h"
 #include "game/inventory/inventory.h"
 #include "game/job/job.h"

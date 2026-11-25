@@ -6,6 +6,7 @@
 #include <optional>
 #include <tuple>
 
+#include "game/character/character_data.h"
 #include "game/job/job.h"
 #include "game/job/job_event.h"
 #include "game/skill/explorer/explorer.h"

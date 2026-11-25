@@ -4,10 +4,13 @@
 #include <cstdint>
 
 #include "game/combat/combat.h"
-#include "game/field/field.h"
 #include "game/skill/skill_id.h"
 #include "net/packets/user/user_packet.h"
 #include "wz/skill_info.h"
+
+namespace lonems::game::field {
+class Field;
+}  // namespace lonems::game::field
 
 namespace lonems::user {
 class User;

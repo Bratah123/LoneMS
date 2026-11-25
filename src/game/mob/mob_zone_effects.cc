@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cstdint>
 
+#include "game/character/character_data.h"
 #include "game/field/field.h"
 #include "game/field/pool/mob_pool.h"
 #include "game/field/pool/user_pool.h"

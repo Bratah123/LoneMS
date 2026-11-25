@@ -51,6 +51,8 @@
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
+#include "world/channel.h"
+#include "world/world.h"
 #include "wz/item_info.h"
 
 namespace lonems::server {

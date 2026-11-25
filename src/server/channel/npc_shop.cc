@@ -9,6 +9,7 @@
 
 #include "game/field/field.h"
 #include "game/field/field_manager.h"
+#include "game/field/pool/npc_pool.h"
 #include "game/npc/npc.h"
 #include "game/shop/shop.h"
 #include "script/script_engine.h"

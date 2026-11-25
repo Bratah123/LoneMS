@@ -7,9 +7,11 @@
 #include <iterator>
 #include <string_view>
 
+#include "game/character/character_data.h"
 #include "game/field/field.h"
 #include "net/packets/user/user_packet.h"
 #include "user/user.h"
+#include "wz/field_info.h"
 
 namespace lonems::game::chat {
 

@@ -9,8 +9,8 @@
 #include <utility>
 #include <vector>
 
-#include "db/account_repository.h"
-#include "db/star_planet_repository.h"
+#include "db/account_rows.h"
+#include "db/star_planet_rows.h"
 
 namespace lonems::account {
 

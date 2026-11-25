@@ -25,6 +25,8 @@
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
 #include "game/field/instance_lives.h"
+#include "game/field/pool/debuff_obj_pool.h"
+#include "game/field/pool/mob_pool.h"
 #include "game/field/pool/npc_pool.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"

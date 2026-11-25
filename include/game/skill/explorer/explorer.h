@@ -6,10 +6,13 @@
 #include <span>
 
 #include "game/combat/combat.h"
-#include "game/field/field.h"
 #include "game/mob/mob.h"
 #include "game/stat/temporary_stat.h"
 #include "wz/skill_info.h"
+
+namespace lonems::game::field {
+class Field;
+}  // namespace lonems::game::field
 
 namespace lonems::user {
 class User;
@@ -51,16 +54,21 @@ void StunHitMobs(const user::User& user, const combat::AttackResult& result,
 
 enum class HitDamage : uint8_t { kAny, kDamaged };
 
+[[nodiscard]] const mob::Mob* FindLiveHitMob(const field::Field& field,
+                                             uint32_t mob_id);
+
 // Each target not killed whose mob is still alive. Rolls stay in visit
 template <typename Visit>
 void ForEachLiveHitMob(const field::Field& field,
                        const combat::AttackResult& result,
                        const HitDamage damage, const Visit& visit) {
   for (const combat::AttackTargetResult& target : result.target_list()) {
-    const mob::Mob* mob = field.mob_pool().Find(target.mob_id);
     if (target.killed ||
-        (damage == HitDamage::kDamaged && target.damage <= 0) ||
-        mob == nullptr || mob->dead()) {
+        (damage == HitDamage::kDamaged && target.damage <= 0)) {
+      continue;
+    }
+    const mob::Mob* mob = FindLiveHitMob(field, target.mob_id);
+    if (mob == nullptr) {
       continue;
     }
     visit(target, *mob);
