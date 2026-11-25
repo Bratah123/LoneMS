@@ -8,7 +8,7 @@
 
 namespace lonems::game::mob {
 
-// MobStat::MobStatNumbers in MobStat::DecodeTemporary 0xD29020 bit order
+// MobStat::DecodeTemporary 0xD29020 and CMob::ProcessStatReset 0xAEDCD0
 enum class MobStatFlag : uint8_t {
   kPAD = 0,
   kPDR = 1,
@@ -83,9 +83,10 @@ enum class MobStatFlag : uint8_t {
   kEmber = 70,
   kTrueSight = 71,
   kLaser = 72,
+  kStatResetSkill = 73,
 };
 
-inline constexpr size_t kMobStatFlagCount = 73;
+inline constexpr size_t kMobStatFlagCount = 74;
 
 // MobStat::DecodeTemporary 0xD29020 takes a CFlag<96>
 inline constexpr size_t kMobStatFlagBits = 96;

@@ -196,9 +196,10 @@ inline constexpr size_t kMaxBurnedInfos = 16;
 
 // MobStat::IsMovementAffectingStat 0xD05860: LP 768 / 769 carry a move byte
 inline constexpr std::array kMovementAffectingMobStats{
-    MobStatFlag::kSpeed,           MobStatFlag::kStun,    MobStatFlag::kFreeze,
-    MobStatFlag::kRiseByToss,      MobStatFlag::kLifting, MobStatFlag::kSmite,
-    MobStatFlag::kTempMoveAbility,
+    MobStatFlag::kSpeed,           MobStatFlag::kStun,
+    MobStatFlag::kFreeze,          MobStatFlag::kRiseByToss,
+    MobStatFlag::kLifting,         MobStatFlag::kSmite,
+    MobStatFlag::kTempMoveAbility, MobStatFlag::kStatResetSkill,
 };
 
 [[nodiscard]] bool HasMovementAffectingMobStat(const MobStatFlags& flags);

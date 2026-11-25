@@ -599,6 +599,7 @@ void Mob::EncodeTemporary(net::OutPacket& packet, const MobStatFlags& flags,
 
 bool IsSupportedMobTemporaryStat(const MobStatFlag stat) {
   return static_cast<size_t>(std::to_underlying(stat)) < kMobStatFlagCount &&
+         stat != MobStatFlag::kStatResetSkill &&
          !std::ranges::contains(layout::kUnsupported, stat);
 }
 
@@ -634,7 +635,7 @@ MobStatFlags Mob::SetTemporaryStat(
       continue;
     }
     if (!IsSupportedMobTemporaryStat(entry.stat)) {
-      util::LogWarn("[Mob] the server does not write stat {}'s trailer",
+      util::LogWarn("[Mob] cannot store temporary stat {}",
                     static_cast<int>(std::to_underlying(entry.stat)));
       continue;
     }
