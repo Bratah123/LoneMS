@@ -141,6 +141,12 @@ class MiniRoomPool {
   void OnEntrustedVisitList(user::User& user);
   void OnEntrustedBlackList(user::User& user);
 
+  // Seat = index. Skips CanUseRoom, which refuses Star Planet fields
+  [[nodiscard]] std::optional<field::ObjectId> OpenBoardGame(
+      MiniRoomType type, std::span<user::User* const> users,
+      MiniRoomDetail detail);
+  // Takes every seat out of a board game with no packet, then removes it
+  void CloseBoardGame(field::ObjectId sn);
   // Field::RemoveUser: a trade cancels, a shop closes, a merchant stays
   void OnUserLeave(user::User& user);
   // A Hired Merchant past its time closes. Its goods wait at Fredrick
@@ -191,6 +197,8 @@ class MiniRoomPool {
   // Ends the room: every member gets LP 28 with reason, holds are released
   void Destroy(field::ObjectId sn, constants::MiniRoomLeaveReason reason);
   void ReleaseHolds(MiniRoom& room, uint8_t slot);
+  // A seat leaves a board game silently: the game sends its own notice
+  void LeaveBoardGame(MiniRoom& room, uint8_t slot, user::User& user);
 
   // Every member but leaver gets LP 28, and holds are released
   void CancelTrade(MiniRoom& room, constants::MiniRoomLeaveReason reason,

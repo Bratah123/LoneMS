@@ -433,6 +433,14 @@ class SkillEntry {
   [[nodiscard]] int32_t mob_code() const { return mob_code_; }
   // vehicleID (SKILLENTRY +0x9C, CSkillInfo::LoadSkill 0xCCA9F3): the mount
   [[nodiscard]] int32_t vehicle_id() const { return vehicle_id_; }
+  // quarterViewRiding: CField::IsUsableQuarterViewRiding 0x7826F0
+  [[nodiscard]] bool quarter_view_riding() const {
+    return quarter_view_riding_;
+  }
+  // quarterViewAction: the Star Planet action skills pass a noSkill field
+  [[nodiscard]] bool quarter_view_action() const {
+    return quarter_view_action_;
+  }
   // skillTamingMob: the mount get_skill_id_from_vehicle_id maps back to it
   [[nodiscard]] int32_t taming_mob() const { return taming_mob_; }
   // TargetMob children (SKILLENTRY +0xBB8, a set), sorted
@@ -525,6 +533,8 @@ class SkillEntry {
   bool has_effect_ = false;
   bool combat_orders_ = false;
   bool disable_ = false;
+  bool quarter_view_riding_ = false;
+  bool quarter_view_action_ = false;
   bool growth_info_ = false;
   uint8_t stride_ = 0;
   std::array<uint8_t, kSkillFieldCount> slots_{};

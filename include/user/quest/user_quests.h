@@ -29,6 +29,10 @@ struct SummonedDecoyHit;
 struct B2BodyRequest;
 }  // namespace lonems::game::field
 
+namespace lonems::game::quest {
+struct QuestEntryGroup;
+}  // namespace lonems::game::quest
+
 namespace lonems::wz {
 class QuestTemplate;
 struct QuestNpcSpeech;
@@ -110,6 +114,11 @@ class UserQuests {
   void SendQuestTimers(int64_t now);
   // Resets each timeLimit quest whose deadline passed (LP 587 type 19)
   void UpdateQuestTimers(int64_t now);
+  // Resets each quest entry group not yet reset in its current period
+  void UpdateQuestEntries(int64_t now);
+  // Clears the group's quests and zeroes its counters for this period
+  void ResetQuestEntry(const game::quest::QuestEntryGroup& group,
+                       std::chrono::system_clock::time_point now);
 
  private:
   User& user_;
@@ -133,6 +142,8 @@ class UserQuests {
   size_t quest_timer_count_ = 0;
   bool quest_timers_loaded_ = false;
   bool quest_timers_shown_ = false;
+  // Unix millis of the next quest entry reset, 0 before the first check
+  int64_t next_quest_entry_reset_ = 0;
 };
 
 }  // namespace lonems::user

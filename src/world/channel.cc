@@ -36,6 +36,14 @@ void Channel::RemoveUser() const {
   user_count_->fetch_sub(1, std::memory_order_relaxed);
 }
 
+void Channel::AddStarPlanetUser() const {
+  star_planet_user_count_->fetch_add(1, std::memory_order_relaxed);
+}
+
+void Channel::RemoveStarPlanetUser() const {
+  star_planet_user_count_->fetch_sub(1, std::memory_order_relaxed);
+}
+
 ChannelItem Channel::MakeChannelItem() const {
   ChannelItem item;
   item.name = name_;

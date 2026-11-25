@@ -49,6 +49,7 @@ class NpcPool {
   }
   [[nodiscard]] bool HasNpc(int32_t template_id) const;
   [[nodiscard]] const npc::Npc* FindByTemplate(int32_t template_id) const;
+  [[nodiscard]] npc::Npc* FindByTemplate(int32_t template_id);
   [[nodiscard]] std::optional<ObjectId> SetEnabledByTemplate(
       int32_t template_id, bool enabled);
 

@@ -27,6 +27,20 @@ inline constexpr int32_t kMillisPerSecond32 = 1000;
       .count();
 }
 
+[[nodiscard]] constexpr int64_t UnixMillis(
+    const std::chrono::system_clock::time_point at) {
+  return std::chrono::duration_cast<std::chrono::milliseconds>(
+             at.time_since_epoch())
+      .count();
+}
+
+[[nodiscard]] constexpr std::chrono::system_clock::time_point
+SystemTimeFromUnixMillis(const int64_t unix_millis) {
+  return std::chrono::system_clock::time_point(
+      std::chrono::duration_cast<std::chrono::system_clock::duration>(
+          std::chrono::milliseconds(unix_millis)));
+}
+
 [[nodiscard]] inline int64_t NowUnixMillis() {
   return std::chrono::duration_cast<std::chrono::milliseconds>(
              std::chrono::system_clock::now().time_since_epoch())

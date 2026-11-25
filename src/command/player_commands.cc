@@ -9,7 +9,11 @@
 #include <vector>
 
 #include "command/command.h"
+#include "game/character/character_records.h"
+#include "game/star_planet/star_planet.h"
+#include "user/star_planet/user_star_planet.h"
 #include "user/user.h"
+#include "util/time.h"
 
 namespace lonems::command {
 
@@ -186,6 +190,24 @@ LONEMS_COMMAND("help", kPlayer, "[command | group] [page]",
   }
   context.Reply("No command or group named {}. Type {}help for the list.",
                 args[0].substr(0, kHelpEchoLength), prefix);
+}
+
+LONEMS_COMMAND("starplanet", kPlayer, "",
+               "Shows your Star Planet points and grade.") {
+  const user::UserStarPlanet& star_planet = context.user().star_planet();
+  const game::character::StarPlanetRecord& record = star_planet.record();
+  const int64_t now = util::NowUnixMillis();
+  const int32_t daily =
+      record.daily_day == game::star_planet::StarPlanetDay(now)
+          ? record.daily_star_point
+          : 0;
+  context.Reply(
+      "Star Points {}, grade {}{}, this round {}, {} more to keep the grade, "
+      "today {}.",
+      record.star_point, star_planet.grade(now),
+      game::star_planet::IsShiningStar(record, now) ? " (Shining Star)" : "",
+      record.round_star_point, game::star_planet::RetentionRemaining(record),
+      daily);
 }
 
 }  // namespace lonems::command

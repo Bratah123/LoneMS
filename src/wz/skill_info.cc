@@ -402,6 +402,8 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
       LoadExceedSteps(skill["exceedInfo"], *skill_id, info.exceed_steps_);
       entry.mob_code_ = skill.GetInt("mobCode", 0);
       entry.vehicle_id_ = skill.GetInt("vehicleID", 0);
+      entry.quarter_view_riding_ = skill.GetInt("quarterViewRiding", 0) != 0;
+      entry.quarter_view_action_ = skill.GetInt("quarterViewAction", 0) != 0;
       entry.taming_mob_ = skill.GetInt("skillTamingMob", 0);
       entry.slots_.fill(kNoSkillFieldSlot);
       target_mob_ranges.push_back(

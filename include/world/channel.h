@@ -26,6 +26,12 @@ class Channel {
 
   void AddUser() const;
   void RemoveUser() const;
+  // Users in this channel's Star Planet fields, read by every channel
+  [[nodiscard]] int32_t star_planet_user_count() const {
+    return star_planet_user_count_->load(std::memory_order_relaxed);
+  }
+  void AddStarPlanetUser() const;
+  void RemoveStarPlanetUser() const;
 
   [[nodiscard]] ChannelItem MakeChannelItem() const;
 
@@ -35,6 +41,8 @@ class Channel {
   std::string name_;
   uint16_t port_;
   std::unique_ptr<std::atomic<int32_t>> user_count_ =
+      std::make_unique<std::atomic<int32_t>>(0);
+  std::unique_ptr<std::atomic<int32_t>> star_planet_user_count_ =
       std::make_unique<std::atomic<int32_t>>(0);
 };
 

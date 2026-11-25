@@ -1,0 +1,2 @@
+--!strict
+-- the Star Arena floors onUserEnter: nothing beyond the guide quests' own fieldEnter starts

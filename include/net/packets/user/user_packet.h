@@ -493,6 +493,10 @@ enum class TeleportCallingType : uint8_t {
 // CUserLocal::OnOpenUI 0x148B910: u16 type into CWvsContext::UI_Open
 [[nodiscard]] OutPacket UserOpenUI(uint16_t ui_type);
 
+// CUserLocal::OnOpenUIWithOption 0x14D6660: only UI 213 reads the option
+[[nodiscard]] OutPacket UserOpenUIWithOption(int32_t ui_type, int32_t option,
+                                             std::span<const int32_t> values);
+
 [[nodiscard]] OutPacket UserCloseUI(uint8_t ui_type);
 
 // CUserLocal::OnBagItemUseResult 0x14B9FD0: new_bag makes an empty BagData

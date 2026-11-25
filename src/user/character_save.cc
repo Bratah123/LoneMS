@@ -143,6 +143,7 @@ db::CharacterRows ToRows(const CharacterSnapshot& snapshot) {
   }
   rows.cash_charges = snapshot.cash_charges;
   rows.account_services = snapshot.account_services;
+  rows.account_star_planet = snapshot.account_star_planet;
   rows.rename = snapshot.rename;
   return rows;
 }

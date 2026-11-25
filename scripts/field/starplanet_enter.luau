@@ -1,0 +1,2 @@
+--!strict
+-- Main Entrance (340000012) onUserEnter: nothing beyond the guide quests' own fieldEnter starts

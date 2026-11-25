@@ -9,10 +9,15 @@
 
 #include "game/constants/social/mini_room_constants.h"
 #include "game/field/field.h"
+#include "game/field/field_instance.h"
 #include "game/field/pool/mini_room_pool.h"
+#include "game/field/star_planet/board_game_run.h"
 #include "game/inventory/inventory.h"
+#include "game/mini_room/mini_room.h"
+#include "net/client_socket.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
+#include "net/packets/wvs_context/wvs_context_packet.h"
 #include "server/channel/channel_server.h"
 #include "server/channel/mini_room.h"
 #include "user/inventory/user_inventory.h"
@@ -151,6 +156,41 @@ void OnCheckSsn2(user::User& user, MiniRoomPool& rooms, net::InPacket& packet) {
   rooms.OnCheckSsn2Enter(user, sn);
 }
 
+// CP 321 from a Star Planet board game room. False when the user is in none
+bool OnBoardGamePacket(user::User& user, const MiniRoomAction action,
+                       net::InPacket& packet) {
+  game::field::Field* field = user.field();
+  const uint32_t sn = user.mini_room().mini_room_sn();
+  if (field == nullptr || sn == 0) {
+    return false;
+  }
+  MiniRoomPool& rooms = field->mini_room_pool();
+  const game::mini_room::MiniRoom* room = rooms.Find(sn);
+  if (room == nullptr || !room->IsBoardGame() ||
+      !room->SlotOf(user.character_id())) {
+    return false;
+  }
+  game::field::star_planet::BoardGameRun* run =
+      game::field::star_planet::BoardGameRunOf(user);
+  game::field::FieldInstance* instance = field->instance();
+  if (run == nullptr || instance == nullptr || run->room_sn() != sn) {
+    util::LogWarn("[MiniRoom] {} board game room {} has no run",
+                  user.character_id(), sn);
+    if (action == MiniRoomAction::kLeave) {
+      rooms.OnLeave(user);
+    } else {
+      user.socket().SendPacket(net::packets::wvs_context::SetExclRequestSent());
+    }
+    return true;
+  }
+  if (action == MiniRoomAction::kLeave) {
+    run->OnBoardGameLeave(*instance, user);
+    return true;
+  }
+  run->OnBoardGameRequest(*instance, user, action, packet);
+  return true;
+}
+
 }  // namespace
 
 // CMiniRoomBaseDlg and every room dialog's senders
@@ -201,6 +241,9 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMiniRoom) {
       }
       return;
     case MiniRoomAction::kLeave:
+      if (OnBoardGamePacket(client, action, packet)) {
+        return;
+      }
       if (packet.remaining() == 0) {
         rooms.OnLeave(client);
       }
@@ -386,6 +429,9 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMiniRoom) {
       return;
     }
     default:
+      if (OnBoardGamePacket(client, action, packet)) {
+        return;
+      }
       break;
   }
   util::LogDebug("[MiniRoom] {} sent CP 321 action {} ({} bytes left)",

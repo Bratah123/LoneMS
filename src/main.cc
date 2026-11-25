@@ -36,6 +36,7 @@
 #include "game/mob/elite_mob/elite_mob.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
+#include "game/quest/quest_entry.h"
 #include "game/quest/quest_progress.h"
 #include "game/reward/reward.h"
 #include "game/shop/shop.h"
@@ -62,6 +63,7 @@
 #include "server/server_config.h"
 #include "server/server_settings.h"
 #include "server/shop_library.h"
+#include "server/star_planet_library.h"
 #include "util/log.h"
 #include "util/time.h"
 #include "world/channel.h"
@@ -69,6 +71,7 @@
 #include "world/friends/friend_service.h"
 #include "world/guild/guild_service.h"
 #include "world/party/party_service.h"
+#include "world/star_planet/star_planet_service.h"
 #include "world/tower_rank/tower_rank.h"
 #include "world/world.h"
 #include "wz/game_data.h"
@@ -170,6 +173,19 @@ int Run() {
   util::LogInfo("PQ entry groups: {} from {}.", pq_entries.group_count,
                 pq_entry_path.generic_string());
 
+  const std::filesystem::path quest_entry_path =
+      lonems::game::quest::QuestEntryPathFromEnvironment();
+  const lonems::game::quest::QuestEntryLoadResult quest_entries =
+      lonems::game::quest::QuestEntryInfo::Load(quest_entry_path);
+  for (const std::string& error : quest_entries.errors) {
+    util::LogError("[QuestEntry] {}", error);
+  }
+  if (!quest_entries.errors.empty()) {
+    throw std::runtime_error("quest entry groups failed to load");
+  }
+  util::LogInfo("Quest entry groups: {} from {}.", quest_entries.group_count,
+                quest_entry_path.generic_string());
+
   const std::filesystem::path changeable_mob_path =
       lonems::game::mob::ChangeableMobPathFromEnvironment();
   const lonems::game::mob::ChangeableMobLoadResult changeable_mobs =
@@ -247,6 +263,16 @@ int Run() {
       catalog.info->commodities().size(), catalog.info->on_sale_count(),
       catalog.set_cash_shop_bytes, cash_shop_library.root().generic_string());
 
+  server::StarPlanetLibrary star_planet_library(
+      lonems::game::star_planet::StarPlanetRootFromEnvironment());
+  const lonems::game::star_planet::StarPlanetLoadResult star_planet_data =
+      LoadOrThrow(star_planet_library, "[StarPlanet]",
+                  "Star Planet files failed to load");
+  util::LogInfo("Star Planet: {} games, {} typing words from {}.",
+                star_planet_data.info->games.size(),
+                star_planet_data.info->typing_words.size(),
+                star_planet_library.root().generic_string());
+
   db::Database database(db::DbConfig::FromEnvironment(),
                         server::kDatabaseConnectionCount);
 
@@ -272,6 +298,21 @@ int Run() {
     tower_rank.Add(game_pool.Next(), database,
                    std::to_underlying(world.world_id()));
   }
+  world::star_planet::StarPlanetServices star_planet;
+  for (const world::World& world : worlds) {
+    star_planet
+        .Add(game_pool.Next(), database, std::to_underlying(world.world_id()))
+        .SetData(star_planet_library.current());
+  }
+  star_planet_library.Subscribe(
+      game_pool.Main(),
+      [&star_planet,
+       &worlds](const std::shared_ptr<
+                const lonems::game::star_planet::StarPlanetData>& data) {
+        for (const world::World& world : worlds) {
+          star_planet.Find(std::to_underlying(world.world_id()))->SetData(data);
+        }
+      });
   world::friends::FriendServices friends;
   for (const world::World& world : worlds) {
     static_cast<void>(friends.Add(game_pool.Next(), database,
@@ -304,6 +345,7 @@ int Run() {
   login_server.set_guild_services(guilds);
   login_server.set_dojang_services(dojang);
   login_server.set_tower_rank_services(tower_rank);
+  login_server.set_star_planet_services(star_planet);
   login_server.set_friend_services(friends);
   login_server.Start();
 
@@ -321,6 +363,9 @@ int Run() {
           *dojang.Find(std::to_underlying(world.world_id())));
       channel_servers.back()->set_tower_rank_service(
           *tower_rank.Find(std::to_underlying(world.world_id())));
+      channel_servers.back()->set_star_planet_library(star_planet_library);
+      channel_servers.back()->set_star_planet_service(
+          *star_planet.Find(std::to_underlying(world.world_id())));
       channel_servers.back()->set_reward_library(reward_library);
       channel_servers.back()->set_field_data_library(field_data_library);
       channel_servers.back()->set_cash_shop_library(cash_shop_library);
@@ -378,10 +423,15 @@ int Run() {
   guilds.Start();
   dojang.Start();
   tower_rank.Start();
+  star_planet.Start();
   friends.Start();
   database.Start();
   password_hasher.Start();
   game_pool.Start();
+  for (const world::World& world : worlds) {
+    star_planet.Find(std::to_underlying(world.world_id()))->WaitUntilReady();
+  }
+  game_pool.Fence();
   network_pool.Start();
   network_pool.Join();
 
@@ -410,6 +460,7 @@ int Run() {
   do {
     dojang.Drain();
     tower_rank.Drain();
+    star_planet.Drain();
     parties.Drain();
     guilds.Drain();
     friends.Drain();
@@ -419,6 +470,7 @@ int Run() {
     game_pool.Fence();
     dojang.Drain();
     tower_rank.Drain();
+    star_planet.Drain();
     parties.Drain();
     guilds.Drain();
     friends.Drain();

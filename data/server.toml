@@ -27,6 +27,10 @@ party_bonus_max_percent = 10
 [anti_macro]
 auto_kills = 0
 
+# Star Planet hubs on channels 3 to channels + 2, 0 to 5. Closed below 3 channels
+[star_planet]
+channels = 1
+
 [rates]
 exp = 100
 meso = 10
@@ -40,9 +44,6 @@ channel_world_stride = 100
 cash_shop = 8786
 chat = 8483
 
-# The GM letter for characters of level 11 to 199, index 0 turns it off
-# It opens by itself once, then again only after index is raised
-# The letter window shows url in its web view
 [gm_board]
 index = 0
 url = ""

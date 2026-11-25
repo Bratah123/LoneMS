@@ -28,7 +28,8 @@ inline constexpr uint16_t kPartyQuestPointQuest = 7907;
 inline constexpr int32_t kMaxPartyQuestPointGrant = 1'000'000;
 // Timed record prefix of a PQ whose PQuest.img has no dailyChallenge
 inline constexpr std::string_view kPartyQuestDailyRecordPrefix = "pq.";
-inline constexpr std::string_view kPqEntryDataFile = "instances/pq_entry.toml";
+inline constexpr std::string_view kPqEntryDataFile =
+    "timed_entries/pq_entry.toml";
 inline constexpr size_t kMaxPqEntryGroupKeyLength = 32;
 inline constexpr size_t kMaxPqEntryGroups = 64;
 inline constexpr int32_t kMaxPqEntryLimit = 100;

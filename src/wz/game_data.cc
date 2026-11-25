@@ -299,6 +299,24 @@ TimeGateInfo LoadTimeGateInfo(const WzPackage& etc_wz) {
   return info;
 }
 
+StarPlanetInfo LoadStarPlanetInfo(const WzPackage& ui_wz) {
+  StarPlanetInfo info = StarPlanetInfo::Load(ui_wz);
+  util::LogInfo("[Wz] StarPlanetInfo: {} grade benefits.",
+                info.benefit_count());
+  return info;
+}
+
+TenthBoardGameInfo LoadTenthBoardGameInfo(const WzPackage& etc_wz) {
+  TenthBoardGameInfo info = TenthBoardGameInfo::Load(etc_wz);
+  if (info.loaded_cells() != kTenthBoardCellCount) {
+    util::LogWarn("[Wz] TenthBoardGameInfo: {} of {} cells.",
+                  info.loaded_cells(), kTenthBoardCellCount);
+  } else {
+    util::LogInfo("[Wz] TenthBoardGameInfo: {} cells.", info.loaded_cells());
+  }
+  return info;
+}
+
 MonsterDefenseInfo LoadMonsterDefenseInfo(const FieldInfo& fields) {
   MonsterDefenseInfo info = MonsterDefenseInfo::Load(fields);
   util::LogInfo("[Wz] MonsterDefenseInfo: {} fields, {} schedules, {} spawns.",
@@ -488,7 +506,10 @@ GameData::GameData(const WzConfig& config)
       monster_defense_info_(LoadMonsterDefenseInfo(field_info_)),
       making_skill_recipe_info_(MakingSkillRecipeInfo::Load(
           RequirePackage(packages_, "Skill.wz"),
-          RequirePackage(packages_, "Character.wz"))) {
+          RequirePackage(packages_, "Character.wz"))),
+      star_planet_info_(LoadStarPlanetInfo(RequirePackage(packages_, "UI.wz"))),
+      tenth_board_game_info_(
+          LoadTenthBoardGameInfo(RequirePackage(packages_, "Etc.wz"))) {
   item_info_.LoadEquipGenderPairs(string_info_);
   g_game_data = this;
 }

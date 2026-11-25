@@ -19,6 +19,7 @@
 #include "command/command.h"
 #include "game/android/android.h"
 #include "game/android/android_info.h"
+#include "game/anti_macro/anti_macro.h"
 #include "game/boss/boss_entry.h"
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
@@ -27,22 +28,29 @@
 #include "game/character/timed_record.h"
 #include "game/combat/calc_damage/calc_damage.h"
 #include "game/constants/boss/boss_entry_constants.h"
+#include "game/constants/character/anti_macro_constants.h"
 #include "game/constants/character/core_aura_constants.h"
 #include "game/constants/character/timed_record_constants.h"
 #include "game/constants/instance/dojang_constants.h"
 #include "game/constants/instance/monster_park_constants.h"
 #include "game/constants/instance/party_quest_constants.h"
 #include "game/constants/instance/the_seed_constants.h"
+#include "game/constants/profession/profession_constants.h"
+#include "game/constants/quest/quest_entry_constants.h"
+#include "game/constants/star_planet/star_planet_constants.h"
 #include "game/field/dojang/dojang.h"
 #include "game/field/field.h"
+#include "game/field/field_data.h"
 #include "game/field/field_instance.h"
 #include "game/field/field_manager.h"
 #include "game/field/instance_lives.h"
 #include "game/field/monster_park/monster_park.h"
 #include "game/field/party_quest/party_quest.h"
 #include "game/field/party_quest/pq_entry.h"
+#include "game/field/pool/reactor_pool.h"
 #include "game/field/pool/rune_stone_pool.h"
 #include "game/field/pool/user_pool.h"
+#include "game/field/star_planet/star_planet_run.h"
 #include "game/field/the_seed/the_seed.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
@@ -54,6 +62,10 @@
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
 #include "game/monster_book/monster_book.h"
+#include "game/profession/gather.h"
+#include "game/profession/profession.h"
+#include "game/quest/quest_demand.h"
+#include "game/quest/quest_entry.h"
 #include "game/rune_stone/rune_stone.h"
 #include "game/shop/shop.h"
 #include "game/skill/nova/a_burster/a_burster.h"
@@ -62,10 +74,13 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/secondary_stat.h"
 #include "net/packets/user/user_packet.h"
+#include "net/packets/wvs_context/anti_macro_packet.h"
 #include "net/packets/wvs_context/tower_rank_packet.h"
 #include "script/script_engine.h"
 #include "server/channel/channel_server.h"
 #include "server/channel/script_conversation.h"
+#include "server/channel/star_planet_matching.h"
+#include "user/anti_macro/user_anti_macro.h"
 #include "user/combat/user_combat.h"
 #include "user/combat/user_skills.h"
 #include "user/companion/user_android.h"
@@ -75,14 +90,17 @@
 #include "user/inventory/user_item_upgrade.h"
 #include "user/inventory/user_trunk.h"
 #include "user/look/user_look.h"
+#include "user/profession/user_profession.h"
 #include "user/quest/user_quests.h"
 #include "user/script/user_conversation.h"
+#include "user/star_planet/user_star_planet.h"
 #include "user/stat/user_buffs.h"
 #include "user/stat/user_inner_ability.h"
 #include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "user/world_notifier.h"
 #include "util/ascii.h"
+#include "util/log.h"
 #include "util/rng.h"
 #include "util/time.h"
 #include "world/friends/friend_service.h"
@@ -906,6 +924,53 @@ LONEMS_COMMAND("pqentry", kTester, "[info | reset [group]]",
   context.Reply("Usage: !pqentry [info | reset [group]]");
 }
 
+LONEMS_COMMAND("questentry", kTester, "[info | reset [group]]",
+               "Shows your timed quest groups, or resets every group or one.") {
+  user::User& user = context.user();
+  const std::span<const std::string_view> args = context.args();
+  const auto now = std::chrono::system_clock::now();
+  const game::quest::QuestEntryInfo& info = game::quest::QuestEntryInfo::Get();
+  if (args.empty() || (args.size() == 1 && args[0] == "info")) {
+    if (info.groups().empty()) {
+      context.Reply("No quest entry groups are loaded.");
+      return;
+    }
+    for (const game::quest::QuestEntryGroup& group : info.groups()) {
+      const auto completed =
+          std::ranges::count_if(group.quests, [&user](const uint16_t quest_id) {
+            return game::quest::GetQuestState(user.character_data(),
+                                              quest_id) ==
+                   game::quest::QuestState::kComplete;
+          });
+      context.Reply("{} ({}) {}/{} completed, resets in {}.", group.name,
+                    group.key, completed, group.quests.size(),
+                    game::boss::TimeUntilResetText(group.period, now));
+    }
+    return;
+  }
+  if (args[0] == "reset" && args.size() == 1) {
+    for (const game::quest::QuestEntryGroup& group : info.groups()) {
+      user.quests().ResetQuestEntry(group, now);
+    }
+    context.Reply("Every quest entry group reset.");
+    return;
+  }
+  if (args[0] == "reset" && args.size() == 2) {
+    const game::quest::QuestEntryGroup* group =
+        args[1].size() <= game::constants::kMaxQuestEntryGroupKeyLength
+            ? info.Find(args[1])
+            : nullptr;
+    if (group == nullptr) {
+      context.Reply("No such quest entry group. !questentry info lists them.");
+      return;
+    }
+    user.quests().ResetQuestEntry(*group, now);
+    context.Reply("{} reset.", group->name);
+    return;
+  }
+  context.Reply("Usage: !questentry [info | reset [group]]");
+}
+
 LONEMS_COMMAND("timedrecord", kTester,
                "[list | clear [prefix] | set <key> <day|week|lifetime> "
                "<value>]",
@@ -1636,6 +1701,380 @@ LONEMS_COMMAND("mpark", kTester, kMonsterParkUsage,
     return;
   }
   context.Reply("Usage: {}mpark {}", kCommandPrefix, kMonsterParkUsage);
+}
+
+namespace {
+
+using game::anti_macro::AntiMacroGate;
+using game::anti_macro::AntiMacroStartResult;
+using game::anti_macro::AntiMacroType;
+
+constexpr std::string_view kLieDetectorUsage =
+    "me | <character> | field | status <character> | cancel <character>";
+
+std::string_view AntiMacroStartText(const AntiMacroStartResult result) {
+  switch (result) {
+    case AntiMacroStartResult::kStarted:
+      return "started";
+    case AntiMacroStartResult::kAlreadyOpen:
+      return "already being tested";
+    case AntiMacroStartResult::kNotInField:
+      return "not in a field";
+    case AntiMacroStartResult::kCooldown:
+      return "tested too recently";
+    case AntiMacroStartResult::kFieldLimit:
+      return "in a field that forbids it";
+    case AntiMacroStartResult::kBusy:
+      return "busy (NPC, shop, trunk or trade)";
+    case AntiMacroStartResult::kRenderFailed:
+      return "picture failed, see the log";
+  }
+  return "refused";
+}
+
+bool IsAdminCharacter(const user::User& user) {
+  return GetCommandGrade(user.account()) == CommandGrade::kAdmin;
+}
+
+void TestWholeField(const CommandContext& context) {
+  user::User& admin = context.user();
+  game::field::Field* field = admin.field();
+  if (field == nullptr) {
+    context.Reply("You are not in a field.");
+    return;
+  }
+  const auto field_id = static_cast<uint32_t>(field->field_id());
+  const auto channel =
+      static_cast<uint32_t>(context.server().channel().channel_id() + 1);
+  using net::packets::wvs_context::AntiMacroBombResultType;
+  if ((static_cast<uint32_t>(field->field_template().field_limit()) &
+       static_cast<uint32_t>(game::constants::kFieldOptAntiMacroLimit)) != 0) {
+    admin.socket().SendPacket(net::packets::wvs_context::AntiMacroBombResult(
+        AntiMacroBombResultType::kFailed, field_id, channel));
+    return;
+  }
+  admin.socket().SendPacket(net::packets::wvs_context::AntiMacroBombResult(
+      AntiMacroBombResultType::kSended, field_id, channel));
+  const auto now = std::chrono::steady_clock::now();
+  size_t tested = 0;
+  for (user::User* user : field->user_pool().users()) {
+    if (user == &admin || IsAdminCharacter(*user)) {
+      continue;
+    }
+    if (user->anti_macro().StartAntiMacro(
+            AntiMacroType::kBombRequest, admin.character_id(),
+            AntiMacroGate::kChecked, now) == AntiMacroStartResult::kStarted) {
+      ++tested;
+    }
+  }
+  context.Reply("Lie Detector: {} tested in this field.", tested);
+}
+
+void ShowLieDetectorStatus(const CommandContext& context,
+                           const user::User& target) {
+  const game::character::CharacterDataEx& ex = target.character_data().ex();
+  const std::string& name =
+      target.character_data().character_stat().character_name;
+  const std::optional<game::anti_macro::AntiMacroQuestion>& question =
+      target.anti_macro().test().question();
+  if (question) {
+    const auto left = std::chrono::duration_cast<std::chrono::seconds>(
+        question->deadline - std::chrono::steady_clock::now());
+    context.Reply("{}: open test type {}, chance {}, refreshes {}, {} s left",
+                  name, std::to_underlying(question->type),
+                  question->chance + 1, question->refresh_count,
+                  std::max<int64_t>(0, left.count()));
+  } else {
+    context.Reply("{}: no open test", name);
+  }
+  const std::string last =
+      ex.anti_macro_last_at == 0
+          ? std::string("never")
+          : std::format(
+                "{} min ago",
+                (util::NowUnixMillis() - ex.anti_macro_last_at) /
+                    std::chrono::duration_cast<std::chrono::milliseconds>(
+                        std::chrono::minutes{1})
+                        .count());
+  context.Reply("Passed {}, failed {}, last test {}", ex.anti_macro_pass_count,
+                ex.anti_macro_fail_count, last);
+}
+
+void RunLieDetector(const CommandContext& context) {
+  const std::span<const std::string_view> args = context.args();
+  if (args.size() == 1 && args[0] == "me") {
+    const AntiMacroStartResult result =
+        context.user().anti_macro().StartAntiMacro(
+            AntiMacroType::kAutoRequest, 0, AntiMacroGate::kForced,
+            std::chrono::steady_clock::now());
+    context.Reply("Lie Detector on yourself: {}.", AntiMacroStartText(result));
+    return;
+  }
+  if (context.grade() < CommandGrade::kAdmin || args.empty() ||
+      args.size() > 2) {
+    context.Reply("Usage: {}liedetector {}", kCommandPrefix,
+                  context.grade() < CommandGrade::kAdmin
+                      ? std::string_view("me")
+                      : kLieDetectorUsage);
+    return;
+  }
+  if (args.size() == 1 && args[0] == "field") {
+    TestWholeField(context);
+    return;
+  }
+  const std::string_view name = args.size() == 2 ? args[1] : args[0];
+  user::User* target = context.server().FindUserByName(name);
+  if (target == nullptr) {
+    context.Reply("{} is not on this channel.", name);
+    return;
+  }
+  if (args.size() == 2 && args[0] == "status") {
+    ShowLieDetectorStatus(context, *target);
+    return;
+  }
+  if (args.size() == 2 && args[0] == "cancel") {
+    if (target->anti_macro().CancelAntiMacro()) {
+      context.Reply("Ended the test of {}.", name);
+    } else {
+      context.Reply("{} has no open test.", name);
+    }
+    return;
+  }
+  if (args.size() != 1) {
+    context.Reply("Usage: {}liedetector {}", kCommandPrefix, kLieDetectorUsage);
+    return;
+  }
+  const AntiMacroStartResult result = target->anti_macro().StartAntiMacro(
+      AntiMacroType::kAdminRequest, context.user().character_id(),
+      AntiMacroGate::kForced, std::chrono::steady_clock::now());
+  context.Reply("Lie Detector on {}: {}.", name, AntiMacroStartText(result));
+}
+
+}  // namespace
+
+LONEMS_COMMAND("liedetector", kTester, kLieDetectorUsage,
+               "Lie Detector test: yourself (tester) or others (admin).") {
+  RunLieDetector(context);
+}
+
+LONEMS_COMMAND("ld", kTester, kLieDetectorUsage, "Short for liedetector.") {
+  RunLieDetector(context);
+}
+
+namespace {
+
+constexpr int32_t kStarPointCommandLimit = 2000;
+constexpr int64_t kDefaultShiningStarHours = 24;
+constexpr int64_t kMaxShiningStarHours = int64_t{24} * 30;
+
+}  // namespace
+
+LONEMS_COMMAND("starpoint", kTester, "<amount>",
+               "Adds Star Points, or removes them with a negative amount.") {
+  const std::span<const std::string_view> args = context.args();
+  const std::optional<int32_t> amount =
+      args.size() == 1 ? ParseNumber<int32_t>(args[0]) : std::nullopt;
+  if (!amount || *amount == 0 || *amount < -kStarPointCommandLimit ||
+      *amount > kStarPointCommandLimit) {
+    context.Reply("Usage: {}starpoint <-{}..{}, not 0>", kCommandPrefix,
+                  kStarPointCommandLimit, kStarPointCommandLimit);
+    return;
+  }
+  user::UserStarPlanet& star_planet = context.user().star_planet();
+  star_planet.AddStarPoint(*amount, "!starpoint");
+  context.Reply("Star Points now {}.", star_planet.record().star_point);
+}
+
+LONEMS_COMMAND("shiningstar", kTester, "[hours]",
+               "Makes you a Shining Star for a time, 0 ends it.") {
+  const std::span<const std::string_view> args = context.args();
+  std::optional<int64_t> hours = kDefaultShiningStarHours;
+  if (args.size() == 1) {
+    hours = ParseNumber<int64_t>(args[0]);
+  } else if (!args.empty()) {
+    hours = std::nullopt;
+  }
+  if (!hours || *hours < 0 || *hours > kMaxShiningStarHours) {
+    context.Reply("Usage: {}shiningstar [0-{}]", kCommandPrefix,
+                  kMaxShiningStarHours);
+    return;
+  }
+  user::User& user = context.user();
+  user::UserStarPlanet& star_planet = user.star_planet();
+  const int64_t now = util::NowUnixMillis();
+  const int32_t grade_before = star_planet.grade(now);
+  star_planet.mutable_record().shining_star_expire =
+      *hours == 0 ? 0 : now + (*hours * util::kMillisPerHour);
+  user.MarkDirty();
+  util::LogInfo("[StarPlanet] character {} Shining Star for {} h",
+                user.character_id(), *hours);
+  star_planet.BroadcastPointInfo(grade_before, now);
+  star_planet.SendShiningStarQuestEx();
+  context.Reply("Shining Star {}.",
+                *hours == 0 ? "ended" : "until the time runs out");
+}
+
+LONEMS_COMMAND("stargame", kTester, "<game id> [solo]",
+               "Starts a Star Planet game at once, alone.") {
+  const std::span<const std::string_view> args = context.args();
+  const std::optional<int32_t> game_id = !args.empty() && args.size() <= 2
+                                             ? ParseNumber<int32_t>(args[0])
+                                             : std::nullopt;
+  const std::optional<game::constants::StarPlanetMiniGame> game =
+      game_id ? game::constants::ToStarPlanetMiniGame(*game_id) : std::nullopt;
+  if (!game || (args.size() == 2 && args[1] != "solo")) {
+    context.Reply("Usage: {}stargame <1-6 or 9> [solo]", kCommandPrefix);
+    return;
+  }
+  user::User& user = context.user();
+  const game::field::Field* field = user.field();
+  const int32_t arena =
+      field != nullptr && game::constants::IsStarArenaFloor(field->field_id())
+          ? field->field_id()
+          : game::constants::kStarPlanetGateway;
+  if (!game::field::star_planet::HasStarPlanetRun(*game)) {
+    context.Reply("Game {} is not built yet.", *game_id);
+    return;
+  }
+  if (!context.server().star_planet_matching().StartDirect(
+          user, *game, args.size() == 2, arena)) {
+    context.Reply("You are already matching for a game.");
+  }
+}
+
+LONEMS_COMMAND("profession", kTester, "<skill id> <level> [proficiency]",
+               "Sets a profession's level and mastery, level 0 forgets it.") {
+  const std::span<const std::string_view> args = context.args();
+  const std::optional<int32_t> skill_id = args.size() == 2 || args.size() == 3
+                                              ? ParseNumber<int32_t>(args[0])
+                                              : std::nullopt;
+  const std::optional<int32_t> level =
+      skill_id ? ParseNumber<int32_t>(args[1]) : std::nullopt;
+  const std::optional<int32_t> proficiency =
+      args.size() == 3 ? ParseNumber<int32_t>(args[2]) : std::optional(0);
+  const int32_t max_level =
+      skill_id ? game::profession::GetMaxMakingSkillLevel(*skill_id) : 0;
+  if (!level || !proficiency || max_level == 0 || *level < 0 ||
+      *level > max_level || *proficiency < 0) {
+    context.Reply("Usage: {}profession <9200xxxx-9204xxxx> <0-12> [mastery]",
+                  kCommandPrefix);
+    return;
+  }
+  user::User& user = context.user();
+  if (*level == 0) {
+    if (const std::optional<game::profession::ProfessionRefusal> refusal =
+            user.profession().ForgetProfession(*skill_id)) {
+      context.Reply("{}", game::profession::ProfessionRefusalText(*refusal));
+      return;
+    }
+    context.Reply("Profession {} forgotten.", *skill_id);
+    return;
+  }
+  const int32_t max_proficiency =
+      game::profession::GetMaxProficiency(*skill_id, *level);
+  const int32_t mastery = max_proficiency > 0
+                              ? std::min(*proficiency, max_proficiency)
+                              : *proficiency;
+  static_cast<void>(user.profession().SetMakingSkill(
+      *skill_id, {.level = *level, .proficiency = mastery}));
+  context.Reply("Profession {} set to level {}, mastery {} / {}.", *skill_id,
+                *level, mastery, max_proficiency);
+}
+
+LONEMS_COMMAND("fatigue", kTester, "<0-200>", "Sets your profession fatigue.") {
+  const std::optional<int32_t> fatigue =
+      context.args().size() == 1 ? ParseNumber<int32_t>(context.args()[0])
+                                 : std::nullopt;
+  if (!fatigue || *fatigue < 0 ||
+      *fatigue > game::constants::profession::kMaxFatigue) {
+    context.Reply("Usage: {}fatigue <0-{}>", kCommandPrefix,
+                  game::constants::profession::kMaxFatigue);
+    return;
+  }
+  context.user().profession().SetFatigue(*fatigue);
+  context.Reply("Fatigue set to {}.", *fatigue);
+}
+
+LONEMS_COMMAND("recipe", kTester, "<recipe id> [uses]",
+               "Sets a recipe's uses left, unlimited by default.") {
+  const std::span<const std::string_view> args = context.args();
+  const std::optional<int32_t> recipe_id = args.size() == 1 || args.size() == 2
+                                               ? ParseNumber<int32_t>(args[0])
+                                               : std::nullopt;
+  const std::optional<int32_t> uses =
+      args.size() == 2 ? ParseNumber<int32_t>(args[1])
+                       : std::optional(std::numeric_limits<int32_t>::max());
+  if (!recipe_id || !uses || !game::job::IsMakingSkillRecipe(*recipe_id) ||
+      !context.user().profession().SetRecipeRecord(*recipe_id, *uses, 0,
+                                                   false)) {
+    context.Reply("Usage: {}recipe <92xxyyyy> [uses]", kCommandPrefix);
+    return;
+  }
+  context.Reply("Recipe {} set to {} uses.", *recipe_id, *uses);
+}
+
+LONEMS_COMMAND("raregather", kTester, "[info | spawn [reactor id]]",
+               "Shows this field's rare herb or vein, or spawns one at you.") {
+  namespace c = game::constants::profession;
+  user::User& user = context.user();
+  game::field::Field* field = user.field();
+  if (field == nullptr || field->rng() == nullptr) {
+    return;
+  }
+  game::field::ReactorPool& pool = field->reactor_pool();
+  const std::span<const std::string_view> args = context.args();
+  if (args.empty() || (args.size() == 1 && args[0] == "info")) {
+    const std::optional<game::profession::RareGatherField>& checked =
+        pool.rare_gather_field();
+    if (!checked) {
+      context.Reply("This field has not been checked yet.");
+      return;
+    }
+    context.Reply("Rare herbs and veins {} here, lowest mob level {}.",
+                  checked->enabled ? "spawn" : "do not spawn",
+                  checked->mob_level);
+    if (const game::field::Reactor* reactor = pool.rare_gather()) {
+      context.Reply("Reactor {} at ({}, {}).",
+                    reactor->reactor_template->template_id(), reactor->x,
+                    reactor->y);
+    } else if (const auto next = pool.next_rare_gather()) {
+      context.Reply("None. Next in {} s.",
+                    std::chrono::duration_cast<std::chrono::seconds>(
+                        *next - game::field::FieldClock::now())
+                        .count());
+    } else {
+      context.Reply("None and none due.");
+    }
+    return;
+  }
+  const std::optional<int32_t> template_id =
+      args.size() == 2 ? ParseNumber<int32_t>(args[1])
+                       : std::optional(game::profession::RollRareGatherReactor(
+                             c::kMysteriousGatherMinMobLevel, *field->rng()));
+  const bool known =
+      template_id && std::ranges::any_of(
+                         c::kRareGatherReactors,
+                         [id = *template_id](const c::RareGatherReactor& rare) {
+                           return rare.template_id == id;
+                         });
+  const std::optional<game::field::FootholdPoint> floor =
+      game::field::GetFootholdUnderneath(field->field_template(),
+                                         user.position().x, user.position().y);
+  if (args[0] != "spawn" || args.size() > 2 || !known || !floor) {
+    context.Reply(
+        "Usage: {}raregather [info | spawn [100011-100013 | 200011-200013]], "
+        "on a floor.",
+        kCommandPrefix);
+    return;
+  }
+  if (pool.SpawnRareGather(
+          *template_id, user.position().x, static_cast<int16_t>(floor->y),
+          (user.position().move_action & 1) != 0, field->user_pool()) == 0) {
+    context.Reply("A rare herb or vein is already here, or the cap is full.");
+    return;
+  }
+  context.Reply("Spawned reactor {} at ({}, {}).", *template_id,
+                user.position().x, floor->y);
 }
 
 }  // namespace lonems::command

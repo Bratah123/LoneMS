@@ -22,6 +22,7 @@
 
 #include "game/character/timed_record.h"
 #include "game/constants/character/timed_record_constants.h"
+#include "game/constants/star_planet/star_planet_constants.h"
 #include "game/job/job.h"
 #include "server/server_config.h"
 #include "util/ascii.h"
@@ -48,13 +49,14 @@ constexpr std::array<uint8_t, 3> kRedirectedNetwork = {8, 31, 99};
 constexpr int64_t kMaxChannelsPerWorld = 20;
 constexpr int64_t kWorldIdCount = 17;
 
-constexpr std::array<std::string_view, 11> kFileKeys = {
+constexpr std::array<std::string_view, 12> kFileKeys = {
     "public_address", "worlds",          "channels_per_world",
     "rates",          "ports",           "races",
     "gm_board",       "buffed_channels", "mob_maple_points",
-    "reset",          "anti_macro"};
+    "reset",          "anti_macro",      "star_planet"};
 
 constexpr std::array<std::string_view, 1> kAntiMacroKeys = {"auto_kills"};
+constexpr std::array<std::string_view, 1> kStarPlanetKeys = {"channels"};
 
 // An automatic test needs at least this many kills between two tests
 constexpr int64_t kMaxAntiMacroAutoKills = 1000000;
@@ -447,6 +449,22 @@ bool ServerSettings::IsBuffedChannel(const uint8_t channel_id) const {
          std::ranges::contains(buffed_channels, int32_t{channel_id} + 1);
 }
 
+uint8_t ServerSettings::StarPlanetChannelCount() const {
+  if (channels_per_world <= game::constants::kStarPlanetFirstChannel) {
+    return 0;
+  }
+  return std::min(
+      star_planet_channels,
+      static_cast<uint8_t>(channels_per_world -
+                           game::constants::kStarPlanetFirstChannel));
+}
+
+bool ServerSettings::IsStarPlanetChannel(const uint8_t channel_id) const {
+  return channel_id >= game::constants::kStarPlanetFirstChannel &&
+         channel_id - game::constants::kStarPlanetFirstChannel <
+             StarPlanetChannelCount();
+}
+
 RaceSelectOrder ServerSettings::MakeRaceSelectOrder() const {
   RaceSelectOrder order;
   for (size_t race = 0; race < order.races.size(); ++race) {
@@ -510,6 +528,21 @@ ServerSettingsLoadResult LoadServerSettings(const std::filesystem::path& path) {
     loader.CheckKeys(*anti_macro, kAntiMacroKeys, "[anti_macro]");
     loader.Int(*anti_macro, "auto_kills", 0, kMaxAntiMacroAutoKills,
                settings.anti_macro_auto_kills);
+  }
+  if (const toml::table* star_planet = loader.Table(root, "star_planet")) {
+    loader.CheckKeys(*star_planet, kStarPlanetKeys, "[star_planet]");
+    loader.Int(*star_planet, "channels", 0,
+               game::constants::kStarPlanetMaxChannels,
+               settings.star_planet_channels);
+  }
+  if (settings.star_planet_channels > settings.StarPlanetChannelCount()) {
+    result.warnings.push_back(std::format(
+        "star_planet.channels {} needs channels_per_world {}, {} channel(s) "
+        "open",
+        settings.star_planet_channels,
+        settings.star_planet_channels +
+            game::constants::kStarPlanetFirstChannel,
+        settings.StarPlanetChannelCount()));
   }
   if (const toml::table* races = loader.Table(root, "races")) {
     loader.Races(*races, settings.enabled_races);
@@ -586,7 +619,7 @@ void InitServerSettings() {
       "chat port {}, rates EXP x{} meso x{} drop x{}, races {}, GM board {}, "
       "buffed channels {} [{}], mob Maple Points {} +/-{}% (party share {}%, "
       "top damager +{}% per member up to {}%), Lie Detector "
-      "every {} kills, daily reset "
+      "every {} kills, Star Planet channels {}, daily reset "
       "{:02}:00 UTC, weekly reset {} {:02}:00 UTC.",
       path.generic_string(), worlds, settings.channels_per_world,
       settings.public_address[0], settings.public_address[1],
@@ -604,8 +637,9 @@ void InitServerSettings() {
       settings.mob_maple_point_party_share_percent,
       settings.mob_maple_point_party_bonus_percent,
       settings.mob_maple_point_party_bonus_max_percent,
-      settings.anti_macro_auto_kills, settings.reset.daily_hour,
-      ResetWeekdayName(settings.reset.weekly_day), settings.reset.weekly_hour);
+      settings.anti_macro_auto_kills, settings.StarPlanetChannelCount(),
+      settings.reset.daily_hour, ResetWeekdayName(settings.reset.weekly_day),
+      settings.reset.weekly_hour);
 }
 
 const ServerSettings& GetServerSettings() { return MutableSettings(); }

@@ -46,6 +46,7 @@
 #include "user/social/user_guild.h"
 #include "user/social/user_mini_room.h"
 #include "user/social/user_party.h"
+#include "user/star_planet/user_star_planet.h"
 #include "user/stat/user_buffs.h"
 #include "user/stat/user_inner_ability.h"
 #include "user/stat/user_stat.h"
@@ -95,7 +96,8 @@ User::User(std::shared_ptr<net::ClientSocket> socket, const uint64_t session,
       migration_(std::make_unique<UserMigration>(*this)),
       profession_(std::make_unique<UserProfession>(*this)),
       anti_macro_(std::make_unique<UserAntiMacro>(*this)),
-      rune_stone_(std::make_unique<UserRuneStone>(*this)) {
+      rune_stone_(std::make_unique<UserRuneStone>(*this)),
+      star_planet_(std::make_unique<UserStarPlanet>(*this)) {
   combat_->SeedDamageReplays();
   const std::chrono::steady_clock::time_point now =
       std::chrono::steady_clock::now();
@@ -161,6 +163,7 @@ void User::OnEnterField(game::field::Field& field, const uint32_t field_id,
   force_atom_->OnEnterField();
   companion_->OnEnterField();
   android_->OnEnterField();
+  star_planet_->OnEnterField(static_cast<int32_t>(field_id));
   inventory_->ScheduleGeneralItemExpiryCheck();
   // The new CUser has no glide
   remote_state_.evan_dragon_glide_riding = 0;

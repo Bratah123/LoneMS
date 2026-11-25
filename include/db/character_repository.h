@@ -12,6 +12,7 @@
 #include "db/account_repository.h"
 #include "db/connection.h"
 #include "db/linked_skill_repository.h"
+#include "db/star_planet_repository.h"
 #include "game/character/character_records.h"
 #include "game/constants/skill/skill_constants.h"
 #include "game/item/item_slot.h"
@@ -371,6 +372,8 @@ struct CharacterRows {
   // The account's Maple Points earned since its last save
   std::vector<CashCharge> cash_charges;
   std::vector<AccountService> account_services;
+  // The account's Star Planet Reward Point cap of the character's world
+  std::optional<AccountStarPlanetRow> account_star_planet;
   std::optional<CharacterRename> rename = std::nullopt;
 };
 

@@ -981,9 +981,9 @@ enum class Client : int32_t {
   kStarPlanetMatchingRegisterReq = 601,
   // CUIStarPlanetMatching::OnDestroy 0x1298440
   kStarPlanetMatchingUnRegisterReq = 602,
-  // ?OnButtonJoinPartyPlay@CUIStarPlanetMatching@@AAEXXZ 0x129A840
+  // CUIStarPlanetMatching::OnButtonPartyPlayStart 0x129A840
   kStarPlanetMatchingJoinPartyPlayReq = 604,
-  // ?OnButtonMatchingCancle@CUIStarPlanetMatching@@AAEXXZ 0x12987C0
+  // CUIStarPlanetMatching::OnButtonMatchingAccept 0x12987C0
   kStarPlanetMatchingTransferAssent = 605,
   // ?OnButtonHelp@CUIStarPlanetMatching@@AAEXXZ 0x1298600
   kStarPlanetMatchingHelpScript = 606,
@@ -2081,7 +2081,7 @@ enum class Server : int32_t {
   // CWvsContext::OnUIStarPlanetTrendShop 0x16AF850
   kUIStarPlanetTrendShop = 340,
   // CWvsContext::OnUIStarPlanetMiniGameQueue 0x168F500
-  kUiStarPlanetMiniGameQueue = 341,
+  kUIStarPlanetQueue = 341,
   // j_?DecodeStarPlanetRoundInfo@CWvsContext@@QAEXAAVCInPacket@@@Z 0x16684D0
   kStarPlanetRoundInfo = 343,
   // CWvsContext::OnStarPlanetResult 0x16A0160
@@ -3632,7 +3632,7 @@ enum class Server : int32_t {
   // CEventGroupMan::OnEventGroupInfo 0x7241A0
   kEventGroupInfo = 1158,
   // CStarPlanetMatchingMan::OnOpenUI 0xCFF570
-  kStarOpenUI = 1164,
+  kStarPlanetMatchingOpenUI = 1164,
   // CStarPlanetMatchingMan::OnRegisterAck 0xCFF020
   kStarPlanetMatchingRegisterAck = 1165,
   // CStarPlanetMatchingMan::OnUnRegisterAck 0xCFF060
@@ -3646,7 +3646,9 @@ enum class Server : int32_t {
   // CStarPlanetInvitationMan::OnRunMatchingInvitation 0xCFED00
   kStarPlanetInvitationRunMatching = 1172,
   // CStarPlanetInvitationMan::OnRegisterInvitationAck 0xCFE720
-  kStarRegisterInvitationAck = 1173,
+  kStarPlanetInvitationRegisterAck = 1173,
+  // CStarPlanetInvitationMan::OnEndInvitation 0xCFDC70
+  kStarPlanetInvitationEnd = 1174,
   // CFuncKeyMappedMan::OnInit 0x8BB230
   kFuncKeyMappedInit = 1176,
   // CFuncKeyMappedMan::OnPetConsumeItemInit 0x8BAA20

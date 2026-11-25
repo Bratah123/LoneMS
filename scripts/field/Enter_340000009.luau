@@ -1,0 +1,2 @@
+--!strict
+-- Star Planet Lobby (340000009) onUserEnter: nothing beyond the guide quests' own fieldEnter starts

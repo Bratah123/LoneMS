@@ -16,6 +16,7 @@
 #include "game/character/character_data.h"
 #include "game/character/new_character.h"
 #include "game/constants/item/item_constants.h"
+#include "game/constants/star_planet/star_planet_constants.h"
 #include "game/donor/clone_item.h"
 #include "game/evolving/evolving_system.h"
 #include "game/field/field.h"
@@ -192,6 +193,11 @@ void UserPets::OnActivatePetRequest(const int16_t position) {
   if ((static_cast<uint32_t>(user_.field()->field_template().field_limit()) &
        game::constants::kFieldOptPetLimit) != 0) {
     refuse("field limit");
+    return;
+  }
+  if (game::constants::IsStarPlanetField(user_.field()->field_id()) &&
+      !game::constants::IsStarPlanetUseableCashItem(item->base.item_id)) {
+    refuse("not a Star Planet pet");
     return;
   }
   const game::pet::PetLife life =

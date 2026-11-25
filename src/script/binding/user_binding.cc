@@ -552,6 +552,23 @@ LONEMS_SCRIPT_METHOD(User, openUI, "(self, uiType: number) -> boolean") {
                          .OpenUI(static_cast<uint16_t>(ui_type)));
 }
 
+// LP 598 to this user. UI 515 is refused: its window reads one more byte
+LONEMS_SCRIPT_METHOD(User, openUIWithOption,
+                     "(self, uiType: number, option: number) -> boolean") {
+  // CUserLocal::OnOpenUIWithOption 0x14D6660 reads a trailing u8 for UI 515
+  constexpr int32_t kOpenUIWithTrailingByte = 515;
+  const int32_t ui_type = args.CheckInt(1);
+  const int32_t option = args.CheckInt(2);
+  if (ui_type < 0 || ui_type == kOpenUIWithTrailingByte) {
+    return args.Return(false);
+  }
+  ResolveUser(self, args.state())
+      .socket()
+      .SendPacket(
+          net::packets::user::UserOpenUIWithOption(ui_type, option, {}));
+  return args.Return(true);
+}
+
 // LP 186 to this user: a FloatNotice portrait and a line
 LONEMS_SCRIPT_METHOD(User, weatherNotice,
                      "(self, text: string, type: number, ms: number) -> ()") {

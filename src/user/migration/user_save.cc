@@ -47,7 +47,8 @@ CharacterSnapshot UserSave::SnapshotCharacterData(
       .save_seq = save_seq,
       .trunk = user_.trunk().SnapshotDirtyTrunk(),
       .cash_charges = std::move(cash_charges),
-      .account_services = user_.account().changed_services()};
+      .account_services = user_.account().changed_services(),
+      .account_star_planet = user_.account().changed_star_planet_rewards()};
 }
 
 namespace {}  // namespace

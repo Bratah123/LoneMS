@@ -69,11 +69,18 @@ namespace lonems::net::packets::wvs_context {
 class InventoryPickupBatch;
 }
 
+namespace lonems::world {
+class Channel;
+}
+
 namespace lonems::game::field {
 
 class DefenseGame;
 class FpsModeState;
 class MobAttackGuard;
+namespace star_planet {
+class ScreenBoard;
+}  // namespace star_planet
 
 // What every field of one channel shares, owned by its FieldManager
 struct FieldChannel {
@@ -89,6 +96,8 @@ struct FieldChannel {
   // The channel's LP 317 world map notices of live elite bosses
   mob::EliteBossBoard* elite_boss_board = nullptr;
   const FieldManager* manager = nullptr;
+  // Counts the users of Star Planet fields. Null outside a ChannelServer
+  const world::Channel* world_channel = nullptr;
 };
 
 // A CP 641 MobMove request, decoded by the handler
@@ -726,6 +735,10 @@ class Field {
   [[nodiscard]] const UserPool& user_pool() const { return user_pool_; }
   [[nodiscard]] const NpcPool& npc_pool() const { return npc_pool_; }
   [[nodiscard]] NpcPool& npc_pool() { return npc_pool_; }
+  // NPC 1540000's Electronic Display, null in a field without it
+  [[nodiscard]] star_planet::ScreenBoard* screen_board() {
+    return screen_board_.get();
+  }
   [[nodiscard]] MobPool& mob_pool() { return mob_pool_; }
   void set_reward_modifiers(const reward::FieldRewardModifiers& modifiers) {
     reward_modifiers_ = &modifiers;
@@ -851,6 +864,11 @@ class Field {
   [[nodiscard]] bool IsSkillForbidden(int32_t skill_id) const;
   // CField::IsMoveSkillOnly 0x7826C0: refused unless a move or vehicle skill
   [[nodiscard]] bool IsMoveSkillOnly(int32_t skill_id) const;
+  // CField::IsOnlyUseSkill 0x783C60: StarPlanet dances, then the list
+  [[nodiscard]] bool IsOnlyUseSkill(int32_t skill_id) const;
+  // CField::IsUsableQuarterViewRiding 0x7826F0
+  [[nodiscard]] bool IsUsableQuarterViewRiding(int32_t skill_id) const;
+  [[nodiscard]] bool IsUsableQuarterViewAction(int32_t skill_id) const;
 
  private:
   // The field's own clock, else a shown instance time limit
@@ -1140,6 +1158,7 @@ class Field {
   std::vector<uint32_t> field_dec_hp_targets_;
   std::optional<uint8_t> witchtower_score_;
   std::unique_ptr<MobAttackGuard> mob_attack_guard_;
+  std::unique_ptr<star_planet::ScreenBoard> screen_board_;
   std::vector<uint64_t> inactive_footholds_;
   size_t inactive_foothold_count_ = 0;
   FieldClock::time_point hazard_refusal_log_after_;

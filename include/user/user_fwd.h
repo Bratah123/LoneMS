@@ -34,6 +34,7 @@ class UserMigration;
 class UserProfession;
 class UserAntiMacro;
 class UserRuneStone;
+class UserStarPlanet;
 struct CharacterSnapshot;
 struct FieldPosition;
 struct TrunkReply;

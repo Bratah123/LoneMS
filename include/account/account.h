@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "db/account_repository.h"
+#include "db/star_planet_repository.h"
 
 namespace lonems::account {
 
@@ -46,6 +47,8 @@ enum class BlockReason : uint8_t {
 
 // 0x9DD2B0 shows SP 3598 "permanently blocked" for an expiry year from 2079
 inline constexpr int64_t kPermanentBlockExpire = 3439843200000;
+// Reward Points are one balance per account, so their charges use world 0
+inline constexpr uint8_t kRewardPointChargeWorld = 0;
 
 using db::CashBalance;
 using db::CashCurrency;
@@ -148,6 +151,27 @@ class Account {
   }
   // Earned Maple Points. A new charge needs a request_id, the others ignore it
   void AddMaplePoint(int32_t amount, int64_t request_id);
+  // Earned Reward Points. A new charge needs a request_id, the others ignore it
+  void AddRewardPoint(int32_t amount, int64_t request_id);
+  // account_star_planet of the world played: the Reward Points given today
+  [[nodiscard]] const db::AccountStarPlanetRow& star_planet_rewards() const {
+    return star_planet_rewards_;
+  }
+  void LoadStarPlanetRewards(const db::AccountStarPlanetRow& row) {
+    star_planet_rewards_ = row;
+    star_planet_rewards_changed_ = false;
+  }
+  void set_star_planet_rewards(const db::AccountStarPlanetRow& row) {
+    star_planet_rewards_ = row;
+    star_planet_rewards_changed_ = true;
+  }
+  // Once changed, every later save writes it again
+  [[nodiscard]] std::optional<db::AccountStarPlanetRow>
+  changed_star_planet_rewards() const {
+    return star_planet_rewards_changed_
+               ? std::optional<db::AccountStarPlanetRow>(star_planet_rewards_)
+               : std::nullopt;
+  }
   // Closes the open charge, so its amount is fixed before any save writes it
   [[nodiscard]] std::vector<db::CashCharge> SealCashCharges();
   [[nodiscard]] std::vector<db::CashCharge> SnapshotCashCharges(
@@ -188,6 +212,8 @@ class Account {
   uint64_t cash_save_generation_ = 0;
   // The charge AddMaplePoint still adds to, sealed by the next save
   std::optional<db::CashCharge> open_cash_charge_;
+  db::AccountStarPlanetRow star_planet_rewards_;
+  bool star_planet_rewards_changed_ = false;
 };
 
 }  // namespace lonems::account

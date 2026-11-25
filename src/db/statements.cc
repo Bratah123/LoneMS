@@ -1280,6 +1280,79 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
      {.id = StatementId::kCloseOpenEntrustedShops,
       .sql = "UPDATE entrusted_shops SET state = ?, closed_at = ?, save_seq = "
              "save_seq + 1 WHERE world_id = ? AND channel = ? AND state = ?"},
+     {.id = StatementId::kSelectStarPlanetRound,
+      .sql = "SELECT round_id, ends_at FROM star_planet_round WHERE world_id "
+             "= ?"},
+     {.id = StatementId::kUpsertStarPlanetRound,
+      .sql = "INSERT INTO star_planet_round (world_id, round_id, ends_at) "
+             "VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE ends_at = "
+             "IF(VALUES(round_id) >= round_id, VALUES(ends_at), ends_at), "
+             "round_id = GREATEST(round_id, VALUES(round_id))"},
+     {.id = StatementId::kSelectStarPlanetMembers,
+      .sql = "SELECT m.character_id, c.name, m.star_point, m.round_star_point, "
+             "m.packed_look FROM star_planet_members m JOIN characters c ON "
+             "c.id = m.character_id WHERE m.world_id = ?"},
+     {.id = StatementId::kUpsertStarPlanetMember,
+      .sql = "INSERT INTO star_planet_members (character_id, world_id, "
+             "star_point, round_star_point, packed_look) VALUES (?, ?, ?, ?, "
+             "?) ON DUPLICATE KEY UPDATE world_id = VALUES(world_id), "
+             "star_point = VALUES(star_point), round_star_point = "
+             "VALUES(round_star_point), packed_look = VALUES(packed_look)"},
+     {.id = StatementId::kSettleStarPlanetMember,
+      .sql = "UPDATE star_planet_members SET star_point = ?, round_star_point "
+             "= 0 WHERE character_id = ?"},
+     {.id = StatementId::kSelectStarPlanetGameScores,
+      .sql = "SELECT character_id, game_id, score FROM star_planet_game_scores "
+             "WHERE world_id = ?"},
+     {.id = StatementId::kUpsertStarPlanetGameScore,
+      .sql = "INSERT INTO star_planet_game_scores (character_id, game_id, "
+             "world_id, score) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE "
+             "world_id = VALUES(world_id), score = VALUES(score)"},
+     {.id = StatementId::kDeleteStarPlanetGameScores,
+      .sql = "DELETE FROM star_planet_game_scores WHERE world_id = ?"},
+     {.id = StatementId::kSelectStarPlanetShiningStars,
+      .sql = "SELECT character_id, round_id, notice_type, notice_rank FROM "
+             "star_planet_shining_stars WHERE world_id = ?"},
+     {.id = StatementId::kDeleteStarPlanetShiningStars,
+      .sql = "DELETE FROM star_planet_shining_stars WHERE world_id = ?"},
+     {.id = StatementId::kInsertStarPlanetShiningStar,
+      .sql = "INSERT INTO star_planet_shining_stars (character_id, world_id, "
+             "round_id, notice_type, notice_rank) VALUES (?, ?, ?, ?, ?) ON "
+             "DUPLICATE KEY UPDATE world_id = VALUES(world_id), round_id = "
+             "VALUES(round_id), notice_type = VALUES(notice_type), "
+             "notice_rank = VALUES(notice_rank)"},
+     {.id = StatementId::kSelectAccountStarPlanet,
+      .sql = "SELECT reward_day, reward_point FROM account_star_planet WHERE "
+             "account_id = ? AND world_id = ?"},
+     {.id = StatementId::kUpsertAccountStarPlanet,
+      .sql = "INSERT INTO account_star_planet (account_id, world_id, "
+             "reward_day, reward_point) VALUES (?, ?, ?, ?) ON DUPLICATE KEY "
+             "UPDATE reward_day = VALUES(reward_day), reward_point = "
+             "VALUES(reward_point)"},
+     {.id = StatementId::kSelectStarFriends,
+      .sql = "SELECT s.friend_id, c.account_id, c.name, s.flag FROM "
+             "star_friends s JOIN characters c ON c.id = s.friend_id WHERE "
+             "s.character_id = ? ORDER BY s.flag, c.name"},
+     {.id = StatementId::kSelectStarFriendTarget,
+      .sql = "SELECT c.id, c.account_id, c.world_id, c.name, a.grade_code FROM "
+             "characters c JOIN accounts a ON a.id = c.account_id WHERE c.name "
+             "= ?"},
+     {.id = StatementId::kCountStarFriends,
+      .sql = "SELECT COUNT(*) FROM star_friends WHERE character_id = ? AND "
+             "flag = ?"},
+     {.id = StatementId::kUpsertStarFriend,
+      .sql = "INSERT INTO star_friends (character_id, friend_id, flag) VALUES "
+             "(?, ?, ?) ON DUPLICATE KEY UPDATE flag = VALUES(flag)"},
+     {.id = StatementId::kDeleteStarFriend,
+      .sql = "DELETE FROM star_friends WHERE character_id = ? AND friend_id = "
+             "?"},
+     {.id = StatementId::kSelectStarFriendPoints,
+      .sql = "SELECT s.friend_id, COALESCE(p.star_point, 0), "
+             "COALESCE(g.game_id, 0), COALESCE(g.high_score, 0) FROM "
+             "star_friends s LEFT JOIN character_star_planet p ON "
+             "p.character_id = s.friend_id LEFT JOIN "
+             "character_star_planet_games g ON g.character_id = s.friend_id "
+             "WHERE s.character_id = ? AND s.flag = ?"},
 #define LONEMS_RECORD_STATEMENTS(Type, member, table, columns, placeholders)   \
   {.id = StatementId::kSelect##Type##Records,                                  \
    .sql =                                                                      \

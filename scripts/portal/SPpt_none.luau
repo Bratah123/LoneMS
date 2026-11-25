@@ -1,0 +1,2 @@
+--!strict
+-- Central Plaza (340000010), portals with script SPpt_none: no target in Map.wz, so nothing happens

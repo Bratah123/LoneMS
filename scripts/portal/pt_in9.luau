@@ -1,0 +1,2 @@
+--!strict
+-- Central Plaza (340000010), portals pt_in9 / pt_in9_w above VIP_Throw: left to the Shining Star services

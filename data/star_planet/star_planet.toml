@@ -1,0 +1,268 @@
+# Star Planet rules with no client source. Every key is optional; a missing
+# key keeps the built-in value. !reload starplanet applies a change
+
+# Round end: local weekday (0 Sunday to 6 Saturday), Thursday as in GMS
+round_weekday = 4
+# Round end: local hour (0 to 23), 12 AM as in GMS
+round_hour = 0
+# Shining Stars per round: the top ranks by Star Point
+shining_star_star_point_ranks = 100
+# Shining Stars per round: the top ranks of each game
+shining_star_game_ranks = 5
+# Rows of each ranking list (GMS shows the top 100)
+ranker_list_size = 100
+# Rows above and below the player in the "near me" list
+near_rows = 5
+# Seconds between two published ranking boards
+board_publish_seconds = 60
+# Seconds between two writes of ranking rows
+board_flush_seconds = 60
+
+# Reward Points a world may give from Star Planet per account and day
+reward_point_daily_cap = 1500
+
+# Seconds of matching penalty after leaving or declining a game
+matching_penalty_seconds = 600
+# Seconds a short table waits before it starts with at least the minimum
+matching_wait_seconds = 60
+# Milliseconds to accept a match (the client draws 10.5 s)
+matching_assent_millis = 11000
+# Milliseconds of the transfer window (the client draws 5.5 s)
+matching_transfer_millis = 5500
+# Seconds a game waits for its players to enter
+enter_grace_seconds = 10
+
+# Star Points per matched game while Oh So Popular (2023390) is active
+popular_buff_star_points = 1
+# Reward Points per matched game while Pig Dreamer (2023393) is active
+pig_dreamer_reward_points = 5
+
+# Star Points earned in a day per 25% of the EXP gauge
+exp_gauge_star_points_per_step = 25
+# 2x EXP coupons of 15, 30, 45 and 60 minutes
+exp_coupons = [2450096, 2450097, 2450098, 2450099]
+
+# Fortune Teller: % chance of each single fortune
+fortune_single_percent = 23
+# Fortune Teller: % chance of all four fortunes at once
+fortune_all_percent = 8
+# Fortune Teller: % chance of an autograph
+fortune_autograph_percent = 10
+# Fortune Teller: Star Points of an autograph
+fortune_autograph_star_points = 3
+
+# Lucky Ticket: % chance that a mark is Lucky
+lucky_mark_percent = 30
+# Lucky Ticket: % chance under Ancestor's Blessing (2023391)
+lucky_mark_blessed_percent = 50
+# Minutes Frilly stays in the plaza
+lucky_ticket_minutes = 11
+# Star Points for 3, 2, 1 and 0 Lucky marks
+lucky_ticket_star_points = [10, 5, 3, 1]
+
+# World events run from this local hour
+world_event_first_hour = 12
+# World events run until this local hour
+world_event_last_hour = 22
+# Seconds between the invitation and the start
+world_event_invite_seconds = 60
+# Fewest accepted players that start an event
+world_event_min_players = 2
+# Most players of one event
+world_event_max_players = 100
+# Seconds between two Star Bingo numbers
+bingo_draw_seconds = 5
+# Most numbers drawn in one Star Bingo
+bingo_max_numbers = 50
+# Players who can win one Star Bingo
+bingo_winners = 30
+# Star Points for the 1st, the 2nd to 10th and the 11th to 30th bingo
+bingo_star_points = [10, 7, 4]
+# Most rounds of 1 vs 100 Rock-Paper-Scissors
+hundred_rps_max_rounds = 15
+# Star Points for the last player, 3 or more wins and fewer wins
+hundred_rps_star_points = [15, 8, 5]
+# Minutes of the Celebrity Photo Op
+photo_op_minutes = 5
+# Star Points of the four Photo Op poses
+photo_op_star_points = [1, 2, 3, 4]
+# The first place hat or mask of a world event, 0 for none
+world_event_prize_item = 0
+
+# Items the Trend Shop may try on at once, at most 8
+trend_shop_max_checks = 8
+# Trend Shop catalog: equip item ids, a starter set of cash equips (hats,
+# eyewear, overalls, tops, bottoms, shoes, gloves, capes, weapon skins)
+trend_shop = [
+  1000000, 1002187, 1002188, 1002032,
+  1022004, 1022008,
+  1050017, 1052002, 1052003,
+  1040001, 1040056, 1041001, 1041005,
+  1060001, 1060047, 1061001, 1061004,
+  1072010, 1072014, 1072088,
+  1082101, 1082102,
+  1102005, 1102006, 1102009,
+  1702000, 1702001,
+]
+
+# Seconds between two Electronic Display messages of one character
+screen_message_interval_seconds = 600
+# Electronic Display messages queued per channel
+screen_message_queue = 10
+# Seconds one Electronic Display message is shown
+screen_message_show_seconds = 30
+
+# One table per game id (1 One Card, 2 Mayhem! Typing, 3 Yut, 4 Monsteropoly,
+# 5 Speed RPS, 6 Attack! Typing, 9 Star Step). Arrays are by placement,
+# first place first: Reward Points, Star Points and rank points
+[[game]]
+game = 1
+# Players of a matched table
+min_users = 4
+max_users = 4
+# Players of a Party Play table, 0 when the game has none
+party_min_users = 2
+party_max_users = 4
+reward_points = [60, 54, 48, 40, 0]
+star_points = [12, 11, 10, 8, 0]
+rank_points = [3, 2, 1, 0, 0]
+
+[[game]]
+game = 2
+min_users = 3
+max_users = 3
+party_min_users = 2
+party_max_users = 3
+reward_points = [50, 40, 30, 0, 0]
+star_points = [10, 8, 6, 0, 0]
+rank_points = [3, 2, 1, 0, 0]
+
+[[game]]
+game = 3
+min_users = 2
+max_users = 2
+party_min_users = 0
+party_max_users = 0
+reward_points = [60, 40, 0, 0, 0]
+star_points = [12, 8, 0, 0, 0]
+rank_points = [3, 2, 1, 0, 0]
+
+[[game]]
+game = 4
+min_users = 3
+max_users = 3
+party_min_users = 3
+party_max_users = 3
+reward_points = [60, 50, 40, 0, 0]
+star_points = [12, 10, 8, 0, 0]
+rank_points = [3, 2, 1, 0, 0]
+
+[[game]]
+game = 5
+min_users = 1
+max_users = 1
+# Score games: Reward Points at this score or more
+score_reward_threshold = 101
+score_reward_points = 10
+# Score games: Star Points from the score above the base, by step
+score_star_point_base = 100
+score_star_point_step = 100
+
+[[game]]
+game = 6
+min_users = 1
+max_users = 1
+score_reward_threshold = 501
+score_reward_points = 10
+score_star_point_base = 500
+score_star_point_step = 0
+
+[[game]]
+game = 9
+min_users = 2
+max_users = 5
+party_min_users = 0
+party_max_users = 0
+reward_points = [60, 54, 48, 40, 30]
+star_points = [12, 11, 10, 8, 6]
+rank_points = [3, 2, 1, 0, 0]
+
+# The five daily goals: kind "play" or "win", count, Reward and Star Points
+[[daily_goal]]
+tier = 1
+quest = 43110
+kind = "play"
+count = 1
+reward_points = 50
+star_points = 10
+
+[[daily_goal]]
+tier = 2
+quest = 43210
+kind = "play"
+count = 5
+reward_points = 70
+star_points = 10
+
+[[daily_goal]]
+tier = 3
+quest = 43310
+kind = "win"
+count = 1
+reward_points = 80
+star_points = 10
+
+[[daily_goal]]
+tier = 4
+quest = 43410
+kind = "play"
+count = 10
+reward_points = 100
+star_points = 15
+
+[[daily_goal]]
+tier = 5
+quest = 43510
+kind = "win"
+count = 5
+reward_points = 150
+star_points = 15
+
+# World events each hour: kind 1 Star Bingo, 2 1 vs 100 RPS, 3 Photo Op,
+# 0 the Lucky Ticket NPC; minute past the hour
+[[world_event]]
+kind = 1
+minute = 0
+
+[[world_event]]
+kind = 2
+minute = 20
+
+[[world_event]]
+kind = 0
+minute = 30
+
+[[world_event]]
+kind = 3
+minute = 40
+
+# Fluff's cafe menu: [[cafe]] tables with item and price (mesos)
+[[cafe]]
+item = 2020009  # Orange Juice
+price = 500
+
+[[cafe]]
+item = 2020010  # Grape Juice
+price = 500
+
+[[cafe]]
+item = 2001541  # Fruity Milk
+price = 800
+
+[[cafe]]
+item = 2022258  # Coconut Juice
+price = 1000
+
+[[cafe]]
+item = 2001548  # Fresh Strawberry Juice
+price = 3000

@@ -40,6 +40,8 @@
 #include "game/constants/mob/monster_book_constants.h"
 #include "game/constants/skill/combat_constants.h"
 #include "game/constants/skill/skill_constants.h"
+#include "game/constants/star_planet/star_planet_constants.h"
+#include "game/constants/star_planet/star_planet_reward_constants.h"
 #include "game/donor/donor.h"
 #include "game/evolving/evolving_system.h"
 #include "game/familiar/familiar.h"
@@ -57,6 +59,7 @@
 #include "game/field/pool/drop_pool.h"
 #include "game/field/pool/summoned_pool.h"
 #include "game/field/quick_move/quick_move.h"
+#include "game/field/star_planet/screen_board.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/item.h"
@@ -123,6 +126,7 @@
 #include "user/quest/user_quests.h"
 #include "user/script/user_conversation.h"
 #include "user/social/user_party.h"
+#include "user/star_planet/user_star_planet.h"
 #include "user/stat/user_buffs.h"
 #include "user/stat/user_inner_ability.h"
 #include "user/stat/user_stat.h"
@@ -133,6 +137,7 @@
 #include "util/numeric.h"
 #include "util/rng.h"
 #include "util/time.h"
+#include "world/channel.h"
 #include "wz/familiar_info.h"
 #include "wz/field_info.h"
 #include "wz/item_info.h"
@@ -721,6 +726,12 @@ Field::Field(const wz::FieldTemplate& field_template,
     fps_mode_ = std::make_unique<FpsModeState>();
   }
   tagged_object_pool_.Init(field_template);
+  if (npc::Npc* screen =
+          npc_pool_.FindByTemplate(constants::kStarPlanetScreenNpc);
+      screen != nullptr) {
+    screen_board_ = std::make_unique<star_planet::ScreenBoard>();
+    screen->set_screen_board(screen_board_.get());
+  }
 }
 
 Field::~Field() = default;
@@ -943,7 +954,9 @@ void Field::AddUser(user::User& user, TransferTarget target,
 
   const bool character_data = !user.character_data_sent();
   if (character_data) {
-    user.profession().PrepareProfessionForSetField(util::NowUnixMillis());
+    const int64_t unix_now = util::NowUnixMillis();
+    user.quests().UpdateQuestEntries(unix_now);
+    user.profession().PrepareProfessionForSetField(unix_now);
   }
   const net::OutPacket set_field = net::packets::stage::SetField(
       user, channel_->channel_id, *channel_->notifier, stage_state_, target);
@@ -965,6 +978,10 @@ void Field::AddUser(user::User& user, TransferTarget target,
     user.MarkDirty();
   }
   user_pool_.Insert(user);
+  if (constants::IsStarPlanetField(field_id()) &&
+      channel_->world_channel != nullptr) {
+    channel_->world_channel->AddStarPlanetUser();
+  }
   NoteUserArrival(user.character_id(), now);
   user.socket().SendPacket(set_field);
   user.set_character_data_sent();
@@ -973,6 +990,7 @@ void Field::AddUser(user::User& user, TransferTarget target,
     user.buffs().RunSetFieldStatEvents();
     static_cast<void>(user.item_upgrade().ShowReturnEffect());
   }
+  user.star_planet().OnSetField(character_data);
 
   for (const user::User* other : user_pool_.users()) {
     if (other != &user) {
@@ -1102,6 +1120,10 @@ void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
   if (Encounter* encounter = running_encounter()) {
     EncounterContext context(*instance_, now);
     encounter->OnUserLeaving(context, user, field_id());
+  }
+  if (constants::IsStarPlanetField(field_id()) &&
+      channel_->world_channel != nullptr) {
+    channel_->world_channel->RemoveStarPlanetUser();
   }
   {
     const util::ScopeExit erase([&] { user_pool_.Erase(user); });
@@ -1325,6 +1347,9 @@ void Field::Update(const FieldClock::time_point now) {
     if (fps_mode_ != nullptr) {
       fps_mode_->Update(*this, now);
     }
+    if (screen_board_ != nullptr) {
+      screen_board_->Update(*this, now);
+    }
     if (!obtacle_atom_pool_.empty()) {
       obtacle_atom_pool_.Sweep(now);
     }
@@ -1386,6 +1411,7 @@ void Field::Update(const FieldClock::time_point now) {
         StopFollowing(*user);
       }
       user->quests().UpdateQuestTimers(unix_now);
+      user->quests().UpdateQuestEntries(unix_now);
       user->stat().UpdateEquipExt(unix_now);
       user->buffs().UpdateTemporaryStats(now);
       user->skills().UpdateSkillObjects(now);
@@ -8352,6 +8378,16 @@ constexpr int32_t kNoSkillEntryReqLevel = 1;
   return no_skill_class == skill::GetStealSkillJobLevel(skill_id);
 }
 
+// Field::SkillInfo::IsSkill 0x880F80 matches these in either list
+[[nodiscard]] bool IsNoviceSkillOutsideItsFieldType(const int32_t field_type,
+                                                    const int32_t skill_id) {
+  const int32_t novice = skill::GetNoviceSkillFromRace(skill_id);
+  return (!std::ranges::contains(kNoviceEventSkillFieldTypes, field_type) &&
+          std::ranges::contains(kNoviceEventSkills, novice)) ||
+         (field_type != kRageOfPharaohFieldType &&
+          novice == skill::SkillIdValue(skill::SkillId::kNoviceRageOfPharaoh));
+}
+
 [[nodiscard]] bool IsEveryJobForFieldSkillGate(
     [[maybe_unused]] const int32_t job) {
   return true;
@@ -8411,15 +8447,46 @@ bool Field::IsMoveSkillOnly(const int32_t skill_id) const {
          skill->info_type() > kLastMovingSkillType;
 }
 
-bool Field::IsSkillForbidden(const int32_t skill_id) const {
-  const int32_t field_type = field_template_->field_type();
-  const int32_t novice = skill::GetNoviceSkillFromRace(skill_id);
-  if (!std::ranges::contains(kNoviceEventSkillFieldTypes, field_type) &&
-      std::ranges::contains(kNoviceEventSkills, novice)) {
+bool Field::IsOnlyUseSkill(const int32_t skill_id) const {
+  if (field_template_->star_planet() != 0 &&
+      constants::IsDanceSkill(skill_id)) {
     return true;
   }
-  if (field_type != kRageOfPharaohFieldType &&
-      novice == skill::SkillIdValue(skill::SkillId::kNoviceRageOfPharaoh)) {
+  const wz::NoSkillInfo& only_use = field_template_->only_use_skill();
+  if (only_use.empty()) {
+    return false;
+  }
+  if (IsNoviceSkillOutsideItsFieldType(field_template_->field_type(),
+                                       skill_id)) {
+    return true;
+  }
+  return std::ranges::any_of(only_use.classes,
+                             [&](const int32_t only_use_class) {
+                               return IsNoSkillClass(only_use_class, skill_id);
+                             }) ||
+         std::ranges::contains(only_use.skills, skill_id);
+}
+
+bool Field::IsUsableQuarterViewRiding(const int32_t skill_id) const {
+  if (field_template_->quarter_view() == 0 ||
+      field_template_->usable_quarter_view_riding() == 0) {
+    return false;
+  }
+  const wz::SkillEntry* skill = wz::SkillInfo::Get().GetSkill(skill_id);
+  return skill != nullptr && skill->quarter_view_riding();
+}
+
+bool Field::IsUsableQuarterViewAction(const int32_t skill_id) const {
+  if (field_template_->star_planet() == 0) {
+    return false;
+  }
+  const wz::SkillEntry* skill = wz::SkillInfo::Get().GetSkill(skill_id);
+  return skill != nullptr && skill->quarter_view_action();
+}
+
+bool Field::IsSkillForbidden(const int32_t skill_id) const {
+  if (IsNoviceSkillOutsideItsFieldType(field_template_->field_type(),
+                                       skill_id)) {
     return true;
   }
   const wz::NoSkillInfo& no_skill = field_template_->no_skill();
@@ -8433,7 +8500,13 @@ bool Field::IsSkillForbidden(const int32_t skill_id) const {
 // CField::IsSkillForbidden 0x790350 stops the cast in the client
 LONEMS_JOB_SKILL_GATE(JobScope::Predicate(&IsEveryJobForFieldSkillGate)) {
   const Field* field = user.field();
-  if (field != nullptr && field->IsSkillForbidden(skill_id)) {
+  if (field != nullptr && !field->field_template().only_use_skill().empty() &&
+      !field->IsOnlyUseSkill(skill_id)) {
+    return "the field's onlyUseSkill list leaves the skill out";
+  }
+  if (field != nullptr && field->IsSkillForbidden(skill_id) &&
+      !field->IsUsableQuarterViewRiding(skill_id) &&
+      !field->IsUsableQuarterViewAction(skill_id)) {
     return "the field forbids the skill";
   }
   if (field != nullptr && field->IsMoveSkillOnly(skill_id)) {

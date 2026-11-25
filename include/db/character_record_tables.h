@@ -115,6 +115,17 @@
     "phase, floor, floors_cleared_top, remain_ms, init_ms, elapsed_ms, "       \
     "top_elapsed_ms, points_earned, exp_earned, box_item_id, end_reason, "     \
     "set_best, pills, log",                                                    \
-    "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?")
+    "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?")                                \
+  T(StarPlanetRecord, star_planet_records, "character_star_planet",            \
+    "star_point, round_star_point, settled_round, shining_star_expire, "       \
+    "shining_star_count, notice_pending, notice_type, notice_rank, "           \
+    "return_field, return_portal, matching_penalty_until, "                    \
+    "matching_penalty_seconds, daily_day, daily_star_point, "                  \
+    "exp_gauge_redeemed_day, screen_message_at",                               \
+    "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?")                          \
+  T(StarPlanetGameRecord, star_planet_games, "character_star_planet_games",    \
+    "game_id, rank_score, play_count, rank_sum, win_count, lose_count, "       \
+    "draw_count, high_score, option_owned, option_selected",                   \
+    "?, ?, ?, ?, ?, ?, ?, ?, ?, ?")
 
 #endif  // LONEMS_DB_CHARACTER_RECORD_TABLES_H_

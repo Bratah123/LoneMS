@@ -11,6 +11,8 @@
 
 #include "game/character/character_data.h"
 #include "game/constants/social/guild_constants.h"
+#include "game/constants/star_planet/star_planet_constants.h"
+#include "game/field/field.h"
 #include "game/skill/guild/guild_skill.h"
 #include "game/skill/skill_id.h"
 #include "net/packet.h"
@@ -348,7 +350,9 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kGuildRequest) {
     case GuildRequestType::kSkillLevelSetUp: {
       const auto skill_id = static_cast<int32_t>(packet.Decode4());
       const uint8_t up = packet.Decode1();
-      if (packet.failed() || packet.remaining() != 0) {
+      if (packet.failed() || packet.remaining() != 0 ||
+          (client.field() != nullptr &&
+           game::constants::IsStarPlanetField(client.field()->field_id()))) {
         client.socket().SendPacket(packets::SetSkillLevelSetUnknown(
             up == kSkillLevelUp
                 ? packets::GuildSkillLevelSetError::kLevelUp

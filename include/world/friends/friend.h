@@ -12,6 +12,7 @@
 #include "db/friend_repository.h"
 #include "game/constants/social/friend_constants.h"
 #include "net/packet.h"
+#include "world/friends/star_friend.h"
 
 namespace lonems::world::friends {
 
@@ -180,6 +181,7 @@ struct FriendCharacter {
   std::string name;
   uint8_t channel_id = 0;
   uint8_t friend_max = 0;
+  StarFriendPresence star_planet;
 };
 
 // LP 101 24's fields of the requester

@@ -59,6 +59,9 @@ class FieldManager {
   void set_shop_directory(mini_room::ShopDirectory& directory) {
     shop_directory_ = &directory;
   }
+  void set_world_channel(const world::Channel& channel) {
+    channel_.world_channel = &channel;
+  }
 
   // nullptr when FieldInfo has no such field, or for an instance that is not
   // open or does not hold the field

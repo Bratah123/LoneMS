@@ -339,6 +339,7 @@ declare class User
     function bossGradeBlocked(self, group: string, difficulty: number, withParty: boolean?): string?
     function buyDonorEquip(self, itemId: number, price: number, stats: number, attack: number, slots: number?, predecessor: number?, position: number?, sn: string?): boolean
     function buyDonorService(self, key: string, scope: string, cost: number, minutes: number?, currency: string?): boolean
+    function buyStarPlanetCafeDrink(self, itemId: number): number
     function cameraBack(self, speed: number): number
     function cameraMove(self, x: number, y: number, speed: number): number
     function cameraOnNpc(self, templateId: number): boolean
@@ -346,6 +347,7 @@ declare class User
     function cameraZoom(self, timeMs: number, scale: number, timePos: number, x: number, y: number): number
     function canExchange(self, items: { [number]: number }): boolean
     function canHold(self, itemId: number, count: number?): boolean
+    function canPostScreenMessage(self): number
     function cashItemIds(self): {number}
     function cashItemSlots(self): {{itemId: number, tab: number, position: number, sn: string, count: number}}
     function changeAllianceName(self, name: string): string
@@ -355,7 +357,13 @@ declare class User
     function checkAllianceCreate(self): string
     function checkGuildCapacity(self): string
     function checkPartyQuest(self, event: string): (string, string?)
+    function claimShiningStarReward(self, petItemId: number): number
+    function claimStarPlanetEventPrize(self, kind: number): number
+    function claimStarPlanetGradeReward(self): number
+    function claimStarPlanetLuckyTicket(self): (number, number)
+    function claimUnpaidStarPoint(self): number
     function claimVoyage(self): string?
+    function completeStarPlanetDailyGoal(self, questId: number): number
     function coreCount(self, itemId: number): number
     function createAlliance(self, name: string): string
     function createInstance(self, name: string, fieldId: number?, withParty: boolean?): never
@@ -370,9 +378,11 @@ declare class User
     function donationWorlds(self): { { id: number, name: string } }
     function donorEquipSlots(self, predecessor: number?): {{itemId: number, position: number, sn: string, cost: number}}
     function donorSkillMemory(self, key: string, prepare: boolean?): string
+    function drawStarPlanetLuckyTicket(self): (number, number, boolean)
     function dropCashItem(self, itemId: number, position: number, sn: string, count: number): never
     function enterDojang(self, mode: string): string?
     function enterMerchantUnionDock(self): string?
+    function enterStarPlanet(self): string
     function evolvePet(self, sn: string): boolean
     function exchange(self, items: { [number]: number }, meso: number?, periodDays: number?, points: { maplePoint: number?, votePoint: number?, donationPoint: number? }?, periodMinutes: number?): boolean
     function expToLevel(self, level: number): number
@@ -410,16 +420,19 @@ declare class User
     function hasDonorService(self, key: string, scope: string): boolean
     function hasFamiliar(self, familiarId: number): boolean
     function hasItem(self, itemId: number, count: number?): boolean
+    function hasStarPlanetEventPrize(self, kind: number): boolean
     function hireTutor(self, on: boolean): ()
     function incInventorySlots(self, inventoryType: number, count: number): boolean
     function increaseAllianceCapacity(self): string
     function increaseGuildCapacity(self): string
+    function isStarPlanetShiningStar(self): boolean
     function isWearing(self, itemId: number): boolean
     function isZeroBeta(self): boolean
     function itemCount(self, itemId: number): number
     function learnProfession(self, skill: number): string?
     function leaveDojang(self): ()
     function leaveInstance(self): never
+    function leaveStarPlanet(self): never
     function levelUpProfession(self, skill: number): string?
     function merchantUnionStartsLeft(self): number
     function message(self, text: string, kind: ("system" | "notice" | "gameDesc")?): ()
@@ -445,7 +458,10 @@ declare class User
     function openGuildMark(self): ()
     function openMirrorDungeonList(self): ()
     function openNpc(self, templateId: number): never
+    function openStarPlanetMatching(self, gameId: number): boolean
+    function openTrendShop(self): boolean
     function openUI(self, uiType: number): boolean
+    function openUIWithOption(self, uiType: number, option: number): boolean
     function openVessel(self): string?
     function outOfLivesIn(self, fieldId: number): boolean
     function partyMemberLacking(self, itemId: number): string?
@@ -455,6 +471,7 @@ declare class User
     function patternInput(self, pattern: string, act: number, count: number, timeMs: number): boolean
     function pets(self): { { sn: string, itemId: number, name: string, level: number, tameness: number, repleteness: number, dead: boolean, active: boolean, canEvolve: boolean } }
     function playVideo(self, path: string, muteSound: boolean?): boolean
+    function postScreenMessage(self, text: string): number
     function professionLevel(self, skill: number): number
     function professionMaxProficiency(self, skill: number): number
     function professionProficiency(self, skill: number): number
@@ -462,6 +479,8 @@ declare class User
     function quest(self, questId: number): Quest
     function questEx(self, questId: number, key: string): string
     function questState(self, questId: number): number
+    function redeemStarPlanetExpGauge(self): (number, number)
+    function redrawStarPlanetLuckyTicket(self): (number, number)
     function refreshDonorBenefits(self): ()
     function releaseCamera(self): boolean
     function removeItem(self, itemId: number, count: number?): boolean
@@ -472,11 +491,13 @@ declare class User
     function resetForcedStat(self): ()
     function resetFuncKey(self, skill: number): ()
     function retreatVoyage(self): boolean
+    function returnToStarArena(self): never
     function revivePet(self, sn: string, lifeItemId: number): boolean
     function rollNebuliteBox(self): number
     function screenAutoLetterBox(self, path: string, z: number?): ()
     function screenEffect(self, path: string): ()
     function scrollMonologue(self, text: string, align: number, speed: number, decTic: number, stayModal: boolean?): ()
+    function sendStarPlanetResult(self): boolean
     function serviceItems(self, tab: number): {{position: number, itemId: number, sn: string, count: number}}
     function setAllianceNotice(self, notice: string): string
     function setAndroidLook(self, id: number): boolean
@@ -508,10 +529,15 @@ declare class User
     function skillLevel(self, skillId: number): number
     function spawnMirrorDungeonBoss(self): boolean
     function speaker(self, templateId: number): Npc
+    function starPlanet(self): {starPoint: number, grade: number, isShiningStar: boolean, roundStarPoint: number, retentionRemaining: number, dailyStarPoint: number, expGauge: number, games: {{gameId: number, point: number, playCount: number, winCount: number}}}
+    function starPlanetCafeMenu(self): { { itemId: number, price: number } }
+    function starPlanetExpGauge(self): number
     function startMerchantUnionVoyage(self): string?
     function staticScreenMessage(self, text: string): ()
+    function takeStarPlanetPhoto(self, npcId: number): (number, number)
     function teachSkill(self, skill: number, level: number, masterLevel: number?): boolean
     function teleport(self, portal: string): boolean
+    function tellStarPlanetFortune(self): (number, number, boolean)
     function timedRecord(self, key: string, period: "day" | "week" | "lifetime"): number
     function transferDonationPoints(self, worldId: number, amount: number): boolean
     function tremble(self, heavy: boolean, delayMs: number, force: number): ()
@@ -520,6 +546,7 @@ declare class User
     function unlockInnerAbility(self): boolean
     function upgradeZeroWeapon(self, keepUpgrades: boolean): boolean
     function useEncounterPortal(self, portalId: number): never
+    function useStarPlanetMountCoupon(self, itemId: number): number
     function useVegaService(self, action: string, position: number, sn: string, itemId: number, cash: number, materialPosition: number?, materialSn: string?, materialId: number?, fever: boolean?, stars: number?, meso: number?): string
     function validLooks(self, ids: {number}): {number}
     function vegaEnhanceQuote(self, position: number, sn: string, scrollId: number, fever: boolean): {stars: number, meso: number, cash: number, success: number, destroy: number, fever: boolean, gains: {number}}?

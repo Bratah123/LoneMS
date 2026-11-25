@@ -15,7 +15,7 @@ CREATE TABLE schema_version (
   CONSTRAINT schema_version_single_row CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO schema_version (id, version) VALUES (1, 45);
+INSERT INTO schema_version (id, version) VALUES (1, 46);
 
 CREATE TABLE accounts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -1357,4 +1357,102 @@ CREATE TABLE reward_box_items (
   PRIMARY KEY (sn),
   KEY reward_box_items_character (character_id, sn),
   CONSTRAINT reward_box_items_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE character_star_planet (
+  character_id INT UNSIGNED NOT NULL,
+  star_point INT NOT NULL DEFAULT 0,
+  round_star_point INT NOT NULL DEFAULT 0,
+  settled_round INT NOT NULL DEFAULT 0,
+  shining_star_expire BIGINT NOT NULL DEFAULT 0,
+  shining_star_count INT NOT NULL DEFAULT 0,
+  notice_pending TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  notice_type INT NOT NULL DEFAULT 0,
+  notice_rank INT NOT NULL DEFAULT 0,
+  return_field INT NOT NULL DEFAULT 0,
+  return_portal TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  matching_penalty_until BIGINT NOT NULL DEFAULT 0,
+  matching_penalty_seconds INT NOT NULL DEFAULT 0,
+  daily_day INT NOT NULL DEFAULT 0,
+  daily_star_point INT NOT NULL DEFAULT 0,
+  exp_gauge_redeemed_day INT NOT NULL DEFAULT 0,
+  screen_message_at BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id),
+  CONSTRAINT character_star_planet_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE character_star_planet_games (
+  character_id INT UNSIGNED NOT NULL,
+  game_id TINYINT UNSIGNED NOT NULL,
+  rank_score INT NOT NULL DEFAULT 0,
+  play_count INT NOT NULL DEFAULT 0,
+  rank_sum INT NOT NULL DEFAULT 0,
+  win_count INT NOT NULL DEFAULT 0,
+  lose_count INT NOT NULL DEFAULT 0,
+  draw_count INT NOT NULL DEFAULT 0,
+  high_score BIGINT NOT NULL DEFAULT 0,
+  option_owned SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+  option_selected TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, game_id),
+  CONSTRAINT character_star_planet_games_game CHECK (game_id < 10),
+  CONSTRAINT character_star_planet_games_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE account_star_planet (
+  account_id INT UNSIGNED NOT NULL,
+  world_id TINYINT UNSIGNED NOT NULL,
+  reward_day INT NOT NULL DEFAULT 0,
+  reward_point INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (account_id, world_id),
+  CONSTRAINT account_star_planet_owner FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE star_planet_round (
+  world_id TINYINT UNSIGNED NOT NULL,
+  round_id INT NOT NULL DEFAULT 1,
+  ends_at BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (world_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE star_planet_members (
+  character_id INT UNSIGNED NOT NULL,
+  world_id TINYINT UNSIGNED NOT NULL,
+  star_point INT NOT NULL DEFAULT 0,
+  round_star_point INT NOT NULL DEFAULT 0,
+  packed_look BINARY(24) NOT NULL DEFAULT 0x000000000000000000000000000000000000000000000000,
+  PRIMARY KEY (character_id),
+  KEY star_planet_members_board (world_id, star_point),
+  CONSTRAINT star_planet_members_character FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE star_planet_game_scores (
+  character_id INT UNSIGNED NOT NULL,
+  game_id TINYINT UNSIGNED NOT NULL,
+  world_id TINYINT UNSIGNED NOT NULL,
+  score INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, game_id),
+  KEY star_planet_game_scores_board (world_id, game_id, score),
+  CONSTRAINT star_planet_game_scores_character FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE star_planet_shining_stars (
+  character_id INT UNSIGNED NOT NULL,
+  world_id TINYINT UNSIGNED NOT NULL,
+  round_id INT NOT NULL DEFAULT 0,
+  notice_type INT NOT NULL DEFAULT 0,
+  notice_rank INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id),
+  KEY star_planet_shining_stars_world (world_id),
+  CONSTRAINT star_planet_shining_stars_character FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE star_friends (
+  character_id INT UNSIGNED NOT NULL,
+  friend_id INT UNSIGNED NOT NULL,
+  flag TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  PRIMARY KEY (character_id, friend_id),
+  KEY star_friends_friend (friend_id),
+  CONSTRAINT star_friends_flag CHECK (flag IN (1, 2)),
+  CONSTRAINT star_friends_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE,
+  CONSTRAINT star_friends_friend FOREIGN KEY (friend_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

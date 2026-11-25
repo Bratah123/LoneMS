@@ -79,7 +79,10 @@ namespace lonems::wz {
   F(login_return, "loginReturn")                   \
   F(large_split, "largeSplit")                     \
   F(no_regen_map, "noRegenMap")                    \
-  F(no_follow_character, "nofollowCharacter")
+  F(no_follow_character, "nofollowCharacter")      \
+  F(limit_on_off_equip, "limitOnOffEquip")         \
+  F(star_planet, "StarPlanet")                     \
+  F(usable_quarter_view_riding, "usableQuarterViewRiding")
 
 #define LONEMS_FIELD_INFO_DOUBLES(F) \
   F(mob_rate, "mobRate")             \
@@ -379,6 +382,10 @@ class FieldTemplate {
     return mob_teleport_points_;
   }
   [[nodiscard]] const NoSkillInfo& no_skill() const { return no_skill_; }
+  // Map.wz onlyUseSkill, read by CField::IsOnlyUseSkill 0x783C60
+  [[nodiscard]] const NoSkillInfo& only_use_skill() const {
+    return only_use_skill_;
+  }
   [[nodiscard]] std::span<const DirectionNode> direction_nodes() const {
     return direction_nodes_;
   }
@@ -425,6 +432,7 @@ class FieldTemplate {
   std::span<const TaggedObjectRegen> tagged_object_regens_;
   std::span<const MobTeleportPoint> mob_teleport_points_;
   NoSkillInfo no_skill_;
+  NoSkillInfo only_use_skill_;
   EscortNodeInfo escort_node_info_;
 };
 

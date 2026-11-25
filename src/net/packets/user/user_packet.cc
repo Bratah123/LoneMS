@@ -543,6 +543,18 @@ OutPacket UserOpenUI(const uint16_t ui_type) {
   return packet;
 }
 
+OutPacket UserOpenUIWithOption(const int32_t ui_type, const int32_t option,
+                               const std::span<const int32_t> values) {
+  OutPacket packet(opcode::Server::kUserOpenUIWithOption);
+  packet.Encode4(static_cast<uint32_t>(ui_type));
+  packet.Encode4(static_cast<uint32_t>(option));
+  packet.Encode4(static_cast<uint32_t>(values.size()));
+  for (const int32_t value : values) {
+    packet.Encode4(static_cast<uint32_t>(value));
+  }
+  return packet;
+}
+
 OutPacket BagItemUseResult(const uint8_t bag_index, const int32_t bag_item_id,
                            const bool new_bag) {
   // OnBagItemUseResult 0x14B9FD0 ORs it with the new bag byte, both unnamed

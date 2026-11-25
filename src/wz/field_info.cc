@@ -493,6 +493,8 @@ struct FieldStageSectionRanges {
   SectionRange mob_teleport_points;
   SectionRange no_skill_classes;
   SectionRange no_skill_skills;
+  SectionRange only_use_skill_classes;
+  SectionRange only_use_skill_skills;
 };
 
 SectionRange ParseTaggedObjectRegens(const int32_t field_id, WzProperty dir,
@@ -554,6 +556,7 @@ FieldStageSectionRanges ParseFieldStageSections(
     std::vector<TaggedObjectRegen>& regens,
     std::vector<MobTeleportPoint>& points, std::vector<int32_t>& no_skill) {
   const WzProperty no_skill_dir = image["noSkill"];
+  const WzProperty only_use_skill_dir = image["onlyUseSkill"];
   FieldStageSectionRanges ranges{
       .regens = ParseTaggedObjectRegens(
           field_id, image["info"]["taggedObjRegenInfo"], regens),
@@ -562,9 +565,15 @@ FieldStageSectionRanges ParseFieldStageSections(
       .no_skill_classes =
           ParseNoSkillValues(field_id, no_skill_dir["class"], no_skill),
       .no_skill_skills =
-          ParseNoSkillValues(field_id, no_skill_dir["skill"], no_skill)};
+          ParseNoSkillValues(field_id, no_skill_dir["skill"], no_skill),
+      .only_use_skill_classes =
+          ParseNoSkillValues(field_id, only_use_skill_dir["class"], no_skill),
+      .only_use_skill_skills =
+          ParseNoSkillValues(field_id, only_use_skill_dir["skill"], no_skill)};
   ranges.no_skill_classes.present = static_cast<bool>(no_skill_dir);
   ranges.no_skill_skills.present = ranges.no_skill_classes.present;
+  ranges.only_use_skill_classes.present = static_cast<bool>(only_use_skill_dir);
+  ranges.only_use_skill_skills.present = ranges.only_use_skill_classes.present;
   return ranges;
 }
 
@@ -844,10 +853,13 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
       const FieldStageSectionRanges& linked =
           own_stage_ranges[order[static_cast<size_t>(target -
                                                      info.fields_.begin())]];
-      for (const auto member : {&FieldStageSectionRanges::regens,
-                                &FieldStageSectionRanges::mob_teleport_points,
-                                &FieldStageSectionRanges::no_skill_classes,
-                                &FieldStageSectionRanges::no_skill_skills}) {
+      for (const auto member :
+           {&FieldStageSectionRanges::regens,
+            &FieldStageSectionRanges::mob_teleport_points,
+            &FieldStageSectionRanges::no_skill_classes,
+            &FieldStageSectionRanges::no_skill_skills,
+            &FieldStageSectionRanges::only_use_skill_classes,
+            &FieldStageSectionRanges::only_use_skill_skills}) {
         if (!(stage.*member).present) {
           stage.*member = linked.*member;
         }
@@ -860,6 +872,11 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
     field.no_skill_ = {
         .classes = SliceSection(info.no_skill_values_, stage.no_skill_classes),
         .skills = SliceSection(info.no_skill_values_, stage.no_skill_skills)};
+    field.only_use_skill_ = {
+        .classes =
+            SliceSection(info.no_skill_values_, stage.only_use_skill_classes),
+        .skills =
+            SliceSection(info.no_skill_values_, stage.only_use_skill_skills)};
   }
 
   info.stats_.fields = info.fields_.size();

@@ -19,6 +19,7 @@
 #include "game/character/character_stat.h"
 #include "game/character/timed_record.h"
 #include "game/constants/character/timed_record_constants.h"
+#include "game/constants/quest/quest_entry_constants.h"
 #include "game/evolving/evolving_system.h"
 #include "game/field/field.h"
 #include "game/inventory/inventory_change.h"
@@ -26,6 +27,7 @@
 #include "game/item/item_use.h"
 #include "game/quest/quest_act.h"
 #include "game/quest/quest_demand.h"
+#include "game/quest/quest_entry.h"
 #include "game/quest/quest_progress.h"
 #include "game/shop/shop.h"
 #include "net/client_socket.h"
@@ -684,6 +686,66 @@ void UserQuests::UpdateQuestTimers(const int64_t now) {
     util::LogInfo("[Quest] {} quest {} ran out of time", user_.character_id(),
                   timer.quest_id);
   }
+}
+
+void UserQuests::UpdateQuestEntries(const int64_t now) {
+  if (now < next_quest_entry_reset_) {
+    return;
+  }
+  const std::chrono::system_clock::time_point at =
+      util::SystemTimeFromUnixMillis(now);
+  int64_t next = std::numeric_limits<int64_t>::max();
+  for (const game::quest::QuestEntryGroup& group :
+       game::quest::QuestEntryInfo::Get().groups()) {
+    if (game::quest::QuestEntryResetDue(user_.character_data().records(), group,
+                                        at)) {
+      ResetQuestEntry(group, at);
+    }
+    next =
+        std::min(next, util::UnixMillis(game::character::NextTimedRecordReset(
+                           group.period, at)));
+  }
+  next_quest_entry_reset_ = next;
+}
+
+void UserQuests::ResetQuestEntry(
+    const game::quest::QuestEntryGroup& group,
+    const std::chrono::system_clock::time_point now) {
+  // Marked first, or an unrecorded reset would repeat on every login
+  if (!SetTimedRecord(group.record_key, group.period, 1, now)) {
+    return;
+  }
+  const bool sent = user_.character_data_sent();
+  game::character::CharacterData& data = user_.mutable_character_data();
+  for (const uint16_t quest_id : group.quests) {
+    if (sent) {
+      ResetQuestWithoutAct(quest_id);
+      continue;
+    }
+    const bool performed = data.RemoveQuest(quest_id);
+    if (data.RemoveQuestComplete(quest_id) || performed) {
+      user_.MarkDirty();
+    }
+  }
+  for (const game::quest::QuestEntryCounter& counter : group.counters) {
+    for (const std::string& key : counter.keys) {
+      const std::string_view value = data.GetQuestEx(counter.quest_id, key);
+      if (value.empty() || value == game::constants::kQuestEntryCounterReset) {
+        continue;
+      }
+      if (sent) {
+        SetQuestEx(counter.quest_id, key,
+                   game::constants::kQuestEntryCounterReset);
+      } else {
+        std::ignore = data.SetQuestEx(counter.quest_id, key,
+                                      game::constants::kQuestEntryCounterReset);
+        user_.MarkDirty();
+      }
+    }
+  }
+  util::LogInfo("[Quest] {} quest entry {} reset ({} quests, {} counters)",
+                user_.character_id(), group.key, group.quests.size(),
+                group.counters.size());
 }
 
 UserQuests::UserQuests(User& user) : user_(user) {}

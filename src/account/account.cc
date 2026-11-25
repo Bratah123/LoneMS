@@ -149,6 +149,11 @@ void Account::AddPoints(const CashCurrency currency, const uint8_t world_id,
   db::BalanceOf(balance_, currency, world_id) += amount;
 }
 
+void Account::AddRewardPoint(const int32_t amount, const int64_t request_id) {
+  AddPoints(CashCurrency::kRewardPoint, kRewardPointChargeWorld, amount,
+            request_id);
+}
+
 std::vector<db::CashCharge> Account::SealCashCharges() {
   if (open_cash_charge_) {
     if (open_cash_charge_->amount != 0) {

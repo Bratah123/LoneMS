@@ -17,6 +17,7 @@
 
 #include "game/character/character_data.h"
 #include "game/constants/job/a_burster_constants.h"
+#include "game/constants/star_planet/star_planet_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
 #include "game/job/job.h"
@@ -453,6 +454,10 @@ bool CheckStartDemand(const wz::QuestTemplate& quest,
   if (quest.blocked() != 0) {
     return false;
   }
+  if (constants::IsStarPlanetField(context.field_id) &&
+      !constants::IsRecordableInHubQuest(quest.quest_id())) {
+    return false;
+  }
   const auto quest_id = static_cast<uint16_t>(quest.quest_id());
   if (GetQuestState(context.character, quest_id) == QuestState::kPerform ||
       !CanStartAgain(quest, context.character, context.now)) {
@@ -484,6 +489,10 @@ bool CheckCompleteDemand(const wz::QuestTemplate& quest,
                          const QuestDemandContext& context) {
   const wz::QuestDemand& demand = quest.complete_demand();
   if (!OnlyKeys(demand.property, kCompleteDemandKeys)) {
+    return false;
+  }
+  if (constants::IsStarPlanetField(context.field_id) &&
+      !constants::IsRecordableInHubQuest(quest.quest_id())) {
     return false;
   }
   const auto quest_id = static_cast<uint16_t>(quest.quest_id());

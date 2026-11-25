@@ -14,6 +14,9 @@
 
 #include "game/constants/social/mini_room_constants.h"
 #include "game/field/object_slots.h"
+#include "game/mini_room/board_game/multi_yut_game.h"
+#include "game/mini_room/board_game/one_card.h"
+#include "game/mini_room/board_game/tenth_anni_board_game.h"
 #include "game/mini_room/held_offer.h"
 #include "game/mini_room/mini_games/mini_game.h"
 #include "game/mini_room/shop/shop.h"
@@ -66,7 +69,8 @@ struct TradingRoom {
 };
 
 using MiniRoomDetail = std::variant<TradingRoom, PersonalShop, EntrustedShop,
-                                    OmokRoom, MemoryGameRoom>;
+                                    OmokRoom, MemoryGameRoom, OneCardGameRoom,
+                                    MultiYutGameRoom, TenthAnniBoardGameRoom>;
 
 // One CMiniRoomBaseDlg room. Slot 0 is the owner, or the Hired Merchant
 class MiniRoom {
@@ -112,6 +116,21 @@ class MiniRoom {
            type_ == MiniRoomType::kEntrustedShop;
   }
   [[nodiscard]] bool IsMiniGame() const { return mini_game() != nullptr; }
+  // A Star Planet board game, opened and seated only by the server
+  [[nodiscard]] bool IsBoardGame() const {
+    return type_ == MiniRoomType::kMultiYutGame ||
+           type_ == MiniRoomType::kTenthAnniBoardGame ||
+           type_ == MiniRoomType::kOneCardGameRoom;
+  }
+  [[nodiscard]] OneCardGameRoom* one_card() {
+    return std::get_if<OneCardGameRoom>(&detail_);
+  }
+  [[nodiscard]] MultiYutGameRoom* multi_yut_game() {
+    return std::get_if<MultiYutGameRoom>(&detail_);
+  }
+  [[nodiscard]] TenthAnniBoardGameRoom* tenth_anni_board_game() {
+    return std::get_if<TenthAnniBoardGameRoom>(&detail_);
+  }
   [[nodiscard]] int32_t game_id() const { return std::to_underlying(type_); }
   [[nodiscard]] MiniGameRoom* mini_game();
   [[nodiscard]] const MiniGameRoom* mini_game() const;

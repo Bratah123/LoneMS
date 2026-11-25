@@ -44,6 +44,8 @@ struct ServerSettings {
   int32_t mob_maple_point_party_bonus_max_percent = 10;
   // Kills between automatic Lie Detector tests, 0 turns them off
   int32_t anti_macro_auto_kills = 0;
+  // Star Planet channels asked for, before the channels_per_world cut
+  uint8_t star_planet_channels = 1;
   // False locks the race on race select and refuses its CP 73
   std::array<bool, kRaceSelectCount> enabled_races = DefaultEnabledRaces();
   // OnUpdateGMBoard 0x16BCC60 -> CWvsContext+27248, 0 never notifies
@@ -59,6 +61,12 @@ struct ServerSettings {
   }
   [[nodiscard]] bool IsRaceEnabled(int32_t race) const;
   [[nodiscard]] bool IsBuffedChannel(uint8_t channel_id) const;
+  // The world's channel ids 2 .. count + 1, 0 when Star Planet is closed
+  [[nodiscard]] uint8_t StarPlanetChannelCount() const;
+  [[nodiscard]] bool IsStarPlanetOpen() const {
+    return StarPlanetChannelCount() > 0;
+  }
+  [[nodiscard]] bool IsStarPlanetChannel(uint8_t channel_id) const;
   // CLogin+1388 starts all false, so without this table every race is locked
   [[nodiscard]] RaceSelectOrder MakeRaceSelectOrder() const;
 };

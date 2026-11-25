@@ -25,6 +25,7 @@
 #include "game/commerce/commerce.h"
 #include "game/constants/instance/dojang_constants.h"
 #include "game/constants/social/guild_constants.h"
+#include "game/constants/star_planet/star_planet_constants.h"
 #include "game/evolving/evolving_system.h"
 #include "game/field/field.h"
 #include "game/field/field_data.h"
@@ -60,6 +61,7 @@
 #include "server/channel/mini_room/shop/shop_scanner.h"
 #include "server/channel/reward_box.h"
 #include "server/channel/script_conversation.h"
+#include "server/channel/star_planet_hub.h"
 #include "server/chat/chat_server.h"
 #include "server/migration/account_sessions.h"
 #include "server/migration/migration.h"
@@ -164,7 +166,8 @@ bool IsItemUseRequest(const uint16_t opcode) {
 }
 
 bool CanMigrateFromField(const user::User& user,
-                         const game::field::Field* field) {
+                         const game::field::Field* field,
+                         const bool ignore_migrate_limit = false) {
   if (user.mini_room().mini_room_sn() != 0) {
     const auto* room =
         field != nullptr
@@ -176,9 +179,25 @@ bool CanMigrateFromField(const user::User& user,
   }
   return field != nullptr && user.state() == user::UserState::kInField &&
          !user.anti_macro().test().active() &&
-         (field->field_template().field_limit() & kFieldOptMigrateLimit) == 0 &&
+         (ignore_migrate_limit || (field->field_template().field_limit() &
+                                   kFieldOptMigrateLimit) == 0) &&
          user.character_data().character_stat().hp > 0 &&
          !user.Busy(kMigrateBlockers);
+}
+
+// A Star Planet field changes only to another hub channel with room
+[[nodiscard]] bool CanTransferStarPlanet(
+    const game::field::Field& field, const world::Channel& target,
+    const std::optional<int32_t> destination) {
+  const int32_t destination_field = destination.value_or(field.field_id());
+  if (game::constants::IsStarPlanetField(field.field_id()) &&
+      (game::constants::IsStarPlanetGameField(field.field_id()) ||
+       !GetServerSettings().IsStarPlanetChannel(target.channel_id()))) {
+    return false;
+  }
+  return !game::constants::IsStarPlanetField(destination_field) ||
+         (GetServerSettings().IsStarPlanetChannel(target.channel_id()) &&
+          HasStarPlanetRoom(target));
 }
 
 void SendBuffedChannelNotice(const user::User& user, const uint8_t channel_id) {
@@ -253,8 +272,11 @@ ChannelServer::ChannelServer(
                              .log_quiet_packets = kLogMovementPackets}) {
   party_service_.RegisterChannel(channel.channel_id(), *this);
   field_manager_.set_shop_directory(world.shop_directory());
+  field_manager_.set_world_channel(channel_);
   field_manager_.set_on_user_transferred([this](user::User& user) {
     evolving_entry_.OnFieldChanged(user);
+    star_planet_matching_.OnFieldChanged(user);
+    star_planet_world_events_.OnFieldChanged(user);
     party_service_.OnUserMove(user.character_id(), channel_.channel_id(),
                               MakePartyCharacter(user).field_id);
     RunFieldEnterScripts(*this, user);
@@ -295,6 +317,7 @@ void ChannelServer::Start() {
   });
   asio::post(game_context_, [this] {
     field_manager_.Start();
+    star_planet_world_events_.Start();
     item_sn_allocator_->Prefetch();
     CloseEntrustedShopsAtStart(*this);
     ScheduleAutoSave(
@@ -309,6 +332,8 @@ size_t ChannelServer::Shutdown() {
     stopped_ = true;
     auto_save_timer_.cancel();
     wait_queue_.Stop();
+    star_planet_matching_.Stop();
+    star_planet_world_events_.Stop();
     evolving_entry_.Stop();
     field_manager_.EndMiniGamesForShutdown();
     std::vector<std::shared_ptr<net::ClientSocket>> sockets;
@@ -477,6 +502,9 @@ void ChannelServer::OnPacket(net::ClientSocket& socket, net::InPacket& packet) {
     user->inventory().ApplyInventoryChange({}, true);
     return;
   }
+  if (user != nullptr && RefuseStarPlanetFieldRequest(*user, packet.unread())) {
+    return;
+  }
   net::DispatchPacket(*this, tcp_server_.name(), socket, packet);
 }
 
@@ -556,8 +584,11 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
       game::field::FieldClock::now();
   const game::character::CharacterStat& stat =
       entered.character_data().character_stat();
-  game::field::Field* field =
-      field_manager_.Resolve(static_cast<int32_t>(stat.pos_map), now);
+  const std::optional<int32_t> hub_fallback =
+      StarPlanetEntryFallback(static_cast<int32_t>(stat.pos_map), channel_,
+                              ticket.source == MigrationSource::kGame);
+  game::field::Field* field = field_manager_.Resolve(
+      hub_fallback.value_or(static_cast<int32_t>(stat.pos_map)), now);
   if (field == nullptr) {
     util::LogError("[{}] No field for character {}.", name(),
                    entered.character_id());
@@ -565,6 +596,7 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
     return;
   }
   SendEventList(*socket, util::NowUnixMillis());
+  PrepareStarPlanetEntry(entered);
   field->AddUser(entered,
                  game::field::TransferTarget{.field_id = field->field_id(),
                                              .portal = stat.portal,
@@ -589,6 +621,7 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
   if (dojang_service_ != nullptr) {
     dojang_service_->OnUserEnter(channel_.channel_id(), entered.character_id());
   }
+  OnStarPlanetUserEnter(entered);
   if (guild_service_ != nullptr) {
     guild_service_->OnUserEnter(MakeGuildCharacter(entered));
   }
@@ -608,6 +641,7 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
   LoadRewardBox(*this, entered);
   util::LogInfo("[{}] Character {} entered field {}.", name(),
                 entered.character_id(), field->field_id());
+  star_planet_world_events_.OnFieldChanged(entered);
   RunFieldEnterScripts(*this, entered);
   if (ticket.shop_link) {
     EnterLinkedShop(*this, entered, *ticket.shop_link);
@@ -619,6 +653,8 @@ bool ChannelServer::MigrateUser(user::User& user, MigrationTicket ticket) {
     return false;
   }
   wait_queue_.OnUserLeave(user.character_id());
+  star_planet_matching_.OnUserLeave(user.character_id());
+  star_planet_world_events_.OnUserLeave(user.character_id());
   evolving_entry_.OnLeave(user.character_id());
   const uint32_t familiar_id = user.familiars().TakeFamiliarForMigration();
   user.skills().CloseTownPortal(game::field::TownPortalRemoveType::kInstant);
@@ -676,6 +712,7 @@ bool ChannelServer::MigrateUser(user::User& user, MigrationTicket ticket) {
   if (dojang_service_ != nullptr) {
     dojang_service_->OnUserLeave(channel_.channel_id(), user.character_id());
   }
+  OnStarPlanetUserLeave(user);
   if (guild_service_ != nullptr) {
     guild_service_->OnUserMigrate(user.character_id(), cash_shop);
   }
@@ -697,7 +734,10 @@ TransferChannelResult ChannelServer::TransferChannel(
   const world::Channel* target = world_.GetChannel(channel_id);
   if (stopped_ || target == nullptr ||
       target->channel_id() == channel_.channel_id() ||
-      !CanMigrateFromField(user, field)) {
+      !CanMigrateFromField(user, field) ||
+      !CanTransferStarPlanet(*field, *target, field_id) ||
+      star_planet_matching_.BlocksMigration(user.character_id()) ||
+      star_planet_world_events_.InWorldEvent(user)) {
     return TransferChannelResult::kRefused;
   }
   game::character::CharacterStat& stat =
@@ -759,13 +799,45 @@ TransferChannelResult ChannelServer::TransferFreeMarket(
   return TransferChannelResult::kMigrated;
 }
 
+TransferChannelResult ChannelServer::TransferToHub(
+    user::User& user, const uint8_t channel_id,
+    const std::chrono::steady_clock::time_point now) {
+  const game::field::Field* field = user.field();
+  if (field == nullptr ||
+      !game::constants::IsStarPlanetWaitingAndGatewayField(field->field_id())) {
+    return TransferChannelResult::kRefused;
+  }
+  if (channel_id != channel_.channel_id()) {
+    return TransferChannel(user, channel_id, now,
+                           game::constants::kStarPlanetMainEntrance);
+  }
+  if (!user.migration().TryTransferChannelRequest(now)) {
+    return TransferChannelResult::kThrottled;
+  }
+  if (stopped_ || !CanMigrateFromField(user, field) ||
+      !CanTransferStarPlanet(*field, channel_,
+                             game::constants::kStarPlanetMainEntrance)) {
+    return TransferChannelResult::kRefused;
+  }
+  game::field::TransferTarget entrance;
+  entrance.field_id = game::constants::kStarPlanetMainEntrance;
+  field_manager_.TransferUser(user, entrance, game::field::FieldClock::now());
+  return TransferChannelResult::kMigrated;
+}
+
 TransferChannelResult ChannelServer::MigrateToCashShop(
     user::User& user, const std::chrono::steady_clock::time_point now) {
   if (!user.migration().TryTransferChannelRequest(now)) {
     return TransferChannelResult::kThrottled;
   }
   const game::field::Field* field = user.field();
-  if (stopped_ || !CanMigrateFromField(user, field)) {
+  const bool star_planet =
+      field != nullptr && game::constants::IsStarPlanetField(field->field_id());
+  if (stopped_ || !CanMigrateFromField(user, field, star_planet) ||
+      (star_planet &&
+       IsStarPlanetCashShopRefused(
+           *field, star_planet_world_events_.InWorldEvent(user))) ||
+      star_planet_matching_.BlocksMigration(user.character_id())) {
     return TransferChannelResult::kRefused;
   }
   game::character::CharacterStat& stat =
@@ -801,6 +873,8 @@ void ChannelServer::LeaveGame(user::User& user) {
     return;
   }
   wait_queue_.OnUserLeave(user.character_id());
+  star_planet_matching_.OnUserLeave(user.character_id());
+  star_planet_world_events_.OnUserLeave(user.character_id());
   evolving_entry_.OnLeave(user.character_id());
   try {
     user.skills().CloseTownPortal(game::field::TownPortalRemoveType::kInstant);
@@ -835,6 +909,7 @@ void ChannelServer::LeaveGame(user::User& user) {
             .trunk = std::move(trunk),
             .cash_charges = user.mutable_account().SealCashCharges(),
             .account_services = user.account().changed_services(),
+            .account_star_planet = user.account().changed_star_planet_rewards(),
             .rename = user.save().rename()},
         std::move(release));
   } else {
@@ -845,6 +920,7 @@ void ChannelServer::LeaveGame(user::User& user) {
   if (dojang_service_ != nullptr) {
     dojang_service_->OnUserLeave(channel_.channel_id(), user.character_id());
   }
+  OnStarPlanetUserLeave(user);
   if (guild_service_ != nullptr) {
     guild_service_->OnUserLeave(user.character_id());
   }
@@ -1078,6 +1154,7 @@ void ChannelServer::Deliver(const world::party::PartyDelivery& delivery) {
   if (delivery.members) {
     user->party().set_party_members(*delivery.members);
     evolving_entry_.OnPartyChanged(*user);
+    star_planet_matching_.OnPartyChanged(*user);
     game::field::FieldManager::OnPartyChanged(*user);
   }
   if (delivery.packet) {
@@ -1131,6 +1208,20 @@ void ChannelServer::OnDojangWeekReset() {
   if (dojang_service_ != nullptr) {
     dojang_service_->ForceReset();
   }
+}
+
+bool ChannelServer::OnStarPlanetMatchingRequested(user::User& user,
+                                                  const int32_t game_id) {
+  const std::optional<game::constants::StarPlanetMiniGame> game =
+      game::constants::ToStarPlanetMiniGame(game_id);
+  const game::field::Field* field = user.field();
+  if (!game || field == nullptr) {
+    return false;
+  }
+  const int32_t arena = game::constants::IsStarArenaFloor(field->field_id())
+                            ? field->field_id()
+                            : game::constants::kStarPlanetGateway;
+  return star_planet_matching_.OpenWindow(user, *game, arena);
 }
 
 void ChannelServer::PostDojangRanking(
@@ -1302,7 +1393,8 @@ world::friends::FriendCharacter ChannelServer::MakeFriendCharacter(
       .account_id = user.account_id(),
       .name = user.character_data().character_stat().character_name,
       .channel_id = channel_.channel_id(),
-      .friend_max = user.character_data().ex().friend_max};
+      .friend_max = user.character_data().ex().friend_max,
+      .star_planet = MakeStarFriendPresence(user)};
 }
 
 void ChannelServer::Post(world::friends::FriendFind find) {

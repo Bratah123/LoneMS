@@ -21,6 +21,7 @@
 #include "world/friends/friend_service.h"
 #include "world/guild/guild_service.h"
 #include "world/party/party_service.h"
+#include "world/star_planet/star_planet_service.h"
 #include "world/tower_rank/tower_rank.h"
 #include "world/world.h"
 
@@ -55,6 +56,14 @@ class LoginServer : public net::PacketHandler {
   [[nodiscard]] world::dojang::DojangRankingService* FindDojangService(
       uint8_t world_id) const {
     return dojang_ == nullptr ? nullptr : dojang_->Find(world_id);
+  }
+  void set_star_planet_services(
+      world::star_planet::StarPlanetServices& services) {
+    star_planet_ = &services;
+  }
+  [[nodiscard]] world::star_planet::StarPlanetService* FindStarPlanetService(
+      uint8_t world_id) const {
+    return star_planet_ == nullptr ? nullptr : star_planet_->Find(world_id);
   }
   void set_tower_rank_services(world::tower_rank::TowerRankServices& services) {
     tower_rank_ = &services;
@@ -99,6 +108,7 @@ class LoginServer : public net::PacketHandler {
   MigrationRegistry& migrations_;
   world::party::PartyServices& parties_;
   world::dojang::DojangRankingServices* dojang_ = nullptr;
+  world::star_planet::StarPlanetServices* star_planet_ = nullptr;
   world::tower_rank::TowerRankServices* tower_rank_ = nullptr;
   world::guild::GuildServices* guilds_ = nullptr;
   world::friends::FriendServices* friends_ = nullptr;

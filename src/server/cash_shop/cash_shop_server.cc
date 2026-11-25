@@ -935,7 +935,9 @@ void CashShopServer::LeaveGame(user::User& user) {
             .key_mapped = user.key_mapped(),
             .save_seq = save_seq,
             .cash_charges = user.mutable_account().SealCashCharges(),
-            .account_services = user.account().changed_services()},
+            .account_services = user.account().changed_services(),
+            .account_star_planet =
+                user.account().changed_star_planet_rewards()},
         std::move(release));
   } else {
     user::AfterCharacterSaves(database_, user.character_id(),

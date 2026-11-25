@@ -25,6 +25,7 @@ struct CharacterSnapshot {
   // The account's earned Maple Points, written once by request id
   std::vector<db::CashCharge> cash_charges;
   std::vector<db::AccountService> account_services;
+  std::optional<db::AccountStarPlanetRow> account_star_planet = std::nullopt;
   std::optional<db::CharacterRename> rename = std::nullopt;
 };
 

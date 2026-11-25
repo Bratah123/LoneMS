@@ -1,0 +1,27 @@
+# Quests the server makes repeatable on the [reset] schedule of server.toml.
+# At each reset every quest of a group goes back to not started (in progress
+# or completed), and its counters go back to 0. Restart to apply.
+#
+# name = "<text>" | shown by !questentry
+# period = "day" or "week" | whether the group resets daily or weekly
+# quests = [<id>, ...] | the quests that reset together
+# counters = [{ quest = <id>, keys = ["<key>", ...] }, ...] | optional QuestEx
+#   values set back to 0, such as the counters the quests check
+
+[quest.star_planet_daily_goals]
+name = "Star Planet Daily Goals"
+period = "day"
+quests = [43110, 43210, 43310, 43410, 43510]
+counters = [
+  { quest = 43110, keys = ["ToCount"] },
+  { quest = 43310, keys = ["ToCount"] },
+  { quest = 43730, keys = ["ToCount", "ToWin"] },
+  { quest = 43731, keys = ["ToCount", "ToWin"] },
+  { quest = 43732, keys = ["ToCount", "ToWin"] },
+  { quest = 43733, keys = ["ToCount", "ToWin"] },
+  { quest = 43734, keys = ["ToCount", "ToWin"] },
+  { quest = 43735, keys = ["ToCount", "ToWin"] },
+  { quest = 43736, keys = ["ToCount"] },
+  { quest = 43737, keys = ["ToCount"] },
+  { quest = 43738, keys = ["ToCount"] },
+]

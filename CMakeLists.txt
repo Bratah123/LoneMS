@@ -106,7 +106,6 @@ add_library(lonems_core OBJECT
     src/account/account.cc
     src/command/command.cc
     src/command/admin_commands.cc
-    src/command/moderation_commands.cc
     src/command/player_commands.cc
     src/command/tester_commands.cc
     src/db/account_repository.cc
@@ -243,6 +242,7 @@ add_library(lonems_core OBJECT
     src/game/npc/npc.cc
     src/game/quest/quest_act.cc
     src/game/quest/quest_demand.cc
+    src/game/quest/quest_entry.cc
     src/game/quest/quest_progress.cc
     src/game/shop/shop.cc
     src/game/gachapon/gachapon.cc
@@ -822,7 +822,6 @@ target_sources(lonems_core PRIVATE
     src/net/handlers/user/making_skill_handler.cc
     src/net/handlers/field/gather_handler.cc
     src/script/binding/profession_binding.cc
-    src/command/profession_commands.cc
     src/user/inventory/user_inventory.cc
     src/user/inventory/user_item_use.cc
     src/user/inventory/user_item_upgrade.cc
@@ -876,6 +875,89 @@ target_compile_definitions(lonems_core PRIVATE
     LONEMS_SCRIPT_DIR="${CMAKE_SOURCE_DIR}/scripts"
     LONEMS_DATA_DIR="${CMAKE_SOURCE_DIR}/data"
     LONEMS_LOG_DIR="${CMAKE_SOURCE_DIR}/logs"
+)
+# Star Planet: spine
+target_sources(lonems_core PRIVATE
+    src/db/star_planet_repository.cc
+    src/game/star_planet/star_planet.cc
+    src/game/star_planet/star_planet_data.cc
+    src/net/packets/user/star_planet_rank_packet.cc
+    src/user/star_planet/user_star_planet.cc
+)
+# Star Planet phase 1: hub
+target_sources(lonems_core PRIVATE
+    src/net/handlers/user/run_script_handler.cc
+    src/script/binding/star_planet_binding.cc
+    src/server/channel/star_planet_hub.cc
+)
+# Star Planet phase 2: service
+target_sources(lonems_core PRIVATE
+    src/world/star_planet/star_planet_service.cc
+    src/server/star_planet_library.cc
+    src/net/packets/wvs_context/star_planet_packet.cc
+    src/net/handlers/star_planet/star_planet_handler.cc
+    src/server/channel/star_planet_channel.cc
+)
+# Star Planet phase 3: matching and Speed RPS
+target_sources(lonems_core PRIVATE
+    src/server/channel/star_planet_matching.cc
+    src/game/field/star_planet/star_planet_run.cc
+    src/game/field/star_planet/star_planet_rps.cc
+    src/net/packets/field/star_planet_matching_packet.cc
+    src/net/packets/field/star_planet_rps_packet.cc
+    src/net/packets/wvs_context/star_planet_result_packet.cc
+)
+# Star Planet phase 4: Typing Defense
+target_sources(lonems_core PRIVATE
+    src/game/field/star_planet/typing_game.cc
+    src/net/packets/field/typing_game_packet.cc
+)
+# Star Planet phase 5: Star Step
+target_sources(lonems_core PRIVATE
+    src/game/field/star_planet/rhythm_game_jp.cc
+    src/net/packets/field/rhythm_game_jp_packet.cc
+)
+# Star Planet phase 6: board games and One Card
+target_sources(lonems_core PRIVATE
+    src/game/field/star_planet/board_game_run.cc
+    src/game/mini_room/board_game/one_card.cc
+    src/net/packets/mini_room/board_game_packet.cc
+    src/game/mini_room/board_game/board_game_room.cc
+)
+# Star Planet phase 7: Yut
+target_sources(lonems_core PRIVATE
+    src/game/mini_room/board_game/multi_yut_game.cc
+)
+# Star Planet phase 8: Monsteropoly
+target_sources(lonems_core PRIVATE
+    src/game/mini_room/board_game/tenth_anni_board_game.cc
+    src/wz/tenth_board_game_info.cc
+)
+# Star Planet phase 9: rewards and services
+target_sources(lonems_core PRIVATE
+    src/wz/star_planet_info.cc
+    src/game/field/star_planet/screen_board.cc
+    src/game/character/packed_character_look.cc
+    src/game/star_planet/star_planet_rewards.cc
+    src/user/star_planet/user_star_planet_rewards.cc
+    src/net/packets/field/screen_board_packet.cc
+    src/net/packets/wvs_context/trend_shop_packet.cc
+    src/script/binding/star_planet_reward_binding.cc
+)
+# Star Planet phase 10: Star friends
+target_sources(lonems_core PRIVATE
+    src/net/packets/wvs_context/star_friend_packet.cc
+    src/net/handlers/wvs_context/star_friend_handler.cc
+    src/world/friends/star_friend.cc
+    src/world/friends/star_friend_service.cc
+    src/server/channel/star_friend_channel.cc
+)
+# Star Planet phase 11: world events
+target_sources(lonems_core PRIVATE
+    src/game/field/star_planet/world_event.cc
+    src/net/packets/field/field_state_packet.cc
+    src/server/channel/star_planet_world_events.cc
+    src/script/binding/star_planet_world_event_binding.cc
 )
 # CalcDamage matches the client's x87 doubles only without fused multiply-adds
 set_source_files_properties(src/game/combat/calc_damage/attack_post_step.cc PROPERTIES COMPILE_OPTIONS -ffp-contract=off)

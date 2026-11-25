@@ -18,6 +18,7 @@
 #include "db/connection.h"
 #include "db/database.h"
 #include "db/pending_money_repository.h"
+#include "db/star_planet_repository.h"
 #include "db/statements.h"
 #include "game/character/character_data.h"
 #include "game/constants/character/level_constants.h"
@@ -48,6 +49,7 @@ struct LoadedCharacter {
   user::KeyMappedData key_mapped;
   db::CashBalance balance;
   std::bitset<db::kPointWorldCount> character_worlds;
+  db::AccountStarPlanetRow star_planet_rewards;
 };
 
 db::Result<std::optional<LoadedCharacter>> LoadForMigration(
@@ -76,6 +78,11 @@ db::Result<std::optional<LoadedCharacter>> LoadForMigration(
   if (!balance) {
     return std::unexpected(std::move(balance.error()));
   }
+  auto star_planet_rewards = db::LoadAccountStarPlanet(
+      connection, loaded.character.account_id, loaded.character.world_id);
+  if (!star_planet_rewards) {
+    return std::unexpected(std::move(star_planet_rewards.error()));
+  }
   std::bitset<db::kPointWorldCount> character_worlds;
   auto worlds =
       connection.statement(db::StatementId::kSelectAccountCharacterWorlds)
@@ -103,7 +110,8 @@ db::Result<std::optional<LoadedCharacter>> LoadForMigration(
                                                    account_last_logout)),
       .key_mapped = user::KeyMappedData::LoadOrDefault(loaded.key_mapped),
       .balance = *balance,
-      .character_worlds = character_worlds};
+      .character_worlds = character_worlds,
+      .star_planet_rewards = *star_planet_rewards};
 }
 
 }  // namespace
@@ -172,6 +180,7 @@ void MigrationRegistry::BeginLoad(const account::Account& account,
             pendant_expiry, entered_account.ServiceExpiry(
                                 parts.character->world_id(), "pendant_slot"));
         entered_account.set_character_worlds(parts.character_worlds);
+        entered_account.LoadStarPlanetRewards(parts.star_planet_rewards);
         OnLoaded(character_id, session,
                  CharacterLoad{.character = std::move(parts.character),
                                .key_mapped = parts.key_mapped,
@@ -334,7 +343,9 @@ void MigrationRegistry::Abandon(MigrationTicket ticket) {
                        .key_mapped = load->key_mapped,
                        .save_seq = *ticket.unsaved_save_seq,
                        .cash_charges = load->account.SealCashCharges(),
-                       .account_services = load->account.changed_services()});
+                       .account_services = load->account.changed_services(),
+                       .account_star_planet =
+                           load->account.changed_star_planet_rewards()});
   }
   sessions_.Release(ticket.account_id, ticket.session);
 }

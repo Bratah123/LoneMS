@@ -25,11 +25,13 @@
 #include "net/packet.h"
 #include "net/packets/field/field_packet.h"
 #include "net/packets/wvs_context/friend_packet.h"
+#include "net/packets/wvs_context/star_friend_packet.h"
 #include "util/ascii.h"
 #include "util/fixed_string.h"
 #include "util/log.h"
 #include "util/time.h"
 #include "world/friends/friend.h"
+#include "world/friends/star_friend.h"
 
 namespace lonems::world::friends {
 
@@ -392,6 +394,7 @@ void FriendService::OnUserEnter(FriendCharacter character) {
       online->location = FriendLocation{.channel_id = character.channel_id,
                                         .place = FriendPlace::kChannel};
       online->friend_max = character.friend_max;
+      online->star.presence = character.star_planet;
       if (online->loaded()) {
         SendList(*online);
         if (online->messenger_mode == MessengerMode::kOnline) {
@@ -406,12 +409,16 @@ void FriendService::OnUserEnter(FriendCharacter character) {
     entry.name = character.name;
     entry.location.channel_id = character.channel_id;
     entry.friend_max = character.friend_max;
+    entry.star.presence = character.star_planet;
     online_by_account_.insert_or_assign(character.account_id,
                                         character.character_id);
     online_by_name_.insert_or_assign(MakeNameKey(character.name),
                                      character.character_id);
-    BeginLoad(online_.insert_or_assign(character.character_id, std::move(entry))
-                  .first->second);
+    FriendOnline& inserted =
+        online_.insert_or_assign(character.character_id, std::move(entry))
+            .first->second;
+    BeginLoad(inserted);
+    BeginStarLoad(inserted);
   });
 }
 
@@ -528,6 +535,12 @@ void FriendService::OnCharacterDeleted(const uint32_t character_id) {
       if (online.loaded() && online.list.Find(false, character_id) != nullptr) {
         online.list.Erase(false, character_id);
         Send(online, packets::DeleteFriendDone(false, character_id));
+      }
+      if (const StarFriendRecord* star = online.star.list.Find(character_id)) {
+        const StarFriendRecord removed = *star;
+        online.star.list.Erase(character_id);
+        Send(online,
+             packets::DeleteStarFriendDone(removed.name.view(), removed.flag));
       }
     }
     database_.Run(

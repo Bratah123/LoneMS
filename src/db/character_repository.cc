@@ -14,6 +14,7 @@
 #include "db/cash_shop_repository.h"
 #include "db/connection.h"
 #include "db/pending_money_repository.h"
+#include "db/star_planet_repository.h"
 #include "db/statements.h"
 #include "db/trunk_repository.h"
 #include "game/character/character_records.h"
@@ -321,6 +322,14 @@ Result<bool> SaveCharacter(Connection& connection, const CharacterRows& rows) {
     if (auto status = connection.statement(StatementId::kUpsertAccountService)
                           .Execute(rows.character.account_id, service.scope,
                                    service.key, service.expires_at);
+        !status) {
+      return std::unexpected(std::move(status.error()));
+    }
+  }
+  if (rows.account_star_planet) {
+    if (auto status = UpsertAccountStarPlanet(
+            connection, rows.character.account_id, rows.character.world_id,
+            *rows.account_star_planet);
         !status) {
       return std::unexpected(std::move(status.error()));
     }

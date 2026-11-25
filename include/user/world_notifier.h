@@ -14,6 +14,10 @@ namespace lonems::world::tower_rank {
 enum class TowerWorldFirst : uint8_t;
 }  // namespace lonems::world::tower_rank
 
+namespace lonems::server {
+class StarPlanetWorldEvents;
+}  // namespace lonems::server
+
 namespace lonems::user {
 
 class User;
@@ -48,6 +52,16 @@ class WorldNotifier {
   virtual void OnTowerWorldFirst(const User&,
                                  world::tower_rank::TowerWorldFirst) {}
   virtual void OnTowerRankReset() {}
+  // The Star Planet record changed: the board takes its absolute values
+  virtual void OnStarPlanetRecordChanged(const User&) {}
+  // The user entered or left the Star Planet fields
+  virtual void OnStarPlanetPresenceChanged(const User&) {}
+  // A game NPC opens the matching window. False when it was not opened
+  virtual bool OnStarPlanetMatchingRequested(User&, int32_t) { return false; }
+  // The channel's world events, for the event NPC scripts
+  virtual server::StarPlanetWorldEvents* FindStarPlanetWorldEvents() {
+    return nullptr;
+  }
   // The alliance NPC. A fee is in snapshot, refunded when it is not used
   virtual void OnAllianceCreateRequested(
       const User& user, uint32_t partner_id, std::string name,

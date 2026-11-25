@@ -1,0 +1,2 @@
+--!strict
+-- Game Center (340100099) onUserEnter: nothing beyond the guide quests' own fieldEnter starts

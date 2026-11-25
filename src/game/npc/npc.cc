@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "game/field/star_planet/screen_board.h"
 #include "net/packet.h"
 #include "wz/field_info.h"
 
@@ -51,7 +52,10 @@ void Npc::EncodeInitData(net::OutPacket& packet) const {
   packet.Encode4(static_cast<uint32_t>(fade_in_time_));
   packet.Encode4(static_cast<uint32_t>(unknown_visibility_type_732_));
   packet.EncodeStr(local_repeat_effect_);
-  packet.Encode1(has_screen_info_ ? 1 : 0);
+  packet.Encode1(screen_board_ != nullptr ? 1 : 0);
+  if (screen_board_ != nullptr) {
+    field::star_planet::EncodeScreenInfo(packet, screen_board_->current());
+  }
 }
 
 }  // namespace lonems::game::npc

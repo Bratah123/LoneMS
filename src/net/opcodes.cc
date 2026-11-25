@@ -1467,7 +1467,7 @@ struct ServerOpcodeName {
   std::string_view name;
 };
 
-constexpr std::array<ServerOpcodeName, 1223> kServerOpcodeNames = {{
+constexpr std::array<ServerOpcodeName, 1224> kServerOpcodeNames = {{
     ServerOpcodeName{.opcode = opcode::Server::kCheckPasswordResult,
                      .name = "kCheckPasswordResult"},
     ServerOpcodeName{.opcode = opcode::Server::kGuestIDLoginResult,
@@ -2114,8 +2114,8 @@ constexpr std::array<ServerOpcodeName, 1223> kServerOpcodeNames = {{
                      .name = "kUIStarPlanetMiniGameResult"},
     ServerOpcodeName{.opcode = opcode::Server::kUIStarPlanetTrendShop,
                      .name = "kUIStarPlanetTrendShop"},
-    ServerOpcodeName{.opcode = opcode::Server::kUiStarPlanetMiniGameQueue,
-                     .name = "kUiStarPlanetMiniGameQueue"},
+    ServerOpcodeName{.opcode = opcode::Server::kUIStarPlanetQueue,
+                     .name = "kUIStarPlanetQueue"},
     ServerOpcodeName{.opcode = opcode::Server::kStarPlanetRoundInfo,
                      .name = "kStarPlanetRoundInfo"},
     ServerOpcodeName{.opcode = opcode::Server::kStarPlanetResult,
@@ -3663,8 +3663,8 @@ constexpr std::array<ServerOpcodeName, 1223> kServerOpcodeNames = {{
                      .name = "kEventGroupInvitationAccept"},
     ServerOpcodeName{.opcode = opcode::Server::kEventGroupInfo,
                      .name = "kEventGroupInfo"},
-    ServerOpcodeName{.opcode = opcode::Server::kStarOpenUI,
-                     .name = "kStarOpenUI"},
+    ServerOpcodeName{.opcode = opcode::Server::kStarPlanetMatchingOpenUI,
+                     .name = "kStarPlanetMatchingOpenUI"},
     ServerOpcodeName{.opcode = opcode::Server::kStarPlanetMatchingRegisterAck,
                      .name = "kStarPlanetMatchingRegisterAck"},
     ServerOpcodeName{.opcode = opcode::Server::kStarPlanetMatchingUnRegisterAck,
@@ -3677,8 +3677,10 @@ constexpr std::array<ServerOpcodeName, 1223> kServerOpcodeNames = {{
                      .name = "kStarPlanetMatchingError"},
     ServerOpcodeName{.opcode = opcode::Server::kStarPlanetInvitationRunMatching,
                      .name = "kStarPlanetInvitationRunMatching"},
-    ServerOpcodeName{.opcode = opcode::Server::kStarRegisterInvitationAck,
-                     .name = "kStarRegisterInvitationAck"},
+    ServerOpcodeName{.opcode = opcode::Server::kStarPlanetInvitationRegisterAck,
+                     .name = "kStarPlanetInvitationRegisterAck"},
+    ServerOpcodeName{.opcode = opcode::Server::kStarPlanetInvitationEnd,
+                     .name = "kStarPlanetInvitationEnd"},
     ServerOpcodeName{.opcode = opcode::Server::kFuncKeyMappedInit,
                      .name = "kFuncKeyMappedInit"},
     ServerOpcodeName{.opcode = opcode::Server::kPetConsumeItemInit,

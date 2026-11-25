@@ -8,10 +8,12 @@
 #include "game/cash_shop/cash_shop.h"
 #include "game/character/character_data.h"
 #include "game/field/field_state.h"
+#include "game/star_planet/star_planet.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
 #include "user/combat/user_combat.h"
 #include "user/quest/user_quests.h"
+#include "user/star_planet/user_star_planet.h"
 #include "user/user.h"
 #include "util/time.h"
 
@@ -23,8 +25,6 @@ namespace {
 constexpr uint32_t kUnusedSetFieldWord = 0;
 // CWvsContext::DecodeLogoutGift 0x16AFA90: count 0 skips the three CashShopItem
 constexpr uint32_t kNoLogoutGift = 0;
-// CUser::StarPlanetRank::Decode 0xCF1B70 u8 0 means no rank follows
-constexpr uint8_t kNoStarPlanetRank = 0;
 // CStage::OnSetField 0xCF6240 calls CField::DrawStackEventGauge for this map
 constexpr int32_t kStackEventGaugeField = 910196000;
 // is_banban_base_field: the two Banban base map groups and the boss map
@@ -146,17 +146,6 @@ void EncodeTransfer(OutPacket& packet, const lonems::user::User& user,
   }
 }
 
-void EncodeStarPlanetRoundInfo(OutPacket& packet,
-                               const lonems::user::User& user) {
-  const auto& round_info = user.star_planet_round_info();
-  packet.Encode1(round_info ? 1 : 0);
-  if (round_info) {
-    packet.Encode4(static_cast<uint32_t>(round_info->round_id));
-    packet.Encode1(round_info->round_state);
-    packet.Encode8(round_info->round_end_date);
-  }
-}
-
 }  // namespace
 
 OutPacket SetField(const user::User& user, const uint8_t channel_id,
@@ -198,8 +187,9 @@ OutPacket SetField(const user::User& user, const uint8_t channel_id,
   if (target.field_id == kStackEventGaugeField) {
     packet.Encode4(static_cast<uint32_t>(field.stack_event_gauge));
   }
-  packet.Encode1(kNoStarPlanetRank);
-  EncodeStarPlanetRoundInfo(packet, user);
+  user.star_planet().MakeRank(util::NowUnixMillis()).Encode(packet);
+  game::star_planet::EncodeStarPlanetRoundInfo(packet,
+                                               user.star_planet().board());
   packet.Encode4(static_cast<uint32_t>(user.text_equip_info().size()));
   for (const auto& [key, text] : user.text_equip_info()) {
     packet.Encode4(static_cast<uint32_t>(key));

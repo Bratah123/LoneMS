@@ -601,6 +601,53 @@ struct TheSeedRecord {
                  box_item_id, end_reason, set_best, pills, log)
 };
 
+// At most one row. Times are Unix millis, days are StarPlanetDay values
+struct StarPlanetRecord {
+  int32_t star_point = 0;
+  int32_t round_star_point = 0;
+  int32_t settled_round = 0;
+  int64_t shining_star_expire = 0;
+  int32_t shining_star_count = 0;
+  uint8_t notice_pending = 0;
+  int32_t notice_type = 0;
+  int32_t notice_rank = 0;
+  int32_t return_field = 0;
+  uint8_t return_portal = 0;
+  int64_t matching_penalty_until = 0;
+  int32_t matching_penalty_seconds = 0;
+  int32_t daily_day = 0;
+  int32_t daily_star_point = 0;
+  int32_t exp_gauge_redeemed_day = 0;
+  int64_t screen_message_at = 0;
+
+  friend bool operator==(const StarPlanetRecord&,
+                         const StarPlanetRecord&) = default;
+
+  LONEMS_COLUMNS(star_point, round_star_point, settled_round,
+                 shining_star_expire, shining_star_count, notice_pending,
+                 notice_type, notice_rank, return_field, return_portal,
+                 matching_penalty_until, matching_penalty_seconds, daily_day,
+                 daily_star_point, exp_gauge_redeemed_day, screen_message_at)
+};
+
+// option_owned bit n is option n of UIMiniGame.img custom element info
+struct StarPlanetGameRecord {
+  uint8_t game_id = 0;
+  int32_t rank_score = 0;
+  int32_t play_count = 0;
+  int32_t rank_sum = 0;
+  int32_t win_count = 0;
+  int32_t lose_count = 0;
+  int32_t draw_count = 0;
+  int64_t high_score = 0;
+  uint16_t option_owned = 1;
+  uint8_t option_selected = 0;
+
+  LONEMS_COLUMNS(game_id, rank_score, play_count, rank_sum, win_count,
+                 lose_count, draw_count, high_score, option_owned,
+                 option_selected)
+};
+
 #define LONEMS_RECORD_MEMBER(Type, member, ...) std::vector<Type> member;
 
 // Every list-shaped CharacterData record, one vector per database table

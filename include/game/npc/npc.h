@@ -8,6 +8,10 @@
 #include "net/packet.h"
 #include "wz/field_info.h"
 
+namespace lonems::game::field::star_planet {
+class ScreenBoard;
+}  // namespace lonems::game::field::star_planet
+
 namespace lonems::game::npc {
 
 // Where an NPC was placed, so a field data reload can match placements
@@ -67,6 +71,11 @@ class Npc {
     foothold_ = foothold;
   }
 
+  // The field's Electronic Display, which CNpc::Init 0xB64F60 decodes
+  void set_screen_board(const field::star_planet::ScreenBoard* board) {
+    screen_board_ = board;
+  }
+
   // CNpc::Init 0xB64F60, after the object id and template id
   void EncodeInitData(net::OutPacket& packet) const;
 
@@ -88,7 +97,7 @@ class Npc {
   int32_t fade_in_time_ = 0;
   int32_t unknown_visibility_type_732_ = 0;
   std::string local_repeat_effect_;
-  bool has_screen_info_ = false;
+  const field::star_planet::ScreenBoard* screen_board_ = nullptr;
   uint32_t controller_ = 0;
   bool script_spawned_ = false;
   uint32_t script_owner_ = 0;

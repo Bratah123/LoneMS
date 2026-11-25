@@ -1,15 +1,20 @@
 #include <chrono>
 #include <cstdint>
 
+#include "game/constants/star_planet/star_planet_constants.h"
 #include "game/field/field.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "net/packets/wvs_context/character_info_packet.h"
+#include "net/packets/wvs_context/star_friend_packet.h"
+#include "net/packets/wvs_context/star_planet_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "server/channel/channel_server.h"
 #include "user/social/user_guild.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/time.h"
+#include "world/friends/star_friend.h"
 #include "wz/field_info.h"
 
 namespace lonems::server {
@@ -68,7 +73,22 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   }
   const user::User* target = field->user_pool().Find(request.character_id);
   if (target == nullptr) {
-    unlock();
+    if (request.has_name &&
+        game::constants::IsStarPlanetField(field->field_id()) &&
+        world::friends::IsStarFriendName(request.name)) {
+      client.socket().SendPacket(
+          net::packets::wvs_context::LoadStarFriendInfoFail(
+              request.character_id, request.name));
+    } else {
+      unlock();
+    }
+    return;
+  }
+  if (game::constants::IsStarPlanetField(field->field_id())) {
+    client.socket().SendPacket(
+        net::packets::star_planet::StarPlanetCharacterInfo(
+            target->character_data(), request.has_name, true,
+            util::NowUnixMillis()));
     return;
   }
   client.socket().SendPacket(net::packets::character_info::CharacterInfo(

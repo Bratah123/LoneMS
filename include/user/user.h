@@ -93,13 +93,6 @@ struct ActiveSkillEffect {
   int16_t rect_move_y = 0;
 };
 
-// CWvsContext::DecodeStarPlanetRoundInfo 0x1663D00 in CStage::OnSetField
-struct StarPlanetRoundInfo {
-  int32_t round_id = 0;
-  uint8_t round_state = 0;
-  uint64_t round_end_date = 0;
-};
-
 // CWvsContext::SendGetUpFromChairRequest 0x167A600: CP 102 seat when standing
 inline constexpr int16_t kNoFieldSeat = -1;
 
@@ -290,6 +283,10 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] const UserAntiMacro& anti_macro() const { return *anti_macro_; }
   [[nodiscard]] UserRuneStone& rune_stone() { return *rune_stone_; }
   [[nodiscard]] const UserRuneStone& rune_stone() const { return *rune_stone_; }
+  [[nodiscard]] UserStarPlanet& star_planet() { return *star_planet_; }
+  [[nodiscard]] const UserStarPlanet& star_planet() const {
+    return *star_planet_;
+  }
 
   [[nodiscard]] net::ClientSocket& socket() const { return *socket_; }
   [[nodiscard]] bool has_socket() const { return socket_ != nullptr; }
@@ -364,10 +361,6 @@ class User : public std::enable_shared_from_this<User> {
     return text_equip_info_;
   }
 
-  [[nodiscard]] const std::optional<StarPlanetRoundInfo>&
-  star_planet_round_info() const {
-    return star_planet_round_info_;
-  }
   // Present while a Tower of Oz record is attached to this session
   [[nodiscard]] const std::optional<game::field::TheSeedRun>& the_seed() const {
     return the_seed_;
@@ -481,7 +474,6 @@ class User : public std::enable_shared_from_this<User> {
   std::vector<std::pair<uint32_t, uint32_t>> client_options_;
   bool dev_ = false;
   std::vector<std::pair<int32_t, std::string>> text_equip_info_;
-  std::optional<StarPlanetRoundInfo> star_planet_round_info_;
   std::optional<game::field::TheSeedRun> the_seed_;
 
   game::field::Field* field_ = nullptr;
@@ -527,6 +519,7 @@ class User : public std::enable_shared_from_this<User> {
   std::unique_ptr<UserProfession> profession_;
   std::unique_ptr<UserAntiMacro> anti_macro_;
   std::unique_ptr<UserRuneStone> rune_stone_;
+  std::unique_ptr<UserStarPlanet> star_planet_;
 };
 
 }  // namespace lonems::user

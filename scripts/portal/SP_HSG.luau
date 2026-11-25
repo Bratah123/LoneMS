@@ -1,0 +1,2 @@
+--!strict
+-- Central Plaza (340000010), portals HSG_00-HSG_03: the stage area, left to the Shining Star services

@@ -487,7 +487,7 @@ std::optional<std::string> ReadPartyQuestTable(
     lua_pop(thread, 1);
     if (definition.pq_entry == nullptr) {
       return "partyQuest.pqEntry names no group in "
-             "data/instances/pq_entry.toml";
+             "data/timed_entries/pq_entry.toml";
     }
   } else {
     lua_pop(thread, 1);

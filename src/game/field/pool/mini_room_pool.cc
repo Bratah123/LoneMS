@@ -409,6 +409,10 @@ void MiniRoomPool::OnUserLeave(user::User& user) {
     CancelTrade(*room, MiniRoomLeaveReason::kClosed, &user);
     return;
   }
+  if (room->IsBoardGame()) {
+    LeaveBoardGame(*room, slot, user);
+    return;
+  }
   if (room->IsMiniGame()) {
     LeaveMiniGame(*room, slot, MiniRoomLeaveReason::kUserRequest, false);
     return;

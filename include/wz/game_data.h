@@ -33,7 +33,9 @@
 #include "wz/rune_stone_info.h"
 #include "wz/skill_info.h"
 #include "wz/soul_collection_info.h"
+#include "wz/star_planet_info.h"
 #include "wz/string_info.h"
+#include "wz/tenth_board_game_info.h"
 #include "wz/time_gate_info.h"
 #include "wz/waiting_lines_boss_info.h"
 #include "wz/wz_package.h"
@@ -135,6 +137,12 @@ class GameData {
   [[nodiscard]] const MakingSkillRecipeInfo& making_skill_recipe_info() const {
     return making_skill_recipe_info_;
   }
+  [[nodiscard]] const StarPlanetInfo& star_planet_info() const {
+    return star_planet_info_;
+  }
+  [[nodiscard]] const TenthBoardGameInfo& tenth_board_game_info() const {
+    return tenth_board_game_info_;
+  }
 
  private:
   std::vector<std::unique_ptr<WzPackage>> packages_;
@@ -168,6 +176,8 @@ class GameData {
   CommerceInfo commerce_info_;
   MonsterDefenseInfo monster_defense_info_;
   MakingSkillRecipeInfo making_skill_recipe_info_;
+  StarPlanetInfo star_planet_info_;
+  TenthBoardGameInfo tenth_board_game_info_;
 };
 
 }  // namespace lonems::wz

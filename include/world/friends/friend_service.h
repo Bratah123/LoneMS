@@ -8,6 +8,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -18,10 +19,12 @@
 
 #include "db/database.h"
 #include "db/friend_repository.h"
+#include "db/star_planet_repository.h"
 #include "game/constants/social/friend_constants.h"
 #include "net/packet.h"
 #include "net/packets/field/field_packet.h"
 #include "world/friends/friend.h"
+#include "world/friends/star_friend.h"
 #include "world/world_service.h"
 
 namespace lonems::world::friends {
@@ -56,6 +59,9 @@ class FriendMailbox {
   virtual void Post(FriendDelivery delivery) = 0;
   virtual void Post(FriendFind find) = 0;
 };
+
+using StarFriendFollowReply =
+    std::function<void(std::expected<StarFriendFollowTarget, FriendResult>)>;
 
 // Server-only. Owns the friend lists of one world's online characters
 class FriendService {
@@ -120,10 +126,45 @@ class FriendService {
   void Describe(uint32_t character_id, std::string name,
                 std::function<void(std::vector<std::string>)> reply);
 
+  // A field change into or out of Star Planet, or a record change
+  void OnStarPlanetChanged(uint32_t character_id, StarFriendPresence presence);
+  void LoadStarFriend(uint32_t character_id);
+  // CP 338 51, at most one per kStarFriendRefreshInterval
+  void RefreshStarFriend(uint32_t character_id);
+  void SetStarFriend(uint32_t character_id, std::string name,
+                     StarFriendFlag flag);
+  void DeleteStarFriend(uint32_t character_id, std::string name,
+                        uint32_t friend_id, StarFriendFlag flag);
+  // False when dropped: the caller answers so the client's timer moves on
+  [[nodiscard]] bool LoadStarFriendPoint(uint32_t character_id,
+                                         uint32_t friend_id);
+  void GetLocalStarFriendList(uint32_t character_id);
+  // CP 338 53: names from the buddy list, at most kStarFriendMax
+  void SetStarFriends(uint32_t character_id, std::vector<std::string> names);
+  void SetStarFriendFollowBlock(uint32_t character_id, bool blocked);
+  // False when dropped, else reply runs once on the service thread
+  [[nodiscard]] bool FollowStarFriend(uint32_t character_id, std::string name,
+                                      StarFriendFollowReply reply);
+
  private:
   enum class ListState : uint8_t {
     kLoading,
     kLoaded,
+  };
+
+  // The Star friend list kind of an online character
+  struct StarFriendState {
+    StarFriendPresence presence;
+    ListState state = ListState::kLoading;
+    uint64_t load_id = 0;
+    // CP 338 0 came while the list was loading
+    bool send_on_load = false;
+    // CP 338 55, session only: the client never sends it on its own
+    bool follow_blocked = false;
+    FriendClock::time_point last_refresh;
+    StarFriendList list;
+
+    [[nodiscard]] bool loaded() const { return state == ListState::kLoaded; }
   };
 
   // An online character, from its enter until it leaves the game
@@ -144,6 +185,7 @@ class FriendService {
     std::array<db::FriendName, game::constants::kMaxFriendRequestsInFlight>
         in_flight{};
     size_t in_flight_count = 0;
+    StarFriendState star;
 
     [[nodiscard]] bool on_channel() const {
       return location.place == FriendPlace::kChannel;
@@ -219,6 +261,28 @@ class FriendService {
   void RefuseNewRequest(uint32_t character_id,
                         db::FriendRequestOutcome outcome);
   void ApplyRepoints(const std::vector<db::FriendRepoint>& repoints);
+
+  [[nodiscard]] FriendOnline* OnlineStarLoaded(uint32_t character_id);
+  void BeginStarLoad(FriendOnline& online);
+  void OnStarLoaded(uint32_t character_id, uint64_t load_id,
+                    const std::vector<db::StarFriendRow>& rows,
+                    const std::vector<db::StarFriendPointRow>& points);
+  [[nodiscard]] static bool InStarPlanet(const FriendOnline* online);
+  [[nodiscard]] GhFriend MakeGhFriend(uint32_t friend_id,
+                                      uint32_t friend_account_id,
+                                      std::string_view name,
+                                      StarFriendFlag flag);
+  // The friend's live point when online, else the last known one
+  [[nodiscard]] std::optional<FriendStarPlanetPointInfo> MakePointInfo(
+      StarFriendRecord& record, int64_t now);
+  void SendStarList(FriendOnline& online);
+  void SendStarSingle(const FriendOnline& online,
+                      const StarFriendRecord& record);
+  void AddStarFriend(FriendOnline& online, const StarFriendRecord& record,
+                     const std::optional<StarFriendRecord>& replaced);
+  void FinishStarAdd(uint32_t character_id, const StarFriendRecord& record,
+                     const std::optional<StarFriendRecord>& replaced,
+                     bool written);
 
   asio::io_context& context_;
   db::Database& database_;

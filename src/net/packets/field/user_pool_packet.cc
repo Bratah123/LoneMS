@@ -31,10 +31,12 @@
 #include "user/profession/user_profession.h"
 #include "user/social/user_guild.h"
 #include "user/social/user_mini_room.h"
+#include "user/star_planet/user_star_planet.h"
 #include "user/stat/user_buffs.h"
 #include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/numeric.h"
+#include "util/time.h"
 #include "wz/item_info.h"
 
 namespace lonems::net::packets::user_pool {
@@ -57,8 +59,6 @@ constexpr uint8_t kEffectPvpRage = 0x08;
 constexpr uint8_t kEffectPvpChampion = 0x10;
 // CUserRemote::Init 0x1571810 flag 0x20 then m_tHitPeriodRemain_Revive
 constexpr uint8_t kEffectHitPeriodRemainRevive = 0x20;
-// CUser::StarPlanetRank::Decode 0xCF1B70 u8 0 means no rank follows
-constexpr uint8_t kNoStarPlanetRank = 0;
 // CUserRemote::Init 0x1571810 skill effect id 0 means nothing follows
 constexpr uint32_t kNoActiveSkillEffect = 0;
 // is_mix_vehicle 0xC6AC80 selects the parts list in CUserRemote::Init
@@ -384,7 +384,7 @@ OutPacket UserEnterField(const ::lonems::user::User& user) {
   packet.Encode1(remote.soul_effect ? 1 : 0);
   EncodeMixVehicleParts(packet, user);
   EncodeFlashfire(packet, remote);
-  packet.Encode1(kNoStarPlanetRank);
+  user.star_planet().MakeRank(util::NowUnixMillis()).Encode(packet);
   packet.Encode4(static_cast<uint32_t>(remote.trend_shop_look.size()));
   for (const int32_t look : remote.trend_shop_look) {
     packet.Encode4(static_cast<uint32_t>(look));

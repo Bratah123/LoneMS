@@ -87,7 +87,8 @@ FieldManager::FieldManager(
                .rng = &rng_,
                .broadcast_queue = &broadcast_queue_,
                .elite_boss_board = &elite_boss_board_,
-               .manager = this} {}
+               .manager = this,
+               .world_channel = nullptr} {}
 
 NpcReloadCount FieldManager::set_field_data(
     std::shared_ptr<const FieldDataInfo> field_data) {
