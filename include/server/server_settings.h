@@ -33,6 +33,8 @@ struct ServerSettings {
   int32_t exp_rate = 1;
   int32_t meso_rate = 1;
   int32_t drop_rate = 1;
+  // Multiplies Maple Points and NX Credit earned in play, never charges
+  int32_t nx_rate = 1;
   std::vector<world::WorldId> worlds = {world::WorldId::kScania};
   uint8_t channels_per_world = 3;
   bool buffed_channels_enabled = true;
@@ -61,6 +63,7 @@ struct ServerSettings {
   }
   [[nodiscard]] bool IsRaceEnabled(int32_t race) const;
   [[nodiscard]] bool IsBuffedChannel(uint8_t channel_id) const;
+  [[nodiscard]] int32_t ApplyNxRate(int32_t earned) const;
   // The world's channel ids 2 .. count + 1, 0 when Star Planet is closed
   [[nodiscard]] uint8_t StarPlanetChannelCount() const;
   [[nodiscard]] bool IsStarPlanetOpen() const {

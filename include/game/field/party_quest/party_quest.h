@@ -17,6 +17,7 @@
 #include "game/character/character_data.h"
 #include "game/constants/instance/party_quest_constants.h"
 #include "game/field/field_state.h"
+#include "game/inventory/inventory_change.h"
 #include "game/mob/changeable_mob.h"
 #include "world/party/party.h"
 
@@ -112,6 +113,19 @@ enum class PartyQuestLeaderLeave : uint8_t {
   kFail,
 };
 
+// Server-only. What each member gains once when the run's play is cleared
+struct PartyQuestClearReward {
+  int32_t meso = 0;
+  // Before the NX rate
+  int32_t nx_credit = 0;
+  int32_t maple_point = 0;
+  std::vector<inventory::ItemDelta> items;
+
+  [[nodiscard]] bool empty() const {
+    return meso == 0 && nx_credit == 0 && maple_point == 0 && items.empty();
+  }
+};
+
 // Server-only. An event script's partyQuest and stages tables, WZ-checked
 struct PartyQuestDefinition {
   std::string name;
@@ -145,6 +159,7 @@ struct PartyQuestDefinition {
   uint16_t clear_record = 0;
   // Pub's Party Points each member gains from a cleared run, 0 for none
   int32_t party_points = 0;
+  PartyQuestClearReward clear_reward;
   int32_t member_min = 1;
   int32_t member_max = 1;
   int32_t level_min = 1;
@@ -338,6 +353,12 @@ class PartyQuestRules {
     static_cast<void>(user);
     return exp;
   }
+  // Changes one member's clearReward copy, before the NX rate
+  virtual void AdjustClearReward(const user::User& user,
+                                 PartyQuestClearReward& reward) const {
+    static_cast<void>(user);
+    static_cast<void>(reward);
+  }
 };
 
 using PartyQuestRulesFactory = std::unique_ptr<PartyQuestRules> (*)();
@@ -465,6 +486,8 @@ class PartyQuestRun {
                       std::optional<FieldClock::time_point> stage_end,
                       FieldClock::time_point now);
   void RecordClear(user::User& user);
+  // What does not fit the bags goes to the reward box
+  void PayClearReward(user::User& user) const;
   void RecordBestTime(user::User& user) const;
   // Once, when the play ends cleared: the finish, or a reward stage's start
   void MarkPlayCleared(FieldClock::time_point now);
@@ -477,6 +500,7 @@ class PartyQuestRun {
   uint32_t party_id_ = 0;
   uint32_t leader_id_ = 0;
   bool charge_daily_ = true;
+  bool practice_ = false;
   PartyQuestPhase phase_ = PartyQuestPhase::kRunning;
   int32_t stage_ = -1;
   std::array<bool, constants::kMaxPartyQuestStages> cleared_{};

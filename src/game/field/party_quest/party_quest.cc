@@ -29,9 +29,11 @@
 #include "game/field/party_quest/pq_entry.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item.h"
+#include "game/reward_box/reward_box.h"
 #include "net/packets/field/field_packet.h"
 #include "net/packets/user/user_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
+#include "server/server_settings.h"
 #include "user/inventory/user_inventory.h"
 #include "user/quest/user_quests.h"
 #include "user/social/user_mini_room.h"
@@ -40,6 +42,7 @@
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
+#include "util/time.h"
 #include "wz/field_info.h"
 #include "wz/item_info.h"
 #include "wz/mob_info.h"
@@ -60,6 +63,18 @@ constexpr int32_t kGateOpenState = 0;
 constexpr user::UserActivities kPartyQuestEntryBlockers{
     user::UserActivity::kTrunkMove, user::UserActivity::kMiniRoomSave,
     user::UserActivity::kRewardBoxClaim, user::UserActivity::kMiniRoom};
+
+void ShowPartyQuestCashGain(user::User& user,
+                            const user::ExchangePoints& points) {
+  if (points.nx_credit > 0) {
+    user.socket().SendPacket(net::packets::wvs_context::ScriptProgressMessage(
+        std::format("You have gained {} NX Credit.", points.nx_credit)));
+  }
+  if (points.maple_point > 0) {
+    user.socket().SendPacket(net::packets::wvs_context::ScriptProgressMessage(
+        std::format("You have gained {} Maple Points.", points.maple_point)));
+  }
+}
 
 // A kKillTotal stage counts toward both goals, so one line shows both
 void ShowStageDamageProgress(const FieldInstance& instance,
@@ -348,6 +363,22 @@ std::optional<std::string> CompletePartyQuestDefinition(
   for (const int32_t item_id : definition.items) {
     if (wz::ItemInfo::Get().GetItem(item_id) == nullptr) {
       return std::format("item {} does not exist", item_id);
+    }
+  }
+  for (const inventory::ItemDelta& reward : definition.clear_reward.items) {
+    const wz::ItemTemplate* item_template =
+        wz::ItemInfo::Get().GetItem(reward.item_id);
+    if (item_template == nullptr) {
+      return std::format("clearReward item {} does not exist", reward.item_id);
+    }
+    if (reward.count <= 0 || reward.count > item::GetSlotMax(*item_template)) {
+      return std::format("clearReward item {} count must be 1 to its slotMax",
+                         reward.item_id);
+    }
+    if (definition.IsStripItem(reward.item_id)) {
+      return std::format(
+          "clearReward item {} is in items, so leaving would take it",
+          reward.item_id);
     }
   }
   if (definition.shared_pickups.size() >
@@ -768,6 +799,7 @@ PartyQuestRun::PartyQuestRun(
       party_id_(start.party_id),
       leader_id_(start.leader_id),
       charge_daily_(start.charge_daily),
+      practice_(start.practice),
       rules_(CreatePartyQuestRules(definition_->name)) {
   if (rules_ != nullptr) {
     rules_->Configure(start);
@@ -944,7 +976,10 @@ void PartyQuestRun::PullParty(FieldInstance& instance,
 }
 
 void PartyQuestRun::RecordClear(user::User& user) {
-  if ((definition_->clear_record == 0 && definition_->party_points == 0) ||
+  const bool records_nothing =
+      definition_->clear_record == 0 && definition_->party_points == 0 &&
+      definition_->clear_reward.empty() && rules_ == nullptr;
+  if (records_nothing ||
       std::ranges::contains(recorded_, user.character_id())) {
     return;
   }
@@ -958,6 +993,9 @@ void PartyQuestRun::RecordClear(user::User& user) {
     user.quests().GainPoints(constants::kPartyQuestPointQuest,
                              definition_->party_points, "Party Points");
   }
+  if (IsPlayCleared() && !practice_) {
+    PayClearReward(user);
+  }
   if (definition_->clear_record == 0) {
     return;
   }
@@ -967,6 +1005,94 @@ void PartyQuestRun::RecordClear(user::User& user) {
                            constants::kPartyQuestClearKey,
                            std::to_string(clears + 1));
   RecordBestTime(user);
+}
+
+void PartyQuestRun::PayClearReward(user::User& user) const {
+  PartyQuestClearReward reward = definition_->clear_reward;
+  if (rules_ != nullptr) {
+    rules_->AdjustClearReward(user, reward);
+  }
+  std::erase_if(reward.items, [](const inventory::ItemDelta& item) {
+    return item.count <= 0;
+  });
+  const server::ServerSettings& settings = server::GetServerSettings();
+  const user::ExchangePoints points{
+      .maple_point = settings.ApplyNxRate(std::max(reward.maple_point, 0)),
+      .nx_credit = settings.ApplyNxRate(std::max(reward.nx_credit, 0))};
+  const int32_t meso = std::max(reward.meso, 0);
+  if (meso == 0 && points.maple_point == 0 && points.nx_credit == 0 &&
+      reward.items.empty()) {
+    return;
+  }
+  user::UserInventory& user_inventory = user.inventory();
+  const std::optional<inventory::InventoryError> refused =
+      user_inventory.ExchangeItems(reward.items, meso, true, points);
+  if (!refused) {
+    ShowPartyQuestCashGain(user, points);
+    return;
+  }
+  util::LogInfo(
+      "[PartyQuest] {}: the clear reward of character {} was refused whole "
+      "(error {}), paying it part by part",
+      definition_->name, user.character_id(), std::to_underlying(*refused));
+  const reward_box::RewardBoxGrant grant{
+      .date_start = 0,
+      .date_end = 0,
+      .title = "Party Quest reward",
+      .description = "The part of a party quest reward you could not take."};
+  const int64_t now = util::NowUnixMillis();
+  bool boxed = false;
+  const auto box = [&](const reward_box::RewardBoxItem& item) {
+    if (const std::optional<std::string_view> error =
+            user_inventory.GiveRewardBox(item)) {
+      util::LogError(
+          "[PartyQuest] {}: reward box entry of item {} x{}, meso {}, Maple "
+          "Points {} for character {} lost: {}",
+          definition_->name, item.item_id, item.count, item.meso,
+          item.maple_point, user.character_id(), *error);
+      return;
+    }
+    boxed = true;
+  };
+  if (!reward.items.empty() &&
+      user_inventory.ExchangeItems(reward.items, 0, true, {}).has_value()) {
+    for (const inventory::ItemDelta& item : reward.items) {
+      box(reward_box::MakeGameItemReward(item.item_id, item.count, grant, now));
+    }
+  }
+  if (meso > 0) {
+    if (user_inventory.CanIncMoney(meso)) {
+      static_cast<void>(user_inventory.IncMoney(meso, true));
+    } else {
+      box(reward_box::MakeMesoReward(meso, grant, now));
+    }
+  }
+  if (points.maple_point > 0) {
+    const user::ExchangePoints maple_point{.maple_point = points.maple_point};
+    if (user_inventory.ExchangeItems({}, 0, false, maple_point).has_value()) {
+      box(reward_box::MakeMaplePointReward(points.maple_point, grant, now));
+    } else {
+      ShowPartyQuestCashGain(user, maple_point);
+    }
+  }
+  if (points.nx_credit > 0) {
+    const user::ExchangePoints nx_credit{.nx_credit = points.nx_credit};
+    if (const std::optional<inventory::InventoryError> error =
+            user_inventory.ExchangeItems({}, 0, false, nx_credit)) {
+      util::LogError(
+          "[PartyQuest] {}: {} NX Credit for character {} lost (error {})",
+          definition_->name, points.nx_credit, user.character_id(),
+          std::to_underlying(*error));
+    } else {
+      ShowPartyQuestCashGain(user, nx_credit);
+    }
+  }
+  if (boxed) {
+    user.socket().SendPacket(net::packets::user::UserChatMsg(
+        net::packets::user::ChatLogType::kSystem,
+        "Part of the party quest reward did not fit, so it went to your "
+        "reward box."));
+  }
 }
 
 void PartyQuestRun::RecordBestTime(user::User& user) const {

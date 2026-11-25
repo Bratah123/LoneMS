@@ -2438,7 +2438,8 @@ void Field::GiveMobMaplePoints(
       average, mob_template.level(), sharers, rule, channel_->rng, shares);
   for (const reward::MaplePointShare& share : std::span(shares).first(count)) {
     if (user::User* user = user_pool_.Find(share.character_id)) {
-      static_cast<void>(user->inventory().IncMaplePoint(share.amount, true));
+      static_cast<void>(user->inventory().IncMaplePoint(
+          settings.ApplyNxRate(share.amount), true));
     }
   }
 }

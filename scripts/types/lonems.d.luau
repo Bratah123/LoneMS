@@ -386,7 +386,7 @@ declare class User
     function enterMerchantUnionDock(self): string?
     function enterStarPlanet(self): string
     function evolvePet(self, sn: string): boolean
-    function exchange(self, items: { [number]: number }, meso: number?, periodDays: number?, points: { maplePoint: number?, votePoint: number?, donationPoint: number? }?, periodMinutes: number?): boolean
+    function exchange(self, items: { [number]: number }, meso: number?, periodDays: number?, points: { maplePoint: number?, votePoint: number?, donationPoint: number?, nxCredit: number? }?, periodMinutes: number?): boolean
     function expToLevel(self, level: number): number
     function fadeInOut(self, fadeInMs: number, holdMs: number, fadeOutMs: number, alpha: number): ()
     function familiarCount(self): number

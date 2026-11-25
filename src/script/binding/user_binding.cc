@@ -1702,7 +1702,8 @@ LONEMS_SCRIPT_METHOD(
     User, exchange,
     "(self, items: { [number]: number }, meso: number?, "
     "periodDays: number?, points: { maplePoint: number?, votePoint: number?, "
-    "donationPoint: number? }?, periodMinutes: number?) -> boolean") {
+    "donationPoint: number?, nxCredit: number? }?, periodMinutes: number?) -> "
+    "boolean") {
   ItemDeltas items{};
   const std::span<const user::ItemDelta> deltas =
       CheckItemDeltas(args, 1, items);
@@ -1714,7 +1715,8 @@ LONEMS_SCRIPT_METHOD(
   const user::ExchangePoints points{
       .maple_point = args.OptTableInt(4, "maplePoint").value_or(0),
       .vote_point = args.OptTableInt(4, "votePoint").value_or(0),
-      .donation_point = args.OptTableInt(4, "donationPoint").value_or(0)};
+      .donation_point = args.OptTableInt(4, "donationPoint").value_or(0),
+      .nx_credit = args.OptTableInt(4, "nxCredit").value_or(0)};
   const int32_t minutes = args.OptInt(5, 0);
   const int64_t now = util::NowUnixMillis();
   constexpr int64_t kLastItemExpiry =

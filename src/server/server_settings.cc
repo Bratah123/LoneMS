@@ -38,7 +38,7 @@ namespace {
  * This is just a parser for data/server.toml DO NOT EDIT SETTINGS HERE
  * @author brandon
  */
-// The highest EXP, meso or drop multiplier the file may set
+// The highest EXP, meso, drop or NX multiplier the file may set
 constexpr int64_t kMaxRate = 1000;
 constexpr int64_t kMaxPort = std::numeric_limits<uint16_t>::max();
 
@@ -128,7 +128,8 @@ constexpr std::array<std::string_view, kRaceSelectCount> MakeRaceKeyNames() {
 
 constexpr std::array<std::string_view, kRaceSelectCount> kRaceKeyNames =
     MakeRaceKeyNames();
-constexpr std::array<std::string_view, 3> kRateKeys = {"exp", "meso", "drop"};
+constexpr std::array<std::string_view, 4> kRateKeys = {"exp", "meso", "drop",
+                                                       "nx"};
 constexpr std::array<std::string_view, 5> kPortKeys = {
     "login", "channel_base", "channel_world_stride", "cash_shop", "chat"};
 constexpr std::array<std::string_view, 2> kGmBoardKeys = {"index", "url"};
@@ -444,6 +445,10 @@ bool ServerSettings::IsRaceEnabled(const int32_t race) const {
          enabled_races.at(static_cast<size_t>(race));
 }
 
+int32_t ServerSettings::ApplyNxRate(const int32_t earned) const {
+  return util::ClampToInt32(int64_t{earned} * nx_rate);
+}
+
 bool ServerSettings::IsBuffedChannel(const uint8_t channel_id) const {
   return buffed_channels_enabled && channel_id < channels_per_world &&
          std::ranges::contains(buffed_channels, int32_t{channel_id} + 1);
@@ -557,6 +562,7 @@ ServerSettingsLoadResult LoadServerSettings(const std::filesystem::path& path) {
     loader.Int(*rates, "exp", 1, kMaxRate, settings.exp_rate);
     loader.Int(*rates, "meso", 1, kMaxRate, settings.meso_rate);
     loader.Int(*rates, "drop", 1, kMaxRate, settings.drop_rate);
+    loader.Int(*rates, "nx", 1, kMaxRate, settings.nx_rate);
   }
   if (const toml::table* ports = loader.Table(root, "ports")) {
     loader.CheckKeys(*ports, kPortKeys, "[ports]");
@@ -616,8 +622,9 @@ void InitServerSettings() {
   util::LogInfo(
       "Settings from {}: worlds {} with {} channels each, public address "
       "{}.{}.{}.{}, login port {}, channel ports from {}, cash shop port {}, "
-      "chat port {}, rates EXP x{} meso x{} drop x{}, races {}, GM board {}, "
-      "buffed channels {} [{}], mob Maple Points {} +/-{}% (party share {}%, "
+      "chat port {}, rates EXP x{} meso x{} drop x{} NX x{}, races {}, "
+      "GM board {}, buffed channels {} [{}], mob Maple Points {} +/-{}% "
+      "(party share {}%, "
       "top damager +{}% per member up to {}%), Lie Detector "
       "every {} kills, Star Planet channels {}, daily reset "
       "{:02}:00 UTC, weekly reset {} {:02}:00 UTC.",
@@ -626,7 +633,7 @@ void InitServerSettings() {
       settings.public_address[2], settings.public_address[3],
       settings.login_port, settings.channel_port_base, settings.cash_shop_port,
       settings.chat_port, settings.exp_rate, settings.meso_rate,
-      settings.drop_rate, races,
+      settings.drop_rate, settings.nx_rate, races,
       settings.gm_board_index == 0
           ? std::string("off")
           : std::format("{} at {}", settings.gm_board_index,

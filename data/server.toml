@@ -35,6 +35,8 @@ channels = 1
 exp = 100
 meso = 10
 drop = 10
+# Maple Points from mob kills and NX Credit or Maple Points from party quest clears
+nx = 1
 
 # Don't change this, client connects to these ports be default (unless you know what you're doing)
 [ports]

@@ -472,9 +472,9 @@ void UserInventory::ApplyInventoryChange(
         operation.type != InventoryOperationType::kBagNewItem) {
       continue;
     }
-    const game::inventory::InventoryItem* added =
-        user_.character_data().inventory(operation.tab).Find(
-            operation.position);
+    const game::inventory::InventoryItem* added = user_.character_data()
+                                                      .inventory(operation.tab)
+                                                      .Find(operation.position);
     const int64_t added_expire =
         added != nullptr ? game::item::Base(added->item).date_expire : 0;
     if (added_expire != 0) {
@@ -1043,7 +1043,10 @@ std::optional<game::inventory::InventoryError> UserInventory::ExchangeItems(
       db::CashCharge{.currency = db::CashCurrency::kDonationPoint,
                      .amount = points.donation_point,
                      .source = {},
-                     .world_id = user_.character_data().world_id()}};
+                     .world_id = user_.character_data().world_id()},
+      db::CashCharge{.currency = db::CashCurrency::kNxCredit,
+                     .amount = points.nx_credit,
+                     .source = {}}};
   const auto required = static_cast<size_t>(
       std::ranges::count_if(charges, [&](const db::CashCharge& charge) {
         return charge.amount != 0 &&

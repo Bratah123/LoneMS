@@ -51,6 +51,7 @@ struct ExchangePoints {
   int32_t maple_point = 0;
   int32_t vote_point = 0;
   int32_t donation_point = 0;
+  int32_t nx_credit = 0;
 };
 
 class UserInventory {
@@ -198,9 +199,7 @@ class UserInventory {
   [[nodiscard]] bool WearNewEquip(int32_t item_id);
   void SendItemEffect(std::span<const game::quest::QuestActItemDelta> items);
   void ExpireGeneralItems(int64_t now_unix_millis);
-  void ScheduleGeneralItemExpiryCheck() {
-    next_general_item_expiry_check_ = 0;
-  }
+  void ScheduleGeneralItemExpiryCheck() { next_general_item_expiry_check_ = 0; }
 
   [[nodiscard]] game::inventory::ItemSnAllocator*& mutable_item_sn_allocator() {
     return item_sn_allocator_;

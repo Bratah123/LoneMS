@@ -26,6 +26,8 @@ inline constexpr std::string_view kPartyQuestBestDateKey = "date";
 // GetDiscountPointByGuildSkill 0xC57000 discounts only this point quest
 inline constexpr uint16_t kPartyQuestPointQuest = 7907;
 inline constexpr int32_t kMaxPartyQuestPointGrant = 1'000'000;
+// Of NX Credit or Maple Points in a clearReward, before the NX rate
+inline constexpr int32_t kMaxPartyQuestCashGrant = 1'000'000;
 // Timed record prefix of a PQ whose PQuest.img has no dailyChallenge
 inline constexpr std::string_view kPartyQuestDailyRecordPrefix = "pq.";
 inline constexpr std::string_view kPqEntryDataFile =
@@ -51,6 +53,7 @@ inline constexpr size_t kMaxPartyQuestEntryFields = 8;
 inline constexpr size_t kMaxPartyQuestClosedPortals = 32;
 inline constexpr size_t kMaxPartyQuestStripItems = 16;
 inline constexpr size_t kMaxPartyQuestSharedPickups = 16;
+inline constexpr size_t kMaxPartyQuestRewardItems = 8;
 inline constexpr size_t kMaxPartyQuestStageExits = 4;
 inline constexpr size_t kMaxPartyQuestStageGoals = 8;
 inline constexpr size_t kMaxPartyQuestReveals = 16;

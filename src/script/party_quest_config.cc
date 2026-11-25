@@ -2,10 +2,14 @@
 
 #include <lua.h>
 
+#include <algorithm>
+#include <array>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -341,6 +345,100 @@ std::optional<std::string> ReadStage(lua_State* thread, const int stage,
   return ReadStageGates(thread, stage, out);
 }
 
+std::optional<std::string> ReadClearRewardItems(
+    lua_State* thread, const int reward,
+    game::field::PartyQuestClearReward& out) {
+  const PartyQuestStackRestore restore(thread);
+  lua_getfield(thread, reward, "items");
+  if (lua_isnil(thread, -1)) {
+    return std::nullopt;
+  }
+  constexpr std::string_view kShape =
+      "clearReward.items must be a { [itemId] = count } table";
+  if (lua_istable(thread, -1) == 0) {
+    return std::string(kShape);
+  }
+  const int items = lua_gettop(thread);
+  const auto int32_at = [thread](const int index) -> std::optional<int32_t> {
+    if (lua_type(thread, index) != LUA_TNUMBER) {
+      return std::nullopt;
+    }
+    const double value = lua_tonumber(thread, index);
+    if (std::isnan(value) || value < 1 ||
+        value > std::numeric_limits<int32_t>::max()) {
+      return std::nullopt;
+    }
+    return static_cast<int32_t>(value);
+  };
+  lua_pushnil(thread);
+  while (lua_next(thread, items) != 0) {
+    const std::optional<int32_t> item_id = int32_at(-2);
+    const std::optional<int32_t> count = int32_at(-1);
+    if (!item_id || !count) {
+      return std::string(kShape);
+    }
+    if (out.items.size() == game::constants::kMaxPartyQuestRewardItems) {
+      return std::format("clearReward.items lists more than {} items",
+                         game::constants::kMaxPartyQuestRewardItems);
+    }
+    out.items.push_back({.item_id = *item_id, .count = *count});
+    lua_pop(thread, 1);
+  }
+  return std::nullopt;
+}
+
+std::optional<std::string> ReadClearReward(
+    lua_State* thread, const int quest,
+    game::field::PartyQuestClearReward& out) {
+  const PartyQuestStackRestore restore(thread);
+  lua_getfield(thread, quest, "clearReward");
+  if (lua_isnil(thread, -1)) {
+    return std::nullopt;
+  }
+  if (lua_istable(thread, -1) == 0) {
+    return "partyQuest.clearReward must be a table";
+  }
+  const int reward = lua_gettop(thread);
+  constexpr std::array<std::string_view, 3> kAmountKeys = {"meso", "nxCredit",
+                                                           "maplePoint"};
+  lua_pushnil(thread);
+  while (lua_next(thread, reward) != 0) {
+    size_t length = 0;
+    const char* text = lua_type(thread, -2) == LUA_TSTRING
+                           ? lua_tolstring(thread, -2, &length)
+                           : nullptr;
+    const std::string_view key =
+        text != nullptr ? std::string_view(text, length) : std::string_view();
+    if (key != "items" && !std::ranges::contains(kAmountKeys, key)) {
+      return "clearReward keys are meso, nxCredit, maplePoint and items";
+    }
+    if (key != "items" && lua_type(thread, -1) != LUA_TNUMBER) {
+      return std::format("clearReward.{} must be a number", key);
+    }
+    lua_pop(thread, 1);
+  }
+  const int64_t meso = PartyQuestInt(thread, reward, "meso").value_or(0);
+  const int64_t nx_credit =
+      PartyQuestInt(thread, reward, "nxCredit").value_or(0);
+  const int64_t maple_point =
+      PartyQuestInt(thread, reward, "maplePoint").value_or(0);
+  if (meso < 0 || !std::in_range<int32_t>(meso)) {
+    return std::format("clearReward.meso must be 0-{}",
+                       std::numeric_limits<int32_t>::max());
+  }
+  const auto cash_grant = [](const int64_t value) {
+    return value >= 0 && value <= game::constants::kMaxPartyQuestCashGrant;
+  };
+  if (!cash_grant(nx_credit) || !cash_grant(maple_point)) {
+    return std::format("clearReward.nxCredit and maplePoint must be 0-{}",
+                       game::constants::kMaxPartyQuestCashGrant);
+  }
+  out.meso = static_cast<int32_t>(meso);
+  out.nx_credit = static_cast<int32_t>(nx_credit);
+  out.maple_point = static_cast<int32_t>(maple_point);
+  return ReadClearRewardItems(thread, reward, out);
+}
+
 std::optional<std::string> ReadStages(lua_State* thread, const int table,
                                       PartyQuestDefinition& definition) {
   const PartyQuestStackRestore restore(thread);
@@ -454,6 +552,10 @@ std::optional<std::string> ReadPartyQuestTable(
                        game::constants::kMaxPartyQuestPointGrant);
   }
   definition.party_points = static_cast<int32_t>(party_points);
+  if (std::optional<std::string> error =
+          ReadClearReward(thread, quest, definition.clear_reward)) {
+    return error;
+  }
   const std::optional<std::string> leader_leave =
       PartyQuestString(thread, quest, "leaderLeave");
   if (leader_leave == "fail") {
