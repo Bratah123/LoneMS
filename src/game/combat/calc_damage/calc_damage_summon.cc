@@ -448,7 +448,7 @@ int32_t PDamageForSvM(const CalcDamageRandoms& randoms,
     damage = damage / static_cast<double>(std::max(summoned.lines, 1));
   }
   damage = ApplyBuckShot(user, skill, damage);
-  damage = ApplyStanceLink(user, AddStatToDamage(user, damage));
+  damage = ApplyDamageMultiplier(user, AddStatToDamage(user, damage));
   damage = ApplySummonedMobZone(user, extra, damage);
   if (IsSkill(skill.skill_id, SkillId::kNightWalker4DarkOmen)) {
     damage = GetLevelDifferenceRate(util::SubWrapped(user.level, mob.level)) *
@@ -504,7 +504,7 @@ int32_t MDamageForSvM(const CalcDamageRandoms& randoms,
            damage / util::kPercentDouble;
   damage = AddStatToDamage(user, damage);
   damage = ApplyElementalDrain(user, damage);
-  damage = ApplyStanceLink(user, damage);
+  damage = ApplyDamageMultiplier(user, damage);
   damage = ApplySummonedMobZone(user, extra, damage);
   return util::TruncateToInt32(GetStarForceDamageRate(attack.star_force_class) *
                                damage);

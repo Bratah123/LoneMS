@@ -175,7 +175,7 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPDamageRate, 0xD33820) {
 LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPDamageRateBonus, 0xD33B90,
                            SkillId::kUnknownCommon2Skill1067) {
   context.damage_rate = util::AddWrapped(
-      context.damage_rate, context.TemporaryValue(Cts::kNightLordMark));
+      context.damage_rate, context.TemporaryValue(Cts::kShikigamiHaunting));
 }
 
 // BossWaitingLinesBuff of a boss party buff, only on its targetMob mobs

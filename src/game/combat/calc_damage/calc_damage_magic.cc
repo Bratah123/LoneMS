@@ -167,7 +167,7 @@ void SetUpMagicCritical(DamageBranchContext& context, MDamageLocals& locals) {
         Temporary(user, CharacterTemporaryStat::kCriticalBuff),
         Temporary(user, CharacterTemporaryStat::kEnrageCr), user.psd.cr,
         Temporary(user, CharacterTemporaryStat::kItemCritical),
-        Temporary(user, CharacterTemporaryStat::kBattlePvPRevive)}) {
+        Temporary(user, CharacterTemporaryStat::kIncCriticalRate)}) {
     rate = util::AddWrapped(ClampRate(source), rate);
   }
   if (Temporary(user, CharacterTemporaryStat::kLifeTidal) ==
@@ -177,7 +177,7 @@ void SetUpMagicCritical(DamageBranchContext& context, MDamageLocals& locals) {
         ClampRate(TemporaryExtra(user, CharacterTemporaryStat::kLifeTidal, 0)));
   }
   rate = util::AddWrapped(
-      ClampRate(Temporary(user, CharacterTemporaryStat::kBattlePvPRevive)),
+      ClampRate(Temporary(user, CharacterTemporaryStat::kIncCriticalRate)),
       rate);
   int32_t critical_rate = rate;
   if (context.skill.level > 0 &&
@@ -786,7 +786,8 @@ void ApplyMagicLateBonus(DamageBranchContext& context,
           rate, Temporary(user, CharacterTemporaryStat::kBossWaitingLinesBuff));
     }
   }
-  const int32_t mark = Temporary(user, CharacterTemporaryStat::kNightLordMark);
+  const int32_t mark =
+      Temporary(user, CharacterTemporaryStat::kShikigamiHaunting);
   if (mark != 0 &&
       context.UsedSkillIsAny({SkillId::kUnknownKannaJrSkill1185,
                               SkillId::kUnknownKannaSkill1006,

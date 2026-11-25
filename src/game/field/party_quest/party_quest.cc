@@ -54,8 +54,8 @@ using constants::kMaxPartyQuestStages;
 
 // CField_KillCount 0x80A4A0, the field type LP 404 is drawn in
 constexpr int32_t kKillCountFieldType = 34;
-// A named Map.wz obj a stage clear opens, LP 395
-constexpr int32_t kGateOpenState = 1;
+// CMapLoadable::MakeObj 0xA5F660 -> state 0, the obj node itself
+constexpr int32_t kGateOpenState = 0;
 
 constexpr user::UserActivities kPartyQuestEntryBlockers{
     user::UserActivity::kTrunkMove, user::UserActivity::kMiniRoomSave,

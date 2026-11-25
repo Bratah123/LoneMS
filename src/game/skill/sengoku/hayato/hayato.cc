@@ -105,9 +105,9 @@ void RepairHayatoMarkerQuest(user::User& user) {
 
 int32_t GetStanceSkill(const user::User& user) {
   const int32_t reason = user.buffs().temporary_stats().GetReason(
-      CharacterTemporaryStat::kAngelicBursterSoulSeeker);
+      CharacterTemporaryStat::kHayatoStance);
   return user.buffs().temporary_stats().IsSet(
-             CharacterTemporaryStat::kAngelicBursterSoulSeeker) &&
+             CharacterTemporaryStat::kHayatoStance) &&
                  IsStanceSkill(reason)
              ? reason
              : 0;
@@ -138,9 +138,8 @@ void ApplyBattoujutsuStance(user::User& user, const wz::SkillEntry& skill,
   const int32_t critical = soul_crit ? soul.data().y() : data.y();
   std::array<stat::TemporaryStatEntry, kMaxBattoujutsuStanceStats> entries{};
   size_t count = 0;
-  entries[count] =
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kAngelicBursterSoulSeeker,
-                             kStanceHeldValue, skill, level, now);
+  entries[count] = MakeSkillTemporaryStat(CharacterTemporaryStat::kHayatoStance,
+                                          kStanceHeldValue, skill, level, now);
   entries[count++].extra[kStanceAutoAttackExtra] = auto_attack;
   if (data.action_speed() != 0) {
     entries[count++] =
@@ -153,7 +152,7 @@ void ApplyBattoujutsuStance(user::User& user, const wz::SkillEntry& skill,
   }
   if (auto_attack != 0) {
     entries[count++] =
-        MakeSkillTemporaryStat(CharacterTemporaryStat::kHiddenPossession,
+        MakeSkillTemporaryStat(CharacterTemporaryStat::kHayatoStanceBonus,
                                kAutoAttackHeldValue, skill, level, now);
   }
   for (stat::TemporaryStatEntry& entry : std::span(entries).first(count)) {

@@ -1057,8 +1057,9 @@ int32_t SecondaryStat::GetPad(
   if (max_level > 0 || beast > 0 || howling > 0 || carnival > 0 || soul > 0) {
     rate = int64_t{max_level} + beast + howling + carnival + soul;
   }
-  if (const int32_t bat = temporary.GetValue(Cts::kNightWalkerBat); bat > 0) {
-    rate += bat;
+  if (const int32_t willow_dodge = temporary.GetValue(Cts::kWillowDodge);
+      willow_dodge > 0) {
+    rate += willow_dodge;
   }
   rate +=
       int64_t{psd_pad_r} + item_pad_r_ + temporary.GetValue(Cts::kIndiePADR);
@@ -1102,11 +1103,12 @@ int32_t SecondaryStat::GetMad(const character::CharacterData& character,
   const int32_t howling = temporary.GetValue(Cts::kHowlingAttackDamage);
   const int32_t carnival = temporary.GetValue(Cts::kCarnivalAttack);
   const int32_t soul = temporary.GetValue(Cts::kSoulSkillDamageUp);
-  const int32_t yoyo = temporary.GetValue(Cts::kPinkbeanYoYoStack);
+  const int32_t inc_mad_r = temporary.GetValue(Cts::kIncMADR);
   int64_t rate = 0;
   if (max_level > 0 || dragon_fury > 0 || howling > 0 || carnival > 0 ||
-      soul > 0 || yoyo > 0) {
-    rate = int64_t{max_level} + dragon_fury + howling + carnival + soul + yoyo;
+      soul > 0 || inc_mad_r > 0) {
+    rate = int64_t{max_level} + dragon_fury + howling + carnival + soul +
+           inc_mad_r;
   }
   rate +=
       int64_t{psd_mad_r} + item_mad_r_ + temporary.GetValue(Cts::kIndieMADR);

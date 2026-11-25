@@ -152,13 +152,13 @@ bool IsShikigamiHauntingSkill(const int32_t skill_id) {
 
 bool HoldsShikigamiBuff(const user::User& user, const int32_t skill_id) {
   return user.buffs().temporary_stats().GetReason(
-             CharacterTemporaryStat::kNightLordMark) == skill_id;
+             CharacterTemporaryStat::kShikigamiHaunting) == skill_id;
 }
 
 void CastShikigamiBuff(user::User& user, const wz::SkillEntry& skill,
                        const int32_t level, const int32_t value) {
   const stat::TemporaryStatEntry buff =
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kNightLordMark, value,
+      MakeSkillTemporaryStat(CharacterTemporaryStat::kShikigamiHaunting, value,
                              skill, level, stat::TemporaryStatClock::now());
   user.buffs().SetTemporaryStat(std::span(&buff, 1));
 }

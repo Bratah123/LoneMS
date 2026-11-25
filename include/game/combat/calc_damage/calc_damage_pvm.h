@@ -786,20 +786,19 @@ inline constexpr int32_t kFinalAttackSkillType = 3;
   return damage;
 }
 
-// P/M damage for PvM and SvM: the MichaelStanceLink n percent
-[[nodiscard]] inline double ApplyStanceLink(const CalcDamageUser& user,
-                                            const double damage) {
-  const int32_t stance_link =
-      Temporary(user, CharacterTemporaryStat::kMichaelStanceLink);
-  if (stance_link != 0) {
-    return static_cast<double>(stance_link) / util::kPercentDouble * damage;
+[[nodiscard]] inline double ApplyDamageMultiplier(const CalcDamageUser& user,
+                                                  const double damage) {
+  const int32_t damage_multiplier =
+      Temporary(user, CharacterTemporaryStat::kDamageMultiplier);
+  if (damage_multiplier != 0) {
+    return static_cast<double>(damage_multiplier) / util::kPercentDouble *
+           damage;
   }
   return damage;
 }
 
-// The stat to damage adds, then the stance link, on a PvM call's damage
 inline void ApplyStatToDamage(DamageBranchContext& context) {
-  context.damage = ApplyStanceLink(
+  context.damage = ApplyDamageMultiplier(
       context.user, AddStatToDamage(context.user, context.damage));
 }
 

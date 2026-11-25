@@ -888,11 +888,11 @@ CounterIgnoreFlags GetCounterIgnoreFlags(const CounterAttackType type,
     flags.magic = true;
   }
   if (type == CounterAttackType::kMelee) {
-    const bool nautilus =
-        temporary.GetValue(CharacterTemporaryStat::kNautilusFinalAttack) != 0;
+    const bool blackhearted_curse =
+        temporary.GetValue(CharacterTemporaryStat::kBlackheartedCurse) != 0;
     flags.magic =
         flags.magic ||
-        (nautilus &&
+        (blackhearted_curse &&
          (skill_id == SkillIdValue(SkillId::kKanna4BlackheartedCurse) ||
           skill_id == SkillIdValue(SkillId::kKanna4MonkeySpirits)));
     flags.physical = flags.physical || flags.magic;

@@ -1,4 +1,5 @@
 #include <cstdint>
+#include <utility>
 
 #include "game/combat/calc_damage/calc_damage.h"
 #include "game/combat/calc_damage/damage_branch.h"
@@ -47,7 +48,7 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPBeforeCritical, 0xD328FB) {
 LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPDamageRate, 0xD33688) {
   const int32_t job = context.user.job;
   if (context.attack.weapon_type !=
-          static_cast<int32_t>(item::WeaponType::kFan) ||
+          std::to_underlying(item::WeaponType::kFan) ||
       (!job::IsJobBranch(job, Job::kKanna) && job != JobId(Job::kKannaJr))) {
     return;
   }
@@ -63,7 +64,7 @@ LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPDamageRateBonus, 0xD33B90,
                            SkillId::kUnknownKannaJrSkill1185,
                            SkillId::kUnknownKannaSkill1006) {
   const int32_t mark =
-      context.TemporaryValue(CharacterTemporaryStat::kNightLordMark);
+      context.TemporaryValue(CharacterTemporaryStat::kShikigamiHaunting);
   if (mark != 0) {
     context.damage_rate += mark;
   }

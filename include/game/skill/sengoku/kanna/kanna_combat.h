@@ -43,9 +43,7 @@ inline constexpr int32_t kShikigamiBuffNoDamageR = 0;
 
 // 42001000 and the 42001005 / 42001006 hits its addAttack chain sends
 [[nodiscard]] bool IsShikigamiHauntingSkill(int32_t skill_id);
-// The Shikigami buff the user holds is this skill (NightLordMark r)
 [[nodiscard]] bool HoldsShikigamiBuff(const user::User& user, int32_t skill_id);
-// Burning / Frozen / Mighty Shikigami: NightLordMark with r the skill
 void CastShikigamiBuff(user::User& user, const wz::SkillEntry& skill,
                        int32_t level, int32_t value);
 // The accepted Shikigami Haunting attack of a held buff, else null

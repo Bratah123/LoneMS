@@ -41,13 +41,13 @@ LONEMS_SKILL_EVENT(SkillId::kHayato3WillowDodge, SkillEvent::kMobHitMissed) {
       !RollSkillProp(*field, data.prop())) {
     return;
   }
-  const stat::TemporaryStatEntry* held = user.buffs().temporary_stats().Get(
-      CharacterTemporaryStat::kNightWalkerBat);
+  const stat::TemporaryStatEntry* held =
+      user.buffs().temporary_stats().Get(CharacterTemporaryStat::kWillowDodge);
   const int32_t stacks = held != nullptr && held->reason == skill.skill_id()
                              ? held->value / data.dam_r()
                              : 0;
   const stat::TemporaryStatEntry boost =
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kNightWalkerBat,
+      MakeSkillTemporaryStat(CharacterTemporaryStat::kWillowDodge,
                              std::min(stacks + 1, data.x()) * data.dam_r(),
                              skill, level, stat::TemporaryStatClock::now());
   user.buffs().SetTemporaryStat(std::span(&boost, 1));

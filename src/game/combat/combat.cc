@@ -136,11 +136,11 @@ constexpr std::array<TemporaryStatRepeat, 5> kTemporaryStatRepeats = {{
     {.skill = skill::SkillId::kArchmageFirePoisonInfernoAura,
      .stat = stat::CharacterTemporaryStat::kFireAura},
     {.skill = skill::SkillId::kKanna4BlackheartedCurse,
-     .stat = stat::CharacterTemporaryStat::kNautilusFinalAttack},
+     .stat = stat::CharacterTemporaryStat::kBlackheartedCurse},
     {.skill = skill::SkillId::kUnknownHayatoJrSkill1186,
-     .stat = stat::CharacterTemporaryStat::kHiddenPossession},
+     .stat = stat::CharacterTemporaryStat::kHayatoStanceBonus},
     {.skill = skill::SkillId::kHayato3BattoujutsuSoul,
-     .stat = stat::CharacterTemporaryStat::kHiddenPossession},
+     .stat = stat::CharacterTemporaryStat::kHayatoStanceBonus},
 }};
 
 // TryDoingSiegeMelee 0x154B1AA: a 42111007 key waits 210 ms after the last

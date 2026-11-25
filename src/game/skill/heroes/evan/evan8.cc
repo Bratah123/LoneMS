@@ -178,7 +178,7 @@ LONEMS_AFFECTED_AREA_TICK(SkillId::kEvan8RecoveryAura) {
 }
 
 LONEMS_SKILL_BUFF(SkillId::kEvan8OnyxShroud,
-                  {CharacterTemporaryStat::kUnknown163, wz::SkillField::kX})
+                  {CharacterTemporaryStat::kOnyxShroud, wz::SkillField::kX})
 
 LONEMS_SKILL_HANDLER(SkillId::kEvan8TeleportMastery) {
   ApplyTeleportMastery(user, skill, level);

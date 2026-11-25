@@ -7,6 +7,7 @@
 #include <limits>
 #include <optional>
 #include <span>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -740,13 +741,13 @@ constexpr auto kExcludedFarmSkills = std::to_array<SkillId>({
 bool HasShieldForMastery(const CharacterData& character) {
   const inventory::InventoryItem* slot =
       character.inventory(inventory::InventoryType::kEquip)
-          .Find(static_cast<int16_t>(-static_cast<int16_t>(BodyPart::kShield)));
+          .Find(static_cast<int16_t>(-std::to_underlying(BodyPart::kShield)));
   if (slot == nullptr) {
     return false;
   }
   const int32_t item_id = item::Base(slot->item).item_id;
   return item_id / kEquipCategoryDivisor ==
-             static_cast<int32_t>(item::EquipCategory::kShield) ||
+             std::to_underlying(item::EquipCategory::kShield) ||
          item_id / kPaladinRosarioDivisor == kPaladinRosarioPrefix;
 }
 
@@ -1159,7 +1160,7 @@ int32_t GetTotalChuc(const CharacterData& character,
   const inventory::Inventory& equips =
       character.inventory(inventory::InventoryType::kEquip);
   const bool zero = job::IsZeroJob(character.character_stat().job);
-  const int16_t shield = static_cast<int16_t>(BodyPart::kShield);
+  const int16_t shield = std::to_underlying(BodyPart::kShield);
   int32_t total = 0;
   for (int16_t position = 0; position >= last_position; --position) {
     if (zero && position == -shield) {
@@ -1175,8 +1176,7 @@ int32_t GetTotalChuc(const CharacterData& character,
     }
     const int32_t category = equip->base.item_id / kEquipCategoryDivisor;
     const int32_t times =
-        category == static_cast<int32_t>(item::EquipCategory::kLongcoat) ? 2
-                                                                         : 1;
+        category == std::to_underlying(item::EquipCategory::kLongcoat) ? 2 : 1;
     total += times * equip->option.chuc;
   }
   return total;
@@ -1429,7 +1429,7 @@ void BasicStat::SetFrom(const CharacterData& character,
     }
     // A Zero weapon's lines count twice, once per weapon form
     const bool weapon =
-        !worn.cash && worn.part == static_cast<int16_t>(BodyPart::kWeapon);
+        !worn.cash && worn.part == std::to_underlying(BodyPart::kWeapon);
     const int32_t times =
         weapon && item::IsZeroWeaponItem(worn.equip->base.item_id) ? 2 : 1;
     for (size_t line = lines.first_line; line < lines.last_line; ++line) {
@@ -1697,9 +1697,8 @@ void BasicStat::SetFrom(const CharacterData& character,
   const int32_t max_hp_buff_rate = std::max(
       {temporary.GetValue(CTS::kMaxHP), temporary.GetValue(CTS::kConversion),
        temporary.GetValue(CTS::kBeastFormMaxHP)});
-  mhp += Percent(mhp, temporary.GetValue(CTS::kBattlePvPHelenaMark) +
-                          spirit_link_rate + psd.mhp_r +
-                          temporary.GetValue(CTS::kIndieMHPR) +
+  mhp += Percent(mhp, temporary.GetValue(CTS::kIncMaxHPR) + spirit_link_rate +
+                          psd.mhp_r + temporary.GetValue(CTS::kIndieMHPR) +
                           max_hp_buff_rate + mhp_rate);
   mhp += Percent(mhp, multilateral);
   mhp +=
@@ -1720,8 +1719,8 @@ void BasicStat::SetFrom(const CharacterData& character,
     mmp += GetMpUpBySense();
     mmp += temporary.GetValue(CTS::kIndieMMP);
     mmp += psd.mmp_x;
-    mmp += Percent(mmp, temporary.GetValue(CTS::kBattlePvPHelenaWindSpirit) +
-                            psd.mmp_r + temporary.GetValue(CTS::kIndieMMPR) +
+    mmp += Percent(mmp, temporary.GetValue(CTS::kIncMaxMPR) + psd.mmp_r +
+                            temporary.GetValue(CTS::kIndieMMPR) +
                             spirit_link_rate +
                             temporary.GetValue(CTS::kHowlingMaxMP) +
                             temporary.GetValue(CTS::kMaxMP) + mmp_rate);

@@ -154,7 +154,6 @@ LONEMS_ATTACK_HANDLER(SkillId::kKanna4MonkeySpirits) {
   }
 }
 
-// A toggle: NautilusFinalAttack 408 r 42121054, held until cancelled
 LONEMS_SKILL_HANDLER(SkillId::kKanna4BlackheartedCurse) {
   if (ToggleOffBuff(user, skill.skill_id())) {
     return;
@@ -162,7 +161,7 @@ LONEMS_SKILL_HANDLER(SkillId::kKanna4BlackheartedCurse) {
   const stat::TemporaryStatClock::time_point now =
       stat::TemporaryStatClock::now();
   stat::TemporaryStatEntry curse =
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kNautilusFinalAttack,
+      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kBlackheartedCurse,
                              kBlackheartedCurseActive, skill, level, now);
   HoldUntilToggledOff(curse, now);
   user.buffs().SetTemporaryStat(std::span(&curse, 1));

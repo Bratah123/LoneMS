@@ -53,8 +53,8 @@ constexpr uint32_t kPBaseCriticalEnd = 0xD2F80F;
 constexpr uint32_t kPSharpEyes = 0xD2F898;
 // PDamageForPvM 0xD2FAD2, the first critical passive after JaguarSummoned
 constexpr uint32_t kPAfterJaguarSummoned = 0xD2FAD2;
-// PDamageForPvM 0xD303D1, where the BattlePvP_Revive read starts
-constexpr uint32_t kPBattlePvPRevive = 0xD303D1;
+// PDamageForPvM 0xD303D1 reads IncCriticalRate
+constexpr uint32_t kPIncCriticalRate = 0xD303D1;
 // PDamageForPvM 0xD3065D, where the 5110011 boss critical rate starts
 constexpr uint32_t kPBossCriticalRate = 0xD3065D;
 
@@ -188,10 +188,10 @@ void SetUpPhysicalCritical(DamageBranchContext& context,
         util::AddWrapped(context.critical_rate, ClampRate(source));
   }
   RunDamageBranches(branches, DamageBranchStep::kPCriticalSetup,
-                    kPDamageForPvMBegin, kPBattlePvPRevive, context);
+                    kPDamageForPvMBegin, kPIncCriticalRate, context);
   context.critical_rate = util::AddWrapped(
       context.critical_rate,
-      ClampRate(Temporary(user, CharacterTemporaryStat::kBattlePvPRevive)));
+      ClampRate(Temporary(user, CharacterTemporaryStat::kIncCriticalRate)));
   if (Temporary(user, CharacterTemporaryStat::kJudgement) ==
       kJudgementCriticalMode) {
     context.critical_rate = util::AddWrapped(
@@ -199,7 +199,7 @@ void SetUpPhysicalCritical(DamageBranchContext& context,
         ClampRate(TemporaryExtra(user, CharacterTemporaryStat::kJudgement, 0)));
   }
   RunDamageBranches(branches, DamageBranchStep::kPCriticalSetup,
-                    kPBattlePvPRevive, kPBossCriticalRate, context);
+                    kPIncCriticalRate, kPBossCriticalRate, context);
   if (context.mob.boss) {
     context.critical_rate =
         util::AddWrapped(attack.boss_critical_rate, context.critical_rate);

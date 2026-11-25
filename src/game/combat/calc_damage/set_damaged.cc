@@ -86,7 +86,7 @@ constexpr int32_t kDojangCheckMissFieldType = 19;
 constexpr int32_t kJudgementTerState = 3;
 // FinalJudgement n 1 adds 24121054's x to TER
 constexpr int32_t kFinalJudgementTerState = 1;
-// CheckMissByEtc: Unknown163 r names Onyx Shroud's dodge
+// CheckMissByEtc 0x1498ADD compares the reason before rolling for a miss
 constexpr int32_t kOnyxShroudReason = SkillIdValue(SkillId::kEvan8OnyxShroud);
 // The miss value CheckMissByAddEvasionSkill and the Page guard write
 constexpr int32_t kEvadedDamage = -1;
@@ -240,11 +240,11 @@ void CheckMissByGuardSkill(const SetDamagedUser& user,
           Value(temporary, CharacterTemporaryStat::kHowlingEvasion))) {
     miss();
   }
-  if (Reason(temporary, CharacterTemporaryStat::kUnknown163) ==
+  if (Reason(temporary, CharacterTemporaryStat::kOnyxShroud) ==
           kOnyxShroudReason &&
       randoms[kOnyxShroudRandom] % kPercentRoll <
           static_cast<uint32_t>(
-              Value(temporary, CharacterTemporaryStat::kUnknown163))) {
+              Value(temporary, CharacterTemporaryStat::kOnyxShroud))) {
     miss();
   }
   if (Value(temporary, CharacterTemporaryStat::kDojangInvincible) != 0 ||
@@ -253,7 +253,7 @@ void CheckMissByGuardSkill(const SetDamagedUser& user,
       Value(temporary, CharacterTemporaryStat::kItemInvincible) != 0) {
     miss();
   }
-  if (Value(temporary, CharacterTemporaryStat::kGiveMeHeal) != 0 && mob.boss) {
+  if (Value(temporary, CharacterTemporaryStat::kBossShield) != 0 && mob.boss) {
     miss();
   }
   return user.field_type != kDojangCheckMissFieldType;

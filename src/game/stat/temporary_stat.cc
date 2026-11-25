@@ -184,7 +184,7 @@ constexpr std::array<Cts, 135> kCalcDamageStatList = {
     Cts::kAffinitySlug,
     Cts::kTrinity,
     Cts::kMobZoneState,
-    Cts::kContagion,
+    Cts::kGiveMeHeal,
     Cts::kSoulExalt,
     Cts::kIgnorePCounter,
     Cts::kIgnoreAllCounter,
@@ -232,9 +232,9 @@ constexpr std::array<Cts, 135> kCalcDamageStatList = {
     Cts::kJaguarCount,
     Cts::kAttackCountX,
     Cts::kBombTime,
-    Cts::kNightWalkerBat,
-    Cts::kNightLordMark,
-    Cts::kPinkbeanYoYoStack,
+    Cts::kWillowDodge,
+    Cts::kShikigamiHaunting,
+    Cts::kIncMADR,
     Cts::kEnergyCharged};
 constexpr CharacterTemporaryStatFlag kCalcDamageStats =
     MakeFlag(kCalcDamageStatList);
@@ -274,7 +274,7 @@ constexpr std::array<Cts, 46> kCheckByTimeStatList = {
     Cts::kLapidification,
     Cts::kVampDeath,
     Cts::kVampDeathSummon,
-    Cts::kContagion,
+    Cts::kGiveMeHeal,
     Cts::kComboUnlimited,
     Cts::kCrossOverChain,
     Cts::kReincarnation,

@@ -1503,7 +1503,7 @@ int32_t GetBossDamageRate(const CalcDamageUser& user) {
                        TemporaryValue(user, CharacterTemporaryStat::kBdR)),
       TemporaryValue(user, CharacterTemporaryStat::kIndieBDR));
   rate = util::AddWrapped(
-      rate, TemporaryValue(user, CharacterTemporaryStat::kNextAttackEnhance));
+      rate, TemporaryValue(user, CharacterTemporaryStat::kIncBossDamageRate));
   if (const int32_t level =
           TemporaryValue(user, CharacterTemporaryStat::kPreparation);
       level != 0) {

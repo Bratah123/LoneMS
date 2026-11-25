@@ -257,7 +257,7 @@ int32_t GetIncPad(const stat::TemporaryStats& temporary) {
         temporary.GetValue(stat::CharacterTemporaryStat::kBlessingArmorIncPAD);
   }
   const int32_t ignite =
-      temporary.GetValue(stat::CharacterTemporaryStat::kWizardIgnite);
+      temporary.GetValue(stat::CharacterTemporaryStat::kIncPAD);
   return ignite > 0 ? inc + ignite : inc;
 }
 

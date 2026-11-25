@@ -98,7 +98,7 @@ bool CanUseBullet(const int32_t item_id, const stat::BasicStat& basic,
   if (std::ranges::contains(kNoItemFieldTypes, args.field_type)) {
     return false;
   }
-  return temporary.GetValue(Cts::kContagion) <= 0;
+  return temporary.GetValue(Cts::kGiveMeHeal) <= 0;
 }
 
 // The bullet GetMaxDamage 0xD2CA30 passes GetPAD: the first usable one in
@@ -385,7 +385,7 @@ int32_t GetCriticalProb(const character::CharacterData& character,
   rate += ClampRate(secondary.attack_socket_item_option().critical_prob) +
           ClampRate(value(Cts::kCriticalBuff)) +
           ClampRate(value(Cts::kEnrageCr)) +
-          ClampRate(value(Cts::kBattlePvPRevive));
+          ClampRate(value(Cts::kIncCriticalRate));
   if (value(Cts::kJudgement) == kJudgementCriticalMode) {
     rate += ClampRate(temporary.GetExtra(Cts::kJudgement, 0));
   }
@@ -454,7 +454,7 @@ DamageRange GetMaxDamage(const character::CharacterData& character,
   param.SetFromWpsd(psd, weapon_type);
   const bool shield = args.sub_weapon_item_id / item::kItemSubTypeDivisor ==
                       std::to_underlying(item::EquipCategory::kShield);
-  const int32_t inc_pad = std::max(temporary.GetValue(Cts::kWizardIgnite), 0) +
+  const int32_t inc_pad = std::max(temporary.GetValue(Cts::kIncPAD), 0) +
                           temporary.GetValue(Cts::kBlessingArmorIncPAD);
   const int32_t pad = secondary.GetPad(
       character, temporary, FindBullet(character, basic, temporary, args),
