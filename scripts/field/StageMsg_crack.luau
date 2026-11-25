@@ -1,0 +1,2 @@
+--!strict
+-- First entry to a Dimensional Schism stage: nothing plays, the event shows each member the stage line

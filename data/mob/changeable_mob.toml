@@ -514,3 +514,29 @@ kind = "boss"
 hp = 100
 exp = 100
 attack = 100
+
+# Dimensional Schism (922010100-922010900, Lv. 50+): level 50-99 runs take the
+# level 100 rows. The Ratz and the Eyes scale from Ratz 9300005 by their Mob.wz
+# HP and EXP. Rombad's Block Golems and Alishar's Cronos are not changeable and
+# keep their Mob.wz stats
+[[typed]]
+templates = [9300005, 9300006, 9300008, 9300014]
+kind = "normal"
+hp = 6
+exp = 7
+attack = 45
+reference = 9300005
+
+[[typed]]
+types = ["ludiRombard"]
+kind = "normal"
+hp = 25
+exp = 25
+attack = 50
+
+[[typed]]
+templates = [9300012]
+kind = "boss"
+hp = 8
+exp = 8
+attack = 40

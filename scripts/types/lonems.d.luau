@@ -19,6 +19,7 @@ declare class Field
     name: string
     returnMap: number
     town: boolean
+    function areaUsers(self): { [string]: { number } }
     function blowWeather(self, itemId: number, text: string): ()
     function clearGun(self): ()
     function clearObstacleAtoms(self): ()
@@ -105,6 +106,7 @@ declare class Instance
     function screenEffect(self, fieldId: number, path: string): ()
     function setObjectState(self, fieldId: number, name: string, state: number): boolean
     function setQuestExFor(self, quest: number, key: string, value: string): number
+    function setReturnField(self, fieldId: number): ()
     function setSessionValue(self, key: string, value: string): ()
     function setTimeLimit(self, seconds: number): ()
     function setTimer(self, name: string, seconds: number): boolean

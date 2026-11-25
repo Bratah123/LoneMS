@@ -133,15 +133,6 @@ entries = [
 ]
 
 [[mob]]
-id = 9300012  # Alishar, level 38
-entries = [
-  { item = 4001023, min = 1, max = 1, prob = 400000 },  # Key of Dimension
-  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
-  { item = 2870394, min = 1, max = 1, prob = 5000 },  # Alishar Familiar
-  { item = 2388094, min = 1, max = 1, prob = 10000 },  # Alishar Card
-]
-
-[[mob]]
 id = 9300276  # Hoblin Hector, level 83
 entries = [
   { item = 2047308, min = 1, max = 1, prob = 3000 },  # Tablet for Accessory for HP

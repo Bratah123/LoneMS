@@ -288,6 +288,11 @@ class FieldInstance {
   // The shared field every exit leads to, checked to exist at creation
   [[nodiscard]] TransferTarget ExitTarget() const;
   [[nodiscard]] int32_t return_field() const { return return_field_; }
+  // The caller checks the field exists and is not one of the instance's own
+  void set_return_field(const int32_t field_id) {
+    return_field_ = field_id;
+    config_.return_portal = 0;
+  }
   [[nodiscard]] uint8_t return_portal() const { return config_.return_portal; }
   [[nodiscard]] const boss::BossEntryGroup* boss_entry() const {
     return config_.boss_entry;

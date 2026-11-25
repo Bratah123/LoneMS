@@ -28,6 +28,12 @@ pquest = 1209
 limit = 5
 period = "day"
 
+[pq.ludibrium_pq]
+name = "Dimensional Schism"
+pquest = 1202
+limit = 5
+period = "day"
+
 [pq.poison_haze]
 name = "Forest of Poison Haze"
 limit = 5

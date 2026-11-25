@@ -98,7 +98,7 @@ struct PartyQuestStage {
   // Last stage: the party stays after the clear and leaves by itself
   bool stay_after_clear = false;
   std::vector<StageReveal> reveals;
-  // Named Map.wz objs set to state 1 by the clear, LP 395
+  // Named Map.wz objs the clear shows with state 0, LP 395
   std::vector<std::string> gate_objs;
   // LP 380 paths the clear plays instead of the party quest defaults
   std::string clear_screen;

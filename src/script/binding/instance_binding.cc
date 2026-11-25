@@ -26,6 +26,7 @@
 #include "script/conversation.h"
 #include "user/quest/user_quests.h"
 #include "user/user.h"
+#include "wz/field_info.h"
 #include "wz/quest_info.h"
 
 namespace lonems::script {
@@ -81,6 +82,19 @@ LONEMS_SCRIPT_PROPERTY(Instance, entryField, "number") {
 
 LONEMS_SCRIPT_PROPERTY(Instance, returnField, "number") {
   return args.Return(Resolve(self, args).return_field());
+}
+
+LONEMS_SCRIPT_METHOD(Instance, setReturnField,
+                     "(self, fieldId: number) -> ()") {
+  game::field::FieldInstance& instance = Resolve(self, args);
+  const int32_t field_id = args.CheckInt(1);
+  if (wz::FieldInfo::Get().GetField(field_id) == nullptr ||
+      instance.Contains(field_id)) {
+    luaL_argerror(args.state(), args.stack_index(1),
+                  "not a shared field in Map.wz");
+  }
+  instance.set_return_field(field_id);
+  return ScriptArgs::Return();
 }
 
 LONEMS_SCRIPT_PROPERTY(Instance, userCount, "number") {

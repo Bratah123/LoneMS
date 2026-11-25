@@ -1,0 +1,2 @@
+--!strict
+-- Every entry to 922010100: nothing plays, the event shows each member the stage line

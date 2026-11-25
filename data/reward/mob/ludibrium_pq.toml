@@ -1,0 +1,13 @@
+# Mob drops: the Dimensional Schism party quest (922010100-922011000). prob is
+# in millionths (1000000 always drops). Alishar lives only in this party quest:
+# the event spawns it in 922010900. The v162 run uses no Key of Dimension, so
+# the old row is dropped. Mobs without a meso entry use the meso rule
+
+# Stage 6, 922010900
+[[mob]]
+id = 9300012  # Alishar, level 38
+entries = [
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870394, min = 1, max = 1, prob = 5000 },  # Alishar Familiar
+  { item = 2388094, min = 1, max = 1, prob = 10000 },  # Alishar Card
+]

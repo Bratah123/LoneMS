@@ -766,6 +766,35 @@ LONEMS_SCRIPT_METHOD(Field, users,
   return 1;
 }
 
+LONEMS_SCRIPT_METHOD(Field, areaUsers, "(self) -> { [string]: { number } }") {
+  const game::field::Field& field = ResolveLive(self, args);
+  const std::span<user::User* const> users = field.user_pool().users();
+  lua_State* state = args.state();
+  lua_createtable(state, 0, 0);
+  for (const wz::AreaInfo& area : field.field_template().areas()) {
+    const auto [left, right] = std::minmax(area.x1, area.x2);
+    const auto [top, bottom] = std::minmax(area.y1, area.y2);
+    int index = 0;
+    for (const user::User* user : users) {
+      const int32_t x = user->position().x;
+      const int32_t y = user->position().y;
+      if (user->dead() || x < left || x > right || y < top || y > bottom) {
+        continue;
+      }
+      if (index == 0) {
+        lua_pushlstring(state, area.name.data(), area.name.size());
+        lua_createtable(state, 1, 0);
+      }
+      lua_pushnumber(state, static_cast<double>(user->character_id()));
+      lua_rawseti(state, -2, ++index);
+    }
+    if (index > 0) {
+      lua_rawset(state, -3);
+    }
+  }
+  return 1;
+}
+
 // False while a taggedObjRegenInfo tag fades out or is gone
 LONEMS_SCRIPT_METHOD(Field, taggedObjectVisible,
                      "(self, tag: string) -> boolean") {
