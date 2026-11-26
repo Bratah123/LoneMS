@@ -95,6 +95,7 @@ The source contains much more features, these are the most important for server 
 - Fully working Merchant ecosystem (Owl of Minerva, Frederick Bank)
 - Omok / Memory
 - Guild, Alliance, Friends, and Party systems
+- Star Planet
 
 ## Anti-Cheat
 - Full server-sided Damage Calculation
