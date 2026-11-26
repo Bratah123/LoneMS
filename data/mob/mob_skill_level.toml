@@ -1,0 +1,15 @@
+# Mob skill levels that MobSkill.img ships empty (no node, or only its info region note)
+# A row is refused when the WZ level holds any other value
+# skill, level | the MobSkill.img id and the empty level a Mob.wz skill entry names
+# every other key is the level's MobSkill.img key (hp, interval, x, ...), lt and rb are [x, y]
+
+# Mori Ranmaru (Madman) bodies 9421583-9421589: the charge that kills the whole room
+# hp = cast at or below this HP percent, interval = seconds between casts, x = damage (999999 and up kills)
+[[level]]
+skill = 176
+level = 10
+hp = 20
+interval = 60
+x = 999999
+lt = [-2300, -800]
+rb = [2300, 300]

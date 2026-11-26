@@ -70,6 +70,8 @@ class GameData {
   }
 
   [[nodiscard]] const SkillInfo& skill_info() const { return skill_info_; }
+  // Startup only, for server data that fills what a package leaves empty
+  [[nodiscard]] SkillInfo& mutable_skill_info() { return skill_info_; }
   [[nodiscard]] const FieldInfo& field_info() const { return field_info_; }
   [[nodiscard]] const MobInfo& mob_info() const { return mob_info_; }
   [[nodiscard]] const MobZoneInfo& mob_zone_info() const {

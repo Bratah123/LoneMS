@@ -17,6 +17,8 @@ inline constexpr uint8_t kWaitQueueSpawnPortal = 0;
 inline constexpr uint8_t kDoorToZakumGatePortal = 1;
 inline constexpr int32_t kDoorToZakumField = 211042300;
 inline constexpr int32_t kRootAbyssField = 105200000;
+inline constexpr int32_t kRanmaruNormalLobby = 807300100;
+inline constexpr int32_t kRanmaruHardLobby = 807300200;
 
 struct WaitQueueDestination {
   uint32_t waiting_queue_id = 0;
@@ -59,8 +61,12 @@ inline constexpr std::array kWaitQueueDestinations{
     WaitQueueDestination{.waiting_queue_id = 27, .field_id = 240050400},
     WaitQueueDestination{.waiting_queue_id = 103,
                          .field_id = kGiantBossMemories},
+    WaitQueueDestination{.waiting_queue_id = 104,
+                         .field_id = kRanmaruNormalLobby},
+    WaitQueueDestination{.waiting_queue_id = 109,
+                         .field_id = kRanmaruHardLobby},
 };
 
-}
+}  // namespace lonems::game::constants
 
 #endif

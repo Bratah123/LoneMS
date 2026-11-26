@@ -18,9 +18,7 @@
 #include "game/field/encounter/encounter.h"
 #include "game/field/field_state.h"
 #include "game/field/instance_lives.h"
-#include "game/field/object_slots.h"
 #include "game/field/party_quest/party_quest.h"
-#include "util/rng.h"
 
 namespace lonems::user {
 class User;

@@ -1,0 +1,2 @@
+--!strict
+-- Ice Curse Forest (932000300), Map.wz onFirstUserEnter iceman_Boss

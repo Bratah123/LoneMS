@@ -548,6 +548,15 @@ MobTemplate MobTemplate::WithCombatStats(const int32_t level,
   result.max_hp_ =
       std::min<int64_t>(max_hp, std::numeric_limits<int32_t>::max());
   result.final_max_hp_ = max_hp;
+  const int64_t wz_max_hp = final_max_hp_ > 0 ? final_max_hp_ : max_hp_;
+  if (hp_recovery_ > 0 && wz_max_hp > 0) {
+    // A rescaled mob regenerates the same share of its max HP as in Mob.wz
+    const double scaled = static_cast<double>(hp_recovery_) *
+                          static_cast<double>(max_hp) /
+                          static_cast<double>(wz_max_hp);
+    result.hp_recovery_ = static_cast<int32_t>(std::clamp(
+        scaled, 0.0, static_cast<double>(std::numeric_limits<int32_t>::max())));
+  }
   result.exp_ = exp;
   result.pd_rate_ = pd_rate;
   result.md_rate_ = md_rate;

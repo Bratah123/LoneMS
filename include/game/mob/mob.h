@@ -304,6 +304,7 @@ class Mob {
     return *template_;
   }
   void ApplyForcedStat(const wz::MobTemplate& mob_template);
+  [[nodiscard]] bool has_forced_stat() const { return has_forced_stat_; }
   [[nodiscard]] Mob MakeSeperateSoulDummy(uint32_t gen_index) const;
   // A template only this mob and its split dummy use, sent as forced stats
   void SetOwnedTemplate(std::shared_ptr<const wz::MobTemplate> owned);
@@ -574,6 +575,10 @@ class Mob {
   void DrainMp(int32_t amount, MobStatClock::time_point now);
   // Adds Mob.wz mpRecovery once its interval passed. True when MP rose
   bool RegenMp(MobStatClock::time_point now);
+  // Starts the Mob.wz hpRecovery interval below max HP. True when it did
+  bool ArmHpRecovery(MobStatClock::time_point now);
+  // The hpRecovery due now, 0 when none is. The caller heals the mob
+  [[nodiscard]] int64_t TakeHpRecovery(MobStatClock::time_point now);
   // Removes the flagged statuses. The flags it removed
   MobStatFlags ResetTemporaryStat(const MobStatFlags& flags);
   // CMob::DoAttack 0xAE04D0 re-inits the zone for a damageSharingTime attack
@@ -691,6 +696,7 @@ class Mob {
   MobStatClock::time_point last_hit_by_mob_ = MobStatClock::time_point::min();
   MobSkillState skill_state_;
   MobStatClock::time_point next_mp_regen_ = MobStatClock::time_point::max();
+  MobStatClock::time_point next_hp_recovery_ = MobStatClock::time_point::max();
   uint32_t summoner_ = 0;
   uint32_t link_hp_target_ = 0;
   MobStatClock::time_point remove_at_ = MobStatClock::time_point::max();

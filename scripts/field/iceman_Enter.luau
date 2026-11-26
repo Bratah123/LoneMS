@@ -1,0 +1,2 @@
+--!strict
+-- The Ice Knight's Curse stages (932000100-932000300), Map.wz onUserEnter iceman_Enter

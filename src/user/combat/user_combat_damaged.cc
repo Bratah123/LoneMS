@@ -29,13 +29,11 @@
 #include "game/item/item_use.h"
 #include "game/job/job.h"
 #include "game/job/job_event.h"
-#include "game/mob/channel_stats.h"
 #include "game/skill/skill.h"
 #include "game/summoned/summoned.h"
 #include "net/client_socket.h"
 #include "net/packets/user/user_packet.h"
 #include "net/packets/user/user_remote_packet.h"
-#include "server/server_settings.h"
 #include "user/combat/user_combat.h"
 #include "user/combat/user_skills.h"
 #include "user/companion/user_android.h"
@@ -66,11 +64,28 @@ using game::inventory::InventoryType;
 game::combat::MobHitInput UserCombat::MakeMobHitInput(
     const game::combat::HitRequest& hit,
     const game::combat::CalcDamageSkillSource& skills) const {
-  return game::combat::MakeMobHitInput(
+  game::combat::MobHitInput input = game::combat::MakeMobHitInput(
       user_.character_id(), user_.character_data(), user_.stat().basic_stat(),
       user_.stat().secondary_stat(), user_.stat().passive_skill_data(),
       user_.buffs().temporary_stats(), skills,
       &client_calc_damage_values_.applied(), GetStarForceClass(), hit);
+  if (user_.field() == nullptr || input.mob_template == nullptr) {
+    return input;
+  }
+  const game::field::MobPool& pool = user_.field()->mob_pool();
+  const game::mob::Mob* mob = hit.mob_id == 0 ? nullptr : pool.Find(hit.mob_id);
+  if (mob != nullptr && mob->template_id() == hit.template_id) {
+    input.mob_template = &mob->mob_template();
+    input.mob = mob->dead() ? game::combat::MakeMobHitMob(
+                                  *input.mob_template, mob->has_forced_stat())
+                            : game::combat::MakeMobHitMob(*mob);
+  } else if (const wz::MobTemplate* resolved =
+                 pool.HitTemplateOf(nullptr, hit.template_id);
+             resolved != nullptr && resolved != input.mob_template) {
+    input.mob_template = resolved;
+    input.mob = game::combat::MakeMobHitMob(*resolved, true);
+  }
+  return input;
 }
 
 game::combat::HitReplay UserCombat::ReplayMobHit(
@@ -78,16 +93,6 @@ game::combat::HitReplay UserCombat::ReplayMobHit(
     const std::chrono::steady_clock::time_point now) {
   const game::combat::CharacterDataSkillSource skills(user_.character_data());
   game::combat::MobHitInput input = MakeMobHitInput(hit, skills);
-  if (user_.field() != nullptr && input.mob_template != nullptr) {
-    const game::mob::MobSpawnStats stats =
-        game::mob::GetMobSpawnStats(user_.field()->field_id(), hit.template_id,
-                                    server::GetServerSettings().IsBuffedChannel(
-                                        user_.field()->channel_id()));
-    if (stats.forced_stat != nullptr) {
-      input.mob_template = stats.forced_stat;
-      input.mob = game::combat::MakeMobHitMob(*input.mob_template);
-    }
-  }
   using game::stat::CharacterTemporaryStat;
   const CharacterStat& stat = user_.character_data().character_stat();
   input.set_damaged = game::combat::SetDamagedUser{
@@ -150,9 +155,6 @@ game::combat::HitReplay UserCombat::ReplayMobHit(
                                    : user_.field()->mob_pool().Find(hit.mob_id);
       input.mob_template != nullptr && mob != nullptr && !mob->dead() &&
       mob->template_id() == hit.template_id) {
-    input.mob_template = &mob->mob_template();
-    input.set_damaged_mob.mob_template = input.mob_template;
-    input.mob = game::combat::MakeMobHitMob(*mob);
     input.set_damaged_mob.boss = mob->IsBossMob();
     input.set_damaged_mob.has_position = true;
     input.set_damaged_mob.x = mob->x();
@@ -211,25 +213,7 @@ game::combat::HitReplay UserCombat::ReplaySummonedHit(
     const game::combat::HitRequest& hit,
     const std::chrono::steady_clock::time_point now) {
   const game::combat::CharacterDataSkillSource skills(user_.character_data());
-  game::combat::MobHitInput input = MakeMobHitInput(hit, skills);
-  if (user_.field() != nullptr && input.mob_template != nullptr) {
-    const game::mob::MobSpawnStats stats =
-        game::mob::GetMobSpawnStats(user_.field()->field_id(), hit.template_id,
-                                    server::GetServerSettings().IsBuffedChannel(
-                                        user_.field()->channel_id()));
-    if (stats.forced_stat != nullptr) {
-      input.mob_template = stats.forced_stat;
-      input.mob = game::combat::MakeMobHitMob(*input.mob_template);
-    }
-    if (const game::mob::Mob* mob =
-            hit.mob_id == 0 ? nullptr
-                            : user_.field()->mob_pool().Find(hit.mob_id);
-        mob != nullptr && !mob->dead() &&
-        mob->template_id() == hit.template_id) {
-      input.mob_template = &mob->mob_template();
-      input.mob = game::combat::MakeMobHitMob(*mob);
-    }
-  }
+  const game::combat::MobHitInput input = MakeMobHitInput(hit, skills);
   game::combat::HitReplay replay =
       mutable_mob_hit_replay().ReplaySummonedHit(input);
   if (replay.verdict == game::combat::HitReplayVerdict::kMismatched) {

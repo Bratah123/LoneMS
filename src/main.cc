@@ -36,6 +36,7 @@
 #include "game/mob/elite_mob/elite_mob.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
+#include "game/mob/mob_skill_level_data.h"
 #include "game/quest/quest_entry.h"
 #include "game/quest/quest_progress.h"
 #include "game/reward/reward.h"
@@ -65,6 +66,7 @@
 #include "server/server_settings.h"
 #include "server/shop_library.h"
 #include "server/star_planet_library.h"
+#include "util/load_error.h"
 #include "util/log.h"
 #include "util/log_file.h"
 #include "util/time.h"
@@ -124,7 +126,21 @@ int Run() {
       password_hasher.thread_count(),
       net::AesCipher::UsesAesNi() ? "on" : "off");
 
-  const wz::GameData game_data(wz::WzConfig::FromEnvironment());
+  wz::GameData game_data(wz::WzConfig::FromEnvironment());
+  const std::filesystem::path mob_skill_level_path =
+      lonems::game::mob::MobSkillLevelPathFromEnvironment();
+  const lonems::game::mob::MobSkillLevelLoadResult mob_skill_levels =
+      lonems::game::mob::LoadMobSkillLevelData(mob_skill_level_path,
+                                               game_data.mutable_skill_info());
+  for (const util::LoadError& error : mob_skill_levels.errors) {
+    util::LogError("[MobSkillLevel] {}", error.ToString());
+  }
+  if (!mob_skill_levels.errors.empty()) {
+    throw std::runtime_error("mob skill levels failed to load");
+  }
+  util::LogInfo("Mob skill levels: {} supplied from {}.",
+                mob_skill_levels.level_count,
+                mob_skill_level_path.generic_string());
   if (!lonems::game::field::LoadEncounterData(game_data)) {
     return 1;
   }

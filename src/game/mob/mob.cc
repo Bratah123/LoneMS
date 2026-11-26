@@ -242,7 +242,8 @@ void Mob::StartRemoveTimer(const MobStatClock::time_point spawned) {
 
 MobStatClock::time_point Mob::next_deadline() const {
   MobStatClock::time_point deadline =
-      std::min({next_mp_regen_, skill_state_.pending_deadline(), remove_at_});
+      std::min({next_mp_regen_, next_hp_recovery_,
+                skill_state_.pending_deadline(), remove_at_});
   for (const MobTemporaryStatEntry& entry : temporary_stats()) {
     deadline = std::min(deadline, entry.expire);
   }
@@ -306,6 +307,27 @@ bool Mob::RegenMp(const MobStatClock::time_point now) {
                        ? now + constants::kMobMpRecoveryInterval
                        : MobStatClock::time_point::max();
   return mp_ != before;
+}
+
+bool Mob::ArmHpRecovery(const MobStatClock::time_point now) {
+  if (dead_ || hp_ >= max_hp() || template_->hp_recovery() <= 0 ||
+      next_hp_recovery_ != MobStatClock::time_point::max()) {
+    return false;
+  }
+  next_hp_recovery_ = now + constants::kMobHpRecoveryInterval;
+  return true;
+}
+
+int64_t Mob::TakeHpRecovery(const MobStatClock::time_point now) {
+  if (now < next_hp_recovery_) {
+    return 0;
+  }
+  if (dead_ || hp_ >= max_hp()) {
+    next_hp_recovery_ = MobStatClock::time_point::max();
+    return 0;
+  }
+  next_hp_recovery_ = now + constants::kMobHpRecoveryInterval;
+  return template_->hp_recovery();
 }
 
 MobStatFlags Mob::ResetTemporaryStat(const MobStatFlags& flags) {

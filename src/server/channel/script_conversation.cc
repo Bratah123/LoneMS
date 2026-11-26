@@ -558,6 +558,8 @@ std::string_view BossEntryRefusalName(
   switch (refusal) {
     case game::boss::BossEntryRefusal::kNotEnoughClears:
       return "has too few clears";
+    case game::boss::BossEntryRefusal::kQuestNotAccepted:
+      return "has not accepted the quest";
     case game::boss::BossEntryRefusal::kNoEntriesLeft:
       break;
   }

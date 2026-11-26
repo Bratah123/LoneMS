@@ -466,6 +466,19 @@ const wz::MobTemplate* MobPool::ChannelTemplateOf(
              : wz::MobInfo::Get().GetMobTemplate(template_id);
 }
 
+const wz::MobTemplate* MobPool::HitTemplateOf(const mob::Mob* const mob,
+                                              const int32_t template_id) const {
+  if (mob != nullptr && mob->template_id() == template_id) {
+    return &mob->mob_template();
+  }
+  if (mob_scaler_ != nullptr) {
+    if (const auto scaled = mob_scaler_->FindScaled(template_id)) {
+      return scaled.get();
+    }
+  }
+  return ChannelTemplateOf(template_id);
+}
+
 void MobPool::RefreshDeadline(const ObjectId object_id) {
   const size_t dense = mobs_.FindIndex(object_id);
   if (dense != ObjectSlots<mob::Mob>::kInvalidDenseIndex) {

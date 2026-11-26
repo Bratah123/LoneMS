@@ -3,6 +3,7 @@
 # limit = <num> | how many times a player can enter that boss daily or weekly
 # difficulties = [<num>] | which difficulties share this limit (0 easy, 1 normal, 2 hard, 3 chaos), leave out for all
 # requires_clears = { group = "<key>", count = <num> } | must clear that group count times first (it needs count_clears = true)
+# requires_any_quest = [<quest id>] | every member must have started or completed one of these quests (1 to 8 ids)
 
 [boss.zakum]
 name = "Zakum"
@@ -105,3 +106,19 @@ name = "Gollux"
 boss_party = 14
 limit = 1
 period = "day"
+
+[boss.ranmaru_normal]
+name = "Mori Ranmaru"
+boss_party = 15
+difficulties = [1]
+limit = 2
+period = "day"
+requires_any_quest = [57476, 57478, 57480]
+
+[boss.ranmaru_hard]
+name = "Madman Ranmaru"
+boss_party = 15
+difficulties = [2]
+limit = 1
+period = "day"
+requires_any_quest = [57476, 57478, 57480]

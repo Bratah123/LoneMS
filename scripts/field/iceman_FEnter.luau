@@ -1,0 +1,2 @@
+--!strict
+-- Dangerous Forest Alley, Dangerous Forest (932000100/932000200), Map.wz onFirstUserEnter iceman_FEnter

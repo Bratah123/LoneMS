@@ -14,6 +14,7 @@ inline constexpr int32_t kMaxRequiredBossClears = 1000;
 inline constexpr size_t kMaxBossEntryGroupKeyLength = 32;
 inline constexpr size_t kMaxBossEntryGroups = 64;
 inline constexpr int32_t kMaxBossEntryLimit = 100;
+inline constexpr size_t kMaxBossEntryRequiredQuests = 8;
 inline constexpr std::string_view kBossEntryDataFile =
     "timed_entries/boss_entry.toml";
 

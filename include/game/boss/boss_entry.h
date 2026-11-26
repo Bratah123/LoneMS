@@ -17,6 +17,10 @@
 #include "game/character/character_records.h"
 #include "game/character/timed_record.h"
 
+namespace lonems::game::character {
+class CharacterData;
+}
+
 namespace lonems::user {
 class User;
 }
@@ -48,6 +52,7 @@ struct BossEntryGroup {
   std::vector<int32_t> difficulties;
   bool count_clears = false;
   std::optional<BossClearRequirement> requires_clears;
+  std::vector<uint16_t> requires_any_quest;
 
   [[nodiscard]] bool CoversDifficulty(int32_t difficulty) const;
 };
@@ -55,6 +60,7 @@ struct BossEntryGroup {
 enum class BossEntryRefusal : uint8_t {
   kNoEntriesLeft,
   kNotEnoughClears,
+  kQuestNotAccepted,
 };
 
 struct BossEntryBlock {
@@ -104,6 +110,9 @@ class BossEntryInfo {
 [[nodiscard]] int32_t BossClearsMissing(
     const character::CharacterRecords& records, const BossEntryGroup& group,
     std::chrono::system_clock::time_point now);
+// True when the group lists no quest, or one of them is started or complete
+[[nodiscard]] bool MeetsBossEntryQuest(
+    const character::CharacterData& character, const BossEntryGroup& group);
 void CountBossEntry(user::User& user, const BossEntryGroup& group,
                     std::chrono::system_clock::time_point now);
 bool ResetBossEntry(user::User& user, const BossEntryGroup& group,
@@ -118,8 +127,7 @@ user::User* VisitPartyMembersInField(const user::User& user,
 
 template <typename Visit>
   requires std::is_invocable_r_v<bool, const Visit&, user::User&>
-user::User* FindPartyMemberInField(const user::User& user,
-                                   const Visit& visit) {
+user::User* FindPartyMemberInField(const user::User& user, const Visit& visit) {
   using Target = const Visit;
   Target* target = std::addressof(visit);
   return VisitPartyMembersInField(
@@ -164,6 +172,6 @@ void ForEachPartyMemberInField(const user::User& user, const Visit& visit) {
 [[nodiscard]] std::string BossEntryResetText(
     const BossEntryGroup& group, std::chrono::system_clock::time_point now);
 
-}
+}  // namespace lonems::game::boss
 
 #endif

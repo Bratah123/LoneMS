@@ -2,7 +2,6 @@
 #define LONEMS_GAME_FIELD_MOVE_PATH_H_
 
 #include <array>
-#include <cstddef>
 #include <cstdint>
 #include <span>
 

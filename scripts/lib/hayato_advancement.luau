@@ -732,7 +732,7 @@ end
 local function tokugawa(npc: Npc, user: User): boolean
 	return runSteps(npc, user, {
 		{ quest = quest.sakunoBeckons, finish = finish },
-		{ quest = quest.stopRanmaru, start = start, waiting = "#p9130090#'s altar is sealed for now. I am looking for a way in." },
+		{ quest = quest.stopRanmaru, start = start },
 	})
 end
 

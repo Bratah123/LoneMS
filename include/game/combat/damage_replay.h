@@ -578,7 +578,8 @@ struct MobHitInput {
     const CalcDamageSkillSource& skills, const skill::SkillValues* skill_values,
     int32_t star_force_class, const HitRequest& hit);
 // The MobStat values a hit reads of a mob with no status
-[[nodiscard]] MobHitMob MakeMobHitMob(const wz::MobTemplate& mob);
+[[nodiscard]] MobHitMob MakeMobHitMob(const wz::MobTemplate& mob,
+                                      bool forced = false);
 // The MobStat values a hit reads, the statuses taken from the live mob
 [[nodiscard]] MobHitMob MakeMobHitMob(const mob::Mob& mob);
 // The MobStat counter members GetCounterDamage reads of a live mob

@@ -75,7 +75,6 @@
 #include "game/job/job.h"
 #include "game/job/job_event.h"
 #include "game/job/job_remote_view.h"
-#include "game/mob/channel_stats.h"
 #include "game/mob/elite_mob/elite_mob.h"
 #include "game/mob/escort.h"
 #include "game/mob/mob.h"
@@ -2299,6 +2298,9 @@ MobDamageOutcome Field::DamageMob(const ObjectId mob_id,
   }
   const uint8_t percent_before = mob->hp_percent();
   const mob::DamageResult damage = mob->Damage(request.attacker, amount);
+  if (mob->ArmHpRecovery(now)) {
+    pools_->mob_pool.RefreshDeadline(mob_id);
+  }
   if (instance_ != nullptr && instance_->owner() != nullptr &&
       damage.dealt > 0) {
     instance_->owner()->OnMobDamaged(*instance_, request.attacker,
@@ -3342,17 +3344,9 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
   bool relay = hit.attack_index != combat::kHitBySkillObject;
   bool mob_in_reach = true;
   if (hit.by_mob()) {
-    const mob::MobSpawnStats stats = mob::GetMobSpawnStats(
-        field_id(), hit.template_id,
-        server::GetServerSettings().IsBuffedChannel(channel_id()));
-    const wz::MobTemplate* mob_template =
-        stats.forced_stat != nullptr
-            ? stats.forced_stat
-            : wz::MobInfo::Get().GetMobTemplate(hit.template_id);
     const mob::Mob* mob = pools_->mob_pool.Find(hit.mob_id);
-    if (mob != nullptr && mob->template_id() == hit.template_id) {
-      mob_template = &mob->mob_template();
-    }
+    const wz::MobTemplate* mob_template =
+        pools_->mob_pool.HitTemplateOf(mob, hit.template_id);
     if (mob_template == nullptr ||
         (!guarded_cast && mob != nullptr && !mob->dead() &&
          (mob->template_id() != hit.template_id ||
@@ -4587,11 +4581,15 @@ void Field::QueueMobScreenDamage(const mob::Mob& caster,
   }
   const wz::MobSkillLevelData* data = wz::SkillInfo::Get().GetMobSkillLevelData(
       cast.slot.skill, cast.slot.level);
-  const int32_t action = mob::GetMobSkillEntryAction(skills[cast.slot.index]);
-  const int32_t wind_up_ms =
-      data != nullptr && data->screen_duration_ms > 0
-          ? data->screen_duration_ms
-          : std::max(caster.mob_template().skill_action_duration(action), 0);
+  const wz::MobSkillInfo& entry = skills[cast.slot.index];
+  const int32_t action = mob::GetMobSkillEntryAction(entry);
+  int32_t wind_up_ms =
+      std::max(caster.mob_template().skill_action_duration(action), 0);
+  if (data != nullptr && data->screen_duration_ms > 0) {
+    wind_up_ms = data->screen_duration_ms;
+  } else if (data != nullptr && data->supplied && entry.skill_after > 0) {
+    wind_up_ms = entry.skill_after;
+  }
   if (pending_mob_screen_damages_.TryPush(PendingMobScreenDamage{
           .caster_id = caster.object_id(),
           .skill = cast.slot.skill,
@@ -7278,6 +7276,15 @@ bool Field::UpdateMob(const ObjectId mob_id, const FieldClock::time_point now) {
     }
   }
   static_cast<void>(mob->RegenMp(now));
+  if (const int64_t recovery =
+          now < mob->active_at() ? 0 : mob->TakeHpRecovery(now);
+      recovery > 0) {
+    static_cast<void>(HealMob(mob_id, recovery, 0, 0, now));
+    mob = pools_->mob_pool.Find(mob_id);
+    if (mob == nullptr || mob->dead()) {
+      return false;
+    }
+  }
   static_cast<void>(mob->mutable_skill_state().ExpirePending(now));
   if (mob->behavior() != nullptr && mob->behavior()->wake_at() <= now) {
     mob::MobBehaviorContext context = MakeMobContext(*mob, now);

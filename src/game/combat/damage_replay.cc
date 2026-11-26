@@ -2023,17 +2023,20 @@ MobHitInput MakeMobHitInput(
   return input;
 }
 
-MobHitMob MakeMobHitMob(const wz::MobTemplate& mob) {
+MobHitMob MakeMobHitMob(const wz::MobTemplate& mob, const bool forced) {
   MobHitMob hit;
   hit.level = mob.level();
   hit.pad = mob.pa_damage();
   hit.mad = mob.ma_damage();
   hit.acc = mob.acc();
+  hit.forced = forced;
+  hit.forced_pad = hit.pad;
+  hit.forced_mad = hit.mad;
   return hit;
 }
 
 MobHitMob MakeMobHitMob(const mob::Mob& mob) {
-  MobHitMob hit = MakeMobHitMob(mob.mob_template());
+  MobHitMob hit = MakeMobHitMob(mob.mob_template(), mob.has_forced_stat());
   using mob::MobStatFlag;
   if (const mob::MobTemporaryStatEntry* pad =
           mob.GetTemporaryStat(MobStatFlag::kPAD)) {

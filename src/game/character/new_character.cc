@@ -567,9 +567,22 @@ void CompleteStoryQuests(CharacterData& data,
   }
 }
 
-void UnlockBossStories(CharacterData& data, const int64_t now_unix_millis) {
+[[nodiscard]] std::span<const constants::QuestIdRange> RanmaruStoryQuests(
+    const int32_t job) {
+  if (job::IsHayatoJob(job)) {
+    return constants::kRanmaruStoryQuestsHayato;
+  }
+  if (job::IsKannaJob(job)) {
+    return constants::kRanmaruStoryQuestsKanna;
+  }
+  return constants::kRanmaruStoryQuestsOthers;
+}
+
+void UnlockBossStories(CharacterData& data, const int32_t job,
+                       const int64_t now_unix_millis) {
   CompleteStoryQuests(data, constants::kRootAbyssStoryQuests, now_unix_millis);
   CompleteStoryQuests(data, constants::kGolluxStoryQuests, now_unix_millis);
+  CompleteStoryQuests(data, RanmaruStoryQuests(job), now_unix_millis);
 }
 
 void MarkZeroStoryDone(CharacterData& data, const int64_t now_unix_millis) {
@@ -919,7 +932,7 @@ CharacterData MakeNewCharacter(const NewCharacterPlan& plan,
   row.pvp_mode_level = constants::kPvpModeLevel;
   CharacterData data = CharacterData::FromRows(row, {}, {}, {}, {}, 0);
   data.mutable_ex().friend_max = constants::kDefaultFriendMax;
-  UnlockBossStories(data, now_unix_millis);
+  UnlockBossStories(data, plan.job, now_unix_millis);
   if (job::IsKannaJob(plan.job)) {
     data.SetQuestComplete(constants::kKannaMarkerQuest, now_unix_millis);
   }

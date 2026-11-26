@@ -1,0 +1,2 @@
+--!strict
+-- Map.wz onUserEnter of the Secret Altar Path: the instance handles every exit

@@ -22,6 +22,8 @@ inline constexpr std::chrono::milliseconds kMobSkillCastSlack{500};
 
 // How often Mob.wz mpRecovery is added to a mob's MP
 inline constexpr std::chrono::seconds kMobMpRecoveryInterval{10};
+// How often Mob.wz hpRecovery is added to a damaged mob's HP
+inline constexpr std::chrono::seconds kMobHpRecoveryInterval{10};
 
 // The chance in percent a MobSkill.img level with no prop lands
 inline constexpr int32_t kDefaultMobSkillProp = 100;

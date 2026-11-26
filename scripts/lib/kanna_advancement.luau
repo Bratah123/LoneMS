@@ -693,7 +693,7 @@ talk[kannaJob.quest.stopRanmaru] = {
 function kannaJob.tokugawa(npc: Npc, user: User): boolean
 	return kannaJob.isKanna(user) and runSteps(npc, user, {
 		{ quest = kannaJob.quest.sakunoBeckons, finish = finish },
-		{ quest = kannaJob.quest.stopRanmaru, start = start, waiting = "#p9130090#'s altar is sealed for now. I am looking for a way in." },
+		{ quest = kannaJob.quest.stopRanmaru, start = start },
 	})
 end
 

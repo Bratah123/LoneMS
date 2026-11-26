@@ -633,6 +633,8 @@ struct MobSkillLevelData {
   // addDam/<n>: 800 level 1 is the percent DamageForMvP adds at CTS 385 n
   std::span<const int32_t> add_dam;
   WzProperty property;
+  // The server's data file gave the values, MobSkill.img ships none
+  bool supplied = false;
 
   // interval in seconds, else the misspelled inteval only skill 132 has
   [[nodiscard]] int32_t GetInterval() const {
@@ -642,6 +644,14 @@ struct MobSkillLevelData {
   [[nodiscard]] int32_t GetHpBelow() const {
     return hp != 0 ? hp : hp_upper_case;
   }
+};
+
+enum class MobSkillLevelSupply : uint8_t {
+  kSupplied,
+  kUnknownSkill,
+  kNoLevelSlot,
+  kPopulated,
+  kSuppliedTwice,
 };
 
 class MobSkillEntry {
@@ -699,6 +709,9 @@ class SkillInfo {
   [[nodiscard]] std::span<const MobSkillEntry> mob_skills() const {
     return mob_skills_;
   }
+  // Startup only. Fills a level MobSkill.img ships with no value but info
+  [[nodiscard]] MobSkillLevelSupply SupplyMobSkillLevel(
+      int32_t skill_id, int32_t level, const MobSkillLevelData& data);
 
  private:
   SkillInfo() = default;

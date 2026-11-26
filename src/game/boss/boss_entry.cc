@@ -39,9 +39,9 @@ using character::TimedRecordPeriod;
 
 constexpr size_t kMaxBossEntryNameLength = 64;
 constexpr std::string_view kBossEntryRootTable = "boss";
-constexpr std::array<std::string_view, 7> kBossEntryGroupFields = {
-    "name",         "boss_party",   "limit",          "period",
-    "difficulties", "count_clears", "requires_clears"};
+constexpr std::array<std::string_view, 8> kBossEntryGroupFields = {
+    "name",         "boss_party",   "limit",           "period",
+    "difficulties", "count_clears", "requires_clears", "requires_any_quest"};
 constexpr std::array<std::string_view, 2> kBossClearRequirementFields = {
     "group", "count"};
 
@@ -155,7 +155,8 @@ bool CheckBossEntryFields(BossEntryLoader& loader, const toml::table& table,
     if (!std::ranges::contains(kBossEntryGroupFields, field.str())) {
       loader.Error(node.source(), BossEntryFieldName(key, field.str()),
                    "unknown key (valid: name, boss_party, limit, period, "
-                   "difficulties, count_clears, requires_clears)");
+                   "difficulties, count_clears, requires_clears, "
+                   "requires_any_quest)");
       known = false;
     }
   }
@@ -262,9 +263,9 @@ bool ReadBossClearRequirement(BossEntryLoader& loader, const toml::table& table,
   bool valid = true;
   for (auto&& [name, value] : *requirement) {
     if (!std::ranges::contains(kBossClearRequirementFields, name.str())) {
-      loader.Error(value.source(), field,
-                   std::format("unknown key {} (valid: group, count)",
-                               name.str()));
+      loader.Error(
+          value.source(), field,
+          std::format("unknown key {} (valid: group, count)", name.str()));
       valid = false;
     }
   }
@@ -279,8 +280,7 @@ bool ReadBossClearRequirement(BossEntryLoader& loader, const toml::table& table,
   }
   const toml::node* count_node = requirement->get("count");
   const std::optional<int64_t> count =
-      count_node != nullptr ? count_node->value_exact<int64_t>()
-                            : std::nullopt;
+      count_node != nullptr ? count_node->value_exact<int64_t>() : std::nullopt;
   if (!count || *count < constants::kMinRequiredBossClears ||
       *count > constants::kMaxRequiredBossClears) {
     loader.Error(requirement->source(), field,
@@ -296,6 +296,44 @@ bool ReadBossClearRequirement(BossEntryLoader& loader, const toml::table& table,
                              .record_key = BossClearRecordKey(*group),
                              .count = static_cast<int32_t>(*count)};
   return true;
+}
+
+bool ReadBossEntryRequiredQuests(BossEntryLoader& loader,
+                                 const toml::table& table,
+                                 const std::string_view key,
+                                 std::vector<uint16_t>& out) {
+  const toml::node* node = table.get("requires_any_quest");
+  if (node == nullptr) {
+    return true;
+  }
+  const std::string field = BossEntryFieldName(key, "requires_any_quest");
+  const toml::array* array = node->as_array();
+  if (array == nullptr || array->empty() ||
+      array->size() > constants::kMaxBossEntryRequiredQuests) {
+    loader.Error(node->source(), field,
+                 std::format("must be an array of 1 to {} quest ids",
+                             constants::kMaxBossEntryRequiredQuests));
+    return false;
+  }
+  bool valid = true;
+  for (const toml::node& entry : *array) {
+    const std::optional<int64_t> quest = entry.value_exact<int64_t>();
+    if (!quest || *quest <= 0 || !std::in_range<uint16_t>(*quest) ||
+        wz::QuestInfo::Get().GetQuest(static_cast<int32_t>(*quest)) ==
+            nullptr) {
+      loader.Error(entry.source(), field, "each id must be a Quest.wz quest");
+      valid = false;
+      continue;
+    }
+    if (std::ranges::contains(out, static_cast<uint16_t>(*quest))) {
+      loader.Error(entry.source(), field,
+                   std::format("quest {} is listed twice", *quest));
+      valid = false;
+      continue;
+    }
+    out.push_back(static_cast<uint16_t>(*quest));
+  }
+  return valid;
 }
 
 std::optional<BossEntryGroup> ParseBossEntryGroup(BossEntryLoader& loader,
@@ -323,8 +361,11 @@ std::optional<BossEntryGroup> ParseBossEntryGroup(BossEntryLoader& loader,
   group.clears_record_key = BossClearRecordKey(key);
   valid = ReadBossEntryCountClears(loader, *table, key, group.count_clears) &&
           valid;
-  valid = ReadBossClearRequirement(loader, *table, key,
-                                   group.requires_clears) &&
+  valid =
+      ReadBossClearRequirement(loader, *table, key, group.requires_clears) &&
+      valid;
+  valid = ReadBossEntryRequiredQuests(loader, *table, key,
+                                      group.requires_any_quest) &&
           valid;
   const std::optional<std::string> name =
       ReadBossEntryString(loader, *table, key, "name");
@@ -427,9 +468,9 @@ void CheckBossClearRequirements(
           return other.group.key == requirement->group;
         });
     if (required == parsed.end()) {
-      loader.Error(entry.source, field,
-                   std::format("group {} is not in the file",
-                               requirement->group));
+      loader.Error(
+          entry.source, field,
+          std::format("group {} is not in the file", requirement->group));
     } else if (required->group.key == entry.group.key) {
       loader.Error(entry.source, field, "a group cannot require itself");
     } else if (!required->group.count_clears) {
@@ -575,9 +616,18 @@ int32_t BossClearsMissing(const character::CharacterRecords& records,
   const BossClearRequirement& requirement = *group.requires_clears;
   const int64_t clears = character::GetTimedRecord(
       records, requirement.record_key, TimedRecordPeriod::kLifetime, now);
-  return static_cast<int32_t>(
-      std::clamp<int64_t>(int64_t{requirement.count} - clears, 0,
-                          int64_t{requirement.count}));
+  return static_cast<int32_t>(std::clamp<int64_t>(
+      int64_t{requirement.count} - clears, 0, int64_t{requirement.count}));
+}
+
+bool MeetsBossEntryQuest(const character::CharacterData& character,
+                         const BossEntryGroup& group) {
+  return group.requires_any_quest.empty() ||
+         std::ranges::any_of(group.requires_any_quest,
+                             [&character](const uint16_t quest) {
+                               return quest::GetQuestState(character, quest) !=
+                                      quest::QuestState::kNone;
+                             });
 }
 
 void CreditBossClear(const field::FieldInstance& instance,
@@ -639,8 +689,9 @@ user::User* VisitPartyMembersInField(const user::User& user,
 std::optional<BossEntryBlock> FirstBossEntryBlocked(
     const user::User& user, const BossEntryGroup& group, const bool with_party,
     const std::chrono::system_clock::time_point now) {
-  const auto block_of = [&group, now](const user::User& candidate)
-      -> std::optional<BossEntryBlock> {
+  const auto block_of =
+      [&group,
+       now](const user::User& candidate) -> std::optional<BossEntryBlock> {
     const character::CharacterRecords& records =
         candidate.character_data().records();
     if (BossEntriesLeft(records, group, now) <= 0) {
@@ -653,6 +704,11 @@ std::optional<BossEntryBlock> FirstBossEntryBlocked(
       return BossEntryBlock{.user = &candidate,
                             .refusal = BossEntryRefusal::kNotEnoughClears,
                             .clears_missing = missing};
+    }
+    if (!MeetsBossEntryQuest(candidate.character_data(), group)) {
+      return BossEntryBlock{.user = &candidate,
+                            .refusal = BossEntryRefusal::kQuestNotAccepted,
+                            .clears_missing = 0};
     }
     return std::nullopt;
   };
@@ -720,9 +776,9 @@ std::string BossEntryClearsText(const BossEntryGroup& group,
       group.requires_clears
           ? BossEntryInfo::Get().Find(group.requires_clears->group)
           : nullptr;
-  const std::string_view required_name =
-      required != nullptr ? std::string_view(required->name)
-                          : std::string_view(group.name);
+  const std::string_view required_name = required != nullptr
+                                             ? std::string_view(required->name)
+                                             : std::string_view(group.name);
   const bool dialog = markup == BossEntryTextMarkup::kDialog;
   return std::format("Party member {}{}{} must clear {} {} more {} first.",
                      dialog ? "#b" : "", name, dialog ? "#k" : "",
@@ -742,6 +798,9 @@ std::string BossEntryRefusalText(
   switch (block.refusal) {
     case BossEntryRefusal::kNotEnoughClears:
       return BossEntryClearsText(group, name, block.clears_missing, markup);
+    case BossEntryRefusal::kQuestNotAccepted:
+      return std::format("{} has not accepted the quest for {}.", name,
+                         group.name);
     case BossEntryRefusal::kNoEntriesLeft:
       break;
   }

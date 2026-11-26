@@ -37,7 +37,7 @@ constexpr int64_t kMaxChangeableMobRate = 100'000;
 // Mob.wz changeableMob_Type of the bosses that take the boss rows
 constexpr std::string_view kPartyQuestBossType = "partyQuestBoss";
 constexpr size_t kMaxChangeableMobRows = 64;
-// Scaled templates one run keeps, one per changeableMob template it spawned
+// Scaled templates one run keeps, one per scaled template it spawned
 constexpr size_t kMaxChangeableMobTemplates = 64;
 constexpr int64_t kMaxChangeableMobHp = int64_t{1} << 40;
 constexpr int64_t kMaxChangeableMobStat = 1'000'000'000;
@@ -135,7 +135,7 @@ std::optional<ChangeableMobKind> ReadChangeableMobKind(
   return std::nullopt;
 }
 
-// A [[typed]] row's templates list, each id a changeableMob template
+// A [[typed]] row's templates list. Listed templates need no changeableMob
 void ReadChangeableMobTypedTemplates(
     const toml::table& row, const ChangeableMobTypedRate& rate,
     const std::string& where, std::vector<std::string>& errors,
@@ -150,10 +150,9 @@ void ReadChangeableMobTypedTemplates(
         id && std::in_range<int32_t>(*id)
             ? wz::MobInfo::Get().GetMobTemplate(static_cast<int32_t>(*id))
             : nullptr;
-    if (mob == nullptr || mob->changeable_mob() == 0) {
-      errors.push_back(
-          std::format("{}:{}: templates must be changeableMob templates", where,
-                      row.source().begin.line));
+    if (mob == nullptr) {
+      errors.push_back(std::format("{}:{}: templates must be Mob.wz templates",
+                                   where, row.source().begin.line));
       continue;
     }
     if (by_template.size() == kMaxChangeableMobTyped) {
@@ -315,14 +314,20 @@ const ChangeableMobTypedRate* ChangeableMobTable::FindTyped(
   return found != typed_.end() && found->type == type ? &*found : nullptr;
 }
 
+const ChangeableMobTypedRate* ChangeableMobTable::FindTypedTemplate(
+    const int32_t template_id) const {
+  const auto found = std::ranges::lower_bound(
+      typed_templates_, template_id, {}, &ChangeableMobTypedRate::template_id);
+  return found != typed_templates_.end() && found->template_id == template_id
+             ? &*found
+             : nullptr;
+}
+
 const ChangeableMobTypedRate* ChangeableMobTable::FindTyped(
     const wz::MobTemplate& mob_template) const {
-  const auto found =
-      std::ranges::lower_bound(typed_templates_, mob_template.template_id(), {},
-                               &ChangeableMobTypedRate::template_id);
-  if (found != typed_templates_.end() &&
-      found->template_id == mob_template.template_id()) {
-    return &*found;
+  if (const ChangeableMobTypedRate* by_template =
+          FindTypedTemplate(mob_template.template_id())) {
+    return by_template;
   }
   return FindTyped(mob_template.changeable_mob_type());
 }
@@ -351,18 +356,24 @@ ChangeableMobKind ChangeableMobKindOf(const wz::MobTemplate& mob_template) {
              : ChangeableMobKind::kNormal;
 }
 
+std::shared_ptr<const wz::MobTemplate> ChangeableMobScaler::FindScaled(
+    const int32_t template_id) const {
+  const auto found =
+      std::ranges::find(cache_, template_id, &wz::MobTemplate::template_id);
+  return found == cache_.end() ? nullptr : *found;
+}
+
 std::shared_ptr<const wz::MobTemplate> ChangeableMobScaler::Scale(
     const wz::MobTemplate& base) {
-  if (base.changeable_mob() == 0) {
+  const ChangeableMobTable& table = ChangeableMobTable::Get();
+  // MobStat::SetFrom 0xD0FD10 takes ForcedMobStat on any mob, changeable or not
+  if (base.changeable_mob() == 0 &&
+      table.FindTypedTemplate(base.template_id()) == nullptr) {
     return nullptr;
   }
-  const auto cached = std::ranges::find(
-      cache_, base.template_id(),
-      &std::pair<int32_t, std::shared_ptr<const wz::MobTemplate>>::first);
-  if (cached != cache_.end()) {
-    return cached->second;
+  if (auto cached = FindScaled(base.template_id())) {
+    return cached;
   }
-  const ChangeableMobTable& table = ChangeableMobTable::Get();
   const ChangeableMobTypedRate* typed = table.FindTyped(base);
   ChangeableMobKind kind = modifiers_.use_boss_flag && base.boss() != 0
                                ? ChangeableMobKind::kPartyQuestBoss
@@ -391,7 +402,7 @@ std::shared_ptr<const wz::MobTemplate> ChangeableMobScaler::Scale(
   std::shared_ptr<const wz::MobTemplate> scaled =
       MakeOwnedMobTemplate(base.WithScaledStats(stats), {});
   if (cache_.size() < kMaxChangeableMobTemplates) {
-    cache_.emplace_back(base.template_id(), scaled);
+    cache_.push_back(scaled);
   }
   return scaled;
 }

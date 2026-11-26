@@ -204,7 +204,9 @@ WaitQueueCheck WaitQueue::CheckGroup(const user::User& user,
     if (!CanMove(member)) {
       return WaitQueueCheck::kCannotMove;
     }
-    if (!game::boss::MeetsBossGrade(member, grade)) {
+    if (!game::boss::MeetsBossGrade(member, grade) ||
+        (boss_entry != nullptr && !game::boss::MeetsBossEntryQuest(
+                                      member.character_data(), *boss_entry))) {
       return WaitQueueCheck::kLevelOrQuest;
     }
     if (boss_entry != nullptr &&

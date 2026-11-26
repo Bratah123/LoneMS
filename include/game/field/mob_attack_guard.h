@@ -3,11 +3,9 @@
 
 #include <array>
 #include <chrono>
-#include <cstddef>
 #include <cstdint>
 #include <vector>
 
-#include "game/field/object_slots.h"
 #include "game/mob/mob_geometry.h"
 
 namespace lonems::user {

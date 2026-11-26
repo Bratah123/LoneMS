@@ -725,6 +725,39 @@ const MobSkillLevelData* SkillInfo::GetMobSkillLevelData(
   return entry != nullptr ? entry->GetLevelData(level) : nullptr;
 }
 
+// MobSkill.img marks a region placeholder level with nothing but this note
+constexpr std::string_view kMobSkillRegionNoteKey = "info";
+
+MobSkillLevelSupply SkillInfo::SupplyMobSkillLevel(
+    const int32_t skill_id, const int32_t level,
+    const MobSkillLevelData& data) {
+  const MobSkillEntry* entry = GetMobSkill(skill_id);
+  if (entry == nullptr) {
+    return MobSkillLevelSupply::kUnknownSkill;
+  }
+  const MobSkillLevelData* current = entry->GetLevelData(level);
+  if (current == nullptr) {
+    return MobSkillLevelSupply::kNoLevelSlot;
+  }
+  if (current->supplied) {
+    return MobSkillLevelSupply::kSuppliedTwice;
+  }
+  const WzProperty property = current->property;
+  for (const WzProperty child : property) {
+    if (child.name() != kMobSkillRegionNoteKey) {
+      return MobSkillLevelSupply::kPopulated;
+    }
+  }
+  const std::string_view region_note = current->info;
+  MobSkillLevelData& slot = mob_skill_levels_[static_cast<size_t>(
+      current - mob_skill_levels_.data())];
+  slot = data;
+  slot.info = region_note;
+  slot.property = property;
+  slot.supplied = true;
+  return MobSkillLevelSupply::kSupplied;
+}
+
 const SkillEntry* SkillInfo::GetSkill(const int32_t skill_id) const {
   return skill_index_.Lookup(entries_, skill_id);
 }

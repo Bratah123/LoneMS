@@ -3,6 +3,8 @@
 # table: it shows the ForcedMobStat the server sends. A mob takes the highest
 # row at or below the run's level (the lowest row below it); its level is the
 # run's level. [[boss]] rows are for changeableMob_Type partyQuestBoss.
+# A [[typed]] templates row may name a mob without changeableMob (an escort
+# the client does not mark), and only then is that mob scaled.
 # Server-chosen values: at level 100 a normal row is about 10x the HP of
 # 9300114 and a boss row about 8x the HP of 9300119.
 
@@ -607,3 +609,38 @@ hp = 17
 exp = 19
 attack = 78
 reference = 9300139
+
+# The Ice Knight's Curse (932000100-932000300, Lv. 90+): level 90-99 runs take
+# the level 100 rows. The escort Iceman 9300438 has no changeableMob, so its
+# row by template is what scales it (150% normal HP, 120,000 at level 100,
+# instead of its Mob.wz 999,999,999). White Fang and Hector scale from White
+# Fang 9300439 by their Mob.wz HP and EXP. The cursed Iceman and the Ice
+# Knight take boss rows by template (750,000 and 1,500,000 HP at level 100)
+[[typed]]
+templates = [9300438]
+kind = "normal"
+hp = 150
+exp = 0
+attack = 100
+
+[[typed]]
+templates = [9300439, 9300440]
+kind = "normal"
+hp = 10
+exp = 10
+attack = 50
+reference = 9300439
+
+[[typed]]
+templates = [9300441]
+kind = "boss"
+hp = 20
+exp = 0
+attack = 60
+
+[[typed]]
+templates = [9300442]
+kind = "boss"
+hp = 40
+exp = 25
+attack = 70

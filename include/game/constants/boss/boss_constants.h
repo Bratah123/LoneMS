@@ -65,6 +65,9 @@ inline constexpr std::string_view kVonLeonClearText =
     "You have defeated Von Leon the Lion King. Exit through the main entrance "
     "in the Audience Room.";
 
+inline constexpr int32_t kRanmaruSummonSignal = 1;
+inline constexpr size_t kRanmaruMaxFirePillars = 24;
+
 inline constexpr int32_t kVellumSummonSignal = 1;
 
 inline constexpr int32_t kVonBonSummonSignal = 1;

@@ -29,7 +29,6 @@
 #include "game/field/object_slots.h"
 #include "game/field/pool/mob_pool.h"
 #include "game/field/pool/user_pool.h"
-#include "game/mob/channel_stats.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_geometry.h"
 #include "game/skill/skill_id.h"
@@ -40,7 +39,6 @@
 #include "net/client_socket.h"
 #include "net/packets/field/mob_pool_packet.h"
 #include "net/packets/summoned/summoned_packet.h"
-#include "server/server_settings.h"
 #include "user/combat/user_combat.h"
 #include "user/companion/user_summoned.h"
 #include "user/social/user_party.h"
@@ -961,15 +959,12 @@ std::optional<SummonedDecoyHit> SummonedPool::OnHit(
     return std::nullopt;
   }
   const bool names_mob = summoned::IsSummonedHitWithMobId(summoned->skill_id());
+  const mob::Mob* attacker =
+      hit.has_mob_id ? field.mob_pool().Find(hit.mob_id) : nullptr;
   int64_t max_damage = 0;
   if (hit.attack_index > summoned::kSummonedHitNoMob) {
-    const mob::MobSpawnStats stats = mob::GetMobSpawnStats(
-        field.field_id(), hit.mob_template_id,
-        server::GetServerSettings().IsBuffedChannel(field.channel_id()));
     const wz::MobTemplate* mob =
-        stats.forced_stat != nullptr
-            ? stats.forced_stat
-            : wz::MobInfo::Get().GetMobTemplate(hit.mob_template_id);
+        field.mob_pool().HitTemplateOf(attacker, hit.mob_template_id);
     if (mob == nullptr) {
       util::LogWarn("[Summoned] {} summon {} hit refused: unknown mob {}",
                     owner.character_id(), summoned->id(), hit.mob_template_id);
@@ -987,8 +982,6 @@ std::optional<SummonedDecoyHit> SummonedPool::OnHit(
   }
   std::optional<SummonedDecoyHit> decoy;
   if (summoned->max_hp() > 0) {
-    const mob::Mob* attacker =
-        hit.has_mob_id ? field.mob_pool().Find(hit.mob_id) : nullptr;
     const bool attacker_near = attacker != nullptr && !attacker->dead() &&
                                attacker->template_id() == hit.mob_template_id &&
                                std::abs(attacker->x() - summoned->x()) <=

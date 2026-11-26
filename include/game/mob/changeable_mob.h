@@ -61,6 +61,8 @@ class ChangeableMobTable {
   // The typed rate of a changeableMob_Type, null for an untyped template
   [[nodiscard]] const ChangeableMobTypedRate* FindTyped(
       std::string_view type) const;
+  [[nodiscard]] const ChangeableMobTypedRate* FindTypedTemplate(
+      int32_t template_id) const;
   // The rate a templates list gives the template id, else the type's rate
   [[nodiscard]] const ChangeableMobTypedRate* FindTyped(
       const wz::MobTemplate& mob_template) const;
@@ -85,7 +87,7 @@ struct ChangeableMobModifiers {
   bool use_boss_flag = false;
 };
 
-// One owned template per changeableMob template at a party quest's level
+// One owned template per scaled template at a party quest's level
 class ChangeableMobScaler {
  public:
   explicit ChangeableMobScaler(int32_t level,
@@ -93,15 +95,16 @@ class ChangeableMobScaler {
       : level_(level), modifiers_(modifiers) {}
 
   [[nodiscard]] int32_t level() const { return level_; }
-  // Null for a template without changeableMob or a table with no row
+  [[nodiscard]] std::shared_ptr<const wz::MobTemplate> FindScaled(
+      int32_t template_id) const;
+  // Null for an unlisted template without changeableMob, or no row
   [[nodiscard]] std::shared_ptr<const wz::MobTemplate> Scale(
       const wz::MobTemplate& base);
 
  private:
   int32_t level_;
   ChangeableMobModifiers modifiers_;
-  std::vector<std::pair<int32_t, std::shared_ptr<const wz::MobTemplate>>>
-      cache_;
+  std::vector<std::shared_ptr<const wz::MobTemplate>> cache_;
 };
 
 }  // namespace lonems::game::mob

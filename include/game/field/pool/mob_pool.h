@@ -183,6 +183,8 @@ class MobPool {
   // The template a spawn gets here: the buffed or observed one, or the WZ one
   [[nodiscard]] const wz::MobTemplate* ChannelTemplateOf(
       int32_t template_id) const;
+  [[nodiscard]] const wz::MobTemplate* HitTemplateOf(const mob::Mob* mob,
+                                                     int32_t template_id) const;
   // A split body's dummy leaves with it, the same way
   void Remove(ObjectId object_id, mob::MobLeaveType leave_type,
               FieldClock::time_point now, const UserPool& users);

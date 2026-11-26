@@ -431,6 +431,7 @@ lonems_add_unity_group(pure_game_field_mob
     src/game/mob/mob_buff_stage.cc
     src/game/mob/mob_geometry.cc
     src/game/mob/mob_skill.cc
+    src/game/mob/mob_skill_level_data.cc
     src/game/mob/mob_teleport.cc
     src/game/mob/seperate_soul.cc
 )

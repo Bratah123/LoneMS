@@ -21,6 +21,18 @@ inline constexpr auto kGolluxStoryQuests = std::to_array<QuestIdRange>({
     {.first = 17500, .last = 17523},
 });
 
-}
+inline constexpr auto kRanmaruStoryQuestsHayato = std::to_array<QuestIdRange>({
+    {.first = 57475, .last = 57476},
+});
+
+inline constexpr auto kRanmaruStoryQuestsKanna = std::to_array<QuestIdRange>({
+    {.first = 57477, .last = 57478},
+});
+
+inline constexpr auto kRanmaruStoryQuestsOthers = std::to_array<QuestIdRange>({
+    {.first = 57479, .last = 57480},
+});
+
+}  // namespace lonems::game::constants
 
 #endif
