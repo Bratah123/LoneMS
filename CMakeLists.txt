@@ -185,6 +185,7 @@ lonems_add_unity_group(pure_wz_3
     src/wz/time_gate_info.cc
     src/wz/waiting_lines_boss_info.cc
     src/wz/wz_package.cc
+    src/wz/item_pot_life_info.cc
 )
 lonems_add_unity_group(pure_packets_1
     src/net/packets/android/android_packet.cc
@@ -286,6 +287,7 @@ lonems_add_unity_group(pure_packets_2
     src/net/packets/wvs_context/zero_packet.cc
     src/net/packets/field/cook_packet.cc
     src/net/packets/field/multi_stage_packet.cc
+    src/net/packets/wvs_context/item_pot_packet.cc
 )
 lonems_add_unity_group(pure_net
     src/net/client_socket.cc
@@ -463,6 +465,7 @@ lonems_add_unity_group(pure_game_items
     src/game/quest/quest_demand.cc
     src/game/quest/quest_entry.cc
     src/game/quest/quest_progress.cc
+    src/game/profession/item_pot.cc
 )
 lonems_add_unity_group(pure_game_misc
     src/game/android/android.cc
@@ -557,6 +560,7 @@ lonems_add_unity_group(user_handlers_2
     src/server/channel/reward_box.cc
     src/server/channel/star_planet_channel.cc
     src/server/channel/user_rename.cc
+    src/net/handlers/wvs_context/item_pot_handler.cc
 )
 lonems_add_unity_group(user_skill
     src/game/skill/beast_tamer/beast_tamer.cc
@@ -935,6 +939,7 @@ lonems_add_unity_group(uf_user_2
     src/user/stat/user_inner_ability.cc
     src/user/stat/user_stat.cc
     src/user/stat/user_stat_derived.cc
+    src/user/profession/user_item_pot.cc
 )
 lonems_add_unity_group(uf_script
     src/script/binding/bo_binding.cc

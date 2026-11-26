@@ -1062,6 +1062,21 @@ struct ItemReward {
   int32_t period = 0;
   // The UOL CUser::OnEffect type 19 draws, empty for none
   std::string_view effect;
+  // KMST ITEMVARIATIONOPTION: 0 none, 1 better, 2 normal, 3 great, 4 perfect
+  int32_t variable = 0;
+};
+
+// One type 1 reward line: mesos instead of an item
+struct ItemMesoReward {
+  int32_t meso = 0;
+  int32_t prob = 0;
+  // /name and /meso are replaced, empty for no world notice
+  std::string_view world_msg;
+};
+
+struct ItemMesoRewardList {
+  int32_t item_id = 0;
+  std::span<const ItemMesoReward> rewards;
 };
 
 // The reward lines of one box, in WZ order
@@ -1134,6 +1149,9 @@ class ItemInfo {
   // Item.wz <id>/reward, empty for an item with no reward lines
   [[nodiscard]] std::span<const ItemReward> GetItemRewards(
       int32_t item_id) const;
+  // The type 1 reward lines, empty for an item with none
+  [[nodiscard]] std::span<const ItemMesoReward> GetItemMesoRewards(
+      int32_t item_id) const;
 
  private:
   ItemInfo() = default;
@@ -1183,6 +1201,9 @@ class ItemInfo {
   // Sorted by item id
   std::vector<ItemRewardList> item_reward_lists_;
   std::vector<ItemReward> item_rewards_;
+  // Sorted by item id
+  std::vector<ItemMesoRewardList> item_meso_reward_lists_;
+  std::vector<ItemMesoReward> item_meso_rewards_;
 };
 
 }  // namespace lonems::wz

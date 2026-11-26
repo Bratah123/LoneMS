@@ -232,7 +232,8 @@ void UseRecipeRecord(User& user, const wz::MakingSkillRecipe& recipe) {
   }
   const int32_t uses = record->level - 1;
   const int64_t date_expire = record->date_expire;
-  user.profession().SetRecipeRecord(recipe.recipe_id, uses, date_expire, false);
+  static_cast<void>(user.profession().SetRecipeRecord(recipe.recipe_id, uses,
+                                                      date_expire, false));
 }
 
 void GainCraftTraitExp(User& user, const wz::MakingSkillRecipe& recipe) {

@@ -69,21 +69,21 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   client.item_use().OnSkillLearnItemUseRequest(position, item_id);
 }
 
-// SendHyperSkillResetRequest 0x16DA7A0 is exclusive. The reset is not built
+// CWvsContext::SendHyperSkillResetRequest 0x16DA7A0: update time, all, type
 LONEMS_PACKET_HANDLER(ChannelServer,
                       opcode::Client::kUserHyperSkillResetRequset) {
   static_cast<void>(packet.Decode4());
-  const int32_t all = packet.Decode1();
-  const int32_t type = packet.Decode1();
+  const uint8_t all = packet.Decode1();
+  const uint8_t type = packet.Decode1();
   if (packet.failed() || packet.remaining() != 0) {
     util::LogWarn("[{}] {} sent a malformed hyper skill reset request",
                   server.name(), client.character_id());
-  } else {
-    util::LogInfo("[{}] {} hyper skill reset (all {}, type {}) refused",
-                  server.name(), client.character_id(), all, type);
+    client.socket().SendPacket(
+        net::packets::wvs_context::ChangeSkillRecordResult(
+            client.character_data(), {}, true, false));
+    return;
   }
-  client.socket().SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
-      client.character_data(), {}, true, false));
+  client.skills().OnHyperSkillResetRequest(all, type);
 }
 
 // Empty, from CheckDragonFury 0x16D5BB0, CheckReincarnation 0x16D56E0,

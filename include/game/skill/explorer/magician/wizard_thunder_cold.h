@@ -54,6 +54,9 @@ inline constexpr std::chrono::milliseconds kIceAuraSyncInterval{1000};
 
 [[nodiscard]] bool IsIceStackSkill(int32_t skill_id);
 
+// IceAura n with bIceAura set: the user's own aura, never a member copy
+[[nodiscard]] bool IsIceAuraCaster(const user::User& user);
+
 // One more stack: Speed n max(v, s x count), extra 0 the count, none on I1
 bool AddIceStack(field::Field& field, uint32_t mob_id, int32_t skill_id,
                  const wz::SkillLevelData& data,

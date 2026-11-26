@@ -1,11 +1,23 @@
 #ifndef LONEMS_GAME_CONSTANTS_SKILL_SKILL_CONSTANTS_H_
 #define LONEMS_GAME_CONSTANTS_SKILL_SKILL_CONSTANTS_H_
 
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 
 namespace lonems::game::constants {
+
+// GetCurrentHyperSkillResetCost 0x16893C0 reads the reset count from this QR
+inline constexpr uint16_t kHyperSkillResetCountQuestRecord = 7965;
+// 0x16893C0 cost table 0x1DFEAC4 by reset count, the last for any more
+inline constexpr auto kHyperSkillResetCosts = std::to_array<int32_t>({
+    100'000,
+    1'000'000,
+    2'000'000,
+    5'000'000,
+    10'000'000,
+});
 
 // Regen heals n HP this often (String.wz Recovery: 24 HP in 30 s at x 4)
 inline constexpr std::chrono::seconds kRegenHealInterval{5};

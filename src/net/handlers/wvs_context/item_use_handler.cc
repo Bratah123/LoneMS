@@ -657,9 +657,14 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   static_cast<void>(packet.Decode4());
   const auto position = static_cast<int16_t>(packet.Decode2());
   const auto item_id = static_cast<int32_t>(packet.Decode4());
-  client.item_use().OnStatChangeItemUseRequest(
-      packet.failed() ? int16_t{0} : position, item_id,
-      std::chrono::steady_clock::now());
+  const std::optional<std::string> notice =
+      client.item_use().OnStatChangeItemUseRequest(
+          packet.failed() ? int16_t{0} : position, item_id,
+          std::chrono::steady_clock::now());
+  if (notice) {
+    server.BroadcastToWorld(
+        net::packets::wvs_context::BroadcastNotice(*notice));
+  }
 }
 
 // CWvsContext::SendPortalScrollUseRequest 0x16DE630, exclusive

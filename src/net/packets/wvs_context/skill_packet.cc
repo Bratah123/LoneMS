@@ -108,7 +108,7 @@ OutPacket ChangeSkillRecordResult(
 
 namespace {
 
-// 0x16D9450 / 0x16D9560 first u8: nonzero calls SetExclRequestSent(0)
+// 0x16D9450 / 0x16D9560 / 0x16D6CD0 first u8: SetExclRequestSent(0) if set
 constexpr uint8_t kResetItemResultUnlocks = 1;
 
 OutPacket ResetItemResult(const opcode::Server opcode,
@@ -131,6 +131,12 @@ OutPacket SkillResetItemResult(const uint32_t character_id,
 OutPacket AbilityResetItemResult(const uint32_t character_id,
                                  const bool success) {
   return ResetItemResult(opcode::Server::kAbilityResetItemResult, character_id,
+                         success);
+}
+
+OutPacket HyperSkillResetResult(const uint32_t character_id,
+                                const bool success) {
+  return ResetItemResult(opcode::Server::kHyperSkillResetResult, character_id,
                          success);
 }
 

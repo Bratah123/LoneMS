@@ -689,6 +689,19 @@ inline constexpr std::array<int32_t, 11> kLegendaryGradeAvailableCubes = {
   return ItemSubType(item_id) == 167;
 }
 
+// is_medal_item 0x6DA1E0
+[[nodiscard]] constexpr bool IsMedalItem(const int32_t item_id) {
+  return ItemSubType(item_id) == 114;
+}
+
+// is_unbreakable_subweapon 0x6D91B0
+[[nodiscard]] constexpr bool IsUnbreakableSubWeapon(const int32_t item_id) {
+  const int32_t sub_id = item_id - 1'350'000;
+  return item_id / 1000 == 1099 || item_id / 1000 == 1098 ||
+         (ItemSubType(item_id) == 135 && sub_id >= 2500 && sub_id < 2800) ||
+         item_id / 100 == 13530;
+}
+
 // is_new_sub_weapon 0x560F00: the job secondaries and is_fox_stone 0x560ED0
 [[nodiscard]] bool IsNewSubWeapon(int32_t item_id);
 
@@ -774,6 +787,31 @@ enum class ItemVariance : uint8_t {
   // Each stat the higher of two kNormal rolls, a craft's better attributes
   kBetter,
 };
+
+// KMST ITEMVARIATIONOPTION, the Item.wz reward/<n>/variable values
+enum class ItemVariationOption : int32_t {
+  kNone = 0,
+  kBetter = 1,
+  kNormal = 2,
+  kGreat = 3,
+  kPerfect = 4,
+};
+
+// Great and perfect have no wider roll here, so they take kBetter
+[[nodiscard]] constexpr ItemVariance VarianceOfVariationOption(
+    const int32_t option) {
+  switch (static_cast<ItemVariationOption>(option)) {
+    case ItemVariationOption::kNone:
+      return ItemVariance::kNone;
+    case ItemVariationOption::kNormal:
+      return ItemVariance::kNormal;
+    case ItemVariationOption::kBetter:
+    case ItemVariationOption::kGreat:
+    case ItemVariationOption::kPerfect:
+      return ItemVariance::kBetter;
+  }
+  return ItemVariance::kNone;
+}
 
 // kDropRoll may give a new equip a hidden potential, as a mob drop does
 enum class ItemPotential : uint8_t {

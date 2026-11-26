@@ -6,6 +6,8 @@
 # flowers 4034886-4034892 are not in v162.4 Item.wz, so the chests give the
 # powders and essences of the Gold Flower instead. Every herb can give a Herb
 # Root and every vein an Ore Fragment, which quests 7955 / 7956 ask 10 of
+# Every herb can also give an Orange Imp and every vein a Gemstone Imp, the
+# Item Pot lives, and each of the eight helper pots at 0.05%
 
 [[reactor]]
 id = 100000  # Silver Herb
@@ -13,6 +15,15 @@ entries = [
   { item = 4022000, min = 1, max = 1, prob = 1000000 },  # Marjoram Seed
   { item = 4022001, min = 1, max = 1, prob = 300000 },  # Marjoram Flower
   { item = 4022023, min = 1, max = 1, prob = 200000 },  # Herb Root
+  { item = 2440000, min = 1, max = 1, prob = 5000 },  # Orange Imp
+  { item = 2441000, min = 1, max = 1, prob = 500 },  # Jukebox (Left)
+  { item = 2441001, min = 1, max = 1, prob = 500 },  # Jukebox (Right)
+  { item = 2441002, min = 1, max = 1, prob = 500 },  # Alarm Clock (Left)
+  { item = 2441003, min = 1, max = 1, prob = 500 },  # Alarm Clock (Right)
+  { item = 2441004, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Left)
+  { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
+  { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
+  { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
 ]
 
 # Saffron's Herb Field 910001001: Clary Sage for quests 3195 and 3196
@@ -28,6 +39,15 @@ entries = [
   { item = 4022002, min = 1, max = 1, prob = 1000000 },  # Lavender Seed
   { item = 4022003, min = 1, max = 1, prob = 300000 },  # Lavender Flower
   { item = 4022023, min = 1, max = 1, prob = 200000 },  # Herb Root
+  { item = 2440000, min = 1, max = 1, prob = 5000 },  # Orange Imp
+  { item = 2441000, min = 1, max = 1, prob = 500 },  # Jukebox (Left)
+  { item = 2441001, min = 1, max = 1, prob = 500 },  # Jukebox (Right)
+  { item = 2441002, min = 1, max = 1, prob = 500 },  # Alarm Clock (Left)
+  { item = 2441003, min = 1, max = 1, prob = 500 },  # Alarm Clock (Right)
+  { item = 2441004, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Left)
+  { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
+  { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
+  { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
 ]
 
 [[reactor]]
@@ -36,6 +56,15 @@ entries = [
   { item = 4022004, min = 1, max = 1, prob = 1000000 },  # Rosemary Seed
   { item = 4022005, min = 1, max = 1, prob = 300000 },  # Rosemary Flower
   { item = 4022023, min = 1, max = 1, prob = 200000 },  # Herb Root
+  { item = 2440000, min = 1, max = 1, prob = 5000 },  # Orange Imp
+  { item = 2441000, min = 1, max = 1, prob = 500 },  # Jukebox (Left)
+  { item = 2441001, min = 1, max = 1, prob = 500 },  # Jukebox (Right)
+  { item = 2441002, min = 1, max = 1, prob = 500 },  # Alarm Clock (Left)
+  { item = 2441003, min = 1, max = 1, prob = 500 },  # Alarm Clock (Right)
+  { item = 2441004, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Left)
+  { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
+  { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
+  { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
 ]
 
 [[reactor]]
@@ -44,6 +73,15 @@ entries = [
   { item = 4022006, min = 1, max = 1, prob = 1000000 },  # Mandarin Seed
   { item = 4022007, min = 1, max = 1, prob = 300000 },  # Mandarin Flower
   { item = 4022023, min = 1, max = 1, prob = 200000 },  # Herb Root
+  { item = 2440000, min = 1, max = 1, prob = 5000 },  # Orange Imp
+  { item = 2441000, min = 1, max = 1, prob = 500 },  # Jukebox (Left)
+  { item = 2441001, min = 1, max = 1, prob = 500 },  # Jukebox (Right)
+  { item = 2441002, min = 1, max = 1, prob = 500 },  # Alarm Clock (Left)
+  { item = 2441003, min = 1, max = 1, prob = 500 },  # Alarm Clock (Right)
+  { item = 2441004, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Left)
+  { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
+  { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
+  { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
 ]
 
 [[reactor]]
@@ -53,6 +91,15 @@ entries = [
   { item = 4022009, min = 1, max = 1, prob = 300000 },  # Lemon Balm Flower
   { item = 4022010, min = 1, max = 1, prob = 150000 },  # Peppermint Flower
   { item = 4022023, min = 1, max = 1, prob = 200000 },  # Herb Root
+  { item = 2440000, min = 1, max = 1, prob = 5000 },  # Orange Imp
+  { item = 2441000, min = 1, max = 1, prob = 500 },  # Jukebox (Left)
+  { item = 2441001, min = 1, max = 1, prob = 500 },  # Jukebox (Right)
+  { item = 2441002, min = 1, max = 1, prob = 500 },  # Alarm Clock (Left)
+  { item = 2441003, min = 1, max = 1, prob = 500 },  # Alarm Clock (Right)
+  { item = 2441004, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Left)
+  { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
+  { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
+  { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
 ]
 
 [[reactor]]
@@ -61,6 +108,15 @@ entries = [
   { item = 4022011, min = 1, max = 1, prob = 1000000 },  # Jasmine Seed
   { item = 4022012, min = 1, max = 1, prob = 300000 },  # Jasmine Flower
   { item = 4022023, min = 1, max = 1, prob = 200000 },  # Herb Root
+  { item = 2440000, min = 1, max = 1, prob = 5000 },  # Orange Imp
+  { item = 2441000, min = 1, max = 1, prob = 500 },  # Jukebox (Left)
+  { item = 2441001, min = 1, max = 1, prob = 500 },  # Jukebox (Right)
+  { item = 2441002, min = 1, max = 1, prob = 500 },  # Alarm Clock (Left)
+  { item = 2441003, min = 1, max = 1, prob = 500 },  # Alarm Clock (Right)
+  { item = 2441004, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Left)
+  { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
+  { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
+  { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
 ]
 
 [[reactor]]
@@ -69,6 +125,15 @@ entries = [
   { item = 4022013, min = 1, max = 1, prob = 1000000 },  # Tea Tree Seed
   { item = 4022014, min = 1, max = 1, prob = 300000 },  # Tea Tree Flower
   { item = 4022023, min = 1, max = 1, prob = 200000 },  # Herb Root
+  { item = 2440000, min = 1, max = 1, prob = 5000 },  # Orange Imp
+  { item = 2441000, min = 1, max = 1, prob = 500 },  # Jukebox (Left)
+  { item = 2441001, min = 1, max = 1, prob = 500 },  # Jukebox (Right)
+  { item = 2441002, min = 1, max = 1, prob = 500 },  # Alarm Clock (Left)
+  { item = 2441003, min = 1, max = 1, prob = 500 },  # Alarm Clock (Right)
+  { item = 2441004, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Left)
+  { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
+  { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
+  { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
 ]
 
 [[reactor]]
@@ -77,6 +142,15 @@ entries = [
   { item = 4022015, min = 1, max = 1, prob = 1000000 },  # Chamomile Seed
   { item = 4022016, min = 1, max = 1, prob = 300000 },  # Chamomile Flower
   { item = 4022023, min = 1, max = 1, prob = 200000 },  # Herb Root
+  { item = 2440000, min = 1, max = 1, prob = 5000 },  # Orange Imp
+  { item = 2441000, min = 1, max = 1, prob = 500 },  # Jukebox (Left)
+  { item = 2441001, min = 1, max = 1, prob = 500 },  # Jukebox (Right)
+  { item = 2441002, min = 1, max = 1, prob = 500 },  # Alarm Clock (Left)
+  { item = 2441003, min = 1, max = 1, prob = 500 },  # Alarm Clock (Right)
+  { item = 2441004, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Left)
+  { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
+  { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
+  { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
 ]
 
 [[reactor]]
@@ -85,6 +159,15 @@ entries = [
   { item = 4022017, min = 1, max = 1, prob = 1000000 },  # Patchouli Seed
   { item = 4022018, min = 1, max = 1, prob = 300000 },  # Patchouli Flower
   { item = 4022023, min = 1, max = 1, prob = 200000 },  # Herb Root
+  { item = 2440000, min = 1, max = 1, prob = 5000 },  # Orange Imp
+  { item = 2441000, min = 1, max = 1, prob = 500 },  # Jukebox (Left)
+  { item = 2441001, min = 1, max = 1, prob = 500 },  # Jukebox (Right)
+  { item = 2441002, min = 1, max = 1, prob = 500 },  # Alarm Clock (Left)
+  { item = 2441003, min = 1, max = 1, prob = 500 },  # Alarm Clock (Right)
+  { item = 2441004, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Left)
+  { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
+  { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
+  { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
 ]
 
 [[reactor]]
@@ -94,6 +177,15 @@ entries = [
   { item = 4022020, min = 1, max = 1, prob = 300000 },  # Juniper Berry Flower
   { item = 4022021, min = 1, max = 1, prob = 150000 },  # Hyssop Flower
   { item = 4022023, min = 1, max = 1, prob = 200000 },  # Herb Root
+  { item = 2440000, min = 1, max = 1, prob = 5000 },  # Orange Imp
+  { item = 2441000, min = 1, max = 1, prob = 500 },  # Jukebox (Left)
+  { item = 2441001, min = 1, max = 1, prob = 500 },  # Jukebox (Right)
+  { item = 2441002, min = 1, max = 1, prob = 500 },  # Alarm Clock (Left)
+  { item = 2441003, min = 1, max = 1, prob = 500 },  # Alarm Clock (Right)
+  { item = 2441004, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Left)
+  { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
+  { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
+  { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
 ]
 
 [[reactor]]
@@ -120,6 +212,15 @@ entries = [
   { item = 4023023, min = 1, max = 1, prob = 300000 },  # Dusk Essence
   { item = 4020009, min = 1, max = 1, prob = 100000 },  # Piece of Time
   { item = 4022023, min = 1, max = 1, prob = 200000 },  # Herb Root
+  { item = 2440000, min = 1, max = 1, prob = 5000 },  # Orange Imp
+  { item = 2441000, min = 1, max = 1, prob = 500 },  # Jukebox (Left)
+  { item = 2441001, min = 1, max = 1, prob = 500 },  # Jukebox (Right)
+  { item = 2441002, min = 1, max = 1, prob = 500 },  # Alarm Clock (Left)
+  { item = 2441003, min = 1, max = 1, prob = 500 },  # Alarm Clock (Right)
+  { item = 2441004, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Left)
+  { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
+  { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
+  { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
 ]
 
 [[reactor]]
@@ -132,6 +233,15 @@ entries = [
   { item = 4023023, min = 1, max = 1, prob = 300000 },  # Dusk Essence
   { item = 4020009, min = 1, max = 1, prob = 150000 },  # Piece of Time
   { item = 4022023, min = 1, max = 1, prob = 200000 },  # Herb Root
+  { item = 2440000, min = 1, max = 1, prob = 5000 },  # Orange Imp
+  { item = 2441000, min = 1, max = 1, prob = 500 },  # Jukebox (Left)
+  { item = 2441001, min = 1, max = 1, prob = 500 },  # Jukebox (Right)
+  { item = 2441002, min = 1, max = 1, prob = 500 },  # Alarm Clock (Left)
+  { item = 2441003, min = 1, max = 1, prob = 500 },  # Alarm Clock (Right)
+  { item = 2441004, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Left)
+  { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
+  { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
+  { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
 ]
 
 [[reactor]]
@@ -140,6 +250,15 @@ entries = [
   { item = 4010004, min = 1, max = 1, prob = 1000000 },  # Silver Ore
   { item = 4020004, min = 1, max = 1, prob = 300000 },  # Opal Ore
   { item = 4011010, min = 1, max = 1, prob = 200000 },  # Ore Fragment
+  { item = 2440001, min = 1, max = 1, prob = 5000 },  # Gemstone Imp
+  { item = 2441000, min = 1, max = 1, prob = 500 },  # Jukebox (Left)
+  { item = 2441001, min = 1, max = 1, prob = 500 },  # Jukebox (Right)
+  { item = 2441002, min = 1, max = 1, prob = 500 },  # Alarm Clock (Left)
+  { item = 2441003, min = 1, max = 1, prob = 500 },  # Alarm Clock (Right)
+  { item = 2441004, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Left)
+  { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
+  { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
+  { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
 ]
 
 # Cole's Mine 910001002: Faded Silver Ore for quests 3197 and 3198
@@ -155,6 +274,15 @@ entries = [
   { item = 4010005, min = 1, max = 1, prob = 1000000 },  # Orihalcon Ore
   { item = 4020001, min = 1, max = 1, prob = 300000 },  # Amethyst Ore
   { item = 4011010, min = 1, max = 1, prob = 200000 },  # Ore Fragment
+  { item = 2440001, min = 1, max = 1, prob = 5000 },  # Gemstone Imp
+  { item = 2441000, min = 1, max = 1, prob = 500 },  # Jukebox (Left)
+  { item = 2441001, min = 1, max = 1, prob = 500 },  # Jukebox (Right)
+  { item = 2441002, min = 1, max = 1, prob = 500 },  # Alarm Clock (Left)
+  { item = 2441003, min = 1, max = 1, prob = 500 },  # Alarm Clock (Right)
+  { item = 2441004, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Left)
+  { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
+  { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
+  { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
 ]
 
 [[reactor]]
@@ -163,6 +291,15 @@ entries = [
   { item = 4010001, min = 1, max = 1, prob = 1000000 },  # Steel Ore
   { item = 4020005, min = 1, max = 1, prob = 300000 },  # Sapphire Ore
   { item = 4011010, min = 1, max = 1, prob = 200000 },  # Ore Fragment
+  { item = 2440001, min = 1, max = 1, prob = 5000 },  # Gemstone Imp
+  { item = 2441000, min = 1, max = 1, prob = 500 },  # Jukebox (Left)
+  { item = 2441001, min = 1, max = 1, prob = 500 },  # Jukebox (Right)
+  { item = 2441002, min = 1, max = 1, prob = 500 },  # Alarm Clock (Left)
+  { item = 2441003, min = 1, max = 1, prob = 500 },  # Alarm Clock (Right)
+  { item = 2441004, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Left)
+  { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
+  { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
+  { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
 ]
 
 [[reactor]]
@@ -171,6 +308,15 @@ entries = [
   { item = 4010003, min = 1, max = 1, prob = 1000000 },  # Adamantium Ore
   { item = 4010000, min = 1, max = 1, prob = 300000 },  # Bronze Ore
   { item = 4011010, min = 1, max = 1, prob = 200000 },  # Ore Fragment
+  { item = 2440001, min = 1, max = 1, prob = 5000 },  # Gemstone Imp
+  { item = 2441000, min = 1, max = 1, prob = 500 },  # Jukebox (Left)
+  { item = 2441001, min = 1, max = 1, prob = 500 },  # Jukebox (Right)
+  { item = 2441002, min = 1, max = 1, prob = 500 },  # Alarm Clock (Left)
+  { item = 2441003, min = 1, max = 1, prob = 500 },  # Alarm Clock (Right)
+  { item = 2441004, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Left)
+  { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
+  { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
+  { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
 ]
 
 [[reactor]]
@@ -180,6 +326,15 @@ entries = [
   { item = 4020003, min = 1, max = 1, prob = 300000 },  # Emerald Ore
   { item = 4004002, min = 1, max = 1, prob = 150000 },  # DEX Crystal Ore
   { item = 4011010, min = 1, max = 1, prob = 200000 },  # Ore Fragment
+  { item = 2440001, min = 1, max = 1, prob = 5000 },  # Gemstone Imp
+  { item = 2441000, min = 1, max = 1, prob = 500 },  # Jukebox (Left)
+  { item = 2441001, min = 1, max = 1, prob = 500 },  # Jukebox (Right)
+  { item = 2441002, min = 1, max = 1, prob = 500 },  # Alarm Clock (Left)
+  { item = 2441003, min = 1, max = 1, prob = 500 },  # Alarm Clock (Right)
+  { item = 2441004, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Left)
+  { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
+  { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
+  { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
 ]
 
 [[reactor]]
@@ -188,6 +343,15 @@ entries = [
   { item = 4010006, min = 1, max = 1, prob = 1000000 },  # Gold Ore
   { item = 4020006, min = 1, max = 1, prob = 300000 },  # Topaz Ore
   { item = 4011010, min = 1, max = 1, prob = 200000 },  # Ore Fragment
+  { item = 2440001, min = 1, max = 1, prob = 5000 },  # Gemstone Imp
+  { item = 2441000, min = 1, max = 1, prob = 500 },  # Jukebox (Left)
+  { item = 2441001, min = 1, max = 1, prob = 500 },  # Jukebox (Right)
+  { item = 2441002, min = 1, max = 1, prob = 500 },  # Alarm Clock (Left)
+  { item = 2441003, min = 1, max = 1, prob = 500 },  # Alarm Clock (Right)
+  { item = 2441004, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Left)
+  { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
+  { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
+  { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
 ]
 
 [[reactor]]
@@ -196,6 +360,15 @@ entries = [
   { item = 4020002, min = 1, max = 1, prob = 1000000 },  # AquaMarine Ore
   { item = 4020007, min = 1, max = 1, prob = 300000 },  # Diamond Ore
   { item = 4011010, min = 1, max = 1, prob = 200000 },  # Ore Fragment
+  { item = 2440001, min = 1, max = 1, prob = 5000 },  # Gemstone Imp
+  { item = 2441000, min = 1, max = 1, prob = 500 },  # Jukebox (Left)
+  { item = 2441001, min = 1, max = 1, prob = 500 },  # Jukebox (Right)
+  { item = 2441002, min = 1, max = 1, prob = 500 },  # Alarm Clock (Left)
+  { item = 2441003, min = 1, max = 1, prob = 500 },  # Alarm Clock (Right)
+  { item = 2441004, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Left)
+  { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
+  { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
+  { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
 ]
 
 [[reactor]]
@@ -204,6 +377,15 @@ entries = [
   { item = 4020000, min = 1, max = 1, prob = 1000000 },  # Garnet Ore
   { item = 4004000, min = 1, max = 1, prob = 150000 },  # Power Crystal Ore
   { item = 4011010, min = 1, max = 1, prob = 200000 },  # Ore Fragment
+  { item = 2440001, min = 1, max = 1, prob = 5000 },  # Gemstone Imp
+  { item = 2441000, min = 1, max = 1, prob = 500 },  # Jukebox (Left)
+  { item = 2441001, min = 1, max = 1, prob = 500 },  # Jukebox (Right)
+  { item = 2441002, min = 1, max = 1, prob = 500 },  # Alarm Clock (Left)
+  { item = 2441003, min = 1, max = 1, prob = 500 },  # Alarm Clock (Right)
+  { item = 2441004, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Left)
+  { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
+  { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
+  { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
 ]
 
 [[reactor]]
@@ -212,6 +394,15 @@ entries = [
   { item = 4020008, min = 1, max = 1, prob = 1000000 },  # Black Crystal Ore
   { item = 4004004, min = 1, max = 1, prob = 150000 },  # Dark Crystal Ore
   { item = 4011010, min = 1, max = 1, prob = 200000 },  # Ore Fragment
+  { item = 2440001, min = 1, max = 1, prob = 5000 },  # Gemstone Imp
+  { item = 2441000, min = 1, max = 1, prob = 500 },  # Jukebox (Left)
+  { item = 2441001, min = 1, max = 1, prob = 500 },  # Jukebox (Right)
+  { item = 2441002, min = 1, max = 1, prob = 500 },  # Alarm Clock (Left)
+  { item = 2441003, min = 1, max = 1, prob = 500 },  # Alarm Clock (Right)
+  { item = 2441004, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Left)
+  { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
+  { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
+  { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
 ]
 
 [[reactor]]
@@ -221,6 +412,15 @@ entries = [
   { item = 4004001, min = 1, max = 1, prob = 150000 },  # Wisdom Crystal Ore
   { item = 4004003, min = 1, max = 1, prob = 150000 },  # LUK Crystal Ore
   { item = 4011010, min = 1, max = 1, prob = 200000 },  # Ore Fragment
+  { item = 2440001, min = 1, max = 1, prob = 5000 },  # Gemstone Imp
+  { item = 2441000, min = 1, max = 1, prob = 500 },  # Jukebox (Left)
+  { item = 2441001, min = 1, max = 1, prob = 500 },  # Jukebox (Right)
+  { item = 2441002, min = 1, max = 1, prob = 500 },  # Alarm Clock (Left)
+  { item = 2441003, min = 1, max = 1, prob = 500 },  # Alarm Clock (Right)
+  { item = 2441004, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Left)
+  { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
+  { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
+  { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
 ]
 
 [[reactor]]
@@ -232,6 +432,15 @@ entries = [
   { item = 4023023, min = 1, max = 1, prob = 300000 },  # Dusk Essence
   { item = 4020009, min = 1, max = 1, prob = 100000 },  # Piece of Time
   { item = 4011010, min = 1, max = 1, prob = 200000 },  # Ore Fragment
+  { item = 2440001, min = 1, max = 1, prob = 5000 },  # Gemstone Imp
+  { item = 2441000, min = 1, max = 1, prob = 500 },  # Jukebox (Left)
+  { item = 2441001, min = 1, max = 1, prob = 500 },  # Jukebox (Right)
+  { item = 2441002, min = 1, max = 1, prob = 500 },  # Alarm Clock (Left)
+  { item = 2441003, min = 1, max = 1, prob = 500 },  # Alarm Clock (Right)
+  { item = 2441004, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Left)
+  { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
+  { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
+  { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
 ]
 
 [[reactor]]
@@ -244,4 +453,13 @@ entries = [
   { item = 4023023, min = 1, max = 1, prob = 300000 },  # Dusk Essence
   { item = 4020009, min = 1, max = 1, prob = 150000 },  # Piece of Time
   { item = 4011010, min = 1, max = 1, prob = 200000 },  # Ore Fragment
+  { item = 2440001, min = 1, max = 1, prob = 5000 },  # Gemstone Imp
+  { item = 2441000, min = 1, max = 1, prob = 500 },  # Jukebox (Left)
+  { item = 2441001, min = 1, max = 1, prob = 500 },  # Jukebox (Right)
+  { item = 2441002, min = 1, max = 1, prob = 500 },  # Alarm Clock (Left)
+  { item = 2441003, min = 1, max = 1, prob = 500 },  # Alarm Clock (Right)
+  { item = 2441004, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Left)
+  { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
+  { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
+  { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
 ]

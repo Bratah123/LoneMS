@@ -5,6 +5,7 @@
 #include <chrono>
 #include <expected>
 #include <format>
+#include <limits>
 #include <optional>
 #include <span>
 #include <string>
@@ -23,6 +24,7 @@
 #include "game/constants/field/weather_constants.h"
 #include "game/constants/item/enchant_constants.h"
 #include "game/constants/item/item_constants.h"
+#include "game/constants/profession/item_pot_constants.h"
 #include "game/constants/skill/skill_constants.h"
 #include "game/donor/clone_item.h"
 #include "game/field/encounter/encounter_util.h"
@@ -58,6 +60,7 @@
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
+#include "util/rng.h"
 #include "util/time.h"
 #include "wz/field_info.h"
 #include "wz/item_info.h"
@@ -739,7 +742,7 @@ bool UserItemUse::BuyItemBuff(const int32_t item_id, const int32_t price,
   return true;
 }
 
-void UserItemUse::OnStatChangeItemUseRequest(
+std::optional<std::string> UserItemUse::OnStatChangeItemUseRequest(
     const int16_t position, const int32_t item_id,
     const std::chrono::steady_clock::time_point now) {
   const auto refuse = [&](const std::string_view why) {
@@ -749,23 +752,27 @@ void UserItemUse::OnStatChangeItemUseRequest(
   };
   if (now - last_stat_change_item_use_ < kStatChangeItemUseInterval) {
     refuse("too fast");
-    return;
+    return std::nullopt;
   }
   last_stat_change_item_use_ = now;
   if (const auto reason = CheckStatChangeItem(item_id, now)) {
     refuse(*reason);
-    return;
+    return std::nullopt;
   }
   if (item_id == game::donor::kCloneSoda &&
       game::donor::IsCloneSodaAt(user_, position)) {
     game::donor::ToggleCloneSoda(user_, position);
     user_.inventory().ApplyInventoryChange({}, true);
-    return;
+    return std::nullopt;
   }
   const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);
   if (item == nullptr) {
     refuse("unknown item");
-    return;
+    return std::nullopt;
+  }
+  if (game::constants::profession::IsItemPotRewardPouch(item_id)) {
+    last_consume_item_use_ = now;
+    return OpenItemPotRewardPouch(position, item_id);
   }
   if (item->mob_potion() != 0) {
     game::field::Field* field = user_.field();
@@ -773,7 +780,7 @@ void UserItemUse::OnStatChangeItemUseRequest(
     const int32_t heal_amount = item->spec_mob_hp();
     if (field == nullptr || target_template <= 0 || heal_amount <= 0) {
       refuse("invalid mob potion");
-      return;
+      return std::nullopt;
     }
     game::field::ObjectId target_mob_id = 0;
     int64_t best_dist = -1;
@@ -797,47 +804,48 @@ void UserItemUse::OnStatChangeItemUseRequest(
     }
     if (target_mob_id == 0) {
       refuse("no wounded target mob in range");
-      return;
+      return std::nullopt;
     }
     const auto change = game::inventory::PlanUse(
         user_.character_data(), InventoryType::kConsume, position, item_id, 1,
         util::NowUnixMillis());
     if (!change) {
       refuse("no such item at the position");
-      return;
+      return std::nullopt;
     }
     last_consume_item_use_ = now;
     user_.inventory().ApplyInventoryChange(*change, true);
     static_cast<void>(field->HealMob(target_mob_id, heal_amount, 0, 0, now));
-    return;
+    return std::nullopt;
   }
   const game::item::StatChangeEffect effect =
       game::item::GetStatChangeEffect(*item);
   if (!effect.Applicable()) {
     refuse("no effect the server applies");
-    return;
+    return std::nullopt;
   }
   if (effect.RefusedWhole()) {
     util::LogDebug("[Item] {} item {} buff key {} is not mapped",
                    user_.character_id(), item_id, effect.unsupported_key);
     refuse("unmapped buff key");
-    return;
+    return std::nullopt;
   }
   if (!effect.buff.AllowsField(
           user_.field() != nullptr ? user_.field()->field_id() : 0)) {
     refuse("outside the item's spec/con fields");
-    return;
+    return std::nullopt;
   }
   const auto change =
       game::inventory::PlanUse(user_.character_data(), InventoryType::kConsume,
                                position, item_id, 1, util::NowUnixMillis());
   if (!change) {
     refuse("no such item at the position");
-    return;
+    return std::nullopt;
   }
   last_consume_item_use_ = now;
   user_.inventory().ApplyInventoryChange(*change, true);
   ApplyStatChangeItemEffect(item_id, now);
+  return std::nullopt;
 }
 
 bool UserItemUse::ApplyStatChangeItemEffect(
@@ -1029,6 +1037,148 @@ void UserItemUse::OnBridleItemUse(
                    user_.character_id(), mob_id);
   }
   user_.inventory().ApplyInventoryChange(*change, true);
+}
+
+std::optional<std::string> UserItemUse::OpenItemPotRewardPouch(
+    const int16_t position, const int32_t item_id) {
+  const auto refuse = [&](const std::string_view why) {
+    util::LogDebug("[Item] {} pouch {} at {} refused: {}", user_.character_id(),
+                   item_id, position, why);
+    user_.inventory().ApplyInventoryChange({}, true);
+  };
+  const game::item::ItemSlot* pouch =
+      user_.character_data().GetItem(InventoryType::kConsume, position);
+  if (pouch == nullptr || game::item::Base(*pouch).item_id != item_id ||
+      user_.field() == nullptr || user_.field()->rng() == nullptr) {
+    refuse("no pouch at the position, or no field");
+    return std::nullopt;
+  }
+  const std::span<const wz::ItemReward> items =
+      wz::ItemInfo::Get().GetItemRewards(item_id);
+  const std::span<const wz::ItemMesoReward> mesos =
+      wz::ItemInfo::Get().GetItemMesoRewards(item_id);
+  int64_t total = 0;
+  for (const wz::ItemReward& reward : items) {
+    total += reward.prob;
+  }
+  for (const wz::ItemMesoReward& reward : mesos) {
+    total += reward.prob;
+  }
+  if (total <= 0 || total > std::numeric_limits<int32_t>::max()) {
+    refuse("no reward lines");
+    return std::nullopt;
+  }
+  const int64_t now = util::NowUnixMillis();
+  for (const wz::ItemReward& line : items) {
+    game::inventory::PlanBuilder fits(user_.character_data());
+    fits.RemoveAt(InventoryType::kConsume, position, item_id, 1);
+    fits.Add(line.item_id, line.count, 0);
+    if (!fits.Finish(user_.inventory().available_item_sns())) {
+      user_.socket().SendPacket(net::packets::message::DropPickUpRefused(
+          net::packets::message::DropPickUpMessageType::kInventoryFull));
+      refuse(std::format("line {} does not fit, so no line is rolled",
+                         line.item_id));
+      return std::nullopt;
+    }
+  }
+  for (const wz::ItemMesoReward& line : mesos) {
+    if (!user_.inventory().CanIncMoney(line.meso)) {
+      refuse(
+          std::format("{} mesos do not fit, so no line is rolled", line.meso));
+      return std::nullopt;
+    }
+  }
+  util::Rng& rng = *user_.field()->rng();
+  int32_t roll = rng.NextInt(0, static_cast<int32_t>(total) - 1);
+  for (const wz::ItemMesoReward& reward : mesos) {
+    if (roll >= reward.prob) {
+      roll -= reward.prob;
+      continue;
+    }
+    const auto change = game::inventory::PlanUse(user_.character_data(),
+                                                 InventoryType::kConsume,
+                                                 position, item_id, 1, now);
+    if (!change || !user_.inventory().CanIncMoney(reward.meso)) {
+      refuse(std::format("{} mesos do not fit", reward.meso));
+      return std::nullopt;
+    }
+    user_.inventory().ApplyInventoryChange(*change, true);
+    static_cast<void>(user_.inventory().IncMoney(reward.meso, true));
+    util::LogInfo("[Item] {} opened pouch {}: {} mesos", user_.character_id(),
+                  item_id, reward.meso);
+    if (reward.world_msg.empty()) {
+      return std::nullopt;
+    }
+    std::string notice(reward.world_msg);
+    for (const auto& [key, value] :
+         {std::pair<std::string_view, std::string>{
+              "/name", user_.character_data().character_stat().character_name},
+          {"/meso", std::to_string(reward.meso)}}) {
+      for (size_t at = notice.find(key); at != std::string::npos;
+           at = notice.find(key, at + value.size())) {
+        notice.replace(at, key.size(), value);
+      }
+    }
+    return notice;
+  }
+  const wz::ItemReward* reward = nullptr;
+  for (const wz::ItemReward& line : items) {
+    if (roll < line.prob) {
+      reward = &line;
+      break;
+    }
+    roll -= line.prob;
+  }
+  if (reward == nullptr) {
+    refuse("no reward line rolled");
+    return std::nullopt;
+  }
+  const int64_t period_millis =
+      int64_t{reward->period} * util::kMillisPerMinute;
+  std::expected<game::inventory::InventoryChange,
+                game::inventory::InventoryError>
+      change = std::unexpected(game::inventory::InventoryError::kInvalidCount);
+  std::optional<game::item::ItemSlot> placed;
+  if (game::item::GetInventoryType(reward->item_id) == InventoryType::kEquip) {
+    auto created = game::item::CreateItem(
+        {.item_id = reward->item_id,
+         .count = 1,
+         .source = game::item::ItemSource::kScript,
+         .period_millis = period_millis,
+         .variance = game::item::VarianceOfVariationOption(reward->variable)},
+        now, rng);
+    if (!created) {
+      refuse(std::format("reward {} could not be made", reward->item_id));
+      return std::nullopt;
+    }
+    placed = std::move(*created);
+    if (user_.inventory().available_item_sns() == 0) {
+      refuse("no item serial free");
+      return std::nullopt;
+    }
+    change = game::inventory::PlanRemoveAndPlace(user_.character_data(),
+                                                 item_id, 1, *placed, now);
+  } else {
+    game::inventory::PlanBuilder builder(user_.character_data());
+    builder.RemoveAt(InventoryType::kConsume, position, item_id, 1);
+    builder.Add(reward->item_id, reward->count,
+                period_millis > 0 ? now + period_millis : 0);
+    change = builder.Finish(user_.inventory().available_item_sns());
+  }
+  if (!change) {
+    if (change.error() == game::inventory::InventoryError::kInventoryFull) {
+      user_.socket().SendPacket(net::packets::message::DropPickUpRefused(
+          net::packets::message::DropPickUpMessageType::kInventoryFull));
+    }
+    refuse(std::format("reward {} does not fit ({})", reward->item_id,
+                       std::to_underlying(change.error())));
+    return std::nullopt;
+  }
+  user_.inventory().ApplyInventoryChange(*change, true,
+                                         placed ? &*placed : nullptr);
+  util::LogInfo("[Item] {} opened pouch {}: {} x{}", user_.character_id(),
+                item_id, reward->item_id, reward->count);
+  return std::nullopt;
 }
 
 void UserItemUse::OnRewardBoxCashItemUse(const int16_t position,

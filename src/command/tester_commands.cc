@@ -35,6 +35,7 @@
 #include "game/constants/instance/monster_park_constants.h"
 #include "game/constants/instance/party_quest_constants.h"
 #include "game/constants/instance/the_seed_constants.h"
+#include "game/constants/profession/item_pot_constants.h"
 #include "game/constants/profession/profession_constants.h"
 #include "game/constants/quest/quest_entry_constants.h"
 #include "game/constants/star_planet/star_planet_constants.h"
@@ -1995,6 +1996,87 @@ LONEMS_COMMAND("fatigue", kTester, "<0-200>", "Sets your profession fatigue.") {
   }
   context.user().profession().SetFatigue(*fatigue);
   context.Reply("Fatigue set to {}.", *fatigue);
+}
+
+LONEMS_COMMAND("itempot", kTester,
+               "info | advance <minutes> | state <slot> <name> | friendly "
+               "<slot> <0-100>",
+               "Shows or changes your item pots.") {
+  namespace pc = game::constants::profession;
+  const std::span<const std::string_view> args = context.args();
+  const auto usage = [&] {
+    context.Reply(
+        "Usage: {}itempot info | advance <1-{}> | state <slot> "
+        "<good|bad|sleep|sick|complete|die> | friendly <slot> <0-{}>",
+        kCommandPrefix, pc::kMaxItemPotAdvanceCommandMinutes,
+        pc::kItemPotMaxFriendly);
+  };
+  if (args.empty()) {
+    usage();
+    return;
+  }
+  user::UserProfession& profession = context.user().profession();
+  if (args[0] == "info" && args.size() == 1) {
+    profession.UpdateItemPots(util::NowUnixMillis(), true);
+    const auto& slots =
+        context.user().character_data().records().item_pot_slots;
+    if (slots.empty()) {
+      context.Reply("No item pots.");
+      return;
+    }
+    for (const game::character::ItemPotSlot& slot : slots) {
+      context.Reply(
+          "Pot {}: life {} level {} state {} fullness {} closeness {} "
+          "feeds {} cooldown {} min",
+          slot.slot, slot.life_id, slot.level, slot.last_state, slot.satiety,
+          slot.friendly, slot.remain_able_friendly, slot.remain_friendly_time);
+    }
+    return;
+  }
+  if (args[0] == "advance" && args.size() == 2) {
+    const std::optional<int32_t> minutes = ParseNumber<int32_t>(args[1]);
+    if (!minutes || *minutes <= 0 ||
+        *minutes > pc::kMaxItemPotAdvanceCommandMinutes) {
+      usage();
+      return;
+    }
+    profession.RewindItemPots(*minutes);
+    context.Reply("Item pots advanced {} min.", *minutes);
+    return;
+  }
+  const std::optional<uint8_t> slot =
+      args.size() == 3 ? ParseNumber<uint8_t>(args[1]) : std::nullopt;
+  if (!slot || *slot < pc::kFirstItemPotSlot || *slot > pc::kMaxItemPotSlot) {
+    usage();
+    return;
+  }
+  if (args[0] == "friendly") {
+    const std::optional<int32_t> friendly = ParseNumber<int32_t>(args[2]);
+    if (!friendly || *friendly < 0 || *friendly > pc::kItemPotMaxFriendly) {
+      usage();
+      return;
+    }
+    context.Reply(profession.SetItemPotFriendly(*slot, *friendly)
+                      ? "Pot closeness set."
+                      : "No life pot in that slot.");
+    return;
+  }
+  constexpr std::array<std::pair<std::string_view, pc::ItemPotState>, 6>
+      kStates = {{{"die", pc::ItemPotState::kDie},
+                  {"good", pc::ItemPotState::kGood},
+                  {"bad", pc::ItemPotState::kBad},
+                  {"sleep", pc::ItemPotState::kSleep},
+                  {"sick", pc::ItemPotState::kSick},
+                  {"complete", pc::ItemPotState::kComplete}}};
+  const auto* state = std::ranges::find(
+      kStates, args[2], &std::pair<std::string_view, pc::ItemPotState>::first);
+  if (args[0] != "state" || state == kStates.end()) {
+    usage();
+    return;
+  }
+  context.Reply(profession.SetItemPotState(*slot, state->second)
+                    ? "Pot state set."
+                    : "No life pot in that slot.");
 }
 
 LONEMS_COMMAND("recipe", kTester, "<recipe id> [uses]",

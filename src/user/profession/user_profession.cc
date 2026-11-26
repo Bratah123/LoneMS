@@ -252,6 +252,7 @@ void UserProfession::PrepareProfessionForSetField(
     const int64_t now_unix_millis) {
   UpdateFatigueRest(now_unix_millis, false);
   ExpireRecipes(now_unix_millis, false);
+  UpdateItemPots(now_unix_millis, false);
 }
 
 void UserProfession::UpdateProfession(
@@ -264,6 +265,7 @@ void UserProfession::UpdateProfession(
   UpdateFatigueRest(now_unix_millis, true);
   ExpireRecipes(now_unix_millis, true);
   CheckDecomposerItem(now_unix_millis);
+  UpdateItemPots(now_unix_millis, true);
 }
 
 bool UserProfession::SetRecipeRecord(const int32_t recipe_id,
@@ -403,7 +405,8 @@ void UserProfession::OnMirrorStudyComplete(const int32_t grade) {
   const profession::MirrorStudy study = *profession_state_.mirror_study;
   profession_state_.mirror_study.reset();
   IncFatigue(study.fatigue);
-  IncProfessionProficiency(study.skill_id, study.inc_mastery);
+  static_cast<void>(
+      IncProfessionProficiency(study.skill_id, study.inc_mastery));
   if (profession::IsProficiencyFull(study.skill_id,
                                     GetMakingSkill(study.skill_id))) {
     static_cast<void>(LevelUpProfession(study.skill_id));

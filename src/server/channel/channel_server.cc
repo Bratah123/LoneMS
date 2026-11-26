@@ -182,7 +182,11 @@ constexpr std::array kItemUseRequests{
     net::opcode::Client::kUserLuckyItemUseRequest,
     net::opcode::Client::kPetStatChangeItemUseRequest,
     net::opcode::Client::kPetFoodItemUseRequest,
-    net::opcode::Client::kEgoEquipCreateUpgradeItem};
+    net::opcode::Client::kEgoEquipCreateUpgradeItem,
+    net::opcode::Client::kUserRequestCreateItemPot,
+    net::opcode::Client::kUserRequestIncItemPotLifeSatiety,
+    net::opcode::Client::kUserRequestCureItemPotLifeSick,
+    net::opcode::Client::kUserRequestComplateToItemPot};
 
 template <size_t N>
 consteval size_t MaxItemUseRequestOpcode(

@@ -1,4 +1,5 @@
-# Ramsey, Ticket NPC, the secret herb patch and mine tickets
+# Ramsey, Ticket NPC: the secret herb patch and mine tickets, the Imp cure and
+# the Item Pot helper pots
 npc = [9031006]
 
 [[tab]]
@@ -20,4 +21,22 @@ items = [
   { item = 4001569, price = 10000 },
   # Expert Secret Mine Ticket
   { item = 4001571, price = 25000 },
+  # Imp Disease Cure, StringPool 8795 sends sick pot owners to Ramsey
+  { item = 4340000, price = 1000 },
+  # Jukebox (Left)
+  { item = 2441000, price = 3000000 },
+  # Jukebox (Right)
+  { item = 2441001, price = 3000000 },
+  # Alarm Clock (Left)
+  { item = 2441002, price = 3000000 },
+  # Alarm Clock (Right)
+  { item = 2441003, price = 3000000 },
+  # Triangular Rice Ball (Left)
+  { item = 2441004, price = 3000000 },
+  # Triangular Rice Ball (Right)
+  { item = 2441005, price = 3000000 },
+  # Pounding Heart (Left)
+  { item = 2441006, price = 3000000 },
+  # Pounding Heart (Right)
+  { item = 2441007, price = 3000000 },
 ]

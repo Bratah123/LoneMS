@@ -190,13 +190,18 @@ function mirror.open(npc: Npc, user: User)
 			if not isOpen(user, destination) then
 				return
 			end
-			local record = user:quest(kReturnQuest)
-			record:setEx(kFieldKey, tostring(originField(user)))
-			record:setEx(kHubKey, destination.hub)
-			user:warp(destination.field)
+			mirror.enter(user, destination.hub, destination.field)
 			return
 		end
 	end
+end
+
+-- Records the way back for the hub's exit, then warps into the hub
+function mirror.enter(user: User, hubKey: string, field: number)
+	local record = user:quest(kReturnQuest)
+	record:setEx(kFieldKey, tostring(originField(user)))
+	record:setEx(kHubKey, hubKey)
+	user:warp(field)
 end
 
 -- The field to return to from a hub: the recorded one when this hub wrote it, else the fallback

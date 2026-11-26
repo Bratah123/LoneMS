@@ -18,7 +18,10 @@
 #include <variant>
 #include <vector>
 
+#include "game/character/character_records.h"
+#include "game/constants/profession/item_pot_constants.h"
 #include "game/profession/gather.h"
+#include "game/profession/item_pot.h"
 #include "game/profession/making.h"
 #include "game/profession/profession.h"
 #include "net/packets/field/decomposer_packet.h"
@@ -63,7 +66,8 @@ class UserProfession {
   std::optional<game::profession::ProfessionRefusal> ForgetProfession(
       int32_t skill_id);
   // Gains up to the level's cap, promoting a full level 10 or 11 craft
-  int32_t IncProfessionProficiency(int32_t skill_id, int32_t amount) const;
+  [[nodiscard]] int32_t IncProfessionProficiency(int32_t skill_id,
+                                                 int32_t amount) const;
   // Applies the rest first, then the amount, capped at 200, with LP 44
   void IncFatigue(int32_t amount) const;
   void SetFatigue(int32_t fatigue);
@@ -75,8 +79,9 @@ class UserProfession {
   void UpdateProfession(std::chrono::steady_clock::time_point now,
                         int64_t now_unix_millis);
   // A recipe record of uses left until date_expire (0 permanent), LP 49
-  bool SetRecipeRecord(int32_t recipe_id, int32_t uses, int64_t date_expire,
-                       bool excl_request_sent) const;
+  [[nodiscard]] bool SetRecipeRecord(int32_t recipe_id, int32_t uses,
+                                     int64_t date_expire,
+                                     bool excl_request_sent) const;
   // Deletes expired recipe records, with one LP 49 -1 each when notify
   void ExpireRecipes(int64_t now_unix_millis, bool notify);
   // The Meister box: LP 471 to the field, or to the user alone if refused
@@ -122,6 +127,31 @@ class UserProfession {
   // Completes or cancels the claimed gather
   void OnGatherEnd(uint32_t reactor_object_id,
                    std::chrono::steady_clock::time_point now);
+  // CharacterData::Decode omits CWvsContext::m_aItemPotRequestInfo
+  void SendItemPotInit() const;
+  // Runs every pot up to now. notify sends LP 204 and the chat lines
+  void UpdateItemPots(int64_t now_unix_millis, bool notify);
+  // Exclusive: LP 204 or LP 240 on every path
+  void OnCreateItemPotLifeSlot(int32_t item_id, uint32_t position,
+                               uint32_t pot_slot,
+                               std::chrono::steady_clock::time_point now);
+  void OnRemoveItemPotLifeSlot(uint32_t pot_slot,
+                               std::chrono::steady_clock::time_point now);
+  void OnIncItemPotLifeSatiety(int32_t item_id, uint32_t position,
+                               uint32_t pot_slot,
+                               std::chrono::steady_clock::time_point now);
+  void OnCureItemPotLifeSick(int32_t item_id, uint32_t position,
+                             uint32_t pot_slot,
+                             std::chrono::steady_clock::time_point now);
+  void OnComplateToItemPotLife(uint32_t pot_slot,
+                               std::chrono::steady_clock::time_point now);
+  // !itempot: moves every saved pot time back, then runs the pots
+  void RewindItemPots(int32_t minutes);
+  // !itempot: a life pot's state or closeness, false for an empty slot
+  bool SetItemPotState(uint8_t pot_slot,
+                       game::constants::profession::ItemPotState state);
+  bool SetItemPotFriendly(uint8_t pot_slot, int32_t friendly);
+
   [[nodiscard]] const std::optional<game::profession::GatherSession>& gather()
       const {
     return profession_state_.gather;
@@ -132,6 +162,21 @@ class UserProfession {
   }
 
  private:
+  struct ItemPotSnapshot {
+    std::array<std::optional<game::character::ItemPotSlot>, 4> slots;
+    std::array<game::profession::ItemPotRequestInfo, 4> infos;
+  };
+  [[nodiscard]] ItemPotSnapshot SnapshotItemPots() const;
+  // LP 240 unlocks an answered slot that did not change. 0 answers none
+  void SendItemPotChanges(const ItemPotSnapshot& before,
+                          uint8_t answered_slot) const;
+  void SendItemPotNotices(
+      const game::profession::ItemPotNotices& notices) const;
+  // The rate limit, then alive and in a field
+  bool CheckItemPotRequest(std::chrono::steady_clock::time_point now);
+  void RefuseItemPotRequest(std::string_view request,
+                            std::string_view why) const;
+
   User& user_;
   ProfessionState profession_state_;
 };

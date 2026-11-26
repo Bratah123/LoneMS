@@ -112,9 +112,10 @@ class UserItemUse {
   bool TakeSpeakerItem(int16_t position, int32_t item_id);
   // Uses one of item_id at position, in the Consume or Cash tab
   [[nodiscard]] bool UseResetItem(int16_t position, int32_t item_id);
-  // CP 160 potions. Every refusal still answers LP 42 with byte 1
-  void OnStatChangeItemUseRequest(int16_t position, int32_t item_id,
-                                  std::chrono::steady_clock::time_point now);
+  // Refusals answer LP 42 with byte 1. A meso pouch may return a notice
+  std::optional<std::string> OnStatChangeItemUseRequest(
+      int16_t position, int32_t item_id,
+      std::chrono::steady_clock::time_point now);
   bool ApplyStatChangeItemEffect(int32_t item_id,
                                  std::chrono::steady_clock::time_point now);
   [[nodiscard]] bool BuyItemBuff(int32_t item_id, int32_t price,
@@ -143,6 +144,9 @@ class UserItemUse {
   }
 
  private:
+  // An Imp fruit, diamond or meso pouch: one reward line by prob
+  std::optional<std::string> OpenItemPotRewardPouch(int16_t position,
+                                                    int32_t item_id);
   [[nodiscard]] std::optional<std::string_view> CheckStatChangeItem(
       int32_t item_id, std::chrono::steady_clock::time_point now) const;
   User& user_;

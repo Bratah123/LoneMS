@@ -1146,6 +1146,7 @@ void Field::AddUser(user::User& user, TransferTarget target,
   if (character_data) {
     // CStage::OnSetField 0xCF6E3C, after the CharacterData cooltimes
     user.buffs().RunSetFieldStatEvents();
+    user.profession().SendItemPotInit();
     static_cast<void>(user.item_upgrade().ShowReturnEffect());
   }
   user.star_planet().OnSetField(character_data);

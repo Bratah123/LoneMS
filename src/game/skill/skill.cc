@@ -1707,6 +1707,52 @@ std::expected<SkillUpPlan, SkillUpError> PlanHyperSkillUp(
       .record = record, .novice = false, .sp_book = 0, .sp_cost = 0};
 }
 
+namespace {
+
+constexpr auto kLastHyperSkillResetCount =
+    static_cast<int32_t>(constants::kHyperSkillResetCosts.size()) - 1;
+
+// The reset count as GetCurrentHyperSkillResetCost 0x16893C0 clamps it
+int32_t GetHyperSkillResetCount(const character::CharacterData& character) {
+  return std::clamp(util::ParseLeadingInt32(character.GetQuest(
+                        constants::kHyperSkillResetCountQuestRecord)),
+                    0, kLastHyperSkillResetCount);
+}
+
+}  // namespace
+
+int32_t GetCurrentHyperSkillResetCost(
+    const character::CharacterData& character) {
+  return constants::kHyperSkillResetCosts[static_cast<size_t>(
+      GetHyperSkillResetCount(character))];
+}
+
+std::expected<HyperSkillResetPlan, std::string_view> PlanHyperSkillReset(
+    const character::CharacterData& character) {
+  HyperSkillResetPlan plan;
+  for (const character::SkillRecord& record : character.skill_records()) {
+    const wz::SkillEntry* entry =
+        wz::SkillInfo::Get().GetSkill(record.skill_id);
+    if (entry == nullptr || entry->hyper() < 1 ||
+        entry->hyper() > kHyperSkillTypes || record.level <= 0) {
+      continue;
+    }
+    character::SkillRecord reset = record;
+    reset.level = 0;
+    plan.records.push_back(reset);
+  }
+  if (plan.records.empty()) {
+    return std::unexpected("no hyper skill point is spent");
+  }
+  plan.cost = GetCurrentHyperSkillResetCost(character);
+  plan.reset_count = std::min(GetHyperSkillResetCount(character) + 1,
+                              kLastHyperSkillResetCount);
+  if (character.character_stat().money < plan.cost) {
+    return std::unexpected("not enough mesos");
+  }
+  return plan;
+}
+
 std::string_view FinalAttackErrorName(const FinalAttackError error) {
   switch (error) {
     case FinalAttackError::kUnknownSkill:

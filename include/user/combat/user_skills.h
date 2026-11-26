@@ -87,6 +87,8 @@ class UserSkills {
   void OnSkillUpRequest(int32_t skill_id, int32_t count);
   // Always answers LP 49 so the client unlocks
   void OnHyperSkillUpRequest(int32_t skill_id);
+  // Always answers LP 249, or LP 49 outside a field, so the client unlocks
+  void OnHyperSkillResetRequest(uint8_t all, uint8_t type);
   // Sets a skill's level, and its master level when given, then LP 49
   [[nodiscard]] bool TeachSkill(int32_t skill_id, int32_t level,
                                 std::optional<int32_t> master_level);

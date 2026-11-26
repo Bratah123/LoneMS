@@ -9,6 +9,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <vector>
 
 #include "game/character/character_data.h"
 #include "game/field/field_state.h"
@@ -269,6 +270,19 @@ struct SkillLearnItem {
 // CP 413 from CUIHyperSkill::OnSkillLevelUpButton 0xFF2FE0: one level
 [[nodiscard]] std::expected<SkillUpPlan, SkillUpError> PlanHyperSkillUp(
     const character::CharacterData& character, const wz::SkillEntry& skill);
+
+// CWvsContext::GetCurrentHyperSkillResetCost 0x16893C0
+[[nodiscard]] int32_t GetCurrentHyperSkillResetCost(
+    const character::CharacterData& character);
+struct HyperSkillResetPlan {
+  std::vector<character::SkillRecord> records;
+  int32_t cost = 0;
+  // The reset count the client reads the next cost from
+  int32_t reset_count = 0;
+};
+// CP 414 from CUIHyperSkill::OnButtonClicked 0xFF3630: every hyper to level 0
+[[nodiscard]] std::expected<HyperSkillResetPlan, std::string_view>
+PlanHyperSkillReset(const character::CharacterData& character);
 
 // Air Riot's CP 145 point (0x141A9C8), which LP 672 echoes for Shock Wave
 struct FinalAttackPoint {

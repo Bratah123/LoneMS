@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "game/character/new_character.h"
+#include "game/constants/profession/item_pot_constants.h"
 #include "game/item/item.h"
 #include "game/item/item_mixer.h"
 #include "util/ascii.h"
@@ -36,6 +37,8 @@ namespace {
 
 // get_cashslot_item_type 0x55A1D0 case 553: CP 172 type 72 opens its reward
 constexpr int32_t kRewardBoxBundle = 553;
+// Item.wz reward/<n>/type 1 lines give meso, not item
+constexpr int32_t kItemRewardMesoType = 1;
 
 // Five 553 boxes store a reward id as 2432485 then a literal backslash r n
 int32_t GetLeadingInt(const WzProperty value) {
@@ -1060,6 +1063,13 @@ std::span<const EquipUpgradeItem> ItemInfo::GetEquipUpgradeItems(
   return {first, last};
 }
 
+std::span<const ItemMesoReward> ItemInfo::GetItemMesoRewards(
+    const int32_t item_id) const {
+  const ItemMesoRewardList* found = util::FindSorted(
+      item_meso_reward_lists_, item_id, &ItemMesoRewardList::item_id);
+  return found != nullptr ? found->rewards : std::span<const ItemMesoReward>{};
+}
+
 std::span<const ItemReward> ItemInfo::GetItemRewards(
     const int32_t item_id) const {
   const auto found = std::ranges::lower_bound(item_reward_lists_, item_id, {},
@@ -1071,20 +1081,36 @@ std::span<const ItemReward> ItemInfo::GetItemRewards(
 
 void ItemInfo::LoadItemRewards() {
   std::vector<std::pair<size_t, size_t>> ranges;
+  std::vector<std::pair<size_t, size_t>> meso_ranges;
   for (const ItemTemplate& item : items_) {
     const WzProperty reward_dir = item.property()["reward"];
     if ((item.item_id() / 10000 != kRewardBoxBundle &&
-         item.item_id() != game::item::kMysteryMasteryBook) ||
+         item.item_id() != game::item::kMysteryMasteryBook &&
+         !game::constants::profession::IsItemPotRewardPouch(item.item_id())) ||
         !reward_dir.valid()) {
       continue;
     }
     const size_t first = item_rewards_.size();
+    const size_t first_meso = item_meso_rewards_.size();
     for (const WzProperty line : reward_dir) {
+      if (line.GetInt("type", 0) == kItemRewardMesoType) {
+        const ItemMesoReward meso{.meso = line.GetInt("meso", 0),
+                                  .prob = line.GetInt("prob", 0),
+                                  .world_msg = line["worldMsg"].GetString()};
+        if (meso.meso <= 0 || meso.prob <= 0) {
+          util::LogWarn("[WZ] item {} meso reward {} skipped: {} at prob {}",
+                        item.item_id(), line.name(), meso.meso, meso.prob);
+          continue;
+        }
+        item_meso_rewards_.push_back(meso);
+        continue;
+      }
       const ItemReward reward{.item_id = GetLeadingInt(line["item"]),
                               .count = line.GetInt("count", 1),
                               .prob = line.GetInt("prob", 0),
                               .period = line.GetInt("period", 0),
-                              .effect = line["Effect"].GetString()};
+                              .effect = line["Effect"].GetString(),
+                              .variable = line.GetInt("variable", 0)};
       if (reward.item_id > 0 && GetItem(reward.item_id) == nullptr) {
         util::LogInfo(
             "[WZ] item {} reward {} skipped: item {} is not in Item.wz",
@@ -1107,14 +1133,28 @@ void ItemInfo::LoadItemRewards() {
       item_reward_lists_.push_back({.item_id = item.item_id(), .rewards = {}});
       ranges.emplace_back(first, item_rewards_.size() - first);
     }
+    if (item_meso_rewards_.size() > first_meso) {
+      item_meso_reward_lists_.push_back(
+          {.item_id = item.item_id(), .rewards = {}});
+      meso_ranges.emplace_back(first_meso,
+                               item_meso_rewards_.size() - first_meso);
+    }
   }
   item_rewards_.shrink_to_fit();
   item_reward_lists_.shrink_to_fit();
+  item_meso_rewards_.shrink_to_fit();
+  item_meso_reward_lists_.shrink_to_fit();
   for (size_t i = 0; i < item_reward_lists_.size(); ++i) {
     item_reward_lists_[i].rewards =
         std::span(item_rewards_).subspan(ranges[i].first, ranges[i].second);
   }
+  for (size_t i = 0; i < item_meso_reward_lists_.size(); ++i) {
+    item_meso_reward_lists_[i].rewards =
+        std::span(item_meso_rewards_)
+            .subspan(meso_ranges[i].first, meso_ranges[i].second);
+  }
   std::ranges::sort(item_reward_lists_, {}, &ItemRewardList::item_id);
+  std::ranges::sort(item_meso_reward_lists_, {}, &ItemMesoRewardList::item_id);
 }
 
 namespace {

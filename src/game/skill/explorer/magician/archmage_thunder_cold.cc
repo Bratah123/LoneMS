@@ -241,6 +241,10 @@ void SyncIceAura(user::User& user, const wz::SkillEntry& skill) {
 
 }  // namespace
 
+bool IsIceAuraCaster(const user::User& user) {
+  return FindCasterIceAura(user) != nullptr;
+}
+
 // The chain hops from a hit mob to the next within y (TryDoingMagicAttack)
 LONEMS_ATTACK_GATE(SkillId::kArchmageThunderColdChainLightning) {
   const int32_t reach =

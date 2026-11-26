@@ -8,6 +8,7 @@
 #include <format>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <tuple>
 #include <utility>
@@ -23,6 +24,7 @@
 #include "game/constants/skill/skill_constants.h"
 #include "game/constants/skill/summoned_constants.h"
 #include "game/field/field.h"
+#include "game/field/pool/affected_area_pool.h"
 #include "game/field/pool/summoned_pool.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
@@ -32,12 +34,15 @@
 #include "game/mob/mob_skill.h"
 #include "game/mob/mob_zone_effects.h"
 #include "game/quest/quest_demand.h"
+#include "game/skill/explorer/magician/wizard_thunder_cold.h"
 #include "game/skill/resistance/mechanic/mechanic.h"
 #include "game/skill/resistance/xenon/xenon.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
 #include "game/skill/skill_level.h"
 #include "game/skill/zero/zero.h"
+#include "game/stat/character_temporary_stat.h"
+#include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
 #include "net/client_socket.h"
 #include "net/packets/user/user_packet.h"
@@ -49,6 +54,7 @@
 #include "user/companion/user_summoned.h"
 #include "user/inventory/user_inventory.h"
 #include "user/inventory/user_item_upgrade.h"
+#include "user/quest/user_quests.h"
 #include "user/social/user_party.h"
 #include "user/stat/user_buffs.h"
 #include "user/stat/user_stat.h"
@@ -223,6 +229,127 @@ void UserSkills::OnHyperSkillUpRequest(const int32_t skill_id) {
   user_.stat().RecalcStats();
   user_.socket().SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
       user_.character_data(), std::span(&plan->record, 1), true, false));
+}
+
+namespace {
+
+// CUIHyperSkill::OnButtonClicked 0xFF39D9 sends bAll 1, never another value
+constexpr uint8_t kHyperSkillResetAll = 1;
+// CUIHyperSkill::OnButtonClicked 0xFF39D9 sends nType 0, never another value
+constexpr uint8_t kHyperSkillResetNoType = 0;
+
+// CUIHyperSkill::OnButtonClicked 0xFF3820 refuses the reset under each n
+constexpr auto kHyperSkillResetBlockingStats =
+    std::to_array<game::stat::CharacterTemporaryStat>({
+        game::stat::CharacterTemporaryStat::kFireAura,
+        game::stat::CharacterTemporaryStat::kVengeanceOfAngel,
+        game::stat::CharacterTemporaryStat::kZeroAuraStr,
+        game::stat::CharacterTemporaryStat::kZeroAuraSpd,
+        game::stat::CharacterTemporaryStat::kBlackheartedCurse,
+    });
+// 0xFF38AC refuses it while CUserLocal+0xBC00 holds one of these prepared
+constexpr auto kHyperSkillResetBlockingKeydowns =
+    std::to_array<game::skill::SkillId>({
+        game::skill::SkillId::kWildHunter4WildArrowBlast1009,
+        game::skill::SkillId::kCannonShooter4RollingRainbow,
+        game::skill::SkillId::kWildHunter4WildArrowBlast1114,
+        game::skill::SkillId::kWildHunter4WildArrowBlast1214,
+    });
+// 0xFF38D8 refuses it while the user has either summon out
+constexpr auto kHyperSkillResetBlockingSummons =
+    std::to_array<game::skill::SkillId>({
+        game::skill::SkillId::kCannonShooter4MonkeyMilitia,
+        game::skill::SkillId::kUnknownCannonShooter4Skill11,
+    });
+
+// Why CUIHyperSkill::OnButtonClicked 0xFF37EC would show notice 10774
+std::optional<std::string_view> CheckHyperSkillResetBlocked(const User& user) {
+  const game::stat::TemporaryStats& stats = user.buffs().temporary_stats();
+  if (game::skill::IsIceAuraCaster(user) ||
+      std::ranges::any_of(kHyperSkillResetBlockingStats,
+                          [&](const game::stat::CharacterTemporaryStat stat) {
+                            return stats.IsSet(stat);
+                          })) {
+    return "an aura or a buff the client blocks the reset under is on";
+  }
+  const std::optional<game::combat::KeydownHold>& hold =
+      user.skills().keydown_hold();
+  if (hold && !hold->released &&
+      game::skill::IsSkillIn(kHyperSkillResetBlockingKeydowns,
+                             hold->skill_id)) {
+    return "a keydown skill the client blocks the reset during is held";
+  }
+  for (const game::skill::SkillId summon : kHyperSkillResetBlockingSummons) {
+    if (user.summoned().FindSummoned(game::skill::SkillIdValue(summon)) !=
+        nullptr) {
+      return "a Monkey Militia is out";
+    }
+  }
+  if (std::ranges::any_of(
+          user.field()->affected_area_pool().areas(),
+          [&](const game::field::AffectedArea& area) {
+            return area.type == game::field::AffectedAreaType::kUserSkill &&
+                   area.owner_id == user.character_id() &&
+                   game::skill::IsAreaDotSkill(area.skill_id);
+          })) {
+    return "an attacking area of the user is out";
+  }
+  return std::nullopt;
+}
+
+}  // namespace
+
+// LP 249 unlocks only a user CUserPool::GetUser finds, so LP 49 without one
+void UserSkills::OnHyperSkillResetRequest(const uint8_t all,
+                                          const uint8_t type) {
+  if (user_.field() == nullptr) {
+    util::LogWarn("[User] {} hyper skill reset refused: not in a field",
+                  user_.character_id());
+    user_.socket().SendPacket(
+        net::packets::wvs_context::ChangeSkillRecordResult(
+            user_.character_data(), {}, true, false));
+    return;
+  }
+  const auto refuse = [&](const std::string_view reason) {
+    util::LogWarn("[User] {} hyper skill reset (all {}, type {}) refused: {}",
+                  user_.character_id(), all, type, reason);
+    user_.socket().SendPacket(net::packets::wvs_context::HyperSkillResetResult(
+        user_.character_id(), false));
+  };
+  if (all != kHyperSkillResetAll || type != kHyperSkillResetNoType) {
+    refuse("a selection the client never sends");
+    return;
+  }
+  if (const std::optional<std::string_view> blocked =
+          CheckHyperSkillResetBlocked(user_)) {
+    refuse(*blocked);
+    return;
+  }
+  const std::expected<game::skill::HyperSkillResetPlan, std::string_view> plan =
+      game::skill::PlanHyperSkillReset(user_.character_data());
+  if (!plan) {
+    refuse(plan.error());
+    return;
+  }
+  if (!user_.inventory().IncMoney(-int64_t{plan->cost}, false)) {
+    refuse("the cost cannot be taken");
+    return;
+  }
+  for (const game::character::SkillRecord& record : plan->records) {
+    user_.mutable_character_data().SetSkillRecord(record);
+  }
+  user_.MarkDirty();
+  user_.stat().RecalcStats();
+  user_.socket().SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
+      user_.character_data(), plan->records, false, false));
+  user_.quests().SetQuestRecord(
+      game::constants::kHyperSkillResetCountQuestRecord,
+      std::to_string(plan->reset_count));
+  util::LogInfo("[User] {} reset {} hyper skills for {} mesos, reset count {}",
+                user_.character_id(), plan->records.size(), plan->cost,
+                plan->reset_count);
+  user_.socket().SendPacket(net::packets::wvs_context::HyperSkillResetResult(
+      user_.character_id(), true));
 }
 
 bool UserSkills::TeachSkill(const int32_t skill_id, const int32_t level,

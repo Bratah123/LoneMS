@@ -1,9 +1,16 @@
 --!strict
 
+local mirror = require("lib/dimensional_mirror")
+
 local eunice = {}
 
 type Destination = number | string
-type Route = { name: string, destinations: { Destination }, choices: { string } }
+type Route = {
+	name: string,
+	destinations: { Destination },
+	choices: { string },
+	pick: ((User, Npc) -> ())?,
+}
 
 local unknownWormholeEntrance = " "
 
@@ -40,6 +47,54 @@ local monsterMaps: { Destination } = {
 }
 
 local mysticFields: { Destination } = { 931050800, 931050810, 931050820 }
+
+type BossRow = {
+	name: string,
+	field: number,
+	portal: (number | string)?,
+	-- A Dimensional Mirror hub, so its exit returns to where Eunice was used
+	hub: string?,
+	-- The boss's fight is not built yet
+	closed: boolean?,
+}
+
+-- The ElliniaMS boss compendium's order, then bosses other ElliniaMS sources name
+local compendiumBosses: { BossRow } = {
+	{ name = "Zakum", field = 211042300, portal = "ps00" },
+	{ name = "Horntail", field = 240050400 },
+	{ name = "Von Leon", field = 211070000 },
+	{ name = "Pink Bean", field = 270050000 },
+	{ name = "Arkarium", field = 272020110 },
+	{ name = "Hilla", field = 262030000 },
+	{ name = "Cygnus", field = 271040000 },
+	{ name = "Magnus", field = 401060000 },
+	{ name = "Easy Magnus", field = 401060399 },
+	{ name = "Mori Ranmaru", field = 211041700 },
+	{ name = "Princess No", field = 811000000, closed = true },
+	{ name = "Root Abyss", field = 105200000, hub = "rootAbyss" },
+	{ name = "Dorothy (Tower of Oz)", field = 992000000, hub = "seed" },
+	{ name = "Gollux", field = 863000100, portal = 0 },
+	{ name = "Hekaton", field = 241000200, closed = true },
+	{ name = "Lotus", field = 350060000, closed = true },
+	{ name = "Crimsonwood Keep Party Quest", field = 610030010, hub = "crimsonwood" },
+	{ name = "Alien Visitor Party Quest", field = 861000000, hub = "alienVisitors" },
+	{ name = "Balrog", field = 105100100, closed = true },
+	{ name = "Pianus", field = 230040410, portal = "boss00" },
+	{ name = "Papulatus", field = 220080000, closed = true },
+	{ name = "Black Bean", field = 120040000, closed = true },
+	{ name = "Krexel", field = 541020700, closed = true },
+	{ name = "Captain Latanica", field = 541010060, closed = true },
+}
+
+local bosses: { BossRow } = {}
+local bossChoices: { string } = {}
+for _, row in compendiumBosses do
+	if fieldLevelLimit(row.field) ~= nil then
+		table.insert(bosses, row)
+		table.insert(bossChoices, `#b{row.name}#k`)
+	end
+end
+
 local function destinationName(destination: Destination): string
 	if type(destination) == "string" then
 		return destination
@@ -55,11 +110,27 @@ local function choicesFor(destinations: { Destination }): { string }
 	return choices
 end
 
+local function goToBoss(user: User, npc: Npc)
+	local row = bosses[npc:askMenu("", bossChoices) + 1]
+	if row == nil then
+		return
+	end
+	if row.closed then
+		npc:sayOk(`#b{row.name}#k is not open yet.`)
+	elseif npc:askYesNo(`Travel to #b{row.name}#k?`) then
+		if row.hub ~= nil then
+			mirror.enter(user, row.hub, row.field)
+		else
+			user:warp(row.field, row.portal)
+		end
+	end
+end
+
 local routes: { Route } = {
 	{ name = "Town maps", destinations = towns, choices = choicesFor(towns) },
 	{ name = "Monster maps", destinations = monsterMaps, choices = choicesFor(monsterMaps) },
 	{ name = "Mystic Fields", destinations = mysticFields, choices = choicesFor(mysticFields) },
-	{ name = "Bosses", destinations = {}, choices = {} },
+	{ name = "Bosses", destinations = {}, choices = bossChoices, pick = goToBoss },
 	{ name = "Internet Cafe", destinations = { 193000000 }, choices = {} },
 }
 local categories = {}
@@ -82,8 +153,10 @@ end
 
 function eunice.travel(user: User, npc: Npc)
 	local route = routes[npc:askMenu("", categories) + 1]
-	if #route.destinations == 0 then
-		npc:sayOk("Boss travel is currently unavailable.")
+	if route == nil then
+		return
+	elseif route.pick ~= nil then
+		route.pick(user, npc)
 	elseif #route.destinations == 1 then
 		go(user, npc, route.destinations[1])
 	else

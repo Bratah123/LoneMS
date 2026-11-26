@@ -23,6 +23,8 @@ struct ProfessionState {
   std::chrono::steady_clock::time_point last_making_action_relay;
   std::chrono::steady_clock::time_point last_meister_toggle;
   std::chrono::steady_clock::time_point last_decomposer_request;
+  // CP 287 and CP 288 skip CanSendExclRequest
+  std::chrono::steady_clock::time_point last_item_pot_request;
   std::chrono::steady_clock::time_point next_update;
 };
 

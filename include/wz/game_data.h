@@ -19,6 +19,7 @@
 #include "wz/inner_ability_info.h"
 #include "wz/item_info.h"
 #include "wz/item_option_info.h"
+#include "wz/item_pot_life_info.h"
 #include "wz/level_up_incentive_info.h"
 #include "wz/making_skill_recipe_info.h"
 #include "wz/mirror_dungeon_info.h"
@@ -131,6 +132,9 @@ class GameData {
   [[nodiscard]] const PieceItemInfo& piece_item_info() const {
     return piece_item_info_;
   }
+  [[nodiscard]] const ItemPotLifeInfo& item_pot_life_info() const {
+    return item_pot_life_info_;
+  }
   [[nodiscard]] const EffectArtInfo& effect_art_info() const {
     return effect_art_info_;
   }
@@ -184,6 +188,7 @@ class GameData {
   EliteMobInfo elite_mob_info_;
   LevelUpIncentiveInfo level_up_incentive_info_;
   PieceItemInfo piece_item_info_;
+  ItemPotLifeInfo item_pot_life_info_;
   EffectArtInfo effect_art_info_;
   CommerceInfo commerce_info_;
   MonsterDefenseInfo monster_defense_info_;
