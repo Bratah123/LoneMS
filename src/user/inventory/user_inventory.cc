@@ -1019,15 +1019,59 @@ std::optional<game::inventory::InventoryError> UserInventory::CanExchangeItems(
 std::optional<game::inventory::InventoryError> UserInventory::ExchangeItems(
     const std::span<const ItemDelta> items, const int64_t money,
     const bool show_effect, const ExchangePoints points) {
+  game::inventory::PlanBuilder builder(user_.character_data());
+  return FinishExchange(builder, items, {}, money, show_effect, points);
+}
+
+std::optional<game::inventory::InventoryError> UserInventory::ExchangeItems(
+    const ItemSlotTake& take, const std::span<const ItemDelta> items,
+    const bool show_effect) {
+  using game::inventory::InventoryError;
+  if (take.tab < game::inventory::InventoryType::kEquip ||
+      take.tab > game::inventory::InventoryType::kCash) {
+    return InventoryError::kInvalidPosition;
+  }
+  const auto& bag = user_.character_data().inventory(take.tab);
+  if (take.position <= 0 || std::cmp_greater(take.position, bag.slot_count())) {
+    return InventoryError::kInvalidPosition;
+  }
+  const auto* slot = bag.Find(take.position);
+  if (slot == nullptr || bag.held(take.position) != 0) {
+    return InventoryError::kInvalidPosition;
+  }
+  if (slot->sn != take.sn || game::item::IsProtected(slot->item)) {
+    return InventoryError::kItemMismatch;
+  }
+  const auto& base = game::item::Base(slot->item);
+  if (base.IsExpired(util::NowUnixMillis())) {
+    return InventoryError::kExpired;
+  }
+  game::inventory::PlanBuilder builder(user_.character_data());
+  game::quest::QuestActItemDelta taken{};
+  if (!take.keep) {
+    const int32_t count = game::item::SlotNumber(slot->item);
+    builder.RemoveAt(take.tab, take.position, base.item_id, count);
+    taken = {.item_id = base.item_id, .count = -count};
+  }
+  return FinishExchange(builder, items, taken, 0, show_effect, {});
+}
+
+std::optional<game::inventory::InventoryError> UserInventory::FinishExchange(
+    game::inventory::PlanBuilder& builder,
+    const std::span<const ItemDelta> items,
+    const game::quest::QuestActItemDelta taken, const int64_t money,
+    const bool show_effect, const ExchangePoints points) {
   const CharacterStat& stat = user_.character_data().character_stat();
   if ((money < 0 && money < -stat.money) ||
       (money > 0 && stat.money > game::constants::kMaxMoney - money)) {
     return game::inventory::InventoryError::kInvalidCount;
   }
-  game::inventory::PlanBuilder builder(user_.character_data());
   std::array<game::quest::QuestActItemDelta, game::inventory::kMaxPlanRequests>
       shown{};
   size_t shown_count = 0;
+  if (taken.count != 0) {
+    shown[shown_count++] = taken;
+  }
   for (const ItemDelta& item : items) {
     builder.Adjust(item);
     if (item.count != 0 && shown_count < shown.size()) {

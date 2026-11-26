@@ -400,6 +400,7 @@ declare class User
     function enterStarPlanet(self): string
     function evolvePet(self, sn: string): boolean
     function exchange(self, items: { [number]: number }, meso: number?, periodDays: number?, points: { maplePoint: number?, votePoint: number?, donationPoint: number?, nxCredit: number? }?, periodMinutes: number?): boolean
+    function exchangeAt(self, tab: number, position: number, sn: string, items: { [number]: number }, keep: boolean?): boolean
     function expToLevel(self, level: number): number
     function fadeInOut(self, fadeInMs: number, holdMs: number, fadeOutMs: number, alpha: number): ()
     function familiarCount(self): number

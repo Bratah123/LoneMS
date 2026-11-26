@@ -57,6 +57,14 @@ struct ExchangePoints {
   int32_t nx_credit = 0;
 };
 
+// The one item a slot-addressed exchange takes, or only checks when keep
+struct ItemSlotTake {
+  game::inventory::InventoryType tab = game::inventory::InventoryType::kEquip;
+  int16_t position = 0;
+  int64_t sn = 0;
+  bool keep = false;
+};
+
 class UserInventory {
  public:
   explicit UserInventory(User& user);
@@ -114,6 +122,10 @@ class UserInventory {
   [[nodiscard]] std::optional<game::inventory::InventoryError> ExchangeItems(
       std::span<const ItemDelta> items, int64_t money, bool show_effect,
       ExchangePoints points = {});
+  // As above, plus the whole unheld, unexpired, unprotected item at take
+  [[nodiscard]] std::optional<game::inventory::InventoryError> ExchangeItems(
+      const ItemSlotTake& take, std::span<const ItemDelta> items,
+      bool show_effect);
   [[nodiscard]] bool TransferDonationPoints(uint8_t destination,
                                             int32_t amount);
   [[nodiscard]] std::optional<game::inventory::InventoryError> CanExchangeItems(
@@ -212,6 +224,10 @@ class UserInventory {
   User& user_;
   bool cash_refresh_pending_ = false;
   [[nodiscard]] bool ApplyPointCharges(std::span<const db::CashCharge> charges);
+  [[nodiscard]] std::optional<game::inventory::InventoryError> FinishExchange(
+      game::inventory::PlanBuilder& builder, std::span<const ItemDelta> items,
+      game::quest::QuestActItemDelta taken, int64_t money, bool show_effect,
+      ExchangePoints points);
   // A move's newly worn equips: equipTradeBlock binds and the trait EXP
   void ApplyFirstEquip(const game::inventory::InventoryChange& moved);
   // CP 155's move after its rate limit, answered with LP 42 either way

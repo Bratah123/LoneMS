@@ -1777,6 +1777,39 @@ LONEMS_SCRIPT_METHOD(
                           .has_value());
 }
 
+LONEMS_SCRIPT_METHOD(
+    User, exchangeAt,
+    "(self, tab: number, position: number, sn: string, "
+    "items: { [number]: number }, keep: boolean?) -> boolean") {
+  const int32_t tab = args.CheckInt(1);
+  const int32_t position = args.CheckInt(2);
+  const std::string_view sn_text = args.CheckString(3);
+  ItemDeltas items{};
+  const std::span<const user::ItemDelta> deltas =
+      CheckItemDeltas(args, 4, items);
+  const bool keep = args.OptBool(5, false);
+  const std::optional<int64_t> sn =
+      sn_text.size() > std::numeric_limits<int64_t>::digits10 + 1U
+          ? std::nullopt
+          : util::ParseInt64(sn_text);
+  if (std::cmp_less(
+          tab, std::to_underlying(game::inventory::InventoryType::kEquip)) ||
+      std::cmp_greater(
+          tab, std::to_underlying(game::inventory::InventoryType::kCash)) ||
+      !std::in_range<int16_t>(position) || !sn.has_value()) {
+    return args.Return(false);
+  }
+  const user::ItemSlotTake take{
+      .tab = static_cast<game::inventory::InventoryType>(tab),
+      .position = static_cast<int16_t>(position),
+      .sn = *sn,
+      .keep = keep};
+  return args.Return(!ResolveUser(self, args.state())
+                          .inventory()
+                          .ExchangeItems(take, deltas, true)
+                          .has_value());
+}
+
 LONEMS_SCRIPT_METHOD(User, canExchange,
                      "(self, items: { [number]: number }) -> boolean") {
   ItemDeltas items{};
