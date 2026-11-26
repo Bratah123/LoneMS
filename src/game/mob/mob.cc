@@ -143,6 +143,17 @@ void Mob::ApplyForcedStat(const wz::MobTemplate& mob_template) {
   has_forced_stat_ = true;
   hp_ = max_hp();
   mp_ = template_->max_mp();
+  if (carried_spawn_hp_ > 0) {
+    SetCarriedSpawnHp(carried_spawn_hp_);
+  }
+}
+
+void Mob::SetCarriedSpawnHp(const int64_t hp) {
+  if (hp <= 0) {
+    return;
+  }
+  carried_spawn_hp_ = hp;
+  hp_ = std::clamp<int64_t>(hp, 1, std::max<int64_t>(max_hp(), 1));
 }
 
 void Mob::SetOwnedTemplate(std::shared_ptr<const wz::MobTemplate> owned) {
@@ -1040,11 +1051,7 @@ void Mob::EncodeInitData(net::OutPacket& packet,
   packet.Encode4(static_cast<uint32_t>(after_attack_));
   packet.Encode4(static_cast<uint32_t>(after_attack_action_));
   packet.Encode1(after_attack_left_);
-  packet.Encode4(static_cast<uint32_t>(unknown_timed_values_.size()));
-  for (const auto& [key, remaining] : unknown_timed_values_) {
-    packet.Encode4(static_cast<uint32_t>(key));
-    packet.Encode4(static_cast<uint32_t>(remaining));
-  }
+  EncodeAttackCooltimes(packet, MobStatClock::now());
   packet.Encode4(static_cast<uint32_t>(elite_grade_));
   if (elite_grade_ != kNotElite) {
     packet.Encode4(static_cast<uint32_t>(elite_skills_.size()));
@@ -1103,6 +1110,24 @@ void Mob::NoteReportedAttack(const int32_t attack_index,
   reported_attack_.opened_at = now;
 }
 
+std::chrono::milliseconds MobAttackShowLength(
+    const wz::MobAttackInfo& attack) {
+  const int32_t showing_ms = std::max(
+      {attack.attack_after, attack.action_duration, attack.art_repeat_time, 0});
+  return std::chrono::milliseconds(showing_ms) +
+         std::chrono::milliseconds(std::max(attack.rand_delay_attack, 0));
+}
+
+MobStatClock::time_point Mob::ReportedAttackShownUntil() const {
+  const std::span<const wz::MobAttackInfo> attacks = mob_template().attacks();
+  const int32_t index = reported_attack_.attack_index;
+  if (index < 0 || !std::cmp_less(index, attacks.size())) {
+    return MobStatClock::time_point::min();
+  }
+  return reported_attack_.opened_at +
+         MobAttackShowLength(attacks[static_cast<size_t>(index)]);
+}
+
 void Mob::QueueAttackChain(const int32_t attack_index,
                            const MobStatClock::time_point now) {
   attack_chain_ = MobAttackChain{.queued = attack_index, .queued_at = now};
@@ -1157,23 +1182,38 @@ bool Mob::SetAttackBlock(const uint32_t mask,
   return true;
 }
 
-bool Mob::TakeCallSkillAttackUse(const int32_t attack_index,
-                                 const MobStatClock::duration cooltime,
-                                 const MobStatClock::time_point now) {
-  auto* const found = std::ranges::find(call_skill_attack_uses_, attack_index,
-                                        &MobCallSkillAttackUse::attack_index);
-  if (found != call_skill_attack_uses_.end() && now < found->ready_at) {
-    return false;
+bool Mob::IsAttackCooling(const int32_t attack_index,
+                          const MobStatClock::time_point now) const {
+  return attack_index >= 0 && attack_index < kMaxBlockedMobAttacks &&
+         now + constants::kMobSkillCastSlack <
+             attack_ready_at_[static_cast<size_t>(attack_index)];
+}
+
+void Mob::StartAttackCooltime(const int32_t attack_index,
+                              const MobStatClock::duration cooltime,
+                              const MobStatClock::time_point now) {
+  if (attack_index < 0 || attack_index >= kMaxBlockedMobAttacks) {
+    return;
   }
-  MobCallSkillAttackUse& use =
-      found != call_skill_attack_uses_.end()
-          ? *found
-          : *std::ranges::min_element(call_skill_attack_uses_, {},
-                                      &MobCallSkillAttackUse::ready_at);
-  use = MobCallSkillAttackUse{
-      .attack_index = attack_index,
-      .ready_at = now + cooltime - constants::kMobSkillCastSlack};
-  return true;
+  attack_ready_at_[static_cast<size_t>(attack_index)] = now + cooltime;
+}
+
+void Mob::EncodeAttackCooltimes(net::OutPacket& packet,
+                                const MobStatClock::time_point now) const {
+  const auto cooling = [now](const MobStatClock::time_point ready_at) {
+    return ready_at > now;
+  };
+  packet.Encode4(
+      static_cast<uint32_t>(std::ranges::count_if(attack_ready_at_, cooling)));
+  for (size_t index = 0; index < attack_ready_at_.size(); ++index) {
+    if (!cooling(attack_ready_at_[index])) {
+      continue;
+    }
+    const auto remaining = std::chrono::ceil<std::chrono::milliseconds>(
+        attack_ready_at_[index] - now);
+    packet.Encode4(kFirstMobAttackMoveAction + static_cast<uint32_t>(index));
+    packet.Encode4(static_cast<uint32_t>(remaining.count()));
+  }
 }
 
 bool Mob::TakeAreaAttackReport(const int32_t attack_index,

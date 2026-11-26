@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "game/constants/boss/giant_boss_constants.h"
-#include "game/constants/skill/combat_constants.h"
+#include "game/field/encounter/dazzle.h"
 #include "game/field/encounter/gollux/gollux.h"
 #include "game/field/field.h"
 #include "game/field/field_data.h"
@@ -25,7 +25,6 @@
 #include "user/stat/user_stat.h"
 #include "util/log.h"
 #include "util/numeric.h"
-#include "util/time.h"
 #include "wz/effect_art_info.h"
 
 namespace lonems::game::field {
@@ -186,12 +185,6 @@ const GiantBossHazardData& HazardData() {
   return content;
 }
 
-bool BodyOverlaps(const user::FieldPosition& at, const mob::MobRect& rect) {
-  return at.x + constants::kUserBodyHalfWidth >= rect.left &&
-         at.x - constants::kUserBodyHalfWidth <= rect.right &&
-         at.y >= rect.top && at.y - constants::kUserBodyHeight <= rect.bottom;
-}
-
 bool MatchingNativeStrike(const CatcherProfile& profile,
                           const wz::MobAttackInfo& attack) {
   if (profile.hit == CatcherHit::kStone) {
@@ -231,20 +224,6 @@ void ForLivingMembers(Field& field, const Func& effect) {
   }
 }
 
-void SetGolluxStat(user::User& user, const Cts stat, const int32_t value,
-                   const int32_t reason, const int32_t seconds,
-                   const FieldClock::time_point now,
-                   const FieldClock::duration grace = {}) {
-  stat::TemporaryStatEntry entry;
-  entry.stat = stat;
-  entry.value = value;
-  entry.reason = reason;
-  entry.duration_ms = seconds * util::kMillisPerSecond32;
-  entry.expire = seconds > 0 ? now + std::chrono::seconds(seconds) + grace
-                             : FieldClock::time_point::max();
-  user.buffs().SetTemporaryStat(std::span(&entry, 1));
-}
-
 void IncrementVeilstone(user::User& user, const FieldClock::time_point now) {
   const auto* data = wz::SkillInfo::Get().GetMobSkillLevelData(
       kGolluxStackSkill, kGolluxStackLevel);
@@ -255,7 +234,8 @@ void IncrementVeilstone(user::User& user, const FieldClock::time_point now) {
     user.stat().IncHp(-user.character_data().character_stat().hp);
     return;
   }
-  SetGolluxStat(user, Cts::kMobAddDamStack, next, kGolluxStackReason, 0, now);
+  SetEncounterStat(user, Cts::kMobAddDamStack, next, kGolluxStackReason, 0,
+                   now);
 }
 
 int32_t BossPercentDamage(const user::User& user, const int32_t percent) {
@@ -568,67 +548,51 @@ bool GiantBossHazards::Disease(user::User& user, const ObjectId caster,
       mob->dead() || data == nullptr) {
     return false;
   }
-  const bool bomb = skill == kBombSkill;
-  if (bomb ? data->y != mob->template_id()
-           : !std::ranges::contains(kDazzleTemplates, mob->template_id())) {
+  if (skill != kBombSkill) {
+    return skill == kDazzleSkill && level == kDazzleLevel &&
+           std::ranges::contains(kDazzleTemplates, mob->template_id()) &&
+           pulls_.Apply(user, *field, *mob, level, now);
+  }
+  if (data->y != mob->template_id()) {
     return false;
   }
-  auto& casts = bomb ? bombs_ : pulls_;
-  auto* slot = std::ranges::find(casts, user.character_id(), &Cast::member);
-  if (slot == casts.end()) {
-    slot = std::ranges::find(casts, 0U, &Cast::member);
+  auto slot = std::ranges::find(bombs_, user.character_id(), &Cast::member);
+  if (slot == bombs_.end()) {
+    slot = std::ranges::find(bombs_, 0U, &Cast::member);
   }
-  if (slot == casts.end()) {
+  if (slot == bombs_.end()) {
     return false;
   }
-  const int32_t seconds = bomb ? data->time : data->after_effect;
   *slot = {.caster = caster,
            .member = user.character_id(),
            .field_id = field->field_id(),
            .level = level,
-           .deadline = now + std::chrono::seconds(seconds)};
-  const int32_t direction = mob->x() < user.position().x ? 1 : 2;
-  const int32_t value = bomb ? data->x : direction;
-  SetGolluxStat(user, bomb ? Cts::kExplosion : Cts::kAttract, value,
-                mob::MobSkillReason(skill, level), seconds, now,
-                bomb ? FieldClock::duration(kBombStatGrace)
-                     : FieldClock::duration::zero());
+           .deadline = now + std::chrono::seconds(data->time)};
+  SetEncounterStat(user, Cts::kExplosion, data->x,
+                   mob::MobSkillReason(skill, level), data->time, now,
+                   kBombStatGrace);
   return true;
 }
 
 void GiantBossHazards::DazzleHit(user::User& user, const int32_t template_id,
                                  const FieldClock::time_point now) {
   Field* field = user.field();
-  auto* cast = std::ranges::find(pulls_, user.character_id(), &Cast::member);
-  if (field == nullptr || user.dead() || cast == pulls_.end() ||
-      cast->field_id != field->field_id() || now >= cast->deadline) {
-    return;
-  }
   const auto* encounter = GiantBossEncounter::From(user);
-  const auto* caster = field->mob_pool().Find(cast->caster);
-  const auto* stat = user.buffs().temporary_stats().Get(Cts::kAttract);
-  if (encounter == nullptr ||
-      encounter->ActiveBoss(field->field_id()) != cast->caster ||
-      caster == nullptr || caster->dead() ||
-      caster->template_id() != template_id || stat == nullptr ||
-      stat->reason != mob::MobSkillReason(kDazzleSkill, cast->level)) {
+  const std::optional<ObjectId> caster = pulls_.CasterOf(user.character_id());
+  if (field == nullptr || encounter == nullptr || !caster ||
+      encounter->ActiveBoss(field->field_id()) != *caster) {
     return;
   }
-  const auto body = mob::GetMobBody(*caster);
-  if (!body || !BodyOverlaps(user.position(), *body)) {
+  const std::optional<DazzleDrain> drain =
+      pulls_.Hit(user, *field, template_id, now);
+  if (!drain) {
     return;
   }
-  const auto* data = mob::GetUsableDiseaseLevel(kDazzleSkill, cast->level);
-  const ObjectId id = cast->caster;
-  *cast = {};
-  user.buffs().ResetTemporaryStat(stat->reason);
-  user.stat().IncHp(-user.character_data().character_stat().hp);
+  const ObjectId id = drain->caster;
   const auto* still = field->mob_pool().Find(id);
   if (still != nullptr && !still->dead() &&
       encounter->ActiveBoss(field->field_id()) == id) {
-    const int64_t heal =
-        still->max_hp() / util::kPercent32 * data->boss_heal +
-        still->max_hp() % util::kPercent32 * data->boss_heal / util::kPercent32;
+    const int64_t heal = DazzleHealAmount(still->max_hp(), drain->boss_heal);
     field->SetMobHp(id,
                     still->hp() + std::min(heal, still->max_hp() - still->hp()),
                     0, false, now);
@@ -695,13 +659,12 @@ void GiantBossHazards::UpdateBombs(Field& field,
 }
 
 void GiantBossHazards::Leave(user::User& user) {
-  for (auto* casts : {&bombs_, &pulls_}) {
-    if (auto* found =
-            std::ranges::find(*casts, user.character_id(), &Cast::member);
-        found != casts->end()) {
-      *found = {};
-    }
+  if (auto found =
+          std::ranges::find(bombs_, user.character_id(), &Cast::member);
+      found != bombs_.end()) {
+    *found = {};
   }
+  pulls_.Forget(user.character_id());
   for (auto& room : rooms_) {
     std::ranges::replace(room.site.exposed, user.character_id(), 0U);
   }

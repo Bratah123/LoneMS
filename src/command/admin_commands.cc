@@ -47,7 +47,9 @@
 #include "game/inventory/inventory_change.h"
 #include "game/item/body_part.h"
 #include "game/item/equipment_enchant.h"
+#include "game/item/ex_grade_option.h"
 #include "game/item/item_slot.h"
+#include "game/item/item_upgrade.h"
 #include "game/item/potential.h"
 #include "game/item/zero_weapon.h"
 #include "game/job/job.h"
@@ -1243,7 +1245,6 @@ struct EndgameSlot {
   std::array<int32_t, 5> items{};
 };
 
-// AbsoLab, Tyrant, Superior Gollux and Sweetwater gear, ids per class
 constexpr auto kEndgameSlots = std::to_array<EndgameSlot>({
     {.name = "hat", .items = {1004422, 1004423, 1004424, 1004425, 1004426}},
     {.name = "overall", .items = {1052882, 1052887, 1052888, 1052889, 1052890}},
@@ -1311,28 +1312,42 @@ constexpr auto kEndgameSlots = std::to_array<EndgameSlot>({
 constexpr auto kEndgameIgnoreDefenseOptions = std::to_array<EndgameOption>(
     {EndgameOption::kIgnoreTargetDef40, EndgameOption::kIgnoreTargetDef35});
 
-[[nodiscard]] std::optional<EndgameOption> FindEndgameIgnoreDefense(
+struct EndgameIgnoreDefense {
+  EndgameOption strongest = EndgameOption::kIgnoreTargetDef40;
+  EndgameOption second = EndgameOption::kIgnoreTargetDef40;
+};
+
+[[nodiscard]] std::optional<EndgameIgnoreDefense> FindEndgameIgnoreDefense(
     const game::item::ItemSlotEquip& equip, const wz::ItemTemplate& item) {
   const wz::OptionPart part = game::item::GetOptionPart(equip.base.item_id);
   const int32_t level = game::item::GetPotentialLevel(equip, item);
+  std::vector<EndgameOption> fitting;
   for (const EndgameOption option : kEndgameIgnoreDefenseOptions) {
     const wz::ItemOptionEntry* entry =
         wz::ItemOptionInfo::Get().GetItemOption(std::to_underlying(option));
     if (entry != nullptr && entry->req_level() <= level &&
         wz::IsOptionTypeForPart(entry->option_type(), part)) {
-      return option;
+      fitting.push_back(option);
     }
   }
-  return std::nullopt;
+  if (fitting.empty()) {
+    return std::nullopt;
+  }
+  return EndgameIgnoreDefense{.strongest = fitting.front(),
+                              .second = fitting.size() > 1 ? fitting[1]
+                                                           : fitting.front()};
 }
 
-void SetEndgamePotential(game::item::ItemSlotEquip& equip,
-                         const EndgamePotential& potential,
-                         const std::optional<EndgameOption> ignore_defense) {
-  const EndgameOption second = ignore_defense.value_or(potential.attack);
+void SetEndgamePotential(
+    game::item::ItemSlotEquip& equip, const EndgamePotential& potential,
+    const std::optional<EndgameIgnoreDefense> ignore_defense) {
+  const EndgameOption second =
+      ignore_defense ? ignore_defense->strongest : potential.attack;
+  const EndgameOption third =
+      ignore_defense ? ignore_defense->second : potential.stat;
   const std::array<EndgameOption, game::item::kPotentialOptionCount> lines = {
       potential.attack,       second,
-      potential.stat,         potential.bonus_attack,
+      third,                  potential.bonus_attack,
       potential.bonus_attack, potential.bonus_stat};
   for (size_t line = 0; line < lines.size(); ++line) {
     equip.option.options[line] = std::to_underlying(lines[line]);
@@ -1355,11 +1370,98 @@ void SetEndgamePotential(game::item::ItemSlotEquip& equip,
                   game::constants::kMaxHyperUpgrade);
 }
 
-// One ATT or M.ATT ranks as this many stat points
+[[nodiscard]] bool ApplyEndgameSpellTraces(game::item::ItemSlotEquip& equip,
+                                           const wz::ItemTemplate& item) {
+  if (equip.item.ruc == 0 ||
+      game::item::CheckScrollUpgradeEquip(
+          {.equip = equip, .equip_item = item})) {
+    return false;
+  }
+  std::array<game::item::ScrollUnit, game::constants::kMaxSpellTraceUnits>
+      units{};
+  const size_t count = game::item::GetScrollUpgradeInfos(equip, item, units);
+  const game::item::ScrollUnit* rarest = nullptr;
+  for (const game::item::ScrollUnit& unit : std::span(units).first(count)) {
+    if (unit.kind == game::item::SpellTraceKind::kNormal &&
+        (rarest == nullptr || unit.chance < rarest->chance)) {
+      rarest = &unit;
+    }
+  }
+  if (rarest == nullptr) {
+    return false;
+  }
+  const game::item::UpgradeStats stats =
+      game::item::GetUpgradeStats(rarest->option);
+  while (equip.item.ruc > 0) {
+    game::item::ApplyUpgradeStats(stats, equip.item);
+  }
+  return true;
+}
+
+struct EndgameFlameTypes {
+  game::item::ExGradeOptionType main_stat = game::item::ExGradeOptionType::kStr;
+  game::item::ExGradeOptionType paired_stat =
+      game::item::ExGradeOptionType::kStrDex;
+  game::item::ExGradeOptionType attack = game::item::ExGradeOptionType::kPad;
+};
+
+[[nodiscard]] EndgameFlameTypes GetEndgameFlameTypes(
+    const EndgamePotential& potential) {
+  using enum game::item::ExGradeOptionType;
+  const game::item::ExGradeOptionType attack =
+      potential.attack == EndgameOption::kMadR ? kMad : kPad;
+  switch (potential.stat) {
+    case EndgameOption::kDexR:
+      return {.main_stat = kDex, .paired_stat = kStrDex, .attack = attack};
+    case EndgameOption::kIntR:
+      return {.main_stat = kInt, .paired_stat = kIntLuk, .attack = attack};
+    case EndgameOption::kLukR:
+      return {.main_stat = kLuk, .paired_stat = kDexLuk, .attack = attack};
+    case EndgameOption::kAllStatR:
+      return {.main_stat = kStrDex, .paired_stat = kDexLuk, .attack = attack};
+    case EndgameOption::kMaxHpR:
+      return {.main_stat = kMaxHp, .paired_stat = kStr, .attack = attack};
+    default:
+      return {.main_stat = kStr, .paired_stat = kStrDex, .attack = attack};
+  }
+}
+
+[[nodiscard]] bool ApplyEndgameFlame(game::item::ItemSlotEquip& equip,
+                                     const wz::ItemTemplate& item,
+                                     const EndgameFlameTypes& types) {
+  using enum game::item::ExGradeOptionType;
+  const bool weapon =
+      game::character::GetWeaponType(item.item_id()) != WeaponType::kNone;
+  const std::array<game::item::ExGradeOptionType,
+                   game::constants::kMaxExGradeLines>
+      wanted = weapon ? std::array{types.attack, kBdr, kDamR, kStatR}
+                      : std::array{types.main_stat, types.paired_stat,
+                                   types.attack, kStatR};
+  const game::item::ExGradeLines old =
+      game::item::DecodeExGradeOption(equip.item.ex_grade_option)
+          .value_or(game::item::ExGradeLines{});
+  game::item::ExGradeLines lines;
+  for (const game::item::ExGradeOptionType type : wanted) {
+    const game::item::ExGradeLine line{
+        .type = type,
+        .tier = static_cast<uint8_t>(game::constants::kMaxExGradeTier)};
+    if (game::item::GetExGradeLineValue(line, item) > 0) {
+      lines.lines.at(lines.count) = line;
+      ++lines.count;
+    }
+  }
+  if (lines.count == 0 ||
+      !game::item::ReplaceExGradeLines(old, lines, item, equip.item)) {
+    return false;
+  }
+  equip.item.ex_grade_option = game::item::EncodeExGradeOption(lines);
+  return true;
+}
+
+constexpr uint8_t kEndgameEquipIgnoreDefenseRate = 10;
+
 constexpr int32_t kEndgameAttackWeight = 4;
-// The Max HP that ranks as one stat point
 constexpr int32_t kEndgameHpPerStat = 100;
-// Passes every reqSTR .. reqLUK and reqPOP of an equip
 constexpr int32_t kEndgameAnyRequirement = std::numeric_limits<int16_t>::max();
 
 struct EndgameScanSlot {
@@ -1368,7 +1470,6 @@ struct EndgameScanSlot {
   bool every_job = true;
 };
 
-// The heart goes before the android, which must accept it
 constexpr auto kEndgameScanSlots = std::to_array<EndgameScanSlot>({
     {.name = "secondary", .part = game::item::BodyPart::kShield},
     {.name = "emblem", .part = game::item::BodyPart::kEmblem},
@@ -1414,7 +1515,6 @@ constexpr auto kEndgameScanSlots = std::to_array<EndgameScanSlot>({
          (item.inc_mhp() / kEndgameHpPerStat);
 }
 
-// The highest ranked permanent equip of the part that the check accepts
 [[nodiscard]] const wz::ItemTemplate* FindBestEquip(
     const game::item::BodyPart part, const game::inventory::EquipCheck& check,
     const std::span<const int32_t> taken) {
@@ -1443,9 +1543,10 @@ constexpr auto kEndgameScanSlots = std::to_array<EndgameScanSlot>({
 }  // namespace
 
 LONEMS_COMMAND("endgame", kTester, "",
-               "Gives you end-game gear of your job at up to 15 stars with "
-               "legendary lines, ignore defense on weapon, secondary and "
-               "emblem.") {
+               "Gives you end-game gear of your job at up to 15 stars, "
+               "every slot scrolled, max flames, legendary lines, two ignore "
+               "defense lines on weapon, secondary and emblem and ignore "
+               "defense on every piece.") {
   user::User& user = context.user();
   const game::character::CharacterStat& stat =
       user.character_data().character_stat();
@@ -1575,9 +1676,12 @@ LONEMS_COMMAND("endgame", kTester, "",
         }
       });
   const EndgamePotential potential = GetEndgamePotential(job);
+  const EndgameFlameTypes flame_types = GetEndgameFlameTypes(potential);
   size_t rolled = 0;
   size_t full_stars = 0;
   size_t ignore_defense_lines = 0;
+  size_t scrolled = 0;
+  size_t flamed = 0;
   std::string capped;
   for (auto& [position, equip] : given) {
     const wz::ItemTemplate* item =
@@ -1587,11 +1691,14 @@ LONEMS_COMMAND("endgame", kTester, "",
     }
     const bool potential_part =
         !game::item::IsNoPotentialBodyPart(equip.base.item_id);
-    std::optional<EndgameOption> ignore_defense;
+    std::optional<EndgameIgnoreDefense> ignore_defense;
     if (potential_part) {
       ignore_defense = FindEndgameIgnoreDefense(equip, *item);
       SetEndgamePotential(equip, potential, ignore_defense);
     }
+    const bool traced = ApplyEndgameSpellTraces(equip, *item);
+    const bool flame = ApplyEndgameFlame(equip, *item, flame_types);
+    equip.item.imdr = std::max(equip.item.imdr, kEndgameEquipIgnoreDefenseRate);
     const uint8_t stars = GetEndgameStarForce(equip, *item);
     if (stars > 0) {
       equip.option.chuc = stars;
@@ -1607,12 +1714,15 @@ LONEMS_COMMAND("endgame", kTester, "",
     rolled += potential_part ? 1 : 0;
     full_stars += stars == game::constants::kMaxHyperUpgrade ? 1 : 0;
     ignore_defense_lines += ignore_defense ? 1 : 0;
+    scrolled += traced ? 1 : 0;
+    flamed += flame ? 1 : 0;
   }
   context.Reply(
       "Gave {} end-game items for job {}, {} with potential, {} at {} stars, "
-      "{} with ignore defense.",
+      "{} scrolled, {} flamed, {} with ignore defense lines, +{}% ignore "
+      "defense on each.",
       granted, job, rolled, full_stars, game::constants::kMaxHyperUpgrade,
-      ignore_defense_lines);
+      scrolled, flamed, ignore_defense_lines, kEndgameEquipIgnoreDefenseRate);
   if (!capped.empty()) {
     context.ReplyWrapped(
         ReplyStyle::kNote,

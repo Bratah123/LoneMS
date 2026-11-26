@@ -688,6 +688,41 @@ std::optional<RewardRoll> RollStealItem(const RewardInfo& info,
   return std::nullopt;
 }
 
+void RollReactor(const RewardInfo& info, const int32_t reactor_id,
+                 const ReactorRollBoost& boost, util::Rng& rng,
+                 RewardRollList& out) {
+  const ReactorReward* table = info.GetReactor(reactor_id);
+  if (table == nullptr) {
+    return;
+  }
+  const int64_t factor = util::kPercent + std::max(boost.drop_rate_percent, 0);
+  for (const RewardEntry& entry : info.entries(*table)) {
+    if (out.size == out.rolls.size()) {
+      return;
+    }
+    const int64_t prob =
+        std::min<int64_t>(constants::kRewardProbMax,
+                          int64_t{entry.prob} * factor / util::kPercent);
+    if (rng.NextInt(0, constants::kRewardProbMax - 1) >= prob) {
+      continue;
+    }
+    int32_t count = rng.NextInt(entry.min, entry.max);
+    if (boost.extra_count > 0 &&
+        rng.NextInt(0, util::kPercent32 - 1) < boost.extra_count_prob) {
+      count += boost.extra_count;
+    }
+    if (const wz::ItemTemplate* item =
+            wz::ItemInfo::Get().GetItem(entry.item_id)) {
+      count = std::min(count, item::GetSlotMax(*item));
+    }
+    out.rolls[out.size++] = RewardRoll{.item_id = entry.item_id,
+                                       .count = count,
+                                       .meso = 0,
+                                       .quest_id = 0,
+                                       .period_minutes = 0};
+  }
+}
+
 namespace {
 
 // No client code reads Malheur's or Final Judgment Draw's drop rate

@@ -7,6 +7,7 @@ local bosses = {}
 local libs: { rootAbyss.BossLib } = {
 	require("lib/vellum") :: any,
 	require("lib/von_bon") :: any,
+	require("lib/crimson_queen") :: any,
 }
 
 bosses.libs = libs

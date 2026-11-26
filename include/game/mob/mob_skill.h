@@ -17,6 +17,7 @@
 #include "game/mob/mob_stat_layout.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "util/function_ref.h"
 #include "util/rng.h"
 #include "wz/mob_info.h"
 #include "wz/skill_info.h"
@@ -101,6 +102,7 @@ enum class MobSkillId : int32_t {
   kSummon = 200,
   kSummon2 = 201,
   kSpaceTimeCollapse = 203,
+  kCureFireBomb = 205,
   kFixDamRBuff = 216,
 };
 
@@ -140,6 +142,7 @@ enum class MobSkillFamily : uint8_t {
   kScriptedOnly,
   kAreaTimeZone,
   kReturnTeleport,
+  kCureFireBomb,
   kUnsupported,
 };
 
@@ -163,6 +166,10 @@ enum class MobSkillFamily : uint8_t {
 [[nodiscard]] const wz::MobSkillLevelData* GetCommandableLevel(
     const wz::MobSkillInfo& entry, bool scripted = false);
 [[nodiscard]] bool IsMobAreaForceLevelUsable(const wz::MobSkillLevelData& data);
+[[nodiscard]] bool IsMobAreaForceAtTargetUser(
+    const wz::MobSkillLevelData& data);
+[[nodiscard]] std::optional<int32_t> GetFireBombCureStacks(int32_t skill,
+                                                           int32_t level);
 [[nodiscard]] uint32_t MakeMobAreaForce(const wz::MobSkillLevelData& data,
                                         int32_t target_x);
 
@@ -306,6 +313,8 @@ struct MobRect {
 // The level data lt / rb around the caster, as the attack reach mirrors it
 [[nodiscard]] MobRect MakeMobSkillRect(const wz::MobSkillLevelData& data,
                                        int32_t x, int32_t y, bool left);
+[[nodiscard]] MobRect MobSkillTargetRect(int32_t skill,
+                                         const wz::MobSkillLevelData& data);
 
 enum class MobSkillPickReason : uint8_t {
   kNextAttack,
@@ -483,10 +492,12 @@ inline constexpr int32_t kNoSummonEffect = -1;
 
 // The live summons a summon level allows its caster, from limit
 [[nodiscard]] int32_t GetMobSummonLimit(const wz::MobSkillLevelData& data);
+[[nodiscard]] size_t CountMobSkillLevelSummons(
+    const wz::MobSkillLevelData& data,
+    util::FunctionRef<size_t(std::span<const int32_t>)> count_templates);
 // MobSkill.img summonEffect, kNoSummonEffect when the level has none
 [[nodiscard]] int32_t GetMobSummonEffect(const wz::MobSkillLevelData& data);
 [[nodiscard]] bool GetMobSkillTargetAggro(const wz::MobSkillLevelData& data);
-[[nodiscard]] bool CountsOnlyOwnSummons(const wz::MobSkillLevelData& data);
 
 inline constexpr int32_t kUnknownMobConsumeY = 10;
 inline constexpr size_t kMaxMobConsumeTargets = 32;

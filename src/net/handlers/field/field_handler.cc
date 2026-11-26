@@ -8,6 +8,7 @@
 #include "game/field/field.h"
 #include "game/field/field_config.h"
 #include "game/field/field_instance.h"
+#include "game/field/pool/affected_area_pool.h"
 #include "net/client_socket.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
@@ -78,6 +79,25 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   if (game::field::Field* field = client.field()) {
     field->OnCatchDebuffCollision(client, key, game::field::FieldClock::now());
   }
+}
+
+LONEMS_PACKET_HANDLER(ChannelServer,
+                      opcode::Client::kUserAffectedAreaCreated) {
+  const uint32_t element = packet.Decode4();
+  const uint32_t area_id = packet.Decode4();
+  const game::field::Field* field = client.field();
+  [[maybe_unused]] const bool names_live_area_force =
+      !packet.failed() && packet.remaining() == 0 &&
+      element == game::field::kMobAreaForceElement && field != nullptr &&
+      field->affected_area_pool().Find(area_id) != nullptr;
+}
+
+LONEMS_PACKET_HANDLER(ChannelServer,
+                      opcode::Client::kUserAffectedAreaRemoved) {
+  const uint32_t element = packet.Decode4();
+  [[maybe_unused]] const bool names_area_force =
+      !packet.failed() && packet.remaining() == 0 &&
+      element == game::field::kMobAreaForceElement;
 }
 
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserDazzleHit) {

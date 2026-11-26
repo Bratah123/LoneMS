@@ -110,7 +110,7 @@ declare class Instance
     function resetStage(self): boolean
     function screenEffect(self, fieldId: number, path: string): ()
     function setObjectState(self, fieldId: number, name: string, state: number): boolean
-    function setQuestExFor(self, quest: number, key: string, value: string): number
+    function setQuestExFor(self, quest: number, key: string, value: string, gate: number?): number
     function setQuestRecord(self, characterId: number, questId: number, value: string): boolean
     function setReturnField(self, fieldId: number): ()
     function setSessionValue(self, key: string, value: string): ()

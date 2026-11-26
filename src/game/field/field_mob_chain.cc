@@ -26,10 +26,7 @@ constexpr std::chrono::seconds kMobChainLogQuiet{5};
 
 [[nodiscard]] FieldClock::time_point MobChainStepHitsUntil(
     const wz::MobAttackInfo& attack, const FieldClock::time_point now) {
-  const int32_t hit_time = std::max(
-      {attack.attack_after, attack.action_duration, attack.art_repeat_time, 0});
-  return now + std::chrono::milliseconds(hit_time) +
-         std::chrono::milliseconds(std::max(attack.rand_delay_attack, 0)) +
+  return now + mob::MobAttackShowLength(attack) +
          constants::kMobChainStepHitSlack;
 }
 
@@ -96,59 +93,78 @@ bool Field::AcceptsMobAttackStep(const user::User& controller, mob::Mob& mob,
   return false;
 }
 
+bool Field::IsMobAttackCooling(const user::User& controller,
+                               const mob::Mob& mob, const int32_t attack_index,
+                               const FieldClock::time_point now) {
+  const wz::MobAttackInfo* attack = FindMobChainAttack(mob, attack_index);
+  if (attack == nullptr || attack->cooltime <= 0 ||
+      !mob.IsAttackCooling(attack_index, now)) {
+    return false;
+  }
+  if (TakeMobChainLog(now)) {
+    util::LogWarn(
+        "[Field {}] mob {} ({}) attack {} by {} within its {} ms cooltime: "
+        "not chained, no callSkills",
+        field_id(), mob.object_id(), mob.template_id(), attack_index,
+        controller.character_id(), attack->cooltime);
+  }
+  return true;
+}
+
+void Field::StartMobAttackCooltime(mob::Mob& mob, const int32_t attack_index,
+                                   const FieldClock::time_point now) {
+  const wz::MobAttackInfo* attack = FindMobChainAttack(mob, attack_index);
+  if (attack == nullptr || attack->cooltime <= 0) {
+    return;
+  }
+  mob.StartAttackCooltime(attack_index,
+                          std::chrono::milliseconds(attack->cooltime), now);
+}
+
 void Field::SendMobAfterAttack(const user::User& controller, mob::Mob& mob,
                                const int32_t next_attack,
                                const uint32_t trigger_action,
+                               const bool step_left,
                                const FieldClock::time_point now) {
   if (FindMobChainAttack(mob, next_attack) == nullptr ||
-      mob.IsAttackBlocked(next_attack)) {
+      mob.IsAttackBlocked(next_attack) ||
+      mob.IsAttackCooling(next_attack, now)) {
     return;
   }
   controller.socket().SendPacket(net::packets::mob_pool::MobSetAfterAttack(
       mob.object_id(), static_cast<int16_t>(next_attack), trigger_action,
-      mob.facing_left() ? 1 : 0));
+      step_left ? 1 : 0));
   mob.QueueAttackChain(next_attack, now);
 }
 
 void Field::ChainMobAttack(const user::User& controller, mob::Mob& mob,
-                           const int32_t attack_index,
+                           const int32_t attack_index, const bool attack_left,
                            const FieldClock::time_point now) {
   const wz::MobAttackInfo* attack = FindMobChainAttack(mob, attack_index);
   if (attack == nullptr || attack->after_attack == wz::kNoMobAfterAttack) {
     return;
   }
-  SendMobAfterAttack(
-      controller, mob, attack->after_attack,
-      mob::kFirstMobAttackMoveAction + static_cast<uint32_t>(attack_index),
-      now);
+  SendMobAfterAttack(controller, mob, attack->after_attack,
+                     mob::kFirstMobAttackMoveAction +
+                         static_cast<uint32_t>(attack_index),
+                     attack_left, now);
 }
 
 void Field::ChainMobSkill(const user::User& controller, mob::Mob& mob,
-                          const wz::MobSkillInfo& entry,
+                          const wz::MobSkillInfo& entry, const bool skill_left,
                           const FieldClock::time_point now) {
   if (entry.after_attack == wz::kNoMobAfterAttack) {
     return;
   }
   SendMobAfterAttack(controller, mob, entry.after_attack,
-                     mob::GetMobSkillMoveAction(entry), now);
+                     mob::GetMobSkillMoveAction(entry), skill_left, now);
 }
 
 void Field::QueueMobCallSkills(mob::Mob& mob, const int32_t attack_index,
+                               const bool attack_left,
                                const FieldClock::time_point now) {
   const wz::MobAttackInfo* attack = FindMobChainAttack(mob, attack_index);
   if (attack == nullptr || attack->call_skill_count == 0) {
-    return;
-  }
-  if (attack->only_after_attack == 0 && attack->cooltime > 0 &&
-      !mob.TakeCallSkillAttackUse(
-          attack_index, std::chrono::milliseconds(attack->cooltime), now)) {
-    if (TakeMobChainLog(now)) {
-      util::LogWarn(
-          "[Field {}] mob {} ({}) attack {} callSkills dropped: within its {} "
-          "ms cooltime",
-          field_id(), mob.object_id(), mob.template_id(), attack_index,
-          attack->cooltime);
-    }
     return;
   }
   for (const wz::MobAttackCallSkill& call : attack->call_skill_list()) {
@@ -170,6 +186,7 @@ void Field::QueueMobCallSkills(mob::Mob& mob, const int32_t attack_index,
             .mob_id = mob.object_id(),
             .skill = call.skill,
             .level = call.level,
+            .left = attack_left,
             .due = now + std::chrono::milliseconds(call.delay_ms)};
   }
 }
@@ -213,7 +230,7 @@ void Field::ApplyMobCallSkill(const PendingMobCallSkill& pending,
   }
   const mob::MobSkillCast cast{
       .slot = mob::MakeMobCallSkillSlot(pending.skill, pending.level),
-      .left = mob->facing_left(),
+      .left = pending.left,
       .x = mob->x(),
       .y = mob->y()};
   static_cast<void>(OnMobSkill(pending.mob_id, cast, now));

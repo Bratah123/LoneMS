@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "game/field/encounter/dazzle.h"
 #include "game/field/object_slots.h"
 #include "world/party/party.h"
 
@@ -81,7 +82,7 @@ class GiantBossHazards {
   void ExpireBomb(user::User& carrier, FieldClock::time_point now);
   std::array<Room, 4> rooms_{};
   std::array<Cast, world::party::kMaxPartyMembers> bombs_{};
-  std::array<Cast, world::party::kMaxPartyMembers> pulls_{};
+  DazzleCasts pulls_;
 };
 
 }  // namespace lonems::game::field

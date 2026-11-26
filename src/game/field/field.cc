@@ -310,12 +310,29 @@ constexpr int32_t kFieldCygnusAreaReportAttack = 2;
 constexpr std::array kMobAreaReportAttackTypes{3, 4, 8};
 constexpr int32_t kMinMobAreaReportsPerAttack = 1;
 constexpr int32_t kMinMobAttackAreaCount = 1;
+constexpr int32_t kFireBombReachX = (2 * constants::kUserBodyHalfWidth) +
+                                    constants::kFireBombBodyInflate +
+                                    constants::kPartySkillRangeSlackX;
+constexpr int32_t kFireBombReachY = constants::kUserBodyHeight +
+                                    constants::kFireBombBodyInflate +
+                                    constants::kPartySkillRangeSlackY;
 
 [[nodiscard]] std::chrono::milliseconds ReportedMobAttackWindow(
     const wz::MobAttackInfo& attack) {
   return std::chrono::milliseconds(std::max(attack.attack_after, 0)) +
          std::chrono::milliseconds(std::max(attack.rand_delay_attack, 0)) +
          constants::kAreaAttackSlack;
+}
+
+[[nodiscard]] bool IsReportedMobAttackShowing(
+    const mob::Mob& mob, const int32_t attack_index,
+    const wz::MobAttackInfo& attack, const FieldClock::time_point now) {
+  const mob::MobAttackWindow& shown = mob.reported_attack();
+  if (shown.attack_index != attack_index) {
+    return false;
+  }
+  return now < shown.opened_at + mob::MobAttackShowLength(attack) +
+                   constants::kMobChainStepHitSlack;
 }
 
 [[nodiscard]] bool SendsMobAreaAttackReport(const wz::MobTemplate& mob_template,
@@ -348,6 +365,18 @@ constexpr int32_t kMinMobAttackAreaCount = 1;
   }
   mob.MarkRefusedAttack(attack_index, now + ReportedMobAttackWindow(attack));
   return false;
+}
+
+[[nodiscard]] int32_t ReflectSummonXIntoFloor(const int32_t x,
+                                              const FootholdExtent& extent) {
+  int64_t reflected = x;
+  if (x > extent.right) {
+    reflected = (2 * int64_t{extent.right}) - x;
+  } else if (x < extent.left) {
+    reflected = (2 * int64_t{extent.left}) - x;
+  }
+  return static_cast<int32_t>(std::clamp<int64_t>(
+      reflected, int64_t{extent.left}, int64_t{extent.right}));
 }
 
 [[nodiscard]] bool MobAreaReportInReach(const mob::Mob& mob,
@@ -2261,6 +2290,10 @@ MobDamageOutcome Field::DamageMob(const ObjectId mob_id,
         field_id(), mob_id, mob->template_id(), request.attacker);
     return MobDamageOutcome{.applied = true, .gated = true};
   }
+  if (mob->mob_template().invincible() != 0 &&
+      mob::IsPlayerMobDamageSource(request.source)) {
+    return MobDamageOutcome{.applied = true, .gated = true};
+  }
   // A 201 linkHP summon shares its summoner's HP while the summoner lives
   if (const ObjectId link = mob->link_hp_target();
       link != 0 && link != mob_id && request.amount > 0) {
@@ -2712,7 +2745,8 @@ std::optional<ObjectId> Field::SpawnMobWithAppearOption(
 std::optional<ObjectId> Field::SpawnMobWithAppearOption(
     const int32_t template_id, const int32_t x, const int32_t y,
     const mob::MobAppearType appear, const int64_t max_hp,
-    const int32_t appear_option, const mob::MobSpawnTraits& traits) {
+    const int32_t appear_option, const mob::MobSpawnTraits& traits,
+    const int64_t carried_hp) {
   const FieldClock::time_point now = FieldClock::now();
   const MobActionScope scope(*this, now);
   const wz::MobTemplate* mob_template =
@@ -2732,7 +2766,7 @@ std::optional<ObjectId> Field::SpawnMobWithAppearOption(
                             .foothold = static_cast<int16_t>(floor->foothold),
                             .flip = false};
   ObjectId id = 0;
-  if (max_hp <= 0 && traits == mob::MobSpawnTraits{}) {
+  if (max_hp <= 0 && carried_hp <= 0 && traits == mob::MobSpawnTraits{}) {
     id = pools_->mob_pool.SpawnAt(*mob_template, spawn, appear, appear_option,
                                   user_pool_);
   } else {
@@ -2749,6 +2783,7 @@ std::optional<ObjectId> Field::SpawnMobWithAppearOption(
     }
     mob.set_appear_option(appear_option);
     mob.ApplySpawnTraits(traits);
+    mob.SetCarriedSpawnHp(carried_hp);
     id = pools_->mob_pool.SpawnPrepared(std::move(mob), appear, user_pool_);
   }
   if (id == 0) {
@@ -2771,6 +2806,7 @@ size_t Field::SpawnSummons(const ObjectId caster, const mob::MobSkillPlan& plan,
           ? static_cast<mob::MobAppearType>(plan.summon_effect)
           : mob::MobAppearType::kRegen;
   size_t spawned = 0;
+  const std::optional<FootholdExtent>& floor_extent = foothold_index_.extent();
   for (const mob::MobSkillPlanSummon& summon : plan.summon_list()) {
     const wz::MobTemplate* summon_template =
         wz::MobInfo::Get().GetMobTemplate(summon.template_id);
@@ -2781,7 +2817,10 @@ size_t Field::SpawnSummons(const ObjectId caster, const mob::MobSkillPlan& plan,
     }
     int32_t x = summon.x;
     std::optional<FootholdPoint> floor;
-    for (const int32_t candidate : {summon.x, summon.fallback_x}) {
+    const int32_t reflected_x =
+        floor_extent ? ReflectSummonXIntoFloor(summon.x, *floor_extent)
+                     : summon.x;
+    for (const int32_t candidate : {summon.x, summon.fallback_x, reflected_x}) {
       if (std::in_range<int16_t>(candidate)) {
         floor = foothold_index_.GetFootholdUnderneath(candidate, summon.y);
       }
@@ -2792,8 +2831,9 @@ size_t Field::SpawnSummons(const ObjectId caster, const mob::MobSkillPlan& plan,
     }
     if (!floor) {
       util::LogDebug(
-          "[Field {}] summon {} of mob {} has no floor at x {} or {}",
-          field_id(), summon.template_id, caster, summon.x, summon.fallback_x);
+          "[Field {}] summon {} of mob {} has no floor at x {}, {} or {}",
+          field_id(), summon.template_id, caster, summon.x, summon.fallback_x,
+          reflected_x);
       continue;
     }
     const ObjectId id = pools_->mob_pool.SpawnSummoned(
@@ -2933,12 +2973,12 @@ void Field::ApplyAfterDeadSkills(const mob::Mob& mob) {
         mob::GetMobSkillFamily(entry.skill) != mob::MobSkillFamily::kSummon) {
       continue;
     }
-    const std::optional<mob::MobSkillSlot> slot =
-        mob::MakeMobSkillSlot(mob.mob_template(), index, true);
+    constexpr bool kAfterDeadAllowsFieldScriptLevels = false;
+    const std::optional<mob::MobSkillSlot> slot = mob::MakeMobSkillSlot(
+        mob.mob_template(), index, kAfterDeadAllowsFieldScriptLevels);
     if (!slot.has_value()) {
       continue;
     }
-    // The dead mob is no caster: its afterDead summons count toward no limit
     const mob::MobSkillCast cast{
         .slot = *slot, .left = mob.facing_left(), .x = mob.x(), .y = mob.y()};
     const mob::MobSkillPlan plan =
@@ -3350,7 +3390,7 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
     }
     return;
   }
-  int64_t max_damage = user.character_data().character_stat().max_hp;
+  int64_t max_damage = user.stat().basic_stat().mhp;
   bool relay = hit.attack_index != combat::kHitBySkillObject;
   bool mob_in_reach = true;
   if (hit.by_mob()) {
@@ -3385,6 +3425,13 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
                   field_id(), user.character_id(), hit.damage, max_damage,
                   hit.attack_index);
   }
+  std::optional<int32_t> obstacle_damage;
+  if (hit.attack_index == combat::kHitByObstacle) {
+    obstacle_damage = TakeFireBombTickDamage(user, hit, now);
+    if (!obstacle_damage) {
+      return;
+    }
+  }
   std::optional<combat::MobHitLoss> tick_loss;
   if (hit.attack_index == combat::kHitByClientTick) {
     if (!CheckClientTickHit(user, hit, now)) {
@@ -3396,6 +3443,8 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
   const uint32_t hitting_mob = hit.by_mob() ? hit.mob_id : 0;
   if (tick_loss) {
     user.combat().OnMobHit(*tick_loss, hitting_mob);
+  } else if (obstacle_damage && *obstacle_damage < hit.damage) {
+    user.combat().OnHit(*obstacle_damage, 0, false, 0, hitting_mob);
   } else if (replay.loss) {
     user.combat().OnMobHit(*replay.loss, hitting_mob);
   } else {
@@ -3453,11 +3502,27 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
   if (const mob::Mob* attacker = pools_->mob_pool.Find(hit.mob_id);
       attacker != nullptr && !attacker->dead() &&
       attacker->template_id() == hit.template_id) {
+    const std::span<const wz::MobAttackInfo> attacks =
+        attacker->mob_template().attacks();
+    const wz::MobAttackInfo* showing_attack =
+        std::cmp_less(hit.attack_index, attacks.size())
+            ? &attacks[static_cast<size_t>(hit.attack_index)]
+            : nullptr;
+    if (showing_attack != nullptr &&
+        !IsReportedMobAttackShowing(*attacker, hit.attack_index,
+                                    *showing_attack, now)) {
+      showing_attack = nullptr;
+    }
+    const int32_t attack_disease =
+        showing_attack != nullptr ? showing_attack->disease : 0;
+    const int32_t attack_disease_level =
+        showing_attack != nullptr ? showing_attack->level : 0;
     mob::MobBehaviorContext context = MakeMobContext(*attacker, now);
     mob::OnAttackHitUser(*attacker, context,
                          mob::MobAttackHit{.character_id = user.character_id(),
                                            .attack_index = hit.attack_index,
                                            .damage = hit.damage});
+    DouseFireBomb(user, attack_disease, attack_disease_level, now);
   }
 }
 
@@ -3632,7 +3697,7 @@ bool Field::CheckMobAreaTickHit(const user::User& user,
     }
   }
   const int64_t bound =
-      MobAreaTickBound(*data, user.character_data().character_stat().max_hp);
+      MobAreaTickBound(*data, user.stat().basic_stat().mhp);
   if (hit.damage > bound) {
     util::LogWarn(
         "[Field {}] {} area tick of {} above {} (mob skill {} level {})",
@@ -3681,6 +3746,101 @@ bool Field::CheckDarkTornadoTickHit(user::User& user,
   }
   user.buffs().set_last_dark_tornado_tick(now);
   return true;
+}
+
+std::optional<int64_t> Field::FindFireBombTickCap(
+    const user::User& user) const {
+  int32_t most_stacks = 0;
+  int32_t most_tick_damage = 0;
+  for (const user::User* burner : user_pool_.users()) {
+    if (burner != &user &&
+        (burner->dead() ||
+         std::abs(burner->position().x - user.position().x) > kFireBombReachX ||
+         std::abs(burner->position().y - user.position().y) > kFireBombReachY)) {
+      continue;
+    }
+    const stat::TemporaryStatEntry* fire_bomb =
+        burner->buffs().temporary_stats().Get(
+            stat::CharacterTemporaryStat::kFireBomb);
+    if (fire_bomb == nullptr || fire_bomb->value <= 0 ||
+        !mob::IsMobSkillReason(fire_bomb->reason, mob::MobSkillId::kFireBomb)) {
+      continue;
+    }
+    const wz::MobSkillLevelData* data =
+        wz::SkillInfo::Get().GetMobSkillLevelData(
+            mob::MobSkillIdValue(mob::MobSkillId::kFireBomb),
+            mob::MobSkillReasonLevel(fire_bomb->reason));
+    if (data == nullptr) {
+      continue;
+    }
+    most_stacks = std::max(most_stacks, fire_bomb->value);
+    most_tick_damage = std::max(most_tick_damage, data->x);
+  }
+  if (most_stacks == 0) {
+    return std::nullopt;
+  }
+  return int64_t{most_stacks} * std::max(most_tick_damage, 0);
+}
+
+std::optional<int32_t> Field::TakeFireBombTickDamage(
+    user::User& user, const combat::HitRequest& hit,
+    const FieldClock::time_point now) {
+  const std::optional<int64_t> cap = FindFireBombTickCap(user);
+  if (!cap) {
+    return hit.damage;
+  }
+  const FieldClock::time_point last = user.buffs().last_fire_bomb_tick();
+  if (now - last < constants::kFireBombTickMinMs) {
+    if (TakeHazardRefusalLog(now)) {
+      util::LogWarn(
+          "[Field {}] {} FireBomb tick of {} refused: {} ms after the last",
+          field_id(), user.character_id(), hit.damage,
+          std::chrono::duration_cast<std::chrono::milliseconds>(now - last)
+              .count());
+    }
+    return std::nullopt;
+  }
+  user.buffs().set_last_fire_bomb_tick(now);
+  if (hit.damage <= *cap) {
+    return hit.damage;
+  }
+  if (TakeHazardRefusalLog(now)) {
+    util::LogWarn("[Field {}] {} FireBomb tick of {} clamped to {}",
+                  field_id(), user.character_id(), hit.damage, *cap);
+  }
+  return static_cast<int32_t>(*cap);
+}
+
+void Field::DouseFireBomb(user::User& user, const int32_t disease,
+                          const int32_t level,
+                          const FieldClock::time_point now) const {
+  const std::optional<int32_t> doused =
+      mob::GetFireBombCureStacks(disease, level);
+  if (!doused) {
+    return;
+  }
+  const stat::TemporaryStatEntry* fire_bomb =
+      user.buffs().temporary_stats().Get(
+          stat::CharacterTemporaryStat::kFireBomb);
+  if (fire_bomb == nullptr ||
+      !mob::IsMobSkillReason(fire_bomb->reason, mob::MobSkillId::kFireBomb)) {
+    return;
+  }
+  stat::TemporaryStatEntry lowered = *fire_bomb;
+  lowered.value -= *doused;
+  util::LogDebug("[Field {}] {} FireBomb doused by {} to {}", field_id(),
+                 user.character_id(), *doused, std::max(lowered.value, 0));
+  if (lowered.value <= 0) {
+    user.buffs().ResetTemporaryStat(lowered.reason);
+    return;
+  }
+  const int64_t remaining_ms =
+      std::chrono::duration_cast<std::chrono::milliseconds>(lowered.expire -
+                                                            now)
+          .count();
+  lowered.duration_ms = static_cast<int32_t>(std::clamp<int64_t>(
+      remaining_ms, 1, std::numeric_limits<int32_t>::max()));
+  user.buffs().SetTemporaryStat(std::span(&lowered, 1));
 }
 
 bool Field::IgnoresRefusedMobAttack(const user::User& user,
@@ -3844,6 +4004,8 @@ bool Field::MobDiseaseLands(user::User& user, const int32_t skill,
       game::skill::GetVitalitySiphonAsrR(user);
   if (!ignore_resist && data.ignore_resist == 0 && resist > 0 &&
       (rng() == nullptr || rng()->NextInt(0, util::kPercent32 - 1) < resist)) {
+    util::LogDebug("[Field {}] {} resisted mob skill {}/{} at ASR {}",
+                   field_id(), user.character_id(), skill, level, resist);
     game::skill::SkillEventData resisted;
     resisted.disease_resisted = {.mob_skill_id = skill,
                                  .mob_skill_level = level};
@@ -5498,16 +5660,25 @@ void Field::RemoveSkillDrop(const ObjectId drop_id) {
 std::optional<ObjectId> Field::DropReactorItem(
     const int32_t item_id, const int32_t count, const int16_t x,
     const int16_t y, const uint32_t reactor_id, const uint32_t owner_id,
-    const FieldClock::time_point now, const std::optional<int32_t> target_x) {
+    const FieldClock::time_point now, const std::optional<int32_t> target_x,
+    const ReactorDropKind kind) {
   if (channel_->rng == nullptr) {
     return std::nullopt;
+  }
+  item::ItemPotential potential = item::ItemPotential::kNone;
+  if (kind == ReactorDropKind::kBossBox) {
+    potential = reward_modifiers_ != nullptr &&
+                        reward_modifiers_->guaranteed_potential
+                    ? item::ItemPotential::kGuaranteedDropRoll
+                    : item::ItemPotential::kDropRoll;
   }
   std::expected<item::ItemSlot, item::ItemCreateError> created =
       item::CreateItem(item::ItemGrant{.item_id = item_id,
                                        .count = count,
                                        .source = item::ItemSource::kReactorDrop,
                                        .period_millis = 0,
-                                       .variance = item::ItemVariance::kNormal},
+                                       .variance = item::ItemVariance::kNormal,
+                                       .potential = potential},
                        util::NowUnixMillis(), *channel_->rng);
   if (!created) {
     util::LogWarn("[Field {}] Reactor {} item {} x{} not created: {}",
@@ -5519,6 +5690,10 @@ std::optional<ObjectId> Field::DropReactorItem(
   drop.item = std::move(*created);
   drop.owner_id = owner_id;
   drop.own_type = owner_id != 0 ? DropOwnType::kUser : DropOwnType::kFreeForAll;
+  if (kind == ReactorDropKind::kBossBox) {
+    drop.own_type = DropOwnType::kExplosive;
+    drop.explosive = true;
+  }
   drop.source_id = kNoDropSource;
   const DropPoint end = GetDropEndPoint(*field_template_, foothold_index_, x, y,
                                         target_x.value_or(x));
@@ -5529,6 +5704,46 @@ std::optional<ObjectId> Field::DropReactorItem(
   drop.created = now;
   drop.expires = now + constants::kDropExpireTime;
   return pools_->drop_pool.Spawn(std::move(drop), now, user_pool_);
+}
+
+bool Field::DropReactorReward(const ObjectId reactor_id, const uint32_t owner,
+                              const FieldClock::time_point now) {
+  const Reactor* reactor = pools_->reactor_pool.Find(reactor_id);
+  if (reactor == nullptr || reactor->reactor_template == nullptr ||
+      channel_->rewards == nullptr || channel_->rng == nullptr) {
+    util::LogWarn("[Field {}] reactor {} reward refused: no such reactor",
+                  field_id(), reactor_id);
+    return false;
+  }
+  const int32_t template_id = reactor->reactor_template->template_id();
+  if (channel_->rewards->GetReactor(template_id) == nullptr) {
+    util::LogWarn("[Field {}] reactor {} ({}) has no reactor reward table",
+                  field_id(), reactor_id, template_id);
+    return false;
+  }
+  const int16_t x = reactor->x;
+  const int16_t y = reactor->y;
+  reward::RewardRollList drops;
+  reward::RollReactor(*channel_->rewards, template_id, {}, *channel_->rng,
+                      drops);
+  const std::span<const reward::RewardRoll> rolled = drops.view();
+  const auto total = static_cast<int32_t>(rolled.size());
+  size_t dropped = 0;
+  for (int32_t position = 0; position < total; ++position) {
+    if (pools_->drop_pool.size() >= constants::kMaxDropsPerField) {
+      break;
+    }
+    const int32_t target_x =
+        x + (2 * position - (total - 1)) * constants::kDropSpacing / 2;
+    const reward::RewardRoll& roll = rolled[static_cast<size_t>(position)];
+    if (DropReactorItem(roll.item_id, roll.count, x, y, reactor_id, owner, now,
+                        target_x, ReactorDropKind::kBossBox)) {
+      ++dropped;
+    }
+  }
+  util::LogInfo("[Field {}] reactor {} ({}) reward: {} rolled, {} dropped",
+                field_id(), reactor_id, template_id, rolled.size(), dropped);
+  return true;
 }
 
 std::optional<ObjectId> Field::SpawnMobDrop(const user::User& user,
@@ -5837,7 +6052,8 @@ std::optional<ReactorHitResult> Field::OnReactorClick(
     }
     return std::nullopt;
   }
-  if (Encounter* encounter = running_encounter()) {
+  if (Encounter* encounter =
+          instance_ != nullptr ? instance_->reactor_encounter() : nullptr) {
     const Reactor* reactor = pools_->reactor_pool.Find(object_id);
     EncounterContext context(*instance_, now);
     if (reactor != nullptr && reactor->reactor_template != nullptr &&
@@ -6526,11 +6742,14 @@ void Field::OnMobMove(const user::User& controller,
   if (allowed && attack) {
     const bool refusal_logged = mob->IsAttackRefused(*attack, now);
     if (guarded || AcceptsReportedMobAttack(*mob, *attack, now)) {
-      if (AcceptsMobAttackStep(controller, *mob, *attack, now)) {
+      if (!IsMobAttackCooling(controller, *mob, *attack, now) &&
+          AcceptsMobAttackStep(controller, *mob, *attack, now)) {
+        StartMobAttackCooltime(*mob, *attack, now);
+        const bool attack_left = (request.action & 1U) != 0;
         static_cast<void>(mob->StartDamageSharing(*attack, now));
         speak = PickMobSpeak(mob->mob_template(), request.action >> 1, rng());
-        ChainMobAttack(controller, *mob, *attack, now);
-        QueueMobCallSkills(*mob, *attack, now);
+        ChainMobAttack(controller, *mob, *attack, attack_left, now);
+        QueueMobCallSkills(*mob, *attack, attack_left, now);
       }
     } else if (!refusal_logged) {
       util::LogWarn(
@@ -6563,6 +6782,11 @@ void Field::OnMobMove(const user::User& controller,
       mob->mutable_skill_state().OnCast(
           accepted->slot, mob->mob_template().skills()[accepted->slot.index],
           *data, now);
+      util::LogDebug(
+          "[MobSkill] Field {} mob {} ({}) cast {}/{} at ctrl sn {} by {}",
+          field_id(), request.object_id, mob->template_id(),
+          accepted->slot.skill, accepted->slot.level, request.ctrl_sn,
+          controller.character_id());
       mob->DrainMp(data->mp_con, now);
       pools_->mob_pool.RefreshDeadline(request.object_id);
       // The bomb's onlyFsm attack follows once its stat ran out on the user
@@ -6575,7 +6799,8 @@ void Field::OnMobMove(const user::User& controller,
       }
       cast = *accepted;
       ChainMobSkill(controller, *mob,
-                    mob->mob_template().skills()[accepted->slot.index], now);
+                    mob->mob_template().skills()[accepted->slot.index],
+                    (request.action & 1U) != 0, now);
       speak = PickMobSpeak(mob->mob_template(), request.action >> 1, rng());
       if (mob->behavior() != nullptr) {
         mob::MobBehaviorContext context = MakeMobContext(*mob, now);
@@ -7054,11 +7279,24 @@ bool Field::CreateMobAreaForce(const mob::Mob& caster,
                                const mob::MobSkillCast& cast,
                                const wz::MobSkillLevelData& data,
                                const FieldClock::time_point now) {
-  const bool facing_left = MobAreaFacesLeft(caster.mob_template(), cast.left);
+  bool facing_left = MobAreaFacesLeft(caster.mob_template(), cast.left);
+  FieldPoint center{.x = cast.x, .y = cast.y};
+  if (mob::IsMobAreaForceAtTargetUser(data)) {
+    const user::User* target = PickMobAreaForceTarget(cast.target_character);
+    if (target == nullptr) {
+      util::LogDebug(
+          "[Field {}] mob {} force {} level {} has no living user to target",
+          field_id(), caster.object_id(), cast.slot.skill, cast.slot.level);
+      return false;
+    }
+    constexpr bool kTargetUserAreaUnmirrored = true;
+    facing_left = kTargetUserAreaUnmirrored;
+    center = FieldPoint{.x = target->position().x, .y = target->position().y};
+  }
   const AffectedArea* area = pools_->affected_area_pool.CreateMobAreaForce(
-      caster.object_id(), cast.slot.skill, cast.slot.level, data,
-      FieldPoint{.x = cast.x, .y = cast.y}, facing_left, FieldViewRect(),
-      mob::MakeMobAreaForce(data, cast.x), now, user_pool_);
+      caster.object_id(), cast.slot.skill, cast.slot.level, data, center,
+      facing_left, FieldViewRect(), mob::MakeMobAreaForce(data, center.x), now,
+      user_pool_);
   if (area == nullptr) {
     util::LogWarn("[Field {}] mob {} force {} level {} with no area",
                   field_id(), caster.object_id(), cast.slot.skill,
@@ -7066,6 +7304,34 @@ bool Field::CreateMobAreaForce(const mob::Mob& caster,
     return false;
   }
   return true;
+}
+
+const user::User* Field::PickMobAreaForceTarget(
+    const uint32_t commanded_target) {
+  if (const user::User* commanded = user_pool_.Find(commanded_target);
+      commanded_target != 0 && commanded != nullptr && !commanded->dead()) {
+    return commanded;
+  }
+  std::array<const user::User*, constants::kMaxMobSkillUserTargets> living{};
+  size_t count = 0;
+  for (const user::User* user : user_pool_.users()) {
+    if (count == living.size()) {
+      break;
+    }
+    if (!user->dead()) {
+      living[count++] = user;
+    }
+  }
+  if (count == 0) {
+    return nullptr;
+  }
+  util::Rng* random = rng();
+  const size_t pick =
+      random != nullptr
+          ? static_cast<size_t>(
+                random->NextInt(0, static_cast<int32_t>(count) - 1))
+          : 0;
+  return living[pick];
 }
 
 AffectedAreaRect Field::FieldViewRect() const {
@@ -7102,14 +7368,15 @@ mob::MobSkillTargets Field::FindMobSkillTargets(
     const mob::Mob& caster, const mob::MobSkillCast& cast,
     const wz::MobSkillLevelData& data) const {
   mob::MobSkillTargets targets;
-  targets.summoned_alive =
-      mob::CountsOnlyOwnSummons(data)
-          ? pools_->mob_pool.CountSummoned(caster.object_id(), data.summons)
-          : pools_->mob_pool.CountSummoned(caster.object_id());
+  targets.summoned_alive = mob::CountMobSkillLevelSummons(
+      data, [this, &caster](const std::span<const int32_t> templates) {
+        return pools_->mob_pool.CountSummoned(caster.object_id(), templates);
+      });
   targets.mobs[targets.mob_count++] =
       mob::MobSkillTargetMob{.mob_id = caster.object_id(), .caster = true};
-  const mob::MobRect rect =
-      mob::MakeMobSkillRect(data, cast.x, cast.y, cast.left);
+  const mob::MobRect rect = mob::MakeMobRect(
+      mob::MobSkillTargetRect(cast.slot.skill, data), cast.x, cast.y,
+      cast.left);
   for (const mob::Mob& other : pools_->mob_pool.mobs()) {
     if (targets.mob_count == targets.mobs.size()) {
       break;

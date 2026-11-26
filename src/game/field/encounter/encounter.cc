@@ -68,7 +68,8 @@ std::atomic<size_t>& LiveEncounters() {
   return count;
 }
 
-[[nodiscard]] mob::MobView ViewOf(const mob::Mob& mob) {
+[[nodiscard]] mob::MobView ViewOf(const mob::Mob& mob,
+                                  const FieldClock::time_point now) {
   return mob::MobView{.object_id = mob.object_id(),
                       .template_id = mob.template_id(),
                       .hp = mob.hp(),
@@ -80,8 +81,11 @@ std::atomic<size_t>& LiveEncounters() {
                       .alive = !mob.dead(),
                       .cast_disabled = mob::IsMobSkillCastDisabled(mob),
                       .facing_left = mob.facing_left(),
-                      .skill_pending = mob.skill_state().pending().has_value(),
-                      .forced_attacks_taken = mob.forced_attacks_taken()};
+                      .skill_pending = mob.skill_state().HasLivePending(now),
+                      .forced_attacks_taken = mob.forced_attacks_taken(),
+                      .chain_queued = mob.HasQueuedChainStep(),
+                      .damage_sharing = mob.IsDamageSharingOpen(now),
+                      .attack_shown_until = mob.ReportedAttackShownUntil()};
 }
 
 }  // namespace
@@ -260,7 +264,7 @@ std::optional<mob::MobView> EncounterContext::GetMob(
   if (mob == nullptr) {
     return std::nullopt;
   }
-  return ViewOf(*mob);
+  return ViewOf(*mob, now_);
 }
 
 bool EncounterContext::SpawnMob(const int32_t field_id,
@@ -302,6 +306,22 @@ bool EncounterContext::SpawnMob(const int32_t field_id,
                                  .appear = appear,
                                  .max_hp = max_hp,
                                  .appear_option = appear_option});
+}
+
+bool EncounterContext::SpawnMobWithHp(const int32_t field_id,
+                                      const int32_t template_id,
+                                      const int32_t x, const int32_t y,
+                                      const mob::MobAppearType appear,
+                                      const int64_t hp) {
+  if (hp <= 0) {
+    return false;
+  }
+  return Queue(EncounterSpawnMob{.field_id = field_id,
+                                 .template_id = template_id,
+                                 .x = x,
+                                 .y = y,
+                                 .appear = appear,
+                                 .hp = hp});
 }
 
 bool EncounterContext::RemoveMob(const int32_t field_id, const ObjectId mob_id,
@@ -592,6 +612,15 @@ bool EncounterContext::DropItem(const int32_t field_id, const int32_t item_id,
                                  .x = x,
                                  .y = y,
                                  .owner = owner});
+}
+
+bool EncounterContext::DropReactorReward(const int32_t field_id,
+                                         const ObjectId reactor_id) {
+  if (reactor_id == 0) {
+    return false;
+  }
+  return Queue(EncounterDropReactorReward{.field_id = field_id,
+                                          .reactor_id = reactor_id});
 }
 
 bool EncounterContext::CancelUserDisease(const int32_t field_id,

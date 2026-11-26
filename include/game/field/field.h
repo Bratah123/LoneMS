@@ -308,6 +308,7 @@ struct PendingMobCallSkill {
   ObjectId mob_id = 0;
   int16_t skill = 0;
   uint8_t level = 0;
+  bool left = false;
   FieldClock::time_point due;
 };
 
@@ -339,6 +340,11 @@ struct VampDeathBinding {
 
 // is_event_vehicle_skill 0xC77BE0: the Skill.wz 8000 / 8001 vehicleID mounts
 [[nodiscard]] bool IsEventVehicleSkill(int32_t skill_id);
+
+enum class ReactorDropKind : uint8_t {
+  kPlain,
+  kBossBox,
+};
 
 // Client CField
 class Field {
@@ -542,7 +548,8 @@ class Field {
       int64_t max_hp, int32_t appear_option);
   [[nodiscard]] std::optional<ObjectId> SpawnMobWithAppearOption(
       int32_t template_id, int32_t x, int32_t y, mob::MobAppearType appear,
-      int64_t max_hp, int32_t appear_option, const mob::MobSpawnTraits& traits);
+      int64_t max_hp, int32_t appear_option, const mob::MobSpawnTraits& traits,
+      int64_t carried_hp = 0);
   bool SetMobAttackBlock(ObjectId mob_id, uint32_t attack_mask,
                          FieldClock::time_point now);
   // LP 402 switched these footholds. Moves over an inactive one are refused
@@ -743,7 +750,10 @@ class Field {
   std::optional<ObjectId> DropReactorItem(
       int32_t item_id, int32_t count, int16_t x, int16_t y, uint32_t reactor_id,
       uint32_t owner_id, FieldClock::time_point now,
-      std::optional<int32_t> target_x = std::nullopt);
+      std::optional<int32_t> target_x = std::nullopt,
+      ReactorDropKind kind = ReactorDropKind::kPlain);
+  bool DropReactorReward(ObjectId reactor_id, uint32_t owner,
+                         FieldClock::time_point now);
   // A Pickpocket meso at a live mob, owned by the user
   std::optional<ObjectId> DropMesoFromMob(const user::User& user,
                                           ObjectId mob_id, int32_t meso,
@@ -1048,6 +1058,13 @@ class Field {
   [[nodiscard]] bool CheckDarkTornadoTickHit(user::User& user,
                                              const combat::HitRequest& hit,
                                              FieldClock::time_point now) const;
+  [[nodiscard]] std::optional<int64_t> FindFireBombTickCap(
+      const user::User& user) const;
+  [[nodiscard]] std::optional<int32_t> TakeFireBombTickDamage(
+      user::User& user, const combat::HitRequest& hit,
+      FieldClock::time_point now);
+  void DouseFireBomb(user::User& user, int32_t disease, int32_t level,
+                     FieldClock::time_point now) const;
   void OnUserHitByObtacleAtom(user::User& user, const combat::HitRequest& hit,
                               FieldClock::time_point now);
   [[nodiscard]] bool TakeHazardRefusalLog(FieldClock::time_point now);
@@ -1102,6 +1119,8 @@ class Field {
   bool CreateMobAreaForce(const mob::Mob& caster, const mob::MobSkillCast& cast,
                           const wz::MobSkillLevelData& data,
                           FieldClock::time_point now);
+  [[nodiscard]] const user::User* PickMobAreaForceTarget(
+      uint32_t commanded_target);
   bool CreateMobTimeZone(const mob::Mob& caster, const mob::MobSkillCast& cast,
                          const wz::MobSkillLevelData& data,
                          FieldClock::time_point now);
@@ -1115,16 +1134,23 @@ class Field {
   [[nodiscard]] bool AcceptsMobAttackStep(const user::User& controller,
                                           mob::Mob& mob, int32_t attack_index,
                                           FieldClock::time_point now);
+  [[nodiscard]] bool IsMobAttackCooling(const user::User& controller,
+                                        const mob::Mob& mob,
+                                        int32_t attack_index,
+                                        FieldClock::time_point now);
+  static void StartMobAttackCooltime(mob::Mob& mob, int32_t attack_index,
+                                     FieldClock::time_point now);
   static void ChainMobAttack(const user::User& controller, mob::Mob& mob,
-                             int32_t attack_index, FieldClock::time_point now);
+                             int32_t attack_index, bool attack_left,
+                             FieldClock::time_point now);
   static void ChainMobSkill(const user::User& controller, mob::Mob& mob,
-                            const wz::MobSkillInfo& entry,
+                            const wz::MobSkillInfo& entry, bool skill_left,
                             FieldClock::time_point now);
   static void SendMobAfterAttack(const user::User& controller, mob::Mob& mob,
                                  int32_t next_attack, uint32_t trigger_action,
-                                 FieldClock::time_point now);
+                                 bool step_left, FieldClock::time_point now);
   void QueueMobCallSkills(mob::Mob& mob, int32_t attack_index,
-                          FieldClock::time_point now);
+                          bool attack_left, FieldClock::time_point now);
   void UpdatePendingMobCallSkills(FieldClock::time_point now);
   void ApplyMobCallSkill(const PendingMobCallSkill& pending,
                          FieldClock::time_point now);

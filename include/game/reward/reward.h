@@ -289,6 +289,16 @@ void Roll(const RewardInfo& info, const wz::MobTemplate& mob,
           const RewardRates& rates, std::span<const uint16_t> active_quests,
           util::Rng& rng, RewardRollList& out);
 
+struct ReactorRollBoost {
+  int32_t drop_rate_percent = 0;
+  int32_t extra_count = 0;
+  int32_t extra_count_prob = 0;
+};
+
+void RollReactor(const RewardInfo& info, int32_t reactor_id,
+                 const ReactorRollBoost& boost, util::Rng& rng,
+                 RewardRollList& out);
+
 struct RewardLoadError {
   std::string path;
   int32_t line = 0;

@@ -54,6 +54,7 @@ enum class AffectedAreaType : uint8_t {
 
 inline constexpr size_t kMaxMobAffectedAreas = 32;
 inline constexpr uint32_t kNoAffectedAreaElement = 0;
+inline constexpr uint32_t kMobAreaForceElement = 8;
 
 [[nodiscard]] uint32_t GetAffectedAreaElement(std::string_view elem_attr);
 

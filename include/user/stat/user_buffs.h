@@ -125,6 +125,13 @@ class UserBuffs {
       const std::chrono::steady_clock::time_point at) {
     last_dark_tornado_tick_ = at;
   }
+  [[nodiscard]] std::chrono::steady_clock::time_point last_fire_bomb_tick()
+      const {
+    return last_fire_bomb_tick_;
+  }
+  void set_last_fire_bomb_tick(const std::chrono::steady_clock::time_point at) {
+    last_fire_bomb_tick_ = at;
+  }
   // A timed CP 160 item: one entry per stat with reason -item_id, one LP 45
   void ApplyItemBuff(const game::item::ItemBuffEffect& effect, int32_t item_id,
                      std::chrono::steady_clock::time_point now);
@@ -202,6 +209,7 @@ class UserBuffs {
   bool riding_field_mounted_ = false;
   std::chrono::steady_clock::time_point last_poison_tick_;
   std::chrono::steady_clock::time_point last_dark_tornado_tick_;
+  std::chrono::steady_clock::time_point last_fire_bomb_tick_;
 };
 
 }  // namespace lonems::user

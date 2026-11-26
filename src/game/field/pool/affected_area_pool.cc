@@ -76,7 +76,6 @@ constexpr uint32_t kMobAreaIceElement = 1;
 constexpr uint32_t kMobAreaFireElement = 2;
 constexpr uint32_t kMobAreaLightningElement = 3;
 constexpr uint32_t kMobAreaPoisonElement = 4;
-constexpr uint32_t kMobAreaForceElement = 8;
 
 }  // namespace
 
