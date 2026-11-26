@@ -1,5 +1,154 @@
 # Javert, Trading Post (field 865000001), paid in Denaros (4310100)
 npc = [9390221]
+# Commerci gear and Maple Black secondaries: KhainiMS 2017 Denaro prices
+
+[[tab]]
+name = "equip"
+items = [
+  # Commerci Hat
+  { item = 1003984, token_item = 4310100, token_price = 100 },
+  # Commerci Tattoo
+  { item = 1012439, token_item = 4310100, token_price = 250 },
+  # Commerci Glasses
+  { item = 1022212, token_item = 4310100, token_price = 50 },
+  # Commerci Earrings
+  { item = 1032225, token_item = 4310100, token_price = 50 },
+  # Commerci Suit
+  { item = 1052673, token_item = 4310100, token_price = 100 },
+  # Commerci Boots
+  { item = 1072874, token_item = 4310100, token_price = 70 },
+  # Commerci Gloves
+  { item = 1082559, token_item = 4310100, token_price = 70 },
+  # Commerci Cape
+  { item = 1102626, token_item = 4310100, token_price = 70 },
+  # Commerci Pendant
+  { item = 1122272, token_item = 4310100, token_price = 50 },
+  # Commerci Belt
+  { item = 1132248, token_item = 4310100, token_price = 50 },
+  # Commerci Shoulder
+  { item = 1152161, token_item = 4310100, token_price = 50 },
+  # Commerci Shining Rod
+  { item = 1212090, token_item = 4310100, token_price = 150 },
+  # Commerci Soul Shooter
+  { item = 1222085, token_item = 4310100, token_price = 150 },
+  # Commerci Demon Sword
+  { item = 1232085, token_item = 4310100, token_price = 150 },
+  # Commerci Chain Sword
+  { item = 1242091, token_item = 4310100, token_price = 150 },
+  # Commerci Tigress Scepter
+  { item = 1252032, token_item = 4310100, token_price = 150 },
+  # Commerci Sword
+  { item = 1302299, token_item = 4310100, token_price = 150 },
+  # Commerci Axe
+  { item = 1312174, token_item = 4310100, token_price = 150 },
+  # Commerci Mace
+  { item = 1322224, token_item = 4310100, token_price = 150 },
+  # Commerci Knife
+  { item = 1332249, token_item = 4310100, token_price = 150 },
+  # Commerci Katara
+  { item = 1342091, token_item = 4310100, token_price = 150 },
+  # Commerci Cane
+  { item = 1362110, token_item = 4310100, token_price = 150 },
+  # Commerci Wand
+  { item = 1372196, token_item = 4310100, token_price = 150 },
+  # Commerci Staff
+  { item = 1382232, token_item = 4310100, token_price = 150 },
+  # Commerci Two-Handed Sword
+  { item = 1402222, token_item = 4310100, token_price = 150 },
+  # Commerci Two-Handed Axe
+  { item = 1412153, token_item = 4310100, token_price = 150 },
+  # Commerci Maul
+  { item = 1422159, token_item = 4310100, token_price = 150 },
+  # Commerci Spear
+  { item = 1432189, token_item = 4310100, token_price = 150 },
+  # Commerci Polearm
+  { item = 1442243, token_item = 4310100, token_price = 150 },
+  # Commerci Bow
+  { item = 1452227, token_item = 4310100, token_price = 150 },
+  # Commerci Crossbow
+  { item = 1462214, token_item = 4310100, token_price = 150 },
+  # Commerci Steer
+  { item = 1472236, token_item = 4310100, token_price = 150 },
+  # Commerci Grip
+  { item = 1482190, token_item = 4310100, token_price = 150 },
+  # Commerci Shooter
+  { item = 1492200, token_item = 4310100, token_price = 150 },
+  # Commerci Twin Angels
+  { item = 1522114, token_item = 4310100, token_price = 150 },
+  # Commerci Hand Cannon
+  { item = 1532119, token_item = 4310100, token_price = 150 },
+  # Commerci Katana
+  { item = 1542073, token_item = 4310100, token_price = 150 },
+  # Commerci Wind
+  { item = 1552073, token_item = 4310100, token_price = 150 },
+]
+
+[[tab]]
+name = "special"
+items = [
+  # Black Soul Shield
+  { item = 1098005, token_item = 4310100, token_price = 150 },
+  # Black Demon Aegis
+  { item = 1099010, token_item = 4310100, token_price = 150 },
+  # Black Katara
+  { item = 1342092, token_item = 4310100, token_price = 150 },
+  # Black Magic Arrows
+  { item = 1352008, token_item = 4310100, token_price = 150 },
+  # Black Carte
+  { item = 1352108, token_item = 4310100, token_price = 150 },
+  # Black Medal
+  { item = 1352205, token_item = 4310100, token_price = 150 },
+  # Black Rosary
+  { item = 1352215, token_item = 4310100, token_price = 150 },
+  # Black Chain
+  { item = 1352225, token_item = 4310100, token_price = 150 },
+  # Rusty Book <Black>
+  { item = 1352235, token_item = 4310100, token_price = 150 },
+  # Metallic Book <Black>
+  { item = 1352245, token_item = 4310100, token_price = 150 },
+  # White Gold Book <Black>
+  { item = 1352255, token_item = 4310100, token_price = 150 },
+  # Black Feather
+  { item = 1352265, token_item = 4310100, token_price = 150 },
+  # Black True Shot
+  { item = 1352275, token_item = 4310100, token_price = 150 },
+  # Black Shadow
+  { item = 1352285, token_item = 4310100, token_price = 150 },
+  # Black Death Sender Charm
+  { item = 1352295, token_item = 4310100, token_price = 150 },
+  # Black Orb
+  { item = 1352405, token_item = 4310100, token_price = 150 },
+  # Nova's Black Essence
+  { item = 1352505, token_item = 4310100, token_price = 150 },
+  # Black Soul Ring
+  { item = 1352605, token_item = 4310100, token_price = 150 },
+  # Black Magnum
+  { item = 1352705, token_item = 4310100, token_price = 150 },
+  # Black Tiger Blade
+  { item = 1352806, token_item = 4310100, token_price = 150 },
+  # Black Whisper
+  { item = 1352814, token_item = 4310100, token_price = 150 },
+  # Black Wrist Armor
+  { item = 1352905, token_item = 4310100, token_price = 150 },
+  # Black Falcon Eye
+  { item = 1352915, token_item = 4310100, token_price = 150 },
+  # Black Center Fire Bomb
+  { item = 1352927, token_item = 4310100, token_price = 150 },
+  # Black Dragon Mass
+  { item = 1352934, token_item = 4310100, token_price = 150 },
+  # Black Dragon Master's Legacy
+  { item = 1352944, token_item = 4310100, token_price = 150 },
+  # Black Maximizer Ball
+  { item = 1352955, token_item = 4310100, token_price = 150 },
+  # Black Wild Heron
+  { item = 1352965, token_item = 4310100, token_price = 150 },
+  # Black Ereve Brilliance
+  { item = 1352974, token_item = 4310100, token_price = 150 },
+  # Black Octo Core Controller
+  { item = 1353005, token_item = 4310100, token_price = 150 },
+  # Black Fox Marble
+  { item = 1353104, token_item = 4310100, token_price = 150 },
+]
 
 [[tab]]
 name = "equip_2"

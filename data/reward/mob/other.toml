@@ -2686,6 +2686,7 @@ entries = [
   { item = 2430690, min = 1, max = 1, prob = 10000 },  # [Pet Box] Blackheart
   { item = 2711000, min = 1, max = 1, prob = 10000 },  # Occult Cube
   { item = 2000004, min = 1, max = 1, prob = 10000 },  # Elixir
+  { item = 1113149, min = 1, max = 1, prob = 20000 },  # Silver Blossom Ring
 ]
 
 [[mob]]
@@ -2754,6 +2755,7 @@ entries = [
   { item = 2711000, min = 1, max = 1, prob = 10000 },  # Occult Cube
   { item = 2000005, min = 1, max = 1, prob = 10000 },  # Power Elixir
   { item = 1032136, min = 1, max = 1, prob = 4000 },  # Will o' the Wisps
+  { item = 1112952, min = 1, max = 1, prob = 5000 },  # Hilla's Rage
 ]
 
 [[mob]]
@@ -2804,6 +2806,12 @@ entries = [
   { item = 2702000, min = 1, max = 1, prob = 10000 },  # Ability Circulator
   { item = 2000004, min = 1, max = 3, prob = 300000 },  # Elixir
   { item = 2000005, min = 1, max = 3, prob = 100000 },  # Power Elixir
+  { item = 1082543, min = 1, max = 1, prob = 4000 },  # Tyrant Hyades Gloves
+  { item = 1082544, min = 1, max = 1, prob = 4000 },  # Tyrant Hermes Gloves
+  { item = 1082545, min = 1, max = 1, prob = 4000 },  # Tyrant Charon Gloves
+  { item = 1082546, min = 1, max = 1, prob = 4000 },  # Tyrant Lycaon Gloves
+  { item = 1082547, min = 1, max = 1, prob = 4000 },  # Tyrant Altair Gloves
+  { item = 1112951, min = 1, max = 1, prob = 5000 },  # Magnus's Rage
 ]
 
 [[mob]]

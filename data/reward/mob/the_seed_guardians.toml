@@ -55,6 +55,9 @@ entries = [
   { item = 1382234, min = 1, max = 1, prob = 20000 },  # Alicia's Mutated Staff
   { item = 1382235, min = 1, max = 1, prob = 10000 },  # Alicia's Brilliance
   { item = 2432479, min = 1, max = 1, prob = 50000 },  # Dorothy's Damage Skin
+  { item = 1113070, min = 1, max = 1, prob = 50000 },  # Scarlet Ring
+  { item = 1032216, min = 1, max = 1, prob = 50000 },  # Scarlet Earring
+  { item = 1152155, min = 1, max = 1, prob = 50000 },  # Scarlet Shoulder
 ]
 
 # Finley, sent after a climber who stays too long on one floor: no drops

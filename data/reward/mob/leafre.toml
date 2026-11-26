@@ -1129,6 +1129,7 @@ entries = [
   { item = 1122076, min = 1, max = 1, prob = 300000 },  # Chaos Horntail Necklace
   { item = 1113149, min = 1, max = 1, prob = 4000 },  # Silver Blossom Ring
   { item = 1032241, min = 1, max = 1, prob = 4000 },  # Dea Sidus Earring
+  { item = 1042243, min = 1, max = 1, prob = 20000 },  # Horntail's Ab T-Shirt
 ]
 
 [[mob]]

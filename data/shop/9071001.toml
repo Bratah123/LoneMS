@@ -22,6 +22,20 @@ items = [
   { item = 2430275, token_item = 4310020, token_price = 70 },
   # Spiegelmann's Badge Chest
   { item = 2550000, token_item = 4310020, token_price = 30 },
+  # Spiegelmann's Bronze Badge
+  { item = 1182000, token_item = 4310020, token_price = 100 },
+  # Spiegelmann's Silver Badge
+  { item = 1182002, token_item = 4310020, token_price = 200 },
+  # Spiegelmann's Gold Badge
+  { item = 1182004, token_item = 4310020, token_price = 300 },
+  # Cadet Corps Badge
+  { item = 1182142, token_item = 4310020, token_price = 400 },
+  # Scout Regiment Badge
+  { item = 1182143, token_item = 4310020, token_price = 600 },
+  # Garrison Regiment Badge
+  { item = 1182144, token_item = 4310020, token_price = 800 },
+  # Shiny Rainbow Badge
+  { item = 1182019, token_item = 4310020, token_price = 3000 },
 ]
 
 [[tab]]

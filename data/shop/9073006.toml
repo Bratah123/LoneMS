@@ -20,6 +20,8 @@ items = [
   { item = 1132182, token_item = 4310029, token_price = 85 },
   # Veteran Crusader Shoulder
   { item = 1152069, token_item = 4310029, token_price = 40 },
+  # Splendid Silent Crusader Shoulders
+  { item = 1152059, token_item = 4310029, token_price = 300 },
   # Silent Crusade TransTicket
   { item = 2030026, token_item = 4310029, token_price = 10 },
   # Spell Trace

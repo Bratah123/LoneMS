@@ -88,6 +88,66 @@ entries = [
   { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
+  # Sengoku level 150 sets: at most one piece of each class set a kill
+  { item = 1003601, min = 1, max = 1, prob = 20000, group = "amaterasu" },  # Amaterasu's Helm
+  { item = 1052509, min = 1, max = 1, prob = 20000, group = "amaterasu" },  # Amaterasu's Armor
+  { item = 1072711, min = 1, max = 1, prob = 20000, group = "amaterasu" },  # Amaterasu's Shoes
+  { item = 1082472, min = 1, max = 1, prob = 20000, group = "amaterasu" },  # Amaterasu's Gloves
+  { item = 1102456, min = 1, max = 1, prob = 20000, group = "amaterasu" },  # Amaterasu's Cape
+  { item = 1132156, min = 1, max = 1, prob = 20000, group = "amaterasu" },  # Amaterasu's Belt
+  { item = 1152094, min = 1, max = 1, prob = 20000, group = "amaterasu" },  # Amaterasu's Epaulet
+  { item = 1302229, min = 1, max = 1, prob = 20000, group = "amaterasu" },  # Amaterasu's Nimbus Sword
+  { item = 1402153, min = 1, max = 1, prob = 20000, group = "amaterasu" },  # Amaterasu's Weeping Spirit Sword
+  { item = 1312118, min = 1, max = 1, prob = 20000, group = "amaterasu" },  # Amaterasu's Axe of a Thousand Blades
+  { item = 1412106, min = 1, max = 1, prob = 20000, group = "amaterasu" },  # Amaterasu's Smoldering Spirit Axe
+  { item = 1322164, min = 1, max = 1, prob = 20000, group = "amaterasu" },  # Amaterasu's Golden Slice
+  { item = 1422109, min = 1, max = 1, prob = 20000, group = "amaterasu" },  # Amaterasu's Mace of Ruin
+  { item = 1432140, min = 1, max = 1, prob = 20000, group = "amaterasu" },  # Amaterasu's Final Wind
+  { item = 1442184, min = 1, max = 1, prob = 20000, group = "amaterasu" },  # Amaterasu's Pelting Rain
+  { item = 1542045, min = 1, max = 1, prob = 20000, group = "amaterasu" },  # Amaterasu's Muramasa
+  { item = 1003603, min = 1, max = 1, prob = 20000, group = "ame_no_uzume" },  # Ame-no-Uzume's Helm
+  { item = 1052511, min = 1, max = 1, prob = 20000, group = "ame_no_uzume" },  # Ame-no-Uzume's Armor
+  { item = 1072713, min = 1, max = 1, prob = 20000, group = "ame_no_uzume" },  # Ame-no-Uzume's Shoes
+  { item = 1082474, min = 1, max = 1, prob = 20000, group = "ame_no_uzume" },  # Ame-no-Uzume's Gloves
+  { item = 1102458, min = 1, max = 1, prob = 20000, group = "ame_no_uzume" },  # Ame-no-Uzume's Cape
+  { item = 1132158, min = 1, max = 1, prob = 20000, group = "ame_no_uzume" },  # Ame-no-Uzume's Belt
+  { item = 1152096, min = 1, max = 1, prob = 20000, group = "ame_no_uzume" },  # Ame-no-Uzume's Epaulet
+  { item = 1372141, min = 1, max = 1, prob = 20000, group = "ame_no_uzume" },  # Ame-no-Uzume's Crooked Soul Staff
+  { item = 1382170, min = 1, max = 1, prob = 20000, group = "ame_no_uzume" },  # Ame-no-Uzume's Sinister Spirit Hand
+  { item = 1552045, min = 1, max = 1, prob = 20000, group = "ame_no_uzume" },  # Ame-no-Uzume's Red Flower
+  { item = 1212057, min = 1, max = 1, prob = 20000, group = "ame_no_uzume" },  # Ame-no-Uzume's Shining Rod
+  { item = 1252056, min = 1, max = 1, prob = 20000, group = "ame_no_uzume" },  # Ame-no-Uzume Spirit Pole
+  { item = 1003602, min = 1, max = 1, prob = 20000, group = "oyamatsumi" },  # Oyamatsumi's Helm
+  { item = 1052510, min = 1, max = 1, prob = 20000, group = "oyamatsumi" },  # Oyamatsumi's Armor
+  { item = 1072712, min = 1, max = 1, prob = 20000, group = "oyamatsumi" },  # Oyamatsumi's Shoes
+  { item = 1082473, min = 1, max = 1, prob = 20000, group = "oyamatsumi" },  # Oyamatsumi's Gloves
+  { item = 1102457, min = 1, max = 1, prob = 20000, group = "oyamatsumi" },  # Oyamatsumi's Cape
+  { item = 1132157, min = 1, max = 1, prob = 20000, group = "oyamatsumi" },  # Oyamatsumi's Belt
+  { item = 1152095, min = 1, max = 1, prob = 20000, group = "oyamatsumi" },  # Oyamatsumi's Epaulet
+  { item = 1452172, min = 1, max = 1, prob = 20000, group = "oyamatsumi" },  # Oyamatsumi's Fire Spirit Bow
+  { item = 1462161, min = 1, max = 1, prob = 20000, group = "oyamatsumi" },  # Oyamatsumi's Mind Expansion Bow
+  { item = 1522073, min = 1, max = 1, prob = 20000, group = "oyamatsumi" },  # Oyamatsumi's Dragon Bow
+  { item = 1003604, min = 1, max = 1, prob = 20000, group = "tsukuyomi" },  # Tsukuyomi's Helm
+  { item = 1052512, min = 1, max = 1, prob = 20000, group = "tsukuyomi" },  # Tsukuyomi's Armor
+  { item = 1072714, min = 1, max = 1, prob = 20000, group = "tsukuyomi" },  # Tsukuyomi's Shoes
+  { item = 1082475, min = 1, max = 1, prob = 20000, group = "tsukuyomi" },  # Tsukuyomi's Gloves
+  { item = 1102459, min = 1, max = 1, prob = 20000, group = "tsukuyomi" },  # Tsukuyomi's Cape
+  { item = 1132159, min = 1, max = 1, prob = 20000, group = "tsukuyomi" },  # Tsukuyomi's Belt
+  { item = 1152097, min = 1, max = 1, prob = 20000, group = "tsukuyomi" },  # Tsukuyomi's Epaulet
+  { item = 1332195, min = 1, max = 1, prob = 20000, group = "tsukuyomi" },  # Tsukuyomi's Execution Sword
+  { item = 1472181, min = 1, max = 1, prob = 20000, group = "tsukuyomi" },  # Tsukuyomi's Fist of Malice
+  { item = 1362069, min = 1, max = 1, prob = 20000, group = "tsukuyomi" },  # Tsukuyomi's Wraith Hand
+  { item = 1003605, min = 1, max = 1, prob = 20000, group = "susano_o" },  # Susano-o's Helm
+  { item = 1052513, min = 1, max = 1, prob = 20000, group = "susano_o" },  # Susano-o's Armor
+  { item = 1072715, min = 1, max = 1, prob = 20000, group = "susano_o" },  # Susano-o's Shoes
+  { item = 1082476, min = 1, max = 1, prob = 20000, group = "susano_o" },  # Susano-o's Gloves
+  { item = 1102460, min = 1, max = 1, prob = 20000, group = "susano_o" },  # Susano-o's Cape
+  { item = 1132160, min = 1, max = 1, prob = 20000, group = "susano_o" },  # Susano-o's Belt
+  { item = 1152098, min = 1, max = 1, prob = 20000, group = "susano_o" },  # Susano-o's Epaulet
+  { item = 1492154, min = 1, max = 1, prob = 20000, group = "susano_o" },  # Susano-o's Baleful Blaster
+  { item = 1482142, min = 1, max = 1, prob = 20000, group = "susano_o" },  # Susano-o's Bloodstained Sword
+  { item = 1532076, min = 1, max = 1, prob = 20000, group = "susano_o" },  # Susano-o's Solar Cannon
+  { item = 1222052, min = 1, max = 1, prob = 20000, group = "susano_o" },  # Susano-o Rainbow Shooter
 ]
 
 [[mob]]
