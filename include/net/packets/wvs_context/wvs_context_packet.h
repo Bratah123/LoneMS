@@ -24,6 +24,15 @@ namespace lonems::net::packets::wvs_context {
 [[nodiscard]] OutPacket FieldSetVariable(std::string_view key,
                                          std::string_view value);
 
+// CWvsContext::OnGetRewardResult 0x16FBB90: 0 prints StringPool 11144
+enum class GetRewardResultCode : uint8_t {
+  kFail = 0,
+  kSuccess = 1,
+};
+// The only answer to CP 434, which it unlocks. item_id only on success
+[[nodiscard]] OutPacket GetRewardResult(GetRewardResultCode result,
+                                        int32_t item_id);
+
 // CWvsContext::OnDressUpInfoModified 0x16A99E0: GW_DressUpInfo, then dresses
 [[nodiscard]] OutPacket DressUpInfoModified(
     const game::character::DressUpInfo& info);

@@ -110,6 +110,7 @@ class CookState;
 class DebuffObjPool;
 class DecomposerPool;
 class DefenseGame;
+class MultiStageState;
 class DropPool;
 class EmployeePool;
 class Encounter;
@@ -592,6 +593,9 @@ class Field {
   // CP 646: a self destruction mob leaves with type 2, no reward
   bool OnMobSelfDestruct(const user::User& user, ObjectId mob_id,
                          FieldClock::time_point now);
+  // Two near mobs of different collision groups both leave, with no reward
+  bool OnMobSelfDestructCollisionGroup(ObjectId mob_id, ObjectId other_mob_id,
+                                       FieldClock::time_point now);
   // CP 659: the controller's mob ended its afterDead attack and dies
   bool OnMobAfterDead(const user::User& controller, ObjectId mob_id,
                       FieldClock::time_point now);
@@ -914,6 +918,10 @@ class Field {
   [[nodiscard]] FpsModeState* fps_mode() const { return fps_mode_.get(); }
   // The CField_Cook windows of an instanced copy, null elsewhere
   [[nodiscard]] CookState* cook() const { return cook_.get(); }
+  // The CField_MultiStage stage and gauge of an instanced copy, null elsewhere
+  [[nodiscard]] MultiStageState* multi_stage() const {
+    return multi_stage_.get();
+  }
   [[nodiscard]] const TaggedObjectPool& tagged_object_pool() const;
   // LP 789 type 3 to Map.wz mobTeleport/<point>, a random one when negative
   bool TeleportMobToMapPoint(ObjectId mob_id, int32_t point);
@@ -1149,8 +1157,8 @@ class Field {
   static void SendMobAfterAttack(const user::User& controller, mob::Mob& mob,
                                  int32_t next_attack, uint32_t trigger_action,
                                  bool step_left, FieldClock::time_point now);
-  void QueueMobCallSkills(mob::Mob& mob, int32_t attack_index,
-                          bool attack_left, FieldClock::time_point now);
+  void QueueMobCallSkills(mob::Mob& mob, int32_t attack_index, bool attack_left,
+                          FieldClock::time_point now);
   void UpdatePendingMobCallSkills(FieldClock::time_point now);
   void ApplyMobCallSkill(const PendingMobCallSkill& pending,
                          FieldClock::time_point now);
@@ -1236,6 +1244,7 @@ class Field {
   std::unique_ptr<DefenseGame> defense_;
   std::unique_ptr<FpsModeState> fps_mode_;
   std::unique_ptr<CookState> cook_;
+  std::unique_ptr<MultiStageState> multi_stage_;
   std::optional<FieldClock::time_point> next_field_dec_hp_;
   std::vector<uint32_t> field_dec_hp_targets_;
   std::array<std::optional<FieldClock::time_point>, wz::kMaxBuffZones>

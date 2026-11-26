@@ -28,6 +28,7 @@
 #include "wz/npc_info.h"
 #include "wz/p_quest_info.h"
 #include "wz/pet_info.h"
+#include "wz/piece_item_info.h"
 #include "wz/quest_info.h"
 #include "wz/reactor_info.h"
 #include "wz/rune_stone_info.h"
@@ -127,6 +128,9 @@ class GameData {
   [[nodiscard]] const LevelUpIncentiveInfo& level_up_incentive_info() const {
     return level_up_incentive_info_;
   }
+  [[nodiscard]] const PieceItemInfo& piece_item_info() const {
+    return piece_item_info_;
+  }
   [[nodiscard]] const EffectArtInfo& effect_art_info() const {
     return effect_art_info_;
   }
@@ -179,6 +183,7 @@ class GameData {
   RuneStoneInfo rune_stone_info_;
   EliteMobInfo elite_mob_info_;
   LevelUpIncentiveInfo level_up_incentive_info_;
+  PieceItemInfo piece_item_info_;
   EffectArtInfo effect_art_info_;
   CommerceInfo commerce_info_;
   MonsterDefenseInfo monster_defense_info_;

@@ -78,6 +78,9 @@ inline constexpr int32_t kDefaultMobSummonLimit = 50;
 // How far from a self destruction mob a CP 646 sender may stand
 inline constexpr int32_t kMobSelfDestructRangeX = 600;
 inline constexpr int32_t kMobSelfDestructRangeY = 400;
+// How far apart, on the server, the two mobs of a CP 647 pair may stand
+inline constexpr int32_t kMobCollisionGroupRangeX = 300;
+inline constexpr int32_t kMobCollisionGroupRangeY = 200;
 
 // How far apart two mobs may stand when a CP 645 says their bodies met
 inline constexpr int32_t kMobTouchMobRangeX = 400;

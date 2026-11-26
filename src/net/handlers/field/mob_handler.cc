@@ -166,6 +166,22 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobSelfDestruct) {
   }
 }
 
+// CMob::TrySelfDestructionCollisionGroup 0xAB6EA0: resent every update
+LONEMS_PACKET_HANDLER(ChannelServer,
+                      opcode::Client::kMobSelfDestructCollisionGroup) {
+  game::field::Field* field = client.field();
+  if (field == nullptr) {
+    return;
+  }
+  const uint32_t mob_id = packet.Decode4();
+  const uint32_t other_mob_id = packet.Decode4();
+  if (packet.failed() || packet.remaining() != 0) {
+    return;
+  }
+  static_cast<void>(field->OnMobSelfDestructCollisionGroup(
+      mob_id, other_mob_id, game::field::FieldClock::now()));
+}
+
 // CMob::SendExplosionStart 0xAB7F50: u32 mob, u32 character, u32 skill
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobExplosionStart) {
   game::field::Field* field = client.field();

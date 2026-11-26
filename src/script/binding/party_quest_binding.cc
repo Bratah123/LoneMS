@@ -23,6 +23,7 @@
 #include "game/inventory/inventory.h"
 #include "game/item/item_use.h"
 #include "game/quest/quest_demand.h"
+#include "game/reward_box/reward_box.h"
 #include "net/client_socket.h"
 #include "net/packets/field/field_packet.h"
 #include "net/packets/user/user_packet.h"
@@ -40,7 +41,10 @@
 #include "user/quest/user_quests.h"
 #include "user/stat/user_buffs.h"
 #include "user/user.h"
+#include "util/log.h"
+#include "util/time.h"
 #include "wz/item_info.h"
+#include "wz/string_info.h"
 
 namespace lonems::script {
 
@@ -278,15 +282,20 @@ LONEMS_SCRIPT_METHOD(Instance, gainPartyExpPercent,
   return ScriptArgs::Return();
 }
 
+// Also the EXP the member gained after the run's rules, 0 at max level
 LONEMS_SCRIPT_METHOD(Instance, gainExp,
-                     "(self, characterId: number, exp: number) -> boolean") {
+                     "(self, characterId: number, exp: number) -> (boolean, "
+                     "number)") {
   const RunHook hook = ResolveRunHook(self, args);
   user::User* user = FindRunUser(hook, args, 1);
+  const int64_t exp = std::max<int64_t>(args.CheckInt64(2), 0);
   if (user == nullptr) {
-    return args.Return(false);
+    static_cast<void>(args.Return(false));
+    return 1 + args.Return(int64_t{0});
   }
-  hook.run.GainExp(*user, std::max<int64_t>(args.CheckInt64(2), 0), 0);
-  return args.Return(true);
+  const int64_t gained = hook.run.GainExp(*user, exp, 0);
+  static_cast<void>(args.Return(true));
+  return 1 + args.Return(gained);
 }
 
 LONEMS_SCRIPT_METHOD(Instance, gainExpPercent,
@@ -297,7 +306,8 @@ LONEMS_SCRIPT_METHOD(Instance, gainExpPercent,
   if (user == nullptr) {
     return args.Return(false);
   }
-  hook.run.GainExp(*user, 0, std::clamp(args.CheckInt(2), 0, kRunMaxPercent));
+  static_cast<void>(hook.run.GainExp(
+      *user, 0, std::clamp(args.CheckInt(2), 0, kRunMaxPercent)));
   return args.Return(true);
 }
 
@@ -365,10 +375,10 @@ LONEMS_SCRIPT_METHOD(Instance, setQuestRecord,
   return args.Return(true);
 }
 
-// A full inventory drops the rest at the member's feet
+// A full inventory drops it at the member's feet, or with toRewardBox boxes it
 LONEMS_SCRIPT_METHOD(Instance, giveItem,
                      "(self, characterId: number, itemId: number, count: "
-                     "number) -> boolean") {
+                     "number, toRewardBox: boolean?) -> boolean") {
   const RunHook hook = ResolveRunHook(self, args);
   user::User* user = FindRunUser(hook, args, 1);
   const int32_t item_id = args.CheckInt(2);
@@ -379,10 +389,26 @@ LONEMS_SCRIPT_METHOD(Instance, giveItem,
   if (user == nullptr) {
     return args.Return(false);
   }
+  const bool to_reward_box = args.OptBool(4, false);
   const std::array<user::ItemDelta, 1> gain{
       user::ItemDelta{.item_id = item_id, .count = count}};
   if (!user->inventory().ExchangeItems(gain, 0, true)) {
     return args.Return(true);
+  }
+  if (to_reward_box) {
+    const game::reward_box::RewardBoxGrant grant{
+        .date_start = 0,
+        .date_end = 0,
+        .title = "Party Quest reward",
+        .description = std::string(wz::StringInfo::Get().GetItemName(item_id))};
+    const std::optional<std::string_view> error =
+        user->inventory().GiveRewardBox(game::reward_box::MakeGameItemReward(
+            item_id, count, grant, util::NowUnixMillis()));
+    if (error) {
+      util::LogWarn("[Script] giveItem {} x{} to the reward box of {}: {}",
+                    item_id, count, user->character_id(), *error);
+    }
+    return args.Return(!error);
   }
   game::field::Field* field = user->field();
   return args.Return(field != nullptr &&
@@ -421,6 +447,16 @@ LONEMS_SCRIPT_METHOD(Instance, itemCount,
                          ? game::inventory::GetItemCount(user->character_data(),
                                                          args.CheckInt(2))
                          : 0);
+}
+
+// 0 when the member is not inside
+LONEMS_SCRIPT_METHOD(Instance, level, "(self, characterId: number) -> number") {
+  const RunHook hook = ResolveRunHook(self, args);
+  const user::User* user = FindRunUser(hook, args, 1);
+  return args.Return(
+      user != nullptr
+          ? static_cast<int32_t>(user->character_data().character_stat().level)
+          : 0);
 }
 
 // characterId 0 tells every member inside

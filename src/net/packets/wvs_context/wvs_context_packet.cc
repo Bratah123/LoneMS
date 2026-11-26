@@ -50,6 +50,16 @@ OutPacket SessionValue(const std::string_view key,
   return packet;
 }
 
+OutPacket GetRewardResult(const GetRewardResultCode result,
+                          const int32_t item_id) {
+  OutPacket packet(opcode::Server::kGetRewardResult);
+  packet.Encode1(std::to_underlying(result));
+  if (result == GetRewardResultCode::kSuccess) {
+    packet.Encode4(static_cast<uint32_t>(item_id));
+  }
+  return packet;
+}
+
 // CWvsContext::OnFieldSetVariable 0x1687650
 OutPacket FieldSetVariable(const std::string_view key,
                            const std::string_view value) {

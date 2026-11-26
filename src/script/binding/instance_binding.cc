@@ -367,6 +367,60 @@ LONEMS_SCRIPT_METHOD(Instance, setQuestExFor,
   return args.Return(credited);
 }
 
+namespace {
+
+uint16_t CheckInstanceQuestExQuest(const ScriptArgs& args, const int index) {
+  const int32_t quest = args.CheckInt(index);
+  if (quest <= 0 || !std::in_range<uint16_t>(quest)) {
+    luaL_argerror(args.state(), args.stack_index(index),
+                  "quest id out of range");
+  }
+  return static_cast<uint16_t>(quest);
+}
+
+user::User* FindInstanceQuestExUser(const game::field::FieldInstance& instance,
+                                    const ScriptArgs& args) {
+  const int64_t character_id = args.CheckInt64(1);
+  if (!std::in_range<uint32_t>(character_id)) {
+    luaL_argerror(args.state(), args.stack_index(1),
+                  "character id out of range");
+  }
+  return instance.FindUser(static_cast<uint32_t>(character_id));
+}
+
+}  // namespace
+
+// One member's QuestEx whatever the quest's state, empty when not inside
+LONEMS_SCRIPT_METHOD(Instance, questEx,
+                     "(self, characterId: number, questId: number, key: "
+                     "string) -> string") {
+  const game::field::FieldInstance& instance = Resolve(self, args);
+  const user::User* user = FindInstanceQuestExUser(instance, args);
+  const uint16_t quest_id = CheckInstanceQuestExQuest(args, 2);
+  const std::string_view key =
+      CheckInstanceQuestExText(args, 3, kMaxInstanceQuestExKeyLength, false);
+  return args.Return(user != nullptr
+                         ? user->character_data().GetQuestEx(quest_id, key)
+                         : std::string_view{});
+}
+
+LONEMS_SCRIPT_METHOD(Instance, setQuestEx,
+                     "(self, characterId: number, questId: number, key: "
+                     "string, value: string) -> boolean") {
+  const game::field::FieldInstance& instance = Resolve(self, args);
+  user::User* user = FindInstanceQuestExUser(instance, args);
+  const uint16_t quest_id = CheckInstanceQuestExQuest(args, 2);
+  const std::string_view key =
+      CheckInstanceQuestExText(args, 3, kMaxInstanceQuestExKeyLength, false);
+  const std::string_view value =
+      CheckInstanceQuestExText(args, 4, kMaxInstanceQuestExValueLength, true);
+  if (user == nullptr) {
+    return args.Return(false);
+  }
+  user->quests().SetQuestEx(quest_id, key, value);
+  return args.Return(true);
+}
+
 LONEMS_SCRIPT_METHOD(Instance, setSessionValue,
                      "(self, key: string, value: string) -> ()") {
   const game::field::FieldInstance& instance = Resolve(self, args);

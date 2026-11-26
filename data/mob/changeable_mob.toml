@@ -670,3 +670,78 @@ kind = "boss"
 hp = 5
 exp = 2
 attack = 40
+
+# Dimension Invasion (940021000-940024000, PQuest 1322, Lv. 140+). Etc.wz has
+# no table for the DI_ types. Server-chosen values, except DI_boss: the guides
+# give the Giant Blackheart about 300 M HP, 4000% of the level 140 boss row.
+# The horse's summons 9300623 and the Obelisk Shield 9300634 are listed by
+# template, since they share a type with stronger or weaker bodies
+[[typed]]
+types = ["DI_normal"]
+kind = "normal"
+hp = 100
+exp = 100
+attack = 100
+
+[[typed]]
+templates = [9300623]
+kind = "normal"
+hp = 400
+exp = 100
+attack = 100
+
+[[typed]]
+types = ["DI_master"]
+kind = "normal"
+hp = 400
+exp = 300
+attack = 120
+
+[[typed]]
+types = ["DI_fly1"]
+kind = "normal"
+hp = 60
+exp = 60
+attack = 100
+
+[[typed]]
+types = ["DI_fly2"]
+kind = "normal"
+hp = 100
+exp = 100
+attack = 100
+
+[[typed]]
+types = ["DI_middelboss"]
+kind = "boss"
+hp = 300
+exp = 100
+attack = 100
+
+[[typed]]
+templates = [9300634]
+kind = "normal"
+hp = 300
+exp = 0
+attack = 100
+
+[[typed]]
+types = ["DI_boss"]
+kind = "boss"
+hp = 4000
+exp = 200
+attack = 120
+
+[[typed]]
+types = ["DI_babyboss"]
+kind = "normal"
+hp = 300
+exp = 100
+attack = 100
+
+[[typed]]
+types = ["DI_bonus"]
+kind = "normal"
+hp = 300
+exp = 300
+attack = 100

@@ -463,7 +463,8 @@ class PartyQuestRun {
   // Each member inside, or in one field, with LP 380 type 21
   void GainPartyExp(FieldInstance& instance, int64_t exp, int32_t percent,
                     std::optional<int32_t> field_id);
-  void GainExp(user::User& user, int64_t exp, int32_t percent);
+  // The EXP the member gained, 0 at max level
+  int64_t GainExp(user::User& user, int64_t exp, int32_t percent);
 
  private:
   struct KillCountEntry {

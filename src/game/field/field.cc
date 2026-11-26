@@ -63,6 +63,7 @@
 #include "game/field/mirror_dungeon/mirror_dungeon.h"
 #include "game/field/mob_attack_guard.h"
 #include "game/field/move_path.h"
+#include "game/field/multi_stage/multi_stage.h"
 #include "game/field/pool/drop_pool.h"
 #include "game/field/pool/summoned_pool.h"
 #include "game/field/quick_move/quick_move.h"
@@ -758,6 +759,10 @@ Field::Field(const wz::FieldTemplate& field_template,
   if (instance != nullptr && field_template.field_type() == kCookFieldType) {
     cook_ = std::make_unique<CookState>();
   }
+  if (instance != nullptr &&
+      field_template.field_type() == kMultiStageFieldType) {
+    multi_stage_ = std::make_unique<MultiStageState>();
+  }
   pools_->tagged_object_pool.Init(field_template);
   if (npc::Npc* screen =
           pools_->npc_pool.FindByTemplate(constants::kStarPlanetScreenNpc);
@@ -1255,6 +1260,9 @@ void Field::AddUser(user::User& user, TransferTarget target,
   if (defense_ != nullptr) {
     defense_->OnUserEnter(user);
   }
+  if (multi_stage_ != nullptr) {
+    multi_stage_->OnUserEnter(*this, user);
+  }
   pools_->tagged_object_pool.SendEnterField(user);
   if (witchtower_score_) {
     user.socket().SendPacket(
@@ -1527,6 +1535,9 @@ void Field::Update(const FieldClock::time_point now) {
     }
     if (cook_ != nullptr) {
       cook_->Update(*this, now);
+    }
+    if (multi_stage_ != nullptr) {
+      multi_stage_->Update(*this, now);
     }
     if (screen_board_ != nullptr) {
       screen_board_->Update(*this, now);
@@ -2292,6 +2303,16 @@ MobDamageOutcome Field::DamageMob(const ObjectId mob_id,
   }
   if (mob->mob_template().invincible() != 0 &&
       mob::IsPlayerMobDamageSource(request.source)) {
+    return MobDamageOutcome{.applied = true, .gated = true};
+  }
+  if (mob::IsPlayerMobDamageSource(request.source) &&
+      std::ranges::any_of(
+          mob->mob_template().prev_link_mobs(),
+          [this](const int32_t link) { return CountMobs(link) > 0; })) {
+    util::LogDebug(
+        "[Field {}] mob {} ({}) hit by {} while its prevLinkMob "
+        "lives, refused",
+        field_id(), mob_id, mob->template_id(), request.attacker);
     return MobDamageOutcome{.applied = true, .gated = true};
   }
   // A 201 linkHP summon shares its summoner's HP while the summoner lives
@@ -3081,7 +3102,8 @@ bool Field::OnMobSelfDestruct(const user::User& user, const ObjectId mob_id,
                               const FieldClock::time_point now) {
   const mob::Mob* mob = pools_->mob_pool.Find(mob_id);
   if (mob == nullptr || mob->dead() || user.dead() ||
-      !mob->mob_template().has_self_destruction()) {
+      !mob->mob_template().has_self_destruction() ||
+      !mob->mob_template().first_self_destruction()) {
     return false;
   }
   const user::FieldPosition& at = user.position();
@@ -3090,6 +3112,37 @@ bool Field::OnMobSelfDestruct(const user::User& user, const ObjectId mob_id,
     return false;
   }
   return RemoveMob(mob_id, mob::MobLeaveType::kSelfDestruct, now);
+}
+
+bool Field::OnMobSelfDestructCollisionGroup(const ObjectId mob_id,
+                                            const ObjectId other_mob_id,
+                                            const FieldClock::time_point now) {
+  if (mob_id == other_mob_id) {
+    return false;
+  }
+  const mob::Mob* mob = pools_->mob_pool.Find(mob_id);
+  const mob::Mob* other = pools_->mob_pool.Find(other_mob_id);
+  if (mob == nullptr || other == nullptr || mob->dead() || other->dead() ||
+      !mob->mob_template().has_self_destruction() ||
+      !other->mob_template().has_self_destruction()) {
+    return false;
+  }
+  const int32_t group = mob->mob_template().self_destruction_collision_group();
+  const int32_t other_group =
+      other->mob_template().self_destruction_collision_group();
+  if (group == 0 || other_group == 0 || group == other_group ||
+      std::abs(mob->x() - other->x()) > constants::kMobCollisionGroupRangeX ||
+      std::abs(mob->y() - other->y()) > constants::kMobCollisionGroupRangeY) {
+    return false;
+  }
+  if (!RemoveMob(mob_id, mob::MobLeaveType::kSelfDestruct, now)) {
+    return false;
+  }
+  if (pools_->mob_pool.Find(other_mob_id) != nullptr) {
+    static_cast<void>(
+        RemoveMob(other_mob_id, mob::MobLeaveType::kSelfDestruct, now));
+  }
+  return true;
 }
 
 bool Field::OnMobAfterDead(const user::User& controller, const ObjectId mob_id,
@@ -3696,8 +3749,7 @@ bool Field::CheckMobAreaTickHit(const user::User& user,
       return false;
     }
   }
-  const int64_t bound =
-      MobAreaTickBound(*data, user.stat().basic_stat().mhp);
+  const int64_t bound = MobAreaTickBound(*data, user.stat().basic_stat().mhp);
   if (hit.damage > bound) {
     util::LogWarn(
         "[Field {}] {} area tick of {} above {} (mob skill {} level {})",
@@ -3756,7 +3808,8 @@ std::optional<int64_t> Field::FindFireBombTickCap(
     if (burner != &user &&
         (burner->dead() ||
          std::abs(burner->position().x - user.position().x) > kFireBombReachX ||
-         std::abs(burner->position().y - user.position().y) > kFireBombReachY)) {
+         std::abs(burner->position().y - user.position().y) >
+             kFireBombReachY)) {
       continue;
     }
     const stat::TemporaryStatEntry* fire_bomb =
@@ -3805,8 +3858,8 @@ std::optional<int32_t> Field::TakeFireBombTickDamage(
     return hit.damage;
   }
   if (TakeHazardRefusalLog(now)) {
-    util::LogWarn("[Field {}] {} FireBomb tick of {} clamped to {}",
-                  field_id(), user.character_id(), hit.damage, *cap);
+    util::LogWarn("[Field {}] {} FireBomb tick of {} clamped to {}", field_id(),
+                  user.character_id(), hit.damage, *cap);
   }
   return static_cast<int32_t>(*cap);
 }
@@ -5667,10 +5720,10 @@ std::optional<ObjectId> Field::DropReactorItem(
   }
   item::ItemPotential potential = item::ItemPotential::kNone;
   if (kind == ReactorDropKind::kBossBox) {
-    potential = reward_modifiers_ != nullptr &&
-                        reward_modifiers_->guaranteed_potential
-                    ? item::ItemPotential::kGuaranteedDropRoll
-                    : item::ItemPotential::kDropRoll;
+    potential =
+        reward_modifiers_ != nullptr && reward_modifiers_->guaranteed_potential
+            ? item::ItemPotential::kGuaranteedDropRoll
+            : item::ItemPotential::kDropRoll;
   }
   std::expected<item::ItemSlot, item::ItemCreateError> created =
       item::CreateItem(item::ItemGrant{.item_id = item_id,
@@ -7326,11 +7379,10 @@ const user::User* Field::PickMobAreaForceTarget(
     return nullptr;
   }
   util::Rng* random = rng();
-  const size_t pick =
-      random != nullptr
-          ? static_cast<size_t>(
-                random->NextInt(0, static_cast<int32_t>(count) - 1))
-          : 0;
+  const size_t pick = random != nullptr
+                          ? static_cast<size_t>(random->NextInt(
+                                0, static_cast<int32_t>(count) - 1))
+                          : 0;
   return living[pick];
 }
 
@@ -7374,9 +7426,9 @@ mob::MobSkillTargets Field::FindMobSkillTargets(
       });
   targets.mobs[targets.mob_count++] =
       mob::MobSkillTargetMob{.mob_id = caster.object_id(), .caster = true};
-  const mob::MobRect rect = mob::MakeMobRect(
-      mob::MobSkillTargetRect(cast.slot.skill, data), cast.x, cast.y,
-      cast.left);
+  const mob::MobRect rect =
+      mob::MakeMobRect(mob::MobSkillTargetRect(cast.slot.skill, data), cast.x,
+                       cast.y, cast.left);
   for (const mob::Mob& other : pools_->mob_pool.mobs()) {
     if (targets.mob_count == targets.mobs.size()) {
       break;

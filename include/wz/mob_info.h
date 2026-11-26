@@ -377,6 +377,10 @@ class MobTemplate {
     return attacks_;
   }
   [[nodiscard]] std::span<const int32_t> revives() const { return revives_; }
+  // CMob::CheckPrevLinkMob 0xAA8E20: not hit while one of these lives
+  [[nodiscard]] std::span<const int32_t> prev_link_mobs() const {
+    return prev_link_mobs_;
+  }
   [[nodiscard]] std::span<const int32_t> damaged_by_selected_mobs() const {
     return damaged_by_selected_mobs_;
   }
@@ -402,6 +406,14 @@ class MobTemplate {
   }
   [[nodiscard]] int32_t self_destruction_remove_after() const {
     return self_destruction_remove_after_;
+  }
+  // Only these send CP 646 when they touch a player
+  [[nodiscard]] bool first_self_destruction() const {
+    return first_self_destruction_;
+  }
+  // Two live mobs of different nonzero groups blow up on contact, CP 647
+  [[nodiscard]] int32_t self_destruction_collision_group() const {
+    return self_destruction_collision_group_;
   }
 
   [[nodiscard]] bool has_copy_character() const { return has_copy_character_; }
@@ -476,6 +488,8 @@ class MobTemplate {
   int32_t self_destruction_action_ = 0;
   int32_t self_destruction_hp_ = 0;
   int32_t self_destruction_remove_after_ = 0;
+  int32_t self_destruction_collision_group_ = 0;
+  bool first_self_destruction_ = false;
   bool has_copy_character_ = false;
   int32_t copy_character_hp_ratio_ = 0;
   int32_t copy_character_mp_ratio_ = 0;
@@ -484,6 +498,7 @@ class MobTemplate {
   std::span<const MobSkillInfo> skills_;
   std::span<const MobAttackInfo> attacks_;
   std::span<const int32_t> revives_;
+  std::span<const int32_t> prev_link_mobs_;
   std::span<const int32_t> damaged_by_selected_mobs_;
   std::span<const int32_t> damaged_by_selected_skills_;
   std::span<const MobBanMap> ban_maps_;

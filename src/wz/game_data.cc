@@ -33,6 +33,7 @@
 #include "wz/monster_book_info.h"
 #include "wz/monster_defense_info.h"
 #include "wz/npc_info.h"
+#include "wz/piece_item_info.h"
 #include "wz/quest_info.h"
 #include "wz/reactor_info.h"
 #include "wz/skill_info.h"
@@ -384,6 +385,12 @@ LevelUpIncentiveInfo LoadLevelUpIncentiveInfo(const WzPackage& etc_wz) {
   return info;
 }
 
+PieceItemInfo LoadPieceItemInfo(const WzPackage& etc_wz) {
+  PieceItemInfo info = PieceItemInfo::Load(etc_wz);
+  util::LogInfo("[Wz] PieceItemInfo: {} piece rewards.", info.entries().size());
+  return info;
+}
+
 EffectArtInfo LoadEffectArtInfo(
     const std::vector<std::unique_ptr<WzPackage>>& packages) {
   EffectArtInfo info = EffectArtInfo::Load(FindPackage(packages, "Effect.wz"));
@@ -490,6 +497,7 @@ struct GameData::Loaded {
   std::optional<RuneStoneInfo> rune_stone_info;
   std::optional<EliteMobInfo> elite_mob_info;
   std::optional<LevelUpIncentiveInfo> level_up_incentive_info;
+  std::optional<PieceItemInfo> piece_item_info;
   std::optional<EffectArtInfo> effect_art_info;
   std::optional<CommerceInfo> commerce_info;
   std::optional<MonsterDefenseInfo> monster_defense_info;
@@ -572,6 +580,7 @@ GameData::Loaded GameData::LoadAll(const WzConfig& config) {
         loaded.elite_mob_info.emplace(LoadEliteMobInfo(packages));
         loaded.level_up_incentive_info.emplace(
             LoadLevelUpIncentiveInfo(etc_wz));
+        loaded.piece_item_info.emplace(LoadPieceItemInfo(etc_wz));
         loaded.effect_art_info.emplace(LoadEffectArtInfo(packages));
         loaded.commerce_info.emplace(LoadCommerceInfo(etc_wz, item_wz));
         loaded.tenth_board_game_info.emplace(LoadTenthBoardGameInfo(etc_wz));
@@ -644,6 +653,7 @@ GameData::GameData(Loaded loaded)
       rune_stone_info_(TakeLoaded(loaded.rune_stone_info)),
       elite_mob_info_(TakeLoaded(loaded.elite_mob_info)),
       level_up_incentive_info_(TakeLoaded(loaded.level_up_incentive_info)),
+      piece_item_info_(TakeLoaded(loaded.piece_item_info)),
       effect_art_info_(TakeLoaded(loaded.effect_art_info)),
       commerce_info_(TakeLoaded(loaded.commerce_info)),
       monster_defense_info_(TakeLoaded(loaded.monster_defense_info)),

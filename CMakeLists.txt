@@ -170,6 +170,7 @@ lonems_add_unity_group(pure_wz_2
     src/wz/npc_info.cc
     src/wz/p_quest_info.cc
     src/wz/pet_info.cc
+    src/wz/piece_item_info.cc
     src/wz/quest_info.cc
 )
 lonems_add_unity_group(pure_wz_3
@@ -284,6 +285,7 @@ lonems_add_unity_group(pure_packets_2
     src/net/packets/wvs_context/wvs_context_packet.cc
     src/net/packets/wvs_context/zero_packet.cc
     src/net/packets/field/cook_packet.cc
+    src/net/packets/field/multi_stage_packet.cc
 )
 lonems_add_unity_group(pure_net
     src/net/client_socket.cc
@@ -536,6 +538,7 @@ lonems_add_unity_group(user_handlers_2
     src/net/handlers/wvs_context/familiar_handler.cc
     src/net/handlers/wvs_context/friend_handler.cc
     src/net/handlers/wvs_context/inventory_handler.cc
+    src/net/handlers/wvs_context/get_reward_handler.cc
     src/net/handlers/wvs_context/item_mixer_handler.cc
     src/net/handlers/wvs_context/item_upgrade_handler.cc
     src/net/handlers/wvs_context/jett_core_handler.cc
@@ -665,6 +668,7 @@ lonems_add_unity_group(user_game_2
     src/game/mini_room/mini_games/omok.cc
     src/game/mini_room/mini_room.cc
     src/game/reward_box/level_gift.cc
+    src/game/item/piece_item.cc
     src/net/packets/mini_room/board_game_packet.cc
     src/net/packets/mini_room/mini_room_packet.cc
     src/net/packets/stage/stage_packet.cc
@@ -992,6 +996,7 @@ lonems_add_unity_group(uf_field_2
     src/game/mob/mob_zone_effects.cc
     src/net/packets/field/user_pool_packet.cc
     src/game/field/cook/cook.cc
+    src/game/field/multi_stage/multi_stage.cc
 )
 
 target_include_directories(lonems_core PUBLIC include)

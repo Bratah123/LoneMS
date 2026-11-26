@@ -33,6 +33,7 @@ struct MobRanges {
   Range skills;
   Range attacks;
   Range revives;
+  Range prev_link_mobs;
   Range selected_mobs;
   Range selected_skills;
   Range ban_maps;
@@ -218,6 +219,10 @@ constexpr std::array<std::string_view, 80> kMobSpeakActionNames = {
     "be_absolbed"};
 
 constexpr int32_t kMobSpeakDefaultProb = 100;
+// CMobTemplate::RegisterMob 0xB08E77 -> bFirstSelfDestruction
+constexpr int32_t kSelfDestructionFirstBit = 1 << 1;
+// CMobTemplate::RegisterMob 0xB08EAD reads collisionGroup only with it
+constexpr int32_t kSelfDestructionCollisionGroupBit = 1 << 3;
 
 int32_t CountMobSpeakStrings(const WzProperty speak) {
   int32_t count = 0;
@@ -625,6 +630,13 @@ void MobInfo::LoadInfo(MobTemplate& mob, WzProperty info) {
                m.self_destruction_action_ = p.GetInt("action", 0);
                m.self_destruction_hp_ = p.GetInt("hp", 0);
                m.self_destruction_remove_after_ = p.GetInt("removeAfter", 0);
+               m.first_self_destruction_ =
+                   (m.self_destruction_action_ & kSelfDestructionFirstBit) != 0;
+               if ((m.self_destruction_action_ &
+                    kSelfDestructionCollisionGroupBit) != 0) {
+                 m.self_destruction_collision_group_ =
+                     p.GetInt("collisionGroup", 0);
+               }
              }},
         {.key = "copyCharacter",
          .apply =
@@ -705,6 +717,8 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
         });
     const auto add_id = [&](WzProperty e) { info.ids_.push_back(e.GetInt(0)); };
     range.revives = CollectAdded(info.ids_, mob_info["revive"], add_id);
+    range.prev_link_mobs =
+        CollectAdded(info.ids_, mob_info["prevLinkMob"], add_id);
     range.selected_mobs =
         CollectAdded(info.ids_, mob_info["damagedBySelectedMob"], add_id);
     range.selected_skills =
@@ -779,6 +793,7 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
     mob.skills_ = Slice(info.skills_, range.skills);
     mob.attacks_ = Slice(info.attacks_, range.attacks);
     mob.revives_ = Slice(info.ids_, range.revives);
+    mob.prev_link_mobs_ = Slice(info.ids_, range.prev_link_mobs);
     mob.damaged_by_selected_mobs_ = Slice(info.ids_, range.selected_mobs);
     mob.damaged_by_selected_skills_ = Slice(info.ids_, range.selected_skills);
     mob.ban_maps_ = Slice(info.ban_maps_, range.ban_maps);

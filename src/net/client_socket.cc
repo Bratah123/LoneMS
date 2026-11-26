@@ -153,6 +153,7 @@ constexpr std::array kQuietClientOpcodes = {
     opcode::Client::kPrivateServerPacket,
     opcode::Client::kSummonedMove,
     opcode::Client::kMobLiftingEnd,
+    opcode::Client::kMobSelfDestructCollisionGroup,
     opcode::Client::kPetMove,
     opcode::Client::kPetAction,
     opcode::Client::kDragonMove,

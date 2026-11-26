@@ -38,6 +38,7 @@
 #include "game/field/field_instance.h"
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
+#include "game/field/multi_stage/multi_stage.h"
 #include "game/field/party_quest/party_quest.h"
 #include "game/field/pool/drop_pool.h"
 #include "game/field/pool/mini_room_pool.h"
@@ -1333,9 +1334,9 @@ struct EndgameIgnoreDefense {
   if (fitting.empty()) {
     return std::nullopt;
   }
-  return EndgameIgnoreDefense{.strongest = fitting.front(),
-                              .second = fitting.size() > 1 ? fitting[1]
-                                                           : fitting.front()};
+  return EndgameIgnoreDefense{
+      .strongest = fitting.front(),
+      .second = fitting.size() > 1 ? fitting[1] : fitting.front()};
 }
 
 void SetEndgamePotential(
@@ -1346,9 +1347,12 @@ void SetEndgamePotential(
   const EndgameOption third =
       ignore_defense ? ignore_defense->second : potential.stat;
   const std::array<EndgameOption, game::item::kPotentialOptionCount> lines = {
-      potential.attack,       second,
-      third,                  potential.bonus_attack,
-      potential.bonus_attack, potential.bonus_stat};
+      potential.attack,
+      second,
+      third,
+      potential.bonus_attack,
+      potential.bonus_attack,
+      potential.bonus_stat};
   for (size_t line = 0; line < lines.size(); ++line) {
     equip.option.options[line] = std::to_underlying(lines[line]);
   }
@@ -1372,9 +1376,8 @@ void SetEndgamePotential(
 
 [[nodiscard]] bool ApplyEndgameSpellTraces(game::item::ItemSlotEquip& equip,
                                            const wz::ItemTemplate& item) {
-  if (equip.item.ruc == 0 ||
-      game::item::CheckScrollUpgradeEquip(
-          {.equip = equip, .equip_item = item})) {
+  if (equip.item.ruc == 0 || game::item::CheckScrollUpgradeEquip(
+                                 {.equip = equip, .equip_item = item})) {
     return false;
   }
   std::array<game::item::ScrollUnit, game::constants::kMaxSpellTraceUnits>
@@ -2772,6 +2775,10 @@ std::string_view PartyQuestPhaseName(const game::field::PartyQuestPhase phase) {
   return "running";
 }
 
+constexpr std::string_view kPartyQuestUsage =
+    "[start <event> [stage]|clear|fail|info|signal <name> [number]|daily "
+    "<event> [count]|points [count]]";
+
 void ReplyPartyQuest(const CommandContext& context,
                      const game::field::FieldInstance& instance,
                      const game::field::PartyQuestRun& run) {
@@ -2799,9 +2806,7 @@ void ReplyPartyQuest(const CommandContext& context,
 
 }  // namespace
 
-LONEMS_COMMAND("pq", kAdmin,
-               "[start <event> [stage]|clear|fail|info|daily <event> "
-               "[count]|points [count]]",
+LONEMS_COMMAND("pq", kAdmin, kPartyQuestUsage,
                "Starts, steps and inspects party quests.") {
   const std::span<const std::string_view> args = context.args();
   user::User& user = context.user();
@@ -2869,9 +2874,7 @@ LONEMS_COMMAND("pq", kAdmin,
   }
   if (run == nullptr) {
     context.Reply("You are not in a party quest. Usage: {}pq {}",
-                  kCommandPrefix,
-                  "[start <event> [stage]|clear|fail|info|daily <event> "
-                  "[count]|points [count]]");
+                  kCommandPrefix, kPartyQuestUsage);
     return;
   }
   if ((action == "clear" || action == "fail") && args.size() == 1) {
@@ -2889,13 +2892,82 @@ LONEMS_COMMAND("pq", kAdmin,
                       : "The run is closing or busy.");
     return;
   }
+  if (action == "signal" && (args.size() == 2 || args.size() == 3) &&
+      args[1].size() <= game::constants::kMaxPartyQuestSignalName) {
+    game::field::InstancePartyQuestRequest request;
+    request.kind = game::field::PartyQuestRequestKind::kSignal;
+    request.signal.name = std::string(args[1]);
+    request.signal.character_id = user.character_id();
+    if (args.size() == 3) {
+      const std::optional<int64_t> number = ParseNumber<int64_t>(args[2]);
+      if (!number) {
+        context.Reply("Usage: {}pq signal <name> [number]", kCommandPrefix);
+        return;
+      }
+      request.signal.args[0] = *number;
+      request.signal.arg_count = 1;
+    }
+    context.Reply(instance->QueuePartyQuestRequest(std::move(request))
+                      ? "Queued for the next tick."
+                      : "The run is closing or busy.");
+    return;
+  }
   if (action == "info" && args.size() == 1) {
     ReplyPartyQuest(context, *instance, *run);
     return;
   }
-  context.Reply("Usage: {}pq {}", kCommandPrefix,
-                "[start <event> [stage]|clear|fail|info|daily <event> "
-                "[count]|points [count]]");
+  context.Reply("Usage: {}pq {}", kCommandPrefix, kPartyQuestUsage);
+}
+
+namespace {
+
+constexpr std::string_view kMultiStageUsage =
+    "stage <n> | gauge <max> | reward <exp|item|expitem> <exp> <item>";
+
+}  // namespace
+
+LONEMS_COMMAND("multistage", kAdmin, kMultiStageUsage,
+               "Drives the fieldType 49 stage, gauge and reward banner.") {
+  const std::span<const std::string_view> args = context.args();
+  user::User& user = context.user();
+  game::field::Field* field = user.field();
+  game::field::MultiStageState* multi_stage =
+      field != nullptr ? field->multi_stage() : nullptr;
+  if (multi_stage == nullptr) {
+    context.Reply("This is no instanced fieldType 49 copy.");
+    return;
+  }
+  const std::string_view action = args.empty() ? "" : args[0];
+  if (action == "stage" && args.size() == 2) {
+    if (const std::optional<uint16_t> stage = ParseNumber<uint16_t>(args[1])) {
+      multi_stage->SetStage(*field, *stage);
+      context.Reply("Stage {}.", *stage);
+      return;
+    }
+  }
+  if (action == "gauge" && args.size() == 2) {
+    if (const std::optional<int32_t> max = ParseNumber<int32_t>(args[1])) {
+      context.Reply(
+          multi_stage->SetGauge(*field, *max, game::field::FieldClock::now())
+              ? "Gauge set."
+              : "The gauge takes 0 or 4 to the spawn cap.");
+      return;
+    }
+  }
+  if (action == "reward" && args.size() == 4) {
+    const std::optional<game::field::MultiStageRewardType> type =
+        game::field::ParseMultiStageRewardType(args[1]);
+    const std::optional<int64_t> exp = ParseNumber<int64_t>(args[2]);
+    const std::optional<int32_t> item_id = ParseNumber<int32_t>(args[3]);
+    if (type && exp && item_id) {
+      context.Reply(game::field::MultiStageState::ShowReward(
+                        *field, user, *type, *exp, *item_id)
+                        ? "Banner sent."
+                        : "Refused: EXP 0 to 2^31-1, item 0 or a known item.");
+      return;
+    }
+  }
+  context.Reply("Usage: {}multistage {}", kCommandPrefix, kMultiStageUsage);
 }
 
 LONEMS_COMMAND("closeshop", kAdmin, "<employer character id>",

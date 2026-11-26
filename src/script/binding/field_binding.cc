@@ -20,6 +20,7 @@
 #include "game/field/field_data.h"
 #include "game/field/field_instance.h"
 #include "game/field/fps_mode/fps_mode.h"
+#include "game/field/multi_stage/multi_stage.h"
 #include "game/field/object_slots.h"
 #include "game/field/pool/mob_pool.h"
 #include "game/field/pool/npc_pool.h"
@@ -779,6 +780,78 @@ LONEMS_SCRIPT_METHOD(Field, openCookTaste,
   }
   return args.Return(
       cook->OpenTaste(field, *user, target, game::field::FieldClock::now()));
+}
+
+// LP 918 to the field, and to each later entrant
+LONEMS_SCRIPT_METHOD(Field, setMultiStage, "(self, stage: number) -> boolean") {
+  const game::field::Field& field = ResolveLive(self, args);
+  const int32_t stage = args.CheckInt(1);
+  if (!std::in_range<uint16_t>(stage)) {
+    luaL_argerror(args.state(), 2, "stage must be 0 to 65535");
+  }
+  game::field::MultiStageState* multi_stage = field.multi_stage();
+  if (multi_stage == nullptr) {
+    return args.Return(false);
+  }
+  multi_stage->SetStage(field, static_cast<uint16_t>(stage));
+  return args.Return(true);
+}
+
+// LP 919 with the live mob count. 0 hides the gauge
+LONEMS_SCRIPT_METHOD(Field, setMultiStageGauge,
+                     "(self, max: number) -> boolean") {
+  const game::field::Field& field = ResolveLive(self, args);
+  const int32_t max = args.CheckInt(1);
+  game::field::MultiStageState* multi_stage = field.multi_stage();
+  const bool set =
+      multi_stage != nullptr &&
+      multi_stage->SetGauge(field, max, game::field::FieldClock::now());
+  if (!set) {
+    util::LogWarn("[Script] setMultiStageGauge {} in field {} refused", max,
+                  field.field_id());
+  }
+  return args.Return(set);
+}
+
+LONEMS_SCRIPT_METHOD(Field, multiStageGauge,
+                     "(self) -> (number, number, number)") {
+  const game::field::Field& field = ResolveLive(self, args);
+  const game::field::MultiStageState* multi_stage = field.multi_stage();
+  const game::field::MultiStageGauge gauge =
+      multi_stage != nullptr
+          ? multi_stage->Gauge(field, game::field::FieldClock::now())
+          : game::field::MultiStageGauge{};
+  static_cast<void>(args.Return(gauge.current));
+  static_cast<void>(args.Return(gauge.max));
+  return 2 + args.Return(gauge.full_seconds);
+}
+
+// The three LP 146 of the stage clear banner to one member in this field
+LONEMS_SCRIPT_METHOD(Field, showMultiStageReward,
+                     "(self, characterId: number, kind: string, exp: number, "
+                     "itemId: number) -> boolean") {
+  const game::field::Field& field = ResolveLive(self, args);
+  const int64_t character_id = args.CheckInt64(1);
+  const std::string_view kind = args.CheckString(2);
+  const int64_t exp = args.CheckInt64(3);
+  const int32_t item_id = args.CheckInt(4);
+  const std::optional<game::field::MultiStageRewardType> type =
+      game::field::ParseMultiStageRewardType(kind);
+  if (!type) {
+    luaL_argerror(args.state(), 3, "kind must be exp, item or expitem");
+  }
+  const user::User* user =
+      std::in_range<uint32_t>(character_id)
+          ? field.user_pool().Find(static_cast<uint32_t>(character_id))
+          : nullptr;
+  if (user == nullptr || field.multi_stage() == nullptr ||
+      !game::field::MultiStageState::ShowReward(field, *user, *type, exp,
+                                                item_id)) {
+    util::LogWarn("[Script] showMultiStageReward for {} in field {} refused",
+                  character_id, field.field_id());
+    return args.Return(false);
+  }
+  return args.Return(true);
 }
 
 // The fieldType 21 score board, which the first LP 882 creates

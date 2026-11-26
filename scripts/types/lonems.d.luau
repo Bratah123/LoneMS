@@ -35,6 +35,7 @@ declare class Field
     function escortState(self, mobId: number): { index: number, count: number, node: number, stopped: boolean, stopLeftMs: number, arrived: boolean, x: number, y: number }?
     function findNpc(self, templateId: number): number
     function mobCount(self, mobId: number?): number
+    function multiStageGauge(self): (number, number, number)
     function npcAction(self, objectId: number, action: string, repeatMs: number?): boolean
     function npcEnable(self, templateId: number, enabled: boolean): boolean
     function npcFlip(self, objectId: number, facing: string): boolean
@@ -48,9 +49,12 @@ declare class Field
     function removeNpc(self, objectId: number): boolean
     function setGun(self, name: string, cameraInfo: string, ammo: number, mobCount: number, delayMs: number, rect: { left: number, top: number, right: number, bottom: number }, goal: number?): number
     function setMobRespawn(self, on: boolean): ()
+    function setMultiStage(self, stage: number): boolean
+    function setMultiStageGauge(self, max: number): boolean
     function setReactorState(self, name: string, state: number): boolean
     function setRespawnTemplates(self, templateIds: { number }): boolean
     function setSpawnRect(self, left: number, top: number, right: number, bottom: number, on: boolean): boolean
+    function showMultiStageReward(self, characterId: number, kind: string, exp: number, itemId: number): boolean
     function signalEncounter(self, signal: number, value: number?): boolean
     function signalMob(self, templateId: number, signal: number, value: number?): boolean
     function spawnBlackMob(self, mobId: number, x: number, y: number): number?
@@ -89,20 +93,22 @@ declare class Instance
     function fieldEffect(self, fieldId: number, kind: string, path: string): ()
     function finish(self): ()
     function forfeitQuest(self, characterId: number, questId: number): boolean
-    function gainExp(self, characterId: number, exp: number): boolean
+    function gainExp(self, characterId: number, exp: number): (boolean, number)
     function gainExpPercent(self, characterId: number, percent: number): boolean
     function gainPartyExp(self, exp: number, fieldId: number?): ()
     function gainPartyExpPercent(self, percent: number, fieldId: number?): ()
-    function giveItem(self, characterId: number, itemId: number, count: number): boolean
+    function giveItem(self, characterId: number, itemId: number, count: number, toRewardBox: boolean?): boolean
     function isLeader(self, characterId: number): boolean
     function itemCount(self, characterId: number, itemId: number): number
     function killCount(self, characterId: number): number
+    function level(self, characterId: number): number
     function livesLeft(self, characterId: number): number
     function members(self): { number }
     function message(self, characterId: number, text: string): ()
     function mobCount(self, fieldId: number, mobId: number?): number
     function npcShow(self, fieldId: number, templateId: number, view: boolean): boolean
     function openPortal(self, fieldId: number, name: string): ()
+    function questEx(self, characterId: number, questId: number, key: string): string
     function questRecord(self, characterId: number, questId: number): string
     function questState(self, characterId: number, questId: number): number
     function removeMobs(self, fieldId: number): number
@@ -110,6 +116,7 @@ declare class Instance
     function resetStage(self): boolean
     function screenEffect(self, fieldId: number, path: string): ()
     function setObjectState(self, fieldId: number, name: string, state: number): boolean
+    function setQuestEx(self, characterId: number, questId: number, key: string, value: string): boolean
     function setQuestExFor(self, quest: number, key: string, value: string, gate: number?): number
     function setQuestRecord(self, characterId: number, questId: number, value: string): boolean
     function setReturnField(self, fieldId: number): ()

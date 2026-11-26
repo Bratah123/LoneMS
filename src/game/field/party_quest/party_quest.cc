@@ -1487,8 +1487,8 @@ void PartyQuestRun::ClearStage(FieldInstance& instance,
   }
 }
 
-void PartyQuestRun::GainExp(user::User& user, const int64_t exp,
-                            const int32_t percent) {
+int64_t PartyQuestRun::GainExp(user::User& user, const int64_t exp,
+                               const int32_t percent) {
   int64_t gained = std::max<int64_t>(exp, 0);
   if (percent > 0) {
     const int64_t next = character::GetNextLevelExp(
@@ -1500,10 +1500,10 @@ void PartyQuestRun::GainExp(user::User& user, const int64_t exp,
   if (rules_ != nullptr) {
     gained = rules_->ExpGain(user, gained);
   }
-  if (gained <= 0) {
-    return;
+  if (gained <= 0 || !user.stat().IncExp(gained, true)) {
+    return 0;
   }
-  static_cast<void>(user.stat().IncExp(gained, true));
+  return gained;
 }
 
 void PartyQuestRun::GainPartyExp(FieldInstance& instance, const int64_t exp,
@@ -1517,7 +1517,7 @@ void PartyQuestRun::GainPartyExp(FieldInstance& instance, const int64_t exp,
                       user->field()->field_id() != *field_id))) {
       continue;
     }
-    GainExp(*user, exp, percent);
+    static_cast<void>(GainExp(*user, exp, percent));
   }
 }
 
