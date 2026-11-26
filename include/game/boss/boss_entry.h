@@ -16,6 +16,7 @@
 
 #include "game/character/character_records.h"
 #include "game/character/timed_record.h"
+#include "wz/waiting_lines_boss_info.h"
 
 namespace lonems::game::character {
 class CharacterData;
@@ -23,10 +24,6 @@ class CharacterData;
 
 namespace lonems::user {
 class User;
-}
-
-namespace lonems::wz {
-struct WaitingLinesBossGradeInfo;
 }
 
 namespace lonems::game::field {
@@ -53,9 +50,16 @@ struct BossEntryGroup {
   bool count_clears = false;
   std::optional<BossClearRequirement> requires_clears;
   std::vector<uint16_t> requires_any_quest;
+  // The level_min / level_max grade of a group with no boss_party
+  std::optional<wz::WaitingLinesBossGradeInfo> own_grade;
 
   [[nodiscard]] bool CoversDifficulty(int32_t difficulty) const;
+  [[nodiscard]] bool in_boss_party() const { return !own_grade.has_value(); }
 };
+
+// The BossParty.img grade, or the group's own grade at its one difficulty
+[[nodiscard]] const wz::WaitingLinesBossGradeInfo* FindBossEntryGrade(
+    const BossEntryGroup& group, int32_t difficulty);
 
 enum class BossEntryRefusal : uint8_t {
   kNoEntriesLeft,

@@ -653,7 +653,8 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
           AdjustTimeLimit(body.delta_seconds, body.cap_seconds, now);
         } else if constexpr (std::is_same_v<T, EncounterForceUserDeaths>) {
           const size_t count = std::min(body.count, body.field_ids.size());
-          for (const int32_t field_id : std::span(body.field_ids).first(count)) {
+          for (const int32_t field_id :
+               std::span(body.field_ids).first(count)) {
             if (Field* field = FindEncounterField(field_id)) {
               static_cast<void>(field->ForceUserDeaths(body.effect, now));
             } else if (!Contains(field_id)) {
@@ -667,11 +668,9 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
             return;
           }
           if constexpr (std::is_same_v<T, EncounterSpawnMob>) {
-            if (!field->SpawnMobWithAppearOption(body.template_id, body.x,
-                                                 body.y, body.appear,
-                                                 body.max_hp,
-                                                 body.appear_option,
-                                                 body.traits, body.hp)) {
+            if (!field->SpawnMobWithAppearOption(
+                    body.template_id, body.x, body.y, body.appear, body.max_hp,
+                    body.appear_option, body.traits, body.hp)) {
               refuse(std::format("SpawnMob {}", body.template_id),
                      body.field_id);
             }
@@ -835,6 +834,13 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
               refuse(std::format("ForcedMobAction {}", body.mob_id),
                      body.field_id);
             }
+          } else if constexpr (std::is_same_v<T, EncounterMobSkillAction>) {
+            if (!field->PlayMobSkillAction(body.mob_id, body.skill,
+                                           body.level)) {
+              refuse(std::format("MobSkillAction {} skill {} level {}",
+                                 body.mob_id, body.skill, body.level),
+                     body.field_id);
+            }
           } else if constexpr (std::is_same_v<T, EncounterOpenTimerGauge>) {
             if (!field->OpenTimerGauge(body.total_ms, now)) {
               refuse(std::format("OpenTimerGauge {} ms", body.total_ms),
@@ -847,8 +853,7 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
               refuse(std::format("SetObjectState {}", body.name),
                      body.field_id);
             }
-          } else if constexpr (std::is_same_v<T,
-                                              EncounterForgetObjectStates>) {
+          } else if constexpr (std::is_same_v<T, EncounterForgetObjectStates>) {
             field->ForgetObjectStates();
           } else if constexpr (std::is_same_v<T, EncounterBreakDownTimeZone>) {
             field->BreakDownTimeZoneTimeOut(body.mob_id);
@@ -891,8 +896,8 @@ void FieldInstance::AdjustTimeLimit(const int32_t delta_seconds,
   if (!config_.show_clock || shown <= 0 || shown == shown_before) {
     return;
   }
-  const bool slow = delta_seconds > 0 ? kTimeAddedShowsSlowArrow
-                                      : !kTimeAddedShowsSlowArrow;
+  const bool slow =
+      delta_seconds > 0 ? kTimeAddedShowsSlowArrow : !kTimeAddedShowsSlowArrow;
   for (const std::unique_ptr<Field>& field : fields_) {
     field->ShowInstanceClockArrow(slow, now);
   }

@@ -81,7 +81,7 @@ local compendiumBosses: { BossRow } = {
 	{ name = "Balrog", field = 105100100, closed = true },
 	{ name = "Pianus", field = 230040410, portal = "boss00" },
 	{ name = "Papulatus", field = 220080000, closed = true },
-	{ name = "Black Bean", field = 120040000, closed = true },
+	{ name = "Black Bean", field = 120040000 },
 	{ name = "Krexel", field = 541020700, closed = true },
 	{ name = "Captain Latanica", field = 541010060, closed = true },
 }

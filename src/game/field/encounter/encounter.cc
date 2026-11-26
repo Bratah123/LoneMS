@@ -682,6 +682,14 @@ bool EncounterContext::ForcedMobAction(const int32_t field_id,
       EncounterForcedMobAction{.field_id = field_id, .mob_id = mob_id});
 }
 
+bool EncounterContext::MobSkillAction(const int32_t field_id,
+                                      const ObjectId mob_id,
+                                      const int32_t skill,
+                                      const int32_t level) {
+  return Queue(EncounterMobSkillAction{
+      .field_id = field_id, .mob_id = mob_id, .skill = skill, .level = level});
+}
+
 bool EncounterContext::CreateFallingCatchers(
     const int32_t field_id, const std::string_view effect,
     const std::span<const FallingCatcherPoint> points,
@@ -772,21 +780,20 @@ size_t EncounterContext::FindAffectedAreas(
     if (area.type != AffectedAreaType::kMob || area.skill_id != skill_id) {
       continue;
     }
-    out[found++] = EncounterAreaView{.id = area.id,
-                                     .owner_id = area.owner_id,
-                                     .skill_id = area.skill_id,
-                                     .level = area.level,
-                                     .left = area.rect.left,
-                                     .top = area.rect.top,
-                                     .right = area.rect.right,
-                                     .bottom = area.rect.bottom,
-                                     .x = area.x,
-                                     .y = area.y,
-                                     .created = area.created,
-                                     .starts = area.created +
-                                               kAffectedAreaDelayStep *
-                                                   area.start_delay,
-                                     .expires = area.expires};
+    out[found++] = EncounterAreaView{
+        .id = area.id,
+        .owner_id = area.owner_id,
+        .skill_id = area.skill_id,
+        .level = area.level,
+        .left = area.rect.left,
+        .top = area.rect.top,
+        .right = area.rect.right,
+        .bottom = area.rect.bottom,
+        .x = area.x,
+        .y = area.y,
+        .created = area.created,
+        .starts = area.created + kAffectedAreaDelayStep * area.start_delay,
+        .expires = area.expires};
   }
   return found;
 }

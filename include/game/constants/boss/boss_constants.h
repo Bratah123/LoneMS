@@ -127,6 +127,12 @@ inline constexpr size_t kDamageLedgerEntries = 256;
 inline constexpr size_t kMaxDeathReturns = 16;
 inline constexpr size_t kMaxEncounterReactorViews = 64;
 
+// Black Bean's wait before commanding its late skill again with no controller
+inline constexpr std::chrono::milliseconds kBlackBeanCommandRetry{1000};
+inline constexpr int32_t kBlackBean = 9420620;
+// MobSkill 218 has no KMST name. Only Black Bean's attacks carry it
+inline constexpr int32_t kBlackBeanAttackDisease = 218;
+
 }  // namespace lonems::game::constants
 
 #endif  // LONEMS_GAME_CONSTANTS_BOSS_BOSS_CONSTANTS_H_

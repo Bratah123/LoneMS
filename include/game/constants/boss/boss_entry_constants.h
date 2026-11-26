@@ -15,6 +15,9 @@ inline constexpr size_t kMaxBossEntryGroupKeyLength = 32;
 inline constexpr size_t kMaxBossEntryGroups = 64;
 inline constexpr int32_t kMaxBossEntryLimit = 100;
 inline constexpr size_t kMaxBossEntryRequiredQuests = 8;
+// A group with no boss_party is not in BossParty.img and has one difficulty
+inline constexpr int32_t kNoBossPartyIndex = -1;
+inline constexpr int32_t kOwnBossGradeDifficulty = 1;
 inline constexpr std::string_view kBossEntryDataFile =
     "timed_entries/boss_entry.toml";
 

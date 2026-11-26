@@ -1,0 +1,15 @@
+# Mob drops: Gold Beach. ElliniaMS (2015-05-26): Black Bean "drops Lovely Flame
+# accessories and Black Bean accessories". No source gives a chance, so the
+# server chose these. Mobs without a meso entry use the meso rule
+
+[[mob]]
+id = 9420620  # Black Bean, level 80 (Water Park 555001400, through Agent Buttons 9270115)
+entries = [
+  { item = 1132285, min = 1, max = 1, prob = 100000 },  # Lovely Flame Belt
+  { item = 1152184, min = 1, max = 1, prob = 100000 },  # Lovely Flame Shoulder
+  { item = 1182157, min = 1, max = 1, prob = 100000 },  # Lovely Flame Badge
+  { item = 1113133, min = 1, max = 1, prob = 50000 },  # Black Bean Ring
+  { item = 1132261, min = 1, max = 1, prob = 50000 },  # Black Bean Belt
+  { item = 1152162, min = 1, max = 1, prob = 50000 },  # Black Bean Shoulders
+  { item = 1022232, min = 1, max = 1, prob = 10000 },  # Black Bean Mark
+]

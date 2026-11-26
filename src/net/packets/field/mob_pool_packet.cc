@@ -457,4 +457,14 @@ OutPacket MobForcedAction(const uint32_t object_id) {
   return packet;
 }
 
+// CMob::OnForcedSkillAction 0xAE2040
+OutPacket MobForcedSkillAction(const uint32_t object_id, const int32_t skill,
+                               const int32_t level) {
+  OutPacket packet(opcode::Server::kMobForcedSkillAction);
+  packet.Encode4(object_id);
+  packet.Encode4(static_cast<uint32_t>(skill));
+  packet.Encode4(static_cast<uint32_t>(level));
+  return packet;
+}
+
 }  // namespace lonems::net::packets::mob_pool

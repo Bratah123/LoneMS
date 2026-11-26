@@ -39,9 +39,10 @@ using character::TimedRecordPeriod;
 
 constexpr size_t kMaxBossEntryNameLength = 64;
 constexpr std::string_view kBossEntryRootTable = "boss";
-constexpr std::array<std::string_view, 8> kBossEntryGroupFields = {
+constexpr std::array<std::string_view, 10> kBossEntryGroupFields = {
     "name",         "boss_party",   "limit",           "period",
-    "difficulties", "count_clears", "requires_clears", "requires_any_quest"};
+    "difficulties", "count_clears", "requires_clears", "requires_any_quest",
+    "level_min",    "level_max"};
 constexpr std::array<std::string_view, 2> kBossClearRequirementFields = {
     "group", "count"};
 
@@ -156,7 +157,7 @@ bool CheckBossEntryFields(BossEntryLoader& loader, const toml::table& table,
       loader.Error(node.source(), BossEntryFieldName(key, field.str()),
                    "unknown key (valid: name, boss_party, limit, period, "
                    "difficulties, count_clears, requires_clears, "
-                   "requires_any_quest)");
+                   "requires_any_quest, level_min, level_max)");
       known = false;
     }
   }
@@ -336,6 +337,39 @@ bool ReadBossEntryRequiredQuests(BossEntryLoader& loader,
   return valid;
 }
 
+bool ReadOwnBossGrade(BossEntryLoader& loader, const toml::table& table,
+                      const std::string_view key, BossEntryGroup& group) {
+  if (const toml::node* difficulties = table.get("difficulties")) {
+    loader.Error(difficulties->source(),
+                 BossEntryFieldName(key, "difficulties"),
+                 "a group with no boss_party has one difficulty");
+    return false;
+  }
+  const std::optional<int64_t> level_min = ReadBossEntryInt(
+      loader, table, key, "level_min", 1, wz::kWaitingLinesDefaultLevelMax);
+  if (!level_min) {
+    return false;
+  }
+  int64_t level_max = wz::kWaitingLinesDefaultLevelMax;
+  if (table.get("level_max") != nullptr) {
+    const std::optional<int64_t> read =
+        ReadBossEntryInt(loader, table, key, "level_max", *level_min,
+                         wz::kWaitingLinesDefaultLevelMax);
+    if (!read) {
+      return false;
+    }
+    level_max = *read;
+  }
+  group.boss_index = constants::kNoBossPartyIndex;
+  group.difficulties = {constants::kOwnBossGradeDifficulty};
+  wz::WaitingLinesBossGradeInfo& grade = group.own_grade.emplace();
+  grade.boss_index = constants::kNoBossPartyIndex;
+  grade.difficulty = constants::kOwnBossGradeDifficulty;
+  grade.level_min = static_cast<int32_t>(*level_min);
+  grade.level_max = static_cast<int32_t>(level_max);
+  return true;
+}
+
 std::optional<BossEntryGroup> ParseBossEntryGroup(BossEntryLoader& loader,
                                                   const std::string_view key,
                                                   const toml::node& node) {
@@ -394,6 +428,18 @@ std::optional<BossEntryGroup> ParseBossEntryGroup(BossEntryLoader& loader,
   }
   group.period = period.value_or(TimedRecordPeriod::kDay);
   valid = valid && period.has_value();
+  if (table->get("boss_party") == nullptr) {
+    return ReadOwnBossGrade(loader, *table, key, group) && valid
+               ? std::optional(std::move(group))
+               : std::nullopt;
+  }
+  for (const std::string_view own : {"level_min", "level_max"}) {
+    if (const toml::node* level = table->get(own)) {
+      loader.Error(level->source(), BossEntryFieldName(key, own),
+                   "only a group with no boss_party sets its own levels");
+      valid = false;
+    }
+  }
   const std::optional<int64_t> boss_index =
       ReadBossEntryInt(loader, *table, key, "boss_party", 0,
                        std::numeric_limits<int32_t>::max());
@@ -419,6 +465,9 @@ std::optional<BossEntryGroup> ParseBossEntryGroup(BossEntryLoader& loader,
 }
 
 std::vector<int32_t> ClaimedDifficulties(const BossEntryGroup& group) {
+  if (!group.in_boss_party()) {
+    return {};
+  }
   if (!group.difficulties.empty()) {
     return group.difficulties;
   }
@@ -550,6 +599,16 @@ bool BossEntryGroup::CoversDifficulty(const int32_t difficulty) const {
          std::ranges::contains(difficulties, difficulty);
 }
 
+const wz::WaitingLinesBossGradeInfo* FindBossEntryGrade(
+    const BossEntryGroup& group, const int32_t difficulty) {
+  if (group.own_grade) {
+    return group.own_grade->difficulty == difficulty ? &*group.own_grade
+                                                     : nullptr;
+  }
+  return wz::WaitingLinesBossInfo::Get().GetBossCon(group.boss_index,
+                                                    difficulty);
+}
+
 BossEntryLoadResult BossEntryInfo::Load(const std::filesystem::path& path) {
   BossEntryLoader loader(path.generic_string());
   std::vector<BossEntryGroup> groups = LoadBossEntryGroups(loader, path);
@@ -572,7 +631,7 @@ const BossEntryGroup* BossEntryInfo::FindByGrade(
     const int32_t boss_index, const int32_t difficulty) const {
   const auto found =
       std::ranges::find_if(groups_, [&](const BossEntryGroup& group) {
-        return group.boss_index == boss_index &&
+        return group.in_boss_party() && group.boss_index == boss_index &&
                group.CoversDifficulty(difficulty);
       });
   return found == groups_.end() ? nullptr : &*found;

@@ -1,0 +1,8 @@
+# Gold Beach Resort: Agent Buttons, the Black Bean fight. Map.wz places him with
+# limitedname BlackBean (the June 2015 event), which the pool skips
+[[npc]]
+id = 9270115
+x = -193
+y = 110
+rx0 = -193
+rx1 = -143

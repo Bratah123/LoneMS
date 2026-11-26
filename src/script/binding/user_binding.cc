@@ -782,10 +782,10 @@ const wz::WaitingLinesBossGradeInfo& CheckBossGrade(const ScriptArgs& args,
       CheckBossEntryGroup(args, group_index);
   const int32_t difficulty = args.CheckInt(group_index + 1);
   const wz::WaitingLinesBossGradeInfo* grade =
-      wz::WaitingLinesBossInfo::Get().GetBossCon(group.boss_index, difficulty);
+      game::boss::FindBossEntryGrade(group, difficulty);
   if (grade == nullptr) {
-    luaL_error(args.state(), "boss %d has no difficulty %d in BossParty.img",
-               group.boss_index, difficulty);
+    luaL_error(args.state(), "boss group %s has no difficulty %d",
+               group.key.c_str(), difficulty);
   }
   return *grade;
 }

@@ -5002,6 +5002,21 @@ bool Field::PlayMobForcedAction(const ObjectId mob_id) const {
   return true;
 }
 
+bool Field::PlayMobSkillAction(const ObjectId mob_id, const int32_t skill,
+                               const int32_t level) const {
+  const mob::Mob* mob = pools_->mob_pool.Find(mob_id);
+  if (mob == nullptr || mob->dead() ||
+      std::ranges::none_of(
+          mob->mob_template().skills(), [&](const wz::MobSkillInfo& entry) {
+            return entry.skill == skill && entry.level == level;
+          })) {
+    return false;
+  }
+  user_pool_.Broadcast(
+      net::packets::mob_pool::MobForcedSkillAction(mob_id, skill, level));
+  return true;
+}
+
 void Field::SendSmartMobNotice(const std::string_view text) const {
   user_pool_.Broadcast(net::packets::field::SmartMobNotice(
       constants::kSmartMobNoticeDefaultType, constants::kSmartMobNoticeShowNow,

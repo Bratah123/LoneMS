@@ -670,6 +670,8 @@ class Field {
   bool ForceMobAttack(ObjectId mob_id, int32_t attack_index,
                       FieldClock::time_point now);
   bool PlayMobForcedAction(ObjectId mob_id) const;
+  // Plays one of the mob's Mob.wz skill animations, with no effect
+  bool PlayMobSkillAction(ObjectId mob_id, int32_t skill, int32_t level) const;
   void SendSmartMobNotice(std::string_view text) const;
   void OnMobAreaAttackDisease(const user::User& user,
                               const MobAreaAttackReport& report,

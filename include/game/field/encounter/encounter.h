@@ -352,6 +352,13 @@ struct EncounterForcedMobAction {
   ObjectId mob_id = 0;
 };
 
+struct EncounterMobSkillAction {
+  int32_t field_id = 0;
+  ObjectId mob_id = 0;
+  int32_t skill = 0;
+  int32_t level = 0;
+};
+
 struct EncounterCreateFallingCatchers {
   int32_t field_id = 0;
   std::string_view effect;
@@ -497,7 +504,7 @@ using EncounterActionBody = std::variant<
     EncounterApplyUserDisease, EncounterSetMobController, EncounterNpcEnable,
     EncounterDropItem, EncounterCancelUserDisease, EncounterSetReactorState,
     EncounterSetQuestRecord, EncounterBlowWeather, EncounterSmartMobNotice,
-    EncounterForceMobAttack, EncounterForcedMobAction,
+    EncounterForceMobAttack, EncounterForcedMobAction, EncounterMobSkillAction,
     EncounterCreateFallingCatchers, EncounterSetMobAttackBlock,
     EncounterOpenTimerGauge, EncounterCloseTimerGauge, EncounterAdjustTimeLimit,
     EncounterForceUserDeaths, EncounterSetObjectState,
@@ -635,6 +642,8 @@ class EncounterContext {
   bool MobNotice(int32_t field_id, std::string_view text);
   bool ForceMobAttack(int32_t field_id, ObjectId mob_id, int32_t attack_index);
   bool ForcedMobAction(int32_t field_id, ObjectId mob_id);
+  bool MobSkillAction(int32_t field_id, ObjectId mob_id, int32_t skill,
+                      int32_t level);
   bool CreateFallingCatchers(int32_t field_id, std::string_view effect,
                              std::span<const FallingCatcherPoint> points,
                              FallingCatcherHit hit);
@@ -647,8 +656,9 @@ class EncounterContext {
   bool SetObjectState(int32_t field_id, std::string_view name, int32_t state);
   bool ForgetObjectStates(int32_t field_id);
   bool BreakDownTimeZoneTimeOut(int32_t field_id, ObjectId mob_id);
-  [[nodiscard]] size_t FindAffectedAreas(int32_t field_id, int32_t skill_id,
-                                         std::span<EncounterAreaView> out) const;
+  [[nodiscard]] size_t FindAffectedAreas(
+      int32_t field_id, int32_t skill_id,
+      std::span<EncounterAreaView> out) const;
   [[nodiscard]] std::optional<int64_t> GetUserMaxHp(
       int32_t field_id, uint32_t character_id) const;
   [[nodiscard]] bool IsPartyLeaderIn(int32_t field_id,

@@ -4,6 +4,7 @@
 # difficulties = [<num>] | which difficulties share this limit (0 easy, 1 normal, 2 hard, 3 chaos), leave out for all
 # requires_clears = { group = "<key>", count = <num> } | must clear that group count times first (it needs count_clears = true)
 # requires_any_quest = [<quest id>] | every member must have started or completed one of these quests (1 to 8 ids)
+# level_min = <num>, level_max = <num> | for a boss not in BossParty.img: leave out boss_party and difficulties, the group is difficulty 1 (normal)
 
 [boss.zakum]
 name = "Zakum"
@@ -138,3 +139,10 @@ difficulties = [2]
 limit = 1
 period = "day"
 requires_any_quest = [57476, 57478, 57480]
+
+# The 2015 GMS / 2014 MapleSEA event rules: level 70 and up, 5 entries a day
+[boss.black_bean]
+name = "Black Bean"
+level_min = 70
+limit = 5
+period = "day"
