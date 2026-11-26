@@ -6,6 +6,9 @@ public_address = "8.31.99.141"
 worlds = ["Scania"]
 channels_per_world = 3
 
+# Mobs aggro the first player in the map until another player has more kills
+mob_aggro = false
+
 # Channel numbers start at 1 and use the same selection in every world
 [buffed_channels]
 enabled = false

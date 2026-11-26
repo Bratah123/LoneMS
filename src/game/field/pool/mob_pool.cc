@@ -72,11 +72,18 @@ void SendMobAttackBlockTo(const mob::Mob& mob, const user::User& user) {
   }
 }
 
-void SetController(mob::Mob& mob, const user::User* controller) {
+mob::MobControllerLevel FieldControlLevel(const UserPool& users) {
+  return users.mob_aggro_owner() != nullptr
+             ? mob::MobControllerLevel::kControlAggro
+             : mob::MobControllerLevel::kControl;
+}
+
+void SetController(mob::Mob& mob, const user::User* controller,
+                   const mob::MobControllerLevel level) {
   mob.SetController(controller == nullptr ? 0 : controller->character_id());
   if (controller != nullptr) {
-    controller->socket().SendPacket(net::packets::mob_pool::MobChangeController(
-        mob, mob::MobControllerLevel::kControl));
+    controller->socket().SendPacket(
+        net::packets::mob_pool::MobChangeController(mob, level));
     SendMobAttackBlockTo(mob, *controller);
   }
 }
@@ -625,13 +632,15 @@ ObjectId MobPool::Insert(mob::Mob mob, const mob::MobAppearType appear,
   }
   users.Broadcast(net::packets::mob_pool::MobEnterField(inserted, appear));
   if (!users.empty()) {
-    const user::User* controller = users.users().front();
+    const user::User* controller = users.mob_aggro_owner() != nullptr
+                                       ? users.mob_aggro_owner()
+                                       : users.users().front();
     if (SendsMobAttackBlock(inserted)) {
       users.Broadcast(net::packets::mob_pool::MobAttackBlock(
                           inserted.object_id(), inserted.blocked_attacks()),
                       controller);
     }
-    SetController(inserted, controller);
+    SetController(inserted, controller, FieldControlLevel(users));
   }
   return id;
 }
@@ -723,12 +732,15 @@ ObjectId MobPool::SpawnSeperateSoul(const ObjectId body_id,
       .body = body_id, .dummy = id, .owner = split.owner, .end = split.end}));
   users.Broadcast(net::packets::mob_pool::MobEnterField(
       inserted, mob::MobAppearType::kNormal));
-  const user::User* controller = users.Find(body_controller);
+  const user::User* controller = users.mob_aggro_owner();
+  if (controller == nullptr) {
+    controller = users.Find(body_controller);
+  }
   if (controller == nullptr && !users.empty()) {
     controller = users.users().front();
   }
   if (controller != nullptr) {
-    SetController(inserted, controller);
+    SetController(inserted, controller, FieldControlLevel(users));
   }
   return id;
 }
@@ -777,10 +789,12 @@ void MobPool::SendEnterField(const user::User& user) const {
   }
 }
 
-void MobPool::OnUserEnter(const user::User& user) {
+void MobPool::OnUserEnter(const user::User& user, const UserPool& users) {
+  const user::User* controller =
+      users.mob_aggro_owner() != nullptr ? users.mob_aggro_owner() : &user;
   for (mob::Mob& mob : mobs_.objects()) {
     if (mob.controller() == 0) {
-      SetController(mob, &user);
+      SetController(mob, controller, FieldControlLevel(users));
       NoteControllerChange(mob, 0);
     }
   }
@@ -788,14 +802,29 @@ void MobPool::OnUserEnter(const user::User& user) {
 
 void MobPool::OnUserLeave(const user::User& user, const UserPool& users) {
   users.FlushBroadcasts();
-  const user::User* next = users.FirstOther(user);
+  const user::User* next = users.mob_aggro_owner() != nullptr
+                               ? users.mob_aggro_owner()
+                               : users.FirstOther(user);
   for (mob::Mob& mob : mobs_.objects()) {
     mob.ForgetClientMp(user.character_id());
     if (mob.controller() == user.character_id()) {
-      SetController(mob, next);
+      SetController(mob, next, FieldControlLevel(users));
       NoteControllerChange(mob, user.character_id());
     }
     mob.ForgetParkedAttackChain(user.character_id());
+  }
+}
+
+void MobPool::OnMobAggroOwnerChanged(const UserPool& users,
+                                     const FieldClock::time_point now) {
+  const user::User* owner = users.mob_aggro_owner();
+  if (owner == nullptr) {
+    return;
+  }
+  for (mob::Mob& mob : mobs_.objects()) {
+    if (!mob.dead() && mob.controller() != owner->character_id()) {
+      TransferControl(mob, *owner, users, now);
+    }
   }
 }
 
@@ -817,6 +846,10 @@ MobApplyControlResult MobPool::ApplyControl(const ObjectId object_id,
   if (old_controller == requester.character_id()) {
     return MobApplyControlResult::kAlreadyController;
   }
+  if (users.mob_aggro_owner() != nullptr &&
+      users.mob_aggro_owner() != &requester) {
+    return MobApplyControlResult::kNotCloser;
+  }
   if (now - mob->control_applied_at() < kMobApplyControlInterval) {
     return MobApplyControlResult::kTooSoon;
   }
@@ -829,19 +862,23 @@ MobApplyControlResult MobPool::ApplyControl(const ObjectId object_id,
                                 ServerControlPriority(*mob, requester)) {
     return MobApplyControlResult::kNotCloser;
   }
+  TransferControl(*mob, requester, users, now);
+  return MobApplyControlResult::kChanged;
+}
+
+void MobPool::TransferControl(mob::Mob& mob, const user::User& controller,
+                              const UserPool& users,
+                              const FieldClock::time_point now) {
+  const uint32_t old_controller = mob.controller();
   // CMob::OnMove 0xAE8840 interrupts a controlled mob, so relays go first
   users.FlushBroadcasts();
-  if (current != nullptr) {
+  if (const user::User* current = users.Find(old_controller)) {
     current->socket().SendPacket(net::packets::mob_pool::MobChangeController(
-        *mob, mob::MobControllerLevel::kNone));
+        mob, mob::MobControllerLevel::kNone));
   }
-  mob->SetController(requester.character_id());
-  mob->set_control_applied_at(now);
-  requester.socket().SendPacket(net::packets::mob_pool::MobChangeController(
-      *mob, mob::MobControllerLevel::kControlAggro));
-  SendMobAttackBlockTo(*mob, requester);
-  NoteControllerChange(*mob, old_controller);
-  return MobApplyControlResult::kChanged;
+  SetController(mob, &controller, mob::MobControllerLevel::kControlAggro);
+  mob.set_control_applied_at(now);
+  NoteControllerChange(mob, old_controller);
 }
 
 bool MobPool::ForceController(const ObjectId object_id,
@@ -853,20 +890,12 @@ bool MobPool::ForceController(const ObjectId object_id,
   if (mob == nullptr || mob->dead() || mob::IsSeperateSoulDummy(*mob)) {
     return false;
   }
-  const uint32_t old_controller = mob->controller();
-  if (old_controller != controller.character_id()) {
-    users.FlushBroadcasts();
-    if (const user::User* current =
-            old_controller == 0 ? nullptr : users.Find(old_controller)) {
-      current->socket().SendPacket(net::packets::mob_pool::MobChangeController(
-          *mob, mob::MobControllerLevel::kNone));
-    }
-    mob->SetController(controller.character_id());
-    mob->set_control_applied_at(now);
-    controller.socket().SendPacket(net::packets::mob_pool::MobChangeController(
-        *mob, mob::MobControllerLevel::kControlAggro));
-    SendMobAttackBlockTo(*mob, controller);
-    NoteControllerChange(*mob, old_controller);
+  if (users.mob_aggro_owner() != nullptr &&
+      users.mob_aggro_owner() != &controller) {
+    return false;
+  }
+  if (mob->controller() != controller.character_id()) {
+    TransferControl(*mob, controller, users, now);
   }
   mob->PinController(pin_until);
   return true;

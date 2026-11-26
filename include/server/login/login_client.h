@@ -65,6 +65,7 @@ enum class LoginRequest : uint8_t {
   kDeleteCharacter,
   kReservedDeleteCharacterConfirm,
   kReservedDeleteCharacterCancel,
+  kAlbaRequest,
 };
 
 struct CheckPasswordInfo {

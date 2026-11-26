@@ -713,6 +713,37 @@ Result<bool> IsCharacterOwnedBy(Connection& connection,
           [](const std::optional<uint32_t> id) { return id.has_value(); });
 }
 
+Result<std::optional<AlbaRow>> LoadAlbaRow(Connection& connection,
+                                           const uint32_t character_id) {
+  return QueryOne<AlbaRow>(connection, StatementId::kSelectAlbaRow,
+                           character_id);
+}
+
+Result<std::optional<AlbaRow>> LoadAlbaRowForUpdate(
+    Connection& connection, const uint32_t character_id) {
+  return QueryOne<AlbaRow>(connection, StatementId::kSelectAlbaRowForUpdate,
+                           character_id);
+}
+
+Result<uint32_t> CountWorkingAlba(Connection& connection,
+                                  const CharacterOwner owner,
+                                  const uint32_t excluding_character_id) {
+  return QueryScalar<int64_t>(connection, StatementId::kCountWorkingAlba,
+                              owner.account_id, owner.world_id,
+                              excluding_character_id)
+      .transform([](const std::optional<int64_t> count) {
+        return static_cast<uint32_t>(count.value_or(0));
+      });
+}
+
+Status UpdateAlba(Connection& connection, const uint32_t character_id,
+                  const uint8_t activity_id, const int64_t start_time,
+                  const int32_t duration, const bool special_reward) {
+  const uint8_t special = special_reward ? 1 : 0;
+  return connection.statement(StatementId::kUpdateAlba)
+      .Execute(activity_id, start_time, duration, special, character_id);
+}
+
 Result<std::vector<CharacterCardSlot>> LoadCharacterCardDeck(
     Connection& connection, const uint32_t account_id, const uint8_t world_id) {
   return QueryRows<CharacterCardSlot>(

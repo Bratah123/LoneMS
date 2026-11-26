@@ -334,6 +334,7 @@ declare class User
     y: number
     function activateMonsterBookSet(self, setId: number): boolean
     function addDonorSlot(self, position: number, sn: string, cost: number): boolean
+    function albaState(self): { phase: "idle" | "working" | "completed", activity: number, hours: number, special: boolean, items: { { id: number, count: number } } }
     function android(self): { item: number, template: number, gender: number, skin: number, hair: number, face: number, name: string, skins: {number}, hairs: {number}, faces: {number} }?
     function applyItemEffect(self, itemId: number, meso: number): boolean
     function bindDonorSkill(self, key: string, funcKey: number): boolean
@@ -372,6 +373,7 @@ declare class User
     function checkAllianceCreate(self): string
     function checkGuildCapacity(self): string
     function checkPartyQuest(self, event: string): (string, string?)
+    function claimAlbaReward(self): "claimed" | "none" | "full"
     function claimShiningStarReward(self, petItemId: number): number
     function claimStarPlanetEventPrize(self, kind: number): number
     function claimStarPlanetGradeReward(self): number

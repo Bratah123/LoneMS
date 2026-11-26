@@ -369,6 +369,21 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
      {.id = StatementId::kSelectOwnedCharacterId,
       .sql = "SELECT id FROM characters WHERE id = ? AND account_id = ? AND "
              "world_id = ?"},
+     {.id = StatementId::kSelectAlbaRow,
+      .sql = "SELECT account_id, world_id, level, reserved_delete_at, "
+             "alba_activity_id, alba_start_time, alba_duration, "
+             "alba_special_reward FROM characters WHERE id = ?"},
+     {.id = StatementId::kSelectAlbaRowForUpdate,
+      .sql = "SELECT account_id, world_id, level, reserved_delete_at, "
+             "alba_activity_id, alba_start_time, alba_duration, "
+             "alba_special_reward FROM characters WHERE id = ? FOR UPDATE"},
+     {.id = StatementId::kCountWorkingAlba,
+      .sql = "SELECT COUNT(*) FROM characters WHERE account_id = ? AND "
+             "world_id = ? AND id <> ? AND alba_activity_id BETWEEN 1 AND 5 "
+             "AND alba_duration <= 0"},
+     {.id = StatementId::kUpdateAlba,
+      .sql = "UPDATE characters SET alba_activity_id = ?, alba_start_time = ?, "
+             "alba_duration = ?, alba_special_reward = ? WHERE id = ?"},
      {.id = StatementId::kSelectCharacterDataEx,
       .sql =
           "SELECT friend_max, parent_character, "

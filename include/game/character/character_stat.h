@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <string>
 
+#include "game/alba/alba.h"
 #include "game/constants/skill/skill_constants.h"
 #include "net/packet.h"
 
@@ -169,10 +170,7 @@ struct CharacterStat {
   uint8_t pvp_mode_level = constants::kPvpModeLevel;
   uint8_t pvp_mode_type = 0;
   int32_t event_point = 0;
-  uint8_t alba_activity_id = 0;
-  int64_t alba_start_time = 0;
-  int32_t alba_duration = 0;
-  bool alba_special_reward = false;
+  alba::AlbaState alba;
   int64_t account_last_logout = 0;
 
   // The card is the account deck, CharacterData::MakeCharacterCard

@@ -19,7 +19,9 @@
 #include "command/command.h"
 #include "db/account_repository.h"
 #include "db/cash_shop_repository.h"
+#include "db/character_repository.h"
 #include "db/connection.h"
+#include "game/alba/alba.h"
 #include "game/cash_shop/cash_shop.h"
 #include "game/cash_shop/cash_shop_loader.h"
 #include "game/character/character_data.h"
@@ -27,6 +29,7 @@
 #include "game/character/cosmetic/cosmetic.h"
 #include "game/character/level.h"
 #include "game/character/new_character.h"
+#include "game/constants/character/alba_constants.h"
 #include "game/constants/instance/party_quest_constants.h"
 #include "game/constants/item/enchant_constants.h"
 #include "game/constants/mob/elite_mob_constants.h"
@@ -68,6 +71,7 @@
 #include "game/skill/skill_id.h"
 #include "net/packets/user/user_packet.h"
 #include "script/script_engine.h"
+#include "server/alba_reward_library.h"
 #include "server/cash_shop/cash_shop_library.h"
 #include "server/channel/channel_server.h"
 #include "server/channel/mini_room.h"
@@ -279,6 +283,20 @@ void ReloadRewardsCommand(const CommandContext& context) {
                 [](const game::reward::RewardLoadResult& result) {
                   return std::format("Reloaded rewards of {} mobs.",
                                      result.info->mobs().size());
+                });
+}
+
+void ReloadAlbaCommand(const CommandContext& context) {
+  ReloadLibrary(context, context.server().alba_reward_library(),
+                {.log_tag = "[Alba]",
+                 .library = "alba",
+                 .source = "alba rewards",
+                 .failed = "Alba rewards",
+                 .log_warnings = true},
+                [](const game::alba::AlbaRewardLoadResult& result) {
+                  return std::format(
+                      "Reloaded alba rewards ({} special equips).",
+                      result.info->special_equip_count());
                 });
 }
 
@@ -2168,8 +2186,8 @@ LONEMS_COMMAND("points", kTester, "<vote|donation> <amount> [name]",
 }
 
 LONEMS_COMMAND("reload", kTester,
-               "shops | rewards | fields | cashshop | gachapon | starplanet | "
-               "scripts",
+               "shops | rewards | alba | fields | cashshop | gachapon | "
+               "starplanet | scripts",
                "Reloads data files without a restart.") {
   if (context.args().size() == 1 && context.args()[0] == "gachapon") {
     ReloadGachaponCommand(context);
@@ -2187,6 +2205,10 @@ LONEMS_COMMAND("reload", kTester,
     ReloadRewardsCommand(context);
     return;
   }
+  if (context.args().size() == 1 && context.args()[0] == "alba") {
+    ReloadAlbaCommand(context);
+    return;
+  }
   if (context.args().size() == 1 && context.args()[0] == "cashshop") {
     ReloadCashShopCommand(context);
     return;
@@ -2197,8 +2219,8 @@ LONEMS_COMMAND("reload", kTester,
   }
   if (context.args().size() != 1 || context.args()[0] != "shops") {
     context.Reply(
-        "Usage: {}reload shops | rewards | fields | cashshop | gachapon | "
-        "starplanet | scripts",
+        "Usage: {}reload shops | rewards | alba | fields | cashshop | "
+        "gachapon | starplanet | scripts",
         kCommandPrefix);
     return;
   }
@@ -3747,6 +3769,179 @@ LONEMS_COMMAND("starevent", kAdmin, "<bingo|rps|ticket|photo|stop>",
     return;
   }
   context.Reply("World event {} starts.", name);
+}
+
+namespace {
+
+constexpr std::string_view kAlbaCommandUsage =
+    "backdate <name> <hours> | set <1-5> <1-6> [special] | clear";
+constexpr int32_t kMaxAlbaBackdateHours = 168;
+
+enum class AlbaBackdateOutcome : uint8_t {
+  kUpdated,
+  kNoCharacter,
+  kNotWorking,
+};
+
+[[nodiscard]] std::optional<bool> ParseAlbaSpecialFlag(
+    const std::string_view text) {
+  if (text == "1" || util::EqualsIgnoreCase(text, "true") ||
+      util::EqualsIgnoreCase(text, "special")) {
+    return true;
+  }
+  if (text == "0" || util::EqualsIgnoreCase(text, "false")) {
+    return false;
+  }
+  return std::nullopt;
+}
+
+[[nodiscard]] db::Result<AlbaBackdateOutcome> BackdateAlbaRow(
+    db::Connection& connection, const uint32_t character_id,
+    const int64_t new_start) {
+  return connection.Transaction([&] -> db::Result<AlbaBackdateOutcome> {
+    const auto row = db::LoadAlbaRowForUpdate(connection, character_id);
+    if (!row) {
+      return std::unexpected(row.error());
+    }
+    if (!*row) {
+      return AlbaBackdateOutcome::kNoCharacter;
+    }
+    const game::alba::AlbaState state{
+        .activity_id = (*row)->alba_activity_id,
+        .start_time = (*row)->alba_start_time,
+        .duration = (*row)->alba_duration,
+        .special_reward = (*row)->alba_special_reward != 0};
+    if (game::alba::GetAlbaPhase(state) != game::alba::AlbaPhase::kWorking) {
+      return AlbaBackdateOutcome::kNotWorking;
+    }
+    if (const db::Status updated =
+            db::UpdateAlba(connection, character_id, state.activity_id,
+                           new_start, state.duration, state.special_reward);
+        !updated) {
+      return std::unexpected(updated.error());
+    }
+    return AlbaBackdateOutcome::kUpdated;
+  });
+}
+
+void RunAlbaBackdate(const CommandContext& context, std::string name,
+                     const int32_t hours) {
+  server::ChannelServer& server = context.server();
+  const uint32_t requester_id = context.user().character_id();
+  const int64_t now = util::NowUnixMillis();
+  const int64_t shift = int64_t{hours} * game::constants::kAlbaHourMillis;
+  const int64_t new_start = now > shift ? now - shift : 0;
+  auto find_work = [name](db::Connection& connection) {
+    return db::FindCharacterAccountByName(connection, name);
+  };
+  server.database().Run(
+      context.user().account_id(), server.game_context().get_executor(),
+      std::move(find_work),
+      [&server, weak = context.user().weak_from_this(), name = std::move(name),
+       requester_id, hours, new_start](
+          const db::Result<std::optional<db::CharacterAccount>>& found) {
+        if (!found) {
+          SendModerationReply(
+              weak, std::format("Failed: {}.", found.error().message));
+          return;
+        }
+        if (!*found) {
+          SendModerationReply(weak,
+                              std::format("No character named {}.", name));
+          return;
+        }
+        const uint32_t character_id = (*found)->character_id;
+        const uint32_t account_id = (*found)->account_id;
+        if (server.sessions().Find(account_id) !=
+            server::AccountLocation::kLogin) {
+          SendModerationReply(
+              weak, std::format("{} is not at the login screen.", name));
+          return;
+        }
+        auto update_work = [character_id,
+                            new_start](db::Connection& connection) {
+          return BackdateAlbaRow(connection, character_id, new_start);
+        };
+        server.database().Run(
+            character_id, server.game_context().get_executor(),
+            std::move(update_work),
+            [weak, name, requester_id, character_id,
+             hours](const db::Result<AlbaBackdateOutcome>& result) {
+              if (!result) {
+                util::LogError("[Alba] Backdate of {} ({}) by {} failed: {}",
+                               name, character_id, requester_id,
+                               result.error().message);
+                SendModerationReply(
+                    weak, std::format("Failed: {}.", result.error().message));
+                return;
+              }
+              switch (*result) {
+                case AlbaBackdateOutcome::kNoCharacter:
+                  SendModerationReply(
+                      weak, std::format("No character named {}.", name));
+                  return;
+                case AlbaBackdateOutcome::kNotWorking:
+                  SendModerationReply(
+                      weak,
+                      std::format("{} is not working a Part-Time Job.", name));
+                  return;
+                case AlbaBackdateOutcome::kUpdated:
+                  util::LogInfo("[Alba] Character {} backdated {} ({}) by {}h",
+                                requester_id, name, character_id, hours);
+                  SendModerationReply(
+                      weak,
+                      std::format(
+                          "Moved {}'s Part-Time Job start back by {} hour(s).",
+                          name, hours));
+                  return;
+              }
+            });
+      });
+}
+
+}  // namespace
+
+LONEMS_COMMAND("alba", kTester, kAlbaCommandUsage,
+               "Adjusts Part-Time Job state for testing.") {
+  const std::span<const std::string_view> args = context.args();
+  if (args.size() == 1 && args[0] == "clear") {
+    context.user().stat().SetAlba({});
+    context.Reply("Part-Time Job cleared.");
+    return;
+  }
+  if ((args.size() == 3 || args.size() == 4) && args[0] == "set") {
+    const std::optional<uint8_t> activity = ParseNumber<uint8_t>(args[1]);
+    const std::optional<int32_t> hours = ParseNumber<int32_t>(args[2]);
+    const std::optional<bool> special =
+        args.size() == 4 ? ParseAlbaSpecialFlag(args[3]) : std::optional{false};
+    if (!activity || !game::alba::IsValidAlbaActivity(*activity) || !hours ||
+        *hours < 1 || *hours > game::constants::kAlbaMaxHours || !special) {
+      context.Reply("Usage: {}alba {}", kCommandPrefix, kAlbaCommandUsage);
+      return;
+    }
+    const int64_t now = util::NowUnixMillis();
+    const int64_t shift = int64_t{*hours} * game::constants::kAlbaHourMillis;
+    context.user().stat().SetAlba(
+        game::alba::AlbaState{.activity_id = *activity,
+                              .start_time = now > shift ? now - shift : 0,
+                              .duration = *hours,
+                              .special_reward = *special});
+    context.Reply("Part-Time Job set to {} ({}h, special={}).",
+                  game::alba::AlbaActivityName(*activity), *hours, *special);
+    return;
+  }
+  if (args.size() == 3 && args[0] == "backdate") {
+    const std::optional<int32_t> hours = ParseNumber<int32_t>(args[2]);
+    if (args[1].empty() || !hours || *hours < 1 ||
+        *hours > kMaxAlbaBackdateHours) {
+      context.Reply("Usage: {}alba backdate <name> <1-{}>", kCommandPrefix,
+                    kMaxAlbaBackdateHours);
+      return;
+    }
+    RunAlbaBackdate(context, std::string(args[1]), *hours);
+    return;
+  }
+  context.Reply("Usage: {}alba {}", kCommandPrefix, kAlbaCommandUsage);
 }
 
 }  // namespace lonems::command

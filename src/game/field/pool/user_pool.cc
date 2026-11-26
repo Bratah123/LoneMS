@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "net/packet.h"
+#include "server/server_settings.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -131,6 +132,12 @@ void UserPool::Insert(user::User& user) {
   const auto dense = static_cast<uint32_t>(users_.size());
   user.set_user_pool_index(dense);
   users_.push_back(&user);
+  if (server::GetServerSettings().mob_aggro) {
+    mob_aggro_scores_.push_back({.entry_order = next_entry_order_++});
+    if (mob_aggro_owner_ == nullptr) {
+      mob_aggro_owner_ = &user;
+    }
+  }
   if (!by_id_.empty()) {
     if (users_.size() * 2 > by_id_.size()) {
       RebuildIndex(by_id_.size() * 2);
@@ -167,6 +174,23 @@ void UserPool::Erase(const user::User& user) noexcept {
     }
   }
   users_.pop_back();
+  if (mob_aggro_owner_ != nullptr) {
+    mob_aggro_scores_[idx] = mob_aggro_scores_.back();
+    mob_aggro_scores_.pop_back();
+    if (mob_aggro_owner_ == &user) {
+      const auto best = std::ranges::max_element(
+          mob_aggro_scores_,
+          [](const MobAggroScore& left, const MobAggroScore& right) {
+            return left.kills < right.kills ||
+                   (left.kills == right.kills &&
+                    left.entry_order > right.entry_order);
+          });
+      mob_aggro_owner_ =
+          users_.empty()
+              ? nullptr
+              : users_[static_cast<size_t>(best - mob_aggro_scores_.begin())];
+    }
+  }
   if (!by_id_.empty()) {
     if (users_.empty()) {
       by_id_.clear();
@@ -174,6 +198,22 @@ void UserPool::Erase(const user::User& user) noexcept {
       IndexErase(erased_id);
     }
   }
+}
+
+bool UserPool::RecordMobKill(const uint32_t character_id) {
+  if (mob_aggro_owner_ == nullptr) {
+    return false;
+  }
+  const user::User* killer = Find(character_id);
+  if (killer == nullptr) {
+    return false;
+  }
+  const uint64_t kills = ++mob_aggro_scores_[killer->user_pool_index()].kills;
+  if (kills <= mob_aggro_scores_[mob_aggro_owner_->user_pool_index()].kills) {
+    return false;
+  }
+  mob_aggro_owner_ = killer;
+  return true;
 }
 
 user::User* UserPool::Find(const uint32_t character_id) const {

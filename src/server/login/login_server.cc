@@ -9,15 +9,18 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <utility>
 #include <variant>
 #include <vector>
 
 #include "account/account.h"
 #include "db/database.h"
+#include "game/alba/alba.h"
 #include "net/client_socket.h"
 #include "net/io_context_pool.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
+#include "server/alba_reward_library.h"
 #include "server/login/login_client.h"
 #include "server/migration/account_sessions.h"
 #include "server/migration/migration.h"
@@ -43,6 +46,7 @@ LoginServer::LoginServer(net::IoContextPool& network_pool,
       sessions_(sessions),
       migrations_(migrations),
       parties_(parties),
+      alba_rewards_(std::make_shared<const game::alba::AlbaRewardTable>()),
       sweep_timer_(game_context_),
       tcp_server_(
           "LoginServer", network_pool, game_context_,
@@ -51,6 +55,15 @@ LoginServer::LoginServer(net::IoContextPool& network_pool,
                              .alive_interval = kAliveInterval,
                              .log_packets = kLogPackets,
                              .log_quiet_packets = kLogMovementPackets}) {}
+
+void LoginServer::set_alba_reward_library(AlbaRewardLibrary& library) {
+  alba_rewards_ = library.current();
+  library.Subscribe(
+      game_context_,
+      [this](std::shared_ptr<const game::alba::AlbaRewardTable> rewards) {
+        alba_rewards_ = std::move(rewards);
+      });
+}
 
 void LoginServer::Start() {
   net::PacketHandlerRegistry<LoginServer>::Instance().LogRegistrations(
@@ -89,8 +102,8 @@ size_t LoginServer::Shutdown() {
         util::LogError("[{}] Closing {} at shutdown threw: {}",
                        tcp_server_.name(), socket->address(), error.what());
       } catch (...) {
-        util::LogError("[{}] Closing {} at shutdown threw.",
-                       tcp_server_.name(), socket->address());
+        util::LogError("[{}] Closing {} at shutdown threw.", tcp_server_.name(),
+                       socket->address());
       }
       socket->Close();
     }

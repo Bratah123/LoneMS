@@ -1,0 +1,123 @@
+# Part-Time Job (Alba / Arbeit) reward tables
+# special_chance is per million (1000000 = 100%) for worked hours 1..6.
+
+[[activity]]
+id = 1  # Rest
+special_chance = [0, 100000, 150000, 200000, 250000, 300000]
+general = [
+  { hours = 1, item = 2022942, count = 1 },  # Ultra Vigor (20 min)
+  { hours = 2, item = 2022942, count = 1 },  # Ultra Vigor (20 min)
+  { hours = 3, item = 2022943, count = 1 },  # Ultra Vigor (30 min)
+  { hours = 4, item = 2022944, count = 1 },  # Ultra Vigor (40 min)
+  { hours = 5, item = 2022945, count = 1 },  # Ultra Vigor (50 min)
+  { hours = 6, item = 2022946, count = 1 },  # Ultra Vigor (60 min)
+]
+special = [
+  { hours = 2, item = 2450050, count = 1, weight = 1 },  # Effective Rest (15 min)
+  { hours = 3, item = 2450050, count = 1, weight = 1 },  # Effective Rest (15 min)
+  { hours = 4, item = 2450051, count = 1, weight = 1 },  # Effective Rest (30 min)
+  { hours = 5, item = 2450052, count = 1, weight = 1 },  # Effective Rest (45 min)
+  { hours = 6, item = 2450053, count = 1, weight = 1 },  # Effective Rest (60 min)
+]
+
+[[activity]]
+id = 2  # Herbalism
+special_chance = [0, 100000, 150000, 200000, 250000, 300000]
+general = [
+  { min_profession_level = 1, max_profession_level = 1, item = 4022000, count_per_hour = 5 },   # Marjoram Seed
+  { min_profession_level = 2, max_profession_level = 2, item = 4022002, count_per_hour = 5 },   # Lavender Seed
+  { min_profession_level = 3, max_profession_level = 3, item = 4022004, count_per_hour = 5 },   # Rosemary Seed
+  { min_profession_level = 4, max_profession_level = 4, item = 4022006, count_per_hour = 5 },   # Mandarin Seed
+  { min_profession_level = 5, max_profession_level = 5, item = 4022008, count_per_hour = 5 },   # Lemon Balm Seed
+  { min_profession_level = 6, max_profession_level = 6, item = 4022011, count_per_hour = 5 },   # Jasmine Seed
+  { min_profession_level = 7, max_profession_level = 7, item = 4022013, count_per_hour = 5 },   # Tea Tree Seed
+  { min_profession_level = 8, max_profession_level = 8, item = 4022015, count_per_hour = 5 },   # Chamomile Seed
+  { min_profession_level = 9, max_profession_level = 9, item = 4022017, count_per_hour = 5 },   # Patchouli Seed
+  { min_profession_level = 10, max_profession_level = 10, item = 4022019, count_per_hour = 5 }, # Juniper Berry Seed
+]
+special = [
+  { item = 2512000, count = 1, weight = 1 },  # Strength Potion III Recipe
+  { item = 2512001, count = 1, weight = 1 },  # Strength Potion IV Recipe
+  { item = 2512002, count = 1, weight = 1 },  # Strength Potion V Recipe
+  { item = 2512003, count = 1, weight = 1 },  # Strength Potion VI Recipe
+  { item = 2512004, count = 1, weight = 1 },  # Strength Potion VII Recipe
+  { item = 2512005, count = 1, weight = 1 },  # Strength Potion VIII Recipe
+  { item = 2512006, count = 1, weight = 1 },  # Strength Potion IX Recipe
+  { item = 2512007, count = 1, weight = 1 },  # Strength Potion X Recipe
+  { item = 2512008, count = 1, weight = 1 },  # Dexterity Potion III Recipe
+  { item = 2512009, count = 1, weight = 1 },  # Dexterity Potion IV Recipe
+  { item = 2512010, count = 1, weight = 1 },  # Dexterity Potion V Recipe
+  { item = 2512011, count = 1, weight = 1 },  # Dexterity Potion VI Recipe
+  { item = 2512012, count = 1, weight = 1 },  # Dexterity Potion VII Recipe
+  { item = 2512013, count = 1, weight = 1 },  # Dexterity Potion VIII Recipe
+  { item = 2512014, count = 1, weight = 1 },  # Dexterity Potion IX Recipe
+  { item = 2512015, count = 1, weight = 1 },  # Dexterity Potion X Recipe
+]
+
+[[activity]]
+id = 3  # Mining
+special_chance = [0, 100000, 150000, 200000, 250000, 300000]
+general = [
+  { min_profession_level = 1, max_profession_level = 1, item = 4010004, count_per_hour = 5 },   # Silver Ore
+  { min_profession_level = 2, max_profession_level = 2, item = 4010005, count_per_hour = 5 },   # Orihalcon Ore
+  { min_profession_level = 3, max_profession_level = 3, item = 4010001, count_per_hour = 5 },   # Steel Ore
+  { min_profession_level = 4, max_profession_level = 4, item = 4010003, count_per_hour = 5 },   # Adamantium Ore
+  { min_profession_level = 5, max_profession_level = 5, item = 4010002, count_per_hour = 5 },   # Mithril Ore
+  { min_profession_level = 6, max_profession_level = 6, item = 4010006, count_per_hour = 5 },   # Gold Ore
+  { min_profession_level = 7, max_profession_level = 7, item = 4020002, count_per_hour = 5 },   # AquaMarine Ore
+  { min_profession_level = 8, max_profession_level = 8, item = 4020000, count_per_hour = 5 },   # Garnet Ore
+  { min_profession_level = 9, max_profession_level = 9, item = 4020008, count_per_hour = 5 },   # Black Crystal Ore
+  { min_profession_level = 10, max_profession_level = 10, item = 4010007, count_per_hour = 5 }, # Lidium Ore
+]
+special = [
+  { item = 2510000, count = 1, weight = 1 },  # Dark Valhalla Helmet Recipe
+  { item = 2510002, count = 1, weight = 1 },  # Green Varr Hat Recipe
+  { item = 2510004, count = 1, weight = 1 },  # Black Polax Hat Recipe
+  { item = 2510007, count = 1, weight = 1 },  # Blue Dragon Helmet Recipe
+  { item = 2510009, count = 1, weight = 1 },  # Canopus Hat Recipe
+  { item = 2510048, count = 1, weight = 1 },  # Shoes Recipe
+  { item = 2510049, count = 1, weight = 1 },  # Shoes Recipe
+  { item = 2510050, count = 1, weight = 1 },  # Shoes Recipe
+  { item = 2510051, count = 1, weight = 1 },  # Shoes Recipe
+  { item = 2510052, count = 1, weight = 1 },  # Shoes Recipe
+  { item = 2510053, count = 1, weight = 1 },  # Shoes Recipe
+  { item = 2511079, count = 1, weight = 1 },  # Crescent Moon Ring Recipe
+  { item = 2511080, count = 1, weight = 1 },  # Rising Sun Ring Recipe
+  { item = 2511115, count = 1, weight = 1 },  # Halfmoon Ring Recipe
+]
+
+[[activity]]
+id = 4  # General Store
+special_chance = [0, 100000, 150000, 200000, 250000, 300000]
+general = [
+  { hours = 1, item = 2000004, count_per_hour = 5 },  # Elixir
+  { hours = 2, item = 2000004, count_per_hour = 5 },  # Elixir
+  { hours = 3, item = 2000004, count_per_hour = 5 },  # Elixir
+  { hours = 4, item = 2000005, count_per_hour = 5 },  # Power Elixir
+  { hours = 5, item = 2000005, count_per_hour = 5 },  # Power Elixir
+  { hours = 6, item = 2000005, count_per_hour = 5 },  # Power Elixir
+]
+special = [
+  { item = 2049000, count = 1, weight = 4 },  # Clean Slate Scroll 1%
+  { item = 2049001, count = 1, weight = 3 },  # Clean Slate Scroll 3%
+  { item = 2049002, count = 1, weight = 2 },  # Clean Slate Scroll 5%
+  { item = 2049004, count = 1, weight = 1 },  # Clean Slate Scroll 10%
+  { item = 2049100, count = 1, weight = 1 },  # Chaos Scroll 60%
+  { item = 2049608, count = 1, weight = 1 },  # Innocence Scroll 40%
+]
+
+[[activity]]
+id = 5  # Weapon & Armor Store
+special_chance = [0, 100000, 150000, 200000, 250000, 300000]
+general = [
+  { hours = 1, item = 2022947, count = 1 },  # Loot Fountain (20 min)
+  { hours = 2, item = 2022947, count = 1 },  # Loot Fountain (20 min)
+  { hours = 3, item = 2022948, count = 1 },  # Loot Fountain (30 min)
+  { hours = 4, item = 2022949, count = 1 },  # Loot Fountain (40 min)
+  { hours = 5, item = 2022950, count = 1 },  # Loot Fountain (50 min)
+  { hours = 6, item = 2022951, count = 1 },  # Loot Fountain (60 min)
+]
+[activity.special_equip]
+min_level = 15
+max_level = 100
+exclude = []

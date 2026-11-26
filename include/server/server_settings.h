@@ -41,6 +41,7 @@ struct ServerSettings {
   double mob_spawn_rate = 1.0;
   std::vector<world::WorldId> worlds = {world::WorldId::kScania};
   uint8_t channels_per_world = 3;
+  bool mob_aggro = false;
   bool buffed_channels_enabled = true;
   std::vector<uint8_t> buffed_channels = {1, 2};
   bool mob_maple_points_enabled = true;

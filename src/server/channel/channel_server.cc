@@ -25,6 +25,7 @@
 #include "command/command.h"
 #include "db/database.h"
 #include "db/pending_money_repository.h"
+#include "game/alba/alba.h"
 #include "game/commerce/commerce.h"
 #include "game/constants/instance/dojang_constants.h"
 #include "game/constants/social/guild_constants.h"
@@ -68,6 +69,7 @@
 #include "script/conversation.h"
 #include "script/script_engine.h"
 #include "script/script_library.h"
+#include "server/alba_reward_library.h"
 #include "server/channel/event_list.h"
 #include "server/channel/mini_room/shop/entrusted_shop.h"
 #include "server/channel/mini_room/shop/shop_scanner.h"
@@ -360,6 +362,9 @@ struct ChannelServer::Impl final : public net::PacketHandler,
   StarPlanetWorldEvents* FindStarPlanetWorldEvents() override {
     return &star_planet_world_events;
   }
+  const game::alba::AlbaRewardTable* FindAlbaRewardTable() const override {
+    return owner.alba_rewards_.get();
+  }
   void PostDojangRanking(
       uint32_t character_id,
       std::vector<world::dojang::DojangRanker> rows) override;
@@ -463,6 +468,7 @@ ChannelServer::ChannelServer(
       star_planet_data_(
           std::make_shared<const game::star_planet::StarPlanetData>(
               game::star_planet::DefaultStarPlanetData())),
+      alba_rewards_(std::make_shared<const game::alba::AlbaRewardTable>()),
       impl_(std::make_unique<Impl>(*this, network_pool, channel,
                                    std::move(scripts))),
       field_manager_(&impl_->field_manager) {
@@ -1275,6 +1281,16 @@ void ChannelServer::set_reward_library(RewardLibrary& library) {
       game_context_,
       [this](std::shared_ptr<const game::reward::RewardInfo> rewards) {
         impl_->field_manager.set_rewards(std::move(rewards));
+      });
+}
+
+void ChannelServer::set_alba_reward_library(AlbaRewardLibrary& library) {
+  alba_reward_library_ = &library;
+  alba_rewards_ = library.current();
+  library.Subscribe(
+      game_context_,
+      [this](std::shared_ptr<const game::alba::AlbaRewardTable> rewards) {
+        alba_rewards_ = std::move(rewards);
       });
 }
 

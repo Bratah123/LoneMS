@@ -10,6 +10,10 @@
 #include "game/field/pool/town_portal_pool.h"
 #include "world/party/party.h"
 
+namespace lonems::game::alba {
+class AlbaRewardTable;
+}  // namespace lonems::game::alba
+
 namespace lonems::world::tower_rank {
 enum class TowerWorldFirst : uint8_t;
 }  // namespace lonems::world::tower_rank
@@ -60,6 +64,10 @@ class WorldNotifier {
   virtual bool OnStarPlanetMatchingRequested(User&, int32_t) { return false; }
   // The channel's world events, for the event NPC scripts
   virtual server::StarPlanetWorldEvents* FindStarPlanetWorldEvents() {
+    return nullptr;
+  }
+  [[nodiscard]] virtual const game::alba::AlbaRewardTable* FindAlbaRewardTable()
+      const {
     return nullptr;
   }
   // The alliance NPC. A fee is in snapshot, refunded when it is not used

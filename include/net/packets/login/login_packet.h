@@ -8,6 +8,7 @@
 
 #include "account/account.h"
 #include "client/client_identity.h"
+#include "game/alba/alba.h"
 #include "game/character/character_data.h"
 #include "net/packet.h"
 #include "world/world.h"
@@ -196,6 +197,29 @@ enum class ReservedDeleteCharacterCancelResultCode : uint8_t {
   kTimeout = 10,
 };
 
+// CUIAlba::SendAlbaRequest 0xDBC940 first byte
+enum class AlbaRequestType : uint8_t {
+  kSelectActivity = 1,
+  kReward = 2,
+};
+
+// CLogin::OnAlbaResult 0x9DCFD0 jump table 0x9DD298
+enum class AlbaResultCode : uint8_t {
+  kSuccess = 0,
+  kJustFinished = 1,
+  kSystemError = 2,
+  kReservedDelete = 3,
+  kRequestFailed = 4,
+};
+
+struct AlbaRequest {
+  uint8_t type = 0;
+  uint32_t character_id = 0;
+  uint8_t activity_id = 0;
+
+  void Decode(InPacket& packet);
+};
+
 [[nodiscard]] OutPacket AuthServer(bool use_auth_server);
 
 [[nodiscard]] OutPacket CheckPasswordResult(CheckPasswordResultCode code);
@@ -257,6 +281,9 @@ enum class ReservedDeleteCharacterCancelResultCode : uint8_t {
 
 [[nodiscard]] net::OutPacket ReservedDeleteCharacterCancelResult(
     uint32_t character_id, ReservedDeleteCharacterCancelResultCode code);
+
+[[nodiscard]] OutPacket AlbaResult(uint32_t character_id, AlbaResultCode code,
+                                   const game::alba::AlbaState& state = {});
 
 }  // namespace lonems::net::packets::login
 

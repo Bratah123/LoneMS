@@ -21,6 +21,7 @@
 #include "db/connection.h"
 #include "db/guild_repository.h"
 #include "db/reward_box_repository.h"
+#include "game/alba/alba.h"
 #include "game/character/character_data.h"
 #include "game/character/new_character.h"
 #include "game/job/job.h"
@@ -258,6 +259,7 @@ enum class SelectOutcome : uint8_t {
   kSelected,
   kIncorrectPic,
   kNotOwned,
+  kAlbaPerform,
 };
 
 struct SelectedCharacter {
@@ -290,12 +292,21 @@ db::Result<SelectedCharacter> SelectCharacter(
     db::Connection& connection, const uint32_t character_id,
     const db::CharacterOwner owner,
     const std::optional<std::string>& new_pic_hash) {
-  auto owned = db::IsCharacterOwnedBy(connection, character_id, owner);
-  if (!owned) {
-    return std::unexpected(std::move(owned.error()));
+  auto row = db::LoadAlbaRow(connection, character_id);
+  if (!row) {
+    return std::unexpected(std::move(row.error()));
   }
-  if (!*owned) {
+  if (!row->has_value() || row->value().account_id != owner.account_id ||
+      row->value().world_id != owner.world_id) {
     return SelectedCharacter{.outcome = SelectOutcome::kNotOwned};
+  }
+  const game::alba::AlbaState alba{
+      .activity_id = row->value().alba_activity_id,
+      .start_time = row->value().alba_start_time,
+      .duration = row->value().alba_duration,
+      .special_reward = row->value().alba_special_reward != 0};
+  if (game::alba::GetAlbaPhase(alba) == game::alba::AlbaPhase::kWorking) {
+    return SelectedCharacter{.outcome = SelectOutcome::kAlbaPerform};
   }
   SelectedCharacter selected{.outcome = SelectOutcome::kSelected};
   if (!new_pic_hash) {
@@ -361,6 +372,14 @@ void OnCharacterSelected(LoginServer& server, LoginClient& client,
   if (selected->outcome == SelectOutcome::kIncorrectPic) {
     socket.SendPacket(
         login::CheckSpwResult(login::CheckSpwResultCode::kIncorrectSpw));
+    return;
+  }
+  if (selected->outcome == SelectOutcome::kAlbaPerform) {
+    util::LogInfo(
+        "[LoginServer] {} refused character {}: working a Part-Time Job.",
+        socket.address(), character_id);
+    socket.SendPacket(login::SelectCharacterResult(
+        login::SelectCharacterResultCode::kAlbaPerform));
     return;
   }
   const SelectWorldInfo& world_info = *accepted->select_world;

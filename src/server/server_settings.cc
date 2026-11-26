@@ -52,11 +52,12 @@ constexpr std::array<uint8_t, 3> kRedirectedNetwork = {8, 31, 99};
 constexpr int64_t kMaxChannelsPerWorld = 20;
 constexpr int64_t kWorldIdCount = 17;
 
-constexpr std::array<std::string_view, 12> kFileKeys = {
+constexpr std::array<std::string_view, 13> kFileKeys = {
     "public_address", "worlds",          "channels_per_world",
     "rates",          "ports",           "races",
     "gm_board",       "buffed_channels", "mob_maple_points",
-    "reset",          "anti_macro",      "star_planet"};
+    "reset",          "anti_macro",      "star_planet",
+    "mob_aggro"};
 
 constexpr std::array<std::string_view, 1> kAntiMacroKeys = {"auto_kills"};
 constexpr std::array<std::string_view, 1> kStarPlanetKeys = {"channels"};
@@ -539,6 +540,7 @@ ServerSettingsLoadResult LoadServerSettings(const std::filesystem::path& path) {
   loader.Int(root, "channels_per_world", 1, kMaxChannelsPerWorld,
              settings.channels_per_world);
   loader.BuffedChannels(root, settings);
+  loader.Bool(root, "mob_aggro", settings.mob_aggro);
   if (const toml::table* points = loader.Table(root, "mob_maple_points")) {
     loader.CheckKeys(*points, kMobMaplePointKeys, "[mob_maple_points]");
     loader.Bool(*points, "enabled", settings.mob_maple_points_enabled);
@@ -651,7 +653,7 @@ void InitServerSettings() {
       "Settings from {}: worlds {} with {} channels each, public address "
       "{}.{}.{}.{}, login port {}, channel ports from {}, cash shop port {}, "
       "chat port {}, rates EXP x{} meso x{} drop x{} NX x{} mob capacity x{} "
-      "mob spawn x{}, races {}, "
+      "mob spawn x{}, mob aggro {}, races {}, "
       "GM board {}, buffed channels {} [{}], mob Maple Points {} on {}% of "
       "kills +/-{}% "
       "(party share {}%, "
@@ -664,7 +666,7 @@ void InitServerSettings() {
       settings.login_port, settings.channel_port_base, settings.cash_shop_port,
       settings.chat_port, settings.exp_rate, settings.meso_rate,
       settings.drop_rate, settings.nx_rate, settings.mob_capacity_rate,
-      settings.mob_spawn_rate, races,
+      settings.mob_spawn_rate, settings.mob_aggro ? "on" : "off", races,
       settings.gm_board_index == 0
           ? std::string("off")
           : std::format("{} at {}", settings.gm_board_index,

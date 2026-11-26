@@ -22,6 +22,10 @@ namespace lonems::db {
 class Database;
 }  // namespace lonems::db
 
+namespace lonems::game::alba {
+class AlbaRewardTable;
+}  // namespace lonems::game::alba
+
 namespace lonems::game::evolving {
 class EvolvingEntry;
 }  // namespace lonems::game::evolving
@@ -84,6 +88,7 @@ class TowerRankService;
 
 namespace lonems::server {
 
+struct AlbaRewardLibraryTraits;
 class AccountSessions;
 struct ChatCharacter;
 class ChatServer;
@@ -251,6 +256,15 @@ class ChannelServer {
   }
   // Before Start. Every field rolls from the current snapshot and its reloads
   void set_reward_library(RewardLibrary& library);
+  [[nodiscard]] const std::shared_ptr<const game::alba::AlbaRewardTable>&
+  alba_rewards() const {
+    return alba_rewards_;
+  }
+  [[nodiscard]] DataLibrary<AlbaRewardLibraryTraits>* alba_reward_library()
+      const {
+    return alba_reward_library_;
+  }
+  void set_alba_reward_library(DataLibrary<AlbaRewardLibraryTraits>& library);
   [[nodiscard]] FieldDataLibrary* field_data_library() const {
     return field_data_library_;
   }
@@ -328,6 +342,8 @@ class ChannelServer {
   game::star_planet::StarPlanetBoardPtr star_planet_board_;
   world::star_planet::StarPlanetService* star_planet_service_ = nullptr;
   RewardLibrary* reward_library_ = nullptr;
+  std::shared_ptr<const game::alba::AlbaRewardTable> alba_rewards_;
+  DataLibrary<AlbaRewardLibraryTraits>* alba_reward_library_ = nullptr;
   FieldDataLibrary* field_data_library_ = nullptr;
   CashShopLibrary* cash_shop_library_ = nullptr;
   ScriptReloader* script_reloader_ = nullptr;

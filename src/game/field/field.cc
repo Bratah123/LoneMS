@@ -1191,7 +1191,7 @@ void Field::AddUser(user::User& user, TransferTarget target,
 
   const bool first_user = user_pool_.users().size() == 1;
   pools_->npc_pool.OnUserEnter(user);
-  pools_->mob_pool.OnUserEnter(user);
+  pools_->mob_pool.OnUserEnter(user, user_pool_);
   if (first_user) {
     const size_t mobs_before = pools_->mob_pool.size();
     pools_->mob_pool.SpawnInitial(now, DayTimeAt(util::NowUnixMillis()),
@@ -2515,6 +2515,9 @@ void Field::HandleMobDeath(const ObjectId mob_id,
   const int64_t max_hp = std::max<int64_t>(1, mob->max_hp());
   const int32_t maple_points = mob->maple_point_reward();
   const int32_t exp_bonus_r = dead.reward_bonus_r + mob->GetExpBonusRate();
+  if (user_pool_.RecordMobKill(last_hitter)) {
+    pools_->mob_pool.OnMobAggroOwnerChanged(user_pool_, now);
+  }
 
   // CMob::Init links a revive to the dead mob, so it enters before the leave
   bool carried = false;

@@ -298,6 +298,7 @@ lonems_add_unity_group(pure_net
     src/net/handlers/client_socket/alive_handler.cc
     src/net/handlers/client_socket/connect_handler.cc
     src/net/handlers/client_socket/private_server_handler.cc
+    src/net/handlers/login/alba_handler.cc
     src/net/handlers/login/character_card_handler.cc
     src/net/handlers/login/login_handler.cc
     src/net/io_context_pool.cc
@@ -307,6 +308,7 @@ lonems_add_unity_group(pure_server
     src/account/account.cc
     src/client/client_dump_log.cc
     src/client/client_environment.cc
+    src/server/alba_reward_library.cc
     src/server/cash_shop/cash_shop_library.cc
     src/server/channel/event_list.cc
     src/server/chat/chat_server.cc
@@ -468,6 +470,7 @@ lonems_add_unity_group(pure_game_items
     src/game/profession/item_pot.cc
 )
 lonems_add_unity_group(pure_game_misc
+    src/game/alba/alba.cc
     src/game/android/android.cc
     src/game/anti_macro/anti_macro.cc
     src/game/anti_macro/anti_macro_image.cc

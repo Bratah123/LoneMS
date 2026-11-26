@@ -226,8 +226,10 @@ class MobPool {
   bool SetSpawnRectEnabled(const SpawnRect& rect, bool enabled);
 
   void SendEnterField(const user::User& user) const;
-  void OnUserEnter(const user::User& user);
+  void OnUserEnter(const user::User& user, const UserPool& users);
   void OnUserLeave(const user::User& user, const UserPool& users);
+  void OnMobAggroOwnerChanged(const UserPool& users,
+                              FieldClock::time_point now);
   // CP 642: control moves, with aggro, to a requester the server finds closer
   MobApplyControlResult ApplyControl(ObjectId object_id,
                                      const user::User& requester,
@@ -262,6 +264,8 @@ class MobPool {
   void CountAlive(int32_t template_id, int32_t delta);
   void AdjustSummonerCount(ObjectId summoner, int32_t delta);
   void NoteControllerChange(const mob::Mob& mob, uint32_t old_controller);
+  void TransferControl(mob::Mob& mob, const user::User& controller,
+                       const UserPool& users, FieldClock::time_point now);
 
   ObjectSlots<mob::Mob> mobs_;
   std::vector<FieldClock::time_point> deadlines_;

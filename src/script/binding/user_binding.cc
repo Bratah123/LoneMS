@@ -16,6 +16,7 @@
 #include <variant>
 #include <vector>
 
+#include "game/alba/alba.h"
 #include "game/android/android.h"
 #include "game/android/android_info.h"
 #include "game/boss/boss_entry.h"
@@ -76,6 +77,7 @@
 #include "user/stat/user_inner_ability.h"
 #include "user/stat/user_stat.h"
 #include "user/user.h"
+#include "user/world_notifier.h"
 #include "util/numeric.h"
 #include "util/time.h"
 #include "world/alliance/alliance.h"
@@ -2015,6 +2017,61 @@ LONEMS_SCRIPT_METHOD(User, setSessionValue,
   return args.Return(
       ResolveUser(self, args.state())
           .SetSessionValue(args.CheckString(1), args.CheckString(2)));
+}
+
+LONEMS_SCRIPT_METHOD(
+    User, albaState,
+    "(self) -> { phase: \"idle\" | \"working\" | \"completed\", activity: "
+    "number, hours: number, special: boolean, items: { { id: number, count: "
+    "number } } }") {
+  lua_State* state = args.state();
+  const user::User& user = ResolveUser(self, state);
+  const game::alba::AlbaState& alba =
+      user.character_data().character_stat().alba;
+  const game::alba::AlbaPhase phase = game::alba::GetAlbaPhase(alba);
+  const std::string_view phase_name = game::alba::AlbaPhaseName(phase);
+  lua_createtable(state, 0, 5);
+  lua_pushlstring(state, phase_name.data(), phase_name.size());
+  lua_setfield(state, -2, "phase");
+  lua_pushinteger(state, alba.activity_id);
+  lua_setfield(state, -2, "activity");
+  lua_pushinteger(state, alba.duration);
+  lua_setfield(state, -2, "hours");
+  lua_pushboolean(state, alba.special_reward ? 1 : 0);
+  lua_setfield(state, -2, "special");
+  const user::WorldNotifier* notifier = user.world_notifier();
+  const game::alba::AlbaRewardTable* table =
+      notifier != nullptr ? notifier->FindAlbaRewardTable() : nullptr;
+  const game::alba::AlbaRewardRoll roll =
+      phase == game::alba::AlbaPhase::kCompleted && table != nullptr
+          ? game::alba::PreviewAlbaReward(user, *table)
+          : game::alba::AlbaRewardRoll{};
+  lua_createtable(state, static_cast<int>(roll.size), 0);
+  int index = 1;
+  for (const game::alba::AlbaRewardItem& item : roll.view()) {
+    lua_createtable(state, 0, 2);
+    lua_pushinteger(state, item.item_id);
+    lua_setfield(state, -2, "id");
+    lua_pushinteger(state, item.count);
+    lua_setfield(state, -2, "count");
+    lua_rawseti(state, -2, index++);
+  }
+  lua_setfield(state, -2, "items");
+  return 1;
+}
+
+LONEMS_SCRIPT_METHOD(User, claimAlbaReward,
+                     "(self) -> \"claimed\" | \"none\" | \"full\"") {
+  user::User& user = ResolveUser(self, args.state());
+  const user::WorldNotifier* notifier = user.world_notifier();
+  const game::alba::AlbaRewardTable* table =
+      notifier != nullptr ? notifier->FindAlbaRewardTable() : nullptr;
+  if (table == nullptr) {
+    return args.Return(
+        game::alba::AlbaClaimResultName(game::alba::AlbaClaimResult::kNone));
+  }
+  return args.Return(game::alba::AlbaClaimResultName(
+      game::alba::ClaimAlbaReward(user, *table)));
 }
 
 }  // namespace lonems::script

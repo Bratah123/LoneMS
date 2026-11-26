@@ -9,6 +9,7 @@
 #include <span>
 #include <utility>
 
+#include "game/alba/alba.h"
 #include "game/constants/companion/pet_constants.h"
 #include "game/skill/item_skill/item_skill.h"
 #include "game/skill/skill_level.h"
@@ -131,6 +132,7 @@ class UserStat {
   // Replaces ZeroInfo. Nonzero fields send LP 192 with those zero_info flags
   void SetZeroInfo(const game::character::ZeroInfo& zero_info,
                    uint16_t send_fields);
+  void SetAlba(const game::alba::AlbaState& alba);
   // False when WP would leave [0, int32 max]. LP 193 on a change
   [[nodiscard]] bool IncWp(int32_t delta);
   [[nodiscard]] bool IncAp(int32_t delta);
@@ -357,5 +359,14 @@ class UserStat {
 };
 
 }  // namespace lonems::user
+
+namespace lonems::game::alba {
+
+[[nodiscard]] AlbaRewardRoll PreviewAlbaReward(const user::User& user,
+                                               const AlbaRewardTable& table);
+[[nodiscard]] AlbaClaimResult ClaimAlbaReward(user::User& user,
+                                              const AlbaRewardTable& table);
+
+}  // namespace lonems::game::alba
 
 #endif  // LONEMS_USER_STAT_USER_STAT_H_

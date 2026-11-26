@@ -6,8 +6,10 @@
 #include <ranges>
 #include <span>
 #include <string_view>
+#include <utility>
 
 #include "account/account.h"
+#include "game/alba/alba.h"
 #include "game/character/character_data.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
@@ -37,7 +39,7 @@ constexpr std::array<uint8_t, 8> kUnusedSelectCharacterBuffer{};
 
 void EncodeResultHeader(OutPacket& packet, const CheckPasswordResultCode code,
                         const uint8_t reg_stat_id, const int32_t use_day) {
-  packet.Encode1(static_cast<uint8_t>(code));
+  packet.Encode1(std::to_underlying(code));
   packet.Encode1(reg_stat_id);
   packet.Encode4(static_cast<uint32_t>(use_day));
 }
@@ -99,7 +101,8 @@ OutPacket CheckPasswordResultSuccess(const account::Account& account,
                      account.reg_stat_id(), account.use_day());
   packet.Encode4(account.id());
   packet.Encode1(account.gender());
-  packet.Encode1(0); // account.grade_code() hard code to 0 so admin accounts can trade or drop
+  // Hardcode grade_code to 0 so admin accounts can trade or drop
+  packet.Encode1(0);
   packet.Encode4(account.sub_grade_code());
   packet.Encode4(static_cast<uint32_t>(account.vip_grade()));
   packet.Encode1(account.country_id());
@@ -116,8 +119,8 @@ OutPacket CheckPasswordResultSuccess(const account::Account& account,
   EncodeRaceSelectOrder(packet);
   packet.Encode1(account.is_begining_user());
   packet.Encode4(static_cast<uint32_t>(server::kShiningStarCount));
-  packet.Encode1(static_cast<uint8_t>(pin_step));
-  packet.Encode1(static_cast<uint8_t>(login_opt));
+  packet.Encode1(std::to_underlying(pin_step));
+  packet.Encode1(std::to_underlying(login_opt));
   packet.EncodeBuffer(client_key);
   return packet;
 }
@@ -126,19 +129,19 @@ OutPacket SetAccountResult(const uint8_t gender,
                            const SetAccountResultCode code) {
   OutPacket packet(opcode::Server::kSetAccountResult);
   packet.Encode1(gender);
-  packet.Encode1(static_cast<uint8_t>(code));
+  packet.Encode1(std::to_underlying(code));
   return packet;
 }
 
 OutPacket CheckPinCodeResult(const PinCodeResultCode code) {
   OutPacket packet(opcode::Server::kCheckPinCodeResult);
-  packet.Encode1(static_cast<uint8_t>(code));
+  packet.Encode1(std::to_underlying(code));
   return packet;
 }
 
 OutPacket UpdatePinCodeResult(const UpdatePinCodeResultCode code) {
   OutPacket packet(opcode::Server::kUpdatePinCodeResult);
-  packet.Encode1(static_cast<uint8_t>(code));
+  packet.Encode1(std::to_underlying(code));
   return packet;
 }
 
@@ -151,21 +154,21 @@ OutPacket WorldInformation(const world::WorldInformation& world) {
 OutPacket WorldInformationEnd(const WorldListResult result) {
   OutPacket packet(opcode::Server::kWorldInformation);
   packet.Encode1(kWorldInformationEndId);
-  packet.Encode1(static_cast<uint8_t>(result));
+  packet.Encode1(std::to_underlying(result));
   return packet;
 }
 
 OutPacket CheckUserLimitResult(const world::UserLimitWarning warning,
                                const uint8_t populate_level) {
   OutPacket packet(opcode::Server::kCheckUserLimitResult);
-  packet.Encode1(static_cast<uint8_t>(warning));
+  packet.Encode1(std::to_underlying(warning));
   packet.Encode1(populate_level);
   return packet;
 }
 
 OutPacket SelectWorldResult(const SelectWorldResultCode code) {
   OutPacket packet(opcode::Server::kSelectWorldResult);
-  packet.Encode1(static_cast<uint8_t>(code));
+  packet.Encode1(std::to_underlying(code));
   return packet;
 }
 
@@ -180,7 +183,7 @@ OutPacket SelectWorldResultSuccess(
   const auto reserved = [](const game::character::CharacterData& character) {
     return character.reserved_delete_at() != 0;
   };
-  packet.Encode1(static_cast<uint8_t>(SelectWorldResultCode::kSuccess));
+  packet.Encode1(std::to_underlying(SelectWorldResultCode::kSuccess));
   packet.Encode4(
       static_cast<uint32_t>(std::ranges::count_if(characters, reserved)));
   packet.Encode8(server_time);
@@ -199,7 +202,7 @@ OutPacket SelectWorldResultSuccess(
       character.rank().Encode(packet);
     }
   }
-  packet.Encode1(static_cast<uint8_t>(login_opt));
+  packet.Encode1(std::to_underlying(login_opt));
   packet.Encode1(server::kQuerySsnOnCreateNewCharacter ? 1 : 0);
   packet.Encode4(account.character_slots());
   packet.Encode4(static_cast<uint32_t>(account.buy_char_count()));
@@ -214,27 +217,27 @@ OutPacket CheckDuplicatedIdResult(const std::string_view name,
                                   const CheckDuplicatedIdResultCode code) {
   OutPacket packet(opcode::Server::kCheckDuplicatedIDResult);
   packet.EncodeStr(name);
-  packet.Encode1(static_cast<uint8_t>(code));
+  packet.Encode1(std::to_underlying(code));
   return packet;
 }
 
 OutPacket CreateNewCharacterResult(const CreateNewCharacterResultCode code) {
   OutPacket packet(opcode::Server::kCreateNewCharacterResult);
-  packet.Encode1(static_cast<uint8_t>(code));
+  packet.Encode1(std::to_underlying(code));
   return packet;
 }
 
 OutPacket CreateNewCharacterResultSuccess(
     const game::character::CharacterData& character) {
   OutPacket packet(opcode::Server::kCreateNewCharacterResult);
-  packet.Encode1(static_cast<uint8_t>(CreateNewCharacterResultCode::kSuccess));
+  packet.Encode1(std::to_underlying(CreateNewCharacterResultCode::kSuccess));
   character.MakeAvatarData().Encode(packet);
   return packet;
 }
 
 OutPacket SelectCharacterResult(const SelectCharacterResultCode code) {
   OutPacket packet(opcode::Server::kSelectCharacterResult);
-  packet.Encode1(static_cast<uint8_t>(code));
+  packet.Encode1(std::to_underlying(code));
   packet.Encode1(kSelectCharacterNoDetail);
   return packet;
 }
@@ -245,7 +248,7 @@ OutPacket SelectCharacterResultSuccess(
     const std::array<uint8_t, 4>& chat_address, const uint16_t chat_port,
     const uint32_t character_id) {
   OutPacket packet(opcode::Server::kSelectCharacterResult);
-  packet.Encode1(static_cast<uint8_t>(SelectCharacterResultCode::kSuccess));
+  packet.Encode1(std::to_underlying(SelectCharacterResultCode::kSuccess));
   packet.Encode1(kSelectCharacterNoDetail);
   packet.EncodeBuffer(address);
   packet.Encode2(port);
@@ -261,7 +264,7 @@ OutPacket SelectCharacterResultSuccess(
 
 OutPacket CheckSpwResult(const CheckSpwResultCode code) {
   OutPacket packet(opcode::Server::kCheckSPWResult);
-  packet.Encode1(static_cast<uint8_t>(code));
+  packet.Encode1(std::to_underlying(code));
   return packet;
 }
 
@@ -269,7 +272,7 @@ OutPacket DeleteCharacterResult(const uint32_t character_id,
                                 DeleteCharacterResultCode code) {
   OutPacket packet(net::opcode::Server::kDeleteCharacterResult);
   packet.Encode4(character_id);
-  packet.Encode1(static_cast<uint8_t>(code));
+  packet.Encode1(std::to_underlying(code));
   return packet;
 }
 
@@ -277,7 +280,26 @@ OutPacket ReservedDeleteCharacterCancelResult(
     const uint32_t character_id, ReservedDeleteCharacterCancelResultCode code) {
   OutPacket packet(opcode::Server::kReservedDeleteCharacterCancelResult);
   packet.Encode4(character_id);
-  packet.Encode1(static_cast<uint8_t>(code));
+  packet.Encode1(std::to_underlying(code));
+  return packet;
+}
+
+// CUIAlba::SendAlbaRequest 0xDBC940
+void AlbaRequest::Decode(InPacket& packet) {
+  type = packet.Decode1();
+  character_id = packet.Decode4();
+  activity_id = packet.Decode1();
+}
+
+// CLogin::OnAlbaResult 0x9DCFD0
+OutPacket AlbaResult(const uint32_t character_id, const AlbaResultCode code,
+                     const game::alba::AlbaState& state) {
+  OutPacket packet(opcode::Server::kAlbaResult);
+  packet.Encode4(character_id);
+  packet.Encode1(std::to_underlying(code));
+  if (code == AlbaResultCode::kSuccess) {
+    state.Encode(packet);
+  }
   return packet;
 }
 

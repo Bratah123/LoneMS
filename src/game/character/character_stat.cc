@@ -78,7 +78,7 @@ void CharacterCard::Decode(net::InPacket& packet) {
   }
 }
 
-// ftAlbaStartTime and stAccount_LastLogout are read high dword first
+// stAccount_LastLogout is read high dword first
 void CharacterStat::Encode(net::OutPacket& packet,
                            const CharacterCard& card) const {
   packet.Encode4(character_id);
@@ -132,13 +132,7 @@ void CharacterStat::Encode(net::OutPacket& packet,
   packet.Encode1(pvp_mode_level);
   packet.Encode1(pvp_mode_type);
   packet.Encode4(static_cast<uint32_t>(event_point));
-  packet.Encode1(alba_activity_id);
-  const auto alba_start =
-      static_cast<uint64_t>(util::ToFileTime(alba_start_time));
-  packet.Encode4(static_cast<uint32_t>(alba_start >> 32U));
-  packet.Encode4(static_cast<uint32_t>(alba_start));
-  packet.Encode4(static_cast<uint32_t>(alba_duration));
-  packet.Encode1(alba_special_reward ? 1 : 0);
+  alba.Encode(packet);
   card.Encode(packet);
   const auto last_logout =
       static_cast<uint64_t>(util::ToFileTime(account_last_logout));
@@ -199,13 +193,7 @@ void CharacterStat::Decode(net::InPacket& packet, CharacterCard& card) {
   pvp_mode_level = packet.Decode1();
   pvp_mode_type = packet.Decode1();
   event_point = static_cast<int32_t>(packet.Decode4());
-  alba_activity_id = packet.Decode1();
-  const uint64_t alba_high = packet.Decode4();
-  const uint64_t alba_low = packet.Decode4();
-  alba_start_time =
-      util::FromFileTime(static_cast<int64_t>((alba_high << 32U) | alba_low));
-  alba_duration = static_cast<int32_t>(packet.Decode4());
-  alba_special_reward = packet.Decode1() != 0;
+  alba.Decode(packet);
   card.Decode(packet);
   const uint64_t logout_high = packet.Decode4();
   const uint64_t logout_low = packet.Decode4();
@@ -301,13 +289,7 @@ void CharacterStat::EncodeChangeStat(net::OutPacket& packet,
     day_limit.Encode(packet);
   }
   if ((flags & cs::kAlba) != 0) {
-    packet.Encode1(alba_activity_id);
-    const auto alba_start =
-        static_cast<uint64_t>(util::ToFileTime(alba_start_time));
-    packet.Encode4(static_cast<uint32_t>(alba_start >> 32U));
-    packet.Encode4(static_cast<uint32_t>(alba_start));
-    packet.Encode4(static_cast<uint32_t>(alba_duration));
-    packet.Encode1(alba_special_reward ? 1 : 0);
+    alba.Encode(packet);
   }
   if ((flags & cs::kCharCard) != 0) {
     card.Encode(packet);

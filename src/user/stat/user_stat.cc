@@ -9,25 +9,30 @@
 #include <limits>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "game/alba/alba.h"
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
 #include "game/character/level.h"
 #include "game/character/non_combat_stat.h"
 #include "game/combat/calc_damage/set_damaged.h"
 #include "game/constants/character/level_constants.h"
+#include "game/constants/profession/profession_constants.h"
 #include "game/constants/social/guild_constants.h"
 #include "game/field/field.h"
 #include "game/inventory/inventory.h"
+#include "game/inventory/inventory_change.h"
 #include "game/item/body_part.h"
 #include "game/item/exp_coupon.h"
 #include "game/item/item_slot.h"
 #include "game/job/job.h"
 #include "game/job/job_event.h"
 #include "game/mob/mob_skill.h"
+#include "game/profession/profession.h"
 #include "game/reward/reward.h"
 #include "game/skill/skill_level.h"
 #include "net/client_socket.h"
@@ -38,6 +43,7 @@
 #include "user/combat/user_combat.h"
 #include "user/combat/user_skills.h"
 #include "user/companion/user_android.h"
+#include "user/inventory/user_inventory.h"
 #include "user/inventory/user_item_upgrade.h"
 #include "user/look/user_look.h"
 #include "user/social/user_guild.h"
@@ -1094,6 +1100,12 @@ void UserStat::OnGivePopularityRequest(
       user_.character_data().character_stat().character_name, raise));
 }
 
+void UserStat::SetAlba(const game::alba::AlbaState& alba) {
+  user_.mutable_character_data().mutable_character_stat().alba = alba;
+  user_.MarkDirty();
+  SendStatChanged(cs::kAlba);
+}
+
 void UserStat::OnEnterField() {
   // Every field builds a new CUserLocal, whose ctor reads the farm list again
   farm_potential_time_ = util::NowUnixMillis();
@@ -1119,3 +1131,59 @@ UserStat::UserStat(User& user)
 UserStat::~UserStat() = default;
 
 }  // namespace lonems::user
+
+namespace lonems::game::alba {
+
+AlbaRewardRoll PreviewAlbaReward(const user::User& user,
+                                 const AlbaRewardTable& table) {
+  const character::CharacterData& data = user.character_data();
+  const AlbaState& state = data.character_stat().alba;
+  if (GetAlbaPhase(state) != AlbaPhase::kCompleted) {
+    return {};
+  }
+  const int32_t herbalism =
+      profession::GetMakingSkillRecord(data, constants::profession::kHerbalism)
+          .level;
+  const int32_t mining =
+      profession::GetMakingSkillRecord(data, constants::profession::kMining)
+          .level;
+  util::Rng rng = MakeAlbaRewardRng(user.character_id(), state);
+  return RollAlbaReward(table, state, herbalism, mining, rng);
+}
+
+AlbaClaimResult ClaimAlbaReward(user::User& user,
+                                const AlbaRewardTable& table) {
+  const AlbaState state = user.character_data().character_stat().alba;
+  if (GetAlbaPhase(state) != AlbaPhase::kCompleted) {
+    return AlbaClaimResult::kNone;
+  }
+  const AlbaRewardRoll roll = PreviewAlbaReward(user, table);
+  if (roll.size == 0) {
+    return AlbaClaimResult::kNone;
+  }
+  std::array<inventory::ItemDelta, 2> deltas{};
+  for (size_t i = 0; i < roll.size; ++i) {
+    deltas[i] = {.item_id = roll.items[i].item_id,
+                 .count = roll.items[i].count,
+                 .date_expire = 0};
+  }
+  if (user.inventory()
+          .ExchangeItems(std::span(deltas).first(roll.size), 0, true)
+          .has_value()) {
+    return AlbaClaimResult::kFull;
+  }
+  user.stat().SetAlba({});
+  std::string item_summary;
+  for (const AlbaRewardItem& item : roll.view()) {
+    if (!item_summary.empty()) {
+      item_summary += ", ";
+    }
+    item_summary += std::format("{}x{}", item.item_id, item.count);
+  }
+  util::LogInfo("[Alba] Character {} claimed {} {}h special={}: {}",
+                user.character_id(), AlbaActivityName(state.activity_id),
+                state.duration, state.special_reward, item_summary);
+  return AlbaClaimResult::kClaimed;
+}
+
+}  // namespace lonems::game::alba

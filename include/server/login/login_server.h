@@ -5,6 +5,7 @@
 #include <asio/steady_timer.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
 
@@ -13,6 +14,7 @@
 #include "net/io_context_pool.h"
 #include "net/packet.h"
 #include "net/tcp_server.h"
+#include "server/alba_reward_library.h"
 #include "server/client_table.h"
 #include "server/login/login_client.h"
 #include "server/migration/account_sessions.h"
@@ -89,6 +91,11 @@ class LoginServer : public net::PacketHandler {
       uint8_t world_id) const {
     return friends_ == nullptr ? nullptr : friends_->Find(world_id);
   }
+  void set_alba_reward_library(AlbaRewardLibrary& library);
+  [[nodiscard]] const std::shared_ptr<const game::alba::AlbaRewardTable>&
+  alba_rewards() const {
+    return alba_rewards_;
+  }
 
   // The session for the client's next login state, nullopt when in use
   [[nodiscard]] std::optional<SessionId> TryClaimAccount(uint32_t account_id);
@@ -113,6 +120,7 @@ class LoginServer : public net::PacketHandler {
   world::tower_rank::TowerRankServices* tower_rank_ = nullptr;
   world::guild::GuildServices* guilds_ = nullptr;
   world::friends::FriendServices* friends_ = nullptr;
+  std::shared_ptr<const game::alba::AlbaRewardTable> alba_rewards_;
   ClientTable<LoginClient> clients_;
   asio::steady_timer sweep_timer_;
   bool stopped_ = false;

@@ -64,6 +64,35 @@ void ConfirmCharacterRecordMask(const CharacterRows& rows);
                                               uint32_t character_id,
                                               CharacterOwner owner);
 
+struct AlbaRow {
+  uint32_t account_id = 0;
+  uint8_t world_id = 0;
+  uint8_t level = 0;
+  int64_t reserved_delete_at = 0;
+  uint8_t alba_activity_id = 0;
+  int64_t alba_start_time = 0;
+  int32_t alba_duration = 0;
+  uint8_t alba_special_reward = 0;
+
+  LONEMS_COLUMNS(account_id, world_id, level, reserved_delete_at,
+                 alba_activity_id, alba_start_time, alba_duration,
+                 alba_special_reward)
+};
+
+[[nodiscard]] Result<std::optional<AlbaRow>> LoadAlbaRow(Connection& connection,
+                                                         uint32_t character_id);
+
+[[nodiscard]] Result<std::optional<AlbaRow>> LoadAlbaRowForUpdate(
+    Connection& connection, uint32_t character_id);
+
+[[nodiscard]] Result<uint32_t> CountWorkingAlba(
+    Connection& connection, CharacterOwner owner,
+    uint32_t excluding_character_id);
+
+[[nodiscard]] Status UpdateAlba(Connection& connection, uint32_t character_id,
+                                uint8_t activity_id, int64_t start_time,
+                                int32_t duration, bool special_reward);
+
 [[nodiscard]] Result<std::vector<CharacterCardSlot>> LoadCharacterCardDeck(
     Connection& connection, uint32_t account_id, uint8_t world_id);
 

@@ -23,6 +23,7 @@
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
+#include "server/server_settings.h"
 #include "util/find.h"
 #include "util/fixed_vector.h"
 #include "util/log.h"
@@ -351,6 +352,11 @@ class VonLeonEncounter final : public Encounter {
   }
 
   void UpdateFocus(EncounterContext& context, const mob::MobView& boss) {
+    if (server::GetServerSettings().mob_aggro) {
+      focus_ =
+          context.IsLivingUserIn(room_, boss.controller) ? boss.controller : 0;
+      return;
+    }
     const std::optional<uint32_t> top =
         ledger_.Top(context.now(), focus_window_);
     if (!top || !context.IsLivingUserIn(room_, *top)) {

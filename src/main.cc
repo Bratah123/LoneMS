@@ -16,6 +16,7 @@
 
 #include "db/connection.h"
 #include "db/database.h"
+#include "game/alba/alba.h"
 #include "game/boss/boss_entry.h"
 #include "game/cash_shop/cash_shop_loader.h"
 #include "game/combat/attack_handler.h"
@@ -50,6 +51,7 @@
 #include "net/tcp_server.h"
 #include "script/binding/declarations.h"
 #include "script/script_library.h"
+#include "server/alba_reward_library.h"
 #include "server/cash_shop/cash_shop_library.h"
 #include "server/cash_shop/cash_shop_server.h"
 #include "server/channel/channel_server.h"
@@ -263,6 +265,14 @@ int Run() {
       rewards.info->entry_count(), rewards.info->globals().size(),
       reward_library.root().generic_string());
 
+  server::AlbaRewardLibrary alba_reward_library(
+      lonems::game::alba::AlbaRewardPathFromEnvironment());
+  const lonems::game::alba::AlbaRewardLoadResult alba_rewards = LoadOrThrow(
+      alba_reward_library, "[Alba]", "part-time job rewards failed to load");
+  util::LogInfo("Alba rewards: {} special equips from {}.",
+                alba_rewards.info->special_equip_count(),
+                alba_reward_library.root().generic_string());
+
   server::FieldDataLibrary field_data_library(
       lonems::game::field::FieldDataRootFromEnvironment());
   const lonems::game::field::FieldDataLoadResult field_data =
@@ -365,6 +375,7 @@ int Run() {
   login_server.set_tower_rank_services(tower_rank);
   login_server.set_star_planet_services(star_planet);
   login_server.set_friend_services(friends);
+  login_server.set_alba_reward_library(alba_reward_library);
   login_server.Start();
 
   std::vector<std::unique_ptr<server::ChannelServer>> channel_servers;
@@ -385,6 +396,7 @@ int Run() {
       channel_servers.back()->set_star_planet_service(
           *star_planet.Find(std::to_underlying(world.world_id())));
       channel_servers.back()->set_reward_library(reward_library);
+      channel_servers.back()->set_alba_reward_library(alba_reward_library);
       channel_servers.back()->set_field_data_library(field_data_library);
       channel_servers.back()->set_cash_shop_library(cash_shop_library);
       channel_servers.back()->set_script_reloader(script_reloader);

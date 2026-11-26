@@ -53,6 +53,10 @@ class UserPool {
 
   void Insert(user::User& user);
   void Erase(const user::User& user) noexcept;
+  [[nodiscard]] const user::User* mob_aggro_owner() const {
+    return mob_aggro_owner_;
+  }
+  [[nodiscard]] bool RecordMobKill(uint32_t character_id);
 
   [[nodiscard]] user::User* Find(uint32_t character_id) const;
   [[nodiscard]] std::span<user::User* const> users() const { return users_; }
@@ -111,7 +115,14 @@ class UserPool {
   void IndexUpdate(uint32_t character_id, uint32_t dense) noexcept;
   void IndexErase(uint32_t character_id) noexcept;
 
+  struct MobAggroScore {
+    uint64_t kills = 0;
+    uint64_t entry_order = 0;
+  };
   std::vector<user::User*> users_;
+  std::vector<MobAggroScore> mob_aggro_scores_;
+  const user::User* mob_aggro_owner_ = nullptr;
+  uint64_t next_entry_order_ = 0;
   std::vector<IndexSlot> by_id_;
   BroadcastQueue* broadcast_queue_ = nullptr;
   mutable const UserPool* previous_pending_ = nullptr;

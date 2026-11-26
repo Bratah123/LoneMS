@@ -418,10 +418,10 @@ CharacterStat StatFromRow(const db::Character& row) {
   stat.pvp_mode_level = row.pvp_mode_level;
   stat.pvp_mode_type = row.pvp_mode_type;
   stat.event_point = row.event_point;
-  stat.alba_activity_id = row.alba_activity_id;
-  stat.alba_start_time = row.alba_start_time;
-  stat.alba_duration = row.alba_duration;
-  stat.alba_special_reward = row.alba_special_reward != 0;
+  stat.alba = {.activity_id = row.alba_activity_id,
+               .start_time = row.alba_start_time,
+               .duration = row.alba_duration,
+               .special_reward = row.alba_special_reward != 0};
   return stat;
 }
 
@@ -481,10 +481,10 @@ void StatToRow(const CharacterStat& stat, db::Character& row) {
   row.pvp_mode_level = stat.pvp_mode_level;
   row.pvp_mode_type = stat.pvp_mode_type;
   row.event_point = stat.event_point;
-  row.alba_activity_id = stat.alba_activity_id;
-  row.alba_start_time = stat.alba_start_time;
-  row.alba_duration = stat.alba_duration;
-  row.alba_special_reward = stat.alba_special_reward ? 1 : 0;
+  row.alba_activity_id = stat.alba.activity_id;
+  row.alba_start_time = stat.alba.start_time;
+  row.alba_duration = stat.alba.duration;
+  row.alba_special_reward = stat.alba.special_reward ? 1 : 0;
 }
 
 }  // namespace
