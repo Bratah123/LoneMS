@@ -1,6 +1,5 @@
 #include "game/character/avatar_look.h"
 
-#include <cstddef>
 #include <cstdint>
 
 #include "game/job/job.h"

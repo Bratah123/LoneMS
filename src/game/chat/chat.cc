@@ -1,7 +1,6 @@
 #include "game/chat/chat.h"
 
 #include <algorithm>
-#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <iterator>

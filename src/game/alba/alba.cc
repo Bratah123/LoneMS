@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <format>
@@ -18,7 +17,6 @@
 
 #include "game/character/character_stat.h"
 #include "game/constants/character/alba_constants.h"
-#include "game/constants/character/level_constants.h"
 #include "game/constants/profession/profession_constants.h"
 #include "game/item/item.h"
 #include "net/packet.h"

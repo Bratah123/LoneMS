@@ -1,7 +1,6 @@
 #include "game/android/android.h"
 
 #include <algorithm>
-#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>

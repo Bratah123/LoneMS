@@ -1,6 +1,5 @@
 #include "game/character/cosmetic/cosmetic.h"
 
-#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <span>
