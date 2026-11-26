@@ -14,6 +14,10 @@ namespace lonems::user {
 class User;
 }  // namespace lonems::user
 
+namespace lonems::db {
+struct RewardBoxRow;
+}  // namespace lonems::db
+
 namespace lonems::server {
 
 class ChannelServer;
@@ -21,6 +25,9 @@ class ChannelServer;
 // Why a reward cannot go in the box, nullopt when it can
 [[nodiscard]] std::optional<std::string_view> CheckRewardBoxItem(
     const game::reward_box::RewardBoxItem& item);
+
+[[nodiscard]] db::RewardBoxRow ToRewardBoxRow(
+    const game::reward_box::RewardBoxItem& item, uint32_t character_id);
 
 // Applies the pending cash charges, then sends the Maple Points (LP 246)
 void RefreshCashBalance(ChannelServer& server, user::User& user);

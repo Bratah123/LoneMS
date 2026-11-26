@@ -519,6 +519,11 @@ class ExplosionTickets {
 // The mob index CUserLocal::SetDamaged 0x150A9F0 sends for a hit by no mob
 inline constexpr int8_t kHitByObstacle = -2;
 inline constexpr int8_t kHitByObstacleSelf = -3;
+// CMapLoadable::GetCollideObstacleRect 0xA458F0 -> CP 111 u16 level | disease
+inline constexpr int kObstacleDiseaseShift = 8;
+inline constexpr uint16_t kObstacleLevelMask = 0xFF;
+// GetCollideObstacleRect 0xA458F0 rolls the obstacle damage within 10%
+inline constexpr int32_t kObstacleDamageSpreadPercent = 10;
 // CUserRemote::OnHit 0x1578FA0 reads three u32 more for this index
 inline constexpr int8_t kHitBySkillObject = -8;
 // CUserLocal::Update 0x1526600 reports the damage it deals itself with it

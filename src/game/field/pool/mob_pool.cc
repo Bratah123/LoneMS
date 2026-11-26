@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -237,6 +238,29 @@ void MobPool::IncreasePopulation(const int32_t percent) {
   refill_candidates_.reserve(gens_.size());
   mobs_.Reserve(gens_.size());
   deadlines_.reserve(gens_.size());
+}
+
+void MobPool::ApplyServerRates(const double capacity_rate,
+                               const double spawn_rate) {
+  if (started_) {
+    return;
+  }
+  const int64_t capacity_percent =
+      std::llround(capacity_rate * static_cast<double>(util::kPercent));
+  if (capacity_percent > util::kPercent) {
+    IncreasePopulation(util::ClampToInt32(capacity_percent - util::kPercent));
+  } else if (capacity_percent < util::kPercent && !capacity_.unlimited) {
+    const auto lower = [capacity_percent](const int32_t base) {
+      return std::max(
+          1, util::ClampToInt32(base * capacity_percent / util::kPercent));
+    };
+    capacity_.min = lower(capacity_.min);
+    capacity_.max = lower(capacity_.max);
+  }
+  const auto scaled = std::chrono::duration_cast<std::chrono::milliseconds>(
+      std::chrono::duration<double, std::milli>(create_interval_) / spawn_rate);
+  create_interval_ =
+      std::max(scaled, std::min(create_interval_, kMinScaledCreateMobInterval));
 }
 
 bool MobPool::SetRespawnTemplates(const std::span<const int32_t> template_ids) {

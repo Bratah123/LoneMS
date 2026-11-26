@@ -1,0 +1,2 @@
+--!strict
+-- Map.wz onFirstUserEnter of the Crimson Sky Nest Entrance (240080400): Sky_StageEnter shows every member the trap line

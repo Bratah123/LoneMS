@@ -278,6 +278,33 @@ struct NoSkillInfo {
   [[nodiscard]] bool empty() const { return classes.empty() && skills.empty(); }
 };
 
+// Crimson Sky fields hold one, 924045000 holds four
+inline constexpr size_t kMaxBuffZones = 8;
+
+// Map.wz BuffZone/<name>: server data, the client reads none of it
+struct BuffZoneInfo {
+  std::string_view name;
+  int32_t x1 = 0;
+  int32_t y1 = 0;
+  int32_t x2 = 0;
+  int32_t y2 = 0;
+  int32_t item_id = 0;
+  int32_t interval_seconds = 0;
+  // Its meaning is unknown, kept as data
+  int32_t duration = 0;
+  std::string_view msg;
+};
+
+// Distinct (damage, disease, level) entries one field's objs place
+inline constexpr size_t kMaxFieldObstacles = 32;
+
+// A disease obstacle obj (CMapLoadable::MakeObstacles 0xA50CA0)
+struct ObstacleInfo {
+  int32_t damage = 0;
+  int32_t disease = 0;
+  int32_t level = 0;
+};
+
 // The most nodes of one Map.wz nodeInfo (992019000 and 992048000 hold 47)
 inline constexpr size_t kMaxEscortNodes = 64;
 // The most edges of one nodeInfo node (992019000 node 34 has 4)
@@ -394,6 +421,16 @@ class FieldTemplate {
   [[nodiscard]] const EscortNodeInfo& escort_node_info() const {
     return escort_node_info_;
   }
+  [[nodiscard]] std::span<const BuffZoneInfo> buff_zones() const {
+    return buff_zones_;
+  }
+  [[nodiscard]] std::span<const ObstacleInfo> obstacles() const {
+    return obstacles_;
+  }
+  // CVecCtrlUser::IsPermitMapFlyingSkill 0x141BFA0: fly and needSkillForFly
+  [[nodiscard]] bool IsPermitMapFlyingSkill() const {
+    return fly_ != 0 && need_skill_for_fly_ != 0;
+  }
 
   [[nodiscard]] const StaticFoothold* GetFoothold(int32_t sn) const;
   [[nodiscard]] const Portal* GetPortalByName(std::string_view name) const;
@@ -435,6 +472,8 @@ class FieldTemplate {
   NoSkillInfo no_skill_;
   NoSkillInfo only_use_skill_;
   EscortNodeInfo escort_node_info_;
+  std::span<const BuffZoneInfo> buff_zones_;
+  std::span<const ObstacleInfo> obstacles_;
 };
 
 struct FieldInfoStats {
@@ -450,6 +489,8 @@ struct FieldInfoStats {
   size_t direction_nodes = 0;
   size_t tagged_objects = 0;
   size_t escort_nodes = 0;
+  size_t buff_zones = 0;
+  size_t obstacles = 0;
 };
 
 // Every Map.wz/Map/Map<n>/<id>.img. Strings view the package's mapped cache,
@@ -494,6 +535,8 @@ class FieldInfo {
   std::vector<MobTeleportPoint> mob_teleport_points_;
   std::vector<int32_t> no_skill_values_;
   std::vector<EscortNode> escort_nodes_;
+  std::vector<BuffZoneInfo> buff_zones_;
+  std::vector<ObstacleInfo> obstacles_;
   FieldInfoStats stats_;
 };
 

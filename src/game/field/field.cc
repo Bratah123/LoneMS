@@ -707,6 +707,11 @@ Field::Field(const wz::FieldTemplate& field_template,
       empty_since_(now) {
   pools_->npc_pool.Spawn(field_template, field_data());
   pools_->mob_pool.BuildGens(field_template, channel.channel_id);
+  if (instance == nullptr) {
+    const server::ServerSettings& settings = server::GetServerSettings();
+    pools_->mob_pool.ApplyServerRates(settings.mob_capacity_rate,
+                                      settings.mob_spawn_rate);
+  }
   pools_->reactor_pool.Spawn(field_template);
   pools_->rune_stone_pool.Init(field_template, pools_->mob_pool,
                                instance != nullptr);
@@ -1156,6 +1161,13 @@ void Field::AddUser(user::User& user, TransferTarget target,
     QueueNewMobHpTags(mobs_before, now);
   }
   user.buffs().FinishTemporaryStatExpiry();
+  // The client keeps nFlying across SetField, so a field without flight ends it
+  if (!field_template_->IsPermitMapFlyingSkill() &&
+      user.buffs().temporary_stats().IsSet(
+          stat::CharacterTemporaryStat::kFlying)) {
+    user.buffs().ResetTemporaryStatByStat(
+        stat::CharacterTemporaryStat::kFlying);
+  }
   if (const int32_t riding = field_template_->riding_field(); riding != 0) {
     user.buffs().ApplyRidingField(riding);
   } else {
@@ -1471,6 +1483,7 @@ void Field::Update(const FieldClock::time_point now) {
     UpdateWeather(now);
     pools_->mob_zone_drain.Update(*this, now);
     UpdateFieldDecHp(now);
+    UpdateBuffZones(now);
     if (!pools_->tagged_object_pool.empty()) {
       pools_->tagged_object_pool.Update(*this, now);
     }
@@ -2572,6 +2585,11 @@ void Field::GiveMobMaplePoints(
     return;
   }
   const server::ServerSettings& settings = server::GetServerSettings();
+  if (channel_->rng != nullptr &&
+      !channel_->rng->RollIfUncertain(settings.mob_maple_point_chance_percent,
+                                      util::kPercent32)) {
+    return;
+  }
   const reward::MobMaplePointRule rule{
       .spread_percent = settings.mob_maple_point_spread_percent,
       .party_share_percent = settings.mob_maple_point_party_share_percent,
@@ -3378,6 +3396,11 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
     user.combat().OnMobHit(*replay.loss, hitting_mob);
   } else {
     user.combat().OnHit(hit.damage, 0, false, 0, hitting_mob);
+  }
+  if ((hit.attack_index == combat::kHitByObstacle ||
+       hit.attack_index == combat::kHitByObstacleSelf) &&
+      hit.obstacle != 0 && !user.dead()) {
+    ApplyObstacleDisease(user, hit, now);
   }
   // A counter guard reflects 0, yet its client attacks back on its own
   const bool countered =
@@ -8850,6 +8873,107 @@ void Field::UpdateFieldDecHp(const FieldClock::time_point now) {
     }
     user->stat().IncHp(-lost);
   }
+}
+
+namespace {
+
+// A zone item the tick may apply: an HP or MP change with no buff time
+[[nodiscard]] bool IsInstantBuffZoneItem(const wz::ItemTemplate& item) {
+  return (item.spec_hp() != 0 || item.spec_mp() != 0) && item.spec_time() == 0;
+}
+
+[[nodiscard]] bool IsInBuffZone(const wz::BuffZoneInfo& zone, const int32_t x,
+                                const int32_t y) {
+  return x >= std::min(zone.x1, zone.x2) && x <= std::max(zone.x1, zone.x2) &&
+         y >= std::min(zone.y1, zone.y2) && y <= std::max(zone.y1, zone.y2);
+}
+
+}  // namespace
+
+void Field::UpdateBuffZones(const FieldClock::time_point now) {
+  const std::span<const wz::BuffZoneInfo> zones = field_template_->buff_zones();
+  if (zones.empty() || instance_ == nullptr) {
+    return;
+  }
+  if (user_pool_.empty()) {
+    next_buff_zone_.fill(std::nullopt);
+    return;
+  }
+  for (size_t index = 0; index < zones.size(); ++index) {
+    const wz::BuffZoneInfo& zone = zones[index];
+    const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(zone.item_id);
+    if (zone.interval_seconds <= 0 || item == nullptr ||
+        !IsInstantBuffZoneItem(*item)) {
+      continue;
+    }
+    std::optional<FieldClock::time_point>& next = next_buff_zone_[index];
+    const std::chrono::seconds interval(zone.interval_seconds);
+    if (!next) {
+      next = now + interval;
+      continue;
+    }
+    if (now < *next) {
+      continue;
+    }
+    next = now + interval;
+    buff_zone_targets_.clear();
+    for (const user::User* user : user_pool_.users()) {
+      if (!user->dead() &&
+          IsInBuffZone(zone, user->position().x, user->position().y)) {
+        buff_zone_targets_.push_back(user->character_id());
+      }
+    }
+    for (const uint32_t character_id : buff_zone_targets_) {
+      user::User* user = user_pool_.Find(character_id);
+      if (user == nullptr || user->dead()) {
+        continue;
+      }
+      if (item->spec_hp() >= 0) {
+        std::ignore =
+            user->item_use().ApplyStatChangeItemEffect(zone.item_id, now);
+        continue;
+      }
+      const int32_t lost = std::min(-item->spec_hp(),
+                                    user->character_data().character_stat().hp);
+      if (lost <= 0) {
+        continue;
+      }
+      user->socket().SendPacket(
+          net::packets::user::UserEffectLocalIncDecHpEx(-lost));
+      user_pool_.BroadcastCoalesced(
+          net::packets::user::UserEffectRemoteIncDecHpEx(character_id, -lost),
+          user);
+      if (!zone.msg.empty()) {
+        user->socket().SendPacket(net::packets::user::UserChatMsg(
+            net::packets::user::ChatLogType::kSystem, zone.msg));
+      }
+      user->stat().IncHp(-lost);
+    }
+  }
+}
+
+void Field::ApplyObstacleDisease(user::User& user,
+                                 const combat::HitRequest& hit,
+                                 const FieldClock::time_point now) {
+  const int32_t disease = hit.obstacle >> combat::kObstacleDiseaseShift;
+  const int32_t level = hit.obstacle & combat::kObstacleLevelMask;
+  if (disease == 0) {
+    return;
+  }
+  const bool declared = std::ranges::any_of(
+      field_template_->obstacles(), [&](const wz::ObstacleInfo& obstacle) {
+        return obstacle.disease == disease && obstacle.level == level &&
+               int64_t{hit.damage} * util::kPercent <=
+                   int64_t{obstacle.damage} *
+                       (util::kPercent + combat::kObstacleDamageSpreadPercent);
+      });
+  if (!declared) {
+    util::LogWarn(
+        "[Hit] {} obstacle pair not in field {}: disease {} level {} for {}",
+        user.character_id(), field_id(), disease, level, hit.damage);
+    return;
+  }
+  std::ignore = ApplyMobDisease(user, disease, level, now);
 }
 
 }  // namespace lonems::game::field

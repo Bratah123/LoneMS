@@ -27,6 +27,8 @@ Result<bool> RewardBoxItemExists(Connection& connection, const uint32_t sn) {
       });
 }
 
+}  // namespace
+
 Result<uint32_t> InsertRewardBoxRow(Connection& connection,
                                     const RewardBoxRow& row) {
   Statement& insert = connection.statement(StatementId::kInsertRewardBoxItem);
@@ -39,8 +41,6 @@ Result<uint32_t> InsertRewardBoxRow(Connection& connection,
   }
   return static_cast<uint32_t>(insert.insert_id());
 }
-
-}  // namespace
 
 Result<std::vector<RewardBoxRow>> LoadRewardBox(Connection& connection,
                                                 const uint32_t character_id,

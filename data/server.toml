@@ -3,9 +3,7 @@
 # Don't change this, the client expects this IP when doing the handshake
 public_address = "8.31.99.141"
 
-# World names from Scania to Renegades, in the order the world list shows
 worlds = ["Scania"]
-# 1 to 20
 channels_per_world = 3
 
 # Channel numbers start at 1 and use the same selection in every world
@@ -16,7 +14,7 @@ channels = [1, 2]
 # Mob kills award Maple Points independently of the buffed channel toggle
 [mob_maple_points]
 enabled = false
-# Each kill rolls this % above or below the mob's average, 0 to 100
+chance_percent = 90
 spread_percent = 5
 party_share_percent = 25
 party_bonus_percent = 5
@@ -35,8 +33,9 @@ channels = 1
 exp = 100
 meso = 10
 drop = 10
-# Maple Points from mob kills and NX Credit or Maple Points from party quest clears
 nx = 1
+mob_capacity = 1
+mob_spawn_rate = 1
 
 # Don't change this, client connects to these ports be default (unless you know what you're doing)
 [ports]

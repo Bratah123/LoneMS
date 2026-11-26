@@ -607,6 +607,7 @@ lonems_add_unity_group(user_skill
     src/game/skill/sengoku/kanna/kanna1.cc
     src/game/skill/skill_event.cc
     src/game/skill/zero/zero_chain.cc
+    src/game/skill/flying.cc
 )
 lonems_add_unity_group(user_script
     src/script/binding/agent_w_binding.cc
@@ -661,6 +662,7 @@ lonems_add_unity_group(user_game_2
     src/game/mini_room/board_game/one_card.cc
     src/game/mini_room/mini_games/omok.cc
     src/game/mini_room/mini_room.cc
+    src/game/reward_box/level_gift.cc
     src/net/packets/mini_room/board_game_packet.cc
     src/net/packets/mini_room/mini_room_packet.cc
     src/net/packets/stage/stage_packet.cc

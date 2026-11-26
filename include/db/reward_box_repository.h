@@ -43,6 +43,10 @@ struct RewardBoxWriteAttempt {
 [[nodiscard]] Result<std::vector<RewardBoxRow>> LoadRewardBox(
     Connection& connection, uint32_t character_id, int64_t now, uint32_t limit);
 
+// The new sn. Run inside the Connection::Transaction that owns the change
+[[nodiscard]] Result<uint32_t> InsertRewardBoxRow(Connection& connection,
+                                                  const RewardBoxRow& row);
+
 // The new sn, once per attempt. A missing character is IsNoReferencedRow
 [[nodiscard]] Result<uint32_t> InsertRewardBoxItem(
     Connection& connection, const RewardBoxRow& row,

@@ -40,6 +40,9 @@ namespace {
  */
 // The highest EXP, meso, drop or NX multiplier the file may set
 constexpr int64_t kMaxRate = 1000;
+// The mob capacity and spawn rate multipliers the file may set
+constexpr double kMinMobRate = 0.1;
+constexpr double kMaxMobRate = 10.0;
 constexpr int64_t kMaxPort = std::numeric_limits<uint16_t>::max();
 
 // LoneClient's WSPConnect hook redirects only this Nexon /24
@@ -128,16 +131,21 @@ constexpr std::array<std::string_view, kRaceSelectCount> MakeRaceKeyNames() {
 
 constexpr std::array<std::string_view, kRaceSelectCount> kRaceKeyNames =
     MakeRaceKeyNames();
-constexpr std::array<std::string_view, 4> kRateKeys = {"exp", "meso", "drop",
-                                                       "nx"};
+constexpr std::array<std::string_view, 6> kRateKeys = {
+    "exp", "meso", "drop", "nx", "mob_capacity", "mob_spawn_rate"};
 constexpr std::array<std::string_view, 5> kPortKeys = {
     "login", "channel_base", "channel_world_stride", "cash_shop", "chat"};
 constexpr std::array<std::string_view, 2> kGmBoardKeys = {"index", "url"};
 constexpr std::array<std::string_view, 2> kBuffedChannelKeys = {"enabled",
                                                                 "channels"};
-constexpr std::array<std::string_view, 5> kMobMaplePointKeys = {
-    "enabled", "spread_percent", "party_share_percent", "party_bonus_percent",
+constexpr std::array<std::string_view, 6> kMobMaplePointKeys = {
+    "enabled",
+    "chance_percent",
+    "spread_percent",
+    "party_share_percent",
+    "party_bonus_percent",
     "party_bonus_max_percent"};
+constexpr int32_t kMinMobMaplePointChancePercent = 1;
 
 ServerSettings& MutableSettings() {
   static ServerSettings settings;
@@ -173,6 +181,20 @@ class SettingsLoader : public util::TomlReader<ServerSettingsLoadError> {
             TomlReader::Int<T>(table, key, min, max)) {
       out = *value;
     }
+  }
+
+  void Double(const toml::table& table, const std::string_view key,
+              const double min, const double max, double& out) {
+    const std::optional<double> value = TomlReader::Double(table, key);
+    if (!value) {
+      return;
+    }
+    if (*value < min || *value > max) {
+      Error(*table.get(key), key,
+            std::format("{} is out of range {}..{}", *value, min, max));
+      return;
+    }
+    out = *value;
   }
 
   void Bool(const toml::table& table, const std::string_view key, bool& out) {
@@ -520,6 +542,8 @@ ServerSettingsLoadResult LoadServerSettings(const std::filesystem::path& path) {
   if (const toml::table* points = loader.Table(root, "mob_maple_points")) {
     loader.CheckKeys(*points, kMobMaplePointKeys, "[mob_maple_points]");
     loader.Bool(*points, "enabled", settings.mob_maple_points_enabled);
+    loader.Int(*points, "chance_percent", kMinMobMaplePointChancePercent,
+               util::kPercent32, settings.mob_maple_point_chance_percent);
     loader.Int(*points, "spread_percent", 0, util::kPercent,
                settings.mob_maple_point_spread_percent);
     loader.Int(*points, "party_share_percent", 0, util::kPercent,
@@ -563,6 +587,10 @@ ServerSettingsLoadResult LoadServerSettings(const std::filesystem::path& path) {
     loader.Int(*rates, "meso", 1, kMaxRate, settings.meso_rate);
     loader.Int(*rates, "drop", 1, kMaxRate, settings.drop_rate);
     loader.Int(*rates, "nx", 1, kMaxRate, settings.nx_rate);
+    loader.Double(*rates, "mob_capacity", kMinMobRate, kMaxMobRate,
+                  settings.mob_capacity_rate);
+    loader.Double(*rates, "mob_spawn_rate", kMinMobRate, kMaxMobRate,
+                  settings.mob_spawn_rate);
   }
   if (const toml::table* ports = loader.Table(root, "ports")) {
     loader.CheckKeys(*ports, kPortKeys, "[ports]");
@@ -622,8 +650,10 @@ void InitServerSettings() {
   util::LogInfo(
       "Settings from {}: worlds {} with {} channels each, public address "
       "{}.{}.{}.{}, login port {}, channel ports from {}, cash shop port {}, "
-      "chat port {}, rates EXP x{} meso x{} drop x{} NX x{}, races {}, "
-      "GM board {}, buffed channels {} [{}], mob Maple Points {} +/-{}% "
+      "chat port {}, rates EXP x{} meso x{} drop x{} NX x{} mob capacity x{} "
+      "mob spawn x{}, races {}, "
+      "GM board {}, buffed channels {} [{}], mob Maple Points {} on {}% of "
+      "kills +/-{}% "
       "(party share {}%, "
       "top damager +{}% per member up to {}%), Lie Detector "
       "every {} kills, Star Planet channels {}, daily reset "
@@ -633,13 +663,15 @@ void InitServerSettings() {
       settings.public_address[2], settings.public_address[3],
       settings.login_port, settings.channel_port_base, settings.cash_shop_port,
       settings.chat_port, settings.exp_rate, settings.meso_rate,
-      settings.drop_rate, settings.nx_rate, races,
+      settings.drop_rate, settings.nx_rate, settings.mob_capacity_rate,
+      settings.mob_spawn_rate, races,
       settings.gm_board_index == 0
           ? std::string("off")
           : std::format("{} at {}", settings.gm_board_index,
                         settings.gm_board_url),
       settings.buffed_channels_enabled ? "on" : "off", buffed_channels,
       settings.mob_maple_points_enabled ? "on" : "off",
+      settings.mob_maple_point_chance_percent,
       settings.mob_maple_point_spread_percent,
       settings.mob_maple_point_party_share_percent,
       settings.mob_maple_point_party_bonus_percent,

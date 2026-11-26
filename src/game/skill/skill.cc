@@ -1261,6 +1261,10 @@ int32_t GetNoviceSkillRoot(const int32_t job) {
   return kJobsPerRace * (job / kJobsPerRace);
 }
 
+int32_t GetNoviceSkillAsRace(const int32_t skill_id, const int32_t job) {
+  return skill_id + (kSkillsPerRoot * GetNoviceSkillRoot(job));
+}
+
 int32_t GetNoviceSkillFromRace(const int32_t skill_id) {
   if (std::ranges::contains(kNoviceSkillFromRaceAliases,
                             static_cast<SkillId>(skill_id))) {

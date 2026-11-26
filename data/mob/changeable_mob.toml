@@ -562,6 +562,41 @@ exp = 0
 attack = 0
 reference = 9300137
 
+# Dragon Rider (240080100-240080500, Lv. 120+): at level 120 each row gives
+# the Mob.wz HP, EXP and attack (normal row 115,200 HP, 2,420 EXP, 760 attack;
+# boss row 5,400,000 HP, 77,500 EXP, 1,120 attack) and grows with the level
+# rows above it. The Hawks, Eagles and Wyverns scale from Soaring Hawk 8300000
+# by their Mob.wz HP and EXP. Dragonoir and the Dragon Rider are
+# partyQuestBoss2, so these rows by template keep them off the Rex row
+[[typed]]
+templates = [8300000, 8300001, 8300002, 8300003, 8300004]
+kind = "normal"
+hp = 261
+exp = 148
+attack = 140
+reference = 8300000
+
+[[typed]]
+templates = [8300005]
+kind = "boss"
+hp = 60
+exp = 17
+attack = 233
+
+[[typed]]
+templates = [8300006]
+kind = "boss"
+hp = 1981
+exp = 413
+attack = 152
+
+[[typed]]
+templates = [8300007]
+kind = "boss"
+hp = 2185
+exp = 697
+attack = 220
+
 # Romeo and Juliet: both Frankenroids of each side are changeableMob in
 # Mob.wz. 17% of the level 100 boss row is about Frankenroid's 627,000 HP and
 # the Angry ones take their Mob.wz ratio (about 822,000)

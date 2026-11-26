@@ -1344,6 +1344,38 @@ LONEMS_SCRIPT_METHOD(User, skillLevel, "(self, skillId: number) -> number") {
   return args.Return(found != skills.end() ? found->level : 0);
 }
 
+// Item 0 when some line would not fit, so a full bag cannot steer the roll
+LONEMS_SCRIPT_METHOD(User, rollItemReward,
+                     "(self, tableItemId: number, spentItemId: number?) -> "
+                     "(number?, number?)") {
+  const user::User& user = ResolveUser(self, args.state());
+  const game::field::Field* field = user.field();
+  const std::span<const wz::ItemReward> rewards =
+      wz::ItemInfo::Get().GetItemRewards(args.CheckInt(1));
+  const int32_t spent_item_id = args.OptInt(2, 0);
+  if (field == nullptr || rewards.empty()) {
+    return ScriptArgs::Return();
+  }
+  for (const wz::ItemReward& line : rewards) {
+    const std::array deltas = {
+        user::ItemDelta{.item_id = spent_item_id, .count = -1},
+        user::ItemDelta{.item_id = line.item_id, .count = line.count}};
+    const std::span<const user::ItemDelta> change =
+        spent_item_id != 0 ? std::span<const user::ItemDelta>(deltas)
+                           : std::span<const user::ItemDelta>(deltas).last(1);
+    if (user.inventory().CanExchangeItems(change).has_value()) {
+      return args.Return(0);
+    }
+  }
+  const wz::ItemReward* reward =
+      game::item::RollItemReward(rewards, *field->rng());
+  if (reward == nullptr) {
+    return ScriptArgs::Return();
+  }
+  static_cast<void>(args.Return(reward->item_id));
+  return 1 + args.Return(reward->count);
+}
+
 LONEMS_SCRIPT_METHOD(User, questState, "(self, questId: number) -> number") {
   return args.Return(static_cast<int32_t>(std::to_underlying(
       GetQuestState(ResolveUser(self, args.state()).character_data(),

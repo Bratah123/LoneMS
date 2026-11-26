@@ -495,6 +495,7 @@ declare class User
     function retreatVoyage(self): boolean
     function returnToStarArena(self): never
     function revivePet(self, sn: string, lifeItemId: number): boolean
+    function rollItemReward(self, tableItemId: number, spentItemId: number?): (number?, number?)
     function rollNebuliteBox(self): number
     function screenAutoLetterBox(self, path: string, z: number?): ()
     function screenEffect(self, path: string): ()
@@ -572,9 +573,11 @@ declare function fieldLevelLimit(fieldId: number): number?
 declare function fieldName(fieldId: number): string
 declare function itemBuffMinutes(itemId: number): number
 declare function itemSlotMax(itemId: number): number
+declare function jobCategory(job: number): number
 declare function log(message: string): ()
 declare function monsterParkCourse(slug: string): { field: number, name: string, tier: string, levelMin: number, levelMax: number }?
 declare function monsterParkExtreme(slug: string): { field: number, name: string, bossLastForm: number }?
+declare function noviceSkillAsRace(skillId: number, job: number): number
 declare function partyQuestByButton(buttonCode: number): { questId: number, levelMin: number, levelMax: number }?
 declare function theSeedFloorExp(floor: number): number
 declare function theSeedFloorPoints(floor: number): number

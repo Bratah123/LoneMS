@@ -832,6 +832,12 @@ bool StartEvent(ChannelServer& server, user::User& user,
       config.party_quest_start.mob_level = prepared->mob_level;
       config.party_quest_start.leader_id = user.character_id();
     }
+    if (const game::field::Field* entry = user.field();
+        config.party_quest->return_to_entry_field && entry != nullptr &&
+        std::ranges::contains(config.party_quest->entry_fields,
+                              entry->field_id())) {
+      config.return_field = entry->field_id();
+    }
     if (admission && !whole_party) {
       for (user::User* member : admission->users().subspan(1)) {
         party.push_back(member);

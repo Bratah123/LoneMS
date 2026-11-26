@@ -497,6 +497,8 @@ std::optional<std::string> ReadPartyQuestTable(
   definition.close_below_min =
       PartyQuestBool(thread, quest, "closeBelowMin", true);
   definition.pull_party = PartyQuestBool(thread, quest, "pullParty", false);
+  definition.return_to_entry_field =
+      PartyQuestBool(thread, quest, "returnToEntryField", false);
   if (const std::optional<int64_t> limit =
           PartyQuestInt(thread, quest, "timeLimit")) {
     if (*limit < 0) {

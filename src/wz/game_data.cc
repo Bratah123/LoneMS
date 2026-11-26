@@ -161,10 +161,11 @@ FieldInfo LoadFieldInfo(const WzPackage& package) {
   util::LogInfo(
       "[Wz] FieldInfo: {} fields ({} linked), {} footholds, {} ladders/ropes, "
       "{} portals, {} life, {} reactors, {} areas, {} seats, {} tagged "
-      "objects in {:.0f} ms.",
+      "objects, {} buff zones, {} disease obstacles in {:.0f} ms.",
       stats.fields, stats.linked_fields, stats.footholds, stats.ladder_ropes,
       stats.portals, stats.lives, stats.reactors, stats.areas, stats.seats,
-      stats.tagged_objects, util::MillisSince(start));
+      stats.tagged_objects, stats.buff_zones, stats.obstacles,
+      util::MillisSince(start));
   return info;
 }
 

@@ -20,13 +20,17 @@
 #include "db/character_repository.h"
 #include "db/connection.h"
 #include "db/guild_repository.h"
+#include "db/reward_box_repository.h"
 #include "game/character/character_data.h"
 #include "game/character/new_character.h"
 #include "game/job/job.h"
+#include "game/reward_box/level_gift.h"
+#include "game/reward_box/reward_box.h"
 #include "net/client_socket.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "net/packets/login/login_packet.h"
+#include "server/channel/reward_box.h"
 #include "server/login/login_client.h"
 #include "server/login/login_server.h"
 #include "server/migration/account_sessions.h"
@@ -852,6 +856,21 @@ db::Result<CreatedCharacter> CreateNewCharacter(
     return std::unexpected(std::move(character_id.error()));
   }
   character.mutable_character_stat().character_id = *character_id;
+  for (const game::reward_box::RewardBoxItem& gift :
+       game::reward_box::MakeNewCharacterGifts(util::NowUnixMillis())) {
+    if (const std::optional<std::string_view> refused =
+            server::CheckRewardBoxItem(gift);
+        refused) {
+      util::LogError("[LoginServer] New character gift {} is left out: {}.",
+                     gift.item_id, *refused);
+      continue;
+    }
+    if (auto sn = db::InsertRewardBoxRow(
+            connection, server::ToRewardBoxRow(gift, *character_id));
+        !sn) {
+      return std::unexpected(std::move(sn.error()));
+    }
+  }
   auto deck = db::LoadCharacterCardDeck(connection, account_id, world_id);
   if (!deck) {
     return std::unexpected(std::move(deck.error()));

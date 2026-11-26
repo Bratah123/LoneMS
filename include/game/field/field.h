@@ -1185,6 +1185,11 @@ class Field {
                           std::span<const combat::CounterMob> mobs, bool clone);
   // Map.wz decHP every decInterval, unless the user has the protectItem
   void UpdateFieldDecHp(FieldClock::time_point now);
+  // Map.wz BuffZone ticks of instant HP / MP items, in instanced fields
+  void UpdateBuffZones(FieldClock::time_point now);
+  // CP 111 -2 / -3: the disease of an obstacle this field places
+  void ApplyObstacleDisease(user::User& user, const combat::HitRequest& hit,
+                            FieldClock::time_point now);
 
   struct Pools;
 
@@ -1203,6 +1208,9 @@ class Field {
   std::unique_ptr<FpsModeState> fps_mode_;
   std::optional<FieldClock::time_point> next_field_dec_hp_;
   std::vector<uint32_t> field_dec_hp_targets_;
+  std::array<std::optional<FieldClock::time_point>, wz::kMaxBuffZones>
+      next_buff_zone_{};
+  std::vector<uint32_t> buff_zone_targets_;
   std::optional<uint8_t> witchtower_score_;
   std::unique_ptr<MobAttackGuard> mob_attack_guard_;
   std::unique_ptr<star_planet::ScreenBoard> screen_board_;

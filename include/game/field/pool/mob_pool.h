@@ -151,6 +151,8 @@ class MobPool {
   [[nodiscard]] std::span<const MobGen> gens() const { return gens_; }
   [[nodiscard]] const MobCapacity& capacity() const { return capacity_; }
   void IncreasePopulation(int32_t percent);
+  // Only before the first spawn, like IncreasePopulation
+  void ApplyServerRates(double capacity_rate, double spawn_rate);
   void set_ref_image_mobs(std::span<const MobImageOverride> images) {
     ref_image_mobs_ = images;
   }

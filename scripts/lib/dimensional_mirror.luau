@@ -40,6 +40,7 @@ local hubs: { [string]: { fields: { number }, fallback: number? } } = {
 	seed = { fields = { 992000000 } },
 	alienVisitors = { fields = { 861000000 } },
 	tynerum = { fields = { 863010000 } },
+	crimsonSky = { fields = { 240080000 }, fallback = 240030102 },
 }
 
 type Destination = {
@@ -65,6 +66,7 @@ local destinations: { Destination } = {
 	{ button = 3, field = 980030000, hub = "carnival", guide = 1302 },
 	{ button = 4, field = 923020000, hub = "seaOfFog" },
 	{ button = 5, field = 926010000, hub = "pyramid" },
+	{ button = 17, field = 240080000, hub = "crimsonSky", event = "dragon_rider" },
 	{ button = 25, field = 913050010, hub = "alliance" },
 	{ button = 27, field = 262010000, hub = "azwan", guide = 1342 },
 	{ button = 28, field = 252000000, hub = "goldenTemple", guide = 1338 },

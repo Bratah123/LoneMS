@@ -15,6 +15,7 @@
 #include <stdexcept>
 #include <string_view>
 #include <system_error>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -607,6 +608,125 @@ SectionRange ParseFieldTaggedObjects(const int32_t field_id, WzProperty image,
   return range;
 }
 
+SectionRange ParseBuffZones(const int32_t field_id, WzProperty dir,
+                            std::vector<BuffZoneInfo>& zones) {
+  SectionRange range{
+      .offset = zones.size(), .count = 0, .present = static_cast<bool>(dir)};
+  for (const WzProperty zone : dir) {
+    if (zones.size() - range.offset == kMaxBuffZones) {
+      util::LogWarn("[Wz] Map.wz field {}: BuffZone has over {} zones",
+                    field_id, kMaxBuffZones);
+      break;
+    }
+    zones.push_back({.name = zone.name(),
+                     .x1 = zone.GetInt("x1", 0),
+                     .y1 = zone.GetInt("y1", 0),
+                     .x2 = zone.GetInt("x2", 0),
+                     .y2 = zone.GetInt("y2", 0),
+                     .item_id = zone.GetInt("ItemID", 0),
+                     .interval_seconds = zone.GetInt("Interval", 0),
+                     .duration = zone.GetInt("Duration", 0),
+                     .msg = zone["msg"].GetString()});
+  }
+  range.count = zones.size() - range.offset;
+  return range;
+}
+
+// An Obj.wz node a layer obj names by oS / l0 / l1 / l2
+struct ObstacleNode {
+  std::string_view image;
+  std::string_view l0;
+  std::string_view l1;
+  std::string_view l2;
+  ObstacleInfo info;
+
+  [[nodiscard]] auto key() const { return std::tie(image, l0, l1, l2); }
+};
+
+constexpr std::string_view kImageSuffix = ".img";
+
+// Every Map.wz/Obj node with obstacle and a disease, sorted by its path
+std::vector<ObstacleNode> IndexDiseaseObstacles(WzProperty obj_dir) {
+  std::vector<ObstacleNode> index;
+  for (const WzProperty image : obj_dir) {
+    std::string_view image_name = image.name();
+    if (!image_name.ends_with(kImageSuffix)) {
+      continue;
+    }
+    image_name.remove_suffix(kImageSuffix.size());
+    for (const WzProperty l0 : image) {
+      for (const WzProperty l1 : l0) {
+        for (const WzProperty l2 : l1) {
+          const int32_t disease = l2.GetInt("disease", 0);
+          if (l2.GetInt("obstacle", 0) == 0 || disease == 0) {
+            continue;
+          }
+          index.push_back({.image = image_name,
+                           .l0 = l0.name(),
+                           .l1 = l1.name(),
+                           .l2 = l2.name(),
+                           .info = {.damage = l2.GetInt("damage", 0),
+                                    .disease = disease,
+                                    .level = l2.GetInt("level", 0)}});
+        }
+      }
+    }
+  }
+  std::ranges::sort(index, {}, &ObstacleNode::key);
+  return index;
+}
+
+SectionRange ParseFieldObstacles(const int32_t field_id, WzProperty image,
+                                 std::span<const ObstacleNode> index,
+                                 std::vector<ObstacleInfo>& obstacles) {
+  SectionRange range{.offset = obstacles.size(), .count = 0, .present = false};
+  for (const std::string_view layer_name : kTaggedObjectLayerNames) {
+    const WzProperty layer = image[layer_name];
+    if (!layer) {
+      continue;
+    }
+    range.present = true;
+    if (index.empty()) {
+      continue;
+    }
+    for (const WzProperty object : layer["obj"]) {
+      const auto key =
+          std::make_tuple(object["oS"].GetString(), object["l0"].GetString(),
+                          object["l1"].GetString(), object["l2"].GetString());
+      const auto found =
+          std::ranges::lower_bound(index, key, {}, &ObstacleNode::key);
+      if (found == index.end() || found->key() != key) {
+        continue;
+      }
+      const ObstacleInfo& info = found->info;
+      const std::span<const ObstacleInfo> placed =
+          std::span(obstacles).subspan(range.offset);
+      if (std::ranges::any_of(placed, [&info](const ObstacleInfo& other) {
+            return other.damage == info.damage &&
+                   other.disease == info.disease && other.level == info.level;
+          })) {
+        continue;
+      }
+      if (placed.size() == kMaxFieldObstacles) {
+        util::LogWarn(
+            "[Wz] Map.wz field {}: over {} disease obstacles, the rest are "
+            "ignored",
+            field_id, kMaxFieldObstacles);
+        range.count = obstacles.size() - range.offset;
+        return range;
+      }
+      obstacles.push_back(info);
+    }
+  }
+  range.count = obstacles.size() - range.offset;
+  return range;
+}
+
+struct FieldHazardRanges {
+  SectionRange buff_zones;
+  SectionRange obstacles;
+};
+
 struct EscortNodeRange {
   SectionRange range;
   int32_t start = 0;
@@ -959,6 +1079,9 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
   std::vector<SectionRange> own_tagged_ranges;
   std::vector<EscortNodeRange> own_escort_ranges;
   std::vector<FieldStageSectionRanges> own_stage_ranges;
+  std::vector<FieldHazardRanges> own_hazard_ranges;
+  const std::vector<ObstacleNode> obstacle_index =
+      IndexDiseaseObstacles(map_wz.root()["Obj"]);
   for (const WzProperty group : map_wz.root()["Map"]) {
     if (!group.name().starts_with("Map")) {
       continue;
@@ -983,6 +1106,11 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
       own_stage_ranges.push_back(ParseFieldStageSections(
           *field_id, image, info.tagged_object_regens_,
           info.mob_teleport_points_, info.no_skill_values_));
+      own_hazard_ranges.push_back(
+          {.buff_zones =
+               ParseBuffZones(*field_id, image["BuffZone"], info.buff_zones_),
+           .obstacles = ParseFieldObstacles(*field_id, image, obstacle_index,
+                                            info.obstacles_)});
       info.fields_.push_back(field);
     }
   }
@@ -1027,6 +1155,8 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
   info.tagged_object_regens_.shrink_to_fit();
   info.mob_teleport_points_.shrink_to_fit();
   info.no_skill_values_.shrink_to_fit();
+  info.buff_zones_.shrink_to_fit();
+  info.obstacles_.shrink_to_fit();
   for (size_t i = 0; i < info.fields_.size(); ++i) {
     FieldTemplate& field = info.fields_[i];
     SectionRanges ranges = sorted_ranges[i];
@@ -1103,6 +1233,18 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
             SliceSection(info.no_skill_values_, stage.only_use_skill_classes),
         .skills =
             SliceSection(info.no_skill_values_, stage.only_use_skill_skills)};
+    FieldHazardRanges hazard = own_hazard_ranges[order[i]];
+    if (target_index != util::FlatIntIndex::kNotFound) {
+      const FieldHazardRanges& linked = own_hazard_ranges[order[target_index]];
+      if (!hazard.buff_zones.present) {
+        hazard.buff_zones = linked.buff_zones;
+      }
+      if (!hazard.obstacles.present) {
+        hazard.obstacles = linked.obstacles;
+      }
+    }
+    field.buff_zones_ = SliceSection(info.buff_zones_, hazard.buff_zones);
+    field.obstacles_ = SliceSection(info.obstacles_, hazard.obstacles);
   }
 
   info.stats_.fields = info.fields_.size();
@@ -1116,6 +1258,8 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
   info.stats_.direction_nodes = info.direction_nodes_.size();
   info.stats_.tagged_objects = info.tagged_objects_.size();
   info.stats_.escort_nodes = info.escort_nodes_.size();
+  info.stats_.buff_zones = info.buff_zones_.size();
+  info.stats_.obstacles = info.obstacles_.size();
 
   for (const WzProperty world_map : map_wz.root()["WorldMap"]) {
     for (const WzProperty spot : world_map["MapList"]) {

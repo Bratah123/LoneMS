@@ -158,6 +158,8 @@ enum class FieldTransferError : uint8_t {
 
 // get_novice_skill_root 0x8BC8E0: the beginner skill root of a job
 [[nodiscard]] int32_t GetNoviceSkillRoot(int32_t job);
+// get_novice_skill_as_race 0xC4C810: a root 0 beginner skill on the job's root
+[[nodiscard]] int32_t GetNoviceSkillAsRace(int32_t skill_id, int32_t job);
 
 // check_skill_root 0xCD99E0 without its stolen and making skill cases
 [[nodiscard]] bool CheckSkillRoot(int32_t job, int32_t skill_id);

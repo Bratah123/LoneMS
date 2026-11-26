@@ -49,7 +49,10 @@ using game::reward_box::RewardBoxType;
 using game::reward_box::RewardFailReason;
 namespace packets = net::packets::wvs_context;
 
-db::RewardBoxRow ToRow(const RewardBoxItem& item, const uint32_t character_id) {
+}  // namespace
+
+db::RewardBoxRow ToRewardBoxRow(const RewardBoxItem& item,
+                                const uint32_t character_id) {
   db::RewardBoxRow row;
   row.sn = item.sn;
   row.character_id = character_id;
@@ -64,6 +67,8 @@ db::RewardBoxRow ToRow(const RewardBoxItem& item, const uint32_t character_id) {
   row.description.assign(item.description);
   return row;
 }
+
+namespace {
 
 std::optional<RewardBoxItem> FromRow(const db::RewardBoxRow& row) {
   if (!game::reward_box::IsRewardBoxType(row.type)) {
@@ -217,7 +222,7 @@ void Claim(ChannelServer& server, user::User& user, const uint32_t sn) {
     return;
   }
   RewardBoxItem item = *found;
-  const db::RewardBoxRow row = ToRow(item, user.character_id());
+  const db::RewardBoxRow row = ToRewardBoxRow(item, user.character_id());
   reward_box.set_pending_claim(sn);
   server.database().Run(
       row.character_id, server.game_context().get_executor(),
@@ -383,7 +388,7 @@ void LoadRewardBox(ChannelServer& server, user::User& user) {
 
 void GiveRewardBox(ChannelServer& server, user::User& user,
                    RewardBoxItem item) {
-  const db::RewardBoxRow row = ToRow(item, user.character_id());
+  const db::RewardBoxRow row = ToRewardBoxRow(item, user.character_id());
   server.database().Run(
       row.character_id, server.game_context().get_executor(),
       [row, attempt = db::RewardBoxWriteAttempt{}](
@@ -417,7 +422,7 @@ namespace {
 void DeliverDojangGift(ChannelServer& server, user::User& user,
                        const RewardBoxItem& item,
                        const game::reward_box::DojangRankingGift gift) {
-  const auto row = ToRow(item, user.character_id());
+  const auto row = ToRewardBoxRow(item, user.character_id());
   user.inventory().mutable_reward_box().set_dojang_gift_pending(true);
   server.database().Run(
       row.character_id, server.game_context().get_executor(),
@@ -499,8 +504,9 @@ void StoreRewardBox(db::Database& database, const uint32_t character_id,
   }
   database.Run(
       character_id, reply_to,
-      [row = ToRow(item, character_id), attempt = db::RewardBoxWriteAttempt{}](
-          db::Connection& connection) mutable {
+      [row = ToRewardBoxRow(item, character_id),
+       attempt =
+           db::RewardBoxWriteAttempt{}](db::Connection& connection) mutable {
         return db::InsertRewardBoxItem(connection, row, attempt);
       },
       [character_id, done = std::move(done)](const db::Result<uint32_t>& sn) {

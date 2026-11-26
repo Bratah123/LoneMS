@@ -151,6 +151,8 @@ struct PartyQuestDefinition {
   bool close_below_min = true;
   // The first member into a newly started stage brings the rest inside
   bool pull_party = false;
+  // The run ends in the entry field the leader started it from
+  bool return_to_entry_field = false;
   PartyQuestLeaderLeave leader_leave = PartyQuestLeaderLeave::kContinue;
   bool scale_mobs = false;
   bool show_clock = true;

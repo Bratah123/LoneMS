@@ -445,18 +445,6 @@ entries = [
 ]
 
 [[mob]]
-id = 8300000  # Soaring Hawk , level 103
-entries = [
-  { item = 2870372, min = 1, max = 1, prob = 1000 },  # Soaring Hawk Familiar
-]
-
-[[mob]]
-id = 8300001  # Soaring Eagle, level 103
-entries = [
-  { item = 2870373, min = 1, max = 1, prob = 1000 },  # Soaring Eagle Familiar
-]
-
-[[mob]]
 id = 8500001  # [*]Papulatus Clock, level 125
 entries = [
   { item = 2870376, min = 1, max = 1, prob = 5000 },  # Papulatus Clock Familiar

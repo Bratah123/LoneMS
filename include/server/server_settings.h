@@ -35,11 +35,17 @@ struct ServerSettings {
   int32_t drop_rate = 1;
   // Multiplies Maple Points and NX Credit earned in play, never charges
   int32_t nx_rate = 1;
+  // Scales a shared field's mob capacity and its mobTime 0 lives
+  double mob_capacity_rate = 1.0;
+  // Divides a shared field's mob refill interval
+  double mob_spawn_rate = 1.0;
   std::vector<world::WorldId> worlds = {world::WorldId::kScania};
   uint8_t channels_per_world = 3;
   bool buffed_channels_enabled = true;
   std::vector<uint8_t> buffed_channels = {1, 2};
   bool mob_maple_points_enabled = true;
+  // The chance a kill pays Maple Points at all, rolled once per kill
+  int32_t mob_maple_point_chance_percent = 100;
   int32_t mob_maple_point_spread_percent = 20;
   int32_t mob_maple_point_party_share_percent = 100;
   int32_t mob_maple_point_party_bonus_percent = 5;
