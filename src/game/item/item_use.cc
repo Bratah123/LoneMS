@@ -156,8 +156,24 @@ std::string_view SpecStringName(const wz::ItemSpecString key) {
   return kSpecStringNames[std::to_underlying(key)];
 }
 
-const ItemBuffKey* FindItemBuffKey(const ItemSpecInt key) {
-  return util::FindPtr(kItemBuffKeys, key, &ItemBuffKey::key);
+struct ItemBuffSlot {
+  Cts stat = Cts{};
+  ItemBuffValue value = ItemBuffValue::kSpec;
+  bool valid = false;
+};
+
+constexpr auto kItemBuffLookup = [] {
+  std::array<ItemBuffSlot, kSpecIntNames.size()> table{};
+  for (const ItemBuffKey& entry : kItemBuffKeys) {
+    table[std::to_underlying(entry.key)] = {
+        .stat = entry.stat, .value = entry.value, .valid = true};
+  }
+  return table;
+}();
+
+const ItemBuffSlot* FindItemBuffKey(const ItemSpecInt key) {
+  const ItemBuffSlot& slot = kItemBuffLookup[std::to_underlying(key)];
+  return slot.valid ? &slot : nullptr;
 }
 
 // CalcBuffDefenseAttr 0x14884F0 compares the letter with I, F, L and S
@@ -188,6 +204,9 @@ void AddBuffStat(StatChangeEffect& effect, const Cts stat, const int32_t value,
 // The spec children that are not single values (con, morphRandom, ...)
 void ReadSpecNodes(const wz::ItemTemplate& item, StatChangeEffect& effect,
                    auto& on_unmapped) {
+  if (!item.has_spec_dir()) {
+    return;
+  }
   for (const wz::WzProperty child : item.spec()) {
     if (child.type() != wz::WzNodeType::kDirectory) {
       continue;
@@ -220,7 +239,7 @@ StatChangeEffect ReadStatChangeEffect(const wz::ItemTemplate& item,
   StatChangeEffect effect;
   const int32_t prob = item.spec_prob();
   for (const auto& [field, value] : item.spec_ints().all()) {
-    if (const ItemBuffKey* key = FindItemBuffKey(field); key != nullptr) {
+    if (const ItemBuffSlot* key = FindItemBuffKey(field); key != nullptr) {
       if (value == 0) {
         continue;
       }
@@ -403,7 +422,7 @@ std::optional<stat::CharacterTemporaryStat> FindItemBuffStat(
   if (name == kSpecIntNames.end()) {
     return std::nullopt;
   }
-  const ItemBuffKey* key = FindItemBuffKey(
+  const ItemBuffSlot* key = FindItemBuffKey(
       static_cast<ItemSpecInt>(std::distance(kSpecIntNames.begin(), name)));
   if (key == nullptr || key->value != ItemBuffValue::kSpec) {
     return std::nullopt;

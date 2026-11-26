@@ -299,17 +299,19 @@ void Field::ReleaseGather(user::User& user, const FieldClock::time_point now) {
 }
 
 void Field::UpdateGathering(const FieldClock::time_point now) {
-  std::array<uint32_t, kMaxGatherClaimsExpiredPerTick> expired{};
-  const size_t count =
-      pools_->reactor_pool.ExpireGatherClaims(now, user_pool_, expired);
-  for (const uint32_t character_id : std::span(expired).first(count)) {
-    user::User* user = user_pool_.Find(character_id);
-    if (user == nullptr) {
-      continue;
+  if (pools_->reactor_pool.has_active_gather_claims()) {
+    std::array<uint32_t, kMaxGatherClaimsExpiredPerTick> expired{};
+    const size_t count =
+        pools_->reactor_pool.ExpireGatherClaims(now, user_pool_, expired);
+    for (const uint32_t character_id : std::span(expired).first(count)) {
+      user::User* user = user_pool_.Find(character_id);
+      if (user == nullptr) {
+        continue;
+      }
+      user->profession().set_gather(std::nullopt);
+      user_pool_.Broadcast(
+          net::packets::gather::GatherActionSetEnd(character_id), user);
     }
-    user->profession().set_gather(std::nullopt);
-    user_pool_.Broadcast(net::packets::gather::GatherActionSetEnd(character_id),
-                         user);
   }
   if (channel_->rng != nullptr) {
     const rune_stone::RuneStone* stone = pools_->rune_stone_pool.stone();

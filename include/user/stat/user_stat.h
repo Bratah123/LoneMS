@@ -1,6 +1,7 @@
 #ifndef LONEMS_USER_STAT_USER_STAT_H_
 #define LONEMS_USER_STAT_USER_STAT_H_
 
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <memory>
@@ -8,6 +9,7 @@
 #include <span>
 #include <utility>
 
+#include "game/constants/companion/pet_constants.h"
 #include "game/skill/item_skill/item_skill.h"
 #include "game/skill/skill_level.h"
 #include "game/stat/secondary_stat.h"
@@ -81,6 +83,10 @@ class UserStat {
   [[nodiscard]] int32_t EquippedDecentLevel(
       const game::skill::DecentSkill skill) const {
     return real_equip_skill_bonus_.decent_levels.at(std::to_underlying(skill));
+  }
+  [[nodiscard]] int32_t total_chuc() const { return total_chuc_; }
+  [[nodiscard]] int32_t star_force_total_chuc() const {
+    return star_force_total_chuc_;
   }
   // Rebuilds the derived stats from this layer down after an input changed
   void RecalcStats(
@@ -197,7 +203,112 @@ class UserStat {
   }
 
  private:
+  struct PotentialEntry {
+    uint8_t pos = 0;
+    int32_t skill_id = 0;
+    uint8_t skill_level = 0;
+
+    friend bool operator==(const PotentialEntry&,
+                           const PotentialEntry&) = default;
+  };
+  struct ValidateSnapshot {
+    bool valid = false;
+    bool has_event_name_tag = false;
+    int32_t job = 0;
+    int32_t level = 0;
+    int32_t str = 0;
+    int32_t dex = 0;
+    int32_t int_ = 0;
+    int32_t luk = 0;
+    int32_t pop = 0;
+    int32_t max_hp = 0;
+    int32_t max_mp = 0;
+    int32_t craft_exp = 0;
+    int32_t will_exp = 0;
+    int32_t sense_exp = 0;
+    bool zero_beta = false;
+    uint32_t zero_link_cash_part = 0;
+    std::array<int32_t, game::constants::kPetSlotCount> active_pet_items{};
+    bool pendant_expired = true;
+    int32_t day_of_week = -1;
+    int32_t field_type = 0;
+    int32_t active_nick_item = 0;
+    int64_t farm_potential_time = 0;
+    int64_t purchased_skill_expiry = 0;
+    size_t skill_record_count = 0;
+    size_t account_skill_count = 0;
+    size_t equip_count = 0;
+    std::array<PotentialEntry, 3> potentials{};
+    size_t potential_count = 0;
+    uint64_t skill_values_hash = 0;
+    uint64_t guild_skills_hash = 0;
+    int32_t combat_orders = 0;
+    int32_t indie_all_skill = 0;
+    int32_t reshuffle_reason = 0;
+    int32_t smash_stack = 0;
+    int32_t smash_extra = 0;
+    int32_t surplus_supply = 0;
+    int32_t beast_mode = 0;
+    int32_t ride_vehicle = 0;
+    int32_t ride_vehicle_reason = 0;
+    int32_t dice = 0;
+    game::stat::DiceInfo dice_info{};
+    int32_t jaguar_count = 0;
+    int32_t dispel_item_option = 0;
+    int32_t dispel_item_option_by_field = 0;
+    int32_t cts_str = 0;
+    int32_t cts_dex = 0;
+    int32_t cts_int = 0;
+    int32_t cts_luk = 0;
+    int32_t basic_stat_up = 0;
+    int32_t indie_all_stat = 0;
+    int32_t indie_str = 0;
+    int32_t indie_dex = 0;
+    int32_t indie_int = 0;
+    int32_t indie_luk = 0;
+    int32_t craft = 0;
+    int32_t dex_r = 0;
+    int32_t spirit_link = 0;
+    int32_t spirit_link_reason = 0;
+    int32_t pvp_damage = 0;
+    int32_t pvp_damage_skill = 0;
+    int32_t indie_stat_r = 0;
+    int32_t emhp = 0;
+    int32_t inc_max_hp = 0;
+    int32_t indie_mhp = 0;
+    int32_t max_hp_buff = 0;
+    int32_t conversion = 0;
+    int32_t beast_form_mhp = 0;
+    int32_t inc_max_hpr = 0;
+    int32_t indie_mhpr = 0;
+    int32_t mhp_cut_r = 0;
+    int32_t emmp = 0;
+    int32_t inc_max_mp = 0;
+    int32_t indie_mmp = 0;
+    int32_t inc_max_mpr = 0;
+    int32_t indie_mmpr = 0;
+    int32_t howling_mmp = 0;
+    int32_t max_mp_buff = 0;
+    int32_t mmp_cut_r = 0;
+    int32_t indie_mdf = 0;
+    int32_t limit_mp = 0;
+    int32_t acc = 0;
+    int32_t indie_acc = 0;
+    int32_t eva = 0;
+    int32_t indie_eva = 0;
+    int32_t bless = 0;
+    int32_t adv_bless = 0;
+    int32_t useful_adv_bless = 0;
+    int32_t viper_energy_charge = 0;
+
+    [[nodiscard]] bool SamePassiveInputs(const ValidateSnapshot& other) const;
+    friend bool operator==(const ValidateSnapshot&,
+                           const ValidateSnapshot&) = default;
+  };
+
   User& user_;
+  [[nodiscard]] ValidateSnapshot CaptureValidateSnapshot(int64_t now) const;
+  void UpdateTotalChuc();
   // Gives the SP and AP of every job level a job change reaches, LP 58
   [[nodiscard]] uint64_t GrantJobAdvance(int32_t old_job);
   // Grants and takes back the set skill records the worn sets decide, LP 49
@@ -217,6 +328,12 @@ class UserStat {
   std::unique_ptr<Derived> derived_;
   game::stat::BasicStat basic_stat_;
   bool basic_stat_pendant_expired_ = true;
+  bool basic_stat_lagging_ = false;
+  bool passive_stat_lagging_ = false;
+  int64_t next_cash_option_expiry_ = 0;
+  int32_t total_chuc_ = 0;
+  int32_t star_force_total_chuc_ = 0;
+  ValidateSnapshot validate_snapshot_;
   game::stat::ForcedStat forced_stat_;
   game::stat::PassiveSkillData passive_skill_data_;
   // GetPassiveSkillData 0x1492DD0 bSub: the standby Zero form's, else null

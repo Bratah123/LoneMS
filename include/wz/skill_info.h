@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "util/flat_int_index.h"
 #include "wz/wz_package.h"
 
 namespace lonems::wz {
@@ -705,6 +706,7 @@ class SkillInfo {
   void LoadMobSkill(WzProperty mob_skill_img);
 
   std::vector<SkillEntry> entries_;
+  util::FlatIntIndex skill_index_;
   std::vector<int32_t> values_;
   std::vector<SkillRequirement> requirements_;
   std::vector<FinalAttack> final_attacks_;

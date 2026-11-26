@@ -196,7 +196,7 @@ void FriendService::SweepExpiredRequests() {
                             .friend_account = record.friend_account_id,
                             .requested_at = record.requested_at};
       database_.Run(
-          world_id_, context_.get_executor(),
+          uint64_t{world_id_} + 3, context_.get_executor(),
           [world_id = world_id_, pair](db::Connection& connection)
               -> db::Result<db::FriendCancelResult> {
             if (pair.is_account) {
@@ -430,7 +430,7 @@ void FriendService::BeginLoad(FriendOnline& online) {
       .account_id = online.account_id,
       .expired_before = util::NowUnixMillis() - kFriendRequestTimeoutMillis};
   database_.Run(
-      world_id_, context_.get_executor(),
+      uint64_t{world_id_} + 3, context_.get_executor(),
       [request](db::Connection& connection) {
         return db::LoadFriends(connection, request);
       },
@@ -544,7 +544,7 @@ void FriendService::OnCharacterDeleted(const uint32_t character_id) {
       }
     }
     database_.Run(
-        world_id_, context_.get_executor(),
+        uint64_t{world_id_} + 3, context_.get_executor(),
         [world_id = world_id_, character_id](db::Connection& connection) {
           return db::RepointAccountFriends(connection, world_id, character_id);
         },
@@ -647,7 +647,7 @@ void FriendService::MoveGroup(FriendOnline& online, const FriendRecord& record,
                         .friend_account = record.friend_account_id,
                         .requested_at = 0};
   database_.Run(
-      world_id_, context_.get_executor(),
+      uint64_t{world_id_} + 3, context_.get_executor(),
       [world_id = world_id_, pair, stored_group,
        stored_memo](db::Connection& connection) {
         return pair.is_account
@@ -764,7 +764,7 @@ void FriendService::NewRequest(FriendOnline& online,
     }
   }
   database_.Run(
-      world_id_, context_.get_executor(),
+      uint64_t{world_id_} + 3, context_.get_executor(),
       [write](db::Connection& connection) {
         return db::CreateFriendRequest(connection, write);
       },
@@ -864,7 +864,7 @@ void FriendService::AcceptFriend(const uint32_t character_id,
                           .friend_account = record->friend_account_id,
                           .requested_at = 0};
     database_.Run(
-        world_id_, context_.get_executor(),
+        uint64_t{world_id_} + 3, context_.get_executor(),
         [world_id = world_id_, pair](db::Connection& connection) {
           return pair.is_account
                      ? db::AcceptAccountFriend(connection, world_id,
@@ -928,7 +928,7 @@ void FriendService::DeleteFriend(const uint32_t character_id,
                           .friend_account = record->friend_account_id,
                           .requested_at = 0};
     database_.Run(
-        world_id_, context_.get_executor(),
+        uint64_t{world_id_} + 3, context_.get_executor(),
         [world_id = world_id_, pair](db::Connection& connection) {
           return pair.is_account
                      ? db::DeleteAccountFriendPair(connection, world_id,
@@ -980,7 +980,7 @@ void FriendService::RefuseFriend(const uint32_t character_id,
                           .friend_account = record->friend_account_id,
                           .requested_at = 0};
     database_.Run(
-        world_id_, context_.get_executor(),
+        uint64_t{world_id_} + 3, context_.get_executor(),
         [world_id = world_id_, pair](
             db::Connection& connection) -> db::Result<db::FriendCancelResult> {
           if (pair.is_account) {
@@ -1085,7 +1085,7 @@ void FriendService::Convert(FriendOnline& online, const FriendRecord& record,
           util::MakeFixedString<db::kFriendNickColumnSize>(online.name),
       .requested_at = pair.requested_at};
   database_.Run(
-      world_id_, context_.get_executor(),
+      uint64_t{world_id_} + 3, context_.get_executor(),
       [write](db::Connection& connection) {
         return db::ConvertAccountFriend(connection, write);
       },
@@ -1196,7 +1196,7 @@ void FriendService::ModifyFriend(const uint32_t character_id,
     const db::FriendMemo memo =
         util::MakeFixedString<db::kFriendMemoColumnSize>(request.memo);
     database_.Run(
-        world_id_, context_.get_executor(),
+        uint64_t{world_id_} + 3, context_.get_executor(),
         [world_id = world_id_, is_account = request.is_account, character_id,
          account_id = online->account_id, key, nick,
          memo](db::Connection& connection) {
@@ -1253,10 +1253,11 @@ void FriendService::SetMessengerMode(const uint32_t character_id,
       return;
     }
     online->messenger_mode = mode;
-    database_.Run(world_id_, [character_id, mode](db::Connection& connection) {
-      return db::SetMessengerMode(connection, character_id,
-                                  std::to_underlying(mode));
-    });
+    database_.Run(uint64_t{world_id_} + 3,
+                  [character_id, mode](db::Connection& connection) {
+                    return db::SetMessengerMode(connection, character_id,
+                                                std::to_underlying(mode));
+                  });
     Send(*online, packets::SetMessengerMode(mode));
     const bool shown_online = mode == MessengerMode::kOnline;
     Notify(*online, shown_online,

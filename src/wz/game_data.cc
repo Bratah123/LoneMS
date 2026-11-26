@@ -1,6 +1,7 @@
 #include "wz/game_data.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdlib>
@@ -8,11 +9,13 @@
 #include <filesystem>
 #include <format>
 #include <memory>
+#include <optional>
 #include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <thread>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -458,58 +461,194 @@ WzConfig WzConfig::FromEnvironment() {
               EnvironmentPathOr("LONEMS_WZ_CACHE_DIR", LONEMS_WZ_CACHE_DIR)};
 }
 
-GameData::GameData(const WzConfig& config)
-    : packages_(OpenAllPackages(config)),
-      skill_info_(LoadSkillInfo(RequirePackage(packages_, "Skill.wz"))),
-      field_info_(LoadFieldInfo(RequirePackage(packages_, "Map.wz"))),
-      mob_info_(LoadMobInfo(RequirePackage(packages_, "Mob.wz"))),
-      mob_zone_info_(LoadMobZoneInfo(RequirePackage(packages_, "Etc.wz"))),
-      item_info_(LoadItemInfo(RequirePackage(packages_, "Item.wz"),
-                              RequirePackage(packages_, "Character.wz"),
-                              RequirePackage(packages_, "Etc.wz"))),
-      core_info_(CoreInfo::Load(RequirePackage(packages_, "Item.wz"))),
-      item_option_info_(
-          LoadItemOptionInfo(RequirePackage(packages_, "Item.wz"), item_info_)),
-      string_info_(LoadStringInfo(RequirePackage(packages_, "String.wz"))),
-      npc_info_(LoadNpcInfo(RequirePackage(packages_, "Npc.wz"))),
-      reactor_info_(LoadReactorInfo(RequirePackage(packages_, "Reactor.wz"))),
-      quest_info_(LoadQuestInfo(RequirePackage(packages_, "Quest.wz"))),
-      familiar_info_(LoadFamiliarInfo(RequirePackage(packages_, "Character.wz"),
-                                      RequirePackage(packages_, "Etc.wz"),
-                                      RequirePackage(packages_, "Skill.wz"),
-                                      mob_info_, item_info_)),
-      pet_info_(LoadPetInfo(item_info_)),
-      android_info_(LoadAndroidInfo(RequirePackage(packages_, "Etc.wz"))),
-      fox_man_info_(LoadFoxManInfo(RequirePackage(packages_, "Etc.wz"))),
-      monster_book_info_(
-          LoadMonsterBookInfo(RequirePackage(packages_, "Etc.wz"), item_info_)),
-      field_attack_obj_info_(
-          LoadFieldAttackObjInfo(RequirePackage(packages_, "Etc.wz"))),
-      inner_ability_info_(
-          LoadInnerAbilityInfo(RequirePackage(packages_, "Etc.wz"))),
-      waiting_lines_boss_info_(
-          LoadWaitingLinesBossInfo(RequirePackage(packages_, "Etc.wz"))),
-      mirror_dungeon_info_(
-          LoadMirrorDungeonInfo(RequirePackage(packages_, "Etc.wz"),
-                                RequirePackage(packages_, "String.wz"))),
-      time_gate_info_(LoadTimeGateInfo(RequirePackage(packages_, "Etc.wz"))),
-      p_quest_info_(LoadPQuestInfo(RequirePackage(packages_, "Quest.wz"))),
-      soul_collection_info_(
-          LoadSoulCollectionInfo(RequirePackage(packages_, "Etc.wz"))),
-      rune_stone_info_(LoadRuneStoneInfo(RequirePackage(packages_, "Etc.wz"))),
-      elite_mob_info_(LoadEliteMobInfo(packages_)),
-      level_up_incentive_info_(
-          LoadLevelUpIncentiveInfo(RequirePackage(packages_, "Etc.wz"))),
-      effect_art_info_(LoadEffectArtInfo(packages_)),
-      commerce_info_(LoadCommerceInfo(RequirePackage(packages_, "Etc.wz"),
-                                      RequirePackage(packages_, "Item.wz"))),
-      monster_defense_info_(LoadMonsterDefenseInfo(field_info_)),
-      making_skill_recipe_info_(MakingSkillRecipeInfo::Load(
-          RequirePackage(packages_, "Skill.wz"),
-          RequirePackage(packages_, "Character.wz"))),
-      star_planet_info_(LoadStarPlanetInfo(RequirePackage(packages_, "UI.wz"))),
-      tenth_board_game_info_(
-          LoadTenthBoardGameInfo(RequirePackage(packages_, "Etc.wz"))) {
+struct GameData::Loaded {
+  std::vector<std::unique_ptr<WzPackage>> packages;
+  std::optional<SkillInfo> skill_info;
+  std::optional<FieldInfo> field_info;
+  std::optional<MobInfo> mob_info;
+  std::optional<MobZoneInfo> mob_zone_info;
+  std::optional<ItemInfo> item_info;
+  std::optional<CoreInfo> core_info;
+  std::optional<ItemOptionInfo> item_option_info;
+  std::optional<StringInfo> string_info;
+  std::optional<NpcInfo> npc_info;
+  std::optional<ReactorInfo> reactor_info;
+  std::optional<QuestInfo> quest_info;
+  std::optional<FamiliarInfo> familiar_info;
+  std::optional<PetInfo> pet_info;
+  std::optional<AndroidInfo> android_info;
+  std::optional<FoxManInfo> fox_man_info;
+  std::optional<MonsterBookInfo> monster_book_info;
+  std::optional<FieldAttackObjInfo> field_attack_obj_info;
+  std::optional<InnerAbilityInfo> inner_ability_info;
+  std::optional<WaitingLinesBossInfo> waiting_lines_boss_info;
+  std::optional<MirrorDungeonInfo> mirror_dungeon_info;
+  std::optional<TimeGateInfo> time_gate_info;
+  std::optional<PQuestInfo> p_quest_info;
+  std::optional<SoulCollectionInfo> soul_collection_info;
+  std::optional<RuneStoneInfo> rune_stone_info;
+  std::optional<EliteMobInfo> elite_mob_info;
+  std::optional<LevelUpIncentiveInfo> level_up_incentive_info;
+  std::optional<EffectArtInfo> effect_art_info;
+  std::optional<CommerceInfo> commerce_info;
+  std::optional<MonsterDefenseInfo> monster_defense_info;
+  std::optional<MakingSkillRecipeInfo> making_skill_recipe_info;
+  std::optional<StarPlanetInfo> star_planet_info;
+  std::optional<TenthBoardGameInfo> tenth_board_game_info;
+};
+
+GameData::Loaded GameData::LoadAll(const WzConfig& config) {
+  Loaded loaded;
+  loaded.packages = OpenAllPackages(config);
+  const auto& packages = loaded.packages;
+  const WzPackage& skill_wz = RequirePackage(packages, "Skill.wz");
+  const WzPackage& map_wz = RequirePackage(packages, "Map.wz");
+  const WzPackage& mob_wz = RequirePackage(packages, "Mob.wz");
+  const WzPackage& etc_wz = RequirePackage(packages, "Etc.wz");
+  const WzPackage& item_wz = RequirePackage(packages, "Item.wz");
+  const WzPackage& character_wz = RequirePackage(packages, "Character.wz");
+  const WzPackage& string_wz = RequirePackage(packages, "String.wz");
+  const WzPackage& npc_wz = RequirePackage(packages, "Npc.wz");
+  const WzPackage& reactor_wz = RequirePackage(packages, "Reactor.wz");
+  const WzPackage& quest_wz = RequirePackage(packages, "Quest.wz");
+  const WzPackage& ui_wz = RequirePackage(packages, "UI.wz");
+
+  const auto run_wave = [](auto... tasks) {
+    constexpr size_t kTaskCount = sizeof...(tasks);
+    std::array<std::exception_ptr, kTaskCount> errors{};
+    {
+      std::array<std::jthread, kTaskCount> threads;
+      size_t index = 0;
+      ((threads[index] =
+            std::jthread([&errors, i = index, task = std::move(tasks)] mutable {
+              try {
+                task();
+              } catch (...) {
+                errors[i] = std::current_exception();
+              }
+            }),
+        ++index),
+       ...);
+    }
+    for (const std::exception_ptr& error : errors) {
+      if (error) {
+        std::rethrow_exception(error);
+      }
+    }
+  };
+
+  run_wave(
+      [&] { loaded.field_info.emplace(LoadFieldInfo(map_wz)); },
+      [&] { loaded.mob_info.emplace(LoadMobInfo(mob_wz)); },
+      [&] {
+        loaded.item_info.emplace(LoadItemInfo(item_wz, character_wz, etc_wz));
+      },
+      [&] { loaded.quest_info.emplace(LoadQuestInfo(quest_wz)); },
+      [&] { loaded.skill_info.emplace(LoadSkillInfo(skill_wz)); },
+      [&] {
+        loaded.string_info.emplace(LoadStringInfo(string_wz));
+        loaded.npc_info.emplace(LoadNpcInfo(npc_wz));
+        loaded.reactor_info.emplace(LoadReactorInfo(reactor_wz));
+        loaded.core_info.emplace(CoreInfo::Load(item_wz));
+        loaded.making_skill_recipe_info.emplace(
+            MakingSkillRecipeInfo::Load(skill_wz, character_wz));
+        loaded.star_planet_info.emplace(LoadStarPlanetInfo(ui_wz));
+      },
+      [&] {
+        loaded.mob_zone_info.emplace(LoadMobZoneInfo(etc_wz));
+        loaded.android_info.emplace(LoadAndroidInfo(etc_wz));
+        loaded.fox_man_info.emplace(LoadFoxManInfo(etc_wz));
+        loaded.field_attack_obj_info.emplace(LoadFieldAttackObjInfo(etc_wz));
+        loaded.inner_ability_info.emplace(LoadInnerAbilityInfo(etc_wz));
+        loaded.waiting_lines_boss_info.emplace(
+            LoadWaitingLinesBossInfo(etc_wz));
+        loaded.mirror_dungeon_info.emplace(
+            LoadMirrorDungeonInfo(etc_wz, string_wz));
+        loaded.time_gate_info.emplace(LoadTimeGateInfo(etc_wz));
+        loaded.p_quest_info.emplace(LoadPQuestInfo(quest_wz));
+        loaded.soul_collection_info.emplace(LoadSoulCollectionInfo(etc_wz));
+        loaded.rune_stone_info.emplace(LoadRuneStoneInfo(etc_wz));
+        loaded.elite_mob_info.emplace(LoadEliteMobInfo(packages));
+        loaded.level_up_incentive_info.emplace(
+            LoadLevelUpIncentiveInfo(etc_wz));
+        loaded.effect_art_info.emplace(LoadEffectArtInfo(packages));
+        loaded.commerce_info.emplace(LoadCommerceInfo(etc_wz, item_wz));
+        loaded.tenth_board_game_info.emplace(LoadTenthBoardGameInfo(etc_wz));
+      });
+
+  run_wave(
+      [&] {
+        loaded.item_option_info.emplace(
+            LoadItemOptionInfo(item_wz, *loaded.item_info));
+      },
+      [&] {
+        loaded.familiar_info.emplace(
+            LoadFamiliarInfo(character_wz, etc_wz, skill_wz, *loaded.mob_info,
+                             *loaded.item_info));
+      },
+      [&] {
+        loaded.pet_info.emplace(LoadPetInfo(*loaded.item_info));
+        loaded.monster_book_info.emplace(
+            LoadMonsterBookInfo(etc_wz, *loaded.item_info));
+        loaded.monster_defense_info.emplace(
+            LoadMonsterDefenseInfo(*loaded.field_info));
+      });
+
+  return loaded;
+}
+
+namespace {
+
+template <typename T>
+T TakeLoaded(std::optional<T>& slot) {
+  if (!slot.has_value()) {
+    throw std::runtime_error("WZ table was not loaded");
+  }
+  if constexpr (std::is_trivially_copyable_v<T>) {
+    return *slot;
+  } else {
+    return std::move(*slot);
+  }
+}
+
+}  // namespace
+
+GameData::GameData(const WzConfig& config) : GameData(LoadAll(config)) {}
+
+GameData::GameData(Loaded loaded)
+    : packages_(std::move(loaded.packages)),
+      skill_info_(TakeLoaded(loaded.skill_info)),
+      field_info_(TakeLoaded(loaded.field_info)),
+      mob_info_(TakeLoaded(loaded.mob_info)),
+      mob_zone_info_(TakeLoaded(loaded.mob_zone_info)),
+      item_info_(TakeLoaded(loaded.item_info)),
+      core_info_(TakeLoaded(loaded.core_info)),
+      item_option_info_(TakeLoaded(loaded.item_option_info)),
+      string_info_(TakeLoaded(loaded.string_info)),
+      npc_info_(TakeLoaded(loaded.npc_info)),
+      reactor_info_(TakeLoaded(loaded.reactor_info)),
+      quest_info_(TakeLoaded(loaded.quest_info)),
+      familiar_info_(TakeLoaded(loaded.familiar_info)),
+      pet_info_(TakeLoaded(loaded.pet_info)),
+      android_info_(TakeLoaded(loaded.android_info)),
+      fox_man_info_(TakeLoaded(loaded.fox_man_info)),
+      monster_book_info_(TakeLoaded(loaded.monster_book_info)),
+      field_attack_obj_info_(TakeLoaded(loaded.field_attack_obj_info)),
+      inner_ability_info_(TakeLoaded(loaded.inner_ability_info)),
+      waiting_lines_boss_info_(TakeLoaded(loaded.waiting_lines_boss_info)),
+      mirror_dungeon_info_(TakeLoaded(loaded.mirror_dungeon_info)),
+      time_gate_info_(TakeLoaded(loaded.time_gate_info)),
+      p_quest_info_(TakeLoaded(loaded.p_quest_info)),
+      soul_collection_info_(TakeLoaded(loaded.soul_collection_info)),
+      rune_stone_info_(TakeLoaded(loaded.rune_stone_info)),
+      elite_mob_info_(TakeLoaded(loaded.elite_mob_info)),
+      level_up_incentive_info_(TakeLoaded(loaded.level_up_incentive_info)),
+      effect_art_info_(TakeLoaded(loaded.effect_art_info)),
+      commerce_info_(TakeLoaded(loaded.commerce_info)),
+      monster_defense_info_(TakeLoaded(loaded.monster_defense_info)),
+      making_skill_recipe_info_(TakeLoaded(loaded.making_skill_recipe_info)),
+      star_planet_info_(TakeLoaded(loaded.star_planet_info)),
+      tenth_board_game_info_(TakeLoaded(loaded.tenth_board_game_info)) {
   item_info_.LoadEquipGenderPairs(string_info_);
   g_game_data = this;
 }

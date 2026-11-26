@@ -130,6 +130,7 @@ struct Guild {
   bool max_member_raise_pending = false;
   // GUILDDATA nRank, 1 is the top guild of the world (never saved)
   uint16_t rank = 0;
+  size_t rank_index = 0;
   int32_t season_point = 0;
   uint32_t alliance_id = 0;
   // The guild's place in its alliance's guild list

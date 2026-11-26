@@ -3,6 +3,7 @@
 
 #include <array>
 #include <asio/io_context.hpp>
+#include <asio/steady_timer.hpp>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
@@ -14,6 +15,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 #include <variant>
 #include <vector>
 
@@ -325,6 +327,12 @@ class GuildService {
   void AddPoint(Guild& guild, int32_t point);
   void AddCommitment(Guild& guild, GuildMemberState& member, int64_t exp);
 
+  [[nodiscard]] uint64_t db_shard_key() const {
+    return uint64_t{world_id_} + 1;
+  }
+  void ScheduleCommitmentFlush();
+  void FlushCommitmentWrites();
+
   void PersistGuild(const Guild& guild);
   void PersistMember(const Guild& guild, const GuildMemberState& member);
   void PersistMemberRemoved(uint32_t character_id);
@@ -337,6 +345,11 @@ class GuildService {
   asio::io_context& context_;
   db::Database& database_;
   uint8_t world_id_;
+  asio::steady_timer commitment_flush_timer_;
+  bool commitment_flush_scheduled_ = false;
+  bool stopping_ = false;
+  std::unordered_set<uint32_t> dirty_commitment_guilds_;
+  std::unordered_set<uint32_t> dirty_commitment_members_;
   ChannelMailboxes<GuildMailbox> mailboxes_;
 
   WorldRequestGate requests_;

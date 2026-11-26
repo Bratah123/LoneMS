@@ -52,27 +52,142 @@ void BroadcastQueue::Flush() noexcept {
   }
 }
 
+namespace {
+
+[[nodiscard]] size_t HashCharacterId(const uint32_t id, const size_t mask) {
+  constexpr uint32_t kMix = 0x45D9F3BU;
+  uint32_t x = id;
+  x = ((x >> 16U) ^ x) * kMix;
+  x = ((x >> 16U) ^ x) * kMix;
+  x = (x >> 16U) ^ x;
+  return static_cast<size_t>(x) & mask;
+}
+
+}  // namespace
+
 UserPool::~UserPool() {
+  for (user::User* user : users_) {
+    user->set_user_pool_index(user::kNoUserPoolIndex);
+  }
   if (broadcast_queue_ != nullptr) {
     broadcast_queue_->Remove(*this);
   }
 }
 
+void UserPool::RebuildIndex(const size_t capacity) {
+  by_id_.assign(capacity, IndexSlot{});
+  for (uint32_t dense = 0; dense < users_.size(); ++dense) {
+    IndexInsert(users_[dense]->character_id(), dense);
+  }
+}
+
+void UserPool::IndexInsert(const uint32_t character_id, const uint32_t dense) {
+  const size_t mask = by_id_.size() - 1;
+  size_t slot = HashCharacterId(character_id, mask);
+  while (by_id_[slot].dense != kNoIndexSlot) {
+    slot = (slot + 1) & mask;
+  }
+  by_id_[slot] = IndexSlot{.character_id = character_id, .dense = dense};
+}
+
+void UserPool::IndexUpdate(const uint32_t character_id,
+                           const uint32_t dense) noexcept {
+  const size_t mask = by_id_.size() - 1;
+  size_t slot = HashCharacterId(character_id, mask);
+  while (by_id_[slot].dense != kNoIndexSlot) {
+    if (by_id_[slot].character_id == character_id) {
+      by_id_[slot].dense = dense;
+      return;
+    }
+    slot = (slot + 1) & mask;
+  }
+}
+
+void UserPool::IndexErase(const uint32_t character_id) noexcept {
+  const size_t mask = by_id_.size() - 1;
+  size_t slot = HashCharacterId(character_id, mask);
+  while (by_id_[slot].dense != kNoIndexSlot &&
+         by_id_[slot].character_id != character_id) {
+    slot = (slot + 1) & mask;
+  }
+  if (by_id_[slot].dense == kNoIndexSlot) {
+    return;
+  }
+  size_t hole = slot;
+  size_t next = (hole + 1) & mask;
+  while (by_id_[next].dense != kNoIndexSlot) {
+    const size_t natural = HashCharacterId(by_id_[next].character_id, mask);
+    if (((next - natural) & mask) >= ((next - hole) & mask)) {
+      by_id_[hole] = by_id_[next];
+      hole = next;
+    }
+    next = (next + 1) & mask;
+  }
+  by_id_[hole] = IndexSlot{};
+}
+
 void UserPool::Insert(user::User& user) {
   FlushBroadcasts();
+  const auto dense = static_cast<uint32_t>(users_.size());
+  user.set_user_pool_index(dense);
   users_.push_back(&user);
+  if (!by_id_.empty()) {
+    if (users_.size() * 2 > by_id_.size()) {
+      RebuildIndex(by_id_.size() * 2);
+    } else {
+      IndexInsert(user.character_id(), dense);
+    }
+  } else if (users_.size() > kHashIndexThreshold) {
+    RebuildIndex(kMinHashCapacity);
+  }
 }
 
 void UserPool::Erase(const user::User& user) noexcept {
   FlushBroadcasts();
-  const auto found = std::ranges::find(users_, &user);
-  if (found != users_.end()) {
-    *found = users_.back();
-    users_.pop_back();
+  size_t idx = users_.size();
+  if (const uint32_t hinted = user.user_pool_index();
+      hinted < users_.size() && users_[hinted] == &user) {
+    idx = hinted;
+  } else if (const auto found = std::ranges::find(users_, &user);
+             found != users_.end()) {
+    idx = static_cast<size_t>(found - users_.begin());
+  }
+  if (idx >= users_.size()) {
+    return;
+  }
+  const uint32_t erased_id = user.character_id();
+  users_[idx]->set_user_pool_index(user::kNoUserPoolIndex);
+  const size_t last = users_.size() - 1;
+  if (idx != last) {
+    user::User* moved = users_[last];
+    users_[idx] = moved;
+    moved->set_user_pool_index(static_cast<uint32_t>(idx));
+    if (!by_id_.empty()) {
+      IndexUpdate(moved->character_id(), static_cast<uint32_t>(idx));
+    }
+  }
+  users_.pop_back();
+  if (!by_id_.empty()) {
+    if (users_.empty()) {
+      by_id_.clear();
+    } else {
+      IndexErase(erased_id);
+    }
   }
 }
 
 user::User* UserPool::Find(const uint32_t character_id) const {
+  if (!by_id_.empty()) {
+    const size_t mask = by_id_.size() - 1;
+    size_t slot = HashCharacterId(character_id, mask);
+    while (by_id_[slot].dense != kNoIndexSlot) {
+      if (by_id_[slot].character_id == character_id) {
+        return users_[by_id_[slot].dense];
+      }
+      slot = (slot + 1) & mask;
+    }
+    return nullptr;
+  }
   const auto found =
       std::ranges::find(users_, character_id, &user::User::character_id);
   return found == users_.end() ? nullptr : *found;
@@ -122,9 +237,14 @@ void UserPool::BroadcastCoalesced(const net::OutPacket& packet,
     return;
   }
 
-  const auto sender =
-      except != nullptr ? std::ranges::find(users_, except) : users_.end();
-  const bool except_in_pool = sender != users_.end();
+  size_t sender_index = users_.size();
+  if (except != nullptr) {
+    if (const uint32_t hinted = except->user_pool_index();
+        hinted < users_.size() && users_[hinted] == except) {
+      sender_index = hinted;
+    }
+  }
+  const bool except_in_pool = sender_index < users_.size();
   const size_t recipients = users_.size() - (except_in_pool ? 1 : 0);
   if (recipients == 0) {
     return;
@@ -146,7 +266,7 @@ void UserPool::BroadcastCoalesced(const net::OutPacket& packet,
     if (sender_chains_.empty()) {
       sender_chains_.resize(users_.size());
     }
-    chain = &sender_chains_[static_cast<size_t>(sender - users_.begin())];
+    chain = &sender_chains_[sender_index];
     extend_tail =
         chain->tail != kNoCutout &&
         cutouts_[chain->tail].offset + cutouts_[chain->tail].framed_len ==

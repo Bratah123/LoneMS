@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "util/flat_int_index.h"
 #include "wz/wz_package.h"
 
 namespace lonems::wz {
@@ -478,6 +479,7 @@ class FieldInfo {
   static void LoadInfo(FieldTemplate& field, WzProperty info);
 
   std::vector<FieldTemplate> fields_;
+  util::FlatIntIndex field_index_;
   std::vector<int32_t> world_map_fields_;
   std::vector<StaticFoothold> footholds_;
   std::vector<LadderOrRope> ladder_ropes_;

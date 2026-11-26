@@ -220,6 +220,59 @@ class Rows {
         row.Columns());
   }
 
+  template <HasColumns Row>
+  [[nodiscard]] Status ReadAll(std::vector<Row>& out) {
+    Row row{};
+    auto row_cols = row.Columns();
+    constexpr size_t kColumnCount = std::tuple_size_v<decltype(row_cols)>;
+    const size_t field_count = mysql_stmt_field_count(statement_);
+    if (field_count != kColumnCount) {
+      return std::unexpected(internal::BindMismatch(field_count, kColumnCount));
+    }
+    if (mysql_stmt_store_result(statement_) != 0) {
+      return std::unexpected(internal::StatementError(statement_));
+    }
+    const uint64_t row_count = mysql_stmt_num_rows(statement_);
+    if (row_count == 0) {
+      return {};
+    }
+    out.reserve(out.size() + static_cast<size_t>(row_count));
+    Row defaults{};
+    const auto default_cols = defaults.Columns();
+    std::array<MYSQL_BIND, kColumnCount> binds{};
+    std::array<my_bool, kColumnCount> is_null{};
+    [&]<size_t... Is>(std::index_sequence<Is...>) {
+      ((internal::BindOutput(binds[Is], std::get<Is>(row_cols)),
+        binds[Is].is_null = &is_null[Is]),
+       ...);
+    }(std::make_index_sequence<kColumnCount>{});
+    if (mysql_stmt_bind_result(statement_, binds.data()) != 0) {
+      return std::unexpected(internal::StatementError(statement_));
+    }
+    for (;;) {
+      switch (mysql_stmt_fetch(statement_)) {
+        case 0:
+          [&]<size_t... Is>(std::index_sequence<Is...>) {
+            ((is_null[Is] != 0
+                  ? static_cast<void>(std::get<Is>(row_cols) =
+                                          std::get<Is>(default_cols))
+                  : static_cast<void>(0)),
+             ...);
+          }(std::make_index_sequence<kColumnCount>{});
+          out.push_back(row);
+          break;
+        case MYSQL_NO_DATA:
+          return {};
+        case MYSQL_DATA_TRUNCATED:
+          return std::unexpected(
+              DbError{.code = kErrorTruncated,
+                      .message = "a column did not fit its buffer"});
+        default:
+          return std::unexpected(internal::StatementError(statement_));
+      }
+    }
+  }
+
  private:
   MYSQL_STMT* statement_;
 };
@@ -270,7 +323,10 @@ class Statement {
   // Array binding: row n is read at each bound address + n * sizeof(Row)
   template <HasColumns Row>
   [[nodiscard]] Status ExecuteRows(std::span<const Row> rows) {
-    if (!bulk_supported_) {
+    if (rows.empty()) {
+      return {};
+    }
+    if (!bulk_supported_ || rows.size() == 1) {
       for (const Row& row : rows) {
         if (auto status = ExecuteTuple(row.Columns()); !status) {
           return status;
@@ -292,6 +348,7 @@ class Statement {
     return {};
   }
 
+  [[nodiscard]] bool bulk_supported() const { return bulk_supported_; }
   [[nodiscard]] uint64_t affected_rows() const {
     return mysql_stmt_affected_rows(statement_.get());
   }
@@ -351,7 +408,7 @@ class Connection {
   [[nodiscard]] uint64_t thread_id() const;
 
   [[nodiscard]] Statement& statement(StatementId id) {
-    return statements_[static_cast<size_t>(id)];
+    return statements_[std::to_underlying(id)];
   }
 
   [[nodiscard]] Result<Statement> Prepare(std::string_view sql);
@@ -387,17 +444,7 @@ class Connection {
 
 template <typename Row>
 [[nodiscard]] Status ReadAll(Rows& rows, std::vector<Row>& out) {
-  for (;;) {
-    Row row;
-    auto found = rows.NextRow(row);
-    if (!found) {
-      return std::unexpected(std::move(found.error()));
-    }
-    if (!*found) {
-      return {};
-    }
-    out.push_back(row);
-  }
+  return rows.ReadAll(out);
 }
 
 template <typename Row, typename... Params>
@@ -409,17 +456,10 @@ template <typename Row, typename... Params>
     return std::unexpected(std::move(rows.error()));
   }
   std::vector<Row> result;
-  while (true) {
-    Row row;
-    auto found = rows->NextRow(row);
-    if (!found) {
-      return std::unexpected(std::move(found.error()));
-    }
-    if (!*found) {
-      return result;
-    }
-    result.push_back(std::move(row));
+  if (auto status = rows->ReadAll(result); !status) {
+    return std::unexpected(std::move(status.error()));
   }
+  return result;
 }
 
 // The first row, nullopt when there is none. Its Rows end before the return

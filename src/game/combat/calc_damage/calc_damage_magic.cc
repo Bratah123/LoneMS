@@ -86,6 +86,21 @@ struct MDamageLocals {
   int32_t line_idx = 0;
   // v345, half the PSD sudden death rate on a plain mob
   double sudden_death_r = 0.0;
+  bool has_orbital_flame_split = false;
+  int32_t orbital_flame_split_x = 0;
+  bool has_element_magic = false;
+  int32_t element_magic_z = 0;
+  std::array<int32_t, 3> novice_weakness_damages{};
+  size_t novice_weakness_count = 0;
+  int32_t weapon_element_boost = util::kPercent32;
+  bool has_ignition_mass_explosion = false;
+  int32_t ignition_mass_explosion_x = 0;
+  bool has_bishop_indignant = false;
+  int32_t bishop_indignant_rate = 0;
+  bool has_boss_waiting_lines = false;
+  int32_t boss_waiting_lines_rate = 0;
+  int32_t kanna_fan_damage_rate = 0;
+  double limit_break_base_cap = 0.0;
 };
 
 // MDamageForPvM up to the critical rate: the totals, the cap and the mastery
@@ -295,6 +310,90 @@ void FinishMagicSetup(DamageBranchContext& context, MDamageLocals& locals) {
       util::MulWrapped(context.critical_max,
                        Temporary(user, CharacterTemporaryStat::kIndieCrMaxR)) /
           util::kPercent32);
+  if (IsFlameOrbAttackSkill(context.skill.skill_id)) {
+    const LearnedSkill split =
+        Learned(user, SkillId::kFlameWizard4OrbitalFlameSplitAttack);
+    if (split.entry != nullptr && split.level > 0) {
+      locals.has_orbital_flame_split = true;
+      locals.orbital_flame_split_x = LearnedData(split).x();
+    }
+  }
+  if (mob.total_dot_count != 0 || HasAbnormalStatus(context) ||
+      locals.magic.mob.freeze_count > 0) {
+    LearnedSkill element_magic{};
+    const int32_t job = user.job & kJobMask;
+    if (job == JobId(Job::kMageFirePoison) ||
+        job == JobId(Job::kArchmageFirePoison)) {
+      element_magic = Learned(user, SkillId::kMageFirePoisonBurningMagic);
+    } else if (job == JobId(Job::kMageThunderCold) ||
+               job == JobId(Job::kArchmageThunderCold)) {
+      element_magic = Learned(user, SkillId::kMageThunderColdStormMagic);
+    }
+    if (element_magic.entry != nullptr && element_magic.level > 0) {
+      locals.has_element_magic = true;
+      locals.element_magic_z = LearnedData(element_magic).z();
+    }
+  }
+  const int32_t novice_root = util::MulWrapped(
+      skill::kSkillsPerRoot, skill::GetNoviceSkillRoot(user.job));
+  for (int32_t weakness = SkillIdValue(SkillId::kNovicePigWeakness);
+       weakness <= SkillIdValue(SkillId::kNoviceSlimeWeakness); ++weakness) {
+    const LearnedSkill learned = LearnedId(user, novice_root + weakness);
+    if (learned.level > 0 && learned.entry != nullptr &&
+        mob.mob_id == learned.entry->mob_code()) {
+      locals.novice_weakness_damages[locals.novice_weakness_count++] =
+          LearnedData(learned).damage();
+    }
+  }
+  if (locals.magic.weapon_item_id > 0) {
+    locals.weapon_element_boost = GetWeaponElementBoost(
+        locals.magic.weapon_item_id, locals.entry.element());
+  }
+  if (user.job == JobId(Job::kFlameWizard4) &&
+      context.UsedSkillIs(SkillId::kUnknownFlameWizard2Skill29)) {
+    const LearnedSkill ignition =
+        Learned(user, SkillId::kFlameWizard4IgnitionMassExplosion);
+    if (ignition.entry != nullptr && ignition.level > 0) {
+      locals.has_ignition_mass_explosion = true;
+      locals.ignition_mass_explosion_x = LearnedData(ignition).x();
+    }
+  }
+  if (user.job >= JobId(Job::kCleric) && user.job <= JobId(Job::kBishop)) {
+    const LearnedSkill indignant =
+        Learned(user, SkillId::kBishopRighteouslyIndignant);
+    if (indignant.entry != nullptr && indignant.level > 0) {
+      const int32_t vengeance =
+          Temporary(user, CharacterTemporaryStat::kVengeanceOfAngel);
+      if (vengeance > 0 &&
+          IsSkill(context.skill.skill_id, SkillId::kBishopAngelRay)) {
+        locals.has_bishop_indignant = true;
+        locals.bishop_indignant_rate =
+            DamageBranchContext::LevelData(indignant.entry, vengeance).x();
+      } else if (vengeance == 0) {
+        locals.has_bishop_indignant = true;
+        locals.bishop_indignant_rate = LearnedData(indignant).z();
+      }
+    }
+  }
+  const int32_t siphon_reason =
+      TemporaryReason(user, CharacterTemporaryStat::kBossWaitingLinesBuff);
+  if ((siphon_reason >= kBossPartyBuffFirst &&
+       siphon_reason <= kBossPartyBuffLast) ||
+      IsSkill(siphon_reason, SkillId::kCommonBossPartyBuff1634)) {
+    const wz::SkillEntry* siphon = wz::SkillInfo::Get().GetSkill(siphon_reason);
+    if (siphon != nullptr &&
+        std::ranges::contains(siphon->target_mobs(), mob.template_id)) {
+      locals.has_boss_waiting_lines = true;
+      locals.boss_waiting_lines_rate =
+          Temporary(user, CharacterTemporaryStat::kBossWaitingLinesBuff);
+    }
+  }
+  locals.kanna_fan_damage_rate =
+      GetKannaFanDamageRate(user, context.attack.weapon_type);
+  locals.limit_break_base_cap = GetLimitBreakDamageOver(
+      user, context.skill.skill_id,
+      static_cast<double>(
+          DamageBranchContext::DamageOver(&locals.entry, locals.data)));
 }
 
 constexpr int32_t kRandomCount = static_cast<int32_t>(kCalcDamageRandomCount);
@@ -460,12 +559,8 @@ void CalcMagicBaseDamage(DamageBranchContext& context,
   if (context.mob.boss && boss_damage > 0) {
     skill_damage = boss_damage;
   }
-  if (IsFlameOrbAttackSkill(context.skill.skill_id)) {
-    const LearnedSkill split =
-        Learned(context.user, SkillId::kFlameWizard4OrbitalFlameSplitAttack);
-    if (split.entry != nullptr && split.level > 0) {
-      skill_damage = util::AddWrapped(skill_damage, LearnedData(split).x());
-    }
+  if (locals.has_orbital_flame_split) {
+    skill_damage = util::AddWrapped(skill_damage, locals.orbital_flame_split_x);
   }
   return skill_damage;
 }
@@ -504,21 +599,9 @@ void ApplyMagicMobBonus(DamageBranchContext& context,
   const MDamageMob& magic_mob = locals.magic.mob;
   const CalcDamageAdditional& additional = locals.magic.additional;
   double damage = context.damage;
-  if (context.mob.total_dot_count != 0 || HasAbnormalStatus(context) ||
-      magic_mob.freeze_count > 0) {
-    LearnedSkill element_magic{};
-    const int32_t job = user.job & kJobMask;
-    if (job == JobId(Job::kMageFirePoison) ||
-        job == JobId(Job::kArchmageFirePoison)) {
-      element_magic = Learned(user, SkillId::kMageFirePoisonBurningMagic);
-    } else if (job == JobId(Job::kMageThunderCold) ||
-               job == JobId(Job::kArchmageThunderCold)) {
-      element_magic = Learned(user, SkillId::kMageThunderColdStormMagic);
-    }
-    if (element_magic.entry != nullptr && element_magic.level > 0) {
-      damage = damage + static_cast<double>(LearnedData(element_magic).z()) *
-                            damage / util::kPercentDouble;
-    }
+  if (locals.has_element_magic) {
+    damage = damage + static_cast<double>(locals.element_magic_z) * damage /
+                          util::kPercentDouble;
   }
   if (magic_mob.ember &&
       context.UsedSkillIs(SkillId::kFlameWizard4ToweringInferno) &&
@@ -526,16 +609,9 @@ void ApplyMagicMobBonus(DamageBranchContext& context,
     damage = damage + static_cast<double>(locals.data.x()) * damage /
                           util::kPercentDouble;
   }
-  const int32_t novice_root = util::MulWrapped(
-      skill::kSkillsPerRoot, skill::GetNoviceSkillRoot(user.job));
-  for (int32_t weakness = SkillIdValue(SkillId::kNovicePigWeakness);
-       weakness <= SkillIdValue(SkillId::kNoviceSlimeWeakness); ++weakness) {
-    const LearnedSkill learned = LearnedId(user, novice_root + weakness);
-    if (learned.level > 0 && learned.entry != nullptr &&
-        context.mob.mob_id == learned.entry->mob_code()) {
-      damage = static_cast<double>(LearnedData(learned).damage()) /
-               util::kPercentDouble * damage;
-    }
+  for (size_t i = 0; i < locals.novice_weakness_count; ++i) {
+    damage = static_cast<double>(locals.novice_weakness_damages[i]) /
+             util::kPercentDouble * damage;
   }
   const auto category = static_cast<size_t>(magic_mob.category);
   const int32_t category_damage =
@@ -574,8 +650,7 @@ void ApplyMagicLateBonus(DamageBranchContext& context,
   double damage = context.damage;
   damage = ApplyGuidedBullet(user, magic, context.mob.mob_id, damage);
   if (magic.weapon_item_id > 0) {
-    damage = static_cast<double>(GetWeaponElementBoost(
-                 magic.weapon_item_id, locals.entry.element())) /
+    damage = static_cast<double>(locals.weapon_element_boost) /
              util::kPercentDouble * damage;
   }
   if (Temporary(user, CharacterTemporaryStat::kDojangBerserk) != 0) {
@@ -614,15 +689,10 @@ void ApplyMagicLateBonus(DamageBranchContext& context,
     damage = static_cast<double>(util::AddWrapped(dot, util::kPercent32)) *
              damage / util::kPercentDouble;
   }
-  if (user.job == JobId(Job::kFlameWizard4) &&
-      context.UsedSkillIs(SkillId::kUnknownFlameWizard2Skill29)) {
-    const LearnedSkill ignition =
-        Learned(user, SkillId::kFlameWizard4IgnitionMassExplosion);
-    if (ignition.entry != nullptr && ignition.level > 0) {
-      damage = static_cast<double>(util::AddWrapped(LearnedData(ignition).x(),
-                                                    util::kPercent32)) *
-               damage / util::kPercentDouble;
-    }
+  if (locals.has_ignition_mass_explosion) {
+    damage = static_cast<double>(util::AddWrapped(
+                 locals.ignition_mass_explosion_x, util::kPercent32)) *
+             damage / util::kPercentDouble;
   }
   context.damage = damage;
 }
@@ -746,20 +816,8 @@ void ApplyMagicLateBonus(DamageBranchContext& context,
   if (arcane_aim != 0) {
     rate = util::AddWrapped(rate, arcane_aim);
   }
-  if (user.job >= JobId(Job::kCleric) && user.job <= JobId(Job::kBishop)) {
-    const LearnedSkill indignant =
-        Learned(user, SkillId::kBishopRighteouslyIndignant);
-    if (indignant.entry != nullptr && indignant.level > 0) {
-      const int32_t vengeance =
-          Temporary(user, CharacterTemporaryStat::kVengeanceOfAngel);
-      if (vengeance > 0 && IsSkill(skill_id, SkillId::kBishopAngelRay)) {
-        rate = util::AddWrapped(
-            rate,
-            DamageBranchContext::LevelData(indignant.entry, vengeance).x());
-      } else if (vengeance == 0) {
-        rate = util::AddWrapped(rate, LearnedData(indignant).z());
-      }
-    }
+  if (locals.has_bishop_indignant) {
+    rate = util::AddWrapped(rate, locals.bishop_indignant_rate);
   }
   rate = util::AddWrapped(rate,
                           GetOwnedStatusRate(context, MobStatFlag::kFatality));
@@ -774,17 +832,8 @@ void ApplyMagicLateBonus(DamageBranchContext& context,
     rate = util::AddWrapped(
         rate, GetOwnedStatusRate(context, MobStatFlag::kIncizing));
   }
-  const int32_t siphon_reason =
-      TemporaryReason(user, CharacterTemporaryStat::kBossWaitingLinesBuff);
-  if ((siphon_reason >= kBossPartyBuffFirst &&
-       siphon_reason <= kBossPartyBuffLast) ||
-      IsSkill(siphon_reason, SkillId::kCommonBossPartyBuff1634)) {
-    const wz::SkillEntry* siphon = wz::SkillInfo::Get().GetSkill(siphon_reason);
-    if (siphon != nullptr &&
-        std::ranges::contains(siphon->target_mobs(), context.mob.template_id)) {
-      rate = util::AddWrapped(
-          rate, Temporary(user, CharacterTemporaryStat::kBossWaitingLinesBuff));
-    }
+  if (locals.has_boss_waiting_lines) {
+    rate = util::AddWrapped(rate, locals.boss_waiting_lines_rate);
   }
   const int32_t mark =
       Temporary(user, CharacterTemporaryStat::kShikigamiHaunting);
@@ -811,8 +860,7 @@ void ApplyMagicLateBonus(DamageBranchContext& context,
     rate = util::AddWrapped(rate, user.psd.final_attack_dam_r);
   }
   rate = util::AddWrapped(rate, GetMagicMobStatusRate(context, locals));
-  return util::AddWrapped(
-      GetKannaFanDamageRate(user, context.attack.weapon_type), rate);
+  return util::AddWrapped(locals.kanna_fan_damage_rate, rate);
 }
 
 // MDamageForPvM: the Larkness lines past the attack count
@@ -849,10 +897,7 @@ void ApplyMagicLarkness(DamageBranchContext& context,
 // MDamageForPvM v327, the damage cap of the line
 [[nodiscard]] double GetMagicDamageCap(const DamageBranchContext& context,
                                        const MDamageLocals& locals) {
-  double cap = GetLimitBreakDamageOver(
-      context.user, context.skill.skill_id,
-      static_cast<double>(
-          DamageBranchContext::DamageOver(&locals.entry, locals.data)));
+  double cap = locals.limit_break_base_cap;
   const CalcDamageMobStatus* fatality =
       context.MobStatus(MobStatFlag::kFatality);
   if (fatality != nullptr && fatality->value > 0 && fatality->damage_over > 0 &&
@@ -922,14 +967,14 @@ void FinishMagicLine(DamageBranchContext& context,
 
 // MDamageForPvM, one line of the loop over a13
 void RunMagicLine(DamageBranchContext& context, MDamageLocals& locals,
-                  const DamageBranchSet& branches) {
-  RunDamageBranches(branches, DamageBranchStep::kMLineBegin, context);
+                  const ActiveDamageBranches& branches) {
+  branches.Run(DamageBranchStep::kMLineBegin, context);
   if (context.line_done || RunMagicLinePrefix(context, locals)) {
     return;
   }
   CalcMagicBaseDamage(context, locals);
   context.skill_damage = GetMagicSkillDamage(context, locals);
-  RunDamageBranches(branches, DamageBranchStep::kMSkillDamage, context);
+  branches.Run(DamageBranchStep::kMSkillDamage, context);
   if (context.line_done) {
     return;
   }
@@ -938,7 +983,7 @@ void RunMagicLine(DamageBranchContext& context, MDamageLocals& locals,
                      util::kPercentDouble * context.damage;
   }
   RollMagicCritical(context, locals);
-  RunDamageBranches(branches, DamageBranchStep::kMAfterCritical, context);
+  branches.Run(DamageBranchStep::kMAfterCritical, context);
   if (context.line_done) {
     return;
   }
@@ -953,7 +998,7 @@ void RunMagicLine(DamageBranchContext& context, MDamageLocals& locals,
     return;
   }
   context.damage_rate = GetMagicDamageRate(context, locals);
-  RunDamageBranches(branches, DamageBranchStep::kMDamageRate, context);
+  branches.Run(DamageBranchStep::kMDamageRate, context);
   if (context.line_done) {
     return;
   }
@@ -964,12 +1009,12 @@ void RunMagicLine(DamageBranchContext& context, MDamageLocals& locals,
         context.damage - static_cast<double>(context.mob.damage_reduce_r) *
                              context.damage / util::kPercentDouble;
   }
-  RunDamageBranches(branches, DamageBranchStep::kMAfterDamageRate, context);
+  branches.Run(DamageBranchStep::kMAfterDamageRate, context);
   if (context.line_done) {
     return;
   }
   FinishMagicLine(context, locals);
-  RunDamageBranches(branches, DamageBranchStep::kMLineEnd, context);
+  branches.Run(DamageBranchStep::kMLineEnd, context);
 }
 
 }  // namespace
@@ -979,7 +1024,11 @@ void MDamageForPvM(const CalcDamageRandoms& randoms, const CalcDamageUser& user,
                    const CalcDamageAttack& attack, const MDamageInput& magic,
                    CalcDamageLines& out) {
   out = CalcDamageLines{};
-  const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(skill.skill_id);
+  const bool has_cache = attack.branch_state != nullptr &&
+                         attack.branch_state->cached_skill_id == skill.skill_id;
+  const wz::SkillEntry* entry =
+      has_cache ? attack.branch_state->cached_skill_entry
+                : wz::SkillInfo::Get().GetSkill(skill.skill_id);
   if (entry == nullptr) {
     return;
   }
@@ -992,14 +1041,19 @@ void MDamageForPvM(const CalcDamageRandoms& randoms, const CalcDamageUser& user,
       .magic = magic,
       .entry = *entry,
       .data = DamageBranchContext::LevelData(entry, skill.level)};
-  const DamageBranchSet& branches = FindDamageBranchSet(skill.skill_id);
+  const DamageBranchSet& branch_set =
+      has_cache && attack.branch_state->cached_branches != nullptr
+          ? *attack.branch_state->cached_branches
+          : FindDamageBranchSet(skill.skill_id);
+  const ActiveDamageBranches branches(branch_set, user.job,
+                                      user.temporary_stats);
   SetUpMagicAttack(context, locals);
-  RunDamageBranches(branches, DamageBranchStep::kMSetup, context);
+  branches.Run(DamageBranchStep::kMSetup, context);
   SetUpMagicCritical(context, locals);
-  RunDamageBranches(branches, DamageBranchStep::kMCriticalSetup, context);
-  RunDamageBranches(branches, DamageBranchStep::kMBeforeIceBlock, context);
+  branches.Run(DamageBranchStep::kMCriticalSetup, context);
+  branches.Run(DamageBranchStep::kMBeforeIceBlock, context);
   ApplyIceBlock(context, locals);
-  RunDamageBranches(branches, DamageBranchStep::kMAfterIceBlock, context);
+  branches.Run(DamageBranchStep::kMAfterIceBlock, context);
   FinishMagicSetup(context, locals);
   const int32_t lines =
       std::clamp(context.lines, 0, static_cast<int32_t>(kMaxAttackHits));
@@ -1016,7 +1070,7 @@ void MDamageForPvM(const CalcDamageRandoms& randoms, const CalcDamageUser& user,
     }
   }
   out.next_attack_critical = false;
-  RunDamageBranches(branches, DamageBranchStep::kMFinish, context);
+  branches.Run(DamageBranchStep::kMFinish, context);
 }
 
 void MDamageForPvM(const CalcDamageRandoms& randoms, const CalcDamageUser& user,

@@ -67,7 +67,7 @@ std::string_view TextOf(const StringTable& table, const int32_t id) {
 }  // namespace
 
 const StringEntry* StringTable::Find(const int32_t id) const {
-  return util::FindSorted(entries_, id, &StringEntry::id);
+  return index_.Lookup(entries_, id);
 }
 
 StringInfo StringInfo::Load(const WzPackage& string_wz) {
@@ -102,6 +102,7 @@ StringInfo StringInfo::Load(const WzPackage& string_wz) {
        {&info.items_, &info.item_messages_, &info.mobs_, &info.npcs_,
         &info.maps_, &info.skills_, &info.jobs_}) {
     Sort(table->entries_);
+    table->index_.Build(table->entries_, &StringEntry::id);
   }
   return info;
 }

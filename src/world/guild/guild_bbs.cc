@@ -344,15 +344,16 @@ void GuildBbs::PersistRecord(const uint32_t guild_id,
       .posted_at = record.posted_at};
   row.title.assign(record.title);
   row.body.assign(record.body);
-  guilds_.database_.Run(guilds_.world_id_, [world_id = guilds_.world_id_,
-                                            row](db::Connection& connection) {
-    return db::SaveGuildBbsRecord(connection, world_id, row);
-  });
+  guilds_.database_.Run(
+      guilds_.db_shard_key(),
+      [world_id = guilds_.world_id_, row](db::Connection& connection) {
+        return db::SaveGuildBbsRecord(connection, world_id, row);
+      });
 }
 
 void GuildBbs::PersistRecordRemoved(const uint32_t record_id) {
   guilds_.database_.Run(
-      guilds_.world_id_,
+      guilds_.db_shard_key(),
       [world_id = guilds_.world_id_, record_id](db::Connection& connection) {
         return db::DeleteGuildBbsRecord(connection, world_id, record_id);
       });
@@ -366,15 +367,16 @@ void GuildBbs::PersistReply(const uint32_t record_id,
                            .text = {},
                            .posted_at = reply.posted_at};
   row.text.assign(reply.text);
-  guilds_.database_.Run(guilds_.world_id_, [world_id = guilds_.world_id_,
-                                            row](db::Connection& connection) {
-    return db::SaveGuildBbsReply(connection, world_id, row);
-  });
+  guilds_.database_.Run(
+      guilds_.db_shard_key(),
+      [world_id = guilds_.world_id_, row](db::Connection& connection) {
+        return db::SaveGuildBbsReply(connection, world_id, row);
+      });
 }
 
 void GuildBbs::PersistReplyRemoved(const uint32_t reply_id) {
   guilds_.database_.Run(
-      guilds_.world_id_,
+      guilds_.db_shard_key(),
       [world_id = guilds_.world_id_, reply_id](db::Connection& connection) {
         return db::DeleteGuildBbsReply(connection, world_id, reply_id);
       });

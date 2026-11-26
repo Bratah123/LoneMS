@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "util/find.h"
+#include "util/flat_int_index.h"
 #include "wz/wz_package.h"
 
 namespace lonems::wz {
@@ -658,7 +659,9 @@ struct EquipItem {
   int32_t set_item_id = 0;
   int32_t joker_to_set_item = 0;
   int32_t no_potential_fieldtype = 0;
+  int32_t tuc = 0;
   bool cash = false;
+  bool superior_eqp = false;
   bool has_no_potential_fieldtype = false;
 };
 
@@ -720,6 +723,7 @@ class ItemTemplate {
   [[nodiscard]] WzProperty property() const { return property_; }
   [[nodiscard]] WzProperty info() const { return property_["info"]; }
   [[nodiscard]] WzProperty spec() const { return property_["spec"]; }
+  [[nodiscard]] bool has_spec_dir() const { return has_spec_dir_; }
 
  private:
   friend class ItemInfo;
@@ -734,6 +738,7 @@ class ItemTemplate {
   ItemInfoStrings info_strings_;
   ItemSpecInts spec_ints_;
   ItemSpecStrings spec_strings_;
+  bool has_spec_dir_ = false;
 };
 
 #define LONEMS_SET_ITEM_EFFECT_INTS(F) \
@@ -1142,6 +1147,7 @@ class ItemInfo {
   class Builder;
 
   std::vector<ItemTemplate> items_;
+  util::FlatIntIndex item_index_;
   std::vector<EquipItem> equip_items_;
   std::vector<ItemValue<ItemInfoInt, int32_t>> info_ints_;
   std::vector<ItemValue<ItemInfoDouble, double>> info_doubles_;

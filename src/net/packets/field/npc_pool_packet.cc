@@ -46,7 +46,12 @@ OutPacket NpcMove(const game::npc::Npc& npc, const int8_t action,
   packet.Encode1(static_cast<uint8_t>(chat));
   packet.Encode4(duration);
   if (npc.moves() && path != nullptr) {
-    path->Encode(packet, false);
+    if (const std::span<const uint8_t> raw = path->raw_without_trailer();
+        !raw.empty()) {
+      packet.EncodeBuffer(raw);
+    } else {
+      path->Encode(packet, false);
+    }
   }
   return packet;
 }
@@ -63,7 +68,7 @@ OutPacket NpcSetForceMove(const uint32_t object_id,
                           const int32_t distance, const int32_t speed) {
   OutPacket packet(opcode::Server::kNpcSetForceMove);
   packet.Encode4(object_id);
-  packet.Encode4(static_cast<uint32_t>(direction));
+  packet.Encode4(static_cast<uint32_t>(std::to_underlying(direction)));
   packet.Encode4(static_cast<uint32_t>(distance));
   packet.Encode4(static_cast<uint32_t>(speed));
   return packet;

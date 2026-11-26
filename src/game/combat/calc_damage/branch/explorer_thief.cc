@@ -93,7 +93,8 @@ LONEMS_DAMAGE_BRANCH_JOB(DamageBranchStep::kPAfterCritical, 0xD32B2B,
   }
 }
 
-LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPAfterReincarnation, 0xD32FC1) {
+LONEMS_DAMAGE_BRANCH_CTS(DamageBranchStep::kPAfterReincarnation, 0xD32FC1,
+                         Cts::kFinalCut) {
   const int32_t final_cut = context.TemporaryValue(Cts::kFinalCut);
   if (final_cut != 0 && !context.UsedSkillIs(SkillId::kDual5FinalCut)) {
     context.damage =

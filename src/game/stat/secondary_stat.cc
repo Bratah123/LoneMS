@@ -443,7 +443,8 @@ void SecondaryStat::SetFrom(const character::CharacterData& character,
         worn.zero_beta_hidden) {
       continue;
     }
-    const item::ItemSlotEquipBase equip = item::GetEquipStats(*worn.equip);
+    const item::ItemSlotEquipBase equip =
+        item::GetEquipStats(*worn.equip, worn.item);
     pad_ += equip.pad;
     pdd_ += equip.pdd;
     mad_ += equip.mad;
@@ -474,16 +475,17 @@ void SecondaryStat::SetFrom(const character::CharacterData& character,
     }
   }
   // The NonBP loop reads the real arrays with BasicStat's filters
-  std::array<const item::ItemSlotEquip*, kMaxStatBodyPart + 1> real_cash{};
+  std::array<const EquippedItem*, kMaxStatBodyPart + 1> real_cash{};
   for (const EquippedItem& worn : equipped.view()) {
     if (worn.cash) {
-      real_cash[static_cast<size_t>(worn.part)] = worn.equip;
+      real_cash[static_cast<size_t>(worn.part)] = &worn;
     }
   }
   const auto apply_non_bp = [&](const item::ItemSlotEquip& equip,
+                                const wz::ItemTemplate* const item,
                                 const uint8_t array) {
     if (array != kStatNonBpArray) {
-      const item::ItemSlotEquipBase stats = item::GetEquipStats(equip);
+      const item::ItemSlotEquipBase stats = item::GetEquipStats(equip, item);
       pad_ += stats.pad;
       mad_ += stats.mad;
       pdd_ += stats.pdd;
@@ -497,8 +499,6 @@ void SecondaryStat::SetFrom(const character::CharacterData& character,
       }
       return;
     }
-    const wz::ItemTemplate* item =
-        wz::ItemInfo::Get().GetItem(equip.base.item_id);
     if (!item_options || item == nullptr) {
       return;
     }
@@ -527,33 +527,31 @@ void SecondaryStat::SetFrom(const character::CharacterData& character,
       }
     }
   };
-  std::array<const item::ItemSlotEquip*, inventory::kZeroPartCount>
-      zero_parts{};
+  std::array<const EquippedItem*, inventory::kZeroPartCount> zero_parts{};
   for (const NonBpEquippedItem& worn : equipped.non_bp()) {
     if (!worn.real) {
       continue;
     }
     if (worn.array == kZeroNonBpStatArray) {
-      zero_parts[static_cast<size_t>(
-          worn.worn.part - inventory::kZeroPartFirst)] = worn.worn.equip;
+      zero_parts[static_cast<size_t>(worn.worn.part -
+                                     inventory::kZeroPartFirst)] = &worn.worn;
       continue;
     }
     if (worn.array == kAndroidNonBpStatArray ||
         worn.array == kNoStatNonBpArray6) {
       continue;
     }
-    apply_non_bp(*worn.worn.equip, worn.array);
+    apply_non_bp(*worn.worn.equip, worn.worn.item, worn.array);
   }
   if (job::IsZeroJob(job) && character.zero_info().is_beta) {
     for (size_t i = 0; i < zero_parts.size(); ++i) {
-      const item::ItemSlotEquip* equip = zero_parts[i];
-      if (equip == nullptr &&
+      const EquippedItem* worn = zero_parts[i];
+      if (worn == nullptr &&
           (character.zero_info().zero_link_cash_part & (1U << i)) != 0) {
-        equip =
-            real_cash[static_cast<size_t>(inventory::kZeroPartBodyParts[i])];
+        worn = real_cash[static_cast<size_t>(inventory::kZeroPartBodyParts[i])];
       }
-      if (equip != nullptr) {
-        apply_non_bp(*equip, kZeroNonBpStatArray);
+      if (worn != nullptr) {
+        apply_non_bp(*worn->equip, worn->item, kZeroNonBpStatArray);
       }
     }
   }

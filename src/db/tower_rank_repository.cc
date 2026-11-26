@@ -1,9 +1,32 @@
 #include "db/tower_rank_repository.h"
 
 #include <expected>
+#include <span>
+#include <tuple>
 #include <utility>
+#include <vector>
 
 namespace lonems::db {
+
+namespace {
+
+struct WorldTowerDeleteRow {
+  uint8_t world_id = 0;
+  uint32_t character_id = 0;
+
+  LONEMS_COLUMNS(world_id, character_id)
+};
+
+struct WorldTowerRankingRow {
+  uint8_t world_id = 0;
+  TowerRankingRow row;
+
+  [[nodiscard]] auto Columns() const {
+    return std::tuple_cat(std::tie(world_id), row.Columns());
+  }
+};
+
+}  // namespace
 
 Result<TowerRankData> LoadTowerRank(Connection& connection,
                                     const uint8_t world_id) {
@@ -32,10 +55,42 @@ Status WriteTowerRank(Connection& connection, const uint8_t world_id,
       return status;
     }
   }
-  for (const uint32_t character_id : write.deleted) {
-    if (auto status = connection.statement(StatementId::kDeleteTowerRanking)
-                          .Execute(world_id, character_id);
+  if (write.deleted.size() > 1 &&
+      connection.statement(StatementId::kDeleteTowerRanking).bulk_supported()) {
+    std::vector<WorldTowerDeleteRow> deletes;
+    deletes.reserve(write.deleted.size());
+    for (const uint32_t character_id : write.deleted) {
+      deletes.push_back({.world_id = world_id, .character_id = character_id});
+    }
+    if (auto status =
+            connection.statement(StatementId::kDeleteTowerRanking)
+                .ExecuteRows(std::span<const WorldTowerDeleteRow>(deletes));
         !status) {
+      return status;
+    }
+  } else {
+    for (const uint32_t character_id : write.deleted) {
+      if (auto status = connection.statement(StatementId::kDeleteTowerRanking)
+                            .Execute(world_id, character_id);
+          !status) {
+        return status;
+      }
+    }
+  }
+  if (write.rows.size() > 1 &&
+      connection.statement(StatementId::kUpsertTowerRanking).bulk_supported()) {
+    std::vector<WorldTowerRankingRow> upserts;
+    upserts.reserve(write.rows.size());
+    for (const TowerRankingRow& row : write.rows) {
+      upserts.push_back({.world_id = world_id, .row = row});
+    }
+    auto status =
+        connection.statement(StatementId::kUpsertTowerRanking)
+            .ExecuteRows(std::span<const WorldTowerRankingRow>(upserts));
+    if (status) {
+      return {};
+    }
+    if (!status.error().IsNoReferencedRow()) {
       return status;
     }
   }

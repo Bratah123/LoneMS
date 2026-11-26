@@ -154,14 +154,11 @@ class AffectedAreaPool {
       uint32_t owner_id, const wz::SkillEntry& skill, int32_t level,
       FieldPoint point, bool left, std::optional<AffectedAreaPhase> phase,
       AffectedAreaClock::time_point now, const UserPool& users);
-  const AffectedArea* CreateMobSkillArea(uint32_t mob_id, int32_t skill_id,
-                                         int32_t level,
-                                         const wz::MobSkillLevelData& data,
-                                         FieldPoint mob_position,
-                                         bool facing_left,
-                                         AffectedAreaClock::time_point now,
-                                         const UserPool& users,
-                                         uint16_t start_delay = 0);
+  const AffectedArea* CreateMobSkillArea(
+      uint32_t mob_id, int32_t skill_id, int32_t level,
+      const wz::MobSkillLevelData& data, FieldPoint mob_position,
+      bool facing_left, AffectedAreaClock::time_point now,
+      const UserPool& users, uint16_t start_delay = 0);
   const AffectedArea* CreateMobAreaForce(
       uint32_t mob_id, int32_t skill_id, int32_t level,
       const wz::MobSkillLevelData& data, FieldPoint mob_position,
@@ -206,6 +203,9 @@ class AffectedAreaPool {
 
   // LP 846 per area to a user entering
   void SendEnterField(const user::User& user) const;
+  [[nodiscard]] bool NeedsUpdate(AffectedAreaClock::time_point now) const {
+    return party_area_buffs_dirty_ || now >= next_update_;
+  }
   // Removes expired areas with LP 848. Writes the areas whose tick is due
   size_t Update(AffectedAreaClock::time_point now, const UserPool& users,
                 std::span<ObjectId, constants::kMaxAreasPerField> due);
@@ -217,6 +217,8 @@ class AffectedAreaPool {
   size_t attack_hooked_count_ = 0;
   size_t mob_area_count_ = 0;
   bool party_area_buffs_dirty_ = false;
+  AffectedAreaClock::time_point next_update_ =
+      AffectedAreaClock::time_point::max();
 };
 
 }  // namespace lonems::game::field

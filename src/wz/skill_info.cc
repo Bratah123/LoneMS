@@ -31,8 +31,12 @@ namespace {
 
 #define LONEMS_SKILL_FIELD_KEY(name, accessor, key) \
   std::pair<std::string_view, SkillField>{key, SkillField::name},
-constexpr std::array<std::pair<std::string_view, SkillField>, kSkillFieldCount>
-    kSkillFieldKeys{{LONEMS_SKILL_FIELDS(LONEMS_SKILL_FIELD_KEY)}};
+constexpr auto kSkillFieldKeys = [] {
+  std::array<std::pair<std::string_view, SkillField>, kSkillFieldCount> keys{
+      {LONEMS_SKILL_FIELDS(LONEMS_SKILL_FIELD_KEY)}};
+  std::ranges::sort(keys, {}, &std::pair<std::string_view, SkillField>::first);
+  return keys;
+}();
 #undef LONEMS_SKILL_FIELD_KEY
 
 static_assert(kSkillFieldKeys.size() == kSkillFieldCount);
@@ -40,12 +44,10 @@ static_assert(kSkillFieldKeys.size() == kSkillFieldCount);
 constexpr std::array<std::string_view, 2> kVectorComponents{".x", ".y"};
 
 std::optional<SkillField> FindField(const std::string_view key) {
-  for (const auto& [field_key, field] : kSkillFieldKeys) {
-    if (field_key == key) {
-      return field;
-    }
-  }
-  return std::nullopt;
+  const auto* found = util::FindSorted(
+      kSkillFieldKeys, key, &std::pair<std::string_view, SkillField>::first);
+  return found != nullptr ? std::optional<SkillField>(found->second)
+                          : std::nullopt;
 }
 
 // get_element_attribute 0xC69070 on the first elemAttr letter
@@ -200,8 +202,9 @@ constexpr std::array<std::string_view, 6> kNonStatSkillKeys = {
 
 struct FieldSource {
   SkillField field;
-  std::string key;
-  int component;
+  std::string_view key;
+  int component = -1;
+  WzProperty common_value;
 };
 
 class EntryBuilder {
@@ -210,17 +213,28 @@ class EntryBuilder {
                SkillInfoStats& stats)
       : skill_id_(skill_id), ignored_(ignored), stats_(stats) {}
 
-  void Collect(WzProperty values) {
+  void Collect(WzProperty values, const bool is_common = false) {
     for (const WzProperty value : values) {
       const std::string_view key = value.name();
       if (value.type() == WzNodeType::kVector) {
         for (int component = 0; component < 2; ++component) {
-          std::string vector_key(key);
-          vector_key += kVectorComponents[component];
-          Add(vector_key, std::string(key), component);
+          const std::string_view suffix = kVectorComponents[component];
+          if (key.size() + suffix.size() <= 64) {
+            std::array<char, 64> buffer{};
+            std::ranges::copy(key, buffer.begin());
+            std::ranges::copy(
+                suffix,
+                buffer.begin() + static_cast<std::ptrdiff_t>(key.size()));
+            Add({buffer.data(), key.size() + suffix.size()}, key, component,
+                is_common ? value : WzProperty{});
+          } else {
+            std::string vector_key(key);
+            vector_key += suffix;
+            Add(vector_key, key, component, is_common ? value : WzProperty{});
+          }
         }
       } else {
-        Add(std::string(key), std::string(key), -1);
+        Add(key, key, -1, is_common ? value : WzProperty{});
       }
     }
   }
@@ -229,9 +243,9 @@ class EntryBuilder {
     return fields_;
   }
 
-  [[nodiscard]] int32_t Value(WzProperty values, const FieldSource& source,
-                              const int32_t level) const {
-    const WzProperty value = values[source.key];
+  [[nodiscard]] int32_t EvalValue(const WzProperty value,
+                                  const FieldSource& source,
+                                  const int32_t level) const {
     if (!value) {
       return 0;
     }
@@ -261,23 +275,33 @@ class EntryBuilder {
                  : static_cast<int32_t>(*number);
   }
 
+  [[nodiscard]] int32_t Value(WzProperty values, const FieldSource& source,
+                              const int32_t level) const {
+    return EvalValue(values[source.key], source, level);
+  }
+
  private:
-  void Add(const std::string& lookup_key, std::string key,
-           const int component) {
+  void Add(const std::string_view lookup_key, const std::string_view key,
+           const int component, const WzProperty common_value) {
     const std::optional<SkillField> found = FindField(lookup_key);
     if (!found) {
       if (!std::ranges::contains(kNonStatSkillKeys, lookup_key)) {
-        ignored_.insert(lookup_key);
+        ignored_.emplace(lookup_key);
       }
       return;
     }
-    if (std::ranges::any_of(fields_, [&](const FieldSource& source) {
-          return source.field == *found;
-        })) {
-      return;
+    for (FieldSource& source : fields_) {
+      if (source.field == *found) {
+        if (common_value && !source.common_value) {
+          source.common_value = common_value;
+        }
+        return;
+      }
     }
-    fields_.push_back(
-        {.field = *found, .key = std::move(key), .component = component});
+    fields_.push_back({.field = *found,
+                       .key = key,
+                       .component = component,
+                       .common_value = common_value});
   }
 
   int32_t skill_id_;
@@ -373,7 +397,12 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
       entry.psd_ = skill.GetInt("psd", 0);
       entry.hyper_ = skill.GetInt("hyper", 0);
       entry.skill_type_ = skill.GetInt("skillType", 0);
-      entry.info_type_ = skill["info"].GetInt("type", 0);
+      const WzProperty skill_info = skill["info"];
+      const WzProperty skill_info2 = skill["info2"];
+      const WzProperty growth_info = skill["growthInfo"];
+      const WzProperty exceed_info = skill["exceedInfo"];
+      const WzProperty add_attack = skill["addAttack"];
+      entry.info_type_ = skill_info.GetInt("type", 0);
       entry.element_ = ParseSkillElement(skill["elemAttr"].GetString());
       entry.req_level_ = skill.GetInt("reqLev", 0);
       entry.disable_ = skill.GetInt("disable", 0) != 0;
@@ -384,22 +413,22 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
       entry.command_gauge_ = skill.GetInt("commandGauge", 0);
       entry.pet_passive_ = skill.GetInt("petPassive", 0) != 0;
       entry.not_removed_by_dispel_ = skill.GetInt("notRemoved", 0) != 0;
-      entry.ignore_counter_ = skill["info2"].GetInt("ignoreCounter", 0) != 0;
-      entry.mes_to_boss_ = skill["info2"].GetInt("mesToBoss", 0) != 0;
-      entry.deadly_attack_ = skill["info"].GetInt("deadlyAttack", 0) != 0;
+      entry.ignore_counter_ = skill_info2.GetInt("ignoreCounter", 0) != 0;
+      entry.mes_to_boss_ = skill_info2.GetInt("mesToBoss", 0) != 0;
+      entry.deadly_attack_ = skill_info.GetInt("deadlyAttack", 0) != 0;
       entry.periodic_attack_count_ =
-          skill["info"].GetInt("periodicAttackCount", 0);
-      entry.growth_info_ = skill["growthInfo"].valid();
-      entry.growth_level_quest_ = static_cast<uint16_t>(
-          skill["growthInfo"].GetInt("questRecordID_Level", 0));
+          skill_info.GetInt("periodicAttackCount", 0);
+      entry.growth_info_ = growth_info.valid();
+      entry.growth_level_quest_ =
+          static_cast<uint16_t>(growth_info.GetInt("questRecordID_Level", 0));
       // CSkillInfo::LoadExceedInfo 0xCA7A50: entry 0 is the skill itself
-      for (const WzProperty exceed : skill["exceedInfo"]["list"]) {
+      for (const WzProperty exceed : exceed_info["list"]) {
         const int32_t exceed_skill = exceed.GetInt("skill", 0);
         if (exceed_skill > 0 && exceed_skill != *skill_id) {
           info.exceed_parents_.emplace_back(exceed_skill, *skill_id);
         }
       }
-      LoadExceedSteps(skill["exceedInfo"], *skill_id, info.exceed_steps_);
+      LoadExceedSteps(exceed_info, *skill_id, info.exceed_steps_);
       entry.mob_code_ = skill.GetInt("mobCode", 0);
       entry.vehicle_id_ = skill.GetInt("vehicleID", 0);
       entry.quarter_view_riding_ = skill.GetInt("quarterViewRiding", 0) != 0;
@@ -410,13 +439,12 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
           LoadTargetMobs(skill["TargetMob"], info.target_mobs_));
       skill_weapon_ranges.push_back(LoadWeapons(skill, info.weapons_));
       entry.sub_weapon_ = skill.GetInt("subWeapon", 0);
-      entry.add_attack_skill_ = skill["addAttack"].GetInt("skill", 0);
-      entry.add_attack_type_ = skill["addAttack"].GetInt("type", 0);
-      entry.add_attack_is_auto_ = skill["addAttack"].GetInt("isAuto", 0) != 0;
-      entry.add_attack_permit_time_ =
-          skill["addAttack"].GetInt("permitTime", 0);
+      entry.add_attack_skill_ = add_attack.GetInt("skill", 0);
+      entry.add_attack_type_ = add_attack.GetInt("type", 0);
+      entry.add_attack_is_auto_ = add_attack.GetInt("isAuto", 0) != 0;
+      entry.add_attack_permit_time_ = add_attack.GetInt("permitTime", 0);
       add_attack_ranges.push_back(
-          LoadAddAttackSkills(skill["addAttack"], info.add_attack_skills_));
+          LoadAddAttackSkills(add_attack, info.add_attack_skills_));
       entry.zero_category_index_ = skill.GetInt("categoryIndex", 0);
 
       const WzProperty req = skill["req"];
@@ -483,7 +511,7 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
         explicit_levels[static_cast<size_t>(*number) - 1] = level;
         builder.Collect(level);
       }
-      builder.Collect(common);
+      builder.Collect(common, true);
       entry.combat_orders_ = skill.GetInt("combatOrders", 0) != 0;
       entry.max_level_ = std::max(common.GetInt("maxLevel", 0),
                                   static_cast<int32_t>(explicit_levels.size()));
@@ -510,9 +538,10 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
                 : WzProperty();
         for (const FieldSource& source : fields) {
           // A nonzero explicit level value overrides the common formula
-          int32_t value = builder.Value(explicit_level, source, level);
-          if (value == 0 && common) {
-            value = builder.Value(common, source, level);
+          int32_t value =
+              explicit_level ? builder.Value(explicit_level, source, level) : 0;
+          if (value == 0 && source.common_value) {
+            value = builder.EvalValue(source.common_value, source, level);
           }
           info.values_.push_back(value);
         }
@@ -567,6 +596,7 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
   std::ranges::stable_sort(info.exceed_steps_, {}, &ExceedStep::parent);
   info.exceed_steps_.shrink_to_fit();
   std::ranges::sort(info.entries_, {}, &SkillEntry::skill_id_);
+  info.skill_index_.Build(info.entries_, &SkillEntry::skill_id_);
   info.stats_.skills = info.entries_.size();
   info.stats_.values = info.values_.size();
   info.stats_.ignored_keys = ignored.size();
@@ -696,7 +726,7 @@ const MobSkillLevelData* SkillInfo::GetMobSkillLevelData(
 }
 
 const SkillEntry* SkillInfo::GetSkill(const int32_t skill_id) const {
-  return util::FindSorted(entries_, skill_id, &SkillEntry::skill_id_);
+  return skill_index_.Lookup(entries_, skill_id);
 }
 
 bool SkillInfo::IsFinalAttackSkill(const int32_t skill_id) const {

@@ -56,20 +56,62 @@ constexpr uint16_t kHandshakeLength =
     static_cast<uint16_t>(2 + 2 + kMinorVersion.size() + 4 + 4 + 1 + 1);
 constexpr size_t kMaxDumpedBytes = 256;
 
-struct SendCounters {
+constexpr size_t kSendCounterStripes = 32;
+
+struct alignas(64) SendCounterStripe {
   std::atomic<uint64_t> flushes = 0;
   std::atomic<uint64_t> packets = 0;
   std::atomic<uint64_t> bytes = 0;
   std::atomic<uint64_t> flush_posts = 0;
 };
 
-SendCounters g_send_counters;
+std::array<SendCounterStripe, kSendCounterStripes> g_send_counters;
+std::atomic<size_t> g_next_counter_stripe = 0;
+
+SendCounterStripe& ThreadSendCounters() noexcept {
+  thread_local const size_t stripe =
+      g_next_counter_stripe.fetch_add(1, std::memory_order_relaxed) %
+      kSendCounterStripes;
+  return g_send_counters[stripe];
+}
 
 Iv RandomIv() {
   thread_local std::mt19937 engine{std::random_device{}()};
   const uint32_t value = engine();
   return {static_cast<uint8_t>(value), static_cast<uint8_t>(value >> 8),
           static_cast<uint8_t>(value >> 16), static_cast<uint8_t>(value >> 24)};
+}
+
+template <typename Enum, size_t N>
+consteval size_t MaxOpcodeValue(const std::array<Enum, N>& opcodes) {
+  size_t max_value = 0;
+  for (const Enum op : opcodes) {
+    const auto raw = std::to_underlying(op);
+    if (std::cmp_less(raw, 0)) {
+      std::unreachable();
+    }
+    const auto value = static_cast<size_t>(raw);
+    max_value = std::max(max_value, value);
+  }
+  return max_value;
+}
+
+template <size_t Words, typename Enum, size_t N>
+consteval std::array<uint64_t, Words> MakeOpcodeBitset(
+    const std::array<Enum, N>& opcodes) {
+  std::array<uint64_t, Words> bits{};
+  for (const Enum op : opcodes) {
+    const auto value = static_cast<size_t>(std::to_underlying(op));
+    bits[value >> 6] |= uint64_t{1} << (value & 63);
+  }
+  return bits;
+}
+
+template <size_t Words>
+constexpr bool TestOpcodeBit(const std::array<uint64_t, Words>& bits,
+                             const uint16_t opcode) noexcept {
+  const size_t word = opcode >> 6;
+  return word < Words && ((bits[word] & (uint64_t{1} << (opcode & 63))) != 0);
 }
 
 constexpr std::array kRedactedClientOpcodes = {
@@ -80,17 +122,22 @@ constexpr std::array kRedactedClientOpcodes = {
     opcode::Client::kSelectCharacterWithRegisterSPW,
     opcode::Client::kSelectCharacterWithSPW};
 
+constexpr auto kRedactedClientOpcodeBits =
+    MakeOpcodeBitset<MaxOpcodeValue(kRedactedClientOpcodes) / 64 + 1>(
+        kRedactedClientOpcodes);
+
 constexpr std::array kRedactedChatClientOpcodes = {
     opcode::ChatClient::kLoginRequest};
 
+constexpr auto kRedactedChatClientOpcodeBits =
+    MakeOpcodeBitset<MaxOpcodeValue(kRedactedChatClientOpcodes) / 64 + 1>(
+        kRedactedChatClientOpcodes);
+
 bool IsRedactedClientOpcode(const SocketProtocol protocol,
                             const uint16_t value) {
-  const auto matches = [value](const auto redacted) {
-    return static_cast<int32_t>(redacted) == value;
-  };
   return protocol == SocketProtocol::kChat
-             ? std::ranges::any_of(kRedactedChatClientOpcodes, matches)
-             : std::ranges::any_of(kRedactedClientOpcodes, matches);
+             ? TestOpcodeBit(kRedactedChatClientOpcodeBits, value)
+             : TestOpcodeBit(kRedactedClientOpcodeBits, value);
 }
 
 enum class PacketDirection : uint8_t { kIn, kOut };
@@ -114,6 +161,10 @@ constexpr std::array kQuietClientOpcodes = {
     opcode::Client::kAndroidMove,
     opcode::Client::kBeastTamerHawkStateRequest};
 
+constexpr auto kQuietClientOpcodeBits =
+    MakeOpcodeBitset<MaxOpcodeValue(kQuietClientOpcodes) / 64 + 1>(
+        kQuietClientOpcodes);
+
 constexpr std::array kQuietServerOpcodes = {
     opcode::Server::kUserMove,
     opcode::Server::kUserPassiveMove,
@@ -129,6 +180,10 @@ constexpr std::array kQuietServerOpcodes = {
     opcode::Server::kModCombo,
     opcode::Server::kAndroidMove,
     opcode::Server::kUserBeastTamerHawkTarget};
+
+constexpr auto kQuietServerOpcodeBits =
+    MakeOpcodeBitset<MaxOpcodeValue(kQuietServerOpcodes) / 64 + 1>(
+        kQuietServerOpcodes);
 
 bool IsKeepAliveOpcode(const SocketProtocol protocol,
                        const PacketDirection direction, const uint16_t value) {
@@ -148,19 +203,9 @@ bool IsQuietOpcode(const SocketProtocol protocol,
   if (protocol == SocketProtocol::kChat) {
     return false;
   }
-  const auto matches = [value](const auto quiet) {
-    return static_cast<int32_t>(quiet) == value;
-  };
   return direction == PacketDirection::kIn
-             ? std::ranges::any_of(kQuietClientOpcodes, matches)
-             : std::ranges::any_of(kQuietServerOpcodes, matches);
-}
-
-util::LogLevel PacketLogLevel(const SocketProtocol protocol,
-                              const PacketDirection direction,
-                              const uint16_t value) {
-  return IsQuietOpcode(protocol, direction, value) ? util::LogLevel::kDebug
-                                                   : util::LogLevel::kInfo;
+             ? TestOpcodeBit(kQuietClientOpcodeBits, value)
+             : TestOpcodeBit(kQuietServerOpcodeBits, value);
 }
 
 std::string_view NameOpcode(const SocketProtocol protocol,
@@ -189,26 +234,18 @@ OutPacket AliveRequest(const SocketProtocol protocol) {
              : packets::client_socket::CheckAliveAck();
 }
 
-void LogPacket(const std::string_view server_name,
-               const SocketProtocol protocol, const PacketDirection direction,
-               const std::string_view address,
-               const std::span<const uint8_t> packet, const bool redact,
-               const bool log_quiet) {
-  if (packet.size() < sizeof(uint16_t)) {
-    return;
-  }
-  uint16_t opcode = 0;
-  std::memcpy(&opcode, packet.data(), sizeof(opcode));
-  if (IsKeepAliveOpcode(protocol, direction, opcode) ||
-      (!log_quiet && IsQuietOpcode(protocol, direction, opcode))) {
-    return;
-  }
-  const std::span<const uint8_t> payload = packet.subspan(sizeof(opcode));
+void LogPacketBody(const std::string_view server_name,
+                   const SocketProtocol protocol,
+                   const PacketDirection direction,
+                   const std::string_view address, const uint16_t opcode,
+                   const std::span<const uint8_t> payload, const bool quiet,
+                   const bool redact) {
   const bool inbound = direction == PacketDirection::kIn;
   const std::string_view tag = inbound ? "[InPacket]" : "[OutPacket]";
   const std::string_view preposition = inbound ? "from" : "to";
   const std::string described = DescribeOpcode(protocol, direction, opcode);
-  const util::LogLevel level = PacketLogLevel(protocol, direction, opcode);
+  const util::LogLevel level =
+      quiet ? util::LogLevel::kDebug : util::LogLevel::kInfo;
   if (redact) {
     util::WriteLogLine(
         level,
@@ -223,6 +260,28 @@ void LogPacket(const std::string_view server_name,
                          described, payload.size(), preposition, address,
                          util::HexDump(dumped),
                          dumped.size() < payload.size() ? " ..." : ""));
+}
+
+void LogPacket(const std::string_view server_name,
+               const SocketProtocol protocol, const PacketDirection direction,
+               const std::string_view address,
+               const std::span<const uint8_t> packet, const bool log_quiet) {
+  if (packet.size() < sizeof(uint16_t)) {
+    return;
+  }
+  uint16_t opcode = 0;
+  std::memcpy(&opcode, packet.data(), sizeof(opcode));
+  if (IsKeepAliveOpcode(protocol, direction, opcode)) {
+    return;
+  }
+  const bool quiet = IsQuietOpcode(protocol, direction, opcode);
+  if (!log_quiet && quiet) {
+    return;
+  }
+  const bool redact = direction == PacketDirection::kIn &&
+                      IsRedactedClientOpcode(protocol, opcode);
+  LogPacketBody(server_name, protocol, direction, address, opcode,
+                packet.subspan(sizeof(opcode)), quiet, redact);
 }
 
 std::string DescribeException(const std::exception_ptr& exception) {
@@ -473,7 +532,7 @@ void ClientSocket::SendPacket(const OutPacket& packet) {
 void ClientSocket::SendPacket(const std::span<const uint8_t> packet) {
   if (options_.log_packets && packet.size() <= kMaxSendPacketSize) {
     LogPacket(server_name_, options_.protocol, PacketDirection::kOut, address_,
-              packet, false, options_.log_quiet_packets);
+              packet, options_.log_quiet_packets);
   }
   Enqueue(packet);
 }
@@ -586,14 +645,19 @@ void ClientSocket::LogBroadcast(const OutPacket& packet,
   }
   uint16_t opcode = 0;
   std::memcpy(&opcode, data.data(), sizeof(opcode));
-  if (IsKeepAliveOpcode(options_.protocol, PacketDirection::kOut, opcode) ||
-      (!options_.log_quiet_packets &&
-       IsQuietOpcode(options_.protocol, PacketDirection::kOut, opcode))) {
+  if (IsKeepAliveOpcode(options_.protocol, PacketDirection::kOut, opcode)) {
     return;
   }
-  LogPacket(server_name_, options_.protocol, PacketDirection::kOut,
-            std::format("{} users", recipients), data, false,
-            options_.log_quiet_packets);
+  const bool quiet =
+      IsQuietOpcode(options_.protocol, PacketDirection::kOut, opcode);
+  if (!options_.log_quiet_packets && quiet) {
+    return;
+  }
+  std::array<char, 32> label{};
+  const char* end = std::format_to(label.data(), "{} users", recipients);
+  LogPacketBody(server_name_, options_.protocol, PacketDirection::kOut,
+                std::string_view(label.data(), end), opcode,
+                data.subspan(sizeof(opcode)), quiet, false);
 }
 
 void ClientSocket::Enqueue(const std::span<const uint8_t> packet) {
@@ -691,7 +755,7 @@ void ClientSocket::FlushScope::Post() noexcept {
 }
 
 void ClientSocket::ScheduleFlush() {
-  g_send_counters.flush_posts.fetch_add(1, std::memory_order_relaxed);
+  ThreadSendCounters().flush_posts.fetch_add(1, std::memory_order_relaxed);
   if (FlushScope* scope = flush_scope_) {
     next_in_flush_scope_ = std::move(scope->first_);
     scope->first_ = shared_from_this();
@@ -706,13 +770,15 @@ void ClientSocket::PostFlush(std::shared_ptr<ClientSocket> self) {
 }
 
 SendStats ClientSocket::TakeSendStats() {
-  const auto take = [](std::atomic<uint64_t>& counter) {
-    return counter.exchange(0, std::memory_order_relaxed);
-  };
-  return SendStats{.flushes = take(g_send_counters.flushes),
-                   .packets = take(g_send_counters.packets),
-                   .bytes = take(g_send_counters.bytes),
-                   .flush_posts = take(g_send_counters.flush_posts)};
+  SendStats total;
+  for (SendCounterStripe& stripe : g_send_counters) {
+    total.flushes += stripe.flushes.exchange(0, std::memory_order_relaxed);
+    total.packets += stripe.packets.exchange(0, std::memory_order_relaxed);
+    total.bytes += stripe.bytes.exchange(0, std::memory_order_relaxed);
+    total.flush_posts +=
+        stripe.flush_posts.exchange(0, std::memory_order_relaxed);
+  }
+  return total;
 }
 
 void ClientSocket::Close() {
@@ -828,10 +894,8 @@ std::optional<size_t> ClientSocket::DecodeReceived(
     const size_t start = batch.size();
     batch.resize(start + kLengthPrefixSize + length);
     std::memcpy(batch.data() + start, &length, kLengthPrefixSize);
-    std::memcpy(batch.data() + start + kLengthPrefixSize, header + kHeaderSize,
-                length);
-    AesCipher::Crypt({batch.data() + start + kLengthPrefixSize, length},
-                     impl_->recv_iv);
+    AesCipher::CryptCopy({batch.data() + start + kLengthPrefixSize, length},
+                         {header + kHeaderSize, length}, impl_->recv_iv);
     IgCipher::InnoHash(impl_->recv_iv);
     offset += kHeaderSize + length;
   }
@@ -867,10 +931,8 @@ void ClientSocket::DispatchBatch(util::Buffer batch) {
       }
       try {
         if (self->options_.log_packets) {
-          const SocketProtocol protocol = self->options_.protocol;
-          LogPacket(self->server_name_, protocol, PacketDirection::kIn,
-                    self->address_, body,
-                    IsRedactedClientOpcode(protocol, opcode),
+          LogPacket(self->server_name_, self->options_.protocol,
+                    PacketDirection::kIn, self->address_, body,
                     self->options_.log_quiet_packets);
         }
         InPacket packet(body);
@@ -936,10 +998,10 @@ void ClientSocket::Flush() {
     Abort();
     return;
   }
-  g_send_counters.flushes.fetch_add(1, std::memory_order_relaxed);
-  g_send_counters.packets.fetch_add(packets, std::memory_order_relaxed);
-  g_send_counters.bytes.fetch_add(write_buffer_.size(),
-                                  std::memory_order_relaxed);
+  SendCounterStripe& counters = ThreadSendCounters();
+  counters.flushes.fetch_add(1, std::memory_order_relaxed);
+  counters.packets.fetch_add(packets, std::memory_order_relaxed);
+  counters.bytes.fetch_add(write_buffer_.size(), std::memory_order_relaxed);
   asio::async_write(
       impl_->socket, asio::buffer(write_buffer_),
       [self = shared_from_this()](asio::error_code error, size_t) {
@@ -1035,8 +1097,8 @@ size_t ClientSocket::EncodePending() {
       out[2] = static_cast<uint8_t>(masked_length);
       out[3] = static_cast<uint8_t>(masked_length >> 8);
     }
-    std::memcpy(out + header_size, src + offset, length);
-    AesCipher::Crypt({out + header_size, length}, impl_->send_iv);
+    AesCipher::CryptCopy({out + header_size, length}, {src + offset, length},
+                         impl_->send_iv);
     IgCipher::InnoHash(impl_->send_iv);
     offset += length;
     ++packets;

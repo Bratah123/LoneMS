@@ -1,12 +1,14 @@
 #ifndef LONEMS_SERVER_CHANNEL_STAR_PLANET_MATCHING_H_
 #define LONEMS_SERVER_CHANNEL_STAR_PLANET_MATCHING_H_
 
+#include <array>
 #include <asio/steady_timer.hpp>
 #include <chrono>
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
+#include <unordered_map>
 #include <vector>
 
 #include "game/constants/star_planet/star_planet_constants.h"
@@ -95,10 +97,16 @@ class StarPlanetMatching {
         StarPlanetMatchingClock::time_point::min();
   };
 
+  [[nodiscard]] std::vector<Ticket>& Bucket(
+      game::constants::StarPlanetMiniGame game);
+  [[nodiscard]] const std::vector<Ticket>& Bucket(
+      game::constants::StarPlanetMiniGame game) const;
+  Ticket& AddTicket(Ticket ticket);
   [[nodiscard]] Ticket* Find(uint32_t character_id);
   [[nodiscard]] const Ticket* Find(uint32_t character_id) const;
   [[nodiscard]] std::vector<Ticket*> MatchOf(uint64_t match_id);
   void Erase(uint32_t character_id);
+  void EraseMatch(uint64_t match_id);
   void SendError(uint32_t character_id,
                  game::constants::StarPlanetMiniGame game,
                  net::packets::star_planet_matching::StarPlanetMatchingErrorCode
@@ -123,7 +131,9 @@ class StarPlanetMatching {
   bool stopped_ = false;
   uint64_t next_order_ = 1;
   uint64_t next_match_id_ = 1;
-  std::vector<Ticket> tickets_;
+  std::array<std::vector<Ticket>, game::constants::kStarPlanetRankIndexCount>
+      buckets_;
+  std::unordered_map<uint32_t, game::constants::StarPlanetMiniGame> game_of_;
 };
 
 }  // namespace lonems::server

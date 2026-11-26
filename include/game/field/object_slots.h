@@ -50,6 +50,8 @@ class ObjectSlots {
     return id;
   }
 
+  static constexpr size_t kInvalidDenseIndex = static_cast<size_t>(-1);
+
   [[nodiscard]] T* Find(const ObjectId id) {
     const Slot* entry = Resolve(id);
     return entry == nullptr ? nullptr : &objects_[entry->dense];
@@ -58,6 +60,11 @@ class ObjectSlots {
   [[nodiscard]] const T* Find(const ObjectId id) const {
     const Slot* entry = Resolve(id);
     return entry == nullptr ? nullptr : &objects_[entry->dense];
+  }
+
+  [[nodiscard]] size_t FindIndex(const ObjectId id) const {
+    const Slot* entry = Resolve(id);
+    return entry == nullptr ? kInvalidDenseIndex : entry->dense;
   }
 
   bool Erase(const ObjectId id) {

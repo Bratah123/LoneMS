@@ -165,6 +165,8 @@ void MobPool::BuildGens(const wz::FieldTemplate& field_template,
   field_id_ = field_template.field_id();
   buffed_ = server::GetServerSettings().IsBuffedChannel(channel_id);
   gens_.clear();
+  timed_gens_.clear();
+  next_due_regen_ = FieldClock::time_point::max();
   alive_requirements_.clear();
   for (const wz::FieldLife& life : field_template.lives()) {
     if (!IsMobGenLife(life) ||
@@ -183,19 +185,26 @@ void MobPool::BuildGens(const wz::FieldTemplate& field_template,
             AliveRequirement{.template_id = life.mob_alive_req, .alive = 0});
       }
     }
+    const MobRegen regen = RegenOf(life);
+    const auto gen_index = static_cast<uint32_t>(gens_.size());
     gens_.push_back(MobGen{
         .life = &life,
-        .regen = RegenOf(life),
+        .regen = regen,
         .regen_delay = std::chrono::seconds(std::max(life.mob_time, 0)),
         .regen_start = std::chrono::seconds(std::max(life.regen_start, 0)),
         .next_regen = {},
         .alive = 0,
         .alive_requirement = alive_requirement});
+    if (regen != MobRegen::kCapacity) {
+      timed_gens_.push_back(gen_index);
+    }
   }
   gens_.shrink_to_fit();
+  timed_gens_.shrink_to_fit();
   alive_requirements_.shrink_to_fit();
   refill_candidates_.reserve(gens_.size());
   mobs_.Reserve(gens_.size());
+  deadlines_.reserve(gens_.size());
   capacity_ = GetMobCapacity(field_template);
   create_interval_ =
       field_template.create_mob_interval() > 0
@@ -227,6 +236,7 @@ void MobPool::IncreasePopulation(const int32_t percent) {
   }
   refill_candidates_.reserve(gens_.size());
   mobs_.Reserve(gens_.size());
+  deadlines_.reserve(gens_.size());
 }
 
 bool MobPool::SetRespawnTemplates(const std::span<const int32_t> template_ids) {
@@ -235,6 +245,7 @@ bool MobPool::SetRespawnTemplates(const std::span<const int32_t> template_ids) {
   }
   std::ranges::copy(template_ids, respawn_templates_.begin());
   respawn_template_count_ = template_ids.size();
+  next_due_regen_ = FieldClock::time_point{};
   return true;
 }
 
@@ -244,6 +255,7 @@ bool MobPool::SetSpawnRectEnabled(const SpawnRect& rect, const bool enabled) {
   if (enabled) {
     if (found != disabled.end()) {
       *found = disabled_rects_[--disabled_rect_count_];
+      next_due_regen_ = FieldClock::time_point{};
     }
     return true;
   }
@@ -276,6 +288,9 @@ void MobPool::SpawnInitial(const FieldClock::time_point now,
     for (MobGen& gen : gens_) {
       gen.next_regen = now + gen.regen_start;
     }
+    if (!timed_gens_.empty()) {
+      next_due_regen_ = FieldClock::time_point{};
+    }
   }
   SpawnDue(now, day_time, users);
   Refill(now, day_time, users, rng);
@@ -297,9 +312,16 @@ void MobPool::Update(const FieldClock::time_point now, const DayTime day_time,
 // Timed, scheduled and once lives whose time came. A missed wave is skipped
 void MobPool::SpawnDue(const FieldClock::time_point now, const DayTime day_time,
                        const UserPool& users) {
-  for (uint32_t index = 0; index < gens_.size(); ++index) {
+  if (timed_gens_.empty() || now < next_due_regen_) {
+    return;
+  }
+  auto next_due = FieldClock::time_point::max();
+  for (const uint32_t index : timed_gens_) {
     MobGen& gen = gens_[index];
-    if (gen.regen == MobRegen::kCapacity || gen.next_regen > now) {
+    if (gen.next_regen > now) {
+      if (gen.alive == 0 || gen.regen == MobRegen::kScheduled) {
+        next_due = std::min(next_due, gen.next_regen);
+      }
       continue;
     }
     if (gen.alive == 0 && CanSpawn(gen, day_time)) {
@@ -310,8 +332,12 @@ void MobPool::SpawnDue(const FieldClock::time_point now, const DayTime day_time,
     }
     if (gen.regen == MobRegen::kScheduled) {
       AdvanceSchedule(gen, now);
+      next_due = std::min(next_due, gen.next_regen);
+    } else if (gen.alive == 0) {
+      next_due = std::min(next_due, gen.next_regen);
     }
   }
+  next_due_regen_ = next_due;
 }
 
 bool MobPool::CanSpawn(const MobGen& gen, const DayTime day_time) const {
@@ -416,19 +442,84 @@ const wz::MobTemplate* MobPool::ChannelTemplateOf(
              : wz::MobInfo::Get().GetMobTemplate(template_id);
 }
 
+void MobPool::RefreshDeadline(const ObjectId object_id) {
+  const size_t dense = mobs_.FindIndex(object_id);
+  if (dense != ObjectSlots<mob::Mob>::kInvalidDenseIndex) {
+    RefreshDeadlineAt(dense);
+  }
+}
+
+void MobPool::RefreshDeadlineAt(const size_t index) {
+  const FieldClock::time_point deadline =
+      mobs_.objects()[index].next_deadline();
+  deadlines_[index] = deadline;
+  min_deadline_ = std::min(min_deadline_, deadline);
+}
+
+void MobPool::RecomputeMinDeadline() {
+  auto earliest = FieldClock::time_point::max();
+  for (const FieldClock::time_point deadline : deadlines_) {
+    earliest = std::min(earliest, deadline);
+  }
+  min_deadline_ = earliest;
+}
+
+void MobPool::NoteMobDead(const ObjectId object_id) {
+  const mob::Mob* mob = mobs_.Find(object_id);
+  if (mob != nullptr && mob->dead() && mob->summoner() != 0) {
+    AdjustSummonerCount(mob->summoner(), -1);
+  }
+}
+
+void MobPool::NoteMobZoneChange(const int32_t delta) {
+  if (delta > 0) {
+    active_zone_mob_count_ += static_cast<size_t>(delta);
+  } else if (delta < 0) {
+    const auto loss = static_cast<size_t>(-delta);
+    active_zone_mob_count_ =
+        active_zone_mob_count_ > loss ? active_zone_mob_count_ - loss : 0;
+  }
+}
+
+void MobPool::AdjustSummonerCount(const ObjectId summoner,
+                                  const int32_t delta) {
+  if (summoner == 0 || delta == 0) {
+    return;
+  }
+  const auto found = std::ranges::find(summoner_counts_, summoner,
+                                       &std::pair<ObjectId, uint32_t>::first);
+  if (delta > 0) {
+    if (found != summoner_counts_.end()) {
+      found->second += static_cast<uint32_t>(delta);
+    } else {
+      summoner_counts_.emplace_back(summoner, static_cast<uint32_t>(delta));
+    }
+    return;
+  }
+  if (found == summoner_counts_.end()) {
+    return;
+  }
+  const auto loss = static_cast<uint32_t>(-delta);
+  if (found->second > loss) {
+    found->second -= loss;
+  } else {
+    *found = summoner_counts_.back();
+    summoner_counts_.pop_back();
+  }
+}
+
 size_t MobPool::CountSummoned(const ObjectId summoner) const {
   if (summoner == 0) {
     return 0;
   }
-  return static_cast<size_t>(
-      std::ranges::count_if(mobs_.objects(), [summoner](const mob::Mob& mob) {
-        return mob.summoner() == summoner && !mob.dead();
-      }));
+  const auto found = std::ranges::find(summoner_counts_, summoner,
+                                       &std::pair<ObjectId, uint32_t>::first);
+  return found == summoner_counts_.end() ? 0 : found->second;
 }
 
 size_t MobPool::CountSummoned(const ObjectId summoner,
                               const std::span<const int32_t> templates) const {
-  if (summoner == 0) {
+  if (CountSummoned(summoner) == 0) {
     return 0;
   }
   return static_cast<size_t>(std::ranges::count_if(
@@ -477,6 +568,15 @@ ObjectId MobPool::Insert(mob::Mob mob, const mob::MobAppearType appear,
   } else if (behavior_template != nullptr) {
     inserted.set_behavior(mob::CreateMobBehavior(*behavior_template));
   }
+  const FieldClock::time_point deadline = inserted.next_deadline();
+  deadlines_.push_back(deadline);
+  min_deadline_ = std::min(min_deadline_, deadline);
+  if (inserted.summoner() != 0 && !inserted.dead()) {
+    AdjustSummonerCount(inserted.summoner(), 1);
+  }
+  if (inserted.current_zone_data_type() > 0) {
+    NoteMobZoneChange(1);
+  }
   if (inserted.behavior() != nullptr || report_all_spawns_) {
     behavior_events_.push_back(
         MobBehaviorEvent{.type = MobBehaviorEventType::kSpawn, .mob_id = id});
@@ -502,10 +602,11 @@ ObjectId MobPool::Insert(mob::Mob mob, const mob::MobAppearType appear,
 void MobPool::Remove(const ObjectId object_id,
                      const mob::MobLeaveType leave_type,
                      const FieldClock::time_point now, const UserPool& users) {
-  const mob::Mob* mob = mobs_.Find(object_id);
-  if (mob == nullptr) {
+  const size_t dense = mobs_.FindIndex(object_id);
+  if (dense == ObjectSlots<mob::Mob>::kInvalidDenseIndex) {
     return;
   }
+  const mob::Mob* mob = &mobs_.objects()[dense];
   const bool dummy = mob::IsSeperateSoulDummy(*mob);
   if (dummy) {
     seperate_souls_.ForgetDummy(object_id);
@@ -516,10 +617,19 @@ void MobPool::Remove(const ObjectId object_id,
     gen.alive = 0;
     if (gen.regen == MobRegen::kCapacity || gen.regen == MobRegen::kTimed) {
       gen.next_regen = now + gen.regen_delay;
+      if (gen.regen == MobRegen::kTimed) {
+        next_due_regen_ = std::min(next_due_regen_, gen.next_regen);
+      }
     }
   }
   if (!dummy) {
     CountAlive(mob->template_id(), -1);
+  }
+  if (mob->summoner() != 0 && !mob->dead()) {
+    AdjustSummonerCount(mob->summoner(), -1);
+  }
+  if (mob->current_zone_data_type() > 0) {
+    NoteMobZoneChange(-1);
   }
   // OnMobLeaveField 0xAF5E10 keeps an IsActive mob on dead type 0
   if (leave_type == mob::MobLeaveType::kRemove && mob->controller() != 0) {
@@ -536,7 +646,15 @@ void MobPool::Remove(const ObjectId object_id,
         net::packets::mob_pool::MobHpTagOf(
             *mob, net::packets::mob_pool::kHiddenMobHpTag)));
   }
+  const size_t last = deadlines_.size() - 1;
+  if (dense != last) {
+    deadlines_[dense] = deadlines_[last];
+  }
+  deadlines_.pop_back();
   mobs_.Erase(object_id);
+  if (deadlines_.empty()) {
+    min_deadline_ = FieldClock::time_point::max();
+  }
   if (split_dummy != 0) {
     Remove(split_dummy, leave_type, now, users);
   }
@@ -561,6 +679,9 @@ ObjectId MobPool::SpawnSeperateSoul(const ObjectId body_id,
   const ObjectId id = mobs_.Insert(std::move(dummy));
   mob::Mob& inserted = *mobs_.Find(id);
   inserted.set_object_id(id);
+  const FieldClock::time_point deadline = inserted.next_deadline();
+  deadlines_.push_back(deadline);
+  min_deadline_ = std::min(min_deadline_, deadline);
   static_cast<void>(seperate_souls_.Add(mob::SeperateSoulLink{
       .body = body_id, .dummy = id, .owner = split.owner, .end = split.end}));
   users.Broadcast(net::packets::mob_pool::MobEnterField(
@@ -601,7 +722,11 @@ void MobPool::NoteControllerChange(const mob::Mob& mob,
 void MobPool::CountAlive(const int32_t template_id, const int32_t delta) {
   for (AliveRequirement& requirement : alive_requirements_) {
     if (requirement.template_id == template_id) {
+      const int32_t before = requirement.alive;
       requirement.alive += delta;
+      if (before == 0 && requirement.alive > 0 && !timed_gens_.empty()) {
+        next_due_regen_ = FieldClock::time_point{};
+      }
       return;
     }
   }

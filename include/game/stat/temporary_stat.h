@@ -347,6 +347,8 @@ class TemporaryStats {
   // no entry holds again
   [[nodiscard]] TemporaryStats WithEndedSince(
       TemporaryStatClock::time_point since) const;
+  void CopyWithEndedSince(TemporaryStats& out,
+                          TemporaryStatClock::time_point since) const;
   // The watched changes since the last call, which then start again
   [[nodiscard]] TemporaryStatChanges TakeChanges();
   // Puts every entry in changes back to its earlier state
@@ -385,6 +387,18 @@ class TemporaryStats {
                        RemotePart part) const;
 
  private:
+  static constexpr uint8_t kAbsentIndex = 0xFF;
+  static constexpr uint8_t kOverflowIndex = 0xFE;
+
+  static consteval std::array<uint8_t, kCharacterTemporaryStatCount>
+  MakeAbsentIndex() {
+    std::array<uint8_t, kCharacterTemporaryStatCount> absent{};
+    absent.fill(kAbsentIndex);
+    return absent;
+  }
+
+  void IndexEntry(CharacterTemporaryStat stat, size_t index);
+  void RebuildIndex();
   void IncludeExpiry(const TemporaryStatEntry& entry) const;
   void RecordChange(const TemporaryStatEntry& entry, bool existed);
   void UpdateExpiryDeadlines() const;
@@ -403,6 +417,8 @@ class TemporaryStats {
                       TemporaryStatClock::time_point now) const;
 
   std::vector<TemporaryStatEntry> entries_;
+  CharacterTemporaryStatFlag active_flag_;
+  std::array<uint8_t, kCharacterTemporaryStatCount> index_ = MakeAbsentIndex();
   mutable TemporaryStatClock::time_point next_expire_ =
       TemporaryStatClock::time_point::max();
   mutable TemporaryStatClock::time_point next_checked_expire_ =

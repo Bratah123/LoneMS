@@ -44,6 +44,7 @@ namespace constants = game::constants;
 using packets::GuildResultType;
 
 constexpr int64_t kDayMillis = 86'400'000;
+constexpr std::chrono::seconds kGuildCommitmentFlushInterval{15};
 GuildMemberState MakeMemberState(const GuildCharacter& character,
                                  const GuildGrade grade) {
   return GuildMemberState{.character_id = character.character_id,
@@ -188,6 +189,7 @@ GuildService::GuildService(asio::io_context& context, db::Database& database,
     : context_(context),
       database_(database),
       world_id_(world_id),
+      commitment_flush_timer_(context),
       requests_(context, "[Guild]", world_id, kMaxQueuedGuildRequests,
                 kMaxPostedGuildRequests) {}
 
@@ -198,7 +200,7 @@ void GuildService::RegisterChannel(const uint8_t channel_id,
 
 void GuildService::Start() {
   database_.Run(
-      world_id_, context_.get_executor(),
+      db_shard_key(), context_.get_executor(),
       [world_id = world_id_](db::Connection& connection) {
         return db::LoadGuilds(connection, world_id);
       },
@@ -270,6 +272,7 @@ void GuildService::OnLoaded(const db::GuildRows& rows) {
   }
   std::ranges::sort(ranked_, IsRankedBefore);
   for (size_t index = 0; index < ranked_.size(); ++index) {
+    ranked_[index]->rank_index = index;
     ranked_[index]->rank = RankAt(index);
   }
   bbs_.OnLoaded(rows);
@@ -291,7 +294,15 @@ void GuildService::SubmitClientRequest(std::function<void()> request) {
   requests_.SubmitClientRequest(std::move(request));
 }
 
-void GuildService::Drain() { requests_.Drain(); }
+void GuildService::Drain() {
+  asio::post(context_, [this] {
+    stopping_ = true;
+    commitment_flush_timer_.cancel();
+    commitment_flush_scheduled_ = false;
+    FlushCommitmentWrites();
+  });
+  requests_.Drain();
+}
 
 Guild* GuildService::FindGuild(const uint32_t guild_id) {
   const auto found = std::ranges::lower_bound(
@@ -450,6 +461,7 @@ void GuildService::RemoveMember(Guild& guild, const uint32_t character_id,
   const std::string name = member->name;
   guild.RemoveMember(character_id);
   guild_of_.erase(character_id);
+  dirty_commitment_members_.erase(character_id);
   PersistMemberRemoved(character_id);
   Broadcast(guild,
             packets::WithdrawGuildDone(guild.id, character_id, name, kicked),
@@ -465,8 +477,10 @@ void GuildService::Disband(Guild& guild) {
   alliances_.OnGuildDisbanding(guild);
   const uint32_t guild_id = guild.id;
   Broadcast(guild, packets::RemoveGuildDone(guild_id));
+  dirty_commitment_guilds_.erase(guild_id);
   for (const GuildMemberState& member : guild.members) {
     guild_of_.erase(member.character_id);
+    dirty_commitment_members_.erase(member.character_id);
     SendNoGuild(member.character_id);
   }
   for (const GuildMemberState& request : guild.join_requests) {
@@ -500,6 +514,7 @@ void GuildService::AddPoint(Guild& guild, const int32_t point) {
 void GuildService::ReRank(const size_t first, const size_t last) {
   for (size_t index = first; index < last && index < ranked_.size(); ++index) {
     Guild& guild = *ranked_[index];
+    guild.rank_index = index;
     const uint16_t rank = RankAt(index);
     if (guild.rank != rank) {
       guild.rank = rank;
@@ -512,31 +527,56 @@ void GuildService::InsertRanked(Guild& guild) {
   const auto at = std::ranges::lower_bound(ranked_, &guild, IsRankedBefore);
   const auto index = static_cast<size_t>(at - ranked_.begin());
   ranked_.insert(at, &guild);
+  guild.rank_index = index;
   guild.rank = RankAt(index);
   ReRank(index + 1, ranked_.size());
 }
 
 void GuildService::EraseRanked(const uint32_t guild_id) {
-  const auto found = std::ranges::find(ranked_, guild_id, &Guild::id);
-  if (found == ranked_.end()) {
+  size_t index = ranked_.size();
+  if (const Guild* guild = FindGuild(guild_id);
+      guild != nullptr && guild->rank_index < ranked_.size() &&
+      ranked_[guild->rank_index] == guild) {
+    index = guild->rank_index;
+  } else if (const auto found =
+                 std::ranges::find(ranked_, guild_id, &Guild::id);
+             found != ranked_.end()) {
+    index = static_cast<size_t>(found - ranked_.begin());
+  }
+  if (index >= ranked_.size()) {
     return;
   }
-  const auto index = static_cast<size_t>(found - ranked_.begin());
-  ranked_.erase(found);
+  ranked_.erase(ranked_.begin() + static_cast<ptrdiff_t>(index));
   ReRank(index, ranked_.size());
 }
 
 void GuildService::UpdateRank(Guild& guild) {
-  const auto found = std::ranges::find(ranked_, &guild);
-  if (found == ranked_.end()) {
+  size_t old_index = guild.rank_index;
+  if (old_index >= ranked_.size() || ranked_[old_index] != &guild) {
+    const auto found = std::ranges::find(ranked_, &guild);
+    if (found == ranked_.end()) {
+      return;
+    }
+    old_index = static_cast<size_t>(found - ranked_.begin());
+    guild.rank_index = old_index;
+  }
+  const auto old_it = ranked_.begin() + static_cast<ptrdiff_t>(old_index);
+  if (old_index > 0 && IsRankedBefore(&guild, ranked_[old_index - 1])) {
+    const auto at =
+        std::lower_bound(ranked_.begin(), old_it, &guild, IsRankedBefore);
+    const auto new_index = static_cast<size_t>(at - ranked_.begin());
+    std::rotate(at, old_it, std::next(old_it));
+    ReRank(new_index, old_index + 1);
     return;
   }
-  const auto old_index = static_cast<size_t>(found - ranked_.begin());
-  ranked_.erase(found);
-  const auto at = std::ranges::lower_bound(ranked_, &guild, IsRankedBefore);
-  const auto new_index = static_cast<size_t>(at - ranked_.begin());
-  ranked_.insert(at, &guild);
-  ReRank(std::min(old_index, new_index), std::max(old_index, new_index) + 1);
+  if (old_index + 1 < ranked_.size() &&
+      IsRankedBefore(ranked_[old_index + 1], &guild)) {
+    const auto at = std::lower_bound(std::next(old_it), ranked_.end(), &guild,
+                                     IsRankedBefore);
+    const auto new_index = static_cast<size_t>(at - ranked_.begin()) - 1;
+    std::rotate(old_it, std::next(old_it), at);
+    ReRank(old_index, new_index + 1);
+  }
 }
 
 void GuildService::Refund(const uint32_t character_id,
@@ -662,28 +702,94 @@ void GuildService::AddCommitment(Guild& guild, GuildMemberState& member,
   Broadcast(guild, packets::SetMemberCommitmentDone(guild.id, member));
   Broadcast(guild, packets::SetGgpDone(guild));
   AddPoint(guild, util::ClampToInt32(gained));
-  PersistMember(guild, member);
-  PersistGuild(guild);
+  dirty_commitment_members_.insert(member.character_id);
+  dirty_commitment_guilds_.insert(guild.id);
+  ScheduleCommitmentFlush();
+}
+
+void GuildService::ScheduleCommitmentFlush() {
+  if (commitment_flush_scheduled_ || stopping_) {
+    return;
+  }
+  commitment_flush_scheduled_ = true;
+  commitment_flush_timer_.expires_after(kGuildCommitmentFlushInterval);
+  commitment_flush_timer_.async_wait([this](const asio::error_code& error) {
+    commitment_flush_scheduled_ = false;
+    if (!error) {
+      FlushCommitmentWrites();
+    }
+  });
+}
+
+void GuildService::FlushCommitmentWrites() {
+  if (dirty_commitment_guilds_.empty() && dirty_commitment_members_.empty()) {
+    return;
+  }
+  std::vector<db::GuildRow> guild_rows;
+  guild_rows.reserve(dirty_commitment_guilds_.size());
+  for (const uint32_t guild_id : dirty_commitment_guilds_) {
+    if (const Guild* guild = FindGuild(guild_id)) {
+      guild_rows.push_back(MakeGuildRow(*guild));
+    }
+  }
+  dirty_commitment_guilds_.clear();
+  std::vector<db::GuildMemberRow> member_rows;
+  member_rows.reserve(dirty_commitment_members_.size());
+  for (const uint32_t character_id : dirty_commitment_members_) {
+    if (const Guild* guild = GuildOf(character_id)) {
+      if (const GuildMemberState* member = guild->FindMember(character_id)) {
+        member_rows.push_back(MakeGuildMemberRow(guild->id, *member));
+      }
+    }
+  }
+  dirty_commitment_members_.clear();
+  if (guild_rows.empty() && member_rows.empty()) {
+    return;
+  }
+  database_.Run(
+      db_shard_key(),
+      [world_id = world_id_, guild_rows = std::move(guild_rows),
+       member_rows =
+           std::move(member_rows)](db::Connection& connection) -> db::Status {
+        return connection.Transaction([&] -> db::Status {
+          for (const db::GuildRow& row : guild_rows) {
+            if (auto status = db::SaveGuildState(connection, world_id, row);
+                !status) {
+              return status;
+            }
+          }
+          for (const db::GuildMemberRow& row : member_rows) {
+            if (auto status = db::SaveGuildMember(connection, world_id, row);
+                !status) {
+              return status;
+            }
+          }
+          return {};
+        });
+      });
 }
 
 void GuildService::PersistGuild(const Guild& guild) {
-  database_.Run(world_id_, [world_id = world_id_, row = MakeGuildRow(guild)](
-                               db::Connection& connection) {
-    return db::SaveGuildState(connection, world_id, row);
-  });
+  dirty_commitment_guilds_.erase(guild.id);
+  database_.Run(db_shard_key(),
+                [world_id = world_id_,
+                 row = MakeGuildRow(guild)](db::Connection& connection) {
+                  return db::SaveGuildState(connection, world_id, row);
+                });
 }
 
 void GuildService::PersistMember(const Guild& guild,
                                  const GuildMemberState& member) {
-  database_.Run(world_id_, [world_id = world_id_,
-                            row = MakeGuildMemberRow(guild.id, member)](
-                               db::Connection& connection) {
+  dirty_commitment_members_.erase(member.character_id);
+  database_.Run(db_shard_key(), [world_id = world_id_,
+                                 row = MakeGuildMemberRow(guild.id, member)](
+                                    db::Connection& connection) {
     return db::SaveGuildMember(connection, world_id, row);
   });
 }
 
 void GuildService::PersistMemberRemoved(const uint32_t character_id) {
-  database_.Run(world_id_, [character_id](db::Connection& connection) {
+  database_.Run(db_shard_key(), [character_id](db::Connection& connection) {
     return db::DeleteGuildMember(connection, character_id);
   });
 }
@@ -698,14 +804,14 @@ void GuildService::PersistRequest(const Guild& guild,
                               .level = static_cast<uint8_t>(request.level),
                               .requested_at = requested_at};
   row.name.assign(request.name);
-  database_.Run(world_id_,
+  database_.Run(db_shard_key(),
                 [world_id = world_id_, row](db::Connection& connection) {
                   return db::SaveGuildJoinRequest(connection, world_id, row);
                 });
 }
 
 void GuildService::PersistRequestRemoved(const uint32_t character_id) {
-  database_.Run(world_id_, [character_id](db::Connection& connection) {
+  database_.Run(db_shard_key(), [character_id](db::Connection& connection) {
     return db::DeleteGuildJoinRequest(connection, character_id);
   });
 }
@@ -720,14 +826,14 @@ void GuildService::PersistSkill(const Guild& guild,
                         .extender_name = {}};
   row.buyer_name.assign(skill.buyer_name);
   row.extender_name.assign(skill.extender_name);
-  database_.Run(world_id_,
+  database_.Run(db_shard_key(),
                 [world_id = world_id_, row](db::Connection& connection) {
                   return db::SaveGuildSkill(connection, world_id, row);
                 });
 }
 
 void GuildService::PersistGuildRemoved(const uint32_t guild_id) {
-  database_.Run(world_id_,
+  database_.Run(db_shard_key(),
                 [world_id = world_id_, guild_id](db::Connection& connection) {
                   return db::DeleteGuild(connection, world_id, guild_id);
                 });

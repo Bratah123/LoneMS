@@ -470,7 +470,7 @@ std::optional<game::combat::RepeatSkill> UserCombat::FindRepeatAttack(
   game::stat::TemporaryStats grace;
   const auto since = now - game::constants::kAttackCountGrace;
   if (!stat && user_.buffs().temporary_stats().HasEndedSince(since)) {
-    grace = user_.buffs().temporary_stats().WithEndedSince(since);
+    user_.buffs().temporary_stats().CopyWithEndedSince(grace, since);
     stat = game::combat::GetRepeatSkillStat(skill_id, grace);
     stats = &grace;
   }
@@ -963,10 +963,7 @@ game::combat::SummonedReplayInput UserCombat::MakeSummonedReplayInput(
   return input;
 }
 
-int32_t UserCombat::GetTotalChuc() const {
-  return game::stat::GetTotalChuc(user_.character_data(),
-                                  game::stat::kUserLocalLastChucPosition);
-}
+int32_t UserCombat::GetTotalChuc() const { return user_.stat().total_chuc(); }
 
 int32_t UserCombat::GetStarForceClass() const {
   if (user_.field() == nullptr) {
@@ -1205,7 +1202,9 @@ void UserCombat::OnAttack(const game::combat::AttackRequest& request,
       resolved.level = game::combat::GetBonusAttackSkillLevel(
           user_.character_data(), request.skill_id);
     }
-    entry = wz::SkillInfo::Get().GetSkill(request.skill_id);
+    entry = resolved.server.entry != nullptr
+                ? resolved.server.entry
+                : wz::SkillInfo::Get().GetSkill(request.skill_id);
     if (resolved.refused() || entry == nullptr) {
       util::LogWarn(
           "[User] {} attack with skill {} level {} refused: not "
@@ -1340,9 +1339,13 @@ void UserCombat::OnAttack(const game::combat::AttackRequest& request,
     const auto since = now - game::constants::kAttackCountGrace;
     std::optional<game::combat::AttackCount> grace;
     if (user_.buffs().mutable_temporary_stats().HasEndedSince(since)) {
-      grace = GetAttackCount(
-          request, entry, skill_level, skills,
-          user_.buffs().mutable_temporary_stats().WithEndedSince(since));
+      if (temporary_replay_states_ == nullptr) {
+        temporary_replay_states_ = std::make_unique<TemporaryReplayStates>();
+      }
+      game::stat::TemporaryStats& grace_stats =
+          (*temporary_replay_states_)[kAttackCountReplayState].temporary;
+      user_.buffs().temporary_stats().CopyWithEndedSince(grace_stats, since);
+      grace = GetAttackCount(request, entry, skill_level, skills, grace_stats);
     }
     if ((!grace || !fits(*grace)) &&
         !FitsPendingAttackCount(request, entry, skill_level, skills, now)) {

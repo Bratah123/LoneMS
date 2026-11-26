@@ -12,6 +12,8 @@ using Iv = std::array<uint8_t, 4>;
 class AesCipher {
  public:
   static void Crypt(std::span<uint8_t> data, const Iv& iv);
+  static void CryptCopy(std::span<uint8_t> dst, std::span<const uint8_t> src,
+                        const Iv& iv);
   static bool UsesAesNi();
 };
 

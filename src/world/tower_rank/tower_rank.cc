@@ -6,6 +6,7 @@
 #include <format>
 #include <future>
 #include <iterator>
+#include <optional>
 #include <span>
 #include <tuple>
 
@@ -91,7 +92,7 @@ TowerRankMailbox* TowerRankService::Channel(const uint8_t channel_id) const {
 
 void TowerRankService::Start() {
   database_.Run(
-      world_id_, context_.get_executor(),
+      uint64_t{world_id_} + 2, context_.get_executor(),
       [world = world_id_](db::Connection& connection) {
         return db::LoadTowerRank(connection, world);
       },
@@ -108,6 +109,7 @@ void TowerRankService::Start() {
                  row.floor > kTowerRankHighestFloor;
         });
         std::ranges::sort(board_, RanksAbove);
+        RebuildIndex();
         for (const db::TowerWorldFirstRow& first : data->world_firsts) {
           if (first.kind < firsts_taken_.size()) {
             firsts_taken_[first.kind] = true;
@@ -154,6 +156,45 @@ void TowerRankService::ScheduleFlush() {
   });
 }
 
+void TowerRankService::RebuildIndex() {
+  index_by_character_.clear();
+  characters_by_account_.clear();
+  index_by_character_.reserve(board_.size());
+  for (size_t i = 0; i < board_.size(); ++i) {
+    const db::TowerRankingRow& row = board_[i];
+    index_by_character_.emplace(row.character_id, i);
+    if (row.account_id != 0) {
+      characters_by_account_[row.account_id].push_back(row.character_id);
+    }
+  }
+}
+
+void TowerRankService::AddAccountCharacter(const uint32_t account_id,
+                                           const uint32_t character_id) {
+  if (account_id == 0) {
+    return;
+  }
+  std::vector<uint32_t>& list = characters_by_account_[account_id];
+  if (!std::ranges::contains(list, character_id)) {
+    list.push_back(character_id);
+  }
+}
+
+void TowerRankService::RemoveAccountCharacter(const uint32_t account_id,
+                                              const uint32_t character_id) {
+  if (account_id == 0) {
+    return;
+  }
+  const auto found = characters_by_account_.find(account_id);
+  if (found == characters_by_account_.end()) {
+    return;
+  }
+  std::erase(found->second, character_id);
+  if (found->second.empty()) {
+    characters_by_account_.erase(found);
+  }
+}
+
 void TowerRankService::MarkDirty(const uint32_t character_id) {
   if (!std::ranges::contains(dirty_, character_id)) {
     dirty_.push_back(character_id);
@@ -170,16 +211,15 @@ void TowerRankService::FlushWrites() {
   write->deleted = std::exchange(deleted_, {});
   write->rows.reserve(dirty_.size());
   for (const uint32_t character_id : dirty_) {
-    const auto found = std::ranges::find(board_, character_id,
-                                         &db::TowerRankingRow::character_id);
-    if (found != board_.end()) {
-      write->rows.push_back(*found);
+    if (const auto found = index_by_character_.find(character_id);
+        found != index_by_character_.end()) {
+      write->rows.push_back(board_[found->second]);
     }
   }
   dirty_.clear();
   write_phase_ = WritePhase::kWriting;
   database_.Run(
-      world_id_, context_.get_executor(),
+      uint64_t{world_id_} + 2, context_.get_executor(),
       [world = world_id_, write](db::Connection& connection) {
         return db::WriteTowerRank(connection, world, *write);
       },
@@ -190,8 +230,7 @@ void TowerRankService::FlushWrites() {
           deleted_.insert(deleted_.end(), write->deleted.begin(),
                           write->deleted.end());
           for (const db::TowerRankingRow& row : write->rows) {
-            if (std::ranges::contains(board_, row.character_id,
-                                      &db::TowerRankingRow::character_id)) {
+            if (index_by_character_.contains(row.character_id)) {
               MarkDirty(row.character_id);
             }
           }
@@ -212,38 +251,55 @@ void TowerRankService::ReportRun(TowerRunReport report) {
     return;
   }
   Submit([this, report = std::move(report)] {
-    auto found = std::ranges::find(board_, report.character_id,
-                                   &db::TowerRankingRow::character_id);
-    const bool climbed = found == board_.end() ||
-                         ClimbsHigher(*found, report.floor, report.seconds);
+    const auto indexed = index_by_character_.find(report.character_id);
+    const bool existed = indexed != index_by_character_.end();
+    size_t old_index = existed ? indexed->second : board_.size();
+    const bool climbed = !existed || ClimbsHigher(board_[old_index],
+                                                  report.floor, report.seconds);
     if (!climbed) {
-      if (found->name.view() != report.name ||
-          found->account_id != report.account_id) {
-        found->name.assign(report.name);
-        found->account_id = report.account_id;
+      db::TowerRankingRow& stored = board_[old_index];
+      if (stored.name.view() != report.name ||
+          stored.account_id != report.account_id) {
+        if (stored.account_id != report.account_id) {
+          RemoveAccountCharacter(stored.account_id, report.character_id);
+          AddAccountCharacter(report.account_id, report.character_id);
+        }
+        stored.name.assign(report.name);
+        stored.account_id = report.account_id;
         MarkDirty(report.character_id);
       }
       return;
     }
-    const bool was_first = found != board_.end() && found == board_.begin();
-    if (found == board_.end()) {
+    const bool was_first = existed && old_index == 0;
+    if (!existed) {
       board_.emplace_back();
-      found = std::prev(board_.end());
+      old_index = board_.size() - 1;
+      index_by_character_.emplace(report.character_id, old_index);
+      AddAccountCharacter(report.account_id, report.character_id);
+    } else if (board_[old_index].account_id != report.account_id) {
+      RemoveAccountCharacter(board_[old_index].account_id, report.character_id);
+      AddAccountCharacter(report.account_id, report.character_id);
     }
-    found->character_id = report.character_id;
-    found->account_id = report.account_id;
-    found->name.assign(report.name);
-    found->floor = static_cast<uint8_t>(report.floor);
-    found->time_sec = report.seconds;
-    found->recorded_at = report.recorded_at;
+    db::TowerRankingRow& row = board_[old_index];
+    row.character_id = report.character_id;
+    row.account_id = report.account_id;
+    row.name.assign(report.name);
+    row.floor = static_cast<uint8_t>(report.floor);
+    row.time_sec = report.seconds;
+    row.recorded_at = report.recorded_at;
     MarkDirty(report.character_id);
+    const auto found = board_.begin() + static_cast<ptrdiff_t>(old_index);
     const auto position =
         std::lower_bound(board_.begin(), found, *found, RanksAbove);
+    const auto new_index = static_cast<size_t>(position - board_.begin());
     std::rotate(position, found, std::next(found));
+    for (size_t i = new_index; i <= old_index; ++i) {
+      index_by_character_[board_[i].character_id] = i;
+    }
     util::LogInfo(
         "[TowerRank] World {} character {} reached floor {} in {} seconds.",
         world_id_, report.character_id, report.floor, report.seconds);
-    if (position == board_.begin() && !was_first) {
+    if (new_index == 0 && !was_first) {
       const std::chrono::hh_mm_ss clock{std::chrono::seconds{report.seconds}};
       // StringPool 6200, which no plain client code reads
       Notice(std::format(
@@ -264,34 +320,72 @@ void TowerRankService::ShowRanking(const uint8_t channel_id,
         if (channel == nullptr) {
           return;
         }
-        friends::FriendIds ids = friends;
         const std::span characters =
-            std::span(ids.character_ids)
-                .first(std::min(ids.character_count, ids.character_ids.size()));
+            std::span(friends.character_ids)
+                .first(std::min(friends.character_count,
+                                friends.character_ids.size()));
         const std::span accounts =
-            std::span(ids.account_ids)
-                .first(std::min(ids.account_count, ids.account_ids.size()));
-        std::ranges::sort(characters);
-        std::ranges::sort(accounts);
+            std::span(friends.account_ids)
+                .first(std::min(friends.account_count,
+                                friends.account_ids.size()));
+        const size_t top_count = std::min(board_.size(), kTowerRankTopCount);
         std::vector<net::packets::wvs_context::TowerScoreEntry> top;
-        top.reserve(std::min(board_.size(), kTowerRankTopCount));
+        top.reserve(top_count);
+        for (size_t i = 0; i < top_count; ++i) {
+          top.push_back(ScoreEntryOf(board_[i]));
+        }
+        std::vector<size_t> friend_indices;
+        friend_indices.reserve(characters.size() + accounts.size());
+        for (const uint32_t friend_id : characters) {
+          if (friend_id == character_id) {
+            continue;
+          }
+          if (const auto found = index_by_character_.find(friend_id);
+              found != index_by_character_.end()) {
+            friend_indices.push_back(found->second);
+          }
+        }
+        for (const uint32_t account_id : accounts) {
+          if (account_id == 0) {
+            continue;
+          }
+          const auto account_chars = characters_by_account_.find(account_id);
+          if (account_chars == characters_by_account_.end()) {
+            continue;
+          }
+          for (const uint32_t friend_id : account_chars->second) {
+            if (friend_id == character_id) {
+              continue;
+            }
+            if (const auto found = index_by_character_.find(friend_id);
+                found != index_by_character_.end()) {
+              friend_indices.push_back(found->second);
+            }
+          }
+        }
+        std::ranges::sort(friend_indices);
+        const auto duplicates = std::ranges::unique(friend_indices);
+        friend_indices.erase(duplicates.begin(), duplicates.end());
+        if (friend_indices.size() > kTowerRankFriendCount) {
+          friend_indices.resize(kTowerRankFriendCount);
+        }
+        std::optional<size_t> own_index;
+        if (const auto own = index_by_character_.find(character_id);
+            own != index_by_character_.end()) {
+          own_index = own->second;
+        }
         std::vector<net::packets::wvs_context::TowerScoreEntry> mates;
-        mates.reserve(kTowerRankFriendCount + 1);
-        size_t friend_rows = 0;
-        for (const db::TowerRankingRow& row : board_) {
-          if (top.size() < kTowerRankTopCount) {
-            top.push_back(ScoreEntryOf(row));
+        mates.reserve(friend_indices.size() + (own_index ? 1 : 0));
+        bool own_added = !own_index.has_value();
+        for (const size_t idx : friend_indices) {
+          if (!own_added && *own_index < idx) {
+            mates.push_back(ScoreEntryOf(board_[*own_index]));
+            own_added = true;
           }
-          if (row.character_id == character_id) {
-            mates.push_back(ScoreEntryOf(row));
-          } else if (friend_rows < kTowerRankFriendCount &&
-                     (std::ranges::binary_search(characters,
-                                                 row.character_id) ||
-                      (row.account_id != 0 &&
-                       std::ranges::binary_search(accounts, row.account_id)))) {
-            mates.push_back(ScoreEntryOf(row));
-            ++friend_rows;
-          }
+          mates.push_back(ScoreEntryOf(board_[idx]));
+        }
+        if (!own_added) {
+          mates.push_back(ScoreEntryOf(board_[*own_index]));
         }
         channel->PostTowerRanking(
             character_id, net::packets::wvs_context::TopTowerRankResult(top),
@@ -319,7 +413,7 @@ void TowerRankService::ReportWorldFirst(const uint8_t channel_id,
     row.name.assign(name);
     row.recorded_at = util::NowUnixMillis();
     database_.Run(
-        world_id_, context_.get_executor(),
+        uint64_t{world_id_} + 2, context_.get_executor(),
         [world = world_id_, row](db::Connection& connection) {
           return db::InsertTowerWorldFirst(connection, world, row);
         },
@@ -357,6 +451,8 @@ void TowerRankService::Reset() {
     util::LogInfo("[TowerRank] World {} board of {} rows reset.", world_id_,
                   board_.size());
     board_.clear();
+    index_by_character_.clear();
+    characters_by_account_.clear();
     dirty_.clear();
     deleted_.clear();
     reset_pending_ = true;
@@ -366,14 +462,19 @@ void TowerRankService::Reset() {
 
 void TowerRankService::OnCharacterDeleted(const uint32_t character_id) {
   Submit([this, character_id] {
-    const auto removed =
-        std::erase_if(board_, [character_id](const db::TowerRankingRow& row) {
-          return row.character_id == character_id;
-        });
     std::erase(dirty_, character_id);
-    if (removed != 0) {
-      deleted_.push_back(character_id);
+    const auto found = index_by_character_.find(character_id);
+    if (found == index_by_character_.end()) {
+      return;
     }
+    const size_t idx = found->second;
+    RemoveAccountCharacter(board_[idx].account_id, character_id);
+    index_by_character_.erase(found);
+    board_.erase(board_.begin() + static_cast<ptrdiff_t>(idx));
+    for (size_t i = idx; i < board_.size(); ++i) {
+      index_by_character_[board_[i].character_id] = i;
+    }
+    deleted_.push_back(character_id);
   });
 }
 

@@ -57,7 +57,7 @@ static_assert(sizeof(CacheHeader) == 32);
 constexpr uint32_t PackChildCountAndType(const uint32_t count,
                                          const WzNodeType type) {
   return (count & kChildCountMask) |
-         (static_cast<uint32_t>(type) << kTypeShift);
+         (static_cast<uint32_t>(std::to_underlying(type)) << kTypeShift);
 }
 
 constexpr int64_t PackVector(const int32_t x, const int32_t y) {
@@ -241,6 +241,16 @@ struct Attributes {
   std::string_view width;
   std::string_view height;
   bool has_value = false;
+
+  void Reset() {
+    name.clear();
+    value.clear();
+    x = {};
+    y = {};
+    width = {};
+    height = {};
+    has_value = false;
+  }
 };
 
 template <typename T>
@@ -327,16 +337,71 @@ class Baker {
     uint32_t child_count = 0;
   };
 
+  struct InternSlot {
+    uint32_t hash = 0;
+    uint32_t offset = kNoNode;
+  };
+
+  static uint32_t HashString(const std::string_view text) {
+    uint32_t hash = 2166136261U;
+    for (const char ch : text) {
+      hash ^= static_cast<uint8_t>(ch);
+      hash *= 16777619U;
+    }
+    return hash;
+  }
+
+  [[nodiscard]] std::string_view StoredString(const uint32_t offset) const {
+    uint32_t length = 0;
+    std::memcpy(&length, strings_.data() + offset, sizeof(length));
+    return {strings_.data() + offset + sizeof(length), length};
+  }
+
+  void GrowInternTable() {
+    const size_t new_capacity =
+        intern_slots_.empty() ? 1024 : intern_slots_.size() * 2;
+    std::vector<InternSlot> next(new_capacity);
+    const size_t mask = new_capacity - 1;
+    for (const InternSlot& slot : intern_slots_) {
+      if (slot.offset == kNoNode) {
+        continue;
+      }
+      size_t pos = slot.hash & mask;
+      while (next[pos].offset != kNoNode) {
+        pos = (pos + 1) & mask;
+      }
+      next[pos] = slot;
+    }
+    intern_slots_ = std::move(next);
+  }
+
   uint32_t Intern(const std::string_view text) {
-    if (const auto found = interned_.find(std::string(text));
-        found != interned_.end()) {
-      return found->second;
+    const uint32_t hash = HashString(text);
+    if (!intern_slots_.empty()) {
+      const size_t mask = intern_slots_.size() - 1;
+      size_t pos = hash & mask;
+      while (intern_slots_[pos].offset != kNoNode) {
+        if (intern_slots_[pos].hash == hash &&
+            StoredString(intern_slots_[pos].offset) == text) {
+          return intern_slots_[pos].offset;
+        }
+        pos = (pos + 1) & mask;
+      }
+    }
+    if ((intern_count_ + 1) * 10 >= intern_slots_.size() * 7) {
+      GrowInternTable();
     }
     const auto offset = static_cast<uint32_t>(strings_.size());
     const auto length = static_cast<uint32_t>(text.size());
     strings_.append(reinterpret_cast<const char*>(&length), sizeof(length));
     strings_.append(text);
-    interned_.emplace(std::string(text), offset);
+    const size_t mask = intern_slots_.size() - 1;
+    size_t pos = hash & mask;
+    while (intern_slots_[pos].offset != kNoNode) {
+      pos = (pos + 1) & mask;
+    }
+    intern_slots_[pos] = {.hash = hash, .offset = offset};
+    ++intern_count_;
     return offset;
   }
 
@@ -432,7 +497,7 @@ class Baker {
         ++cursor;
       }
       const std::string_view tag(tag_start, cursor - tag_start);
-      attributes = Attributes{};
+      attributes.Reset();
       bool self_closing = false;
       while (true) {
         while (cursor < end && *cursor == ' ') {
@@ -564,7 +629,8 @@ class Baker {
 
   std::vector<TempNode> nodes_;
   std::string strings_;
-  std::unordered_map<std::string, uint32_t> interned_;
+  std::vector<InternSlot> intern_slots_;
+  size_t intern_count_ = 0;
   std::unordered_map<std::string, uint32_t> directories_;
 };
 
@@ -606,8 +672,8 @@ class WzPackageLoader {
       const auto type =
           static_cast<WzNodeType>(node.child_count_and_type >> kTypeShift);
       if (!valid_string(node.name) ||
-          static_cast<uint8_t>(type) >
-              static_cast<uint8_t>(WzNodeType::kExtended) ||
+          std::to_underlying(type) >
+              std::to_underlying(WzNodeType::kExtended) ||
           (count > 0 &&
            (node.first_child <= i ||
             size_t{node.first_child} + count > header.node_count)) ||

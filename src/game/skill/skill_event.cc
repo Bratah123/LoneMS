@@ -15,7 +15,9 @@
 #include <vector>
 
 #include "game/character/character_data.h"
+#include "game/job/job.h"
 #include "game/mob/mob_skill.h"
+#include "game/skill/skill.h"
 #include "game/skill/skill_level.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/temporary_stat.h"
@@ -54,15 +56,32 @@ std::vector<PassiveSkillGateEntry>& PassiveSkillGates() {
   return gates;
 }
 
-// The skill ids that have a hook, sorted, filled by FreezeSkillEvents
-std::vector<int32_t>& HookSkills() {
-  static std::vector<int32_t> skills;
-  return skills;
+struct SkillHookRange {
+  int32_t skill_id = 0;
+  uint16_t begin = 0;
+  uint16_t count = 0;
+};
+
+struct FixLevelHookSkill {
+  int32_t skill_id = 0;
+  int32_t req_level = 0;
+  bool has_fix_level = false;
+  bool always_root = false;
+  bool is_equipment = false;
+};
+
+std::vector<SkillHookRange>& SkillHookRanges() {
+  static std::vector<SkillHookRange> ranges;
+  return ranges;
 }
 
-// The hook skills with a Skill.wz fixLevel, which no skill record holds
-std::vector<int32_t>& FixLevelHookSkills() {
-  static std::vector<int32_t> skills;
+std::vector<uint16_t>& SkillHookIndices() {
+  static std::vector<uint16_t> indices;
+  return indices;
+}
+
+std::vector<FixLevelHookSkill>& FixLevelHookSkills() {
+  static std::vector<FixLevelHookSkill> skills;
   return skills;
 }
 
@@ -77,8 +96,12 @@ struct DepthGuard {
   DepthGuard& operator=(DepthGuard&&) = delete;
 };
 
-bool HasSkillEvents(const int32_t skill_id) {
-  return std::ranges::binary_search(HookSkills(), skill_id);
+const SkillHookRange* FindSkillHookRange(const int32_t skill_id) {
+  const std::vector<SkillHookRange>& ranges = SkillHookRanges();
+  const auto found =
+      std::ranges::lower_bound(ranges, skill_id, {}, &SkillHookRange::skill_id);
+  return found != ranges.end() && found->skill_id == skill_id ? &*found
+                                                              : nullptr;
 }
 
 }  // namespace
@@ -460,11 +483,10 @@ void SkillEventSubscriptions::Rebuild(const character::CharacterData& character,
                                       const stat::TemporaryStats& temporary,
                                       const SkillValues& values) {
   const std::vector<SkillEventEntry>& table = SkillEventHooks();
-  hooks_.clear();
-  skills_.clear();
+  next_skills_.clear();
   const auto add = [&](const int32_t skill_id) {
-    if (HasSkillEvents(skill_id) && !std::ranges::contains(skills_, skill_id)) {
-      skills_.push_back(skill_id);
+    if (FindSkillHookRange(skill_id) != nullptr) {
+      next_skills_.push_back(skill_id);
     }
   };
   for (const character::SkillRecord& record : character.skill_records()) {
@@ -472,27 +494,70 @@ void SkillEventSubscriptions::Rebuild(const character::CharacterData& character,
       add(record.skill_id);
     }
   }
-  for (const int32_t skill_id : FixLevelHookSkills()) {
-    if (GetSkillLevel(character, skill_id).level > 0) {
-      add(skill_id);
+  const int32_t job = character.character_stat().job;
+  const int32_t char_level = character.character_stat().level;
+  const bool has_equip_skills =
+      !character.skill_level_bonus().record_ex2.empty();
+  const bool is_phantom = job::IsPhantomJob(job);
+  for (const FixLevelHookSkill& fix : FixLevelHookSkills()) {
+    const bool may_have =
+        (fix.is_equipment && has_equip_skills) ||
+        (fix.has_fix_level &&
+         (fix.always_root || (char_level >= fix.req_level &&
+                              (is_phantom || job::IsMakingSkill(fix.skill_id) ||
+                               CheckSkillRoot(job, fix.skill_id)))));
+    if (may_have && GetSkillLevel(character, fix.skill_id).level > 0) {
+      next_skills_.push_back(fix.skill_id);
     }
   }
   for (const stat::TemporaryStatEntry& entry : temporary.entries()) {
     add(entry.reason);
   }
   values.ForEachSkill(add);
-  size_t next = 0;
-  for (size_t event = 0; event < kSkillEventCount; ++event) {
-    begin_[event] = hooks_.size();
-    for (;
-         next < table.size() && std::to_underlying(table[next].event) == event;
-         ++next) {
-      if (std::ranges::contains(skills_, table[next].skill_id)) {
-        hooks_.push_back(static_cast<uint16_t>(next));
-      }
+  std::ranges::sort(next_skills_);
+  const auto [first, last] = std::ranges::unique(next_skills_);
+  next_skills_.erase(first, last);
+  if (built_ && next_skills_ == skills_) {
+    return;
+  }
+  built_ = true;
+  skills_.swap(next_skills_);
+  std::array<size_t, kSkillEventCount> counts{};
+  const std::vector<uint16_t>& indices = SkillHookIndices();
+  for (const int32_t skill_id : skills_) {
+    const SkillHookRange* range = FindSkillHookRange(skill_id);
+    if (range == nullptr) {
+      continue;
+    }
+    for (uint16_t offset = 0; offset < range->count; ++offset) {
+      const uint16_t hook_index = indices[range->begin + offset];
+      ++counts[std::to_underlying(table[hook_index].event)];
     }
   }
-  begin_[kSkillEventCount] = hooks_.size();
+  size_t total = 0;
+  std::array<size_t, kSkillEventCount> write{};
+  for (size_t event = 0; event < kSkillEventCount; ++event) {
+    begin_[event] = total;
+    write[event] = total;
+    total += counts[event];
+  }
+  begin_[kSkillEventCount] = total;
+  hooks_.resize(total);
+  for (const int32_t skill_id : skills_) {
+    const SkillHookRange* range = FindSkillHookRange(skill_id);
+    if (range == nullptr) {
+      continue;
+    }
+    for (uint16_t offset = 0; offset < range->count; ++offset) {
+      const uint16_t hook_index = indices[range->begin + offset];
+      const size_t event = std::to_underlying(table[hook_index].event);
+      hooks_[write[event]++] = hook_index;
+    }
+  }
+}
+
+bool SkillEventSubscriptions::Subscribes(const int32_t skill_id) const {
+  return std::ranges::binary_search(skills_, skill_id);
 }
 
 std::span<const uint16_t> SkillEventSubscriptions::Get(
@@ -593,22 +658,44 @@ bool FreezeSkillEvents() {
     }
   }
   hooks.shrink_to_fit();
-  std::vector<int32_t>& skills = HookSkills();
-  skills.clear();
-  for (const SkillEventEntry& entry : hooks) {
-    skills.push_back(entry.skill_id);
+  std::vector<std::pair<int32_t, uint16_t>> by_skill;
+  by_skill.reserve(hooks.size());
+  for (size_t i = 0; i < hooks.size(); ++i) {
+    by_skill.emplace_back(hooks[i].skill_id, static_cast<uint16_t>(i));
   }
-  std::ranges::sort(skills);
-  const auto [first, last] = std::ranges::unique(skills);
-  skills.erase(first, last);
-  skills.shrink_to_fit();
-  std::vector<int32_t>& fix_level_skills = FixLevelHookSkills();
+  std::ranges::stable_sort(by_skill, {}, &std::pair<int32_t, uint16_t>::first);
+  std::vector<SkillHookRange>& ranges = SkillHookRanges();
+  std::vector<uint16_t>& indices = SkillHookIndices();
+  ranges.clear();
+  indices.clear();
+  indices.reserve(by_skill.size());
+  for (size_t i = 0; i < by_skill.size();) {
+    const int32_t skill_id = by_skill[i].first;
+    const auto begin = static_cast<uint16_t>(indices.size());
+    while (i < by_skill.size() && by_skill[i].first == skill_id) {
+      indices.push_back(by_skill[i].second);
+      ++i;
+    }
+    ranges.push_back({.skill_id = skill_id,
+                      .begin = begin,
+                      .count = static_cast<uint16_t>(indices.size() - begin)});
+  }
+  ranges.shrink_to_fit();
+  indices.shrink_to_fit();
+  std::vector<FixLevelHookSkill>& fix_level_skills = FixLevelHookSkills();
   fix_level_skills.clear();
-  for (const int32_t skill_id : skills) {
+  for (const SkillHookRange& range : ranges) {
+    const int32_t skill_id = range.skill_id;
     const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(skill_id);
     if (entry != nullptr &&
         (entry->fix_level() > 0 || IsEquipmentSkill(skill_id))) {
-      fix_level_skills.push_back(skill_id);
+      const int32_t root = GetSkillRoot(skill_id);
+      fix_level_skills.push_back(
+          {.skill_id = skill_id,
+           .req_level = entry->req_level(),
+           .has_fix_level = entry->fix_level() > 0,
+           .always_root = root == 0 || job::IsBeginnerJob(root) || root >= 8000,
+           .is_equipment = IsEquipmentSkill(skill_id)});
     }
   }
   fix_level_skills.shrink_to_fit();
@@ -619,7 +706,7 @@ bool FreezeSkillEvents() {
                           per_event[index]);
   }
   util::LogInfo("[Skill] {} skill event hooks over {} skills: {}", hooks.size(),
-                skills.size(), counts);
+                ranges.size(), counts);
 
   std::vector<PassiveSkillGateEntry>& gates = PassiveSkillGates();
   std::ranges::stable_sort(gates, {}, &PassiveSkillGateEntry::skill_id);
@@ -658,6 +745,10 @@ bool HasSkillEvent(const int32_t skill_id, const SkillEvent event) {
       });
   return found != hooks.end() && found->event == event &&
          found->skill_id == skill_id;
+}
+
+bool HasSkillEvents(const int32_t skill_id) {
+  return FindSkillHookRange(skill_id) != nullptr;
 }
 
 int32_t SkillEventHookSkill(const uint16_t hook) {

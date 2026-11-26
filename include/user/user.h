@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -100,6 +101,8 @@ struct ActiveSkillEffect {
 
 // CWvsContext::SendGetUpFromChairRequest 0x167A600: CP 102 seat when standing
 inline constexpr int16_t kNoFieldSeat = -1;
+inline constexpr uint32_t kNoUserPoolIndex =
+    std::numeric_limits<uint32_t>::max();
 
 inline constexpr size_t kMaxSessionValues = 8;
 inline constexpr size_t kMaxSessionValueKeyLength = 32;
@@ -378,6 +381,16 @@ class User : public std::enable_shared_from_this<User> {
   }
 
   [[nodiscard]] game::field::Field* field() const { return field_; }
+  [[nodiscard]] uint32_t user_pool_index() const { return user_pool_index_; }
+  void set_user_pool_index(uint32_t index) { user_pool_index_ = index; }
+  [[nodiscard]] std::optional<std::chrono::steady_clock::time_point>
+  field_arrived_at() const {
+    return field_arrived_at_;
+  }
+  void set_field_arrived_at(
+      std::optional<std::chrono::steady_clock::time_point> at) {
+    field_arrived_at_ = at;
+  }
   [[nodiscard]] const FieldPosition& position() const { return position_; }
   [[nodiscard]] uint32_t last_shared_field() const {
     return last_shared_field_;
@@ -485,6 +498,8 @@ class User : public std::enable_shared_from_this<User> {
   std::optional<game::field::TheSeedRun> the_seed_;
 
   game::field::Field* field_ = nullptr;
+  uint32_t user_pool_index_ = kNoUserPoolIndex;
+  std::optional<std::chrono::steady_clock::time_point> field_arrived_at_;
   FieldPosition position_;
   uint32_t last_shared_field_ = 0;
   bool character_data_sent_ = false;

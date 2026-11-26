@@ -71,6 +71,27 @@ constexpr int32_t kSuperiorAttackFirstStep = 5;
 constexpr int32_t kSuperiorAttackLateStep = 8;
 constexpr int32_t kSuperiorAttackHighLevel = 150;
 
+template <size_t N>
+consteval std::array<int32_t, N + 1> MakeStarPrefixSums(
+    const std::array<int32_t, N>& values) {
+  std::array<int32_t, N + 1> sums{};
+  for (size_t i = 0; i < N; ++i) {
+    sums[i + 1] = sums[i] + values[i];
+  }
+  return sums;
+}
+
+constexpr auto kStarHpMpPrefix = MakeStarPrefixSums(kStarHpMp);
+constexpr auto kSuperiorStatLowPrefix = MakeStarPrefixSums(kSuperiorStatLow);
+constexpr auto kSuperiorStatMidPrefix = MakeStarPrefixSums(kSuperiorStatMid);
+constexpr auto kSuperiorStatHighPrefix = MakeStarPrefixSums(kSuperiorStatHigh);
+constexpr auto kSuperiorAttackLowPrefix =
+    MakeStarPrefixSums(kSuperiorAttackLow);
+constexpr auto kSuperiorAttackHighPrefix =
+    MakeStarPrefixSums(kSuperiorAttackHigh);
+constexpr auto kSuperiorAttackLatePrefix =
+    MakeStarPrefixSums(kSuperiorAttackLate);
+
 // GW_ItemSlotBase::GetRequiredJob bits of EQUIPITEM reqJob
 constexpr int32_t kReqJobWarrior = 1;
 constexpr int32_t kReqJobMagician = 2;
@@ -463,39 +484,144 @@ UpgradeStats GetUpgradeStats(const UpgradeOption& option) {
           .jump = option.Get(EnchantStat::kJump)};
 }
 
-ItemSlotEquipBase GetEquipStats(const ItemSlotEquip& equip) {
+ItemSlotEquipBase GetEquipStats(const ItemSlotEquip& equip,
+                                const wz::ItemTemplate* const equip_item) {
   ItemSlotEquipBase stats = equip.item;
-  if (equip.option.chuc == 0) {
+  if (equip.option.chuc == 0 || equip_item == nullptr) {
     return stats;
   }
-  const wz::ItemTemplate* equip_item =
-      wz::ItemInfo::Get().GetItem(equip.base.item_id);
-  if (equip_item == nullptr) {
+  const int32_t id = equip.base.item_id;
+  const wz::EquipItem* flat = wz::ItemInfo::Get().GetEquipItem(*equip_item);
+  const bool cash = flat != nullptr ? flat->cash : equip_item->cash() != 0;
+  const int32_t tuc = flat != nullptr ? flat->tuc : equip_item->tuc();
+  if (equip.base.IsCashItem() || cash || (tuc <= 0 && !IsTucIgnoreItem(id))) {
     return stats;
   }
-  UpgradeOption total;
-  for (int32_t step = 0; std::cmp_less(step, equip.option.chuc); ++step) {
-    const UpgradeOption gain =
-        GetHyperUpgradeStepStats(equip, *equip_item, step);
-    for (size_t bit = 0; bit < kEnchantStatCount; ++bit) {
-      total.values.at(bit) += gain.values.at(bit);
+  const ItemSlotEquipBase& base = equip.item;
+  const int32_t steps = std::min<int32_t>(equip.option.chuc, 25);
+  const int32_t low_steps = std::min<int32_t>(steps, ec::kMaxHyperUpgrade);
+  const int32_t high_steps = steps - low_steps;
+  const EquipCategory category = Category(id);
+  const int32_t defense_percent = category == EquipCategory::kLongcoat
+                                      ? kOverallDefenseStarPercent
+                                      : kDefenseStarPercent;
+  const int32_t pdd_gain =
+      (base.pdd * defense_percent / util::kPercent32) * steps;
+  const int32_t mdd_gain =
+      (base.mdd * defense_percent / util::kPercent32) * steps;
+
+  int32_t main_gain = high_steps * 11;
+  int32_t pad_gain = 0;
+  int32_t mad_gain = 0;
+  int32_t mhp_gain = 0;
+  int32_t mmp_gain = 0;
+  int32_t speed_gain = 0;
+  int32_t jump_gain = 0;
+  if (high_steps > 1) {
+    const int32_t attack_steps = high_steps - 1;
+    const int32_t flat_attack = attack_steps * (17 + attack_steps) / 2;
+    pad_gain += flat_attack + attack_steps * (base.pad / 50);
+    mad_gain += flat_attack + attack_steps * (base.mad / 50);
+  }
+
+  const bool superior =
+      flat != nullptr ? flat->superior_eqp : equip_item->superior_eqp() != 0;
+  if (superior) {
+    const int32_t req_level =
+        (flat != nullptr ? flat->req_level : equip_item->req_level()) +
+        base.inc_req;
+    const auto stat_steps = static_cast<size_t>(std::min<int32_t>(
+        low_steps, static_cast<int32_t>(kSuperiorStatLow.size())));
+    if (req_level < kSuperiorStatLowLevel) {
+      main_gain += kSuperiorStatLowPrefix[stat_steps];
+    } else if (req_level < kSuperiorStatMidLevel) {
+      main_gain += kSuperiorStatMidPrefix[stat_steps];
+    } else {
+      main_gain += kSuperiorStatHighPrefix[stat_steps];
+    }
+    int32_t superior_attack = 0;
+    if (low_steps > kSuperiorAttackFirstStep) {
+      const auto early =
+          static_cast<size_t>(std::min(low_steps, kSuperiorAttackLateStep) -
+                              kSuperiorAttackFirstStep);
+      superior_attack += req_level < kSuperiorAttackHighLevel
+                             ? kSuperiorAttackLowPrefix[early]
+                             : kSuperiorAttackHighPrefix[early];
+    }
+    if (low_steps > kSuperiorAttackLateStep) {
+      const auto late =
+          static_cast<size_t>(low_steps - kSuperiorAttackLateStep);
+      superior_attack += kSuperiorAttackLatePrefix[late];
+    }
+    pad_gain += superior_attack;
+    mad_gain += superior_attack;
+  } else {
+    const int32_t hp_mp = kStarHpMpPrefix[static_cast<size_t>(low_steps)];
+    if (base.max_hp > 0) {
+      mhp_gain += hp_mp;
+    }
+    if (base.max_mp > 0) {
+      mmp_gain += hp_mp;
+    }
+    const int32_t low_main_steps =
+        std::min(low_steps, kStarMainStatLowLastStep + 1);
+    const int32_t high_main_steps = low_steps - low_main_steps;
+    main_gain +=
+        low_main_steps * kStarMainStatLow + high_main_steps * kStarMainStatHigh;
+    if (IsStarWeapon(id)) {
+      pad_gain +=
+          (base.pad * kWeaponStarPercent / util::kPercent32) * low_steps;
+      mad_gain +=
+          (base.mad * kWeaponStarPercent / util::kPercent32) * low_steps;
+    }
+    if (category == EquipCategory::kGlove) {
+      const int32_t even_steps =
+          (std::min(low_steps, kStarGloveLastEvenStep + 1) + 1) / 2;
+      const int32_t high_glove_steps =
+          std::max(0, low_steps - kStarGloveHighFirstStep);
+      const int32_t glove_bonus = even_steps + high_glove_steps;
+      pad_gain += glove_bonus;
+      mad_gain += glove_bonus;
+    }
+    if (category == EquipCategory::kShoes) {
+      const int32_t shoe_bonus = std::min(low_steps, kStarShoeLastStep + 1);
+      if (base.speed > 0) {
+        speed_gain += shoe_bonus;
+      }
+      if (base.jump > 0) {
+        jump_gain += shoe_bonus;
+      }
     }
   }
-  AddStatInPlace(stats.pad, total.Get(EnchantStat::kPad));
-  AddStatInPlace(stats.mad, total.Get(EnchantStat::kMad));
-  AddStatInPlace(stats.str, total.Get(EnchantStat::kStr));
-  AddStatInPlace(stats.dex, total.Get(EnchantStat::kDex));
-  AddStatInPlace(stats.int_, total.Get(EnchantStat::kInt));
-  AddStatInPlace(stats.luk, total.Get(EnchantStat::kLuk));
-  AddStatInPlace(stats.pdd, total.Get(EnchantStat::kPdd));
-  AddStatInPlace(stats.mdd, total.Get(EnchantStat::kMdd));
-  AddStatInPlace(stats.max_hp, total.Get(EnchantStat::kMhp));
-  AddStatInPlace(stats.max_mp, total.Get(EnchantStat::kMmp));
-  AddStatInPlace(stats.acc, total.Get(EnchantStat::kAcc));
-  AddStatInPlace(stats.eva, total.Get(EnchantStat::kEva));
-  AddStatInPlace(stats.jump, total.Get(EnchantStat::kJump));
-  AddStatInPlace(stats.speed, total.Get(EnchantStat::kSpeed));
+
+  AddStatInPlace(stats.pad, pad_gain);
+  AddStatInPlace(stats.mad, mad_gain);
+  if (base.str > 0) {
+    AddStatInPlace(stats.str, main_gain);
+  }
+  if (base.dex > 0) {
+    AddStatInPlace(stats.dex, main_gain);
+  }
+  if (base.int_ > 0) {
+    AddStatInPlace(stats.int_, main_gain);
+  }
+  if (base.luk > 0) {
+    AddStatInPlace(stats.luk, main_gain);
+  }
+  AddStatInPlace(stats.pdd, pdd_gain);
+  AddStatInPlace(stats.mdd, mdd_gain);
+  AddStatInPlace(stats.max_hp, mhp_gain);
+  AddStatInPlace(stats.max_mp, mmp_gain);
+  AddStatInPlace(stats.jump, jump_gain);
+  AddStatInPlace(stats.speed, speed_gain);
   return stats;
+}
+
+ItemSlotEquipBase GetEquipStats(const ItemSlotEquip& equip) {
+  if (equip.option.chuc == 0) {
+    return equip.item;
+  }
+  return GetEquipStats(equip, wz::ItemInfo::Get().GetItem(equip.base.item_id));
 }
 
 HyperUpgradeRates GetHyperUpgradeRates(const ItemSlotEquip& equip,

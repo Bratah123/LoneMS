@@ -835,19 +835,67 @@ std::optional<int32_t> RecordPassiveCount(const int32_t skill_id,
   return kSinglePassiveCount;
 }
 
-// CSkillInfo+3656, the skills with growthInfo, in id order
-std::span<const int32_t> GrowthInfoSkills() {
-  static const std::vector<int32_t> skills = [] {
-    std::vector<int32_t> ids;
+struct GrowthSkillBucket {
+  int32_t root = 0;
+  int32_t sample_skill_id = 0;
+  uint32_t begin = 0;
+  uint32_t count = 0;
+};
+
+struct GrowthSkillIndex {
+  std::vector<int32_t> always_check;
+  std::vector<int32_t> by_root_ids;
+  std::vector<GrowthSkillBucket> buckets;
+  std::vector<int32_t> class_sorted_ids;
+};
+
+const GrowthSkillIndex& GetGrowthSkillIndex() {
+  static const GrowthSkillIndex index = [] {
+    GrowthSkillIndex out;
+    std::vector<std::pair<int32_t, int32_t>> class_skills;
     for (const wz::SkillEntry& entry : wz::SkillInfo::Get().skills()) {
-      if (entry.growth_info()) {
-        ids.push_back(entry.skill_id());
+      if (!entry.growth_info()) {
+        continue;
+      }
+      const int32_t skill_id = entry.skill_id();
+      if (skill::IsSkillIn(kExcludedGrowthSkills, skill_id)) {
+        continue;
+      }
+      const int32_t digit =
+          skill_id / kGrowthSkillDigitDivisor % kGrowthSkillDigitModulo;
+      if (digit != 0 && digit != kGrowthSkillLastDigit) {
+        continue;
+      }
+      const int32_t root = skill::GetSkillRoot(skill_id);
+      if (entry.growth_level_quest() != 0 || root == 0 ||
+          job::IsBeginnerJob(root) || root >= 8000) {
+        out.always_check.push_back(skill_id);
+      } else {
+        class_skills.emplace_back(root, skill_id);
+        out.class_sorted_ids.push_back(skill_id);
       }
     }
-    std::ranges::sort(ids);
-    return ids;
+    std::ranges::sort(out.always_check);
+    std::ranges::sort(out.class_sorted_ids);
+    std::ranges::sort(class_skills);
+    out.by_root_ids.reserve(class_skills.size());
+    for (size_t i = 0; i < class_skills.size();) {
+      const int32_t root = class_skills[i].first;
+      const auto begin = static_cast<uint32_t>(out.by_root_ids.size());
+      const int32_t sample = class_skills[i].second;
+      while (i < class_skills.size() && class_skills[i].first == root) {
+        out.by_root_ids.push_back(class_skills[i].second);
+        ++i;
+      }
+      out.buckets.push_back(
+          {.root = root,
+           .sample_skill_id = sample,
+           .begin = begin,
+           .count = static_cast<uint32_t>(out.by_root_ids.size() - begin)});
+    }
+    return out;
   }();
-  return skills;
+  return index;
 }
 
 void ApplyGuildSkills(PassiveSkillData& psd,
@@ -882,7 +930,7 @@ void ApplySkillRecord(PassiveSkillData& psd, const CharacterData& character,
   if (IsStolenPassiveWithoutOwnPsd(job, *entry)) {
     return;
   }
-  const int32_t level = skill::GetSkillLevel(character, skill_id).level;
+  const int32_t level = skill::GetSkillLevel(character, skill_id, entry).level;
   if (IsBeastTamerTreeGated(job, *entry) &&
       skill::GetBeastTamerTree(skill_id) !=
           skill::GetBeastTamerMode(temporary)) {
@@ -925,18 +973,36 @@ void ApplySkillRecords(PassiveSkillData& psd, const CharacterData& character,
 }
 
 void ApplyGrowthSkills(PassiveSkillData& psd, const CharacterData& character) {
-  for (const int32_t skill_id : GrowthInfoSkills()) {
-    if (skill::IsSkillIn(kExcludedGrowthSkills, skill_id)) {
-      continue;
-    }
-    const int32_t digit =
-        skill_id / kGrowthSkillDigitDivisor % kGrowthSkillDigitModulo;
-    if (digit != 0 && digit != kGrowthSkillLastDigit) {
-      continue;
-    }
+  const GrowthSkillIndex& index = GetGrowthSkillIndex();
+  const auto apply = [&](const int32_t skill_id) {
     const skill::SkillLevel level = skill::GetSkillLevel(character, skill_id);
     if (level.entry != nullptr) {
       ApplyPassive(psd, *level.entry, level.level, kSinglePassiveCount);
+    }
+  };
+  for (const int32_t skill_id : index.always_check) {
+    apply(skill_id);
+  }
+  const int32_t job = character.character_stat().job;
+  const bool is_phantom = job::IsPhantomJob(job);
+  for (const GrowthSkillBucket& bucket : index.buckets) {
+    if (!is_phantom && !skill::IsSkillOfJobRoot(job, bucket.sample_skill_id)) {
+      continue;
+    }
+    for (uint32_t i = 0; i < bucket.count; ++i) {
+      apply(index.by_root_ids[bucket.begin + i]);
+    }
+  }
+  if (!is_phantom && !index.class_sorted_ids.empty()) {
+    for (const std::span<const character::SkillRecord> records :
+         {character.skill_records(), character.account_skill_records()}) {
+      for (const character::SkillRecord& record : records) {
+        if (!skill::IsSkillOfJobRoot(job, record.skill_id) &&
+            std::ranges::binary_search(index.class_sorted_ids,
+                                       record.skill_id)) {
+          apply(record.skill_id);
+        }
+      }
     }
   }
 }
@@ -1160,25 +1226,25 @@ int32_t GetTotalChuc(const CharacterData& character,
   const inventory::Inventory& equips =
       character.inventory(inventory::InventoryType::kEquip);
   const bool zero = job::IsZeroJob(character.character_stat().job);
-  const int16_t shield = std::to_underlying(BodyPart::kShield);
+  const int16_t shield_pos = static_cast<int16_t>(
+      -static_cast<int16_t>(std::to_underlying(BodyPart::kShield)));
   int32_t total = 0;
-  for (int16_t position = 0; position >= last_position; --position) {
-    if (zero && position == -shield) {
-      continue;
+  equips.ForEachItem([&](const inventory::InventoryItem& slot) {
+    if (slot.position > 0 || slot.position < last_position) {
+      return;
     }
-    const inventory::InventoryItem* slot = equips.Find(position);
-    if (slot == nullptr) {
-      continue;
+    if (zero && slot.position == shield_pos) {
+      return;
     }
-    const auto* equip = std::get_if<item::ItemSlotEquip>(&slot->item);
+    const auto* equip = std::get_if<item::ItemSlotEquip>(&slot.item);
     if (equip == nullptr) {
-      continue;
+      return;
     }
     const int32_t category = equip->base.item_id / kEquipCategoryDivisor;
     const int32_t times =
         category == std::to_underlying(item::EquipCategory::kLongcoat) ? 2 : 1;
     total += times * equip->option.chuc;
-  }
+  });
   return total;
 }
 
@@ -1382,7 +1448,8 @@ void BasicStat::SetFrom(const CharacterData& character,
         worn.zero_beta_hidden) {
       continue;
     }
-    const item::ItemSlotEquipBase stats = item::GetEquipStats(*worn.equip);
+    const item::ItemSlotEquipBase stats =
+        item::GetEquipStats(*worn.equip, worn.item);
     str += stats.str;
     int_ += stats.int_;
     dex += stats.dex;
@@ -1440,19 +1507,20 @@ void BasicStat::SetFrom(const CharacterData& character,
   }
   // The NonBP loop reads the raw arrays: 2 and 6 never, 5 only for a Zero
   // beta (with the linked cash parts), 4 only with CheckBitsCase
-  std::array<const item::ItemSlotEquip*, kMaxStatBodyPart + 1> real_cash{};
+  std::array<const EquippedItem*, kMaxStatBodyPart + 1> real_cash{};
   for (const EquippedItem& worn : equipped.view()) {
     if (worn.cash) {
-      real_cash[static_cast<size_t>(worn.part)] = worn.equip;
+      real_cash[static_cast<size_t>(worn.part)] = &worn;
     }
   }
   const auto apply_non_bp = [&](const item::ItemSlotEquip& equip,
+                                const wz::ItemTemplate* const item,
                                 const uint8_t array) {
     if (equip.item.durability == 0 || equip.IsVestige()) {
       return;
     }
     if (array != kStatNonBpArray) {
-      const item::ItemSlotEquipBase stats = item::GetEquipStats(equip);
+      const item::ItemSlotEquipBase stats = item::GetEquipStats(equip, item);
       str += stats.str;
       int_ += stats.int_;
       dex += stats.dex;
@@ -1471,8 +1539,6 @@ void BasicStat::SetFrom(const CharacterData& character,
       }
       return;
     }
-    const wz::ItemTemplate* item =
-        wz::ItemInfo::Get().GetItem(equip.base.item_id);
     if (item == nullptr) {
       return;
     }
@@ -1510,30 +1576,28 @@ void BasicStat::SetFrom(const CharacterData& character,
       }
     }
   };
-  std::array<const item::ItemSlotEquip*, inventory::kZeroPartCount>
-      zero_parts{};
+  std::array<const EquippedItem*, inventory::kZeroPartCount> zero_parts{};
   for (const NonBpEquippedItem& worn : equipped.non_bp()) {
     if (worn.array == kZeroNonBpStatArray) {
-      zero_parts[static_cast<size_t>(
-          worn.worn.part - inventory::kZeroPartFirst)] = worn.worn.equip;
+      zero_parts[static_cast<size_t>(worn.worn.part -
+                                     inventory::kZeroPartFirst)] = &worn.worn;
       continue;
     }
     if (worn.array == kAndroidNonBpStatArray ||
         worn.array == kNoStatNonBpArray6) {
       continue;
     }
-    apply_non_bp(*worn.worn.equip, worn.array);
+    apply_non_bp(*worn.worn.equip, worn.worn.item, worn.array);
   }
   if (job::IsZeroJob(job) && character.zero_info().is_beta) {
     for (size_t i = 0; i < zero_parts.size(); ++i) {
-      const item::ItemSlotEquip* equip = zero_parts[i];
-      if (equip == nullptr &&
+      const EquippedItem* worn = zero_parts[i];
+      if (worn == nullptr &&
           (character.zero_info().zero_link_cash_part & (1U << i)) != 0) {
-        equip =
-            real_cash[static_cast<size_t>(inventory::kZeroPartBodyParts[i])];
+        worn = real_cash[static_cast<size_t>(inventory::kZeroPartBodyParts[i])];
       }
-      if (equip != nullptr) {
-        apply_non_bp(*equip, kZeroNonBpStatArray);
+      if (worn != nullptr) {
+        apply_non_bp(*worn->equip, worn->item, kZeroNonBpStatArray);
       }
     }
   }

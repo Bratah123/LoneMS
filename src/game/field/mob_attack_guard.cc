@@ -36,7 +36,10 @@ int32_t CellOriginX(const int32_t x, const mob::MobAttackRange& range,
 std::optional<int16_t> AreaFloor(const Field& field, const int32_t x,
                                  const int32_t y) {
   constexpr int32_t kFloorReach = 100;
-  for (const auto& floor : field.field_template().footholds()) {
+  const std::span<const wz::StaticFoothold> footholds =
+      field.field_template().footholds();
+  for (const uint32_t index : field.foothold_index().BucketAt(x)) {
+    const auto& floor = footholds[index];
     if (floor.x1 >= floor.x2 || x < floor.x1 || x > floor.x2 ||
         !field.IsFootholdActive(floor.sn)) {
       continue;

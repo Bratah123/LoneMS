@@ -223,6 +223,7 @@ Field* FieldManager::GetOrCreate(const int32_t field_id,
   if (shop_directory_ != nullptr && mini_room::IsShopScannerField(field_id)) {
     (*inserted)->mini_room_pool().SetShopDirectory(shop_directory_);
   }
+  MarkFieldActive(**inserted);
   return inserted->get();
 }
 
@@ -308,12 +309,31 @@ bool FieldManager::TransferUser(user::User& user, const TransferTarget& target,
   return true;
 }
 
+void FieldManager::MarkFieldActive(Field& field) const {
+  if (field.instance() != nullptr || field.active_in_manager()) {
+    return;
+  }
+  field.set_active_in_manager(true);
+  active_fields_.push_back(&field);
+}
+
+void FieldManager::NotePendingWarp(Field& field) const {
+  if (field.instance() != nullptr || field.warp_queued_in_manager()) {
+    return;
+  }
+  field.set_warp_queued_in_manager(true);
+  pending_warp_fields_.push_back(&field);
+}
+
 void FieldManager::RunPendingWarps(const FieldClock::time_point now) {
+  if (pending_warp_fields_.empty()) {
+    return;
+  }
   std::array<PendingFieldWarp, constants::kMaxPendingFieldWarps> warps{};
-  // By index: a warp may create its field, so a field is at worst seen twice
   size_t index = 0;
-  while (index < fields_.size()) {
-    Field& field = *fields_[index++];
+  while (index < pending_warp_fields_.size()) {
+    Field& field = *pending_warp_fields_[index++];
+    field.set_warp_queued_in_manager(false);
     const size_t count = field.TakePendingWarps(warps);
     for (const PendingFieldWarp& warp : std::span(warps).first(count)) {
       user::User* user = field.user_pool().Find(warp.character_id);
@@ -322,64 +342,96 @@ void FieldManager::RunPendingWarps(const FieldClock::time_point now) {
       }
     }
   }
+  pending_warp_fields_.clear();
 }
 
 void FieldManager::Update(const FieldClock::time_point now) {
   script_engine_->Tick(now);
-  for (const std::unique_ptr<Field>& field : fields_) {
-    if (!field->empty()) {
-      field->Update(now);
+  // By index: a tick hook may activate another shared field
+  size_t active_index = 0;
+  while (active_index < active_fields_.size()) {
+    Field& field = *active_fields_[active_index++];
+    if (!field.empty()) {
+      field.Update(now);
     } else {
-      if (field->has_town_portals() || field->has_entrusted_shops()) {
-        field->UpdateTownPortals(now);
+      if (field.has_town_portals() || field.has_entrusted_shops()) {
+        field.UpdateTownPortals(now);
       }
-      if (field->has_elite_activity()) {
-        field->UpdateEliteWhileEmpty(now);
+      if (field.has_elite_activity()) {
+        field.UpdateEliteWhileEmpty(now);
       }
     }
   }
   RunPendingWarps(now);
   UpdateInstances(now);
-  // By index: a script may warp a user and create a field or an instance
+  // By index: a script may warp a user and activate a field or an instance
   size_t field_index = 0;
-  while (field_index < fields_.size()) {
-    RunPendingScripts(*fields_[field_index++]);
+  while (field_index < active_fields_.size()) {
+    Field& field = *active_fields_[field_index++];
+    if (field.has_pending_scripts()) {
+      RunPendingScripts(field);
+    }
   }
   size_t instance_index = 0;
   while (instance_index < instances_.size()) {
     const FieldInstance& instance = *instances_[instance_index++];
     size_t instance_field_index = 0;
     while (instance_field_index < instance.fields().size()) {
-      RunPendingScripts(*instance.fields()[instance_field_index++]);
+      Field& field = *instance.fields()[instance_field_index++];
+      if (field.has_pending_scripts()) {
+        RunPendingScripts(field);
+      }
     }
   }
   FlushBroadcasts();
-  std::erase_if(fields_, [now](const std::unique_ptr<Field>& field) {
-    return field->empty() && !field->has_town_portals() &&
-           !field->has_entrusted_shops() && !field->has_elite_activity() &&
-           field->empty_since() + kFieldExpireTime < now;
+  std::erase_if(active_fields_, [](Field* field) {
+    if (field->empty() && !field->has_town_portals() &&
+        !field->has_entrusted_shops() && !field->has_elite_activity() &&
+        !field->has_pending_warps() && !field->has_pending_scripts()) {
+      field->set_active_in_manager(false);
+      return true;
+    }
+    return false;
   });
+  if (now >= next_expire_sweep_) {
+    next_expire_sweep_ = now + kFieldExpireSweepInterval;
+    if (fields_.size() > active_fields_.size()) {
+      std::erase_if(fields_, [now](const std::unique_ptr<Field>& field) {
+        return !field->active_in_manager() &&
+               !field->warp_queued_in_manager() && field->empty() &&
+               !field->has_town_portals() && !field->has_entrusted_shops() &&
+               !field->has_elite_activity() &&
+               field->empty_since() + kFieldExpireTime < now;
+      });
+    }
+  }
 }
 
 void FieldManager::RunPendingScripts(Field& field) {
-  RunPendingReactorScripts(field);
-  std::array<PendingMobScript, kMaxPendingMobScripts> scripts{};
-  const size_t count = field.TakePendingMobScripts(scripts);
-  for (const PendingMobScript& script : std::span(scripts).first(count)) {
-    user::User* user = field.user_pool().Find(script.character_id);
-    if (user == nullptr || user->field() != &field) {
-      util::LogInfo(
-          "[Field {}] Mob {} script not run: killer {} left the field",
-          field.field_id(), script.template_id, script.character_id);
-      continue;
-    }
-    if (on_mob_killed_) {
-      on_mob_killed_(*user, script.template_id);
+  if (field.has_pending_reactor_scripts()) {
+    RunPendingReactorScripts(field);
+  }
+  if (field.has_pending_mob_scripts()) {
+    std::array<PendingMobScript, kMaxPendingMobScripts> scripts{};
+    const size_t count = field.TakePendingMobScripts(scripts);
+    for (const PendingMobScript& script : std::span(scripts).first(count)) {
+      user::User* user = field.user_pool().Find(script.character_id);
+      if (user == nullptr || user->field() != &field) {
+        util::LogInfo(
+            "[Field {}] Mob {} script not run: killer {} left the field",
+            field.field_id(), script.template_id, script.character_id);
+        continue;
+      }
+      if (on_mob_killed_) {
+        on_mob_killed_(*user, script.template_id);
+      }
     }
   }
-  for (const uint32_t id : field.TakePendingPetVacuumUsers()) {
-    if (auto* user = field.user_pool().Find(id)) {
-      field.CollectPetVacuum(*user, FieldClock::now(), on_pet_pickup_);
+  if (field.has_pending_pet_vacuum()) {
+    for (const uint32_t id : field.TakePendingPetVacuumUsers()) {
+      if (auto* user = field.user_pool().Find(id)) {
+        field.CollectPetVacuum(*user, FieldClock::now(), on_pet_pickup_);
+      }
     }
   }
 }

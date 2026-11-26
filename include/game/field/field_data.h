@@ -81,6 +81,38 @@ struct FootholdPoint {
   int32_t y = 0;
 };
 
+struct FootholdExtent {
+  int32_t left = 0;
+  int32_t right = 0;
+  int32_t top = 0;
+  int32_t bottom = 0;
+};
+
+// 1D X-bucket index over non-wall footholds, preserving FieldTemplate order
+class FootholdIndex {
+ public:
+  FootholdIndex() = default;
+  explicit FootholdIndex(const wz::FieldTemplate& field_template);
+
+  [[nodiscard]] const std::optional<FootholdExtent>& extent() const {
+    return extent_;
+  }
+  [[nodiscard]] std::span<const uint32_t> BucketAt(int32_t x) const;
+  [[nodiscard]] std::optional<FootholdPoint> GetFootholdUnderneath(
+      int32_t x, int32_t y) const;
+
+ private:
+  [[nodiscard]] size_t BucketIndex(int32_t x) const;
+
+  const wz::FieldTemplate* field_template_ = nullptr;
+  std::optional<FootholdExtent> extent_;
+  int32_t bucket_min_x_ = 0;
+  int32_t bucket_max_x_ = -1;
+  int32_t bucket_width_ = 128;
+  std::vector<uint32_t> bucket_offsets_;
+  std::vector<uint32_t> bucket_entries_;
+};
+
 // KMST GetFootholdUnderneath: the nearest floor at or below (x, y)
 [[nodiscard]] std::optional<FootholdPoint> GetFootholdUnderneath(
     const wz::FieldTemplate& field_template, int32_t x, int32_t y);

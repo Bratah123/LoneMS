@@ -10,6 +10,9 @@
 #include "game/combat/calc_damage/set_damaged.h"
 #include "game/donor/donor.h"
 #include "game/field/field.h"
+#include "game/inventory/inventory.h"
+#include "game/item/item.h"
+#include "game/item/item_slot.h"
 #include "game/item/soul_weapon.h"
 #include "game/job/job.h"
 #include "game/skill/item_skill/item_skill.h"
@@ -50,7 +53,249 @@ using game::skill::kRemovedSkillRecordLevel;
 // No StringPool 9110 / 9111 chat line for a set skill (0x16FF570 byte 1)
 constexpr bool kShowSetItemSkillChatLog = false;
 
+constexpr uint16_t kEventNameTagQuestId = 14'489;
+constexpr int64_t kMillisPerDay = 86'400'000;
+constexpr int16_t kStarForceChucLastPosition = -64;
+
+uint64_t MixHash(uint64_t seed, const uint64_t value) {
+  seed ^= value + 0x9e3779b97f4a7c15ULL + (seed << 6) + (seed >> 2);
+  return seed;
+}
+
+uint64_t HashSkillValues(const game::skill::SkillValues& values) {
+  uint64_t hash = values.size();
+  values.ForEachSkill([&](const int32_t skill_id) {
+    hash =
+        MixHash(hash, static_cast<uint64_t>(static_cast<uint32_t>(skill_id)));
+    for (size_t i = 0; i < game::skill::kSkillValueCount; ++i) {
+      hash = MixHash(hash, static_cast<uint64_t>(values.Get(skill_id, i)));
+    }
+  });
+  return hash;
+}
+
+uint64_t HashApplySkills(const std::span<const game::stat::ApplySkill> skills) {
+  uint64_t hash = skills.size();
+  for (const game::stat::ApplySkill& skill : skills) {
+    hash = MixHash(
+        hash,
+        (static_cast<uint64_t>(static_cast<uint32_t>(skill.skill_id)) << 32) |
+            static_cast<uint32_t>(skill.level));
+  }
+  return hash;
+}
+
+bool SameEquippedSetItems(const game::stat::EquippedSetItems& a,
+                          const game::stat::EquippedSetItems& b) {
+  if (a.count != b.count) {
+    return false;
+  }
+  for (size_t i = 0; i < a.count; ++i) {
+    if (a.sets[i].info != b.sets[i].info ||
+        a.sets[i].count != b.sets[i].count) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool SameRealEquipSkillBonus(const game::skill::RealEquipSkillBonus& a,
+                             const game::skill::RealEquipSkillBonus& b) {
+  if (a.all_skill != b.all_skill || a.soul_skill != b.soul_skill ||
+      a.epic_skill_count != b.epic_skill_count ||
+      a.decent_levels != b.decent_levels) {
+    return false;
+  }
+  for (size_t i = 0; i < a.epic_skill_count; ++i) {
+    if (a.epic_skills[i].skill_id != b.epic_skills[i].skill_id ||
+        a.epic_skills[i].level != b.epic_skills[i].level) {
+      return false;
+    }
+  }
+  return std::ranges::equal(a.growth_abilities_view(),
+                            b.growth_abilities_view()) &&
+         std::ranges::equal(a.fix_level_abilities_view(),
+                            b.fix_level_abilities_view());
+}
+
+bool SameApplySkill(const game::stat::ApplySkill& a,
+                    const game::stat::ApplySkill& b) {
+  return a.skill_id == b.skill_id && a.level == b.level;
+}
+
+int64_t NextCashOptionExpiry(const game::stat::EquippedItems& equipped,
+                             const int64_t now) {
+  int64_t next = 0;
+  const auto consider = [&](const game::item::ItemSlotEquip* const equip) {
+    if (equip == nullptr || !equip->base.IsCashItem() ||
+        !equip->cash_item_option.IsActive(now)) {
+      return;
+    }
+    const int64_t expire = equip->cash_item_option.expire_date;
+    if (next == 0 || expire < next) {
+      next = expire;
+    }
+  };
+  for (const game::stat::EquippedItem& worn : equipped.view()) {
+    consider(worn.equip);
+  }
+  for (const game::stat::NonBpEquippedItem& worn : equipped.non_bp()) {
+    consider(worn.worn.equip);
+  }
+  return next;
+}
+
 }  // namespace
+
+bool UserStat::ValidateSnapshot::SamePassiveInputs(
+    const ValidateSnapshot& other) const {
+  return !has_event_name_tag && !other.has_event_name_tag && job == other.job &&
+         level == other.level && zero_beta == other.zero_beta &&
+         zero_link_cash_part == other.zero_link_cash_part &&
+         active_pet_items == other.active_pet_items &&
+         active_nick_item == other.active_nick_item &&
+         farm_potential_time == other.farm_potential_time &&
+         skill_record_count == other.skill_record_count &&
+         account_skill_count == other.account_skill_count &&
+         equip_count == other.equip_count &&
+         potential_count == other.potential_count &&
+         potentials == other.potentials &&
+         skill_values_hash == other.skill_values_hash &&
+         guild_skills_hash == other.guild_skills_hash &&
+         combat_orders == other.combat_orders &&
+         indie_all_skill == other.indie_all_skill &&
+         reshuffle_reason == other.reshuffle_reason &&
+         smash_stack == other.smash_stack && smash_extra == other.smash_extra &&
+         surplus_supply == other.surplus_supply &&
+         beast_mode == other.beast_mode && ride_vehicle == other.ride_vehicle &&
+         ride_vehicle_reason == other.ride_vehicle_reason &&
+         dice == other.dice && dice_info == other.dice_info &&
+         jaguar_count == other.jaguar_count;
+}
+
+UserStat::ValidateSnapshot UserStat::CaptureValidateSnapshot(
+    const int64_t now) const {
+  using CTS = game::stat::CharacterTemporaryStat;
+  const game::character::CharacterData& character = user_.character_data();
+  const game::character::CharacterStat& stat = character.character_stat();
+  const game::stat::TemporaryStats& temporary = user_.buffs().temporary_stats();
+  ValidateSnapshot snap;
+  snap.valid = true;
+  snap.has_event_name_tag =
+      !character.GetQuestExValue(kEventNameTagQuestId).empty();
+  snap.job = stat.job;
+  snap.level = stat.level;
+  snap.str = stat.str;
+  snap.dex = stat.dex;
+  snap.int_ = stat.int_;
+  snap.luk = stat.luk;
+  snap.pop = stat.pop;
+  snap.max_hp = stat.max_hp;
+  snap.max_mp = stat.max_mp;
+  snap.craft_exp = stat.craft_exp;
+  snap.will_exp = stat.will_exp;
+  snap.sense_exp = stat.sense_exp;
+  snap.zero_beta =
+      game::job::IsZeroJob(stat.job) && character.zero_info().is_beta;
+  snap.zero_link_cash_part = character.zero_info().zero_link_cash_part;
+  for (size_t index = 0; index < snap.active_pet_items.size(); ++index) {
+    const game::item::ItemSlotPet* pet =
+        game::inventory::FindActivePet(character, static_cast<int32_t>(index));
+    snap.active_pet_items[index] = pet != nullptr ? pet->base.item_id : 0;
+  }
+  snap.pendant_expired = character.ex().equip_ext_expire < now;
+  snap.day_of_week = static_cast<int32_t>(now / kMillisPerDay);
+  snap.field_type = user_.field() != nullptr
+                        ? user_.field()->field_template().field_type()
+                        : 0;
+  snap.active_nick_item = game::item::GetActiveNickItem(character);
+  snap.farm_potential_time = farm_potential_time_;
+  snap.purchased_skill_expiry = user_.donor().purchased_skill_expiry;
+  snap.skill_record_count = character.skill_records().size();
+  snap.account_skill_count = character.account_skill_records().size();
+  snap.equip_count =
+      character.inventory(game::inventory::InventoryType::kEquip).size();
+  const auto& potentials = character.records().character_potential_skills;
+  snap.potential_count = std::min(potentials.size(), snap.potentials.size());
+  for (size_t i = 0; i < snap.potential_count; ++i) {
+    snap.potentials[i] = {.pos = potentials[i].pos,
+                          .skill_id = potentials[i].skill_id,
+                          .skill_level = potentials[i].skill_level};
+  }
+  snap.skill_values_hash = HashSkillValues(user_.skills().skill_values());
+  snap.guild_skills_hash =
+      HashApplySkills(user_.guild().guild_membership().skill_view());
+  snap.combat_orders = temporary.GetValue(CTS::kCombatOrders);
+  snap.indie_all_skill = temporary.GetValue(CTS::kIndieAllSkill);
+  snap.reshuffle_reason = temporary.GetReason(CTS::kReshuffleSwitch);
+  snap.smash_stack = temporary.GetValue(CTS::kSmashStack);
+  snap.smash_extra = temporary.GetExtra(CTS::kSmashStack, 0);
+  snap.surplus_supply = temporary.GetValue(CTS::kSurplusSupply);
+  snap.beast_mode = temporary.GetValue(CTS::kBeastMode);
+  snap.ride_vehicle = temporary.GetValue(CTS::kRideVehicle);
+  snap.ride_vehicle_reason = temporary.GetReason(CTS::kRideVehicle);
+  snap.dice = temporary.GetValue(CTS::kDice);
+  if (snap.dice > 1) {
+    snap.dice_info = temporary.dice_info();
+  }
+  snap.jaguar_count = temporary.GetValue(CTS::kJaguarCount);
+  snap.dispel_item_option = temporary.GetValue(CTS::kDispelItemOption);
+  snap.dispel_item_option_by_field =
+      temporary.GetValue(CTS::kDispelItemOptionByField);
+  snap.cts_str = temporary.GetValue(CTS::kSTR);
+  snap.cts_dex = temporary.GetValue(CTS::kDEX);
+  snap.cts_int = temporary.GetValue(CTS::kINT);
+  snap.cts_luk = temporary.GetValue(CTS::kLUK);
+  snap.basic_stat_up = temporary.GetValue(CTS::kBasicStatUp);
+  snap.indie_all_stat = temporary.GetValue(CTS::kIndieAllStat);
+  snap.indie_str = temporary.GetValue(CTS::kIndieSTR);
+  snap.indie_dex = temporary.GetValue(CTS::kIndieDEX);
+  snap.indie_int = temporary.GetValue(CTS::kIndieINT);
+  snap.indie_luk = temporary.GetValue(CTS::kIndieLUK);
+  snap.craft = temporary.GetValue(CTS::kCraft);
+  snap.dex_r = temporary.GetValue(CTS::kDEXR);
+  snap.spirit_link = temporary.GetValue(CTS::kSpiritLink);
+  snap.spirit_link_reason = temporary.GetReason(CTS::kSpiritLink);
+  snap.pvp_damage = temporary.GetValue(CTS::kPVPDamage);
+  snap.pvp_damage_skill = temporary.GetValue(CTS::kPVPDamageSkill);
+  snap.indie_stat_r = temporary.GetValue(CTS::kIndieStatR);
+  snap.emhp = temporary.GetValue(CTS::kEMHP);
+  snap.inc_max_hp = temporary.GetValue(CTS::kIncMaxHP);
+  snap.indie_mhp = temporary.GetValue(CTS::kIndieMHP);
+  snap.max_hp_buff = temporary.GetValue(CTS::kMaxHP);
+  snap.conversion = temporary.GetValue(CTS::kConversion);
+  snap.beast_form_mhp = temporary.GetValue(CTS::kBeastFormMaxHP);
+  snap.inc_max_hpr = temporary.GetValue(CTS::kIncMaxHPR);
+  snap.indie_mhpr = temporary.GetValue(CTS::kIndieMHPR);
+  snap.mhp_cut_r = temporary.GetValue(CTS::kMHPCutR);
+  snap.emmp = temporary.GetValue(CTS::kEMMP);
+  snap.inc_max_mp = temporary.GetValue(CTS::kIncMaxMP);
+  snap.indie_mmp = temporary.GetValue(CTS::kIndieMMP);
+  snap.inc_max_mpr = temporary.GetValue(CTS::kIncMaxMPR);
+  snap.indie_mmpr = temporary.GetValue(CTS::kIndieMMPR);
+  snap.howling_mmp = temporary.GetValue(CTS::kHowlingMaxMP);
+  snap.max_mp_buff = temporary.GetValue(CTS::kMaxMP);
+  snap.mmp_cut_r = temporary.GetValue(CTS::kMMPCutR);
+  snap.indie_mdf = temporary.GetValue(CTS::kIndieMDF);
+  snap.limit_mp = temporary.GetValue(CTS::kLimitMP);
+  snap.acc = temporary.GetValue(CTS::kACC);
+  snap.indie_acc = temporary.GetValue(CTS::kIndieACC);
+  snap.eva = temporary.GetValue(CTS::kEVA);
+  snap.indie_eva = temporary.GetValue(CTS::kIndieEVA);
+  snap.bless = temporary.GetValue(CTS::kBless);
+  snap.adv_bless = temporary.GetValue(CTS::kAdvancedBless);
+  snap.useful_adv_bless = temporary.GetValue(CTS::kUsefulAdvancedBless);
+  snap.viper_energy_charge = temporary.viper_energy_charge();
+  return snap;
+}
+
+void UserStat::UpdateTotalChuc() {
+  const game::character::CharacterData& character = user_.character_data();
+  total_chuc_ = game::stat::GetTotalChuc(
+      character, game::stat::kUserLocalLastChucPosition);
+  star_force_total_chuc_ =
+      game::stat::GetTotalChuc(character, kStarForceChucLastPosition);
+}
 
 void UserStat::SetForcedStat(const game::stat::ForcedStat& stat) {
   forced_stat_ = stat;
@@ -70,7 +315,31 @@ void UserStat::ResetForcedStat() {
 
 // The end of CWvsContext::OnTemporaryStatSet 0x16F0B50 and Reset 0x16D3660
 void UserStat::ValidateStat() {
-  RecalcStats(game::stat::StatLayer::kPassiveSkill);
+  if (!user_.has_character_data()) {
+    return;
+  }
+  const int64_t now = util::NowUnixMillis();
+  const ValidateSnapshot current = CaptureValidateSnapshot(now);
+  if (validate_snapshot_.valid && !basic_stat_lagging_ &&
+      !passive_stat_lagging_ && !current.has_event_name_tag &&
+      current == validate_snapshot_ &&
+      (current.purchased_skill_expiry == 0 ||
+       now < current.purchased_skill_expiry) &&
+      (next_cash_option_expiry_ == 0 || now < next_cash_option_expiry_)) {
+    user_.skills().mutable_skill_events().Rebuild(
+        user_.character_data(), user_.buffs().mutable_temporary_stats(),
+        user_.skills().mutable_skill_values());
+    if (const uint64_t clamped = ClampHpMpToMax(); clamped != 0) {
+      SendStatChanged(clamped);
+    }
+    return;
+  }
+  const game::stat::StatLayer layer =
+      validate_snapshot_.valid && !passive_stat_lagging_ &&
+              current.SamePassiveInputs(validate_snapshot_)
+          ? game::stat::StatLayer::kBasic
+          : game::stat::StatLayer::kPassiveSkill;
+  RecalcStats(layer);
   if (const uint64_t clamped = ClampHpMpToMax(); clamped != 0) {
     SendStatChanged(clamped);
   }
@@ -120,8 +389,16 @@ void UserStat::RecalcStats(const game::stat::StatLayer from) {
           .psd = &passive_skill_data_,
           .additional = &additional_item_effect_,
           .options = options});
-  equipped_set_items_ = game::stat::CheckEquippedSetItem(character, equipped);
+  const game::stat::EquippedSetItems next_sets =
+      game::stat::CheckEquippedSetItem(character, equipped);
   const auto skill_bonus = game::skill::GetRealEquipSkillBonus(equipped);
+  const game::stat::ApplySkill next_ps_enchant =
+      game::stat::GetPsEnchantApplySkill(equipped);
+  const bool gear_passive_inputs_changed =
+      !SameEquippedSetItems(equipped_set_items_, next_sets) ||
+      !SameRealEquipSkillBonus(real_equip_skill_bonus_, skill_bonus) ||
+      !SameApplySkill(real_equip_ps_enchant_skill_, next_ps_enchant);
+  equipped_set_items_ = next_sets;
   if (!std::ranges::equal(real_equip_skill_bonus_.fix_level_abilities_view(),
                           skill_bonus.fix_level_abilities_view())) {
     game::skill::ValidateEquipmentSkill(
@@ -129,12 +406,17 @@ void UserStat::RecalcStats(const game::stat::StatLayer from) {
         user_.mutable_character_data().mutable_skill_level_bonus());
   }
   real_equip_skill_bonus_ = skill_bonus;
-  real_equip_ps_enchant_skill_ = game::stat::GetPsEnchantApplySkill(equipped);
+  real_equip_ps_enchant_skill_ = next_ps_enchant;
+  next_cash_option_expiry_ = NextCashOptionExpiry(equipped, now);
   user_.item_upgrade().mutable_worn_soul_weapon() =
       game::item::FindWornSoulWeapon(equipped);
   mutable_defense_options() =
       game::combat::MakeDefenseOptions(equipped, options.field_type);
   const int32_t old_max_hp = basic_stat_.mhp;
+  const int32_t prev_eva = secondary_stat_.eva();
+  const int32_t prev_eva_r = secondary_stat_.item_eva_r();
+  const int32_t prev_acc = secondary_stat_.acc();
+  const int32_t prev_acc_r = secondary_stat_.item_acc_r();
   if (from <= game::stat::StatLayer::kBasic) {
     basic_stat_pendant_expired_ = equipped.pendant_expired;
     // ValidateStat 0x16A2CF0 hands BasicStat the SecondaryStat of the last pass
@@ -147,6 +429,15 @@ void UserStat::RecalcStats(const game::stat::StatLayer from) {
   }
   secondary_stat_.SetFrom(character, basic_stat_, equipped, equipped_set_items_,
                           forced_stat_, options);
+  basic_stat_lagging_ = (passive_skill_data_.eva2hp != 0 &&
+                         (secondary_stat_.eva() != prev_eva ||
+                          secondary_stat_.item_eva_r() != prev_eva_r)) ||
+                        (passive_skill_data_.acc2mp != 0 &&
+                         (secondary_stat_.acc() != prev_acc ||
+                          secondary_stat_.item_acc_r() != prev_acc_r));
+  passive_stat_lagging_ = (from != game::stat::StatLayer::kPassiveSkill) ||
+                          gear_passive_inputs_changed;
+  UpdateTotalChuc();
   user_.skills().mutable_skill_events().Rebuild(
       character, user_.buffs().mutable_temporary_stats(),
       user_.skills().mutable_skill_values());
@@ -154,6 +445,7 @@ void UserStat::RecalcStats(const game::stat::StatLayer from) {
   SyncDecentAndPurchasedSkills();
   SyncSoulSkill();
   user_.item_upgrade().SyncSoulWeapon();
+  validate_snapshot_ = CaptureValidateSnapshot(util::NowUnixMillis());
   if (basic_stat_.mhp != old_max_hp && user_.field() != nullptr &&
       !user_.entering_field()) {
     game::skill::SkillEventData changed;

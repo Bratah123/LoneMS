@@ -77,7 +77,7 @@ void PartyService::RegisterChannel(const uint8_t channel_id,
 
 void PartyService::Start() {
   database_.Run(
-      world_id_, context_.get_executor(),
+      uint64_t{world_id_} + 2, context_.get_executor(),
       [world_id = world_id_](db::Connection& connection) {
         return db::LoadParties(connection, world_id);
       },
@@ -363,7 +363,7 @@ void PartyService::PersistParty(const Party& party) {
                    .appliable = static_cast<uint8_t>(party.appliable() ? 1 : 0),
                    .name = {}};
   row.name.assign(party.name());
-  database_.Run(world_id_,
+  database_.Run(uint64_t{world_id_} + 2,
                 [world_id = world_id_, row](db::Connection& connection) {
                   return db::SaveParty(connection, world_id, row);
                 });
@@ -375,22 +375,24 @@ void PartyService::PersistMember(const Party& party,
   if (!slot) {
     return;
   }
-  database_.Run(world_id_, [world_id = world_id_, party_id = party.id(),
-                            character_id, slot = static_cast<uint8_t>(*slot)](
-                               db::Connection& connection) {
-    return db::SavePartyMember(connection, world_id, party_id, character_id,
-                               slot);
-  });
+  database_.Run(
+      uint64_t{world_id_} + 2,
+      [world_id = world_id_, party_id = party.id(), character_id,
+       slot = static_cast<uint8_t>(*slot)](db::Connection& connection) {
+        return db::SavePartyMember(connection, world_id, party_id, character_id,
+                                   slot);
+      });
 }
 
 void PartyService::PersistMemberRemoved(const uint32_t character_id) {
-  database_.Run(world_id_, [character_id](db::Connection& connection) {
-    return db::DeletePartyMember(connection, character_id);
-  });
+  database_.Run(uint64_t{world_id_} + 2,
+                [character_id](db::Connection& connection) {
+                  return db::DeletePartyMember(connection, character_id);
+                });
 }
 
 void PartyService::PersistPartyRemoved(const uint32_t party_id) {
-  database_.Run(world_id_,
+  database_.Run(uint64_t{world_id_} + 2,
                 [world_id = world_id_, party_id](db::Connection& connection) {
                   return db::DeleteParty(connection, world_id, party_id);
                 });

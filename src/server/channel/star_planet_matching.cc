@@ -116,7 +116,7 @@ bool StarPlanetMatching::OpenWindow(user::User& user,
     return false;
   }
   Erase(user.character_id());
-  tickets_.push_back({.character_id = user.character_id(), .game = game});
+  AddTicket({.character_id = user.character_id(), .game = game});
   user.star_planet().set_arena_return(
       {.game = game, .field_id = arena_field_id});
 
@@ -163,15 +163,16 @@ bool StarPlanetMatching::StartDirect(user::User& user,
   Erase(user.character_id());
   user.star_planet().set_arena_return(
       {.game = game, .field_id = arena_field_id});
-  tickets_.push_back({.character_id = user.character_id(),
-                      .game = game,
-                      .state = StarPlanetTicketState::kTransfer,
-                      .matching_type = solo || IsSoloGame(*rule)
-                                           ? StarPlanetMatchingType::kSolo
-                                           : StarPlanetMatchingType::kMatched,
-                      .order = next_order_++,
-                      .match_id = next_match_id_++});
-  StartRun(tickets_.back().match_id);
+  const Ticket& ticket =
+      AddTicket({.character_id = user.character_id(),
+                 .game = game,
+                 .state = StarPlanetTicketState::kTransfer,
+                 .matching_type = solo || IsSoloGame(*rule)
+                                      ? StarPlanetMatchingType::kSolo
+                                      : StarPlanetMatchingType::kMatched,
+                 .order = next_order_++,
+                 .match_id = next_match_id_++});
+  StartRun(ticket.match_id);
   return true;
 }
 
@@ -339,13 +340,13 @@ void StarPlanetMatching::JoinPartyPlay(user::User& user,
       static_cast<void>(OpenWindow(*member, *game, field_id));
     }
     Erase(member->character_id());
-    tickets_.push_back({.character_id = member->character_id(),
-                        .game = *game,
-                        .state = StarPlanetTicketState::kRegistered,
-                        .matching_type = StarPlanetMatchingType::kPartyPlay,
-                        .order = next_order_++,
-                        .match_id = match_id,
-                        .registered = now});
+    AddTicket({.character_id = member->character_id(),
+               .game = *game,
+               .state = StarPlanetTicketState::kRegistered,
+               .matching_type = StarPlanetMatchingType::kPartyPlay,
+               .order = next_order_++,
+               .match_id = match_id,
+               .registered = now});
     member->star_planet().set_arena_return(
         {.game = *game, .field_id = field_id});
     member->socket().SendPacket(spm::StarPlanetMatchingRegisterAck(game_id));
@@ -487,45 +488,81 @@ void StarPlanetMatching::OnPartyChanged(const user::User& user) {
                 StarPlanetMatchingErrorCode::kPartyMemberBlocked);
     }
     const uint64_t match_id = ticket->match_id;
-    std::erase_if(tickets_, [match_id](const Ticket& member) {
-      return member.match_id == match_id;
-    });
+    EraseMatch(match_id);
     return;
   }
   if (ticket->state == StarPlanetTicketState::kRegistered &&
       party.party_id != 0) {
     SendError(user.character_id(), game, StarPlanetMatchingErrorCode::kInParty);
     Erase(user.character_id());
-    tickets_.push_back({.character_id = user.character_id(), .game = game});
+    AddTicket({.character_id = user.character_id(), .game = game});
   }
 }
 
 void StarPlanetMatching::Stop() {
   stopped_ = true;
   timer_.cancel();
-  tickets_.clear();
+  for (std::vector<Ticket>& bucket : buckets_) {
+    bucket.clear();
+  }
+  game_of_.clear();
+}
+
+std::vector<StarPlanetMatching::Ticket>& StarPlanetMatching::Bucket(
+    const StarPlanetMiniGame game) {
+  return buckets_[static_cast<size_t>(std::to_underlying(game))];
+}
+
+const std::vector<StarPlanetMatching::Ticket>& StarPlanetMatching::Bucket(
+    const StarPlanetMiniGame game) const {
+  return buckets_[static_cast<size_t>(std::to_underlying(game))];
+}
+
+StarPlanetMatching::Ticket& StarPlanetMatching::AddTicket(Ticket ticket) {
+  const uint32_t character_id = ticket.character_id;
+  const StarPlanetMiniGame game = ticket.game;
+  game_of_.insert_or_assign(character_id, game);
+  return Bucket(game).emplace_back(ticket);
 }
 
 StarPlanetMatching::Ticket* StarPlanetMatching::Find(
     const uint32_t character_id) {
+  const auto mapped = game_of_.find(character_id);
+  if (mapped == game_of_.end()) {
+    return nullptr;
+  }
+  std::vector<Ticket>& bucket = Bucket(mapped->second);
   const auto found =
-      std::ranges::find(tickets_, character_id, &Ticket::character_id);
-  return found != tickets_.end() ? &*found : nullptr;
+      std::ranges::find(bucket, character_id, &Ticket::character_id);
+  return found != bucket.end() ? &*found : nullptr;
 }
 
 const StarPlanetMatching::Ticket* StarPlanetMatching::Find(
     const uint32_t character_id) const {
+  const auto mapped = game_of_.find(character_id);
+  if (mapped == game_of_.end()) {
+    return nullptr;
+  }
+  const std::vector<Ticket>& bucket = Bucket(mapped->second);
   const auto found =
-      std::ranges::find(tickets_, character_id, &Ticket::character_id);
-  return found != tickets_.end() ? &*found : nullptr;
+      std::ranges::find(bucket, character_id, &Ticket::character_id);
+  return found != bucket.end() ? &*found : nullptr;
 }
 
 std::vector<StarPlanetMatching::Ticket*> StarPlanetMatching::MatchOf(
     const uint64_t match_id) {
   std::vector<Ticket*> group;
-  for (Ticket& ticket : tickets_) {
-    if (match_id != 0 && ticket.match_id == match_id) {
-      group.push_back(&ticket);
+  if (match_id == 0) {
+    return group;
+  }
+  for (std::vector<Ticket>& bucket : buckets_) {
+    for (Ticket& ticket : bucket) {
+      if (ticket.match_id == match_id) {
+        group.push_back(&ticket);
+      }
+    }
+    if (!group.empty()) {
+      break;
     }
   }
   std::ranges::sort(group, {}, &Ticket::order);
@@ -533,9 +570,38 @@ std::vector<StarPlanetMatching::Ticket*> StarPlanetMatching::MatchOf(
 }
 
 void StarPlanetMatching::Erase(const uint32_t character_id) {
-  std::erase_if(tickets_, [character_id](const Ticket& ticket) {
+  const auto mapped = game_of_.find(character_id);
+  if (mapped == game_of_.end()) {
+    return;
+  }
+  std::vector<Ticket>& bucket = Bucket(mapped->second);
+  std::erase_if(bucket, [character_id](const Ticket& ticket) {
     return ticket.character_id == character_id;
   });
+  game_of_.erase(mapped);
+}
+
+void StarPlanetMatching::EraseMatch(const uint64_t match_id) {
+  if (match_id == 0) {
+    return;
+  }
+  for (std::vector<Ticket>& bucket : buckets_) {
+    if (bucket.empty()) {
+      continue;
+    }
+    bool removed = false;
+    std::erase_if(bucket, [this, match_id, &removed](const Ticket& ticket) {
+      if (ticket.match_id != match_id) {
+        return false;
+      }
+      game_of_.erase(ticket.character_id);
+      removed = true;
+      return true;
+    });
+    if (removed) {
+      break;
+    }
+  }
 }
 
 void StarPlanetMatching::SendError(
@@ -630,18 +696,24 @@ void StarPlanetMatching::BreakMatch(
 void StarPlanetMatching::TryMatch(
     const StarPlanetMiniGame game,
     const StarPlanetMatchingClock::time_point now) {
+  std::vector<Ticket>& bucket = Bucket(game);
+  if (bucket.empty()) {
+    return;
+  }
   const std::shared_ptr<const game::star_planet::StarPlanetData> rules = data();
   const game::star_planet::StarPlanetGameRule* rule = rules->FindGame(game);
   if (rule == nullptr) {
     return;
   }
   std::vector<Ticket*> waiting;
-  for (Ticket& ticket : tickets_) {
-    if (ticket.game == game &&
-        ticket.state == StarPlanetTicketState::kRegistered &&
+  for (Ticket& ticket : bucket) {
+    if (ticket.state == StarPlanetTicketState::kRegistered &&
         ticket.matching_type == StarPlanetMatchingType::kMatched) {
       waiting.push_back(&ticket);
     }
+  }
+  if (waiting.empty()) {
+    return;
   }
   std::ranges::sort(waiting, {}, &Ticket::order);
   const auto max_users = static_cast<size_t>(std::max(rule->max_users, 1));
@@ -705,9 +777,7 @@ void StarPlanetMatching::StartRun(const uint64_t match_id) {
     BreakMatch(match_id, 0, false, StarPlanetMatchingClock::now());
     return;
   }
-  std::erase_if(tickets_, [match_id](const Ticket& ticket) {
-    return ticket.match_id == match_id;
-  });
+  EraseMatch(match_id);
   game::field::FieldManager& manager = server_.field_manager();
   if (sp_run::CountStarPlanetRuns(manager) >= sp_run::kMaxStarPlanetRuns) {
     for (const uint32_t character_id : ids) {
@@ -730,16 +800,18 @@ void StarPlanetMatching::Tick() {
       StarPlanetMatchingClock::now();
   std::vector<uint64_t> due_transfers;
   std::vector<uint64_t> due_assents;
-  for (const Ticket& ticket : tickets_) {
-    if (ticket.match_id == 0 || now < ticket.deadline) {
-      continue;
-    }
-    std::vector<uint64_t>& due =
-        ticket.state == StarPlanetTicketState::kTransfer ? due_transfers
-                                                         : due_assents;
-    if (ticket.state != StarPlanetTicketState::kRegistered &&
-        std::ranges::find(due, ticket.match_id) == due.end()) {
-      due.push_back(ticket.match_id);
+  for (const std::vector<Ticket>& bucket : buckets_) {
+    for (const Ticket& ticket : bucket) {
+      if (ticket.match_id == 0 || now < ticket.deadline) {
+        continue;
+      }
+      std::vector<uint64_t>& due =
+          ticket.state == StarPlanetTicketState::kTransfer ? due_transfers
+                                                           : due_assents;
+      if (ticket.state != StarPlanetTicketState::kRegistered &&
+          std::ranges::find(due, ticket.match_id) == due.end()) {
+        due.push_back(ticket.match_id);
+      }
     }
   }
   for (const uint64_t match_id : due_assents) {
@@ -749,15 +821,20 @@ void StarPlanetMatching::Tick() {
     StartRun(match_id);
   }
   for (const StarPlanetMiniGame game : game::constants::kStarPlanetMiniGames) {
-    TryMatch(game, now);
+    if (!Bucket(game).empty()) {
+      TryMatch(game, now);
+    }
   }
   ScheduleTick();
 }
 
 void StarPlanetMatching::ScheduleTick() {
-  const bool waiting = std::ranges::any_of(tickets_, [](const Ticket& ticket) {
-    return ticket.state != StarPlanetTicketState::kWindowOpen;
-  });
+  const bool waiting =
+      std::ranges::any_of(buckets_, [](const std::vector<Ticket>& bucket) {
+        return std::ranges::any_of(bucket, [](const Ticket& ticket) {
+          return ticket.state != StarPlanetTicketState::kWindowOpen;
+        });
+      });
   if (ticking_ || stopped_ || !waiting) {
     return;
   }

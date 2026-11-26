@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <limits>
@@ -9,6 +10,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "game/character/avatar_data.h"
 #include "game/character/character_data.h"
@@ -70,7 +72,8 @@ constexpr int32_t kHieizanFieldType = 92;
 
 void EncodeLookEffects(OutPacket& packet,
                        const lonems::user::RemoteUserState& remote,
-                       const ::lonems::user::User& user) {
+                       const ::lonems::user::User& user,
+                       const game::skill::KaiserLook& kaiser) {
   packet.Encode4(static_cast<uint32_t>(remote.carry_item_effect));
   packet.Encode4(static_cast<uint32_t>(remote.active_effect_item));
   packet.Encode4(static_cast<uint32_t>(remote.bling_monkey_item));
@@ -80,7 +83,6 @@ void EncodeLookEffects(OutPacket& packet,
   packet.Encode4(static_cast<uint32_t>(
       game::job::GetDefaultWingItem(user.character_data().character_stat().job,
                                     user.look().dress_changed())));
-  const game::skill::KaiserLook kaiser = game::skill::GetKaiserLook(user);
   packet.Encode4(static_cast<uint32_t>(kaiser.wing));
   packet.Encode4(static_cast<uint32_t>(kaiser.tail));
 }
@@ -157,42 +159,106 @@ void EncodeMiniRoom(OutPacket& packet, const lonems::user::User& user) {
   mini_room::EncodeMiniRoomBalloon(packet, room);
 }
 
-int32_t FindEquippedRingItemId(const game::character::CharacterData& character,
-                               const int64_t ring_sn) {
+struct EquippedCashRing {
+  int64_t sn = 0;
   int32_t item_id = 0;
-  character.inventory(game::inventory::InventoryType::kEquip)
-      .ForEachItem([&](const game::inventory::InventoryItem& item) {
-        if (item.position < 0 &&
-            game::item::Base(item.item).cash_item_sn == ring_sn) {
-          item_id = game::item::Base(item.item).item_id;
-        }
-      });
-  return item_id;
-}
+};
+
+struct WornRing {
+  int64_t sn = 0;
+  int64_t pair_sn = 0;
+  int32_t item_id = 0;
+};
 
 // CUserRemote::Init 0x1571810 draws only rings that are worn
 template <typename Record>
 void EncodeRings(OutPacket& packet,
-                 const game::character::CharacterData& character,
+                 const std::span<const EquippedCashRing> equipped,
                  const std::span<const Record> records) {
-  uint32_t worn = 0;
-  for (const Record& record : records) {
-    worn += FindEquippedRingItemId(character, record.sn) != 0 ? 1 : 0;
-  }
-  packet.Encode1(worn == 0 ? 0 : 1);
-  if (worn == 0) {
+  if (records.empty() || equipped.empty()) {
+    packet.Encode1(0);
     return;
   }
-  packet.Encode4(worn);
+  std::array<WornRing, 16> stack_worn{};
+  size_t stack_count = 0;
+  std::vector<WornRing> overflow_worn;
   for (const Record& record : records) {
-    const int32_t item_id = FindEquippedRingItemId(character, record.sn);
+    int32_t item_id = 0;
+    for (const EquippedCashRing& ring : equipped) {
+      if (ring.sn == record.sn) {
+        item_id = ring.item_id;
+      }
+    }
     if (item_id == 0) {
       continue;
     }
-    packet.Encode8(static_cast<uint64_t>(record.sn));
-    packet.Encode8(static_cast<uint64_t>(record.pair_sn));
-    packet.Encode4(static_cast<uint32_t>(item_id));
+    const WornRing entry{
+        .sn = record.sn, .pair_sn = record.pair_sn, .item_id = item_id};
+    if (overflow_worn.empty() && stack_count < stack_worn.size()) {
+      stack_worn[stack_count++] = entry;
+    } else {
+      if (overflow_worn.empty()) {
+        overflow_worn.assign(stack_worn.begin(), stack_worn.end());
+      }
+      overflow_worn.push_back(entry);
+    }
   }
+  const std::span<const WornRing> worn =
+      overflow_worn.empty()
+          ? std::span<const WornRing>(stack_worn.data(), stack_count)
+          : std::span<const WornRing>(overflow_worn);
+  packet.Encode1(worn.empty() ? 0 : 1);
+  if (worn.empty()) {
+    return;
+  }
+  packet.Encode4(static_cast<uint32_t>(worn.size()));
+  for (const WornRing& entry : worn) {
+    packet.Encode8(static_cast<uint64_t>(entry.sn));
+    packet.Encode8(static_cast<uint64_t>(entry.pair_sn));
+    packet.Encode4(static_cast<uint32_t>(entry.item_id));
+  }
+}
+
+void EncodeAllRings(OutPacket& packet,
+                    const game::character::CharacterData& character) {
+  const auto& couple_records = character.records().couple_records;
+  const auto& friend_records = character.records().friend_records;
+  if (couple_records.empty() && friend_records.empty()) {
+    packet.Encode1(0);
+    packet.Encode1(0);
+    return;
+  }
+  std::array<EquippedCashRing, 64> stack_equipped{};
+  size_t stack_equipped_count = 0;
+  std::vector<EquippedCashRing> overflow_equipped;
+  character.inventory(game::inventory::InventoryType::kEquip)
+      .ForEachItem([&](const game::inventory::InventoryItem& item) {
+        if (item.position >= 0) {
+          return;
+        }
+        const game::item::ItemSlotBase& base = game::item::Base(item.item);
+        const EquippedCashRing entry{.sn = base.cash_item_sn,
+                                     .item_id = base.item_id};
+        if (overflow_equipped.empty() &&
+            stack_equipped_count < stack_equipped.size()) {
+          stack_equipped[stack_equipped_count++] = entry;
+        } else {
+          if (overflow_equipped.empty()) {
+            overflow_equipped.assign(stack_equipped.begin(),
+                                     stack_equipped.end());
+          }
+          overflow_equipped.push_back(entry);
+        }
+      });
+  const std::span<const EquippedCashRing> equipped =
+      overflow_equipped.empty()
+          ? std::span<const EquippedCashRing>(stack_equipped.data(),
+                                              stack_equipped_count)
+          : std::span<const EquippedCashRing>(overflow_equipped);
+  EncodeRings(packet, equipped,
+              std::span<const game::character::CoupleRecord>(couple_records));
+  EncodeRings(packet, equipped,
+              std::span<const game::character::FriendRecord>(friend_records));
 }
 
 // CUserRemote::Init 0x1571810 +0x8DC0. Groom first
@@ -291,8 +357,7 @@ void EncodeActiveSkillEffect(OutPacket& packet,
   packet.Encode2(static_cast<uint16_t>(effect.rect_move_y));
 }
 
-void EncodeKaiser(OutPacket& packet, const ::lonems::user::User& user) {
-  const game::skill::KaiserLook look = game::skill::GetKaiserLook(user);
+void EncodeKaiser(OutPacket& packet, const game::skill::KaiserLook& look) {
   packet.Encode4(static_cast<uint32_t>(look.hue_extern));
   packet.Encode4(static_cast<uint32_t>(look.hue_inner));
   packet.Encode1(look.premium_black ? 1 : 0);
@@ -336,7 +401,8 @@ OutPacket UserEnterField(const ::lonems::user::User& user) {
     packet.Encode4(static_cast<uint32_t>(seat_index));
     packet.Encode4(passenger_character_id);
   }
-  EncodeLookEffects(packet, remote, user);
+  const game::skill::KaiserLook kaiser = game::skill::GetKaiserLook(user);
+  EncodeLookEffects(packet, remote, user, kaiser);
   EncodeChair(packet, remote);
   EncodePosition(packet, user);
   packet.Encode1(remote.gm_effect ? 1 : 0);
@@ -354,19 +420,14 @@ OutPacket UserEnterField(const ::lonems::user::User& user) {
   if (has_ad_board) {
     packet.EncodeStr(remote.ad_board);
   }
-  EncodeRings(packet, character,
-              std::span<const game::character::CoupleRecord>(
-                  character.records().couple_records));
-  EncodeRings(packet, character,
-              std::span<const game::character::FriendRecord>(
-                  character.records().friend_records));
+  EncodeAllRings(packet, character);
   EncodeMarriage(packet, character, user.character_id());
   EncodeEffects(
       packet, remote.effects,
       game::skill::GetPassiveEffectFlags(user.skills().skill_values()));
   packet.Encode4(static_cast<uint32_t>(remote.evan_dragon_glide_riding));
   if (game::job::IsKaiserJob(stat.job)) {
-    EncodeKaiser(packet, user);
+    EncodeKaiser(packet, kaiser);
   }
   packet.Encode1(user.profession().meister_effect_on() ? 1 : 0);
   packet.Encode4(static_cast<uint32_t>(user.profession().GetMeisterSkillId()));
@@ -561,12 +622,7 @@ OutPacket UserAvatarModified(const ::lonems::user::User& user) {
   if (has_sub_look) {
     avatar.zero_sub_avatar_look->Encode(packet);
   }
-  EncodeRings(packet, character,
-              std::span<const game::character::CoupleRecord>(
-                  character.records().couple_records));
-  EncodeRings(packet, character,
-              std::span<const game::character::FriendRecord>(
-                  character.records().friend_records));
+  EncodeAllRings(packet, character);
   EncodeMarriage(packet, character, user.character_id());
   packet.Encode4(static_cast<uint32_t>(remote.completed_set_item_id));
   packet.Encode4(static_cast<uint32_t>(remote.total_chuc));

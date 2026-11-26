@@ -31,6 +31,26 @@ constexpr size_t kMaxPostedStarPlanetRequests = 4096;
 constexpr std::chrono::seconds kStarPlanetWriteRetry{5};
 constexpr int64_t kDaysPerWeek = 7;
 
+struct StarPlanetMemberUpsertRow {
+  uint32_t character_id = 0;
+  uint8_t world_id = 0;
+  int32_t star_point = 0;
+  int32_t round_star_point = 0;
+  db::FixedBytes<sp::kPackedLookLength> packed_look;
+
+  LONEMS_COLUMNS(character_id, world_id, star_point, round_star_point,
+                 packed_look)
+};
+
+struct StarPlanetGameScoreUpsertRow {
+  uint32_t character_id = 0;
+  uint8_t game_id = 0;
+  uint8_t world_id = 0;
+  int32_t score = 0;
+
+  LONEMS_COLUMNS(character_id, game_id, world_id, score)
+};
+
 [[nodiscard]] std::tm StarPlanetLocalTime(const std::time_t seconds) {
   std::tm local{};
 #ifdef _WIN32
@@ -118,7 +138,7 @@ void StarPlanetService::SetData(
 
 void StarPlanetService::Start() {
   database_.Run(
-      world_id_, context_.get_executor(),
+      uint64_t{world_id_} + 3, context_.get_executor(),
       [world = world_id_](db::Connection& connection) {
         return db::LoadStarPlanetBoard(connection, world);
       },
@@ -493,7 +513,7 @@ void StarPlanetService::FlushWrites() {
   batch->round_change = std::exchange(pending_round_change_, std::nullopt);
   write_phase_ = WritePhase::kWriting;
   database_.Run(
-      world_id_, context_.get_executor(),
+      uint64_t{world_id_} + 3, context_.get_executor(),
       [world = world_id_, batch = std::shared_ptr<const WriteBatch>(batch)](
           db::Connection& connection) -> db::Status {
         if (batch->round) {
@@ -512,17 +532,66 @@ void StarPlanetService::FlushWrites() {
             return saved;
           }
         }
-        for (const db::StarPlanetMemberRow& row : batch->members) {
-          if (auto saved = db::UpsertStarPlanetMember(connection, world, row);
-              !saved && !saved.error().IsNoReferencedRow()) {
+        bool members_done = false;
+        if (batch->members.size() > 1 &&
+            connection.statement(db::StatementId::kUpsertStarPlanetMember)
+                .bulk_supported()) {
+          std::vector<StarPlanetMemberUpsertRow> upserts;
+          upserts.reserve(batch->members.size());
+          for (const db::StarPlanetMemberRow& row : batch->members) {
+            upserts.push_back({.character_id = row.character_id,
+                               .world_id = world,
+                               .star_point = row.star_point,
+                               .round_star_point = row.round_star_point,
+                               .packed_look = row.packed_look});
+          }
+          auto saved =
+              connection.statement(db::StatementId::kUpsertStarPlanetMember)
+                  .ExecuteRows(
+                      std::span<const StarPlanetMemberUpsertRow>(upserts));
+          if (saved) {
+            members_done = true;
+          } else if (!saved.error().IsNoReferencedRow()) {
             return saved;
           }
         }
-        for (const db::StarPlanetGameScoreRow& row : batch->scores) {
-          if (auto saved =
-                  db::UpsertStarPlanetGameScore(connection, world, row);
-              !saved && !saved.error().IsNoReferencedRow()) {
+        if (!members_done) {
+          for (const db::StarPlanetMemberRow& row : batch->members) {
+            if (auto saved = db::UpsertStarPlanetMember(connection, world, row);
+                !saved && !saved.error().IsNoReferencedRow()) {
+              return saved;
+            }
+          }
+        }
+        bool scores_done = false;
+        if (batch->scores.size() > 1 &&
+            connection.statement(db::StatementId::kUpsertStarPlanetGameScore)
+                .bulk_supported()) {
+          std::vector<StarPlanetGameScoreUpsertRow> upserts;
+          upserts.reserve(batch->scores.size());
+          for (const db::StarPlanetGameScoreRow& row : batch->scores) {
+            upserts.push_back({.character_id = row.character_id,
+                               .game_id = row.game_id,
+                               .world_id = world,
+                               .score = row.score});
+          }
+          auto saved =
+              connection.statement(db::StatementId::kUpsertStarPlanetGameScore)
+                  .ExecuteRows(
+                      std::span<const StarPlanetGameScoreUpsertRow>(upserts));
+          if (saved) {
+            scores_done = true;
+          } else if (!saved.error().IsNoReferencedRow()) {
             return saved;
+          }
+        }
+        if (!scores_done) {
+          for (const db::StarPlanetGameScoreRow& row : batch->scores) {
+            if (auto saved =
+                    db::UpsertStarPlanetGameScore(connection, world, row);
+                !saved && !saved.error().IsNoReferencedRow()) {
+              return saved;
+            }
           }
         }
         return {};

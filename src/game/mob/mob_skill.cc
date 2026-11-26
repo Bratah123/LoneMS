@@ -273,6 +273,7 @@ constexpr int32_t kMobSkillReasonLevelShift = 16;
 constexpr size_t kDiseaseCoverageIds = 32;
 // Distinct missing MobSkill.img levels the startup coverage log lists
 constexpr size_t kMissingLevelCoverageIds = 32;
+constexpr size_t kMobSkillTableSize = 256;
 
 struct MissingMobSkillLevel {
   int32_t skill = 0;
@@ -280,12 +281,84 @@ struct MissingMobSkillLevel {
   int32_t first_template = 0;
   size_t templates = 0;
 };
+
+constexpr std::array<int8_t, kMobSkillTableSize> kDiseaseStatIndex = [] {
+  std::array<int8_t, kMobSkillTableSize> table{};
+  table.fill(-1);
+  for (size_t i = 0; i < kDiseaseStats.size(); ++i) {
+    const int32_t id = MobSkillIdValue(kDiseaseStats[i].skill);
+    if (id >= 0 && std::cmp_less(id, kMobSkillTableSize) && table[id] < 0) {
+      table[id] = static_cast<int8_t>(i);
+    }
+  }
+  return table;
+}();
+
+constexpr std::array<int8_t, kMobSkillTableSize> kSkillStatIndex = [] {
+  std::array<int8_t, kMobSkillTableSize> table{};
+  table.fill(-1);
+  for (size_t i = 0; i < kSkillStats.size(); ++i) {
+    const int32_t id = MobSkillIdValue(kSkillStats[i].skill);
+    if (id >= 0 && std::cmp_less(id, kMobSkillTableSize) && table[id] < 0) {
+      table[id] = static_cast<int8_t>(i);
+    }
+  }
+  return table;
+}();
+
+constexpr std::array<MobSkillFamily, kMobSkillTableSize> kMobSkillFamilies =
+    [] {
+      std::array<MobSkillFamily, kMobSkillTableSize> table{};
+      table.fill(MobSkillFamily::kUnsupported);
+      const auto set_all = [&](const auto& list, const MobSkillFamily family) {
+        for (const MobSkillId id : list) {
+          table[static_cast<size_t>(MobSkillIdValue(id))] = family;
+        }
+      };
+      for (const SkillStat& entry : kSkillStats) {
+        table[static_cast<size_t>(MobSkillIdValue(entry.skill))] =
+            MobSkillFamily::kMobStat;
+      }
+      set_all(kAreaStatSkills, MobSkillFamily::kMobStatArea);
+      set_all(kCounterSkills, MobSkillFamily::kCounter);
+      set_all(kUserDiseaseSkills, MobSkillFamily::kUserDisease);
+      table[static_cast<size_t>(MobSkillIdValue(MobSkillId::kHealM))] =
+          MobSkillFamily::kHeal;
+      table[static_cast<size_t>(MobSkillIdValue(MobSkillId::kDispel))] =
+          MobSkillFamily::kDispel;
+      table[static_cast<size_t>(MobSkillIdValue(MobSkillId::kBanMap))] =
+          MobSkillFamily::kBanMap;
+      table[static_cast<size_t>(MobSkillIdValue(MobSkillId::kSummon))] =
+          MobSkillFamily::kSummon;
+      table[static_cast<size_t>(MobSkillIdValue(MobSkillId::kSummon2))] =
+          MobSkillFamily::kSummon;
+      table[static_cast<size_t>(MobSkillIdValue(MobSkillId::kTeleport))] =
+          MobSkillFamily::kTeleport;
+      table[static_cast<size_t>(MobSkillIdValue(MobSkillId::kAreaPoison))] =
+          MobSkillFamily::kAreaPoison;
+      table[static_cast<size_t>(MobSkillIdValue(MobSkillId::kMobConsume))] =
+          MobSkillFamily::kMobConsume;
+      table[static_cast<size_t>(MobSkillIdValue(MobSkillId::kDamage))] =
+          MobSkillFamily::kScreenDamage;
+      table[static_cast<size_t>(MobSkillIdValue(MobSkillId::kAreaForce))] =
+          MobSkillFamily::kAreaForce;
+      table[static_cast<size_t>(MobSkillIdValue(
+          MobSkillId::kSpaceTimeCollapse))] = MobSkillFamily::kScriptedOnly;
+      table[static_cast<size_t>(MobSkillIdValue(MobSkillId::kAreaTimeZone))] =
+          MobSkillFamily::kAreaTimeZone;
+      table[static_cast<size_t>(MobSkillIdValue(MobSkillId::kReturnTeleport))] =
+          MobSkillFamily::kReturnTeleport;
+      return table;
+    }();
+
 [[nodiscard]] const DiseaseStat* FindDiseaseStat(const int32_t skill) {
-  const auto* const found =
-      std::ranges::find_if(kDiseaseStats, [&](const DiseaseStat& entry) {
-        return MobSkillIdValue(entry.skill) == skill;
-      });
-  return found == kDiseaseStats.end() ? nullptr : found;
+  if (skill < 0 || std::cmp_greater_equal(skill, kMobSkillTableSize)) {
+    return nullptr;
+  }
+  const int8_t index = kDiseaseStatIndex[static_cast<size_t>(skill)];
+  return index < 0
+             ? nullptr
+             : &kDiseaseStats[static_cast<size_t>(static_cast<uint8_t>(index))];
 }
 
 // The n of a disease level, nullopt when the level cannot set one
@@ -529,11 +602,122 @@ struct Candidate {
   return false;
 }
 
+constexpr uint8_t kMetaUsable = 1U << 0U;
+constexpr uint8_t kMetaFieldScript = 1U << 1U;
+constexpr uint8_t kMetaNeedsUserTarget = 1U << 2U;
+constexpr uint8_t kMetaNeedsTeleportPoints = 1U << 3U;
+constexpr uint8_t kMetaTargetAggro = 1U << 4U;
+constexpr uint8_t kMetaCountsOnlyOwnSummons = 1U << 5U;
+constexpr uint8_t kMetaIsEncounterDisease = 1U << 6U;
+constexpr uint8_t kMetaTargetsSummoner = 1U << 7U;
+
+struct MobSkillLevelMeta {
+  const wz::MobSkillLevelData* data = nullptr;
+  int32_t summon_effect = kNoSummonEffect;
+  int32_t except_range = 0;
+  MobSkillFamily family = MobSkillFamily::kUnsupported;
+  uint8_t flags = 0;
+};
+
+struct MobSkillMetaTable {
+  std::array<std::vector<MobSkillLevelMeta>, kMobSkillTableSize> by_skill;
+};
+
+[[nodiscard]] MobSkillMetaTable BuildMobSkillMetaTable(
+    const wz::SkillInfo& info) {
+  MobSkillMetaTable table;
+  for (const wz::MobSkillEntry& entry : info.mob_skills()) {
+    const int32_t skill = entry.skill_id();
+    if (skill <= 0 || skill > kMaxWireMobSkillValue) {
+      continue;
+    }
+    const std::span<const wz::MobSkillLevelData> levels = entry.levels();
+    const size_t count = std::min<size_t>(
+        levels.size(), static_cast<size_t>(kMaxWireMobSkillValue));
+    auto& slots = table.by_skill[static_cast<size_t>(skill)];
+    slots.resize(count + 1);
+    const MobSkillFamily family = GetMobSkillFamily(skill);
+    const bool encounter_disease = IsAnyOf(skill, kEncounterDiseaseSkills);
+    const bool needs_user = NeedsUserTarget(family);
+    for (size_t level = 1; level <= count; ++level) {
+      const wz::MobSkillLevelData& data = levels[level - 1];
+      uint8_t flags = 0;
+      if (IsMobSkillLevelUsable(skill, data)) {
+        flags |= kMetaUsable;
+      }
+      if (IsFieldScriptMobSkillLevel(data)) {
+        flags |= kMetaFieldScript;
+      }
+      if (needs_user) {
+        flags |= kMetaNeedsUserTarget;
+      }
+      if (NeedsFieldTeleportPoints(skill, data)) {
+        flags |= kMetaNeedsTeleportPoints;
+      }
+      if (GetMobSkillTargetAggro(data)) {
+        flags |= kMetaTargetAggro;
+      }
+      if (CountsOnlyOwnSummons(data)) {
+        flags |= kMetaCountsOnlyOwnSummons;
+      }
+      if (encounter_disease) {
+        flags |= kMetaIsEncounterDisease;
+      }
+      if (TargetsMobSummoner(skill, data)) {
+        flags |= kMetaTargetsSummoner;
+      }
+      slots[level] =
+          MobSkillLevelMeta{.data = &data,
+                            .summon_effect = GetMobSummonEffect(data),
+                            .except_range = GetMobSummonExceptRange(data),
+                            .family = family,
+                            .flags = flags};
+    }
+  }
+  return table;
+}
+
+[[nodiscard]] const MobSkillLevelMeta* LookupMobSkillMeta(const int32_t skill,
+                                                          const int32_t level) {
+  if (skill <= 0 || skill > kMaxWireMobSkillValue || level <= 0 ||
+      level > kMaxWireMobSkillValue) {
+    return nullptr;
+  }
+  const wz::SkillInfo& info = wz::SkillInfo::Get();
+  if (info.mob_skills().empty()) {
+    return nullptr;
+  }
+  static const MobSkillMetaTable table = BuildMobSkillMetaTable(info);
+  const auto& levels = table.by_skill[static_cast<size_t>(skill)];
+  if (static_cast<size_t>(level) >= levels.size()) {
+    return nullptr;
+  }
+  const MobSkillLevelMeta& meta = levels[static_cast<size_t>(level)];
+  return meta.data != nullptr ? &meta : nullptr;
+}
+
+[[nodiscard]] const MobSkillLevelMeta* LookupCommandableMeta(
+    const wz::MobSkillInfo& entry, const bool scripted) {
+  const MobSkillLevelMeta* meta = LookupMobSkillMeta(entry.skill, entry.level);
+  if (meta == nullptr || (meta->flags & kMetaUsable) == 0) {
+    return nullptr;
+  }
+  if ((meta->flags & kMetaIsEncounterDisease) != 0 &&
+      !IsEncounterDisease(entry.skill, entry.level)) {
+    return nullptr;
+  }
+  if (!scripted && (meta->flags & kMetaFieldScript) != 0) {
+    return nullptr;
+  }
+  return meta;
+}
+
 [[nodiscard]] bool PassesWzGates(const Mob& mob, MobBehaviorContext& context,
                                  const MobSkillPickContext& pick,
                                  const size_t index,
                                  const wz::MobSkillInfo& entry,
-                                 const wz::MobSkillLevelData& data) {
+                                 const MobSkillLevelMeta& meta) {
+  const wz::MobSkillLevelData& data = *meta.data;
   const bool after_dead = entry.after_dead != 0;
   if (entry.only_fsm != 0 || entry.only_other_skill != 0 ||
       after_dead != (pick.reason == MobSkillPickReason::kAfterDead)) {
@@ -565,14 +749,14 @@ struct Candidate {
   if (data.mp_con > mob.mp()) {
     return false;
   }
-  const MobSkillFamily family = GetMobSkillFamily(entry.skill);
+  const MobSkillFamily family = meta.family;
   const bool once_spent = data.summon_once != 0 && state.used_once(index);
   if (family == MobSkillFamily::kSummon) {
     const bool group_pass_done =
         data.summon_group_count > 0 &&
         std::cmp_greater_equal(state.uses(index),
                                GetMobSummonGroupMemberCount(data));
-    const size_t counted = CountsOnlyOwnSummons(data)
+    const size_t counted = (meta.flags & kMetaCountsOnlyOwnSummons) != 0
                                ? context.CountSummoned(data.summons)
                                : context.CountSummoned();
     const int64_t room =
@@ -583,14 +767,14 @@ struct Candidate {
       return false;
     }
   }
-  if (TargetsMobSummoner(entry.skill, data) &&
+  if ((meta.flags & kMetaTargetsSummoner) != 0 &&
       !HasLiveSummonerInReach(mob, context, data)) {
     return false;
   }
   if (family == MobSkillFamily::kScreenDamage && once_spent) {
     return false;
   }
-  if (NeedsFieldTeleportPoints(entry.skill, data) &&
+  if ((meta.flags & kMetaNeedsTeleportPoints) != 0 &&
       !pick.field_has_teleport_points) {
     return false;
   }
@@ -600,7 +784,7 @@ struct Candidate {
        !HasMobConsumeTargetInReach(mob, context, data))) {
     return false;
   }
-  if (NeedsUserTarget(family)) {
+  if ((meta.flags & kMetaNeedsUserTarget) != 0) {
     std::array<uint32_t, constants::kMaxMobBehaviorTargets> users{};
     if (context.UsersInRect(SkillRect(data), users) == 0) {
       return false;
@@ -612,56 +796,10 @@ struct Candidate {
 }  // namespace
 
 MobSkillFamily GetMobSkillFamily(const int32_t skill) {
-  if (IsAnyOf(skill, kAreaStatSkills)) {
-    return MobSkillFamily::kMobStatArea;
+  if (skill < 0 || std::cmp_greater_equal(skill, kMobSkillTableSize)) {
+    return MobSkillFamily::kUnsupported;
   }
-  if (skill == MobSkillIdValue(MobSkillId::kHealM)) {
-    return MobSkillFamily::kHeal;
-  }
-  if (IsAnyOf(skill, kCounterSkills)) {
-    return MobSkillFamily::kCounter;
-  }
-  if (GetMobSkillStat(skill).has_value()) {
-    return MobSkillFamily::kMobStat;
-  }
-  if (IsAnyOf(skill, kUserDiseaseSkills)) {
-    return MobSkillFamily::kUserDisease;
-  }
-  if (skill == MobSkillIdValue(MobSkillId::kDispel)) {
-    return MobSkillFamily::kDispel;
-  }
-  if (skill == MobSkillIdValue(MobSkillId::kBanMap)) {
-    return MobSkillFamily::kBanMap;
-  }
-  if (skill == MobSkillIdValue(MobSkillId::kSummon) ||
-      skill == MobSkillIdValue(MobSkillId::kSummon2)) {
-    return MobSkillFamily::kSummon;
-  }
-  if (skill == MobSkillIdValue(MobSkillId::kTeleport)) {
-    return MobSkillFamily::kTeleport;
-  }
-  if (skill == MobSkillIdValue(MobSkillId::kAreaPoison)) {
-    return MobSkillFamily::kAreaPoison;
-  }
-  if (skill == MobSkillIdValue(MobSkillId::kMobConsume)) {
-    return MobSkillFamily::kMobConsume;
-  }
-  if (skill == MobSkillIdValue(MobSkillId::kDamage)) {
-    return MobSkillFamily::kScreenDamage;
-  }
-  if (skill == MobSkillIdValue(MobSkillId::kAreaForce)) {
-    return MobSkillFamily::kAreaForce;
-  }
-  if (skill == MobSkillIdValue(MobSkillId::kSpaceTimeCollapse)) {
-    return MobSkillFamily::kScriptedOnly;
-  }
-  if (skill == MobSkillIdValue(MobSkillId::kAreaTimeZone)) {
-    return MobSkillFamily::kAreaTimeZone;
-  }
-  if (skill == MobSkillIdValue(MobSkillId::kReturnTeleport)) {
-    return MobSkillFamily::kReturnTeleport;
-  }
-  return MobSkillFamily::kUnsupported;
+  return kMobSkillFamilies[static_cast<size_t>(skill)];
 }
 
 std::string_view MobSkillFamilyName(const MobSkillFamily family) {
@@ -705,14 +843,14 @@ std::string_view MobSkillFamilyName(const MobSkillFamily family) {
 }
 
 std::optional<MobStatFlag> GetMobSkillStat(const int32_t skill) {
-  const auto* const found =
-      std::ranges::find_if(kSkillStats, [&](const SkillStat& entry) {
-        return MobSkillIdValue(entry.skill) == skill;
-      });
-  if (found == kSkillStats.end()) {
+  if (skill < 0 || std::cmp_greater_equal(skill, kMobSkillTableSize)) {
     return std::nullopt;
   }
-  return found->stat;
+  const int8_t index = kSkillStatIndex[static_cast<size_t>(skill)];
+  if (index < 0) {
+    return std::nullopt;
+  }
+  return kSkillStats[static_cast<size_t>(static_cast<uint8_t>(index))].stat;
 }
 
 bool IsMobSkillLevelUsable(const int32_t skill,
@@ -812,13 +950,8 @@ size_t GetMobConsumeLimit(const wz::MobSkillLevelData& data) {
 }
 
 bool IsMobCallSkillApplicable(const int32_t skill, const int32_t level) {
-  if (skill <= 0 || skill > kMaxWireMobSkillValue || level <= 0 ||
-      level > kMaxWireMobSkillValue) {
-    return false;
-  }
-  const wz::MobSkillLevelData* data =
-      wz::SkillInfo::Get().GetMobSkillLevelData(skill, level);
-  return data != nullptr && IsMobSkillLevelUsable(skill, *data);
+  const MobSkillLevelMeta* meta = LookupMobSkillMeta(skill, level);
+  return meta != nullptr && (meta->flags & kMetaUsable) != 0;
 }
 
 bool IsFieldScriptMobSkillLevel(const wz::MobSkillLevelData& data) {
@@ -827,21 +960,8 @@ bool IsFieldScriptMobSkillLevel(const wz::MobSkillLevelData& data) {
 
 const wz::MobSkillLevelData* GetCommandableLevel(const wz::MobSkillInfo& entry,
                                                  const bool scripted) {
-  if (entry.skill <= 0 || entry.skill > kMaxWireMobSkillValue ||
-      entry.level <= 0 || entry.level > kMaxWireMobSkillValue) {
-    return nullptr;
-  }
-  if (IsAnyOf(entry.skill, kEncounterDiseaseSkills) &&
-      !IsEncounterDisease(entry.skill, entry.level)) {
-    return nullptr;
-  }
-  const wz::MobSkillLevelData* data =
-      wz::SkillInfo::Get().GetMobSkillLevelData(entry.skill, entry.level);
-  if (data == nullptr || !IsMobSkillLevelUsable(entry.skill, *data) ||
-      (!scripted && IsFieldScriptMobSkillLevel(*data))) {
-    return nullptr;
-  }
-  return data;
+  const MobSkillLevelMeta* meta = LookupCommandableMeta(entry, scripted);
+  return meta != nullptr ? meta->data : nullptr;
 }
 
 bool IsMobAreaForceLevelUsable(const wz::MobSkillLevelData& data) {
@@ -872,20 +992,17 @@ std::optional<stat::CharacterTemporaryStat> GetMobDiseaseStat(
 
 const wz::MobSkillLevelData* GetUsableDiseaseLevel(const int32_t skill,
                                                    const int32_t level) {
-  if (IsAnyOf(skill, kEncounterDiseaseSkills) &&
-      !IsEncounterDisease(skill, level)) {
-    return nullptr;
-  }
-  if (GetMobSkillFamily(skill) != MobSkillFamily::kUserDisease ||
+  const MobSkillLevelMeta* meta = LookupMobSkillMeta(skill, level);
+  if (meta == nullptr || (meta->flags & kMetaUsable) == 0 ||
+      meta->family != MobSkillFamily::kUserDisease ||
       IsCasterBoundDisease(skill)) {
     return nullptr;
   }
-  const wz::MobSkillLevelData* data =
-      wz::SkillInfo::Get().GetMobSkillLevelData(skill, level);
-  if (data == nullptr || !IsMobSkillLevelUsable(skill, *data)) {
+  if ((meta->flags & kMetaIsEncounterDisease) != 0 &&
+      !IsEncounterDisease(skill, level)) {
     return nullptr;
   }
-  return data;
+  return meta->data;
 }
 
 bool IsMobSkillReason(const int32_t reason, const MobSkillId skill) {
@@ -1292,15 +1409,17 @@ std::optional<MobSkillCommand> WzPickNextSkill(
       continue;
     }
     const wz::MobSkillInfo& entry = skills[index];
-    const wz::MobSkillLevelData* data =
-        GetCommandableLevel(entry, pick.scripted);
-    if (data == nullptr ||
-        !PassesWzGates(mob, context, pick, index, entry, *data)) {
-      continue;
-    }
     const Candidate candidate{.slot = static_cast<uint8_t>(index),
                               .do_first = entry.do_first != 0,
                               .priority = entry.priority};
+    if (best_count > 0 && RanksAbove(best[0], candidate)) {
+      continue;
+    }
+    const MobSkillLevelMeta* meta = LookupCommandableMeta(entry, pick.scripted);
+    if (meta == nullptr ||
+        !PassesWzGates(mob, context, pick, index, entry, *meta)) {
+      continue;
+    }
     if (best_count == 0 || RanksAbove(candidate, best[0])) {
       best[0] = candidate;
       best_count = 1;
@@ -1315,15 +1434,15 @@ std::optional<MobSkillCommand> WzPickNextSkill(
                             ? 0
                             : static_cast<size_t>(rng->NextInt(
                                   0, static_cast<int32_t>(best_count) - 1));
-  const std::optional<MobSkillSlot> slot =
-      MakeMobSkillSlot(mob.mob_template(), best[chosen].slot, pick.scripted);
-  if (!slot.has_value()) {
-    return std::nullopt;
-  }
-  return MobSkillCommand{.slot = *slot,
-                         .issued = pick.now,
-                         .forced = false,
-                         .scripted = pick.scripted};
+  const uint8_t chosen_index = best[chosen].slot;
+  const wz::MobSkillInfo& chosen_entry = skills[chosen_index];
+  return MobSkillCommand{
+      .slot = MobSkillSlot{.index = chosen_index,
+                           .skill = static_cast<uint8_t>(chosen_entry.skill),
+                           .level = static_cast<uint8_t>(chosen_entry.level)},
+      .issued = pick.now,
+      .forced = false,
+      .scripted = pick.scripted};
 }
 
 bool IsMobSkillCastDisabled(const Mob& mob) {
@@ -1376,12 +1495,13 @@ std::expected<MobSkillCast, MobSkillCastRefusal> AcceptMobSkillCast(
 MobSkillPlan PlanMobSkill(const Mob& caster, const MobSkillCast& cast,
                           const MobSkillTargets& targets, util::Rng* rng) {
   MobSkillPlan plan;
-  const wz::MobSkillLevelData* data = wz::SkillInfo::Get().GetMobSkillLevelData(
-      cast.slot.skill, cast.slot.level);
-  if (data == nullptr || !IsMobSkillLevelUsable(cast.slot.skill, *data)) {
+  const MobSkillLevelMeta* meta =
+      LookupMobSkillMeta(cast.slot.skill, cast.slot.level);
+  if (meta == nullptr || (meta->flags & kMetaUsable) == 0) {
     return plan;
   }
-  plan.family = GetMobSkillFamily(cast.slot.skill);
+  const wz::MobSkillLevelData* data = meta->data;
+  plan.family = meta->family;
   const auto add_target = [&](const uint32_t mob_id, const int64_t heal) {
     if (plan.mob_count < plan.mobs.size()) {
       plan.mobs[plan.mob_count++] =
@@ -1438,13 +1558,12 @@ MobSkillPlan PlanMobSkill(const Mob& caster, const MobSkillCast& cast,
       const size_t limit = data->count > 0 ? static_cast<size_t>(data->count)
                                            : constants::kMaxMobDiseaseTargets;
       const uint32_t aggro_first =
-          GetMobSkillTargetAggro(*data) ? caster.controller() : 0;
+          (meta->flags & kMetaTargetAggro) != 0 ? caster.controller() : 0;
       const bool rolls_where_it_lands =
           plan.family == MobSkillFamily::kUserDisease ||
           plan.family == MobSkillFamily::kReturnTeleport;
-      const bool random_target =
-          data->random_target != 0 ||
-          plan.family == MobSkillFamily::kReturnTeleport;
+      const bool random_target = data->random_target != 0 ||
+                                 plan.family == MobSkillFamily::kReturnTeleport;
       MobSkillUserIds selected{};
       const size_t picked =
           SelectMobSkillUsers(targets.user_list(), limit, random_target, rng,
@@ -1466,8 +1585,8 @@ MobSkillPlan PlanMobSkill(const Mob& caster, const MobSkillCast& cast,
       const int64_t room = int64_t{GetMobSummonLimit(*data)} -
                            static_cast<int64_t>(targets.summoned_alive);
       const MobRect rect = MakeMobSkillRect(*data, cast.x, cast.y, cast.left);
-      const int32_t except_range = GetMobSummonExceptRange(*data);
-      plan.summon_effect = GetMobSummonEffect(*data);
+      const int32_t except_range = meta->except_range;
+      plan.summon_effect = meta->summon_effect;
       plan.link_hp = data->link_hp != 0;
       plan.exchange_attack = data->exchange_attack != 0;
       const auto add_summon = [&](const int32_t template_id) {

@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "game/constants/mob/mob_constants.h"
+#include "util/flat_int_index.h"
 #include "wz/wz_package.h"
 
 namespace lonems::wz {
@@ -523,6 +524,7 @@ class MobInfo {
   static void LoadInfo(MobTemplate& mob, WzProperty info);
 
   std::vector<MobTemplate> mobs_;
+  util::FlatIntIndex mob_index_;
   std::vector<MobSkillInfo> skills_;
   std::vector<MobAttackInfo> attacks_;
   std::vector<int32_t> ids_;

@@ -88,13 +88,11 @@ bool Drop::IsSkillOwnedBy(const uint32_t character_id, const int32_t item,
   return owner_id == character_id && source_id == source && item_id() == item;
 }
 
-DropPoint GetDropEndPoint(const wz::FieldTemplate& field,
-                          const int32_t source_x, const int32_t source_y,
-                          const int32_t target_x) {
-  const std::optional<FootholdPoint> floor = GetFootholdUnderneath(
-      field, source_x, source_y - constants::kDropFloorSearchRise);
-  const wz::StaticFoothold* foothold =
-      floor ? field.GetFoothold(floor->foothold) : nullptr;
+DropPoint GetDropEndPointFromFoothold(const wz::FieldTemplate& field,
+                                      const wz::StaticFoothold* start_foothold,
+                                      const int32_t source_y,
+                                      const int32_t target_x) {
+  const wz::StaticFoothold* foothold = start_foothold;
   if (foothold == nullptr) {
     return {.x = static_cast<int16_t>(target_x),
             .y = static_cast<int16_t>(source_y)};
@@ -124,6 +122,27 @@ DropPoint GetDropEndPoint(const wz::FieldTemplate& field,
   }
   return {.x = static_cast<int16_t>(x),
           .y = static_cast<int16_t>(FootholdYAt(*foothold, x))};
+}
+
+DropPoint GetDropEndPoint(const wz::FieldTemplate& field,
+                          const FootholdIndex& footholds,
+                          const int32_t source_x, const int32_t source_y,
+                          const int32_t target_x) {
+  const std::optional<FootholdPoint> floor = footholds.GetFootholdUnderneath(
+      source_x, source_y - constants::kDropFloorSearchRise);
+  const wz::StaticFoothold* foothold =
+      floor ? field.GetFoothold(floor->foothold) : nullptr;
+  return GetDropEndPointFromFoothold(field, foothold, source_y, target_x);
+}
+
+DropPoint GetDropEndPoint(const wz::FieldTemplate& field,
+                          const int32_t source_x, const int32_t source_y,
+                          const int32_t target_x) {
+  const std::optional<FootholdPoint> floor = GetFootholdUnderneath(
+      field, source_x, source_y - constants::kDropFloorSearchRise);
+  const wz::StaticFoothold* foothold =
+      floor ? field.GetFoothold(floor->foothold) : nullptr;
+  return GetDropEndPointFromFoothold(field, foothold, source_y, target_x);
 }
 
 std::chrono::milliseconds GetMobDropDelay(

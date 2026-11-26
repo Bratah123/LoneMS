@@ -38,6 +38,7 @@ bool ReactorPool::ClaimGather(const ObjectId object_id,
   reactor->last_gather_hit = {};
   reactor->gather_hits = 0;
   reactor->gather_swing = swing;
+  ++active_gather_claims_;
   DisarmTimer(object_id);
   return true;
 }
@@ -87,6 +88,9 @@ void ReactorPool::ResetGather(const ObjectId object_id,
     return;
   }
   const bool moved = reactor->state != 0 || reactor->gather_hits > 0;
+  if (reactor->gatherer_id != 0 && active_gather_claims_ > 0) {
+    --active_gather_claims_;
+  }
   reactor->gatherer_id = 0;
   reactor->gather_hits = 0;
   reactor->state = 0;
@@ -106,6 +110,9 @@ void ReactorPool::FinishGather(const ObjectId object_id,
   if (reactor == nullptr) {
     return;
   }
+  if (reactor->gatherer_id != 0 && active_gather_claims_ > 0) {
+    --active_gather_claims_;
+  }
   users.Broadcast(net::packets::reactor_pool::ReactorLeaveField(*reactor));
   const size_t spawn_index = reactor->spawn_index;
   std::erase_if(respawns_, [object_id](const Respawn& respawn) {
@@ -119,6 +126,9 @@ void ReactorPool::FinishGather(const ObjectId object_id,
 size_t ReactorPool::ExpireGatherClaims(const FieldClock::time_point now,
                                        const UserPool& users,
                                        const std::span<uint32_t> out) {
+  if (active_gather_claims_ == 0) {
+    return 0;
+  }
   size_t count = 0;
   for (const Reactor& reactor : reactors_.objects()) {
     if (count == out.size()) {

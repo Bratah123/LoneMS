@@ -106,7 +106,7 @@ constexpr std::array<ElemFields, kAttrValueCount> kElemFields =
     MakeElemFieldsTable();
 
 ElemFields FieldsOf(const Mpa attr) {
-  return kElemFields[static_cast<uint8_t>(attr)];
+  return kElemFields[std::to_underlying(attr)];
 }
 
 bool HasPosition(const ElemFields fields) {
@@ -186,7 +186,7 @@ void DecodeElem(net::InPacket& packet, MovePathElem& elem,
 }
 
 void EncodeElem(net::OutPacket& packet, const MovePathElem& elem) {
-  packet.Encode1(static_cast<uint8_t>(elem.attr));
+  packet.Encode1(std::to_underlying(elem.attr));
   switch (FieldsOf(elem.attr)) {
     case ElemFields::kNormal:
       EncodeI16(packet, elem.x);
@@ -262,22 +262,31 @@ void MovePath::Decode(net::InPacket& packet, const bool with_trailer) {
   start_y_ = DecodeI16(packet);
   start_vx_ = DecodeI16(packet);
   start_vy_ = DecodeI16(packet);
-  elem_count_ = packet.Decode1();
+  const size_t count = packet.Decode1();
+  elem_count_ = 0;
   const MovePathElem start{.x = start_x_, .y = start_y_};
-  for (size_t index = 0; index < elem_count_ && !packet.failed(); ++index) {
+  for (size_t index = 0; index < count && !packet.failed(); ++index) {
     elems_[index] = MovePathElem{};
     DecodeElem(packet, elems_[index], index == 0 ? start : elems_[index - 1]);
+    elem_count_ = index + 1;
   }
   size_without_trailer_ = packet.offset() - start_offset;
+  raw_without_trailer_ =
+      packet.failed()
+          ? std::span<const uint8_t>{}
+          : packet.data().subspan(start_offset, size_without_trailer_);
   key_pad_state_count_ = 0;
   rect_ = MovePathRect{};
-  if (!with_trailer) {
+  if (!with_trailer || packet.failed()) {
     return;
   }
-  key_pad_state_count_ = packet.Decode1();
-  const size_t key_pad_bytes = (key_pad_state_count_ + 1) / 2;
-  for (size_t index = 0; index < key_pad_bytes; ++index) {
+  const size_t key_pad_count = packet.Decode1();
+  const size_t key_pad_bytes = (key_pad_count + 1) / 2;
+  for (size_t index = 0; index < key_pad_bytes && !packet.failed(); ++index) {
     key_pad_states_[index] = packet.Decode1();
+  }
+  if (!packet.failed()) {
+    key_pad_state_count_ = key_pad_count;
   }
   rect_.left = DecodeI16(packet);
   rect_.top = DecodeI16(packet);

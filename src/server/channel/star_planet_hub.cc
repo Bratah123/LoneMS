@@ -85,6 +85,43 @@ constexpr std::array kStarPlanetRefusedItemRequests{
     StarPlanetRequest::kPetFoodItemUseRequest,
     StarPlanetRequest::kEgoEquipCreateUpgradeItem};
 
+template <size_t N>
+consteval size_t MaxStarPlanetRefusedOpcode(
+    const std::array<StarPlanetRequest, N>& opcodes) {
+  size_t max_value = 0;
+  for (const StarPlanetRequest op : opcodes) {
+    const auto raw = std::to_underlying(op);
+    if (std::cmp_less(raw, 0)) {
+      std::unreachable();
+    }
+    const auto value = static_cast<size_t>(raw);
+    max_value = std::max(max_value, value);
+  }
+  return max_value;
+}
+
+template <size_t Words, size_t N>
+consteval std::array<uint64_t, Words> MakeStarPlanetRefusedBits(
+    const std::array<StarPlanetRequest, N>& opcodes) {
+  std::array<uint64_t, Words> bits{};
+  for (const StarPlanetRequest op : opcodes) {
+    const auto value = static_cast<size_t>(std::to_underlying(op));
+    bits[value >> 6] |= uint64_t{1} << (value & 63);
+  }
+  return bits;
+}
+
+constexpr auto kStarPlanetRefusedItemRequestBits = MakeStarPlanetRefusedBits<
+    MaxStarPlanetRefusedOpcode(kStarPlanetRefusedItemRequests) / 64 + 1>(
+    kStarPlanetRefusedItemRequests);
+
+[[nodiscard]] bool IsStarPlanetRefusedItemRequest(const uint16_t opcode) {
+  const size_t word = opcode >> 6;
+  return word < kStarPlanetRefusedItemRequestBits.size() &&
+         ((kStarPlanetRefusedItemRequestBits[word] &
+           (uint64_t{1} << (opcode & 63))) != 0);
+}
+
 [[nodiscard]] bool IsStarPlanetRequest(const uint16_t opcode,
                                        const StarPlanetRequest request) {
   return std::cmp_equal(std::to_underlying(request), opcode);
@@ -163,10 +200,7 @@ bool RefuseStarPlanetFieldRequest(user::User& user,
   }
   net::InPacket in(packet);
   const uint16_t opcode = in.Decode2();
-  if (std::ranges::any_of(kStarPlanetRefusedItemRequests,
-                          [opcode](const StarPlanetRequest request) {
-                            return IsStarPlanetRequest(opcode, request);
-                          })) {
+  if (IsStarPlanetRefusedItemRequest(opcode)) {
     return RefuseStarPlanetItemRequest(user, opcode, "item use");
   }
   if (IsStarPlanetRequest(opcode,

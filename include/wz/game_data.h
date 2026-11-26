@@ -145,6 +145,11 @@ class GameData {
   }
 
  private:
+  struct Loaded;
+
+  explicit GameData(Loaded loaded);
+  [[nodiscard]] static Loaded LoadAll(const WzConfig& config);
+
   std::vector<std::unique_ptr<WzPackage>> packages_;
   SkillInfo skill_info_;
   FieldInfo field_info_;

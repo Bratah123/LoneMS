@@ -56,28 +56,19 @@ struct SkyBounds {
 };
 
 // The field's VR box, else the span of its footholds
-SkyBounds SkyBoundsOf(const wz::FieldTemplate& field) {
-  if (field.vr_left() < field.vr_right() &&
-      field.vr_top() < field.vr_bottom()) {
-    return {.left = field.vr_left(),
-            .right = field.vr_right(),
-            .top = field.vr_top()};
+SkyBounds SkyBoundsOf(const Field& field) {
+  const wz::FieldTemplate& field_template = field.field_template();
+  if (field_template.vr_left() < field_template.vr_right() &&
+      field_template.vr_top() < field_template.vr_bottom()) {
+    return {.left = field_template.vr_left(),
+            .right = field_template.vr_right(),
+            .top = field_template.vr_top()};
   }
-  SkyBounds bounds{.left = std::numeric_limits<int32_t>::max(),
-                   .right = std::numeric_limits<int32_t>::min(),
-                   .top = std::numeric_limits<int32_t>::max()};
-  for (const wz::StaticFoothold& foothold : field.footholds()) {
-    bounds.left =
-        std::min({bounds.left, int32_t{foothold.x1}, int32_t{foothold.x2}});
-    bounds.right =
-        std::max({bounds.right, int32_t{foothold.x1}, int32_t{foothold.x2}});
-    bounds.top =
-        std::min({bounds.top, int32_t{foothold.y1}, int32_t{foothold.y2}});
-  }
-  if (bounds.left > bounds.right) {
+  const std::optional<FootholdExtent>& extent = field.foothold_index().extent();
+  if (!extent) {
     return {};
   }
-  return bounds;
+  return {.left = extent->left, .right = extent->right, .top = extent->top};
 }
 
 int32_t PickBonusStageItem(util::Rng& rng) {
@@ -358,7 +349,7 @@ void Field::SpawnSkyDrop(const FieldClock::time_point now) {
   if (!created) {
     return;
   }
-  const SkyBounds bounds = SkyBoundsOf(*field_template_);
+  const SkyBounds bounds = SkyBoundsOf(*this);
   const int32_t left = bounds.left + constants::kSkyDropEdgeMargin;
   const int32_t right =
       std::max(left, bounds.right - constants::kSkyDropEdgeMargin);
@@ -428,7 +419,7 @@ bool Field::QueueElite(const int32_t template_id, const int32_t x,
                        const int32_t y, const std::optional<int32_t> grade,
                        const FieldClock::time_point now) {
   const std::optional<FootholdPoint> floor =
-      GetFootholdUnderneath(*field_template_, x, y);
+      foothold_index_.GetFootholdUnderneath(x, y);
   if (wz::MobInfo::Get().GetMobTemplate(template_id) == nullptr || !floor ||
       channel_->rng == nullptr || !std::in_range<int16_t>(x)) {
     return false;
@@ -451,7 +442,7 @@ bool Field::QueueEliteBoss(const int32_t base_template_id, const int32_t x,
   auto* calm =
       std::get_if<mob::EliteCalm>(&pools_->elite_state.mutable_phase());
   const std::optional<FootholdPoint> floor =
-      GetFootholdUnderneath(*field_template_, x, y);
+      foothold_index_.GetFootholdUnderneath(x, y);
   if (calm == nullptr || !floor || !std::in_range<int16_t>(x) ||
       wz::MobInfo::Get().GetMobTemplate(base_template_id) == nullptr) {
     return false;

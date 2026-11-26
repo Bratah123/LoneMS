@@ -26,6 +26,7 @@
 #include "game/skill/skill_level.h"
 #include "game/stat/temporary_stat.h"
 #include "util/ascii.h"
+#include "util/find.h"
 #include "util/numeric.h"
 #include "util/time.h"
 #include "wz/field_info.h"
@@ -58,52 +59,7 @@ constexpr std::array<CompletionField, 2> kCompletionFields = {{
 constexpr int64_t kWeeklyRepeatReopenBase = 8;
 // CQuestMan::CheckStartDemand 0xBFA120: done on Sunday (w = 0), back in 1 day
 constexpr int64_t kWeeklyRepeatSundayDelay = 1;
-// Check.img start / end dates are YYYYMMDDHHMM, some stop at the hour
-constexpr size_t kDateMinuteDigits = 12;
-constexpr size_t kDateHourDigits = 10;
-constexpr int64_t kDateHourScale = 100;
 constexpr int64_t kDateFieldScale = 100;
-
-constexpr auto kStartDemandKeys = std::to_array<std::string_view>({
-    "npc",           "lvmin",
-    "lvmax",         "interval",
-    "dayByDay",      "weeklyRepeat",
-    "pop",           "gender",
-    "start",         "end",
-    "job",           "fieldEnter",
-    "quest",         "item",
-    "order",         "normalAutoStart",
-    "infoNumber",    "completeNpcAutoGuide",
-    "interval_t",    "dayByDay_t",
-    "dayN_t",        "start_t",
-    "end_t",         "startscript",
-    "subJobFlags",   "infoex",
-    "QuestOrOption", "QuestRecordAndOption",
-    "ItemOrOption",  "notInTeleportItemLimitedField",
-    "skill",         "buff",
-    "exceptbuff",    "dressChanged",
-});
-
-constexpr auto kCompleteDemandKeys = std::to_array<std::string_view>({
-    "npc",           "lvmin",
-    "lvmax",         "interval",
-    "dayByDay",      "weeklyRepeat",
-    "pop",           "gender",
-    "start",         "end",
-    "job",           "fieldEnter",
-    "quest",         "item",
-    "order",         "normalAutoStart",
-    "infoNumber",    "completeNpcAutoGuide",
-    "interval_t",    "dayByDay_t",
-    "dayN_t",        "start_t",
-    "end_t",         "mob",
-    "endmeso",       "endscript",
-    "subJobFlags",   "infoex",
-    "QuestOrOption", "QuestRecordAndOption",
-    "ItemOrOption",  "buff",
-    "exceptbuff",    "dressChanged",
-    "npcSpeech",
-});
 
 // FIELDOPT_TELEPORTITEMLIMIT, the CField+860 bit the key names
 constexpr int32_t kFieldOptTeleportItemLimit = 0x40;
@@ -120,15 +76,6 @@ enum class InfoExCondition : int32_t {
 // RegisterDemand 0xC0C2E1: only exactly StringPool 7803 allows a higher level
 constexpr std::string_view kSkillLevelOrHigher = "or higher";
 constexpr char kBuffItemSeparator = ';';
-
-bool OnlyKeys(const wz::WzProperty node,
-              const std::span<const std::string_view> allowed) {
-  size_t unknown_keys = 0;
-  for (const wz::WzProperty child : node) {
-    unknown_keys += std::ranges::contains(allowed, child.name()) ? 0 : 1;
-  }
-  return unknown_keys == 0;
-}
 
 std::chrono::sys_days DayOf(const int64_t unix_millis) {
   return std::chrono::floor<std::chrono::days>(
@@ -155,31 +102,19 @@ int64_t DateNumber(const int64_t unix_millis) {
   return (number * kDateFieldScale) + time.minutes().count();
 }
 
-bool ParseDateNumber(const std::string_view text, int64_t& out) {
-  const std::optional<int64_t> value = util::ParseInt64(text);
-  if (!value) {
-    return false;
-  }
-  if (text.size() == kDateMinuteDigits) {
-    out = *value;
-    return true;
-  }
-  if (text.size() == kDateHourDigits) {
-    out = *value * kDateHourScale;
-    return true;
-  }
-  return false;
-}
-
 bool InDateWindow(const wz::QuestDemand& demand, const int64_t now) {
-  const int64_t today = DateNumber(now);
-  int64_t bound = 0;
-  if (!demand.start().empty() &&
-      (!ParseDateNumber(demand.start(), bound) || bound > today)) {
+  if (!demand.start_date.present && !demand.end_date.present) {
+    return true;
+  }
+  if ((demand.start_date.present && !demand.start_date.valid) ||
+      (demand.end_date.present && !demand.end_date.valid)) {
     return false;
   }
-  if (!demand.end().empty() &&
-      (!ParseDateNumber(demand.end(), bound) || bound < today)) {
+  const int64_t today = DateNumber(now);
+  if (demand.start_date.present && demand.start_date.value > today) {
+    return false;
+  }
+  if (demand.end_date.present && demand.end_date.value < today) {
     return false;
   }
   return true;
@@ -187,7 +122,7 @@ bool InDateWindow(const wz::QuestDemand& demand, const int64_t now) {
 
 bool CanRepeat(const wz::QuestDemand& demand,
                const character::QuestComplete& done, const int64_t now) {
-  if (demand.property["interval"].valid()) {
+  if (demand.has_interval) {
     return done.completed_at + (static_cast<int64_t>(demand.interval()) *
                                 util::kMillisPerMinute) <=
            now;
@@ -333,10 +268,9 @@ bool CheckCommonDemand(const wz::QuestDemand& demand,
   if (stat.pop < demand.pop()) {
     return false;
   }
-  if (const wz::WzProperty gender = demand.property["gender"];
-      gender.valid() &&
-      gender.GetInt() != std::to_underlying(character::Gender::kNone) &&
-      gender.GetInt() != stat.gender) {
+  if (demand.has_gender &&
+      demand.gender() != std::to_underlying(character::Gender::kNone) &&
+      demand.gender() != stat.gender) {
     return false;
   }
   if (!demand.jobs.empty() &&
@@ -346,7 +280,7 @@ bool CheckCommonDemand(const wz::QuestDemand& demand,
           demand.jobs.end()) {
     return false;
   }
-  if (demand.property["subJobFlags"].valid() &&
+  if (demand.has_sub_job_flags &&
       (stat.sub_job < 0 || stat.sub_job >= kSubJobFlagBits ||
        ((1U << static_cast<uint32_t>(stat.sub_job)) &
         static_cast<uint32_t>(demand.sub_job_flags())) == 0)) {
@@ -357,7 +291,7 @@ bool CheckCommonDemand(const wz::QuestDemand& demand,
           demand.field_enter.end()) {
     return false;
   }
-  if (demand.property["notInTeleportItemLimitedField"].GetInt() != 0) {
+  if (demand.not_in_teleport_item_limited_field() != 0) {
     const wz::FieldTemplate* field =
         wz::FieldInfo::Get().GetField(context.field_id);
     if (field == nullptr ||
@@ -421,14 +355,14 @@ int32_t MobCount(const std::string_view value, const size_t index) {
 
 QuestState GetQuestState(const CharacterData& character,
                          const uint16_t quest_id) {
-  if (std::ranges::find(character.quest_records(), quest_id,
-                        &character::QuestRecord::quest_id) !=
-      character.quest_records().end()) {
+  const auto records = character.quest_records();
+  if (util::FindSorted(records, quest_id, &character::QuestRecord::quest_id) !=
+      nullptr) {
     return QuestState::kPerform;
   }
-  if (std::ranges::find(character.quest_complete(), quest_id,
-                        &character::QuestComplete::quest_id) !=
-      character.quest_complete().end()) {
+  const auto completes = character.quest_complete();
+  if (util::FindSorted(completes, quest_id,
+                       &character::QuestComplete::quest_id) != nullptr) {
     return QuestState::kComplete;
   }
   return QuestState::kNone;
@@ -437,17 +371,16 @@ QuestState GetQuestState(const CharacterData& character,
 bool CanStartAgain(const wz::QuestTemplate& quest,
                    const CharacterData& character, const int64_t now) {
   const auto quest_id = static_cast<uint16_t>(quest.quest_id());
-  const auto& completes = character.quest_complete();
-  const auto done = std::ranges::find(completes, quest_id,
-                                      &character::QuestComplete::quest_id);
-  return done == completes.end() || CanRepeat(quest.start_demand(), *done, now);
+  const auto completes = character.quest_complete();
+  const character::QuestComplete* done = util::FindSorted(
+      completes, quest_id, &character::QuestComplete::quest_id);
+  return done == nullptr || CanRepeat(quest.start_demand(), *done, now);
 }
 
 bool CheckStartDemand(const wz::QuestTemplate& quest,
                       const QuestDemandContext& context) {
   const wz::QuestDemand& demand = quest.start_demand();
-  if (!OnlyKeys(demand.property, kStartDemandKeys) ||
-      quest.time_limit2() != 0) {
+  if (!demand.supported || quest.time_limit2() != 0) {
     return false;
   }
   // 0xBFA1AF: QuestInfo blocked fills CQuestMan+0xAC, and those never start
@@ -459,8 +392,15 @@ bool CheckStartDemand(const wz::QuestTemplate& quest,
     return false;
   }
   const auto quest_id = static_cast<uint16_t>(quest.quest_id());
-  if (GetQuestState(context.character, quest_id) == QuestState::kPerform ||
-      !CanStartAgain(quest, context.character, context.now)) {
+  const auto records = context.character.quest_records();
+  if (util::FindSorted(records, quest_id, &character::QuestRecord::quest_id) !=
+      nullptr) {
+    return false;
+  }
+  const auto completes = context.character.quest_complete();
+  if (const character::QuestComplete* done = util::FindSorted(
+          completes, quest_id, &character::QuestComplete::quest_id);
+      done != nullptr && !CanRepeat(demand, *done, context.now)) {
     return false;
   }
   if (!std::ranges::all_of(demand.skills, [&](const auto& required) {
@@ -488,7 +428,7 @@ bool IsJobQuestNpc(const int32_t job, const int32_t npc_template_id) {
 bool CheckCompleteDemand(const wz::QuestTemplate& quest,
                          const QuestDemandContext& context) {
   const wz::QuestDemand& demand = quest.complete_demand();
-  if (!OnlyKeys(demand.property, kCompleteDemandKeys)) {
+  if (!demand.supported) {
     return false;
   }
   if (constants::IsStarPlanetField(context.field_id) &&
@@ -496,10 +436,10 @@ bool CheckCompleteDemand(const wz::QuestTemplate& quest,
     return false;
   }
   const auto quest_id = static_cast<uint16_t>(quest.quest_id());
-  const auto& records = context.character.quest_records();
-  const auto record =
-      std::ranges::find(records, quest_id, &character::QuestRecord::quest_id);
-  if (record == records.end() ||
+  const auto records = context.character.quest_records();
+  const character::QuestRecord* record =
+      util::FindSorted(records, quest_id, &character::QuestRecord::quest_id);
+  if (record == nullptr ||
       context.character.character_stat().money < demand.endmeso()) {
     return false;
   }
@@ -572,14 +512,15 @@ bool CanTalkNpcSpeech(const wz::QuestDemand& demand,
 }
 
 bool IsDemandSupported(const wz::QuestTemplate& quest, const bool start) {
-  return start
-             ? OnlyKeys(quest.start_demand().property, kStartDemandKeys)
-             : OnlyKeys(quest.complete_demand().property, kCompleteDemandKeys);
+  return start ? quest.start_demand().supported
+               : quest.complete_demand().supported;
 }
 
 std::span<const std::string_view> SupportedDemandKeys(const bool start) {
-  return start ? std::span<const std::string_view>(kStartDemandKeys)
-               : std::span<const std::string_view>(kCompleteDemandKeys);
+  return start ? std::span<const std::string_view>(
+                     wz::kQuestStartDemandSupportedKeys)
+               : std::span<const std::string_view>(
+                     wz::kQuestCompleteDemandSupportedKeys);
 }
 
 }  // namespace lonems::game::quest

@@ -55,9 +55,23 @@ std::optional<SkillId> GetDisabledMobPassive(const int32_t job,
   return std::nullopt;
 }
 
+bool IsCygnusOrMercedes(const int32_t job) {
+  return job::IsJobRace(job, JobRace::kCygnus) || job::IsMercedesJob(job);
+}
+
+bool IsDisabledMobJob(const int32_t job) {
+  return job::IsDSlayerJob(job) || job::IsMichaelJob(job);
+}
+
+bool IsDisabledMobOrKaiserJob(const int32_t job) {
+  return job::IsDSlayerJob(job) || job::IsMichaelJob(job) ||
+         job::IsKaiserJob(job);
+}
+
 }  // namespace
 
-LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPCriticalSetup, 0xD3052D) {
+LONEMS_DAMAGE_BRANCH_JOB(DamageBranchStep::kPCriticalSetup, 0xD3052D,
+                         JobScope::Predicate(&IsDisabledMobJob)) {
   if (!HasAbnormalStatus(context) && !HasDeadlyChargeForMihile(context)) {
     return;
   }
@@ -157,7 +171,8 @@ LONEMS_DAMAGE_BRANCH_SKILL(
   context.SkipRandom();
 }
 
-LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPElement, 0xD31C54) {
+LONEMS_DAMAGE_BRANCH_JOB(DamageBranchStep::kPElement, 0xD31C54,
+                         JobScope::Predicate(&IsCygnusOrMercedes)) {
   const bool cygnus = job::IsJobRace(context.user.job, JobRace::kCygnus);
   if (!cygnus && !job::IsMercedesJob(context.user.job)) {
     return;
@@ -179,7 +194,8 @@ LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPSkillDamage, 0xD32305,
   }
 }
 
-LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPAfterCritical, 0xD32B6C) {
+LONEMS_DAMAGE_BRANCH_JOB(DamageBranchStep::kPAfterCritical, 0xD32B6C,
+                         JobScope::Predicate(&IsDisabledMobOrKaiserJob)) {
   const int32_t job = context.user.job;
   const bool slowed = (job::IsKaiserJob(job) || job::IsDSlayerJob(job)) &&
                       context.MobStatusValue(MobStatFlag::kSpeed) < 0;

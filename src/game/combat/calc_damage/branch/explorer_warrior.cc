@@ -110,7 +110,8 @@ LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPCriticalPassive, 0xD2FCF3,
 }
 
 // Final Pact's Reincarnation skips the PImmune roll
-LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPBeforeDarkness, 0xD30EC5) {
+LONEMS_DAMAGE_BRANCH_CTS(DamageBranchStep::kPBeforeDarkness, 0xD30EC5,
+                         Cts::kReincarnation) {
   if (context.TemporaryValue(Cts::kReincarnation) == 1 &&
       context.TemporaryReason(Cts::kReincarnation) ==
           skill::SkillIdValue(SkillId::kDarkKnightFinalPact19)) {
@@ -171,7 +172,8 @@ LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPSkillDamageBonus, 0xD32799,
 }
 
 // The combo orbs, applied to d after the skill percent
-LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPBeforeCritical, 0xD32882) {
+LONEMS_DAMAGE_BRANCH_CTS(DamageBranchStep::kPBeforeCritical, 0xD32882,
+                         Cts::kComboCounter) {
   const int32_t param = GetComboDamageParam(
       context,
       util::AddWrapped(context.TemporaryValue(Cts::kComboCounter), -1));
@@ -197,7 +199,8 @@ LONEMS_DAMAGE_BRANCH_JOB(DamageBranchStep::kPAfterCritical, 0xD32C42,
   }
 }
 
-LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPBeforeInstantDeath, 0xD33197) {
+LONEMS_DAMAGE_BRANCH_CTS(DamageBranchStep::kPBeforeInstantDeath, 0xD33197,
+                         Cts::kChargeBuff) {
   if (context.TemporaryValue(Cts::kChargeBuff) <= 0) {
     return;
   }

@@ -20,6 +20,27 @@
 namespace lonems::game::combat {
 namespace {
 
+struct PDamageLineSlices {
+  ActiveDamageBranchSlice after_hit_before_entry;
+  ActiveDamageBranchSlice after_hit_with_entry;
+  ActiveDamageBranchSlice element_before_reset;
+  ActiveDamageBranchSlice element_after_reset;
+  ActiveDamageBranchSlice skill_damage_no_entry;
+  ActiveDamageBranchSlice skill_damage_bonus_before_boss;
+  ActiveDamageBranchSlice skill_damage_bonus_after_boss;
+  ActiveDamageBranchSlice before_critical_pre_enrage;
+  ActiveDamageBranchSlice before_critical_post_enrage;
+  ActiveDamageBranchSlice damage_rate_0;
+  ActiveDamageBranchSlice damage_rate_1;
+  ActiveDamageBranchSlice damage_rate_2;
+  ActiveDamageBranchSlice damage_rate_3;
+  ActiveDamageBranchSlice damage_rate_4;
+  ActiveDamageBranchSlice damage_rate_5;
+  ActiveDamageBranchSlice damage_rate_6;
+  ActiveDamageBranchSlice cap_before_fatality;
+  ActiveDamageBranchSlice cap_after_fatality;
+};
+
 // The PDamageForPvM locals DamageBranchContext does not hold
 struct PDamageLocals {
   const MDamageInput& extra;
@@ -35,6 +56,14 @@ struct PDamageLocals {
   bool used_slot_again = false;
   // v676 / v677, the random slots a line already started on
   std::array<bool, kCalcDamageRandomCount> used_random_slots{};
+  bool is_except_bow_penalty = false;
+  bool is_inflation_skill = false;
+  bool is_penalty_action = false;
+  bool is_ignore_resist_job = false;
+  bool is_mirror_excepted = false;
+  bool is_skill_cast_item_skill = false;
+  double element_add = 0.0;
+  PDamageLineSlices slices{};
 };
 
 // ----- Setup, 0xD2F180 .. 0xD30BA0 -----
@@ -107,7 +136,7 @@ void SetUpPhysicalTotals(DamageBranchContext& context, PDamageLocals& locals) {
 // PDamageForPvM: the critical base, the passives and the critical setup
 void SetUpPhysicalCritical(DamageBranchContext& context,
                            const PDamageLocals& locals,
-                           const DamageBranchSet& branches) {
+                           const ActiveDamageBranches& branches) {
   const CalcDamageUser& user = context.user;
   const CalcDamageAttack& attack = context.attack;
   const CalcDamageAdditional& additional = locals.extra.additional;
@@ -121,8 +150,8 @@ void SetUpPhysicalCritical(DamageBranchContext& context,
         util::AddWrapped(attack.critical_rate, kBaseCriticalRate);
   }
   context.critical_min = util::AddWrapped(critical_min_base, kBaseCriticalMin);
-  RunDamageBranches(branches, DamageBranchStep::kPCriticalPassive,
-                    kPBaseCriticalEnd, kPSharpEyes, context);
+  branches.RunRange(DamageBranchStep::kPCriticalPassive, kPBaseCriticalEnd,
+                    kPSharpEyes, context);
   const int32_t sharp_eyes =
       Temporary(user, CharacterTemporaryStat::kSharpEyes);
   context.critical_rate = util::AddWrapped(
@@ -161,8 +190,8 @@ void SetUpPhysicalCritical(DamageBranchContext& context,
   context.critical_min = util::AddWrapped(
       context.critical_min, ClampRate(soul_gaze & kSoulGazeMinMask));
   // The 0xD2F32D UnityOfPower extra is added here, at 0xD2FA5E
-  RunDamageBranches(branches, DamageBranchStep::kPCriticalPassive,
-                    kPDamageForPvMBegin, kPBaseCriticalEnd, context);
+  branches.RunRange(DamageBranchStep::kPCriticalPassive, kPDamageForPvMBegin,
+                    kPBaseCriticalEnd, context);
   context.critical_rate = util::AddWrapped(
       context.critical_rate,
       ClampRate(Temporary(user, CharacterTemporaryStat::kCriticalGrowing)));
@@ -172,8 +201,8 @@ void SetUpPhysicalCritical(DamageBranchContext& context,
     context.critical_min = util::AddWrapped(context.critical_min,
                                             jaguar >> kJaguarCriticalMinShift);
   }
-  RunDamageBranches(branches, DamageBranchStep::kPCriticalPassive,
-                    kPAfterJaguarSummoned, kPDamageForPvMEnd, context);
+  branches.RunRange(DamageBranchStep::kPCriticalPassive, kPAfterJaguarSummoned,
+                    kPDamageForPvMEnd, context);
   const int32_t enraged_min = util::AddWrapped(
       context.critical_min,
       ClampRate(Temporary(user, CharacterTemporaryStat::kEnrageCrDamMin)));
@@ -187,8 +216,8 @@ void SetUpPhysicalCritical(DamageBranchContext& context,
     context.critical_rate =
         util::AddWrapped(context.critical_rate, ClampRate(source));
   }
-  RunDamageBranches(branches, DamageBranchStep::kPCriticalSetup,
-                    kPDamageForPvMBegin, kPIncCriticalRate, context);
+  branches.RunRange(DamageBranchStep::kPCriticalSetup, kPDamageForPvMBegin,
+                    kPIncCriticalRate, context);
   context.critical_rate = util::AddWrapped(
       context.critical_rate,
       ClampRate(Temporary(user, CharacterTemporaryStat::kIncCriticalRate)));
@@ -198,19 +227,19 @@ void SetUpPhysicalCritical(DamageBranchContext& context,
         context.critical_rate,
         ClampRate(TemporaryExtra(user, CharacterTemporaryStat::kJudgement, 0)));
   }
-  RunDamageBranches(branches, DamageBranchStep::kPCriticalSetup,
-                    kPIncCriticalRate, kPBossCriticalRate, context);
+  branches.RunRange(DamageBranchStep::kPCriticalSetup, kPIncCriticalRate,
+                    kPBossCriticalRate, context);
   if (context.mob.boss) {
     context.critical_rate =
         util::AddWrapped(attack.boss_critical_rate, context.critical_rate);
   }
-  RunDamageBranches(branches, DamageBranchStep::kPCriticalSetup,
-                    kPBossCriticalRate, kPDamageForPvMEnd, context);
+  branches.RunRange(DamageBranchStep::kPCriticalSetup, kPBossCriticalRate,
+                    kPDamageForPvMEnd, context);
 }
 
 // PDamageForPvM 0xD3093B: the critical damage, the lines, defense and soul
 void FinishPhysicalSetup(DamageBranchContext& context, PDamageLocals& locals,
-                         const DamageBranchSet& branches) {
+                         const ActiveDamageBranches& branches) {
   const CalcDamageUser& user = context.user;
   const CalcDamageMob& mob = context.mob;
   const CalcDamageAttack& attack = context.attack;
@@ -223,7 +252,7 @@ void FinishPhysicalSetup(DamageBranchContext& context, PDamageLocals& locals,
       util::AddWrapped(context.critical_min, user.psd.cd_min);
   context.critical_max =
       util::AddWrapped(context.critical_max, user.psd.cd_max);
-  RunDamageBranches(branches, DamageBranchStep::kPLineCount, context);
+  branches.Run(DamageBranchStep::kPLineCount, context);
   context.lines =
       std::clamp(context.lines, 0, static_cast<int32_t>(kMaxAttackHits));
   if (attack.shadow_partner) {
@@ -250,12 +279,12 @@ void FinishPhysicalSetup(DamageBranchContext& context, PDamageLocals& locals,
       util::MulWrapped(context.critical_max,
                        Temporary(user, CharacterTemporaryStat::kIndieCrMaxR)) /
           util::kPercent32);
-  RunDamageBranches(branches, DamageBranchStep::kPBeforeLines, context);
+  branches.Run(DamageBranchStep::kPBeforeLines, context);
 }
 
 // PDamageForPvM 0xD2F180 up to the line loop 0xD30BA0
 void SetUpPhysicalAttack(DamageBranchContext& context, PDamageLocals& locals,
-                         const DamageBranchSet& branches) {
+                         const ActiveDamageBranches& branches) {
   SetUpPhysicalTotals(context, locals);
   SetUpPhysicalCritical(context, locals, branches);
   FinishPhysicalSetup(context, locals, branches);
@@ -332,7 +361,7 @@ constexpr std::array<Job, 3> kIgnoreResistJobs = {Job::kPage, Job::kKnight,
 // PDamageForPvM 0xD30BA0 .. 0xD31700: a line before the base damage
 [[nodiscard]] bool RunPhysicalLinePrefix(DamageBranchContext& context,
                                          PDamageLocals& locals,
-                                         const DamageBranchSet& branches) {
+                                         const ActiveDamageBranches& branches) {
   const CalcDamageUser& user = context.user;
   const CalcDamageMob& mob = context.mob;
   const CalcDamageAttack& attack = context.attack;
@@ -343,7 +372,7 @@ constexpr std::array<Job, 3> kIgnoreResistJobs = {Job::kPage, Job::kKnight,
   context.used_slot_again = locals.used_slot_again;
   const uint32_t line_random = context.randoms[slot];
 
-  RunDamageBranches(branches, DamageBranchStep::kPLineBegin, context);
+  branches.Run(DamageBranchStep::kPLineBegin, context);
   if (context.line_done) {
     return true;
   }
@@ -357,7 +386,7 @@ constexpr std::array<Job, 3> kIgnoreResistJobs = {Job::kPage, Job::kKnight,
                        line_random, locals.extra.target_plus);
     context.SkipRandom();
     if (Temporary(user, CharacterTemporaryStat::kShadowPartner) != 0 &&
-        attack.shadow_partner && !IsMirrorExceptedSkill(skill_id) &&
+        attack.shadow_partner && !locals.is_mirror_excepted &&
         context.line >= attack.attack_count) {
       line = util::TruncateToInt32(static_cast<double>(line) *
                                    kFixedShadowPartnerShare);
@@ -366,7 +395,7 @@ constexpr std::array<Job, 3> kIgnoreResistJobs = {Job::kPage, Job::kKnight,
   }
 
   context.skip_darkness_roll = false;
-  RunDamageBranches(branches, DamageBranchStep::kPBeforeDarkness, context);
+  branches.Run(DamageBranchStep::kPBeforeDarkness, context);
   if (context.line_done) {
     return true;
   }
@@ -384,7 +413,7 @@ constexpr std::array<Job, 3> kIgnoreResistJobs = {Job::kPage, Job::kKnight,
       return EndPhysicalLine(context, kImmuneLine);
     }
   }
-  RunDamageBranches(branches, DamageBranchStep::kPAfterDarkness, context);
+  branches.Run(DamageBranchStep::kPAfterDarkness, context);
   if (context.line_done) {
     return true;
   }
@@ -401,15 +430,13 @@ constexpr std::array<Job, 3> kIgnoreResistJobs = {Job::kPage, Job::kKnight,
       static_cast<double>(hit) < context.Roll(util::kPercentDouble, 0.0)) {
     return EndPhysicalLine(context, 0);
   }
-  RunDamageBranches(branches, DamageBranchStep::kPAfterHit, kPDamageForPvMBegin,
-                    kPAfterHitEntryAddress, context);
+  branches.RunSlice(locals.slices.after_hit_before_entry, context);
   if (context.line_done) {
     return true;
   }
 
   if (locals.entry != nullptr) {
-    RunDamageBranches(branches, DamageBranchStep::kPAfterHit,
-                      kPAfterHitEntryAddress, kPDamageForPvMEnd, context);
+    branches.RunSlice(locals.slices.after_hit_with_entry, context);
     if (context.line_done) {
       return true;
     }
@@ -435,14 +462,14 @@ constexpr std::array<Job, 3> kIgnoreResistJobs = {Job::kPage, Job::kKnight,
       context.Roll(util::kPercentDouble, 0.0) > kDarknessMissRoll) {
     return MissByDarkness(context);
   }
-  RunDamageBranches(branches, DamageBranchStep::kPAfterFixDamage, context);
+  branches.Run(DamageBranchStep::kPAfterFixDamage, context);
   return context.line_done;
 }
 
 // PDamageForPvM 0xD31700 .. 0xD32173: the base damage through the defense
-[[nodiscard]] bool CalcPhysicalBaseDamage(DamageBranchContext& context,
-                                          const PDamageLocals& locals,
-                                          const DamageBranchSet& branches) {
+[[nodiscard]] bool CalcPhysicalBaseDamage(
+    DamageBranchContext& context, const PDamageLocals& locals,
+    const ActiveDamageBranches& branches) {
   const CalcDamageUser& user = context.user;
   const CalcDamageMob& mob = context.mob;
   const CalcDamageAttack& attack = context.attack;
@@ -466,7 +493,7 @@ constexpr std::array<Job, 3> kIgnoreResistJobs = {Job::kPage, Job::kKnight,
         weapon_type, user, context.total_pad, context.total_mad, skill_id));
   }
   context.skip_mastery_roll = false;
-  RunDamageBranches(branches, DamageBranchStep::kPBaseDamage, context);
+  branches.Run(DamageBranchStep::kPBaseDamage, context);
   if (context.line_done) {
     return true;
   }
@@ -480,15 +507,15 @@ constexpr std::array<Job, 3> kIgnoreResistJobs = {Job::kPage, Job::kKnight,
   }
   if ((weapon_type == std::to_underlying(item::WeaponType::kBow) ||
        weapon_type == std::to_underlying(item::WeaponType::kCrossbow)) &&
-      !IsShootAction(attack.action) && !IsExceptBowPenaltySkill(skill_id) &&
-      !user.mechanic_vehicle && !IsInflationSkill(skill_id)) {
+      !IsShootAction(attack.action) && !locals.is_except_bow_penalty &&
+      !user.mechanic_vehicle && !locals.is_inflation_skill) {
     damage = damage * kBowMeleeShare;
   }
-  if (std::ranges::contains(kPenaltyActions, attack.action)) {
+  if (locals.is_penalty_action) {
     damage = damage * kPenaltyActionShare;
   }
   const int32_t inflation = Temporary(user, CharacterTemporaryStat::kInflation);
-  if (IsInflationSkill(skill_id) && inflation > kInflationThreshold) {
+  if (locals.is_inflation_skill && inflation > kInflationThreshold) {
     damage = static_cast<double>(inflation - kInflationThreshold) /
                  kInflationDivisor * kInflationScale * damage +
              damage;
@@ -514,19 +541,9 @@ constexpr std::array<Job, 3> kIgnoreResistJobs = {Job::kPage, Job::kKnight,
         util::kPercentDouble * damage;
   }
 
-  const CalcDamageAdditional& additional = locals.extra.additional;
-  int32_t element_boost = 0;
-  if (locals.entry != nullptr) {
-    const auto element = static_cast<size_t>(locals.entry->element());
-    element_boost = element < additional.elem_boost.size()
-                        ? additional.elem_boost[element]
-                        : 0;
-  }
-  context.element_add =
-      static_cast<double>(element_boost) / util::kPercentDouble;
+  context.element_add = locals.element_add;
   context.element_rate = 1.0;
-  RunDamageBranches(branches, DamageBranchStep::kPElement, kPDamageForPvMBegin,
-                    kPElementResetAddress, context);
+  branches.RunSlice(locals.slices.element_before_reset, context);
   if (context.line_done) {
     return true;
   }
@@ -536,8 +553,7 @@ constexpr std::array<Job, 3> kIgnoreResistJobs = {Job::kPage, Job::kKnight,
           ? ScaleOwnedElementModifier(user.character_id, user.party_id,
                                       mob.owned_element)
           : 0.0;
-  RunDamageBranches(branches, DamageBranchStep::kPElement,
-                    kPElementResetAddress, kPDamageForPvMEnd, context);
+  branches.RunSlice(locals.slices.element_after_reset, context);
   if (context.line_done) {
     return true;
   }
@@ -552,10 +568,10 @@ constexpr std::array<Job, 3> kIgnoreResistJobs = {Job::kPage, Job::kKnight,
                                    0.0, kSkippedRandomsMax);
     context.idx = context.idx + util::TruncateToInt32(skipped);
   }
-  context.ignore_resist = mob.boss && IsIgnoreResistJob(user.job);
+  context.ignore_resist = mob.boss && locals.is_ignore_resist_job;
 
   context.skip_defense = false;
-  RunDamageBranches(branches, DamageBranchStep::kPBeforeDefense, context);
+  branches.Run(DamageBranchStep::kPBeforeDefense, context);
   if (context.line_done) {
     return true;
   }
@@ -579,34 +595,31 @@ constexpr uint32_t kPEnrageDamage = 0xD3289C;
 constexpr int32_t kHardSkinLineDamage = 0;
 
 // PDamageForPvM 0xD32173: nX of the used skill and its chain
-[[nodiscard]] bool SetPhysicalSkillDamage(DamageBranchContext& context,
-                                          const PDamageLocals& locals,
-                                          const DamageBranchSet& branches) {
+[[nodiscard]] bool SetPhysicalSkillDamage(
+    DamageBranchContext& context, const PDamageLocals& locals,
+    const ActiveDamageBranches& branches) {
   if (locals.entry != nullptr) {
     context.skill_damage = locals.data.damage();
-    RunDamageBranches(branches, DamageBranchStep::kPSkillDamage, context);
+    branches.Run(DamageBranchStep::kPSkillDamage, context);
   } else {
     context.skill_damage = 0;
-    RunDamageBranches(branches, DamageBranchStep::kPSkillDamage,
-                      kPNoSkillEntryResume, kPDamageForPvMEnd, context);
+    branches.RunSlice(locals.slices.skill_damage_no_entry, context);
   }
   if (context.line_done) {
     return true;
   }
   if (!context.skip_skill_damage_chain) {
-    if (IsSkillCastItemSkill(context.skill.skill_id)) {
+    if (locals.is_skill_cast_item_skill) {
       context.skill_damage = GetDamageParamForConsumeItemSkill(
           context.user.character_level, context.user.job);
     } else {
-      RunDamageBranches(branches, DamageBranchStep::kPSkillDamageChain,
-                        context);
+      branches.Run(DamageBranchStep::kPSkillDamageChain, context);
       if (context.line_done) {
         return true;
       }
     }
   }
-  RunDamageBranches(branches, DamageBranchStep::kPSkillDamageBonus,
-                    kPDamageForPvMBegin, kPBossSkillDamage, context);
+  branches.RunSlice(locals.slices.skill_damage_bonus_before_boss, context);
   if (context.line_done) {
     return true;
   }
@@ -619,8 +632,7 @@ constexpr int32_t kHardSkinLineDamage = 0;
     context.skill_damage = util::AddWrapped(
         context.skill_damage, context.MobStatusValue(MobStatFlag::kRiseByToss));
   }
-  RunDamageBranches(branches, DamageBranchStep::kPSkillDamageBonus,
-                    kPBossSkillDamage, kPDamageForPvMEnd, context);
+  branches.RunSlice(locals.slices.skill_damage_bonus_after_boss, context);
   return context.line_done;
 }
 
@@ -781,31 +793,29 @@ void ApplyPhysicalAreaAndChain(DamageBranchContext& context) {
 // PDamageForPvM 0xD32173 .. 0xD33404. True when the line is done
 [[nodiscard]] bool ApplyPhysicalSkillAndCritical(
     DamageBranchContext& context, const PDamageLocals& locals,
-    const DamageBranchSet& branches) {
+    const ActiveDamageBranches& branches) {
   context.skip_skill_damage_chain = false;
   if (SetPhysicalSkillDamage(context, locals, branches)) {
     return true;
   }
   const int32_t line_damage = ApplyPhysicalSkillRate(context);
-  RunDamageBranches(branches, DamageBranchStep::kPBeforeCritical,
-                    kPDamageForPvMBegin, kPEnrageDamage, context);
+  branches.RunSlice(locals.slices.before_critical_pre_enrage, context);
   if (context.line_done) {
     return true;
   }
   ApplyPhysicalEnrage(context);
-  RunDamageBranches(branches, DamageBranchStep::kPBeforeCritical,
-                    kPEnrageDamage, kPDamageForPvMEnd, context);
+  branches.RunSlice(locals.slices.before_critical_post_enrage, context);
   if (context.line_done) {
     return true;
   }
   RollPhysicalCritical(context, line_damage);
   ApplyPhysicalGuardUp(context);
-  RunDamageBranches(branches, DamageBranchStep::kPAfterCritical, context);
+  branches.Run(DamageBranchStep::kPAfterCritical, context);
   if (context.line_done) {
     return true;
   }
   ApplyPhysicalAdditional(context, locals);
-  RunDamageBranches(branches, DamageBranchStep::kPKeyDown, context);
+  branches.Run(DamageBranchStep::kPKeyDown, context);
   if (context.line_done) {
     return true;
   }
@@ -815,12 +825,12 @@ void ApplyPhysicalAreaAndChain(DamageBranchContext& context) {
     return true;
   }
   ApplyPhysicalReincarnation(context, locals);
-  RunDamageBranches(branches, DamageBranchStep::kPAfterReincarnation, context);
+  branches.Run(DamageBranchStep::kPAfterReincarnation, context);
   if (context.line_done) {
     return true;
   }
   ApplyPhysicalAreaAndChain(context);
-  RunDamageBranches(branches, DamageBranchStep::kPBeforeInstantDeath, context);
+  branches.Run(DamageBranchStep::kPBeforeInstantDeath, context);
   if (context.line_done) {
     return true;
   }
@@ -845,16 +855,15 @@ constexpr uint32_t kPEmcRateAddress = 0xD33A8B;
 constexpr uint32_t kPFatalityCapAddress = 0xD3410E;
 
 // PDamageForPvM v469 / nX, the damage rate of the line with its hooks
-[[nodiscard]] int32_t GetPhysicalDamageRate(DamageBranchContext& context,
-                                            const PDamageLocals& locals,
-                                            const DamageBranchSet& branches) {
+[[nodiscard]] int32_t GetPhysicalDamageRate(
+    DamageBranchContext& context, const PDamageLocals& locals,
+    const ActiveDamageBranches& branches) {
   const CalcDamageUser& user = context.user;
   const auto add = [&context](const int32_t value) {
     context.damage_rate = util::AddWrapped(context.damage_rate, value);
   };
   context.damage_rate = GetMobKindRate(context);
-  RunDamageBranches(branches, DamageBranchStep::kPDamageRate,
-                    kPDamageForPvMBegin, kPSetItemRateAddress, context);
+  branches.RunSlice(locals.slices.damage_rate_0, context);
   add(context.mob.set_item_damage_r);
   add(user.total_dam_r);
   add(user.psd.dip_r);
@@ -862,9 +871,7 @@ constexpr uint32_t kPFatalityCapAddress = 0xD3410E;
   if (dam_r > 0) {
     add(dam_r);
   }
-  RunDamageBranches(branches, DamageBranchStep::kPDamageRate,
-                    kPSetItemRateAddress, kPElementalChargeRateAddress,
-                    context);
+  branches.RunSlice(locals.slices.damage_rate_1, context);
   const int32_t elemental_charge =
       Temporary(user, CharacterTemporaryStat::kElementalCharge);
   if (elemental_charge > 0) {
@@ -875,16 +882,12 @@ constexpr uint32_t kPFatalityCapAddress = 0xD3410E;
     add(user.multilateral_damage_r);
   }
   add(Temporary(user, CharacterTemporaryStat::kIndieDamR));
-  RunDamageBranches(branches, DamageBranchStep::kPDamageRate,
-                    kPElementalChargeRateAddress, kPFinalAttackRateAddress,
-                    context);
+  branches.RunSlice(locals.slices.damage_rate_2, context);
   if (locals.entry != nullptr &&
       locals.entry->skill_type() == kFinalAttackSkillType) {
     add(user.psd.final_attack_dam_r);
   }
-  RunDamageBranches(branches, DamageBranchStep::kPDamageRate,
-                    kPFinalAttackRateAddress, kPOwnedStatusRateAddress,
-                    context);
+  branches.RunSlice(locals.slices.damage_rate_3, context);
   const int32_t add_skill2 = context.MobStatusValue(MobStatFlag::kAddDamSkill2);
   if (add_skill2 > 0) {
     add(add_skill2);
@@ -900,16 +903,13 @@ constexpr uint32_t kPFatalityCapAddress = 0xD3410E;
   if (context.out.critical[static_cast<size_t>(context.line)]) {
     add(GetOwnedStatusRate(context, MobStatFlag::kIncizing));
   }
-  RunDamageBranches(branches, DamageBranchStep::kPDamageRate,
-                    kPOwnedStatusRateAddress, kPAffinitySlugRateAddress,
-                    context);
+  branches.RunSlice(locals.slices.damage_rate_4, context);
   const int32_t affinity_slug =
       Temporary(user, CharacterTemporaryStat::kAffinitySlug);
   if (affinity_slug > 0) {
     add(affinity_slug);
   }
-  RunDamageBranches(branches, DamageBranchStep::kPDamageRate,
-                    kPAffinitySlugRateAddress, kPEmcRateAddress, context);
+  branches.RunSlice(locals.slices.damage_rate_5, context);
   const int32_t emc_dam_r = user.psd.emc_dam_r;
   if (emc_dam_r > 0 && locals.entry != nullptr &&
       !context.UsedSkillIs(SkillId::kZeroJrShadowRain)) {
@@ -919,15 +919,14 @@ constexpr uint32_t kPFatalityCapAddress = 0xD3410E;
       add(util::MulWrapped(missing, emc_dam_r));
     }
   }
-  RunDamageBranches(branches, DamageBranchStep::kPDamageRate, kPEmcRateAddress,
-                    kPDamageForPvMEnd, context);
-  RunDamageBranches(branches, DamageBranchStep::kPDamageRateBonus, context);
+  branches.RunSlice(locals.slices.damage_rate_6, context);
+  branches.Run(DamageBranchStep::kPDamageRateBonus, context);
   return context.damage_rate;
 }
 
 // PDamageForPvM 0xD33D17: the rate and the reduce on the line. True when done
-[[nodiscard]] bool ApplyPhysicalDamageRate(DamageBranchContext& context,
-                                           const DamageBranchSet& branches) {
+[[nodiscard]] bool ApplyPhysicalDamageRate(
+    DamageBranchContext& context, const ActiveDamageBranches& branches) {
   context.damage = context.damage + static_cast<double>(context.damage_rate) *
                                         context.damage / util::kPercentDouble;
   if (context.mob.damage_reduce) {
@@ -935,7 +934,7 @@ constexpr uint32_t kPFatalityCapAddress = 0xD3410E;
         context.damage - static_cast<double>(context.mob.damage_reduce_r) *
                              context.damage / util::kPercentDouble;
   }
-  RunDamageBranches(branches, DamageBranchStep::kPAfterDamageRate, context);
+  branches.Run(DamageBranchStep::kPAfterDamageRate, context);
   if (context.line_done) {
     return true;
   }
@@ -946,19 +945,17 @@ constexpr uint32_t kPFatalityCapAddress = 0xD3410E;
 // PDamageForPvM 0xD340B9, the damage cap of the line (v607)
 void SetPhysicalDamageCap(DamageBranchContext& context,
                           const PDamageLocals& locals,
-                          const DamageBranchSet& branches) {
+                          const ActiveDamageBranches& branches) {
   context.cap = static_cast<double>(
       DamageBranchContext::DamageOver(locals.entry, locals.data));
-  RunDamageBranches(branches, DamageBranchStep::kPCap, kPDamageForPvMBegin,
-                    kPFatalityCapAddress, context);
+  branches.RunSlice(locals.slices.cap_before_fatality, context);
   const CalcDamageMobStatus* fatality =
       context.MobStatus(MobStatFlag::kFatality);
   if (fatality != nullptr && fatality->value > 0 && fatality->damage_over > 0 &&
       static_cast<double>(fatality->damage_over) >= context.cap) {
     context.cap = static_cast<double>(fatality->damage_over);
   }
-  RunDamageBranches(branches, DamageBranchStep::kPCap, kPFatalityCapAddress,
-                    kPDamageForPvMEnd, context);
+  branches.RunSlice(locals.slices.cap_after_fatality, context);
   context.cap = context.cap + static_cast<double>(context.cap_base);
 }
 
@@ -978,16 +975,16 @@ void ApplyPhysicalMobZone(DamageBranchContext& context,
 }
 
 // PDamageForPvM 0xD34293: whether the shadow copies this line
-[[nodiscard]] bool IsShadowPartnerLine(const DamageBranchContext& context) {
+[[nodiscard]] bool IsShadowPartnerLine(const DamageBranchContext& context,
+                                       const PDamageLocals& locals) {
   return Temporary(context.user, CharacterTemporaryStat::kShadowPartner) != 0 &&
-         context.attack.shadow_partner &&
-         !IsMirrorExceptedSkill(context.skill.skill_id) &&
+         context.attack.shadow_partner && !locals.is_mirror_excepted &&
          context.line >= context.attack.attack_count;
 }
 
 // PDamageForPvM 0xD342EA: the shadow copies a line. False when it ends the line
 [[nodiscard]] bool CopyShadowPartnerLine(DamageBranchContext& context,
-                                         const DamageBranchSet& branches) {
+                                         const ActiveDamageBranches& branches) {
   const int32_t source =
       util::SubWrapped(context.line, context.attack.attack_count);
   // A source outside the lines reads as a line that dealt nothing
@@ -1004,7 +1001,7 @@ void ApplyPhysicalMobZone(DamageBranchContext& context,
       DamageBranchContext::LevelData(context.shadow_partner_entry,
                                      context.shadow_partner_level)
           .x();
-  RunDamageBranches(branches, DamageBranchStep::kPShadowPartner, context);
+  branches.Run(DamageBranchStep::kPShadowPartner, context);
   if (context.line_done) {
     return false;
   }
@@ -1019,20 +1016,20 @@ void ApplyPhysicalMobZone(DamageBranchContext& context,
 // PDamageForPvM 0xD3410E to 0xD345E9: the cap, the field rates and the line
 void FinishPhysicalLine(DamageBranchContext& context,
                         const PDamageLocals& locals,
-                        const DamageBranchSet& branches) {
+                        const ActiveDamageBranches& branches) {
   const CalcDamageUser& user = context.user;
   const CalcDamageMob& mob = context.mob;
   SetPhysicalDamageCap(context, locals, branches);
   ApplyPhysicalMobZone(context, locals);
   context.apply_level_rate = true;
-  if (IsShadowPartnerLine(context)) {
+  if (IsShadowPartnerLine(context, locals)) {
     if (!CopyShadowPartnerLine(context, branches)) {
       return;
     }
   } else {
     context.damage = SetPierrotMobDamage(user, mob.template_id, context.damage);
   }
-  RunDamageBranches(branches, DamageBranchStep::kPAfterPierrot, context);
+  branches.Run(DamageBranchStep::kPAfterPierrot, context);
   if (context.line_done) {
     return;
   }
@@ -1040,7 +1037,7 @@ void FinishPhysicalLine(DamageBranchContext& context,
     context.damage = static_cast<double>(locals.soul_rate) * context.damage /
                      util::kPercentDouble;
   }
-  RunDamageBranches(branches, DamageBranchStep::kPAfterSoul, context);
+  branches.Run(DamageBranchStep::kPAfterSoul, context);
   if (context.line_done) {
     return;
   }
@@ -1062,12 +1059,12 @@ void FinishPhysicalLine(DamageBranchContext& context,
     value = util::MulWrapped(unknown55, value) / -util::kPercent32;
   }
   context.out.damage[static_cast<size_t>(context.line)] = value;
-  RunDamageBranches(branches, DamageBranchStep::kPLineEnd, context);
+  branches.Run(DamageBranchStep::kPLineEnd, context);
 }
 
 // PDamageForPvM 0xD30BA0 .. LABEL_355, one line of the loop over the lines
 void RunPhysicalLine(DamageBranchContext& context, PDamageLocals& locals,
-                     const DamageBranchSet& branches) {
+                     const ActiveDamageBranches& branches) {
   if (RunPhysicalLinePrefix(context, locals, branches) ||
       CalcPhysicalBaseDamage(context, locals, branches) ||
       ApplyPhysicalSkillAndCritical(context, locals, branches)) {
@@ -1082,7 +1079,7 @@ void RunPhysicalLine(DamageBranchContext& context, PDamageLocals& locals,
 
 // PDamageForPvM 0xD31008: the job fixed damage, then bNextAttackCritical
 void FinishPhysicalAttack(DamageBranchContext& context,
-                          const DamageBranchSet& branches) {
+                          const ActiveDamageBranches& branches) {
   const CalcDamageMob& mob = context.mob;
   CalcDamageLines& out = context.out;
   if (mob.job_fixed_damage) {
@@ -1091,7 +1088,63 @@ void FinishPhysicalAttack(DamageBranchContext& context,
     }
   }
   out.next_attack_critical = false;
-  RunDamageBranches(branches, DamageBranchStep::kPFinish, context);
+  branches.Run(DamageBranchStep::kPFinish, context);
+}
+
+PDamageLineSlices MakePhysicalLineSlices(const ActiveDamageBranches& branches) {
+  return {
+      .after_hit_before_entry =
+          branches.Slice(DamageBranchStep::kPAfterHit, kPDamageForPvMBegin,
+                         kPAfterHitEntryAddress),
+      .after_hit_with_entry =
+          branches.Slice(DamageBranchStep::kPAfterHit, kPAfterHitEntryAddress,
+                         kPDamageForPvMEnd),
+      .element_before_reset =
+          branches.Slice(DamageBranchStep::kPElement, kPDamageForPvMBegin,
+                         kPElementResetAddress),
+      .element_after_reset =
+          branches.Slice(DamageBranchStep::kPElement, kPElementResetAddress,
+                         kPDamageForPvMEnd),
+      .skill_damage_no_entry =
+          branches.Slice(DamageBranchStep::kPSkillDamage, kPNoSkillEntryResume,
+                         kPDamageForPvMEnd),
+      .skill_damage_bonus_before_boss =
+          branches.Slice(DamageBranchStep::kPSkillDamageBonus,
+                         kPDamageForPvMBegin, kPBossSkillDamage),
+      .skill_damage_bonus_after_boss =
+          branches.Slice(DamageBranchStep::kPSkillDamageBonus,
+                         kPBossSkillDamage, kPDamageForPvMEnd),
+      .before_critical_pre_enrage =
+          branches.Slice(DamageBranchStep::kPBeforeCritical,
+                         kPDamageForPvMBegin, kPEnrageDamage),
+      .before_critical_post_enrage =
+          branches.Slice(DamageBranchStep::kPBeforeCritical, kPEnrageDamage,
+                         kPDamageForPvMEnd),
+      .damage_rate_0 =
+          branches.Slice(DamageBranchStep::kPDamageRate, kPDamageForPvMBegin,
+                         kPSetItemRateAddress),
+      .damage_rate_1 =
+          branches.Slice(DamageBranchStep::kPDamageRate, kPSetItemRateAddress,
+                         kPElementalChargeRateAddress),
+      .damage_rate_2 = branches.Slice(DamageBranchStep::kPDamageRate,
+                                      kPElementalChargeRateAddress,
+                                      kPFinalAttackRateAddress),
+      .damage_rate_3 =
+          branches.Slice(DamageBranchStep::kPDamageRate,
+                         kPFinalAttackRateAddress, kPOwnedStatusRateAddress),
+      .damage_rate_4 =
+          branches.Slice(DamageBranchStep::kPDamageRate,
+                         kPOwnedStatusRateAddress, kPAffinitySlugRateAddress),
+      .damage_rate_5 =
+          branches.Slice(DamageBranchStep::kPDamageRate,
+                         kPAffinitySlugRateAddress, kPEmcRateAddress),
+      .damage_rate_6 = branches.Slice(DamageBranchStep::kPDamageRate,
+                                      kPEmcRateAddress, kPDamageForPvMEnd),
+      .cap_before_fatality = branches.Slice(
+          DamageBranchStep::kPCap, kPDamageForPvMBegin, kPFatalityCapAddress),
+      .cap_after_fatality = branches.Slice(
+          DamageBranchStep::kPCap, kPFatalityCapAddress, kPDamageForPvMEnd),
+  };
 }
 
 }  // namespace
@@ -1101,17 +1154,42 @@ void PDamageForPvM(const CalcDamageRandoms& randoms, const CalcDamageUser& user,
                    const CalcDamageAttack& attack, const MDamageInput& extra,
                    CalcDamageLines& out) {
   out = CalcDamageLines{};
-  const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(skill.skill_id);
+  const bool has_cache = attack.branch_state != nullptr &&
+                         attack.branch_state->cached_skill_id == skill.skill_id;
+  const wz::SkillEntry* entry =
+      has_cache ? attack.branch_state->cached_skill_entry
+                : wz::SkillInfo::Get().GetSkill(skill.skill_id);
   DamageBranchContext context(randoms, user, skill, mob, attack, out);
   context.state = attack.branch_state;
   context.lines = attack.lines;
   context.attack_distance = attack.attack_distance;
   context.next_attack_critical = attack.next_attack_critical;
+  int32_t element_boost = 0;
+  if (entry != nullptr) {
+    const auto element = static_cast<size_t>(entry->element());
+    element_boost = element < extra.additional.elem_boost.size()
+                        ? extra.additional.elem_boost[element]
+                        : 0;
+  }
+  const DamageBranchSet& branch_set =
+      has_cache && attack.branch_state->cached_branches != nullptr
+          ? *attack.branch_state->cached_branches
+          : FindDamageBranchSet(skill.skill_id);
+  const ActiveDamageBranches branches(branch_set, user.job,
+                                      user.temporary_stats);
   PDamageLocals locals{
       .extra = extra,
       .entry = entry,
-      .data = DamageBranchContext::LevelData(entry, skill.level)};
-  const DamageBranchSet& branches = FindDamageBranchSet(skill.skill_id);
+      .data = DamageBranchContext::LevelData(entry, skill.level),
+      .is_except_bow_penalty = IsExceptBowPenaltySkill(skill.skill_id),
+      .is_inflation_skill = IsInflationSkill(skill.skill_id),
+      .is_penalty_action =
+          std::ranges::contains(kPenaltyActions, attack.action),
+      .is_ignore_resist_job = IsIgnoreResistJob(user.job),
+      .is_mirror_excepted = IsMirrorExceptedSkill(skill.skill_id),
+      .is_skill_cast_item_skill = IsSkillCastItemSkill(skill.skill_id),
+      .element_add = static_cast<double>(element_boost) / util::kPercentDouble,
+      .slices = MakePhysicalLineSlices(branches)};
   SetUpPhysicalAttack(context, locals, branches);
   for (int32_t line = 0; line < context.lines; ++line) {
     const auto index = static_cast<size_t>(line);

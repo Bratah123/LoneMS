@@ -625,6 +625,24 @@ TemporaryStatEntry MakeGuidedBullet(const int32_t reason, const uint32_t mob_id,
   return entry;
 }
 
+void TemporaryStats::IndexEntry(const CharacterTemporaryStat stat,
+                                const size_t index) {
+  active_flag_.Set(stat);
+  const size_t bit = static_cast<size_t>(std::to_underlying(stat));
+  if (index_[bit] == kAbsentIndex) {
+    index_[bit] =
+        index < kOverflowIndex ? static_cast<uint8_t>(index) : kOverflowIndex;
+  }
+}
+
+void TemporaryStats::RebuildIndex() {
+  active_flag_ = CharacterTemporaryStatFlag{};
+  index_.fill(kAbsentIndex);
+  for (size_t index = 0; index < entries_.size(); ++index) {
+    IndexEntry(entries_[index].stat, index);
+  }
+}
+
 CharacterTemporaryStatFlag TemporaryStats::Set(
     const std::span<const TemporaryStatEntry> entries,
     const DurationRate rate) {
@@ -638,11 +656,22 @@ CharacterTemporaryStatFlag TemporaryStats::Set(
     }
     const bool indie = IsIndieTempStat(entry.stat);
     const bool by_reason = IsKeyedByReason(entry.stat);
-    const auto found =
-        std::ranges::find_if(entries_, [&](const TemporaryStatEntry& held) {
-          return held.stat == entry.stat &&
-                 (!by_reason || held.reason == entry.reason);
-        });
+    auto found = entries_.end();
+    if (active_flag_.Test(entry.stat)) {
+      const uint8_t idx =
+          index_[static_cast<size_t>(std::to_underlying(entry.stat))];
+      if (!by_reason && idx < kOverflowIndex) {
+        found = entries_.begin() + idx;
+      } else {
+        const auto start =
+            idx < kOverflowIndex ? entries_.begin() + idx : entries_.begin();
+        found = std::find_if(
+            start, entries_.end(), [&](const TemporaryStatEntry& held) {
+              return held.stat == entry.stat &&
+                     (!by_reason || held.reason == entry.reason);
+            });
+      }
+    }
     TemporaryStatEntry* held = nullptr;
     if (found != entries_.end()) {
       RecordChange(*found, true);
@@ -657,6 +686,7 @@ CharacterTemporaryStatFlag TemporaryStats::Set(
     } else {
       RecordChange(entry, false);
       held = &entries_.emplace_back(entry);
+      IndexEntry(entry.stat, entries_.size() - 1);
     }
     if (indie) {
       held->indie_key = ++last_indie_key_;
@@ -696,6 +726,9 @@ CharacterTemporaryStatFlag TemporaryStats::Erase(
     ended_count_ = std::min(ended_count_ + 1, ended_.size());
     return true;
   });
+  if (!flag.IsEmpty()) {
+    RebuildIndex();
+  }
   if (flag.Test(Cts::kMobZoneState)) {
     mob_zone_state_.Clear();
   }
@@ -741,7 +774,8 @@ TemporaryStatChanges TemporaryStats::TakeChanges() {
 
 void TemporaryStats::Revert(const TemporaryStatChanges& changes) {
   expiry_deadlines_dirty_ = true;
-  for (const TemporaryStatBefore& before : changes.list()) {
+  const std::span<const TemporaryStatBefore> list = changes.list();
+  for (const TemporaryStatBefore& before : list) {
     const bool by_reason = IsKeyedByReason(before.entry.stat);
     const auto found =
         std::ranges::find_if(entries_, [&](const TemporaryStatEntry& held) {
@@ -757,6 +791,9 @@ void TemporaryStats::Revert(const TemporaryStatChanges& changes) {
     } else {
       entries_.push_back(before.entry);
     }
+  }
+  if (!list.empty()) {
+    RebuildIndex();
   }
 }
 
@@ -880,46 +917,95 @@ bool TemporaryStats::HasEndedSince(
   return false;
 }
 
-TemporaryStats TemporaryStats::WithEndedSince(
-    const TemporaryStatClock::time_point since) const {
-  TemporaryStats copy = *this;
+void TemporaryStats::CopyWithEndedSince(
+    TemporaryStats& out, const TemporaryStatClock::time_point since) const {
+  out.entries_.assign(entries_.begin(), entries_.end());
+  out.active_flag_ = active_flag_;
+  out.index_ = index_;
+  out.next_expire_ = next_expire_;
+  out.next_checked_expire_ = next_checked_expire_;
+  out.expiry_deadlines_dirty_ = expiry_deadlines_dirty_;
+  out.last_indie_key_ = last_indie_key_;
+  out.larkness_ = larkness_;
+  out.mob_zone_state_ = mob_zone_state_;
+  out.dice_info_ = dice_info_;
+  out.stop_force_atom_ = stop_force_atom_;
+  out.defense_att_ = defense_att_;
+  out.ended_ = ended_;
+  out.ended_next_ = ended_next_;
+  out.ended_count_ = ended_count_;
+  out.changes_ = changes_;
   for (size_t i = 0; i < ended_count_; ++i) {
     const EndedTemporaryStat& ended = ended_[i];
     if (ended.ended < since) {
       continue;
     }
     const bool by_reason = IsIndieTempStat(ended.entry.stat);
-    const bool held = std::ranges::any_of(
-        copy.entries_, [&](const TemporaryStatEntry& entry) {
-          return entry.stat == ended.entry.stat &&
-                 (!by_reason || entry.reason == ended.entry.reason);
-        });
+    bool held = false;
+    if (out.active_flag_.Test(ended.entry.stat)) {
+      if (!by_reason) {
+        held = true;
+      } else {
+        const uint8_t idx = out.index_[static_cast<size_t>(
+            std::to_underlying(ended.entry.stat))];
+        const auto start = idx < kOverflowIndex ? out.entries_.begin() + idx
+                                                : out.entries_.begin();
+        held = std::any_of(start, out.entries_.end(),
+                           [&](const TemporaryStatEntry& entry) {
+                             return entry.stat == ended.entry.stat &&
+                                    entry.reason == ended.entry.reason;
+                           });
+      }
+    }
     if (!held) {
-      copy.entries_.push_back(ended.entry);
-      copy.IncludeExpiry(ended.entry);
+      out.entries_.push_back(ended.entry);
+      out.IndexEntry(ended.entry.stat, out.entries_.size() - 1);
+      out.IncludeExpiry(ended.entry);
     }
   }
+}
+
+TemporaryStats TemporaryStats::WithEndedSince(
+    const TemporaryStatClock::time_point since) const {
+  TemporaryStats copy;
+  CopyWithEndedSince(copy, since);
   return copy;
 }
 
 const TemporaryStatEntry* TemporaryStats::Get(
     const CharacterTemporaryStat stat) const {
+  if (!active_flag_.Test(stat)) {
+    return nullptr;
+  }
+  const uint8_t idx = index_[static_cast<size_t>(std::to_underlying(stat))];
+  if (idx < kOverflowIndex) {
+    return &entries_[idx];
+  }
   return util::FindPtr(entries_, stat, &TemporaryStatEntry::stat);
 }
 
 bool TemporaryStats::IsSet(const CharacterTemporaryStat stat) const {
-  return Get(stat) != nullptr;
+  return active_flag_.Test(stat);
 }
 
 int32_t TemporaryStats::GetValue(const CharacterTemporaryStat stat) const {
+  if (!active_flag_.Test(stat)) {
+    return 0;
+  }
+  const uint8_t idx = index_[static_cast<size_t>(std::to_underlying(stat))];
   if (!IsIndieTempStat(stat)) {
-    const TemporaryStatEntry* entry = Get(stat);
+    if (idx < kOverflowIndex) {
+      return entries_[idx].value;
+    }
+    const TemporaryStatEntry* entry =
+        util::FindPtr(entries_, stat, &TemporaryStatEntry::stat);
     return entry != nullptr ? entry->value : 0;
   }
   int32_t sum = 0;
-  for (const TemporaryStatEntry& entry : entries_) {
-    if (entry.stat == stat) {
-      sum += entry.value;
+  const size_t start = idx < kOverflowIndex ? idx : 0;
+  for (size_t i = start; i < entries_.size(); ++i) {
+    if (entries_[i].stat == stat) {
+      sum += entries_[i].value;
     }
   }
   return sum;
@@ -944,17 +1030,21 @@ int32_t TemporaryStats::viper_energy_charge() const {
              : 0;
 }
 
-CharacterTemporaryStatFlag TemporaryStats::flag() const {
-  CharacterTemporaryStatFlag flag;
-  for (const TemporaryStatEntry& entry : entries_) {
-    flag.Set(entry.stat);
-  }
-  return flag;
-}
+CharacterTemporaryStatFlag TemporaryStats::flag() const { return active_flag_; }
 
 size_t TemporaryStats::CountEntries(const CharacterTemporaryStat stat) const {
-  return static_cast<size_t>(
-      std::ranges::count(entries_, stat, &TemporaryStatEntry::stat));
+  if (!active_flag_.Test(stat)) {
+    return 0;
+  }
+  if (!IsIndieTempStat(stat)) {
+    return 1;
+  }
+  const uint8_t idx = index_[static_cast<size_t>(std::to_underlying(stat))];
+  const auto start =
+      idx < kOverflowIndex ? entries_.begin() + idx : entries_.begin();
+  return static_cast<size_t>(std::count_if(
+      start, entries_.end(),
+      [stat](const TemporaryStatEntry& e) { return e.stat == stat; }));
 }
 
 void TemporaryStats::EncodeForLocal(

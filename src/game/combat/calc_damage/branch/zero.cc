@@ -12,7 +12,8 @@ using mob::MobStatFlag;
 using skill::SkillId;
 using stat::CharacterTemporaryStat;
 
-LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPCriticalPassive, 0xD2FAD2) {
+LONEMS_DAMAGE_BRANCH_CTS(DamageBranchStep::kPCriticalPassive, 0xD2FAD2,
+                         CharacterTemporaryStat::kTimeFastABuff) {
   const int32_t level =
       context.TemporaryValue(CharacterTemporaryStat::kTimeFastABuff);
   if (level > 0) {
@@ -53,7 +54,8 @@ LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPSkillDamage, 0xD32336,
   }
 }
 
-LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPDamageRateBonus, 0xD33BF4) {
+LONEMS_DAMAGE_BRANCH_CTS(DamageBranchStep::kPDamageRateBonus, 0xD33BF4,
+                         CharacterTemporaryStat::kTimeFastBBuff) {
   const int32_t level =
       context.TemporaryValue(CharacterTemporaryStat::kTimeFastBBuff);
   if (level > 0) {
@@ -63,7 +65,8 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPDamageRateBonus, 0xD33BF4) {
   }
 }
 
-LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPDamageRateBonus, 0xD33C57) {
+LONEMS_DAMAGE_BRANCH_CTS(DamageBranchStep::kPDamageRateBonus, 0xD33C57,
+                         CharacterTemporaryStat::kQuickDraw) {
   const int32_t value =
       context.TemporaryValue(CharacterTemporaryStat::kQuickDraw);
   if (value > 1) {

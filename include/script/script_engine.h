@@ -3,6 +3,7 @@
 
 #include <lua.h>
 
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -49,16 +50,52 @@ inline constexpr std::string_view kEventItemDropHook = "onItemDrop";
 inline constexpr std::string_view kEventPickUpHook = "onPickUp";
 inline constexpr std::string_view kEventEscortHook = "onEscort";
 
+enum class EventHook : uint8_t {
+  kStart,
+  kEnter,
+  kLeave,
+  kMobDie,
+  kEscort,
+  kItemDrop,
+  kPickUp,
+  kTimer,
+  kEnd,
+  kStageEnter,
+  kStageClear,
+  kReactorHit,
+  kReactorDestroy,
+  kSignal,
+  kFail,
+  kExitCheck,
+  kEncounterEnd,
+  kDefenseEnd,
+  kLivesGone,
+  kCount,
+};
+
+inline constexpr size_t kEventHookCount = std::to_underlying(EventHook::kCount);
+
+constexpr std::array<int, kEventHookCount> EmptyEventHookRefs() noexcept {
+  std::array<int, kEventHookCount> refs{};
+  refs.fill(LUA_NOREF);
+  return refs;
+}
+
 struct EventScript {
   std::string path;
   int hooks_ref = LUA_NOREF;
   int state_ref = LUA_NOREF;
+  std::array<int, kEventHookCount> hook_refs = EmptyEventHookRefs();
   bool has_lives_gone_hook = false;
   // Hooks a field calls often, skipped without a thread when absent
   bool has_item_drop_hook = false;
   bool has_pick_up_hook = false;
   bool has_escort_hook = false;
   game::field::FieldInstanceConfig config;
+
+  [[nodiscard]] bool HasHook(EventHook hook) const noexcept {
+    return hook_refs[std::to_underlying(hook)] != LUA_NOREF;
+  }
 };
 
 // An argument an event hook gets after the instance
@@ -115,6 +152,10 @@ class ScriptEngine {
                  game::field::FieldInstance& instance, user::User* user,
                  std::span<const EventValue> args,
                  std::string* result = nullptr);
+  bool CallEvent(const EventScript& script, EventHook hook,
+                 game::field::FieldInstance& instance, user::User* user,
+                 std::span<const EventValue> args,
+                 std::string* result = nullptr);
   void ReleaseEvent(EventScript& script);
 
   // The event's checked partyQuest in this snapshot, else null
@@ -144,6 +185,18 @@ class ScriptEngine {
     uint32_t version = 0;
     int ref = LUA_NOREF;
   };
+  struct PooledThread {
+    lua_State* thread = nullptr;
+    int ref = LUA_NOREF;
+  };
+
+  bool RunEventHook(const EventScript& script, int hook_ref,
+                    std::string_view hook_name,
+                    game::field::FieldInstance& instance, user::User* user,
+                    std::span<const EventValue> args, std::string* result);
+  PooledThread AcquireEventThread();
+  void ReleaseEventThread(PooledThread pooled);
+  void ClearEventThreadPool();
 
   Conversation& Acquire();
   [[nodiscard]] Conversation& OwnConversation(lua_State* thread);
@@ -184,6 +237,7 @@ class ScriptEngine {
   std::vector<std::shared_ptr<const game::field::PartyQuestDefinition>>
       party_quests_;
   std::vector<std::string> broken_party_quests_;
+  std::vector<PooledThread> event_thread_pool_;
   bool loading_party_quests_ = false;
 };
 

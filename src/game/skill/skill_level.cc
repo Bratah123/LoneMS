@@ -592,14 +592,6 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
                                       [static_cast<size_t>(race)];
 }
 
-// CheckSkillRoot plus the stolen and making skill cases of 0xCD99E0
-[[nodiscard]] bool IsSkillOfJobRoot(const int32_t job, const int32_t skill_id) {
-  if (job::IsPhantomJob(job) && combat::IsStealableSkill(skill_id)) {
-    return true;
-  }
-  return job::IsMakingSkill(skill_id) || CheckSkillRoot(job, skill_id);
-}
-
 // CChangeSkillIDMan::GetPoseFromSkillID 0xC6D3E0
 [[nodiscard]] int32_t GetPoseFromSkillId(const int32_t skill_id) {
   if (!IsAnyJob(GetSkillRoot(skill_id), kPoseJobs)) {
@@ -619,30 +611,6 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
     return skill_id - kPoseSkillIdStep;
   }
   return skill_id;
-}
-
-// CItemInfo::GetConsumeItemSkill 0x930240: CItemInfo +0x2A4, Item.wz skillCast
-[[nodiscard]] bool IsSkillCastSkill(const int32_t skill_id) {
-  static const std::vector<int32_t> skills = [] {
-    std::vector<int32_t> out;
-    for (const wz::ItemTemplate& item : wz::ItemInfo::Get().items()) {
-      if (item.skill_cast() > 0) {
-        out.push_back(item.skill_cast());
-      }
-    }
-    std::ranges::sort(out);
-    const auto [first, last] = std::ranges::unique(out);
-    out.erase(first, last);
-    out.shrink_to_fit();
-    return out;
-  }();
-  return std::ranges::binary_search(skills, skill_id);
-}
-
-[[nodiscard]] bool IsShootingSkill(const int32_t skill_id) {
-  return std::ranges::any_of(kShootingSkills, [skill_id](const SkillRange r) {
-    return InRange(skill_id, r);
-  });
 }
 
 [[nodiscard]] int32_t GetRingItemId(const int32_t skill_id) {
@@ -823,10 +791,167 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
   return Level(1, SkillLevelSource::kAlways);
 }
 
+constexpr uint16_t kSpecialLinkedIcon = 1U << 0;
+constexpr uint16_t kSpecialEventSkill = 1U << 1;
+constexpr uint16_t kSpecialCharState = 1U << 2;
+constexpr uint16_t kSpecialAlwaysOneCommon = 1U << 3;
+constexpr uint16_t kSpecialSylphRing = 1U << 4;
+constexpr uint16_t kSpecialActionBar = 1U << 5;
+constexpr uint16_t kSpecialShooting = 1U << 6;
+constexpr uint16_t kSpecialSkillCast = 1U << 7;
+constexpr uint16_t kSpecialExceed = 1U << 8;
+constexpr uint16_t kSpecialRedirect = 1U << 9;
+
+constexpr uint8_t kNoviceAlwaysOne = 1U << 0;
+constexpr uint8_t kNoviceRing = 1U << 1;
+
+struct SpecialSkillIndex {
+  struct RawSlot {
+    int32_t skill_id = 0;
+    uint16_t flags = 0;
+  };
+  struct NoviceSlot {
+    int32_t skill_id = 0;
+    uint8_t flags = 0;
+  };
+
+  std::vector<RawSlot> raw_slots;
+  size_t raw_mask = 0;
+  std::array<NoviceSlot, 128> novice_slots{};
+  static constexpr size_t kNoviceMask = 127;
+
+  static size_t Hash(const int32_t id) {
+    const uint32_t mixed = static_cast<uint32_t>(id) * 2654435761U;
+    return static_cast<size_t>(mixed);
+  }
+
+  void InsertRaw(const int32_t id, const uint16_t flag) {
+    size_t idx = Hash(id) & raw_mask;
+    while (raw_slots[idx].skill_id != 0 && raw_slots[idx].skill_id != id) {
+      idx = (idx + 1) & raw_mask;
+    }
+    raw_slots[idx].skill_id = id;
+    raw_slots[idx].flags |= flag;
+  }
+
+  void InsertNovice(const int32_t id, const uint8_t flag) {
+    size_t idx = Hash(id) & kNoviceMask;
+    while (novice_slots[idx].skill_id != 0 &&
+           novice_slots[idx].skill_id != id) {
+      idx = (idx + 1) & kNoviceMask;
+    }
+    novice_slots[idx].skill_id = id;
+    novice_slots[idx].flags |= flag;
+  }
+
+  [[nodiscard]] uint16_t FindRaw(const int32_t id) const {
+    if (id == 0) {
+      return 0;
+    }
+    size_t idx = Hash(id) & raw_mask;
+    while (raw_slots[idx].skill_id != 0) {
+      if (raw_slots[idx].skill_id == id) {
+        return raw_slots[idx].flags;
+      }
+      idx = (idx + 1) & raw_mask;
+    }
+    return 0;
+  }
+
+  [[nodiscard]] uint8_t FindNovice(const int32_t id) const {
+    if (id == 0) {
+      return 0;
+    }
+    size_t idx = Hash(id) & kNoviceMask;
+    while (novice_slots[idx].skill_id != 0) {
+      if (novice_slots[idx].skill_id == id) {
+        return novice_slots[idx].flags;
+      }
+      idx = (idx + 1) & kNoviceMask;
+    }
+    return 0;
+  }
+};
+
+const SpecialSkillIndex& GetSpecialSkillIndex() {
+  static const SpecialSkillIndex index = [] {
+    std::vector<std::pair<int32_t, uint16_t>> raw_entries;
+    raw_entries.reserve(256);
+    for (const SkillId id : kLinkedSkillIcons) {
+      raw_entries.emplace_back(SkillIdValue(id), kSpecialLinkedIcon);
+    }
+    for (const SkillId id : kEventSkills) {
+      raw_entries.emplace_back(SkillIdValue(id), kSpecialEventSkill);
+    }
+    for (int32_t id = SkillIdValue(kSoulLevelSkills.first);
+         id <= SkillIdValue(kSoulLevelSkills.last); ++id) {
+      raw_entries.emplace_back(id, kSpecialCharState);
+    }
+    for (const LinkedSkillPair& pair : kLinkedSkillPairs) {
+      raw_entries.emplace_back(SkillIdValue(pair.original), kSpecialCharState);
+      raw_entries.emplace_back(SkillIdValue(pair.copy), kSpecialCharState);
+    }
+    raw_entries.emplace_back(SkillIdValue(kAlwaysOneCommonSkill),
+                             kSpecialAlwaysOneCommon);
+    for (int32_t id = SkillIdValue(kSylphRingSkills.first);
+         id <= SkillIdValue(kSylphRingSkills.last); ++id) {
+      raw_entries.emplace_back(id, kSpecialSylphRing);
+    }
+    for (const SkillId id : kActionBarSkills) {
+      raw_entries.emplace_back(SkillIdValue(id), kSpecialActionBar);
+    }
+    for (const SkillRange range : kShootingSkills) {
+      for (int32_t id = SkillIdValue(range.first);
+           id <= SkillIdValue(range.last); ++id) {
+        raw_entries.emplace_back(id, kSpecialShooting);
+      }
+    }
+    for (const wz::ItemTemplate& item : wz::ItemInfo::Get().items()) {
+      if (item.skill_cast() > 0) {
+        raw_entries.emplace_back(item.skill_cast(), kSpecialSkillCast);
+      }
+    }
+    const wz::SkillInfo& skills = wz::SkillInfo::Get();
+    for (const wz::SkillEntry& entry : skills.skills()) {
+      const int32_t parent = skills.GetExceedSkillParent(entry.skill_id());
+      if (parent != 0 && parent != entry.skill_id()) {
+        raw_entries.emplace_back(entry.skill_id(), kSpecialExceed);
+      }
+    }
+    for (const SkillLevelRedirect& row : kSkillLevelRedirects) {
+      raw_entries.emplace_back(SkillIdValue(row.skill), kSpecialRedirect);
+    }
+    size_t table_size = 256;
+    while (table_size < raw_entries.size() * 2 + 64) {
+      table_size <<= 1;
+    }
+    SpecialSkillIndex out;
+    out.raw_slots.resize(table_size);
+    out.raw_mask = table_size - 1;
+    for (const auto& [id, flag] : raw_entries) {
+      if (id != 0) {
+        out.InsertRaw(id, flag);
+      }
+    }
+    for (const SkillId id : kAlwaysOneNoviceSkills) {
+      out.InsertNovice(SkillIdValue(id), kNoviceAlwaysOne);
+    }
+    for (const RingSkill& ring : kRingSkills) {
+      out.InsertNovice(SkillIdValue(ring.skill), kNoviceRing);
+    }
+    for (int32_t id = SkillIdValue(kHeavenRingSkills.first);
+         id <= SkillIdValue(kHeavenRingSkills.last); ++id) {
+      out.InsertNovice(id, kNoviceRing);
+    }
+    return out;
+  }();
+  return index;
+}
+
 // One pass of CSkillInfo::GetSkillLevel 0xCDA730 from the PvP mode check on
 [[nodiscard]] SkillLevelStep GetSkillLevelStep(
     const CharacterData& character, const int32_t skill_id,
-    const wz::SkillEntry** entry_out) {
+    const wz::SkillEntry** entry_out, const wz::SkillEntry* const entry_hint) {
   const character::CharacterStat& stat = character.character_stat();
   const int32_t job = stat.job;
   if (skill_id > 0 && job::IsPhantomJob(job) &&
@@ -837,22 +962,30 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
       !IsAblePassiveSkillPvpModeLevel(stat.pvp_mode_level, skill_id)) {
     return Level(0, SkillLevelSource::kNone);
   }
-  const auto set_entry = [entry_out, skill_id] {
+  const auto resolve_entry = [entry_hint, skill_id] {
+    return entry_hint != nullptr ? entry_hint
+                                 : wz::SkillInfo::Get().GetSkill(skill_id);
+  };
+  const auto set_entry = [entry_out, &resolve_entry] {
     if (entry_out != nullptr) {
-      *entry_out = wz::SkillInfo::Get().GetSkill(skill_id);
+      *entry_out = resolve_entry();
     }
   };
   // 0xCDA7D6: the rune attack LP 702 cast, at level 1
-  if (rune_stone::IsRuneLiberateSkill(skill_id) &&
-      character.liberated_rune_skill_id() == skill_id) {
+  if (character.liberated_rune_skill_id() == skill_id &&
+      rune_stone::IsRuneLiberateSkill(skill_id)) {
     set_entry();
     return Level(1, SkillLevelSource::kCharacterState);
   }
-  if (IsAnySkill(GetNoviceSkillFromRace(skill_id), kAlwaysOneNoviceSkills)) {
+  const SpecialSkillIndex& special = GetSpecialSkillIndex();
+  const uint8_t novice_flags =
+      special.FindNovice(GetNoviceSkillFromRace(skill_id));
+  if ((novice_flags & kNoviceAlwaysOne) != 0) {
     set_entry();
     return Level(1, SkillLevelSource::kAlways);
   }
-  if (IsAnySkill(skill_id, kLinkedSkillIcons)) {
+  const uint16_t raw_flags = special.FindRaw(skill_id);
+  if ((raw_flags & kSpecialLinkedIcon) != 0) {
     set_entry();
     return Level(job::IsBeginnerJob(job) ? 0 : 1, SkillLevelSource::kAlways);
   }
@@ -863,42 +996,49 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
   const int32_t race_effect = GetPvpRaceEffectSkillId(job);
   if ((race_effect != 0 && race_effect == skill_id) ||
       GetPvpJobEffectSkillId(job) == skill_id || IsIceKnightSkill(skill_id) ||
-      IsAnySkill(skill_id, kEventSkills) ||
+      (raw_flags & kSpecialEventSkill) != 0 ||
       (job::IsEvanJob(job) && skill_id == SkillIdValue(kEvanAlwaysOneSkill))) {
     set_entry();
     return Level(1, SkillLevelSource::kAlways);
   }
-  if (const int32_t state =
-          GetSkillLevelByCharacterState(character, skill_id, entry_out);
-      state >= 0) {
-    return Level(state, SkillLevelSource::kCharacterState);
+  if ((raw_flags & kSpecialCharState) != 0) {
+    if (const int32_t state =
+            GetSkillLevelByCharacterState(character, skill_id, entry_out);
+        state >= 0) {
+      return Level(state, SkillLevelSource::kCharacterState);
+    }
   }
-  if (skill_id == SkillIdValue(kAlwaysOneCommonSkill)) {
+  if ((raw_flags & kSpecialAlwaysOneCommon) != 0) {
     set_entry();
     return Level(1, SkillLevelSource::kAlways);
   }
-  if (const int32_t ring = GetRingItemId(skill_id); ring != 0) {
-    set_entry();
-    return Level(inventory::IsEquiped(character, ring) ? 1 : 0,
-                 SkillLevelSource::kEquippedItem);
+  if ((novice_flags & kNoviceRing) != 0 ||
+      (raw_flags & kSpecialSylphRing) != 0) {
+    if (const int32_t ring = GetRingItemId(skill_id); ring != 0) {
+      set_entry();
+      return Level(inventory::IsEquiped(character, ring) ? 1 : 0,
+                   SkillLevelSource::kEquippedItem);
+    }
   }
-  const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(skill_id);
+  const wz::SkillEntry* entry = resolve_entry();
   if (entry_out != nullptr && *entry_out == nullptr) {
     *entry_out = entry;
   }
   if (entry == nullptr) {
     return Level(0, SkillLevelSource::kNone);
   }
-  if (IsAnySkill(skill_id, kActionBarSkills)) {
+  if ((raw_flags & kSpecialActionBar) != 0) {
     return GetActionBarSkillLevel(character, skill_id);
   }
-  if (IsShootingSkill(skill_id) || IsSkillCastSkill(skill_id)) {
+  if ((raw_flags & (kSpecialShooting | kSpecialSkillCast)) != 0) {
     return Level(1, SkillLevelSource::kAlways);
   }
-  if (const int32_t parent =
-          wz::SkillInfo::Get().GetExceedSkillParent(skill_id);
-      parent != 0 && parent != skill_id) {
-    return Redirect(parent);
+  if ((raw_flags & kSpecialExceed) != 0) {
+    if (const int32_t parent =
+            wz::SkillInfo::Get().GetExceedSkillParent(skill_id);
+        parent != 0 && parent != skill_id) {
+      return Redirect(parent);
+    }
   }
   if (entry->fix_level() > 0) {
     if (entry->req_level() > static_cast<int32_t>(stat.level)) {
@@ -920,9 +1060,11 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
       skill_id != SkillIdValue(kJaguarSkillRange.first)) {
     return Redirect(SkillIdValue(kJaguarSkillRange.first));
   }
-  if (const SkillLevelRedirect* redirect = FindRedirect(skill_id);
-      redirect != nullptr) {
-    return Redirect(SkillIdValue(redirect->level_from));
+  if ((raw_flags & kSpecialRedirect) != 0) {
+    if (const SkillLevelRedirect* redirect = FindRedirect(skill_id);
+        redirect != nullptr) {
+      return Redirect(SkillIdValue(redirect->level_from));
+    }
   }
   if (const int32_t pose = ChangePoseSkillId(skill_id, entry->invisible());
       pose != skill_id) {
@@ -1002,6 +1144,13 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
 
 }  // namespace
 
+bool IsSkillOfJobRoot(const int32_t job, const int32_t skill_id) {
+  if (job::IsPhantomJob(job) && combat::IsStealableSkill(skill_id)) {
+    return true;
+  }
+  return job::IsMakingSkill(skill_id) || CheckSkillRoot(job, skill_id);
+}
+
 bool IsRingSkill(const int32_t skill_id) {
   return GetRingItemId(skill_id) != 0;
 }
@@ -1032,13 +1181,14 @@ std::string_view SkillLevelSourceName(const SkillLevelSource source) {
   return "unknown";
 }
 
-SkillLevel GetSkillLevel(const CharacterData& character,
-                         const int32_t skill_id) {
+SkillLevel GetSkillLevel(const CharacterData& character, const int32_t skill_id,
+                         const wz::SkillEntry* const entry) {
   SkillLevel result;
   int32_t current = skill_id;
   for (int32_t pass = 0; pass < kMaxSkillLevelPasses; ++pass) {
     const SkillLevelStep step = GetSkillLevelStep(
-        character, current, pass == 0 ? &result.entry : nullptr);
+        character, current, pass == 0 ? &result.entry : nullptr,
+        pass == 0 ? entry : nullptr);
     if (step.redirect == 0) {
       result.level = step.level;
       result.source = step.source;
@@ -1047,6 +1197,11 @@ SkillLevel GetSkillLevel(const CharacterData& character,
     current = step.redirect;
   }
   return result;
+}
+
+SkillLevel GetSkillLevel(const CharacterData& character,
+                         const int32_t skill_id) {
+  return GetSkillLevel(character, skill_id, nullptr);
 }
 
 bool IsUseableNotStealableSkill(const int32_t skill_id) {

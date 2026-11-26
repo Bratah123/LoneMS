@@ -236,11 +236,14 @@ inline constexpr int32_t kPotentialOptionBandCount = 5;
 // Whether an ItemOption.img optionType may roll on that equip class
 [[nodiscard]] bool IsOptionTypeForPart(int32_t option_type, OptionPart part);
 
+inline constexpr uint32_t kDefaultPotentialOptionWeight = 1;
+
 // One option a potential line can roll, in a span sorted by req_level
 struct PotentialOptionCandidate {
   uint16_t option_id = 0;
   uint16_t weight = 0;
   int32_t req_level = 0;
+  uint32_t cumulative_weight = 0;
 };
 
 struct ItemOptionInfoStats {

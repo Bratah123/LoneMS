@@ -360,16 +360,17 @@ void AllianceService::SyncAllianceMemberships(const Alliance& alliance) {
 }
 
 void AllianceService::PersistAlliance(const Alliance& alliance) {
-  guilds_.database_.Run(guilds_.world_id_, [world_id = guilds_.world_id_,
-                                            row = MakeAllianceRow(alliance)](
-                                               db::Connection& connection) {
-    return db::SaveAllianceState(connection, world_id, row);
-  });
+  guilds_.database_.Run(
+      guilds_.db_shard_key(),
+      [world_id = guilds_.world_id_,
+       row = MakeAllianceRow(alliance)](db::Connection& connection) {
+        return db::SaveAllianceState(connection, world_id, row);
+      });
 }
 
 void AllianceService::PersistAllianceRemoved(const uint32_t alliance_id) {
   guilds_.database_.Run(
-      guilds_.world_id_,
+      guilds_.db_shard_key(),
       [world_id = guilds_.world_id_, alliance_id](db::Connection& connection) {
         return db::DeleteAlliance(connection, world_id, alliance_id);
       });
@@ -379,10 +380,11 @@ void AllianceService::PersistGuildAndMembers(const Guild& guild) {
   const db::GuildAllianceRow row{.guild_id = guild.id,
                                  .alliance_id = guild.alliance_id,
                                  .alliance_seq = guild.alliance_seq};
-  guilds_.database_.Run(guilds_.world_id_, [world_id = guilds_.world_id_,
-                                            row](db::Connection& connection) {
-    return db::SaveGuildAlliance(connection, world_id, row);
-  });
+  guilds_.database_.Run(
+      guilds_.db_shard_key(),
+      [world_id = guilds_.world_id_, row](db::Connection& connection) {
+        return db::SaveGuildAlliance(connection, world_id, row);
+      });
   for (const GuildMemberState& member : guild.members) {
     guilds_.PersistMember(guild, member);
   }
@@ -741,9 +743,12 @@ void AllianceService::ChangeGrade(const uint32_t character_id,
                    packets::AllianceChangeGradeFail(AllianceError::kUnknown));
       return;
     }
-    const auto grade = static_cast<int32_t>(target->alliance_grade);
-    const auto max_grade = static_cast<int32_t>(GetAllianceMaxGrade(*alliance));
-    const int32_t base = static_cast<int32_t>(AllianceGrade::kMember1);
+    const auto grade =
+        static_cast<int32_t>(std::to_underlying(target->alliance_grade));
+    const auto max_grade = static_cast<int32_t>(
+        std::to_underlying(GetAllianceMaxGrade(*alliance)));
+    const int32_t base =
+        static_cast<int32_t>(std::to_underlying(AllianceGrade::kMember1));
     const bool allowed =
         raise ? grade > base : grade >= base && grade < max_grade;
     if (!allowed) {
@@ -893,10 +898,10 @@ void AllianceService::Create(
         member_rows.push_back(db::GuildMemberAllianceRow{
             .character_id = member.character_id,
             .guild_id = guild.id,
-            .alliance_grade =
-                static_cast<int32_t>(member.grade == GuildGrade::kMaster
-                                         ? master_grade
-                                         : AllianceGrade::kMember1)});
+            .alliance_grade = static_cast<int32_t>(
+                std::to_underlying(member.grade == GuildGrade::kMaster
+                                       ? master_grade
+                                       : AllianceGrade::kMember1))});
       }
     };
     add_members(*creator_guild, AllianceGrade::kMaster);

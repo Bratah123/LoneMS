@@ -19,9 +19,12 @@ class User;
 namespace lonems::wz {
 class FieldTemplate;
 class MobTemplate;
+struct StaticFoothold;
 }  // namespace lonems::wz
 
 namespace lonems::game::field {
+
+class FootholdIndex;
 
 using DropClock = std::chrono::steady_clock;
 
@@ -141,6 +144,13 @@ struct DropPoint {
 };
 
 // Where a drop aimed at target_x lands along the floor under its source
+[[nodiscard]] DropPoint GetDropEndPointFromFoothold(
+    const wz::FieldTemplate& field, const wz::StaticFoothold* start_foothold,
+    int32_t source_y, int32_t target_x);
+[[nodiscard]] DropPoint GetDropEndPoint(const wz::FieldTemplate& field,
+                                        const FootholdIndex& footholds,
+                                        int32_t source_x, int32_t source_y,
+                                        int32_t target_x);
 [[nodiscard]] DropPoint GetDropEndPoint(const wz::FieldTemplate& field,
                                         int32_t source_x, int32_t source_y,
                                         int32_t target_x);

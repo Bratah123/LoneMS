@@ -113,20 +113,24 @@ class MovePath {
   [[nodiscard]] size_t size_without_trailer() const {
     return size_without_trailer_;
   }
+  [[nodiscard]] std::span<const uint8_t> raw_without_trailer() const {
+    return raw_without_trailer_;
+  }
   // The last element that carries a position, or the start
   [[nodiscard]] const MovePathElem* LastPositioned() const;
 
  private:
   uint32_t encoded_gather_duration_ = 0;
   size_t size_without_trailer_ = 0;
+  std::span<const uint8_t> raw_without_trailer_;
   int16_t start_x_ = 0;
   int16_t start_y_ = 0;
   int16_t start_vx_ = 0;
   int16_t start_vy_ = 0;
   size_t elem_count_ = 0;
-  std::array<MovePathElem, kMaxMovePathElems> elems_{};
+  std::array<MovePathElem, kMaxMovePathElems> elems_;
   size_t key_pad_state_count_ = 0;
-  std::array<uint8_t, (kMaxKeyPadStates + 1) / 2> key_pad_states_{};
+  std::array<uint8_t, (kMaxKeyPadStates + 1) / 2> key_pad_states_;
   MovePathRect rect_;
 };
 

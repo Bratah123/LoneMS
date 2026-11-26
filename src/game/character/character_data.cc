@@ -855,9 +855,22 @@ CharacterData::EquippedItem CharacterData::Equipped(
 CharacterData::BodyPartItems CharacterData::EquippedBodyParts(
     const int16_t offset) const {
   BodyPartItems items{};
-  for (size_t part = 1; part < items.size(); ++part) {
-    items[part] = Equipped(static_cast<int16_t>(-(offset + part)));
-  }
+  const int32_t min_pos =
+      -(static_cast<int32_t>(offset) + static_cast<int32_t>(items.size()) - 1);
+  const int32_t max_pos = -(static_cast<int32_t>(offset) + 1);
+  inventory(inventory::InventoryType::kEquip)
+      .ForEachItem([&](const inventory::InventoryItem& slot) {
+        if (slot.position < min_pos || slot.position > max_pos) {
+          return;
+        }
+        const auto part =
+            static_cast<size_t>(-static_cast<int32_t>(slot.position) - offset);
+        const auto* equip = std::get_if<item::ItemSlotEquip>(&slot.item);
+        const int32_t item_id = item::Base(slot.item).item_id;
+        items[part] = {
+            .item_id = item_id,
+            .look_item_id = equip != nullptr ? equip->LookItemId() : item_id};
+      });
   return items;
 }
 

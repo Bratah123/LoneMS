@@ -69,14 +69,24 @@ struct InlineIoExecutor {
 [[nodiscard]] db::Result<bool> ExecuteSaveCharacter(
     db::Connection& connection, const CharacterSnapshot& snapshot) {
   const db::CharacterRows rows = ToRows(snapshot);
-  return connection.Transaction([&] -> db::Result<bool> {
+  bool wrote_character = false;
+  auto committed = connection.Transaction([&] -> db::Result<bool> {
+    wrote_character = false;
     auto saved = db::SaveCharacter(connection, rows);
+    if (saved && *saved) {
+      wrote_character = true;
+      return saved;
+    }
     // A retry after a lost commit matches no row, which is not a stale save
     if (saved && !*saved && rows.trunk) {
       return db::IsTrunkSaved(connection, *rows.trunk);
     }
     return saved;
   });
+  if (committed && *committed && wrote_character) {
+    db::ConfirmCharacterRecordMask(rows);
+  }
+  return committed;
 }
 
 struct LogoutSaveState {
@@ -201,12 +211,21 @@ void SaveCharacters(db::Database& database, const uint64_t shard_key,
         for (const CharacterSnapshot& snapshot : snapshots) {
           rows.push_back(ToRows(snapshot));
         }
-        return connection.Transaction([&] -> db::Status {
-          if (auto status = db::SaveCharacters(connection, rows); !status) {
+        std::vector<const db::CharacterRows*> written;
+        written.reserve(rows.size());
+        auto committed = connection.Transaction([&] -> db::Status {
+          if (auto status = db::SaveCharacters(connection, rows, &written);
+              !status) {
             return status;
           }
           return extra ? extra(connection) : db::Status{};
         });
+        if (committed) {
+          for (const db::CharacterRows* row : written) {
+            db::ConfirmCharacterRecordMask(*row);
+          }
+        }
+        return committed;
       },
       [shard_key,
        on_done = std::move(on_done)](const db::Status& saved) mutable {

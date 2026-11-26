@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <span>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "game/skill/skill_id.h"
@@ -84,7 +85,7 @@ enum class SkillEvent : uint8_t {
 };
 
 inline constexpr size_t kSkillEventCount =
-    static_cast<size_t>(SkillEvent::kCount);
+    std::to_underlying(SkillEvent::kCount);
 // The most entries of one reason a kTemporaryStatEnded event carries
 inline constexpr size_t kMaxEndedTemporaryStats = 8;
 // Hook copies up to this size stay on the stack
@@ -510,13 +511,16 @@ class SkillEventSubscriptions {
                const SkillValues& values);
   // Indexes into the frozen hook table, in the order they run
   [[nodiscard]] std::span<const uint16_t> Get(SkillEvent event) const;
+  [[nodiscard]] bool Subscribes(int32_t skill_id) const;
   [[nodiscard]] bool empty() const { return hooks_.empty(); }
   [[nodiscard]] size_t size() const { return hooks_.size(); }
 
  private:
   std::vector<uint16_t> hooks_;
   std::vector<int32_t> skills_;
+  std::vector<int32_t> next_skills_;
   std::array<size_t, kSkillEventCount + 1> begin_{};
+  bool built_ = false;
 };
 
 // A copy of hooks that outlives a Rebuild, on the heap only past the inline
@@ -547,6 +551,7 @@ void RegisterMigratedSkillValues(int32_t skill_id);
 [[nodiscard]] PassiveSkillGate FindPassiveSkillGate(int32_t skill_id);
 // Whether a frozen hook exists for the skill and event
 [[nodiscard]] bool HasSkillEvent(int32_t skill_id, SkillEvent event);
+[[nodiscard]] bool HasSkillEvents(int32_t skill_id);
 // The skill id and event of one frozen hook, for logs and commands
 [[nodiscard]] int32_t SkillEventHookSkill(uint16_t hook);
 [[nodiscard]] SkillEvent SkillEventHookEvent(uint16_t hook);

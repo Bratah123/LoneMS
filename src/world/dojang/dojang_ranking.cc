@@ -19,6 +19,16 @@ namespace {
 constexpr size_t kMaxDojangRequests = 4096;
 constexpr std::chrono::seconds kDojangWriteRetry{5};
 
+struct DojangRankingUpsertRow {
+  uint8_t world_id = 0;
+  int32_t week = 0;
+  uint32_t character_id = 0;
+  uint32_t best_seconds = 0;
+  int64_t cleared_at = 0;
+
+  LONEMS_COLUMNS(world_id, week, character_id, best_seconds, cleared_at)
+};
+
 int32_t DojangCalendarWeek(const int64_t unix_day) {
   namespace chrono = std::chrono;
   constexpr chrono::sys_days kEpoch{chrono::year{1970} / chrono::January / 5};
@@ -63,7 +73,7 @@ void DojangRankingService::Start() {
   day_ = util::NowUnixMillis() / util::kMillisPerDay;
   const int32_t calendar = DojangCalendarWeek(day_);
   database_.Run(
-      world_id_, context_.get_executor(),
+      uint64_t{world_id_} + 1, context_.get_executor(),
       [world = world_id_, calendar](db::Connection& connection) {
         return db::LoadDojangRankings(connection, world, calendar);
       },
@@ -180,14 +190,39 @@ void DojangRankingService::FlushWrites() {
       std::make_shared<const std::vector<db::DojangRankingRow>>(
           std::move(batch));
   database_.Run(
-      world_id_, context_.get_executor(),
+      uint64_t{world_id_} + 1, context_.get_executor(),
       [world = world_id_, previous = week_ - 1, pending, reset,
        offset = week_offset_](db::Connection& connection)
           -> db::Result<std::vector<db::DojangRankingRow>> {
-        for (const auto& row : *pending) {
-          if (auto saved = db::UpsertDojangRanking(connection, world, row);
-              !saved && !saved.error().IsNoReferencedRow()) {
+        bool bulk_done = false;
+        if (pending->size() > 1 &&
+            connection.statement(db::StatementId::kUpsertDojangRanking)
+                .bulk_supported()) {
+          std::vector<DojangRankingUpsertRow> upserts;
+          upserts.reserve(pending->size());
+          for (const auto& row : *pending) {
+            upserts.push_back({.world_id = world,
+                               .week = row.week,
+                               .character_id = row.character_id,
+                               .best_seconds = row.best_seconds,
+                               .cleared_at = row.cleared_at});
+          }
+          auto saved =
+              connection.statement(db::StatementId::kUpsertDojangRanking)
+                  .ExecuteRows(
+                      std::span<const DojangRankingUpsertRow>(upserts));
+          if (saved) {
+            bulk_done = true;
+          } else if (!saved.error().IsNoReferencedRow()) {
             return std::unexpected(std::move(saved.error()));
+          }
+        }
+        if (!bulk_done) {
+          for (const auto& row : *pending) {
+            if (auto saved = db::UpsertDojangRanking(connection, world, row);
+                !saved && !saved.error().IsNoReferencedRow()) {
+              return std::unexpected(std::move(saved.error()));
+            }
           }
         }
         if (reset) {

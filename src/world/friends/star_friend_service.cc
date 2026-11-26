@@ -137,7 +137,7 @@ void FriendService::SendStarSingle(const FriendOnline& online,
 void FriendService::BeginStarLoad(FriendOnline& online) {
   online.star.load_id = next_load_id_++;
   database_.Run(
-      world_id_, context_.get_executor(),
+      online.character_id, context_.get_executor(),
       [character_id = online.character_id](
           db::Connection& connection) -> db::Result<StarFriendLoadRows> {
         StarFriendLoadRows rows;
@@ -283,7 +283,7 @@ void FriendService::SetStarFriend(const uint32_t character_id, std::string name,
       return;
     }
     database_.Run(
-        world_id_, context_.get_executor(),
+        character_id, context_.get_executor(),
         [name](db::Connection& connection) {
           return db::FindStarFriendTarget(connection, name);
         },
@@ -348,7 +348,7 @@ void FriendService::AddStarFriend(
     const std::optional<StarFriendRecord>& replaced) {
   online.star.list.Insert(record);
   database_.Run(
-      world_id_, context_.get_executor(),
+      online.character_id, context_.get_executor(),
       [character_id = online.character_id, friend_id = record.friend_id,
        flag = record.flag](db::Connection& connection) {
         return db::UpsertStarFriend(connection, character_id, friend_id,
@@ -411,7 +411,7 @@ void FriendService::DeleteStarFriend(const uint32_t character_id,
     const StarFriendRecord removed = *record;
     online->star.list.Erase(friend_id);
     database_.Run(
-        world_id_, context_.get_executor(),
+        character_id, context_.get_executor(),
         [character_id, friend_id](db::Connection& connection) {
           return db::DeleteStarFriend(connection, character_id, friend_id);
         },
@@ -514,7 +514,7 @@ void FriendService::SetStarFriends(const uint32_t character_id,
       return;
     }
     database_.Run(
-        world_id_, context_.get_executor(),
+        character_id, context_.get_executor(),
         [character_id, added](db::Connection& connection)
             -> db::Result<std::vector<db::StarFriendPointRow>> {
           for (const uint32_t friend_id : added) {

@@ -361,8 +361,9 @@ const Summoned* SummonedPool::Create(
     return nullptr;
   }
   summoned::SummonedPosition placed = position;
-  if (const std::optional<FootholdPoint> floor = GetFootholdUnderneath(
-          field.field_template(), position.x, position.y)) {
+  if (const std::optional<FootholdPoint> floor =
+          field.foothold_index().GetFootholdUnderneath(position.x,
+                                                       position.y)) {
     placed.foothold = static_cast<uint16_t>(floor->foothold);
   } else {
     placed.foothold = owner.position().foothold;
@@ -392,6 +393,14 @@ const Summoned* SummonedPool::Create(
   const ObjectId id = summoned_.Insert(created);
   Summoned* inserted = summoned_.Find(id);
   inserted->set_id(id);
+  if (inserted->expires()) {
+    const auto effective_expire =
+        combat::IsSelfDestructSummonedSkill(inserted->skill_id()) &&
+                !inserted->die_attack_taken()
+            ? inserted->expire() + constants::kSelfDestructAttackWindow
+            : inserted->expire();
+    next_expire_ = std::min(next_expire_, effective_expire);
+  }
   users.Broadcast(net::packets::summoned::SummonedEnterField(
       *inserted, owner.character_data(), SummonedEnterType::kCreateSummoned));
   return inserted;
@@ -405,6 +414,14 @@ void SummonedPool::Reregister(Summoned summoned, const user::User& owner,
   const ObjectId id = summoned_.Insert(summoned);
   Summoned* inserted = summoned_.Find(id);
   inserted->set_id(id);
+  if (inserted->expires()) {
+    const auto effective_expire =
+        combat::IsSelfDestructSummonedSkill(inserted->skill_id()) &&
+                !inserted->die_attack_taken()
+            ? inserted->expire() + constants::kSelfDestructAttackWindow
+            : inserted->expire();
+    next_expire_ = std::min(next_expire_, effective_expire);
+  }
   users.Broadcast(net::packets::summoned::SummonedEnterField(
       *inserted, owner.character_data(),
       SummonedEnterType::kReregisterSummoned));
@@ -436,6 +453,9 @@ size_t SummonedPool::RemoveOwned(const uint32_t owner_id,
     }
     summoned_.Erase(summoned.id());
   }
+  if (summoned_.empty()) {
+    next_expire_ = SummonedClock::time_point::max();
+  }
   return count;
 }
 
@@ -450,6 +470,9 @@ std::optional<RemovedSummoned> SummonedPool::RemoveOwnedById(
   const RemovedSummoned removed{.summoned = *summoned, .leave = leave};
   users.Broadcast(net::packets::summoned::SummonedLeaveField(*summoned, leave));
   summoned_.Erase(summoned_id);
+  if (summoned_.empty()) {
+    next_expire_ = SummonedClock::time_point::max();
+  }
   return removed;
 }
 
@@ -487,6 +510,9 @@ void SummonedPool::TakeOwned(const uint32_t owner_id, const UserPool& users,
     }
     summoned_.Erase(summoned.id());
   }
+  if (summoned_.empty()) {
+    next_expire_ = SummonedClock::time_point::max();
+  }
 }
 
 const Summoned* SummonedPool::FindOwned(const uint32_t owner_id,
@@ -501,7 +527,11 @@ const Summoned* SummonedPool::FindOwned(const uint32_t owner_id,
 Summoned* SummonedPool::FindOwned(const uint32_t owner_id,
                                   const int32_t skill_id) {
   const Summoned* found = std::as_const(*this).FindOwned(owner_id, skill_id);
-  return found != nullptr ? summoned_.Find(found->id()) : nullptr;
+  if (found == nullptr) {
+    return nullptr;
+  }
+  next_expire_ = SummonedClock::time_point{};
+  return summoned_.Find(found->id());
 }
 
 size_t SummonedPool::CountOwned(const uint32_t owner_id,
@@ -531,14 +561,27 @@ void SummonedPool::SendEnterField(const user::User& user,
 size_t SummonedPool::Update(const SummonedClock::time_point now,
                             const UserPool& users,
                             const std::span<RemovedSummoned> removed) {
+  if (!NeedsUpdate(now)) {
+    return 0;
+  }
   size_t count = 0;
-  for (size_t index = summoned_.size(); index > 0 && count < removed.size();
-       --index) {
+  auto next_expire = SummonedClock::time_point::max();
+  for (size_t index = summoned_.size(); index > 0; --index) {
     const Summoned& summoned = summoned_.objects()[index - 1];
-    if (!summoned.IsExpired(now) ||
-        (combat::IsSelfDestructSummonedSkill(summoned.skill_id()) &&
-         !summoned.die_attack_taken() &&
-         now < summoned.expire() + constants::kSelfDestructAttackWindow)) {
+    const bool expired =
+        summoned.IsExpired(now) &&
+        (!combat::IsSelfDestructSummonedSkill(summoned.skill_id()) ||
+         summoned.die_attack_taken() ||
+         now >= summoned.expire() + constants::kSelfDestructAttackWindow);
+    if (!expired || count >= removed.size()) {
+      if (summoned.expires()) {
+        const auto effective_expire =
+            combat::IsSelfDestructSummonedSkill(summoned.skill_id()) &&
+                    !summoned.die_attack_taken()
+                ? summoned.expire() + constants::kSelfDestructAttackWindow
+                : summoned.expire();
+        next_expire = std::min(next_expire, effective_expire);
+      }
       continue;
     }
     removed[count++] = RemovedSummoned{.summoned = summoned,
@@ -547,6 +590,7 @@ size_t SummonedPool::Update(const SummonedClock::time_point now,
         summoned, SummonedLeaveType::kUpdate));
     summoned_.Erase(summoned.id());
   }
+  next_expire_ = next_expire;
   return count;
 }
 
@@ -560,8 +604,8 @@ void SummonedPool::OnMove(const user::User& owner, const ObjectId id,
   if (const MovePathElem* last = path.LastPositioned(); last != nullptr) {
     summoned->OnMove(last->x, last->y, last->fh, last->move_action);
   }
-  users.Broadcast(net::packets::summoned::SummonedMove(*summoned, raw_path),
-                  &owner);
+  users.BroadcastCoalesced(
+      net::packets::summoned::SummonedMove(*summoned, raw_path), &owner);
 }
 
 void SummonedPool::OnAttack(Field& field, user::User& owner,
@@ -744,6 +788,9 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
     util::LogInfo("[Summoned] {} summon {} die attack", owner.character_id(),
                   summoned->id());
     summoned->TakeDieAttack();
+    if (summoned->expires()) {
+      next_expire_ = std::min(next_expire_, summoned->expire());
+    }
   } else if (!summoned->TryAttack(now) && gate == nullptr) {
     // A gated attack is paced by its gate, a jaguar skill by its LP 720
     refuse("sooner than the attack interval");
@@ -859,9 +906,10 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
     }
   }
 
-  field.user_pool().Broadcast(net::packets::summoned::SummonedAttack(
-                                  attacker, OwnerLevel(owner), accepted),
-                              &owner);
+  field.user_pool().BroadcastCoalesced(
+      net::packets::summoned::SummonedAttack(attacker, OwnerLevel(owner),
+                                             accepted),
+      &owner);
   combat::AttackResult result;
   for (size_t kept = 0; kept < accepted.target_count; ++kept) {
     const auto& target = accepted.targets[kept];
@@ -961,14 +1009,14 @@ std::optional<SummonedDecoyHit> SummonedPool::OnHit(
                              .taken = taken,
                              .dead = summoned->hp() <= 0};
     if (taken > 0) {
-      field.user_pool().Broadcast(
+      field.user_pool().BroadcastCoalesced(
           net::packets::summoned::SummonedHPTagUpdate(*summoned), nullptr);
     }
   }
   if (summoned->TryHit(SummonedClock::now())) {
     summoned::SummonedHitRequest relayed = hit;
     relayed.damage = relay_damage;
-    field.user_pool().Broadcast(
+    field.user_pool().BroadcastCoalesced(
         net::packets::summoned::SummonedHit(*summoned, relayed), &owner);
   }
   return decoy;
@@ -1033,7 +1081,7 @@ void SummonedPool::OnSkill(const Field& field, user::User& requester,
   }
   // The handler may have changed the pool, so find the summon again
   if (const Summoned* after = summoned_.Find(id); after != nullptr) {
-    field.user_pool().Broadcast(
+    field.user_pool().BroadcastCoalesced(
         net::packets::summoned::SummonedSkill(*after, request.action),
         &requester);
   }
@@ -1047,9 +1095,9 @@ void SummonedPool::OnAction(const user::User& owner,
   if (summoned == nullptr) {
     return;
   }
-  users.Broadcast(net::packets::summoned::SummonedActionChange(
-                      *summoned, request.left, request.action),
-                  &owner);
+  users.BroadcastCoalesced(net::packets::summoned::SummonedActionChange(
+                               *summoned, request.left, request.action),
+                           &owner);
 }
 
 }  // namespace lonems::game::field

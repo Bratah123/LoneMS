@@ -377,7 +377,12 @@ class MobBehaviorContext {
  public:
   MobBehaviorContext(field::Field& field, MobActionQueue* queue,
                      uint32_t mob_id, MobStatClock::time_point now,
-                     std::string_view behavior);
+                     std::string_view behavior, bool has_behavior = false);
+  ~MobBehaviorContext();
+  MobBehaviorContext(const MobBehaviorContext&) = delete;
+  MobBehaviorContext& operator=(const MobBehaviorContext&) = delete;
+  MobBehaviorContext(MobBehaviorContext&&) = delete;
+  MobBehaviorContext& operator=(MobBehaviorContext&&) = delete;
 
   [[nodiscard]] MobStatClock::time_point now() const { return now_; }
   [[nodiscard]] uint32_t mob_id() const { return mob_id_; }
@@ -451,6 +456,7 @@ class MobBehaviorContext {
   uint32_t mob_id_;
   MobStatClock::time_point now_;
   std::string_view behavior_;
+  bool has_behavior_ = false;
 };
 
 // The hook sites call these, so a mob without a behavior pays no virtual call

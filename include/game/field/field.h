@@ -18,6 +18,7 @@
 #include "game/constants/mob/mob_constants.h"
 #include "game/constants/mob/mob_skill_constants.h"
 #include "game/field/field_config.h"
+#include "game/field/field_data.h"
 #include "game/field/field_state.h"
 #include "game/field/pool/user_pool.h"
 #include "game/item/item_fwd.h"
@@ -307,11 +308,6 @@ struct PendingMobCallSkill {
   int16_t skill = 0;
   uint8_t level = 0;
   FieldClock::time_point due;
-};
-
-struct FieldUserArrival {
-  uint32_t character_id = 0;
-  FieldClock::time_point at;
 };
 
 // A killed mob after it left the pool, for the kill counts and rewards
@@ -680,6 +676,34 @@ class Field {
   size_t ReleaseVampDeathBindings(FieldClock::time_point now);
   // CP 127: queues the warp the touched mob's Mob.wz ban gives, false for none
   bool OnUserBanMapByMob(const user::User& user, int32_t template_id);
+  [[nodiscard]] const FootholdIndex& foothold_index() const {
+    return foothold_index_;
+  }
+  void RefreshMobDeadline(ObjectId mob_id);
+  [[nodiscard]] bool has_pending_warps() const {
+    return !pending_warps_.empty();
+  }
+  [[nodiscard]] bool has_pending_mob_scripts() const {
+    return !pending_mob_scripts_.empty();
+  }
+  [[nodiscard]] bool has_pending_pet_vacuum() const {
+    return !pending_pet_vacuum_.empty();
+  }
+  [[nodiscard]] bool has_pending_reactor_scripts() const {
+    return has_pending_reactor_scripts_;
+  }
+  [[nodiscard]] bool has_pending_scripts() const {
+    return !pending_mob_scripts_.empty() || !pending_pet_vacuum_.empty() ||
+           has_pending_reactor_scripts_;
+  }
+  [[nodiscard]] bool active_in_manager() const { return active_in_manager_; }
+  void set_active_in_manager(bool active) { active_in_manager_ = active; }
+  [[nodiscard]] bool warp_queued_in_manager() const {
+    return warp_queued_in_manager_;
+  }
+  void set_warp_queued_in_manager(bool queued) {
+    warp_queued_in_manager_ = queued;
+  }
   // The warps mob skills and behaviors queued, which the manager runs
   size_t TakePendingWarps(
       std::span<PendingFieldWarp, constants::kMaxPendingFieldWarps> out);
@@ -1085,10 +1109,6 @@ class Field {
                                mob::MobSkillEffectResult& result);
   void SendTimerGaugeTo(user::User& user, FieldClock::time_point now) const;
   [[nodiscard]] AffectedAreaRect FieldViewRect() const;
-  [[nodiscard]] std::optional<FieldClock::time_point> UserArrivedAt(
-      uint32_t character_id) const;
-  void NoteUserArrival(uint32_t character_id, FieldClock::time_point now);
-  void ForgetUserArrival(uint32_t character_id);
   [[nodiscard]] bool AcceptsMobAttackStep(const user::User& controller,
                                           mob::Mob& mob, int32_t attack_index,
                                           FieldClock::time_point now);
@@ -1169,6 +1189,7 @@ class Field {
   struct Pools;
 
   const wz::FieldTemplate* field_template_;
+  FootholdIndex foothold_index_;
   int32_t field_id_;
   const FieldChannel* channel_;
   FieldInstance* instance_;
@@ -1226,7 +1247,6 @@ class Field {
       pending_mob_call_skills_{};
   size_t pending_mob_call_skill_count_ = 0;
   FieldClock::time_point mob_chain_log_after_;
-  std::vector<FieldUserArrival> user_arrivals_;
   FieldWeather weather_;
   struct PendingMobHpTag {
     ObjectId mob_id = 0;
@@ -1236,6 +1256,12 @@ class Field {
   ObjectId newest_hp_tag_mob_ = 0;
   mutable std::vector<std::string> warned_missing_portals_;
   FieldClock::time_point next_escort_deadline_ = FieldClock::time_point::max();
+  bool has_pending_reactor_scripts_ = false;
+  bool active_in_manager_ = false;
+  bool warp_queued_in_manager_ = false;
+  bool has_active_onekill_ = false;
+  bool has_active_venom_snake_ = false;
+  bool has_active_user_bomb_ = false;
 };
 
 }  // namespace lonems::game::field

@@ -184,11 +184,40 @@ constexpr std::array kItemUseRequests{
     net::opcode::Client::kPetFoodItemUseRequest,
     net::opcode::Client::kEgoEquipCreateUpgradeItem};
 
+template <size_t N>
+consteval size_t MaxItemUseRequestOpcode(
+    const std::array<net::opcode::Client, N>& opcodes) {
+  size_t max_value = 0;
+  for (const net::opcode::Client op : opcodes) {
+    const auto raw = std::to_underlying(op);
+    if (std::cmp_less(raw, 0)) {
+      std::unreachable();
+    }
+    const auto value = static_cast<size_t>(raw);
+    max_value = std::max(max_value, value);
+  }
+  return max_value;
+}
+
+template <size_t Words, size_t N>
+consteval std::array<uint64_t, Words> MakeItemUseRequestBits(
+    const std::array<net::opcode::Client, N>& opcodes) {
+  std::array<uint64_t, Words> bits{};
+  for (const net::opcode::Client op : opcodes) {
+    const auto value = static_cast<size_t>(std::to_underlying(op));
+    bits[value >> 6] |= uint64_t{1} << (value & 63);
+  }
+  return bits;
+}
+
+constexpr auto kItemUseRequestBits =
+    MakeItemUseRequestBits<MaxItemUseRequestOpcode(kItemUseRequests) / 64 + 1>(
+        kItemUseRequests);
+
 bool IsItemUseRequest(const uint16_t opcode) {
-  return std::ranges::any_of(
-      kItemUseRequests, [opcode](const net::opcode::Client request) {
-        return std::cmp_equal(std::to_underlying(request), opcode);
-      });
+  const size_t word = opcode >> 6;
+  return word < kItemUseRequestBits.size() &&
+         ((kItemUseRequestBits[word] & (uint64_t{1} << (opcode & 63))) != 0);
 }
 
 bool CanMigrateFromField(const user::User& user,
@@ -380,7 +409,8 @@ struct ChannelServer::Impl final : public net::PacketHandler,
   size_t AutoSaveNow(std::chrono::steady_clock::time_point now,
                      std::chrono::steady_clock::duration min_age,
                      size_t max_count = 0,
-                     std::chrono::milliseconds budget = {});
+                     std::chrono::milliseconds budget = {},
+                     bool continuation = false);
   void LeaveGame(user::User& user);
   void Deliver(const world::party::PartyDelivery& delivery);
   void Deliver(const world::guild::GuildDelivery& delivery);
@@ -405,6 +435,8 @@ struct ChannelServer::Impl final : public net::PacketHandler,
   ClientTable<user::User> users;
   std::unordered_map<uint32_t, user::User*> users_by_character;
   std::vector<user::User*> auto_save_candidates;
+  std::vector<uint32_t> auto_save_queue;
+  size_t auto_save_cursor = 0;
   net::TcpServer tcp_server;
 };
 
@@ -570,16 +602,19 @@ void ChannelServer::Impl::ScheduleAutoSave(
     if (error || owner.stopped_) {
       return;
     }
-    const size_t limit = remaining != 0
+    const bool continuation = remaining != 0;
+    const size_t limit = continuation
                              ? remaining
                              : AutoSaveSweepLimit(users.size(), users.size(),
                                                   owner.database_.queued());
     const size_t saved =
         AutoSaveNow(std::chrono::steady_clock::now(), kAutoSaveInterval, limit,
-                    kAutoSaveWorkBudget);
-    if (saved != 0 && saved < limit) {
+                    kAutoSaveWorkBudget, continuation);
+    if (saved < limit && auto_save_cursor < auto_save_queue.size()) {
       ScheduleAutoSave(kAutoSaveContinuationDelay, limit - saved);
     } else {
+      auto_save_queue.clear();
+      auto_save_cursor = 0;
       ScheduleAutoSave();
     }
   });
@@ -607,15 +642,65 @@ size_t ChannelServer::RunAutoSave(
 size_t ChannelServer::Impl::AutoSaveNow(
     const std::chrono::steady_clock::time_point now,
     const std::chrono::steady_clock::duration min_age, const size_t max_count,
-    const std::chrono::milliseconds budget) {
+    const std::chrono::milliseconds budget, const bool continuation) {
   if (owner.stopped_) {
     return 0;
   }
   const size_t db_queued = owner.database_.queued();
   if (db_queued >= kAutoSaveMaxDbQueue) {
+    auto_save_queue.clear();
+    auto_save_cursor = 0;
     return 0;
   }
   const auto started = std::chrono::steady_clock::now();
+  const auto save_user = [&](user::User& user) {
+    const uint64_t edit_seq = user.save().BeginSave();
+    user::CharacterSnapshot snapshot = user.save().SnapshotCharacterData(now);
+    std::vector<db::CashCharge> cash_charges = snapshot.cash_charges;
+    user::SaveCharacter(
+        owner.database_, owner.game_context_.get_executor(),
+        std::move(snapshot),
+        [weak = user.weak_from_this(), edit_seq,
+         cash_charges = std::move(cash_charges)](const bool committed) {
+          const std::shared_ptr<user::User> locked = weak.lock();
+          if (locked == nullptr) {
+            return;
+          }
+          locked->save().FinishSave(edit_seq, committed);
+          if (committed) {
+            locked->mutable_account().ForgetCashCharges(cash_charges);
+          }
+        });
+  };
+  if (continuation) {
+    size_t saved = 0;
+    const size_t limit = max_count != 0 ? max_count : auto_save_queue.size();
+    while (auto_save_cursor < auto_save_queue.size() && saved < limit) {
+      user::User* user = owner.FindUser(auto_save_queue[auto_save_cursor++]);
+      if (user == nullptr || user->state() != user::UserState::kInField ||
+          !user->dirty() || user->save().save_in_flight()) {
+        continue;
+      }
+      if (min_age > std::chrono::steady_clock::duration::zero() &&
+          (now < user->save().last_snapshot_at() ||
+           now - user->save().last_snapshot_at() < min_age)) {
+        continue;
+      }
+      save_user(*user);
+      ++saved;
+      if (budget > std::chrono::milliseconds::zero() &&
+          std::chrono::steady_clock::now() - started >= budget) {
+        break;
+      }
+    }
+    if (auto_save_cursor >= auto_save_queue.size()) {
+      auto_save_queue.clear();
+      auto_save_cursor = 0;
+    }
+    return saved;
+  }
+  auto_save_queue.clear();
+  auto_save_cursor = 0;
   std::vector<user::User*>& candidates = auto_save_candidates;
   candidates.clear();
   users.ForEach([&](user::User& user) {
@@ -651,28 +736,17 @@ size_t ChannelServer::Impl::AutoSaveNow(
       });
   size_t saved = 0;
   for (size_t i = 0; i < limit; ++i) {
-    user::User& user = *candidates[i];
-    const uint64_t edit_seq = user.save().BeginSave();
-    user::CharacterSnapshot snapshot = user.save().SnapshotCharacterData(now);
-    std::vector<db::CashCharge> cash_charges = snapshot.cash_charges;
-    user::SaveCharacter(
-        owner.database_, owner.game_context_.get_executor(),
-        std::move(snapshot),
-        [weak = user.weak_from_this(), edit_seq,
-         cash_charges = std::move(cash_charges)](const bool committed) {
-          const std::shared_ptr<user::User> locked = weak.lock();
-          if (locked == nullptr) {
-            return;
-          }
-          locked->save().FinishSave(edit_seq, committed);
-          if (committed) {
-            locked->mutable_account().ForgetCashCharges(cash_charges);
-          }
-        });
+    save_user(*candidates[i]);
     ++saved;
     if (budget > std::chrono::milliseconds::zero() &&
         std::chrono::steady_clock::now() - started >= budget) {
       break;
+    }
+  }
+  if (saved < limit && budget > std::chrono::milliseconds::zero()) {
+    auto_save_queue.reserve(limit - saved);
+    for (size_t i = saved; i < limit; ++i) {
+      auto_save_queue.push_back(candidates[i]->character_id());
     }
   }
   candidates.clear();

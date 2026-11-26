@@ -66,15 +66,6 @@ constexpr size_t kResignItemSns = 0;
 constexpr int32_t kLowDwordBits = 32;
 constexpr int64_t kLowDwordMask = 0xFFFFFFFF;
 
-constexpr auto kSupportedActKeys = std::to_array<std::string_view>({
-    "exp",           "money",      "pop",         "item",
-    "skill",         "sp",         "nextQuest",   "npc",
-    "npcAct",        "order",      "quest",       "setEx",
-    "info",          "infoNumber", "charismaEXP", "insightEXP",
-    "willEXP",       "craftEXP",   "senseEXP",    "charmEXP",
-    "transferField", "portalName", "buffItemID",
-});
-
 // Act.img dateExpire is YYYYMMDDHH (UTC), sometimes with minutes
 std::optional<int64_t> ParseDateExpire(const std::string_view text) {
   constexpr size_t kHourDigits = 10;
@@ -240,17 +231,10 @@ bool IsActItemForCharacter(const wz::QuestActItem& item, const int32_t job,
 }
 
 std::span<const std::string_view> SupportedActKeys() {
-  return kSupportedActKeys;
+  return wz::kQuestActSupportedKeys;
 }
 
-bool IsActSupported(const wz::QuestAct& act) {
-  bool supported = true;
-  for (const wz::WzProperty child : act.property) {
-    supported =
-        supported && std::ranges::contains(kSupportedActKeys, child.name());
-  }
-  return supported;
-}
+bool IsActSupported(const wz::QuestAct& act) { return act.supported; }
 
 std::expected<QuestActPlan, QuestActError> PlanAct(const PlanActInput& input) {
   const wz::QuestAct& act = input.act;
@@ -349,7 +333,7 @@ std::expected<QuestActPlan, QuestActError> PlanAct(const PlanActInput& input) {
 
   plan.set_ex = act.set_ex;
   plan.quests = act.quests;
-  if (act.property["info"].valid()) {
+  if (act.has_info) {
     plan.has_info = true;
     plan.info = act.info();
     const int32_t target =

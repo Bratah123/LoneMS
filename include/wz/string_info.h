@@ -6,6 +6,7 @@
 #include <string_view>
 #include <vector>
 
+#include "util/flat_int_index.h"
 #include "wz/wz_package.h"
 
 namespace lonems::wz {
@@ -28,6 +29,7 @@ class StringTable {
   friend class StringInfo;
 
   std::vector<StringEntry> entries_;
+  util::FlatIntIndex index_;
 };
 
 // Names from String.wz: Consume/Eqp/Etc/Ins/Cash/Pet.img for items, Mob.img,

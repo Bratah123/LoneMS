@@ -95,7 +95,8 @@ LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPDamageRate, 0xD339F5,
       rate * 100.0 - 100.0 + static_cast<double>(context.damage_rate));
 }
 
-LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPDamageRateBonus, 0xD33AD2) {
+LONEMS_DAMAGE_BRANCH_JOB(DamageBranchStep::kPDamageRateBonus, 0xD33AD2,
+                         JobScope::Branch(Job::kStriker)) {
   if (!job::IsJobBranch(context.user.job, Job::kStriker) ||
       !context.attack.add_attack) {
     return;
@@ -106,7 +107,8 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPDamageRateBonus, 0xD33AD2) {
   }
 }
 
-LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPAfterDamageRate, 0xD33DA6) {
+LONEMS_DAMAGE_BRANCH_CTS(DamageBranchStep::kPAfterDamageRate, 0xD33DA6,
+                         CharacterTemporaryStat::kBuckShot) {
   const int32_t level =
       context.TemporaryValue(CharacterTemporaryStat::kBuckShot);
   if (level <= 0) {
@@ -143,7 +145,8 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPAfterSoul, 0xD3449C) {
 }
 
 // Vanish 14100005, String.wz only, on every line under DarkSight
-LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPAfterCritical, 0xD32AC0) {
+LONEMS_DAMAGE_BRANCH_CTS(DamageBranchStep::kPAfterCritical, 0xD32AC0,
+                         CharacterTemporaryStat::kDarkSight) {
   constexpr int32_t kVanishSkillId = 14100005;
   if (context.TemporaryValue(CharacterTemporaryStat::kDarkSight) <= 0) {
     return;

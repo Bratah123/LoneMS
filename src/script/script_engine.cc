@@ -56,6 +56,7 @@ constexpr std::string_view kPartyQuestKey = "partyQuest";
 constexpr size_t kMaxEventResultLength = 32;
 
 constexpr size_t kMaxSayPages = 32;
+constexpr size_t kMaxEventThreadPool = 8;
 constexpr size_t kStartHeadroom = size_t{64} << 10U;
 constexpr size_t kMaxEventEncounterParams = 64;
 constexpr size_t kMaxEventEncounterParamKeyLength = 32;
@@ -75,6 +76,35 @@ void SendMessage(Conversation& conversation, const ScriptSpeaker& speaker,
     conversation.sink(
         net::packets::script_man::ScriptMessage(speaker, message));
   }
+}
+
+constexpr std::array<std::string_view, kEventHookCount> kEventHookNames = {
+    "onStart",          "onEnter",        "onLeave",
+    "onMobDie",         kEventEscortHook, kEventItemDropHook,
+    kEventPickUpHook,   "onTimer",        "onEnd",
+    "onStageEnter",     "onStageClear",   "onReactorHit",
+    "onReactorDestroy", "onSignal",       "onFail",
+    "exitCheck",        "onEncounterEnd", "onDefenseEnd",
+    kEventLivesGoneHook};
+
+std::optional<EventHook> FindKnownEventHook(const std::string_view name) {
+  for (size_t i = 0; i < kEventHookNames.size(); ++i) {
+    if (kEventHookNames[i] == name) {
+      return static_cast<EventHook>(i);
+    }
+  }
+  return std::nullopt;
+}
+
+std::string FormatConversationOwner(const Conversation& conversation) {
+  if (!conversation.owner.empty()) {
+    return conversation.owner;
+  }
+  if (conversation.instance != nullptr) {
+    return std::format("instance {} {}", conversation.instance->id(),
+                       conversation.instance->name());
+  }
+  return {};
 }
 
 template <ScriptObject T>
@@ -122,7 +152,7 @@ ScriptEngine::ScriptEngine(std::shared_ptr<const ScriptSnapshot> snapshot,
   LoadPartyQuests();
 }
 
-ScriptEngine::~ScriptEngine() = default;
+ScriptEngine::~ScriptEngine() { ClearEventThreadPool(); }
 
 ScriptEngine& ScriptEngine::From(lua_State* state) {
   return *static_cast<ScriptEngine*>(ScriptVm::From(state).host());
@@ -279,22 +309,22 @@ bool ScriptEngine::RunToEnd(Conversation& conversation,
     if (lua_gettop(thread) < result_count) {
       util::LogWarn("[Script] {}: returned {} values, expected {} ({})",
                     conversation.path, lua_gettop(thread), result_count,
-                    conversation.owner);
+                    FormatConversationOwner(conversation));
       return false;
     }
     return true;
   }
   if (status == LUA_YIELD) {
     util::LogWarn("[Script] {}: an event hook cannot wait ({})",
-                  conversation.path, conversation.owner);
+                  conversation.path, FormatConversationOwner(conversation));
   } else {
     const char* error = lua_tostring(thread, -1);
     const std::string_view message = error != nullptr ? error : "unknown error";
+    const std::string owner = FormatConversationOwner(conversation);
     if (message.starts_with(conversation.path)) {
-      util::LogWarn("[Script] {} ({})", message, conversation.owner);
+      util::LogWarn("[Script] {} ({})", message, owner);
     } else {
-      util::LogWarn("[Script] {}: {} ({})", conversation.path, message,
-                    conversation.owner);
+      util::LogWarn("[Script] {}: {} ({})", conversation.path, message, owner);
     }
     if (status == LUA_ERRMEM) {
       lua_gc(vm_.state(), LUA_GCCOLLECT, 0);
@@ -932,15 +962,49 @@ std::optional<std::string> ReadEventConfig(
   return ReadEventEncounter(thread, table, config);
 }
 
-bool EventHasHook(lua_State* thread, const int table,
-                  const std::string_view hook) {
-  lua_getfield(thread, table, std::string(hook).c_str());
-  const bool present = lua_isfunction(thread, -1) != 0;
-  lua_pop(thread, 1);
-  return present;
+}  // namespace
+
+ScriptEngine::PooledThread ScriptEngine::AcquireEventThread() {
+  if (!event_thread_pool_.empty()) {
+    const PooledThread pooled = event_thread_pool_.back();
+    event_thread_pool_.pop_back();
+    return pooled;
+  }
+  lua_State* state = vm_.state();
+  lua_State* thread = lua_newthread(state);
+  const int ref = lua_ref(state, -1);
+  lua_pop(state, 1);
+  luaL_sandboxthread(thread);
+  return {.thread = thread, .ref = ref};
 }
 
-}  // namespace
+void ScriptEngine::ReleaseEventThread(const PooledThread pooled) {
+  if (pooled.thread == nullptr || pooled.ref == LUA_NOREF) {
+    return;
+  }
+  lua_settop(pooled.thread, 0);
+  if (lua_status(pooled.thread) == LUA_OK &&
+      event_thread_pool_.size() < kMaxEventThreadPool) {
+    lua_pushnil(pooled.thread);
+    const bool dirty_globals = lua_next(pooled.thread, LUA_GLOBALSINDEX) != 0;
+    lua_settop(pooled.thread, 0);
+    if (!dirty_globals) {
+      event_thread_pool_.push_back(pooled);
+      return;
+    }
+  }
+  lua_unref(vm_.state(), pooled.ref);
+}
+
+void ScriptEngine::ClearEventThreadPool() {
+  lua_State* state = vm_.state();
+  for (const PooledThread& pooled : event_thread_pool_) {
+    if (pooled.ref != LUA_NOREF) {
+      lua_unref(state, pooled.ref);
+    }
+  }
+  event_thread_pool_.clear();
+}
 
 std::expected<EventScript, StartError> ScriptEngine::LoadEvent(
     const std::string_view name, std::string owner) {
@@ -986,14 +1050,17 @@ std::expected<EventScript, StartError> ScriptEngine::LoadEvent(
       Close(conversation, true);
       return std::unexpected(StartError::kLoadFailed);
     }
-    event.has_lives_gone_hook =
-        EventHasHook(thread, lua_gettop(thread), kEventLivesGoneHook);
-    event.has_item_drop_hook =
-        EventHasHook(thread, lua_gettop(thread), kEventItemDropHook);
-    event.has_pick_up_hook =
-        EventHasHook(thread, lua_gettop(thread), kEventPickUpHook);
-    event.has_escort_hook =
-        EventHasHook(thread, lua_gettop(thread), kEventEscortHook);
+    for (size_t i = 0; i < kEventHookNames.size(); ++i) {
+      lua_getfield(thread, table, std::string(kEventHookNames[i]).c_str());
+      if (lua_isfunction(thread, -1) != 0) {
+        event.hook_refs[i] = lua_ref(thread, -1);
+      }
+      lua_pop(thread, 1);
+    }
+    event.has_lives_gone_hook = event.HasHook(EventHook::kLivesGone);
+    event.has_item_drop_hook = event.HasHook(EventHook::kItemDrop);
+    event.has_pick_up_hook = event.HasHook(EventHook::kPickUp);
+    event.has_escort_hook = event.HasHook(EventHook::kEscort);
     event.hooks_ref = lua_ref(thread, -1);
     lua_newtable(thread);
     event.state_ref = lua_ref(thread, -1);
@@ -1005,12 +1072,12 @@ std::expected<EventScript, StartError> ScriptEngine::LoadEvent(
   }
 }
 
-bool ScriptEngine::CallEvent(const EventScript& script,
-                             const std::string_view hook,
-                             game::field::FieldInstance& instance,
-                             user::User* user,
-                             const std::span<const EventValue> args,
-                             std::string* result) {
+bool ScriptEngine::RunEventHook(const EventScript& script, const int hook_ref,
+                                const std::string_view hook_name,
+                                game::field::FieldInstance& instance,
+                                user::User* user,
+                                const std::span<const EventValue> args,
+                                std::string* result) {
   if (script.hooks_ref == LUA_NOREF) {
     return true;
   }
@@ -1022,23 +1089,26 @@ bool ScriptEngine::CallEvent(const EventScript& script,
   const int main_top = lua_gettop(state);
   try {
     conversation.path = script.path;
-    conversation.owner =
-        std::format("instance {} {}", instance.id(), instance.name());
     conversation.user = user;
     conversation.instance = &instance;
     conversation.event_state_ref = script.state_ref;
-    lua_State* thread = lua_newthread(state);
+    const PooledThread pooled = AcquireEventThread();
+    lua_State* thread = pooled.thread;
     conversation.thread = thread;
-    conversation.thread_ref = lua_ref(state, -1);
-    lua_pop(state, 1);
-    luaL_sandboxthread(thread);
+    conversation.thread_ref = pooled.ref;
     lua_setthreaddata(thread, &conversation);
-    lua_getref(thread, script.hooks_ref);
-    lua_getfield(thread, -1, std::string(hook).c_str());
-    lua_remove(thread, -2);
-    if (lua_isfunction(thread, -1) == 0) {
-      Close(conversation, false);
-      return true;
+    if (hook_ref != LUA_NOREF) {
+      lua_getref(thread, hook_ref);
+    } else {
+      lua_getref(thread, script.hooks_ref);
+      lua_getfield(thread, -1, std::string(hook_name).c_str());
+      lua_remove(thread, -2);
+      if (lua_isfunction(thread, -1) == 0) {
+        conversation.thread_ref = LUA_NOREF;
+        Close(conversation, false);
+        ReleaseEventThread(pooled);
+        return true;
+      }
     }
     PushObject(thread, Instance{.instance_id = instance.id()});
     int argument_count = 1;
@@ -1062,7 +1132,13 @@ bool ScriptEngine::CallEvent(const EventScript& script,
       const char* text = lua_tolstring(thread, -1, &length);
       result->assign(text, std::min(length, kMaxEventResultLength));
     }
-    Close(conversation, !ran);
+    if (ran) {
+      conversation.thread_ref = LUA_NOREF;
+      Close(conversation, false);
+      ReleaseEventThread(pooled);
+    } else {
+      Close(conversation, true);
+    }
     return ran;
   } catch (const std::exception& error) {
     Recover(handle, error, main_top);
@@ -1070,8 +1146,38 @@ bool ScriptEngine::CallEvent(const EventScript& script,
   }
 }
 
+bool ScriptEngine::CallEvent(const EventScript& script, const EventHook hook,
+                             game::field::FieldInstance& instance,
+                             user::User* user,
+                             const std::span<const EventValue> args,
+                             std::string* result) {
+  const int hook_ref = script.hook_refs[std::to_underlying(hook)];
+  if (hook_ref == LUA_NOREF) {
+    return true;
+  }
+  return RunEventHook(script, hook_ref, {}, instance, user, args, result);
+}
+
+bool ScriptEngine::CallEvent(const EventScript& script,
+                             const std::string_view hook,
+                             game::field::FieldInstance& instance,
+                             user::User* user,
+                             const std::span<const EventValue> args,
+                             std::string* result) {
+  if (const std::optional<EventHook> known = FindKnownEventHook(hook)) {
+    return CallEvent(script, *known, instance, user, args, result);
+  }
+  return RunEventHook(script, LUA_NOREF, hook, instance, user, args, result);
+}
+
 void ScriptEngine::ReleaseEvent(EventScript& script) {
   lua_State* state = vm_.state();
+  for (int& ref : script.hook_refs) {
+    if (ref != LUA_NOREF) {
+      lua_unref(state, ref);
+      ref = LUA_NOREF;
+    }
+  }
   if (script.hooks_ref != LUA_NOREF) {
     lua_unref(state, script.hooks_ref);
     script.hooks_ref = LUA_NOREF;
@@ -1495,7 +1601,7 @@ void ScriptEngine::Recover(const ConversationHandle handle,
                            const std::exception& error, const int main_top) {
   if (Conversation* conversation = Find(handle)) {
     util::LogError("[Script] {}: {} ({})", conversation->path, error.what(),
-                   conversation->owner);
+                   FormatConversationOwner(*conversation));
     Close(*conversation, true);
   } else {
     util::LogError("[Script] {}", error.what());

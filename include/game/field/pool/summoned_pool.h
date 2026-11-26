@@ -80,6 +80,7 @@ class SummonedPool {
                  std::vector<summoned::Summoned>& out);
 
   [[nodiscard]] summoned::Summoned* Find(ObjectId id) {
+    next_expire_ = summoned::SummonedClock::time_point{};
     return summoned_.Find(id);
   }
   [[nodiscard]] const summoned::Summoned* Find(ObjectId id) const {
@@ -93,6 +94,11 @@ class SummonedPool {
   [[nodiscard]] size_t CountOwned(uint32_t owner_id, int32_t skill_id) const;
   [[nodiscard]] std::span<const summoned::Summoned> summoned() const {
     return summoned_.objects();
+  }
+  [[nodiscard]] bool empty() const { return summoned_.empty(); }
+  [[nodiscard]] bool NeedsUpdate(
+      summoned::SummonedClock::time_point now) const {
+    return !summoned_.empty() && now >= next_expire_;
   }
 
   // LP 747 kDefault for every summon already in the field
@@ -125,6 +131,8 @@ class SummonedPool {
 
  private:
   ObjectSlots<summoned::Summoned> summoned_;
+  summoned::SummonedClock::time_point next_expire_ =
+      summoned::SummonedClock::time_point::max();
 };
 
 }  // namespace lonems::game::field

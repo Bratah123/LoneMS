@@ -283,7 +283,12 @@ OutPacket MobMove(const uint32_t object_id, const MobMoveInfo& move,
   for (const int16_t time : move.rand_times) {
     packet.Encode2(static_cast<uint16_t>(time));
   }
-  path.Encode(packet, false);
+  if (const std::span<const uint8_t> raw = path.raw_without_trailer();
+      !raw.empty()) {
+    packet.EncodeBuffer(raw);
+  } else {
+    path.Encode(packet, false);
+  }
   packet.Encode1(move.unknown_after_path ? 1 : 0);
   return packet;
 }

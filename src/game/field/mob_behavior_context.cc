@@ -33,12 +33,20 @@ MobBehaviorContext::MobBehaviorContext(field::Field& field,
                                        MobActionQueue* queue,
                                        const uint32_t mob_id,
                                        const MobStatClock::time_point now,
-                                       const std::string_view behavior)
+                                       const std::string_view behavior,
+                                       const bool has_behavior)
     : field_(&field),
       queue_(queue),
       mob_id_(mob_id),
       now_(now),
-      behavior_(behavior) {}
+      behavior_(behavior),
+      has_behavior_(has_behavior) {}
+
+MobBehaviorContext::~MobBehaviorContext() {
+  if (has_behavior_) {
+    field_->RefreshMobDeadline(mob_id_);
+  }
+}
 
 util::Rng* MobBehaviorContext::rng() const { return field_->rng(); }
 

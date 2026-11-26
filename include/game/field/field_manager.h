@@ -38,6 +38,7 @@ inline constexpr std::chrono::milliseconds kFieldBroadcastFlushInterval{50};
 static_assert(kFieldTickInterval % kFieldBroadcastFlushInterval ==
               std::chrono::milliseconds::zero());
 inline constexpr std::chrono::minutes kFieldExpireTime{5};
+inline constexpr std::chrono::seconds kFieldExpireSweepInterval{5};
 // Henesys, where a user goes when neither the field nor its return map exists
 inline constexpr int32_t kSafeFallbackField = 100000000;
 
@@ -88,6 +89,8 @@ class FieldManager {
                     FieldClock::time_point now);
   // The warps mob skills queued in shared fields, after the packet or tick
   void RunPendingWarps(FieldClock::time_point now);
+  void MarkFieldActive(Field& field) const;
+  void NotePendingWarp(Field& field) const;
   void Update(FieldClock::time_point now);
   void FlushBroadcasts();
 
@@ -178,6 +181,8 @@ class FieldManager {
   FieldChannel channel_;
   // The shared fields, sorted by id. An instance owns its own copies
   std::vector<std::unique_ptr<Field>> fields_;
+  mutable std::vector<Field*> active_fields_;
+  mutable std::vector<Field*> pending_warp_fields_;
   mini_room::ShopDirectory* shop_directory_ = nullptr;
   // Sorted by id. Declared after fields_, so instances go first
   std::vector<std::unique_ptr<FieldInstance>> instances_;
@@ -185,6 +190,7 @@ class FieldManager {
   std::vector<InstanceCreation> recent_creations_;
   FieldClock::time_point last_full_tick_;
   FieldClock::time_point next_tick_;
+  FieldClock::time_point next_expire_sweep_;
   uint32_t sub_tick_ = 0;
   bool stopped_ = false;
   std::function<void(user::User&)> on_user_transferred_;

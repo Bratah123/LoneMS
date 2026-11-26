@@ -341,10 +341,22 @@ HundredBingo::Card* HundredBingo::Find(const uint32_t character_id) {
 
 void HundredBingo::SendToPlayers(const Field& field,
                                  const net::OutPacket& packet) const {
+  field.user_pool().FlushBroadcasts();
+  const user::User* first = nullptr;
+  size_t recipients = 0;
   for (const Card& card : cards_) {
-    if (card.present) {
-      WorldEventSendTo(field, card.character_id, packet);
+    if (!card.present) {
+      continue;
     }
+    const user::User* user = field.user_pool().Find(card.character_id);
+    if (user != nullptr && user->has_socket()) {
+      user->socket().SendBroadcastPacket(packet);
+      first = first == nullptr ? user : first;
+      ++recipients;
+    }
+  }
+  if (first != nullptr) {
+    first->socket().LogBroadcast(packet, recipients);
   }
 }
 
@@ -544,10 +556,22 @@ void HundredRps::Resolve(const Field& field, util::Rng& rng,
 
 void HundredRps::SendToPlayers(const Field& field,
                                const net::OutPacket& packet) const {
+  field.user_pool().FlushBroadcasts();
+  const user::User* first = nullptr;
+  size_t recipients = 0;
   for (const Player& player : players_) {
-    if (player.present) {
-      WorldEventSendTo(field, player.character_id, packet);
+    if (!player.present) {
+      continue;
     }
+    const user::User* user = field.user_pool().Find(player.character_id);
+    if (user != nullptr && user->has_socket()) {
+      user->socket().SendBroadcastPacket(packet);
+      first = first == nullptr ? user : first;
+      ++recipients;
+    }
+  }
+  if (first != nullptr) {
+    first->socket().LogBroadcast(packet, recipients);
   }
 }
 

@@ -228,36 +228,4 @@ void Field::ForgetMobCallSkills(const ObjectId mob_id) {
   }
 }
 
-void Field::NoteUserArrival(const uint32_t character_id,
-                            const FieldClock::time_point now) {
-  const auto found = std::ranges::find(user_arrivals_, character_id,
-                                       &FieldUserArrival::character_id);
-  if (found != user_arrivals_.end()) {
-    found->at = now;
-    return;
-  }
-  user_arrivals_.push_back(
-      FieldUserArrival{.character_id = character_id, .at = now});
-}
-
-void Field::ForgetUserArrival(const uint32_t character_id) {
-  const auto found = std::ranges::find(user_arrivals_, character_id,
-                                       &FieldUserArrival::character_id);
-  if (found == user_arrivals_.end()) {
-    return;
-  }
-  *found = user_arrivals_.back();
-  user_arrivals_.pop_back();
-}
-
-std::optional<FieldClock::time_point> Field::UserArrivedAt(
-    const uint32_t character_id) const {
-  const auto found = std::ranges::find(user_arrivals_, character_id,
-                                       &FieldUserArrival::character_id);
-  if (found == user_arrivals_.end()) {
-    return std::nullopt;
-  }
-  return found->at;
-}
-
 }  // namespace lonems::game::field

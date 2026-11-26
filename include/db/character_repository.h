@@ -25,8 +25,11 @@ namespace lonems::db {
                                          const CharacterRows& rows);
 
 // Run inside one Transaction. Saves in id order, a stale one writes nothing
-[[nodiscard]] Status SaveCharacters(Connection& connection,
-                                    std::span<const CharacterRows> rows);
+[[nodiscard]] Status SaveCharacters(
+    Connection& connection, std::span<const CharacterRows> rows,
+    std::vector<const CharacterRows*>* written = nullptr);
+
+void ConfirmCharacterRecordMask(const CharacterRows& rows);
 
 [[nodiscard]] Result<int64_t> AllocateItemSnBlock(Connection& connection);
 

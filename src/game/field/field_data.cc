@@ -204,8 +204,8 @@ bool LoadImitatedEquips(FileLoader& loader, const toml::table& row,
       continue;
     }
     const auto item_id = static_cast<int32_t>(*value);
-    const auto part =
-        static_cast<size_t>(character::GetBodyPartFromItem(item_id, gender));
+    const auto part = static_cast<size_t>(
+        std::to_underlying(character::GetBodyPartFromItem(item_id, gender)));
     if (part == 0 || part >= character::kBodyPartCount ||
         wz::ItemInfo::Get().GetItem(item_id) == nullptr) {
       loader.Error(entry, "equips",
@@ -442,6 +442,131 @@ size_t FieldDataInfo::npc_count() const {
     count += field.npcs.size();
   }
   return count;
+}
+
+namespace {
+
+constexpr int32_t kDefaultFootholdBucketWidth = 128;
+constexpr int32_t kMaxFootholdBuckets = 4096;
+
+}  // namespace
+
+FootholdIndex::FootholdIndex(const wz::FieldTemplate& field_template)
+    : field_template_(&field_template) {
+  const std::span<const wz::StaticFoothold> footholds =
+      field_template.footholds();
+  if (footholds.empty()) {
+    return;
+  }
+  FootholdExtent extent{.left = std::numeric_limits<int32_t>::max(),
+                        .right = std::numeric_limits<int32_t>::min(),
+                        .top = std::numeric_limits<int32_t>::max(),
+                        .bottom = std::numeric_limits<int32_t>::min()};
+  int32_t min_x = std::numeric_limits<int32_t>::max();
+  int32_t max_x = std::numeric_limits<int32_t>::min();
+  size_t non_wall_count = 0;
+  for (const wz::StaticFoothold& foothold : footholds) {
+    const int32_t x_lo = std::min(int32_t{foothold.x1}, int32_t{foothold.x2});
+    const int32_t x_hi = std::max(int32_t{foothold.x1}, int32_t{foothold.x2});
+    extent.left = std::min(extent.left, x_lo);
+    extent.right = std::max(extent.right, x_hi);
+    extent.top =
+        std::min({extent.top, int32_t{foothold.y1}, int32_t{foothold.y2}});
+    extent.bottom =
+        std::max({extent.bottom, int32_t{foothold.y1}, int32_t{foothold.y2}});
+    if (foothold.x1 != foothold.x2) {
+      min_x = std::min(min_x, x_lo);
+      max_x = std::max(max_x, x_hi);
+      ++non_wall_count;
+    }
+  }
+  extent_ = extent;
+  if (non_wall_count == 0) {
+    return;
+  }
+  bucket_min_x_ = min_x;
+  bucket_max_x_ = max_x;
+  const int64_t span_x = int64_t{max_x} - min_x;
+  int32_t width = kDefaultFootholdBucketWidth;
+  if (span_x / width + 1 > kMaxFootholdBuckets) {
+    width = static_cast<int32_t>((span_x / kMaxFootholdBuckets) + 1);
+  }
+  bucket_width_ = width;
+  const auto bucket_count = static_cast<size_t>((span_x / width) + 1);
+  std::vector<uint32_t> counts(bucket_count, 0);
+  for (const wz::StaticFoothold& foothold : footholds) {
+    if (foothold.x1 == foothold.x2) {
+      continue;
+    }
+    const size_t lo = BucketIndex(std::min(foothold.x1, foothold.x2));
+    const size_t hi = BucketIndex(std::max(foothold.x1, foothold.x2));
+    for (size_t bucket = lo; bucket <= hi; ++bucket) {
+      ++counts[bucket];
+    }
+  }
+  bucket_offsets_.resize(bucket_count + 1, 0);
+  for (size_t bucket = 0; bucket < bucket_count; ++bucket) {
+    bucket_offsets_[bucket + 1] = bucket_offsets_[bucket] + counts[bucket];
+  }
+  bucket_entries_.resize(bucket_offsets_.back());
+  std::vector<uint32_t> write = bucket_offsets_;
+  for (uint32_t index = 0; index < footholds.size(); ++index) {
+    const wz::StaticFoothold& foothold = footholds[index];
+    if (foothold.x1 == foothold.x2) {
+      continue;
+    }
+    const size_t lo = BucketIndex(std::min(foothold.x1, foothold.x2));
+    const size_t hi = BucketIndex(std::max(foothold.x1, foothold.x2));
+    for (size_t bucket = lo; bucket <= hi; ++bucket) {
+      bucket_entries_[write[bucket]++] = index;
+    }
+  }
+}
+
+size_t FootholdIndex::BucketIndex(const int32_t x) const {
+  return static_cast<size_t>((int64_t{x} - bucket_min_x_) / bucket_width_);
+}
+
+std::span<const uint32_t> FootholdIndex::BucketAt(const int32_t x) const {
+  if (bucket_offsets_.empty() || x < bucket_min_x_ || x > bucket_max_x_) {
+    return {};
+  }
+  const size_t bucket = BucketIndex(x);
+  const uint32_t start = bucket_offsets_[bucket];
+  const uint32_t end = bucket_offsets_[bucket + 1];
+  return std::span(bucket_entries_).subspan(start, end - start);
+}
+
+std::optional<FootholdPoint> FootholdIndex::GetFootholdUnderneath(
+    const int32_t x, const int32_t y) const {
+  if (field_template_ == nullptr) {
+    return std::nullopt;
+  }
+  const std::span<const uint32_t> candidates = BucketAt(x);
+  if (candidates.empty()) {
+    return std::nullopt;
+  }
+  const std::span<const wz::StaticFoothold> footholds =
+      field_template_->footholds();
+  std::optional<FootholdPoint> best;
+  for (const uint32_t index : candidates) {
+    const wz::StaticFoothold& foothold = footholds[index];
+    if (x < std::min(foothold.x1, foothold.x2) ||
+        x > std::max(foothold.x1, foothold.x2)) {
+      continue;
+    }
+    const int64_t rise = int64_t{foothold.y2} - foothold.y1;
+    const int64_t run = int64_t{foothold.x2} - foothold.x1;
+    const auto ground =
+        static_cast<int32_t>(foothold.y1 + (rise * (x - foothold.x1)) / run);
+    if (ground + kOnFootholdTolerance < y) {
+      continue;
+    }
+    if (!best || ground < best->y) {
+      best = FootholdPoint{.foothold = foothold.sn, .y = ground};
+    }
+  }
+  return best;
 }
 
 std::optional<FootholdPoint> GetFootholdUnderneath(

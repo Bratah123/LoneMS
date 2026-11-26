@@ -10,7 +10,8 @@ namespace lonems::game::combat {
 using skill::SkillId;
 using stat::CharacterTemporaryStat;
 
-LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPBeforeDarkness, 0xD30E36) {
+LONEMS_DAMAGE_BRANCH_CTS(DamageBranchStep::kPBeforeDarkness, 0xD30E36,
+                         CharacterTemporaryStat::kMorph) {
   const int32_t reason =
       context.TemporaryReason(CharacterTemporaryStat::kMorph);
   if (reason == skill::SkillIdValue(SkillId::kKaiser3FinalForm) ||

@@ -5,6 +5,7 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <span>
 
 #include "net/client_version.h"
@@ -24,6 +25,8 @@ constexpr size_t kFirstSegment = 0x5B0;
 constexpr size_t kFirstSegmentLarge = 0x5AC;
 constexpr size_t kLargePacket = 0xFF00;
 constexpr size_t kSegment = 0x5B4;
+constexpr size_t kKeystreamBlocks = (kSegment + kBlockSize - 1) / kBlockSize;
+constexpr size_t kKeystreamBytes = kKeystreamBlocks * kBlockSize;
 
 constexpr uint8_t GfMul(uint8_t a, uint8_t b) {
   uint8_t product = 0;
@@ -187,70 +190,140 @@ std::array<uint8_t, kBlockSize> ExpandIv(const Iv& iv) {
   return block;
 }
 
+void XorBytesPortable(uint8_t* dst, const uint8_t* src, const uint8_t* key,
+                      const size_t length) {
+  size_t i = 0;
+  for (; i + sizeof(uint64_t) <= length; i += sizeof(uint64_t)) {
+    uint64_t input = 0;
+    uint64_t mask = 0;
+    std::memcpy(&input, src + i, sizeof(input));
+    std::memcpy(&mask, key + i, sizeof(mask));
+    const uint64_t output = input ^ mask;
+    std::memcpy(dst + i, &output, sizeof(output));
+  }
+  for (; i < length; ++i) {
+    dst[i] = static_cast<uint8_t>(src[i] ^ key[i]);
+  }
+}
+
 // Wizet restarts OFB from the IV every 0x5B0 (then 0x5B4) bytes
-template <typename SegmentCrypt>
-void CryptSegments(const std::span<uint8_t> data, const Iv& iv,
-                   SegmentCrypt segment_crypt) {
-  size_t segment =
-      data.size() > kLargePacket ? kFirstSegmentLarge : kFirstSegment;
+void CryptCopyPortable(const std::span<uint8_t> dst,
+                       const std::span<const uint8_t> src, const Iv& iv) {
+  const size_t size = src.size();
+  if (size == 0) {
+    return;
+  }
+  const size_t first_segment =
+      size > kLargePacket ? kFirstSegmentLarge : kFirstSegment;
+  if (size <= first_segment) {
+    std::array<uint8_t, kBlockSize> block = ExpandIv(iv);
+    for (size_t offset = 0; offset < size; offset += kBlockSize) {
+      EncryptBlockPortable(block);
+      const size_t chunk = std::min(kBlockSize, size - offset);
+      XorBytesPortable(dst.data() + offset, src.data() + offset, block.data(),
+                       chunk);
+    }
+    return;
+  }
+  const size_t needed =
+      std::max(first_segment, std::min(kSegment, size - first_segment));
+  alignas(8) std::array<uint8_t, kKeystreamBytes> keystream{};
+  std::array<uint8_t, kBlockSize> block = ExpandIv(iv);
+  for (size_t offset = 0; offset < needed; offset += kBlockSize) {
+    EncryptBlockPortable(block);
+    std::memcpy(keystream.data() + offset, block.data(), kBlockSize);
+  }
+  size_t segment = first_segment;
   size_t offset = 0;
-  while (offset < data.size()) {
-    segment = std::min(segment, data.size() - offset);
-    segment_crypt(data.subspan(offset, segment), iv);
-    offset += segment;
+  while (offset < size) {
+    const size_t chunk = std::min(segment, size - offset);
+    XorBytesPortable(dst.data() + offset, src.data() + offset, keystream.data(),
+                     chunk);
+    offset += chunk;
     segment = kSegment;
   }
 }
 
-void CryptSegmentPortable(const std::span<uint8_t> segment, const Iv& iv) {
-  std::array<uint8_t, kBlockSize> block = ExpandIv(iv);
-  for (size_t i = 0; i < segment.size(); ++i) {
-    if (i % kBlockSize == 0) {
-      EncryptBlockPortable(block);
-    }
-    segment[i] ^= block[i % kBlockSize];
+#ifdef LONEMS_HAS_AES_NI
+
+__attribute__((target("aes,sse2"))) inline __m128i AesEncryptBlock(
+    __m128i state, const __m128i* keys) {
+  state = _mm_xor_si128(state, _mm_load_si128(&keys[0]));
+  for (int round = 1; round < 14; ++round) {
+    state = _mm_aesenc_si128(state, _mm_load_si128(&keys[round]));
+  }
+  return _mm_aesenclast_si128(state, _mm_load_si128(&keys[14]));
+}
+
+__attribute__((target("aes,sse2"))) void XorBytesAesNi(uint8_t* dst,
+                                                       const uint8_t* src,
+                                                       const uint8_t* key,
+                                                       const size_t length) {
+  size_t i = 0;
+  for (; i + kBlockSize <= length; i += kBlockSize) {
+    const __m128i plain =
+        _mm_loadu_si128(reinterpret_cast<const __m128i*>(src + i));
+    const __m128i mask =
+        _mm_load_si128(reinterpret_cast<const __m128i*>(key + i));
+    _mm_storeu_si128(reinterpret_cast<__m128i*>(dst + i),
+                     _mm_xor_si128(plain, mask));
+  }
+  for (; i < length; ++i) {
+    dst[i] = static_cast<uint8_t>(src[i] ^ key[i]);
   }
 }
 
-void CryptPortable(const std::span<uint8_t> data, const Iv& iv) {
-  CryptSegments(data, iv, CryptSegmentPortable);
-}
-
-#ifdef LONEMS_HAS_AES_NI
-
-__attribute__((target("aes,sse2"))) void CryptSegmentAesNi(
-    const std::span<uint8_t> segment, const Iv& iv) {
+__attribute__((target("aes,sse2"))) void CryptCopyAesNi(
+    const std::span<uint8_t> dst, const std::span<const uint8_t> src,
+    const Iv& iv) {
+  const size_t size = src.size();
+  if (size == 0) {
+    return;
+  }
   const auto* keys = reinterpret_cast<const __m128i*>(kRoundKeyBytes.data());
   const std::array<uint8_t, kBlockSize> expanded = ExpandIv(iv);
   __m128i state =
       _mm_loadu_si128(reinterpret_cast<const __m128i*>(expanded.data()));
-  size_t i = 0;
-  while (i < segment.size()) {
-    state = _mm_xor_si128(state, _mm_load_si128(&keys[0]));
-    for (int round = 1; round < 14; ++round) {
-      state = _mm_aesenc_si128(state, _mm_load_si128(&keys[round]));
-    }
-    state = _mm_aesenclast_si128(state, _mm_load_si128(&keys[14]));
-    const size_t chunk = std::min(kBlockSize, segment.size() - i);
-    uint8_t* target = segment.data() + i;
-    if (chunk == kBlockSize) {
-      const __m128i plain =
-          _mm_loadu_si128(reinterpret_cast<const __m128i*>(target));
-      _mm_storeu_si128(reinterpret_cast<__m128i*>(target),
-                       _mm_xor_si128(plain, state));
-    } else {
-      alignas(16) std::array<uint8_t, kBlockSize> keystream;
-      _mm_store_si128(reinterpret_cast<__m128i*>(keystream.data()), state);
-      for (size_t j = 0; j < chunk; ++j) {
-        target[j] ^= keystream[j];
+  const size_t first_segment =
+      size > kLargePacket ? kFirstSegmentLarge : kFirstSegment;
+  if (size <= first_segment) {
+    size_t i = 0;
+    while (i < size) {
+      state = AesEncryptBlock(state, keys);
+      const size_t chunk = std::min(kBlockSize, size - i);
+      if (chunk == kBlockSize) {
+        const __m128i plain =
+            _mm_loadu_si128(reinterpret_cast<const __m128i*>(src.data() + i));
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(dst.data() + i),
+                         _mm_xor_si128(plain, state));
+      } else {
+        alignas(16) std::array<uint8_t, kBlockSize> tail;
+        _mm_store_si128(reinterpret_cast<__m128i*>(tail.data()), state);
+        for (size_t j = 0; j < chunk; ++j) {
+          dst[i + j] = static_cast<uint8_t>(src[i + j] ^ tail[j]);
+        }
       }
+      i += chunk;
     }
-    i += chunk;
+    return;
   }
-}
-
-void CryptAesNi(const std::span<uint8_t> data, const Iv& iv) {
-  CryptSegments(data, iv, CryptSegmentAesNi);
+  const size_t needed =
+      std::max(first_segment, std::min(kSegment, size - first_segment));
+  alignas(16) std::array<uint8_t, kKeystreamBytes> keystream;
+  for (size_t offset = 0; offset < needed; offset += kBlockSize) {
+    state = AesEncryptBlock(state, keys);
+    _mm_store_si128(reinterpret_cast<__m128i*>(keystream.data() + offset),
+                    state);
+  }
+  size_t segment = first_segment;
+  size_t offset = 0;
+  while (offset < size) {
+    const size_t chunk = std::min(segment, size - offset);
+    XorBytesAesNi(dst.data() + offset, src.data() + offset, keystream.data(),
+                  chunk);
+    offset += chunk;
+    segment = kSegment;
+  }
 }
 
 bool DetectAesNi() noexcept {
@@ -263,8 +336,9 @@ bool DetectAesNi() noexcept {
 
 #else
 
-void CryptAesNi(const std::span<uint8_t> data, const Iv& iv) {
-  CryptPortable(data, iv);
+void CryptCopyAesNi(const std::span<uint8_t> dst,
+                    const std::span<const uint8_t> src, const Iv& iv) {
+  CryptCopyPortable(dst, src, iv);
 }
 
 bool DetectAesNi() noexcept { return false; }
@@ -301,10 +375,15 @@ constexpr std::array<uint8_t, 256> kShuffle = {
 }  // namespace
 
 void AesCipher::Crypt(const std::span<uint8_t> data, const Iv& iv) {
+  CryptCopy(data, data, iv);
+}
+
+void AesCipher::CryptCopy(const std::span<uint8_t> dst,
+                          const std::span<const uint8_t> src, const Iv& iv) {
   if (kUseAesNi) {
-    CryptAesNi(data, iv);
+    CryptCopyAesNi(dst, src, iv);
   } else {
-    CryptPortable(data, iv);
+    CryptCopyPortable(dst, src, iv);
   }
 }
 

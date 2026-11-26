@@ -134,6 +134,20 @@ class MobPool {
     return mobs_.objects();
   }
   [[nodiscard]] std::span<mob::Mob> mutable_mobs() { return mobs_.objects(); }
+  [[nodiscard]] FieldClock::time_point min_deadline() const {
+    return min_deadline_;
+  }
+  [[nodiscard]] std::span<const FieldClock::time_point> deadlines() const {
+    return deadlines_;
+  }
+  void RefreshDeadline(ObjectId object_id);
+  void RefreshDeadlineAt(size_t index);
+  void RecomputeMinDeadline();
+  void NoteMobDead(ObjectId object_id);
+  void NoteMobZoneChange(int32_t delta);
+  [[nodiscard]] size_t active_zone_mob_count() const {
+    return active_zone_mob_count_;
+  }
   [[nodiscard]] std::span<const MobGen> gens() const { return gens_; }
   [[nodiscard]] const MobCapacity& capacity() const { return capacity_; }
   void IncreasePopulation(int32_t percent);
@@ -190,7 +204,12 @@ class MobPool {
     mob_scaler_ = scaler;
   }
   // Off: no Map.wz life spawns or comes back, the first fill included
-  void set_respawn(const bool on) { respawn_ = on; }
+  void set_respawn(const bool on) {
+    respawn_ = on;
+    if (on) {
+      next_due_regen_ = FieldClock::time_point{};
+    }
+  }
   [[nodiscard]] bool respawn() const { return respawn_; }
   // Each wanted Map.wz life spawns once at the first user and never again
   void set_single_spawn(bool (*const wanted)(int32_t template_id)) {
@@ -237,12 +256,19 @@ class MobPool {
                   const UserPool& users,
                   std::unique_ptr<mob::MobBehavior> carried);
   void CountAlive(int32_t template_id, int32_t delta);
+  void AdjustSummonerCount(ObjectId summoner, int32_t delta);
   void NoteControllerChange(const mob::Mob& mob, uint32_t old_controller);
 
   ObjectSlots<mob::Mob> mobs_;
+  std::vector<FieldClock::time_point> deadlines_;
+  FieldClock::time_point min_deadline_ = FieldClock::time_point::max();
+  std::vector<std::pair<ObjectId, uint32_t>> summoner_counts_;
+  size_t active_zone_mob_count_ = 0;
   int32_t field_id_ = 0;
   bool buffed_ = false;
   std::vector<MobGen> gens_;
+  std::vector<uint32_t> timed_gens_;
+  FieldClock::time_point next_due_regen_ = FieldClock::time_point::max();
   std::vector<uint32_t> refill_candidates_;
   std::vector<AliveRequirement> alive_requirements_;
   std::vector<MobBehaviorEvent> behavior_events_;

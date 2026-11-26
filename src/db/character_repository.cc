@@ -1,13 +1,16 @@
 #include "db/character_repository.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <mutex>
 #include <optional>
 #include <span>
 #include <string_view>
 #include <tuple>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -28,6 +31,114 @@ namespace {
 
 // Not a server code. Fails the transaction, so neither owner is half written
 constexpr uint32_t kErrorStaleTrunk = 101;
+constexpr size_t kMaxCachedPopulatedMasks = 65536;
+constexpr size_t kStackOwnedBatchSize = 32;
+constexpr size_t kMaxStackOwnedRecordBytes = 128;
+
+enum class ChildTable : size_t {
+  kItems,
+  kSkillRecords,
+  kQuestRecords,
+  kQuestRecordsEx,
+#define LONEMS_RECORD_ENUM(Type, ...) kRecord_##Type,
+  LONEMS_CHARACTER_RECORD_TABLES(LONEMS_RECORD_ENUM)
+#undef LONEMS_RECORD_ENUM
+#define LONEMS_KEY_MAPPED_ENUM(Type, ...) kKeyMapped_##Type,
+      LONEMS_KEY_MAPPED_TABLES(LONEMS_KEY_MAPPED_ENUM)
+#undef LONEMS_KEY_MAPPED_ENUM
+          kCount
+};
+
+static_assert(std::to_underlying(ChildTable::kCount) <= 64);
+
+constexpr uint64_t TableBit(const ChildTable table) noexcept {
+  return uint64_t{1} << std::to_underlying(table);
+}
+
+uint64_t ComputePopulatedMask(const CharacterRows& rows) noexcept {
+  uint64_t mask = 0;
+  if (!rows.items.empty()) {
+    mask |= TableBit(ChildTable::kItems);
+  }
+  if (!rows.skill_records.empty()) {
+    mask |= TableBit(ChildTable::kSkillRecords);
+  }
+  if (!rows.quest_records.empty()) {
+    mask |= TableBit(ChildTable::kQuestRecords);
+  }
+  if (!rows.quest_records_ex.empty()) {
+    mask |= TableBit(ChildTable::kQuestRecordsEx);
+  }
+#define LONEMS_MASK_RECORDS(Type, member, ...)    \
+  if (!rows.records.member.empty()) {             \
+    mask |= TableBit(ChildTable::kRecord_##Type); \
+  }
+  LONEMS_CHARACTER_RECORD_TABLES(LONEMS_MASK_RECORDS)
+#undef LONEMS_MASK_RECORDS
+#define LONEMS_MASK_KEY_MAPPED(Type, member, ...)    \
+  if (!rows.key_mapped.member.empty()) {             \
+    mask |= TableBit(ChildTable::kKeyMapped_##Type); \
+  }
+  LONEMS_KEY_MAPPED_TABLES(LONEMS_MASK_KEY_MAPPED)
+#undef LONEMS_MASK_KEY_MAPPED
+  return mask;
+}
+
+struct PopulatedMaskEntry {
+  uint64_t confirmed_seq = 0;
+  uint64_t max_started_seq = 0;
+  uint64_t mask = ~uint64_t{0};
+};
+
+std::mutex g_populated_masks_mutex;
+std::unordered_map<uint32_t, PopulatedMaskEntry> g_populated_masks;
+
+void SetLoadedPopulatedMask(const uint32_t character_id,
+                            const uint64_t save_seq, const uint64_t mask) {
+  const std::scoped_lock lock(g_populated_masks_mutex);
+  if (const auto found = g_populated_masks.find(character_id);
+      found != g_populated_masks.end()) {
+    if (save_seq < found->second.max_started_seq) {
+      found->second.mask |= mask;
+    } else {
+      found->second = {
+          .confirmed_seq = save_seq, .max_started_seq = save_seq, .mask = mask};
+    }
+    return;
+  }
+  if (g_populated_masks.size() >= kMaxCachedPopulatedMasks) {
+    g_populated_masks.clear();
+  }
+  g_populated_masks.emplace(character_id,
+                            PopulatedMaskEntry{.confirmed_seq = save_seq,
+                                               .max_started_seq = save_seq,
+                                               .mask = mask});
+}
+
+uint64_t TakeSaveDeleteMask(const uint32_t character_id,
+                            const uint64_t save_seq, const uint64_t new_mask) {
+  const std::scoped_lock lock(g_populated_masks_mutex);
+  const auto found = g_populated_masks.find(character_id);
+  if (found == g_populated_masks.end()) {
+    if (g_populated_masks.size() < kMaxCachedPopulatedMasks) {
+      g_populated_masks.emplace(character_id,
+                                PopulatedMaskEntry{.confirmed_seq = 0,
+                                                   .max_started_seq = save_seq,
+                                                   .mask = ~uint64_t{0}});
+    }
+    return ~uint64_t{0};
+  }
+  found->second.max_started_seq =
+      std::max(found->second.max_started_seq, save_seq);
+  const uint64_t delete_mask = found->second.mask | new_mask;
+  found->second.mask = delete_mask;
+  return delete_mask;
+}
+
+void ErasePopulatedMask(const uint32_t character_id) {
+  const std::scoped_lock lock(g_populated_masks_mutex);
+  g_populated_masks.erase(character_id);
+}
 
 template <typename Row>
 Status InsertRows(Connection& connection, const StatementId id,
@@ -50,16 +161,52 @@ template <typename Record>
 Status InsertRecords(Connection& connection, const StatementId id,
                      const uint32_t character_id,
                      const std::vector<Record>& records) {
-  std::vector<OwnedRecord<Record>> owned;
-  owned.reserve(records.size());
-  for (const Record& record : records) {
-    owned.push_back({.character_id = character_id, .record = record});
+  if (records.empty()) {
+    return {};
   }
-  return InsertRows(connection, id, owned);
+  Statement& statement = connection.statement(id);
+  if (records.size() == 1 || !statement.bulk_supported()) {
+    for (const Record& record : records) {
+      if (auto status = statement.ExecuteTuple(
+              std::tuple_cat(std::tie(character_id), record.Columns()));
+          !status) {
+        return status;
+      }
+    }
+    return {};
+  }
+  if constexpr (sizeof(OwnedRecord<Record>) <= kMaxStackOwnedRecordBytes) {
+    if (records.size() <= kStackOwnedBatchSize) {
+      std::array<OwnedRecord<Record>, kStackOwnedBatchSize> batch{};
+      for (size_t i = 0; i < records.size(); ++i) {
+        batch[i] = {.character_id = character_id, .record = records[i]};
+      }
+      return statement.ExecuteRows(
+          std::span<const OwnedRecord<Record>>(batch.data(), records.size()));
+    }
+  }
+  const size_t chunk_size = std::min(records.size(), kMaxBulkRows);
+  std::vector<OwnedRecord<Record>> owned;
+  owned.reserve(chunk_size);
+  for (size_t first = 0; first < records.size(); first += chunk_size) {
+    const size_t count = std::min(chunk_size, records.size() - first);
+    owned.clear();
+    for (size_t i = 0; i < count; ++i) {
+      owned.push_back(
+          {.character_id = character_id, .record = records[first + i]});
+    }
+    if (auto status =
+            statement.ExecuteRows(std::span<const OwnedRecord<Record>>(owned));
+        !status) {
+      return status;
+    }
+  }
+  return {};
 }
 
 Status ReplaceCharacterRecords(Connection& connection,
-                               const CharacterRows& rows) {
+                               const CharacterRows& rows,
+                               const uint64_t delete_mask) {
   const uint32_t id = rows.character.id;
   if (auto status =
           connection.statement(StatementId::kDeleteCharacterDataEx).Execute(id);
@@ -72,31 +219,41 @@ Status ReplaceCharacterRecords(Connection& connection,
       !status) {
     return status;
   }
-#define LONEMS_REPLACE_RECORDS(Type, member, ...)                             \
-  if (auto status = connection.statement(StatementId::kDelete##Type##Records) \
-                        .Execute(id);                                         \
-      !status) {                                                              \
-    return status;                                                            \
-  }                                                                           \
-  if (auto status =                                                           \
-          InsertRecords(connection, StatementId::kInsert##Type##Records, id,  \
-                        rows.records.member);                                 \
-      !status) {                                                              \
-    return status;                                                            \
+#define LONEMS_REPLACE_RECORDS(Type, member, ...)                              \
+  if ((delete_mask & TableBit(ChildTable::kRecord_##Type)) != 0) {             \
+    if (auto status =                                                          \
+            connection.statement(StatementId::kDelete##Type##Records)          \
+                .Execute(id);                                                  \
+        !status) {                                                             \
+      return status;                                                           \
+    }                                                                          \
+  }                                                                            \
+  if (!rows.records.member.empty()) {                                          \
+    if (auto status =                                                          \
+            InsertRecords(connection, StatementId::kInsert##Type##Records, id, \
+                          rows.records.member);                                \
+        !status) {                                                             \
+      return status;                                                           \
+    }                                                                          \
   }
   LONEMS_CHARACTER_RECORD_TABLES(LONEMS_REPLACE_RECORDS)
 #undef LONEMS_REPLACE_RECORDS
-#define LONEMS_REPLACE_KEY_MAPPED(Type, member, ...)                          \
-  if (auto status = connection.statement(StatementId::kDelete##Type##Records) \
-                        .Execute(id);                                         \
-      !status) {                                                              \
-    return status;                                                            \
-  }                                                                           \
-  if (auto status =                                                           \
-          InsertRecords(connection, StatementId::kInsert##Type##Records, id,  \
-                        rows.key_mapped.member);                              \
-      !status) {                                                              \
-    return status;                                                            \
+#define LONEMS_REPLACE_KEY_MAPPED(Type, member, ...)                           \
+  if ((delete_mask & TableBit(ChildTable::kKeyMapped_##Type)) != 0) {          \
+    if (auto status =                                                          \
+            connection.statement(StatementId::kDelete##Type##Records)          \
+                .Execute(id);                                                  \
+        !status) {                                                             \
+      return status;                                                           \
+    }                                                                          \
+  }                                                                            \
+  if (!rows.key_mapped.member.empty()) {                                       \
+    if (auto status =                                                          \
+            InsertRecords(connection, StatementId::kInsert##Type##Records, id, \
+                          rows.key_mapped.member);                             \
+        !status) {                                                             \
+      return status;                                                           \
+    }                                                                          \
   }
   LONEMS_KEY_MAPPED_TABLES(LONEMS_REPLACE_KEY_MAPPED)
 #undef LONEMS_REPLACE_KEY_MAPPED
@@ -140,38 +297,69 @@ Status LoadCharacterRecords(Connection& connection, const uint32_t character_id,
   return {};
 }
 
-Status ReplaceChildRows(Connection& connection, const CharacterRows& rows) {
+Status ReplaceChildRows(Connection& connection, const CharacterRows& rows,
+                        const uint64_t delete_mask) {
   const uint32_t id = rows.character.id;
-  for (const StatementId remove :
-       {StatementId::kDeleteItemsByCharacter,
-        StatementId::kDeleteSkillRecordsByCharacter,
-        StatementId::kDeleteQuestRecordsByCharacter,
-        StatementId::kDeleteQuestRecordsExByCharacter}) {
-    if (auto status = connection.statement(remove).Execute(id); !status) {
+  if ((delete_mask & TableBit(ChildTable::kItems)) != 0) {
+    if (auto status = connection.statement(StatementId::kDeleteItemsByCharacter)
+                          .Execute(id);
+        !status) {
       return status;
     }
   }
-  if (auto status =
-          InsertRows(connection, StatementId::kInsertItem, rows.items);
-      !status) {
-    return status;
+  if ((delete_mask & TableBit(ChildTable::kSkillRecords)) != 0) {
+    if (auto status =
+            connection.statement(StatementId::kDeleteSkillRecordsByCharacter)
+                .Execute(id);
+        !status) {
+      return status;
+    }
   }
-  if (auto status = InsertRows(connection, StatementId::kInsertSkillRecord,
-                               rows.skill_records);
-      !status) {
-    return status;
+  if ((delete_mask & TableBit(ChildTable::kQuestRecords)) != 0) {
+    if (auto status =
+            connection.statement(StatementId::kDeleteQuestRecordsByCharacter)
+                .Execute(id);
+        !status) {
+      return status;
+    }
   }
-  if (auto status = InsertRows(connection, StatementId::kInsertQuestRecord,
-                               rows.quest_records);
-      !status) {
-    return status;
+  if ((delete_mask & TableBit(ChildTable::kQuestRecordsEx)) != 0) {
+    if (auto status =
+            connection.statement(StatementId::kDeleteQuestRecordsExByCharacter)
+                .Execute(id);
+        !status) {
+      return status;
+    }
   }
-  if (auto status = InsertRows(connection, StatementId::kInsertQuestRecordEx,
-                               rows.quest_records_ex);
-      !status) {
-    return status;
+  if (!rows.items.empty()) {
+    if (auto status =
+            InsertRows(connection, StatementId::kInsertItem, rows.items);
+        !status) {
+      return status;
+    }
   }
-  return ReplaceCharacterRecords(connection, rows);
+  if (!rows.skill_records.empty()) {
+    if (auto status = InsertRows(connection, StatementId::kInsertSkillRecord,
+                                 rows.skill_records);
+        !status) {
+      return status;
+    }
+  }
+  if (!rows.quest_records.empty()) {
+    if (auto status = InsertRows(connection, StatementId::kInsertQuestRecord,
+                                 rows.quest_records);
+        !status) {
+      return status;
+    }
+  }
+  if (!rows.quest_records_ex.empty()) {
+    if (auto status = InsertRows(connection, StatementId::kInsertQuestRecordEx,
+                                 rows.quest_records_ex);
+        !status) {
+      return status;
+    }
+  }
+  return ReplaceCharacterRecords(connection, rows, delete_mask);
 }
 
 void SetOwner(CharacterRows& rows, const uint32_t character_id) {
@@ -283,6 +471,8 @@ Result<std::optional<CharacterRows>> LoadCharacter(
     return std::unexpected(std::move(linked_skills.error()));
   }
   rows.linked_skills = std::move(*linked_skills);
+  SetLoadedPopulatedMask(character_id, rows.character.save_seq,
+                         ComputePopulatedMask(rows));
   return rows;
 }
 
@@ -295,9 +485,11 @@ Result<uint32_t> CreateCharacter(Connection& connection, CharacterRows rows) {
   }
   const auto character_id = static_cast<uint32_t>(insert.insert_id());
   SetOwner(rows, character_id);
-  if (auto status = ReplaceChildRows(connection, rows); !status) {
+  if (auto status = ReplaceChildRows(connection, rows, 0); !status) {
     return std::unexpected(std::move(status.error()));
   }
+  SetLoadedPopulatedMask(character_id, rows.character.save_seq,
+                         ComputePopulatedMask(rows));
   return character_id;
 }
 
@@ -368,7 +560,9 @@ Result<bool> SaveCharacter(Connection& connection, const CharacterRows& rows) {
       return std::unexpected(std::move(status.error()));
     }
   }
-  if (auto status = ReplaceChildRows(connection, rows); !status) {
+  const uint64_t delete_mask = TakeSaveDeleteMask(
+      rows.character.id, rows.character.save_seq, ComputePopulatedMask(rows));
+  if (auto status = ReplaceChildRows(connection, rows, delete_mask); !status) {
     return std::unexpected(std::move(status.error()));
   }
   // A Put moves a serial into the trunk, so the character's row is gone by now
@@ -388,7 +582,11 @@ Result<bool> SaveCharacter(Connection& connection, const CharacterRows& rows) {
 }
 
 Status SaveCharacters(Connection& connection,
-                      const std::span<const CharacterRows> rows) {
+                      const std::span<const CharacterRows> rows,
+                      std::vector<const CharacterRows*>* const written) {
+  if (written != nullptr) {
+    written->clear();
+  }
   std::vector<const CharacterRows*> ordered;
   ordered.reserve(rows.size());
   for (const CharacterRows& row : rows) {
@@ -397,11 +595,27 @@ Status SaveCharacters(Connection& connection,
   std::ranges::sort(ordered, {},
                     [](const CharacterRows* row) { return row->character.id; });
   for (const CharacterRows* row : ordered) {
-    if (auto saved = SaveCharacter(connection, *row); !saved) {
+    auto saved = SaveCharacter(connection, *row);
+    if (!saved) {
       return std::unexpected(std::move(saved.error()));
+    }
+    if (*saved && written != nullptr) {
+      written->push_back(row);
     }
   }
   return {};
+}
+
+void ConfirmCharacterRecordMask(const CharacterRows& rows) {
+  const uint64_t mask = ComputePopulatedMask(rows);
+  const std::scoped_lock lock(g_populated_masks_mutex);
+  const auto found = g_populated_masks.find(rows.character.id);
+  if (found != g_populated_masks.end() &&
+      rows.character.save_seq >= found->second.max_started_seq &&
+      rows.character.save_seq >= found->second.confirmed_seq) {
+    found->second.confirmed_seq = rows.character.save_seq;
+    found->second.mask = mask;
+  }
 }
 
 Result<int64_t> AllocateItemSnBlock(Connection& connection) {
@@ -452,7 +666,11 @@ Result<bool> DeleteCharacter(Connection& connection, uint32_t character_id,
       !status) {
     return std::unexpected(std::move(status.error()));
   }
-  return remove.affected_rows() != 0;
+  if (remove.affected_rows() != 0) {
+    ErasePopulatedMask(character_id);
+    return true;
+  }
+  return false;
 }
 
 Result<bool> DeleteReservedCharacter(Connection& connection,
@@ -466,7 +684,11 @@ Result<bool> DeleteReservedCharacter(Connection& connection,
       !status) {
     return std::unexpected(std::move(status.error()));
   }
-  return remove.affected_rows() != 0;
+  if (remove.affected_rows() != 0) {
+    ErasePopulatedMask(character_id);
+    return true;
+  }
+  return false;
 }
 
 Result<bool> CancelReservedDeleteCharacter(Connection& connection,

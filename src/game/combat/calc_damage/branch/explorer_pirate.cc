@@ -34,7 +34,8 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPCriticalPassive, 0xD2FC5A) {
 }
 
 // Ahoy Mateys' crew: bit 2 adds critical rate, bit 1 critical damage
-LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPCriticalSetup, 0xD30710) {
+LONEMS_DAMAGE_BRANCH_CTS(DamageBranchStep::kPCriticalSetup, 0xD30710,
+                         Cts::kSpiritLink) {
   const int32_t crew = context.TemporaryValue(Cts::kSpiritLink);
   if (crew <= 0 || context.TemporaryReason(Cts::kSpiritLink) !=
                        skill::SkillIdValue(SkillId::kCaptainAhoyMateys)) {

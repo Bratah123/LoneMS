@@ -165,28 +165,25 @@ struct CubeInfo {
 [[nodiscard]] int32_t RollOption(const int32_t band, const bool additional,
                                  const wz::OptionPart part, const int32_t level,
                                  util::Rng& rng) {
+  static_assert(constants::kDefaultOptionWeight ==
+                wz::kDefaultPotentialOptionWeight);
   const std::span<const wz::PotentialOptionCandidate> all =
       wz::ItemOptionInfo::Get().GetPotentialOptions(band, additional, part);
   const auto end = std::ranges::upper_bound(
       all, level, {}, &wz::PotentialOptionCandidate::req_level);
   const std::span candidates(all.begin(), end);
-  int32_t total = 0;
-  for (const wz::PotentialOptionCandidate& candidate : candidates) {
-    total += candidate.weight != 0 ? candidate.weight
-                                   : constants::kDefaultOptionWeight;
-  }
-  if (total <= 0) {
+  if (candidates.empty()) {
     return 0;
   }
-  int32_t pick = rng.NextInt(1, total);
-  for (const wz::PotentialOptionCandidate& candidate : candidates) {
-    pick -= candidate.weight != 0 ? candidate.weight
-                                  : constants::kDefaultOptionWeight;
-    if (pick <= 0) {
-      return candidate.option_id;
-    }
+  const uint32_t total = candidates.back().cumulative_weight;
+  if (total == 0) {
+    return 0;
   }
-  return 0;
+  const auto pick =
+      static_cast<uint32_t>(rng.NextInt(1, static_cast<int32_t>(total)));
+  const auto found = std::ranges::lower_bound(
+      candidates, pick, {}, &wz::PotentialOptionCandidate::cumulative_weight);
+  return found != candidates.end() ? found->option_id : 0;
 }
 
 [[nodiscard]] int32_t RollLineCount(util::Rng& rng) {

@@ -82,7 +82,8 @@ LONEMS_DAMAGE_BRANCH_JOB(DamageBranchStep::kPCriticalPassive, 0xD300B4,
   context.ignore_defense_a12 = static_cast<double>(std::min(ignore, data.y()));
 }
 
-LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPCriticalSetup, 0xD3039E) {
+LONEMS_DAMAGE_BRANCH_CTS(DamageBranchStep::kPCriticalSetup, 0xD3039E,
+                         Cts::kExtremeArchery) {
   if (context.TemporaryReason(Cts::kExtremeArchery) ==
       skill::SkillIdValue(SkillId::kSniperRecklessHuntCrossbow)) {
     context.critical_max = util::AddWrapped(
@@ -108,7 +109,8 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPLineCount, 0xD30963) {
 }
 
 // Armor Break under a controlled mob, with level 1 data when unlearned
-LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPBeforeDefense, 0xD31FEA) {
+LONEMS_DAMAGE_BRANCH_CTS(DamageBranchStep::kPBeforeDefense, 0xD31FEA,
+                         Cts::kArmorPiercing) {
   if (context.defense <= 0.0 || context.user.temporary_stats == nullptr ||
       context.user.temporary_stats->GetExtra(Cts::kArmorPiercing, 0) == 0) {
     return;

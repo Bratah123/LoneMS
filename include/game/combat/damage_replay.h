@@ -95,6 +95,12 @@ struct ReplayTarget {
   uint8_t calc_damage_stat_refreshes = 0;
   // CMob::_ZtlSecureGet_m_nMP 0x148AC50: the attacking mob's MP if known
   std::optional<int32_t> client_mp;
+  const wz::MobTemplate* mob_template = nullptr;
+  int32_t mob_job_category = 0;
+  int32_t mob_category = 0;
+  int32_t hp_tag_color = 0;
+  int32_t fixed_damage = 0;
+  std::optional<uint8_t> equip_upgrade_group = std::nullopt;
   // Why no attack on this mob is replayed, kExact when one may be
   CalcDamageSupport support = CalcDamageSupport::kExact;
 
@@ -173,6 +179,8 @@ struct AttackReplayInput {
   std::string_view character_name;
   const AttackRequest* request = nullptr;
   const CalcDamageSkillSource* skills = nullptr;
+  const wz::SkillEntry* skill_entry = nullptr;
+  const DamageBranchSet* damage_branches = nullptr;
   // IsMDamageAttack: the sender calls MDamageForPvM
   bool magic = false;
   CalcDamageCallSite site = CalcDamageCallSite::kMeleePhysical;

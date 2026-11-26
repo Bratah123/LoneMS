@@ -31,6 +31,9 @@ bool IsMobZoneEffectMob(const Mob& mob) {
 }
 
 bool HasMobZoneEffectMob(const field::Field& field) {
+  if (field.mob_pool().active_zone_mob_count() == 0) {
+    return false;
+  }
   return std::ranges::any_of(field.mob_pool().mobs(), IsMobZoneEffectMob);
 }
 
@@ -122,6 +125,9 @@ void MobZoneDrain::Drain(field::Field& field) {
 
 int32_t MobZoneRecoveryRate(const field::Field& field, const user::User& user,
                             const MobZoneRecovery recovery) {
+  if (field.mob_pool().active_zone_mob_count() == 0) {
+    return kMobZoneFullRecoveryRate;
+  }
   int32_t rate = kMobZoneFullRecoveryRate;
   for (const Mob& mob : field.mob_pool().mobs()) {
     if (!IsMobZoneEffectMob(mob)) {

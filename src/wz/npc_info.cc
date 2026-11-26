@@ -22,22 +22,39 @@ namespace lonems::wz {
 
 namespace {
 
+struct NpcImageEntry {
+  std::string_view stem;
+  WzProperty image;
+};
+
 // CNpcTemplate::RegisterNpc 0xB71910 reads actions from Npc/<info/link>.img
-WzProperty ActionImage(const WzPackage& npc_wz, const WzProperty image) {
-  const std::string_view link = image["info"]["link"].GetString();
+WzProperty ActionImage(const std::span<const NpcImageEntry> images,
+                       const WzProperty image, const std::string_view link) {
   if (link.empty()) {
     return image;
   }
-  const WzProperty linked = npc_wz.root()[std::string(link) + ".img"];
-  return linked ? linked : image;
+  const NpcImageEntry* linked =
+      util::FindSorted(images, link, &NpcImageEntry::stem);
+  return linked != nullptr ? linked->image : image;
 }
 
 }  // namespace
 
 NpcInfo NpcInfo::Load(const WzPackage& npc_wz) {
   NpcInfo info;
+  const WzProperty root = npc_wz.root();
+  std::vector<NpcImageEntry> images;
+  images.reserve(root.child_count());
+  for (const WzProperty image : root) {
+    const std::string_view name = image.name();
+    if (name.ends_with(".img")) {
+      images.push_back(
+          {.stem = name.substr(0, name.size() - 4), .image = image});
+    }
+  }
+  std::ranges::stable_sort(images, {}, &NpcImageEntry::stem);
   std::vector<std::pair<size_t, size_t>> script_ranges;
-  for (const WzProperty image : npc_wz.root()) {
+  for (const WzProperty image : root) {
     const std::optional<int32_t> template_id = ParseImageId(image.name());
     if (!template_id) {
       continue;
@@ -46,7 +63,8 @@ NpcInfo NpcInfo::Load(const WzPackage& npc_wz) {
     npc.template_id_ = *template_id;
     npc.property_ = image;
     const WzProperty npc_info = image["info"];
-    npc.move_ = static_cast<bool>(ActionImage(npc_wz, image)["move"]);
+    npc.move_ = static_cast<bool>(
+        ActionImage(images, image, npc_info["link"].GetString())["move"]);
 #define LONEMS_NPC_LOAD(accessor, key) \
   npc.accessor##_ = npc_info.GetInt(key, 0);
     LONEMS_NPC_INFO_INTS(LONEMS_NPC_LOAD)

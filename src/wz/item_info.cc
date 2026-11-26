@@ -133,67 +133,74 @@ std::string_view EquipFolder(const int32_t item_id) {
   return {};
 }
 
-template <typename Field>
-class KeyTable {
- public:
-  KeyTable(const std::initializer_list<std::pair<std::string_view, Field>> keys)
-      : keys_(keys.begin(), keys.end()) {
-    std::ranges::sort(keys_, {}, &std::pair<std::string_view, Field>::first);
-  }
+enum class ItemInfoFieldKind : uint8_t { kInt, kDouble, kString };
+enum class ItemSpecFieldKind : uint8_t { kInt, kString };
 
-  [[nodiscard]] std::optional<Field> Find(const std::string_view key) const {
-    const auto found = std::ranges::lower_bound(
-        keys_, key, {}, &std::pair<std::string_view, Field>::first);
-    if (found == keys_.end() || found->first != key) {
-      return std::nullopt;
-    }
-    return found->second;
-  }
-
- private:
-  std::vector<std::pair<std::string_view, Field>> keys_;
+struct ItemInfoKeyEntry {
+  std::string_view key;
+  ItemInfoFieldKind kind = ItemInfoFieldKind::kInt;
+  uint16_t field = 0;
 };
 
-#define LONEMS_ITEM_KEY_ENTRY(name, accessor, key) \
-  std::pair<std::string_view, Field>{key, Field::name},
+struct ItemSpecKeyEntry {
+  std::string_view key;
+  ItemSpecFieldKind kind = ItemSpecFieldKind::kInt;
+  uint16_t field = 0;
+};
 
-template <typename Field>
-using Keys = KeyTable<Field>;
-
-const Keys<ItemInfoInt>& InfoIntKeys() {
-  using Field = ItemInfoInt;
-  static const Keys<Field> keys({LONEMS_ITEM_INFO_INTS(LONEMS_ITEM_KEY_ENTRY)});
+const std::vector<ItemInfoKeyEntry>& InfoKeys() {
+  static const std::vector<ItemInfoKeyEntry> keys = [] {
+    std::vector<ItemInfoKeyEntry> entries;
+#define LONEMS_ITEM_INFO_INT_KEY(name, accessor, wz_key) \
+  entries.push_back({.key = wz_key,                      \
+                     .kind = ItemInfoFieldKind::kInt,    \
+                     .field = std::to_underlying(ItemInfoInt::name)});
+    LONEMS_ITEM_INFO_INTS(LONEMS_ITEM_INFO_INT_KEY)
+#undef LONEMS_ITEM_INFO_INT_KEY
+#define LONEMS_ITEM_INFO_DOUBLE_KEY(name, accessor, wz_key) \
+  entries.push_back({.key = wz_key,                         \
+                     .kind = ItemInfoFieldKind::kDouble,    \
+                     .field = std::to_underlying(ItemInfoDouble::name)});
+    LONEMS_ITEM_INFO_DOUBLES(LONEMS_ITEM_INFO_DOUBLE_KEY)
+#undef LONEMS_ITEM_INFO_DOUBLE_KEY
+#define LONEMS_ITEM_INFO_STRING_KEY(name, accessor, wz_key) \
+  entries.push_back({.key = wz_key,                         \
+                     .kind = ItemInfoFieldKind::kString,    \
+                     .field = std::to_underlying(ItemInfoString::name)});
+    LONEMS_ITEM_INFO_STRINGS(LONEMS_ITEM_INFO_STRING_KEY)
+#undef LONEMS_ITEM_INFO_STRING_KEY
+    std::ranges::stable_sort(entries, {}, &ItemInfoKeyEntry::key);
+    const auto [last, end] =
+        std::ranges::unique(entries, {}, &ItemInfoKeyEntry::key);
+    entries.erase(last, end);
+    return entries;
+  }();
   return keys;
 }
 
-const Keys<ItemInfoDouble>& InfoDoubleKeys() {
-  using Field = ItemInfoDouble;
-  static const Keys<Field> keys(
-      {LONEMS_ITEM_INFO_DOUBLES(LONEMS_ITEM_KEY_ENTRY)});
+const std::vector<ItemSpecKeyEntry>& SpecKeys() {
+  static const std::vector<ItemSpecKeyEntry> keys = [] {
+    std::vector<ItemSpecKeyEntry> entries;
+#define LONEMS_ITEM_SPEC_INT_KEY(name, accessor, wz_key) \
+  entries.push_back({.key = wz_key,                      \
+                     .kind = ItemSpecFieldKind::kInt,    \
+                     .field = std::to_underlying(ItemSpecInt::name)});
+    LONEMS_ITEM_SPEC_INTS(LONEMS_ITEM_SPEC_INT_KEY)
+#undef LONEMS_ITEM_SPEC_INT_KEY
+#define LONEMS_ITEM_SPEC_STRING_KEY(name, accessor, wz_key) \
+  entries.push_back({.key = wz_key,                         \
+                     .kind = ItemSpecFieldKind::kString,    \
+                     .field = std::to_underlying(ItemSpecString::name)});
+    LONEMS_ITEM_SPEC_STRINGS(LONEMS_ITEM_SPEC_STRING_KEY)
+#undef LONEMS_ITEM_SPEC_STRING_KEY
+    std::ranges::stable_sort(entries, {}, &ItemSpecKeyEntry::key);
+    const auto [last, end] =
+        std::ranges::unique(entries, {}, &ItemSpecKeyEntry::key);
+    entries.erase(last, end);
+    return entries;
+  }();
   return keys;
 }
-
-const Keys<ItemInfoString>& InfoStringKeys() {
-  using Field = ItemInfoString;
-  static const Keys<Field> keys(
-      {LONEMS_ITEM_INFO_STRINGS(LONEMS_ITEM_KEY_ENTRY)});
-  return keys;
-}
-
-const Keys<ItemSpecInt>& SpecIntKeys() {
-  using Field = ItemSpecInt;
-  static const Keys<Field> keys({LONEMS_ITEM_SPEC_INTS(LONEMS_ITEM_KEY_ENTRY)});
-  return keys;
-}
-
-const Keys<ItemSpecString>& SpecStringKeys() {
-  using Field = ItemSpecString;
-  static const Keys<Field> keys(
-      {LONEMS_ITEM_SPEC_STRINGS(LONEMS_ITEM_KEY_ENTRY)});
-  return keys;
-}
-
-#undef LONEMS_ITEM_KEY_ENTRY
 
 bool IsNumberNode(WzProperty node) {
   const WzNodeType type = node.type();
@@ -255,7 +262,9 @@ EquipItem MakeEquipItem(const ItemTemplate& item) {
       .set_item_id = item.set_item_id(),
       .joker_to_set_item = item.joker_to_set_item(),
       .no_potential_fieldtype = item.no_potential_fieldtype(),
+      .tuc = item.tuc(),
       .cash = item.cash() != 0,
+      .superior_eqp = item.superior_eqp() != 0,
       .has_no_potential_fieldtype =
           item.info_ints().Has(ItemInfoInt::kNoPotentialFieldtype),
   };
@@ -263,7 +272,12 @@ EquipItem MakeEquipItem(const ItemTemplate& item) {
 
 class ItemInfo::Builder {
  public:
-  explicit Builder(ItemInfo& info) : info_(info) {}
+  explicit Builder(ItemInfo& info)
+      : info_(info),
+        info_keys_(InfoKeys()),
+        spec_keys_(SpecKeys()),
+        seen_info_(info_keys_.size(), 0),
+        seen_spec_(spec_keys_.size(), 0) {}
 
   void Add(const int32_t item_id, const std::string_view category,
            WzProperty node) {
@@ -272,28 +286,44 @@ class ItemInfo::Builder {
     item.category_ = category;
     item.property_ = node;
     ItemRanges range;
+    const uint32_t stamp = ++stamp_;
     const size_t info_int = info_.info_ints_.size();
     const size_t info_double = info_.info_doubles_.size();
     const size_t info_string = info_.info_strings_.size();
     const WzProperty info_dir = node["info"];
     for (const WzProperty raw : info_dir) {
-      const std::string_view key = raw.name();
-      const WzProperty value = info_dir[key];
-      if (const auto field = InfoIntKeys().Find(key)) {
-        if (IsNumberNode(value)) {
-          info_.info_ints_.push_back(
-              {.field = *field, .value = value.GetInt(0)});
-        }
-      } else if (const auto field = InfoDoubleKeys().Find(key)) {
-        if (IsNumberNode(value)) {
-          info_.info_doubles_.push_back(
-              {.field = *field, .value = value.GetDouble(0)});
-        }
-      } else if (const auto field = InfoStringKeys().Find(key)) {
-        if (IsStringNode(value)) {
-          info_.info_strings_.push_back(
-              {.field = *field, .value = value.GetString()});
-        }
+      const ItemInfoKeyEntry* entry =
+          util::FindSorted(info_keys_, raw.name(), &ItemInfoKeyEntry::key);
+      if (entry == nullptr) {
+        continue;
+      }
+      const auto index = static_cast<size_t>(entry - info_keys_.data());
+      if (seen_info_[index] == stamp) {
+        continue;
+      }
+      seen_info_[index] = stamp;
+      switch (entry->kind) {
+        case ItemInfoFieldKind::kInt:
+          if (IsNumberNode(raw)) {
+            info_.info_ints_.push_back(
+                {.field = static_cast<ItemInfoInt>(entry->field),
+                 .value = raw.GetInt(0)});
+          }
+          break;
+        case ItemInfoFieldKind::kDouble:
+          if (IsNumberNode(raw)) {
+            info_.info_doubles_.push_back(
+                {.field = static_cast<ItemInfoDouble>(entry->field),
+                 .value = raw.GetDouble(0)});
+          }
+          break;
+        case ItemInfoFieldKind::kString:
+          if (IsStringNode(raw)) {
+            info_.info_strings_.push_back(
+                {.field = static_cast<ItemInfoString>(entry->field),
+                 .value = raw.GetString()});
+          }
+          break;
       }
     }
     // CItemInfo::GetSlotIncDelta 0x953C40 reads it beside info, not in it
@@ -305,18 +335,29 @@ class ItemInfo::Builder {
     const size_t spec_string = info_.spec_strings_.size();
     const WzProperty spec_dir = node["spec"];
     for (const WzProperty raw : spec_dir) {
-      const std::string_view key = raw.name();
-      const WzProperty value = spec_dir[key];
-      if (const auto field = SpecIntKeys().Find(key)) {
-        if (IsNumberNode(value)) {
+      if (raw.type() == WzNodeType::kDirectory) {
+        item.has_spec_dir_ = true;
+      }
+      const ItemSpecKeyEntry* entry =
+          util::FindSorted(spec_keys_, raw.name(), &ItemSpecKeyEntry::key);
+      if (entry == nullptr) {
+        continue;
+      }
+      const auto index = static_cast<size_t>(entry - spec_keys_.data());
+      if (seen_spec_[index] == stamp) {
+        continue;
+      }
+      seen_spec_[index] = stamp;
+      if (entry->kind == ItemSpecFieldKind::kInt) {
+        if (IsNumberNode(raw)) {
           info_.spec_ints_.push_back(
-              {.field = *field, .value = value.GetInt(0)});
+              {.field = static_cast<ItemSpecInt>(entry->field),
+               .value = raw.GetInt(0)});
         }
-      } else if (const auto field = SpecStringKeys().Find(key)) {
-        if (IsStringNode(value)) {
-          info_.spec_strings_.push_back(
-              {.field = *field, .value = value.GetString()});
-        }
+      } else if (IsStringNode(raw)) {
+        info_.spec_strings_.push_back(
+            {.field = static_cast<ItemSpecString>(entry->field),
+             .value = raw.GetString()});
       }
     }
     range.info_ints = Finish(info_.info_ints_, info_int);
@@ -355,6 +396,7 @@ class ItemInfo::Builder {
             info_.items_[i].category_, info_.items_[i + 1].category_));
       }
     }
+    info_.item_index_.Build(info_.items_, &ItemTemplate::item_id_);
     const auto is_equip = [](const ItemTemplate& item) {
       return item.item_id_ / kItemTypeDivisor == kEquipItemType;
     };
@@ -370,6 +412,11 @@ class ItemInfo::Builder {
 
  private:
   ItemInfo& info_;
+  const std::vector<ItemInfoKeyEntry>& info_keys_;
+  const std::vector<ItemSpecKeyEntry>& spec_keys_;
+  std::vector<uint32_t> seen_info_;
+  std::vector<uint32_t> seen_spec_;
+  uint32_t stamp_ = 0;
   std::vector<ItemRanges> ranges_;
 };
 
@@ -1234,7 +1281,7 @@ const SetItemInfo* ItemInfo::GetSetItemInfo(const int32_t set_item_id) const {
 }
 
 const ItemTemplate* ItemInfo::GetItem(const int32_t item_id) const {
-  return util::FindSorted(items_, item_id, &ItemTemplate::item_id_);
+  return item_index_.Lookup(items_, item_id);
 }
 
 void ItemInfo::LoadEquipGenderPairs(const StringInfo& strings) {

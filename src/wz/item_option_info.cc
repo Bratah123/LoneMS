@@ -137,7 +137,7 @@ enum class OptionType : int32_t {
                                      const OptionPart part) {
   return ((static_cast<size_t>(band) * 2) + (additional ? 1 : 0)) *
              kOptionPartCount +
-         static_cast<size_t>(part);
+         std::to_underlying(part);
 }
 
 }  // namespace
@@ -308,12 +308,22 @@ void ItemOptionInfo::LoadPotentialOptions() {
                                 : a.candidate.req_level < b.candidate.req_level;
   });
   potential_candidates_.reserve(entries.size());
-  for (const Entry& entry : entries) {
+  size_t current_bucket = kPotentialBucketCount;
+  uint32_t running_weight = 0;
+  for (Entry& entry : entries) {
+    if (entry.bucket != current_bucket) {
+      current_bucket = entry.bucket;
+      running_weight = 0;
+    }
     CandidateRange& range = potential_buckets_[entry.bucket];
     if (range.count == 0) {
       range.offset = static_cast<uint32_t>(potential_candidates_.size());
     }
     ++range.count;
+    running_weight += entry.candidate.weight != 0
+                          ? entry.candidate.weight
+                          : kDefaultPotentialOptionWeight;
+    entry.candidate.cumulative_weight = running_weight;
     potential_candidates_.push_back(entry.candidate);
   }
   stats_.potential_candidates = potential_candidates_.size();
@@ -322,7 +332,7 @@ void ItemOptionInfo::LoadPotentialOptions() {
 std::span<const PotentialOptionCandidate> ItemOptionInfo::GetPotentialOptions(
     const int32_t band, const bool additional, const OptionPart part) const {
   if (band < 0 || band >= kPotentialOptionBandCount ||
-      static_cast<size_t>(part) >= kOptionPartCount) {
+      std::to_underlying(part) >= kOptionPartCount) {
     return {};
   }
   const CandidateRange& range =

@@ -37,7 +37,8 @@ LONEMS_DAMAGE_BRANCH_SKILL(
       GetJaguarAttackDamage(context.skill.skill_id, context.user.level);
 }
 
-LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPCap, 0xD34140) {
+LONEMS_DAMAGE_BRANCH_JOB(DamageBranchStep::kPCap, 0xD34140,
+                         JobScope::Predicate(&job::IsDSlayerJob)) {
   if (!job::IsDSlayerJob(context.user.job)) {
     return;
   }
@@ -49,7 +50,8 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPCap, 0xD34140) {
   }
 }
 
-LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPShadowPartner, 0xD3430B) {
+LONEMS_DAMAGE_BRANCH_CTS(DamageBranchStep::kPShadowPartner, 0xD3430B,
+                         CharacterTemporaryStat::kShadowPartner) {
   if (context.TemporaryReason(CharacterTemporaryStat::kShadowPartner) ==
       skill::SkillIdValue(SkillId::kResHybrid3ManifestProjector)) {
     context.shadow_partner_rate =

@@ -124,8 +124,9 @@ Quad AllOf(const int32_t value) {
   return {.str = value, .dex = value, .int_ = value, .luk = value};
 }
 
-Quad EquipFlat(const item::ItemSlotEquip& equip) {
-  const item::ItemSlotEquipBase stats = item::GetEquipStats(equip);
+Quad EquipFlat(const item::ItemSlotEquip& equip,
+               const wz::ItemTemplate* const item) {
+  const item::ItemSlotEquipBase stats = item::GetEquipStats(equip, item);
   return {
       .str = stats.str, .dex = stats.dex, .int_ = stats.int_, .luk = stats.luk};
 }
@@ -169,16 +170,11 @@ EquippedItemOptions FindEquippedItemOptions(const item::ItemSlotEquip& equip,
   return out;
 }
 
-const item::ItemSlotEquip* EquipAt(const inventory::Inventory& equips,
-                                   const int16_t position) {
-  const inventory::InventoryItem* slot = equips.Find(position);
-  return slot != nullptr ? std::get_if<item::ItemSlotEquip>(&slot->item)
-                         : nullptr;
-}
-
-EquippedItem MakeEquipped(const item::ItemSlotEquip& equip,
-                          const wz::ItemTemplate* item, const int16_t part,
-                          const int16_t position, const bool cash) {
+EquippedItem MakeEquippedWithOptions(const item::ItemSlotEquip& equip,
+                                     const wz::ItemTemplate* item,
+                                     const int16_t part, const int16_t position,
+                                     const bool cash,
+                                     const EquippedItemOptions& options) {
   return EquippedItem{
       .equip = &equip,
       .item = item,
@@ -186,8 +182,16 @@ EquippedItem MakeEquipped(const item::ItemSlotEquip& equip,
       .position = position,
       .cash = cash,
       .zero_beta_hidden = false,
-      .options = FindEquippedItemOptions(equip, item, part, cash),
+      .options = options,
   };
+}
+
+EquippedItem MakeEquipped(const item::ItemSlotEquip& equip,
+                          const wz::ItemTemplate* item, const int16_t part,
+                          const int16_t position, const bool cash) {
+  return MakeEquippedWithOptions(
+      equip, item, part, position, cash,
+      FindEquippedItemOptions(equip, item, part, cash));
 }
 
 EquippedItem MakeEquipped(const item::ItemSlotEquip& equip, const int16_t part,
@@ -415,6 +419,8 @@ struct RealEquipState {
   // Their templates, looked up once per rebuild
   std::array<const wz::ItemTemplate*, kMaxStatBodyPart + 1> normal_item{};
   std::array<const wz::ItemTemplate*, kMaxStatBodyPart + 1> cash_item{};
+  std::array<EquippedItemOptions, kMaxStatBodyPart + 1> normal_options{};
+  std::array<bool, kMaxStatBodyPart + 1> normal_options_loaded{};
   // The raw NonBP array 5 slots 1500 .. 1513
   std::array<const item::ItemSlotEquip*, inventory::kZeroPartCount>
       zero_parts{};
@@ -430,14 +436,6 @@ struct RealEquipState {
   Quad amount{};
 };
 
-const item::ItemSlotEquip* WornAt(const RealEquipState& state,
-                                  const inventory::Inventory& equips,
-                                  const int16_t position) {
-  return std::ranges::contains(state.left_out, position)
-             ? nullptr
-             : EquipAt(equips, position);
-}
-
 bool OptionsApply(const RealEquipState& state, const wz::ItemTemplate* item) {
   return item != nullptr && !IsNoPotentialFieldtype(item, state.field_type) &&
          state.item_options;
@@ -448,7 +446,7 @@ bool IsCountedEquip(const item::ItemSlotEquip& equip) {
 }
 
 // The normal loop of get_real_equip for one counted part
-ItemStats NormalItemStats(const RealEquipState& state,
+ItemStats NormalItemStats(RealEquipState& state,
                           const item::ItemSlotEquip& equip,
                           const wz::ItemTemplate* item, const int16_t part) {
   ItemStats out;
@@ -458,13 +456,15 @@ ItemStats NormalItemStats(const RealEquipState& state,
   if (!counted) {
     return out;
   }
-  out.flat = EquipFlat(equip);
+  out.flat = EquipFlat(equip, item);
   out.rate = AllOf(equip.item.stat_r);
   if (!OptionsApply(state, item)) {
     return out;
   }
   const EquippedItemOptions options =
       FindEquippedItemOptions(equip, item, part, false);
+  state.normal_options[part] = options;
+  state.normal_options_loaded[part] = true;
   const bool zero_weapon = part == std::to_underlying(BodyPart::kWeapon) &&
                            item::IsZeroWeaponItem(equip.base.item_id);
   for (size_t line = options.first_line; line < options.last_line; ++line) {
@@ -486,7 +486,7 @@ ItemStats RemovedItemStats(const RealEquipState& state,
                            const wz::ItemTemplate* item, const int16_t part,
                            const bool cash) {
   ItemStats out;
-  out.flat = EquipFlat(equip);
+  out.flat = EquipFlat(equip, item);
   if (OptionsApply(state, item)) {
     const EquippedItemOptions options =
         FindEquippedItemOptions(equip, item, part, true);
@@ -873,7 +873,7 @@ EquipVerdict CheckAllButStats(const RealEquipState& state,
               .dex = entry.req_dex,
               .int_ = entry.req_int,
               .luk = entry.req_luk};
-  out.own = EquipFlat(equip);
+  out.own = EquipFlat(equip, item);
   return out;
 }
 
@@ -1013,7 +1013,7 @@ bool RemoveNonBpItems(RealEquipState& state) {
     array_done[worn.array] = true;
     removed = true;
     if (worn.array != kAndroidNonBpArray && worn.array != kZeroNonBpArray) {
-      state.flat -= EquipFlat(*worn.worn.equip);
+      state.flat -= EquipFlat(*worn.worn.equip, worn.worn.item);
     }
   }
   return removed;
@@ -1055,8 +1055,65 @@ Quad BaseStats(const RealEquipInput& input, const CharacterStat& stat) {
   return base;
 }
 
+constexpr std::array<size_t, kNonBpEquipArrayCount> MakeNonBpSlotOffsets() {
+  std::array<size_t, kNonBpEquipArrayCount> offsets{};
+  size_t next = 0;
+  for (size_t array = 0; array < kNonBpEquipArrayCount; ++array) {
+    offsets[array] = next;
+    next += static_cast<size_t>(inventory::kNonBpEquipEnd[array] -
+                                inventory::kNonBpEquipFirst[array]);
+  }
+  return offsets;
+}
+constexpr auto kNonBpSlotOffsets = MakeNonBpSlotOffsets();
+
+struct WornEquipScan {
+  std::array<const item::ItemSlotEquip*, kMaxStatBodyPart + 1> normal{};
+  std::array<const item::ItemSlotEquip*, kMaxStatBodyPart + 1> cash{};
+  std::array<const item::ItemSlotEquip*, kMaxNonBpEquippedItems> non_bp{};
+};
+
+WornEquipScan ScanWornEquips(const inventory::Inventory& equips,
+                             const inventory::LeftOutEquips left_out) {
+  WornEquipScan scan;
+  equips.ForEachItem([&](const inventory::InventoryItem& entry) {
+    if (entry.position >= 0 ||
+        std::ranges::contains(left_out, entry.position)) {
+      return;
+    }
+    const auto* equip = std::get_if<item::ItemSlotEquip>(&entry.item);
+    if (equip == nullptr) {
+      return;
+    }
+    const int32_t abs_pos = -static_cast<int32_t>(entry.position);
+    if (abs_pos <= kMaxStatBodyPart) {
+      scan.normal[static_cast<size_t>(abs_pos)] = equip;
+      return;
+    }
+    if (abs_pos > inventory::kCashEquipOffset &&
+        abs_pos <= inventory::kCashEquipOffset + kMaxStatBodyPart) {
+      scan.cash[static_cast<size_t>(abs_pos - inventory::kCashEquipOffset)] =
+          equip;
+      return;
+    }
+    for (size_t array = 0; array < kNonBpEquipArrayCount; ++array) {
+      if (abs_pos >= inventory::kNonBpEquipFirst[array] &&
+          abs_pos < inventory::kNonBpEquipEnd[array]) {
+        const size_t slot =
+            kNonBpSlotOffsets[array] +
+            static_cast<size_t>(abs_pos - inventory::kNonBpEquipFirst[array]);
+        if (slot < scan.non_bp.size()) {
+          scan.non_bp[slot] = equip;
+        }
+        return;
+      }
+    }
+  });
+  return scan;
+}
+
 // The NonBP loop: every slot is real (array 4 only with CheckBitsCase)
-void LoadNonBp(RealEquipState& state, const inventory::Inventory& equips,
+void LoadNonBp(RealEquipState& state, const WornEquipScan& scan,
                const bool bits_case) {
   for (size_t array = 0; array < kNonBpEquipArrayCount; ++array) {
     const auto array_index = static_cast<uint8_t>(array);
@@ -1066,30 +1123,43 @@ void LoadNonBp(RealEquipState& state, const inventory::Inventory& equips,
     const bool adds_flat = NonBpAddsFlat(array_index, state.zero_beta);
     for (int16_t position = inventory::kNonBpEquipFirst[array];
          position < inventory::kNonBpEquipEnd[array]; ++position) {
+      const size_t slot =
+          kNonBpSlotOffsets[array] +
+          static_cast<size_t>(position - inventory::kNonBpEquipFirst[array]);
       const item::ItemSlotEquip* equip =
-          WornAt(state, equips, static_cast<int16_t>(-position));
+          slot < scan.non_bp.size() ? scan.non_bp[slot] : nullptr;
       if (array_index == kZeroNonBpArray) {
         state.zero_parts[static_cast<size_t>(
             position - inventory::kZeroPartFirst)] = equip;
       }
+      const wz::ItemTemplate* counted_item = nullptr;
       if (equip != nullptr && state.non_bp_count < state.non_bp.size()) {
-        state.non_bp[state.non_bp_count++] = NonBpEquippedItem{
+        NonBpEquippedItem& added = state.non_bp[state.non_bp_count++];
+        added = NonBpEquippedItem{
             .worn = MakeEquipped(*equip, position,
                                  static_cast<int16_t>(-position), false),
             .array = array_index,
             .real = true};
+        counted_item = added.worn.item;
       }
       if (!adds_flat) {
         continue;
       }
       const item::ItemSlotEquip* counted = equip;
       if (counted == nullptr && array_index == kZeroNonBpArray) {
-        counted = ZeroBetaPart(
-            state.character, state.zero_parts, state.cash,
-            static_cast<size_t>(position - inventory::kZeroPartFirst));
+        const auto zero_index =
+            static_cast<size_t>(position - inventory::kZeroPartFirst);
+        counted = ZeroBetaPart(state.character, state.zero_parts, state.cash,
+                               zero_index);
+        if (counted != nullptr) {
+          counted_item = state.cash_item[static_cast<size_t>(
+              inventory::kZeroPartBodyParts[zero_index])];
+        }
+      } else if (counted != nullptr && counted_item == nullptr) {
+        counted_item = wz::ItemInfo::Get().GetItem(counted->base.item_id);
       }
       if (counted != nullptr && IsCountedEquip(*counted)) {
-        state.flat += EquipFlat(*counted);
+        state.flat += EquipFlat(*counted, counted_item);
       }
     }
   }
@@ -1103,11 +1173,21 @@ AdditionalItemEffect ValidateAdditionalItemEffect(
   const CharacterStat& stat = character.character_stat();
   const inventory::Inventory& equips =
       character.inventory(inventory::InventoryType::kEquip);
+  std::array<const item::ItemSlotEquip*, kMaxStatBodyPart + 1> worn{};
+  equips.ForEachItem([&](const inventory::InventoryItem& entry) {
+    if (entry.position >= 0) {
+      return;
+    }
+    const int32_t part = -static_cast<int32_t>(entry.position);
+    if (part <= kMaxStatBodyPart) {
+      worn[static_cast<size_t>(part)] =
+          std::get_if<item::ItemSlotEquip>(&entry.item);
+    }
+  });
   const wz::ItemInfo& items = wz::ItemInfo::Get();
   const int32_t day = DayOfWeek(now);
   for (int16_t part = 1; part <= kMaxStatBodyPart; ++part) {
-    const item::ItemSlotEquip* equip =
-        EquipAt(equips, static_cast<int16_t>(-part));
+    const item::ItemSlotEquip* equip = worn[static_cast<size_t>(part)];
     if (equip == nullptr || !IsCountedEquip(*equip)) {
       continue;
     }
@@ -1259,6 +1339,7 @@ EquippedItems GetRealEquip(const RealEquipInput& input) {
   state.level_base = stat.level + GetEquipLevelBonus(character) + empress_might;
   state.base = BaseStats(input, stat);
 
+  const WornEquipScan scan = ScanWornEquips(equips, state.left_out);
   const wz::ItemInfo& items = wz::ItemInfo::Get();
   const auto shield = std::to_underlying(BodyPart::kShield);
   const auto weapon = std::to_underlying(BodyPart::kWeapon);
@@ -1269,7 +1350,7 @@ EquippedItems GetRealEquip(const RealEquipInput& input) {
     }
     const int16_t raw_part = state.zero_beta && part == weapon ? shield : part;
     const item::ItemSlotEquip* equip =
-        WornAt(state, equips, static_cast<int16_t>(-raw_part));
+        scan.normal[static_cast<size_t>(raw_part)];
     if (equip == nullptr) {
       continue;
     }
@@ -1281,9 +1362,7 @@ EquippedItems GetRealEquip(const RealEquipInput& input) {
     state.rate += stats.rate;
   }
   for (int16_t part = 1; part <= kMaxStatBodyPart; ++part) {
-    const item::ItemSlotEquip* equip =
-        WornAt(state, equips,
-               static_cast<int16_t>(-(inventory::kCashEquipOffset + part)));
+    const item::ItemSlotEquip* equip = scan.cash[static_cast<size_t>(part)];
     if (equip == nullptr) {
       continue;
     }
@@ -1293,10 +1372,10 @@ EquippedItems GetRealEquip(const RealEquipInput& input) {
         !IsCountedEquip(*equip)) {
       continue;
     }
-    state.flat += EquipFlat(*equip);
+    state.flat += EquipFlat(*equip, state.cash_item[part]);
   }
   const bool bits_case = CheckBitsCase(character);
-  LoadNonBp(state, equips, bits_case);
+  LoadNonBp(state, scan, bits_case);
 
   ForEachActiveSetEffect(
       CountRealEquipSets(state),
@@ -1374,12 +1453,15 @@ EquippedItems GetRealEquip(const RealEquipInput& input) {
     const int16_t raw_part = state.zero_beta && part == weapon ? shield : part;
     raw_used[static_cast<size_t>(raw_part)] = true;
     out.items[out.count++] =
-        MakeEquipped(*real, state.normal_item[part], part,
-                     static_cast<int16_t>(-raw_part), false);
+        state.normal_options_loaded[part]
+            ? MakeEquippedWithOptions(*real, state.normal_item[part], part,
+                                      static_cast<int16_t>(-raw_part), false,
+                                      state.normal_options[part])
+            : MakeEquipped(*real, state.normal_item[part], part,
+                           static_cast<int16_t>(-raw_part), false);
   }
   for (int16_t part = 1; part <= kMaxStatBodyPart; ++part) {
-    const item::ItemSlotEquip* raw =
-        WornAt(state, equips, static_cast<int16_t>(-part));
+    const item::ItemSlotEquip* raw = scan.normal[static_cast<size_t>(part)];
     if (raw != nullptr && !raw_used[static_cast<size_t>(part)]) {
       out.left_out_items[out.left_out_count++] =
           MakeEquipped(*raw, part, static_cast<int16_t>(-part), false);

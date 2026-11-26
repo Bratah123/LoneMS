@@ -8,6 +8,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <utility>
 
 #include "game/combat/calc_damage/calc_damage.h"
 #include "game/job/job_event.h"
@@ -71,16 +72,21 @@ enum class DamageBranchStep : uint8_t {
 };
 
 inline constexpr size_t kDamageBranchStepCount =
-    static_cast<size_t>(DamageBranchStep::kCount);
+    std::to_underlying(DamageBranchStep::kCount);
 
 [[nodiscard]] std::string_view DamageBranchStepName(DamageBranchStep step);
 [[nodiscard]] constexpr bool IsPDamageStep(const DamageBranchStep step) {
   return step < DamageBranchStep::kMSetup;
 }
 
+class DamageBranchSet;
+
 // CalcDamage +256 / +257, kept by the caller across P/MDamageForPvM calls
 struct DamageBranchState {
   std::array<bool, 2> assassinate{};
+  int32_t cached_skill_id = -1;
+  const wz::SkillEntry* cached_skill_entry = nullptr;
+  const DamageBranchSet* cached_branches = nullptr;
 };
 
 // The locals of one P/MDamageForPvM call that the branches read and write
@@ -206,6 +212,7 @@ struct DamageBranchHook {
   // The client instruction the branch starts at, which orders hooks in a step
   uint32_t address = 0;
   std::optional<job::JobScope> job_scope;
+  std::optional<stat::CharacterTemporaryStat> required_cts;
 };
 
 // The hooks one used skill runs, in client address order per step
@@ -213,11 +220,11 @@ class DamageBranchSet {
  public:
   [[nodiscard]] std::span<const DamageBranchHook> hooks(
       const DamageBranchStep step) const {
-    const size_t index = static_cast<size_t>(step);
+    const size_t index = std::to_underlying(step);
     return hooks_.subspan(begin_[index], begin_[index + 1] - begin_[index]);
   }
   [[nodiscard]] bool empty(const DamageBranchStep step) const {
-    const size_t index = static_cast<size_t>(step);
+    const size_t index = std::to_underlying(step);
     return begin_[index] == begin_[index + 1];
   }
 
@@ -228,11 +235,52 @@ class DamageBranchSet {
   std::array<uint32_t, kDamageBranchStepCount + 1> begin_{};
 };
 
+struct ActiveDamageBranchSlice {
+  uint8_t begin = 0;
+  uint8_t end = 0;
+};
+
+class ActiveDamageBranches {
+ public:
+  ActiveDamageBranches(const DamageBranchSet& set, int32_t job,
+                       const stat::TemporaryStats* temporary);
+
+  void Run(const DamageBranchStep step, DamageBranchContext& context) const {
+    const size_t index = std::to_underlying(step);
+    RunSlice({.begin = begin_[index], .end = begin_[index + 1]}, context);
+  }
+  void RunSlice(const ActiveDamageBranchSlice slice,
+                DamageBranchContext& context) const {
+    for (uint8_t i = slice.begin; i < slice.end; ++i) {
+      functions_[i](context);
+      if (context.line_done) {
+        return;
+      }
+    }
+  }
+  [[nodiscard]] ActiveDamageBranchSlice Slice(DamageBranchStep step,
+                                              uint32_t first_address,
+                                              uint32_t last_address) const;
+  void RunRange(const DamageBranchStep step, const uint32_t first_address,
+                const uint32_t last_address,
+                DamageBranchContext& context) const {
+    RunSlice(Slice(step, first_address, last_address), context);
+  }
+
+ private:
+  static constexpr size_t kMaxActiveHooks = 96;
+
+  std::array<DamageBranchHookFunction, kMaxActiveHooks> functions_{};
+  std::array<uint32_t, kMaxActiveHooks> addresses_{};
+  std::array<uint8_t, kDamageBranchStepCount + 1> begin_{};
+};
+
 // Before FreezeDamageBranchHooks. No skills runs the hook for every attack
-void RegisterDamageBranchHook(DamageBranchStep step, uint32_t address,
-                              std::initializer_list<skill::SkillId> skills,
-                              std::optional<job::JobScope> job_scope,
-                              DamageBranchHookFunction function);
+void RegisterDamageBranchHook(
+    DamageBranchStep step, uint32_t address,
+    std::initializer_list<skill::SkillId> skills,
+    std::optional<job::JobScope> job_scope, DamageBranchHookFunction function,
+    std::optional<stat::CharacterTemporaryStat> required_cts = std::nullopt);
 // Builds every set. False on a duplicate, an id Skill.wz lacks or a bad address
 [[nodiscard]] bool FreezeDamageBranchHooks();
 // The set of the used skill, or of every skill when it has no own hook
@@ -280,35 +328,42 @@ void RegisterUnportedDamageBranch(uint32_t address,
 #define LONEMS_DAMAGE_BRANCH_HOOK_CONCAT_INNER(a, b) a##b
 #define LONEMS_DAMAGE_BRANCH_HOOK_CONCAT(a, b) \
   LONEMS_DAMAGE_BRANCH_HOOK_CONCAT_INNER(a, b)
-#define LONEMS_DAMAGE_BRANCH_HOOK_IMPL(counter, step, address, scope, ...)   \
-  static void LONEMS_DAMAGE_BRANCH_HOOK_CONCAT(                              \
-      LoneMSDamageBranchHook,                                                \
-      counter)(::lonems::game::combat::DamageBranchContext & context);       \
-  [[maybe_unused]] static const bool LONEMS_DAMAGE_BRANCH_HOOK_CONCAT(       \
-      kLoneMSDamageBranchHookRegistered, counter) = [] {                     \
-    using ::lonems::game::job::Job;                                          \
-    using ::lonems::game::job::JobRace;                                      \
-    using ::lonems::game::combat::DamageBranchStep;                          \
-    using ::lonems::game::job::JobScope;                                     \
-    using ::lonems::game::skill::SkillId;                                    \
-    ::lonems::game::combat::RegisterDamageBranchHook(                        \
-        step, address, {__VA_ARGS__}, scope,                                 \
-        &LONEMS_DAMAGE_BRANCH_HOOK_CONCAT(LoneMSDamageBranchHook, counter)); \
-    return true;                                                             \
-  }();                                                                       \
-  static void LONEMS_DAMAGE_BRANCH_HOOK_CONCAT(LoneMSDamageBranchHook,       \
-                                               counter)(                     \
+#define LONEMS_DAMAGE_BRANCH_HOOK_IMPL(counter, step, address, scope, cts,  \
+                                       ...)                                 \
+  static void LONEMS_DAMAGE_BRANCH_HOOK_CONCAT(                             \
+      LoneMSDamageBranchHook,                                               \
+      counter)(::lonems::game::combat::DamageBranchContext & context);      \
+  [[maybe_unused]] static const bool LONEMS_DAMAGE_BRANCH_HOOK_CONCAT(      \
+      kLoneMSDamageBranchHookRegistered, counter) = [] {                    \
+    using ::lonems::game::job::Job;                                         \
+    using ::lonems::game::job::JobRace;                                     \
+    using ::lonems::game::combat::DamageBranchStep;                         \
+    using ::lonems::game::job::JobScope;                                    \
+    using ::lonems::game::skill::SkillId;                                   \
+    ::lonems::game::combat::RegisterDamageBranchHook(                       \
+        step, address, {__VA_ARGS__}, scope,                                \
+        &LONEMS_DAMAGE_BRANCH_HOOK_CONCAT(LoneMSDamageBranchHook, counter), \
+        cts);                                                               \
+    return true;                                                            \
+  }();                                                                      \
+  static void LONEMS_DAMAGE_BRANCH_HOOK_CONCAT(LoneMSDamageBranchHook,      \
+                                               counter)(                    \
       [[maybe_unused]] ::lonems::game::combat::DamageBranchContext & context)
 // Runs when the used skill is one of the SkillIds
 #define LONEMS_DAMAGE_BRANCH_SKILL(step, address, ...)                     \
   LONEMS_DAMAGE_BRANCH_HOOK_IMPL(__COUNTER__, step, address, std::nullopt, \
-                                 __VA_ARGS__)
+                                 std::nullopt, __VA_ARGS__)
 // Runs for every attack of a job in the JobScope
-#define LONEMS_DAMAGE_BRANCH_JOB(step, address, scope) \
-  LONEMS_DAMAGE_BRANCH_HOOK_IMPL(__COUNTER__, step, address, scope)
+#define LONEMS_DAMAGE_BRANCH_JOB(step, address, scope)              \
+  LONEMS_DAMAGE_BRANCH_HOOK_IMPL(__COUNTER__, step, address, scope, \
+                                 std::nullopt)
+// Runs for every attack while the CTS bit is active
+#define LONEMS_DAMAGE_BRANCH_CTS(step, address, cts) \
+  LONEMS_DAMAGE_BRANCH_HOOK_IMPL(__COUNTER__, step, address, std::nullopt, cts)
 // Runs for every attack, for branches keyed by a CTS, a mob status or a passive
-#define LONEMS_DAMAGE_BRANCH_ANY(step, address) \
-  LONEMS_DAMAGE_BRANCH_HOOK_IMPL(__COUNTER__, step, address, std::nullopt)
+#define LONEMS_DAMAGE_BRANCH_ANY(step, address)                            \
+  LONEMS_DAMAGE_BRANCH_HOOK_IMPL(__COUNTER__, step, address, std::nullopt, \
+                                 std::nullopt)
 
 #define LONEMS_DAMAGE_BRANCH_UNPORTED_IMPL(counter, address, ...)            \
   static bool LONEMS_DAMAGE_BRANCH_HOOK_CONCAT(LoneMSUnportedDamageBranch,   \

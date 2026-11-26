@@ -26,6 +26,7 @@ struct PendingHook {
   // 0 for a hook that runs for every used skill
   int32_t skill_id = 0;
   std::optional<job::JobScope> job_scope;
+  std::optional<stat::CharacterTemporaryStat> required_cts;
   DamageBranchHookFunction function = nullptr;
   size_t order = 0;
 };
@@ -219,10 +220,11 @@ class DamageBranchTable {
     for (size_t step = 0; step < kDamageBranchStepCount; ++step) {
       set.begin_[step] = static_cast<uint32_t>(next);
       while (next < hooks.size() &&
-             static_cast<size_t>(hooks[next]->step) == step) {
+             std::to_underlying(hooks[next]->step) == step) {
         hooks_.push_back({.function = hooks[next]->function,
                           .address = hooks[next]->address,
-                          .job_scope = hooks[next]->job_scope});
+                          .job_scope = hooks[next]->job_scope,
+                          .required_cts = hooks[next]->required_cts});
         ++next;
       }
     }
@@ -241,12 +243,14 @@ void RegisterDamageBranchHook(
     const DamageBranchStep step, const uint32_t address,
     const std::initializer_list<skill::SkillId> skills,
     const std::optional<job::JobScope> job_scope,
-    const DamageBranchHookFunction function) {
+    const DamageBranchHookFunction function,
+    const std::optional<stat::CharacterTemporaryStat> required_cts) {
   std::vector<PendingHook>& pending = PendingHooks();
   if (skills.size() == 0) {
     pending.push_back({.step = step,
                        .address = address,
                        .job_scope = job_scope,
+                       .required_cts = required_cts,
                        .function = function,
                        .order = pending.size()});
     return;
@@ -256,6 +260,7 @@ void RegisterDamageBranchHook(
                        .address = address,
                        .skill_id = skill::SkillIdValue(id),
                        .job_scope = job_scope,
+                       .required_cts = required_cts,
                        .function = function,
                        .order = pending.size()});
   }
@@ -307,11 +312,58 @@ const DamageBranchSet& FindDamageBranchSet(const int32_t skill_id) {
   return DamageBranchTable::Get().Find(skill_id);
 }
 
+ActiveDamageBranches::ActiveDamageBranches(
+    const DamageBranchSet& set, const int32_t job,
+    const stat::TemporaryStats* const temporary) {
+  uint8_t count = 0;
+  for (size_t step_index = 0; step_index < kDamageBranchStepCount;
+       ++step_index) {
+    begin_[step_index] = count;
+    const auto step = static_cast<DamageBranchStep>(step_index);
+    for (const DamageBranchHook& hook : set.hooks(step)) {
+      if (hook.job_scope.has_value() && !hook.job_scope->Matches(job)) {
+        continue;
+      }
+      if (hook.required_cts.has_value() &&
+          (temporary == nullptr || !temporary->IsSet(*hook.required_cts))) {
+        continue;
+      }
+      if (count < kMaxActiveHooks) {
+        functions_[count] = hook.function;
+        addresses_[count] = hook.address;
+        ++count;
+      }
+    }
+  }
+  begin_[kDamageBranchStepCount] = count;
+}
+
+ActiveDamageBranchSlice ActiveDamageBranches::Slice(
+    const DamageBranchStep step, const uint32_t first_address,
+    const uint32_t last_address) const {
+  const size_t step_index = std::to_underlying(step);
+  uint8_t first = begin_[step_index];
+  const uint8_t limit = begin_[step_index + 1];
+  while (first < limit && addresses_[first] < first_address) {
+    ++first;
+  }
+  uint8_t last = first;
+  while (last < limit && addresses_[last] < last_address) {
+    ++last;
+  }
+  return {.begin = first, .end = last};
+}
+
 void RunDamageBranchHooks(const std::span<const DamageBranchHook> hooks,
                           DamageBranchContext& context) {
   for (const DamageBranchHook& hook : hooks) {
     if (hook.job_scope.has_value() &&
         !hook.job_scope->Matches(context.user.job)) {
+      continue;
+    }
+    if (hook.required_cts.has_value() &&
+        (context.user.temporary_stats == nullptr ||
+         !context.user.temporary_stats->IsSet(*hook.required_cts))) {
       continue;
     }
     hook.function(context);
@@ -334,6 +386,11 @@ void RunDamageBranchHooks(const std::span<const DamageBranchHook> hooks,
     }
     if (hook.job_scope.has_value() &&
         !hook.job_scope->Matches(context.user.job)) {
+      continue;
+    }
+    if (hook.required_cts.has_value() &&
+        (context.user.temporary_stats == nullptr ||
+         !context.user.temporary_stats->IsSet(*hook.required_cts))) {
       continue;
     }
     hook.function(context);
@@ -361,8 +418,12 @@ wz::SkillLevelData DamageBranchContext::LevelData(const wz::SkillEntry* entry,
 
 wz::SkillLevelData DamageBranchContext::SkillData(
     const skill::SkillId id) const {
-  return LevelData(wz::SkillInfo::Get().GetSkill(skill::SkillIdValue(id)),
-                   Skill(id).level);
+  const LearnedSkill learned = Skill(id);
+  const wz::SkillEntry* entry =
+      learned.entry != nullptr
+          ? learned.entry
+          : wz::SkillInfo::Get().GetSkill(skill::SkillIdValue(id));
+  return LevelData(entry, learned.level);
 }
 
 wz::SkillLevelData DamageBranchContext::SkillDataAt(const skill::SkillId id,

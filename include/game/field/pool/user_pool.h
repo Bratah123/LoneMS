@@ -80,11 +80,19 @@ class UserPool {
  private:
   friend class BroadcastQueue;
   static constexpr uint32_t kNoCutout = std::numeric_limits<uint32_t>::max();
+  static constexpr uint32_t kNoIndexSlot = std::numeric_limits<uint32_t>::max();
+  static constexpr size_t kHashIndexThreshold = 16;
+  static constexpr size_t kMinHashCapacity = 64;
   static constexpr size_t kLengthPrefixSize = sizeof(uint16_t);
   static constexpr size_t kMaxSlabBytes = size_t{512} * 1024;
   static constexpr size_t kRetainedSlabBytes = size_t{64} * 1024;
   static constexpr size_t kRetainedCutouts = 1024;
   static constexpr size_t kRetainedSenderChains = 512;
+
+  struct IndexSlot {
+    uint32_t character_id = 0;
+    uint32_t dense = kNoIndexSlot;
+  };
 
   struct Cutout {
     uint32_t offset = 0;
@@ -98,8 +106,13 @@ class UserPool {
   };
 
   void ResetSlab() const noexcept;
+  void RebuildIndex(size_t capacity);
+  void IndexInsert(uint32_t character_id, uint32_t dense);
+  void IndexUpdate(uint32_t character_id, uint32_t dense) noexcept;
+  void IndexErase(uint32_t character_id) noexcept;
 
   std::vector<user::User*> users_;
+  std::vector<IndexSlot> by_id_;
   BroadcastQueue* broadcast_queue_ = nullptr;
   mutable const UserPool* previous_pending_ = nullptr;
   mutable const UserPool* next_pending_ = nullptr;

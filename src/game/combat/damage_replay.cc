@@ -348,6 +348,13 @@ void RunPvM(const AttackReplayInput& input, const CalcDamageAttack& attack,
     sent.attack_count = count;
     sent.lines = GetAttackCountLines(input.count, count);
   }
+  DamageBranchState local_state;
+  if (sent.branch_state == nullptr) {
+    sent.branch_state = &local_state;
+  }
+  sent.branch_state->cached_skill_id = input.skill.skill_id;
+  sent.branch_state->cached_skill_entry = input.skill_entry;
+  sent.branch_state->cached_branches = input.damage_branches;
   if (input.magic) {
     MDamageForPvM(randoms, input.user, input.skill, mob, sent, extra, out);
     return;
@@ -864,6 +871,8 @@ AttackReplayInput MakeAttackReplayInput(
       .character_name = character.character_stat().character_name,
       .request = &request,
       .skills = &skills,
+      .skill_entry = skill,
+      .damage_branches = &FindDamageBranchSet(request.skill_id),
       .magic = magic,
       .site = site,
       .user = MakeCalcDamageUser(character, basic, secondary, psd, temporary,
@@ -996,7 +1005,15 @@ void RegisterReplayVariants(const int32_t skill_id,
 }
 
 void AddSkillReplayVariants(const user::User& user, AttackReplayInput& input) {
+  const int32_t job = user.character_data().character_stat().job;
+  const bool is_phantom = job::IsPhantomJob(job);
   for (const auto& registration : ReplayVariantsRegistry()) {
+    const int32_t root = skill::GetSkillRoot(registration.skill_id);
+    if (!is_phantom && root != 8000 && root != 8001 &&
+        !job::IsBeginnerJob(root) &&
+        !skill::CheckSkillRoot(job, registration.skill_id)) {
+      continue;
+    }
     if (user.skills().GetLearnedSkill(registration.skill_id).learned()) {
       registration.function(user, input);
     }
@@ -1238,6 +1255,13 @@ void FillReplayTarget(ReplayTarget& target, const size_t index,
   target.calc_damage_stat_index = mob.calc_damage_stat_index();
   target.calc_damage_stat_refreshes = mob.calc_damage_stat_refreshes();
   target.client_mp = mob.GetClientMp(attacker_id);
+  target.mob_template = &mob_template;
+  target.mob_job_category = mob_template.mob_job_category();
+  target.mob_category = GetMobCategory(mob_template);
+  target.hp_tag_color = mob_template.hp_tag_color();
+  target.fixed_damage = GetMobFixedDamage(mob_template, target.mob.max_hp);
+  target.equip_upgrade_group =
+      wz::ItemInfo::Get().FindDamageByEquipUpgrade(mob.template_id());
   target.support = CalcDamageSupport::kExact;
 }
 
@@ -1258,9 +1282,13 @@ void MakeReplayTargetInputs(const ReplayTarget& target,
                             ? target.guided_bullet
                             : base.guided_bullet_before == mob.mob_id;
   extra.guided_bullet_mob_id = mob.mob_id;
-  if (const wz::MobTemplate* mob_template =
-          wz::MobInfo::Get().GetMobTemplate(mob.template_id);
-      mob_template != nullptr) {
+  if (target.mob_template != nullptr) {
+    extra.mob.mob_job_category = target.mob_job_category;
+    extra.mob.category = target.mob_category;
+    extra.mob.hp_tag_color = target.hp_tag_color;
+  } else if (const wz::MobTemplate* mob_template =
+                 wz::MobInfo::Get().GetMobTemplate(mob.template_id);
+             mob_template != nullptr) {
     extra.mob.mob_job_category = mob_template->mob_job_category();
     extra.mob.category = GetMobCategory(*mob_template);
     extra.mob.hp_tag_color = mob_template->hp_tag_color();
@@ -1355,14 +1383,20 @@ int32_t GetTargetAttackCount(const AttackReplayInput& input, const bool boss) {
 AttackPostStep MakeAttackPostStep(const AttackReplayInput& input,
                                   const ReplayTarget& target) {
   const AttackRequest& request = *input.request;
+  const wz::MobTemplate* const cached_mob =
+      target.mob_template != nullptr
+          ? target.mob_template
+          : wz::MobInfo::Get().GetMobTemplate(target.mob.template_id);
   if (input.site == CalcDamageCallSite::kJaguar) {
     // TryDoingJaguarSkill, AttackToTargetMob: fixed damage, then vulnerable
     AttackPostStep step;
     step.hit_count = request.hit_count;
-    if (const wz::MobTemplate* mob =
-            wz::MobInfo::Get().GetMobTemplate(target.mob.template_id)) {
-      step.fixed_damage = GetMobFixedDamage(*mob, target.mob.max_hp);
-      step.vulnerable = IsVulnerableTo(*mob, request.skill_id);
+    if (cached_mob != nullptr) {
+      step.fixed_damage =
+          target.mob_template != nullptr
+              ? target.fixed_damage
+              : GetMobFixedDamage(*cached_mob, target.mob.max_hp);
+      step.vulnerable = IsVulnerableTo(*cached_mob, request.skill_id);
     }
     return step;
   }
@@ -1370,12 +1404,15 @@ AttackPostStep MakeAttackPostStep(const AttackReplayInput& input,
     // TryDoingAttackManual: fixed damage, vulnerable, then 0xD44070's weapon
     AttackPostStep step;
     step.hit_count = request.hit_count;
-    if (const wz::MobTemplate* mob =
-            wz::MobInfo::Get().GetMobTemplate(target.mob.template_id)) {
-      step.fixed_damage = GetMobFixedDamage(*mob, target.mob.max_hp);
-      step.vulnerable = IsVulnerableTo(*mob, request.skill_id);
-      step.weapon_refused = mob->weapon() != 0 &&
-                            mob->weapon() != input.magic_input.weapon_item_id;
+    if (cached_mob != nullptr) {
+      step.fixed_damage =
+          target.mob_template != nullptr
+              ? target.fixed_damage
+              : GetMobFixedDamage(*cached_mob, target.mob.max_hp);
+      step.vulnerable = IsVulnerableTo(*cached_mob, request.skill_id);
+      step.weapon_refused =
+          cached_mob->weapon() != 0 &&
+          cached_mob->weapon() != input.magic_input.weapon_item_id;
     }
     return step;
   }
@@ -1420,8 +1457,7 @@ AttackPostStep MakeAttackPostStep(const AttackReplayInput& input,
     step.shared_lines = static_cast<size_t>(
         std::max(GetTargetAttackCount(input, target.mob.boss), 0));
   }
-  const wz::MobTemplate* mob =
-      wz::MobInfo::Get().GetMobTemplate(target.mob.template_id);
+  const wz::MobTemplate* mob = cached_mob;
   if (mob == nullptr) {
     return step;
   }
@@ -1434,14 +1470,22 @@ AttackPostStep MakeAttackPostStep(const AttackReplayInput& input,
             .value_or(0);
   }
   // 0x15451B2: CMobTemplate::GetBaseFixedDamage 0x7384A0, no nFixedDamageR
-  step.fixed_damage = soul_bomb ? mob->fixed_damage()
-                                : GetMobFixedDamage(*mob, target.mob.max_hp);
+  if (soul_bomb) {
+    step.fixed_damage = mob->fixed_damage();
+  } else if (target.mob_template != nullptr) {
+    step.fixed_damage = target.fixed_damage;
+  } else {
+    step.fixed_damage = GetMobFixedDamage(*mob, target.mob.max_hp);
+  }
   step.vulnerable = IsVulnerableTo(*mob, request.skill_id);
   // The shoot sender never calls CalcDamage_ApplyDamageByEquipUpgrade 0x95C9F0
   if (!shoot && !bare_sender && !zero_sub) {
     const wz::ItemInfo& items = wz::ItemInfo::Get();
-    if (const std::optional<uint8_t> group =
-            items.FindDamageByEquipUpgrade(target.mob.template_id)) {
+    const std::optional<uint8_t> group =
+        target.mob_template != nullptr
+            ? target.equip_upgrade_group
+            : items.FindDamageByEquipUpgrade(target.mob.template_id);
+    if (group) {
       step.equip_upgrade = items.damage_by_equip_upgrades()[*group].attack;
       if (input.equip_upgrade != nullptr) {
         step.equip_upgrade_count = input.equip_upgrade->Find(*group);

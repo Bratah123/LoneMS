@@ -288,6 +288,10 @@ const AffectedArea* AffectedAreaPool::Create(AffectedArea area,
   const ObjectId id = areas_.Insert(area);
   AffectedArea* created = areas_.Find(id);
   created->id = id;
+  next_update_ = std::min(next_update_, created->expires);
+  if (created->type == AffectedAreaType::kUserSkill) {
+    next_update_ = std::min(next_update_, created->next_tick);
+  }
   users.Broadcast(net::packets::affected_area::AffectedAreaCreated(*created));
   util::LogDebug("[AffectedArea] {} created area {} of skill {}",
                  created->owner_id, id, created->skill_id);
@@ -322,6 +326,9 @@ void AffectedAreaPool::Remove(const ObjectId id, const bool explode,
   }
   party_area_buffs_dirty_ |= skill::IsPartyAreaBuff(area->skill_id);
   areas_.Erase(id);
+  if (areas_.empty()) {
+    next_update_ = AffectedAreaClock::time_point::max();
+  }
 }
 
 void AffectedAreaPool::RemoveOwned(const uint32_t owner_id,
@@ -469,6 +476,11 @@ void AffectedAreaPool::SendEnterField(const user::User& user) const {
     if (area.force != 0) {
       continue;
     }
+    if (area.start_delay == 0) {
+      user.socket().SendPacket(
+          net::packets::affected_area::AffectedAreaCreated(area));
+      continue;
+    }
     AffectedArea started = area;
     started.start_delay = 0;
     user.socket().SendPacket(
@@ -479,6 +491,9 @@ void AffectedAreaPool::SendEnterField(const user::User& user) const {
 size_t AffectedAreaPool::Update(
     const AffectedAreaClock::time_point now, const UserPool& users,
     const std::span<ObjectId, constants::kMaxAreasPerField> due) {
+  if (!NeedsUpdate(now)) {
+    return 0;
+  }
   // Erase moves the last area into the hole, which this loop already checked
   for (size_t i = areas_.size(); i > 0; --i) {
     const AffectedArea& area = areas_.objects()[i - 1];
@@ -487,14 +502,19 @@ size_t AffectedAreaPool::Update(
     }
   }
   size_t count = 0;
+  auto next_update = AffectedAreaClock::time_point::max();
   for (AffectedArea& area : areas_.objects()) {
-    if (area.type == AffectedAreaType::kUserSkill && now >= area.next_tick &&
-        count < due.size()) {
-      area.next_tick = now + constants::kAreaTick;
-      party_area_buffs_dirty_ |= skill::IsPartyAreaBuff(area.skill_id);
-      due[count++] = area.id;
+    next_update = std::min(next_update, area.expires);
+    if (area.type == AffectedAreaType::kUserSkill) {
+      if (now >= area.next_tick && count < due.size()) {
+        area.next_tick = now + constants::kAreaTick;
+        party_area_buffs_dirty_ |= skill::IsPartyAreaBuff(area.skill_id);
+        due[count++] = area.id;
+      }
+      next_update = std::min(next_update, area.next_tick);
     }
   }
+  next_update_ = next_update;
   if (std::exchange(party_area_buffs_dirty_, false)) {
     skill::SyncPartyAreaBuffs(*this, users, now);
   }

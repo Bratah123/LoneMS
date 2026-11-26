@@ -9,6 +9,7 @@
 #include <string_view>
 #include <vector>
 
+#include "util/flat_int_index.h"
 #include "wz/wz_package.h"
 
 namespace lonems::wz {
@@ -312,6 +313,64 @@ struct QuestNpcSpeech {
   std::string_view script;
 };
 
+inline constexpr auto kQuestStartDemandSupportedKeys =
+    std::to_array<std::string_view>({
+        "npc",           "lvmin",
+        "lvmax",         "interval",
+        "dayByDay",      "weeklyRepeat",
+        "pop",           "gender",
+        "start",         "end",
+        "job",           "fieldEnter",
+        "quest",         "item",
+        "order",         "normalAutoStart",
+        "infoNumber",    "completeNpcAutoGuide",
+        "interval_t",    "dayByDay_t",
+        "dayN_t",        "start_t",
+        "end_t",         "startscript",
+        "subJobFlags",   "infoex",
+        "QuestOrOption", "QuestRecordAndOption",
+        "ItemOrOption",  "notInTeleportItemLimitedField",
+        "skill",         "buff",
+        "exceptbuff",    "dressChanged",
+    });
+
+inline constexpr auto kQuestCompleteDemandSupportedKeys =
+    std::to_array<std::string_view>({
+        "npc",           "lvmin",
+        "lvmax",         "interval",
+        "dayByDay",      "weeklyRepeat",
+        "pop",           "gender",
+        "start",         "end",
+        "job",           "fieldEnter",
+        "quest",         "item",
+        "order",         "normalAutoStart",
+        "infoNumber",    "completeNpcAutoGuide",
+        "interval_t",    "dayByDay_t",
+        "dayN_t",        "start_t",
+        "end_t",         "mob",
+        "endmeso",       "endscript",
+        "subJobFlags",   "infoex",
+        "QuestOrOption", "QuestRecordAndOption",
+        "ItemOrOption",  "buff",
+        "exceptbuff",    "dressChanged",
+        "npcSpeech",
+    });
+
+inline constexpr auto kQuestActSupportedKeys = std::to_array<std::string_view>({
+    "exp",           "money",      "pop",         "item",
+    "skill",         "sp",         "nextQuest",   "npc",
+    "npcAct",        "order",      "quest",       "setEx",
+    "info",          "infoNumber", "charismaEXP", "insightEXP",
+    "willEXP",       "craftEXP",   "senseEXP",    "charmEXP",
+    "transferField", "portalName", "buffItemID",
+});
+
+struct QuestDateBound {
+  int64_t value = 0;
+  bool present = false;
+  bool valid = false;
+};
+
 // Check.img/<quest>/<0 start | 1 end>
 struct QuestDemand {
 #define LONEMS_QUEST_GETTER(accessor, key) \
@@ -336,6 +395,12 @@ struct QuestDemand {
   std::span<const QuestInfoExDemand> info_ex;
   std::span<const QuestNpcSpeech> npc_speech;
   WzProperty property;
+  QuestDateBound start_date;
+  QuestDateBound end_date;
+  bool supported = true;
+  bool has_interval = false;
+  bool has_gender = false;
+  bool has_sub_job_flags = false;
 };
 
 struct QuestActItem {
@@ -384,6 +449,8 @@ struct QuestAct {
   std::span<const QuestActSetEx> set_ex;
   std::span<const QuestActSp> sp;
   WzProperty property;
+  bool supported = true;
+  bool has_info = false;
 };
 
 #undef LONEMS_QUEST_DECLARE_INT
@@ -466,6 +533,7 @@ class QuestInfo {
   class Builder;
 
   std::vector<QuestTemplate> quests_;
+  util::FlatIntIndex quest_index_;
   std::vector<int32_t> ints_;
   std::vector<QuestIntField> int_fields_;
   std::vector<QuestStringField> string_fields_;

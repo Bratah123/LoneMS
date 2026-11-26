@@ -157,6 +157,9 @@ class ReactorPool {
   // Resets the claims older than kGatherClaimTimeout, their claimers in out
   size_t ExpireGatherClaims(FieldClock::time_point now, const UserPool& users,
                             std::span<uint32_t> out);
+  [[nodiscard]] bool has_active_gather_claims() const {
+    return active_gather_claims_ > 0;
+  }
   // Spawns a due rare gather reactor, checking the field on the first call
   void UpdateRareGather(FieldClock::time_point now,
                         const wz::FieldTemplate& field_template,
@@ -246,6 +249,7 @@ class ReactorPool {
   std::optional<profession::RareGatherField> rare_gather_field_;
   ObjectId rare_gather_id_ = 0;
   std::optional<FieldClock::time_point> next_rare_gather_;
+  size_t active_gather_claims_ = 0;
 };
 
 }  // namespace lonems::game::field

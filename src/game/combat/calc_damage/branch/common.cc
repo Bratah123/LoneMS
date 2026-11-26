@@ -24,7 +24,8 @@ SkillId ToSkillId(const int32_t id) { return static_cast<SkillId>(id); }
 
 }  // namespace
 
-LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPCriticalPassive, 0xD2F32D) {
+LONEMS_DAMAGE_BRANCH_CTS(DamageBranchStep::kPCriticalPassive, 0xD2F32D,
+                         Cts::kUnityOfPower) {
   const int32_t count = context.TemporaryValue(Cts::kUnityOfPower);
   if (count <= 0) {
     return;
@@ -38,7 +39,8 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPCriticalPassive, 0xD2F32D) {
 }
 
 // SecondaryStat::GetIndieTempStatValue 0xD07DF0: the ring's IndieCr is the rate
-LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPCriticalSetup, 0xD30925) {
+LONEMS_DAMAGE_BRANCH_CTS(DamageBranchStep::kPCriticalSetup, 0xD30925,
+                         Cts::kIndieCr) {
   if (context.user.temporary_stats == nullptr) {
     return;
   }
@@ -69,7 +71,8 @@ LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPLineBegin, 0xD30CCE,
       static_cast<double>(damage)));
 }
 
-LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPBeforeDarkness, 0xD30E95) {
+LONEMS_DAMAGE_BRANCH_CTS(DamageBranchStep::kPBeforeDarkness, 0xD30E95,
+                         Cts::kIgnorePImmune) {
   if (context.TemporaryValue(Cts::kIgnorePImmune) != 0) {
     context.skip_darkness_roll = true;
   }
@@ -158,7 +161,8 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPKeyDown, 0xD32EDE) {
       static_cast<double>(gauge) / util::kPercentDouble * context.damage;
 }
 
-LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPDamageRate, 0xD33820) {
+LONEMS_DAMAGE_BRANCH_CTS(DamageBranchStep::kPDamageRate, 0xD33820,
+                         Cts::kSpiritLink) {
   if (context.TemporaryValue(Cts::kSpiritLink) <= 0) {
     return;
   }
@@ -179,7 +183,8 @@ LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPDamageRateBonus, 0xD33B90,
 }
 
 // BossWaitingLinesBuff of a boss party buff, only on its targetMob mobs
-LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPDamageRateBonus, 0xD33C9E) {
+LONEMS_DAMAGE_BRANCH_CTS(DamageBranchStep::kPDamageRateBonus, 0xD33C9E,
+                         Cts::kBossWaitingLinesBuff) {
   const int32_t reason = context.TemporaryReason(Cts::kBossWaitingLinesBuff);
   const bool boss_party_buff =
       (reason >= skill::SkillIdValue(SkillId::kCommonBossPartyBuff1535) &&

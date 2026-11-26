@@ -28,8 +28,21 @@ LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPAfterDarkness, 0xD31121,
   }
 }
 
+namespace {
+
+bool IsHayatoScope(const int32_t job) {
+  return job::IsJobBranch(job, Job::kHayato) || job == JobId(Job::kHayatoJr);
+}
+
+bool IsKannaScope(const int32_t job) {
+  return job::IsJobBranch(job, Job::kKanna) || job == JobId(Job::kKannaJr);
+}
+
+}  // namespace
+
 // CalcDamage_ApplyShimadaHeart 0xD2ADA0: Shimada Heart scales by the total PDD
-LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPBeforeCritical, 0xD328FB) {
+LONEMS_DAMAGE_BRANCH_JOB(DamageBranchStep::kPBeforeCritical, 0xD328FB,
+                         JobScope::Predicate(&IsHayatoScope)) {
   const int32_t job = context.user.job;
   if (!job::IsJobBranch(job, Job::kHayato) && job != JobId(Job::kHayatoJr)) {
     return;
@@ -45,7 +58,8 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPBeforeCritical, 0xD328FB) {
 }
 
 // CalcDamage_GetKannaFanDamR 0xD05200, the Kasen damage rate with a fan
-LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPDamageRate, 0xD33688) {
+LONEMS_DAMAGE_BRANCH_JOB(DamageBranchStep::kPDamageRate, 0xD33688,
+                         JobScope::Predicate(&IsKannaScope)) {
   const int32_t job = context.user.job;
   if (context.attack.weapon_type !=
           std::to_underlying(item::WeaponType::kFan) ||

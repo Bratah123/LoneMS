@@ -42,7 +42,8 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPCriticalPassive, 0xD2F80F) {
   }
 }
 
-LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPCriticalPassive, 0xD30175) {
+LONEMS_DAMAGE_BRANCH_CTS(DamageBranchStep::kPCriticalPassive, 0xD30175,
+                         CharacterTemporaryStat::kComboAbilityBuff) {
   const int32_t combo =
       context.TemporaryValue(CharacterTemporaryStat::kComboAbilityBuff);
   if (combo <= 0) {
@@ -62,7 +63,8 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPCriticalPassive, 0xD30175) {
   context.critical_min += data.damage() * stacks;
 }
 
-LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPCriticalSetup, 0xD30448) {
+LONEMS_DAMAGE_BRANCH_CTS(DamageBranchStep::kPCriticalSetup, 0xD30448,
+                         CharacterTemporaryStat::kFinalJudgement) {
   if (context.TemporaryValue(CharacterTemporaryStat::kFinalJudgement) != 1) {
     return;
   }
@@ -100,7 +102,8 @@ LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPLineCount, 0xD30980,
   }
 }
 
-LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPBeforeDarkness, 0xD30F03) {
+LONEMS_DAMAGE_BRANCH_CTS(DamageBranchStep::kPBeforeDarkness, 0xD30F03,
+                         CharacterTemporaryStat::kLarkness) {
   const int32_t reason =
       context.TemporaryReason(CharacterTemporaryStat::kLarkness);
   if (reason == skill::SkillIdValue(SkillId::kLuminousJrEquilibrium219) ||
@@ -129,7 +132,8 @@ LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPAfterFixDamage, 0xD316C3,
 }
 
 // CalcDamage_ApplyWeaponChargeElemAttr 0xD03F00: Snow Charge, after the generic
-LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPBeforeDefense, 0xD31F52) {
+LONEMS_DAMAGE_BRANCH_CTS(DamageBranchStep::kPBeforeDefense, 0xD31F52,
+                         CharacterTemporaryStat::kWeaponCharge) {
   if (context.TemporaryValue(CharacterTemporaryStat::kWeaponCharge) == 0 ||
       context.TemporaryReason(CharacterTemporaryStat::kWeaponCharge) !=
           skill::SkillIdValue(SkillId::kAran2SnowCharge)) {

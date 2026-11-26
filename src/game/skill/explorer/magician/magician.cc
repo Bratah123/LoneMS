@@ -219,6 +219,7 @@ void EatMobMp(user::User& user, const wz::SkillEntry& skill,
       continue;
     }
     mob->DrainMp(util::ClampToInt32(amount), now);
+    field->RefreshMobDeadline(target.mob_id);
     eaten += amount;
   }
   if (eaten > 0) {

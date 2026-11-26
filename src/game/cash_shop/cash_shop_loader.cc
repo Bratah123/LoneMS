@@ -67,10 +67,12 @@ struct CommodityRow {
   }
 };
 
-struct CategorySnPair {
-  int32_t category = 0;
-  int32_t sub = 0;
-};
+uint64_t PackCategoryPair(const int32_t category, const int32_t sub) {
+  return (static_cast<uint64_t>(static_cast<uint32_t>(category)) << 32) |
+         static_cast<uint32_t>(sub);
+}
+
+using CategorySnPair = uint64_t;
 
 using FileLoader = util::TomlReader<CashShopLoadError>;
 
@@ -81,17 +83,18 @@ std::vector<CategorySnPair> LoadCategoryPairs() {
     return pairs;
   }
   for (const wz::WzProperty entry : etc->root().Resolve("Category.img")) {
-    pairs.push_back({.category = entry.GetInt("Category", -1),
-                     .sub = entry.GetInt("CategorySub", -1)});
+    pairs.push_back(PackCategoryPair(entry.GetInt("Category", -1),
+                                     entry.GetInt("CategorySub", -1)));
   }
+  std::ranges::sort(pairs);
+  const auto [last, end] = std::ranges::unique(pairs);
+  pairs.erase(last, end);
   return pairs;
 }
 
 bool HasCategoryPair(const std::span<const CategorySnPair> pairs,
                      const int32_t category, const int32_t sub) {
-  return std::ranges::any_of(pairs, [&](const CategorySnPair& entry) {
-    return entry.category == category && entry.sub == sub;
-  });
+  return std::ranges::binary_search(pairs, PackCategoryPair(category, sub));
 }
 
 void LoadHomeLists(FileLoader& loader, const toml::table& home,
@@ -492,16 +495,21 @@ CashShopLoadResult LoadCashShopInfo(const std::filesystem::path& root) {
       load_home(home_loader, *home);
     }
   }
+  std::vector<int32_t> tabbed_sns;
+  for (const CashShopTab& tab : window.tabs) {
+    for (const CashShopSubTab& sub : tab.subs) {
+      tabbed_sns.insert(tabbed_sns.end(), sub.sns.begin(), sub.sns.end());
+    }
+  }
+  std::ranges::sort(tabbed_sns);
+  const auto [tab_last, tab_end] = std::ranges::unique(tabbed_sns);
+  tabbed_sns.erase(tab_last, tab_end);
   size_t untabbed = 0;
   for (const Commodity& commodity : catalog.commodities) {
-    const bool in_tab =
-        std::ranges::any_of(window.tabs, [&commodity](const CashShopTab& tab) {
-          return std::ranges::any_of(
-              tab.subs, [&commodity](const CashShopSubTab& sub) {
-                return std::ranges::contains(sub.sns, commodity.sn);
-              });
-        });
-    untabbed += commodity.on_sale && !in_tab ? 1 : 0;
+    if (commodity.on_sale &&
+        !std::ranges::binary_search(tabbed_sns, commodity.sn)) {
+      ++untabbed;
+    }
   }
   if (untabbed != 0) {
     result.warnings.push_back(std::format(

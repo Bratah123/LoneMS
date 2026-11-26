@@ -12,6 +12,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -101,6 +102,9 @@ class TowerRankService {
   enum class WritePhase : uint8_t { kIdle, kWriting };
   void Submit(std::function<void()> action, bool from_client = false);
   void ScheduleFlush();
+  void RebuildIndex();
+  void AddAccountCharacter(uint32_t account_id, uint32_t character_id);
+  void RemoveAccountCharacter(uint32_t account_id, uint32_t character_id);
   void MarkDirty(uint32_t character_id);
   void FlushWrites();
   void Notice(std::string_view text) const;
@@ -116,6 +120,8 @@ class TowerRankService {
   std::atomic<size_t> posted_requests_ = 0;
   std::vector<TowerRankMailbox*> channels_;
   std::vector<db::TowerRankingRow> board_;
+  std::unordered_map<uint32_t, size_t> index_by_character_;
+  std::unordered_map<uint32_t, std::vector<uint32_t>> characters_by_account_;
   std::vector<uint32_t> dirty_;
   std::vector<uint32_t> deleted_;
   bool reset_pending_ = false;

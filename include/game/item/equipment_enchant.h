@@ -82,6 +82,8 @@ struct UpgradeOption {
     int32_t step);
 
 // The equip's stats as the client holds them: saved stats plus every star
+[[nodiscard]] ItemSlotEquipBase GetEquipStats(
+    const ItemSlotEquip& equip, const wz::ItemTemplate* equip_item);
 [[nodiscard]] ItemSlotEquipBase GetEquipStats(const ItemSlotEquip& equip);
 
 // One Star Force attempt's odds, all per 1000 of the attempt

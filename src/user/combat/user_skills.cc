@@ -1028,7 +1028,9 @@ bool UserSkills::SetSkillValue(const int32_t skill_id, const size_t index,
                   user_.character_id(), skill_id);
     return false;
   }
-  if (!had && user_.has_character_data()) {
+  if (!had && user_.has_character_data() &&
+      game::skill::HasSkillEvents(skill_id) &&
+      !skill_events_.Subscribes(skill_id)) {
     skill_events_.Rebuild(user_.character_data(),
                           user_.buffs().mutable_temporary_stats(),
                           skill_values_);
@@ -1053,7 +1055,7 @@ void UserSkills::ClearSkillValues(const int32_t skill_id) {
     return;
   }
   skill_values_.Clear(skill_id);
-  if (user_.has_character_data()) {
+  if (user_.has_character_data() && game::skill::HasSkillEvents(skill_id)) {
     skill_events_.Rebuild(user_.character_data(),
                           user_.buffs().mutable_temporary_stats(),
                           skill_values_);

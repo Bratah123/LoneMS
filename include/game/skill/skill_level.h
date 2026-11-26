@@ -67,6 +67,12 @@ struct SkillLevel {
 // CSkillInfo::GetSkillLevel 0xCDA730 with a5..a8 = 0, 0, 0, 1
 [[nodiscard]] SkillLevel GetSkillLevel(
     const character::CharacterData& character, int32_t skill_id);
+[[nodiscard]] SkillLevel GetSkillLevel(
+    const character::CharacterData& character, int32_t skill_id,
+    const wz::SkillEntry* entry);
+
+// CheckSkillRoot plus the stolen and making skill cases of 0xCD99E0
+[[nodiscard]] bool IsSkillOfJobRoot(int32_t job, int32_t skill_id);
 
 // A request that carries no level of its own
 inline constexpr int32_t kNoSentSkillLevel = -1;
