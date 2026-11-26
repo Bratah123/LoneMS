@@ -32,7 +32,7 @@ constexpr std::string_view kChangeableMobBossRows = "boss";
 constexpr std::string_view kChangeableMobTypedRows = "typed";
 constexpr std::string_view kChangeableMobBossKind = "boss";
 constexpr std::string_view kChangeableMobNormalKind = "normal";
-constexpr size_t kMaxChangeableMobTyped = 64;
+constexpr size_t kMaxChangeableMobTyped = 128;
 constexpr int64_t kMaxChangeableMobRate = 100'000;
 // Mob.wz changeableMob_Type of the bosses that take the boss rows
 constexpr std::string_view kPartyQuestBossType = "partyQuestBoss";

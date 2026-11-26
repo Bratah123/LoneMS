@@ -41,6 +41,8 @@ declare class Field
     function npcMove(self, objectId: number, direction: string, distance: number, speed: number): boolean
     function npcResetAction(self, objectId: number): boolean
     function npcShow(self, objectId: number, view: boolean, nameTag: boolean?): boolean
+    function openCookRecipes(self, characterId: number, dish: number, mobs: { number }): boolean
+    function openCookTaste(self, characterId: number, target: number): boolean
     function reactorByName(self, name: string): Reactor?
     function removeMobs(self, mobId: number): number
     function removeNpc(self, objectId: number): boolean
@@ -74,6 +76,7 @@ declare class Instance
     stage: number
     state: { [string]: any }
     userCount: number
+    function applyItemEffect(self, characterId: number, itemId: number): boolean
     function cancelTimer(self, name: string): boolean
     function clearObstacleAtoms(self, fieldId: number): ()
     function clearStage(self): boolean
@@ -100,12 +103,15 @@ declare class Instance
     function mobCount(self, fieldId: number, mobId: number?): number
     function npcShow(self, fieldId: number, templateId: number, view: boolean): boolean
     function openPortal(self, fieldId: number, name: string): ()
+    function questRecord(self, characterId: number, questId: number): string
+    function questState(self, characterId: number, questId: number): number
     function removeMobs(self, fieldId: number): number
     function resetObjects(self, fieldId: number): ()
     function resetStage(self): boolean
     function screenEffect(self, fieldId: number, path: string): ()
     function setObjectState(self, fieldId: number, name: string, state: number): boolean
     function setQuestExFor(self, quest: number, key: string, value: string): number
+    function setQuestRecord(self, characterId: number, questId: number, value: string): boolean
     function setReturnField(self, fieldId: number): ()
     function setSessionValue(self, key: string, value: string): ()
     function setTimeLimit(self, seconds: number): ()

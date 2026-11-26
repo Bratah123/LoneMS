@@ -10,6 +10,7 @@
 
 #include "game/character/character_data.h"
 #include "game/constants/instance/dojang_constants.h"
+#include "game/constants/script/script_constants.h"
 #include "game/field/field.h"
 #include "game/inventory/inventory_change.h"
 #include "game/quest/quest_demand.h"
@@ -262,12 +263,9 @@ LONEMS_SCRIPT_METHOD(Quest, canComplete, "(self, npc: number?) -> boolean") {
       quest, DemandContext(args, quest, false)));
 }
 
-// quest_records.value is a VARCHAR(255)
-constexpr size_t kMaxQuestRecordLength = 255;
-
 LONEMS_SCRIPT_METHOD(Quest, setRecord, "(self, value: string) -> ()") {
   const std::string_view value = args.CheckString(1);
-  if (value.size() > kMaxQuestRecordLength) {
+  if (value.size() > game::constants::kMaxQuestRecordLength) {
     luaL_argerror(args.state(), args.stack_index(1), "record too long");
   }
   ConversationUser(args.state()).quests().SetQuestRecord(self.quest_id, value);

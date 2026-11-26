@@ -52,6 +52,14 @@ pquest = 1218
 limit = 5
 period = "day"
 
+# PQuest.img 1327 has no dailyChallenge; 20 a day is the 2014-11-21 Ellinia
+# changelog's value (Inven 2014: 10, the wiki today: 5)
+[pq.tangyoon]
+name = "Cooking with Tangyoon"
+pquest = 1327
+limit = 20
+period = "day"
+
 [pq.poison_haze]
 name = "Forest of Poison Haze"
 limit = 5

@@ -283,6 +283,7 @@ lonems_add_unity_group(pure_packets_2
     src/net/packets/wvs_context/trend_shop_packet.cc
     src/net/packets/wvs_context/wvs_context_packet.cc
     src/net/packets/wvs_context/zero_packet.cc
+    src/net/packets/field/cook_packet.cc
 )
 lonems_add_unity_group(pure_net
     src/net/client_socket.cc
@@ -724,6 +725,7 @@ lonems_add_unity_group(uf_handlers_2
     src/net/handlers/wvs_context/star_friend_handler.cc
     src/net/handlers/wvs_context/stat_handler.cc
     src/net/handlers/wvs_context/wvs_context_handler.cc
+    src/net/handlers/field/cook_handler.cc
 )
 lonems_add_unity_group(uf_channel
     src/command/tester_commands.cc
@@ -989,6 +991,7 @@ lonems_add_unity_group(uf_field_2
     src/game/mini_room/trading_room.cc
     src/game/mob/mob_zone_effects.cc
     src/net/packets/field/user_pool_packet.cc
+    src/game/field/cook/cook.cc
 )
 
 target_include_directories(lonems_core PUBLIC include)

@@ -73,6 +73,8 @@ local destinations: { Destination } = {
 	{ button = 32, field = 957000000, hub = "evolution", event = "evolving_system" },
 	{ button = 33, field = 940020000, hub = "invasion" },
 	{ button = 35, field = 910002010, hub = "guestHouse" },
+	-- v162's Tangyoon's Kitchen 912080000 holds no NPC; Tangyoon 1097000 stands in the Guest House
+	{ button = 37, field = 910002000, hub = "guestHouse", event = "tangyoon" },
 	{ button = 38, field = 610030010, hub = "crimsonwood" },
 	{ button = 39, field = 302000000, hub = "athenaeum" },
 	{ button = 40, field = 910002000, hub = "guestHouse" },

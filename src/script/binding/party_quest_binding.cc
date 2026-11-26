@@ -21,6 +21,8 @@
 #include "game/field/pool/mob_pool.h"
 #include "game/field/pool/reactor_pool.h"
 #include "game/inventory/inventory.h"
+#include "game/item/item_use.h"
+#include "game/quest/quest_demand.h"
 #include "net/client_socket.h"
 #include "net/packets/field/field_packet.h"
 #include "net/packets/user/user_packet.h"
@@ -35,6 +37,8 @@
 #include "script/event_script.h"
 #include "script/script_engine.h"
 #include "user/inventory/user_inventory.h"
+#include "user/quest/user_quests.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "wz/item_info.h"
 
@@ -89,6 +93,14 @@ uint32_t CheckRunCharacterId(const ScriptArgs& args, const int index) {
     luaL_argerror(args.state(), index + 1, "character id out of range");
   }
   return static_cast<uint32_t>(character_id);
+}
+
+uint16_t CheckRunQuestId(const ScriptArgs& args, const int index) {
+  const int32_t quest_id = args.CheckInt(index);
+  if (quest_id <= 0 || !std::in_range<uint16_t>(quest_id)) {
+    luaL_argerror(args.state(), index + 1, "quest id out of range");
+  }
+  return static_cast<uint16_t>(quest_id);
 }
 
 user::User* FindRunUser(const RunHook& hook, const ScriptArgs& args,
@@ -286,6 +298,70 @@ LONEMS_SCRIPT_METHOD(Instance, gainExpPercent,
     return args.Return(false);
   }
   hook.run.GainExp(*user, 0, std::clamp(args.CheckInt(2), 0, kRunMaxPercent));
+  return args.Return(true);
+}
+
+// The item's Item.wz spec buff, free: no price, no cooldown, no item taken
+LONEMS_SCRIPT_METHOD(Instance, applyItemEffect,
+                     "(self, characterId: number, itemId: number) -> boolean") {
+  const RunHook hook = ResolveRunHook(self, args);
+  user::User* user = FindRunUser(hook, args, 1);
+  const int32_t item_id = args.CheckInt(2);
+  const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);
+  if (item == nullptr) {
+    luaL_argerror(args.state(), 3, "not an item");
+  }
+  if (user == nullptr || user->field() == nullptr) {
+    return args.Return(false);
+  }
+  const game::item::StatChangeEffect effect =
+      game::item::GetStatChangeEffect(*item);
+  if (effect.RefusedWhole() || effect.buff.empty() ||
+      effect.buff.duration_ms <= 0 ||
+      !effect.buff.AllowsField(user->field()->field_id())) {
+    return args.Return(false);
+  }
+  user->buffs().ApplyItemBuff(effect.buff, item_id, FieldClock::now());
+  return args.Return(true);
+}
+
+// KMST QUEST_STATE_*, and 0 for a member not inside
+LONEMS_SCRIPT_METHOD(Instance, questState,
+                     "(self, characterId: number, questId: number) -> number") {
+  const RunHook hook = ResolveRunHook(self, args);
+  const user::User* user = FindRunUser(hook, args, 1);
+  const uint16_t quest_id = CheckRunQuestId(args, 2);
+  return args.Return(
+      user != nullptr
+          ? static_cast<int32_t>(std::to_underlying(
+                game::quest::GetQuestState(user->character_data(), quest_id)))
+          : 0);
+}
+
+LONEMS_SCRIPT_METHOD(Instance, questRecord,
+                     "(self, characterId: number, questId: number) -> string") {
+  const RunHook hook = ResolveRunHook(self, args);
+  const user::User* user = FindRunUser(hook, args, 1);
+  const uint16_t quest_id = CheckRunQuestId(args, 2);
+  return args.Return(user != nullptr ? user->character_data().GetQuest(quest_id)
+                                     : std::string_view{});
+}
+
+// Starts the quest when it has no record, as user:quest(id):setRecord does
+LONEMS_SCRIPT_METHOD(Instance, setQuestRecord,
+                     "(self, characterId: number, questId: number, value: "
+                     "string) -> boolean") {
+  const RunHook hook = ResolveRunHook(self, args);
+  user::User* user = FindRunUser(hook, args, 1);
+  const uint16_t quest_id = CheckRunQuestId(args, 2);
+  const std::string_view value = args.CheckString(3);
+  if (value.size() > game::constants::kMaxQuestRecordLength) {
+    luaL_argerror(args.state(), args.stack_index(3), "record too long");
+  }
+  if (user == nullptr) {
+    return args.Return(false);
+  }
+  user->quests().SetQuestRecord(quest_id, value);
   return args.Return(true);
 }
 

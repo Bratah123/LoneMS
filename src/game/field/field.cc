@@ -47,6 +47,7 @@
 #include "game/donor/donor.h"
 #include "game/evolving/evolving_system.h"
 #include "game/familiar/familiar.h"
+#include "game/field/cook/cook.h"
 #include "game/field/defense/defense_game.h"
 #include "game/field/dojang/dojang.h"
 #include "game/field/dojang/dojang_skill.h"
@@ -725,6 +726,9 @@ Field::Field(const wz::FieldTemplate& field_template,
   if (IsFpsModeField(field_template.field_type())) {
     fps_mode_ = std::make_unique<FpsModeState>();
   }
+  if (instance != nullptr && field_template.field_type() == kCookFieldType) {
+    cook_ = std::make_unique<CookState>();
+  }
   pools_->tagged_object_pool.Init(field_template);
   if (npc::Npc* screen =
           pools_->npc_pool.FindByTemplate(constants::kStarPlanetScreenNpc);
@@ -1262,6 +1266,9 @@ void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
   if (fps_mode_ != nullptr) {
     fps_mode_->OnUserLeave(user);
   }
+  if (cook_ != nullptr) {
+    cook_->OnUserLeave(*this, user);
+  }
   user.set_field_arrived_at(std::nullopt);
   if (user_pool_.empty()) {
     empty_since_ = now;
@@ -1488,6 +1495,9 @@ void Field::Update(const FieldClock::time_point now) {
     }
     if (fps_mode_ != nullptr) {
       fps_mode_->Update(*this, now);
+    }
+    if (cook_ != nullptr) {
+      cook_->Update(*this, now);
     }
     if (screen_board_ != nullptr) {
       screen_board_->Update(*this, now);

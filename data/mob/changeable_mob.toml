@@ -644,3 +644,29 @@ kind = "boss"
 hp = 40
 exp = 25
 attack = 70
+
+# Cooking with Tangyoon (912080100, Lv. 60-90): level 60-99 runs take the
+# level 100 rows. The 25 ingredients 9300654-9300678 have no
+# changeableMob_Type and come 12 at a time; Mr. Chomps 9300680 and the Trash
+# Can 9300681 are tangyoon_boss. Server-chosen starting values: 6,400 HP
+# ingredients, 12,000 HP Tasteburners, 187,500 HP bosses
+[[typed]]
+templates = [9300654, 9300655, 9300656, 9300657, 9300658, 9300659, 9300660, 9300661, 9300662, 9300663, 9300664, 9300665, 9300666, 9300667, 9300668, 9300669, 9300670, 9300671, 9300672, 9300673, 9300674, 9300675, 9300676, 9300677, 9300678]
+kind = "normal"
+hp = 8
+exp = 3
+attack = 40
+
+[[typed]]
+types = ["tangyoon_fire"]
+kind = "normal"
+hp = 15
+exp = 3
+attack = 40
+
+[[typed]]
+types = ["tangyoon_boss"]
+kind = "boss"
+hp = 5
+exp = 2
+attack = 40

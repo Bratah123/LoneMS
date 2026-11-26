@@ -106,6 +106,7 @@ namespace lonems::game::field {
 using FieldClock = std::chrono::steady_clock;
 
 class AffectedAreaPool;
+class CookState;
 class DebuffObjPool;
 class DecomposerPool;
 class DefenseGame;
@@ -901,6 +902,8 @@ class Field {
                     FieldClock::time_point now);
   // The CField_FPSMode shooting state, null in other field types
   [[nodiscard]] FpsModeState* fps_mode() const { return fps_mode_.get(); }
+  // The CField_Cook windows of an instanced copy, null elsewhere
+  [[nodiscard]] CookState* cook() const { return cook_.get(); }
   [[nodiscard]] const TaggedObjectPool& tagged_object_pool() const;
   // LP 789 type 3 to Map.wz mobTeleport/<point>, a random one when negative
   bool TeleportMobToMapPoint(ObjectId mob_id, int32_t point);
@@ -1206,6 +1209,7 @@ class Field {
   const reward::FieldRewardModifiers* reward_modifiers_ = nullptr;
   std::unique_ptr<DefenseGame> defense_;
   std::unique_ptr<FpsModeState> fps_mode_;
+  std::unique_ptr<CookState> cook_;
   std::optional<FieldClock::time_point> next_field_dec_hp_;
   std::vector<uint32_t> field_dec_hp_targets_;
   std::array<std::optional<FieldClock::time_point>, wz::kMaxBuffZones>

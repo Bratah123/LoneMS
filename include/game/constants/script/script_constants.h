@@ -23,6 +23,8 @@ inline constexpr size_t kMaxSayImages = 16;
 inline constexpr size_t kMaxScriptPathLength = 256;
 // The longest chat log line a script may send
 inline constexpr size_t kMaxScriptMessageLength = 1024;
+// quest_records.value is a VARCHAR(255)
+inline constexpr size_t kMaxQuestRecordLength = 255;
 // The most mesos one script drop may hold
 inline constexpr int32_t kMaxScriptDropMeso = 1'000'000;
 // How long playVideo waits for the end. DemonSlayer1.avi plays 88 s

@@ -14,6 +14,7 @@
 #include "game/constants/instance/party_quest_constants.h"
 #include "game/constants/instance/the_seed_constants.h"
 #include "game/constants/script/script_constants.h"
+#include "game/field/cook/cook.h"
 #include "game/field/encounter/encounter_util.h"
 #include "game/field/field.h"
 #include "game/field/field_data.h"
@@ -734,6 +735,50 @@ LONEMS_SCRIPT_METHOD(Field, clearGun, "(self) -> ()") {
     fps->ClearGun(field);
   }
   return ScriptArgs::Return();
+}
+
+// LP 598 122 then LP 920. onSignal("cookPick", id, mobId) takes the pick
+LONEMS_SCRIPT_METHOD(Field, openCookRecipes,
+                     "(self, characterId: number, dish: number, mobs: { number "
+                     "}) -> boolean") {
+  const game::field::Field& field = ResolveLive(self, args);
+  const int64_t character_id = args.CheckInt64(1);
+  const int32_t dish = args.CheckInt(2);
+  const std::vector<int32_t> mobs =
+      args.CheckIntList(3, game::field::kCookRecipeSlots + 1);
+  game::field::CookState* cook = field.cook();
+  const user::User* user =
+      std::in_range<uint32_t>(character_id)
+          ? field.user_pool().Find(static_cast<uint32_t>(character_id))
+          : nullptr;
+  if (cook == nullptr || user == nullptr) {
+    util::LogWarn("[Script] openCookRecipes for {} in field {}: {}",
+                  character_id, field.field_id(),
+                  cook == nullptr ? "no cooking field" : "not here");
+    return args.Return(false);
+  }
+  return args.Return(cook->OpenRecipes(field, *user, dish, mobs));
+}
+
+// LP 598 123. onSignal("cookTaste", id, seconds, won) answers it once
+LONEMS_SCRIPT_METHOD(Field, openCookTaste,
+                     "(self, characterId: number, target: number) -> boolean") {
+  const game::field::Field& field = ResolveLive(self, args);
+  const int64_t character_id = args.CheckInt64(1);
+  const int32_t target = args.CheckInt(2);
+  game::field::CookState* cook = field.cook();
+  const user::User* user =
+      std::in_range<uint32_t>(character_id)
+          ? field.user_pool().Find(static_cast<uint32_t>(character_id))
+          : nullptr;
+  if (cook == nullptr || user == nullptr) {
+    util::LogWarn("[Script] openCookTaste for {} in field {}: {}", character_id,
+                  field.field_id(),
+                  cook == nullptr ? "no cooking field" : "not here");
+    return args.Return(false);
+  }
+  return args.Return(
+      cook->OpenTaste(field, *user, target, game::field::FieldClock::now()));
 }
 
 // The fieldType 21 score board, which the first LP 882 creates
