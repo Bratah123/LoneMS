@@ -1,0 +1,2 @@
+--!strict
+-- Mysterious Lab (926100000 / 926110000), onUserEnter: nothing, the event sends the stage's line

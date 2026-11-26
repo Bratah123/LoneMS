@@ -317,17 +317,14 @@ const ChangeableMobTypedRate* ChangeableMobTable::FindTyped(
 
 const ChangeableMobTypedRate* ChangeableMobTable::FindTyped(
     const wz::MobTemplate& mob_template) const {
-  if (const ChangeableMobTypedRate* typed =
-          FindTyped(mob_template.changeable_mob_type())) {
-    return typed;
-  }
   const auto found =
       std::ranges::lower_bound(typed_templates_, mob_template.template_id(), {},
                                &ChangeableMobTypedRate::template_id);
-  return found != typed_templates_.end() &&
-                 found->template_id == mob_template.template_id()
-             ? &*found
-             : nullptr;
+  if (found != typed_templates_.end() &&
+      found->template_id == mob_template.template_id()) {
+    return &*found;
+  }
+  return FindTyped(mob_template.changeable_mob_type());
 }
 
 const ChangeableMobRow* ChangeableMobTable::Find(const ChangeableMobKind kind,

@@ -61,7 +61,7 @@ class ChangeableMobTable {
   // The typed rate of a changeableMob_Type, null for an untyped template
   [[nodiscard]] const ChangeableMobTypedRate* FindTyped(
       std::string_view type) const;
-  // The type's rate, else the rate a templates list gives the template id
+  // The rate a templates list gives the template id, else the type's rate
   [[nodiscard]] const ChangeableMobTypedRate* FindTyped(
       const wz::MobTemplate& mob_template) const;
 

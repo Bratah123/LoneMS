@@ -34,6 +34,12 @@ pquest = 1202
 limit = 5
 period = "day"
 
+[pq.romeo_juliet]
+name = "Romeo and Juliet"
+pquest = 1205
+limit = 5
+period = "day"
+
 [pq.poison_haze]
 name = "Forest of Poison Haze"
 limit = 5

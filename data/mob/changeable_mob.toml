@@ -540,3 +540,35 @@ kind = "boss"
 hp = 8
 exp = 8
 attack = 40
+
+# Romeo and Juliet (926100000-926110700, Lv. 70+): level 70-99 runs take the
+# level 100 rows. The stage mobs scale from Homunculus 9300147 by their Mob.wz
+# HP and EXP. A row by template wins over its changeableMob_Type, so the
+# lovers leave the Shammos escortMob row and take 32,000 HP, which a few
+# stray touches from the stage mobs do not end
+[[typed]]
+templates = [9300143, 9300144, 9300145, 9300146, 9300147, 9300148, 9300150]
+kind = "normal"
+hp = 20
+exp = 16
+attack = 69
+reference = 9300147
+
+[[typed]]
+templates = [9300137, 9300138]
+kind = "normal"
+hp = 40
+exp = 0
+attack = 0
+reference = 9300137
+
+# Romeo and Juliet: both Frankenroids of each side are changeableMob in
+# Mob.wz. 17% of the level 100 boss row is about Frankenroid's 627,000 HP and
+# the Angry ones take their Mob.wz ratio (about 822,000)
+[[typed]]
+templates = [9300139, 9300140, 9300151, 9300152]
+kind = "boss"
+hp = 17
+exp = 19
+attack = 78
+reference = 9300139

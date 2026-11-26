@@ -1,0 +1,2 @@
+--!strict
+-- Juliet's side fields, onFirstUserEnter: nothing, the event sends each stage's line
