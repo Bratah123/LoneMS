@@ -2,7 +2,7 @@
 A v162.4 MapleStory Sever Emulator written in C++ aimed to be performant, stable, and expandable.
 
 
-By default a lot of the server is GMS-Like with some QoL features, however the many important systems are in place for server developers to easily make their own experiences.
+By default a lot of the server is pretty RMZ-Like (for obvious reasons) with some QoL features, however the many important systems are in place for server developers to easily make their own experiences.
 
 See pics [here](https://github.com/Bratah123/LoneMS#gallery)
 
@@ -82,6 +82,7 @@ The source contains much more features, these are the most important for server 
 ## Core Gameplay
 - All Classes are working (and their questlines except Zeros and Beast Tamers)
 - All Bosses in the Boss Party Tab are working
+- All PQs in the Guest House
 - All item progression systems (Cubing, Starforcing, Scrolling, Nebs, Flame, Soul)
 - Full Stat-Tracking
   -  Server can calculate Critical Probability
