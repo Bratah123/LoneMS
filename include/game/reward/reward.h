@@ -251,9 +251,9 @@ struct MaplePointShare {
   int32_t amount = 0;
 };
 
-// The top damager, then each party member who shares its party EXP
+// The top damager, then each other member of its party in sharers
 [[nodiscard]] size_t DistributeMobMaplePoints(
-    int32_t average, int32_t mob_level, std::span<const ExpSharer> sharers,
+    int32_t average, std::span<const ExpSharer> sharers,
     const MobMaplePointRule& rule, util::Rng* rng,
     std::span<MaplePointShare> out);
 

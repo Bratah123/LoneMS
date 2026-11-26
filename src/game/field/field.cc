@@ -2575,7 +2575,7 @@ void Field::HandleMobDeath(const ObjectId mob_id,
   std::array<reward::ExpSharer, constants::kMaxExpSharers> sharers{};
   const std::span<const reward::ExpSharer> kill_sharers =
       std::span(sharers).first(CollectKillSharers(attackers, sharers));
-  GiveMobMaplePoints(*dead.mob_template, maple_points, kill_sharers);
+  GiveMobMaplePoints(maple_points, kill_sharers);
   GiveMobExp(*dead.mob_template, kill_sharers, max_hp, last_hitter,
              exp_bonus_r);
   ApplyDeathBuff(*dead.mob_template, now);
@@ -2645,8 +2645,7 @@ size_t Field::CollectKillSharers(
 }
 
 void Field::GiveMobMaplePoints(
-    const wz::MobTemplate& mob_template, const int32_t average,
-    const std::span<const reward::ExpSharer> sharers) {
+    const int32_t average, const std::span<const reward::ExpSharer> sharers) {
   if (average <= 0) {
     return;
   }
@@ -2663,8 +2662,8 @@ void Field::GiveMobMaplePoints(
       .party_bonus_max_percent =
           settings.mob_maple_point_party_bonus_max_percent};
   std::array<reward::MaplePointShare, world::party::kMaxPartyMembers> shares{};
-  const size_t count = reward::DistributeMobMaplePoints(
-      average, mob_template.level(), sharers, rule, channel_->rng, shares);
+  const size_t count = reward::DistributeMobMaplePoints(average, sharers, rule,
+                                                        channel_->rng, shares);
   for (const reward::MaplePointShare& share : std::span(shares).first(count)) {
     if (user::User* user = user_pool_.Find(share.character_id)) {
       static_cast<void>(user->inventory().IncMaplePoint(

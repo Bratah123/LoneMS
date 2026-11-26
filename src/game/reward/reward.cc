@@ -265,11 +265,11 @@ size_t AppendRewardGroup(FileLoader& loader,
     }
     ++members;
     if (rows[index].entry.prob != head.entry.prob) {
-      loader.Error(*rows[index].source, "prob",
-                   std::format("group {} needs one prob for every member, "
-                               "{} differs from {}",
-                               head.group, rows[index].entry.prob,
-                               head.entry.prob));
+      loader.Error(
+          *rows[index].source, "prob",
+          std::format("group {} needs one prob for every member, "
+                      "{} differs from {}",
+                      head.group, rows[index].entry.prob, head.entry.prob));
     }
   }
   if (members > kMaxRewardGroupMembers) {
@@ -346,9 +346,8 @@ void LoadMob(FileLoader& loader, const toml::table& table,
         std::optional<RewardEntry> loaded = LoadEntry(loader, *entry);
         std::optional<std::string> group = LoadRewardGroupName(loader, *entry);
         if (loaded && group) {
-          loaded_rows.push_back({.entry = *loaded,
-                                 .group = std::move(*group),
-                                 .source = entry});
+          loaded_rows.push_back(
+              {.entry = *loaded, .group = std::move(*group), .source = entry});
         }
       }
     }
@@ -617,10 +616,10 @@ void Roll(const RewardInfo& info, const wz::MobTemplate& mob,
     const std::span<const RewardEntry> entries = info.entries(*table);
     for (size_t index = 0; index < entries.size();) {
       const size_t unit = RewardUnitSize(entries, index);
-      const size_t pick =
-          unit == 1 ? index
-                    : index + static_cast<size_t>(rng.NextInt(
-                                  0, static_cast<int32_t>(unit - 1)));
+      const size_t pick = unit == 1
+                              ? index
+                              : index + static_cast<size_t>(rng.NextInt(
+                                            0, static_cast<int32_t>(unit - 1)));
       RollEntry(entries[pick], rates, mob, active_quests, rng, out);
       index += unit;
     }
@@ -1013,7 +1012,7 @@ int32_t ScaleMaplePoints(const int32_t average, const int64_t percent) {
 
 }  // namespace
 
-size_t DistributeMobMaplePoints(const int32_t average, const int32_t mob_level,
+size_t DistributeMobMaplePoints(const int32_t average,
                                 const std::span<const ExpSharer> sharers,
                                 const MobMaplePointRule& rule,
                                 util::Rng* const rng,
@@ -1028,9 +1027,7 @@ size_t DistributeMobMaplePoints(const int32_t average, const int32_t mob_level,
       earner = &sharer;
     }
   }
-  const int32_t max_level =
-      mob_level + constants::kMobMaplePointMaxLevelDifference;
-  if (earner == nullptr || earner->level > max_level) {
+  if (earner == nullptr) {
     return 0;
   }
   const auto roll = [&](const int32_t value) {
@@ -1038,34 +1035,21 @@ size_t DistributeMobMaplePoints(const int32_t average, const int32_t mob_level,
                ? value
                : RollMobMaplePoints(value, rule.spread_percent, *rng);
   };
-  std::array<ExpSharer, constants::kMaxExpSharers> party{};
-  size_t party_size = 0;
-  if (earner->party_id != 0) {
-    for (const ExpSharer& sharer : sharers) {
-      if (sharer.party_id == earner->party_id && party_size < party.size()) {
-        party[party_size++] = sharer;
-      }
-    }
-  }
-  const std::span<const ExpSharer> members = std::span(party).first(party_size);
-  const std::optional<int32_t> min_level =
-      members.empty() ? std::nullopt
-                      : GetPartyShareMinLevel(members, mob_level);
   const int32_t member_average =
       ScaleMaplePoints(average, rule.party_share_percent);
   size_t count = 1;
-  if (min_level && member_average > 0) {
-    for (const ExpSharer& member : members) {
+  if (earner->party_id != 0 && member_average > 0) {
+    for (const ExpSharer& sharer : sharers) {
       if (count == out.size()) {
         break;
       }
-      if (member.character_id == earner->character_id ||
-          member.level > max_level || !IsExpEligible(member, *min_level)) {
+      if (sharer.party_id != earner->party_id ||
+          sharer.character_id == earner->character_id) {
         continue;
       }
       const int32_t amount = roll(member_average);
       if (amount > 0) {
-        out[count++] = {.character_id = member.character_id, .amount = amount};
+        out[count++] = {.character_id = sharer.character_id, .amount = amount};
       }
     }
   }

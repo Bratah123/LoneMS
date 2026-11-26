@@ -996,7 +996,7 @@ class Field {
   // The attackers, then their party members alive in this field
   size_t CollectKillSharers(std::span<const mob::DamageLogEntry> attackers,
                             std::span<reward::ExpSharer> out) const;
-  void GiveMobMaplePoints(const wz::MobTemplate& mob_template, int32_t average,
+  void GiveMobMaplePoints(int32_t average,
                           std::span<const reward::ExpSharer> sharers);
   void GiveMobExp(const wz::MobTemplate& mob_template,
                   std::span<const reward::ExpSharer> sharers, int64_t max_hp,
