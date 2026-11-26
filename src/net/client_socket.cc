@@ -159,7 +159,10 @@ constexpr std::array kQuietClientOpcodes = {
     opcode::Client::kRequestIncCombo,
     opcode::Client::kRequestDecCombo,
     opcode::Client::kAndroidMove,
-    opcode::Client::kBeastTamerHawkStateRequest};
+    opcode::Client::kBeastTamerHawkStateRequest,
+    opcode::Client::kUserDazzleHit,
+    opcode::Client::kUserAffectedAreaCreated,
+    opcode::Client::kUserAffectedAreaRemoved};
 
 constexpr auto kQuietClientOpcodeBits =
     MakeOpcodeBitset<MaxOpcodeValue(kQuietClientOpcodes) / 64 + 1>(

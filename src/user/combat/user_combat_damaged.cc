@@ -29,6 +29,7 @@
 #include "game/item/item_use.h"
 #include "game/job/job.h"
 #include "game/job/job_event.h"
+#include "game/mob/mob_skill.h"
 #include "game/skill/skill.h"
 #include "game/summoned/summoned.h"
 #include "net/client_socket.h"
@@ -250,6 +251,18 @@ namespace {
 // KMST FIELDOPT_NOEXPDECREASE, a Map.wz fieldLimit bit the client never reads
 constexpr uint32_t kFieldOptNoExpDecrease = 0x80000;
 
+void ResetDeadUserFireBomb(User& user) {
+  const game::stat::TemporaryStatEntry* fire_bomb =
+      user.buffs().temporary_stats().Get(
+          game::stat::CharacterTemporaryStat::kFireBomb);
+  if (fire_bomb != nullptr &&
+      game::mob::IsMobSkillReason(fire_bomb->reason,
+                                  game::mob::MobSkillId::kFireBomb)) {
+    const int32_t reason = fire_bomb->reason;
+    user.buffs().ResetTemporaryStat(reason);
+  }
+}
+
 }  // namespace
 
 void UserCombat::OnHit(const int32_t damage, const int32_t power_transfer,
@@ -285,6 +298,7 @@ void UserCombat::Die(const DeathHpSend hp_send) {
   death_protection_ = {};
   pending_onekill_.reset();
   user_.buffs().mutable_lapidification().reset();
+  ResetDeadUserFireBomb(user_);
   const CharacterStat& stat = user_.character_data().character_stat();
   const bool keeps_exp =
       user_.field() != nullptr &&

@@ -7,6 +7,10 @@ local signals: EncounterSignals = {
 		prisonEnter = 2,
 		prisonExit = 3,
 	},
+	crimson_queen = {
+		openBox = 2,
+		wake = 1,
+	},
 	hilla = {
 		back = 1,
 		next = 2,

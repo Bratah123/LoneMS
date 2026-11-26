@@ -160,10 +160,25 @@ std::optional<MobRect> GetMobBody(const Mob& mob) {
   if (geometry == nullptr) {
     return std::nullopt;
   }
-  const auto& data = mob.mob_template();
+  return PlaceMobBody(mob, geometry->body);
+}
+
+std::optional<MobRect> ReadMobTemplateBody(const wz::MobTemplate& mob) {
+  return ReadBody(mob);
+}
+
+std::optional<MobRect> GetMobLocalBody(const Mob& mob) {
+  if (const MobGeometry* geometry = mob.geometry()) {
+    return geometry->body;
+  }
+  return ReadBody(mob.mob_template());
+}
+
+MobRect PlaceMobBody(const Mob& mob, const MobRect& local_body) {
+  const wz::MobTemplate& data = mob.mob_template();
   const bool left =
       data.forced_flip() == 0 && (data.no_flip() != 0 || mob.facing_left());
-  return MakeMobRect(geometry->body, mob.x(), mob.y(), left);
+  return MakeMobRect(local_body, mob.x(), mob.y(), left);
 }
 
 field::FieldPoint GetMobTargetPoint(const Mob& mob,

@@ -150,7 +150,11 @@ std::optional<MobView> MobBehaviorContext::GetMob(
                  .x = mob->x(),
                  .y = mob->y(),
                  .controller = mob->controller(),
-                 .alive = !mob->dead()};
+                 .alive = !mob->dead(),
+                 .skill_pending = mob->skill_state().HasLivePending(now_),
+                 .chain_queued = mob->HasQueuedChainStep(),
+                 .damage_sharing = mob->IsDamageSharingOpen(now_),
+                 .attack_shown_until = mob->ReportedAttackShownUntil()};
 }
 
 bool MobBehaviorContext::CommandSkill(const uint8_t slot) {
@@ -205,10 +209,6 @@ bool MobBehaviorContext::WarpUsers(const MobUserSelector& users,
                                    const uint8_t portal) {
   return Queue(
       WarpUsersAction{.users = users, .field_id = field_id, .portal = portal});
-}
-
-size_t MobBehaviorContext::CountSummoned() const {
-  return field_->mob_pool().CountSummoned(mob_id_);
 }
 
 size_t MobBehaviorContext::CountSummoned(

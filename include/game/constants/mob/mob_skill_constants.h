@@ -19,6 +19,8 @@ inline constexpr std::chrono::seconds kMobSkillCommandTimeout{10};
 
 // How late a cooldown may be against the client's clock when a cast arrives
 inline constexpr std::chrono::milliseconds kMobSkillCastSlack{500};
+inline constexpr int32_t kFieldWideMobSkillReach = 1 << 20;
+inline constexpr std::chrono::seconds kDazzleFirstCastDelay{5};
 
 // How often Mob.wz mpRecovery is added to a mob's MP
 inline constexpr std::chrono::seconds kMobMpRecoveryInterval{10};
@@ -111,6 +113,8 @@ inline constexpr size_t kMaxBuffStageMobsPerDeath = 32;
 inline constexpr int32_t kOnekillScreenDamageX = 999999;
 inline constexpr size_t kMaxUserExplodeTargets = 32;
 inline constexpr std::chrono::milliseconds kDarkTornadoTickMinInterval{900};
+inline constexpr int32_t kFireBombBodyInflate = 50;
+inline constexpr std::chrono::milliseconds kFireBombTickMinMs{900};
 inline constexpr std::chrono::milliseconds kForcedMobAttackWindow{3000};
 inline constexpr int32_t kAreaAttackSlackPx = 50;
 inline constexpr std::chrono::milliseconds kAreaAttackSlack{500};

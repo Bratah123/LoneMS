@@ -244,18 +244,14 @@ struct MobAttackWindow {
   int32_t reports = 0;
 };
 
+[[nodiscard]] std::chrono::milliseconds MobAttackShowLength(
+    const wz::MobAttackInfo& attack);
+
 inline constexpr int32_t kNoMobChainStep = -1;
 
 struct MobAttackChain {
   int32_t queued = kNoMobChainStep;
   MobStatClock::time_point queued_at;
-};
-
-inline constexpr size_t kMaxPacedCallSkillAttacks = 8;
-
-struct MobCallSkillAttackUse {
-  int32_t attack_index = kNoMobAttackIndex;
-  MobStatClock::time_point ready_at;
 };
 
 struct MobSpawn {
@@ -305,6 +301,7 @@ class Mob {
   }
   void ApplyForcedStat(const wz::MobTemplate& mob_template);
   [[nodiscard]] bool has_forced_stat() const { return has_forced_stat_; }
+  void SetCarriedSpawnHp(int64_t hp);
   [[nodiscard]] Mob MakeSeperateSoulDummy(uint32_t gen_index) const;
   // A template only this mob and its split dummy use, sent as forced stats
   void SetOwnedTemplate(std::shared_ptr<const wz::MobTemplate> owned);
@@ -492,6 +489,7 @@ class Mob {
   [[nodiscard]] const MobAttackWindow& reported_attack() const {
     return reported_attack_;
   }
+  [[nodiscard]] MobStatClock::time_point ReportedAttackShownUntil() const;
   [[nodiscard]] const MobAttackChain& attack_chain() const {
     return attack_chain_;
   }
@@ -508,9 +506,11 @@ class Mob {
     return attack_block_set_at_;
   }
   bool SetAttackBlock(uint32_t mask, MobStatClock::time_point now);
-  bool TakeCallSkillAttackUse(int32_t attack_index,
-                              MobStatClock::duration cooltime,
-                              MobStatClock::time_point now);
+  [[nodiscard]] bool IsAttackCooling(int32_t attack_index,
+                                     MobStatClock::time_point now) const;
+  void StartAttackCooltime(int32_t attack_index,
+                           MobStatClock::duration cooltime,
+                           MobStatClock::time_point now);
   bool TakeAreaAttackReport(int32_t attack_index, int32_t max_reports,
                             MobStatClock::duration window,
                             MobStatClock::time_point now);
@@ -590,6 +590,13 @@ class Mob {
   [[nodiscard]] DamageSharingInfo* mutable_damage_sharing_info() {
     return damage_sharing_info_.get();
   }
+  [[nodiscard]] bool IsDamageSharingOpen(MobStatClock::time_point now) const {
+    return damage_sharing_info_ != nullptr &&
+           now <= damage_sharing_info_->end();
+  }
+  [[nodiscard]] bool HasQueuedChainStep() const {
+    return attack_chain_.queued != kNoMobChainStep;
+  }
   // Null until Field::StartEscort gives an escort template a route
   [[nodiscard]] const Escort* escort() const { return escort_.get(); }
   [[nodiscard]] Escort* mutable_escort() { return escort_.get(); }
@@ -606,6 +613,8 @@ class Mob {
                        MobStatClock::time_point now) const;
   // CMob::Init 0xAE3090
   void EncodeInitData(net::OutPacket& packet, MobAppearType appear) const;
+  void EncodeAttackCooltimes(net::OutPacket& packet,
+                             MobStatClock::time_point now) const;
 
  private:
   struct ClientMp {
@@ -633,6 +642,7 @@ class Mob {
   uint32_t blocked_attacks_ = 0;
   const MobGeometry* geometry_;
   int64_t hp_;
+  int64_t carried_spawn_hp_ = 0;
   int32_t mp_;
   int32_t maple_point_reward_ = 0;
   bool sealed_instead_of_dead_ = false;
@@ -641,7 +651,6 @@ class Mob {
   int32_t appear_option_ = 0;
   MobAppearType enter_appear_type_ = MobAppearType::kNormal;
   bool has_life_release_owner_ = false;
-  std::vector<std::pair<int32_t, int32_t>> unknown_timed_values_;
   bool has_shooting_mob_stat_ = false;
   uint8_t calc_damage_stat_index_ = 0;
   uint8_t calc_damage_stat_refreshes_ = 0;
@@ -686,8 +695,8 @@ class Mob {
   std::array<MobStatClock::time_point, kMaxBlockedMobAttacks>
       attack_step_hits_until_{};
   MobStatClock::time_point attack_block_set_at_;
-  std::array<MobCallSkillAttackUse, kMaxPacedCallSkillAttacks>
-      call_skill_attack_uses_{};
+  std::array<MobStatClock::time_point, kMaxBlockedMobAttacks>
+      attack_ready_at_{};
   bool dead_ = false;
   uint8_t steal_flags_ = 0;
   util::FixedVector<DamageLogEntry, constants::kMaxDamageLogEntries>

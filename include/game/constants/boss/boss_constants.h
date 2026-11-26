@@ -84,6 +84,14 @@ inline constexpr std::string_view kArkariumSealReactorName = "break1";
 inline constexpr int32_t kArkariumBrokenReactorState = 1;
 inline constexpr size_t kMaxArkariumPrisonCopies = 10;
 
+inline constexpr int32_t kCrimsonQueenWakeSignal = 1;
+inline constexpr int32_t kCrimsonQueenOpenBoxSignal = 2;
+inline constexpr size_t kMaxBossForms = 8;
+inline constexpr size_t kMaxBossFormLinks = 4;
+inline constexpr std::chrono::milliseconds kBossFormDeferMs{500};
+inline constexpr std::chrono::milliseconds kBossFormBindWait{2000};
+inline constexpr size_t kMaxDazzleCasts = 8;
+
 inline constexpr std::string_view kCygnusStandInParam = "standIn";
 inline constexpr std::string_view kCygnusBossXParam = "bossX";
 inline constexpr std::string_view kCygnusBossYParam = "bossY";

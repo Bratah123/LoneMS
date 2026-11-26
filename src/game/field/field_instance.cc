@@ -482,6 +482,16 @@ Encounter* FieldInstance::running_encounter() const {
              : nullptr;
 }
 
+Encounter* FieldInstance::reactor_encounter() const {
+  if (Encounter* running = running_encounter()) {
+    return running;
+  }
+  return encounter_ != nullptr && encounter_->ended() && encounter_cleared() &&
+                 open() && encounter_->KeepsReactorHooksAfterClear()
+             ? encounter_.get()
+             : nullptr;
+}
+
 util::Rng* FieldInstance::rng() const { return channel_->rng; }
 
 Field* FieldInstance::FindEncounterField(const int32_t field_id) const {
@@ -515,7 +525,7 @@ EncounterStartResult FieldInstance::StartEncounter(
 bool FieldInstance::SignalEncounter(const int32_t field_id,
                                     const int32_t signal, const int64_t value,
                                     const FieldClock::time_point now) {
-  Encounter* encounter = running_encounter();
+  Encounter* encounter = reactor_encounter();
   if (encounter == nullptr) {
     return false;
   }
@@ -661,7 +671,7 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
                                                  body.y, body.appear,
                                                  body.max_hp,
                                                  body.appear_option,
-                                                 body.traits)) {
+                                                 body.traits, body.hp)) {
               refuse(std::format("SpawnMob {}", body.template_id),
                      body.field_id);
             }
@@ -772,6 +782,11 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
             if (!field->DropReactorItem(body.item_id, body.count, body.x,
                                         body.y, 0, body.owner, now)) {
               refuse(std::format("DropItem {}", body.item_id), body.field_id);
+            }
+          } else if constexpr (std::is_same_v<T, EncounterDropReactorReward>) {
+            if (!field->DropReactorReward(body.reactor_id, 0, now)) {
+              refuse(std::format("DropReactorReward {}", body.reactor_id),
+                     body.field_id);
             }
           } else if constexpr (std::is_same_v<T, EncounterCancelUserDisease>) {
             static_cast<void>(
@@ -988,7 +1003,7 @@ void FieldInstance::OnReactorChanged(const InstanceReactorChanged& reactor) {
 
 void FieldInstance::DeliverEncounterReactorChange(
     const InstanceReactorChanged& reactor, const FieldClock::time_point now) {
-  Encounter* encounter = running_encounter();
+  Encounter* encounter = reactor_encounter();
   if (encounter == nullptr) {
     return;
   }

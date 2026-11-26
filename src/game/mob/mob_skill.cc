@@ -50,6 +50,7 @@ constexpr int32_t kTargetMobTypeSelf = 1;
 constexpr int32_t kTargetMobTypeSummoner = 2;
 
 constexpr int32_t kAreaForceAtCasterTargetType = 0;
+constexpr int32_t kAreaForceAtTargetUserTargetType = 1;
 constexpr std::string_view kMobSkillFieldScriptKey = "fieldScript";
 
 static_assert(kMobCallSkillSlotIndex >= constants::kMaxMobSkillSlots);
@@ -148,6 +149,7 @@ enum class DiseaseValue : uint8_t {
   kOne,
   // x, and a level without one is not applied
   kX,
+  kNonZeroX,
   // x in the low u16, which CUserLocal::Update 0x1526600 deals each tick
   kPoison,
   // 1, then 1 more per recast up to 2 (GetDeathMarkIncrease 0xD06780)
@@ -156,6 +158,7 @@ enum class DiseaseValue : uint8_t {
   kPainMark,
   kLapidification,
   kVenomSnake,
+  kStack,
 };
 
 struct DiseaseStat {
@@ -234,13 +237,16 @@ constexpr std::array kDiseaseStats{
                 .value = DiseaseValue::kPainMark},
     DiseaseStat{.skill = MobSkillId::kUndead,
                 .stat = Cts::kUndead,
-                .value = DiseaseValue::kX},
+                .value = DiseaseValue::kNonZeroX},
     DiseaseStat{.skill = MobSkillId::kLapidification,
                 .stat = Cts::kLapidification,
                 .value = DiseaseValue::kLapidification},
     DiseaseStat{.skill = MobSkillId::kVenomSnake,
                 .stat = Cts::kVenomSnake,
                 .value = DiseaseValue::kVenomSnake},
+    DiseaseStat{.skill = MobSkillId::kFireBomb,
+                .stat = Cts::kFireBomb,
+                .value = DiseaseValue::kStack},
 };
 
 constexpr std::array kCasterBoundDiseaseSkills{
@@ -348,6 +354,8 @@ constexpr std::array<MobSkillFamily, kMobSkillTableSize> kMobSkillFamilies =
           MobSkillFamily::kAreaTimeZone;
       table[static_cast<size_t>(MobSkillIdValue(MobSkillId::kReturnTeleport))] =
           MobSkillFamily::kReturnTeleport;
+      table[static_cast<size_t>(MobSkillIdValue(MobSkillId::kCureFireBomb))] =
+          MobSkillFamily::kCureFireBomb;
       return table;
     }();
 
@@ -374,13 +382,30 @@ constexpr std::array<MobSkillFamily, kMobSkillTableSize> kMobSkillFamilies =
       return 1;
     case DiseaseValue::kVenomSnake:
       return data.y > 0 ? std::optional<int32_t>(1) : std::nullopt;
+    case DiseaseValue::kStack:
+      return data.y > 0 && data.limit > 0
+                 ? std::optional<int32_t>(std::min(data.y, data.limit))
+                 : std::nullopt;
     case DiseaseValue::kX:
       return data.x > 0 ? std::optional<int32_t>(data.x) : std::nullopt;
+    case DiseaseValue::kNonZeroX:
+      return data.x != 0 ? std::optional<int32_t>(data.x) : std::nullopt;
     case DiseaseValue::kPoison:
       return data.x > 0 ? std::optional<int32_t>(data.x & kPoisonValueMask)
                         : std::nullopt;
   }
   return std::nullopt;
+}
+
+[[nodiscard]] int32_t DiseaseStackCap(const DiseaseStat& disease,
+                                      const wz::MobSkillLevelData& data) {
+  if (disease.value == DiseaseValue::kDeathMark) {
+    return kMaxDeathMarkStack;
+  }
+  if (disease.value == DiseaseValue::kStack) {
+    return std::max(data.limit, 1);
+  }
+  return std::max(data.count, 1);
 }
 
 [[nodiscard]] bool IsAnyOf(const int32_t skill,
@@ -607,9 +632,8 @@ constexpr uint8_t kMetaFieldScript = 1U << 1U;
 constexpr uint8_t kMetaNeedsUserTarget = 1U << 2U;
 constexpr uint8_t kMetaNeedsTeleportPoints = 1U << 3U;
 constexpr uint8_t kMetaTargetAggro = 1U << 4U;
-constexpr uint8_t kMetaCountsOnlyOwnSummons = 1U << 5U;
-constexpr uint8_t kMetaIsEncounterDisease = 1U << 6U;
-constexpr uint8_t kMetaTargetsSummoner = 1U << 7U;
+constexpr uint8_t kMetaIsEncounterDisease = 1U << 5U;
+constexpr uint8_t kMetaTargetsSummoner = 1U << 6U;
 
 struct MobSkillLevelMeta {
   const wz::MobSkillLevelData* data = nullptr;
@@ -617,6 +641,7 @@ struct MobSkillLevelMeta {
   int32_t except_range = 0;
   MobSkillFamily family = MobSkillFamily::kUnsupported;
   uint8_t flags = 0;
+  MobRect target_rect{};
 };
 
 struct MobSkillMetaTable {
@@ -657,9 +682,6 @@ struct MobSkillMetaTable {
       if (GetMobSkillTargetAggro(data)) {
         flags |= kMetaTargetAggro;
       }
-      if (CountsOnlyOwnSummons(data)) {
-        flags |= kMetaCountsOnlyOwnSummons;
-      }
       if (encounter_disease) {
         flags |= kMetaIsEncounterDisease;
       }
@@ -671,7 +693,8 @@ struct MobSkillMetaTable {
                             .summon_effect = GetMobSummonEffect(data),
                             .except_range = GetMobSummonExceptRange(data),
                             .family = family,
-                            .flags = flags};
+                            .flags = flags,
+                            .target_rect = MobSkillTargetRect(skill, data)};
     }
   }
   return table;
@@ -756,9 +779,10 @@ struct MobSkillMetaTable {
         data.summon_group_count > 0 &&
         std::cmp_greater_equal(state.uses(index),
                                GetMobSummonGroupMemberCount(data));
-    const size_t counted = (meta.flags & kMetaCountsOnlyOwnSummons) != 0
-                               ? context.CountSummoned(data.summons)
-                               : context.CountSummoned();
+    const size_t counted = CountMobSkillLevelSummons(
+        data, [&context](const std::span<const int32_t> templates) {
+          return context.CountSummoned(templates);
+        });
     const int64_t room =
         int64_t{GetMobSummonLimit(data)} - static_cast<int64_t>(counted);
     if (once_spent || group_pass_done || room <= 0 ||
@@ -786,7 +810,7 @@ struct MobSkillMetaTable {
   }
   if ((meta.flags & kMetaNeedsUserTarget) != 0) {
     std::array<uint32_t, constants::kMaxMobBehaviorTargets> users{};
-    if (context.UsersInRect(SkillRect(data), users) == 0) {
+    if (context.UsersInRect(meta.target_rect, users) == 0) {
       return false;
     }
   }
@@ -836,6 +860,8 @@ std::string_view MobSkillFamilyName(const MobSkillFamily family) {
       return "area time zone";
     case MobSkillFamily::kReturnTeleport:
       return "return teleport";
+    case MobSkillFamily::kCureFireBomb:
+      return "cure fire bomb";
     case MobSkillFamily::kUnsupported:
       break;
   }
@@ -859,8 +885,7 @@ bool IsMobSkillLevelUsable(const int32_t skill,
       std::numeric_limits<int32_t>::max() / util::kMillisPerSecond32;
   if (skill == MobSkillIdValue(MobSkillId::kDazzle)) {
     return data.after_effect > 0 && data.after_effect <= kMaxStatSeconds &&
-           data.boss_heal > 0 && data.boss_heal <= util::kPercent32 &&
-           data.z == 1;
+           data.boss_heal > 0 && data.boss_heal <= util::kPercent32;
   }
   if (skill == MobSkillIdValue(MobSkillId::kUserBomb)) {
     return data.time > 0 && data.time <= kMaxStatSeconds &&
@@ -870,7 +895,7 @@ bool IsMobSkillLevelUsable(const int32_t skill,
            data.y > 0;
   }
   const MobSkillFamily family = GetMobSkillFamily(skill);
-  if (!IsBuiltFamily(family)) {
+  if (!IsBuiltFamily(family) || family == MobSkillFamily::kCureFireBomb) {
     return false;
   }
   if (family == MobSkillFamily::kMobStat ||
@@ -932,12 +957,24 @@ int32_t GetMobSummonLimit(const wz::MobSkillLevelData& data) {
   return data.limit > 0 ? data.limit : constants::kDefaultMobSummonLimit;
 }
 
-int32_t GetMobSummonEffect(const wz::MobSkillLevelData& data) {
-  return data.property["summonEffect"].GetInt(kNoSummonEffect);
+size_t CountMobSkillLevelSummons(
+    const wz::MobSkillLevelData& data,
+    const util::FunctionRef<size_t(std::span<const int32_t>)> count_templates) {
+  const size_t group_count =
+      std::min(data.summon_group_count, data.summon_groups.size());
+  if (group_count == 0) {
+    return count_templates(data.summons);
+  }
+  size_t counted = 0;
+  for (const std::span<const int32_t> group :
+       std::span(data.summon_groups).first(group_count)) {
+    counted += count_templates(group);
+  }
+  return counted;
 }
 
-bool CountsOnlyOwnSummons(const wz::MobSkillLevelData& data) {
-  return data.summon_once != 0;
+int32_t GetMobSummonEffect(const wz::MobSkillLevelData& data) {
+  return data.property["summonEffect"].GetInt(kNoSummonEffect);
 }
 
 bool GetMobSkillTargetAggro(const wz::MobSkillLevelData& data) {
@@ -966,7 +1003,26 @@ const wz::MobSkillLevelData* GetCommandableLevel(const wz::MobSkillInfo& entry,
 
 bool IsMobAreaForceLevelUsable(const wz::MobSkillLevelData& data) {
   return data.time > 0 && data.force != 0 &&
-         data.target_type == kAreaForceAtCasterTargetType;
+         (data.target_type == kAreaForceAtCasterTargetType ||
+          data.target_type == kAreaForceAtTargetUserTargetType);
+}
+
+bool IsMobAreaForceAtTargetUser(const wz::MobSkillLevelData& data) {
+  return data.target_type == kAreaForceAtTargetUserTargetType;
+}
+
+std::optional<int32_t> GetFireBombCureStacks(const int32_t skill,
+                                             const int32_t level) {
+  if (GetMobSkillFamily(skill) != MobSkillFamily::kCureFireBomb ||
+      level <= 0) {
+    return std::nullopt;
+  }
+  const wz::MobSkillLevelData* data =
+      wz::SkillInfo::Get().GetMobSkillLevelData(skill, level);
+  if (data == nullptr || data->y <= 0) {
+    return std::nullopt;
+  }
+  return data->y;
 }
 
 uint32_t MakeMobAreaForce(const wz::MobSkillLevelData& data,
@@ -1033,14 +1089,14 @@ std::optional<stat::TemporaryStatEntry> MakeDiseaseStat(
     return std::nullopt;
   }
   const bool stacks = disease->value == DiseaseValue::kDeathMark ||
-                      disease->value == DiseaseValue::kPainMark;
+                      disease->value == DiseaseValue::kPainMark ||
+                      disease->value == DiseaseValue::kStack;
   if (stacks) {
-    const int32_t cap = disease->value == DiseaseValue::kDeathMark
-                            ? kMaxDeathMarkStack
-                            : std::max(data.count, 1);
+    const int32_t cap = DiseaseStackCap(*disease, data);
+    const int32_t added = disease->value == DiseaseValue::kStack ? *value : 1;
     const stat::TemporaryStatEntry* held = current.Get(disease->stat);
     if (held != nullptr && IsMobSkillReason(held->reason, disease->skill)) {
-      value = std::min(held->value + 1, cap);
+      value = std::min(held->value + added, cap);
     }
   }
   const int64_t duration_ms = int64_t{data.time} * util::kMillisPerSecond;
@@ -1293,6 +1349,18 @@ MobRect MakeMobSkillRect(const wz::MobSkillLevelData& data, const int32_t x,
   return MakeMobRect(SkillRect(data), x, y, left);
 }
 
+MobRect MobSkillTargetRect(const int32_t skill,
+                           const wz::MobSkillLevelData& data) {
+  const bool rectless = data.lt.x == data.rb.x && data.lt.y == data.rb.y;
+  if (skill == MobSkillIdValue(MobSkillId::kDazzle) && rectless) {
+    return MobRect{.left = -constants::kFieldWideMobSkillReach,
+                   .top = -constants::kFieldWideMobSkillReach,
+                   .right = constants::kFieldWideMobSkillReach,
+                   .bottom = constants::kFieldWideMobSkillReach};
+  }
+  return SkillRect(data);
+}
+
 bool MobSkillState::HasLivePending(const MobStatClock::time_point now) const {
   return pending_.has_value() && now < pending_deadline();
 }
@@ -1374,6 +1442,10 @@ void MobSkillState::StartSpawnCooldowns(
   const size_t count = std::min(skills.size(), constants::kMaxMobSkillSlots);
   for (size_t index = 0; index < count; ++index) {
     const wz::MobSkillInfo& entry = skills[index];
+    if (entry.skill == MobSkillIdValue(MobSkillId::kDazzle)) {
+      next_use_[index] = spawned + constants::kDazzleFirstCastDelay;
+      continue;
+    }
     if (!StartsOnCooldownAtSpawn(entry.skill)) {
       continue;
     }
@@ -1631,6 +1703,7 @@ MobSkillPlan PlanMobSkill(const Mob& caster, const MobSkillCast& cast,
     case MobSkillFamily::kAreaForce:
     case MobSkillFamily::kScriptedOnly:
     case MobSkillFamily::kAreaTimeZone:
+    case MobSkillFamily::kCureFireBomb:
     case MobSkillFamily::kUnsupported:
       return plan;
   }
@@ -1731,7 +1804,8 @@ void LogMobSkillCoverage(const wz::MobInfo& mobs) {
         continue;
       }
       ++attack_diseases;
-      if (GetUsableDiseaseLevel(attack.disease, attack.level) != nullptr) {
+      if (GetUsableDiseaseLevel(attack.disease, attack.level) != nullptr ||
+          GetFireBombCureStacks(attack.disease, attack.level).has_value()) {
         ++attack_diseases_applied;
         continue;
       }
@@ -1808,7 +1882,8 @@ void LogMobSkillCoverage(const wz::MobInfo& mobs) {
       "counter {}, user disease {}, dispel {}, ban map {}, summon {}, "
       "teleport {}, area poison {}, mob consume {}, screen damage {}, "
       "area force {}, scripted only {}, area time zone {}, return teleport "
-      "{}, unsupported {}, missing level {}, past the cap {}",
+      "{}, cure fire bomb {}, unsupported {}, missing level {}, past the cap "
+      "{}",
       lost[std::to_underlying(MobSkillFamily::kMobStat)],
       lost[std::to_underlying(MobSkillFamily::kMobStatArea)],
       lost[std::to_underlying(MobSkillFamily::kHeal)],
@@ -1825,6 +1900,7 @@ void LogMobSkillCoverage(const wz::MobInfo& mobs) {
       lost[std::to_underlying(MobSkillFamily::kScriptedOnly)],
       lost[std::to_underlying(MobSkillFamily::kAreaTimeZone)],
       lost[std::to_underlying(MobSkillFamily::kReturnTeleport)],
+      lost[std::to_underlying(MobSkillFamily::kCureFireBomb)],
       lost[std::to_underlying(MobSkillFamily::kUnsupported)], missing_level,
       over_cap);
   for (const MissingMobSkillLevel& pair :

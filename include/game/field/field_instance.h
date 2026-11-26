@@ -396,7 +396,6 @@ class FieldInstance {
 
   // Builds the encounter registered for the entry field and runs OnStart
   EncounterStartResult StartEncounter(FieldClock::time_point now);
-  // A script's signal to the running encounter. False when none runs
   bool SignalEncounter(int32_t field_id, int32_t signal, int64_t value,
                        FieldClock::time_point now);
   [[nodiscard]] Encounter* encounter() const { return encounter_.get(); }
@@ -408,6 +407,7 @@ class FieldInstance {
   }
   // The encounter while it runs (started, not ended, instance open)
   [[nodiscard]] Encounter* running_encounter() const;
+  [[nodiscard]] Encounter* reactor_encounter() const;
   // The channel's generator, null when the channel has none
   [[nodiscard]] util::Rng* rng() const;
   // False when the queue is full or no encounter runs

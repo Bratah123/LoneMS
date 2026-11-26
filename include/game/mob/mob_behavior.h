@@ -42,6 +42,15 @@ enum class MobReviveChoice : uint8_t {
   kSuppress,
 };
 
+[[nodiscard]] constexpr bool IsPlayerMobDamageSource(
+    const MobDamageSource source) {
+  return source == MobDamageSource::kAttack ||
+         source == MobDamageSource::kSummonAttack ||
+         source == MobDamageSource::kFamiliarAttack ||
+         source == MobDamageSource::kInstantKill ||
+         source == MobDamageSource::kBurn;
+}
+
 struct MobDamagedEvent {
   uint32_t attacker = 0;
   int64_t dealt = 0;
@@ -82,6 +91,9 @@ struct MobView {
   bool facing_left = false;
   bool skill_pending = false;
   uint32_t forced_attacks_taken = 0;
+  bool chain_queued = false;
+  bool damage_sharing = false;
+  MobStatClock::time_point attack_shown_until = MobStatClock::time_point::min();
 };
 
 struct CommandSkillAction {
@@ -404,7 +416,6 @@ class MobBehaviorContext {
                                 std::span<uint32_t> out) const;
   [[nodiscard]] std::optional<MobView> GetMob(uint32_t object_id) const;
   // This mob's live summons, which its summon limit counts
-  [[nodiscard]] size_t CountSummoned() const;
   [[nodiscard]] size_t CountSummoned(std::span<const int32_t> templates) const;
 
   // A forced pending command on this mob, replacing a live one

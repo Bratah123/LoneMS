@@ -101,6 +101,22 @@ limit = 1
 period = "week"
 requires_clears = { group = "von_bon_normal", count = 10 }
 
+[boss.crimson_queen_normal]
+name = "Crimson Queen"
+boss_party = 6
+difficulties = [1]
+limit = 1
+period = "day"
+count_clears = true
+
+[boss.crimson_queen_chaos]
+name = "Chaos Crimson Queen"
+boss_party = 6
+difficulties = [3]
+limit = 1
+period = "week"
+requires_clears = { group = "crimson_queen_normal", count = 10 }
+
 [boss.gollux]
 name = "Gollux"
 boss_party = 14

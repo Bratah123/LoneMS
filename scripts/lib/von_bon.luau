@@ -66,6 +66,12 @@ local function noReqItemMember(name: string, itemId: number): string
 	return `#b{name}#k does not have a #t{itemId}#.`
 end
 
+local function confirmText(mode: boss.Mode): string
+	local seconds: number = mode.fightSeconds or NORMAL_CLOCK_SECONDS
+	local minutes = seconds // 60
+	return `{vonBon.text.menu}\r\n\r\nWill your party enter #b{mode.label}#k? Every member uses one #b#t{rootAbyss.KEY}##k on entering, and you will have {minutes} minutes.`
+end
+
 local function livesIn(crevasse: number, realm: number): boss.Lives
 	return {
 		count = LIVES,
@@ -236,6 +242,7 @@ vonBon.boss = boss.define({
 		menu = vonBon.text.menu,
 		notLeader = vonBon.text.notLeader,
 		noReqItemMember = noReqItemMember,
+		confirm = confirmText,
 		leave = vonBon.text.leave,
 	},
 	exit = HUB,

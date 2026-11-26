@@ -9,6 +9,10 @@
 #include "game/field/field_state.h"
 #include "game/mob/mob_skill.h"
 
+namespace lonems::wz {
+class MobTemplate;
+}
+
 namespace lonems::game::mob {
 
 class Mob;
@@ -38,6 +42,10 @@ struct MobGeometry {
 [[nodiscard]] bool LoadMobGeometry(int32_t template_id);
 [[nodiscard]] const MobGeometry* FindMobGeometry(int32_t template_id);
 [[nodiscard]] std::optional<MobRect> GetMobBody(const Mob& mob);
+[[nodiscard]] std::optional<MobRect> ReadMobTemplateBody(
+    const wz::MobTemplate& mob);
+[[nodiscard]] std::optional<MobRect> GetMobLocalBody(const Mob& mob);
+[[nodiscard]] MobRect PlaceMobBody(const Mob& mob, const MobRect& local_body);
 // The nearest point of the body to origin, or the mob's own point without one
 [[nodiscard]] field::FieldPoint GetMobTargetPoint(const Mob& mob,
                                                   field::FieldPoint origin);

@@ -105,6 +105,7 @@ struct EncounterSpawnMob {
   int64_t max_hp = 0;
   mob::MobSpawnTraits traits{};
   int32_t appear_option = 0;
+  int64_t hp = 0;
 };
 
 struct EncounterRemoveMobs {
@@ -304,6 +305,11 @@ struct EncounterDropItem {
   uint32_t owner = 0;
 };
 
+struct EncounterDropReactorReward {
+  int32_t field_id = 0;
+  ObjectId reactor_id = 0;
+};
+
 struct EncounterCancelUserDisease {
   int32_t field_id = 0;
   uint32_t character_id = 0;
@@ -495,7 +501,8 @@ using EncounterActionBody = std::variant<
     EncounterCreateFallingCatchers, EncounterSetMobAttackBlock,
     EncounterOpenTimerGauge, EncounterCloseTimerGauge, EncounterAdjustTimeLimit,
     EncounterForceUserDeaths, EncounterSetObjectState,
-    EncounterForgetObjectStates, EncounterBreakDownTimeZone>;
+    EncounterForgetObjectStates, EncounterBreakDownTimeZone,
+    EncounterDropReactorReward>;
 
 struct EncounterLeftover {
   int32_t field_id = 0;
@@ -562,6 +569,8 @@ class EncounterContext {
   bool SpawnMob(int32_t field_id, int32_t template_id, int32_t x, int32_t y,
                 mob::MobAppearType appear, int64_t max_hp,
                 int32_t appear_option);
+  bool SpawnMobWithHp(int32_t field_id, int32_t template_id, int32_t x,
+                      int32_t y, mob::MobAppearType appear, int64_t hp);
   bool RemoveMob(int32_t field_id, ObjectId mob_id, mob::MobLeaveType leave);
   bool RemoveMobs(int32_t field_id, int32_t template_id,
                   mob::MobLeaveType leave);
@@ -614,6 +623,7 @@ class EncounterContext {
   bool NpcEnable(int32_t field_id, int32_t template_id, bool enabled);
   bool DropItem(int32_t field_id, int32_t item_id, int32_t count, int16_t x,
                 int16_t y, uint32_t owner);
+  bool DropReactorReward(int32_t field_id, ObjectId reactor_id);
   bool CancelUserDisease(int32_t field_id, uint32_t character_id,
                          int32_t skill);
   bool SetReactorState(int32_t field_id, std::string_view name, int32_t state);
@@ -736,6 +746,9 @@ class Encounter {
   virtual bool AllowReactorClick(EncounterContext&, uint32_t, int32_t,
                                  const EncounterReactorView&) {
     return true;
+  }
+  [[nodiscard]] virtual bool KeepsReactorHooksAfterClear() const {
+    return false;
   }
   virtual bool AllowPortalTeleport(EncounterContext&, uint32_t, int32_t,
                                    const wz::Portal&) {

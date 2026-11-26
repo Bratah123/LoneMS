@@ -1185,6 +1185,17 @@ CalcDamageMob MakeLiveCalcDamageMob(
         break;
     }
   }
+  const bool holds_invincible = std::ranges::any_of(
+      storage.first(count), [](const CalcDamageMobStatus& status) {
+        return status.stat == mob::MobStatFlag::kInvincible;
+      });
+  if (mob.mob_template().invincible() != 0 && !holds_invincible &&
+      count < storage.size()) {
+    storage[count++] =
+        CalcDamageMobStatus{.stat = mob::MobStatFlag::kInvincible,
+                            .value = mob.mob_template().invincible(),
+                            .reason = 0};
+  }
   live.statuses = storage.first(count);
   return live;
 }
