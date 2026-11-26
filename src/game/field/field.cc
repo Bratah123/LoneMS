@@ -39,6 +39,7 @@
 #include "game/constants/item/soul_weapon_constants.h"
 #include "game/constants/job/kanna_constants.h"
 #include "game/constants/mob/elite_mob_constants.h"
+#include "game/constants/mob/mob_constants.h"
 #include "game/constants/mob/monster_book_constants.h"
 #include "game/constants/skill/combat_constants.h"
 #include "game/constants/skill/skill_constants.h"
@@ -85,6 +86,7 @@
 #include "game/mob/mob_skill.h"
 #include "game/mob/mob_teleport.h"
 #include "game/mob/mob_zone_effects.h"
+#include "game/mob/pierrot.h"
 #include "game/mob/seperate_soul.h"
 #include "game/monster_book/monster_book.h"
 #include "game/npc/npc.h"
@@ -1198,6 +1200,10 @@ void Field::AddUser(user::User& user, TransferTarget target,
                                   user_pool_, channel_->rng);
     QueueNewMobHpTags(mobs_before, now);
   }
+  if (!stalking_chases_.empty()) {
+    SendStalkingMarkersTo(user);
+    UpdateStalkingChases(now);
+  }
   user.buffs().FinishTemporaryStatExpiry();
   // The client keeps nFlying across SetField, so a field without flight ends it
   if (!field_template_->IsPermitMapFlyingSkill() &&
@@ -1342,6 +1348,9 @@ void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
     channel_->script_engine->Cancel(*conversation);
   }
   pools_->mob_pool.OnUserLeave(user, user_pool_);
+  if (!stalking_chases_.empty()) {
+    UpdateStalkingChases(now);
+  }
   pools_->npc_pool.OnUserLeave(user, user_pool_);
   pools_->summoned_pool.TakeOwned(user.character_id(), user_pool_,
                                   user.summoned().carried_summoned());
@@ -1512,6 +1521,9 @@ void Field::Update(const FieldClock::time_point now) {
     }
     WakeStaleExchangeSleepers(now);
     UpdatePendingMobTeleports(now);
+    if (!stalking_chases_.empty()) {
+      UpdateStalkingChases(now);
+    }
     if (now >= next_escort_deadline_) {
       UpdateEscorts(now);
     }
@@ -2336,6 +2348,11 @@ MobDamageOutcome Field::DamageMob(const ObjectId mob_id,
     }
     return DamageMob(body, request, now);
   }
+  if (HealsPierrotHit(*mob, request)) {
+    static_cast<void>(HealMob(mob_id, request.amount, 0, 0, now,
+                              MobHealNumber::kDrawnByAttacker));
+    return MobDamageOutcome{.applied = true, .gated = true};
+  }
   if (request.amount > 0 &&
       mob->temporary_flags().Test(mob::MobStatFlag::kExchangeAttack)) {
     return MobDamageOutcome{.applied = true, .gated = true};
@@ -2486,7 +2503,7 @@ void Field::HandleMobDeath(const ObjectId mob_id,
     EncounterContext context(*instance_, now);
     encounter->OnMobDie(context, *mob, field_id(), death);
   }
-  ApplyAfterDeadSkills(*mob);
+  ApplyAfterDeadSkills(mob_id, now);
   mob = pools_->mob_pool.Find(mob_id);
   if (mob == nullptr) {
     return;
@@ -2895,6 +2912,7 @@ void Field::RemoveMobFromPool(const ObjectId mob_id,
   if (mob_attack_guard_ != nullptr) {
     mob_attack_guard_->Forget(mob_id);
   }
+  EndStalkingChase(mob_id);
   pools_->mob_pool.Remove(mob_id, leave, now, user_pool_);
   if (!pools_->escorts.empty()) {
     RefreshEscortDeadline();
@@ -2988,10 +3006,18 @@ void Field::WakeStaleExchangeSleepers(const FieldClock::time_point now) {
   }
 }
 
-void Field::ApplyAfterDeadSkills(const mob::Mob& mob) {
-  const std::span<const wz::MobSkillInfo> skills = mob.mob_template().skills();
-  for (size_t index = 0;
-       index < std::min(skills.size(), constants::kMaxMobSkillSlots); ++index) {
+void Field::ApplyAfterDeadSkills(const ObjectId mob_id,
+                                 const FieldClock::time_point now) {
+  for (size_t index = 0; index < constants::kMaxMobSkillSlots; ++index) {
+    const mob::Mob* mob = pools_->mob_pool.Find(mob_id);
+    if (mob == nullptr) {
+      return;
+    }
+    const std::span<const wz::MobSkillInfo> skills =
+        mob->mob_template().skills();
+    if (index >= skills.size()) {
+      return;
+    }
     const wz::MobSkillInfo& entry = skills[index];
     if (entry.after_dead == 0 ||
         mob::GetMobSkillFamily(entry.skill) != mob::MobSkillFamily::kSummon) {
@@ -2999,14 +3025,31 @@ void Field::ApplyAfterDeadSkills(const mob::Mob& mob) {
     }
     constexpr bool kAfterDeadAllowsFieldScriptLevels = false;
     const std::optional<mob::MobSkillSlot> slot = mob::MakeMobSkillSlot(
-        mob.mob_template(), index, kAfterDeadAllowsFieldScriptLevels);
+        mob->mob_template(), index, kAfterDeadAllowsFieldScriptLevels);
     if (!slot.has_value()) {
       continue;
     }
-    const mob::MobSkillCast cast{
-        .slot = *slot, .left = mob.facing_left(), .x = mob.x(), .y = mob.y()};
+    if (Encounter* encounter = running_encounter()) {
+      EncounterContext context(*instance_, now);
+      if (!encounter->AllowAfterDeadSkill(context, *mob, field_id(),
+                                          slot->skill, slot->level)) {
+        util::LogDebug(
+            "[Field {}] mob {} ({}) afterDead {} level {} held by the "
+            "encounter",
+            field_id(), mob_id, mob->template_id(), slot->skill, slot->level);
+        continue;
+      }
+      mob = pools_->mob_pool.Find(mob_id);
+      if (mob == nullptr) {
+        return;
+      }
+    }
+    const mob::MobSkillCast cast{.slot = *slot,
+                                 .left = mob->facing_left(),
+                                 .x = mob->x(),
+                                 .y = mob->y()};
     const mob::MobSkillPlan plan =
-        mob::PlanMobSkill(mob, cast, mob::MobSkillTargets{}, rng());
+        mob::PlanMobSkill(*mob, cast, mob::MobSkillTargets{}, rng());
     static_cast<void>(SpawnSummons(0, plan));
   }
 }
@@ -3551,17 +3594,18 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
                                            GetRemoteHitStanceSkill(user)),
         &user);
   }
-  if (hit.attack_index < 0 || user.dead()) {
+  if ((hit.attack_index < 0 &&
+       (hit.attack_index != constants::kMobBodyAttackIndex || !mob_in_reach)) ||
+      user.dead()) {
     return;
   }
-  // Found again: UserCombat::OnHit runs skill events
   if (const mob::Mob* attacker = pools_->mob_pool.Find(hit.mob_id);
       attacker != nullptr && !attacker->dead() &&
       attacker->template_id() == hit.template_id) {
     const std::span<const wz::MobAttackInfo> attacks =
         attacker->mob_template().attacks();
     const wz::MobAttackInfo* showing_attack =
-        std::cmp_less(hit.attack_index, attacks.size())
+        hit.attack_index >= 0 && std::cmp_less(hit.attack_index, attacks.size())
             ? &attacks[static_cast<size_t>(hit.attack_index)]
             : nullptr;
     if (showing_attack != nullptr &&
@@ -4043,8 +4087,8 @@ bool Field::MobDiseaseLands(user::User& user, const int32_t skill,
                             const wz::MobSkillLevelData& data,
                             const stat::CharacterTemporaryStat stat,
                             const bool ignore_resist) {
-  if (user.dead() || user.field() != this ||
-      !mob::RollMobSkillProp(data, rng())) {
+  if ((user.dead() && !mob::IsCapDebuffDisease(skill)) ||
+      user.field() != this || !mob::RollMobSkillProp(data, rng())) {
     return false;
   }
   const stat::TemporaryStats& temporary = user.buffs().temporary_stats();
@@ -4068,6 +4112,9 @@ bool Field::MobDiseaseLands(user::User& user, const int32_t skill,
     game::skill::RunSkillEvents(user, game::skill::SkillEvent::kDiseaseResisted,
                                 resisted);
     return false;
+  }
+  if (mob::IsCapDebuffDisease(skill)) {
+    return true;
   }
   game::skill::SkillEventData incoming;
   incoming.disease_incoming = {.mob_skill_id = skill,
@@ -6888,7 +6935,8 @@ void Field::OnMobMove(const user::User& controller,
           mob::MobSkillPickContext{
               .now = now,
               .field_has_teleport_points =
-                  !field_template_->mob_teleport_points().empty()});
+                  !field_template_->mob_teleport_points().empty() ||
+                  EncounterPlacesMobTeleports()});
       if (command.has_value() &&
           (mob->behavior() == nullptr ||
            mob::MakeMobSkillSlot(mob->mob_template(), command->slot.index,
@@ -7178,6 +7226,61 @@ mob::MobTeleportBounds Field::MobTeleportBoundsOfField() const {
   return mob::MobTeleportBounds{.left = extent->left, .right = extent->right};
 }
 
+bool Field::EncounterPlacesMobTeleports() const {
+  const Encounter* encounter = running_encounter();
+  return encounter != nullptr && encounter->PlacesMobTeleports();
+}
+
+std::optional<FieldPoint> Field::SnapMobTeleportPoint(
+    const FieldPoint point, const mob::MobTeleportBounds& bounds) const {
+  const int32_t x = bounds.left <= bounds.right
+                        ? std::clamp(point.x, bounds.left, bounds.right)
+                        : point.x;
+  if (!std::in_range<int16_t>(x) || !std::in_range<int16_t>(point.y)) {
+    return std::nullopt;
+  }
+  std::optional<FootholdPoint> floor =
+      foothold_index_.GetFootholdUnderneath(x, point.y);
+  if (const std::optional<FootholdExtent>& extent = foothold_index_.extent();
+      !floor && extent) {
+    floor = foothold_index_.GetFootholdUnderneath(x, extent->top);
+  }
+  if (!floor || !std::in_range<int16_t>(floor->y)) {
+    return std::nullopt;
+  }
+  return FieldPoint{.x = x, .y = floor->y};
+}
+
+FieldPoint Field::PlaceEncounterMobTeleport(
+    const mob::Mob& mob, const mob::PendingMobTeleport& pending,
+    const mob::MobTeleportBounds& bounds) {
+  const FieldPoint own{.x = mob.x(), .y = mob.y()};
+  Encounter* encounter = running_encounter();
+  if (encounter == nullptr) {
+    return own;
+  }
+  EncounterContext context(*instance_, FieldClock::now());
+  const std::optional<FieldPoint> placed = encounter->PlaceMobTeleport(
+      context, mob, field_id(), pending.skill, pending.level);
+  if (!placed) {
+    util::LogDebug(
+        "[Field {}] mob {} teleport {} level {}: the encounter placed no "
+        "point, sent to its own point",
+        field_id(), pending.mob_id, pending.skill, pending.level);
+    return own;
+  }
+  if (const std::optional<FieldPoint> snapped =
+          SnapMobTeleportPoint(*placed, bounds)) {
+    return *snapped;
+  }
+  util::LogDebug(
+      "[Field {}] mob {} teleport {} level {}: placed point ({}, {}) has no "
+      "floor, sent to its own point",
+      field_id(), pending.mob_id, pending.skill, pending.level, placed->x,
+      placed->y);
+  return own;
+}
+
 void Field::ApplyMobTeleport(const mob::PendingMobTeleport& pending) {
   mob::Mob* mob = pools_->mob_pool.Find(pending.mob_id);
   if (mob == nullptr || mob->dead()) {
@@ -7196,7 +7299,19 @@ void Field::ApplyMobTeleport(const mob::PendingMobTeleport& pending) {
     return;
   }
   mob::MobTeleportRequest sent = *request;
-  if (mob::IsMobTeleportFieldPointType(request->type)) {
+  if (mob::IsMobTeleportFieldPointType(request->type) &&
+      field_template_->mob_teleport_points().empty() &&
+      EncounterPlacesMobTeleports()) {
+    const FieldPoint placed = PlaceEncounterMobTeleport(*mob, pending, bounds);
+    mob = pools_->mob_pool.Find(pending.mob_id);
+    if (mob == nullptr || mob->dead()) {
+      return;
+    }
+    sent.x = placed.x;
+    sent.y = placed.y;
+    sent.server_x = placed.x;
+    sent.server_y = placed.y;
+  } else if (mob::IsMobTeleportFieldPointType(request->type)) {
     const std::optional<wz::MobTeleportPoint> point = mob::PickMobTeleportPoint(
         field_template_->mob_teleport_points(), mob->x(), mob->y(), rng());
     if (!point) {
@@ -7475,9 +7590,30 @@ mob::MobSkillTargets Field::FindMobSkillTargets(
   return targets;
 }
 
+bool Field::HealsPierrotHit(const mob::Mob& mob,
+                            const MobDamageRequest& request) const {
+  if (request.amount <= 0 ||
+      (request.source != mob::MobDamageSource::kAttack &&
+       request.source != mob::MobDamageSource::kSummonAttack) ||
+      !mob::IsPierrotMob(mob.template_id())) {
+    return false;
+  }
+  const user::User* attacker = user_pool_.Find(request.attacker);
+  if (attacker == nullptr) {
+    return false;
+  }
+  const stat::TemporaryStats& temporary = attacker->buffs().temporary_stats();
+  return temporary.GetValue(stat::CharacterTemporaryStat::kCapDebuff) != 0 &&
+         mob::IsMatchPierrotDebuff(
+             mob.template_id(),
+             temporary.GetReason(stat::CharacterTemporaryStat::kCapDebuff) &
+                 mob::kPierrotReasonMask);
+}
+
 int64_t Field::HealMob(const ObjectId mob_id, const int64_t amount,
                        const int32_t skill, const int32_t level,
-                       const FieldClock::time_point now) {
+                       const FieldClock::time_point now,
+                       const MobHealNumber number) {
   mob::Mob* mob = pools_->mob_pool.Find(mob_id);
   if (mob == nullptr || mob->dead()) {
     return -1;
@@ -7495,9 +7631,11 @@ int64_t Field::HealMob(const ObjectId mob_id, const int64_t amount,
   if (healed <= 0) {
     return 0;
   }
-  user_pool_.Broadcast(
-      net::packets::mob_pool::MobDamaged(*mob, -util::ClampToInt32(healed)),
-      nullptr);
+  if (number == MobHealNumber::kShown) {
+    user_pool_.Broadcast(
+        net::packets::mob_pool::MobDamaged(*mob, -util::ClampToInt32(healed)),
+        nullptr);
+  }
   BroadcastMobHpTag(*mob);
   if (!ShowsMobHpIndicatorToField(mob->mob_template())) {
     for (const mob::DamageLogEntry& entry : mob->damage_log()) {
@@ -7530,6 +7668,16 @@ bool Field::ResetMobSuspend(const ObjectId mob_id) {
   mob->set_enter_appear_type(mob::MobAppearType::kNormal);
   user_pool_.Broadcast(net::packets::mob_pool::MobSuspendReset(mob_id),
                        nullptr);
+  return true;
+}
+
+bool Field::ShowMobHpTag(const ObjectId mob_id) const {
+  const mob::Mob* mob = pools_->mob_pool.Find(mob_id);
+  if (mob == nullptr || mob->dead() ||
+      mob->mob_template().hp_tag_color() == 0) {
+    return false;
+  }
+  BroadcastMobHpTag(*mob);
   return true;
 }
 
@@ -7699,7 +7847,8 @@ void Field::ApplyMobAction(const mob::MobAction& action,
         mob::GetMobSkillFamily(slot->skill) == mob::MobSkillFamily::kTeleport &&
         data->x > 0 &&
         mob::IsMobTeleportFieldPointType(static_cast<uint32_t>(data->x)) &&
-        field_template_->mob_teleport_points().empty();
+        field_template_->mob_teleport_points().empty() &&
+        !EncounterPlacesMobTeleports();
     if (mob == nullptr || mob->dead() || !slot.has_value() ||
         lacks_teleport_point) {
       refuse(std::format("CommandSkill slot {}", command->slot), action.source);
@@ -7967,6 +8116,7 @@ void Field::DispatchMobBehaviorEvents(const FieldClock::time_point now) {
     }
     if (event.type == MobBehaviorEventType::kSpawn) {
       QueueMobHpTagOnEnter(*mob, now);
+      NoteStalkingMobSpawned(*mob);
       if (Encounter* encounter = running_encounter()) {
         EncounterContext context(*instance_, now);
         encounter->OnMobSpawn(context, *mob, field_id());
@@ -7983,6 +8133,9 @@ void Field::DispatchMobBehaviorEvents(const FieldClock::time_point now) {
     }
   }
   events.clear();
+  if (!stalking_chases_.empty()) {
+    UpdateStalkingChases(now);
+  }
 }
 
 void Field::DrainMobActions(const FieldClock::time_point now) {

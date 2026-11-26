@@ -162,6 +162,7 @@ constexpr std::array kQuietClientOpcodes = {
     opcode::Client::kAndroidMove,
     opcode::Client::kBeastTamerHawkStateRequest,
     opcode::Client::kUserDazzleHit,
+    opcode::Client::kMobCreateFireWalk,
     opcode::Client::kUserAffectedAreaCreated,
     opcode::Client::kUserAffectedAreaRemoved};
 

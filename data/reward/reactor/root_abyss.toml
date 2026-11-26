@@ -28,3 +28,31 @@ entries = [
   { item = 2433103, min = 1, max = 1, prob = 1000000 },  # Boss Medal of Honor
   { item = 4310029, min = 2, max = 5, prob = 500000 },  # Crusader Coins
 ]
+
+[[reactor]]
+id = 1052006  # box1, Afternoon Tea Table 105200210
+entries = [
+  { item = 1003715, min = 1, max = 1, prob = 30000 },  # Pierre Hat
+  { item = 3010513, min = 1, max = 1, prob = 10000 },  # Happy Pierre Chair
+  { item = 4310064, min = 1, max = 2, prob = 1000000 },  # Yggdrasil Rune
+  { item = 2430692, min = 1, max = 1, prob = 50000 },  # Nebulite Box
+  { item = 2433103, min = 1, max = 1, prob = 1000000 },  # Boss Medal of Honor
+  { item = 4310029, min = 1, max = 3, prob = 300000 },  # Crusader Coins
+  { item = 2000004, min = 1, max = 3, prob = 300000 },  # Elixir
+]
+
+[[reactor]]
+id = 1052007  # box1, Afternoon Tea Table <Chaos> 105200610
+entries = [
+  { item = 1003719, min = 1, max = 1, prob = 50000 },  # Chaos Pierre Hat
+  { item = 1062165, min = 1, max = 1, prob = 50000 },  # Trixter Warrior Pants
+  { item = 1062166, min = 1, max = 1, prob = 50000 },  # Trixter Dunwitch Pants
+  { item = 1062167, min = 1, max = 1, prob = 50000 },  # Trixter Ranger Pants
+  { item = 1062168, min = 1, max = 1, prob = 50000 },  # Trixter Assassin Pants
+  { item = 1062169, min = 1, max = 1, prob = 50000 },  # Trixter Wanderer Pants
+  { item = 4310065, min = 1, max = 2, prob = 1000000 },  # Chaos Yggdrasil Rune
+  { item = 2430692, min = 1, max = 1, prob = 100000 },  # Nebulite Box
+  { item = 2433103, min = 1, max = 1, prob = 1000000 },  # Boss Medal of Honor
+  { item = 4310029, min = 2, max = 5, prob = 500000 },  # Crusader Coins
+  { item = 2000005, min = 1, max = 2, prob = 100000 },  # Power Elixir
+]

@@ -16,6 +16,7 @@
 #include "game/item/item.h"
 #include "game/job/job.h"
 #include "game/mob/mob_stat_flag.h"
+#include "game/mob/pierrot.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
@@ -70,18 +71,6 @@ inline constexpr int32_t kSnapfreezeShotSkillId = 3211003;
 // Dark Shock, in String.wz only, split over its lines like 22181002
 inline constexpr int32_t kDarkShockSkillId = 32111003;
 
-// is_pierrot_mob 0xAF0770
-inline constexpr std::array<int32_t, 4> kPierrotMobs = {8900001, 8900002,
-                                                        8900101, 8900102};
-// is_match_pirrot_debuff 0xAF0810: the Pierrots each CapDebuff reason matches
-inline constexpr std::array<int32_t, 2> kPierrotDebuff190Mobs = {8900002,
-                                                                 8900102};
-inline constexpr std::array<int32_t, 2> kPierrotDebuff189Mobs = {8900001,
-                                                                 8900101};
-inline constexpr int32_t kPierrotDebuff190 = 190;
-inline constexpr int32_t kPierrotDebuff189 = 189;
-// SetPierrotMobDamage 0xD06860 reads the low u16 of the CapDebuff reason
-inline constexpr int32_t kPierrotReasonMask = 0xFFFF;
 // SetPierrotMobDamage 0xD06860 dbl_1AEE508, the rate of a matching debuff
 inline constexpr double kPierrotMatchRate = 50.0;
 
@@ -573,31 +562,18 @@ struct SkillElementInput {
   return stored <= 0 ? 0 : stored;
 }
 
-[[nodiscard]] inline bool IsPierrotMob(const int32_t template_id) {
-  return std::ranges::contains(kPierrotMobs, template_id);
-}
-
-// is_match_pirrot_debuff 0xAF0810
-[[nodiscard]] inline bool IsMatchPierrotDebuff(const int32_t template_id,
-                                               const int32_t reason) {
-  return (std::ranges::contains(kPierrotDebuff190Mobs, template_id) &&
-          reason == kPierrotDebuff190) ||
-         (std::ranges::contains(kPierrotDebuff189Mobs, template_id) &&
-          reason == kPierrotDebuff189);
-}
-
 // CalcDamage::SetPierrotMobDamage 0xD06860
 [[nodiscard]] inline double SetPierrotMobDamage(const CalcDamageUser& user,
                                                 const int32_t template_id,
                                                 const double damage) {
   const int32_t debuff = Temporary(user, CharacterTemporaryStat::kCapDebuff);
-  if (debuff == 0 || !IsPierrotMob(template_id)) {
+  if (debuff == 0 || !mob::IsPierrotMob(template_id)) {
     return damage;
   }
   const int32_t reason =
       TemporaryReason(user, CharacterTemporaryStat::kCapDebuff) &
-      kPierrotReasonMask;
-  if (IsMatchPierrotDebuff(template_id, reason)) {
+      mob::kPierrotReasonMask;
+  if (mob::IsMatchPierrotDebuff(template_id, reason)) {
     return kPierrotMatchRate * damage / util::kPercentDouble;
   }
   return static_cast<double>(debuff) * damage / util::kPercentDouble;

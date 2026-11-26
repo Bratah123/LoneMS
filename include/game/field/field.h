@@ -240,6 +240,11 @@ struct MobAttackMobRequest {
   bool left = false;
 };
 
+enum class MobHealNumber : uint8_t {
+  kShown,
+  kDrawnByAttacker,
+};
+
 struct MobDamageOutcome {
   // False when no live mob had the id
   bool applied = false;
@@ -605,6 +610,9 @@ class Field {
   // CP 645: the server rolls the damage and sends LP 772 to the field
   bool OnMobHitByMob(ObjectId attacker_id, ObjectId target_id,
                      FieldClock::time_point now);
+  void OnMobCreateFireWalk(const user::User& user, ObjectId mob_id,
+                           int32_t skill, int32_t level, int16_t x, int16_t y,
+                           FieldClock::time_point now);
   // CP 648: LP 810 to whoever did not draw the hit, LP 772 for the HP
   bool OnMobAttackMob(const user::User& user,
                       const MobAttackMobRequest& request,
@@ -624,7 +632,8 @@ class Field {
                         FieldClock::time_point pin_until,
                         FieldClock::time_point now);
   int64_t HealMob(ObjectId mob_id, int64_t amount, int32_t skill, int32_t level,
-                  FieldClock::time_point now);
+                  FieldClock::time_point now,
+                  MobHealNumber number = MobHealNumber::kShown);
   [[nodiscard]] mob::MobTeleportBounds MobTeleportBoundsOfField() const;
   // Routes an escort mob over nodeInfo. Its node count, 0 when refused
   size_t StartEscort(ObjectId mob_id, const mob::EscortStart& start,
@@ -760,6 +769,7 @@ class Field {
       ReactorDropKind kind = ReactorDropKind::kPlain);
   bool DropReactorReward(ObjectId reactor_id, uint32_t owner,
                          FieldClock::time_point now);
+  bool ShowMobHpTag(ObjectId mob_id) const;
   // A Pickpocket meso at a live mob, owned by the user
   std::optional<ObjectId> DropMesoFromMob(const user::User& user,
                                           ObjectId mob_id, int32_t meso,
@@ -1081,8 +1091,7 @@ class Field {
   bool ApplyFallingCatcherHit(user::User& user, uint32_t key,
                               FieldClock::time_point now);
   [[nodiscard]] MobAttackGuard& MobAttackGuardOf();
-  // Mob.wz afterDead summon slots of a mob that is dying
-  void ApplyAfterDeadSkills(const mob::Mob& mob);
+  void ApplyAfterDeadSkills(ObjectId mob_id, FieldClock::time_point now);
   // removeAfter or selfDestruction/removeAfter came due
   void ExpireMob(ObjectId mob_id, FieldClock::time_point now);
   // The dummy leaves and the body's SeperateSoulP resets
@@ -1118,6 +1127,27 @@ class Field {
   // FieldInstanceOwner::OnEscortNode, last: its script may change the pool
   void NotifyEscortNode(ObjectId mob_id, int32_t index, bool arrived);
   void ApplyMobTeleport(const mob::PendingMobTeleport& pending);
+  [[nodiscard]] bool EncounterPlacesMobTeleports() const;
+  [[nodiscard]] std::optional<FieldPoint> SnapMobTeleportPoint(
+      FieldPoint point, const mob::MobTeleportBounds& bounds) const;
+  FieldPoint PlaceEncounterMobTeleport(const mob::Mob& mob,
+                                       const mob::PendingMobTeleport& pending,
+                                       const mob::MobTeleportBounds& bounds);
+  [[nodiscard]] bool HealsPierrotHit(const mob::Mob& mob,
+                                     const MobDamageRequest& request) const;
+  struct StalkingChase {
+    ObjectId mob_id = 0;
+    uint32_t target = 0;
+    FieldClock::time_point pin_until;
+  };
+  void NoteStalkingMobSpawned(const mob::Mob& mob);
+  void UpdateStalkingChases(FieldClock::time_point now);
+  void ChaseStalkingTarget(StalkingChase& chase, FieldClock::time_point now);
+  void PinStalkingTarget(StalkingChase& chase, const user::User& target,
+                         FieldClock::time_point now);
+  [[nodiscard]] const user::User* PickStalkingTarget();
+  void SendStalkingMarkersTo(const user::User& user) const;
+  void EndStalkingChase(ObjectId mob_id);
   void ApplyMobConsume(ObjectId caster_id, const mob::MobSkillCast& cast,
                        const wz::MobSkillLevelData& data,
                        FieldClock::time_point now,
@@ -1311,6 +1341,8 @@ class Field {
   bool has_active_onekill_ = false;
   bool has_active_venom_snake_ = false;
   bool has_active_user_bomb_ = false;
+  util::FixedVector<StalkingChase, constants::kMaxStalkingChases>
+      stalking_chases_;
 };
 
 }  // namespace lonems::game::field

@@ -21,11 +21,13 @@ namespace lonems::game::field {
 enum class FallingCatcherLayout : uint8_t {
   kRandom,
   kRow,
+  kLattice,
 };
 
 struct FallingCatcherRainPlan {
   std::string_view effect;
   int64_t interval_ms = 0;
+  int64_t interval_max_ms = 0;
   int32_t count_min = 0;
   int32_t count_max = 0;
   FallingCatcherLayout layout = FallingCatcherLayout::kRandom;
@@ -39,7 +41,7 @@ class FallingCatcherRain {
   [[nodiscard]] static std::expected<FallingCatcherRain, std::string> Build(
       const FallingCatcherRainPlan& plan, const wz::FieldTemplate& field);
 
-  void Start(FieldClock::time_point now);
+  void Start(FieldClock::time_point now, util::Rng* rng);
   void Stop();
   [[nodiscard]] bool running() const {
     return next_wave_ != FieldClock::time_point::max();
@@ -47,8 +49,15 @@ class FallingCatcherRain {
   [[nodiscard]] FieldClock::time_point next_wave() const { return next_wave_; }
   void Fire(EncounterContext& context, int32_t field_id,
             FieldClock::time_point now);
+  void FireNow(EncounterContext& context, int32_t field_id,
+               FieldClock::time_point now);
 
  private:
+  [[nodiscard]] FieldClock::time_point NextWaveAfter(
+      FieldClock::time_point now, util::Rng* rng) const;
+  [[nodiscard]] size_t PlaceLattice(
+      util::Rng* rng,
+      std::span<FallingCatcherPoint, kMaxFallingCatcherPoints> points) const;
   [[nodiscard]] size_t PlaceRandom(
       util::Rng* rng, size_t count,
       std::span<FallingCatcherPoint, kMaxFallingCatcherPoints> points) const;

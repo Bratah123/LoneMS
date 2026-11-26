@@ -720,4 +720,13 @@ OutPacket SmartMobNotice(const uint32_t type, const uint32_t kind,
   return packet;
 }
 
+OutPacket MobChaseEffectSet(const uint32_t character_id, const bool show,
+                            const uint32_t mob_id) {
+  OutPacket packet(opcode::Server::kMobChaseEffectSet);
+  packet.Encode4(character_id);
+  packet.Encode2(static_cast<uint16_t>(show));
+  packet.Encode4(mob_id);
+  return packet;
+}
+
 }  // namespace lonems::net::packets::field

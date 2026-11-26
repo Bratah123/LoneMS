@@ -247,6 +247,17 @@ constexpr std::array kDiseaseStats{
     DiseaseStat{.skill = MobSkillId::kFireBomb,
                 .stat = Cts::kFireBomb,
                 .value = DiseaseValue::kStack},
+    DiseaseStat{.skill = MobSkillId::kCapDebuffRed,
+                .stat = Cts::kCapDebuff,
+                .value = DiseaseValue::kX},
+    DiseaseStat{.skill = MobSkillId::kCapDebuffBlue,
+                .stat = Cts::kCapDebuff,
+                .value = DiseaseValue::kX},
+};
+
+constexpr std::array kCapDebuffDiseaseSkills{
+    MobSkillId::kCapDebuffRed,
+    MobSkillId::kCapDebuffBlue,
 };
 
 constexpr std::array kCasterBoundDiseaseSkills{
@@ -1070,6 +1081,8 @@ bool IsMobDiseaseEntry(const stat::TemporaryStatEntry& entry) {
   const DiseaseStat* disease =
       FindDiseaseStat(entry.reason & kMobSkillReasonSkillMask);
   return disease != nullptr && disease->stat == entry.stat &&
+         !IsAnyOf(MobSkillIdValue(disease->skill),
+                  kCapDebuffDiseaseSkills) &&
          (entry.reason >> kMobSkillReasonLevelShift) > 0;
 }
 
@@ -1122,6 +1135,10 @@ std::optional<stat::TemporaryStatEntry> MakeDiseaseStat(
 
 bool IsCasterBoundDisease(const int32_t skill) {
   return IsAnyOf(skill, kCasterBoundDiseaseSkills);
+}
+
+bool IsCapDebuffDisease(const int32_t skill) {
+  return IsAnyOf(skill, kCapDebuffDiseaseSkills);
 }
 
 void RegisterEncounterDisease(const MobSkillId skill, const int32_t level) {

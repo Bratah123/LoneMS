@@ -10,6 +10,7 @@
 
 #include "game/constants/boss/giant_boss_constants.h"
 #include "game/field/encounter/dazzle.h"
+#include "game/field/encounter/encounter_util.h"
 #include "game/field/encounter/gollux/gollux.h"
 #include "game/field/field.h"
 #include "game/field/field_data.h"
@@ -236,12 +237,6 @@ void IncrementVeilstone(user::User& user, const FieldClock::time_point now) {
   }
   SetEncounterStat(user, Cts::kMobAddDamStack, next, kGolluxStackReason, 0,
                    now);
-}
-
-int32_t BossPercentDamage(const user::User& user, const int32_t percent) {
-  return static_cast<int32_t>(int64_t{user.stat().basic_stat().mhp} *
-                              std::clamp(percent, 0, util::kPercent32) /
-                              util::kPercent32);
 }
 
 }  // namespace

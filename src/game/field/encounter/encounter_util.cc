@@ -10,6 +10,9 @@
 
 #include "game/field/encounter/encounter.h"
 #include "game/item/item.h"
+#include "user/stat/user_stat.h"
+#include "user/user.h"
+#include "util/numeric.h"
 #include "wz/field_info.h"
 #include "wz/item_info.h"
 #include "wz/mob_info.h"
@@ -65,6 +68,12 @@ const wz::FieldLife* FindLifePoint(
 
 int64_t MobFullHp(const wz::MobTemplate& mob) {
   return mob.final_max_hp() > 0 ? mob.final_max_hp() : mob.max_hp();
+}
+
+int32_t BossPercentDamage(const user::User& user, const int32_t percent) {
+  return static_cast<int32_t>(int64_t{user.stat().basic_stat().mhp} *
+                              std::clamp(percent, 0, util::kPercent32) /
+                              util::kPercent32);
 }
 
 int64_t CopyCharacterHp(const wz::MobTemplate& mob, const int64_t user_max_hp) {

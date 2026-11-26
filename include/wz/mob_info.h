@@ -283,6 +283,43 @@ struct MobChangeImg {
   int32_t mob_id = 0;
 };
 
+struct MobSkillRef {
+  int32_t skill = 0;
+  int32_t level = 0;
+};
+
+struct MobTransInfo {
+  std::array<int32_t, game::constants::kMaxMobTransTargets> targets{};
+  size_t target_count = 0;
+  std::array<MobSkillRef, game::constants::kMaxMobTransSkills> skills{};
+  size_t skill_count = 0;
+  int32_t time_s = 0;
+  int32_t cooltime_s = 0;
+  bool link_hp = false;
+  int32_t hp_trigger_on = 0;
+  int32_t hp_trigger_off = 0;
+  int32_t with_mob = 0;
+
+  [[nodiscard]] std::span<const int32_t> target_list() const {
+    return std::span(targets).first(target_count);
+  }
+  [[nodiscard]] std::span<const MobSkillRef> skill_list() const {
+    return std::span(skills).first(skill_count);
+  }
+};
+
+struct MobLinkInfo {
+  int32_t mob = 0;
+  int32_t skill = 0;
+  int32_t level = 0;
+  int32_t range = 0;
+  bool link_revive = false;
+  int32_t revive_delay_s = 0;
+  int32_t revive_hp = 0;
+  int32_t hp_trigger_on = 0;
+  int32_t hp_trigger_off = 0;
+};
+
 struct MobBuffStage {
   int32_t con_kill_count = 0;
   bool hp_band = false;
@@ -430,6 +467,19 @@ class MobTemplate {
   [[nodiscard]] int32_t die1_fade_start() const { return die1_fade_start_; }
   [[nodiscard]] int32_t die1_duration() const { return die1_duration_; }
   [[nodiscard]] int32_t skill_action_duration(int32_t action) const;
+  [[nodiscard]] int32_t transform_duration() const {
+    return transform_duration_;
+  }
+  [[nodiscard]] int32_t regen_duration() const { return regen_duration_; }
+  [[nodiscard]] const MobTransInfo* trans() const {
+    return trans_.empty() ? nullptr : trans_.data();
+  }
+  [[nodiscard]] const MobLinkInfo* link_mob() const {
+    return link_mob_.empty() ? nullptr : link_mob_.data();
+  }
+  [[nodiscard]] std::span<const MobSkillRef> passives() const {
+    return passives_;
+  }
 
   // CMobTemplate::IsHaveMobZone 0xAF9210: the template has an info/mobZone
   [[nodiscard]] bool has_mob_zone() const { return has_mob_zone_; }
@@ -508,6 +558,11 @@ class MobTemplate {
   std::span<const MobSpeak> speaks_;
   std::span<const MobDamageModification> damage_modifications_;
   std::span<const int32_t> skill_action_durations_;
+  std::span<const MobTransInfo> trans_;
+  std::span<const MobLinkInfo> link_mob_;
+  std::span<const MobSkillRef> passives_;
+  int32_t transform_duration_ = 0;
+  int32_t regen_duration_ = 0;
 };
 
 struct MobInfoStats {
@@ -549,6 +604,9 @@ class MobInfo {
   std::vector<MobBuffStage> buff_stages_;
   std::vector<MobSpeak> speaks_;
   std::vector<int32_t> skill_action_durations_;
+  std::vector<MobTransInfo> trans_;
+  std::vector<MobLinkInfo> link_mobs_;
+  std::vector<MobSkillRef> passives_;
   std::vector<MobDamageModification> damage_modifications_;
   std::vector<int32_t> job_categories_;
   MobInfoStats stats_;

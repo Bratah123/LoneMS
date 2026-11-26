@@ -93,6 +93,23 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobApplyCtrl) {
   }
 }
 
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobCreateFireWalk) {
+  game::field::Field* field = client.field();
+  if (field == nullptr) {
+    return;
+  }
+  const uint32_t mob_id = packet.Decode4();
+  const auto skill = static_cast<int32_t>(packet.Decode4());
+  const auto level = static_cast<int32_t>(packet.Decode4());
+  const auto x = static_cast<int16_t>(packet.Decode2());
+  const auto y = static_cast<int16_t>(packet.Decode2());
+  if (packet.failed() || packet.remaining() != 0) {
+    return;
+  }
+  field->OnMobCreateFireWalk(client, mob_id, skill, level, x, y,
+                             game::field::FieldClock::now());
+}
+
 // CMob::Update 0xAEE9E0: a mob's body met a damagedByMob mob's body
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobHitByMob) {
   game::field::Field* field = client.field();

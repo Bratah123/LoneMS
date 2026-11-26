@@ -21,12 +21,29 @@ class Rng;
 namespace lonems::wz {
 struct MobSkillInfo;
 struct MobSkillLevelData;
+class MobTemplate;
+}
+
+namespace lonems::game::mob {
+struct MobView;
 }
 
 namespace lonems::game::field {
 
 class EncounterContext;
 using FieldClock = std::chrono::steady_clock;
+
+[[nodiscard]] bool IsBossFormBusy(const mob::MobView& view);
+[[nodiscard]] std::chrono::milliseconds BossFormLongestAction(
+    const wz::MobTemplate& mob);
+[[nodiscard]] bool BossFormStepReady(const mob::MobView& view,
+                                     FieldClock::time_point now,
+                                     FieldClock::time_point deadline,
+                                     std::chrono::milliseconds defer,
+                                     FieldClock::time_point& retry_at);
+[[nodiscard]] std::optional<FieldClock::time_point> QueueBossFormSpawn(
+    EncounterContext& context, int32_t field_id, int32_t template_id,
+    int32_t x, int32_t y, mob::MobAppearType appear, int64_t hp);
 
 struct BossForm {
   int32_t template_id = 0;

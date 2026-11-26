@@ -131,7 +131,7 @@ void ApplyEncounterUserDisease(Field& field,
   }
   if (const std::optional<stat::CharacterTemporaryStat> disease =
           mob::GetMobDiseaseStat(body.skill);
-      disease &&
+      disease && !mob::IsCapDebuffDisease(body.skill) &&
       mob::IsMobDiseaseActive(user->buffs().temporary_stats(), *disease, now)) {
     util::LogDebug("[Field {}] disease {}/{} on {} skipped: already active",
                    field.field_id(), body.skill, body.level, body.character_id);
@@ -785,6 +785,11 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
           } else if constexpr (std::is_same_v<T, EncounterDropReactorReward>) {
             if (!field->DropReactorReward(body.reactor_id, 0, now)) {
               refuse(std::format("DropReactorReward {}", body.reactor_id),
+                     body.field_id);
+            }
+          } else if constexpr (std::is_same_v<T, EncounterShowMobHpTag>) {
+            if (!field->ShowMobHpTag(body.mob_id)) {
+              refuse(std::format("ShowMobHpTag {}", body.mob_id),
                      body.field_id);
             }
           } else if constexpr (std::is_same_v<T, EncounterCancelUserDisease>) {

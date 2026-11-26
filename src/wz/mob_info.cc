@@ -41,6 +41,9 @@ struct MobRanges {
   Range change_images;
   Range buff_stages;
   Range damage_modifications;
+  Range trans;
+  Range link_mob;
+  Range passives;
 };
 
 template <typename T, typename Add>
@@ -50,6 +53,100 @@ Range CollectAdded(std::vector<T>& values, WzProperty dir, Add add) {
     add(entry);
   }
   return {.offset = before, .count = values.size() - before};
+}
+
+[[noreturn]] void ThrowMobFormData(const int32_t template_id,
+                                  const std::string_view what) {
+  throw std::runtime_error(
+      std::format("Mob.wz mob {}: {}", template_id, what));
+}
+
+Range CollectMobTrans(std::vector<MobTransInfo>& out, const WzProperty dir,
+                      const int32_t template_id) {
+  const size_t before = out.size();
+  if (!dir.valid()) {
+    return {.offset = before, .count = 0};
+  }
+  MobTransInfo trans;
+  for (int32_t index = 0;; ++index) {
+    const WzProperty target = dir[std::to_string(index)];
+    if (!target.valid()) {
+      break;
+    }
+    if (trans.target_count == trans.targets.size()) {
+      ThrowMobFormData(template_id, "trans names too many targets");
+    }
+    trans.targets[trans.target_count++] = target.GetInt(0);
+  }
+  for (const WzProperty entry : dir["skill"]) {
+    if (trans.skill_count == trans.skills.size()) {
+      ThrowMobFormData(template_id, "trans names too many skills");
+    }
+    trans.skills[trans.skill_count++] = {.skill = entry.GetInt("skill", 0),
+                                         .level = entry.GetInt("level", 0)};
+  }
+  trans.time_s = dir.GetInt("time", 0);
+  trans.cooltime_s = dir.GetInt("cooltime", 0);
+  trans.link_hp = dir.GetInt("linkHP", 0) != 0;
+  trans.hp_trigger_on = dir.GetInt("hpTriggerOn", 0);
+  trans.hp_trigger_off = dir.GetInt("hpTriggerOff", 0);
+  trans.with_mob = dir.GetInt("withMob", 0);
+  if (trans.target_count == 0 || trans.time_s <= 0 || trans.cooltime_s <= 0) {
+    ThrowMobFormData(template_id, "trans has no target, time or cooltime");
+  }
+  out.push_back(trans);
+  return {.offset = before, .count = 1};
+}
+
+Range CollectMobLink(std::vector<MobLinkInfo>& out, const WzProperty dir) {
+  const size_t before = out.size();
+  if (!dir.valid()) {
+    return {.offset = before, .count = 0};
+  }
+  out.push_back({.mob = dir.GetInt("mob", 0),
+                 .skill = dir.GetInt("skill", 0),
+                 .level = dir.GetInt("level", 0),
+                 .range = dir.GetInt("range", 0),
+                 .link_revive = dir.GetInt("linkRevive", 0) != 0,
+                 .revive_delay_s = dir.GetInt("reviveDelay", 0),
+                 .revive_hp = dir.GetInt("reviveHP", 0),
+                 .hp_trigger_on = dir.GetInt("hpTriggerOn", 0),
+                 .hp_trigger_off = dir.GetInt("hpTriggerOff", 0)});
+  return {.offset = before, .count = 1};
+}
+
+Range CollectMobPassives(std::vector<MobSkillRef>& out, const WzProperty dir,
+                         const int32_t template_id) {
+  const size_t before = out.size();
+  for (const WzProperty entry : dir) {
+    if (out.size() - before == game::constants::kMaxMobPassiveSkills) {
+      ThrowMobFormData(template_id, "passive names too many skills");
+    }
+    out.push_back({.skill = entry.GetInt("skill", 0),
+                   .level = entry.GetInt("level", 0)});
+  }
+  return {.offset = before, .count = out.size() - before};
+}
+
+void CheckMobFormTemplates(const MobInfo& info, const MobTemplate& mob) {
+  const auto require = [&info, &mob](const int32_t id,
+                                     const std::string_view key) {
+    if (info.GetMobTemplate(id) == nullptr) {
+      ThrowMobFormData(mob.template_id(),
+                       std::format("{} names {}, no Mob.wz template", key, id));
+    }
+  };
+  if (const MobTransInfo* trans = mob.trans()) {
+    for (const int32_t target : trans->target_list()) {
+      require(target, "trans");
+    }
+    if (trans->with_mob != 0) {
+      require(trans->with_mob, "trans/withMob");
+    }
+  }
+  if (const MobLinkInfo* link = mob.link_mob()) {
+    require(link->mob, "linkMob/mob");
+  }
 }
 
 // info/mobZone/1, 2, ... in order, up to the first missing number
@@ -755,6 +852,10 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
     }
     range.damage_modifications = {.offset = rules_before,
                                   .count = rules.size() - rules_before};
+    range.trans = CollectMobTrans(info.trans_, mob_info["trans"], *template_id);
+    range.link_mob = CollectMobLink(info.link_mobs_, mob_info["linkMob"]);
+    range.passives =
+        CollectMobPassives(info.passives_, mob_info["passive"], *template_id);
     ranges.push_back(range);
     info.mobs_.push_back(mob);
   }
@@ -802,6 +903,9 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
     mob.buff_stages_ = Slice(info.buff_stages_, range.buff_stages);
     mob.damage_modifications_ =
         Slice(info.damage_modifications_, range.damage_modifications);
+    mob.trans_ = Slice(info.trans_, range.trans);
+    mob.link_mob_ = Slice(info.link_mobs_, range.link_mob);
+    mob.passives_ = Slice(info.passives_, range.passives);
   }
   util::LogInfo("[WZ] Mob.wz: {} templates chain attacks by afterAttack",
                 chained_templates);
@@ -813,6 +917,9 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
     }
   }
   info.mob_index_.Build(info.mobs_, &MobTemplate::template_id_);
+  for (const MobTemplate& mob : info.mobs_) {
+    CheckMobFormTemplates(info, mob);
+  }
   std::ranges::sort(own_die1, {}, &OwnDie1::template_id);
   const auto find_own_die1 = [&own_die1](const int32_t id) -> const OwnDie1* {
     if (id == 0) {
@@ -919,6 +1026,10 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
          .count = info.skill_action_durations_.size() - before});
   }
   info.skill_action_durations_.shrink_to_fit();
+  for (MobTemplate& mob : info.mobs_) {
+    mob.transform_duration_ = skill_action_duration(mob, "transform");
+    mob.regen_duration_ = skill_action_duration(mob, "regen");
+  }
   for (size_t i = 0; i < info.mobs_.size(); ++i) {
     info.mobs_[i].skill_action_durations_ =
         Slice(info.skill_action_durations_, action_ranges[i]);

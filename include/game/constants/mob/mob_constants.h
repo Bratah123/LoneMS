@@ -5,10 +5,13 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 namespace lonems::game::constants {
 
 inline constexpr int32_t kMinMobTeleportStep = 300;
+
+inline constexpr int8_t kMobBodyAttackIndex = -1;
 
 inline constexpr std::array kBanbanBossMobTemplates = {8910000, 8910100,
                                                        9990033};
@@ -20,6 +23,23 @@ inline constexpr size_t kMaxQueuedCallSkills = 64;
 
 inline constexpr std::chrono::milliseconds kMobChainStaleMs{10000};
 inline constexpr std::chrono::milliseconds kMobChainStepHitSlack{1000};
+
+inline constexpr size_t kMaxMobTransTargets = 4;
+inline constexpr size_t kMaxMobTransSkills = 4;
+inline constexpr size_t kMaxMobPassiveSkills = 4;
+
+inline constexpr std::chrono::milliseconds kStalkingPinMs{600000};
+inline constexpr std::chrono::milliseconds kStalkingPinRenewBefore{300000};
+inline constexpr size_t kMaxStalkingChases = 8;
+inline constexpr std::string_view kStalkingPursuitNoticeFormat =
+    "{} is pursuing [{}].";
+
+inline constexpr int32_t kFireWalkPassiveSkill = 202;
+inline constexpr int32_t kFireWalkSlackPx = 60;
+inline constexpr size_t kMaxFireWalkAreas = 24;
+inline constexpr int32_t kPhysicsWalkSpeedPx = 125;
+inline constexpr int32_t kMobSpeedBasePercent = 100;
+inline constexpr std::chrono::milliseconds kMobMovePathLongestFlush{1000};
 
 }
 

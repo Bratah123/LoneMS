@@ -968,10 +968,12 @@ lonems_add_unity_group(uf_field_1
     src/game/field/dojang/dojang.cc
     src/game/field/field_elite_mob.cc
     src/game/field/field_falling_catcher.cc
+    src/game/field/field_fire_walk.cc
     src/game/field/field_gather.cc
     src/game/field/field_instance.cc
     src/game/field/field_manager.cc
     src/game/field/field_mob_chain.cc
+    src/game/field/field_stalking.cc
     src/game/field/field_time_zone.cc
     src/game/field/field_timer_gauge.cc
     src/game/field/follow_character.cc
