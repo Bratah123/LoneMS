@@ -398,6 +398,8 @@ struct MobHpTag {
 [[nodiscard]] OutPacket BlowWeather(int32_t item_id, std::string_view text);
 [[nodiscard]] OutPacket SmartMobNotice(uint32_t type, uint32_t kind,
                                        uint32_t index, std::string_view text);
+[[nodiscard]] OutPacket MobChaseEffectSet(uint32_t character_id, bool show,
+                                          uint32_t mob_id);
 
 struct TaggedObjectVisible {
   std::string_view tag;

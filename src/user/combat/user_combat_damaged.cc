@@ -31,6 +31,8 @@
 #include "game/job/job_event.h"
 #include "game/mob/mob_skill.h"
 #include "game/skill/skill.h"
+#include "game/stat/character_temporary_stat.h"
+#include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
 #include "net/client_socket.h"
 #include "net/packets/user/user_packet.h"
@@ -579,6 +581,11 @@ void UserCombat::ReviveInPlace(const int32_t skill_id, const int32_t level,
                         1)));
   user_.socket().SendPacket(net::packets::user::UserRespawn(
       user_.character_id(), net::packets::user::UserRespawnResult::kRevived));
+  if (user_.buffs().temporary_stats().Get(
+          game::stat::CharacterTemporaryStat::kCapDebuff) != nullptr) {
+    user_.buffs().ResetTemporaryStatByStat(
+        game::stat::CharacterTemporaryStat::kCapDebuff);
+  }
   util::LogInfo("[User] {} revived in field {} by skill {}",
                 user_.character_id(),
                 user_.character_data().character_stat().pos_map, skill_id);

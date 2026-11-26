@@ -38,10 +38,6 @@ namespace {
              : mob::MobAppearType::kRegen;
 }
 
-[[nodiscard]] bool IsBossFormBusy(const mob::MobView& view) {
-  return view.skill_pending || view.chain_queued || view.damage_sharing;
-}
-
 [[nodiscard]] std::chrono::milliseconds BossFormAttackChainLength(
     const std::span<const wz::MobAttackInfo> attacks, const int32_t first) {
   std::chrono::milliseconds length{};
@@ -57,8 +53,13 @@ namespace {
   return length;
 }
 
-[[nodiscard]] std::chrono::milliseconds BossFormLongestAction(
-    const wz::MobTemplate& mob) {
+}
+
+bool IsBossFormBusy(const mob::MobView& view) {
+  return view.skill_pending || view.chain_queued || view.damage_sharing;
+}
+
+std::chrono::milliseconds BossFormLongestAction(const wz::MobTemplate& mob) {
   const std::span<const wz::MobAttackInfo> attacks = mob.attacks();
   std::chrono::milliseconds longest{};
   for (size_t index = 0; index < attacks.size(); ++index) {
@@ -79,6 +80,33 @@ namespace {
   return longest;
 }
 
+bool BossFormStepReady(const mob::MobView& view,
+                       const FieldClock::time_point now,
+                       const FieldClock::time_point deadline,
+                       const std::chrono::milliseconds defer,
+                       FieldClock::time_point& retry_at) {
+  if (now >= deadline) {
+    return true;
+  }
+  if (IsBossFormBusy(view)) {
+    retry_at = std::min(now + defer, deadline);
+    return false;
+  }
+  if (view.attack_shown_until > now) {
+    retry_at = std::min(view.attack_shown_until, deadline);
+    return false;
+  }
+  return true;
+}
+
+std::optional<FieldClock::time_point> QueueBossFormSpawn(
+    EncounterContext& context, const int32_t field_id,
+    const int32_t template_id, const int32_t x, const int32_t y,
+    const mob::MobAppearType appear, const int64_t hp) {
+  if (!context.SpawnMobWithHp(field_id, template_id, x, y, appear, hp)) {
+    return std::nullopt;
+  }
+  return context.now() + constants::kBossFormBindWait;
 }
 
 std::expected<BossFormPlan, std::string> BossFormPlan::Build(
@@ -293,18 +321,8 @@ bool BossForms::Due(EncounterContext& context,
         form != nullptr ? form->longest_action : std::chrono::milliseconds{};
     swap_deadline_ = next_swap_ + cap;
   }
-  if (now >= swap_deadline_) {
-    return true;
-  }
-  if (IsBossFormBusy(*view)) {
-    next_swap_ = std::min(now + constants::kBossFormDeferMs, swap_deadline_);
-    return false;
-  }
-  if (view->attack_shown_until > now) {
-    next_swap_ = std::min(view->attack_shown_until, swap_deadline_);
-    return false;
-  }
-  return true;
+  return BossFormStepReady(*view, now, swap_deadline_,
+                           constants::kBossFormDeferMs, next_swap_);
 }
 
 std::optional<BossFormSwap> BossForms::Swap(EncounterContext& context,
@@ -409,12 +427,14 @@ FieldClock::time_point BossForms::next_wake() const {
 
 void BossForms::QueueSpawn(EncounterContext& context) {
   const BossForm* form = plan_.Find(template_id_);
-  if (form != nullptr &&
-      context.SpawnMobWithHp(field_id_, template_id_, x_, y_, form->appear,
-                             hp_)) {
+  const std::optional<FieldClock::time_point> bind_by =
+      form != nullptr ? QueueBossFormSpawn(context, field_id_, template_id_,
+                                           x_, y_, form->appear, hp_)
+                      : std::nullopt;
+  if (bind_by) {
     spawn_pending_ = false;
     retry_at_ = FieldClock::time_point::max();
-    bind_by_ = context.now() + constants::kBossFormBindWait;
+    bind_by_ = *bind_by;
     return;
   }
   spawn_pending_ = true;

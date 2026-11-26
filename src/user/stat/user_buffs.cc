@@ -203,28 +203,14 @@ void NoteMobSkillVictimStatSet(
   }
 }
 
-constexpr int64_t kLapidificationGaugeFull = 100;
-
-constexpr int64_t kLapidificationGaugeRisePerSecond = 5;
-
-bool LapidificationGaugeFillsByExpiry(const int32_t level) {
-  const wz::MobSkillLevelData* data = wz::SkillInfo::Get().GetMobSkillLevelData(
-      game::mob::MobSkillIdValue(game::mob::MobSkillId::kLapidification),
-      level);
-  return data != nullptr &&
-         int64_t{data->y} + (kLapidificationGaugeRisePerSecond * data->time) >=
-             kLapidificationGaugeFull;
-}
-
 void KillOnLapidificationExpiry(User& user, const LapidificationState& ended,
                                 const MobSkillVictimClock::time_point now) {
   game::field::Field* field = user.field();
-  if (field == nullptr || user.dead() ||
-      !LapidificationGaugeFillsByExpiry(ended.level)) {
+  if (field == nullptr || user.dead()) {
     return;
   }
-  util::LogInfo("[Field {}] {} stayed petrified to the end, killed",
-                field->field_id(), user.character_id());
+  util::LogInfo("[Field {}] {} stayed petrified to the end of 174/{}, killed",
+                field->field_id(), user.character_id(), ended.level);
   field->ForceUserDeath(user, game::constants::kSetDeadPlainEffect, now);
 }
 

@@ -310,6 +310,11 @@ struct EncounterDropReactorReward {
   ObjectId reactor_id = 0;
 };
 
+struct EncounterShowMobHpTag {
+  int32_t field_id = 0;
+  ObjectId mob_id = 0;
+};
+
 struct EncounterCancelUserDisease {
   int32_t field_id = 0;
   uint32_t character_id = 0;
@@ -509,7 +514,7 @@ using EncounterActionBody = std::variant<
     EncounterOpenTimerGauge, EncounterCloseTimerGauge, EncounterAdjustTimeLimit,
     EncounterForceUserDeaths, EncounterSetObjectState,
     EncounterForgetObjectStates, EncounterBreakDownTimeZone,
-    EncounterDropReactorReward>;
+    EncounterDropReactorReward, EncounterShowMobHpTag>;
 
 struct EncounterLeftover {
   int32_t field_id = 0;
@@ -550,6 +555,8 @@ class EncounterContext {
   [[nodiscard]] size_t CountLivingUsers(int32_t field_id) const;
   [[nodiscard]] size_t FindLivingUsers(int32_t field_id,
                                        std::span<EncounterUserView> out) const;
+  [[nodiscard]] size_t FindUsers(int32_t field_id,
+                                 std::span<EncounterUserView> out) const;
   [[nodiscard]] std::optional<int32_t> seconds_left() const;
   [[nodiscard]] std::optional<int64_t> Param(std::string_view key) const;
   [[nodiscard]] size_t CountMobs(int32_t field_id, int32_t template_id) const;
@@ -631,6 +638,7 @@ class EncounterContext {
   bool DropItem(int32_t field_id, int32_t item_id, int32_t count, int16_t x,
                 int16_t y, uint32_t owner);
   bool DropReactorReward(int32_t field_id, ObjectId reactor_id);
+  bool ShowMobHpTag(int32_t field_id, ObjectId mob_id);
   bool CancelUserDisease(int32_t field_id, uint32_t character_id,
                          int32_t skill);
   bool SetReactorState(int32_t field_id, std::string_view name, int32_t state);
@@ -779,6 +787,16 @@ class Encounter {
                                                   const mob::Mob&, int32_t,
                                                   int32_t) {
     return std::nullopt;
+  }
+  [[nodiscard]] virtual bool PlacesMobTeleports() const { return false; }
+  virtual std::optional<FieldPoint> PlaceMobTeleport(EncounterContext&,
+                                                     const mob::Mob&, int32_t,
+                                                     int32_t, int32_t) {
+    return std::nullopt;
+  }
+  virtual bool AllowAfterDeadSkill(EncounterContext&, const mob::Mob&, int32_t,
+                                   int32_t, int32_t) {
+    return true;
   }
   virtual void OnEnd(EncounterContext&, FieldInstanceEndReason) {}
 

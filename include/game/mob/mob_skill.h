@@ -185,6 +185,7 @@ inline constexpr size_t kSlowLimitMoveSkillExtra = 0;
     int32_t skill, int32_t level, const wz::MobSkillLevelData& data,
     const stat::TemporaryStats& current, MobStatClock::time_point now);
 [[nodiscard]] bool IsCasterBoundDisease(int32_t skill);
+[[nodiscard]] bool IsCapDebuffDisease(int32_t skill);
 // A level only an encounter's ApplyUserDisease applies. Static init only
 void RegisterEncounterDisease(MobSkillId skill, int32_t level);
 [[nodiscard]] bool IsEncounterDisease(int32_t skill, int32_t level);

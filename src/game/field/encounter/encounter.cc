@@ -190,6 +190,24 @@ size_t EncounterContext::FindLivingUsers(
   return found;
 }
 
+size_t EncounterContext::FindUsers(
+    const int32_t field_id, const std::span<EncounterUserView> out) const {
+  const Field* field = instance_->FindEncounterField(field_id);
+  if (field == nullptr) {
+    return 0;
+  }
+  size_t found = 0;
+  for (const user::User* user : field->user_pool().users()) {
+    if (found == out.size()) {
+      break;
+    }
+    out[found++] = EncounterUserView{.character_id = user->character_id(),
+                                     .x = user->position().x,
+                                     .y = user->position().y};
+  }
+  return found;
+}
+
 std::optional<int64_t> EncounterContext::Param(
     const std::string_view key) const {
   return instance_->EncounterParam(key);
@@ -621,6 +639,14 @@ bool EncounterContext::DropReactorReward(const int32_t field_id,
   }
   return Queue(EncounterDropReactorReward{.field_id = field_id,
                                           .reactor_id = reactor_id});
+}
+
+bool EncounterContext::ShowMobHpTag(const int32_t field_id,
+                                    const ObjectId mob_id) {
+  if (mob_id == 0) {
+    return false;
+  }
+  return Queue(EncounterShowMobHpTag{.field_id = field_id, .mob_id = mob_id});
 }
 
 bool EncounterContext::CancelUserDisease(const int32_t field_id,

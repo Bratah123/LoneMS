@@ -432,7 +432,7 @@ class VellumEncounter final : public Encounter {
     }
     phase_ = VellumPhase::kFight;
     if (stones_) {
-      stones_->Start(now);
+      stones_->Start(now, context.rng());
     }
     util::LogInfo("[Instance {}] vellum: boss {} rises at ({}, {}) in cave {}",
                   context.instance_id(), boss_template_, altar_x_,

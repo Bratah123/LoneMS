@@ -20,6 +20,9 @@ local signals: EncounterSignals = {
 		summon = 3,
 		summonHead = 1,
 	},
+	pierre = {
+		openBox = 1,
+	},
 	pink_bean = {
 		back = 2,
 		summon = 1,

@@ -621,7 +621,8 @@ ObjectId MobPool::Insert(mob::Mob mob, const mob::MobAppearType appear,
   if (inserted.current_zone_data_type() > 0) {
     NoteMobZoneChange(1);
   }
-  if (inserted.behavior() != nullptr || report_all_spawns_) {
+  if (inserted.behavior() != nullptr || report_all_spawns_ ||
+      inserted.mob_template().stalking() != 0) {
     behavior_events_.push_back(
         MobBehaviorEvent{.type = MobBehaviorEventType::kSpawn, .mob_id = id});
   }
@@ -855,7 +856,9 @@ MobApplyControlResult MobPool::ApplyControl(const ObjectId object_id,
   }
   const user::User* current =
       old_controller == 0 ? nullptr : users.Find(old_controller);
-  if (current != nullptr && !current->dead() && mob->ControllerPinned(now)) {
+  if (current != nullptr &&
+      (!current->dead() || mob->mob_template().stalking() != 0) &&
+      mob->ControllerPinned(now)) {
     return MobApplyControlResult::kNotCloser;
   }
   if (current != nullptr && ServerControlPriority(*mob, *current) <=

@@ -92,6 +92,16 @@ inline constexpr std::chrono::milliseconds kBossFormDeferMs{500};
 inline constexpr std::chrono::milliseconds kBossFormBindWait{2000};
 inline constexpr size_t kMaxDazzleCasts = 8;
 
+inline constexpr int32_t kPierreOpenBoxSignal = 1;
+inline constexpr size_t kMaxFormBodies = 2;
+inline constexpr std::chrono::milliseconds kFormStepDeferMs{500};
+inline constexpr std::chrono::milliseconds kFormSwapFallbackMs{1620};
+inline constexpr std::string_view kPierreWelcomeText =
+    "From the bottom of my heart, welcome to the tea party!";
+inline constexpr std::string_view kPierreFireworkScreen = "rootabyss/firework";
+inline constexpr std::string_view kPierreFireworkSound = "rootabyss/firework";
+inline constexpr std::string_view kPierreHatEffect = "CapEffect";
+
 inline constexpr std::string_view kCygnusStandInParam = "standIn";
 inline constexpr std::string_view kCygnusBossXParam = "bossX";
 inline constexpr std::string_view kCygnusBossYParam = "bossY";

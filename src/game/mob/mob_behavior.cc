@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "game/constants/mob/mob_constants.h"
 #include "game/constants/mob/mob_skill_constants.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_skill.h"
@@ -122,8 +123,29 @@ void MobBehavior::OnAttackHitUser(const Mob& self, MobBehaviorContext& context,
   WzOnAttackHitUser(self, context, hit);
 }
 
+namespace {
+
+void WzOnBodyHitUser(const Mob& mob, MobBehaviorContext& context,
+                     const MobAttackHit& hit) {
+  const wz::MobTemplate& mob_template = mob.mob_template();
+  const int32_t disease = mob_template.body_disease();
+  const int32_t level = mob_template.body_disease_level();
+  if (hit.damage <= 0 || disease <= 0 ||
+      GetUsableDiseaseLevel(disease, level) == nullptr) {
+    return;
+  }
+  static_cast<void>(context.ApplyUserDisease(
+      MobUserSelector::Character(hit.character_id), disease, level));
+}
+
+}
+
 void WzOnAttackHitUser(const Mob& mob, MobBehaviorContext& context,
                        const MobAttackHit& hit) {
+  if (hit.attack_index == constants::kMobBodyAttackIndex) {
+    WzOnBodyHitUser(mob, context, hit);
+    return;
+  }
   const std::span<const wz::MobAttackInfo> attacks =
       mob.mob_template().attacks();
   if (hit.attack_index < 0 ||
