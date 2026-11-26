@@ -579,6 +579,8 @@ void UserCombat::ReviveInPlace(const int32_t skill_id, const int32_t level,
       std::max<int64_t>(int64_t{user_.stat().mutable_basic_stat().mhp} *
                             hp_percent / kReviveFullHpPercent,
                         1)));
+  user_.socket().SendPacket(net::packets::user::UserRespawn(
+      user_.character_id(), net::packets::user::UserRespawnResult::kRevived));
   util::LogInfo("[User] {} revived in field {} by skill {}",
                 user_.character_id(),
                 user_.character_data().character_stat().pos_map, skill_id);
