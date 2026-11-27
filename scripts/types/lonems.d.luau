@@ -399,6 +399,7 @@ declare class User
     function dropCashItem(self, itemId: number, position: number, sn: string, count: number): never
     function enterDojang(self, mode: string): string?
     function enterMerchantUnionDock(self): string?
+    function enterSharedRoom(self, name: string): never
     function enterStarPlanet(self): string
     function evolvePet(self, sn: string): boolean
     function exchange(self, items: { [number]: number }, meso: number?, periodDays: number?, points: { maplePoint: number?, votePoint: number?, donationPoint: number?, nxCredit: number? }?, periodMinutes: number?): boolean

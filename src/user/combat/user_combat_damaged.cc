@@ -200,6 +200,8 @@ game::combat::HitReplay UserCombat::ReplayMobHit(
     } else {
       replay.loss = game::combat::GetUnreplayedMobHitLoss(
           input.set_damaged, input.set_damaged_mob, hit.damage, attack.mp_burn);
+      replay.deadly =
+          attack.has_attack_info && attack.deadly_attack && hit.damage > 0;
     }
   }
   if (replay.loss->support != game::combat::MobHitLossSupport::kExact) {

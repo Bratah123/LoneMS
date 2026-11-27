@@ -663,6 +663,12 @@ bool EncounterContext::SetReactorState(const int32_t field_id,
       .field_id = field_id, .name = name, .state = state});
 }
 
+bool EncounterContext::CloseEntry() { return Queue(EncounterCloseEntry{}); }
+
+bool EncounterContext::SetOutsideBusy(const bool busy) {
+  return Queue(EncounterOutsideBusy{.busy = busy});
+}
+
 bool EncounterContext::SetQuestRecord(const int32_t field_id,
                                       const uint32_t character_id,
                                       const uint16_t quest,

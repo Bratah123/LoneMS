@@ -102,6 +102,10 @@ class UserQuests {
   std::optional<int64_t> AddTimedRecord(
       std::string_view key, game::character::TimedRecordPeriod kind,
       int64_t delta, std::chrono::system_clock::time_point now);
+  std::optional<int64_t> AddWindowTimedRecord(
+      std::string_view key, std::chrono::minutes window, int64_t delta,
+      std::chrono::system_clock::time_point now);
+  void RemoveTimedRecord(std::string_view key);
   void ClearTimedRecords(std::string_view prefix);
   // Completes the quest with no act, sent as LP 58
   void CompleteQuestWithoutAct(uint16_t quest_id);
@@ -125,6 +129,9 @@ class UserQuests {
 
  private:
   User& user_;
+  bool StoreTimedRecord(std::string_view key, uint8_t period_kind,
+                        int32_t period, int64_t value,
+                        std::chrono::system_clock::time_point now);
   void ApplyQuestAct(const wz::QuestTemplate& quest,
                      const game::quest::QuestActPlan& plan, bool start,
                      const QuestRequest& request, int64_t now);

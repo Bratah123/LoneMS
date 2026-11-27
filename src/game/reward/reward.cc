@@ -122,7 +122,8 @@ using FileLoader = util::TomlReader<RewardLoadError>;
 
 constexpr std::array<std::string_view, 4> kMobKeys = {"id", "meso", "entries",
                                                       "global"};
-constexpr std::array<std::string_view, 3> kMesoKeys = {"min", "max", "prob"};
+constexpr std::array<std::string_view, 4> kMesoKeys = {"min", "max", "prob",
+                                                       "piles"};
 constexpr std::array<std::string_view, 7> kEntryKeys = {
     "item", "min", "max", "prob", "quest", "period", "group"};
 constexpr std::array<std::string_view, 6> kReactorEntryKeys = {
@@ -184,7 +185,7 @@ std::optional<RewardEntry> LoadEntry(FileLoader& loader,
 std::optional<MesoReward> LoadMeso(FileLoader& loader, const toml::node& node) {
   const toml::table* table = node.as_table();
   if (table == nullptr) {
-    loader.Error(node, "meso", "must be a table { min, max, prob }");
+    loader.Error(node, "meso", "must be a table { min, max, prob, piles? }");
     return std::nullopt;
   }
   loader.CheckKeys(*table, kMesoKeys, "meso");
@@ -194,6 +195,8 @@ std::optional<MesoReward> LoadMeso(FileLoader& loader, const toml::node& node) {
       loader.RequiredInt(*table, "max", 1, kInt32Max);
   const std::optional<int64_t> prob =
       loader.RequiredInt(*table, "prob", 0, constants::kRewardProbMax);
+  const std::optional<int64_t> piles =
+      loader.Int(*table, "piles", 1, constants::kMaxMesoPiles);
   if (!min || !max || !prob) {
     return std::nullopt;
   }
@@ -204,7 +207,8 @@ std::optional<MesoReward> LoadMeso(FileLoader& loader, const toml::node& node) {
   }
   return MesoReward{.min = static_cast<int32_t>(*min),
                     .max = static_cast<int32_t>(*max),
-                    .prob = static_cast<int32_t>(*prob)};
+                    .prob = static_cast<int32_t>(*prob),
+                    .piles = static_cast<int32_t>(piles.value_or(1))};
 }
 
 void LoadReactorEntries(FileLoader& loader, const toml::table& table,
@@ -354,10 +358,14 @@ void LoadMob(FileLoader& loader, const toml::table& table,
   }
   const size_t drop_slots = AppendRewardRows(loader, loaded_rows, entries);
   mob.entry_count = static_cast<uint32_t>(entries.size() - mob.first_entry);
-  if (drop_slots + 1 > constants::kMaxRewardsPerKill) {
-    loader.Error(table, "entries",
-                 std::format("mob reward has {} drops, at most {} can drop",
-                             drop_slots, constants::kMaxRewardsPerKill - 1));
+  const size_t meso_slots =
+      mob.meso ? static_cast<size_t>(mob.meso->piles) : size_t{1};
+  if (drop_slots + meso_slots > constants::kMaxRewardsPerKill) {
+    loader.Error(
+        table, "entries",
+        std::format("mob reward has {} drops and {} meso piles, at most {} "
+                    "can drop",
+                    drop_slots, meso_slots, constants::kMaxRewardsPerKill));
   }
   const auto add = [&](const toml::node& node) {
     const auto id = node.value_exact<int64_t>();
@@ -589,7 +597,8 @@ std::optional<MesoReward> GetMesoRule(const wz::MobTemplate& mob) {
                                       constants::kMesoPerLevelDivisor);
   const int32_t max = std::max(min, mob.level() * constants::kMesoPerLevelMax /
                                         constants::kMesoPerLevelDivisor);
-  return MesoReward{.min = min, .max = max, .prob = constants::kMesoDropProb};
+  return MesoReward{
+      .min = min, .max = max, .prob = constants::kMesoDropProb, .piles = 1};
 }
 
 void Roll(const RewardInfo& info, const wz::MobTemplate& mob,
@@ -600,17 +609,22 @@ void Roll(const RewardInfo& info, const wz::MobTemplate& mob,
   const MobReward* table = info.GetMob(mob.template_id());
   const std::optional<MesoReward> meso =
       table != nullptr && table->meso ? table->meso : GetMesoRule(mob);
-  if (meso && meso->prob > 0 &&
-      rng.Roll(meso->prob, constants::kRewardProbMax)) {
-    const int64_t amount =
-        AddPercent(int64_t{rng.NextInt(meso->min, meso->max)} * rates.meso_rate,
-                   rates.meso_bonus_r);
-    out.rolls[out.size++] = RewardRoll{
-        .item_id = 0,
-        .count = 0,
-        .meso = static_cast<int32_t>(std::clamp<int64_t>(amount, 1, kInt32Max)),
-        .quest_id = 0,
-        .period_minutes = 0};
+  if (meso && meso->prob > 0) {
+    for (int32_t pile = 0; pile < meso->piles; ++pile) {
+      if (!rng.Roll(meso->prob, constants::kRewardProbMax)) {
+        continue;
+      }
+      const int64_t amount = AddPercent(
+          int64_t{rng.NextInt(meso->min, meso->max)} * rates.meso_rate,
+          rates.meso_bonus_r);
+      out.rolls[out.size++] = RewardRoll{
+          .item_id = 0,
+          .count = 0,
+          .meso =
+              static_cast<int32_t>(std::clamp<int64_t>(amount, 1, kInt32Max)),
+          .quest_id = 0,
+          .period_minutes = 0};
+    }
   }
   if (table != nullptr) {
     const std::span<const RewardEntry> entries = info.entries(*table);

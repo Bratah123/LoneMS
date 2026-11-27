@@ -525,6 +525,15 @@ constexpr std::array<MobSkillFamily, kMobSkillTableSize> kMobSkillFamilies =
   return caster_x;
 }
 
+[[nodiscard]] int32_t PickSummonYInRect(const MobRect& rect,
+                                        const int32_t caster_y,
+                                        util::Rng* rng) {
+  if (rect.top < rect.bottom && rng != nullptr) {
+    return rng->NextInt(rect.top, rect.bottom);
+  }
+  return caster_y;
+}
+
 [[nodiscard]] int32_t PickSummonXOutsideExceptRange(const MobRect& rect,
                                                     const int32_t caster_x,
                                                     const int32_t except_range,
@@ -753,6 +762,17 @@ struct MobSkillMetaTable {
   return meta;
 }
 
+[[nodiscard]] int64_t EffectiveMobSummonLimit(
+    const Mob& caster, const size_t slot, const wz::MobSkillLevelData& data) {
+  const int64_t level_limit = GetMobSummonLimit(data);
+  if (slot >= constants::kMaxMobSkillSlots) {
+    return level_limit;
+  }
+  const int32_t override_limit = caster.skill_state().summon_limit(slot);
+  return override_limit > 0 ? std::min<int64_t>(level_limit, override_limit)
+                            : level_limit;
+}
+
 [[nodiscard]] bool PassesWzGates(const Mob& mob, MobBehaviorContext& context,
                                  const MobSkillPickContext& pick,
                                  const size_t index,
@@ -801,8 +821,8 @@ struct MobSkillMetaTable {
         data, [&context](const std::span<const int32_t> templates) {
           return context.CountSummoned(templates);
         });
-    const int64_t room =
-        int64_t{GetMobSummonLimit(data)} - static_cast<int64_t>(counted);
+    const int64_t room = EffectiveMobSummonLimit(mob, index, data) -
+                         static_cast<int64_t>(counted);
     if (once_spent || group_pass_done || room <= 0 ||
         (data.summon_once != 0 &&
          std::cmp_less(room, GetMobSummonCastSize(data)))) {
@@ -1437,6 +1457,9 @@ void MobSkillState::OnCast(const MobSkillSlot& slot,
   if (data.summon_once != 0) {
     used_once_.set(index);
   }
+  if (skill_gap_.count() > 0) {
+    next_command_at_ = now + skill_gap_;
+  }
   pending_.reset();
 }
 
@@ -1688,8 +1711,9 @@ MobSkillPlan PlanMobSkill(const Mob& caster, const MobSkillCast& cast,
       add_target(caster.object_id(), 0);
       break;
     case MobSkillFamily::kSummon: {
-      const int64_t room = int64_t{GetMobSummonLimit(*data)} -
-                           static_cast<int64_t>(targets.summoned_alive);
+      const int64_t room =
+          EffectiveMobSummonLimit(caster, cast.slot.index, *data) -
+          static_cast<int64_t>(targets.summoned_alive);
       const MobRect rect = MakeMobSkillRect(*data, cast.x, cast.y, cast.left);
       const int32_t except_range = meta->except_range;
       plan.summon_effect = meta->summon_effect;
@@ -1707,8 +1731,9 @@ MobSkillPlan PlanMobSkill(const Mob& caster, const MobSkillCast& cast,
         plan.summons[plan.summon_count++] =
             MobSkillPlanSummon{.template_id = template_id,
                                .x = x,
-                               .y = cast.y,
-                               .fallback_x = (2 * cast.x) - x};
+                               .y = PickSummonYInRect(rect, cast.y, rng),
+                               .fallback_x = (2 * cast.x) - x,
+                               .fallback_y = cast.y};
         return true;
       };
       if (data->summon_group_count > 0) {

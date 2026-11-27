@@ -102,6 +102,13 @@ inline constexpr std::string_view kPierreFireworkScreen = "rootabyss/firework";
 inline constexpr std::string_view kPierreFireworkSound = "rootabyss/firework";
 inline constexpr std::string_view kPierreHatEffect = "CapEffect";
 
+inline constexpr int32_t kPapulatusSummonSignal = 1;
+inline constexpr int32_t kOriginOfClocktower = 220080001;
+inline constexpr std::string_view kPapulatusCrackReactorName = "boss";
+inline constexpr std::string_view kPapulatusSummonBgm = "Bgm09/TimeAttack";
+inline constexpr std::string_view kPapulatusSummonNotice =
+    "The crack of dimension was filled by the <Piece of Cracked Dimension>.";
+
 inline constexpr std::string_view kCygnusStandInParam = "standIn";
 inline constexpr std::string_view kCygnusBossXParam = "bossX";
 inline constexpr std::string_view kCygnusBossYParam = "bossY";

@@ -392,6 +392,8 @@ bool FieldInstance::AddMember(const uint32_t character_id,
   }
   if (config_.whole_party_at_entry ||
       members_.size() >= kMaxFieldInstanceMembers ||
+      (config_.shared_room &&
+       members_.size() >= config_.shared_room->capacity) ||
       (party_quest_ && party_quest_->definition().prepared_entry &&
        !prepared_entry)) {
     return false;
@@ -614,9 +616,14 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
           }
         } else if constexpr (std::is_same_v<T, EncounterFieldEffect>) {
           const net::OutPacket packet = EncounterEffectPacket(body.effect);
+          const auto* bgm_change = std::get_if<EncounterBgm>(&body.effect);
           for (const std::unique_ptr<Field>& field : fields_) {
             if (body.field_id == 0 || field->field_id() == body.field_id) {
               field->user_pool().Broadcast(packet);
+              if (bgm_change != nullptr) {
+                field->SetKeptBgm(bgm_change->keep ? bgm_change->path
+                                                   : std::string_view());
+              }
             }
           }
         } else if constexpr (std::is_same_v<T, EncounterFieldValue>) {
@@ -649,6 +656,10 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
               refuse("a notice with no builder", body.field_id);
             }
           }
+        } else if constexpr (std::is_same_v<T, EncounterCloseEntry>) {
+          CloseSharedRoomEntry();
+        } else if constexpr (std::is_same_v<T, EncounterOutsideBusy>) {
+          SetOutsideBusy(body.busy);
         } else if constexpr (std::is_same_v<T, EncounterAdjustTimeLimit>) {
           AdjustTimeLimit(body.delta_seconds, body.cap_seconds, now);
         } else if constexpr (std::is_same_v<T, EncounterForceUserDeaths>) {
@@ -880,8 +891,7 @@ void FieldInstance::AdjustTimeLimit(const int32_t delta_seconds,
   if (delta_seconds == 0 || !deadline_ || *deadline_ <= now) {
     return;
   }
-  const FieldClock::time_point lifetime_end =
-      created_ + kFieldInstanceMaxLifetime;
+  const FieldClock::time_point lifetime_end = LifetimeEnd();
   const FieldClock::time_point latest =
       cap_seconds > 0
           ? std::min(now + std::chrono::seconds(cap_seconds), lifetime_end)
@@ -1052,7 +1062,7 @@ void FieldInstance::OnMemberLeaving(user::User& user) {
   if (party_quest_ != nullptr) {
     party_quest_->OnMemberLeaving(*this, user);
   }
-  if (config_.whole_party_at_entry) {
+  if (config_.whole_party_at_entry || config_.shared_room) {
     RemoveMember(user.character_id());
     if (members_.empty()) {
       Finish(FieldInstanceEndReason::kEmpty);
@@ -1097,8 +1107,7 @@ bool FieldInstance::CancelTimer(const std::string_view name) {
 
 void FieldInstance::SetTimeLimit(const std::chrono::seconds limit,
                                  const FieldClock::time_point now) {
-  deadline_ =
-      std::min(now + std::max(limit, {}), created_ + kFieldInstanceMaxLifetime);
+  deadline_ = std::min(now + std::max(limit, {}), LifetimeEnd());
   if (!config_.show_clock) {
     return;
   }
@@ -1129,6 +1138,61 @@ void FieldInstance::QueueWarp(const InstanceWarp& warp) {
   warps_.push_back(warp);
 }
 
+std::optional<SharedRoomBlock> FieldInstance::SharedRoomRefusal() const {
+  if (entry_closed_) {
+    return SharedRoomBlock::kBusy;
+  }
+  if (config_.shared_room &&
+      members_.size() >= config_.shared_room->capacity) {
+    return SharedRoomBlock::kFull;
+  }
+  return std::nullopt;
+}
+
+void FieldInstance::CloseSharedRoomEntry() {
+  if (entry_closed_) {
+    return;
+  }
+  entry_closed_ = true;
+  util::LogInfo("[Instance {}] {}: entry closed with {} members", id_,
+                config_.name, members_.size());
+}
+
+void FieldInstance::SetOutsideBusy(const bool busy) {
+  if (!open() || !config_.outside_reactors || busy == outside_busy_) {
+    return;
+  }
+  outside_busy_ = busy;
+  ApplyOutsideReactors(busy);
+}
+
+void FieldInstance::ShowOutsideReactors(Field& field, const bool busy) const {
+  if (!config_.outside_reactors) {
+    return;
+  }
+  const InstanceOutsideReactors& outside = *config_.outside_reactors;
+  const int32_t state = busy ? outside.busy : outside.idle;
+  for (const std::string& name : outside.names) {
+    if (!field.SetReactorStateByName(name, state)) {
+      util::LogWarn(
+          "[Instance {}] {}: outside reactor '{}' in field {} took no state "
+          "{}",
+          id_, config_.name, name, field.field_id(), state);
+    }
+  }
+}
+
+void FieldInstance::ApplyOutsideReactors(const bool busy) const {
+  if (!config_.outside_reactors) {
+    return;
+  }
+  const FieldKey outside_key{.field_id = config_.outside_reactors->field_id,
+                             .instance = kSharedInstance};
+  if (Field* field = manager_->Find(outside_key)) {
+    ShowOutsideReactors(*field, busy);
+  }
+}
+
 void FieldInstance::Finish(const FieldInstanceEndReason reason) {
   if (!open()) {
     return;
@@ -1136,6 +1200,10 @@ void FieldInstance::Finish(const FieldInstanceEndReason reason) {
   ending_ = Ending{.reason = reason};
   util::LogInfo("[Instance {}] {} closing: {} ({} users inside)", id_,
                 config_.name, FieldInstanceEndReasonName(reason), user_count());
+  if (outside_busy_) {
+    outside_busy_ = false;
+    ApplyOutsideReactors(false);
+  }
 }
 
 void FieldInstance::Update(const FieldClock::time_point now) {
@@ -1173,12 +1241,19 @@ void FieldInstance::Update(const FieldClock::time_point now) {
 void FieldInstance::CheckDeadlines(const FieldClock::time_point now) {
   if (deadline_ && now >= *deadline_) {
     Finish(FieldInstanceEndReason::kTimeLimit);
-  } else if (now >= created_ + kFieldInstanceMaxLifetime) {
+  } else if (now >= LifetimeEnd()) {
     Finish(FieldInstanceEndReason::kMaxLifetime);
   } else if (user_count() == 0 &&
              now - empty_since_ >= kFieldInstanceEmptyGrace) {
     Finish(FieldInstanceEndReason::kEmpty);
   }
+}
+
+FieldClock::time_point FieldInstance::LifetimeEnd() const {
+  if (config_.shared_room) {
+    return FieldClock::time_point::max();
+  }
+  return created_ + kFieldInstanceMaxLifetime;
 }
 
 void FieldInstance::FireTimers(const FieldClock::time_point now) {

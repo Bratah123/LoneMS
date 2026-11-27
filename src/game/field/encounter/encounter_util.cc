@@ -1,6 +1,7 @@
 #include "game/field/encounter/encounter_util.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <optional>
@@ -8,6 +9,7 @@
 #include <string_view>
 #include <utility>
 
+#include "game/constants/mob/mob_constants.h"
 #include "game/field/encounter/encounter.h"
 #include "game/item/item.h"
 #include "user/stat/user_stat.h"
@@ -105,6 +107,21 @@ const wz::FieldReactor* FindFieldReactor(const int32_t field_id,
   const auto found =
       std::ranges::find(field->reactors(), name, &wz::FieldReactor::name);
   return found == field->reactors().end() ? nullptr : &*found;
+}
+
+std::optional<int32_t> LastReviveBody(const int32_t first) {
+  int32_t body = first;
+  for (size_t steps = 0; steps <= constants::kMaxReviveChainDepth; ++steps) {
+    const wz::MobTemplate* mob = wz::MobInfo::Get().GetMobTemplate(body);
+    if (mob == nullptr || mob->revives().size() > 1) {
+      return std::nullopt;
+    }
+    if (mob->revives().empty()) {
+      return body;
+    }
+    body = mob->revives().front();
+  }
+  return std::nullopt;
 }
 
 }  // namespace lonems::game::field

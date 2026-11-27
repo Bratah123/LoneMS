@@ -18,6 +18,7 @@ inline constexpr int32_t kMesoPerLevelMax = 60;
 inline constexpr int32_t kMesoPerLevelDivisor = 10;
 // Bosses drop mesos only from their own meso entry
 inline constexpr bool kBossUsesMesoRule = false;
+inline constexpr int32_t kMaxMesoPiles = 16;
 
 // ExpBuffRate n is the whole EXP percent, so only the part past this adds
 inline constexpr int32_t kExpBuffRateWhole = 100;

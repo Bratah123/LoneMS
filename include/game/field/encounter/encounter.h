@@ -171,6 +171,7 @@ struct EncounterTremble {
 struct EncounterBgm {
   std::string_view path;
   int32_t start_ms = 0;
+  bool keep = false;
 };
 
 struct EncounterScreen {
@@ -308,6 +309,12 @@ struct EncounterDropItem {
 struct EncounterDropReactorReward {
   int32_t field_id = 0;
   ObjectId reactor_id = 0;
+};
+
+struct EncounterCloseEntry {};
+
+struct EncounterOutsideBusy {
+  bool busy = false;
 };
 
 struct EncounterShowMobHpTag {
@@ -514,7 +521,8 @@ using EncounterActionBody = std::variant<
     EncounterOpenTimerGauge, EncounterCloseTimerGauge, EncounterAdjustTimeLimit,
     EncounterForceUserDeaths, EncounterSetObjectState,
     EncounterForgetObjectStates, EncounterBreakDownTimeZone,
-    EncounterDropReactorReward, EncounterShowMobHpTag>;
+    EncounterDropReactorReward, EncounterShowMobHpTag, EncounterCloseEntry,
+    EncounterOutsideBusy>;
 
 struct EncounterLeftover {
   int32_t field_id = 0;
@@ -644,6 +652,8 @@ class EncounterContext {
   bool SetReactorState(int32_t field_id, std::string_view name, int32_t state);
   bool SetQuestRecord(int32_t field_id, uint32_t character_id, uint16_t quest,
                       std::string_view value);
+  bool CloseEntry();
+  bool SetOutsideBusy(bool busy);
   bool BlowWeather(int32_t field_id, int32_t item_id, std::string_view text);
   bool BlowWeather(int32_t field_id, int32_t item_id, std::string_view text,
                    int32_t duration_ms);

@@ -20,6 +20,9 @@ local signals: EncounterSignals = {
 		summon = 3,
 		summonHead = 1,
 	},
+	papulatus = {
+		summon = 1,
+	},
 	pierre = {
 		openBox = 1,
 	},

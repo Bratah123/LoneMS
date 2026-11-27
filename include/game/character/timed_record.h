@@ -3,6 +3,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <optional>
 #include <string_view>
 
 #include "game/character/character_records.h"
@@ -13,6 +14,7 @@ enum class TimedRecordPeriod : uint8_t {
   kDay = 0,
   kWeek = 1,
   kLifetime = 2,
+  kWindow = 3,
 };
 
 struct TimedRecordReset {
@@ -33,8 +35,19 @@ void SetTimedRecordReset(const TimedRecordReset& reset);
     TimedRecordPeriod kind, std::chrono::system_clock::time_point now);
 [[nodiscard]] bool TimedRecordPeriodResets(TimedRecordPeriod kind);
 
+[[nodiscard]] int32_t OpenTimedRecordWindow(
+    std::chrono::system_clock::time_point now, std::chrono::minutes window);
+[[nodiscard]] std::chrono::system_clock::time_point TimedRecordWindowEnd(
+    const TimedRecord& record);
+
 [[nodiscard]] bool IsLiveTimedRecord(const TimedRecord& record,
                                      std::chrono::system_clock::time_point now);
+[[nodiscard]] const TimedRecord* FindLiveTimedRecord(
+    const CharacterRecords& records, std::string_view key,
+    TimedRecordPeriod kind, std::chrono::system_clock::time_point now);
+[[nodiscard]] std::optional<std::chrono::system_clock::time_point>
+FindTimedRecordWindowEnd(const CharacterRecords& records, std::string_view key,
+                         std::chrono::system_clock::time_point now);
 [[nodiscard]] int64_t GetTimedRecord(const CharacterRecords& records,
                                      std::string_view key,
                                      TimedRecordPeriod kind,

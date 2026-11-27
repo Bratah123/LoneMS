@@ -100,6 +100,7 @@ class FieldManager {
                  std::unique_ptr<FieldInstanceOwner> owner,
                  uint32_t creator_character_id, FieldClock::time_point now);
   [[nodiscard]] FieldInstance* FindInstance(InstanceId id) const;
+  [[nodiscard]] FieldInstance* FindSharedRoom(std::string_view name) const;
   // The open instance the character is a member of, else null
   [[nodiscard]] FieldInstance* InstanceOf(uint32_t character_id) const;
   // Makes the user a member, leaving any other instance, and warps it in.
@@ -168,6 +169,7 @@ class FieldManager {
 
   void ScheduleTick();
   void UpdateInstances(FieldClock::time_point now);
+  void ShowBusyOutsideReactors(Field& field) const;
   void RunPendingScripts(Field& field);
   void RunPendingReactorScripts(Field& field);
   [[nodiscard]] InstanceId NextInstanceId();

@@ -2631,6 +2631,11 @@ void ReplyInstance(const CommandContext& context,
   context.Reply("Instance {} ({}): {} users, {} members, exit {}.",
                 instance.id(), instance.name(), instance.user_count(),
                 instance.members().size(), instance.return_field());
+  if (const game::field::InstanceSharedRoom* room = instance.shared_room()) {
+    context.Reply("  shared room {}/{}, entry {}{}", instance.members().size(),
+                  room->capacity, instance.entry_closed() ? "closed" : "open",
+                  instance.outside_busy() ? ", outside busy" : "");
+  }
 }
 
 }  // namespace

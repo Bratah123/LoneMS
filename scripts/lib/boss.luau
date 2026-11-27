@@ -57,6 +57,20 @@ export type Text = {
 
 export type ExitChooser = (user: User, mode: Mode, cleared: boolean) -> number
 
+export type SharedRoom = {
+	capacity: number,
+	entryPortal: string?,
+	busyText: string,
+	fullText: string,
+}
+
+export type OutsideReactors = {
+	field: number,
+	names: { string },
+	idle: number,
+	busy: number,
+}
+
 export type Spec = {
 	group: string,
 	modes: { Mode },
@@ -67,7 +81,7 @@ export type Spec = {
 	exitPortal: string?,
 	returnField: number?,
 	reqItem: ReqItem?,
-	fightSeconds: number,
+	fightSeconds: number?,
 	afterClear: "loot" | "keepClock",
 	lootSeconds: number?,
 	showClock: boolean?,
@@ -78,6 +92,8 @@ export type Spec = {
 	removeItems: { number }?,
 	clearDiseases: { number }?,
 	drainFields: { number }?,
+	sharedRoom: SharedRoom?,
+	outsideReactors: OutsideReactors?,
 	onEnter: ((Instance, User, Mode, number) -> ())?,
 	onMobDie: ((Instance, Mode, number, number) -> ())?,
 	onClear: ((Instance, Mode) -> ())?,
@@ -87,7 +103,7 @@ export type Spec = {
 export type Event = {
 	fields: { number },
 	bossEntry: string,
-	timeLimit: number,
+	timeLimit: number?,
 	showClock: boolean?,
 	strictPortals: boolean?,
 	lives: Lives?,
@@ -97,6 +113,8 @@ export type Event = {
 	deathReturns: { [number]: number }?,
 	clearDiseases: { number }?,
 	drainFields: { number }?,
+	sharedRoom: SharedRoom?,
+	outsideReactors: OutsideReactors?,
 	onEnter: ((Instance, User, number) -> ())?,
 	onMobDie: ((Instance, number, number) -> ())?,
 	onEncounterEnd: (Instance, string) -> (),
@@ -543,6 +561,8 @@ local function event(self: Boss, mode: Mode): Event
 		deathReturns = mode.deathReturns,
 		clearDiseases = spec.clearDiseases,
 		drainFields = drainFieldsOf(spec, mode),
+		sharedRoom = spec.sharedRoom,
+		outsideReactors = spec.outsideReactors,
 		onEnter = enterHook(spec, mode),
 		onMobDie = mobDieHook(spec, mode),
 		onEncounterEnd = function(instance: Instance, result: string)

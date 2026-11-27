@@ -39,10 +39,12 @@ using character::TimedRecordPeriod;
 
 constexpr size_t kMaxBossEntryNameLength = 64;
 constexpr std::string_view kBossEntryRootTable = "boss";
-constexpr std::array<std::string_view, 10> kBossEntryGroupFields = {
+constexpr std::array<std::string_view, 11> kBossEntryGroupFields = {
     "name",         "boss_party",   "limit",           "period",
     "difficulties", "count_clears", "requires_clears", "requires_any_quest",
-    "level_min",    "level_max"};
+    "level_min",    "level_max",    "window_minutes"};
+constexpr int32_t kMinutesPerBossEntryWindowDay = 1440;
+constexpr int32_t kMinutesPerBossEntryWindowHour = 60;
 constexpr std::array<std::string_view, 2> kBossClearRequirementFields = {
     "group", "count"};
 
@@ -157,7 +159,8 @@ bool CheckBossEntryFields(BossEntryLoader& loader, const toml::table& table,
       loader.Error(node.source(), BossEntryFieldName(key, field.str()),
                    "unknown key (valid: name, boss_party, limit, period, "
                    "difficulties, count_clears, requires_clears, "
-                   "requires_any_quest, level_min, level_max)");
+                   "requires_any_quest, level_min, level_max, "
+                   "window_minutes)");
       known = false;
     }
   }
@@ -172,7 +175,34 @@ std::optional<TimedRecordPeriod> ParseBossEntryPeriod(
   if (text == "week") {
     return TimedRecordPeriod::kWeek;
   }
+  if (text == "window") {
+    return TimedRecordPeriod::kWindow;
+  }
   return std::nullopt;
+}
+
+bool ReadBossEntryWindow(BossEntryLoader& loader, const toml::table& table,
+                         const std::string_view key,
+                         const std::optional<TimedRecordPeriod> period,
+                         BossEntryGroup& group) {
+  if (period != TimedRecordPeriod::kWindow) {
+    const toml::node* stray = table.get("window_minutes");
+    if (stray != nullptr && period.has_value()) {
+      loader.Error(stray->source(), BossEntryFieldName(key, "window_minutes"),
+                   "is only read with period = \"window\"");
+      return false;
+    }
+    return true;
+  }
+  const std::optional<int64_t> minutes = ReadBossEntryInt(
+      loader, table, key, "window_minutes",
+      constants::kMinBossEntryWindowMinutes,
+      constants::kMaxBossEntryWindowMinutes);
+  if (!minutes) {
+    return false;
+  }
+  group.window = std::chrono::minutes(*minutes);
+  return true;
 }
 
 bool BossHasDifficulty(const wz::WaitingLinesBoss& boss,
@@ -424,10 +454,11 @@ std::optional<BossEntryGroup> ParseBossEntryGroup(BossEntryLoader& loader,
   if (period_text && !period) {
     loader.Error(table->get("period")->source(),
                  BossEntryFieldName(key, "period"),
-                 std::format("{} is not day or week", *period_text));
+                 std::format("{} is not day, week or window", *period_text));
   }
   group.period = period.value_or(TimedRecordPeriod::kDay);
   valid = valid && period.has_value();
+  valid = ReadBossEntryWindow(loader, *table, key, period, group) && valid;
   if (table->get("boss_party") == nullptr) {
     return ReadOwnBossGrade(loader, *table, key, group) && valid
                ? std::optional(std::move(group))
@@ -715,15 +746,21 @@ void CreditBossClear(const field::FieldInstance& instance,
 
 void CountBossEntry(user::User& user, const BossEntryGroup& group,
                     const std::chrono::system_clock::time_point now) {
-  if (!user.quests().AddTimedRecord(group.record_key, group.period, 1, now)) {
+  const std::optional<int64_t> used =
+      group.period == TimedRecordPeriod::kWindow
+          ? user.quests().AddWindowTimedRecord(group.record_key, group.window,
+                                               1, now)
+          : user.quests().AddTimedRecord(group.record_key, group.period, 1,
+                                         now);
+  if (!used) {
     util::LogWarn("[BossEntry] {} was not charged for {}", user.character_id(),
                   group.key);
   }
 }
 
-bool ResetBossEntry(user::User& user, const BossEntryGroup& group,
-                    const std::chrono::system_clock::time_point now) {
-  return user.quests().SetTimedRecord(group.record_key, group.period, 0, now);
+bool ResetBossEntry(user::User& user, const BossEntryGroup& group) {
+  user.quests().RemoveTimedRecord(group.record_key);
+  return true;
 }
 
 user::User* VisitPartyMembersInField(const user::User& user,
@@ -818,13 +855,14 @@ const user::User* FirstBossGradeBlocked(
 
 std::string BossEntryBlockedText(
     const BossEntryGroup& group, const std::string_view name,
+    const character::CharacterRecords* records,
     const std::chrono::system_clock::time_point now) {
   if (group.period == TimedRecordPeriod::kDay) {
     return std::format("{} has already hit the entry limit for today.", name);
   }
   return std::format("{} has already entered {} {} {}.", name, group.name,
                      BossTimesText(group.limit),
-                     BossEntryResetText(group, now));
+                     BossEntryResetText(group, records, now));
 }
 
 std::string BossEntryClearsText(const BossEntryGroup& group,
@@ -854,6 +892,9 @@ std::string BossEntryRefusalText(
           ? std::string_view(
                 block.user->character_data().character_stat().character_name)
           : std::string_view();
+  const character::CharacterRecords* records =
+      block.user != nullptr ? &block.user->character_data().records()
+                            : nullptr;
   switch (block.refusal) {
     case BossEntryRefusal::kNotEnoughClears:
       return BossEntryClearsText(group, name, block.clears_missing, markup);
@@ -863,18 +904,13 @@ std::string BossEntryRefusalText(
     case BossEntryRefusal::kNoEntriesLeft:
       break;
   }
-  return BossEntryBlockedText(group, name, now);
+  return BossEntryBlockedText(group, name, records, now);
 }
 
-std::string TimeUntilResetText(
-    const TimedRecordPeriod period,
-    const std::chrono::system_clock::time_point now) {
-  if (!character::TimedRecordPeriodResets(period)) {
-    return "never";
-  }
+std::string TimeUntilText(const std::chrono::system_clock::time_point at,
+                          const std::chrono::system_clock::time_point now) {
   const std::chrono::minutes wait =
-      std::max(std::chrono::ceil<std::chrono::minutes>(
-                   character::NextTimedRecordReset(period, now) - now),
+      std::max(std::chrono::ceil<std::chrono::minutes>(at - now),
                std::chrono::minutes(1));
   const auto days = std::chrono::floor<std::chrono::days>(wait);
   const auto hours = std::chrono::floor<std::chrono::hours>(wait - days);
@@ -885,8 +921,44 @@ std::string TimeUntilResetText(
   return std::format("{}h {}m", hours.count(), minutes.count());
 }
 
+std::string TimeUntilResetText(
+    const TimedRecordPeriod period,
+    const std::chrono::system_clock::time_point now) {
+  if (!character::TimedRecordPeriodResets(period)) {
+    return "never";
+  }
+  return TimeUntilText(character::NextTimedRecordReset(period, now), now);
+}
+
+namespace {
+
+std::string BossEntryWindowLengthText(const std::chrono::minutes window) {
+  const auto count = static_cast<int32_t>(window.count());
+  const auto plural = [](const int32_t amount, const std::string_view unit) {
+    return std::format("{} {}{}", amount, unit, amount == 1 ? "" : "s");
+  };
+  if (count % kMinutesPerBossEntryWindowDay == 0) {
+    return plural(count / kMinutesPerBossEntryWindowDay, "day");
+  }
+  if (count % kMinutesPerBossEntryWindowHour == 0) {
+    return plural(count / kMinutesPerBossEntryWindowHour, "hour");
+  }
+  return plural(count, "minute");
+}
+
+std::optional<std::chrono::system_clock::time_point> OpenBossEntryWindowEnd(
+    const BossEntryGroup& group, const character::CharacterRecords* records,
+    const std::chrono::system_clock::time_point now) {
+  if (records == nullptr) {
+    return std::nullopt;
+  }
+  return character::FindTimedRecordWindowEnd(*records, group.record_key, now);
+}
+
+}
+
 std::string BossEntryResetText(
-    const BossEntryGroup& group,
+    const BossEntryGroup& group, const character::CharacterRecords* records,
     const std::chrono::system_clock::time_point now) {
   switch (group.period) {
     case TimedRecordPeriod::kWeek:
@@ -894,11 +966,31 @@ std::string BossEntryResetText(
                          TimeUntilResetText(group.period, now));
     case TimedRecordPeriod::kLifetime:
       return "in total (never resets)";
+    case TimedRecordPeriod::kWindow:
+      if (const auto end = OpenBossEntryWindowEnd(group, records, now)) {
+        return std::format("in this window (resets in {})",
+                           TimeUntilText(*end, now));
+      }
+      return std::format("within {} of the first entry",
+                         BossEntryWindowLengthText(group.window));
     case TimedRecordPeriod::kDay:
       break;
   }
   return std::format("today (resets in {})",
                      TimeUntilResetText(group.period, now));
+}
+
+std::string BossEntryResetInText(
+    const BossEntryGroup& group, const character::CharacterRecords& records,
+    const std::chrono::system_clock::time_point now) {
+  if (group.period != TimedRecordPeriod::kWindow) {
+    return std::format("resets in {}", TimeUntilResetText(group.period, now));
+  }
+  if (const auto end = OpenBossEntryWindowEnd(group, &records, now)) {
+    return std::format("window resets in {}", TimeUntilText(*end, now));
+  }
+  return std::format("no window open ({} from the first entry)",
+                     BossEntryWindowLengthText(group.window));
 }
 
 }  // namespace lonems::game::boss

@@ -45,6 +45,7 @@ struct BossEntryGroup {
   std::string name;
   int32_t limit = 0;
   character::TimedRecordPeriod period = character::TimedRecordPeriod::kDay;
+  std::chrono::minutes window{};
   int32_t boss_index = 0;
   std::vector<int32_t> difficulties;
   bool count_clears = false;
@@ -119,8 +120,7 @@ class BossEntryInfo {
     const character::CharacterData& character, const BossEntryGroup& group);
 void CountBossEntry(user::User& user, const BossEntryGroup& group,
                     std::chrono::system_clock::time_point now);
-bool ResetBossEntry(user::User& user, const BossEntryGroup& group,
-                    std::chrono::system_clock::time_point now);
+bool ResetBossEntry(user::User& user, const BossEntryGroup& group);
 void CreditBossClear(const field::FieldInstance& instance,
                      const BossEntryGroup& group);
 
@@ -161,6 +161,7 @@ void ForEachPartyMemberInField(const user::User& user, const Visit& visit) {
     bool with_party);
 [[nodiscard]] std::string BossEntryBlockedText(
     const BossEntryGroup& group, std::string_view name,
+    const character::CharacterRecords* records,
     std::chrono::system_clock::time_point now);
 [[nodiscard]] std::string BossEntryClearsText(const BossEntryGroup& group,
                                               std::string_view name,
@@ -170,11 +171,18 @@ void ForEachPartyMemberInField(const user::User& user, const Visit& visit) {
     const BossEntryGroup& group, const BossEntryBlock& block,
     BossEntryTextMarkup markup, std::chrono::system_clock::time_point now);
 
+[[nodiscard]] std::string TimeUntilText(
+    std::chrono::system_clock::time_point at,
+    std::chrono::system_clock::time_point now);
 [[nodiscard]] std::string TimeUntilResetText(
     character::TimedRecordPeriod period,
     std::chrono::system_clock::time_point now);
 [[nodiscard]] std::string BossEntryResetText(
-    const BossEntryGroup& group, std::chrono::system_clock::time_point now);
+    const BossEntryGroup& group, const character::CharacterRecords* records,
+    std::chrono::system_clock::time_point now);
+[[nodiscard]] std::string BossEntryResetInText(
+    const BossEntryGroup& group, const character::CharacterRecords& records,
+    std::chrono::system_clock::time_point now);
 
 }  // namespace lonems::game::boss
 

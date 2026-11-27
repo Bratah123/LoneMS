@@ -223,8 +223,19 @@ Field* FieldManager::GetOrCreate(const int32_t field_id,
   if (shop_directory_ != nullptr && mini_room::IsShopScannerField(field_id)) {
     (*inserted)->mini_room_pool().SetShopDirectory(shop_directory_);
   }
+  ShowBusyOutsideReactors(**inserted);
   MarkFieldActive(**inserted);
   return inserted->get();
+}
+
+void FieldManager::ShowBusyOutsideReactors(Field& field) const {
+  for (const std::unique_ptr<FieldInstance>& instance : instances_) {
+    const InstanceOutsideReactors* outside = instance->outside_reactors();
+    if (instance->open() && instance->outside_busy() && outside != nullptr &&
+        outside->field_id == field.field_id()) {
+      instance->ShowOutsideReactors(field, true);
+    }
+  }
 }
 
 Field* FieldManager::Resolve(const int32_t field_id,
@@ -562,6 +573,16 @@ FieldInstance* FieldManager::FindInstance(const InstanceId id) const {
   return nullptr;
 }
 
+FieldInstance* FieldManager::FindSharedRoom(const std::string_view name) const {
+  for (const std::unique_ptr<FieldInstance>& instance : instances_) {
+    if (instance->open() && instance->shared_room() != nullptr &&
+        instance->name() == name) {
+      return instance.get();
+    }
+  }
+  return nullptr;
+}
+
 FieldInstance* FieldManager::InstanceOf(const uint32_t character_id) const {
   for (const std::unique_ptr<FieldInstance>& instance : instances_) {
     if (instance->open() && instance->IsMember(character_id)) {
@@ -600,15 +621,19 @@ bool FieldManager::EnterInstance(user::User& user, FieldInstance& instance,
   TransferTarget transfer;
   transfer.field_id = target;
   transfer.instance = instance.id();
+  const InstanceSharedRoom* shared_room = instance.shared_room();
+  if (shared_room != nullptr && shared_room->entry_portal &&
+      target == instance.entry_field_id()) {
+    transfer.portal = *shared_room->entry_portal;
+  }
   const bool entered = TransferUser(user, transfer, now) &&
                        user.field() != nullptr &&
                        user.field()->instance() == &instance;
-  if (boss_entry != nullptr) {
-    if (entered) {
-      boss::CountBossEntry(user, *boss_entry, wall_now);
-    } else {
-      instance.RemoveMember(user.character_id());
-    }
+  if (boss_entry != nullptr && entered) {
+    boss::CountBossEntry(user, *boss_entry, wall_now);
+  } else if (!entered && new_member &&
+             (boss_entry != nullptr || shared_room != nullptr)) {
+    instance.RemoveMember(user.character_id());
   }
   if (run != nullptr && new_member && entered && !prepared_entry) {
     run->CommitAdmission(instance, user, wall_now);

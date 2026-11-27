@@ -46,6 +46,8 @@ inline constexpr int32_t kForcedBossMobId = 8610009;
 [[nodiscard]] bool IsBanbanBossMob(int32_t template_id);
 // Its controller sends CP 659 to end it once an afterDead attack plays
 [[nodiscard]] bool HasAfterDeadAttack(const wz::MobTemplate& mob_template);
+[[nodiscard]] bool ShouldSelfDestructAt(const wz::MobTemplate& mob_template,
+                                        int64_t hp);
 // DamageModificationList::FindRuleForJob 0x580B70: first rule for the job
 [[nodiscard]] const wz::MobDamageModification* FindDamageModification(
     const wz::MobTemplate& mob_template, int32_t job);

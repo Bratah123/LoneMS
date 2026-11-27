@@ -493,7 +493,8 @@ class HorntailEncounter final : public Encounter {
     cave_state_ = HorntailCaveState::kSummoned;
     context.ShowTimeLeft(cave_, kHorntailCaveClosureNotice,
                          net::packets::field::ClosingNoticeKind::kUntilClose);
-    context.FieldEffect(cave_, EncounterBgm{.path = constants::kHorntailBgm});
+    context.FieldEffect(
+        cave_, EncounterBgm{.path = constants::kHorntailBgm, .keep = true});
     util::LogInfo("[Instance {}] horntail: summoner {} in field {}",
                   context.instance_id(), main_summoner_, cave_);
   }

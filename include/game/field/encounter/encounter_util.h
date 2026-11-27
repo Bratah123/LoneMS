@@ -73,6 +73,8 @@ template <class Predicate>
 [[nodiscard]] const wz::FieldReactor* FindFieldReactor(int32_t field_id,
                                                        std::string_view name);
 
+[[nodiscard]] std::optional<int32_t> LastReviveBody(int32_t first);
+
 template <class Variant>
 [[nodiscard]] const Variant* FindVariantByField(
     const std::span<const std::type_identity_t<Variant>> variants,

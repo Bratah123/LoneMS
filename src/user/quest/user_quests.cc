@@ -147,13 +147,63 @@ bool UserQuests::SetTimedRecord(
                    user_.character_id(), key, period_kind);
     return false;
   }
+  if (kind != game::character::TimedRecordPeriod::kWindow) {
+    return StoreTimedRecord(key, period_kind,
+                            game::character::TimedRecordPeriodIndex(kind, now),
+                            value, now);
+  }
+  const game::character::TimedRecord* open_window =
+      game::character::FindLiveTimedRecord(user_.character_data().records(),
+                                           key, kind, now);
+  if (open_window == nullptr) {
+    util::LogError("[TimedRecord] {} refused key '{}': no window is open",
+                   user_.character_id(), key);
+    return false;
+  }
+  return StoreTimedRecord(key, period_kind, open_window->period, value, now);
+}
+
+std::optional<int64_t> UserQuests::AddWindowTimedRecord(
+    const std::string_view key, const std::chrono::minutes window,
+    const int64_t delta, const std::chrono::system_clock::time_point now) {
+  if (!game::character::IsValidTimedRecordKey(key) ||
+      window <= std::chrono::minutes::zero()) {
+    util::LogError("[TimedRecord] {} refused key '{}' with a {} minute window",
+                   user_.character_id(), key, window.count());
+    return std::nullopt;
+  }
+  constexpr auto kWindowKind = game::character::TimedRecordPeriod::kWindow;
+  const game::character::TimedRecord* open_window =
+      game::character::FindLiveTimedRecord(user_.character_data().records(),
+                                           key, kWindowKind, now);
+  const int64_t current = open_window != nullptr ? open_window->value : 0;
+  if ((delta > 0 && current > std::numeric_limits<int64_t>::max() - delta) ||
+      (delta < 0 && current < std::numeric_limits<int64_t>::min() - delta)) {
+    util::LogError("[TimedRecord] {} refused key '{}': {} + {} overflows",
+                   user_.character_id(), key, current, delta);
+    return std::nullopt;
+  }
+  const int32_t period =
+      open_window != nullptr
+          ? open_window->period
+          : game::character::OpenTimedRecordWindow(now, window);
+  const int64_t value = current + delta;
+  if (!StoreTimedRecord(key, std::to_underlying(kWindowKind), period, value,
+                        now)) {
+    return std::nullopt;
+  }
+  return value;
+}
+
+bool UserQuests::StoreTimedRecord(
+    const std::string_view key, const uint8_t period_kind, const int32_t period,
+    const int64_t value, const std::chrono::system_clock::time_point now) {
   std::vector<game::character::TimedRecord>& records =
       user_.mutable_character_data().mutable_records().timed_records;
   const size_t dropped =
       std::erase_if(records, [now](const game::character::TimedRecord& row) {
         return !game::character::IsLiveTimedRecord(row, now);
       });
-  const int32_t period = game::character::TimedRecordPeriodIndex(kind, now);
   const auto found = std::ranges::find_if(
       records, [key](const game::character::TimedRecord& row) {
         return row.record_key.view() == key;
@@ -198,6 +248,16 @@ std::optional<int64_t> UserQuests::AddTimedRecord(
     return std::nullopt;
   }
   return value;
+}
+
+void UserQuests::RemoveTimedRecord(const std::string_view key) {
+  if (std::erase_if(
+          user_.mutable_character_data().mutable_records().timed_records,
+          [key](const game::character::TimedRecord& row) {
+            return row.record_key.view() == key;
+          }) > 0) {
+    user_.MarkDirty();
+  }
 }
 
 void UserQuests::ClearTimedRecords(const std::string_view prefix) {

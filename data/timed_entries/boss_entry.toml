@@ -162,3 +162,10 @@ name = "Black Bean"
 level_min = 70
 limit = 5
 period = "day"
+
+[boss.papulatus]
+name = "Papulatus"
+level_min = 115
+limit = 2
+period = "window"
+window_minutes = 1440

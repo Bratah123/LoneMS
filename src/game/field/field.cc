@@ -22,6 +22,7 @@
 
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
+#include "game/character/level.h"
 #include "game/combat/calc_damage/calc_damage_mob.h"
 #include "game/combat/calc_damage/set_damaged.h"
 #include "game/combat/combat.h"
@@ -319,6 +320,10 @@ constexpr int32_t kFireBombReachX = (2 * constants::kUserBodyHalfWidth) +
 constexpr int32_t kFireBombReachY = constants::kUserBodyHeight +
                                     constants::kFireBombBodyInflate +
                                     constants::kPartySkillRangeSlackY;
+constexpr std::chrono::milliseconds kMaxMobSkillCommandGap{60000};
+constexpr int16_t kAirborneSummonFoothold = 0;
+constexpr std::string_view kSelfDestructionBlastBehavior = "selfDestruction";
+constexpr int32_t kMpLeftByDeadlyHit = 1;
 
 [[nodiscard]] std::chrono::milliseconds ReportedMobAttackWindow(
     const wz::MobAttackInfo& attack) {
@@ -380,6 +385,81 @@ constexpr int32_t kFireBombReachY = constants::kUserBodyHeight +
   }
   return static_cast<int32_t>(std::clamp<int64_t>(
       reflected, int64_t{extent.left}, int64_t{extent.right}));
+}
+
+[[nodiscard]] constexpr bool IsSelfDestructionBlastHit(
+    const mob::MobDamageSource source) {
+  return mob::IsPlayerMobDamageSource(source) &&
+         source != mob::MobDamageSource::kBurn;
+}
+
+void QueueSelfDestructionBlast(mob::MobActionQueue& queue,
+                               const ObjectId mob_id) {
+  const mob::MobAction blast{
+      .source = mob_id,
+      .behavior = kSelfDestructionBlastBehavior,
+      .body = mob::RemoveMobsAction{.target = mob_id,
+                                    .leave = mob::MobLeaveType::kSelfDestruct}};
+  if (!queue.Push(blast)) {
+    queue.NoteRefused(blast.behavior);
+  }
+}
+
+void DrainMpAfterDeadlyHit(user::User& user, const int32_t hp_before_hit) {
+  const character::CharacterStat& stat = user.character_data().character_stat();
+  if (user.dead() || stat.hp >= hp_before_hit ||
+      character::IsNoManaJob(stat.job) || stat.mp <= kMpLeftByDeadlyHit) {
+    return;
+  }
+  user.stat().IncMp(kMpLeftByDeadlyHit - stat.mp);
+}
+
+[[nodiscard]] std::optional<mob::MobSpawn> PlaceSummonOnFloorUnder(
+    const FootholdIndex& footholds, const int32_t x, const int32_t y) {
+  if (!std::in_range<int16_t>(x) || !std::in_range<int16_t>(y)) {
+    return std::nullopt;
+  }
+  const std::optional<FootholdPoint> floor =
+      footholds.GetFootholdUnderneath(x, y);
+  if (!floor) {
+    return std::nullopt;
+  }
+  return mob::MobSpawn{.x = static_cast<int16_t>(x),
+                       .y = static_cast<int16_t>(floor->y),
+                       .foothold = static_cast<int16_t>(floor->foothold),
+                       .flip = false};
+}
+
+[[nodiscard]] std::optional<mob::MobSpawn> PlaceMobSkillSummon(
+    const FootholdIndex& footholds, const wz::MobTemplate& summon_template,
+    const mob::MobSkillPlanSummon& summon) {
+  const std::optional<FootholdExtent>& extent = footholds.extent();
+  const bool rect_picked_height = summon.y != summon.fallback_y;
+  if (summon_template.move_ability() == wz::MobMoveAbility::kFly &&
+      rect_picked_height) {
+    const int32_t x =
+        extent ? ReflectSummonXIntoFloor(summon.x, *extent) : summon.x;
+    if (!std::in_range<int16_t>(x) || !std::in_range<int16_t>(summon.y)) {
+      return std::nullopt;
+    }
+    return mob::MobSpawn{.x = static_cast<int16_t>(x),
+                         .y = static_cast<int16_t>(summon.y),
+                         .foothold = kAirborneSummonFoothold,
+                         .flip = false};
+  }
+  if (std::optional<mob::MobSpawn> placed =
+          PlaceSummonOnFloorUnder(footholds, summon.x, summon.y)) {
+    return placed;
+  }
+  const int32_t reflected_x =
+      extent ? ReflectSummonXIntoFloor(summon.x, *extent) : summon.x;
+  for (const int32_t candidate : {summon.x, summon.fallback_x, reflected_x}) {
+    if (std::optional<mob::MobSpawn> placed =
+            PlaceSummonOnFloorUnder(footholds, candidate, summon.fallback_y)) {
+      return placed;
+    }
+  }
+  return std::nullopt;
 }
 
 [[nodiscard]] bool MobAreaReportInReach(const mob::Mob& mob,
@@ -1254,6 +1334,10 @@ void Field::AddUser(user::User& user, TransferTarget target,
     user.socket().SendPacket(net::packets::field::BlowWeather(
         weather_.item_id, weather_.text_view()));
   }
+  if (!kept_bgm_.empty()) {
+    user.socket().SendPacket(
+        net::packets::field::FieldEffectChangeBgm(kept_bgm_, 0));
+  }
   if (!object_states_.empty()) {
     std::array<net::packets::field::ChangingObjectState, kMaxFieldObjectStates>
         states{};
@@ -1986,7 +2070,8 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
                          .amount = direct,
                          .source = mob::MobDamageSource::kAttack,
                          .show_hp_to = &user,
-                         .hit_delay = std::chrono::milliseconds{target.delay}},
+                         .hit_delay = std::chrono::milliseconds{target.delay},
+                         .area_dot_tick = request.area_dot},
         now);
     if (!damage.applied) {
       continue;
@@ -2424,6 +2509,10 @@ MobDamageOutcome Field::DamageMob(const ObjectId mob_id,
   if (mob == nullptr || mob->dead()) {
     return outcome;
   }
+  if (IsSelfDestructionBlastHit(request.source) && !request.area_dot_tick &&
+      mob::ShouldSelfDestructAt(mob->mob_template(), mob->hp())) {
+    QueueSelfDestructionBlast(pools_->mob_actions, mob_id);
+  }
   const mob::MobDamagedEvent damaged{.attacker = request.attacker,
                                      .dealt = damage.dealt,
                                      .source = request.source,
@@ -2851,43 +2940,25 @@ size_t Field::SpawnSummons(const ObjectId caster, const mob::MobSkillPlan& plan,
           ? static_cast<mob::MobAppearType>(plan.summon_effect)
           : mob::MobAppearType::kRegen;
   size_t spawned = 0;
-  const std::optional<FootholdExtent>& floor_extent = foothold_index_.extent();
   for (const mob::MobSkillPlanSummon& summon : plan.summon_list()) {
     const wz::MobTemplate* summon_template =
         wz::MobInfo::Get().GetMobTemplate(summon.template_id);
     if (summon_template == nullptr ||
-        pools_->mob_pool.size() >= kMaxSpawnedMobsPerField ||
-        !std::in_range<int16_t>(summon.y)) {
+        pools_->mob_pool.size() >= kMaxSpawnedMobsPerField) {
       continue;
     }
-    int32_t x = summon.x;
-    std::optional<FootholdPoint> floor;
-    const int32_t reflected_x =
-        floor_extent ? ReflectSummonXIntoFloor(summon.x, *floor_extent)
-                     : summon.x;
-    for (const int32_t candidate : {summon.x, summon.fallback_x, reflected_x}) {
-      if (std::in_range<int16_t>(candidate)) {
-        floor = foothold_index_.GetFootholdUnderneath(candidate, summon.y);
-      }
-      if (floor) {
-        x = candidate;
-        break;
-      }
-    }
-    if (!floor) {
+    const std::optional<mob::MobSpawn> placed =
+        PlaceMobSkillSummon(foothold_index_, *summon_template, summon);
+    if (!placed) {
       util::LogDebug(
-          "[Field {}] summon {} of mob {} has no floor at x {}, {} or {}",
-          field_id(), summon.template_id, caster, summon.x, summon.fallback_x,
-          reflected_x);
+          "[Field {}] summon {} of mob {} has no place at ({}, {}), nor at y "
+          "{} from x {}",
+          field_id(), summon.template_id, caster, summon.x, summon.y,
+          summon.fallback_y, summon.fallback_x);
       continue;
     }
     const ObjectId id = pools_->mob_pool.SpawnSummoned(
-        *summon_template,
-        mob::MobSpawn{.x = static_cast<int16_t>(x),
-                      .y = static_cast<int16_t>(floor->y),
-                      .foothold = static_cast<int16_t>(floor->foothold),
-                      .flip = false},
-        appear, caster, plan.link_hp, user_pool_);
+        *summon_template, *placed, appear, caster, plan.link_hp, user_pool_);
     if (id == 0) {
       continue;
     }
@@ -3550,6 +3621,9 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
     user.combat().OnHit(*obstacle_damage, 0, false, 0, hitting_mob);
   } else if (replay.loss) {
     user.combat().OnMobHit(*replay.loss, hitting_mob);
+    if (replay.deadly) {
+      DrainMpAfterDeadlyHit(user, hp_before_hit);
+    }
   } else {
     user.combat().OnHit(hit.damage, 0, false, 0, hitting_mob);
   }
@@ -6936,7 +7010,8 @@ void Field::OnMobMove(const user::User& controller,
   }
   if (next_attack_possible) {
     static_cast<void>(mob->mutable_skill_state().ExpirePending(now));
-    if (!mob->skill_state().pending().has_value()) {
+    if (!mob->skill_state().pending().has_value() &&
+        now >= mob->skill_state().next_command_at()) {
       mob::MobBehaviorContext context = MakeMobContext(*mob, now);
       const std::optional<mob::MobSkillCommand> command = mob::PickNextSkill(
           *mob, context,
@@ -7950,7 +8025,8 @@ void Field::ApplyMobAction(const mob::MobAction& action,
         mob::MobSkillPlanSummon{.template_id = spawn->template_id,
                                 .x = spawn->x,
                                 .y = spawn->y,
-                                .fallback_x = spawn->x};
+                                .fallback_x = spawn->x,
+                                .fallback_y = spawn->y};
     plan.summon_effect =
         static_cast<int8_t>(std::to_underlying(spawn->appear)) >= 0
             ? static_cast<int8_t>(std::to_underlying(spawn->appear))
@@ -8050,6 +8126,44 @@ void Field::ApplyMobAction(const mob::MobAction& action,
                          window->skill_id, window->level),
              action.source);
     }
+    return;
+  }
+  if (const auto* summon_limit =
+          std::get_if<mob::SetSkillSummonLimitAction>(&action.body)) {
+    mob::Mob* mob = pools_->mob_pool.Find(action.source);
+    if (mob == nullptr || mob->dead() || summon_limit->limit <= 0) {
+      refuse(std::format("SetSkillSummonLimit {}/{}", summon_limit->skill_id,
+                         summon_limit->level),
+             action.source);
+      return;
+    }
+    const std::span<const wz::MobSkillInfo> skills =
+        mob->mob_template().skills();
+    size_t limited = 0;
+    for (size_t slot = 0;
+         slot < std::min(skills.size(), constants::kMaxMobSkillSlots); ++slot) {
+      if (skills[slot].skill == summon_limit->skill_id &&
+          skills[slot].level == summon_limit->level) {
+        mob->mutable_skill_state().SetSummonLimit(slot, summon_limit->limit);
+        ++limited;
+      }
+    }
+    if (limited == 0) {
+      refuse(std::format("SetSkillSummonLimit {}/{} (no such slot)",
+                         summon_limit->skill_id, summon_limit->level),
+             action.source);
+    }
+    return;
+  }
+  if (const auto* gap = std::get_if<mob::SetSkillGapAction>(&action.body)) {
+    mob::Mob* mob = pools_->mob_pool.Find(action.source);
+    if (mob == nullptr || mob->dead() || gap->gap.count() < 0 ||
+        gap->gap > kMaxMobSkillCommandGap) {
+      refuse(std::format("SetSkillGap {} ms", gap->gap.count()),
+             action.source);
+      return;
+    }
+    mob->mutable_skill_state().SetSkillGap(gap->gap);
     return;
   }
   if (const auto* obstacle =
