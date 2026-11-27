@@ -5,7 +5,8 @@
 [[mob]]
 id = 9420620  # Black Bean, level 80 (Water Park 555001400, through Agent Buttons 9270115)
 entries = [
-  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame  { item = 1132285, min = 1, max = 1, prob = 100000 },  # Lovely Flame Belt
+  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame
+  { item = 1132285, min = 1, max = 1, prob = 100000 },  # Lovely Flame Belt
   { item = 1152184, min = 1, max = 1, prob = 100000 },  # Lovely Flame Shoulder
   { item = 1182157, min = 1, max = 1, prob = 100000 },  # Lovely Flame Badge
   { item = 1113133, min = 1, max = 1, prob = 50000 },  # Black Bean Ring

@@ -4,7 +4,8 @@
 [[reactor]]
 id = 1052008  # box1, Queen's Castle 105200310
 entries = [
-  { item = 2048716, min = 1, max = 1, prob = 100000 },  # Powerful Rebirth Flame  { item = 1003717, min = 1, max = 1, prob = 30000 },  # Queen's Tiara
+  { item = 2048716, min = 1, max = 1, prob = 100000 },  # Powerful Rebirth Flame
+  { item = 1003717, min = 1, max = 1, prob = 30000 },  # Queen's Tiara
   { item = 3010514, min = 1, max = 1, prob = 10000 },  # Crimson Queen's Throne
   { item = 4310064, min = 1, max = 2, prob = 1000000 },  # Yggdrasil Rune
   { item = 2430692, min = 1, max = 1, prob = 50000 },  # Nebulite Box
@@ -17,7 +18,8 @@ entries = [
 [[reactor]]
 id = 1052009  # box1, Castle Crimson <Chaos> 105200710
 entries = [
-  { item = 2048716, min = 1, max = 1, prob = 100000 },  # Powerful Rebirth Flame  { item = 1003721, min = 1, max = 1, prob = 50000 },  # Chaos Queen's Tiara
+  { item = 2048716, min = 1, max = 1, prob = 100000 },  # Powerful Rebirth Flame
+  { item = 1003721, min = 1, max = 1, prob = 50000 },  # Chaos Queen's Tiara
   { item = 1003797, min = 1, max = 1, prob = 50000 },  # Royal Warrior Helm
   { item = 1003798, min = 1, max = 1, prob = 50000 },  # Royal Dunwitch Hat
   { item = 1003799, min = 1, max = 1, prob = 50000 },  # Royal Ranger Beret
@@ -32,7 +34,8 @@ entries = [
 [[reactor]]
 id = 1052006  # box1, Afternoon Tea Table 105200210
 entries = [
-  { item = 2048716, min = 1, max = 1, prob = 100000 },  # Powerful Rebirth Flame  { item = 1003715, min = 1, max = 1, prob = 30000 },  # Pierre Hat
+  { item = 2048716, min = 1, max = 1, prob = 100000 },  # Powerful Rebirth Flame
+  { item = 1003715, min = 1, max = 1, prob = 30000 },  # Pierre Hat
   { item = 3010513, min = 1, max = 1, prob = 10000 },  # Happy Pierre Chair
   { item = 4310064, min = 1, max = 2, prob = 1000000 },  # Yggdrasil Rune
   { item = 2430692, min = 1, max = 1, prob = 50000 },  # Nebulite Box
@@ -44,7 +47,8 @@ entries = [
 [[reactor]]
 id = 1052007  # box1, Afternoon Tea Table <Chaos> 105200610
 entries = [
-  { item = 2048716, min = 1, max = 1, prob = 100000 },  # Powerful Rebirth Flame  { item = 1003719, min = 1, max = 1, prob = 50000 },  # Chaos Pierre Hat
+  { item = 2048716, min = 1, max = 1, prob = 100000 },  # Powerful Rebirth Flame
+  { item = 1003719, min = 1, max = 1, prob = 50000 },  # Chaos Pierre Hat
   { item = 1062165, min = 1, max = 1, prob = 50000 },  # Trixter Warrior Pants
   { item = 1062166, min = 1, max = 1, prob = 50000 },  # Trixter Dunwitch Pants
   { item = 1062167, min = 1, max = 1, prob = 50000 },  # Trixter Ranger Pants

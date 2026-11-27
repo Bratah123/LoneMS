@@ -2005,7 +2005,8 @@ entries = [
 id = 8500002  # [*]Papulatus, level 125
 meso = { min = 10000, max = 20000, prob = 500000, piles = 12 }
 entries = [
-  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame  { item = 4001084, min = 1, max = 1, prob = 1000000 },  # Papulatus Certificate
+  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame
+  { item = 4001084, min = 1, max = 1, prob = 1000000 },  # Papulatus Certificate
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2048202, min = 1, max = 1, prob = 3000 },  # Advanced Bonus Potential Stamp
   { item = 2020013, min = 1, max = 1, prob = 1000000 },  # Reindeer Milk

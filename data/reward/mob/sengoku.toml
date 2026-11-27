@@ -78,7 +78,8 @@ entries = [
 [[mob]]
 id = 9421581  # Mori Ranmaru, level 129
 entries = [
-  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame  { item = 2870528, min = 1, max = 1, prob = 5000 },  # Ranmaru Familiar
+  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame
+  { item = 2870528, min = 1, max = 1, prob = 5000 },  # Ranmaru Familiar
   { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
   { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
   { item = 2590006, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
@@ -215,7 +216,8 @@ entries = [
 [[mob]]
 id = 9421589  # Mori Ranmaru (Madman, last body), level 195
 entries = [
-  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame  { item = 4021029, min = 1, max = 1, prob = 500000 },  # Condensed Spirit
+  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame
+  { item = 4021029, min = 1, max = 1, prob = 500000 },  # Condensed Spirit
   { item = 4021023, min = 1, max = 1, prob = 100000 },  # Legendary Weapon Shard (Mouri Clan)
   { item = 4021024, min = 1, max = 1, prob = 100000 },  # Legendary Armor Shard (Mouri Clan)
   { item = 4021025, min = 1, max = 1, prob = 100000 },  # Legendary Weapon Shard (Takeda Clan)

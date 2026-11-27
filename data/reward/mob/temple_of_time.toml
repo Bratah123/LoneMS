@@ -1335,7 +1335,8 @@ entries = [
 id = 8820001  # Pink Bean, level 180
 meso = { min = 1100000, max = 1200000, prob = 1000000 }
 entries = [
-  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame  { item = 1102172, min = 1, max = 1, prob = 4000 },  # Timeless Moonlight
+  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame
+  { item = 1102172, min = 1, max = 1, prob = 4000 },  # Timeless Moonlight
   { item = 2870379, min = 1, max = 1, prob = 5000 },  # Pink Bean Familiar
   { item = 2388043, min = 1, max = 1, prob = 10000 },  # Pink Bean
   { item = 2431661, min = 1, max = 3, prob = 1000000 },  # Pink Bean's Soul Shard
@@ -1381,7 +1382,8 @@ entries = [
 id = 8820212  # Chaos Pink Bean, level 190 (the last of the 8820101 revive chain)
 meso = { min = 1500000, max = 1600000, prob = 1000000 }
 entries = [
-  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame  { item = 2431661, min = 1, max = 3, prob = 1000000 },  # Pink Bean's Soul Shard
+  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame
+  { item = 2431661, min = 1, max = 3, prob = 1000000 },  # Pink Bean's Soul Shard
   { item = 1003621, min = 1, max = 1, prob = 30000 },  # Chaos Pink Bean Hat
   { item = 1052526, min = 1, max = 1, prob = 30000 },  # Chaos Pink Bean Suit
   { item = 1003622, min = 1, max = 1, prob = 15000 },  # Black Bean Hat
@@ -1408,7 +1410,8 @@ entries = [
 [[mob]]
 id = 8840000  # Von Leon, level 129
 entries = [
-  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame  { item = 2388146, min = 1, max = 1, prob = 10000 },  # Von Leon Card
+  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame
+  { item = 2388146, min = 1, max = 1, prob = 10000 },  # Von Leon Card
   { item = 2431662, min = 1, max = 3, prob = 1000000 },  # Von Leon Soul Shard
   { item = 2430158, min = 1, max = 2, prob = 1000000 },
   { item = 2433103, min = 1, max = 1, prob = 1000000 },  # Boss Medal of Honor
@@ -1496,7 +1499,8 @@ entries = [
 [[mob]]
 id = 8840007  # Von Leon, level 120 (Easy Von Leon)
 entries = [
-  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame  { item = 2431662, min = 1, max = 1, prob = 1000000 },  # Von Leon Soul Shard
+  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame
+  { item = 2431662, min = 1, max = 1, prob = 1000000 },  # Von Leon Soul Shard
   { item = 2430158, min = 1, max = 1, prob = 1000000 },
   { item = 2433103, min = 1, max = 1, prob = 1000000 },  # Boss Medal of Honor
   { item = 2430692, min = 1, max = 1, prob = 30000 },  # Nebulite Box
@@ -1726,7 +1730,8 @@ entries = [
 [[mob]]
 id = 8850011  # Cygnus, level 190
 entries = [
-  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame  { item = 2870485, min = 1, max = 1, prob = 5000 },  # Cygnus Familiar
+  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame
+  { item = 2870485, min = 1, max = 1, prob = 5000 },  # Cygnus Familiar
   { item = 2388152, min = 1, max = 1, prob = 10000 },  # Cygnus Card
   { item = 2431711, min = 1, max = 3, prob = 1000000 },  # Cygnus's Soul Shard
   { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
@@ -1864,7 +1869,8 @@ entries = [
 [[mob]]
 id = 8860000  # Arkarium, level 170
 entries = [
-  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame  { item = 2388163, min = 1, max = 1, prob = 10000 },  # Card 2388163
+  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame
+  { item = 2388163, min = 1, max = 1, prob = 10000 },  # Card 2388163
   { item = 2431753, min = 1, max = 3, prob = 1000000 },  # Arkarium's Soul Shard
   { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
   { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
@@ -1905,7 +1911,8 @@ entries = [
 [[mob]]
 id = 8860005  # Arkarium, level 130 (Easy Arkarium)
 entries = [
-  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame  { item = 2431753, min = 1, max = 1, prob = 1000000 },  # Arkarium's Soul Shard
+  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame
+  { item = 2431753, min = 1, max = 1, prob = 1000000 },  # Arkarium's Soul Shard
   { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
   { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
   { item = 2590006, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter

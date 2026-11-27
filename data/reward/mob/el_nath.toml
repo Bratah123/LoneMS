@@ -860,7 +860,8 @@ entries = [
 id = 8800002  # Zakum, level 110
 meso = { min = 612000, max = 613000, prob = 1000000 }  # dump
 entries = [
-  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame  { item = 4001083, min = 1, max = 1, prob = 10000 },  # Zakum Certificate, dump
+  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame
+  { item = 4001083, min = 1, max = 1, prob = 10000 },  # Zakum Certificate, dump
   { item = 2431710, min = 1, max = 3, prob = 1000000 },  # Zakum's Soul Shard
   { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
   { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
@@ -941,14 +942,16 @@ entries = [
 [[mob]]
 id = 8800022  # Crumbling Zakum, level 55 (Easy Zakum)
 entries = [
-  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame  { item = 2431710, min = 1, max = 1, prob = 1000000 },  # Zakum's Soul Shard
+  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame
+  { item = 2431710, min = 1, max = 1, prob = 1000000 },  # Zakum's Soul Shard
   { item = 1002357, min = 1, max = 1, prob = 10000 },  # Zakum Helmet
 ]
 
 [[mob]]
 id = 8800102  # Chaos Zakum, level 140
 entries = [
-  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame  { item = 2431710, min = 1, max = 3, prob = 1000000 },  # Zakum's Soul Shard
+  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame
+  { item = 2431710, min = 1, max = 3, prob = 1000000 },  # Zakum's Soul Shard
   { item = 1003112, min = 1, max = 1, prob = 30000 },  # Chaos Zakum Helmet
   { item = 1022231, min = 1, max = 1, prob = 50000 },  # Aquatic Letter Eye Accessory
   { item = 1012478, min = 1, max = 1, prob = 50000 },  # Condensed Power Crystal
