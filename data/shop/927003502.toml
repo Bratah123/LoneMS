@@ -7,4 +7,18 @@ items = [
   { item = 2431789, price = 5000000 },
   # Mastery Book 30
   { item = 2431790, price = 15000000 },
+  # [Mastery Book] Slash Storm 20
+  { item = 2290153, price = 1000000 },
+  # [Mastery Book] Flying Assaulter 20
+  { item = 2290156, price = 1000000 },
+  # [Mastery Book] Mirror Image 20
+  { item = 2290155, price = 1000000 },
+  # [Mastery Book] Shadow Meld 20
+  { item = 2290580, price = 1000000 },
+  # [Mastery Book] Blade Fury 30
+  { item = 2290159, price = 3000000 },
+  # [Mastery Book] Mirrored Target 30
+  { item = 2290160, price = 3000000 },
+  # [Mastery Book] Dual Wield Expert 30
+  { item = 2290574, price = 3000000 },
 ]
