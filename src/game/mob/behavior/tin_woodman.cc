@@ -4,6 +4,7 @@
 #include "game/mob/behavior/the_seed_guardians.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
+#include "game/mob/mob_casting_bar.h"
 #include "game/mob/mob_stat_flag.h"
 #include "util/log.h"
 #include "wz/mob_info.h"
@@ -36,13 +37,12 @@ class TinWoodmanBehavior final : public MobBehavior {
     }
     switch (oiling_->Advance(context.now(), self.hp_percent())) {
       case CastingBarStep::kStarted:
-        StartOiling(self, context);
+        StartOiling(self, context, oiling_->bar().slot);
         break;
       case CastingBarStep::kSucceeded:
-        if (const auto slot = oiling_->bar().succeed_slot; slot.has_value()) {
-          util::LogInfo("[TheSeed] Tin Woodman {} is oiled", self.object_id());
-          static_cast<void>(context.CommandSkill(*slot));
-        }
+        util::LogInfo("[TheSeed] Tin Woodman {} is oiled", self.object_id());
+        static_cast<void>(
+            context.EndCastingBar(true, SucceedFollowUpOf(oiling_->bar())));
         break;
       case CastingBarStep::kNone:
         break;
@@ -54,7 +54,7 @@ class TinWoodmanBehavior final : public MobBehavior {
                  const MobDamagedEvent& event) override {
     if (oiling_.has_value() &&
         oiling_->TakeDamage(event.dealt, self.max_hp(), context.now())) {
-      Stopped(self, oiling_->due());
+      Stopped(self, context, oiling_->due());
     }
   }
 
@@ -62,14 +62,15 @@ class TinWoodmanBehavior final : public MobBehavior {
                        const MobStatFlags& set,
                        [[maybe_unused]] const MobStatFlags& reset) override {
     if (oiling_.has_value() && oiling_->TakeStatus(set, context.now())) {
-      Stopped(self, oiling_->due());
+      Stopped(self, context, oiling_->due());
     }
   }
 
  private:
-  // He retreats to the far mobTeleport point to be oiled
-  static void StartOiling(const Mob& self, MobBehaviorContext& context) {
+  static void StartOiling(const Mob& self, MobBehaviorContext& context,
+                          const uint8_t casting_slot) {
     util::LogInfo("[TheSeed] Tin Woodman {} starts oiling", self.object_id());
+    static_cast<void>(context.StartCastingBar(casting_slot));
     const std::optional<int32_t> point =
         FarthestMobTeleportPoint(context.field_id(), self.x(), self.y());
     if (point.has_value()) {
@@ -77,9 +78,11 @@ class TinWoodmanBehavior final : public MobBehavior {
     }
   }
 
-  void Stopped(const Mob& self, const MobStatClock::time_point due) {
+  void Stopped(const Mob& self, MobBehaviorContext& context,
+               const MobStatClock::time_point due) {
     util::LogInfo("[TheSeed] Tin Woodman {}: the oiling was stopped",
                   self.object_id());
+    static_cast<void>(context.EndCastingBar(false, MobCastingFollowUp{}));
     WakeAt(due);
   }
 

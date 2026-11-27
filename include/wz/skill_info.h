@@ -364,6 +364,8 @@ struct AdditionPsdOffset {
 #undef LONEMS_ADDITION_PSD_MEMBER
 };
 
+[[nodiscard]] uint16_t ParseCancleTypeMask(WzProperty dir);
+
 class SkillEntry {
  public:
   [[nodiscard]] int32_t skill_id() const { return skill_id_; }
@@ -472,6 +474,8 @@ class SkillEntry {
   [[nodiscard]] bool mes_to_boss() const { return mes_to_boss_; }
   // info/deadlyAttack (SKILLENTRY +0x154, LoadSkill 0xCCC9F8), no reader
   [[nodiscard]] bool deadly_attack() const { return deadly_attack_; }
+  [[nodiscard]] bool is_forbidden() const { return is_forbidden_; }
+  [[nodiscard]] uint16_t cancle_type_mask() const { return cancle_type_mask_; }
   // info/periodicAttackCount (LoadSkill 0xCCEE6E -> SKILLENTRY +0xFC)
   [[nodiscard]] int32_t periodic_attack_count() const {
     return periodic_attack_count_;
@@ -532,6 +536,8 @@ class SkillEntry {
   bool ignore_counter_ = false;
   bool mes_to_boss_ = false;
   bool deadly_attack_ = false;
+  bool is_forbidden_ = false;
+  uint16_t cancle_type_mask_ = 0;
   bool invisible_ = false;
   bool has_effect_ = false;
   bool has_move_effect_ = false;

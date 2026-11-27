@@ -7,6 +7,7 @@
 #include <limits>
 #include <utility>
 
+#include "game/constants/mob/mob_constants.h"
 #include "game/field/move_path.h"
 #include "game/mob/escort.h"
 #include "game/mob/mob.h"
@@ -36,6 +37,11 @@ constexpr uint32_t kNoBurnedRemovals = 0;
 constexpr uint8_t kMobSuspendReleased = 1;
 constexpr uint8_t kMobTeleportRequestFollows = 0;
 constexpr uint8_t kMobTeleportPlaySkillAfter = 1;
+constexpr uint8_t kCastingBarStartSubtype = 0;
+constexpr uint8_t kCastingBarEndSubtype = 1;
+constexpr uint32_t kCastingBarNoFollowUpKind = 0;
+constexpr uint32_t kCastingBarAttackKind = 13;
+constexpr uint32_t kCastingBarSkillKind = 30;
 // CMob::OnDamaged 0xAE9030 computes (100 * cur_hp) / max_hp in int32
 constexpr int32_t kMaxClientDamagedByMobHp = 21'000'000;
 
@@ -448,6 +454,52 @@ OutPacket MobSetAfterAttack(const uint32_t object_id,
   packet.Encode2(static_cast<uint16_t>(attack_index));
   packet.Encode4(trigger_action);
   packet.Encode1(left);
+  return packet;
+}
+
+MobCastingBarStartInfo MobCastingBarStartOf(
+    const std::chrono::milliseconds casting, const bool hide_bar) {
+  return MobCastingBarStartInfo{
+      .style = game::constants::kCastingBarStyle,
+      .casting = casting,
+      .gauge_type = game::constants::kCastingBarGaugeType,
+      .hide_bar = hide_bar};
+}
+
+OutPacket MobCastingBarStart(const uint32_t object_id,
+                             const MobCastingBarStartInfo& start) {
+  OutPacket packet(opcode::Server::kCastingBarSkill);
+  packet.Encode4(object_id);
+  packet.Encode1(kCastingBarStartSubtype);
+  packet.Encode4(start.style);
+  packet.Encode4(static_cast<uint32_t>(
+      std::clamp<int64_t>(start.casting.count(), 0,
+                          std::numeric_limits<int32_t>::max())));
+  packet.Encode1(start.gauge_type);
+  packet.Encode1(start.hide_bar ? 1 : 0);
+  return packet;
+}
+
+OutPacket MobCastingBarEnd(const uint32_t object_id,
+                           const MobCastingBarEndInfo& end) {
+  OutPacket packet(opcode::Server::kCastingBarSkill);
+  packet.Encode4(object_id);
+  packet.Encode1(kCastingBarEndSubtype);
+  packet.Encode1(end.success ? 1 : 0);
+  switch (end.kind) {
+    case game::mob::MobCastingFollowUpKind::kAttack:
+      packet.Encode4(kCastingBarAttackKind);
+      packet.Encode4(static_cast<uint32_t>(end.attack_index));
+      break;
+    case game::mob::MobCastingFollowUpKind::kSkill:
+      packet.Encode4(kCastingBarSkillKind);
+      packet.Encode4(static_cast<uint32_t>(end.skill_id));
+      packet.Encode4(static_cast<uint32_t>(end.skill_level));
+      break;
+    case game::mob::MobCastingFollowUpKind::kNone:
+      packet.Encode4(kCastingBarNoFollowUpKind);
+      break;
+  }
   return packet;
 }
 

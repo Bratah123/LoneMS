@@ -13,6 +13,9 @@ inline constexpr int32_t kMinMobTeleportStep = 300;
 
 inline constexpr int8_t kMobBodyAttackIndex = -1;
 
+inline constexpr int32_t kBanTypeOnHit = 2;
+inline constexpr std::chrono::milliseconds kMobBanOnHitCooldown{2000};
+
 inline constexpr std::array kBanbanBossMobTemplates = {8910000, 8910100,
                                                        9990033};
 
@@ -40,6 +43,11 @@ inline constexpr size_t kMaxFireWalkAreas = 24;
 inline constexpr int32_t kPhysicsWalkSpeedPx = 125;
 inline constexpr int32_t kMobSpeedBasePercent = 100;
 inline constexpr std::chrono::milliseconds kMobMovePathLongestFlush{1000};
+
+inline constexpr uint32_t kCastingBarStyle = 1;
+inline constexpr uint8_t kCastingBarGaugeType = 0;
+inline constexpr std::chrono::milliseconds kCastingBarClientGrace{1050};
+inline constexpr std::chrono::milliseconds kMinCastingBarReplayCasting{1};
 
 inline constexpr size_t kMaxReviveChainDepth = 8;
 

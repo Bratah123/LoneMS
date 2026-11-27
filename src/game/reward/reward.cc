@@ -23,6 +23,7 @@
 #include "game/constants/item/reward_constants.h"
 #include "game/constants/job/phantom_constants.h"
 #include "game/item/item.h"
+#include "game/job/job.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/secondary_stat.h"
@@ -134,6 +135,11 @@ constexpr std::array<std::string_view, 8> kGlobalKeys = {
     "item", "min_level", "max_level", "min", "max", "prob", "quest", "period"};
 constexpr std::array<std::string_view, 1> kGlobalFileKeys = {"global"};
 constexpr std::array<std::string_view, 2> kReactorKeys = {"id", "entries"};
+constexpr std::string_view kBoxTableKey = "box";
+constexpr std::array<std::string_view, 2> kBoxKeys = {"id", "entries"};
+constexpr std::array<std::string_view, 7> kBoxEntryKeys = {
+    "item", "min", "max", "weight", "period", "jobs", "job_categories"};
+constexpr int64_t kMaxBoxEntryJobId = std::numeric_limits<int16_t>::max();
 
 std::optional<RewardEntry> LoadEntry(FileLoader& loader,
                                      const toml::table& row) {
@@ -491,6 +497,189 @@ const toml::array* TableArray(FileLoader& loader, const toml::table& file,
   return array;
 }
 
+std::optional<std::vector<int32_t>> LoadBoxIntList(FileLoader& loader,
+                                                   const toml::table& row,
+                                                   const std::string_view key,
+                                                   const int64_t min,
+                                                   const int64_t max) {
+  const toml::node* node = row.get(key);
+  if (node == nullptr) {
+    return std::vector<int32_t>();
+  }
+  const toml::array* list = node->as_array();
+  if (list == nullptr || list->empty() ||
+      list->size() > constants::kMaxBoxEntryJobs) {
+    loader.Error(*node, key,
+                 std::format("must list 1 to {} numbers",
+                             constants::kMaxBoxEntryJobs));
+    return std::nullopt;
+  }
+  std::vector<int32_t> values;
+  values.reserve(list->size());
+  for (const toml::node& element : *list) {
+    const std::optional<int64_t> value = element.value_exact<int64_t>();
+    if (!value || *value < min || *value > max) {
+      loader.Error(element, key,
+                   std::format("each value must be an integer in {}..{}", min,
+                               max));
+      return std::nullopt;
+    }
+    values.push_back(static_cast<int32_t>(*value));
+  }
+  std::ranges::sort(values);
+  const auto duplicates = std::ranges::unique(values);
+  values.erase(duplicates.begin(), duplicates.end());
+  return values;
+}
+
+std::optional<BoxRewardEntry> LoadBoxEntry(FileLoader& loader,
+                                           const toml::table& row,
+                                           const int32_t box_item_id) {
+  loader.CheckKeys(row, kBoxEntryKeys,
+                   std::format("a box {} entry", box_item_id));
+  const std::optional<int64_t> item_id =
+      loader.RequiredInt(row, "item", 1, kInt32Max);
+  const std::optional<int64_t> min =
+      loader.RequiredInt(row, "min", 1, kInt32Max);
+  const std::optional<int64_t> max =
+      loader.RequiredInt(row, "max", 1, kInt32Max);
+  const std::optional<int64_t> weight =
+      loader.RequiredInt(row, "weight", 1, kInt32Max);
+  const std::optional<int64_t> period = loader.Int(row, "period", 1, kInt32Max);
+  std::optional<std::vector<int32_t>> jobs =
+      LoadBoxIntList(loader, row, "jobs", 0, kMaxBoxEntryJobId);
+  const std::optional<std::vector<int32_t>> categories = LoadBoxIntList(
+      loader, row, "job_categories", 0, constants::kMaxBoxJobCategory);
+  if (!item_id || !min || !max || !weight || !jobs || !categories) {
+    return std::nullopt;
+  }
+  const wz::ItemTemplate* item =
+      wz::ItemInfo::Get().GetItem(static_cast<int32_t>(*item_id));
+  if (item == nullptr) {
+    loader.Error(row, "item",
+                 std::format("box {}: item {} is not in Item.wz", box_item_id,
+                             *item_id));
+    return std::nullopt;
+  }
+  if (*min > *max) {
+    loader.Error(row, "min",
+                 std::format("box {}: item {} min {} is above max {}",
+                             box_item_id, *item_id, *min, *max));
+    return std::nullopt;
+  }
+  if (const int32_t slot_max = item::GetSlotMax(*item); *max > slot_max) {
+    loader.Error(row, "max",
+                 std::format("box {}: max {} is above item {}'s slotMax {}",
+                             box_item_id, *max, *item_id, slot_max));
+    return std::nullopt;
+  }
+  uint16_t category_bits = 0;
+  for (const int32_t category : *categories) {
+    category_bits |=
+        static_cast<uint16_t>(1U << static_cast<uint32_t>(category));
+  }
+  return BoxRewardEntry{
+      .item_id = static_cast<int32_t>(*item_id),
+      .min = static_cast<int32_t>(*min),
+      .max = static_cast<int32_t>(*max),
+      .weight = static_cast<int32_t>(*weight),
+      .period_minutes = static_cast<int32_t>(period.value_or(0)),
+      .jobs = std::move(*jobs),
+      .job_category_bits = category_bits};
+}
+
+std::optional<BoxReward> LoadBox(FileLoader& loader, const toml::table& table) {
+  loader.CheckKeys(table, kBoxKeys, "[[box]]");
+  const std::optional<int64_t> id =
+      loader.RequiredInt(table, "id", 1, kInt32Max);
+  if (!id) {
+    return std::nullopt;
+  }
+  BoxReward box{.box_item_id = static_cast<int32_t>(*id), .entries = {}};
+  if (wz::ItemInfo::Get().GetItem(box.box_item_id) == nullptr) {
+    loader.Error(table, "id",
+                 std::format("box {} is not in Item.wz", box.box_item_id));
+    return std::nullopt;
+  }
+  const toml::node* node = table.get("entries");
+  const toml::array* rows = node != nullptr ? node->as_array() : nullptr;
+  if (rows == nullptr || rows->empty() ||
+      rows->size() > constants::kMaxBoxEntries) {
+    loader.Error(table, "entries",
+                 std::format("box {} must list 1 to {} entries of {{ item, "
+                             "min, max, weight }}",
+                             box.box_item_id, constants::kMaxBoxEntries));
+    return std::nullopt;
+  }
+  const size_t errors_before = loader.error_count();
+  box.entries.reserve(rows->size());
+  for (const toml::node& row : *rows) {
+    const toml::table* entry = row.as_table();
+    if (entry == nullptr) {
+      loader.Error(
+          row, "entries",
+          std::format("box {}: each entry must be a table", box.box_item_id));
+      continue;
+    }
+    if (std::optional<BoxRewardEntry> loaded =
+            LoadBoxEntry(loader, *entry, box.box_item_id)) {
+      box.entries.push_back(std::move(*loaded));
+    }
+  }
+  if (loader.error_count() != errors_before) {
+    return std::nullopt;
+  }
+  if (std::ranges::all_of(box.entries, &BoxRewardEntry::job_filtered)) {
+    loader.Error(table, "entries",
+                 std::format("box {} needs an entry with no jobs or "
+                             "job_categories, so every opener can roll",
+                             box.box_item_id));
+    return std::nullopt;
+  }
+  return box;
+}
+
+void LoadBoxFiles(const std::filesystem::path& root,
+                  std::vector<RewardLoadError>& errors,
+                  std::vector<BoxReward>& boxes) {
+  std::vector<std::pair<int32_t, std::string>> seen;
+  for (const std::filesystem::path& file : util::TomlFilesIn(root)) {
+    FileLoader loader(Path(file), errors);
+    toml::parse_result parsed = toml::parse_file(Path(file));
+    if (!parsed) {
+      loader.Error(parsed.error().source(), "", parsed.error().description());
+      continue;
+    }
+    loader.CheckKeys(parsed.table(), std::span(&kBoxTableKey, 1),
+                     "a box file");
+    const toml::array* tables =
+        TableArray(loader, parsed.table(), kBoxTableKey);
+    if (tables == nullptr) {
+      continue;
+    }
+    for (const toml::node& node : *tables) {
+      const toml::table& table = *node.as_table();
+      if (std::optional<BoxReward> box = LoadBox(loader, table)) {
+        seen.emplace_back(box->box_item_id,
+                          std::format("{}:{}", loader.path(),
+                                      table.source().begin.line));
+        boxes.push_back(std::move(*box));
+      }
+    }
+  }
+  std::ranges::sort(seen);
+  for (size_t i = 1; i < seen.size(); ++i) {
+    if (seen[i].first == seen[i - 1].first) {
+      errors.push_back(
+          {.path = seen[i].second,
+           .line = 0,
+           .key = "id",
+           .message = std::format("box {} is already listed at {}",
+                                  seen[i].first, seen[i - 1].second)});
+    }
+  }
+}
+
 // Every .toml of root holds [[kind]] tables. An id listed twice is an error
 template <typename Reward>
 void LoadRewardFiles(
@@ -541,13 +730,16 @@ void LoadRewardFiles(
 RewardInfo::RewardInfo(std::vector<MobReward> mobs,
                        std::vector<RewardEntry> entries,
                        std::vector<GlobalReward> globals,
-                       std::vector<ReactorReward> reactors)
+                       std::vector<ReactorReward> reactors,
+                       std::vector<BoxReward> boxes)
     : mobs_(std::move(mobs)),
       reactors_(std::move(reactors)),
+      boxes_(std::move(boxes)),
       entries_(std::move(entries)),
       globals_(std::move(globals)) {
   std::ranges::sort(mobs_, {}, &MobReward::mob_id);
   std::ranges::sort(reactors_, {}, &ReactorReward::reactor_id);
+  std::ranges::sort(boxes_, {}, &BoxReward::box_item_id);
   for (const MobReward& mob : mobs_) {
     for (const RewardEntry& entry : this->entries(mob)) {
       if (entry.item_id != 0 && entry.prob > 0) {
@@ -587,6 +779,46 @@ const ReactorReward* RewardInfo::GetReactor(const int32_t reactor_id) const {
                                               &ReactorReward::reactor_id);
   return found == reactors_.end() || found->reactor_id != reactor_id ? nullptr
                                                                      : &*found;
+}
+
+const BoxReward* RewardInfo::GetBox(const int32_t box_item_id) const {
+  const auto found = std::ranges::lower_bound(boxes_, box_item_id, {},
+                                              &BoxReward::box_item_id);
+  return found == boxes_.end() || found->box_item_id != box_item_id ? nullptr
+                                                                    : &*found;
+}
+
+bool BoxEntryAllowsJob(const BoxRewardEntry& entry, const int32_t job) {
+  if (!entry.jobs.empty() && !std::ranges::binary_search(entry.jobs, job)) {
+    return false;
+  }
+  if (entry.job_category_bits == 0) {
+    return true;
+  }
+  const int32_t category = job::GetJobCategory(job);
+  return category >= 0 && category <= constants::kMaxBoxJobCategory &&
+         (entry.job_category_bits & (1U << static_cast<uint32_t>(category))) !=
+             0;
+}
+
+const BoxRewardEntry* RollBoxEntry(
+    const std::span<const BoxRewardEntry* const> candidates, util::Rng& rng) {
+  int64_t total_weight = 0;
+  for (const BoxRewardEntry* entry : candidates) {
+    total_weight += entry->weight;
+  }
+  if (total_weight <= 0) {
+    return nullptr;
+  }
+  auto pick =
+      static_cast<int64_t>(rng.Next() % static_cast<uint64_t>(total_weight));
+  for (const BoxRewardEntry* entry : candidates) {
+    if (pick < entry->weight) {
+      return entry;
+    }
+    pick -= entry->weight;
+  }
+  return nullptr;
 }
 
 std::optional<MesoReward> GetMesoRule(const wz::MobTemplate& mob) {
@@ -1134,12 +1366,18 @@ RewardLoadResult LoadRewardInfo(const std::filesystem::path& root) {
                     result.errors, reactors, entries, LoadReactor);
   }
 
+  std::vector<BoxReward> boxes;
+  const std::filesystem::path box_root = root / kBoxTableKey;
+  if (std::filesystem::is_directory(box_root, error)) {
+    LoadBoxFiles(box_root, result.errors, boxes);
+  }
+
   if (!result.errors.empty()) {
     return result;
   }
   result.info = std::make_shared<const RewardInfo>(
       std::move(mobs), std::move(entries), std::move(globals),
-      std::move(reactors));
+      std::move(reactors), std::move(boxes));
   return result;
 }
 

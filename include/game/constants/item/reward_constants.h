@@ -65,6 +65,10 @@ inline constexpr size_t kMaxDropsPerField = 500;
 inline constexpr int32_t kDropPickUpRangeX = 150;
 inline constexpr int32_t kDropPickUpRangeY = 100;
 
+inline constexpr size_t kMaxBoxEntries = 128;
+inline constexpr size_t kMaxBoxEntryJobs = 32;
+inline constexpr int32_t kMaxBoxJobCategory = 9;
+
 }  // namespace lonems::game::constants
 
 #endif  // LONEMS_GAME_CONSTANTS_ITEM_REWARD_CONSTANTS_H_

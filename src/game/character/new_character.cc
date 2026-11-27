@@ -582,6 +582,8 @@ void UnlockBossStories(CharacterData& data, const int32_t job,
   CompleteStoryQuests(data, constants::kRootAbyssStoryQuests, now_unix_millis);
   CompleteStoryQuests(data, constants::kGolluxStoryQuests, now_unix_millis);
   CompleteStoryQuests(data, RanmaruStoryQuests(job), now_unix_millis);
+  CompleteStoryQuests(data, constants::kPrincessNoStoryQuests,
+                      now_unix_millis);
 }
 
 void MarkZeroStoryDone(CharacterData& data, const int64_t now_unix_millis) {

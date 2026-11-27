@@ -809,6 +809,12 @@ OutPacket UserTeleportByCalling(const bool excl_request_reset,
   return packet;
 }
 
+OutPacket UserBuffzoneEffect(const int32_t item_id) {
+  OutPacket packet(opcode::Server::kUserBuffzoneEffect);
+  packet.Encode4(static_cast<uint32_t>(item_id));
+  return packet;
+}
+
 OutPacket UserB2BodyCreateResult(const uint32_t owner_id,
                                  const int32_t field_id, const uint8_t flag,
                                  const game::field::B2BodyCreateRequest& body) {

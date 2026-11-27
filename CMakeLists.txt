@@ -403,6 +403,7 @@ lonems_add_unity_group(pure_game_combat
     src/game/combat/grenade.cc
     src/game/job/job.cc
     src/game/skill/admin.cc
+    src/game/skill/common/nohime_dungeon.cc
     src/game/skill/cygnus/night_walker/night_walker2.cc
     src/game/skill/cygnus/noblesse.cc
     src/game/skill/heroes/mercedes/mercedes1.cc
@@ -442,6 +443,7 @@ lonems_add_unity_group(pure_game_field_mob
     src/game/mob/mob_skill.cc
     src/game/mob/mob_skill_level_data.cc
     src/game/mob/mob_teleport.cc
+    src/game/mob/mob_casting_bar.cc
     src/game/mob/seperate_soul.cc
 )
 lonems_add_unity_group(pure_game_items
@@ -974,6 +976,9 @@ lonems_add_unity_group(uf_field_1
     src/game/field/field_elite_mob.cc
     src/game/field/field_falling_catcher.cc
     src/game/field/field_fire_walk.cc
+    src/game/field/field_buff_zone.cc
+    src/game/field/field_casting_bar.cc
+    src/game/field/field_mob_ban.cc
     src/game/field/field_gather.cc
     src/game/field/field_instance.cc
     src/game/field/field_manager.cc

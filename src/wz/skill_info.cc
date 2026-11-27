@@ -27,6 +27,19 @@
 
 namespace lonems::wz {
 
+constexpr int32_t kMaxCancleTypeBit = 7;
+
+uint16_t ParseCancleTypeMask(const WzProperty dir) {
+  uint16_t mask = 0;
+  for (const WzProperty entry : dir) {
+    const int32_t bit = entry.GetInt(-1);
+    if (bit >= 0 && bit <= kMaxCancleTypeBit) {
+      mask = static_cast<uint16_t>(mask | (1U << bit));
+    }
+  }
+  return mask;
+}
+
 namespace {
 
 #define LONEMS_SKILL_FIELD_KEY(name, accessor, key) \
@@ -417,6 +430,8 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
       entry.ignore_counter_ = skill_info2.GetInt("ignoreCounter", 0) != 0;
       entry.mes_to_boss_ = skill_info2.GetInt("mesToBoss", 0) != 0;
       entry.deadly_attack_ = skill_info.GetInt("deadlyAttack", 0) != 0;
+      entry.is_forbidden_ = skill.GetInt("isForbidden", 0) != 0;
+      entry.cancle_type_mask_ = ParseCancleTypeMask(skill["cancleType"]);
       entry.periodic_attack_count_ =
           skill_info.GetInt("periodicAttackCount", 0);
       entry.growth_info_ = growth_info.valid();

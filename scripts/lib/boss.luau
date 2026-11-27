@@ -47,6 +47,7 @@ export type Text = {
 	notLeader: string,
 	noMode: string?,
 	confirm: ((Mode) -> string)?,
+	entering: ((Mode) -> string)?,
 	declined: string?,
 	leave: string,
 	stay: string?,
@@ -96,11 +97,18 @@ export type Spec = {
 	reviveOnWarp: boolean?,
 	sharedRoom: SharedRoom?,
 	outsideReactors: OutsideReactors?,
+	partyQuest: { [string]: any }?,
+	stages: { { [string]: any } }?,
+	grantSkills: { [number]: number }?,
 	onEnter: ((Instance, User, Mode, number) -> ())?,
-	onMobDie: ((Instance, Mode, number, number) -> ())?,
+	onMobDie: ((Instance, Mode, number, number, number, number, number, number, boolean) -> ())?,
 	onClear: ((Instance, Mode) -> ())?,
 	onLivesGone: ((Instance, Mode) -> ())?,
+	onStageEnter: ((Instance, User, Mode, number) -> ())?,
+	onStageClear: ((Instance, Mode, number) -> ())?,
 	onTimer: ((Instance, Mode, string) -> ())?,
+	onReactorHit: ((Instance, Mode, number, string, number, number, number, number, number) -> ())?,
+	onSignal: ((Instance, Mode, string, number, ...any) -> ())?,
 }
 
 export type Event = {
@@ -120,11 +128,18 @@ export type Event = {
 	reviveOnWarp: boolean?,
 	sharedRoom: SharedRoom?,
 	outsideReactors: OutsideReactors?,
+	partyQuest: { [string]: any }?,
+	stages: { { [string]: any } }?,
+	grantSkills: { [number]: number }?,
 	onEnter: ((Instance, User, number) -> ())?,
-	onMobDie: ((Instance, number, number) -> ())?,
+	onMobDie: ((Instance, number, number, number, number, number, number, number) -> ())?,
 	onEncounterEnd: (Instance, string) -> (),
 	onLivesGone: (Instance) -> (),
+	onStageEnter: ((Instance, User, number) -> ())?,
+	onStageClear: ((Instance, number) -> ())?,
 	onTimer: ((Instance, string) -> ())?,
+	onReactorHit: ((Instance, number, string, number, number, number, number, number) -> ())?,
+	onSignal: ((Instance, string, number, ...any) -> ())?,
 }
 
 export type Boss = {
@@ -428,6 +443,10 @@ local function acceptParty(self: Boss, npc: Npc, user: User)
 	if not holdsReqItem(spec, npc, user, mode) then
 		return
 	end
+	local entering = spec.text.entering
+	if entering ~= nil then
+		npc:sayNext(entering(mode))
+	end
 	user:createInstance(mode.event, nil, true)
 end
 
@@ -573,6 +592,38 @@ local function drainFieldsOf(spec: Spec, mode: Mode): { number }?
 	return fieldsInMode(spec.drainFields, mode)
 end
 
+local MOB_DIED_UNREWARDED = 0
+
+local function mobDieHook(spec: Spec, mode: Mode): ((Instance, number, number, number, number, number, number, number) -> ())?
+	local onMobDie = spec.onMobDie
+	if onMobDie == nil then
+		return nil
+	end
+	return function(instance: Instance, templateId: number, fieldId: number, killer: number, mobId: number, x: number, y: number, rewarded: number)
+		onMobDie(instance, mode, fieldId, templateId, killer, mobId, x, y, rewarded ~= MOB_DIED_UNREWARDED)
+	end
+end
+
+local function stageEnterHook(spec: Spec, mode: Mode): ((Instance, User, number) -> ())?
+	local onStageEnter = spec.onStageEnter
+	if onStageEnter == nil then
+		return nil
+	end
+	return function(instance: Instance, user: User, stage: number)
+		onStageEnter(instance, user, mode, stage)
+	end
+end
+
+local function stageClearHook(spec: Spec, mode: Mode): ((Instance, number) -> ())?
+	local onStageClear = spec.onStageClear
+	if onStageClear == nil then
+		return nil
+	end
+	return function(instance: Instance, stage: number)
+		onStageClear(instance, mode, stage)
+	end
+end
+
 local function timerHook(spec: Spec, mode: Mode): ((Instance, string) -> ())?
 	local onTimer = spec.onTimer
 	if onTimer == nil then
@@ -583,14 +634,34 @@ local function timerHook(spec: Spec, mode: Mode): ((Instance, string) -> ())?
 	end
 end
 
-local function mobDieHook(spec: Spec, mode: Mode): ((Instance, number, number) -> ())?
-	local onMobDie = spec.onMobDie
-	if onMobDie == nil then
+local function reactorHitHook(spec: Spec, mode: Mode): ((Instance, number, string, number, number, number, number, number) -> ())?
+	local onReactorHit = spec.onReactorHit
+	if onReactorHit == nil then
 		return nil
 	end
-	return function(instance: Instance, templateId: number, fieldId: number)
-		onMobDie(instance, mode, fieldId, templateId)
+	return function(instance: Instance, templateId: number, name: string, fieldId: number, characterId: number, reactorState: number, x: number, y: number)
+		onReactorHit(instance, mode, templateId, name, fieldId, characterId, reactorState, x, y)
 	end
+end
+
+local function signalHook(spec: Spec, mode: Mode): ((Instance, string, number, ...any) -> ())?
+	local onSignal = spec.onSignal
+	if onSignal == nil then
+		return nil
+	end
+	return function(instance: Instance, name: string, characterId: number, ...: any)
+		onSignal(instance, mode, name, characterId, ...)
+	end
+end
+
+local function timeLimitOf(spec: Spec, mode: Mode): number?
+	if spec.partyQuest ~= nil then
+		if mode.fightSeconds ~= nil then
+			error(`{spec.group} mode {mode.key} sets fightSeconds, but its partyQuest.timeLimit owns the clock`)
+		end
+		return nil
+	end
+	return mode.fightSeconds or spec.fightSeconds
 end
 
 local function event(self: Boss, mode: Mode): Event
@@ -598,7 +669,7 @@ local function event(self: Boss, mode: Mode): Event
 	return {
 		fields = mode.fields,
 		bossEntry = groupOf(spec, mode),
-		timeLimit = mode.fightSeconds or spec.fightSeconds,
+		timeLimit = timeLimitOf(spec, mode),
 		showClock = spec.showClock,
 		strictPortals = spec.strictPortals,
 		lives = mode.lives or spec.lives,
@@ -612,9 +683,16 @@ local function event(self: Boss, mode: Mode): Event
 		reviveOnWarp = spec.reviveOnWarp,
 		sharedRoom = spec.sharedRoom,
 		outsideReactors = spec.outsideReactors,
+		partyQuest = spec.partyQuest,
+		stages = spec.stages,
+		grantSkills = spec.grantSkills,
 		onEnter = enterHook(spec, mode),
 		onMobDie = mobDieHook(spec, mode),
+		onStageEnter = stageEnterHook(spec, mode),
+		onStageClear = stageClearHook(spec, mode),
 		onTimer = timerHook(spec, mode),
+		onReactorHit = reactorHitHook(spec, mode),
+		onSignal = signalHook(spec, mode),
 		onEncounterEnd = function(instance: Instance, result: string)
 			if result ~= "cleared" then
 				instance:finish()
@@ -641,6 +719,14 @@ local function event(self: Boss, mode: Mode): Event
 end
 
 function boss.define(spec: Spec): Boss
+	if spec.partyQuest ~= nil then
+		if spec.fightSeconds ~= nil then
+			error(`{spec.group} sets both partyQuest and fightSeconds; partyQuest.timeLimit owns the clock`)
+		end
+		if spec.afterClear ~= "keepClock" then
+			error(`{spec.group} sets partyQuest, so afterClear must be "keepClock"`)
+		end
+	end
 	return {
 		spec = spec,
 		acceptParty = acceptParty,

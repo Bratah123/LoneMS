@@ -928,6 +928,10 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
     if (!damage.applied) {
       continue;
     }
+    if (!damage.killed && owner.field() == &field) {
+      field.OnPlayerHitMob(owner, target.mob_id, attacker.skill_id(),
+                           damage.dealt, now);
+    }
     result.targets[result.target_count++] =
         combat::AttackTargetResult{.mob_id = target.mob_id,
                                    .template_id = hit_template_id,

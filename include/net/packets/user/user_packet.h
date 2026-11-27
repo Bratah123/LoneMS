@@ -485,6 +485,8 @@ enum class TeleportCallingType : uint8_t {
                                               uint32_t caller_id, int16_t x,
                                               int16_t y);
 
+[[nodiscard]] OutPacket UserBuffzoneEffect(int32_t item_id);
+
 // CUserLocal::OnDodgeSkillReady 0x1533CA0 (LP 642) reads no payload
 [[nodiscard]] OutPacket DodgeSkillReady();
 

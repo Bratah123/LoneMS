@@ -258,6 +258,12 @@ class UserCombat {
   }
   void ArmOnekill(const PendingOnekill& pending) { pending_onekill_ = pending; }
   void ClearOnekill() { pending_onekill_.reset(); }
+  [[nodiscard]] std::chrono::steady_clock::time_point mob_ban_ready_at() const {
+    return mob_ban_ready_at_;
+  }
+  void set_mob_ban_ready_at(const std::chrono::steady_clock::time_point at) {
+    mob_ban_ready_at_ = at;
+  }
   // LP 536 to the field for a rider shot on the Wild Hunter jaguar
   void OnMovingShootAttackPrepare(
       const game::combat::MovingShootAttackPrepareRequest& request,
@@ -405,6 +411,7 @@ class UserCombat {
     std::chrono::steady_clock::time_point expire;
   };
   std::optional<PendingOnekill> pending_onekill_;
+  std::chrono::steady_clock::time_point mob_ban_ready_at_;
   game::revive::DeathProtection death_protection_;
   game::combat::GrenadeSlots grenades_;
   std::optional<game::combat::RepeatSkill> repeat_skill_;

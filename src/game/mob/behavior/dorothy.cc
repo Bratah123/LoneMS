@@ -11,6 +11,7 @@
 #include "game/mob/behavior/the_seed_guardians.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
+#include "game/mob/mob_casting_bar.h"
 #include "game/mob/mob_stat_flag.h"
 #include "net/packets/field/field_packet.h"
 #include "util/log.h"
@@ -79,12 +80,11 @@ class DorothyBehavior final : public MobBehavior {
       switch (charge_->Advance(now, self.hp_percent())) {
         case CastingBarStep::kStarted:
           util::LogInfo("[TheSeed] Dorothy {} charges", self.object_id());
+          static_cast<void>(context.StartCastingBar(charge_->bar().slot));
           break;
         case CastingBarStep::kSucceeded:
-          if (charge_->bar().succeed_slot.has_value()) {
-            static_cast<void>(
-                context.CommandSkill(*charge_->bar().succeed_slot));
-          }
+          static_cast<void>(context.EndCastingBar(
+              true, SucceedFollowUpOf(charge_->bar())));
           break;
         case CastingBarStep::kNone:
           break;
@@ -110,9 +110,9 @@ class DorothyBehavior final : public MobBehavior {
   }
 
  private:
-  // MobSkill.img 214 level 3 failed/skill/0 is her 215 meteor slot
   void ChargeCut(const Mob& self, MobBehaviorContext& context) {
     util::LogInfo("[TheSeed] Dorothy {}: the charge was cut", self.object_id());
+    static_cast<void>(context.EndCastingBar(false, MobCastingFollowUp{}));
     RainMeteors(self, context);
     WakeAt(NextWake());
   }

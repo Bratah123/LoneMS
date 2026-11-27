@@ -19,6 +19,7 @@
 #include "game/constants/mob/mob_skill_constants.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
+#include "game/mob/mob_casting_bar.h"
 #include "game/mob/mob_stat_flag.h"
 #include "game/mob/mob_teleport.h"
 #include "util/log.h"
@@ -288,6 +289,11 @@ constexpr std::string_view kMobSummonExceptRangeKey = "exceptRange";
 constexpr int32_t kMaxDeathMarkStack = 2;
 // The Poison n CUserLocal::Update deals is its low u16
 constexpr int32_t kPoisonValueMask = 0xFFFF;
+constexpr std::string_view kMobPoisonOptionKey = "option_poison";
+constexpr std::string_view kMobPoisonKillKey = "kill";
+constexpr std::string_view kMobPoisonDamageTypeKey = "damageType";
+constexpr std::string_view kMobPoisonDamageValueKey = "damageValue";
+constexpr std::string_view kMobPoisonFixRateType = "fixRate";
 constexpr int32_t kMobSkillReasonSkillMask = 0xFFFF;
 constexpr int32_t kMobSkillReasonLevelShift = 16;
 // Distinct attack disease ids the startup coverage log lists
@@ -483,6 +489,20 @@ constexpr std::array<MobSkillFamily, kMobSkillTableSize> kMobSkillFamilies =
          IsMobTeleportFieldPointType(static_cast<uint32_t>(data.x));
 }
 
+[[nodiscard]] bool NeedsIndexedTeleportPoint(
+    const int32_t skill, const wz::MobSkillLevelData& data) {
+  return GetMobSkillFamily(skill) == MobSkillFamily::kTeleport && data.x > 0 &&
+         IsMobTeleportIndexedPointType(static_cast<uint32_t>(data.x));
+}
+
+[[nodiscard]] bool IsCounterLevelEmpty(const wz::MobSkillLevelData& data) {
+  return data.x == 0 && data.time == 0;
+}
+
+[[nodiscard]] bool IsPlainSeduceDazzleLevel(const wz::MobSkillLevelData& data) {
+  return data.boss_heal == 0 && data.after_effect == 0 && data.x > 0;
+}
+
 [[nodiscard]] bool NeedsUserTarget(const MobSkillFamily family) {
   return family == MobSkillFamily::kUserDisease ||
          family == MobSkillFamily::kDispel ||
@@ -661,6 +681,7 @@ constexpr uint8_t kMetaNeedsTeleportPoints = 1U << 3U;
 constexpr uint8_t kMetaTargetAggro = 1U << 4U;
 constexpr uint8_t kMetaIsEncounterDisease = 1U << 5U;
 constexpr uint8_t kMetaTargetsSummoner = 1U << 6U;
+constexpr uint8_t kMetaNeedsIndexedTeleportPoint = 1U << 7U;
 
 struct MobSkillLevelMeta {
   const wz::MobSkillLevelData* data = nullptr;
@@ -705,6 +726,9 @@ struct MobSkillMetaTable {
       }
       if (NeedsFieldTeleportPoints(skill, data)) {
         flags |= kMetaNeedsTeleportPoints;
+      }
+      if (NeedsIndexedTeleportPoint(skill, data)) {
+        flags |= kMetaNeedsIndexedTeleportPoint;
       }
       if (GetMobSkillTargetAggro(data)) {
         flags |= kMetaTargetAggro;
@@ -840,6 +864,15 @@ struct MobSkillMetaTable {
       !pick.field_has_teleport_points) {
     return false;
   }
+  if ((meta.flags & kMetaNeedsIndexedTeleportPoint) != 0 &&
+      (data.y < 0 || !std::cmp_less(data.y, pick.field_teleport_point_count))) {
+    util::LogDebug(
+        "[MobSkill] Field {} mob {} ({}) skips teleport {}/{}: no mobTeleport "
+        "point {}",
+        context.field_id(), mob.object_id(), mob.template_id(), entry.skill,
+        entry.level, data.y);
+    return false;
+  }
   if (family == MobSkillFamily::kMobConsume &&
       ((data.limit > 0 &&
         std::cmp_greater_equal(state.uses(index), data.limit)) ||
@@ -853,6 +886,13 @@ struct MobSkillMetaTable {
     }
   }
   return true;
+}
+
+[[nodiscard]] bool CanStartWzCastingBar(const Mob& mob, const size_t index,
+                                        const MobStatClock::time_point now) {
+  return mob.behavior() == nullptr && mob.casting_bar().ReadyToStart(now) &&
+         !IsMobSkillCastDisabled(mob) &&
+         PlanMobCastingBar(mob.mob_template(), index).has_value();
 }
 
 constexpr size_t kBalogDisableHiddenExtra = 1;
@@ -934,8 +974,9 @@ bool IsMobSkillLevelUsable(const int32_t skill,
   constexpr int32_t kMaxStatSeconds =
       std::numeric_limits<int32_t>::max() / util::kMillisPerSecond32;
   if (skill == MobSkillIdValue(MobSkillId::kDazzle)) {
-    return data.after_effect > 0 && data.after_effect <= kMaxStatSeconds &&
-           data.boss_heal > 0 && data.boss_heal <= util::kPercent32;
+    return IsPlainSeduceDazzleLevel(data) ||
+           (data.after_effect > 0 && data.after_effect <= kMaxStatSeconds &&
+            data.boss_heal > 0 && data.boss_heal <= util::kPercent32);
   }
   if (skill == MobSkillIdValue(MobSkillId::kUserBomb)) {
     return data.time > 0 && data.time <= kMaxStatSeconds &&
@@ -1005,6 +1046,9 @@ bool IsMobSkillLevelUsable(const int32_t skill,
     return data.lt.x < data.rb.x && data.lt.y < data.rb.y && data.time > 0 &&
            data.time <= kMaxStatSeconds &&
            stat::IsSupportedTemporaryStat(Cts::kReturnTeleport);
+  }
+  if (family == MobSkillFamily::kCounter) {
+    return !IsCounterLevelEmpty(data);
   }
   return skill != MobSkillIdValue(MobSkillId::kInvincible) ||
          data.target_mob_type == kTargetMobTypeUnset ||
@@ -1285,6 +1329,52 @@ bool RollMobSkillProp(const wz::MobSkillLevelData& data, util::Rng* rng) {
   return rng != nullptr && rng->NextInt(0, util::kPercent32 - 1) < prop;
 }
 
+MobPoisonOption GetMobPoisonOption(const wz::MobSkillLevelData& data) {
+  const wz::WzProperty option = data.property[kMobPoisonOptionKey];
+  if (!option.valid()) {
+    return {};
+  }
+  return MobPoisonOption{
+      .present = true,
+      .kill = option.GetInt(kMobPoisonKillKey, 0) != 0,
+      .fix_rate =
+          option[kMobPoisonDamageTypeKey].GetString() == kMobPoisonFixRateType,
+      .damage_value = option.GetInt(kMobPoisonDamageValueKey, 0)};
+}
+
+int32_t GetMobPoisonTickCap(const int32_t poison_value,
+                            const MobPoisonOption& option, const int32_t hp,
+                            const int32_t max_hp) {
+  const int64_t amount =
+      option.fix_rate
+          ? int64_t{std::max(max_hp, 0)} *
+                std::clamp(option.damage_value, 0, util::kPercent32) /
+                util::kPercent32
+          : int64_t{poison_value & kPoisonValueMask};
+  const int32_t ceiling = option.kill ? std::max(hp, 0) : std::max(hp - 1, 0);
+  return static_cast<int32_t>(std::min<int64_t>(amount, ceiling));
+}
+
+void LogMobPoisonOptions() {
+  for (const wz::MobSkillEntry& skill : wz::SkillInfo::Get().mob_skills()) {
+    const std::span<const wz::MobSkillLevelData> levels = skill.levels();
+    for (size_t index = 0; index < levels.size(); ++index) {
+      const MobPoisonOption option = GetMobPoisonOption(levels[index]);
+      if (!option.present) {
+        continue;
+      }
+      util::LogInfo(
+          "[MobSkill] {}/{} has option_poison: kill {}, fixRate {}, "
+          "damageValue {}{}",
+          skill.skill_id(), index + 1, option.kill, option.fix_rate,
+          option.damage_value,
+          skill.skill_id() == MobSkillIdValue(MobSkillId::kPoison)
+              ? ""
+              : " (not a poison skill, ignored)");
+    }
+  }
+}
+
 size_t SelectMobSkillUsers(const std::span<const MobSkillTargetUser> users,
                            const size_t limit, const bool random,
                            util::Rng* rng, MobSkillUserIds& out,
@@ -1435,6 +1525,14 @@ MobStatClock::time_point MobSkillState::pending_deadline() const {
   return pending_->issued + constants::kMobSkillCommandTimeout;
 }
 
+void MobSkillState::KeepCastingBarPendingOnly() {
+  if (pending_.has_value() && pending_->sent_by_casting_bar) {
+    pending_->sent_ctrl_sn.reset();
+    return;
+  }
+  pending_.reset();
+}
+
 void MobSkillState::MarkSent(const uint16_t ctrl_sn) {
   if (pending_.has_value() && !pending_->sent()) {
     pending_->sent_ctrl_sn = ctrl_sn;
@@ -1553,9 +1651,13 @@ std::optional<MobSkillCommand> WzPickNextSkill(
     if (best_count > 0 && RanksAbove(best[0], candidate)) {
       continue;
     }
-    const MobSkillLevelMeta* meta = LookupCommandableMeta(entry, pick.scripted);
+    const bool casting_bar = IsMobCastingBarSkill(entry.skill);
+    const MobSkillLevelMeta* meta =
+        casting_bar ? LookupMobSkillMeta(entry.skill, entry.level)
+                    : LookupCommandableMeta(entry, pick.scripted);
     if (meta == nullptr ||
-        !PassesWzGates(mob, context, pick, index, entry, *meta)) {
+        !PassesWzGates(mob, context, pick, index, entry, *meta) ||
+        (casting_bar && !CanStartWzCastingBar(mob, index, pick.now))) {
       continue;
     }
     if (best_count == 0 || RanksAbove(candidate, best[0])) {
@@ -1595,10 +1697,11 @@ std::expected<MobSkillCast, MobSkillCastRefusal> AcceptMobSkillCast(
   if (!pending.has_value()) {
     return std::unexpected(MobSkillCastRefusal::kNoCommand);
   }
-  if (!pending->sent_ctrl_sn) {
+  if (!pending->sent_ctrl_sn && !pending->sent_by_casting_bar) {
     return std::unexpected(MobSkillCastRefusal::kNotSent);
   }
-  if (static_cast<int16_t>(report.ctrl_sn - *pending->sent_ctrl_sn) <= 0) {
+  if (pending->sent_ctrl_sn.has_value() &&
+      static_cast<int16_t>(report.ctrl_sn - *pending->sent_ctrl_sn) <= 0) {
     return std::unexpected(MobSkillCastRefusal::kStaleCtrlSn);
   }
   if (mob.dead()) {
@@ -1823,8 +1926,33 @@ void LogRefusedVampDeathLevels() {
 
 }  // namespace
 
+namespace {
+
+void LogEmptyCounterLevels() {
+  for (const MobSkillId counter : kCounterSkills) {
+    const wz::MobSkillEntry* skill =
+        wz::SkillInfo::Get().GetMobSkill(MobSkillIdValue(counter));
+    if (skill == nullptr) {
+      continue;
+    }
+    const std::span<const wz::MobSkillLevelData> levels = skill->levels();
+    for (size_t index = 0; index < levels.size(); ++index) {
+      if (IsCounterLevelEmpty(levels[index])) {
+        util::LogInfo(
+            "[MobSkill] counter {}/{} has no x and no time: never commanded",
+            MobSkillIdValue(counter), index + 1);
+      }
+    }
+  }
+}
+
+}
+
 void LogMobSkillCoverage(const wz::MobInfo& mobs) {
   LogRefusedVampDeathLevels();
+  LogEmptyCounterLevels();
+  LogMobPoisonOptions();
+  LogMobCastingBarPlans(mobs);
   size_t templates = 0;
   size_t losing = 0;
   size_t entries = 0;

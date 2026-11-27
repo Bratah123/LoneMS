@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "game/boss/boss_entry.h"
+#include "game/character/character_data.h"
 #include "game/constants/mob/mob_skill_constants.h"
 #include "game/field/encounter/encounter.h"
 #include "game/field/field.h"
@@ -28,6 +29,7 @@
 #include "game/field/pool/debuff_obj_pool.h"
 #include "game/field/pool/mob_pool.h"
 #include "game/field/pool/npc_pool.h"
+#include "game/job/job.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
@@ -38,6 +40,7 @@
 #include "net/packets/user/user_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "user/combat/user_combat.h"
+#include "user/combat/user_skills.h"
 #include "user/inventory/user_item_use.h"
 #include "user/stat/user_buffs.h"
 #include "user/user.h"
@@ -149,6 +152,12 @@ void ApplyEncounterUserDisease(Field& field,
     user->item_use().BlockConsumablesUntil(
         now + std::chrono::seconds(std::max(data->time, 0)));
   }
+}
+
+[[nodiscard]] bool HasCompletedGrantQuest(const character::CharacterData& data,
+                                          const uint16_t quest_id) {
+  return std::ranges::contains(data.quest_complete(), quest_id,
+                               &character::QuestComplete::quest_id);
 }
 
 }  // namespace
@@ -1006,8 +1015,57 @@ void FieldInstance::OnUserEntered(const user::User& user,
       lives_->SendDisplay(*inside);
     }
   }
+  GrantInstanceSkill(user.character_id());
   QueueEvent(InstanceUserEntered{.character_id = user.character_id(),
                                  .field_id = field_id});
+}
+
+void FieldInstance::GrantInstanceSkill(const uint32_t character_id) {
+  if (!open() || granted_skills_.size() >= kMaxFieldInstanceMembers ||
+      std::ranges::contains(granted_skills_, character_id,
+                            &GrantedInstanceSkill::character_id)) {
+    return;
+  }
+  user::User* inside = FindUser(character_id);
+  if (inside == nullptr) {
+    return;
+  }
+  const int32_t category =
+      job::GetJobCategory(inside->character_data().character_stat().job);
+  if (category <= 0 ||
+      std::cmp_greater_equal(category, config_.grant_skills.size())) {
+    return;
+  }
+  const int32_t skill_id = config_.grant_skills[static_cast<size_t>(category)];
+  const bool learned_for_good = config_.grant_skills_quest != 0;
+  if (skill_id == 0 ||
+      inside->character_data().GetSkillRecord(skill_id) != nullptr ||
+      (learned_for_good &&
+       !HasCompletedGrantQuest(inside->character_data(),
+                          config_.grant_skills_quest))) {
+    return;
+  }
+  if (!inside->skills().TeachSkill(skill_id, 1, 1)) {
+    util::LogWarn("[Instance {}] {}: skill {} could not be taught to {}", id_,
+                  config_.name, skill_id, character_id);
+    return;
+  }
+  if (learned_for_good) {
+    return;
+  }
+  granted_skills_.push_back(
+      GrantedInstanceSkill{.character_id = character_id, .skill_id = skill_id});
+}
+
+void FieldInstance::RevokeInstanceSkill(user::User& user) {
+  const auto granted = std::ranges::find(granted_skills_, user.character_id(),
+                                         &GrantedInstanceSkill::character_id);
+  if (granted == granted_skills_.end()) {
+    return;
+  }
+  const int32_t skill_id = granted->skill_id;
+  granted_skills_.erase(granted);
+  static_cast<void>(user.skills().RemoveSkill(skill_id));
 }
 
 void FieldInstance::OnUserLeft(const user::User& user, const int32_t field_id,
@@ -1067,6 +1125,7 @@ void FieldInstance::OnMemberLeaving(user::User& user) {
     encounter_->OnMemberLeaving(user);
   }
   CancelLeavingUserDiseases(user);
+  RevokeInstanceSkill(user);
   if (owner_ != nullptr) {
     owner_->OnMemberLeaving(*this, user);
   }
@@ -1114,6 +1173,18 @@ bool FieldInstance::CancelTimer(const std::string_view name) {
   return std::erase_if(timers_, [name](const Timer& timer) {
            return timer.name == name;
          }) > 0;
+}
+
+std::optional<FieldClock::time_point> FieldInstance::clock_end_in(
+    const int32_t field_id) const {
+  const bool hidden_in_field =
+      config_.party_quest != nullptr &&
+      std::ranges::any_of(config_.party_quest->stages,
+                          [field_id](const PartyQuestStage& stage) {
+                            return stage.field_id == field_id &&
+                                   !stage.show_clock;
+                          });
+  return hidden_in_field ? std::nullopt : clock_end();
 }
 
 void FieldInstance::SetTimeLimit(const std::chrono::seconds limit,
@@ -1459,6 +1530,33 @@ void FieldInstance::Close(Ending& ending, const FieldClock::time_point now) {
       })) {
     ending.step = CloseStep::kClosed;
   }
+}
+
+bool SyncInstanceGrantedSkills(
+    character::CharacterData& data,
+    const std::span<const InstanceGrantSkillSet> skill_sets) {
+  const int32_t category = job::GetJobCategory(data.character_stat().job);
+  bool changed = false;
+  for (const InstanceGrantSkillSet& set : skill_sets) {
+    const bool learned = set.learned_with_quest != 0 &&
+                         HasCompletedGrantQuest(data, set.learned_with_quest);
+    for (size_t index = 0; index < set.skills.size(); ++index) {
+      const int32_t skill_id = set.skills[index];
+      if (skill_id == 0) {
+        continue;
+      }
+      const bool keeps = learned && std::cmp_equal(index, category);
+      const bool holds = data.GetSkillRecord(skill_id) != nullptr;
+      if (keeps && !holds) {
+        data.SetSkillRecord(
+            {.skill_id = skill_id, .level = 1, .master_level = 1});
+        changed = true;
+      } else if (!keeps && holds) {
+        changed = data.RemoveSkillRecord(skill_id) || changed;
+      }
+    }
+  }
+  return changed;
 }
 
 }  // namespace lonems::game::field

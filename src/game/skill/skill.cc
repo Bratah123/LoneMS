@@ -307,11 +307,11 @@ constexpr std::array kSkillUsePointSkills = {
 constexpr std::array kSkillUsePartyBitsSkills = {
     SkillId::kClericHeal, SkillId::kBishopAngelRay,
     SkillId::kBishopHeavenDoor1055, SkillId::kLuminous3RayOfRedemption,
-    SkillId::kBeastTamer4MeowHeal};
+    SkillId::kBeastTamer4MeowHeal, SkillId::kCommon2BlessingOfMercury};
 
 constexpr std::array kSkillUseInnerTrailerSkills = {
     SkillId::kClericHeal, SkillId::kPriestDispel,
-    SkillId::kBeastTamer4MeowCure};
+    SkillId::kBeastTamer4MeowCure, SkillId::kCommon2BlessingOfMercury};
 
 constexpr std::array kSkillUseTickSkills = {
     SkillId::kArchmageThunderColdFreezingBreath};
@@ -1170,6 +1170,8 @@ bool IsTargetMobSkill(const int32_t skill_id) {
     case SkillId::kMechanic3AdvancedHomingBeacon:
     case SkillId::kResHybridPinpointSalvo:
     case SkillId::kBeastTamer4MeowCure:
+    case SkillId::kCommon2BlessingOfMercury:
+    case SkillId::kCommon2WrathOfSaturn:
       return true;
     default:
       return false;

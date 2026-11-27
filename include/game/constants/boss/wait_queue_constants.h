@@ -20,6 +20,7 @@ inline constexpr int32_t kDoorToZakumField = 211042300;
 inline constexpr int32_t kRootAbyssField = 105200000;
 inline constexpr int32_t kRanmaruNormalLobby = 807300100;
 inline constexpr int32_t kRanmaruHardLobby = 807300200;
+inline constexpr int32_t kHieizanTemplePlazaField = 811000999;
 
 struct WaitQueueDestination {
   uint32_t waiting_queue_id = 0;
@@ -66,6 +67,8 @@ inline constexpr std::array kWaitQueueDestinations{
                          .field_id = kGiantBossMemories},
     WaitQueueDestination{.waiting_queue_id = 104,
                          .field_id = kRanmaruNormalLobby},
+    WaitQueueDestination{.waiting_queue_id = 105,
+                         .field_id = kHieizanTemplePlazaField},
     WaitQueueDestination{.waiting_queue_id = 109,
                          .field_id = kRanmaruHardLobby},
 };

@@ -27,6 +27,7 @@ inline constexpr uint32_t kMobTeleportToScriptedPoint = 100;
 [[nodiscard]] bool IsMobTeleportToUserType(uint32_t type);
 [[nodiscard]] bool IsMobTeleportToPointType(uint32_t type);
 [[nodiscard]] bool IsMobTeleportFieldPointType(uint32_t type);
+[[nodiscard]] bool IsMobTeleportIndexedPointType(uint32_t type);
 [[nodiscard]] bool IsMobTeleportLevelUsable(const wz::MobSkillLevelData& data);
 
 struct MobTeleportBounds {
@@ -57,6 +58,8 @@ struct MobTeleportRequest {
 [[nodiscard]] std::optional<wz::MobTeleportPoint> PickMobTeleportPoint(
     std::span<const wz::MobTeleportPoint> points, int32_t mob_x, int32_t mob_y,
     util::Rng* rng);
+[[nodiscard]] std::optional<wz::MobTeleportPoint> FindIndexedMobTeleportPoint(
+    std::span<const wz::MobTeleportPoint> points, int32_t index);
 
 inline constexpr size_t kMaxPendingMobTeleports = 16;
 

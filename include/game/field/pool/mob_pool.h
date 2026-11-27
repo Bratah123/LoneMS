@@ -225,7 +225,8 @@ class MobPool {
   // False when the disabled set is full
   bool SetSpawnRectEnabled(const SpawnRect& rect, bool enabled);
 
-  void SendEnterField(const user::User& user) const;
+  void SendEnterField(const user::User& user,
+                      FieldClock::time_point now) const;
   void OnUserEnter(const user::User& user, const UserPool& users);
   void OnUserLeave(const user::User& user, const UserPool& users);
   void OnMobAggroOwnerChanged(const UserPool& users,

@@ -177,7 +177,8 @@ void Mob::SetController(const uint32_t character_id) {
   controller_ = character_id;
   controller_pinned_until_ = {};
   ++ctrl_sn_;
-  skill_state_.ClearPending();
+  controller_move_sn_.reset();
+  skill_state_.KeepCastingBarPendingOnly();
 }
 
 void Mob::ForgetParkedAttackChain(const uint32_t character_id) {
@@ -259,6 +260,7 @@ MobStatClock::time_point Mob::next_deadline() const {
   if (behavior_ != nullptr) {
     deadline = std::min(deadline, behavior_->wake_at());
   }
+  deadline = std::min(deadline, casting_bar_.deadline());
   return std::min(deadline, next_burn_tick());
 }
 
@@ -1133,6 +1135,11 @@ bool Mob::HasForcedAttack(const int32_t attack_index,
                           const MobStatClock::time_point now) const {
   return forced_attack_.attack_index == attack_index &&
          now < forced_attack_.until;
+}
+
+bool Mob::AwaitsCastingBarAttack(const MobStatClock::time_point now) const {
+  return now < casting_bar_.follow_up_attack_until() &&
+         HasForcedAttack(casting_bar_.follow_up_attack(), now);
 }
 
 bool Mob::TakeForcedAttack(const int32_t attack_index,

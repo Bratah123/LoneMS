@@ -16,6 +16,7 @@
 #include "game/constants/mob/mob_skill_constants.h"
 #include "game/constants/skill/combat_constants.h"
 #include "game/mob/mob_buff_stage.h"
+#include "game/mob/mob_casting_bar.h"
 #include "game/mob/mob_fwd.h"
 #include "game/mob/mob_skill.h"
 #include "game/mob/mob_stat_flag.h"
@@ -477,7 +478,12 @@ class Mob {
 
   [[nodiscard]] uint32_t controller() const { return controller_; }
   [[nodiscard]] uint16_t ctrl_sn() const { return ctrl_sn_; }
-  // Clears the pending skill command, which the new controller never got
+  [[nodiscard]] std::optional<uint16_t> controller_move_sn() const {
+    return controller_move_sn_;
+  }
+  void NoteControllerMoveSn(const uint16_t move_sn) {
+    controller_move_sn_ = move_sn;
+  }
   void SetController(uint32_t character_id);
   // When a CP 642 last moved control, so it moves at most once a second
   [[nodiscard]] MobStatClock::time_point control_applied_at() const {
@@ -497,6 +503,7 @@ class Mob {
   [[nodiscard]] bool HasForcedAttack(int32_t attack_index,
                                      MobStatClock::time_point now) const;
   bool TakeForcedAttack(int32_t attack_index, MobStatClock::time_point now);
+  [[nodiscard]] bool AwaitsCastingBarAttack(MobStatClock::time_point now) const;
   [[nodiscard]] uint32_t forced_attacks_taken() const {
     return forced_attacks_taken_;
   }
@@ -579,6 +586,10 @@ class Mob {
     return skill_state_;
   }
   [[nodiscard]] MobSkillState& mutable_skill_state() { return skill_state_; }
+  [[nodiscard]] const MobCastingBar& casting_bar() const {
+    return casting_bar_;
+  }
+  [[nodiscard]] MobCastingBar& mutable_casting_bar() { return casting_bar_; }
   // The earliest status expiry, MP regen, command expiry, wake or burn tick
   [[nodiscard]] MobStatClock::time_point next_deadline() const;
   // max() when no burn has a tick left
@@ -702,6 +713,7 @@ class Mob {
   int32_t unknown_team_1804_ = 0;
   uint32_t controller_ = 0;
   uint16_t ctrl_sn_ = 0;
+  std::optional<uint16_t> controller_move_sn_;
   util::FixedVector<ClientMp, kMaxMobClientMps> client_mps_;
   std::array<TimeResist, kMaxMobTimeResists> time_resists_{};
   // A character went unrecorded, so a missing one may hold an acked MP
@@ -728,6 +740,7 @@ class Mob {
   int64_t unlogged_damage_ = 0;
   MobStatClock::time_point last_hit_by_mob_ = MobStatClock::time_point::min();
   MobSkillState skill_state_;
+  MobCastingBar casting_bar_;
   MobStatClock::time_point next_mp_regen_ = MobStatClock::time_point::max();
   MobStatClock::time_point next_hp_recovery_ = MobStatClock::time_point::max();
   uint32_t summoner_ = 0;
