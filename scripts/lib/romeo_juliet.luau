@@ -181,7 +181,7 @@ romeoJuliet.sides = {
 } :: { [string]: Side }
 
 romeoJuliet.rules = {
-	partyPoints = 10,
+	partyPoints = 100,
 	tunnelExp = 10000,
 	stageExp = 20000,
 	rewardSeconds = 300,

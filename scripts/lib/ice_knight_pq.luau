@@ -62,7 +62,7 @@ iceKnightPq.proximity = {
 iceKnightPq.bossSwapSeconds = 1
 
 iceKnightPq.clearFragments = 2
-iceKnightPq.partyPoints = 10
+iceKnightPq.partyPoints = 100
 iceKnightPq.stageExp = { 3, 4, 8 }
 
 -- UIWindow.img/FloatNotice/62 (KessokuMS IceKnight_1)

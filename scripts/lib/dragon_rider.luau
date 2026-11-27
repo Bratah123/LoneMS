@@ -76,7 +76,7 @@ dragonRider.box = {
 dragonRider.rules = {
 	-- PQuest 1210 rewardEXP Normal, the tier Dimensional Schism pays
 	stageExpPercent = 2,
-	partyPoints = 10,
+	partyPoints = 100,
 	-- Map.wz 240080300 places Dragonoir here in its copy 240080600
 	dragonoirX = 1535,
 	dragonoirY = 151,

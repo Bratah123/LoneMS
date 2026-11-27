@@ -23,8 +23,8 @@ nettsPyramid.exchange = {
 
 -- Levels and Party Points per mode, a server choice after the GMS bands
 nettsPyramid.modes = {
-	normal = { event = "netts_pyramid_normal", field = 926010100, levelMin = 80, levelMax = 0, partyPoints = 10, label = "Normal (Lv. 80+)" },
-	hard = { event = "netts_pyramid_hard", field = 926010300, levelMin = 90, levelMax = 0, partyPoints = 15, label = "Hard (Lv. 90+)" },
+	normal = { event = "netts_pyramid_normal", field = 926010100, levelMin = 80, levelMax = 0, partyPoints = 100, label = "Normal (Lv. 80+)" },
+	hard = { event = "netts_pyramid_hard", field = 926010300, levelMin = 90, levelMax = 0, partyPoints = 100, label = "Hard (Lv. 90+)" },
 }
 
 -- Seconds the result window shows before the party moves on

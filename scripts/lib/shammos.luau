@@ -107,7 +107,7 @@ shammos.stage4 = {
 }
 
 shammos.clearMarks = 5
-shammos.partyPoints = 10
+shammos.partyPoints = 100
 shammos.stageExp = { 3, 5, 5, 12 }
 
 -- UIWindow.img/FloatNotice/45 (Shammos portrait)

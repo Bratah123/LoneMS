@@ -85,7 +85,7 @@ tangyoon.rules = {
 	-- A cook this many levels under the cooks' average gets this percent of the EXP (wiki)
 	lowLevelGap = 20,
 	lowLevelPercent = 20,
-	partyPoints = 25,
+	partyPoints = 100,
 	-- Inven 2014: unburned Tasteburners ruin the dish and fail the run (the wiki counts a mistake)
 	tasteburnersFail = true,
 }

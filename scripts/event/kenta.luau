@@ -242,7 +242,7 @@ return {
 		mobScaling = "party",
 		sharedPickups = { 4001535 },
 		clearRecord = 1214,
-		partyPoints = 25,
+		partyPoints = 100,
 	},
 	stages = {
 		{

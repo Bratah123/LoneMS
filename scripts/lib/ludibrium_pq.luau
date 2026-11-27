@@ -55,7 +55,7 @@ ludibriumPq.item = {
 ludibriumPq.rules = {
 	stageExpPercent = 2,
 	alisharExpPercent = 5,
-	partyPoints = 10,
+	partyPoints = 100,
 	bonusSeconds = 60,
 	-- QuestInfo 1202 "Final Reward": the Broken Glasses, once, after this many clears
 	glassesClears = 35,
