@@ -94,7 +94,7 @@ advancement.firstJobs = {
 		path = 4,
 		job = 400,
 		stat = "luk",
-		gifts = { [1472061] = 1, [1332063] = 1, [2070000] = 500 },
+		gifts = { [1472061] = 1, [1332063] = 1, [2070015] = 3000 },
 		room = "Equip and Use inventories",
 	},
 	[1405] = {

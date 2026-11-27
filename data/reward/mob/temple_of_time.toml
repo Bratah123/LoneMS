@@ -650,6 +650,7 @@ entries = [
   { item = 2870463, min = 1, max = 1, prob = 1000 },  # Lightning Familiar
   { item = 2387099, min = 1, max = 1, prob = 10000 },  # Thunder Card 
   { item = 2430200, min = 1, max = 1, prob = 400000 },  # Thunder Stone
+  { item = 2510169, min = 1, max = 1, prob = 10000 },  # Flame Throwing Star Recipe
 ]
 
 [[mob]]

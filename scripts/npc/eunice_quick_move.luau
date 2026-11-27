@@ -20,7 +20,7 @@ local function purchases()
 		"Buy mastery books (mesos)",
 		"Talk to Bo (Nebulites)",
 		"Talk to Vega (scrolls)",
-		"Talk to Fredrick(shop)",
+		"Talk to Fredrick (shop)",
 	})
 	if choice == 0 then
 		npc:openShop(927003501)

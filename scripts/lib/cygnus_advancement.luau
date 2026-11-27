@@ -220,7 +220,7 @@ cygnus.classes = {
 		exam = 20874,
 		secondJob = 1410,
 		stat = "luk",
-		gifts = { [1472000] = 1, [2070000] = 500 },
+		gifts = { [1472000] = 1, [2070015] = 3000 },
 		room = "Equip and Use inventories",
 		offer = {
 			"So you've willingly chosen to become a knight. How... curious. My name is #p1101006#, #bChief Knight of Darkness#k and #bleader of the Night Walkers#k. I suppose I'll have to keep you around if you choose this path.",
@@ -230,7 +230,7 @@ cygnus.classes = {
 		},
 		accepted = "Pursue a path that will leave you with no regrets. ",
 		farewell = {
-			"You walk in the shadows now, #bNight Walker#k. Take this #b#t1472000##k and these #b#t2070000##k. Umbra will do the rest.",
+			"You walk in the shadows now, #bNight Walker#k. Take this #b#t1472000##k and these #b#t2070015##k. Umbra will do the rest.",
 			"Your AP is in #bLUK#k. Return to Ereve at level 30, and #p1101002# will call you to the Knighthood Exam. Try not to get yourself killed before then.",
 		},
 		lines = {

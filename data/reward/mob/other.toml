@@ -3261,6 +3261,13 @@ entries = [
 ]
 
 [[mob]]
+id = 9420540  # Gallopera, level 26 (Entrance to the Spooky World 551030100)
+entries = [
+  { item = 4000478, min = 1, max = 1, prob = 400000 },  # Wooden Pony Tail
+  { item = 2070012, min = 1, max = 1, prob = 10000 },  # Paper Fighter Plane
+]
+
+[[mob]]
 id = 9420542  # Targa, level 150
 entries = [
   { item = 2388061, min = 1, max = 1, prob = 10000 },  # Card 2388061

@@ -1,0 +1,9 @@
+# Tatsu, Weapon Seller, Zipangu: Outside Ninja Castle (field 800040000)
+npc = [9110100]
+
+[[tab]]
+name = "use"
+items = [
+  # Paper Fighter Plane
+  { item = 2070012, price = 100000 },
+]

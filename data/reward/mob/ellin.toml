@@ -25,6 +25,7 @@ entries = [
   { item = 2870169, min = 1, max = 1, prob = 1000 },  # Mossy Snail Familiar
   { item = 2385048, min = 1, max = 1, prob = 10000 },  # Mossy Snail Card
   { item = 2386066, min = 1, max = 1, prob = 10000 },  # Card 2386066
+  { item = 2510260, min = 1, max = 1, prob = 10000 },  # Infinite Throwing-Knives Recipe
 ]
 
 [[mob]]
