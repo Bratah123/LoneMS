@@ -175,7 +175,7 @@ end
 
 local function pathChoice(user: User, mode: boss.Mode): string
 	local group = mode.group :: string
-	local line = string.format(mode.menuChoice :: string, bossGradeMinLevel(group, mode.difficulty))
+	local line = string.format(mode.menuChoice :: string, bossGradeMinLevel(group, mode.difficulty :: number))
 	return `#b{line}#k ({boss.entriesText(user, group)})`
 end
 
@@ -203,7 +203,7 @@ function ranmaru.talkTokugawa(npc: Npc, user: User)
 	if mode == nil then
 		return
 	end
-	local minLevel = bossGradeMinLevel(mode.group :: string, mode.difficulty)
+	local minLevel = bossGradeMinLevel(mode.group :: string, mode.difficulty :: number)
 	if user.level < minLevel then
 		npc:sayOk(`That path would be your grave. Come back when you are at least Lv. {minLevel}.`)
 		return

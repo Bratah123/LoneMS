@@ -114,6 +114,7 @@ class UserQuests {
   void ResetQuestWithoutAct(uint16_t quest_id);
   // Advances the kill count of every started quest that counts the mob
   void OnMobKilled(int32_t mob_id, int32_t count);
+  void CountQuestMobKills(int32_t mob_id, int32_t count);
   // CP 449 after its checks: records the entry, then LP 273
   void CompleteNpcSpeech(const wz::QuestTemplate& quest,
                          const wz::QuestNpcSpeech& entry);

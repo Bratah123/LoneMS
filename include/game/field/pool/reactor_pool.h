@@ -39,6 +39,7 @@ struct Reactor {
   bool flip = false;
   std::string_view name;
   FieldClock::time_point last_hit;
+  std::chrono::milliseconds last_change_delay{};
   // The last CP 673 that reached a check, for the per user click interval
   uint32_t last_clicker = 0;
   FieldClock::time_point last_click;
@@ -131,6 +132,8 @@ class ReactorPool {
                                         const ReactorHitRequest& request,
                                         FieldClock::time_point now,
                                         const UserPool& users);
+  void AnswerRefusedHit(const user::User& user, ObjectId object_id,
+                        FieldClock::time_point now) const;
   // CP 673 (CReactorPool::CheckClick 0xC20C50) checks, nothing changes
   [[nodiscard]] std::expected<ReactorClickPermit, ReactorClickRefusal>
   CheckClick(const user::User& user, ObjectId object_id,

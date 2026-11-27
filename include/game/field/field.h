@@ -672,6 +672,7 @@ class Field {
   bool OnReturnTeleportDone(user::User& user, FieldClock::time_point now);
   size_t SetQuestRecordOfUsers(uint32_t character_id, uint16_t quest,
                                std::string_view value);
+  size_t CreditQuestMobKillOfUsers(int32_t template_id);
   void BlowWeather(int32_t item_id, std::string_view text,
                    std::chrono::milliseconds duration = {});
   void SetKeptBgm(const std::string_view path) { kept_bgm_ = path; }

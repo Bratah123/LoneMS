@@ -41,12 +41,16 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kReactorHit) {
   request.hit_option = packet.Decode4();
   request.delay = packet.Decode2();
   request.skill_id = static_cast<int32_t>(packet.Decode4());
-  if (packet.failed() || HasOpenConversation(server, client)) {
+  if (packet.failed()) {
     return;
   }
-  OnReactorResult(
-      server, client,
-      field->OnReactorHit(client, request, game::field::FieldClock::now()));
+  const game::field::FieldClock::time_point now =
+      game::field::FieldClock::now();
+  if (HasOpenConversation(server, client)) {
+    field->reactor_pool().AnswerRefusedHit(client, request.object_id, now);
+    return;
+  }
+  OnReactorResult(server, client, field->OnReactorHit(client, request, now));
 }
 
 // CReactorPool::CheckClick 0xC20C50

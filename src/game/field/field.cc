@@ -2793,6 +2793,16 @@ void Field::GiveMobExp(const wz::MobTemplate& mob_template,
   const int64_t mob_exp =
       int64_t{mob_template.exp()} * server::GetServerSettings().exp_rate *
       (util::kPercent32 + reward_bonus_r) / util::kPercent32;
+  if (mob_template.charisma_exp() > 0) {
+    character::NonCombatStatExp charisma{};
+    charisma[character::NonCombatStatIndex(character::cs::kCharismaExp)] =
+        mob_template.charisma_exp();
+    for (const reward::ExpSharer& sharer : sharers) {
+      if (user::User* user = user_pool_.Find(sharer.character_id)) {
+        static_cast<void>(user->stat().IncNonCombatStatExp(charisma, true));
+      }
+    }
+  }
   if (mob_exp <= 0) {
     return;
   }
@@ -2800,17 +2810,10 @@ void Field::GiveMobExp(const wz::MobTemplate& mob_template,
   const size_t share_count = reward::DistributeMobExp(
       mob_exp, max_hp, mob_template.level(), sharers, shares,
       reward_modifiers_ == nullptr ? 0 : reward_modifiers_->party_exp_rate);
-  character::NonCombatStatExp charisma{};
-  charisma[character::NonCombatStatIndex(character::cs::kCharismaExp)] =
-      std::max(mob_template.charisma_exp(), 0);
-  const bool gives_charisma = mob_template.charisma_exp() > 0;
   for (const reward::ExpShare& share : std::span(shares).first(share_count)) {
     if (user::User* user = user_pool_.Find(share.character_id)) {
       static_cast<void>(user->stat().GainMobExp(
           share.exp, share.party_bonus_exp, share.character_id == last_hitter));
-      if (gives_charisma && share.exp + share.party_bonus_exp > 0) {
-        static_cast<void>(user->stat().IncNonCombatStatExp(charisma, true));
-      }
       if (share.character_id == last_hitter) {
         user->inner_ability().GainMobHonorExp(mob_template.level(),
                                               mob_template.boss() != 0);
@@ -5065,6 +5068,15 @@ size_t Field::SetQuestRecordOfUsers(const uint32_t character_id,
     ++set;
   }
   return set;
+}
+
+size_t Field::CreditQuestMobKillOfUsers(const int32_t template_id) {
+  size_t credited = 0;
+  for (user::User* user : user_pool_.users()) {
+    user->quests().CountQuestMobKills(template_id, 1);
+    ++credited;
+  }
+  return credited;
 }
 
 void Field::BlowWeather(const int32_t item_id, const std::string_view text,
@@ -9441,6 +9453,22 @@ void Field::SetWitchtowerScore(const uint8_t score) {
   user_pool_.Broadcast(net::packets::field::WitchtowerScore(score));
 }
 
+namespace {
+
+[[nodiscard]] int32_t FlatFieldDecHpLoss(const user::User& user,
+                                         const int32_t dec_hp,
+                                         const bool spares_life) {
+  const int64_t thaw = std::abs(int64_t{user.buffs().temporary_stats().GetValue(
+      stat::CharacterTemporaryStat::kThaw)});
+  const int64_t hp = user.character_data().character_stat().hp;
+  const int64_t hp_it_may_take =
+      spares_life ? hp - constants::kNonLethalFieldDrainMinHpLeft : hp;
+  return static_cast<int32_t>(std::clamp<int64_t>(
+      int64_t{dec_hp} - thaw, 0, std::max<int64_t>(hp_it_may_take, 0)));
+}
+
+}
+
 void Field::UpdateFieldDecHp(const FieldClock::time_point now) {
   const int32_t dec_hp = field_template_->dec_hp();
   const int32_t dec_hp_rate =
@@ -9464,6 +9492,8 @@ void Field::UpdateFieldDecHp(const FieldClock::time_point now) {
     return;
   }
   next_field_dec_hp_ = now + interval;
+  const bool drain_spares_life =
+      instance_ != nullptr && instance_->DrainsNonLethallyIn(field_id());
   const int32_t protect_item = field_template_->protect_item();
   const bool protect_is_equip =
       protect_item != 0 &&
@@ -9491,8 +9521,8 @@ void Field::UpdateFieldDecHp(const FieldClock::time_point now) {
             ? static_cast<int32_t>(std::min<int64_t>(
                   int64_t{user->stat().basic_stat().mhp} * dec_hp_rate /
                       constants::kFieldDecHpRatePercent,
-                  int64_t{hp} - constants::kFieldPercentDrainMinHpLeft))
-            : std::min(dec_hp, hp);
+                  int64_t{hp} - constants::kNonLethalFieldDrainMinHpLeft))
+            : FlatFieldDecHpLoss(*user, dec_hp, drain_spares_life);
     if (lost <= 0) {
       continue;
     }

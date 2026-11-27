@@ -65,11 +65,11 @@ local modes: { boss.Mode } = { zakum.mode.easy, zakum.mode.normal, zakum.mode.ch
 zakum.modes = modes
 
 local function offeringOf(mode: boss.Mode): number
-	return bossGradeReqItem(BOSS_GROUP, mode.difficulty)
+	return bossGradeReqItem(BOSS_GROUP, mode.difficulty :: number)
 end
 
 local function minLevelOf(mode: boss.Mode): number
-	return bossGradeMinLevel(BOSS_GROUP, mode.difficulty)
+	return bossGradeMinLevel(BOSS_GROUP, mode.difficulty :: number)
 end
 
 zakum.boss = boss.define({

@@ -4,9 +4,12 @@
 #include <cstdint>
 
 #include "game/field/field.h"
+#include "game/field/field_instance.h"
+#include "game/field/pool/reactor_pool.h"
 #include "script/binding/binding.h"
 #include "script/binding/reactor.h"
 #include "script/binding/user.h"
+#include "script/conversation.h"
 #include "user/user.h"
 #include "wz/reactor_info.h"
 
@@ -22,6 +25,39 @@ const wz::ReactorTemplate& Resolve(const Reactor& self,
     luaL_error(args.state(), "reactor %d has no data", self.template_id);
   }
   return *reactor;
+}
+
+game::field::Field& ResolveReactorField(const Reactor& self,
+                                        const ScriptArgs& args) {
+  const Conversation* conversation = RunningConversation(args.state());
+  game::field::Field* field =
+      conversation != nullptr && conversation->user != nullptr
+          ? conversation->user->field()
+          : nullptr;
+  const bool wants_other_field =
+      self.field_id != 0 &&
+      (field == nullptr || field->field_id() != self.field_id);
+  if (wants_other_field) {
+    field = conversation != nullptr && conversation->instance != nullptr
+                ? conversation->instance->FindField(self.field_id)
+                : nullptr;
+  }
+  if (field == nullptr) {
+    luaL_error(args.state(), "reactor %u has no field to look in",
+               self.object_id);
+  }
+  return *field;
+}
+
+const game::field::Reactor* FindLiveScriptReactor(const Reactor& self,
+                                                  const ScriptArgs& args) {
+  const game::field::Reactor* reactor =
+      ResolveReactorField(self, args).reactor_pool().Find(self.object_id);
+  if (reactor == nullptr ||
+      reactor->reactor_template->template_id() != self.template_id) {
+    return nullptr;
+  }
+  return reactor;
 }
 
 }  // namespace
@@ -45,6 +81,15 @@ LONEMS_SCRIPT_PROPERTY(Reactor, quest, "number") {
 LONEMS_SCRIPT_PROPERTY(Reactor, x, "number") { return args.Return(self.x); }
 
 LONEMS_SCRIPT_PROPERTY(Reactor, y, "number") { return args.Return(self.y); }
+
+LONEMS_SCRIPT_PROPERTY(Reactor, state, "number?") {
+  const game::field::Reactor* reactor = FindLiveScriptReactor(self, args);
+  if (reactor == nullptr) {
+    lua_pushnil(args.state());
+    return 1;
+  }
+  return args.Return(reactor->state);
+}
 
 // Drops an item where the reactor stood, owned by the user. False: not made
 LONEMS_SCRIPT_METHOD(Reactor, dropItem,

@@ -679,6 +679,12 @@ bool EncounterContext::SetQuestRecord(const int32_t field_id,
                                        .value = value});
 }
 
+bool EncounterContext::CreditMobKill(const int32_t field_id,
+                                     const int32_t template_id) {
+  return Queue(
+      EncounterCreditMobKill{.field_id = field_id, .template_id = template_id});
+}
+
 bool EncounterContext::BlowWeather(const int32_t field_id,
                                    const int32_t item_id,
                                    const std::string_view text) {

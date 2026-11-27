@@ -73,7 +73,7 @@ pinkBean.boss = boss.define({
 		menu = "Something stirs beyond the Twilight of the Gods. Which battle will your party face?",
 		notLeader = "Only the party leader can lead the way to the Twilight of the Gods. Form a party, and have its leader talk to me.",
 		confirm = function(mode: boss.Mode): string
-			return `Will your party face #b{mode.label}#k? Your whole party will come along, and your #b#t{bossGradeReqItem("pink_bean", mode.difficulty)}##k will be used to open the way.`
+			return `Will your party face #b{mode.label}#k? Your whole party will come along, and your #b#t{bossGradeReqItem("pink_bean", mode.difficulty :: number)}##k will be used to open the way.`
 		end,
 		leave = "Do you want to leave the Twilight of the Gods? You will not be able to come back.",
 		stay = "Then go back, and see this battle to its end.",

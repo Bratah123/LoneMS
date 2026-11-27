@@ -341,6 +341,11 @@ struct EncounterSetQuestRecord {
   std::string_view value;
 };
 
+struct EncounterCreditMobKill {
+  int32_t field_id = 0;
+  int32_t template_id = 0;
+};
+
 struct EncounterBlowWeather {
   int32_t field_id = 0;
   int32_t item_id = 0;
@@ -521,8 +526,8 @@ using EncounterActionBody = std::variant<
     EncounterOpenTimerGauge, EncounterCloseTimerGauge, EncounterAdjustTimeLimit,
     EncounterForceUserDeaths, EncounterSetObjectState,
     EncounterForgetObjectStates, EncounterBreakDownTimeZone,
-    EncounterDropReactorReward, EncounterShowMobHpTag, EncounterCloseEntry,
-    EncounterOutsideBusy>;
+    EncounterDropReactorReward, EncounterShowMobHpTag, EncounterCreditMobKill,
+    EncounterCloseEntry, EncounterOutsideBusy>;
 
 struct EncounterLeftover {
   int32_t field_id = 0;
@@ -652,6 +657,7 @@ class EncounterContext {
   bool SetReactorState(int32_t field_id, std::string_view name, int32_t state);
   bool SetQuestRecord(int32_t field_id, uint32_t character_id, uint16_t quest,
                       std::string_view value);
+  bool CreditMobKill(int32_t field_id, int32_t template_id);
   bool CloseEntry();
   bool SetOutsideBusy(bool busy);
   bool BlowWeather(int32_t field_id, int32_t item_id, std::string_view text);

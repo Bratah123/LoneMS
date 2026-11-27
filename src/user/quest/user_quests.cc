@@ -622,6 +622,11 @@ void UserQuests::ResetQuestWithoutAct(const uint16_t quest_id) {
 }
 
 void UserQuests::OnMobKilled(const int32_t mob_id, const int32_t count) {
+  CountQuestMobKills(mob_id, count);
+  user_.anti_macro().CountAntiMacroKills(count);
+}
+
+void UserQuests::CountQuestMobKills(const int32_t mob_id, const int32_t count) {
   const wz::QuestInfo& quests = wz::QuestInfo::Get();
   const game::quest::QuestIndex& index = game::quest::QuestIndex::Get();
   const auto count_kills = [&](const int32_t demand_mob_id) {
@@ -653,7 +658,6 @@ void UserQuests::OnMobKilled(const int32_t mob_id, const int32_t count) {
   if (ChargesKritiasAntiMagic(user_, mob_id)) {
     count_kills(kKritiasAntiMagicMob);
   }
-  user_.anti_macro().CountAntiMacroKills(count);
 }
 
 void UserQuests::CompleteNpcSpeech(const wz::QuestTemplate& quest,

@@ -248,6 +248,7 @@ declare class Reactor
     id: number
     name: string
     quest: number
+    state: number?
     x: number
     y: number
     function dropItem(self, itemId: number, count: number?): boolean
@@ -483,6 +484,7 @@ declare class User
     function openUIWithOption(self, uiType: number, option: number): boolean
     function openVessel(self): string?
     function outOfLivesIn(self, fieldId: number): boolean
+    function partyMemberBelowLevel(self, minLevel: number): string?
     function partyMemberLacking(self, itemId: number): string?
     function partyMembers(self, sameField: boolean?): { number }
     function partyQuestCount(self, event: string): number
@@ -542,6 +544,7 @@ declare class User
     function setZeroSubLook(self, skin: number, hair: number, face: number): boolean
     function showAdditionalEffect(self): boolean
     function showAvatarOriented(self, path: string): ()
+    function showClock(self, seconds: number): ()
     function showDirectionEffect(self, path: string, durationMs: number, x: number, y: number, options: { z: number?, npc: number?, screenLayer: boolean?, faceLayer: boolean? }?): boolean
     function showDojangRanking(self): boolean
     function showGuildRanking(self): boolean

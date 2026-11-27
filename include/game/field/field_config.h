@@ -55,6 +55,7 @@ inline constexpr int32_t kReactorReachX = 300;
 inline constexpr int32_t kReactorReachY = 200;
 // Hits one reactor takes at most this often, from any user
 inline constexpr std::chrono::milliseconds kMinReactorHitInterval{200};
+inline constexpr std::chrono::milliseconds kMaxReactorHitDelay{1000};
 // One user's clicks on one reactor are taken at most this often
 inline constexpr std::chrono::milliseconds kReactorClickInterval{300};
 // Named Map.wz objs a field remembers a script-set state for

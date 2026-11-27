@@ -52,6 +52,7 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "net/client_socket.h"
+#include "net/packets/field/field_packet.h"
 #include "net/packets/user/user_packet.h"
 #include "script/binding/binding.h"
 #include "script/binding/field.h"
@@ -589,6 +590,17 @@ LONEMS_SCRIPT_METHOD(User, weatherNotice,
   return ScriptArgs::Return();
 }
 
+LONEMS_SCRIPT_METHOD(User, showClock, "(self, seconds: number) -> ()") {
+  const int32_t seconds = args.CheckInt(1);
+  if (seconds <= 0) {
+    luaL_argerror(args.state(), 2, "seconds must be positive");
+  }
+  ResolveUser(self, args.state())
+      .socket()
+      .SendPacket(net::packets::field::Clock(seconds));
+  return ScriptArgs::Return();
+}
+
 LONEMS_SCRIPT_METHOD(User, setJob, "(self, job: number) -> boolean") {
   const int32_t job = args.CheckInt(1);
   if (!std::in_range<int16_t>(job)) {
@@ -877,6 +889,25 @@ LONEMS_SCRIPT_METHOD(User, partyMemberLacking,
   }
   return args.Return(std::string_view(
       lacking->character_data().character_stat().character_name));
+}
+
+LONEMS_SCRIPT_METHOD(User, partyMemberBelowLevel,
+                     "(self, minLevel: number) -> string?") {
+  lua_State* state = args.state();
+  const user::User& user = ResolveUser(self, state);
+  const int32_t min_level = args.CheckInt(1);
+  const auto below = [min_level](const user::User& member) {
+    return std::cmp_less(member.character_data().character_stat().level,
+                         min_level);
+  };
+  const user::User* blocked =
+      below(user) ? &user : game::boss::FindPartyMemberInField(user, below);
+  if (blocked == nullptr) {
+    lua_pushnil(state);
+    return 1;
+  }
+  return args.Return(std::string_view(
+      blocked->character_data().character_stat().character_name));
 }
 
 LONEMS_SCRIPT_METHOD(User, bossGradeBlocked,

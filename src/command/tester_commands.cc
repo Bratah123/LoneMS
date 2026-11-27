@@ -2115,6 +2115,32 @@ LONEMS_COMMAND("recipe", kTester, "<recipe id> [uses]",
   context.Reply("Recipe {} set to {} uses.", *recipe_id, *uses);
 }
 
+LONEMS_COMMAND("reactor", kTester, "<name> <state>",
+               "Forces this field's named Map.wz reactor into a state.") {
+  const std::span<const std::string_view> args = context.args();
+  const std::optional<int32_t> state =
+      args.size() == 2 ? ParseNumber<int32_t>(args[1]) : std::nullopt;
+  game::field::Field* field = context.user().field();
+  if (!state || field == nullptr) {
+    context.Reply("Usage: {}reactor <name> <state>", kCommandPrefix);
+    return;
+  }
+  const game::field::Reactor* reactor =
+      field->reactor_pool().FindByName(args[0]);
+  if (reactor == nullptr) {
+    context.Reply("No reactor named '{}' in field {}.", args[0],
+                  field->field_id());
+    return;
+  }
+  const int32_t old_state = reactor->state;
+  if (!field->SetReactorStateByName(args[0], *state)) {
+    context.Reply("Reactor '{}' (template {}) has no state {}.", args[0],
+                  reactor->reactor_template->template_id(), *state);
+    return;
+  }
+  context.Reply("Reactor '{}' state {} -> {}.", args[0], old_state, *state);
+}
+
 LONEMS_COMMAND("raregather", kTester, "[info | spawn [reactor id]]",
                "Shows this field's rare herb or vein, or spawns one at you.") {
   namespace c = game::constants::profession;

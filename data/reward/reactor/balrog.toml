@@ -1,0 +1,17 @@
+# Chests of the Balrog Disappearance Sites, broken after the clear
+# prob is in millionths (1000000 always drops), each entry rolls on its own.
+
+[[reactor]]
+id = 1052001  # chest, Balrog's Disappearance Site 105100301 (Normal)
+entries = [
+  { item = 4001261, min = 1, max = 1, prob = 1000000 },  # Piece of Balrog Leather
+  { item = 2000004, min = 1, max = 3, prob = 300000 },  # Elixir
+  { item = 2000005, min = 1, max = 2, prob = 100000 },  # Power Elixir
+]
+
+[[reactor]]
+id = 1052002  # chest, Balrog's Disappearance Site 105100401 (Easy)
+entries = [
+  { item = 4001261, min = 1, max = 1, prob = 1000000 },  # Piece of Balrog Leather
+  { item = 2000004, min = 1, max = 2, prob = 300000 },  # Elixir
+]

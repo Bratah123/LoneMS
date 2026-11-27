@@ -473,7 +473,8 @@ LONEMS_SCRIPT_METHOD(Field, reactorByName, "(self, name: string) -> Reactor?") {
       Reactor{.template_id = reactor->reactor_template->template_id(),
               .object_id = reactor->object_id,
               .x = reactor->x,
-              .y = reactor->y});
+              .y = reactor->y,
+              .field_id = self.field_id});
 }
 
 LONEMS_SCRIPT_METHOD(Field, setReactorState,

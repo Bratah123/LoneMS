@@ -58,6 +58,27 @@ constexpr int32_t kNoReturnField = 999999999;
          current->instance() != &instance;
 }
 
+void KickFromExpeditionField(const user::User& user, const Field& field,
+                             FieldInstance& instance) {
+  const uint32_t expedition_party = instance.party_id();
+  const uint32_t user_party = user.party().party_members().party_id;
+  if (field.field_template().expedition_only() == 0 || expedition_party == 0 ||
+      user_party == expedition_party) {
+    return;
+  }
+  util::LogInfo(
+      "[Instance {}] {}: character {} left expedition party {} in field {}, "
+      "warped to the exit",
+      instance.id(), instance.name(), user.character_id(), expedition_party,
+      field.field_id());
+  const TransferTarget exit = instance.ExitTarget();
+  instance.QueueWarp(InstanceWarp{.character_id = user.character_id(),
+                                  .field_id = exit.field_id,
+                                  .portal = exit.portal,
+                                  .inside = false,
+                                  .living_only = false});
+}
+
 }  // namespace
 
 std::string_view InstanceCreateErrorName(const InstanceCreateError error) {
@@ -629,6 +650,9 @@ bool FieldManager::EnterInstance(user::User& user, FieldInstance& instance,
   const bool entered = TransferUser(user, transfer, now) &&
                        user.field() != nullptr &&
                        user.field()->instance() == &instance;
+  if (entered) {
+    instance.BindCreatorParty(user.party().party_members().party_id);
+  }
   if (boss_entry != nullptr && entered) {
     boss::CountBossEntry(user, *boss_entry, wall_now);
   } else if (!entered && new_member &&
@@ -644,9 +668,12 @@ bool FieldManager::EnterInstance(user::User& user, FieldInstance& instance,
 void FieldManager::OnPartyChanged(const user::User& user) {
   Field* field = user.field();
   FieldInstance* instance = field != nullptr ? field->instance() : nullptr;
-  const PartyQuestRun* run =
-      instance != nullptr ? instance->party_quest() : nullptr;
-  if (run == nullptr || !instance->open()) {
+  if (instance == nullptr || !instance->open()) {
+    return;
+  }
+  const PartyQuestRun* run = instance->party_quest();
+  if (run == nullptr) {
+    KickFromExpeditionField(user, *field, *instance);
     return;
   }
   InstancePartyQuestRequest request;
