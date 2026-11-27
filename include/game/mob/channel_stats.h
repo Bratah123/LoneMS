@@ -16,6 +16,9 @@ struct MobSpawnStats {
 
 void InitMobChannelStats();
 
+// A class tutorial or job line field: a buffed channel keeps its mobs stock
+[[nodiscard]] bool IsJobLineField(int32_t field_id);
+
 [[nodiscard]] MobSpawnStats GetMobSpawnStats(int32_t field_id,
                                              int32_t mob_template_id,
                                              bool buffed);

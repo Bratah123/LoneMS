@@ -407,6 +407,51 @@ constexpr std::array<MobStatObservation, 54> kMobStatObservations = {{
      .maple_points = 4034},
 }};
 
+struct JobLineFieldRange {
+  int32_t first;
+  int32_t last;
+};
+
+// evan_story forestOfTheDead, Decaying Coolie Zombie 9001027
+constexpr JobLineFieldRange kEvanForestOfTheDead = {.first = 921110100,
+                                                    .last = 921110100};
+// evan_story deepInsideTheClocktower, Secret Master Soul Teddy 9001028
+constexpr JobLineFieldRange kEvanDeepInsideTheClocktower = {.first = 922030002,
+                                                            .last = 922030002};
+// evan_story pirateHideout, quest 22587 Ship Captain and Ship Kru
+constexpr JobLineFieldRange kEvanPirateHideout = {.first = 925110001,
+                                                  .last = 925110001};
+// Back Yard Jars, Evan quest 22409, Jar and Ginseng Jar 9300884 / 9300885
+constexpr JobLineFieldRange kEvanBackYardJars = {.first = 925110010,
+                                                 .last = 925110010};
+// Dangerous Rocky Mountain, Aran quest 21752, Primitive Thief Boar 9001024
+constexpr JobLineFieldRange kAranDangerousRockyMountain = {.first = 930010001,
+                                                           .last = 930010001};
+// Zero's Mirror World dungeons and story scenes, Kritias 329 excluded
+constexpr JobLineFieldRange kZeroMirrorWorld = {.first = 321100000,
+                                                .last = 328999999};
+// Jett's Nautilus hidden streets: Blast Furnace, Black Barrier Cave
+constexpr JobLineFieldRange kJettHiddenStreet = {.first = 552000000,
+                                                 .last = 552999999};
+// Beast Tamer's Arboren, Tournament of Heroes and Ossyria story fields
+constexpr JobLineFieldRange kBeastTamerStory = {.first = 866000000,
+                                                .last = 866999999};
+// Xenon's tutorial, the Forgotten Laboratory Silo of quest 23691
+constexpr JobLineFieldRange kXenonTutorial = {.first = 931060000,
+                                              .last = 931060099};
+
+constexpr auto kJobLineFields = std::to_array<JobLineFieldRange>({
+    kEvanForestOfTheDead,
+    kEvanDeepInsideTheClocktower,
+    kEvanPirateHideout,
+    kEvanBackYardJars,
+    kAranDangerousRockyMountain,
+    kZeroMirrorWorld,
+    kJettHiddenStreet,
+    kBeastTamerStory,
+    kXenonTutorial,
+});
+
 struct NormalMobPoints {
   int32_t template_id;
   int32_t maple_points;
@@ -560,6 +605,13 @@ const MobChannelCache& GetMobChannelCache() {
 }  // namespace
 
 void InitMobChannelStats() { static_cast<void>(GetMobChannelCache()); }
+
+bool IsJobLineField(const int32_t field_id) {
+  return std::ranges::any_of(
+      kJobLineFields, [field_id](const JobLineFieldRange& range) {
+        return field_id >= range.first && field_id <= range.last;
+      });
+}
 
 MobSpawnStats GetMobSpawnStats(const int32_t field_id,
                                const int32_t mob_template_id,

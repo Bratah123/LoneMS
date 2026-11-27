@@ -171,7 +171,8 @@ int32_t MobCapacityFor(const MobCapacity& capacity, const size_t user_count) {
 void MobPool::BuildGens(const wz::FieldTemplate& field_template,
                         const uint8_t channel_id) {
   field_id_ = field_template.field_id();
-  buffed_ = server::GetServerSettings().IsBuffedChannel(channel_id);
+  buffed_ = server::GetServerSettings().IsBuffedChannel(channel_id) &&
+            !mob::IsJobLineField(field_id_);
   gens_.clear();
   timed_gens_.clear();
   next_due_regen_ = FieldClock::time_point::max();
