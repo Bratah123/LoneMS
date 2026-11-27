@@ -2662,7 +2662,7 @@ entries = [
 [[mob]]
 id = 8870000  # Hilla, level 120
 entries = [
-  { item = 2388164, min = 1, max = 1, prob = 10000 },  # Card 2388164
+  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame  { item = 2388164, min = 1, max = 1, prob = 10000 },  # Card 2388164
   { item = 2431896, min = 1, max = 3, prob = 1000000 },  # Hilla's Soul Shard
   { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
   { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
@@ -2733,7 +2733,7 @@ entries = [
 [[mob]]
 id = 8870100  # Hilla, level 190 (Hard Hilla)
 entries = [
-  { item = 2431896, min = 1, max = 3, prob = 1000000 },  # Hilla's Soul Shard
+  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame  { item = 2431896, min = 1, max = 3, prob = 1000000 },  # Hilla's Soul Shard
   { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
   { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
   { item = 2590006, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
@@ -2804,7 +2804,7 @@ entries = [
 [[mob]]
 id = 8880000  # Magnus, level 190 (Hard Magnus)
 entries = [
-  { item = 2431964, min = 1, max = 3, prob = 1000000 },  # Magnus's Soul Shard
+  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame  { item = 2431964, min = 1, max = 3, prob = 1000000 },  # Magnus's Soul Shard
   { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
   { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
   { item = 2590006, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
@@ -2860,7 +2860,7 @@ entries = [
 [[mob]]
 id = 8880002  # Magnus, level 130
 entries = [
-  { item = 2388165, min = 1, max = 1, prob = 10000 },  # Card 2388165
+  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame  { item = 2388165, min = 1, max = 1, prob = 10000 },  # Card 2388165
   { item = 2431964, min = 1, max = 3, prob = 1000000 },  # Magnus's Soul Shard
   { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
   { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
@@ -2940,7 +2940,7 @@ entries = [
 [[mob]]
 id = 8880010  # Magnus, level 110 (Easy Magnus)
 entries = [
-  { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame  { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
   { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
   { item = 2590006, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
   { item = 2590007, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
@@ -2974,7 +2974,7 @@ entries = [
 [[mob]]
 id = 8910100  # Von Bon, level 120
 entries = [
-  { item = 2388170, min = 1, max = 1, prob = 10000 },  # Card 2388170
+  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame  { item = 2388170, min = 1, max = 1, prob = 10000 },  # Card 2388170
   { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
   { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
   { item = 2590006, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
@@ -3002,7 +3002,7 @@ entries = [
 [[mob]]
 id = 8910000  # Chaos Von Bon, level 190
 entries = [
-  { item = 1003720, min = 1, max = 1, prob = 50000 },  # Chaos Von Bon Helmet
+  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame  { item = 1003720, min = 1, max = 1, prob = 50000 },  # Chaos Von Bon Helmet
   { item = 1042254, min = 1, max = 1, prob = 50000 },  # Eagle Eye Warrior Armor
   { item = 1042255, min = 1, max = 1, prob = 50000 },  # Eagle Eye Dunwitch Robe
   { item = 1042256, min = 1, max = 1, prob = 50000 },  # Eagle Eye Ranger Cowl
@@ -3017,7 +3017,7 @@ entries = [
 [[mob]]
 id = 8930100  # Vellum, level 130
 entries = [
-  { item = 1003718, min = 1, max = 1, prob = 4000 },  # Vellum's Helm
+  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame  { item = 1003718, min = 1, max = 1, prob = 4000 },  # Vellum's Helm
   { item = 3010515, min = 1, max = 1, prob = 1000 },  # Vellum Rock Chair
   { item = 4310064, min = 1, max = 1, prob = 1000000 },  # Yggdrasil Rune
   { item = 2711000, min = 1, max = 1, prob = 10000 },  # Occult Cube
@@ -3035,7 +3035,7 @@ entries = [
 [[mob]]
 id = 8930000  # Chaos Vellum, level 190
 entries = [
-  { item = 1003722, min = 1, max = 1, prob = 50000 },  # Chaos Vellum's Helm
+  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame  { item = 1003722, min = 1, max = 1, prob = 50000 },  # Chaos Vellum's Helm
   { item = 1212063, min = 1, max = 1, prob = 50000 },  # Fafnir Mana Cradle
   { item = 1222058, min = 1, max = 1, prob = 50000 },  # Fafnir Angelic Shooter
   { item = 1232057, min = 1, max = 1, prob = 50000 },  # Fafnir Death Bringer

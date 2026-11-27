@@ -48,6 +48,8 @@ items = [
   { item = 2711000, point_quest = 14434, point_price = 20000 },
   # Master Craftsman's Cube
   { item = 2711003, point_quest = 14434, point_price = 120000 },
+  # Powerful Rebirth Flame
+  { item = 2048716, point_quest = 14434, point_price = 120000 },
   # Meister's Cube
   { item = 2711004, point_quest = 14434, point_price = 300000 },
 ]

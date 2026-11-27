@@ -57,7 +57,7 @@ class GiantBossReward {
   ObjectId reactor_id_ = 0;
   int16_t x_ = 0;
   int16_t y_ = 0;
-  std::array<Prize, 10> batch_{};
+  std::array<Prize, 11> batch_{};
   size_t batch_size_ = 0;
   size_t next_prize_ = 0;
 };

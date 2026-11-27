@@ -68,6 +68,8 @@ constexpr std::array kGiantBossPrizes{GiantBossPrizeTier{.placement = "rank1",
 constexpr std::array kGiantBossEquipChance{100'000, 125'000, 150'000, 175'000};
 constexpr int32_t kGolluxPenny = 4310098;
 constexpr int32_t kGolluxCoin = 4310097;
+constexpr int32_t kPowerfulRebirthFlame = 2048716;
+constexpr int32_t kGolluxFlameChance = 100'000;
 constexpr int32_t kHeartHidden = 0;
 constexpr int32_t kHeartReady = 1;
 constexpr int32_t kHeartSpent = 2;
@@ -104,8 +106,9 @@ bool ValidateGiantBossReward(const wz::GameData& data) {
   const wz::ItemInfo& items = data.item_info();
   const wz::ItemTemplate* penny = items.GetItem(kGolluxPenny);
   const wz::ItemTemplate* coin = items.GetItem(kGolluxCoin);
-  if (field == nullptr || penny == nullptr || coin == nullptr) {
-    util::LogError("[Gollux] Missing reward field or currency");
+  if (field == nullptr || penny == nullptr || coin == nullptr ||
+      items.GetItem(kPowerfulRebirthFlame) == nullptr) {
+    util::LogError("[Gollux] Missing reward field or prize item");
     return false;
   }
   for (const GiantBossPrizeTier& tier : kGiantBossPrizes) {
@@ -206,6 +209,9 @@ void GiantBossReward::PrepareBatch(util::Rng& rng) {
       .count = rng.NextInt(tier.penny_min, tier.penny_max)};
   batch_[batch_size_++] = {.item_id = kGolluxCoin,
                            .count = rng.NextInt(tier.coin_min, tier.coin_max)};
+  if (rng.Roll(kGolluxFlameChance, constants::kRewardProbMax)) {
+    batch_[batch_size_++] = {.item_id = kPowerfulRebirthFlame, .count = 1};
+  }
   for (size_t offset = 0; offset <= profile_index_; ++offset) {
     const GiantBossPrizeTier& eligible =
         kGiantBossPrizes[profile_index_ - offset];

@@ -9,6 +9,8 @@ items = [
   { item = 2049100, point_quest = 7907, point_price = 200 },
   # Miraculous Chaos Scroll 60%
   { item = 2049116, point_quest = 7907, point_price = 600 },
+  # Powerful Rebirth Flame
+  { item = 2048716, point_quest = 7907, point_price = 600 },
   # Chaos Scroll of Goodness 50%
   { item = 2049129, point_quest = 7907, point_price = 1400 },
   # Incredible Chaos Scroll of Goodness 20%

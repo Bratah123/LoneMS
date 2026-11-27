@@ -1177,7 +1177,7 @@ entries = [
 id = 8810018  # Horntail, level 160
 meso = { min = 1012000, max = 1013000, prob = 1000000 }  # dump
 entries = [
-  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
   { item = 1302056, min = 1, max = 1, prob = 4000 },  # Sparta
   { item = 1312030, min = 1, max = 1, prob = 4000 },  # Tomahawk
   { item = 1322045, min = 1, max = 1, prob = 4000 },  # Battle Hammer
@@ -1283,7 +1283,7 @@ entries = [
 id = 8810122  # Chaos Horntail, level 160
 meso = { min = 1012000, max = 1013000, prob = 1000000 }  # dump
 entries = [
-  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
   { item = 1302056, min = 1, max = 1, prob = 4000 },  # Sparta
   { item = 1312030, min = 1, max = 1, prob = 4000 },  # Tomahawk
   { item = 1322045, min = 1, max = 1, prob = 4000 },  # Battle Hammer
@@ -1358,7 +1358,7 @@ entries = [
 id = 8810214  # Easy Horntail, level 130
 meso = { min = 1012000, max = 1013000, prob = 1000000 }  # dump
 entries = [
-  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+  { item = 2048716, min = 1, max = 1, prob = 10000 },  # Powerful Rebirth Flame  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
   { item = 1302056, min = 1, max = 1, prob = 4000 },  # Sparta
   { item = 1312030, min = 1, max = 1, prob = 4000 },  # Tomahawk
   { item = 1322045, min = 1, max = 1, prob = 4000 },  # Battle Hammer
