@@ -37,6 +37,11 @@ struct QuestNpcSpeech;
 
 namespace lonems::user {
 
+struct SellRangeResult {
+  int32_t sold_count = 0;
+  int64_t money = 0;
+};
+
 class UserShop {
  public:
   explicit UserShop(User& user);
@@ -59,6 +64,11 @@ class UserShop {
   void ShopRecharge(int16_t position);
   // Answered with nothing
   void CloseShop();
+
+  [[nodiscard]] std::vector<game::shop::SellableItem> ListSellableItems(
+      game::inventory::InventoryType tab) const;
+  [[nodiscard]] std::expected<SellRangeResult, game::shop::ShopRefusal>
+  SellItemRange(const game::shop::ShopSellRangeRequest& request);
 
   [[nodiscard]] OpenGachaponSession* open_gachapon();
   [[nodiscard]] const OpenGachaponSession* open_gachapon() const;

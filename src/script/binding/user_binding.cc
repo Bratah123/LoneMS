@@ -28,6 +28,7 @@
 #include "game/character/timed_record.h"
 #include "game/constants/boss/boss_entry_constants.h"
 #include "game/constants/companion/android_constants.h"
+#include "game/constants/item/item_constants.h"
 #include "game/constants/script/script_constants.h"
 #include "game/evolving/evolving_system.h"
 #include "game/field/dojang/dojang.h"
@@ -48,6 +49,7 @@
 #include "game/monster_book/monster_book.h"
 #include "game/pet/pet.h"
 #include "game/reward_box/reward_box.h"
+#include "game/shop/shop.h"
 #include "game/skill/zero/zero.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
@@ -70,6 +72,7 @@
 #include "user/inventory/user_inventory.h"
 #include "user/inventory/user_item_upgrade.h"
 #include "user/inventory/user_monster_book.h"
+#include "user/inventory/user_shop.h"
 #include "user/look/user_look.h"
 #include "user/quest/user_quests.h"
 #include "user/script/user_conversation.h"
@@ -1896,6 +1899,153 @@ LONEMS_SCRIPT_METHOD(User, canExchange,
                           .inventory()
                           .CanExchangeItems(deltas)
                           .has_value());
+}
+
+namespace {
+
+bool ReadExpectedSellSlots(
+    lua_State* state, const int table_index,
+    std::vector<game::shop::ExpectedSellSlot>& expected) {
+  if (!lua_istable(state, table_index)) {
+    return false;
+  }
+  const int length = lua_objlen(state, table_index);
+  if (length <= 0 ||
+      std::cmp_greater(length, game::constants::kInventoryMaxSlotCount)) {
+    return false;
+  }
+  expected.reserve(static_cast<size_t>(length));
+  for (int index = 1; index <= length; ++index) {
+    lua_rawgeti(state, table_index, index);
+    if (!lua_istable(state, -1)) {
+      lua_pop(state, 1);
+      return false;
+    }
+    lua_getfield(state, -1, "position");
+    const bool has_position = lua_isnumber(state, -1) != 0;
+    const int32_t position = has_position ? lua_tointeger(state, -1) : 0;
+    lua_pop(state, 1);
+
+    lua_getfield(state, -1, "count");
+    const bool has_count = lua_isnumber(state, -1) != 0;
+    const int32_t count = has_count ? lua_tointeger(state, -1) : 0;
+    lua_pop(state, 1);
+
+    lua_getfield(state, -1, "sn");
+    std::optional<int64_t> sn;
+    if (lua_isstring(state, -1) != 0) {
+      size_t sn_length = 0;
+      const char* sn_data = lua_tolstring(state, -1, &sn_length);
+      if (sn_data != nullptr &&
+          sn_length <= std::numeric_limits<int64_t>::digits10 + 1U) {
+        sn = util::ParseInt64(std::string_view(sn_data, sn_length));
+      }
+    }
+    lua_pop(state, 2);
+    if (!has_position || !has_count || !std::in_range<int16_t>(position) ||
+        count <= 0 || !sn.has_value()) {
+      return false;
+    }
+    expected.push_back({.position = static_cast<int16_t>(position),
+                        .sn = *sn,
+                        .count = count});
+  }
+  return true;
+}
+
+std::string_view BulkSellRefusalMessage(const game::shop::ShopRefusal& error) {
+  if (error.code == game::shop::ShopResultCode::kSellOverflow) {
+    return "You cannot hold that many mesos.";
+  }
+  if (error.code == game::shop::ShopResultCode::kSellLimitPriceAtOnetime) {
+    return "One or more items exceed the meso limit per sale.";
+  }
+  if (error.reason == "busy") {
+    return "You cannot sell items right now.";
+  }
+  if (error.reason == "inventory changed") {
+    return "Your inventory changed. Please try again.";
+  }
+  return "Those items could not be sold.";
+}
+
+}  // namespace
+
+LONEMS_SCRIPT_METHOD(User, sellableItems,
+                     "(self, tab: number) -> {{position: number, itemId: "
+                     "number, sn: string, count: number, price: number}}") {
+  lua_State* state = args.state();
+  const int32_t tab_value = args.CheckInt(1);
+  lua_createtable(state, 0, 0);
+  if (std::cmp_less(tab_value, std::to_underlying(InventoryType::kEquip)) ||
+      std::cmp_greater(tab_value, std::to_underlying(InventoryType::kEtc))) {
+    return 1;
+  }
+  const std::vector<game::shop::SellableItem> items =
+      ResolveUser(self, state)
+          .shop()
+          .ListSellableItems(static_cast<InventoryType>(tab_value));
+  int index = 0;
+  for (const game::shop::SellableItem& item : items) {
+    lua_createtable(state, 0, 5);
+    lua_pushinteger(state, item.position);
+    lua_setfield(state, -2, "position");
+    lua_pushinteger(state, item.item_id);
+    lua_setfield(state, -2, "itemId");
+    const std::string sn = std::to_string(item.sn);
+    lua_pushlstring(state, sn.data(), sn.size());
+    lua_setfield(state, -2, "sn");
+    lua_pushinteger(state, item.count);
+    lua_setfield(state, -2, "count");
+    lua_pushnumber(state, static_cast<double>(item.price));
+    lua_setfield(state, -2, "price");
+    lua_rawseti(state, -2, ++index);
+  }
+  return 1;
+}
+
+LONEMS_SCRIPT_METHOD(
+    User, sellItemRange,
+    "(self, tab: number, startPosition: number, endPosition: number, "
+    "expected: {{position: number, sn: string, count: number}}) -> "
+    "({count: number, meso: number}?, string)") {
+  lua_State* state = args.state();
+  const auto refuse = [state](const std::string_view message) {
+    lua_pushnil(state);
+    lua_pushlstring(state, message.data(), message.size());
+    return 2;
+  };
+  const int32_t tab_value = args.CheckInt(1);
+  const int32_t start_position = args.CheckInt(2);
+  const int32_t end_position = args.CheckInt(3);
+  if (std::cmp_less(tab_value, std::to_underlying(InventoryType::kEquip)) ||
+      std::cmp_greater(tab_value, std::to_underlying(InventoryType::kEtc)) ||
+      !std::in_range<int16_t>(start_position) ||
+      !std::in_range<int16_t>(end_position)) {
+    return refuse("Those items could not be sold.");
+  }
+  std::vector<game::shop::ExpectedSellSlot> expected;
+  if (!ReadExpectedSellSlots(state, args.stack_index(4), expected)) {
+    return refuse("Those items could not be sold.");
+  }
+  const auto result =
+      ResolveUser(self, state)
+          .shop()
+          .SellItemRange(
+              {.tab = static_cast<InventoryType>(tab_value),
+               .start_position = static_cast<int16_t>(start_position),
+               .end_position = static_cast<int16_t>(end_position),
+               .expected = expected});
+  if (!result) {
+    return refuse(BulkSellRefusalMessage(result.error()));
+  }
+  lua_createtable(state, 0, 2);
+  lua_pushinteger(state, result->sold_count);
+  lua_setfield(state, -2, "count");
+  lua_pushnumber(state, static_cast<double>(result->money));
+  lua_setfield(state, -2, "meso");
+  lua_pushliteral(state, "");
+  return 2;
 }
 
 namespace {

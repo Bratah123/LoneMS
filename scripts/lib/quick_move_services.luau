@@ -250,6 +250,113 @@ local function checkItemDroppers(speaker: Npc, user: User)
 	speaker:sayOk(table.concat(lines, "\r\n"))
 end
 
+type SellableSlot = { position: number, itemId: number, sn: string, count: number, price: number }
+
+local SELL_TABS: { string } = { "Equip", "Use", "Set-up", "Etc" }
+
+local function sellSlotLabel(slot: SellableSlot): string
+	local qty = if slot.count > 1 then ` x{slot.count}` else ""
+	return `[Slot {slot.position}] #i{slot.itemId}# #t{slot.itemId}#{qty} ({withCommas(slot.price)} mesos)`
+end
+
+local function pickSellableSlot(speaker: Npc, prompt: string, items: { SellableSlot }, startIndex: number): number
+	local pageSize = 15
+	local first = startIndex
+	while true do
+		local choices = {}
+		local last = math.min(first + pageSize - 1, #items)
+		for index = first, last do
+			table.insert(choices, sellSlotLabel(items[index]))
+		end
+		if last < #items then
+			table.insert(choices, "Next page")
+		end
+		if first > startIndex then
+			table.insert(choices, "Previous page")
+		end
+		local choice = speaker:askMenu(prompt .. "\r\n#b", choices)
+		local index = first + choice
+		if index <= last then
+			return index
+		elseif last < #items and index == last + 1 then
+			first = last + 1
+		else
+			first = math.max(startIndex, first - pageSize)
+		end
+	end
+end
+
+local function sellItems(speaker: Npc, user: User)
+	local tab = choose(speaker, "Which inventory tab would you like to sell items from?\r\n", SELL_TABS)
+	local tabName = SELL_TABS[tab]
+	local items = user:sellableItems(tab)
+	if #items == 0 then
+		speaker:sayOk(`You have no sellable items in your #b{tabName}#k inventory.`)
+		return
+	end
+
+	local startIndex = pickSellableSlot(
+		speaker,
+		`Select the #bstarting item#k to sell from your #b{tabName}#k inventory:`,
+		items,
+		1
+	)
+	local startItem = items[startIndex]
+
+	local endIndex = pickSellableSlot(
+		speaker,
+		`Starting item: #k{sellSlotLabel(startItem)}\r\nSelect the #bend item#k to sell (inclusive):`,
+		items,
+		startIndex
+	)
+	local endItem = items[endIndex]
+
+	local selected: { SellableSlot } = {}
+	local expected: { { position: number, sn: string, count: number } } = {}
+	local totalMeso = 0
+	for index = startIndex, endIndex do
+		local item = items[index]
+		table.insert(selected, item)
+		table.insert(expected, { position = item.position, sn = item.sn, count = item.count })
+		totalMeso += item.price
+	end
+
+	local rangeText = if startItem.position == endItem.position
+		then `Slot {startItem.position}`
+		else `Slots {startItem.position} - {endItem.position}`
+	local lines = {
+		`Sell #b{#selected}#k item(s) from #b{tabName}#k ({rangeText}) for #b{withCommas(totalMeso)} mesos#k?`,
+		"",
+	}
+	local previewCap = 10
+	if #selected <= previewCap then
+		for _, item in selected do
+			table.insert(lines, sellSlotLabel(item))
+		end
+	else
+		for index = 1, 5 do
+			table.insert(lines, sellSlotLabel(selected[index]))
+		end
+		table.insert(lines, `... and {#selected - 8} more item(s) ...`)
+		for index = #selected - 2, #selected do
+			table.insert(lines, sellSlotLabel(selected[index]))
+		end
+	end
+	table.insert(lines, "")
+	table.insert(lines, "This cannot be undone.")
+
+	if not speaker:askYesNo(table.concat(lines, "\r\n")) then
+		return
+	end
+
+	local result, err = user:sellItemRange(tab, startItem.position, endItem.position, expected)
+	if result == nil then
+		speaker:sayOk(err)
+		return
+	end
+	speaker:sayOk(`Sold #b{result.count}#k item(s) for #b{withCommas(result.meso)} mesos#k.`)
+end
+
 local function administrator(speaker: Npc, user: User)
 	local activeSet = user.monsterBookSetName
 	local choice = choose(speaker, "", {
@@ -292,6 +399,8 @@ local function administrator(speaker: Npc, user: User)
 			"Add an item",
 			"Clear all items from the list",
 		})
+	elseif choice == 9 then
+		sellItems(speaker, user)
 	else
 		unavailable(speaker)
 	end

@@ -263,6 +263,42 @@ void UserShop::ShopSell(const game::shop::ShopSellRequest& request) {
       *session.shop, session.npc_template_id));
 }
 
+std::vector<game::shop::SellableItem> UserShop::ListSellableItems(
+    const game::inventory::InventoryType tab) const {
+  return game::shop::ListSellableItems(user_.character_data(), tab,
+                                       util::NowUnixMillis());
+}
+
+std::expected<SellRangeResult, game::shop::ShopRefusal> UserShop::SellItemRange(
+    const game::shop::ShopSellRangeRequest& request) {
+  if (user_.field() == nullptr || user_.Busy(kShopWindowBlockers) ||
+      open_shop() != nullptr) {
+    return std::unexpected(game::shop::ShopRefusal{
+        .code = game::shop::ShopResultCode::kSellIncorrectRequest,
+        .value = std::nullopt,
+        .reason = "busy"});
+  }
+  const auto plan = game::shop::PlanShopSellRange(
+      user_.character_data(), request, util::NowUnixMillis());
+  if (!plan) {
+    util::LogDebug("[Shop] {} bulk sell refused ({}): {}", user_.character_id(),
+                   static_cast<int>(std::to_underlying(plan.error().code)),
+                   plan.error().reason);
+    return std::unexpected(plan.error());
+  }
+  user_.inventory().ApplyInventoryChange(plan->change, false);
+  if (plan->money != 0 && !user_.inventory().IncMoney(plan->money, false)) {
+    util::LogError("[Shop] {} money change {} failed after the bulk sale",
+                   user_.character_id(), plan->money);
+  }
+  util::LogDebug(
+      "[Item] bulk sell char={} tab={} range={}..{} count={} money={}",
+      user_.character_id(), static_cast<int>(std::to_underlying(request.tab)),
+      request.start_position, request.end_position, plan->sold_count,
+      plan->money);
+  return SellRangeResult{.sold_count = plan->sold_count, .money = plan->money};
+}
+
 void UserShop::ShopRecharge(const int16_t position) {
   if (open_shop() == nullptr) {
     util::LogDebug("[Shop] {} sent a {} request with no shop open",

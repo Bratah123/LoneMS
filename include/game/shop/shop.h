@@ -369,6 +369,33 @@ struct ShopSellPlan {
   int64_t money = 0;
 };
 
+struct SellableItem {
+  int16_t position = 0;
+  int32_t item_id = 0;
+  int64_t sn = 0;
+  int32_t count = 0;
+  int64_t price = 0;
+};
+
+struct ExpectedSellSlot {
+  int16_t position = 0;
+  int64_t sn = 0;
+  int32_t count = 0;
+};
+
+struct ShopSellRangeRequest {
+  inventory::InventoryType tab = inventory::InventoryType::kEquip;
+  int16_t start_position = 0;
+  int16_t end_position = 0;
+  std::span<const ExpectedSellSlot> expected;
+};
+
+struct ShopSellRangePlan {
+  inventory::InventoryChange change;
+  int32_t sold_count = 0;
+  int64_t money = 0;
+};
+
 struct ShopRechargePlan {
   inventory::InventoryChange change;
   int64_t money = 0;
@@ -383,6 +410,14 @@ struct ShopRechargePlan {
 [[nodiscard]] std::expected<ShopSellPlan, ShopRefusal> PlanShopSell(
     const character::CharacterData& character, const NpcShop& shop,
     const ShopSellRequest& request, int64_t now);
+
+[[nodiscard]] std::vector<SellableItem> ListSellableItems(
+    const character::CharacterData& character, inventory::InventoryType tab,
+    int64_t now);
+
+[[nodiscard]] std::expected<ShopSellRangePlan, ShopRefusal> PlanShopSellRange(
+    const character::CharacterData& character,
+    const ShopSellRangeRequest& request, int64_t now);
 
 [[nodiscard]] std::expected<ShopRechargePlan, ShopRefusal> PlanShopRecharge(
     const character::CharacterData& character, const NpcShop& shop,

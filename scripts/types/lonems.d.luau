@@ -525,6 +525,8 @@ declare class User
     function screenAutoLetterBox(self, path: string, z: number?): ()
     function screenEffect(self, path: string): ()
     function scrollMonologue(self, text: string, align: number, speed: number, decTic: number, stayModal: boolean?): ()
+    function sellItemRange(self, tab: number, startPosition: number, endPosition: number, expected: {{position: number, sn: string, count: number}}): ({count: number, meso: number}?, string)
+    function sellableItems(self, tab: number): {{position: number, itemId: number, sn: string, count: number, price: number}}
     function sendStarPlanetResult(self): boolean
     function serviceItems(self, tab: number): {{position: number, itemId: number, sn: string, count: number}}
     function setAllianceNotice(self, notice: string): string

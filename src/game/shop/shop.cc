@@ -30,8 +30,8 @@
 #include "game/character/character_records.h"
 #include "game/constants/character/level_constants.h"
 #include "game/constants/instance/party_quest_constants.h"
+#include "game/constants/item/item_constants.h"
 #include "game/constants/item/shop_constants.h"
-#include "game/donor/clone_item.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/item.h"
@@ -40,8 +40,8 @@
 #include "game/quest/quest_demand.h"
 #include "util/find.h"
 #include "util/log.h"
-#include "util/time.h"
 #include "util/numeric.h"
+#include "util/time.h"
 #include "util/toml_reader.h"
 #include "wz/item_info.h"
 #include "wz/mob_info.h"
@@ -1024,7 +1024,7 @@ int64_t BoughtItemExpiry(const ShopItem& item, const int64_t now) {
              : 0;
 }
 
-}
+}  // namespace
 
 std::expected<ShopBuyPlan, ShopRefusal> PlanShopBuy(
     const character::CharacterData& character, const NpcShop& shop,
@@ -1120,6 +1120,73 @@ std::expected<ShopBuyPlan, ShopRefusal> PlanShopBuy(
   return plan;
 }
 
+namespace {
+
+constexpr int32_t kGoldenMapleLeafItemId = 4033247;
+
+bool IsSellableInventoryTab(const inventory::InventoryType tab) {
+  return tab >= inventory::InventoryType::kEquip &&
+         tab <= inventory::InventoryType::kEtc;
+}
+
+bool CanSellSlot(const character::CharacterData& character,
+                 const inventory::InventoryItem& held,
+                 const wz::ItemTemplate& source) {
+  const item::ItemSlotBase& base = item::Base(held.item);
+  if (base.item_id == kGoldenMapleLeafItemId || source.cash() != 0 ||
+      source.quest() != 0 || source.not_sale() != 0 || base.IsCashItem() ||
+      item::IsProtected(held.item) ||
+      std::holds_alternative<item::ItemSlotPet>(held.item)) {
+    return false;
+  }
+  if (const auto* equip = std::get_if<item::ItemSlotEquip>(&held.item);
+      equip != nullptr && equip->IsVestige()) {
+    return false;
+  }
+  return !item::IsOpenBagWithItems(held.item, character);
+}
+
+std::optional<SellableItem> InspectSellableSlot(
+    const character::CharacterData& character,
+    const inventory::InventoryType tab, const int16_t position,
+    const int64_t now) {
+  const inventory::Inventory& inventory = character.inventory(tab);
+  if (position < 1 || std::cmp_greater(position, inventory.slot_count()) ||
+      inventory.held(position) != 0) {
+    return std::nullopt;
+  }
+  const inventory::InventoryItem* held = inventory.Find(position);
+  if (held == nullptr) {
+    return std::nullopt;
+  }
+  const item::ItemSlotBase& base = item::Base(held->item);
+  if (base.IsExpired(now)) {
+    return std::nullopt;
+  }
+  const wz::ItemTemplate* source = wz::ItemInfo::Get().GetItem(base.item_id);
+  if (source == nullptr || !CanSellSlot(character, *held, *source)) {
+    return std::nullopt;
+  }
+  int32_t count = 1;
+  if (const auto* bundle = std::get_if<item::ItemSlotBundle>(&held->item)) {
+    count = bundle->number;
+  }
+  if (count <= 0) {
+    return std::nullopt;
+  }
+  const int64_t price = GetSellPrice(base.item_id, count);
+  if (price < 0 || price > kSellLimitPriceAtOnetime) {
+    return std::nullopt;
+  }
+  return SellableItem{.position = position,
+                      .item_id = base.item_id,
+                      .sn = held->sn,
+                      .count = count,
+                      .price = price};
+}
+
+}  // namespace
+
 std::expected<ShopSellPlan, ShopRefusal> PlanShopSell(
     const character::CharacterData& character, const NpcShop& shop,
     const ShopSellRequest& request, const int64_t now) {
@@ -1138,14 +1205,8 @@ std::expected<ShopSellPlan, ShopRefusal> PlanShopSell(
       item::Base(held->item).item_id != request.item_id) {
     return Refuse(ShopResultCode::kSellIncorrectRequest, "no such item");
   }
-  constexpr int32_t kGoldenMapleLeaf = 4033247;
-  if (request.item_id == kGoldenMapleLeaf || source->cash() != 0 ||
-      source->quest() != 0 || source->not_sale() != 0 ||
-      item::Base(held->item).IsCashItem() || donor::IsCloneSoda(*held)) {
+  if (!CanSellSlot(character, *held, *source)) {
     return Refuse(ShopResultCode::kSellIncorrectRequest, "cannot be sold");
-  }
-  if (item::IsOpenBagWithItems(held->item, character)) {
-    return Refuse(ShopResultCode::kSellIncorrectRequest, "open bag with items");
   }
   int32_t count = request.count;
   int32_t number = 1;
@@ -1175,6 +1236,79 @@ std::expected<ShopSellPlan, ShopRefusal> PlanShopSell(
     return Refuse(ShopResultCode::kSellIncorrectRequest, "the plan failed");
   }
   plan.change = *change;
+  return plan;
+}
+
+std::vector<SellableItem> ListSellableItems(
+    const character::CharacterData& character,
+    const inventory::InventoryType tab, const int64_t now) {
+  std::vector<SellableItem> items;
+  if (!IsSellableInventoryTab(tab)) {
+    return items;
+  }
+  const inventory::Inventory& inventory = character.inventory(tab);
+  items.reserve(inventory.size());
+  for (int16_t position = 1;
+       std::cmp_less_equal(position, inventory.slot_count()); ++position) {
+    if (const std::optional<SellableItem> item =
+            InspectSellableSlot(character, tab, position, now)) {
+      items.push_back(*item);
+    }
+  }
+  return items;
+}
+
+std::expected<ShopSellRangePlan, ShopRefusal> PlanShopSellRange(
+    const character::CharacterData& character,
+    const ShopSellRangeRequest& request, const int64_t now) {
+  if (!IsSellableInventoryTab(request.tab)) {
+    return Refuse(ShopResultCode::kSellIncorrectRequest, "bad tab");
+  }
+  const inventory::Inventory& inventory = character.inventory(request.tab);
+  if (request.start_position < 1 ||
+      request.end_position < request.start_position ||
+      std::cmp_greater(request.end_position, inventory.slot_count())) {
+    return Refuse(ShopResultCode::kSellIncorrectRequest, "bad position");
+  }
+  if (request.expected.empty() ||
+      request.expected.size() > constants::kInventoryMaxSlotCount) {
+    return Refuse(ShopResultCode::kSellIncorrectRequest, "nothing to sell");
+  }
+  const int64_t money_room = std::max<int64_t>(
+      0, constants::kMaxMoney - character.character_stat().money);
+  ShopSellRangePlan plan;
+  size_t expected_index = 0;
+  for (int16_t position = request.start_position;
+       position <= request.end_position; ++position) {
+    const std::optional<SellableItem> item =
+        InspectSellableSlot(character, request.tab, position, now);
+    if (!item) {
+      continue;
+    }
+    if (expected_index >= request.expected.size()) {
+      return Refuse(ShopResultCode::kSellIncorrectRequest, "inventory changed");
+    }
+    const ExpectedSellSlot& expected = request.expected[expected_index++];
+    if (expected.position != item->position || expected.sn != item->sn ||
+        expected.count != item->count) {
+      return Refuse(ShopResultCode::kSellIncorrectRequest, "inventory changed");
+    }
+    if (item->price > money_room - plan.money) {
+      return Refuse(ShopResultCode::kSellOverflow, "too many mesos");
+    }
+    if (!plan.change.Push({.type = inventory::InventoryOperationType::kRemove,
+                           .tab = request.tab,
+                           .position = position,
+                           .item_id = item->item_id})) {
+      return Refuse(ShopResultCode::kSellIncorrectRequest,
+                    "too many operations");
+    }
+    plan.money += item->price;
+    ++plan.sold_count;
+  }
+  if (plan.sold_count == 0 || expected_index != request.expected.size()) {
+    return Refuse(ShopResultCode::kSellIncorrectRequest, "inventory changed");
+  }
   return plan;
 }
 
