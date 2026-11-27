@@ -327,9 +327,9 @@ void SetSummonedManualCallSite(AttackReplayInput& input);
 [[nodiscard]] CalcDamageMob MakeLiveCalcDamageMob(
     const mob::Mob& mob, std::span<CalcDamageMobStatus> storage,
     std::span<const FreshMobStatus> previous = {});
-// Fills target in place for the packet target index, whose mob is mob,
-// against the attacker attacker_id of job
-void FillReplayTarget(ReplayTarget& target, size_t index, const mob::Mob& mob,
+// Fills target in place, rewinding the mob to the target byte the client sent
+void FillReplayTarget(ReplayTarget& target, size_t index,
+                      uint8_t sent_stat_index, const mob::Mob& mob,
                       const stat::TemporaryStats& temporary, int32_t job,
                       uint32_t attacker_id,
                       std::span<const FreshMobStatus> previous = {});

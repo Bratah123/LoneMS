@@ -82,6 +82,19 @@ struct MobTemporaryStatEntry {
   int32_t exp_bonus_r = 0;
 };
 
+// The attack's target byte keeps 7 bits of CMob +2124
+inline constexpr uint8_t kCalcDamageStatIndexMask = 0x7F;
+
+// One status an advance of CMob +2124 changed, and the entry it replaced
+struct MobStatChange {
+  std::optional<MobTemporaryStatEntry> before;
+  MobStatClock::time_point at;
+  MobStatFlag stat = MobStatFlag::kPAD;
+  uint8_t index_before = 0;
+};
+// The newest status changes a mob keeps for attacks sent before their LP 768
+inline constexpr size_t kMaxMobStatChanges = 4;
+
 // DecodeTemporary 0xD2A274 -> MobStat +612, whose attacks take the rate
 inline constexpr size_t kAddDamPartyOwnerExtra = 0;
 // DecodeTemporary 0xD2A281 -> MobStat +604, whose party takes it too
@@ -392,6 +405,9 @@ class Mob {
   [[nodiscard]] uint8_t calc_damage_stat_refreshes() const {
     return calc_damage_stat_refreshes_;
   }
+  // The changes since the target byte sent, nullopt when some were dropped
+  [[nodiscard]] std::optional<std::span<const MobStatChange>> StatChangesSince(
+      uint8_t sent) const;
   // MobStat +692 nTotalDotCount, the last Burned count LP 768 / 769 sent
   [[nodiscard]] int32_t total_dot_count() const { return total_dot_count_; }
   // MobStat +1144, the burns LP 768 sends for Burned
@@ -628,6 +644,9 @@ class Mob {
 
   // What a reset status leaves behind besides its entry
   void ClearTrailerData(MobStatFlag stat);
+  void RecordStatChange(MobStatFlag stat, const MobTemporaryStatEntry* before,
+                        MobStatClock::time_point now);
+  void AdvanceCalcDamageStatIndex(bool refresh_only);
 
   const wz::MobTemplate* template_;
   std::shared_ptr<const wz::MobTemplate> owned_template_;
@@ -654,6 +673,9 @@ class Mob {
   bool has_shooting_mob_stat_ = false;
   uint8_t calc_damage_stat_index_ = 0;
   uint8_t calc_damage_stat_refreshes_ = 0;
+  // The oldest index whose changes stat_changes_ still holds whole
+  uint8_t stat_changes_from_ = 0;
+  util::FixedVector<MobStatChange, kMaxMobStatChanges> stat_changes_;
   MobStatFlags temporary_flags_;
   util::FixedVector<MobTemporaryStatEntry, kMaxMobTemporaryStats>
       temporary_stats_;

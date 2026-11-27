@@ -119,10 +119,13 @@ struct PartyQuestClearReward {
   // Before the NX rate
   int32_t nx_credit = 0;
   int32_t maple_point = 0;
+  int32_t vote_point = 0;
+  int32_t donation_point = 0;
   std::vector<inventory::ItemDelta> items;
 
   [[nodiscard]] bool empty() const {
-    return meso == 0 && nx_credit == 0 && maple_point == 0 && items.empty();
+    return meso == 0 && nx_credit == 0 && maple_point == 0 && vote_point == 0 &&
+           donation_point == 0 && items.empty();
   }
 };
 
@@ -437,6 +440,8 @@ class PartyQuestRun {
   void FlushKillCounts(FieldInstance& instance);
   // Synchronous, while the user still stands in one of the run's fields
   void OnMemberLeaving(FieldInstance& instance, user::User& user);
+  // A leaves exit taken after the play is cleared skips the reward stage
+  void RecordClearAtLeavesExit(user::User& user);
   // The user is in the bound party, or the run is bound to none
   [[nodiscard]] bool IsBoundTo(const user::User& user) const;
   [[nodiscard]] uint32_t leader_id() const { return leader_id_; }

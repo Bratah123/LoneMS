@@ -37,8 +37,9 @@ using character::TimedRecordPeriod;
 constexpr size_t kMaxPqEntryNameLength = 64;
 constexpr std::string_view kPqEntryRootTable = "pq";
 constexpr std::string_view kPqEntryCountKey = "count";
-constexpr std::array<std::string_view, 6> kPqEntryGroupFields = {
-    "name", "pquest", "quest", "record_key", "limit", "period"};
+constexpr std::array<std::string_view, 11> kPqEntryGroupFields = {
+    "name",  "pquest", "quest", "record_key",   "limit", "period",
+    "mesos", "nx",     "vp",    "maple_points", "dp"};
 
 PqEntryInfo& MutablePqEntryInfo() {
   static PqEntryInfo info;
@@ -151,7 +152,7 @@ bool CheckPqEntryFields(PqEntryLoader& loader, const toml::table& table,
     if (!std::ranges::contains(kPqEntryGroupFields, field.str())) {
       loader.Error(node.source(), PqEntryFieldName(key, field.str()),
                    "unknown key (valid: name, pquest, quest, record_key, "
-                   "limit, period)");
+                   "limit, period, mesos, nx, maple_points, vp, dp)");
       known = false;
     }
   }
@@ -228,6 +229,43 @@ bool ReadPqEntryRecordKey(PqEntryLoader& loader, const toml::table& table,
   return true;
 }
 
+bool ReadPqEntryRewardAmount(PqEntryLoader& loader, const toml::table& table,
+                             const std::string_view key,
+                             const std::string_view field,
+                             std::optional<int32_t>& amount) {
+  const toml::node* node = table.get(field);
+  if (node == nullptr) {
+    return true;
+  }
+  const std::optional<int64_t> value = node->value_exact<int64_t>();
+  if (!value || *value < 0 || !std::in_range<int32_t>(*value)) {
+    loader.Error(node->source(), PqEntryFieldName(key, field),
+                 std::format("must be an integer from 0 to {}",
+                             std::numeric_limits<int32_t>::max()));
+    return false;
+  }
+  amount = static_cast<int32_t>(*value);
+  return true;
+}
+
+bool ReadPqEntryReward(PqEntryLoader& loader, const toml::table& table,
+                       const std::string_view key, PqEntryReward& reward) {
+  bool valid =
+      ReadPqEntryRewardAmount(loader, table, key, "mesos", reward.meso);
+  valid = ReadPqEntryRewardAmount(loader, table, key, "nx", reward.nx_credit) &&
+          valid;
+  valid = ReadPqEntryRewardAmount(loader, table, key, "maple_points",
+                                  reward.maple_point) &&
+          valid;
+  valid =
+      ReadPqEntryRewardAmount(loader, table, key, "vp", reward.vote_point) &&
+      valid;
+  valid = ReadPqEntryRewardAmount(loader, table, key, "dp",
+                                  reward.donation_point) &&
+          valid;
+  return valid;
+}
+
 std::optional<PqEntryGroup> ParsePqEntryGroup(PqEntryLoader& loader,
                                               const std::string_view key,
                                               const toml::node& node) {
@@ -277,6 +315,7 @@ std::optional<PqEntryGroup> ParsePqEntryGroup(PqEntryLoader& loader,
   valid = ReadPqEntryPQuest(loader, *table, key, group) && valid;
   valid = ReadPqEntryQuest(loader, *table, key, group) && valid;
   valid = ReadPqEntryRecordKey(loader, *table, key, group) && valid;
+  valid = ReadPqEntryReward(loader, *table, key, group.reward) && valid;
   if (group.daily_challenge != 0 && group.quest != 0) {
     loader.Error(table->get("quest")->source(), PqEntryFieldName(key, "quest"),
                  "conflicts with the PQuest.img dailyChallenge");

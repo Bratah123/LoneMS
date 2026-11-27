@@ -857,7 +857,8 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
           now);
       continue;
     }
-    combat::FillReplayTarget(replay_targets[accepted.target_count], index, *mob,
+    combat::FillReplayTarget(replay_targets[accepted.target_count], index,
+                             target.calc_damage_stat_index, *mob,
                              owner.buffs().temporary_stats(), job,
                              owner.character_id());
     accepted.targets[accepted.target_count++] = target;

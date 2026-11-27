@@ -3,6 +3,15 @@
 # record_key = "<key>" | optional timed record key when neither dailyChallenge nor quest is used (default: "pq.<key>")
 # limit = <num> | how many times a player can enter that PQ daily or weekly
 # period = "day" or "week" | whether the PQ resets on daily or weekly
+#
+# Optional clear rewards: what every member gains once per cleared run of any event in the group.
+# A row replaces that amount in the event script's clearReward; leave it out to keep the script's.
+# mesos = <num> | mesos, not multiplied by the meso rate
+# nx = <num> | NX Credit, multiplied by the nx rate
+# maple_points = <num> | Maple Points, multiplied by the nx rate
+# vp = <num> | Vote Points
+# dp = <num> | Donation Points
+# A PQ that has no clear (Evolution System) never pays these.
 
 [pq.lord_pirate]
 name = "Lord Pirate"

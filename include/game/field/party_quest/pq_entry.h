@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -25,6 +26,16 @@ enum class PqEntryStorage : uint8_t {
   kQuestEx,
 };
 
+// Per member per clear. Unset keeps the event script's clearReward amount
+struct PqEntryReward {
+  std::optional<int32_t> meso;
+  // Before the NX rate
+  std::optional<int32_t> nx_credit;
+  std::optional<int32_t> maple_point;
+  std::optional<int32_t> vote_point;
+  std::optional<int32_t> donation_point;
+};
+
 struct PqEntryGroup {
   std::string key;
   std::string name;
@@ -35,6 +46,7 @@ struct PqEntryGroup {
   uint16_t quest = 0;
   std::string record_key;
   PqEntryStorage storage = PqEntryStorage::kTimedRecord;
+  PqEntryReward reward;
 };
 
 struct PqEntryLoadResult {

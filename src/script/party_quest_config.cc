@@ -422,16 +422,12 @@ std::optional<std::string> ReadClearReward(
       PartyQuestInt(thread, reward, "nxCredit").value_or(0);
   const int64_t maple_point =
       PartyQuestInt(thread, reward, "maplePoint").value_or(0);
-  if (meso < 0 || !std::in_range<int32_t>(meso)) {
-    return std::format("clearReward.meso must be 0-{}",
-                       std::numeric_limits<int32_t>::max());
-  }
-  const auto cash_grant = [](const int64_t value) {
-    return value >= 0 && value <= game::constants::kMaxPartyQuestCashGrant;
+  const auto grant = [](const int64_t value) {
+    return value >= 0 && std::in_range<int32_t>(value);
   };
-  if (!cash_grant(nx_credit) || !cash_grant(maple_point)) {
-    return std::format("clearReward.nxCredit and maplePoint must be 0-{}",
-                       game::constants::kMaxPartyQuestCashGrant);
+  if (!grant(meso) || !grant(nx_credit) || !grant(maple_point)) {
+    return std::format("clearReward.meso, nxCredit and maplePoint must be 0-{}",
+                       std::numeric_limits<int32_t>::max());
   }
   out.meso = static_cast<int32_t>(meso);
   out.nx_credit = static_cast<int32_t>(nx_credit);

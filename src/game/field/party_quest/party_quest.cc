@@ -76,6 +76,15 @@ void ShowPartyQuestCashGain(user::User& user,
     user.socket().SendPacket(net::packets::wvs_context::ScriptProgressMessage(
         std::format("You have gained {} Maple Points.", points.maple_point)));
   }
+  if (points.vote_point > 0) {
+    user.socket().SendPacket(net::packets::wvs_context::ScriptProgressMessage(
+        std::format("You have gained {} Vote Points.", points.vote_point)));
+  }
+  if (points.donation_point > 0) {
+    user.socket().SendPacket(
+        net::packets::wvs_context::ScriptProgressMessage(std::format(
+            "You have gained {} Donation Points.", points.donation_point)));
+  }
 }
 
 // A kKillTotal stage counts toward both goals, so one line shows both
@@ -330,6 +339,13 @@ std::optional<std::string> CompletePartyQuestDefinition(
         definition.record_daily_quest != 0 || !definition.daily_key.empty()) {
       return "partyQuest.daily cannot be combined with partyQuest.pqEntry";
     }
+    const PqEntryReward& row = definition.pq_entry->reward;
+    PartyQuestClearReward& reward = definition.clear_reward;
+    reward.meso = row.meso.value_or(reward.meso);
+    reward.nx_credit = row.nx_credit.value_or(reward.nx_credit);
+    reward.maple_point = row.maple_point.value_or(reward.maple_point);
+    reward.vote_point = row.vote_point.value_or(reward.vote_point);
+    reward.donation_point = row.donation_point.value_or(reward.donation_point);
   } else if (definition.daily_challenge != 0) {
     if (definition.record_daily_quest != 0) {
       return "daily.quest conflicts with the PQuest.img dailyChallenge";
@@ -1009,6 +1025,12 @@ void PartyQuestRun::RecordClear(user::User& user) {
   RecordBestTime(user);
 }
 
+void PartyQuestRun::RecordClearAtLeavesExit(user::User& user) {
+  if (IsPlayCleared()) {
+    RecordClear(user);
+  }
+}
+
 void PartyQuestRun::PayClearReward(user::User& user) const {
   PartyQuestClearReward reward = definition_->clear_reward;
   if (rules_ != nullptr) {
@@ -1020,9 +1042,12 @@ void PartyQuestRun::PayClearReward(user::User& user) const {
   const server::ServerSettings& settings = server::GetServerSettings();
   const user::ExchangePoints points{
       .maple_point = settings.ApplyNxRate(std::max(reward.maple_point, 0)),
+      .vote_point = std::max(reward.vote_point, 0),
+      .donation_point = std::max(reward.donation_point, 0),
       .nx_credit = settings.ApplyNxRate(std::max(reward.nx_credit, 0))};
   const int32_t meso = std::max(reward.meso, 0);
-  if (meso == 0 && points.maple_point == 0 && points.nx_credit == 0 &&
+  if (meso == 0 && points.maple_point == 0 && points.vote_point == 0 &&
+      points.donation_point == 0 && points.nx_credit == 0 &&
       reward.items.empty()) {
     return;
   }
@@ -1077,18 +1102,26 @@ void PartyQuestRun::PayClearReward(user::User& user) const {
       ShowPartyQuestCashGain(user, maple_point);
     }
   }
-  if (points.nx_credit > 0) {
-    const user::ExchangePoints nx_credit{.nx_credit = points.nx_credit};
-    if (const std::optional<inventory::InventoryError> error =
-            user_inventory.ExchangeItems({}, 0, false, nx_credit)) {
-      util::LogError(
-          "[PartyQuest] {}: {} NX Credit for character {} lost (error {})",
-          definition_->name, points.nx_credit, user.character_id(),
-          std::to_underlying(*error));
-    } else {
-      ShowPartyQuestCashGain(user, nx_credit);
+  const auto pay_unboxed = [&](const user::ExchangePoints& part,
+                               const int32_t amount,
+                               const std::string_view currency) {
+    if (amount <= 0) {
+      return;
     }
-  }
+    if (const std::optional<inventory::InventoryError> error =
+            user_inventory.ExchangeItems({}, 0, false, part)) {
+      util::LogError("[PartyQuest] {}: {} {} for character {} lost (error {})",
+                     definition_->name, amount, currency, user.character_id(),
+                     std::to_underlying(*error));
+    } else {
+      ShowPartyQuestCashGain(user, part);
+    }
+  };
+  pay_unboxed({.nx_credit = points.nx_credit}, points.nx_credit, "NX Credit");
+  pay_unboxed({.vote_point = points.vote_point}, points.vote_point,
+              "Vote Points");
+  pay_unboxed({.donation_point = points.donation_point}, points.donation_point,
+              "Donation Points");
   if (boxed) {
     user.socket().SendPacket(net::packets::user::UserChatMsg(
         net::packets::user::ChatLogType::kSystem,
@@ -1776,8 +1809,11 @@ PartyQuestPortalResult TakePartyQuestPortal(user::User& user,
   TransferTarget target;
   target.field_id = exit.to;
   target.instance = exit.leaves ? kSharedInstance : instance->id();
-  if (exit.leaves && run->rules() != nullptr) {
-    run->rules()->OnLeavesExit(*instance, user, exit);
+  if (exit.leaves) {
+    run->RecordClearAtLeavesExit(user);
+    if (run->rules() != nullptr) {
+      run->rules()->OnLeavesExit(*instance, user, exit);
+    }
   }
   manager.TransferUser(user, target, now);
   return PartyQuestPortalResult::kAnswered;

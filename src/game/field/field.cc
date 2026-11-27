@@ -1842,7 +1842,8 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
       chain_points[chain_count++] =
           mob::GetMobTargetPoint(*mob, {.x = origin_x, .y = origin_y});
     }
-    combat::FillReplayTarget(replay_targets[accepted.target_count], index, *mob,
+    combat::FillReplayTarget(replay_targets[accepted.target_count], index,
+                             target.calc_damage_stat_index, *mob,
                              user.buffs().temporary_stats(), input.user.job,
                              user.character_id(),
                              user.combat().fresh_mob_statuses());

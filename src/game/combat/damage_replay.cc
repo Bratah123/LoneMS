@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -39,6 +40,8 @@
 #include "user/stat/user_buffs.h"
 #include "user/stat/user_stat.h"
 #include "user/user.h"
+#include "util/find.h"
+#include "util/fixed_vector.h"
 #include "util/log.h"
 #include "util/numeric.h"
 #include "wz/item_info.h"
@@ -79,8 +82,6 @@ constexpr int32_t kBeastTamerHawkMobCount = 1;
 constexpr int32_t kBeastTamerHawkMagicKeyDown = 0;
 // TryDoingForceAtomAttack_NonTarget 0x151811A pushes nMobCount 1 per mob
 constexpr int32_t kNonTargetForceAtomMobCount = 1;
-// The attack target byte carries CMob +2124 in its low seven bits
-constexpr uint8_t kCalcDamageStatIndexMask = 0x7F;
 // is_admin_job 0x6A0380: get_job_category 9
 constexpr int32_t kAdminJobCategory = 9;
 // Job_IsIn61To63 0xD43920: jobs 61 to 63 attack as bInvincible too
@@ -1106,11 +1107,50 @@ std::string_view ReplayVariantKindName(const ReplayVariantKind kind) {
   return "unknown";
 }
 
-CalcDamageMob MakeLiveCalcDamageMob(
-    const mob::Mob& mob, const std::span<CalcDamageMobStatus> storage,
+namespace {
+
+using MobStatusList =
+    util::FixedVector<mob::MobTemporaryStatEntry, mob::kMaxMobTemporaryStats>;
+
+struct RewoundMobStatuses {
+  MobStatusList statuses;
+  mob::MobStatFlags flags;
+};
+
+// The statuses the mob held at the client's target byte sent
+std::optional<RewoundMobStatuses> RewindMobStatuses(
+    const mob::Mob& mob, const uint8_t sent,
+    const std::chrono::steady_clock::time_point now) {
+  const std::optional<std::span<const mob::MobStatChange>> changes =
+      mob.StatChangesSince(sent);
+  if (!changes || (!changes->empty() && now - changes->front().at >
+                                            constants::kFreshMobStatusWindow)) {
+    return std::nullopt;
+  }
+  RewoundMobStatuses rewound{.statuses = {}, .flags = mob.temporary_flags()};
+  for (const mob::MobTemporaryStatEntry& entry : mob.temporary_stats()) {
+    rewound.statuses.TryPush(entry);
+  }
+  for (const mob::MobStatChange& change : std::views::reverse(*changes)) {
+    rewound.statuses.EraseIf([&](const mob::MobTemporaryStatEntry& entry) {
+      return entry.stat == change.stat;
+    });
+    if (change.before) {
+      rewound.statuses.TryPush(*change.before);
+      rewound.flags.Set(change.stat);
+    } else {
+      rewound.flags.Reset(change.stat);
+    }
+  }
+  return rewound;
+}
+
+CalcDamageMob MakeCalcDamageMobFromStatuses(
+    const mob::Mob& mob, const std::span<const mob::MobTemporaryStatEntry> held,
+    const bool has_temporary_stat, const std::span<CalcDamageMobStatus> storage,
     const std::span<const FreshMobStatus> previous) {
   CalcDamageMob live = MakeCalcDamageMob(
-      mob.mob_template(), mob.client_max_hp(), mob.has_temporary_stat());
+      mob.mob_template(), mob.client_max_hp(), has_temporary_stat);
   live.mob_id = static_cast<int32_t>(mob.object_id());
   live.boss = mob.IsBossMob();
   live.total_dot_count = mob.total_dot_count();
@@ -1119,7 +1159,7 @@ CalcDamageMob MakeLiveCalcDamageMob(
   live.unknown_immune_696 = mob.mob_template().p_immune() != 0;
   size_t count = 0;
   const auto now = std::chrono::steady_clock::now();
-  for (const mob::MobTemporaryStatEntry& current : mob.temporary_stats()) {
+  for (const mob::MobTemporaryStatEntry& current : held) {
     const auto found =
         std::ranges::find_if(previous, [&](const FreshMobStatus& before) {
           return before.mob_id == mob.object_id() &&
@@ -1199,21 +1239,46 @@ CalcDamageMob MakeLiveCalcDamageMob(
   return live;
 }
 
+}  // namespace
+
+CalcDamageMob MakeLiveCalcDamageMob(
+    const mob::Mob& mob, const std::span<CalcDamageMobStatus> storage,
+    const std::span<const FreshMobStatus> previous) {
+  return MakeCalcDamageMobFromStatuses(
+      mob, mob.temporary_stats(), mob.has_temporary_stat(), storage, previous);
+}
+
 void FillReplayTarget(ReplayTarget& target, const size_t index,
-                      const mob::Mob& mob,
+                      const uint8_t sent_stat_index, const mob::Mob& mob,
                       const stat::TemporaryStats& temporary, const int32_t job,
                       const uint32_t attacker_id,
                       const std::span<const FreshMobStatus> previous) {
   target.index = index;
-  target.mob = MakeLiveCalcDamageMob(mob, target.statuses);
+  target.calc_damage_stat_index = mob.calc_damage_stat_index();
+  target.calc_damage_stat_refreshes = mob.calc_damage_stat_refreshes();
   const auto now = std::chrono::steady_clock::now();
-  for (const auto& before : previous) {
-    if (before.mob_id == mob.object_id() &&
-        now - before.at <= constants::kFreshMobStatusWindow) {
-      target.previous_stat_index = before.stat_index;
-      target.previous_mob =
-          MakeLiveCalcDamageMob(mob, target.previous_statuses, previous);
-      break;
+  // The client computed the hit before an LP 768 / 769 it had not handled
+  std::optional<RewoundMobStatuses> rewound;
+  if (!IsMobStatInStep(sent_stat_index, target)) {
+    rewound = RewindMobStatuses(mob, sent_stat_index, now);
+  }
+  const std::span<const mob::MobTemporaryStatEntry> held =
+      rewound ? rewound->statuses.span() : mob.temporary_stats();
+  if (rewound) {
+    target.calc_damage_stat_index = sent_stat_index;
+    target.calc_damage_stat_refreshes = 0;
+    target.mob = MakeCalcDamageMobFromStatuses(
+        mob, held, !rewound->flags.IsEmpty(), target.statuses, {});
+  } else {
+    target.mob = MakeLiveCalcDamageMob(mob, target.statuses);
+    for (const auto& before : previous) {
+      if (before.mob_id == mob.object_id() &&
+          now - before.at <= constants::kFreshMobStatusWindow) {
+        target.previous_stat_index = before.stat_index;
+        target.previous_mob =
+            MakeLiveCalcDamageMob(mob, target.previous_statuses, previous);
+        break;
+      }
     }
   }
   const wz::MobTemplate& mob_template = mob.mob_template();
@@ -1240,17 +1305,17 @@ void FillReplayTarget(ReplayTarget& target, const size_t index,
     target.previous_mob.job_fixed_damage = target.mob.job_fixed_damage;
     target.previous_mob.job_fixed_damage_value = rule->value;
   }
-  const mob::MobTemporaryStatEntry* speed =
-      mob.GetTemporaryStat(mob::MobStatFlag::kSpeed);
+  const mob::MobTemporaryStatEntry* speed = util::FindPtr(
+      held, mob::MobStatFlag::kSpeed, &mob::MobTemporaryStatEntry::stat);
   target.freeze_count =
       speed == nullptr ? 0 : speed->extra[mob::kIceCountExtra];
-  const mob::MobTemporaryStatEntry* ember =
-      mob.GetTemporaryStat(mob::MobStatFlag::kEmber);
+  const mob::MobTemporaryStatEntry* ember = util::FindPtr(
+      held, mob::MobStatFlag::kEmber, &mob::MobTemporaryStatEntry::stat);
   target.ember = ember != nullptr && ember->extra[mob::kEmberValueExtra] != 0;
   target.previous_freeze_count = target.freeze_count;
   target.previous_ember = target.ember;
   for (const auto& before : previous) {
-    if (before.mob_id != mob.object_id() ||
+    if (rewound || before.mob_id != mob.object_id() ||
         now - before.at > constants::kFreshMobStatusWindow) {
       continue;
     }
@@ -1262,8 +1327,6 @@ void FillReplayTarget(ReplayTarget& target, const size_t index,
           before.before && before.before->extra[mob::kEmberValueExtra] != 0;
     }
   }
-  target.calc_damage_stat_index = mob.calc_damage_stat_index();
-  target.calc_damage_stat_refreshes = mob.calc_damage_stat_refreshes();
   target.client_mp = mob.GetClientMp(attacker_id);
   target.mob_template = &mob_template;
   target.mob_job_category = mob_template.mob_job_category();
@@ -1369,7 +1432,7 @@ CalcDamageSupport GetReplaySupport(const AttackReplayInput& input,
 // An LP 768 that only refreshed a status changed no CalcDamage input
 bool IsMobStatInStep(const uint8_t sent, const ReplayTarget& target) {
   const auto behind = static_cast<uint8_t>(
-      (target.calc_damage_stat_index - sent) & kCalcDamageStatIndexMask);
+      (target.calc_damage_stat_index - sent) & mob::kCalcDamageStatIndexMask);
   return behind <= target.calc_damage_stat_refreshes;
 }
 

@@ -65,8 +65,6 @@ constexpr int64_t kHpPercentFull = 100;
 // MobStat::DecodeTemporary 0xD29020 expires a block at now + 500 * t
 constexpr int64_t kMobStatTimeUnitMillis = 500;
 
-// The attack's target byte keeps 7 bits of CMob +2124
-constexpr uint8_t kMaxCalcDamageStatRefreshes = 0x7F;
 constexpr uint8_t kFlaggedExtrasSet = 1;
 
 bool HasAppearOption(const MobAppearType appear) {
@@ -343,20 +341,75 @@ int64_t Mob::TakeHpRecovery(const MobStatClock::time_point now) {
 
 MobStatFlags Mob::ResetTemporaryStat(const MobStatFlags& flags) {
   MobStatFlags reset;
+  const auto now = MobStatClock::now();
   temporary_stats_.EraseIf([&](const MobTemporaryStatEntry& entry) {
     if (!flags.Test(entry.stat)) {
       return false;
     }
+    RecordStatChange(entry.stat, &entry, now);
     temporary_flags_.Reset(entry.stat);
     reset.Set(entry.stat);
     ClearTrailerData(entry.stat);
     return true;
   });
   if (!reset.IsEmpty()) {
-    ++calc_damage_stat_index_;
-    calc_damage_stat_refreshes_ = 0;
+    AdvanceCalcDamageStatIndex(false);
   }
   return reset;
+}
+
+void Mob::RecordStatChange(const MobStatFlag stat,
+                           const MobTemporaryStatEntry* const before,
+                           const MobStatClock::time_point now) {
+  if (stat_changes_.full()) {
+    stat_changes_from_ =
+        static_cast<uint8_t>(stat_changes_[0].index_before + 1);
+    stat_changes_.Erase(stat_changes_.begin());
+  }
+  stat_changes_.TryPush(MobStatChange{
+      .before = before == nullptr
+                    ? std::nullopt
+                    : std::optional<MobTemporaryStatEntry>(*before),
+      .at = now,
+      .stat = stat,
+      .index_before = calc_damage_stat_index_});
+}
+
+void Mob::AdvanceCalcDamageStatIndex(const bool refresh_only) {
+  ++calc_damage_stat_index_;
+  calc_damage_stat_refreshes_ =
+      refresh_only
+          ? static_cast<uint8_t>(std::min<int>(calc_damage_stat_refreshes_ + 1,
+                                               kCalcDamageStatIndexMask))
+          : uint8_t{0};
+  const auto distance = [this](const uint8_t index) {
+    return static_cast<uint8_t>(calc_damage_stat_index_ - index);
+  };
+  // The 7-bit target byte cannot name an index further back than this
+  if (distance(stat_changes_from_) > kCalcDamageStatIndexMask) {
+    stat_changes_from_ = static_cast<uint8_t>(calc_damage_stat_index_ -
+                                              kCalcDamageStatIndexMask);
+    stat_changes_.EraseIf([&](const MobStatChange& change) {
+      return distance(change.index_before) > kCalcDamageStatIndexMask;
+    });
+  }
+}
+
+std::optional<std::span<const MobStatChange>> Mob::StatChangesSince(
+    const uint8_t sent) const {
+  const auto lag = static_cast<uint8_t>((calc_damage_stat_index_ - sent) &
+                                        kCalcDamageStatIndexMask);
+  if (lag >
+      static_cast<uint8_t>(calc_damage_stat_index_ - stat_changes_from_)) {
+    return std::nullopt;
+  }
+  const std::span<const MobStatChange> held = stat_changes_.span();
+  const auto first =
+      std::ranges::find_if(held, [&](const MobStatChange& change) {
+        return static_cast<uint8_t>(calc_damage_stat_index_ -
+                                    change.index_before) <= lag;
+      });
+  return held.subspan(static_cast<size_t>(first - held.begin()));
 }
 
 int64_t Mob::max_hp() const {
@@ -660,6 +713,7 @@ MobStatFlags Mob::SetTemporaryStat(
     const std::span<const MobTemporaryStatEntry> entries) {
   MobStatFlags changed;
   bool refresh_only = true;
+  const auto now = MobStatClock::now();
   for (const MobTemporaryStatEntry& entry : entries) {
     if (RefusesTemporaryStat(entry)) {
       util::LogDebug("[Mob] {} ({}) refused player skill {} stat {}",
@@ -677,10 +731,12 @@ MobStatFlags Mob::SetTemporaryStat(
       if (held->value != entry.value || held->reason != entry.reason ||
           held->extra != entry.extra) {
         refresh_only = false;
+        RecordStatChange(entry.stat, held, now);
       }
       *held = entry;
     } else if (temporary_stats_.TryPush(entry) != nullptr) {
       refresh_only = false;
+      RecordStatChange(entry.stat, nullptr, now);
     } else {
       continue;
     }
@@ -688,12 +744,7 @@ MobStatFlags Mob::SetTemporaryStat(
     changed.Set(entry.stat);
   }
   if (!changed.IsEmpty()) {
-    ++calc_damage_stat_index_;
-    calc_damage_stat_refreshes_ =
-        refresh_only
-            ? static_cast<uint8_t>(std::min<int>(
-                  calc_damage_stat_refreshes_ + 1, kMaxCalcDamageStatRefreshes))
-            : uint8_t{0};
+    AdvanceCalcDamageStatIndex(refresh_only);
   }
   return changed;
 }
@@ -705,14 +756,14 @@ MobStatFlags Mob::ResetExpiredTemporaryStats(
     if (entry.expire > now) {
       return false;
     }
+    RecordStatChange(entry.stat, &entry, now);
     temporary_flags_.Reset(entry.stat);
     reset.Set(entry.stat);
     ClearTrailerData(entry.stat);
     return true;
   });
   if (!reset.IsEmpty()) {
-    ++calc_damage_stat_index_;
-    calc_damage_stat_refreshes_ = 0;
+    AdvanceCalcDamageStatIndex(false);
   }
   return reset;
 }
@@ -1110,8 +1161,7 @@ void Mob::NoteReportedAttack(const int32_t attack_index,
   reported_attack_.opened_at = now;
 }
 
-std::chrono::milliseconds MobAttackShowLength(
-    const wz::MobAttackInfo& attack) {
+std::chrono::milliseconds MobAttackShowLength(const wz::MobAttackInfo& attack) {
   const int32_t showing_ms = std::max(
       {attack.attack_after, attack.action_duration, attack.art_repeat_time, 0});
   return std::chrono::milliseconds(showing_ms) +
