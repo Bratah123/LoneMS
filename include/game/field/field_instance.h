@@ -263,6 +263,7 @@ struct FieldInstanceConfig {
   std::vector<InstanceDeathReturn> death_returns;
   std::vector<int32_t> clear_diseases;
   std::vector<int32_t> drain_fields;
+  std::vector<int32_t> non_lethal_drain_fields;
   std::optional<InstanceSharedRoom> shared_room;
   std::optional<InstanceOutsideReactors> outside_reactors;
 };
@@ -323,6 +324,13 @@ class FieldInstance {
   [[nodiscard]] bool DrainsPercentHpIn(int32_t field_id) const {
     return std::ranges::contains(config_.drain_fields, field_id);
   }
+  [[nodiscard]] bool DrainsNonLethallyIn(int32_t field_id) const {
+    return std::ranges::contains(config_.non_lethal_drain_fields, field_id);
+  }
+  [[nodiscard]] uint32_t party_id() const {
+    return creator_party_id_.value_or(0);
+  }
+  void BindCreatorParty(uint32_t party_id);
   [[nodiscard]] FieldInstanceOwner* owner() const { return owner_.get(); }
   [[nodiscard]] FieldManager& manager() const { return *manager_; }
   [[nodiscard]] FieldClock::time_point created() const { return created_; }
@@ -521,6 +529,7 @@ class FieldInstance {
   std::optional<FieldClock::time_point> deadline_;
   FieldClock::time_point empty_since_;
   std::vector<uint32_t> members_;
+  std::optional<uint32_t> creator_party_id_;
   std::vector<Timer> timers_;
   std::deque<FieldInstanceEvent> events_;
   std::vector<InstanceWarp> warps_;

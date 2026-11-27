@@ -855,6 +855,16 @@ struct MobSkillMetaTable {
   return true;
 }
 
+constexpr size_t kBalogDisableHiddenExtra = 1;
+
+[[nodiscard]] bool IsMobHeldPassiveByClient(const Mob& mob) {
+  if (const MobTemporaryStatEntry* balog_disable =
+          mob.GetTemporaryStat(MobStatFlag::kBalogDisable)) {
+    return balog_disable->extra[kBalogDisableHiddenExtra] != 0;
+  }
+  return mob.mob_template().disable() != 0;
+}
+
 }  // namespace
 
 MobSkillFamily GetMobSkillFamily(const int32_t skill) {
@@ -1516,7 +1526,7 @@ void MobSkillState::StartSpawnCooldowns(
 std::optional<MobSkillCommand> WzPickNextSkill(
     const Mob& mob, MobBehaviorContext& context,
     const MobSkillPickContext& pick) {
-  if (mob.dead()) {
+  if (mob.dead() || IsMobHeldPassiveByClient(mob)) {
     return std::nullopt;
   }
   const std::span<const wz::MobSkillInfo> skills = mob.mob_template().skills();

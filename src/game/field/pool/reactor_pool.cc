@@ -19,6 +19,7 @@
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
 #include "game/inventory/inventory.h"
+#include "game/profession/profession.h"
 #include "game/quest/quest_demand.h"
 #include "net/packets/field/reactor_pool_packet.h"
 #include "user/user.h"
@@ -128,6 +129,31 @@ void LogRefused(const user::User& user, const ObjectId object_id,
                 const std::string_view reason) {
   util::LogInfo("[Reactor] {} refused for character {}: {}", object_id,
                 user.character_id(), reason);
+}
+
+bool ReactorStillChanging(const Reactor& reactor,
+                          const FieldClock::time_point now) {
+  return now < reactor.last_hit + std::max(reactor.last_change_delay,
+                                           kMinReactorHitInterval);
+}
+
+bool ReactorChangeStillArriving(const Reactor& reactor,
+                                const FieldClock::time_point now) {
+  return now - reactor.last_hit < kMinReactorHitInterval;
+}
+
+uint16_t ClampReactorHitDelay(const uint16_t delay) {
+  return static_cast<uint16_t>(
+      std::min<int64_t>(delay, kMaxReactorHitDelay.count()));
+}
+
+void SendRefusedHitReset(const user::User& user, const Reactor& reactor,
+                         const FieldClock::time_point now) {
+  if (ReactorChangeStillArriving(reactor, now)) {
+    return;
+  }
+  user.socket().SendPacket(
+      net::packets::reactor_pool::ReactorResetState(reactor));
 }
 
 bool HasFindItemEvent(const wz::ReactorTemplate& reactor) {
@@ -257,6 +283,7 @@ ObjectId ReactorPool::SpawnScripted(const int32_t template_id, const int16_t x,
                                .flip = flip,
                                .name = {},
                                .last_hit = {},
+                               .last_change_delay = {},
                                .last_clicker = 0,
                                .last_click = {},
                                .gatherer_id = 0,
@@ -295,6 +322,7 @@ ObjectId ReactorPool::Insert(const size_t spawn_index,
                                .flip = position.flip,
                                .name = placement.name,
                                .last_hit = {},
+                               .last_change_delay = {},
                                .last_clicker = 0,
                                .last_click = {},
                                .gatherer_id = 0,
@@ -421,31 +449,35 @@ std::optional<ReactorHitResult> ReactorPool::OnHit(
   if (reactor == nullptr) {
     return std::nullopt;
   }
+  const auto refuse = [&](const std::string_view reason) {
+    if (!reason.empty()) {
+      LogRefused(user, request.object_id, reason);
+    }
+    SendRefusedHitReset(user, *reactor, now);
+    return std::nullopt;
+  };
   const wz::ReactorTemplate& data = *reactor->reactor_template;
   if (data.not_hitable() != 0) {
-    LogRefused(user, request.object_id, "not hitable");
-    return std::nullopt;
+    return refuse("not hitable");
   }
-  // CReactorPool::FindHitReactor 0xC1D510 at 0xC1D9C1: quest must be active
   if (data.quest() != 0 &&
       (!std::in_range<uint16_t>(data.quest()) ||
        quest::GetQuestState(user.character_data(),
                             static_cast<uint16_t>(data.quest())) !=
            quest::QuestState::kPerform)) {
-    LogRefused(user, request.object_id, "its quest is not in progress");
-    return std::nullopt;
+    return refuse("its quest is not in progress");
   }
   if (!InReach(user, *reactor)) {
-    LogRefused(user, request.object_id, "out of reach");
-    return std::nullopt;
+    return refuse("out of reach");
   }
-  if (now - reactor->last_hit < kMinReactorHitInterval) {
-    return std::nullopt;
+  if (ReactorStillChanging(*reactor, now)) {
+    return refuse({});
   }
   const wz::ReactorState* state = FindState(*reactor);
   if (state == nullptr) {
-    return std::nullopt;
+    return refuse("its state is missing from Reactor.wz");
   }
+  const uint16_t delay = ClampReactorHitDelay(request.delay);
   for (size_t index = 0; index < state->events.size(); ++index) {
     const wz::ReactorEvent& event = state->events[index];
     if (event.type < 0 || event.type > kMaxHitEventType) {
@@ -457,10 +489,21 @@ std::optional<ReactorHitResult> ReactorPool::OnHit(
          !std::ranges::contains(event.active_skill_ids, request.skill_id))) {
       continue;
     }
-    return Advance(*reactor, index, request.delay, now, now, users);
+    return Advance(*reactor, index, delay, now, now, users);
   }
-  LogRefused(user, request.object_id, "no hit event in its state");
-  return std::nullopt;
+  return refuse("no hit event in its state");
+}
+
+void ReactorPool::AnswerRefusedHit(const user::User& user,
+                                   const ObjectId object_id,
+                                   const FieldClock::time_point now) const {
+  const Reactor* reactor = reactors_.Find(object_id);
+  if (reactor == nullptr ||
+      profession::GetGatherReactorType(
+          reactor->reactor_template->template_id()) != 0) {
+    return;
+  }
+  SendRefusedHitReset(user, *reactor, now);
 }
 
 std::expected<ReactorClickPermit, ReactorClickRefusal> ReactorPool::CheckClick(
@@ -472,7 +515,7 @@ std::expected<ReactorClickPermit, ReactorClickRefusal> ReactorPool::CheckClick(
   }
   const bool same_clicker = reactor->last_clicker == user.character_id() &&
                             now - reactor->last_click < kReactorClickInterval;
-  if (same_clicker || now - reactor->last_hit < kMinReactorHitInterval) {
+  if (same_clicker || ReactorStillChanging(*reactor, now)) {
     return std::unexpected(ReactorClickRefusal::kTooSoon);
   }
   reactor->last_clicker = user.character_id();
@@ -547,8 +590,11 @@ bool ReactorPool::SetState(const ObjectId object_id, const int32_t state,
                            })) {
     return false;
   }
+  const FieldClock::time_point now = FieldClock::now();
   reactor->state = state;
-  ArmTimer(*reactor, FieldClock::now());
+  reactor->last_hit = now;
+  reactor->last_change_delay = std::chrono::milliseconds(kReactorNoChangeDelay);
+  ArmTimer(*reactor, now);
   users.Broadcast(net::packets::reactor_pool::ReactorChangeState(
       *reactor, kReactorNoChangeDelay, kReactorScriptedChangeIndex));
   return true;
@@ -635,6 +681,7 @@ ReactorHitResult ReactorPool::Advance(Reactor& reactor,
   const int32_t old_state = reactor.state;
   reactor.state = state->events[event_index].state;
   reactor.last_hit = now;
+  reactor.last_change_delay = std::chrono::milliseconds(delay);
   const wz::ReactorState* next = FindState(reactor);
   const ReactorHitResult result{
       .template_id = reactor.reactor_template->template_id(),

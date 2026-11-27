@@ -784,10 +784,11 @@ std::optional<std::string> ReadEventDeathReturns(
   return std::nullopt;
 }
 
-std::optional<std::string> ReadEventDrainFields(
-    lua_State* thread, const int table,
-    game::field::FieldInstanceConfig& config) {
-  lua_getfield(thread, table, "drainFields");
+std::optional<std::string> ReadEventFieldSubset(
+    lua_State* thread, const int table, const char* key,
+    const game::field::FieldInstanceConfig& config,
+    std::vector<int32_t>& subset) {
+  lua_getfield(thread, table, key);
   const int type = lua_type(thread, -1);
   if (type == LUA_TNIL) {
     lua_pop(thread, 1);
@@ -796,23 +797,36 @@ std::optional<std::string> ReadEventDrainFields(
   const int count = type == LUA_TTABLE ? lua_objlen(thread, -1) : 0;
   if (count <= 0 || std::cmp_greater(count, config.field_ids.size())) {
     lua_pop(thread, 1);
-    return "drainFields must be a non-empty list of the event's fields";
+    return std::format("{} must be a non-empty list of the event's fields",
+                       key);
   }
-  config.drain_fields.reserve(static_cast<size_t>(count));
+  subset.reserve(static_cast<size_t>(count));
   for (int index = 1; index <= count; ++index) {
     lua_rawgeti(thread, -1, index);
     const std::optional<int32_t> field_id =
         EventDeathReturnFieldAt(thread, -1, config);
     lua_pop(thread, 1);
-    if (!field_id || std::ranges::contains(config.drain_fields, *field_id)) {
+    if (!field_id || std::ranges::contains(subset, *field_id)) {
       lua_pop(thread, 1);
-      config.drain_fields.clear();
-      return "drainFields must list distinct field ids in the event's fields";
+      subset.clear();
+      return std::format(
+          "{} must list distinct field ids in the event's fields", key);
     }
-    config.drain_fields.push_back(*field_id);
+    subset.push_back(*field_id);
   }
   lua_pop(thread, 1);
   return std::nullopt;
+}
+
+std::optional<std::string> ReadEventDrainFields(
+    lua_State* thread, const int table,
+    game::field::FieldInstanceConfig& config) {
+  if (std::optional<std::string> error = ReadEventFieldSubset(
+          thread, table, "drainFields", config, config.drain_fields)) {
+    return error;
+  }
+  return ReadEventFieldSubset(thread, table, "nonLethalDrainFields", config,
+                              config.non_lethal_drain_fields);
 }
 
 std::optional<std::string> ReadEventClearDisease(

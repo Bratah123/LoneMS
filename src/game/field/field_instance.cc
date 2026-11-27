@@ -402,6 +402,12 @@ bool FieldInstance::AddMember(const uint32_t character_id,
   return true;
 }
 
+void FieldInstance::BindCreatorParty(const uint32_t party_id) {
+  if (!creator_party_id_) {
+    creator_party_id_ = party_id;
+  }
+}
+
 void FieldInstance::RemoveMember(const uint32_t character_id) {
   if (std::erase(members_, character_id) > 0 && lives_) {
     lives_check_pending_ = true;
@@ -817,6 +823,11 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
                                              body.value) == 0) {
               refuse(std::format("SetQuestRecord {} of {}", body.quest,
                                  body.character_id),
+                     body.field_id);
+            }
+          } else if constexpr (std::is_same_v<T, EncounterCreditMobKill>) {
+            if (field->CreditQuestMobKillOfUsers(body.template_id) == 0) {
+              refuse(std::format("CreditMobKill {}", body.template_id),
                      body.field_id);
             }
           } else if constexpr (std::is_same_v<T, EncounterBlowWeather>) {

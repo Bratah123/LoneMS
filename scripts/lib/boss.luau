@@ -7,7 +7,7 @@ export type Mode = {
 	key: string,
 	label: string,
 	event: string,
-	difficulty: number,
+	difficulty: number?,
 	fields: { number },
 	entrance: number?,
 	entranceNpc: number?,
@@ -92,12 +92,15 @@ export type Spec = {
 	removeItems: { number }?,
 	clearDiseases: { number }?,
 	drainFields: { number }?,
+	nonLethalDrainFields: { number }?,
+	reviveOnWarp: boolean?,
 	sharedRoom: SharedRoom?,
 	outsideReactors: OutsideReactors?,
 	onEnter: ((Instance, User, Mode, number) -> ())?,
 	onMobDie: ((Instance, Mode, number, number) -> ())?,
 	onClear: ((Instance, Mode) -> ())?,
 	onLivesGone: ((Instance, Mode) -> ())?,
+	onTimer: ((Instance, Mode, string) -> ())?,
 }
 
 export type Event = {
@@ -113,12 +116,15 @@ export type Event = {
 	deathReturns: { [number]: number }?,
 	clearDiseases: { number }?,
 	drainFields: { number }?,
+	nonLethalDrainFields: { number }?,
+	reviveOnWarp: boolean?,
 	sharedRoom: SharedRoom?,
 	outsideReactors: OutsideReactors?,
 	onEnter: ((Instance, User, number) -> ())?,
 	onMobDie: ((Instance, number, number) -> ())?,
 	onEncounterEnd: (Instance, string) -> (),
 	onLivesGone: (Instance) -> (),
+	onTimer: ((Instance, string) -> ())?,
 }
 
 export type Boss = {
@@ -196,6 +202,26 @@ local function modesAtEntrance(spec: Spec, fieldId: number): { Mode }
 	return modes
 end
 
+local function fieldLevelFloor(mode: Mode): number
+	return fieldLevelLimit(mode.fields[1]) or 0
+end
+
+local function minLevelOf(spec: Spec, mode: Mode): number
+	local difficulty = mode.difficulty
+	if difficulty == nil then
+		return fieldLevelFloor(mode)
+	end
+	return bossGradeMinLevel(groupOf(spec, mode), difficulty)
+end
+
+local function reqItemOf(spec: Spec, mode: Mode): number
+	local difficulty = mode.difficulty
+	if difficulty == nil then
+		return 0
+	end
+	return bossGradeReqItem(groupOf(spec, mode), difficulty)
+end
+
 local function modeChoice(mode: Mode, minLevel: number): string
 	local menuChoice = mode.menuChoice
 	if menuChoice ~= nil then
@@ -231,7 +257,7 @@ end
 local function modeChoices(spec: Spec, modes: { Mode }): { string }
 	local choices = {}
 	for _, mode in modes do
-		table.insert(choices, modeChoice(mode, bossGradeMinLevel(groupOf(spec, mode), mode.difficulty)))
+		table.insert(choices, modeChoice(mode, minLevelOf(spec, mode)))
 	end
 	local menuCancel = spec.text.menuCancel
 	if menuCancel ~= nil then
@@ -296,8 +322,16 @@ local function modeByField(self: Boss, fieldId: number): Mode?
 	return nil
 end
 
+local function gradeBlocked(spec: Spec, user: User, mode: Mode): string?
+	local difficulty = mode.difficulty
+	if difficulty == nil then
+		return user:partyMemberBelowLevel(fieldLevelFloor(mode))
+	end
+	return user:bossGradeBlocked(groupOf(spec, mode), difficulty, true)
+end
+
 local function meetsGrade(self: Boss, npc: Npc, user: User, mode: Mode): boolean
-	local blocked = user:bossGradeBlocked(groupOf(self.spec, mode), mode.difficulty, true)
+	local blocked = gradeBlocked(self.spec, user, mode)
 	if blocked == nil then
 		return true
 	end
@@ -309,7 +343,7 @@ local function holdsReqItem(spec: Spec, npc: Npc, user: User, mode: Mode): boole
 	if spec.reqItem == nil then
 		return true
 	end
-	local itemId = bossGradeReqItem(groupOf(spec, mode), mode.difficulty)
+	local itemId = reqItemOf(spec, mode)
 	if itemId == 0 then
 		return true
 	end
@@ -334,7 +368,7 @@ local function takeMemberReqItem(spec: Spec, mode: Mode, instance: Instance, use
 	if spec.reqItem ~= "eachMember" then
 		return true
 	end
-	local itemId = bossGradeReqItem(groupOf(spec, mode), mode.difficulty)
+	local itemId = reqItemOf(spec, mode)
 	if itemId == 0 then
 		return true
 	end
@@ -357,7 +391,7 @@ local function entryItemOf(spec: Spec, mode: Mode): EntryItem?
 	if spec.reqItem ~= "consume" then
 		return nil
 	end
-	local itemId = bossGradeReqItem(groupOf(spec, mode), mode.difficulty)
+	local itemId = reqItemOf(spec, mode)
 	if itemId == 0 then
 		return nil
 	end
@@ -519,13 +553,12 @@ local function enterHook(spec: Spec, mode: Mode): ((Instance, User, number) -> (
 	end
 end
 
-local function drainFieldsOf(spec: Spec, mode: Mode): { number }?
-	local drainFields = spec.drainFields
-	if drainFields == nil then
+local function fieldsInMode(fields: { number }?, mode: Mode): { number }?
+	if fields == nil then
 		return nil
 	end
 	local inMode: { number } = {}
-	for _, fieldId in drainFields do
+	for _, fieldId in fields do
 		if table.find(mode.fields, fieldId) ~= nil then
 			table.insert(inMode, fieldId)
 		end
@@ -534,6 +567,20 @@ local function drainFieldsOf(spec: Spec, mode: Mode): { number }?
 		return nil
 	end
 	return inMode
+end
+
+local function drainFieldsOf(spec: Spec, mode: Mode): { number }?
+	return fieldsInMode(spec.drainFields, mode)
+end
+
+local function timerHook(spec: Spec, mode: Mode): ((Instance, string) -> ())?
+	local onTimer = spec.onTimer
+	if onTimer == nil then
+		return nil
+	end
+	return function(instance: Instance, name: string)
+		onTimer(instance, mode, name)
+	end
 end
 
 local function mobDieHook(spec: Spec, mode: Mode): ((Instance, number, number) -> ())?
@@ -561,10 +608,13 @@ local function event(self: Boss, mode: Mode): Event
 		deathReturns = mode.deathReturns,
 		clearDiseases = spec.clearDiseases,
 		drainFields = drainFieldsOf(spec, mode),
+		nonLethalDrainFields = fieldsInMode(spec.nonLethalDrainFields, mode),
+		reviveOnWarp = spec.reviveOnWarp,
 		sharedRoom = spec.sharedRoom,
 		outsideReactors = spec.outsideReactors,
 		onEnter = enterHook(spec, mode),
 		onMobDie = mobDieHook(spec, mode),
+		onTimer = timerHook(spec, mode),
 		onEncounterEnd = function(instance: Instance, result: string)
 			if result ~= "cleared" then
 				instance:finish()

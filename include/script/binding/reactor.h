@@ -17,6 +17,7 @@ struct Reactor {
   // Where the reactor stood when it was destroyed, where its drops land
   int16_t x = 0;
   int16_t y = 0;
+  int32_t field_id = 0;
 };
 
 }  // namespace lonems::script

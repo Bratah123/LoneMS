@@ -12,6 +12,12 @@ boss_party = 1
 limit = 2
 period = "day"
 
+[boss.balrog]
+name = "Balrog"
+boss_party = 0
+limit = 7
+period = "day"
+
 [boss.horntail]
 name = "Horntail"
 boss_party = 2

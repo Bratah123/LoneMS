@@ -7,7 +7,7 @@ namespace lonems::game::constants {
 
 inline constexpr int32_t kMaxFieldDecHpRate = 100;
 inline constexpr int64_t kFieldDecHpRatePercent = 100;
-inline constexpr int32_t kFieldPercentDrainMinHpLeft = 1;
+inline constexpr int32_t kNonLethalFieldDrainMinHpLeft = 1;
 
 }
 

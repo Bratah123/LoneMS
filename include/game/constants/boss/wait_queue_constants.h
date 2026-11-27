@@ -15,6 +15,7 @@ inline constexpr std::chrono::seconds kWaitQueueTickInterval{1};
 
 inline constexpr uint8_t kWaitQueueSpawnPortal = 0;
 inline constexpr uint8_t kDoorToZakumGatePortal = 1;
+inline constexpr int32_t kBottomOfTheTempleField = 105100100;
 inline constexpr int32_t kDoorToZakumField = 211042300;
 inline constexpr int32_t kRootAbyssField = 105200000;
 inline constexpr int32_t kRanmaruNormalLobby = 807300100;
@@ -27,6 +28,8 @@ struct WaitQueueDestination {
 };
 
 inline constexpr std::array kWaitQueueDestinations{
+    WaitQueueDestination{.waiting_queue_id = 1,
+                         .field_id = kBottomOfTheTempleField},
     WaitQueueDestination{.waiting_queue_id = 2,
                          .field_id = kDoorToZakumField,
                          .portal = kDoorToZakumGatePortal},
