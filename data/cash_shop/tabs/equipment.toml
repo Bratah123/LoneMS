@@ -27,7 +27,7 @@ refundable = true
 on_sale = true
 
 # ------------------------------------------------------------
-# Equipment > Weapon (204)
+# Equipment > Weapon (203)
 # ------------------------------------------------------------
 [[sub]]
 name = "Weapon"
@@ -90,7 +90,6 @@ commodity = [
   { sn = 10000855, item = 1702073, price = 7400, priority = 50, class = 0 },  # Blue Shiner Crossbow
   { sn = 10000856, item = 1702074, price = 3200, priority = 50, class = 0 },  # Pink Shiner Crossbow
   { sn = 10000857, item = 1702078, price = 3200, priority = 90, class = 0 },  # Fairy Fan
-  { sn = 10000875, item = 1702082, price = 7400, priority = 80, class = 0 },  # Harp
   { sn = 10000883, item = 1702084, price = 5000, priority = 80, class = 0 },  # Toy Pinwheel
   { sn = 10000896, item = 1702085, price = 3700, priority = 80, class = 0 },  # Frog Claw
   { sn = 10000897, item = 1702086, price = 4300, priority = 80, class = 0 },  # Chicken Smackaroo

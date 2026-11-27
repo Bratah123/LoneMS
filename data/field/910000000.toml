@@ -16,14 +16,50 @@ id = 9010038
 x = 1018
 y = -266
 
-# Theme Park Owner, the cubing service, beside Lucia
+# Theme Park Owner, the cubing service
 [[npc]]
 id = 9270064
-x = 916
+x = 644
 y = -266
 
-# Oster, the mount shop, beside the Theme Park Owner
+# Oster, the mount shop
 [[npc]]
 id = 9102002
 x = 814
 y = -266
+
+# Agent W, Donation Points shop
+[[npc]]
+id = 9000039
+x = 442
+y = -266
+
+# Lilin, Cash (Maple Points) shop
+[[npc]]
+id = 9000111
+x = 753
+y = 4
+
+# Cygnus, Vote Points shop
+[[npc]]
+id = 9010034
+x = 608
+y = 4
+
+# Bo, Nebulite services
+[[npc]]
+id = 9201182
+x = -523
+y = 34
+
+# Spark, RED Coin Shop
+[[npc]]
+id = 9000202
+x = -737
+y = 34
+
+# Vega, Scroll and equipment services, on the platform above Fredrick
+[[npc]]
+id = 2041016
+x = -643
+y = -326

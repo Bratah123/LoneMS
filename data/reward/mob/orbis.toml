@@ -675,15 +675,6 @@ entries = [
 ]
 
 [[mob]]
-id = 9300039  # Papa Pixie, level 58
-entries = [
-  { item = 4001054, min = 1, max = 1, prob = 400000 },  # Even Stranger Seed
-  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
-  { item = 2870406, min = 1, max = 1, prob = 5000 },  # Papa Pixie Familiar
-  { item = 2388097, min = 1, max = 1, prob = 10000 },  # Papa Pixie Card
-]
-
-[[mob]]
 id = 9400726  # Pixiemom, level 45
 entries = [
   { item = 4020002, min = 1, max = 1, prob = 3000 },  # AquaMarine Ore

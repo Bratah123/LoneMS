@@ -64,7 +64,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kReactorClick) {
     return;
   }
   if (packet.remaining() != 0 || HasOpenConversation(server, client)) {
-    field->ResyncReactorClick(client, object_id);
+    field->ResyncReactorClick(client, object_id,
+                              game::field::FieldClock::now());
     return;
   }
   OnReactorResult(

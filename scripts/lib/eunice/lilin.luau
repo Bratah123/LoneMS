@@ -21,6 +21,8 @@ local categories: { Category } = {
 		{ id = 2049300, price = 25000 },
 		{ id = 2048018, price = 20000 },
 		{ id = 2048019, price = 20000 },
+		{ id = 2049506, price = 2700 },
+		{ id = 2048212, price = 2700 },
 	} },
 	{ label = "Scrolling Tools", items = {
 		{ id = 2532000, price = 25000 },

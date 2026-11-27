@@ -142,8 +142,9 @@ class ReactorPool {
   std::optional<ReactorHitResult> ApplyClick(const ReactorClickPermit& permit,
                                              FieldClock::time_point now,
                                              const UserPool& users);
-  // LP 853 at the unchanged state ends the wait of a refused click
-  void ResyncClick(const user::User& user, ObjectId object_id) const;
+  // LP 856 cuts the hit layer the client starts for every click it sends
+  void ResyncClick(const user::User& user, ObjectId object_id,
+                   FieldClock::time_point now) const;
 
   // A gather reactor's claim. False when it is missing or claimed
   bool ClaimGather(ObjectId object_id, uint32_t character_id,

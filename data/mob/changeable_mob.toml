@@ -475,6 +475,27 @@ hp = 25
 exp = 25
 attack = 63
 
+# Remnant of the Goddess (920010100-920010800, Lv. 70+): the same tier as the
+# Forest of Poison Haze, so the same percents. The tower mobs scale from Cellion
+# 9300040 by their Mob.wz HP and EXP; Grupin 9300042 and Lioner 9300043 have no
+# changeableMob and are scaled because they are named. Papa Pixie is one boss
+# where the Poison Golem is three. His summons and the Ghost Pixies keep their
+# Mob.wz stats
+[[typed]]
+templates = [9300040, 9300042, 9300043, 9300045, 9300046, 9300047, 9300048, 9300049, 9300050]
+kind = "normal"
+hp = 55
+exp = 64
+attack = 60
+reference = 9300040
+
+[[typed]]
+templates = [9300039]
+kind = "boss"
+hp = 75
+exp = 75
+attack = 63
+
 # Kenta in Danger (923040300): Kenta 9300460 is the mob the waves hit while
 # the party defends him. Mobs hit him once per 1.5 s at most, so 20% of the
 # normal row lasts about 75 s of non-stop contact: a party that ignores the

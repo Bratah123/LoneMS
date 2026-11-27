@@ -72,6 +72,11 @@ name = "Forest of Poison Haze"
 limit = 5
 period = "day"
 
+[pq.orbis_pq]
+name = "Remnant of the Goddess"
+limit = 5
+period = "day"
+
 [pq.netts_pyramid]
 name = "Nett's Pyramid"
 pquest = 1211

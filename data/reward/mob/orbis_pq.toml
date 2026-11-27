@@ -1,0 +1,48 @@
+# Mob drops: the Remnant of the Goddess party quest (920010100-920010800).
+# These templates live only in that party quest. prob is in millionths
+# (1000000 always drops). No v162 rate exists for the run items: one per kill
+# keeps each stage's supply at its need (30 pieces from 30 pixies, a seed per
+# Nependeath, Papa Pixie's seed for the Grass of Life). Mobs without a meso
+# entry use the meso rule
+
+# 920010200 "Walkway": the 1st Small Pieces Eak takes 30 of
+[[mob]]
+id = 9300045  # Lunar Pixie in Tower of Goddess, level 54
+entries = [
+  { item = 4001050, min = 1, max = 1, prob = 1000000 },  # 1st Small Piece
+]
+
+[[mob]]
+id = 9300046  # Star Pixie in Tower of Goddess, level 54
+entries = [
+  { item = 4001050, min = 1, max = 1, prob = 1000000 },  # 1st Small Piece
+]
+
+[[mob]]
+id = 9300047  # Luster Pixie in Tower of Goddess, level 54
+entries = [
+  { item = 4001050, min = 1, max = 1, prob = 1000000 },  # 1st Small Piece
+]
+
+# The pixies revive into it; it drops no piece
+[[mob]]
+id = 9300038  # Ghost Pixie, level 48
+entries = [
+  { item = 2870405, min = 1, max = 1, prob = 1000 },  # Ghost Pixie Familiar
+]
+
+# 920010800 "Garden": the Strange Seeds the pots take
+[[mob]]
+id = 9300048  # Nependeath in Tower of Goddess, level 53
+entries = [
+  { item = 4001053, min = 1, max = 1, prob = 1000000 },  # Strange Seed
+]
+
+[[mob]]
+id = 9300039  # Papa Pixie, level 58
+entries = [
+  { item = 4001054, min = 1, max = 1, prob = 1000000 },  # Even Stranger Seed
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870406, min = 1, max = 1, prob = 5000 },  # Papa Pixie Familiar
+  { item = 2388097, min = 1, max = 1, prob = 10000 },  # Papa Pixie Card
+]

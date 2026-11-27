@@ -81,7 +81,7 @@ struct MobHitLoss;
 namespace lonems::game::mob {
 struct MobCastingFollowUp;
 struct MobSkillSlot;
-}
+}  // namespace lonems::game::mob
 
 namespace lonems::game::familiar {
 struct FamiliarAttackRequest;
@@ -846,8 +846,9 @@ class Field {
   std::optional<ReactorHitResult> OnReactorClick(user::User& user,
                                                  ObjectId object_id,
                                                  FieldClock::time_point now);
-  // LP 853 at the unchanged state to one user, a click the caller refused
-  void ResyncReactorClick(const user::User& user, ObjectId object_id) const;
+  // LP 856 to one user, a click the caller refused
+  void ResyncReactorClick(const user::User& user, ObjectId object_id,
+                          FieldClock::time_point now) const;
   // A party quest run takes every reactor change here instead of its script
   [[nodiscard]] bool runs_party_quest() const;
   // A script's change of the first Map.wz reactor with the name, no hooks

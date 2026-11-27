@@ -72,14 +72,24 @@ enum class DirectionAskKind : uint8_t {
   kCamera = 3,
 };
 
-// Param bits of v176 servers. v162.4 OnSay 0xC44010 reads 0x4 and 0x20 only
 enum class DialogParam : uint8_t {
   kNone = 0,
+  // CUtilDlgEx::OnKey 0x15C178D -> Esc returns before closing
   kNoEsc = 0x01,
-  kPlayerAsSpeaker = 0x02,
-  kSpeakerTemplateOverride = 4,
-  kFlipSpeaker = 0x08,
-  kBoxChat = 0x20,
+  // CUtilDlgEx::SetNPC 0x15DCFD6 -> local user supplies the portrait
+  kNpcReplacedByUser = 0x02,
+  // CScriptMan::OnSay 0xC44042 -> replacement NPC ID precedes the text
+  kNpcReplacedByNpc = 0x04,
+  // CUtilDlgEx::SetNPC 0x15DD350 -> portrait layer flip
+  kFlipImage = 0x08,
+  // CUtilDlgEx::SetNPCIllu 0x15CC8A9 -> local user at the left
+  kNpcReplacedByUserLeft = 0x10,
+  // CScriptMan::OnAskMenu 0xC455F7 -> UDLGEX_SCENARIO
+  kScenarioIlluChat = 0x20,
+  // CUtilDlgEx::OnKey 0x15C17A9 -> dialog param blocks Enter
+  kNoEnter = 0x40,
+  // CScriptMan::OnAskMenu 0xC45602 -> UDLGEX_SCENARIOXL
+  kScenarioIlluChatXl = 0x80,
 };
 
 [[nodiscard]] constexpr DialogParam operator|(const DialogParam left,

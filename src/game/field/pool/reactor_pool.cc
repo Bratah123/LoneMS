@@ -133,8 +133,8 @@ void LogRefused(const user::User& user, const ObjectId object_id,
 
 bool ReactorStillChanging(const Reactor& reactor,
                           const FieldClock::time_point now) {
-  return now < reactor.last_hit + std::max(reactor.last_change_delay,
-                                           kMinReactorHitInterval);
+  return now < reactor.last_hit +
+                   std::max(reactor.last_change_delay, kMinReactorHitInterval);
 }
 
 bool ReactorChangeStillArriving(const Reactor& reactor,
@@ -563,11 +563,10 @@ std::optional<ReactorHitResult> ReactorPool::ApplyClick(
                  users);
 }
 
-void ReactorPool::ResyncClick(const user::User& user,
-                              const ObjectId object_id) const {
+void ReactorPool::ResyncClick(const user::User& user, const ObjectId object_id,
+                              const FieldClock::time_point now) const {
   if (const Reactor* reactor = reactors_.Find(object_id)) {
-    user.socket().SendPacket(net::packets::reactor_pool::ReactorChangeState(
-        *reactor, kReactorNoChangeDelay, kReactorResyncEventIndex));
+    SendRefusedHitReset(user, *reactor, now);
   }
 }
 

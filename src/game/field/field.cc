@@ -6369,9 +6369,7 @@ std::optional<ReactorHitResult> Field::OnReactorClick(
   const std::expected<ReactorClickPermit, ReactorClickRefusal> permit =
       pools_->reactor_pool.CheckClick(user, object_id, now);
   if (!permit) {
-    if (permit.error() != ReactorClickRefusal::kTooSoon) {
-      pools_->reactor_pool.ResyncClick(user, object_id);
-    }
+    pools_->reactor_pool.ResyncClick(user, object_id, now);
     return std::nullopt;
   }
   if (Encounter* encounter =
@@ -6386,7 +6384,7 @@ std::optional<ReactorHitResult> Field::OnReactorClick(
              .x = reactor->x,
              .y = reactor->y,
              .state = reactor->state})) {
-      pools_->reactor_pool.ResyncClick(user, object_id);
+      pools_->reactor_pool.ResyncClick(user, object_id, now);
       return std::nullopt;
     }
   }
@@ -6406,22 +6404,22 @@ std::optional<ReactorHitResult> Field::OnReactorClick(
         "[Reactor] {} refused for character {}: the items could "
         "not be taken",
         object_id, user.character_id());
-    pools_->reactor_pool.ResyncClick(user, object_id);
+    pools_->reactor_pool.ResyncClick(user, object_id, now);
     return std::nullopt;
   }
   std::optional<ReactorHitResult> result =
       pools_->reactor_pool.ApplyClick(*permit, now, user_pool_);
   if (!result) {
-    pools_->reactor_pool.ResyncClick(user, object_id);
+    pools_->reactor_pool.ResyncClick(user, object_id, now);
     return result;
   }
   static_cast<void>(ReportReactorChange(*result, user.character_id()));
   return result;
 }
 
-void Field::ResyncReactorClick(const user::User& user,
-                               const ObjectId object_id) const {
-  pools_->reactor_pool.ResyncClick(user, object_id);
+void Field::ResyncReactorClick(const user::User& user, const ObjectId object_id,
+                               const FieldClock::time_point now) const {
+  pools_->reactor_pool.ResyncClick(user, object_id, now);
 }
 
 std::optional<int32_t> Field::OnDropPickUp(user::User& user,

@@ -1,5 +1,6 @@
 type DialogOptions = {
     noEsc: boolean?,
+    noEnter: boolean?,
     playerSpeaks: boolean?,
     flip: boolean?,
     boxChat: boolean?,

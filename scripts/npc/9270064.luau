@@ -57,7 +57,7 @@ local function pick(prompt: string, labels: { string }, extra: string?): number?
 end
 
 local function lineLabel(line: Line): string
-	return `{ranks[line.grade] or "#k"} {line.text}#k`
+	return `{ranks[line.grade] or ""}#k {line.text}`
 end
 
 local function lineRows(lines: { Line }): { string }
@@ -190,7 +190,7 @@ end
 
 local feeText = if cube.fee > 0 then ` + {cube.fee} mesos` else ""
 local lines: { Line } = user:themeParkLines(equip.position, equip.sn, bonus)
-local header = "Pick any line to cube it."
+local header = if targets then "Press Next to cube." else "Pick any line to cube it."
 while true do
 	local carried, cost = rollCost(cube, surcharge)
 	if not cost then
@@ -198,13 +198,15 @@ while true do
 		return
 	end
 	local rows = lineRows(lines)
-	if #rows == 0 then table.insert(rows, "#bCube") end
-	table.insert(rows, "#kStop cubing")
 	local prompt = `{header}\r\n#t{equip.itemId}#, next roll: {costText(cube, carried, cost)}{feeText}`
 	if targets then
 		prompt ..= `\r\nStopping at:\r\n{targetText(targets)}`
+		npc:sayNext(prompt .. "\r\n\r\n" .. table.concat(rows, "\r\n"))
+	else
+		if #rows == 0 then table.insert(rows, "#bCube") end
+		table.insert(rows, "#kStop cubing")
+		if npc:askMenu(prompt .. "\r\n", rows) + 1 == #rows then return end
 	end
-	if npc:askMenu(prompt .. "\r\n", rows) + 1 == #rows then return end
 	local result, reason = user:themeParkCube(equip.position, equip.sn, cube.id, carried, cost)
 	if not result then
 		npc:sayOk(refusals[reason] or "That item can't be cubed right now. Please check it and talk to me again.")
@@ -214,11 +216,11 @@ while true do
 		user:progressMessage(`You have lost {cost} Maple Points.`)
 	end
 	lines = result.lines
-	header = "Pick any line to cube again."
+	header = if targets then "Press Next to cube again." else "Pick any line to cube again."
 	if targets and reached(lines, targets) then
 		local shown = table.concat(lineRows(lines), "\r\n")
 		local prompt = `#rThe stats you wanted have appeared!#k\r\n\r\n{shown}`
-		if npc:askYesNo(`{prompt}\r\n\r\nKeep these lines and stop cubing?`) then
+		if npc:askYesNo(`{prompt}\r\n\r\nKeep these lines and stop cubing?`, { noEnter = true, noEsc = true }) then
 			npc:sayOk(`Enjoy your #t{equip.itemId}#!`)
 			return
 		end

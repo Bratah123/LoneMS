@@ -63,6 +63,7 @@ constexpr std::array kScriptGlobals = {
 constexpr std::string_view kDialogOptionsType =
     "type DialogOptions = {\n"
     "    noEsc: boolean?,\n"
+    "    noEnter: boolean?,\n"
     "    playerSpeaks: boolean?,\n"
     "    flip: boolean?,\n"
     "    boxChat: boolean?,\n"

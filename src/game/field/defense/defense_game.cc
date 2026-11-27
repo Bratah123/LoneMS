@@ -371,7 +371,7 @@ void DefenseGame::OnReactorRectInMob(const user::User& user,
       Leak(mob_id, now);
     }
   }
-  field_->ResyncReactorClick(user, reactor_id);
+  field_->ResyncReactorClick(user, reactor_id, now);
 }
 
 void DefenseGame::OnBuy(user::User& user, const int32_t item_id,

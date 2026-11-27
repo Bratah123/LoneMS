@@ -52,9 +52,10 @@ ScriptSpeaker SpeakerWithOptions(const Npc& npc, const ScriptArgs& args,
     }
   };
   apply("noEsc", DialogParam::kNoEsc);
-  apply("playerSpeaks", DialogParam::kPlayerAsSpeaker);
-  apply("flip", DialogParam::kFlipSpeaker);
-  apply("boxChat", DialogParam::kBoxChat);
+  apply("noEnter", DialogParam::kNoEnter);
+  apply("playerSpeaks", DialogParam::kNpcReplacedByUser);
+  apply("flip", DialogParam::kFlipImage);
+  apply("boxChat", DialogParam::kScenarioIlluChat);
   if (const std::optional<int32_t> color =
           args.OptTableInt(options_index, "color")) {
     if (!std::in_range<uint8_t>(*color)) {

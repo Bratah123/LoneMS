@@ -1,0 +1,2 @@
+--!strict
+-- Every entry to the Remnant of the Goddess pre-stage 920010600: the event shows the stage line and clears it
