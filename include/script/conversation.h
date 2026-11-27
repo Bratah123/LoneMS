@@ -88,6 +88,7 @@ struct EventStartAction {
   bool practice = false;
   // One of it is taken from the user once inside, 0 for the event's own
   int32_t entry_item_id = 0;
+  bool shared_room = false;
 };
 
 struct EnterDojangAction {

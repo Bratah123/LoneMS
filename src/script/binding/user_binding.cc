@@ -724,6 +724,15 @@ LONEMS_SCRIPT_METHOD(User, createInstance,
   return ScriptEngine::From(args.state()).End(args.state(), std::move(start));
 }
 
+LONEMS_SCRIPT_METHOD(User, enterSharedRoom, "(self, name: string) -> never") {
+  static_cast<void>(ResolveUser(self, args.state()));
+  return ScriptEngine::From(args.state())
+      .End(args.state(),
+           EventStartAction{.name = std::string(args.CheckString(1)),
+                            .field_id = std::nullopt,
+                            .shared_room = true});
+}
+
 // The party's character ids, the user included. sameField keeps the ones
 // standing in the user's field
 LONEMS_SCRIPT_METHOD(User, partyMembers,
@@ -847,8 +856,8 @@ LONEMS_SCRIPT_METHOD(User, bossClears, "(self, group: string) -> number") {
 
 LONEMS_SCRIPT_METHOD(User, resetBossEntry, "(self, group: string) -> boolean") {
   user::User& user = ResolveUser(self, args.state());
-  return args.Return(game::boss::ResetBossEntry(
-      user, CheckBossEntryGroup(args, 1), std::chrono::system_clock::now()));
+  return args.Return(
+      game::boss::ResetBossEntry(user, CheckBossEntryGroup(args, 1)));
 }
 
 LONEMS_SCRIPT_METHOD(User, partyMemberLacking,
@@ -899,15 +908,16 @@ LONEMS_SCRIPT_FUNCTION(bossEntryName, "(group: string) -> string") {
 }
 
 LONEMS_SCRIPT_FUNCTION(bossEntryResetText, "(group: string) -> string") {
-  return args.Return(std::string_view(game::boss::BossEntryResetText(
-      CheckBossEntryGroup(args, 1), std::chrono::system_clock::now())));
+  return args.Return(std::string_view(
+      game::boss::BossEntryResetText(CheckBossEntryGroup(args, 1), nullptr,
+                                     std::chrono::system_clock::now())));
 }
 
 LONEMS_SCRIPT_FUNCTION(bossEntryBlockedText,
                        "(group: string, name: string) -> string") {
   const game::boss::BossEntryGroup& group = CheckBossEntryGroup(args, 1);
   return args.Return(std::string_view(game::boss::BossEntryBlockedText(
-      group, args.CheckString(2), std::chrono::system_clock::now())));
+      group, args.CheckString(2), nullptr, std::chrono::system_clock::now())));
 }
 
 namespace {

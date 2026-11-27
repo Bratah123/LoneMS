@@ -598,6 +598,7 @@ struct HitReplay {
   // The HP, MP and mesos the hit takes, from the matched outcome's v214
   std::optional<MobHitLoss> loss;
   bool missed = false;
+  bool deadly = false;
   // SetDamagedResult::guard of the outcome that matched the hit
   bool guard = false;
   // The add evasion roll, nullopt when the replay drew no hit randoms

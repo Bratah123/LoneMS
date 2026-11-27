@@ -398,6 +398,19 @@ class MobSkillState {
   void set_threshold_passed(const size_t index) {
     thresholds_passed_.set(index);
   }
+  [[nodiscard]] int32_t summon_limit(const size_t slot) const {
+    return summon_limits_[slot];
+  }
+  void SetSummonLimit(const size_t slot, const int32_t limit) {
+    summon_limits_[slot] = limit;
+  }
+  [[nodiscard]] std::chrono::milliseconds skill_gap() const {
+    return skill_gap_;
+  }
+  void SetSkillGap(const std::chrono::milliseconds gap) { skill_gap_ = gap; }
+  [[nodiscard]] MobStatClock::time_point next_command_at() const {
+    return next_command_at_;
+  }
 
   // The stamp of an accepted cast: cooldown, forbid, after delay, use count
   void OnCast(const MobSkillSlot& slot, const wz::MobSkillInfo& entry,
@@ -415,6 +428,9 @@ class MobSkillState {
   std::array<MobSkillHpWindow, constants::kMaxMobSkillSlots> hp_windows_{};
   MobSkillSlotMask used_once_;
   std::bitset<constants::kMaxMobHpThresholds> thresholds_passed_;
+  std::array<int32_t, constants::kMaxMobSkillSlots> summon_limits_{};
+  std::chrono::milliseconds skill_gap_{};
+  MobStatClock::time_point next_command_at_;
 };
 
 // The WZ default every mob without a behavior runs on a next-attack request
@@ -492,6 +508,7 @@ struct MobSkillPlanSummon {
   int32_t x = 0;
   int32_t y = 0;
   int32_t fallback_x = 0;
+  int32_t fallback_y = 0;
 };
 
 // MobSkill.img summonEffect when the level has none: the mob regens in

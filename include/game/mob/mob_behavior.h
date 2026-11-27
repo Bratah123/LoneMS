@@ -256,6 +256,16 @@ struct SetSkillHpWindowAction {
   MobSkillHpWindow window;
 };
 
+struct SetSkillSummonLimitAction {
+  int32_t skill_id = 0;
+  int32_t level = 0;
+  int32_t limit = 0;
+};
+
+struct SetSkillGapAction {
+  std::chrono::milliseconds gap{};
+};
+
 using MobActionBody =
     std::variant<CommandSkillAction, SetMobStatsAction, ResetMobStatsAction,
                  HealMobAction, SetZoneAction, SignalMobAction,
@@ -263,7 +273,8 @@ using MobActionBody =
                  SpawnMobAction, RemoveMobsAction, DamageMobAction,
                  DestroyAction, ResetSuspendAction, TeleportToMapPointAction,
                  CreateObstacleAtomsAction, SetBanbanCastingAction,
-                 DelaySkillSlotAction, SetSkillHpWindowAction>;
+                 DelaySkillSlotAction, SetSkillHpWindowAction,
+                 SetSkillSummonLimitAction, SetSkillGapAction>;
 
 // One request of a behavior, applied by its own field after the hook returns
 struct MobAction {

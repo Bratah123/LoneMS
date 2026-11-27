@@ -228,6 +228,7 @@ struct MobDamageRequest {
   // The attack's ATTACKINFO tDelay: the attacker's client shows the hit then
   std::chrono::milliseconds hit_delay{};
   bool reward = true;
+  bool area_dot_tick = false;
 };
 
 // CMob::SetDamagedByMob 0xAE1410 and CMinion::DoAttackHostileMinion 0xA94860
@@ -673,6 +674,8 @@ class Field {
                                std::string_view value);
   void BlowWeather(int32_t item_id, std::string_view text,
                    std::chrono::milliseconds duration = {});
+  void SetKeptBgm(const std::string_view path) { kept_bgm_ = path; }
+  [[nodiscard]] std::string_view kept_bgm() const { return kept_bgm_; }
   // CP 172 weather: LP 384 until it ends, and its stateChangeItem buff
   void StartCashWeather(int32_t item_id, std::string_view speaker,
                         std::string_view message, FieldClock::time_point now);
@@ -1346,6 +1349,7 @@ class Field {
   size_t pending_mob_call_skill_count_ = 0;
   FieldClock::time_point mob_chain_log_after_;
   FieldWeather weather_;
+  std::string_view kept_bgm_;
   struct PendingMobHpTag {
     ObjectId mob_id = 0;
     FieldClock::time_point at;

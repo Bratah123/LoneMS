@@ -1016,6 +1016,13 @@ bool HasAfterDeadAttack(const wz::MobTemplate& mob_template) {
       [](const wz::MobAttackInfo& attack) { return attack.after_dead != 0; });
 }
 
+bool ShouldSelfDestructAt(const wz::MobTemplate& mob_template,
+                          const int64_t hp) {
+  const int64_t threshold = mob_template.self_destruction_hp();
+  return mob_template.has_self_destruction() && threshold > 0 && hp > 0 &&
+         hp <= threshold;
+}
+
 const wz::MobDamageModification* FindDamageModification(
     const wz::MobTemplate& mob_template, const int32_t job) {
   return FindDamageModification(mob_template.damage_modifications(), job);

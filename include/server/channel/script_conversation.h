@@ -92,6 +92,7 @@ struct EventStartOptions {
   bool practice = false;
   // One of it is taken from the requester once inside, 0 for the event's own
   int32_t entry_item_id = 0;
+  bool shared_room = false;
 };
 
 // A party quest event checks admission unless with_party is false

@@ -37,6 +37,7 @@ struct MesoReward {
   int32_t min = 0;
   int32_t max = 0;
   int32_t prob = 0;
+  int32_t piles = 1;
 };
 
 struct MobReward {

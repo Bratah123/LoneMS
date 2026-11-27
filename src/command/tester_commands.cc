@@ -631,6 +631,8 @@ LONEMS_COMMAND("mobai", kTester, "[object id]",
   };
   context.Reply("Forbid {}, after delay {}", open_or_in(state.forbid_until()),
                 open_or_in(state.after_delay_until()));
+  context.Reply("Skill gap {} ms, next command {}", state.skill_gap().count(),
+                open_or_in(state.next_command_at()));
   const game::mob::MobAttackChain& chain = mob->attack_chain();
   context.Reply("Chain: {}, banban casting {}",
                 chain.queued == game::mob::kNoMobChainStep
@@ -674,8 +676,9 @@ LONEMS_COMMAND("mobai", kTester, "[object id]",
     const int32_t hp_below = data != nullptr ? data->GetHpBelow() : 0;
     const double cooling = seconds_until(state.next_use(index));
     const game::mob::MobSkillHpWindow& window = state.hp_window(index);
+    const int32_t summon_limit = state.summon_limit(index);
     context.Reply(
-        "Slot {}: {} level {}, {}, used {}, {}{}{}{}", index,
+        "Slot {}: {} level {}, {}, used {}, {}{}{}{}{}", index,
         skills[index].skill, skills[index].level,
         cooling > 0 ? std::format("cooling {:.1f} s", cooling)
                     : std::string("ready"),
@@ -690,6 +693,9 @@ LONEMS_COMMAND("mobai", kTester, "[object id]",
                   static_cast<int32_t>(window.above_percent),
                   static_cast<int32_t>(window.at_most_percent),
                   window.Holds(mob->hp(), mob->max_hp()) ? "open" : "shut"),
+        summon_limit != 0
+            ? std::format(", encounter summon limit {}", summon_limit)
+            : std::string(),
         scripted_only ? ", encounter only" : "",
         skills[index].only_fsm != 0 ? ", onlyFsm" : "");
   }
@@ -802,6 +808,8 @@ std::string_view TimedRecordCommandPeriodName(
       return "week";
     case game::character::TimedRecordPeriod::kLifetime:
       return "lifetime";
+    case game::character::TimedRecordPeriod::kWindow:
+      return "window";
     case game::character::TimedRecordPeriod::kDay:
       break;
   }
@@ -823,8 +831,16 @@ std::optional<game::character::TimedRecordPeriod> ParseTimedRecordCommandPeriod(
 }
 
 std::string TimedRecordCommandResetText(
-    const game::character::TimedRecordPeriod period,
+    const game::character::TimedRecord& record,
     const std::chrono::system_clock::time_point now) {
+  const auto period =
+      static_cast<game::character::TimedRecordPeriod>(record.period_kind);
+  if (period == game::character::TimedRecordPeriod::kWindow) {
+    return std::format(
+        "window resets in {}",
+        game::boss::TimeUntilText(
+            game::character::TimedRecordWindowEnd(record), now));
+  }
   if (!game::character::TimedRecordPeriodResets(period)) {
     return "never resets";
   }
@@ -848,10 +864,10 @@ LONEMS_COMMAND("bossentry", kTester, "[info | reset [group]]",
     for (const game::boss::BossEntryGroup& group : info.groups()) {
       const game::character::CharacterRecords& records =
           user.character_data().records();
-      context.Reply("{} ({}) {}/{}, resets in {}.", group.name, group.key,
+      context.Reply("{} ({}) {}/{}, {}.", group.name, group.key,
                     game::boss::BossEntriesUsed(records, group, now),
                     group.limit,
-                    game::boss::TimeUntilResetText(group.period, now));
+                    game::boss::BossEntryResetInText(group, records, now));
       if (group.count_clears) {
         context.Reply("  cleared {} times.",
                       game::boss::BossClears(records, group, now));
@@ -879,8 +895,7 @@ LONEMS_COMMAND("bossentry", kTester, "[info | reset [group]]",
       context.Reply("No such boss entry group. !bossentry info lists them.");
       return;
     }
-    if (!user.quests().SetTimedRecord(group->record_key, group->period, 0,
-                                      now)) {
+    if (!game::boss::ResetBossEntry(user, *group)) {
       context.Reply("Could not clear {}.", group->name);
       return;
     }
@@ -996,7 +1011,7 @@ LONEMS_COMMAND("timedrecord", kTester,
           static_cast<game::character::TimedRecordPeriod>(record.period_kind);
       context.Reply("{} ({}) = {}, {}.", record.record_key.view(),
                     TimedRecordCommandPeriodName(period), record.value,
-                    TimedRecordCommandResetText(period, now));
+                    TimedRecordCommandResetText(record, now));
       ++shown;
     }
     if (shown == 0) {

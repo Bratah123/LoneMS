@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <limits>
+#include <optional>
 #include <string_view>
 #include <utility>
 
@@ -36,6 +38,18 @@ std::chrono::days TimedRecordWeeklyOffset() {
   return GetTimedRecordReset().weekly_day - constants::kEpochWeekday;
 }
 
+int32_t ClampTimedRecordMinutes(const int64_t minutes) {
+  return static_cast<int32_t>(
+      std::clamp<int64_t>(minutes, 0, std::numeric_limits<int32_t>::max()));
+}
+
+int32_t TimedRecordUnixMinutes(
+    const std::chrono::system_clock::time_point now) {
+  return ClampTimedRecordMinutes(
+      std::chrono::floor<std::chrono::minutes>(now.time_since_epoch())
+          .count());
+}
+
 }  // namespace
 
 void SetTimedRecordReset(const TimedRecordReset& reset) {
@@ -54,7 +68,8 @@ bool IsValidTimedRecordKey(const std::string_view key) {
 bool IsValidTimedRecordPeriod(const uint8_t period_kind) {
   return period_kind == std::to_underlying(TimedRecordPeriod::kDay) ||
          period_kind == std::to_underlying(TimedRecordPeriod::kWeek) ||
-         period_kind == std::to_underlying(TimedRecordPeriod::kLifetime);
+         period_kind == std::to_underlying(TimedRecordPeriod::kLifetime) ||
+         period_kind == std::to_underlying(TimedRecordPeriod::kWindow);
 }
 
 int32_t TimedRecordPeriodIndex(
@@ -71,6 +86,8 @@ int32_t TimedRecordPeriodIndex(
     }
     case TimedRecordPeriod::kLifetime:
       return kLifetimeTimedRecordPeriodIndex;
+    case TimedRecordPeriod::kWindow:
+      return TimedRecordUnixMinutes(now);
     case TimedRecordPeriod::kDay:
       break;
   }
@@ -91,6 +108,7 @@ std::chrono::system_clock::time_point NextTimedRecordReset(
                  TimedRecordWeeklyOffset()) +
              std::chrono::hours(reset.weekly_hour);
     case TimedRecordPeriod::kLifetime:
+    case TimedRecordPeriod::kWindow:
       return std::chrono::system_clock::time_point::max();
     case TimedRecordPeriod::kDay:
       break;
@@ -100,20 +118,39 @@ std::chrono::system_clock::time_point NextTimedRecordReset(
 }
 
 bool TimedRecordPeriodResets(const TimedRecordPeriod kind) {
-  return kind != TimedRecordPeriod::kLifetime;
+  return kind != TimedRecordPeriod::kLifetime &&
+         kind != TimedRecordPeriod::kWindow;
+}
+
+int32_t OpenTimedRecordWindow(const std::chrono::system_clock::time_point now,
+                              const std::chrono::minutes window) {
+  return ClampTimedRecordMinutes(
+      std::chrono::ceil<std::chrono::minutes>(now.time_since_epoch() + window)
+          .count());
+}
+
+std::chrono::system_clock::time_point TimedRecordWindowEnd(
+    const TimedRecord& record) {
+  return std::chrono::sys_time<std::chrono::minutes>(
+      std::chrono::minutes(record.period));
 }
 
 bool IsLiveTimedRecord(const TimedRecord& record,
                        const std::chrono::system_clock::time_point now) {
-  return IsValidTimedRecordPeriod(record.period_kind) &&
-         record.period ==
-             TimedRecordPeriodIndex(
-                 static_cast<TimedRecordPeriod>(record.period_kind), now);
+  if (!IsValidTimedRecordPeriod(record.period_kind)) {
+    return false;
+  }
+  const auto kind = static_cast<TimedRecordPeriod>(record.period_kind);
+  if (kind == TimedRecordPeriod::kWindow) {
+    return now < TimedRecordWindowEnd(record);
+  }
+  return record.period == TimedRecordPeriodIndex(kind, now);
 }
 
-int64_t GetTimedRecord(const CharacterRecords& records,
-                       const std::string_view key, const TimedRecordPeriod kind,
-                       const std::chrono::system_clock::time_point now) {
+const TimedRecord* FindLiveTimedRecord(
+    const CharacterRecords& records, const std::string_view key,
+    const TimedRecordPeriod kind,
+    const std::chrono::system_clock::time_point now) {
   const auto found = std::ranges::find_if(
       records.timed_records, [key](const TimedRecord& record) {
         return record.record_key.view() == key;
@@ -121,9 +158,27 @@ int64_t GetTimedRecord(const CharacterRecords& records,
   if (found == records.timed_records.end() ||
       found->period_kind != std::to_underlying(kind) ||
       !IsLiveTimedRecord(*found, now)) {
-    return 0;
+    return nullptr;
   }
-  return found->value;
+  return &*found;
+}
+
+std::optional<std::chrono::system_clock::time_point> FindTimedRecordWindowEnd(
+    const CharacterRecords& records, const std::string_view key,
+    const std::chrono::system_clock::time_point now) {
+  const TimedRecord* row =
+      FindLiveTimedRecord(records, key, TimedRecordPeriod::kWindow, now);
+  if (row == nullptr) {
+    return std::nullopt;
+  }
+  return TimedRecordWindowEnd(*row);
+}
+
+int64_t GetTimedRecord(const CharacterRecords& records,
+                       const std::string_view key, const TimedRecordPeriod kind,
+                       const std::chrono::system_clock::time_point now) {
+  const TimedRecord* row = FindLiveTimedRecord(records, key, kind, now);
+  return row != nullptr ? row->value : 0;
 }
 
 }  // namespace lonems::game::character

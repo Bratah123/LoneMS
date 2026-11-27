@@ -216,6 +216,25 @@ struct InstancePartyAdmission {
   std::vector<uint32_t> roster;
 };
 
+struct InstanceSharedRoom {
+  uint16_t capacity = 0;
+  std::optional<uint8_t> entry_portal;
+  std::string busy_text;
+  std::string full_text;
+};
+
+enum class SharedRoomBlock : uint8_t {
+  kBusy,
+  kFull,
+};
+
+struct InstanceOutsideReactors {
+  int32_t field_id = 0;
+  std::vector<std::string> names;
+  int32_t idle = 0;
+  int32_t busy = 0;
+};
+
 struct FieldInstanceConfig {
   // Every field the instance holds, the first is where members enter
   std::vector<int32_t> field_ids;
@@ -244,6 +263,8 @@ struct FieldInstanceConfig {
   std::vector<InstanceDeathReturn> death_returns;
   std::vector<int32_t> clear_diseases;
   std::vector<int32_t> drain_fields;
+  std::optional<InstanceSharedRoom> shared_room;
+  std::optional<InstanceOutsideReactors> outside_reactors;
 };
 
 // A warp a hook asked for, run by the manager after the hook returns
@@ -393,6 +414,18 @@ class FieldInstance {
       FieldClock::time_point now);
   // The first call wins, later ones change nothing
   void Finish(FieldInstanceEndReason reason);
+  [[nodiscard]] const InstanceSharedRoom* shared_room() const {
+    return config_.shared_room ? &*config_.shared_room : nullptr;
+  }
+  [[nodiscard]] bool entry_closed() const { return entry_closed_; }
+  [[nodiscard]] std::optional<SharedRoomBlock> SharedRoomRefusal() const;
+  void CloseSharedRoomEntry();
+  [[nodiscard]] const InstanceOutsideReactors* outside_reactors() const {
+    return config_.outside_reactors ? &*config_.outside_reactors : nullptr;
+  }
+  [[nodiscard]] bool outside_busy() const { return outside_busy_; }
+  void SetOutsideBusy(bool busy);
+  void ShowOutsideReactors(Field& field, bool busy) const;
 
   // Builds the encounter registered for the entry field and runs OnStart
   EncounterStartResult StartEncounter(FieldClock::time_point now);
@@ -444,6 +477,8 @@ class FieldInstance {
   };
 
   void CheckDeadlines(FieldClock::time_point now);
+  [[nodiscard]] FieldClock::time_point LifetimeEnd() const;
+  void ApplyOutsideReactors(bool busy) const;
   void FireTimers(FieldClock::time_point now);
   void QueueEvent(FieldInstanceEvent event);
   // The run's part of an event, before the owner's hook
@@ -497,6 +532,8 @@ class FieldInstance {
   bool lives_check_pending_ = false;
   bool lives_gone_ = false;
   bool lives_gone_awaits_revive_ = false;
+  bool entry_closed_ = false;
+  bool outside_busy_ = false;
 };
 
 }  // namespace lonems::game::field

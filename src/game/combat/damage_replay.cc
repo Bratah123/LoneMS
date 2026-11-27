@@ -2335,6 +2335,7 @@ HitReplay MobHitReplay::Replay(
                          const MobDamage& mvp) {
     const bool burns =
         attack.has_attack_info && attack.mp_burn != 0 && !outcome.missed;
+    replay.deadly = outcome.deadly && !outcome.missed;
     replay.loss = GetMobHitLoss(
         input.set_damaged, input.set_damaged_mob,
         MobHitLossInput{.damage = hit.damage,

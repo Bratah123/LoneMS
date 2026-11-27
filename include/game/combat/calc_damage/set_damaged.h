@@ -154,6 +154,7 @@ struct SetDamagedResult {
   bool missed = false;
   // v372, the guard byte CP 111 carries
   bool guard = false;
+  bool deadly = false;
   // v361, the Shield Mastery block of a Page line
   bool page_guard = false;
   // v365, what GetAddEvasionBySkill 0xD081C0 wrote, CP 111's last u32

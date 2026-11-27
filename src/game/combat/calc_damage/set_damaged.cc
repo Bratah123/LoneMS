@@ -791,6 +791,7 @@ SetDamagedResult SetDamaged(const MobDamage& mvp, const MobHitRandoms& randoms,
   if (attack.has_attack_info) {
     if (attack.deadly_attack && damage > 0) {
       damage = std::max(user.hp - 1, 1);
+      result.deadly = true;
     }
     if (attack.mp_burn != 0 && !missed) {
       damage = 1;

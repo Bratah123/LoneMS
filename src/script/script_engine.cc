@@ -25,6 +25,8 @@
 #include "game/boss/boss_entry.h"
 #include "game/constants/boss/boss_constants.h"
 #include "game/constants/boss/boss_entry_constants.h"
+#include "game/constants/instance/shared_room_constants.h"
+#include "game/field/field_config.h"
 #include "game/field/field_instance.h"
 #include "game/field/instance_lives.h"
 #include "net/packet.h"
@@ -44,6 +46,7 @@
 #include "util/scope_exit.h"
 #include "wz/field_info.h"
 #include "wz/item_info.h"
+#include "wz/reactor_info.h"
 #include "wz/skill_info.h"
 
 namespace lonems::script {
@@ -865,6 +868,246 @@ std::optional<std::string> ReadEventClearDiseases(
   return std::nullopt;
 }
 
+std::optional<int32_t> EventRoomIntegerField(lua_State* thread,
+                                             const int table,
+                                             const char* name) {
+  lua_getfield(thread, table, name);
+  std::optional<int32_t> value;
+  if (lua_type(thread, -1) == LUA_TNUMBER) {
+    const double number = lua_tonumber(thread, -1);
+    if (std::isfinite(number) && number == std::trunc(number) &&
+        number >= std::numeric_limits<int32_t>::min() &&
+        number <= std::numeric_limits<int32_t>::max()) {
+      value = static_cast<int32_t>(number);
+    }
+  }
+  lua_pop(thread, 1);
+  return value;
+}
+
+std::string EventRoomStringAt(lua_State* thread, const int index) {
+  if (lua_type(thread, index) != LUA_TSTRING) {
+    return {};
+  }
+  size_t length = 0;
+  const char* text = lua_tolstring(thread, index, &length);
+  return text != nullptr ? std::string(text, length) : std::string();
+}
+
+std::optional<std::string> ReadEventSharedRoomText(lua_State* thread,
+                                                   const int room_table,
+                                                   const char* key,
+                                                   std::string& out) {
+  lua_getfield(thread, room_table, key);
+  out = EventRoomStringAt(thread, -1);
+  lua_pop(thread, 1);
+  if (out.empty() || out.size() > game::constants::kMaxSharedRoomTextLength) {
+    return std::format("sharedRoom.{} must be text of 1 to {} bytes", key,
+                       game::constants::kMaxSharedRoomTextLength);
+  }
+  return std::nullopt;
+}
+
+std::optional<std::string> ReadEventSharedRoomPortal(
+    lua_State* thread, const int room_table,
+    const game::field::FieldInstanceConfig& config,
+    game::field::InstanceSharedRoom& room) {
+  lua_getfield(thread, room_table, "entryPortal");
+  const bool given = !lua_isnil(thread, -1);
+  const std::string name = EventRoomStringAt(thread, -1);
+  lua_pop(thread, 1);
+  if (!given) {
+    return std::nullopt;
+  }
+  const int32_t entry_field_id = config.field_ids.front();
+  const wz::FieldTemplate* entry =
+      wz::FieldInfo::Get().GetField(entry_field_id);
+  const wz::Portal* portal =
+      entry != nullptr && !name.empty() ? entry->GetPortalByName(name)
+                                        : nullptr;
+  if (portal == nullptr || !std::in_range<uint8_t>(portal->sn)) {
+    return std::format(
+        "sharedRoom.entryPortal must name a portal of the entry field {}",
+        entry_field_id);
+  }
+  room.entry_portal = static_cast<uint8_t>(portal->sn);
+  return std::nullopt;
+}
+
+std::optional<std::string> ReadEventSharedRoomTable(
+    lua_State* thread, const int room_table,
+    const game::field::FieldInstanceConfig& config,
+    game::field::InstanceSharedRoom& room) {
+  const std::optional<int32_t> capacity =
+      EventRoomIntegerField(thread, room_table, "capacity");
+  if (!capacity || *capacity < game::constants::kMinSharedRoomCapacity ||
+      std::cmp_greater(*capacity, game::field::kMaxFieldInstanceMembers)) {
+    return std::format("sharedRoom.capacity must be {} to {}",
+                       game::constants::kMinSharedRoomCapacity,
+                       game::field::kMaxFieldInstanceMembers);
+  }
+  room.capacity = static_cast<uint16_t>(*capacity);
+  if (std::optional<std::string> error = ReadEventSharedRoomText(
+          thread, room_table, "busyText", room.busy_text)) {
+    return error;
+  }
+  if (std::optional<std::string> error = ReadEventSharedRoomText(
+          thread, room_table, "fullText", room.full_text)) {
+    return error;
+  }
+  return ReadEventSharedRoomPortal(thread, room_table, config, room);
+}
+
+std::optional<std::string> ReadEventSharedRoom(
+    lua_State* thread, const int table,
+    game::field::FieldInstanceConfig& config) {
+  lua_getfield(thread, table, "sharedRoom");
+  const int type = lua_type(thread, -1);
+  if (type == LUA_TNIL) {
+    lua_pop(thread, 1);
+    return std::nullopt;
+  }
+  if (type != LUA_TTABLE) {
+    lua_pop(thread, 1);
+    return "sharedRoom must be a table of capacity, busyText and fullText";
+  }
+  game::field::InstanceSharedRoom room;
+  std::optional<std::string> error =
+      ReadEventSharedRoomTable(thread, lua_gettop(thread), config, room);
+  lua_pop(thread, 1);
+  if (error) {
+    return error;
+  }
+  lua_getfield(thread, table, std::string(kPartyQuestKey).c_str());
+  const bool party_quest = !lua_isnil(thread, -1);
+  lua_pop(thread, 1);
+  if (party_quest || config.whole_party_at_entry) {
+    return "sharedRoom cannot be combined with a partyQuest or "
+           "wholePartyAtEntry";
+  }
+  if (config.entry_item) {
+    return "sharedRoom cannot take an entryItem";
+  }
+  config.shared_room = std::move(room);
+  return std::nullopt;
+}
+
+const wz::FieldReactor* FindOutsideReactorPlacement(
+    const wz::FieldTemplate& field, const std::string_view name) {
+  const auto found =
+      std::ranges::find(field.reactors(), name, &wz::FieldReactor::name);
+  return found != field.reactors().end() ? &*found : nullptr;
+}
+
+std::optional<std::string> ReadEventOutsideReactorNames(
+    lua_State* thread, const int outside_table, const wz::FieldTemplate& field,
+    game::field::InstanceOutsideReactors& outside) {
+  lua_getfield(thread, outside_table, "names");
+  const int count =
+      lua_type(thread, -1) == LUA_TTABLE ? lua_objlen(thread, -1) : 0;
+  if (count <= 0 ||
+      std::cmp_greater(count, game::constants::kMaxOutsideReactors)) {
+    lua_pop(thread, 1);
+    return std::format("outsideReactors.names must list 1 to {} reactor names",
+                       game::constants::kMaxOutsideReactors);
+  }
+  for (int index = 1; index <= count; ++index) {
+    lua_rawgeti(thread, -1, index);
+    std::string name = EventRoomStringAt(thread, -1);
+    lua_pop(thread, 1);
+    if (name.empty() || std::ranges::contains(outside.names, name)) {
+      lua_pop(thread, 1);
+      return "outsideReactors.names must list distinct reactor names";
+    }
+    if (FindOutsideReactorPlacement(field, name) == nullptr) {
+      lua_pop(thread, 1);
+      return std::format("outsideReactors.names: field {} has no reactor '{}'",
+                         field.field_id(), name);
+    }
+    outside.names.push_back(std::move(name));
+  }
+  lua_pop(thread, 1);
+  return std::nullopt;
+}
+
+std::optional<std::string> CheckOutsideReactorStates(
+    const wz::FieldTemplate& field,
+    const game::field::InstanceOutsideReactors& outside) {
+  for (const std::string& name : outside.names) {
+    const wz::FieldReactor* placed = FindOutsideReactorPlacement(field, name);
+    const wz::ReactorTemplate* reactor =
+        placed != nullptr
+            ? wz::ReactorInfo::Get().GetReactorTemplate(placed->id)
+            : nullptr;
+    for (const int32_t state : {outside.idle, outside.busy}) {
+      if (reactor == nullptr ||
+          std::ranges::none_of(reactor->states(),
+                               [state](const wz::ReactorState& known) {
+                                 return known.state == state;
+                               })) {
+        return std::format("outsideReactors: reactor '{}' has no state {}",
+                           name, state);
+      }
+    }
+  }
+  return std::nullopt;
+}
+
+std::optional<std::string> ReadEventOutsideReactorsTable(
+    lua_State* thread, const int outside_table,
+    const game::field::FieldInstanceConfig& config,
+    game::field::InstanceOutsideReactors& outside) {
+  const std::optional<int32_t> field_id =
+      EventRoomIntegerField(thread, outside_table, "field");
+  const wz::FieldTemplate* field =
+      field_id ? wz::FieldInfo::Get().GetField(*field_id) : nullptr;
+  if (!field_id || field == nullptr) {
+    return "outsideReactors.field must be a field id in Map.wz";
+  }
+  if (std::ranges::contains(config.field_ids, *field_id)) {
+    return "outsideReactors.field must not be one of the event's fields";
+  }
+  const std::optional<int32_t> idle =
+      EventRoomIntegerField(thread, outside_table, "idle");
+  const std::optional<int32_t> busy =
+      EventRoomIntegerField(thread, outside_table, "busy");
+  if (!idle || !busy || *idle == *busy) {
+    return "outsideReactors.idle and busy must be two different states";
+  }
+  outside.field_id = *field_id;
+  outside.idle = *idle;
+  outside.busy = *busy;
+  if (std::optional<std::string> error = ReadEventOutsideReactorNames(
+          thread, outside_table, *field, outside)) {
+    return error;
+  }
+  return CheckOutsideReactorStates(*field, outside);
+}
+
+std::optional<std::string> ReadEventOutsideReactors(
+    lua_State* thread, const int table,
+    game::field::FieldInstanceConfig& config) {
+  lua_getfield(thread, table, "outsideReactors");
+  const int type = lua_type(thread, -1);
+  if (type == LUA_TNIL) {
+    lua_pop(thread, 1);
+    return std::nullopt;
+  }
+  if (type != LUA_TTABLE) {
+    lua_pop(thread, 1);
+    return "outsideReactors must be a table of field, names, idle and busy";
+  }
+  game::field::InstanceOutsideReactors outside;
+  std::optional<std::string> error = ReadEventOutsideReactorsTable(
+      thread, lua_gettop(thread), config, outside);
+  lua_pop(thread, 1);
+  if (error) {
+    return error;
+  }
+  config.outside_reactors = std::move(outside);
+  return std::nullopt;
+}
+
 std::optional<std::string> ReadEventConfig(
     lua_State* thread, const int table,
     game::field::FieldInstanceConfig& config) {
@@ -957,6 +1200,14 @@ std::optional<std::string> ReadEventConfig(
   }
   if (std::optional<std::string> error =
           ReadEventClearDiseases(thread, table, config)) {
+    return error;
+  }
+  if (std::optional<std::string> error =
+          ReadEventSharedRoom(thread, table, config)) {
+    return error;
+  }
+  if (std::optional<std::string> error =
+          ReadEventOutsideReactors(thread, table, config)) {
     return error;
   }
   return ReadEventEncounter(thread, table, config);

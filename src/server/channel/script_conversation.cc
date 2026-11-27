@@ -221,7 +221,9 @@ std::string DescribeEndAction(const script::EndAction& action) {
     return std::format("openNpc({})", talk->npc_template_id);
   }
   if (const auto* event = std::get_if<script::EventStartAction>(&action)) {
-    return std::format("startEvent({})", event->name);
+    return std::format("{}({})",
+                       event->shared_room ? "enterSharedRoom" : "startEvent",
+                       event->name);
   }
   if (const auto* enter = std::get_if<script::EnterDojangAction>(&action)) {
     return std::format("enterDojang({})",
@@ -305,6 +307,9 @@ game::field::FieldInstance* MemberInstance(const user::User& user,
              : nullptr;
 }
 
+void EnterSharedRoom(ChannelServer& server, user::User& user,
+                     std::string_view name);
+
 void RunEndAction(ChannelServer& server, user::User& user,
                   const script::EndAction& action) {
   if (const auto* warp = std::get_if<script::WarpAction>(&action)) {
@@ -351,6 +356,10 @@ void RunEndAction(ChannelServer& server, user::User& user,
     }
   } else if (const auto* talk = std::get_if<script::NpcTalkAction>(&action)) {
     StartNpcConversation(server, user, talk->npc_template_id);
+  } else if (const auto* shared =
+                 std::get_if<script::EventStartAction>(&action);
+             shared != nullptr && shared->shared_room) {
+    EnterSharedRoom(server, user, shared->name);
   } else if (const auto* event =
                  std::get_if<script::EventStartAction>(&action)) {
     EventStartOptions options;
@@ -577,6 +586,63 @@ const user::User* FirstInFlightMember(
   return found != party.end() ? *found : nullptr;
 }
 
+bool RefuseSharedRoomBossEntry(user::User& user,
+                               const game::boss::BossEntryGroup& group) {
+  const std::chrono::system_clock::time_point wall_now =
+      std::chrono::system_clock::now();
+  const std::string_view name =
+      user.character_data().character_stat().character_name;
+  if (const std::optional<game::boss::BossEntryBlock> blocked =
+          game::boss::FirstBossEntryBlocked(user, group, false, wall_now)) {
+    util::LogInfo("[BossEntry] {} refused {}: {}", name, group.key,
+                  BossEntryRefusalName(blocked->refusal));
+    TellBossEntryBlocked(user, group, *blocked, wall_now);
+    return true;
+  }
+  if (FirstInFlightMember(user, {}) != nullptr) {
+    util::LogInfo("[BossEntry] {} refused {}: a request is in flight", name,
+                  group.key);
+    user.socket().SendPacket(net::packets::message::EvolvingSystemWithName(
+        net::packets::message::EvolvingSystemWithNameCode::
+            kWorkingOnSomethingElse,
+        name));
+    return true;
+  }
+  return false;
+}
+
+void EnterSharedRoom(ChannelServer& server, user::User& user,
+                     const std::string_view name) {
+  game::field::FieldManager& manager = server.field_manager();
+  game::field::FieldInstance* room = manager.FindSharedRoom(name);
+  if (room == nullptr) {
+    EventStartOptions options;
+    options.shared_room = true;
+    std::ignore = StartEvent(server, user, name, std::nullopt, false, options);
+    return;
+  }
+  if (const std::optional<game::field::SharedRoomBlock> block =
+          room->SharedRoomRefusal()) {
+    const bool busy = *block == game::field::SharedRoomBlock::kBusy;
+    util::LogInfo("[Instance {}] {}: {} refused, the room is {}", room->id(),
+                  name, ConversationOwner(user), busy ? "busy" : "full");
+    user.socket().SendPacket(net::packets::user::UserChatMsg(
+        net::packets::user::ChatLogType::kSystem,
+        busy ? room->shared_room()->busy_text
+             : room->shared_room()->full_text));
+    return;
+  }
+  if (const game::boss::BossEntryGroup* group = room->boss_entry();
+      group != nullptr && RefuseSharedRoomBossEntry(user, *group)) {
+    return;
+  }
+  if (!manager.EnterInstance(user, *room, std::nullopt,
+                             game::field::FieldClock::now())) {
+    util::LogWarn("[Instance {}] {}: {} could not join the shared room",
+                  room->id(), name, ConversationOwner(user));
+  }
+}
+
 bool IsWholePartyInField(const user::User& user) {
   const world::party::PartyMembers& party = user.party().party_members();
   if (party.party_id == 0) {
@@ -767,6 +833,16 @@ bool StartEvent(ChannelServer& server, user::User& user,
           "scripts/event/{}.luau ({})",
           name, name, ConversationOwner(user));
     }
+    return false;
+  }
+  const bool shared_room = loaded->config.shared_room.has_value();
+  if ((options.shared_room && !shared_room) ||
+      (shared_room && manager.FindSharedRoom(name) != nullptr)) {
+    util::LogWarn(
+        "[Script] event {} refused for {}: {}", name, ConversationOwner(user),
+        shared_room ? "its shared room is open, join it with enterSharedRoom"
+                    : "it has no sharedRoom");
+    engine.ReleaseEvent(*loaded);
     return false;
   }
   const game::boss::BossEntryGroup* boss_entry = loaded->config.boss_entry;

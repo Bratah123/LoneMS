@@ -41,6 +41,8 @@ inline constexpr int32_t kPhysicsWalkSpeedPx = 125;
 inline constexpr int32_t kMobSpeedBasePercent = 100;
 inline constexpr std::chrono::milliseconds kMobMovePathLongestFlush{1000};
 
+inline constexpr size_t kMaxReviveChainDepth = 8;
+
 }
 
 #endif

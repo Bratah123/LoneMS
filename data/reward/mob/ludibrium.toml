@@ -1807,6 +1807,7 @@ entries = [
   { item = 2330003, min = 1, max = 1, prob = 10000 },  # Vital Bullet
   { item = 2870343, min = 1, max = 1, prob = 1000 },  # Gatekeeper Familiar
   { item = 2387000, min = 1, max = 1, prob = 10000 },  # Gatekeeper Card
+  { item = 4031172, min = 1, max = 1, prob = 50000, quest = 3470 },  # Ludibrium Medal
 ]
 
 [[mob]]
@@ -1836,74 +1837,21 @@ entries = [
   { item = 1332027, min = 1, max = 1, prob = 4000 },  # Varkit
   { item = 2870344, min = 1, max = 1, prob = 1000 },  # Thanatos Familiar
   { item = 2387001, min = 1, max = 1, prob = 10000 },  # Thanatos Card
+  { item = 4031172, min = 1, max = 1, prob = 50000, quest = 3470 },  # Ludibrium Medal
 ]
 
 [[mob]]
 id = 8500002  # [*]Papulatus, level 125
-meso = { min = 400000, max = 450000, prob = 1000000 }  # dump
+meso = { min = 10000, max = 20000, prob = 500000, piles = 12 }
 entries = [
-  { item = 1312015, min = 1, max = 1, prob = 4000 },  # Vifennis
-  { item = 1332026, min = 1, max = 1, prob = 4000 },  # Cursayer
-  { item = 1332027, min = 1, max = 1, prob = 4000 },  # Varkit
-  { item = 1462018, min = 1, max = 1, prob = 4000 },  # Casa Crow
-  { item = 1372009, min = 1, max = 1, prob = 4000 },  # Magicodar
-  { item = 2041013, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for STR 60%
-  { item = 2041016, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for INT 60%
-  { item = 2041019, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for DEX 60%
-  { item = 2041022, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for LUK 60%
-  { item = 4001084, min = 1, max = 1, prob = 10000 },  # Papulatus Certificate, dump
-  { item = 2290006, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Power Stance
-  { item = 2290011, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Intrepid Slash
-  { item = 2290013, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Blast
-  { item = 2290028, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Infinity
-  { item = 2290037, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Mist Eruption 30
-  { item = 2290043, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Glacier Chain 30
-  { item = 2290051, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Angel Ray
-  { item = 2290056, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Bow Expert
-  { item = 2290061, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Hurricane
-  { item = 2290066, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Marksman Boost
-  { item = 2290071, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Piercing Arrow
-  { item = 2290078, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Venomous Star/Venomous Stab
-  { item = 2290089, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Shadow Claw
-  { item = 2290091, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Boomerang Step
-  { item = 1072213, min = 1, max = 1, prob = 4000 },  # Green Katina Boots
-  { item = 1072224, min = 1, max = 1, prob = 4000 },  # Blue Varr Shoes
-  { item = 1072227, min = 1, max = 1, prob = 4000 },  # Red Arnah Shoes
-  { item = 1072220, min = 1, max = 1, prob = 4000 },  # Green Crescent Boots
-  { item = 1040120, min = 1, max = 1, prob = 4000 },  # Green Neos
-  { item = 1060109, min = 1, max = 1, prob = 4000 },  # Green Neos Pants
-  { item = 1041122, min = 1, max = 1, prob = 4000 },  # Green Lucida
-  { item = 1061121, min = 1, max = 1, prob = 4000 },  # Green Lucida Skirt
-  { item = 1050106, min = 1, max = 1, prob = 4000 },  # Green Arzuna
-  { item = 1051105, min = 1, max = 1, prob = 4000 },  # Green Armis
-  { item = 1050102, min = 1, max = 1, prob = 4000 },  # Green Varuna
-  { item = 1051101, min = 1, max = 1, prob = 4000 },  # Green Bazura
-  { item = 1050098, min = 1, max = 1, prob = 4000 },  # Red Katinas
-  { item = 1051092, min = 1, max = 1, prob = 4000 },  # Red Katte
-  { item = 1002377, min = 1, max = 1, prob = 4000 },  # Green Valhalla Helmet
-  { item = 1082158, min = 1, max = 1, prob = 4000 },  # Red Arcina
-  { item = 1072221, min = 1, max = 1, prob = 4000 },  # Blue Crescent Boots
-  { item = 2040419, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for STR 10%
-  { item = 2040318, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for DEX 10%
-  { item = 2040321, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for LUK 60%
-  { item = 2040421, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for HP 60%
-  { item = 1482011, min = 1, max = 1, prob = 4000 },  # White Fangz
-  { item = 1002646, min = 1, max = 1, prob = 4000 },  # Black Polax Hat
-  { item = 1052131, min = 1, max = 1, prob = 4000 },  # Red Belly Duke
-  { item = 1082213, min = 1, max = 1, prob = 4000 },  # Black Skellduke
-  { item = 1072318, min = 1, max = 1, prob = 4000 },  # Black Duke Barkin Shoes
-  { item = 2290104, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Snatch
-  { item = 2290107, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Barrage
-  { item = 2290121, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Battleship Torpedo
-  { item = 2290123, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Hypnotize
-  { item = 2290126, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Overswing 20
-  { item = 2290129, min = 1, max = 1, prob = 10000 },  # [Mastery Book]High Mastery 30
-  # { item = 2290165 },  # (no name): not in v162.4 Item.wz
-  # { item = 2290174 },  # (no name): not in v162.4 Item.wz
-  # { item = 2290218 },  # (no name): not in v162.4 Item.wz
+  { item = 4001084, min = 1, max = 1, prob = 1000000 },  # Papulatus Certificate
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
-  { item = 2049401, min = 1, max = 1, prob = 200000 },  # Potential Scroll, dump
-  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2048202, min = 1, max = 1, prob = 3000 },  # Advanced Bonus Potential Stamp
+  { item = 2020013, min = 1, max = 1, prob = 1000000 },  # Reindeer Milk
+  { item = 2020015, min = 1, max = 1, prob = 1000000 },  # Sunset Dew
+  { item = 2000004, min = 1, max = 1, prob = 1000000 },  # Elixir
+  { item = 2000005, min = 1, max = 1, prob = 1000000 },  # Power Elixir
+  { item = 4031196, min = 1, max = 1, prob = 1000000 },  # Dark Tachion
   { item = 2870377, min = 1, max = 1, prob = 5000 },  # Papulatus Familiar
   { item = 2388022, min = 1, max = 1, prob = 10000 },  # Papulatus Card
   { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
