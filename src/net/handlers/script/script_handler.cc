@@ -156,6 +156,10 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserPortalScriptRequest) {
                                         server.field_manager(),
                                         game::field::FieldClock::now()) ==
       game::field::PartyQuestPortalResult::kAnswered) {
+    // A declared exit moved the user, which gives the user a new field key
+    if (client.field_key() != field_key) {
+      client.conversation().PlayPortalSe();
+    }
     return;
   }
   if (portal == nullptr || portal->script.empty() ||

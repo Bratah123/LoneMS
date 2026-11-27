@@ -86,6 +86,10 @@ class UserPets {
   void OnCashPetSkillSettingRequest(uint32_t skill, bool on);
   void OnRegisterPetAutoBuffRequest(uint32_t slot, int32_t skill_id,
                                     bool stolen);
+  // A pet that is out holds the skill as the buff it recasts
+  [[nodiscard]] bool HasAutoBuffSkill(int32_t skill_id) const;
+  // CUser::OnEffect 0x14659E0 type 51, in place of the cast the user shows
+  void ShowPetBuffEffect(std::chrono::steady_clock::time_point now);
   void OnUpdatePetExceptionListRequest(uint32_t pet_index,
                                        std::span<const int32_t> items);
   void OnPetOpenShop(uint32_t pet_index,

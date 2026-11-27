@@ -109,6 +109,15 @@ void AddIncStat(ItemSlotEquipBase& item, const wz::GrowthStat stat,
   }
 }
 
+// The stats of the level the item leaves, as max levels carry none
+void StepGrowthLevel(ItemSlotEquip& equip, const wz::GrowthLevelInfo& left,
+                     util::Rng& rng) {
+  for (const wz::GrowthIncStat& stat : left.inc_stats) {
+    AddIncStat(equip.item, stat.stat, rng.NextInt(stat.min, stat.max));
+  }
+  ++equip.item.level;
+}
+
 }  // namespace
 
 int32_t GetMaxLevel(const ItemSlotEquip& equip) {
@@ -217,15 +226,26 @@ ItemGrowthResult AddItemExp(ItemSlotEquip& equip, const int64_t gain,
     equip.item.exp = total;
     return ItemGrowthResult::kExp;
   }
-  // The stats of the level the item leaves, as max levels carry none
-  for (const wz::GrowthIncStat& stat : level->inc_stats) {
-    AddIncStat(equip.item, stat.stat, rng.NextInt(stat.min, stat.max));
-  }
-  ++equip.item.level;
+  StepGrowthLevel(equip, *level, rng);
   equip.item.exp = std::cmp_greater_equal(equip.item.level, max_level)
                        ? 0
                        : total % threshold;
   return ItemGrowthResult::kLevelUp;
+}
+
+bool LevelUpGrowthItem(ItemSlotEquip& equip, util::Rng& rng) {
+  const wz::GrowthOption* option = FindGrowthOption(equip);
+  if (option == nullptr || option->fix_level) {
+    return false;
+  }
+  const wz::GrowthLevelInfo* level = FindLevel(*option, equip.item.level);
+  if (level == nullptr ||
+      std::cmp_greater_equal(equip.item.level, option->levels.size())) {
+    return false;
+  }
+  StepGrowthLevel(equip, *level, rng);
+  equip.item.exp = 0;
+  return true;
 }
 
 }  // namespace lonems::game::item

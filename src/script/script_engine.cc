@@ -1444,12 +1444,12 @@ int ScriptEngine::Ask(lua_State* thread, const ScriptSpeaker& speaker,
   return lua_yield(thread, 0);
 }
 
-std::optional<EndAction> ScriptEngine::TakeEndAction(
+std::optional<EndedAction> ScriptEngine::TakeEndAction(
     const ConversationHandle handle) {
   if (!ended_ || ended_->first != handle) {
     return std::nullopt;
   }
-  std::optional<EndAction> action = std::move(ended_->second);
+  std::optional<EndedAction> action = std::move(ended_->second);
   ended_.reset();
   return action;
 }
@@ -1550,9 +1550,11 @@ void ScriptEngine::Resume(Conversation& conversation,
                      : nullptr;
   const bool finished = status == LUA_OK || ending != nullptr;
   if (ending != nullptr) {
-    ended_.emplace(ConversationHandle{.index = conversation.index,
-                                      .generation = conversation.generation},
-                   std::move(ending->action));
+    ended_.emplace(
+        ConversationHandle{.index = conversation.index,
+                           .generation = conversation.generation},
+        EndedAction{.action = std::move(ending->action),
+                    .from_portal = conversation.source_portal != nullptr});
   } else if (status == LUA_YIELD) {
     util::LogWarn("[Script] {}: yielded outside a dialog ({})",
                   conversation.path, conversation.owner);

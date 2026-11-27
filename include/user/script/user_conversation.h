@@ -123,6 +123,8 @@ class UserConversation {
   [[nodiscard]] const DirectionState& direction_state() const {
     return direction_state_;
   }
+  // CUser::OnEffect 0x14659E0 type 12. The client plays none for CP 244
+  void PlayPortalSe();
   // CAnimationDisplayer::Effect_Reserved 0x50F280
   [[nodiscard]] bool ShowReservedEffect(
       std::string_view scene, std::chrono::steady_clock::time_point now,

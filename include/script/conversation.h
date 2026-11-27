@@ -128,6 +128,13 @@ using EndAction =
                  RetreatVoyageAction, DropCashItemAction, EncounterPortalAction,
                  LeaveInstanceAction, RenameAction>;
 
+// What a conversation that closed by yielding an action asked for
+struct EndedAction {
+  EndAction action;
+  // A portal script asked. The client plays no portal sound for those
+  bool from_portal = false;
+};
+
 using ConversationSink = std::move_only_function<void(const net::OutPacket&)>;
 struct ConversationEnd {
   ConversationHandle handle;

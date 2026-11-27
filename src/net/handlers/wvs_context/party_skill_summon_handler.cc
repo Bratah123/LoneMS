@@ -223,19 +223,21 @@ void OnRegroupAnswer(ChannelServer& server, user::User& member,
     SendRegroupFail(member, PartySkillSummonFail::kRequesterUnavailable);
     return;
   }
-  server.field_manager().TransferUser(
-      member,
-      game::field::TransferTarget{
-          .field_id = requester->field()->field_id(),
-          .instance = game::field::kSharedInstance,
-          .portal = 0,
-          .spawn_position =
-              game::field::FieldPoint{.x = requester->position().x,
-                                      .y = requester->position().y},
-          .revive = false,
-          .white_fade_in_out = false,
-          .overlap_screen = false},
-      game::field::FieldClock::now());
+  if (server.field_manager().TransferUser(
+          member,
+          game::field::TransferTarget{
+              .field_id = requester->field()->field_id(),
+              .instance = game::field::kSharedInstance,
+              .portal = 0,
+              .spawn_position =
+                  game::field::FieldPoint{.x = requester->position().x,
+                                          .y = requester->position().y},
+              .revive = false,
+              .white_fade_in_out = false,
+              .overlap_screen = false},
+          game::field::FieldClock::now())) {
+    member.skills().ShowSkillMoveEffect(regroup);
+  }
 }
 
 }  // namespace

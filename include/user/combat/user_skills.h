@@ -152,6 +152,8 @@ class UserSkills {
   OnEnterTownPortalRequest(
       uint32_t owner_id, game::field::TownPortalEnterMode mode,
       const std::optional<game::field::TownPortalRecord>& owner_portal);
+  // Shows the skill's moveEffect on the user to the field it arrived in
+  void ShowSkillMoveEffect(int32_t skill_id);
   // CP 344 at a gate of this field, LP 44 always. Accepted moves the user
   void OnEnterOpenGateRequest(uint32_t owner_id, game::field::FieldPoint gate,
                               game::field::OpenGateSlot from);

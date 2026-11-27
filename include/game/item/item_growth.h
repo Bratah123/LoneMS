@@ -52,6 +52,8 @@ enum class ItemGrowthResult : uint8_t {
 // 0x107F4BB adds at most one level, with the left level's stats
 [[nodiscard]] ItemGrowthResult AddItemExp(ItemSlotEquip& equip, int64_t gain,
                                           util::Rng& rng);
+// One paid level with the left level's stats and no EXP, false at max level
+[[nodiscard]] bool LevelUpGrowthItem(ItemSlotEquip& equip, util::Rng& rng);
 
 }  // namespace lonems::game::item
 

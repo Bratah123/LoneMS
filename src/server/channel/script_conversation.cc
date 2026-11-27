@@ -254,6 +254,20 @@ std::string DescribeEndAction(const script::EndAction& action) {
   return "unknown";
 }
 
+// The actions that send the user to another field, as a map portal does
+[[nodiscard]] bool IsTransferAction(const script::EndAction& action) {
+  return std::holds_alternative<script::WarpAction>(action) ||
+         std::holds_alternative<script::EventStartAction>(action) ||
+         std::holds_alternative<script::EncounterPortalAction>(action) ||
+         std::holds_alternative<script::LeaveInstanceAction>(action) ||
+         std::holds_alternative<script::EnterDojangAction>(action) ||
+         std::holds_alternative<script::LeaveDojangAction>(action) ||
+         std::holds_alternative<script::DojangNextFloorAction>(action) ||
+         std::holds_alternative<script::StartMerchantUnionVoyageAction>(
+             action) ||
+         std::holds_alternative<script::RetreatVoyageAction>(action);
+}
+
 std::expected<script::ConversationHandle, script::StartError>
 StartTrackedScript(ChannelServer& server, script::ConversationStart start) {
   std::string label =
@@ -735,14 +749,17 @@ void FinishScriptStep(ChannelServer& server, user::User& user,
   } else {
     user.conversation().clear_conversation();
   }
-  std::optional<script::EndAction> action = engine.TakeEndAction(handle);
-  if (!action) {
+  std::optional<script::EndedAction> ended = engine.TakeEndAction(handle);
+  if (!ended) {
     return;
+  }
+  if (ended->from_portal && IsTransferAction(ended->action)) {
+    user.conversation().PlayPortalSe();
   }
   EnqueueContinuation(trampoline,
                       ScriptTrampoline::PendingEndAction{
                           .user = CaptureUser(user),
-                          .action = std::move(*action),
+                          .action = std::move(ended->action),
                           .source_script = std::move(source_script)});
   if (!trampoline.active) {
     const TrampolineScope scope(trampoline);

@@ -38,6 +38,7 @@
 #include "game/field/the_seed/the_seed.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
+#include "game/item/inverse_codex.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
 #include "game/item/item_use.h"
@@ -994,6 +995,39 @@ LONEMS_SCRIPT_METHOD(User, wornItemFor, "(self, itemId: number) -> number") {
                                   : nullptr;
   return args.Return(worn != nullptr ? game::item::Base(worn->item).item_id
                                      : 0);
+}
+
+LONEMS_SCRIPT_METHOD(
+    User, quoteInverseCodex,
+    "(self) -> {level: number, maxLevel: number, cost: number}?") {
+  lua_State* state = args.state();
+  const auto quote = game::item::QuoteWornInverseCodex(
+      ResolveUser(self, state).character_data());
+  if (!quote) {
+    return 0;
+  }
+  lua_createtable(state, 0, 3);
+  lua_pushinteger(state, quote->level);
+  lua_setfield(state, -2, "level");
+  lua_pushinteger(state, quote->max_level);
+  lua_setfield(state, -2, "maxLevel");
+  lua_pushinteger(state, quote->cost);
+  lua_setfield(state, -2, "cost");
+  return 1;
+}
+
+LONEMS_SCRIPT_METHOD(
+    User, upgradeInverseCodex,
+    "(self, level: number, cost: number) -> (boolean, string)") {
+  lua_State* state = args.state();
+  const auto upgraded =
+      ResolveUser(self, state)
+          .item_upgrade()
+          .UpgradeInverseCodex(args.CheckInt(1), args.CheckInt(2));
+  lua_pushboolean(state, static_cast<int>(upgraded.has_value()));
+  const std::string_view reason = upgraded ? "" : upgraded.error();
+  lua_pushlstring(state, reason.data(), reason.size());
+  return 2;
 }
 
 LONEMS_SCRIPT_METHOD(User, wearNewEquip, "(self, itemId: number) -> boolean") {

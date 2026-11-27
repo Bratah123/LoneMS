@@ -745,3 +745,22 @@ kind = "normal"
 hp = 300
 exp = 300
 attack = 100
+
+# Kritias Invasion (scripts/event/kritias_invasion) at level 225. The Invader
+# Seeds and the four commanders have no changeableMob, so they are listed by
+# template. Server-chosen values: a seed keeps about its Mob.wz maxHP
+# (9,999,999) on the level 220 normal row, a commander is 10x the boss row
+[[typed]]
+templates = [9300816, 9300858, 9300859]
+kind = "normal"
+hp = 1400
+exp = 1000
+attack = 100
+reference = 9300816
+
+[[typed]]
+templates = [9300854, 9300855, 9300856, 9300857]
+kind = "boss"
+hp = 1000
+exp = 500
+attack = 100

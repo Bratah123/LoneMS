@@ -137,7 +137,7 @@ class ScriptEngine {
   }
 
   [[nodiscard]] bool IsOpen(ConversationHandle handle) const;
-  [[nodiscard]] std::optional<EndAction> TakeEndAction(
+  [[nodiscard]] std::optional<EndedAction> TakeEndAction(
       ConversationHandle handle);
   [[nodiscard]] size_t open_count() const { return open_count_; }
   [[nodiscard]] size_t memory_used() const { return vm_.memory_used(); }
@@ -231,7 +231,7 @@ class ScriptEngine {
   size_t open_count_ = 0;
   std::chrono::steady_clock::time_point next_deadline_ =
       std::chrono::steady_clock::time_point::max();
-  std::optional<std::pair<ConversationHandle, EndAction>> ended_;
+  std::optional<std::pair<ConversationHandle, EndedAction>> ended_;
   AskExpired on_ask_expired_;
   std::vector<ConversationHandle> expired_asks_;
   std::vector<std::shared_ptr<const game::field::PartyQuestDefinition>>

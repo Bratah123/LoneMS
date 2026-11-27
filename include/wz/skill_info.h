@@ -374,6 +374,8 @@ class SkillEntry {
   [[nodiscard]] int32_t master_level() const { return master_level_; }
   [[nodiscard]] bool invisible() const { return invisible_; }
   [[nodiscard]] bool has_effect() const { return has_effect_; }
+  // The moveEffect node CUser::OnEffect 0x14659E0 type 64 draws on a mover
+  [[nodiscard]] bool has_move_effect() const { return has_move_effect_; }
   [[nodiscard]] bool passive() const { return psd_ != 0; }
   // psd (KMST nPsdSkill): 2 keeps the listed skills' values global too
   [[nodiscard]] int32_t psd() const { return psd_; }
@@ -532,6 +534,7 @@ class SkillEntry {
   bool deadly_attack_ = false;
   bool invisible_ = false;
   bool has_effect_ = false;
+  bool has_move_effect_ = false;
   bool combat_orders_ = false;
   bool disable_ = false;
   bool quarter_view_riding_ = false;

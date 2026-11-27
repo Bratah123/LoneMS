@@ -138,6 +138,8 @@ struct SkillUseRequest {
   bool pose_auto_cast = false;
   // Flashfire 12101025's tail
   std::optional<ReserveTeleport> reserve_teleport;
+  // CPet::Update's cast marker. The user shows no cast of its own for it
+  bool cast_by_pet = false;
 };
 
 using SkillHandlerFunction = void (*)(user::User& user,

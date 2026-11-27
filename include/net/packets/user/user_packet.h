@@ -148,9 +148,11 @@ enum class UserEffectType : uint8_t {
   kResist = 10,
   // StringPool 3690 / 3691, the Safety Charm messages
   kProtectOnDieItemUse = 11,
+  // The Portal game sound (StringPool 12800), no body
   kPlayPortalSe = 12,
   // no body
   kJobChanged = 13,
+  // Effect/BasicEff.img/QuestClear (StringPool 2896) and its sound, no body
   kQuestComplete = 14,
   kIncDecHpEffect = 15,
   kBuffItemEffect = 16,
@@ -196,6 +198,7 @@ enum class UserEffectType : uint8_t {
   kResetOnStateForOnOffSkill = 48,
   kJewelCraft = 49,
   kConsumeEffect = 50,
+  // Effect/BasicEff.img/PetBuff (StringPool 10712) on the user, no body
   kPetBuff = 51,
   kLotteryUiResult = 52,
   kLeftMonsterNumber = 53,
@@ -316,6 +319,10 @@ enum class UserRespawnResult : uint32_t {
 [[nodiscard]] OutPacket UserEffectLocalIncDecHpRegen(int32_t amount);
 [[nodiscard]] OutPacket UserEffectRemoteIncDecHpRegen(uint32_t character_id,
                                                       int32_t amount);
+
+// 0x14659E0 case 64 draws on moved_character_id, a remote user of the viewer
+[[nodiscard]] OutPacket UserEffectRemoteSkillMoveEffect(
+    uint32_t character_id, int32_t skill_id, uint32_t moved_character_id);
 
 [[nodiscard]] OutPacket UserEffectLocalIncDecHpEx(int32_t delta);
 [[nodiscard]] OutPacket UserEffectRemoteIncDecHpEx(uint32_t character_id,

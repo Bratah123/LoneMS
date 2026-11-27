@@ -940,6 +940,7 @@ void PartyQuestRun::OnUserEntered(FieldInstance& instance, user::User& user,
   }
   const int32_t stage = definition_->StageIndexOf(field_id);
   if (stage < 0) {
+    ShowRunTo(instance, user, field_id);
     return;
   }
   if (stage > stage_ && phase_ == PartyQuestPhase::kRunning) {
@@ -971,6 +972,16 @@ void PartyQuestRun::OnUserEntered(FieldInstance& instance, user::User& user,
   if (stage == stage_ && phase_ == PartyQuestPhase::kReward &&
       instance.FindUser(user.character_id()) != nullptr) {
     RecordClear(user);
+  }
+  ShowRunTo(instance, user, field_id);
+}
+
+void PartyQuestRun::ShowRunTo(FieldInstance& instance, user::User& user,
+                              const int32_t field_id) const {
+  if (rules_ != nullptr && user.field() != nullptr &&
+      user.field()->field_id() == field_id &&
+      instance.FindUser(user.character_id()) != nullptr) {
+    rules_->OnUserShown(instance, user, field_id);
   }
 }
 
@@ -1561,6 +1572,9 @@ void PartyQuestRun::Fail(FieldInstance& instance, const std::string_view reason,
   }
   util::LogInfo("[Instance {}] {}: failed ({})", instance.id(), instance.name(),
                 reason);
+  if (rules_ != nullptr) {
+    rules_->OnRunFailed(instance, reason);
+  }
   for (const std::unique_ptr<Field>& field : instance.fields()) {
     field->user_pool().Broadcast(net::packets::field::FieldEffectScreen(
         constants::kPartyQuestFailScreen));
@@ -1709,6 +1723,9 @@ void PartyQuestRun::FlushKillCounts(FieldInstance& instance) {
       user->socket().SendPacket(
           net::packets::field::FieldKillCount(entry.count));
     }
+  }
+  if (rules_ != nullptr) {
+    rules_->FlushDisplay(instance);
   }
 }
 

@@ -239,9 +239,9 @@ LONEMS_SCRIPT_METHOD(Quest, completeWithoutAct, "(self) -> boolean") {
   if (GetQuestState(Character(args), self.quest_id) == QuestState::kCompleted) {
     return args.Return(false);
   }
-  ConversationUser(args.state())
-      .quests()
-      .CompleteQuestWithoutAct(self.quest_id);
+  user::User& player = ConversationUser(args.state());
+  player.quests().CompleteQuestWithoutAct(self.quest_id);
+  player.quests().ShowQuestCompleteEffect();
   return args.Return(true);
 }
 

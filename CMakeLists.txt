@@ -1012,6 +1012,11 @@ lonems_add_unity_group(uf_field_2
     src/game/field/multi_stage/multi_stage.cc
     src/game/field/visitor/visitor.cc
 )
+lonems_add_unity_group(uf_kritias
+    src/net/packets/wvs_context/invasion_support_packet.cc
+    src/net/handlers/wvs_context/invasion_handler.cc
+    src/game/item/inverse_codex.cc
+)
 
 target_include_directories(lonems_core PUBLIC include)
 target_link_libraries(lonems_core PUBLIC asio mariadb argon2 Luau.VM Luau.Compiler)

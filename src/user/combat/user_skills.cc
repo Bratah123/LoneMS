@@ -51,6 +51,7 @@
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "user/anti_macro/user_anti_macro.h"
 #include "user/combat/user_combat.h"
+#include "user/companion/user_pets.h"
 #include "user/companion/user_summoned.h"
 #include "user/inventory/user_inventory.h"
 #include "user/inventory/user_item_upgrade.h"
@@ -823,6 +824,11 @@ std::optional<game::field::TransferTarget> UserSkills::OnSkillUseRequest(
   // CUser::OnEffect 0x14659E0 draws a glide over a grounded remote copy
   const bool grounded_wings = game::combat::IsWingsSkill(request.skill_id) &&
                               user_.position().foothold != 0;
+  // DoActiveSkill_StatChange_ByPet 0x153B7A0 shows no cast on the user
+  if (request.cast_by_pet && user_.pets().HasAutoBuffSkill(request.skill_id)) {
+    user_.pets().ShowPetBuffEffect(now);
+    return transfer;
+  }
   // A summon, a transfer and a repeat show through their own packets
   if (user_.field() != nullptr && !summon_skill && !transfer && !repeat_cast &&
       !grounded_wings &&

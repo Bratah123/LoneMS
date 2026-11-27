@@ -497,6 +497,7 @@ declare class User
     function quest(self, questId: number): Quest
     function questEx(self, questId: number, key: string): string
     function questState(self, questId: number): number
+    function quoteInverseCodex(self): {level: number, maxLevel: number, cost: number}?
     function redeemStarPlanetExpGauge(self): (number, number)
     function redrawStarPlanetLuckyTicket(self): (number, number)
     function refreshDonorBenefits(self): ()
@@ -563,6 +564,7 @@ declare class User
     function tutorHint(self, index: number, durationMs: number): ()
     function tutorSay(self, text: string, width: number, durationMs: number): ()
     function unlockInnerAbility(self): boolean
+    function upgradeInverseCodex(self, level: number, cost: number): (boolean, string)
     function upgradeZeroWeapon(self, keepUpgrades: boolean): boolean
     function useEncounterPortal(self, portalId: number): never
     function useStarPlanetMountCoupon(self, itemId: number): number

@@ -103,3 +103,9 @@ name = "Alien Visitors"
 pquest = 17206
 limit = 5
 period = "day"
+
+[pq.kritias_invasion]
+name = "Kritias Invasion"
+record_key = "kritias.entry"
+limit = 3
+period = "day"

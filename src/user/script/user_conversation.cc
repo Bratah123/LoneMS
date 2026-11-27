@@ -162,6 +162,11 @@ void UserConversation::TutorSay(const std::string_view text,
       net::packets::user::UserTutorSay(text, width, duration_ms));
 }
 
+void UserConversation::PlayPortalSe() {
+  user_.socket().SendPacket(net::packets::user::UserEffectLocal(
+      net::packets::user::UserEffectType::kPlayPortalSe));
+}
+
 bool UserConversation::ShowReservedEffect(
     const std::string_view scene,
     const std::chrono::steady_clock::time_point now, const bool screen_coord) {

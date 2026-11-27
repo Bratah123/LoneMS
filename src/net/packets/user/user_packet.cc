@@ -179,6 +179,16 @@ OutPacket UserEffectRemoteIncDecHpRegen(const uint32_t character_id,
   return packet;
 }
 
+OutPacket UserEffectRemoteSkillMoveEffect(const uint32_t character_id,
+                                          const int32_t skill_id,
+                                          const uint32_t moved_character_id) {
+  OutPacket packet =
+      UserEffectRemote(character_id, UserEffectType::kSkillMoveEffect);
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  packet.Encode4(moved_character_id);
+  return packet;
+}
+
 OutPacket UserEffectLocalIncDecHpEx(const int32_t delta) {
   OutPacket packet = UserEffectLocal(UserEffectType::kIncDecHpEffectEx);
   packet.Encode4(static_cast<uint32_t>(delta));

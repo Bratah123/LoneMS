@@ -47,6 +47,7 @@ struct QuestRequest {
   int32_t selection = -1;
   // Scripts skip the demand check, never the act check
   bool force = false;
+  bool show_complete_effect = true;
 };
 
 enum class QuestActResult : uint8_t {
@@ -104,6 +105,8 @@ class UserQuests {
   void ClearTimedRecords(std::string_view prefix);
   // Completes the quest with no act, sent as LP 58
   void CompleteQuestWithoutAct(uint16_t quest_id);
+  // CUser::OnEffect 0x14659E0 type 14, once for a burst of completions
+  void ShowQuestCompleteEffect();
   void ResetQuestWithoutAct(uint16_t quest_id);
   // Advances the kill count of every started quest that counts the mob
   void OnMobKilled(int32_t mob_id, int32_t count);
@@ -144,6 +147,8 @@ class UserQuests {
   bool quest_timers_shown_ = false;
   // Unix millis of the next quest entry reset, 0 before the first check
   int64_t next_quest_entry_reset_ = 0;
+  // Steady millis of the last quest clear effect, 0 before the first
+  int64_t last_complete_effect_at_ = 0;
 };
 
 }  // namespace lonems::user

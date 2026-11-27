@@ -1,5 +1,6 @@
 --!strict
 
+local kritias = require("lib/kritias")
 local mirror = require("lib/dimensional_mirror")
 
 local eunice = {}
@@ -147,7 +148,12 @@ local function go(user: User, npc: Npc, destination: Destination)
 	if fieldLevelLimit(destination) == nil then
 		npc:sayOk(`Travel to #b{name}#k is currently unavailable.`)
 	elseif npc:askYesNo(`Travel to #b{name}#k?`) then
-		user:warp(destination)
+		local target = kritias.travelField(user, destination)
+		if target == nil then
+			npc:sayOk("Kritias cannot be reached that way yet. Follow the Kritias story from Neinheart in Ereve first.")
+			return
+		end
+		user:warp(target)
 	end
 end
 

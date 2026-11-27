@@ -102,7 +102,9 @@ db::Result<LinkOutcome> WriteLink(db::Connection& connection,
 void CompleteChangeLinkTarget(user::User& user, const wz::QuestTemplate& quest,
                               const int64_t now) {
   const user::QuestRequest request{
-      .npc_template_id = quest.start_demand().npc(), .force = true};
+      .npc_template_id = quest.start_demand().npc(),
+      .force = true,
+      .show_complete_effect = false};
   if (user.quests().StartQuest(quest, request, now).result !=
           user::QuestActResult::kDone ||
       user.quests().CompleteQuest(quest, request, now).result !=

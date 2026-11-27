@@ -1,0 +1,75 @@
+# Mob drops: the Kritias story fields (241020xxx) and their public twins (241000xxx).
+# prob is in millionths (1000000 always drops). Every row is a quest item row at the
+# quest item default (400000), rolled only by killers with that quest in progress.
+# No historical rate exists: the pairing follows each quest's text and the mobs
+# Map.wz places in the field it names
+
+[[mob]]
+id = 8630020  # Frozen Solitude, level 180 (Forest of Pain 1 241020215)
+entries = [
+  { item = 4009132, min = 1, max = 1, prob = 400000, quest = 32491 },  # Broken Blade (Blue)
+]
+
+[[mob]]
+id = 8630021  # Frozen Terror, level 181 (Forest of Pain 2 241020214)
+entries = [
+  { item = 4009133, min = 1, max = 1, prob = 400000, quest = 32491 },  # Broken Hilt (Blue)
+]
+
+[[mob]]
+id = 8630022  # Frozen Rage, level 182 (Forest of Pain 3 241020213)
+entries = [
+  { item = 4009134, min = 1, max = 1, prob = 400000, quest = 32491 },  # Broken Shaft (Blue)
+]
+
+[[mob]]
+id = 8630023  # Frozen Anxiety, level 183 (Forest of Pain 4 241020212)
+entries = [
+  { item = 4009135, min = 1, max = 1, prob = 400000, quest = 32492 },  # Broken Bow (Blue)
+]
+
+[[mob]]
+id = 8630024  # Frozen Vanity, level 184 (Forest of Pain 5 241020211)
+entries = [
+  { item = 4009136, min = 1, max = 1, prob = 400000, quest = 32492 },  # Broken Feather (Blue)
+]
+
+# 32507 sends the player to the burning monsters of the Forest of Laments; its
+# targetMapID is Laments 5 and the RE pairing names Laments 1, so all five carry the comb
+[[mob]]
+id = [8630025, 8630026, 8630028, 8630029]  # Burning Solitude, Terror, Anxiety, Vain, levels 180-184 (Forest of Laments 1, 2, 4, 5)
+entries = [
+  { item = 4033938, min = 1, max = 1, prob = 400000, quest = 32507 },  # Worn Wooden Comb
+]
+
+[[mob]]
+id = 8630027  # Burning Anger, level 182 (Forest of Laments 3 241020203)
+entries = [
+  { item = 4009139, min = 1, max = 1, prob = 400000, quest = 32504 },  # Broken Shaft (Red)
+  { item = 4033938, min = 1, max = 1, prob = 400000, quest = 32507 },  # Worn Wooden Comb
+]
+
+[[mob]]
+id = [8630030, 8630031, 8630032, 8630033, 8630034]  # Permeating Solitude, Terror, Anger, Anxiety, Vain, levels 180-184 (Forest of Sorrows 1-5)
+entries = [
+  { item = 4033944, min = 1, max = 1, prob = 400000, quest = 32522 },  # Tower Fragment
+]
+
+[[mob]]
+id = 8630035  # Corrupted Basic Magician, level 181 (Corrupted Magic Forest 1 241020216)
+entries = [
+  { item = 4009147, min = 1, max = 1, prob = 400000, quest = 32496 },  # Basic Magician's Cloth
+]
+
+[[mob]]
+id = 8630036  # Corrupted Intermediate Magician, level 183 (Corrupted Magic Forest 2 241020206)
+entries = [
+  { item = 4009148, min = 1, max = 1, prob = 400000, quest = 32503 },  # Intermediate Magician's Cloth
+]
+
+[[mob]]
+id = 8630037  # Corrupted Advanced Magician, level 185 (Corrupted Magic Forest 3 241020226)
+entries = [
+  { item = 4033939, min = 1, max = 1, prob = 400000, quest = 32511 },  # Black Spellbook
+  { item = 4033943, min = 1, max = 1, prob = 400000, quest = 32521 },  # Magic Orb
+]

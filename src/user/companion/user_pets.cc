@@ -32,6 +32,7 @@
 #include "net/client_socket.h"
 #include "net/packets/pet/pet_packet.h"
 #include "net/packets/user/user_packet.h"
+#include "user/combat/user_combat.h"
 #include "user/combat/user_skills.h"
 #include "user/inventory/user_inventory.h"
 #include "user/inventory/user_item_use.h"
@@ -698,6 +699,31 @@ void UserPets::OnRegisterPetAutoBuffRequest(const uint32_t slot,
     game::inventory::InventoryChange change;
     static_cast<void>(change.Push(PetResend(*position)));
     user_.inventory().ApplyInventoryChange(change, false);
+  }
+}
+
+bool UserPets::HasAutoBuffSkill(const int32_t skill_id) const {
+  if (skill_id == 0) {
+    return false;
+  }
+  return std::ranges::any_of(
+      pets_, [this, skill_id](const std::optional<game::pet::Pet>& pet) {
+        const game::item::ItemSlotPet* item =
+            pet ? PetOf(FindPetItem(pet->cash_item_sn)) : nullptr;
+        return item != nullptr && item->auto_buff_skill == skill_id &&
+               game::pet::HasSkill(*item, PetSkill::kAutoBuff);
+      });
+}
+
+void UserPets::ShowPetBuffEffect(
+    const std::chrono::steady_clock::time_point now) {
+  user_.socket().SendPacket(net::packets::user::UserEffectLocal(
+      net::packets::user::UserEffectType::kPetBuff));
+  if (user_.field() != nullptr && user_.combat().TakeRemoteRelay(now, false)) {
+    user_.field()->user_pool().BroadcastCoalesced(
+        net::packets::user::UserEffectRemote(
+            user_.character_id(), net::packets::user::UserEffectType::kPetBuff),
+        &user_);
   }
 }
 

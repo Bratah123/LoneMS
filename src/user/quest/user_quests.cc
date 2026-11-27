@@ -22,6 +22,7 @@
 #include "game/constants/quest/quest_entry_constants.h"
 #include "game/evolving/evolving_system.h"
 #include "game/field/field.h"
+#include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/equipment_enchant.h"
 #include "game/item/item_use.h"
@@ -69,11 +70,32 @@ constexpr int32_t kActQuestStateNone = 0;
 
 constexpr int32_t kActQuestStatePerform = 1;
 
+// A script that completes several quests at once shows one quest clear ring
+constexpr int64_t kQuestCompleteEffectInterval = util::kMillisPerSecond;
+
 std::optional<uint16_t> QuestIdOf(const int32_t id) {
   if (id <= 0 || std::cmp_greater(id, std::numeric_limits<uint16_t>::max())) {
     return std::nullopt;
   }
   return static_cast<uint16_t>(id);
+}
+
+// Check.img 32498 counts mob 8630038, which no field places or spawns
+constexpr int32_t kKritiasAntiMagicMob = 8630038;
+constexpr int32_t kKritiasBurningSolitudeMob = 8630025;
+constexpr int32_t kKritiasLamentsField = 241020205;
+constexpr uint16_t kKritiasChargerQuest = 32498;
+constexpr int32_t kKritiasChargerItem = 2432002;
+
+bool ChargesKritiasAntiMagic(const User& user, const int32_t mob_id) {
+  if (mob_id != kKritiasBurningSolitudeMob || user.field() == nullptr ||
+      user.field()->field_id() != kKritiasLamentsField) {
+    return false;
+  }
+  const game::character::CharacterData& data = user.character_data();
+  return game::quest::GetQuestState(data, kKritiasChargerQuest) ==
+             game::quest::QuestState::kPerform &&
+         game::inventory::GetItemCount(data, kKritiasChargerItem) > 0;
 }
 
 using game::quest::QuestRandom;
@@ -354,6 +376,9 @@ void UserQuests::ApplyQuestAct(const wz::QuestTemplate& quest,
       start ? quest.start_navi() != 0 : kNoNavigationAfterComplete));
   if (!start) {
     user_.skills().RefreshOriginalLinkedSkill(quest_id);
+    if (request.show_complete_effect) {
+      ShowQuestCompleteEffect();
+    }
   }
 }
 
@@ -506,6 +531,23 @@ void UserQuests::CompleteQuestWithoutAct(const uint16_t quest_id) {
   user_.skills().RefreshOriginalLinkedSkill(quest_id);
 }
 
+void UserQuests::ShowQuestCompleteEffect() {
+  const int64_t now = util::NowSteadyMillis();
+  if (now - last_complete_effect_at_ < kQuestCompleteEffectInterval) {
+    return;
+  }
+  last_complete_effect_at_ = now;
+  user_.socket().SendPacket(net::packets::user::UserEffectLocal(
+      net::packets::user::UserEffectType::kQuestComplete));
+  if (user_.field() != nullptr) {
+    user_.field()->user_pool().BroadcastCoalesced(
+        net::packets::user::UserEffectRemote(
+            user_.character_id(),
+            net::packets::user::UserEffectType::kQuestComplete),
+        &user_);
+  }
+}
+
 void UserQuests::ResetQuestWithoutAct(const uint16_t quest_id) {
   const bool active = user_.mutable_character_data().RemoveQuest(quest_id);
   const bool completed =
@@ -547,6 +589,9 @@ void UserQuests::OnMobKilled(const int32_t mob_id, const int32_t count) {
   count_kills(mob_id);
   for (const int32_t group_id : index.QuestCountGroupsOf(mob_id)) {
     count_kills(group_id);
+  }
+  if (ChargesKritiasAntiMagic(user_, mob_id)) {
+    count_kills(kKritiasAntiMagicMob);
   }
   user_.anti_macro().CountAntiMacroKills(count);
 }

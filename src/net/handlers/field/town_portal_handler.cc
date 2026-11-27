@@ -40,9 +40,11 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kEnterTownPortalRequest) {
       client.skills().OnEnterTownPortalRequest(
           owner_id, static_cast<game::field::TownPortalEnterMode>(mode),
           owner_portal);
-  if (target) {
-    server.field_manager().TransferUser(client, *target,
-                                        std::chrono::steady_clock::now());
+  if (target &&
+      server.field_manager().TransferUser(client, *target,
+                                          std::chrono::steady_clock::now()) &&
+      owner_portal) {
+    client.skills().ShowSkillMoveEffect(owner_portal->portal.skill_id);
   }
 }
 

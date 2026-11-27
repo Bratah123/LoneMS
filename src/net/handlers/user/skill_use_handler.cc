@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string_view>
 
 #include "game/combat/combat.h"
@@ -11,6 +12,7 @@
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
 #include "game/job/job.h"
+#include "game/pet/pet.h"
 #include "game/skill/resistance/wild_hunter/wild_hunter.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_handler.h"
@@ -59,6 +61,17 @@ constexpr auto kNoBulletConsumeSkills = std::to_array<SkillId>({
     SkillId::kNightWalker3SpiritProjection,
 });
 static_assert(std::ranges::is_sorted(kNoBulletConsumeSkills));
+
+// DoActiveSkill_StatChange_ByPet 0x153B7A0 ends its trailer u16 0, u8 1
+constexpr uint8_t kSkillUseTrailerCastByPet = 1;
+
+// SendSkillUseRequest 0x153FCF0 ends the same trailer with u8 0
+[[nodiscard]] bool HasCastByPetTrailer(const std::span<const uint8_t> tail,
+                                       const int32_t skill_id) {
+  return game::pet::IsPetAutoBuffSkill(skill_id) &&
+         tail.size() >= kSkillUseTrailerBytes &&
+         tail.back() == kSkillUseTrailerCastByPet;
+}
 
 bool HasAntiRepeatPoint(const int32_t skill_id) {
   return game::skill::IsAntiRepeatBuffSkill(skill_id) ||
@@ -338,6 +351,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
   game::skill::SkillTargetMobs target_mobs;
   bool target_pulled = false;
   bool pose_auto_cast = false;
+  bool cast_by_pet = false;
   bool facing_left = false;
   std::optional<game::skill::CalledMob> called_mob;
   std::optional<game::skill::ReserveTeleport> reserve_teleport;
@@ -410,6 +424,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
       return;
     }
   } else {
+    cast_by_pet = HasCastByPetTrailer(packet.unread(), skill_id);
     affected_member_bits = DecodeAffectedMemberBits(
         packet, skill_id, bullet_item_id, pose_auto_cast, point);
     if (point &&
@@ -445,7 +460,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
               .facing_left = facing_left,
               .called_mob = called_mob,
               .pose_auto_cast = pose_auto_cast,
-              .reserve_teleport = reserve_teleport},
+              .reserve_teleport = reserve_teleport,
+              .cast_by_pet = cast_by_pet},
           now);
   if (transfer) {
     server.field_manager().TransferUser(client, *transfer, now);

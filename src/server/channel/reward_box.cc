@@ -459,8 +459,9 @@ void DeliverDojangGift(ChannelServer& server, user::User& user,
               !game::quest::CanStartAgain(*quest, data, now)) {
             return;
           }
-          const user::QuestRequest request{.npc_template_id =
-                                               quest->start_demand().npc()};
+          const user::QuestRequest request{
+              .npc_template_id = quest->start_demand().npc(),
+              .show_complete_effect = false};
           if (receiver.quests().StartQuest(*quest, request, now).result !=
                   user::QuestActResult::kDone ||
               receiver.quests().CompleteQuest(*quest, request, now).result !=

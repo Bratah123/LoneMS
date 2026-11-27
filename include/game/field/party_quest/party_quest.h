@@ -329,6 +329,8 @@ class PartyQuestRules {
     return field_id;
   }
   virtual void OnUserEntered(const FieldInstance&, user::User&, int32_t) {}
+  // After the stage start the entry caused, so the run clock is already set
+  virtual void OnUserShown(FieldInstance&, user::User&, int32_t) {}
   virtual void OnAdmitted(const FieldInstance&, user::User&) {}
   virtual void OnMemberLeaving(user::User&) {}
   // A member the entry check admits, else the refusal line
@@ -347,6 +349,10 @@ class PartyQuestRules {
   virtual void OnStageCleared(FieldInstance&, int32_t) {}
   // A mob of the run died, before the stage counts it
   virtual void OnMobDied(FieldInstance&, const InstanceMobDied&) {}
+  // The run failed, before its grace. Deaths still arrive during the grace
+  virtual void OnRunFailed(FieldInstance&, std::string_view) {}
+  // Once per instance tick, after the kill counts
+  virtual void FlushDisplay(FieldInstance&) {}
 
   // Once, before the first member enters
   virtual void OnRunStart(PartyQuestRun& run) { static_cast<void>(run); }
@@ -466,6 +472,9 @@ class PartyQuestRun {
   // A command skipped play, so the run's clear sets no best time
   void MarkUntimed() { untimed_ = true; }
   [[nodiscard]] int64_t stage_damage() const { return stage_damage_; }
+  [[nodiscard]] std::optional<FieldClock::time_point> run_end() const {
+    return run_end_;
+  }
   [[nodiscard]] int32_t stage_kill_total() const { return kill_total_; }
   // Each member inside, or in one field, with LP 380 type 21
   void GainPartyExp(FieldInstance& instance, int64_t exp, int32_t percent,
@@ -485,6 +494,8 @@ class PartyQuestRun {
   // Every member inside but the arrival, to the stage field
   static void PullParty(FieldInstance& instance, uint32_t arrival_id,
                         int32_t field_id);
+  void ShowRunTo(FieldInstance& instance, user::User& user,
+                 int32_t field_id) const;
   void CheckKillClear(FieldInstance& instance, int32_t stage,
                       FieldClock::time_point now);
   void AddKill(uint32_t character_id);

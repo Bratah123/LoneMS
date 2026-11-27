@@ -1,0 +1,13 @@
+# Keilbarren, the Kritias Set for coins, Marketplace (fields 241000100, 241010100)
+npc = [2230204]
+
+[[tab]]
+name = "equip"
+items = [
+  # Inverse Codex, 200 Kritias Commemorative Coins
+  { item = 1162018, token_item = 4310092, token_price = 200 },
+  # Inverse Jewel Earring (Kritias Set), 200 Kritias Commemorative Coins
+  { item = 1032217, token_item = 4310092, token_price = 200 },
+  # Inverse Metal Shoulder (Kritias Set), 300 Kritias Commemorative Coins
+  { item = 1152156, token_item = 4310092, token_price = 300 },
+]

@@ -17,6 +17,7 @@
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
 #include "game/character/timed_record.h"
+#include "game/constants/instance/kritias_invasion_constants.h"
 #include "game/constants/item/enchant_constants.h"
 #include "game/constants/item/soul_weapon_constants.h"
 #include "game/field/field.h"
@@ -24,6 +25,7 @@
 #include "game/inventory/inventory_change.h"
 #include "game/item/equipment_enchant.h"
 #include "game/item/ex_grade_option.h"
+#include "game/item/inverse_codex.h"
 #include "game/item/item.h"
 #include "game/item/item_growth.h"
 #include "game/item/item_slot.h"
@@ -129,6 +131,15 @@ void UserItemUpgrade::GainEquipExp(const int64_t exp, util::Rng& rng) {
   if (!leveled) {
     return;
   }
+  ShowItemLevelUpEffect();
+  // LP 42 ends in ValidateStat 0x16A2CF0, which reads the new item stats
+  user_.stat().RecalcStats(game::stat::StatLayer::kBasic);
+  if (const uint64_t clamped = user_.stat().ClampHpMpToMax(); clamped != 0) {
+    user_.stat().SendStatChanged(clamped);
+  }
+}
+
+void UserItemUpgrade::ShowItemLevelUpEffect() {
   user_.socket().SendPacket(net::packets::user::UserEffectLocal(
       net::packets::user::UserEffectType::kItemLevelUp));
   if (user_.field() != nullptr) {
@@ -137,11 +148,6 @@ void UserItemUpgrade::GainEquipExp(const int64_t exp, util::Rng& rng) {
             user_.character_id(),
             net::packets::user::UserEffectType::kItemLevelUp),
         &user_);
-  }
-  // LP 42 ends in ValidateStat 0x16A2CF0, which reads the new item stats
-  user_.stat().RecalcStats(game::stat::StatLayer::kBasic);
-  if (const uint64_t clamped = user_.stat().ClampHpMpToMax(); clamped != 0) {
-    user_.stat().SendStatChanged(clamped);
   }
 }
 
@@ -346,6 +352,65 @@ void UserItemUpgrade::ApplyEquipUpgrade(
   if (look_changed && user_.field() != nullptr) {
     user_.look().BroadcastAvatarModified();
   }
+}
+
+std::expected<int32_t, std::string_view> UserItemUpgrade::UpgradeInverseCodex(
+    const int32_t level, const int32_t cost) {
+  const auto refuse = [&](const std::string_view why)
+      -> std::expected<int32_t, std::string_view> {
+    util::LogInfo(
+        "[Kritias] {} Inverse Codex level {} for {} stones refused: {}",
+        user_.character_id(), level, cost, why);
+    return std::unexpected(why);
+  };
+  if (const auto refused =
+          CheckUpgradeRequest(std::chrono::steady_clock::now())) {
+    util::LogInfo("[Kritias] {} Inverse Codex upgrade check: {}",
+                  user_.character_id(), *refused);
+    return refuse("I cannot work on the book right now. Try again shortly.");
+  }
+  const auto target = FindUpgradeTarget(game::item::kInverseCodexPosition);
+  if (!target ||
+      target->equip.base.item_id != game::constants::kInverseCodexItem) {
+    return refuse("Wear the Inverse Codex in your pocket slot first.");
+  }
+  const int64_t now = util::NowUnixMillis();
+  if (target->equip.base.IsExpired(now) ||
+      user_.character_data()
+              .inventory(InventoryType::kEquip)
+              .held(game::item::kInverseCodexPosition) != 0) {
+    return refuse("Your Inverse Codex cannot be upgraded right now.");
+  }
+  util::Rng& rng = *user_.field()->rng();
+  game::item::ItemSlotEquip updated = target->equip;
+  // An item made before growth was built has level 0, which no level holds
+  if (updated.item.level == 0) {
+    game::item::InitGrowth(updated, rng);
+  }
+  const auto quote = game::item::QuoteInverseCodex(updated.item.level);
+  if (!quote || quote->level != level) {
+    return refuse("Your Inverse Codex has changed. Talk to me again.");
+  }
+  if (quote->cost == 0) {
+    return refuse("Your Inverse Codex is already at its highest level.");
+  }
+  if (quote->cost != cost) {
+    return refuse("The upgrade price has changed. Talk to me again.");
+  }
+  const auto stones = game::inventory::RemoveItemAcrossStacks(
+      user_.character_data(), game::constants::kAntiMagicStoneItem, cost, now);
+  if (!stones) {
+    return refuse("You do not have enough Anti-magic Stones.");
+  }
+  if (!game::item::LevelUpGrowthItem(updated, rng)) {
+    return refuse("Your Inverse Codex cannot grow any further.");
+  }
+  ApplyEquipUpgrade(*stones, game::item::kInverseCodexPosition, &updated,
+                    false);
+  ShowItemLevelUpEffect();
+  util::LogInfo("[Kritias] {} Inverse Codex level {} to {} for {} stones",
+                user_.character_id(), level, updated.item.level, cost);
+  return updated.item.level;
 }
 
 void UserItemUpgrade::ShowItemUpgradeEffect(

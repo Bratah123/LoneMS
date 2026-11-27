@@ -63,6 +63,9 @@ class UserItemUpgrade {
   ~UserItemUpgrade() = default;
   // The worn growth items' share of exp, LP 42 for every item it changed
   void GainEquipExp(int64_t exp, util::Rng& rng);
+  // Hirrel: one paid level of the worn Codex at the quoted level and cost
+  [[nodiscard]] std::expected<int32_t, std::string_view> UpgradeInverseCodex(
+      int32_t level, int32_t cost);
 
   // Always answered by LP 42 and LP 445
   void OnUpgradeItemUseRequest(const game::item::UpgradeItemUseRequest& request,
@@ -242,6 +245,8 @@ class UserItemUpgrade {
   [[nodiscard]] bool PrepareReturnEffect(const game::item::ItemSlotEquip& equip,
                                          int32_t scroll_id);
   void ClearReturnEffect();
+  // CUser::OnEffect 20 to the user, the field sees it through LP 550
+  void ShowItemLevelUpEffect();
   [[nodiscard]] game::item::UpgradeRates GetUpgradeRates() const;
   // LP 445 to the field, the user included. A refusal goes to the user only
   void ShowItemUpgradeEffect(const game::item::UpgradeItemUseRequest& request,
