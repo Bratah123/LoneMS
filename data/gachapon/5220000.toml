@@ -66,6 +66,46 @@ weight = 475
 announce = true
 
 [[item]]
+# Deluxe Android (M), takes every heart up to Crystal
+item = 1662002
+weight = 10
+announce = true
+featured = true
+
+[[item]]
+# Deluxe Android (F)
+item = 1662003
+weight = 10
+announce = true
+featured = true
+
+[[item]]
+# Adamantium Heart (Permanent)
+item = 1672013
+weight = 25
+announce = true
+
+[[item]]
+# Gold Heart (Permanent), the highest an ordinary Android takes
+item = 1672014
+weight = 16
+announce = true
+
+[[item]]
+# Garnet Heart (Permanent), needs a Deluxe Android
+item = 1672015
+weight = 10
+announce = true
+featured = true
+
+[[item]]
+# Crystal Heart (Permanent)
+item = 1672016
+weight = 6
+announce = true
+featured = true
+
+[[item]]
 # Scroll for Pet Equip. for ATT 20%
 item = 2048079
 weight = 475

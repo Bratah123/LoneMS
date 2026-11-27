@@ -2,6 +2,31 @@
 # Prices are Party Points (QuestEx 7907 point), which party quest clears give
 npc = [9076002]
 
+# A heart shows the Android only up to the Android's grade: an ordinary
+# Android (grade 3) takes Iron to Gold, a Deluxe Android (grade 8) every heart
+[[tab]]
+name = "equip"
+items = [
+  # Android (M)
+  { item = 1662000, point_quest = 7907, point_price = 800 },
+  # Android (F)
+  { item = 1662001, point_quest = 7907, point_price = 800 },
+  # Deluxe Android (M)
+  { item = 1662002, point_quest = 7907, point_price = 3000 },
+  # Deluxe Android (F)
+  { item = 1662003, point_quest = 7907, point_price = 3000 },
+  # Iron Heart (Permanent)
+  { item = 1672012, point_quest = 7907, point_price = 300 },
+  # Adamantium Heart (Permanent)
+  { item = 1672013, point_quest = 7907, point_price = 600 },
+  # Gold Heart (Permanent)
+  { item = 1672014, point_quest = 7907, point_price = 1000 },
+  # Garnet Heart (Permanent)
+  { item = 1672015, point_quest = 7907, point_price = 1600 },
+  # Crystal Heart (Permanent)
+  { item = 1672016, point_quest = 7907, point_price = 2500 },
+]
+
 [[tab]]
 name = "use"
 items = [

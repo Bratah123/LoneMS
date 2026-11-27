@@ -2068,30 +2068,19 @@ void SendNxChargeReply(server::ChannelServer& server,
       net::packets::user::ChatLogType::kSystem, text));
 }
 
-void ChargeAccountCommand(const CommandContext& context, const bool points) {
-  const std::span<const std::string_view> args = context.args();
-  const std::optional<db::CashCurrency> currency =
-      args.size() == 2 || args.size() == 3 ? ParseCashCurrency(args[0], points)
-                                           : std::nullopt;
-  const std::optional<int32_t> amount =
-      currency ? ParseNumber<int32_t>(args[1]) : std::nullopt;
-  if (!currency || !amount || *amount == 0 || (points && *amount < 0)) {
-    context.Reply("Usage: {}{}", kCommandPrefix,
-                  points ? "points <vote|donation> <positive amount> [name]"
-                         : "nx <credit|prepaid|maple|reward> <amount> [name]");
-    return;
-  }
+void ChargeAccount(const CommandContext& context,
+                   const db::CashCurrency currency, const int32_t amount,
+                   const std::string& name) {
   const std::optional<int64_t> request_id =
       context.user().inventory().TakeSerialNumber();
   if (!request_id) {
     context.Reply("No serial number is ready, try again.");
     return;
   }
-  const std::string name = args.size() == 3 ? std::string(args[2]) : "";
   const uint32_t own_account = context.user().account_id();
   util::LogWarn("[Command] Character {} charges {} of currency {} to {}.",
-                context.user().character_id(), *amount,
-                int{std::to_underlying(*currency)},
+                context.user().character_id(), amount,
+                int{std::to_underlying(currency)},
                 name.empty() ? "its own account" : name);
   db::Database& database = context.server().database();
   const size_t connection_count = database.connection_count();
@@ -2099,7 +2088,7 @@ void ChargeAccountCommand(const CommandContext& context, const bool points) {
       own_account, context.server().game_context().get_executor(),
       [name, own_account,
        own_world = context.user().character_data().world_id(), connection_count,
-       currency = *currency, amount = *amount, request_id = *request_id](
+       currency, amount, request_id = *request_id](
           db::Connection& connection) -> db::Result<NxLookupOutcome> {
         uint32_t account_id = own_account;
         uint8_t world_id = own_world;
@@ -2137,7 +2126,7 @@ void ChargeAccountCommand(const CommandContext& context, const bool points) {
                                .balance = *charged};
       },
       [&server = context.server(), weak = context.user().weak_from_this(), name,
-       currency = *currency, amount = *amount,
+       currency, amount,
        request_id = *request_id](db::Result<NxLookupOutcome> outcome) {
         if (!outcome) {
           SendNxChargeReply(server, weak, name, 0, 0,
@@ -2171,6 +2160,77 @@ void ChargeAccountCommand(const CommandContext& context, const bool points) {
       });
 }
 
+void ChargeAccountCommand(const CommandContext& context, const bool points) {
+  const std::span<const std::string_view> args = context.args();
+  const std::optional<db::CashCurrency> currency =
+      args.size() == 2 || args.size() == 3 ? ParseCashCurrency(args[0], points)
+                                           : std::nullopt;
+  const std::optional<int32_t> amount =
+      currency ? ParseNumber<int32_t>(args[1]) : std::nullopt;
+  if (!currency || !amount || *amount == 0 || (points && *amount < 0)) {
+    context.Reply("Usage: {}{}", kCommandPrefix,
+                  points ? "points <vote|donation> <positive amount> [name]"
+                         : "nx <credit|prepaid|maple|reward> <amount> [name]");
+    return;
+  }
+  ChargeAccount(context, *currency, *amount,
+                args.size() == 3 ? std::string(args[2]) : "");
+}
+
+constexpr std::string_view kGiveCurrencyUsage = "<positive amount> [name]";
+
+template <typename T>
+std::optional<T> ParseGrantAmount(const CommandContext& context,
+                                  const std::string_view command) {
+  const auto args = context.args();
+  const auto amount = args.size() == 1 || args.size() == 2
+                          ? ParseNumber<T>(args.front())
+                          : std::nullopt;
+  if (!amount || *amount <= 0) {
+    context.Reply("Usage: {}{} {}", kCommandPrefix, command,
+                  kGiveCurrencyUsage);
+    return std::nullopt;
+  }
+  return amount;
+}
+
+void GivePointsCommand(const CommandContext& context,
+                       const db::CashCurrency currency,
+                       const std::string_view command) {
+  if (const auto amount = ParseGrantAmount<int32_t>(context, command)) {
+    const auto args = context.args();
+    ChargeAccount(context, currency, *amount,
+                  args.size() == 2 ? std::string(args[1]) : "");
+  }
+}
+
+void GiveMesosCommand(const CommandContext& context,
+                      const std::string_view command) {
+  const auto amount = ParseGrantAmount<int64_t>(context, command);
+  if (!amount) {
+    return;
+  }
+  const auto args = context.args();
+  user::User* target = args.size() == 2
+                           ? context.server().FindUserByName(args[1])
+                           : &context.user();
+  if (target == nullptr || target->state() != user::UserState::kInField) {
+    context.Reply("The recipient must be in game on this channel.");
+    return;
+  }
+  const auto& stat = target->character_data().character_stat();
+  if (!target->inventory().IncMoney(*amount, false)) {
+    context.Reply("That grant would exceed the meso cap for {}.",
+                  stat.character_name);
+    return;
+  }
+  if (target != &context.user()) {
+    ReplyTo(*target, std::format("You received {} mesos.", *amount));
+  }
+  context.Reply("Gave {} mesos to {}. Balance is now {}.", *amount,
+                stat.character_name, stat.money);
+}
+
 }  // namespace
 
 LONEMS_COMMAND("nx", kTester, "<credit|prepaid|maple|reward> <amount> [name]",
@@ -2183,6 +2243,28 @@ LONEMS_COMMAND("points", kTester, "<vote|donation> <amount> [name]",
                "Credits Vote Points to the account or Donation Points to the "
                "character's world.") {
   ChargeAccountCommand(context, true);
+}
+
+LONEMS_COMMAND(
+    "givevp", kAdmin, kGiveCurrencyUsage,
+    "Gives Vote Points to your account or a named character's account.") {
+  GivePointsCommand(context, db::CashCurrency::kVotePoint, "givevp");
+}
+
+LONEMS_COMMAND(
+    "givedp", kAdmin, kGiveCurrencyUsage,
+    "Gives Donation Points to the recipient's account in their world.") {
+  GivePointsCommand(context, db::CashCurrency::kDonationPoint, "givedp");
+}
+
+LONEMS_COMMAND("givemesos", kAdmin, kGiveCurrencyUsage,
+               "Gives mesos to you or a character online on this channel.") {
+  GiveMesosCommand(context, "givemesos");
+}
+
+LONEMS_COMMAND("mesos", kAdmin, kGiveCurrencyUsage,
+               "Gives mesos to you or a character online on this channel.") {
+  GiveMesosCommand(context, "mesos");
 }
 
 LONEMS_COMMAND("reload", kTester,
