@@ -397,6 +397,13 @@ class Field {
   void PrepareFollowPortal(user::User& user, const Field& destination,
                            TransferTarget& target,
                            FieldClock::time_point now) const;
+  // LP 628 to the party members in range when the vehicle has passenger seats
+  void OnRideVehicleSet(user::User& user, FieldClock::time_point now) const;
+  void OnRideVehicleReset(user::User& user) const;
+  void OnMultiRideInviteResult(user::User& passenger, uint32_t driver_id,
+                               bool accepted, FieldClock::time_point now) const;
+  // LP 627 for every seat the user holds or gives
+  void ReleaseMultiRide(user::User& user) const;
 
   // The sn of the start point portal nearest to position, else fallback
   [[nodiscard]] int32_t NearestStartPoint(const user::FieldPosition& position,

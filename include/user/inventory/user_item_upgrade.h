@@ -24,6 +24,7 @@
 #include "game/item/item_slot.h"
 #include "game/item/item_upgrade.h"
 #include "game/item/nebulite.h"
+#include "game/item/potential.h"
 #include "game/item/soul_weapon.h"
 #include "game/item/zero_weapon.h"
 #include "user/user.h"
@@ -51,6 +52,16 @@ struct VegaEnhanceQuote {
   uint8_t stars = 0;
   bool downgrade = false;
   bool fever_available = false;
+};
+
+// A Theme Park Owner roll: the cube's family, the equip and what it costs
+struct NpcCubeRequest {
+  int32_t cube_id = 0;
+  int32_t equip_position = 0;
+  int64_t equip_sn = 0;
+  // Use a carried cube, refused when the player has none or got one since
+  bool carried = false;
+  int32_t maple_points = 0;
 };
 
 class UserItemUpgrade {
@@ -117,6 +128,14 @@ class UserItemUpgrade {
   // A glass, or Insight for kInsightReleaseSlot. LP 42 and LP 449
   void OnItemReleaseRequest(int16_t glass_position, int16_t equip_position,
                             std::chrono::steady_clock::time_point now);
+  // The meso reveal fee of the cube on the equip, or why it cannot roll there
+  [[nodiscard]] std::expected<int64_t, std::string_view> QuoteNpcCube(
+      int32_t cube_id, int32_t equip_position, int64_t equip_sn) const;
+  // The usable cubes of that id the player carries
+  [[nodiscard]] int32_t CountCarriedCubes(int32_t cube_id) const;
+  // Rolls and applies one cube without the client's cube windows
+  [[nodiscard]] std::expected<game::item::ItemSlotEquip, std::string_view>
+  UseNpcCube(const NpcCubeRequest& request);
   // Not exclusive: applies or drops the pending Black or Memory result
   void OnMemorialCubeOptionRequest(uint16_t choice, uint64_t token);
   [[nodiscard]] bool ShowReturnEffect();
@@ -221,6 +240,8 @@ class UserItemUpgrade {
   // The gates every upgrade request passes first, nullopt when it may go on
   [[nodiscard]] std::optional<std::string_view> CheckUpgradeRequest(
       std::chrono::steady_clock::time_point now);
+  // CheckUpgradeRequest without the packet rate limit, for a paced NPC dialog
+  [[nodiscard]] std::optional<std::string_view> CheckUpgradeState() const;
   // One LP 42: the scroll used (when given) and the equip replaced or removed
   void ApplyEquipUpgrade(const game::inventory::InventoryChange& scroll_use,
                          int16_t equip_position,
@@ -266,6 +287,22 @@ class UserItemUpgrade {
                       std::optional<int32_t> vega_spell);
   // The Star Force fail streak of the item it was counted on
   [[nodiscard]] int32_t GetHyperUpgradeFailStreak(int64_t item_sn) const;
+  struct CubeTarget {
+    game::item::UpgradeTarget target;
+    int64_t fee = 0;
+  };
+  // The cube and equip checks every cube use passes, wherever it comes from
+  [[nodiscard]] std::expected<CubeTarget, std::string_view> CheckCubeTarget(
+      int32_t cube_id, int32_t equip_position) const;
+  // Rolls, charges the reveal fee and logs, nothing applied yet
+  [[nodiscard]] game::item::CubeOutcome RollCubeTarget(
+      int32_t cube_id, int32_t equip_position, const CubeTarget& checked);
+  // CheckCubeTarget for a Theme Park Owner roll, the equip still the one shown
+  [[nodiscard]] std::expected<CubeTarget, std::string_view> CheckNpcCube(
+      int32_t cube_id, int32_t equip_position, int64_t equip_sn) const;
+  // The first carried cube of that id a use may take
+  [[nodiscard]] const game::inventory::InventoryItem* FindCarriedCube(
+      int32_t cube_id) const;
   // A cube or stamp from tab, CP 172, 209 or 213
   void UseCubeItem(game::inventory::InventoryType tab, int16_t cube_position,
                    int32_t cube_id, int32_t equip_position,

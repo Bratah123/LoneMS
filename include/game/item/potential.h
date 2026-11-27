@@ -2,6 +2,8 @@
 #define LONEMS_GAME_ITEM_POTENTIAL_H_
 
 #include <cstdint>
+#include <string>
+#include <vector>
 
 #include "game/item/item_slot.h"
 #include "game/item/item_upgrade.h"
@@ -104,6 +106,30 @@ struct CubeOutcome {
 // Tier up by the cube's rate, then new main (or bonus) lines
 [[nodiscard]] CubeOutcome RollCube(int32_t cube_id, const UpgradeTarget& target,
                                    util::Rng& rng);
+
+// Every option the cube can write on its part of the target, in pool order
+[[nodiscard]] std::vector<int32_t> GetCubeOptionCandidates(
+    int32_t cube_id, const UpgradeTarget& target);
+
+// One option line as a player reads it
+struct PotentialLine {
+  // ItemOption.img string with each #key replaced by the level's value
+  std::string text;
+  // The same string with every value as N, equal for every tier of the stat
+  std::string stat;
+  // The last value that is not the line's prop chance
+  int32_t value = 0;
+  // GetOptionGrade, 0 for the lines below Rare
+  int32_t grade = 0;
+};
+
+[[nodiscard]] PotentialLine DescribePotentialOption(int32_t option_id,
+                                                    int32_t level);
+
+// Each used line of the main or bonus part
+[[nodiscard]] std::vector<PotentialLine> DescribePotentialLines(
+    const ItemSlotEquip& equip, const wz::ItemTemplate& equip_item,
+    bool additional);
 
 // A hidden rank for a new mob drop, no lines until it is revealed
 void RollDropPotential(ItemSlotEquip& equip, const wz::ItemTemplate& equip_item,

@@ -235,6 +235,7 @@ lonems_add_unity_group(pure_packets_1
     src/net/packets/user/beast_tamer_packet.cc
     src/net/packets/user/beauty_album_packet.cc
     src/net/packets/user/follow_character_packet.cc
+    src/net/packets/user/multi_ride_packet.cc
     src/net/packets/user/fps_mode_packet.cc
 )
 lonems_add_unity_group(pure_packets_2
@@ -727,6 +728,7 @@ lonems_add_unity_group(uf_handlers_2
     src/net/handlers/wvs_context/character_info_handler.cc
     src/net/handlers/wvs_context/drop_handler.cc
     src/net/handlers/wvs_context/follow_character_handler.cc
+    src/net/handlers/wvs_context/multi_ride_handler.cc
     src/net/handlers/wvs_context/guild_handler.cc
     src/net/handlers/wvs_context/item_use_handler.cc
     src/net/handlers/wvs_context/link_skill_handler.cc
@@ -958,6 +960,7 @@ lonems_add_unity_group(uf_script
     src/script/binding/quest_binding.cc
     src/script/binding/reactor_binding.cc
     src/script/binding/the_seed_binding.cc
+    src/script/binding/theme_park_binding.cc
     src/script/binding/user_binding.cc
 )
 lonems_add_unity_group(uf_field_1
@@ -980,6 +983,7 @@ lonems_add_unity_group(uf_field_1
     src/game/field/field_user_restraint.cc
     src/game/field/field_timer_gauge.cc
     src/game/field/follow_character.cc
+    src/game/field/multi_ride.cc
     src/game/field/fps_mode/fps_mode.cc
     src/game/field/mirror_dungeon/mirror_dungeon.cc
     src/game/field/mob_attack_guard.cc

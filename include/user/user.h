@@ -22,6 +22,7 @@
 #include "game/chat/chat.h"
 #include "game/donor/donor.h"
 #include "game/field/follow_character.h"
+#include "game/field/multi_ride.h"
 #include "game/field/the_seed/the_seed.h"
 #include "net/client_socket.h"
 #include "user/key_mapped/key_mapped_data.h"
@@ -127,9 +128,6 @@ struct SessionValueEntry {
 struct RemoteUserState {
   int32_t name_tag_mark = 0;
   int32_t total_chuc = 0;
-  int32_t vehicle_item_id = 0;
-  uint32_t driver_character_id = 0;
-  std::vector<std::pair<int32_t, uint32_t>> passengers_by_seat;
   int32_t carry_item_effect = 0;
   int32_t active_effect_item = 0;
   int32_t bling_monkey_item = 0;
@@ -339,6 +337,12 @@ class User : public std::enable_shared_from_this<User> {
     return follow_;
   }
   void set_follow(game::field::FollowCharacterState state) { follow_ = state; }
+  [[nodiscard]] const game::field::MultiRideState& multi_ride() const {
+    return multi_ride_;
+  }
+  [[nodiscard]] game::field::MultiRideState& mutable_multi_ride() {
+    return multi_ride_;
+  }
   bool TakeFollowRequest(std::chrono::steady_clock::time_point now) {
     if (now < next_follow_request_) {
       return false;
@@ -489,6 +493,7 @@ class User : public std::enable_shared_from_this<User> {
   RemoteUserState remote_state_;
   game::field::FollowCharacterState follow_;
   std::chrono::steady_clock::time_point next_follow_request_;
+  game::field::MultiRideState multi_ride_;
   std::array<SessionValueEntry, kMaxSessionValues> session_values_{};
   uint64_t session_value_seq_ = 0;
   std::chrono::steady_clock::time_point next_session_value_request_;

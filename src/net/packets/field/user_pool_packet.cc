@@ -10,6 +10,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "game/character/avatar_data.h"
@@ -94,6 +95,47 @@ void EncodePortableChair(OutPacket& packet,
   packet.Encode4(has_message ? 1 : 0);
   if (has_message) {
     packet.EncodeStr(remote.portable_chair_msg);
+  }
+}
+
+// MultiRideState_Decode 0x1614B30: vehicle, driver, then each seat
+void EncodeMultiRideState(OutPacket& packet, const ::lonems::user::User& user) {
+  using game::field::kEmptyMultiRideSeat;
+  using game::stat::CharacterTemporaryStat;
+  const game::field::MultiRideState& ride = user.multi_ride();
+  int32_t vehicle_item_id = game::field::kNoMultiRideVehicle;
+  uint32_t driver_id = game::field::kNoMultiRideDriver;
+  std::array<std::pair<int32_t, uint32_t>, game::field::kMaxMultiRideSeats>
+      seats{};
+  size_t seat_count = 0;
+  if (const game::field::MultiRidePassenger* seat = ride.passenger()) {
+    const ::lonems::user::User* driver =
+        user.field() != nullptr
+            ? user.field()->user_pool().Find(seat->driver_id)
+            : nullptr;
+    if (driver != nullptr) {
+      vehicle_item_id = driver->buffs().temporary_stats().GetValue(
+          CharacterTemporaryStat::kRideVehicle);
+      driver_id = seat->driver_id;
+      seats[seat_count++] = {seat->seat, user.character_id()};
+    }
+  } else if (const game::field::MultiRideDriver* driver = ride.driver()) {
+    vehicle_item_id = user.buffs().temporary_stats().GetValue(
+        CharacterTemporaryStat::kRideVehicle);
+    driver_id = user.character_id();
+    for (size_t seat = 0; seat < driver->passengers.size(); ++seat) {
+      if (driver->passengers[seat] != kEmptyMultiRideSeat) {
+        seats[seat_count++] = {static_cast<int32_t>(seat),
+                               driver->passengers[seat]};
+      }
+    }
+  }
+  packet.Encode4(static_cast<uint32_t>(vehicle_item_id));
+  packet.Encode4(driver_id);
+  packet.Encode4(static_cast<uint32_t>(seat_count));
+  for (size_t i = 0; i < seat_count; ++i) {
+    packet.Encode4(static_cast<uint32_t>(seats[i].first));
+    packet.Encode4(seats[i].second);
   }
 }
 
@@ -393,14 +435,7 @@ OutPacket UserEnterField(const ::lonems::user::User& user) {
   }
   packet.Encode4(user.driver_id());
   packet.Encode4(user.passenger_id());
-  packet.Encode4(static_cast<uint32_t>(remote.vehicle_item_id));
-  packet.Encode4(remote.driver_character_id);
-  packet.Encode4(static_cast<uint32_t>(remote.passengers_by_seat.size()));
-  for (const auto& [seat_index, passenger_character_id] :
-       remote.passengers_by_seat) {
-    packet.Encode4(static_cast<uint32_t>(seat_index));
-    packet.Encode4(passenger_character_id);
-  }
+  EncodeMultiRideState(packet, user);
   const game::skill::KaiserLook kaiser = game::skill::GetKaiserLook(user);
   EncodeLookEffects(packet, remote, user, kaiser);
   EncodeChair(packet, remote);

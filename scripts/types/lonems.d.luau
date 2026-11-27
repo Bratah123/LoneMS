@@ -559,6 +559,12 @@ declare class User
     function teachSkill(self, skill: number, level: number, masterLevel: number?): boolean
     function teleport(self, portal: string): boolean
     function tellStarPlanetFortune(self): (number, number, boolean)
+    function themeParkCarried(self, cubeId: number): number
+    function themeParkCube(self, position: number, sn: string, cubeId: number, carried: boolean, maplePoints: number): ({grade: number, lines: {{text: string, stat: string, value: number, grade: number}}}?, string)
+    function themeParkCubeFee(self, position: number, sn: string, cubeId: number): number?
+    function themeParkEquips(self): {{position: number, itemId: number, sn: string, bonus: boolean}}
+    function themeParkLines(self, position: number, sn: string, bonus: boolean?): {{text: string, stat: string, value: number, grade: number}}
+    function themeParkStats(self, position: number, sn: string, cubeId: number): {string}
     function timedRecord(self, key: string, period: "day" | "week" | "lifetime"): number
     function transferDonationPoints(self, worldId: number, amount: number): boolean
     function tremble(self, heavy: boolean, delayMs: number, force: number): ()

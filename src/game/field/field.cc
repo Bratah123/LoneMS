@@ -1387,6 +1387,7 @@ void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
   {
     const util::ScopeExit erase([&] { user_pool_.Erase(user); });
     StopFollowing(user);
+    ReleaseMultiRide(user);
     ReleaseVampDeath(user.character_id(), now);
     pools_->mini_room_pool.OnUserLeave(user);
   }
@@ -6870,6 +6871,15 @@ void Field::OnUserMove(user::User& user,
                                     .y = last->y,
                                     .foothold = last->fh,
                                     .move_action = last->move_action});
+    if (const MultiRideDriver* seats = user.multi_ride().driver()) {
+      for (const uint32_t passenger_id : seats->passengers) {
+        if (user::User* passenger = passenger_id != kEmptyMultiRideSeat
+                                        ? user_pool_.Find(passenger_id)
+                                        : nullptr) {
+          passenger->mutable_position() = user.position();
+        }
+      }
+    }
   }
   static_cast<void>(user.combat().TakeRemoteRelay(FieldClock::now(), true));
   const auto remote_path = raw_path.first(path.size_without_trailer());
@@ -8159,8 +8169,7 @@ void Field::ApplyMobAction(const mob::MobAction& action,
     mob::Mob* mob = pools_->mob_pool.Find(action.source);
     if (mob == nullptr || mob->dead() || gap->gap.count() < 0 ||
         gap->gap > kMaxMobSkillCommandGap) {
-      refuse(std::format("SetSkillGap {} ms", gap->gap.count()),
-             action.source);
+      refuse(std::format("SetSkillGap {} ms", gap->gap.count()), action.source);
       return;
     }
     mob->mutable_skill_state().SetSkillGap(gap->gap);

@@ -341,6 +341,9 @@ void UserCombat::Die(const DeathHpSend hp_send) {
   if (hp_send == DeathHpSend::kAfterDeathCounted) {
     user_.stat().SendStatChanged(cs::kHp);
   }
+  if (user_.field() != nullptr) {
+    user_.field()->ReleaseMultiRide(user_);
+  }
   game::job::RunJobEvent(user_, game::job::JobEvent::kDeath, {});
   game::skill::SkillEventData death;
   game::skill::RunSkillEvents(user_, game::skill::SkillEvent::kDeath, death);

@@ -15,3 +15,15 @@ y = -266
 id = 9010038
 x = 1018
 y = -266
+
+# Theme Park Owner, the cubing service, beside Lucia
+[[npc]]
+id = 9270064
+x = 916
+y = -266
+
+# Oster, the mount shop, beside the Theme Park Owner
+[[npc]]
+id = 9102002
+x = 814
+y = -266

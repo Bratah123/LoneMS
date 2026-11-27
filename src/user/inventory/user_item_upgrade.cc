@@ -192,13 +192,17 @@ const game::inventory::InventoryItem* FindPamsSong(
 
 std::optional<std::string_view> UserItemUpgrade::CheckUpgradeRequest(
     const std::chrono::steady_clock::time_point now) {
-  if (user_.character_data().ex().return_effect_used_item_id != 0) {
-    return "finish the Return Scroll choice first";
-  }
   if (now - last_upgrade_request_ < ec::kUpgradeRequestInterval) {
     return "too fast";
   }
   last_upgrade_request_ = now;
+  return CheckUpgradeState();
+}
+
+std::optional<std::string_view> UserItemUpgrade::CheckUpgradeState() const {
+  if (user_.character_data().ex().return_effect_used_item_id != 0) {
+    return "finish the Return Scroll choice first";
+  }
   if (user_.character_data().character_stat().hp <= 0) {
     return "dead";
   }

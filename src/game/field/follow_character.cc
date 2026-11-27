@@ -27,6 +27,8 @@ std::optional<FollowCharacterFailure> CheckFollowPair(
   const int32_t mount =
       driver.buffs().temporary_stats().GetValue(Stat::kRideVehicle);
   if (passenger.dead() || driver.dead() ||
+      passenger.multi_ride().riding_together() ||
+      driver.multi_ride().riding_together() ||
       passenger.buffs().temporary_stats().IsSet(Stat::kMorph) ||
       driver.buffs().temporary_stats().IsSet(Stat::kMorph) ||
       stat::IsVehicle(

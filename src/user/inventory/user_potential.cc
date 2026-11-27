@@ -9,6 +9,8 @@
 #include <utility>
 #include <variant>
 
+#include "account/account.h"
+#include "db/account_rows.h"
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
 #include "game/constants/item/enchant_constants.h"
@@ -85,6 +87,20 @@ enum class MemorialCubeChoice : uint16_t {
       game::item::GetCubeCashSlotItemType(cube_id);
   return type == CubeCashSlotItemType::kWhiteCube ||
          type == CubeCashSlotItemType::kMemorialCube;
+}
+
+// The cubes of that id a slot gives a Theme Park Owner roll, 0 if any is barred
+[[nodiscard]] int32_t CarriedCubeCount(
+    const game::inventory::Inventory& bag,
+    const game::inventory::InventoryItem& slot, const int32_t cube_id,
+    const int64_t now) {
+  const auto* cube = std::get_if<game::item::ItemSlotBundle>(&slot.item);
+  if (cube == nullptr || cube->base.item_id != cube_id ||
+      cube->base.IsExpired(now) || bag.held(slot.position) != 0 ||
+      (cube->attribute & game::item::kProtectedAttribute) != 0) {
+    return 0;
+  }
+  return cube->number;
 }
 
 // The item used up and, for a cash cube, its fragment in one change
@@ -192,6 +208,188 @@ void UserItemUpgrade::ClearMemorialCube(const bool send) {
   }
 }
 
+std::expected<UserItemUpgrade::CubeTarget, std::string_view>
+UserItemUpgrade::CheckCubeTarget(const int32_t cube_id,
+                                 const int32_t equip_position) const {
+  const CubeCashSlotItemType type =
+      game::item::GetCubeCashSlotItemType(cube_id);
+  if (type == CubeCashSlotItemType::kNone &&
+      !game::item::IsFreeMiracleCubeItem(cube_id)) {
+    return std::unexpected("not a cube");
+  }
+  if (const auto refused = game::item::CheckZeroWeaponUpgrade(
+          user_.character_data(), equip_position,
+          game::item::kZeroLapisPosition)) {
+    return std::unexpected(*refused);
+  }
+  const wz::ItemTemplate* cube = wz::ItemInfo::Get().GetItem(cube_id);
+  if (cube == nullptr) {
+    return std::unexpected("cube has no template");
+  }
+  auto target = FindUpgradeTarget(equip_position);
+  if (!target) {
+    return std::unexpected(target.error());
+  }
+  const bool additional = type == CubeCashSlotItemType::kAdditionalUnrelease;
+  if (const auto refused =
+          additional ? game::item::CheckAdditionalUnRelease(*target)
+                     : game::item::CheckUnReleaseEquipItem(*cube, *target)) {
+    return std::unexpected(*refused);
+  }
+  const int64_t fee =
+      game::item::IsCashCube(cube_id) ? GetItemReleaseFee(*target) : 0;
+  return CubeTarget{.target = *std::move(target), .fee = fee};
+}
+
+game::item::CubeOutcome UserItemUpgrade::RollCubeTarget(
+    const int32_t cube_id, const int32_t equip_position,
+    const CubeTarget& checked) {
+  game::item::CubeOutcome outcome =
+      game::item::RollCube(cube_id, checked.target, *user_.field()->rng());
+  if (cube_id == game::item::kHermesCubeItemId) {
+    outcome.equip.item.attribute = static_cast<int16_t>(
+        outcome.equip.item.attribute | game::item::kBindedAttribute);
+  }
+  util::LogDebug("[Item] {} cube {} on {}: grade 0x{:X} -> 0x{:X}",
+                 user_.character_id(), cube_id, equip_position,
+                 checked.target.equip.option.grade, outcome.equip.option.grade);
+  if (checked.fee > 0 && !user_.inventory().IncMoney(-checked.fee, false)) {
+    util::LogError("[Item] {} cube {} fee {} not charged", user_.character_id(),
+                   cube_id, checked.fee);
+  }
+  return outcome;
+}
+
+const game::inventory::InventoryItem* UserItemUpgrade::FindCarriedCube(
+    const int32_t cube_id) const {
+  const std::optional<InventoryType> tab =
+      game::item::GetInventoryType(cube_id);
+  if (!tab) {
+    return nullptr;
+  }
+  const auto& bag = user_.character_data().inventory(*tab);
+  const int64_t now = util::NowUnixMillis();
+  return bag.FindIf([&](const game::inventory::InventoryItem& slot) {
+    return CarriedCubeCount(bag, slot, cube_id, now) > 0;
+  });
+}
+
+int32_t UserItemUpgrade::CountCarriedCubes(const int32_t cube_id) const {
+  const std::optional<InventoryType> tab =
+      game::item::GetInventoryType(cube_id);
+  if (!tab) {
+    return 0;
+  }
+  const auto& bag = user_.character_data().inventory(*tab);
+  const int64_t now = util::NowUnixMillis();
+  int32_t count = 0;
+  bag.ForEachItem([&](const game::inventory::InventoryItem& slot) {
+    if (slot.position >= 1) {
+      count += CarriedCubeCount(bag, slot, cube_id, now);
+    }
+  });
+  return count;
+}
+
+std::expected<UserItemUpgrade::CubeTarget, std::string_view>
+UserItemUpgrade::CheckNpcCube(const int32_t cube_id,
+                              const int32_t equip_position,
+                              const int64_t equip_sn) const {
+  if (IsMemorialCube(cube_id)) {
+    return std::unexpected("cube needs the client's choice window");
+  }
+  auto checked = CheckCubeTarget(cube_id, equip_position);
+  if (!checked) {
+    return checked;
+  }
+  if (checked->target.equip.sn != equip_sn ||
+      checked->target.equip.base.IsExpired(util::NowUnixMillis()) ||
+      user_.character_data()
+              .inventory(InventoryType::kEquip)
+              .held(static_cast<int16_t>(equip_position)) != 0) {
+    return std::unexpected("equip moved");
+  }
+  return checked;
+}
+
+std::expected<int64_t, std::string_view> UserItemUpgrade::QuoteNpcCube(
+    const int32_t cube_id, const int32_t equip_position,
+    const int64_t equip_sn) const {
+  return CheckNpcCube(cube_id, equip_position, equip_sn)
+      .transform([](const CubeTarget& checked) { return checked.fee; });
+}
+
+std::expected<game::item::ItemSlotEquip, std::string_view>
+UserItemUpgrade::UseNpcCube(const NpcCubeRequest& request) {
+  const auto refuse = [&](const std::string_view why) {
+    util::LogDebug("[Item] {} NPC cube {} on {} refused: {}",
+                   user_.character_id(), request.cube_id,
+                   request.equip_position, why);
+    return std::unexpected(why);
+  };
+  if (const auto refused = CheckUpgradeState()) {
+    return refuse(*refused);
+  }
+  if (request.maple_points < 0 ||
+      (!request.carried && request.maple_points == 0)) {
+    return refuse("no payment");
+  }
+  if (user_.account().maple_point() < request.maple_points) {
+    return refuse("not enough Maple Points");
+  }
+  const auto checked =
+      CheckNpcCube(request.cube_id, request.equip_position, request.equip_sn);
+  if (!checked) {
+    return refuse(checked.error());
+  }
+  if (user_.character_data().character_stat().money < checked->fee) {
+    return refuse("not enough meso for the reveal fee");
+  }
+  const game::inventory::InventoryItem* carried =
+      FindCarriedCube(request.cube_id);
+  if ((carried != nullptr) != request.carried) {
+    return refuse("cube supply changed");
+  }
+  const bool cash = game::item::GetCubeCashSlotItemType(request.cube_id) !=
+                    CubeCashSlotItemType::kNone;
+  const InventoryType tab =
+      cash ? InventoryType::kCash : InventoryType::kConsume;
+  const size_t sns = user_.inventory().available_item_sns();
+  const size_t charge_sns =
+      request.maple_points > 0 &&
+              !user_.account().CanAppendCharge(db::CashCurrency::kMaplePoint, 0,
+                                               -request.maple_points)
+          ? 1
+          : 0;
+  if (sns < charge_sns) {
+    return refuse("no item serial free");
+  }
+  std::expected<game::inventory::InventoryChange,
+                game::inventory::InventoryError>
+      change;
+  if (carried != nullptr) {
+    change = PlanCubeUse(user_.character_data(), tab, carried->position,
+                         request.cube_id, cash, sns - charge_sns);
+  } else if (cash) {
+    game::inventory::PlanBuilder builder(user_.character_data());
+    builder.Add(game::item::GetCubeBonusItemId(request.cube_id), 1, 0);
+    change = builder.Finish(sns - charge_sns);
+  }
+  if (!change) {
+    return refuse("cube or fragment does not fit");
+  }
+  if (request.maple_points > 0 &&
+      !user_.inventory().IncMaplePoint(-request.maple_points, false)) {
+    return refuse("Maple Points not charged");
+  }
+  const game::item::CubeOutcome outcome =
+      RollCubeTarget(request.cube_id, request.equip_position, *checked);
+  ApplyEquipUpgrade(*change, static_cast<int16_t>(request.equip_position),
+                    &outcome.equip, false);
+  ShowCubeEffect(request.cube_id, true);
+  return outcome.equip;
+}
+
 void UserItemUpgrade::UseCubeItem(
     const InventoryType tab, const int16_t cube_position, const int32_t cube_id,
     const int32_t equip_position,
@@ -212,34 +410,19 @@ void UserItemUpgrade::UseCubeItem(
     refuse("not a cube");
     return;
   }
-  if (const auto refused = game::item::CheckZeroWeaponUpgrade(
-          user_.character_data(), equip_position,
-          game::item::kZeroLapisPosition)) {
-    refuse(*refused);
+  const auto checked = CheckCubeTarget(cube_id, equip_position);
+  if (!checked) {
+    refuse(checked.error());
     return;
   }
-  const wz::ItemTemplate* cube = wz::ItemInfo::Get().GetItem(cube_id);
   const game::item::ItemSlot* slot =
       user_.character_data().GetItem(tab, cube_position);
-  if (cube == nullptr || slot == nullptr ||
-      game::item::Base(*slot).item_id != cube_id) {
+  if (slot == nullptr || game::item::Base(*slot).item_id != cube_id) {
     refuse("cube not at the position");
     return;
   }
-  const auto target = FindUpgradeTarget(equip_position);
-  if (!target) {
-    refuse(target.error());
-    return;
-  }
-  const bool additional = type == CubeCashSlotItemType::kAdditionalUnrelease;
-  if (const auto refused =
-          additional ? game::item::CheckAdditionalUnRelease(*target)
-                     : game::item::CheckUnReleaseEquipItem(*cube, *target)) {
-    refuse(*refused);
-    return;
-  }
-  const int64_t fee =
-      game::item::IsCashCube(cube_id) ? GetItemReleaseFee(*target) : 0;
+  const UpgradeTarget* target = &checked->target;
+  const int64_t fee = checked->fee;
   if (user_.character_data().character_stat().money < fee) {
     refuse("not enough meso for the reveal fee");
     return;
@@ -260,19 +443,8 @@ void UserItemUpgrade::UseCubeItem(
   }
   const int64_t equip_sn = target->equip.sn;
   const auto position = static_cast<int16_t>(equip_position);
-  game::item::CubeOutcome outcome =
-      game::item::RollCube(cube_id, *target, *user_.field()->rng());
-  if (cube_id == game::item::kHermesCubeItemId) {
-    outcome.equip.item.attribute = static_cast<int16_t>(
-        outcome.equip.item.attribute | game::item::kBindedAttribute);
-  }
-  util::LogDebug("[Item] {} cube {} on {}: grade 0x{:X} -> 0x{:X}",
-                 user_.character_id(), cube_id, equip_position,
-                 target->equip.option.grade, outcome.equip.option.grade);
-  if (fee > 0 && !user_.inventory().IncMoney(-fee, false)) {
-    util::LogError("[Item] {} cube {} fee {} not charged", user_.character_id(),
-                   cube_id, fee);
-  }
+  const game::item::CubeOutcome outcome =
+      RollCubeTarget(cube_id, equip_position, *checked);
   if (!memorial) {
     ApplyEquipUpgrade(*change, position, &outcome.equip, true);
     if (type == CubeCashSlotItemType::kInGameCube) {

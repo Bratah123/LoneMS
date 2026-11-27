@@ -1,21 +1,18 @@
 --!strict
 
 local catalog = require("lib/eunice/catalog")
+local cubePrices = require("lib/cube_prices")
 
 type Offer = { id: number, price: number, days: number? }
 type Category = { label: string, items: { Offer } }
 
+local cubes: { Offer } = {}
+for _, cube in cubePrices.offers do
+	table.insert(cubes, { id = cube.id, price = cube.price })
+end
+
 local categories: { Category } = {
-	{ label = "Cubes", items = {
-		{ id = 2710000, price = 1500 },
-		{ id = 2710002, price = 3000 },
-		{ id = 5062001, price = 3750 },
-		{ id = 5062009, price = 11000 },
-		{ id = 5062005, price = 20000 },
-		{ id = 5062006, price = 30000 },
-		{ id = 5062500, price = 42500 },
-		{ id = 5062010, price = 25000 },
-	} },
+	{ label = "Cubes", items = cubes },
 	{ label = "Scrolls", items = {
 		{ id = 2048305, price = 200000 },
 		{ id = 2048306, price = 350000 },

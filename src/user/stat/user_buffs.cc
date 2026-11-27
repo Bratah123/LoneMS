@@ -267,6 +267,10 @@ void UserBuffs::SendTemporaryStatSet(
         &user_);
   }
   NoteMobSkillVictimStatSet(user_, flag, game::stat::TemporaryStatClock::now());
+  if (user_.field() != nullptr &&
+      flag.Test(game::stat::CharacterTemporaryStat::kRideVehicle)) {
+    user_.field()->OnRideVehicleSet(user_, game::field::FieldClock::now());
+  }
   if (validate) {
     user_.stat().ValidateStat();
   }
@@ -279,6 +283,10 @@ void UserBuffs::SendTemporaryStatSet(
 void UserBuffs::SendTemporaryStatReset(
     const game::stat::CharacterTemporaryStatFlag& flag) {
   ForgetEndedMobSkillVictimStates();
+  if (user_.field() != nullptr &&
+      flag.Test(game::stat::CharacterTemporaryStat::kRideVehicle)) {
+    user_.field()->OnRideVehicleReset(user_);
+  }
   user_.socket().SendPacket(net::packets::wvs_context::TemporaryStatReset(
       temporary_stats_, flag, game::stat::TemporaryStatClock::now()));
   ExpectCalcDamageStatSet(flag);

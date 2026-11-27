@@ -5,8 +5,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "game/character/new_character.h"
 #include "game/constants/item/cube_constants.h"
@@ -184,6 +186,37 @@ struct CubeInfo {
   const auto found = std::ranges::lower_bound(
       candidates, pick, {}, &wz::PotentialOptionCandidate::cumulative_weight);
   return found != candidates.end() ? found->option_id : 0;
+}
+
+struct OptionStringKey {
+  std::string_view key;
+  wz::ItemOptionLevelInt field;
+};
+
+#define LONEMS_OPTION_STRING_KEY(name, accessor, key) \
+  OptionStringKey{key, wz::ItemOptionLevelInt::name},
+constexpr std::array kOptionStringKeys = {
+    LONEMS_ITEM_OPTION_LEVEL_INTS(LONEMS_OPTION_STRING_KEY)};
+#undef LONEMS_OPTION_STRING_KEY
+
+// The WZ strings hold a backslash and an n where a line would break
+constexpr std::string_view kOptionStringBreak = "\\n";
+// The same stat is spelled "STR : +" and "STR: +", written as the second
+constexpr std::string_view kOptionStringSpacedColon = " :";
+// Stands for every value in a stat's name, "STR: +N%"
+constexpr std::string_view kOptionStatValueMark = "N";
+
+// The longest key the text starts with, so #incSTRr wins over #incSTR
+[[nodiscard]] const OptionStringKey* MatchOptionStringKey(
+    const std::string_view text) {
+  const OptionStringKey* best = nullptr;
+  for (const OptionStringKey& key : kOptionStringKeys) {
+    if (text.starts_with(key.key) &&
+        (best == nullptr || key.key.size() > best->key.size())) {
+      best = &key;
+    }
+  }
+  return best;
 }
 
 [[nodiscard]] int32_t RollLineCount(util::Rng& rng) {
@@ -639,6 +672,103 @@ CubeOutcome RollCube(const int32_t cube_id, const UpgradeTarget& target,
   }
   out.grade_up = new_rank > rank;
   return out;
+}
+
+std::vector<int32_t> GetCubeOptionCandidates(const int32_t cube_id,
+                                             const UpgradeTarget& target) {
+  const CubeInfo info = GetCubeInfo(cube_id);
+  const int32_t rank = info.additional ? target.equip.GetAdditionalGrade()
+                                       : target.equip.GetGrade();
+  std::vector<int32_t> options;
+  if (rank < int32_t{std::to_underlying(PotentialGrade::kRare)}) {
+    return options;
+  }
+  const int32_t top = rank < int32_t{std::to_underlying(info.max_grade)} &&
+                              info.tier_up[static_cast<size_t>(rank - 1)] > 0
+                          ? rank + 1
+                          : rank;
+  const int32_t bottom =
+      info.prime == PrimeMode::kAll ? rank : LineBand(rank, false);
+  const wz::OptionPart part = GetOptionPart(target.equip.base.item_id);
+  const int32_t level = GetPotentialLevel(target.equip, target.equip_item);
+  for (int32_t band = bottom; band <= top; ++band) {
+    for (const wz::PotentialOptionCandidate& candidate :
+         wz::ItemOptionInfo::Get().GetPotentialOptions(band, info.additional,
+                                                       part)) {
+      if (candidate.req_level > level) {
+        break;
+      }
+      if (!std::ranges::contains(options, candidate.option_id)) {
+        options.push_back(candidate.option_id);
+      }
+    }
+  }
+  return options;
+}
+
+PotentialLine DescribePotentialOption(const int32_t option_id,
+                                      const int32_t level) {
+  PotentialLine line;
+  line.grade = GetOptionGrade(option_id);
+  const wz::ItemOptionEntry* entry =
+      wz::ItemOptionInfo::Get().GetItemOption(option_id);
+  if (entry == nullptr) {
+    return line;
+  }
+  const wz::ItemOptionLevelData* data = entry->GetLevelData(level);
+  std::string_view text = entry->string();
+  line.text.reserve(text.size());
+  line.stat.reserve(text.size());
+  const auto append = [&](const std::string_view part) {
+    line.text += part;
+    line.stat += part;
+  };
+  bool measured = false;
+  while (!text.empty()) {
+    if (text.starts_with(kOptionStringSpacedColon)) {
+      text.remove_prefix(1);
+    } else if (text.starts_with(kOptionStringBreak)) {
+      append(" ");
+      text.remove_prefix(kOptionStringBreak.size());
+    } else if (text.front() != '#') {
+      append(text.substr(0, 1));
+      text.remove_prefix(1);
+    } else {
+      text.remove_prefix(1);
+      const OptionStringKey* key = MatchOptionStringKey(text);
+      if (key == nullptr) {
+        continue;
+      }
+      const int32_t value =
+          data != nullptr ? data->values().Get(key->field) : 0;
+      line.text += std::to_string(value);
+      line.stat += kOptionStatValueMark;
+      if (!measured || key->field != wz::ItemOptionLevelInt::kProp) {
+        line.value = value;
+        measured = key->field != wz::ItemOptionLevelInt::kProp;
+      }
+      text.remove_prefix(key->key.size());
+    }
+  }
+  return line;
+}
+
+std::vector<PotentialLine> DescribePotentialLines(
+    const ItemSlotEquip& equip, const wz::ItemTemplate& equip_item,
+    const bool additional) {
+  std::vector<PotentialLine> lines;
+  if (additional ? GetAdditionalOptionCount(equip) == 0 : !equip.IsReleased()) {
+    return lines;
+  }
+  const PotentialOptionLevels levels =
+      GetItemPotentialOptionLevel(equip, &equip_item);
+  const size_t first = additional ? kMainPotentialOptionCount : 0;
+  for (size_t line = first; line < first + kMainPotentialOptionCount; ++line) {
+    if (const int32_t option = equip.GetPotentialOption(line); option != 0) {
+      lines.push_back(DescribePotentialOption(option, levels[line]));
+    }
+  }
+  return lines;
 }
 
 void RollDropPotential(ItemSlotEquip& equip, const wz::ItemTemplate& equip_item,

@@ -172,7 +172,7 @@ commodity = [
 ]
 
 # ------------------------------------------------------------
-# Messenger and Social > Other (304)
+# Messenger and Social > Other (240)
 # ------------------------------------------------------------
 [[sub]]
 name = "Other"
@@ -231,8 +231,6 @@ commodity = [
   { sn = 10001827, item = 5530001, price = 9900, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # DS Medal Basket 
   { sn = 10001854, item = 5520001, price = 5900, priority = 80, pb_point = 30, pb_gift = 30, class = 2 },  # Platinum Scissors of Karma 
   { sn = 10001960, item = 5060003, price = 1400, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Peanut Machine
-  { sn = 10001988, item = 5062000, price = 1200, priority = 80, pb_point = 30, pb_gift = 30, class = 2 },  # Miracle Cube
-  { sn = 10001993, item = 5062000, count = 6, price = 6000, priority = 80, pb_point = 30, pb_gift = 30, class = 2 },  # Miracle Cube
   { sn = 10002036, item = 5050000, count = 10, price = 13500, period = 30, priority = 80, class = 4, pb_cash = 0, refundable = false },  # AP Reset
   { sn = 10002037, item = 5050000, count = 5, price = 9450, period = 30, priority = 80, class = 4, pb_cash = 0, refundable = false },  # AP Reset
   { sn = 10002060, item = 5041001, count = 2, price = 800, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Premium VIP Teleport Rock
@@ -247,7 +245,6 @@ commodity = [
   { sn = 10002174, item = 5252009, price = 1400, period = 7, priority = 80, class = 4, pb_cash = 0, refundable = false },  # VIP Tourist Ticket
   { sn = 10002175, item = 5252009, price = 3000, period = 30, priority = 80, class = 4, pb_cash = 0, refundable = false },  # VIP Tourist Ticket
   { sn = 10002179, item = 5530121, price = 100, period = 7, priority = 80, bonus = 1, pb_cash = 0, refundable = false },  # Black Bean Noodle Bundle
-  { sn = 10002193, item = 5062100, price = 1600, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # 8th Anniversary Miracle Cube
   { sn = 10002199, item = 5501001, price = 3000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # [30 Days] Kenta's Magic Rope
   { sn = 10002200, item = 5501002, price = 6000, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # [60 Days] Kenta's Magic Rope
   { sn = 10002222, item = 5060003, count = 5, price = 7000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Peanut Machine
@@ -256,14 +253,9 @@ commodity = [
   { sn = 10002268, item = 5060006, price = 1400, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Magic Music Box
   { sn = 10002269, item = 5060006, count = 5, price = 7000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Magic Music Box
   { sn = 10002270, item = 5060006, count = 10, price = 14000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Magic Music Box
-  { sn = 10002297, item = 5062002, price = 1900, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Super Miracle Cube
-  { sn = 10002298, item = 5064100, price = 4900, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Shield Scroll
-  { sn = 10002320, item = 5062002, count = 5, price = 9500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Super Miracle Cube
   { sn = 10002353, item = 5530151, price = 3000, priority = 80, bonus = 1, pb_cash = 0 },  # Buffalo 30-Day Exchange Coupon
   { sn = 10002354, item = 5530152, price = 5000, priority = 80, bonus = 1, pb_cash = 0 },  # Rabbit Rickshaw 30-Day Exchange Coupon
   { sn = 10002355, item = 5530153, price = 7000, priority = 80, bonus = 1, pb_cash = 0 },  # Giant Rabbit 30-Day Exchange Coupon
-  { sn = 10002364, item = 5064200, price = 9900, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Perfect Innocence Scroll
-  { sn = 10002365, item = 5064300, price = 3900, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Guardian Scroll
   { sn = 10002397, item = 5450004, price = 5200, period = 30, priority = 80, class = 0, pb_cash = 0, refundable = false },  # Traveling Merchant (30-day)
   { sn = 10002398, item = 5450005, price = 5200, period = 30, priority = 80, class = 0, pb_cash = 0, refundable = false },  # Portable Storage (30-day)
   { sn = 10002399, item = 5450006, price = 300, period = 1, priority = 80, class = 0, pb_cash = 0, refundable = false },  # Traveling Merchant (1-day)
@@ -286,7 +278,6 @@ commodity = [
   { sn = 10002531, item = 5060007, price = 1400, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Crystal Scale
   { sn = 10002532, item = 5060007, count = 5, price = 7000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Crystal Scale
   { sn = 10002533, item = 5060007, count = 10, price = 14000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Crystal Scale
-  { sn = 10002534, item = 5064100, count = 3, price = 13500, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Shield Scroll
   { sn = 10002558, item = 5530207, price = 100, period = 7, priority = 80, bonus = 1, class = 4, pb_cash = 0, refundable = false },  # Fantabulous Chocolate Coupon
   { sn = 10002573, item = 5062200, price = 1200, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Inner Ability B-Rank Lock
   { sn = 10002574, item = 5062201, price = 1500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Inner Ability A-Rank Lock
@@ -308,29 +299,18 @@ commodity = [
   { sn = 10002663, item = 5060008, count = 5, price = 7000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Magical Teapot
   { sn = 10002664, item = 5060008, count = 10, price = 14000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Magical Teapot
   { sn = 10002665, item = 5062400, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Fusion Anvil
-  { sn = 10002676, item = 5062103, price = 2000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Octacular Miracle Cube
-  { sn = 10002677, item = 5062103, count = 7, price = 14000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Octacular Miracle Cube
-  { sn = 10002678, item = 5062103, count = 11, price = 22000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Octacular Miracle Cube
   { sn = 10002685, item = 5041001, count = 5, price = 2000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Premium VIP Teleport Rock
   { sn = 10002692, item = 5204002, price = 900, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Demonic Birthday
   { sn = 10002693, item = 5204003, price = 900, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Elluel Concerto
   { sn = 10002694, item = 5204004, price = 900, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Hilla's Style Maker
-  { sn = 10002701, item = 5062005, price = 2000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Enlightening Miracle Cube
-  { sn = 10002702, item = 5062005, count = 7, price = 14000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Enlightening Miracle Cube
-  { sn = 10002703, item = 5062005, count = 11, price = 22000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Enlightening Miracle Cube
   { sn = 10002754, item = 5065100, count = 10, price = 2000, period = 20, priority = 80, class = 4, pb_cash = 0, refundable = false },  # Speed-Boomer Fireworks
   { sn = 10002758, item = 5530241, price = 7600, priority = 80, bonus = 1, class = 4, pb_cash = 0 },  # Equip Tab 8 Slot Exchange Coupon
   { sn = 10002759, item = 5530242, price = 7600, priority = 80, bonus = 1, class = 4, pb_cash = 0 },  # Use Tab 8 Slot Exchange Coupon
   { sn = 10002760, item = 5530243, price = 7600, priority = 80, bonus = 1, class = 4, pb_cash = 0 },  # Set-Up Tab 8 Slot Exchange Coupon
   { sn = 10002761, item = 5530244, price = 7600, priority = 80, bonus = 1, class = 4, pb_cash = 0 },  # Etc Tab Slot 8 Exchange Coupon
-  { sn = 10002762, item = 5062005, count = 5, price = 10000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Enlightening Miracle Cube
   { sn = 10002777, item = 5064002, price = 2750, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Shielding Ward Lite
-  { sn = 10002778, item = 5064101, price = 2450, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Shield Scroll Lite
-  { sn = 10002779, item = 5064201, price = 4950, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Innocence Scroll Lite
-  { sn = 10002780, item = 5064301, price = 1950, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Guardian Scroll Lite
   { sn = 10002797, item = 5250500, price = 12000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # House Wedding Ticket
   { sn = 10002833, item = 5680029, price = 1, priority = 80, class = 4, pb_cash = 0, refundable = false },  # Orange Mushroom Surprise
-  { sn = 10002843, item = 5064300, count = 3, price = 11700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Guardian Scroll
   { sn = 10002860, item = 5450010, price = 700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Nero's Purrfect Purchase Palace
   { sn = 10002861, item = 5450010, count = 5, price = 3500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Nero's Purrfect Purchase Palace
   { sn = 10002871, item = 5502016, price = 1500, priority = 80, class = 4, pb_cash = 0 },  # Lv. 10 Armor Bypass Key
@@ -345,36 +325,22 @@ commodity = [
   { sn = 10002902, item = 5062400, count = 5, price = 9450, priority = 80, pb_point = 30, pb_gift = 30, class = 3 },  # Fusion Anvil
   { sn = 10002903, item = 5062400, count = 10, price = 13500, priority = 80, class = 3, pb_cash = 0 },  # Fusion Anvil
   { sn = 10002912, item = 5064003, count = 3, price = 16500, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Superior Shielding Ward
-  { sn = 10002913, item = 5062005, price = 1400, period = 1, priority = 80, class = 12, pb_cash = 0, refundable = false },  # Enlightening Miracle Cube
-  { sn = 10002914, item = 5062002, price = 1350, period = 1, priority = 80, class = 12, pb_cash = 0, refundable = false },  # Super Miracle Cube
-  { sn = 10002915, item = 5062000, price = 900, period = 7, priority = 80, class = 8, pb_cash = 0, refundable = false },  # Miracle Cube
   { sn = 10002916, item = 5060012, price = 990, period = 7, priority = 80, class = 8, pb_cash = 0, refundable = false },  # Mermaid Mirror
   { sn = 10002917, item = 5064000, count = 3, price = 12000, period = 7, priority = 80, class = 8, pb_cash = 0, refundable = false },  # Shielding Ward
-  { sn = 10002918, item = 5064100, count = 3, price = 10800, period = 7, priority = 80, class = 8, pb_cash = 0, refundable = false },  # Shield Scroll
   { sn = 10002919, item = 5063100, price = 6900, period = 7, priority = 80, class = 8, pb_cash = 0, refundable = false },  # Lucky Shielding Ward
-  { sn = 10002920, item = 5064300, price = 2800, period = 7, priority = 80, class = 8, pb_cash = 0, refundable = false },  # Guardian Scroll
   { sn = 10002966, item = 5062402, price = 2500, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Medal Fusion Anvil
-  { sn = 10002967, item = 5064400, price = 9900, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Return Scroll
   { sn = 10002995, item = 5060013, price = 2600, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Emerald Mirror
   { sn = 10002996, item = 5060014, price = 1900, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Spinel's Mirror
-  { sn = 10002997, item = 5062500, price = 2400, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Bonus Potential Cube
   { sn = 10003009, item = 5800000, price = 15000, priority = 80, class = 4, pb_cash = 0 },  # Lyrical Compact
   { sn = 10003010, item = 5800001, price = 15000, priority = 80, class = 4, pb_cash = 0 },  # Magical Compact
   { sn = 10003011, item = 5800002, price = 15000, priority = 80, class = 4, pb_cash = 0 },  # Cynical Compact
-  { sn = 10003020, item = 5062500, price = 1700, period = 7, priority = 80, class = 8, pb_cash = 0, refundable = false },  # Bonus Potential Cube
   { sn = 10003021, item = 5064000, price = 3900, period = 7, priority = 80, class = 8, pb_cash = 0, refundable = false },  # Shielding Ward
-  { sn = 10003022, item = 5064200, price = 5500, period = 7, priority = 80, class = 8, pb_cash = 0, refundable = false },  # Perfect Innocence Scroll
-  { sn = 10003023, item = 5064400, price = 4900, period = 7, priority = 80, class = 8, pb_cash = 0, refundable = false },  # Return Scroll
-  { sn = 10003054, item = 5062000, price = 600, period = 1, priority = 80, class = 12, pb_cash = 0, refundable = false },  # Miracle Cube
   { sn = 10003055, item = 5060013, price = 1900, period = 1, priority = 80, class = 11, pb_cash = 0, refundable = false },  # Emerald Mirror
-  { sn = 10003057, item = 5062500, price = 1200, period = 1, priority = 80, class = 12, pb_cash = 0, refundable = false },  # Bonus Potential Cube
   { sn = 10003061, item = 5520001, price = 4100, period = 1, priority = 80, class = 12, pb_cash = 0, refundable = false },  # Platinum Scissors of Karma 
   { sn = 10003067, item = 5062400, price = 1350, period = 1, priority = 80, class = 12, pb_cash = 0, refundable = false },  # Fusion Anvil
   { sn = 10003073, item = 2028147, price = 500, priority = 80, pb_point = 30, pb_gift = 30, class = 4, refundable = false },  # Upgrade Value Pack
   { sn = 10003074, item = 5680068, price = 9900, period = 30, priority = 80, class = 1, pb_cash = 0, refundable = false },  # Basic Value Pack
   { sn = 10003075, item = 5680069, price = 14900, period = 30, priority = 80, class = 1, pb_cash = 0, refundable = false },  # Special Value Pack
-  { sn = 10003085, item = 5062002, price = 1350, period = 7, priority = 80, class = 8, pb_cash = 0, refundable = false },  # Super Miracle Cube
-  { sn = 10003094, item = 5062005, price = 1400, period = 7, priority = 80, class = 4, pb_cash = 0, refundable = false },  # Enlightening Miracle Cube
   { sn = 10003098, item = 5060016, price = 2600, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Magical Book
   { sn = 10003099, item = 5281003, count = 5, price = 1000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Stinkbomb
   { sn = 10003100, item = 5281004, count = 5, price = 1000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Floral Scent
@@ -382,41 +348,21 @@ commodity = [
   { sn = 10003111, item = 5281003, price = 300, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Stinkbomb
   { sn = 10003112, item = 5281004, price = 300, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Floral Scent
   { sn = 10003116, item = 5064000, price = 4000, period = 1, priority = 80, class = 12, pb_cash = 0, refundable = false },  # Shielding Ward
-  { sn = 10003133, item = 5530336, price = 6500, priority = 99, pb_point = 30, pb_gift = 30, class = 4 },  # Scroll for Accessory for ATT 100%
-  { sn = 10003134, item = 5530337, price = 6500, priority = 90, pb_point = 30, pb_gift = 30, class = 4 },  # Scroll for Accessory M. ATT 100%
-  { sn = 10003135, item = 5530338, price = 6500, priority = 99, pb_point = 30, pb_gift = 30, class = 4 },  # Scroll for Pet Equip. for ATT 100%
-  { sn = 10003136, item = 5530339, price = 6500, priority = 90, pb_point = 30, pb_gift = 30, class = 4 },  # Scroll for Pet Equip. for M. ATT 100%
-  { sn = 10003137, item = 5530340, price = 3800, priority = 90, pb_point = 30, pb_gift = 30, class = 4 },  # Special Potential Scroll
   { sn = 10003145, item = 5060017, price = 1900, period = 7, priority = 80, class = 11, pb_cash = 0, refundable = false },  # Philosopher's Book
   { sn = 10003151, item = 5530341, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Perfect Potential Stamp
   { sn = 10003152, item = 5530342, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Perfect Bonus Potential Stamp 
-  { sn = 10003153, item = 5530360, price = 3800, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Special Bonus Potential Scroll
   { sn = 10003156, item = 5062800, price = 1900, priority = 90, pb_point = 30, pb_gift = 30, class = 4 },  # Miracle Circulator
   { sn = 10003171, item = 5060018, price = 1900, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Infinity Book
-  { sn = 10003176, item = 5530442, price = 7500, priority = 102, pb_point = 30, pb_gift = 30, class = 4 },  # Premium Scroll for Pet Equip for Weapon ATT 100%
-  { sn = 10003177, item = 5530443, price = 7500, priority = 90, pb_point = 30, pb_gift = 30, class = 4 },  # Premium Scroll for Pet Equip for Magic ATT 100%
   { sn = 10003178, item = 5530444, price = 1500, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Sweet Sugar Chair Coupon
   { sn = 10003179, item = 5689000, price = 4100, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Premium Water of Life
   { sn = 10003180, item = 5060019, price = 990, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Stone Seal Breaker
-  { sn = 10003181, item = 5062006, price = 2200, priority = 100, pb_point = 30, pb_gift = 30, class = 4 },  # Platinum Miracle Cube
-  { sn = 10003192, item = 5062090, price = 3500, priority = 100, pb_point = 30, pb_gift = 30, class = 4 },  # Memory Cube
-  { sn = 10003193, item = 5060022, price = 1900, priority = 103, pb_point = 30, pb_gift = 30, class = 4 },  # Fairy Vial
   { sn = 10003194, item = 5060023, price = 490, priority = 90, pb_point = 30, pb_gift = 30, class = 4 },  # Chaos Purification Stone
-  { sn = 10003208, item = 5530455, price = 1, priority = 80, class = 4, pb_cash = 0, refundable = false },  # Scroll for Armor for Weapon ATT 100%
-  { sn = 10003209, item = 5530456, price = 1, priority = 80, class = 4, pb_cash = 0, refundable = false },  # Scroll for Armor for Magic ATT 100%
-  { sn = 10003210, item = 5530457, price = 7500, priority = 102, pb_point = 30, pb_gift = 30, class = 4 },  # Premium Scroll for Accessory for Weapon ATT 100%
-  { sn = 10003211, item = 5530458, price = 7500, priority = 90, pb_point = 30, pb_gift = 30, class = 4 },  # Premium Scroll for Accessory for Magic ATT 100%
   { sn = 10003214, item = 5060023, count = 10, price = 4500, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Chaos Purification Stone
   { sn = 10003215, item = 5060023, count = 30, price = 13000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Chaos Purification Stone
-  { sn = 10003218, item = 5060022, count = 5, price = 9500, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Fairy Vial
-  { sn = 10003219, item = 5060022, count = 10, price = 19000, priority = 80, pb_point = 30, pb_gift = 30, class = 4 },  # Fairy Vial
   { sn = 10003231, item = 2023175, price = 1900, priority = 98, pb_point = 30, pb_gift = 30, class = 4, refundable = false },  # Monster Incubator
-  { sn = 10003232, item = 2023176, price = 2600, priority = 98, pb_point = 30, pb_gift = 30, class = 4, refundable = false },  # Monster Life Gem X7 Coupon
   { sn = 10003233, item = 5530543, price = 2700, priority = 90, pb_point = 30, pb_gift = 30, class = 4 },  # Golden Hammer 100% Coupon
   { sn = 10003236, item = 5064000, count = 5, price = 27500, priority = 80, pb_point = 30, pb_gift = 30, class = 0 },  # Shielding Ward
-  { sn = 10003241, item = 2023179, price = 5100, priority = 98, pb_point = 30, pb_gift = 30, class = 4, refundable = false },  # Monster Life Gem X15 Coupon
   { sn = 10003242, item = 2023177, price = 2600, priority = 98, pb_point = 30, pb_gift = 30, class = 4, refundable = false },  # Superior Monster Incubator
-  { sn = 10003243, item = 2023178, price = 790, priority = 98, pb_point = 30, pb_gift = 30, class = 4, refundable = false },  # Monster Life Gem X2 Coupon
   { sn = 10003256, item = 5060025, price = 1900, priority = 105, pb_point = 30, pb_gift = 30, class = 4 },  # Magic Harp
   { sn = 10003257, item = 5060025, count = 5, price = 9500, priority = 100, pb_point = 30, pb_gift = 30, class = 4 },  # Magic Harp
   { sn = 10003258, item = 5060025, count = 10, price = 19000, priority = 100, pb_point = 30, pb_gift = 30, class = 4 },  # Magic Harp
@@ -465,22 +411,12 @@ commodity = [
   { sn = 40200044, item = 5500000, count = 30, price = 3000, priority = 90, pb_point = 30, pb_gift = 30, class = 0 },  # Hourglass
   { sn = 40200045, item = 5500000, count = 5, price = 500, priority = 90, pb_point = 30, pb_gift = 30, class = 0 },  # Hourglass
   { sn = 40200046, item = 5530000, price = 10000, period = 30, pb_cash = 0, refundable = false },  # DS Egg Basket
-  { sn = 40200071, item = 5062000, count = 11, price = 9900, period = 7, priority = 90, class = 4, pb_cash = 0, refundable = false },  # Miracle Cube
-  { sn = 40200073, item = 5062000, count = 10, price = 9900, priority = 90, pb_point = 30, pb_gift = 30, class = 4 },  # Miracle Cube
-  { sn = 40200075, item = 5062100, count = 6, price = 9600, priority = 90, pb_point = 30, pb_gift = 30, class = 4 },  # 8th Anniversary Miracle Cube
-  { sn = 40200076, item = 5062100, count = 10, price = 15000, priority = 90, pb_point = 30, pb_gift = 30, class = 4 },  # 8th Anniversary Miracle Cube
   { sn = 40200079, item = 5060005, price = 990, priority = 99, pb_point = 30, pb_gift = 30 },  # Incubator
-  { sn = 40200090, item = 5062002, count = 6, price = 9900, priority = 100, pb_point = 30, pb_gift = 30, class = 4 },  # Super Miracle Cube
-  { sn = 40200091, item = 5062002, count = 10, price = 16000, priority = 100, pb_point = 30, pb_gift = 30, class = 4 },  # Super Miracle Cube
-  { sn = 40200100, item = 5062002, count = 11, price = 16000, period = 7, priority = 100, class = 0, pb_cash = 0, refundable = false },  # Super Miracle Cube
-  { sn = 40200160, item = 5062500, count = 5, price = 12000, priority = 100, pb_point = 30, pb_gift = 30, class = 4 },  # Bonus Potential Cube
-  { sn = 40200162, item = 5062500, count = 10, price = 24000, priority = 100, pb_point = 30, pb_gift = 30, class = 4 },  # Bonus Potential Cube
   { sn = 40200173, item = 5530445, price = 1000, priority = 105, pb_point = 30, pb_gift = 30, class = 4 },  # 10 Power Elixirs
   { sn = 40200174, item = 5530446, price = 5000, priority = 105, pb_point = 30, pb_gift = 30, class = 4 },  # 50 Power Elixirs
   { sn = 40200175, item = 5530447, price = 10000, priority = 105, pb_point = 30, pb_gift = 30, class = 4 },  # 100 Power Elixirs
   { sn = 40200176, item = 5530448, price = 30000, priority = 105, pb_point = 30, pb_gift = 30, class = 4 },  # 300 Power Elixirs
   { sn = 40200181, item = 5680154, price = 1900, priority = 104, pb_point = 30, pb_gift = 30, class = 4 },  # Monster Incubator
-  { sn = 40200182, item = 5680155, price = 2600, priority = 105, pb_point = 30, pb_gift = 30, class = 4 },  # Monster Life Gem X7 Coupon
 ]
 
 # ------------------------------------------------------------
@@ -495,17 +431,16 @@ commodity = [
   { sn = 10000995, item = 9112000, price = 5000, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Add Use Slots
   { sn = 10000996, item = 9113000, price = 5000, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Add Set-up Slots
   { sn = 10000997, item = 9114000, price = 5000, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Add ETC Slots
-  { sn = 10090002, item = 9111002, price = 20000, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Max Equip Slots
-  { sn = 10090003, item = 9112002, price = 20000, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Max Use Slots
-  { sn = 10090004, item = 9113001, price = 20000, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Max Set-up Slots
-  { sn = 10090005, item = 9114002, price = 20000, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Max ETC Slots
-  { sn = 10090006, item = 9116000, price = 15000, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Max Inventory Slots
+  { sn = 10090002, item = 9111002, price = 25000, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Max Equip Slots
+  { sn = 10090003, item = 9112002, price = 25000, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Max Use Slots
+  { sn = 10090004, item = 9113001, price = 25000, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Max Set-up Slots
+  { sn = 10090005, item = 9114002, price = 25000, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Max ETC Slots
+  { sn = 10090006, item = 9116000, price = 95000, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Max Inventory Slots
   { sn = 10001454, item = 5430000, price = 6900, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Extra Character Slot Coupon
   { sn = 10090007, item = 5550001, price = 700, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Add Pendant Slots: 7 Days
-  { sn = 10001729, item = 5550000, price = 2900, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Additional Pendant Slot (30 days)
-  { sn = 10090008, item = 5550003, price = 6900, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Add Pendant Slots: 90 Days
-  { sn = 10090009, item = 5550002, price = 9900, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Additional Pendant Slot (permanent)
-  { sn = 10001958, item = 5431001, price = 5000, priority = 80, req_level = 13, pb_point = 30, pb_gift = 30, class = 4, refundable = false },  # Parallel Coupon
+  { sn = 10001729, item = 5550000, price = 100000, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Additional Pendant Slot (30 days)
+  { sn = 10090008, item = 5550003, price = 300000, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Add Pendant Slots: 90 Days
+  { sn = 10090009, item = 5550002, price = 5000000, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Additional Pendant Slot (permanent)
 ]
 
 # ------------------------------------------------------------
