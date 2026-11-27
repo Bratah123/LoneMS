@@ -2,17 +2,20 @@
 #include <lualib.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <expected>
 #include <optional>
 #include <span>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
 #include "game/constants/instance/party_quest_constants.h"
 #include "game/constants/instance/the_seed_constants.h"
+#include "game/constants/item/reward_constants.h"
 #include "game/constants/script/script_constants.h"
 #include "game/field/cook/cook.h"
 #include "game/field/encounter/encounter_util.h"
@@ -29,6 +32,7 @@
 #include "game/mob/escort.h"
 #include "game/mob/mob.h"
 #include "game/npc/npc.h"
+#include "game/reward/reward.h"
 #include "net/packets/field/mob_pool_packet.h"
 #include "net/packets/field/npc_pool_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
@@ -37,11 +41,14 @@
 #include "script/binding/reactor.h"
 #include "script/binding/spawn.h"
 #include "script/conversation.h"
+#include "server/server_settings.h"
 #include "user/direction_mode.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "wz/field_info.h"
 #include "wz/item_info.h"
+#include "wz/mob_info.h"
 #include "wz/npc_info.h"
 #include "wz/string_info.h"
 
@@ -946,6 +953,445 @@ LONEMS_SCRIPT_METHOD(
   return args.Return(ResolveLive(self, args)
                          .SignalMobs(template_id, signal, value,
                                      game::field::FieldClock::now()) > 0);
+}
+
+namespace {
+
+constexpr size_t kMaxFieldQueryMobs = 64;
+constexpr size_t kMaxDropSearchItems = 50;
+constexpr size_t kMaxItemDropperRows = 150;
+constexpr size_t kMaxDropQueryInputLength = 128;
+
+struct FieldDropItemRow {
+  int32_t item_id = 0;
+  std::string_view name;
+  int32_t min = 1;
+  int32_t max = 1;
+  double chance = 0.0;
+  uint16_t quest_id = 0;
+  bool global = false;
+};
+
+struct ItemDropperRow {
+  int32_t mob_id = 0;
+  std::string_view name;
+  int32_t level = 0;
+  int32_t min = 1;
+  int32_t max = 1;
+  double chance = 0.0;
+  uint16_t quest_id = 0;
+};
+
+user::User* ActiveScriptUser(lua_State* const state) {
+  const Conversation* conversation = RunningConversation(state);
+  return conversation != nullptr ? conversation->user : nullptr;
+}
+
+}  // namespace
+
+LONEMS_SCRIPT_METHOD(
+    Field, mobs,
+    "(self) -> { { id: number, name: string, level: number, boss: boolean } "
+    "}") {
+  const game::field::Field& field = ResolveLive(self, args);
+  const wz::StringInfo& strings = wz::StringInfo::Get();
+  std::array<int32_t, kMaxFieldQueryMobs> template_ids{};
+  const size_t count = field.CollectMobTemplates(template_ids);
+  lua_State* const state = args.state();
+  lua_createtable(state, static_cast<int>(count), 0);
+  int index = 0;
+  for (const int32_t template_id : std::span(template_ids).first(count)) {
+    const game::field::FieldMobProfile profile =
+        field.ResolveMobProfile(template_id);
+    if (profile.mob_template == nullptr) {
+      continue;
+    }
+    const std::string_view name = strings.GetMobName(template_id);
+    lua_createtable(state, 0, 4);
+    lua_pushinteger(state, template_id);
+    lua_setfield(state, -2, "id");
+    lua_pushlstring(state, name.data(), name.size());
+    lua_setfield(state, -2, "name");
+    lua_pushinteger(state, profile.mob_template->level());
+    lua_setfield(state, -2, "level");
+    lua_pushboolean(state,
+                    game::mob::IsBossTemplate(*profile.mob_template) ? 1 : 0);
+    lua_setfield(state, -2, "boss");
+    lua_rawseti(state, -2, ++index);
+  }
+  return 1;
+}
+
+LONEMS_SCRIPT_METHOD(
+    Field, mobStats,
+    "(self, templateId: number) -> { id: number, name: string, level: number, "
+    "maxHp: number, maxMp: number, exp: number, baseExp: number, expRate: "
+    "number, maplePoints: number, pad: number, mad: number, pdd: number, mdd: "
+    "number, pdr: number, mdr: number, acc: number, eva: number, speed: "
+    "number, pushed: number, hpRecovery: number, mpRecovery: number, "
+    "fixedDamage: number, boss: boolean, undead: boolean, firstAttack: "
+    "boolean, bodyAttack: boolean, invincible: boolean, buffed: boolean, "
+    "elemAttr: string }?") {
+  const game::field::Field& field = ResolveLive(self, args);
+  const int32_t template_id = args.CheckInt(1);
+  const game::field::FieldMobProfile profile =
+      field.ResolveMobProfile(template_id);
+  lua_State* const state = args.state();
+  if (profile.mob_template == nullptr) {
+    lua_pushnil(state);
+    return 1;
+  }
+  const wz::MobTemplate& mob = *profile.mob_template;
+  const std::string_view name = wz::StringInfo::Get().GetMobName(template_id);
+  const int32_t exp_rate = server::GetServerSettings().exp_rate;
+  const int64_t total_exp = int64_t{mob.exp()} * exp_rate;
+  const int32_t speed =
+      mob.move_ability() == wz::MobMoveAbility::kFly && mob.fly_speed() != 0
+          ? mob.fly_speed()
+          : mob.speed();
+  const int32_t fixed_damage =
+      mob.fixed_damage() > 0 ? mob.fixed_damage() : mob.basic_damage();
+
+  lua_createtable(state, 0, 29);
+  lua_pushinteger(state, template_id);
+  lua_setfield(state, -2, "id");
+  lua_pushlstring(state, name.data(), name.size());
+  lua_setfield(state, -2, "name");
+  lua_pushinteger(state, mob.level());
+  lua_setfield(state, -2, "level");
+  lua_pushnumber(state, static_cast<double>(profile.max_hp));
+  lua_setfield(state, -2, "maxHp");
+  lua_pushinteger(state, mob.max_mp());
+  lua_setfield(state, -2, "maxMp");
+  lua_pushnumber(state, static_cast<double>(total_exp));
+  lua_setfield(state, -2, "exp");
+  lua_pushinteger(state, mob.exp());
+  lua_setfield(state, -2, "baseExp");
+  lua_pushinteger(state, exp_rate);
+  lua_setfield(state, -2, "expRate");
+  lua_pushinteger(state, profile.maple_points);
+  lua_setfield(state, -2, "maplePoints");
+  lua_pushinteger(state, mob.pa_damage());
+  lua_setfield(state, -2, "pad");
+  lua_pushinteger(state, mob.ma_damage());
+  lua_setfield(state, -2, "mad");
+  lua_pushinteger(state, mob.pd_damage());
+  lua_setfield(state, -2, "pdd");
+  lua_pushinteger(state, mob.md_damage());
+  lua_setfield(state, -2, "mdd");
+  lua_pushinteger(state, mob.pd_rate());
+  lua_setfield(state, -2, "pdr");
+  lua_pushinteger(state, mob.md_rate());
+  lua_setfield(state, -2, "mdr");
+  lua_pushinteger(state, mob.acc());
+  lua_setfield(state, -2, "acc");
+  lua_pushinteger(state, mob.eva());
+  lua_setfield(state, -2, "eva");
+  lua_pushinteger(state, speed);
+  lua_setfield(state, -2, "speed");
+  lua_pushnumber(state, static_cast<double>(mob.pushed()));
+  lua_setfield(state, -2, "pushed");
+  lua_pushinteger(state, mob.hp_recovery());
+  lua_setfield(state, -2, "hpRecovery");
+  lua_pushinteger(state, mob.mp_recovery());
+  lua_setfield(state, -2, "mpRecovery");
+  lua_pushinteger(state, fixed_damage);
+  lua_setfield(state, -2, "fixedDamage");
+  lua_pushboolean(state, game::mob::IsBossTemplate(mob) ? 1 : 0);
+  lua_setfield(state, -2, "boss");
+  lua_pushboolean(state, mob.undead() != 0 ? 1 : 0);
+  lua_setfield(state, -2, "undead");
+  lua_pushboolean(state, mob.first_attack() != 0 ? 1 : 0);
+  lua_setfield(state, -2, "firstAttack");
+  lua_pushboolean(state, mob.body_attack() != 0 ? 1 : 0);
+  lua_setfield(state, -2, "bodyAttack");
+  lua_pushboolean(state, mob.invincible() != 0 ? 1 : 0);
+  lua_setfield(state, -2, "invincible");
+  lua_pushboolean(state, profile.buffed ? 1 : 0);
+  lua_setfield(state, -2, "buffed");
+  const std::string_view elem_attr = mob.elem_attr();
+  lua_pushlstring(state, elem_attr.data(), elem_attr.size());
+  lua_setfield(state, -2, "elemAttr");
+  return 1;
+}
+
+LONEMS_SCRIPT_METHOD(
+    Field, mobDrops,
+    "(self, templateId: number) -> { meso: { min: number, max: number, chance: "
+    "number, piles: number }?, items: { { id: number, name: string, min: "
+    "number, max: number, chance: number, questId: number, global: boolean } } "
+    "}?") {
+  const game::field::Field& field = ResolveLive(self, args);
+  const int32_t template_id = args.CheckInt(1);
+  const game::field::FieldMobProfile profile =
+      field.ResolveMobProfile(template_id);
+  lua_State* const state = args.state();
+  if (profile.mob_template == nullptr) {
+    lua_pushnil(state);
+    return 1;
+  }
+  const wz::MobTemplate& mob = *profile.mob_template;
+  const game::reward::RewardInfo* rewards = field.rewards();
+  const game::reward::RewardRates rates =
+      field.UserRewardRates(ActiveScriptUser(state));
+  const game::reward::MobReward* table =
+      rewards != nullptr ? rewards->GetMob(template_id) : nullptr;
+  const std::optional<game::reward::MesoReward> meso =
+      table != nullptr && table->meso ? table->meso
+                                      : game::reward::GetMesoRule(mob);
+
+  const wz::StringInfo& strings = wz::StringInfo::Get();
+  std::vector<FieldDropItemRow> items;
+  if (table != nullptr) {
+    const std::span<const game::reward::RewardEntry> entries =
+        rewards->entries(*table);
+    items.reserve(entries.size() + rewards->globals().size());
+    for (const game::reward::RewardEntry& entry : entries) {
+      if (entry.item_id == 0 || entry.prob <= 0) {
+        continue;
+      }
+      items.push_back({.item_id = entry.item_id,
+                       .name = strings.GetItemName(entry.item_id),
+                       .min = entry.min,
+                       .max = entry.max,
+                       .chance = game::reward::EffectiveDropChancePercent(
+                           entry, rates, mob),
+                       .quest_id = entry.quest_id,
+                       .global = false});
+    }
+  }
+  if (const game::reward::FieldRewardModifiers* modifiers =
+          field.reward_modifiers()) {
+    for (const game::reward::RandomItemReward& random_reward :
+         modifiers->random_items) {
+      if (random_reward.items.empty() ||
+          (random_reward.boss_only && mob.boss() == 0)) {
+        continue;
+      }
+      const double unit = static_cast<double>(random_reward.items.size());
+      for (const int32_t item_id : random_reward.items) {
+        const game::reward::RewardEntry entry{.item_id = item_id,
+                                              .prob = random_reward.prob};
+        const double chance =
+            static_cast<double>(
+                game::reward::EffectiveEntryProb(entry, rates, mob)) /
+            unit / static_cast<double>(game::constants::kRewardProbMax) *
+            util::kPercentDouble;
+        items.push_back({.item_id = item_id,
+                         .name = strings.GetItemName(item_id),
+                         .min = 1,
+                         .max = 1,
+                         .chance = chance,
+                         .quest_id = 0,
+                         .global = false});
+      }
+    }
+  }
+  if (rewards != nullptr && (table == nullptr || table->global)) {
+    for (const game::reward::GlobalReward& global : rewards->globals()) {
+      if (mob.level() < global.min_level || mob.level() > global.max_level) {
+        continue;
+      }
+      items.push_back({.item_id = global.entry.item_id,
+                       .name = strings.GetItemName(global.entry.item_id),
+                       .min = global.entry.min,
+                       .max = global.entry.max,
+                       .chance = game::reward::EffectiveDropChancePercent(
+                           global.entry, rates, mob),
+                       .quest_id = global.entry.quest_id,
+                       .global = true});
+    }
+  }
+  std::ranges::sort(
+      items, [](const FieldDropItemRow& left, const FieldDropItemRow& right) {
+        return std::tuple(left.global, left.quest_id != 0, -left.chance,
+                          left.item_id) <
+               std::tuple(right.global, right.quest_id != 0, -right.chance,
+                          right.item_id);
+      });
+
+  lua_createtable(state, 0, 2);
+  if (meso && meso->prob > 0) {
+    lua_createtable(state, 0, 4);
+    lua_pushinteger(state, game::reward::EffectiveMesoAmount(meso->min, rates));
+    lua_setfield(state, -2, "min");
+    lua_pushinteger(state, game::reward::EffectiveMesoAmount(meso->max, rates));
+    lua_setfield(state, -2, "max");
+    const double chance = static_cast<double>(meso->prob) /
+                          static_cast<double>(game::constants::kRewardProbMax) *
+                          util::kPercentDouble;
+    lua_pushnumber(state, chance);
+    lua_setfield(state, -2, "chance");
+    lua_pushinteger(state, meso->piles);
+    lua_setfield(state, -2, "piles");
+    lua_setfield(state, -2, "meso");
+  }
+  lua_createtable(state, static_cast<int>(items.size()), 0);
+  int index = 0;
+  for (const FieldDropItemRow& item : items) {
+    lua_createtable(state, 0, 7);
+    lua_pushinteger(state, item.item_id);
+    lua_setfield(state, -2, "id");
+    lua_pushlstring(state, item.name.data(), item.name.size());
+    lua_setfield(state, -2, "name");
+    lua_pushinteger(state, item.min);
+    lua_setfield(state, -2, "min");
+    lua_pushinteger(state, item.max);
+    lua_setfield(state, -2, "max");
+    lua_pushnumber(state, item.chance);
+    lua_setfield(state, -2, "chance");
+    lua_pushinteger(state, item.quest_id);
+    lua_setfield(state, -2, "questId");
+    lua_pushboolean(state, item.global ? 1 : 0);
+    lua_setfield(state, -2, "global");
+    lua_rawseti(state, -2, ++index);
+  }
+  lua_setfield(state, -2, "items");
+  return 1;
+}
+
+LONEMS_SCRIPT_METHOD(
+    Field, searchDropItems,
+    "(self, query: string) -> ({ { id: number, name: string } }, number)") {
+  const game::field::Field& field = ResolveLive(self, args);
+  const std::string_view query = args.CheckString(1);
+  lua_State* const state = args.state();
+  const game::reward::RewardInfo* rewards = field.rewards();
+  if (rewards == nullptr || query.size() > kMaxDropQueryInputLength) {
+    lua_createtable(state, 0, 0);
+    lua_pushinteger(state, 0);
+    return 2;
+  }
+  std::array<int32_t, kMaxDropSearchItems> item_ids{};
+  const game::reward::DroppableItemSearchResult result =
+      rewards->SearchDroppableItems(query, item_ids);
+  const wz::StringInfo& strings = wz::StringInfo::Get();
+  lua_createtable(state, static_cast<int>(result.count), 0);
+  for (size_t i = 0; i < result.count; ++i) {
+    const int32_t item_id = item_ids[i];
+    const std::string_view name = strings.GetItemName(item_id);
+    lua_createtable(state, 0, 2);
+    lua_pushinteger(state, item_id);
+    lua_setfield(state, -2, "id");
+    lua_pushlstring(state, name.data(), name.size());
+    lua_setfield(state, -2, "name");
+    lua_rawseti(state, -2, static_cast<int>(i + 1));
+  }
+  lua_pushinteger(state, static_cast<int>(result.total_matches));
+  return 2;
+}
+
+LONEMS_SCRIPT_METHOD(
+    Field, itemDroppers,
+    "(self, itemId: number) -> { globals: { { minLevel: number, maxLevel: "
+    "number, min: number, max: number, chance: number, questId: number } }, "
+    "mobs: { { id: number, name: string, level: number, min: number, max: "
+    "number, chance: number, questId: number } }, totalMobs: number }") {
+  const game::field::Field& field = ResolveLive(self, args);
+  const int32_t item_id = args.CheckInt(1);
+  lua_State* const state = args.state();
+  const game::reward::RewardInfo* rewards = field.rewards();
+
+  lua_createtable(state, 0, 3);
+  if (rewards == nullptr || item_id <= 0) {
+    lua_createtable(state, 0, 0);
+    lua_setfield(state, -2, "globals");
+    lua_createtable(state, 0, 0);
+    lua_setfield(state, -2, "mobs");
+    lua_pushinteger(state, 0);
+    lua_setfield(state, -2, "totalMobs");
+    return 1;
+  }
+
+  game::reward::RewardRates rates =
+      field.UserRewardRates(ActiveScriptUser(state));
+  rates.field = nullptr;
+
+  const std::span<const game::reward::GlobalReward> globals =
+      rewards->GetGlobalRewards(item_id);
+  const wz::MobTemplate generic_mob;
+  lua_createtable(state, static_cast<int>(globals.size()), 0);
+  int global_index = 0;
+  for (const game::reward::GlobalReward& global : globals) {
+    lua_createtable(state, 0, 6);
+    lua_pushinteger(state, global.min_level);
+    lua_setfield(state, -2, "minLevel");
+    lua_pushinteger(state, global.max_level);
+    lua_setfield(state, -2, "maxLevel");
+    lua_pushinteger(state, global.entry.min);
+    lua_setfield(state, -2, "min");
+    lua_pushinteger(state, global.entry.max);
+    lua_setfield(state, -2, "max");
+    lua_pushnumber(state, game::reward::EffectiveDropChancePercent(
+                              global.entry, rates, generic_mob));
+    lua_setfield(state, -2, "chance");
+    lua_pushinteger(state, global.entry.quest_id);
+    lua_setfield(state, -2, "questId");
+    lua_rawseti(state, -2, ++global_index);
+  }
+  lua_setfield(state, -2, "globals");
+
+  const std::span<const game::reward::ItemDropper> droppers =
+      rewards->GetDroppers(item_id);
+  const wz::MobInfo& mob_info = wz::MobInfo::Get();
+  const wz::StringInfo& strings = wz::StringInfo::Get();
+  std::vector<ItemDropperRow> rows;
+  rows.reserve(droppers.size());
+  for (const game::reward::ItemDropper& dropper : droppers) {
+    const wz::MobTemplate* mob = mob_info.GetMobTemplate(dropper.mob_id);
+    if (mob == nullptr) {
+      continue;
+    }
+    const game::reward::RewardEntry entry{.item_id = dropper.item_id,
+                                          .min = dropper.min,
+                                          .max = dropper.max,
+                                          .prob = dropper.prob,
+                                          .quest_id = dropper.quest_id,
+                                          .group_size = dropper.group_size};
+    rows.push_back(
+        {.mob_id = dropper.mob_id,
+         .name = strings.GetMobName(dropper.mob_id),
+         .level = mob->level(),
+         .min = dropper.min,
+         .max = dropper.max,
+         .chance = game::reward::EffectiveDropChancePercent(entry, rates, *mob),
+         .quest_id = dropper.quest_id});
+  }
+  const size_t total_mobs = rows.size();
+  const size_t shown = std::min(rows.size(), kMaxItemDropperRows);
+  std::ranges::partial_sort(
+      rows, rows.begin() + static_cast<std::ptrdiff_t>(shown),
+      [](const ItemDropperRow& left, const ItemDropperRow& right) {
+        return std::tuple(left.quest_id != 0, -left.chance, left.level,
+                          left.mob_id) < std::tuple(right.quest_id != 0,
+                                                    -right.chance, right.level,
+                                                    right.mob_id);
+      });
+
+  lua_createtable(state, static_cast<int>(shown), 0);
+  for (size_t i = 0; i < shown; ++i) {
+    const ItemDropperRow& row = rows[i];
+    lua_createtable(state, 0, 7);
+    lua_pushinteger(state, row.mob_id);
+    lua_setfield(state, -2, "id");
+    lua_pushlstring(state, row.name.data(), row.name.size());
+    lua_setfield(state, -2, "name");
+    lua_pushinteger(state, row.level);
+    lua_setfield(state, -2, "level");
+    lua_pushinteger(state, row.min);
+    lua_setfield(state, -2, "min");
+    lua_pushinteger(state, row.max);
+    lua_setfield(state, -2, "max");
+    lua_pushnumber(state, row.chance);
+    lua_setfield(state, -2, "chance");
+    lua_pushinteger(state, row.quest_id);
+    lua_setfield(state, -2, "questId");
+    lua_rawseti(state, -2, static_cast<int>(i + 1));
+  }
+  lua_setfield(state, -2, "mobs");
+  lua_pushinteger(state, static_cast<int>(total_mobs));
+  lua_setfield(state, -2, "totalMobs");
+  return 1;
 }
 
 }  // namespace lonems::script

@@ -2176,6 +2176,7 @@ entries = [
 [[mob]]
 id = 5220000  # King Clang, level 40
 entries = [
+  { item = 4032808, min = 1, max = 1, prob = 400000 },  # Giant King Clang Claw
   { item = 4000043, min = 1, max = 1, prob = 400000 },  # Lorang Claw
   { item = 4000044, min = 1, max = 1, prob = 400000 },  # Clang Claw
   { item = 4010003, min = 1, max = 1, prob = 3000 },  # Adamantium Ore
@@ -2231,6 +2232,7 @@ entries = [
   { item = 2870217, min = 1, max = 1, prob = 5000 },  # King Clang Familiar
   { item = 2388003, min = 1, max = 1, prob = 10000 },  # King Clang Card
   { item = 2388095, min = 1, max = 1, prob = 10000 },  # King Clang Card
+  { item = 2512044, min = 1, max = 1, prob = 10000 },  # Special King Clang Transform Potion Recipe
 ]
 
 [[mob]]
@@ -2601,6 +2603,7 @@ entries = [
   { item = 2870279, min = 1, max = 1, prob = 1000 },  # Tauromacis Familiar
   { item = 2384020, min = 1, max = 1, prob = 10000 },  # Tauromacis Card
   { item = 4034021, min = 1, max = 1, prob = 100000, quest = 59132 },  # Tristan's Second Key
+  { item = 2512058, min = 1, max = 1, prob = 10000 },  # Intelligence Boost Potion Recipe
 ]
 
 [[mob]]
@@ -2629,6 +2632,7 @@ entries = [
   { item = 2870280, min = 1, max = 1, prob = 1000 },  # Taurospear Familiar
   { item = 2384036, min = 1, max = 1, prob = 10000 },  # Taurospear Card
   { item = 4034022, min = 1, max = 1, prob = 100000, quest = 59133 },  # Tristan's Third Key
+  { item = 2512053, min = 1, max = 1, prob = 1000 },  # Health Boost Potion Recipe
 ]
 
 [[mob]]
@@ -2701,6 +2705,7 @@ entries = [
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2870311, min = 1, max = 1, prob = 5000 },  # Jr. Balrog Familiar
   { item = 2388099, min = 1, max = 1, prob = 10000 },  # Jr. Balrog Card
+  { item = 2512054, min = 1, max = 1, prob = 10000 },  # Mana Boost Potion Recipe
 ]
 
 [[mob]]

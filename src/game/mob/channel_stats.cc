@@ -10,6 +10,7 @@
 #include "game/reward/reward.h"
 #include "server/server_settings.h"
 #include "util/find.h"
+#include "util/flat_int_index.h"
 #include "wz/mob_info.h"
 
 namespace lonems::game::mob {
@@ -471,7 +472,9 @@ struct FieldMobStats {
 
 struct MobChannelCache {
   std::vector<NormalMobPoints> normal_mobs;
+  util::FlatIntIndex normal_index;
   std::vector<BuffedMobStats> buffed_mobs;
+  util::FlatIntIndex buffed_index;
   std::vector<FieldMobStats> field_mobs;
 };
 
@@ -594,6 +597,8 @@ MobChannelCache LoadMobChannelStats() {
   std::ranges::sort(cache.normal_mobs, {}, &NormalMobPoints::template_id);
   std::ranges::sort(cache.buffed_mobs, {}, &BuffedMobStats::template_id);
   std::ranges::sort(cache.field_mobs, {}, &FieldMobStats::key);
+  cache.normal_index.Build(cache.normal_mobs, &NormalMobPoints::template_id);
+  cache.buffed_index.Build(cache.buffed_mobs, &BuffedMobStats::template_id);
   return cache;
 }
 
@@ -624,14 +629,14 @@ MobSpawnStats GetMobSpawnStats(const int32_t field_id,
       return {.forced_stat = &field->forced_stat,
               .maple_points = field->maple_points};
     }
-    if (const BuffedMobStats* generic = util::FindSorted(
-            cache.buffed_mobs, mob_template_id, &BuffedMobStats::template_id)) {
+    if (const BuffedMobStats* generic =
+            cache.buffed_index.Lookup(cache.buffed_mobs, mob_template_id)) {
       return {.forced_stat = &generic->forced_stat,
               .maple_points = generic->maple_points};
     }
   }
-  if (const NormalMobPoints* normal = util::FindSorted(
-          cache.normal_mobs, mob_template_id, &NormalMobPoints::template_id)) {
+  if (const NormalMobPoints* normal =
+          cache.normal_index.Lookup(cache.normal_mobs, mob_template_id)) {
     return {.forced_stat = nullptr, .maple_points = normal->maple_points};
   }
   return {};

@@ -34,7 +34,11 @@ declare class Field
     function escortSay(self, mobId: number, text: string, ms: number?): boolean
     function escortState(self, mobId: number): { index: number, count: number, node: number, stopped: boolean, stopLeftMs: number, arrived: boolean, x: number, y: number }?
     function findNpc(self, templateId: number): number
+    function itemDroppers(self, itemId: number): { globals: { { minLevel: number, maxLevel: number, min: number, max: number, chance: number, questId: number } }, mobs: { { id: number, name: string, level: number, min: number, max: number, chance: number, questId: number } }, totalMobs: number }
     function mobCount(self, mobId: number?): number
+    function mobDrops(self, templateId: number): { meso: { min: number, max: number, chance: number, piles: number }?, items: { { id: number, name: string, min: number, max: number, chance: number, questId: number, global: boolean } } }?
+    function mobStats(self, templateId: number): { id: number, name: string, level: number, maxHp: number, maxMp: number, exp: number, baseExp: number, expRate: number, maplePoints: number, pad: number, mad: number, pdd: number, mdd: number, pdr: number, mdr: number, acc: number, eva: number, speed: number, pushed: number, hpRecovery: number, mpRecovery: number, fixedDamage: number, boss: boolean, undead: boolean, firstAttack: boolean, bodyAttack: boolean, invincible: boolean, buffed: boolean, elemAttr: string }?
+    function mobs(self): { { id: number, name: string, level: number, boss: boolean } }
     function multiStageGauge(self): (number, number, number)
     function npcAction(self, objectId: number, action: string, repeatMs: number?): boolean
     function npcEnable(self, templateId: number, enabled: boolean): boolean
@@ -47,6 +51,7 @@ declare class Field
     function reactorByName(self, name: string): Reactor?
     function removeMobs(self, mobId: number): number
     function removeNpc(self, objectId: number): boolean
+    function searchDropItems(self, query: string): ({ { id: number, name: string } }, number)
     function setGun(self, name: string, cameraInfo: string, ammo: number, mobCount: number, delayMs: number, rect: { left: number, top: number, right: number, bottom: number }, goal: number?): number
     function setMobRespawn(self, on: boolean): ()
     function setMultiStage(self, stage: number): boolean

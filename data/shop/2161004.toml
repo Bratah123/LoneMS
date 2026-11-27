@@ -1,0 +1,62 @@
+# Murt, Second Tower. Legacy equipment uses the unified Royal Lion King Medal.
+npc = [2161004]
+
+[[tab]]
+name = "equip"
+items = [
+  { item = 1003154, token_item = 4310010, token_price = 3 },  # Marx Von Leon Helmet
+  { item = 1003155, token_item = 4310010, token_price = 3 },  # Alma Von Leon Helmet
+  { item = 1003156, token_item = 4310010, token_price = 3 },  # Fox Von Leon Helmet
+  { item = 1003157, token_item = 4310010, token_price = 3 },  # Nox Von Leon Helmet
+  { item = 1003158, token_item = 4310010, token_price = 3 },  # Cora Von Leon Helmet
+  { item = 1052299, token_item = 4310010, token_price = 3 },  # Marx Von Leon Battle Suit
+  { item = 1052300, token_item = 4310010, token_price = 3 },  # Alma Von Leon Battle Suit
+  { item = 1052301, token_item = 4310010, token_price = 3 },  # Fox Von Leon Battle Suit
+  { item = 1052302, token_item = 4310010, token_price = 3 },  # Nox Von Leon Battle Suit
+  { item = 1052303, token_item = 4310010, token_price = 3 },  # Cora Von Leon Battle Suit
+  { item = 1072471, token_item = 4310010, token_price = 3 },  # Marx Von Leon War Boots
+  { item = 1072472, token_item = 4310010, token_price = 3 },  # Alma Von Leon War Boots
+  { item = 1072473, token_item = 4310010, token_price = 3 },  # Fox Von Leon War Boots
+  { item = 1072474, token_item = 4310010, token_price = 3 },  # Nox Von Leon War Boots
+  { item = 1072475, token_item = 4310010, token_price = 3 },  # Cora Von Leon War Boots
+  { item = 1082285, token_item = 4310010, token_price = 3 },  # Marx Von Leon Gloves
+  { item = 1082286, token_item = 4310010, token_price = 3 },  # Alma Von Leon Gloves
+  { item = 1082287, token_item = 4310010, token_price = 3 },  # Fox Von Leon Gloves
+  { item = 1082288, token_item = 4310010, token_price = 3 },  # Nox Von Leon Gloves
+  { item = 1082289, token_item = 4310010, token_price = 3 },  # Cora Von Leon Gloves
+  { item = 1102262, token_item = 4310010, token_price = 3 },  # Marx Von Leon Cape
+  { item = 1102263, token_item = 4310010, token_price = 3 },  # Alma Von Leon Cape
+  { item = 1102264, token_item = 4310010, token_price = 3 },  # Fox Von Leon Cape
+  { item = 1102265, token_item = 4310010, token_price = 3 },  # Nox Von Leon Cape
+  { item = 1102266, token_item = 4310010, token_price = 3 },  # Cora Von Leon Cape
+  { item = 1132094, token_item = 4310010, token_price = 3 },  # Marx Von Leon War Belt
+  { item = 1132095, token_item = 4310010, token_price = 3 },  # Alma Von Leon War Belt
+  { item = 1132096, token_item = 4310010, token_price = 3 },  # Fox Von Leon War Belt
+  { item = 1132097, token_item = 4310010, token_price = 3 },  # Nox Von Leon War Belt
+  { item = 1132098, token_item = 4310010, token_price = 3 },  # Cora Von Leon War Belt
+  { item = 1212015, token_item = 4310010, token_price = 5 },  # Alma Von Leon Glorier
+  { item = 1222015, token_item = 4310010, token_price = 5 },  # Cora Von Leon White Worm
+  { item = 1232015, token_item = 4310010, token_price = 5 },  # Marx Von Leon Blood Fury
+  { item = 1242015, token_item = 4310010, token_price = 5 },  # Cora Von Leon Energy Chain
+  { item = 1242047, token_item = 4310010, token_price = 5 },  # Nox Von Leon Energy Chain
+  { item = 1252016, token_item = 4310010, token_price = 5 },  # Alma Von Leon's Scepter
+  { item = 1302149, token_item = 4310010, token_price = 5 },  # Marx Von Leon Sabre
+  { item = 1312095, token_item = 4310010, token_price = 5 },  # Marx Von Leon Axe
+  { item = 1322135, token_item = 4310010, token_price = 5 },  # Marx Von Leon Hammer
+  { item = 1332126, token_item = 4310010, token_price = 5 },  # Nox Von Leon Dagger
+  { item = 1362020, token_item = 4310010, token_price = 5 },  # Nox Von Leon Cane
+  { item = 1372080, token_item = 4310010, token_price = 5 },  # Alma Von Leon Wand
+  { item = 1382102, token_item = 4310010, token_price = 5 },  # Alma Von Leon Staff
+  { item = 1402091, token_item = 4310010, token_price = 5 },  # Marx Von Leon Sword
+  { item = 1432084, token_item = 4310010, token_price = 5 },  # Marx Von Leon Spear
+  { item = 1442113, token_item = 4310010, token_price = 5 },  # Marx Von Leon Halberd
+  { item = 1452107, token_item = 4310010, token_price = 5 },  # Fox Von Leon Bow
+  { item = 1462094, token_item = 4310010, token_price = 5 },  # Fox Von Leon Crossbow
+  { item = 1472118, token_item = 4310010, token_price = 5 },  # Nox Von Leon Guards
+  { item = 1482080, token_item = 4310010, token_price = 5 },  # Cora Von Leon Claw
+  { item = 1492081, token_item = 4310010, token_price = 5 },  # Cora Von Leon Pistol
+  { item = 1522056, token_item = 4310010, token_price = 5 },  # Fox Von Leon Dual Bowguns
+  { item = 1532019, token_item = 4310010, token_price = 5 },  # Cora Von Leon Siege Gun
+  { item = 1542014, token_item = 4310010, token_price = 5 },  # Marx Von Leon's Ethereal Great Sword
+  { item = 1552014, token_item = 4310010, token_price = 5 },  # Alma Von Leon Paranormal Fan
+]

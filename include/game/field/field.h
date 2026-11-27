@@ -95,6 +95,7 @@ namespace lonems::game::reward {
 class RewardInfo;
 struct ExpSharer;
 struct FieldRewardModifiers;
+struct RewardRates;
 }  // namespace lonems::game::reward
 
 namespace lonems::game::stat {
@@ -347,6 +348,13 @@ struct VampDeathBinding {
 
 // is_event_vehicle_skill 0xC77BE0: the Skill.wz 8000 / 8001 vehicleID mounts
 [[nodiscard]] bool IsEventVehicleSkill(int32_t skill_id);
+
+struct FieldMobProfile {
+  const wz::MobTemplate* mob_template = nullptr;
+  int64_t max_hp = 0;
+  int32_t maple_points = 0;
+  bool buffed = false;
+};
 
 enum class ReactorDropKind : uint8_t {
   kPlain,
@@ -871,6 +879,16 @@ class Field {
   void set_reward_modifiers(const reward::FieldRewardModifiers& modifiers) {
     reward_modifiers_ = &modifiers;
   }
+  [[nodiscard]] const reward::RewardInfo* rewards() const {
+    return channel_->rewards.get();
+  }
+  [[nodiscard]] const reward::FieldRewardModifiers* reward_modifiers() const {
+    return reward_modifiers_;
+  }
+  [[nodiscard]] reward::RewardRates UserRewardRates(
+      user::User* user, int32_t mob_drop_r = 0) const;
+  [[nodiscard]] size_t CollectMobTemplates(std::span<int32_t> out) const;
+  [[nodiscard]] FieldMobProfile ResolveMobProfile(int32_t template_id) const;
   [[nodiscard]] const MobPool& mob_pool() const { return *mob_pool_; }
   [[nodiscard]] const ReactorPool& reactor_pool() const;
   [[nodiscard]] ReactorPool& reactor_pool();

@@ -26,6 +26,7 @@ entries = [
   { item = 1462011, min = 1, max = 1, prob = 4000 },  # Fire Raven
   { item = 2870160, min = 1, max = 1, prob = 1000 },  # Chipmunk Familiar
   { item = 2385047, min = 1, max = 1, prob = 10000 },  # Chipmunk Card
+  { item = 2511106, min = 1, max = 1, prob = 10000 },  # Angelic Blessing Recipe
 ]
 
 [[mob]]
@@ -52,6 +53,7 @@ entries = [
   { item = 1452010, min = 1, max = 1, prob = 4000 },  # Blue Hinkel
   { item = 2870161, min = 1, max = 1, prob = 1000 },  # Red Porky Familiar
   { item = 2385052, min = 1, max = 1, prob = 10000 },  # Red Porky Card
+  { item = 2512056, min = 1, max = 1, prob = 10000 },  # Strength Boost Potion Recipe
 ]
 
 [[mob]]
@@ -75,6 +77,7 @@ entries = [
   { item = 1472031, min = 1, max = 1, prob = 4000 },  # Black Mamba
   { item = 2870162, min = 1, max = 1, prob = 1000 },  # Black Porky Familiar
   { item = 2385057, min = 1, max = 1, prob = 10000 },  # Black Porky Card
+  { item = 2512057, min = 1, max = 1, prob = 10000 },  # Dexterity Boost Potion Recipe
 ]
 
 [[mob]]
@@ -100,6 +103,7 @@ entries = [
   { item = 1472033, min = 1, max = 1, prob = 4000 },  # Casters
   { item = 2870163, min = 1, max = 1, prob = 1000 },  # Blue Flower Serpent Familiar
   { item = 2385062, min = 1, max = 1, prob = 10000 },  # Blue Flower Serpent Card
+  { item = 2511106, min = 1, max = 1, prob = 10000 },  # Angelic Blessing Recipe
 ]
 
 [[mob]]
@@ -123,6 +127,7 @@ entries = [
   { item = 2070004, min = 1, max = 1, prob = 10000 },  # Tobi Throwing-Stars
   { item = 2870164, min = 1, max = 1, prob = 1000 },  # Red Flower Serpent Familiar
   { item = 2385063, min = 1, max = 1, prob = 10000 },  # Red Flower Serpent Card
+  { item = 2512067, min = 1, max = 1, prob = 10000 },  # Basic Hero Potion Recipe
 ]
 
 [[mob]]
@@ -148,6 +153,8 @@ entries = [
   { item = 2070003, min = 1, max = 1, prob = 10000 },  # Kumbi Throwing-Stars
   { item = 2870165, min = 1, max = 1, prob = 1000 },  # Jar Familiar
   { item = 2386035, min = 1, max = 1, prob = 10000 },  # Jar Card
+  { item = 2512273, min = 1, max = 1, prob = 10000 },  # Superior Concentration Potion Recipe
+  { item = 2512287, min = 1, max = 1, prob = 10000 },  # Superior Luck Boost Potion Recipe
 ]
 
 [[mob]]
@@ -172,6 +179,9 @@ entries = [
   { item = 2070009, min = 1, max = 1, prob = 10000 },  # Wooden Top
   { item = 2870166, min = 1, max = 1, prob = 1000 },  # Ginseng Jar Familiar
   { item = 2386040, min = 1, max = 1, prob = 10000 },  # Ginseng Jar Card
+  { item = 2512269, min = 1, max = 1, prob = 1000 },  # Superior Blessing Potion Recipe
+  { item = 2512273, min = 1, max = 1, prob = 1000 },  # Superior Concentration Potion Recipe
+  { item = 2512281, min = 1, max = 1, prob = 1000 },  # Superior Strength Boost Potion Recipe
 ]
 
 [[mob]]
@@ -190,6 +200,7 @@ entries = [
   { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
+  { item = 2512055, min = 1, max = 1, prob = 10000 },  # Blessing Potion Recipe
 ]
 
 [[mob]]
@@ -216,6 +227,7 @@ entries = [
   { item = 1442019, min = 1, max = 1, prob = 4000 },  # Eclipse
   { item = 2870196, min = 1, max = 1, prob = 1000 },  # Grizzly Familiar
   { item = 2385075, min = 1, max = 1, prob = 10000 },  # Grizzly  Card
+  { item = 2512058, min = 1, max = 1, prob = 10000 },  # Intelligence Boost Potion Recipe
 ]
 
 [[mob]]
@@ -241,6 +253,10 @@ entries = [
   { item = 1382008, min = 1, max = 1, prob = 4000 },  # Kage
   { item = 2870197, min = 1, max = 1, prob = 1000 },  # Bellflower Root Familiar
   { item = 2386042, min = 1, max = 1, prob = 10000 },  # Bellflower Root Card
+  { item = 2511019, min = 1, max = 1, prob = 1000 },  # Shiny Red Pirate Symbol Recipe
+  { item = 2512273, min = 1, max = 1, prob = 1000 },  # Superior Concentration Potion Recipe
+  { item = 2512275, min = 1, max = 1, prob = 1000 },  # Superior Fortitude Potion Recipe
+  { item = 2512281, min = 1, max = 1, prob = 1000 },  # Superior Strength Boost Potion Recipe
 ]
 
 [[mob]]
@@ -265,6 +281,8 @@ entries = [
   { item = 1442020, min = 1, max = 1, prob = 4000 },  # Hellslayer
   { item = 2870198, min = 1, max = 1, prob = 1000 },  # Sr. Bellflower Root Familiar
   { item = 2386046, min = 1, max = 1, prob = 10000 },  # Sr. Bellflower Root Card
+  { item = 2512124, min = 1, max = 1, prob = 10000 },  # Advanced Luck Potion VI Recipe
+  { item = 2512281, min = 1, max = 1, prob = 10000 },  # Superior Strength Boost Potion Recipe
 ]
 
 [[mob]]
@@ -312,6 +330,7 @@ entries = [
   { item = 1452014, min = 1, max = 1, prob = 4000 },  # Golden Arund
   { item = 2870200, min = 1, max = 1, prob = 1000 },  # Wooden Target Dummy Familiar
   { item = 2385069, min = 1, max = 1, prob = 10000 },  # Wooden Target Dummy Card
+  { item = 2512059, min = 1, max = 1, prob = 1000 },  # Luck Boost Potion Recipe
 ]
 
 [[mob]]
@@ -358,6 +377,7 @@ entries = [
   { item = 2070003, min = 1, max = 1, prob = 10000 },  # Kumbi Throwing-Stars, dump
   { item = 2870202, min = 1, max = 1, prob = 1000 },  # The Book Ghost Familiar
   { item = 2385073, min = 1, max = 1, prob = 10000 },  # The Book Ghost Card
+  { item = 2512055, min = 1, max = 1, prob = 10000 },  # Blessing Potion Recipe
 ]
 
 [[mob]]
@@ -384,6 +404,7 @@ entries = [
   { item = 2070005, min = 1, max = 1, prob = 10000 },  # Steely Throwing-Knives
   { item = 2870241, min = 1, max = 1, prob = 1000 },  # Panda Familiar
   { item = 2385083, min = 1, max = 1, prob = 10000 },  # Panda Card
+  { item = 2512057, min = 1, max = 1, prob = 1000 },  # Dexterity Boost Potion Recipe
 ]
 
 [[mob]]
@@ -410,6 +431,9 @@ entries = [
   { item = 2070005, min = 1, max = 1, prob = 10000 },  # Steely Throwing-Knives
   { item = 2870242, min = 1, max = 1, prob = 1000 },  # Mr. Alli Familiar
   { item = 2386053, min = 1, max = 1, prob = 10000 },  # Mr. Alli Card
+  { item = 2512127, min = 1, max = 1, prob = 1000 },  # Advanced Luck Potion IX Recipe
+  { item = 2512272, min = 1, max = 1, prob = 1000 },  # Intermediate Concentration Potion Recipe
+  { item = 2512278, min = 1, max = 1, prob = 1000 },  # Superior Insight Potion Recipe
 ]
 
 [[mob]]
@@ -438,6 +462,8 @@ entries = [
   { item = 2386038, min = 1, max = 1, prob = 10000 },  # Peach Monkey Card
   { item = 4033275, min = 1, max = 1, prob = 400000, quest = 57442 },  # Oda Clan Seal
   { item = 4033309, min = 1, max = 1, prob = 400000, quest = 57146 },  # Oda Clan Seal
+  { item = 2512272, min = 1, max = 1, prob = 1000 },  # Intermediate Concentration Potion Recipe
+  { item = 2512281, min = 1, max = 1, prob = 1000 },  # Superior Strength Boost Potion Recipe
 ]
 
 [[mob]]
@@ -463,6 +489,9 @@ entries = [
   { item = 1402016, min = 1, max = 1, prob = 4000 },  # Devil's Sunrise
   { item = 2870244, min = 1, max = 1, prob = 1000 },  # Kru Familiar
   { item = 2386059, min = 1, max = 1, prob = 10000 },  # Kru Card
+  { item = 2512093, min = 1, max = 1, prob = 1000 },  # Advanced Strength Potion V Recipe
+  { item = 2512110, min = 1, max = 1, prob = 1000 },  # Advanced Intelligence Potion II Recipe
+  { item = 2512213, min = 1, max = 1, prob = 1000 },  # Advanced Luck Pill V Recipe
 ]
 
 [[mob]]
@@ -492,6 +521,9 @@ entries = [
   { item = 2386045, min = 1, max = 1, prob = 10000 },  # Sage Cat Card
   { item = 4033276, min = 1, max = 1, prob = 400000, quest = 57444 },  # Volatile Oda Clan Seal
   { item = 4033310, min = 1, max = 1, prob = 400000, quest = 57148 },  # Volatile Oda Clan Seal
+  { item = 2512269, min = 1, max = 1, prob = 1000 },  # Superior Blessing Potion Recipe
+  { item = 2512272, min = 1, max = 1, prob = 1000 },  # Intermediate Concentration Potion Recipe
+  { item = 2512287, min = 1, max = 1, prob = 1000 },  # Superior Luck Boost Potion Recipe
 ]
 
 [[mob]]
@@ -519,6 +551,10 @@ entries = [
   { item = 2070009, min = 1, max = 1, prob = 10000 },  # Wooden Top
   { item = 2870283, min = 1, max = 1, prob = 1000 },  # Captain Familiar
   { item = 2386062, min = 1, max = 1, prob = 10000 },  # Captain Card
+  { item = 2512116, min = 1, max = 1, prob = 1000 },  # Advanced Intelligence Potion VIII Recipe
+  { item = 2512229, min = 1, max = 1, prob = 1000 },  # Advanced Defense Pill I Recipe
+  { item = 2512233, min = 1, max = 1, prob = 1000 },  # Advanced Defense Pill V Recipe
+  { item = 2512269, min = 1, max = 1, prob = 1000 },  # Superior Blessing Potion Recipe
 ]
 
 [[mob]]
@@ -592,6 +628,10 @@ entries = [
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
   { item = 2510260, min = 1, max = 1, prob = 10000 },  # Infinite Throwing-Knives Recipe
+  { item = 2510172, min = 1, max = 1, prob = 10000 },  # Android (F) Recipe
+  { item = 2512053, min = 1, max = 1, prob = 10000 },  # Health Boost Potion Recipe
+  { item = 2512056, min = 1, max = 1, prob = 10000 },  # Strength Boost Potion Recipe
+  { item = 2512058, min = 1, max = 1, prob = 10000 },  # Intelligence Boost Potion Recipe
 ]
 
 [[mob]]
@@ -658,6 +698,10 @@ entries = [
   { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
+  { item = 2512028, min = 1, max = 1, prob = 10000 },  # Luck Potion VII Recipe
+  { item = 2512115, min = 1, max = 1, prob = 10000 },  # Advanced Intelligence Potion VII Recipe
+  { item = 2512153, min = 1, max = 1, prob = 10000 },  # Advanced Strength Pill V Recipe
+  { item = 2512236, min = 1, max = 1, prob = 10000 },  # Advanced Defense Pill VIII Recipe
 ]
 
 [[mob]]
@@ -750,4 +794,10 @@ entries = [
 id = 9300885  # Ginseng Jar, level 83 (Back Yard Jars 925110010, Making the Unbreakable Porcelain 22409)
 entries = [
   { item = 4000292, min = 1, max = 1, prob = 400000, quest = 22409 },  # Ginseng-Boiled Water
+]
+
+[[mob]]
+id = 9305100  # Mano
+entries = [
+  { item = 2210006, min = 1, max = 1, prob = 400000 },  # Rainbow-colored Snail Shell
 ]

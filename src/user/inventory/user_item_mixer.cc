@@ -14,6 +14,7 @@
 #include "game/item/item.h"
 #include "game/item/item_mixer.h"
 #include "game/item/item_use.h"
+#include "game/item/lottery_item.h"
 #include "game/shop/shop.h"
 #include "net/packets/user/item_upgrade_packet.h"
 #include "net/packets/user/user_packet.h"
@@ -145,8 +146,9 @@ int32_t PickMixerPrize(const std::span<const int32_t> prizes, util::Rng& rng) {
       rng.NextInt(0, static_cast<int32_t>(prizes.size()) - 1))];
 }
 
-int32_t RollMixerBook(const int32_t item_id, util::Rng& rng) {
+int32_t RollLotteryBook(const int32_t item_id, util::Rng& rng) {
   switch (item_id) {
+    case game::item::kMysteryRecipe:
     case game::item::kMysteryMasteryBook: {
       const auto* reward = game::item::RollItemReward(
           wz::ItemInfo::Get().GetItemRewards(item_id), rng);
@@ -249,7 +251,8 @@ void UserItemUse::OnMixerRequest(const game::item::MixerRequest& request,
       user_.character_id(), MixerResult::kComplete, prize));
 }
 
-void UserItemUse::OpenMixerBook(const int16_t position, const int32_t item_id) {
+void UserItemUse::OpenLotteryBook(const int16_t position,
+                                  const int32_t item_id) {
   const auto refuse = [&](const std::string_view text) {
     user_.inventory().ApplyInventoryChange({}, true);
     user_.socket().SendPacket(net::packets::user::UserChatMsg(
@@ -271,7 +274,7 @@ void UserItemUse::OpenMixerBook(const int16_t position, const int32_t item_id) {
     refuse("Please make room in your Use inventory first.");
     return;
   }
-  const int32_t prize = RollMixerBook(item_id, *user_.field()->rng());
+  const int32_t prize = RollLotteryBook(item_id, *user_.field()->rng());
   game::inventory::PlanBuilder builder(data);
   builder.RemoveAt(InventoryType::kConsume, position, item_id, 1);
   builder.Add(prize, 1, 0);

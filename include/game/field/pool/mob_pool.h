@@ -121,7 +121,8 @@ struct SpawnRect {
 class MobPool {
  public:
   void BuildGens(const wz::FieldTemplate& field_template,
-                 uint8_t channel_id = 0);
+                 uint8_t channel_id = 0,
+                 std::span<const wz::FieldLife> extra_mobs = {});
 
   [[nodiscard]] mob::Mob* Find(ObjectId object_id) {
     return mobs_.Find(object_id);
@@ -149,6 +150,7 @@ class MobPool {
     return active_zone_mob_count_;
   }
   [[nodiscard]] std::span<const MobGen> gens() const { return gens_; }
+  [[nodiscard]] bool buffed() const { return buffed_; }
   [[nodiscard]] const MobCapacity& capacity() const { return capacity_; }
   void IncreasePopulation(int32_t percent);
   // Only before the first spawn, like IncreasePopulation
@@ -275,6 +277,7 @@ class MobPool {
   int32_t field_id_ = 0;
   bool buffed_ = false;
   std::vector<MobGen> gens_;
+  std::vector<wz::FieldLife> extra_mobs_;
   std::vector<uint32_t> timed_gens_;
   FieldClock::time_point next_due_regen_ = FieldClock::time_point::max();
   std::vector<uint32_t> refill_candidates_;

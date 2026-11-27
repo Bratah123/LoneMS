@@ -12,8 +12,13 @@
 #include <vector>
 
 #include "game/constants/item/reward_constants.h"
+#include "util/flat_int_index.h"
 #include "util/rng.h"
 #include "wz/mob_info.h"
+
+namespace lonems::wz {
+class StringInfo;
+}  // namespace lonems::wz
 
 namespace lonems::game::stat {
 class TemporaryStats;
@@ -64,20 +69,30 @@ struct GlobalReward {
   int32_t max_level = 0;
 };
 
-// A mob table entry for an item, the world map's quest item search
+// A mob table entry for an item, for quest item search and drop lookup
 struct ItemDropper {
   int32_t item_id = 0;
   int32_t mob_id = 0;
+  int32_t min = 1;
+  int32_t max = 1;
+  int32_t prob = 0;
   uint16_t quest_id = 0;
+  uint8_t group_size = 1;
 };
 
-// Every reward table, sorted by mob id. Immutable once built
+struct DroppableItemSearchResult {
+  size_t count = 0;
+  size_t total_matches = 0;
+};
+
+// Every reward table, indexed for O(1) lookup. Immutable once built
 class RewardInfo {
  public:
   RewardInfo() = default;
   RewardInfo(std::vector<MobReward> mobs, std::vector<RewardEntry> entries,
              std::vector<GlobalReward> globals,
-             std::vector<ReactorReward> reactors = {});
+             std::vector<ReactorReward> reactors = {},
+             const wz::StringInfo* strings = nullptr);
 
   [[nodiscard]] const MobReward* GetMob(int32_t mob_id) const;
   [[nodiscard]] std::span<const RewardEntry> entries(
@@ -100,13 +115,60 @@ class RewardInfo {
   [[nodiscard]] size_t entry_count() const { return entries_.size(); }
   // The mob table entries that may drop the item, by mob id. No globals
   [[nodiscard]] std::span<const ItemDropper> GetDroppers(int32_t item_id) const;
+  [[nodiscard]] std::span<const GlobalReward> GetGlobalRewards(
+      int32_t item_id) const;
+  [[nodiscard]] bool HasDroppers(int32_t item_id) const;
+  [[nodiscard]] std::span<const int32_t> FindExactDroppableItems(
+      std::string_view name) const;
+  [[nodiscard]] DroppableItemSearchResult SearchDroppableItems(
+      std::string_view query, std::span<int32_t> out) const;
 
  private:
+  struct ItemRange {
+    int32_t key = 0;
+    uint32_t first = 0;
+    uint32_t count = 0;
+  };
+
+  struct DroppableItem {
+    int32_t item_id = 0;
+    uint32_t name_offset = 0;
+    uint16_t name_length = 0;
+  };
+
+  struct ExactNameSlot {
+    uint64_t hash = 0;
+    uint32_t sample_index = 0;
+    uint32_t first = 0;
+    uint32_t count = 0;
+  };
+
+  void BuildNameIndex(const wz::StringInfo& strings);
+  [[nodiscard]] std::string_view DroppableLowerName(size_t index) const;
+
   std::vector<MobReward> mobs_;
+  util::FlatIntIndex mob_index_;
   std::vector<ReactorReward> reactors_;
+  util::FlatIntIndex reactor_index_;
   std::vector<RewardEntry> entries_;
   std::vector<GlobalReward> globals_;
+  std::vector<GlobalReward> globals_by_item_;
+  std::vector<ItemRange> global_ranges_;
+  util::FlatIntIndex global_index_;
   std::vector<ItemDropper> droppers_;
+  std::vector<ItemRange> dropper_ranges_;
+  util::FlatIntIndex dropper_index_;
+  std::vector<DroppableItem> droppable_items_;
+  std::string droppable_lower_names_;
+  std::vector<ExactNameSlot> exact_name_slots_;
+  uint32_t exact_name_mask_ = 0;
+  std::vector<int32_t> exact_name_items_;
+  std::vector<ItemRange> bigram_ranges_;
+  util::FlatIntIndex bigram_index_;
+  std::vector<uint32_t> bigram_postings_;
+  std::vector<ItemRange> trigram_ranges_;
+  util::FlatIntIndex trigram_index_;
+  std::vector<uint32_t> trigram_postings_;
 };
 
 // Item.wz spec/itemupbyitem: which drops an ItemUpByItem buff raises
@@ -279,6 +341,14 @@ struct RewardRollList {
 
 // The server meso rule for a mob without a meso entry
 [[nodiscard]] std::optional<MesoReward> GetMesoRule(const wz::MobTemplate& mob);
+[[nodiscard]] int32_t EffectiveEntryProb(const RewardEntry& entry,
+                                         const RewardRates& rates,
+                                         const wz::MobTemplate& mob);
+[[nodiscard]] double EffectiveDropChancePercent(const RewardEntry& entry,
+                                                const RewardRates& rates,
+                                                const wz::MobTemplate& mob);
+[[nodiscard]] int32_t EffectiveMesoAmount(int32_t base,
+                                          const RewardRates& rates);
 
 // Steal's item: one of the mob's item entries by prob, no quest or card
 [[nodiscard]] std::optional<RewardRoll> RollStealItem(const RewardInfo& info,

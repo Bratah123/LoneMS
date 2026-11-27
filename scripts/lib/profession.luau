@@ -867,9 +867,9 @@ type Destination = { label: string, go: () -> () }
 function profession.gatherMapTalk(npc: Npc, user: User)
 	local grant = npc:speaker(npcs.grant)
 	local destinations: { Destination } = {}
-	local herbLecture = user:questState(3195) == kStarted or user:questState(3196) == kStarted
-	local mineLecture = user:questState(3197) == kStarted or user:questState(3198) == kStarted
-	if herbLecture then
+	local canEnterHerbField = user:questState(3195) == kStarted or user:questState(3196) >= kStarted
+	local canEnterMine = user:questState(3197) == kStarted or user:questState(3198) >= kStarted
+	if canEnterHerbField then
 		table.insert(destinations, {
 			label = `#m{profession.field.herbField}#`,
 			go = function()
@@ -877,7 +877,7 @@ function profession.gatherMapTalk(npc: Npc, user: User)
 			end,
 		})
 	end
-	if mineLecture then
+	if canEnterMine then
 		table.insert(destinations, {
 			label = `#m{profession.field.mine}#`,
 			go = function()

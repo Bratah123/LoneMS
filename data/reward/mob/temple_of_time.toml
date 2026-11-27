@@ -32,6 +32,20 @@ entries = [
   { item = 1462018, min = 1, max = 1, prob = 4000 },  # Casa Crow
   { item = 2870350, min = 1, max = 1, prob = 1000 },  # Eye of Time Familiar
   { item = 2387073, min = 1, max = 1, prob = 10000 },  # Eye of Time Card
+  { item = 2510246, min = 1, max = 1, prob = 1000 },  # Pure Gold Body Frame Recipe
+  { item = 2512015, min = 1, max = 1, prob = 1000 },  # Dexterity Potion X Recipe
+  { item = 2512112, min = 1, max = 1, prob = 1000 },  # Advanced Intelligence Potion IV Recipe
+  { item = 2512134, min = 1, max = 1, prob = 1000 },  # Advanced Magic Attack Potion I Recipe
+  { item = 2512194, min = 1, max = 1, prob = 1000 },  # Advanced Intelligence Pill VI Recipe
+  { item = 2512213, min = 1, max = 1, prob = 1000 },  # Advanced Luck Pill V Recipe
+  { item = 2512232, min = 1, max = 1, prob = 1000 },  # Advanced Defense Pill IV Recipe
+  { item = 2512254, min = 1, max = 1, prob = 1000 },  # Advanced Magic Attack Pill I Recipe
+  { item = 2512266, min = 1, max = 1, prob = 1000 },  # Superior Hero Potion Recipe
+  { item = 2512267, min = 1, max = 1, prob = 1000 },  # Exceptional Hero Potion Recipe
+  { item = 2512273, min = 1, max = 1, prob = 1000 },  # Superior Concentration Potion Recipe
+  { item = 2512275, min = 1, max = 1, prob = 1000 },  # Superior Fortitude Potion Recipe
+  { item = 2512284, min = 1, max = 1, prob = 1000 },  # Exceptional Intelligence Boost Potion Recipe
+  { item = 2512286, min = 1, max = 1, prob = 1000 },  # Exceptional Dexterity Boost Potion Recipe
 ]
 
 [[mob]]
@@ -63,6 +77,19 @@ entries = [
   { item = 1322029, min = 1, max = 1, prob = 4000 },  # Ruin Hammer
   { item = 2870351, min = 1, max = 1, prob = 1000 },  # Memory Monk Familiar
   { item = 2387077, min = 1, max = 1, prob = 10000 },  # Memory Monk Card
+  { item = 2510235, min = 1, max = 1, prob = 1000 },  # Reverse Mask Recipe
+  { item = 2510238, min = 1, max = 1, prob = 1000 },  # Reverse Tail Recipe
+  { item = 2510284, min = 1, max = 1, prob = 1000 },  # Abyss Presto Recipe
+  { item = 2510307, min = 1, max = 1, prob = 1000 },  # Abyss Mask Recipe
+  { item = 2510310, min = 1, max = 1, prob = 1000 },  # Abyss Tail Recipe
+  { item = 2511031, min = 1, max = 1, prob = 1000 },  # Wise Exquisite Belt Recipe
+  { item = 2512092, min = 1, max = 1, prob = 1000 },  # Advanced Strength Potion IV Recipe
+  { item = 2512095, min = 1, max = 1, prob = 1000 },  # Advanced Strength Potion VII Recipe
+  { item = 2512266, min = 1, max = 1, prob = 1000 },  # Superior Hero Potion Recipe
+  { item = 2512271, min = 1, max = 1, prob = 1000 },  # Legendary Blessing Potion Recipe
+  { item = 2512273, min = 1, max = 1, prob = 1000 },  # Superior Concentration Potion Recipe
+  { item = 2512274, min = 1, max = 1, prob = 1000 },  # Exceptional Concentration Potion Recipe
+  { item = 2512286, min = 1, max = 1, prob = 1000 },  # Exceptional Dexterity Boost Potion Recipe
 ]
 
 [[mob]]
@@ -94,6 +121,14 @@ entries = [
   { item = 1422013, min = 1, max = 1, prob = 4000 },  # Leomite
   { item = 2870352, min = 1, max = 1, prob = 1000 },  # Memory Monk Trainee Familiar
   { item = 2387078, min = 1, max = 1, prob = 10000 },  # Memory Monk Trainee Card
+  { item = 2510170, min = 1, max = 1, prob = 1000 },  # Giant Bullet Recipe
+  { item = 2510236, min = 1, max = 1, prob = 1000 },  # Reverse Pendant Recipe
+  { item = 2510244, min = 1, max = 1, prob = 1000 },  # Pure Gold Engine Arm Recipe
+  { item = 2512114, min = 1, max = 1, prob = 1000 },  # Advanced Intelligence Potion VI Recipe
+  { item = 2512268, min = 1, max = 1, prob = 1000 },  # Legendary Hero Potion Recipe
+  { item = 2512274, min = 1, max = 1, prob = 1000 },  # Exceptional Concentration Potion Recipe
+  { item = 2512276, min = 1, max = 1, prob = 1000 },  # Exceptional Fortitude Potion Recipe
+  { item = 2512284, min = 1, max = 1, prob = 1000 },  # Exceptional Intelligence Boost Potion Recipe
 ]
 
 [[mob]]
@@ -125,6 +160,15 @@ entries = [
   { item = 2070009, min = 1, max = 1, prob = 10000 },  # Wooden Top
   { item = 2870353, min = 1, max = 1, prob = 1000 },  # Memory Guardian Familiar
   { item = 2387080, min = 1, max = 1, prob = 10000 },  # Memory Guardian Card
+  { item = 2511035, min = 1, max = 1, prob = 1000 },  # Sharp Exquisite Belt Recipe
+  { item = 2511057, min = 1, max = 1, prob = 1000 },  # Purple Peacock Pendant Recipe
+  { item = 2512036, min = 1, max = 1, prob = 1000 },  # Attack Potion V Recipe
+  { item = 2512123, min = 1, max = 1, prob = 1000 },  # Advanced Luck Potion V Recipe
+  { item = 2512152, min = 1, max = 1, prob = 1000 },  # Advanced Strength Pill IV Recipe
+  { item = 2512155, min = 1, max = 1, prob = 1000 },  # Advanced Strength Pill VII Recipe
+  { item = 2512215, min = 1, max = 1, prob = 1000 },  # Advanced Luck Pill VII Recipe
+  { item = 2512278, min = 1, max = 1, prob = 1000 },  # Superior Insight Potion Recipe
+  { item = 2512283, min = 1, max = 1, prob = 1000 },  # Superior Intelligence Boost Potion Recipe
 ]
 
 [[mob]]
@@ -157,6 +201,16 @@ entries = [
   { item = 2330002, min = 1, max = 1, prob = 10000 },  # Mighty Bullet
   { item = 2870354, min = 1, max = 1, prob = 1000 },  # Chief Memory Guardian Familiar
   { item = 2387081, min = 1, max = 1, prob = 10000 },  # Chief Memory Guardian Card
+  { item = 2510289, min = 1, max = 1, prob = 1000 },  # Abyss Allargando Recipe
+  { item = 2511045, min = 1, max = 1, prob = 1000 },  # Purple Bear Pendant Recipe
+  { item = 2511077, min = 1, max = 1, prob = 1000 },  # Dexterity Ring VII Recipe
+  { item = 2511099, min = 1, max = 1, prob = 1000 },  # MP Hound Earrings Recipe
+  { item = 2512097, min = 1, max = 1, prob = 1000 },  # Advanced Strength Potion IX Recipe
+  { item = 2512177, min = 1, max = 1, prob = 1000 },  # Advanced Dexterity Pill IX Recipe
+  { item = 2512178, min = 1, max = 1, prob = 1000 },  # Advanced Dexterity Pill X Recipe
+  { item = 2512189, min = 1, max = 1, prob = 1000 },  # Advanced Intelligence Pill I Recipe
+  { item = 2512279, min = 1, max = 1, prob = 1000 },  # Exceptional Insight Potion Recipe
+  { item = 2512286, min = 1, max = 1, prob = 1000 },  # Exceptional Dexterity Boost Potion Recipe
 ]
 
 [[mob]]
@@ -186,6 +240,18 @@ entries = [
   { item = 1452020, min = 1, max = 1, prob = 4000 },  # Golden Nisrock
   { item = 2870355, min = 1, max = 1, prob = 1000 },  # Qualm Monk Familiar
   { item = 2387006, min = 1, max = 1, prob = 10000 },  # Qualm Monk Card
+  { item = 2510282, min = 1, max = 1, prob = 1000 },  # Abyss Bergamot Recipe
+  { item = 2511015, min = 1, max = 1, prob = 1000 },  # Shiny Red Thief Symbol Recipe
+  { item = 2511101, min = 1, max = 1, prob = 1000 },  # Nimble Hound Earrings Recipe
+  { item = 2512006, min = 1, max = 1, prob = 1000 },  # Strength Potion IX Recipe
+  { item = 2512119, min = 1, max = 1, prob = 1000 },  # Advanced Luck Potion I Recipe
+  { item = 2512130, min = 1, max = 1, prob = 1000 },  # Advanced Attack Potion II Recipe
+  { item = 2512246, min = 1, max = 1, prob = 1000 },  # Advanced Attack Pill III Recipe
+  { item = 2512268, min = 1, max = 1, prob = 1000 },  # Legendary Hero Potion Recipe
+  { item = 2512269, min = 1, max = 1, prob = 1000 },  # Superior Blessing Potion Recipe
+  { item = 2512274, min = 1, max = 1, prob = 1000 },  # Exceptional Concentration Potion Recipe
+  { item = 2512277, min = 1, max = 1, prob = 1000 },  # Legendary Fortitude Potion Recipe
+  { item = 2512280, min = 1, max = 1, prob = 1000 },  # Legendary Insight Potion Recipe
 ]
 
 [[mob]]
@@ -217,6 +283,19 @@ entries = [
   { item = 1492011, min = 1, max = 1, prob = 4000 },  # The Peacemaker
   { item = 2870356, min = 1, max = 1, prob = 1000 },  # Qualm Monk Trainee Familiar
   { item = 2387007, min = 1, max = 1, prob = 10000 },  # Qualm Monk Trainee Card
+  { item = 2510277, min = 1, max = 1, prob = 1000 },  # Abyss Grabbe Recipe
+  { item = 2510295, min = 1, max = 1, prob = 1000 },  # Abyss Nibleheim Recipe
+  { item = 2510301, min = 1, max = 1, prob = 1000 },  # Abyss Black Beauty Recipe
+  { item = 2511078, min = 1, max = 1, prob = 1000 },  # Luck Ring VII Recipe
+  { item = 2512117, min = 1, max = 1, prob = 1000 },  # Advanced Intelligence Potion IX Recipe
+  { item = 2512133, min = 1, max = 1, prob = 1000 },  # Advanced Attack Potion V Recipe
+  { item = 2512176, min = 1, max = 1, prob = 1000 },  # Advanced Dexterity Pill VIII Recipe
+  { item = 2512217, min = 1, max = 1, prob = 1000 },  # Advanced Luck Pill IX Recipe
+  { item = 2512273, min = 1, max = 1, prob = 1000 },  # Superior Concentration Potion Recipe
+  { item = 2512274, min = 1, max = 1, prob = 1000 },  # Exceptional Concentration Potion Recipe
+  { item = 2512279, min = 1, max = 1, prob = 1000 },  # Exceptional Insight Potion Recipe
+  { item = 2512280, min = 1, max = 1, prob = 1000 },  # Legendary Insight Potion Recipe
+  { item = 2512287, min = 1, max = 1, prob = 1000 },  # Superior Luck Boost Potion Recipe
 ]
 
 [[mob]]
@@ -246,6 +325,19 @@ entries = [
   { item = 1332026, min = 1, max = 1, prob = 4000 },  # Cursayer
   { item = 2870357, min = 1, max = 1, prob = 1000 },  # Qualm Guardian Familiar
   { item = 2387008, min = 1, max = 1, prob = 10000 },  # Qualm Guardian Card
+  { item = 2510240, min = 1, max = 1, prob = 1000 },  # Gold Heart Recipe
+  { item = 2510275, min = 1, max = 1, prob = 1000 },  # Abyss Prinsid Recipe
+  { item = 2510278, min = 1, max = 1, prob = 1000 },  # Abyss Cabatina Recipe
+  { item = 2512090, min = 1, max = 1, prob = 1000 },  # Advanced Strength Potion II Recipe
+  { item = 2512100, min = 1, max = 1, prob = 1000 },  # Advanced Dexterity Potion II Recipe
+  { item = 2512124, min = 1, max = 1, prob = 1000 },  # Advanced Luck Potion VI Recipe
+  { item = 2512174, min = 1, max = 1, prob = 1000 },  # Advanced Dexterity Pill VI Recipe
+  { item = 2512244, min = 1, max = 1, prob = 1000 },  # Advanced Attack Pill I Recipe
+  { item = 2512270, min = 1, max = 1, prob = 1000 },  # Exceptional Blessing Potion Recipe
+  { item = 2512273, min = 1, max = 1, prob = 1000 },  # Superior Concentration Potion Recipe
+  { item = 2512274, min = 1, max = 1, prob = 1000 },  # Exceptional Concentration Potion Recipe
+  { item = 2512280, min = 1, max = 1, prob = 1000 },  # Legendary Insight Potion Recipe
+  { item = 2512287, min = 1, max = 1, prob = 1000 },  # Superior Luck Boost Potion Recipe
 ]
 
 [[mob]]
@@ -278,6 +370,15 @@ entries = [
   { item = 2330003, min = 1, max = 1, prob = 10000 },  # Vital Bullet
   { item = 2870358, min = 1, max = 1, prob = 1000 },  # Chief Qualm Guardian Familiar
   { item = 2387009, min = 1, max = 1, prob = 10000 },  # Chief Qualm Guardian Card
+  { item = 2511053, min = 1, max = 1, prob = 1000 },  # Purple Wolf Pendant Recipe
+  { item = 2512028, min = 1, max = 1, prob = 1000 },  # Luck Potion VII Recipe
+  { item = 2512152, min = 1, max = 1, prob = 1000 },  # Advanced Strength Pill IV Recipe
+  { item = 2512197, min = 1, max = 1, prob = 1000 },  # Advanced Intelligence Pill IX Recipe
+  { item = 2512236, min = 1, max = 1, prob = 1000 },  # Advanced Defense Pill VIII Recipe
+  { item = 2512271, min = 1, max = 1, prob = 1000 },  # Legendary Blessing Potion Recipe
+  { item = 2512272, min = 1, max = 1, prob = 1000 },  # Intermediate Concentration Potion Recipe
+  { item = 2512278, min = 1, max = 1, prob = 1000 },  # Superior Insight Potion Recipe
+  { item = 2512286, min = 1, max = 1, prob = 1000 },  # Exceptional Dexterity Boost Potion Recipe
 ]
 
 [[mob]]
@@ -309,6 +410,15 @@ entries = [
   { item = 2070003, min = 1, max = 1, prob = 10000 },  # Kumbi Throwing-Stars
   { item = 2870359, min = 1, max = 1, prob = 1000 },  # Oblivion Monk Familiar
   { item = 2387010, min = 1, max = 1, prob = 10000 },  # Oblivion Monk Card
+  { item = 2510244, min = 1, max = 1, prob = 1000 },  # Pure Gold Engine Arm Recipe
+  { item = 2510293, min = 1, max = 1, prob = 1000 },  # Abyss Enlil Tear Recipe
+  { item = 2512151, min = 1, max = 1, prob = 1000 },  # Advanced Strength Pill III Recipe
+  { item = 2512233, min = 1, max = 1, prob = 1000 },  # Advanced Defense Pill V Recipe
+  { item = 2512237, min = 1, max = 1, prob = 1000 },  # Advanced Defense Pill IX Recipe
+  { item = 2512245, min = 1, max = 1, prob = 1000 },  # Advanced Attack Pill II Recipe
+  { item = 2512257, min = 1, max = 1, prob = 1000 },  # Advanced Magic Attack Pill IV Recipe
+  { item = 2512279, min = 1, max = 1, prob = 1000 },  # Exceptional Insight Potion Recipe
+  { item = 2512288, min = 1, max = 1, prob = 1000 },  # Exceptional Luck Boost Potion Recipe
 ]
 
 [[mob]]
@@ -338,6 +448,20 @@ entries = [
   { item = 1312015, min = 1, max = 1, prob = 4000 },  # Vifennis
   { item = 2870360, min = 1, max = 1, prob = 1000 },  # Oblivion Monk Trainee Familiar
   { item = 2387011, min = 1, max = 1, prob = 10000 },  # Oblivion Monk Trainee Card
+  { item = 2510168, min = 1, max = 1, prob = 1000 },  # Titanium Arrow for Crossbow Recipe
+  { item = 2510170, min = 1, max = 1, prob = 1000 },  # Giant Bullet Recipe
+  { item = 2510238, min = 1, max = 1, prob = 1000 },  # Reverse Tail Recipe
+  { item = 2510310, min = 1, max = 1, prob = 1000 },  # Abyss Tail Recipe
+  { item = 2512095, min = 1, max = 1, prob = 1000 },  # Advanced Strength Potion VII Recipe
+  { item = 2512157, min = 1, max = 1, prob = 1000 },  # Advanced Strength Pill IX Recipe
+  { item = 2512170, min = 1, max = 1, prob = 1000 },  # Advanced Dexterity Pill II Recipe
+  { item = 2512211, min = 1, max = 1, prob = 1000 },  # Advanced Luck Pill III Recipe
+  { item = 2512246, min = 1, max = 1, prob = 1000 },  # Advanced Attack Pill III Recipe
+  { item = 2512267, min = 1, max = 1, prob = 1000 },  # Exceptional Hero Potion Recipe
+  { item = 2512270, min = 1, max = 1, prob = 1000 },  # Exceptional Blessing Potion Recipe
+  { item = 2512281, min = 1, max = 1, prob = 1000 },  # Superior Strength Boost Potion Recipe
+  { item = 2512283, min = 1, max = 1, prob = 1000 },  # Superior Intelligence Boost Potion Recipe
+  { item = 2512288, min = 1, max = 1, prob = 1000 },  # Exceptional Luck Boost Potion Recipe
 ]
 
 [[mob]]
@@ -370,6 +494,18 @@ entries = [
   { item = 2070010, min = 1, max = 1, prob = 10000 },  # Icicle
   { item = 2870361, min = 1, max = 1, prob = 1000 },  # Oblivion Guardian Familiar
   { item = 2387012, min = 1, max = 1, prob = 10000 },  # Oblivion Guardian Card
+  { item = 2510273, min = 1, max = 1, prob = 1000 },  # Abyss Myst Blue Recipe
+  { item = 2510294, min = 1, max = 1, prob = 1000 },  # Abyss Aeas Hand Recipe
+  { item = 2512020, min = 1, max = 1, prob = 1000 },  # Intelligence Potion VII Recipe
+  { item = 2512035, min = 1, max = 1, prob = 1000 },  # Attack Potion IV Recipe
+  { item = 2512105, min = 1, max = 1, prob = 1000 },  # Advanced Dexterity Potion VII Recipe
+  { item = 2512113, min = 1, max = 1, prob = 1000 },  # Advanced Intelligence Potion V Recipe
+  { item = 2512176, min = 1, max = 1, prob = 1000 },  # Advanced Dexterity Pill VIII Recipe
+  { item = 2512214, min = 1, max = 1, prob = 1000 },  # Advanced Luck Pill VI Recipe
+  { item = 2512268, min = 1, max = 1, prob = 1000 },  # Legendary Hero Potion Recipe
+  { item = 2512278, min = 1, max = 1, prob = 1000 },  # Superior Insight Potion Recipe
+  { item = 2512281, min = 1, max = 1, prob = 1000 },  # Superior Strength Boost Potion Recipe
+  { item = 2512283, min = 1, max = 1, prob = 1000 },  # Superior Intelligence Boost Potion Recipe
 ]
 
 [[mob]]
@@ -400,6 +536,17 @@ entries = [
   { item = 1382008, min = 1, max = 1, prob = 4000 },  # Kage
   { item = 2870362, min = 1, max = 1, prob = 1000 },  # Chief Oblivion Guardian Familiar
   { item = 2387013, min = 1, max = 1, prob = 10000 },  # Chief Oblivion Guardian Card
+  { item = 2511015, min = 1, max = 1, prob = 1000 },  # Shiny Red Thief Symbol Recipe
+  { item = 2511077, min = 1, max = 1, prob = 1000 },  # Dexterity Ring VII Recipe
+  { item = 2512036, min = 1, max = 1, prob = 1000 },  # Attack Potion V Recipe
+  { item = 2512131, min = 1, max = 1, prob = 1000 },  # Advanced Attack Potion III Recipe
+  { item = 2512198, min = 1, max = 1, prob = 1000 },  # Advanced Intelligence Pill X Recipe
+  { item = 2512235, min = 1, max = 1, prob = 1000 },  # Advanced Defense Pill VII Recipe
+  { item = 2512273, min = 1, max = 1, prob = 1000 },  # Superior Concentration Potion Recipe
+  { item = 2512274, min = 1, max = 1, prob = 1000 },  # Exceptional Concentration Potion Recipe
+  { item = 2512280, min = 1, max = 1, prob = 1000 },  # Legendary Insight Potion Recipe
+  { item = 2512286, min = 1, max = 1, prob = 1000 },  # Exceptional Dexterity Boost Potion Recipe
+  { item = 2512288, min = 1, max = 1, prob = 1000 },  # Exceptional Luck Boost Potion Recipe
 ]
 
 [[mob]]
@@ -456,6 +603,16 @@ entries = [
   { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
+  { item = 2511019, min = 1, max = 1, prob = 10000 },  # Shiny Red Pirate Symbol Recipe
+  { item = 2511075, min = 1, max = 1, prob = 10000 },  # Strength Ring VII Recipe
+  { item = 2512022, min = 1, max = 1, prob = 10000 },  # Intelligence Potion IX Recipe
+  { item = 2512103, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Potion V Recipe
+  { item = 2512137, min = 1, max = 1, prob = 10000 },  # Advanced Magic Attack Potion IV Recipe
+  { item = 2512236, min = 1, max = 1, prob = 10000 },  # Advanced Defense Pill VIII Recipe
+  { item = 2512258, min = 1, max = 1, prob = 10000 },  # Advanced Magic Attack Pill V Recipe
+  { item = 2512273, min = 1, max = 1, prob = 10000 },  # Superior Concentration Potion Recipe
+  { item = 2512280, min = 1, max = 1, prob = 10000 },  # Legendary Insight Potion Recipe
+  { item = 2512283, min = 1, max = 1, prob = 10000 },  # Superior Intelligence Boost Potion Recipe
 ]
 
 [[mob]]
@@ -507,6 +664,18 @@ entries = [
   { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
+  { item = 2510167, min = 1, max = 1, prob = 10000 },  # Titanium Arrow for Bow Recipe
+  { item = 2510272, min = 1, max = 1, prob = 10000 },  # Abyss Taragon Recipe
+  { item = 2510284, min = 1, max = 1, prob = 10000 },  # Abyss Presto Recipe
+  { item = 2511011, min = 1, max = 1, prob = 10000 },  # Shiny Red Archer Symbol Recipe
+  { item = 2512093, min = 1, max = 1, prob = 10000 },  # Advanced Strength Potion V Recipe
+  { item = 2512110, min = 1, max = 1, prob = 10000 },  # Advanced Intelligence Potion II Recipe
+  { item = 2512194, min = 1, max = 1, prob = 10000 },  # Advanced Intelligence Pill VI Recipe
+  { item = 2512196, min = 1, max = 1, prob = 10000 },  # Advanced Intelligence Pill VIII Recipe
+  { item = 2512266, min = 1, max = 1, prob = 10000 },  # Superior Hero Potion Recipe
+  { item = 2512275, min = 1, max = 1, prob = 10000 },  # Superior Fortitude Potion Recipe
+  { item = 2512279, min = 1, max = 1, prob = 10000 },  # Exceptional Insight Potion Recipe
+  { item = 2512287, min = 1, max = 1, prob = 10000 },  # Superior Luck Boost Potion Recipe
 ]
 
 [[mob]]
@@ -561,101 +730,351 @@ entries = [
   { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
+  { item = 2510282, min = 1, max = 1, prob = 10000 },  # Abyss Bergamot Recipe
+  { item = 2510288, min = 1, max = 1, prob = 10000 },  # Abyss Bardiche Recipe
+  { item = 2511027, min = 1, max = 1, prob = 10000 },  # Tenacious Exquisite Belt Recipe
+  { item = 2511045, min = 1, max = 1, prob = 10000 },  # Purple Bear Pendant Recipe
+  { item = 2512111, min = 1, max = 1, prob = 10000 },  # Advanced Intelligence Potion III Recipe
+  { item = 2512127, min = 1, max = 1, prob = 10000 },  # Advanced Luck Potion IX Recipe
 ]
 
 [[mob]]
 id = 8600000  # Mutant Snail, level 162
 entries = [
+  { item = 4020013, min = 1, max = 1, prob = 10000 },  # Dream Fragment
   { item = 2870452, min = 1, max = 1, prob = 1000 },  # Mutant Snail Familiar
   { item = 2387088, min = 1, max = 1, prob = 10000 },  # Mutant Snail Card 
+  { item = 2510249, min = 1, max = 1, prob = 10000 },  # Blood Blossom Katara Recipe
+  { item = 2510292, min = 1, max = 1, prob = 1000 },  # Abyss Katara Recipe
+  { item = 2511039, min = 1, max = 1, prob = 1000 },  # Lucky Exquisite Belt Recipe
+  { item = 2512090, min = 1, max = 1, prob = 10000 },  # Advanced Strength Potion II Recipe
+  { item = 2512096, min = 1, max = 1, prob = 10000 },  # Advanced Strength Potion VIII Recipe
+  { item = 2512102, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Potion IV Recipe
+  { item = 2512112, min = 1, max = 1, prob = 10000 },  # Advanced Intelligence Potion IV Recipe
+  { item = 2512192, min = 1, max = 1, prob = 1000 },  # Advanced Intelligence Pill IV Recipe
+  { item = 2512216, min = 1, max = 1, prob = 10000 },  # Advanced Luck Pill VIII Recipe
+  { item = 2512269, min = 1, max = 1, prob = 10000 },  # Superior Blessing Potion Recipe
+  { item = 2512270, min = 1, max = 1, prob = 10000 },  # Exceptional Blessing Potion Recipe
+  { item = 2512271, min = 1, max = 1, prob = 10000 },  # Legendary Blessing Potion Recipe
+  { item = 2512275, min = 1, max = 1, prob = 10000 },  # Superior Fortitude Potion Recipe
+  { item = 2512283, min = 1, max = 1, prob = 10000 },  # Superior Intelligence Boost Potion Recipe
+  { item = 2512284, min = 1, max = 1, prob = 10000 },  # Exceptional Intelligence Boost Potion Recipe
 ]
 
 [[mob]]
 id = 8600001  # Mutant Orange Mushroom, level 164
 entries = [
+  { item = 4020013, min = 1, max = 1, prob = 10000 },  # Dream Fragment
   { item = 2870453, min = 1, max = 1, prob = 1000 },  # Mutant Orange Mushroom Familiar
   { item = 2387089, min = 1, max = 1, prob = 10000 },  # Mutant Orange Mushroom Card 
+  { item = 2510261, min = 1, max = 1, prob = 10000 },  # Deimos Darkness Shield Recipe
+  { item = 2510267, min = 1, max = 1, prob = 10000 },  # Abyss Fennel Recipe
+  { item = 2510271, min = 1, max = 1, prob = 10000 },  # Abyss Conrad Henkel Recipe
+  { item = 2510298, min = 1, max = 1, prob = 1000 },  # Abyss Alchupiz Recipe
+  { item = 2510304, min = 1, max = 1, prob = 1000 },  # Abyss Blindness Recipe
+  { item = 2510430, min = 1, max = 1, prob = 10000 },  # Abyss Peony Recipe
+  { item = 2512092, min = 1, max = 1, prob = 10000 },  # Advanced Strength Potion IV Recipe
+  { item = 2512156, min = 1, max = 1, prob = 10000 },  # Advanced Strength Pill VIII Recipe
+  { item = 2512179, min = 1, max = 1, prob = 10000 },  # Intelligence Pill I Recipe
+  { item = 2512189, min = 1, max = 1, prob = 1000 },  # Advanced Intelligence Pill I Recipe
+  { item = 2512212, min = 1, max = 1, prob = 10000 },  # Advanced Luck Pill IV Recipe
+  { item = 2512272, min = 1, max = 1, prob = 10000 },  # Intermediate Concentration Potion Recipe
+  { item = 2512279, min = 1, max = 1, prob = 10000 },  # Exceptional Insight Potion Recipe
+  { item = 2512282, min = 1, max = 1, prob = 10000 },  # Exceptional Strength Boost Potion Recipe
+  { item = 2512287, min = 1, max = 1, prob = 10000 },  # Superior Luck Boost Potion Recipe
 ]
 
 [[mob]]
 id = 8600002  # Mutant Slime, level 166
 entries = [
+  { item = 4020013, min = 1, max = 1, prob = 10000 },  # Dream Fragment
   { item = 2870454, min = 1, max = 1, prob = 1000 },  # Mutant Slime Familiar
   { item = 2387090, min = 1, max = 1, prob = 10000 },  # Mutant Slime Card 
+  { item = 2510243, min = 1, max = 1, prob = 10000 },  # Pure Gold Engine Recipe
+  { item = 2510276, min = 1, max = 1, prob = 1000 },  # Abyss Burgunt Recipe
+  { item = 2511035, min = 1, max = 1, prob = 10000 },  # Sharp Exquisite Belt Recipe
+  { item = 2511075, min = 1, max = 1, prob = 10000 },  # Strength Ring VII Recipe
+  { item = 2512023, min = 1, max = 1, prob = 10000 },  # Intelligence Potion X Recipe
+  { item = 2512126, min = 1, max = 1, prob = 10000 },  # Advanced Luck Potion VIII Recipe
+  { item = 2512195, min = 1, max = 1, prob = 10000 },  # Advanced Intelligence Pill VII Recipe
+  { item = 2512267, min = 1, max = 1, prob = 10000 },  # Exceptional Hero Potion Recipe
+  { item = 2512269, min = 1, max = 1, prob = 10000 },  # Superior Blessing Potion Recipe
+  { item = 2512271, min = 1, max = 1, prob = 10000 },  # Legendary Blessing Potion Recipe
+  { item = 2512274, min = 1, max = 1, prob = 10000 },  # Exceptional Concentration Potion Recipe
+  { item = 2512276, min = 1, max = 1, prob = 10000 },  # Exceptional Fortitude Potion Recipe
+  { item = 2512279, min = 1, max = 1, prob = 10000 },  # Exceptional Insight Potion Recipe
+  { item = 2512286, min = 1, max = 1, prob = 10000 },  # Exceptional Dexterity Boost Potion Recipe
 ]
 
 [[mob]]
 id = 8600003  # Mutant Ribbon Pig, level 168
 entries = [
+  { item = 4020013, min = 1, max = 1, prob = 10000 },  # Dream Fragment
   { item = 2870455, min = 1, max = 1, prob = 1000 },  # Mutant Ribbon Pig Familiar
   { item = 2387091, min = 1, max = 1, prob = 10000 },  # Mutant Ribbon Pig Card 
+  { item = 2510261, min = 1, max = 1, prob = 10000 },  # Deimos Darkness Shield Recipe
+  { item = 2510299, min = 1, max = 1, prob = 1000 },  # Abyss Diesra Recipe
+  { item = 2510300, min = 1, max = 1, prob = 1000 },  # Abyss Engaw Recipe
+  { item = 2511098, min = 1, max = 1, prob = 10000 },  # HP Hound Earrings Recipe
+  { item = 2511099, min = 1, max = 1, prob = 10000 },  # MP Hound Earrings Recipe
+  { item = 2512012, min = 1, max = 1, prob = 10000 },  # Dexterity Potion VII Recipe
+  { item = 2512107, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Potion IX Recipe
+  { item = 2512177, min = 1, max = 1, prob = 1000 },  # Advanced Dexterity Pill IX Recipe
+  { item = 2512247, min = 1, max = 1, prob = 10000 },  # Advanced Attack Pill IV Recipe
+  { item = 2512270, min = 1, max = 1, prob = 10000 },  # Exceptional Blessing Potion Recipe
+  { item = 2512272, min = 1, max = 1, prob = 10000 },  # Intermediate Concentration Potion Recipe
+  { item = 2512278, min = 1, max = 1, prob = 10000 },  # Superior Insight Potion Recipe
+  { item = 2512279, min = 1, max = 1, prob = 10000 },  # Exceptional Insight Potion Recipe
+  { item = 2512280, min = 1, max = 1, prob = 10000 },  # Legendary Insight Potion Recipe
+  { item = 2512282, min = 1, max = 1, prob = 10000 },  # Exceptional Strength Boost Potion Recipe
+  { item = 2512283, min = 1, max = 1, prob = 1000 },  # Superior Intelligence Boost Potion Recipe
+  { item = 2512284, min = 1, max = 1, prob = 10000 },  # Exceptional Intelligence Boost Potion Recipe
+  { item = 2512286, min = 1, max = 1, prob = 10000 },  # Exceptional Dexterity Boost Potion Recipe
 ]
 
 [[mob]]
 id = 8600004  # Mutant Tino, level 163
 entries = [
+  { item = 4020013, min = 1, max = 1, prob = 10000 },  # Dream Fragment
   { item = 2870456, min = 1, max = 1, prob = 1000 },  # Mutant Tino Familiar
   { item = 2387092, min = 1, max = 1, prob = 10000 },  # Mutant Tino Card 
+  { item = 2510305, min = 1, max = 1, prob = 1000 },  # Abyss Eradicator Recipe
+  { item = 2511035, min = 1, max = 1, prob = 10000 },  # Sharp Exquisite Belt Recipe
+  { item = 2511101, min = 1, max = 1, prob = 10000 },  # Nimble Hound Earrings Recipe
+  { item = 2512013, min = 1, max = 1, prob = 10000 },  # Dexterity Potion VIII Recipe
+  { item = 2512091, min = 1, max = 1, prob = 10000 },  # Advanced Strength Potion III Recipe
+  { item = 2512134, min = 1, max = 1, prob = 10000 },  # Advanced Magic Attack Potion I Recipe
+  { item = 2512136, min = 1, max = 1, prob = 10000 },  # Advanced Magic Attack Potion III Recipe
+  { item = 2512172, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Pill IV Recipe
+  { item = 2512191, min = 1, max = 1, prob = 10000 },  # Advanced Intelligence Pill III Recipe
+  { item = 2512229, min = 1, max = 1, prob = 10000 },  # Advanced Defense Pill I Recipe
+  { item = 2512268, min = 1, max = 1, prob = 10000 },  # Legendary Hero Potion Recipe
+  { item = 2512271, min = 1, max = 1, prob = 10000 },  # Legendary Blessing Potion Recipe
+  { item = 2512274, min = 1, max = 1, prob = 10000 },  # Exceptional Concentration Potion Recipe
+  { item = 2512283, min = 1, max = 1, prob = 10000 },  # Superior Intelligence Boost Potion Recipe
+  { item = 2512288, min = 1, max = 1, prob = 10000 },  # Exceptional Luck Boost Potion Recipe
 ]
 
 [[mob]]
 id = 8600005  # Mutant Tiru, level 165
 entries = [
+  { item = 4020013, min = 1, max = 1, prob = 10000 },  # Dream Fragment
   { item = 2870457, min = 1, max = 1, prob = 1000 },  # Mutant Tiru Familiar
   { item = 2387093, min = 1, max = 1, prob = 10000 },  # Mutant Tiru Card 
+  { item = 2510168, min = 1, max = 1, prob = 1000 },  # Titanium Arrow for Crossbow Recipe
+  { item = 2510262, min = 1, max = 1, prob = 1000 },  # Deimos Sage Shield Recipe
+  { item = 2511003, min = 1, max = 1, prob = 1000 },  # Shiny Red Warrior Symbol Recipe
+  { item = 2512040, min = 1, max = 1, prob = 1000 },  # Magic Attack Potion IV Recipe
+  { item = 2512120, min = 1, max = 1, prob = 1000 },  # Advanced Luck Potion II Recipe
+  { item = 2512123, min = 1, max = 1, prob = 1000 },  # Advanced Luck Potion V Recipe
+  { item = 2512178, min = 1, max = 1, prob = 1000 },  # Advanced Dexterity Pill X Recipe
+  { item = 2512274, min = 1, max = 1, prob = 1000 },  # Exceptional Concentration Potion Recipe
+  { item = 2512276, min = 1, max = 1, prob = 1000 },  # Exceptional Fortitude Potion Recipe
+  { item = 2512283, min = 1, max = 1, prob = 1000 },  # Superior Intelligence Boost Potion Recipe
+  { item = 2512285, min = 1, max = 1, prob = 1000 },  # Superior Dexterity Boost Potion Recipe
+  { item = 2512286, min = 1, max = 1, prob = 1000 },  # Exceptional Dexterity Boost Potion Recipe
 ]
 
 [[mob]]
 id = 8600006  # Mutant Tiguru, level 167
 entries = [
+  { item = 4020013, min = 1, max = 1, prob = 10000 },  # Dream Fragment
   { item = 2870458, min = 1, max = 1, prob = 1000 },  # Mutant Tiguru Familiar
   { item = 2387094, min = 1, max = 1, prob = 10000 },  # Mutant Tiguru Card 
+  { item = 2510270, min = 1, max = 1, prob = 1000 },  # Abyss Chive Recipe
+  { item = 2510285, min = 1, max = 1, prob = 1000 },  # Abyss Lubav Recipe
+  { item = 2511049, min = 1, max = 1, prob = 10000 },  # Purple Owl Pendant Recipe
+  { item = 2512029, min = 1, max = 1, prob = 10000 },  # Luck Potion VIII Recipe
+  { item = 2512109, min = 1, max = 1, prob = 10000 },  # Advanced Intelligence Potion I Recipe
+  { item = 2512130, min = 1, max = 1, prob = 10000 },  # Advanced Attack Potion II Recipe
+  { item = 2512234, min = 1, max = 1, prob = 1000 },  # Advanced Defense Pill VI Recipe
+  { item = 2512267, min = 1, max = 1, prob = 10000 },  # Exceptional Hero Potion Recipe
+  { item = 2512272, min = 1, max = 1, prob = 10000 },  # Intermediate Concentration Potion Recipe
+  { item = 2512276, min = 1, max = 1, prob = 10000 },  # Exceptional Fortitude Potion Recipe
+  { item = 2512281, min = 1, max = 1, prob = 10000 },  # Superior Strength Boost Potion Recipe
+  { item = 2512283, min = 1, max = 1, prob = 10000 },  # Superior Intelligence Boost Potion Recipe
+  { item = 2512284, min = 1, max = 1, prob = 10000 },  # Exceptional Intelligence Boost Potion Recipe
+  { item = 2512285, min = 1, max = 1, prob = 10000 },  # Superior Dexterity Boost Potion Recipe
+  { item = 2512286, min = 1, max = 1, prob = 10000 },  # Exceptional Dexterity Boost Potion Recipe
 ]
 
 [[mob]]
 id = 8610000  # Dawn, level 169
 entries = [
+  { item = 4020013, min = 1, max = 1, prob = 10000 },  # Dream Fragment
   { item = 2870459, min = 1, max = 1, prob = 1000 },  # Soul Familiar
   { item = 2387095, min = 1, max = 1, prob = 10000 },  # Dawn Card 
   { item = 4000660, min = 1, max = 1, prob = 400000 },  # Dawn Stone
+  { item = 2510255, min = 1, max = 1, prob = 10000 },  # Lionheart Battle Cape Recipe
+  { item = 2510256, min = 1, max = 1, prob = 10000 },  # Dragon Tail Mage Cape Recipe
+  { item = 2510257, min = 1, max = 1, prob = 10000 },  # Falcon Wing Sentinel Cape Recipe
+  { item = 2510258, min = 1, max = 1, prob = 10000 },  # Raven Horn Chaser Cape Recipe
+  { item = 2510259, min = 1, max = 1, prob = 10000 },  # Shark Tooth Skipper Cape Recipe
+  { item = 2512099, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Potion I Recipe
+  { item = 2512128, min = 1, max = 1, prob = 10000 },  # Advanced Luck Potion X Recipe
+  { item = 2512137, min = 1, max = 1, prob = 10000 },  # Advanced Magic Attack Potion IV Recipe
+  { item = 2512154, min = 1, max = 1, prob = 10000 },  # Advanced Strength Pill VI Recipe
+  { item = 2512175, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Pill VII Recipe
+  { item = 2512266, min = 1, max = 1, prob = 10000 },  # Superior Hero Potion Recipe
+  { item = 2512270, min = 1, max = 1, prob = 10000 },  # Exceptional Blessing Potion Recipe
+  { item = 2512271, min = 1, max = 1, prob = 10000 },  # Legendary Blessing Potion Recipe
+  { item = 2512283, min = 1, max = 1, prob = 10000 },  # Superior Intelligence Boost Potion Recipe
+  { item = 2512285, min = 1, max = 1, prob = 10000 },  # Superior Dexterity Boost Potion Recipe
+  { item = 2512287, min = 1, max = 1, prob = 10000 },  # Superior Luck Boost Potion Recipe
+  { item = 2510274, min = 1, max = 1, prob = 1000 },  # Abyss Evernew Recipe
 ]
 
 [[mob]]
 id = 8610001  # Blaze, level 171
 entries = [
+  { item = 4020013, min = 1, max = 1, prob = 10000 },  # Dream Fragment
   { item = 2870460, min = 1, max = 1, prob = 1000 },  # Flame Familiar
   { item = 2387096, min = 1, max = 1, prob = 10000 },  # Blaze Card 
   { item = 4000661, min = 1, max = 1, prob = 400000 },  # Blaze Stone
+  { item = 2510237, min = 1, max = 1, prob = 1000 },  # Reverse Wings Recipe
+  { item = 2510255, min = 1, max = 1, prob = 1000 },  # Lionheart Battle Cape Recipe
+  { item = 2510256, min = 1, max = 1, prob = 1000 },  # Dragon Tail Mage Cape Recipe
+  { item = 2510257, min = 1, max = 1, prob = 1000 },  # Falcon Wing Sentinel Cape Recipe
+  { item = 2510258, min = 1, max = 1, prob = 1000 },  # Raven Horn Chaser Cape Recipe
+  { item = 2510259, min = 1, max = 1, prob = 1000 },  # Shark Tooth Skipper Cape Recipe
+  { item = 2510301, min = 1, max = 1, prob = 1000 },  # Abyss Black Beauty Recipe
+  { item = 2510309, min = 1, max = 1, prob = 1000 },  # Abyss Wings Recipe
+  { item = 2512015, min = 1, max = 1, prob = 1000 },  # Dexterity Potion X Recipe
+  { item = 2512022, min = 1, max = 1, prob = 1000 },  # Intelligence Potion IX Recipe
+  { item = 2512099, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Potion I Recipe
+  { item = 2512116, min = 1, max = 1, prob = 1000 },  # Advanced Intelligence Potion VIII Recipe
+  { item = 2512128, min = 1, max = 1, prob = 10000 },  # Advanced Luck Potion X Recipe
+  { item = 2512137, min = 1, max = 1, prob = 10000 },  # Advanced Magic Attack Potion IV Recipe
+  { item = 2512154, min = 1, max = 1, prob = 10000 },  # Advanced Strength Pill VI Recipe
+  { item = 2512175, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Pill VII Recipe
+  { item = 2512193, min = 1, max = 1, prob = 1000 },  # Advanced Intelligence Pill V Recipe
+  { item = 2512256, min = 1, max = 1, prob = 1000 },  # Advanced Magic Attack Pill III Recipe
+  { item = 2512266, min = 1, max = 1, prob = 10000 },  # Superior Hero Potion Recipe
+  { item = 2512270, min = 1, max = 1, prob = 10000 },  # Exceptional Blessing Potion Recipe
+  { item = 2512271, min = 1, max = 1, prob = 10000 },  # Legendary Blessing Potion Recipe
+  { item = 2512277, min = 1, max = 1, prob = 1000 },  # Legendary Fortitude Potion Recipe
+  { item = 2512281, min = 1, max = 1, prob = 1000 },  # Superior Strength Boost Potion Recipe
+  { item = 2512283, min = 1, max = 1, prob = 10000 },  # Superior Intelligence Boost Potion Recipe
+  { item = 2512285, min = 1, max = 1, prob = 10000 },  # Superior Dexterity Boost Potion Recipe
+  { item = 2512287, min = 1, max = 1, prob = 10000 },  # Superior Luck Boost Potion Recipe
 ]
 
 [[mob]]
 id = 8610002  # Wind, level 173
 entries = [
+  { item = 4020013, min = 1, max = 1, prob = 10000 },  # Dream Fragment
   { item = 2870461, min = 1, max = 1, prob = 1000 },  # Storm Familiar
   { item = 2387097, min = 1, max = 1, prob = 10000 },  # Wind Card 
   { item = 4000662, min = 1, max = 1, prob = 400000 },  # Wind Stone
+  { item = 2510255, min = 1, max = 1, prob = 1000 },  # Lionheart Battle Cape Recipe
+  { item = 2510256, min = 1, max = 1, prob = 1000 },  # Dragon Tail Mage Cape Recipe
+  { item = 2510257, min = 1, max = 1, prob = 1000 },  # Falcon Wing Sentinel Cape Recipe
+  { item = 2510258, min = 1, max = 1, prob = 1000 },  # Raven Horn Chaser Cape Recipe
+  { item = 2510259, min = 1, max = 1, prob = 1000 },  # Shark Tooth Skipper Cape Recipe
+  { item = 2510262, min = 1, max = 1, prob = 1000 },  # Deimos Sage Shield Recipe
+  { item = 2510280, min = 1, max = 1, prob = 1000 },  # Abyss Moonsteed Recipe
+  { item = 2510302, min = 1, max = 1, prob = 1000 },  # Abyss Lampion Recipe
+  { item = 2510303, min = 1, max = 1, prob = 1000 },  # Abyss Equinox Recipe
+  { item = 2511031, min = 1, max = 1, prob = 1000 },  # Wise Exquisite Belt Recipe
+  { item = 2512099, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Potion I Recipe
+  { item = 2512119, min = 1, max = 1, prob = 1000 },  # Advanced Luck Potion I Recipe
+  { item = 2512128, min = 1, max = 1, prob = 10000 },  # Advanced Luck Potion X Recipe
+  { item = 2512137, min = 1, max = 1, prob = 10000 },  # Advanced Magic Attack Potion IV Recipe
+  { item = 2512149, min = 1, max = 1, prob = 1000 },  # Advanced Strength Pill I Recipe
+  { item = 2512154, min = 1, max = 1, prob = 10000 },  # Advanced Strength Pill VI Recipe
+  { item = 2512175, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Pill VII Recipe
+  { item = 2512214, min = 1, max = 1, prob = 1000 },  # Advanced Luck Pill VI Recipe
+  { item = 2512231, min = 1, max = 1, prob = 1000 },  # Advanced Defense Pill III Recipe
+  { item = 2512266, min = 1, max = 1, prob = 10000 },  # Superior Hero Potion Recipe
+  { item = 2512268, min = 1, max = 1, prob = 1000 },  # Legendary Hero Potion Recipe
+  { item = 2512270, min = 1, max = 1, prob = 10000 },  # Exceptional Blessing Potion Recipe
+  { item = 2512271, min = 1, max = 1, prob = 10000 },  # Legendary Blessing Potion Recipe
+  { item = 2512273, min = 1, max = 1, prob = 1000 },  # Superior Concentration Potion Recipe
+  { item = 2512277, min = 1, max = 1, prob = 1000 },  # Legendary Fortitude Potion Recipe
+  { item = 2512283, min = 1, max = 1, prob = 10000 },  # Superior Intelligence Boost Potion Recipe
+  { item = 2512285, min = 1, max = 1, prob = 10000 },  # Superior Dexterity Boost Potion Recipe
+  { item = 2512286, min = 1, max = 1, prob = 1000 },  # Exceptional Dexterity Boost Potion Recipe
+  { item = 2512287, min = 1, max = 1, prob = 10000 },  # Superior Luck Boost Potion Recipe
+  { item = 2512288, min = 1, max = 1, prob = 1000 },  # Exceptional Luck Boost Potion Recipe
+  { item = 2512215, min = 1, max = 1, prob = 1000 },  # Advanced Luck Pill VII Recipe
 ]
 
 [[mob]]
 id = 8610003  # Night, level 175
 entries = [
+  { item = 4020013, min = 1, max = 1, prob = 10000 },  # Dream Fragment
   { item = 2870462, min = 1, max = 1, prob = 1000 },  # Darkness Familiar
   { item = 2387098, min = 1, max = 1, prob = 10000 },  # Night Card 
   { item = 4000663, min = 1, max = 1, prob = 400000 },  # Night Stone
+  { item = 2510246, min = 1, max = 1, prob = 1000 },  # Pure Gold Body Frame Recipe
+  { item = 2510247, min = 1, max = 1, prob = 1000 },  # Pure Gold Transistor Recipe
+  { item = 2510255, min = 1, max = 1, prob = 1000 },  # Lionheart Battle Cape Recipe
+  { item = 2510256, min = 1, max = 1, prob = 1000 },  # Dragon Tail Mage Cape Recipe
+  { item = 2510257, min = 1, max = 1, prob = 1000 },  # Falcon Wing Sentinel Cape Recipe
+  { item = 2510258, min = 1, max = 1, prob = 1000 },  # Raven Horn Chaser Cape Recipe
+  { item = 2510259, min = 1, max = 1, prob = 1000 },  # Shark Tooth Skipper Cape Recipe
+  { item = 2510261, min = 1, max = 1, prob = 1000 },  # Deimos Darkness Shield Recipe
+  { item = 2510296, min = 1, max = 1, prob = 1000 },  # Abyss Tabarzin Recipe
+  { item = 2511019, min = 1, max = 1, prob = 1000 },  # Shiny Red Pirate Symbol Recipe
+  { item = 2512005, min = 1, max = 1, prob = 1000 },  # Strength Potion VIII Recipe
+  { item = 2512099, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Potion I Recipe
+  { item = 2512106, min = 1, max = 1, prob = 1000 },  # Advanced Dexterity Potion VIII Recipe
+  { item = 2512128, min = 1, max = 1, prob = 10000 },  # Advanced Luck Potion X Recipe
+  { item = 2512137, min = 1, max = 1, prob = 10000 },  # Advanced Magic Attack Potion IV Recipe
+  { item = 2512154, min = 1, max = 1, prob = 10000 },  # Advanced Strength Pill VI Recipe
+  { item = 2512173, min = 1, max = 1, prob = 1000 },  # Advanced Dexterity Pill V Recipe
+  { item = 2512175, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Pill VII Recipe
+  { item = 2512248, min = 1, max = 1, prob = 1000 },  # Advanced Attack Pill V Recipe
+  { item = 2512266, min = 1, max = 1, prob = 10000 },  # Superior Hero Potion Recipe
+  { item = 2512269, min = 1, max = 1, prob = 1000 },  # Superior Blessing Potion Recipe
+  { item = 2512270, min = 1, max = 1, prob = 10000 },  # Exceptional Blessing Potion Recipe
+  { item = 2512271, min = 1, max = 1, prob = 10000 },  # Legendary Blessing Potion Recipe
+  { item = 2512281, min = 1, max = 1, prob = 1000 },  # Superior Strength Boost Potion Recipe
+  { item = 2512283, min = 1, max = 1, prob = 10000 },  # Superior Intelligence Boost Potion Recipe
+  { item = 2512285, min = 1, max = 1, prob = 10000 },  # Superior Dexterity Boost Potion Recipe
+  { item = 2512287, min = 1, max = 1, prob = 10000 },  # Superior Luck Boost Potion Recipe
 ]
 
 [[mob]]
 id = 8610004  # Thunder, level 177
 entries = [
+  { item = 4020013, min = 1, max = 1, prob = 10000 },  # Dream Fragment
   { item = 2870463, min = 1, max = 1, prob = 1000 },  # Lightning Familiar
   { item = 2387099, min = 1, max = 1, prob = 10000 },  # Thunder Card 
   { item = 2430200, min = 1, max = 1, prob = 400000 },  # Thunder Stone
   { item = 2510169, min = 1, max = 1, prob = 10000 },  # Flame Throwing Star Recipe
+  { item = 2510255, min = 1, max = 1, prob = 1000 },  # Lionheart Battle Cape Recipe
+  { item = 2510256, min = 1, max = 1, prob = 1000 },  # Dragon Tail Mage Cape Recipe
+  { item = 2510257, min = 1, max = 1, prob = 1000 },  # Falcon Wing Sentinel Cape Recipe
+  { item = 2510258, min = 1, max = 1, prob = 1000 },  # Raven Horn Chaser Cape Recipe
+  { item = 2510259, min = 1, max = 1, prob = 1000 },  # Shark Tooth Skipper Cape Recipe
+  { item = 2510262, min = 1, max = 1, prob = 1000 },  # Deimos Sage Shield Recipe
+  { item = 2510289, min = 1, max = 1, prob = 1000 },  # Abyss Allargando Recipe
+  { item = 2510291, min = 1, max = 1, prob = 1000 },  # Abyss Killic Recipe
+  { item = 2512004, min = 1, max = 1, prob = 1000 },  # Strength Potion VII Recipe
+  { item = 2512099, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Potion I Recipe
+  { item = 2512118, min = 1, max = 1, prob = 1000 },  # Advanced Intelligence Potion X Recipe
+  { item = 2512128, min = 1, max = 1, prob = 10000 },  # Advanced Luck Potion X Recipe
+  { item = 2512137, min = 1, max = 1, prob = 10000 },  # Advanced Magic Attack Potion IV Recipe
+  { item = 2512154, min = 1, max = 1, prob = 10000 },  # Advanced Strength Pill VI Recipe
+  { item = 2512169, min = 1, max = 1, prob = 1000 },  # Advanced Dexterity Pill I Recipe
+  { item = 2512175, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Pill VII Recipe
+  { item = 2512210, min = 1, max = 1, prob = 1000 },  # Advanced Luck Pill II Recipe
+  { item = 2512266, min = 1, max = 1, prob = 10000 },  # Superior Hero Potion Recipe
+  { item = 2512267, min = 1, max = 1, prob = 1000 },  # Exceptional Hero Potion Recipe
+  { item = 2512270, min = 1, max = 1, prob = 10000 },  # Exceptional Blessing Potion Recipe
+  { item = 2512271, min = 1, max = 1, prob = 10000 },  # Legendary Blessing Potion Recipe
+  { item = 2512272, min = 1, max = 1, prob = 1000 },  # Intermediate Concentration Potion Recipe
+  { item = 2512274, min = 1, max = 1, prob = 1000 },  # Exceptional Concentration Potion Recipe
+  { item = 2512283, min = 1, max = 1, prob = 10000 },  # Superior Intelligence Boost Potion Recipe
+  { item = 2512285, min = 1, max = 1, prob = 10000 },  # Superior Dexterity Boost Potion Recipe
+  { item = 2512287, min = 1, max = 1, prob = 10000 },  # Superior Luck Boost Potion Recipe
 ]
 
 [[mob]]
 id = 8610005  # Official Knight A, level 168
 entries = [
+  { item = 4020013, min = 1, max = 1, prob = 10000 },  # Dream Fragment
   { item = 2870464, min = 1, max = 1, prob = 5000 },  # Official Knight A Familiar
   { item = 2387100, min = 1, max = 1, prob = 10000 },  # Official Knight A Card 
   { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
@@ -667,11 +1086,33 @@ entries = [
   { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
+  { item = 2510262, min = 1, max = 1, prob = 10000 },  # Deimos Sage Shield Recipe
+  { item = 2511057, min = 1, max = 1, prob = 10000 },  # Purple Peacock Pendant Recipe
+  { item = 2511078, min = 1, max = 1, prob = 10000 },  # Luck Ring VII Recipe
+  { item = 2512004, min = 1, max = 1, prob = 10000 },  # Strength Potion VII Recipe
+  { item = 2512014, min = 1, max = 1, prob = 10000 },  # Dexterity Potion IX Recipe
+  { item = 2512099, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Potion I Recipe
+  { item = 2512128, min = 1, max = 1, prob = 10000 },  # Advanced Luck Potion X Recipe
+  { item = 2512137, min = 1, max = 1, prob = 10000 },  # Advanced Magic Attack Potion IV Recipe
+  { item = 2512154, min = 1, max = 1, prob = 10000 },  # Advanced Strength Pill VI Recipe
+  { item = 2512171, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Pill III Recipe
+  { item = 2512175, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Pill VII Recipe
+  { item = 2512238, min = 1, max = 1, prob = 10000 },  # Advanced Defense Pill X Recipe
+  { item = 2512258, min = 1, max = 1, prob = 10000 },  # Advanced Magic Attack Pill V Recipe
+  { item = 2512266, min = 1, max = 1, prob = 10000 },  # Superior Hero Potion Recipe
+  { item = 2512269, min = 1, max = 1, prob = 10000 },  # Superior Blessing Potion Recipe
+  { item = 2512270, min = 1, max = 1, prob = 10000 },  # Exceptional Blessing Potion Recipe
+  { item = 2512271, min = 1, max = 1, prob = 10000 },  # Legendary Blessing Potion Recipe
+  { item = 2512274, min = 1, max = 1, prob = 10000 },  # Exceptional Concentration Potion Recipe
+  { item = 2512283, min = 1, max = 1, prob = 10000 },  # Superior Intelligence Boost Potion Recipe
+  { item = 2512285, min = 1, max = 1, prob = 10000 },  # Superior Dexterity Boost Potion Recipe
+  { item = 2512287, min = 1, max = 1, prob = 10000 },  # Superior Luck Boost Potion Recipe
 ]
 
 [[mob]]
 id = 8610006  # Official Knight B, level 170
 entries = [
+  { item = 4020013, min = 1, max = 1, prob = 10000 },  # Dream Fragment
   { item = 2870465, min = 1, max = 1, prob = 5000 },  # Official Knight B Familiar
   { item = 2387101, min = 1, max = 1, prob = 10000 },  # Official Knight B Card
   { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
@@ -683,11 +1124,36 @@ entries = [
   { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
+  { item = 2512099, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Potion I Recipe
+  { item = 2512107, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Potion IX Recipe
+  { item = 2512125, min = 1, max = 1, prob = 10000 },  # Advanced Luck Potion VII Recipe
+  { item = 2512128, min = 1, max = 1, prob = 10000 },  # Advanced Luck Potion X Recipe
+  { item = 2512137, min = 1, max = 1, prob = 10000 },  # Advanced Magic Attack Potion IV Recipe
+  { item = 2512150, min = 1, max = 1, prob = 10000 },  # Advanced Strength Pill II Recipe
+  { item = 2512154, min = 1, max = 1, prob = 10000 },  # Advanced Strength Pill VI Recipe
+  { item = 2512175, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Pill VII Recipe
+  { item = 2512217, min = 1, max = 1, prob = 10000 },  # Advanced Luck Pill IX Recipe
+  { item = 2512218, min = 1, max = 1, prob = 10000 },  # Advanced Luck Pill X Recipe
+  { item = 2512232, min = 1, max = 1, prob = 10000 },  # Advanced Defense Pill IV Recipe
+  { item = 2512266, min = 1, max = 1, prob = 10000 },  # Superior Hero Potion Recipe
+  { item = 2512268, min = 1, max = 1, prob = 10000 },  # Legendary Hero Potion Recipe
+  { item = 2512269, min = 1, max = 1, prob = 10000 },  # Superior Blessing Potion Recipe
+  { item = 2512270, min = 1, max = 1, prob = 10000 },  # Exceptional Blessing Potion Recipe
+  { item = 2512271, min = 1, max = 1, prob = 10000 },  # Legendary Blessing Potion Recipe
+  { item = 2512273, min = 1, max = 1, prob = 10000 },  # Superior Concentration Potion Recipe
+  { item = 2512274, min = 1, max = 1, prob = 10000 },  # Exceptional Concentration Potion Recipe
+  { item = 2512276, min = 1, max = 1, prob = 10000 },  # Exceptional Fortitude Potion Recipe
+  { item = 2512277, min = 1, max = 1, prob = 10000 },  # Legendary Fortitude Potion Recipe
+  { item = 2512283, min = 1, max = 1, prob = 10000 },  # Superior Intelligence Boost Potion Recipe
+  { item = 2512285, min = 1, max = 1, prob = 10000 },  # Superior Dexterity Boost Potion Recipe
+  { item = 2512287, min = 1, max = 1, prob = 10000 },  # Superior Luck Boost Potion Recipe
+  { item = 2512288, min = 1, max = 1, prob = 10000 },  # Exceptional Luck Boost Potion Recipe
 ]
 
 [[mob]]
 id = 8610007  # Official Knight C, level 172
 entries = [
+  { item = 4020013, min = 1, max = 1, prob = 10000 },  # Dream Fragment
   { item = 2870466, min = 1, max = 1, prob = 5000 },  # Official Knight C Familiar
   { item = 2387102, min = 1, max = 1, prob = 10000 },  # Official Knight C Card
   { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
@@ -699,11 +1165,23 @@ entries = [
   { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
+  { item = 2510247, min = 1, max = 1, prob = 10000 },  # Pure Gold Transistor Recipe
+  { item = 2510281, min = 1, max = 1, prob = 10000 },  # Abyss Faraon Recipe
+  { item = 2512006, min = 1, max = 1, prob = 10000 },  # Strength Potion IX Recipe
+  { item = 2512021, min = 1, max = 1, prob = 10000 },  # Intelligence Potion VIII Recipe
+  { item = 2512132, min = 1, max = 1, prob = 10000 },  # Advanced Attack Potion IV Recipe
+  { item = 2512133, min = 1, max = 1, prob = 10000 },  # Advanced Attack Potion V Recipe
+  { item = 2512138, min = 1, max = 1, prob = 10000 },  # Advanced Magic Attack Potion V Recipe
+  { item = 2512209, min = 1, max = 1, prob = 10000 },  # Advanced Luck Pill I Recipe
+  { item = 2512273, min = 1, max = 1, prob = 10000 },  # Superior Concentration Potion Recipe
+  { item = 2512274, min = 1, max = 1, prob = 10000 },  # Exceptional Concentration Potion Recipe
+  { item = 2512280, min = 1, max = 1, prob = 10000 },  # Legendary Insight Potion Recipe
 ]
 
 [[mob]]
 id = 8610008  # Official Knight D, level 174
 entries = [
+  { item = 4020013, min = 1, max = 1, prob = 10000 },  # Dream Fragment
   { item = 2870467, min = 1, max = 1, prob = 5000 },  # Official Knight D Familiar
   { item = 2387103, min = 1, max = 1, prob = 10000 },  # Official Knight D Card
   { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
@@ -715,11 +1193,24 @@ entries = [
   { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
+  { item = 2510269, min = 1, max = 1, prob = 10000 },  # Abyss Rapido Recipe
+  { item = 2510290, min = 1, max = 1, prob = 10000 },  # Abyss Pescas Recipe
+  { item = 2511100, min = 1, max = 1, prob = 10000 },  # Hyper Hound Earrings Recipe
+  { item = 2512031, min = 1, max = 1, prob = 10000 },  # Luck Potion X Recipe
+  { item = 2512101, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Potion III Recipe
+  { item = 2512169, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Pill I Recipe
+  { item = 2512194, min = 1, max = 1, prob = 10000 },  # Advanced Intelligence Pill VI Recipe
+  { item = 2512255, min = 1, max = 1, prob = 10000 },  # Advanced Magic Attack Pill II Recipe
+  { item = 2512272, min = 1, max = 1, prob = 10000 },  # Intermediate Concentration Potion Recipe
+  { item = 2512277, min = 1, max = 1, prob = 10000 },  # Legendary Fortitude Potion Recipe
+  { item = 2512278, min = 1, max = 1, prob = 10000 },  # Superior Insight Potion Recipe
+  { item = 2512280, min = 1, max = 1, prob = 10000 },  # Legendary Insight Potion Recipe
 ]
 
 [[mob]]
 id = 8610009  # Official Knight E, level 176
 entries = [
+  { item = 4020013, min = 1, max = 1, prob = 10000 },  # Dream Fragment
   { item = 2870468, min = 1, max = 1, prob = 5000 },  # Official Knight E Familiar
   { item = 2387104, min = 1, max = 1, prob = 10000 },  # Official Knight E Card
   { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
@@ -731,47 +1222,120 @@ entries = [
   { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
+  { item = 2510235, min = 1, max = 1, prob = 10000 },  # Reverse Mask Recipe
+  { item = 2510236, min = 1, max = 1, prob = 10000 },  # Reverse Pendant Recipe
+  { item = 2510307, min = 1, max = 1, prob = 10000 },  # Abyss Mask Recipe
+  { item = 2510308, min = 1, max = 1, prob = 10000 },  # Abyss Pendant Recipe
+  { item = 2512041, min = 1, max = 1, prob = 10000 },  # Magic Attack Potion V Recipe
+  { item = 2512097, min = 1, max = 1, prob = 10000 },  # Advanced Strength Potion IX Recipe
+  { item = 2512104, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Potion VI Recipe
+  { item = 2512117, min = 1, max = 1, prob = 10000 },  # Advanced Intelligence Potion IX Recipe
+  { item = 2512158, min = 1, max = 1, prob = 10000 },  # Advanced Strength Pill X Recipe
+  { item = 2512281, min = 1, max = 1, prob = 10000 },  # Superior Strength Boost Potion Recipe
+  { item = 2512287, min = 1, max = 1, prob = 10000 },  # Superior Luck Boost Potion Recipe
 ]
 
 [[mob]]
 id = 8610010  # Advanced Knight A, level 177
 entries = [
+  { item = 4020013, min = 1, max = 1, prob = 10000 },  # Dream Fragment
   { item = 2870469, min = 1, max = 1, prob = 1000 },  # Advanced Knight A Familiar
   { item = 2387105, min = 1, max = 1, prob = 10000 },  # Advanced Knight A Card
+  { item = 2511007, min = 1, max = 1, prob = 1000 },  # Shiny Red Magician Symbol Recipe
+  { item = 2512030, min = 1, max = 1, prob = 1000 },  # Luck Potion IX Recipe
+  { item = 2512103, min = 1, max = 1, prob = 1000 },  # Advanced Dexterity Potion V Recipe
+  { item = 2512115, min = 1, max = 1, prob = 1000 },  # Advanced Intelligence Potion VII Recipe
+  { item = 2512129, min = 1, max = 1, prob = 1000 },  # Advanced Attack Potion I Recipe
+  { item = 2512230, min = 1, max = 1, prob = 1000 },  # Advanced Defense Pill II Recipe
+  { item = 2512254, min = 1, max = 1, prob = 1000 },  # Advanced Magic Attack Pill I Recipe
+  { item = 2512268, min = 1, max = 1, prob = 1000 },  # Legendary Hero Potion Recipe
+  { item = 2512277, min = 1, max = 1, prob = 1000 },  # Legendary Fortitude Potion Recipe
+  { item = 2512281, min = 1, max = 1, prob = 1000 },  # Superior Strength Boost Potion Recipe
+  { item = 2512284, min = 1, max = 1, prob = 1000 },  # Exceptional Intelligence Boost Potion Recipe
+  { item = 2512288, min = 1, max = 1, prob = 1000 },  # Exceptional Luck Boost Potion Recipe
 ]
 
 [[mob]]
 id = 8610011  # Advanced Knight B, level 179
 entries = [
+  { item = 4020013, min = 1, max = 1, prob = 10000 },  # Dream Fragment
   { item = 2870470, min = 1, max = 1, prob = 1000 },  # Advanced Knight B Familiar
   { item = 2387106, min = 1, max = 1, prob = 10000 },  # Advanced Knight B Card
+  { item = 2510291, min = 1, max = 1, prob = 1000 },  # Abyss Killic Recipe
+  { item = 2510301, min = 1, max = 1, prob = 1000 },  # Abyss Black Beauty Recipe
+  { item = 2512030, min = 1, max = 1, prob = 1000 },  # Luck Potion IX Recipe
+  { item = 2512036, min = 1, max = 1, prob = 1000 },  # Attack Potion V Recipe
+  { item = 2512120, min = 1, max = 1, prob = 1000 },  # Advanced Luck Potion II Recipe
+  { item = 2512132, min = 1, max = 1, prob = 1000 },  # Advanced Attack Potion IV Recipe
+  { item = 2512133, min = 1, max = 1, prob = 1000 },  # Advanced Attack Potion V Recipe
+  { item = 2512266, min = 1, max = 1, prob = 1000 },  # Superior Hero Potion Recipe
+  { item = 2512271, min = 1, max = 1, prob = 1000 },  # Legendary Blessing Potion Recipe
+  { item = 2512272, min = 1, max = 1, prob = 1000 },  # Intermediate Concentration Potion Recipe
+  { item = 2512280, min = 1, max = 1, prob = 1000 },  # Legendary Insight Potion Recipe
+  { item = 2512281, min = 1, max = 1, prob = 1000 },  # Superior Strength Boost Potion Recipe
 ]
 
 [[mob]]
 id = 8610012  # Advanced Knight C, level 180
 entries = [
+  { item = 4020013, min = 1, max = 1, prob = 10000 },  # Dream Fragment
   { item = 2870471, min = 1, max = 1, prob = 1000 },  # Advanced Knight C Familiar
   { item = 2387107, min = 1, max = 1, prob = 10000 },  # Advanced Knight C Card
+  { item = 2510284, min = 1, max = 1, prob = 1000 },  # Abyss Presto Recipe
+  { item = 2512021, min = 1, max = 1, prob = 1000 },  # Intelligence Potion VIII Recipe
+  { item = 2512022, min = 1, max = 1, prob = 1000 },  # Intelligence Potion IX Recipe
+  { item = 2512096, min = 1, max = 1, prob = 1000 },  # Advanced Strength Potion VIII Recipe
+  { item = 2512152, min = 1, max = 1, prob = 1000 },  # Advanced Strength Pill IV Recipe
+  { item = 2512170, min = 1, max = 1, prob = 1000 },  # Advanced Dexterity Pill II Recipe
+  { item = 2512267, min = 1, max = 1, prob = 1000 },  # Exceptional Hero Potion Recipe
+  { item = 2512270, min = 1, max = 1, prob = 1000 },  # Exceptional Blessing Potion Recipe
+  { item = 2512271, min = 1, max = 1, prob = 1000 },  # Legendary Blessing Potion Recipe
+  { item = 2512273, min = 1, max = 1, prob = 1000 },  # Superior Concentration Potion Recipe
+  { item = 2512285, min = 1, max = 1, prob = 1000 },  # Superior Dexterity Boost Potion Recipe
+  { item = 2512288, min = 1, max = 1, prob = 1000 },  # Exceptional Luck Boost Potion Recipe
 ]
 
 [[mob]]
 id = 8610013  # Advanced Knight D, level 182
 entries = [
+  { item = 4020013, min = 1, max = 1, prob = 10000 },  # Dream Fragment
   { item = 2870472, min = 1, max = 1, prob = 1000 },  # Advanced Knight D Familiar
   { item = 2387108, min = 1, max = 1, prob = 10000 },  # Advanced Knight D Card
+  { item = 2510248, min = 1, max = 1, prob = 1000 },  # Deimos Warrior Shield Recipe
+  { item = 2510261, min = 1, max = 1, prob = 10000 },  # Deimos Darkness Shield Recipe
+  { item = 2511027, min = 1, max = 1, prob = 1000 },  # Tenacious Exquisite Belt Recipe
+  { item = 2511035, min = 1, max = 1, prob = 1000 },  # Sharp Exquisite Belt Recipe
+  { item = 2512100, min = 1, max = 1, prob = 1000 },  # Advanced Dexterity Potion II Recipe
+  { item = 2512173, min = 1, max = 1, prob = 1000 },  # Advanced Dexterity Pill V Recipe
+  { item = 2512174, min = 1, max = 1, prob = 1000 },  # Advanced Dexterity Pill VI Recipe
+  { item = 2512190, min = 1, max = 1, prob = 1000 },  # Advanced Intelligence Pill II Recipe
+  { item = 2512268, min = 1, max = 1, prob = 1000 },  # Legendary Hero Potion Recipe
+  { item = 2512279, min = 1, max = 1, prob = 1000 },  # Exceptional Insight Potion Recipe
+  { item = 2512284, min = 1, max = 1, prob = 1000 },  # Exceptional Intelligence Boost Potion Recipe
+  { item = 2512285, min = 1, max = 1, prob = 1000 },  # Superior Dexterity Boost Potion Recipe
 ]
 
 [[mob]]
 id = 8610014  # Advanced Knight E, level 184
 entries = [
+  { item = 4020013, min = 1, max = 1, prob = 10000 },  # Dream Fragment
   { item = 2870473, min = 1, max = 1, prob = 1000 },  # Advanced Knight E Familiar
   { item = 2387109, min = 1, max = 1, prob = 10000 },  # Advanced Knight E Card
+  { item = 2510170, min = 1, max = 1, prob = 1000 },  # Giant Bullet Recipe
+  { item = 2510238, min = 1, max = 1, prob = 1000 },  # Reverse Tail Recipe
+  { item = 2510278, min = 1, max = 1, prob = 1000 },  # Abyss Cabatina Recipe
+  { item = 2510310, min = 1, max = 1, prob = 1000 },  # Abyss Tail Recipe
+  { item = 2511031, min = 1, max = 1, prob = 1000 },  # Wise Exquisite Belt Recipe
+  { item = 2511098, min = 1, max = 1, prob = 1000 },  # HP Hound Earrings Recipe
+  { item = 2512271, min = 1, max = 1, prob = 1000 },  # Legendary Blessing Potion Recipe
+  { item = 2512288, min = 1, max = 1, prob = 1000 },  # Exceptional Luck Boost Potion Recipe
 ]
 
 [[mob]]
 id = 8820001  # Pink Bean, level 180
 meso = { min = 1100000, max = 1200000, prob = 1000000 }
 entries = [
+  { item = 1102172, min = 1, max = 1, prob = 4000 },  # Timeless Moonlight
   { item = 2870379, min = 1, max = 1, prob = 5000 },  # Pink Bean Familiar
   { item = 2388043, min = 1, max = 1, prob = 10000 },  # Pink Bean
   { item = 2431661, min = 1, max = 3, prob = 1000000 },  # Pink Bean's Soul Shard
@@ -790,6 +1354,12 @@ entries = [
   { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
+  { item = 2512049, min = 1, max = 1, prob = 10000 },  # Advanced Health Potion Recipe
+  { item = 2512050, min = 1, max = 1, prob = 10000 },  # Advanced Health Pill Recipe
+  { item = 2512051, min = 1, max = 1, prob = 10000 },  # Advanced Mana Potion Recipe
+  { item = 2512052, min = 1, max = 1, prob = 10000 },  # Advanced Mana Pill Recipe
+  { item = 2512292, min = 1, max = 1, prob = 10000 },  # EXP Accumulation Potion Recipe
+  { item = 2512293, min = 1, max = 1, prob = 10000 },  # Wealth Acquisition Potion Recipe
 ]
 
 [[mob]]
@@ -904,6 +1474,23 @@ entries = [
   { item = 1482203, min = 1, max = 1, prob = 50000, group = "rvl_pirate" },  # Royal Von Leon Claw
   { item = 1492213, min = 1, max = 1, prob = 50000, group = "rvl_pirate" },  # Royal Von Leon Pistol
   { item = 1532131, min = 1, max = 1, prob = 50000, group = "rvl_pirate" },  # Royal Von Leon Siege Gun
+  { item = 2510168, min = 1, max = 1, prob = 10000 },  # Titanium Arrow for Crossbow Recipe
+  { item = 2510239, min = 1, max = 1, prob = 10000 },  # Admantium Heart Recipe
+  { item = 2512091, min = 1, max = 1, prob = 10000 },  # Advanced Strength Potion III Recipe
+  { item = 2512104, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Potion VI Recipe
+  { item = 2512125, min = 1, max = 1, prob = 10000 },  # Advanced Luck Potion VII Recipe
+  { item = 2512136, min = 1, max = 1, prob = 10000 },  # Advanced Magic Attack Potion III Recipe
+  { item = 2512231, min = 1, max = 1, prob = 10000 },  # Advanced Defense Pill III Recipe
+  { item = 2512264, min = 1, max = 1, prob = 10000 },  # Special Von Leon Transform Potion Recipe
+  { item = 2511123, min = 1, max = 1, prob = 10000 },  # White Angelic Blessing Recipe
+  { item = 2512028, min = 1, max = 1, prob = 10000 },  # Luck Potion VII Recipe
+  { item = 2512151, min = 1, max = 1, prob = 10000 },  # Advanced Strength Pill III Recipe
+  { item = 2512266, min = 1, max = 1, prob = 10000 },  # Superior Hero Potion Recipe
+  { item = 2512289, min = 1, max = 1, prob = 10000 },  # Resistance Potion Recipe
+  { item = 2512290, min = 1, max = 1, prob = 10000 },  # Cleansing Potion Recipe
+  { item = 2512291, min = 1, max = 1, prob = 10000 },  # Invincibility Potion Recipe
+  { item = 2512292, min = 1, max = 1, prob = 10000 },  # EXP Accumulation Potion Recipe
+  { item = 2512293, min = 1, max = 1, prob = 10000 },  # Wealth Acquisition Potion Recipe
 ]
 
 [[mob]]
@@ -974,6 +1561,7 @@ entries = [
   { item = 1482203, min = 1, max = 1, prob = 20000, group = "rvl_pirate" },  # Royal Von Leon Claw
   { item = 1492213, min = 1, max = 1, prob = 20000, group = "rvl_pirate" },  # Royal Von Leon Pistol
   { item = 1532131, min = 1, max = 1, prob = 20000, group = "rvl_pirate" },  # Royal Von Leon Siege Gun
+  { item = 2512264, min = 1, max = 1, prob = 10000 },  # Special Von Leon Transform Potion Recipe
 ]
 
 [[mob]]
@@ -999,6 +1587,10 @@ entries = [
   { item = 2290285, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Mystery Mastery Book
   { item = 4021019, min = 1, max = 1, prob = 3000 },  # Dream Stone
   { item = 4021020, min = 1, max = 1, prob = 3000 },  # Confusion Fragment
+  { item = 2510167, min = 1, max = 1, prob = 10000 },  # Titanium Arrow for Bow Recipe
+  { item = 2510168, min = 1, max = 1, prob = 10000 },  # Titanium Arrow for Crossbow Recipe
+  { item = 2510169, min = 1, max = 1, prob = 10000 },  # Flame Throwing Star Recipe
+  { item = 2512104, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Potion VI Recipe
 ]
 
 [[mob]]
@@ -1024,6 +1616,11 @@ entries = [
   { item = 2290285, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Mystery Mastery Book
   { item = 4021019, min = 1, max = 1, prob = 3000 },  # Dream Stone
   { item = 4021020, min = 1, max = 1, prob = 3000 },  # Confusion Fragment
+  { item = 2510243, min = 1, max = 1, prob = 10000 },  # Pure Gold Engine Recipe
+  { item = 2511039, min = 1, max = 1, prob = 10000 },  # Lucky Exquisite Belt Recipe
+  { item = 2512121, min = 1, max = 1, prob = 10000 },  # Advanced Luck Potion III Recipe
+  { item = 2512131, min = 1, max = 1, prob = 10000 },  # Advanced Attack Potion III Recipe
+  { item = 2512151, min = 1, max = 1, prob = 10000 },  # Advanced Strength Pill III Recipe
 ]
 
 [[mob]]
@@ -1049,6 +1646,11 @@ entries = [
   { item = 2290285, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Mystery Mastery Book
   { item = 4021019, min = 1, max = 1, prob = 3000 },  # Dream Stone
   { item = 4021020, min = 1, max = 1, prob = 3000 },  # Confusion Fragment
+  { item = 2511078, min = 1, max = 1, prob = 10000 },  # Luck Ring VII Recipe
+  { item = 2511101, min = 1, max = 1, prob = 10000 },  # Nimble Hound Earrings Recipe
+  { item = 2512172, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Pill IV Recipe
+  { item = 2512209, min = 1, max = 1, prob = 10000 },  # Advanced Luck Pill I Recipe
+  { item = 2512247, min = 1, max = 1, prob = 10000 },  # Advanced Attack Pill IV Recipe
 ]
 
 [[mob]]
@@ -1074,6 +1676,11 @@ entries = [
   { item = 2290285, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Mystery Mastery Book
   { item = 4021019, min = 1, max = 1, prob = 3000 },  # Dream Stone
   { item = 4021020, min = 1, max = 1, prob = 3000 },  # Confusion Fragment
+  { item = 2512090, min = 1, max = 1, prob = 10000 },  # Advanced Strength Potion II Recipe
+  { item = 2512109, min = 1, max = 1, prob = 10000 },  # Advanced Intelligence Potion I Recipe
+  { item = 2512111, min = 1, max = 1, prob = 10000 },  # Advanced Intelligence Potion III Recipe
+  { item = 2512245, min = 1, max = 1, prob = 10000 },  # Advanced Attack Pill II Recipe
+  { item = 2512257, min = 1, max = 1, prob = 10000 },  # Advanced Magic Attack Pill IV Recipe
 ]
 
 [[mob]]
@@ -1099,6 +1706,21 @@ entries = [
   { item = 2290285, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Mystery Mastery Book
   { item = 4021019, min = 1, max = 1, prob = 3000 },  # Dream Stone
   { item = 4021020, min = 1, max = 1, prob = 3000 },  # Confusion Fragment
+  { item = 2510237, min = 1, max = 1, prob = 10000 },  # Reverse Wings Recipe
+  { item = 2511019, min = 1, max = 1, prob = 10000 },  # Shiny Red Pirate Symbol Recipe
+  { item = 2512105, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Potion VII Recipe
+  { item = 2512125, min = 1, max = 1, prob = 10000 },  # Advanced Luck Potion VII Recipe
+  { item = 2512175, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Pill VII Recipe
+  { item = 2512237, min = 1, max = 1, prob = 10000 },  # Advanced Defense Pill IX Recipe
+  { item = 2510286, min = 1, max = 1, prob = 10000 },  # Abyss Charlston Recipe
+  { item = 2510309, min = 1, max = 1, prob = 10000 },  # Abyss Wings Recipe
+  { item = 2512138, min = 1, max = 1, prob = 10000 },  # Advanced Magic Attack Potion V Recipe
+  { item = 2512273, min = 1, max = 1, prob = 10000 },  # Superior Concentration Potion Recipe
+  { item = 2512274, min = 1, max = 1, prob = 10000 },  # Exceptional Concentration Potion Recipe
+  { item = 2512278, min = 1, max = 1, prob = 10000 },  # Superior Insight Potion Recipe
+  { item = 2512280, min = 1, max = 1, prob = 10000 },  # Legendary Insight Potion Recipe
+  { item = 2512282, min = 1, max = 1, prob = 10000 },  # Exceptional Strength Boost Potion Recipe
+  { item = 2512285, min = 1, max = 1, prob = 10000 },  # Superior Dexterity Boost Potion Recipe
 ]
 
 [[mob]]
@@ -1230,6 +1852,13 @@ entries = [
   { item = 1532110, min = 1, max = 1, prob = 400 },  # Terminus Scorcher
   { item = 1542068, min = 1, max = 1, prob = 400 },  # Terminus Grand Master
   { item = 1552068, min = 1, max = 1, prob = 400 },  # Terminus Summoner
+  { item = 2512061, min = 1, max = 1, prob = 10000 },  # Advanced Mana Boost Potion Recipe
+  { item = 2510476, min = 1, max = 1, prob = 10000 },  # Abyss Persona Recipe
+  { item = 2512289, min = 1, max = 1, prob = 10000 },  # Resistance Potion Recipe
+  { item = 2512290, min = 1, max = 1, prob = 10000 },  # Cleansing Potion Recipe
+  { item = 2512291, min = 1, max = 1, prob = 10000 },  # Invincibility Potion Recipe
+  { item = 2512292, min = 1, max = 1, prob = 10000 },  # EXP Accumulation Potion Recipe
+  { item = 2512293, min = 1, max = 1, prob = 10000 },  # Wealth Acquisition Potion Recipe
 ]
 
 [[mob]]
@@ -1260,6 +1889,11 @@ entries = [
   { item = 2430692, min = 1, max = 1, prob = 200000 },  # Nebulite Box
   { item = 2711003, min = 1, max = 1, prob = 150000 },  # Master Craftsman's Cube
   { item = 2711004, min = 1, max = 1, prob = 50000 },  # Meister's Cube
+  { item = 2512049, min = 1, max = 1, prob = 10000 },  # Advanced Health Potion Recipe
+  { item = 2512050, min = 1, max = 1, prob = 10000 },  # Advanced Health Pill Recipe
+  { item = 2512051, min = 1, max = 1, prob = 10000 },  # Advanced Mana Potion Recipe
+  { item = 2512052, min = 1, max = 1, prob = 10000 },  # Advanced Mana Pill Recipe
+  { item = 2512293, min = 1, max = 1, prob = 10000 },  # Wealth Acquisition Potion Recipe
 ]
 
 [[mob]]
@@ -1306,4 +1940,16 @@ entries = [
 id = 9300304  # Arkarium, level 120
 entries = [
   { item = 4033117, min = 1, max = 1, prob = 1000000, quest = 20758 },  # Stained Soul
+]
+
+[[mob]]
+id = 8220016  # Corrupted Wyvern
+entries = [
+  { item = 2512153, min = 1, max = 1, prob = 1000 },  # Advanced Strength Pill V Recipe
+]
+
+[[mob]]
+id = 8220020  # Corrupted Chief Memory Guardian
+entries = [
+  { item = 2512098, min = 1, max = 1, prob = 1000 },  # Advanced Strength Potion X Recipe
 ]

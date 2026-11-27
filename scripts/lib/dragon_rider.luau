@@ -73,6 +73,15 @@ dragonRider.box = {
 	[5] = { item = 2430380, table = 2022656 },
 }
 
+local extraBoxWeapons = {
+	[2430376] = { 1232009, 1312094, 1322134, 1542047 },
+	[2430377] = { 1212009, 1252009, 1552047 },
+	[2430378] = { 1242009, 1362014 },
+	[2430379] = { 1522013 },
+	[2430380] = { 1222009 },
+}
+local extraWeaponChancePercent = 10
+
 dragonRider.rules = {
 	-- PQuest 1210 rewardEXP Normal, the tier Dimensional Schism pays
 	stageExpPercent = 2,
@@ -167,7 +176,13 @@ function dragonRider.openBox(speaker: Npc, user: User, boxId: number)
 	if box == nil then
 		return
 	end
-	local itemId, count = user:rollItemReward(box.table, boxId)
+	local weapons = extraBoxWeapons[boxId]
+	local itemId, count
+	if weapons and math.random(100) <= extraWeaponChancePercent then
+		itemId, count = weapons[math.random(#weapons)], 1
+	else
+		itemId, count = user:rollItemReward(box.table, boxId)
+	end
 	if itemId == 0 then
 		speaker:sayOk("Make room in your Equip and Use inventories to open the box.")
 		return

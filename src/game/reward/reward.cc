@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -27,6 +28,7 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/secondary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "util/ascii.h"
 #include "util/numeric.h"
 #include "util/rng.h"
 #include "util/toml_reader.h"
@@ -34,6 +36,7 @@
 #include "wz/mob_info.h"
 #include "wz/quest_info.h"
 #include "wz/reactor_info.h"
+#include "wz/string_info.h"
 
 namespace lonems::game::reward {
 
@@ -72,6 +75,32 @@ int64_t AddPercent(const int64_t base, const int64_t percent) {
   return std::clamp<int64_t>(base, 0, kInt32Max) * factor / util::kPercent;
 }
 
+constexpr size_t kMaxDropSearchQueryLength = 64;
+constexpr size_t kMaxDropSearchResults = 64;
+constexpr size_t kTrigramDirectScanLimit = 64;
+constexpr uint64_t kFnvOffsetBasis = 14695981039346656037ULL;
+constexpr uint64_t kFnvPrime = 1099511628211ULL;
+
+uint64_t HashLowerName(const std::string_view text) noexcept {
+  uint64_t hash = kFnvOffsetBasis;
+  for (const char byte : text) {
+    hash ^= static_cast<unsigned char>(byte);
+    hash *= kFnvPrime;
+  }
+  return hash;
+}
+
+int32_t PackBigram(const char a, const char b) noexcept {
+  return (static_cast<int32_t>(static_cast<unsigned char>(a)) << 8) |
+         static_cast<int32_t>(static_cast<unsigned char>(b));
+}
+
+int32_t PackTrigram(const char a, const char b, const char c) noexcept {
+  return (static_cast<int32_t>(static_cast<unsigned char>(a)) << 16) |
+         (static_cast<int32_t>(static_cast<unsigned char>(b)) << 8) |
+         static_cast<int32_t>(static_cast<unsigned char>(c));
+}
+
 void RollEntry(const RewardEntry& entry, const RewardRates& rates,
                const wz::MobTemplate& mob,
                const std::span<const uint16_t> active_quests, util::Rng& rng,
@@ -83,21 +112,7 @@ void RollEntry(const RewardEntry& entry, const RewardRates& rates,
       !std::ranges::contains(active_quests, entry.quest_id)) {
     return;
   }
-  int64_t bonus_r =
-      int64_t{rates.drop_bonus_r} +
-      (ItemUpApplies(rates.item_up, entry.item_id, mob) ? rates.item_up.rate
-                                                        : 0);
-  if (rates.field != nullptr) {
-    bonus_r += rates.field->drop_rate;
-    for (const ItemDropRateRange& range : rates.field->item_rates) {
-      if (entry.item_id >= range.first && entry.item_id <= range.last) {
-        bonus_r += range.rate;
-      }
-    }
-  }
-  const int64_t prob = std::min<int64_t>(
-      constants::kRewardProbMax,
-      AddPercent(int64_t{entry.prob} * rates.drop_rate, bonus_r));
+  const int32_t prob = EffectiveEntryProb(entry, rates, mob);
   if (!rng.Roll(prob, constants::kRewardProbMax)) {
     return;
   }
@@ -541,52 +556,462 @@ void LoadRewardFiles(
 RewardInfo::RewardInfo(std::vector<MobReward> mobs,
                        std::vector<RewardEntry> entries,
                        std::vector<GlobalReward> globals,
-                       std::vector<ReactorReward> reactors)
+                       std::vector<ReactorReward> reactors,
+                       const wz::StringInfo* const strings)
     : mobs_(std::move(mobs)),
       reactors_(std::move(reactors)),
       entries_(std::move(entries)),
-      globals_(std::move(globals)) {
+      globals_(std::move(globals)),
+      globals_by_item_(globals_) {
   std::ranges::sort(mobs_, {}, &MobReward::mob_id);
   std::ranges::sort(reactors_, {}, &ReactorReward::reactor_id);
+  mob_index_.Build(mobs_, &MobReward::mob_id);
+  reactor_index_.Build(reactors_, &ReactorReward::reactor_id);
+
+  std::ranges::sort(globals_by_item_, {}, [](const GlobalReward& reward) {
+    return std::tuple(reward.entry.item_id, reward.min_level, reward.max_level);
+  });
+  for (size_t i = 0; i < globals_by_item_.size();) {
+    const int32_t item_id = globals_by_item_[i].entry.item_id;
+    size_t end = i + 1;
+    while (end < globals_by_item_.size() &&
+           globals_by_item_[end].entry.item_id == item_id) {
+      ++end;
+    }
+    if (item_id != 0) {
+      global_ranges_.push_back({.key = item_id,
+                                .first = static_cast<uint32_t>(i),
+                                .count = static_cast<uint32_t>(end - i)});
+    }
+    i = end;
+  }
+  global_ranges_.shrink_to_fit();
+  global_index_.Build(global_ranges_, &ItemRange::key);
+
   for (const MobReward& mob : mobs_) {
     for (const RewardEntry& entry : this->entries(mob)) {
       if (entry.item_id != 0 && entry.prob > 0) {
         droppers_.push_back(ItemDropper{.item_id = entry.item_id,
                                         .mob_id = mob.mob_id,
-                                        .quest_id = entry.quest_id});
+                                        .min = entry.min,
+                                        .max = entry.max,
+                                        .prob = entry.prob,
+                                        .quest_id = entry.quest_id,
+                                        .group_size = entry.group_size});
       }
     }
   }
-  const auto key = [](const ItemDropper& dropper) {
+  const auto identity = [](const ItemDropper& dropper) {
     return std::tuple(dropper.item_id, dropper.mob_id, dropper.quest_id);
   };
-  std::ranges::sort(droppers_, {}, key);
+  const auto sort_key = [](const ItemDropper& dropper) {
+    const int32_t unit = std::max<int32_t>(dropper.group_size, 1);
+    return std::tuple(dropper.item_id, dropper.mob_id, dropper.quest_id,
+                      -(dropper.prob / unit));
+  };
+  std::ranges::sort(droppers_, {}, sort_key);
   const auto [first, last] = std::ranges::unique(
       droppers_, [&](const ItemDropper& left, const ItemDropper& right) {
-        return key(left) == key(right);
+        return identity(left) == identity(right);
       });
   droppers_.erase(first, last);
   droppers_.shrink_to_fit();
+
+  for (size_t i = 0; i < droppers_.size();) {
+    const int32_t item_id = droppers_[i].item_id;
+    size_t end = i + 1;
+    while (end < droppers_.size() && droppers_[end].item_id == item_id) {
+      ++end;
+    }
+    dropper_ranges_.push_back({.key = item_id,
+                               .first = static_cast<uint32_t>(i),
+                               .count = static_cast<uint32_t>(end - i)});
+    i = end;
+  }
+  dropper_ranges_.shrink_to_fit();
+  dropper_index_.Build(dropper_ranges_, &ItemRange::key);
+
+  if (strings != nullptr) {
+    BuildNameIndex(*strings);
+  }
+}
+
+void RewardInfo::BuildNameIndex(const wz::StringInfo& strings) {
+  std::vector<int32_t> item_ids;
+  item_ids.reserve(dropper_ranges_.size() + global_ranges_.size());
+  size_t drop_i = 0;
+  size_t global_i = 0;
+  while (drop_i < dropper_ranges_.size() || global_i < global_ranges_.size()) {
+    int32_t next_id = 0;
+    if (global_i == global_ranges_.size() ||
+        (drop_i < dropper_ranges_.size() &&
+         dropper_ranges_[drop_i].key < global_ranges_[global_i].key)) {
+      next_id = dropper_ranges_[drop_i++].key;
+    } else if (drop_i == dropper_ranges_.size() ||
+               global_ranges_[global_i].key < dropper_ranges_[drop_i].key) {
+      next_id = global_ranges_[global_i++].key;
+    } else {
+      next_id = dropper_ranges_[drop_i++].key;
+      ++global_i;
+    }
+    item_ids.push_back(next_id);
+  }
+
+  droppable_items_.reserve(item_ids.size());
+  for (const int32_t item_id : item_ids) {
+    const std::string_view name = util::TrimAscii(strings.GetItemName(item_id));
+    if (name.empty()) {
+      continue;
+    }
+    const size_t length =
+        std::min<size_t>(name.size(), std::numeric_limits<uint16_t>::max());
+    const auto offset = static_cast<uint32_t>(droppable_lower_names_.size());
+    droppable_lower_names_.reserve(droppable_lower_names_.size() + length);
+    for (size_t i = 0; i < length; ++i) {
+      droppable_lower_names_.push_back(util::ToLowerAscii(name[i]));
+    }
+    droppable_items_.push_back({.item_id = item_id,
+                                .name_offset = offset,
+                                .name_length = static_cast<uint16_t>(length)});
+  }
+  droppable_items_.shrink_to_fit();
+  droppable_lower_names_.shrink_to_fit();
+  if (droppable_items_.empty()) {
+    return;
+  }
+
+  std::vector<uint32_t> by_name(droppable_items_.size());
+  for (size_t i = 0; i < by_name.size(); ++i) {
+    by_name[i] = static_cast<uint32_t>(i);
+  }
+  std::ranges::sort(by_name, [&](const uint32_t left, const uint32_t right) {
+    const std::string_view left_name = DroppableLowerName(left);
+    const std::string_view right_name = DroppableLowerName(right);
+    if (left_name != right_name) {
+      return left_name < right_name;
+    }
+    return droppable_items_[left].item_id < droppable_items_[right].item_id;
+  });
+
+  std::vector<ExactNameSlot> exact_entries;
+  exact_name_items_.reserve(by_name.size());
+  for (size_t i = 0; i < by_name.size();) {
+    const std::string_view name = DroppableLowerName(by_name[i]);
+    const auto first = static_cast<uint32_t>(exact_name_items_.size());
+    size_t end = i;
+    while (end < by_name.size() && DroppableLowerName(by_name[end]) == name) {
+      exact_name_items_.push_back(droppable_items_[by_name[end]].item_id);
+      ++end;
+    }
+    exact_entries.push_back({.hash = HashLowerName(name),
+                             .sample_index = by_name[i],
+                             .first = first,
+                             .count = static_cast<uint32_t>(end - i)});
+    i = end;
+  }
+  exact_name_items_.shrink_to_fit();
+
+  const size_t exact_target =
+      std::max<size_t>(((exact_entries.size() * 5) + 2) / 3, 2);
+  const size_t exact_capacity = std::bit_ceil(exact_target);
+  exact_name_slots_.assign(exact_capacity, ExactNameSlot{});
+  exact_name_mask_ = static_cast<uint32_t>(exact_capacity - 1);
+  for (const ExactNameSlot& entry : exact_entries) {
+    uint32_t pos = static_cast<uint32_t>(entry.hash) & exact_name_mask_;
+    while (exact_name_slots_[pos].count != 0) {
+      pos = (pos + 1) & exact_name_mask_;
+    }
+    exact_name_slots_[pos] = entry;
+  }
+
+  std::vector<std::pair<int32_t, uint32_t>> bigrams;
+  std::vector<std::pair<int32_t, uint32_t>> trigrams;
+  bigrams.reserve(droppable_lower_names_.size());
+  trigrams.reserve(droppable_lower_names_.size());
+  for (uint32_t i = 0; i < droppable_items_.size(); ++i) {
+    const std::string_view name = DroppableLowerName(i);
+    for (size_t pos = 0; pos + 1 < name.size(); ++pos) {
+      bigrams.emplace_back(PackBigram(name[pos], name[pos + 1]), i);
+    }
+    for (size_t pos = 0; pos + 2 < name.size(); ++pos) {
+      trigrams.emplace_back(
+          PackTrigram(name[pos], name[pos + 1], name[pos + 2]), i);
+    }
+  }
+
+  const auto build_ngrams = [](std::vector<std::pair<int32_t, uint32_t>>& pairs,
+                               std::vector<ItemRange>& ranges,
+                               std::vector<uint32_t>& postings,
+                               util::FlatIntIndex& index) {
+    std::ranges::sort(pairs);
+    const auto [dup_first, dup_last] = std::ranges::unique(pairs);
+    pairs.erase(dup_first, dup_last);
+    postings.reserve(pairs.size());
+    for (size_t i = 0; i < pairs.size();) {
+      const int32_t key = pairs[i].first;
+      const auto first = static_cast<uint32_t>(postings.size());
+      size_t end = i;
+      while (end < pairs.size() && pairs[end].first == key) {
+        postings.push_back(pairs[end].second);
+        ++end;
+      }
+      ranges.push_back({.key = key,
+                        .first = first,
+                        .count = static_cast<uint32_t>(end - i)});
+      i = end;
+    }
+    ranges.shrink_to_fit();
+    postings.shrink_to_fit();
+    index.Build(ranges, &ItemRange::key);
+  };
+
+  build_ngrams(bigrams, bigram_ranges_, bigram_postings_, bigram_index_);
+  build_ngrams(trigrams, trigram_ranges_, trigram_postings_, trigram_index_);
+}
+
+std::string_view RewardInfo::DroppableLowerName(const size_t index) const {
+  const DroppableItem& item = droppable_items_[index];
+  return std::string_view(droppable_lower_names_)
+      .substr(item.name_offset, item.name_length);
 }
 
 std::span<const ItemDropper> RewardInfo::GetDroppers(
     const int32_t item_id) const {
-  const auto [first, last] =
-      std::ranges::equal_range(droppers_, item_id, {}, &ItemDropper::item_id);
-  return {first, last};
+  const ItemRange* range = dropper_index_.Lookup(dropper_ranges_, item_id);
+  return range != nullptr
+             ? std::span(droppers_).subspan(range->first, range->count)
+             : std::span<const ItemDropper>{};
+}
+
+std::span<const GlobalReward> RewardInfo::GetGlobalRewards(
+    const int32_t item_id) const {
+  const ItemRange* range = global_index_.Lookup(global_ranges_, item_id);
+  return range != nullptr
+             ? std::span(globals_by_item_).subspan(range->first, range->count)
+             : std::span<const GlobalReward>{};
+}
+
+bool RewardInfo::HasDroppers(const int32_t item_id) const {
+  return dropper_index_.Find(item_id) != util::FlatIntIndex::kNotFound ||
+         global_index_.Find(item_id) != util::FlatIntIndex::kNotFound;
+}
+
+std::span<const int32_t> RewardInfo::FindExactDroppableItems(
+    const std::string_view name) const {
+  const std::string_view trimmed = util::TrimAscii(name);
+  if (trimmed.empty() || exact_name_slots_.empty() ||
+      trimmed.size() > kMaxDropSearchQueryLength) {
+    return {};
+  }
+  std::array<char, kMaxDropSearchQueryLength> lower{};
+  for (size_t i = 0; i < trimmed.size(); ++i) {
+    lower[i] = util::ToLowerAscii(trimmed[i]);
+  }
+  const std::string_view needle(lower.data(), trimmed.size());
+  const uint64_t hash = HashLowerName(needle);
+  uint32_t pos = static_cast<uint32_t>(hash) & exact_name_mask_;
+  while (exact_name_slots_[pos].count != 0) {
+    const ExactNameSlot& slot = exact_name_slots_[pos];
+    if (slot.hash == hash && DroppableLowerName(slot.sample_index) == needle) {
+      return std::span(exact_name_items_).subspan(slot.first, slot.count);
+    }
+    pos = (pos + 1) & exact_name_mask_;
+  }
+  return {};
+}
+
+DroppableItemSearchResult RewardInfo::SearchDroppableItems(
+    const std::string_view query, const std::span<int32_t> out) const {
+  const std::string_view trimmed = util::TrimAscii(query);
+  if (trimmed.empty() || out.empty()) {
+    return {};
+  }
+
+  struct RankedMatch {
+    int32_t item_id = 0;
+    uint16_t name_length = 0;
+    uint8_t rank = 0;
+  };
+  const auto better = [](const RankedMatch& left, const RankedMatch& right) {
+    return std::tuple(left.rank, left.name_length, left.item_id) <
+           std::tuple(right.rank, right.name_length, right.item_id);
+  };
+
+  std::array<RankedMatch, kMaxDropSearchResults> top{};
+  const size_t limit = std::min(out.size(), top.size());
+  size_t count = 0;
+  size_t total = 0;
+  const auto push = [&](const RankedMatch match) {
+    ++total;
+    if (count < limit) {
+      top[count++] = match;
+      size_t i = count - 1;
+      while (i > 0 && better(top[i], top[i - 1])) {
+        std::swap(top[i], top[i - 1]);
+        --i;
+      }
+      return;
+    }
+    if (!better(match, top[count - 1])) {
+      return;
+    }
+    top[count - 1] = match;
+    size_t i = count - 1;
+    while (i > 0 && better(top[i], top[i - 1])) {
+      std::swap(top[i], top[i - 1]);
+      --i;
+    }
+  };
+
+  int32_t exact_id = 0;
+  if (const std::optional<int32_t> parsed = util::ParseInt32(trimmed);
+      parsed && *parsed > 0 && HasDroppers(*parsed)) {
+    exact_id = *parsed;
+    push({.item_id = exact_id, .name_length = 0, .rank = 0});
+  }
+
+  if (trimmed.size() <= kMaxDropSearchQueryLength &&
+      !droppable_items_.empty()) {
+    std::array<char, kMaxDropSearchQueryLength> lower{};
+    for (size_t i = 0; i < trimmed.size(); ++i) {
+      lower[i] = util::ToLowerAscii(trimmed[i]);
+    }
+    const std::string_view needle(lower.data(), trimmed.size());
+
+    const auto consider = [&](const uint32_t index) {
+      const DroppableItem& item = droppable_items_[index];
+      if (item.item_id == exact_id) {
+        return;
+      }
+      const std::string_view name = DroppableLowerName(index);
+      const size_t pos = name.find(needle);
+      if (pos == std::string_view::npos) {
+        return;
+      }
+      uint8_t rank = 4;
+      if (name.size() == needle.size()) {
+        rank = 1;
+      } else if (pos == 0) {
+        rank = 2;
+      } else if (!util::IsAlnumAscii(name[pos - 1])) {
+        rank = 3;
+      }
+      push({.item_id = item.item_id,
+            .name_length = item.name_length,
+            .rank = rank});
+    };
+
+    if (needle.size() == 1) {
+      for (uint32_t i = 0; i < droppable_items_.size(); ++i) {
+        consider(i);
+      }
+    } else if (needle.size() == 2) {
+      if (const ItemRange* range = bigram_index_.Lookup(
+              bigram_ranges_, PackBigram(needle[0], needle[1]))) {
+        for (const uint32_t index :
+             std::span(bigram_postings_).subspan(range->first, range->count)) {
+          consider(index);
+        }
+      }
+    } else {
+      const ItemRange* smallest = nullptr;
+      const ItemRange* second = nullptr;
+      bool possible = true;
+      for (size_t i = 0; i + 2 < needle.size(); ++i) {
+        const ItemRange* range = trigram_index_.Lookup(
+            trigram_ranges_,
+            PackTrigram(needle[i], needle[i + 1], needle[i + 2]));
+        if (range == nullptr) {
+          possible = false;
+          break;
+        }
+        if (smallest == nullptr || range->count < smallest->count) {
+          if (smallest != range) {
+            second = smallest;
+            smallest = range;
+          }
+        } else if (range != smallest &&
+                   (second == nullptr || range->count < second->count)) {
+          second = range;
+        }
+      }
+      if (possible && smallest != nullptr) {
+        const std::span<const uint32_t> primary =
+            std::span(trigram_postings_)
+                .subspan(smallest->first, smallest->count);
+        if (second != nullptr && primary.size() > kTrigramDirectScanLimit) {
+          const std::span<const uint32_t> filter =
+              std::span(trigram_postings_)
+                  .subspan(second->first, second->count);
+          size_t a = 0;
+          size_t b = 0;
+          while (a < primary.size() && b < filter.size()) {
+            if (primary[a] == filter[b]) {
+              consider(primary[a]);
+              ++a;
+              ++b;
+            } else if (primary[a] < filter[b]) {
+              ++a;
+            } else {
+              ++b;
+            }
+          }
+        } else {
+          for (const uint32_t index : primary) {
+            consider(index);
+          }
+        }
+      }
+    }
+  }
+
+  for (size_t i = 0; i < count; ++i) {
+    out[i] = top[i].item_id;
+  }
+  return {.count = count, .total_matches = total};
 }
 
 const MobReward* RewardInfo::GetMob(const int32_t mob_id) const {
-  const auto found =
-      std::ranges::lower_bound(mobs_, mob_id, {}, &MobReward::mob_id);
-  return found == mobs_.end() || found->mob_id != mob_id ? nullptr : &*found;
+  return mob_index_.Lookup(mobs_, mob_id);
 }
 
 const ReactorReward* RewardInfo::GetReactor(const int32_t reactor_id) const {
-  const auto found = std::ranges::lower_bound(reactors_, reactor_id, {},
-                                              &ReactorReward::reactor_id);
-  return found == reactors_.end() || found->reactor_id != reactor_id ? nullptr
-                                                                     : &*found;
+  return reactor_index_.Lookup(reactors_, reactor_id);
+}
+
+int32_t EffectiveEntryProb(const RewardEntry& entry, const RewardRates& rates,
+                           const wz::MobTemplate& mob) {
+  int64_t bonus_r =
+      int64_t{rates.drop_bonus_r} +
+      (ItemUpApplies(rates.item_up, entry.item_id, mob) ? rates.item_up.rate
+                                                        : 0);
+  if (rates.field != nullptr) {
+    bonus_r += rates.field->drop_rate;
+    for (const ItemDropRateRange& range : rates.field->item_rates) {
+      if (entry.item_id >= range.first && entry.item_id <= range.last) {
+        bonus_r += range.rate;
+      }
+    }
+  }
+  return static_cast<int32_t>(std::min<int64_t>(
+      constants::kRewardProbMax,
+      AddPercent(int64_t{entry.prob} * rates.drop_rate, bonus_r)));
+}
+
+double EffectiveDropChancePercent(const RewardEntry& entry,
+                                  const RewardRates& rates,
+                                  const wz::MobTemplate& mob) {
+  const int32_t prob = EffectiveEntryProb(entry, rates, mob);
+  const double unit =
+      static_cast<double>(std::max<uint8_t>(entry.group_size, 1));
+  return static_cast<double>(prob) / unit /
+         static_cast<double>(constants::kRewardProbMax) * util::kPercentDouble;
+}
+
+int32_t EffectiveMesoAmount(const int32_t base, const RewardRates& rates) {
+  const int64_t amount =
+      AddPercent(int64_t{base} * rates.meso_rate, rates.meso_bonus_r);
+  return static_cast<int32_t>(std::clamp<int64_t>(amount, 1, kInt32Max));
 }
 
 std::optional<MesoReward> GetMesoRule(const wz::MobTemplate& mob) {
@@ -614,16 +1039,13 @@ void Roll(const RewardInfo& info, const wz::MobTemplate& mob,
       if (!rng.Roll(meso->prob, constants::kRewardProbMax)) {
         continue;
       }
-      const int64_t amount = AddPercent(
-          int64_t{rng.NextInt(meso->min, meso->max)} * rates.meso_rate,
-          rates.meso_bonus_r);
-      out.rolls[out.size++] = RewardRoll{
-          .item_id = 0,
-          .count = 0,
-          .meso =
-              static_cast<int32_t>(std::clamp<int64_t>(amount, 1, kInt32Max)),
-          .quest_id = 0,
-          .period_minutes = 0};
+      const int32_t amount =
+          EffectiveMesoAmount(rng.NextInt(meso->min, meso->max), rates);
+      out.rolls[out.size++] = RewardRoll{.item_id = 0,
+                                         .count = 0,
+                                         .meso = amount,
+                                         .quest_id = 0,
+                                         .period_minutes = 0};
     }
   }
   if (table != nullptr) {
@@ -1139,7 +1561,7 @@ RewardLoadResult LoadRewardInfo(const std::filesystem::path& root) {
   }
   result.info = std::make_shared<const RewardInfo>(
       std::move(mobs), std::move(entries), std::move(globals),
-      std::move(reactors));
+      std::move(reactors), &wz::StringInfo::Get());
   return result;
 }
 

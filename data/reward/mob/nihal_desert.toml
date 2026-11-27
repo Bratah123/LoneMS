@@ -25,6 +25,7 @@ entries = [
   { item = 1452011, min = 1, max = 1, prob = 4000 },  # Golden Hinkel
   { item = 2870025, min = 1, max = 1, prob = 1000 },  # Desert Rabbit (F) Familiar
   { item = 2384076, min = 1, max = 1, prob = 10000 },  # Desert Rabbit (F) Card
+  { item = 2512055, min = 1, max = 1, prob = 10000 },  # Blessing Potion Recipe
 ]
 
 [[mob]]
@@ -49,6 +50,7 @@ entries = [
   { item = 1452004, min = 1, max = 1, prob = 4000 },  # Asianic Bow
   { item = 2870026, min = 1, max = 1, prob = 1000 },  # Desert Rabbit (M) Familiar
   { item = 2384079, min = 1, max = 1, prob = 10000 },  # Desert Rabbit (M) Card
+  { item = 2512054, min = 1, max = 1, prob = 10000 },  # Mana Boost Potion Recipe
 ]
 
 [[mob]]
@@ -73,6 +75,7 @@ entries = [
   { item = 1322018, min = 1, max = 1, prob = 4000 },  # Tamus
   { item = 2870027, min = 1, max = 1, prob = 1000 },  # Jr. Cactus Familiar
   { item = 2384083, min = 1, max = 1, prob = 10000 },  # Jr. Cactus Card
+  { item = 2512055, min = 1, max = 1, prob = 1000 },  # Blessing Potion Recipe
 ]
 
 [[mob]]
@@ -96,6 +99,7 @@ entries = [
   { item = 1472027, min = 1, max = 1, prob = 4000 },  # Green Scarab
   { item = 2870028, min = 1, max = 1, prob = 1000 },  # Cactus Familiar
   { item = 2384095, min = 1, max = 1, prob = 10000 },  # Cactus Card
+  { item = 2512053, min = 1, max = 1, prob = 10000 },  # Health Boost Potion Recipe
 ]
 
 [[mob]]
@@ -120,6 +124,7 @@ entries = [
   { item = 1442019, min = 1, max = 1, prob = 4000 },  # Eclipse
   { item = 2870029, min = 1, max = 1, prob = 1000 },  # Royal Cactus Familiar
   { item = 2385045, min = 1, max = 1, prob = 10000 },  # Royal Cactus Card
+  { item = 2512059, min = 1, max = 1, prob = 10000 },  # Luck Boost Potion Recipe
 ]
 
 [[mob]]
@@ -143,6 +148,7 @@ entries = [
   { item = 1402015, min = 1, max = 1, prob = 4000 },  # Heaven's Gate
   { item = 2870030, min = 1, max = 1, prob = 1000 },  # Bellamoa Familiar
   { item = 2384090, min = 1, max = 1, prob = 10000 },  # Bellamoa Card
+  { item = 2510172, min = 1, max = 1, prob = 1000 },  # Android (F) Recipe
 ]
 
 [[mob]]
@@ -165,6 +171,7 @@ entries = [
   { item = 1422012, min = 1, max = 1, prob = 4000 },  # The Morningstar
   { item = 2870031, min = 1, max = 1, prob = 1000 },  # Ear Plug Plead Familiar
   { item = 2384092, min = 1, max = 1, prob = 10000 },  # Ear Plug Plead Card
+  { item = 2512057, min = 1, max = 1, prob = 10000 },  # Dexterity Boost Potion Recipe
 ]
 
 [[mob]]
@@ -187,6 +194,7 @@ entries = [
   { item = 2070002, min = 1, max = 1, prob = 10000 },  # Mokbi Throwing-Stars, dump
   { item = 2870032, min = 1, max = 1, prob = 1000 },  # Scarf Plead Familiar
   { item = 2385050, min = 1, max = 1, prob = 10000 },  # Scarf Plead Card
+  { item = 2512058, min = 1, max = 1, prob = 1000 },  # Intelligence Boost Potion Recipe
 ]
 
 [[mob]]
@@ -213,6 +221,7 @@ entries = [
   { item = 1402012, min = 1, max = 1, prob = 4000 },  # Doombringer
   { item = 2870033, min = 1, max = 1, prob = 1000 },  # Meerkat Familiar
   { item = 2385046, min = 1, max = 1, prob = 10000 },  # Meerkat Card
+  { item = 2512260, min = 1, max = 1, prob = 10000 },  # Giant Potion Recipe
 ]
 
 [[mob]]
@@ -234,6 +243,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 2070003, min = 1, max = 1, prob = 10000 },  # Kumbi Throwing-Stars, dump
   { item = 2385051, min = 1, max = 1, prob = 10000 },  # Sand Rat Card
+  { item = 2512055, min = 1, max = 1, prob = 1000 },  # Blessing Potion Recipe
 ]
 
 [[mob]]
@@ -258,6 +268,7 @@ entries = [
   { item = 1472031, min = 1, max = 1, prob = 4000 },  # Black Mamba
   { item = 2870035, min = 1, max = 1, prob = 1000 },  # Scorpion Familiar
   { item = 2385060, min = 1, max = 1, prob = 10000 },  # Scorpion Card
+  { item = 2512055, min = 1, max = 1, prob = 10000 },  # Blessing Potion Recipe
 ]
 
 [[mob]]
@@ -281,6 +292,7 @@ entries = [
   { item = 1492010, min = 1, max = 1, prob = 4000 },  # Infinity's Wrath
   { item = 2870066, min = 1, max = 1, prob = 1000 },  # Sand Dwarf Familiar
   { item = 2385070, min = 1, max = 1, prob = 10000 },  # Sand Dwarf Card
+  { item = 2510172, min = 1, max = 1, prob = 1000 },  # Android (F) Recipe
 ]
 
 [[mob]]
@@ -302,6 +314,7 @@ entries = [
   { item = 1322019, min = 1, max = 1, prob = 4000 },  # The Judgement
   { item = 2870067, min = 1, max = 1, prob = 1000 },  # Kiyo Familiar
   { item = 2385056, min = 1, max = 1, prob = 10000 },  # Kiyo Card
+  { item = 2512054, min = 1, max = 1, prob = 1000 },  # Mana Boost Potion Recipe
 ]
 
 [[mob]]
@@ -328,6 +341,7 @@ entries = [
   { item = 1492010, min = 1, max = 1, prob = 4000 },  # Infinity's Wrath
   { item = 2870071, min = 1, max = 1, prob = 1000 },  # Cube Slime Familiar
   { item = 2385053, min = 1, max = 1, prob = 10000 },  # Cube Slime Card
+  { item = 2510172, min = 1, max = 1, prob = 1000 },  # Android (F) Recipe
 ]
 
 [[mob]]
@@ -352,6 +366,7 @@ entries = [
   { item = 1462011, min = 1, max = 1, prob = 4000 },  # Fire Raven
   { item = 2870072, min = 1, max = 1, prob = 1000 },  # Dark Sand Dwarf Familiar
   { item = 2385071, min = 1, max = 1, prob = 10000 },  # Dark Sand Dwarf Card
+  { item = 2512053, min = 1, max = 1, prob = 1000 },  # Health Boost Potion Recipe
 ]
 
 [[mob]]
@@ -376,6 +391,7 @@ entries = [
   { item = 1332027, min = 1, max = 1, prob = 4000 },  # Varkit
   { item = 2870073, min = 1, max = 1, prob = 1000 },  # Rumo Familiar
   { item = 2385061, min = 1, max = 1, prob = 10000 },  # Rumo Card
+  { item = 2512059, min = 1, max = 1, prob = 1000 },  # Luck Boost Potion Recipe
 ]
 
 [[mob]]
@@ -402,11 +418,13 @@ entries = [
   { item = 1332023, min = 1, max = 1, prob = 4000 },  # Dragon's Tail
   { item = 2870074, min = 1, max = 1, prob = 1000 },  # Triple Rumo Familiar
   { item = 2385064, min = 1, max = 1, prob = 10000 },  # Triple Rumo Card
+  { item = 2511106, min = 1, max = 1, prob = 1000 },  # Angelic Blessing Recipe
 ]
 
 [[mob]]
 id = 3220001  # Deo, level 90
 entries = [
+  { item = 4032931, min = 1, max = 1, prob = 400000 },  # Deo's Thorn
   { item = 4000329, min = 1, max = 1, prob = 10000 },  # Cactus Stem, dump
   { item = 4000331, min = 1, max = 1, prob = 10000 },  # Cactus Flower, dump
   { item = 4000330, min = 1, max = 1, prob = 10000 },  # Cactus Thorn, dump
@@ -451,6 +469,12 @@ entries = [
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
   { item = 2510260, min = 1, max = 1, prob = 10000 },  # Infinite Throwing-Knives Recipe
+  { item = 2511106, min = 1, max = 1, prob = 10000 },  # Angelic Blessing Recipe
+  { item = 2512043, min = 1, max = 1, prob = 10000 },  # Special Deo Transform Potion Recipe
+  { item = 2512053, min = 1, max = 1, prob = 10000 },  # Health Boost Potion Recipe
+  { item = 2512054, min = 1, max = 1, prob = 10000 },  # Mana Boost Potion Recipe
+  { item = 2512058, min = 1, max = 1, prob = 10000 },  # Intelligence Boost Potion Recipe
+  { item = 2512272, min = 1, max = 1, prob = 10000 },  # Intermediate Concentration Potion Recipe
 ]
 
 [[mob]]
@@ -474,6 +498,7 @@ entries = [
   { item = 1432010, min = 1, max = 1, prob = 4000 },  # Omega Spear
   { item = 2870124, min = 1, max = 1, prob = 1000 },  # Iron Mutae Familiar
   { item = 2385068, min = 1, max = 1, prob = 10000 },  # Iron Mutae Card
+  { item = 2510171, min = 1, max = 1, prob = 1000 },  # Android (M) Recipe
 ]
 
 [[mob]]
@@ -497,6 +522,8 @@ entries = [
   { item = 1322029, min = 1, max = 1, prob = 4000 },  # Ruin Hammer
   { item = 2870125, min = 1, max = 1, prob = 1000 },  # Reinforced Iron Mutae Familiar
   { item = 2385072, min = 1, max = 1, prob = 10000 },  # Reinforced Iron Mutae Card
+  { item = 2512057, min = 1, max = 1, prob = 1000 },  # Dexterity Boost Potion Recipe
+  { item = 2512058, min = 1, max = 1, prob = 1000 },  # Intelligence Boost Potion Recipe
 ]
 
 [[mob]]
@@ -522,6 +549,7 @@ entries = [
   { item = 2330001, min = 1, max = 1, prob = 10000 },  # Split Bullet
   { item = 2870126, min = 1, max = 1, prob = 1000 },  # Mithril mutae Familiar
   { item = 2385076, min = 1, max = 1, prob = 10000 },  # Mithril Mutae Card
+  { item = 2512059, min = 1, max = 1, prob = 1000 },  # Luck Boost Potion Recipe
 ]
 
 [[mob]]
@@ -548,6 +576,7 @@ entries = [
   { item = 1402016, min = 1, max = 1, prob = 4000 },  # Devil's Sunrise
   { item = 2870167, min = 1, max = 1, prob = 1000 },  # Desert Giant Familiar
   { item = 2385079, min = 1, max = 1, prob = 10000 },  # Desert Giant Card
+  { item = 2512260, min = 1, max = 1, prob = 1000 },  # Giant Potion Recipe
 ]
 
 [[mob]]
@@ -570,6 +599,7 @@ entries = [
   { item = 1442020, min = 1, max = 1, prob = 4000 },  # Hellslayer
   { item = 2870188, min = 1, max = 1, prob = 1000 },  # Reinforced Mithril Mutae Familiar
   { item = 2385077, min = 1, max = 1, prob = 10000 },  # Reinforced Mithril Mutae Card
+  { item = 2512058, min = 1, max = 1, prob = 1000 },  # Intelligence Boost Potion Recipe
 ]
 
 [[mob]]
@@ -591,6 +621,7 @@ entries = [
   { item = 1462013, min = 1, max = 1, prob = 4000 },  # Dark Raven
   { item = 2870189, min = 1, max = 1, prob = 1000 },  # Roid Familiar
   { item = 2385080, min = 1, max = 1, prob = 10000 },  # Roid Card
+  { item = 2510171, min = 1, max = 1, prob = 1000 },  # Android (M) Recipe
 ]
 
 [[mob]]
@@ -611,6 +642,7 @@ entries = [
   { item = 1412009, min = 1, max = 1, prob = 4000 },  # Helios
   { item = 2870190, min = 1, max = 1, prob = 1000 },  # Neo Huroid Familiar
   { item = 2385082, min = 1, max = 1, prob = 10000 },  # Neo Huroid Card
+  { item = 2512053, min = 1, max = 1, prob = 1000 },  # Health Boost Potion Recipe
 ]
 
 [[mob]]
@@ -632,6 +664,7 @@ entries = [
   { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
+  { item = 2512054, min = 1, max = 1, prob = 10000 },  # Mana Boost Potion Recipe
 ]
 
 [[mob]]
@@ -658,6 +691,7 @@ entries = [
   { item = 2330003, min = 1, max = 1, prob = 10000 },  # Vital Bullet
   { item = 2870233, min = 1, max = 1, prob = 1000 },  # Homun Familiar
   { item = 2386037, min = 1, max = 1, prob = 10000 },  # Homun Card
+  { item = 2512099, min = 1, max = 1, prob = 1000 },  # Advanced Dexterity Potion I Recipe
 ]
 
 [[mob]]
@@ -683,6 +717,11 @@ entries = [
   { item = 1422013, min = 1, max = 1, prob = 4000 },  # Leomite
   { item = 2870234, min = 1, max = 1, prob = 1000 },  # Saitie Familiar
   { item = 2386043, min = 1, max = 1, prob = 10000 },  # Saitie Card
+  { item = 2512241, min = 1, max = 1, prob = 1000 },  # Attack Pill III Recipe
+  { item = 2512246, min = 1, max = 1, prob = 1000 },  # Advanced Attack Pill III Recipe
+  { item = 2512269, min = 1, max = 1, prob = 1000 },  # Superior Blessing Potion Recipe
+  { item = 2512273, min = 1, max = 1, prob = 1000 },  # Superior Concentration Potion Recipe
+  { item = 2512275, min = 1, max = 1, prob = 1000 },  # Superior Fortitude Potion Recipe
 ]
 
 [[mob]]
@@ -736,6 +775,7 @@ entries = [
   { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
+  { item = 2510237, min = 1, max = 1, prob = 10000 },  # Reverse Wings Recipe
 ]
 
 [[mob]]
@@ -759,6 +799,8 @@ entries = [
   { item = 1472033, min = 1, max = 1, prob = 4000 },  # Casters
   { item = 2870271, min = 1, max = 1, prob = 1000 },  # Homunculus Familiar
   { item = 2386052, min = 1, max = 1, prob = 10000 },  # Homunculus Card
+  { item = 2512273, min = 1, max = 1, prob = 1000 },  # Superior Concentration Potion Recipe
+  { item = 2512278, min = 1, max = 1, prob = 1000 },  # Superior Insight Potion Recipe
 ]
 
 [[mob]]
@@ -778,6 +820,7 @@ entries = [
   { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
+  { item = 2512217, min = 1, max = 1, prob = 10000 },  # Advanced Luck Pill IX Recipe
 ]
 
 [[mob]]
@@ -864,3 +907,27 @@ entries = [
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
 ]
 
+[[mob]]
+id = 8870002  # Elite Pikeman Skeleknight
+entries = [
+  { item = 4310036, min = 1, max = 1, prob = 200000 },  # Conqueror's Coin
+  { item = 2512015, min = 1, max = 1, prob = 10000 },  # Dexterity Potion X Recipe
+]
+
+[[mob]]
+id = 8870001  # Elite Pikeman Skeleknight
+entries = [
+  { item = 4310036, min = 1, max = 1, prob = 200000 },  # Conqueror's Coin
+]
+
+[[mob]]
+id = 8870101  # Elite Pikeman Skeleknight
+entries = [
+  { item = 4310038, min = 1, max = 1, prob = 200000 },  # Emperor's Coin
+]
+
+[[mob]]
+id = 8870102  # Elite Pikeman Skeleknight
+entries = [
+  { item = 4310038, min = 1, max = 1, prob = 200000 },  # Emperor's Coin
+]

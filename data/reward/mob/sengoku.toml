@@ -148,11 +148,80 @@ entries = [
   { item = 1482142, min = 1, max = 1, prob = 20000, group = "susano_o" },  # Susano-o's Bloodstained Sword
   { item = 1532076, min = 1, max = 1, prob = 20000, group = "susano_o" },  # Susano-o's Solar Cannon
   { item = 1222052, min = 1, max = 1, prob = 20000, group = "susano_o" },  # Susano-o Rainbow Shooter
+  { item = 2510568, min = 1, max = 1, prob = 10000 },  # Amaterasu's Nimbus Sword Recipe
+  { item = 2510569, min = 1, max = 1, prob = 10000 },  # Amaterasu's Weeping Spirit Sword Recipe
+  { item = 2510570, min = 1, max = 1, prob = 10000 },  # Amaterasu's Axe of a Thousand Blades Recipe
+  { item = 2510571, min = 1, max = 1, prob = 10000 },  # Amaterasu's Smoldering Spirit Axe Recipe
+  { item = 2510572, min = 1, max = 1, prob = 10000 },  # Amaterasu's Golden Slice Recipe
+  { item = 2510573, min = 1, max = 1, prob = 10000 },  # Amaterasu's Mace of Ruin Recipe
+  { item = 2510574, min = 1, max = 1, prob = 10000 },  # Amaterasu's Final Wind Recipe
+  { item = 2510575, min = 1, max = 1, prob = 10000 },  # Amaterasu's Pelting Rain Recipe
+  { item = 2510576, min = 1, max = 1, prob = 10000 },  # Amaterasu's Muramasa Recipe
+  { item = 2510577, min = 1, max = 1, prob = 10000 },  # Oyamatsumi's Fire Spirit Bow Recipe
+  { item = 2510578, min = 1, max = 1, prob = 10000 },  # Oyamatsumi's Piercing Insight Recipe
+  { item = 2510579, min = 1, max = 1, prob = 10000 },  # Oyamatsumi's Dragon Bow Recipe
+  { item = 2510580, min = 1, max = 1, prob = 10000 },  # Ame-no-Uzume's Crooked Soul Staff Recipe
+  { item = 2510581, min = 1, max = 1, prob = 10000 },  # Ame-no-Uzume's Sinister Spirit Hand Recipe
+  { item = 2510582, min = 1, max = 1, prob = 10000 },  # Ame-no-Uzume's Red Flower Recipe
+  { item = 2510583, min = 1, max = 1, prob = 10000 },  # Tsukuyomi's Execution Sword Recipe
+  { item = 2510584, min = 1, max = 1, prob = 10000 },  # Tsukuyomi's Fist of Malice Recipe
+  { item = 2510586, min = 1, max = 1, prob = 10000 },  # Tsukuyomi's Wraith Hand Recipe
+  { item = 2510587, min = 1, max = 1, prob = 10000 },  # Susano-o's Baleful Blaster Recipe
+  { item = 2510588, min = 1, max = 1, prob = 10000 },  # Susano-o's Bloodstained Sword Recipe
+  { item = 2510589, min = 1, max = 1, prob = 10000 },  # Susano-o's Solar Cannon Recipe
+  { item = 2510590, min = 1, max = 1, prob = 10000 },  # Amaterasu's Helm Recipe
+  { item = 2510591, min = 1, max = 1, prob = 10000 },  # Amaterasu's Gloves Recipe
+  { item = 2510592, min = 1, max = 1, prob = 10000 },  # Amaterasu's Shoes Recipe
+  { item = 2510593, min = 1, max = 1, prob = 10000 },  # Amaterasu's Armor Recipe
+  { item = 2510594, min = 1, max = 1, prob = 10000 },  # Amaterasu's Cape Recipe
+  { item = 2510595, min = 1, max = 1, prob = 10000 },  # Oyamatsumi's Helm Recipe
+  { item = 2510596, min = 1, max = 1, prob = 10000 },  # Oyamatsumi's Gloves Recipe
+  { item = 2510597, min = 1, max = 1, prob = 10000 },  # Oyamatsumi's Shoes Recipe
+  { item = 2510598, min = 1, max = 1, prob = 10000 },  # Oyamatsumi's Armor Recipe
+  { item = 2510599, min = 1, max = 1, prob = 10000 },  # Oyamatsumi's Cape Recipe
+  { item = 2510600, min = 1, max = 1, prob = 10000 },  # Ame-no-Uzume's Helm Recipe
+  { item = 2510601, min = 1, max = 1, prob = 10000 },  # Ame-no-Uzume's Gloves Recipe
+  { item = 2510602, min = 1, max = 1, prob = 10000 },  # Ame-no-Uzume's Shoes Recipe
+  { item = 2510603, min = 1, max = 1, prob = 10000 },  # Ame-no-Uzume's Armor Recipe
+  { item = 2510604, min = 1, max = 1, prob = 10000 },  # Ame-no-Uzume's Cape Recipe
+  { item = 2510605, min = 1, max = 1, prob = 10000 },  # Tsukuyomi's Helm Recipe
+  { item = 2510606, min = 1, max = 1, prob = 10000 },  # Tsukuyomi's Gloves Recipe
+  { item = 2510607, min = 1, max = 1, prob = 10000 },  # Tsukuyomi's Shoes Recipe
+  { item = 2510608, min = 1, max = 1, prob = 10000 },  # Tsukuyomi's Armor Recipe
+  { item = 2510609, min = 1, max = 1, prob = 10000 },  # Tsukuyomi's Cape Recipe
+  { item = 2510610, min = 1, max = 1, prob = 10000 },  # Susano-o's Helm Recipe
+  { item = 2510611, min = 1, max = 1, prob = 10000 },  # Susano-o's Gloves Recipe
+  { item = 2510612, min = 1, max = 1, prob = 10000 },  # Susano-o's Shoes Recipe
+  { item = 2510613, min = 1, max = 1, prob = 10000 },  # Susano-o's Armor Recipe
+  { item = 2510614, min = 1, max = 1, prob = 10000 },  # Susano-o's Cape Recipe
+  { item = 2510702, min = 1, max = 1, prob = 10000 },  # Sengoku Shining Rod Recipe
+  { item = 2510703, min = 1, max = 1, prob = 10000 },  # Sengoku Soul Shooter Recipe
+  { item = 2510723, min = 1, max = 1, prob = 10000 },  # Ame-no-Uzume's Scepter Recipe
+  { item = 2510771, min = 1, max = 1, prob = 10000 },  # Ame-no-Uzume's Shining Rod Recipe
+  { item = 2510772, min = 1, max = 1, prob = 10000 },  # Susano-o Rainbow Shooter Recipe
+  { item = 2511159, min = 1, max = 1, prob = 10000 },  # Amaterasu's Belt Recipe
+  { item = 2511160, min = 1, max = 1, prob = 10000 },  # Amaterasu's Epaulet Recipe
+  { item = 2511161, min = 1, max = 1, prob = 10000 },  # Oyamatsumi's Belt Recipe
+  { item = 2511162, min = 1, max = 1, prob = 10000 },  # Oyamatsumi's Epaulet Recipe
+  { item = 2511163, min = 1, max = 1, prob = 10000 },  # Ame-no-Uzume's Belt Recipe
+  { item = 2511164, min = 1, max = 1, prob = 10000 },  # Ame-no-Uzume's Epaulet Recipe
+  { item = 2511165, min = 1, max = 1, prob = 10000 },  # Tsukuyomi's Belt Recipe
+  { item = 2511166, min = 1, max = 1, prob = 10000 },  # Tsukuyomi's Epaulet Recipe
+  { item = 2511167, min = 1, max = 1, prob = 10000 },  # Susano-o's Belt Recipe
+  { item = 2511168, min = 1, max = 1, prob = 10000 },  # Susano-o's Epaulet Recipe
+  { item = 2512065, min = 1, max = 1, prob = 10000 },  # Advanced Intelligence Boost Potion Recipe
 ]
 
 [[mob]]
 id = 9421589  # Mori Ranmaru (Madman, last body), level 195
 entries = [
+  { item = 4021029, min = 1, max = 1, prob = 500000 },  # Condensed Spirit
+  { item = 4021023, min = 1, max = 1, prob = 100000 },  # Legendary Weapon Shard (Mouri Clan)
+  { item = 4021024, min = 1, max = 1, prob = 100000 },  # Legendary Armor Shard (Mouri Clan)
+  { item = 4021025, min = 1, max = 1, prob = 100000 },  # Legendary Weapon Shard (Takeda Clan)
+  { item = 4021026, min = 1, max = 1, prob = 100000 },  # Legendary Armor Shard (Takeda Clan)
+  { item = 4021027, min = 1, max = 1, prob = 100000 },  # Legendary Weapon Shard (Uesugi Clan)
+  { item = 4021028, min = 1, max = 1, prob = 100000 },  # Legendary Armor Shard (Uesugi Clan)
   { item = 1212080, min = 1, max = 1, prob = 2000 },  # Terminus Illuminator
   { item = 1222075, min = 1, max = 1, prob = 2000 },  # Terminus Firebreather
   { item = 1232075, min = 1, max = 1, prob = 2000 },  # Terminus Vanquisher
@@ -191,6 +260,68 @@ entries = [
   { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
+  { item = 2510568, min = 1, max = 1, prob = 10000 },  # Amaterasu's Nimbus Sword Recipe
+  { item = 2510569, min = 1, max = 1, prob = 10000 },  # Amaterasu's Weeping Spirit Sword Recipe
+  { item = 2510570, min = 1, max = 1, prob = 10000 },  # Amaterasu's Axe of a Thousand Blades Recipe
+  { item = 2510571, min = 1, max = 1, prob = 10000 },  # Amaterasu's Smoldering Spirit Axe Recipe
+  { item = 2510572, min = 1, max = 1, prob = 10000 },  # Amaterasu's Golden Slice Recipe
+  { item = 2510573, min = 1, max = 1, prob = 10000 },  # Amaterasu's Mace of Ruin Recipe
+  { item = 2510574, min = 1, max = 1, prob = 10000 },  # Amaterasu's Final Wind Recipe
+  { item = 2510575, min = 1, max = 1, prob = 10000 },  # Amaterasu's Pelting Rain Recipe
+  { item = 2510576, min = 1, max = 1, prob = 10000 },  # Amaterasu's Muramasa Recipe
+  { item = 2510577, min = 1, max = 1, prob = 10000 },  # Oyamatsumi's Fire Spirit Bow Recipe
+  { item = 2510578, min = 1, max = 1, prob = 10000 },  # Oyamatsumi's Piercing Insight Recipe
+  { item = 2510579, min = 1, max = 1, prob = 10000 },  # Oyamatsumi's Dragon Bow Recipe
+  { item = 2510580, min = 1, max = 1, prob = 10000 },  # Ame-no-Uzume's Crooked Soul Staff Recipe
+  { item = 2510581, min = 1, max = 1, prob = 10000 },  # Ame-no-Uzume's Sinister Spirit Hand Recipe
+  { item = 2510582, min = 1, max = 1, prob = 10000 },  # Ame-no-Uzume's Red Flower Recipe
+  { item = 2510583, min = 1, max = 1, prob = 10000 },  # Tsukuyomi's Execution Sword Recipe
+  { item = 2510584, min = 1, max = 1, prob = 10000 },  # Tsukuyomi's Fist of Malice Recipe
+  { item = 2510586, min = 1, max = 1, prob = 10000 },  # Tsukuyomi's Wraith Hand Recipe
+  { item = 2510587, min = 1, max = 1, prob = 10000 },  # Susano-o's Baleful Blaster Recipe
+  { item = 2510588, min = 1, max = 1, prob = 10000 },  # Susano-o's Bloodstained Sword Recipe
+  { item = 2510589, min = 1, max = 1, prob = 10000 },  # Susano-o's Solar Cannon Recipe
+  { item = 2510590, min = 1, max = 1, prob = 10000 },  # Amaterasu's Helm Recipe
+  { item = 2510591, min = 1, max = 1, prob = 10000 },  # Amaterasu's Gloves Recipe
+  { item = 2510592, min = 1, max = 1, prob = 10000 },  # Amaterasu's Shoes Recipe
+  { item = 2510593, min = 1, max = 1, prob = 10000 },  # Amaterasu's Armor Recipe
+  { item = 2510594, min = 1, max = 1, prob = 10000 },  # Amaterasu's Cape Recipe
+  { item = 2510595, min = 1, max = 1, prob = 10000 },  # Oyamatsumi's Helm Recipe
+  { item = 2510596, min = 1, max = 1, prob = 10000 },  # Oyamatsumi's Gloves Recipe
+  { item = 2510597, min = 1, max = 1, prob = 10000 },  # Oyamatsumi's Shoes Recipe
+  { item = 2510598, min = 1, max = 1, prob = 10000 },  # Oyamatsumi's Armor Recipe
+  { item = 2510599, min = 1, max = 1, prob = 10000 },  # Oyamatsumi's Cape Recipe
+  { item = 2510600, min = 1, max = 1, prob = 10000 },  # Ame-no-Uzume's Helm Recipe
+  { item = 2510601, min = 1, max = 1, prob = 10000 },  # Ame-no-Uzume's Gloves Recipe
+  { item = 2510602, min = 1, max = 1, prob = 10000 },  # Ame-no-Uzume's Shoes Recipe
+  { item = 2510603, min = 1, max = 1, prob = 10000 },  # Ame-no-Uzume's Armor Recipe
+  { item = 2510604, min = 1, max = 1, prob = 10000 },  # Ame-no-Uzume's Cape Recipe
+  { item = 2510605, min = 1, max = 1, prob = 10000 },  # Tsukuyomi's Helm Recipe
+  { item = 2510606, min = 1, max = 1, prob = 10000 },  # Tsukuyomi's Gloves Recipe
+  { item = 2510607, min = 1, max = 1, prob = 10000 },  # Tsukuyomi's Shoes Recipe
+  { item = 2510608, min = 1, max = 1, prob = 10000 },  # Tsukuyomi's Armor Recipe
+  { item = 2510609, min = 1, max = 1, prob = 10000 },  # Tsukuyomi's Cape Recipe
+  { item = 2510610, min = 1, max = 1, prob = 10000 },  # Susano-o's Helm Recipe
+  { item = 2510611, min = 1, max = 1, prob = 10000 },  # Susano-o's Gloves Recipe
+  { item = 2510612, min = 1, max = 1, prob = 10000 },  # Susano-o's Shoes Recipe
+  { item = 2510613, min = 1, max = 1, prob = 10000 },  # Susano-o's Armor Recipe
+  { item = 2510614, min = 1, max = 1, prob = 10000 },  # Susano-o's Cape Recipe
+  { item = 2510702, min = 1, max = 1, prob = 10000 },  # Sengoku Shining Rod Recipe
+  { item = 2510703, min = 1, max = 1, prob = 10000 },  # Sengoku Soul Shooter Recipe
+  { item = 2510723, min = 1, max = 1, prob = 10000 },  # Ame-no-Uzume's Scepter Recipe
+  { item = 2510771, min = 1, max = 1, prob = 10000 },  # Ame-no-Uzume's Shining Rod Recipe
+  { item = 2510772, min = 1, max = 1, prob = 10000 },  # Susano-o Rainbow Shooter Recipe
+  { item = 2511123, min = 1, max = 1, prob = 100000 },  # White Angelic Blessing Recipe
+  { item = 2511159, min = 1, max = 1, prob = 10000 },  # Amaterasu's Belt Recipe
+  { item = 2511160, min = 1, max = 1, prob = 10000 },  # Amaterasu's Epaulet Recipe
+  { item = 2511161, min = 1, max = 1, prob = 10000 },  # Oyamatsumi's Belt Recipe
+  { item = 2511162, min = 1, max = 1, prob = 10000 },  # Oyamatsumi's Epaulet Recipe
+  { item = 2511163, min = 1, max = 1, prob = 10000 },  # Ame-no-Uzume's Belt Recipe
+  { item = 2511164, min = 1, max = 1, prob = 10000 },  # Ame-no-Uzume's Epaulet Recipe
+  { item = 2511165, min = 1, max = 1, prob = 10000 },  # Tsukuyomi's Belt Recipe
+  { item = 2511166, min = 1, max = 1, prob = 10000 },  # Tsukuyomi's Epaulet Recipe
+  { item = 2511167, min = 1, max = 1, prob = 10000 },  # Susano-o's Belt Recipe
+  { item = 2511168, min = 1, max = 1, prob = 10000 },  # Susano-o's Epaulet Recipe
 ]
 
 # The Madman's first four bodies: only the last body 9421589 drops

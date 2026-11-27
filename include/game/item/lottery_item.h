@@ -14,7 +14,8 @@ class User;
 
 namespace lonems::game::item {
 
-inline constexpr size_t kMaxLotteryEntries = 32;
+inline constexpr int32_t kMysteryRecipe = 2028062;
+inline constexpr size_t kMaxLotteryEntries = 64;
 inline constexpr size_t kMaxLotteryLevels = 8;
 inline constexpr int32_t kMaxLotteryRange = 64;
 inline constexpr int32_t kMaxLotteryWeight = 1000000;

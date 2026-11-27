@@ -4,10 +4,220 @@ npc = [9031015]
 [[tab]]
 name = "use"
 items = [
+  # Mystery Recipe
+  { item = 2430370, price = 250000 },
   # Advanced Blessing Potion Recipe
   { item = 2512062, price = 10000000 },
   # EXP Accumulation Potion Recipe
   { item = 2512292, price = 10000000 },
   # Wealth Acquisition Potion Recipe
   { item = 2512293, price = 10000000 },
+  # Strength Potion III Recipe
+  { item = 2512000, price = 50000 },
+  # Strength Potion IV Recipe
+  { item = 2512001, price = 100000 },
+  # Strength Potion V Recipe
+  { item = 2512002, price = 150000 },
+  # Strength Potion VI Recipe
+  { item = 2512003, price = 200000 },
+  # Dexterity Potion III Recipe
+  { item = 2512008, price = 50000 },
+  # Dexterity Potion IV Recipe
+  { item = 2512009, price = 100000 },
+  # Dexterity Potion V Recipe
+  { item = 2512010, price = 150000 },
+  # Dexterity Potion VI Recipe
+  { item = 2512011, price = 200000 },
+  # Intelligence Potion III Recipe
+  { item = 2512016, price = 50000 },
+  # Intelligence Potion IV Recipe
+  { item = 2512017, price = 100000 },
+  # Intelligence Potion V Recipe
+  { item = 2512018, price = 150000 },
+  # Intelligence Potion VI Recipe
+  { item = 2512019, price = 200000 },
+  # Luck Potion III Recipe
+  { item = 2512024, price = 50000 },
+  # Luck Potion IV Recipe
+  { item = 2512025, price = 100000 },
+  # Luck Potion V Recipe
+  { item = 2512026, price = 150000 },
+  # Luck Potion VI Recipe
+  { item = 2512027, price = 200000 },
+  # Attack Potion I Recipe
+  { item = 2512032, price = 100000 },
+  # Attack Potion II Recipe
+  { item = 2512033, price = 200000 },
+  # Attack Potion III Recipe
+  { item = 2512034, price = 300000 },
+  # Magic Attack Potion I Recipe
+  { item = 2512037, price = 100000 },
+  # Magic Attack Potion II Recipe
+  { item = 2512038, price = 200000 },
+  # Magic Attack Potion III Recipe
+  { item = 2512039, price = 300000 },
+  # Health Pill (1000) Recipe
+  { item = 2512069, price = 200000 },
+  # Health Pill (1500) Recipe
+  { item = 2512070, price = 300000 },
+  # Health Pill (2000) Recipe
+  { item = 2512071, price = 400000 },
+  # Health Pill (2500) Recipe
+  { item = 2512072, price = 500000 },
+  # Health Pill (3000) Recipe
+  { item = 2512073, price = 600000 },
+  # Health Pill (3500) Recipe
+  { item = 2512074, price = 700000 },
+  # Health Pill (4000) Recipe
+  { item = 2512075, price = 800000 },
+  # Health Pill (5000) Recipe
+  { item = 2512076, price = 900000 },
+  # Health Pill (6000) Recipe
+  { item = 2512077, price = 1000000 },
+  # Health Pill (7000) Recipe
+  { item = 2512078, price = 1100000 },
+  # Mana Pill (1000) Recipe
+  { item = 2512079, price = 200000 },
+  # Mana Pill (1500) Recipe
+  { item = 2512080, price = 300000 },
+  # Mana Pill (2000) Recipe
+  { item = 2512081, price = 400000 },
+  # Mana Pill (2500) Recipe
+  { item = 2512082, price = 500000 },
+  # Mana Pill (3000) Recipe
+  { item = 2512083, price = 600000 },
+  # Mana Pill (3500) Recipe
+  { item = 2512084, price = 700000 },
+  # Mana Pill (4000) Recipe
+  { item = 2512085, price = 800000 },
+  # Mana Pill (5000) Recipe
+  { item = 2512086, price = 900000 },
+  # Mana Pill (6000) Recipe
+  { item = 2512087, price = 1000000 },
+  # Mana Pill (7000) Recipe
+  { item = 2512088, price = 1100000 },
+  # Strength Pill I Recipe
+  { item = 2512139, price = 200000 },
+  # Strength Pill II Recipe
+  { item = 2512140, price = 300000 },
+  # Strength Pill III Recipe
+  { item = 2512141, price = 400000 },
+  # Strength Pill IV Recipe
+  { item = 2512142, price = 500000 },
+  # Strength Pill V Recipe
+  { item = 2512143, price = 600000 },
+  # Strength Pill VI Recipe
+  { item = 2512144, price = 700000 },
+  # Strength Pill VII Recipe
+  { item = 2512145, price = 800000 },
+  # Strength Pill VIII Recipe
+  { item = 2512146, price = 900000 },
+  # Strength Pill IX Recipe
+  { item = 2512147, price = 1000000 },
+  # Strength Pill X Recipe
+  { item = 2512148, price = 1100000 },
+  # Dexterity Pill I Recipe
+  { item = 2512159, price = 200000 },
+  # Dexterity Pill II Recipe
+  { item = 2512160, price = 300000 },
+  # Dexterity Pill III Recipe
+  { item = 2512161, price = 400000 },
+  # Dexterity Pill IV Recipe
+  { item = 2512162, price = 500000 },
+  # Dexterity Pill V Recipe
+  { item = 2512163, price = 600000 },
+  # Dexterity Pill VI Recipe
+  { item = 2512164, price = 700000 },
+  # Dexterity Pill VII Recipe
+  { item = 2512165, price = 800000 },
+  # Dexterity Pill VIII Recipe
+  { item = 2512166, price = 900000 },
+  # Dexterity Pill IX Recipe
+  { item = 2512167, price = 1000000 },
+  # Dexterity Pill X Recipe
+  { item = 2512168, price = 1100000 },
+  # Intelligence Pill I Recipe
+  { item = 2512179, price = 200000 },
+  # Intelligence Pill II Recipe
+  { item = 2512180, price = 300000 },
+  # Intelligence Pill III Recipe
+  { item = 2512181, price = 400000 },
+  # Intelligence Pill IV Recipe
+  { item = 2512182, price = 500000 },
+  # Intelligence Pill V Recipe
+  { item = 2512183, price = 600000 },
+  # Intelligence Pill VI Recipe
+  { item = 2512184, price = 700000 },
+  # Intelligence Pill VII Recipe
+  { item = 2512185, price = 800000 },
+  # Intelligence Pill VIII Recipe
+  { item = 2512186, price = 900000 },
+  # Intelligence Pill IX Recipe
+  { item = 2512187, price = 1000000 },
+  # Intelligence Pill X Recipe
+  { item = 2512188, price = 1100000 },
+  # Luck Pill I Recipe
+  { item = 2512199, price = 200000 },
+  # Luck Pill II Recipe
+  { item = 2512200, price = 300000 },
+  # Luck Pill III Recipe
+  { item = 2512201, price = 400000 },
+  # Luck Pill IV Recipe
+  { item = 2512202, price = 500000 },
+  # Luck Pill V Recipe
+  { item = 2512203, price = 600000 },
+  # Luck Pill VI Recipe
+  { item = 2512204, price = 700000 },
+  # Luck Pill VII Recipe
+  { item = 2512205, price = 800000 },
+  # Luck Pill VIII Recipe
+  { item = 2512206, price = 900000 },
+  # Luck Pill IX Recipe
+  { item = 2512207, price = 1000000 },
+  # Luck Pill X Recipe
+  { item = 2512208, price = 1100000 },
+  # Defense Pill I Recipe
+  { item = 2512219, price = 125000 },
+  # Defense Pill II Recipe
+  { item = 2512220, price = 150000 },
+  # Defense Pill III Recipe
+  { item = 2512221, price = 175000 },
+  # Defense Pill IV Recipe
+  { item = 2512222, price = 200000 },
+  # Defense Pill V Recipe
+  { item = 2512223, price = 250000 },
+  # Defense Pill VI Recipe
+  { item = 2512224, price = 300000 },
+  # Defense Pill VII Recipe
+  { item = 2512225, price = 350000 },
+  # Defense Pill VIII Recipe
+  { item = 2512226, price = 400000 },
+  # Defense Pill IX Recipe
+  { item = 2512227, price = 450000 },
+  # Defense Pill X Recipe
+  { item = 2512228, price = 500000 },
+  # Attack Pill I Recipe
+  { item = 2512239, price = 300000 },
+  # Attack Pill II Recipe
+  { item = 2512240, price = 500000 },
+  # Attack Pill III Recipe
+  { item = 2512241, price = 700000 },
+  # Attack Pill IV Recipe
+  { item = 2512242, price = 900000 },
+  # Attack Pill V Recipe
+  { item = 2512243, price = 1100000 },
+  # Magic Attack Pill I Recipe
+  { item = 2512249, price = 300000 },
+  # Magic Attack Pill II Recipe
+  { item = 2512250, price = 500000 },
+  # Magic Attack Pill III Recipe
+  { item = 2512251, price = 700000 },
+  # Magic Attack Pill IV Recipe
+  { item = 2512252, price = 900000 },
+  # Magic Attack Pill V Recipe
+  { item = 2512253, price = 1100000 },
+  # Intermediate Extractor Recipe
+  { item = 2512262, price = 2000000 },
+  # Advanced Extractor Recipe
+  { item = 2512263, price = 5000000 },
 ]

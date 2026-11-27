@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <ranges>
 #include <string_view>
 #include <utility>
 
@@ -169,7 +170,8 @@ int32_t MobCapacityFor(const MobCapacity& capacity, const size_t user_count) {
 }
 
 void MobPool::BuildGens(const wz::FieldTemplate& field_template,
-                        const uint8_t channel_id) {
+                        const uint8_t channel_id,
+                        const std::span<const wz::FieldLife> extra_mobs) {
   field_id_ = field_template.field_id();
   buffed_ = server::GetServerSettings().IsBuffedChannel(channel_id) &&
             !mob::IsJobLineField(field_id_);
@@ -177,7 +179,10 @@ void MobPool::BuildGens(const wz::FieldTemplate& field_template,
   timed_gens_.clear();
   next_due_regen_ = FieldClock::time_point::max();
   alive_requirements_.clear();
-  for (const wz::FieldLife& life : field_template.lives()) {
+  extra_mobs_.assign(extra_mobs.begin(), extra_mobs.end());
+  const std::array placements{field_template.lives(),
+                              std::span<const wz::FieldLife>(extra_mobs_)};
+  for (const wz::FieldLife& life : placements | std::views::join) {
     if (!IsMobGenLife(life) ||
         wz::MobInfo::Get().GetMobTemplate(life.id) == nullptr) {
       continue;

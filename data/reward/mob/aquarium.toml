@@ -133,6 +133,7 @@ entries = [
   { item = 2070002, min = 1, max = 1, prob = 10000 },  # Mokbi Throwing-Stars, dump
   { item = 2870059, min = 1, max = 1, prob = 1000 },  # Flower Fish Familiar
   { item = 2384063, min = 1, max = 1, prob = 10000 },  # Flower Fish Card
+  { item = 2512059, min = 1, max = 1, prob = 10000 },  # Luck Boost Potion Recipe
 ]
 
 [[mob]]
@@ -178,6 +179,7 @@ entries = [
   { item = 1412007, min = 1, max = 1, prob = 4000 },  # The Shining
   { item = 2870096, min = 1, max = 1, prob = 1000 },  # Mask Fish Familiar
   { item = 2384070, min = 1, max = 1, prob = 10000 },  # Mask Fish Card
+  { item = 2510171, min = 1, max = 1, prob = 1000 },  # Android (M) Recipe
 ]
 
 [[mob]]
@@ -203,6 +205,7 @@ entries = [
   { item = 1472029, min = 1, max = 1, prob = 4000 },  # Black Scarab
   { item = 2870107, min = 1, max = 1, prob = 1000 },  # Jr. Seal Familiar
   { item = 2384081, min = 1, max = 1, prob = 10000 },  # Jr. Seal Card
+  { item = 2511106, min = 1, max = 1, prob = 1000 },  # Angelic Blessing Recipe
 ]
 
 [[mob]]
@@ -261,6 +264,9 @@ entries = [
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
   { item = 2510260, min = 1, max = 1, prob = 10000 },  # Infinite Throwing-Knives Recipe
+  { item = 2512056, min = 1, max = 1, prob = 10000 },  # Strength Boost Potion Recipe
+  { item = 2512058, min = 1, max = 1, prob = 10000 },  # Intelligence Boost Potion Recipe
+  { item = 2512260, min = 1, max = 1, prob = 10000 },  # Giant Potion Recipe
 ]
 
 [[mob]]
@@ -285,6 +291,7 @@ entries = [
   { item = 1422010, min = 1, max = 1, prob = 4000 },  # Gigantic Sledge
   { item = 2870152, min = 1, max = 1, prob = 1000 },  # Sparker Familiar
   { item = 2384097, min = 1, max = 1, prob = 10000 },  # Sparker Card
+  { item = 2512056, min = 1, max = 1, prob = 1000 },  # Strength Boost Potion Recipe
 ]
 
 [[mob]]
@@ -308,6 +315,7 @@ entries = [
   { item = 2330002, min = 1, max = 1, prob = 10000 },  # Mighty Bullet
   { item = 2870153, min = 1, max = 1, prob = 1000 },  # Freezer Familiar
   { item = 2384093, min = 1, max = 1, prob = 10000 },  # Freezer Card
+  { item = 2512055, min = 1, max = 1, prob = 1000 },  # Blessing Potion Recipe
 ]
 
 [[mob]]
@@ -332,6 +340,7 @@ entries = [
   { item = 1312009, min = 1, max = 1, prob = 4000 },  # Hawkhead
   { item = 2870156, min = 1, max = 1, prob = 1000 },  # Poopa Familiar
   { item = 2384086, min = 1, max = 1, prob = 10000 },  # Poopa Card
+  { item = 2510172, min = 1, max = 1, prob = 1000 },  # Android (F) Recipe
 ]
 
 [[mob]]
@@ -358,6 +367,7 @@ entries = [
   { item = 1472023, min = 1, max = 1, prob = 4000 },  # Blood Gigantic
   { item = 2870157, min = 1, max = 1, prob = 1000 },  # Poison Poopa Familiar
   { item = 2384087, min = 1, max = 1, prob = 10000 },  # Poison Poopa Card
+  { item = 2512053, min = 1, max = 1, prob = 1000 },  # Health Boost Potion Recipe
 ]
 
 [[mob]]
@@ -436,6 +446,7 @@ entries = [
   { item = 1452021, min = 1, max = 1, prob = 4000 },  # Dark Nisrock
   { item = 2870278, min = 1, max = 1, prob = 1000 },  # Goby Familiar
   { item = 2386036, min = 1, max = 1, prob = 10000 },  # Goby Card
+  { item = 2512211, min = 1, max = 1, prob = 1000 },  # Advanced Luck Pill III Recipe
 ]
 
 [[mob]]
@@ -462,6 +473,7 @@ entries = [
   { item = 1372009, min = 1, max = 1, prob = 4000 },  # Magicodar
   { item = 2870324, min = 1, max = 1, prob = 1000 },  # Bone Fish Familiar
   { item = 2386000, min = 1, max = 1, prob = 10000 },  # Bone Fish Card
+  { item = 2510167, min = 1, max = 1, prob = 1000 },  # Titanium Arrow for Bow Recipe
 ]
 
 [[mob]]
@@ -487,6 +499,12 @@ entries = [
   { item = 1462016, min = 1, max = 1, prob = 4000 },  # Golden Neschere
   { item = 2870331, min = 1, max = 1, prob = 1000 },  # Squid Familiar
   { item = 2386003, min = 1, max = 1, prob = 10000 },  # Squid Card
+  { item = 2512189, min = 1, max = 1, prob = 1000 },  # Advanced Intelligence Pill I Recipe
+  { item = 2510289, min = 1, max = 1, prob = 1000 },  # Abyss Allargando Recipe
+  { item = 2512270, min = 1, max = 1, prob = 1000 },  # Exceptional Blessing Potion Recipe
+  { item = 2512276, min = 1, max = 1, prob = 1000 },  # Exceptional Fortitude Potion Recipe
+  { item = 2512278, min = 1, max = 1, prob = 1000 },  # Superior Insight Potion Recipe
+  { item = 2512280, min = 1, max = 1, prob = 1000 },  # Legendary Insight Potion Recipe
 ]
 
 [[mob]]
@@ -516,11 +534,17 @@ entries = [
   { item = 2070010, min = 1, max = 1, prob = 10000 },  # Icicle
   { item = 2870333, min = 1, max = 1, prob = 1000 },  # Risell Squid Familiar
   { item = 2386007, min = 1, max = 1, prob = 10000 },  # Risell Squid Card
+  { item = 2512131, min = 1, max = 1, prob = 1000 },  # Advanced Attack Potion III Recipe
+  { item = 2512137, min = 1, max = 1, prob = 1000 },  # Advanced Magic Attack Potion IV Recipe
 ]
 
 [[mob]]
 id = 8150100  # Shark, level 110
 entries = [
+  { item = 4021032, min = 1, max = 1, prob = 10000 },  # Mana Crystal
+  { item = 4021033, min = 1, max = 1, prob = 10000 },  # Basic Spell Essence
+  { item = 4021034, min = 1, max = 1, prob = 10000 },  # Fine Spell Essence
+  { item = 4021035, min = 1, max = 1, prob = 10000 },  # Grand Spell Essence
   { item = 4000180, min = 1, max = 1, prob = 10000 },  # Shark Denture, dump
   { item = 4006000, min = 1, max = 1, prob = 400000 },  # The Magic Rock
   { item = 4006001, min = 1, max = 1, prob = 400000 },  # The Summoning Rock
@@ -545,11 +569,24 @@ entries = [
   { item = 2330004, min = 1, max = 1, prob = 10000 },  # Shiny Bullet
   { item = 2870336, min = 1, max = 1, prob = 1000 },  # Shark Familiar
   { item = 2386012, min = 1, max = 1, prob = 10000 },  # Shark Card
+  { item = 2510242, min = 1, max = 1, prob = 1000 },  # Crystal Heart Recipe
+  { item = 2512023, min = 1, max = 1, prob = 1000 },  # Intelligence Potion X Recipe
+  { item = 2512051, min = 1, max = 1, prob = 1000 },  # Advanced Mana Potion Recipe
+  { item = 2512158, min = 1, max = 1, prob = 1000 },  # Advanced Strength Pill X Recipe
+  { item = 2512282, min = 1, max = 1, prob = 1000 },  # Exceptional Strength Boost Potion Recipe
+  { item = 2512267, min = 1, max = 1, prob = 1000 },  # Exceptional Hero Potion Recipe
+  { item = 2512274, min = 1, max = 1, prob = 1000 },  # Exceptional Concentration Potion Recipe
+  { item = 2512285, min = 1, max = 1, prob = 1000 },  # Superior Dexterity Boost Potion Recipe
+  { item = 2512287, min = 1, max = 1, prob = 1000 },  # Superior Luck Boost Potion Recipe
 ]
 
 [[mob]]
 id = 8150101  # Cold Shark, level 110
 entries = [
+  { item = 4021032, min = 1, max = 1, prob = 10000 },  # Mana Crystal
+  { item = 4021033, min = 1, max = 1, prob = 10000 },  # Basic Spell Essence
+  { item = 4021034, min = 1, max = 1, prob = 10000 },  # Fine Spell Essence
+  { item = 4021035, min = 1, max = 1, prob = 10000 },  # Grand Spell Essence
   { item = 4000181, min = 1, max = 1, prob = 10000 },  # Frozen Shark's Fin, dump
   { item = 4006000, min = 1, max = 1, prob = 400000 },  # The Magic Rock
   { item = 4006001, min = 1, max = 1, prob = 400000 },  # The Summoning Rock
@@ -575,6 +612,10 @@ entries = [
   { item = 1472033, min = 1, max = 1, prob = 4000 },  # Casters
   { item = 2870337, min = 1, max = 1, prob = 1000 },  # Cold Shark Familiar
   { item = 2387035, min = 1, max = 1, prob = 10000 },  # Cold Shark Card
+  { item = 2511011, min = 1, max = 1, prob = 1000 },  # Shiny Red Archer Symbol Recipe
+  { item = 2512122, min = 1, max = 1, prob = 1000 },  # Advanced Luck Potion IV Recipe
+  { item = 2512197, min = 1, max = 1, prob = 1000 },  # Advanced Intelligence Pill IX Recipe
+  { item = 2512269, min = 1, max = 1, prob = 1000 },  # Superior Blessing Potion Recipe
 ]
 
 [[mob]]
@@ -638,6 +679,18 @@ entries = [
   { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
+  { item = 2510170, min = 1, max = 1, prob = 10000 },  # Giant Bullet Recipe
+  { item = 2512193, min = 1, max = 1, prob = 10000 },  # Advanced Intelligence Pill V Recipe
+  { item = 2512215, min = 1, max = 1, prob = 10000 },  # Advanced Luck Pill VII Recipe
+  { item = 2512234, min = 1, max = 1, prob = 10000 },  # Advanced Defense Pill VI Recipe
+  { item = 2512269, min = 1, max = 1, prob = 10000 },  # Superior Blessing Potion Recipe
+  { item = 2510271, min = 1, max = 1, prob = 10000 },  # Abyss Conrad Henkel Recipe
+  { item = 2510298, min = 1, max = 1, prob = 10000 },  # Abyss Alchupiz Recipe
+  { item = 2510430, min = 1, max = 1, prob = 10000 },  # Abyss Peony Recipe
+  { item = 2512274, min = 1, max = 1, prob = 10000 },  # Exceptional Concentration Potion Recipe
+  { item = 2512275, min = 1, max = 1, prob = 10000 },  # Superior Fortitude Potion Recipe
+  { item = 2512277, min = 1, max = 1, prob = 10000 },  # Legendary Fortitude Potion Recipe
+  { item = 2512280, min = 1, max = 1, prob = 10000 },  # Legendary Insight Potion Recipe
 ]
 
 [[mob]]

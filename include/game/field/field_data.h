@@ -48,6 +48,7 @@ struct FieldData {
   int32_t field_id = 0;
   std::string path;
   std::vector<FieldNpcPlacement> npcs;
+  std::vector<wz::FieldLife> mobs;
   std::vector<int32_t> hidden_npcs;
   std::vector<FieldImitatedNpc> imitated_npcs;
 

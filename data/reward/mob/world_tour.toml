@@ -53,6 +53,10 @@ entries = [
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
   { item = 2510260, min = 1, max = 1, prob = 10000 },  # Infinite Throwing-Knives Recipe
+  { item = 2510171, min = 1, max = 1, prob = 10000 },  # Android (M) Recipe
+  { item = 2511106, min = 1, max = 1, prob = 10000 },  # Angelic Blessing Recipe
+  { item = 2512054, min = 1, max = 1, prob = 10000 },  # Mana Boost Potion Recipe
+  { item = 2512057, min = 1, max = 1, prob = 10000 },  # Dexterity Boost Potion Recipe
 ]
 
 [[mob]]
@@ -788,6 +792,16 @@ entries = [
   { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
   { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
+  { item = 2512171, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Pill III Recipe
+  { item = 2512172, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Pill IV Recipe
+  { item = 2512173, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Pill V Recipe
+  { item = 2512174, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Pill VI Recipe
+  { item = 2512175, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Pill VII Recipe
+  { item = 2512176, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Pill VIII Recipe
+  { item = 2512177, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Pill IX Recipe
+  { item = 2512178, min = 1, max = 1, prob = 10000 },  # Advanced Dexterity Pill X Recipe
+  { item = 2512189, min = 1, max = 1, prob = 10000 },  # Advanced Intelligence Pill I Recipe
+  { item = 2512190, min = 1, max = 1, prob = 10000 },  # Advanced Intelligence Pill II Recipe
 ]
 
 [[mob]]

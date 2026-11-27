@@ -94,6 +94,13 @@ local chaosHat: { LotteryEntry } = {
 	{ item = 1003797, last = 1003801, weight = 650 }, -- Royal hats
 	{ item = 1003177, last = 1003181, weight = 150 }, -- Bloody Gears
 	{ item = kOccultCube, weight = 200 },
+	{ item = 2510267, last = 2510271, weight = 5 },
+	{ item = 2510311, last = 2510315, weight = 5 },
+	{ item = 2510355, weight = 1 },
+	{ item = 2510364, weight = 1 },
+	{ item = 2510371, weight = 1 },
+	{ item = 2510379, weight = 1 },
+	{ item = 2510386, weight = 1 },
 }
 
 local chaosArmor: { LotteryEntry } = {
@@ -103,6 +110,13 @@ local chaosArmor: { LotteryEntry } = {
 	{ item = 1052161, weight = 25 }, -- Reverse Myst Blue
 	{ item = 2510272, weight = 25 }, -- Abyss Taragon Recipe
 	{ item = kOccultCube, weight = 100 },
+	{ item = 2510273, last = 2510276, weight = 4 },
+	{ item = 2510316, last = 2510320, weight = 5 },
+	{ item = 2510356, weight = 1 },
+	{ item = 2510365, weight = 1 },
+	{ item = 2510372, weight = 1 },
+	{ item = 2510380, weight = 1 },
+	{ item = 2510387, weight = 1 },
 }
 
 -- No Root Abyss shoes or gloves exist: the published GMS list
@@ -132,6 +146,15 @@ local chaosShoesGloves: { LotteryEntry } = {
 	{ item = 2510281, weight = 10 }, -- Abyss Faraon Recipe
 	{ item = 2510285, weight = 10 }, -- Abyss Lubav Recipe
 	{ item = kOccultCube, weight = 120 },
+	{ item = 2510277, last = 2510280, weight = 4 },
+	{ item = 2510282, last = 2510284, weight = 3 },
+	{ item = 2510286, weight = 1 },
+	{ item = 2510321, last = 2510330, weight = 10 },
+	{ item = 2510357, last = 2510358, weight = 2 },
+	{ item = 2510366, last = 2510367, weight = 2 },
+	{ item = 2510373, last = 2510374, weight = 2 },
+	{ item = 2510381, last = 2510382, weight = 2 },
+	{ item = 2510388, last = 2510389, weight = 2 },
 }
 
 -- Ellinia: Fafnir and Lightning God Ring
@@ -165,6 +188,29 @@ local chaosWeapon: { LotteryEntry } = {
 	{ item = 1552063, weight = 30 }, -- Fafnir Indigo Flash
 	{ item = 1113020, weight = 40 }, -- Lightning God Ring
 	{ item = kOccultCube, weight = 120 },
+	{ item = 2510287, last = 2510305, weight = 19 },
+	{ item = 2510331, last = 2510349, weight = 19 },
+	{ item = 2510360, last = 2510363, weight = 4 },
+	{ item = 2510369, last = 2510370, weight = 2 },
+	{ item = 2510376, last = 2510377, weight = 2 },
+	{ item = 2510384, last = 2510385, weight = 2 },
+	{ item = 2510391, last = 2510393, weight = 3 },
+	{ item = 2510430, last = 2510432, weight = 3 },
+	{ item = 2510436, last = 2510437, weight = 2 },
+	{ item = 2510476, last = 2510478, weight = 3 },
+	{ item = 2510617, last = 2510618, weight = 2 },
+	{ item = 2510622, weight = 1 },
+	{ item = 2510635, last = 2510637, weight = 3 },
+	{ item = 2510652, last = 2510654, weight = 3 },
+	{ item = 2510661, last = 2510662, weight = 2 },
+	{ item = 2510666, weight = 1 },
+	{ item = 2510676, last = 2510677, weight = 2 },
+	{ item = 2510681, weight = 1 },
+	{ item = 2510689, last = 2510690, weight = 2 },
+	{ item = 2510694, weight = 1 },
+	{ item = 2510700, weight = 1 },
+	{ item = 2510714, last = 2510715, weight = 2 },
+	{ item = 2510719, weight = 1 },
 }
 
 local tables: { [number]: { LotteryEntry } } = {

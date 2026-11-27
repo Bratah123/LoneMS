@@ -245,7 +245,8 @@ LONEMS_SCRIPT_METHOD(Item, openLottery,
   luaL_checktype(state, table, LUA_TTABLE);
   const auto count = static_cast<size_t>(lua_objlen(state, table));
   if (count == 0 || count > game::item::kMaxLotteryEntries) {
-    luaL_argerror(state, table, "1 to 32 lottery entries expected");
+    luaL_error(state, "expected 1 to %d lottery entries",
+               static_cast<int>(game::item::kMaxLotteryEntries));
   }
   std::vector<game::item::LotteryEntry> entries;
   entries.reserve(count);

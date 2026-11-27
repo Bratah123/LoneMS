@@ -26,6 +26,10 @@ entries = [
   { item = 2385048, min = 1, max = 1, prob = 10000 },  # Mossy Snail Card
   { item = 2386066, min = 1, max = 1, prob = 10000 },  # Card 2386066
   { item = 2510260, min = 1, max = 1, prob = 10000 },  # Infinite Throwing-Knives Recipe
+  { item = 2512057, min = 1, max = 1, prob = 1000 },  # Dexterity Boost Potion Recipe
+  { item = 2512269, min = 1, max = 1, prob = 1000 },  # Superior Blessing Potion Recipe
+  { item = 2512273, min = 1, max = 1, prob = 1000 },  # Superior Concentration Potion Recipe
+  { item = 2512275, min = 1, max = 1, prob = 1000 },  # Superior Fortitude Potion Recipe
 ]
 
 [[mob]]
@@ -48,6 +52,8 @@ entries = [
   { item = 2870170, min = 1, max = 1, prob = 1000 },  # Tree Rod Familiar
   { item = 2385054, min = 1, max = 1, prob = 10000 },  # Tree Rod Card
   { item = 2386067, min = 1, max = 1, prob = 10000 },  # Card 2386067
+  { item = 2512260, min = 1, max = 1, prob = 1000 },  # Giant Potion Recipe
+  { item = 2512266, min = 1, max = 1, prob = 1000 },  # Superior Hero Potion Recipe
 ]
 
 [[mob]]
@@ -71,6 +77,8 @@ entries = [
   { item = 2870221, min = 1, max = 1, prob = 1000 },  # Mossy Mushroom Familiar
   { item = 2385066, min = 1, max = 1, prob = 10000 },  # Mossy Mushroom Card
   { item = 2386068, min = 1, max = 1, prob = 10000 },  # Card 2386068
+  { item = 2512260, min = 1, max = 1, prob = 1000 },  # Giant Potion Recipe
+  { item = 2512270, min = 1, max = 1, prob = 1000 },  # Exceptional Blessing Potion Recipe
 ]
 
 [[mob]]
@@ -115,4 +123,5 @@ entries = [
   { item = 2870223, min = 1, max = 1, prob = 1000 },  # Primitive Boar Familiar
   { item = 2385074, min = 1, max = 1, prob = 10000 },  # Primitive Boar Card
   { item = 2387110, min = 1, max = 1, prob = 10000 },  # Card 2387110
+  { item = 2512260, min = 1, max = 1, prob = 1000 },  # Giant Potion Recipe
 ]

@@ -33,6 +33,7 @@
 #include "util/toml_reader.h"
 #include "wz/field_info.h"
 #include "wz/item_info.h"
+#include "wz/mob_info.h"
 #include "wz/npc_info.h"
 
 namespace lonems::game::field {
@@ -54,8 +55,9 @@ constexpr int64_t kInt32Max = std::numeric_limits<int32_t>::max();
 
 constexpr int64_t kUint8Max = std::numeric_limits<uint8_t>::max();
 
-constexpr std::array<std::string_view, 3> kFileKeys = {"npc", "hide_npc",
-                                                       "imitated_npc"};
+constexpr std::array<std::string_view, 4> kFileKeys = {"npc", "hide_npc",
+                                                       "imitated_npc", "mob"};
+constexpr std::array<std::string_view, 3> kMobPlacementKeys = {"id", "x", "y"};
 constexpr std::array<std::string_view, 6> kNpcKeys = {"id",   "x",   "y",
                                                       "flip", "rx0", "rx1"};
 constexpr std::array<std::string_view, 1> kHideNpcKeys = {"id"};
@@ -329,6 +331,41 @@ void LoadImitatedNpcs(FileLoader& loader,
   }
 }
 
+void LoadFieldMobs(FileLoader& loader, const wz::FieldTemplate& field_template,
+                   const toml::table& root, FieldData& data) {
+  const toml::array* rows = RequireTableArray(loader, root, "mob");
+  if (rows == nullptr) {
+    return;
+  }
+  for (const toml::node& entry : *rows) {
+    const toml::table& row = *entry.as_table();
+    loader.CheckKeys(row, kMobPlacementKeys, "a [[mob]]");
+    const auto id = loader.Int<int32_t>(row, "id", 1, kInt32Max);
+    const auto x = loader.Int<int32_t>(row, "x", kInt16Min, kInt16Max);
+    const auto y = loader.Int<int32_t>(row, "y", kInt16Min, kInt16Max);
+    if (!id || !x || !y) {
+      loader.Error(row.source(), "mob", "every [[mob]] needs an id, x and y");
+      continue;
+    }
+    if (wz::MobInfo::Get().GetMobTemplate(*id) == nullptr) {
+      loader.Error(entry, "id", std::format("mob {} is not in Mob.wz", *id));
+      continue;
+    }
+    const auto floor = GetFootholdUnderneath(field_template, *x, *y);
+    if (!floor) {
+      loader.Error(entry, "y",
+                   std::format("no foothold at or below ({}, {})", *x, *y));
+      continue;
+    }
+    wz::FieldLife& life = data.mobs.emplace_back();
+    life.id = *id;
+    life.x = *x;
+    life.y = *y;
+    life.cy = floor->y;
+    life.fh = floor->foothold;
+  }
+}
+
 std::optional<FieldData> LoadFieldFile(FileLoader& loader,
                                        const wz::FieldTemplate& field_template,
                                        const toml::table& root) {
@@ -352,8 +389,10 @@ std::optional<FieldData> LoadFieldFile(FileLoader& loader,
   }
   LoadHiddenNpcs(loader, field_template, root, data);
   LoadImitatedNpcs(loader, field_template, root, data);
+  LoadFieldMobs(loader, field_template, root, data);
   if (loader.error_count() == errors && data.npcs.empty() &&
-      data.hidden_npcs.empty() && data.imitated_npcs.empty()) {
+      data.hidden_npcs.empty() && data.imitated_npcs.empty() &&
+      data.mobs.empty()) {
     loader.Warn(1, "the file places and hides nothing");
   }
   if (loader.error_count() != errors) {

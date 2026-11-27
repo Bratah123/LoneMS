@@ -1,0 +1,9 @@
+npc = [2182000]
+
+[[tab]]
+name = "equip"
+items = [
+  { item = 1112714, token_item = 4310036, token_price = 10 },  # Duke's Ring
+  { item = 1132143, token_item = 4310036, token_price = 10 },  # Duke's Belt
+  { item = 1152081, token_item = 4310036, token_price = 10 },  # Duke's Shoulder
+]

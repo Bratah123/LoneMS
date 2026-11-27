@@ -426,6 +426,7 @@ entries = [
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870246, min = 1, max = 1, prob = 1000 },  # Guard Robot Familiar
   { item = 2384078, min = 1, max = 1, prob = 10000 },  # Guard Robot Card
+  { item = 2511106, min = 1, max = 1, prob = 1000 },  # Angelic Blessing Recipe
 ]
 
 [[mob]]
@@ -494,6 +495,7 @@ entries = [
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870295, min = 1, max = 1, prob = 1000 },  # Big Spider Familiar
   { item = 2384094, min = 1, max = 1, prob = 10000 },  # Big Spider Card
+  { item = 2512059, min = 1, max = 1, prob = 1000 },  # Luck Boost Potion Recipe
 ]
 
 [[mob]]
@@ -527,6 +529,7 @@ entries = [
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870296, min = 1, max = 1, prob = 1000 },  # Cart Bear Familiar
   { item = 2384099, min = 1, max = 1, prob = 10000 },  # Cart Bear Card
+  { item = 2510171, min = 1, max = 1, prob = 1000 },  # Android (M) Recipe
 ]
 
 [[mob]]
@@ -561,6 +564,7 @@ entries = [
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870297, min = 1, max = 1, prob = 1000 },  # Racaroni Familiar
   { item = 2385049, min = 1, max = 1, prob = 10000 },  # Racaroni Card
+  { item = 2512055, min = 1, max = 1, prob = 1000 },  # Blessing Potion Recipe
 ]
 
 [[mob]]
@@ -595,6 +599,7 @@ entries = [
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870298, min = 1, max = 1, prob = 1000 },  # Guard Robot L Familiar
   { item = 2385058, min = 1, max = 1, prob = 10000 },  # Guard Robot L Card
+  { item = 2510171, min = 1, max = 1, prob = 1000 },  # Android (M) Recipe
 ]
 
 [[mob]]
@@ -627,6 +632,7 @@ entries = [
   { item = 2870304, min = 1, max = 1, prob = 1000 },  # Raco Familiar
   { item = 2385067, min = 1, max = 1, prob = 10000 },  # Raco Card
   { item = 2510260, min = 1, max = 1, prob = 10000 },  # Infinite Throwing-Knives Recipe
+  { item = 2512056, min = 1, max = 1, prob = 1000 },  # Strength Boost Potion Recipe
 ]
 
 [[mob]]
@@ -662,6 +668,7 @@ entries = [
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870305, min = 1, max = 1, prob = 1000 },  # Security System Familiar
   { item = 2385078, min = 1, max = 1, prob = 10000 },  # Security System Card
+  { item = 2512056, min = 1, max = 1, prob = 1000 },  # Strength Boost Potion Recipe
 ]
 
 [[mob]]
@@ -697,6 +704,7 @@ entries = [
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870306, min = 1, max = 1, prob = 1000 },  # Enhanced Security System Familiar
   { item = 2385084, min = 1, max = 1, prob = 10000 },  # Enhanced Security System Card
+  { item = 2512054, min = 1, max = 1, prob = 1000 },  # Mana Boost Potion Recipe
 ]
 
 [[mob]]
@@ -738,6 +746,8 @@ entries = [
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870307, min = 1, max = 1, prob = 1000 },  # AF Android Familiar
   { item = 2386041, min = 1, max = 1, prob = 10000 },  # AF Android Card
+  { item = 2512210, min = 1, max = 1, prob = 1000 },  # Advanced Luck Pill II Recipe
+  { item = 2512287, min = 1, max = 1, prob = 1000 },  # Superior Luck Boost Potion Recipe
 ]
 
 [[mob]]
@@ -780,6 +790,7 @@ entries = [
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870308, min = 1, max = 1, prob = 1000 },  # Broken DF Android Familiar
   { item = 2386048, min = 1, max = 1, prob = 10000 },  # Broken DF Android Card
+  { item = 2512235, min = 1, max = 1, prob = 1000 },  # Advanced Defense Pill VII Recipe
 ]
 
 [[mob]]
@@ -820,4 +831,10 @@ entries = [
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870309, min = 1, max = 1, prob = 1000 },  # Ore Muncher Familiar
   { item = 2386057, min = 1, max = 1, prob = 10000 },  # Ore Muncher Card
+  { item = 2511045, min = 1, max = 1, prob = 1000 },  # Purple Bear Pendant Recipe
+  { item = 2512099, min = 1, max = 1, prob = 1000 },  # Advanced Dexterity Potion I Recipe
+  { item = 2512269, min = 1, max = 1, prob = 1000 },  # Superior Blessing Potion Recipe
+  { item = 2512270, min = 1, max = 1, prob = 1000 },  # Exceptional Blessing Potion Recipe
+  { item = 2512280, min = 1, max = 1, prob = 1000 },  # Legendary Insight Potion Recipe
+  { item = 2512284, min = 1, max = 1, prob = 1000 },  # Exceptional Intelligence Boost Potion Recipe
 ]

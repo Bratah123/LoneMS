@@ -283,8 +283,8 @@ bool OnLotteryItemUseRequest(user::User& user,
       RefuseLottery(user, request, "no client sends this form");
       return false;
     }
-    if (IsMixerBook(request.item_id)) {
-      user.item_use().OpenMixerBook(request.position, request.item_id);
+    if (IsMixerBook(request.item_id) || request.item_id == kMysteryRecipe) {
+      user.item_use().OpenLotteryBook(request.position, request.item_id);
       return false;
     }
     if (!HasLotteryWindow(request.item_id)) {

@@ -63,7 +63,7 @@ class UserItemUse {
   void OnSkillLearnItemUseRequest(int16_t position, int32_t item_id);
   void OnMixerRequest(const game::item::MixerRequest& request,
                       const game::shop::ShopInfo& shops);
-  void OpenMixerBook(int16_t position, int32_t item_id);
+  void OpenLotteryBook(int16_t position, int32_t item_id);
   // CP 180 or CP 172 type 78. Always answers LP 73 so the client unlocks
   void OnSkillResetItemUseRequest(int16_t position, int32_t item_id);
   // CP 181 or CP 172 type 110. Always answers LP 74 so the client unlocks

@@ -79,6 +79,7 @@
 #include "game/job/job.h"
 #include "game/job/job_event.h"
 #include "game/job/job_remote_view.h"
+#include "game/mob/channel_stats.h"
 #include "game/mob/elite_mob/elite_mob.h"
 #include "game/mob/escort.h"
 #include "game/mob/mob.h"
@@ -817,8 +818,12 @@ Field::Field(const wz::FieldTemplate& field_template,
       pools_(std::make_unique<Pools>(*this)),
       mob_pool_(&pools_->mob_pool),
       empty_since_(now) {
-  pools_->npc_pool.Spawn(field_template, field_data());
-  pools_->mob_pool.BuildGens(field_template, channel.channel_id);
+  const FieldData* data = field_data();
+  pools_->npc_pool.Spawn(field_template, data);
+  const std::span<const wz::FieldLife> extra_mobs =
+      data != nullptr ? std::span<const wz::FieldLife>(data->mobs)
+                      : std::span<const wz::FieldLife>{};
+  pools_->mob_pool.BuildGens(field_template, channel.channel_id, extra_mobs);
   if (instance == nullptr) {
     const server::ServerSettings& settings = server::GetServerSettings();
     pools_->mob_pool.ApplyServerRates(settings.mob_capacity_rate,
@@ -5530,6 +5535,114 @@ TransferTarget Field::UpgradeTombReviveTarget(const user::User& user) const {
       .overlap_screen = false};
 }
 
+reward::RewardRates Field::UserRewardRates(user::User* const user,
+                                           const int32_t mob_drop_r) const {
+  reward::UserRewardBonus bonus;
+  if (user != nullptr) {
+    const int64_t now_millis = util::NowUnixMillis();
+    bonus = reward::GetUserRewardBonus(user->buffs().temporary_stats(),
+                                       user->stat().passive_skill_data(),
+                                       user->stat().secondary_stat());
+    bonus.drop_r += donor::ItemDropBonus(*user) +
+                    (user->donor().Has(donor::Perk::kDrop) ? 2 : 0);
+    bonus.meso_r += user->donor().Has(donor::Perk::kMeso) ? 7 : 0;
+    const int32_t coupon = user->stat().mutable_exp_coupon().DropBonusRate(
+        user->character_data(), now_millis);
+    bonus.meso_r += coupon;
+    bonus.drop_r += coupon;
+  }
+  bonus.drop_r += mob_drop_r;
+  reward::RewardRates rates =
+      reward::MakeRewardRates(server::GetServerSettings().drop_rate,
+                              server::GetServerSettings().meso_rate, bonus);
+  rates.field = reward_modifiers_;
+  return rates;
+}
+
+FieldMobProfile Field::ResolveMobProfile(const int32_t template_id) const {
+  const mob::Mob* live = nullptr;
+  for (const mob::Mob& mob : mob_pool_->mobs()) {
+    if (mob.dead() || mob::IsSeperateSoulDummy(mob) ||
+        mob.template_id() != template_id) {
+      continue;
+    }
+    if (live == nullptr || (live->elite_grade() != mob::kNotElite &&
+                            mob.elite_grade() == mob::kNotElite)) {
+      live = &mob;
+      if (mob.elite_grade() == mob::kNotElite) {
+        break;
+      }
+    }
+  }
+  const server::ServerSettings& settings = server::GetServerSettings();
+  const mob::MobSpawnStats spawn_stats =
+      mob::GetMobSpawnStats(field_id_, template_id, mob_pool_->buffed());
+  const bool buffed = mob_pool_->buffed() && spawn_stats.forced_stat != nullptr;
+  if (live != nullptr) {
+    const int32_t maple_points =
+        live->maple_point_reward() > 0
+            ? settings.ApplyNxRate(live->maple_point_reward())
+            : 0;
+    return {.mob_template = &live->mob_template(),
+            .max_hp = live->max_hp(),
+            .maple_points = maple_points,
+            .buffed = buffed};
+  }
+  const wz::MobTemplate* mob_template =
+      mob_pool_->HitTemplateOf(nullptr, template_id);
+  if (mob_template == nullptr) {
+    return {};
+  }
+  const int64_t max_hp = mob_template->final_max_hp() > 0
+                             ? mob_template->final_max_hp()
+                             : mob_template->max_hp();
+  const int32_t maple_points =
+      settings.mob_maple_points_enabled && spawn_stats.maple_points > 0
+          ? settings.ApplyNxRate(spawn_stats.maple_points)
+          : 0;
+  return {.mob_template = mob_template,
+          .max_hp = max_hp,
+          .maple_points = maple_points,
+          .buffed = buffed};
+}
+
+size_t Field::CollectMobTemplates(const std::span<int32_t> out) const {
+  size_t count = 0;
+  const auto add = [&](const int32_t template_id) {
+    if (template_id <= 0 || count == out.size() ||
+        std::ranges::contains(out.first(count), template_id)) {
+      return;
+    }
+    if (ResolveMobProfile(template_id).mob_template == nullptr) {
+      return;
+    }
+    out[count++] = template_id;
+  };
+  for (const mob::Mob& mob : mob_pool_->mobs()) {
+    if (!mob.dead() && !mob::IsSeperateSoulDummy(mob)) {
+      add(mob.template_id());
+    }
+  }
+  for (const MobGen& gen : mob_pool_->gens()) {
+    if (gen.life != nullptr) {
+      add(gen.life->id);
+    }
+  }
+  std::ranges::sort(
+      out.first(count), [&](const int32_t left, const int32_t right) {
+        const FieldMobProfile left_profile = ResolveMobProfile(left);
+        const FieldMobProfile right_profile = ResolveMobProfile(right);
+        const int32_t left_level = left_profile.mob_template != nullptr
+                                       ? left_profile.mob_template->level()
+                                       : 0;
+        const int32_t right_level = right_profile.mob_template != nullptr
+                                        ? right_profile.mob_template->level()
+                                        : 0;
+        return std::pair(left_level, left) < std::pair(right_level, right);
+      });
+  return count;
+}
+
 size_t Field::DropRewards(const wz::MobTemplate& mob, const int16_t x,
                           const int16_t y, const uint32_t source_id,
                           const std::span<const uint32_t> killers,
@@ -5568,28 +5681,11 @@ size_t Field::DropRewards(const wz::MobTemplate& mob, const int16_t x,
   }
 
   const uint32_t owner = killers.empty() ? 0 : killers.front();
-  // The owner's buffs and items raise the whole kill's drops
-  reward::UserRewardBonus bonus;
   const int64_t now_millis = util::NowUnixMillis();
-  if (user::User* owner_user = user_pool_.Find(owner)) {
-    bonus = reward::GetUserRewardBonus(owner_user->buffs().temporary_stats(),
-                                       owner_user->stat().passive_skill_data(),
-                                       owner_user->stat().secondary_stat());
-    bonus.drop_r += donor::ItemDropBonus(*owner_user) +
-                    (owner_user->donor().Has(donor::Perk::kDrop) ? 2 : 0);
-    bonus.meso_r += owner_user->donor().Has(donor::Perk::kMeso) ? 7 : 0;
-    const int32_t coupon =
-        owner_user->stat().mutable_exp_coupon().DropBonusRate(
-            owner_user->character_data(), now_millis);
-    bonus.meso_r += coupon;
-    bonus.drop_r += coupon;
-  }
-  bonus.drop_r += mob_drop_r;
+  // The owner's buffs and items raise the whole kill's drops
+  const reward::RewardRates rates =
+      UserRewardRates(user_pool_.Find(owner), mob_drop_r);
   reward::RewardRollList rolls;
-  reward::RewardRates rates =
-      reward::MakeRewardRates(server::GetServerSettings().drop_rate,
-                              server::GetServerSettings().meso_rate, bonus);
-  rates.field = reward_modifiers_;
   reward::Roll(*rewards, mob, rates, std::span(quests).first(quest_count), rng,
                rolls);
   const auto count = static_cast<int32_t>(rolls.size);

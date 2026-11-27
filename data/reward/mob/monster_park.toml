@@ -188,13 +188,16 @@ entries = [
 [[mob]]
 id = 9800022  # King Clang, level 83
 global = false
-entries = []
+entries = [
+  { item = 4032808, min = 1, max = 1, prob = 400000 },  # Giant King Clang Claw
+]
 
 [[mob]]
 id = 9800023  # King Clang, level 83
 global = false
 meso = { min = 249, max = 498, prob = 600000 }
 entries = [
+  { item = 4032808, min = 1, max = 1, prob = 400000 },  # Giant King Clang Claw
   { item = 4310020, min = 1, max = 2, prob = 1000000 },  # Monster Park Commemorative Coin
 ]
 
@@ -270,6 +273,7 @@ id = 9800032  # Hodori, level 81
 global = false
 meso = { min = 243, max = 486, prob = 600000 }
 entries = [
+  { item = 4000170, min = 1, max = 1, prob = 400000 },  # Tiger Stamp
   { item = 4310020, min = 1, max = 1, prob = 30000 },  # Monster Park Commemorative Coin
 ]
 
@@ -366,6 +370,7 @@ id = 9800044  # Zeno, level 95
 global = false
 meso = { min = 285, max = 570, prob = 600000 }
 entries = [
+  { item = 4032810, min = 1, max = 1, prob = 400000 },  # Zeno's Gloves
   { item = 4310020, min = 3, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
   { item = 2028079, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Herb Pouch
   { item = 2028080, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Mineral Pouch
@@ -1200,6 +1205,7 @@ id = 9800146  # Deo, level 101
 global = false
 meso = { min = 303, max = 606, prob = 600000 }
 entries = [
+  { item = 4032931, min = 1, max = 1, prob = 400000 },  # Deo's Thorn
   { item = 4310020, min = 1, max = 2, prob = 1000000 },  # Monster Park Commemorative Coin
 ]
 
@@ -1224,6 +1230,7 @@ id = 9800149  # Deo, level 104
 global = false
 meso = { min = 312, max = 624, prob = 600000 }
 entries = [
+  { item = 4032931, min = 1, max = 1, prob = 400000 },  # Deo's Thorn
   { item = 4310020, min = 3, max = 5, prob = 1000000 },  # Monster Park Commemorative Coin
   { item = 2028079, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Herb Pouch
   { item = 2028080, min = 1, max = 1, prob = 200000 },  # Spiegelmann's Mineral Pouch
