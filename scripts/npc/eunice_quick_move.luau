@@ -2,6 +2,7 @@
 
 local lilin = require("lib/eunice/lilin")
 local cygnus = require("lib/eunice/cygnus")
+local leafExchange = require("lib/eunice/leaf_exchange")
 local travel = require("lib/eunice_travel")
 local services = require("lib/quick_move_services")
 
@@ -73,13 +74,7 @@ if choice == 0 then
 elseif choice == 1 then
 	purchases()
 elseif choice == 2 then
-	npc:askMenu("#b", {
-		"Trade a Golden Maple Leaf for mesos",
-		"Trade mesos for a Golden Maple Leaf",
-		"Trade Maple Leaf Gold for Cash",
-		"Trade Cash for a Maple Leaf Gold",
-	})
-	unavailable(npc)
+	leafExchange.open(npc, user)
 elseif choice == 3 then
 	npc:askMenu("Vote for a site!\r\n#b", { "Vote on Site #1", "Vote on Site #2" })
 	unavailable(npc)
