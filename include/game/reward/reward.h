@@ -295,8 +295,10 @@ struct ReactorRollBoost {
   int32_t extra_count_prob = 0;
 };
 
+// A quest entry rolls only when active_quests holds its quest
 void RollReactor(const RewardInfo& info, int32_t reactor_id,
-                 const ReactorRollBoost& boost, util::Rng& rng,
+                 const ReactorRollBoost& boost,
+                 std::span<const uint16_t> active_quests, util::Rng& rng,
                  RewardRollList& out);
 
 struct RewardLoadError {

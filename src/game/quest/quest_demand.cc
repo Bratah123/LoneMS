@@ -16,6 +16,8 @@
 #include <variant>
 
 #include "game/character/character_data.h"
+#include "game/character/character_stat.h"
+#include "game/character/non_combat_stat.h"
 #include "game/constants/job/a_burster_constants.h"
 #include "game/constants/star_planet/star_planet_constants.h"
 #include "game/inventory/inventory.h"
@@ -248,6 +250,22 @@ bool BuffDemandPasses(const std::string_view items,
   return true;
 }
 
+// CheckStartDemand 0xBFA120 compares each trait's level, not its EXP
+bool TraitMinimumsPass(const wz::QuestDemand& demand,
+                       const character::CharacterStat& stat) {
+  const std::array<std::pair<int32_t, int32_t>, character::kNonCombatStatCount>
+      minimums{{{demand.charisma_min(), stat.charisma_exp},
+                {demand.insight_min(), stat.insight_exp},
+                {demand.will_min(), stat.will_exp},
+                {demand.craft_min(), stat.craft_exp},
+                {demand.sense_min(), stat.sense_exp},
+                {demand.charm_min(), stat.charm_exp}}};
+  return std::ranges::all_of(minimums, [](const auto& minimum) {
+    return character::NonCombatStatLevelFromExp(minimum.second) >=
+           minimum.first;
+  });
+}
+
 bool CheckCommonDemand(const wz::QuestDemand& demand,
                        const QuestDemandContext& context,
                        const uint16_t quest_id, const bool skip_npc) {
@@ -266,6 +284,9 @@ bool CheckCommonDemand(const wz::QuestDemand& demand,
     return false;
   }
   if (stat.pop < demand.pop()) {
+    return false;
+  }
+  if (!TraitMinimumsPass(demand, stat)) {
     return false;
   }
   if (demand.has_gender &&

@@ -42,6 +42,13 @@ weight = 475
 announce = true
 
 [[item]]
+# Escape From Titan Coupon
+item = 2433303
+weight = 475
+announce = true
+period_days = 30
+
+[[item]]
 # Chaos Scroll of Goodness 50%
 item = 2049129
 weight = 475

@@ -54,4 +54,12 @@ items = [
   { item = 2070000, price = 500 },
   # Bullet
   { item = 2330000, price = 600 },
+  # Charm EXP items toward Charm 30 and quest 6500 (the Pocket slot); prices
+  # are this server's, set from Randolf's Premium Cologne at 100,000 for 30
+  # Cologne (5 Charm EXP)
+  { item = 2022745, price = 15000 },
+  # Premium Cologne (30 Charm EXP)
+  { item = 2022799, price = 100000 },
+  # Cologne (100 Charm EXP)
+  { item = 2022754, price = 330000 },
 ]

@@ -161,6 +161,8 @@ struct PartyQuestDefinition {
   uint16_t clear_record = 0;
   // Pub's Party Points each member gains from a cleared run, 0 for none
   int32_t party_points = 0;
+  // Seconds between two stat change items in the run's fields, 0 for none
+  int32_t consume_item_cool_time = 0;
   PartyQuestClearReward clear_reward;
   int32_t member_min = 1;
   int32_t member_max = 1;

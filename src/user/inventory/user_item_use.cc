@@ -29,6 +29,8 @@
 #include "game/donor/clone_item.h"
 #include "game/field/encounter/encounter_util.h"
 #include "game/field/field.h"
+#include "game/field/field_instance.h"
+#include "game/field/party_quest/party_quest.h"
 #include "game/field/pool/mob_pool.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
@@ -709,7 +711,12 @@ std::optional<std::string_view> UserItemUse::CheckStatChangeItem(
          kFieldOptStatChangeItemConsumeLimit) != 0) {
       return "field limit";
     }
-    const int32_t cool_time = field_template.consume_item_cool_time();
+    const game::field::FieldInstance* instance = user_.field()->instance();
+    const game::field::PartyQuestRun* run =
+        instance != nullptr ? instance->party_quest() : nullptr;
+    const int32_t cool_time =
+        std::max(field_template.consume_item_cool_time(),
+                 run != nullptr ? run->definition().consume_item_cool_time : 0);
     if (cool_time > 0 &&
         now - last_consume_item_use_ <
             std::chrono::seconds(cool_time) - kFieldConsumeItemCoolTimeSlack) {

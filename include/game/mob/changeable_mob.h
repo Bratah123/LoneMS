@@ -100,6 +100,9 @@ class ChangeableMobScaler {
   // Null for an unlisted template without changeableMob, or no row
   [[nodiscard]] std::shared_ptr<const wz::MobTemplate> Scale(
       const wz::MobTemplate& base);
+  // The template's stats as given, past every table cap. False when full
+  [[nodiscard]] bool SetFixedStats(const wz::MobTemplate& base,
+                                   const wz::MobScaledStats& stats);
 
  private:
   int32_t level_;

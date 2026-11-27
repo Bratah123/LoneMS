@@ -350,6 +350,8 @@ struct VampDeathBinding {
 enum class ReactorDropKind : uint8_t {
   kPlain,
   kBossBox,
+  // A quest item, sent only to its owner like a mob's quest drop
+  kOwnerOnly,
 };
 
 // Client CField
@@ -693,6 +695,9 @@ class Field {
   bool ApplyMobDisease(user::User& user, int32_t skill, int32_t level,
                        FieldClock::time_point now, bool ignore_resist = false,
                        ObjectId caster = 0);
+  // False for a target no restraint holds, which clients keep reporting
+  bool OnUserAttackAffectedUser(const user::User& attacker, uint32_t target_id,
+                                FieldClock::time_point now);
   [[nodiscard]] std::span<const VampDeathBinding> vamp_death_bindings() const {
     return vamp_death_bindings_.span();
   }
@@ -1066,6 +1071,20 @@ class Field {
   void UpdateVenomSnakes(FieldClock::time_point now);
   void TickVenomSnake(uint32_t carrier_id, FieldClock::time_point now);
   void UpdateUserBombs(FieldClock::time_point now);
+  struct UserRestraint {
+    uint32_t character_id = 0;
+    // The mob the level summoned on the user, 0 for none
+    ObjectId mob_id = 0;
+    int32_t hits_left = 0;
+    FieldClock::time_point expire;
+    uint32_t last_attacker = 0;
+    FieldClock::time_point last_hit;
+  };
+  // MobSkill 160: the disease level its x and y name, and that level's mob
+  bool ApplyMobUserSkillCall(user::User& user, ObjectId caster,
+                             const wz::MobSkillLevelData& call,
+                             FieldClock::time_point now);
+  void UpdateUserRestraints(FieldClock::time_point now);
   void UpdateWeather(FieldClock::time_point now);
   void UpdatePendingMobAreaAttacks(FieldClock::time_point now);
   void ForgetMobAreaAttacks(ObjectId mob_id);
@@ -1343,6 +1362,8 @@ class Field {
   bool has_active_user_bomb_ = false;
   util::FixedVector<StalkingChase, constants::kMaxStalkingChases>
       stalking_chases_;
+  util::FixedVector<UserRestraint, constants::kMaxUserRestraints>
+      user_restraints_;
 };
 
 }  // namespace lonems::game::field

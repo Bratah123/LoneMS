@@ -288,6 +288,7 @@ lonems_add_unity_group(pure_packets_2
     src/net/packets/field/cook_packet.cc
     src/net/packets/field/multi_stage_packet.cc
     src/net/packets/wvs_context/item_pot_packet.cc
+    src/net/packets/field/visitor_packet.cc
 )
 lonems_add_unity_group(pure_net
     src/net/client_socket.cc
@@ -737,6 +738,7 @@ lonems_add_unity_group(uf_handlers_2
     src/net/handlers/wvs_context/stat_handler.cc
     src/net/handlers/wvs_context/wvs_context_handler.cc
     src/net/handlers/field/cook_handler.cc
+    src/net/handlers/field/visitor_handler.cc
 )
 lonems_add_unity_group(uf_channel
     src/command/tester_commands.cc
@@ -975,6 +977,7 @@ lonems_add_unity_group(uf_field_1
     src/game/field/field_mob_chain.cc
     src/game/field/field_stalking.cc
     src/game/field/field_time_zone.cc
+    src/game/field/field_user_restraint.cc
     src/game/field/field_timer_gauge.cc
     src/game/field/follow_character.cc
     src/game/field/fps_mode/fps_mode.cc
@@ -1007,6 +1010,7 @@ lonems_add_unity_group(uf_field_2
     src/net/packets/field/user_pool_packet.cc
     src/game/field/cook/cook.cc
     src/game/field/multi_stage/multi_stage.cc
+    src/game/field/visitor/visitor.cc
 )
 
 target_include_directories(lonems_core PUBLIC include)

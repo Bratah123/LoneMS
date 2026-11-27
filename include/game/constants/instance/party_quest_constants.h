@@ -26,6 +26,8 @@ inline constexpr std::string_view kPartyQuestBestDateKey = "date";
 // GetDiscountPointByGuildSkill 0xC57000 discounts only this point quest
 inline constexpr uint16_t kPartyQuestPointQuest = 7907;
 inline constexpr int32_t kMaxPartyQuestPointGrant = 1'000'000;
+// Seconds a run may hold stat change items apart
+inline constexpr int32_t kMaxPartyQuestConsumeItemCoolTime = 60;
 // Of NX Credit or Maple Points in a clearReward, before the NX rate
 inline constexpr int32_t kMaxPartyQuestCashGrant = 1'000'000;
 // Timed record prefix of a PQ whose PQuest.img has no dailyChallenge

@@ -242,17 +242,19 @@ void Field::EndGather(user::User& user, const ObjectId reactor_object_id,
             stat::CharacterTemporaryStat::kGatherDropR),
         wz::MakingSkillRecipeInfo::Get().FindGatheringTool(
             session->tool_item_id),
-        *channel_->rng, drops);
+        user.character_data(), *channel_->rng, drops);
     const std::span<const reward::RewardRoll> rolled = drops.view();
     const auto first_offset =
         -static_cast<int32_t>(rolled.size() - 1) * constants::kDropSpacing / 2;
     for (size_t index = 0; index < rolled.size(); ++index) {
       const int32_t offset =
           first_offset + static_cast<int32_t>(index) * constants::kDropSpacing;
-      static_cast<void>(
-          DropReactorItem(rolled[index].item_id, rolled[index].count,
-                          static_cast<int16_t>(drop_x + offset), drop_y,
-                          reactor_object_id, user.character_id(), now));
+      static_cast<void>(DropReactorItem(
+          rolled[index].item_id, rolled[index].count,
+          static_cast<int16_t>(drop_x + offset), drop_y, reactor_object_id,
+          user.character_id(), now, std::nullopt,
+          rolled[index].quest_id != 0 ? ReactorDropKind::kOwnerOnly
+                                      : ReactorDropKind::kPlain));
     }
   }
 

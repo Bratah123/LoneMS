@@ -554,6 +554,14 @@ std::optional<std::string> ReadPartyQuestTable(
                        game::constants::kMaxPartyQuestPointGrant);
   }
   definition.party_points = static_cast<int32_t>(party_points);
+  const int64_t consume_cool_time =
+      PartyQuestInt(thread, quest, "consumeItemCoolTime").value_or(0);
+  if (consume_cool_time < 0 ||
+      consume_cool_time > game::constants::kMaxPartyQuestConsumeItemCoolTime) {
+    return std::format("partyQuest.consumeItemCoolTime must be 0-{}",
+                       game::constants::kMaxPartyQuestConsumeItemCoolTime);
+  }
+  definition.consume_item_cool_time = static_cast<int32_t>(consume_cool_time);
   if (std::optional<std::string> error =
           ReadClearReward(thread, quest, definition.clear_reward)) {
     return error;

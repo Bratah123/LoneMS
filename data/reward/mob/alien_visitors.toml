@@ -1,0 +1,104 @@
+# Mob drops: the Alien Visitors party quest (861000050-861000529). These
+# templates live only in that party quest, and every mode shares the table.
+# prob is in millionths (1000000 always drops). No v162 rate exists for any of
+# them: the server picked every rate, and each VIP piece rolls on its own.
+# global = false keeps world drops out. The rare boss 9390113 has no table: it
+# revives into 9390112, which carries its drops. Every template is a boss
+# (boss 1), so the meso rule skips them
+
+# Stage 3, 861000300 "Bizarre Alien Dimension 3"
+[[mob]]
+id = 9390110  # Violent Visitor, level 209
+global = false
+entries = [
+  { item = 1113038, min = 1, max = 1, prob = 10000 },  # Alien Fragment Ring
+  { item = 2430692, min = 1, max = 1, prob = 300000 },  # Nebulite Box
+  { item = 1092074, min = 1, max = 1, prob = 5000 },  # VIP Warrior Shield
+  { item = 1092079, min = 1, max = 1, prob = 5000 },  # VIP Magician Shield
+  { item = 1092084, min = 1, max = 1, prob = 5000 },  # VIP Thief Shield
+  { item = 1302147, min = 1, max = 1, prob = 5000 },  # VIP One-Handed Sword
+  { item = 1312062, min = 1, max = 1, prob = 5000 },  # VIP One-Handed Axe
+  { item = 1322090, min = 1, max = 1, prob = 5000 },  # VIP One-Handed Blunt Weapon
+  { item = 1332120, min = 1, max = 1, prob = 5000 },  # VIP Dagger (LUK)
+  { item = 1332125, min = 1, max = 1, prob = 5000 },  # VIP Dagger (STR)
+  { item = 1342033, min = 1, max = 1, prob = 5000 },  # VIP Katara
+  { item = 1372078, min = 1, max = 1, prob = 5000 },  # VIP Wand
+  { item = 1382099, min = 1, max = 1, prob = 5000 },  # VIP Staff
+  { item = 1402090, min = 1, max = 1, prob = 5000 },  # VIP Two-Handed Sword
+  { item = 1412062, min = 1, max = 1, prob = 5000 },  # VIP Two-Handed Axe
+  { item = 1422063, min = 1, max = 1, prob = 5000 },  # VIP Two-Handed Blunt Weapon
+  { item = 1432081, min = 1, max = 1, prob = 5000 },  # VIP Spear
+  { item = 1442111, min = 1, max = 1, prob = 5000 },  # VIP Polearm
+  { item = 1452106, min = 1, max = 1, prob = 5000 },  # VIP Bow
+  { item = 1462091, min = 1, max = 1, prob = 5000 },  # VIP Crossbow
+  { item = 1472117, min = 1, max = 1, prob = 5000 },  # VIP Claw
+  { item = 1482079, min = 1, max = 1, prob = 5000 },  # VIP Knuckle
+  { item = 1492079, min = 1, max = 1, prob = 5000 },  # VIP Gun
+]
+
+# Stage 5, 861000500 "Bizarre Alien Dimension 5": the usual final boss
+[[mob]]
+id = 9390111  # High Visitor, level 209
+global = false
+entries = [
+  { item = 1113038, min = 1, max = 1, prob = 20000 },  # Alien Fragment Ring
+  { item = 1122256, min = 1, max = 1, prob = 20000 },  # Alien Fragment Necklace
+  { item = 1032191, min = 1, max = 1, prob = 30000 },  # Alien Fragment Earrings
+  { item = 1132230, min = 1, max = 1, prob = 30000 },  # Alien Fragment Belt
+  { item = 2430692, min = 1, max = 1, prob = 500000 },  # Nebulite Box
+  { item = 1092074, min = 1, max = 1, prob = 10000 },  # VIP Warrior Shield
+  { item = 1092079, min = 1, max = 1, prob = 10000 },  # VIP Magician Shield
+  { item = 1092084, min = 1, max = 1, prob = 10000 },  # VIP Thief Shield
+  { item = 1302147, min = 1, max = 1, prob = 10000 },  # VIP One-Handed Sword
+  { item = 1312062, min = 1, max = 1, prob = 10000 },  # VIP One-Handed Axe
+  { item = 1322090, min = 1, max = 1, prob = 10000 },  # VIP One-Handed Blunt Weapon
+  { item = 1332120, min = 1, max = 1, prob = 10000 },  # VIP Dagger (LUK)
+  { item = 1332125, min = 1, max = 1, prob = 10000 },  # VIP Dagger (STR)
+  { item = 1342033, min = 1, max = 1, prob = 10000 },  # VIP Katara
+  { item = 1372078, min = 1, max = 1, prob = 10000 },  # VIP Wand
+  { item = 1382099, min = 1, max = 1, prob = 10000 },  # VIP Staff
+  { item = 1402090, min = 1, max = 1, prob = 10000 },  # VIP Two-Handed Sword
+  { item = 1412062, min = 1, max = 1, prob = 10000 },  # VIP Two-Handed Axe
+  { item = 1422063, min = 1, max = 1, prob = 10000 },  # VIP Two-Handed Blunt Weapon
+  { item = 1432081, min = 1, max = 1, prob = 10000 },  # VIP Spear
+  { item = 1442111, min = 1, max = 1, prob = 10000 },  # VIP Polearm
+  { item = 1452106, min = 1, max = 1, prob = 10000 },  # VIP Bow
+  { item = 1462091, min = 1, max = 1, prob = 10000 },  # VIP Crossbow
+  { item = 1472117, min = 1, max = 1, prob = 10000 },  # VIP Claw
+  { item = 1482079, min = 1, max = 1, prob = 10000 },  # VIP Knuckle
+  { item = 1492079, min = 1, max = 1, prob = 10000 },  # VIP Gun
+]
+
+# Stage 5: the body the rare boss 9390113 revives into, the only helmet source
+[[mob]]
+id = 9390112  # High Visitor, level 30
+global = false
+entries = [
+  { item = 1113038, min = 1, max = 1, prob = 40000 },  # Alien Fragment Ring
+  { item = 1122256, min = 1, max = 1, prob = 40000 },  # Alien Fragment Necklace
+  { item = 1032191, min = 1, max = 1, prob = 60000 },  # Alien Fragment Earrings
+  { item = 1132230, min = 1, max = 1, prob = 60000 },  # Alien Fragment Belt
+  { item = 1003893, min = 1, max = 1, prob = 100000 },  # Rare Alien Fragment Helmet
+  { item = 2430692, min = 1, max = 1, prob = 1000000 },  # Nebulite Box
+  { item = 1092074, min = 1, max = 1, prob = 20000 },  # VIP Warrior Shield
+  { item = 1092079, min = 1, max = 1, prob = 20000 },  # VIP Magician Shield
+  { item = 1092084, min = 1, max = 1, prob = 20000 },  # VIP Thief Shield
+  { item = 1302147, min = 1, max = 1, prob = 20000 },  # VIP One-Handed Sword
+  { item = 1312062, min = 1, max = 1, prob = 20000 },  # VIP One-Handed Axe
+  { item = 1322090, min = 1, max = 1, prob = 20000 },  # VIP One-Handed Blunt Weapon
+  { item = 1332120, min = 1, max = 1, prob = 20000 },  # VIP Dagger (LUK)
+  { item = 1332125, min = 1, max = 1, prob = 20000 },  # VIP Dagger (STR)
+  { item = 1342033, min = 1, max = 1, prob = 20000 },  # VIP Katara
+  { item = 1372078, min = 1, max = 1, prob = 20000 },  # VIP Wand
+  { item = 1382099, min = 1, max = 1, prob = 20000 },  # VIP Staff
+  { item = 1402090, min = 1, max = 1, prob = 20000 },  # VIP Two-Handed Sword
+  { item = 1412062, min = 1, max = 1, prob = 20000 },  # VIP Two-Handed Axe
+  { item = 1422063, min = 1, max = 1, prob = 20000 },  # VIP Two-Handed Blunt Weapon
+  { item = 1432081, min = 1, max = 1, prob = 20000 },  # VIP Spear
+  { item = 1442111, min = 1, max = 1, prob = 20000 },  # VIP Polearm
+  { item = 1452106, min = 1, max = 1, prob = 20000 },  # VIP Bow
+  { item = 1462091, min = 1, max = 1, prob = 20000 },  # VIP Crossbow
+  { item = 1472117, min = 1, max = 1, prob = 20000 },  # VIP Claw
+  { item = 1482079, min = 1, max = 1, prob = 20000 },  # VIP Knuckle
+  { item = 1492079, min = 1, max = 1, prob = 20000 },  # VIP Gun
+]

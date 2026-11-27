@@ -365,14 +365,14 @@ std::shared_ptr<const wz::MobTemplate> ChangeableMobScaler::FindScaled(
 
 std::shared_ptr<const wz::MobTemplate> ChangeableMobScaler::Scale(
     const wz::MobTemplate& base) {
+  if (auto cached = FindScaled(base.template_id())) {
+    return cached;
+  }
   const ChangeableMobTable& table = ChangeableMobTable::Get();
   // MobStat::SetFrom 0xD0FD10 takes ForcedMobStat on any mob, changeable or not
   if (base.changeable_mob() == 0 &&
       table.FindTypedTemplate(base.template_id()) == nullptr) {
     return nullptr;
-  }
-  if (auto cached = FindScaled(base.template_id())) {
-    return cached;
   }
   const ChangeableMobTypedRate* typed = table.FindTyped(base);
   ChangeableMobKind kind = modifiers_.use_boss_flag && base.boss() != 0
@@ -405,6 +405,26 @@ std::shared_ptr<const wz::MobTemplate> ChangeableMobScaler::Scale(
     cache_.push_back(scaled);
   }
   return scaled;
+}
+
+bool ChangeableMobScaler::SetFixedStats(const wz::MobTemplate& base,
+                                        const wz::MobScaledStats& stats) {
+  if (stats.max_hp < 1) {
+    return false;
+  }
+  std::shared_ptr<const wz::MobTemplate> fixed =
+      MakeOwnedMobTemplate(base.WithScaledStats(stats), {});
+  const auto found = std::ranges::find(cache_, base.template_id(),
+                                       &wz::MobTemplate::template_id);
+  if (found != cache_.end()) {
+    *found = std::move(fixed);
+    return true;
+  }
+  if (cache_.size() >= kMaxChangeableMobTemplates) {
+    return false;
+  }
+  cache_.push_back(std::move(fixed));
+  return true;
 }
 
 }  // namespace lonems::game::mob

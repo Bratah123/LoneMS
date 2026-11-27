@@ -78,6 +78,8 @@ enum class MobSkillId : int32_t {
   kSpeed = 156,
   kSealSkill = 157,
   kBalrogCounter = 158,
+  kUserSkillCall = 160,
+  kRestraint = 162,
   kTeleport = 170,
   kUserBomb = 171,
   kUserMorph = 172,
@@ -143,6 +145,7 @@ enum class MobSkillFamily : uint8_t {
   kAreaTimeZone,
   kReturnTeleport,
   kCureFireBomb,
+  kUserSkillCall,
   kUnsupported,
 };
 
@@ -221,6 +224,9 @@ using MagnetStats = std::array<stat::TemporaryStatEntry, kMagnetStatCount>;
                                         MobStatClock::time_point now);
 [[nodiscard]] bool IsMobSkillMorphed(const stat::TemporaryStats& temporary,
                                      MobStatClock::time_point now);
+// CUser::IsRestrainedByMobSkill 0x14875C0: a Stun whose reason is skill 162
+[[nodiscard]] bool IsRestrainedByMobSkill(
+    const stat::TemporaryStats& temporary);
 [[nodiscard]] bool IsInMobDarkTornado(const stat::TemporaryStats& temporary,
                                       MobStatClock::time_point now);
 // Whether a level data's prop lands, kDefaultMobSkillProp when it has none

@@ -35,6 +35,7 @@
 #include "game/constants/instance/monster_park_constants.h"
 #include "game/constants/instance/party_quest_constants.h"
 #include "game/constants/instance/the_seed_constants.h"
+#include "game/constants/instance/visitor_constants.h"
 #include "game/constants/profession/item_pot_constants.h"
 #include "game/constants/profession/profession_constants.h"
 #include "game/constants/quest/quest_entry_constants.h"
@@ -54,6 +55,7 @@
 #include "game/field/pool/user_pool.h"
 #include "game/field/star_planet/star_planet_run.h"
 #include "game/field/the_seed/the_seed.h"
+#include "game/field/visitor/visitor.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/ex_grade_option.h"
@@ -75,6 +77,7 @@
 #include "game/skill/zero/zero.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/secondary_stat.h"
+#include "net/packets/field/visitor_packet.h"
 #include "net/packets/user/user_packet.h"
 #include "net/packets/wvs_context/anti_macro_packet.h"
 #include "net/packets/wvs_context/tower_rank_packet.h"
@@ -2159,6 +2162,84 @@ LONEMS_COMMAND("raregather", kTester, "[info | spawn [reactor id]]",
   }
   context.Reply("Spawned reactor {} at ({}, {}).", *template_id,
                 user.position().x, floor->y);
+}
+
+namespace {
+
+constexpr std::string_view kVisitorUsage =
+    "board rank|result | count <n> <goal> | rank <1-5> <s-f> [exp] | step <n> "
+    "<stage> | rare";
+constexpr std::string_view kVisitorRareSignal = "rare";
+
+}  // namespace
+
+LONEMS_COMMAND("visitor", kTester, kVisitorUsage,
+               "Shows the Alien Visitors boards, or forces the rare boss.") {
+  user::User& user = context.user();
+  const std::span<const std::string_view> args = context.args();
+  const std::string_view action = args.empty() ? "" : args[0];
+  if (action == "board" && args.size() == 2 &&
+      (args[1] == "rank" || args[1] == "result")) {
+    using net::packets::field::VisitorBoard;
+    user.socket().SendPacket(net::packets::field::VisitorStageViewer(
+        args[1] == "rank" ? VisitorBoard::kRankBoard
+                          : VisitorBoard::kResultBoard));
+    context.Reply("Sent the {} board.", args[1]);
+    return;
+  }
+  if (action == "count" && args.size() == 3) {
+    const std::optional<uint16_t> kills = ParseNumber<uint16_t>(args[1]);
+    const std::optional<uint16_t> goal = ParseNumber<uint16_t>(args[2]);
+    if (kills && goal) {
+      user.socket().SendPacket(
+          net::packets::field::VisitorRankBoardUpdate(*kills, *goal));
+      context.Reply("Sent the count {} / {}.", *kills, *goal);
+      return;
+    }
+  }
+  if (action == "rank" && (args.size() == 3 || args.size() == 4)) {
+    const std::optional<int32_t> stage = ParseNumber<int32_t>(args[1]);
+    const std::optional<game::field::VisitorRank> rank =
+        game::field::VisitorRankOfLetter(args[2]);
+    const std::optional<int32_t> exp = args.size() == 4
+                                           ? ParseNumber<int32_t>(args[3])
+                                           : std::optional<int32_t>(0);
+    if (stage && rank && exp &&
+        game::field::SetVisitorBoardRank(user, *stage, *rank, *exp)) {
+      context.Reply("Stage {} is rank {} with {} bonus EXP.", *stage, args[2],
+                    *exp);
+      return;
+    }
+  }
+  if (action == "step" && args.size() == 3) {
+    const std::optional<int32_t> step = ParseNumber<int32_t>(args[1]);
+    const std::optional<int32_t> stage = ParseNumber<int32_t>(args[2]);
+    if (step && stage && *stage >= game::constants::kVisitorNoStage &&
+        *stage <= game::constants::kVisitorStageCount &&
+        game::field::SetVisitorBoardStep(user, *step) &&
+        game::field::SetVisitorBoardStage(user, *stage)) {
+      context.Reply("Step {}, stage {}.", *step, *stage);
+      return;
+    }
+  }
+  if (action == "rare" && args.size() == 1) {
+    game::field::Field* field = user.field();
+    game::field::FieldInstance* instance =
+        field != nullptr ? field->instance() : nullptr;
+    if (instance == nullptr || game::field::FindVisitorRules(user) == nullptr) {
+      context.Reply("You are not in an Alien Visitors run.");
+      return;
+    }
+    game::field::InstancePartyQuestRequest request;
+    request.kind = game::field::PartyQuestRequestKind::kSignal;
+    request.signal.name = std::string(kVisitorRareSignal);
+    request.signal.character_id = user.character_id();
+    context.Reply(instance->QueuePartyQuestRequest(std::move(request))
+                      ? "The next stage 5 spawns the rare boss."
+                      : "The run is closing or busy.");
+    return;
+  }
+  context.Reply("Usage: {}visitor {}", kCommandPrefix, kVisitorUsage);
 }
 
 }  // namespace lonems::command

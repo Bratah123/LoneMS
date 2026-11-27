@@ -1533,6 +1533,9 @@ void Field::Update(const FieldClock::time_point now) {
     UpdateOnekillDeadlines(now);
     UpdateVenomSnakes(now);
     UpdateUserBombs(now);
+    if (!user_restraints_.empty()) {
+      UpdateUserRestraints(now);
+    }
     UpdatePendingMobAreaAttacks(now);
     UpdatePendingMobCallSkills(now);
     UpdateFallingCatchers(now);
@@ -5812,6 +5815,10 @@ std::optional<ObjectId> Field::DropReactorItem(
     drop.own_type = DropOwnType::kExplosive;
     drop.explosive = true;
   }
+  if (kind == ReactorDropKind::kOwnerOnly && owner_id != 0) {
+    drop.visible_to[0] = owner_id;
+    drop.visible_count = 1;
+  }
   drop.source_id = kNoDropSource;
   const DropPoint end = GetDropEndPoint(*field_template_, foothold_index_, x, y,
                                         target_x.value_or(x));
@@ -5842,7 +5849,7 @@ bool Field::DropReactorReward(const ObjectId reactor_id, const uint32_t owner,
   const int16_t x = reactor->x;
   const int16_t y = reactor->y;
   reward::RewardRollList drops;
-  reward::RollReactor(*channel_->rewards, template_id, {}, *channel_->rng,
+  reward::RollReactor(*channel_->rewards, template_id, {}, {}, *channel_->rng,
                       drops);
   const std::span<const reward::RewardRoll> rolled = drops.view();
   const auto total = static_cast<int32_t>(rolled.size());
@@ -7121,6 +7128,7 @@ mob::MobSkillEffectResult Field::OnMobSkill(const ObjectId mob_id,
   }
   if (plan.family == mob::MobSkillFamily::kUserDisease ||
       plan.family == mob::MobSkillFamily::kDispel ||
+      plan.family == mob::MobSkillFamily::kUserSkillCall ||
       plan.family == mob::MobSkillFamily::kBanMap) {
     for (const uint32_t character_id : plan.user_list()) {
       user::User* target = user_pool_.Find(character_id);
@@ -7140,6 +7148,8 @@ mob::MobSkillEffectResult Field::OnMobSkill(const ObjectId mob_id,
       } else if (plan.family == mob::MobSkillFamily::kUserDisease) {
         affected = ApplyMobDisease(*target, cast.slot.skill, cast.slot.level,
                                    now, false, mob_id);
+      } else if (plan.family == mob::MobSkillFamily::kUserSkillCall) {
+        affected = ApplyMobUserSkillCall(*target, mob_id, *data, now);
       } else if (plan.family == mob::MobSkillFamily::kDispel) {
         ApplyMobDispel(*target, cast.slot.skill, cast.slot.level);
       } else if (const mob::Mob* still = pools_->mob_pool.Find(mob_id)) {

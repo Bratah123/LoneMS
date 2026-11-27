@@ -332,6 +332,9 @@ inline constexpr auto kQuestStartDemandSupportedKeys =
         "ItemOrOption",  "notInTeleportItemLimitedField",
         "skill",         "buff",
         "exceptbuff",    "dressChanged",
+        "charismaMin",   "insightMin",
+        "willMin",       "craftMin",
+        "senseMin",      "charmMin",
     });
 
 inline constexpr auto kQuestCompleteDemandSupportedKeys =

@@ -8,6 +8,8 @@
 # Root and every vein an Ore Fragment, which quests 7955 / 7956 ask 10 of
 # Every herb can also give an Orange Imp and every vein a Gemstone Imp, the
 # Item Pot lives, and each of the eight helper pots at 0.05%
+# Every herb gives a Rose Clipping to a gatherer on quest 6500, which unlocks
+# the Pocket slot
 
 [[reactor]]
 id = 100000  # Silver Herb
@@ -24,6 +26,7 @@ entries = [
   { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
   { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
   { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
+  { item = 4032933, min = 1, max = 1, prob = 300000, quest = 6500 },  # Rose Clipping
 ]
 
 # Saffron's Herb Field 910001001: Clary Sage for quests 3195 and 3196
@@ -48,6 +51,7 @@ entries = [
   { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
   { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
   { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
+  { item = 4032933, min = 1, max = 1, prob = 300000, quest = 6500 },  # Rose Clipping
 ]
 
 [[reactor]]
@@ -65,6 +69,7 @@ entries = [
   { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
   { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
   { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
+  { item = 4032933, min = 1, max = 1, prob = 300000, quest = 6500 },  # Rose Clipping
 ]
 
 [[reactor]]
@@ -82,6 +87,7 @@ entries = [
   { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
   { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
   { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
+  { item = 4032933, min = 1, max = 1, prob = 300000, quest = 6500 },  # Rose Clipping
 ]
 
 [[reactor]]
@@ -100,6 +106,7 @@ entries = [
   { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
   { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
   { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
+  { item = 4032933, min = 1, max = 1, prob = 300000, quest = 6500 },  # Rose Clipping
 ]
 
 [[reactor]]
@@ -117,6 +124,7 @@ entries = [
   { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
   { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
   { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
+  { item = 4032933, min = 1, max = 1, prob = 300000, quest = 6500 },  # Rose Clipping
 ]
 
 [[reactor]]
@@ -134,6 +142,7 @@ entries = [
   { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
   { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
   { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
+  { item = 4032933, min = 1, max = 1, prob = 300000, quest = 6500 },  # Rose Clipping
 ]
 
 [[reactor]]
@@ -151,6 +160,7 @@ entries = [
   { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
   { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
   { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
+  { item = 4032933, min = 1, max = 1, prob = 300000, quest = 6500 },  # Rose Clipping
 ]
 
 [[reactor]]
@@ -168,6 +178,7 @@ entries = [
   { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
   { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
   { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
+  { item = 4032933, min = 1, max = 1, prob = 300000, quest = 6500 },  # Rose Clipping
 ]
 
 [[reactor]]
@@ -186,6 +197,7 @@ entries = [
   { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
   { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
   { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
+  { item = 4032933, min = 1, max = 1, prob = 300000, quest = 6500 },  # Rose Clipping
 ]
 
 [[reactor]]
@@ -221,6 +233,7 @@ entries = [
   { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
   { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
   { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
+  { item = 4032933, min = 1, max = 1, prob = 300000, quest = 6500 },  # Rose Clipping
 ]
 
 [[reactor]]
@@ -242,6 +255,7 @@ entries = [
   { item = 2441005, min = 1, max = 1, prob = 500 },  # Triangular Rice Ball (Right)
   { item = 2441006, min = 1, max = 1, prob = 500 },  # Pounding Heart (Left)
   { item = 2441007, min = 1, max = 1, prob = 500 },  # Pounding Heart (Right)
+  { item = 4032933, min = 1, max = 1, prob = 300000, quest = 6500 },  # Rose Clipping
 ]
 
 [[reactor]]

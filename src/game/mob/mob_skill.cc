@@ -124,6 +124,7 @@ constexpr std::array kUserDiseaseSkills{
     MobSkillId::kVenomSnake,
     MobSkillId::kDazzle,
     MobSkillId::kDarkTornado,
+    MobSkillId::kRestraint,
 };
 
 constexpr std::array kCounterSkills{
@@ -253,6 +254,9 @@ constexpr std::array kDiseaseStats{
     DiseaseStat{.skill = MobSkillId::kCapDebuffBlue,
                 .stat = Cts::kCapDebuff,
                 .value = DiseaseValue::kX},
+    DiseaseStat{.skill = MobSkillId::kRestraint,
+                .stat = Cts::kStun,
+                .value = DiseaseValue::kOne},
 };
 
 constexpr std::array kCapDebuffDiseaseSkills{
@@ -345,6 +349,8 @@ constexpr std::array<MobSkillFamily, kMobSkillTableSize> kMobSkillFamilies =
           MobSkillFamily::kDispel;
       table[static_cast<size_t>(MobSkillIdValue(MobSkillId::kBanMap))] =
           MobSkillFamily::kBanMap;
+      table[static_cast<size_t>(MobSkillIdValue(MobSkillId::kUserSkillCall))] =
+          MobSkillFamily::kUserSkillCall;
       table[static_cast<size_t>(MobSkillIdValue(MobSkillId::kSummon))] =
           MobSkillFamily::kSummon;
       table[static_cast<size_t>(MobSkillIdValue(MobSkillId::kSummon2))] =
@@ -482,7 +488,8 @@ constexpr std::array<MobSkillFamily, kMobSkillTableSize> kMobSkillFamilies =
          family == MobSkillFamily::kDispel ||
          family == MobSkillFamily::kBanMap ||
          family == MobSkillFamily::kScreenDamage ||
-         family == MobSkillFamily::kReturnTeleport;
+         family == MobSkillFamily::kReturnTeleport ||
+         family == MobSkillFamily::kUserSkillCall;
 }
 
 [[nodiscard]] std::chrono::milliseconds Seconds(const int32_t seconds) {
@@ -873,6 +880,8 @@ std::string_view MobSkillFamilyName(const MobSkillFamily family) {
       return "return teleport";
     case MobSkillFamily::kCureFireBomb:
       return "cure fire bomb";
+    case MobSkillFamily::kUserSkillCall:
+      return "user skill call";
     case MobSkillFamily::kUnsupported:
       break;
   }
@@ -908,6 +917,15 @@ bool IsMobSkillLevelUsable(const int32_t skill,
   const MobSkillFamily family = GetMobSkillFamily(skill);
   if (!IsBuiltFamily(family) || family == MobSkillFamily::kCureFireBomb) {
     return false;
+  }
+  if (family == MobSkillFamily::kUserSkillCall) {
+    // x and y name the disease level the cast puts on the users it picks
+    const wz::MobSkillLevelData* called =
+        GetMobSkillFamily(data.x) == MobSkillFamily::kUserDisease
+            ? wz::SkillInfo::Get().GetMobSkillLevelData(data.x, data.y)
+            : nullptr;
+    return called != nullptr && data.lt.x < data.rb.x &&
+           data.lt.y < data.rb.y && IsMobSkillLevelUsable(data.x, *called);
   }
   if (family == MobSkillFamily::kMobStat ||
       family == MobSkillFamily::kMobStatArea) {
@@ -1024,8 +1042,7 @@ bool IsMobAreaForceAtTargetUser(const wz::MobSkillLevelData& data) {
 
 std::optional<int32_t> GetFireBombCureStacks(const int32_t skill,
                                              const int32_t level) {
-  if (GetMobSkillFamily(skill) != MobSkillFamily::kCureFireBomb ||
-      level <= 0) {
+  if (GetMobSkillFamily(skill) != MobSkillFamily::kCureFireBomb || level <= 0) {
     return std::nullopt;
   }
   const wz::MobSkillLevelData* data =
@@ -1081,8 +1098,7 @@ bool IsMobDiseaseEntry(const stat::TemporaryStatEntry& entry) {
   const DiseaseStat* disease =
       FindDiseaseStat(entry.reason & kMobSkillReasonSkillMask);
   return disease != nullptr && disease->stat == entry.stat &&
-         !IsAnyOf(MobSkillIdValue(disease->skill),
-                  kCapDebuffDiseaseSkills) &&
+         !IsAnyOf(MobSkillIdValue(disease->skill), kCapDebuffDiseaseSkills) &&
          (entry.reason >> kMobSkillReasonLevelShift) > 0;
 }
 
@@ -1643,6 +1659,7 @@ MobSkillPlan PlanMobSkill(const Mob& caster, const MobSkillCast& cast,
     case MobSkillFamily::kUserDisease:
     case MobSkillFamily::kDispel:
     case MobSkillFamily::kBanMap:
+    case MobSkillFamily::kUserSkillCall:
     case MobSkillFamily::kReturnTeleport: {
       const size_t limit = data->count > 0 ? static_cast<size_t>(data->count)
                                            : constants::kMaxMobDiseaseTargets;
@@ -1899,8 +1916,8 @@ void LogMobSkillCoverage(const wz::MobInfo& mobs) {
       "counter {}, user disease {}, dispel {}, ban map {}, summon {}, "
       "teleport {}, area poison {}, mob consume {}, screen damage {}, "
       "area force {}, scripted only {}, area time zone {}, return teleport "
-      "{}, cure fire bomb {}, unsupported {}, missing level {}, past the cap "
-      "{}",
+      "{}, cure fire bomb {}, user skill call {}, unsupported {}, missing "
+      "level {}, past the cap {}",
       lost[std::to_underlying(MobSkillFamily::kMobStat)],
       lost[std::to_underlying(MobSkillFamily::kMobStatArea)],
       lost[std::to_underlying(MobSkillFamily::kHeal)],
@@ -1918,6 +1935,7 @@ void LogMobSkillCoverage(const wz::MobInfo& mobs) {
       lost[std::to_underlying(MobSkillFamily::kAreaTimeZone)],
       lost[std::to_underlying(MobSkillFamily::kReturnTeleport)],
       lost[std::to_underlying(MobSkillFamily::kCureFireBomb)],
+      lost[std::to_underlying(MobSkillFamily::kUserSkillCall)],
       lost[std::to_underlying(MobSkillFamily::kUnsupported)], missing_level,
       over_cap);
   for (const MissingMobSkillLevel& pair :
@@ -1953,6 +1971,13 @@ bool HoldsMobSkillDisease(const stat::TemporaryStats& temporary,
   const stat::TemporaryStatEntry* entry = temporary.Get(stat);
   return entry != nullptr && IsMobSkillReason(entry->reason, skill) &&
          IsMobDiseaseActive(temporary, stat, now);
+}
+
+bool IsRestrainedByMobSkill(const stat::TemporaryStats& temporary) {
+  const stat::TemporaryStatEntry* entry =
+      temporary.Get(stat::CharacterTemporaryStat::kStun);
+  return entry != nullptr &&
+         IsMobSkillReason(entry->reason, MobSkillId::kRestraint);
 }
 
 bool IsMobSkillMorphed(const stat::TemporaryStats& temporary,

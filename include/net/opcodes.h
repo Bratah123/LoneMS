@@ -1413,7 +1413,7 @@ enum class Client : int32_t {
   kOnReward = 919,
   // CUIFriendlyPoint sender 0xF82A00: character id and 4 (mob, delta) pairs
   kRedLeafFriendshipPointRequest = 920,
-  // CUIVisitorRankBoard::OnButtonClicked 0x13FE290
+  // CUIVisitorResultBoard::OnButtonClicked 0x13FE290
   kVisitorRankBoardOk = 922,
   // CUICommerce_SendShipmentRequest 0x11C6AE0
   kCommerciWarp = 923,

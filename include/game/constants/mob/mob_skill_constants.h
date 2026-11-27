@@ -36,6 +36,12 @@ inline constexpr std::chrono::milliseconds kPoisonTickInterval{1000};
 // Users one cast affects at most when its level has no count
 inline constexpr size_t kMaxMobDiseaseTargets = 6;
 
+// Users one field holds restrained by MobSkill 162 at once
+inline constexpr size_t kMaxUserRestraints = 8;
+inline constexpr int32_t kMaxUserRestraintHits = 100;
+// The least time between two counted CP 628 of one attacker on one user
+inline constexpr std::chrono::milliseconds kUserRestraintHitInterval{300};
+
 // Mobs one area buff or heal reaches at most
 inline constexpr size_t kMaxMobSkillMobTargets = 32;
 

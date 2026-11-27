@@ -80,7 +80,7 @@ local destinations: { Destination } = {
 	{ button = 40, field = 910002000, hub = "guestHouse" },
 	{ button = 42, field = 105200000, hub = "rootAbyss" },
 	{ button = 43, field = 992000000, hub = "seed", name = "Tower of Oz" },
-	{ button = 200, field = 861000000, hub = "alienVisitors" },
+	{ button = 200, field = 861000000, hub = "alienVisitors", event = "alien_visitors" },
 	{ button = 201, field = 863010000, hub = "tynerum", name = "Gollux" },
 }
 

@@ -67,10 +67,11 @@ struct GatherSession {
 [[nodiscard]] std::chrono::milliseconds GetGatherSwingTime(int32_t inc_speed,
                                                            bool mounted);
 
-// The reactor's table, chances raised by GatherDropR, counts by the tool
+// The reactor's table by GatherDropR and the tool, quests the gatherer's
 void RollGatherDrops(const reward::RewardInfo& rewards,
                      int32_t reactor_template_id, int32_t gather_drop_r,
-                     const wz::GatheringToolItem* tool, util::Rng& rng,
+                     const wz::GatheringToolItem* tool,
+                     const character::CharacterData& gatherer, util::Rng& rng,
                      reward::RewardRollList& out);
 
 // Whether a field spawns the rare gather reactors, and its lowest mob level

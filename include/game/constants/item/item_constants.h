@@ -36,6 +36,10 @@ inline constexpr int64_t kEquipExtPermanentFileTime = 0x0217E646BB058000;
 inline constexpr int32_t kBridleRectSlack = 50;
 // FindHitMobInRect 0xAF2BD0 tests the body, which rises this far over the foot
 inline constexpr int32_t kBridleMobBodyHeight = 120;
+// WearEquipItem 0x71439A opens the Pocket for either quest -> CWvsContext+212
+inline constexpr uint16_t kPocketSlotQuest = 6500;
+// SetCharacterData 0x16ADAFD, the other quest that sets CWvsContext+212
+inline constexpr uint16_t kPocketSlotQuestAlternate = 7884;
 
 }  // namespace lonems::game::constants
 

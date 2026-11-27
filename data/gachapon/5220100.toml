@@ -30,3 +30,11 @@ item = 2049135
 weight = 20
 announce = true
 featured = true
+
+[[item]]
+# Escape From Titan Coupon
+item = 2433303
+weight = 20
+announce = true
+featured = true
+period_days = 30

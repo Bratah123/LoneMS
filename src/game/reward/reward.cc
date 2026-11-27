@@ -426,10 +426,10 @@ void LoadReactor(FileLoader& loader, const toml::table& table,
       static_cast<uint32_t>(entries.size() - reactor.first_entry);
   for (const RewardEntry& entry :
        std::span(entries).subspan(reactor.first_entry)) {
-    if (entry.quest_id != 0 || entry.period_minutes != 0) {
+    if (entry.period_minutes != 0) {
       loader.Error(table, "entries",
-                   std::format("item {} has a quest or a period, which a "
-                               "reactor drop cannot carry",
+                   std::format("item {} has a period, which a reactor drop "
+                               "cannot carry",
                                entry.item_id));
     }
   }
@@ -688,7 +688,8 @@ std::optional<RewardRoll> RollStealItem(const RewardInfo& info,
 }
 
 void RollReactor(const RewardInfo& info, const int32_t reactor_id,
-                 const ReactorRollBoost& boost, util::Rng& rng,
+                 const ReactorRollBoost& boost,
+                 const std::span<const uint16_t> active_quests, util::Rng& rng,
                  RewardRollList& out) {
   const ReactorReward* table = info.GetReactor(reactor_id);
   if (table == nullptr) {
@@ -698,6 +699,10 @@ void RollReactor(const RewardInfo& info, const int32_t reactor_id,
   for (const RewardEntry& entry : info.entries(*table)) {
     if (out.size == out.rolls.size()) {
       return;
+    }
+    if (entry.quest_id != 0 &&
+        !std::ranges::contains(active_quests, entry.quest_id)) {
+      continue;
     }
     const int64_t prob =
         std::min<int64_t>(constants::kRewardProbMax,
@@ -717,7 +722,7 @@ void RollReactor(const RewardInfo& info, const int32_t reactor_id,
     out.rolls[out.size++] = RewardRoll{.item_id = entry.item_id,
                                        .count = count,
                                        .meso = 0,
-                                       .quest_id = 0,
+                                       .quest_id = entry.quest_id,
                                        .period_minutes = 0};
   }
 }

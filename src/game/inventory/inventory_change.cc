@@ -15,6 +15,7 @@
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
 #include "game/constants/instance/commerce_constants.h"
+#include "game/constants/item/item_constants.h"
 #include "game/constants/mob/monster_book_constants.h"
 #include "game/donor/clone_item.h"
 #include "game/evolving/evolving_system.h"
@@ -23,6 +24,7 @@
 #include "game/item/body_part.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
+#include "game/quest/quest_demand.h"
 #include "util/time.h"
 #include "wz/item_info.h"
 
@@ -462,6 +464,14 @@ bool HasMatchingDonorRing(const character::CharacterData& character,
   });
 }
 
+bool IsPocketSlotOpen(const character::CharacterData& character) {
+  return quest::GetQuestState(character, constants::kPocketSlotQuest) ==
+             quest::QuestState::kComplete ||
+         quest::GetQuestState(character,
+                              constants::kPocketSlotQuestAlternate) ==
+             quest::QuestState::kComplete;
+}
+
 // Whether equip may sit at target: the right part, cash slots for cash items
 std::optional<InventoryError> CheckEquip(
     const character::CharacterData& character, const EquipStatTotals& stats,
@@ -485,6 +495,11 @@ std::optional<InventoryError> CheckEquip(
   }
   if (target.part == std::to_underlying(item::BodyPart::kPendant2) &&
       character.ex().equip_ext_expire <= now) {
+    return InventoryError::kCannotEquip;
+  }
+  if (!target.cash && !target.non_bp &&
+      target.part == std::to_underlying(item::BodyPart::kPocket) &&
+      !IsPocketSlotOpen(character)) {
     return InventoryError::kCannotEquip;
   }
   if (target.cash && HasMatchingDonorRing(character, equip->base.item_id)) {
