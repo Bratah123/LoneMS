@@ -8,6 +8,7 @@
 #include <limits>
 #include <optional>
 #include <span>
+#include <utility>
 
 #include "game/constants/mob/mob_constants.h"
 #include "util/rng.h"
@@ -52,6 +53,10 @@ bool IsMobTeleportFieldPointType(const uint32_t type) {
   return type == kMobTeleportToPoint || type == kMobTeleportFirstNumberedPoint;
 }
 
+bool IsMobTeleportIndexedPointType(const uint32_t type) {
+  return type == kMobTeleportToScriptedPoint;
+}
+
 bool IsMobTeleportLevelUsable(const wz::MobSkillLevelData& data) {
   if (data.x <= 0) {
     return false;
@@ -59,6 +64,9 @@ bool IsMobTeleportLevelUsable(const wz::MobSkillLevelData& data) {
   const auto type = static_cast<uint32_t>(data.x);
   if (type == kMobTeleportAwayFromNearerEdge) {
     return data.y > 0;
+  }
+  if (IsMobTeleportIndexedPointType(type)) {
+    return data.y >= 0 && std::cmp_less(data.y, wz::kMaxMobTeleportPoints);
   }
   return IsMobTeleportToUserType(type) || IsMobTeleportFieldPointType(type);
 }
@@ -103,6 +111,18 @@ std::optional<wz::MobTeleportPoint> PickMobTeleportPoint(
                           : static_cast<size_t>(rng->NextInt(
                                 0, static_cast<int32_t>(pool.size()) - 1));
   return usable[pool[pick]];
+}
+
+std::optional<wz::MobTeleportPoint> FindIndexedMobTeleportPoint(
+    const std::span<const wz::MobTeleportPoint> points, const int32_t index) {
+  if (index < 0 || !std::cmp_less(index, points.size())) {
+    return std::nullopt;
+  }
+  const wz::MobTeleportPoint& point = points[static_cast<size_t>(index)];
+  if (!std::in_range<int16_t>(point.x) || !std::in_range<int16_t>(point.y)) {
+    return std::nullopt;
+  }
+  return point;
 }
 
 int32_t MobTeleportAwayFromNearerEdge(const int32_t mob_x,

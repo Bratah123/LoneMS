@@ -5,6 +5,7 @@
 #include "game/mob/behavior/the_seed_guardians.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
+#include "game/mob/mob_casting_bar.h"
 #include "util/log.h"
 #include "wz/mob_info.h"
 
@@ -31,6 +32,7 @@ class SpiderlingCocoonBehavior final : public MobBehavior {
       return;
     }
     hatch_->Begin(context.now());
+    static_cast<void>(context.StartCastingBar(hatch_->bar().slot));
     WakeAt(hatch_->due());
   }
 
@@ -38,21 +40,23 @@ class SpiderlingCocoonBehavior final : public MobBehavior {
     if (!hatch_.has_value()) {
       return;
     }
-    if (hatch_->Advance(context.now(), self.hp_percent()) !=
-        CastingBarStep::kSucceeded) {
-      WakeAt(hatch_->due());
-      return;
+    const CastingBarStep step =
+        hatch_->Advance(context.now(), self.hp_percent());
+    if (step == CastingBarStep::kStarted) {
+      static_cast<void>(context.StartCastingBar(hatch_->bar().slot));
     }
-    const auto slot = hatch_->bar().succeed_slot;
-    if (!slot.has_value()) {
+    if (step != CastingBarStep::kSucceeded) {
+      WakeAt(hatch_->due());
       return;
     }
     if (context.CountMobs(kCocoonSpiderling) >= kMaxFloorSpiderlings) {
       util::LogDebug("[TheSeed] cocoon {} stays shut: {} Spiderlings live",
                      self.object_id(), kMaxFloorSpiderlings);
+      static_cast<void>(context.EndCastingBar(false, MobCastingFollowUp{}));
       return;
     }
-    static_cast<void>(context.CommandSkill(*slot));
+    static_cast<void>(
+        context.EndCastingBar(true, SucceedFollowUpOf(hatch_->bar())));
   }
 
  private:

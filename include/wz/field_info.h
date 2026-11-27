@@ -414,6 +414,10 @@ class FieldTemplate {
   [[nodiscard]] const NoSkillInfo& only_use_skill() const {
     return only_use_skill_;
   }
+  [[nodiscard]] std::span<const int32_t> permitted_skills() const {
+    return permitted_skills_;
+  }
+  [[nodiscard]] bool IsSkillPermitted(int32_t skill_id) const;
   [[nodiscard]] std::span<const DirectionNode> direction_nodes() const {
     return direction_nodes_;
   }
@@ -471,6 +475,7 @@ class FieldTemplate {
   std::span<const MobTeleportPoint> mob_teleport_points_;
   NoSkillInfo no_skill_;
   NoSkillInfo only_use_skill_;
+  std::span<const int32_t> permitted_skills_;
   EscortNodeInfo escort_node_info_;
   std::span<const BuffZoneInfo> buff_zones_;
   std::span<const ObstacleInfo> obstacles_;

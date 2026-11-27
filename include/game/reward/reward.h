@@ -62,6 +62,30 @@ struct ReactorReward {
   uint32_t entry_count = 0;
 };
 
+struct BoxRewardEntry {
+  int32_t item_id = 0;
+  int32_t min = 1;
+  int32_t max = 1;
+  int32_t weight = 0;
+  int32_t period_minutes = 0;
+  std::vector<int32_t> jobs;
+  uint16_t job_category_bits = 0;
+
+  [[nodiscard]] bool job_filtered() const {
+    return !jobs.empty() || job_category_bits != 0;
+  }
+};
+
+struct BoxReward {
+  int32_t box_item_id = 0;
+  std::vector<BoxRewardEntry> entries;
+};
+
+[[nodiscard]] bool BoxEntryAllowsJob(const BoxRewardEntry& entry, int32_t job);
+
+[[nodiscard]] const BoxRewardEntry* RollBoxEntry(
+    std::span<const BoxRewardEntry* const> candidates, util::Rng& rng);
+
 // A drop from every mob whose level is in [min_level, max_level]
 struct GlobalReward {
   RewardEntry entry;
@@ -92,6 +116,7 @@ class RewardInfo {
   RewardInfo(std::vector<MobReward> mobs, std::vector<RewardEntry> entries,
              std::vector<GlobalReward> globals,
              std::vector<ReactorReward> reactors = {},
+             std::vector<BoxReward> boxes = {},
              const wz::StringInfo* strings = nullptr);
 
   [[nodiscard]] const MobReward* GetMob(int32_t mob_id) const;
@@ -104,6 +129,8 @@ class RewardInfo {
     return reactors_;
   }
   [[nodiscard]] const ReactorReward* GetReactor(int32_t reactor_id) const;
+  [[nodiscard]] const BoxReward* GetBox(int32_t box_item_id) const;
+  [[nodiscard]] std::span<const BoxReward> boxes() const { return boxes_; }
   [[nodiscard]] std::span<const RewardEntry> entries(
       const ReactorReward& reactor) const {
     return std::span(entries_).subspan(reactor.first_entry,
@@ -150,6 +177,7 @@ class RewardInfo {
   util::FlatIntIndex mob_index_;
   std::vector<ReactorReward> reactors_;
   util::FlatIntIndex reactor_index_;
+  std::vector<BoxReward> boxes_;
   std::vector<RewardEntry> entries_;
   std::vector<GlobalReward> globals_;
   std::vector<GlobalReward> globals_by_item_;
@@ -389,7 +417,6 @@ struct RewardLoadResult {
 // data/reward under LONEMS_DATA_DIR, or LONEMS_REWARD_DIR
 [[nodiscard]] std::filesystem::path RewardRootFromEnvironment();
 
-// Reads global.toml, mob/*.toml and reactor/*.toml. Errors leave info empty
 [[nodiscard]] RewardLoadResult LoadRewardInfo(
     const std::filesystem::path& root);
 

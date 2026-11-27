@@ -65,6 +65,7 @@
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
+#include "game/mob/seperate_soul.h"
 #include "game/monster_book/monster_book.h"
 #include "game/profession/gather.h"
 #include "game/profession/profession.h"
@@ -698,6 +699,87 @@ LONEMS_COMMAND("mobai", kTester, "[object id]",
             : std::string(),
         scripted_only ? ", encounter only" : "",
         skills[index].only_fsm != 0 ? ", onlyFsm" : "");
+  }
+}
+
+namespace {
+
+constexpr int32_t kMinMobHpCommandPercent = 1;
+constexpr int32_t kMaxMobHpCommandPercent = 100;
+constexpr size_t kMaxMobHpCommandReplies = 8;
+
+bool MobHpCommandSkips(const game::field::Field& field,
+                       const game::mob::Mob& mob) {
+  if (mob.dead() || game::mob::GetSeperateSoulBody(mob) != 0) {
+    return true;
+  }
+  const game::field::ObjectId link = mob.link_hp_target();
+  if (link == 0 || link == mob.object_id()) {
+    return false;
+  }
+  const game::mob::Mob* summoner = field.mob_pool().Find(link);
+  return summoner != nullptr && !summoner->dead();
+}
+
+}
+
+LONEMS_COMMAND("mobhp", kTester, "<percent 1-100> [template id]",
+               "Sets this field's living mobs, or one template's, to a "
+               "percent of their HP.") {
+  const std::span<const std::string_view> args = context.args();
+  const std::optional<int32_t> percent =
+      !args.empty() && args.size() <= 2 ? ParseNumber<int32_t>(args[0])
+                                        : std::nullopt;
+  const std::optional<int32_t> template_id =
+      args.size() == 2 ? ParseNumber<int32_t>(args[1]) : std::optional(0);
+  game::field::Field* field = context.user().field();
+  if (!percent || *percent < kMinMobHpCommandPercent ||
+      *percent > kMaxMobHpCommandPercent || !template_id || field == nullptr) {
+    context.Reply("Usage: {}mobhp <percent 1-100> [template id]",
+                  kCommandPrefix);
+    return;
+  }
+  std::vector<game::field::ObjectId> mob_ids;
+  for (const game::mob::Mob& mob : field->mob_pool().mobs()) {
+    if ((*template_id == 0 || mob.template_id() == *template_id) &&
+        !MobHpCommandSkips(*field, mob)) {
+      mob_ids.push_back(mob.object_id());
+    }
+  }
+  if (mob_ids.empty()) {
+    context.Reply("No living mob to set in this field.");
+    return;
+  }
+  const game::field::FieldClock::time_point now =
+      game::field::FieldClock::now();
+  const uint32_t attacker = context.user().character_id();
+  size_t changed = 0;
+  for (const game::field::ObjectId mob_id : mob_ids) {
+    const game::mob::Mob* mob = field->mob_pool().Find(mob_id);
+    if (mob == nullptr || mob->dead()) {
+      continue;
+    }
+    const int64_t hp = std::max<int64_t>(
+        1, mob->max_hp() * *percent / kMaxMobHpCommandPercent);
+    if (field->SetMobHp(mob_id, hp, attacker, true, now)) {
+      ++changed;
+    }
+  }
+  context.Reply(ReplyStyle::kTitle, "Set {} of {} mobs to {}% HP.", changed,
+                mob_ids.size(), *percent);
+  size_t replied = 0;
+  for (const game::field::ObjectId mob_id : mob_ids) {
+    if (replied == kMaxMobHpCommandReplies) {
+      break;
+    }
+    const game::mob::Mob* mob = field->mob_pool().Find(mob_id);
+    if (mob == nullptr) {
+      continue;
+    }
+    ++replied;
+    context.Reply("Mob {} ({}): HP {} / {} ({}%){}", mob_id, mob->template_id(),
+                  mob->hp(), mob->max_hp(), mob->hp_percent(),
+                  mob->dead() ? ", dead" : "");
   }
 }
 

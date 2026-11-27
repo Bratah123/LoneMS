@@ -34,6 +34,7 @@
 #include "game/evolving/evolving_system.h"
 #include "game/field/field.h"
 #include "game/field/field_data.h"
+#include "game/field/field_instance.h"
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
 #include "game/field/free_market/free_market.h"
@@ -837,6 +838,9 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
       game::evolving::RestoreInventoryCores(*load->character);
   game::field::NormalizePartyQuestDailyOnLoad(*load->character,
                                               std::chrono::system_clock::now());
+  const bool synced_granted_skills = game::field::SyncInstanceGrantedSkills(
+      *load->character,
+      impl_->field_manager.script_engine().instance_granted_skills());
   auto user = std::make_shared<user::User>(
       socket, ticket.session, std::move(load->account),
       std::move(load->character), load->key_mapped,
@@ -849,7 +853,7 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
   user->inventory().set_reward_box_giver(&impl_->reward_box_giver);
   user->set_world_notifier(impl_.get());
   user::User& entered = AttachUser(*socket, std::move(user));
-  if (carries_unsaved || restored_cores) {
+  if (carries_unsaved || restored_cores || synced_granted_skills) {
     entered.MarkDirty();
   }
   sessions_.Move(

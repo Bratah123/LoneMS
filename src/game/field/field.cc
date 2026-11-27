@@ -292,8 +292,6 @@ constexpr int32_t kMissDamage = -1;
 // The behavior name logs and !mobai show for a mob with none
 constexpr std::string_view kWzBehaviorName = "WZ";
 
-// CUserLocal::Update 0x1526600 deals the low u16 of the Poison n
-constexpr int32_t kPoisonTickMask = 0xFFFF;
 // The BanMap n mob skill 129 sets, read by no client code
 constexpr int32_t kBanMapIconValue = 1;
 // UpdateAboutBodyAttack 0x151EBA0 sends CP 127 for template +732 banType 1
@@ -363,6 +361,7 @@ constexpr int32_t kMpLeftByDeadlyHit = 1;
                                             const int32_t attack_index,
                                             const FieldClock::time_point now) {
   mob.NoteReportedAttack(attack_index, now);
+  mob.mutable_casting_bar().ForgetFollowUpAttack(attack_index);
   const std::span<const wz::MobAttackInfo> attacks =
       mob.mob_template().attacks();
   if (attack_index < 0 || !std::cmp_less(attack_index, attacks.size())) {
@@ -1253,7 +1252,7 @@ void Field::AddUser(user::User& user, TransferTarget target,
       net::packets::field::SetQuickMoveInfo(QuickMoveInfosFor(
           *field_template_, key().instance, util::NowUnixMillis())));
   SendMirrorDungeonList(user, field_id());
-  pools_->mob_pool.SendEnterField(user);
+  pools_->mob_pool.SendEnterField(user, now);
   SendNewestMobHpTag(user, now);
   pools_->drop_pool.SendEnterField(user, now);
   pools_->reactor_pool.SendEnterField(user);
@@ -2081,6 +2080,9 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
         now);
     if (!damage.applied) {
       continue;
+    }
+    if (!damage.killed && !request.area_dot && user.field() == this) {
+      OnPlayerHitMob(user, target.mob_id, accepted.skill_id, damage.dealt, now);
     }
     if (damage.dealt > 0 && !request.area_dot && request.by_summoned_id == 0) {
       recovery_hits += static_cast<size_t>(std::ranges::count_if(
@@ -3211,7 +3213,8 @@ void Field::ShowInstanceClock(const FieldClock::time_point now) {
   if (clock_end_ || instance_ == nullptr || empty()) {
     return;
   }
-  const std::optional<FieldClock::time_point> end = instance_->clock_end();
+  const std::optional<FieldClock::time_point> end =
+      instance_->clock_end_in(field_id());
   if (!end || *end <= now) {
     return;
   }
@@ -3225,7 +3228,8 @@ std::optional<FieldClock::time_point> Field::ClockEnd() const {
   if (clock_end_) {
     return clock_end_;
   }
-  return instance_ != nullptr ? instance_->clock_end() : std::nullopt;
+  return instance_ != nullptr ? instance_->clock_end_in(field_id())
+                              : std::nullopt;
 }
 
 bool Field::OnMobSelfDestruct(const user::User& user, const ObjectId mob_id,
@@ -3828,12 +3832,20 @@ bool Field::CheckClientTickHit(user::User& user, const combat::HitRequest& hit,
     return true;
   }
   const int32_t hp = user.character_data().character_stat().hp;
-  const int32_t cap =
-      std::min(poison->value & kPoisonTickMask, std::max(hp - 1, 0));
+  const wz::MobSkillLevelData* poison_level =
+      wz::SkillInfo::Get().GetMobSkillLevelData(
+          mob::MobSkillIdValue(mob::MobSkillId::kPoison),
+          mob::MobSkillReasonLevel(poison->reason));
+  const mob::MobPoisonOption option =
+      poison_level != nullptr ? mob::GetMobPoisonOption(*poison_level)
+                              : mob::MobPoisonOption{};
+  const int32_t cap = mob::GetMobPoisonTickCap(
+      poison->value, option, hp, user.stat().basic_stat().mhp);
   if (hit.damage > cap) {
-    util::LogWarn("[Field {}] {} poison tick of {} above {} (n {}, HP {})",
-                  field_id(), user.character_id(), hit.damage, cap,
-                  poison->value, hp);
+    util::LogWarn(
+        "[Field {}] {} poison tick of {} above {} (n {}, HP {}, kill {})",
+        field_id(), user.character_id(), hit.damage, cap, poison->value, hp,
+        option.kill);
   }
   if (now - last <
       constants::kPoisonTickInterval - constants::kMobSkillCastSlack) {
@@ -5114,7 +5126,8 @@ bool Field::ForceMobAttack(const ObjectId mob_id, const int32_t attack_index,
                            const FieldClock::time_point now) {
   mob::Mob* mob = pools_->mob_pool.Find(mob_id);
   if (mob == nullptr || mob->dead() || mob->controller() == 0 ||
-      mob::IsMobSkillCastDisabled(*mob) ||
+      mob::IsMobSkillCastDisabled(*mob) || mob->casting_bar().running() ||
+      mob->AwaitsCastingBarAttack(now) ||
       mob->skill_state().pending().has_value() || attack_index < 0 ||
       !std::cmp_less(attack_index, mob->mob_template().attacks().size())) {
     return false;
@@ -7016,6 +7029,7 @@ void Field::OnMobMove(const user::User& controller,
       request.path == nullptr) {
     return;
   }
+  mob->NoteControllerMoveSn(request.ctrl_sn);
   // CMob::IsPosFixed 0xA97D40: a dummy never moves, casts or attacks
   if (mob::IsSeperateSoulDummy(*mob)) {
     controller.socket().SendPacket(net::packets::mob_pool::MobCtrlAck(
@@ -7129,6 +7143,7 @@ void Field::OnMobMove(const user::User& controller,
   if (next_attack_possible) {
     static_cast<void>(mob->mutable_skill_state().ExpirePending(now));
     if (!mob->skill_state().pending().has_value() &&
+        !mob->casting_bar().running() && !mob->AwaitsCastingBarAttack(now) &&
         now >= mob->skill_state().next_command_at()) {
       mob::MobBehaviorContext context = MakeMobContext(*mob, now);
       const std::optional<mob::MobSkillCommand> command = mob::PickNextSkill(
@@ -7137,11 +7152,18 @@ void Field::OnMobMove(const user::User& controller,
               .now = now,
               .field_has_teleport_points =
                   !field_template_->mob_teleport_points().empty() ||
-                  EncounterPlacesMobTeleports()});
+                  EncounterPlacesMobTeleports(),
+              .field_teleport_point_count =
+                  field_template_->mob_teleport_points().size()});
       if (command.has_value() &&
-          (mob->behavior() == nullptr ||
-           mob::MakeMobSkillSlot(mob->mob_template(), command->slot.index,
-                                 command->scripted) == command->slot)) {
+          mob::IsMobCastingBarSkill(command->slot.skill)) {
+        static_cast<void>(
+            StartWzMobCastingBar(request.object_id, command->slot, now));
+      } else if (command.has_value() &&
+                 (mob->behavior() == nullptr ||
+                  mob::MakeMobSkillSlot(mob->mob_template(),
+                                        command->slot.index,
+                                        command->scripted) == command->slot)) {
         mob->mutable_skill_state().SetPending(
             mob::MobSkillCommand{.slot = command->slot,
                                  .issued = now,
@@ -7160,7 +7182,8 @@ void Field::OnMobMove(const user::User& controller,
   const std::optional<mob::MobSkillCommand>& pending =
       mob->skill_state().pending();
   const mob::MobSkillSlot* live_slot =
-      pending.has_value() && mob->skill_state().HasLivePending(now)
+      pending.has_value() && !pending->sent_by_casting_bar &&
+              mob->skill_state().HasLivePending(now)
           ? &pending->slot
           : nullptr;
   controller.socket().SendPacket(net::packets::mob_pool::MobCtrlAck(
@@ -7503,9 +7526,32 @@ void Field::ApplyMobTeleport(const mob::PendingMobTeleport& pending) {
     return;
   }
   mob::MobTeleportRequest sent = *request;
-  if (mob::IsMobTeleportFieldPointType(request->type) &&
-      field_template_->mob_teleport_points().empty() &&
-      EncounterPlacesMobTeleports()) {
+  if (mob::IsMobTeleportIndexedPointType(request->type)) {
+    const std::optional<wz::MobTeleportPoint> indexed =
+        mob::FindIndexedMobTeleportPoint(
+            field_template_->mob_teleport_points(), data->y);
+    FieldPoint point{.x = mob->x(), .y = mob->y()};
+    if (indexed.has_value()) {
+      point = FieldPoint{.x = indexed->x, .y = indexed->y};
+    } else if (EncounterPlacesMobTeleports()) {
+      point = PlaceEncounterMobTeleport(*mob, pending, bounds);
+      mob = pools_->mob_pool.Find(pending.mob_id);
+      if (mob == nullptr || mob->dead()) {
+        return;
+      }
+    } else {
+      util::LogDebug(
+          "[Field {}] teleport {} level {} of mob {}: no mobTeleport point {}, "
+          "sent to its own point",
+          field_id(), pending.skill, pending.level, pending.mob_id, data->y);
+    }
+    sent.x = point.x;
+    sent.y = point.y;
+    sent.server_x = point.x;
+    sent.server_y = point.y;
+  } else if (mob::IsMobTeleportFieldPointType(request->type) &&
+             field_template_->mob_teleport_points().empty() &&
+             EncounterPlacesMobTeleports()) {
     const FieldPoint placed = PlaceEncounterMobTeleport(*mob, pending, bounds);
     mob = pools_->mob_pool.Find(pending.mob_id);
     if (mob == nullptr || mob->dead()) {
@@ -7989,6 +8035,7 @@ bool Field::UpdateMob(const ObjectId mob_id, const FieldClock::time_point now) {
     mob::MobBehaviorContext context = MakeMobContext(*mob, now);
     mob->behavior()->Wake(*mob, context);
   }
+  UpdateMobCastingBar(mob_id, now);
   return false;
 }
 
@@ -8034,6 +8081,9 @@ void Field::ApplyMobAction(const mob::MobAction& action,
     util::LogWarn("[MobAI] Field {}: {} {} on mob {} refused", field_id(),
                   action.behavior, what, target);
   };
+  if (ApplyMobCastingBarAction(action, now)) {
+    return;
+  }
   if (const auto* command =
           std::get_if<mob::CommandSkillAction>(&action.body)) {
     mob::Mob* mob = pools_->mob_pool.Find(action.source);
@@ -8053,8 +8103,20 @@ void Field::ApplyMobAction(const mob::MobAction& action,
         mob::IsMobTeleportFieldPointType(static_cast<uint32_t>(data->x)) &&
         field_template_->mob_teleport_points().empty() &&
         !EncounterPlacesMobTeleports();
+    const bool lacks_indexed_teleport_point =
+        slot.has_value() && data != nullptr &&
+        mob::GetMobSkillFamily(slot->skill) == mob::MobSkillFamily::kTeleport &&
+        data->x > 0 &&
+        mob::IsMobTeleportIndexedPointType(static_cast<uint32_t>(data->x)) &&
+        (data->y < 0 ||
+         !std::cmp_less(data->y, field_template_->mob_teleport_points().size()));
+    if (lacks_indexed_teleport_point) {
+      util::LogDebug(
+          "[Field {}] mob {} teleport {}/{}: no mobTeleport point {}",
+          field_id(), action.source, slot->skill, slot->level, data->y);
+    }
     if (mob == nullptr || mob->dead() || !slot.has_value() ||
-        lacks_teleport_point) {
+        lacks_teleport_point || lacks_indexed_teleport_point) {
       refuse(std::format("CommandSkill slot {}", command->slot), action.source);
       return;
     }
@@ -9493,6 +9555,11 @@ bool Field::IsSkillForbidden(const int32_t skill_id) const {
                                        skill_id)) {
     return true;
   }
+  if (const wz::SkillEntry* skill = wz::SkillInfo::Get().GetSkill(skill_id);
+      skill != nullptr && skill->is_forbidden() &&
+      !field_template_->IsSkillPermitted(skill_id)) {
+    return true;
+  }
   const wz::NoSkillInfo& no_skill = field_template_->no_skill();
   return std::ranges::any_of(no_skill.classes,
                              [&](const int32_t no_skill_class) {
@@ -9642,81 +9709,11 @@ void Field::UpdateFieldDecHp(const FieldClock::time_point now) {
   }
 }
 
-namespace {
-
-// A zone item the tick may apply: an HP or MP change with no buff time
-[[nodiscard]] bool IsInstantBuffZoneItem(const wz::ItemTemplate& item) {
-  return (item.spec_hp() != 0 || item.spec_mp() != 0) && item.spec_time() == 0;
-}
-
-[[nodiscard]] bool IsInBuffZone(const wz::BuffZoneInfo& zone, const int32_t x,
-                                const int32_t y) {
-  return x >= std::min(zone.x1, zone.x2) && x <= std::max(zone.x1, zone.x2) &&
-         y >= std::min(zone.y1, zone.y2) && y <= std::max(zone.y1, zone.y2);
-}
-
-}  // namespace
-
-void Field::UpdateBuffZones(const FieldClock::time_point now) {
-  const std::span<const wz::BuffZoneInfo> zones = field_template_->buff_zones();
-  if (zones.empty() || instance_ == nullptr) {
-    return;
-  }
-  if (user_pool_.empty()) {
-    next_buff_zone_.fill(std::nullopt);
-    return;
-  }
-  for (size_t index = 0; index < zones.size(); ++index) {
-    const wz::BuffZoneInfo& zone = zones[index];
-    const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(zone.item_id);
-    if (zone.interval_seconds <= 0 || item == nullptr ||
-        !IsInstantBuffZoneItem(*item)) {
-      continue;
-    }
-    std::optional<FieldClock::time_point>& next = next_buff_zone_[index];
-    const std::chrono::seconds interval(zone.interval_seconds);
-    if (!next) {
-      next = now + interval;
-      continue;
-    }
-    if (now < *next) {
-      continue;
-    }
-    next = now + interval;
-    buff_zone_targets_.clear();
-    for (const user::User* user : user_pool_.users()) {
-      if (!user->dead() &&
-          IsInBuffZone(zone, user->position().x, user->position().y)) {
-        buff_zone_targets_.push_back(user->character_id());
-      }
-    }
-    for (const uint32_t character_id : buff_zone_targets_) {
-      user::User* user = user_pool_.Find(character_id);
-      if (user == nullptr || user->dead()) {
-        continue;
-      }
-      if (item->spec_hp() >= 0) {
-        std::ignore =
-            user->item_use().ApplyStatChangeItemEffect(zone.item_id, now);
-        continue;
-      }
-      const int32_t lost = std::min(-item->spec_hp(),
-                                    user->character_data().character_stat().hp);
-      if (lost <= 0) {
-        continue;
-      }
-      user->socket().SendPacket(
-          net::packets::user::UserEffectLocalIncDecHpEx(-lost));
-      user_pool_.BroadcastCoalesced(
-          net::packets::user::UserEffectRemoteIncDecHpEx(character_id, -lost),
-          user);
-      if (!zone.msg.empty()) {
-        user->socket().SendPacket(net::packets::user::UserChatMsg(
-            net::packets::user::ChatLogType::kSystem, zone.msg));
-      }
-      user->stat().IncHp(-lost);
-    }
-  }
+void Field::OnPlayerHitMob(user::User& user, const ObjectId mob_id,
+                           const int32_t skill_id, const int64_t dealt,
+                           const FieldClock::time_point now) {
+  BreakMobCastingBarOnHit(mob_id, skill_id, now);
+  BanUserOnMobHit(user, mob_id, dealt, now);
 }
 
 void Field::ApplyObstacleDisease(user::User& user,

@@ -1,10 +1,10 @@
 #include "game/mob/behavior/the_seed_guardians.h"
 
-#include <algorithm>
 #include <charconv>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <span>
 #include <string>
@@ -13,9 +13,9 @@
 #include <utility>
 
 #include "game/mob/mob.h"
+#include "game/mob/mob_casting_bar.h"
 #include "game/mob/mob_skill.h"
 #include "game/mob/mob_stat_flag.h"
-#include "util/numeric.h"
 #include "wz/field_info.h"
 #include "wz/mob_info.h"
 #include "wz/skill_info.h"
@@ -69,8 +69,11 @@ const wz::MobSkillLevelData* FindOwnSkillLevel(
 
 std::optional<CastingBar> FindCastingBar(const wz::MobTemplate& mob_template,
                                          const int32_t level) {
-  for (const wz::MobSkillInfo& entry : mob_template.skills()) {
-    if (entry.skill != kCastingBarSkill || entry.level != level) {
+  const std::span<const wz::MobSkillInfo> skills = mob_template.skills();
+  for (size_t slot = 0; slot < skills.size(); ++slot) {
+    const wz::MobSkillInfo& entry = skills[slot];
+    if (!IsMobCastingBarSkill(entry.skill) || entry.level != level ||
+        slot > std::numeric_limits<uint8_t>::max()) {
       continue;
     }
     const wz::MobSkillLevelData* data =
@@ -79,7 +82,8 @@ std::optional<CastingBar> FindCastingBar(const wz::MobTemplate& mob_template,
         data->casting_time <= 0) {
       return std::nullopt;
     }
-    return CastingBar{.interval = std::chrono::seconds(data->GetInterval()),
+    return CastingBar{.slot = static_cast<uint8_t>(slot),
+                      .interval = std::chrono::seconds(data->GetInterval()),
                       .casting = std::chrono::milliseconds(data->casting_time),
                       .hp_below = data->GetHpBelow(),
                       .succeed_slot = CommandableSlotOf(
@@ -90,12 +94,18 @@ std::optional<CastingBar> FindCastingBar(const wz::MobTemplate& mob_template,
   return std::nullopt;
 }
 
+MobCastingFollowUp SucceedFollowUpOf(const CastingBar& bar) {
+  return bar.succeed_slot.has_value()
+             ? MobCastingFollowUp::Skill(*bar.succeed_slot)
+             : MobCastingFollowUp{};
+}
+
 CastingBarStep CastingBarCycle::Advance(const MobStatClock::time_point now,
                                         const uint8_t hp_percent) {
-  if (now < due_) {
+  if (now < due()) {
     return CastingBarStep::kNone;
   }
-  if (casting_) {
+  if (casting()) {
     Rest(now);
     return CastingBarStep::kSucceeded;
   }
@@ -108,7 +118,7 @@ CastingBarStep CastingBarCycle::Advance(const MobStatClock::time_point now,
 }
 
 bool CastingBarCycle::Interrupt(const MobStatClock::time_point now) {
-  if (!casting_) {
+  if (!casting()) {
     return false;
   }
   Rest(now);
@@ -117,20 +127,12 @@ bool CastingBarCycle::Interrupt(const MobStatClock::time_point now) {
 
 bool CastingBarCycle::TakeDamage(const int64_t dealt, const int64_t max_hp,
                                  const MobStatClock::time_point now) {
-  if (!casting_ || dealt <= 0 || max_hp <= 0) {
-    return false;
-  }
-  cast_damage_ += dealt;
-  return cast_damage_ >= max_hp / util::kPercent * kCastingBarBreakPercent &&
-         Interrupt(now);
+  return cast_.TakeDamage(dealt, max_hp) && Interrupt(now);
 }
 
 bool CastingBarCycle::TakeStatus(const MobStatFlags& set,
                                  const MobStatClock::time_point now) {
-  return std::ranges::any_of(
-             kCastingBarBreakStats,
-             [&](const MobStatFlag stat) { return set.Test(stat); }) &&
-         Interrupt(now);
+  return cast_.BreaksOnStatus(set) && Interrupt(now);
 }
 
 size_t ReadGuardianBuffTiers(const wz::MobTemplate& mob_template,

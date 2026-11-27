@@ -2125,6 +2125,7 @@ void UserCombat::OnEnterField() {
 
 void UserCombat::OnLeaveField() {
   pending_onekill_.reset();
+  mob_ban_ready_at_ = {};
   repeat_skill_.reset();
   serial_attack_.reset();
   bonus_attack_count_ = 0;

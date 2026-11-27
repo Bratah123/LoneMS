@@ -266,6 +266,15 @@ struct SetSkillGapAction {
   std::chrono::milliseconds gap{};
 };
 
+struct StartCastingBarAction {
+  uint8_t slot = 0;
+};
+
+struct EndCastingBarAction {
+  bool success = false;
+  MobCastingFollowUp follow_up;
+};
+
 using MobActionBody =
     std::variant<CommandSkillAction, SetMobStatsAction, ResetMobStatsAction,
                  HealMobAction, SetZoneAction, SignalMobAction,
@@ -274,7 +283,8 @@ using MobActionBody =
                  DestroyAction, ResetSuspendAction, TeleportToMapPointAction,
                  CreateObstacleAtomsAction, SetBanbanCastingAction,
                  DelaySkillSlotAction, SetSkillHpWindowAction,
-                 SetSkillSummonLimitAction, SetSkillGapAction>;
+                 SetSkillSummonLimitAction, SetSkillGapAction,
+                 StartCastingBarAction, EndCastingBarAction>;
 
 // One request of a behavior, applied by its own field after the hook returns
 struct MobAction {
@@ -457,6 +467,13 @@ class MobBehaviorContext {
   // Map.wz mobTeleport/<point> of this field, a random point when negative
   bool TeleportToMapPoint(const int32_t point) {
     return Queue(TeleportToMapPointAction{.point = point});
+  }
+  bool StartCastingBar(const uint8_t slot) {
+    return Queue(StartCastingBarAction{.slot = slot});
+  }
+  bool EndCastingBar(const bool success, const MobCastingFollowUp& follow_up) {
+    return Queue(
+        EndCastingBarAction{.success = success, .follow_up = follow_up});
   }
   // False when the span is empty or holds more than one action carries
   bool CreateObstacleAtoms(

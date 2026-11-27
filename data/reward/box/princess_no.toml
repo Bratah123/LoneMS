@@ -1,0 +1,103 @@
+[[box]]
+id = 2432753  # Princess No's Copper Jewel Box
+entries = [
+  { item = 2000019, min = 10, max = 20, weight = 3790 },  # Power Elixir
+  { item = 2000004, min = 20, max = 40, weight = 2842 },  # Elixir
+  { item = 4001832, min = 20, max = 50, weight = 2368 },  # Spell Trace
+  { item = 3010864, min = 1, max = 1, weight = 300 },  # Princess No Chair
+  { item = 2432758, min = 1, max = 1, weight = 300 },  # Princess No Effect Coupon
+  { item = 4021041, min = 1, max = 3, weight = 200 },  # Cubic Blade
+  { item = 2432336, min = 1, max = 1, weight = 100 },  # Sealed Cubic Blade
+  { item = 4001832, min = 100, max = 150, weight = 100 },  # Spell Trace
+]
+
+[[box]]
+id = 2432754  # Princess No's Silver Jewel Box
+entries = [
+  { item = 2000019, min = 10, max = 20, weight = 3316 },  # Power Elixir
+  { item = 2000004, min = 20, max = 40, weight = 2490 },  # Elixir
+  { item = 4001832, min = 20, max = 50, weight = 2490 },  # Spell Trace
+  { item = 3010864, min = 1, max = 1, weight = 450 },  # Princess No Chair
+  { item = 2432758, min = 1, max = 1, weight = 450 },  # Princess No Effect Coupon
+  { item = 4021041, min = 1, max = 3, weight = 300 },  # Cubic Blade
+  { item = 2432336, min = 1, max = 1, weight = 150 },  # Sealed Cubic Blade
+  { item = 4001832, min = 100, max = 150, weight = 150 },  # Spell Trace
+  { item = 1352009, min = 1, max = 1, weight = 6 },  # Princess No's Accursed Arrow
+  { item = 1352109, min = 1, max = 1, weight = 6 },  # Princess No's Carte
+  { item = 1352206, min = 1, max = 1, weight = 6 },  # Princess No's Medal
+  { item = 1352216, min = 1, max = 1, weight = 6 },  # Princess No's Rosary
+  { item = 1352226, min = 1, max = 1, weight = 6 },  # Princess No's Flower Chain
+  { item = 1352236, min = 1, max = 1, weight = 6 },  # Princess No's Flaming Book
+  { item = 1352246, min = 1, max = 1, weight = 6 },  # Princess No's Damp Book
+  { item = 1352256, min = 1, max = 1, weight = 6 },  # Princess No's Golden Book
+  { item = 1352266, min = 1, max = 1, weight = 6 },  # Princess No's Feather
+  { item = 1352276, min = 1, max = 1, weight = 6 },  # Princess No's Wreath
+  { item = 1352286, min = 1, max = 1, weight = 6 },  # Princess No's Purple Shadow
+  { item = 1352296, min = 1, max = 1, weight = 6 },  # Princess No's Charm
+  { item = 1342095, min = 1, max = 1, weight = 6 },  # Princess No's Poisoned Sword
+  { item = 1352406, min = 1, max = 1, weight = 6 },  # Princess No's Soul Orb
+  { item = 1352807, min = 1, max = 1, weight = 6 },  # Princess No's Wakizashi
+  { item = 1552084, min = 1, max = 1, weight = 6 },  # Princess No's Floral Fan
+  { item = 1352815, min = 1, max = 1, weight = 6 },  # Princess No's Magical Whisper
+  { item = 1352824, min = 1, max = 1, weight = 6 },  # Princess No's Orion Fist
+  { item = 1352906, min = 1, max = 1, weight = 6 },  # Princess No's Skull Armor
+  { item = 1352916, min = 1, max = 1, weight = 6 },  # Princess No's Falcon Eye
+  { item = 1352928, min = 1, max = 1, weight = 6 },  # Princess No's Fire Bomb
+  { item = 1352935, min = 1, max = 1, weight = 6 },  # Princess No's Flower Ballast
+  { item = 1352945, min = 1, max = 1, weight = 6 },  # Princess No's Dragon Legacy
+  { item = 1352957, min = 1, max = 1, weight = 6 },  # Princess No's Accursed Marble
+  { item = 1352967, min = 1, max = 1, weight = 6 },  # Princess No's Arrowhead
+  { item = 1352975, min = 1, max = 1, weight = 6 },  # Princess No's Floral Jewel
+  { item = 1353006, min = 1, max = 1, weight = 6 },  # Princess No's Controller
+  { item = 1353105, min = 1, max = 1, weight = 6 },  # Princess No's Fox Marble
+  { item = 2432802, min = 1, max = 1, weight = 6 },  # Princess No's Magnum Upgrade Coupon
+  { item = 2432828, min = 1, max = 1, weight = 6 },  # Princess No's Dragon Essence Upgrade Coupon
+  { item = 2432829, min = 1, max = 1, weight = 6 },  # Princess No's Soul Ring Upgrade Coupon
+  { item = 2432830, min = 1, max = 1, weight = 6 },  # Princess No's Accursed Shield Upgrade Coupon
+  { item = 2432832, min = 1, max = 1, weight = 6 },  # Princess No's Accursed Shield Upgrade Coupon
+  { item = 2433012, min = 1, max = 1, weight = 6 },  # Princess No's Soul Shield Upgrade Coupon
+]
+
+[[box]]
+id = 2432755  # Princess No's Gold Jewel Box
+entries = [
+  { item = 3010864, min = 1, max = 1, weight = 2558 },  # Princess No Chair
+  { item = 2432758, min = 1, max = 1, weight = 2558 },  # Princess No Effect Coupon
+  { item = 4021041, min = 1, max = 3, weight = 1932 },  # Cubic Blade
+  { item = 2432336, min = 1, max = 1, weight = 966 },  # Sealed Cubic Blade
+  { item = 4001832, min = 100, max = 150, weight = 966 },  # Spell Trace
+  { item = 1352009, min = 1, max = 1, weight = 30 },  # Princess No's Accursed Arrow
+  { item = 1352109, min = 1, max = 1, weight = 30 },  # Princess No's Carte
+  { item = 1352206, min = 1, max = 1, weight = 30 },  # Princess No's Medal
+  { item = 1352216, min = 1, max = 1, weight = 30 },  # Princess No's Rosary
+  { item = 1352226, min = 1, max = 1, weight = 30 },  # Princess No's Flower Chain
+  { item = 1352236, min = 1, max = 1, weight = 30 },  # Princess No's Flaming Book
+  { item = 1352246, min = 1, max = 1, weight = 30 },  # Princess No's Damp Book
+  { item = 1352256, min = 1, max = 1, weight = 30 },  # Princess No's Golden Book
+  { item = 1352266, min = 1, max = 1, weight = 30 },  # Princess No's Feather
+  { item = 1352276, min = 1, max = 1, weight = 30 },  # Princess No's Wreath
+  { item = 1352286, min = 1, max = 1, weight = 30 },  # Princess No's Purple Shadow
+  { item = 1352296, min = 1, max = 1, weight = 30 },  # Princess No's Charm
+  { item = 1342095, min = 1, max = 1, weight = 30 },  # Princess No's Poisoned Sword
+  { item = 1352406, min = 1, max = 1, weight = 30 },  # Princess No's Soul Orb
+  { item = 1352807, min = 1, max = 1, weight = 30 },  # Princess No's Wakizashi
+  { item = 1552084, min = 1, max = 1, weight = 30 },  # Princess No's Floral Fan
+  { item = 1352815, min = 1, max = 1, weight = 30 },  # Princess No's Magical Whisper
+  { item = 1352824, min = 1, max = 1, weight = 30 },  # Princess No's Orion Fist
+  { item = 1352906, min = 1, max = 1, weight = 30 },  # Princess No's Skull Armor
+  { item = 1352916, min = 1, max = 1, weight = 30 },  # Princess No's Falcon Eye
+  { item = 1352928, min = 1, max = 1, weight = 30 },  # Princess No's Fire Bomb
+  { item = 1352935, min = 1, max = 1, weight = 30 },  # Princess No's Flower Ballast
+  { item = 1352945, min = 1, max = 1, weight = 30 },  # Princess No's Dragon Legacy
+  { item = 1352957, min = 1, max = 1, weight = 30 },  # Princess No's Accursed Marble
+  { item = 1352967, min = 1, max = 1, weight = 30 },  # Princess No's Arrowhead
+  { item = 1352975, min = 1, max = 1, weight = 30 },  # Princess No's Floral Jewel
+  { item = 1353006, min = 1, max = 1, weight = 30 },  # Princess No's Controller
+  { item = 1353105, min = 1, max = 1, weight = 30 },  # Princess No's Fox Marble
+  { item = 2432802, min = 1, max = 1, weight = 30 },  # Princess No's Magnum Upgrade Coupon
+  { item = 2432828, min = 1, max = 1, weight = 30 },  # Princess No's Dragon Essence Upgrade Coupon
+  { item = 2432829, min = 1, max = 1, weight = 30 },  # Princess No's Soul Ring Upgrade Coupon
+  { item = 2432830, min = 1, max = 1, weight = 30 },  # Princess No's Accursed Shield Upgrade Coupon
+  { item = 2432832, min = 1, max = 1, weight = 30 },  # Princess No's Accursed Shield Upgrade Coupon
+  { item = 2433012, min = 1, max = 1, weight = 30 },  # Princess No's Soul Shield Upgrade Coupon
+]

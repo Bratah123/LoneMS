@@ -10,6 +10,7 @@
 #include "game/field/move_path.h"
 #include "game/mob/escort.h"
 #include "game/mob/mob.h"
+#include "game/mob/mob_casting_bar.h"
 #include "game/mob/mob_teleport.h"
 #include "net/packet.h"
 #include "net/packets/field/field_packet.h"
@@ -118,6 +119,29 @@ struct MobCtrlAckInfo {
                                           uint32_t trigger_action,
                                           uint8_t left);
 [[nodiscard]] OutPacket MobForcedAction(uint32_t object_id);
+
+struct MobCastingBarStartInfo {
+  uint32_t style = 0;
+  std::chrono::milliseconds casting{};
+  uint8_t gauge_type = 0;
+  bool hide_bar = false;
+};
+
+struct MobCastingBarEndInfo {
+  bool success = false;
+  game::mob::MobCastingFollowUpKind kind =
+      game::mob::MobCastingFollowUpKind::kNone;
+  int32_t attack_index = 0;
+  int32_t skill_id = 0;
+  int32_t skill_level = 0;
+};
+
+[[nodiscard]] MobCastingBarStartInfo MobCastingBarStartOf(
+    std::chrono::milliseconds casting, bool hide_bar);
+[[nodiscard]] OutPacket MobCastingBarStart(uint32_t object_id,
+                                           const MobCastingBarStartInfo& start);
+[[nodiscard]] OutPacket MobCastingBarEnd(uint32_t object_id,
+                                         const MobCastingBarEndInfo& end);
 [[nodiscard]] OutPacket MobForcedSkillAction(uint32_t object_id, int32_t skill,
                                              int32_t level);
 

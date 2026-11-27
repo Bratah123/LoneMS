@@ -53,8 +53,9 @@ namespace lonems::script {
 
 namespace {
 
-// The key whose bytecode string marks an event script with a party quest
 constexpr std::string_view kPartyQuestKey = "partyQuest";
+constexpr std::string_view kGrantSkillsKey = "grantSkills";
+constexpr std::string_view kGrantSkillsQuestKey = "grantSkillsQuest";
 // Bytes of an event hook's string result that are kept
 constexpr size_t kMaxEventResultLength = 32;
 
@@ -171,10 +172,12 @@ void ScriptEngine::SetSnapshot(std::shared_ptr<const ScriptSnapshot> snapshot) {
 void ScriptEngine::LoadPartyQuests() {
   party_quests_.clear();
   broken_party_quests_.clear();
+  instance_granted_skills_.clear();
   const util::ScopedFlag loading(loading_party_quests_);
   for (const CompiledScript& script : snapshot_->scripts) {
     if (script.type != ScriptType::kEvent ||
-        !script.bytecode.contains(kPartyQuestKey)) {
+        (!script.bytecode.contains(kPartyQuestKey) &&
+         !script.bytecode.contains(kGrantSkillsKey))) {
       continue;
     }
     std::expected<EventScript, StartError> loaded =
@@ -184,6 +187,14 @@ void ScriptEngine::LoadPartyQuests() {
     }
     if (loaded->config.party_quest != nullptr) {
       party_quests_.push_back(loaded->config.party_quest);
+    }
+    if (std::ranges::any_of(loaded->config.grant_skills,
+                            [](const int32_t skill_id) {
+                              return skill_id != 0;
+                            })) {
+      instance_granted_skills_.push_back(game::field::InstanceGrantSkillSet{
+          .skills = loaded->config.grant_skills,
+          .learned_with_quest = loaded->config.grant_skills_quest});
     }
     ReleaseEvent(*loaded);
   }
@@ -882,6 +893,93 @@ std::optional<std::string> ReadEventClearDiseases(
   return std::nullopt;
 }
 
+std::optional<int32_t> EventIntegerAt(lua_State* thread, const int index,
+                                      const int64_t low, const int64_t high) {
+  if (lua_type(thread, index) != LUA_TNUMBER) {
+    return std::nullopt;
+  }
+  const double value = lua_tonumber(thread, index);
+  if (!std::isfinite(value) || value != std::trunc(value) ||
+      value < static_cast<double>(low) || value > static_cast<double>(high)) {
+    return std::nullopt;
+  }
+  return static_cast<int32_t>(value);
+}
+
+constexpr int32_t kFirstGrantSkillJobCategory = 1;
+constexpr int32_t kLastGrantSkillJobCategory =
+    static_cast<int32_t>(game::field::kInstanceGrantSkillJobCategories) - 1;
+
+std::optional<std::string> ReadEventGrantSkill(
+    lua_State* thread, game::field::FieldInstanceConfig& config) {
+  const std::optional<int32_t> category = EventIntegerAt(
+      thread, -2, kFirstGrantSkillJobCategory, kLastGrantSkillJobCategory);
+  if (!category) {
+    return std::format("grantSkills keys must be job categories {} to {}",
+                       kFirstGrantSkillJobCategory,
+                       kLastGrantSkillJobCategory);
+  }
+  const std::optional<int32_t> skill_id =
+      EventIntegerAt(thread, -1, 1, std::numeric_limits<int32_t>::max());
+  if (!skill_id) {
+    return std::format("grantSkills[{}] must be a skill id", *category);
+  }
+  const wz::SkillEntry* skill = wz::SkillInfo::Get().GetSkill(*skill_id);
+  if (skill == nullptr || skill->max_level() < 1) {
+    return std::format("grantSkills[{}] lists {}, which Skill.wz lacks",
+                       *category, *skill_id);
+  }
+  config.grant_skills[static_cast<size_t>(*category)] = *skill_id;
+  return std::nullopt;
+}
+
+std::optional<std::string> ReadEventGrantSkillsQuest(
+    lua_State* thread, const int table,
+    game::field::FieldInstanceConfig& config) {
+  lua_getfield(thread, table, std::string(kGrantSkillsQuestKey).c_str());
+  const bool absent = lua_isnil(thread, -1) != 0;
+  const std::optional<int32_t> quest_id =
+      absent ? std::nullopt
+             : EventIntegerAt(thread, -1, 1,
+                              std::numeric_limits<uint16_t>::max());
+  lua_pop(thread, 1);
+  if (absent) {
+    return std::nullopt;
+  }
+  if (!quest_id) {
+    return std::format("{} must be a quest id", kGrantSkillsQuestKey);
+  }
+  config.grant_skills_quest = static_cast<uint16_t>(*quest_id);
+  return std::nullopt;
+}
+
+std::optional<std::string> ReadEventGrantSkills(
+    lua_State* thread, const int table,
+    game::field::FieldInstanceConfig& config) {
+  lua_getfield(thread, table, std::string(kGrantSkillsKey).c_str());
+  const int type = lua_type(thread, -1);
+  if (type == LUA_TNIL) {
+    lua_pop(thread, 1);
+    return std::nullopt;
+  }
+  if (type != LUA_TTABLE) {
+    lua_pop(thread, 1);
+    return "grantSkills must be a table of [jobCategory] = skillId";
+  }
+  lua_pushnil(thread);
+  while (lua_next(thread, -2) != 0) {
+    std::optional<std::string> error = ReadEventGrantSkill(thread, config);
+    lua_pop(thread, 1);
+    if (error) {
+      lua_pop(thread, 2);
+      config.grant_skills.fill(0);
+      return error;
+    }
+  }
+  lua_pop(thread, 1);
+  return ReadEventGrantSkillsQuest(thread, table, config);
+}
+
 std::optional<int32_t> EventRoomIntegerField(lua_State* thread,
                                              const int table,
                                              const char* name) {
@@ -1214,6 +1312,10 @@ std::optional<std::string> ReadEventConfig(
   }
   if (std::optional<std::string> error =
           ReadEventClearDiseases(thread, table, config)) {
+    return error;
+  }
+  if (std::optional<std::string> error =
+          ReadEventGrantSkills(thread, table, config)) {
     return error;
   }
   if (std::optional<std::string> error =

@@ -17,6 +17,7 @@
 #include "game/mob/channel_stats.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
+#include "game/mob/mob_casting_bar.h"
 #include "game/mob/seperate_soul.h"
 #include "net/packets/field/mob_pool_packet.h"
 #include "server/server_settings.h"
@@ -71,6 +72,17 @@ void SendMobAttackBlockTo(const mob::Mob& mob, const user::User& user) {
     user.socket().SendPacket(net::packets::mob_pool::MobAttackBlock(
         mob.object_id(), mob.blocked_attacks()));
   }
+}
+
+void SendRunningCastingBarTo(const mob::Mob& mob, const user::User& user,
+                             const FieldClock::time_point now) {
+  const mob::MobCastingBar& bar = mob.casting_bar();
+  if (mob.dead() || !bar.running()) {
+    return;
+  }
+  user.socket().SendPacket(net::packets::mob_pool::MobCastingBarStart(
+      mob.object_id(), net::packets::mob_pool::MobCastingBarStartOf(
+                           bar.ReplayCasting(now), bar.hide_bar())));
 }
 
 mob::MobControllerLevel FieldControlLevel(const UserPool& users) {
@@ -788,11 +800,13 @@ void MobPool::CountAlive(const int32_t template_id, const int32_t delta) {
   }
 }
 
-void MobPool::SendEnterField(const user::User& user) const {
+void MobPool::SendEnterField(const user::User& user,
+                             const FieldClock::time_point now) const {
   for (const mob::Mob& mob : mobs_.objects()) {
     user.socket().SendPacket(
         net::packets::mob_pool::MobEnterField(mob, mob.enter_appear_type()));
     SendMobAttackBlockTo(mob, user);
+    SendRunningCastingBarTo(mob, user, now);
   }
 }
 

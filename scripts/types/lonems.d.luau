@@ -478,6 +478,7 @@ declare class User
     function moveParticle(self, type: string, startX: number, startY: number, endX: number, endY: number, moveMs: number, total: number, sprayMin: number, sprayMax: number): ()
     function nextZeroWeaponLevel(self): number
     function oneTimeAction(self, action: number, repeatMs: number?): boolean
+    function openBoxItem(self, boxItemId: number): boolean
     function openCommerce(self): string?
     function openGuildCreate(self): ()
     function openGuildMark(self): ()
@@ -543,6 +544,7 @@ declare class User
     function setInGameDirectionMode(self, set: boolean?, options: { blackFrame: boolean?, frameArg: number? }?): ()
     function setJob(self, job: number): boolean
     function setLevel(self, level: number): boolean
+    function setNewEquipPotential(self, itemId: number, grade: number): boolean
     function setSessionValue(self, key: string, value: string): boolean
     function setSkin(self, skin: number): boolean
     function setStandAlone(self, on: boolean): ()
@@ -610,6 +612,7 @@ declare function itemBuffMinutes(itemId: number): number
 declare function itemSlotMax(itemId: number): number
 declare function jobCategory(job: number): number
 declare function log(message: string): ()
+declare function mobDropItemPeriod(templateId: number): number
 declare function monsterParkCourse(slug: string): { field: number, name: string, tier: string, levelMin: number, levelMax: number }?
 declare function monsterParkExtreme(slug: string): { field: number, name: string, bossLastForm: number }?
 declare function noviceSkillAsRace(skillId: number, job: number): number

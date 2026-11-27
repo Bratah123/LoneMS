@@ -309,6 +309,7 @@ std::optional<std::string> ReadStage(lua_State* thread, const int stage,
   out.stay_after_clear = PartyQuestBool(thread, stage, "stayAfterClear", false);
   out.practice = PartyQuestBool(thread, stage, "practice", false);
   out.silent_clear = PartyQuestBool(thread, stage, "silentClear", false);
+  out.show_clock = PartyQuestBool(thread, stage, "showClock", true);
   for (const auto& [key, path] : {std::pair{"clearScreen", &out.clear_screen},
                                   std::pair{"clearSound", &out.clear_sound}}) {
     lua_getfield(thread, stage, key);

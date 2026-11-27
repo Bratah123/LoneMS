@@ -162,6 +162,14 @@ limit = 1
 period = "day"
 requires_any_quest = [57476, 57478, 57480]
 
+[boss.princess_no]
+name = "Princess No"
+boss_party = 16
+difficulties = [1]
+limit = 10
+period = "day"
+count_clears = true
+
 # The 2015 GMS / 2014 MapleSEA event rules: level 70 and up, 5 entries a day
 [boss.black_bean]
 name = "Black Bean"

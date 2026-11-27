@@ -104,6 +104,7 @@ enum class MobSkillId : int32_t {
   kSummon = 200,
   kSummon2 = 201,
   kSpaceTimeCollapse = 203,
+  kCastingBar = 214,
   kCureFireBomb = 205,
   kFixDamRBuff = 216,
 };
@@ -233,6 +234,20 @@ using MagnetStats = std::array<stat::TemporaryStatEntry, kMagnetStatCount>;
 [[nodiscard]] bool RollMobSkillProp(const wz::MobSkillLevelData& data,
                                     util::Rng* rng);
 
+struct MobPoisonOption {
+  bool present = false;
+  bool kill = false;
+  bool fix_rate = false;
+  int32_t damage_value = 0;
+};
+
+[[nodiscard]] MobPoisonOption GetMobPoisonOption(
+    const wz::MobSkillLevelData& data);
+[[nodiscard]] int32_t GetMobPoisonTickCap(int32_t poison_value,
+                                          const MobPoisonOption& option,
+                                          int32_t hp, int32_t max_hp);
+void LogMobPoisonOptions();
+
 // One Mob.wz info/skill entry. LP 766 and the CP 641 target word carry u8s
 struct MobSkillSlot {
   uint8_t index = 0;
@@ -261,6 +276,7 @@ struct MobSkillCommand {
   // The ctrl SN of the first LP 766 that carried it, nullopt until then
   std::optional<uint16_t> sent_ctrl_sn = std::nullopt;
   bool scripted = false;
+  bool sent_by_casting_bar = false;
 
   [[nodiscard]] bool sent() const { return sent_ctrl_sn.has_value(); }
 };
@@ -338,6 +354,7 @@ struct MobSkillPickContext {
   // The non-boss command chance roll is skipped
   bool skip_command_chance = false;
   bool field_has_teleport_points = false;
+  size_t field_teleport_point_count = 0;
   bool scripted = false;
 };
 
@@ -369,6 +386,7 @@ class MobSkillState {
   [[nodiscard]] MobStatClock::time_point pending_deadline() const;
   void SetPending(const MobSkillCommand& command) { pending_ = command; }
   void ClearPending() { pending_.reset(); }
+  void KeepCastingBarPendingOnly();
   // Only the first LP 766 that carries the pending command marks it
   void MarkSent(uint16_t ctrl_sn);
   // Drops a pending command past the timeout. True when one was dropped

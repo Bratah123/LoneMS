@@ -168,6 +168,10 @@ class ScriptEngine {
   party_quests() const {
     return party_quests_;
   }
+  [[nodiscard]] std::span<const game::field::InstanceGrantSkillSet>
+  instance_granted_skills() const {
+    return instance_granted_skills_;
+  }
 
   [[nodiscard]] static ScriptEngine& From(lua_State* state);
 
@@ -215,7 +219,6 @@ class ScriptEngine {
                int main_top);
   void ResetChunks();
   void ResetModules();
-  // Runs every event script that names partyQuest and checks its tables
   void LoadPartyQuests();
   // Parses while loading the registry, else takes the registry's entry
   [[nodiscard]] std::optional<std::string> ReadEventPartyQuest(
@@ -237,6 +240,7 @@ class ScriptEngine {
   std::vector<std::shared_ptr<const game::field::PartyQuestDefinition>>
       party_quests_;
   std::vector<std::string> broken_party_quests_;
+  std::vector<game::field::InstanceGrantSkillSet> instance_granted_skills_;
   std::vector<PooledThread> event_thread_pool_;
   bool loading_party_quests_ = false;
 };

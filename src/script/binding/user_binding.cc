@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -29,11 +30,13 @@
 #include "game/constants/boss/boss_entry_constants.h"
 #include "game/constants/companion/android_constants.h"
 #include "game/constants/item/item_constants.h"
+#include "game/constants/item/reward_constants.h"
 #include "game/constants/script/script_constants.h"
 #include "game/evolving/evolving_system.h"
 #include "game/field/dojang/dojang.h"
 #include "game/field/field.h"
 #include "game/field/field_instance.h"
+#include "game/field/field_manager.h"
 #include "game/field/field_state.h"
 #include "game/field/mirror_dungeon/mirror_dungeon.h"
 #include "game/field/the_seed/the_seed.h"
@@ -43,11 +46,13 @@
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
 #include "game/item/item_use.h"
+#include "game/item/potential.h"
 #include "game/item/random_equip.h"
 #include "game/item/zero_weapon.h"
 #include "game/job/job.h"
 #include "game/monster_book/monster_book.h"
 #include "game/pet/pet.h"
+#include "game/reward/reward.h"
 #include "game/reward_box/reward_box.h"
 #include "game/shop/shop.h"
 #include "game/skill/zero/zero.h"
@@ -83,6 +88,7 @@
 #include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "user/world_notifier.h"
+#include "util/log.h"
 #include "util/numeric.h"
 #include "util/time.h"
 #include "world/alliance/alliance.h"
@@ -2046,6 +2052,135 @@ LONEMS_SCRIPT_METHOD(
   lua_setfield(state, -2, "meso");
   lua_pushliteral(state, "");
   return 2;
+}
+
+namespace {
+
+using BoxCandidates = std::array<const game::reward::BoxRewardEntry*,
+                                 game::constants::kMaxBoxEntries>;
+
+std::optional<std::span<const game::reward::BoxRewardEntry* const>>
+CollectBoxCandidates(const user::User& user, const game::reward::BoxReward& box,
+                     BoxCandidates& candidates) {
+  const int32_t job = user.character_data().character_stat().job;
+  size_t count = 0;
+  for (const game::reward::BoxRewardEntry& entry : box.entries) {
+    if (count == candidates.size() ||
+        !game::reward::BoxEntryAllowsJob(entry, job)) {
+      continue;
+    }
+    const std::array deltas = {
+        user::ItemDelta{.item_id = box.box_item_id, .count = -1},
+        user::ItemDelta{.item_id = entry.item_id, .count = entry.max}};
+    const std::optional<game::inventory::InventoryError> error =
+        user.inventory().CanExchangeItems(deltas);
+    if (error == game::inventory::InventoryError::kOnlyItem) {
+      continue;
+    }
+    if (error.has_value()) {
+      util::LogDebug(
+          "[Script] Character {} cannot open box {}: item {} x{} refused "
+          "with error {}",
+          user.character_id(), box.box_item_id, entry.item_id, entry.max,
+          std::to_underlying(*error));
+      return std::nullopt;
+    }
+    candidates[count++] = &entry;
+  }
+  return std::span<const game::reward::BoxRewardEntry* const>(candidates)
+      .first(count);
+}
+
+int64_t BoxEntryExpiry(const game::reward::BoxRewardEntry& entry) {
+  if (entry.period_minutes == 0) {
+    return 0;
+  }
+  return util::NowUnixMillis() +
+         (int64_t{entry.period_minutes} * util::kMillisPerMinute);
+}
+
+}  // namespace
+
+LONEMS_SCRIPT_METHOD(User, openBoxItem,
+                     "(self, boxItemId: number) -> boolean") {
+  const int32_t box_item_id = args.CheckInt(1);
+  user::User& user = ResolveUser(self, args.state());
+  game::field::Field* field = user.field();
+  if (field == nullptr || field->rng() == nullptr) {
+    return args.Return(false);
+  }
+  const std::shared_ptr<const game::reward::RewardInfo> rewards =
+      field->manager().rewards();
+  const game::reward::BoxReward* box =
+      rewards != nullptr ? rewards->GetBox(box_item_id) : nullptr;
+  if (box == nullptr) {
+    util::LogWarn(
+        "[Script] Character {} opened item {}, which has no box "
+        "table",
+        user.character_id(), box_item_id);
+    return args.Return(false);
+  }
+  BoxCandidates storage{};
+  const std::optional<std::span<const game::reward::BoxRewardEntry* const>>
+      candidates = CollectBoxCandidates(user, *box, storage);
+  if (!candidates.has_value()) {
+    return args.Return(false);
+  }
+  util::Rng& rng = *field->rng();
+  const game::reward::BoxRewardEntry* rolled =
+      game::reward::RollBoxEntry(*candidates, rng);
+  if (rolled == nullptr) {
+    util::LogDebug("[Script] Character {} has no entry of box {} to roll",
+                   user.character_id(), box_item_id);
+    return args.Return(false);
+  }
+  const std::array deltas = {
+      user::ItemDelta{.item_id = box_item_id, .count = -1},
+      user::ItemDelta{.item_id = rolled->item_id,
+                      .count = rng.NextInt(rolled->min, rolled->max),
+                      .date_expire = BoxEntryExpiry(*rolled)}};
+  if (const std::optional<game::inventory::InventoryError> error =
+          user.inventory().ExchangeItems(deltas, 0, true)) {
+    util::LogDebug(
+        "[Script] Character {} box {} exchange for item {} failed with "
+        "error {}",
+        user.character_id(), box_item_id, rolled->item_id,
+        std::to_underlying(*error));
+    return args.Return(false);
+  }
+  return args.Return(true);
+}
+
+LONEMS_SCRIPT_METHOD(User, setNewEquipPotential,
+                     "(self, itemId: number, grade: number) -> boolean") {
+  const int32_t item_id = args.CheckInt(1);
+  const int32_t grade = args.CheckInt(2);
+  user::User& user = ResolveUser(self, args.state());
+  if (std::cmp_less(grade,
+                    std::to_underlying(game::item::PotentialGrade::kRare)) ||
+      std::cmp_greater(
+          grade, std::to_underlying(game::item::PotentialGrade::kLegendary))) {
+    return args.Return(false);
+  }
+  const InventoryItem* newest = nullptr;
+  user.character_data()
+      .inventory(InventoryType::kEquip)
+      .ForEachItem([&](const InventoryItem& slot) {
+        const auto* equip = std::get_if<game::item::ItemSlotEquip>(&slot.item);
+        if (slot.position > 0 && equip != nullptr &&
+            equip->base.item_id == item_id && equip->option.grade == 0 &&
+            (newest == nullptr || slot.sn > newest->sn)) {
+          newest = &slot;
+        }
+      });
+  if (newest == nullptr) {
+    return args.Return(false);
+  }
+  game::item::ItemSlotEquip updated =
+      std::get<game::item::ItemSlotEquip>(newest->item);
+  game::item::SetHiddenPotential(
+      updated, static_cast<game::item::PotentialGrade>(grade), false);
+  return args.Return(user.inventory().ReplaceEquip(newest->position, updated));
 }
 
 namespace {

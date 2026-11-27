@@ -106,6 +106,7 @@ struct PartyQuestStage {
   std::string clear_sound;
   // Skips the stage clear banner and sound (for open entrance or exit rooms)
   bool silent_clear = false;
+  bool show_clock = true;
 };
 
 enum class PartyQuestLeaderLeave : uint8_t {

@@ -824,6 +824,7 @@ struct FieldStageSectionRanges {
   SectionRange no_skill_skills;
   SectionRange only_use_skill_classes;
   SectionRange only_use_skill_skills;
+  SectionRange permitted_skills;
 };
 
 SectionRange ParseTaggedObjectRegens(const int32_t field_id, WzProperty dir,
@@ -898,7 +899,9 @@ FieldStageSectionRanges ParseFieldStageSections(
       .only_use_skill_classes =
           ParseNoSkillValues(field_id, only_use_skill_dir["class"], no_skill),
       .only_use_skill_skills =
-          ParseNoSkillValues(field_id, only_use_skill_dir["skill"], no_skill)};
+          ParseNoSkillValues(field_id, only_use_skill_dir["skill"], no_skill),
+      .permitted_skills =
+          ParseNoSkillValues(field_id, image["permittedSkill"], no_skill)};
   ranges.no_skill_classes.present = static_cast<bool>(no_skill_dir);
   ranges.no_skill_skills.present = ranges.no_skill_classes.present;
   ranges.only_use_skill_classes.present = static_cast<bool>(only_use_skill_dir);
@@ -1054,6 +1057,10 @@ const DirectionNode* FieldTemplate::GetDirectionNode(
   return found != direction_nodes_.end() && std::cmp_equal(found->index, index)
              ? &*found
              : nullptr;
+}
+
+bool FieldTemplate::IsSkillPermitted(const int32_t skill_id) const {
+  return std::ranges::contains(permitted_skills_, skill_id);
 }
 
 const EscortNode* EscortNodeInfo::GetNode(const int32_t key) const {
@@ -1215,7 +1222,8 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
             &FieldStageSectionRanges::no_skill_classes,
             &FieldStageSectionRanges::no_skill_skills,
             &FieldStageSectionRanges::only_use_skill_classes,
-            &FieldStageSectionRanges::only_use_skill_skills}) {
+            &FieldStageSectionRanges::only_use_skill_skills,
+            &FieldStageSectionRanges::permitted_skills}) {
         if (!(stage.*member).present) {
           stage.*member = linked.*member;
         }
@@ -1233,6 +1241,8 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
             SliceSection(info.no_skill_values_, stage.only_use_skill_classes),
         .skills =
             SliceSection(info.no_skill_values_, stage.only_use_skill_skills)};
+    field.permitted_skills_ =
+        SliceSection(info.no_skill_values_, stage.permitted_skills);
     FieldHazardRanges hazard = own_hazard_ranges[order[i]];
     if (target_index != util::FlatIntIndex::kNotFound) {
       const FieldHazardRanges& linked = own_hazard_ranges[order[target_index]];

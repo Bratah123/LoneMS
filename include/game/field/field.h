@@ -78,6 +78,11 @@ struct HitRequest;
 struct MobHitLoss;
 }  // namespace lonems::game::combat
 
+namespace lonems::game::mob {
+struct MobCastingFollowUp;
+struct MobSkillSlot;
+}
+
 namespace lonems::game::familiar {
 struct FamiliarAttackRequest;
 struct FamiliarSingleTargetAttackRequest;
@@ -537,6 +542,8 @@ class Field {
   // Clears the statuses a live mob has of flags. False: no such mob
   bool ResetMobTemporaryStat(ObjectId mob_id, const mob::MobStatFlags& flags,
                              FieldClock::time_point now);
+  void OnPlayerHitMob(user::User& user, ObjectId mob_id, int32_t skill_id,
+                      int64_t dealt, FieldClock::time_point now);
   // Adds a burn to a live mob and sends LP 768 Burned. False: no such mob
   // or a full list
   void TickMobBurns(ObjectId mob_id, FieldClock::time_point now);
@@ -699,6 +706,11 @@ class Field {
   [[nodiscard]] bool CanStartCashWeather() const;
   bool ForceMobAttack(ObjectId mob_id, int32_t attack_index,
                       FieldClock::time_point now);
+  bool StartMobCastingBar(ObjectId mob_id, uint8_t slot,
+                          FieldClock::time_point now);
+  bool EndMobCastingBar(ObjectId mob_id, bool success,
+                        const mob::MobCastingFollowUp& follow_up,
+                        FieldClock::time_point now);
   bool PlayMobForcedAction(ObjectId mob_id) const;
   // Plays one of the mob's Mob.wz skill animations, with no effect
   bool PlayMobSkillAction(ObjectId mob_id, int32_t skill, int32_t level) const;
@@ -1302,8 +1314,18 @@ class Field {
                           std::span<const combat::CounterMob> mobs, bool clone);
   // Map.wz decHP every decInterval, unless the user has the protectItem
   void UpdateFieldDecHp(FieldClock::time_point now);
-  // Map.wz BuffZone ticks of instant HP / MP items, in instanced fields
   void UpdateBuffZones(FieldClock::time_point now);
+  void BreakMobCastingBarOnHit(ObjectId mob_id, int32_t skill_id,
+                               FieldClock::time_point now);
+  bool StartWzMobCastingBar(ObjectId mob_id, const mob::MobSkillSlot& slot,
+                            FieldClock::time_point now);
+  void FinishWzMobCastingBar(ObjectId mob_id, bool success,
+                             FieldClock::time_point now);
+  void UpdateMobCastingBar(ObjectId mob_id, FieldClock::time_point now);
+  bool ApplyMobCastingBarAction(const mob::MobAction& action,
+                                FieldClock::time_point now);
+  void BanUserOnMobHit(user::User& user, ObjectId mob_id, int64_t dealt,
+                       FieldClock::time_point now);
   // CP 111 -2 / -3: the disease of an obstacle this field places
   void ApplyObstacleDisease(user::User& user, const combat::HitRequest& hit,
                             FieldClock::time_point now);

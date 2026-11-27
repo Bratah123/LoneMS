@@ -2,6 +2,7 @@
 #define LONEMS_GAME_FIELD_FIELD_INSTANCE_H_
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -26,6 +27,10 @@ class User;
 
 namespace lonems::game::boss {
 struct BossEntryGroup;
+}
+
+namespace lonems::game::character {
+class CharacterData;
 }
 
 namespace lonems::game::field {
@@ -235,6 +240,16 @@ struct InstanceOutsideReactors {
   int32_t busy = 0;
 };
 
+inline constexpr size_t kInstanceGrantSkillJobCategories = 6;
+
+using InstanceGrantSkills =
+    std::array<int32_t, kInstanceGrantSkillJobCategories>;
+
+struct InstanceGrantSkillSet {
+  InstanceGrantSkills skills{};
+  uint16_t learned_with_quest = 0;
+};
+
 struct FieldInstanceConfig {
   // Every field the instance holds, the first is where members enter
   std::vector<int32_t> field_ids;
@@ -264,6 +279,8 @@ struct FieldInstanceConfig {
   std::vector<int32_t> clear_diseases;
   std::vector<int32_t> drain_fields;
   std::vector<int32_t> non_lethal_drain_fields;
+  InstanceGrantSkills grant_skills{};
+  uint16_t grant_skills_quest = 0;
   std::optional<InstanceSharedRoom> shared_room;
   std::optional<InstanceOutsideReactors> outside_reactors;
 };
@@ -341,6 +358,8 @@ class FieldInstance {
   [[nodiscard]] std::optional<FieldClock::time_point> clock_end() const {
     return config_.show_clock ? deadline_ : std::nullopt;
   }
+  [[nodiscard]] std::optional<FieldClock::time_point> clock_end_in(
+      int32_t field_id) const;
   // The users in the instance's field pools
   [[nodiscard]] size_t user_count() const;
 
@@ -484,6 +503,11 @@ class FieldInstance {
     CloseStep step = CloseStep::kEndHooks;
   };
 
+  struct GrantedInstanceSkill {
+    uint32_t character_id = 0;
+    int32_t skill_id = 0;
+  };
+
   void CheckDeadlines(FieldClock::time_point now);
   [[nodiscard]] FieldClock::time_point LifetimeEnd() const;
   void ApplyOutsideReactors(bool busy) const;
@@ -498,6 +522,8 @@ class FieldInstance {
   void CountLivesDeath(InstanceLives& lives, uint32_t character_id,
                        int32_t field_id);
   void CancelLeavingUserDiseases(const user::User& user) const;
+  void GrantInstanceSkill(uint32_t character_id);
+  void RevokeInstanceSkill(user::User& user);
   void RunWarps(FieldClock::time_point now);
   [[nodiscard]] static bool IsDeadOrDoomed(const user::User& user);
   void WarpUser(user::User& user, TransferTarget target,
@@ -529,6 +555,7 @@ class FieldInstance {
   std::optional<FieldClock::time_point> deadline_;
   FieldClock::time_point empty_since_;
   std::vector<uint32_t> members_;
+  std::vector<GrantedInstanceSkill> granted_skills_;
   std::optional<uint32_t> creator_party_id_;
   std::vector<Timer> timers_;
   std::deque<FieldInstanceEvent> events_;
@@ -544,6 +571,10 @@ class FieldInstance {
   bool entry_closed_ = false;
   bool outside_busy_ = false;
 };
+
+[[nodiscard]] bool SyncInstanceGrantedSkills(
+    character::CharacterData& data,
+    std::span<const InstanceGrantSkillSet> skill_sets);
 
 }  // namespace lonems::game::field
 
