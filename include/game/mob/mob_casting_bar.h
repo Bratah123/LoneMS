@@ -148,6 +148,6 @@ class MobCastingBar {
 
 void LogMobCastingBarPlans(const wz::MobInfo& mobs);
 
-}
+}  // namespace lonems::game::mob
 
 #endif

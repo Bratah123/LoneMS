@@ -22,6 +22,29 @@ std::vector<std::unique_ptr<MobGeometry>>& GeometryTable() {
   return table;
 }
 
+struct RegisteredMobBody {
+  int32_t template_id = 0;
+  MobRect body;
+};
+
+std::vector<RegisteredMobBody>& RegisteredMobBodyTable() {
+  static std::vector<RegisteredMobBody> table;
+  return table;
+}
+
+const MobRect* FindRegisteredMobBody(const int32_t template_id) {
+  const auto& table = RegisteredMobBodyTable();
+  if (table.empty() || template_id < table.front().template_id ||
+      template_id > table.back().template_id) {
+    return nullptr;
+  }
+  const auto found = std::ranges::lower_bound(table, template_id, {},
+                                              &RegisteredMobBody::template_id);
+  return found != table.end() && found->template_id == template_id
+             ? &found->body
+             : nullptr;
+}
+
 std::optional<MobRect> ReadRect(const wz::WzProperty node) {
   const auto lt = node["lt"];
   const auto rb = node["rb"];
@@ -40,12 +63,22 @@ std::optional<MobRect> ReadRect(const wz::WzProperty node) {
                  .bottom = bottom_right.y};
 }
 
+wz::WzProperty MobFrameImage(const wz::MobTemplate& mob) {
+  if (mob.link() != 0 && !mob.property()["stand"].valid()) {
+    if (const auto* linked = wz::MobInfo::Get().GetMobTemplate(mob.link())) {
+      return linked->property();
+    }
+  }
+  return mob.property();
+}
+
 std::optional<MobRect> ReadBody(const wz::MobTemplate& mob) {
-  auto rect = ReadRect(mob.property()["stand"]["0"].ResolveUol());
+  const wz::WzProperty image = MobFrameImage(mob);
+  auto rect = ReadRect(image["stand"]["0"].ResolveUol());
   if (!rect) {
     return std::nullopt;
   }
-  for (const auto action : mob.property()) {
+  for (const auto action : image) {
     const auto name = action.name();
     if (name != "stand" && !name.starts_with("hit") &&
         !name.starts_with("regen") && !name.starts_with("attack") &&
@@ -155,12 +188,34 @@ const MobGeometry* FindMobGeometry(const int32_t template_id) {
              : nullptr;
 }
 
-std::optional<MobRect> GetMobBody(const Mob& mob) {
-  const MobGeometry* geometry = mob.geometry();
-  if (geometry == nullptr) {
-    return std::nullopt;
+bool LoadMobBody(const int32_t template_id) {
+  if (FindMobGeometry(template_id) != nullptr ||
+      FindRegisteredMobBody(template_id) != nullptr) {
+    return true;
   }
-  return PlaceMobBody(mob, geometry->body);
+  const auto* mob = wz::MobInfo::Get().GetMobTemplate(template_id);
+  const std::optional<MobRect> body =
+      mob != nullptr ? ReadBody(*mob) : std::nullopt;
+  if (!body) {
+    util::LogError("[MobGeometry] {} has no body rectangle", template_id);
+    return false;
+  }
+  auto& table = RegisteredMobBodyTable();
+  const auto at = std::ranges::lower_bound(table, template_id, {},
+                                           &RegisteredMobBody::template_id);
+  table.insert(at,
+               RegisteredMobBody{.template_id = template_id, .body = *body});
+  return true;
+}
+
+std::optional<MobRect> GetMobBody(const Mob& mob) {
+  if (const MobGeometry* geometry = mob.geometry()) {
+    return PlaceMobBody(mob, geometry->body);
+  }
+  if (const MobRect* body = FindRegisteredMobBody(mob.template_id())) {
+    return PlaceMobBody(mob, *body);
+  }
+  return std::nullopt;
 }
 
 std::optional<MobRect> ReadMobTemplateBody(const wz::MobTemplate& mob) {
@@ -170,6 +225,9 @@ std::optional<MobRect> ReadMobTemplateBody(const wz::MobTemplate& mob) {
 std::optional<MobRect> GetMobLocalBody(const Mob& mob) {
   if (const MobGeometry* geometry = mob.geometry()) {
     return geometry->body;
+  }
+  if (const MobRect* body = FindRegisteredMobBody(mob.template_id())) {
+    return *body;
   }
   return ReadBody(mob.mob_template());
 }

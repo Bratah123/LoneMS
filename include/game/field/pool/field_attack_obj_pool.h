@@ -3,7 +3,9 @@
 
 #include <chrono>
 #include <cstdint>
+#include <optional>
 #include <span>
+#include <string_view>
 #include <vector>
 
 #include "game/field/object_slots.h"
@@ -14,6 +16,11 @@ namespace lonems::user {
 class User;
 }  // namespace lonems::user
 
+namespace lonems::wz {
+class FieldTemplate;
+struct FieldAttackObjSpawn;
+}  // namespace lonems::wz
+
 namespace lonems::game::field {
 
 using FieldAttackObjClock = std::chrono::steady_clock;
@@ -22,8 +29,14 @@ using FieldAttackObjClock = std::chrono::steady_clock;
 struct FieldAttackObj {
   ObjectId id = 0;
   int32_t template_id = 0;
-  // CFieldAttackObj+4, the character whose skill placed it
+  // CFieldAttackObj+4: a skill object's placer, a placed object's boarder
   uint32_t owner_id = 0;
+  // The pool's PlacedRow of a placed object, empty for a skill's
+  std::optional<uint8_t> placed_row;
+  // The cannon shots and push acts of the current boarding
+  int32_t shots = 0;
+  int32_t push_acts = 0;
+  FieldAttackObjClock::time_point last_shot;
   // Its template's attackInfo, which the owner's attacks through it cast
   int32_t attack_skill_id = 0;
   uint8_t attack_index = 0;
@@ -52,6 +65,36 @@ struct ArrowPlaterObjRequest {
   bool flip = false;
   int32_t x = 0;
   int32_t y = 0;
+
+  [[nodiscard]] bool Decode(net::InPacket& packet);
+};
+
+// CP 555 (CFieldAttackObjPool::RequestBoardFromLocalUser 0x87B870)
+struct FieldAttackObjBoardRequest {
+  ObjectId id = 0;
+  // The sender's own position, never the object's
+  int32_t x = 0;
+  int32_t y = 0;
+
+  [[nodiscard]] bool Decode(net::InPacket& packet);
+};
+
+// CP 556 (CFieldAttackObjPool::RequestGetOffFromLocalUser 0x87B5C0)
+struct FieldAttackObjGetOffRequest {
+  ObjectId id = 0;
+  // 0 from the Sit key, 1 from an aim reset or a sniping end. No reader
+  uint8_t unknown_get_off_flag = 0;
+
+  [[nodiscard]] bool Decode(net::InPacket& packet);
+};
+
+// CP 762 (CFieldAttackObj::PushAct 0x879F50)
+struct FieldAttackObjPushActRequest {
+  ObjectId id = 0;
+  uint32_t owner_id = 0;
+  // CFieldAttackObj::CreateAct 0x877E60: 4 + n plays act/attack/n
+  uint32_t act = 0;
+  bool flip = false;
 
   [[nodiscard]] bool Decode(net::InPacket& packet);
 };
@@ -198,14 +241,84 @@ class FieldAttackObjPool {
     return objects_.objects();
   }
 
+  // The template's fieldAttackObj rows, only for a field whose feature drives
+  void EnablePlaced(const wz::FieldTemplate& field_template,
+                    FieldAttackObjClock::time_point now);
+  // Every placed object leaves (LP 1212, which dismounts) and none comes back
+  void DisablePlaced(const UserPool& users);
+  // The placed object the character rides, else null
+  [[nodiscard]] const FieldAttackObj* FindBoarded(uint32_t character_id) const;
+  // Exclusive on the client, so every path answers, LP 1217 or StatChanged
+  void OnBoardRequest(user::User& user,
+                      const FieldAttackObjBoardRequest& request,
+                      FieldAttackObjClock::time_point now,
+                      const UserPool& users);
+  // Exclusive on the client, so every path answers, LP 1218 or StatChanged
+  void OnGetOffRequest(const user::User& user,
+                       const FieldAttackObjGetOffRequest& request,
+                       FieldAttackObjClock::time_point now,
+                       const UserPool& users);
+  // CP 762 from a cannon's boarder, LP 1219 to the others
+  void OnPushActRequest(const user::User& user,
+                        const FieldAttackObjPushActRequest& request,
+                        const UserPool& users);
+  // The boarding buff ended or the rider left: LP 1218 success to the field
+  void GetOff(uint32_t character_id, FieldAttackObjClock::time_point now,
+              const UserPool& users);
+  // An airplane's vehicle came from a takeoff in this field and still holds
+  [[nodiscard]] bool HasAirplaneRide(uint32_t character_id) const;
+  void EndAirplaneRide(uint32_t character_id);
+  // False inside the mob's last seal plus sealedCooltime, else starts anew
+  [[nodiscard]] bool TakeHarpoonSeal(ObjectId mob_id,
+                                     std::chrono::seconds sealed_cooltime,
+                                     FieldAttackObjClock::time_point now);
+
   // LP 1221 per object to a user entering
   void SendEnterField(const user::User& user) const;
-  // Removes every expired object with LP 1212, and every spent body
+  // Expired skill objects and spent bodies go, placed rows run their clocks
   void Update(FieldAttackObjClock::time_point now, const UserPool& users);
 
  private:
+  // One Map.wz fieldAttackObj row's life
+  enum class PlacedPhase : uint8_t {
+    kFree,
+    kBoarded,
+    // An airplane's rider sits until afterDesc ends, then flies off
+    kTakingOff,
+    // The rider got off, the object leaves at destroyTime
+    kLeaving,
+    // Removed, it comes back at regenTime
+    kGone,
+  };
+  struct PlacedRow {
+    uint8_t spawn_row = 0;
+    ObjectId object_id = 0;
+    PlacedPhase phase = PlacedPhase::kFree;
+    FieldAttackObjClock::time_point deadline;
+  };
+  struct AirplaneRide {
+    uint32_t character_id = 0;
+    int32_t vehicle_skill_id = 0;
+  };
+  struct HarpoonSeal {
+    ObjectId mob_id = 0;
+    FieldAttackObjClock::time_point ready;
+  };
+
   [[nodiscard]] FieldAttackObj* FindOwnedMutable(uint32_t owner_id,
                                                  int32_t attack_skill_id);
+  [[nodiscard]] FieldAttackObj* FindBoardedMutable(uint32_t character_id);
+  // Inserts the row's object with no packet. Null when the field is full
+  FieldAttackObj* CreatePlaced(uint8_t row,
+                               FieldAttackObjClock::time_point now);
+  // Clears the boarder, LP 1218 success, then strips the rider's buff
+  void Unboard(FieldAttackObj& obj, FieldAttackObjClock::time_point now,
+               const UserPool& users);
+  void UpdatePlaced(FieldAttackObjClock::time_point now, const UserPool& users);
+  void TakeOff(PlacedRow& row, FieldAttackObjClock::time_point now,
+               const UserPool& users);
+  // The object slots a skill's object may take, none a placed row needs
+  [[nodiscard]] size_t SkillObjectRoom() const;
   void Remove(ObjectId id, const UserPool& users);
   void EraseBodies(FieldAttackObjClock::time_point now, uint32_t owner_id);
   // False for a 5220023 shell before four 5221022 shells since the last one
@@ -242,6 +355,12 @@ class FieldAttackObjPool {
   void EraseGoneSummonedBodies(const UserPool& users);
 
   ObjectSlots<FieldAttackObj> objects_;
+  // The template's fieldAttackObj rows, a PlacedRow for each anchored one
+  std::span<const wz::FieldAttackObjSpawn> placed_spawns_;
+  std::vector<PlacedRow> placed_rows_;
+  // The riders whose vehicle an airplane's takeoff gave
+  std::vector<AirplaneRide> airplane_rides_;
+  std::vector<HarpoonSeal> harpoon_seals_;
   std::vector<B2Body> bodies_;
   std::vector<BroadsideShellCount> broadside_shell_counts_;
   std::vector<SummonedBodies> summoned_bodies_;

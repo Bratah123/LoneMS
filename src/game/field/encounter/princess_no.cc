@@ -158,8 +158,8 @@ class PrincessNoEncounter final : public Encounter {
     PrepareTeleports(context);
     if (!context.SpawnMob(room_, boss_template_, boss_x_, boss_y_,
                           mob::MobAppearType::kNormal)) {
-      FailStart(context, std::format("Princess No {} was not queued",
-                                     boss_template_));
+      FailStart(context,
+                std::format("Princess No {} was not queued", boss_template_));
       return;
     }
     for (size_t index = 0; index < points_.size(); ++index) {
@@ -350,17 +350,32 @@ class PrincessNoEncounter final : public Encounter {
                                      kind.effect));
       return false;
     }
-    std::ranges::sort(found.span(), {}, &wz::TaggedObject::x);
+    // GCC 15 -Warray-bounds flags std::sort's 16-element path on 5 slots
+    std::array<wz::TaggedObject, constants::kPrincessNoTrigramPointCount>
+        by_x{};
+    for (size_t index = 0; index < found.size(); ++index) {
+      size_t rank = 0;
+      for (size_t other = 0; other < found.size(); ++other) {
+        if (found[other].x < found[index].x ||
+            (found[other].x == found[index].x && other < index)) {
+          ++rank;
+        }
+      }
+      by_x[rank] = found[index];
+    }
+    const std::span<const wz::TaggedObject> left_to_right =
+        std::span(by_x).first(found.size());
     for (size_t index = 0; index < points_.size(); ++index) {
       const constants::PrincessNoTrigramNpc& npc =
           constants::kPrincessNoTrigramNpcs[index];
-      if (npc.trigram == kind.trigram && npc.rank_from_left < found.size()) {
-        points_[index] = found[npc.rank_from_left];
+      if (npc.trigram == kind.trigram &&
+          npc.rank_from_left < left_to_right.size()) {
+        points_[index] = left_to_right[npc.rank_from_left];
       }
     }
     if (kind.trigram == PrincessNoTrigram::kPoison &&
-        found.size() == power_points_.size()) {
-      std::ranges::copy(found.span(), power_points_.begin());
+        left_to_right.size() == power_points_.size()) {
+      std::ranges::copy(left_to_right, power_points_.begin());
     }
     return true;
   }
@@ -369,10 +384,9 @@ class PrincessNoEncounter final : public Encounter {
     const wz::MobInfo& mobs = wz::MobInfo::Get();
     const wz::MobTemplate* boss = mobs.GetMobTemplate(boss_template_);
     if (boss == nullptr || boss->hp_tag_color() == 0) {
-      FailStart(context,
-                std::format("boss {} needs a Mob.wz template with an "
-                            "hpTagColor",
-                            boss_template_));
+      FailStart(context, std::format("boss {} needs a Mob.wz template with an "
+                                     "hpTagColor",
+                                     boss_template_));
       return false;
     }
     for (const int32_t eel : constants::kPrincessNoEelTemplates) {
@@ -391,8 +405,8 @@ class PrincessNoEncounter final : public Encounter {
     for (const constants::PrincessNoTrigramNpc& npc :
          constants::kPrincessNoTrigramNpcs) {
       if (wz::NpcInfo::Get().GetNpcTemplate(npc.template_id) == nullptr) {
-        FailStart(context, std::format("Npc.wz lacks trigram NPC {}",
-                                       npc.template_id));
+        FailStart(context,
+                  std::format("Npc.wz lacks trigram NPC {}", npc.template_id));
         return false;
       }
     }
@@ -403,8 +417,7 @@ class PrincessNoEncounter final : public Encounter {
     for (const PrincessNoTrigramKind& kind :
          constants::kPrincessNoTrigramKinds) {
       const PrincessNoDisease disease = TrigramDisease(kind.trigram);
-      if (mob::GetUsableDiseaseLevel(disease.skill, disease.level) ==
-          nullptr) {
+      if (mob::GetUsableDiseaseLevel(disease.skill, disease.level) == nullptr) {
         FailStart(context,
                   std::format("the '{}' trigram's MobSkill {}/{} is no usable "
                               "disease level",
@@ -465,9 +478,8 @@ class PrincessNoEncounter final : public Encounter {
 
   [[nodiscard]] uint32_t NextTrigramKey() {
     const uint32_t key = next_key_;
-    next_key_ = next_key_ == std::numeric_limits<uint32_t>::max()
-                    ? 1
-                    : next_key_ + 1;
+    next_key_ =
+        next_key_ == std::numeric_limits<uint32_t>::max() ? 1 : next_key_ + 1;
     return key;
   }
 
@@ -498,9 +510,10 @@ class PrincessNoEncounter final : public Encounter {
     for (const PrincessNoLitTrigram& trigram : lit) {
       lit_trigrams_.TryPush(trigram);
     }
-    util::LogInfo("[Instance {}] princess no: trigrams lit with keys {}, {} "
-                  "and {}",
-                  context.instance_id(), lit[0].key, lit[1].key, lit[2].key);
+    util::LogInfo(
+        "[Instance {}] princess no: trigrams lit with keys {}, {} "
+        "and {}",
+        context.instance_id(), lit[0].key, lit[1].key, lit[2].key);
   }
 
   void TurnTrigramsOff(EncounterContext& context) {
@@ -543,9 +556,10 @@ class PrincessNoEncounter final : public Encounter {
       if (!context.SpawnMob(room_, power, power_points_[index].x,
                             power_points_[index].y,
                             mob::MobAppearType::kNormal)) {
-        util::LogWarn("[Instance {}] princess no: Trigram of Power {} not "
-                      "queued",
-                      context.instance_id(), power);
+        util::LogWarn(
+            "[Instance {}] princess no: Trigram of Power {} not "
+            "queued",
+            context.instance_id(), power);
       }
     }
   }
@@ -573,10 +587,10 @@ class PrincessNoEncounter final : public Encounter {
             .above_percent = static_cast<uint8_t>(above_percent),
             .at_most_percent = static_cast<uint8_t>(at_most_percent)}};
     if (!context.RunMobAction(room_, boss_mob_id_, window)) {
-      util::LogWarn("[Instance {}] princess no: the hp window of {}/{} not "
-                    "queued",
-                    context.instance_id(), kPrincessNoTeleportSkill,
-                    teleport->level);
+      util::LogWarn(
+          "[Instance {}] princess no: the hp window of {}/{} not "
+          "queued",
+          context.instance_id(), kPrincessNoTeleportSkill, teleport->level);
     }
   }
 
@@ -602,10 +616,11 @@ class PrincessNoEncounter final : public Encounter {
     const mob::CommandSkillAction command{.slot = teleport->slot,
                                           .scripted = true};
     if (!context.RunMobAction(room_, boss_mob_id_, command)) {
-      util::LogWarn("[Instance {}] princess no: teleport {}/{} to point {} "
-                    "not queued",
-                    context.instance_id(), kPrincessNoTeleportSkill,
-                    teleport->level, point);
+      util::LogWarn(
+          "[Instance {}] princess no: teleport {}/{} to point {} "
+          "not queued",
+          context.instance_id(), kPrincessNoTeleportSkill, teleport->level,
+          point);
     }
   }
 
@@ -664,10 +679,10 @@ class PrincessNoEncounter final : public Encounter {
   uint32_t next_key_ = 1;
 };
 
-}
+}  // namespace
 
 LONEMS_ENCOUNTER(PrincessNoEncounter, constants::kPrincessNoFirstFloor);
 LONEMS_ENCOUNTER_DISEASE(mob::MobSkillId::kDazzle,
                          constants::kPrincessNoDazzleLevel);
 
-}
+}  // namespace lonems::game::field

@@ -133,6 +133,9 @@ struct LadderOrRope {
   bool mouse_only_eu = false;
 };
 
+// Map.wz portal type 0 is a start point (sp), where CField puts a new user
+inline constexpr int32_t kStartPointPortalType = 0;
+
 struct Portal {
   int32_t sn = 0;
   std::string_view name;
@@ -295,6 +298,24 @@ struct BuffZoneInfo {
   std::string_view msg;
 };
 
+// 924045006 holds 16 rows
+inline constexpr size_t kMaxFieldAttackObjSpawns = 32;
+
+// Map.wz info/fieldAttackObj/<n>, server data the client never reads
+struct FieldAttackObjSpawn {
+  int32_t template_id = 0;
+  // regenObjTag, one entry of a tagged object's comma separated tags
+  std::string_view tag;
+  // Resolved at load from the object that carries the tag
+  int32_t x = 0;
+  int32_t y = 0;
+  bool anchored = false;
+  // Seconds, with an inferred meaning
+  int32_t regen_time = 0;
+  int32_t destroy_time = 0;
+  bool flip = false;
+};
+
 // Distinct (damage, disease, level) entries one field's objs place
 inline constexpr size_t kMaxFieldObstacles = 32;
 
@@ -431,6 +452,10 @@ class FieldTemplate {
   [[nodiscard]] std::span<const ObstacleInfo> obstacles() const {
     return obstacles_;
   }
+  [[nodiscard]] std::span<const FieldAttackObjSpawn> field_attack_obj_spawns()
+      const {
+    return field_attack_obj_spawns_;
+  }
   // CVecCtrlUser::IsPermitMapFlyingSkill 0x141BFA0: fly and needSkillForFly
   [[nodiscard]] bool IsPermitMapFlyingSkill() const {
     return fly_ != 0 && need_skill_for_fly_ != 0;
@@ -479,6 +504,7 @@ class FieldTemplate {
   EscortNodeInfo escort_node_info_;
   std::span<const BuffZoneInfo> buff_zones_;
   std::span<const ObstacleInfo> obstacles_;
+  std::span<const FieldAttackObjSpawn> field_attack_obj_spawns_;
 };
 
 struct FieldInfoStats {
@@ -496,6 +522,7 @@ struct FieldInfoStats {
   size_t escort_nodes = 0;
   size_t buff_zones = 0;
   size_t obstacles = 0;
+  size_t field_attack_obj_spawns = 0;
 };
 
 // Every Map.wz/Map/Map<n>/<id>.img. Strings view the package's mapped cache,
@@ -542,6 +569,7 @@ class FieldInfo {
   std::vector<EscortNode> escort_nodes_;
   std::vector<BuffZoneInfo> buff_zones_;
   std::vector<ObstacleInfo> obstacles_;
+  std::vector<FieldAttackObjSpawn> field_attack_obj_spawns_;
   FieldInfoStats stats_;
 };
 

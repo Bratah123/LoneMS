@@ -15,10 +15,16 @@ local BOXES: { [number]: Box } = {
 		armor = { { 1000040, 1001060 }, { 1050169, 1051210 }, 1072447, 1082276, 1102246 },
 		weapons = {},
 	},
-	-- Lv. 60 Equipment Box: the Empress's Fine Set
+	-- Lv. 60 Equipment Box: Empress's Fine Set, other types a Lv. 60 weapon
 	[2430806] = {
 		armor = { 1003159, 1052304, 1072476, 1082290 },
-		weapons = { 1402092, 1432082, 1372081, 1452108, 1462095, 1332127, 1472119, 1482081, 1492082 },
+		weapons = {
+			1302190, 1312086, 1322120, 1402092, 1412085, 1422087, 1432082, 1442152, 1232038, 1542054,
+			1372081, 1382197, 1212038, 1552054, 1252043,
+			1452108, 1462095, 1522036,
+			1332127, 1472119, 1362054, 1242004,
+			1482081, 1492082, 1532053, 1222038,
+		},
 	},
 	-- Lv.100 Tempest equipment box: the Tempest Set
 	-- 1232050 and 1242049 are Pinnacle. Tempest has no Desperado or Whip Blade

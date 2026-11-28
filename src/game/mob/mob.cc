@@ -275,7 +275,7 @@ MobStatClock::time_point Mob::next_burn_tick() const {
 }
 
 int64_t Mob::Heal(const int64_t amount) {
-  if (dead_ || amount <= 0) {
+  if (dead_ || sealed_instead_of_dead_ || amount <= 0) {
     return 0;
   }
   const int64_t healed = std::min(amount, max_hp() - hp_);
@@ -442,8 +442,17 @@ uint8_t Mob::hp_percent() const {
       std::clamp<int64_t>(hp_ * kHpPercentFull / max, 1, kHpPercentFull));
 }
 
+void Mob::Unseal(const int64_t hp) {
+  sealed_instead_of_dead_ = false;
+  if (hp > 0) {
+    hp_ = std::min(hp, std::max<int64_t>(max_hp(), 1));
+  } else if (hp_ <= 0) {
+    hp_ = std::max<int64_t>(max_hp(), 1);
+  }
+}
+
 DamageResult Mob::Damage(const uint32_t attacker, const int64_t amount) {
-  if (dead_ || amount <= 0) {
+  if (dead_ || sealed_instead_of_dead_ || amount <= 0) {
     return DamageResult{.dealt = 0, .killed = false, .hp_after = hp_};
   }
   const int64_t dealt = std::min(amount, hp_);
@@ -454,6 +463,11 @@ DamageResult Mob::Damage(const uint32_t attacker, const int64_t amount) {
   } else if (damage_log_.TryPush(DamageLogEntry{.character_id = attacker,
                                                 .damage = dealt}) == nullptr) {
     unlogged_damage_ += dealt;
+  }
+  if (hp_ == 0 && seal_on_death_) {
+    sealed_instead_of_dead_ = true;
+    return DamageResult{
+        .dealt = dealt, .killed = false, .hp_after = hp_, .sealed = true};
   }
   const bool killed = hp_ == 0;
   dead_ = killed;

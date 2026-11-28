@@ -19,6 +19,7 @@ enum class TowerWorldFirst : uint8_t;
 }  // namespace lonems::world::tower_rank
 
 namespace lonems::server {
+class SquadRegistry;
 class StarPlanetWorldEvents;
 }  // namespace lonems::server
 
@@ -66,6 +67,7 @@ class WorldNotifier {
   virtual server::StarPlanetWorldEvents* FindStarPlanetWorldEvents() {
     return nullptr;
   }
+  virtual server::SquadRegistry* FindSquadRegistry() { return nullptr; }
   [[nodiscard]] virtual const game::alba::AlbaRewardTable* FindAlbaRewardTable()
       const {
     return nullptr;

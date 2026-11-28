@@ -64,6 +64,24 @@ struct NpcCubeRequest {
   int32_t maple_points = 0;
 };
 
+struct SecondaryTransferEquip {
+  int16_t position = 0;
+  int32_t item_id = 0;
+  int64_t sn = 0;
+  game::item::ItemSlotEquip equip;
+};
+
+struct TargetStoneShield {
+  int16_t position = 0;
+  int64_t sn = 0;
+};
+
+struct StoneShieldTransferQuote {
+  SecondaryTransferEquip secondary;
+  std::optional<SecondaryTransferEquip> shield;
+  int32_t price = 0;
+};
+
 class UserItemUpgrade {
  public:
   explicit UserItemUpgrade(User& user);
@@ -136,6 +154,30 @@ class UserItemUpgrade {
   // Rolls and applies one cube without the client's cube windows
   [[nodiscard]] std::expected<game::item::ItemSlotEquip, std::string_view>
   UseNpcCube(const NpcCubeRequest& request);
+  // Sells one Stone Shield for Maple Points, returning its new Equip slot
+  [[nodiscard]] std::expected<int16_t, std::string_view> BuyStoneShield();
+  [[nodiscard]] std::vector<SecondaryTransferEquip> ListTransferableSecondaries(
+      bool require_potential) const;
+  [[nodiscard]] std::vector<SecondaryTransferEquip>
+  ListTransferableStoneShields() const;
+  [[nodiscard]] std::vector<SecondaryTransferEquip> ListEmptyStoneShields()
+      const;
+  [[nodiscard]] std::expected<StoneShieldTransferQuote, std::string_view>
+  QuoteSecondaryToStoneShield(
+      int16_t secondary_position, int64_t secondary_sn,
+      std::optional<TargetStoneShield> target_shield = std::nullopt) const;
+  [[nodiscard]] std::expected<int16_t, std::string_view>
+  TransferSecondaryToStoneShield(
+      int16_t secondary_position, int64_t secondary_sn,
+      std::optional<TargetStoneShield> target_shield = std::nullopt);
+  [[nodiscard]] std::expected<StoneShieldTransferQuote, std::string_view>
+  QuoteStoneShieldToSecondary(int16_t shield_position, int64_t shield_sn,
+                              int16_t secondary_position,
+                              int64_t secondary_sn) const;
+  [[nodiscard]] std::expected<void, std::string_view>
+  TransferStoneShieldToSecondary(int16_t shield_position, int64_t shield_sn,
+                                 int16_t secondary_position,
+                                 int64_t secondary_sn);
   // Not exclusive: applies or drops the pending Black or Memory result
   void OnMemorialCubeOptionRequest(uint16_t choice, uint64_t token);
   [[nodiscard]] bool ShowReturnEffect();

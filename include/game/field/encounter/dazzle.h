@@ -14,7 +14,7 @@
 namespace lonems::user {
 class User;
 struct FieldPosition;
-}
+}  // namespace lonems::user
 
 namespace lonems::game::mob {
 class Mob;
@@ -65,6 +65,6 @@ class DazzleCasts {
   std::array<Cast, constants::kMaxDazzleCasts> casts_{};
 };
 
-}
+}  // namespace lonems::game::field
 
 #endif

@@ -22,7 +22,7 @@ class ClientTable {
 
   std::shared_ptr<Client> Detach(net::ClientSocket& socket) {
     socket.set_context<Client>(nullptr);
-    auto node = clients_.extract(&socket);
+    const auto node = clients_.extract(&socket);
     return node.empty() ? nullptr : std::move(node.mapped());
   }
 

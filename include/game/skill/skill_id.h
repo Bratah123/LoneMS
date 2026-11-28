@@ -2,6 +2,7 @@
 #define LONEMS_GAME_SKILL_SKILL_ID_H_
 
 #include <cstdint>
+#include <utility>
 
 namespace lonems::game::skill {
 
@@ -5291,7 +5292,7 @@ enum class SkillId : int32_t {
 };
 
 [[nodiscard]] constexpr int32_t SkillIdValue(const SkillId id) {
-  return static_cast<int32_t>(id);
+  return std::to_underlying(id);
 }
 
 // A skill id is its root job * 10000 plus the skill's number in that job

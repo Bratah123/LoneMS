@@ -107,7 +107,8 @@ class FieldManager {
   // No field: the instance's entry field. False when it may not join
   bool EnterInstance(user::User& user, FieldInstance& instance,
                      std::optional<int32_t> field_id,
-                     FieldClock::time_point now, bool prepared_entry = false);
+                     FieldClock::time_point now, bool prepared_entry = false,
+                     std::optional<uint8_t> portal = std::nullopt);
   [[nodiscard]] std::span<const std::unique_ptr<FieldInstance>> instances()
       const {
     return instances_;
@@ -128,6 +129,14 @@ class FieldManager {
   // Runs for each killer of a mob that has a scripts/mob script
   void set_on_mob_killed(std::function<void(user::User&, int32_t)> callback) {
     on_mob_killed_ = std::move(callback);
+  }
+  // Finds any user of the channel, in a field or not. Set by the ChannelServer
+  void set_user_lookup(std::function<user::User*(uint32_t)> lookup) {
+    user_lookup_ = std::move(lookup);
+  }
+  // Null when no lookup is set or the character is not on this channel
+  [[nodiscard]] user::User* FindChannelUser(uint32_t character_id) const {
+    return user_lookup_ ? user_lookup_(character_id) : nullptr;
   }
   void set_on_pet_pickup(std::function<void(user::User&, int32_t)> callback) {
     on_pet_pickup_ = std::move(callback);
@@ -199,6 +208,7 @@ class FieldManager {
       on_reactor_destroyed_;
   std::function<void(user::User&, int32_t)> on_mob_killed_;
   std::function<void(user::User&, int32_t)> on_pet_pickup_;
+  std::function<user::User*(uint32_t)> user_lookup_;
 };
 
 }  // namespace lonems::game::field

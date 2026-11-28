@@ -29,6 +29,8 @@ namespace {
 constexpr int32_t kDorothyBarrierZone = 1;
 // MobSkill.img 214 level 3: a charge into 176 level 14, or meteors when cut
 constexpr int32_t kDorothyChargeLevel = 3;
+// Her illusion and mirror charge at 214 level 6: level 3 with no hp gate
+constexpr int32_t kDorothyCopyChargeLevel = 6;
 
 struct DorothyMeteor {
   uint32_t type = 0;
@@ -52,11 +54,15 @@ class DorothyBehavior final : public MobBehavior {
   explicit DorothyBehavior(const wz::MobTemplate& mob_template)
       : MobBehavior(mob_template),
         meteor_skill_(FindOwnSkillLevel(mob_template, kObstacleAttackSkill)),
-        charge_(FindCastingBar(mob_template, kDorothyChargeLevel)) {}
+        charge_(FindCastingBar(mob_template,
+                               mob_template.template_id() == kTheSeedDorothy
+                                   ? kDorothyChargeLevel
+                                   : kDorothyCopyChargeLevel)) {}
 
-  void OnSpawn([[maybe_unused]] const Mob& self,
-               MobBehaviorContext& context) override {
-    static_cast<void>(context.SetZone(kDorothyBarrierZone));
+  void OnSpawn(const Mob& self, MobBehaviorContext& context) override {
+    if (self.mob_template().has_mob_zone()) {
+      static_cast<void>(context.SetZone(kDorothyBarrierZone));
+    }
     const MobStatClock::time_point now = context.now();
     if (meteor_skill_ != nullptr && meteor_skill_->GetInterval() > 0) {
       next_meteors_ = now + std::chrono::seconds(meteor_skill_->GetInterval());
@@ -83,8 +89,8 @@ class DorothyBehavior final : public MobBehavior {
           static_cast<void>(context.StartCastingBar(charge_->bar().slot));
           break;
         case CastingBarStep::kSucceeded:
-          static_cast<void>(context.EndCastingBar(
-              true, SucceedFollowUpOf(charge_->bar())));
+          static_cast<void>(
+              context.EndCastingBar(true, SucceedFollowUpOf(charge_->bar())));
           break;
         case CastingBarStep::kNone:
           break;
@@ -185,6 +191,7 @@ class DorothyBehavior final : public MobBehavior {
 
 }  // namespace
 
-LONEMS_MOB_BEHAVIOR(DorothyBehavior, kTheSeedDorothy);
+LONEMS_MOB_BEHAVIOR(DorothyBehavior, kTheSeedDorothy, kTheSeedDorothyIllusion,
+                    kTheSeedDorothyMirror);
 
 }  // namespace lonems::game::mob

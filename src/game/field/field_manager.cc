@@ -616,7 +616,8 @@ FieldInstance* FieldManager::InstanceOf(const uint32_t character_id) const {
 bool FieldManager::EnterInstance(user::User& user, FieldInstance& instance,
                                  const std::optional<int32_t> field_id,
                                  const FieldClock::time_point now,
-                                 const bool prepared_entry) {
+                                 const bool prepared_entry,
+                                 const std::optional<uint8_t> portal) {
   const int32_t target = field_id.value_or(instance.entry_field_id());
   if (!instance.open() || !instance.Contains(target)) {
     return false;
@@ -646,6 +647,9 @@ bool FieldManager::EnterInstance(user::User& user, FieldInstance& instance,
   if (shared_room != nullptr && shared_room->entry_portal &&
       target == instance.entry_field_id()) {
     transfer.portal = *shared_room->entry_portal;
+  }
+  if (portal) {
+    transfer.portal = *portal;
   }
   const bool entered = TransferUser(user, transfer, now) &&
                        user.field() != nullptr &&

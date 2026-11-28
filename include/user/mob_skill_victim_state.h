@@ -31,6 +31,6 @@ struct UserBombState {
   MobSkillVictimClock::time_point explode_at;
 };
 
-}
+}  // namespace lonems::user
 
 #endif

@@ -175,6 +175,20 @@ void SetHiddenPotential(ItemSlotEquip& equip, PotentialGrade grade,
 void RevealPotential(ItemSlotEquip& equip, const wz::ItemTemplate& equip_item,
                      bool additional, util::Rng& rng);
 
+// Secondary weapon eligible for Stone Shield potential transfer
+[[nodiscard]] UpgradeRefusal CheckSecondaryPotentialTransferEquip(
+    const UpgradeTarget& target);
+
+// Needs revealed potential and no hidden main or bonus potential
+[[nodiscard]] UpgradeRefusal CheckTransferablePotential(
+    const ItemSlotEquip& equip);
+
+// Copies main and bonus potential (lines 0-5 and grade bits, never anvil 6)
+void CopyPotential(const ItemSlotEquip& source, ItemSlotEquip& destination);
+
+// Clears main and bonus potential (lines 0-5 and grade bits, never anvil 6)
+void ClearPotential(ItemSlotEquip& equip);
+
 }  // namespace lonems::game::item
 
 #endif  // LONEMS_GAME_ITEM_POTENTIAL_H_

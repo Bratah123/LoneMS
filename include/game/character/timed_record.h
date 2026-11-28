@@ -53,6 +53,6 @@ FindTimedRecordWindowEnd(const CharacterRecords& records, std::string_view key,
                                      TimedRecordPeriod kind,
                                      std::chrono::system_clock::time_point now);
 
-}
+}  // namespace lonems::game::character
 
 #endif

@@ -748,6 +748,40 @@ LONEMS_COMMAND("potential", kTester, kPotentialUsage,
                 updated.option.options[4], updated.option.options[5]);
 }
 
+LONEMS_COMMAND("itemlevel", kTester, "<equip position> <level>",
+               "Sets the growth level of an equip (negative worn).") {
+  const std::span<const std::string_view> args = context.args();
+  const std::optional<int16_t> position =
+      args.size() == 2 ? ParseNumber<int16_t>(args[0]) : std::nullopt;
+  const std::optional<uint8_t> level =
+      args.size() == 2 ? ParseNumber<uint8_t>(args[1]) : std::nullopt;
+  if (!position || *position == 0 || !level) {
+    context.Reply("Usage: {}itemlevel <equip position> <level 0-255>",
+                  kCommandPrefix);
+    return;
+  }
+  const game::inventory::InventoryItem* slot =
+      context.user()
+          .character_data()
+          .inventory(game::inventory::InventoryType::kEquip)
+          .Find(*position);
+  const auto* equip = slot != nullptr
+                          ? std::get_if<game::item::ItemSlotEquip>(&slot->item)
+                          : nullptr;
+  if (equip == nullptr) {
+    context.Reply("There is no equip at {}.", *position);
+    return;
+  }
+  game::item::ItemSlotEquip updated = *equip;
+  updated.item.level = *level;
+  if (!context.user().inventory().ReplaceEquip(*position, updated)) {
+    context.Reply("The equip at {} could not be changed.", *position);
+    return;
+  }
+  context.Reply("Equip {} at {} is now level {}.", updated.base.item_id,
+                *position, *level);
+}
+
 LONEMS_COMMAND("map", kTester, "<field id> [portal]",
                "Moves you to a field, at a portal if given.") {
   const std::span<const std::string_view> args = context.args();

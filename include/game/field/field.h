@@ -512,6 +512,12 @@ class Field {
   // CP 85 through a portal: where the portal leads, or nullopt when refused
   [[nodiscard]] std::optional<TransferTarget> OnUserTransferFieldRequest(
       const user::User& user, const TransferFieldRequest& request) const;
+  // A portal to a missing field whose tn is here: a teleport or a refusal
+  bool TakeInFieldLinkPortal(user::User& user,
+                             const TransferFieldRequest& request) const;
+  // LP 579 and the server position, with the foothold under the point
+  void TeleportUserInField(user::User& user, int16_t x, int16_t y,
+                           bool excl_request_reset) const;
 
   // Checks the targets, clamps lines to the bound, deals it. nullopt: refused
   std::optional<combat::AttackResult> OnUserAttack(
@@ -525,6 +531,10 @@ class Field {
                              FieldClock::time_point now);
   bool SetMobHp(ObjectId mob_id, int64_t hp, uint32_t attacker, bool reward,
                 FieldClock::time_point now);
+  // State only: the field class that shows a seal sends its own packet
+  bool SealMob(ObjectId mob_id);
+  // hp <= 0 keeps the mob's HP, or gives max HP to one sealed at 0
+  bool UnsealMob(ObjectId mob_id, int64_t hp);
   // Revives, MobLeaveField, EXP by damage share, kill counts and drops
   void OnMobDie(ObjectId mob_id, uint32_t last_hitter,
                 FieldClock::time_point now);
@@ -706,6 +716,8 @@ class Field {
   [[nodiscard]] bool CanStartCashWeather() const;
   bool ForceMobAttack(ObjectId mob_id, int32_t attack_index,
                       FieldClock::time_point now);
+  // The client casts CMob::DoForcedSkill by itself, so its report is no cast
+  void ExpectMobForcedSkill(ObjectId mob_id, FieldClock::time_point now);
   bool StartMobCastingBar(ObjectId mob_id, uint8_t slot,
                           FieldClock::time_point now);
   bool EndMobCastingBar(ObjectId mob_id, bool success,

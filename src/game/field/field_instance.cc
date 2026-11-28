@@ -41,6 +41,7 @@
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "user/combat/user_combat.h"
 #include "user/combat/user_skills.h"
+#include "user/companion/user_familiars.h"
 #include "user/inventory/user_item_use.h"
 #include "user/stat/user_buffs.h"
 #include "user/user.h"
@@ -1016,6 +1017,11 @@ void FieldInstance::OnUserEntered(const user::User& user,
     }
   }
   GrantInstanceSkill(user.character_id());
+  if (config_.no_familiar) {
+    if (user::User* inside = FindUser(user.character_id())) {
+      inside->familiars().DismissFamiliar(false);
+    }
+  }
   QueueEvent(InstanceUserEntered{.character_id = user.character_id(),
                                  .field_id = field_id});
 }
@@ -1042,7 +1048,7 @@ void FieldInstance::GrantInstanceSkill(const uint32_t character_id) {
       inside->character_data().GetSkillRecord(skill_id) != nullptr ||
       (learned_for_good &&
        !HasCompletedGrantQuest(inside->character_data(),
-                          config_.grant_skills_quest))) {
+                               config_.grant_skills_quest))) {
     return;
   }
   if (!inside->skills().TeachSkill(skill_id, 1, 1)) {
@@ -1121,7 +1127,7 @@ bool FieldInstance::QueuePartyQuestRequest(InstancePartyQuestRequest request) {
 }
 
 void FieldInstance::OnMemberLeaving(user::User& user) {
-  if (encounter_ != nullptr && !encounter_->ended()) {
+  if (encounter_ != nullptr) {
     encounter_->OnMemberLeaving(user);
   }
   CancelLeavingUserDiseases(user);
@@ -1224,8 +1230,7 @@ std::optional<SharedRoomBlock> FieldInstance::SharedRoomRefusal() const {
   if (entry_closed_) {
     return SharedRoomBlock::kBusy;
   }
-  if (config_.shared_room &&
-      members_.size() >= config_.shared_room->capacity) {
+  if (config_.shared_room && members_.size() >= config_.shared_room->capacity) {
     return SharedRoomBlock::kFull;
   }
   return std::nullopt;
@@ -1478,6 +1483,30 @@ std::optional<TransferTarget> FieldInstance::RouteEncounterPortal(
   EncounterContext context(*this, now);
   const std::optional<EncounterPortalRoute> route = encounter->RoutePortal(
       context, user.character_id(), field->field_id(), portal);
+  static_cast<void>(DrainEncounterActions(now));
+  if (!route || !Contains(route->field_id)) {
+    return std::nullopt;
+  }
+  TransferTarget target;
+  target.field_id = route->field_id;
+  target.portal = route->portal;
+  target.instance = id_;
+  return target;
+}
+
+std::optional<TransferTarget> FieldInstance::RouteRequestedTransfer(
+    const user::User& user, const int32_t requested_field,
+    const FieldClock::time_point now) {
+  Encounter* encounter = running_encounter();
+  const Field* field = user.field();
+  if (encounter == nullptr || field == nullptr || field->instance() != this ||
+      !IsMember(user.character_id())) {
+    return std::nullopt;
+  }
+  EncounterContext context(*this, now);
+  const std::optional<EncounterPortalRoute> route =
+      encounter->RouteTransferRequest(context, user.character_id(),
+                                      field->field_id(), requested_field);
   static_cast<void>(DrainEncounterActions(now));
   if (!route || !Contains(route->field_id)) {
     return std::nullopt;

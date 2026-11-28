@@ -17,6 +17,7 @@
 #include "game/constants/companion/familiar_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_data.h"
+#include "game/field/field_instance.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/equipment_enchant.h"
@@ -248,6 +249,11 @@ void UserFamiliars::OnFamiliarSummonRequest(
   }
   if (user_.dead()) {
     refuse("dead");
+    return;
+  }
+  if (const game::field::FieldInstance* instance = user_.field()->instance();
+      instance != nullptr && instance->no_familiar()) {
+    refuse("the instance forbids familiars");
     return;
   }
   const wz::FamiliarInfo& familiars = wz::FamiliarInfo::Get();

@@ -2,6 +2,7 @@
 #define LONEMS_NET_PACKETS_FIELD_FIELD_ATTACK_OBJ_PACKET_H_
 
 #include <cstdint>
+#include <span>
 
 #include "game/field/object_slots.h"
 #include "game/field/pool/field_attack_obj_pool.h"
@@ -19,6 +20,17 @@ namespace lonems::net::packets::field_attack_obj {
 // CFieldAttackObjPool::OnAllObjInfoPacket 0x87C940, one object per packet
 [[nodiscard]] OutPacket FieldAttackObjSendAll(
     const game::field::FieldAttackObj& obj);
+// CFieldAttackObjPool::OnObjRemoveListPacket 0x87C560
+[[nodiscard]] OutPacket ObjRemoveListPacket(
+    std::span<const game::field::ObjectId> ids);
+// CFieldAttackObj::OnResultBoard 0x878DB0. A refusal carries the real owner
+[[nodiscard]] OutPacket ResultBoard(game::field::ObjectId id, bool success,
+                                    uint32_t boarder_id, uint32_t owner_id);
+// CFieldAttackObj::OnResultGetOff 0x877A70
+[[nodiscard]] OutPacket ResultGetOff(game::field::ObjectId id, bool success);
+// CFieldAttackObj::OnPushAct 0x87A220
+[[nodiscard]] OutPacket FieldAttackObjPushAct(game::field::ObjectId id,
+                                              uint32_t act, bool flip);
 
 }  // namespace lonems::net::packets::field_attack_obj
 

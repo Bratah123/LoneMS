@@ -51,6 +51,6 @@ inline constexpr std::chrono::milliseconds kMinCastingBarReplayCasting{1};
 
 inline constexpr size_t kMaxReviveChainDepth = 8;
 
-}
+}  // namespace lonems::game::constants
 
 #endif

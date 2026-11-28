@@ -15,6 +15,7 @@
 #include "wz/familiar_info.h"
 #include "wz/field_attack_obj_info.h"
 #include "wz/field_info.h"
+#include "wz/field_skill_info.h"
 #include "wz/fox_man_info.h"
 #include "wz/inner_ability_info.h"
 #include "wz/item_info.h"
@@ -126,6 +127,9 @@ class GameData {
   [[nodiscard]] const EliteMobInfo& elite_mob_info() const {
     return elite_mob_info_;
   }
+  [[nodiscard]] const FieldSkillInfo& field_skill_info() const {
+    return field_skill_info_;
+  }
   [[nodiscard]] const LevelUpIncentiveInfo& level_up_incentive_info() const {
     return level_up_incentive_info_;
   }
@@ -186,6 +190,7 @@ class GameData {
   SoulCollectionInfo soul_collection_info_;
   RuneStoneInfo rune_stone_info_;
   EliteMobInfo elite_mob_info_;
+  FieldSkillInfo field_skill_info_;
   LevelUpIncentiveInfo level_up_incentive_info_;
   PieceItemInfo piece_item_info_;
   ItemPotLifeInfo item_pot_life_info_;

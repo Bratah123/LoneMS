@@ -13,6 +13,7 @@
 #include "db/account_rows.h"
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
+#include "game/constants/item/cube_constants.h"
 #include "game/constants/item/enchant_constants.h"
 #include "game/field/field.h"
 #include "game/inventory/inventory.h"
@@ -814,6 +815,530 @@ void UserItemUpgrade::OnItemOptionUpgradeItemUseRequest(
                         : &outcome.equip,
                     true);
   ShowItemUpgradeEffect(request, equip_id, outcome.result);
+}
+
+namespace {
+
+constexpr UserActivities kStoneShieldServiceBlockers{
+    UserActivity::kShop,         UserActivity::kTrunk,
+    UserActivity::kTrunkMove,    UserActivity::kMiniRoom,
+    UserActivity::kMiniRoomSave, UserActivity::kStoreBank,
+    UserActivity::kGachapon};
+
+[[nodiscard]] const game::inventory::InventoryItem* FindBagEquip(
+    const game::character::CharacterData& character, const int16_t position) {
+  const auto& equips = character.inventory(InventoryType::kEquip);
+  if (position < 1 || std::cmp_greater(position, equips.slot_count())) {
+    return nullptr;
+  }
+  return equips.Find(position);
+}
+
+[[nodiscard]] std::expected<game::item::ItemSlotEquip, std::string_view>
+CheckStoneShieldSlot(const game::character::CharacterData& character,
+                     const game::inventory::InventoryItem& slot,
+                     const int64_t now) {
+  const auto* equip = std::get_if<game::item::ItemSlotEquip>(&slot.item);
+  if (equip == nullptr ||
+      equip->base.item_id != game::constants::kStoneShieldItemId) {
+    return std::unexpected("Stone Shield changed");
+  }
+  if (character.inventory(InventoryType::kEquip).held(slot.position) != 0) {
+    return std::unexpected("Stone Shield held");
+  }
+  if (equip->base.IsExpired(now)) {
+    return std::unexpected("Stone Shield expired");
+  }
+  if (equip->IsProtectedItem()) {
+    return std::unexpected("Stone Shield sealed");
+  }
+  if (equip->IsVestige()) {
+    return std::unexpected("Stone Shield trace");
+  }
+  return *equip;
+}
+
+[[nodiscard]] std::expected<game::item::ItemSlotEquip, std::string_view>
+CheckStoneShieldSource(const game::character::CharacterData& character,
+                       const game::inventory::InventoryItem& slot,
+                       const int64_t now) {
+  const auto equip = CheckStoneShieldSlot(character, slot, now);
+  if (!equip) {
+    return equip;
+  }
+  if (const auto refused = game::item::CheckTransferablePotential(*equip)) {
+    return std::unexpected(*refused);
+  }
+  return *equip;
+}
+
+[[nodiscard]] std::expected<game::item::ItemSlotEquip, std::string_view>
+CheckEmptyStoneShieldTarget(const game::character::CharacterData& character,
+                            const game::inventory::InventoryItem& slot,
+                            const int64_t now) {
+  const auto equip = CheckStoneShieldSlot(character, slot, now);
+  if (!equip) {
+    return equip;
+  }
+  if (equip->GetGrade() != 0 || equip->IsAdditionalOpt() ||
+      !equip->IsAdditionalReleased()) {
+    return std::unexpected("Stone Shield not empty");
+  }
+  return *equip;
+}
+
+[[nodiscard]] std::expected<game::item::ItemSlotEquip, std::string_view>
+CheckBagSecondary(const game::character::CharacterData& character,
+                  const game::inventory::InventoryItem& slot,
+                  const bool require_potential, const int64_t now) {
+  const auto* equip = std::get_if<game::item::ItemSlotEquip>(&slot.item);
+  if (equip == nullptr) {
+    return std::unexpected("secondary changed");
+  }
+  if (character.inventory(InventoryType::kEquip).held(slot.position) != 0) {
+    return std::unexpected("secondary held");
+  }
+  if (equip->base.IsExpired(now)) {
+    return std::unexpected("secondary expired");
+  }
+  const wz::ItemTemplate* item =
+      wz::ItemInfo::Get().GetItem(equip->base.item_id);
+  if (item == nullptr) {
+    return std::unexpected("secondary changed");
+  }
+  const game::item::UpgradeTarget target{.equip = *equip, .equip_item = *item};
+  if (const auto refused =
+          game::item::CheckSecondaryPotentialTransferEquip(target)) {
+    return std::unexpected(*refused);
+  }
+  if (require_potential) {
+    if (const auto refused = game::item::CheckTransferablePotential(*equip)) {
+      return std::unexpected(*refused);
+    }
+  }
+  return *equip;
+}
+
+[[nodiscard]] bool NeedsMaplePointChargeSerial(const User& user,
+                                               const int32_t price) {
+  return price > 0 && !user.account().CanAppendCharge(
+                          db::CashCurrency::kMaplePoint, 0, -price);
+}
+
+}  // namespace
+
+std::expected<int16_t, std::string_view> UserItemUpgrade::BuyStoneShield() {
+  const auto refuse = [&](const std::string_view why) {
+    util::LogDebug("[Item] {} Stone Shield buy refused: {}",
+                   user_.character_id(), why);
+    return std::unexpected(why);
+  };
+  if (const auto refused = CheckUpgradeState()) {
+    return refuse(*refused);
+  }
+  if (user_.Busy(kStoneShieldServiceBlockers)) {
+    return refuse("busy");
+  }
+  const int32_t price = game::constants::kStoneShieldPrice;
+  if (user_.account().maple_point() < price) {
+    return refuse("not enough Maple Points");
+  }
+  const wz::ItemTemplate* shield_item =
+      wz::ItemInfo::Get().GetItem(game::constants::kStoneShieldItemId);
+  if (shield_item == nullptr) {
+    return refuse("Stone Shield missing");
+  }
+  const size_t needed_sns =
+      1U + (NeedsMaplePointChargeSerial(user_, price) ? 1U : 0U);
+  if (user_.inventory().available_item_sns() < needed_sns) {
+    return refuse("no item serial free");
+  }
+  const game::item::ItemSlot shield = game::item::MakeItem(
+      *shield_item, game::constants::kStoneShieldItemId, 1, 0, 0);
+  const auto change =
+      game::inventory::PlanPlace(user_.character_data(), shield);
+  if (!change) {
+    return refuse("equip inventory full");
+  }
+  if (!user_.inventory().IncMaplePoint(-price, false)) {
+    return refuse("Maple Points not charged");
+  }
+  const int16_t position = change->operations().front().position;
+  user_.inventory().ApplyInventoryChange(*change, false);
+  util::LogInfo("[Item] {} bought Stone Shield in slot {} for {} Cash",
+                user_.character_id(), position, price);
+  return position;
+}
+
+std::vector<SecondaryTransferEquip>
+UserItemUpgrade::ListTransferableSecondaries(
+    const bool require_potential) const {
+  std::vector<SecondaryTransferEquip> list;
+  const auto& character = user_.character_data();
+  const auto& equips = character.inventory(InventoryType::kEquip);
+  const int64_t now = util::NowUnixMillis();
+  for (int16_t position = 1; std::cmp_less_equal(position, equips.slot_count());
+       ++position) {
+    const game::inventory::InventoryItem* slot = equips.Find(position);
+    if (slot == nullptr) {
+      continue;
+    }
+    const auto equip =
+        CheckBagSecondary(character, *slot, require_potential, now);
+    if (!equip) {
+      continue;
+    }
+    list.push_back({.position = position,
+                    .item_id = equip->base.item_id,
+                    .sn = slot->sn,
+                    .equip = *equip});
+  }
+  return list;
+}
+
+std::vector<SecondaryTransferEquip>
+UserItemUpgrade::ListTransferableStoneShields() const {
+  std::vector<SecondaryTransferEquip> list;
+  const auto& character = user_.character_data();
+  const auto& equips = character.inventory(InventoryType::kEquip);
+  const int64_t now = util::NowUnixMillis();
+  for (int16_t position = 1; std::cmp_less_equal(position, equips.slot_count());
+       ++position) {
+    const game::inventory::InventoryItem* slot = equips.Find(position);
+    if (slot == nullptr || game::item::Base(slot->item).item_id !=
+                               game::constants::kStoneShieldItemId) {
+      continue;
+    }
+    const auto equip = CheckStoneShieldSource(character, *slot, now);
+    if (!equip) {
+      continue;
+    }
+    list.push_back({.position = position,
+                    .item_id = game::constants::kStoneShieldItemId,
+                    .sn = slot->sn,
+                    .equip = *equip});
+  }
+  return list;
+}
+
+std::vector<SecondaryTransferEquip> UserItemUpgrade::ListEmptyStoneShields()
+    const {
+  std::vector<SecondaryTransferEquip> list;
+  const auto& character = user_.character_data();
+  const auto& equips = character.inventory(InventoryType::kEquip);
+  const int64_t now = util::NowUnixMillis();
+  for (int16_t position = 1; std::cmp_less_equal(position, equips.slot_count());
+       ++position) {
+    const game::inventory::InventoryItem* slot = equips.Find(position);
+    if (slot == nullptr || game::item::Base(slot->item).item_id !=
+                               game::constants::kStoneShieldItemId) {
+      continue;
+    }
+    const auto equip = CheckEmptyStoneShieldTarget(character, *slot, now);
+    if (!equip) {
+      continue;
+    }
+    list.push_back({.position = position,
+                    .item_id = game::constants::kStoneShieldItemId,
+                    .sn = slot->sn,
+                    .equip = *equip});
+  }
+  return list;
+}
+
+std::expected<StoneShieldTransferQuote, std::string_view>
+UserItemUpgrade::QuoteSecondaryToStoneShield(
+    const int16_t secondary_position, const int64_t secondary_sn,
+    const std::optional<TargetStoneShield> target_shield) const {
+  if (const auto refused = CheckUpgradeState()) {
+    return std::unexpected(*refused);
+  }
+  if (user_.Busy(kStoneShieldServiceBlockers)) {
+    return std::unexpected("busy");
+  }
+  const auto& character = user_.character_data();
+  const int64_t now = util::NowUnixMillis();
+  const game::inventory::InventoryItem* slot =
+      FindBagEquip(character, secondary_position);
+  if (slot == nullptr || slot->sn != secondary_sn) {
+    return std::unexpected("secondary changed");
+  }
+  const auto equip = CheckBagSecondary(character, *slot, true, now);
+  if (!equip) {
+    return std::unexpected(equip.error());
+  }
+  std::optional<SecondaryTransferEquip> existing_shield;
+  int32_t price = game::constants::kSecondaryTransferPrice;
+  if (target_shield) {
+    if (target_shield->position == secondary_position) {
+      return std::unexpected("Stone Shield changed");
+    }
+    const game::inventory::InventoryItem* shield_slot =
+        FindBagEquip(character, target_shield->position);
+    if (shield_slot == nullptr || shield_slot->sn != target_shield->sn) {
+      return std::unexpected("Stone Shield changed");
+    }
+    const auto shield_equip =
+        CheckEmptyStoneShieldTarget(character, *shield_slot, now);
+    if (!shield_equip) {
+      return std::unexpected(shield_equip.error());
+    }
+    existing_shield =
+        SecondaryTransferEquip{.position = target_shield->position,
+                               .item_id = game::constants::kStoneShieldItemId,
+                               .sn = shield_slot->sn,
+                               .equip = *shield_equip};
+    price = game::constants::kSecondaryTransferExistingShieldPrice;
+  } else {
+    if (wz::ItemInfo::Get().GetItem(game::constants::kStoneShieldItemId) ==
+        nullptr) {
+      return std::unexpected("Stone Shield missing");
+    }
+    if (game::inventory::GetEmptySlotCount(
+            character.inventory(InventoryType::kEquip)) == 0) {
+      return std::unexpected("equip inventory full");
+    }
+  }
+  if (user_.account().maple_point() < price) {
+    return std::unexpected("not enough Maple Points");
+  }
+  return StoneShieldTransferQuote{.secondary = {.position = secondary_position,
+                                                .item_id = equip->base.item_id,
+                                                .sn = slot->sn,
+                                                .equip = *equip},
+                                  .shield = std::move(existing_shield),
+                                  .price = price};
+}
+
+std::expected<int16_t, std::string_view>
+UserItemUpgrade::TransferSecondaryToStoneShield(
+    const int16_t secondary_position, const int64_t secondary_sn,
+    const std::optional<TargetStoneShield> target_shield) {
+  const auto refuse = [&](const std::string_view why) {
+    util::LogDebug("[Item] {} secondary->Stone Shield refused: {}",
+                   user_.character_id(), why);
+    return std::unexpected(why);
+  };
+  const auto quote = QuoteSecondaryToStoneShield(secondary_position,
+                                                 secondary_sn, target_shield);
+  if (!quote) {
+    return refuse(quote.error());
+  }
+  const bool existing = quote->shield.has_value();
+  const size_t needed_sns =
+      (existing ? 0U : 1U) +
+      (NeedsMaplePointChargeSerial(user_, quote->price) ? 1U : 0U);
+  if (user_.inventory().available_item_sns() < needed_sns) {
+    return refuse("no item serial free");
+  }
+  const auto clear_pending = [&](const int16_t pos) {
+    if (pams_song_target_ && pams_song_target_->position == pos) {
+      pams_song_target_.reset();
+    }
+    if (user_.character_data().ex().memorial_cube_equip_position == pos &&
+        user_.character_data().GetItem(
+            InventoryType::kHeld, game::inventory::kMemorialCubeItemPosition) !=
+            nullptr) {
+      ClearMemorialCube(true);
+    }
+  };
+  game::item::ItemSlotEquip cleared_secondary = quote->secondary.equip;
+  game::item::ClearPotential(cleared_secondary);
+  if (existing) {
+    const int16_t shield_position = quote->shield->position;
+    game::item::ItemSlotEquip updated_shield = quote->shield->equip;
+    game::item::CopyPotential(quote->secondary.equip, updated_shield);
+    game::inventory::InventoryChange change;
+    if (!change.Push({.type = game::inventory::InventoryOperationType::kAdd,
+                      .tab = InventoryType::kEquip,
+                      .position = shield_position,
+                      .value = 1,
+                      .item_id = updated_shield.base.item_id,
+                      .date_expire = updated_shield.base.date_expire,
+                      .client_only = true}) ||
+        !change.Push({.type = game::inventory::InventoryOperationType::kAdd,
+                      .tab = InventoryType::kEquip,
+                      .position = secondary_position,
+                      .value = 1,
+                      .item_id = cleared_secondary.base.item_id,
+                      .date_expire = cleared_secondary.base.date_expire,
+                      .client_only = true})) {
+      return refuse("inventory change failed");
+    }
+    if (!user_.inventory().IncMaplePoint(-quote->price, false)) {
+      return refuse("Maple Points not charged");
+    }
+    clear_pending(secondary_position);
+    clear_pending(shield_position);
+    auto& equips =
+        user_.mutable_character_data().mutable_inventory(InventoryType::kEquip);
+    if (const auto* found_shield = equips.Find(shield_position)) {
+      game::inventory::InventoryItem updated = *found_shield;
+      updated.item = std::move(updated_shield);
+      equips.Put(std::move(updated));
+    }
+    if (const auto* found_secondary = equips.Find(secondary_position)) {
+      game::inventory::InventoryItem updated = *found_secondary;
+      updated.item = std::move(cleared_secondary);
+      equips.Put(std::move(updated));
+    }
+    user_.inventory().ApplyInventoryChange(change, false);
+    util::LogInfo(
+        "[Item] {} transferred secondary {} (slot {}, sn {}) potential to "
+        "existing Stone Shield (slot {}, sn {}) for {} Cash",
+        user_.character_id(), quote->secondary.item_id, secondary_position,
+        secondary_sn, shield_position, quote->shield->sn, quote->price);
+    return shield_position;
+  }
+  const wz::ItemTemplate* shield_item =
+      wz::ItemInfo::Get().GetItem(game::constants::kStoneShieldItemId);
+  if (shield_item == nullptr) {
+    return refuse("Stone Shield missing");
+  }
+  game::item::ItemSlot new_shield_slot = game::item::MakeItem(
+      *shield_item, game::constants::kStoneShieldItemId, 1, 0, 0);
+  game::item::CopyPotential(
+      quote->secondary.equip,
+      std::get<game::item::ItemSlotEquip>(new_shield_slot));
+  auto change =
+      game::inventory::PlanPlace(user_.character_data(), new_shield_slot);
+  if (!change) {
+    return refuse("equip inventory full");
+  }
+  const int16_t shield_position = change->operations().front().position;
+  if (!change->Push({.type = game::inventory::InventoryOperationType::kAdd,
+                     .tab = InventoryType::kEquip,
+                     .position = secondary_position,
+                     .value = 1,
+                     .item_id = cleared_secondary.base.item_id,
+                     .date_expire = cleared_secondary.base.date_expire,
+                     .client_only = true})) {
+    return refuse("inventory change failed");
+  }
+  if (!user_.inventory().IncMaplePoint(-quote->price, false)) {
+    return refuse("Maple Points not charged");
+  }
+  clear_pending(secondary_position);
+  auto& equips =
+      user_.mutable_character_data().mutable_inventory(InventoryType::kEquip);
+  if (const auto* found = equips.Find(secondary_position)) {
+    game::inventory::InventoryItem updated = *found;
+    updated.item = std::move(cleared_secondary);
+    equips.Put(std::move(updated));
+  }
+  user_.inventory().ApplyInventoryChange(*change, false, &new_shield_slot);
+  const auto* created = equips.Find(shield_position);
+  util::LogInfo(
+      "[Item] {} transferred secondary {} (slot {}, sn {}) potential to new "
+      "Stone Shield in slot {} (sn {}) for {} Cash",
+      user_.character_id(), quote->secondary.item_id, secondary_position,
+      secondary_sn, shield_position, created != nullptr ? created->sn : 0,
+      quote->price);
+  return shield_position;
+}
+
+std::expected<StoneShieldTransferQuote, std::string_view>
+UserItemUpgrade::QuoteStoneShieldToSecondary(const int16_t shield_position,
+                                             const int64_t shield_sn,
+                                             const int16_t secondary_position,
+                                             const int64_t secondary_sn) const {
+  if (const auto refused = CheckUpgradeState()) {
+    return std::unexpected(*refused);
+  }
+  if (user_.Busy(kStoneShieldServiceBlockers)) {
+    return std::unexpected("busy");
+  }
+  if (shield_position == secondary_position) {
+    return std::unexpected("Stone Shield changed");
+  }
+  const auto& character = user_.character_data();
+  const int64_t now = util::NowUnixMillis();
+  const game::inventory::InventoryItem* shield_slot =
+      FindBagEquip(character, shield_position);
+  if (shield_slot == nullptr || shield_slot->sn != shield_sn) {
+    return std::unexpected("Stone Shield changed");
+  }
+  const auto shield_equip =
+      CheckStoneShieldSource(character, *shield_slot, now);
+  if (!shield_equip) {
+    return std::unexpected(shield_equip.error());
+  }
+  const game::inventory::InventoryItem* secondary_slot =
+      FindBagEquip(character, secondary_position);
+  if (secondary_slot == nullptr || secondary_slot->sn != secondary_sn) {
+    return std::unexpected("secondary changed");
+  }
+  const auto secondary_equip =
+      CheckBagSecondary(character, *secondary_slot, false, now);
+  if (!secondary_equip) {
+    return std::unexpected(secondary_equip.error());
+  }
+  if (user_.account().maple_point() <
+      game::constants::kSecondaryTransferPrice) {
+    return std::unexpected("not enough Maple Points");
+  }
+  return StoneShieldTransferQuote{
+      .secondary = {.position = secondary_position,
+                    .item_id = secondary_equip->base.item_id,
+                    .sn = secondary_slot->sn,
+                    .equip = *secondary_equip},
+      .shield =
+          SecondaryTransferEquip{.position = shield_position,
+                                 .item_id = game::constants::kStoneShieldItemId,
+                                 .sn = shield_slot->sn,
+                                 .equip = *shield_equip},
+      .price = game::constants::kSecondaryTransferPrice};
+}
+
+std::expected<void, std::string_view>
+UserItemUpgrade::TransferStoneShieldToSecondary(
+    const int16_t shield_position, const int64_t shield_sn,
+    const int16_t secondary_position, const int64_t secondary_sn) {
+  const auto refuse = [&](const std::string_view why) {
+    util::LogDebug("[Item] {} Stone Shield->secondary refused: {}",
+                   user_.character_id(), why);
+    return std::unexpected(why);
+  };
+  const auto quote = QuoteStoneShieldToSecondary(
+      shield_position, shield_sn, secondary_position, secondary_sn);
+  if (!quote || !quote->shield) {
+    return refuse(quote ? std::string_view("Stone Shield changed")
+                        : quote.error());
+  }
+  const size_t needed_sns =
+      NeedsMaplePointChargeSerial(user_, quote->price) ? 1U : 0U;
+  if (user_.inventory().available_item_sns() < needed_sns) {
+    return refuse("no item serial free");
+  }
+  const auto remove_shield = game::inventory::PlanRemoveAt(
+      user_.character_data(), InventoryType::kEquip, shield_position,
+      game::constants::kStoneShieldItemId, 1, util::NowUnixMillis());
+  if (!remove_shield) {
+    return refuse("Stone Shield changed");
+  }
+  if (!user_.inventory().IncMaplePoint(-quote->price, false)) {
+    return refuse("Maple Points not charged");
+  }
+  if (pams_song_target_ && pams_song_target_->position == shield_position) {
+    pams_song_target_.reset();
+  }
+  if (user_.character_data().ex().memorial_cube_equip_position ==
+          shield_position &&
+      user_.character_data().GetItem(
+          InventoryType::kHeld, game::inventory::kMemorialCubeItemPosition) !=
+          nullptr) {
+    ClearMemorialCube(true);
+  }
+  game::item::ItemSlotEquip updated_secondary = quote->secondary.equip;
+  game::item::CopyPotential(quote->shield->equip, updated_secondary);
+  ApplyEquipUpgrade(*remove_shield, secondary_position, &updated_secondary,
+                    false);
+  util::LogInfo(
+      "[Item] {} transferred Stone Shield (slot {}, sn {}) potential to "
+      "secondary {} (slot {}, sn {}) for {} Cash",
+      user_.character_id(), shield_position, shield_sn,
+      quote->secondary.item_id, secondary_position, secondary_sn, quote->price);
+  return {};
 }
 
 }  // namespace lonems::user

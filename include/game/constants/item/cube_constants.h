@@ -38,6 +38,13 @@ inline constexpr std::array<int32_t, 4> kDropPotentialGradeWeights = {900, 90,
 // The roll weight of an ItemOption.img option with no info/weight
 inline constexpr int32_t kDefaultOptionWeight = 1;
 
+// Stone Shield carrier for secondary potential transfer (Character.wz/Shield)
+inline constexpr int32_t kStoneShieldItemId = 1'092'068;
+inline constexpr int32_t kStoneShieldPrice = 25'000;
+inline constexpr int32_t kSecondaryTransferPrice = 100'000;
+inline constexpr int32_t kSecondaryTransferExistingShieldPrice =
+    kSecondaryTransferPrice - kStoneShieldPrice;
+
 }  // namespace lonems::game::constants
 
 #endif  // LONEMS_GAME_CONSTANTS_ITEM_CUBE_CONSTANTS_H_

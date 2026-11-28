@@ -47,6 +47,7 @@
 #include "server/channel/channel_server.h"
 #include "server/channel/mini_room/shop/entrusted_shop.h"
 #include "server/channel/npc_shop.h"
+#include "server/channel/squad.h"
 #include "server/channel/trunk.h"
 #include "server/channel/user_drop.h"
 #include "server/channel/user_rename.h"
@@ -56,6 +57,7 @@
 #include "user/script/user_conversation.h"
 #include "user/social/user_party.h"
 #include "user/user.h"
+#include "util/fixed_vector.h"
 #include "util/log.h"
 #include "wz/field_info.h"
 #include "wz/item_info.h"
@@ -221,6 +223,9 @@ std::string DescribeEndAction(const script::EndAction& action) {
     return std::format("openNpc({})", talk->npc_template_id);
   }
   if (const auto* event = std::get_if<script::EventStartAction>(&action)) {
+    if (event->squad) {
+      return std::format("squadStart({})", event->name);
+    }
     return std::format("{}({})",
                        event->shared_room ? "enterSharedRoom" : "startEvent",
                        event->name);
@@ -323,6 +328,8 @@ game::field::FieldInstance* MemberInstance(const user::User& user,
 
 void EnterSharedRoom(ChannelServer& server, user::User& user,
                      std::string_view name);
+void StartSquadEvent(ChannelServer& server, user::User& leader,
+                     std::string_view name);
 
 void RunEndAction(ChannelServer& server, user::User& user,
                   const script::EndAction& action) {
@@ -370,6 +377,10 @@ void RunEndAction(ChannelServer& server, user::User& user,
     }
   } else if (const auto* talk = std::get_if<script::NpcTalkAction>(&action)) {
     StartNpcConversation(server, user, talk->npc_template_id);
+  } else if (const auto* squad_start =
+                 std::get_if<script::EventStartAction>(&action);
+             squad_start != nullptr && squad_start->squad) {
+    StartSquadEvent(server, user, squad_start->name);
   } else if (const auto* shared =
                  std::get_if<script::EventStartAction>(&action);
              shared != nullptr && shared->shared_room) {
@@ -583,6 +594,10 @@ std::string_view BossEntryRefusalName(
       return "has too few clears";
     case game::boss::BossEntryRefusal::kQuestNotAccepted:
       return "has not accepted the quest";
+    case game::boss::BossEntryRefusal::kQuestNotComplete:
+      return "has not completed the quest";
+    case game::boss::BossEntryRefusal::kItemLevel:
+      return "lacks the item level";
     case game::boss::BossEntryRefusal::kNoEntriesLeft:
       break;
   }
@@ -654,6 +669,179 @@ void EnterSharedRoom(ChannelServer& server, user::User& user,
                              game::field::FieldClock::now())) {
     util::LogWarn("[Instance {}] {}: {} could not join the shared room",
                   room->id(), name, ConversationOwner(user));
+  }
+}
+
+std::vector<uint8_t> SquadStartPoints(
+    const game::field::FieldInstance& instance) {
+  std::vector<uint8_t> start_points;
+  const wz::FieldTemplate* entry =
+      wz::FieldInfo::Get().GetField(instance.entry_field_id());
+  if (entry == nullptr) {
+    return start_points;
+  }
+  for (const wz::Portal& portal : entry->portals()) {
+    if (portal.type == wz::kStartPointPortalType &&
+        std::in_range<uint8_t>(portal.sn)) {
+      start_points.push_back(static_cast<uint8_t>(portal.sn));
+    }
+  }
+  return start_points;
+}
+
+void TellSquadStartFailed(user::User& leader, const std::string_view title,
+                          const std::string_view reason) {
+  leader.socket().SendPacket(net::packets::user::UserChatMsg(
+      net::packets::user::ChatLogType::kSystem,
+      std::format("The {} squad cannot start: {}.", title, reason)));
+}
+
+// Drops every member but the leader who may not enter now, false to abort
+bool DropUnfitSquadMembers(ChannelServer& server, user::User& leader,
+                           const script::SquadEvent& event,
+                           std::vector<user::User*>& entering) {
+  SquadRegistry& squads = server.squad_registry();
+  const Squad* squad = squads.Find(event.name);
+  if (squad == nullptr) {
+    return false;
+  }
+  util::FixedVector<uint32_t, game::constants::kMaxSquadMembers> ids;
+  for (const SquadMember& member : squad->members) {
+    std::ignore = ids.TryPush(member.character_id);
+  }
+  entering.push_back(&leader);
+  const auto wall_now = std::chrono::system_clock::now();
+  for (const uint32_t id : ids) {
+    if (id == leader.character_id()) {
+      continue;
+    }
+    user::User* member = server.FindUser(id);
+    if (member == nullptr || !InSquadLobby(*member, event.squad)) {
+      squads.Drop(event.name, id,
+                  "You were not in the lobby when your squad started.");
+      continue;
+    }
+    if (event.boss_entry != nullptr) {
+      if (const std::optional<game::boss::BossEntryBlock> blocked =
+              game::boss::FirstBossEntryBlocked(*member, *event.boss_entry,
+                                                false, wall_now)) {
+        util::LogInfo("[Squad] {} stays out of {}: {}",
+                      ConversationOwner(*member), event.name,
+                      BossEntryRefusalName(blocked->refusal));
+        TellBossEntryBlocked(leader, *event.boss_entry, *blocked, wall_now);
+        squads.Drop(event.name, id,
+                    game::boss::BossEntryRefusalText(
+                        *event.boss_entry, *blocked,
+                        game::boss::BossEntryTextMarkup::kPlain, wall_now));
+        continue;
+      }
+    }
+    if (member->Busy(kPartyEntryInFlightBlockers)) {
+      util::LogInfo("[Squad] {} stays out of {}: a request is in flight",
+                    ConversationOwner(*member), event.name);
+      squads.Drop(event.name, id,
+                  "You were busy with another request when your squad "
+                  "started.");
+      continue;
+    }
+    entering.push_back(member);
+  }
+  return true;
+}
+
+void StartSquadEvent(ChannelServer& server, user::User& leader,
+                     const std::string_view name) {
+  game::field::FieldManager& manager = server.field_manager();
+  script::ScriptEngine& engine = manager.script_engine();
+  SquadRegistry& squads = server.squad_registry();
+  const script::SquadEvent* event = engine.FindSquadEvent(name);
+  if (event == nullptr) {
+    util::LogWarn("[Squad] squadStart({}) by {}: the event has no squad", name,
+                  ConversationOwner(leader));
+    return;
+  }
+  const std::string title =
+      event->boss_entry != nullptr ? event->boss_entry->name : event->name;
+  if (const std::optional<SquadRefusal> refused =
+          squads.CheckStart(leader, *event)) {
+    util::LogInfo("[Squad] {} could not start {}: {}",
+                  ConversationOwner(leader), name, SquadRefusalName(*refused));
+    TellSquadStartFailed(leader, title, SquadRefusalName(*refused));
+    return;
+  }
+  if (leader.Busy(kPartyEntryInFlightBlockers)) {
+    leader.socket().SendPacket(net::packets::message::EvolvingSystemWithName(
+        net::packets::message::EvolvingSystemWithNameCode::
+            kWorkingOnSomethingElse,
+        leader.character_data().character_stat().character_name));
+    return;
+  }
+  std::vector<user::User*> entering;
+  if (!DropUnfitSquadMembers(server, leader, *event, entering)) {
+    return;
+  }
+  if (entering.size() < event->squad.min_members) {
+    util::LogInfo("[Squad] {} could not start {}: {} of {} members fit",
+                  ConversationOwner(leader), name, entering.size(),
+                  event->squad.min_members);
+    TellSquadStartFailed(leader, title,
+                         std::format("it needs {} members who can enter",
+                                     event->squad.min_members));
+    return;
+  }
+  std::expected<script::EventScript, script::StartError> loaded =
+      engine.LoadEvent(name, ConversationOwner(leader));
+  if (!loaded) {
+    util::LogWarn("[Squad] the {} event did not load for {}", name,
+                  ConversationOwner(leader));
+    TellSquadStartFailed(leader, title, "the event is unavailable");
+    return;
+  }
+  const game::field::FieldClock::time_point now =
+      game::field::FieldClock::now();
+  game::field::FieldInstanceConfig config = loaded->config;
+  auto created = manager.CreateInstance(
+      std::move(config),
+      std::make_unique<script::EventScriptOwner>(engine, std::move(*loaded)),
+      leader.character_id(), now);
+  if (!created) {
+    util::LogWarn("[Squad] {} not started for {}: {}", name,
+                  ConversationOwner(leader),
+                  game::field::InstanceCreateErrorName(created.error()));
+    TellSquadStartFailed(leader, title, "try again in a moment");
+    return;
+  }
+  game::field::FieldInstance& instance = **created;
+  squads.MarkFighting(name, instance.id());
+  ScriptTrampoline& trampoline = GetTrampoline(server);
+  std::optional<TrampolineScope> scope;
+  if (!trampoline.active) {
+    scope.emplace(trampoline);
+  }
+  const std::vector<uint8_t> start_points = SquadStartPoints(instance);
+  size_t entered = 0;
+  for (size_t index = 0; index < entering.size(); ++index) {
+    user::User& member = *entering[index];
+    const std::optional<uint8_t> portal =
+        start_points.empty()
+            ? std::nullopt
+            : std::optional(start_points[index % start_points.size()]);
+    if (instance.open() && manager.EnterInstance(member, instance, std::nullopt,
+                                                 now, false, portal)) {
+      ++entered;
+      continue;
+    }
+    util::LogInfo("[Squad] {} (instance {}): {} could not enter", name,
+                  instance.id(), ConversationOwner(member));
+    squads.Drop(name, member.character_id(),
+                "You could not enter with your squad.");
+  }
+  if (entered == 0) {
+    instance.Finish(game::field::FieldInstanceEndReason::kFinished);
+    squads.Disband(name, std::format("The {} squad could not enter.", title));
+  }
+  if (scope) {
+    DrainQueue(server, trampoline);
   }
 }
 

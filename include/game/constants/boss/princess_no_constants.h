@@ -93,6 +93,6 @@ inline constexpr int32_t kPrincessNoDazzleWalkRight = 2;
 inline constexpr std::string_view kPrincessNoAppearedText =
     "Princess No has appeared!";
 
-}
+}  // namespace lonems::game::constants
 
 #endif

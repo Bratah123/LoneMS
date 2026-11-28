@@ -1,5 +1,6 @@
 --!strict
--- Blundell (2230002, Npc.wz script invadeReward), public Northern Barracks: Kritias Invasion entry and the stones a run settled
+-- Blundell (2230002, Npc.wz script invadeReward), public Northern Barracks: Kritias Invasion entry, the stones a run settled and the Hekaton squads
+local hekaton = require("lib/hekaton")
 local kritiasInvasion = require("lib/kritias_invasion")
 local partyQuest = require("lib/party_quest")
 
@@ -55,9 +56,12 @@ end
 local choice = npc:askMenu("The kingdom thanks you for standing with us. What do you need?", {
 	"Enter Kritias Invasion",
 	"Redeem Kritias kills for Anti-magic Stones",
+	"Challenge Hekaton",
 })
 if choice == 0 then
 	enter()
 elseif choice == 1 then
 	redeem()
+elseif choice == 2 then
+	hekaton.talkJoin(npc, user)
 end

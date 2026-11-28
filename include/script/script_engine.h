@@ -44,6 +44,13 @@ enum class StartError : uint8_t {
   kLoadFailed,
 };
 
+// An event with a squad table, read when the scripts load
+struct SquadEvent {
+  std::string name;
+  game::field::InstanceSquadConfig squad;
+  const game::boss::BossEntryGroup* boss_entry = nullptr;
+};
+
 // A loaded scripts/event module: its table of hooks and one state table
 inline constexpr std::string_view kEventLivesGoneHook = "onLivesGone";
 inline constexpr std::string_view kEventItemDropHook = "onItemDrop";
@@ -172,6 +179,7 @@ class ScriptEngine {
   instance_granted_skills() const {
     return instance_granted_skills_;
   }
+  [[nodiscard]] const SquadEvent* FindSquadEvent(std::string_view name) const;
 
   [[nodiscard]] static ScriptEngine& From(lua_State* state);
 
@@ -241,6 +249,7 @@ class ScriptEngine {
       party_quests_;
   std::vector<std::string> broken_party_quests_;
   std::vector<game::field::InstanceGrantSkillSet> instance_granted_skills_;
+  std::vector<SquadEvent> squad_events_;
   std::vector<PooledThread> event_thread_pool_;
   bool loading_party_quests_ = false;
 };

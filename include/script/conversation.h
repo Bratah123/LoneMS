@@ -89,6 +89,8 @@ struct EventStartAction {
   // One of it is taken from the user once inside, 0 for the event's own
   int32_t entry_item_id = 0;
   bool shared_room = false;
+  // user:squadStart: the user's squad enters, spread over the start points
+  bool squad = false;
 };
 
 struct EnterDojangAction {

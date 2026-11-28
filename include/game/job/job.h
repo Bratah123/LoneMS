@@ -5,6 +5,7 @@
 #include <array>
 #include <cstdint>
 #include <span>
+#include <utility>
 
 namespace lonems::game::job {
 
@@ -236,7 +237,7 @@ enum class Race : int32_t {
 };
 
 [[nodiscard]] constexpr int32_t JobId(const Job job) {
-  return static_cast<int32_t>(job);
+  return std::to_underlying(job);
 }
 
 // job / 100: every advancement of one branch (Evan 22, Mercedes 23, ...)
@@ -256,7 +257,7 @@ enum class Race : int32_t {
 }
 
 [[nodiscard]] constexpr bool IsJobRace(const int32_t job, const JobRace race) {
-  return job / 1000 == static_cast<int32_t>(race);
+  return job / 1000 == std::to_underlying(race);
 }
 
 namespace detail {

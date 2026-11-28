@@ -14,6 +14,23 @@ inline constexpr size_t kMaxFieldAttackObjs = 32;
 inline constexpr std::chrono::milliseconds kMinArrowPlaterObjRequestInterval{
     2500};
 
+// The Map.wz fieldAttackObj rows one field drives at once
+inline constexpr size_t kMaxPlacedFieldAttackObjs = 16;
+// UI.wz UIWindow4.img/aimBox2DUI/95001002/timer/info/totalTime, in seconds
+inline constexpr std::chrono::seconds kAimBox2DTimerTotalTime{30};
+// The aim buff outlasts the client's own timer, whose expiry fires a shot
+inline constexpr std::chrono::seconds kAimBox2DBuffSlack{5};
+// Etc.wz FieldAttackObjInfo.img/2/afterDesc frames: 500 + 2000 + 500 ms
+inline constexpr std::chrono::milliseconds kAirplaneAfterDescTime{3000};
+// A cannon shot may come this much sooner than subTime, for arrival jitter
+inline constexpr std::chrono::milliseconds kAimBox2DShotIntervalSlack{300};
+// How far past its Skill.wz reach a cannon ball may start
+inline constexpr int32_t kAimBox2DBodyStartSlack = 30;
+// How long a cannon ball may still hit, though Skill.wz time is 9000000
+inline constexpr std::chrono::seconds kAimBox2DBodyLife{10};
+// The harpoon's sealed mobs one field remembers at once
+inline constexpr size_t kMaxSealedMobs = 32;
+
 // How far from its owner's server position a CP 549 may place an object
 inline constexpr int32_t kArrowPlaterObjPlaceSlackX = 200;
 inline constexpr int32_t kArrowPlaterObjPlaceSlackY = 150;

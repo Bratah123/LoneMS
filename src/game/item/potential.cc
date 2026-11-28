@@ -883,4 +883,55 @@ UpgradeOutcome UseAdditionalOptUpgradeItem(const wz::ItemTemplate& scroll,
                             rng);
 }
 
+UpgradeRefusal CheckSecondaryPotentialTransferEquip(
+    const UpgradeTarget& target) {
+  if (const UpgradeRefusal refused = CheckPotentialEquip(target)) {
+    return refused;
+  }
+  const int32_t equip_id = target.equip.base.item_id;
+  if (equip_id == constants::kStoneShieldItemId) {
+    return "cannot use a Stone Shield as the secondary";
+  }
+  if (IsZeroWeaponItem(equip_id) || !IsSubWeapon(equip_id) ||
+      GetOptionPart(equip_id) != wz::OptionPart::kSecondary) {
+    return "not an eligible secondary weapon";
+  }
+  if (target.equip.IsProtectedItem()) {
+    return "equip sealed";
+  }
+  return std::nullopt;
+}
+
+UpgradeRefusal CheckTransferablePotential(const ItemSlotEquip& equip) {
+  const bool has_main = equip.GetGrade() != 0;
+  if (has_main && !equip.IsReleased()) {
+    return "potential not revealed";
+  }
+  if (!equip.IsAdditionalReleased()) {
+    return "bonus potential not revealed";
+  }
+  if (!has_main && GetAdditionalOptionCount(equip) == 0) {
+    return "no potential";
+  }
+  return std::nullopt;
+}
+
+void CopyPotential(const ItemSlotEquip& source, ItemSlotEquip& destination) {
+  constexpr uint8_t kPotentialGradeMask =
+      kRankMask | kReleasedGrade | kAdditionalHiddenGrade;
+  destination.option.grade =
+      static_cast<uint8_t>((destination.option.grade & ~kPotentialGradeMask) |
+                           (source.option.grade & kPotentialGradeMask));
+  std::copy_n(source.option.options.begin(), kPotentialOptionCount,
+              destination.option.options.begin());
+}
+
+void ClearPotential(ItemSlotEquip& equip) {
+  constexpr uint8_t kPotentialGradeMask =
+      kRankMask | kReleasedGrade | kAdditionalHiddenGrade;
+  equip.option.grade =
+      static_cast<uint8_t>(equip.option.grade & ~kPotentialGradeMask);
+  std::fill_n(equip.option.options.begin(), kPotentialOptionCount, uint16_t{0});
+}
+
 }  // namespace lonems::game::item

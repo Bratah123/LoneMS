@@ -76,6 +76,7 @@
 #include "server/channel/mini_room/shop/shop_scanner.h"
 #include "server/channel/reward_box.h"
 #include "server/channel/script_conversation.h"
+#include "server/channel/squad.h"
 #include "server/channel/star_planet_hub.h"
 #include "server/channel/star_planet_matching.h"
 #include "server/channel/star_planet_world_events.h"
@@ -327,6 +328,7 @@ struct ChannelServer::Impl final : public net::PacketHandler,
         reward_box_giver(owner),
         auto_save_timer(owner.game_context_),
         wait_queue(owner),
+        squads(owner),
         star_planet_matching(owner),
         star_planet_world_events(owner),
         evolving_entry(owner),
@@ -363,6 +365,7 @@ struct ChannelServer::Impl final : public net::PacketHandler,
   StarPlanetWorldEvents* FindStarPlanetWorldEvents() override {
     return &star_planet_world_events;
   }
+  SquadRegistry* FindSquadRegistry() override { return &squads; }
   const game::alba::AlbaRewardTable* FindAlbaRewardTable() const override {
     return owner.alba_rewards_.get();
   }
@@ -439,6 +442,7 @@ struct ChannelServer::Impl final : public net::PacketHandler,
   ChannelRewardBoxGiver reward_box_giver;
   asio::steady_timer auto_save_timer;
   WaitQueue wait_queue;
+  SquadRegistry squads;
   StarPlanetMatching star_planet_matching;
   StarPlanetWorldEvents star_planet_world_events;
   game::evolving::EvolvingEntry evolving_entry;
@@ -478,6 +482,7 @@ ChannelServer::ChannelServer(
   impl_->field_manager.set_world_channel(channel_);
   impl_->field_manager.set_on_user_transferred([this](user::User& user) {
     impl_->evolving_entry.OnFieldChanged(user);
+    impl_->squads.OnFieldChanged(user);
     impl_->star_planet_matching.OnFieldChanged(user);
     impl_->star_planet_world_events.OnFieldChanged(user);
     party_service_.OnUserMove(user.character_id(), channel_.channel_id(),
@@ -494,6 +499,8 @@ ChannelServer::ChannelServer(
       [this](user::User& user, const int32_t template_id) {
         RunMobScript(*this, user, template_id);
       });
+  impl_->field_manager.set_user_lookup(
+      [this](const uint32_t character_id) { return FindUser(character_id); });
   impl_->field_manager.set_on_pet_pickup(
       [this](user::User& user, const int32_t item_id) {
         if (!RunItemScript(*this, user, kNoItemPosition, item_id)) {
@@ -514,6 +521,8 @@ const std::string& ChannelServer::name() const {
 }
 
 WaitQueue& ChannelServer::wait_queue() { return impl_->wait_queue; }
+
+SquadRegistry& ChannelServer::squad_registry() { return impl_->squads; }
 
 StarPlanetMatching& ChannelServer::star_planet_matching() {
   return impl_->star_planet_matching;
@@ -569,6 +578,7 @@ size_t ChannelServer::Shutdown() {
     stopped_ = true;
     impl_->auto_save_timer.cancel();
     impl_->wait_queue.Stop();
+    impl_->squads.Stop();
     impl_->star_planet_matching.Stop();
     impl_->star_planet_world_events.Stop();
     impl_->evolving_entry.Stop();
@@ -942,6 +952,7 @@ bool ChannelServer::MigrateUser(user::User& user, MigrationTicket ticket) {
     return false;
   }
   impl_->wait_queue.OnUserLeave(user.character_id());
+  impl_->squads.OnUserLeave(user.character_id());
   impl_->star_planet_matching.OnUserLeave(user.character_id());
   impl_->star_planet_world_events.OnUserLeave(user.character_id());
   impl_->evolving_entry.OnLeave(user.character_id());
@@ -1164,6 +1175,7 @@ void ChannelServer::Impl::LeaveGame(user::User& user) {
     return;
   }
   wait_queue.OnUserLeave(user.character_id());
+  squads.OnUserLeave(user.character_id());
   star_planet_matching.OnUserLeave(user.character_id());
   star_planet_world_events.OnUserLeave(user.character_id());
   evolving_entry.OnLeave(user.character_id());

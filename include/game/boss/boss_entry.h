@@ -38,6 +38,11 @@ struct BossClearRequirement {
   int32_t count = 0;
 };
 
+struct BossItemLevelRequirement {
+  int32_t item_id = 0;
+  uint8_t level = 0;
+};
+
 struct BossEntryGroup {
   std::string key;
   std::string record_key;
@@ -51,6 +56,12 @@ struct BossEntryGroup {
   bool count_clears = false;
   std::optional<BossClearRequirement> requires_clears;
   std::vector<uint16_t> requires_any_quest;
+  std::vector<uint16_t> requires_quests_complete;
+  std::optional<BossItemLevelRequirement> requires_item_level;
+  // Replaces limit and period: one entry, then record_key holds the reopening
+  std::optional<std::chrono::hours> cooldown;
+  // 1-based like the channel list, already clamped to the world's last one
+  std::optional<uint8_t> channel;
   // The level_min / level_max grade of a group with no boss_party
   std::optional<wz::WaitingLinesBossGradeInfo> own_grade;
 
@@ -66,12 +77,15 @@ enum class BossEntryRefusal : uint8_t {
   kNoEntriesLeft,
   kNotEnoughClears,
   kQuestNotAccepted,
+  kQuestNotComplete,
+  kItemLevel,
 };
 
 struct BossEntryBlock {
   const user::User* user = nullptr;
   BossEntryRefusal refusal = BossEntryRefusal::kNoEntriesLeft;
   int32_t clears_missing = 0;
+  uint16_t quest_missing = 0;
 };
 
 enum class BossEntryTextMarkup : uint8_t {
@@ -118,6 +132,15 @@ class BossEntryInfo {
 // True when the group lists no quest, or one of them is started or complete
 [[nodiscard]] bool MeetsBossEntryQuest(
     const character::CharacterData& character, const BossEntryGroup& group);
+// The first requires_quests_complete quest not complete, 0 when none
+[[nodiscard]] uint16_t FirstIncompleteBossEntryQuest(
+    const character::CharacterData& character, const BossEntryGroup& group);
+// An unexpired item of the id at the level or higher, worn or in Equip
+[[nodiscard]] bool MeetsBossEntryItemLevel(
+    const character::CharacterData& character, const BossEntryGroup& group);
+// When a cooldown group's next entry opens, the epoch when it is open
+[[nodiscard]] std::chrono::system_clock::time_point BossCooldownEnd(
+    const character::CharacterRecords& records, const BossEntryGroup& group);
 void CountBossEntry(user::User& user, const BossEntryGroup& group,
                     std::chrono::system_clock::time_point now);
 bool ResetBossEntry(user::User& user, const BossEntryGroup& group);

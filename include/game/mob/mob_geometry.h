@@ -41,6 +41,8 @@ struct MobGeometry {
 // Startup only, before any mob spawns. False when a rect is missing or invalid
 [[nodiscard]] bool LoadMobGeometry(int32_t template_id);
 [[nodiscard]] const MobGeometry* FindMobGeometry(int32_t template_id);
+// Startup only. A reach body without the attack guard a geometry brings
+[[nodiscard]] bool LoadMobBody(int32_t template_id);
 [[nodiscard]] std::optional<MobRect> GetMobBody(const Mob& mob);
 [[nodiscard]] std::optional<MobRect> ReadMobTemplateBody(
     const wz::MobTemplate& mob);

@@ -363,6 +363,7 @@ declare class User
     function buyDonorEquip(self, itemId: number, price: number, stats: number, attack: number, slots: number?, predecessor: number?, position: number?, sn: string?): boolean
     function buyDonorService(self, key: string, scope: string, cost: number, minutes: number?, currency: string?): boolean
     function buyStarPlanetCafeDrink(self, itemId: number): number
+    function buyStoneShield(self): (number?, string)
     function cameraBack(self, speed: number): number
     function cameraMove(self, x: number, y: number, speed: number): number
     function cameraOnNpc(self, templateId: number): boolean
@@ -460,6 +461,9 @@ declare class User
     function leaveInstance(self): never
     function leaveStarPlanet(self): never
     function levelUpProfession(self, skill: number): string?
+    function listEmptyStoneShields(self): {{position: number, itemId: number, sn: string, mainGrade: number, bonusGrade: number, summary: string}}
+    function listTransferableSecondaries(self, requirePotential: boolean): {{position: number, itemId: number, sn: string, mainGrade: number, bonusGrade: number, summary: string}}
+    function listTransferableStoneShields(self): {{position: number, itemId: number, sn: string, mainGrade: number, bonusGrade: number, summary: string}}
     function merchantUnionStartsLeft(self): number
     function message(self, text: string, kind: ("system" | "notice" | "gameDesc")?): ()
     function mirrorDungeonStage(self, offset: number): number
@@ -508,6 +512,8 @@ declare class User
     function questEx(self, questId: number, key: string): string
     function questState(self, questId: number): number
     function quoteInverseCodex(self): {level: number, maxLevel: number, cost: number}?
+    function quoteSecondaryToStoneShield(self, position: number, sn: string, shieldPosition: number?, shieldSn: string?): ({secondaryId: number, secondarySn: string, mainGrade: number, mainLines: {{text: string, grade: number}}, bonusGrade: number, bonusLines: {{text: string, grade: number}}, price: number, usingExistingShield: boolean}?, string)
+    function quoteStoneShieldToSecondary(self, shieldPosition: number, shieldSn: string, secondaryPosition: number, secondarySn: string): ({shieldPosition: number, shieldSn: string, shieldMainGrade: number, shieldMainLines: {{text: string, grade: number}}, shieldBonusGrade: number, shieldBonusLines: {{text: string, grade: number}}, secondaryId: number, secondarySn: string, secondaryHasPotential: boolean, price: number}?, string)
     function redeemStarPlanetExpGauge(self): (number, number)
     function redrawStarPlanetLuckyTicket(self): (number, number)
     function refreshDonorBenefits(self): ()
@@ -563,6 +569,12 @@ declare class User
     function skillLevel(self, skillId: number): number
     function spawnMirrorDungeonBoss(self): boolean
     function speaker(self, templateId: number): Npc
+    function squadCreate(self, event: string): string?
+    function squadInfo(self, event: string): {state: string, leader: string?, members: {string}, capacity: number, secondsLeft: number, isLeader: boolean, isMember: boolean, channel: number, onChannel: boolean}
+    function squadJoin(self, event: string): string?
+    function squadLeave(self, event: string): boolean
+    function squadRemove(self, event: string, name: string): boolean
+    function squadStart(self, event: string): string
     function starPlanet(self): {starPoint: number, grade: number, isShiningStar: boolean, roundStarPoint: number, retentionRemaining: number, dailyStarPoint: number, expGauge: number, games: {{gameId: number, point: number, playCount: number, winCount: number}}}
     function starPlanetCafeMenu(self): { { itemId: number, price: number } }
     function starPlanetExpGauge(self): number
@@ -580,6 +592,8 @@ declare class User
     function themeParkStats(self, position: number, sn: string, cubeId: number): {string}
     function timedRecord(self, key: string, period: "day" | "week" | "lifetime"): number
     function transferDonationPoints(self, worldId: number, amount: number): boolean
+    function transferSecondaryToStoneShield(self, position: number, sn: string, shieldPosition: number?, shieldSn: string?): (number?, string)
+    function transferStoneShieldToSecondary(self, shieldPosition: number, shieldSn: string, secondaryPosition: number, secondarySn: string): (boolean, string)
     function tremble(self, heavy: boolean, delayMs: number, force: number): ()
     function tutorHint(self, index: number, durationMs: number): ()
     function tutorSay(self, text: string, width: number, durationMs: number): ()

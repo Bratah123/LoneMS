@@ -4,6 +4,14 @@ npc = [9072100]
 [[tab]]
 name = "equip"
 items = [
+  # Soul Shield of Justice (Mihile)
+  { item = 1098003, price = 5000000 },
+  # Force Shield of Extremes (Demon Slayer)
+  { item = 1099004, price = 5000000 },
+  # Force Shield of Extremes (Demon Avenger)
+  { item = 1099009, price = 5000000 },
+  # Meteor Katara (Dual Blade)
+  { item = 1342008, price = 5000000 },
   # Sharp Magic Arrows
   { item = 1352001, price = 100000 },
   # Eternal Magic Arrows

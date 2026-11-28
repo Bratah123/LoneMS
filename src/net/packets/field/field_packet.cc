@@ -164,19 +164,19 @@ OutPacket SetQuickMoveInfo(const game::field::QuickMoveList& list) {
 
 OutPacket TransferFieldReqIgnored(const TransferFieldReqIgnoredCode code) {
   OutPacket packet(opcode::Server::kTransferFieldReqIgnored);
-  packet.Encode1(static_cast<uint8_t>(code));
+  packet.Encode1(std::to_underlying(code));
   return packet;
 }
 
 OutPacket TransferChannelReqIgnored(const TransferChannelReqIgnoredCode code) {
   OutPacket packet(opcode::Server::kTransferChannelReqIgnored);
-  packet.Encode1(static_cast<uint8_t>(code));
+  packet.Encode1(std::to_underlying(code));
   return packet;
 }
 
 OutPacket Clock(const int32_t seconds) {
   OutPacket packet(opcode::Server::kClock);
-  packet.Encode1(static_cast<uint8_t>(ClockType::kCountdown));
+  packet.Encode1(std::to_underlying(ClockType::kCountdown));
   packet.Encode4(static_cast<uint32_t>(seconds));
   return packet;
 }
@@ -240,6 +240,27 @@ OutPacket GiantBossPortalOpen(const std::string_view name,
   return packet;
 }
 
+OutPacket B2FootHoldCreate(const int32_t field_id,
+                           const std::span<const B2FootHoldBody> bodies) {
+  // CField::OnB2FootHoldCreate 0x7B3F70 returns on any other mode
+  constexpr uint16_t kB2FootHoldCreateMode = 0;
+  OutPacket packet(opcode::Server::kB2FootHoldCreate);
+  packet.Encode2(kB2FootHoldCreateMode);
+  packet.Encode4(static_cast<uint32_t>(field_id));
+  packet.Encode2(static_cast<uint16_t>(bodies.size()));
+  for (const B2FootHoldBody& body : bodies) {
+    packet.Encode1(std::to_underlying(body.body_type));
+    packet.Encode2(static_cast<uint16_t>(body.x));
+    packet.Encode2(static_cast<uint16_t>(body.y));
+    packet.Encode2(static_cast<uint16_t>(body.life_seconds));
+    packet.Encode2(body.density);
+    packet.Encode2(body.friction);
+    packet.Encode2(body.restitution);
+    packet.Encode2(body.velocity_y);
+  }
+  return packet;
+}
+
 OutPacket FootHoldInfo(const std::span<const FootHoldGroup> groups) {
   OutPacket packet(opcode::Server::kFootHoldInfo);
   packet.Encode4(static_cast<uint32_t>(groups.size()));
@@ -256,7 +277,7 @@ OutPacket FootHoldInfo(const std::span<const FootHoldGroup> groups) {
 
 OutPacket ZakumTimer(const ClosingNoticeKind kind, const int32_t minutes) {
   OutPacket packet(opcode::Server::kZakumTimer);
-  packet.Encode1(static_cast<uint8_t>(kind));
+  packet.Encode1(std::to_underlying(kind));
   packet.Encode4(static_cast<uint32_t>(minutes));
   return packet;
 }
@@ -264,7 +285,7 @@ OutPacket ZakumTimer(const ClosingNoticeKind kind, const int32_t minutes) {
 OutPacket HorntailCaveClosureNotice(const ClosingNoticeKind kind,
                                     const int32_t minutes) {
   OutPacket packet(opcode::Server::kHorntailCaveClosureNotice);
-  packet.Encode1(static_cast<uint8_t>(kind));
+  packet.Encode1(std::to_underlying(kind));
   packet.Encode4(static_cast<uint32_t>(minutes));
   return packet;
 }
@@ -273,7 +294,7 @@ namespace {
 
 OutPacket FieldEffect(const FieldEffectType type) {
   OutPacket packet(opcode::Server::kFieldEffect);
-  packet.Encode1(static_cast<uint8_t>(type));
+  packet.Encode1(std::to_underlying(type));
   return packet;
 }
 
@@ -392,7 +413,7 @@ OutPacket ChatLetClientConnect(const uint32_t character_id) {
 OutPacket GroupMessage(const GroupMessageType type, const std::string_view name,
                        const std::string_view text) {
   OutPacket packet(opcode::Server::kGroupMessage);
-  packet.Encode1(static_cast<uint8_t>(type));
+  packet.Encode1(std::to_underlying(type));
   packet.EncodeStr(name);
   packet.EncodeStr(text);
   return packet;
@@ -403,9 +424,9 @@ OutPacket WhisperFindInField(const WhisperType type,
                              const uint32_t field_id, const int32_t x,
                              const int32_t y) {
   OutPacket packet(opcode::Server::kWhisper);
-  packet.Encode1(static_cast<uint8_t>(type));
+  packet.Encode1(std::to_underlying(type));
   packet.EncodeStr(name);
-  packet.Encode1(static_cast<uint8_t>(WhisperFindResult::kField));
+  packet.Encode1(std::to_underlying(WhisperFindResult::kField));
   packet.Encode4(field_id);
   if (type == WhisperType::kFindResult) {
     packet.Encode4(static_cast<uint32_t>(x));
@@ -417,9 +438,9 @@ OutPacket WhisperFindInField(const WhisperType type,
 OutPacket WhisperFound(const WhisperType type, const std::string_view name,
                        const WhisperFindResult result, const uint32_t value) {
   OutPacket packet(opcode::Server::kWhisper);
-  packet.Encode1(static_cast<uint8_t>(type));
+  packet.Encode1(std::to_underlying(type));
   packet.EncodeStr(name);
-  packet.Encode1(static_cast<uint8_t>(result));
+  packet.Encode1(std::to_underlying(result));
   packet.Encode4(value);
   return packet;
 }
@@ -427,7 +448,7 @@ OutPacket WhisperFound(const WhisperType type, const std::string_view name,
 OutPacket WhisperResult(const WhisperType type, const std::string_view target,
                         const bool delivered) {
   OutPacket packet(opcode::Server::kWhisper);
-  packet.Encode1(static_cast<uint8_t>(type));
+  packet.Encode1(std::to_underlying(type));
   packet.EncodeStr(target);
   packet.Encode1(delivered ? 1 : 0);
   return packet;
@@ -437,7 +458,7 @@ OutPacket WhisperMessage(const std::string_view sender,
                          const uint8_t channel_id, const bool is_admin,
                          const std::string_view text) {
   OutPacket packet(opcode::Server::kWhisper);
-  packet.Encode1(static_cast<uint8_t>(WhisperType::kWhisper));
+  packet.Encode1(std::to_underlying(WhisperType::kWhisper));
   packet.EncodeStr(sender);
   packet.Encode1(channel_id);
   packet.Encode1(is_admin ? 1 : 0);
@@ -449,7 +470,7 @@ OutPacket WhisperBlocked(const std::string_view name) {
   // CField::OnWhisper 0x7B3855: nonzero prints 170, zero prints 177
   constexpr uint8_t kWhispersDisabled = 0;
   OutPacket packet(opcode::Server::kWhisper);
-  packet.Encode1(static_cast<uint8_t>(WhisperType::kBlocked));
+  packet.Encode1(std::to_underlying(WhisperType::kBlocked));
   packet.EncodeStr(name);
   packet.Encode1(kWhispersDisabled);
   return packet;
@@ -473,9 +494,9 @@ OutPacket CreateForceAtom(const uint32_t character_id,
   OutPacket packet(opcode::Server::kCreateForceAtom);
   packet.Encode1(kNotFromMob);
   packet.Encode4(character_id);
-  packet.Encode4(static_cast<uint32_t>(type));
+  packet.Encode4(static_cast<uint32_t>(std::to_underlying(type)));
   packet.Encode1(kToMob);
-  if (std::ranges::contains(kTargetListTypes, static_cast<int32_t>(type))) {
+  if (std::ranges::contains(kTargetListTypes, std::to_underlying(type))) {
     packet.Encode4(kOneTarget);
   }
   packet.Encode4(target_mob_id);
@@ -529,7 +550,7 @@ OutPacket CreateMobStartLocalForceAtom(
   packet.Encode1(kFromMob);
   packet.Encode4(character_id);
   packet.Encode4(mob_id);
-  packet.Encode4(static_cast<uint32_t>(type));
+  packet.Encode4(static_cast<uint32_t>(std::to_underlying(type)));
   for (const game::combat::ForceAtomInfo& atom : atoms) {
     packet.Encode1(kMoreAtoms);
     atom.Encode(packet);
@@ -554,7 +575,8 @@ OutPacket CreateMobForceAtom(
   packet.Encode1(kFromMob);
   packet.Encode4(character_id);
   packet.Encode4(mob_id);
-  packet.Encode4(static_cast<uint32_t>(game::combat::ForceAtomType::kMark));
+  packet.Encode4(static_cast<uint32_t>(
+      std::to_underlying(game::combat::ForceAtomType::kMark)));
   packet.Encode1(kToMob);
   packet.Encode4(static_cast<uint32_t>(targets.size()));
   for (const uint32_t target : targets) {
@@ -589,7 +611,7 @@ OutPacket CreateUserForceAtomTargets(
   OutPacket packet(opcode::Server::kCreateForceAtom);
   packet.Encode1(kNotFromMob);
   packet.Encode4(character_id);
-  packet.Encode4(static_cast<uint32_t>(type));
+  packet.Encode4(static_cast<uint32_t>(std::to_underlying(type)));
   packet.Encode1(kToMob);
   packet.Encode4(static_cast<uint32_t>(targets.size()));
   for (const uint32_t target : targets) {
@@ -621,7 +643,7 @@ OutPacket CreateMobForceAtomToMob(const uint32_t character_id,
   packet.Encode1(kFromMob);
   packet.Encode4(character_id);
   packet.Encode4(mob_id);
-  packet.Encode4(static_cast<uint32_t>(type));
+  packet.Encode4(static_cast<uint32_t>(std::to_underlying(type)));
   packet.Encode1(kToMob);
   packet.Encode4(target_mob_id);
   packet.Encode4(static_cast<uint32_t>(skill_id));

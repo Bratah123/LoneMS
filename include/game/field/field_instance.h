@@ -250,6 +250,14 @@ struct InstanceGrantSkillSet {
   uint16_t learned_with_quest = 0;
 };
 
+// The event's squad table: members register in the lobby, then enter together
+struct InstanceSquadConfig {
+  uint16_t capacity = 0;
+  std::chrono::seconds register_time{};
+  uint16_t min_members = 1;
+  int32_t lobby_field = 0;
+};
+
 struct FieldInstanceConfig {
   // Every field the instance holds, the first is where members enter
   std::vector<int32_t> field_ids;
@@ -283,6 +291,9 @@ struct FieldInstanceConfig {
   uint16_t grant_skills_quest = 0;
   std::optional<InstanceSharedRoom> shared_room;
   std::optional<InstanceOutsideReactors> outside_reactors;
+  std::optional<InstanceSquadConfig> squad;
+  // A member's familiar is dismissed on entry and may not be summoned inside
+  bool no_familiar = false;
 };
 
 // A warp a hook asked for, run by the manager after the hook returns
@@ -432,12 +443,20 @@ class FieldInstance {
     return config_.field_scripts;
   }
   [[nodiscard]] bool strict_portals() const { return config_.strict_portals; }
+  [[nodiscard]] bool no_familiar() const { return config_.no_familiar; }
+  [[nodiscard]] const InstanceSquadConfig* squad() const {
+    return config_.squad ? &*config_.squad : nullptr;
+  }
   [[nodiscard]] bool exit_portals_return() const {
     return config_.exit_portals_return;
   }
   // Where the running encounter sends a member through a portal of its field
   [[nodiscard]] std::optional<TransferTarget> RouteEncounterPortal(
       const user::User& user, const wz::Portal& portal,
+      FieldClock::time_point now);
+  // Where the running encounter sends a member's CP 85 for an explicit field
+  [[nodiscard]] std::optional<TransferTarget> RouteRequestedTransfer(
+      const user::User& user, int32_t requested_field,
       FieldClock::time_point now);
   // The first call wins, later ones change nothing
   void Finish(FieldInstanceEndReason reason);

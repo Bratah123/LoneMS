@@ -186,6 +186,7 @@ lonems_add_unity_group(pure_wz_3
     src/wz/waiting_lines_boss_info.cc
     src/wz/wz_package.cc
     src/wz/item_pot_life_info.cc
+    src/wz/field_skill_info.cc
 )
 lonems_add_unity_group(pure_packets_1
     src/net/packets/android/android_packet.cc
@@ -237,6 +238,7 @@ lonems_add_unity_group(pure_packets_1
     src/net/packets/user/follow_character_packet.cc
     src/net/packets/user/multi_ride_packet.cc
     src/net/packets/user/fps_mode_packet.cc
+    src/net/packets/field/hekaton_packet.cc
 )
 lonems_add_unity_group(pure_packets_2
     src/net/packets/user/gather_packet.cc
@@ -624,18 +626,21 @@ lonems_add_unity_group(user_skill
     src/game/skill/skill_event.cc
     src/game/skill/zero/zero_chain.cc
     src/game/skill/flying.cc
+    src/game/skill/field_attack_obj.cc
 )
 lonems_add_unity_group(user_script
     src/script/binding/agent_w_binding.cc
     src/script/binding/item_binding.cc
     src/script/binding/portal_binding.cc
     src/script/binding/profession_binding.cc
+    src/script/binding/secondary_transfer_binding.cc
     src/script/binding/star_planet_binding.cc
     src/script/binding/star_planet_reward_binding.cc
     src/script/binding/star_planet_world_event_binding.cc
     src/script/binding/vega_binding.cc
     src/script/event_script.cc
     src/script/script_engine.cc
+    src/script/binding/squad_binding.cc
 )
 lonems_add_unity_group(user_services
     src/server/cash_shop/cash_shop_server.cc
@@ -759,6 +764,7 @@ lonems_add_unity_group(uf_channel
     src/server/channel/trunk.cc
     src/server/channel/user_drop.cc
     src/server/channel/wait_queue.cc
+    src/server/channel/squad.cc
 )
 lonems_add_unity_group(uf_skill_1
     src/game/skill/area_dot_request.cc

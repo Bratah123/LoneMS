@@ -240,6 +240,28 @@ struct GiantBossFieldVariable {
 [[nodiscard]] OutPacket GiantBossPortalOpen(std::string_view name,
                                             int32_t state);
 
+// The body type byte of LP 417 (CField::OnB2FootHoldCreate 0x7B3F70)
+enum class B2FootHoldBodyType : uint8_t {
+  kWreckage = 7,
+  kWreckageDebris = 9,
+};
+
+struct B2FootHoldBody {
+  B2FootHoldBodyType body_type = B2FootHoldBodyType::kWreckageDebris;
+  int16_t x = 0;
+  int16_t y = 0;
+  int16_t life_seconds = 0;
+  // b2FixtureDef density, friction and restitution, each times 10
+  uint16_t density = 0;
+  uint16_t friction = 0;
+  uint16_t restitution = 0;
+  uint16_t velocity_y = 0;
+};
+
+// CField::OnB2FootHoldCreate 0x7B3F70
+[[nodiscard]] OutPacket B2FootHoldCreate(
+    int32_t field_id, std::span<const B2FootHoldBody> bodies);
+
 struct FootHoldGroup {
   std::string_view name;
   bool active = false;

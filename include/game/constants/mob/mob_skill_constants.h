@@ -125,6 +125,7 @@ inline constexpr std::chrono::milliseconds kDarkTornadoTickMinInterval{900};
 inline constexpr int32_t kFireBombBodyInflate = 50;
 inline constexpr std::chrono::milliseconds kFireBombTickMinMs{900};
 inline constexpr std::chrono::milliseconds kForcedMobAttackWindow{3000};
+inline constexpr std::chrono::milliseconds kForcedMobSkillWindow{3000};
 inline constexpr int32_t kAreaAttackSlackPx = 50;
 inline constexpr std::chrono::milliseconds kAreaAttackSlack{500};
 inline constexpr size_t kMaxPendingMobAreaAttacks = 64;

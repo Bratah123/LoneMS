@@ -105,6 +105,16 @@ void TransferAfterReservedEffect(ChannelServer& server, user::User& user,
     return;
   }
   const auto now = game::field::FieldClock::now();
+  game::field::FieldInstance* instance =
+      user.field() != nullptr ? user.field()->instance() : nullptr;
+  if (portal_name.empty() && field_key == user.field_key() && !user.dead() &&
+      instance != nullptr) {
+    if (const std::optional<game::field::TransferTarget> routed =
+            instance->RouteRequestedTransfer(user, target_field, now)) {
+      server.field_manager().TransferUser(user, *routed, now);
+      return;
+    }
+  }
   if (!portal_name.empty() || field_key != user.field_key() || user.dead() ||
       !user.conversation().TakeReservedTransfer(target_field, now)) {
     util::LogInfo(
@@ -119,9 +129,7 @@ void TransferAfterReservedEffect(ChannelServer& server, user::User& user,
   game::field::TransferTarget target;
   target.field_id = target_field;
   // A scene inside an instance plays its next field in the same copy
-  if (const game::field::FieldInstance* instance =
-          user.field() != nullptr ? user.field()->instance() : nullptr;
-      instance != nullptr && instance->Contains(target_field)) {
+  if (instance != nullptr && instance->Contains(target_field)) {
     target.instance = instance->id();
   }
   server.field_manager().TransferUser(user, target, now);
@@ -182,6 +190,9 @@ LONEMS_PACKET_HANDLER(ChannelServer,
                                         server.field_manager(),
                                         game::field::FieldClock::now()) ==
           game::field::PartyQuestPortalResult::kAnswered) {
+    return;
+  }
+  if (field->TakeInFieldLinkPortal(client, request)) {
     return;
   }
   const std::optional<game::field::TransferTarget> target =

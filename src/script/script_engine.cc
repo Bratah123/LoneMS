@@ -26,6 +26,7 @@
 #include "game/constants/boss/boss_constants.h"
 #include "game/constants/boss/boss_entry_constants.h"
 #include "game/constants/instance/shared_room_constants.h"
+#include "game/constants/instance/squad_constants.h"
 #include "game/field/field_config.h"
 #include "game/field/field_instance.h"
 #include "game/field/instance_lives.h"
@@ -56,6 +57,8 @@ namespace {
 constexpr std::string_view kPartyQuestKey = "partyQuest";
 constexpr std::string_view kGrantSkillsKey = "grantSkills";
 constexpr std::string_view kGrantSkillsQuestKey = "grantSkillsQuest";
+constexpr std::string_view kSquadKey = "squad";
+constexpr std::string_view kEventTimeLimitFromField = "field";
 // Bytes of an event hook's string result that are kept
 constexpr size_t kMaxEventResultLength = 32;
 
@@ -173,11 +176,13 @@ void ScriptEngine::LoadPartyQuests() {
   party_quests_.clear();
   broken_party_quests_.clear();
   instance_granted_skills_.clear();
+  squad_events_.clear();
   const util::ScopedFlag loading(loading_party_quests_);
   for (const CompiledScript& script : snapshot_->scripts) {
     if (script.type != ScriptType::kEvent ||
         (!script.bytecode.contains(kPartyQuestKey) &&
-         !script.bytecode.contains(kGrantSkillsKey))) {
+         !script.bytecode.contains(kGrantSkillsKey) &&
+         !script.bytecode.contains(kSquadKey))) {
       continue;
     }
     std::expected<EventScript, StartError> loaded =
@@ -188,16 +193,27 @@ void ScriptEngine::LoadPartyQuests() {
     if (loaded->config.party_quest != nullptr) {
       party_quests_.push_back(loaded->config.party_quest);
     }
-    if (std::ranges::any_of(loaded->config.grant_skills,
-                            [](const int32_t skill_id) {
-                              return skill_id != 0;
-                            })) {
+    if (std::ranges::any_of(
+            loaded->config.grant_skills,
+            [](const int32_t skill_id) { return skill_id != 0; })) {
       instance_granted_skills_.push_back(game::field::InstanceGrantSkillSet{
           .skills = loaded->config.grant_skills,
           .learned_with_quest = loaded->config.grant_skills_quest});
     }
+    if (loaded->config.squad) {
+      squad_events_.push_back(
+          SquadEvent{.name = loaded->config.name,
+                     .squad = *loaded->config.squad,
+                     .boss_entry = loaded->config.boss_entry});
+    }
     ReleaseEvent(*loaded);
   }
+}
+
+const SquadEvent* ScriptEngine::FindSquadEvent(
+    const std::string_view name) const {
+  const auto found = std::ranges::find(squad_events_, name, &SquadEvent::name);
+  return found != squad_events_.end() ? &*found : nullptr;
 }
 
 std::shared_ptr<const game::field::PartyQuestDefinition>
@@ -916,8 +932,7 @@ std::optional<std::string> ReadEventGrantSkill(
       thread, -2, kFirstGrantSkillJobCategory, kLastGrantSkillJobCategory);
   if (!category) {
     return std::format("grantSkills keys must be job categories {} to {}",
-                       kFirstGrantSkillJobCategory,
-                       kLastGrantSkillJobCategory);
+                       kFirstGrantSkillJobCategory, kLastGrantSkillJobCategory);
   }
   const std::optional<int32_t> skill_id =
       EventIntegerAt(thread, -1, 1, std::numeric_limits<int32_t>::max());
@@ -939,9 +954,9 @@ std::optional<std::string> ReadEventGrantSkillsQuest(
   lua_getfield(thread, table, std::string(kGrantSkillsQuestKey).c_str());
   const bool absent = lua_isnil(thread, -1) != 0;
   const std::optional<int32_t> quest_id =
-      absent ? std::nullopt
-             : EventIntegerAt(thread, -1, 1,
-                              std::numeric_limits<uint16_t>::max());
+      absent
+          ? std::nullopt
+          : EventIntegerAt(thread, -1, 1, std::numeric_limits<uint16_t>::max());
   lua_pop(thread, 1);
   if (absent) {
     return std::nullopt;
@@ -980,8 +995,7 @@ std::optional<std::string> ReadEventGrantSkills(
   return ReadEventGrantSkillsQuest(thread, table, config);
 }
 
-std::optional<int32_t> EventRoomIntegerField(lua_State* thread,
-                                             const int table,
+std::optional<int32_t> EventRoomIntegerField(lua_State* thread, const int table,
                                              const char* name) {
   lua_getfield(thread, table, name);
   std::optional<int32_t> value;
@@ -1034,9 +1048,9 @@ std::optional<std::string> ReadEventSharedRoomPortal(
   const int32_t entry_field_id = config.field_ids.front();
   const wz::FieldTemplate* entry =
       wz::FieldInfo::Get().GetField(entry_field_id);
-  const wz::Portal* portal =
-      entry != nullptr && !name.empty() ? entry->GetPortalByName(name)
-                                        : nullptr;
+  const wz::Portal* portal = entry != nullptr && !name.empty()
+                                 ? entry->GetPortalByName(name)
+                                 : nullptr;
   if (portal == nullptr || !std::in_range<uint8_t>(portal->sn)) {
     return std::format(
         "sharedRoom.entryPortal must name a portal of the entry field {}",
@@ -1220,6 +1234,107 @@ std::optional<std::string> ReadEventOutsideReactors(
   return std::nullopt;
 }
 
+std::optional<std::string> ReadEventSquadTable(
+    lua_State* thread, const int squad_table,
+    const game::field::FieldInstanceConfig& config,
+    game::field::InstanceSquadConfig& squad) {
+  const std::optional<int32_t> capacity =
+      OptionalIntField(thread, squad_table, "capacity");
+  if (!capacity || *capacity < 1 ||
+      std::cmp_greater(*capacity, game::constants::kMaxSquadMembers)) {
+    return std::format("squad.capacity must be 1 to {}",
+                       game::constants::kMaxSquadMembers);
+  }
+  const std::optional<int32_t> seconds =
+      OptionalIntField(thread, squad_table, "registerSeconds");
+  if (!seconds || *seconds < game::constants::kMinSquadRegisterSeconds ||
+      *seconds > game::constants::kMaxSquadRegisterSeconds) {
+    return std::format("squad.registerSeconds must be {} to {}",
+                       game::constants::kMinSquadRegisterSeconds,
+                       game::constants::kMaxSquadRegisterSeconds);
+  }
+  const int32_t min_members =
+      OptionalIntField(thread, squad_table, "minMembers").value_or(1);
+  if (min_members < 1 || min_members > *capacity) {
+    return "squad.minMembers must be 1 to squad.capacity";
+  }
+  const std::optional<int32_t> lobby =
+      OptionalIntField(thread, squad_table, "lobbyField");
+  if (!lobby || wz::FieldInfo::Get().GetField(*lobby) == nullptr ||
+      std::ranges::contains(config.field_ids, *lobby)) {
+    return "squad.lobbyField must be a Map.wz field outside the event's "
+           "fields";
+  }
+  squad.capacity = static_cast<uint16_t>(*capacity);
+  squad.register_time = std::chrono::seconds(*seconds);
+  squad.min_members = static_cast<uint16_t>(min_members);
+  squad.lobby_field = *lobby;
+  return std::nullopt;
+}
+
+std::optional<std::string> ReadEventSquad(
+    lua_State* thread, const int table,
+    game::field::FieldInstanceConfig& config) {
+  lua_getfield(thread, table, std::string(kSquadKey).c_str());
+  const int type = lua_type(thread, -1);
+  if (type == LUA_TNIL) {
+    lua_pop(thread, 1);
+    return std::nullopt;
+  }
+  if (type != LUA_TTABLE) {
+    lua_pop(thread, 1);
+    return "squad must be a table of capacity, registerSeconds, minMembers "
+           "and lobbyField";
+  }
+  game::field::InstanceSquadConfig squad;
+  std::optional<std::string> error =
+      ReadEventSquadTable(thread, lua_gettop(thread), config, squad);
+  lua_pop(thread, 1);
+  if (error) {
+    return error;
+  }
+  if (config.shared_room || config.whole_party_at_entry) {
+    return "squad cannot be combined with a sharedRoom or wholePartyAtEntry";
+  }
+  config.squad = squad;
+  return std::nullopt;
+}
+
+std::optional<std::string> ReadEventTimeLimit(
+    lua_State* thread, const int table,
+    game::field::FieldInstanceConfig& config) {
+  lua_getfield(thread, table, "timeLimit");
+  const bool text = lua_type(thread, -1) == LUA_TSTRING;
+  size_t length = 0;
+  const char* value = text ? lua_tolstring(thread, -1, &length) : nullptr;
+  const bool from_field = value != nullptr && std::string_view(value, length) ==
+                                                  kEventTimeLimitFromField;
+  lua_pop(thread, 1);
+  if (text) {
+    if (!from_field) {
+      return "timeLimit must be seconds above 0 or field";
+    }
+    const int32_t entry_field_id = config.field_ids.front();
+    const wz::FieldTemplate* entry =
+        wz::FieldInfo::Get().GetField(entry_field_id);
+    if (entry == nullptr || entry->time_left() <= 0) {
+      return std::format(
+          "timeLimit = field needs a Map.wz info/timeLeft on field {}",
+          entry_field_id);
+    }
+    config.time_limit = std::chrono::seconds(entry->time_left());
+    return std::nullopt;
+  }
+  if (const std::optional<int32_t> limit =
+          OptionalIntField(thread, table, "timeLimit")) {
+    if (*limit <= 0) {
+      return "timeLimit must be above 0 seconds";
+    }
+    config.time_limit = std::chrono::seconds(*limit);
+  }
+  return std::nullopt;
+}
+
 std::optional<std::string> ReadEventConfig(
     lua_State* thread, const int table,
     game::field::FieldInstanceConfig& config) {
@@ -1288,15 +1403,15 @@ std::optional<std::string> ReadEventConfig(
     }
     config.return_portal = static_cast<uint8_t>(*portal);
   }
-  if (const std::optional<int32_t> limit =
-          OptionalIntField(thread, table, "timeLimit")) {
-    if (*limit <= 0) {
-      return "timeLimit must be above 0 seconds";
-    }
-    config.time_limit = std::chrono::seconds(*limit);
+  if (std::optional<std::string> error =
+          ReadEventTimeLimit(thread, table, config)) {
+    return error;
   }
   lua_getfield(thread, table, "showClock");
   config.show_clock = lua_toboolean(thread, -1) != 0;
+  lua_pop(thread, 1);
+  lua_getfield(thread, table, "noFamiliar");
+  config.no_familiar = lua_toboolean(thread, -1) != 0;
   lua_pop(thread, 1);
   if (std::optional<std::string> error =
           ReadEventBossEntry(thread, table, config)) {
@@ -1324,6 +1439,10 @@ std::optional<std::string> ReadEventConfig(
   }
   if (std::optional<std::string> error =
           ReadEventOutsideReactors(thread, table, config)) {
+    return error;
+  }
+  if (std::optional<std::string> error =
+          ReadEventSquad(thread, table, config)) {
     return error;
   }
   return ReadEventEncounter(thread, table, config);

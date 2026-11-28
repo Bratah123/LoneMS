@@ -158,6 +158,7 @@
 #include "world/channel.h"
 #include "wz/familiar_info.h"
 #include "wz/field_info.h"
+#include "wz/field_skill_info.h"
 #include "wz/item_info.h"
 #include "wz/mob_info.h"
 #include "wz/monster_defense_info.h"
@@ -190,8 +191,6 @@ std::string FormatCashWeatherText(const std::string_view message_template,
                      message, rest.substr(second + kPlaceholder.size()));
 }
 
-// Map.wz portal type 0 is a start point (sp), where CField puts a new user
-constexpr int32_t kStartPointPortalType = 0;
 // CMob::OnMove 0xAE8840 flags. Their mapping from CP 641 is not traced yet
 constexpr uint8_t kMobMoveRelayFlags = 0;
 // CMob::OnMove 0xAE8840 last u8. Its meaning is not traced yet
@@ -277,6 +276,14 @@ bool PortalLeadsIntoField(const wz::Portal& portal,
                           const wz::FieldTemplate& field) {
   const int32_t own_id = field.link() != 0 ? field.link() : field.field_id();
   return portal.target_field == own_id;
+}
+
+// Its tm names no field the client has and its tn names a portal of this one
+bool IsInFieldLinkPortal(const wz::Portal& portal,
+                         const wz::FieldTemplate& field) {
+  return portal.target_field != kNoTargetField &&
+         wz::FieldInfo::Get().GetField(portal.target_field) == nullptr &&
+         field.GetPortalByName(portal.target_name) != nullptr;
 }
 
 bool IsServerPositionNearPortal(const user::FieldPosition& known,
@@ -500,7 +507,7 @@ void DrainMpAfterDeadlyHit(user::User& user, const int32_t hp_before_hit) {
 
 int32_t FirstStartPoint(const wz::FieldTemplate& field) {
   for (const wz::Portal& portal : field.portals()) {
-    if (portal.type == kStartPointPortalType) {
+    if (portal.type == wz::kStartPointPortalType) {
       return portal.sn;
     }
   }
@@ -1131,7 +1138,7 @@ user::FieldPosition Field::ResolveSpawn(const TransferTarget& target) const {
     }
   }
   for (const wz::Portal& portal : portals) {
-    if (portal.type == kStartPointPortalType) {
+    if (portal.type == wz::kStartPointPortalType) {
       return PositionOf(portal);
     }
   }
@@ -1143,7 +1150,7 @@ int32_t Field::NearestStartPoint(const user::FieldPosition& position,
   int32_t nearest = fallback;
   int64_t nearest_distance = std::numeric_limits<int64_t>::max();
   for (const wz::Portal& portal : field_template_->portals()) {
-    if (portal.type != kStartPointPortalType) {
+    if (portal.type != wz::kStartPointPortalType) {
       continue;
     }
     const int64_t dx = int64_t{portal.x} - position.x;
@@ -1394,6 +1401,7 @@ void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
     ReleaseMultiRide(user);
     ReleaseVampDeath(user.character_id(), now);
     pools_->mini_room_pool.OnUserLeave(user);
+    pools_->field_attack_obj_pool.GetOff(user.character_id(), now, user_pool_);
   }
   pools_->debuff_obj_pool.RemoveUser(user.character_id());
   if (fps_mode_ != nullptr) {
@@ -1860,7 +1868,7 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
   const auto in_reach = [&](const mob::Mob& mob,
                             const combat::AttackTarget& target) {
     if (dot_area != nullptr) {
-      if (mob.geometry() != nullptr) {
+      if (mob::GetMobBody(mob).has_value()) {
         return dot_area->rect.ContainsMob(mob, constants::kAreaDotRectSlack);
       }
       // The controller's MobMove trails its mob, so its own view stands near
@@ -2498,6 +2506,23 @@ MobDamageOutcome Field::DamageMob(const ObjectId mob_id,
                                  .gated = false,
                                  .dealt = damage.dealt,
                                  .killed = damage.killed};
+  if (damage.sealed) {
+    BroadcastMobHpTag(*mob);
+    if (Encounter* encounter = running_encounter()) {
+      EncounterContext context(*instance_, now);
+      encounter->OnMobDamaged(
+          context, *mob, field_id(),
+          mob::MobDamagedEvent{.attacker = request.attacker,
+                               .dealt = damage.dealt,
+                               .source = request.source,
+                               .hp_percent_before = percent_before,
+                               .hp_percent_after = 0});
+      if (const mob::Mob* sealed = pools_->mob_pool.Find(mob_id)) {
+        encounter->OnMobSealed(context, *sealed, field_id(), request.attacker);
+      }
+    }
+    return outcome;
+  }
   if (damage.killed) {
     pools_->mob_pool.NoteMobDead(mob_id);
     HandleMobDeath(mob_id,
@@ -2546,6 +2571,25 @@ MobDamageOutcome Field::DamageMob(const ObjectId mob_id,
     }
   }
   return outcome;
+}
+
+bool Field::SealMob(const ObjectId mob_id) {
+  mob::Mob* mob = pools_->mob_pool.Find(mob_id);
+  if (mob == nullptr || mob->dead() || mob->sealed()) {
+    return false;
+  }
+  mob->Seal();
+  return true;
+}
+
+bool Field::UnsealMob(const ObjectId mob_id, const int64_t hp) {
+  mob::Mob* mob = pools_->mob_pool.Find(mob_id);
+  if (mob == nullptr || mob->dead() || !mob->sealed()) {
+    return false;
+  }
+  mob->Unseal(hp);
+  BroadcastMobHpTag(*mob);
+  return true;
 }
 
 bool Field::SetMobHp(const ObjectId mob_id, const int64_t hp,
@@ -2909,7 +2953,7 @@ std::optional<ObjectId> Field::SpawnMobWithAppearOption(
   const mob::MobSpawn spawn{.x = static_cast<int16_t>(x),
                             .y = static_cast<int16_t>(floor->y),
                             .foothold = static_cast<int16_t>(floor->foothold),
-                            .flip = false};
+                            .flip = traits.flip};
   ObjectId id = 0;
   if (max_hp <= 0 && carried_hp <= 0 && traits == mob::MobSpawnTraits{}) {
     id = pools_->mob_pool.SpawnAt(*mob_template, spawn, appear, appear_option,
@@ -3578,17 +3622,56 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
     return;
   }
   int64_t max_damage = user.stat().basic_stat().mhp;
+  if (hit.attack_index == combat::kHitByHekatonFieldSkill) {
+    const auto skill_id = static_cast<int32_t>(hit.field_object_id);
+    const wz::HekatonFieldSkillEntry* skill =
+        wz::FieldSkillInfo::Get().Find(skill_id);
+    if (skill == nullptr) {
+      util::LogWarn("[Field {}] {} hit by unknown field skill {} for {}",
+                    field_id(), user.character_id(), skill_id, hit.damage);
+    } else {
+      max_damage = wz::MaxFieldSkillDamage(*skill, max_damage);
+    }
+    if (Encounter* encounter = running_encounter()) {
+      EncounterContext context(*instance_, now);
+      encounter->OnUserFieldSkillHit(context, user.character_id(), field_id(),
+                                     skill_id);
+    }
+  }
   bool relay = hit.attack_index != combat::kHitBySkillObject;
   bool mob_in_reach = true;
   if (hit.by_mob()) {
     const mob::Mob* mob = pools_->mob_pool.Find(hit.mob_id);
     const wz::MobTemplate* mob_template =
         pools_->mob_pool.HitTemplateOf(mob, hit.template_id);
+    const auto in_attack_range = [&](const mob::Mob& attacker) {
+      const std::span<const wz::MobAttackInfo> attacks =
+          attacker.mob_template().attacks();
+      if (hit.attack_index < 0 ||
+          std::cmp_greater_equal(hit.attack_index, attacks.size())) {
+        return false;
+      }
+      const wz::MobAttackRange& range =
+          attacks[static_cast<size_t>(hit.attack_index)].range;
+      if (range.left >= range.right || range.top >= range.bottom) {
+        return false;
+      }
+      return mob::PlaceMobBody(attacker, {.left = range.left,
+                                          .top = range.top,
+                                          .right = range.right,
+                                          .bottom = range.bottom})
+          .Contains(user.position().x, user.position().y);
+    };
+    const auto in_hit_range = [&](const mob::Mob& attacker) {
+      const FieldPoint at = mob::GetMobTargetPoint(
+          attacker, {.x = user.position().x, .y = user.position().y});
+      return (std::abs(at.x - user.position().x) <= constants::kHitRangeX &&
+              std::abs(at.y - user.position().y) <= constants::kHitRangeY) ||
+             in_attack_range(attacker);
+    };
     if (mob_template == nullptr ||
         (!guarded_cast && mob != nullptr && !mob->dead() &&
-         (mob->template_id() != hit.template_id ||
-          std::abs(mob->x() - user.position().x) > constants::kHitRangeX ||
-          std::abs(mob->y() - user.position().y) > constants::kHitRangeY))) {
+         (mob->template_id() != hit.template_id || !in_hit_range(*mob)))) {
       util::LogWarn(
           "[Field {}] {} hit by mob {} ({}) for {} not relayed: the mob is {} "
           "at ({}, {}), the user at ({}, {})",
@@ -3839,8 +3922,8 @@ bool Field::CheckClientTickHit(user::User& user, const combat::HitRequest& hit,
   const mob::MobPoisonOption option =
       poison_level != nullptr ? mob::GetMobPoisonOption(*poison_level)
                               : mob::MobPoisonOption{};
-  const int32_t cap = mob::GetMobPoisonTickCap(
-      poison->value, option, hp, user.stat().basic_stat().mhp);
+  const int32_t cap = mob::GetMobPoisonTickCap(poison->value, option, hp,
+                                               user.stat().basic_stat().mhp);
   if (hit.damage > cap) {
     util::LogWarn(
         "[Field {}] {} poison tick of {} above {} (n {}, HP {}, kill {})",
@@ -5140,6 +5223,13 @@ bool Field::ForceMobAttack(const ObjectId mob_id, const int32_t attack_index,
   controller->socket().SendPacket(
       net::packets::mob_pool::MobNextAttack(mob_id, attack_index));
   return true;
+}
+
+void Field::ExpectMobForcedSkill(const ObjectId mob_id,
+                                 const FieldClock::time_point now) {
+  if (mob::Mob* mob = pools_->mob_pool.Find(mob_id)) {
+    mob->ArmForcedSkill(now + constants::kForcedMobSkillWindow);
+  }
 }
 
 bool Field::PlayMobForcedAction(const ObjectId mob_id) const {
@@ -7044,7 +7134,7 @@ void Field::OnMobMove(const user::User& controller,
       mob::GetMobAttackIndex(request.action >> 1);
   const bool anchored = mob->move_control() == mob::MobMoveControl::kAnchored;
   const bool guarded = mob->geometry() != nullptr;
-  bool allowed = !attack || !mob->IsAttackBlocked(*attack);
+  bool allowed = !attack || (!mob->sealed() && !mob->IsAttackBlocked(*attack));
   if (allowed && attack && guarded) {
     allowed = MobAttackGuardOf().Start(*mob, *attack, request, *this, now);
     if (allowed) {
@@ -7090,8 +7180,9 @@ void Field::OnMobMove(const user::User& controller,
   }
   std::optional<mob::MobSkillCast> cast;
   mob::MobSkillEffectMode mode = mob::MobSkillEffectMode::kWz;
-  if (static_cast<int8_t>(request.action) >= 0 &&
-      mob::IsMobSkillMoveAction(request.action >> 1)) {
+  if (!mob->sealed() && static_cast<int8_t>(request.action) >= 0 &&
+      mob::IsMobSkillMoveAction(request.action >> 1) &&
+      !mob->PlaysForcedSkill(now)) {
     const std::expected<mob::MobSkillCast, mob::MobSkillCastRefusal> accepted =
         mob::AcceptMobSkillCast(
             *mob, mob::MobSkillCastReport{.ctrl_sn = request.ctrl_sn,
@@ -7526,8 +7617,8 @@ void Field::ApplyMobTeleport(const mob::PendingMobTeleport& pending) {
   mob::MobTeleportRequest sent = *request;
   if (mob::IsMobTeleportIndexedPointType(request->type)) {
     const std::optional<wz::MobTeleportPoint> indexed =
-        mob::FindIndexedMobTeleportPoint(
-            field_template_->mob_teleport_points(), data->y);
+        mob::FindIndexedMobTeleportPoint(field_template_->mob_teleport_points(),
+                                         data->y);
     FieldPoint point{.x = mob->x(), .y = mob->y()};
     if (indexed.has_value()) {
       point = FieldPoint{.x = indexed->x, .y = indexed->y};
@@ -8107,7 +8198,8 @@ void Field::ApplyMobAction(const mob::MobAction& action,
         data->x > 0 &&
         mob::IsMobTeleportIndexedPointType(static_cast<uint32_t>(data->x)) &&
         (data->y < 0 ||
-         !std::cmp_less(data->y, field_template_->mob_teleport_points().size()));
+         !std::cmp_less(data->y,
+                        field_template_->mob_teleport_points().size()));
     if (lacks_indexed_teleport_point) {
       util::LogDebug(
           "[Field {}] mob {} teleport {}/{}: no mobTeleport point {}",
@@ -8873,7 +8965,8 @@ bool Field::OnUserPortalTeleport(user::User& user,
     refusal = "stale field key";
   } else if (portal == nullptr) {
     refusal = "no such portal";
-  } else if (!PortalLeadsIntoField(*portal, *field_template_) ||
+  } else if ((!PortalLeadsIntoField(*portal, *field_template_) &&
+              !IsInFieldLinkPortal(*portal, *field_template_)) ||
              target == nullptr) {
     refusal = "portal does not lead into this field";
   } else if (encounter_closed(*portal)) {
@@ -8897,6 +8990,65 @@ bool Field::OnUserPortalTeleport(user::User& user,
                                   .y = static_cast<int16_t>(target->y),
                                   .foothold = 0,
                                   .move_action = known.move_action});
+  return true;
+}
+
+void Field::TeleportUserInField(user::User& user, const int16_t x,
+                                const int16_t y,
+                                const bool excl_request_reset) const {
+  user::FieldPosition at = user.position();
+  at.x = x;
+  at.y = y;
+  const std::optional<FootholdPoint> ground =
+      GetFootholdUnderneath(*field_template_, at.x, at.y);
+  at.foothold =
+      ground && ground->y == at.y && IsFootholdActive(ground->foothold)
+          ? static_cast<uint16_t>(ground->foothold)
+          : 0;
+  user.OnMove(at);
+  user.socket().SendPacket(net::packets::user::UserTeleportByCalling(
+      excl_request_reset, net::packets::user::TeleportCallingType::kNoEcho,
+      user.character_id(), at.x, at.y));
+}
+
+bool Field::TakeInFieldLinkPortal(user::User& user,
+                                  const TransferFieldRequest& request) const {
+  const wz::Portal* portal =
+      field_template_->GetPortalByName(request.portal_name);
+  if (portal == nullptr || !IsInFieldLinkPortal(*portal, *field_template_)) {
+    return false;
+  }
+  const wz::Portal* target =
+      field_template_->GetPortalByName(portal->target_name);
+  const user::FieldPosition& known = user.position();
+  const char* refusal = nullptr;
+  if (request.field_key != user.field_key()) {
+    refusal = "stale field key";
+  } else if (user.conversation().in_game_direction_mode() ||
+             user.conversation().direction_mode()) {
+    refusal = "a direction scene is active";
+  } else if (!IsNearPortal(request.position.x, request.position.y, *portal) ||
+             !IsServerPositionNearPortal(known, *portal)) {
+    refusal = "user is not at the portal";
+  } else if (Encounter* encounter = running_encounter()) {
+    EncounterContext context(*instance_, FieldClock::now());
+    if (!encounter->AllowPortalTeleport(context, user.character_id(),
+                                        field_id(), *portal)) {
+      refusal = "the encounter closed the portal";
+    }
+  }
+  if (refusal != nullptr) {
+    util::LogWarn(
+        "[Field {}] Refused link portal of character {} through '{}' at "
+        "({}, {}), server position ({}, {}): {}.",
+        field_id(), user.character_id(), request.portal_name,
+        request.position.x, request.position.y, known.x, known.y, refusal);
+    user.socket().SendPacket(net::packets::field::TransferFieldReqIgnored(
+        net::packets::field::TransferFieldReqIgnoredCode::kCannotGoThere));
+    return true;
+  }
+  TeleportUserInField(user, static_cast<int16_t>(target->x),
+                      static_cast<int16_t>(target->y), true);
   return true;
 }
 
@@ -9637,7 +9789,7 @@ namespace {
       int64_t{dec_hp} - thaw, 0, std::max<int64_t>(hp_it_may_take, 0)));
 }
 
-}
+}  // namespace
 
 void Field::UpdateFieldDecHp(const FieldClock::time_point now) {
   const int32_t dec_hp = field_template_->dec_hp();

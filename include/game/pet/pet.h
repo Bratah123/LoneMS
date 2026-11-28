@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <utility>
 
 #include "game/constants/companion/pet_constants.h"
 #include "game/item/item_slot.h"
@@ -92,7 +93,7 @@ struct PetSkillChange {
 
 [[nodiscard]] constexpr bool HasSkill(const item::ItemSlotPet& pet,
                                       const PetSkill skill) {
-  return (pet.pet_skill & static_cast<uint16_t>(skill)) != 0;
+  return (pet.pet_skill & std::to_underlying(skill)) != 0;
 }
 
 // is_pet_food_item 0x6D9630

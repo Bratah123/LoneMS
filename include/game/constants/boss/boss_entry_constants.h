@@ -9,6 +9,14 @@ namespace lonems::game::constants {
 
 inline constexpr std::string_view kBossEntryRecordPrefix = "boss.";
 inline constexpr std::string_view kBossClearRecordPrefix = "clears.";
+// The record holds the Unix second the next entry opens, never resets
+inline constexpr std::string_view kBossCooldownRecordPrefix = "cooldown.";
+inline constexpr int32_t kMinBossCooldownHours = 1;
+inline constexpr int32_t kMaxBossCooldownHours = 8760;
+inline constexpr int32_t kMinBossEntryChannel = 1;
+inline constexpr int32_t kMaxBossEntryChannel = 255;
+inline constexpr int32_t kMinBossEntryItemLevel = 1;
+inline constexpr int32_t kMaxBossEntryItemLevel = 255;
 inline constexpr int32_t kMinRequiredBossClears = 1;
 inline constexpr int32_t kMaxRequiredBossClears = 1000;
 inline constexpr size_t kMaxBossEntryGroupKeyLength = 32;

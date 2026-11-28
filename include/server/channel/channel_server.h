@@ -98,6 +98,7 @@ struct MigrationTicket;
 class ScriptReloader;
 struct ScriptTrampoline;
 class StarPlanetMatching;
+class SquadRegistry;
 class StarPlanetWorldEvents;
 class WaitQueue;
 
@@ -160,6 +161,7 @@ class ChannelServer {
     return party_service_;
   }
   [[nodiscard]] WaitQueue& wait_queue();
+  [[nodiscard]] SquadRegistry& squad_registry();
   [[nodiscard]] StarPlanetMatching& star_planet_matching();
   [[nodiscard]] StarPlanetWorldEvents& star_planet_world_events();
   [[nodiscard]] const StarPlanetWorldEvents& star_planet_world_events() const;

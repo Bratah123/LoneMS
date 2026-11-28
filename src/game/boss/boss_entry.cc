@@ -15,6 +15,7 @@
 #include <system_error>
 #include <toml++/toml.hpp>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "game/character/character_data.h"
@@ -24,11 +25,19 @@
 #include "game/field/field.h"
 #include "game/field/field_instance.h"
 #include "game/field/pool/user_pool.h"
+#include "game/inventory/inventory.h"
+#include "game/item/item.h"
+#include "game/item/item_slot.h"
 #include "game/quest/quest_demand.h"
+#include "server/server_settings.h"
 #include "user/quest/user_quests.h"
 #include "user/social/user_party.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/time.h"
+#include "wz/item_info.h"
+#include "wz/quest_info.h"
+#include "wz/string_info.h"
 #include "wz/waiting_lines_boss_info.h"
 
 namespace lonems::game::boss {
@@ -39,14 +48,29 @@ using character::TimedRecordPeriod;
 
 constexpr size_t kMaxBossEntryNameLength = 64;
 constexpr std::string_view kBossEntryRootTable = "boss";
-constexpr std::array<std::string_view, 11> kBossEntryGroupFields = {
-    "name",         "boss_party",   "limit",           "period",
-    "difficulties", "count_clears", "requires_clears", "requires_any_quest",
-    "level_min",    "level_max",    "window_minutes"};
+constexpr std::array<std::string_view, 15> kBossEntryGroupFields = {
+    "name",
+    "boss_party",
+    "limit",
+    "period",
+    "difficulties",
+    "count_clears",
+    "requires_clears",
+    "requires_any_quest",
+    "level_min",
+    "level_max",
+    "window_minutes",
+    "cooldown_hours",
+    "channel",
+    "requires_quests_complete",
+    "requires_item_level"};
 constexpr int32_t kMinutesPerBossEntryWindowDay = 1440;
 constexpr int32_t kMinutesPerBossEntryWindowHour = 60;
 constexpr std::array<std::string_view, 2> kBossClearRequirementFields = {
     "group", "count"};
+constexpr std::array<std::string_view, 2> kBossItemLevelFields = {"item",
+                                                                  "level"};
+constexpr int32_t kOwnBossGradeDefaultLevelMin = 1;
 
 BossEntryInfo& MutableBossEntryInfo() {
   static BossEntryInfo info;
@@ -160,7 +184,8 @@ bool CheckBossEntryFields(BossEntryLoader& loader, const toml::table& table,
                    "unknown key (valid: name, boss_party, limit, period, "
                    "difficulties, count_clears, requires_clears, "
                    "requires_any_quest, level_min, level_max, "
-                   "window_minutes)");
+                   "window_minutes, cooldown_hours, channel, "
+                   "requires_quests_complete, requires_item_level)");
       known = false;
     }
   }
@@ -194,10 +219,10 @@ bool ReadBossEntryWindow(BossEntryLoader& loader, const toml::table& table,
     }
     return true;
   }
-  const std::optional<int64_t> minutes = ReadBossEntryInt(
-      loader, table, key, "window_minutes",
-      constants::kMinBossEntryWindowMinutes,
-      constants::kMaxBossEntryWindowMinutes);
+  const std::optional<int64_t> minutes =
+      ReadBossEntryInt(loader, table, key, "window_minutes",
+                       constants::kMinBossEntryWindowMinutes,
+                       constants::kMaxBossEntryWindowMinutes);
   if (!minutes) {
     return false;
   }
@@ -332,12 +357,13 @@ bool ReadBossClearRequirement(BossEntryLoader& loader, const toml::table& table,
 bool ReadBossEntryRequiredQuests(BossEntryLoader& loader,
                                  const toml::table& table,
                                  const std::string_view key,
+                                 const std::string_view list,
                                  std::vector<uint16_t>& out) {
-  const toml::node* node = table.get("requires_any_quest");
+  const toml::node* node = table.get(list);
   if (node == nullptr) {
     return true;
   }
-  const std::string field = BossEntryFieldName(key, "requires_any_quest");
+  const std::string field = BossEntryFieldName(key, list);
   const toml::array* array = node->as_array();
   if (array == nullptr || array->empty() ||
       array->size() > constants::kMaxBossEntryRequiredQuests) {
@@ -367,6 +393,116 @@ bool ReadBossEntryRequiredQuests(BossEntryLoader& loader,
   return valid;
 }
 
+bool ReadBossItemLevelRequirement(
+    BossEntryLoader& loader, const toml::table& table,
+    const std::string_view key, std::optional<BossItemLevelRequirement>& out) {
+  const toml::node* node = table.get("requires_item_level");
+  if (node == nullptr) {
+    return true;
+  }
+  const std::string field = BossEntryFieldName(key, "requires_item_level");
+  const toml::table* requirement = node->as_table();
+  if (requirement == nullptr) {
+    loader.Error(node->source(), field,
+                 "must be a table { item = <equip id>, level = <n> }");
+    return false;
+  }
+  bool valid = true;
+  for (auto&& [name, value] : *requirement) {
+    if (!std::ranges::contains(kBossItemLevelFields, name.str())) {
+      loader.Error(
+          value.source(), field,
+          std::format("unknown key {} (valid: item, level)", name.str()));
+      valid = false;
+    }
+  }
+  const std::optional<int64_t> item =
+      ReadBossEntryInt(loader, *requirement, key, "item", 1,
+                       std::numeric_limits<int32_t>::max());
+  if (item &&
+      (item::GetInventoryType(static_cast<int32_t>(*item)) !=
+           inventory::InventoryType::kEquip ||
+       wz::ItemInfo::Get().GetItem(static_cast<int32_t>(*item)) == nullptr)) {
+    loader.Error(requirement->source(), field,
+                 std::format("item {} is not an Item.wz equip", *item));
+    valid = false;
+  }
+  const std::optional<int64_t> level = ReadBossEntryInt(
+      loader, *requirement, key, "level", constants::kMinBossEntryItemLevel,
+      constants::kMaxBossEntryItemLevel);
+  if (!valid || !item || !level) {
+    return false;
+  }
+  out = BossItemLevelRequirement{.item_id = static_cast<int32_t>(*item),
+                                 .level = static_cast<uint8_t>(*level)};
+  return true;
+}
+
+bool ReadBossEntryChannel(BossEntryLoader& loader, const toml::table& table,
+                          const std::string_view key, BossEntryGroup& group) {
+  if (table.get("channel") == nullptr) {
+    return true;
+  }
+  const std::optional<int64_t> channel = ReadBossEntryInt(
+      loader, table, key, "channel", constants::kMinBossEntryChannel,
+      constants::kMaxBossEntryChannel);
+  if (!channel) {
+    return false;
+  }
+  const int64_t last = server::GetServerSettings().channels_per_world;
+  if (*channel > last) {
+    util::LogWarn(
+        "[BossEntry] {}: channel {} is past the world's last channel, {} "
+        "runs on channel {}",
+        BossEntryFieldName(key, "channel"), *channel, key, last);
+  }
+  group.channel = static_cast<uint8_t>(std::min(*channel, last));
+  return true;
+}
+
+bool ReadBossEntryCooldown(BossEntryLoader& loader, const toml::table& table,
+                           const std::string_view key, BossEntryGroup& group) {
+  for (const std::string_view counted : {"limit", "period", "window_minutes"}) {
+    if (const toml::node* stray = table.get(counted)) {
+      loader.Error(stray->source(), BossEntryFieldName(key, counted),
+                   "a group with cooldown_hours has no limit or period");
+      return false;
+    }
+  }
+  const std::optional<int64_t> hours = ReadBossEntryInt(
+      loader, table, key, "cooldown_hours", constants::kMinBossCooldownHours,
+      constants::kMaxBossCooldownHours);
+  if (!hours) {
+    return false;
+  }
+  group.cooldown = std::chrono::hours(*hours);
+  group.limit = 1;
+  group.period = TimedRecordPeriod::kLifetime;
+  group.record_key =
+      std::string(constants::kBossCooldownRecordPrefix) + std::string(key);
+  return true;
+}
+
+bool ReadBossEntryLimit(BossEntryLoader& loader, const toml::table& table,
+                        const std::string_view key, BossEntryGroup& group) {
+  const std::optional<int64_t> limit = ReadBossEntryInt(
+      loader, table, key, "limit", 1, constants::kMaxBossEntryLimit);
+  group.limit = limit ? static_cast<int32_t>(*limit) : 0;
+  bool valid = limit.has_value();
+  const std::optional<std::string> period_text =
+      ReadBossEntryString(loader, table, key, "period");
+  const std::optional<TimedRecordPeriod> period =
+      period_text ? ParseBossEntryPeriod(*period_text) : std::nullopt;
+  if (period_text && !period) {
+    loader.Error(table.get("period")->source(),
+                 BossEntryFieldName(key, "period"),
+                 std::format("{} is not day, week or window", *period_text));
+  }
+  group.period = period.value_or(TimedRecordPeriod::kDay);
+  valid = valid && period.has_value();
+  return ReadBossEntryWindow(loader, table, key, period, group) && valid;
+}
+
 bool ReadOwnBossGrade(BossEntryLoader& loader, const toml::table& table,
                       const std::string_view key, BossEntryGroup& group) {
   if (const toml::node* difficulties = table.get("difficulties")) {
@@ -375,8 +511,11 @@ bool ReadOwnBossGrade(BossEntryLoader& loader, const toml::table& table,
                  "a group with no boss_party has one difficulty");
     return false;
   }
-  const std::optional<int64_t> level_min = ReadBossEntryInt(
-      loader, table, key, "level_min", 1, wz::kWaitingLinesDefaultLevelMax);
+  std::optional<int64_t> level_min = kOwnBossGradeDefaultLevelMin;
+  if (table.get("level_min") != nullptr) {
+    level_min = ReadBossEntryInt(loader, table, key, "level_min", 1,
+                                 wz::kWaitingLinesDefaultLevelMax);
+  }
   if (!level_min) {
     return false;
   }
@@ -428,9 +567,17 @@ std::optional<BossEntryGroup> ParseBossEntryGroup(BossEntryLoader& loader,
   valid =
       ReadBossClearRequirement(loader, *table, key, group.requires_clears) &&
       valid;
-  valid = ReadBossEntryRequiredQuests(loader, *table, key,
+  valid = ReadBossEntryRequiredQuests(loader, *table, key, "requires_any_quest",
                                       group.requires_any_quest) &&
           valid;
+  valid = ReadBossEntryRequiredQuests(loader, *table, key,
+                                      "requires_quests_complete",
+                                      group.requires_quests_complete) &&
+          valid;
+  valid = ReadBossItemLevelRequirement(loader, *table, key,
+                                       group.requires_item_level) &&
+          valid;
+  valid = ReadBossEntryChannel(loader, *table, key, group) && valid;
   const std::optional<std::string> name =
       ReadBossEntryString(loader, *table, key, "name");
   if (name && (name->empty() || name->size() > kMaxBossEntryNameLength)) {
@@ -443,22 +590,10 @@ std::optional<BossEntryGroup> ParseBossEntryGroup(BossEntryLoader& loader,
   } else {
     valid = false;
   }
-  const std::optional<int64_t> limit = ReadBossEntryInt(
-      loader, *table, key, "limit", 1, constants::kMaxBossEntryLimit);
-  group.limit = limit ? static_cast<int32_t>(*limit) : 0;
-  valid = valid && limit.has_value();
-  const std::optional<std::string> period_text =
-      ReadBossEntryString(loader, *table, key, "period");
-  const std::optional<TimedRecordPeriod> period =
-      period_text ? ParseBossEntryPeriod(*period_text) : std::nullopt;
-  if (period_text && !period) {
-    loader.Error(table->get("period")->source(),
-                 BossEntryFieldName(key, "period"),
-                 std::format("{} is not day, week or window", *period_text));
-  }
-  group.period = period.value_or(TimedRecordPeriod::kDay);
-  valid = valid && period.has_value();
-  valid = ReadBossEntryWindow(loader, *table, key, period, group) && valid;
+  valid = (table->get("cooldown_hours") != nullptr
+               ? ReadBossEntryCooldown(loader, *table, key, group)
+               : ReadBossEntryLimit(loader, *table, key, group)) &&
+          valid;
   if (table->get("boss_party") == nullptr) {
     return ReadOwnBossGrade(loader, *table, key, group) && valid
                ? std::optional(std::move(group))
@@ -675,9 +810,19 @@ std::filesystem::path BossEntryPathFromEnvironment() {
   return root / constants::kBossEntryDataFile;
 }
 
+std::chrono::system_clock::time_point BossCooldownEnd(
+    const character::CharacterRecords& records, const BossEntryGroup& group) {
+  const int64_t opens_at = character::GetTimedRecord(
+      records, group.record_key, TimedRecordPeriod::kLifetime, {});
+  return std::chrono::system_clock::time_point(std::chrono::seconds(opens_at));
+}
+
 int32_t BossEntriesUsed(const character::CharacterRecords& records,
                         const BossEntryGroup& group,
                         const std::chrono::system_clock::time_point now) {
+  if (group.cooldown) {
+    return BossCooldownEnd(records, group) > now ? group.limit : 0;
+  }
   const int64_t used =
       character::GetTimedRecord(records, group.record_key, group.period, now);
   return static_cast<int32_t>(
@@ -720,6 +865,35 @@ bool MeetsBossEntryQuest(const character::CharacterData& character,
                              });
 }
 
+uint16_t FirstIncompleteBossEntryQuest(
+    const character::CharacterData& character, const BossEntryGroup& group) {
+  const auto found = std::ranges::find_if(
+      group.requires_quests_complete, [&character](const uint16_t quest) {
+        return quest::GetQuestState(character, quest) !=
+               quest::QuestState::kComplete;
+      });
+  return found != group.requires_quests_complete.end() ? *found : 0;
+}
+
+bool MeetsBossEntryItemLevel(const character::CharacterData& character,
+                             const BossEntryGroup& group) {
+  if (!group.requires_item_level) {
+    return true;
+  }
+  const BossItemLevelRequirement& required = *group.requires_item_level;
+  const int64_t now = util::NowUnixMillis();
+  bool found = false;
+  character.inventory(inventory::InventoryType::kEquip)
+      .ForEachItem([&](const inventory::InventoryItem& slot) {
+        const auto* equip = std::get_if<item::ItemSlotEquip>(&slot.item);
+        found = found ||
+                (equip != nullptr && equip->base.item_id == required.item_id &&
+                 equip->item.level >= required.level &&
+                 !equip->base.IsExpired(now));
+      });
+  return found;
+}
+
 void CreditBossClear(const field::FieldInstance& instance,
                      const BossEntryGroup& group) {
   if (!group.count_clears) {
@@ -746,6 +920,17 @@ void CreditBossClear(const field::FieldInstance& instance,
 
 void CountBossEntry(user::User& user, const BossEntryGroup& group,
                     const std::chrono::system_clock::time_point now) {
+  if (group.cooldown) {
+    const auto opens_at =
+        std::chrono::floor<std::chrono::seconds>(now + *group.cooldown);
+    if (!user.quests().SetTimedRecord(
+            group.record_key, TimedRecordPeriod::kLifetime,
+            opens_at.time_since_epoch().count(), now)) {
+      util::LogWarn("[BossEntry] {} was not given the {} cooldown",
+                    user.character_id(), group.key);
+    }
+    return;
+  }
   const std::optional<int64_t> used =
       group.period == TimedRecordPeriod::kWindow
           ? user.quests().AddWindowTimedRecord(group.record_key, group.window,
@@ -793,18 +978,35 @@ std::optional<BossEntryBlock> FirstBossEntryBlocked(
     if (BossEntriesLeft(records, group, now) <= 0) {
       return BossEntryBlock{.user = &candidate,
                             .refusal = BossEntryRefusal::kNoEntriesLeft,
-                            .clears_missing = 0};
+                            .clears_missing = 0,
+                            .quest_missing = 0};
     }
     if (const int32_t missing = BossClearsMissing(records, group, now);
         missing > 0) {
       return BossEntryBlock{.user = &candidate,
                             .refusal = BossEntryRefusal::kNotEnoughClears,
-                            .clears_missing = missing};
+                            .clears_missing = missing,
+                            .quest_missing = 0};
     }
     if (!MeetsBossEntryQuest(candidate.character_data(), group)) {
       return BossEntryBlock{.user = &candidate,
                             .refusal = BossEntryRefusal::kQuestNotAccepted,
-                            .clears_missing = 0};
+                            .clears_missing = 0,
+                            .quest_missing = 0};
+    }
+    if (const uint16_t quest =
+            FirstIncompleteBossEntryQuest(candidate.character_data(), group);
+        quest != 0) {
+      return BossEntryBlock{.user = &candidate,
+                            .refusal = BossEntryRefusal::kQuestNotComplete,
+                            .clears_missing = 0,
+                            .quest_missing = quest};
+    }
+    if (!MeetsBossEntryItemLevel(candidate.character_data(), group)) {
+      return BossEntryBlock{.user = &candidate,
+                            .refusal = BossEntryRefusal::kItemLevel,
+                            .clears_missing = 0,
+                            .quest_missing = 0};
     }
     return std::nullopt;
   };
@@ -857,6 +1059,17 @@ std::string BossEntryBlockedText(
     const BossEntryGroup& group, const std::string_view name,
     const character::CharacterRecords* records,
     const std::chrono::system_clock::time_point now) {
+  if (group.cooldown) {
+    if (records != nullptr) {
+      if (const auto opens_at = BossCooldownEnd(*records, group);
+          opens_at > now) {
+        return std::format("{} can enter {} again in {}.", name, group.name,
+                           TimeUntilText(opens_at, now));
+      }
+    }
+    return std::format("{} entered {} less than {} hours ago.", name,
+                       group.name, group.cooldown->count());
+  }
   if (group.period == TimedRecordPeriod::kDay) {
     return std::format("{} has already hit the entry limit for today.", name);
   }
@@ -883,6 +1096,36 @@ std::string BossEntryClearsText(const BossEntryGroup& group,
                      clears_missing == 1 ? "time" : "times");
 }
 
+namespace {
+
+std::string BossEntryQuestText(const BossEntryGroup& group,
+                               const std::string_view name,
+                               const uint16_t quest_id,
+                               const BossEntryTextMarkup markup) {
+  const wz::QuestTemplate* quest = wz::QuestInfo::Get().GetQuest(quest_id);
+  const bool dialog = markup == BossEntryTextMarkup::kDialog;
+  return std::format("{} must complete {}{}{} to enter {}.", name,
+                     dialog ? "#b" : "",
+                     quest != nullptr ? quest->name() : std::string_view(),
+                     dialog ? "#k" : "", group.name);
+}
+
+std::string BossEntryItemLevelText(const BossEntryGroup& group,
+                                   const std::string_view name,
+                                   const BossEntryTextMarkup markup) {
+  const BossItemLevelRequirement required =
+      group.requires_item_level.value_or(BossItemLevelRequirement{});
+  const bool dialog = markup == BossEntryTextMarkup::kDialog;
+  return std::format(
+      "{} needs {}{}{} at level {} or higher, worn or in the Equip tab, to "
+      "enter {}.",
+      name, dialog ? "#b" : "",
+      wz::StringInfo::Get().GetItemName(required.item_id), dialog ? "#k" : "",
+      required.level, group.name);
+}
+
+}  // namespace
+
 std::string BossEntryRefusalText(
     const BossEntryGroup& group, const BossEntryBlock& block,
     const BossEntryTextMarkup markup,
@@ -893,14 +1136,17 @@ std::string BossEntryRefusalText(
                 block.user->character_data().character_stat().character_name)
           : std::string_view();
   const character::CharacterRecords* records =
-      block.user != nullptr ? &block.user->character_data().records()
-                            : nullptr;
+      block.user != nullptr ? &block.user->character_data().records() : nullptr;
   switch (block.refusal) {
     case BossEntryRefusal::kNotEnoughClears:
       return BossEntryClearsText(group, name, block.clears_missing, markup);
     case BossEntryRefusal::kQuestNotAccepted:
       return std::format("{} has not accepted the quest for {}.", name,
                          group.name);
+    case BossEntryRefusal::kQuestNotComplete:
+      return BossEntryQuestText(group, name, block.quest_missing, markup);
+    case BossEntryRefusal::kItemLevel:
+      return BossEntryItemLevelText(group, name, markup);
     case BossEntryRefusal::kNoEntriesLeft:
       break;
   }
@@ -955,11 +1201,14 @@ std::optional<std::chrono::system_clock::time_point> OpenBossEntryWindowEnd(
   return character::FindTimedRecordWindowEnd(*records, group.record_key, now);
 }
 
-}
+}  // namespace
 
 std::string BossEntryResetText(
     const BossEntryGroup& group, const character::CharacterRecords* records,
     const std::chrono::system_clock::time_point now) {
+  if (group.cooldown) {
+    return std::format("once every {} hours", group.cooldown->count());
+  }
   switch (group.period) {
     case TimedRecordPeriod::kWeek:
       return std::format("this week (resets in {})",
@@ -983,6 +1232,12 @@ std::string BossEntryResetText(
 std::string BossEntryResetInText(
     const BossEntryGroup& group, const character::CharacterRecords& records,
     const std::chrono::system_clock::time_point now) {
+  if (group.cooldown) {
+    const auto opens_at = BossCooldownEnd(records, group);
+    return opens_at > now ? std::format("cooldown ends in {}",
+                                        TimeUntilText(opens_at, now))
+                          : std::string("cooldown over");
+  }
   if (group.period != TimedRecordPeriod::kWindow) {
     return std::format("resets in {}", TimeUntilResetText(group.period, now));
   }

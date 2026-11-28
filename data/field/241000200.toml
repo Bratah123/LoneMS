@@ -1,0 +1,6 @@
+# Northern Barracks: Levian pays the Hekaton battle reward. Squads form at
+# the Kritias Blundell (2230002) the map already places
+[[npc]]
+id = 2230206
+x = 500
+y = -270

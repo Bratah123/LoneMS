@@ -15,21 +15,28 @@
 #include "game/combat/combat.h"
 #include "game/constants/field/field_attack_obj_constants.h"
 #include "game/constants/skill/combat_constants.h"
+#include "game/field/field.h"
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
+#include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
 #include "game/skill/skill_level.h"
+#include "game/stat/character_temporary_stat.h"
+#include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
 #include "net/packet.h"
 #include "net/packets/field/field_attack_obj_packet.h"
 #include "net/packets/user/user_packet.h"
+#include "net/packets/wvs_context/wvs_context_packet.h"
 #include "user/combat/user_skills.h"
 #include "user/companion/user_summoned.h"
+#include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
 #include "util/time.h"
 #include "wz/field_attack_obj_info.h"
+#include "wz/field_info.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::field {
@@ -70,6 +77,92 @@ constexpr int64_t kHypogramVelocityScale = 10;
 // OnB2BodyResult 0x14DB938 -> BX flag: 0 the owner's bodies, 1 a copy
 constexpr uint8_t kOwnerBodiesFlag = 0;
 constexpr uint8_t kCopyBodiesFlag = 1;
+
+constexpr int32_t kAimBox2DSkill =
+    skill::SkillIdValue(skill::SkillId::kEventCannon1002);
+constexpr int32_t kSealHarpoonSkill =
+    skill::SkillIdValue(skill::SkillId::kEventSealHarpoon);
+// CFieldAttackObj::CreateAct 0x877E60: act 4 + n plays act/attack/n
+constexpr uint32_t kFirstAttackAct = 4;
+// CUserLocal::FireAimBox2D 0x15376E0 sends friction and restitution 0
+constexpr uint16_t kAimBox2DBodyFriction = 0;
+constexpr uint16_t kAimBox2DBodyRestitution = 0;
+
+using Cts = stat::CharacterTemporaryStat;
+
+// The buff a boarding gives, by the object's attackInfo skill
+struct BoardBuff {
+  int32_t skill_id = 0;
+  Cts stat = Cts{};
+};
+// OnTemporaryStatSet 0x16F228C starts the aim, 0x16F2352 the sniping mode
+constexpr auto kBoardBuffs = std::to_array<BoardBuff>({
+    {.skill_id = kAimBox2DSkill, .stat = Cts::kAimBox2D},
+    {.skill_id = kSealHarpoonSkill, .stat = Cts::kCursorSniping},
+});
+
+[[nodiscard]] const BoardBuff* FindBoardBuff(const int32_t skill_id) {
+  const auto* found =
+      std::ranges::find(kBoardBuffs, skill_id, &BoardBuff::skill_id);
+  return found != kBoardBuffs.end() ? found : nullptr;
+}
+
+void GiveBoardBuff(user::User& user, const int32_t attack_skill_id,
+                   const FieldAttackObjClock::time_point now) {
+  const BoardBuff* buff = FindBoardBuff(attack_skill_id);
+  if (buff == nullptr) {
+    return;
+  }
+  const skill::SkillLevel level =
+      skill::GetSkillLevel(user.character_data(), buff->skill_id);
+  if (level.level <= 0 || level.entry == nullptr) {
+    util::LogWarn("[FieldAttackObj] {} has no level of boarding skill {}",
+                  user.character_id(), buff->skill_id);
+    return;
+  }
+  stat::TemporaryStatEntry entry = skill::MakeSkillTemporaryStat(
+      buff->stat, level.level, *level.entry, level.level, now);
+  if (buff->stat == Cts::kAimBox2D) {
+    const std::chrono::milliseconds aim =
+        constants::kAimBox2DTimerTotalTime + constants::kAimBox2DBuffSlack;
+    entry.duration_ms = static_cast<int32_t>(aim.count());
+    entry.expire = now + aim;
+  }
+  user.buffs().SetTemporaryStat(std::span(&entry, 1));
+}
+
+void StripBoardBuff(user::User& user, const int32_t attack_skill_id) {
+  const BoardBuff* buff = FindBoardBuff(attack_skill_id);
+  if (buff != nullptr &&
+      user.buffs().temporary_stats().GetReason(buff->stat) == buff->skill_id) {
+    user.buffs().ResetTemporaryStat(buff->skill_id);
+  }
+}
+
+// RideVehicle from the airplane's attackInfo vehicle skill (80001331)
+[[nodiscard]] bool GiveAirplaneRide(user::User& user,
+                                    const int32_t vehicle_skill_id,
+                                    const FieldAttackObjClock::time_point now) {
+  const skill::SkillLevel level =
+      skill::GetSkillLevel(user.character_data(), vehicle_skill_id);
+  if (level.level <= 0 || level.entry == nullptr) {
+    return false;
+  }
+  std::optional<skill::BuffPlan> plan =
+      skill::PlanGenericBuff(*level.entry, level.level, now);
+  if (!plan || plan->count == 0) {
+    return false;
+  }
+  // 80001331 time is 60000, the 60 s ride, so it counts milliseconds
+  const int32_t ride_ms = level.entry->GetLevelData(level.level).time();
+  for (stat::TemporaryStatEntry& entry :
+       std::span(plan->stats).first(plan->count)) {
+    entry.duration_ms = ride_ms;
+    entry.expire = now + std::chrono::milliseconds(ride_ms);
+  }
+  user.buffs().SetTemporaryStat(plan->entries());
+  return true;
+}
 
 // A body MakePhysicalShape 0x1533D30 fires while a keydown is held
 struct HeldKeydownBody {
@@ -235,6 +328,48 @@ constexpr auto kShotBodies = std::to_array<ShotBody>({
   return std::nullopt;
 }
 
+// Why a cannon ball may not leave the boarded cannon
+[[nodiscard]] std::optional<std::string_view> CheckAimBox2DBody(
+    const user::User& owner, const FieldAttackObj& obj,
+    const B2BodyRequest& request, const wz::SkillLevelData& data,
+    const FieldAttackObjClock::time_point now) {
+  if (request.skill_id != kAimBox2DSkill ||
+      owner.buffs().temporary_stats().GetReason(Cts::kAimBox2D) !=
+          kAimBox2DSkill) {
+    return "no aim buff from this cannon";
+  }
+  if (obj.shots >= data.bullet_count()) {
+    return "past bulletCount";
+  }
+  if (obj.shots > 0 &&
+      now - obj.last_shot < std::chrono::milliseconds(data.sub_time()) -
+                                constants::kAimBox2DShotIntervalSlack) {
+    return "sooner than subTime";
+  }
+  // FireAimBox2D starts at the object plus (u, v) plus s along the shot
+  const int32_t reach = data.s() + constants::kAimBox2DBodyStartSlack;
+  if (!IsWithin(request.x, obj.x, std::abs(data.u()) + reach) ||
+      !IsWithin(request.y, obj.y + data.v(), reach)) {
+    return "too far from its cannon";
+  }
+  if (request.density != data.q() ||
+      request.friction != kAimBox2DBodyFriction ||
+      request.restitution != kAimBox2DBodyRestitution) {
+    return "not the cannon's fixture";
+  }
+  // AIMPOWERBAR scales the aimed force by 0..100 percent
+  const int64_t speed_squared =
+      (int64_t{request.vx} * request.vx) + (int64_t{request.vy} * request.vy);
+  const int64_t aimed_squared =
+      (int64_t{data.x()} * data.x()) + (int64_t{data.y()} * data.y());
+  if (speed_squared * util::kPercent >
+      aimed_squared *
+          (util::kPercent + constants::kB2BodySpeedSquaredSlackPercent)) {
+    return "faster than the aimed force";
+  }
+  return std::nullopt;
+}
+
 }  // namespace
 
 bool IsShotBodySkill(const int32_t skill_id) {
@@ -246,11 +381,11 @@ bool IsShotBodyEndSkill(const int32_t skill_id) {
 }
 
 bool IsPlacedFieldAttackObjSkill(const int32_t skill_id) {
-  return skill_id == kArrowBlasterAttackSkill;
+  return skill_id == kArrowBlasterAttackSkill || skill_id == kSealHarpoonSkill;
 }
 
 bool IsTrackedB2BodySkill(const int32_t skill_id) {
-  return skill_id == kArrowBlasterAttackSkill ||
+  return skill_id == kArrowBlasterAttackSkill || skill_id == kAimBox2DSkill ||
          FindHeldKeydownBody(skill_id) != nullptr ||
          FindShotBody(skill_id) != nullptr || IsShotBodyEndSkill(skill_id);
 }
@@ -259,6 +394,27 @@ bool ArrowPlaterObjRequest::Decode(net::InPacket& packet) {
   flip = packet.Decode1() != 0;
   x = static_cast<int32_t>(packet.Decode4());
   y = static_cast<int32_t>(packet.Decode4());
+  return !packet.failed();
+}
+
+bool FieldAttackObjBoardRequest::Decode(net::InPacket& packet) {
+  id = packet.Decode4();
+  x = static_cast<int32_t>(packet.Decode4());
+  y = static_cast<int32_t>(packet.Decode4());
+  return !packet.failed();
+}
+
+bool FieldAttackObjGetOffRequest::Decode(net::InPacket& packet) {
+  id = packet.Decode4();
+  unknown_get_off_flag = packet.Decode1();
+  return !packet.failed();
+}
+
+bool FieldAttackObjPushActRequest::Decode(net::InPacket& packet) {
+  id = packet.Decode4();
+  owner_id = packet.Decode4();
+  act = packet.Decode4();
+  flip = packet.Decode1() != 0;
   return !packet.failed();
 }
 
@@ -374,13 +530,17 @@ void FieldAttackObjPool::OnArrowPlaterObjRequest(
     }
     Remove(placed->id, users);
   }
-  if (objects_.size() >= constants::kMaxFieldAttackObjs) {
+  if (SkillObjectRoom() == 0) {
     refuse("the field holds the most objects");
     return;
   }
   const ObjectId id = objects_.Insert(
       FieldAttackObj{.template_id = attack->template_id,
                      .owner_id = owner.character_id(),
+                     .placed_row = std::nullopt,
+                     .shots = 0,
+                     .push_acts = 0,
+                     .last_shot = now,
                      .attack_skill_id = attack->skill_id,
                      .attack_index = attack->index,
                      .x = request.x,
@@ -412,16 +572,20 @@ bool FieldAttackObjPool::OnB2BodyRequest(
     return false;
   }
   const ShotBody* shot = FindShotBody(request.skill_id);
-  if (FieldAttackObj* obj =
-          FindOwnedMutable(owner.character_id(), request.skill_id)) {
-    if (!IsWithin(request.x, obj->x, constants::kMaxB2BodyOffsetX) ||
-        !IsWithin(request.y, obj->y, constants::kMaxB2BodyOffsetY)) {
+  FieldAttackObj* obj =
+      FindOwnedMutable(owner.character_id(), request.skill_id);
+  const bool aim_body = obj != nullptr && obj->placed_row.has_value();
+  if (obj != nullptr) {
+    if (!aim_body &&
+        (!IsWithin(request.x, obj->x, constants::kMaxB2BodyOffsetX) ||
+         !IsWithin(request.y, obj->y, constants::kMaxB2BodyOffsetY))) {
       drop("too far from its object");
       return false;
     }
-    if (request.density != constants::kArrowBlasterBodyDensity ||
-        request.friction != constants::kArrowBlasterBodyFriction ||
-        request.restitution != constants::kArrowBlasterBodyRestitution) {
+    if (!aim_body &&
+        (request.density != constants::kArrowBlasterBodyDensity ||
+         request.friction != constants::kArrowBlasterBodyFriction ||
+         request.restitution != constants::kArrowBlasterBodyRestitution)) {
       drop("not the Arrow Blaster's fixture");
       return false;
     }
@@ -469,10 +633,16 @@ bool FieldAttackObjPool::OnB2BodyRequest(
       (int64_t{request.vx} * request.vx) + (int64_t{request.vy} * request.vy);
   const int64_t aimed_squared =
       (int64_t{data.x()} * data.x()) + (int64_t{data.y()} * data.y());
-  if (!IsWithin(request.vx, 0, constants::kMaxB2BodyVelocity) ||
-      !IsWithin(request.vy, 0, constants::kMaxB2BodyVelocity) ||
-      std::abs(speed_squared - aimed_squared) * util::kPercent >
-          aimed_squared * constants::kB2BodySpeedSquaredSlackPercent) {
+  if (aim_body) {
+    if (const auto refused =
+            CheckAimBox2DBody(owner, *obj, request, data, now)) {
+      drop(*refused);
+      return false;
+    }
+  } else if (!IsWithin(request.vx, 0, constants::kMaxB2BodyVelocity) ||
+             !IsWithin(request.vy, 0, constants::kMaxB2BodyVelocity) ||
+             std::abs(speed_squared - aimed_squared) * util::kPercent >
+                 aimed_squared * constants::kB2BodySpeedSquaredSlackPercent) {
     drop("not the skill's speed");
     return false;
   }
@@ -485,7 +655,17 @@ bool FieldAttackObjPool::OnB2BodyRequest(
     return false;
   }
   // Box2DObjThough 0x878470 and MakePhysicalShape add tTime to the clock as ms
-  const int32_t life_ms = data.time();
+  const int32_t life_ms =
+      aim_body ? std::min<int32_t>(
+                     data.time(),
+                     std::chrono::duration_cast<std::chrono::milliseconds>(
+                         constants::kAimBox2DBodyLife)
+                         .count())
+               : data.time();
+  if (aim_body) {
+    ++obj->shots;
+    obj->last_shot = now;
+  }
   const FieldAttackObjClock::time_point life_end =
       now + std::chrono::milliseconds(life_ms);
   bodies_.push_back(
@@ -728,14 +908,25 @@ void FieldAttackObjPool::EraseBodies(const FieldAttackObjClock::time_point now,
 
 void FieldAttackObjPool::RemoveOwned(const uint32_t owner_id,
                                      const UserPool& users) {
+  const FieldAttackObjClock::time_point now = FieldAttackObjClock::now();
+  GetOff(owner_id, now, users);
+  if (const auto ride = std::ranges::find(airplane_rides_, owner_id,
+                                          &AirplaneRide::character_id);
+      ride != airplane_rides_.end()) {
+    const int32_t vehicle_skill_id = ride->vehicle_skill_id;
+    airplane_rides_.erase(ride);
+    if (user::User* rider = users.Find(owner_id)) {
+      rider->buffs().ResetTemporaryStat(vehicle_skill_id);
+    }
+  }
   // Erase moves the last object into the hole, which this loop already checked
   for (size_t i = objects_.size(); i > 0; --i) {
     const FieldAttackObj& obj = objects_.objects()[i - 1];
-    if (obj.owner_id == owner_id) {
+    if (!obj.placed_row && obj.owner_id == owner_id) {
       Remove(obj.id, users);
     }
   }
-  EraseBodies(FieldAttackObjClock::now(), owner_id);
+  EraseBodies(now, owner_id);
   std::erase_if(broadside_shell_counts_,
                 [owner_id](const BroadsideShellCount& count) {
                   return count.owner_id == owner_id;
@@ -792,6 +983,377 @@ FieldAttackObj* FieldAttackObjPool::FindOwnedMutable(
   return nullptr;
 }
 
+FieldAttackObj* FieldAttackObjPool::FindBoardedMutable(
+    const uint32_t character_id) {
+  if (character_id == 0) {
+    return nullptr;
+  }
+  for (FieldAttackObj& obj : objects_.objects()) {
+    if (obj.placed_row && obj.owner_id == character_id) {
+      return &obj;
+    }
+  }
+  return nullptr;
+}
+
+const FieldAttackObj* FieldAttackObjPool::FindBoarded(
+    const uint32_t character_id) const {
+  if (character_id == 0) {
+    return nullptr;
+  }
+  for (const FieldAttackObj& obj : objects_.objects()) {
+    if (obj.placed_row && obj.owner_id == character_id) {
+      return &obj;
+    }
+  }
+  return nullptr;
+}
+
+size_t FieldAttackObjPool::SkillObjectRoom() const {
+  const auto gone = static_cast<size_t>(
+      std::ranges::count(placed_rows_, PlacedPhase::kGone, &PlacedRow::phase));
+  const size_t taken = objects_.size() + gone;
+  return taken >= constants::kMaxFieldAttackObjs
+             ? 0
+             : constants::kMaxFieldAttackObjs - taken;
+}
+
+void FieldAttackObjPool::EnablePlaced(
+    const wz::FieldTemplate& field_template,
+    const FieldAttackObjClock::time_point now) {
+  if (!placed_rows_.empty()) {
+    util::LogWarn("[FieldAttackObj] placed objects enabled twice");
+    return;
+  }
+  placed_spawns_ = field_template.field_attack_obj_spawns();
+  const wz::FieldAttackObjInfo& info = wz::FieldAttackObjInfo::Get();
+  for (size_t i = 0; i < placed_spawns_.size(); ++i) {
+    const wz::FieldAttackObjSpawn& spawn = placed_spawns_[i];
+    if (!spawn.anchored || info.GetTemplate(spawn.template_id) == nullptr) {
+      util::LogWarn(
+          "[FieldAttackObj] fieldAttackObj row {} (template {}, tag {}) "
+          "skipped: no tagged object or template",
+          i, spawn.template_id, spawn.tag);
+      continue;
+    }
+    if (placed_rows_.size() >= constants::kMaxPlacedFieldAttackObjs) {
+      util::LogWarn("[FieldAttackObj] fieldAttackObj rows past {} skipped",
+                    constants::kMaxPlacedFieldAttackObjs);
+      break;
+    }
+    placed_rows_.push_back(
+        PlacedRow{.spawn_row = static_cast<uint8_t>(i),
+                  .object_id = 0,
+                  .phase = PlacedPhase::kFree,
+                  .deadline = FieldAttackObjClock::time_point::max()});
+    if (CreatePlaced(static_cast<uint8_t>(placed_rows_.size() - 1), now) ==
+        nullptr) {
+      placed_rows_.pop_back();
+      util::LogWarn("[FieldAttackObj] fieldAttackObj row {} skipped: full", i);
+    }
+  }
+  util::LogDebug("[FieldAttackObj] {} placed objects enabled",
+                 placed_rows_.size());
+}
+
+FieldAttackObj* FieldAttackObjPool::CreatePlaced(
+    const uint8_t row, const FieldAttackObjClock::time_point now) {
+  PlacedRow& placed = placed_rows_[row];
+  const wz::FieldAttackObjSpawn& spawn = placed_spawns_[placed.spawn_row];
+  if (objects_.size() >= constants::kMaxFieldAttackObjs) {
+    return nullptr;
+  }
+  // GetConnectAbleAimBox2DSkill 0x8779B0 reads attackInfo 0, the lowest index
+  const wz::FieldAttackObjAttackInfo* attack = nullptr;
+  for (const wz::FieldAttackObjAttackInfo& info :
+       wz::FieldAttackObjInfo::Get().attack_infos()) {
+    if (info.template_id == spawn.template_id &&
+        (attack == nullptr || info.index < attack->index)) {
+      attack = &info;
+    }
+  }
+  const ObjectId id = objects_.Insert(FieldAttackObj{
+      .template_id = spawn.template_id,
+      .owner_id = 0,
+      .placed_row = row,
+      .shots = 0,
+      .push_acts = 0,
+      .last_shot = now,
+      .attack_skill_id = attack != nullptr ? attack->skill_id : 0,
+      .attack_index = attack != nullptr ? attack->index : uint8_t{0},
+      .x = spawn.x,
+      .y = spawn.y,
+      .flip = spawn.flip,
+      .created = now,
+      .expires = FieldAttackObjClock::time_point::max(),
+      .body_window_start = now,
+      .body_window_count = 0});
+  FieldAttackObj* created = objects_.Find(id);
+  created->id = id;
+  placed.object_id = id;
+  placed.phase = PlacedPhase::kFree;
+  placed.deadline = FieldAttackObjClock::time_point::max();
+  return created;
+}
+
+void FieldAttackObjPool::DisablePlaced(const UserPool& users) {
+  for (const PlacedRow& row : placed_rows_) {
+    const FieldAttackObj* obj = objects_.Find(row.object_id);
+    if (obj == nullptr) {
+      continue;
+    }
+    const uint32_t rider = obj->owner_id;
+    const int32_t attack_skill_id = obj->attack_skill_id;
+    Remove(row.object_id, users);
+    if (user::User* user = users.Find(rider)) {
+      StripBoardBuff(*user, attack_skill_id);
+    }
+  }
+  placed_rows_.clear();
+  placed_spawns_ = {};
+}
+
+void FieldAttackObjPool::OnBoardRequest(
+    user::User& user, const FieldAttackObjBoardRequest& request,
+    const FieldAttackObjClock::time_point now, const UserPool& users) {
+  FieldAttackObj* obj = objects_.Find(request.id);
+  if (obj == nullptr) {
+    util::LogDebug("[FieldAttackObj] {} boarding of object {} refused: none",
+                   user.character_id(), request.id);
+    user.socket().SendPacket(net::packets::wvs_context::StatChanged(
+        user.character_data(), 0,
+        net::packets::wvs_context::ExclRequestAnswer()));
+    return;
+  }
+  const auto refuse = [&](const std::string_view reason) {
+    util::LogDebug("[FieldAttackObj] {} boarding of object {} refused: {}",
+                   user.character_id(), obj->id, reason);
+    user.socket().SendPacket(net::packets::field_attack_obj::ResultBoard(
+        obj->id, false, user.character_id(), obj->owner_id));
+  };
+  const wz::FieldAttackObjTemplate* fao_template =
+      wz::FieldAttackObjInfo::Get().GetTemplate(obj->template_id);
+  if (!obj->placed_row || fao_template == nullptr ||
+      !fao_template->board_able) {
+    refuse("not a boardable placed object");
+    return;
+  }
+  if (obj->owner_id != 0) {
+    refuse("someone rides it");
+    return;
+  }
+  if (user.dead()) {
+    refuse("the character is dead");
+    return;
+  }
+  if (FindBoarded(user.character_id()) != nullptr) {
+    refuse("the character rides another object");
+    return;
+  }
+  if (user.buffs().temporary_stats().GetValue(Cts::kRideVehicle) != 0) {
+    refuse("the character rides a vehicle");
+    return;
+  }
+  if (!IsWithin(user.position().x, obj->x, fao_template->range) ||
+      !IsWithin(user.position().y, obj->y, fao_template->range)) {
+    refuse("out of the template's range");
+    return;
+  }
+  const uint32_t boarder = user.character_id();
+  const ObjectId id = obj->id;
+  const int32_t template_id = obj->template_id;
+  const int32_t attack_skill_id = obj->attack_skill_id;
+  obj->owner_id = boarder;
+  obj->shots = 0;
+  obj->push_acts = 0;
+  PlacedRow& row = placed_rows_[*obj->placed_row];
+  const bool airplane = IsEventVehicleSkill(attack_skill_id);
+  row.phase = airplane ? PlacedPhase::kTakingOff : PlacedPhase::kBoarded;
+  row.deadline = airplane ? now + constants::kAirplaneAfterDescTime
+                          : FieldAttackObjClock::time_point::max();
+  users.Broadcast(
+      net::packets::field_attack_obj::ResultBoard(id, true, boarder, boarder));
+  GiveBoardBuff(user, attack_skill_id, now);
+  util::LogDebug("[FieldAttackObj] {} boarded object {} (template {})", boarder,
+                 id, template_id);
+}
+
+void FieldAttackObjPool::OnGetOffRequest(
+    const user::User& user, const FieldAttackObjGetOffRequest& request,
+    const FieldAttackObjClock::time_point now, const UserPool& users) {
+  FieldAttackObj* obj = objects_.Find(request.id);
+  if (obj == nullptr) {
+    util::LogDebug("[FieldAttackObj] {} get off object {} refused: none",
+                   user.character_id(), request.id);
+    user.socket().SendPacket(net::packets::wvs_context::StatChanged(
+        user.character_data(), 0,
+        net::packets::wvs_context::ExclRequestAnswer()));
+    return;
+  }
+  if (!obj->placed_row || obj->owner_id != user.character_id()) {
+    util::LogDebug(
+        "[FieldAttackObj] {} get off object {} refused: not its boarder",
+        user.character_id(), obj->id);
+    user.socket().SendPacket(
+        net::packets::field_attack_obj::ResultGetOff(obj->id, false));
+    return;
+  }
+  util::LogDebug("[FieldAttackObj] {} gets off object {} (flag {})",
+                 user.character_id(), obj->id, request.unknown_get_off_flag);
+  Unboard(*obj, now, users);
+}
+
+void FieldAttackObjPool::OnPushActRequest(
+    const user::User& user, const FieldAttackObjPushActRequest& request,
+    const UserPool& users) {
+  FieldAttackObj* obj = objects_.Find(request.id);
+  const auto drop = [&](const std::string_view reason) {
+    util::LogDebug("[FieldAttackObj] {} push act {} on object {} dropped: {}",
+                   user.character_id(), request.act, request.id, reason);
+  };
+  if (obj == nullptr || !obj->placed_row ||
+      obj->owner_id != user.character_id() ||
+      request.owner_id != user.character_id()) {
+    drop("not its boarder");
+    return;
+  }
+  // DoActiveFiledAttackObjSkill 0x87A060 pushes only an aim skill's act
+  if (obj->attack_skill_id != kAimBox2DSkill ||
+      request.act != kFirstAttackAct + obj->attack_index) {
+    drop("not the cannon's attack act");
+    return;
+  }
+  const skill::SkillLevel level =
+      skill::GetSkillLevel(user.character_data(), kAimBox2DSkill);
+  if (level.level <= 0 || level.entry == nullptr ||
+      obj->push_acts >= level.entry->GetLevelData(level.level).bullet_count()) {
+    drop("past bulletCount");
+    return;
+  }
+  ++obj->push_acts;
+  users.Broadcast(net::packets::field_attack_obj::FieldAttackObjPushAct(
+                      obj->id, request.act, request.flip),
+                  &user);
+}
+
+void FieldAttackObjPool::GetOff(const uint32_t character_id,
+                                const FieldAttackObjClock::time_point now,
+                                const UserPool& users) {
+  if (FieldAttackObj* obj = FindBoardedMutable(character_id)) {
+    Unboard(*obj, now, users);
+  }
+}
+
+void FieldAttackObjPool::Unboard(FieldAttackObj& obj,
+                                 const FieldAttackObjClock::time_point now,
+                                 const UserPool& users) {
+  const uint32_t rider = obj.owner_id;
+  const int32_t attack_skill_id = obj.attack_skill_id;
+  obj.owner_id = 0;
+  obj.shots = 0;
+  obj.push_acts = 0;
+  if (obj.placed_row) {
+    PlacedRow& row = placed_rows_[*obj.placed_row];
+    row.phase = PlacedPhase::kLeaving;
+    row.deadline =
+        now + std::chrono::seconds(placed_spawns_[row.spawn_row].destroy_time);
+  }
+  users.Broadcast(net::packets::field_attack_obj::ResultGetOff(obj.id, true));
+  if (user::User* user = users.Find(rider)) {
+    StripBoardBuff(*user, attack_skill_id);
+  }
+}
+
+bool FieldAttackObjPool::HasAirplaneRide(const uint32_t character_id) const {
+  return std::ranges::contains(airplane_rides_, character_id,
+                               &AirplaneRide::character_id);
+}
+
+void FieldAttackObjPool::EndAirplaneRide(const uint32_t character_id) {
+  std::erase_if(airplane_rides_, [character_id](const AirplaneRide& ride) {
+    return ride.character_id == character_id;
+  });
+}
+
+bool FieldAttackObjPool::TakeHarpoonSeal(
+    const ObjectId mob_id, const std::chrono::seconds sealed_cooltime,
+    const FieldAttackObjClock::time_point now) {
+  std::erase_if(harpoon_seals_,
+                [now](const HarpoonSeal& seal) { return seal.ready <= now; });
+  if (std::ranges::contains(harpoon_seals_, mob_id, &HarpoonSeal::mob_id) ||
+      harpoon_seals_.size() >= constants::kMaxSealedMobs) {
+    return false;
+  }
+  harpoon_seals_.push_back(
+      HarpoonSeal{.mob_id = mob_id, .ready = now + sealed_cooltime});
+  return true;
+}
+
+void FieldAttackObjPool::TakeOff(PlacedRow& row,
+                                 const FieldAttackObjClock::time_point now,
+                                 const UserPool& users) {
+  const std::chrono::seconds regen(placed_spawns_[row.spawn_row].regen_time);
+  FieldAttackObj* obj = objects_.Find(row.object_id);
+  if (obj == nullptr) {
+    row.phase = PlacedPhase::kGone;
+    row.deadline = now + regen;
+    return;
+  }
+  const uint32_t rider = obj->owner_id;
+  const int32_t vehicle_skill_id = obj->attack_skill_id;
+  const ObjectId id = obj->id;
+  obj->owner_id = 0;
+  users.Broadcast(net::packets::field_attack_obj::ResultGetOff(id, true));
+  Remove(id, users);
+  row.object_id = 0;
+  row.phase = PlacedPhase::kGone;
+  row.deadline = now + regen;
+  user::User* user = users.Find(rider);
+  if (user == nullptr || user->dead() ||
+      !GiveAirplaneRide(*user, vehicle_skill_id, now)) {
+    util::LogDebug("[FieldAttackObj] {} airplane {} took off with no rider",
+                   rider, id);
+    return;
+  }
+  EndAirplaneRide(rider);
+  airplane_rides_.push_back(AirplaneRide{.character_id = rider,
+                                         .vehicle_skill_id = vehicle_skill_id});
+}
+
+void FieldAttackObjPool::UpdatePlaced(const FieldAttackObjClock::time_point now,
+                                      const UserPool& users) {
+  for (size_t i = 0; i < placed_rows_.size(); ++i) {
+    PlacedRow& row = placed_rows_[i];
+    if (row.deadline > now) {
+      continue;
+    }
+    const std::chrono::seconds regen(placed_spawns_[row.spawn_row].regen_time);
+    switch (row.phase) {
+      case PlacedPhase::kTakingOff:
+        TakeOff(row, now, users);
+        break;
+      case PlacedPhase::kLeaving:
+        Remove(row.object_id, users);
+        row.object_id = 0;
+        row.phase = PlacedPhase::kGone;
+        row.deadline = now + regen;
+        break;
+      case PlacedPhase::kGone:
+        if (const FieldAttackObj* created =
+                CreatePlaced(static_cast<uint8_t>(i), now)) {
+          users.Broadcast(
+              net::packets::field_attack_obj::ObjCreatePacket(*created));
+        } else {
+          row.deadline = now + regen;
+        }
+        break;
+      case PlacedPhase::kFree:
+      case PlacedPhase::kBoarded:
+        break;
+    }
+  }
+}
+
 void FieldAttackObjPool::SendEnterField(const user::User& user) const {
   for (const FieldAttackObj& obj : objects_.objects()) {
     user.socket().SendPacket(
@@ -809,6 +1371,9 @@ void FieldAttackObjPool::Update(const FieldAttackObjClock::time_point now,
     }
   }
   EraseBodies(now, 0);
+  if (!placed_rows_.empty()) {
+    UpdatePlaced(now, users);
+  }
 }
 
 void FieldAttackObjPool::Remove(const ObjectId id, const UserPool& users) {

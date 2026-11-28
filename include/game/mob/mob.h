@@ -68,6 +68,8 @@ struct DamageResult {
   int64_t dealt = 0;
   bool killed = false;
   int64_t hp_after = 0;
+  // The lethal hit of a seal_on_death mob, which stays in the field
+  bool sealed = false;
 };
 
 // One status of MobStat::DecodeTemporary 0xD29020: n, r, t, then its trailer
@@ -289,6 +291,11 @@ struct MobSpawnTraits {
   uint32_t blocked_attacks = 0;
   MobMoveControl move_control = MobMoveControl::kController;
   bool wander_left = false;
+  // Lethal damage seals the mob (CMob m_bSealedInsteadDead) instead of a death
+  bool seal_on_death = false;
+  // Enters sealed, so LP 761 carries the flag from the first packet
+  bool sealed = false;
+  bool flip = false;
 
   friend bool operator==(const MobSpawnTraits&,
                          const MobSpawnTraits&) = default;
@@ -503,6 +510,13 @@ class Mob {
   [[nodiscard]] bool HasForcedAttack(int32_t attack_index,
                                      MobStatClock::time_point now) const;
   bool TakeForcedAttack(int32_t attack_index, MobStatClock::time_point now);
+  void ArmForcedSkill(const MobStatClock::time_point until) {
+    forced_skill_until_ = until;
+  }
+  [[nodiscard]] bool PlaysForcedSkill(
+      const MobStatClock::time_point now) const {
+    return now < forced_skill_until_;
+  }
   [[nodiscard]] bool AwaitsCastingBarAttack(MobStatClock::time_point now) const;
   [[nodiscard]] uint32_t forced_attacks_taken() const {
     return forced_attacks_taken_;
@@ -555,7 +569,16 @@ class Mob {
     blocked_attacks_ = traits.blocked_attacks;
     move_control_ = traits.move_control;
     wander_left_ = traits.wander_left;
+    seal_on_death_ = traits.seal_on_death;
+    sealed_instead_of_dead_ = traits.sealed;
   }
+  // A sealed mob stays in the field, takes no damage and is not dead
+  [[nodiscard]] bool sealed() const { return sealed_instead_of_dead_; }
+  [[nodiscard]] bool seal_on_death() const { return seal_on_death_; }
+  // Keeps the HP, so a sealed core reopens with what it had
+  void Seal() { sealed_instead_of_dead_ = true; }
+  // hp <= 0 keeps the current HP, and a mob sealed at 0 gets max HP
+  void Unseal(int64_t hp);
 
   // The registered AI, or null for the WZ default
   [[nodiscard]] MobBehavior* behavior() const { return behavior_.get(); }
@@ -678,6 +701,7 @@ class Mob {
   int32_t mp_;
   int32_t maple_point_reward_ = 0;
   bool sealed_instead_of_dead_ = false;
+  bool seal_on_death_ = false;
   bool has_forced_stat_ = false;
   bool banban_casting_ = false;
   int32_t appear_option_ = 0;
@@ -722,6 +746,7 @@ class Mob {
   MobStatClock::time_point controller_pinned_until_;
   MobAttackWindow forced_attack_;
   uint32_t forced_attacks_taken_ = 0;
+  MobStatClock::time_point forced_skill_until_;
   MobAttackWindow refused_attack_;
   MobAttackWindow reported_attack_;
   MobAttackWindow area_attack_reports_;

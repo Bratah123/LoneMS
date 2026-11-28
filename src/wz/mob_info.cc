@@ -56,9 +56,8 @@ Range CollectAdded(std::vector<T>& values, WzProperty dir, Add add) {
 }
 
 [[noreturn]] void ThrowMobFormData(const int32_t template_id,
-                                  const std::string_view what) {
-  throw std::runtime_error(
-      std::format("Mob.wz mob {}: {}", template_id, what));
+                                   const std::string_view what) {
+  throw std::runtime_error(std::format("Mob.wz mob {}: {}", template_id, what));
 }
 
 Range CollectMobTrans(std::vector<MobTransInfo>& out, const WzProperty dir,
@@ -122,8 +121,8 @@ Range CollectMobPassives(std::vector<MobSkillRef>& out, const WzProperty dir,
     if (out.size() - before == game::constants::kMaxMobPassiveSkills) {
       ThrowMobFormData(template_id, "passive names too many skills");
     }
-    out.push_back({.skill = entry.GetInt("skill", 0),
-                   .level = entry.GetInt("level", 0)});
+    out.push_back(
+        {.skill = entry.GetInt("skill", 0), .level = entry.GetInt("level", 0)});
   }
   return {.offset = before, .count = out.size() - before};
 }
@@ -958,11 +957,13 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
     const std::string name = std::format("attack{}", index + 1);
     const MobTemplate* image = &mob;
     for (int32_t hop = 0; hop <= kMaxLinkHops && image != nullptr; ++hop) {
-      if (const WzProperty node = image->property_[name].ResolveUol()["info"];
-          node.valid()) {
+      const WzProperty action = image->property_[name].ResolveUol();
+      if (const WzProperty node = action["info"]; node.valid()) {
         return node;
       }
-      image = info.GetMobTemplate(image->link_);
+      const int32_t action_link = action.GetInt("link", 0);
+      image =
+          info.GetMobTemplate(action_link != 0 ? action_link : image->link_);
     }
     return WzProperty{};
   };

@@ -8,6 +8,7 @@
 #include "game/field/pool/field_attack_obj_pool.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
+#include "net/packets/wvs_context/wvs_context_packet.h"
 #include "server/channel/channel_server.h"
 #include "user/combat/user_combat.h"
 #include "user/user.h"
@@ -28,6 +29,62 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kRequestArrowPlaterObj) {
   }
   field->field_attack_obj_pool().OnArrowPlaterObjRequest(
       client, request, std::chrono::steady_clock::now(), field->user_pool());
+}
+
+// CFieldAttackObjPool::RequestBoardFromLocalUser 0x87B870
+LONEMS_PACKET_HANDLER(ChannelServer,
+                      opcode::Client::kUserFieldAttackObjRequestBoarding) {
+  game::field::FieldAttackObjBoardRequest request;
+  if (!request.Decode(packet)) {
+    LogMalformed(server, client, "field attack object boarding");
+    client.socket().Close();
+    return;
+  }
+  game::field::Field* field = client.field();
+  if (field == nullptr) {
+    client.socket().SendPacket(net::packets::wvs_context::StatChanged(
+        client.character_data(), 0,
+        net::packets::wvs_context::ExclRequestAnswer()));
+    return;
+  }
+  field->field_attack_obj_pool().OnBoardRequest(
+      client, request, std::chrono::steady_clock::now(), field->user_pool());
+}
+
+// CFieldAttackObjPool::RequestGetOffFromLocalUser 0x87B5C0
+LONEMS_PACKET_HANDLER(ChannelServer,
+                      opcode::Client::kUserFieldAttackObjRequestGetOff) {
+  game::field::FieldAttackObjGetOffRequest request;
+  if (!request.Decode(packet)) {
+    LogMalformed(server, client, "field attack object get off");
+    client.socket().Close();
+    return;
+  }
+  game::field::Field* field = client.field();
+  if (field == nullptr) {
+    client.socket().SendPacket(net::packets::wvs_context::StatChanged(
+        client.character_data(), 0,
+        net::packets::wvs_context::ExclRequestAnswer()));
+    return;
+  }
+  field->field_attack_obj_pool().OnGetOffRequest(
+      client, request, std::chrono::steady_clock::now(), field->user_pool());
+}
+
+// CFieldAttackObj::PushAct 0x879F50
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kFieldAttackObjPushAct) {
+  game::field::FieldAttackObjPushActRequest request;
+  if (!request.Decode(packet)) {
+    LogMalformed(server, client, "field attack object push act");
+    client.socket().Close();
+    return;
+  }
+  game::field::Field* field = client.field();
+  if (field == nullptr) {
+    return;
+  }
+  field->field_attack_obj_pool().OnPushActRequest(client, request,
+                                                  field->user_pool());
 }
 
 // Hypogram bodies send types 0 and 3, Box2DObjThough 0x878110 type 4

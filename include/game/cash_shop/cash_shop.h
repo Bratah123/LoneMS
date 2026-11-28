@@ -9,6 +9,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "db/account_rows.h"
@@ -29,7 +30,7 @@ enum class CommodityGender : uint8_t {
 };
 
 [[nodiscard]] constexpr uint8_t CurrencyBit(const CashCurrency currency) {
-  return static_cast<uint8_t>(currency);
+  return std::to_underlying(currency);
 }
 
 // Which balances may pay for a commodity that names none
@@ -258,7 +259,7 @@ class CashShopInfo {
   [[nodiscard]] std::span<const uint32_t> GetCategoryItems(int32_t idx) const;
   [[nodiscard]] std::span<const uint32_t> GetHomeList(
       CashShopHomeList list) const {
-    return home_lists_[static_cast<size_t>(list)];
+    return home_lists_[std::to_underlying(list)];
   }
 
  private:

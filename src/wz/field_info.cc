@@ -725,7 +725,69 @@ SectionRange ParseFieldObstacles(const int32_t field_id, WzProperty image,
 struct FieldHazardRanges {
   SectionRange buff_zones;
   SectionRange obstacles;
+  SectionRange field_attack_obj_spawns;
 };
+
+SectionRange ParseFieldAttackObjSpawns(
+    const int32_t field_id, WzProperty dir,
+    std::vector<FieldAttackObjSpawn>& spawns) {
+  SectionRange range{
+      .offset = spawns.size(), .count = 0, .present = static_cast<bool>(dir)};
+  for (const WzProperty row : dir) {
+    if (spawns.size() - range.offset == kMaxFieldAttackObjSpawns) {
+      util::LogWarn("[Wz] Map.wz field {}: fieldAttackObj has over {} rows",
+                    field_id, kMaxFieldAttackObjSpawns);
+      break;
+    }
+    const std::string_view tag =
+        util::TrimAscii(row["regenObjTag"].GetString());
+    const int32_t template_id = row.GetInt("id", 0);
+    if (tag.empty() || template_id <= 0) {
+      continue;
+    }
+    spawns.push_back({.template_id = template_id,
+                      .tag = tag,
+                      .regen_time = row.GetInt("regenTime", 0),
+                      .destroy_time = row.GetInt("destroyTime", 0),
+                      .flip = row.GetInt("flip", 0) != 0});
+  }
+  range.count = spawns.size() - range.offset;
+  return range;
+}
+
+[[nodiscard]] bool TagListHas(std::string_view tags,
+                              const std::string_view tag) {
+  while (!tags.empty()) {
+    const size_t comma = tags.find(',');
+    if (util::TrimAscii(tags.substr(0, comma)) == tag) {
+      return true;
+    }
+    if (comma == std::string_view::npos) {
+      break;
+    }
+    tags.remove_prefix(comma + 1);
+  }
+  return false;
+}
+
+void ResolveFieldAttackObjSpawns(const FieldTemplate& field,
+                                 const std::span<FieldAttackObjSpawn> spawns) {
+  for (FieldAttackObjSpawn& spawn : spawns) {
+    const auto anchor = std::ranges::find_if(
+        field.tagged_objects(),
+        [&](const auto& object) { return TagListHas(object.tag, spawn.tag); });
+    if (anchor == field.tagged_objects().end()) {
+      util::LogWarn(
+          "[Wz] Map.wz field {}: fieldAttackObj tag '{}' marks no "
+          "object",
+          field.field_id(), spawn.tag);
+      continue;
+    }
+    spawn.x = anchor->x;
+    spawn.y = anchor->y;
+    spawn.anchored = true;
+  }
+}
 
 struct EscortNodeRange {
   SectionRange range;
@@ -1117,7 +1179,10 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
           {.buff_zones =
                ParseBuffZones(*field_id, image["BuffZone"], info.buff_zones_),
            .obstacles = ParseFieldObstacles(*field_id, image, obstacle_index,
-                                            info.obstacles_)});
+                                            info.obstacles_),
+           .field_attack_obj_spawns = ParseFieldAttackObjSpawns(
+               *field_id, image["info"]["fieldAttackObj"],
+               info.field_attack_obj_spawns_)});
       info.fields_.push_back(field);
     }
   }
@@ -1164,6 +1229,7 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
   info.no_skill_values_.shrink_to_fit();
   info.buff_zones_.shrink_to_fit();
   info.obstacles_.shrink_to_fit();
+  info.field_attack_obj_spawns_.shrink_to_fit();
   for (size_t i = 0; i < info.fields_.size(); ++i) {
     FieldTemplate& field = info.fields_[i];
     SectionRanges ranges = sorted_ranges[i];
@@ -1252,9 +1318,20 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
       if (!hazard.obstacles.present) {
         hazard.obstacles = linked.obstacles;
       }
+      if (!hazard.field_attack_obj_spawns.present) {
+        hazard.field_attack_obj_spawns = linked.field_attack_obj_spawns;
+      }
     }
     field.buff_zones_ = SliceSection(info.buff_zones_, hazard.buff_zones);
     field.obstacles_ = SliceSection(info.obstacles_, hazard.obstacles);
+    if (hazard.field_attack_obj_spawns.present) {
+      ResolveFieldAttackObjSpawns(
+          field, std::span(info.field_attack_obj_spawns_)
+                     .subspan(hazard.field_attack_obj_spawns.offset,
+                              hazard.field_attack_obj_spawns.count));
+    }
+    field.field_attack_obj_spawns_ = SliceSection(
+        info.field_attack_obj_spawns_, hazard.field_attack_obj_spawns);
   }
 
   info.stats_.fields = info.fields_.size();
@@ -1270,6 +1347,7 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
   info.stats_.escort_nodes = info.escort_nodes_.size();
   info.stats_.buff_zones = info.buff_zones_.size();
   info.stats_.obstacles = info.obstacles_.size();
+  info.stats_.field_attack_obj_spawns = info.field_attack_obj_spawns_.size();
 
   for (const WzProperty world_map : map_wz.root()["WorldMap"]) {
     for (const WzProperty spot : world_map["MapList"]) {

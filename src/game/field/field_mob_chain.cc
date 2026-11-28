@@ -144,10 +144,10 @@ void Field::ChainMobAttack(const user::User& controller, mob::Mob& mob,
   if (attack == nullptr || attack->after_attack == wz::kNoMobAfterAttack) {
     return;
   }
-  SendMobAfterAttack(controller, mob, attack->after_attack,
-                     mob::kFirstMobAttackMoveAction +
-                         static_cast<uint32_t>(attack_index),
-                     attack_left, now);
+  SendMobAfterAttack(
+      controller, mob, attack->after_attack,
+      mob::kFirstMobAttackMoveAction + static_cast<uint32_t>(attack_index),
+      attack_left, now);
 }
 
 void Field::ChainMobSkill(const user::User& controller, mob::Mob& mob,
@@ -214,7 +214,7 @@ void Field::UpdatePendingMobCallSkills(const FieldClock::time_point now) {
 void Field::ApplyMobCallSkill(const PendingMobCallSkill& pending,
                               const FieldClock::time_point now) {
   const mob::Mob* mob = pools_->mob_pool.Find(pending.mob_id);
-  if (mob == nullptr || mob->dead()) {
+  if (mob == nullptr || mob->dead() || mob->sealed()) {
     return;
   }
   if (Encounter* encounter = running_encounter()) {

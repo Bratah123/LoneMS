@@ -724,7 +724,7 @@ class Encounter {
   void Wake(EncounterContext& context);
 
   virtual void OnStart(EncounterContext&) {}
-  // The user leaves the instance for good, still in its field
+  // The user leaves the instance for good, still in its field, ended or not
   virtual void OnMemberLeaving(user::User&) {}
   // Before OnUserLeave, while the user is still in the field's pool
   virtual void OnUserLeaving(EncounterContext&, user::User&, int32_t) {}
@@ -744,6 +744,12 @@ class Encounter {
                            int64_t) {}
   virtual void OnMobDie(EncounterContext&, const mob::Mob&, int32_t,
                         const mob::MobDeathEvent&) {}
+  // CP 111 index -7: a client side field skill hit the user, already applied
+  virtual void OnUserFieldSkillHit(EncounterContext&, uint32_t, int32_t,
+                                   int32_t) {}
+  // A seal_on_death mob took its lethal hit and stays sealed in the field
+  virtual void OnMobSealed(EncounterContext&, const mob::Mob&, int32_t,
+                           uint32_t) {}
   virtual bool AllowRevive(EncounterContext&, const mob::Mob&, int32_t,
                            int32_t) {
     return running();
@@ -787,6 +793,11 @@ class Encounter {
   virtual bool AllowPortalTeleport(EncounterContext&, uint32_t, int32_t,
                                    const wz::Portal&) {
     return true;
+  }
+  // Where a member's CP 85 for an explicit field leads. nullopt: refused
+  virtual std::optional<EncounterPortalRoute> RouteTransferRequest(
+      EncounterContext&, uint32_t, int32_t, int32_t) {
+    return std::nullopt;
   }
   // Where a portal script's useEncounterPortal leads. nullopt: it is closed
   virtual std::optional<EncounterPortalRoute> RoutePortal(EncounterContext&,

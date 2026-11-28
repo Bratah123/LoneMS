@@ -25,6 +25,8 @@ inline constexpr int32_t kTheSeedCowardlyLion = 9309200;
 inline constexpr int32_t kTheSeedScarecrow = 9309203;
 inline constexpr int32_t kTheSeedScarecrowClone = 9309204;
 inline constexpr int32_t kTheSeedDorothy = 9309207;
+inline constexpr int32_t kTheSeedDorothyIllusion = 9309208;
+inline constexpr int32_t kTheSeedDorothyMirror = 9309212;
 inline constexpr int32_t kTheSeedToto = 9309206;
 
 // The Fear Amplifier NPC 2540007 signals the Cowardly Lion to lose his courage

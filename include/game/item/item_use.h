@@ -8,6 +8,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <utility>
 
 #include "game/character/character_stat.h"
 #include "game/stat/character_temporary_stat.h"
@@ -108,7 +109,7 @@ struct StatChangeEffect {
     return hp > 0 || mp > 0 || hp_rate > 0 || mp_rate > 0;
   }
   [[nodiscard]] bool Cures(const StatChangeCure cure) const {
-    return (cures & static_cast<uint8_t>(cure)) != 0;
+    return (cures & std::to_underlying(cure)) != 0;
   }
   [[nodiscard]] bool GivesTraitExp() const {
     return std::ranges::any_of(trait_exp,

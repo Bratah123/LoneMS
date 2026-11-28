@@ -25,6 +25,7 @@
 #include "wz/effect_art_info.h"
 #include "wz/elite_mob_info.h"
 #include "wz/field_info.h"
+#include "wz/field_skill_info.h"
 #include "wz/inner_ability_info.h"
 #include "wz/item_info.h"
 #include "wz/item_option_info.h"
@@ -163,11 +164,12 @@ FieldInfo LoadFieldInfo(const WzPackage& package) {
   util::LogInfo(
       "[Wz] FieldInfo: {} fields ({} linked), {} footholds, {} ladders/ropes, "
       "{} portals, {} life, {} reactors, {} areas, {} seats, {} tagged "
-      "objects, {} buff zones, {} disease obstacles in {:.0f} ms.",
+      "objects, {} buff zones, {} disease obstacles, {} placed field attack "
+      "objects in {:.0f} ms.",
       stats.fields, stats.linked_fields, stats.footholds, stats.ladder_ropes,
       stats.portals, stats.lives, stats.reactors, stats.areas, stats.seats,
       stats.tagged_objects, stats.buff_zones, stats.obstacles,
-      util::MillisSince(start));
+      stats.field_attack_obj_spawns, util::MillisSince(start));
   return info;
 }
 
@@ -373,6 +375,12 @@ EliteMobInfo LoadEliteMobInfo(
   return info;
 }
 
+FieldSkillInfo LoadFieldSkillInfo(const WzPackage& skill_wz) {
+  FieldSkillInfo info = FieldSkillInfo::Load(skill_wz);
+  util::LogInfo("[Wz] FieldSkillInfo: {} field skills.", info.size());
+  return info;
+}
+
 LevelUpIncentiveInfo LoadLevelUpIncentiveInfo(const WzPackage& etc_wz) {
   LevelUpIncentiveInfo info = LevelUpIncentiveInfo::Load(etc_wz);
   if (info.steps().empty()) {
@@ -496,6 +504,7 @@ struct GameData::Loaded {
   std::optional<FoxManInfo> fox_man_info;
   std::optional<MonsterBookInfo> monster_book_info;
   std::optional<FieldAttackObjInfo> field_attack_obj_info;
+  std::optional<FieldSkillInfo> field_skill_info;
   std::optional<InnerAbilityInfo> inner_ability_info;
   std::optional<WaitingLinesBossInfo> waiting_lines_boss_info;
   std::optional<MirrorDungeonInfo> mirror_dungeon_info;
@@ -587,6 +596,7 @@ GameData::Loaded GameData::LoadAll(const WzConfig& config) {
         loaded.soul_collection_info.emplace(LoadSoulCollectionInfo(etc_wz));
         loaded.rune_stone_info.emplace(LoadRuneStoneInfo(etc_wz));
         loaded.elite_mob_info.emplace(LoadEliteMobInfo(packages));
+        loaded.field_skill_info.emplace(LoadFieldSkillInfo(skill_wz));
         loaded.level_up_incentive_info.emplace(
             LoadLevelUpIncentiveInfo(etc_wz));
         loaded.piece_item_info.emplace(LoadPieceItemInfo(etc_wz));
@@ -662,6 +672,7 @@ GameData::GameData(Loaded loaded)
       soul_collection_info_(TakeLoaded(loaded.soul_collection_info)),
       rune_stone_info_(TakeLoaded(loaded.rune_stone_info)),
       elite_mob_info_(TakeLoaded(loaded.elite_mob_info)),
+      field_skill_info_(TakeLoaded(loaded.field_skill_info)),
       level_up_incentive_info_(TakeLoaded(loaded.level_up_incentive_info)),
       piece_item_info_(TakeLoaded(loaded.piece_item_info)),
       item_pot_life_info_(TakeLoaded(loaded.item_pot_life_info)),

@@ -27,8 +27,7 @@ constexpr int32_t kTownPortalFieldLimit = 0x8;
 constexpr int32_t kEventFieldDivisor = 1'000'000;
 constexpr int32_t kEventFieldModulus = 100;
 constexpr int32_t kEventFieldGroup = 9;
-// Map.wz start points and town door points, which no one walks into
-constexpr int32_t kStartPointPortalType = 0;
+// Map.wz town door points, which no one walks into
 constexpr int32_t kTownPortalPointType = 6;
 // CPortalList::FindPortal 0xBD6310 reaches 50 above and below the portal
 constexpr int32_t kFindPortalHalfHeight = 50;
@@ -44,7 +43,7 @@ bool IsCastPointNearUser(const user::User& user, const field::FieldPoint point,
 bool IsCastPointNearPortal(const wz::FieldTemplate& field,
                            const field::FieldPoint point, const int32_t range) {
   return std::ranges::any_of(field.portals(), [&](const wz::Portal& portal) {
-    return portal.type != kStartPointPortalType &&
+    return portal.type != wz::kStartPointPortalType &&
            portal.type != kTownPortalPointType &&
            std::abs(point.x - portal.x) <= range &&
            std::abs(point.y - portal.y) <= kFindPortalHalfHeight;

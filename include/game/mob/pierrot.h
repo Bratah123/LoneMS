@@ -29,6 +29,6 @@ inline constexpr int32_t kPierrotReasonMask = 0xFFFF;
           reason == kPierrotDebuff189);
 }
 
-}
+}  // namespace lonems::game::mob
 
 #endif

@@ -94,11 +94,11 @@ class OutPacket {
   }
   explicit OutPacket(opcode::Server opcode) : OutPacket() {
     known_opcode_ = IsKnown(opcode);
-    Encode2(static_cast<uint16_t>(opcode));
+    Encode2(static_cast<uint16_t>(std::to_underlying(opcode)));
   }
   explicit OutPacket(opcode::ChatServer opcode) : OutPacket() {
     known_opcode_ = IsKnown(opcode);
-    Encode2(static_cast<uint16_t>(opcode));
+    Encode2(static_cast<uint16_t>(std::to_underlying(opcode)));
   }
   ~OutPacket() { util::BufferPool::Release(std::move(buffer_)); }
 
