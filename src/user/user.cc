@@ -136,6 +136,16 @@ User::User(std::shared_ptr<net::ClientSocket> socket, const uint64_t session,
   if (teaching_quest != 0 && character_data_->RemoveQuest(teaching_quest)) {
     MarkDirty();
   }
+  // Drop prior quest 7783 records so CUILinkSkill keeps Give enabled
+  bool cleared_link_cooldown =
+      character_data_->RemoveQuest(game::skill::kChangeLinkTargetQuestId);
+  if (character_data_->RemoveQuestComplete(
+          game::skill::kChangeLinkTargetQuestId)) {
+    cleared_link_cooldown = true;
+  }
+  if (cleared_link_cooldown) {
+    MarkDirty();
+  }
   skills_->RefreshOriginalLinkedSkill();
   skills_->GrantNebuliteFusionSkill();
   DropUnusedBeastTamerLayouts();
