@@ -2,9 +2,7 @@
 
 #include <chrono>
 #include <cstdint>
-#include <memory>
 #include <optional>
-#include <utility>
 
 #include "db/connection.h"
 #include "db/database.h"

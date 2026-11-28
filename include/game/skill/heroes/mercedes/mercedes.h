@@ -2,9 +2,6 @@
 #define LONEMS_GAME_SKILL_HEROES_MERCEDES_MERCEDES_H_
 
 #include <cstddef>
-#include <cstdint>
-
-#include "game/skill/skill_id.h"
 
 namespace lonems::game::skill {
 

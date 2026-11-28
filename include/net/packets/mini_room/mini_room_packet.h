@@ -6,11 +6,8 @@
 #include <string_view>
 
 #include "game/constants/social/mini_room_constants.h"
-#include "game/item/item_slot.h"
 #include "game/mini_room/mini_room.h"
 #include "net/packet.h"
-#include "net/packets/mini_room/mini_games/mini_game_packet.h"
-#include "net/packets/mini_room/shop/shop_packet.h"
 
 namespace lonems::user {
 class User;

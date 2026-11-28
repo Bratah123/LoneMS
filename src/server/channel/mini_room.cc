@@ -1,7 +1,6 @@
 #include "server/channel/mini_room.h"
 
 #include <chrono>
-#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -10,7 +9,6 @@
 #include <vector>
 
 #include "db/connection.h"
-#include "db/database.h"
 #include "game/field/field.h"
 #include "game/field/pool/mini_room_pool.h"
 #include "net/packet_handler.h"

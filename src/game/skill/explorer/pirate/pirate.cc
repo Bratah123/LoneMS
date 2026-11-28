@@ -14,7 +14,6 @@
 #include "game/constants/skill/skill_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/user_pool.h"
-#include "game/mob/mob.h"
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_handler.h"

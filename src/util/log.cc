@@ -3,7 +3,6 @@
 #include <array>
 #include <chrono>
 #include <condition_variable>
-#include <csignal>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -30,6 +29,8 @@
 #else
 #include <fcntl.h>
 #include <unistd.h>
+
+#include <csignal>
 #endif
 #ifdef _WIN32
 #include <psapi.h>

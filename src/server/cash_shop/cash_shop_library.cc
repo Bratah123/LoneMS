@@ -3,7 +3,6 @@
 #include <filesystem>
 #include <format>
 
-#include "game/cash_shop/cash_shop.h"
 #include "game/cash_shop/cash_shop_loader.h"
 #include "net/packet.h"
 #include "net/packets/stage/stage_packet.h"

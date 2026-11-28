@@ -7,7 +7,6 @@
 #include <optional>
 #include <utility>
 #include <variant>
-#include <vector>
 
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"

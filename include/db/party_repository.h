@@ -2,7 +2,6 @@
 #define LONEMS_DB_PARTY_REPOSITORY_H_
 
 #include <cstdint>
-#include <tuple>
 #include <vector>
 
 #include "db/connection.h"

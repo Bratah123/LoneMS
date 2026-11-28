@@ -1,10 +1,8 @@
-#include <cstdint>
 
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
 #include "user/stat/user_stat.h"
-#include "user/user.h"
 
 namespace lonems::server {
 

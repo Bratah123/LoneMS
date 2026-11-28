@@ -14,7 +14,6 @@
 #include "game/field/field.h"
 #include "game/job/job.h"
 #include "game/job/job_event.h"
-#include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
 #include "game/skill/explorer/archer/archer.h"
 #include "game/skill/explorer/explorer.h"

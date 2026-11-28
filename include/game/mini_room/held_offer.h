@@ -5,7 +5,6 @@
 #include <optional>
 
 #include "game/inventory/inventory.h"
-#include "game/item/item_slot.h"
 
 namespace lonems::game::character {
 

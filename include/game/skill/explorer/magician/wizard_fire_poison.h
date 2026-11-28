@@ -1,19 +1,15 @@
 #ifndef LONEMS_GAME_SKILL_EXPLORER_MAGICIAN_WIZARD_FIRE_POISON_H_
 #define LONEMS_GAME_SKILL_EXPLORER_MAGICIAN_WIZARD_FIRE_POISON_H_
 
-#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <span>
 
 #include "game/combat/combat.h"
-#include "game/constants/skill/skill_constants.h"
 #include "game/field/pool/affected_area_pool.h"
 #include "game/mob/mob.h"
 #include "game/skill/explorer/explorer.h"
-#include "net/packet.h"
 #include "wz/skill_info.h"
 
 namespace lonems::user {

@@ -1,7 +1,6 @@
 #include <chrono>
 
 #include "game/skill/area_dot_request.h"
-#include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
 #include "user/user.h"

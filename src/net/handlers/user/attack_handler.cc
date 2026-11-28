@@ -10,7 +10,6 @@
 #include "game/combat/combat.h"
 #include "game/combat/damage_replay.h"
 #include "game/combat/grenade.h"
-#include "game/companion/companion.h"
 #include "game/constants/companion/companion_constants.h"
 #include "game/constants/skill/combat_constants.h"
 #include "game/field/field.h"

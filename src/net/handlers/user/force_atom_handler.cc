@@ -10,7 +10,6 @@
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
 #include "user/combat/user_force_atom.h"
-#include "user/user.h"
 #include "util/log.h"
 
 namespace lonems::server {

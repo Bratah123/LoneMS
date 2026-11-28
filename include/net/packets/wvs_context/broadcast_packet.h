@@ -8,7 +8,7 @@
 
 #include "game/character/avatar_look.h"
 #include "game/chat/chat.h"
-#include "game/item/item_slot.h"
+#include "game/item/item_fwd.h"
 #include "net/packet.h"
 
 namespace lonems::net::packets::wvs_context {

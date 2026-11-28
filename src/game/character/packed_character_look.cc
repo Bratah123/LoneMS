@@ -4,7 +4,6 @@
 #include <array>
 #include <cstdint>
 #include <iterator>
-#include <optional>
 #include <utility>
 
 #include "game/item/body_part.h"

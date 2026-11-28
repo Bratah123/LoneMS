@@ -1,5 +1,4 @@
 #include <algorithm>
-#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -15,7 +14,6 @@
 #include "game/field/pool/mob_pool.h"
 #include "game/job/job.h"
 #include "game/mob/mob.h"
-#include "game/mob/mob_stat_flag.h"
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/sengoku/hayato/hayato.h"
 #include "game/skill/skill.h"

@@ -15,7 +15,6 @@
 
 #include "game/character/character_records.h"
 #include "game/inventory/inventory_change.h"
-#include "game/item/item_slot.h"
 #include "util/load_error.h"
 
 namespace lonems::game::shop {

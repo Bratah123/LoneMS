@@ -6,7 +6,6 @@
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
 #include "user/inventory/user_item_upgrade.h"
-#include "user/user.h"
 #include "util/log.h"
 
 namespace lonems::server {

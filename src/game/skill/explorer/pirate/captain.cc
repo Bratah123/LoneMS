@@ -27,12 +27,10 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "net/packets/field/mob_pool_packet.h"
-#include "net/packets/user/user_packet.h"
 #include "user/combat/user_combat.h"
 #include "user/combat/user_skills.h"
 #include "user/stat/user_buffs.h"
 #include "user/user.h"
-#include "util/rng.h"
 #include "util/time.h"
 #include "wz/skill_info.h"
 

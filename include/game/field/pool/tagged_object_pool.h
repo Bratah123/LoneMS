@@ -2,7 +2,6 @@
 #define LONEMS_GAME_FIELD_POOL_TAGGED_OBJECT_POOL_H_
 
 #include <chrono>
-#include <cstddef>
 #include <cstdint>
 #include <string_view>
 #include <vector>

@@ -7,6 +7,7 @@
 #include <string_view>
 #include <vector>
 
+#include "util/find.h"
 #include "wz/wz_loader.h"
 #include "wz/wz_package.h"
 

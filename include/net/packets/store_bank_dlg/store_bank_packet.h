@@ -4,8 +4,11 @@
 #include <cstdint>
 
 #include "game/constants/social/mini_room_constants.h"
-#include "game/mini_room/mini_room.h"
 #include "net/packet.h"
+
+namespace lonems::game::mini_room {
+struct EntrustedShop;
+}  // namespace lonems::game::mini_room
 
 namespace lonems::net::packets::store_bank_dlg {
 

@@ -10,7 +10,6 @@
 #include <string_view>
 
 #include "game/combat/combat.h"
-#include "game/skill/skill_id.h"
 #include "game/summoned/summoned.h"
 #include "wz/skill_info.h"
 

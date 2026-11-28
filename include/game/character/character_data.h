@@ -17,7 +17,6 @@
 #include "game/character/character_records.h"
 #include "game/character/character_stat.h"
 #include "game/inventory/inventory.h"
-#include "game/item/item_slot.h"
 #include "net/packet.h"
 
 namespace lonems::game::character {

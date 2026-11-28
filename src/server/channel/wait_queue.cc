@@ -15,7 +15,6 @@
 #include "game/field/field.h"
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
-#include "net/packet.h"
 #include "net/packets/user/wait_queue_packet.h"
 #include "server/channel/channel_server.h"
 #include "user/social/user_party.h"

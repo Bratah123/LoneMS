@@ -7,6 +7,7 @@
 #include <string_view>
 #include <tuple>
 
+#include "game/character/character_data.h"
 #include "game/character/character_stat.h"
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
@@ -16,17 +17,14 @@
 #include "game/field/pool/affected_area_pool.h"
 #include "game/field/pool/user_pool.h"
 #include "game/job/job.h"
-#include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/explorer/magician/magician.h"
-#include "game/skill/skill.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
-#include "game/stat/temporary_stat.h"
 #include "user/combat/user_combat.h"
 #include "user/combat/user_skills.h"
 #include "user/social/user_party.h"

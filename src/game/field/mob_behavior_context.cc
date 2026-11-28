@@ -6,7 +6,6 @@
 #include <span>
 #include <string_view>
 
-#include "game/constants/mob/mob_skill_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/mob_pool.h"
 #include "game/mob/mob.h"

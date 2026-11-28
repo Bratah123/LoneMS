@@ -30,7 +30,6 @@
 #include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
-#include "util/numeric.h"
 #include "world/party/party.h"
 #include "wz/mob_info.h"
 #include "wz/skill_info.h"

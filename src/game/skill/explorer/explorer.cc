@@ -12,7 +12,6 @@
 #include "game/field/pool/mob_pool.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_skill.h"
-#include "game/skill/skill.h"
 #include "game/skill/skill_handler.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"

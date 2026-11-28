@@ -4,7 +4,6 @@
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
 #include "server/channel/wait_queue.h"
-#include "user/user.h"
 
 namespace lonems::server {
 

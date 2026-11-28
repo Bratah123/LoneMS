@@ -3,24 +3,15 @@
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
-#include <optional>
-#include <span>
 #include <utility>
 
 #include "game/combat/calc_damage/calc_damage.h"
 #include "game/combat/calc_damage/calc_damage_pvm.h"
 #include "game/combat/calc_damage/damage_branch.h"
-#include "game/inventory/inventory.h"
-#include "game/item/body_part.h"
-#include "game/item/item.h"
 #include "game/job/job.h"
-#include "game/mob/mob_stat_flag.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
-#include "game/stat/character_temporary_stat.h"
-#include "game/stat/temporary_stat.h"
 #include "util/numeric.h"
-#include "wz/item_info.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::combat {

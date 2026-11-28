@@ -1,7 +1,6 @@
 #include "game/field/instance_lives.h"
 
 #include <algorithm>
-#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string>

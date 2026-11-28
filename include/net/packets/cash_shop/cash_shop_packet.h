@@ -10,7 +10,6 @@
 #include "db/cash_shop_rows.h"
 #include "game/cash_shop/cash_shop.h"
 #include "game/character/character_records.h"
-#include "game/item/item_slot.h"
 #include "net/packet.h"
 
 namespace lonems::net::packets::cash_shop {

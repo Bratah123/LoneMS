@@ -16,7 +16,6 @@
 
 #include "game/character/character_data.h"
 #include "game/constants/instance/party_quest_constants.h"
-#include "game/field/field_state.h"
 #include "game/inventory/inventory_change.h"
 #include "game/mob/changeable_mob.h"
 #include "world/party/party.h"

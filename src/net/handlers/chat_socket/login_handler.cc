@@ -1,4 +1,3 @@
-#include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/chat/chat_server.h"
 #include "util/log.h"

@@ -15,8 +15,6 @@
 #include "game/constants/skill/skill_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/affected_area_pool.h"
-#include "game/mob/mob.h"
-#include "game/mob/mob_stat_flag.h"
 #include "game/skill/explorer/archer/archer.h"
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/resistance/battle_mage/battle_mage.h"

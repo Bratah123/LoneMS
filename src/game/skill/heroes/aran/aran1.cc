@@ -1,8 +1,6 @@
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
-#include "user/user.h"
-#include "wz/skill_info.h"
 
 namespace lonems::game::skill {
 

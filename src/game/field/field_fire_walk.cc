@@ -5,7 +5,6 @@
 #include <cstdlib>
 #include <optional>
 #include <ratio>
-#include <span>
 
 #include "game/constants/mob/mob_constants.h"
 #include "game/field/field.h"
@@ -35,11 +34,10 @@ struct FireWalkTrail {
                                         const int32_t skill,
                                         const int32_t level) {
   return skill == constants::kFireWalkPassiveSkill &&
-         std::ranges::any_of(mob_template.passives(),
-                             [&](const wz::MobSkillRef& passive) {
-                               return passive.skill == skill &&
-                                      passive.level == level;
-                             });
+         std::ranges::any_of(
+             mob_template.passives(), [&](const wz::MobSkillRef& passive) {
+               return passive.skill == skill && passive.level == level;
+             });
 }
 
 [[nodiscard]] std::optional<FireWalkTrail> FindFireWalkTrail(
@@ -97,7 +95,7 @@ struct FireWalkTrail {
   return areas.mob_area_count() < kMaxMobAffectedAreas;
 }
 
-}
+}  // namespace
 
 void Field::OnMobCreateFireWalk(const user::User& user, const ObjectId mob_id,
                                 const int32_t skill, const int32_t level,
@@ -139,4 +137,4 @@ void Field::OnMobCreateFireWalk(const user::User& user, const ObjectId mob_id,
   static_cast<void>(CreateMobAreaPoison(*mob, cast, *trail->area, now));
 }
 
-}
+}  // namespace lonems::game::field

@@ -1,5 +1,4 @@
 #include <algorithm>
-#include <array>
 #include <chrono>
 #include <cstdint>
 #include <span>
@@ -8,9 +7,6 @@
 #include "game/combat/combat.h"
 #include "game/constants/skill/combat_constants.h"
 #include "game/field/field.h"
-#include "game/mob/mob.h"
-#include "game/mob/mob_skill.h"
-#include "game/mob/mob_stat_flag.h"
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/explorer/warrior/warrior.h"
 #include "game/skill/heroes/shade/shade.h"

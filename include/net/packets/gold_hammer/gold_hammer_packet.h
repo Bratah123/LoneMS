@@ -1,8 +1,6 @@
 #ifndef LONEMS_NET_PACKETS_GOLD_HAMMER_GOLD_HAMMER_PACKET_H_
 #define LONEMS_NET_PACKETS_GOLD_HAMMER_GOLD_HAMMER_PACKET_H_
 
-#include <cstdint>
-
 #include "game/constants/item/enchant_constants.h"
 #include "net/packet.h"
 

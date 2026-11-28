@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <span>
 
-#include "game/item/item_slot.h"
+#include "game/item/item_fwd.h"
 #include "game/reward/reward.h"
 #include "net/packet.h"
 

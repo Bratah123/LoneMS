@@ -6,7 +6,6 @@
 #include <cstdint>
 #include <span>
 #include <utility>
-#include <variant>
 
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"

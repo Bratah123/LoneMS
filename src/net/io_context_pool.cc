@@ -8,7 +8,6 @@
 #include <future>
 #include <memory>
 #include <string>
-#include <thread>
 #include <utility>
 #include <vector>
 
@@ -93,12 +92,9 @@ void IoContextPool::Fence() {
     }
     auto done = std::make_shared<std::promise<void>>();
     futures.push_back(done->get_future());
-    asio::post(*context,
-               [ctx = context.get(), done = std::move(done)] mutable {
-                 asio::post(*ctx, [done = std::move(done)] mutable {
-                   done->set_value();
-                 });
-               });
+    asio::post(*context, [ctx = context.get(), done = std::move(done)] mutable {
+      asio::post(*ctx, [done = std::move(done)] mutable { done->set_value(); });
+    });
   }
   for (std::future<void>& future : futures) {
     future.get();

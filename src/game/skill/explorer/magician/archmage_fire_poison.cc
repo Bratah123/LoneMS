@@ -6,7 +6,6 @@
 #include <cstdlib>
 #include <optional>
 #include <span>
-#include <tuple>
 
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"

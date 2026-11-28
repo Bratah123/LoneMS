@@ -17,7 +17,6 @@
 #include "game/field/pool/affected_area_pool.h"
 #include "game/field/pool/drop_pool.h"
 #include "game/field/pool/summoned_pool.h"
-#include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/sengoku/kanna/kanna_combat.h"

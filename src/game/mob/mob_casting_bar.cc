@@ -11,7 +11,6 @@
 #include <span>
 #include <string_view>
 #include <system_error>
-#include <utility>
 
 #include "game/constants/mob/mob_constants.h"
 #include "game/constants/mob/mob_skill_constants.h"
@@ -105,7 +104,7 @@ ReadCastingOutcome(const wz::MobTemplate& mob_template,
   return mask;
 }
 
-}
+}  // namespace
 
 MobCastingFollowUp MobCastingFollowUps::Pick(util::Rng* rng) const {
   const std::span<const MobCastingFollowUp> choices = list();
@@ -268,9 +267,9 @@ bool MobCastingBar::TakeDamage(const int64_t dealt, const int64_t max_hp) {
 
 bool MobCastingBar::BreaksOnStatus(const MobStatFlags& set) const {
   return running_ && rule_ == MobCastingBreakRule::kDamageOrStatus &&
-         std::ranges::any_of(kCastingBarBreakStats, [&](const MobStatFlag stat) {
-           return set.Test(stat);
-         });
+         std::ranges::any_of(
+             kCastingBarBreakStats,
+             [&](const MobStatFlag stat) { return set.Test(stat); });
 }
 
 void LogMobCastingBarPlans(const wz::MobInfo& mobs) {
@@ -293,10 +292,9 @@ void LogMobCastingBarPlans(const wz::MobInfo& mobs) {
       const auto plan = PlanMobCastingBar(mob_template, slot);
       if (!plan) {
         ++refused;
-        util::LogWarn(
-            "[MobCastingBar] {} slot {} (214/{}) is never cast: {}",
-            mob_template.template_id(), slot, skills[slot].level,
-            MobCastingBarPlanErrorName(plan.error()));
+        util::LogWarn("[MobCastingBar] {} slot {} (214/{}) is never cast: {}",
+                      mob_template.template_id(), slot, skills[slot].level,
+                      MobCastingBarPlanErrorName(plan.error()));
         continue;
       }
       ++planned;
@@ -315,4 +313,4 @@ void LogMobCastingBarPlans(const wz::MobInfo& mobs) {
       planned, refused, player_mask);
 }
 
-}
+}  // namespace lonems::game::mob

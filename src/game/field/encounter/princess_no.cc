@@ -16,7 +16,6 @@
 #include "game/field/encounter/encounter.h"
 #include "game/field/encounter/encounter_util.h"
 #include "game/field/field.h"
-#include "game/field/field_config.h"
 #include "game/field/field_instance.h"
 #include "game/field/pool/mob_pool.h"
 #include "game/mob/mob.h"

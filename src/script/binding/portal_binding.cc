@@ -1,4 +1,3 @@
-#include <lua.h>
 #include <lualib.h>
 
 #include "net/client_socket.h"

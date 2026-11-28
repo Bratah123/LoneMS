@@ -18,7 +18,6 @@
 #include "game/field/party_quest/party_quest.h"
 #include "game/field/pool/mob_pool.h"
 #include "game/field/pool/user_pool.h"
-#include "game/inventory/inventory_change.h"
 #include "game/item/item.h"
 #include "game/mob/changeable_mob.h"
 #include "net/packets/field/field_packet.h"

@@ -2,7 +2,6 @@
 #define LONEMS_GAME_FIELD_STAR_PLANET_BOARD_GAME_RUN_H_
 
 #include <chrono>
-#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>

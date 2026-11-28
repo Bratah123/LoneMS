@@ -20,7 +20,6 @@
 #include "game/field/star_planet/star_planet_run.h"
 #include "game/mini_room/mini_room.h"
 #include "game/star_planet/star_planet.h"
-#include "net/client_socket.h"
 #include "net/packet.h"
 #include "net/packets/mini_room/board_game_packet.h"
 #include "net/packets/user/user_packet.h"

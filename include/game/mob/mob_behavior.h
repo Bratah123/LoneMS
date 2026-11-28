@@ -16,7 +16,6 @@
 #include "game/constants/mob/mob_skill_constants.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_skill.h"
-#include "game/mob/mob_stat_flag.h"
 #include "net/packets/field/field_packet.h"
 #include "util/rng.h"
 #include "wz/mob_info.h"
@@ -275,16 +274,14 @@ struct EndCastingBarAction {
   MobCastingFollowUp follow_up;
 };
 
-using MobActionBody =
-    std::variant<CommandSkillAction, SetMobStatsAction, ResetMobStatsAction,
-                 HealMobAction, SetZoneAction, SignalMobAction,
-                 SignalEncounterAction, ApplyUserDiseaseAction, WarpUsersAction,
-                 SpawnMobAction, RemoveMobsAction, DamageMobAction,
-                 DestroyAction, ResetSuspendAction, TeleportToMapPointAction,
-                 CreateObstacleAtomsAction, SetBanbanCastingAction,
-                 DelaySkillSlotAction, SetSkillHpWindowAction,
-                 SetSkillSummonLimitAction, SetSkillGapAction,
-                 StartCastingBarAction, EndCastingBarAction>;
+using MobActionBody = std::variant<
+    CommandSkillAction, SetMobStatsAction, ResetMobStatsAction, HealMobAction,
+    SetZoneAction, SignalMobAction, SignalEncounterAction,
+    ApplyUserDiseaseAction, WarpUsersAction, SpawnMobAction, RemoveMobsAction,
+    DamageMobAction, DestroyAction, ResetSuspendAction,
+    TeleportToMapPointAction, CreateObstacleAtomsAction, SetBanbanCastingAction,
+    DelaySkillSlotAction, SetSkillHpWindowAction, SetSkillSummonLimitAction,
+    SetSkillGapAction, StartCastingBarAction, EndCastingBarAction>;
 
 // One request of a behavior, applied by its own field after the hook returns
 struct MobAction {

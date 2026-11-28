@@ -2,7 +2,6 @@
 #define LONEMS_GAME_CASH_SHOP_CASH_SHOP_LOADER_H_
 
 #include <cstddef>
-#include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <string>

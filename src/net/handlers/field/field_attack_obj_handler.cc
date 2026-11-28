@@ -1,12 +1,10 @@
 #include <chrono>
-#include <cstdint>
 #include <string_view>
 #include <tuple>
 #include <utility>
 
 #include "game/field/field.h"
 #include "game/field/pool/field_attack_obj_pool.h"
-#include "net/packet.h"
 #include "net/packet_handler.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "server/channel/channel_server.h"

@@ -1,5 +1,4 @@
 #include <lua.h>
-#include <lualib.h>
 
 #include <cstdint>
 #include <expected>

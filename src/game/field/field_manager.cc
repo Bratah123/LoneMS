@@ -29,7 +29,6 @@
 #include "game/field/pool/user_pool.h"
 #include "game/mini_room/shop/shop_scanner.h"
 #include "game/mob/elite_mob/elite_mob.h"
-#include "game/reward/reward.h"
 #include "net/client_socket.h"
 #include "net/packets/field/field_packet.h"
 #include "net/packets/stage/stage_packet.h"

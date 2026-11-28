@@ -19,7 +19,7 @@
 
 #include "db/database.h"
 #include "db/friend_repository.h"
-#include "db/star_planet_repository.h"
+#include "db/star_planet_rows.h"
 #include "game/constants/social/friend_constants.h"
 #include "net/packet.h"
 #include "net/packets/field/field_packet.h"

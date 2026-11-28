@@ -1,7 +1,6 @@
 #include "game/mini_room/mini_room.h"
 
 #include <algorithm>
-#include <cstddef>
 #include <optional>
 #include <string_view>
 #include <variant>

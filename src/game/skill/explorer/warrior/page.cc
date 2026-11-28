@@ -26,8 +26,6 @@
 #include "user/combat/user_skills.h"
 #include "user/stat/user_buffs.h"
 #include "user/user.h"
-#include "util/numeric.h"
-#include "util/time.h"
 #include "wz/mob_info.h"
 #include "wz/skill_info.h"
 

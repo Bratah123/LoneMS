@@ -9,7 +9,6 @@
 #include "server/channel/black_list.h"
 #include "server/channel/channel_server.h"
 #include "user/social/user_friends.h"
-#include "user/user.h"
 #include "util/log.h"
 
 namespace lonems::server {

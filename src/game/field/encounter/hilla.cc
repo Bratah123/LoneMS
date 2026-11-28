@@ -15,7 +15,6 @@
 #include "game/field/object_slots.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_skill.h"
-#include "net/packets/user/user_packet.h"
 #include "util/find.h"
 #include "util/fixed_vector.h"
 #include "util/log.h"

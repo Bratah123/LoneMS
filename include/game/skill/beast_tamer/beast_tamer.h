@@ -7,7 +7,6 @@
 #include <optional>
 
 #include "game/job/job.h"
-#include "game/skill/skill_id.h"
 
 namespace lonems::user {
 class User;

@@ -9,7 +9,6 @@
 
 #include "game/combat/combat.h"
 #include "game/mob/mob_stat_flag.h"
-#include "game/skill/skill_id.h"
 #include "game/stat/basic_stat.h"
 #include "wz/skill_info.h"
 

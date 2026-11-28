@@ -11,7 +11,6 @@
 #include <vector>
 
 #include "game/constants/instance/party_quest_constants.h"
-#include "game/field/field_config.h"
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
 #include "game/mob/changeable_mob.h"
@@ -227,8 +226,7 @@ class MobPool {
   // False when the disabled set is full
   bool SetSpawnRectEnabled(const SpawnRect& rect, bool enabled);
 
-  void SendEnterField(const user::User& user,
-                      FieldClock::time_point now) const;
+  void SendEnterField(const user::User& user, FieldClock::time_point now) const;
   void OnUserEnter(const user::User& user, const UserPool& users);
   void OnUserLeave(const user::User& user, const UserPool& users);
   void OnMobAggroOwnerChanged(const UserPool& users,

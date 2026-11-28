@@ -3,7 +3,6 @@
 #include <cstdint>
 #include <format>
 #include <span>
-#include <string_view>
 
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
@@ -27,7 +26,7 @@ namespace {
   return mob.mob_template().chase_effect() != 0;
 }
 
-}
+}  // namespace
 
 void Field::NoteStalkingMobSpawned(const mob::Mob& mob) {
   if (mob.mob_template().stalking() == 0 ||
@@ -90,12 +89,12 @@ void Field::ChaseStalkingTarget(StalkingChase& chase,
   if (mob == nullptr || !ShowsStalkingMarker(*mob)) {
     return;
   }
-  user_pool_.Broadcast(net::packets::field::MobChaseEffectSet(
-      chase.target, true, chase.mob_id));
-  SendSmartMobNotice(std::format(
-      constants::kStalkingPursuitNoticeFormat,
-      wz::StringInfo::Get().GetMobName(mob->template_id()),
-      target->character_data().character_stat().character_name));
+  user_pool_.Broadcast(
+      net::packets::field::MobChaseEffectSet(chase.target, true, chase.mob_id));
+  SendSmartMobNotice(
+      std::format(constants::kStalkingPursuitNoticeFormat,
+                  wz::StringInfo::Get().GetMobName(mob->template_id()),
+                  target->character_data().character_stat().character_name));
   util::LogDebug("[Field {}] stalking mob {} ({}) chases {}", field_id(),
                  chase.mob_id, mob->template_id(), chase.target);
 }
@@ -138,18 +137,18 @@ void Field::SendStalkingMarkersTo(const user::User& user) const {
 }
 
 void Field::EndStalkingChase(const ObjectId mob_id) {
-  StalkingChase* chase = std::ranges::find(stalking_chases_, mob_id,
-                                           &StalkingChase::mob_id);
+  StalkingChase* chase =
+      std::ranges::find(stalking_chases_, mob_id, &StalkingChase::mob_id);
   if (chase == stalking_chases_.end()) {
     return;
   }
   const mob::Mob* mob = pools_->mob_pool.Find(mob_id);
   if (chase->target != 0 && mob != nullptr && ShowsStalkingMarker(*mob) &&
       user_pool_.Find(chase->target) != nullptr) {
-    user_pool_.Broadcast(net::packets::field::MobChaseEffectSet(
-        chase->target, false, mob_id));
+    user_pool_.Broadcast(
+        net::packets::field::MobChaseEffectSet(chase->target, false, mob_id));
   }
   stalking_chases_.EraseUnordered(chase);
 }
 
-}
+}  // namespace lonems::game::field

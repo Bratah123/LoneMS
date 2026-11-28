@@ -4,7 +4,6 @@
 #include <array>
 #include <asio/steady_timer.hpp>
 #include <chrono>
-#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <unordered_map>

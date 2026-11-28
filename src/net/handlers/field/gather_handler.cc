@@ -7,7 +7,6 @@
 #include "server/channel/channel_server.h"
 #include "server/channel/script_conversation.h"
 #include "user/profession/user_profession.h"
-#include "user/user.h"
 
 namespace lonems::server {
 

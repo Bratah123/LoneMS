@@ -6,6 +6,7 @@
 #include "game/field/field.h"
 #include "game/field/pool/mini_room_pool.h"
 #include "game/stat/character_temporary_stat.h"
+#include "net/packets/mini_room/mini_games/mini_game_packet.h"
 #include "net/packets/mini_room/mini_room_packet.h"
 #include "user/inventory/user_trunk.h"
 #include "user/social/user_mini_room.h"

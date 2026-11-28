@@ -12,7 +12,6 @@
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_casting_bar.h"
-#include "game/mob/mob_stat_flag.h"
 #include "net/packets/field/field_packet.h"
 #include "util/log.h"
 #include "util/rng.h"

@@ -4,7 +4,7 @@
 #include <array>
 #include <cstdint>
 
-#include "game/mob/mob.h"
+#include "game/mob/mob_fwd.h"
 
 namespace lonems::game::mob {
 

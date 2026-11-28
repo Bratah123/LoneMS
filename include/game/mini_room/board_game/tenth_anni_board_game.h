@@ -2,7 +2,6 @@
 #define LONEMS_GAME_MINI_ROOM_BOARD_GAME_TENTH_ANNI_BOARD_GAME_H_
 
 #include <array>
-#include <cstddef>
 #include <cstdint>
 #include <span>
 

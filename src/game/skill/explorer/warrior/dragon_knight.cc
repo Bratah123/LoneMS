@@ -26,7 +26,6 @@
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
-#include "util/rng.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {

@@ -11,7 +11,6 @@
 #include <utility>
 #include <vector>
 
-#include "db/entrusted_shop_repository.h"
 #include "game/character/character_data.h"
 #include "game/constants/character/level_constants.h"
 #include "game/constants/social/mini_room_constants.h"
@@ -24,7 +23,7 @@
 #include "game/item/item_slot.h"
 #include "game/mini_room/mini_room.h"
 #include "net/packets/mini_room/mini_room_packet.h"
-#include "net/packets/wvs_context/wvs_context_packet.h"
+#include "net/packets/mini_room/shop/shop_packet.h"
 #include "user/inventory/user_inventory.h"
 #include "user/social/user_mini_room.h"
 #include "user/user.h"

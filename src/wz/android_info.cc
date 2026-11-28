@@ -3,14 +3,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <span>
 #include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
 
 #include "util/log.h"
-#include "util/numeric.h"
 #include "wz/game_data.h"
 #include "wz/wz_package.h"
 

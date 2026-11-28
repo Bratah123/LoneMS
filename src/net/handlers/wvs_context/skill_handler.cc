@@ -7,7 +7,6 @@
 #include "user/combat/user_skills.h"
 #include "user/inventory/user_item_use.h"
 #include "user/stat/user_buffs.h"
-#include "user/user.h"
 #include "util/log.h"
 
 namespace lonems::server {

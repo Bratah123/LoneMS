@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -24,12 +23,10 @@
 #include "game/inventory/inventory.h"
 #include "game/job/job.h"
 #include "game/job/job_event.h"
-#include "game/mob/mob.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/basic_stat.h"
-#include "net/packets/field/user_pool_packet.h"
 #include "net/packets/user/user_packet.h"
 #include "net/packets/user/zero_packet.h"
 #include "net/packets/wvs_context/zero_packet.h"

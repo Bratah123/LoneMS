@@ -1,7 +1,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <tuple>
 
 #include "game/combat/add_attack.h"
 #include "game/combat/attack_handler.h"

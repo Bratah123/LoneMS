@@ -5,7 +5,6 @@
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
 #include "user/anti_macro/user_anti_macro.h"
-#include "user/user.h"
 #include "util/log.h"
 
 namespace lonems::server {

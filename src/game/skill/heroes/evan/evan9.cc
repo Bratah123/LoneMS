@@ -1,24 +1,19 @@
 #include <algorithm>
-#include <chrono>
 #include <cstdint>
-#include <span>
 
+#include "game/character/character_data.h"
 #include "game/character/character_stat.h"
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
 #include "game/field/field.h"
 #include "game/field/pool/summoned_pool.h"
 #include "game/job/job.h"
-#include "game/mob/mob.h"
-#include "game/mob/mob_stat_flag.h"
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/heroes/evan/evan.h"
-#include "game/skill/skill.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
-#include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
 #include "game/summoned/summoned_handler.h"
 #include "user/user.h"

@@ -8,7 +8,6 @@
 #include "server/channel/channel_server.h"
 #include "server/channel/trunk.h"
 #include "user/inventory/user_trunk.h"
-#include "user/user.h"
 #include "util/log.h"
 #include "world/trunk/trunk.h"
 

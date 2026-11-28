@@ -22,7 +22,6 @@
 #include "db/statements.h"
 #include "db/trunk_repository.h"
 #include "game/character/character_records.h"
-#include "user/key_mapped/key_mapped_data.h"
 #include "util/time.h"
 
 namespace lonems::db {

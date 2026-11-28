@@ -10,7 +10,6 @@
 #include "game/combat/calc_damage/calc_damage.h"
 #include "game/combat/combat.h"
 #include "game/combat/damage_replay.h"
-#include "game/constants/instance/commerce_constants.h"
 #include "game/field/field.h"
 #include "game/field/voyage/voyage.h"
 #include "game/skill/skill.h"

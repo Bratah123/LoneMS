@@ -1,7 +1,6 @@
 #ifndef LONEMS_NET_PACKETS_WVS_CONTEXT_STAR_PLANET_PACKET_H_
 #define LONEMS_NET_PACKETS_WVS_CONTEXT_STAR_PLANET_PACKET_H_
 
-#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string_view>

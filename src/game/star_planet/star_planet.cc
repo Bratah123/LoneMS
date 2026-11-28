@@ -5,7 +5,6 @@
 #include <format>
 #include <iterator>
 #include <limits>
-#include <ranges>
 #include <utility>
 
 #include "game/character/timed_record.h"

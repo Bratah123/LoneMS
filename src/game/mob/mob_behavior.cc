@@ -13,7 +13,6 @@
 #include <vector>
 
 #include "game/constants/mob/mob_constants.h"
-#include "game/constants/mob/mob_skill_constants.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_skill.h"
 #include "util/find.h"
@@ -138,7 +137,7 @@ void WzOnBodyHitUser(const Mob& mob, MobBehaviorContext& context,
       MobUserSelector::Character(hit.character_id), disease, level));
 }
 
-}
+}  // namespace
 
 void WzOnAttackHitUser(const Mob& mob, MobBehaviorContext& context,
                        const MobAttackHit& hit) {

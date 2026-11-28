@@ -13,7 +13,6 @@
 #include <string_view>
 #include <system_error>
 #include <utility>
-#include <variant>
 
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
@@ -21,10 +20,8 @@
 #include "game/constants/job/a_burster_constants.h"
 #include "game/constants/star_planet/star_planet_constants.h"
 #include "game/inventory/inventory.h"
-#include "game/item/item_slot.h"
 #include "game/job/job.h"
 #include "game/skill/skill.h"
-#include "game/skill/skill_id.h"
 #include "game/skill/skill_level.h"
 #include "game/stat/temporary_stat.h"
 #include "util/ascii.h"
@@ -34,7 +31,6 @@
 #include "wz/field_info.h"
 #include "wz/quest_info.h"
 #include "wz/skill_info.h"
-#include "wz/wz_package.h"
 
 namespace lonems::game::quest {
 

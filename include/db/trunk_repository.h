@@ -3,7 +3,7 @@
 
 #include <cstdint>
 
-#include "db/character_repository.h"
+#include "db/character_rows.h"
 #include "db/connection.h"
 
 namespace lonems::db {

@@ -3,10 +3,8 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <iterator>
 #include <ranges>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "db/connection.h"
@@ -14,7 +12,6 @@
 #include "game/constants/social/guild_constants.h"
 #include "net/packet.h"
 #include "net/packets/wvs_context/guild_packet.h"
-#include "util/log.h"
 #include "util/time.h"
 #include "world/guild/guild.h"
 #include "world/guild/guild_service.h"

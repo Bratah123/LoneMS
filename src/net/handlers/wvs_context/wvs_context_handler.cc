@@ -6,7 +6,6 @@
 #include "game/skill/instance_table.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
-#include "net/packets/field/user_pool_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "server/channel/channel_server.h"
 #include "server/server_config.h"

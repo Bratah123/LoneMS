@@ -10,8 +10,6 @@
 #include "game/combat/combat.h"
 #include "game/constants/job/davenger_constants.h"
 #include "game/field/field.h"
-#include "game/mob/mob.h"
-#include "game/mob/mob_stat_flag.h"
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/resistance/demon/davenger.h"
 #include "game/skill/resistance/demon/demon.h"

@@ -2,7 +2,6 @@
 #include "game/skill/heroes/shade/shade.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
-#include "user/user.h"
 
 namespace lonems::game::skill {
 

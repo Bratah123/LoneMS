@@ -7,7 +7,6 @@
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
 #include "user/field/user_rune_stone.h"
-#include "user/user.h"
 #include "util/log.h"
 
 namespace lonems::server {

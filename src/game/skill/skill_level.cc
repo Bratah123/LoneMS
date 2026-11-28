@@ -16,7 +16,6 @@
 #include "game/character/character_records.h"
 #include "game/character/character_stat.h"
 #include "game/combat/calc_damage/calc_damage.h"
-#include "game/combat/calc_damage/calc_damage_pvm.h"
 #include "game/constants/item/soul_weapon_constants.h"
 #include "game/constants/skill/skill_constants.h"
 #include "game/inventory/inventory.h"

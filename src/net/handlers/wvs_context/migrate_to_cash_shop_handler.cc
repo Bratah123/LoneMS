@@ -1,5 +1,4 @@
 #include <chrono>
-#include <cstdint>
 
 #include "net/client_socket.h"
 #include "net/packet.h"

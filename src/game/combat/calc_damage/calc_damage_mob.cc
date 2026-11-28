@@ -7,7 +7,6 @@
 #include <cstdint>
 #include <cstdlib>
 #include <span>
-#include <utility>
 
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
@@ -15,7 +14,6 @@
 #include "game/combat/combat.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
-#include "game/item/item_slot.h"
 #include "game/job/job.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_id.h"

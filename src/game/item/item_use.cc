@@ -18,7 +18,6 @@
 #include "game/character/character_stat.h"
 #include "game/item/item.h"
 #include "game/stat/character_temporary_stat.h"
-#include "util/find.h"
 #include "util/log.h"
 #include "util/numeric.h"
 #include "util/rng.h"

@@ -5,7 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "game/mob/mob_stat_flag.h"
+#include "game/mob/mob_fwd.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::mob {

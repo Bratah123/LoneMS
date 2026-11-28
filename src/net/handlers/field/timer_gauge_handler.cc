@@ -1,5 +1,4 @@
 #include "game/field/field.h"
-#include "game/field/field_state.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
@@ -21,4 +20,4 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kTimerGaugeTimeout) {
   field->OnTimerGaugeTimeout(client, game::field::FieldClock::now());
 }
 
-}
+}  // namespace lonems::server

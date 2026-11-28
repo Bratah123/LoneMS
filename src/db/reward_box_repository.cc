@@ -7,7 +7,6 @@
 #include <utility>
 #include <vector>
 
-#include "db/account_repository.h"
 #include "db/cash_shop_repository.h"
 #include "db/connection.h"
 #include "db/statements.h"

@@ -10,7 +10,6 @@
 
 #include "game/constants/skill/skill_constants.h"
 #include "game/field/pool/affected_area_pool.h"
-#include "game/skill/skill_id.h"
 #include "net/packet.h"
 
 namespace lonems::user {

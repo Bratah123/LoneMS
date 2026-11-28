@@ -1,7 +1,6 @@
 #ifndef LONEMS_SERVER_MIGRATION_MIGRATION_H_
 #define LONEMS_SERVER_MIGRATION_MIGRATION_H_
 
-#include <array>
 #include <asio/any_io_executor.hpp>
 #include <chrono>
 #include <cstddef>
@@ -23,7 +22,6 @@
 #include "game/skill/skill_event.h"
 #include "game/stat/temporary_stat.h"
 #include "net/packet.h"
-#include "server/login/login_client.h"
 #include "server/migration/account_sessions.h"
 #include "user/key_mapped/key_mapped_data.h"
 #include "world/world_id.h"

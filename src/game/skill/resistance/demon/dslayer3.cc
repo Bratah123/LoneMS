@@ -1,26 +1,21 @@
 #include <algorithm>
-#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <span>
 #include <tuple>
 
+#include "game/character/character_data.h"
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
 #include "game/constants/job/demon_constants.h"
 #include "game/field/field.h"
-#include "game/mob/mob.h"
-#include "game/mob/mob_stat_flag.h"
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/resistance/demon/demon.h"
-#include "game/skill/skill.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
-#include "game/stat/temporary_stat.h"
 #include "net/client_socket.h"
 #include "net/packets/user/user_packet.h"
 #include "user/combat/user_skills.h"

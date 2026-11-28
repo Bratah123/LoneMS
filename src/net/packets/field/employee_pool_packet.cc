@@ -1,8 +1,8 @@
 #include "net/packets/field/employee_pool_packet.h"
 
 #include <cstdint>
+#include <utility>
 
-#include "game/constants/social/mini_room_constants.h"
 #include "game/field/pool/employee_pool.h"
 #include "game/mini_room/mini_room.h"
 #include "net/opcodes.h"
@@ -21,7 +21,7 @@ void EncodeBalloon(OutPacket& packet, const game::mini_room::MiniRoom* room) {
     packet.Encode1(kNoBalloon);
     return;
   }
-  packet.Encode1(static_cast<uint8_t>(room->type()));
+  packet.Encode1(std::to_underlying(room->type()));
   packet.Encode4(room->sn());
   packet.EncodeStr(room->title());
   packet.Encode1(room->spec());

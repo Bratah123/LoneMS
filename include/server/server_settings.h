@@ -10,7 +10,6 @@
 #include <vector>
 
 #include "game/character/timed_record.h"
-#include "game/job/job.h"
 #include "server/server_config.h"
 #include "world/world_id.h"
 

@@ -3,10 +3,9 @@
 
 #include <cstdint>
 #include <span>
-#include <tuple>
 #include <vector>
 
-#include "db/character_repository.h"
+#include "db/character_rows.h"
 #include "db/connection.h"
 #include "db/pending_money_repository.h"
 #include "util/fixed_string.h"

@@ -1,9 +1,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <optional>
 #include <span>
-#include <string_view>
 
 #include "game/skill/explorer/archer/archer.h"
 #include "game/skill/resistance/wild_hunter/wild_hunter.h"

@@ -14,7 +14,6 @@
 #include "net/packets/field/field_packet.h"
 #include "server/channel/channel_server.h"
 #include "user/inventory/user_item_use.h"
-#include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
 #include "world/alliance/alliance_service.h"

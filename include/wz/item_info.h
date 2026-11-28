@@ -1,7 +1,6 @@
 #ifndef LONEMS_WZ_ITEM_INFO_H_
 #define LONEMS_WZ_ITEM_INFO_H_
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>

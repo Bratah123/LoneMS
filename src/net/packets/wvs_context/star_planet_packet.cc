@@ -1,6 +1,5 @@
 #include "net/packets/wvs_context/star_planet_packet.h"
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>

@@ -1,11 +1,9 @@
 #include <chrono>
 
 #include "game/combat/combat.h"
-#include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
 #include "user/combat/user_skills.h"
-#include "user/user.h"
 #include "util/log.h"
 
 namespace lonems::server {

@@ -119,7 +119,6 @@
 #include "net/packets/skill_pet/skill_pet_packet.h"
 #include "net/packets/stage/stage_packet.h"
 #include "net/packets/user/follow_character_packet.h"
-#include "net/packets/user/gather_packet.h"
 #include "net/packets/user/user_packet.h"
 #include "net/packets/user/user_remote_packet.h"
 #include "net/packets/wvs_context/inventory_packet.h"

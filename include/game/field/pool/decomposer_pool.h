@@ -1,7 +1,6 @@
 #ifndef LONEMS_GAME_FIELD_POOL_DECOMPOSER_POOL_H_
 #define LONEMS_GAME_FIELD_POOL_DECOMPOSER_POOL_H_
 
-#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string>

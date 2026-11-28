@@ -1,14 +1,12 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <span>
 #include <tuple>
 #include <utility>
 
 #include "game/field/field.h"
 #include "game/skill/explorer/pirate/gunslinger.h"
 #include "game/skill/explorer/pirate/pirate.h"
-#include "game/skill/skill.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"

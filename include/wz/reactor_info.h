@@ -1,7 +1,6 @@
 #ifndef LONEMS_WZ_REACTOR_INFO_H_
 #define LONEMS_WZ_REACTOR_INFO_H_
 
-#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string_view>

@@ -4,7 +4,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <optional>
 #include <stdexcept>
 #include <string_view>
@@ -71,7 +70,7 @@ std::array<PetEvolution, 5> ReadEvolutions(const ItemTemplate& item) {
 uint16_t GetPetSkillBits(const ItemTemplate& item) {
   uint32_t bits = 0;
   const auto set = [&bits](const int32_t value, const PetSkill skill) {
-    bits |= value != 0 ? static_cast<uint32_t>(skill) : 0;
+    bits |= value != 0 ? std::to_underlying(skill) : 0;
   };
   set(item.pickup_item(), PetSkill::kPickUpItem);
   set(item.long_range(), PetSkill::kLongRange);

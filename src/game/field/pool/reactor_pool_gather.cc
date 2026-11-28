@@ -6,7 +6,6 @@
 #include <optional>
 #include <span>
 #include <utility>
-#include <vector>
 
 #include "game/constants/profession/profession_constants.h"
 #include "game/field/field_state.h"
@@ -14,7 +13,6 @@
 #include "game/field/pool/reactor_pool.h"
 #include "game/field/pool/user_pool.h"
 #include "game/profession/gather.h"
-#include "game/profession/profession.h"
 #include "game/rune_stone/rune_stone.h"
 #include "net/packets/field/reactor_pool_packet.h"
 #include "util/log.h"

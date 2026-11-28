@@ -16,6 +16,7 @@
 #include <utility>
 #include <vector>
 
+#include "db/star_planet_repository.h"
 #include "util/log.h"
 #include "util/time.h"
 

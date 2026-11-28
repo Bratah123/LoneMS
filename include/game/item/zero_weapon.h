@@ -4,7 +4,6 @@
 #include <chrono>
 #include <cstdint>
 #include <optional>
-#include <string_view>
 
 #include "game/constants/item/nebulite_constants.h"
 #include "game/inventory/inventory.h"

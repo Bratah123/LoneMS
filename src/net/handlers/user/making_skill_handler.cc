@@ -5,14 +5,12 @@
 #include <utility>
 
 #include "game/constants/profession/profession_constants.h"
-#include "game/field/field_state.h"
 #include "game/inventory/inventory.h"
 #include "game/profession/making.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
 #include "user/profession/user_profession.h"
-#include "user/user.h"
 
 namespace lonems::server {
 

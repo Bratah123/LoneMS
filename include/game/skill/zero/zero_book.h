@@ -2,7 +2,6 @@
 #define LONEMS_GAME_SKILL_ZERO_ZERO_BOOK_H_
 
 #include <chrono>
-#include <cstdint>
 
 #include "game/combat/combat.h"
 #include "game/combat/grenade.h"

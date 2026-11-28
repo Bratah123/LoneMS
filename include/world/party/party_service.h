@@ -3,7 +3,6 @@
 
 #include <array>
 #include <asio/io_context.hpp>
-#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>

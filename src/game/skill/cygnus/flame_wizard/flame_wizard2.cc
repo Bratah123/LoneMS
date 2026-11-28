@@ -20,7 +20,6 @@
 #include "game/mob/mob_stat_flag.h"
 #include "game/skill/cygnus/flame_wizard/flame_wizard.h"
 #include "game/skill/explorer/explorer.h"
-#include "game/skill/skill.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"

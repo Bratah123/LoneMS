@@ -2,8 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cctype>
-#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -111,9 +109,9 @@ void GuildMemberState::EncodeRaw(net::OutPacket& packet) const {
   packet.EncodeFixedStr(name, kGuildMemberNameSize);
   packet.Encode4(static_cast<uint32_t>(job));
   packet.Encode4(static_cast<uint32_t>(level));
-  packet.Encode4(static_cast<uint32_t>(grade));
+  packet.Encode4(std::to_underlying(grade));
   packet.Encode4(online ? 1 : 0);
-  packet.Encode4(static_cast<uint32_t>(alliance_grade));
+  packet.Encode4(std::to_underlying(alliance_grade));
   packet.Encode4(static_cast<uint32_t>(commitment));
   packet.Encode4(static_cast<uint32_t>(day_commitment));
   packet.Encode4(static_cast<uint32_t>(igp));

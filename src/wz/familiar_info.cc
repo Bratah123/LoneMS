@@ -4,10 +4,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
-#include <functional>
 #include <optional>
 #include <stdexcept>
-#include <string>
 #include <string_view>
 #include <vector>
 
@@ -16,7 +14,6 @@
 #include "wz/game_data.h"
 #include "wz/item_info.h"
 #include "wz/mob_info.h"
-#include "wz/wz_loader.h"
 #include "wz/wz_package.h"
 
 namespace lonems::wz {

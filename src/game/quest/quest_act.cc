@@ -25,7 +25,6 @@
 #include "util/time.h"
 #include "wz/item_info.h"
 #include "wz/quest_info.h"
-#include "wz/wz_package.h"
 
 namespace lonems::game::quest {
 

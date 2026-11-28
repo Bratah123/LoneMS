@@ -18,8 +18,8 @@
 #include <variant>
 #include <vector>
 
-#include "db/account_repository.h"
 #include "db/cash_shop_repository.h"
+#include "db/character_repository.h"
 #include "db/database.h"
 #include "db/statements.h"
 #include "game/cash_shop/cash_shop.h"
@@ -36,6 +36,7 @@
 #include "net/packets/cash_shop/cash_shop_packet.h"
 #include "net/packets/client_socket/client_socket_packet.h"
 #include "net/packets/stage/stage_packet.h"
+#include "server/cash_shop/cash_shop_library.h"
 #include "server/migration/account_sessions.h"
 #include "server/migration/migration.h"
 #include "server/server_config.h"

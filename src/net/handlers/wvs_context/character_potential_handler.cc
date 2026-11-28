@@ -1,5 +1,4 @@
 #include <array>
-#include <cstddef>
 #include <cstdint>
 #include <span>
 
@@ -9,7 +8,6 @@
 #include "net/packets/wvs_context/character_potential_packet.h"
 #include "server/channel/channel_server.h"
 #include "user/stat/user_inner_ability.h"
-#include "user/user.h"
 #include "util/log.h"
 
 namespace lonems::server {

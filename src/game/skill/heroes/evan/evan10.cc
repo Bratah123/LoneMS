@@ -1,6 +1,5 @@
 #include <algorithm>
 #include <array>
-#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -12,8 +11,6 @@
 #include "game/combat/combat.h"
 #include "game/constants/instance/dojang_constants.h"
 #include "game/field/field.h"
-#include "game/mob/mob.h"
-#include "game/mob/mob_stat_flag.h"
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/explorer/magician/cleric.h"
 #include "game/skill/skill.h"

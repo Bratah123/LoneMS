@@ -7,7 +7,6 @@
 #include <string_view>
 
 #include "game/inventory/inventory.h"
-#include "game/item/item_slot.h"
 #include "wz/making_skill_recipe_info.h"
 
 namespace lonems::game::character {

@@ -9,7 +9,6 @@
 #include "server/channel/channel_server.h"
 #include "user/companion/user_familiars.h"
 #include "user/inventory/user_inventory.h"
-#include "user/user.h"
 #include "util/log.h"
 
 namespace lonems::server {

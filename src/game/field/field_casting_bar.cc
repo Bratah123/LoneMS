@@ -3,9 +3,9 @@
 #include <expected>
 #include <optional>
 #include <span>
+#include <utility>
 #include <variant>
 
-#include "game/constants/mob/mob_constants.h"
 #include "game/constants/mob/mob_skill_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_pools.h"
@@ -41,8 +41,7 @@ bool Field::StartMobCastingBar(const ObjectId mob_id, const uint8_t slot,
       mob_id, net::packets::mob_pool::MobCastingBarStartOf(casting, hide_bar)));
   pools_->mob_pool.RefreshDeadline(mob_id);
   util::LogDebug("[Field {}] mob {} ({}) shows casting bar slot {} for {} ms",
-                 field_id(), mob_id, mob->template_id(), slot,
-                 casting.count());
+                 field_id(), mob_id, mob->template_id(), slot, casting.count());
   return true;
 }
 
@@ -119,15 +118,14 @@ bool Field::EndMobCastingBar(const ObjectId mob_id, const bool success,
                              .sent_by_casting_bar = shown});
   }
   if (shown) {
-    user_pool_.Broadcast(
-        net::packets::mob_pool::MobCastingBarEnd(mob_id, end));
+    user_pool_.Broadcast(net::packets::mob_pool::MobCastingBarEnd(mob_id, end));
   }
   pools_->mob_pool.RefreshDeadline(mob_id);
   util::LogDebug(
       "[Field {}] mob {} ({}) casting bar {}: follow-up kind {} index {}{}",
-      field_id(), mob_id, mob->template_id(),
-      success ? "succeeded" : "failed", static_cast<int32_t>(end.kind),
-      follow_up.index, shown ? "" : " (no bar was shown)");
+      field_id(), mob_id, mob->template_id(), success ? "succeeded" : "failed",
+      std::to_underlying(end.kind), follow_up.index,
+      shown ? "" : " (no bar was shown)");
   return true;
 }
 
@@ -189,21 +187,23 @@ bool Field::ApplyMobCastingBarAction(const mob::MobAction& action,
   if (const auto* start =
           std::get_if<mob::StartCastingBarAction>(&action.body)) {
     if (!StartMobCastingBar(action.source, start->slot, now)) {
-      util::LogWarn("[MobAI] Field {}: {} StartCastingBar slot {} on mob {} "
-                    "refused",
-                    field_id(), action.behavior, start->slot, action.source);
+      util::LogWarn(
+          "[MobAI] Field {}: {} StartCastingBar slot {} on mob {} "
+          "refused",
+          field_id(), action.behavior, start->slot, action.source);
     }
     return true;
   }
   if (const auto* end = std::get_if<mob::EndCastingBarAction>(&action.body)) {
     if (!EndMobCastingBar(action.source, end->success, end->follow_up, now)) {
-      util::LogDebug("[MobAI] Field {}: {} EndCastingBar on mob {}: the mob "
-                     "is gone",
-                     field_id(), action.behavior, action.source);
+      util::LogDebug(
+          "[MobAI] Field {}: {} EndCastingBar on mob {}: the mob "
+          "is gone",
+          field_id(), action.behavior, action.source);
     }
     return true;
   }
   return false;
 }
 
-}
+}  // namespace lonems::game::field

@@ -6,7 +6,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
-#include <future>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -16,7 +15,6 @@
 #include <utility>
 #include <vector>
 
-#include "db/character_repository.h"
 #include "db/connection.h"
 #include "db/database.h"
 #include "db/guild_repository.h"

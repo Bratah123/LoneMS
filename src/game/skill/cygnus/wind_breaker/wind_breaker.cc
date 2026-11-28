@@ -16,7 +16,6 @@
 #include "game/field/pool/mob_pool.h"
 #include "game/mob/mob.h"
 #include "game/skill/explorer/explorer.h"
-#include "game/skill/skill.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"

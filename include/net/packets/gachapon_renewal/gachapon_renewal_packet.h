@@ -5,7 +5,6 @@
 #include <string_view>
 
 #include "game/gachapon/gachapon.h"
-#include "game/item/item_slot.h"
 #include "net/packet.h"
 
 namespace lonems::net::packets::gachapon_renewal {

@@ -7,7 +7,6 @@
 
 #include "game/field/field.h"
 #include "game/field/field_manager.h"
-#include "game/item/item_slot.h"
 #include "net/packet_handler.h"
 #include "net/packets/user/user_packet.h"
 #include "server/channel/channel_server.h"

@@ -10,7 +10,6 @@
 #include <string>
 #include <utility>
 
-#include "game/constants/boss/boss_constants.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
 #include "wz/mob_info.h"

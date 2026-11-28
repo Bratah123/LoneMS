@@ -5,7 +5,6 @@
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
 #include "user/social/user_guild.h"
-#include "user/user.h"
 #include "util/log.h"
 #include "world/tower_rank/tower_rank.h"
 

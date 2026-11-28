@@ -11,7 +11,6 @@
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
 #include "game/combat/calc_damage/calc_damage.h"
-#include "game/combat/calc_damage/calc_damage_pvm.h"
 #include "game/constants/job/phantom_constants.h"
 #include "game/donor/donor.h"
 #include "game/field/field.h"

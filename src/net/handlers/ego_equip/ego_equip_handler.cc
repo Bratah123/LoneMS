@@ -12,7 +12,6 @@
 #include "server/channel/script_conversation.h"
 #include "user/inventory/user_item_upgrade.h"
 #include "user/inventory/user_item_use.h"
-#include "user/user.h"
 #include "util/log.h"
 
 namespace lonems::server {

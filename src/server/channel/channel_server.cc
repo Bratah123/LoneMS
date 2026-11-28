@@ -28,7 +28,6 @@
 #include "game/alba/alba.h"
 #include "game/commerce/commerce.h"
 #include "game/constants/instance/dojang_constants.h"
-#include "game/constants/social/guild_constants.h"
 #include "game/constants/star_planet/star_planet_constants.h"
 #include "game/evolving/evolving_entry.h"
 #include "game/evolving/evolving_system.h"

@@ -9,7 +9,6 @@
 #include "game/field/field_instance.h"
 #include "game/field/object_slots.h"
 #include "game/field/star_planet/star_planet_run.h"
-#include "game/mob/mob.h"
 #include "net/packet.h"
 #include "net/packets/field/typing_game_packet.h"
 #include "util/rng.h"

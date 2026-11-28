@@ -1,16 +1,11 @@
-#include <array>
-#include <optional>
-#include <string_view>
 
 #include "game/combat/attack_handler.h"
 #include "game/field/field.h"
 #include "game/skill/explorer/pirate/pirate.h"
 #include "game/skill/resistance/mechanic/mechanic.h"
-#include "game/skill/skill.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
-#include "game/stat/temporary_stat.h"
 #include "user/user.h"
 #include "wz/skill_info.h"
 

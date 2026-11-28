@@ -37,7 +37,6 @@
 #include "game/summoned/summoned.h"
 #include "game/summoned/summoned_handler.h"
 #include "net/client_socket.h"
-#include "net/packets/field/mob_pool_packet.h"
 #include "net/packets/summoned/summoned_packet.h"
 #include "user/combat/user_combat.h"
 #include "user/companion/user_summoned.h"

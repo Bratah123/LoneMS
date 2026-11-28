@@ -7,7 +7,6 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <vector>
 
 #include "util/mapped_file.h"
 #include "util/numeric.h"

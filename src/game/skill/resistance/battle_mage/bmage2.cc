@@ -1,16 +1,11 @@
-#include <chrono>
-#include <span>
 
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
 #include "game/field/field.h"
-#include "game/mob/mob.h"
-#include "game/mob/mob_stat_flag.h"
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/resistance/battle_mage/battle_mage.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
-#include "user/user.h"
 
 namespace lonems::game::skill {
 

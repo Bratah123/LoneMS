@@ -12,7 +12,6 @@
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "server/channel/channel_server.h"
 #include "user/inventory/user_monster_book.h"
-#include "user/user.h"
 #include "util/log.h"
 
 namespace lonems::server {

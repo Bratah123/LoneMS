@@ -5,6 +5,7 @@
 #include <tuple>
 #include <utility>
 
+#include "game/character/character_data.h"
 #include "game/combat/add_attack.h"
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
@@ -18,7 +19,6 @@
 #include "game/skill/beast_tamer/beast_tamer.h"
 #include "game/skill/beast_tamer/beast_tamer_bear.h"
 #include "game/skill/explorer/explorer.h"
-#include "game/skill/skill.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"

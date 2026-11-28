@@ -6,7 +6,6 @@
 #include "server/channel/channel_server.h"
 #include "user/inventory/user_item_upgrade.h"
 #include "user/inventory/user_item_use.h"
-#include "user/user.h"
 
 namespace lonems::server {
 

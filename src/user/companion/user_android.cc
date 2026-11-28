@@ -33,7 +33,7 @@
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
-#include "wz/game_data.h"
+#include "wz/android_info.h"
 #include "wz/item_info.h"
 
 namespace lonems::user {

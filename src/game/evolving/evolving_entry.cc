@@ -1,7 +1,6 @@
 #include "game/evolving/evolving_entry.h"
 
 #include <algorithm>
-#include <asio/io_context.hpp>
 #include <chrono>
 #include <expected>
 #include <string>

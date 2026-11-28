@@ -11,7 +11,6 @@
 #include <string_view>
 #include <toml++/toml.hpp>
 #include <utility>
-#include <vector>
 
 #include "util/load_error.h"
 #include "util/toml_reader.h"

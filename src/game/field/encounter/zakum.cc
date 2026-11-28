@@ -1,6 +1,5 @@
 #include "game/mob/behavior/zakum.h"
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>

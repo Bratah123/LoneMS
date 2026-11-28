@@ -1,7 +1,5 @@
-#include <array>
 #include <cstddef>
 #include <cstdint>
-#include <ranges>
 #include <tuple>
 
 #include "game/combat/attack_handler.h"
@@ -15,7 +13,6 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
-#include "game/stat/temporary_stat.h"
 #include "user/combat/user_skills.h"
 #include "user/user.h"
 #include "util/time.h"

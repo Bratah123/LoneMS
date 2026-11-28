@@ -8,7 +8,6 @@
 #include "game/combat/calc_damage/damage_branch.h"
 #include "game/job/job.h"
 #include "game/mob/mob_stat_flag.h"
-#include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
 #include "util/numeric.h"
 

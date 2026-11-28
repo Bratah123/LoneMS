@@ -14,6 +14,7 @@
 #include "game/mini_room/mini_room.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
+#include "net/packets/mini_room/shop/shop_packet.h"
 #include "user/social/user_mini_room.h"
 #include "user/user.h"
 

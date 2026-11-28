@@ -6,13 +6,11 @@
 #include "game/inventory/bag.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
-#include "game/item/item_slot.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
 #include "server/channel/user_drop.h"
 #include "user/inventory/user_inventory.h"
-#include "user/user.h"
 
 namespace lonems::server {
 

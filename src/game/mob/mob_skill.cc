@@ -15,7 +15,6 @@
 #include <utility>
 #include <vector>
 
-#include "game/constants/mob/mob_constants.h"
 #include "game/constants/mob/mob_skill_constants.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
@@ -1946,7 +1945,7 @@ void LogEmptyCounterLevels() {
   }
 }
 
-}
+}  // namespace
 
 void LogMobSkillCoverage(const wz::MobInfo& mobs) {
   LogRefusedVampDeathLevels();

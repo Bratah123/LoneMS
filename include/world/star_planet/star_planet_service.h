@@ -16,7 +16,7 @@
 #include <vector>
 
 #include "db/database.h"
-#include "db/star_planet_repository.h"
+#include "db/star_planet_rows.h"
 #include "game/constants/star_planet/star_planet_constants.h"
 #include "game/star_planet/star_planet.h"
 #include "game/star_planet/star_planet_data.h"

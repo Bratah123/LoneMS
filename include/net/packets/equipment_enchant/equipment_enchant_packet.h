@@ -6,7 +6,6 @@
 
 #include "game/constants/item/enchant_constants.h"
 #include "game/item/equipment_enchant.h"
-#include "game/item/item_slot.h"
 #include "net/packet.h"
 
 namespace lonems::net::packets::equipment_enchant {

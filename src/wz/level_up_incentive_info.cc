@@ -9,7 +9,6 @@
 #include "util/find.h"
 #include "util/numeric.h"
 #include "wz/game_data.h"
-#include "wz/wz_loader.h"
 #include "wz/wz_package.h"
 
 namespace lonems::wz {

@@ -9,7 +9,6 @@
 #include <string_view>
 
 #include "net/packet.h"
-#include "util/fixed_string.h"
 
 namespace lonems::world::party {
 

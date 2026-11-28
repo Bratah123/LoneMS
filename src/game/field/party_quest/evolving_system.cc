@@ -6,7 +6,6 @@
 #include <span>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 #include "game/constants/item/reward_constants.h"
@@ -16,7 +15,6 @@
 #include "game/field/party_quest/party_quest.h"
 #include "game/field/pool/mob_pool.h"
 #include "game/mob/changeable_mob.h"
-#include "game/mob/mob.h"
 #include "game/reward/reward.h"
 #include "user/quest/user_quests.h"
 #include "user/user.h"

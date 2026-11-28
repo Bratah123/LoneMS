@@ -2,7 +2,6 @@
 #include <lualib.h>
 
 #include <algorithm>
-#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <string_view>

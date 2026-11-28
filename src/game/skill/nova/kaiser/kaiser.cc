@@ -25,7 +25,6 @@
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/body_part.h"
-#include "game/item/item_slot.h"
 #include "game/job/job.h"
 #include "game/job/job_event.h"
 #include "game/mob/mob.h"
@@ -51,7 +50,6 @@
 #include "util/log.h"
 #include "util/rng.h"
 #include "util/time.h"
-#include "wz/item_info.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {

@@ -4,7 +4,6 @@
 #include <asio/post.hpp>
 #include <chrono>
 #include <cstdint>
-#include <expected>
 #include <functional>
 #include <memory>
 #include <optional>

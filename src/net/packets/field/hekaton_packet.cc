@@ -1,7 +1,6 @@
 #include "net/packets/field/hekaton_packet.h"
 
 #include <algorithm>
-#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <utility>

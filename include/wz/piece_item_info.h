@@ -1,7 +1,6 @@
 #ifndef LONEMS_WZ_PIECE_ITEM_INFO_H_
 #define LONEMS_WZ_PIECE_ITEM_INFO_H_
 
-#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>

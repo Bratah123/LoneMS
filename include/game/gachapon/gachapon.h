@@ -15,7 +15,6 @@
 #include <vector>
 
 #include "game/item/item.h"
-#include "game/item/item_slot.h"
 #include "util/load_error.h"
 #include "util/rng.h"
 

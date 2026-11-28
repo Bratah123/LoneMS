@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <chrono>
-#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -24,7 +23,7 @@ namespace {
   return {.refusal = refusal, .on_hit = {}};
 }
 
-}
+}  // namespace
 
 bool FallingCatcherCall::WasHitBy(const uint32_t character_id) const {
   return std::ranges::contains(std::span(hit_by).first(hit_count),
@@ -139,4 +138,4 @@ bool FallingCatcherPool::IsInRange(const FallingCatcherCall& call,
       });
 }
 
-}
+}  // namespace lonems::game::field

@@ -19,7 +19,6 @@
 #include "user/combat/user_skills.h"
 #include "user/stat/user_stat.h"
 #include "user/user.h"
-#include "util/log.h"
 #include "util/time.h"
 #include "wz/skill_info.h"
 

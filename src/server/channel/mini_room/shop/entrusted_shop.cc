@@ -1,7 +1,6 @@
 #include "server/channel/mini_room/shop/entrusted_shop.h"
 
 #include <chrono>
-#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>

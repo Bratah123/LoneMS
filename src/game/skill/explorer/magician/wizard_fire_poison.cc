@@ -1,7 +1,6 @@
 #include "game/skill/explorer/magician/wizard_fire_poison.h"
 
 #include <algorithm>
-#include <array>
 #include <bit>
 #include <chrono>
 #include <cstddef>
@@ -9,13 +8,11 @@
 #include <limits>
 #include <optional>
 #include <span>
-#include <string_view>
 #include <tuple>
 
 #include "game/combat/attack_handler.h"
 #include "game/combat/calc_damage/attack_post_step.h"
 #include "game/combat/combat.h"
-#include "game/constants/skill/skill_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_state.h"
 #include "game/field/pool/affected_area_pool.h"
@@ -30,11 +27,9 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
-#include "net/packet.h"
 #include "user/combat/user_skills.h"
 #include "user/stat/user_buffs.h"
 #include "user/user.h"
-#include "util/log.h"
 #include "util/numeric.h"
 #include "util/time.h"
 #include "wz/skill_info.h"

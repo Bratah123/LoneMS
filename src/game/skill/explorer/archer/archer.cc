@@ -6,11 +6,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
-#include <tuple>
 
 #include "game/combat/calc_damage/calc_damage_pvm.h"
 #include "game/combat/combat.h"
-#include "game/constants/skill/skill_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/mob_pool.h"
 #include "game/mob/mob.h"

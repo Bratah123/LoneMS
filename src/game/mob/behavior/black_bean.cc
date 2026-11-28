@@ -1,5 +1,4 @@
 #include <cstddef>
-#include <cstdint>
 #include <span>
 
 #include "game/constants/boss/boss_constants.h"

@@ -14,7 +14,6 @@
 #include <variant>
 #include <vector>
 
-#include "db/cash_shop_repository.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
 #include "net/packet.h"
@@ -116,7 +115,7 @@ bool Commodity::InSellWindow(const int64_t now) const {
 
 bool Commodity::FitsGender(const uint8_t character_gender) const {
   return gender == CommodityGender::kBoth ||
-         static_cast<uint8_t>(gender) == character_gender;
+         std::to_underlying(gender) == character_gender;
 }
 
 void Commodity::EncodeModified(net::OutPacket& packet) const {
@@ -140,7 +139,7 @@ void Commodity::EncodeModified(net::OutPacket& packet) const {
   if ((flags & kFlagReqLevel) != 0) {
     packet.Encode2(req_level);
   }
-  packet.Encode1(static_cast<uint8_t>(gender));
+  packet.Encode1(std::to_underlying(gender));
   packet.Encode1(kOnSale);
   if ((flags & kFlagClass) != 0) {
     packet.Encode1(static_cast<uint8_t>(commodity_class));
@@ -246,7 +245,7 @@ void EncodeCashShopItem(net::OutPacket& packet, const Commodity& commodity,
   packet.Encode2(kNotLikable);
   packet.Encode2(kNotMesoItem);
   packet.Encode2(kFavoritable);
-  packet.Encode4(static_cast<uint32_t>(commodity.gender));
+  packet.Encode4(std::to_underlying(commodity.gender));
   packet.Encode4(likes);
   packet.Encode4(commodity.req_level);
   packet.EncodeStr(kUnknownCashShopItemString544);

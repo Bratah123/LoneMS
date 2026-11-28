@@ -1,8 +1,5 @@
 #include <array>
-#include <cstdint>
-#include <optional>
 #include <span>
-#include <string_view>
 
 #include "game/combat/attack_handler.h"
 #include "game/combat/calc_damage/calc_damage_pvm.h"

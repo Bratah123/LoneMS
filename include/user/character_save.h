@@ -8,7 +8,6 @@
 #include <optional>
 #include <vector>
 
-#include "db/character_repository.h"
 #include "db/database.h"
 #include "game/character/character_data.h"
 #include "user/key_mapped/key_mapped_data.h"

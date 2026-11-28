@@ -8,7 +8,6 @@
 #include <span>
 #include <tuple>
 
-#include "game/character/character_data.h"
 #include "game/combat/active_skill_consume.h"
 #include "game/combat/combat.h"
 #include "game/constants/job/aran_constants.h"

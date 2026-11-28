@@ -35,14 +35,12 @@
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
 #include "game/item/item.h"
-#include "game/item/item_slot.h"
 #include "game/job/job.h"
 #include "game/skill/skill_id.h"
 #include "game/skill/skill_level.h"
 #include "game/skill/zero/zero.h"
 #include "net/packet.h"
 #include "util/ascii.h"
-#include "util/fixed_string.h"
 #include "util/numeric.h"
 #include "wz/game_data.h"
 #include "wz/item_info.h"
@@ -582,8 +580,7 @@ void UnlockBossStories(CharacterData& data, const int32_t job,
   CompleteStoryQuests(data, constants::kRootAbyssStoryQuests, now_unix_millis);
   CompleteStoryQuests(data, constants::kGolluxStoryQuests, now_unix_millis);
   CompleteStoryQuests(data, RanmaruStoryQuests(job), now_unix_millis);
-  CompleteStoryQuests(data, constants::kPrincessNoStoryQuests,
-                      now_unix_millis);
+  CompleteStoryQuests(data, constants::kPrincessNoStoryQuests, now_unix_millis);
 }
 
 void MarkZeroStoryDone(CharacterData& data, const int64_t now_unix_millis) {

@@ -11,7 +11,6 @@
 #include "game/mob/mob.h"
 #include "game/mob/mob_casting_bar.h"
 #include "game/mob/mob_skill.h"
-#include "game/mob/mob_stat_flag.h"
 #include "wz/field_info.h"
 #include "wz/mob_info.h"
 #include "wz/skill_info.h"

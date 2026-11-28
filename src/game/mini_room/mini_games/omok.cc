@@ -2,6 +2,7 @@
 #include <utility>
 
 #include "game/field/pool/mini_room_pool.h"
+#include "net/packets/mini_room/mini_games/mini_game_packet.h"
 #include "net/packets/mini_room/mini_room_packet.h"
 #include "user/social/user_mini_room.h"
 #include "user/user.h"

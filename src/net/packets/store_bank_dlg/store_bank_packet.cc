@@ -4,11 +4,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <utility>
 
 #include "game/constants/social/mini_room_constants.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
-#include "game/mini_room/mini_room.h"
+#include "game/mini_room/shop/shop.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
 
@@ -36,7 +37,7 @@ constexpr std::array<uint64_t, 5> kStoreBankFlagTypes = {0x4, 0x8, 0x10, 0x20,
 
 OutPacket Result(const StoreBankResultType type) {
   OutPacket packet(opcode::Server::kStoreBankResult);
-  packet.Encode1(static_cast<uint8_t>(type));
+  packet.Encode1(std::to_underlying(type));
   return packet;
 }
 
@@ -94,7 +95,7 @@ OutPacket StoreBankUnavailable() {
 OutPacket StoreBankGetAllResult(
     const game::constants::StoreBankGetAllResult result) {
   OutPacket packet(opcode::Server::kStoreBankGetAllResult);
-  packet.Encode1(static_cast<uint8_t>(result));
+  packet.Encode1(std::to_underlying(result));
   return packet;
 }
 

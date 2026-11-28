@@ -1,8 +1,6 @@
 #include <cstdint>
 #include <optional>
 
-#include "game/constants/companion/pet_constants.h"
-#include "game/item/item.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "net/packets/pet/pet_packet.h"
@@ -10,7 +8,6 @@
 #include "server/channel/script_conversation.h"
 #include "user/companion/user_pets.h"
 #include "user/inventory/user_inventory.h"
-#include "user/user.h"
 #include "util/log.h"
 
 namespace lonems::server {

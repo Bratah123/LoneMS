@@ -9,7 +9,6 @@
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "server/channel/channel_server.h"
 #include "user/combat/user_skills.h"
-#include "user/user.h"
 #include "util/log.h"
 
 namespace lonems::server {

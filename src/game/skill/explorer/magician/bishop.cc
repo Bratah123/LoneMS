@@ -21,8 +21,6 @@
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
-#include "net/client_socket.h"
-#include "net/packets/user/user_packet.h"
 #include "user/combat/user_skills.h"
 #include "user/stat/user_buffs.h"
 #include "user/stat/user_stat.h"

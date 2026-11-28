@@ -1,8 +1,6 @@
 #ifndef LONEMS_WZ_FAMILIAR_INFO_H_
 #define LONEMS_WZ_FAMILIAR_INFO_H_
 
-#include <array>
-#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>

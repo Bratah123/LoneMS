@@ -13,7 +13,6 @@
 #include "game/constants/item/trunk_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
-#include "game/item/item_slot.h"
 
 namespace lonems::game::character {
 class CharacterData;

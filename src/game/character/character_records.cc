@@ -4,7 +4,6 @@
 #include <chrono>
 #include <cstdint>
 #include <span>
-#include <string_view>
 #include <vector>
 
 #include "game/character/avatar_look.h"
