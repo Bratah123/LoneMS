@@ -112,7 +112,7 @@ ChatServer::ChatServer(net::IoContextPool& network_pool,
                   net::SocketOptions{.protocol = net::SocketProtocol::kChat,
                                      .idle_timeout = kIdleTimeout,
                                      .alive_interval = kAliveInterval,
-                                     .log_packets = kLogPackets}) {}
+                                     .log_packets = LogPacketsEnabled()}) {}
 
 void ChatServer::Start() {
   net::PacketHandlerRegistry<ChatServer>::Instance().LogRegistrations(name());

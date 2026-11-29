@@ -331,13 +331,13 @@ struct ChannelServer::Impl final : public net::PacketHandler,
         star_planet_matching(owner),
         star_planet_world_events(owner),
         evolving_entry(owner),
-        tcp_server(
-            std::format("ChannelServer {}", channel.name()), network_pool,
-            owner.game_context_, channel.port(), *this,
-            net::SocketOptions{.idle_timeout = kIdleTimeout,
-                               .alive_interval = kAliveInterval,
-                               .log_packets = kLogPackets,
-                               .log_quiet_packets = kLogMovementPackets}) {}
+        tcp_server(std::format("ChannelServer {}", channel.name()),
+                   network_pool, owner.game_context_, channel.port(), *this,
+                   net::SocketOptions{
+                       .idle_timeout = kIdleTimeout,
+                       .alive_interval = kAliveInterval,
+                       .log_packets = LogPacketsEnabled(),
+                       .log_quiet_packets = LogMovementPacketsEnabled()}) {}
 
   void OnConnect(net::ClientSocket& socket) override;
   void OnPacket(net::ClientSocket& socket, net::InPacket& packet) override;

@@ -198,12 +198,12 @@ CashShopServer::CashShopServer(net::IoContextPool& network_pool,
       item_sn_allocator_(std::make_shared<game::inventory::ItemSnAllocator>(
           &database, game_context_.get_executor())),
       auto_save_timer_(game_context_),
-      tcp_server_(
-          "CashShopServer", network_pool, game_context_, port, *this,
-          net::SocketOptions{.idle_timeout = kIdleTimeout,
-                             .alive_interval = kAliveInterval,
-                             .log_packets = kLogPackets,
-                             .log_quiet_packets = kLogMovementPackets}) {
+      tcp_server_("CashShopServer", network_pool, game_context_, port, *this,
+                  net::SocketOptions{
+                      .idle_timeout = kIdleTimeout,
+                      .alive_interval = kAliveInterval,
+                      .log_packets = LogPacketsEnabled(),
+                      .log_quiet_packets = LogMovementPacketsEnabled()}) {
   library_.Subscribe(
       game_context_,
       [this](std::shared_ptr<const game::cash_shop::CashShopInfo> catalog) {

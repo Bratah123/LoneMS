@@ -13,6 +13,8 @@ namespace lonems::util {
 // kDebug lines go to the log file only, never to the console
 enum class LogLevel : uint8_t { kDebug, kInfo, kWarn, kError };
 
+[[nodiscard]] bool IsLogLevelEnabled(LogLevel level) noexcept;
+
 void WriteLogLine(LogLevel level, std::string_view message);
 
 void InstallCrashLogging();
@@ -21,6 +23,9 @@ std::string HexDump(std::span<const uint8_t> bytes);
 
 template <typename... Args>
 void LogDebug(std::format_string<Args...> format, Args&&... args) {
+  if (!IsLogLevelEnabled(LogLevel::kDebug)) {
+    return;
+  }
   WriteLogLine(LogLevel::kDebug,
                std::format(format, std::forward<Args>(args)...));
 }

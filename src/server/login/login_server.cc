@@ -48,13 +48,13 @@ LoginServer::LoginServer(net::IoContextPool& network_pool,
       parties_(parties),
       alba_rewards_(std::make_shared<const game::alba::AlbaRewardTable>()),
       sweep_timer_(game_context_),
-      tcp_server_(
-          "LoginServer", network_pool, game_context_,
-          GetServerSettings().login_port, *this,
-          net::SocketOptions{.idle_timeout = kIdleTimeout,
-                             .alive_interval = kAliveInterval,
-                             .log_packets = kLogPackets,
-                             .log_quiet_packets = kLogMovementPackets}) {}
+      tcp_server_("LoginServer", network_pool, game_context_,
+                  GetServerSettings().login_port, *this,
+                  net::SocketOptions{
+                      .idle_timeout = kIdleTimeout,
+                      .alive_interval = kAliveInterval,
+                      .log_packets = LogPacketsEnabled(),
+                      .log_quiet_packets = LogMovementPacketsEnabled()}) {}
 
 void LoginServer::set_alba_reward_library(AlbaRewardLibrary& library) {
   alba_rewards_ = library.current();

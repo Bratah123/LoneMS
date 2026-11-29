@@ -27,6 +27,8 @@ inline constexpr int64_t kMapleTvShowEndMillis = 0;
 inline constexpr bool kLogPackets = true;
 // Movement and other per-tick packets, formatted only when this is on
 inline constexpr bool kLogMovementPackets = false;
+[[nodiscard]] bool LogPacketsEnabled();
+[[nodiscard]] bool LogMovementPacketsEnabled();
 // Tells the attacker in its chat log when the damage replay differs
 inline constexpr bool kNotifyDamageMismatch = true;
 // Tells the attacker in its chat log when its attack is refused or cut short

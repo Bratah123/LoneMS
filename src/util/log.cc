@@ -36,6 +36,7 @@
 #include <psapi.h>
 #endif
 
+#include "util/ascii.h"
 #include "util/numeric.h"
 
 namespace lonems::util {
@@ -60,6 +61,52 @@ bool FileLoggingEnabled() {
     return value == nullptr || std::string_view(value) != "0";
   }();
   return enabled;
+}
+
+struct FileLogLevelConfig {
+  LogLevel level = LogLevel::kDebug;
+  bool invalid = false;
+};
+
+FileLogLevelConfig ReadFileLogLevelConfig() noexcept {
+  static const FileLogLevelConfig config = [] noexcept {
+    const char* value = std::getenv("LONEMS_LOG_FILE_LEVEL");
+    if (value == nullptr) {
+      return FileLogLevelConfig{};
+    }
+    const std::string_view trimmed = TrimAscii(value);
+    if (trimmed.empty() || EqualsIgnoreCase(trimmed, "debug")) {
+      return FileLogLevelConfig{.level = LogLevel::kDebug};
+    }
+    if (EqualsIgnoreCase(trimmed, "info")) {
+      return FileLogLevelConfig{.level = LogLevel::kInfo};
+    }
+    if (EqualsIgnoreCase(trimmed, "warn") ||
+        EqualsIgnoreCase(trimmed, "warning")) {
+      return FileLogLevelConfig{.level = LogLevel::kWarn};
+    }
+    if (EqualsIgnoreCase(trimmed, "error")) {
+      return FileLogLevelConfig{.level = LogLevel::kError};
+    }
+    return FileLogLevelConfig{.level = LogLevel::kDebug, .invalid = true};
+  }();
+  return config;
+}
+
+LogLevel FileLogLevel() noexcept { return ReadFileLogLevelConfig().level; }
+
+std::string_view LevelName(const LogLevel level) noexcept {
+  switch (level) {
+    case LogLevel::kDebug:
+      return "debug";
+    case LogLevel::kInfo:
+      return "info";
+    case LogLevel::kWarn:
+      return "warn";
+    case LogLevel::kError:
+      return "error";
+  }
+  return "debug";
 }
 
 struct MemoryUsage {
@@ -282,11 +329,13 @@ class AsyncLogger {
         const std::string warning = std::format(
             "[WARN] log output fell behind, {} lines dropped\n", dropped);
         console_batch += warning;
-        file_batch += warning;
+        if (FileLoggingEnabled() && FileLogLevel() <= LogLevel::kWarn) {
+          file_batch += warning;
+        }
       }
       if (std::chrono::steady_clock::now() >= next_memory_report) {
         next_memory_report += kMemoryReportInterval;
-        if (FileLoggingEnabled()) {
+        if (FileLoggingEnabled() && FileLogLevel() <= LogLevel::kDebug) {
           const MemoryUsage usage = ReadMemoryUsage();
           file_batch += FormatLine(
               LogLevel::kDebug,
@@ -424,21 +473,28 @@ void OnFatalSignal(const int signal_number) {
 
 }  // namespace
 
+bool IsLogLevelEnabled(const LogLevel level) noexcept {
+  if (level != LogLevel::kDebug) {
+    return true;
+  }
+  return FileLoggingEnabled() && FileLogLevel() <= LogLevel::kDebug;
+}
+
 void WriteLogLine(const LogLevel level, const std::string_view message) {
-  const bool file_logging = FileLoggingEnabled();
-  if (!file_logging && level == LogLevel::kDebug) {
+  const bool write_file = FileLoggingEnabled() && level >= FileLogLevel();
+  const bool write_console = level != LogLevel::kDebug;
+  if (!write_file && !write_console) {
     return;
   }
   static const bool colored = EnableTerminalColors();
   const LineStamp stamp = MakeLineStamp();
   const std::string file_line = FormatLine(stamp, level, message, false);
-  if (level == LogLevel::kDebug) {
+  if (!write_console) {
     Logger().Push({}, file_line);
     return;
   }
-  Logger().Push(
-      colored ? FormatLine(stamp, level, message, true) : file_line,
-      file_logging ? std::string_view(file_line) : std::string_view{});
+  Logger().Push(colored ? FormatLine(stamp, level, message, true) : file_line,
+                write_file ? std::string_view(file_line) : std::string_view{});
 }
 
 fs::path LogDirectoryFromEnvironment() {
@@ -453,6 +509,7 @@ void OpenLogFile(const fs::path& directory) {
   if (!FileLoggingEnabled()) {
     return;
   }
+  const FileLogLevelConfig level_config = ReadFileLogLevelConfig();
   std::error_code error;
   fs::create_directories(directory, error);
   const fs::path path = directory / kLogFileName;
@@ -465,7 +522,13 @@ void OpenLogFile(const fs::path& directory) {
     LogWarn("Could not open the log file {}.", path.generic_string());
     return;
   }
-  LogInfo("Logging to {}.", path.generic_string());
+  LogInfo("Logging to {} (level {}).", path.generic_string(),
+          LevelName(level_config.level));
+  if (level_config.invalid) {
+    const char* raw = std::getenv("LONEMS_LOG_FILE_LEVEL");
+    LogWarn("Unknown LONEMS_LOG_FILE_LEVEL '{}'; using debug.",
+            raw != nullptr ? TrimAscii(raw) : std::string_view{});
+  }
 }
 
 void InstallCrashLogging() {

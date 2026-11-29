@@ -1274,7 +1274,7 @@ asio::awaitable<void> SendStatsLoop(const std::chrono::seconds interval) {
       co_return;
     }
     const SendStats stats = ClientSocket::TakeSendStats();
-    if (stats.flushes == 0) {
+    if (stats.flushes == 0 || !util::IsLogLevelEnabled(level)) {
       continue;
     }
     util::WriteLogLine(

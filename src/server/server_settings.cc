@@ -148,6 +148,28 @@ constexpr std::array<std::string_view, 6> kMobMaplePointKeys = {
     "party_bonus_max_percent"};
 constexpr int32_t kMinMobMaplePointChancePercent = 1;
 
+bool BoolFromEnvironment(const char* const name, const bool default_value) {
+  const char* value = std::getenv(name);
+  if (value == nullptr) {
+    return default_value;
+  }
+  const std::string_view trimmed = util::TrimAscii(value);
+  if (trimmed.empty()) {
+    return default_value;
+  }
+  if (trimmed == "0" || util::EqualsIgnoreCase(trimmed, "false") ||
+      util::EqualsIgnoreCase(trimmed, "off")) {
+    return false;
+  }
+  if (trimmed == "1" || util::EqualsIgnoreCase(trimmed, "true") ||
+      util::EqualsIgnoreCase(trimmed, "on")) {
+    return true;
+  }
+  util::LogWarn("[Settings] Unknown {} '{}'; using {}.", name, trimmed,
+                default_value ? "on" : "off");
+  return default_value;
+}
+
 ServerSettings& MutableSettings() {
   static ServerSettings settings;
   return settings;
@@ -456,6 +478,18 @@ void CheckPorts(SettingsLoader& loader, const toml::source_region& source,
 }
 
 }  // namespace
+
+bool LogPacketsEnabled() {
+  static const bool enabled =
+      BoolFromEnvironment("LONEMS_LOG_PACKETS", kLogPackets);
+  return enabled;
+}
+
+bool LogMovementPacketsEnabled() {
+  static const bool enabled =
+      BoolFromEnvironment("LONEMS_LOG_MOVEMENT_PACKETS", kLogMovementPackets);
+  return enabled;
+}
 
 std::array<bool, kRaceSelectCount> DefaultEnabledRaces() {
   std::array<bool, kRaceSelectCount> races{};

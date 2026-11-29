@@ -121,12 +121,16 @@ int Run() {
                                server::GameThreadCount(hardware_threads));
   server::PasswordHasher password_hasher(
       server::PasswordHashThreadCount(hardware_threads));
+  std::string_view packet_logging = "off";
+  if (server::LogPacketsEnabled()) {
+    packet_logging = server::LogMovementPacketsEnabled() ? "all" : "on";
+  }
   util::LogInfo(
       "LoneMS v{}.{} starting: {} network threads, {} game threads, {} "
-      "password hash threads, AES-NI {}.",
+      "password hash threads, AES-NI {}, packet logging {}.",
       net::kVersion, net::kMinorVersion, network_pool.size(), game_pool.size(),
       password_hasher.thread_count(),
-      net::AesCipher::UsesAesNi() ? "on" : "off");
+      net::AesCipher::UsesAesNi() ? "on" : "off", packet_logging);
 
   wz::GameData game_data(wz::WzConfig::FromEnvironment());
   const std::filesystem::path mob_skill_level_path =
