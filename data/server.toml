@@ -11,12 +11,12 @@ mob_aggro = false
 
 # Channel numbers start at 1 and use the same selection in every world
 [buffed_channels]
-enabled = false
+enabled = true
 channels = [1, 2]
 
 # Mob kills award Maple Points independently of the buffed channel toggle
 [mob_maple_points]
-enabled = false
+enabled = true
 chance_percent = 90
 spread_percent = 5
 party_share_percent = 25
@@ -36,9 +36,9 @@ channels = 1
 exp = 100
 meso = 10
 drop = 10
-nx = 1
-mob_capacity = 1
-mob_spawn_rate = 1
+nx = 5
+mob_capacity = 3
+mob_spawn_rate = 3
 
 # Don't change this, client connects to these ports be default (unless you know what you're doing)
 [ports]
