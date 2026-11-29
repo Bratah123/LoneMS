@@ -92,6 +92,8 @@ class UserSkills {
   // Sets a skill's level, and its master level when given, then LP 49
   [[nodiscard]] bool TeachSkill(int32_t skill_id, int32_t level,
                                 std::optional<int32_t> master_level);
+  [[nodiscard]] bool TeachSkillUntil(int32_t skill_id, int32_t level,
+                                     int64_t date_expire);
   // Deletes the record, so the skill window no longer lists it. False if none
   [[nodiscard]] bool RemoveSkill(int32_t skill_id);
   // Every owned or job book skill, hyper included, to its max. One LP 49

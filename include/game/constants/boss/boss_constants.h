@@ -102,6 +102,14 @@ inline constexpr std::string_view kPierreFireworkScreen = "rootabyss/firework";
 inline constexpr std::string_view kPierreFireworkSound = "rootabyss/firework";
 inline constexpr std::string_view kPierreHatEffect = "CapEffect";
 
+inline constexpr int32_t kLotusSkipSignal = 1;
+inline constexpr int32_t kLotusLaserSignal = 2;
+inline constexpr int32_t kLotusCastSignal = 3;
+inline constexpr int64_t kLotusLaserReverseDetail = 1;
+inline constexpr int64_t kLotusLaserFasterDetail = 2;
+inline constexpr int64_t kLotusLaserSlowerDetail = 3;
+inline constexpr int64_t kLotusCastSkillUnit = 1000;
+
 inline constexpr int32_t kPapulatusSummonSignal = 1;
 inline constexpr int32_t kOriginOfClocktower = 220080001;
 inline constexpr std::string_view kPapulatusCrackReactorName = "boss";
@@ -141,7 +149,7 @@ inline constexpr size_t kMaxClearDiseases = 8;
 
 inline constexpr size_t kMaxFsmSkillSlots = 8;
 inline constexpr size_t kDamageLedgerEntries = 256;
-inline constexpr size_t kMaxDeathReturns = 16;
+inline constexpr size_t kMaxDeathReturns = 32;
 inline constexpr size_t kMaxEncounterReactorViews = 64;
 
 // Black Bean's wait before commanding its late skill again with no controller

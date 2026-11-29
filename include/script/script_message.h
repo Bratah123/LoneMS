@@ -428,7 +428,13 @@ struct VideoAsk {
       net::InPacket& packet);
 };
 
-using DirectionMessage = std::variant<DirectionAsk, MonologueAsk, VideoAsk>;
+struct DirectionInputAsk {
+  [[nodiscard]] static std::expected<ScriptAnswer, AnswerReject> Validate(
+      net::InPacket& packet);
+};
+
+using DirectionMessage =
+    std::variant<DirectionAsk, MonologueAsk, VideoAsk, DirectionInputAsk>;
 
 // A video ask gives up after its own wait and resumes its script with false
 [[nodiscard]] bool ResumesOnExpiry(const DirectionMessage& message);

@@ -409,11 +409,15 @@ class MobTemplate {
   LONEMS_MOB_INFO_STRINGS(LONEMS_MOB_GETTER)
 #undef LONEMS_MOB_GETTER
 
+  [[nodiscard]] bool wz_max_hp_hidden() const { return wz_max_hp_hidden_; }
   [[nodiscard]] std::span<const MobSkillInfo> skills() const { return skills_; }
   [[nodiscard]] std::span<const MobAttackInfo> attacks() const {
     return attacks_;
   }
   [[nodiscard]] std::span<const int32_t> revives() const { return revives_; }
+  [[nodiscard]] bool revive_inherits_changeable() const {
+    return revive_inherits_changeable_;
+  }
   // CMob::CheckPrevLinkMob 0xAA8E20: not hit while one of these lives
   [[nodiscard]] std::span<const int32_t> prev_link_mobs() const {
     return prev_link_mobs_;
@@ -532,6 +536,7 @@ class MobTemplate {
   int32_t ban_type_ = 0;
   int32_t ban_msg_type_ = 0;
   std::string_view ban_msg_;
+  bool wz_max_hp_hidden_ = false;
   bool has_self_destruction_ = false;
   bool has_mob_zone_ = false;
   MobMoveAbility move_ability_ = MobMoveAbility::kStop;
@@ -543,6 +548,7 @@ class MobTemplate {
   bool has_copy_character_ = false;
   int32_t copy_character_hp_ratio_ = 0;
   int32_t copy_character_mp_ratio_ = 0;
+  bool revive_inherits_changeable_ = false;
 
   WzProperty property_;
   std::span<const MobSkillInfo> skills_;

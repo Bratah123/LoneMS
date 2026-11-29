@@ -50,6 +50,17 @@ inline constexpr std::chrono::milliseconds kCastingBarClientGrace{1050};
 inline constexpr std::chrono::milliseconds kMinCastingBarReplayCasting{1};
 
 inline constexpr size_t kMaxReviveChainDepth = 8;
+inline constexpr std::chrono::milliseconds kMobLaserStepPeriod{120};
+inline constexpr std::chrono::milliseconds kMobLaserHitInterval{500};
+inline constexpr std::chrono::milliseconds kMobLaserHitIntervalSlack{100};
+inline constexpr int32_t kMobLaserReachSlack = 300;
+inline constexpr int32_t kMobLaserEmptyRectLength = 330;
+inline constexpr int32_t kMobLaserFullTurnDegrees = 360;
+inline constexpr int32_t kMobLaserIncreasingParity = 0;
+inline constexpr int32_t kMobLaserDecreasingParity = 1;
+inline constexpr int32_t kUnknownLaserStat988 = 0;
+
+inline constexpr int32_t kHidingMobClientMaxHp = 2'000'000'000;
 
 }  // namespace lonems::game::constants
 

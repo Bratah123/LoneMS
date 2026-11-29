@@ -54,6 +54,9 @@ enum class NpcForceMoveDirection : int32_t {
 // CNpc::OnResetSpecialAction 0xB5A500 reads nothing after the object id
 [[nodiscard]] OutPacket NpcSpecialActionReset(uint32_t object_id);
 
+[[nodiscard]] OutPacket NpcEmotion(uint32_t object_id, int32_t emotion,
+                                   int32_t duration_ms);
+
 // CNpc::OnSetSpecialAction 0xB61680: an Npc.wz action name, any case
 [[nodiscard]] OutPacket NpcSpecialAction(uint32_t object_id,
                                          std::string_view action,

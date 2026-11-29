@@ -1,0 +1,2 @@
+--!strict
+user.field:startEncounter()

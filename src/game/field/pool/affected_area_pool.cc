@@ -355,6 +355,24 @@ void AffectedAreaPool::RemoveOwnedByMob(const uint32_t mob_id,
   }
 }
 
+size_t AffectedAreaPool::RemoveMobAreas(const uint32_t mob_id,
+                                        const int32_t skill_id,
+                                        const UserPool& users) {
+  if (mob_area_count_ == 0) {
+    return 0;
+  }
+  size_t removed = 0;
+  for (size_t i = areas_.size(); i > 0; --i) {
+    const AffectedArea& area = areas_.objects()[i - 1];
+    if (area.type == AffectedAreaType::kMob && area.owner_id == mob_id &&
+        (skill_id == 0 || area.skill_id == skill_id)) {
+      Remove(area.id, false, users);
+      ++removed;
+    }
+  }
+  return removed;
+}
+
 const AffectedArea* AffectedAreaPool::FindMobAreaAt(const FieldPoint point,
                                                     const int32_t skill_id,
                                                     const int32_t level,

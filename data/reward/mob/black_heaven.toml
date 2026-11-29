@@ -1,0 +1,105 @@
+# Mob drops: the Black Heaven story (Acts 1-6, 350xxxxxx). Every row is a quest
+# item that drops only while its quest is in progress. Chances are server-chosen
+# (sized so a collect step takes a few minutes); the sources are the mobs the
+# Map.wz life of each collect map places. The story Lotus bodies drop nothing.
+
+[[mob]]
+id = 8240031  # Scrounging Sparrow (350020200, 350020300)
+global = false
+entries = [
+  { item = 2010029, min = 1, max = 3, prob = 600000, quest = 33166 },  # Hardtack
+  { item = 2010030, min = 1, max = 3, prob = 600000, quest = 33166 },  # Star Sugar
+]
+
+[[mob]]
+id = 8240053  # Baroq's Missile (350032100, 350032200, 350032300)
+global = false
+entries = [
+  { item = 4034229, min = 1, max = 1, prob = 500000, quest = 33185 },  # Dented Steel Plate
+  { item = 4034230, min = 1, max = 1, prob = 500000, quest = 33186 },  # Junky Bolt
+  { item = 4034231, min = 1, max = 1, prob = 500000, quest = 33187 },  # High-Efficiency Fuel
+]
+
+[[mob]]
+id = 8240055  # Falling Android A (350032100, 350032300)
+global = false
+entries = [
+  { item = 4034229, min = 1, max = 1, prob = 500000, quest = 33185 },  # Dented Steel Plate
+  { item = 4034231, min = 1, max = 1, prob = 500000, quest = 33187 },  # High-Efficiency Fuel
+]
+
+[[mob]]
+id = 8240054  # Bomber Android A (350032200, 350032300)
+global = false
+entries = [
+  { item = 4034230, min = 1, max = 1, prob = 500000, quest = 33186 },  # Junky Bolt
+  { item = 4034231, min = 1, max = 1, prob = 500000, quest = 33187 },  # High-Efficiency Fuel
+]
+
+[[mob]]
+id = 8240011  # Bomber Android A (350040130, 350040150)
+global = false
+entries = [
+  { item = 4034235, min = 1, max = 1, prob = 400000, quest = 33202 },  # Bent Iron Plate
+  { item = 4034237, min = 1, max = 1, prob = 100000, quest = 33202 },  # Giant Screw
+  { item = 4034234, min = 1, max = 1, prob = 50000, quest = 33203 },  # Useless Bulb
+  { item = 4034236, min = 1, max = 1, prob = 100000, quest = 33203 },  # Blinking Light
+]
+
+[[mob]]
+id = 8240089  # Failuroid B (Black Heaven D1)
+global = false
+entries = [
+  { item = 4034275, min = 1, max = 1, prob = 500000, quest = 33225 },  # Broken Security Chip
+  { item = 4034276, min = 1, max = 1, prob = 500000, quest = 33226 },  # Broken Security Chip
+  { item = 4034274, min = 1, max = 1, prob = 300000, quest = 33227 },  # Wire Bundle
+  { item = 4034273, min = 1, max = 1, prob = 500000, quest = 33227 },  # Unstable Battery
+]
+
+[[mob]]
+id = 8240090  # Laseroid B (Black Heaven D1)
+global = false
+entries = [
+  { item = 4034275, min = 1, max = 1, prob = 500000, quest = 33225 },  # Broken Security Chip
+  { item = 4034276, min = 1, max = 1, prob = 500000, quest = 33226 },  # Broken Security Chip
+  { item = 4034274, min = 1, max = 1, prob = 300000, quest = 33227 },  # Wire Bundle
+  { item = 4034273, min = 1, max = 1, prob = 500000, quest = 33227 },  # Unstable Battery
+]
+
+[[mob]]
+id = 8240084  # Repairoid (350053200, 350053450)
+global = false
+entries = [
+  { item = 4034271, min = 1, max = 1, prob = 500000, quest = 33234 },  # Pipe Piece
+  { item = 4034278, min = 1, max = 1, prob = 500000, quest = 33237 },  # Pipe Piece
+]
+
+[[mob]]
+id = 8240097  # Black Heaven Core (story fight)
+global = false
+entries = []
+
+[[mob]]
+id = 8240098  # Lotus (story fight, room 2)
+global = false
+entries = []
+
+[[mob]]
+id = 8240099  # Lotus (story fight, room 3)
+global = false
+entries = []
+
+[[mob]]
+id = 8240103  # Black Heaven Core (story fight, Easy)
+global = false
+entries = []
+
+[[mob]]
+id = 8240104  # Lotus (story fight, Easy room 2)
+global = false
+entries = []
+
+[[mob]]
+id = 8240105  # Lotus (story fight, Easy room 3)
+global = false
+entries = []

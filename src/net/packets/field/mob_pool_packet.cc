@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstdint>
 #include <limits>
+#include <span>
 #include <utility>
 
 #include "game/constants/mob/mob_constants.h"
@@ -516,6 +517,109 @@ OutPacket MobForcedSkillAction(const uint32_t object_id, const int32_t skill,
   packet.Encode4(object_id);
   packet.Encode4(static_cast<uint32_t>(skill));
   packet.Encode4(static_cast<uint32_t>(level));
+  return packet;
+}
+
+OutPacket MobLaserControl(const uint32_t object_id, const int32_t angle,
+                          const int32_t step, const bool increasing) {
+  OutPacket packet(opcode::Server::kMobLaserControl);
+  packet.Encode4(object_id);
+  packet.Encode4(static_cast<uint32_t>(angle));
+  packet.Encode4(static_cast<uint32_t>(step));
+  packet.Encode1(increasing ? 1 : 0);
+  return packet;
+}
+
+OutPacket MobSkillDelay(const uint32_t object_id, const int32_t delay_ms,
+                        const int32_t skill, const int32_t level,
+                        const int32_t sequence_delay_ms,
+                        const std::span<const MobSkillDelayRect> rects) {
+  OutPacket packet(opcode::Server::kMobSkillDelay);
+  packet.Encode4(object_id);
+  packet.Encode4(static_cast<uint32_t>(delay_ms));
+  packet.Encode4(static_cast<uint32_t>(skill));
+  packet.Encode4(static_cast<uint32_t>(level));
+  packet.Encode4(static_cast<uint32_t>(sequence_delay_ms));
+  packet.Encode4(static_cast<uint32_t>(rects.size()));
+  for (const MobSkillDelayRect& rect : rects) {
+    packet.Encode4(static_cast<uint32_t>(rect.left));
+    packet.Encode4(static_cast<uint32_t>(rect.top));
+    packet.Encode4(static_cast<uint32_t>(rect.right));
+    packet.Encode4(static_cast<uint32_t>(rect.bottom));
+  }
+  return packet;
+}
+
+namespace {
+
+constexpr uint8_t kBounceAttackAfterConvex = 1;
+constexpr uint8_t kBounceAttackFreeBalls = 0;
+
+[[nodiscard]] bool BounceAttackHasSlipperSpeeds(const int32_t skill,
+                                                const int32_t level) {
+  return skill == std::to_underlying(game::mob::MobSkillId::kBounceAttack) &&
+         (level == game::mob::kBounceAttackSlipperLevelLow ||
+          level == game::mob::kBounceAttackSlipperLevelHigh);
+}
+
+void EncodeBounceAttackHead(OutPacket& packet, const uint32_t object_id,
+                            const int32_t skill, const int32_t level,
+                            const uint8_t after_convex) {
+  packet.Encode4(object_id);
+  packet.Encode4(static_cast<uint32_t>(skill));
+  packet.Encode4(static_cast<uint32_t>(level));
+  packet.Encode1(after_convex);
+}
+
+}
+
+OutPacket BounceAttackDrop(const uint32_t object_id,
+                           const BounceAttackDropInfo& info) {
+  OutPacket packet(opcode::Server::kBounceAttackSkill);
+  EncodeBounceAttackHead(packet, object_id, info.skill, info.level,
+                         kBounceAttackAfterConvex);
+  packet.Encode4(static_cast<uint32_t>(info.ball_ids.size()));
+  packet.Encode1(info.use_ing_art ? 1 : 0);
+  packet.Encode4(static_cast<uint32_t>(info.y_offset));
+  packet.Encode4(static_cast<uint32_t>(info.density));
+  packet.Encode4(static_cast<uint32_t>(info.friction));
+  packet.Encode4(static_cast<uint32_t>(info.restitution));
+  packet.Encode4(static_cast<uint32_t>(info.lifetime_ms));
+  for (const uint32_t ball_id : info.ball_ids) {
+    packet.Encode4(ball_id);
+  }
+  return packet;
+}
+
+OutPacket BounceAttackBalls(const uint32_t object_id,
+                            const BounceAttackBallInfo& info) {
+  OutPacket packet(opcode::Server::kBounceAttackSkill);
+  EncodeBounceAttackHead(packet, object_id, info.skill, info.level,
+                         kBounceAttackFreeBalls);
+  packet.Encode4(static_cast<uint32_t>(info.x));
+  packet.Encode4(static_cast<uint32_t>(info.y));
+  packet.Encode4(static_cast<uint32_t>(info.balls.size()));
+  for (const BounceAttackBall& ball : info.balls) {
+    packet.Encode4(ball.ball_id);
+    packet.Encode4(static_cast<uint32_t>(ball.vx));
+    packet.Encode4(static_cast<uint32_t>(ball.vy));
+  }
+  packet.Encode4(static_cast<uint32_t>(info.friction));
+  packet.Encode4(static_cast<uint32_t>(info.restitution));
+  packet.Encode4(static_cast<uint32_t>(info.lifetime_ms));
+  packet.Encode4(static_cast<uint32_t>(info.start_delay_ms));
+  packet.Encode1(info.no_gravity ? 1 : 0);
+  packet.Encode1(info.extended ? 1 : 0);
+  if (BounceAttackHasSlipperSpeeds(info.skill, info.level)) {
+    packet.Encode4(static_cast<uint32_t>(info.slipper_first));
+    packet.Encode4(static_cast<uint32_t>(info.slipper_second));
+  }
+  if (info.extended) {
+    packet.Encode4(static_cast<uint32_t>(info.growth));
+    packet.Encode4(static_cast<uint32_t>(info.max_scale));
+    packet.Encode4(static_cast<uint32_t>(info.radius_trim));
+    packet.Encode4(static_cast<uint32_t>(info.spin));
+  }
   return packet;
 }
 

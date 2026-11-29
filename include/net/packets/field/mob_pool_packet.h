@@ -211,6 +211,65 @@ struct MobEscortStopSayInfo {
 [[nodiscard]] OutPacket MobEscortReturnBefore(uint32_t object_id,
                                               int32_t dest_index);
 
+[[nodiscard]] OutPacket MobLaserControl(uint32_t object_id, int32_t angle,
+                                        int32_t step, bool increasing);
+
+struct MobSkillDelayRect {
+  int32_t left = 0;
+  int32_t top = 0;
+  int32_t right = 0;
+  int32_t bottom = 0;
+};
+
+[[nodiscard]] OutPacket MobSkillDelay(uint32_t object_id, int32_t delay_ms,
+                                      int32_t skill, int32_t level,
+                                      int32_t sequence_delay_ms,
+                                      std::span<const MobSkillDelayRect> rects);
+
+struct BounceAttackDropInfo {
+  int32_t skill = 0;
+  int32_t level = 0;
+  bool use_ing_art = true;
+  int32_t y_offset = 0;
+  int32_t density = 0;
+  int32_t friction = 0;
+  int32_t restitution = 0;
+  int32_t lifetime_ms = 0;
+  std::span<const uint32_t> ball_ids;
+};
+
+[[nodiscard]] OutPacket BounceAttackDrop(uint32_t object_id,
+                                         const BounceAttackDropInfo& info);
+
+struct BounceAttackBall {
+  uint32_t ball_id = 0;
+  int32_t vx = 0;
+  int32_t vy = 0;
+};
+
+struct BounceAttackBallInfo {
+  int32_t skill = 0;
+  int32_t level = 0;
+  int32_t x = 0;
+  int32_t y = 0;
+  std::span<const BounceAttackBall> balls;
+  int32_t friction = 0;
+  int32_t restitution = 0;
+  int32_t lifetime_ms = 0;
+  int32_t start_delay_ms = 0;
+  bool no_gravity = false;
+  bool extended = false;
+  int32_t slipper_first = 0;
+  int32_t slipper_second = 0;
+  int32_t growth = 0;
+  int32_t max_scale = 0;
+  int32_t radius_trim = 0;
+  int32_t spin = 0;
+};
+
+[[nodiscard]] OutPacket BounceAttackBalls(uint32_t object_id,
+                                          const BounceAttackBallInfo& info);
+
 }  // namespace lonems::net::packets::mob_pool
 
 #endif  // LONEMS_NET_PACKETS_FIELD_MOB_POOL_PACKET_H_

@@ -27,6 +27,8 @@
 #include "game/character/core_aura/core_aura.h"
 #include "game/character/timed_record.h"
 #include "game/combat/calc_damage/calc_damage.h"
+#include "game/combat/calc_damage/damage_branch.h"
+#include "game/constants/boss/boss_constants.h"
 #include "game/constants/boss/boss_entry_constants.h"
 #include "game/constants/character/anti_macro_constants.h"
 #include "game/constants/character/core_aura_constants.h"
@@ -39,6 +41,7 @@
 #include "game/constants/profession/item_pot_constants.h"
 #include "game/constants/profession/profession_constants.h"
 #include "game/constants/quest/quest_entry_constants.h"
+#include "game/constants/skill/combat_constants.h"
 #include "game/constants/star_planet/star_planet_constants.h"
 #include "game/field/dojang/dojang.h"
 #include "game/field/field.h"
@@ -75,9 +78,12 @@
 #include "game/shop/shop.h"
 #include "game/skill/nova/a_burster/a_burster.h"
 #include "game/skill/skill_event.h"
+#include "game/skill/skill_id.h"
 #include "game/skill/zero/zero.h"
 #include "game/stat/basic_stat.h"
+#include "game/stat/character_temporary_stat.h"
 #include "game/stat/secondary_stat.h"
+#include "game/stat/temporary_stat.h"
 #include "net/packets/field/visitor_packet.h"
 #include "net/packets/user/user_packet.h"
 #include "net/packets/wvs_context/anti_macro_packet.h"
@@ -322,6 +328,88 @@ LONEMS_COMMAND("damageskin", kTester, "[skin]",
   }
   context.Reply("Damage skin {}: {}.", *skin,
                 user::DamageSkinChangeName(user.look().SetDamageSkin(*skin)));
+}
+
+namespace {
+
+constexpr int32_t kDamageCapCommandReason = game::skill::SkillIdValue(
+    game::skill::SkillId::kMonsterBookSetMegaAdminBalloonPower);
+constexpr int32_t kDamageCapCommandCap = 2'100'000'000;
+constexpr int32_t kDamageCapCommandBonus =
+    kDamageCapCommandCap - game::combat::kDefaultDamageOver;
+
+int32_t LearnedSkillDamageOver(const game::character::CharacterData& character,
+                               const int32_t skill_id) {
+  const game::stat::LearnedSkill learned =
+      game::stat::GetLearnedSkill(character, skill_id);
+  return learned.learned() ? game::combat::DamageBranchContext::DamageOver(
+                                 learned.entry, learned.data())
+                           : 0;
+}
+
+int32_t HighestSkillDamageOver(
+    const game::character::CharacterData& character) {
+  int32_t highest = game::combat::kDefaultDamageOver;
+  for (const game::character::SkillRecord& record :
+       character.skill_records()) {
+    highest =
+        std::max(highest, LearnedSkillDamageOver(character, record.skill_id));
+  }
+  if (game::job::IsDSlayerJob(character.character_stat().job)) {
+    highest += LearnedSkillDamageOver(
+        character,
+        game::skill::SkillIdValue(game::skill::SkillId::kDSlayer4BlueBlood));
+  }
+  return highest;
+}
+
+const game::stat::TemporaryStatEntry* FindDamageCapCommandEntry(
+    const user::User& user) {
+  const std::span<const game::stat::TemporaryStatEntry> entries =
+      user.buffs().temporary_stats().entries();
+  const auto found = std::ranges::find_if(
+      entries, [](const game::stat::TemporaryStatEntry& entry) {
+        return entry.stat ==
+                   game::stat::CharacterTemporaryStat::kIndieMaxDamageOver &&
+               entry.reason == kDamageCapCommandReason;
+      });
+  return found == entries.end() ? nullptr : &*found;
+}
+
+}
+
+LONEMS_COMMAND("damagecap", kTester, "",
+               "Toggles a damage cap of at least 2.1B on every skill "
+               "(IndieMaxDamageOver).") {
+  if (!context.args().empty()) {
+    context.Reply("Usage: !damagecap");
+    return;
+  }
+  user::User& user = context.user();
+  if (FindDamageCapCommandEntry(user) != nullptr) {
+    user.buffs().ResetTemporaryStat(kDamageCapCommandReason);
+    context.Reply("Damage cap off.");
+    return;
+  }
+  const std::array entries = {game::stat::TemporaryStatEntry{
+      .stat = game::stat::CharacterTemporaryStat::kIndieMaxDamageOver,
+      .value = kDamageCapCommandBonus,
+      .reason = kDamageCapCommandReason,
+      .expire = game::stat::TemporaryStatClock::time_point::max()}};
+  user.buffs().SetTemporaryStat(entries);
+  context.Reply("Damage cap on: +{} on every skill's own cap, so a {} cap "
+                "skill caps at {}.",
+                kDamageCapCommandBonus, game::combat::kDefaultDamageOver,
+                kDamageCapCommandCap);
+  const int64_t highest_cap =
+      int64_t{HighestSkillDamageOver(user.character_data())} +
+      kDamageCapCommandBonus;
+  if (highest_cap > game::constants::kMaxDamageLine) {
+    context.Reply(
+        "Your highest-cap skill now caps at {}: a hit of that skill past {} "
+        "turns negative in the client and the attack is refused.",
+        highest_cap, game::constants::kMaxDamageLine);
+  }
 }
 
 LONEMS_COMMAND("wp", kTester, "<amount>", "Gains (or loses) Zero WP.") {
@@ -2363,6 +2451,80 @@ LONEMS_COMMAND("visitor", kTester, kVisitorUsage,
     return;
   }
   context.Reply("Usage: {}visitor {}", kCommandPrefix, kVisitorUsage);
+}
+
+namespace {
+
+constexpr std::string_view kLotusCommandEvent = "lotus";
+constexpr int32_t kLotusCommandMaxSkill = 999;
+constexpr int32_t kLotusCommandMaxLevel = 99;
+
+std::optional<int64_t> LotusLaserCommandDetail(const std::string_view change) {
+  if (change == "reverse") {
+    return game::constants::kLotusLaserReverseDetail;
+  }
+  if (change == "faster") {
+    return game::constants::kLotusLaserFasterDetail;
+  }
+  if (change == "slower") {
+    return game::constants::kLotusLaserSlowerDetail;
+  }
+  return std::nullopt;
+}
+
+}
+
+LONEMS_COMMAND("lotus", kTester,
+               "skip | laser reverse|faster|slower | cast <skill> <level>",
+               "Drives the Lotus fight you are in.") {
+  const std::span<const std::string_view> args = context.args();
+  user::User& user = context.user();
+  game::field::Field* field = user.field();
+  game::field::FieldInstance* instance =
+      field != nullptr ? field->instance() : nullptr;
+  if (instance == nullptr || instance->name() != kLotusCommandEvent ||
+      instance->encounter() == nullptr || args.empty()) {
+    context.Reply("Use it inside a running Lotus fight: !lotus skip | laser "
+                  "reverse|faster|slower | cast <skill> <level>.");
+    return;
+  }
+  int32_t signal = 0;
+  int64_t detail = 0;
+  if (args[0] == "skip" && args.size() == 1) {
+    signal = game::constants::kLotusSkipSignal;
+  } else if (args[0] == "laser" && args.size() == 2) {
+    const std::optional<int64_t> change = LotusLaserCommandDetail(args[1]);
+    if (!change) {
+      context.Reply("The laser goes reverse, faster or slower.");
+      return;
+    }
+    signal = game::constants::kLotusLaserSignal;
+    detail = *change;
+  } else if (args[0] == "cast" && args.size() == 3) {
+    const std::optional<int32_t> skill = ParseNumber<int32_t>(args[1]);
+    const std::optional<int32_t> level = ParseNumber<int32_t>(args[2]);
+    if (!skill || !level || *skill <= 0 || *skill > kLotusCommandMaxSkill ||
+        *level <= 0 || *level > kLotusCommandMaxLevel) {
+      context.Reply("Give a MobSkill id (1 to {}) and level (1 to {}).",
+                    kLotusCommandMaxSkill, kLotusCommandMaxLevel);
+      return;
+    }
+    signal = game::constants::kLotusCastSignal;
+    detail = (int64_t{*skill} * game::constants::kLotusCastSkillUnit) + *level;
+  } else {
+    context.Reply("!lotus skip | laser reverse|faster|slower | cast <skill> "
+                  "<level>");
+    return;
+  }
+  const int64_t value =
+      (detail * game::constants::kEncounterSignalDetailUnit) +
+      user.character_id();
+  if (!instance->SignalEncounter(field->field_id(), signal, value,
+                                 game::field::FieldClock::now())) {
+    context.Reply("The fight here took no Lotus signal.");
+    return;
+  }
+  context.Reply("Lotus signal sent; the log says what the fight did.");
 }
 
 }  // namespace lonems::command

@@ -59,6 +59,20 @@ uint8_t StandMoveAction(const bool flip) {
   return static_cast<uint8_t>((kMobStandAction << 1) | (flip ? 0 : 1));
 }
 
+[[nodiscard]] bool IsMobLifetimeStat(const MobStatFlag stat) {
+  return stat == MobStatFlag::kLaser;
+}
+
+[[nodiscard]] int32_t NormalizeMobLaserAngle(const int64_t angle) {
+  constexpr int64_t kFullTurn = constants::kMobLaserFullTurnDegrees;
+  return static_cast<int32_t>(((angle % kFullTurn) + kFullTurn) % kFullTurn);
+}
+
+[[nodiscard]] int32_t MobLaserDirectionParity(const bool increasing) {
+  return increasing ? constants::kMobLaserIncreasingParity
+                    : constants::kMobLaserDecreasingParity;
+}
+
 // CMob::OnHPIndicator 0xAE90E0 stores the u8 as a percent of the gauge
 constexpr int64_t kHpPercentFull = 100;
 
@@ -345,7 +359,7 @@ MobStatFlags Mob::ResetTemporaryStat(const MobStatFlags& flags) {
   MobStatFlags reset;
   const auto now = MobStatClock::now();
   temporary_stats_.EraseIf([&](const MobTemporaryStatEntry& entry) {
-    if (!flags.Test(entry.stat)) {
+    if (!flags.Test(entry.stat) || IsMobLifetimeStat(entry.stat)) {
       return false;
     }
     RecordStatChange(entry.stat, &entry, now);
@@ -420,6 +434,9 @@ int64_t Mob::max_hp() const {
 }
 
 int32_t Mob::client_max_hp() const {
+  if (template_->wz_max_hp_hidden() && max_hp() > 0) {
+    return constants::kHidingMobClientMaxHp;
+  }
   return util::ClampToInt32(template_->max_hp());
 }
 
@@ -667,8 +684,13 @@ void Mob::EncodeTemporary(net::OutPacket& packet, const MobStatFlags& flags,
     }
     const MobTemporaryStatEntry* entry =
         GetTemporaryStat(has_stat ? step.stat : step.also);
-    const std::span<const int32_t> extra =
-        std::span(entry != nullptr ? entry->extra : kNoExtra).first(step.count);
+    const bool live_laser =
+        step.stat == MobStatFlag::kLaser && laser_.has_value();
+    const std::array<int32_t, layout::kMaxMobStatExtras>& held_extra =
+        entry != nullptr ? entry->extra : kNoExtra;
+    const std::array<int32_t, layout::kMaxMobStatExtras> stored =
+        live_laser ? laser_->StatExtras(now) : held_extra;
+    const std::span<const int32_t> extra = std::span(stored).first(step.count);
     switch (step.kind) {
       case layout::TrailerKind::kExtras:
         for (size_t index = 0; index < extra.size(); ++index) {
@@ -727,10 +749,22 @@ bool Mob::RefusesTemporaryStat(const MobTemporaryStatEntry& entry) const {
 
 MobStatFlags Mob::SetTemporaryStat(
     const std::span<const MobTemporaryStatEntry> entries) {
+  return StoreTemporaryStats(entries, false);
+}
+
+MobStatFlags Mob::StoreTemporaryStats(
+    const std::span<const MobTemporaryStatEntry> entries,
+    const bool lifetime_allowed) {
   MobStatFlags changed;
   bool refresh_only = true;
   const auto now = MobStatClock::now();
   for (const MobTemporaryStatEntry& entry : entries) {
+    if (!lifetime_allowed && IsMobLifetimeStat(entry.stat)) {
+      util::LogDebug("[Mob] {} ({}) refused a stat set of lifetime stat {}",
+                     object_id_, template_id(),
+                     std::to_underlying(entry.stat));
+      continue;
+    }
     if (RefusesTemporaryStat(entry)) {
       util::LogDebug("[Mob] {} ({}) refused player skill {} stat {}",
                      object_id_, template_id(), entry.reason,
@@ -769,7 +803,7 @@ MobStatFlags Mob::ResetExpiredTemporaryStats(
     const MobStatClock::time_point now) {
   MobStatFlags reset;
   temporary_stats_.EraseIf([&](const MobTemporaryStatEntry& entry) {
-    if (entry.expire > now) {
+    if (entry.expire > now || IsMobLifetimeStat(entry.stat)) {
       return false;
     }
     RecordStatChange(entry.stat, &entry, now);
@@ -1318,6 +1352,70 @@ bool Mob::TakeAreaAttackReport(const int32_t attack_index,
   }
   ++area_attack_reports_.reports;
   return true;
+}
+
+int32_t MobLaserState::AngleAt(const MobStatClock::time_point now) const {
+  const MobStatClock::duration elapsed =
+      std::max(now - changed_at, MobStatClock::duration::zero());
+  const int64_t steps_taken = elapsed / constants::kMobLaserStepPeriod;
+  const int64_t turned = int64_t{step} * steps_taken;
+  const int64_t signed_turn = increasing ? turned : -turned;
+  return NormalizeMobLaserAngle(int64_t{angle_at_change} + signed_turn);
+}
+
+std::array<int32_t, layout::kMaxMobStatExtras> MobLaserState::StatExtras(
+    const MobStatClock::time_point now) const {
+  std::array<int32_t, layout::kMaxMobStatExtras> extra{};
+  extra[kMobLaserStepExtra] = step;
+  extra[kMobLaserSkillExtra] = MobSkillReason(skill, level);
+  extra[kMobLaserUnreadExtra] = constants::kUnknownLaserStat988;
+  extra[kMobLaserDirectionExtra] = MobLaserDirectionParity(increasing);
+  extra[kMobLaserAngleExtra] = AngleAt(now);
+  return extra;
+}
+
+MobStatFlags Mob::StartLaser(const int32_t skill, const int32_t level,
+                             const int32_t step, const bool increasing,
+                             const int32_t angle,
+                             const MobStatClock::time_point now) {
+  if (laser_.has_value() || dead_ || skill <= 0 || level <= 0) {
+    return {};
+  }
+  const MobLaserState state{.skill = skill,
+                            .level = level,
+                            .step = std::max(step, 0),
+                            .increasing = increasing,
+                            .angle_at_change = NormalizeMobLaserAngle(angle),
+                            .started_at = now,
+                            .changed_at = now};
+  const MobTemporaryStatEntry entry{.stat = MobStatFlag::kLaser,
+                                    .value = 0,
+                                    .reason = MobSkillReason(skill, level),
+                                    .expire = kIndefiniteMobStatExpiry,
+                                    .extra = state.StatExtras(now)};
+  MobStatFlags changed = StoreTemporaryStats(std::span(&entry, 1), true);
+  if (!changed.Test(MobStatFlag::kLaser)) {
+    return {};
+  }
+  laser_ = state;
+  return changed;
+}
+
+void Mob::SetLaserMotion(const int32_t angle, const int32_t step,
+                         const bool increasing,
+                         const MobStatClock::time_point now) {
+  if (!laser_.has_value()) {
+    return;
+  }
+  laser_->angle_at_change = NormalizeMobLaserAngle(angle);
+  laser_->step = std::max(step, 0);
+  laser_->increasing = increasing;
+  laser_->changed_at = now;
+  if (MobTemporaryStatEntry* held =
+          util::FindPtr(temporary_stats_, MobStatFlag::kLaser,
+                        &MobTemporaryStatEntry::stat)) {
+    held->extra = laser_->StatExtras(now);
+  }
 }
 
 }  // namespace lonems::game::mob

@@ -484,6 +484,23 @@ LONEMS_SCRIPT_METHOD(User, directionInput, "(self, index: number) -> boolean") {
       packets::InGameDirectionInputUI(CheckRange<uint8_t>(args, 1)));
 }
 
+LONEMS_SCRIPT_METHOD(User, askDirectionInput,
+                     "(self, index: number, timeoutSeconds: number) -> "
+                     "boolean") {
+  const auto index = CheckRange<uint8_t>(args, 1);
+  const int32_t timeout_seconds = args.CheckInt(2);
+  if (timeout_seconds < game::constants::kMinDirectionInputWait.count() ||
+      timeout_seconds > game::constants::kMaxDirectionInputWait.count()) {
+    luaL_argerror(args.state(), args.stack_index(2), "5 to 300 seconds");
+  }
+  static_cast<void>(AskUser(self, args));
+  const net::OutPacket packet = packets::InGameDirectionInputUI(index);
+  CheckPacketSize(args, packet);
+  return ScriptEngine::From(args.state())
+      .AskDirection(args.state(), DirectionInputAsk{}, packet,
+                    std::chrono::seconds(timeout_seconds));
+}
+
 LONEMS_SCRIPT_METHOD(User, screenEffect, "(self, path: string) -> ()") {
   SendToUser(self, args,
              net::packets::field::FieldEffectScreen(CheckPath(args, 1)));

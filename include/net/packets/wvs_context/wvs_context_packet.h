@@ -54,6 +54,9 @@ enum class GetRewardResultCode : uint8_t {
 // A counter line: one at a time, each update replacing the last, no LP 185
 [[nodiscard]] OutPacket ReplacingScreenMessage(std::string_view text);
 
+[[nodiscard]] OutPacket SetMazeArea(std::string_view area, int32_t x,
+                                    int32_t y);
+
 // CWvsContext::OnGivePopularityResult 0x16F4A50 refusal modes
 enum class GivePopularityFailType : uint8_t {
   // StringPool 350, the name is wrong

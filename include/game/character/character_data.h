@@ -337,6 +337,8 @@ class CharacterData {
                                             std::string_view key,
                                             std::string_view value);
   [[nodiscard]] std::string_view GetQuestExValue(uint16_t quest_id) const;
+  bool RemoveQuestEx(uint16_t quest_id);
+  bool RemoveQuestExKey(uint16_t quest_id, std::string_view key);
   // The character's own record, then one the account gives
   [[nodiscard]] const SkillRecord* GetSkillRecord(int32_t skill_id) const;
   void SetSkillRecord(const SkillRecord& record);

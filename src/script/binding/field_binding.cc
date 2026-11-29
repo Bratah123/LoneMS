@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <expected>
 #include <optional>
@@ -16,6 +17,7 @@
 #include "game/constants/instance/party_quest_constants.h"
 #include "game/constants/instance/the_seed_constants.h"
 #include "game/constants/item/reward_constants.h"
+#include "game/constants/mob/changeable_mob_constants.h"
 #include "game/constants/script/script_constants.h"
 #include "game/field/cook/cook.h"
 #include "game/field/encounter/encounter_util.h"
@@ -243,8 +245,8 @@ std::string_view NpcAddErrorName(const game::field::NpcAddError error) {
 // The new NPC's object id, 0 when it was refused
 LONEMS_SCRIPT_METHOD(Field, spawnNpc,
                      "(self, templateId: number, x: number, y: number, "
-                     "options: { flip: boolean?, hide: boolean? }?) -> "
-                     "number") {
+                     "options: { flip: boolean?, hide: boolean?, exact: "
+                     "boolean? }?) -> number") {
   game::field::Field& field = ResolveLive(self, args);
   const game::field::ScriptNpcSpawn spawn{
       .template_id = args.CheckInt(1),
@@ -252,9 +254,20 @@ LONEMS_SCRIPT_METHOD(Field, spawnNpc,
       .y = args.CheckInt(3),
       .flip = args.OptTableBool(4, "flip").value_or(false),
       .hide = args.OptTableBool(4, "hide").value_or(false),
+      .at_exact_point_without_floor =
+          args.OptTableBool(4, "exact").value_or(false),
       .owner_id = ScriptNpcOwner(field, args)};
   if (!std::in_range<int16_t>(spawn.x) || !std::in_range<int16_t>(spawn.y)) {
     luaL_argerror(args.state(), 3, "x and y must fit 16 bits");
+  }
+  if (spawn.at_exact_point_without_floor) {
+    const wz::NpcTemplate* npc_template =
+        wz::NpcInfo::Get().GetNpcTemplate(spawn.template_id);
+    if (npc_template != nullptr && npc_template->move()) {
+      luaL_argerror(args.state(), args.stack_index(4),
+                    "exact needs an Npc.wz template without move, a walking "
+                    "NPC with no foothold falls");
+    }
   }
   const std::expected<game::field::ObjectId, game::field::NpcAddError> added =
       field.npc_pool().Add(field.field_template(), spawn, field.user_pool());
@@ -361,6 +374,97 @@ LONEMS_SCRIPT_METHOD(Field, npcResetAction,
   field.user_pool().Broadcast(
       npc_packets::NpcSpecialActionReset(npc->object_id()));
   return args.Return(true);
+}
+
+LONEMS_SCRIPT_METHOD(Field, npcEmotion,
+                     "(self, objectId: number, emotion: number, durationMs: "
+                     "number) -> boolean") {
+  game::field::Field& field = ResolveLive(self, args);
+  const game::npc::Npc* npc = FindNpc(field, args, 1);
+  const int32_t emotion = args.CheckInt(2);
+  const int32_t duration_ms = args.CheckInt(3);
+  if (emotion < 0 || emotion > game::constants::kMaxScriptEmotion) {
+    luaL_argerror(args.state(), args.stack_index(2), "emotion is 0 to 63");
+  }
+  if (duration_ms < 0 || duration_ms > game::constants::kMaxScriptEmotionMs) {
+    luaL_argerror(args.state(), args.stack_index(3), "0 to 60000 ms");
+  }
+  if (npc == nullptr) {
+    return args.Return(false);
+  }
+  field.user_pool().Broadcast(
+      npc_packets::NpcEmotion(npc->object_id(), emotion, duration_ms));
+  return args.Return(true);
+}
+
+LONEMS_SCRIPT_METHOD(Field, setTaggedObjectVisible,
+                     "(self, tag: string, visible: boolean, smooth: boolean?) "
+                     "-> boolean") {
+  game::field::Field& field = ResolveLive(self, args);
+  const std::string_view tag = args.CheckString(1);
+  if (tag.empty() || tag.size() > game::constants::kMaxScriptPathLength) {
+    luaL_argerror(args.state(), args.stack_index(1), "1 to 256 bytes");
+  }
+  const bool visible = args.OptBool(2, true);
+  const bool smooth = args.OptBool(3, false);
+  return args.Return(field.SetTaggedObjectVisible(tag, visible, smooth));
+}
+
+LONEMS_SCRIPT_METHOD(Field, setFootholdOff,
+                     "(self, footholdId: number, off: boolean) -> boolean") {
+  game::field::Field& field = ResolveLive(self, args);
+  const int32_t foothold = args.CheckInt(1);
+  const bool off = args.OptBool(2, true);
+  return args.Return(field.SetFootholdOff(foothold, off));
+}
+
+LONEMS_SCRIPT_METHOD(Field, spawnMobWith,
+                     "(self, mobId: number, x: number, y: number, options: { "
+                     "maxHp: number?, level: number? }?) -> number?") {
+  game::field::Field& field = ResolveLive(self, args);
+  const int32_t mob_id = args.CheckInt(1);
+  const int32_t x = args.CheckInt(2);
+  const int32_t y = args.CheckInt(3);
+  if (wz::MobInfo::Get().GetMobTemplate(mob_id) == nullptr) {
+    luaL_argerror(args.state(), args.stack_index(1), "not a Mob.wz template");
+  }
+  int64_t max_hp = 0;
+  int32_t level = 0;
+  if (args.IsTable(4)) {
+    lua_State* state = args.state();
+    lua_getfield(state, args.stack_index(4), "maxHp");
+    if (!lua_isnil(state, -1)) {
+      const double value = lua_tonumber(state, -1);
+      if (lua_type(state, -1) != LUA_TNUMBER || value != std::trunc(value) ||
+          value < 1 ||
+          value > static_cast<double>(game::constants::kMaxScriptMobMaxHp)) {
+        luaL_argerror(state, args.stack_index(4),
+                      "maxHp is an integer from 1 to 2^53");
+      }
+      max_hp = static_cast<int64_t>(value);
+    }
+    lua_pop(state, 1);
+    if (const std::optional<int32_t> pinned = args.OptTableInt(4, "level")) {
+      if (*pinned < 1 || *pinned > game::constants::kMaxChangeableMobLevel) {
+        luaL_argerror(state, args.stack_index(4), "level is 1 to 250");
+      }
+      level = *pinned;
+    }
+  } else if (!args.IsNone(4)) {
+    luaL_argerror(args.state(), args.stack_index(4), "options is a table");
+  }
+  const std::optional<game::field::ObjectId> id =
+      level > 0 ? field.SpawnMobAtLevel(mob_id, x, y,
+                                        game::mob::MobAppearType::kNormal,
+                                        max_hp, level)
+                : field.SpawnMobWithMaxHp(mob_id, x, y,
+                                          game::mob::MobAppearType::kNormal,
+                                          max_hp);
+  if (!id) {
+    lua_pushnil(args.state());
+    return 1;
+  }
+  return args.Return(static_cast<int64_t>(*id));
 }
 
 LONEMS_SCRIPT_METHOD(Field, npcShow,

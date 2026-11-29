@@ -24,6 +24,8 @@ constexpr size_t kMaxMobMoveList = 255;
 constexpr uint8_t kMobMoveNextAttackRequest = 0x01;
 // CMob::DamageShareInfoUpdate 0xAB7E20 sends MsInterSectRect != 0, so 0 or 1
 constexpr uint8_t kMobDamageShareInside = 1;
+constexpr uint8_t kMobSkillDelayEndOfDelay = 0;
+constexpr uint8_t kMobSkillDelayEndOfSequenceStep = 1;
 
 }  // namespace
 
@@ -345,6 +347,35 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobAreaAttackDisease) {
     return;
   }
   field->OnMobAreaAttackDisease(client, report, game::field::FieldClock::now());
+}
+
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobSkillDelayEnd) {
+  const game::field::Field* field = client.field();
+  if (field == nullptr) {
+    return;
+  }
+  const uint32_t mob_id = packet.Decode4();
+  const uint32_t skill = packet.Decode4();
+  const uint32_t level = packet.Decode4();
+  const uint8_t sequence = packet.Decode1();
+  const bool sequence_step = sequence == kMobSkillDelayEndOfSequenceStep;
+  const uint32_t rects_left = sequence_step ? packet.Decode4() : 0;
+  if (packet.failed() || packet.remaining() != 0 ||
+      (sequence != kMobSkillDelayEndOfDelay && !sequence_step)) {
+    util::LogDebug("[Field {}] {} sent a malformed mob skill delay end",
+                   field->field_id(), client.character_id());
+    return;
+  }
+  if (field->mob_pool().Find(mob_id) == nullptr) {
+    util::LogDebug("[Field {}] {} delay end of mob {} not in the field",
+                   field->field_id(), client.character_id(), mob_id);
+    return;
+  }
+  util::LogDebug(
+      "[Field {}] {} delay end of mob {} skill {}/{} sequence {} rects left "
+      "{} dropped",
+      field->field_id(), client.character_id(), mob_id, skill, level, sequence,
+      rects_left);
 }
 
 }  // namespace lonems::server

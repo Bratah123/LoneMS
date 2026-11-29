@@ -1,0 +1,27 @@
+# Story reset groups: a character who finished a story may play it again, once
+# per period on the [reset] schedule of server.toml, by a script calling
+# user:resetStory("<key>"). Restart to apply.
+#
+# name = "<text>" | shown by commands
+# period = "day" or "week" | how often one character may reset
+# requires_completed = [<id>, ...] | quests that must all be completed
+# quests = [[<first>, <last>], ...] | inclusive ranges: each quest's record,
+#   completion and whole QuestEx row are removed (no Quest.wz entry needed)
+# quest_ex_keys = [{ quest = <id>, keys = ["<key>", ...] }, ...] | single
+#   QuestEx keys removed from records other content shares
+# clear_timed = ["<prefix>", ...] | timed records removed by key prefix
+
+[story.black_heaven]
+name = "Black Heaven"
+period = "week"
+requires_completed = [33120, 33121, 33122, 33123, 33124, 33125]
+quests = [
+  [33120, 33125], [33129, 33130], [33132, 33153], [33157, 33158],
+  [33164, 33169], [33171, 33176], [33178, 33178], [33180, 33198],
+  [33200, 33208], [33210, 33211], [33213, 33214], [33223, 33223],
+  [33225, 33228], [33233, 33239], [33243, 33243], [33247, 33255],
+  [33259, 33260], [33264, 33265], [33267, 33267], [33270, 33284],
+  [33290, 33292], [33294, 33294],
+]
+quest_ex_keys = [{ quest = 50000, keys = ["dummy"] }]
+clear_timed = ["story.black_heaven.fail."]

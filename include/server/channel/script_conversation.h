@@ -52,6 +52,8 @@ bool RunNamedNpcScript(ChannelServer& server, user::User& user,
 
 // Map.wz info/onFirstUserEnter (the field's only user) then onUserEnter
 void RunFieldEnterScripts(ChannelServer& server, user::User& user);
+bool RunNamedFieldScript(ChannelServer& server, user::User& user,
+                         std::string_view name);
 
 // A Map.wz directionInfo EventQ field script. LP 410 follows its end
 void RunDirectionNodeScript(ChannelServer& server, user::User& user,

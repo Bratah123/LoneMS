@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <string_view>
 
+#include "game/constants/character/timed_record_constants.h"
+
 namespace lonems::game::constants {
 
 inline constexpr std::string_view kBossEntryRecordPrefix = "boss.";
@@ -17,9 +19,15 @@ inline constexpr int32_t kMinBossEntryChannel = 1;
 inline constexpr int32_t kMaxBossEntryChannel = 255;
 inline constexpr int32_t kMinBossEntryItemLevel = 1;
 inline constexpr int32_t kMaxBossEntryItemLevel = 255;
+inline constexpr std::string_view kBossClearLockRecordSuffix = ".cleared";
+inline constexpr std::string_view kBossClearLockWeek = "week";
+inline constexpr int64_t kBossClearLockValue = 1;
 inline constexpr int32_t kMinRequiredBossClears = 1;
 inline constexpr int32_t kMaxRequiredBossClears = 1000;
 inline constexpr size_t kMaxBossEntryGroupKeyLength = 32;
+static_assert(kBossEntryRecordPrefix.size() + kMaxBossEntryGroupKeyLength +
+                  kBossClearLockRecordSuffix.size() <=
+              kMaxTimedRecordKeyLength);
 inline constexpr size_t kMaxBossEntryGroups = 64;
 inline constexpr int32_t kMaxBossEntryLimit = 100;
 inline constexpr size_t kMaxBossEntryRequiredQuests = 8;

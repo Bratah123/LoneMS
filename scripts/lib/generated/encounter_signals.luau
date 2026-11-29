@@ -20,6 +20,11 @@ local signals: EncounterSignals = {
 		summon = 3,
 		summonHead = 1,
 	},
+	lotus = {
+		cast = 3,
+		laser = 2,
+		skip = 1,
+	},
 	papulatus = {
 		summon = 1,
 	},

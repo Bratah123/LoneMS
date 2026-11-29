@@ -18,6 +18,7 @@
 #include "game/field/field.h"
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
+#include "game/field/side_scroll_fly_shooting/side_scroll_fly_shooting.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
 #include "game/skill/skill_level.h"
@@ -34,6 +35,7 @@
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
+#include "util/rate_limit.h"
 #include "util/time.h"
 #include "wz/field_attack_obj_info.h"
 #include "wz/field_info.h"
@@ -294,6 +296,51 @@ constexpr auto kShotBodies = std::to_array<ShotBody>({
   return std::nullopt;
 }
 
+constexpr util::RequestBudget kShipShotBudget{
+    .burst = int64_t{kMaxShooterShotsPerWindow} * kShooterShotStallSeconds,
+    .refill_per_second = int64_t{kMaxShooterShotsPerWindow} /
+                         kShooterShotWindow.count()};
+
+[[nodiscard]] size_t MaxLiveShipShots(const int32_t life_ms) {
+  const auto held_seconds = std::chrono::ceil<std::chrono::seconds>(
+      std::chrono::milliseconds(std::max(life_ms, 0)) +
+      constants::kB2BodyAttackSlack);
+  return static_cast<size_t>(kShipShotBudget.burst +
+                             (kShipShotBudget.refill_per_second *
+                              held_seconds.count()));
+}
+
+[[nodiscard]] bool IsInsideShipView(const user::User& owner,
+                                    const B2BodyRequest& request) {
+  const wz::FieldTemplate& view = owner.field()->field_template();
+  if (view.vr_left() >= view.vr_right() || view.vr_top() >= view.vr_bottom()) {
+    return IsWithin(request.x, owner.position().x,
+                    constants::kMaxB2BodyOffsetX) &&
+           IsWithin(request.y, owner.position().y,
+                    constants::kMaxB2BodyOffsetY);
+  }
+  return request.x >= view.vr_left() - constants::kMaxB2BodyOffsetX &&
+         request.x <= view.vr_right() + constants::kMaxB2BodyOffsetX &&
+         request.y >= view.vr_top() - constants::kMaxB2BodyOffsetY &&
+         request.y <= view.vr_bottom() + constants::kMaxB2BodyOffsetY;
+}
+
+[[nodiscard]] std::optional<std::string_view> CheckSsfShootingBody(
+    const user::User& owner, const B2BodyRequest& request) {
+  if (!IsLiveShooter(owner)) {
+    return "not a live shooter on the airship";
+  }
+  if (!IsInsideShipView(owner, request)) {
+    return "outside the shooter's view";
+  }
+  if (request.density != constants::kArrowBlasterBodyDensity ||
+      request.friction > constants::kMaxHeldArrowBodyFixture ||
+      request.restitution > constants::kMaxHeldArrowBodyFixture) {
+    return "not the ship's shot fixture";
+  }
+  return std::nullopt;
+}
+
 // Why a held keydown's body may not start where it says
 [[nodiscard]] std::optional<std::string_view> CheckHeldKeydownBodyPlace(
     const user::User& owner, const B2BodyRequest& request) {
@@ -386,6 +433,7 @@ bool IsPlacedFieldAttackObjSkill(const int32_t skill_id) {
 
 bool IsTrackedB2BodySkill(const int32_t skill_id) {
   return skill_id == kArrowBlasterAttackSkill || skill_id == kAimBox2DSkill ||
+         IsSsfShootingBodySkill(skill_id) ||
          FindHeldKeydownBody(skill_id) != nullptr ||
          FindShotBody(skill_id) != nullptr || IsShotBodyEndSkill(skill_id);
 }
@@ -572,6 +620,7 @@ bool FieldAttackObjPool::OnB2BodyRequest(
     return false;
   }
   const ShotBody* shot = FindShotBody(request.skill_id);
+  const bool ship_shot = IsSsfShootingBodySkill(request.skill_id);
   FieldAttackObj* obj =
       FindOwnedMutable(owner.character_id(), request.skill_id);
   const bool aim_body = obj != nullptr && obj->placed_row.has_value();
@@ -612,6 +661,15 @@ bool FieldAttackObjPool::OnB2BodyRequest(
       drop("its last body is still live");
       return false;
     }
+  } else if (ship_shot) {
+    if (const auto refused = CheckSsfShootingBody(owner, request)) {
+      drop(*refused);
+      return false;
+    }
+    if (!TakeShipShotBudget(owner.character_id(), now)) {
+      drop("over the ship's fire rate");
+      return false;
+    }
   } else if (const auto refused = CheckHeldKeydownBody(owner, request, now)) {
     drop(*refused);
     return false;
@@ -633,6 +691,10 @@ bool FieldAttackObjPool::OnB2BodyRequest(
       (int64_t{request.vx} * request.vx) + (int64_t{request.vy} * request.vy);
   const int64_t aimed_squared =
       (int64_t{data.x()} * data.x()) + (int64_t{data.y()} * data.y());
+  const bool aimed_speed =
+      ship_shot ? request.vx == data.x()
+                : std::abs(speed_squared - aimed_squared) * util::kPercent <=
+                      aimed_squared * constants::kB2BodySpeedSquaredSlackPercent;
   if (aim_body) {
     if (const auto refused =
             CheckAimBox2DBody(owner, *obj, request, data, now)) {
@@ -641,15 +703,16 @@ bool FieldAttackObjPool::OnB2BodyRequest(
     }
   } else if (!IsWithin(request.vx, 0, constants::kMaxB2BodyVelocity) ||
              !IsWithin(request.vy, 0, constants::kMaxB2BodyVelocity) ||
-             std::abs(speed_squared - aimed_squared) * util::kPercent >
-                 aimed_squared * constants::kB2BodySpeedSquaredSlackPercent) {
+             !aimed_speed) {
     drop("not the skill's speed");
     return false;
   }
   EraseBodies(now, 0);
   const auto owned = static_cast<size_t>(
       std::ranges::count(bodies_, owner.character_id(), &B2Body::owner_id));
-  if (owned >= constants::kMaxLiveB2BodiesPerOwner ||
+  const size_t owner_cap = ship_shot ? MaxLiveShipShots(data.time())
+                                     : constants::kMaxLiveB2BodiesPerOwner;
+  if (owned >= owner_cap ||
       bodies_.size() >= constants::kMaxLiveB2Bodies) {
     drop("too many bodies in flight");
     return false;
@@ -898,6 +961,20 @@ bool FieldAttackObjPool::TakeB2BodyAttack(
   return true;
 }
 
+bool FieldAttackObjPool::TakeShipShotBudget(
+    const uint32_t owner_id, const FieldAttackObjClock::time_point now) {
+  auto found = std::ranges::find(ship_shot_budgets_, owner_id,
+                                 &ShipShotBudget::owner_id);
+  if (found == ship_shot_budgets_.end()) {
+    ship_shot_budgets_.push_back(ShipShotBudget{.owner_id = owner_id,
+                                                .budget = kShipShotBudget.burst,
+                                                .refilled = now});
+    found = std::prev(ship_shot_budgets_.end());
+  }
+  return util::TakeRequestBudget(kShipShotBudget, found->budget,
+                                 found->refilled, now);
+}
+
 void FieldAttackObjPool::EraseBodies(const FieldAttackObjClock::time_point now,
                                      const uint32_t owner_id) {
   std::erase_if(bodies_, [&](const B2Body& body) {
@@ -938,6 +1015,9 @@ void FieldAttackObjPool::RemoveOwned(const uint32_t owner_id,
                 [owner_id](const SummonedBodyWindow& window) {
                   return window.sender_id == owner_id;
                 });
+  std::erase_if(ship_shot_budgets_, [owner_id](const ShipShotBudget& budget) {
+    return budget.owner_id == owner_id;
+  });
 }
 
 bool FieldAttackObjPool::CountBroadsideShell(const uint32_t owner_id,

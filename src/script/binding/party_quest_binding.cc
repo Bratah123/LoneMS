@@ -12,6 +12,7 @@
 #include <string_view>
 #include <utility>
 
+#include "game/character/level.h"
 #include "game/constants/instance/party_quest_constants.h"
 #include "game/constants/script/script_constants.h"
 #include "game/field/field.h"
@@ -38,8 +39,10 @@
 #include "user/inventory/user_inventory.h"
 #include "user/quest/user_quests.h"
 #include "user/stat/user_buffs.h"
+#include "user/stat/user_stat.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "util/time.h"
 #include "wz/item_info.h"
 #include "wz/string_info.h"
@@ -74,6 +77,26 @@ RunHook ResolveRunHook(const Instance& self, const ScriptArgs& args) {
   return {.instance = *conversation->instance, .run = *run};
 }
 
+struct InstanceHook {
+  FieldInstance& instance;
+  PartyQuestRun* run;
+};
+
+InstanceHook ResolveInstanceHook(const Instance& self, const ScriptArgs& args) {
+  const Conversation* conversation = RunningConversation(args.state());
+  if (conversation == nullptr || conversation->instance == nullptr ||
+      conversation->instance->id() != self.instance_id) {
+    luaL_error(args.state(), "instance %u is not running this hook",
+               self.instance_id);
+  }
+  return {.instance = *conversation->instance,
+          .run = conversation->instance->party_quest()};
+}
+
+InstanceHook AsInstanceHook(const RunHook& hook) {
+  return {.instance = hook.instance, .run = &hook.run};
+}
+
 RunHook ResolveUserRun(const PartyQuest& self, const ScriptArgs& args) {
   const Conversation* conversation = RunningConversation(args.state());
   const game::field::Field* field =
@@ -105,13 +128,13 @@ uint16_t CheckRunQuestId(const ScriptArgs& args, const int index) {
   return static_cast<uint16_t>(quest_id);
 }
 
-user::User* FindRunUser(const RunHook& hook, const ScriptArgs& args,
+user::User* FindRunUser(const InstanceHook& hook, const ScriptArgs& args,
                         const int index) {
   return hook.instance.FindUser(CheckRunCharacterId(args, index));
 }
 
-game::field::Field& CheckRunField(const RunHook& hook, const ScriptArgs& args,
-                                  const int index) {
+game::field::Field& CheckRunField(const InstanceHook& hook,
+                                  const ScriptArgs& args, const int index) {
   const int32_t field_id = args.CheckInt(index);
   game::field::Field* field = hook.instance.FindField(field_id);
   if (field == nullptr) {
@@ -149,12 +172,31 @@ bool QueueRunRequest(FieldInstance& instance,
   return instance.QueuePartyQuestRequest(std::move(request));
 }
 
-std::optional<int32_t> OptRunFieldId(const RunHook& hook,
+std::optional<int32_t> OptRunFieldId(const InstanceHook& hook,
                                      const ScriptArgs& args, const int index) {
   if (args.IsNone(index)) {
     return std::nullopt;
   }
   return CheckRunField(hook, args, index).field_id();
+}
+
+int64_t GainInstanceExp(const InstanceHook& hook, user::User& user,
+                        const int64_t exp, const int32_t percent) {
+  if (hook.run != nullptr) {
+    return hook.run->GainExp(user, exp, percent);
+  }
+  int64_t gained = std::max<int64_t>(exp, 0);
+  if (percent > 0) {
+    const int64_t next = game::character::GetNextLevelExp(
+        user.character_data().character_stat().level);
+    if (next > 0) {
+      gained += next * percent / util::kPercent;
+    }
+  }
+  if (gained <= 0 || !user.stat().IncExp(gained, true)) {
+    return 0;
+  }
+  return gained;
 }
 
 std::shared_ptr<const game::field::PartyQuestDefinition> CheckDefinition(
@@ -203,7 +245,7 @@ LONEMS_SCRIPT_METHOD(Instance, killCount,
 LONEMS_SCRIPT_METHOD(Instance, fieldEffect,
                      "(self, fieldId: number, kind: string, path: string) -> "
                      "()") {
-  const RunHook hook = ResolveRunHook(self, args);
+  const InstanceHook hook = ResolveInstanceHook(self, args);
   const game::field::Field& field = CheckRunField(hook, args, 1);
   const std::string_view kind = args.CheckString(2);
   const std::string_view path = args.CheckString(3);
@@ -229,7 +271,7 @@ LONEMS_SCRIPT_METHOD(Instance, fieldEffect,
 LONEMS_SCRIPT_METHOD(Instance, setObjectState,
                      "(self, fieldId: number, name: string, state: number) -> "
                      "boolean") {
-  const RunHook hook = ResolveRunHook(self, args);
+  const InstanceHook hook = ResolveInstanceHook(self, args);
   game::field::Field& field = CheckRunField(hook, args, 1);
   return args.Return(field.SetObjectState(
       CheckRunName(args, 2, game::constants::kMaxPartyQuestNameLength),
@@ -237,7 +279,7 @@ LONEMS_SCRIPT_METHOD(Instance, setObjectState,
 }
 
 LONEMS_SCRIPT_METHOD(Instance, resetObjects, "(self, fieldId: number) -> ()") {
-  const RunHook hook = ResolveRunHook(self, args);
+  const InstanceHook hook = ResolveInstanceHook(self, args);
   CheckRunField(hook, args, 1).ResetObjectStates();
   return ScriptArgs::Return();
 }
@@ -267,7 +309,7 @@ LONEMS_SCRIPT_METHOD(Instance, gainPartyExp,
                      "(self, exp: number, fieldId: number?) -> ()") {
   const RunHook hook = ResolveRunHook(self, args);
   hook.run.GainPartyExp(hook.instance, std::max<int64_t>(args.CheckInt64(1), 0),
-                        0, OptRunFieldId(hook, args, 2));
+                        0, OptRunFieldId(AsInstanceHook(hook), args, 2));
   return ScriptArgs::Return();
 }
 
@@ -276,7 +318,7 @@ LONEMS_SCRIPT_METHOD(Instance, gainPartyExpPercent,
   const RunHook hook = ResolveRunHook(self, args);
   hook.run.GainPartyExp(hook.instance, 0,
                         std::clamp(args.CheckInt(1), 0, kRunMaxPercent),
-                        OptRunFieldId(hook, args, 2));
+                        OptRunFieldId(AsInstanceHook(hook), args, 2));
   return ScriptArgs::Return();
 }
 
@@ -284,14 +326,14 @@ LONEMS_SCRIPT_METHOD(Instance, gainPartyExpPercent,
 LONEMS_SCRIPT_METHOD(Instance, gainExp,
                      "(self, characterId: number, exp: number) -> (boolean, "
                      "number)") {
-  const RunHook hook = ResolveRunHook(self, args);
+  const InstanceHook hook = ResolveInstanceHook(self, args);
   user::User* user = FindRunUser(hook, args, 1);
   const int64_t exp = std::max<int64_t>(args.CheckInt64(2), 0);
   if (user == nullptr) {
     static_cast<void>(args.Return(false));
     return 1 + args.Return(int64_t{0});
   }
-  const int64_t gained = hook.run.GainExp(*user, exp, 0);
+  const int64_t gained = GainInstanceExp(hook, *user, exp, 0);
   static_cast<void>(args.Return(true));
   return 1 + args.Return(gained);
 }
@@ -299,20 +341,20 @@ LONEMS_SCRIPT_METHOD(Instance, gainExp,
 LONEMS_SCRIPT_METHOD(Instance, gainExpPercent,
                      "(self, characterId: number, percent: number) -> "
                      "boolean") {
-  const RunHook hook = ResolveRunHook(self, args);
+  const InstanceHook hook = ResolveInstanceHook(self, args);
   user::User* user = FindRunUser(hook, args, 1);
   if (user == nullptr) {
     return args.Return(false);
   }
-  static_cast<void>(hook.run.GainExp(
-      *user, 0, std::clamp(args.CheckInt(2), 0, kRunMaxPercent)));
+  static_cast<void>(GainInstanceExp(
+      hook, *user, 0, std::clamp(args.CheckInt(2), 0, kRunMaxPercent)));
   return args.Return(true);
 }
 
 // The item's Item.wz spec buff, free: no price, no cooldown, no item taken
 LONEMS_SCRIPT_METHOD(Instance, applyItemEffect,
                      "(self, characterId: number, itemId: number) -> boolean") {
-  const RunHook hook = ResolveRunHook(self, args);
+  const InstanceHook hook = ResolveInstanceHook(self, args);
   user::User* user = FindRunUser(hook, args, 1);
   const int32_t item_id = args.CheckInt(2);
   const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);
@@ -336,7 +378,7 @@ LONEMS_SCRIPT_METHOD(Instance, applyItemEffect,
 // KMST QUEST_STATE_*, and 0 for a member not inside
 LONEMS_SCRIPT_METHOD(Instance, questState,
                      "(self, characterId: number, questId: number) -> number") {
-  const RunHook hook = ResolveRunHook(self, args);
+  const InstanceHook hook = ResolveInstanceHook(self, args);
   const user::User* user = FindRunUser(hook, args, 1);
   const uint16_t quest_id = CheckRunQuestId(args, 2);
   return args.Return(
@@ -348,7 +390,7 @@ LONEMS_SCRIPT_METHOD(Instance, questState,
 
 LONEMS_SCRIPT_METHOD(Instance, questRecord,
                      "(self, characterId: number, questId: number) -> string") {
-  const RunHook hook = ResolveRunHook(self, args);
+  const InstanceHook hook = ResolveInstanceHook(self, args);
   const user::User* user = FindRunUser(hook, args, 1);
   const uint16_t quest_id = CheckRunQuestId(args, 2);
   return args.Return(user != nullptr ? user->character_data().GetQuest(quest_id)
@@ -359,7 +401,7 @@ LONEMS_SCRIPT_METHOD(Instance, questRecord,
 LONEMS_SCRIPT_METHOD(Instance, setQuestRecord,
                      "(self, characterId: number, questId: number, value: "
                      "string) -> boolean") {
-  const RunHook hook = ResolveRunHook(self, args);
+  const InstanceHook hook = ResolveInstanceHook(self, args);
   user::User* user = FindRunUser(hook, args, 1);
   const uint16_t quest_id = CheckRunQuestId(args, 2);
   const std::string_view value = args.CheckString(3);
@@ -377,7 +419,7 @@ LONEMS_SCRIPT_METHOD(Instance, setQuestRecord,
 LONEMS_SCRIPT_METHOD(Instance, giveItem,
                      "(self, characterId: number, itemId: number, count: "
                      "number, toRewardBox: boolean?) -> boolean") {
-  const RunHook hook = ResolveRunHook(self, args);
+  const InstanceHook hook = ResolveInstanceHook(self, args);
   user::User* user = FindRunUser(hook, args, 1);
   const int32_t item_id = args.CheckInt(2);
   const int32_t count = args.CheckInt(3);
@@ -419,7 +461,7 @@ LONEMS_SCRIPT_METHOD(Instance, giveItem,
 LONEMS_SCRIPT_METHOD(Instance, takeItem,
                      "(self, characterId: number, itemId: number, count: "
                      "number) -> number") {
-  const RunHook hook = ResolveRunHook(self, args);
+  const InstanceHook hook = ResolveInstanceHook(self, args);
   user::User* user = FindRunUser(hook, args, 1);
   const int32_t item_id = args.CheckInt(2);
   const int32_t wanted = args.CheckInt(3);
@@ -439,7 +481,7 @@ LONEMS_SCRIPT_METHOD(Instance, takeItem,
 
 LONEMS_SCRIPT_METHOD(Instance, itemCount,
                      "(self, characterId: number, itemId: number) -> number") {
-  const RunHook hook = ResolveRunHook(self, args);
+  const InstanceHook hook = ResolveInstanceHook(self, args);
   const user::User* user = FindRunUser(hook, args, 1);
   return args.Return(user != nullptr
                          ? game::inventory::GetItemCount(user->character_data(),
@@ -449,7 +491,7 @@ LONEMS_SCRIPT_METHOD(Instance, itemCount,
 
 // 0 when the member is not inside
 LONEMS_SCRIPT_METHOD(Instance, level, "(self, characterId: number) -> number") {
-  const RunHook hook = ResolveRunHook(self, args);
+  const InstanceHook hook = ResolveInstanceHook(self, args);
   const user::User* user = FindRunUser(hook, args, 1);
   return args.Return(
       user != nullptr
@@ -460,7 +502,7 @@ LONEMS_SCRIPT_METHOD(Instance, level, "(self, characterId: number) -> number") {
 // characterId 0 tells every member inside
 LONEMS_SCRIPT_METHOD(Instance, message,
                      "(self, characterId: number, text: string) -> ()") {
-  const RunHook hook = ResolveRunHook(self, args);
+  const InstanceHook hook = ResolveInstanceHook(self, args);
   const int64_t character_id = args.CheckInt64(1);
   const net::OutPacket packet = net::packets::user::UserChatMsg(
       net::packets::user::ChatLogType::kSystem, args.CheckString(2));
@@ -478,7 +520,7 @@ LONEMS_SCRIPT_METHOD(Instance, message,
 // A top line that replaces the last one and fades, to every field for 0
 LONEMS_SCRIPT_METHOD(Instance, staticScreenMessage,
                      "(self, characterId: number, text: string) -> ()") {
-  const RunHook hook = ResolveRunHook(self, args);
+  const InstanceHook hook = ResolveInstanceHook(self, args);
   const int64_t character_id = args.CheckInt64(1);
   const std::string_view text = args.CheckString(2);
   if (text.empty() || text.size() > game::constants::kMaxScriptMessageLength) {
@@ -499,7 +541,7 @@ LONEMS_SCRIPT_METHOD(Instance, staticScreenMessage,
 
 // The run's copy of a field as a Field handle, nil before it exists
 LONEMS_SCRIPT_METHOD(Instance, field, "(self, fieldId: number) -> Field?") {
-  const RunHook hook = ResolveRunHook(self, args);
+  const InstanceHook hook = ResolveInstanceHook(self, args);
   const int32_t field_id = args.CheckInt(1);
   if (hook.instance.FindField(field_id) == nullptr) {
     lua_pushnil(args.state());

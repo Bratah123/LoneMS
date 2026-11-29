@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -12,6 +13,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -27,6 +29,7 @@
 #include "util/time.h"
 #include "wz/mob_info.h"
 #include "wz/skill_info.h"
+#include "wz/wz_package.h"
 
 namespace lonems::game::mob {
 
@@ -52,6 +55,11 @@ constexpr int32_t kTargetMobTypeSummoner = 2;
 constexpr int32_t kAreaForceAtCasterTargetType = 0;
 constexpr int32_t kAreaForceAtTargetUserTargetType = 1;
 constexpr std::string_view kMobSkillFieldScriptKey = "fieldScript";
+constexpr std::string_view kMobSummonFixedPosKey = "fixedPos";
+constexpr std::string_view kMobSummonFixedDirKey = "fixedDir";
+constexpr int32_t kMobSummonFixedDirRight = 0;
+constexpr int32_t kMobSummonFixedDirLeft = 1;
+constexpr size_t kMobSummonFixedIndexChars = 8;
 
 static_assert(kMobCallSkillSlotIndex >= constants::kMaxMobSkillSlots);
 
@@ -275,6 +283,13 @@ constexpr std::array kEncounterDiseaseSkills{
     MobSkillId::kDazzle,
 };
 
+constexpr std::array kEncounterEffectSkills{
+    MobSkillId::kDebuffArea,         MobSkillId::kBounceAttack,
+    MobSkillId::kDelayedAreaLaunch,  MobSkillId::kPullArea,
+    MobSkillId::kLaserControl,       MobSkillId::kUnknownMobSkill229,
+    MobSkillId::kSequencedAreaStrike,
+};
+
 std::vector<int32_t>& EncounterDiseases() {
   static std::vector<int32_t> reasons;
   return reasons;
@@ -378,6 +393,9 @@ constexpr std::array<MobSkillFamily, kMobSkillTableSize> kMobSkillFamilies =
           MobSkillFamily::kReturnTeleport;
       table[static_cast<size_t>(MobSkillIdValue(MobSkillId::kCureFireBomb))] =
           MobSkillFamily::kCureFireBomb;
+      table[static_cast<size_t>(MobSkillIdValue(MobSkillId::kLaser))] =
+          MobSkillFamily::kLaser;
+      set_all(kEncounterEffectSkills, MobSkillFamily::kEncounterEffect);
       return table;
     }();
 
@@ -859,6 +877,13 @@ struct MobSkillMetaTable {
   if (family == MobSkillFamily::kScreenDamage && once_spent) {
     return false;
   }
+  if (family == MobSkillFamily::kLaser && mob.laser().has_value()) {
+    return false;
+  }
+  if (family == MobSkillFamily::kEncounterEffect &&
+      !pick.field_runs_encounter) {
+    return false;
+  }
   if ((meta.flags & kMetaNeedsTeleportPoints) != 0 &&
       !pick.field_has_teleport_points) {
     return false;
@@ -902,6 +927,37 @@ constexpr size_t kBalogDisableHiddenExtra = 1;
     return balog_disable->extra[kBalogDisableHiddenExtra] != 0;
   }
   return mob.mob_template().disable() != 0;
+}
+
+struct MobSummonFixedPoint {
+  int32_t x = 0;
+  int32_t y = 0;
+  std::optional<bool> facing_left;
+};
+
+[[nodiscard]] std::optional<MobSummonFixedPoint> FindMobSummonFixedPoint(
+    const wz::MobSkillLevelData& data, const size_t index) {
+  std::array<char, kMobSummonFixedIndexChars> digits{};
+  const auto [end, error] =
+      std::to_chars(digits.data(), digits.data() + digits.size(), index);
+  if (error != std::errc{}) {
+    return std::nullopt;
+  }
+  const std::string_view name(digits.data(), end);
+  const wz::WzProperty position = data.property[kMobSummonFixedPosKey][name];
+  if (!position || position.type() != wz::WzNodeType::kVector) {
+    return std::nullopt;
+  }
+  const wz::WzVector point = position.GetVector();
+  MobSummonFixedPoint fixed{.x = point.x, .y = point.y, .facing_left = {}};
+  const wz::WzProperty direction = data.property[kMobSummonFixedDirKey][name];
+  if (direction) {
+    const int32_t dir = direction.GetInt(kMobSummonFixedDirRight);
+    if (dir == kMobSummonFixedDirLeft || dir == kMobSummonFixedDirRight) {
+      fixed.facing_left = dir == kMobSummonFixedDirLeft;
+    }
+  }
+  return fixed;
 }
 
 }  // namespace
@@ -951,6 +1007,10 @@ std::string_view MobSkillFamilyName(const MobSkillFamily family) {
       return "cure fire bomb";
     case MobSkillFamily::kUserSkillCall:
       return "user skill call";
+    case MobSkillFamily::kLaser:
+      return "laser";
+    case MobSkillFamily::kEncounterEffect:
+      return "encounter effect";
     case MobSkillFamily::kUnsupported:
       break;
   }
@@ -987,6 +1047,10 @@ bool IsMobSkillLevelUsable(const int32_t skill,
   const MobSkillFamily family = GetMobSkillFamily(skill);
   if (!IsBuiltFamily(family) || family == MobSkillFamily::kCureFireBomb) {
     return false;
+  }
+  if (family == MobSkillFamily::kLaser ||
+      family == MobSkillFamily::kEncounterEffect) {
+    return true;
   }
   if (family == MobSkillFamily::kUserSkillCall) {
     // x and y name the disease level the cast puts on the users it picks
@@ -1831,10 +1895,25 @@ MobSkillPlan PlanMobSkill(const Mob& caster, const MobSkillCast& cast,
       plan.summon_effect = meta->summon_effect;
       plan.link_hp = data->link_hp != 0;
       plan.exchange_attack = data->exchange_attack != 0;
-      const auto add_summon = [&](const int32_t template_id) {
+      const auto add_summon = [&](const int32_t template_id,
+                                  const std::optional<size_t> list_index) {
         if (std::cmp_greater_equal(plan.summon_count, room) ||
             plan.summon_count == plan.summons.size()) {
           return false;
+        }
+        if (const std::optional<MobSummonFixedPoint> fixed =
+                list_index ? FindMobSummonFixedPoint(*data, *list_index)
+                           : std::nullopt) {
+          plan.summons[plan.summon_count++] = MobSkillPlanSummon{
+              .template_id = template_id,
+              .x = fixed->x,
+              .y = fixed->y,
+              .fallback_x = fixed->x,
+              .fallback_y = fixed->y,
+              .fixed_position = true,
+              .fixed_facing = fixed->facing_left.has_value(),
+              .fixed_facing_left = fixed->facing_left.value_or(false)};
+          return true;
         }
         const int32_t x =
             except_range > 0
@@ -1856,12 +1935,12 @@ MobSkillPlan PlanMobSkill(const Mob& caster, const MobSkillCast& cast,
         if (const int32_t template_id =
                 PickMobSummonGroupMember(*data, cast_number);
             template_id != 0) {
-          static_cast<void>(add_summon(template_id));
+          static_cast<void>(add_summon(template_id, std::nullopt));
         }
         return plan;
       }
-      for (const int32_t template_id : data->summons) {
-        if (!add_summon(template_id)) {
+      for (size_t index = 0; index < data->summons.size(); ++index) {
+        if (!add_summon(data->summons[index], index)) {
           break;
         }
       }
@@ -1875,6 +1954,8 @@ MobSkillPlan PlanMobSkill(const Mob& caster, const MobSkillCast& cast,
     case MobSkillFamily::kScriptedOnly:
     case MobSkillFamily::kAreaTimeZone:
     case MobSkillFamily::kCureFireBomb:
+    case MobSkillFamily::kLaser:
+    case MobSkillFamily::kEncounterEffect:
     case MobSkillFamily::kUnsupported:
       return plan;
   }
@@ -1959,6 +2040,7 @@ void LogMobSkillCoverage(const wz::MobInfo& mobs) {
   size_t missing_level = 0;
   size_t over_cap = 0;
   size_t scripted_only = 0;
+  size_t unknown_stat_casts = 0;
   size_t call_skills = 0;
   size_t call_skills_applied = 0;
   std::array<MissingMobSkillLevel, kMissingLevelCoverageIds> refused_calls{};
@@ -2031,6 +2113,9 @@ void LogMobSkillCoverage(const wz::MobInfo& mobs) {
     for (size_t index = 0; index < skills.size(); ++index) {
       const wz::MobSkillInfo& entry = skills[index];
       ++entries;
+      if (entry.skill == MobSkillIdValue(MobSkillId::kUnknownMobSkill229)) {
+        ++unknown_stat_casts;
+      }
       if (index < constants::kMaxMobSkillSlots &&
           MakeMobSkillSlot(mob_template, index).has_value()) {
         ++commandable;
@@ -2078,8 +2163,8 @@ void LogMobSkillCoverage(const wz::MobInfo& mobs) {
       "counter {}, user disease {}, dispel {}, ban map {}, summon {}, "
       "teleport {}, area poison {}, mob consume {}, screen damage {}, "
       "area force {}, scripted only {}, area time zone {}, return teleport "
-      "{}, cure fire bomb {}, user skill call {}, unsupported {}, missing "
-      "level {}, past the cap {}",
+      "{}, cure fire bomb {}, user skill call {}, laser {}, encounter effect "
+      "{}, unsupported {}, missing level {}, past the cap {}",
       lost[std::to_underlying(MobSkillFamily::kMobStat)],
       lost[std::to_underlying(MobSkillFamily::kMobStatArea)],
       lost[std::to_underlying(MobSkillFamily::kHeal)],
@@ -2098,8 +2183,16 @@ void LogMobSkillCoverage(const wz::MobInfo& mobs) {
       lost[std::to_underlying(MobSkillFamily::kReturnTeleport)],
       lost[std::to_underlying(MobSkillFamily::kCureFireBomb)],
       lost[std::to_underlying(MobSkillFamily::kUserSkillCall)],
+      lost[std::to_underlying(MobSkillFamily::kLaser)],
+      lost[std::to_underlying(MobSkillFamily::kEncounterEffect)],
       lost[std::to_underlying(MobSkillFamily::kUnsupported)], missing_level,
       over_cap);
+  if (unknown_stat_casts > 0) {
+    util::LogInfo(
+        "[MobSkill] {} Mob.wz entries of MobSkill {} are cast with no server "
+        "effect: its stat is not known",
+        unknown_stat_casts, MobSkillIdValue(MobSkillId::kUnknownMobSkill229));
+  }
   for (const MissingMobSkillLevel& pair :
        std::span(missing).first(missing_kinds)) {
     util::LogInfo(

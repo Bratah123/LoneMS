@@ -809,7 +809,7 @@ LONEMS_COMMAND("map", kTester, "<field id> [portal]",
                                                 game::field::FieldClock::now());
 }
 
-LONEMS_COMMAND("quest", kTester, "<start|complete|forfeit> <quest id>",
+LONEMS_COMMAND("quest", kTester, "<start|complete|forfeit|reset> <quest id>",
                "Forces a quest step past demands the server cannot check "
                "yet (kills, drops), applying its WZ act.") {
   const std::span<const std::string_view> args = context.args();
@@ -818,12 +818,22 @@ LONEMS_COMMAND("quest", kTester, "<start|complete|forfeit> <quest id>",
   const bool start = args.size() == 2 && args[0] == "start";
   const bool complete = args.size() == 2 && args[0] == "complete";
   const bool forfeit = args.size() == 2 && args[0] == "forfeit";
-  if (!quest_id || !(start || complete || forfeit)) {
-    context.Reply("Usage: {}quest <start|complete|forfeit> <quest id>",
+  const bool reset = args.size() == 2 && args[0] == "reset";
+  if (!quest_id || !(start || complete || forfeit || reset)) {
+    context.Reply("Usage: {}quest <start|complete|forfeit|reset> <quest id>",
                   kCommandPrefix);
     return;
   }
   const int32_t id = *quest_id;
+  if (reset) {
+    if (id <= 0 || !std::in_range<uint16_t>(id)) {
+      context.Reply("Quest ids are 1 to 65535.");
+      return;
+    }
+    context.user().quests().ResetQuestWithoutAct(static_cast<uint16_t>(id));
+    context.Reply("Quest {} reset to not started.", id);
+    return;
+  }
   const wz::QuestTemplate* quest = wz::QuestInfo::Get().GetQuest(id);
   if (quest == nullptr) {
     context.Reply("Quest {} does not exist.", id);

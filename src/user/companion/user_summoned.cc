@@ -245,6 +245,37 @@ void UserSummoned::DropCarriedSummoned(
   }
 }
 
+bool UserSummoned::AddFollower(const wz::SkillEntry& skill) {
+  constexpr int32_t kFollowerSkillLevel = 1;
+  constexpr size_t kMaxFollowers = 4;
+  std::erase_if(follower_skills_, [this](const int32_t skill_id) {
+    return FindSummoned(skill_id) == nullptr;
+  });
+  if (user_.field() == nullptr || follower_skills_.size() >= kMaxFollowers ||
+      FindSummoned(skill.skill_id()) != nullptr) {
+    return false;
+  }
+  constexpr uint8_t kMoveActionFacingLeftBit = 1;
+  const FieldPosition& at = user_.position();
+  const game::summoned::SummonedPosition position{
+      .x = at.x,
+      .y = at.y,
+      .foothold = at.foothold,
+      .left = (at.move_action & kMoveActionFacingLeftBit) != 0};
+  if (AddSummoned(skill, kFollowerSkillLevel, position) == nullptr) {
+    return false;
+  }
+  follower_skills_.push_back(skill.skill_id());
+  return true;
+}
+
+void UserSummoned::RemoveFollowers() {
+  for (const int32_t skill_id : std::exchange(follower_skills_, {})) {
+    static_cast<void>(
+        RemoveSummoned(skill_id, game::summoned::SummonedLeaveType::kDefault));
+  }
+}
+
 UserSummoned::UserSummoned(User& user) : user_(user) {}
 
 }  // namespace lonems::user

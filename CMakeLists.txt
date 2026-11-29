@@ -290,6 +290,7 @@ lonems_add_unity_group(pure_packets_2
     src/net/packets/wvs_context/zero_packet.cc
     src/net/packets/field/cook_packet.cc
     src/net/packets/field/multi_stage_packet.cc
+    src/net/packets/field/side_scroll_fly_shooting_packet.cc
     src/net/packets/wvs_context/item_pot_packet.cc
     src/net/packets/field/visitor_packet.cc
 )
@@ -473,6 +474,7 @@ lonems_add_unity_group(pure_game_items
     src/game/quest/quest_demand.cc
     src/game/quest/quest_entry.cc
     src/game/quest/quest_progress.cc
+    src/game/quest/story_reset.cc
     src/game/profession/item_pot.cc
 )
 lonems_add_unity_group(pure_game_misc
@@ -702,6 +704,7 @@ lonems_add_unity_group(uf_handlers_1
     src/net/handlers/field/npc_handler.cc
     src/net/handlers/field/quick_move_handler.cc
     src/net/handlers/field/reactor_handler.cc
+    src/net/handlers/field/side_scroll_fly_shooting_handler.cc
     src/net/handlers/field/timer_gauge_handler.cc
     src/net/handlers/field/town_portal_handler.cc
     src/net/handlers/field/transfer_field_handler.cc
@@ -727,6 +730,7 @@ lonems_add_unity_group(uf_handlers_2
     src/net/handlers/user/profession_handler.cc
     src/net/handlers/user/quest_handler.cc
     src/net/handlers/user/return_teleport_handler.cc
+    src/net/handlers/user/blockbuster_handler.cc
     src/net/handlers/user/rootabyss_enter_handler.cc
     src/net/handlers/user/run_script_handler.cc
     src/net/handlers/user/skill_use_handler.cc
@@ -750,6 +754,7 @@ lonems_add_unity_group(uf_handlers_2
     src/net/handlers/field/visitor_handler.cc
 )
 lonems_add_unity_group(uf_channel
+    src/command/story_commands.cc
     src/command/tester_commands.cc
     src/game/evolving/evolving_entry.cc
     src/server/channel/mini_room.cc
@@ -966,6 +971,8 @@ lonems_add_unity_group(uf_script
     src/script/binding/npc_binding.cc
     src/script/binding/party_quest_binding.cc
     src/script/binding/quest_binding.cc
+    src/script/binding/story_binding.cc
+    src/script/binding/side_scroll_fly_shooting_binding.cc
     src/script/binding/reactor_binding.cc
     src/script/binding/the_seed_binding.cc
     src/script/binding/theme_park_binding.cc
@@ -991,11 +998,13 @@ lonems_add_unity_group(uf_field_1
     src/game/field/field_mob_chain.cc
     src/game/field/field_stalking.cc
     src/game/field/field_time_zone.cc
+    src/game/field/field_skill_object_hit.cc
     src/game/field/field_user_restraint.cc
     src/game/field/field_timer_gauge.cc
     src/game/field/follow_character.cc
     src/game/field/multi_ride.cc
     src/game/field/fps_mode/fps_mode.cc
+    src/game/field/side_scroll_fly_shooting/side_scroll_fly_shooting.cc
     src/game/field/mirror_dungeon/mirror_dungeon.cc
     src/game/field/mob_attack_guard.cc
     src/game/field/mob_behavior_context.cc

@@ -186,6 +186,26 @@ inline constexpr std::array kMovementAffectingMobStats{
 
 [[nodiscard]] bool HasMovementAffectingMobStat(const MobStatFlags& flags);
 
+inline constexpr size_t kMobLaserStepExtra = 0;
+inline constexpr size_t kMobLaserSkillExtra = 1;
+inline constexpr size_t kMobLaserUnreadExtra = 2;
+inline constexpr size_t kMobLaserDirectionExtra = 3;
+inline constexpr size_t kMobLaserAngleExtra = 4;
+
+struct MobLaserState {
+  int32_t skill = 0;
+  int32_t level = 0;
+  int32_t step = 0;
+  bool increasing = true;
+  int32_t angle_at_change = 0;
+  MobStatClock::time_point started_at;
+  MobStatClock::time_point changed_at;
+
+  [[nodiscard]] int32_t AngleAt(MobStatClock::time_point now) const;
+  [[nodiscard]] std::array<int32_t, layout::kMaxMobStatExtras> StatExtras(
+      MobStatClock::time_point now) const;
+};
+
 // At most this many statuses on one mob at a time
 inline constexpr size_t kMaxMobTemporaryStats = 16;
 inline constexpr MobStatClock::time_point kIndefiniteMobStatExpiry =
@@ -397,6 +417,14 @@ class Mob {
   MobStatFlags SetTemporaryStat(std::span<const MobTemporaryStatEntry> entries);
   MobStatFlags ResetExpiredTemporaryStats(MobStatClock::time_point now);
   MobStatFlags ClearAddBuffStat();
+  [[nodiscard]] const std::optional<MobLaserState>& laser() const {
+    return laser_;
+  }
+  MobStatFlags StartLaser(int32_t skill, int32_t level, int32_t step,
+                          bool increasing, int32_t angle,
+                          MobStatClock::time_point now);
+  void SetLaserMotion(int32_t angle, int32_t step, bool increasing,
+                      MobStatClock::time_point now);
   [[nodiscard]] const MobBuffStageState& buff_stage() const {
     return buff_stage_;
   }
@@ -679,6 +707,8 @@ class Mob {
 
   // What a reset status leaves behind besides its entry
   void ClearTrailerData(MobStatFlag stat);
+  MobStatFlags StoreTemporaryStats(
+      std::span<const MobTemporaryStatEntry> entries, bool lifetime_allowed);
   void RecordStatChange(MobStatFlag stat, const MobTemporaryStatEntry* before,
                         MobStatClock::time_point now);
   void AdvanceCalcDamageStatIndex(bool refresh_only);
@@ -713,6 +743,7 @@ class Mob {
   uint8_t stat_changes_from_ = 0;
   util::FixedVector<MobStatChange, kMaxMobStatChanges> stat_changes_;
   MobStatFlags temporary_flags_;
+  std::optional<MobLaserState> laser_;
   util::FixedVector<MobTemporaryStatEntry, kMaxMobTemporaryStats>
       temporary_stats_;
   uint8_t carnival_team_ = kNoCarnivalTeam;

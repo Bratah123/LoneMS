@@ -38,7 +38,8 @@ constexpr int32_t kMagnusEasyRoom = 401060300;
 constexpr int32_t kMagnusPlainFieldType = 0;
 constexpr size_t kMagnusZoneCount = 4;
 constexpr size_t kMagnusZoneThresholdCount = kMagnusZoneCount - 1;
-constexpr size_t kMagnusMaxStoneKinds = kMaxObtacleAtomRainKinds;
+constexpr size_t kMagnusMaxStoneKinds = 4;
+static_assert(kMagnusMaxStoneKinds <= kMaxObtacleAtomRainKinds);
 constexpr auto kMagnusStageCount =
     static_cast<size_t>(kObtacleAtomRainStageCount);
 

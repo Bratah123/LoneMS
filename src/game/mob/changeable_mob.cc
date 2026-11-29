@@ -363,44 +363,54 @@ std::shared_ptr<const wz::MobTemplate> ChangeableMobScaler::FindScaled(
   return found == cache_.end() ? nullptr : *found;
 }
 
-std::shared_ptr<const wz::MobTemplate> ChangeableMobScaler::Scale(
-    const wz::MobTemplate& base) {
-  if (auto cached = FindScaled(base.template_id())) {
-    return cached;
-  }
+std::shared_ptr<const wz::MobTemplate> ScaleChangeableMob(
+    const wz::MobTemplate& base, const int32_t level,
+    const ChangeableMobModifiers& modifiers,
+    const bool ignore_changeable_flag) {
   const ChangeableMobTable& table = ChangeableMobTable::Get();
-  // MobStat::SetFrom 0xD0FD10 takes ForcedMobStat on any mob, changeable or not
-  if (base.changeable_mob() == 0 &&
+  if (!ignore_changeable_flag && base.changeable_mob() == 0 &&
       table.FindTypedTemplate(base.template_id()) == nullptr) {
     return nullptr;
   }
   const ChangeableMobTypedRate* typed = table.FindTyped(base);
-  ChangeableMobKind kind = modifiers_.use_boss_flag && base.boss() != 0
+  ChangeableMobKind kind = modifiers.use_boss_flag && base.boss() != 0
                                ? ChangeableMobKind::kPartyQuestBoss
                                : ChangeableMobKindOf(base);
   if (typed != nullptr) {
     kind = typed->kind;
   }
-  const ChangeableMobRow* row = table.Find(kind, level_);
+  const ChangeableMobRow* row =
+      table.Find(kind, std::max(level, modifiers.lowest_row_level));
   if (row == nullptr) {
     return nullptr;
   }
   wz::MobScaledStats stats = row->stats;
-  stats.level = level_;
+  stats.level = level;
   if (typed != nullptr) {
     ApplyTypedRate(*typed, base, stats);
   }
-  stats.max_hp += stats.max_hp * modifiers_.hp_rate / util::kPercent;
-  const auto raise_attack = [this](const int32_t attack) {
+  stats.max_hp += stats.max_hp * modifiers.hp_rate / util::kPercent;
+  const auto raise_attack = [&modifiers](const int32_t attack) {
     return util::ClampToInt32(
-        attack + int64_t{attack} * modifiers_.attack_rate / util::kPercent);
+        attack + int64_t{attack} * modifiers.attack_rate / util::kPercent);
   };
   stats.pa_damage = raise_attack(stats.pa_damage);
   stats.ma_damage = raise_attack(stats.ma_damage);
-  stats.pd_rate += modifiers_.defense_rate;
-  stats.md_rate += modifiers_.defense_rate;
+  stats.pd_rate += modifiers.defense_rate;
+  stats.md_rate += modifiers.defense_rate;
+  return MakeOwnedMobTemplate(base.WithScaledStats(stats), {});
+}
+
+std::shared_ptr<const wz::MobTemplate> ChangeableMobScaler::Scale(
+    const wz::MobTemplate& base) {
+  if (auto cached = FindScaled(base.template_id())) {
+    return cached;
+  }
   std::shared_ptr<const wz::MobTemplate> scaled =
-      MakeOwnedMobTemplate(base.WithScaledStats(stats), {});
+      ScaleChangeableMob(base, level_, modifiers_, false);
+  if (scaled == nullptr) {
+    return nullptr;
+  }
   if (cache_.size() < kMaxChangeableMobTemplates) {
     cache_.push_back(scaled);
   }

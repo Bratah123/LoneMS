@@ -194,6 +194,35 @@ void EventScriptOwner::OnReactorDestroy(
            args);
 }
 
+bool EventScriptOwner::OnBanMap(game::field::FieldInstance& instance,
+                                const uint32_t character_id,
+                                const int32_t mob_template_id,
+                                const int32_t field_id) {
+  if (!script_.HasHook(EventHook::kBanMap)) {
+    return false;
+  }
+  const std::array<EventValue, 3> args{
+      int64_t{character_id}, int64_t{mob_template_id}, int64_t{field_id}};
+  const std::optional<bool> handled =
+      engine_->CallEventPredicate(script_, EventHook::kBanMap, instance, args);
+  if (!handled) {
+    instance.Finish(game::field::FieldInstanceEndReason::kScriptError);
+    return false;
+  }
+  return *handled;
+}
+
+void EventScriptOwner::OnShooter(game::field::FieldInstance& instance,
+                                 const uint32_t character_id,
+                                 const game::field::ShooterOutcome outcome) {
+  if (!script_.HasHook(EventHook::kShooter)) {
+    return;
+  }
+  const std::array<EventValue, 2> args{
+      int64_t{character_id}, game::field::ShooterOutcomeName(outcome)};
+  CallHook(*engine_, script_, instance, EventHook::kShooter, nullptr, args);
+}
+
 void EventScriptOwner::OnSignal(game::field::FieldInstance& instance,
                                 const game::field::PartyQuestSignal& signal) {
   if (!script_.HasHook(EventHook::kSignal)) {

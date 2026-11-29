@@ -477,6 +477,17 @@ ObjectId MobPool::SpawnCarried(const wz::MobTemplate& mob_template,
                 std::move(behavior));
 }
 
+ObjectId MobPool::SpawnScaledRevive(
+    std::shared_ptr<const wz::MobTemplate> scaled, const mob::MobSpawn& spawn,
+    const ObjectId dead_mob, std::unique_ptr<mob::MobBehavior> behavior,
+    const UserPool& users) {
+  mob::Mob mob(*scaled, spawn, kNoMobGen);
+  mob.SetOwnedTemplate(std::move(scaled));
+  mob.set_appear_option(static_cast<int32_t>(dead_mob));
+  return Insert(std::move(mob), mob::MobAppearType::kRevived, users,
+                std::move(behavior));
+}
+
 ObjectId MobPool::SpawnPrepared(mob::Mob mob, const mob::MobAppearType appear,
                                 const UserPool& users) {
   return Insert(std::move(mob), appear, users, nullptr);

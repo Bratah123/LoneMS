@@ -25,6 +25,8 @@ namespace tagged_packets = net::packets::field;
 
 void TaggedObjectPool::Init(const wz::FieldTemplate& field_template) {
   entries_.clear();
+  script_tags_.clear();
+  script_footholds_.clear();
   for (const wz::TaggedObjectRegen& regen :
        field_template.tagged_object_regens()) {
     if (!regen.footholds().empty()) {
@@ -123,6 +125,7 @@ void TaggedObjectPool::Update(Field& field, const Clock::time_point now) {
 }
 
 void TaggedObjectPool::SendEnterField(const user::User& user) const {
+  SendScriptState(user);
   std::vector<tagged_packets::TaggedObjectVisible> hidden;
   std::vector<tagged_packets::FootholdOnOff> footholds;
   for (const Entry& entry : entries_) {
@@ -144,6 +147,59 @@ void TaggedObjectPool::SendEnterField(const user::User& user) const {
     user.socket().SendPacket(tagged_packets::SetMapTagedObjectVisible(hidden));
   }
   if (!footholds.empty()) {
+    user.socket().SendPacket(tagged_packets::FootHoldOnOff(footholds));
+  }
+}
+
+bool TaggedObjectPool::RememberScriptTag(
+    const wz::FieldTemplate& field_template, const std::string_view tag,
+    const bool visible) {
+  const std::span<const wz::TaggedObject> objects =
+      field_template.tagged_objects();
+  const auto object = std::ranges::find(objects, tag, &wz::TaggedObject::tag);
+  if (object == objects.end()) {
+    return false;
+  }
+  const auto found = std::ranges::find(script_tags_, tag, &ScriptTag::tag);
+  if (found != script_tags_.end()) {
+    found->visible = visible;
+  } else {
+    script_tags_.push_back({.tag = object->tag, .visible = visible});
+  }
+  return true;
+}
+
+bool TaggedObjectPool::RememberScriptFoothold(const int16_t foothold,
+                                              const bool off) {
+  const auto found = std::ranges::find(script_footholds_, foothold,
+                                       &ScriptFoothold::foothold);
+  if (found != script_footholds_.end()) {
+    found->off = off;
+    return true;
+  }
+  if (script_footholds_.size() >= kMaxScriptFootholdSwitches) {
+    return false;
+  }
+  script_footholds_.push_back({.foothold = foothold, .off = off});
+  return true;
+}
+
+void TaggedObjectPool::SendScriptState(const user::User& user) const {
+  if (!script_tags_.empty()) {
+    std::vector<tagged_packets::TaggedObjectVisible> tags;
+    tags.reserve(script_tags_.size());
+    for (const ScriptTag& tag : script_tags_) {
+      tags.push_back({.tag = tag.tag, .visible = tag.visible});
+    }
+    user.socket().SendPacket(tagged_packets::SetMapTagedObjectVisible(tags));
+  }
+  if (!script_footholds_.empty()) {
+    std::vector<tagged_packets::FootholdOnOff> footholds;
+    footholds.reserve(script_footholds_.size());
+    for (const ScriptFoothold& foothold : script_footholds_) {
+      footholds.push_back(
+          {.foothold_id = foothold.foothold, .off = foothold.off});
+    }
     user.socket().SendPacket(tagged_packets::FootHoldOnOff(footholds));
   }
 }

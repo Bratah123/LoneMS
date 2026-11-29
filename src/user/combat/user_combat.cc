@@ -33,6 +33,7 @@
 #include "game/field/field_instance.h"
 #include "game/field/pool/field_attack_obj_pool.h"
 #include "game/field/pool/summoned_pool.h"
+#include "game/field/side_scroll_fly_shooting/side_scroll_fly_shooting.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/item_use.h"
@@ -44,6 +45,7 @@
 #include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
 #include "game/skill/skill_level.h"
+#include "game/skill/vehicle_only_skill.h"
 #include "game/skill/voyage/voyage_skill.h"
 #include "game/summoned/summoned.h"
 #include "net/client_socket.h"
@@ -1277,6 +1279,31 @@ void UserCombat::OnAttack(const game::combat::AttackRequest& request,
       !game::combat::IsNewFlyingAttackSkill(request.skill_id, request.type)) {
     util::LogWarn("[User] {} attack with skill {} refused: flying (NewFlying)",
                   user_.character_id(), request.skill_id);
+    return;
+  }
+  if (game::field::IsSsfShootingSkill(request.skill_id) &&
+      !game::field::IsLiveShooter(user_)) {
+    util::LogWarn(
+        "[User] {} attack with skill {} refused: not a live shooter on the "
+        "airship",
+        user_.character_id(), request.skill_id);
+    return;
+  }
+  if (request.skill_id == game::field::kSsfShieldAttackSkill &&
+      !game::field::HasShooterShieldAttack(user_)) {
+    util::LogWarn(
+        "[User] {} attack with skill {} refused: no Shield Attack battery",
+        user_.character_id(), request.skill_id);
+    return;
+  }
+  if (const int32_t vehicle =
+          game::skill::RequiredVehicleOf(request.skill_id);
+      vehicle != game::skill::kNoRequiredVehicle &&
+      user_.buffs().temporary_stats().GetValue(
+          game::stat::CharacterTemporaryStat::kRideVehicle) != vehicle) {
+    util::LogWarn(
+        "[User] {} attack with skill {} refused: not riding vehicle {}",
+        user_.character_id(), request.skill_id, vehicle);
     return;
   }
   const bool field_attack_obj =

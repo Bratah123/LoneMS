@@ -152,6 +152,7 @@ struct EncounterWarp {
   bool inside = true;
   bool living_only = false;
   int32_t from_field_id = 0;
+  bool carry_dead = false;
 };
 
 struct EncounterSetMobHp {
@@ -447,6 +448,56 @@ struct EncounterEnd {
   EncounterResult result = EncounterResult::kCleared;
 };
 
+inline constexpr size_t kMaxEncounterPacketBytes = 512;
+
+struct EncounterPacket {
+  int32_t field_id = 0;
+  uint32_t character_id = 0;
+  std::array<uint8_t, kMaxEncounterPacketBytes> bytes{};
+  uint16_t size = 0;
+};
+
+struct EncounterMobArea {
+  int32_t field_id = 0;
+  ObjectId mob_id = 0;
+  int32_t skill = 0;
+  int32_t level = 0;
+  int32_t left = 0;
+  int32_t top = 0;
+  int32_t right = 0;
+  int32_t bottom = 0;
+  uint32_t elem_attr = 0;
+  uint32_t force = 0;
+  int32_t option = 0;
+  bool option_flag = false;
+  std::chrono::milliseconds duration{};
+};
+
+struct EncounterRemoveMobArea {
+  int32_t field_id = 0;
+  ObjectId mob_id = 0;
+  int32_t skill = 0;
+};
+
+struct EncounterReviveUsers {
+  int32_t field_id = 0;
+};
+
+struct EncounterSkillObjectHit {
+  int32_t field_id = 0;
+  uint32_t character_id = 0;
+  int32_t skill = 0;
+  int32_t level = 0;
+  uint32_t param = 0;
+  int16_t x = 0;
+  int16_t y = 0;
+};
+
+struct EncounterSkillObjectHitResult {
+  bool accepted = false;
+  int32_t damage_percent = 0;
+};
+
 enum class EncounterBanDecision : uint8_t {
   kDefault,
   kRoute,
@@ -527,7 +578,8 @@ using EncounterActionBody = std::variant<
     EncounterForceUserDeaths, EncounterSetObjectState,
     EncounterForgetObjectStates, EncounterBreakDownTimeZone,
     EncounterDropReactorReward, EncounterShowMobHpTag, EncounterCreditMobKill,
-    EncounterCloseEntry, EncounterOutsideBusy>;
+    EncounterCloseEntry, EncounterOutsideBusy, EncounterPacket,
+    EncounterMobArea, EncounterRemoveMobArea, EncounterReviveUsers>;
 
 struct EncounterLeftover {
   int32_t field_id = 0;
@@ -615,7 +667,7 @@ class EncounterContext {
   bool FieldNotice(int32_t field_id, const EncounterNotice& notice);
   bool WarpUsers(uint32_t character_id, int32_t field_id, uint8_t portal,
                  bool inside, bool living_only = false,
-                 int32_t from_field_id = 0);
+                 int32_t from_field_id = 0, bool carry_dead = false);
   bool SetMobHp(int32_t field_id, ObjectId mob_id, int64_t hp,
                 uint32_t attacker, bool reward = true);
   bool FieldEffect(int32_t field_id, const EncounterEffect& effect);
@@ -687,6 +739,12 @@ class EncounterContext {
       int32_t field_id, uint32_t character_id) const;
   [[nodiscard]] bool IsPartyLeaderIn(int32_t field_id,
                                      uint32_t character_id) const;
+  bool Broadcast(int32_t field_id, const net::OutPacket& packet);
+  bool SendTo(int32_t field_id, uint32_t character_id,
+              const net::OutPacket& packet);
+  bool CreateMobArea(const EncounterMobArea& area);
+  bool RemoveMobArea(int32_t field_id, ObjectId mob_id, int32_t skill);
+  bool ReviveUsers(int32_t field_id);
   bool End(EncounterResult result);
 
  private:
@@ -779,6 +837,12 @@ class Encounter {
   virtual void OnCatchDebuffCollision(EncounterContext&, uint32_t, int32_t,
                                       uint32_t) {}
   virtual void OnUserDazzleHit(EncounterContext&, uint32_t, int32_t, int32_t) {}
+  virtual EncounterSkillObjectHitResult OnUserHitBySkillObject(
+      EncounterContext&, const EncounterSkillObjectHit&) {
+    return {};
+  }
+  virtual void OnObtacleAtomHit(EncounterContext&, uint32_t, int32_t,
+                                uint32_t) {}
   // A LONEMS_ENCOUNTER_DISEASE level that passed its resist roll. False: none
   virtual bool ApplyUserDisease(EncounterContext&, const EncounterDisease&) {
     return false;

@@ -29,6 +29,23 @@ inline constexpr size_t kMaxQuestRecordLength = 255;
 inline constexpr int32_t kMaxScriptDropMeso = 1'000'000;
 // How long playVideo waits for the end. DemonSlayer1.avi plays 88 s
 inline constexpr std::chrono::minutes kVideoAnswerTimeout{3};
+inline constexpr std::chrono::seconds kMinDirectionInputWait{5};
+inline constexpr std::chrono::seconds kMaxDirectionInputWait{300};
+inline constexpr int32_t kMaxScriptEmotion = 63;
+inline constexpr int32_t kMaxScriptEmotionMs = 60'000;
+inline constexpr int64_t kMaxScriptMobMaxHp = int64_t{1} << 53;
+inline constexpr size_t kMinBalloonTextLength = 1;
+inline constexpr size_t kMaxBalloonTextLength = 255;
+inline constexpr int32_t kMinBalloonSeconds = 1;
+inline constexpr int32_t kMaxBalloonSeconds = 30;
+inline constexpr int32_t kDefaultBalloonWidth = 150;
+inline constexpr int32_t kMaxBalloonWidth = 1024;
+inline constexpr size_t kMaxMazeAreaLength = 16;
+inline constexpr int32_t kMaxMazeCoordinate = 99;
+inline constexpr int32_t kMaxHonorExpGrant = 100'000;
+inline constexpr int32_t kMaxTaughtSkillDays = 365;
+inline constexpr size_t kMinTimedRecordPrefixLength = 6;
+inline constexpr size_t kMaxQuestExKeyLength = 32;
 
 }  // namespace lonems::game::constants
 

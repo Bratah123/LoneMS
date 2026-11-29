@@ -140,12 +140,23 @@ struct InstanceDefenseEnded {
   int32_t life = 0;
 };
 
+enum class ShooterOutcome : uint8_t {
+  kFail,
+  kExit,
+};
+[[nodiscard]] std::string_view ShooterOutcomeName(ShooterOutcome outcome);
+
+struct InstanceShooterEnded {
+  uint32_t character_id = 0;
+  ShooterOutcome outcome = ShooterOutcome::kFail;
+};
+
 // Queued by the instance's fields and handed to the owner in the field tick
 using FieldInstanceEvent =
     std::variant<InstanceUserEntered, InstanceUserLeft, InstanceMobDied,
                  InstanceTimerFired, InstanceEncounterEnded,
                  InstanceReactorChanged, InstancePartyQuestRequest,
-                 InstanceDefenseEnded>;
+                 InstanceDefenseEnded, InstanceShooterEnded>;
 
 enum class EncounterStartResult : uint8_t {
   kStarted,
@@ -197,6 +208,13 @@ class FieldInstanceOwner {
   virtual void OnReactorDestroy(FieldInstance&, const InstanceReactorChanged&) {
   }
   virtual void OnSignal(FieldInstance&, const PartyQuestSignal&) {}
+  [[nodiscard]] virtual bool HasReactorHooks() const { return false; }
+  [[nodiscard]] virtual bool OnBanMap(FieldInstance&, uint32_t, int32_t,
+                                      int32_t) {
+    return false;
+  }
+  [[nodiscard]] virtual bool HasShooterHook() const { return false; }
+  virtual void OnShooter(FieldInstance&, uint32_t, ShooterOutcome) {}
   virtual void OnFail(FieldInstance&, std::string_view) {}
   // A refusal code name for a member taking a stage exit, else nullopt
   virtual std::optional<std::string> ExitCheck(FieldInstance&, int32_t,
@@ -294,6 +312,8 @@ struct FieldInstanceConfig {
   std::optional<InstanceSquadConfig> squad;
   // A member's familiar is dismissed on entry and may not be summoned inside
   bool no_familiar = false;
+  bool scale_mobs_by_creator = false;
+  int32_t creator_mob_level = 0;
 };
 
 // A warp a hook asked for, run by the manager after the hook returns
@@ -306,6 +326,7 @@ struct InstanceWarp {
   bool inside = true;
   bool living_only = false;
   int32_t from_field_id = 0;
+  bool carry_dead = false;
 };
 
 // Server-only. A private copy of one or more fields, owned by a FieldManager.
@@ -412,6 +433,10 @@ class FieldInstance {
                                      FieldClock::time_point now);
   // False when the queue is full or the instance runs no party quest
   bool QueuePartyQuestRequest(InstancePartyQuestRequest request);
+  bool QueueSignal(PartyQuestSignal signal);
+  bool QueueShooterEnded(uint32_t character_id, ShooterOutcome outcome);
+  [[nodiscard]] bool HandlesShooterOutcomes() const;
+  [[nodiscard]] bool ReportsReactorChanges() const;
   // Before the user leaves the instance's fields for another place
   void OnMemberLeaving(user::User& user);
   [[nodiscard]] PartyQuestRun* party_quest() const {
@@ -425,6 +450,9 @@ class FieldInstance {
   [[nodiscard]] bool IsOutOfLivesIn(uint32_t character_id,
                                     int32_t field_id) const;
   [[nodiscard]] int32_t LivesLeft(uint32_t character_id) const;
+  [[nodiscard]] bool CarriesDead(uint32_t character_id) const {
+    return character_id != 0 && carrying_dead_character_ == character_id;
+  }
   [[nodiscard]] int32_t Deaths(uint32_t character_id) const;
 
   // Replaces a timer of the same name. False when the timer list is full
@@ -566,6 +594,7 @@ class FieldInstance {
   const FieldChannel* channel_;
   // Before fields_, whose mob pools point at its scaler
   std::unique_ptr<PartyQuestRun> party_quest_;
+  std::optional<mob::ChangeableMobScaler> creator_mob_scaler_;
   // Sorted by field id
   std::vector<std::unique_ptr<Field>> fields_;
   // Set by Finish, the only way out of kOpen
@@ -583,6 +612,7 @@ class FieldInstance {
   std::optional<EncounterResult> encounter_result_;
   EncounterActionQueue encounter_actions_;
   bool draining_encounter_ = false;
+  uint32_t carrying_dead_character_ = 0;
   std::optional<InstanceLives> lives_;
   bool lives_check_pending_ = false;
   bool lives_gone_ = false;

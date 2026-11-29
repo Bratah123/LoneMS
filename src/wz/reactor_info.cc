@@ -22,6 +22,7 @@ namespace {
 
 // Reactor.wz events number their args 0 to 14 at most
 constexpr int32_t kMaxReactorEventArgs = 32;
+constexpr int32_t kTypelessReactorEventC23E10 = -1;
 
 // 15 events (2519000's key) store a number arg as a string
 std::optional<int32_t> EventArgValue(const WzProperty arg) {
@@ -107,7 +108,7 @@ ReactorInfo ReactorInfo::Load(const WzPackage& reactor_wz) {
             {.offset = first_skill, .count = info.ints_.size() - first_skill});
         const WzProperty click_area = event["clickArea"];
         info.events_.push_back({
-            .type = event.GetInt("type", 0),
+            .type = event.GetInt("type", kTypelessReactorEventC23E10),
             .state = event.GetInt("state", 0),
             .lt = event["lt"].GetVector(),
             .rb = event["rb"].GetVector(),

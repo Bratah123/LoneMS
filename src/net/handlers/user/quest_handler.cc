@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -17,6 +18,7 @@
 #include "game/npc/npc.h"
 #include "game/quest/quest_act.h"
 #include "game/quest/quest_demand.h"
+#include "game/quest/story_reset.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "net/packets/user/quest_packet.h"
@@ -29,6 +31,7 @@
 #include "user/stat/user_buffs.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/rate_limit.h"
 #include "util/time.h"
 #include "wz/field_info.h"
 #include "wz/item_info.h"
@@ -54,6 +57,7 @@ constexpr int32_t kNoDeliveryItem = 0;
 constexpr int32_t kNoDeliveryItemAutoComplete = -1;
 // PlanAct selection when no prop -1 reward was chosen
 constexpr int32_t kNoRewardSelection = -1;
+constexpr std::chrono::seconds kQuestRefusalLogInterval{5};
 // Distinct lost items one request gives back, one plan's requests at most
 constexpr size_t kMaxLostItems = game::inventory::kMaxPlanRequests;
 // CQuest::LoadReward 0xBE5A90: prop 0 is given always, others by a roll or pick
@@ -88,20 +92,70 @@ void TransferAfterAct(ChannelServer& server, user::User& user,
                                       game::field::FieldClock::now());
 }
 
-// The demand NPC stands here or is the companion. An auto start needs none
-bool IsDemandNpcHere(const user::User& user, const wz::QuestTemplate& quest,
-                     const int32_t npc_template_id, const bool complete) {
-  const wz::QuestDemand& demand =
-      complete ? quest.complete_demand() : quest.start_demand();
-  if (demand.npc() == 0 || npc_template_id == 0 ||
-      (!complete && game::quest::IsAutoStartQuest(quest)) ||
-      user.companion().HasCompanionNpc(npc_template_id) ||
-      game::quest::IsJobQuestNpc(user.character_data().character_stat().job,
-                                 npc_template_id)) {
-    return true;
+enum class QuestAskPlace : uint8_t {
+  kAllowed,
+  kNpcNotHere,
+  kNoClientPath,
+};
+
+bool IsQuestNpcNear(const user::User& user, const int32_t npc_template_id) {
+  return user.companion().HasCompanionNpc(npc_template_id) ||
+         game::quest::IsJobQuestNpc(user.character_data().character_stat().job,
+                                    npc_template_id) ||
+         (user.field() != nullptr &&
+          user.field()->npc_pool().HasNpc(npc_template_id));
+}
+
+bool IsStoryOwnedQuest(const int32_t quest_id) {
+  return std::ranges::any_of(
+      game::quest::StoryResetTable::Get().groups(),
+      [quest_id](const game::quest::StoryResetGroup& group) {
+        return std::ranges::contains(group.quests, quest_id);
+      });
+}
+
+QuestAskPlace CheckStartPlace(const user::User& user,
+                              const wz::QuestTemplate& quest,
+                              const int32_t npc_template_id) {
+  if (quest.start_demand().npc() == 0 || npc_template_id == 0 ||
+      game::quest::IsAutoStartQuest(quest) ||
+      IsQuestNpcNear(user, npc_template_id)) {
+    return QuestAskPlace::kAllowed;
   }
-  return user.field() != nullptr &&
-         user.field()->npc_pool().HasNpc(npc_template_id);
+  return QuestAskPlace::kNpcNotHere;
+}
+
+QuestAskPlace CheckCompletePlace(const user::User& user,
+                                 const wz::QuestTemplate& quest,
+                                 const int32_t npc_template_id) {
+  const bool completable_away = game::quest::IsCompletableAwayFromNpc(quest);
+  if (npc_template_id == 0) {
+    return completable_away ? QuestAskPlace::kAllowed
+                            : QuestAskPlace::kNoClientPath;
+  }
+  const int32_t end_npc = quest.complete_demand().npc();
+  if (completable_away && npc_template_id == end_npc) {
+    return QuestAskPlace::kAllowed;
+  }
+  if (end_npc == 0 && (npc_template_id != quest.start_demand().npc() ||
+                       IsStoryOwnedQuest(quest.quest_id()))) {
+    return QuestAskPlace::kNoClientPath;
+  }
+  return IsQuestNpcNear(user, npc_template_id) ? QuestAskPlace::kAllowed
+                                               : QuestAskPlace::kNpcNotHere;
+}
+
+void LogQuestRefusal(const user::User& user, const wz::QuestTemplate& quest,
+                     const int32_t npc_template_id, const bool complete,
+                     const std::string_view reason) {
+  thread_local util::CharacterLogThrottle throttle{kQuestRefusalLogInterval};
+  if (!throttle.Allow(user.character_id(), std::chrono::steady_clock::now())) {
+    return;
+  }
+  util::LogInfo("[Quest] {} quest {} {} refused: {} (npc {}, field {})",
+                user.character_id(), quest.quest_id(),
+                complete ? "complete" : "start", reason, npc_template_id,
+                user.field() != nullptr ? user.field()->field_id() : 0);
 }
 
 bool PassesDemand(const user::User& user, const wz::QuestTemplate& quest,
@@ -122,12 +176,17 @@ void RunQuestAct(ChannelServer& server, user::User& user,
                  const wz::QuestTemplate& quest, const int32_t npc_template_id,
                  const int32_t selection, const bool complete) {
   const int64_t now = util::NowUnixMillis();
-  const int32_t field_id =
-      user.field() != nullptr ? user.field()->field_id() : 0;
-  if (!IsDemandNpcHere(user, quest, npc_template_id, complete)) {
-    util::LogInfo("[Quest] {} quest {} {} refused: npc {} is not in field {}",
-                  user.character_id(), quest.quest_id(),
-                  complete ? "complete" : "start", npc_template_id, field_id);
+  const QuestAskPlace place =
+      complete ? CheckCompletePlace(user, quest, npc_template_id)
+               : CheckStartPlace(user, quest, npc_template_id);
+  if (place == QuestAskPlace::kNoClientPath) {
+    LogQuestRefusal(user, quest, npc_template_id, complete,
+                    "no client path completes it from this npc");
+    return;
+  }
+  if (place == QuestAskPlace::kNpcNotHere) {
+    LogQuestRefusal(user, quest, npc_template_id, complete,
+                    "the npc is not in the field");
     if (quest.auto_start() == 0) {
       user.socket().SendPacket(
           net::packets::quest::UserQuestResultActFailedUnknown());
@@ -136,11 +195,7 @@ void RunQuestAct(ChannelServer& server, user::User& user,
   }
   const bool passes = PassesDemand(user, quest, npc_template_id, complete, now);
   if (!passes) {
-    util::LogInfo(
-        "[Quest] {} quest {} {} refused: demand failed (npc {}, "
-        "field {})",
-        user.character_id(), quest.quest_id(), complete ? "complete" : "start",
-        npc_template_id, field_id);
+    LogQuestRefusal(user, quest, npc_template_id, complete, "demand failed");
   }
   if (passes &&
       StartQuestScript(

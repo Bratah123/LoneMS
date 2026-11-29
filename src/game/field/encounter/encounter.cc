@@ -414,13 +414,15 @@ bool EncounterContext::FieldNotice(const int32_t field_id,
 bool EncounterContext::WarpUsers(const uint32_t character_id,
                                  const int32_t field_id, const uint8_t portal,
                                  const bool inside, const bool living_only,
-                                 const int32_t from_field_id) {
+                                 const int32_t from_field_id,
+                                 const bool carry_dead) {
   return Queue(EncounterWarp{.character_id = character_id,
                              .field_id = field_id,
                              .portal = portal,
                              .inside = inside,
                              .living_only = living_only,
-                             .from_field_id = from_field_id});
+                             .from_field_id = from_field_id,
+                             .carry_dead = carry_dead});
 }
 
 bool EncounterContext::SetMobHp(const int32_t field_id, const ObjectId mob_id,
@@ -854,6 +856,42 @@ bool EncounterContext::IsPartyLeaderIn(const int32_t field_id,
       field == nullptr ? nullptr : field->user_pool().Find(character_id);
   return user != nullptr && user->party().party_members().party_id != 0 &&
          user->party().party_members().leader_id == character_id;
+}
+
+bool EncounterContext::Broadcast(const int32_t field_id,
+                                 const net::OutPacket& packet) {
+  return SendTo(field_id, 0, packet);
+}
+
+bool EncounterContext::SendTo(const int32_t field_id,
+                              const uint32_t character_id,
+                              const net::OutPacket& packet) {
+  const std::span<const uint8_t> data = packet.data();
+  if (data.empty() || data.size() > kMaxEncounterPacketBytes) {
+    util::LogWarn(
+        "[Instance {}] encounter packet of {} bytes for field {} refused",
+        instance_id(), data.size(), field_id);
+    return false;
+  }
+  EncounterPacket action{.field_id = field_id, .character_id = character_id};
+  std::ranges::copy(data, action.bytes.begin());
+  action.size = static_cast<uint16_t>(data.size());
+  return Queue(action);
+}
+
+bool EncounterContext::CreateMobArea(const EncounterMobArea& area) {
+  return Queue(area);
+}
+
+bool EncounterContext::RemoveMobArea(const int32_t field_id,
+                                     const ObjectId mob_id,
+                                     const int32_t skill) {
+  return Queue(EncounterRemoveMobArea{
+      .field_id = field_id, .mob_id = mob_id, .skill = skill});
+}
+
+bool EncounterContext::ReviveUsers(const int32_t field_id) {
+  return Queue(EncounterReviveUsers{.field_id = field_id});
 }
 
 bool EncounterContext::End(const EncounterResult result) {

@@ -110,6 +110,7 @@ namespace lonems::game::field {
 
 using FieldClock = std::chrono::steady_clock;
 
+struct AffectedArea;
 class AffectedAreaPool;
 class CookState;
 class DebuffObjPool;
@@ -119,12 +120,14 @@ class MultiStageState;
 class DropPool;
 class EmployeePool;
 class Encounter;
+struct EncounterMobArea;
 class FallingCatcherPool;
 class FieldAttackObjPool;
 class FieldDataInfo;
 class FieldInstance;
 class FieldManager;
 class FpsModeState;
+class SideScrollFlyShooting;
 class MobAttackGuard;
 class MobPool;
 class MovePath;
@@ -314,6 +317,45 @@ struct RefusedMobAttackLog {
   ObjectId mob_id = 0;
   int32_t attack_index = mob::kNoMobAttackIndex;
   FieldClock::time_point quiet_until;
+};
+
+struct RecentLtrbDamageSkill {
+  ObjectId mob_id = 0;
+  int32_t skill = 0;
+  int32_t level = 0;
+  int32_t left = 0;
+  int32_t top = 0;
+  int32_t right = 0;
+  int32_t bottom = 0;
+  FieldClock::time_point sent_at;
+  util::FixedVector<uint32_t, kMaxLtrbDamageHitUsers> hit_users;
+};
+
+struct RecentSelfDestruct {
+  ObjectId mob_id = 0;
+  int32_t template_id = 0;
+  int32_t x = 0;
+  int32_t y = 0;
+  FieldClock::time_point at;
+  util::FixedVector<uint32_t, kMaxLtrbDamageHitUsers> hit_users;
+};
+
+struct LaserHitStamp {
+  uint32_t character_id = 0;
+  FieldClock::time_point at;
+};
+
+enum class SkillObjectHitVerdict : uint8_t {
+  kUnclaimed,
+  kRefused,
+  kAccepted,
+};
+
+struct SkillObjectHitCheck {
+  SkillObjectHitVerdict verdict = SkillObjectHitVerdict::kUnclaimed;
+  int32_t damage_percent = 0;
+  std::string_view source;
+  std::string_view refusal;
 };
 
 struct PendingMobCallSkill {
@@ -595,6 +637,11 @@ class Field {
   // LP 402 switched these footholds. Moves over an inactive one are refused
   void SetFootholdsActive(std::span<const int32_t> serial_numbers, bool active);
   [[nodiscard]] bool IsFootholdActive(int32_t serial_number) const;
+  bool SetTaggedObjectVisible(std::string_view tag, bool visible, bool smooth);
+  bool SetFootholdOff(int32_t serial_number, bool off);
+  [[nodiscard]] std::optional<ObjectId> SpawnMobAtLevel(
+      int32_t template_id, int32_t x, int32_t y, mob::MobAppearType appear,
+      int64_t max_hp, int32_t level);
   // The cast's CP 111 hits are refused from now on
   void VoidMobAttack(ObjectId mob_id, int32_t slot);
   // Live mobs of one template, or of every template when it is 0
@@ -699,6 +746,17 @@ class Field {
   void CloseTimerGauge();
   void OnTimerGaugeTimeout(const user::User& user, FieldClock::time_point now);
   void BreakDownTimeZoneTimeOut(ObjectId mob_id);
+  void SendEncounterPacket(uint32_t character_id,
+                           std::span<const uint8_t> bytes);
+  bool CreateEncounterMobArea(const EncounterMobArea& area,
+                              FieldClock::time_point now);
+  size_t RemoveEncounterMobArea(ObjectId mob_id, int32_t skill);
+  size_t ReviveDeadUsersInPlace(FieldClock::time_point now);
+  bool StartMobLaser(ObjectId mob_id, int32_t skill, int32_t level,
+                     int32_t step, bool increasing, int32_t angle,
+                     FieldClock::time_point now);
+  bool SetMobLaserMotion(ObjectId mob_id, int32_t angle, int32_t step,
+                         bool increasing, FieldClock::time_point now);
   bool SetMobBanbanCasting(ObjectId mob_id, bool casting);
   bool OnReturnTeleportDone(user::User& user, FieldClock::time_point now);
   size_t SetQuestRecordOfUsers(uint32_t character_id, uint16_t quest,
@@ -731,6 +789,7 @@ class Field {
                               FieldClock::time_point now);
   void ExplodeUserBomb(uint32_t bearer_id, FieldClock::time_point now);
   void QueueDeathReturn(const user::User& user);
+  void QueueSideScrollFlyShootingExit(uint32_t character_id);
   // A Respawn Token revive: this field and copy, the nearest start point
   [[nodiscard]] TransferTarget UpgradeTombReviveTarget(
       const user::User& user) const;
@@ -875,6 +934,7 @@ class Field {
   // The server position is within the portal's reach, as CP 85 checks
   [[nodiscard]] static bool IsUserAtPortal(const user::User& user,
                                            const wz::Portal& portal);
+  bool TeleportUserToPortal(user::User& user, const wz::Portal& portal) const;
 
   // CP 488, no answer to a refusal. A runOnPickup item for the caller to run
   std::optional<int32_t> OnPetDropPickUp(
@@ -986,6 +1046,9 @@ class Field {
                     FieldClock::time_point now);
   // The CField_FPSMode shooting state, null in other field types
   [[nodiscard]] FpsModeState* fps_mode() const { return fps_mode_.get(); }
+  [[nodiscard]] SideScrollFlyShooting* side_scroll_fly_shooting() const {
+    return side_scroll_fly_shooting_.get();
+  }
   // The CField_Cook windows of an instanced copy, null elsewhere
   [[nodiscard]] CookState* cook() const { return cook_.get(); }
   // The CField_MultiStage stage and gauge of an instanced copy, null elsewhere
@@ -1159,6 +1222,38 @@ class Field {
                      FieldClock::time_point now) const;
   void OnUserHitByObtacleAtom(user::User& user, const combat::HitRequest& hit,
                               FieldClock::time_point now);
+  void OnUserHitBySkillObject(user::User& user, const combat::HitRequest& hit,
+                              FieldClock::time_point now);
+  [[nodiscard]] SkillObjectHitCheck CheckLaserHit(
+      const user::User& user, const combat::HitRequest& hit,
+      FieldClock::time_point now);
+  [[nodiscard]] SkillObjectHitCheck CheckLtrbDamageHit(
+      const user::User& user, const combat::HitRequest& hit,
+      FieldClock::time_point now);
+  [[nodiscard]] SkillObjectHitCheck CheckEncounterSkillObjectHit(
+      const user::User& user, const combat::HitRequest& hit,
+      FieldClock::time_point now);
+  void ApplySkillObjectHit(user::User& user, const combat::HitRequest& hit,
+                           int32_t damage_percent, std::string_view source,
+                           FieldClock::time_point now);
+  void RefuseUnsourcedHit(user::User& user, const combat::HitRequest& hit,
+                          std::string_view reason, FieldClock::time_point now);
+  void OnUserInDebuffArea(user::User& user, const combat::HitRequest& hit,
+                          FieldClock::time_point now);
+  void ApplyDebuffAreaDiseases(user::User& user, const AffectedArea& area,
+                               const wz::MobSkillLevelData& data,
+                               FieldClock::time_point now);
+  void RecordLtrbDamageSkill(const mob::Mob& caster,
+                             const PendingMobScreenDamage& pending,
+                             const wz::MobSkillLevelData& data,
+                             FieldClock::time_point now);
+  void RecordSelfDestruct(const mob::Mob& mob, FieldClock::time_point now);
+  void ApplyDepartedSelfDestructDisease(user::User& user,
+                                        const combat::HitRequest& hit,
+                                        FieldClock::time_point now);
+  bool StartMobLaserFromCast(ObjectId mob_id, const mob::MobSkillCast& cast,
+                             const wz::MobSkillLevelData& data,
+                             FieldClock::time_point now);
   [[nodiscard]] bool TakeHazardRefusalLog(FieldClock::time_point now);
   bool ApplyFallingCatcherHit(user::User& user, uint32_t key,
                               FieldClock::time_point now);
@@ -1301,6 +1396,8 @@ class Field {
   bool ReportReactorChange(const ReactorHitResult& hit, uint32_t character_id);
   [[nodiscard]] InstanceReactorChanged MakeInstanceReactorChanged(
       const ReactorHitResult& hit, uint32_t character_id) const;
+  [[nodiscard]] std::shared_ptr<const wz::MobTemplate> ScaleInheritedRevive(
+      const DeadMob& dead, const wz::MobTemplate& revive) const;
   void UpdateTimedReactors(FieldClock::time_point now);
   bool NoteMissingPortalWarning(std::string_view portal_name) const;
   [[nodiscard]] bool RespawnsInRoom(const user::User& user) const;
@@ -1357,6 +1454,7 @@ class Field {
   const reward::FieldRewardModifiers* reward_modifiers_ = nullptr;
   std::unique_ptr<DefenseGame> defense_;
   std::unique_ptr<FpsModeState> fps_mode_;
+  std::unique_ptr<SideScrollFlyShooting> side_scroll_fly_shooting_;
   std::unique_ptr<CookState> cook_;
   std::unique_ptr<MultiStageState> multi_stage_;
   std::optional<FieldClock::time_point> next_field_dec_hp_;
@@ -1383,6 +1481,14 @@ class Field {
     int32_t state = 0;
   };
   std::vector<ObjectState> object_states_;
+  struct BanMapHookCall {
+    uint32_t character_id = 0;
+    FieldClock::time_point at;
+    bool handled = false;
+  };
+  std::vector<BanMapHookCall> ban_map_hook_calls_;
+  [[nodiscard]] bool RunBanMapHook(const user::User& user, int32_t template_id,
+                                   FieldClock::time_point now);
   struct OpenTimerGaugeState {
     FieldClock::time_point end;
     int32_t total_ms = 0;
@@ -1400,6 +1506,11 @@ class Field {
   size_t exchange_sleepers_ = 0;
   util::FixedVector<PendingMobScreenDamage, kMaxPendingMobScreenDamages>
       pending_mob_screen_damages_;
+  util::FixedVector<RecentLtrbDamageSkill, kMaxRecentLtrbDamageSkills>
+      recent_ltrb_damage_skills_;
+  util::FixedVector<RecentSelfDestruct, kMaxRecentSelfDestructs>
+      recent_self_destructs_;
+  util::FixedVector<LaserHitStamp, kMaxLaserHitStamps> laser_hit_stamps_;
   util::FixedVector<PendingMobAreaAttack, constants::kMaxPendingMobAreaAttacks>
       pending_mob_area_attacks_;
   bool mob_area_attack_refusal_logged_ = false;

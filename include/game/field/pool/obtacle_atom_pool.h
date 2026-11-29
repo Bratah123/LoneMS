@@ -20,6 +20,7 @@ inline constexpr size_t kMaxObtacleAtomReporters = kMaxFieldInstanceMembers;
 
 struct LiveObtacleAtom {
   uint32_t key = 0;
+  uint32_t type = 0;
   uint32_t damage_r = 0;
   ObtacleAtomClock::time_point expires_at;
   std::array<uint32_t, kMaxObtacleAtomReporters> reporters{};
@@ -29,12 +30,17 @@ struct LiveObtacleAtom {
   [[nodiscard]] bool HasReported(uint32_t character_id) const;
 };
 
+struct ObtacleAtomHit {
+  uint32_t damage_r = 0;
+  uint32_t type = 0;
+};
+
 class ObtacleAtomPool {
  public:
   [[nodiscard]] size_t Create(
       std::span<net::packets::field::ObtacleAtomInfo> atoms,
       ObtacleAtomClock::time_point now);
-  [[nodiscard]] std::optional<uint32_t> TakeHit(
+  [[nodiscard]] std::optional<ObtacleAtomHit> TakeHit(
       uint32_t key, uint32_t character_id, ObtacleAtomClock::time_point now);
   bool MarkEnded(uint32_t key, uint32_t character_id);
   void Clear() { atoms_.clear(); }

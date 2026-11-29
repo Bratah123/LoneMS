@@ -76,7 +76,7 @@ local compendiumBosses: { BossRow } = {
 	{ name = "Dorothy (Tower of Oz)", field = 992000000, hub = "seed" },
 	{ name = "Gollux", field = 863000100, portal = 0 },
 	{ name = "Hekaton", field = 241000200, closed = true },
-	{ name = "Lotus", field = 350060000, closed = true },
+	{ name = "Lotus", field = 350060300 },
 	{ name = "Crimsonwood Keep Party Quest", field = 610030010, hub = "crimsonwood" },
 	{ name = "Alien Visitor Party Quest", field = 861000000, hub = "alienVisitors" },
 	{ name = "Balrog", field = 105100100, closed = true },

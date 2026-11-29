@@ -20,6 +20,7 @@
 #include "game/mob/mob_skill.h"
 #include "game/skill/party_aura.h"
 #include "game/skill/skill.h"
+#include "game/skill/vehicle_only_skill.h"
 #include "net/client_socket.h"
 #include "net/packets/user/temporary_stat_packet.h"
 #include "net/packets/user/user_packet.h"
@@ -40,6 +41,13 @@ namespace lonems::user {
 namespace {
 
 namespace cs = game::character::cs;
+
+bool IsRidingFieldVehicleSkillGated(const int32_t riding_field_skill) {
+  const wz::SkillEntry* skill =
+      wz::SkillInfo::Get().GetSkill(riding_field_skill);
+  return skill != nullptr &&
+         game::skill::IsVehicleRequiredBySkill(skill->vehicle_id());
+}
 
 }  // namespace
 
@@ -339,12 +347,21 @@ void UserBuffs::ApplyRidingField(const int32_t skill_id) {
   riding_field_skill_ = skill_id;
   if (temporary_stats_.GetValue(
           game::stat::CharacterTemporaryStat::kRideVehicle) != 0) {
-    util::LogInfo("[Field] {} keeps vehicle {} over riding field skill {}",
-                  user_.character_id(),
-                  temporary_stats_.GetReason(
-                      game::stat::CharacterTemporaryStat::kRideVehicle),
-                  skill_id);
-    return;
+    const int32_t own_vehicle_reason = temporary_stats_.GetReason(
+        game::stat::CharacterTemporaryStat::kRideVehicle);
+    if (!IsRidingFieldVehicleSkillGated(skill_id)) {
+      util::LogInfo("[Field] {} keeps vehicle {} over riding field skill {}",
+                    user_.character_id(), own_vehicle_reason, skill_id);
+      return;
+    }
+    util::LogInfo("[Field] {} leaves vehicle {} for riding field skill {}",
+                  user_.character_id(), own_vehicle_reason, skill_id);
+    if (own_vehicle_reason != 0) {
+      ResetTemporaryStat(own_vehicle_reason);
+    } else {
+      ResetTemporaryStatByStat(
+          game::stat::CharacterTemporaryStat::kRideVehicle);
+    }
   }
   MountRidingField();
 }

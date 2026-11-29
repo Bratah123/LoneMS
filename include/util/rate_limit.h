@@ -35,6 +35,31 @@ inline bool TakeRequestBudget(const RequestBudget& rule, int64_t& budget,
   return true;
 }
 
+class CharacterLogThrottle {
+ public:
+  explicit constexpr CharacterLogThrottle(
+      const std::chrono::milliseconds interval)
+      : interval_(interval) {}
+
+  [[nodiscard]] bool Allow(const uint32_t character_id,
+                           const std::chrono::steady_clock::time_point now) {
+    if (logged_once_ && character_id == last_character_id_ &&
+        now - last_logged_ < interval_) {
+      return false;
+    }
+    logged_once_ = true;
+    last_character_id_ = character_id;
+    last_logged_ = now;
+    return true;
+  }
+
+ private:
+  std::chrono::milliseconds interval_;
+  bool logged_once_ = false;
+  uint32_t last_character_id_ = 0;
+  std::chrono::steady_clock::time_point last_logged_;
+};
+
 }  // namespace lonems::util
 
 #endif  // LONEMS_UTIL_RATE_LIMIT_H_

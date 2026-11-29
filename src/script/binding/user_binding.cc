@@ -1498,7 +1498,6 @@ LONEMS_SCRIPT_METHOD(User, warp,
   return ScriptEngine::From(args.state()).End(args.state(), std::move(warp));
 }
 
-// LP 579 to a portal of the user's own field, with no SetField
 LONEMS_SCRIPT_METHOD(User, teleport, "(self, portal: string) -> boolean") {
   user::User& user = ResolveUser(self, args.state());
   const std::string_view name = args.CheckString(1);
@@ -1506,20 +1505,10 @@ LONEMS_SCRIPT_METHOD(User, teleport, "(self, portal: string) -> boolean") {
   const wz::Portal* portal = field != nullptr
                                  ? field->field_template().GetPortalByName(name)
                                  : nullptr;
-  if (portal == nullptr || user.dead() || !std::in_range<int16_t>(portal->x) ||
-      !std::in_range<int16_t>(portal->y)) {
+  if (portal == nullptr || user.dead()) {
     return args.Return(false);
   }
-  const auto x = static_cast<int16_t>(portal->x);
-  const auto y = static_cast<int16_t>(portal->y);
-  user.OnMove({.x = x,
-               .y = y,
-               .foothold = 0,
-               .move_action = user.position().move_action});
-  user.socket().SendPacket(net::packets::user::UserTeleportByCalling(
-      false, net::packets::user::TeleportCallingType::kNoEcho,
-      user.character_id(), x, y));
-  return args.Return(true);
+  return args.Return(field->TeleportUserToPortal(user, *portal));
 }
 
 LONEMS_SCRIPT_PROPERTY(User, guildId, "number") {

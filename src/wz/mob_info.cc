@@ -377,6 +377,7 @@ constexpr int32_t kUnsetFrameAlpha = -1;
 constexpr int32_t kOpaqueFrameAlpha = 255;
 // An info/link or action link chain is followed at most this many mobs deep
 constexpr int32_t kMaxLinkHops = 8;
+constexpr std::string_view kReviveInheritChangeableKey = "inheritChangaeble";
 constexpr int32_t kDefaultMobSkillEntryActionNumber = 1;
 constexpr int32_t kMaxMobSkillEntryActionNumber = 17;
 
@@ -786,6 +787,8 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
     mob.property_ = image;
     const WzProperty mob_info = image["info"];
     LoadInfo(mob, mob_info);
+    mob.wz_max_hp_hidden_ = mob.max_hp_ <= 0 && mob.final_max_hp_ <= 0 &&
+                            mob_info["maxHP"].type() == WzNodeType::kString;
     own_die1.push_back(LoadOwnDie1(mob_images, *template_id, image, mob.link_));
 
     MobRanges range;
@@ -810,7 +813,14 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
           info.attacks_.push_back(attack);
         });
     const auto add_id = [&](WzProperty e) { info.ids_.push_back(e.GetInt(0)); };
-    range.revives = CollectAdded(info.ids_, mob_info["revive"], add_id);
+    const WzProperty revive_dir = mob_info["revive"];
+    mob.revive_inherits_changeable_ =
+        revive_dir[kReviveInheritChangeableKey].GetInt(0) != 0;
+    range.revives = CollectAdded(info.ids_, revive_dir, [&](WzProperty e) {
+      if (e.name() != kReviveInheritChangeableKey) {
+        add_id(e);
+      }
+    });
     range.prev_link_mobs =
         CollectAdded(info.ids_, mob_info["prevLinkMob"], add_id);
     range.selected_mobs =

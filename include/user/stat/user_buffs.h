@@ -53,7 +53,6 @@ class UserBuffs {
   // CP 224 from CWvsContext::CheckDotHeal 0x16D9BC0, no answer of its own
   void OnDotHealRequest(uint64_t flag, uint32_t units,
                         std::chrono::steady_clock::time_point now);
-  // A riding field's vehicle skill as CTS RideVehicle, unless already riding
   void ApplyRidingField(int32_t skill_id);
   void ClearRidingField();
   [[nodiscard]] int32_t riding_field_skill() const {

@@ -1,6 +1,7 @@
 #include "net/packets/field/affected_area_packet.h"
 
 #include <cstdint>
+#include <optional>
 #include <utility>
 
 #include "game/field/pool/affected_area_pool.h"
@@ -42,7 +43,7 @@ OutPacket AffectedAreaCreated(const game::field::AffectedArea& area) {
   packet.Encode2(static_cast<uint16_t>(area.y));
   packet.Encode4(area.force);
   packet.Encode4(area.option);
-  packet.Encode1(area.option != 0 ? 1 : 0);
+  packet.Encode1(area.option_flag.value_or(area.option != 0) ? 1 : 0);
   packet.Encode4(kUnknownAffectedAreaSetupArg);
   if (game::skill::IsDistortionFieldSkill(area.skill_id)) {
     packet.Encode1(area.flip ? 1 : 0);

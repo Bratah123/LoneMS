@@ -436,6 +436,11 @@ bool IsAutoStartQuest(const wz::QuestTemplate& quest) {
          quest.auto_accept() != 0;
 }
 
+bool IsCompletableAwayFromNpc(const wz::QuestTemplate& quest) {
+  return quest.auto_complete_action() != 0 || quest.auto_complete() != 0 ||
+         quest.self_complete() != 0 || quest.auto_pre_complete() != 0;
+}
+
 // Auto complete mode 2 0x167D310 sends Eskalade, who lives in the Soul Ring
 bool IsJobQuestNpc(const int32_t job, const int32_t npc_template_id) {
   return npc_template_id == constants::kEskaladeNpc &&

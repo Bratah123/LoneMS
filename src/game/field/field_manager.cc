@@ -49,7 +49,8 @@ constexpr int32_t kNoReturnField = 999999999;
 [[nodiscard]] bool EntersLivesFieldOutOfLives(const user::User& user,
                                               const FieldInstance& instance,
                                               const int32_t field_id) {
-  if (!instance.IsOutOfLivesIn(user.character_id(), field_id)) {
+  if (!instance.IsOutOfLivesIn(user.character_id(), field_id) ||
+      (user.dead() && instance.CarriesDead(user.character_id()))) {
     return false;
   }
   const Field* current = user.field();

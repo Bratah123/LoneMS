@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <string_view>
 #include <utility>
 
@@ -276,6 +277,27 @@ LONEMS_SCRIPT_METHOD(Quest, setEx, "(self, key: string, value: string) -> ()") {
       .quests()
       .SetQuestEx(self.quest_id, args.CheckString(1), args.CheckString(2));
   return ScriptArgs::Return();
+}
+
+LONEMS_SCRIPT_METHOD(Quest, reset, "(self) -> boolean") {
+  user::User& user = ConversationUser(args.state());
+  const bool had_state = GetQuestState(user.character_data(), self.quest_id) !=
+                         QuestState::kNotStarted;
+  user.quests().ResetQuestWithoutAct(self.quest_id);
+  return args.Return(had_state);
+}
+
+LONEMS_SCRIPT_METHOD(Quest, removeEx, "(self, key: string?) -> boolean") {
+  const std::optional<std::string_view> key = args.OptString(1);
+  if (key && (key->empty() ||
+              key->size() > game::constants::kMaxQuestExKeyLength ||
+              key->find_first_of("=;") != std::string_view::npos)) {
+    luaL_argerror(args.state(), args.stack_index(1),
+                  "a key is 1 to 32 bytes without = or ;");
+  }
+  return args.Return(ConversationUser(args.state())
+                         .quests()
+                         .RemoveQuestEx(self.quest_id, key));
 }
 
 LONEMS_SCRIPT_FUNCTION(partyQuestByButton,

@@ -44,13 +44,14 @@ size_t ObtacleAtomPool::Create(
   for (net::packets::field::ObtacleAtomInfo& atom : atoms.first(accepted)) {
     atom.key = NextKey();
     atoms_.push_back(LiveObtacleAtom{.key = atom.key,
+                                     .type = atom.type,
                                      .damage_r = atom.damage_r,
                                      .expires_at = ObtacleAtomExpiry(atom, now)});
   }
   return accepted;
 }
 
-std::optional<uint32_t> ObtacleAtomPool::TakeHit(
+std::optional<ObtacleAtomHit> ObtacleAtomPool::TakeHit(
     const uint32_t key, const uint32_t character_id,
     const ObtacleAtomClock::time_point now) {
   LiveObtacleAtom* atom = Find(key);
@@ -58,7 +59,7 @@ std::optional<uint32_t> ObtacleAtomPool::TakeHit(
       !AddReporter(*atom, character_id)) {
     return std::nullopt;
   }
-  return atom->damage_r;
+  return ObtacleAtomHit{.damage_r = atom->damage_r, .type = atom->type};
 }
 
 bool ObtacleAtomPool::MarkEnded(const uint32_t key,

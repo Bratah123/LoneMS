@@ -17,13 +17,13 @@ struct NpcReloadCount {
   size_t removed = 0;
 };
 
-// An NPC a script adds. It stands on the floor at or below (x, y)
 struct ScriptNpcSpawn {
   int32_t template_id = 0;
   int32_t x = 0;
   int32_t y = 0;
   bool flip = false;
   bool hide = false;
+  bool at_exact_point_without_floor = false;
   // The character whose leaving removes it, 0 to keep it until removed
   uint32_t owner_id = 0;
 };

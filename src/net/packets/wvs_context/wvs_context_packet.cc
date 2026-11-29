@@ -108,6 +108,17 @@ OutPacket ReplacingScreenMessage(const std::string_view text) {
   return StaticScreenMessage(text, kReplaceLines, kFadeOut);
 }
 
+OutPacket SetMazeArea(const std::string_view area, const int32_t x,
+                      const int32_t y) {
+  constexpr uint32_t kOnSetMazeArea16E5440BlackHeavenMazeType = 0;
+  OutPacket packet(opcode::Server::kSetMazeArea);
+  packet.Encode4(kOnSetMazeArea16E5440BlackHeavenMazeType);
+  packet.EncodeStr(area);
+  packet.Encode4(static_cast<uint32_t>(x));
+  packet.Encode4(static_cast<uint32_t>(y));
+  return packet;
+}
+
 // CWvsContext::OnSetMaplePoint 0x16A99B0 u32 -> CWvsContext+23908
 OutPacket SetMaplePoint(const int32_t maple_point) {
   OutPacket packet(opcode::Server::kSetMaplePoint);

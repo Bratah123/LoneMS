@@ -13,7 +13,7 @@
 
 namespace lonems::game::field {
 
-inline constexpr size_t kMaxObtacleAtomRainKinds = 4;
+inline constexpr size_t kMaxObtacleAtomRainKinds = 8;
 inline constexpr int32_t kObtacleAtomRainFirstStage = 1;
 inline constexpr int32_t kObtacleAtomRainStageCount = 4;
 

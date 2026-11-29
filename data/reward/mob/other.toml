@@ -3544,3 +3544,60 @@ id = 9810200  # White Desert Rabbit
 entries = [
   { item = 2512055, min = 1, max = 1, prob = 1000 },  # Blessing Potion Recipe
 ]
+
+[[mob]]
+id = 8950002  # Lotus, level 210
+entries = [
+  { item = 2433103, min = 1, max = 1, prob = 1000000 },  # Boss Medal of Honor
+  { item = 4310156, min = 1, max = 3, prob = 1000000 },  # AbsoLab Coin
+  { item = 4310029, min = 1, max = 3, prob = 300000 },  # Crusader Coins
+  { item = 2000005, min = 1, max = 3, prob = 300000 },  # Power Elixir
+  { item = 2000004, min = 1, max = 3, prob = 300000 },  # Elixir
+  { item = 1212115, min = 1, max = 1, prob = 4000 },  # Absolute Labs Mana Cradle
+  { item = 1222109, min = 1, max = 1, prob = 4000 },  # Absolute Labs Angelic Shooter
+  { item = 1232109, min = 1, max = 1, prob = 4000 },  # Absolute Labs Death Bringer
+  { item = 1242116, min = 1, max = 1, prob = 4000 },  # Absolute Labs Split Edge
+  { item = 1252093, min = 1, max = 1, prob = 4000 },  # Absolute Labs Scepter
+  { item = 1302333, min = 1, max = 1, prob = 4000 },  # Absolute Labs Mistilteinn
+  { item = 1312199, min = 1, max = 1, prob = 4000 },  # Absolute Labs Twin Cleaver
+  { item = 1322250, min = 1, max = 1, prob = 4000 },  # Absolute Labs Guardian Hammer
+  { item = 1332274, min = 1, max = 1, prob = 4000 },  # Absolute Labs Damascus
+  { item = 1342101, min = 1, max = 1, prob = 4000 },  # Absolute Labs Rapid Edge
+  { item = 1362135, min = 1, max = 1, prob = 4000 },  # Absolute Labs Claire Ciel
+  { item = 1372222, min = 1, max = 1, prob = 4000 },  # Absolute Labs Mana Taker
+  { item = 1382259, min = 1, max = 1, prob = 4000 },  # Absolute Labs Mana Crown
+  { item = 1402251, min = 1, max = 1, prob = 4000 },  # Absolute Labs Penitent Tears
+  { item = 1412177, min = 1, max = 1, prob = 4000 },  # Absolute Labs Battle Cleaver
+  { item = 1422184, min = 1, max = 1, prob = 4000 },  # Absolute Labs Lightning Striker
+  { item = 1432214, min = 1, max = 1, prob = 4000 },  # Absolute Labs Brionak
+  { item = 1442268, min = 1, max = 1, prob = 4000 },  # Absolute Labs Moon Glaive
+  { item = 1452252, min = 1, max = 1, prob = 4000 },  # Absolute Labs Wind Chaser
+  { item = 1462239, min = 1, max = 1, prob = 4000 },  # Absolute Labs Windwing Shooter
+  { item = 1472261, min = 1, max = 1, prob = 4000 },  # Absolute Labs Risk Holder
+  { item = 1482216, min = 1, max = 1, prob = 4000 },  # Absolute Labs Perry Talon
+  { item = 1492231, min = 1, max = 1, prob = 4000 },  # Absolute Labs Zeliska
+  { item = 1522138, min = 1, max = 1, prob = 4000 },  # Absolute Labs Dual Windwing
+  { item = 1532144, min = 1, max = 1, prob = 4000 },  # Absolute Labs Lost Cannon
+  { item = 1542108, min = 1, max = 1, prob = 4000 },  # Absolute Labs Katana
+  { item = 1552110, min = 1, max = 1, prob = 4000 },  # Absolute Labs Summoner
+  { item = 1102775, min = 1, max = 1, prob = 4000 },  # Absolute Labs Core Cape
+  { item = 1102794, min = 1, max = 1, prob = 4000 },  # Absolute Labs Core Cape
+  { item = 1102795, min = 1, max = 1, prob = 4000 },  # Absolute Labs Core Cape
+  { item = 1102796, min = 1, max = 1, prob = 4000 },  # Absolute Labs Core Cape
+  { item = 1102797, min = 1, max = 1, prob = 4000 },  # Absolute Labs Core Cape
+  { item = 1073030, min = 1, max = 1, prob = 4000 },  # Absolute Labs Core Shoes
+  { item = 1073032, min = 1, max = 1, prob = 4000 },  # Absolute Labs Core Shoes
+  { item = 1073033, min = 1, max = 1, prob = 4000 },  # Absolute Labs Core Shoes
+  { item = 1073034, min = 1, max = 1, prob = 4000 },  # Absolute Labs Core Shoes
+  { item = 1073035, min = 1, max = 1, prob = 4000 },  # Absolute Labs Core Shoes
+  { item = 1082636, min = 1, max = 1, prob = 4000 },  # Absolute Labs Core Gloves
+  { item = 1082637, min = 1, max = 1, prob = 4000 },  # Absolute Labs Core Gloves
+  { item = 1082638, min = 1, max = 1, prob = 4000 },  # Absolute Labs Core Gloves
+  { item = 1082639, min = 1, max = 1, prob = 4000 },  # Absolute Labs Core Gloves
+  { item = 1082640, min = 1, max = 1, prob = 4000 },  # Absolute Labs Core Gloves
+]
+
+[[mob]]
+id = [8950000, 8950001, 8950003, 8950004, 8950005, 8950006, 8950007]  # Black Heaven Core, Lotus, Self-destructive Red, Blue, Yellow, Lotus, Self-destructive Chaos
+global = false
+entries = []

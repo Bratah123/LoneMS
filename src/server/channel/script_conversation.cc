@@ -575,7 +575,8 @@ void TellBossEntryBlocked(user::User& leader,
   const std::string_view name =
       blocked.user->character_data().character_stat().character_name;
   if (blocked.refusal == game::boss::BossEntryRefusal::kNoEntriesLeft &&
-      group.period == game::character::TimedRecordPeriod::kDay) {
+      group.period == game::character::TimedRecordPeriod::kDay &&
+      !blocked.clear_locked) {
     leader.socket().SendPacket(net::packets::message::EvolvingSystemWithName(
         net::packets::message::EvolvingSystemWithNameCode::kEntryLimitToday,
         name));
@@ -1130,6 +1131,7 @@ bool StartEvent(ChannelServer& server, user::User& user,
     game::boss::ForEachPartyMemberInField(
         user, [&party](user::User& member) { party.push_back(&member); });
   }
+  config.creator_mob_level = user.character_data().character_stat().level;
   if (boss_entry != nullptr) {
     const std::chrono::system_clock::time_point wall_now =
         std::chrono::system_clock::now();
@@ -1180,7 +1182,7 @@ bool StartEvent(ChannelServer& server, user::User& user,
     util::LogWarn("[Script] event {} not started for {}: {}", name,
                   ConversationOwner(user),
                   game::field::InstanceCreateErrorName(created.error()));
-    if (party_quest) {
+    if (party_quest || !whole_party) {
       game::field::PartyQuestRefusal refusal =
           game::field::PartyQuestRefusal::kUnavailable;
       if (created.error() == game::field::InstanceCreateError::kTooMany) {
@@ -1192,7 +1194,7 @@ bool StartEvent(ChannelServer& server, user::User& user,
       user.socket().SendPacket(net::packets::user::UserChatMsg(
           net::packets::user::ChatLogType::kSystem,
           game::field::PartyQuestBlockText({.refusal = refusal, .name = {}})));
-    } else if (whole_party) {
+    } else {
       user.socket().SendPacket(net::packets::field::TransferFieldReqIgnored(
           net::packets::field::TransferFieldReqIgnoredCode::kCannotGoThere));
     }
@@ -1359,6 +1361,25 @@ void RunFieldEnterScripts(ChannelServer& server, user::User& user) {
     const TrampolineScope scope(trampoline);
     DrainQueue(server, trampoline);
   }
+}
+
+bool RunNamedFieldScript(ChannelServer& server, user::User& user,
+                         const std::string_view name) {
+  const game::field::Field* field = user.field();
+  if (field == nullptr || name.empty() || HasOpenConversation(server, user)) {
+    return false;
+  }
+  ScriptTrampoline& trampoline = GetTrampoline(server);
+  EnqueueContinuation(trampoline, ScriptTrampoline::PendingFieldScript{
+                                      .user = CaptureUser(user),
+                                      .field_key = field->key(),
+                                      .user_field_key = user.field_key(),
+                                      .name = std::string(name)});
+  if (!trampoline.active) {
+    const TrampolineScope scope(trampoline);
+    DrainQueue(server, trampoline);
+  }
+  return true;
 }
 
 void EndDirectionNode(user::User& user, const uint8_t node,

@@ -103,6 +103,12 @@ class UserQuests {
   // CUser::OnEffect 0x14659E0 type 14, once for a burst of completions
   void ShowQuestCompleteEffect();
   void ResetQuestWithoutAct(uint16_t quest_id);
+  bool RemoveQuestEx(uint16_t quest_id, std::optional<std::string_view> key);
+  bool ResetStory(std::string_view key,
+                  std::chrono::system_clock::time_point now,
+                  bool ignore_period);
+  [[nodiscard]] int32_t StoryResetsLeft(
+      std::string_view key, std::chrono::system_clock::time_point now) const;
   // Advances the kill count of every started quest that counts the mob
   void OnMobKilled(int32_t mob_id, int32_t count);
   void CountQuestMobKills(int32_t mob_id, int32_t count);

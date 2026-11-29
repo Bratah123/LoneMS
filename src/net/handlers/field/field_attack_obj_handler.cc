@@ -118,6 +118,20 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserB2BodyRequest) {
         client, velocity, field->field_id(), now, field->user_pool());
     return;
   }
+  if (request.type == game::field::B2BodyType::kDestroyReserve) {
+    const uint32_t ball_id = packet.Decode4();
+    const uint32_t reserved = packet.Decode4();
+    const uint32_t skill = packet.Decode4();
+    const uint32_t level = packet.Decode4();
+    if (packet.failed() || packet.remaining() != 0) {
+      LogMalformed(server, client, "B2 body destroy reserve");
+      return;
+    }
+    util::LogDebug(
+        "[{}] {} B2 body destroy reserve of ball {} ({}) skill {}/{} dropped",
+        server.name(), client.character_id(), ball_id, reserved, skill, level);
+    return;
+  }
   if (request.type != game::field::B2BodyType::kBox2DObjThough) {
     util::LogDebug("[{}] {} B2 body type {} ignored", server.name(),
                    client.character_id(), std::to_underlying(request.type));

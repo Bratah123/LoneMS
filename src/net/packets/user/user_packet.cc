@@ -553,6 +553,32 @@ OutPacket UserOpenUI(const uint16_t ui_type) {
   return packet;
 }
 
+OutPacket UserBalloonMsg(const BalloonMessage& balloon) {
+  constexpr uint8_t kOnBalloonMsg14C3F50OverAvatar = 1;
+  constexpr uint8_t kOnBalloonMsg14C3F50AtPoint = 0;
+  OutPacket packet(opcode::Server::kUserBalloonMsg);
+  packet.EncodeStr(balloon.text);
+  packet.Encode2(balloon.width);
+  packet.Encode2(balloon.seconds);
+  if (!balloon.position) {
+    packet.Encode1(kOnBalloonMsg14C3F50OverAvatar);
+    return packet;
+  }
+  packet.Encode1(kOnBalloonMsg14C3F50AtPoint);
+  packet.Encode4(static_cast<uint32_t>(balloon.position->first));
+  packet.Encode4(static_cast<uint32_t>(balloon.position->second));
+  return packet;
+}
+
+OutPacket UserEmotionLocal(const int32_t emotion, const int32_t duration_ms) {
+  constexpr uint8_t kOnEmotion1419950ForcedHoldsFace = 1;
+  OutPacket packet(opcode::Server::kUserEmotionLocal);
+  packet.Encode4(static_cast<uint32_t>(emotion));
+  packet.Encode4(static_cast<uint32_t>(duration_ms));
+  packet.Encode1(kOnEmotion1419950ForcedHoldsFace);
+  return packet;
+}
+
 OutPacket UserOpenUIWithOption(const int32_t ui_type, const int32_t option,
                                const std::span<const int32_t> values) {
   OutPacket packet(opcode::Server::kUserOpenUIWithOption);

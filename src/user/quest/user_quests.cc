@@ -20,6 +20,7 @@
 #include "game/character/timed_record.h"
 #include "game/constants/character/timed_record_constants.h"
 #include "game/constants/quest/quest_entry_constants.h"
+#include "game/constants/quest/story_reset_constants.h"
 #include "game/evolving/evolving_system.h"
 #include "game/field/field.h"
 #include "game/inventory/inventory.h"
@@ -30,6 +31,7 @@
 #include "game/quest/quest_demand.h"
 #include "game/quest/quest_entry.h"
 #include "game/quest/quest_progress.h"
+#include "game/quest/story_reset.h"
 #include "game/shop/shop.h"
 #include "net/client_socket.h"
 #include "net/packets/user/quest_packet.h"
@@ -509,7 +511,8 @@ QuestActOutcome UserQuests::CompleteQuest(const wz::QuestTemplate& quest,
           ? game::quest::GetQuestState(user_.character_data(), quest_id) !=
                 game::quest::QuestState::kPerform
           : !game::quest::CheckCompleteDemand(quest, context)) {
-    if (quest.auto_complete() == 0 && !request.force) {
+    if (quest.auto_complete() == 0 && quest.auto_complete_action() == 0 &&
+        !request.force) {
       user_.socket().SendPacket(
           net::packets::quest::UserQuestResultActFailedUnknown());
     }
@@ -619,6 +622,67 @@ void UserQuests::ResetQuestWithoutAct(const uint16_t quest_id) {
         net::packets::quest::QuestRecordMessageNone(quest_id, completed));
     user_.skills().RefreshOriginalLinkedSkill(quest_id);
   }
+}
+
+bool UserQuests::RemoveQuestEx(const uint16_t quest_id,
+                               const std::optional<std::string_view> key) {
+  game::character::CharacterData& data = user_.mutable_character_data();
+  const bool removed = key ? data.RemoveQuestExKey(quest_id, *key)
+                           : data.RemoveQuestEx(quest_id);
+  if (!removed) {
+    return false;
+  }
+  user_.MarkDirty();
+  user_.socket().SendPacket(net::packets::quest::QuestRecordExMessage(
+      quest_id, user_.character_data().GetQuestExValue(quest_id)));
+  return true;
+}
+
+bool UserQuests::ResetStory(const std::string_view key,
+                            const std::chrono::system_clock::time_point now,
+                            const bool ignore_period) {
+  const game::quest::StoryResetGroup* group =
+      game::quest::StoryResetTable::Get().Find(key);
+  if (group == nullptr ||
+      !game::quest::StoryResetRequirementsMet(user_.character_data(),
+                                              *group) ||
+      (!ignore_period &&
+       game::quest::StoryResetUsedThisPeriod(user_.character_data().records(),
+                                             *group, now)) ||
+      !SetTimedRecord(group->record_key, group->period,
+                      game::constants::kStoryResetMarkValue, now)) {
+    return false;
+  }
+  for (const uint16_t quest_id : group->quests) {
+    ResetQuestWithoutAct(quest_id);
+    static_cast<void>(RemoveQuestEx(quest_id, std::nullopt));
+  }
+  for (const game::quest::StoryResetQuestExKeys& row : group->quest_ex_keys) {
+    for (const std::string& quest_ex_key : row.keys) {
+      static_cast<void>(RemoveQuestEx(row.quest_id, quest_ex_key));
+    }
+  }
+  for (const std::string& prefix : group->clear_timed) {
+    ClearTimedRecords(prefix);
+  }
+  util::LogInfo("[Quest] {} story {} reset ({} quests{})",
+                user_.character_id(), group->key, group->quests.size(),
+                ignore_period ? ", period ignored" : "");
+  return true;
+}
+
+int32_t UserQuests::StoryResetsLeft(
+    const std::string_view key,
+    const std::chrono::system_clock::time_point now) const {
+  const game::quest::StoryResetGroup* group =
+      game::quest::StoryResetTable::Get().Find(key);
+  constexpr int32_t kStoryResetsPerPeriod = 1;
+  if (group == nullptr ||
+      game::quest::StoryResetUsedThisPeriod(user_.character_data().records(),
+                                            *group, now)) {
+    return 0;
+  }
+  return kStoryResetsPerPeriod;
 }
 
 void UserQuests::OnMobKilled(const int32_t mob_id, const int32_t count) {

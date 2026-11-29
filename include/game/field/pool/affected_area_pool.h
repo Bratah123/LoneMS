@@ -88,6 +88,7 @@ struct AffectedArea {
   bool flip = false;
   // AFFECTEDAREA+0x74, the level of the area's hyper skill
   uint32_t option = 0;
+  std::optional<bool> option_flag;
   // AFFECTEDAREA+0xB4, GetAffectAreaByPoint 0x4BBB20 matches the user's team
   uint32_t team = 0;
   uint32_t force = 0;
@@ -169,6 +170,8 @@ class AffectedAreaPool {
   void Remove(ObjectId id, bool explode, const UserPool& users);
   void RemoveOwned(uint32_t owner_id, const UserPool& users);
   void RemoveOwnedByMob(uint32_t mob_id, const UserPool& users);
+  size_t RemoveMobAreas(uint32_t mob_id, int32_t skill_id,
+                        const UserPool& users);
   [[nodiscard]] const AffectedArea* FindMobAreaAt(FieldPoint point,
                                                   int32_t skill_id,
                                                   int32_t level,

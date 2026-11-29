@@ -47,7 +47,7 @@ using character::TimedRecordPeriod;
 
 constexpr size_t kMaxBossEntryNameLength = 64;
 constexpr std::string_view kBossEntryRootTable = "boss";
-constexpr std::array<std::string_view, 15> kBossEntryGroupFields = {
+constexpr std::array<std::string_view, 16> kBossEntryGroupFields = {
     "name",
     "boss_party",
     "limit",
@@ -62,7 +62,8 @@ constexpr std::array<std::string_view, 15> kBossEntryGroupFields = {
     "cooldown_hours",
     "channel",
     "requires_quests_complete",
-    "requires_item_level"};
+    "requires_item_level",
+    "clear_lock"};
 constexpr int32_t kMinutesPerBossEntryWindowDay = 1440;
 constexpr int32_t kMinutesPerBossEntryWindowHour = 60;
 constexpr std::array<std::string_view, 2> kBossClearRequirementFields = {
@@ -184,7 +185,8 @@ bool CheckBossEntryFields(BossEntryLoader& loader, const toml::table& table,
                    "difficulties, count_clears, requires_clears, "
                    "requires_any_quest, level_min, level_max, "
                    "window_minutes, cooldown_hours, channel, "
-                   "requires_quests_complete, requires_item_level)");
+                   "requires_quests_complete, requires_item_level, "
+                   "clear_lock)");
       known = false;
     }
   }
@@ -298,6 +300,29 @@ bool ReadBossEntryCountClears(BossEntryLoader& loader, const toml::table& table,
     return false;
   }
   out = *value;
+  return true;
+}
+
+std::string BossClearLockRecordKey(const std::string_view group_key) {
+  return std::string(constants::kBossEntryRecordPrefix) +
+         std::string(group_key) +
+         std::string(constants::kBossClearLockRecordSuffix);
+}
+
+bool ReadBossEntryClearLock(BossEntryLoader& loader, const toml::table& table,
+                            const std::string_view key, BossEntryGroup& group) {
+  const toml::node* node = table.get("clear_lock");
+  if (node == nullptr) {
+    return true;
+  }
+  const std::optional<std::string> value = node->value_exact<std::string>();
+  if (!value || *value != constants::kBossClearLockWeek) {
+    loader.Error(node->source(), BossEntryFieldName(key, "clear_lock"),
+                 std::format("must be \"{}\"", constants::kBossClearLockWeek));
+    return false;
+  }
+  group.weekly_clear_lock = true;
+  group.clear_lock_record_key = BossClearLockRecordKey(key);
   return true;
 }
 
@@ -563,6 +588,7 @@ std::optional<BossEntryGroup> ParseBossEntryGroup(BossEntryLoader& loader,
   group.clears_record_key = BossClearRecordKey(key);
   valid = ReadBossEntryCountClears(loader, *table, key, group.count_clears) &&
           valid;
+  valid = ReadBossEntryClearLock(loader, *table, key, group) && valid;
   valid =
       ReadBossClearRequirement(loader, *table, key, group.requires_clears) &&
       valid;
@@ -831,7 +857,18 @@ int32_t BossEntriesUsed(const character::CharacterRecords& records,
 int32_t BossEntriesLeft(const character::CharacterRecords& records,
                         const BossEntryGroup& group,
                         const std::chrono::system_clock::time_point now) {
+  if (IsBossClearLocked(records, group, now)) {
+    return 0;
+  }
   return group.limit - BossEntriesUsed(records, group, now);
+}
+
+bool IsBossClearLocked(const character::CharacterRecords& records,
+                       const BossEntryGroup& group,
+                       const std::chrono::system_clock::time_point now) {
+  return group.weekly_clear_lock &&
+         character::GetTimedRecord(records, group.clear_lock_record_key,
+                                   TimedRecordPeriod::kWeek, now) > 0;
 }
 
 int64_t BossClears(const character::CharacterRecords& records,
@@ -895,7 +932,7 @@ bool MeetsBossEntryItemLevel(const character::CharacterData& character,
 
 void CreditBossClear(const field::FieldInstance& instance,
                      const BossEntryGroup& group) {
-  if (!group.count_clears) {
+  if (!group.count_clears && !group.weekly_clear_lock) {
     return;
   }
   const std::chrono::system_clock::time_point now =
@@ -903,6 +940,16 @@ void CreditBossClear(const field::FieldInstance& instance,
   for (const uint32_t member : instance.members()) {
     user::User* user = instance.FindUser(member);
     if (user == nullptr) {
+      continue;
+    }
+    if (group.weekly_clear_lock &&
+        !user->quests().SetTimedRecord(group.clear_lock_record_key,
+                                       TimedRecordPeriod::kWeek,
+                                       constants::kBossClearLockValue, now)) {
+      util::LogWarn("[BossEntry] {} was not locked out of {} for the week",
+                    member, group.key);
+    }
+    if (!group.count_clears) {
       continue;
     }
     const std::optional<int64_t> clears = user->quests().AddTimedRecord(
@@ -944,6 +991,9 @@ void CountBossEntry(user::User& user, const BossEntryGroup& group,
 
 bool ResetBossEntry(user::User& user, const BossEntryGroup& group) {
   user.quests().RemoveTimedRecord(group.record_key);
+  if (group.weekly_clear_lock) {
+    user.quests().RemoveTimedRecord(group.clear_lock_record_key);
+  }
   return true;
 }
 
@@ -975,10 +1025,12 @@ std::optional<BossEntryBlock> FirstBossEntryBlocked(
     const character::CharacterRecords& records =
         candidate.character_data().records();
     if (BossEntriesLeft(records, group, now) <= 0) {
-      return BossEntryBlock{.user = &candidate,
-                            .refusal = BossEntryRefusal::kNoEntriesLeft,
-                            .clears_missing = 0,
-                            .quest_missing = 0};
+      return BossEntryBlock{
+          .user = &candidate,
+          .refusal = BossEntryRefusal::kNoEntriesLeft,
+          .clears_missing = 0,
+          .quest_missing = 0,
+          .clear_locked = IsBossClearLocked(records, group, now)};
     }
     if (const int32_t missing = BossClearsMissing(records, group, now);
         missing > 0) {
@@ -1058,6 +1110,11 @@ std::string BossEntryBlockedText(
     const BossEntryGroup& group, const std::string_view name,
     const character::CharacterRecords* records,
     const std::chrono::system_clock::time_point now) {
+  if (records != nullptr && IsBossClearLocked(*records, group, now)) {
+    return std::format(
+        "{} has already cleared {} this week (resets in {}).", name,
+        group.name, TimeUntilResetText(TimedRecordPeriod::kWeek, now));
+  }
   if (group.cooldown) {
     if (records != nullptr) {
       if (const auto opens_at = BossCooldownEnd(*records, group);

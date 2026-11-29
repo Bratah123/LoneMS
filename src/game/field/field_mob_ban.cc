@@ -1,18 +1,13 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <optional>
 #include <span>
-#include <utility>
 
 #include "game/constants/mob/mob_constants.h"
 #include "game/field/field.h"
-#include "game/field/field_data.h"
 #include "game/field/field_pools.h"
 #include "game/field/pool/mob_pool.h"
 #include "game/mob/mob.h"
-#include "net/client_socket.h"
-#include "net/packets/user/user_packet.h"
 #include "user/combat/user_combat.h"
 #include "user/user.h"
 #include "util/log.h"
@@ -75,25 +70,18 @@ void Field::BanUserOnMobHit(user::User& user, const ObjectId mob_id,
   }
   const wz::Portal* portal =
       PickInsideFieldBanPortal(*field_template_, field_id(), bans, rng());
-  if (portal == nullptr || !std::in_range<int16_t>(portal->x) ||
-      !std::in_range<int16_t>(portal->y)) {
+  if (portal == nullptr) {
     util::LogWarn("[Field {}] mob {} ({}) hit by {}: no ban portal in the field",
                   field_id(), mob_id, mob->template_id(), user.character_id());
     return;
   }
-  user::FieldPosition at = user.position();
-  at.x = static_cast<int16_t>(portal->x);
-  at.y = static_cast<int16_t>(portal->y);
-  const std::optional<FootholdPoint> ground =
-      GetFootholdUnderneath(*field_template_, at.x, at.y);
-  at.foothold = ground && ground->y == at.y && IsFootholdActive(ground->foothold)
-                    ? static_cast<uint16_t>(ground->foothold)
-                    : 0;
   user.combat().set_mob_ban_ready_at(now + constants::kMobBanOnHitCooldown);
-  user.OnMove(at);
-  user.socket().SendPacket(net::packets::user::UserTeleportByCalling(
-      false, net::packets::user::TeleportCallingType::kNoEcho,
-      user.character_id(), at.x, at.y));
+  if (!TeleportUserToPortal(user, *portal)) {
+    util::LogWarn(
+        "[Field {}] mob {} ({}) hit by {}: no floor under ban portal '{}'",
+        field_id(), mob_id, mob->template_id(), user.character_id(),
+        portal->name);
+  }
 }
 
 }

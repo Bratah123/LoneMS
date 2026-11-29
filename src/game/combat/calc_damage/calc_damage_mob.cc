@@ -104,6 +104,8 @@ constexpr int32_t kFixDamRBarrierFieldType = 13;
 constexpr int32_t kFixDamRBarrierMob = 9300166;
 // SetTrueDamaged keeps every cut at least 1
 constexpr int32_t kMinFixDamRHit = 1;
+constexpr double kFixedBodyAttackPercent = 100.0;
+constexpr int32_t kBodyAttackIndex = -1;
 
 // GetCounterDamage 0xD08860 rolls the global RNG only for a prob below this
 constexpr int32_t kMaxCounterProb = 100;
@@ -557,8 +559,20 @@ MobDamage LandedDamageForMvP(const bool magic, Rand32& mob_damage_rand,
 }
 
 bool IsFixDamRAttack(const MobHitAttack& attack) {
-  return attack.has_attack_info &&
-         (attack.fix_dam_r > 0 || attack.fix_damage > 0);
+  if (!attack.has_attack_info) {
+    return attack.fixed_body_attack_damage_r > 0;
+  }
+  return attack.fix_dam_r > 0 || attack.fix_damage > 0;
+}
+
+int32_t FixedBodyAttackDamage(const MobHitUser& user,
+                              const MobHitAttack& attack) {
+  if (attack.fixed_body_attack_damage_r <= 0) {
+    return 0;
+  }
+  return static_cast<int32_t>(
+      std::ceil(static_cast<double>(attack.fixed_body_attack_damage_r) *
+                static_cast<double>(user.max_hp) / kFixedBodyAttackPercent));
 }
 
 namespace {
@@ -615,7 +629,8 @@ int32_t FixDamRForMvP(const MobHitUser& user, const MobHitMob& mob,
 
 int32_t GetFixDamRHitDamage(const MobHitUser& user, const MobHitMob& mob,
                             const MobHitAttack& attack, const FixDamRHit& hit) {
-  int32_t base = FixDamRForMvP(user, mob, attack);
+  int32_t base = attack.has_attack_info ? FixDamRForMvP(user, mob, attack)
+                                        : FixedBodyAttackDamage(user, attack);
   if (hit.zero_double) {
     base = static_cast<int32_t>(static_cast<int64_t>(base) * 2);
   }
@@ -715,6 +730,10 @@ MobHitBuffs MakeMobHitBuffs(const stat::TemporaryStats& temporary) {
 MobHitAttack MakeMobHitAttack(const wz::MobTemplate& mob,
                               const int32_t attack_index) {
   MobHitAttack hit;
+  if (attack_index == kBodyAttackIndex) {
+    hit.fixed_body_attack_damage_r = mob.fixed_body_attack_damage_r();
+    return hit;
+  }
   const std::span<const wz::MobAttackInfo> attacks = mob.attacks();
   if (attack_index < 0 || attack_index > kMaxMobAttackIndex ||
       static_cast<size_t>(attack_index) >= attacks.size()) {

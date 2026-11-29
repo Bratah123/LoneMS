@@ -428,6 +428,14 @@ class User : public std::enable_shared_from_this<User> {
       const std::chrono::steady_clock::time_point now) {
     last_character_info_request_ = now;
   }
+  [[nodiscard]] std::chrono::steady_clock::time_point
+  last_blockbuster_request() const {
+    return last_blockbuster_request_;
+  }
+  void set_last_blockbuster_request(
+      const std::chrono::steady_clock::time_point now) {
+    last_blockbuster_request_ = now;
+  }
   [[nodiscard]] game::chat::ChatHelper& mutable_chat_helper() {
     return chat_helper_;
   }
@@ -513,6 +521,7 @@ class User : public std::enable_shared_from_this<User> {
   uint64_t edit_seq_ = 0;
   uint64_t saved_edit_seq_ = 0;
   std::chrono::steady_clock::time_point last_character_info_request_;
+  std::chrono::steady_clock::time_point last_blockbuster_request_;
   game::chat::ChatHelper chat_helper_;
   WorldNotifier* world_notifier_ = nullptr;
 

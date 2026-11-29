@@ -169,7 +169,9 @@ std::expected<ObjectId, NpcAddError> NpcPool::Add(
                                std::numeric_limits<int16_t>::max());
   life.flip = spawn.flip;
   if (const std::optional<FootholdPoint> ground =
-          GetFootholdUnderneath(field_template, spawn.x, spawn.y)) {
+          spawn.at_exact_point_without_floor
+              ? std::nullopt
+              : GetFootholdUnderneath(field_template, spawn.x, spawn.y)) {
     life.fh = ground->foothold;
     life.cy = ground->y;
   }

@@ -809,6 +809,53 @@ std::string_view CharacterData::GetQuestExValue(const uint16_t quest_id) const {
   return found != nullptr ? std::string_view(found->value) : std::string_view{};
 }
 
+bool CharacterData::RemoveQuestEx(const uint16_t quest_id) {
+  return std::erase_if(quest_records_ex_,
+                       [quest_id](const QuestRecordEx& record) {
+                         return record.quest_id == quest_id;
+                       }) != 0;
+}
+
+bool CharacterData::RemoveQuestExKey(const uint16_t quest_id,
+                                     const std::string_view key) {
+  const auto found = std::ranges::find(quest_records_ex_, quest_id,
+                                       &QuestRecordEx::quest_id);
+  if (found == quest_records_ex_.end()) {
+    return false;
+  }
+  std::string next;
+  next.reserve(found->value.size());
+  bool removed = false;
+  std::string_view rest = found->value;
+  while (!rest.empty()) {
+    const size_t end = rest.find(';');
+    const std::string_view pair = rest.substr(0, end);
+    rest = end == std::string_view::npos ? std::string_view{}
+                                         : rest.substr(end + 1);
+    if (pair.empty()) {
+      continue;
+    }
+    const size_t equals = pair.find('=');
+    if (equals != std::string_view::npos && pair.substr(0, equals) == key) {
+      removed = true;
+      continue;
+    }
+    if (!next.empty()) {
+      next.push_back(';');
+    }
+    next.append(pair);
+  }
+  if (!removed) {
+    return false;
+  }
+  if (next.empty()) {
+    quest_records_ex_.erase(found);
+  } else {
+    found->value = std::move(next);
+  }
+  return true;
+}
+
 const SkillRecord* CharacterData::GetSkillRecord(const int32_t skill_id) const {
   if (const SkillRecord* found =
           util::FindSorted(skill_records_, skill_id, &SkillRecord::skill_id)) {

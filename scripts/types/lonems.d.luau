@@ -42,6 +42,7 @@ declare class Field
     function mobs(self): { { id: number, name: string, level: number, boss: boolean } }
     function multiStageGauge(self): (number, number, number)
     function npcAction(self, objectId: number, action: string, repeatMs: number?): boolean
+    function npcEmotion(self, objectId: number, emotion: number, durationMs: number): boolean
     function npcEnable(self, templateId: number, enabled: boolean): boolean
     function npcFlip(self, objectId: number, facing: string): boolean
     function npcMove(self, objectId: number, direction: string, distance: number, speed: number): boolean
@@ -53,6 +54,7 @@ declare class Field
     function removeMobs(self, mobId: number): number
     function removeNpc(self, objectId: number): boolean
     function searchDropItems(self, query: string): ({ { id: number, name: string } }, number)
+    function setFootholdOff(self, footholdId: number, off: boolean): boolean
     function setGun(self, name: string, cameraInfo: string, ammo: number, mobCount: number, delayMs: number, rect: { left: number, top: number, right: number, bottom: number }, goal: number?): number
     function setMobRespawn(self, on: boolean): ()
     function setMultiStage(self, stage: number): boolean
@@ -60,12 +62,14 @@ declare class Field
     function setReactorState(self, name: string, state: number): boolean
     function setRespawnTemplates(self, templateIds: { number }): boolean
     function setSpawnRect(self, left: number, top: number, right: number, bottom: number, on: boolean): boolean
+    function setTaggedObjectVisible(self, tag: string, visible: boolean, smooth: boolean?): boolean
     function showMultiStageReward(self, characterId: number, kind: string, exp: number, itemId: number): boolean
     function signalEncounter(self, signal: number, value: number?): boolean
     function signalMob(self, templateId: number, signal: number, value: number?): boolean
     function spawnBlackMob(self, mobId: number, x: number, y: number): number?
+    function spawnMobWith(self, mobId: number, x: number, y: number, options: { maxHp: number?, level: number? }?): number?
     function spawnMobs(self, mobId: number, x: number, y: number, count: number?): { number }
-    function spawnNpc(self, templateId: number, x: number, y: number, options: { flip: boolean?, hide: boolean? }?): number
+    function spawnNpc(self, templateId: number, x: number, y: number, options: { flip: boolean?, hide: boolean?, exact: boolean? }?): number
     function spawnReactor(self, templateId: number, x: number, y: number, flip: boolean?): number
     function startEncounter(self): boolean
     function startEscort(self, mobId: number, route: { start: number?, finish: number?, random: boolean? }?): number
@@ -129,6 +133,14 @@ declare class Instance
     function setSessionValue(self, key: string, value: string): ()
     function setTimeLimit(self, seconds: number): ()
     function setTimer(self, name: string, seconds: number): boolean
+    function shooterAddBattery(self, characterId: number, kind: number, charges: number?): boolean
+    function shooterAddHeart(self, characterId: number): boolean
+    function shooterClear(self, characterId: number): boolean
+    function shooterEnd(self, characterId: number): ()
+    function shooterFail(self, characterId: number): boolean
+    function shooterLevelUp(self, characterId: number): boolean
+    function shooterReady(self, characterId: number, stage: number, boss: boolean): boolean
+    function shooterState(self, characterId: number): { hearts: number, level: number, stage: number }?
     function spawnMobs(self, fieldId: number, mobId: number, x: number, y: number, count: number?): { number }
     function spawnReactor(self, fieldId: number, templateId: number, x: number, y: number, flip: boolean?): number
     function startDefense(self, fieldId: number): boolean
@@ -244,6 +256,8 @@ declare class Quest
     function forceStart(self, npc: number?, selection: number?): boolean
     function forfeit(self): boolean
     function getEx(self, key: string): string
+    function removeEx(self, key: string?): boolean
+    function reset(self): boolean
     function setEx(self, key: string, value: string): ()
     function setRecord(self, value: string): ()
     function start(self, npc: number?, selection: number?): boolean
@@ -316,7 +330,9 @@ declare class User
     inVoyage: boolean
     innerAbilityLines: number
     instanceId: number
+    instanceState: { [string]: any }?
     int: number
+    isTester: boolean
     job: number
     level: number
     luk: number
@@ -341,9 +357,12 @@ declare class User
     y: number
     function activateMonsterBookSet(self, setId: number): boolean
     function addDonorSlot(self, position: number, sn: string, cost: number): boolean
+    function addHonorExp(self, amount: number): boolean
     function albaState(self): { phase: "idle" | "working" | "completed", activity: number, hours: number, special: boolean, items: { { id: number, count: number } } }
     function android(self): { item: number, template: number, gender: number, skin: number, hair: number, face: number, name: string, skins: {number}, hairs: {number}, faces: {number} }?
     function applyItemEffect(self, itemId: number, meso: number): boolean
+    function askDirectionInput(self, index: number, timeoutSeconds: number): boolean
+    function balloonMessage(self, text: string, seconds: number, options: { width: number?, x: number?, y: number? }?): ()
     function bindDonorSkill(self, key: string, funcKey: number): boolean
     function blind(self, on: boolean, alpha: number, r: number, g: number, b: number, ms: number): ()
     function boCube(self, position: number, sn: string, quotedPrice: number): ({position: number, itemId: number, sn: string, count: number}?, string)
@@ -388,15 +407,18 @@ declare class User
     function claimStarPlanetLuckyTicket(self): (number, number)
     function claimUnpaidStarPoint(self): number
     function claimVoyage(self): string?
+    function clearTimedRecords(self, prefix: string): ()
     function completeStarPlanetDailyGoal(self, questId: number): number
     function coreCount(self, itemId: number): number
     function createAlliance(self, name: string): string
+    function createFollower(self, skillId: number): boolean
     function createInstance(self, name: string, fieldId: number?, withParty: boolean?): never
     function damageSkin(self): number
     function delay(self, ms: number): boolean
     function directionInput(self, index: number): boolean
     function disbandAlliance(self): string
     function disbandGuild(self): boolean
+    function dismountVehicle(self): ()
     function dojangEntriesLeft(self, mode: string): number
     function dojangNextFloor(self): boolean
     function dojangUp(self): boolean
@@ -518,6 +540,7 @@ declare class User
     function redrawStarPlanetLuckyTicket(self): (number, number)
     function refreshDonorBenefits(self): ()
     function releaseCamera(self): boolean
+    function removeFollowers(self): ()
     function removeItem(self, itemId: number, count: number?): boolean
     function removeSkill(self, skill: number): boolean
     function rename(self, name: string, donationCost: number): never
@@ -525,9 +548,11 @@ declare class User
     function resetBossEntry(self, group: string): boolean
     function resetForcedStat(self): ()
     function resetFuncKey(self, skill: number): ()
+    function resetStory(self, key: string): boolean
     function retreatVoyage(self): boolean
     function returnToStarArena(self): never
     function revivePet(self, sn: string, lifeItemId: number): boolean
+    function rideVehicle(self, skillId: number): boolean
     function rollItemReward(self, tableItemId: number, spentItemId: number?): (number?, number?)
     function rollNebuliteBox(self): number
     function screenAutoLetterBox(self, path: string, z: number?): ()
@@ -543,6 +568,7 @@ declare class User
     function setDamageSkin(self, skin: number): "changed" | "unchanged" | "invalid" | "zero" | "basiceff"
     function setDirectionMode(self, set: boolean, delay: number?): ()
     function setDressUpInfo(self, look: { face: number?, hair: number?, clothe: number?, skin: number?, mixBase: number?, mixAdd: number?, mixProb: number? }): boolean
+    function setEmotion(self, emotion: number, durationMs: number): ()
     function setFace(self, face: number): boolean
     function setFaceOff(self, itemId: number): boolean
     function setForcedStat(self, stats: { str: number?, dex: number?, int: number?, luk: number?, pad: number?, pdd: number?, mad: number?, mdd: number?, acc: number?, eva: number?, speed: number?, jump: number?, speedMax: number? }): ()
@@ -551,6 +577,7 @@ declare class User
     function setInGameDirectionMode(self, set: boolean?, options: { blackFrame: boolean?, frameArg: number? }?): ()
     function setJob(self, job: number): boolean
     function setLevel(self, level: number): boolean
+    function setMazeArea(self, area: string, x: number, y: number): boolean
     function setNewEquipPotential(self, itemId: number, grade: number): boolean
     function setSessionValue(self, key: string, value: string): boolean
     function setSkin(self, skin: number): boolean
@@ -558,6 +585,15 @@ declare class User
     function setTimedRecord(self, key: string, period: "day" | "week" | "lifetime", value: number): boolean
     function setVanish(self, on: boolean): boolean
     function setZeroSubLook(self, skin: number, hair: number, face: number): boolean
+    function shooterAddBattery(self, kind: number, charges: number?): boolean
+    function shooterAddHeart(self): boolean
+    function shooterBegin(self, options: { hearts: number?, maxHearts: number? }?): boolean
+    function shooterClear(self): boolean
+    function shooterEnd(self): ()
+    function shooterFail(self): boolean
+    function shooterLevelUp(self): boolean
+    function shooterReady(self, stage: number, boss: boolean): boolean
+    function shooterState(self): { hearts: number, level: number, stage: number }?
     function showAdditionalEffect(self): boolean
     function showAvatarOriented(self, path: string): ()
     function showClock(self, seconds: number): ()
@@ -566,6 +602,7 @@ declare class User
     function showGuildRanking(self): boolean
     function showNpc(self, templateId: number, view: boolean, nameTag: boolean?): boolean
     function showReservedEffect(self, scene: string, screenCoord: boolean?): boolean
+    function signalInstance(self, name: string, a: any?, b: any?, c: any?, d: any?): boolean
     function skillLevel(self, skillId: number): number
     function spawnMirrorDungeonBoss(self): boolean
     function speaker(self, templateId: number): Npc
@@ -575,13 +612,16 @@ declare class User
     function squadLeave(self, event: string): boolean
     function squadRemove(self, event: string, name: string): boolean
     function squadStart(self, event: string): string
+    function stageClear(self, exp: number): ()
     function starPlanet(self): {starPoint: number, grade: number, isShiningStar: boolean, roundStarPoint: number, retentionRemaining: number, dailyStarPoint: number, expGauge: number, games: {{gameId: number, point: number, playCount: number, winCount: number}}}
     function starPlanetCafeMenu(self): { { itemId: number, price: number } }
     function starPlanetExpGauge(self): number
     function startMerchantUnionVoyage(self): string?
     function staticScreenMessage(self, text: string): ()
+    function storyResetLeft(self, key: string): number
     function takeStarPlanetPhoto(self, npcId: number): (number, number)
     function teachSkill(self, skill: number, level: number, masterLevel: number?): boolean
+    function teachSkillFor(self, skill: number, level: number, days: number): boolean
     function teleport(self, portal: string): boolean
     function tellStarPlanetFortune(self): (number, number, boolean)
     function themeParkCarried(self, cubeId: number): number

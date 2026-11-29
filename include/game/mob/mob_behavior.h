@@ -265,6 +265,20 @@ struct SetSkillGapAction {
   std::chrono::milliseconds gap{};
 };
 
+struct StartLaserAction {
+  int32_t skill = 0;
+  int32_t level = 0;
+  int32_t step = 0;
+  bool increasing = true;
+  int32_t angle = 0;
+};
+
+struct LaserMotionAction {
+  int32_t angle = 0;
+  int32_t step = 0;
+  bool increasing = true;
+};
+
 struct StartCastingBarAction {
   uint8_t slot = 0;
 };
@@ -274,14 +288,17 @@ struct EndCastingBarAction {
   MobCastingFollowUp follow_up;
 };
 
-using MobActionBody = std::variant<
-    CommandSkillAction, SetMobStatsAction, ResetMobStatsAction, HealMobAction,
-    SetZoneAction, SignalMobAction, SignalEncounterAction,
-    ApplyUserDiseaseAction, WarpUsersAction, SpawnMobAction, RemoveMobsAction,
-    DamageMobAction, DestroyAction, ResetSuspendAction,
-    TeleportToMapPointAction, CreateObstacleAtomsAction, SetBanbanCastingAction,
-    DelaySkillSlotAction, SetSkillHpWindowAction, SetSkillSummonLimitAction,
-    SetSkillGapAction, StartCastingBarAction, EndCastingBarAction>;
+using MobActionBody =
+    std::variant<CommandSkillAction, SetMobStatsAction, ResetMobStatsAction,
+                 HealMobAction, SetZoneAction, SignalMobAction,
+                 SignalEncounterAction, ApplyUserDiseaseAction, WarpUsersAction,
+                 SpawnMobAction, RemoveMobsAction, DamageMobAction,
+                 DestroyAction, ResetSuspendAction, TeleportToMapPointAction,
+                 CreateObstacleAtomsAction, SetBanbanCastingAction,
+                 DelaySkillSlotAction, SetSkillHpWindowAction,
+                 SetSkillSummonLimitAction, SetSkillGapAction,
+                 StartCastingBarAction, EndCastingBarAction,
+                 StartLaserAction, LaserMotionAction>;
 
 // One request of a behavior, applied by its own field after the hook returns
 struct MobAction {

@@ -64,6 +64,18 @@ class EventScriptOwner final : public game::field::FieldInstanceOwner {
       const game::field::InstanceReactorChanged& reactor) override;
   void OnSignal(game::field::FieldInstance& instance,
                 const game::field::PartyQuestSignal& signal) override;
+  [[nodiscard]] bool HasReactorHooks() const override {
+    return script_.HasHook(EventHook::kReactorHit) ||
+           script_.HasHook(EventHook::kReactorDestroy);
+  }
+  [[nodiscard]] bool OnBanMap(game::field::FieldInstance& instance,
+                              uint32_t character_id, int32_t mob_template_id,
+                              int32_t field_id) override;
+  [[nodiscard]] bool HasShooterHook() const override {
+    return script_.HasHook(EventHook::kShooter);
+  }
+  void OnShooter(game::field::FieldInstance& instance, uint32_t character_id,
+                 game::field::ShooterOutcome outcome) override;
   void OnFail(game::field::FieldInstance& instance,
               std::string_view reason) override;
   std::optional<std::string> ExitCheck(game::field::FieldInstance& instance,

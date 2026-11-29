@@ -18,7 +18,6 @@
 #include "game/field/field_manager.h"
 #include "game/field/pool/reactor_pool.h"
 #include "net/packets/field/field_packet.h"
-#include "net/packets/user/user_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "user/inventory/user_inventory.h"
 #include "user/quest/user_quests.h"
@@ -664,20 +663,8 @@ bool DojangUp(user::User& user) {
   }
   const auto* platform =
       user.field()->field_template().GetPortalByName("out01");
-  if (platform == nullptr || !std::in_range<int16_t>(platform->x) ||
-      !std::in_range<int16_t>(platform->y)) {
-    return false;
-  }
-  const auto x = static_cast<int16_t>(platform->x);
-  const auto y = static_cast<int16_t>(platform->y);
-  user.OnMove({.x = x,
-               .y = y,
-               .foothold = 0,
-               .move_action = user.position().move_action});
-  user.socket().SendPacket(net::packets::user::UserTeleportByCalling(
-      false, net::packets::user::TeleportCallingType::kNoEcho,
-      user.character_id(), x, y));
-  return true;
+  return platform != nullptr &&
+         user.field()->TeleportUserToPortal(user, *platform);
 }
 
 bool DojangNextFloor(user::User& user) {

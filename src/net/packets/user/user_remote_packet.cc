@@ -59,6 +59,7 @@ constexpr int32_t kRemoteSoulBombSkill = 42100007;
 
 // CUserRemote::OnHit 0x1578FA0 u8 after the damage, a critical mark
 constexpr uint8_t kRemoteHitNotCritical = 0;
+constexpr uint32_t kRemoteHitSkillObjectIgnored = 0;
 // CUserRemote::OnHit 0x1578FA0 u32 after the mob id, never read
 constexpr uint32_t kUnknownRemoteHitValue = 0;
 // CUserRemote::OnHit 0x1578FA0 stance flags: bit 0 reads a u32, bit 1 jaguar
@@ -220,6 +221,11 @@ OutPacket UserHit(const uint32_t character_id,
   packet.Encode1(static_cast<uint8_t>(hit.attack_index));
   packet.Encode4(static_cast<uint32_t>(damage));
   packet.Encode1(kRemoteHitNotCritical);
+  if (hit.attack_index == game::combat::kHitBySkillObject) {
+    packet.Encode4(static_cast<uint32_t>(hit.mob_skill_id));
+    packet.Encode4(kRemoteHitSkillObjectIgnored);
+    packet.Encode4(hit.mob_skill_param);
+  }
   if (hit.by_mob()) {
     packet.Encode4(static_cast<uint32_t>(hit.template_id));
     packet.Encode1(hit.left ? 1 : 0);

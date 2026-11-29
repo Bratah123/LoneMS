@@ -120,6 +120,7 @@ struct MobHitMob {
 // The MobAttackInfo members a hit reads, absent for a touch (attack -1)
 struct MobHitAttack {
   bool has_attack_info = false;
+  int32_t fixed_body_attack_damage_r = 0;
   // +24 / +28: the template's PADamage / MADamage * attackRatio / 100
   int32_t pad = 0;
   int32_t mad = 0;
@@ -246,6 +247,9 @@ enum class FixDamRType : int32_t {
 
 // CMob::ProcessAttack sends these to CUserLocal::SetTrueDamaged 0x150E1A0
 [[nodiscard]] bool IsFixDamRAttack(const MobHitAttack& attack);
+
+[[nodiscard]] int32_t FixedBodyAttackDamage(const MobHitUser& user,
+                                            const MobHitAttack& attack);
 
 // CalcDamage::FixDamRForMvP 0xD10A00
 [[nodiscard]] int32_t FixDamRForMvP(const MobHitUser& user,

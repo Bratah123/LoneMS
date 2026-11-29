@@ -320,6 +320,8 @@ class FieldAttackObjPool {
   [[nodiscard]] size_t SkillObjectRoom() const;
   void Remove(ObjectId id, const UserPool& users);
   void EraseBodies(FieldAttackObjClock::time_point now, uint32_t owner_id);
+  [[nodiscard]] bool TakeShipShotBudget(uint32_t owner_id,
+                                        FieldAttackObjClock::time_point now);
   // False for a 5220023 shell before four 5221022 shells since the last one
   [[nodiscard]] bool CountBroadsideShell(uint32_t owner_id, int32_t skill_id);
 
@@ -346,6 +348,11 @@ class FieldAttackObjPool {
     FieldAttackObjClock::time_point start;
     uint32_t count = 0;
   };
+  struct ShipShotBudget {
+    uint32_t owner_id = 0;
+    int64_t budget = 0;
+    FieldAttackObjClock::time_point refilled;
+  };
 
   // False past kMaxSummonedBodiesPerWindow requests of the sender
   [[nodiscard]] bool CountSummonedBodyRequest(
@@ -364,6 +371,7 @@ class FieldAttackObjPool {
   std::vector<BroadsideShellCount> broadside_shell_counts_;
   std::vector<SummonedBodies> summoned_bodies_;
   std::vector<SummonedBodyWindow> summoned_body_windows_;
+  std::vector<ShipShotBudget> ship_shot_budgets_;
 };
 
 }  // namespace lonems::game::field

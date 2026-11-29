@@ -178,6 +178,10 @@ class MobPool {
                         const mob::MobSpawn& spawn, ObjectId dead_mob,
                         std::unique_ptr<mob::MobBehavior> behavior,
                         const UserPool& users);
+  ObjectId SpawnScaledRevive(std::shared_ptr<const wz::MobTemplate> scaled,
+                             const mob::MobSpawn& spawn, ObjectId dead_mob,
+                             std::unique_ptr<mob::MobBehavior> behavior,
+                             const UserPool& users);
   // A mob the caller built, such as one with an owned template. Never respawns
   ObjectId SpawnPrepared(mob::Mob mob, mob::MobAppearType appear,
                          const UserPool& users);
@@ -207,6 +211,9 @@ class MobPool {
   // Every changeableMob spawn takes the scaler's stats. Null: WZ stats
   void set_mob_scaler(mob::ChangeableMobScaler* scaler) {
     mob_scaler_ = scaler;
+  }
+  [[nodiscard]] const mob::ChangeableMobScaler* mob_scaler() const {
+    return mob_scaler_;
   }
   // Off: no Map.wz life spawns or comes back, the first fill included
   void set_respawn(const bool on) {

@@ -6,6 +6,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <utility>
 
 #include "net/packet.h"
 
@@ -501,6 +502,16 @@ enum class TeleportCallingType : uint8_t {
 
 // CUserLocal::OnOpenUI 0x148B910: u16 type into CWvsContext::UI_Open
 [[nodiscard]] OutPacket UserOpenUI(uint16_t ui_type);
+
+struct BalloonMessage {
+  std::string_view text;
+  uint16_t width = 0;
+  uint16_t seconds = 0;
+  std::optional<std::pair<int32_t, int32_t>> position;
+};
+
+[[nodiscard]] OutPacket UserBalloonMsg(const BalloonMessage& balloon);
+[[nodiscard]] OutPacket UserEmotionLocal(int32_t emotion, int32_t duration_ms);
 
 // CUserLocal::OnOpenUIWithOption 0x14D6660: only UI 213 reads the option
 [[nodiscard]] OutPacket UserOpenUIWithOption(int32_t ui_type, int32_t option,

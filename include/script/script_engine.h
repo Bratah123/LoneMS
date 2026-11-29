@@ -77,6 +77,8 @@ enum class EventHook : uint8_t {
   kEncounterEnd,
   kDefenseEnd,
   kLivesGone,
+  kBanMap,
+  kShooter,
   kCount,
 };
 
@@ -163,6 +165,9 @@ class ScriptEngine {
                  game::field::FieldInstance& instance, user::User* user,
                  std::span<const EventValue> args,
                  std::string* result = nullptr);
+  [[nodiscard]] std::optional<bool> CallEventPredicate(
+      const EventScript& script, EventHook hook,
+      game::field::FieldInstance& instance, std::span<const EventValue> args);
   void ReleaseEvent(EventScript& script);
 
   // The event's checked partyQuest in this snapshot, else null
@@ -205,7 +210,8 @@ class ScriptEngine {
   bool RunEventHook(const EventScript& script, int hook_ref,
                     std::string_view hook_name,
                     game::field::FieldInstance& instance, user::User* user,
-                    std::span<const EventValue> args, std::string* result);
+                    std::span<const EventValue> args, std::string* result,
+                    bool* returned_true = nullptr);
   PooledThread AcquireEventThread();
   void ReleaseEventThread(PooledThread pooled);
   void ClearEventThreadPool();

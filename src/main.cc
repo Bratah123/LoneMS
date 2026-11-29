@@ -40,6 +40,7 @@
 #include "game/mob/mob_skill_level_data.h"
 #include "game/quest/quest_entry.h"
 #include "game/quest/quest_progress.h"
+#include "game/quest/story_reset.h"
 #include "game/reward/reward.h"
 #include "game/shop/shop.h"
 #include "game/skill/skill_event.h"
@@ -209,6 +210,19 @@ int Run() {
   }
   util::LogInfo("Quest entry groups: {} from {}.", quest_entries.group_count,
                 quest_entry_path.generic_string());
+
+  const std::filesystem::path story_reset_path =
+      lonems::game::quest::StoryResetPathFromEnvironment();
+  const lonems::game::quest::StoryResetLoadResult story_resets =
+      lonems::game::quest::StoryResetTable::Load(story_reset_path);
+  for (const std::string& error : story_resets.errors) {
+    util::LogError("[StoryReset] {}", error);
+  }
+  if (!story_resets.errors.empty()) {
+    throw std::runtime_error("story reset groups failed to load");
+  }
+  util::LogInfo("Story reset groups: {} from {}.", story_resets.group_count,
+                story_reset_path.generic_string());
 
   const std::filesystem::path changeable_mob_path =
       lonems::game::mob::ChangeableMobPathFromEnvironment();

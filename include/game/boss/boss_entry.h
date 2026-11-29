@@ -54,6 +54,8 @@ struct BossEntryGroup {
   int32_t boss_index = 0;
   std::vector<int32_t> difficulties;
   bool count_clears = false;
+  bool weekly_clear_lock = false;
+  std::string clear_lock_record_key;
   std::optional<BossClearRequirement> requires_clears;
   std::vector<uint16_t> requires_any_quest;
   std::vector<uint16_t> requires_quests_complete;
@@ -86,6 +88,7 @@ struct BossEntryBlock {
   BossEntryRefusal refusal = BossEntryRefusal::kNoEntriesLeft;
   int32_t clears_missing = 0;
   uint16_t quest_missing = 0;
+  bool clear_locked = false;
 };
 
 enum class BossEntryTextMarkup : uint8_t {
@@ -123,6 +126,9 @@ class BossEntryInfo {
 [[nodiscard]] int32_t BossEntriesLeft(
     const character::CharacterRecords& records, const BossEntryGroup& group,
     std::chrono::system_clock::time_point now);
+[[nodiscard]] bool IsBossClearLocked(const character::CharacterRecords& records,
+                                     const BossEntryGroup& group,
+                                     std::chrono::system_clock::time_point now);
 [[nodiscard]] int64_t BossClears(const character::CharacterRecords& records,
                                  const BossEntryGroup& group,
                                  std::chrono::system_clock::time_point now);

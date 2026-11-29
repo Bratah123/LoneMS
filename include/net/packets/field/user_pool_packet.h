@@ -64,6 +64,10 @@ namespace lonems::net::packets::user_pool {
 // LP 549: a changed look (skin, face, hair, job) for the other users
 [[nodiscard]] OutPacket UserAvatarModified(const ::lonems::user::User& user);
 
+[[nodiscard]] OutPacket UserTossedByMobSkill(uint32_t character_id,
+                                              uint32_t mob_object_id,
+                                              int32_t param, int32_t vy);
+
 }  // namespace lonems::net::packets::user_pool
 
 #endif  // LONEMS_NET_PACKETS_FIELD_USER_POOL_PACKET_H_

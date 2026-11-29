@@ -377,6 +377,31 @@ bool UserSkills::TeachSkill(const int32_t skill_id, const int32_t level,
   return true;
 }
 
+bool UserSkills::TeachSkillUntil(const int32_t skill_id, const int32_t level,
+                                 const int64_t date_expire) {
+  const wz::SkillEntry* skill = wz::SkillInfo::Get().GetSkill(skill_id);
+  if (skill == nullptr || level < 1 || level > skill->max_level() ||
+      date_expire <= 0) {
+    return false;
+  }
+  const game::character::SkillRecord* current =
+      user_.character_data().GetSkillRecord(skill_id);
+  const bool held = current != nullptr && current->level > 0;
+  const bool keeps_expiry =
+      held && (current->date_expire == 0 || current->date_expire > date_expire);
+  const game::character::SkillRecord record{
+      .skill_id = skill_id,
+      .level = held ? std::max(level, current->level) : level,
+      .master_level = current != nullptr ? current->master_level : 0,
+      .date_expire = keeps_expiry ? current->date_expire : date_expire};
+  user_.mutable_character_data().SetSkillRecord(record);
+  user_.MarkDirty();
+  user_.stat().RecalcStats();
+  user_.socket().SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
+      user_.character_data(), std::span(&record, 1), false, false));
+  return true;
+}
+
 bool UserSkills::RemoveSkill(const int32_t skill_id) {
   if (user_.character_data().GetSkillRecord(skill_id) == nullptr) {
     return false;

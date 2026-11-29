@@ -63,6 +63,7 @@ enum class DirectionAnswerType : uint8_t {
   kVideoByScript = 0x14,
   // The monologue windows, 0xE5AC30 and 0xE5ACB0
   kMonologue = 0x25,
+  kDirectionInputSuccess = 0x30,
 };
 
 // CInGameDirectionEvent::SendAskAnswer 0x8F78D0 second byte

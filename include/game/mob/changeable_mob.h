@@ -10,6 +10,7 @@
 #include <string_view>
 #include <vector>
 
+#include "game/constants/mob/changeable_mob_constants.h"
 #include "wz/mob_info.h"
 
 namespace lonems::game::mob {
@@ -84,7 +85,12 @@ struct ChangeableMobModifiers {
   int32_t attack_rate = 0;
   int32_t defense_rate = 0;
   bool use_boss_flag = false;
+  int32_t lowest_row_level = constants::kPartyQuestLowestChangeableRowLevel;
 };
+
+[[nodiscard]] std::shared_ptr<const wz::MobTemplate> ScaleChangeableMob(
+    const wz::MobTemplate& base, int32_t level,
+    const ChangeableMobModifiers& modifiers, bool ignore_changeable_flag);
 
 // One owned template per scaled template at a party quest's level
 class ChangeableMobScaler {
@@ -94,6 +100,9 @@ class ChangeableMobScaler {
       : level_(level), modifiers_(modifiers) {}
 
   [[nodiscard]] int32_t level() const { return level_; }
+  [[nodiscard]] const ChangeableMobModifiers& modifiers() const {
+    return modifiers_;
+  }
   [[nodiscard]] std::shared_ptr<const wz::MobTemplate> FindScaled(
       int32_t template_id) const;
   // Null for an unlisted template without changeableMob, or no row

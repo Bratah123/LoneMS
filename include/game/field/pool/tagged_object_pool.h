@@ -19,6 +19,7 @@ class UserPool;
 
 // CMapLoadable::OnSetMapTaggedObjectSmoothVisible 0xA51A90 fades over 2 s
 inline constexpr std::chrono::milliseconds kTaggedObjectFadeTime{2000};
+inline constexpr size_t kMaxScriptFootholdSwitches = 256;
 
 // A stood-on tag is gone removeTime s later and back regenTime s after that
 class TaggedObjectPool {
@@ -35,6 +36,9 @@ class TaggedObjectPool {
   void SendEnterField(const user::User& user) const;
   // False while the tag fades out or is gone. Unknown tags are visible
   [[nodiscard]] bool IsVisible(std::string_view tag) const;
+  bool RememberScriptTag(const wz::FieldTemplate& field_template,
+                         std::string_view tag, bool visible);
+  bool RememberScriptFoothold(int16_t foothold, bool off);
 
  private:
   enum class Phase : uint8_t {
@@ -60,7 +64,21 @@ class TaggedObjectPool {
   // Applies the entry's footholds to the field and shows them to its users
   void SendFootholds(const Entry& entry, Field& field) const;
 
+  struct ScriptTag {
+    std::string_view tag;
+    bool visible = true;
+  };
+
+  struct ScriptFoothold {
+    int16_t foothold = 0;
+    bool off = false;
+  };
+
+  void SendScriptState(const user::User& user) const;
+
   std::vector<Entry> entries_;
+  std::vector<ScriptTag> script_tags_;
+  std::vector<ScriptFoothold> script_footholds_;
 };
 
 }  // namespace lonems::game::field

@@ -1,0 +1,15 @@
+# Core Entrance: Three-Hands and One-Eye, whose Map.wz lives carry a
+# limitedname (AbsoluteCoinShop, AbsoluteCoinEvent), which the pool skips
+[[npc]]
+id = 2155001  # Three-Hands
+x = 462
+y = 52
+rx0 = 412
+rx1 = 512
+
+[[npc]]
+id = 2155000  # One-Eye
+x = 319
+y = 51
+rx0 = 269
+rx1 = 369

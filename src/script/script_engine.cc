@@ -55,6 +55,8 @@ namespace lonems::script {
 namespace {
 
 constexpr std::string_view kPartyQuestKey = "partyQuest";
+constexpr std::string_view kEventMobScalingKey = "mobScaling";
+constexpr std::string_view kEventMobScalingByCreator = "leader";
 constexpr std::string_view kGrantSkillsKey = "grantSkills";
 constexpr std::string_view kGrantSkillsQuestKey = "grantSkillsQuest";
 constexpr std::string_view kSquadKey = "squad";
@@ -92,7 +94,7 @@ constexpr std::array<std::string_view, kEventHookCount> kEventHookNames = {
     "onStageEnter",     "onStageClear",   "onReactorHit",
     "onReactorDestroy", "onSignal",       "onFail",
     "exitCheck",        "onEncounterEnd", "onDefenseEnd",
-    kEventLivesGoneHook};
+    kEventLivesGoneHook, "onBanMap",       "onShooter"};
 
 std::optional<EventHook> FindKnownEventHook(const std::string_view name) {
   for (size_t i = 0; i < kEventHookNames.size(); ++i) {
@@ -1335,6 +1337,27 @@ std::optional<std::string> ReadEventTimeLimit(
   return std::nullopt;
 }
 
+std::optional<std::string> ReadEventMobScaling(
+    lua_State* thread, const int table,
+    game::field::FieldInstanceConfig& config) {
+  lua_getfield(thread, table, std::string(kEventMobScalingKey).c_str());
+  const int type = lua_type(thread, -1);
+  size_t length = 0;
+  const char* text =
+      type == LUA_TSTRING ? lua_tolstring(thread, -1, &length) : nullptr;
+  const std::string_view scaling =
+      text != nullptr ? std::string_view(text, length) : std::string_view();
+  lua_pop(thread, 1);
+  if (type == LUA_TNIL) {
+    return std::nullopt;
+  }
+  if (scaling != kEventMobScalingByCreator) {
+    return "mobScaling must be leader or absent";
+  }
+  config.scale_mobs_by_creator = true;
+  return std::nullopt;
+}
+
 std::optional<std::string> ReadEventConfig(
     lua_State* thread, const int table,
     game::field::FieldInstanceConfig& config) {
@@ -1445,6 +1468,10 @@ std::optional<std::string> ReadEventConfig(
           ReadEventSquad(thread, table, config)) {
     return error;
   }
+  if (std::optional<std::string> error =
+          ReadEventMobScaling(thread, table, config)) {
+    return error;
+  }
   return ReadEventEncounter(thread, table, config);
 }
 
@@ -1536,6 +1563,15 @@ std::expected<EventScript, StartError> ScriptEngine::LoadEvent(
       Close(conversation, true);
       return std::unexpected(StartError::kLoadFailed);
     }
+    if (event.config.party_quest != nullptr &&
+        event.config.scale_mobs_by_creator) {
+      util::LogError(
+          "[Script] {}: mobScaling = leader is for a plain event, a party "
+          "quest sets partyQuest.mobScaling ({})",
+          script->path, conversation.owner);
+      Close(conversation, true);
+      return std::unexpected(StartError::kLoadFailed);
+    }
     for (size_t i = 0; i < kEventHookNames.size(); ++i) {
       lua_getfield(thread, table, std::string(kEventHookNames[i]).c_str());
       if (lua_isfunction(thread, -1) != 0) {
@@ -1563,7 +1599,7 @@ bool ScriptEngine::RunEventHook(const EventScript& script, const int hook_ref,
                                 game::field::FieldInstance& instance,
                                 user::User* user,
                                 const std::span<const EventValue> args,
-                                std::string* result) {
+                                std::string* result, bool* returned_true) {
   if (script.hooks_ref == LUA_NOREF) {
     return true;
   }
@@ -1611,12 +1647,17 @@ bool ScriptEngine::RunEventHook(const EventScript& script, const int hook_ref,
       }
       ++argument_count;
     }
+    const bool wants_result = result != nullptr || returned_true != nullptr;
     const bool ran =
-        RunToEnd(conversation, argument_count, result != nullptr ? 1 : 0);
+        RunToEnd(conversation, argument_count, wants_result ? 1 : 0);
     if (ran && result != nullptr && lua_type(thread, -1) == LUA_TSTRING) {
       size_t length = 0;
       const char* text = lua_tolstring(thread, -1, &length);
       result->assign(text, std::min(length, kMaxEventResultLength));
+    }
+    if (ran && returned_true != nullptr) {
+      *returned_true = lua_type(thread, -1) == LUA_TBOOLEAN &&
+                       lua_toboolean(thread, -1) != 0;
     }
     if (ran) {
       conversation.thread_ref = LUA_NOREF;
@@ -1654,6 +1695,22 @@ bool ScriptEngine::CallEvent(const EventScript& script,
     return CallEvent(script, *known, instance, user, args, result);
   }
   return RunEventHook(script, LUA_NOREF, hook, instance, user, args, result);
+}
+
+std::optional<bool> ScriptEngine::CallEventPredicate(
+    const EventScript& script, const EventHook hook,
+    game::field::FieldInstance& instance,
+    const std::span<const EventValue> args) {
+  const int hook_ref = script.hook_refs[std::to_underlying(hook)];
+  if (hook_ref == LUA_NOREF) {
+    return false;
+  }
+  bool returned_true = false;
+  if (!RunEventHook(script, hook_ref, {}, instance, nullptr, args, nullptr,
+                    &returned_true)) {
+    return std::nullopt;
+  }
+  return returned_true;
 }
 
 void ScriptEngine::ReleaseEvent(EventScript& script) {

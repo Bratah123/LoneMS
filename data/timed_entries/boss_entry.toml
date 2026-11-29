@@ -9,6 +9,7 @@
 # channel = <num> | the 1-based channel the boss runs on; past the world's last channel it warns and uses the last one
 # requires_quests_complete = [<quest id>] | every member must have completed all of these quests (1 to 8 ids)
 # requires_item_level = { item = <equip id>, level = <num> } | every member holds that equip at that growth level or higher, worn or in the Equip tab
+# clear_lock = "week" | a clear locks every member who is inside out of this group until the weekly reset, on top of limit (record boss.<key>.cleared)
 
 [boss.zakum]
 name = "Zakum"
@@ -143,6 +144,13 @@ difficulties = [3]
 limit = 1
 period = "week"
 requires_clears = { group = "pierre_normal", count = 10 }
+
+[boss.lotus]
+name = "Lotus"
+boss_party = 13
+limit = 1
+period = "day"
+clear_lock = "week"
 
 [boss.gollux]
 name = "Gollux"

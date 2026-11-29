@@ -19,6 +19,7 @@
 
 #include "game/boss/boss_entry.h"
 #include "game/character/character_data.h"
+#include "game/constants/mob/changeable_mob_constants.h"
 #include "game/constants/mob/mob_skill_constants.h"
 #include "game/field/encounter/encounter.h"
 #include "game/field/field.h"
@@ -41,6 +42,7 @@
 #include "user/combat/user_combat.h"
 #include "user/combat/user_skills.h"
 #include "user/companion/user_familiars.h"
+#include "user/companion/user_summoned.h"
 #include "user/inventory/user_item_use.h"
 #include "user/stat/user_buffs.h"
 #include "user/user.h"
@@ -181,6 +183,16 @@ std::string_view FieldInstanceEndReasonName(
       return "shutdown";
     case FieldInstanceEndReason::kFailed:
       return "failed";
+  }
+  return "unknown";
+}
+
+std::string_view ShooterOutcomeName(const ShooterOutcome outcome) {
+  switch (outcome) {
+    case ShooterOutcome::kFail:
+      return "fail";
+    case ShooterOutcome::kExit:
+      return "exit";
   }
   return "unknown";
 }
@@ -348,6 +360,12 @@ FieldInstance::FieldInstance(const InstanceId id, FieldInstanceConfig config,
     config_.show_clock = config_.party_quest->show_clock;
     party_quest_ = std::make_unique<PartyQuestRun>(config_.party_quest,
                                                    config_.party_quest_start);
+  } else if (config_.scale_mobs_by_creator) {
+    creator_mob_scaler_.emplace(
+        std::clamp(config_.creator_mob_level, constants::kMinChangeableMobLevel,
+                   constants::kMaxChangeableMobLevel),
+        mob::ChangeableMobModifiers{
+            .lowest_row_level = constants::kMinChangeableMobLevel});
   }
   if (config_.time_limit) {
     SetTimeLimit(*config_.time_limit, now);
@@ -486,6 +504,8 @@ Field* FieldInstance::GetField(const int32_t field_id,
     if (PartyQuestRules* rules = party_quest_->rules()) {
       rules->PrepareField(*field);
     }
+  } else if (creator_mob_scaler_) {
+    field->mob_pool().set_mob_scaler(&*creator_mob_scaler_);
   }
   if (field_template->reactor_shuffle() != 0 && channel_->rng != nullptr) {
     field->ShuffleReactors(*channel_->rng);
@@ -623,7 +643,8 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
                                  .portal = body.portal,
                                  .inside = body.inside,
                                  .living_only = body.living_only,
-                                 .from_field_id = body.from_field_id});
+                                 .from_field_id = body.from_field_id,
+                                 .carry_dead = body.carry_dead});
         } else if constexpr (std::is_same_v<T, EncounterRefuseTransfer>) {
           if (user::User* user = FindUser(body.character_id)) {
             user->socket().SendPacket(
@@ -669,6 +690,12 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
               field->user_pool().Broadcast(EncounterNoticePacket(body));
             } else {
               refuse("a notice with no builder", body.field_id);
+            }
+          }
+        } else if constexpr (std::is_same_v<T, EncounterReviveUsers>) {
+          for (const std::unique_ptr<Field>& field : fields_) {
+            if (body.field_id == 0 || field->field_id() == body.field_id) {
+              static_cast<void>(field->ReviveDeadUsersInPlace(now));
             }
           }
         } else if constexpr (std::is_same_v<T, EncounterCloseEntry>) {
@@ -893,6 +920,19 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
             field->ForgetObjectStates();
           } else if constexpr (std::is_same_v<T, EncounterBreakDownTimeZone>) {
             field->BreakDownTimeZoneTimeOut(body.mob_id);
+          } else if constexpr (std::is_same_v<T, EncounterPacket>) {
+            field->SendEncounterPacket(
+                body.character_id,
+                std::span(body.bytes).first(
+                    std::min<size_t>(body.size, body.bytes.size())));
+          } else if constexpr (std::is_same_v<T, EncounterMobArea>) {
+            if (!field->CreateEncounterMobArea(body, now)) {
+              refuse(std::format("CreateMobArea {}/{}", body.skill, body.level),
+                     body.field_id);
+            }
+          } else if constexpr (std::is_same_v<T, EncounterRemoveMobArea>) {
+            static_cast<void>(
+                field->RemoveEncounterMobArea(body.mob_id, body.skill));
           } else {
             static_assert(std::is_same_v<T, EncounterMobAction>);
             field->RunMobAction(mob::MobAction{.source = body.mob_id,
@@ -1125,12 +1165,48 @@ bool FieldInstance::QueuePartyQuestRequest(InstancePartyQuestRequest request) {
   return true;
 }
 
+bool FieldInstance::QueueSignal(PartyQuestSignal signal) {
+  InstancePartyQuestRequest request;
+  request.kind = PartyQuestRequestKind::kSignal;
+  request.signal = std::move(signal);
+  if (party_quest_ != nullptr) {
+    return QueuePartyQuestRequest(std::move(request));
+  }
+  if (owner_ == nullptr || !open() ||
+      events_.size() >= kMaxQueuedInstanceEvents) {
+    return false;
+  }
+  events_.emplace_back(std::move(request));
+  return true;
+}
+
+bool FieldInstance::QueueShooterEnded(const uint32_t character_id,
+                                      const ShooterOutcome outcome) {
+  if (!HandlesShooterOutcomes() ||
+      events_.size() >= kMaxQueuedInstanceEvents) {
+    return false;
+  }
+  events_.emplace_back(
+      InstanceShooterEnded{.character_id = character_id, .outcome = outcome});
+  return true;
+}
+
+bool FieldInstance::HandlesShooterOutcomes() const {
+  return owner_ != nullptr && open() && owner_->HasShooterHook();
+}
+
+bool FieldInstance::ReportsReactorChanges() const {
+  return party_quest_ != nullptr ||
+         (owner_ != nullptr && owner_->HasReactorHooks());
+}
+
 void FieldInstance::OnMemberLeaving(user::User& user) {
   if (encounter_ != nullptr) {
     encounter_->OnMemberLeaving(user);
   }
   CancelLeavingUserDiseases(user);
   RevokeInstanceSkill(user);
+  user.summoned().RemoveFollowers();
   if (owner_ != nullptr) {
     owner_->OnMemberLeaving(*this, user);
   }
@@ -1422,6 +1498,13 @@ void FieldInstance::CallOwner(const FieldInstanceEvent& event) {
           if (value.destroyed && open()) {
             owner_->OnReactorDestroy(*this, value);
           }
+        } else if constexpr (std::is_same_v<T, InstancePartyQuestRequest>) {
+          if (party_quest_ == nullptr &&
+              value.kind == PartyQuestRequestKind::kSignal) {
+            owner_->OnSignal(*this, value.signal);
+          }
+        } else if constexpr (std::is_same_v<T, InstanceShooterEnded>) {
+          owner_->OnShooter(*this, value.character_id, value.outcome);
         }
       },
       event);
@@ -1454,6 +1537,9 @@ void FieldInstance::RunWarps(const FieldClock::time_point now) {
            user->field()->field_id() != warp.from_field_id)) {
         continue;
       }
+      const util::ScopedValue<uint32_t> carrying(
+          carrying_dead_character_,
+          warp.carry_dead && user->dead() ? user->character_id() : 0);
       WarpUser(*user, target, now);
     }
   }

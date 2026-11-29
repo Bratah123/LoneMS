@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -69,6 +70,7 @@
 #include "game/field/pool/drop_pool.h"
 #include "game/field/pool/summoned_pool.h"
 #include "game/field/quick_move/quick_move.h"
+#include "game/field/side_scroll_fly_shooting/side_scroll_fly_shooting.h"
 #include "game/field/star_planet/screen_board.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
@@ -170,6 +172,14 @@ namespace {
 
 constexpr std::chrono::seconds kHazardRefusalLogInterval{1};
 
+mob::ChangeableMobModifiers FieldSpawnScaleModifiers(const MobPool& pool) {
+  if (const mob::ChangeableMobScaler* scaler = pool.mob_scaler()) {
+    return scaler->modifiers();
+  }
+  return mob::ChangeableMobModifiers{
+      .lowest_row_level = constants::kMinChangeableMobLevel};
+}
+
 // Cash.img msg "%s's snow : %s" takes the speaker, then the message
 std::string FormatCashWeatherText(const std::string_view message_template,
                                   const std::string_view speaker,
@@ -265,6 +275,21 @@ constexpr int32_t kUnsentMoveSlackX = 100;
 // A fall into a portal arrived with the server position up to 284 px above
 constexpr int32_t kUnsentFallSlackY = 400;
 
+constexpr int32_t kTryRegisterTeleportFootholdProbeRise = 10;
+constexpr int32_t kTryRegisterTeleportStoredRise = 10;
+constexpr int32_t kGetLadderOrRopeHalfWidth = 20;
+constexpr int32_t kRopeTeleportMinDropToFloor = 50;
+
+bool LadderOrRopeCoversPoint(const wz::FieldTemplate& field_template,
+                             const int32_t x, const int32_t y) {
+  return std::ranges::any_of(
+      field_template.ladder_ropes(), [x, y](const wz::LadderOrRope& line) {
+        return std::abs(line.x - x) <= kGetLadderOrRopeHalfWidth &&
+               std::min(line.y1, line.y2) <= y &&
+               y <= std::max(line.y1, line.y2);
+      });
+}
+
 bool IsNearPortal(const int32_t x, const int32_t y, const wz::Portal& portal) {
   return std::abs(x - portal.x) <= kPortalRangeX &&
          std::abs(y - portal.y) <= kPortalRangeY;
@@ -305,6 +330,7 @@ constexpr int32_t kBanTypeBodyContact = 1;
 // How far from a ban mob a CP 127 sender may stand, the move lag included
 constexpr int32_t kBanContactRangeX = 300;
 constexpr int32_t kBanContactRangeY = 200;
+constexpr std::chrono::seconds kBanMapHookInterval{1};
 constexpr int32_t kFirstMobSkillLevel = 1;
 constexpr uint32_t kForcedDeathOnekillMob = 0;
 constexpr size_t kMaxOnekillDeathsPerTick = 32;
@@ -439,6 +465,22 @@ void DrainMpAfterDeadlyHit(user::User& user, const int32_t hp_before_hit) {
 [[nodiscard]] std::optional<mob::MobSpawn> PlaceMobSkillSummon(
     const FootholdIndex& footholds, const wz::MobTemplate& summon_template,
     const mob::MobSkillPlanSummon& summon) {
+  if (summon.fixed_position) {
+    if (!std::in_range<int16_t>(summon.x) ||
+        !std::in_range<int16_t>(summon.y)) {
+      return std::nullopt;
+    }
+    if (summon_template.move_ability() != wz::MobMoveAbility::kFly) {
+      if (std::optional<mob::MobSpawn> floor =
+              PlaceSummonOnFloorUnder(footholds, summon.x, summon.y)) {
+        return floor;
+      }
+    }
+    return mob::MobSpawn{.x = static_cast<int16_t>(summon.x),
+                         .y = static_cast<int16_t>(summon.y),
+                         .foothold = kAirborneSummonFoothold,
+                         .flip = false};
+  }
   const std::optional<FootholdExtent>& extent = footholds.extent();
   const bool rect_picked_height = summon.y != summon.fallback_y;
   if (summon_template.move_ability() == wz::MobMoveAbility::kFly &&
@@ -649,6 +691,26 @@ bool ShowsMobHpIndicatorToField(const wz::MobTemplate& mob_template) {
          mob_template.hp_gauge_hide() != 0;
 }
 
+constexpr std::string_view kAffectedOtherSkillNode = "affectedOtherSkill";
+constexpr std::string_view kAffectedOtherSkillIdKey = "affectedOtherSkillID";
+constexpr std::string_view kAffectedOtherSkillLevelKey =
+    "affectedOtherSkillLev";
+
+[[nodiscard]] int32_t NormalizeLaserAngle(const int32_t angle) {
+  const int32_t turned = angle % constants::kMobLaserFullTurnDegrees;
+  return turned < 0 ? turned + constants::kMobLaserFullTurnDegrees : turned;
+}
+
+void NoteUnknownMobSkill229Skipped() {
+  static std::atomic<bool> logged{false};
+  if (logged.exchange(true, std::memory_order_relaxed)) {
+    return;
+  }
+  util::LogInfo(
+      "[Field] mob skill 229 named by an affectedOtherSkill list is skipped: "
+      "its user stat is unknown");
+}
+
 [[nodiscard]] bool IsMobAreaTickSource(const uint8_t source) {
   return source ==
          std::to_underlying(combat::ClientTickSource::kMobAffectedArea);
@@ -847,6 +909,9 @@ Field::Field(const wz::FieldTemplate& field_template,
   }
   if (IsFpsModeField(field_template.field_type())) {
     fps_mode_ = std::make_unique<FpsModeState>();
+  }
+  if (field_template.field_type() == kSideScrollFlyShootingFieldType) {
+    side_scroll_fly_shooting_ = std::make_unique<SideScrollFlyShooting>();
   }
   if (instance != nullptr && field_template.field_type() == kCookFieldType) {
     cook_ = std::make_unique<CookState>();
@@ -1406,6 +1471,12 @@ void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
   if (fps_mode_ != nullptr) {
     fps_mode_->OnUserLeave(user);
   }
+  if (side_scroll_fly_shooting_ != nullptr) {
+    side_scroll_fly_shooting_->OnUserLeave(user);
+  }
+  std::erase_if(ban_map_hook_calls_, [&user](const BanMapHookCall& call) {
+    return call.character_id == user.character_id();
+  });
   if (cook_ != nullptr) {
     cook_->OnUserLeave(*this, user);
   }
@@ -2207,6 +2278,48 @@ bool Field::SetMobTemporaryStat(
   return true;
 }
 
+bool Field::StartMobLaser(const ObjectId mob_id, const int32_t skill,
+                          const int32_t level, const int32_t step,
+                          const bool increasing, const int32_t angle,
+                          const FieldClock::time_point now) {
+  const MobActionScope scope(*this, now);
+  mob::Mob* mob = pools_->mob_pool.Find(mob_id);
+  if (mob == nullptr || mob->dead() || mob->laser().has_value() ||
+      level < kFirstMobSkillLevel ||
+      std::cmp_greater(level, std::numeric_limits<uint16_t>::max()) ||
+      step < 0 || step > constants::kMobLaserFullTurnDegrees ||
+      wz::SkillInfo::Get().GetMobSkillLevelData(skill, level) == nullptr) {
+    return false;
+  }
+  const mob::MobStatFlags changed = mob->StartLaser(
+      skill, level, step, increasing, NormalizeLaserAngle(angle), now);
+  if (changed.IsEmpty()) {
+    return false;
+  }
+  pools_->mob_pool.RefreshDeadline(mob_id);
+  user_pool_.Broadcast(net::packets::mob_pool::MobStatSet(*mob, changed, now),
+                       nullptr);
+  NotifyMobStatus(mob_id, changed, {}, now);
+  return true;
+}
+
+bool Field::SetMobLaserMotion(const ObjectId mob_id, const int32_t angle,
+                              const int32_t step, const bool increasing,
+                              const FieldClock::time_point now) {
+  const MobActionScope scope(*this, now);
+  mob::Mob* mob = pools_->mob_pool.Find(mob_id);
+  if (mob == nullptr || mob->dead() || !mob->laser().has_value() || step < 0 ||
+      step > constants::kMobLaserFullTurnDegrees) {
+    return false;
+  }
+  const int32_t normalized = NormalizeLaserAngle(angle);
+  mob->SetLaserMotion(normalized, step, increasing, now);
+  user_pool_.Broadcast(net::packets::mob_pool::MobLaserControl(
+                           mob_id, normalized, step, increasing),
+                       nullptr);
+  return true;
+}
+
 bool Field::ResetMobTemporaryStat(const ObjectId mob_id,
                                   const mob::MobStatFlags& flags,
                                   const FieldClock::time_point now) {
@@ -2704,20 +2817,30 @@ void Field::HandleMobDeath(const ObjectId mob_id,
     if (choice == mob::MobReviveChoice::kSuppress || revive == nullptr) {
       continue;
     }
-    // Only the first kCarry takes the behavior, later ones spawn fresh
+    std::shared_ptr<const wz::MobTemplate> inherited =
+        ScaleInheritedRevive(dead, *revive);
     if (choice == mob::MobReviveChoice::kCarry && !carried &&
         dying->behavior() != nullptr) {
       carried = true;
       std::unique_ptr<mob::MobBehavior> behavior = dying->TakeBehavior();
       StartReviveWait(
-          pools_->mob_pool.SpawnCarried(*revive, spawn, mob_id,
-                                        std::move(behavior), user_pool_),
+          inherited != nullptr
+              ? pools_->mob_pool.SpawnScaledRevive(std::move(inherited), spawn,
+                                                   mob_id, std::move(behavior),
+                                                   user_pool_)
+              : pools_->mob_pool.SpawnCarried(*revive, spawn, mob_id,
+                                              std::move(behavior), user_pool_),
           *dead.mob_template, now);
       continue;
     }
     StartReviveWait(
-        pools_->mob_pool.SpawnAt(*revive, spawn, mob::MobAppearType::kRevived,
-                                 static_cast<int32_t>(mob_id), user_pool_),
+        inherited != nullptr
+            ? pools_->mob_pool.SpawnScaledRevive(std::move(inherited), spawn,
+                                                 mob_id, nullptr, user_pool_)
+            : pools_->mob_pool.SpawnAt(*revive, spawn,
+                                       mob::MobAppearType::kRevived,
+                                       static_cast<int32_t>(mob_id),
+                                       user_pool_),
         *dead.mob_template, now);
   }
   RemoveMobFromPool(mob_id, mob::MobLeaveType::kDie, now);
@@ -2986,6 +3109,53 @@ std::optional<ObjectId> Field::SpawnMobWithAppearOption(
   return id;
 }
 
+std::optional<ObjectId> Field::SpawnMobAtLevel(
+    const int32_t template_id, const int32_t x, const int32_t y,
+    const mob::MobAppearType appear, const int64_t max_hp,
+    const int32_t level) {
+  const wz::MobTemplate* base = wz::MobInfo::Get().GetMobTemplate(template_id);
+  std::shared_ptr<const wz::MobTemplate> owned =
+      base != nullptr
+          ? mob::ScaleChangeableMob(*base, level,
+                                    FieldSpawnScaleModifiers(pools_->mob_pool),
+                                    false)
+          : nullptr;
+  if (owned == nullptr) {
+    return SpawnMobWithMaxHp(template_id, x, y, appear, max_hp);
+  }
+  if (max_hp > 0) {
+    owned = mob::MakeOwnedMobTemplate(
+        owned->WithCombatStats(owned->level(), max_hp, owned->exp(),
+                               owned->pd_rate(), owned->md_rate()),
+        {});
+  }
+  const FieldClock::time_point now = FieldClock::now();
+  const MobActionScope scope(*this, now);
+  if (!std::in_range<int16_t>(x) || !std::in_range<int16_t>(y)) {
+    return std::nullopt;
+  }
+  const std::optional<FootholdPoint> floor =
+      foothold_index_.GetFootholdUnderneath(x, y);
+  if (!floor || pools_->mob_pool.size() >= kMaxSpawnedMobsPerField) {
+    return std::nullopt;
+  }
+  const mob::MobSpawn spawn{.x = static_cast<int16_t>(x),
+                            .y = static_cast<int16_t>(floor->y),
+                            .foothold = static_cast<int16_t>(floor->foothold),
+                            .flip = false};
+  mob::Mob mob(*owned, spawn, kNoMobGen);
+  mob.SetOwnedTemplate(std::move(owned));
+  const ObjectId id =
+      pools_->mob_pool.SpawnPrepared(std::move(mob), appear, user_pool_);
+  if (id == 0) {
+    return std::nullopt;
+  }
+  if (mob::Mob* spawned = pools_->mob_pool.Find(id)) {
+    QueueMobHpTagOnEnter(*spawned, now);
+  }
+  return id;
+}
+
 size_t Field::SpawnSummons(const ObjectId caster, const mob::MobSkillPlan& plan,
                            const std::span<ObjectId> spawned_ids) {
   // summonEffect >= 0 is an Effect/Summon.img effect CMob::Init plays
@@ -3001,8 +3171,11 @@ size_t Field::SpawnSummons(const ObjectId caster, const mob::MobSkillPlan& plan,
         pools_->mob_pool.size() >= kMaxSpawnedMobsPerField) {
       continue;
     }
-    const std::optional<mob::MobSpawn> placed =
+    std::optional<mob::MobSpawn> placed =
         PlaceMobSkillSummon(foothold_index_, *summon_template, summon);
+    if (placed && summon.fixed_facing) {
+      placed->flip = !summon.fixed_facing_left;
+    }
     if (!placed) {
       util::LogDebug(
           "[Field {}] summon {} of mob {} has no place at ({}, {}), nor at y "
@@ -3032,6 +3205,9 @@ void Field::RemoveMobFromPool(const ObjectId mob_id,
                               const FieldClock::time_point now) {
   if (const mob::Mob* mob = pools_->mob_pool.Find(mob_id);
       mob != nullptr && !mob::IsSeperateSoulDummy(*mob)) {
+    if (leave == mob::MobLeaveType::kSelfDestruct) {
+      RecordSelfDestruct(*mob, now);
+    }
     if (Encounter* encounter = running_encounter()) {
       EncounterContext context(*instance_, now);
       encounter->OnMobRemoved(context, *mob, field_id());
@@ -3581,6 +3757,27 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
     OnUserHitByOnekill(user, hit, now);
     return;
   }
+  if (hit.attack_index == combat::kHitBySkillObject) {
+    OnUserHitBySkillObject(user, hit, now);
+    return;
+  }
+  if (hit.attack_index == combat::kHitByHekatonFieldSkill) {
+    RefuseUnsourcedHit(user, hit, "index -7 has no creator here", now);
+    return;
+  }
+  if (hit.attack_index == combat::kHitByClientTick &&
+      hit.tick_source ==
+          std::to_underlying(combat::ClientTickSource::kMobSkill211Area)) {
+    OnUserInDebuffArea(user, hit, now);
+    return;
+  }
+  if (hit.attack_index == combat::kHitByClientTick &&
+      hit.tick_source ==
+          std::to_underlying(
+              combat::ClientTickSource::kMobAffectedAreaSkill221Or222)) {
+    RefuseUnsourcedHit(user, hit, "tick source 6 has no creator here", now);
+    return;
+  }
   if (hit.damage < kMissDamage) {
     util::LogWarn("[Field {}] {} hit refused: damage {} (index {})", field_id(),
                   user.character_id(), hit.damage, hit.attack_index);
@@ -3796,15 +3993,17 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
                                            .attack_index = hit.attack_index,
                                            .damage = hit.damage});
     DouseFireBomb(user, attack_disease, attack_disease_level, now);
+  } else if (hit.attack_index >= 0) {
+    ApplyDepartedSelfDestructDisease(user, hit, now);
   }
 }
 
 void Field::OnUserHitByObtacleAtom(user::User& user,
                                    const combat::HitRequest& hit,
                                    const FieldClock::time_point now) {
-  const std::optional<uint32_t> damage_r = pools_->obtacle_atom_pool.TakeHit(
+  const std::optional<ObtacleAtomHit> atom = pools_->obtacle_atom_pool.TakeHit(
       hit.field_object_id, user.character_id(), now);
-  if (!damage_r) {
+  if (!atom) {
     if (TakeHazardRefusalLog(now)) {
       util::LogWarn(
           "[Field {}] {} hit by obstacle atom {} for {} refused: not live or "
@@ -3814,17 +4013,54 @@ void Field::OnUserHitByObtacleAtom(user::User& user,
     return;
   }
   const auto damage = static_cast<int32_t>(std::min<int64_t>(
-      int64_t{*damage_r} * user.stat().basic_stat().mhp / util::kPercent,
+      int64_t{atom->damage_r} * user.stat().basic_stat().mhp / util::kPercent,
       std::numeric_limits<int32_t>::max()));
   if (damage != hit.damage && TakeHazardRefusalLog(now)) {
     util::LogWarn(
         "[Field {}] {} obstacle atom {} hit for {}, the server's is {} ({}% of "
         "{})",
         field_id(), user.character_id(), hit.field_object_id, hit.damage,
-        damage, *damage_r, user.stat().basic_stat().mhp);
+        damage, atom->damage_r, user.stat().basic_stat().mhp);
   }
   user.combat().OnHit(damage);
   if (user.field() == this && user.combat().TakeRemoteRelay(now, false)) {
+    combat::HitRequest relayed = hit;
+    relayed.damage = damage;
+    user_pool_.BroadcastCoalesced(
+        net::packets::user_remote::UserHit(user.character_id(), relayed, damage,
+                                           GetRemoteHitStanceSkill(user)),
+        &user);
+  }
+  Encounter* encounter = running_encounter();
+  if (encounter == nullptr || !instance_->IsMember(user.character_id())) {
+    return;
+  }
+  EncounterContext context(*instance_, now);
+  encounter->OnObtacleAtomHit(context, user.character_id(), field_id(),
+                              atom->type);
+}
+
+void Field::ApplySkillObjectHit(user::User& user, const combat::HitRequest& hit,
+                                const int32_t damage_percent,
+                                const std::string_view source,
+                                const FieldClock::time_point now) {
+  const int32_t max_hp = user.stat().basic_stat().mhp;
+  const auto damage = static_cast<int32_t>(std::clamp<int64_t>(
+      ((int64_t{std::max(damage_percent, 0)} * max_hp) + util::kPercent - 1) /
+          util::kPercent,
+      0, std::numeric_limits<int32_t>::max()));
+  if (damage != hit.damage && TakeHazardRefusalLog(now)) {
+    util::LogWarn(
+        "[Field {}] {} {} hit {}/{} for {}, the server's is {} ({}% of {})",
+        field_id(), user.character_id(), source, hit.mob_skill_id,
+        hit.mob_skill_level, hit.damage, damage, damage_percent, max_hp);
+  }
+  const int32_t hp_before = user.character_data().character_stat().hp;
+  user.combat().OnHit(damage);
+  if (user.character_data().character_stat().hp == hp_before) {
+    user.stat().SendStatChanged(character::cs::kHp);
+  }
+  if (user.field() == this && user.combat().TakeRemoteRelay(now, true)) {
     combat::HitRequest relayed = hit;
     relayed.damage = damage;
     user_pool_.BroadcastCoalesced(
@@ -3992,6 +4228,73 @@ bool Field::CheckMobAreaTickHit(const user::User& user,
     return false;
   }
   return true;
+}
+
+void Field::OnUserInDebuffArea(user::User& user, const combat::HitRequest& hit,
+                               const FieldClock::time_point now) {
+  const int32_t skill = MobAreaTickSkill(hit);
+  const int32_t level = MobAreaTickLevel(hit);
+  const wz::MobSkillLevelData* data =
+      skill == mob::MobSkillIdValue(mob::MobSkillId::kDebuffArea)
+          ? wz::SkillInfo::Get().GetMobSkillLevelData(skill, level)
+          : nullptr;
+  if (data == nullptr) {
+    RefuseUnsourcedHit(user, hit, "a debuff area tick names no 211 level",
+                       now);
+    return;
+  }
+  if (hit.damage != 0) {
+    RefuseUnsourcedHit(user, hit, "a debuff area tick carries damage", now);
+    return;
+  }
+  const FieldPoint at{.x = user.position().x, .y = user.position().y};
+  const AffectedArea* area = pools_->affected_area_pool.FindMobAreaAt(
+      at, skill, level, kMobAreaTickPositionSlack);
+  if (area == nullptr) {
+    if (TakeHazardRefusalLog(now)) {
+      util::LogWarn(
+          "[Field {}] {} debuff area tick {}/{} at ({}, {}) outside every live "
+          "area",
+          field_id(), user.character_id(), skill, level, at.x, at.y);
+    }
+    return;
+  }
+  if (!pools_->affected_area_pool.TakeUserTick(area->id, user.character_id(),
+                                               kDebuffAreaReportMinInterval,
+                                               now)) {
+    return;
+  }
+  const AffectedArea placed = *area;
+  ApplyDebuffAreaDiseases(user, placed, *data, now);
+}
+
+void Field::ApplyDebuffAreaDiseases(user::User& user, const AffectedArea& area,
+                                    const wz::MobSkillLevelData& data,
+                                    const FieldClock::time_point now) {
+  const wz::WzProperty linked = data.property[kAffectedOtherSkillNode];
+  if (!linked.valid()) {
+    return;
+  }
+  const auto apply = [&](const wz::WzProperty& entry) {
+    const int32_t skill = entry[kAffectedOtherSkillIdKey].GetInt(0);
+    const int32_t level = entry[kAffectedOtherSkillLevelKey].GetInt(0);
+    if (skill <= 0 || level <= 0 || user.dead()) {
+      return;
+    }
+    if (skill == mob::MobSkillIdValue(mob::MobSkillId::kUnknownMobSkill229)) {
+      NoteUnknownMobSkill229Skipped();
+      return;
+    }
+    static_cast<void>(
+        ApplyMobDisease(user, skill, level, now, false, area.owner_id));
+  };
+  if (linked[kAffectedOtherSkillIdKey].valid()) {
+    apply(linked);
+    return;
+  }
+  for (const wz::WzProperty entry : linked) {
+    apply(entry);
+  }
 }
 
 bool Field::CheckDarkTornadoTickHit(user::User& user,
@@ -4694,12 +4997,42 @@ bool Field::OnUserBanMapByMob(const user::User& user,
   if (!touching) {
     return false;
   }
+  if (RunBanMapHook(user, template_id, FieldClock::now())) {
+    return true;
+  }
   const std::optional<TransferTarget> target = MobBanTarget(*mob_template);
   if (!target) {
     return false;
   }
   QueueUserWarp(user.character_id(), *target);
   return true;
+}
+
+bool Field::RunBanMapHook(const user::User& user, const int32_t template_id,
+                          const FieldClock::time_point now) {
+  if (instance_ == nullptr || !instance_->open() ||
+      instance_->party_quest() != nullptr || instance_->owner() == nullptr) {
+    return false;
+  }
+  const auto find_call = [this, &user] {
+    return std::ranges::find(ban_map_hook_calls_, user.character_id(),
+                             &BanMapHookCall::character_id);
+  };
+  if (const auto recent = find_call();
+      recent != ban_map_hook_calls_.end() &&
+      now - recent->at < kBanMapHookInterval) {
+    return recent->handled;
+  }
+  const bool handled = instance_->owner()->OnBanMap(
+      *instance_, user.character_id(), template_id, field_id());
+  const BanMapHookCall made{
+      .character_id = user.character_id(), .at = now, .handled = handled};
+  if (const auto call = find_call(); call != ban_map_hook_calls_.end()) {
+    *call = made;
+  } else {
+    ban_map_hook_calls_.push_back(made);
+  }
+  return handled;
 }
 
 size_t Field::SelectUsers(const mob::Mob* source,
@@ -5123,6 +5456,7 @@ size_t Field::HitUsersByMobScreenDamage(const mob::Mob& caster,
   }
   user_pool_.Broadcast(net::packets::mob_pool::MobLtrbDamageSkill(
       pending.caster_id, pending.skill, pending.level));
+  RecordLtrbDamageSkill(caster, pending, data, now);
   size_t victim_count = 0;
   if (data.fix_dam_r == 0 && data.x >= constants::kOnekillScreenDamageX) {
     const mob::MobRect rect = mob::MakeMobSkillRect(
@@ -6331,6 +6665,17 @@ std::optional<ReactorHitResult> Field::OnReactorHit(
   return result;
 }
 
+std::shared_ptr<const wz::MobTemplate> Field::ScaleInheritedRevive(
+    const DeadMob& dead, const wz::MobTemplate& revive) const {
+  const wz::MobTemplate& dying = *dead.mob_template;
+  if (!dying.revive_inherits_changeable() || dead.owned_template == nullptr ||
+      dying.changeable_mob() == 0 || dying.level() <= 0) {
+    return nullptr;
+  }
+  return mob::ScaleChangeableMob(
+      revive, dying.level(), FieldSpawnScaleModifiers(pools_->mob_pool), true);
+}
+
 bool Field::runs_party_quest() const {
   return instance_ != nullptr && instance_->party_quest() != nullptr;
 }
@@ -6358,11 +6703,10 @@ bool Field::ReportReactorChange(const ReactorHitResult& hit,
   const InstanceReactorChanged changed =
       MakeInstanceReactorChanged(hit, character_id);
   instance_->DeliverEncounterReactorChange(changed, FieldClock::now());
-  if (!runs_party_quest()) {
-    return false;
+  if (instance_->ReportsReactorChanges()) {
+    instance_->OnReactorChanged(changed);
   }
-  instance_->OnReactorChanged(changed);
-  return true;
+  return runs_party_quest();
 }
 
 void Field::UpdateTimedReactors(const FieldClock::time_point now) {
@@ -6379,6 +6723,37 @@ void Field::UpdateTimedReactors(const FieldClock::time_point now) {
 
 void Field::ShuffleReactors(util::Rng& rng) {
   pools_->reactor_pool.Shuffle(rng, field_template().reactor_shuffle_name());
+}
+
+bool Field::SetTaggedObjectVisible(const std::string_view tag,
+                                   const bool visible, const bool smooth) {
+  if (!pools_->tagged_object_pool.RememberScriptTag(*field_template_, tag,
+                                                    visible)) {
+    return false;
+  }
+  const net::packets::field::TaggedObjectVisible change{.tag = tag,
+                                                        .visible = visible};
+  user_pool_.Broadcast(
+      smooth ? net::packets::field::SetMapTaggedObjectSmoothVisible(
+                   std::span(&change, 1))
+             : net::packets::field::SetMapTagedObjectVisible(
+                   std::span(&change, 1)));
+  return true;
+}
+
+bool Field::SetFootholdOff(const int32_t serial_number, const bool off) {
+  if (serial_number <= 0 || !std::in_range<int16_t>(serial_number) ||
+      field_template_->GetFoothold(serial_number) == nullptr ||
+      !pools_->tagged_object_pool.RememberScriptFoothold(
+          static_cast<int16_t>(serial_number), off)) {
+    return false;
+  }
+  SetFootholdsActive(std::span(&serial_number, 1), !off);
+  const net::packets::field::FootholdOnOff change{.foothold_id = serial_number,
+                                                  .off = off};
+  user_pool_.Broadcast(
+      net::packets::field::FootHoldOnOff(std::span(&change, 1)));
+  return true;
 }
 
 bool Field::SetObjectState(const std::string_view name, const int32_t state) {
@@ -6443,6 +6818,38 @@ std::optional<ObjectId> Field::DropMesoAt(const int32_t meso, const int16_t x,
 
 bool Field::IsUserAtPortal(const user::User& user, const wz::Portal& portal) {
   return IsServerPositionNearPortal(user.position(), portal);
+}
+
+bool Field::TeleportUserToPortal(user::User& user,
+                                 const wz::Portal& portal) const {
+  const int32_t probe_y = portal.y - kTryRegisterTeleportFootholdProbeRise;
+  if (!std::in_range<int16_t>(portal.x) || !std::in_range<int16_t>(probe_y)) {
+    return false;
+  }
+  const std::optional<FootholdPoint> floor =
+      foothold_index_.GetFootholdUnderneath(portal.x, probe_y);
+  if (!floor || !std::in_range<int16_t>(floor->y)) {
+    return false;
+  }
+  const int32_t client_stored_y = probe_y - kTryRegisterTeleportStoredRise;
+  user::FieldPosition landing = user.position();
+  landing.x = static_cast<int16_t>(portal.x);
+  if (std::in_range<int16_t>(client_stored_y) &&
+      floor->y - client_stored_y >= kRopeTeleportMinDropToFloor &&
+      LadderOrRopeCoversPoint(field_template(), portal.x, client_stored_y)) {
+    landing.y = static_cast<int16_t>(client_stored_y);
+    landing.foothold = 0;
+  } else {
+    landing.y = static_cast<int16_t>(floor->y);
+    landing.foothold = IsFootholdActive(floor->foothold)
+                           ? static_cast<uint16_t>(floor->foothold)
+                           : 0;
+  }
+  user.OnMove(landing);
+  user.socket().SendPacket(net::packets::user::UserTeleportByCalling(
+      false, net::packets::user::TeleportCallingType::kNoEcho,
+      user.character_id(), landing.x, static_cast<int16_t>(probe_y)));
+  return true;
 }
 
 void Field::HideInstanceClock() {
@@ -7242,7 +7649,8 @@ void Field::OnMobMove(const user::User& controller,
                   !field_template_->mob_teleport_points().empty() ||
                   EncounterPlacesMobTeleports(),
               .field_teleport_point_count =
-                  field_template_->mob_teleport_points().size()});
+                  field_template_->mob_teleport_points().size(),
+              .field_runs_encounter = running_encounter() != nullptr});
       if (command.has_value() &&
           mob::IsMobCastingBarSkill(command->slot.skill)) {
         static_cast<void>(
@@ -7365,6 +7773,14 @@ mob::MobSkillEffectResult Field::OnMobSkill(const ObjectId mob_id,
   }
   if (caster->temporary_flags().Test(mob::MobStatFlag::kMagicCrash) &&
       mob::IsMobBuffSkillFamily(result.family)) {
+    return result;
+  }
+  if (result.family == mob::MobSkillFamily::kLaser) {
+    result.applied = StartMobLaserFromCast(mob_id, cast, *data, now);
+    return result;
+  }
+  if (result.family == mob::MobSkillFamily::kEncounterEffect) {
+    result.applied = true;
     return result;
   }
   const mob::MobSkillPlan plan = mob::PlanMobSkill(
@@ -8432,6 +8848,21 @@ void Field::ApplyMobAction(const mob::MobAction& action,
       return;
     }
     mob->mutable_skill_state().SetSkillGap(gap->gap);
+    return;
+  }
+  if (const auto* laser = std::get_if<mob::StartLaserAction>(&action.body)) {
+    if (!StartMobLaser(action.source, laser->skill, laser->level, laser->step,
+                       laser->increasing, laser->angle, now)) {
+      refuse(std::format("StartLaser {}/{}", laser->skill, laser->level),
+             action.source);
+    }
+    return;
+  }
+  if (const auto* motion = std::get_if<mob::LaserMotionAction>(&action.body)) {
+    if (!SetMobLaserMotion(action.source, motion->angle, motion->step,
+                           motion->increasing, now)) {
+      refuse("LaserMotion", action.source);
+    }
     return;
   }
   if (const auto* obstacle =

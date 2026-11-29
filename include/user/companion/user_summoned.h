@@ -83,10 +83,13 @@ class UserSummoned {
   }
   // Drops the carried summons for a migration, which takes none along
   void DropCarriedSummoned(game::summoned::SummonedLeaveType leave);
+  [[nodiscard]] bool AddFollower(const wz::SkillEntry& skill);
+  void RemoveFollowers();
 
  private:
   User& user_;
   std::vector<game::summoned::Summoned> carried_summoned_;
+  std::vector<int32_t> follower_skills_;
 };
 
 }  // namespace lonems::user

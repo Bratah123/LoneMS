@@ -106,8 +106,19 @@ enum class MobSkillId : int32_t {
   kSpaceTimeCollapse = 203,
   kCastingBar = 214,
   kCureFireBomb = 205,
+  kDebuffArea = 211,
   kFixDamRBuff = 216,
+  kBounceAttack = 217,
+  kLaser = 223,
+  kDelayedAreaLaunch = 226,
+  kPullArea = 227,
+  kLaserControl = 228,
+  kUnknownMobSkill229 = 229,
+  kSequencedAreaStrike = 230,
 };
+
+inline constexpr int32_t kBounceAttackSlipperLevelLow = 3;
+inline constexpr int32_t kBounceAttackSlipperLevelHigh = 4;
 
 [[nodiscard]] constexpr int32_t MobSkillIdValue(const MobSkillId skill) {
   return std::to_underlying(skill);
@@ -147,6 +158,8 @@ enum class MobSkillFamily : uint8_t {
   kReturnTeleport,
   kCureFireBomb,
   kUserSkillCall,
+  kLaser,
+  kEncounterEffect,
   kUnsupported,
 };
 
@@ -355,6 +368,7 @@ struct MobSkillPickContext {
   bool skip_command_chance = false;
   bool field_has_teleport_points = false;
   size_t field_teleport_point_count = 0;
+  bool field_runs_encounter = false;
   bool scripted = false;
 };
 
@@ -527,6 +541,9 @@ struct MobSkillPlanSummon {
   int32_t y = 0;
   int32_t fallback_x = 0;
   int32_t fallback_y = 0;
+  bool fixed_position = false;
+  bool fixed_facing = false;
+  bool fixed_facing_left = false;
 };
 
 // MobSkill.img summonEffect when the level has none: the mob regens in

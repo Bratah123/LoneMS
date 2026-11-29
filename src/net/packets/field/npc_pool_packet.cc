@@ -115,6 +115,17 @@ OutPacket NpcSpecialActionReset(const uint32_t object_id) {
   return packet;
 }
 
+OutPacket NpcEmotion(const uint32_t object_id, const int32_t emotion,
+                     const int32_t duration_ms) {
+  constexpr uint8_t kOnSetEmotionB55670FlagSkipsAvatarCheck = 0;
+  OutPacket packet(opcode::Server::kNpcEmotion);
+  packet.Encode4(object_id);
+  packet.Encode4(static_cast<uint32_t>(emotion));
+  packet.Encode4(static_cast<uint32_t>(duration_ms));
+  packet.Encode1(kOnSetEmotionB55670FlagSkipsAvatarCheck);
+  return packet;
+}
+
 OutPacket NpcSpecialAction(const uint32_t object_id,
                            const std::string_view action,
                            const int32_t repeat_ms) {

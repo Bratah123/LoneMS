@@ -5,8 +5,96 @@
 # run's level. [[boss]] rows are for changeableMob_Type partyQuestBoss.
 # A [[typed]] templates row may name a mob without changeableMob (an escort
 # the client does not mark), and only then is that mob scaled.
+# Party quest runs never take a row below level 100. A plain event with
+# mobScaling = "leader" scales at its creator's level from 30 to 250 and takes
+# the rows below 100 too: each is the level 100 row times (level / 100)^k,
+# k = 3 for max_hp, 2.5 for exp and 1 for the rest.
 # Server-chosen values: at level 100 a normal row is about 10x the HP of
 # 9300114 and a boss row about 8x the HP of 9300119.
+
+[[normal]]
+level = 30
+max_hp = 2160
+max_mp = 450
+exp = 89
+pad = 180
+mad = 180
+pdr = 6
+mdr = 6
+acc = 36
+eva = 9
+
+[[normal]]
+level = 40
+max_hp = 5120
+max_mp = 600
+exp = 182
+pad = 240
+mad = 240
+pdr = 8
+mdr = 8
+acc = 48
+eva = 12
+
+[[normal]]
+level = 50
+max_hp = 10000
+max_mp = 750
+exp = 318
+pad = 300
+mad = 300
+pdr = 10
+mdr = 10
+acc = 60
+eva = 15
+
+[[normal]]
+level = 60
+max_hp = 17280
+max_mp = 900
+exp = 502
+pad = 360
+mad = 360
+pdr = 12
+mdr = 12
+acc = 72
+eva = 18
+
+[[normal]]
+level = 70
+max_hp = 27440
+max_mp = 1050
+exp = 738
+pad = 420
+mad = 420
+pdr = 14
+mdr = 14
+acc = 84
+eva = 21
+
+[[normal]]
+level = 80
+max_hp = 40960
+max_mp = 1200
+exp = 1030
+pad = 480
+mad = 480
+pdr = 16
+mdr = 16
+acc = 96
+eva = 24
+
+[[normal]]
+level = 90
+max_hp = 58320
+max_mp = 1350
+exp = 1383
+pad = 540
+mad = 540
+pdr = 18
+mdr = 18
+acc = 108
+eva = 27
 
 [[normal]]
 level = 100
@@ -199,6 +287,90 @@ pdr = 50
 mdr = 50
 acc = 270
 eva = 75
+
+[[boss]]
+level = 30
+max_hp = 101250
+max_mp = 1500
+exp = 2839
+pad = 270
+mad = 270
+pdr = 11
+mdr = 11
+acc = 48
+eva = 12
+
+[[boss]]
+level = 40
+max_hp = 240000
+max_mp = 2000
+exp = 5829
+pad = 360
+mad = 360
+pdr = 14
+mdr = 14
+acc = 64
+eva = 16
+
+[[boss]]
+level = 50
+max_hp = 468750
+max_mp = 2500
+exp = 10182
+pad = 450
+mad = 450
+pdr = 18
+mdr = 18
+acc = 80
+eva = 20
+
+[[boss]]
+level = 60
+max_hp = 810000
+max_mp = 3000
+exp = 16062
+pad = 540
+mad = 540
+pdr = 21
+mdr = 21
+acc = 96
+eva = 24
+
+[[boss]]
+level = 70
+max_hp = 1286250
+max_mp = 3500
+exp = 23614
+pad = 630
+mad = 630
+pdr = 25
+mdr = 25
+acc = 112
+eva = 28
+
+[[boss]]
+level = 80
+max_hp = 1920000
+max_mp = 4000
+exp = 32972
+pad = 720
+mad = 720
+pdr = 28
+mdr = 28
+acc = 128
+eva = 32
+
+[[boss]]
+level = 90
+max_hp = 2733750
+max_mp = 4500
+exp = 44262
+pad = 810
+mad = 810
+pdr = 32
+mdr = 32
+acc = 144
+eva = 36
 
 [[boss]]
 level = 100
@@ -785,3 +957,47 @@ kind = "boss"
 hp = 1000
 exp = 500
 attack = 100
+
+# Black Heaven story mobs (changeableMob_Type BlackHeaven*): hp, exp and attack
+# are percents of the level's row. The final story Lotus bodies give no EXP
+[[typed]]
+types = ["BlackHeavenMob"]
+kind = "normal"
+hp = 100
+exp = 100
+attack = 100
+
+[[typed]]
+types = ["BlackHeavenMob2"]
+kind = "normal"
+hp = 150
+exp = 150
+attack = 100
+
+[[typed]]
+types = ["BlackHeavenEliteMob"]
+kind = "normal"
+hp = 500
+exp = 500
+attack = 120
+
+[[typed]]
+types = ["BlackHeavenBoss"]
+kind = "boss"
+hp = 100
+exp = 100
+attack = 100
+
+[[typed]]
+types = ["BlackHeavenBossFinal"]
+kind = "boss"
+hp = 300
+exp = 0
+attack = 100
+
+[[typed]]
+types = ["BlackHeavenBossFinalEasy"]
+kind = "boss"
+hp = 150
+exp = 0
+attack = 50

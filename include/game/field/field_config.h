@@ -81,6 +81,13 @@ inline constexpr int64_t kDebuffObjRepeatReportMs = 3000;
 inline constexpr int32_t kDebuffObjContactSlackPx = 60;
 inline constexpr int64_t kDebuffObjOneShotTailMs = 30;
 inline constexpr size_t kMaxTaggedObjectsPerField = 64;
+inline constexpr size_t kMaxRecentLtrbDamageSkills = 8;
+inline constexpr std::chrono::milliseconds kLtrbDamageHitWindow{5000};
+inline constexpr size_t kMaxLtrbDamageHitUsers = 32;
+inline constexpr size_t kMaxRecentSelfDestructs = 16;
+inline constexpr std::chrono::milliseconds kRecentSelfDestructWindow{2000};
+inline constexpr size_t kMaxLaserHitStamps = 32;
+inline constexpr std::chrono::milliseconds kDebuffAreaReportMinInterval{400};
 
 static_assert(kMobCapacityMaxFactor >= 1);
 static_assert(kMobCapacityRiseStartPercent >= 0 &&

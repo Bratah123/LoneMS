@@ -943,14 +943,22 @@ std::expected<ScriptAnswer, AnswerReject> VideoAsk::Validate(
   return Finish(packet, result == VideoResult::kEnded);
 }
 
+std::expected<ScriptAnswer, AnswerReject> DirectionInputAsk::Validate(
+    net::InPacket& packet) {
+  return Finish(packet, true);
+}
+
 bool ResumesOnExpiry(const DirectionMessage& message) {
-  return std::holds_alternative<VideoAsk>(message);
+  return std::holds_alternative<VideoAsk>(message) ||
+         std::holds_alternative<DirectionInputAsk>(message);
 }
 
 bool IsDirectionAnswer(const uint8_t type) {
   return type == std::to_underlying(DirectionAnswerType::kInGameDirection) ||
          type == std::to_underlying(DirectionAnswerType::kMonologue) ||
-         type == std::to_underlying(DirectionAnswerType::kVideoByScript);
+         type == std::to_underlying(DirectionAnswerType::kVideoByScript) ||
+         type ==
+             std::to_underlying(DirectionAnswerType::kDirectionInputSuccess);
 }
 
 namespace {
@@ -965,6 +973,10 @@ DirectionAnswerType ExpectedAnswerType(const MonologueAsk&) {
 
 DirectionAnswerType ExpectedAnswerType(const VideoAsk&) {
   return DirectionAnswerType::kVideoByScript;
+}
+
+DirectionAnswerType ExpectedAnswerType(const DirectionInputAsk&) {
+  return DirectionAnswerType::kDirectionInputSuccess;
 }
 
 }  // namespace

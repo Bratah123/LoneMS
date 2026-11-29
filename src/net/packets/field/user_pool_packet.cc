@@ -48,6 +48,7 @@ namespace lonems::net::packets::user_pool {
 
 namespace {
 
+constexpr uint32_t kUserTossedByMobSkillUnread = 0;
 // CUserRemote::Init 0x1571810 pet and skill pet loops end on a u8 0
 constexpr uint8_t kRemoteListEnd = 0;
 constexpr uint8_t kPetFollows = 1;
@@ -661,6 +662,18 @@ OutPacket UserAvatarModified(const ::lonems::user::User& user) {
   EncodeMarriage(packet, character, user.character_id());
   packet.Encode4(static_cast<uint32_t>(remote.completed_set_item_id));
   packet.Encode4(static_cast<uint32_t>(remote.total_chuc));
+  return packet;
+}
+
+OutPacket UserTossedByMobSkill(const uint32_t character_id,
+                               const uint32_t mob_object_id,
+                               const int32_t param, const int32_t vy) {
+  OutPacket packet(opcode::Server::kUserTossedByMobSkill);
+  packet.Encode4(character_id);
+  packet.Encode4(mob_object_id);
+  packet.Encode4(static_cast<uint32_t>(param));
+  packet.Encode4(kUserTossedByMobSkillUnread);
+  packet.Encode4(static_cast<uint32_t>(vy));
   return packet;
 }
 
