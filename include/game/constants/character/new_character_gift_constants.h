@@ -11,6 +11,19 @@ namespace lonems::game::constants {
 inline constexpr std::array<int32_t, 7> kNewCharacterGiftItems = {
     1012512, 1022240, 1032250, 1113169, 1122302, 1132280, 1152175};
 
+struct GiftStack {
+  int32_t item_id = 0;
+  int32_t count = 0;
+};
+
+// Power Elixirs, and the Fennec Fox whose Pet.wz info has permanent 1
+inline constexpr auto kNewCharacterGiftStacks = std::to_array<GiftStack>({
+    {.item_id = 2000005, .count = 100},
+    {.item_id = 5000134, .count = 1},
+});
+
+inline constexpr int32_t kNewCharacterGiftMeso = 100'000;
+
 struct LevelGift {
   int32_t level = 0;
   int32_t item_id = 0;

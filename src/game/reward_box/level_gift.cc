@@ -26,12 +26,15 @@ namespace {
 
 constexpr std::string_view kNewCharacterGiftTitle = "Welcome gift";
 
-RewardBoxItem MakeGift(const int32_t item_id, std::string title,
-                       const int64_t now) {
+// The client never draws an item entry's count, so the description carries it
+RewardBoxItem MakeGift(const int32_t item_id, const int32_t count,
+                       std::string title, const int64_t now) {
+  const std::string_view name = wz::StringInfo::Get().GetItemName(item_id);
   const RewardBoxGrant grant{
       .title = std::move(title),
-      .description = std::string(wz::StringInfo::Get().GetItemName(item_id))};
-  return MakeGameItemReward(item_id, 1, grant, now);
+      .description =
+          count > 1 ? std::format("{} x{}", name, count) : std::string(name)};
+  return MakeGameItemReward(item_id, count, grant, now);
 }
 
 bool HasLevelGifts([[maybe_unused]] const int32_t job) { return true; }
@@ -50,8 +53,9 @@ void GiveLevelGifts(user::User& user, const int32_t level) {
     }
     // A refusal is a bad entry. Stopping would skip the level's other gifts
     if (const std::optional<std::string_view> refused =
-            user.inventory().GiveRewardBox(MakeGift(
-                gift.item_id, std::format("Level {} gift", gift.level), now));
+            user.inventory().GiveRewardBox(
+                MakeGift(gift.item_id, 1,
+                         std::format("Level {} gift", gift.level), now));
         refused) {
       util::LogError(
           "[RewardBox] Level {} gift {} of character {} is left out: {}.",
@@ -69,11 +73,22 @@ void GiveLevelGifts(user::User& user, const int32_t level) {
 
 std::vector<RewardBoxItem> MakeNewCharacterGifts(const int64_t now) {
   std::vector<RewardBoxItem> gifts;
-  gifts.reserve(constants::kNewCharacterGiftItems.size());
+  gifts.reserve(constants::kNewCharacterGiftItems.size() +
+                constants::kNewCharacterGiftStacks.size() + 1);
   for (const int32_t item_id : constants::kNewCharacterGiftItems) {
     gifts.push_back(
-        MakeGift(item_id, std::string(kNewCharacterGiftTitle), now));
+        MakeGift(item_id, 1, std::string(kNewCharacterGiftTitle), now));
   }
+  for (const constants::GiftStack& stack : constants::kNewCharacterGiftStacks) {
+    gifts.push_back(MakeGift(stack.item_id, stack.count,
+                             std::string(kNewCharacterGiftTitle), now));
+  }
+  gifts.push_back(MakeMesoReward(
+      constants::kNewCharacterGiftMeso,
+      {.title = std::string(kNewCharacterGiftTitle),
+       .description =
+           std::format("{} mesos", constants::kNewCharacterGiftMeso)},
+      now));
   return gifts;
 }
 
