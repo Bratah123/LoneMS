@@ -1,11 +1,14 @@
 # Stats of Mob.wz changeableMob templates by level, for party quests that
-# scale their mobs (party-quest mobScaling = "party"). The client has no such
+# scale their mobs (party-quest mobScaling = "party" or "partyRows"). The
+# [[normal]] and [[boss]] rows below are for "partyRows" (Evolution System),
+# escorts and unbuffed servers; "party" runs and Commerci voyages take the
+# [[buffed_normal]] / [[buffed_boss]] rows further down. The client has no such
 # table: it shows the ForcedMobStat the server sends. A mob takes the highest
 # row at or below the run's level (the lowest row below it); its level is the
 # run's level. [[boss]] rows are for changeableMob_Type partyQuestBoss.
 # A [[typed]] templates row may name a mob without changeableMob (an escort
 # the client does not mark), and only then is that mob scaled.
-# Party quest runs never take a row below level 100. A plain event with
+# A "partyRows" run never takes a row below level 100. A plain event with
 # mobScaling = "leader" scales at its creator's level from 30 to 250 and takes
 # the rows below 100 too: each is the level 100 row times (level / 100)^k,
 # k = 3 for max_hp, 2.5 for exp and 1 for the rest.
@@ -564,11 +567,577 @@ mdr = 60
 acc = 340
 eva = 100
 
+# [[buffed_normal]] and [[buffed_boss]]: the rows a mobScaling = "party" run
+# and a Commerci voyage take while [buffed_channels] is enabled, the same on
+# every channel, from level 30 up (no level 100 floor). Server-chosen values:
+# a buffed normal row's max_hp and exp are what a buffed channel mob whose
+# level after the buff is the row's level has (src/game/mob/channel_stats.cc:
+# HP = L^3 * exp(a + c * L^2), EXP from HP / (L + 20)^2), so level 200 is a
+# level 200 buffed mob. Below level 100 they never drop under the level 100
+# [[normal]] row, whose other columns they keep. A buffed boss row is 46.875x
+# the buffed normal HP with the [[boss]] row's EXP ratio. max_mp, pad, mad,
+# pdr, mdr, acc and eva are the [[normal]] / [[boss]] values of the level.
+[[buffed_normal]]
+level = 30
+max_hp = 80000
+max_mp = 1500
+exp = 1800
+pad = 600
+mad = 600
+pdr = 20
+mdr = 20
+acc = 120
+eva = 30
+
+[[buffed_normal]]
+level = 40
+max_hp = 80000
+max_mp = 1500
+exp = 1821
+pad = 600
+mad = 600
+pdr = 20
+mdr = 20
+acc = 120
+eva = 30
+
+[[buffed_normal]]
+level = 50
+max_hp = 80000
+max_mp = 1500
+exp = 2754
+pad = 600
+mad = 600
+pdr = 20
+mdr = 20
+acc = 120
+eva = 30
+
+[[buffed_normal]]
+level = 60
+max_hp = 135923
+max_mp = 1500
+exp = 3964
+pad = 600
+mad = 600
+pdr = 20
+mdr = 20
+acc = 120
+eva = 30
+
+[[buffed_normal]]
+level = 70
+max_hp = 253687
+max_mp = 1500
+exp = 5567
+pad = 600
+mad = 600
+pdr = 20
+mdr = 20
+acc = 120
+eva = 30
+
+[[buffed_normal]]
+level = 80
+max_hp = 456279
+max_mp = 1500
+exp = 7735
+pad = 600
+mad = 600
+pdr = 20
+mdr = 20
+acc = 120
+eva = 30
+
+[[buffed_normal]]
+level = 90
+max_hp = 802488
+max_mp = 1500
+exp = 10727
+pad = 600
+mad = 600
+pdr = 20
+mdr = 20
+acc = 120
+eva = 30
+
+[[buffed_normal]]
+level = 100
+max_hp = 1393980
+max_mp = 1500
+exp = 14930
+pad = 600
+mad = 600
+pdr = 20
+mdr = 20
+acc = 120
+eva = 30
+
+[[buffed_normal]]
+level = 110
+max_hp = 2408652
+max_mp = 1600
+exp = 20938
+pad = 680
+mad = 680
+pdr = 22
+mdr = 22
+acc = 130
+eva = 33
+
+[[buffed_normal]]
+level = 120
+max_hp = 4161726
+max_mp = 1700
+exp = 29668
+pad = 760
+mad = 760
+pdr = 24
+mdr = 24
+acc = 140
+eva = 36
+
+[[buffed_normal]]
+level = 130
+max_hp = 7219179
+max_mp = 1800
+exp = 42563
+pad = 840
+mad = 840
+pdr = 26
+mdr = 26
+acc = 150
+eva = 39
+
+[[buffed_normal]]
+level = 140
+max_hp = 12611424
+max_mp = 1900
+exp = 61921
+pad = 920
+mad = 920
+pdr = 28
+mdr = 28
+acc = 160
+eva = 42
+
+[[buffed_normal]]
+level = 150
+max_hp = 22241818
+max_mp = 2000
+exp = 91457
+pad = 1000
+mad = 1000
+pdr = 30
+mdr = 30
+acc = 170
+eva = 45
+
+[[buffed_normal]]
+level = 160
+max_hp = 39679591
+max_mp = 2100
+exp = 137277
+pad = 1080
+mad = 1080
+pdr = 32
+mdr = 32
+acc = 180
+eva = 48
+
+[[buffed_normal]]
+level = 170
+max_hp = 71723088
+max_mp = 2200
+exp = 209558
+pad = 1160
+mad = 1160
+pdr = 34
+mdr = 34
+acc = 190
+eva = 51
+
+[[buffed_normal]]
+level = 180
+max_hp = 131531249
+max_mp = 2300
+exp = 325540
+pad = 1240
+mad = 1240
+pdr = 36
+mdr = 36
+acc = 200
+eva = 54
+
+[[buffed_normal]]
+level = 190
+max_hp = 244999774
+max_mp = 2400
+exp = 514898
+pad = 1320
+mad = 1320
+pdr = 38
+mdr = 38
+acc = 210
+eva = 57
+
+[[buffed_normal]]
+level = 200
+max_hp = 463962160
+max_mp = 2500
+exp = 829544
+pad = 1400
+mad = 1400
+pdr = 40
+mdr = 40
+acc = 220
+eva = 60
+
+[[buffed_normal]]
+level = 210
+max_hp = 893989449
+max_mp = 2600
+exp = 1361802
+pad = 1480
+mad = 1480
+pdr = 42
+mdr = 42
+acc = 230
+eva = 63
+
+[[buffed_normal]]
+level = 220
+max_hp = 1753956130
+max_mp = 2700
+exp = 2278644
+pad = 1560
+mad = 1560
+pdr = 44
+mdr = 44
+acc = 240
+eva = 66
+
+[[buffed_normal]]
+level = 230
+max_hp = 3505941040
+max_mp = 2800
+exp = 3887223
+pad = 1640
+mad = 1640
+pdr = 46
+mdr = 46
+acc = 250
+eva = 69
+
+[[buffed_normal]]
+level = 240
+max_hp = 7143638709
+max_mp = 2900
+exp = 6762385
+pad = 1720
+mad = 1720
+pdr = 48
+mdr = 48
+acc = 260
+eva = 72
+
+[[buffed_normal]]
+level = 250
+max_hp = 14844469447
+max_mp = 3000
+exp = 11998919
+pad = 1800
+mad = 1800
+pdr = 50
+mdr = 50
+acc = 270
+eva = 75
+
+[[buffed_boss]]
+level = 30
+max_hp = 3750000
+max_mp = 5000
+exp = 57600
+pad = 900
+mad = 900
+pdr = 35
+mdr = 35
+acc = 160
+eva = 40
+
+[[buffed_boss]]
+level = 40
+max_hp = 3750000
+max_mp = 5000
+exp = 58272
+pad = 900
+mad = 900
+pdr = 35
+mdr = 35
+acc = 160
+eva = 40
+
+[[buffed_boss]]
+level = 50
+max_hp = 3750000
+max_mp = 5000
+exp = 88128
+pad = 900
+mad = 900
+pdr = 35
+mdr = 35
+acc = 160
+eva = 40
+
+[[buffed_boss]]
+level = 60
+max_hp = 6371391
+max_mp = 5000
+exp = 126848
+pad = 900
+mad = 900
+pdr = 35
+mdr = 35
+acc = 160
+eva = 40
+
+[[buffed_boss]]
+level = 70
+max_hp = 11891578
+max_mp = 5000
+exp = 178144
+pad = 900
+mad = 900
+pdr = 35
+mdr = 35
+acc = 160
+eva = 40
+
+[[buffed_boss]]
+level = 80
+max_hp = 21388078
+max_mp = 5000
+exp = 247520
+pad = 900
+mad = 900
+pdr = 35
+mdr = 35
+acc = 160
+eva = 40
+
+[[buffed_boss]]
+level = 90
+max_hp = 37616625
+max_mp = 5000
+exp = 343264
+pad = 900
+mad = 900
+pdr = 35
+mdr = 35
+acc = 160
+eva = 40
+
+[[buffed_boss]]
+level = 100
+max_hp = 65342812
+max_mp = 5000
+exp = 477760
+pad = 900
+mad = 900
+pdr = 35
+mdr = 35
+acc = 160
+eva = 40
+
+[[buffed_boss]]
+level = 110
+max_hp = 112905562
+max_mp = 5500
+exp = 669215
+pad = 1010
+mad = 1010
+pdr = 37
+mdr = 37
+acc = 172
+eva = 44
+
+[[buffed_boss]]
+level = 120
+max_hp = 195080906
+max_mp = 6000
+exp = 950112
+pad = 1120
+mad = 1120
+pdr = 39
+mdr = 39
+acc = 184
+eva = 48
+
+[[buffed_boss]]
+level = 130
+max_hp = 338496960
+max_mp = 6500
+exp = 1361713
+pad = 1230
+mad = 1230
+pdr = 41
+mdr = 41
+acc = 196
+eva = 52
+
+[[buffed_boss]]
+level = 140
+max_hp = 591117740
+max_mp = 7000
+exp = 1981092
+pad = 1340
+mad = 1340
+pdr = 43
+mdr = 43
+acc = 208
+eva = 56
+
+[[buffed_boss]]
+level = 150
+max_hp = 1042382741
+max_mp = 7500
+exp = 2927592
+pad = 1450
+mad = 1450
+pdr = 45
+mdr = 45
+acc = 220
+eva = 60
+
+[[buffed_boss]]
+level = 160
+max_hp = 1859742070
+max_mp = 8000
+exp = 4387235
+pad = 1560
+mad = 1560
+pdr = 47
+mdr = 47
+acc = 232
+eva = 64
+
+[[buffed_boss]]
+level = 170
+max_hp = 3361503779
+max_mp = 8500
+exp = 6702562
+pad = 1670
+mad = 1670
+pdr = 49
+mdr = 49
+acc = 244
+eva = 68
+
+[[buffed_boss]]
+level = 180
+max_hp = 6165144939
+max_mp = 9000
+exp = 10417280
+pad = 1780
+mad = 1780
+pdr = 51
+mdr = 51
+acc = 256
+eva = 72
+
+[[buffed_boss]]
+level = 190
+max_hp = 11483770899
+max_mp = 9500
+exp = 16469219
+pad = 1890
+mad = 1890
+pdr = 53
+mdr = 53
+acc = 268
+eva = 76
+
+[[buffed_boss]]
+level = 200
+max_hp = 21749924072
+max_mp = 10000
+exp = 26547498
+pad = 2000
+mad = 2000
+pdr = 55
+mdr = 55
+acc = 280
+eva = 80
+
+[[buffed_boss]]
+level = 210
+max_hp = 41906507432
+max_mp = 10500
+exp = 43589493
+pad = 2110
+mad = 2110
+pdr = 57
+mdr = 57
+acc = 292
+eva = 84
+
+[[buffed_boss]]
+level = 220
+max_hp = 82214388345
+max_mp = 11000
+exp = 72946478
+pad = 2220
+mad = 2220
+pdr = 59
+mdr = 59
+acc = 304
+eva = 88
+
+[[buffed_boss]]
+level = 230
+max_hp = 164347898594
+max_mp = 11500
+exp = 124428785
+pad = 2330
+mad = 2330
+pdr = 60
+mdr = 60
+acc = 316
+eva = 92
+
+[[buffed_boss]]
+level = 240
+max_hp = 334869801307
+max_mp = 12000
+exp = 216368104
+pad = 2440
+mad = 2440
+pdr = 60
+mdr = 60
+acc = 328
+eva = 96
+
+[[buffed_boss]]
+level = 250
+max_hp = 695808913492
+max_mp = 12500
+exp = 383922246
+pad = 2550
+mad = 2550
+pdr = 60
+mdr = 60
+acc = 340
+eva = 100
+
 # Typed rows: a changeableMob_Type that takes a percent of the level's normal
 # or boss row instead of its own kind. With reference = <template>, HP and EXP
 # also follow the template's own Mob.wz maxHP and exp against that template's,
 # since one type covers bodies of different strength. attack = 0 keeps the
-# Mob.wz touch damage of 0.
+# Mob.wz touch damage of 0. kind = "escort" is a mob the party protects
+# (Mob.wz damagedByMob): it takes the [[normal]] rows even in a buffed run,
+# since mob attacks and heal items do not grow with the buffed rows.
+# Absolute HP figures in the notes below were worked out on the [[normal]]
+# and [[boss]] rows; a buffed run multiplies them as its row does.
 # Nett's Pyramid, Normal (926010100) and its third family, Hard (926010300).
 # Server-chosen values: the reference body 9305402 is 100% HP of the normal
 # row, EXP 10% (the run's clear EXP is the main reward), Hard 150% HP.
@@ -674,7 +1243,7 @@ attack = 63
 # waves loses him inside the 3 minutes. He gives no EXP
 [[typed]]
 templates = [9300460]
-kind = "normal"
+kind = "escort"
 hp = 20
 exp = 0
 
@@ -698,7 +1267,7 @@ hp = 309
 # client's 42M uint32 bar limit
 [[typed]]
 types = ["escortMob"]
-kind = "normal"
+kind = "escort"
 hp = 150
 exp = 0
 attack = 100
@@ -751,7 +1320,7 @@ reference = 9300147
 
 [[typed]]
 templates = [9300137, 9300138]
-kind = "normal"
+kind = "escort"
 hp = 40
 exp = 0
 attack = 0
@@ -811,7 +1380,7 @@ reference = 9300139
 # Knight take boss rows by template (750,000 and 1,500,000 HP at level 100)
 [[typed]]
 templates = [9300438]
-kind = "normal"
+kind = "escort"
 hp = 150
 exp = 0
 attack = 100

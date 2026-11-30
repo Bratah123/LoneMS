@@ -821,10 +821,14 @@ PartyQuestRun::PartyQuestRun(
   if (rules_ != nullptr) {
     rules_->Configure(start);
   }
-  if (definition_->scale_mobs) {
-    mob_scaler_.emplace(std::clamp(
-        rules_ != nullptr ? rules_->MobLevel(start.mob_level) : start.mob_level,
-        1, constants::kMaxPartyQuestLevel));
+  if (definition_->mob_scaling != PartyQuestMobScaling::kNone) {
+    mob_scaler_.emplace(
+        std::clamp(rules_ != nullptr ? rules_->MobLevel(start.mob_level)
+                                     : start.mob_level,
+                   1, constants::kMaxPartyQuestLevel),
+        definition_->mob_scaling == PartyQuestMobScaling::kPartyBuffed
+            ? mob::BuffedRowModifiers()
+            : mob::ChangeableMobModifiers{});
   }
   for (const PartyQuestStage& stage : definition_->stages) {
     const wz::FieldTemplate* field =

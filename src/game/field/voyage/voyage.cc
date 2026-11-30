@@ -110,7 +110,7 @@ class VoyageRun final : public FieldInstanceOwner {
         sea_field_(sea_field),
         participants_(std::move(roster)),
         participant_count_(roster_size),
-        scaler_(scale_level) {}
+        scaler_(scale_level, mob::BuffedRowModifiers()) {}
 
   [[nodiscard]] VoyageKind kind() const { return kind_; }
   [[nodiscard]] VoyagePhase phase() const { return phase_; }

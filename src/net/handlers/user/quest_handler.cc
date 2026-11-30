@@ -134,7 +134,9 @@ QuestAskPlace CheckCompletePlace(const user::User& user,
                             : QuestAskPlace::kNoClientPath;
   }
   const int32_t end_npc = quest.complete_demand().npc();
-  if (completable_away && npc_template_id == end_npc) {
+  // CUserLocal::ShowAutoStartQuestList 0x14AD110 falls back to the start NPC
+  const int32_t away_npc = end_npc != 0 ? end_npc : quest.start_demand().npc();
+  if (completable_away && npc_template_id == away_npc) {
     return QuestAskPlace::kAllowed;
   }
   if (end_npc == 0 && (npc_template_id != quest.start_demand().npc() ||

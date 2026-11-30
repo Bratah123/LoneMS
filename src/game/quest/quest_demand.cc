@@ -433,7 +433,7 @@ bool CheckStartDemand(const wz::QuestTemplate& quest,
 bool IsAutoStartQuest(const wz::QuestTemplate& quest) {
   return quest.auto_start() != 0 ||
          quest.start_demand().normal_auto_start() != 0 ||
-         quest.auto_accept() != 0;
+         quest.auto_accept() != 0 || quest.self_start() != 0;
 }
 
 bool IsCompletableAwayFromNpc(const wz::QuestTemplate& quest) {

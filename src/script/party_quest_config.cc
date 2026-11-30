@@ -573,9 +573,11 @@ std::optional<std::string> ReadPartyQuestTable(
   const std::optional<std::string> scaling =
       PartyQuestString(thread, quest, "mobScaling");
   if (scaling == "party") {
-    definition.scale_mobs = true;
+    definition.mob_scaling = game::field::PartyQuestMobScaling::kPartyBuffed;
+  } else if (scaling == "partyRows") {
+    definition.mob_scaling = game::field::PartyQuestMobScaling::kPartyRows;
   } else if (scaling) {
-    return "mobScaling must be party or nil";
+    return "mobScaling must be party, partyRows or nil";
   }
   lua_getfield(thread, quest, "pqEntry");
   const int pq_entry_type = lua_type(thread, -1);

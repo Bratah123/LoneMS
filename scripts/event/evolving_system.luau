@@ -18,11 +18,11 @@ return {
 		requiredQuest = 1807,
 		sharedPickups = { 4310060 },
 		pqEntry = "evolving_system",
-		timeLimit = 15 * 60,
-		showClock = false,
-		mobScaling = "party",
+		timeLimit = evolution.timeLimit,
+		mobScaling = "partyRows",
 	},
 	stages = { { field = evolution.control, clear = { kind = "script" } } },
+	onFail = evolution.onFail,
 	onMobDie = function(instance: Instance, templateId: number, fieldId: number)
 		if fieldId == evolution.links[3] and templateId == 9306203 and instance:mobCount(fieldId, 9306202) == 0 then
 			instance:spawnMobs(fieldId, 9306202, 138, -327)

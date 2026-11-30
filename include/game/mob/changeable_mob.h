@@ -20,6 +20,8 @@ enum class ChangeableMobKind : uint8_t {
   kNormal,
   // Mob.wz changeableMob_Type partyQuestBoss, a value only the server reads
   kPartyQuestBoss,
+  // A mob the party protects. It keeps the unbuffed normal rows
+  kEscort,
 };
 
 // One level band of data/mob/changeable_mob.toml
@@ -55,9 +57,10 @@ class ChangeableMobTable {
 
   // The highest band at or below the level, else the lowest. Null when empty
   [[nodiscard]] const ChangeableMobRow* Find(ChangeableMobKind kind,
-                                             int32_t level) const;
-  [[nodiscard]] std::span<const ChangeableMobRow> rows(
-      ChangeableMobKind kind) const;
+                                             int32_t level,
+                                             bool buffed_rows) const;
+  [[nodiscard]] std::span<const ChangeableMobRow> rows(ChangeableMobKind kind,
+                                                       bool buffed_rows) const;
   // The typed rate of a changeableMob_Type, null for an untyped template
   [[nodiscard]] const ChangeableMobTypedRate* FindTyped(
       std::string_view type) const;
@@ -71,6 +74,8 @@ class ChangeableMobTable {
   // Sorted by level
   std::vector<ChangeableMobRow> normal_;
   std::vector<ChangeableMobRow> boss_;
+  std::vector<ChangeableMobRow> buffed_normal_;
+  std::vector<ChangeableMobRow> buffed_boss_;
   std::vector<ChangeableMobTypedRate> typed_;
   // Sorted by template id
   std::vector<ChangeableMobTypedRate> typed_templates_;
@@ -85,8 +90,13 @@ struct ChangeableMobModifiers {
   int32_t attack_rate = 0;
   int32_t defense_rate = 0;
   bool use_boss_flag = false;
+  // The [[buffed_normal]] and [[buffed_boss]] rows
+  bool buffed_rows = false;
   int32_t lowest_row_level = constants::kPartyQuestLowestChangeableRowLevel;
 };
+
+// The buffed rows from level 30 while buffed channels are on, else the plain
+[[nodiscard]] ChangeableMobModifiers BuffedRowModifiers();
 
 [[nodiscard]] std::shared_ptr<const wz::MobTemplate> ScaleChangeableMob(
     const wz::MobTemplate& base, int32_t level,

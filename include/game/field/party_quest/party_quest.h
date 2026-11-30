@@ -113,6 +113,13 @@ enum class PartyQuestLeaderLeave : uint8_t {
   kFail,
 };
 
+// partyQuest.mobScaling: "party" takes the buffed rows, "partyRows" the plain
+enum class PartyQuestMobScaling : uint8_t {
+  kNone,
+  kPartyBuffed,
+  kPartyRows,
+};
+
 // Server-only. What each member gains once when the run's play is cleared
 struct PartyQuestClearReward {
   int32_t meso = 0;
@@ -157,7 +164,7 @@ struct PartyQuestDefinition {
   // The run ends in the entry field the leader started it from
   bool return_to_entry_field = false;
   PartyQuestLeaderLeave leader_leave = PartyQuestLeaderLeave::kContinue;
-  bool scale_mobs = false;
+  PartyQuestMobScaling mob_scaling = PartyQuestMobScaling::kNone;
   bool show_clock = true;
   std::vector<int32_t> items;
   std::vector<int32_t> shared_pickups;

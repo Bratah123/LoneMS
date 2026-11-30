@@ -9,11 +9,11 @@ return {
 		pquest = 1321,
 		entryFields = { evolution.lab },
 		solo = true,
-		mobScaling = "party",
-		timeLimit = 15 * 60,
-		showClock = false,
+		mobScaling = "partyRows",
+		timeLimit = evolution.timeLimit,
 	},
 	stages = { { field = evolution.control, clear = { kind = "script" } } },
+	onFail = evolution.onFail,
 	onEnter = function(instance: Instance, user: User, fieldId: number)
 		if user:questState(1805) == 1 or user:questState(1806) == 1 then
 			local field = instance:field(fieldId)

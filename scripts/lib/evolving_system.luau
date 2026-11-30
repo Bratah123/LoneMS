@@ -6,6 +6,7 @@ evolution.control = 957019000
 evolution.links = { 957010000, 957011000, 957012000, 957013000, 957014000, 957015000, 957016000, 957017000, 957018000 }
 evolution.tutorial = "evolving_tutorial"
 evolution.event = "evolving_system"
+evolution.timeLimit = 30 * 60
 
 local disguise = 139
 local disguiseItem = 2210091
@@ -49,6 +50,12 @@ end
 function evolution.isRun(user: User): boolean
 	local run = user.partyQuest
 	return run ~= nil and (run.name == evolution.event or run.name == evolution.tutorial)
+end
+
+function evolution.onFail(instance: Instance, reason: string)
+	if reason == "runTimeLimit" then
+		instance:finish()
+	end
 end
 
 function evolution.connect(portal: Portal, user: User, link: number)

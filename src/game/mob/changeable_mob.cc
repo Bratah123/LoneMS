@@ -19,6 +19,7 @@
 
 #include "game/character/character_stat.h"
 #include "game/mob/mob.h"
+#include "server/server_settings.h"
 #include "util/numeric.h"
 #include "wz/mob_info.h"
 
@@ -29,8 +30,11 @@ namespace {
 constexpr std::string_view kChangeableMobDataFile = "mob/changeable_mob.toml";
 constexpr std::string_view kChangeableMobNormalRows = "normal";
 constexpr std::string_view kChangeableMobBossRows = "boss";
+constexpr std::string_view kChangeableMobBuffedNormalRows = "buffed_normal";
+constexpr std::string_view kChangeableMobBuffedBossRows = "buffed_boss";
 constexpr std::string_view kChangeableMobTypedRows = "typed";
 constexpr std::string_view kChangeableMobBossKind = "boss";
+constexpr std::string_view kChangeableMobEscortKind = "escort";
 constexpr std::string_view kChangeableMobNormalKind = "normal";
 constexpr size_t kMaxChangeableMobTyped = 128;
 constexpr int64_t kMaxChangeableMobRate = 100'000;
@@ -130,8 +134,11 @@ std::optional<ChangeableMobKind> ReadChangeableMobKind(
   if (kind == kChangeableMobBossKind) {
     return ChangeableMobKind::kPartyQuestBoss;
   }
-  errors.push_back(std::format("{}:{}: kind must be normal or boss", where,
-                               row.source().begin.line));
+  if (kind == kChangeableMobEscortKind) {
+    return ChangeableMobKind::kEscort;
+  }
+  errors.push_back(std::format("{}:{}: kind must be normal, boss or escort",
+                               where, row.source().begin.line));
   return std::nullopt;
 }
 
@@ -247,7 +254,14 @@ std::vector<ChangeableMobTypedRate> ReadChangeableMobTyped(
 
 int64_t ScaleByRatio(const int64_t value, const int64_t numerator,
                      const int64_t denominator) {
-  return denominator > 0 ? value * numerator / denominator : value;
+  if (denominator <= 0) {
+    return value;
+  }
+  const double scaled = static_cast<double>(value) *
+                        static_cast<double>(numerator) /
+                        static_cast<double>(denominator);
+  return static_cast<int64_t>(
+      std::clamp(scaled, 0.0, static_cast<double>(kMaxChangeableMobHp)));
 }
 
 void ApplyTypedRate(const ChangeableMobTypedRate& rate,
@@ -255,8 +269,9 @@ void ApplyTypedRate(const ChangeableMobTypedRate& rate,
   const wz::MobTemplate* reference =
       rate.reference != 0 ? wz::MobInfo::Get().GetMobTemplate(rate.reference)
                           : nullptr;
-  stats.max_hp = std::max<int64_t>(stats.max_hp * rate.hp / util::kPercent, 1);
-  int64_t exp = int64_t{stats.exp} * rate.exp / util::kPercent;
+  stats.max_hp =
+      std::max<int64_t>(ScaleByRatio(stats.max_hp, rate.hp, util::kPercent), 1);
+  int64_t exp = ScaleByRatio(stats.exp, rate.exp, util::kPercent);
   if (reference != nullptr) {
     stats.max_hp = std::max<int64_t>(
         ScaleByRatio(stats.max_hp, base.max_hp(), reference->max_hp()), 1);
@@ -289,10 +304,15 @@ ChangeableMobLoadResult ChangeableMobTable::Load(
                                         result.errors);
   table.boss_ =
       ReadChangeableMobRows(root, kChangeableMobBossRows, where, result.errors);
+  table.buffed_normal_ = ReadChangeableMobRows(
+      root, kChangeableMobBuffedNormalRows, where, result.errors);
+  table.buffed_boss_ = ReadChangeableMobRows(root, kChangeableMobBuffedBossRows,
+                                             where, result.errors);
   table.typed_ = ReadChangeableMobTyped(root, where, result.errors,
                                         table.typed_templates_);
   if (result.errors.empty()) {
-    result.row_count = table.normal_.size() + table.boss_.size();
+    result.row_count = table.normal_.size() + table.boss_.size() +
+                       table.buffed_normal_.size() + table.buffed_boss_.size();
     MutableChangeableMobTable() = std::move(table);
   }
   return result;
@@ -303,8 +323,16 @@ const ChangeableMobTable& ChangeableMobTable::Get() {
 }
 
 std::span<const ChangeableMobRow> ChangeableMobTable::rows(
-    const ChangeableMobKind kind) const {
-  return kind == ChangeableMobKind::kPartyQuestBoss ? boss_ : normal_;
+    const ChangeableMobKind kind, const bool buffed_rows) const {
+  switch (kind) {
+    case ChangeableMobKind::kPartyQuestBoss:
+      return buffed_rows ? buffed_boss_ : boss_;
+    case ChangeableMobKind::kEscort:
+      return normal_;
+    case ChangeableMobKind::kNormal:
+      break;
+  }
+  return buffed_rows ? buffed_normal_ : normal_;
 }
 
 const ChangeableMobTypedRate* ChangeableMobTable::FindTyped(
@@ -333,8 +361,9 @@ const ChangeableMobTypedRate* ChangeableMobTable::FindTyped(
 }
 
 const ChangeableMobRow* ChangeableMobTable::Find(const ChangeableMobKind kind,
-                                                 const int32_t level) const {
-  const std::span<const ChangeableMobRow> list = rows(kind);
+                                                 const int32_t level,
+                                                 const bool buffed_rows) const {
+  const std::span<const ChangeableMobRow> list = rows(kind, buffed_rows);
   if (list.empty()) {
     return nullptr;
   }
@@ -363,6 +392,14 @@ std::shared_ptr<const wz::MobTemplate> ChangeableMobScaler::FindScaled(
   return found == cache_.end() ? nullptr : *found;
 }
 
+ChangeableMobModifiers BuffedRowModifiers() {
+  if (!server::GetServerSettings().buffed_channels_enabled) {
+    return {};
+  }
+  return {.buffed_rows = true,
+          .lowest_row_level = constants::kMinChangeableMobLevel};
+}
+
 std::shared_ptr<const wz::MobTemplate> ScaleChangeableMob(
     const wz::MobTemplate& base, const int32_t level,
     const ChangeableMobModifiers& modifiers,
@@ -379,8 +416,13 @@ std::shared_ptr<const wz::MobTemplate> ScaleChangeableMob(
   if (typed != nullptr) {
     kind = typed->kind;
   }
-  const ChangeableMobRow* row =
-      table.Find(kind, std::max(level, modifiers.lowest_row_level));
+  // An escort in a buffed run keeps the plain rows and their level 100 floor
+  const int32_t lowest_row_level =
+      modifiers.buffed_rows && kind == ChangeableMobKind::kEscort
+          ? constants::kPartyQuestLowestChangeableRowLevel
+          : modifiers.lowest_row_level;
+  const ChangeableMobRow* row = table.Find(
+      kind, std::max(level, lowest_row_level), modifiers.buffed_rows);
   if (row == nullptr) {
     return nullptr;
   }
@@ -391,8 +433,8 @@ std::shared_ptr<const wz::MobTemplate> ScaleChangeableMob(
   }
   stats.max_hp += stats.max_hp * modifiers.hp_rate / util::kPercent;
   const auto raise_attack = [&modifiers](const int32_t attack) {
-    return util::ClampToInt32(
-        attack + int64_t{attack} * modifiers.attack_rate / util::kPercent);
+    return util::ClampToInt32(attack + int64_t{attack} * modifiers.attack_rate /
+                                           util::kPercent);
   };
   stats.pa_damage = raise_attack(stats.pa_damage);
   stats.ma_damage = raise_attack(stats.ma_damage);
