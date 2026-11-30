@@ -723,12 +723,6 @@ wz::MobTemplate MakeBuffedStat(const wz::MobTemplate& mob) {
                              BuffedDefenseRate(max_hp, mob.md_rate()));
 }
 
-int32_t MaplePoints(const wz::MobTemplate& mob) {
-  return mob.exp() > 0 ? reward::CalculateMobMaplePoints(
-                             mob.level(), ActualMaxHp(mob), mob.pd_rate())
-                       : 0;
-}
-
 MobChannelCache LoadMobChannelStats() {
   const auto& mob_info = wz::MobInfo::Get();
   const auto& settings = server::GetServerSettings();
@@ -739,13 +733,14 @@ MobChannelCache LoadMobChannelStats() {
     cache.field_mobs.reserve(kMobStatObservations.size());
   }
   for (const wz::MobTemplate& mob : mob_info.mobs()) {
-    cache.normal_mobs.push_back(
-        {.template_id = mob.template_id(), .maple_points = MaplePoints(mob)});
+    cache.normal_mobs.push_back({.template_id = mob.template_id(),
+                                 .maple_points = MobMaplePoints(mob)});
     if (settings.buffed_channels_enabled && HasBuffedStat(mob)) {
       const wz::MobTemplate forced_stat = MakeBuffedStat(mob);
-      cache.buffed_mobs.push_back({.template_id = mob.template_id(),
-                                   .forced_stat = forced_stat,
-                                   .maple_points = MaplePoints(forced_stat)});
+      cache.buffed_mobs.push_back(
+          {.template_id = mob.template_id(),
+           .forced_stat = forced_stat,
+           .maple_points = MobMaplePoints(forced_stat)});
     }
   }
   if (settings.buffed_channels_enabled) {
@@ -777,6 +772,12 @@ const MobChannelCache& GetMobChannelCache() {
 }
 
 }  // namespace
+
+int32_t MobMaplePoints(const wz::MobTemplate& mob) {
+  return mob.exp() > 0 ? reward::CalculateMobMaplePoints(
+                             mob.level(), ActualMaxHp(mob), mob.pd_rate())
+                       : 0;
+}
 
 void InitMobChannelStats() { static_cast<void>(GetMobChannelCache()); }
 

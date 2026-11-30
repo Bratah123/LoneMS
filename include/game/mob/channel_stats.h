@@ -23,6 +23,8 @@ void InitMobChannelStats();
                                              int32_t mob_template_id,
                                              bool buffed);
 
+[[nodiscard]] int32_t MobMaplePoints(const wz::MobTemplate& mob);
+
 }  // namespace lonems::game::mob
 
 #endif  // LONEMS_GAME_MOB_CHANNEL_STATS_H_

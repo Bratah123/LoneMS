@@ -622,7 +622,9 @@ ObjectId MobPool::Insert(mob::Mob mob, const mob::MobAppearType appear,
     }
   }
   if (server::GetServerSettings().mob_maple_points_enabled) {
-    mob.set_maple_point_reward(stats.maple_points);
+    mob.set_maple_point_reward(mob.owned_template() != nullptr
+                                   ? mob::MobMaplePoints(mob.mob_template())
+                                   : stats.maple_points);
   }
   const FieldClock::time_point spawned = FieldClock::now();
   mob.StartRemoveTimer(spawned);

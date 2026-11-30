@@ -176,8 +176,8 @@ mob::ChangeableMobModifiers FieldSpawnScaleModifiers(const MobPool& pool) {
   if (const mob::ChangeableMobScaler* scaler = pool.mob_scaler()) {
     return scaler->modifiers();
   }
-  return mob::ChangeableMobModifiers{
-      .lowest_row_level = constants::kMinChangeableMobLevel};
+  return mob::ChangeableMobModifiers{.lowest_row_level =
+                                         constants::kMinChangeableMobLevel};
 }
 
 // Cash.img msg "%s's snow : %s" takes the speaker, then the message
@@ -2837,10 +2837,9 @@ void Field::HandleMobDeath(const ObjectId mob_id,
         inherited != nullptr
             ? pools_->mob_pool.SpawnScaledRevive(std::move(inherited), spawn,
                                                  mob_id, nullptr, user_pool_)
-            : pools_->mob_pool.SpawnAt(*revive, spawn,
-                                       mob::MobAppearType::kRevived,
-                                       static_cast<int32_t>(mob_id),
-                                       user_pool_),
+            : pools_->mob_pool.SpawnAt(
+                  *revive, spawn, mob::MobAppearType::kRevived,
+                  static_cast<int32_t>(mob_id), user_pool_),
         *dead.mob_template, now);
   }
   RemoveMobFromPool(mob_id, mob::MobLeaveType::kDie, now);
@@ -3109,16 +3108,16 @@ std::optional<ObjectId> Field::SpawnMobWithAppearOption(
   return id;
 }
 
-std::optional<ObjectId> Field::SpawnMobAtLevel(
-    const int32_t template_id, const int32_t x, const int32_t y,
-    const mob::MobAppearType appear, const int64_t max_hp,
-    const int32_t level) {
+std::optional<ObjectId> Field::SpawnMobAtLevel(const int32_t template_id,
+                                               const int32_t x, const int32_t y,
+                                               const mob::MobAppearType appear,
+                                               const int64_t max_hp,
+                                               const int32_t level) {
   const wz::MobTemplate* base = wz::MobInfo::Get().GetMobTemplate(template_id);
   std::shared_ptr<const wz::MobTemplate> owned =
       base != nullptr
-          ? mob::ScaleChangeableMob(*base, level,
-                                    FieldSpawnScaleModifiers(pools_->mob_pool),
-                                    false)
+          ? mob::ScaleChangeableMob(
+                *base, level, FieldSpawnScaleModifiers(pools_->mob_pool), false)
           : nullptr;
   if (owned == nullptr) {
     return SpawnMobWithMaxHp(template_id, x, y, appear, max_hp);
@@ -4239,8 +4238,7 @@ void Field::OnUserInDebuffArea(user::User& user, const combat::HitRequest& hit,
           ? wz::SkillInfo::Get().GetMobSkillLevelData(skill, level)
           : nullptr;
   if (data == nullptr) {
-    RefuseUnsourcedHit(user, hit, "a debuff area tick names no 211 level",
-                       now);
+    RefuseUnsourcedHit(user, hit, "a debuff area tick names no 211 level", now);
     return;
   }
   if (hit.damage != 0) {
@@ -4259,9 +4257,8 @@ void Field::OnUserInDebuffArea(user::User& user, const combat::HitRequest& hit,
     }
     return;
   }
-  if (!pools_->affected_area_pool.TakeUserTick(area->id, user.character_id(),
-                                               kDebuffAreaReportMinInterval,
-                                               now)) {
+  if (!pools_->affected_area_pool.TakeUserTick(
+          area->id, user.character_id(), kDebuffAreaReportMinInterval, now)) {
     return;
   }
   const AffectedArea placed = *area;
@@ -5018,9 +5015,8 @@ bool Field::RunBanMapHook(const user::User& user, const int32_t template_id,
     return std::ranges::find(ban_map_hook_calls_, user.character_id(),
                              &BanMapHookCall::character_id);
   };
-  if (const auto recent = find_call();
-      recent != ban_map_hook_calls_.end() &&
-      now - recent->at < kBanMapHookInterval) {
+  if (const auto recent = find_call(); recent != ban_map_hook_calls_.end() &&
+                                       now - recent->at < kBanMapHookInterval) {
     return recent->handled;
   }
   const bool handled = instance_->owner()->OnBanMap(
@@ -6032,9 +6028,13 @@ FieldMobProfile Field::ResolveMobProfile(const int32_t template_id) const {
   const int64_t max_hp = mob_template->final_max_hp() > 0
                              ? mob_template->final_max_hp()
                              : mob_template->max_hp();
+  const int32_t base_maple_points =
+      mob_template != mob_pool_->ChannelTemplateOf(template_id)
+          ? mob::MobMaplePoints(*mob_template)
+          : spawn_stats.maple_points;
   const int32_t maple_points =
-      settings.mob_maple_points_enabled && spawn_stats.maple_points > 0
-          ? settings.ApplyNxRate(spawn_stats.maple_points)
+      settings.mob_maple_points_enabled && base_maple_points > 0
+          ? settings.ApplyNxRate(base_maple_points)
           : 0;
   return {.mob_template = mob_template,
           .max_hp = max_hp,
