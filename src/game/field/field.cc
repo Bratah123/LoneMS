@@ -6521,6 +6521,8 @@ std::optional<ObjectId> Field::DropMesoFromMob(
   }
   Drop drop;
   drop.meso = meso;
+  drop.pickable = false;
+  drop.pet_may_pick_up = false;
   return SpawnMobDrop(user, mob_id, std::move(drop), now);
 }
 
@@ -6585,7 +6587,8 @@ size_t Field::FindMesoDrops(const user::User& user,
     }
     if (!drop.is_money() || !drop.IsShown(now) ||
         !drop.IsVisibleTo(user.character_id()) ||
-        !drop.CanPickUp(user.character_id(), now) ||
+        (drop.owner_id != user.character_id() &&
+         !drop.CanPickUp(user.character_id(), now)) ||
         !rect.Contains(FieldPoint{.x = drop.x, .y = drop.y})) {
       continue;
     }
@@ -6937,6 +6940,9 @@ std::optional<int32_t> Field::OnDropPickUp(user::User& user,
     // The pickup loop 0x6F0907 needs nState 3, landed after the delay and arc
     refusal = "the drop has not appeared yet";
     message = DropPickUpMessageType::kUnavailable;
+  } else if (!drop->pickable) {
+    user.inventory().RefusePickUp(DropPickUpMessageType::kCannotPickUp);
+    return std::nullopt;
   } else if (!drop->CanPickUp(user.character_id(), now)) {
     refusal = "the drop belongs to another character";
     message = DropPickUpMessageType::kCannotPickUp;
