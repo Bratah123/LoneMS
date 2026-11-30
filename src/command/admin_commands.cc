@@ -51,9 +51,12 @@
 #include "game/item/body_part.h"
 #include "game/item/equipment_enchant.h"
 #include "game/item/ex_grade_option.h"
+#include "game/item/item.h"
 #include "game/item/item_slot.h"
 #include "game/item/item_upgrade.h"
+#include "game/item/nebulite.h"
 #include "game/item/potential.h"
+#include "game/item/soul_weapon.h"
 #include "game/item/zero_weapon.h"
 #include "game/job/job.h"
 #include "game/mob/elite_mob/elite_mob.h"
@@ -99,6 +102,7 @@
 #include "user/user.h"
 #include "util/ascii.h"
 #include "util/log.h"
+#include "util/rng.h"
 #include "util/time.h"
 #include "world/channel.h"
 #include "world/guild/guild_service.h"
@@ -1281,6 +1285,7 @@ enum class EndgameOption : uint16_t {
   kMaxHpR = 40045,
   kPadR = 40051,
   kMadR = 40052,
+  kCriticalDamageMin = 40056,
   kAllStatR = 40086,
   kIgnoreTargetDef35 = 40291,
   kIgnoreTargetDef40 = 40292,
@@ -1378,16 +1383,29 @@ struct EndgameIgnoreDefense {
   EndgameOption second = EndgameOption::kIgnoreTargetDef40;
 };
 
+[[nodiscard]] bool IsEndgameOptionFit(const EndgameOption option,
+                                      const game::item::ItemSlotEquip& equip,
+                                      const wz::ItemTemplate& item) {
+  const wz::ItemOptionEntry* entry =
+      wz::ItemOptionInfo::Get().GetItemOption(std::to_underlying(option));
+  return entry != nullptr &&
+         entry->req_level() <= game::item::GetPotentialLevel(equip, item) &&
+         wz::IsOptionTypeForPart(entry->option_type(),
+                                 game::item::GetOptionPart(equip.base.item_id));
+}
+
+[[nodiscard]] bool IsEndgameCriticalGloves(
+    const game::item::ItemSlotEquip& equip, const wz::ItemTemplate& item) {
+  return game::item::GetOptionPart(equip.base.item_id) ==
+             wz::OptionPart::kGloves &&
+         IsEndgameOptionFit(EndgameOption::kCriticalDamageMin, equip, item);
+}
+
 [[nodiscard]] std::optional<EndgameIgnoreDefense> FindEndgameIgnoreDefense(
     const game::item::ItemSlotEquip& equip, const wz::ItemTemplate& item) {
-  const wz::OptionPart part = game::item::GetOptionPart(equip.base.item_id);
-  const int32_t level = game::item::GetPotentialLevel(equip, item);
   std::vector<EndgameOption> fitting;
   for (const EndgameOption option : kEndgameIgnoreDefenseOptions) {
-    const wz::ItemOptionEntry* entry =
-        wz::ItemOptionInfo::Get().GetItemOption(std::to_underlying(option));
-    if (entry != nullptr && entry->req_level() <= level &&
-        wz::IsOptionTypeForPart(entry->option_type(), part)) {
+    if (IsEndgameOptionFit(option, equip, item)) {
       fitting.push_back(option);
     }
   }
@@ -1401,15 +1419,20 @@ struct EndgameIgnoreDefense {
 
 void SetEndgamePotential(
     game::item::ItemSlotEquip& equip, const EndgamePotential& potential,
-    const std::optional<EndgameIgnoreDefense> ignore_defense) {
-  const EndgameOption second =
-      ignore_defense ? ignore_defense->strongest : potential.attack;
-  const EndgameOption third =
-      ignore_defense ? ignore_defense->second : potential.stat;
+    const std::optional<EndgameIgnoreDefense> ignore_defense,
+    const bool critical_gloves) {
+  std::array<EndgameOption, game::item::kMainPotentialOptionCount> main = {
+      potential.attack, potential.attack, potential.stat};
+  if (critical_gloves) {
+    main.fill(EndgameOption::kCriticalDamageMin);
+  } else if (ignore_defense) {
+    main[1] = ignore_defense->strongest;
+    main[2] = ignore_defense->second;
+  }
   const std::array<EndgameOption, game::item::kPotentialOptionCount> lines = {
-      potential.attack,
-      second,
-      third,
+      main[0],
+      main[1],
+      main[2],
       potential.bonus_attack,
       potential.bonus_attack,
       potential.bonus_stat};
@@ -1521,6 +1544,135 @@ struct EndgameFlameTypes {
   return true;
 }
 
+constexpr int32_t kEndgameBossDamageNebulite = 3'064'431;
+constexpr int32_t kEndgameIgnoreDefenseNebulite = 3'064'350;
+constexpr int32_t kEndgameTotalDamageNebulite = 3'064'291;
+constexpr int32_t kEndgameAttackRateNebulite = 3'064'221;
+constexpr int32_t kEndgameMagicAttackRateNebulite = 3'064'231;
+constexpr int32_t kEndgameAllStatRateNebulite = 3'064'311;
+constexpr int32_t kEndgameMaxHpRateNebulite = 3'064'181;
+
+using EndgameNebulites = std::array<int32_t, 5>;
+
+[[nodiscard]] EndgameNebulites GetEndgameNebulites(
+    const EndgamePotential& potential) {
+  return {kEndgameBossDamageNebulite, kEndgameIgnoreDefenseNebulite,
+          kEndgameTotalDamageNebulite,
+          potential.attack == EndgameOption::kMadR
+              ? kEndgameMagicAttackRateNebulite
+              : kEndgameAttackRateNebulite,
+          potential.stat == EndgameOption::kMaxHpR
+              ? kEndgameMaxHpRateNebulite
+              : kEndgameAllStatRateNebulite};
+}
+
+[[nodiscard]] bool MountEndgameNebulite(game::item::ItemSlotEquip& equip,
+                                        const wz::ItemTemplate& item,
+                                        const game::character::Gender gender,
+                                        const EndgameNebulites& nebulites) {
+  if (game::item::CheckSocketCreate({.equip = equip, .equip_item = item},
+                                    gender)) {
+    return false;
+  }
+  game::item::ItemSlotEquip socketed = equip;
+  game::item::AddSocket(socketed);
+  for (const int32_t nebulite : nebulites) {
+    if (!game::item::CheckNebuliteMount(
+            {.equip = socketed, .equip_item = item}, gender, nebulite)) {
+      game::item::MountNebulite(socketed, nebulite);
+      equip = std::move(socketed);
+      return true;
+    }
+  }
+  return false;
+}
+
+[[nodiscard]] bool ApplyEndgameHammers(game::item::ItemSlotEquip& equip,
+                                       const wz::ItemTemplate& item,
+                                       util::Rng& rng) {
+  const bool zero_weapon = game::item::IsZeroWeaponItem(equip.base.item_id);
+  bool hammered = false;
+  while (!game::item::CheckHammerUpgrade({.equip = equip, .equip_item = item},
+                                         zero_weapon) &&
+         game::item::UseHammer(nullptr, equip, rng)) {
+    hammered = true;
+  }
+  return hammered;
+}
+
+[[nodiscard]] int32_t FindEndgameSoulSocket(
+    const game::item::ItemSlotEquip& equip, const wz::ItemTemplate& item) {
+  int32_t best_socket = 0;
+  int32_t best_soul_max = 0;
+  for (const wz::ItemTemplate& enchanter : wz::ItemInfo::Get().items()) {
+    if (!game::item::IsItemSkillSocketUpgradeItem(enchanter.item_id()) ||
+        game::item::CheckItemSkillSocketModifyEquipItem(
+            enchanter, false, {.equip = equip, .equip_item = item})) {
+      continue;
+    }
+    const int32_t socket_id =
+        game::item::GetItemSkillSocketId(enchanter.item_id());
+    const wz::ItemSkillSocket* socket =
+        wz::ItemOptionInfo::Get().GetItemSkillSocket(socket_id);
+    if (socket != nullptr && socket->soul_max > best_soul_max) {
+      best_socket = socket_id;
+      best_soul_max = socket->soul_max;
+    }
+  }
+  return best_socket;
+}
+
+[[nodiscard]] bool ApplyEndgameSoul(game::item::ItemSlotEquip& equip,
+                                    const wz::ItemTemplate& item,
+                                    const bool magic) {
+  if (game::character::GetWeaponType(equip.base.item_id) == WeaponType::kNone ||
+      game::item::IsZeroWeaponItem(equip.base.item_id)) {
+    return false;
+  }
+  const int32_t socket_id = FindEndgameSoulSocket(equip, item);
+  if (socket_id == 0) {
+    return false;
+  }
+  game::item::ItemSlotEquip socketed = equip;
+  game::item::SetSoulSocket(socketed, socket_id);
+  const int32_t level = game::item::GetSoulOptionLevel(item);
+  const wz::ItemSkillOption* best_soul = nullptr;
+  int32_t best_option = 0;
+  int32_t best_rate = 0;
+  for (const wz::ItemTemplate& soul : wz::ItemInfo::Get().items()) {
+    const wz::ItemSkillOption* option =
+        game::item::IsItemSkillOptionUpgradeItem(soul.item_id())
+            ? wz::ItemOptionInfo::Get().GetItemSkillOption(
+                  game::item::GetItemSkillOptionId(soul.item_id()))
+            : nullptr;
+    if (option == nullptr ||
+        game::item::CheckItemSkillOptionModifyEquipItem(
+            soul, false, {.equip = socketed, .equip_item = item})) {
+      continue;
+    }
+    for (const wz::ItemSkillTempOption& temp : option->temp_options) {
+      const wz::ItemOptionLevelData* data =
+          wz::FindItemOptionLevel(temp.option_id, level);
+      if (data == nullptr) {
+        continue;
+      }
+      const int32_t rate = magic ? data->inc_mad_r() : data->inc_pad_r();
+      if (rate > best_rate) {
+        best_soul = option;
+        best_option = temp.option_id;
+        best_rate = rate;
+      }
+    }
+  }
+  if (best_soul == nullptr) {
+    return false;
+  }
+  game::item::SetSoul(socketed, best_soul->option_id,
+                      static_cast<uint16_t>(best_option));
+  equip = std::move(socketed);
+  return true;
+}
+
 constexpr uint8_t kEndgameEquipIgnoreDefenseRate = 10;
 
 constexpr int32_t kEndgameAttackWeight = 4;
@@ -1607,9 +1759,11 @@ constexpr auto kEndgameScanSlots = std::to_array<EndgameScanSlot>({
 
 LONEMS_COMMAND("endgame", kTester, "",
                "Gives you end-game gear of your job at up to 15 stars, "
-               "every slot scrolled, max flames, legendary lines, two ignore "
-               "defense lines on weapon, secondary and emblem and ignore "
-               "defense on every piece.") {
+               "hammered and every slot scrolled, max flames, legendary "
+               "lines, two ignore defense lines on weapon, secondary and "
+               "emblem, minimum critical damage lines on the gloves, an S "
+               "nebulite in each socketable piece, a soul on the weapon and "
+               "ignore defense on every piece.") {
   user::User& user = context.user();
   const game::character::CharacterStat& stat =
       user.character_data().character_stat();
@@ -1740,11 +1894,20 @@ LONEMS_COMMAND("endgame", kTester, "",
       });
   const EndgamePotential potential = GetEndgamePotential(job);
   const EndgameFlameTypes flame_types = GetEndgameFlameTypes(potential);
+  const EndgameNebulites nebulites = GetEndgameNebulites(potential);
+  const auto gender = static_cast<game::character::Gender>(stat.gender);
+  const bool magic = potential.attack == EndgameOption::kMadR;
+  util::Rng* const rng =
+      user.field() != nullptr ? user.field()->rng() : nullptr;
   size_t rolled = 0;
   size_t full_stars = 0;
   size_t ignore_defense_lines = 0;
   size_t scrolled = 0;
   size_t flamed = 0;
+  size_t hammered = 0;
+  size_t mounted = 0;
+  size_t souls = 0;
+  size_t critical_gloves = 0;
   std::string capped;
   for (auto& [position, equip] : given) {
     const wz::ItemTemplate* item =
@@ -1755,12 +1918,18 @@ LONEMS_COMMAND("endgame", kTester, "",
     const bool potential_part =
         !game::item::IsNoPotentialBodyPart(equip.base.item_id);
     std::optional<EndgameIgnoreDefense> ignore_defense;
+    const bool critical_part =
+        potential_part && IsEndgameCriticalGloves(equip, *item);
     if (potential_part) {
       ignore_defense = FindEndgameIgnoreDefense(equip, *item);
-      SetEndgamePotential(equip, potential, ignore_defense);
+      SetEndgamePotential(equip, potential, ignore_defense, critical_part);
     }
+    const bool hammer =
+        rng != nullptr && ApplyEndgameHammers(equip, *item, *rng);
     const bool traced = ApplyEndgameSpellTraces(equip, *item);
     const bool flame = ApplyEndgameFlame(equip, *item, flame_types);
+    const bool nebulite = MountEndgameNebulite(equip, *item, gender, nebulites);
+    const bool soul = ApplyEndgameSoul(equip, *item, magic);
     equip.item.imdr = std::max(equip.item.imdr, kEndgameEquipIgnoreDefenseRate);
     const uint8_t stars = GetEndgameStarForce(equip, *item);
     if (stars > 0) {
@@ -1779,6 +1948,10 @@ LONEMS_COMMAND("endgame", kTester, "",
     ignore_defense_lines += ignore_defense ? 1 : 0;
     scrolled += traced ? 1 : 0;
     flamed += flame ? 1 : 0;
+    hammered += hammer ? 1 : 0;
+    mounted += nebulite ? 1 : 0;
+    souls += soul ? 1 : 0;
+    critical_gloves += critical_part ? 1 : 0;
   }
   context.Reply(
       "Gave {} end-game items for job {}, {} with potential, {} at {} stars, "
@@ -1786,6 +1959,10 @@ LONEMS_COMMAND("endgame", kTester, "",
       "defense on each.",
       granted, job, rolled, full_stars, game::constants::kMaxHyperUpgrade,
       scrolled, flamed, ignore_defense_lines, kEndgameEquipIgnoreDefenseRate);
+  context.Reply(
+      "{} hammered, {} with a nebulite, {} soul weapon, {} gloves with three "
+      "minimum critical damage lines.",
+      hammered, mounted, souls, critical_gloves);
   if (!capped.empty()) {
     context.ReplyWrapped(
         ReplyStyle::kNote,

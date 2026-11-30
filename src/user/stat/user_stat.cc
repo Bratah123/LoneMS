@@ -376,6 +376,9 @@ bool UserStat::IncPop(const int32_t delta, const bool show_message) {
 }
 
 void UserStat::IncHp(const int32_t delta, const HpRecoveryKind kind) {
+  if (delta < 0 && user_.combat().invulnerable()) {
+    return;
+  }
   const bool heal = delta > 0 && !user_.dead();
   const int32_t applied = heal ? UndeadHpDelta(delta, kind) : delta;
   const bool died = ChangeHp(applied);

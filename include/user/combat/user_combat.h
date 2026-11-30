@@ -258,6 +258,10 @@ class UserCombat {
   }
   void ArmOnekill(const PendingOnekill& pending) { pending_onekill_ = pending; }
   void ClearOnekill() { pending_onekill_.reset(); }
+  [[nodiscard]] bool invulnerable() const { return invulnerable_; }
+  void set_invulnerable(const bool invulnerable) {
+    invulnerable_ = invulnerable;
+  }
   [[nodiscard]] std::chrono::steady_clock::time_point mob_ban_ready_at() const {
     return mob_ban_ready_at_;
   }
@@ -411,6 +415,7 @@ class UserCombat {
     std::chrono::steady_clock::time_point expire;
   };
   std::optional<PendingOnekill> pending_onekill_;
+  bool invulnerable_ = false;
   std::chrono::steady_clock::time_point mob_ban_ready_at_;
   game::revive::DeathProtection death_protection_;
   game::combat::GrenadeSlots grenades_;
