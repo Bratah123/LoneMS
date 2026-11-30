@@ -5159,7 +5159,7 @@ void Field::RefreshMobBuffStage(const ObjectId mob_id,
 
 void Field::ForceUserDeath(user::User& user, const uint8_t effect,
                            const FieldClock::time_point now) {
-  if (user.dead() || user.field() != this) {
+  if (user.dead() || user.field() != this || user.combat().invulnerable()) {
     return;
   }
   FieldClock::time_point deadline = now + constants::kOnekillAnswerWindow;

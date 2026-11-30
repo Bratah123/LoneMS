@@ -5,11 +5,13 @@
 #include <cassert>
 #include <chrono>
 #include <format>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <span>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 #include "game/character/character_stat.h"
 #include "game/constants/boss/boss_constants.h"
@@ -226,6 +228,16 @@ void KillOnLapidificationExpiry(User& user, const LapidificationState& ended,
 
 void UserBuffs::SetTemporaryStat(
     const std::span<const game::stat::TemporaryStatEntry> stats) {
+  if (user_.combat().invulnerable() &&
+      std::ranges::any_of(stats, game::mob::IsMobDiseaseEntry)) {
+    std::vector<game::stat::TemporaryStatEntry> kept;
+    std::ranges::remove_copy_if(stats, std::back_inserter(kept),
+                                game::mob::IsMobDiseaseEntry);
+    if (!kept.empty()) {
+      SetTemporaryStat(kept);
+    }
+    return;
+  }
   // The client reads no nBuffTimeR, so the server lengthens its own casts
   const game::stat::DurationRate rate{
       .reason = user_.skills().mutable_casting_skill_id(),

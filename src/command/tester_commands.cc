@@ -337,6 +337,9 @@ constexpr int32_t kDamageCapCommandReason = game::skill::SkillIdValue(
 constexpr int32_t kDamageCapCommandCap = 2'100'000'000;
 constexpr int32_t kDamageCapCommandBonus =
     kDamageCapCommandCap - game::combat::kDefaultDamageOver;
+constexpr int32_t kCriticalRateCommandReason = game::skill::SkillIdValue(
+    game::skill::SkillId::kMonsterBookSetMoleKingPower);
+constexpr int32_t kCriticalRateCommandBonus = 100;
 
 int32_t LearnedSkillDamageOver(const game::character::CharacterData& character,
                                const int32_t skill_id) {
@@ -363,15 +366,14 @@ int32_t HighestSkillDamageOver(
   return highest;
 }
 
-const game::stat::TemporaryStatEntry* FindDamageCapCommandEntry(
-    const user::User& user) {
+const game::stat::TemporaryStatEntry* FindCommandTemporaryStat(
+    const user::User& user, const game::stat::CharacterTemporaryStat stat,
+    const int32_t reason) {
   const std::span<const game::stat::TemporaryStatEntry> entries =
       user.buffs().temporary_stats().entries();
   const auto found = std::ranges::find_if(
-      entries, [](const game::stat::TemporaryStatEntry& entry) {
-        return entry.stat ==
-                   game::stat::CharacterTemporaryStat::kIndieMaxDamageOver &&
-               entry.reason == kDamageCapCommandReason;
+      entries, [stat, reason](const game::stat::TemporaryStatEntry& entry) {
+        return entry.stat == stat && entry.reason == reason;
       });
   return found == entries.end() ? nullptr : &*found;
 }
@@ -386,7 +388,9 @@ LONEMS_COMMAND("damagecap", kTester, "",
     return;
   }
   user::User& user = context.user();
-  if (FindDamageCapCommandEntry(user) != nullptr) {
+  if (FindCommandTemporaryStat(
+          user, game::stat::CharacterTemporaryStat::kIndieMaxDamageOver,
+          kDamageCapCommandReason) != nullptr) {
     user.buffs().ResetTemporaryStat(kDamageCapCommandReason);
     context.Reply("Damage cap off.");
     return;
@@ -410,6 +414,69 @@ LONEMS_COMMAND("damagecap", kTester, "",
         "turns negative in the client and the attack is refused.",
         highest_cap, game::constants::kMaxDamageLine);
   }
+}
+
+LONEMS_COMMAND("critrate", kTester, "",
+               "Toggles a 100% critical rate on every attack (IndieCr).") {
+  if (!context.args().empty()) {
+    context.Reply("Usage: !critrate");
+    return;
+  }
+  user::User& user = context.user();
+  if (FindCommandTemporaryStat(user,
+                               game::stat::CharacterTemporaryStat::kIndieCr,
+                               kCriticalRateCommandReason) != nullptr) {
+    user.buffs().ResetTemporaryStat(kCriticalRateCommandReason);
+    context.Reply("Critical rate bonus off.");
+    return;
+  }
+  const std::array entries = {game::stat::TemporaryStatEntry{
+      .stat = game::stat::CharacterTemporaryStat::kIndieCr,
+      .value = kCriticalRateCommandBonus,
+      .reason = kCriticalRateCommandReason,
+      .expire = game::stat::TemporaryStatClock::time_point::max()}};
+  user.buffs().SetTemporaryStat(entries);
+  context.Reply(
+      "Critical rate bonus on: +{}% critical rate, so every attack whose "
+      "skill does not set its own rate is a critical hit.",
+      kCriticalRateCommandBonus);
+}
+
+LONEMS_COMMAND("god", kTester, "",
+               "Toggles taking no HP loss, no mob diseases and no forced "
+               "deaths.") {
+  if (!context.args().empty()) {
+    context.Reply("Usage: {}god", kCommandPrefix);
+    return;
+  }
+  user::User& user = context.user();
+  if (user.combat().invulnerable()) {
+    user.combat().set_invulnerable(false);
+    context.Reply("God mode off.");
+    return;
+  }
+  if (user.dead()) {
+    context.Reply("Revive first, then turn god mode on.");
+    return;
+  }
+  std::vector<int32_t> disease_reasons;
+  for (const game::stat::TemporaryStatEntry& entry :
+       user.buffs().temporary_stats().entries()) {
+    if (game::mob::IsMobDiseaseEntry(entry) &&
+        !std::ranges::contains(disease_reasons, entry.reason)) {
+      disease_reasons.push_back(entry.reason);
+    }
+  }
+  for (const int32_t reason : disease_reasons) {
+    user.buffs().ResetTemporaryStat(reason);
+  }
+  user.combat().set_invulnerable(true);
+  user.stat().IncHp(user.stat().basic_stat().mhp);
+  user.stat().IncMp(user.stat().basic_stat().mmp);
+  context.Reply(
+      "God mode on: hits, damage areas and one-kill skills take no HP, mob "
+      "diseases are not applied, and HP and MP are refilled. It lasts until "
+      "you turn it off or leave the channel.");
 }
 
 LONEMS_COMMAND("wp", kTester, "<amount>", "Gains (or loses) Zero WP.") {
