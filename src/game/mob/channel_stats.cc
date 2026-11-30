@@ -413,44 +413,203 @@ struct JobLineFieldRange {
   int32_t last;
 };
 
-// evan_story forestOfTheDead, Decaying Coolie Zombie 9001027
-constexpr JobLineFieldRange kEvanForestOfTheDead = {.first = 921110100,
-                                                    .last = 921110100};
-// evan_story deepInsideTheClocktower, Secret Master Soul Teddy 9001028
-constexpr JobLineFieldRange kEvanDeepInsideTheClocktower = {.first = 922030002,
-                                                            .last = 922030002};
-// evan_story pirateHideout, quest 22587 Ship Captain and Ship Kru
-constexpr JobLineFieldRange kEvanPirateHideout = {.first = 925110001,
-                                                  .last = 925110001};
-// Back Yard Jars, Evan quest 22409, Jar and Ginseng Jar 9300884 / 9300885
-constexpr JobLineFieldRange kEvanBackYardJars = {.first = 925110010,
-                                                 .last = 925110010};
-// Dangerous Rocky Mountain, Aran quest 21752, Primitive Thief Boar 9001024
-constexpr JobLineFieldRange kAranDangerousRockyMountain = {.first = 930010001,
-                                                           .last = 930010001};
+// Maple Island, Coco Island and Explorer starter tutorial fields
+constexpr JobLineFieldRange kStarterIslands = {.first = 0, .last = 4000099};
+// Cold Forest 3, Aran tutorial mob 9300383
+constexpr JobLineFieldRange kAranColdForestTutorial = {.first = 140090300,
+                                                       .last = 140090300};
+// Resistance Headquarters Training Rooms A through D
+constexpr JobLineFieldRange kResistanceTrainingRooms = {.first = 310010100,
+                                                        .last = 310010400};
 // Zero's Mirror World dungeons and story scenes, Kritias 329 excluded
 constexpr JobLineFieldRange kZeroMirrorWorld = {.first = 321100000,
                                                 .last = 328999999};
 // Jett's Nautilus hidden streets: Blast Furnace, Black Barrier Cave
 constexpr JobLineFieldRange kJettHiddenStreet = {.first = 552000000,
                                                  .last = 552999999};
+// Hayato and Kanna Honnou-ji tutorial fields, public Momijigaoka excluded
+constexpr JobLineFieldRange kSengokuTutorial = {.first = 807100000,
+                                                .last = 807100199};
 // Beast Tamer's Arboren, Tournament of Heroes and Ossyria story fields
 constexpr JobLineFieldRange kBeastTamerStory = {.first = 866000000,
                                                 .last = 866999999};
+// Explorer 2nd job Bowman Test Site
+constexpr JobLineFieldRange kBowmanTestSite = {.first = 910070000,
+                                               .last = 910070000};
+// Dual Blade quest 2631 Jeppi's Hideout
+constexpr JobLineFieldRange kDualBladeJeppi = {.first = 910100200,
+                                               .last = 910100200};
+// Explorer 2nd job Magician Test Site
+constexpr JobLineFieldRange kMagicianTestSite = {.first = 910140000,
+                                                 .last = 910140000};
+// Luminous tutorial and augury hidden streets
+constexpr JobLineFieldRange kLuminousForestStory = {.first = 910141000,
+                                                    .last = 910142120};
+// Mercedes and Shade Black Road tutorial scenes
+constexpr JobLineFieldRange kHeroesBlackRoad = {.first = 910150000,
+                                                .last = 910150301};
+// Explorer 2nd job Warrior Test Site
+constexpr JobLineFieldRange kWarriorTestSite = {.first = 910230000,
+                                                .last = 910230000};
+// Dual Blade hidden streets and Dual Wield Dojo
+constexpr JobLineFieldRange kDualBladeDojo = {.first = 910350000,
+                                              .last = 910350300};
+// Explorer 2nd job Thief Test Site
+constexpr JobLineFieldRange kThiefTestSite = {.first = 910370000,
+                                              .last = 910370000};
+// Mercedes quest Audish's Ambush
+constexpr JobLineFieldRange kMercedesAudish = {.first = 910510410,
+                                               .last = 910510410};
+// Dual Blade Mu Young's Storage
+constexpr JobLineFieldRange kDualBladeStorage = {.first = 910510700,
+                                                 .last = 910510700};
+// Explorer 3rd and 4th job Radiant Crystal Passageway
+constexpr JobLineFieldRange kExplorerJobHall = {.first = 910540000,
+                                                .last = 910540500};
+// Evan, Hayato and Luminous Golem's Temple story instances
+constexpr JobLineFieldRange kStoryGolemTemple = {.first = 910600000,
+                                                 .last = 910600101};
+// Explorer 2nd job Pirate Test Site
+constexpr JobLineFieldRange kPirateTestSite = {.first = 912040000,
+                                               .last = 912040000};
+// Cannoneer On Voyage tutorial fields
+constexpr JobLineFieldRange kCannoneerVoyage = {.first = 912060100,
+                                                .last = 912060500};
+// Cygnus 2nd job Second Drill Hall
+constexpr JobLineFieldRange kCygnusDrillHall = {.first = 913001000,
+                                                .last = 913001000};
+// Cygnus advancement Nightmare fields
+constexpr JobLineFieldRange kCygnusNightmare = {.first = 913031000,
+                                                .last = 913031003};
+// Mihile Hallowed Ground
+constexpr JobLineFieldRange kMihileHallowedGround = {.first = 913060000,
+                                                     .last = 913060000};
+// Mihile tutorial and knight training grounds
+constexpr JobLineFieldRange kMihileStory = {.first = 913070000,
+                                            .last = 913070800};
+// Aran Black Road tutorial fields
+constexpr JobLineFieldRange kAranTutorial = {.first = 914000000,
+                                             .last = 914000500};
+// Aran story instances including Battle Against Maha and Black Crow
+constexpr JobLineFieldRange kAranStoryInstances = {.first = 914020000,
+                                                   .last = 914022200};
+// Phantom Suspicious Airship tutorial fields
+constexpr JobLineFieldRange kPhantomAirship = {.first = 915000000,
+                                               .last = 915000500};
+// Phantom treasure vault story fields
+constexpr JobLineFieldRange kPhantomVaults = {.first = 915010000,
+                                              .last = 915010201};
+// Shade Orbis and Maple story instances
+constexpr JobLineFieldRange kShadeVaults = {.first = 915020000,
+                                            .last = 915020202};
+// evan_story forestOfTheDead, Decaying Coolie Zombie 9001027
+constexpr JobLineFieldRange kEvanForestOfTheDead = {.first = 921110100,
+                                                    .last = 921110100};
+// evan_story Frog House and deepInsideTheClocktower
+constexpr JobLineFieldRange kEvanClocktowerStory = {.first = 922030001,
+                                                    .last = 922030002};
+// Cygnus advancement Secret Library
+constexpr JobLineFieldRange kCygnusSecretLibrary = {.first = 922030400,
+                                                    .last = 922030400};
+// evan_story Sea of Silence, mob 9001025
+constexpr JobLineFieldRange kEvanSeaOfSilence = {.first = 923030000,
+                                                 .last = 923030000};
+// Demon Slayer and Demon Avenger 4th job story fields
+constexpr JobLineFieldRange kDemonJobStory = {.first = 924020000,
+                                              .last = 924020020};
+// evan_story pirateHideout, quest 22587 Ship Captain and Ship Kru
+constexpr JobLineFieldRange kEvanPirateHideout = {.first = 925110001,
+                                                  .last = 925110001};
+// Back Yard Jars, Evan quest 22409, Jar and Ginseng Jar 9300884 / 9300885
+constexpr JobLineFieldRange kEvanBackYardJars = {.first = 925110010,
+                                                 .last = 925110010};
+// Demon tutorial and 4th job Temple of the Past fields
+constexpr JobLineFieldRange kDemonTempleOfTime = {.first = 927000000,
+                                                  .last = 927000110};
+// Mihile Temple of Darkness Corridor
+constexpr JobLineFieldRange kMihileTemple = {.first = 927010000,
+                                             .last = 927010000};
+// Luminous tutorial Destroyed Temple of Time fields
+constexpr JobLineFieldRange kLuminousTemple = {.first = 927020000,
+                                               .last = 927020100};
+// Shade tutorial Destroyed Temple of Time fields
+constexpr JobLineFieldRange kShadeTemple = {.first = 927030000,
+                                            .last = 927030070};
+// Dangerous Rocky Mountain, Aran quest 21752, Primitive Thief Boar 9001024
+constexpr JobLineFieldRange kAranDangerousRockyMountain = {.first = 930010001,
+                                                           .last = 930010001};
+// Luminous augury Fairy Forest and Queensheart Forest
+constexpr JobLineFieldRange kLuminousGuwaru = {.first = 930020000,
+                                               .last = 930020001};
+// Resistance tutorial Dangerous Hide-and-Seek fields
+constexpr JobLineFieldRange kResistanceTutorial = {.first = 931000000,
+                                                   .last = 931000500};
+// Mercedes Puppeteer's Room story fields
+constexpr JobLineFieldRange kMercedesPuppeteer = {.first = 931040000,
+                                                  .last = 931040011};
+// Demon, Evan and Xenon Edelstein story hidden streets
+constexpr JobLineFieldRange kEdelsteinJobStory = {.first = 931050000,
+                                                  .last = 931050990};
 // Xenon's tutorial, the Forgotten Laboratory Silo of quest 23691
 constexpr JobLineFieldRange kXenonTutorial = {.first = 931060000,
                                               .last = 931060099};
+// Kaiser and Angelic Buster Pantheon and Heliseum tutorial fields
+constexpr JobLineFieldRange kNovaTutorial = {.first = 940000000,
+                                             .last = 940002040};
+// Shade tutorial Other Side of Consciousness fields
+constexpr JobLineFieldRange kShadeTutorial = {.first = 940200000,
+                                              .last = 940200060};
 
 constexpr auto kJobLineFields = std::to_array<JobLineFieldRange>({
-    kEvanForestOfTheDead,
-    kEvanDeepInsideTheClocktower,
-    kEvanPirateHideout,
-    kEvanBackYardJars,
-    kAranDangerousRockyMountain,
+    kStarterIslands,
+    kAranColdForestTutorial,
+    kResistanceTrainingRooms,
     kZeroMirrorWorld,
     kJettHiddenStreet,
+    kSengokuTutorial,
     kBeastTamerStory,
+    kBowmanTestSite,
+    kDualBladeJeppi,
+    kMagicianTestSite,
+    kLuminousForestStory,
+    kHeroesBlackRoad,
+    kWarriorTestSite,
+    kDualBladeDojo,
+    kThiefTestSite,
+    kMercedesAudish,
+    kDualBladeStorage,
+    kExplorerJobHall,
+    kStoryGolemTemple,
+    kPirateTestSite,
+    kCannoneerVoyage,
+    kCygnusDrillHall,
+    kCygnusNightmare,
+    kMihileHallowedGround,
+    kMihileStory,
+    kAranTutorial,
+    kAranStoryInstances,
+    kPhantomAirship,
+    kPhantomVaults,
+    kShadeVaults,
+    kEvanForestOfTheDead,
+    kEvanClocktowerStory,
+    kCygnusSecretLibrary,
+    kEvanSeaOfSilence,
+    kDemonJobStory,
+    kEvanPirateHideout,
+    kEvanBackYardJars,
+    kDemonTempleOfTime,
+    kMihileTemple,
+    kLuminousTemple,
+    kShadeTemple,
+    kAranDangerousRockyMountain,
+    kLuminousGuwaru,
+    kResistanceTutorial,
+    kMercedesPuppeteer,
+    kEdelsteinJobStory,
     kXenonTutorial,
+    kNovaTutorial,
+    kShadeTutorial,
 });
 
 struct NormalMobPoints {
@@ -492,23 +651,20 @@ constexpr int64_t kMaxBuffedDefenseRate = 10000;
 constexpr int64_t kMaxBuffedHp =
     std::numeric_limits<int64_t>::max() / kMaxBuffedDefenseRate;
 constexpr int64_t kMaxBuffedExp = std::numeric_limits<int32_t>::max();
-// The lowest final level in the Ellinia catalog, lower mobs stay stock
-constexpr int32_t kMinBuffedLevel = 115;
-// Ellinia catalog fit: final level = 11.86 * stock level ^ 0.58
-constexpr double kBuffedLevelScale = 11.86024544401406;
-constexpr double kBuffedLevelExponent = 0.58;
-// Ellinia catalog fit: ln HP = a + b * level + c * level^2
-constexpr double kBuffedHpLogBase = 17.802020396582282;
-constexpr double kBuffedHpLogLevel = -0.054558277307653315;
-constexpr double kBuffedHpLogLevelSquared = 0.00031817109185197705;
-// Ellinia catalog fit: ln EXP = a + b * ln HP + c * ln level
-constexpr double kBuffedExpLogBase = 7.754815515885784;
-constexpr double kBuffedExpLogHp = 0.9584535673693624;
-constexpr double kBuffedExpLogLevel = -2.510961463863994;
-// Ellinia catalog fit: defense rate = a + b * ln HP + c * stock rate
-constexpr double kBuffedDefenseBase = -270.6090274991772;
-constexpr double kBuffedDefenseLogHp = 21.737886753481813;
-constexpr double kBuffedDefenseStockRate = 1.3469023240111866;
+// Monotone Ellinia fit: L = 255 * k * u^p / (1 + (k - 1) * u^p), u = L0 / 255
+constexpr double kBuffedLevelScale = 4.94;
+constexpr double kBuffedLevelExponent = 1.2794;
+// Monotone Ellinia fit: HP = L^3 * exp(a + c * L^2)
+constexpr double kBuffedHpLogBase = -0.9105700942988011;
+constexpr double kBuffedHpLogLevelSquared = 0.00012427328873119108;
+// Monotone Ellinia fit: ln EXP = a + b * ln(HP / (L + shift)^2)
+constexpr double kBuffedExpLevelShift = 20.0;
+constexpr double kBuffedExpLogBase = 5.613470645906835;
+constexpr double kBuffedExpLogRatio = 0.8742484740365697;
+// Monotone Ellinia fit: DEF = cp * stock + b * ln(1 + HP / href)
+constexpr double kBuffedDefenseStockScale = 1.3280199646164035;
+constexpr double kBuffedDefenseLogScale = 22.84294951516154;
+constexpr double kBuffedDefenseHpReference = 342833.4363866359;
 
 int64_t ClampRounded(const double value, const int64_t lower_bound,
                      const int64_t upper_bound) {
@@ -518,40 +674,53 @@ int64_t ClampRounded(const double value, const int64_t lower_bound,
 }
 
 int32_t BuffedLevel(const wz::MobTemplate& mob) {
+  const int32_t stock_level = std::clamp(mob.level(), 1, kMaxBuffedLevel);
+  const double normalized =
+      static_cast<double>(stock_level) / static_cast<double>(kMaxBuffedLevel);
+  const double powered = std::pow(normalized, kBuffedLevelExponent);
+  const double scaled =
+      (static_cast<double>(kMaxBuffedLevel) * kBuffedLevelScale * powered) /
+      (1.0 + ((kBuffedLevelScale - 1.0) * powered));
   return static_cast<int32_t>(
-      ClampRounded(kBuffedLevelScale *
-                       std::pow(static_cast<double>(std::max(mob.level(), 1)),
-                                kBuffedLevelExponent),
-                   1, kMaxBuffedLevel));
+      ClampRounded(scaled, stock_level, kMaxBuffedLevel));
 }
 
 bool HasBuffedStat(const wz::MobTemplate& mob) {
-  return mob.boss() == 0 && mob.exp() > 0 &&
-         BuffedLevel(mob) >= kMinBuffedLevel;
+  return mob.boss() == 0 && mob.exp() > 0 && mob.level() > 0;
 }
 
-int32_t BuffedDefenseRate(const double log_hp, const int32_t stock_rate) {
-  return static_cast<int32_t>(
-      ClampRounded(kBuffedDefenseBase + (kBuffedDefenseLogHp * log_hp) +
-                       (kBuffedDefenseStockRate * std::max(stock_rate, 0)),
-                   0, kMaxBuffedDefenseRate));
+int32_t BuffedDefenseRate(const int64_t max_hp, const int32_t stock_rate) {
+  const int64_t floor_rate =
+      std::clamp<int64_t>(stock_rate, 0, kMaxBuffedDefenseRate);
+  const double bonus =
+      kBuffedDefenseLogScale *
+      std::log1p(static_cast<double>(max_hp) / kBuffedDefenseHpReference);
+  return static_cast<int32_t>(ClampRounded(
+      (kBuffedDefenseStockScale * static_cast<double>(floor_rate)) + bonus,
+      floor_rate, kMaxBuffedDefenseRate));
 }
 
 wz::MobTemplate MakeBuffedStat(const wz::MobTemplate& mob) {
   const int32_t level = BuffedLevel(mob);
   const double final_level = level;
+  const int64_t floor_hp =
+      std::clamp<int64_t>(ActualMaxHp(mob), 1, kMaxBuffedHp);
   const int64_t max_hp = ClampRounded(
-      std::exp(kBuffedHpLogBase + (kBuffedHpLogLevel * final_level) +
-               (kBuffedHpLogLevelSquared * final_level * final_level)),
-      1, kMaxBuffedHp);
-  const double log_hp = std::log(static_cast<double>(max_hp));
+      final_level * final_level * final_level *
+          std::exp(kBuffedHpLogBase +
+                   (kBuffedHpLogLevelSquared * final_level * final_level)),
+      floor_hp, kMaxBuffedHp);
+  const double shifted_level = final_level + kBuffedExpLevelShift;
+  const double hp_per_level_sq =
+      static_cast<double>(max_hp) / (shifted_level * shifted_level);
+  const int64_t floor_exp = std::clamp<int64_t>(mob.exp(), 1, kMaxBuffedExp);
   const auto exp = static_cast<int32_t>(
-      ClampRounded(std::exp(kBuffedExpLogBase + (kBuffedExpLogHp * log_hp) +
-                            (kBuffedExpLogLevel * std::log(final_level))),
-                   1, kMaxBuffedExp));
+      ClampRounded(std::exp(kBuffedExpLogBase +
+                            (kBuffedExpLogRatio * std::log(hp_per_level_sq))),
+                   floor_exp, kMaxBuffedExp));
   return mob.WithCombatStats(level, max_hp, exp,
-                             BuffedDefenseRate(log_hp, mob.pd_rate()),
-                             BuffedDefenseRate(log_hp, mob.md_rate()));
+                             BuffedDefenseRate(max_hp, mob.pd_rate()),
+                             BuffedDefenseRate(max_hp, mob.md_rate()));
 }
 
 int32_t MaplePoints(const wz::MobTemplate& mob) {
