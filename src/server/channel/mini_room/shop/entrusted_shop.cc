@@ -14,6 +14,8 @@
 #include "db/entrusted_shop_repository.h"
 #include "game/constants/social/mini_room_constants.h"
 #include "game/field/field.h"
+#include "game/field/field_manager.h"
+#include "game/field/field_state.h"
 #include "game/field/pool/mini_room_pool.h"
 #include "game/field/pool/npc_pool.h"
 #include "game/inventory/inventory.h"
@@ -23,6 +25,7 @@
 #include "game/mini_room/mini_room.h"
 #include "game/npc/npc.h"
 #include "net/packet_handler.h"
+#include "net/packets/mini_room/mini_room_packet.h"
 #include "net/packets/store_bank_dlg/store_bank_packet.h"
 #include "net/packets/wvs_context/entrusted_shop_packet.h"
 #include "server/channel/channel_server.h"
@@ -46,6 +49,7 @@ using game::constants::EntrustedShopCheckResult;
 using game::constants::StoreBankGetAllResult;
 using game::mini_room::EntrustedShop;
 using game::mini_room::EntrustedShopState;
+using game::mini_room::RemoteShopControl;
 
 // CStoreBankDlg::OnPacket 0xD3D220 type 43 channel. No-shop field shows 4235
 constexpr uint8_t kNoShopChannel = 0;
@@ -72,6 +76,15 @@ bool CanOpenStoreBank(const user::User& user) {
                               const int64_t now) {
   return row.state == std::to_underlying(EntrustedShopState::kOpen) &&
          row.opened_at + EntrustedShopDurationMillis() > now;
+}
+
+// The client echoed the LP 71 case 17 it got, and still holds the controller
+[[nodiscard]] bool MatchesRemoteShopPermit(
+    const user::User& user, const game::mini_room::RemoteShopPermit& permit,
+    const uint32_t sn, const RemoteShopControl& control) {
+  return permit.sn == sn && permit.control == control &&
+         game::mini_room::HoldsRemoteShopControl(user.character_data(), control,
+                                                 util::NowUnixMillis());
 }
 
 }  // namespace
@@ -178,6 +191,126 @@ void CheckEntrustedShop(ChannelServer& server, user::User& user,
                   EntrustedShopCheckResult::kRetrieveFromStoreBank));
         });
       });
+}
+
+void OpenRemoteShop(ChannelServer& server, user::User& user,
+                    const int16_t position) {
+  const game::inventory::InventoryItem* controller =
+      user.character_data()
+          .inventory(game::inventory::InventoryType::kCash)
+          .Find(position);
+  const RemoteShopControl control{
+      .position = position,
+      .cash_item_sn = controller != nullptr
+                          ? game::item::Base(controller->item).cash_item_sn
+                          : 0};
+  if (controller == nullptr ||
+      !game::mini_room::HoldsRemoteShopControl(user.character_data(), control,
+                                               util::NowUnixMillis()) ||
+      user.field() == nullptr || user.mini_room().mini_room_sn() != 0 ||
+      user.Busy(kEntrustedShopCheckBlockers)) {
+    util::LogDebug("[MiniRoom] {} cannot use a Store Remote Controller at {}",
+                   user.character_id(), position);
+    return;
+  }
+  const uint32_t account_id = user.account_id();
+  const uint8_t world_id = user.character_data().world_id();
+  server.database().Run(
+      account_id, server.game_context().get_executor(),
+      [account_id, world_id](db::Connection& connection) {
+        return db::LoadEntrustedShop(connection, account_id, world_id);
+      },
+      [&server, weak = user.weak_from_this(),
+       control](db::Result<std::optional<db::EntrustedShopRows>> rows) {
+        net::RunForClient(server.name(), weak, [&](user::User& loaded) {
+          const auto no_shop = [&loaded] {
+            loaded.socket().SendPacket(
+                net::packets::wvs_context::EntrustedShopGetPosResult(
+                    game::constants::kStoreBankNoShopField,
+                    game::constants::kNoRemoteShopChannel));
+          };
+          const int64_t now = util::NowUnixMillis();
+          if (!rows) {
+            util::LogError("[MiniRoom] Remote store of account {} failed: {}",
+                           loaded.account_id(), rows.error().message);
+            no_shop();
+            return;
+          }
+          if (!*rows || !IsShopOpen((*rows)->shop, now)) {
+            no_shop();
+            return;
+          }
+          const db::EntrustedShopRow& row = (*rows)->shop;
+          if (row.channel != server.channel().channel_id()) {
+            loaded.socket().SendPacket(
+                net::packets::wvs_context::EntrustedShopGetPosResult(
+                    row.field_id, row.channel));
+            return;
+          }
+          if (loaded.field() == nullptr ||
+              loaded.mini_room().mini_room_sn() != 0 ||
+              !game::mini_room::HoldsRemoteShopControl(loaded.character_data(),
+                                                       control, now)) {
+            return;
+          }
+          const game::field::FieldKey key{.field_id = row.field_id};
+          const game::field::Field* shop_field =
+              server.field_manager().Find(key);
+          const game::mini_room::MiniRoom* room =
+              shop_field != nullptr
+                  ? shop_field->mini_room_pool().FindEntrustedOfAccount(
+                        loaded.account_id())
+                  : nullptr;
+          if (room == nullptr ||
+              room->entrusted_shop()->state != EntrustedShopState::kOpen) {
+            no_shop();
+            return;
+          }
+          loaded.mini_room().set_remote_shop_permit(
+              game::mini_room::RemoteShopPermit{
+                  .field = key, .sn = room->sn(), .control = control});
+          loaded.socket().SendPacket(
+              net::packets::wvs_context::EntrustedShopEnter(room->sn(),
+                                                            control));
+        });
+      });
+}
+
+void CheckRemoteShopSsn2(user::User& user, const uint32_t sn,
+                         const RemoteShopControl& control) {
+  const std::optional<game::mini_room::RemoteShopPermit>& permit =
+      user.mini_room().remote_shop_permit();
+  if (!permit || !MatchesRemoteShopPermit(user, *permit, sn, control)) {
+    user.socket().SendPacket(net::packets::mini_room::EnterResultRefused(
+        game::constants::MiniRoomEnterResult::kNoRoom));
+    return;
+  }
+  user.socket().SendPacket(
+      net::packets::mini_room::CheckSsn2RemoteEnter(sn, control));
+}
+
+void EnterRemoteShop(user::User& user, const uint32_t sn,
+                     const RemoteShopControl& control,
+                     const std::chrono::steady_clock::time_point now) {
+  const std::optional<game::mini_room::RemoteShopPermit> permit =
+      user.mini_room().remote_shop_permit();
+  user.mini_room().set_remote_shop_permit(std::nullopt);
+  game::field::Field* field = user.field();
+  game::field::Field* shop_field =
+      field != nullptr && permit &&
+              MatchesRemoteShopPermit(user, *permit, sn, control)
+          ? field->manager().Find(permit->field)
+          : nullptr;
+  if (shop_field == nullptr) {
+    user.socket().SendPacket(net::packets::mini_room::EnterResultRefused(
+        game::constants::MiniRoomEnterResult::kNoRoom));
+    return;
+  }
+  if (shop_field == field) {
+    shop_field->mini_room_pool().OnEnter(user, sn, {}, now);
+    return;
+  }
+  shop_field->mini_room_pool().OnRemoteEnter(user, sn, now);
 }
 
 void OpenStoreBank(ChannelServer& server, user::User& user,

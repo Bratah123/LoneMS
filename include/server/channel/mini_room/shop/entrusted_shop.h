@@ -1,6 +1,7 @@
 #ifndef LONEMS_SERVER_CHANNEL_MINI_ROOM_SHOP_ENTRUSTED_SHOP_H_
 #define LONEMS_SERVER_CHANNEL_MINI_ROOM_SHOP_ENTRUSTED_SHOP_H_
 
+#include <chrono>
 #include <cstdint>
 #include <memory>
 
@@ -9,6 +10,7 @@
 
 namespace lonems::game::mini_room {
 struct EntrustedShopSnapshot;
+struct RemoteShopControl;
 }  // namespace lonems::game::mini_room
 
 namespace lonems::user {
@@ -32,6 +34,18 @@ void RetryStoreWrite(
 // CP 140: may this account open a Hired Merchant. Answers LP 71
 void CheckEntrustedShop(ChannelServer& server, user::User& user,
                         int16_t position);
+
+// The Store Remote Controller's CP 135, answered by LP 71 case 16 or 17
+void OpenRemoteShop(ChannelServer& server, user::User& user, int16_t position);
+
+// CP 321/31 wrapping a remote Enter: LP 1094/31 resends it with the echo
+void CheckRemoteShopSsn2(user::User& user, uint32_t sn,
+                         const game::mini_room::RemoteShopControl& control);
+
+// CP 321/19 with the remote flag. Spends the LP 71 case 17 permit
+void EnterRemoteShop(user::User& user, uint32_t sn,
+                     const game::mini_room::RemoteShopControl& control,
+                     std::chrono::steady_clock::time_point now);
 
 // npc:openStoreBank. Loads the account's store, then LP 1089
 void OpenStoreBank(ChannelServer& server, user::User& user,

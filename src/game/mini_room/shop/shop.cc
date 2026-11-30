@@ -104,6 +104,21 @@ int64_t GetPersonalShopTax(const int64_t total) {
   return total * constants::kShopTaxPerTenThousand[tier] / kTaxDivisor;
 }
 
+bool HoldsRemoteShopControl(const character::CharacterData& character,
+                            const RemoteShopControl& control,
+                            const int64_t now) {
+  const inventory::InventoryItem* slot =
+      character.inventory(inventory::InventoryType::kCash)
+          .Find(control.position);
+  if (slot == nullptr) {
+    return false;
+  }
+  const item::ItemSlotBase& base = item::Base(slot->item);
+  return item::ItemSubType(base.item_id) ==
+             constants::kRemoteShopControllerType &&
+         base.cash_item_sn == control.cash_item_sn && !base.IsExpired(now);
+}
+
 int64_t GetStoreBankDays(const int64_t closed_at, const int64_t now) {
   if (closed_at <= 0 || now <= closed_at) {
     return 0;
@@ -131,6 +146,73 @@ const MiniRoom* MiniRoomPool::FindEntrusted(const uint32_t employer_id) const {
     }
   }
   return nullptr;
+}
+
+const MiniRoom* MiniRoomPool::FindEntrustedOfAccount(
+    const uint32_t account_id) const {
+  for (const MiniRoom& room : rooms_.objects()) {
+    const EntrustedShop* shop = room.entrusted_shop();
+    if (shop != nullptr && shop->account_id == account_id) {
+      return &room;
+    }
+  }
+  return nullptr;
+}
+
+void MiniRoomPool::StartManage(MiniRoom& room, user::User& user,
+                               const MiniRoomClock::time_point now) {
+  if (room.user(kOwnerSlot) != 0) {
+    RefuseEnter(user, MiniRoomEnterResult::kBusy, "already managed");
+    return;
+  }
+  for (uint8_t slot = 1; slot < room.max_users(); ++slot) {
+    if (room.user(slot) != 0) {
+      RemoveFromRoom(room, slot, MiniRoomLeaveReason::kStartManage, true);
+    }
+  }
+  Join(room, user, kOwnerSlot, now);
+  util::LogDebug("[MiniRoom] {} manages Hired Merchant {}{}",
+                 user.character_id(), room.sn(),
+                 user.field() == &field_ ? "" : " remotely");
+}
+
+void MiniRoomPool::OnRemoteEnter(user::User& user, const field::ObjectId sn,
+                                 const MiniRoomClock::time_point now) {
+  if (user.mini_room().mini_room_sn() != 0) {
+    RefuseEnter(user, MiniRoomEnterResult::kBusy, "already in a room");
+    return;
+  }
+  MiniRoom* room = rooms_.Find(sn);
+  const EntrustedShop* shop =
+      room != nullptr ? room->entrusted_shop() : nullptr;
+  if (shop == nullptr || shop->account_id != user.account_id() ||
+      shop->state != EntrustedShopState::kOpen) {
+    RefuseEnter(user, MiniRoomEnterResult::kNoRoom, "no merchant to manage");
+    return;
+  }
+  if (user.field() == nullptr || !CanUseRoomIn(user, *user.field())) {
+    RefuseEnter(user,
+                user.character_data().character_stat().hp <= 0
+                    ? MiniRoomEnterResult::kDead
+                    : MiniRoomEnterResult::kBusy,
+                "not free to manage");
+    return;
+  }
+  StartManage(*room, user, now);
+}
+
+void MiniRoomPool::EndRemoteManage(user::User& user) {
+  uint8_t slot = 0;
+  MiniRoom* room = RoomOf(user, &slot);
+  if (room == nullptr || room->entrusted_shop() == nullptr ||
+      slot != kOwnerSlot) {
+    return;
+  }
+  user.socket().SendPacket(
+      packets::Leave(kOwnerSlot, MiniRoomLeaveReason::kEndManage));
+  EndManage(*room);
+  util::LogDebug("[MiniRoom] {} stopped managing {} remotely",
+                 user.character_id(), room->sn());
 }
 
 void MiniRoomPool::OnCheckSsn2Enter(user::User& user,

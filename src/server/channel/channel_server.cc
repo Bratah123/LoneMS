@@ -232,7 +232,7 @@ bool CanMigrateFromField(const user::User& user,
                          const bool ignore_migrate_limit = false) {
   if (user.mini_room().mini_room_sn() != 0) {
     const auto* room =
-        field != nullptr
+        field != nullptr && !user.mini_room().remote_field()
             ? field->mini_room_pool().Find(user.mini_room().mini_room_sn())
             : nullptr;
     if (room == nullptr || !room->IsMiniGame()) {

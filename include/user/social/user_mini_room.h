@@ -10,6 +10,7 @@
 
 #include "game/character/character_records.h"
 #include "game/constants/social/mini_room_constants.h"
+#include "game/field/field_state.h"
 #include "game/inventory/inventory.h"
 #include "game/mini_room/held_offer.h"
 #include "game/mini_room/mini_games/mini_game.h"
@@ -45,7 +46,28 @@ class UserMiniRoom {
   [[nodiscard]] game::mini_room::ShopScanResults& shop_scanner() {
     return shop_scanner_;
   }
-  void set_mini_room_sn(const uint32_t sn) { mini_room_sn_ = sn; }
+  void set_mini_room_sn(const uint32_t sn) {
+    mini_room_sn_ = sn;
+    remote_field_.reset();
+  }
+  // Set while the user manages a Hired Merchant of another field
+  [[nodiscard]] const std::optional<game::field::FieldKey>& remote_field()
+      const {
+    return remote_field_;
+  }
+  void set_remote_mini_room(const uint32_t sn,
+                            const game::field::FieldKey field) {
+    mini_room_sn_ = sn;
+    remote_field_ = field;
+  }
+  void set_remote_shop_permit(
+      std::optional<game::mini_room::RemoteShopPermit> permit) {
+    remote_shop_permit_ = permit;
+  }
+  [[nodiscard]] const std::optional<game::mini_room::RemoteShopPermit>&
+  remote_shop_permit() const {
+    return remote_shop_permit_;
+  }
   [[nodiscard]] game::character::MiniGameRecord MiniGameRecordOf(
       int32_t game_id) const;
   void AddMiniGameResult(int32_t game_id,
@@ -110,6 +132,8 @@ class UserMiniRoom {
   std::chrono::steady_clock::time_point mini_room_request_refilled_;
   std::chrono::steady_clock::time_point last_mini_room_invite_;
   std::optional<std::pair<int16_t, int32_t>> entrusted_shop_permit_;
+  std::optional<game::field::FieldKey> remote_field_;
+  std::optional<game::mini_room::RemoteShopPermit> remote_shop_permit_;
 };
 
 }  // namespace lonems::user

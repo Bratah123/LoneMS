@@ -65,6 +65,9 @@ void EncodeMiniRoomBalloon(OutPacket& packet,
 // LP 1094/31 OnCheckSSN2Static 0xAA08F0 accepting a CP 31 for an Enter
 [[nodiscard]] OutPacket CheckSsn2Enter(game::constants::MiniRoomType type,
                                        uint32_t sn);
+// The same for a Store Remote Controller: the client resends its echo
+[[nodiscard]] OutPacket CheckSsn2RemoteEnter(
+    uint32_t sn, const game::mini_room::RemoteShopControl& control);
 
 // LP 1094/0 CTradingRoomDlg OnPutItem: side 0 is the receiver's own
 [[nodiscard]] OutPacket TradePutItem(uint8_t side, uint8_t index,

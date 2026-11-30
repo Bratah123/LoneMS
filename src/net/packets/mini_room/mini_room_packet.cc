@@ -35,6 +35,8 @@ constexpr uint8_t kSlotListEnd = 0xFF;
 constexpr uint8_t kSsn2Correct = 1;
 // OnCheckSSN2Static 0xAA08F0 action 19 flag: 0 adds no remote fields
 constexpr uint8_t kEnterNoRemoteControl = 0;
+// OnCheckSSN2Static 0xAA08F0 action 19 flag 1 reads u16 and 8 bytes more
+constexpr uint8_t kEnterRemoteControl = 1;
 uint8_t BalloonUsers(const game::mini_room::MiniRoom& room) {
   if (room.type() == MiniRoomType::kEntrustedShop) {
     return static_cast<uint8_t>(room.user_count() -
@@ -235,6 +237,19 @@ OutPacket CheckSsn2Enter(const game::constants::MiniRoomType type,
   packet.Encode1(kSsn2Correct);
   packet.Encode4(sn);
   packet.Encode1(kEnterNoRemoteControl);
+  return packet;
+}
+
+OutPacket CheckSsn2RemoteEnter(
+    const uint32_t sn, const game::mini_room::RemoteShopControl& control) {
+  OutPacket packet = Action(MiniRoomAction::kCheckSsn2);
+  packet.Encode1(std::to_underlying(MiniRoomAction::kEnter));
+  packet.Encode1(std::to_underlying(MiniRoomType::kEntrustedShop));
+  packet.Encode1(kSsn2Correct);
+  packet.Encode4(sn);
+  packet.Encode1(kEnterRemoteControl);
+  packet.Encode2(static_cast<uint16_t>(control.position));
+  packet.Encode8(static_cast<uint64_t>(control.cash_item_sn));
   return packet;
 }
 

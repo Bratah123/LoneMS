@@ -6,7 +6,12 @@
 #include <vector>
 
 #include "game/constants/social/mini_room_constants.h"
+#include "game/field/field_state.h"
 #include "game/mini_room/held_offer.h"
+
+namespace lonems::game::character {
+class CharacterData;
+}  // namespace lonems::game::character
 
 namespace lonems::game::mini_room {
 
@@ -112,6 +117,27 @@ struct StoreBankSession {
   // CP 141 0x20 is being written. The dialog waits for LP 1088
   bool get_all_in_flight = false;
 };
+
+// OnEntrustedShopCheckResult 0x17007D0 case 17, echoed by CP 321/19
+struct RemoteShopControl {
+  int16_t position = 0;
+  int64_t cash_item_sn = 0;
+
+  friend bool operator==(const RemoteShopControl&,
+                         const RemoteShopControl&) = default;
+};
+
+// A Hired Merchant a Store Remote Controller may open, until CP 321/19
+struct RemoteShopPermit {
+  field::FieldKey field;
+  uint32_t sn = 0;
+  RemoteShopControl control;
+};
+
+// The Store Remote Controller is still in its cash slot and not expired
+[[nodiscard]] bool HoldsRemoteShopControl(
+    const character::CharacterData& character, const RemoteShopControl& control,
+    int64_t now);
 
 // GetPersonalShopTax 0xBB2BD0 on a sale's total
 [[nodiscard]] int64_t GetPersonalShopTax(int64_t total);

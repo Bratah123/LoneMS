@@ -66,6 +66,13 @@ class MiniRoomPool {
     return rooms_.objects();
   }
   [[nodiscard]] const MiniRoom* FindEntrusted(uint32_t employer_id) const;
+  [[nodiscard]] const MiniRoom* FindEntrustedOfAccount(
+      uint32_t account_id) const;
+  [[nodiscard]] field::Field& field() const { return field_; }
+  // A user of this field, or the owner managing a merchant here remotely
+  [[nodiscard]] user::User* FindMember(uint32_t character_id) const;
+  // The pool of the user's room, a remote owner's too. Drops a stale link
+  [[nodiscard]] static MiniRoomPool* Of(user::User& user);
 
   // CP 321/16 and 17
   void OnCreateTrade(user::User& user);
@@ -79,6 +86,9 @@ class MiniRoomPool {
   void OnEnter(user::User& user, field::ObjectId sn, std::string_view password,
                MiniRoomClock::time_point now);
   void OnCheckSsn2Enter(user::User& user, field::ObjectId sn);
+  // CP 321/19 with the Store Remote Controller, from another field
+  void OnRemoteEnter(user::User& user, field::ObjectId sn,
+                     MiniRoomClock::time_point now);
   // CP 321/21 and 22
   void OnInvite(user::User& user, uint32_t target_id,
                 MiniRoomClock::time_point now);
@@ -183,6 +193,13 @@ class MiniRoomPool {
                           constants::MiniRoomEnterResult result,
                           std::string_view reason);
   [[nodiscard]] bool CanUseRoom(const user::User& user) const;
+  [[nodiscard]] static bool CanUseRoomIn(const user::User& user,
+                                         const field::Field& field);
+  // The owner takes slot 0 of the Hired Merchant, its visitors leave
+  void StartManage(MiniRoom& room, user::User& user,
+                   MiniRoomClock::time_point now);
+  // LP 1094/28 reason 19 (4217) to the remote owner, who left its field
+  void EndRemoteManage(user::User& user);
   // Puts the user in the slot and tells the room, after EnterResult
   void Join(MiniRoom& room, user::User& user, uint8_t slot,
             MiniRoomClock::time_point now);

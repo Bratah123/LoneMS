@@ -235,6 +235,7 @@ void UserMiniRoom::OnLeaveField() {
   if (store_bank_ && !store_bank_->get_all_in_flight) {
     store_bank_.reset();
   }
+  remote_shop_permit_.reset();
 }
 
 UserMiniRoom::UserMiniRoom(User& user) : user_(user) {}

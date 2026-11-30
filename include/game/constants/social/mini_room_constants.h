@@ -376,7 +376,14 @@ enum class EntrustedShopCheckResult : uint8_t {
   kUsedByOtherCharacter = 10,
   kUnavailable = 11,
   kStoreBankHasItems = 15,
+  kGetPosResult = 16,
+  kEnter = 17,
 };
+
+// OnEntrustedShopCheckResult 0x17007D0 case 16: channel 0xFD-0xFF shows 4213
+inline constexpr uint8_t kNoRemoteShopChannel = 0xFF;
+// get_cashslot_item_type 0x55A1D0 case 547 -> 40 SendRemoteShopOpenRequest
+inline constexpr int32_t kRemoteShopControllerType = 547;
 
 // CStoreBankDlg::SetRet 0xD3B060 CP 141 u8
 enum class StoreBankRequest : uint8_t {

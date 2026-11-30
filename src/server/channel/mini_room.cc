@@ -41,7 +41,7 @@ void SaveMiniRoom(ChannelServer& server, const game::field::Field& field,
   std::vector<SavedUser> saved;
   for (const uint32_t character_id :
        std::span(save->character_ids).first(save->character_count)) {
-    user::User* user = field.user_pool().Find(character_id);
+    user::User* user = field.mini_room_pool().FindMember(character_id);
     if (user == nullptr) {
       continue;
     }

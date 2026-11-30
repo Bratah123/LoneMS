@@ -20,6 +20,7 @@
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "server/channel/channel_server.h"
 #include "server/channel/mini_room.h"
+#include "server/channel/mini_room/shop/entrusted_shop.h"
 #include "user/inventory/user_inventory.h"
 #include "user/social/user_mini_room.h"
 #include "user/user.h"
@@ -34,8 +35,6 @@ using game::constants::MiniRoomLeaveReason;
 using game::constants::MiniRoomType;
 using game::mini_room::MiniRoomPool;
 
-// CMiniRoomBaseDlg OnCheckSSN2 0xAA08F0: flag set adds a u16 and 8 bytes
-constexpr size_t kRemoteEnterExtraBytes = 10;
 // MoveItemToInventory 0xBB7460 u8 IsBuyTab == 0: 0 is the sale list
 constexpr uint8_t kSaleListTab = 0;
 // SendCreateMiniGameRequest 0x16FE570 writes the private checkbox as a byte
@@ -60,6 +59,15 @@ DecodeItemChecks(net::InPacket& packet,
     return std::nullopt;
   }
   return std::span<const game::mini_room::TradeItemCheck>(out).first(count);
+}
+
+// OnCheckSSN2Static 0xAA08F0 and LP 71 case 17: u16 pos, 8 byte echo
+[[nodiscard]] game::mini_room::RemoteShopControl DecodeRemoteShopControl(
+    net::InPacket& packet) {
+  game::mini_room::RemoteShopControl control;
+  control.position = static_cast<int16_t>(packet.Decode2());
+  control.cash_item_sn = static_cast<int64_t>(packet.Decode8());
+  return control;
 }
 
 void OnCreate(user::User& user, MiniRoomPool& rooms, net::InPacket& packet,
@@ -125,11 +133,13 @@ void OnEnter(user::User& user, MiniRoomPool& rooms, net::InPacket& packet,
   }
   const uint8_t remote = packet.Decode1();
   if (remote == kMiniRoomFlagSet) {
-    const auto* room = rooms.Find(sn);
-    if (room == nullptr || room->type() != MiniRoomType::kEntrustedShop) {
+    const auto control = DecodeRemoteShopControl(packet);
+    if (packet.failed() || packet.remaining() != 0 ||
+        has_password != kMiniRoomFlagClear) {
       return;
     }
-    std::ignore = packet.DecodeBuffer(kRemoteEnterExtraBytes);
+    EnterRemoteShop(user, sn, control, now);
+    return;
   }
   if (packet.failed() || packet.remaining() != 0 ||
       has_password > kMiniRoomFlagSet || remote > kMiniRoomFlagSet) {
@@ -147,8 +157,14 @@ void OnCheckSsn2(user::User& user, MiniRoomPool& rooms, net::InPacket& packet) {
     return;
   }
   const uint32_t sn = packet.Decode4();
-  if (packet.Decode1() != 0) {
-    std::ignore = packet.DecodeBuffer(kRemoteEnterExtraBytes);
+  const uint8_t remote = packet.Decode1();
+  if (remote == kMiniRoomFlagSet) {
+    const auto control = DecodeRemoteShopControl(packet);
+    if (packet.failed() || type != MiniRoomType::kEntrustedShop) {
+      return;
+    }
+    CheckRemoteShopSsn2(user, sn, control);
+    return;
   }
   if (packet.failed()) {
     return;
@@ -195,12 +211,13 @@ bool OnBoardGamePacket(user::User& user, const MiniRoomAction action,
 
 // CMiniRoomBaseDlg and every room dialog's senders
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMiniRoom) {
-  game::field::Field* field = client.field();
+  MiniRoomPool* pool = MiniRoomPool::Of(client);
   const uint8_t raw = packet.Decode1();
-  if (field == nullptr || packet.failed()) {
+  if (pool == nullptr || packet.failed()) {
     return;
   }
-  MiniRoomPool& rooms = field->mini_room_pool();
+  MiniRoomPool& rooms = *pool;
+  const game::field::Field* field = &rooms.field();
   const auto now = std::chrono::steady_clock::now();
   const MiniRoomAction action = game::constants::NormalizeMiniRoomAction(raw);
   switch (action) {

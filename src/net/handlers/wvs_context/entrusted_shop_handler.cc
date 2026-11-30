@@ -22,4 +22,15 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   CheckEntrustedShop(server, client, static_cast<int16_t>(position));
 }
 
+// CWvsContext::SendRemoteShopOpenRequest 0x16DAEC0
+LONEMS_PACKET_HANDLER(ChannelServer,
+                      opcode::Client::kUserRemoteShopOpenRequest) {
+  const auto position = static_cast<int16_t>(packet.Decode2());
+  if (packet.failed() || packet.remaining() != 0) {
+    util::LogDebug("[MiniRoom] {} sent a bad CP 135", client.character_id());
+    return;
+  }
+  OpenRemoteShop(server, client, position);
+}
+
 }  // namespace lonems::server

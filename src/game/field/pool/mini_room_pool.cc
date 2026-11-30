@@ -15,6 +15,7 @@
 #include "game/character/character_data.h"
 #include "game/constants/social/mini_room_constants.h"
 #include "game/field/field.h"
+#include "game/field/field_manager.h"
 #include "game/field/pool/employee_pool.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_upgrade.h"
@@ -56,10 +57,37 @@ MiniRoom* MiniRoomPool::RoomOf(user::User& user, uint8_t* slot) {
   return room;
 }
 
+user::User* MiniRoomPool::FindMember(const uint32_t character_id) const {
+  if (user::User* user = field_.user_pool().Find(character_id)) {
+    return user;
+  }
+  user::User* remote = field_.manager().FindChannelUser(character_id);
+  return remote != nullptr && remote->mini_room().remote_field() == field_.key()
+             ? remote
+             : nullptr;
+}
+
+MiniRoomPool* MiniRoomPool::Of(user::User& user) {
+  field::Field* field = user.field();
+  if (field == nullptr) {
+    return nullptr;
+  }
+  const std::optional<field::FieldKey>& remote =
+      user.mini_room().remote_field();
+  if (!remote) {
+    return &field->mini_room_pool();
+  }
+  if (field::Field* shop_field = field->manager().Find(*remote)) {
+    return &shop_field->mini_room_pool();
+  }
+  user.mini_room().set_mini_room_sn(0);
+  return &field->mini_room_pool();
+}
+
 user::User* MiniRoomPool::UserAt(const MiniRoom& room,
                                  const uint8_t slot) const {
   const uint32_t id = room.user(slot);
-  return id != 0 ? field_.user_pool().Find(id) : nullptr;
+  return id != 0 ? FindMember(id) : nullptr;
 }
 
 std::array<const user::User*, constants::kShopMaxUsers> MiniRoomPool::SlotUsers(
@@ -99,16 +127,21 @@ void MiniRoomPool::RefuseEnter(user::User& user,
 }
 
 bool MiniRoomPool::CanUseRoom(const user::User& user) const {
+  return user.field() == &field_ && CanUseRoomIn(user, field_);
+}
+
+bool MiniRoomPool::CanUseRoomIn(const user::User& user,
+                                const field::Field& field) {
   constexpr user::UserActivities kRoomBlockers{
       user::UserActivity::kMiniRoom, user::UserActivity::kShop,
       user::UserActivity::kTrunk, user::UserActivity::kMiniRoomSave,
       user::UserActivity::kGachapon};
-  const int32_t field_id = field_.field_id();
-  return user.state() == user::UserState::kInField && user.field() == &field_ &&
+  const int32_t field_id = field.field_id();
+  return user.state() == user::UserState::kInField &&
          user.character_data().character_stat().hp > 0 &&
          !user.Busy(kRoomBlockers) &&
          field_id / kFieldIdPrefixDivisor != constants::kNoTradeFieldPrefix &&
-         field_.field_template().field_type() !=
+         field.field_template().field_type() !=
              constants::kBattleModeFieldType &&
          !item::IsHubsvrCoreField(static_cast<uint32_t>(field_id));
 }
@@ -141,7 +174,11 @@ void MiniRoomPool::Join(MiniRoom& room, user::User& user, const uint8_t slot,
   if (slot == kOwnerSlot && room.entrusted_shop() != nullptr) {
     UnpublishShop(room);
   }
-  user.mini_room().set_mini_room_sn(room.sn());
+  if (user.field() == &field_) {
+    user.mini_room().set_mini_room_sn(room.sn());
+  } else {
+    user.mini_room().set_remote_mini_room(room.sn(), field_.key());
+  }
   const auto users = SlotUsers(room);
   user.socket().SendPacket(
       packets::EnterResult(room, slot, std::span(users).first(room.max_users()),
@@ -306,18 +343,7 @@ void MiniRoomPool::OnEnter(user::User& user, const field::ObjectId sn,
     }
   } else if (const EntrustedShop* entrusted = room->entrusted_shop()) {
     if (entrusted->account_id == user.account_id()) {
-      if (room->user(kOwnerSlot) != 0) {
-        RefuseEnter(user, MiniRoomEnterResult::kBusy, "already managed");
-        return;
-      }
-      for (uint8_t slot = 1; slot < room->max_users(); ++slot) {
-        if (room->user(slot) != 0) {
-          RemoveFromRoom(*room, slot, MiniRoomLeaveReason::kStartManage, true);
-        }
-      }
-      Join(*room, user, kOwnerSlot, now);
-      util::LogDebug("[MiniRoom] {} manages Hired Merchant {}",
-                     user.character_id(), sn);
+      StartManage(*room, user, now);
       return;
     }
     if (entrusted->state != EntrustedShopState::kOpen) {
@@ -401,6 +427,15 @@ void MiniRoomPool::Update(const MiniRoomClock::time_point now) {
 void MiniRoomPool::OnLeave(user::User& user) { OnUserLeave(user); }
 
 void MiniRoomPool::OnUserLeave(user::User& user) {
+  if (const std::optional<field::FieldKey>& remote =
+          user.mini_room().remote_field();
+      remote && *remote != field_.key()) {
+    if (field::Field* shop_field = field_.manager().Find(*remote)) {
+      shop_field->mini_room_pool().EndRemoteManage(user);
+    }
+    user.mini_room().set_mini_room_sn(0);
+    return;
+  }
   uint8_t slot = 0;
   MiniRoom* room = RoomOf(user, &slot);
   if (room == nullptr) {

@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "game/constants/social/mini_room_constants.h"
+#include "game/mini_room/shop/shop.h"
 #include "net/packet.h"
 
 namespace lonems::net::packets::wvs_context {
@@ -12,9 +13,17 @@ namespace lonems::net::packets::wvs_context {
 [[nodiscard]] OutPacket EntrustedShopCheckResult(
     game::constants::EntrustedShopCheckResult result);
 
-// LP 71 case 8: StringPool 4219 names the channel and field of the open store
+// OnEntrustedShopCheckResult 0x17007D0 case 8 names the store's channel, 4219
 [[nodiscard]] OutPacket EntrustedShopAlreadyOpen(int32_t field_id,
                                                  uint8_t channel);
+
+// OnEntrustedShopCheckResult 0x17007D0 case 16 skips the field id, asks 4220
+[[nodiscard]] OutPacket EntrustedShopGetPosResult(int32_t field_id,
+                                                  uint8_t channel);
+
+// OnEntrustedShopCheckResult 0x17007D0 case 17 asks 4215, then sends CP 321/31
+[[nodiscard]] OutPacket EntrustedShopEnter(
+    uint32_t sn, const game::mini_room::RemoteShopControl& control);
 
 }  // namespace lonems::net::packets::wvs_context
 
